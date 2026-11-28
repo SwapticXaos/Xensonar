@@ -28929,46 +28929,54 @@ function __XenFillDock(){
    ]})
   ]})
  });
- const osqrResizeSvg=u.jsxs('svg',{className:'xen-osqr-resize-svg',viewBox:'0 0 64 42',width:64,height:42,'aria-hidden':true,focusable:'false',children:[
+ const osqrResizeSvg=u.jsxs('svg',{className:'xen-osqr-resize-svg',viewBox:'0 0 64 46',width:64,height:46,'aria-hidden':true,focusable:'false',children:[
   u.jsxs('defs',{children:[
-   u.jsxs('linearGradient',{id:'xenOsRkMetal',x1:'0',y1:'0',x2:'0',y2:'1',children:[
-    u.jsx('stop',{offset:'0%',stopColor:'#225a6b'}),
-    u.jsx('stop',{offset:'52%',stopColor:'#103340'}),
-    u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
+   u.jsxs('linearGradient',{id:'xenOsRkMount',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#286a7d'}),
+    u.jsx('stop',{offset:'55%',stopColor:'#113442'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#081b24'})
    ]}),
-   u.jsxs('linearGradient',{id:'xenOsRkWood',x1:'0',y1:'0',x2:'0',y2:'1',children:[
-    u.jsx('stop',{offset:'0%',stopColor:'#d98a4e'}),
-    u.jsx('stop',{offset:'32%',stopColor:'#9e4422'}),
-    u.jsx('stop',{offset:'74%',stopColor:'#5c1f10'}),
-    u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
+   u.jsxs('linearGradient',{id:'xenOsRkStem',x1:'0',y1:'0',x2:'1',y2:'0',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#245f70'}),
+    u.jsx('stop',{offset:'35%',stopColor:'#8ee8f2'}),
+    u.jsx('stop',{offset:'72%',stopColor:'#3c8ea0'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#10303d'})
    ]}),
-   u.jsxs('linearGradient',{id:'xenOsRkBrass',x1:'0',y1:'0',x2:'0',y2:'1',children:[
-    u.jsx('stop',{offset:'0%',stopColor:'#f4d398'}),
-    u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
-    u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
+   u.jsxs('linearGradient',{id:'xenOsRkRing',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#a9f2fa'}),
+    u.jsx('stop',{offset:'26%',stopColor:'#62c8d8'}),
+    u.jsx('stop',{offset:'68%',stopColor:'#266c7e'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#103442'})
+   ]}),
+   u.jsxs('linearGradient',{id:'xenOsRkRingInner',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#07161f'}),
+    u.jsx('stop',{offset:'60%',stopColor:'#1e5768'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#7be0ec'})
+   ]}),
+   u.jsxs('linearGradient',{id:'xenOsRkCollar',x1:'0',y1:'0',x2:'1',y2:'0',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#7a5324'}),
+    u.jsx('stop',{offset:'40%',stopColor:'#f2cf94'}),
+    u.jsx('stop',{offset:'75%',stopColor:'#b68242'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#543412'})
    ]})
   ]}),
-  /* Symmetrical riveted petrol-metal mounting flange flush with dock bottom border */
-  u.jsx('path',{d:'M10 0 H54 V6.2 Q54 8 52.2 8 H11.8 Q10 8 10 6.2 Z',fill:'url(#xenOsRkMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-  u.jsx('circle',{cx:15.5,cy:4.1,r:1.25,fill:'#8cd8e6',fillOpacity:.72}),
-  u.jsx('circle',{cx:48.5,cy:4.1,r:1.25,fill:'#8cd8e6',fillOpacity:.72}),
-  /* Symmetrical sculpted pull-stirrup with open centre finger-slot */
-  u.jsx('path',{d:'M13.5 7.2 V19.5 C13.5 25.4 17.2 28.5 23 28.5 H41 C46.8 28.5 50.5 25.4 50.5 19.5 V7.2 H44.8 V17.5 C44.8 20.6 43.2 22.3 40 22.3 H24 C20.8 22.3 19.2 20.6 19.2 17.5 V7.2 Z',fill:'url(#xenOsRkMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
-  /* Subtle symmetrical specular highlights on left & right shoulders */
-  u.jsx('path',{d:'M15.4 9.5 V19.2 C15.4 23.2 17.6 25.6 21 26.3',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-  u.jsx('path',{d:'M48.6 9.5 V19.2 C48.6 23.2 46.4 25.6 43 26.3',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-  /* Symmetrical brass ferrules framing the horizontal burl-wood pull grip */
-  u.jsx('rect',{x:18.2,y:20.4,width:2.8,height:10,rx:1.2,fill:'url(#xenOsRkBrass)',stroke:'#3a220c',strokeWidth:.65}),
-  u.jsx('rect',{x:43,y:20.4,width:2.8,height:10,rx:1.2,fill:'url(#xenOsRkBrass)',stroke:'#3a220c',strokeWidth:.65}),
-  /* Central horizontal burl-wood pull barrel */
-  u.jsx('rect',{x:20.6,y:19.7,width:22.8,height:11.4,rx:3.6,fill:'url(#xenOsRkWood)',stroke:'#d89a64',strokeOpacity:.65,strokeWidth:.85}),
-  /* Subtle symmetrical wood grain & specular sheen */
-  u.jsx('line',{x1:23.2,y1:22,x2:40.8,y2:22,stroke:'#ffd8b0',strokeOpacity:.44,strokeWidth:.9,strokeLinecap:'round'}),
-  u.jsx('path',{d:'M22.8 25.3 C28 26.3 36 26.3 41.2 25.3',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
-  u.jsx('path',{d:'M23.5 28.2 C28.5 27.4 35.5 27.4 40.5 28.2',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'}),
-  /* Crisp vertical resize chevrons (up on top flange, down beneath pull bar) */
-  u.jsx('path',{d:'M29.4 5.2 L32 2.4 L34.6 5.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.82,strokeWidth:1.15,strokeLinecap:'round',strokeLinejoin:'round'}),
-  u.jsx('path',{d:'M28.6 34.8 L32 38.2 L35.4 34.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.88,strokeWidth:1.3,strokeLinecap:'round',strokeLinejoin:'round'})
+  /* Compact mounting eyelet flush with the bottom border of One-Shot Fills */
+  u.jsx('path',{d:'M22 0 H42 V3.6 Q42 7 38.4 7 H25.6 Q22 7 22 3.6 Z',fill:'url(#xenOsRkMount)',stroke:'#4c9aad',strokeWidth:.9}),
+  u.jsx('circle',{cx:32,cy:3.6,r:1.3,fill:'#9eeef7',fillOpacity:.78}),
+  /* Short vertical pull stem (blind-cord eyelet stem) */
+  u.jsx('rect',{x:29.7,y:6.4,width:4.6,height:8.4,rx:1.6,fill:'url(#xenOsRkStem)',stroke:'#0d2935',strokeWidth:.6}),
+  /* Fine satin-brass ferrule collar joining stem and pull ring */
+  u.jsx('rect',{x:28.1,y:12.6,width:7.8,height:3.2,rx:1.4,fill:'url(#xenOsRkCollar)',stroke:'#3a220c',strokeWidth:.65}),
+  /* True open circular finger pull-ring (shade/blind pull ring) */
+  u.jsx('path',{fillRule:'evenodd',d:'M32 15.2 A13.6 13.6 0 1 0 32 42.4 A13.6 13.6 0 1 0 32 15.2 Z M32 20.1 A8.7 8.7 0 1 1 32 37.5 A8.7 8.7 0 1 1 32 20.1 Z',fill:'url(#xenOsRkRing)',stroke:'#123846',strokeWidth:.9}),
+  /* Inner bevel rim for 3D machined ring depth */
+  u.jsx('circle',{cx:32,cy:28.8,r:8.8,fill:'none',stroke:'url(#xenOsRkRingInner)',strokeWidth:1.1}),
+  /* Upper specular highlight arcs on the ring shoulders */
+  u.jsx('path',{d:'M22.2 23.6 A11.3 11.3 0 0 1 28.4 18',fill:'none',stroke:'#e3fbff',strokeOpacity:.72,strokeWidth:1.1,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M41.8 23.6 A11.3 11.3 0 0 0 35.6 18',fill:'none',stroke:'#e3fbff',strokeOpacity:.52,strokeWidth:1.0,strokeLinecap:'round'}),
+  /* Subtle grip grooves at the bottom of the ring indicating downward pull */
+  u.jsx('line',{x1:29.2,y1:39.4,x2:34.8,y2:39.4,stroke:'#9eeef7',strokeOpacity:.75,strokeWidth:.95,strokeLinecap:'round'}),
+  u.jsx('line',{x1:30.2,y1:41.1,x2:33.8,y2:41.1,stroke:'#9eeef7',strokeOpacity:.55,strokeWidth:.85,strokeLinecap:'round'})
  ]});
  return u.jsxs(P.Fragment,{children:[
   u.jsxs('aside',{ref:fillDockRef,className:'xen-fill-live'+(dragMoved?' is-drag-moved':'')+(dragging?' is-dragging':''),style:dragMoved||dragging?{'--xen-osqr-dx':dragOffset.dx+'px','--xen-osqr-dy':dragOffset.dy+'px'}:undefined,role:'group','aria-label':'One-Shot Fills','data-xen-live-fill-dock':true,'data-xen-fill-collapsed':fillCollapsed?'true':'false',children:[
@@ -57984,27 +57992,27 @@ body:has(.xen-meta-overlay) .xen-quick-hover-info{display:none!important}
 .xen-performance .xen-fill-live .xen-osqr-resize-handle{
  position:absolute;z-index:5;top:100%;left:50%;transform:translateX(-50%);
  display:flex;align-items:flex-start;justify-content:center;
- box-sizing:border-box;width:64px;height:44px;margin:0;padding:0;
+ box-sizing:border-box;width:64px;height:48px;margin:0;padding:0;
  border:0!important;background:transparent!important;box-shadow:none!important;
  touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-knob{
- display:block;width:64px;height:42px;pointer-events:none;
- filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));
+ display:block;width:64px;height:46px;pointer-events:none;
+ filter:drop-shadow(0 3px 6px rgba(0,0,0,.62));
  transition:filter .14s ease,transform .12s ease;
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-svg{
- display:block;width:64px;height:42px;pointer-events:none;
+ display:block;width:64px;height:46px;pointer-events:none;
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-handle:hover .xen-osqr-resize-knob{
- filter:brightness(1.16) drop-shadow(0 3px 7px rgba(212,132,74,.4));
+ filter:brightness(1.16) drop-shadow(0 3px 8px rgba(120,216,228,.45));
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-handle[data-osqr-dragging="true"] .xen-osqr-resize-knob{
- filter:brightness(1.24) drop-shadow(0 4px 10px rgba(126,238,255,.48));
+ filter:brightness(1.26) drop-shadow(0 4px 10px rgba(158,238,247,.58));
  transform:translateY(1px);
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-handle:focus-visible{
- outline:2px solid #7ce8f5!important;outline-offset:2px;border-radius:4px 4px 10px 10px;
+ outline:2px solid #7ce8f5!important;outline-offset:2px;border-radius:4px 4px 16px 16px;
 }
 
 .xen-fill-lane.is-fill-drop{border-color:#63dfbf!important;box-shadow:inset 0 0 0 2px rgba(67,224,180,.5)}
