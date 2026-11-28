@@ -49,6 +49,17 @@ for(const patch of T.FACTORY){const root=220;const e=makeProcessor({params:patch
 // --- offline script (bounce) is deterministic and needs no messages ---
 {const run=()=>{const e=makeProcessor({params:T.FACTORY[0].params,res:[220],script:[{f:0,m:{t:'on',id:1,hz:220,vel:1}},{f:22050,m:{t:'off',id:1}}]});const chunks=[];for(let b=0;b<300;b++){e.block();chunks.push(Buffer.from(new Uint8Array(e.out[0][0].buffer.slice(0))))}return Buffer.concat(chunks)};
  const a=run(),b=run();assert(a.some(x=>x!==0));assert(a.equals(b),'same script → same PCM');}
+// --- FX mode wakes on right-channel-only input even after sleep ---
+{const e=makeProcessor({params:T.RANGES.def.slice(),res:[220],fxIn:true});
+ e.p.quiet=e.p.sleepBlocks; // asleep
+ const zeros=new Float32Array(128),right=new Float32Array(128);for(let i=0;i<128;i++)right[i]=.4*Math.sin(2*Math.PI*220*i/44100);
+ let peakR=0;for(let b=0;b<10;b++){e.out[0][0].fill(0);e.out[0][1].fill(0);e.p.process([[zeros,right]],e.out);for(const v of e.out[0][1])if(Math.abs(v)>peakR)peakR=Math.abs(v)}
+ assert(peakR>.05,'right-only FX input wakes processor (peakR='+peakR+')');}
+// --- space cloud zeroes its tank when turned down so no stale tail replays later ---
+{const p=T.RANGES.def.slice();p[54]=.85;p[23]=0;p[17]=.02;const e=makeProcessor({params:p,res:[220]});
+ e.send({t:'on',id:1,hz:220,vel:1});stats(e,60);e.send({t:'off',id:1});stats(e,40);
+ e.send({t:'p',i:54,v:0});stats(e,80); // smooths cur[54] down to 0 and clears space tanks
+ assert(e.p.spTL.every(v=>v===0)&&e.p.spTR.every(v=>v===0),'space cloud tanks cleared when spaceMix reaches 0');}
 // --- no allocation per block once warm (measured in a child process with a large young generation) ---
 if(process.argv[2]==='--alloc'){const e=makeProcessor({params:T.FACTORY[3].params,res:[110,220,330,440]});for(let v=0;v<6;v++)e.send({t:'on',id:v+1,hz:110*(v+1)});
  for(let b=0;b<30000;b++)e.block();const before=process.memoryUsage().heapUsed;const N=300000;/* PSY-SUS-01: 10x longer - the heap statistic moves in ~32-byte steps (35.6 / 67.6 measured on the same code), which a short run cannot average out; real boxing would stay at kilobytes per block */for(let b=0;b<N;b++)e.block();const per=(process.memoryUsage().heapUsed-before)/N;

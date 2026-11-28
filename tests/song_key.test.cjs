@@ -30,19 +30,36 @@ test('key distance: relative major / minor 0, a fifth 1, a tritone away 5+',()=>
  assert.equal(P.keyDistance({pc:0,minor:false},{pc:9,minor:true}),0);assert.equal(P.keyOfChroma(new Array(12).fill(0)),null);
 });
 test('silence or noise-like flat chroma is unclear, not invented',()=>{const k=P.keyOfChroma(Array.from({length:12},(_,i)=>1+(i%2)*.01));assert.equal(k.clarity,'unclear')});
-// ---- TAKT-SNAP-01: __xenMaskCount from lab.js ----
+// ---- TAKT-SNAP-01 / TAKT-SNAP-06: __xenSnapMaskGesture from lab.js ----
 const lab=fs.readFileSync(path.join(__dirname,'..','src','rooms','lab.js'),'utf8');
-const count=(latest=null)=>new Function('__xenSongPartsLatest','__xenMeterAnalysis',extract(lab,'__xenBeatsPerBar')+'\n'+extract(lab,'__xenMaskCount')+'\nreturn __xenMaskCount;')(latest,M);
+const edit=fs.readFileSync(path.join(__dirname,'..','src','rooms','00_song_parts_edit.js'),'utf8');
+const snapNames=['__xenTaktometerUnits','__xenMaskSegSec','__xenBeatsPerBar','__xenAnalysisBeatGrid','__xenBeatStepSec','__xenSnapLattice','__xenTaktCountPatch','__xenSnapMaskGesture'];
+const makeSnap=(latest=null)=>{
+ const mem=new Map();const store={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
+ const code=extract(edit,'__xenSongPartsEditFactory')+'\n'+
+  'const __xenMaxPatternBars=64;function __xenAudioMaterialBars(v,max=__xenMaxPatternBars){const n=Number(v);return Number.isFinite(n)&&n>0?Math.min(max,Math.max(1/64,n)):1;}\n'+
+  'const __xenSongPartsEdit=__xenSongPartsEditFactory(STORE);\n'+
+  snapNames.map(n=>extract(lab,n)).join('\n')+
+  '\nreturn {gesture:__xenSnapMaskGesture,setMode:m=>__xenSongPartsEdit.setSnapMode(m)};';
+ const api=new Function('STORE','__xenSongPartsLatest','__xenMeterAnalysis',code)(store,latest,M);
+ return (range,drag,meta,mode,total,source)=>{
+  api.setMode(mode);
+  const patches=[];
+  const d={...drag,state:{}};
+  const res=api.gesture(range,d,{source,total,exportMeta:meta,onMetaPatch:p=>patches.push(p)});
+  return patches.length?{range:res,patch:patches[patches.length-1]}:null;
+ };
+};
 test('snap Bar: 10 bars at 120 BPM made 2 bars shorter read 8 bars, tempo stays; Beat: 7.5 bars; Off: nothing counted',()=>{
- const f=count(),meta={bars:10,guideSegments:4},drag={mode:'resize-end',originalMask:{startSec:4,durationSec:20}};
+ const f=makeSnap(),meta={bars:10,guideSegments:4},drag={mode:'resize-end',originalMask:{startSec:4,durationSec:20}};
  const r=f({startSec:4,durationSec:16.3},drag,meta,'bar',100,null);assert.equal(r.range.durationSec,16);assert.equal(r.patch.bars,8);assert.ok(Math.abs(r.patch.bpm-120)<1e-9);
  const b=f({startSec:4,durationSec:15.1},drag,meta,'beat',100,null);assert.equal(b.range.durationSec,15);assert.equal(b.patch.bars,7.5);assert.ok(Math.abs(b.patch.bpm-120)<1e-9);
  assert.equal(f({startSec:4,durationSec:16.3},drag,meta,'off',100,null),null,'Off: the bar count stretches (no patch)');
  assert.equal(f({startSec:6,durationSec:20},{...drag,mode:'move'},meta,'bar',100,null),null,'moving keeps the count');
  const s=f({startSec:8.2,durationSec:15.8},{...drag,mode:'resize-start'},meta,'bar',100,null);assert.equal(s.range.startSec,8);assert.equal(s.range.durationSec,16,'the end stays where it is');assert.equal(s.patch.bars,8);
 });
-test('with a song grid the mask is already snapped to it: the count follows the grid length',()=>{
- const source={sourceAsset:{}},f=count({asset:source.sourceAsset,result:{grid:{bars:[0,2,4]}}});
+test('with a song grid the mask follows the Taktometer bar step cleanly',()=>{
+ const source={sourceAsset:{}},f=makeSnap({asset:source.sourceAsset,result:{ok:true,rhythmic:true,grid:{bars:[0,2,4],segments:[0,.5,1,1.5,2],barSec:2,segmentsPerBar:4}}});
  const r=f({startSec:4,durationSec:12},{mode:'resize-end',originalMask:{startSec:4,durationSec:20}},{bars:10,guideSegments:4},'bar',100,source);
  assert.equal(r.range.durationSec,12);assert.equal(r.patch.bars,6);assert.equal(r.patch.guideSegments,4);
 });

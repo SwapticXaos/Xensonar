@@ -6,11 +6,12 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const extract=require('./helpers/extract_function.cjs');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','src','rooms',f),'utf8');
 const lab=read('lab.js'),edit=read('00_song_parts_edit.js'),meter=read('00_meter_analysis.js');
-const names=['pc','Ty','hA','$_','__xenSnapMaskDrag','__xenBeatsPerBar','__xenMaskCount','__xenSnapMaskMove','__xenSnapMaskGesture','__xenSnapMaskCancel','__xenMaskSegSec'];
+const names=['pc','Ty','hA','$_','__xenTaktometerUnits','__xenMaskSegSec','__xenBeatsPerBar','__xenAnalysisBeatGrid','__xenBeatStepSec','__xenSnapLattice','__xenTaktCountPatch','__xenSnapMaskGesture','__xenSnapMaskCancel'];
 const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
 /* one isolated copy per test, with its own snap-mode store */
 const build=mode=>{const store=mem();const src=
  extract(edit,'__xenSongPartsEditFactory')+'\n'+extract(meter,'__xenMeterAnalysisFactory')+'\n'+
+ 'const __xenMaxPatternBars=64;function __xenAudioMaterialBars(v,max=__xenMaxPatternBars){const n=Number(v);return Number.isFinite(n)&&n>0?Math.min(max,Math.max(1/64,n)):1;}\n'+
  'const __xenSongPartsEdit=__xenSongPartsEditFactory(STORE);const __xenMeterAnalysis=__xenMeterAnalysisFactory();let __xenSongPartsLatest=null;\n'+
  names.map(n=>extract(lab,n)).join('\n')+
  '\nreturn {'+names.map(n=>JSON.stringify(n)+':'+n).join(',')+',setLatest:v=>{__xenSongPartsLatest=v}};';

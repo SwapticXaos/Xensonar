@@ -1,5 +1,5 @@
 (()=>{"use strict";
-/* ROOM5-01 · Room V · Psychedelic Lab (deferred chunk, evaluated on first open only).
+/* ROOM5-01 · Room IV · Psychedelic Lab (deferred chunk, evaluated on first open only).
  * Cold by contract: no timers, listeners or audio nodes while the room is closed.
  * One AudioWorklet engine (xen-psylab-v1) on the LIVE AudioContext, routed into the live master
  * input "main" through the shell bridge, so Rec, Loop-Rec and Live Mastering hear it.
@@ -48,12 +48,12 @@ const PARAMS=[
 const NPAR=56,BY_KEY=Object.fromEntries(PARAMS.map(p=>[p[1],p]));
 const RANGES=(()=>{const lo=new Array(NPAR).fill(0),hi=new Array(NPAR).fill(1),def=new Array(NPAR).fill(0);for(const p of PARAMS){lo[p[0]]=p[3];hi[p[0]]=p[4];def[p[0]]=p[5]}return{lo,hi,def}})();
 const GROUPS=[['hydra','HYDRA','Three operators in a feedback ring: A is heard, B bends A, C bends B, A bends C.'],
- ['organic','ORGANIC · WAVE & BREATH','Harmonic warmth, sub-octave, ring modulation and shaped breath / percussive attack noise.',true],
+ ['organic','ORGANIC · WAVE & BREATH','Harmonic warmth, sub-octave, ring modulation and shaped breath / percussive attack noise.'],
  ['escher','ESCHER','Endless staircase: a stack of partials that rises or falls forever. The stack interval is free (2 = octaves, 3 = tritaves …).'],
  ['shape','SHAPE','Wavefolder, morphing filter, keytracking and sample dust.'],
  ['env','ENVELOPE','How notes appear, sustain, vanish and slide.'],
- ['modenv','MOD ENVELOPE · PLUCK & SWEEP','Fast per-note decay envelope onto FM, wavefold, filter cutoff and pitch zap.',true],
- ['space','VOCAL & SPACE','Three-band vocal formant morph (U–O–A–E–I) and lush allpass cloud diffuser.',true],
+ ['modenv','MOD ENVELOPE · PLUCK & SWEEP','Fast per-note decay envelope onto FM, wavefold, filter cutoff and pitch zap.'],
+ ['space','VOCAL & SPACE','Three-band vocal formant morph (U–O–A–E–I) and lush allpass cloud diffuser.'],
  ['spiral','SPIRAL','Frequency shifter and a damped echo whose repeats spiral in pitch.'],
  ['crystal','CRYSTAL','Resonators tuned to the Main Room grid ring along with the sound.'],
  ['chaos','CHAOS','A Lorenz attractor moves the sound. It never repeats.'],['out','OUT','']];
@@ -150,7 +150,8 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    const out=outputs[0];if(!out||!out[0])return true;
    const oL=out[0],oR=out[1]||out[0],n=oL.length;
    if(this.script){const sc=this.script;while(this.scriptAt<sc.length&&sc[this.scriptAt].f<currentFrame+n){this.handle(sc[this.scriptAt].m);this.scriptAt++}}
-   const fin=this.fxIn&&inputs[0]&&inputs[0][0]?inputs[0]:null;if(fin){const a=fin[0];for(let i=0;i<a.length;i+=8)if(a[i]>1e-6||a[i]<-1e-6){this.quiet=0;break}} // effect mode: an input wakes the engine
+   const fin=this.fxIn&&inputs[0]&&inputs[0][0]?inputs[0]:null;
+   if(fin){const a=fin[0],b=fin[1];for(let i=0;i<a.length;i+=4){const x=a[i],y=b?b[i]:0;if(x>1e-6||x<-1e-6||y>1e-6||y<-1e-6){this.quiet=0;break}}} // effect mode: either stereo channel wakes the engine
    if(this.active===0&&this.quiet>=this.sleepBlocks)return true; // asleep: outputs are already zero
    if(n>this.bL.length){this.bL=new Float32Array(n);this.bR=new Float32Array(n)} // only if a host ever changes the quantum
    this.control(n);this.voices(n);if(fin){const a=fin[0],b=fin[1]||fin[0],bL=this.bL,bR=this.bR;for(let i=0;i<n;i++){bL[i]+=a[i];bR[i]+=b[i]}}this.shape(n);this.formant(n);this.crystal(n);this.shifter(n);this.echo(n);this.space(n);this.output(n,oL,oR);
@@ -337,7 +338,9 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
     this.dW=w;this.st[5]=dCur;this.st[4]=ph;this.st[11]=edL<1e-20&&edL>-1e-20?0:edL;this.st[12]=edR<1e-20&&edR>-1e-20?0:edR}
   }
   space(n){
-   const cur=this.cur,spMix=cur[54];if(spMix<=.001)return;
+   const cur=this.cur,spMix=cur[54];
+   if(spMix<=.001){if(this.st[13]){this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.st[13]=0}return}
+   this.st[13]=1;
    const bL=this.bL,bR=this.bR,isr=this.isr;
    const al1=this.spAL1,al2=this.spAL2,ar1=this.spAR1,ar2=this.spAR2,tl=this.spTL,tr=this.spTR,pos=this.spPos,lp=this.spLp;
    const lAL1=al1.length,lAL2=al2.length,lAR1=ar1.length,lAR2=ar2.length,lTL=tl.length,lTR=tr.length;
@@ -369,9 +372,9 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
      x=bR[i];y=x-x2+.9995*y2;x2=x;y2=y;a=y*dg;a=a>3?1:a<-3?-1:a*(27+a*a)/(27+9*a*a);a*=lvl;if(oR!==oL)oR[i]=a;if(a>peak)peak=a;else if(-a>peak)peak=-a}
     dc[0]=x1;dc[1]=y1<1e-20&&y1>-1e-20?0:y1;dc[2]=x2;dc[3]=y2<1e-20&&y2>-1e-20?0:y2;
     if(!(peak<=1.5)||!(y1===y1)||!(y2===y2)){ // a non-finite state must never reach the master: silence this block and reset every memory
-     for(let i=0;i<n;i++){oL[i]=0;if(oR!==oL)oR[i]=0}this.svf.fill(0);this.fmS.fill(0);this.rY.fill(0);this.H.fill(0);this.dL.fill(0);this.dR.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.vPrev.fill(0);this.vNSt.fill(0);this.st[11]=0;this.st[12]=0;peak=0}
+     for(let i=0;i<n;i++){oL[i]=0;if(oR!==oL)oR[i]=0}this.svf.fill(0);this.fmS.fill(0);this.rY.fill(0);this.H.fill(0);this.dL.fill(0);this.dR.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.vPrev.fill(0);this.vNSt.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0;peak=0}
     this.st[6]=peak;this.quiet=this.active===0&&peak<1e-5?this.quiet+1:0;
-    if(this.active===0&&this.quiet===this.sleepBlocks){this.dL.fill(0);this.dR.fill(0);this.H.fill(0);this.rY.fill(0);this.svf.fill(0);this.fmS.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.st[11]=0;this.st[12]=0} // going to sleep with clean memories
+    if(this.active===0&&this.quiet===this.sleepBlocks){this.dL.fill(0);this.dR.fill(0);this.H.fill(0);this.rY.fill(0);this.svf.fill(0);this.fmS.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0} // going to sleep with clean memories
    }
   }
  }
@@ -447,7 +450,7 @@ function fxBus(ctx,{params,res,dest}){const input=ctx.createGain();let node=null
  return {input,ready,set(p2,r2){if(p2)cur.params=p2.slice();if(r2&&r2.length)cur.res=r2.slice();if(node){if(p2)node.port.postMessage({t:'all',v:cur.params});if(r2&&r2.length)node.port.postMessage({t:'res',hz:cur.res})}},
   dispose(){dead=true;try{input.disconnect()}catch{}try{node?.port.postMessage({t:'dispose'});node?.disconnect()}catch{}}}}
 /* ---------- patches ---------- */
-/* A patch is a sound (the 39 numbers), not a tuning. `grid` is only a suggestion shown next to the patch. */
+/* A patch is a sound (the 56 numbers), not a tuning. `grid` is only a suggestion shown next to the patch. */
 const patch=(name,grid,over)=>{const params=defaultParams();for(const k in over)params[BY_KEY[k][0]]=over[k];return{id:'factory:'+name,name,grid,params}};
 const FACTORY=[
  patch('Liquid Bell','ji',{ratioB:3.5,ratioC:7.07,fmAB:2.2,fmBC:.7,fmCA:.1,opMix:.05,fold:.05,attack:.004,release:2.6,delayTime:.33,delayFb:.5,delayMix:.32,loopShift:.4,detune:6,cPan:.35}),
@@ -467,36 +470,43 @@ const FACTORY=[
 /* `scale` / `root` of patches saved by the first version of this room are kept untouched (never deleted), but no longer used. */
 function sanitizePatch(p,fallbackName){const out={id:typeof p?.id==='string'?p.id:'user:'+uid(),name:String(p?.name||fallbackName||'Patch').slice(0,60),params:sanitizeParams(p?.params)};
  if(typeof p?.grid==='string')out.grid=p.grid.slice(0,80);if(typeof p?.scale==='string')out.scale=p.scale.slice(0,2000);const root=Number(p?.root);if(root>=8&&root<=8000)out.root=root;return out}
+const GROUP_IDS=new Set(GROUPS.map(g=>g[0]));
+function sanitizeCollapsed(c){const out={};if(c&&typeof c==='object')for(const k of Object.keys(c))if(GROUP_IDS.has(k)&&c[k]===true)out[k]=true;return out}
 const METRO_DEFAULT={bpm:108,beats:4,vol:.5};
 function sanitizeMetro(m){return{bpm:clamp(Number(m?.bpm)||METRO_DEFAULT.bpm,20,400),beats:clamp(Number(m?.beats)||METRO_DEFAULT.beats,.5,64),vol:clamp(Number.isFinite(Number(m?.vol))?Number(m.vol):METRO_DEFAULT.vol,0,1)}}
 function loadStore(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return null;const data=JSON.parse(raw);if(data?.format!==FORMAT)return null;
   return{working:sanitizePatch(data.working,'Working patch'),user:Array.isArray(data.user)?data.user.slice(0,500).map(p=>sanitizePatch(p)):[],hold:data.hold===true,snap:data.snap!==false,bounceSec:clamp(Number(data.bounceSec)||8,.5,120),
-   orient:data.orient==='piano'?'piano':'live',flip:data.flip===true,mirror:data.mirror===true,large:data.large===true,log:data.log===true,edges:data.edges!==false,oct:clamp(Math.round(Number(data.oct)||0),-3,4),metro:sanitizeMetro(data.metro)}}catch{return null}}
-function saveStore(state){try{localStorage.setItem(STORE_KEY,JSON.stringify({format:FORMAT,version:VERSION,working:state.working,user:state.user,hold:state.hold,snap:state.snap,bounceSec:state.bounceSec,orient:state.orient,flip:state.flip,mirror:state.mirror,large:state.large,log:state.log,edges:state.edges,oct:state.oct,metro:state.metro,updatedAt:Date.now()}));return true}catch{return false}}
+   orient:data.orient==='piano'?'piano':'live',flip:data.flip===true,mirror:data.mirror===true,large:data.large===true,log:data.log===true,edges:data.edges!==false,oct:clamp(Math.round(Number(data.oct)||0),-3,4),metro:sanitizeMetro(data.metro),collapsed:sanitizeCollapsed(data.collapsed)}}catch{return null}}
+function saveStore(state){try{localStorage.setItem(STORE_KEY,JSON.stringify({format:FORMAT,version:VERSION,working:state.working,user:state.user,hold:state.hold,snap:state.snap,bounceSec:state.bounceSec,orient:state.orient,flip:state.flip,mirror:state.mirror,large:state.large,log:state.log,edges:state.edges,oct:state.oct,metro:state.metro,collapsed:sanitizeCollapsed(state.collapsed),updatedAt:Date.now()}));return true}catch{return false}}
 
-/* ---------- ROOM5-08: host for the Live Room (preparation, not wired to any control yet) ----------
+/* ---------- ROOM5-08: host for the Live Room ----------
    One headless engine per lane ("keyboard", "wave"), so keyboard and Wave Starter may use different patches at the same time.
    No analysers, no mandala, no metronome: nothing is drawn in the Live Room. Sound ids are "psylab:<patch id>" (same pattern as "sample:" / "nodal:").
    The engine is created on the first note of a lane, not before; reading the patch list costs one localStorage read. */
 const LiveHost=(()=>{
  const engines=new Map(),active=new Map(),PREFIX='psylab:';
+ let unsubGrid=null;
+ const currentRes=()=>{try{return gridResonators(liveGridParams(),0)}catch{return [220]}};
+ const syncGridRes=()=>{const hz=currentRes();for(const r of engines.values())r.engine.setRes(hz)};
+ const ensureGridSub=()=>{if(unsubGrid||!engines.size)return;try{if(typeof __NodalBallGrid!=='undefined'&&typeof __NodalBallGrid.subscribe==='function')unsubGrid=__NodalBallGrid.subscribe(syncGridRes)}catch{}};
+ const releaseGridSub=()=>{if(unsubGrid&&!engines.size){try{unsubGrid()}catch{}unsubGrid=null}};
  const patches=()=>{const st=loadStore();return FACTORY.concat(st?st.user:[])};
  const isId=v=>typeof v==='string'&&v.startsWith(PREFIX);
  const find=id=>{const pid=isId(id)?id.slice(PREFIX.length):id;return patches().find(q=>q.id===pid)||null};
- const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: no Hold, no effect sends yet',originLabel:'Psy Lab'}));
+ const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ & Loop-Rec active, no Hold patterns',originLabel:'Psy Lab'}));
  /* HOT path rule: a note-on never reads storage. The patch of a lane is looked up when the sound id changes (or on prepare(), i.e. when it is chosen / restored). */
  function engineFor(lane,id,reload){let rec=engines.get(lane);if(rec&&rec.id===id&&!reload)return rec.engine;const pt=find(id);if(!pt)return null;
-  if(!rec){rec={engine:new PsyEngine({visual:false}),id:null};rec.engine.lane=lane;engines.set(lane,rec)}
-  rec.id=id;rec.engine.setAll(pt.params);return rec.engine}
+  if(!rec){rec={engine:new PsyEngine({visual:false}),id:null};rec.engine.lane=lane;engines.set(lane,rec);ensureGridSub()}
+  rec.id=id;rec.engine.setAll(pt.params);rec.engine.setRes(currentRes());return rec.engine}
  /* ROOM5-11: the processor keeps voice ids in a typed array (numbers only). ROOM5-10 sent string ids ("keyboard:KeyA"), so +id was NaN, no note-off ever matched
     and every Live note sounded until the voices were stolen. Each live note now gets its own number; the string key only lives here. */
  let serial=0;
  const voice=(lane,keyId)=>lane+':'+keyId;
  function silence(lane){for(const[k,v]of active)if(!lane||k.startsWith(lane+':')){v.e.noteOff(v.n);active.delete(k)}}
- function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane)}}
+ function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane);releaseGridSub()}}
  return{isId,find,entries,factoryNames:()=>FACTORY.map(q=>q.name),
   prepare(lane,id){const e=engineFor(lane,id,true);if(e)e.ensure().catch(()=>{});return !!e},
-  /* PSY-X: the Live Room's X gradient drives the pad regulator of Room V (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room V's single pad */
+  /* PSY-X: the Live Room's X gradient drives the pad regulator of Room IV (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room IV's single pad */
   macro(lane,v){const r=engines.get(lane);if(r&&Number.isFinite(v)&&r.engine.params[37]!==v)r.engine.setParam(37,v)},
   start(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId),old=active.get(k);if(old)old.e.noteOff(old.n);
    const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true},
@@ -574,15 +584,13 @@ const CSS=`
 .xpl-note{color:#9f96c4;font-size:10px;line-height:1.45}
 .xpl-panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .xpl-panel{border:1px solid #33285c;border-radius:8px;padding:9px 10px 10px;background:linear-gradient(160deg,rgba(40,22,78,.55),rgba(10,8,24,.75))}
-.xpl-panel.is-ext{border-color:#44527a;background:linear-gradient(160deg,rgba(24,42,84,.58),rgba(10,12,28,.78))}
 .xpl-panel.is-collapsed{padding:7px 10px}
 .xpl-panel.is-locked{border-color:#7c5b2b}
 .xpl-panel-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 2px}
 .xpl-panel.is-collapsed .xpl-panel-head{margin-bottom:0}
-.xpl-panel-toggle{display:inline-flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;text-align:left;background:none!important;border:none!important;padding:0!important;min-height:20px!important;font-size:11px;letter-spacing:.16em;color:#ffd166;font-weight:700}
-.xpl-panel.is-ext .xpl-panel-toggle{color:#7eeeff}
-.xpl-panel-toggle:hover{color:#fff!important}
-.xpl-panel-dot{width:7px;height:7px;border-radius:50%;background:#5ef2ff;box-shadow:0 0 7px #5ef2ff;flex:0 0 auto}
+.xpl .xpl-panel-toggle{display:inline-flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;text-align:left;background:none!important;border:none!important;padding:0!important;min-height:20px!important;font-size:11px;letter-spacing:.16em;color:#ffd166;font-weight:700}
+.xpl .xpl-panel-toggle:hover{color:#fff!important}
+.xpl-panel-dot{width:7px;height:7px;border-radius:50%;background:#ffd166;box-shadow:0 0 7px #ffd166;flex:0 0 auto}
 .xpl-lock-btn{padding:2px 6px!important;min-height:22px!important;font-size:10px!important;border-color:#3e3268!important;color:#a79bc9!important}
 .xpl-lock-btn[aria-pressed=true]{background:#4a3517!important;border-color:#f59e0b!important;color:#fde68a!important}
 .xpl-panel h3{margin:0 0 2px;font-size:11px;letter-spacing:.2em;color:#ffd166}
@@ -733,14 +741,14 @@ const useGrid=()=>{P.useSyncExternalStore(__NodalBallGrid.subscribe,__NodalBallG
 function XenPsyLabRoom(){
  useStyle();
  const gridParams=useGrid(),keyboardLayout=P.useSyncExternalStore(__XenKeyboardLayout.subscribe,__XenKeyboardLayout.getSnapshot,__XenKeyboardLayout.getSnapshot);
- const initial=P.useMemo(()=>loadStore()||{working:{...sanitizePatch(FACTORY[0]),id:'working'},user:[],hold:false,snap:true,bounceSec:8,orient:'live',flip:false,mirror:false,large:false,log:false,edges:true,oct:0,metro:{...METRO_DEFAULT}},[]);
+ const initial=P.useMemo(()=>loadStore()||{working:{...sanitizePatch(FACTORY[0]),id:'working'},user:[],hold:false,snap:true,bounceSec:8,orient:'live',flip:false,mirror:false,large:false,log:false,edges:true,oct:0,metro:{...METRO_DEFAULT},collapsed:{}},[]);
  const patchRef=P.useRef(initial.working),engineRef=P.useRef(null),metroRef=P.useRef(null);if(!engineRef.current)engineRef.current=new PsyEngine();if(!metroRef.current)metroRef.current=new Metronome();
  const engine=engineRef.current,metro=metroRef.current;
  const[user,setUser]=P.useState(initial.user),[selected,setSelected]=P.useState(''),[epoch,setEpoch]=P.useState(0);
  const[hold,setHold]=P.useState(initial.hold),[bounceSec,setBounceSec]=P.useState(initial.bounceSec),[orient,setOrient]=P.useState(initial.orient),[oct,setOct]=P.useState(initial.oct),[flip,setFlip]=P.useState(initial.flip),[mirror,setMirror]=P.useState(initial.mirror),[large,setLarge]=P.useState(initial.large),[logAxis,setLogAxis]=P.useState(initial.log),[edges,setEdges]=P.useState(initial.edges);
  const[metroOn,setMetroOn]=P.useState(false),[metroCfg,setMetroCfg]=P.useState(initial.metro);
  const[status,setStatus]=P.useState(''),[busy,setBusy]=P.useState(false),[mutate,setMutate]=P.useState(.25);
- const[collapsed,setCollapsed]=P.useState(()=>({organic:true,modenv:true,space:true}));
+ const[collapsed,setCollapsed]=P.useState(()=>sanitizeCollapsed(initial.collapsed));
  const[locked,setLocked]=P.useState(()=>({}));
  const[morphOpen,setMorphOpen]=P.useState(false),[morphA,setMorphA]=P.useState(FACTORY[0].id),[morphB,setMorphB]=P.useState(FACTORY[8]?.id||FACTORY[1].id),[morphAmt,setMorphAmt]=P.useState(0);
  const[dialog,setDialog]=P.useState(null);
@@ -751,16 +759,16 @@ function XenPsyLabRoom(){
   const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setDialog(null)}};
   window.addEventListener('keydown',onKey,true);return()=>window.removeEventListener('keydown',onKey,true)},[dialog?.kind,dialog?.openedAt]);
  const undoRef=P.useRef([]),[undoCount,setUndoCount]=P.useState(0),morphSnapshotRef=P.useRef(null);
- const live=P.useRef({hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg});live.current={hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg};
+ const live=P.useRef({hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed});live.current={hold,user,bounceSec,orient,flip,mirror,large,log:logAxis,edges,oct,metro:metroCfg,collapsed};
  const padRef=P.useRef(null),canvasRef=P.useRef(null),scopeRef=P.useRef(null),readoutRef=P.useRef(null),rootRef=P.useRef(null),beatRef=P.useRef(null);
  const held=P.useRef(new Map()),latched=P.useRef(new Map()),notesHz=P.useRef(new Map()),arrow=P.useRef({up:false,down:false,left:false,right:false,id:null}),intensity=P.useRef(.5),keyLines=P.useRef({sig:'',lines:[]}),saveTimer=P.useRef(0),noteSeq=P.useRef(100),tapTimes=P.useRef([]);
  const focus=P.useRef({x:PAD_W*.5,y:PAD_H*.5,inside:false}),ball=P.useRef({cursorX:PAD_W*.5,cursorY:PAD_H*.5,freq:0});
  const gridRef=P.useRef(null);gridRef.current=gridParams;
 
- const snapshot=()=>{const l=live.current;return{working:{...patchRef.current,id:'working'},user:l.user,hold:l.hold,snap:true,bounceSec:l.bounceSec,orient:l.orient,flip:l.flip,mirror:l.mirror,large:l.large,log:l.log,edges:l.edges,oct:l.oct,metro:l.metro}};
+ const snapshot=()=>{const l=live.current;return{working:{...patchRef.current,id:'working'},user:l.user,hold:l.hold,snap:true,bounceSec:l.bounceSec,orient:l.orient,flip:l.flip,mirror:l.mirror,large:l.large,log:l.log,edges:l.edges,oct:l.oct,metro:l.metro,collapsed:l.collapsed}};
  const persist=P.useCallback(()=>{clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>saveStore(snapshot()),600)},[]);
  const flush=P.useCallback(()=>{clearTimeout(saveTimer.current);saveStore(snapshot())},[]);
- P.useEffect(()=>{persist()},[hold,user,bounceSec,orient,flip,mirror,large,logAxis,edges,oct,metroCfg,persist]);
+ P.useEffect(()=>{persist()},[hold,user,bounceSec,orient,flip,mirror,large,logAxis,edges,oct,metroCfg,collapsed,persist]);
  /* the crystal resonators follow the Main Room grid (and the octave shift) */
  P.useEffect(()=>{engine.setRes(gridResonators(gridParams,oct))},[gridParams,oct,engine]);
  P.useEffect(()=>{engine.setAll(patchRef.current.params);const onHide=()=>flush();window.addEventListener('pagehide',onHide);
@@ -889,7 +897,7 @@ function XenPsyLabRoom(){
  const touched=P.useCallback(()=>{persist()},[persist]);
  const pushUndo=P.useCallback(params=>{undoRef.current.push(params.slice());if(undoRef.current.length>24)undoRef.current.shift();setUndoCount(undoRef.current.length)},[]);
  const loadPatch=P.useCallback((p,note,recordUndo=true)=>{if(recordUndo)pushUndo(patchRef.current.params);const clean=sanitizePatch(p);patchRef.current={...clean,id:'working'};engine.setAll(clean.params);setEpoch(e=>e+1);setStatus(note||('Loaded “'+clean.name+'”.'));persist()},[engine,persist,pushUndo]);
- const doUndo=()=>{const prev=undoRef.current.pop();if(!prev)return;setUndoCount(undoRef.current.length);loadPatch({...patchRef.current,params:prev},'Undid last patch change.',false)};
+ const doUndo=()=>{const prev=undoRef.current.pop();if(!prev)return;morphSnapshotRef.current=null;setUndoCount(undoRef.current.length);loadPatch({...patchRef.current,params:prev},'Undid last patch change.',false)};
  const all=P.useMemo(()=>[...FACTORY,...user],[user]);
  const onSelect=id=>{setSelected(id);const p=all.find(x=>x.id===id);if(p){loadPatch(p);setMorphA(p.id);setMorphAmt(0);morphSnapshotRef.current=null}};
  const selectedPatch=all.find(x=>x.id===selected),suggestion=selectedPatch?.grid,suggestionLabel=suggestion?ti(j0,suggestion):'';
@@ -913,6 +921,7 @@ function XenPsyLabRoom(){
   dialog.apply(v);setDialog(null)};
  const doMutate=()=>{const params=patchRef.current.params.slice();let moved=0;for(const p of PARAMS){if(p[8]==='hidden'||p[1]==='level'||locked[p[8]])continue;if(Math.random()<.55){const t=clamp(toUnit(p,params[p[0]])+(Math.random()-.5)*2*mutate*.6,0,1);params[p[0]]=fromUnit(p,t);moved++}}
   if(!moved){setStatus('All mutable sections are locked — unlock a module to mutate.');return}
+  morphSnapshotRef.current=null;
   params[BY_KEY.delayFb[0]]=Math.min(params[BY_KEY.delayFb[0]],.95);loadPatch({...patchRef.current,params},'Mutated by '+Math.round(mutate*100)+' %. Use Undo to revert or Lock modules to protect them.')};
  const applyMorph=(amt,aId=morphA,bId=morphB)=>{
   const pA=all.find(x=>x.id===aId)||FACTORY[0],pB=all.find(x=>x.id===bId)||FACTORY[1];
@@ -936,17 +945,17 @@ function XenPsyLabRoom(){
   u.jsxs('div',{className:'xpl-note',role:'radiogroup','aria-label':'Snap ball to grid',children:[' Snap ball: ',...[['scale','Scale','The pad lands on the open Grid tones; muted steps of the scale are skipped.'],['grid','Grid','The pad lands on every Grid line, muted steps included (chromatic).'],['free','Free','The pad glides freely, no Snap. The keys still play the open Grid tones (chords on the keys, a glissando lead on the pad).']].map(([m,l,tt])=>u.jsx('button',{key:m,type:'button',role:'radio','aria-checked':__xenCursorSnapMode(gridParams)===m,title:tt,style:{marginLeft:4,fontWeight:__xenCursorSnapMode(gridParams)===m?700:400,color:__xenCursorSnapMode(gridParams)===m?'#9fe8b0':undefined},onClick:()=>__NodalBallGrid.update({lockCursorToGrid:m!=='free',cursorSnapAll:m==='grid'}),children:l},m))]}),
   u.jsx('button',{type:'button',onClick:()=>{const n=Zd(gridParams.gridTuning);__NodalBallGrid.update({manualGridMutedSteps:[],manualGridStepOffsets:Array.from({length:n},()=>0)});setStatus('Grid reset: all steps on, offsets 0.')},children:'Grid reset'})]});
 
- const panels=GROUPS.map(([id,title,text,isExt])=>{
+ const panels=GROUPS.map(([id,title,text])=>{
   const groupParams=PARAMS.filter(p=>p[8]===id);
   const isClosed=!!collapsed[id],isLocked=!!locked[id];
-  const isActive=isExt&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-p[5])>1e-3);
-  return u.jsxs('section',{className:'xpl-panel'+(isExt?' is-ext':'')+(isClosed?' is-collapsed':'')+(isLocked?' is-locked':''),'aria-label':title,'data-psy-panel':id,children:[
+  const isActive=isClosed&&groupParams.some(p=>Math.abs(patchRef.current.params[p[0]]-p[5])>1e-3);
+  return u.jsxs('section',{className:'xpl-panel'+(isClosed?' is-collapsed':'')+(isLocked?' is-locked':''),'aria-label':title,'data-psy-panel':id,children:[
    u.jsxs('div',{className:'xpl-panel-head',children:[
     u.jsxs('button',{type:'button',className:'xpl-panel-toggle','data-psy-panel-toggle':id,'aria-expanded':!isClosed,
-     onClick:()=>setCollapsed(c=>({...c,[id]:!c[id]})),children:[
+     onClick:()=>setCollapsed(c=>{const next={...c};if(next[id])delete next[id];else next[id]=true;return next}),children:[
       u.jsx('span',{'aria-hidden':'true',children:isClosed?'▸':'▾'}),
       u.jsx('span',{children:title}),
-      isActive?u.jsx('span',{className:'xpl-panel-dot',title:'Active in current patch'}):null
+      isActive?u.jsx('span',{className:'xpl-panel-dot',title:'Modified in current patch'}):null
     ]}),
     u.jsx('button',{type:'button',className:'xpl-lock-btn','data-psy-lock':id,'aria-pressed':isLocked,
      title:isLocked?'Unlock module (allow Mutate & Morph)':'Lock module (protect from Mutate & Morph)',

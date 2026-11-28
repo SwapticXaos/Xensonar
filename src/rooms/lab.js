@@ -2070,13 +2070,6 @@ function __xenSongPartsFromRoundTrip(asset){
  const seen=new Set();for(const q of inc.parts){const k=kindOf(q.l),nm=kindName(q);if(seen.has(k))continue;seen.add(k);if(nm||(q.c&&q.c!==E.colorOf(k)))E.setKind(asset,k,{...(nm?{name:nm}:{}),...(q.c&&q.c!==E.colorOf(k)?{color:q.c}:{})})}
  return result;
 }
-/* TAKT-SNAP-06: __xenSnapMaskDrag only serves Beat snap on the automatic analysis's tracked beat grid. Bar and Segment always follow the Taktometer. */
-function __xenSnapMaskDrag(range,mode,source,anchorTime=null){
- const g=__xenAnalysisBeatGrid(source);if(!range||!g)return range;
- const m=__xenSongPartsEdit.snapMode();if(m!=='beat')return range;
- const edge=mode==='resize-start'?'start':mode==='resize-end'?'end':mode==='move'?'move':'both';
- return __xenSongPartsEdit.snapRange(range,g,'beat',edge,Number(source.durationSec)||Infinity,anchorTime);
-}
 /* the last numbers typed into "Subdivide every / evenly" (for the next menu) and the parser for bar counts: 7, 1.5, 1,5, 3/2 */
 const __xenSongSubdivideLast={every:'2',even:'4'};
 const __XEN_PART_SWATCHES=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80','#94a3b8','#f5f5f4'];
@@ -4617,5 +4610,5 @@ function __F341WorkbenchEntry(){
 function QGe(props){
  return props.layout==='picker'?u.jsx(__F341BaseHearing,props):u.jsxs(u.Fragment,{children:[u.jsx(__F341BaseHearing,props),props.donorSelected?u.jsx(__F341WorkbenchEntry,{}):null]});
 }
-return Object.freeze({"OWe":OWe,"jWe":jWe,"WWe":WWe});
+return Object.freeze({"OWe":OWe,"jWe":jWe,"WWe":WWe,"meterAnalysis":__xenMeterAnalysis});
 })()
