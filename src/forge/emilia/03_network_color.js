@@ -28,7 +28,7 @@ function __emiliaLocalSpectrum(x,y,role,strength){
   if(__emiliaLocalSpectrumCache.size>64)__emiliaLocalSpectrumCache.delete(__emiliaLocalSpectrumCache.keys().next().value);
   return basis;
 }
-function compileEmiliaNetworkColor(model){
+function compileEmiliaNetworkColor(model,character=null){
   const base=__XenNodalModel.compile(model),n=base.nodes.length;
   if(!n)return base;
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -97,7 +97,8 @@ function compileEmiliaNetworkColor(model){
       neighborhood:{dx:dx[i],dy:dy[i],degree:degree[i]}
     });
   });
-  return Object.freeze({...base,key:'emilia-hx-reciprocal-v4:'+base.key,
-    emiliaWeave:Object.freeze({version:4,sources,links,order,centerX,centerY,spread,anisotropy,hxSource:compileEmiliaHXSource(model,{centerX,centerY,spread,anisotropy})}),
+  const charTag=character?':'+JSON.stringify(character):'';
+  return Object.freeze({...base,key:'emilia-hx-reciprocal-v4:'+base.key+charTag,
+    emiliaWeave:Object.freeze({version:4,sources,links,order,centerX,centerY,spread,anisotropy,character:character?Object.freeze({...character}):null,hxSource:compileEmiliaHXSource(model,{centerX,centerY,spread,anisotropy},character)}),
     emiliaInteraction:'hx-reciprocal-v4',cost:Math.max(base.cost,n*3)});
 }

@@ -4,6 +4,33 @@ let __NodalSessionDraft = null;
 let __NodalPendingEditTarget = null;
 let __NodalPendingLibraryEntry = null;
 const __NodalOrgans = {sub: {label: 'Sub', color: '#eead79', glyph: '∿'}, resonator: {label: 'Resonator', color: '#78d9d0', glyph: '◎'}, formant: {label: 'Formant', color: '#d8b2e8', glyph: '◖'}, fold: {label: 'Fold', color: '#ff8e83', glyph: '⋀'}, drive: {label: 'Drive', color: '#e4bc6b', glyph: '◈'}, tilt: {label: 'Tilt', color: '#a4c7f0', glyph: '╱'}};
+function __xenNodalOrganSigil(h, role, color) {
+  switch (role) {
+    case 'sub':
+      return h('path', {d:'M-16 0 C-10 -15 -3 -15 0 0 S10 15 16 0', fill:'none', stroke:color, strokeWidth:3.4, strokeLinecap:'round'});
+    case 'resonator':
+      return h('g', {fill:'none', stroke:color},
+        h('circle', {r:14, strokeWidth:2.6}),
+        h('circle', {r:6.5, strokeWidth:2.2}),
+        h('circle', {r:2.2, fill:color, stroke:'none'}));
+    case 'formant':
+      return h('g', {fill:'none', stroke:color},
+        h('path', {d:'M-11 -13 A14 14 0 0 1 -11 13 Z', fill:color, fillOpacity:.24, strokeWidth:2.6}),
+        h('path', {d:'M2 -9 A11 11 0 0 1 2 9', strokeWidth:2.4, strokeLinecap:'round'}),
+        h('path', {d:'M9 -13 A16 16 0 0 1 9 13', strokeWidth:2.1, strokeOpacity:.72, strokeLinecap:'round'}));
+    case 'fold':
+      return h('path', {d:'M-16 10 L-7 -11 L0 6 L7 -11 L16 10', fill:'none', stroke:color, strokeWidth:3.1, strokeLinecap:'round', strokeLinejoin:'round'});
+    case 'drive':
+      return h('g', {fill:'none', stroke:color},
+        h('polygon', {points:'0,-15 15,0 0,15 -15,0', fill:color, fillOpacity:.18, strokeWidth:2.6}),
+        h('circle', {r:4.2, fill:color, stroke:'none'}));
+    default: // tilt
+      return h('g', {fill:'none', stroke:color},
+        h('line', {x1:-14, y1:11, x2:14, y2:-11, strokeWidth:3.2, strokeLinecap:'round'}),
+        h('circle', {cx:-11, cy:9, r:2.6, fill:color, stroke:'none'}),
+        h('circle', {cx:11, cy:-9, r:2.6, fill:color, stroke:'none'}));
+  }
+}
 function nodalStarter(kind = 'glass') {
   const roles = kind === 'ember' ? ['sub', 'resonator', 'fold'] : kind === 'breath' ? ['formant', 'resonator', 'tilt'] : ['resonator', 'resonator', 'resonator'];
   return __XenNodalModel.normalize({schema: __XenNodalModel.schema, schemaVersion: 1, kernelVersion: __XenNodalModel.kernelVersion,

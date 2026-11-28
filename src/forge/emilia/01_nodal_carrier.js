@@ -5,11 +5,25 @@ const __Emilia = (() => {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
   const listeners=new Set();let revision=0,serial=0,preview=null,previewEpoch=0;
   let previewRenderer=null;
+  const DEFAULT_CHARACTER=Object.freeze({grit:.78,core:.32,width:.56,tone:0,resonance:0,motion:.16,space:.22});
+  function normalizeCharacter(c){
+    const src=c&&typeof c==='object'?c:DEFAULT_CHARACTER;
+    return Object.freeze({
+      grit:clamp(src.grit??DEFAULT_CHARACTER.grit,0,1),
+      core:clamp(src.core??DEFAULT_CHARACTER.core,0,1),
+      width:clamp(src.width??DEFAULT_CHARACTER.width,0,1),
+      tone:clamp(src.tone??DEFAULT_CHARACTER.tone,-1,1),
+      resonance:clamp(src.resonance??DEFAULT_CHARACTER.resonance,0,1),
+      motion:clamp(src.motion??DEFAULT_CHARACTER.motion,0,1),
+      space:clamp(src.space??DEFAULT_CHARACTER.space,0,1)
+    });
+  }
   function normalized(input){
     if(input?.schema==='xensonar.emilia-instrument'&&!([1,2,3,4,5,6,7,8,9,10].includes(input.version)||input.version==null))throw Error('Unsupported Emilia recipe version');
     const raw=input?.schema==='xensonar.emilia-instrument'?input.model:input;
+    const character=normalizeCharacter(input?.schema==='xensonar.emilia-instrument'?input.character:undefined);
     const model=__XenNodalModel.normalize({...raw,nodes:Array.isArray(raw?.nodes)?raw.nodes.slice(0,MAX_NODES):raw?.nodes,name:'Emilia',excitation:{kind:'tone',level:.65},articulation:{durationSec:4,attackSec:.004,releaseSec:.08,volumeEnvelope:null,pitchEnvelope:null}});
-    return Object.freeze({schema:'xensonar.emilia-instrument',version:10,engine:ENGINE,model});
+    return Object.freeze({schema:'xensonar.emilia-instrument',version:10,engine:ENGINE,model,character});
   }
   function starter(){
     // Factory reference: user's seven-node Emilia figure, 2026-10-25.
@@ -39,7 +53,7 @@ const __Emilia = (() => {
   }
   const snapshot=()=>instrument;
   const subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
-  const semanticKey=input=>{const r=normalized(input);return JSON.stringify({engine:ENGINE,referenceHz:r.model.referenceHz,body:__XenNodalModel.semanticKey(r.model)})};
+  const semanticKey=input=>{const r=normalized(input);return JSON.stringify({engine:ENGINE,referenceHz:r.model.referenceHz,character:r.character,body:__XenNodalModel.semanticKey(r.model)})};
   // Preview is a sustained, explicitly stoppable material sample. Changing the recipe
   // replaces the loop using short gain crossfades, never a click-per-mousemove queue.
   function stopPreview(){
@@ -68,7 +82,8 @@ const __Emilia = (() => {
     if(next==null)return;
     try{set(next,{invalidate:false});}catch(error){console.warn('[Emilia] Invalid recipe, restoring default',error);set(starter(),{invalidate:false});}
   }
-  const modify=(input,fn)=>{const r=normalized(input);return normalized({...r.model,...fn(r.model)})};
+  const modify=(input,fn)=>{const r=normalized(input);return normalized({...r,model:{...r.model,...fn(r.model)}})};
+  const setCharacter=(input,patch)=>{const r=normalized(input);return normalized({...r,character:{...r.character,...patch}})};
   const moveNode=(input,id,x,y)=>modify(input,m=>({nodes:m.nodes.map(n=>n.id===id?{...n,x:clamp(x,0,1),y:clamp(y,0,1)}:n)}));
   const editNode=(input,id,patch)=>modify(input,m=>({nodes:m.nodes.map(n=>n.id===id?{...n,...patch,label:patch.role?__NodalOrgans[patch.role]?.label:n.label}:n)}));
   function createNode(input,role='resonator'){
@@ -121,7 +136,7 @@ const __Emilia = (() => {
     const tester=__XenNodalDSP.voice(plan,{frequency:220,held:true,velocity:.84,gain:.68,attackSec:.004,offlineDurationSec:1.2},sr);
     let energy=0,count=0;
     for(let pos=0;pos<frames;pos+=64){const n=Math.min(64,frames-pos);tester.process(left,right,0,n);
-      if(pos>sr*.35){for(let i=0;i<n;i++){energy+=left[i]*left[i];count++;}}}
+      if(pos>sr*.35){for(let i=0;i<n;i++){energy+=(left[i]*left[i]+right[i]*right[i])*.5;count++;}}}
     const reference=Math.sqrt(energy/Math.max(1,count));
     const trim=Math.max(.16,Math.min(3.4,.09/Math.max(.008,reference)));
     trimCache.set(key,trim);if(trimCache.size>36)trimCache.delete(trimCache.keys().next().value);
@@ -130,13 +145,13 @@ const __Emilia = (() => {
   async function renderPCM({tracks,durationSec,instrument:input=snapshot(),sampleRate=48000,onProgress,signal,isCancelled}){
     if(!Number.isFinite(durationSec)||durationSec<=0||durationSec>600||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid Emilia render bounds');
     const frames=Math.ceil(durationSec*sampleRate);if(frames>24000000)throw Error('Emilia render is too large. Use a shorter figure or lower sample rate.');
-    const recipe=normalized(input),plan=compileEmiliaNetworkColor(recipe.model);
+    const recipe=normalized(input),plan=compileEmiliaNetworkColor(recipe.model,recipe.character);
     const left=new Float32Array(frames),right=new Float32Array(frames);
     if(plan.silent||!tracks.length){onProgress?.(1);return{left,right,sampleRate,voices:0,engine:ENGINE};}
     // Timbre Weave owns source synthesis and spatial audio routing.
     // Carrier continuity tracks remain the source of timing, pitch and amplitude.
     const block=32,scratchL=new Float32Array(block),scratchR=new Float32Array(block),timbreTrim=recipeTrim(plan,sampleRate);
-    const tail=Math.min(1.5,Math.max(.11,.12+Math.max(...plan.nodes.map(n=>n.decaySec))*.045));
+    const tail=Math.min(1.8,Math.max(.11,.12+Math.max(...plan.nodes.map(n=>n.decaySec))*.045+(recipe.character?.space??0)*.42));
     const cancelled=()=>{if(signal?.aborted||isCancelled?.())throw new DOMException('Emilia render cancelled','AbortError')};
     let lastYield=Date.now(),voices=0;
     const makeVoice=(hz,expression)=>{voices++;return __XenNodalDSP.voice(plan,{frequency:hz,held:true,velocity:.84,gain:.68,expression,
@@ -185,7 +200,7 @@ const __Emilia = (() => {
     if(normalized(input).model.nodes.every(n=>n.muted))throw Error('Unmute at least one Emilia node before playing.');
     const ctx=xt.getContext();
     const result=await renderPCM({tracks,durationSec,instrument:input,sampleRate:ctx.sampleRate,onProgress,signal,isCancelled:()=>revision!==epoch||(transportEpoch!==null&&__f333Epoch!==transportEpoch)});
-    const buffer=ctx.createBuffer(1,result.left.length,ctx.sampleRate);buffer.copyToChannel(result.left,0);return buffer;
+    const buffer=ctx.createBuffer(2,result.left.length,ctx.sampleRate);buffer.copyToChannel(result.left,0);buffer.copyToChannel(result.right,1);return buffer;
   }
   function schedulePreview(input=snapshot(),delay=150){
     const state=preview;if(!state)return;
@@ -212,16 +227,17 @@ const __Emilia = (() => {
       let result;
       if(typeof Worker!=='undefined'&&typeof createEmiliaPreviewWorker==='function'){
         if(!previewRenderer)previewRenderer=createEmiliaPreviewWorker({kernelFactory:createNodalSynthesisKernel,renderPCM,recipeTrim,audibleHz:__carrierAudibleHz,engine:ENGINE});
-        result=await previewRenderer.render({durationSec:secs,instrument:recipe,plan:compileEmiliaNetworkColor(recipe.model),sampleRate:ctx.sampleRate});
+        result=await previewRenderer.render({durationSec:secs,instrument:recipe,plan:compileEmiliaNetworkColor(recipe.model,recipe.character),sampleRate:ctx.sampleRate});
       }else result=await renderPCM({durationSec:secs,instrument:recipe,sampleRate:ctx.sampleRate,tracks:[track],isCancelled:()=>epoch!==previewEpoch});
       if(epoch!==previewEpoch||preview!==state)return;
       const start=Math.floor(ctx.sampleRate*.25),end=Math.floor(ctx.sampleRate*1.25),length=end-start;
-      const buffer=ctx.createBuffer(1,length,ctx.sampleRate);
-      const pcm=buffer.getChannelData(0),src=result.left;
-      pcm.set(src.subarray(start,end));
+      const buffer=ctx.createBuffer(2,length,ctx.sampleRate);
+      const pcmL=buffer.getChannelData(0),pcmR=buffer.getChannelData(1);
+      pcmL.set(result.left.subarray(start,end));
+      pcmR.set((result.right||result.left).subarray(start,end));
       // 5 ms soft boundary on the loop prevents a hard digital click.
       const seam=Math.min(Math.floor(ctx.sampleRate*.005),length>>3);
-      for(let i=0;i<seam;i++){const f=(i+.5)/seam;pcm[i]*=f;pcm[length-1-i]*=f;}
+      for(let i=0;i<seam;i++){const f=(i+.5)/seam;pcmL[i]*=f;pcmL[length-1-i]*=f;pcmR[i]*=f;pcmR[length-1-i]*=f;}
       const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;
       const now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.75,now+.045);
       source.connect(gain);gain.connect(ctx.destination);source.start();state.sources.push({source,gain});
@@ -241,5 +257,5 @@ const __Emilia = (() => {
       onState?.('loading');schedulePreview(snapshot(),0);
     }catch(error){if(epoch!==previewEpoch)return;stopPreview();onState?.('error',error);}
   }
-  return Object.freeze({MACHINE,ENGINE,MAX_NODES,snapshot,subscribe,semanticKey,normalized,set,loadProject,starter,moveNode,editNode,createNode,removeNode,changeRole,renderPCM,renderCarrier,carrierTracks,startPreview,stopPreview,schedulePreview});
+  return Object.freeze({MACHINE,ENGINE,MAX_NODES,DEFAULT_CHARACTER,snapshot,subscribe,semanticKey,normalized,set,setCharacter,loadProject,starter,moveNode,editNode,createNode,removeNode,changeRole,renderPCM,renderCarrier,carrierTracks,startPreview,stopPreview,schedulePreview});
 })();
