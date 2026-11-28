@@ -8,6 +8,12 @@ function __XenLaneControls({params,update,primaryId,extras=[]}={}){
  const [windowCenters,setWindowCenters]=P.useState({});
  const [openWindow,setOpenWindow]=P.useState(null);
  const [windowAnchor,setWindowAnchor]=P.useState(null);
+ P.useEffect(()=>{
+  if(!openWindow)return;
+  const close=()=>setOpenWindow(null);
+  window.addEventListener('xensonar:quickrack-move',close);
+  return()=>window.removeEventListener('xensonar:quickrack-move',close);
+ },[openWindow]);
  const [pulse,setPulse]=P.useState(null);
  const pulseClock=P.useRef(0);
  const nudgeGestures=P.useRef(new Map());
@@ -110,13 +116,13 @@ function __XenLaneControls({params,update,primaryId,extras=[]}={}){
     label==='Nudge'&&scopeKey?.startsWith('att:')?u.jsx(__XenNudgeMotion,{id:scopeKey.slice(4),scope}):null,
     rowPulse?u.jsxs('span',{key:rowPulse.serial,className:'xen-lane-light-signal', 'data-direction':rowPulse.direction,'aria-hidden':true,onAnimationEnd:()=>setPulse(state=>state?.serial===rowPulse.serial?null:state),children:[u.jsx('i',{}),u.jsx('i',{})]}):null
    ]}),
-   isOpen?u.jsxs('div',{className:'xen-lane-window-popover',style:{left:windowAnchor?.left??0,top:windowAnchor?.top??0},children:[
+   isOpen&&typeof document!=='undefined'?ao.createPortal(u.jsxs('div',{className:'xen-lane-window-popover',style:{left:windowAnchor?.left??0,top:windowAnchor?.top??0},children:[
     u.jsxs('span',{className:'xen-lane-window-ticks','aria-hidden':true,children:[
      u.jsx('i',{style:{top:(50-3-((windows[scopeKey]??(isLevelWindow?1:0))+1)*19)+'%'}}),
      u.jsx('i',{style:{top:(50+3+((windows[scopeKey]??(isLevelWindow?1:0))+1)*19)+'%'}})
     ]}),
     u.jsx(__XenRange,{type:'range',min:-1,max:1,step:.025,value:vertical,'aria-label':owner+' '+label+' window size',onChange:e=>changeScope(scopeKey,Number(e.target.value),value,label)})
-   ]}):null
+   ]}),document.body):null
   ]});
  }
  function materialRow(id,index){
@@ -611,6 +617,7 @@ function __QuickDock({params={},update=()=>{}}={}){
    if(clean.dx===0&&clean.dy===0)localStorage.removeItem('xensonar.quickrack.offset.v1');
    else localStorage.setItem('xensonar.quickrack.offset.v1',JSON.stringify(clean));
   }catch{}
+  try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
  },[]);
  const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
   const vw=typeof window!=='undefined'?window.innerWidth:1280;
@@ -641,7 +648,10 @@ function __QuickDock({params={},update=()=>{}}={}){
   setDragging(true);
   const onMove=ev=>{
    const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
-   if(next.dx!==liveDx||next.dy!==liveDy)moved=true;
+   if(next.dx!==liveDx||next.dy!==liveDy){
+    if(!moved)try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
+    moved=true;
+   }
    liveDx=next.dx;liveDy=next.dy;
    dockEl.style.setProperty('--xen-quick-dx',liveDx+'px');
    dockEl.style.setProperty('--xen-quick-dy',liveDy+'px');
