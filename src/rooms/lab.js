@@ -817,33 +817,55 @@ function EmiliaForgeLab(){
     setError('');await __Emilia.startPreview((state,cause)=>{if(!alive.current)return;setPreview(state==='error'?'off':state);notifyPreviewSettled(state);if(cause)setError(cause.message)});
   }
   const atMax=instrument.nodes.length>=__Emilia.MAX_NODES;
+  const ch=recipe.character||__Emilia.DEFAULT_CHARACTER||{grit:.78,core:.32,width:.56,tone:0,resonance:0,motion:.16,space:.22};
+  const setChar=patch=>commit(__Emilia.setCharacter(recipe,patch));
+  const RAW_CHAR={grit:1,core:0,width:0,tone:0,resonance:0,motion:0,space:0};
+  const isRaw=Math.abs(ch.grit-1)<.02&&ch.core<.02&&ch.width<.02&&Math.abs(ch.tone)<.02&&ch.motion<.02&&ch.space<.02;
+  const charControls=[
+    ['grit','Grit / Fold',0,1.35,.01,v=>Math.round(v*100)+'%'],
+    ['core','Core Body',0,1,.01,v=>Math.round(v*100)+'%'],
+    ['width','Stereo Width',0,1,.01,v=>Math.round(v*100)+'%'],
+    ['tone','Filter Tone',-1,1,.02,v=>Math.abs(v)<.03?'Flat':(v>0?'+'+Math.round(v*100)+'%':Math.round(v*100)+'%')],
+    ['motion','Motion',0,1,.01,v=>Math.round(v*100)+'%'],
+    ['space','Body Space',0,1,.01,v=>Math.round(v*100)+'%']
+  ];
   return h('section',{className:'emilia-b','data-emilia-synth-lab':'true','data-xensonar-emilia-b':'true', 'aria-label':'Emilia constellation timbre'},
-    h('header',{className:'emilia-b-heading'},h('div',null,h('strong',null,'EMILIA · Nodal Timbre'),h('small',null,'HX ↔ Emilia · Carrier plays the figure')),
+    h('header',{className:'emilia-b-heading'},h('div',null,h('strong',null,'EMILIA · Nodal Timbre'),h('small',null,'HX ↔ Emilia · Reciprocal body & stereo sculpt')),
       h('span',null,instrument.nodes.length,' / ',__Emilia.MAX_NODES,' nodes')),
     h('p',{className:'emilia-b-caption'},'Node positions shape HX harmonics, resonance and feedback. Drag to rearrange; release to hear the new constellation.'),
     h('div',{className:'emilia-b-field-frame'},h('svg',{ref:area,viewBox:'0 0 1000 1000',className:'emilia-b-field','data-emilia-nodal-field':'true',role:'group',
         'aria-label':'Nodal constellation field',onPointerMove:move,onPointerUp:finish,onPointerCancel:e=>finish(e,true)},
       h('defs',null,
-        h('radialGradient',{id:'emilia-b-shade'},h('stop',{offset:0,stopColor:'#164753'}),h('stop',{offset:'.72',stopColor:'#101d35'}),h('stop',{offset:1,stopColor:'#070e20'})),
-        h('radialGradient',{id:'emilia-b-halo'},h('stop',{offset:0,stopColor:'#52ddcc',stopOpacity:.35}),h('stop',{offset:1,stopColor:'#52ddcc',stopOpacity:0})),
-        h('radialGradient',{id:'emilia-b-node-shade'},h('stop',{offset:0,stopColor:'#224d58'}),h('stop',{offset:1,stopColor:'#071b2b'}))),
+        h('radialGradient',{id:'emilia-b-shade',cx:'50%',cy:'48%',r:'64%'},h('stop',{offset:0,stopColor:'#194c59'}),h('stop',{offset:'.64',stopColor:'#0f1e37'}),h('stop',{offset:1,stopColor:'#060c1d'})),
+        h('radialGradient',{id:'emilia-b-halo'},h('stop',{offset:0,stopColor:'#52ddcc',stopOpacity:.34}),h('stop',{offset:1,stopColor:'#52ddcc',stopOpacity:0})),
+        h('radialGradient',{id:'emilia-b-node-shade',cx:'35%',cy:'28%',r:'75%'},h('stop',{offset:0,stopColor:'#265865'}),h('stop',{offset:'.68',stopColor:'#0c2435'}),h('stop',{offset:1,stopColor:'#05121f'})),
+        h('filter',{id:'emilia-b-glow',x:'-25%',y:'-25%',width:'150%',height:'150%'},
+          h('feGaussianBlur',{stdDeviation:3.5,result:'blur'}),
+          h('feMerge',null,h('feMergeNode',{in:'blur'}),h('feMergeNode',{in:'SourceGraphic'})))),
       h('rect',{width:1000,height:1000,rx:22,fill:'url(#emilia-b-shade)'}),
-      ...Array.from({length:9},(_,i)=>h('g',{key:'grid-'+i,stroke:'#8adecf',strokeOpacity:.10},
-        h('line',{x1:(i+1)*100,y1:0,x2:(i+1)*100,y2:1000}),h('line',{x1:0,y1:(i+1)*100,x2:1000,y2:(i+1)*1000}))),
+      ...Array.from({length:9},(_,i)=>h('g',{key:'grid-'+i,stroke:'#8adecf',strokeOpacity:i===4?.16:.075},
+        h('line',{x1:(i+1)*100,y1:0,x2:(i+1)*100,y2:1000}),h('line',{x1:0,y1:(i+1)*100,x2:1000,y2:(i+1)*100}))),
+      h('g',{fill:'none',stroke:'#7cead9',strokeOpacity:.11,pointerEvents:'none'},
+        h('circle',{cx:500,cy:500,r:175,strokeDasharray:'5 9'}),
+        h('circle',{cx:500,cy:500,r:325,strokeDasharray:'4 10'}),
+        h('circle',{cx:500,cy:500,r:455,strokeOpacity:.07})),
       ...graph.edges.map((e,i)=>{const a=instrument.nodes.find(n=>n.id===graph.nodes[e.a].id),b=instrument.nodes.find(n=>n.id===graph.nodes[e.b].id);return h('line',{key:'link'+i,x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,
-        stroke:'#72f7cf',strokeWidth:2+e.weight*9,strokeOpacity:(dragging?.12:.22)+e.weight*(dragging?.18:.65),pointerEvents:'none'});}),
-      ...dragging?liveGraph.edges.map((e,i)=>{const a=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.a].id),b=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.b].id);return h('line',{key:'live-link'+i,'data-emilia-live-link':'true',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'#b1ffef',strokeWidth:2+e.weight*9,strokeOpacity:.32+e.weight*.65,pointerEvents:'none'});}):[],
+        stroke:'#72f7cf',strokeWidth:2+e.weight*8.5,strokeLinecap:'round',strokeOpacity:(dragging?.12:.22)+e.weight*(dragging?.18:.62),filter:'url(#emilia-b-glow)',pointerEvents:'none'});}),
+      ...dragging?liveGraph.edges.map((e,i)=>{const a=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.a].id),b=liveInstrument.nodes.find(n=>n.id===liveGraph.nodes[e.b].id);return h('line',{key:'live-link'+i,'data-emilia-live-link':'true',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'#b1ffef',strokeWidth:2+e.weight*8.5,strokeLinecap:'round',strokeOpacity:.32+e.weight*.65,pointerEvents:'none'});}):[],
       ...dragging?[h('g',{key:'origin-'+dragPose.id,className:'emilia-b-ghost',transform:`translate(${dragPose.from.x*1000} ${dragPose.from.y*1000})`,pointerEvents:'none'},h('circle',{r:43,fill:'#163c49',stroke:'#82dace',strokeDasharray:'9 7',strokeWidth:4}),h('circle',{r:9,fill:'#b5fff2'}))]:[],
-      ...liveInstrument.nodes.map(node=>h('g',{key:node.id,transform:`translate(${node.x*1000} ${node.y*1000})`,
-        className:'emilia-b-node drag-ghost'+(selected.id===node.id?' is-selected':''),tabIndex:0,role:'button',
+      ...liveInstrument.nodes.map(node=>{const col=organs[node.role].color,isSel=selected.id===node.id;return h('g',{key:node.id,transform:`translate(${node.x*1000} ${node.y*1000})`,
+        className:'emilia-b-node drag-ghost'+(isSel?' is-selected':''),tabIndex:0,role:'button',
         'aria-label':'Move '+organs[node.role].label,onPointerDown:e=>begin(e,node),onFocus:()=>setFocus(node.id),onKeyDown:e=>{
           if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const step=e.shiftKey?.04:.01;edit(node.id,{
             x:Math.min(.965,Math.max(.035,node.x+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0))),
             y:Math.min(.965,Math.max(.035,node.y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)))});}}},
-        h('circle',{r:74,fill:'url(#emilia-b-halo)',pointerEvents:'none'}),
-        h('circle',{r:43,fill:'url(#emilia-b-node-shade)',stroke:organs[node.role].color,strokeWidth:selected.id===node.id?6:3,opacity:node.muted?.4:1}),
-        h('text',{textAnchor:'middle',y:11,fill:organs[node.role].color,fontSize:36,pointerEvents:'none'},organs[node.role].glyph),
-        h('text',{textAnchor:'middle',y:93,fill:'#d5efea',fontSize:27,pointerEvents:'none'},organs[node.role].label)))),
+        h('circle',{r:isSel?80:72,fill:'url(#emilia-b-halo)',opacity:node.muted?.25:1,pointerEvents:'none'}),
+        h('circle',{r:43,fill:'url(#emilia-b-node-shade)',stroke:col,strokeWidth:isSel?5.5:3,opacity:node.muted?.4:1,filter:isSel?'url(#emilia-b-glow)':undefined}),
+        h('circle',{r:35,fill:'none',stroke:col,strokeOpacity:node.muted?.16:(isSel?.55:.28),strokeWidth:1.6,pointerEvents:'none'}),
+        typeof __xenNodalOrganSigil==='function'
+          ?h('g',{transform:'scale(1.28)',opacity:node.muted?.45:1,pointerEvents:'none'},__xenNodalOrganSigil(h,node.role,col))
+          :h('text',{textAnchor:'middle',y:11,fill:col,fontSize:36,pointerEvents:'none'},organs[node.role].glyph),
+        h('text',{textAnchor:'middle',y:88,fill:isSel?'#f0fffc':'#cfeae6',fontSize:25,fontWeight:isSel?700:500,pointerEvents:'none'},organs[node.role].label));})),
       h('div',{className:'emilia-b-ripple-overlay','data-emilia-ripple-layer':'true',ref:rippleOverlay,'aria-hidden':'true'})),
     h('div',{className:'emilia-b-actions'},
       h('label',null,'Add node',h('select',{'aria-label':'Add Emilia node',value:'',disabled:atMax,
@@ -866,6 +888,18 @@ function EmiliaForgeLab(){
       h('label',null,'Reach',h('input',{type:'range',min:.05,max:.7,step:.01,value:selected.radius,'aria-label':'Emilia coupling reach',onChange:e=>edit(selected.id,{radius:Number(e.target.value)})})),
       h('label',null,'Strength',h('input',{type:'range',min:0,max:2,step:.05,value:selected.strength,'aria-label':'Emilia influence',onChange:e=>edit(selected.id,{strength:Number(e.target.value)})})),
       h('label',null,'Mute',h('input',{type:'checkbox',checked:selected.muted,onChange:e=>edit(selected.id,{muted:e.target.checked})}))),
+    h('div',{className:'emilia-b-character','data-emilia-character':'true'},
+      h('div',{className:'emilia-b-char-head'},
+        h('span',null,'Character · Stereo & Sculpt'),
+        h('div',{className:'emilia-b-char-presets'},
+          h('button',{type:'button',className:'emilia-b-char-btn'+(!isRaw?' is-active':''),title:'Balanced stereo & sculpted body',onClick:()=>setChar(__Emilia.DEFAULT_CHARACTER)},'Sculpted'),
+          h('button',{type:'button',className:'emilia-b-char-btn'+(isRaw?' is-active':''),title:'Classic raw mono mechanical HX snarl',onClick:()=>setChar(RAW_CHAR)},'Raw Mono'))),
+      h('div',{className:'emilia-b-char-grid'},
+        ...charControls.map(([key,label,min,max,step,fmt])=>h('label',{key,className:'emilia-b-char-slider',title:'Double-click slider to reset'},
+          h('span',{className:'emilia-b-char-meta'},h('span',null,label),h('strong',null,fmt(ch[key]))),
+          h('input',{type:'range',min,max,step,value:ch[key],'aria-label':'Emilia '+label,
+            onDoubleClick:()=>setChar({[key]:__Emilia.DEFAULT_CHARACTER[key]}),
+            onChange:e=>setChar({[key]:Number(e.target.value)})}))))),
     h('p',{className:'emilia-b-status',role:'status'},error||(preview==='playing'?'Preview playing · release drag to hear the changed constellation':
       preview==='loading'?'Calculating timbre…':'Ready · Preview auditions the timbre; Carrier Play uses the drawn figure')));
 }

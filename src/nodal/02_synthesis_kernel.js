@@ -168,6 +168,107 @@ function prepareEmiliaFixed(plan,sampleRate=48000){
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)throw Error('Invalid sample rate');
   emiliaFixedFor(plan,sampleRate);return true;
 }
+/* Shared sculptural post-stage (NODAL-SCULPT-01): ZDF-SVF morphing filter,
+   transient envelope, dynamic drive/fold, organic stereo micro-motion, and
+   2-stage stereo allpass body space. Shared by Nodal Sound Design (coupled-modal-v2)
+   and Spectral Forge Emilia (emilia-hx-reciprocal-v4); returns null when neutral. */
+function createNodalSculptStage(cfg, sr){
+  const mTone=cfg.tone??0,mRes=cfg.resonance??0,mEnvMod=cfg.envMod??0,mDrive=cfg.drive??0,mMotion=cfg.motion??0,mSpace=cfg.space??0;
+  const hasFilter=mTone!==0||mRes>0||mEnvMod>0,hasDrive=mDrive>0,hasMotion=mMotion>0,hasSpace=mSpace>0;
+  if(!hasFilter&&!hasDrive&&!hasMotion&&!hasSpace)return null;
+  const limit=(v,a,b)=>Math.max(a,Math.min(b,v)),tau=Math.PI*2;
+  const damping=limit(cfg.damping??.45,0,1),organFold=cfg.organFold??0,organDrive=cfg.organDrive??0;
+  const envDecay=Math.exp(-1/(sr*(.018+(1-damping)*.14)));
+  let envState=1,svfL1=0,svfL2=0,svfR1=0,svfR2=0;
+  const motionSize=hasMotion?1024:0,motionMask=motionSize-1;
+  const motionBufL=hasMotion?new Float32Array(motionSize):null,motionBufR=hasMotion?new Float32Array(motionSize):null;
+  const motionBaseDelay=hasMotion?limit(sr*.0038,16,motionSize*.4):0;
+  const motionDepth=hasMotion?limit(sr*.0019*mMotion,1,motionSize*.3):0;
+  const motionIncL=hasMotion?tau*.43/sr:0,motionIncR=hasMotion?tau*.61/sr:0;
+  let motionW=0,motionPhL=0,motionPhR=0;
+  const srScale=sr/48000;
+  const spLenL1=hasSpace?Math.max(29,Math.round(179*srScale)):0,spLenL2=hasSpace?Math.max(47,Math.round(347*srScale)):0;
+  const spLenR1=hasSpace?Math.max(31,Math.round(211*srScale)):0,spLenR2=hasSpace?Math.max(53,Math.round(409*srScale)):0;
+  const spL1=hasSpace?new Float32Array(spLenL1):null,spL2=hasSpace?new Float32Array(spLenL2):null;
+  const spR1=hasSpace?new Float32Array(spLenR1):null,spR2=hasSpace?new Float32Array(spLenR2):null;
+  const spDampLp=hasSpace?1-Math.exp(-tau*(5600-damping*3200)/sr):0;
+  let spIL1=0,spIL2=0,spIR1=0,spIR2=0,spFbL=0,spFbR=0;
+  function reset(seed=913){
+    envState=1;svfL1=svfL2=svfR1=svfR2=0;
+    if(hasMotion){motionBufL.fill(0);motionBufR.fill(0);motionW=0;motionPhL=((seed&1023)/1024)*tau;motionPhR=(((seed>>>10)&1023)/1024)*tau+1.57;}
+    if(hasSpace){spL1.fill(0);spL2.fill(0);spR1.fill(0);spR2.fill(0);spIL1=spIL2=spIR1=spIR2=0;spFbL=spFbR=0;}
+  }
+  function processSample(l,r,rootHz,velocity,out){
+    envState*=envDecay;
+    const dynEnv=envState*(.55+.45*velocity);
+    if(hasDrive){
+      const pre=1+mDrive*(3.2+organDrive*2.4+dynEnv*mEnvMod*2.8);
+      const foldAmt=mDrive*(.22+organFold*.58);
+      const dl0=Math.tanh(l*pre+.045*mDrive),dr0=Math.tanh(r*pre-.035*mDrive);
+      const fl=Math.sin(l*(1.4+mDrive*4.2+organFold*2.4)),fr=Math.sin(r*(1.4+mDrive*4.2+organFold*2.4));
+      const comp=1/(1+mDrive*.55);
+      l=(dl0*(1-foldAmt*.42)+fl*foldAmt*.42)*comp;
+      r=(dr0*(1-foldAmt*.42)+fr*foldAmt*.42)*comp;
+    }
+    if(hasFilter){
+      const keyBase=limit(rootHz,45,3200);
+      const baseFc=mTone<=0
+        ?keyBase*Math.pow(2,1.1+(1+mTone)*5.2)
+        :keyBase*Math.pow(2,1.35+mTone*3.6);
+      const fc=limit(baseFc*Math.pow(2,mEnvMod*3.8*dynEnv+(velocity-.5)*.9),85,sr*.43);
+      const g=Math.tan(Math.PI*fc/sr);
+      const k=2-1.82*mRes;
+      const a1=1/(1+g*(g+k)),a2=g*a1,a3=g*a2;
+      const v3L=l-svfL2,v1L=a1*svfL1+a2*v3L,v2L=svfL2+a2*svfL1+a3*v3L;
+      svfL1=mRes>.35?Math.tanh(2*v1L-svfL1):2*v1L-svfL1;svfL2=2*v2L-svfL2;
+      const v3R=r-svfR2,v1R=a1*svfR1+a2*v3R,v2R=svfR2+a2*svfR1+a3*v3R;
+      svfR1=mRes>.35?Math.tanh(2*v1R-svfR1):2*v1R-svfR1;svfR2=2*v2R-svfR2;
+      if(mTone<=0){
+        const lpMix=Math.min(1,Math.abs(mTone)*1.35+mRes*.85+mEnvMod*.7);
+        const shapedL=v2L+v1L*mRes*.25,shapedR=v2R+v1R*mRes*.25;
+        l=l*(1-lpMix)+shapedL*lpMix;
+        r=r*(1-lpMix)+shapedR*lpMix;
+      }else{
+        const bpL=v1L*(1.45+mRes*.85),bpR=v1R*(1.45+mRes*.85);
+        const hpL=l-k*v1L-v2L,hpR=r-k*v1R-v2R;
+        const brightL=l*(1-mTone*.42)+bpL*(.38+mRes*.42)+hpL*(mTone*.55);
+        const brightR=r*(1-mTone*.42)+bpR*(.38+mRes*.42)+hpR*(mTone*.55);
+        const mix=Math.min(1,mTone*.9+mRes*.35);
+        l=l*(1-mix)+brightL*mix;
+        r=r*(1-mix)+brightR*mix;
+      }
+    }
+    if(hasMotion){
+      motionBufL[motionW]=l;motionBufR[motionW]=r;
+      motionPhL+=motionIncL;if(motionPhL>=tau)motionPhL-=tau;
+      motionPhR+=motionIncR;if(motionPhR>=tau)motionPhR-=tau;
+      const dL=motionBaseDelay+Math.sin(motionPhL)*motionDepth;
+      const dR=motionBaseDelay+Math.sin(motionPhR)*motionDepth;
+      const pL=motionW-dL,iL=Math.floor(pL),fL=pL-iL;
+      const pR=motionW-dR,iR=Math.floor(pR),fR=pR-iR;
+      const tapL=motionBufL[iL&motionMask]+(motionBufL[(iL+1)&motionMask]-motionBufL[iL&motionMask])*fL;
+      const tapR=motionBufR[iR&motionMask]+(motionBufR[(iR+1)&motionMask]-motionBufR[iR&motionMask])*fR;
+      motionW=(motionW+1)&motionMask;
+      const wM=mMotion*.46;
+      l=l*(1-wM*.35)+tapL*wM;
+      r=r*(1-wM*.35)+tapR*wM;
+    }
+    if(hasSpace){
+      const apG=.52+mSpace*.18,fb=.2+mSpace*.44;
+      const inL=l+spFbR*fb,inR=r-spFbL*fb;
+      const yL1=spL1[spIL1]-apG*inL;spL1[spIL1]=inL+apG*yL1;if(++spIL1>=spLenL1)spIL1=0;
+      const yL2=spL2[spIL2]-apG*yL1;spL2[spIL2]=yL1+apG*yL2;if(++spIL2>=spLenL2)spIL2=0;
+      const yR1=spR1[spIR1]-apG*inR;spR1[spIR1]=inR+apG*yR1;if(++spIR1>=spLenR1)spIR1=0;
+      const yR2=spR2[spIR2]-apG*yR1;spR2[spIR2]=yR1+apG*yR2;if(++spIR2>=spLenR2)spIR2=0;
+      spFbL+=spDampLp*(yL2-spFbL);spFbR+=spDampLp*(yR2-spFbR);
+      const wet=mSpace*.52;
+      l=l*(1-wet*.3)+spFbL*wet;
+      r=r*(1-wet*.3)+spFbR*wet;
+    }
+    out[0]=l;out[1]=r;
+  }
+  return {reset,processSample};
+}
 /* Self-contained opt-in voice, embedded in the Nodal factory. Source banks are
    shared by voices of this recipe; each voice owns all oscillator/filter states. */
 function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
@@ -179,7 +280,11 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
   if(!Number.isFinite(duration)||duration<.02||duration>30)throw Error('Invalid note duration');
   for(const key of ['attackSec','releaseSec'])if(options[key]!=null&&(!Number.isFinite(options[key])||options[key]<0||options[key]>3))throw Error('Invalid note fade');
   for(const curve of [options.volumeCurve,options.pitchCurve])if(curve&&(!Array.isArray(curve)||curve.length>512||!curve.every(Number.isFinite)))throw Error('Invalid note contour');
-  const recipe=plan.emiliaWeave,hx=recipe.hxSource,oversampling=hx?4:2,n=plan.nodes.length,sr=sampleRate*oversampling,tableSize=2048,levels=[1,2,4,8,16,32];
+  const recipe=plan.emiliaWeave,hx=recipe.hxSource,char=recipe.character??null,oversampling=hx?4:2,n=plan.nodes.length,sr=sampleRate*oversampling,tableSize=2048,levels=[1,2,4,8,16,32];
+  const stereoWidth=clamp(char?.width??0,0,1),organGrit=clamp(char?.grit??1,0,1);
+  const sculpt=char?createNodalSculptStage({tone:char.tone??0,resonance:char.resonance??0,envMod:0,drive:0,motion:char.motion??0,space:char.space??0,damping:.45},sampleRate):null;
+  const sculptOut=sculpt?new Float64Array(2):null;
+  if(sculpt)sculpt.reset((options.seed??plan.seed)>>>0);
   const fixed=emiliaFixedFor(plan,sampleRate);
   const hxCount=hx?.operators.length??0,hxPhase=new Float64Array(hxCount),hxStep=new Float64Array(hxCount),hxMask=new Float64Array(hxCount),hxMip=new Int8Array(hxCount),hxNext=new Int8Array(hxCount),hxMix=new Float64Array(hxCount);
   const hxTables=hx?hx.operators.map(op=>emiliaHXWaves(op.type)):[];
@@ -245,6 +350,7 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
   const volume=options.volumeCurve??plan.articulation.volumeCurve,pitch=options.pitchCurve??plan.articulation.pitchCurve;
   let root=frequency,target=frequency,age=0,released=false,releaseAge=0,releaseLevel=0,envelope=0,ended=plan.silent,faults=0,peakInternal=0;
   let expression=clamp(options.expression??velocity),expressionTarget=expression,dcX=0,dcY=0,lp1=0,lp2=0,lp3=0,lp4=0;
+  let dcXS=0,dcYS=0,lp1S=0,lp2S=0,lp3S=0,lp4S=0,lastMid=0,lastSide=0;
   const slew=1-Math.exp(-1/(sr*.006)),memoryStep=1-Math.exp(-1/(sr*.01)),noiseStep=1-Math.exp(-TAU*4200/sr),airStep=1-Math.exp(-TAU*500/sr);
   const lp=1-Math.exp(-TAU*sampleRate*(hx?.45:.33)/sr),dcPole=Math.exp(-TAU*8/sr);
   let pickupNorm=0;for(const p of recipe.sources)pickupNorm+=p.pickup;pickupNorm=Math.max(.2,pickupNorm);
@@ -293,12 +399,12 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
   function setFrequency(hz){if(!Number.isFinite(hz)||hz<5||hz>12000)return false;target=hz;return true;}
   function setExcitation(value){if(!Number.isFinite(value)||value<0||value>1)return false;expressionTarget=value;return true;}
   function sample(){
-    if(ended)return 0;
+    if(ended){lastMid=0;lastSide=0;return 0;}
     if(!released&&(age>=watchdog||(!held&&age>=gateFrames)))noteOff();
     expression+=(expressionTarget-expression)*slew;
     if((age&31)===0&&(pitch||Math.abs(root-target)>1e-8)){root*=Math.pow(target/root,1-Math.exp(-32/(sr*.006)));coefficients();}
-    envelope=Math.min(1,age/attack);if(released){envelope=releaseLevel*Math.max(0,1-releaseAge/release);if(releaseAge++>=release){ended=true;return 0;}}
-    previous.set(output);output.fill(0);let final=0,hxInput=0;
+    envelope=Math.min(1,age/attack);if(released){envelope=releaseLevel*Math.max(0,1-releaseAge/release);if(releaseAge++>=release){ended=true;lastMid=0;lastSide=0;return 0;}}
+    previous.set(output);output.fill(0);let final=0,finalSide=0,hxInput=0;
     if(hx){
       // Audio returning FROM the node body modifies the HX oscillators BEFORE
       // their signal re-enters the body. This is a reciprocal audio loop.
@@ -337,8 +443,8 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
       if(hx){
         const role=plan.nodes[i].role;
         source=hxInput*hx.bodyFeed+source*(role==='sub'?.34:.10)*(1-p.x);
-        if(role==='drive')source=Math.tanh(source*(2+plan.nodes[i].strength*2.2));
-        if(role==='fold')source=Math.sin(source*(2.5+plan.nodes[i].strength*3+p.y*2));
+        if(role==='drive'){const drv=1+(1+plan.nodes[i].strength*2.2)*organGrit;source=Math.tanh(source*drv);}
+        if(role==='fold'){const fld=Math.sin(source*(1.2+(1.3+plan.nodes[i].strength*3+p.y*2)*organGrit));source=source*(1-organGrit)+fld*organGrit;}
       }
       // Neighbour audio changes the input waveform and resistance, not merely
       // a post-render volume. The bounded multiplier cannot self-excite.
@@ -355,8 +461,11 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
       load[i]+=(Math.abs(value)-load[i])*memoryStep;
       // Ordinary node levels stay linear. Only pathological states hit a knee.
       if(Math.abs(value)>1.4)value=Math.sign(value)*(1.4+.25*Math.tanh((Math.abs(value)-1.4)/.25));
-      if(!Number.isFinite(value)){faults++;ended=true;return 0;}
-      output[i]=value;final+=value*p.pickup;
+      if(!Number.isFinite(value)){faults++;ended=true;lastMid=0;lastSide=0;return 0;}
+      output[i]=value;
+      const picked=value*p.pickup;
+      final+=picked;
+      if(stereoWidth>0)finalSide+=picked*(p.x-.5)*stereoWidth*1.45;
     }
     cursor=(cursor+1)%ringSize;
     if(hx){
@@ -367,14 +476,35 @@ function createEmiliaWeaveVoice(plan,options={},sampleRate=48000){
       rootNotch1=2*v1-rootNotch1;rootNotch2=2*v2-rootNotch2;
       final-=v1*rootK*hx.rootReject;
     }
-    final*=gain*velocity*envelope*curveAt(volume,age/Math.max(1,gateFrames),1)*.58/pickupNorm;
+    const scaleGain=gain*velocity*envelope*curveAt(volume,age/Math.max(1,gateFrames),1)*.58/pickupNorm;
+    final*=scaleGain;
     peakInternal=Math.max(peakInternal,Math.abs(final));
     const dc=final-dcX+dcPole*dcY;dcX=final;dcY=dc;lp1+=lp*(dc-lp1);lp2+=lp*(lp1-lp2);age++;
     if(hx){lp3+=lp*(lp2-lp3);lp4+=lp*(lp3-lp4);}
     const result=hx?lp4:lp2;
-    return Math.abs(result)<=.88?result:Math.sign(result)*(.88+.10*Math.tanh((Math.abs(result)-.88)/.10));
+    lastMid=Math.abs(result)<=.88?result:Math.sign(result)*(.88+.10*Math.tanh((Math.abs(result)-.88)/.10));
+    if(stereoWidth>0){
+      const sVal=finalSide*scaleGain;
+      const dcS=sVal-dcXS+dcPole*dcYS;dcXS=sVal;dcYS=dcS;lp1S+=lp*(dcS-lp1S);lp2S+=lp*(lp1S-lp2S);
+      if(hx){lp3S+=lp*(lp2S-lp3S);lp4S+=lp*(lp3S-lp4S);}
+      const resS=hx?lp4S:lp2S;
+      lastSide=Math.abs(resS)<=.75?resS:Math.sign(resS)*(.75+.10*Math.tanh((Math.abs(resS)-.75)/.10));
+    }else lastSide=0;
+    return lastMid;
   }
-  function process(left,right,start=0,frames=left.length-start,accumulate=false){for(let i=start;i<start+frames;i++){let value=0;for(let k=0;k<oversampling;k++)value=sample();if(accumulate){left[i]+=value;if(right&&right!==left)right[i]+=value;}else{left[i]=value;if(right&&right!==left)right[i]=value;}}return !ended;}
+  const softKnee=v=>Math.abs(v)<=.9?v:Math.sign(v)*(.9+.08*Math.tanh((Math.abs(v)-.9)/.08));
+  function process(left,right,start=0,frames=left.length-start,accumulate=false){
+    const stereo=right&&right!==left;
+    for(let i=start;i<start+frames;i++){
+      for(let k=0;k<oversampling;k++)sample();
+      let l=lastMid-lastSide,r=lastMid+lastSide;
+      if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=softKnee(sculptOut[0]);r=softKnee(sculptOut[1]);}
+      else if(stereoWidth>0){l=softKnee(l);r=softKnee(r);}
+      if(stereo){if(accumulate){left[i]+=l;right[i]+=r;}else{left[i]=l;right[i]=r;}}
+      else{const mono=(l+r)*.5;if(accumulate)left[i]+=mono;else left[i]=mono;}
+    }
+    return !ended;
+  }
   return {process,noteOff,setFrequency,setExcitation,get ended(){return ended;},snapshot:()=>({ageFrames:Math.floor(age/oversampling),frequency:root,targetFrequency:target,released,ended,faults,peakInternal,expression,engine:hx?'hx-reciprocal-v4':'timbre-body-v3'})};
 }
 
@@ -570,27 +700,11 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
   let quietTailPeak=Infinity;
   let dcXL=0,dcYL=0,dcXR=0,dcYR=0,lpL=0,lpR=0;
   const lp=template?.lp??(1-Math.exp(-tau*sampleRate*.38/sr));
-  // NODAL-SCULPT-01: additive neutral-default DSP stages (zero overhead & bit-identical when all = 0, preserving troodle & saved recipes).
-  const mTone=m.tone??0,mRes=m.resonance??0,mEnvMod=m.envMod??0,mDrive=m.drive??0,mMotion=m.motion??0,mSpace=m.space??0;
-  const hasFilter=mTone!==0||mRes>0||mEnvMod>0,hasDrive=mDrive>0,hasMotion=mMotion>0,hasSpace=mSpace>0;
-  const useSculpt=hasFilter||hasDrive||hasMotion||hasSpace;
-  const organFold=hasDrive?limit(plan.nodes.reduce((s,p)=>s+(p.role==='fold'?p.strength:0),0)/Math.max(1,n),0,1):0;
-  const organDrive=hasDrive?limit(plan.nodes.reduce((s,p)=>s+(p.role==='drive'?p.strength:0),0)/Math.max(1,n),0,1):0;
-  const envDecay=useSculpt?Math.exp(-1/(sr*(.018+(1-m.damping)*.14))):1;
-  let envState=1,svfL1=0,svfL2=0,svfR1=0,svfR2=0;
-  const motionSize=hasMotion?1024:0,motionMask=motionSize-1;
-  const motionBufL=hasMotion?new Float32Array(motionSize):null,motionBufR=hasMotion?new Float32Array(motionSize):null;
-  const motionBaseDelay=hasMotion?limit(sr*.0038,16,motionSize*.4):0;
-  const motionDepth=hasMotion?limit(sr*.0019*mMotion,1,motionSize*.3):0;
-  const motionIncL=hasMotion?tau*.43/sr:0,motionIncR=hasMotion?tau*.61/sr:0;
-  let motionW=0,motionPhL=0,motionPhR=0;
-  const srScale=sr/48000;
-  const spLenL1=hasSpace?Math.max(29,Math.round(179*srScale)):0,spLenL2=hasSpace?Math.max(47,Math.round(347*srScale)):0;
-  const spLenR1=hasSpace?Math.max(31,Math.round(211*srScale)):0,spLenR2=hasSpace?Math.max(53,Math.round(409*srScale)):0;
-  const spL1=hasSpace?new Float32Array(spLenL1):null,spL2=hasSpace?new Float32Array(spLenL2):null;
-  const spR1=hasSpace?new Float32Array(spLenR1):null,spR2=hasSpace?new Float32Array(spLenR2):null;
-  const spDampLp=hasSpace?1-Math.exp(-tau*(5600-m.damping*3200)/sr):0;
-  let spIL1=0,spIL2=0,spIR1=0,spIR2=0,spFbL=0,spFbR=0;
+  // NODAL-SCULPT-01: shared additive neutral-default DSP stage (null when all = 0 -> zero overhead & bit-identical for troodle & saved recipes).
+  const organFold=(m.drive??0)>0?limit(plan.nodes.reduce((s,p)=>s+(p.role==='fold'?p.strength:0),0)/Math.max(1,n),0,1):0;
+  const organDrive=(m.drive??0)>0?limit(plan.nodes.reduce((s,p)=>s+(p.role==='drive'?p.strength:0),0)/Math.max(1,n),0,1):0;
+  const sculpt=createNodalSculptStage({tone:m.tone??0,resonance:m.resonance??0,envMod:m.envMod??0,drive:m.drive??0,motion:m.motion??0,space:m.space??0,damping:m.damping,organFold,organDrive},sr);
+  const sculptOut=sculpt?new Float64Array(2):null;
   // P3B6: these factors depend on the immutable instrument, never on the
   // played pitch. Compute once per prepared voice rather than at every CV tick.
   // Keep the original operation order for bit-identical acoustic output.
@@ -635,11 +749,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
     else seedState(seed,noise,oscR,oscI);
     root=target=hz;age=0;released=false;releaseAge=0;lastEnvelope=0;releaseLevel=0;ended=plan.silent;faults=0;peakInternal=0;lastL=lastR=0;quietTailPeak=Infinity;
     dcXL=dcYL=dcXR=dcYR=lpL=lpR=0;
-    if(useSculpt){
-      envState=1;svfL1=svfL2=svfR1=svfR2=0;
-      if(hasMotion){motionBufL.fill(0);motionBufR.fill(0);motionW=0;motionPhL=((seed&1023)/1024)*tau;motionPhR=(((seed>>>10)&1023)/1024)*tau+1.57;}
-      if(hasSpace){spL1.fill(0);spL2.fill(0);spR1.fill(0);spR2.fill(0);spIL1=spIL2=spIR1=spIR2=0;spFbL=spFbR=0;}
-    }
+    if(sculpt)sculpt.reset(seed);
     lastPreparedRoot=NaN; // A reset may load a different prepared coefficient bank.
     const cached=pitch===plan.articulation.pitchCurve?(family.entries.get(hz)??family.gridEntries?.get(hz)):null;
     if(cached){cs.set(cached[0]);sn.set(cached[1]);mask.set(cached[2]);sourceStep.set(cached[3]);dryMask.set(cached[4]);mips.set(cached[5]);mipMix.set(cached[6]);selectDryTables();}
@@ -761,74 +871,7 @@ function createOpenNodalVoice(plan,options={},sampleRate=48000) {
         const mid=(bodyBlock[j]*materialBody*bodyEnvelope+dryBlock[j]*materialDry*dryEnvelope)*amplitude;
         const spread=(sideBlock[j]*materialBody*bodyEnvelope+drySideBlock[j]*materialDry*dryEnvelope)*amplitude;
         let l=mid-spread,r=mid+spread;
-        if(useSculpt){
-          envState*=envDecay;
-          const dynEnv=envState*(.55+.45*velocity);
-          if(hasDrive){
-            const pre=1+mDrive*(3.2+organDrive*2.4+dynEnv*mEnvMod*2.8);
-            const foldAmt=mDrive*(.22+organFold*.58);
-            const dl0=Math.tanh(l*pre+.045*mDrive),dr0=Math.tanh(r*pre-.035*mDrive);
-            const fl=Math.sin(l*(1.4+mDrive*4.2+organFold*2.4)),fr=Math.sin(r*(1.4+mDrive*4.2+organFold*2.4));
-            const comp=1/(1+mDrive*.55);
-            l=(dl0*(1-foldAmt*.42)+fl*foldAmt*.42)*comp;
-            r=(dr0*(1-foldAmt*.42)+fr*foldAmt*.42)*comp;
-          }
-          if(hasFilter){
-            const keyBase=limit(root,45,3200);
-            const baseFc=mTone<=0
-              ?keyBase*Math.pow(2,1.1+(1+mTone)*5.2)
-              :keyBase*Math.pow(2,1.35+mTone*3.6);
-            const fc=limit(baseFc*Math.pow(2,mEnvMod*3.8*dynEnv+(velocity-.5)*.9),85,sr*.43);
-            const g=Math.tan(Math.PI*fc/sr);
-            const k=2-1.82*mRes;
-            const a1=1/(1+g*(g+k)),a2=g*a1,a3=g*a2;
-            const v3L=l-svfL2,v1L=a1*svfL1+a2*v3L,v2L=svfL2+a2*svfL1+a3*v3L;
-            svfL1=mRes>.35?Math.tanh(2*v1L-svfL1):2*v1L-svfL1;svfL2=2*v2L-svfL2;
-            const v3R=r-svfR2,v1R=a1*svfR1+a2*v3R,v2R=svfR2+a2*svfR1+a3*v3R;
-            svfR1=mRes>.35?Math.tanh(2*v1R-svfR1):2*v1R-svfR1;svfR2=2*v2R-svfR2;
-            if(mTone<=0){
-              const lpMix=Math.min(1,Math.abs(mTone)*1.35+mRes*.85+mEnvMod*.7);
-              const shapedL=v2L+v1L*mRes*.25,shapedR=v2R+v1R*mRes*.25;
-              l=l*(1-lpMix)+shapedL*lpMix;
-              r=r*(1-lpMix)+shapedR*lpMix;
-            }else{
-              const bpL=v1L*(1.45+mRes*.85),bpR=v1R*(1.45+mRes*.85);
-              const hpL=l-k*v1L-v2L,hpR=r-k*v1R-v2R;
-              const brightL=l*(1-mTone*.42)+bpL*(.38+mRes*.42)+hpL*(mTone*.55);
-              const brightR=r*(1-mTone*.42)+bpR*(.38+mRes*.42)+hpR*(mTone*.55);
-              const mix=Math.min(1,mTone*.9+mRes*.35);
-              l=l*(1-mix)+brightL*mix;
-              r=r*(1-mix)+brightR*mix;
-            }
-          }
-          if(hasMotion){
-            motionBufL[motionW]=l;motionBufR[motionW]=r;
-            motionPhL+=motionIncL;if(motionPhL>=tau)motionPhL-=tau;
-            motionPhR+=motionIncR;if(motionPhR>=tau)motionPhR-=tau;
-            const dL=motionBaseDelay+Math.sin(motionPhL)*motionDepth;
-            const dR=motionBaseDelay+Math.sin(motionPhR)*motionDepth;
-            const pL=motionW-dL,iL=Math.floor(pL),fL=pL-iL;
-            const pR=motionW-dR,iR=Math.floor(pR),fR=pR-iR;
-            const tapL=motionBufL[iL&motionMask]+(motionBufL[(iL+1)&motionMask]-motionBufL[iL&motionMask])*fL;
-            const tapR=motionBufR[iR&motionMask]+(motionBufR[(iR+1)&motionMask]-motionBufR[iR&motionMask])*fR;
-            motionW=(motionW+1)&motionMask;
-            const wM=mMotion*.46;
-            l=l*(1-wM*.35)+tapL*wM;
-            r=r*(1-wM*.35)+tapR*wM;
-          }
-          if(hasSpace){
-            const apG=.52+mSpace*.18,fb=.2+mSpace*.44;
-            const inL=l+spFbR*fb,inR=r-spFbL*fb;
-            const yL1=spL1[spIL1]-apG*inL;spL1[spIL1]=inL+apG*yL1;if(++spIL1>=spLenL1)spIL1=0;
-            const yL2=spL2[spIL2]-apG*yL1;spL2[spIL2]=yL1+apG*yL2;if(++spIL2>=spLenL2)spIL2=0;
-            const yR1=spR1[spIR1]-apG*inR;spR1[spIR1]=inR+apG*yR1;if(++spIR1>=spLenR1)spIR1=0;
-            const yR2=spR2[spIR2]-apG*yR1;spR2[spIR2]=yR1+apG*yR2;if(++spIR2>=spLenR2)spIR2=0;
-            spFbL+=spDampLp*(yL2-spFbL);spFbR+=spDampLp*(yR2-spFbR);
-            const wet=mSpace*.52;
-            l=l*(1-wet*.3)+spFbL*wet;
-            r=r*(1-wet*.3)+spFbR*wet;
-          }
-        }
+        if(sculpt){sculpt.processSample(l,r,root,velocity,sculptOut);l=sculptOut[0];r=sculptOut[1];}
         lastEnvelope=Math.min(1,age/attack);
         if(!Number.isFinite(l)||!Number.isFinite(r)){faults++;ended=true;lastL=lastR=0;}
         else{

@@ -471,7 +471,7 @@ function NodalLibraryManager({composer, onMutateLoopComposer, compact = false}) 
       setOpen(!open);
     }}, (compact ? 'Nodal · Manage (' : 'Manage (') + entries.length + ')' + (open ? ' ▴' : ' ▾')),
     open ? h('div', {className: 'nd-library-manager-content'},
-      h('div', {className: 'nd-library-manager-help'}, 'Preview, edit, rename or remove instruments. Editing opens the selected instrument in Sound Design.'),
+      h('div', {className: 'nd-library-manager-help'}, 'Preview, edit, rename or remove instruments. Editing opens the selected instrument in Nodal Sound Design.'),
       entries.length ? entries.map(entry => h('div', {key: entry.id, className: 'nd-library-manager-row'},
         h('label', {className: 'nd-library-manager-name'},
           h('span', null, nodalLibraryEntryLabel(entry, entries)),
