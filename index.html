@@ -28626,6 +28626,98 @@ function __XenFillDock(){
  // pattern, trigger, or Quick Rack ownership changes. Resize is imperative so
  // pointermove never competes with the real-time One-Shot trigger via React renders.
  const fillDockRef=P.useRef(null),resizeHandleRef=P.useRef(null),resizeGesture=P.useRef(null);
+ const [dragOffset,setDragOffset]=P.useState(()=>{
+  try{
+   const raw=JSON.parse(localStorage.getItem('xensonar.one-shot-fills.offset.v1')||'null');
+   if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx),dy:Math.round(raw.dy)};
+  }catch{}
+  return {dx:0,dy:0};
+ });
+ const [dragging,setDragging]=P.useState(false);
+ const dragOffsetRef=P.useRef(dragOffset);
+ dragOffsetRef.current=dragOffset;
+ const saveDragOffset=P.useCallback(next=>{
+  const clean={dx:Math.round(next.dx)||0,dy:Math.round(next.dy)||0};
+  dragOffsetRef.current=clean;
+  setDragOffset(clean);
+  try{
+   if(clean.dx===0&&clean.dy===0)localStorage.removeItem('xensonar.one-shot-fills.offset.v1');
+   else localStorage.setItem('xensonar.one-shot-fills.offset.v1',JSON.stringify(clean));
+  }catch{}
+ },[]);
+ const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
+  const vw=typeof window!=='undefined'?window.innerWidth:1280;
+  const vh=typeof window!=='undefined'?window.innerHeight:800;
+  if(!baseRect||!(baseRect.width>0))return {dx:Math.round(dx),dy:Math.round(dy)};
+  // Keep the right-side handle & collapse arrow reachable inside the viewport
+  const minLeft=Math.min(8,96-baseRect.width)-baseRect.left;
+  const maxLeft=Math.max(minLeft,vw-baseRect.width-34-baseRect.left);
+  const minTop=8-baseRect.top;
+  const maxTop=Math.max(minTop,vh-84-baseRect.top);
+  return {
+   dx:Math.round(Math.max(minLeft,Math.min(maxLeft,dx))),
+   dy:Math.round(Math.max(minTop,Math.min(maxTop,dy)))
+  };
+ },[]);
+ const onDragHandlePointerDown=P.useCallback(event=>{
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dockEl=fillDockRef.current;
+  if(!dockEl)return;
+  const rect=dockEl.getBoundingClientRect();
+  const cur=dragOffsetRef.current;
+  const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
+  const startX=event.clientX,startY=event.clientY,startDx=cur.dx,startDy=cur.dy;
+  let liveDx=startDx,liveDy=startDy,moved=false;
+  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
+  setDragging(true);
+  const onMove=ev=>{
+   const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
+   if(next.dx!==liveDx||next.dy!==liveDy)moved=true;
+   liveDx=next.dx;liveDy=next.dy;
+   dockEl.style.setProperty('--xen-osqr-dx',liveDx+'px');
+   dockEl.style.setProperty('--xen-osqr-dy',liveDy+'px');
+   dockEl.classList.toggle('is-drag-moved',liveDx!==0||liveDy!==0);
+  };
+  const onEnd=()=>{
+   window.removeEventListener('pointermove',onMove,true);
+   window.removeEventListener('pointerup',onEnd,true);
+   window.removeEventListener('pointercancel',onEnd,true);
+   setDragging(false);
+   if(moved)saveDragOffset({dx:liveDx,dy:liveDy});
+  };
+  window.addEventListener('pointermove',onMove,true);
+  window.addEventListener('pointerup',onEnd,true);
+  window.addEventListener('pointercancel',onEnd,true);
+ },[clampDragOffset,saveDragOffset]);
+ const onDragHandleKeyDown=P.useCallback(event=>{
+  if(event.key==='Home'||event.key==='Escape'){event.preventDefault();event.stopPropagation();saveDragOffset({dx:0,dy:0});return}
+  const step=event.shiftKey?48:16;
+  const map={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+  const delta=map[event.key];if(!delta)return;
+  event.preventDefault();event.stopPropagation();
+  const dockEl=fillDockRef.current;
+  const cur=dragOffsetRef.current;
+  const rect=dockEl?.getBoundingClientRect();
+  const baseRect=rect?{left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height}:null;
+  saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],baseRect));
+ },[clampDragOffset,saveDragOffset]);
+ const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
+ P.useEffect(()=>{
+  if(!dragMoved||fillCollapsed)return;
+  const reclamp=()=>{
+   const dockEl=fillDockRef.current;
+   if(!dockEl)return;
+   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
+   const rect=dockEl.getBoundingClientRect();
+   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
+   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
+   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
+  };
+  window.addEventListener('resize',reclamp);
+  return()=>window.removeEventListener('resize',reclamp);
+ },[dragMoved,fillCollapsed,clampDragOffset,saveDragOffset]);
  const resizeBounds=()=>{
   const dock=fillDockRef.current;
   const lanes=dock?.querySelectorAll('.xen-fill-live-lane')||[];
@@ -28782,12 +28874,99 @@ function __XenFillDock(){
  const item=menu&&(slots[menu.role]||[])[menu.index];
  const valid=item&&item.id===menu.sourceId;
  const sliders=valid?[['volume','Volume',0,2,.01],['pan','Pan',-1,1,.01],...(menu.role==='melodic'?[['pitch','Pitch',-24,24,1]]:[])]:[];
+ const osqrDragHandle=!fillCollapsed&&u.jsx('button',{
+  type:'button',
+  className:'xen-osqr-drag-handle'+(dragging?' is-dragging':'')+(dragMoved?' is-moved':''),
+  'aria-label':'Move One-Shot Fills (drag to reposition, double-click to reset)',
+  title:dragMoved?'Drag to move One-Shot Fills · Double-click to reset to start position':'Drag to move One-Shot Fills anywhere · Double-click to reset',
+  onPointerDown:onDragHandlePointerDown,
+  onDoubleClick:e=>{e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0})},
+  onKeyDown:onDragHandleKeyDown,
+  children:u.jsxs('svg',{className:'xen-osqr-drag-handle-svg',viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
+   u.jsxs('defs',{children:[
+    u.jsxs('linearGradient',{id:'xenOsQhMetal',x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
+     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
+    ]}),
+    u.jsxs('linearGradient',{id:'xenOsQhWood',x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
+     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
+     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
+    ]}),
+    u.jsxs('linearGradient',{id:'xenOsQhBrass',x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
+     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
+    ]})
+   ]}),
+   /* Horizontally mirrored copy of Quickrack's symmetrical pot/cup wood handle */
+   u.jsxs('g',{transform:'translate(28 0) scale(-1 1)',children:[
+    u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:'url(#xenOsQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
+    u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:'url(#xenOsQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
+    u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+    u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+    u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:'url(#xenOsQhMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
+    u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+    u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+    u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:'url(#xenOsQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
+    u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:'url(#xenOsQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
+    u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:'url(#xenOsQhWood)',stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
+    u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
+    u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
+    u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
+   ]})
+  ]})
+ });
+ const osqrResizeSvg=u.jsxs('svg',{className:'xen-osqr-resize-svg',viewBox:'0 0 64 42',width:64,height:42,'aria-hidden':true,focusable:'false',children:[
+  u.jsxs('defs',{children:[
+   u.jsxs('linearGradient',{id:'xenOsRkMetal',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#225a6b'}),
+    u.jsx('stop',{offset:'52%',stopColor:'#103340'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
+   ]}),
+   u.jsxs('linearGradient',{id:'xenOsRkWood',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#d98a4e'}),
+    u.jsx('stop',{offset:'32%',stopColor:'#9e4422'}),
+    u.jsx('stop',{offset:'74%',stopColor:'#5c1f10'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
+   ]}),
+   u.jsxs('linearGradient',{id:'xenOsRkBrass',x1:'0',y1:'0',x2:'0',y2:'1',children:[
+    u.jsx('stop',{offset:'0%',stopColor:'#f4d398'}),
+    u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
+    u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
+   ]})
+  ]}),
+  /* Symmetrical riveted petrol-metal mounting flange flush with dock bottom border */
+  u.jsx('path',{d:'M10 0 H54 V6.2 Q54 8 52.2 8 H11.8 Q10 8 10 6.2 Z',fill:'url(#xenOsRkMetal)',stroke:'#3a7d8c',strokeWidth:1}),
+  u.jsx('circle',{cx:15.5,cy:4.1,r:1.25,fill:'#8cd8e6',fillOpacity:.72}),
+  u.jsx('circle',{cx:48.5,cy:4.1,r:1.25,fill:'#8cd8e6',fillOpacity:.72}),
+  /* Symmetrical sculpted pull-stirrup with open centre finger-slot */
+  u.jsx('path',{d:'M13.5 7.2 V19.5 C13.5 25.4 17.2 28.5 23 28.5 H41 C46.8 28.5 50.5 25.4 50.5 19.5 V7.2 H44.8 V17.5 C44.8 20.6 43.2 22.3 40 22.3 H24 C20.8 22.3 19.2 20.6 19.2 17.5 V7.2 Z',fill:'url(#xenOsRkMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
+  /* Subtle symmetrical specular highlights on left & right shoulders */
+  u.jsx('path',{d:'M15.4 9.5 V19.2 C15.4 23.2 17.6 25.6 21 26.3',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M48.6 9.5 V19.2 C48.6 23.2 46.4 25.6 43 26.3',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  /* Symmetrical brass ferrules framing the horizontal burl-wood pull grip */
+  u.jsx('rect',{x:18.2,y:20.4,width:2.8,height:10,rx:1.2,fill:'url(#xenOsRkBrass)',stroke:'#3a220c',strokeWidth:.65}),
+  u.jsx('rect',{x:43,y:20.4,width:2.8,height:10,rx:1.2,fill:'url(#xenOsRkBrass)',stroke:'#3a220c',strokeWidth:.65}),
+  /* Central horizontal burl-wood pull barrel */
+  u.jsx('rect',{x:20.6,y:19.7,width:22.8,height:11.4,rx:3.6,fill:'url(#xenOsRkWood)',stroke:'#d89a64',strokeOpacity:.65,strokeWidth:.85}),
+  /* Subtle symmetrical wood grain & specular sheen */
+  u.jsx('line',{x1:23.2,y1:22,x2:40.8,y2:22,stroke:'#ffd8b0',strokeOpacity:.44,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M22.8 25.3 C28 26.3 36 26.3 41.2 25.3',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M23.5 28.2 C28.5 27.4 35.5 27.4 40.5 28.2',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'}),
+  /* Crisp vertical resize chevrons (up on top flange, down beneath pull bar) */
+  u.jsx('path',{d:'M29.4 5.2 L32 2.4 L34.6 5.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.82,strokeWidth:1.15,strokeLinecap:'round',strokeLinejoin:'round'}),
+  u.jsx('path',{d:'M28.6 34.8 L32 38.2 L35.4 34.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.88,strokeWidth:1.3,strokeLinecap:'round',strokeLinejoin:'round'})
+ ]});
  return u.jsxs(P.Fragment,{children:[
-  u.jsxs('aside',{ref:fillDockRef,className:'xen-fill-live',role:'group','aria-label':'One-Shot Fills','data-xen-live-fill-dock':true,'data-xen-fill-collapsed':fillCollapsed?'true':'false',children:[
+  u.jsxs('aside',{ref:fillDockRef,className:'xen-fill-live'+(dragMoved?' is-drag-moved':'')+(dragging?' is-dragging':''),style:dragMoved||dragging?{'--xen-osqr-dx':dragOffset.dx+'px','--xen-osqr-dy':dragOffset.dy+'px'}:undefined,role:'group','aria-label':'One-Shot Fills','data-xen-live-fill-dock':true,'data-xen-fill-collapsed':fillCollapsed?'true':'false',children:[
    u.jsxs('header',{className:'xen-fill-live-header',children:[
     !fillCollapsed&&u.jsx('span',{children:'ONE-SHOT FILLS'}),
     u.jsx('button',{type:'button',onClick:toggleFill,'aria-label':fillCollapsed?'Expand One-Shot Fills':'Collapse One-Shot Fills','aria-expanded':!fillCollapsed,'aria-controls':fillPanelId,title:fillCollapsed?'Expand One-Shot Fills':'Collapse One-Shot Fills',children:fillCollapsed?'▶':'◀'})
    ]}),
+   osqrDragHandle,
    u.jsxs('div',{id:fillPanelId,className:'xen-fill-live-content',hidden:fillCollapsed,children:[
     u.jsxs('div',{className:'xen-fill-live-grid',children:[lane('melodic','🎵 Melodic Fills'),lane('drum','🥁 Drum Fills')]}),
     u.jsx('small',{role:'status',children:message||'Left-click: trigger fill · right-click: settings'})
@@ -28799,7 +28978,7 @@ function __XenFillDock(){
     onPointerDown:resizeDown,onPointerMove:resizeMove,onPointerUp:resizeStop,
     onPointerCancel:resizeStop,onLostPointerCapture:resizeStop,onKeyDown:resizeKeys,
     onClick:event=>{event.preventDefault();event.stopPropagation()},
-    children:u.jsx('span',{className:'xen-osqr-resize-knob','aria-hidden':true})})
+    children:u.jsx('span',{className:'xen-osqr-resize-knob','aria-hidden':true,children:osqrResizeSvg})})
   ]}),
   valid&&ao.createPortal(u.jsxs('section',{ref:menuRef,className:'xen-fill-mini-menu',role:'dialog','aria-label':'Fill settings '+item.name,
     style:{top:menu.top,left:menu.left},onContextMenu:e=>e.preventDefault(),children:[
@@ -57753,26 +57932,69 @@ body:has(.xen-meta-overlay) .xen-quick-hover-info{display:none!important}
 .xen-performance .xen-fill-live[data-xen-osqr-resized="true"] .xen-fill-live-lane>.xen-fill-onebar-source{
  flex:1 1 0;height:auto;max-height:none;min-height:30px;
 }
-.xen-performance .xen-fill-live .xen-osqr-resize-handle{
- position:absolute;z-index:5;top:calc(100% - 1px);left:50%;transform:translateX(-50%);
- display:block;box-sizing:border-box;width:64px;height:45px;margin:0;padding:0;
- border:0!important;background:transparent!important;box-shadow:none!important;
- touch-action:none;user-select:none;cursor:ns-resize;
+/* Mirrored symmetrical pot/cup wood drag handle directly under the pink collapse triangle */
+.xen-performance .xen-fill-live .xen-osqr-drag-handle{
+ position:absolute;right:-28px;left:auto;top:38px;z-index:5;
+ width:28px;height:56px;min-width:28px;min-height:56px;
+ padding:0;margin:0;border:0;background:transparent;
+ display:flex;align-items:center;justify-content:center;
+ cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+ filter:drop-shadow(2px 2px 4px rgba(0,0,0,.55));
+ transition:filter .14s ease,transform .12s ease;
 }
-.xen-performance .xen-fill-live .xen-osqr-resize-handle:before{
- content:'';position:absolute;left:calc(50% - 3px);top:0;width:6px;height:16px;
- border-radius:0 0 4px 4px;background:#78d8e4;pointer-events:none;
+.xen-performance .xen-fill-live .xen-osqr-drag-handle-svg{
+ display:block;width:28px;height:56px;pointer-events:none;
+}
+.xen-performance .xen-fill-live .xen-osqr-drag-handle:hover{
+ filter:brightness(1.18) drop-shadow(2px 2px 6px rgba(212,132,74,.38));
+}
+.xen-performance .xen-fill-live .xen-osqr-drag-handle:active,
+.xen-performance .xen-fill-live .xen-osqr-drag-handle.is-dragging{
+ cursor:grabbing;
+ filter:brightness(1.25) drop-shadow(2px 3px 8px rgba(126,238,255,.42));
+}
+.xen-performance .xen-fill-live .xen-osqr-drag-handle:focus-visible{
+ outline:2px solid #8ae4ec;outline-offset:2px;border-radius:2px 10px 10px 2px;
+}
+.xen-performance:has(> .xen-fill-live.is-drag-moved:not([data-xen-fill-collapsed="true"])){
+ z-index:46;
+}
+.xen-performance:has(> .xen-fill-live.is-dragging:not([data-xen-fill-collapsed="true"])){
+ z-index:60;
+}
+.xen-performance .xen-fill-live:is(.is-drag-moved,.is-dragging):not([data-xen-fill-collapsed="true"]){
+ transform:translate3d(var(--xen-osqr-dx,0px),var(--xen-osqr-dy,0px),0);
+ z-index:46;
+}
+.xen-performance .xen-fill-live.is-dragging:not([data-xen-fill-collapsed="true"]){
+ z-index:60;
+ box-shadow:0 14px 36px rgba(0,0,0,.62),0 0 0 1px rgba(216,154,100,.45);
+}
+
+.xen-performance .xen-fill-live .xen-osqr-resize-handle{
+ position:absolute;z-index:5;top:100%;left:50%;transform:translateX(-50%);
+ display:flex;align-items:flex-start;justify-content:center;
+ box-sizing:border-box;width:64px;height:44px;margin:0;padding:0;
+ border:0!important;background:transparent!important;box-shadow:none!important;
+ touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-knob{
- position:absolute;left:50%;top:13px;transform:translateX(-50%);
- width:34px;height:34px;border:5px solid #78d8e4;border-radius:50%;
- background:#0c1c2d;box-shadow:0 3px 9px #000b;pointer-events:none;
+ display:block;width:64px;height:42px;pointer-events:none;
+ filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));
+ transition:filter .14s ease,transform .12s ease;
 }
-.xen-performance .xen-fill-live .xen-osqr-resize-handle:is(:hover,[data-osqr-dragging="true"]) .xen-osqr-resize-knob{
- background:#245c69;border-color:#b1f5f6;
+.xen-performance .xen-fill-live .xen-osqr-resize-svg{
+ display:block;width:64px;height:42px;pointer-events:none;
+}
+.xen-performance .xen-fill-live .xen-osqr-resize-handle:hover .xen-osqr-resize-knob{
+ filter:brightness(1.16) drop-shadow(0 3px 7px rgba(212,132,74,.4));
+}
+.xen-performance .xen-fill-live .xen-osqr-resize-handle[data-osqr-dragging="true"] .xen-osqr-resize-knob{
+ filter:brightness(1.24) drop-shadow(0 4px 10px rgba(126,238,255,.48));
+ transform:translateY(1px);
 }
 .xen-performance .xen-fill-live .xen-osqr-resize-handle:focus-visible{
- outline:2px solid #7ce8f5!important;outline-offset:2px;
+ outline:2px solid #7ce8f5!important;outline-offset:2px;border-radius:4px 4px 10px 10px;
 }
 
 .xen-fill-lane.is-fill-drop{border-color:#63dfbf!important;box-shadow:inset 0 0 0 2px rgba(67,224,180,.5)}
