@@ -27,6 +27,27 @@ test('beat detection counts a beat that sits at frame 0',()=>{
   assert(r.offsetSec<0.03,'first beat is at 0 s, offset was '+r.offsetSec);
 });
 
+test('TEMPO-CONSOLIDATE-01: detectTempo delegates to canonical __xenMeterAnalysis and rejects drones',()=>{
+  const extract=require('./helpers/extract_function.cjs');
+  const meterSrc=fs.readFileSync(path.join(root,'src/rooms/00_meter_analysis.js'),'utf8');
+  const meter=new Function(extract(meterSrc,'__xenMeterAnalysisFactory')+'\nreturn __xenMeterAnalysisFactory();')();
+  const body=cut(sh,' function detectTempo(',' async function decode(');
+  const detectTempo=new Function('__xenMeterAnalysis',body+';return detectTempo')(meter);
+  const rate=44100;
+  // 92 BPM with 50 ms start offset
+  const spb=60/92,len=rate*8,x=new Float32Array(len);
+  for(let b=0;0.05+b*spb<7.9;b++){const s=Math.round((0.05+b*spb)*rate);for(let i=0;i<2000&&s+i<len;i++)x[s+i]+=(b%4==0?1:.5)*Math.exp(-i/300)*Math.sin(i*.3)}
+  const r=detectTempo(x,rate);
+  assert(r.bpm&&Math.abs(r.bpm-92)<1.5,'expected ~92 BPM, got '+r.bpm);
+  assert(r.confidence>=0.6,'high confidence: '+r.confidence);
+  assert(Math.abs(r.offsetSec-0.05)<0.02,'offset near 0.05 s: '+r.offsetSec);
+  // Sustained drone has no pulse -> bpm must be null
+  const drone=new Float32Array(rate*6);for(let i=0;i<drone.length;i++)drone[i]=0.3*Math.sin(2*Math.PI*110*i/rate);
+  const rd=detectTempo(drone,rate);
+  assert.strictEqual(rd.bpm,null,'drone must not invent a BPM');
+  assert.strictEqual(rd.confidence,0);
+});
+
 test('loading an arrangement with >64 tracks / >1024 clips does not silently cut it',()=>{
   const src=cut(mt,'const DB=','/* ---------- persistence');
   const sanitize=new Function(src.replace(/^const DB=[^\n]*\n/,"const KEY='current',FORMAT='xensonar.multitrack',VERSION=2;\n")+';return sanitize')();

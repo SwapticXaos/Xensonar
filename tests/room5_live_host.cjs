@@ -45,6 +45,25 @@ box.globalThis=box;vm.createContext(box);
  // panic (Power off): every engine of every lane is disposed (output faded, then disconnected)
  H.start('keyboard','KeyC','psylab:factory:Liquid Bell',440);await new Promise(r=>setImmediate(r));H.panic();
  assert.deepEqual(JSON.parse(JSON.stringify(H.status().lanes)),[]);assert.equal(H.status().active,0);assert(nodes.every(n=>n.msgs.some(m=>m.t==='alloff')),'every engine got all-off');
+ // crystal resonators sync to Main Room grid when available and unsubscribe when lanes drop
+ {
+  const subs=new Set();
+  let gridHz=[110,165,220,330];
+  box.__NodalBallGrid={params:()=>({gridBase:220,gridTuning:'ji',manualGridMutedSteps:[],manualGridStepOffsets:[]}),subscribe:fn=>{subs.add(fn);return()=>subs.delete(fn)}};
+  box.__xenLiveGridParams=p=>p;
+  box.uw=()=>gridHz.slice().reverse();
+  H.start('keyboard','KeyD','psylab:factory:Crystal Cave',220);
+  await new Promise(r=>setImmediate(r));
+  const lastNode=nodes[nodes.length-1];
+  assert.equal(subs.size,1,'subscribed to Main Room grid while lane active');
+  assert.deepEqual(Array.from(lastNode.opts.processorOptions.res),[110,165,220,330],'initial crystal resonators match grid');
+  gridHz=[140,210,280];
+  for(const fn of subs)fn();
+  const resMsg=lastNode.msgs.filter(m=>m.t==='res').pop();
+  assert.deepEqual(Array.from(resMsg.hz),[140,210,280],'grid change pushes updated crystal resonators');
+  H.drop('keyboard');
+  assert.equal(subs.size,0,'unsubscribed from grid when last lane dropped');
+ }
  H.dispose();assert.deepEqual(JSON.parse(JSON.stringify(H.status().lanes)),[]);
  console.log('PASS ROOM5-08 live host contract');
 })().catch(e=>{console.error(e);process.exit(1)});

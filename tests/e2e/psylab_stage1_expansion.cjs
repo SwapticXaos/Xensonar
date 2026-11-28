@@ -42,20 +42,23 @@ const html = path.resolve(process.argv[2] || 'dist/XenSonar_PROBE.html');
   });
   assert.equal(liveCatalogHasNew, true, 'All 6 new Factory patches are available in Live Room catalog');
 
-  // 2. Collapsible extension panels: start collapsed, expand cleanly, show active dot on Velvet Choir
-  assert.equal(await p.locator('[data-psy-panel-toggle="organic"]').getAttribute('aria-expanded'), 'false', 'Organic starts collapsed');
-  assert.equal(await p.locator('[data-psy-panel-toggle="modenv"]').getAttribute('aria-expanded'), 'false', 'Mod Envelope starts collapsed');
-  assert.equal(await p.locator('[data-psy-panel-toggle="space"]').getAttribute('aria-expanded'), 'false', 'Vocal & Space starts collapsed');
-  assert.equal(await p.locator('[data-psy-panel-toggle="hydra"]').getAttribute('aria-expanded'), 'true', 'Hydra starts expanded');
+  // 2. All 11 panels start expanded uniformly (no hidden blue extension panels), and collapse/expand cleanly with active dot when folded
+  for (const id of ['hydra', 'organic', 'modenv', 'space']) {
+    assert.equal(await p.locator(`[data-psy-panel-toggle="${id}"]`).getAttribute('aria-expanded'), 'true', id + ' starts expanded');
+    assert.equal(await p.locator(`[data-psy-panel="${id}"].is-ext`).count(), 0, id + ' has uniform styling (no .is-ext)');
+  }
+  assert.equal(await p.locator('[data-psy-param="formantMix"]').count(), 1, 'Vocal mix slider immediately visible');
+  assert.equal(await p.locator('[data-psy-param="spaceMix"]').count(), 1, 'Space cloud slider immediately visible');
 
   await p.selectOption('select[aria-label="Patch"]', { label: 'Velvet Choir' });
   await p.waitForTimeout(150);
-  assert.equal(await p.locator('[data-psy-panel="space"] .xpl-panel-dot').count(), 1, 'Vocal & Space shows active dot for Velvet Choir');
   await p.locator('[data-psy-panel-toggle="space"]').click();
   await p.waitForTimeout(100);
-  assert.equal(await p.locator('[data-psy-panel-toggle="space"]').getAttribute('aria-expanded'), 'true', 'Vocal & Space expands');
-  assert.equal(await p.locator('[data-psy-param="formantMix"]').count(), 1, 'Vocal mix slider visible when expanded');
-  assert.equal(await p.locator('[data-psy-param="spaceMix"]').count(), 1, 'Space cloud slider visible when expanded');
+  assert.equal(await p.locator('[data-psy-panel-toggle="space"]').getAttribute('aria-expanded'), 'false', 'Vocal & Space collapses on click');
+  assert.equal(await p.locator('[data-psy-panel="space"] .xpl-panel-dot').count(), 1, 'Vocal & Space shows active dot when collapsed on Velvet Choir');
+  await p.locator('[data-psy-panel-toggle="space"]').click();
+  await p.waitForTimeout(100);
+  assert.equal(await p.locator('[data-psy-panel-toggle="space"]').getAttribute('aria-expanded'), 'true', 'Vocal & Space re-expands');
 
   // 3. Module Lock protects Hydra during Mutate, and Undo reverts cleanly
   const beforeRatioB = await p.locator('[data-psy-param="ratioB"]').inputValue();

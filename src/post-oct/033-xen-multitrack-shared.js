@@ -50,14 +50,36 @@ const __XenMultitrackInbox=(()=>{
   await tx('readwrite',s=>{const q=s.get(INBOX);q.onsuccess=()=>{const list=Array.isArray(q.result)?q.result:[];list.push({...item,id:item.id||uid(),at:item.at||Date.now()});count=list.length;s.put(list,INBOX)}});if(!quiet)notify(count);return count}
  async function take(){return tx('readwrite',(s,out)=>{const q=s.get(INBOX);q.onsuccess=()=>{const list=Array.isArray(q.result)?q.result:[];out(list);if(list.length)s.put([],INBOX)}})}
  async function count(){return tx('readonly',(s,out)=>{const q=s.get(INBOX);q.onsuccess=()=>out(Array.isArray(q.result)?q.result.length:0)})}
- /* Tempo from an onset envelope (10 ms hops): autocorrelation over 60–200 BPM with a mild
-    preference for 80–160 BPM, beat phase from the strongest comb alignment. Cold, offline. */
- function detectTempo(x,rate){const hop=Math.max(1,Math.round(rate*.01)),n=Math.floor(x.length/hop);if(n<250)return {bpm:null,confidence:0,offsetSec:0};
+ /* TEMPO-CONSOLIDATE-01: use the canonical __xenMeterAnalysis engine (3-band onset, pulse test,
+    tatum hierarchy — shared with Taktometer & Wave Editor) when loaded in the app, so Multitrack
+    import and Wave Editor agree on BPM and non-rhythmic audio (drones, noise) never gets invented BPMs.
+    Keeps the lightweight standalone autocorrelation fallback when __xenMeterAnalysis is absent. */
+ function detectTempo(x,rate){
+  if(!x||!x.length||!(rate>0))return {bpm:null,confidence:0,offsetSec:0};
+  const dur=x.length/rate;
+  if(dur<2.5)return {bpm:null,confidence:0,offsetSec:0};
+  const meter=(typeof __xenMeterAnalysis!=='undefined'?__xenMeterAnalysis:null)||(typeof __xenLoadDeferred==='function'?(()=>{try{return __xenLoadDeferred('lab')?.meterAnalysis||null}catch{return null}})():null);
+  if(meter&&typeof meter.analyze==='function'){
+   try{
+    const asset={monoSamples:x,sampleRate:rate,originalDuration:dur};
+    const win=Math.min(dur,24);
+    let r=meter.analyze(asset,0,win);
+    if((!r||!r.ok)&&dur>32)r=meter.analyze(asset,Math.max(0,(dur-24)*.5),24);
+    if(r&&r.ok&&Number(r.segmentBpm)>0){
+     const T=r.segmentPeriodSec||60/r.segmentBpm;
+     const offRaw=Number.isFinite(r.startPreciseSec)?r.startPreciseSec:0;
+     const offsetSec=offRaw>T?((offRaw%T)+T)%T:Math.max(0,offRaw);
+     return {bpm:Math.round(r.segmentBpm*100)/100,confidence:Math.max(0,Math.min(1,Number(r.confidence)||0)),offsetSec:Math.round(offsetSec*10000)/10000};
+    }
+    return {bpm:null,confidence:0,offsetSec:0};
+   }catch{}
+  }
+  const hop=Math.max(1,Math.round(rate*.01)),n=Math.floor(x.length/hop);if(n<250)return {bpm:null,confidence:0,offsetSec:0};
   const e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*hop,z=j+hop;j<z;j++)s+=x[j]*x[j];e[i]=Math.log1p(1000*s/hop)}
   const o=new Float32Array(n);for(let i=1;i<n;i++)o[i]=Math.max(0,e[i]-e[i-1]);
   const w=50;let acc=0;const m=new Float32Array(n);for(let i=0;i<n;i++){acc+=o[i];if(i>=w)acc-=o[i-w];m[i]=acc/Math.min(i+1,w)}for(let i=0;i<n;i++)o[i]=Math.max(0,o[i]-m[i]);
   /* ROOM4-04: a sound that starts at frame 0 is an onset (silence before the file); without this the first beat was never counted. Capped so it cannot outvote real onsets. */
-  {let mx=0;for(let i=1;i<n;i++)if(o[i]>mx)mx=o[i];o[0]=e[0]>0?mx*Math.min(1,e[0]/Math.max(1e-9,Math.max(...e.subarray(0,Math.min(n,200)))*0.5)):0}
+  {let mx=0;for(let i=1;i<n;i++)if(o[i]>mx)mx=o[i];if(mx<.05)return {bpm:null,confidence:0,offsetSec:0};o[0]=e[0]>0?mx*Math.min(1,e[0]/Math.max(1e-9,Math.max(...e.subarray(0,Math.min(n,200)))*0.5)):0}
   let mean=0;for(const v of o)mean+=v;mean/=n;for(let i=0;i<n;i++)o[i]-=mean;
   const ac=l=>{let s=0;for(let i=0;i+l<n;i++)s+=o[i]*o[i+l];return s/(n-l)};const a0=ac(0)||1e-12;
   let best=null;for(let l=30;l<=100;l++){const v=ac(l)/a0,v2=2*l<n/2?ac(2*l)/a0:0,bpm=6000/l,pref=Math.exp(-.5*Math.pow(Math.log2(bpm/120)/.9,2));const score=(v+.5*v2)*(.6+.4*pref);if(!best||score>best.score)best={l,score,v}}
