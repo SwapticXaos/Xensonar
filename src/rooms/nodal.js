@@ -54,37 +54,181 @@ function nodalRatioText(node) {
   for(let d=1;d<=32;d++){const n=Math.round(node.ratio*d);if(Math.abs(n/d-node.ratio)<1e-10)return n+'/'+d;}
   return Number(node.ratio.toPrecision(7)).toString();
 }
+function nodalPresetGlyphSvg(h, id) {
+  const common = {className:'nd-preset-glyph-svg', viewBox:'0 0 28 28', width:24, height:24, fill:'none', 'aria-hidden':true};
+  switch (id) {
+    case 'prism':
+      return h('svg', common,
+        h('polygon', {points:'14,3 24,14 14,25 4,14', stroke:'#88efe4', strokeWidth:1.6, fill:'#78d9d018'}),
+        h('path', {d:'M14 3 L14 25 M4 14 L24 14', stroke:'#9cf6ec', strokeOpacity:.42, strokeWidth:1}),
+        h('circle', {cx:14, cy:14, r:2.5, fill:'#dffdf9'}));
+    case 'ember':
+      return h('svg', common,
+        h('path', {d:'M14 3.5 C19 8.5 22 12.6 22 16.8 A8 8 0 0 1 6 16.8 C6 12.6 9 8.5 14 3.5 Z', stroke:'#f3a67e', strokeWidth:1.6, fill:'#e4895c24'}),
+        h('path', {d:'M14 10.5 C16.6 13.4 17.8 15.2 17.8 17.4 A3.8 3.8 0 0 1 10.2 17.4 C10.2 15.2 11.4 13.4 14 10.5 Z', stroke:'#ffd2a8', strokeWidth:1.1, fill:'#f7b88740'}));
+    case 'hollow':
+      return h('svg', common,
+        h('circle', {cx:14, cy:14, r:10, stroke:'#caaee8', strokeWidth:1.6, fill:'#b49acb14'}),
+        h('circle', {cx:14, cy:14, r:5.6, stroke:'#e1cdf6', strokeWidth:1.2, strokeDasharray:'3 3'}),
+        h('circle', {cx:14, cy:14, r:2, fill:'#ecdcf9'}));
+    case 'filament':
+      return h('svg', common,
+        h('path', {d:'M4 19 Q10 6 14 14 T24 9', stroke:'#d5ea8f', strokeWidth:1.8, strokeLinecap:'round'}),
+        h('path', {d:'M4 19 Q11 12 14 14 T24 9', stroke:'#f0f9c8', strokeOpacity:.45, strokeWidth:1, strokeLinecap:'round'}),
+        h('circle', {cx:4.5, cy:18.8, r:2.2, fill:'#d5ea8f'}),
+        h('circle', {cx:23.5, cy:9.2, r:2.2, fill:'#f0f9c8'}));
+    case 'reed':
+      return h('svg', common,
+        h('path', {d:'M9 23 V9 C9 5.5 11.4 4 14 4 C16.6 4 19 5.5 19 9 V23', stroke:'#7de0d4', strokeWidth:1.6, fill:'#78d9d018'}),
+        h('path', {d:'M14 7 V22 M11.5 12 H16.5 M11.5 16 H16.5', stroke:'#b6f5ec', strokeWidth:1.15, strokeLinecap:'round'}));
+    case 'obsidian':
+      return h('svg', common,
+        h('polygon', {points:'14,2.5 22,8.5 19,24.5 9,24.5 6,8.5', stroke:'#9ab6ea', strokeWidth:1.6, fill:'#4a608833'}),
+        h('path', {d:'M14 2.5 L14 24.5 M6 8.5 L14 13 L22 8.5', stroke:'#d8e6ff', strokeOpacity:.55, strokeWidth:1}));
+    default: // troodle
+      return h('svg', common,
+        h('circle', {cx:14, cy:14, r:9.5, stroke:'#e6a4e8', strokeWidth:1.3, strokeOpacity:.55, strokeDasharray:'2.5 3'}),
+        h('path', {d:'M14 5 L21.5 11 L18.5 21 L9.5 21 L6.5 11 Z', stroke:'#f0bef2', strokeWidth:1.2, fill:'#b468c824'}),
+        h('circle', {cx:14, cy:5.5, r:1.9, fill:'#ffd7ff'}),
+        h('circle', {cx:21.2, cy:11.2, r:1.7, fill:'#8eece2'}),
+        h('circle', {cx:18.4, cy:20.6, r:1.7, fill:'#f5c790'}),
+        h('circle', {cx:9.6, cy:20.6, r:1.7, fill:'#f5c790'}),
+        h('circle', {cx:6.8, cy:11.2, r:1.7, fill:'#8eece2'}),
+        h('circle', {cx:14, cy:14, r:2.3, fill:'#ffe8ff'}));
+  }
+}
+function nodalOrganSigil(h, role, color) {
+  switch (role) {
+    case 'sub':
+      return h('path', {d:'M-16 0 C-10 -15 -3 -15 0 0 S10 15 16 0', fill:'none', stroke:color, strokeWidth:3.4, strokeLinecap:'round'});
+    case 'resonator':
+      return h('g', {fill:'none', stroke:color},
+        h('circle', {r:14, strokeWidth:2.6}),
+        h('circle', {r:6.5, strokeWidth:2.2}),
+        h('circle', {r:2.2, fill:color, stroke:'none'}));
+    case 'formant':
+      return h('g', {fill:'none', stroke:color},
+        h('path', {d:'M-11 -13 A14 14 0 0 1 -11 13 Z', fill:color, fillOpacity:.24, strokeWidth:2.6}),
+        h('path', {d:'M2 -9 A11 11 0 0 1 2 9', strokeWidth:2.4, strokeLinecap:'round'}),
+        h('path', {d:'M9 -13 A16 16 0 0 1 9 13', strokeWidth:2.1, strokeOpacity:.72, strokeLinecap:'round'}));
+    case 'fold':
+      return h('path', {d:'M-16 10 L-7 -11 L0 6 L7 -11 L16 10', fill:'none', stroke:color, strokeWidth:3.1, strokeLinecap:'round', strokeLinejoin:'round'});
+    case 'drive':
+      return h('g', {fill:'none', stroke:color},
+        h('polygon', {points:'0,-15 15,0 0,15 -15,0', fill:color, fillOpacity:.18, strokeWidth:2.6}),
+        h('circle', {r:4.2, fill:color, stroke:'none'}));
+    default: // tilt
+      return h('g', {fill:'none', stroke:color},
+        h('line', {x1:-14, y1:11, x2:14, y2:-11, strokeWidth:3.2, strokeLinecap:'round'}),
+        h('circle', {cx:-11, cy:9, r:2.6, fill:color, stroke:'none'}),
+        h('circle', {cx:11, cy:-9, r:2.6, fill:color, stroke:'none'}));
+  }
+}
 /* NODAL-FACTORY-01: nodalOpenStarter moved to src/nodal/07_sound_designer.js (global), the Melodic Loop menu needs it too */
 function NodalModalMap({material,onChange,onGestureStart,onGestureEnd}) {
   const h=P.createElement,ref=P.useRef(null),active=P.useRef(false);
   function move(e){if(!active.current)return;const r=ref.current.getBoundingClientRect();onChange({stretch:Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1)),balance:Math.max(0,Math.min(1,1-(e.clientY-r.top)/r.height))});}
-  return h('div',{className:'nd-modal-space'},h('div',{className:'nd-section-label'},'MODAL STRUCTURE',h('span',null,'shape the body')),
+  const px=(material.stretch+1)*200,py=(1-material.balance)*140;
+  return h('div',{className:'nd-modal-space'},h('div',{className:'nd-section-label'},'MODAL STRUCTURE',h('span',null,'stretch '+(material.stretch>=0?'+':'')+material.stretch.toFixed(2)+' · upper '+Math.round(material.balance*100)+'%')),
     h('svg',{ref,viewBox:'0 0 400 140',preserveAspectRatio:'none',role:'group','aria-label':'Modal structure pad',tabIndex:0,
       onPointerDown:e=>{if(e.button!==0)return;onGestureStart?.();active.current=true;e.currentTarget.setPointerCapture(e.pointerId);move(e);},onPointerMove:move,onPointerUp:()=>{active.current=false;onGestureEnd?.();},onPointerCancel:()=>{active.current=false;onGestureEnd?.();},onKeyUp:()=>onGestureEnd?.(),onBlur:()=>onGestureEnd?.(),
       onKeyDown:e=>{if(e.key.startsWith('Arrow')){e.preventDefault();if(!e.repeat)onGestureStart?.();onChange({stretch:Math.max(-1,Math.min(1,material.stretch+(e.key==='ArrowRight'?.04:e.key==='ArrowLeft'?-.04:0))),balance:Math.max(0,Math.min(1,material.balance+(e.key==='ArrowUp'?.02:e.key==='ArrowDown'?-.02:0)))});}}},
-      ...[0,1,2,3,4].map(i=>h('path',{key:i,d:'M'+(i*100)+' 0V140 M0 '+(i*35)+'H400',stroke:'#6cb1af',strokeOpacity:.13,fill:'none'})),
-      h('line',{x1:(material.stretch+1)*200,x2:(material.stretch+1)*200,y1:0,y2:140,stroke:'#e8bda2',strokeOpacity:.4}),
-      h('line',{x1:0,x2:400,y1:(1-material.balance)*140,y2:(1-material.balance)*140,stroke:'#e8bda2',strokeOpacity:.4}),
-      h('circle',{cx:(material.stretch+1)*200,cy:(1-material.balance)*140,r:18,fill:'#e9ad8a',fillOpacity:.1,stroke:'#f4c3a6',strokeOpacity:.35}),
-      h('circle',{cx:(material.stretch+1)*200,cy:(1-material.balance)*140,r:5,fill:'#f4c3a6'})),
-    h('div',{className:'nd-map-labels'},h('span',null,'compressed'),h('span',null,'stretched / inharmonic')),
+      h('defs',null,
+        h('radialGradient',{id:'nd-pad-glow',cx:px/400,cy:py/140,r:.42},
+          h('stop',{offset:'0%',stopColor:'#f4b98d',stopOpacity:.34}),
+          h('stop',{offset:'48%',stopColor:'#64d2c7',stopOpacity:.12}),
+          h('stop',{offset:'100%',stopColor:'#081720',stopOpacity:0}))),
+      h('rect',{width:400,height:140,fill:'url(#nd-pad-glow)'}),
+      ...[0,1,2,3,4].map(i=>h('path',{key:i,d:'M'+(i*100)+' 0V140 M0 '+(i*35)+'H400',stroke:'#6cb1af',strokeOpacity:i===2?.24:.11,fill:'none'})),
+      /* Visual partial-spacing harmonic arcs responding live to stretch & balance */
+      ...[1,2,3,4,5].map(k=>{
+        const x=Math.max(8,Math.min(392,52+k*58*Math.pow(2,material.stretch*.45)));
+        const hBar=Math.max(12,(18+material.balance*92)/Math.pow(k,.55-material.balance*.32));
+        return h('line',{key:'arc-'+k,x1:x,x2:x,y1:140,y2:140-hBar,stroke:k===1?'#f4c3a6':'#7ce5d8',strokeOpacity:.26,strokeWidth:2,strokeLinecap:'round'});
+      }),
+      h('line',{x1:px,x2:px,y1:0,y2:140,stroke:'#f2c19e',strokeOpacity:.38,strokeDasharray:'3 4'}),
+      h('line',{x1:0,x2:400,y1:py,y2:py,stroke:'#f2c19e',strokeOpacity:.38,strokeDasharray:'3 4'}),
+      h('circle',{cx:px,cy:py,r:22,fill:'#e9ad8a',fillOpacity:.09,stroke:'#f4c3a6',strokeOpacity:.32}),
+      h('circle',{cx:px,cy:py,r:10,fill:'none',stroke:'#9bf3e8',strokeOpacity:.5,strokeWidth:1.2}),
+      h('circle',{cx:px,cy:py,r:4.8,fill:'#ffe0c6',stroke:'#172f34',strokeWidth:1.2})),
+    h('div',{className:'nd-map-labels'},h('span',null,'compressed'),h('span',null,'harmonic'),h('span',null,'stretched / inharmonic')),
     h('div',{className:'nd-map-sliders'},
-      h('label',null,'Mode spacing',h('input',{type:'range',min:-1,max:1,step:.01,value:material.stretch,'aria-label':'Modal stretch',onPointerDown:onGestureStart,onPointerUp:onGestureEnd,onPointerCancel:onGestureEnd,onKeyDown:e=>{if(!e.repeat)onGestureStart?.();},onKeyUp:onGestureEnd,onBlur:onGestureEnd,onChange:e=>onChange({stretch:+e.target.value})})),
-      h('label',null,'Low → upper modes',h('input',{type:'range',min:0,max:1,step:.01,value:material.balance,'aria-label':'Spectral balance',onPointerDown:onGestureStart,onPointerUp:onGestureEnd,onPointerCancel:onGestureEnd,onKeyDown:e=>{if(!e.repeat)onGestureStart?.();},onKeyUp:onGestureEnd,onBlur:onGestureEnd,onChange:e=>onChange({balance:+e.target.value})}))));
+      h('label',null,'Mode spacing',h('input',{type:'range',min:-1,max:1,step:.01,value:material.stretch,'aria-label':'Modal stretch',onDoubleClick:()=>onChange({stretch:0}),onPointerDown:onGestureStart,onPointerUp:onGestureEnd,onPointerCancel:onGestureEnd,onKeyDown:e=>{if(!e.repeat)onGestureStart?.();},onKeyUp:onGestureEnd,onBlur:onGestureEnd,onChange:e=>onChange({stretch:+e.target.value})})),
+      h('label',null,'Low → upper modes',h('input',{type:'range',min:0,max:1,step:.01,value:material.balance,'aria-label':'Spectral balance',onDoubleClick:()=>onChange({balance:.5}),onPointerDown:onGestureStart,onPointerUp:onGestureEnd,onPointerCancel:onGestureEnd,onKeyDown:e=>{if(!e.repeat)onGestureStart?.();},onKeyUp:onGestureEnd,onBlur:onGestureEnd,onChange:e=>onChange({balance:+e.target.value})}))));
 }
-function NodalAuditionSpectrum({analyser}) {
+function NodalAuditionSpectrum({analyser,plan,instrument}) {
   const h=P.createElement,canvas=P.useRef(null),last=P.useRef(null),held=P.useRef(null),reference=P.useRef(null);
   P.useEffect(()=>{
     let frame=0;const buffer=analyser?new Float32Array(analyser.frequencyBinCount):null;
     if(analyser){if(held.current)reference.current=held.current.slice();held.current=null;}else if(held.current)last.current=held.current.slice();
-    function draw(){cancelAnimationFrame(frame);const c=canvas.current;if(!c)return;const r=c.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);if(r.width<1)return;
+    const minHz=40,maxHz=16000,logSpan=Math.log(maxHz/minHz);
+    const freqToX=(f,w)=>Math.max(0,Math.min(w,Math.log(Math.max(minHz,Math.min(maxHz,f))/minHz)/logSpan*w));
+    function draw(){cancelAnimationFrame(frame);const c=canvas.current;if(!c)return;const r=c.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);if(r.width<1||r.height<1)return;
       const width=Math.round(r.width*dpr),height=Math.round(r.height*dpr);if(c.width!==width||c.height!==height){c.width=width;c.height=height;}const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
-      if(analyser){analyser.getFloatFrequencyData(buffer);last.current=Array.from({length:64},(_,i)=>{const low=40*Math.pow(400,i/64),high=40*Math.pow(400,(i+1)/64),a=Math.max(1,Math.floor(low/analyser.context.sampleRate*analyser.fftSize)),b=Math.min(buffer.length-1,Math.ceil(high/analyser.context.sampleRate*analyser.fftSize));let db=-100;for(let k=a;k<=b;k++)db=Math.max(db,buffer[k]);return Math.max(0,Math.min(1,(db+90)/75));});if(!held.current)held.current=last.current.slice();else last.current.forEach((v,i)=>held.current[i]=Math.max(held.current[i],v));}
-      for(const [values,color] of [[reference.current,'#7e6f6780'],[last.current,'#83d9ca']]){if(!values)continue;ctx.fillStyle=color;values.forEach((v,i)=>ctx.fillRect(i*r.width/64,r.height*(1-v),Math.max(1,r.width/64-2),r.height*v));}
+      const W=r.width,H=r.height;
+      // Subtle studio logarithmic frequency grid
+      ctx.strokeStyle='rgba(120,217,208,0.1)';ctx.lineWidth=1;
+      for(const f of [100,400,1000,4000,10000]){const x=Math.round(freqToX(f,W))+.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+      for(const g of [.33,.66]){const y=Math.round(H*g)+.5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+      // Layer 1: Live compiled eigenmode pins (always visible & reactive while shaping!)
+      if(plan?.bands?.length&&instrument){
+        const refHz=instrument.referenceHz||220,regGain=Math.pow(2,instrument.material?.register??0);
+        const bw=plan.bandWeights||[1,.5,.25];
+        const bandColors=['rgba(244,195,152,0.58)','rgba(122,232,216,0.52)','rgba(164,205,244,0.44)'];
+        for(let b=0;b<plan.bands.length;b++){
+          const band=plan.bands[b];if(!band?.frequencies)continue;
+          ctx.strokeStyle=bandColors[b]||bandColors[1];ctx.lineWidth=b===0?2:1.3;
+          for(let j=0;j<band.frequencies.length;j++){
+            const f=refHz*band.frequencies[j]*(b===0?1:regGain);
+            if(f<minHz||f>maxHz)continue;
+            const x=freqToX(f,W),amp=Math.min(1,Math.abs(band.pickup?.[j]??.5)*bw[b]*.82+.12),y=H*(1-amp*.86);
+            ctx.beginPath();ctx.moveTo(x,H);ctx.lineTo(x,y);ctx.stroke();
+            ctx.fillStyle=bandColors[b];ctx.beginPath();ctx.arc(x,y,b===0?2.2:1.6,0,Math.PI*2);ctx.fill();
+          }
+        }
+        // Layer 1b: Filter contour indicator when Tone / Resonance active
+        const m=instrument.material||{};
+        const mTone=m.tone??0,mRes=m.resonance??0;
+        if(mTone!==0||mRes>0){
+          const keyBase=Math.max(45,Math.min(3200,refHz));
+          const fc=mTone<=0?keyBase*Math.pow(2,1.1+(1+mTone)*5.2):keyBase*Math.pow(2,1.35+mTone*3.6);
+          const fcX=freqToX(fc,W);
+          ctx.save();ctx.strokeStyle='rgba(250,196,136,0.52)';ctx.lineWidth=1.25;ctx.setLineDash([4,3]);
+          ctx.beginPath();
+          for(let px=0;px<=W;px+=4){
+            const f=minHz*Math.pow(maxHz/minHz,px/W),ratio=f/Math.max(40,fc);
+            let mag=1;
+            if(mTone<=0){const lp=1/Math.sqrt(1+Math.pow(ratio,4));const peak=mRes*.58*Math.exp(-Math.pow(Math.log2(ratio)/.36,2));mag=Math.min(1.18,lp+peak);}
+            else{const bp=Math.exp(-Math.pow(Math.log2(ratio)/(.9-mRes*.55),2));const hp=ratio/(1+ratio);mag=Math.min(1.18,(bp*(1-mTone*.45)+hp*mTone*.45)*(1+mRes*.35));}
+            const y=H*(1-Math.max(.04,Math.min(.95,mag*.74)));
+            if(px===0)ctx.moveTo(px,y);else ctx.lineTo(px,y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);ctx.fillStyle='rgba(255,212,160,0.85)';ctx.beginPath();ctx.arc(fcX,H*.26,2.5,0,Math.PI*2);ctx.fill();
+          ctx.restore();
+        }
+      }
+      // Layer 2: Live / peak-hold FFT spectrum
+      if(analyser){analyser.getFloatFrequencyData(buffer);last.current=Array.from({length:64},(_,i)=>{const low=minHz*Math.pow(400,i/64),high=minHz*Math.pow(400,(i+1)/64),a=Math.max(1,Math.floor(low/analyser.context.sampleRate*analyser.fftSize)),b=Math.min(buffer.length-1,Math.ceil(high/analyser.context.sampleRate*analyser.fftSize));let db=-100;for(let k=a;k<=b;k++)db=Math.max(db,buffer[k]);return Math.max(0,Math.min(1,(db+90)/75));});if(!held.current)held.current=last.current.slice();else last.current.forEach((v,i)=>held.current[i]=Math.max(held.current[i],v));}
+      if(reference.current){
+        ctx.beginPath();ctx.moveTo(0,H);
+        reference.current.forEach((v,i)=>ctx.lineTo((i+.5)*W/64,H*(1-v*.92)));
+        ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle='rgba(170,132,118,0.16)';ctx.fill();
+      }
+      if(last.current){
+        const grad=ctx.createLinearGradient(0,0,0,H);
+        grad.addColorStop(0,'rgba(148,246,232,0.52)');grad.addColorStop(1,'rgba(64,176,172,0.06)');
+        ctx.beginPath();ctx.moveTo(0,H);
+        last.current.forEach((v,i)=>ctx.lineTo((i+.5)*W/64,H*(1-v*.94)));
+        ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+        ctx.beginPath();
+        last.current.forEach((v,i)=>{const x=(i+.5)*W/64,y=H*(1-v*.94);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+        ctx.strokeStyle='#9cf5e7';ctx.lineWidth=1.6;ctx.stroke();
+      }
       if(analyser)frame=requestAnimationFrame(draw);
     }draw();const ro=new ResizeObserver(draw);ro.observe(canvas.current);return()=>{cancelAnimationFrame(frame);ro.disconnect();};
-  },[analyser]);
-  return h('div',{className:'nd-spectrum'},h('div',{className:'nd-section-label'},'AUDITION SPECTRUM',h('span',null,analyser?'live output':last.current?'previous audition · peak hold':'preview to measure')),h('canvas',{ref:canvas,'aria-label':'Measured preview spectrum'}),h('div',{className:'nd-map-labels'},h('span',null,'40 Hz'),h('span',null,'16 kHz')));
+  },[analyser,plan,instrument]);
+  return h('div',{className:'nd-spectrum'},h('div',{className:'nd-section-label'},'MODAL & AUDITION SPECTRUM',h('span',null,analyser?'live output + eigenmodes':last.current?'peak hold + eigenmodes':'eigenmodes · preview to measure')),h('canvas',{ref:canvas,'aria-label':'Measured preview spectrum'}),h('div',{className:'nd-map-labels'},h('span',null,'40 Hz'),h('span',null,'200 Hz'),h('span',null,'1 kHz'),h('span',null,'5 kHz'),h('span',null,'16 kHz')));
 }
 function NodalSoundDesigner({onModeChange}) {
   const h = P.createElement, backend = __XenNodalInstallation.current, source = P.useRef(null);
@@ -298,10 +442,28 @@ function NodalSoundDesigner({onModeChange}) {
     } catch (error) { setMessage(error.message); }
   }
   function backToMelodic() { stop(); window.dispatchEvent(new CustomEvent('xensonar:nodal-open-melodic')); }
-  function range(label, value, min, max, step, callback, display = value.toFixed(2)) {
-    return h('label', {className: 'nd-slider'}, h('span', null, label, h('output', null, display)), h('input', {type: 'range', min, max, step, value, onPointerDown:beginGesture,onPointerUp:endGesture,onPointerCancel:endGesture,onKeyDown:e=>{if(!e.repeat&&/^(Arrow|Home|End|Page)/.test(e.key))beginGesture();},onKeyUp:endGesture,onBlur:endGesture, 'aria-label': label, onChange: event => callback(Number(event.target.value))}));
+  P.useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    if (!analyser) { el.style.setProperty('--nd-energy', '0'); return; }
+    let raf = 0;
+    const buf = new Float32Array(analyser.fftSize);
+    const tick = () => {
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i += 4) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / (buf.length / 4));
+      el.style.setProperty('--nd-energy', Math.min(1, rms * 3.8).toFixed(3));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); el.style.setProperty('--nd-energy', '0'); };
+  }, [analyser]);
+  function range(label, value, min, max, step, callback, display = value.toFixed(2), resetValue) {
+    return h('label', {className: 'nd-slider'}, h('span', null, label, h('output', null, display)), h('input', {type: 'range', min, max, step, value, onDoubleClick: resetValue !== undefined ? () => callback(resetValue) : undefined, onPointerDown:beginGesture,onPointerUp:endGesture,onPointerCancel:endGesture,onKeyDown:e=>{if(!e.repeat&&/^(Arrow|Home|End|Page)/.test(e.key))beginGesture();},onKeyUp:endGesture,onBlur:endGesture, 'aria-label': label, onChange: event => callback(Number(event.target.value))}));
   }
   const modern=instrument.schemaVersion===2,m=instrument.material;
+  const hasSculptValues=modern&&((m.tone??0)!==0||(m.resonance??0)>0||(m.envMod??0)>0||(m.drive??0)>0||(m.motion??0)>0||(m.space??0)>0);
   function editMaterial(patch,record=true){const base=__XenNodalModel.upgrade(current.current);commit({...base,material:{...base.material,...patch}},record);}
   function loadPreset(id){nodeFunctionMemory.current.clear();const next=nodalOpenStarter(id);libraryIdentity.current=null;setLibraryChoice('');commit(next);setSelectedId(next.nodes[0].id);setMessage(next.name+' · ready to shape');}
   const envelopeKey=tab==='volume'?'volumeEnvelope':'pitchEnvelope';
@@ -318,11 +480,11 @@ function NodalSoundDesigner({onModeChange}) {
       h('select',{'aria-label':'Node material',value:selected.wave,onChange:e=>editNode({wave:e.target.value})},...['inherit','sine','triangle','saw','hollow','pulse'].map(w=>h('option',{key:w,value:w},w==='inherit'?'Global wave':w))))):null,
     h('div',{className:'nd-parameters'},
       h('label',{className:'nd-ratio'},h('span',null,'Ratio · '+(instrument.referenceHz*selected.ratio*Math.pow(2,selected.cents/1200)).toFixed(2)+' Hz'),h('input',{value:ratioDraft,'aria-label':'Pitch ratio',onChange:e=>setRatioDraft(e.target.value),onKeyDown:e=>{if(e.key==='Enter')e.currentTarget.blur();},onBlur:()=>{const a=ratioDraft.split('/').map(Number),v=a.length===2?a[0]/a[1]:a.length===1?a[0]:NaN;if(Number.isFinite(v)&&v>0&&v<=32)editNode({ratio:v,ratioText:ratioDraft});else setRatioDraft(nodalRatioText(selected));}})),
-      range('Aura',selected.radius,.04,.6,.005,radius=>editNode({radius})),
-      range('Coupling',instrument.coupling,0,.2,.001,coupling=>commit({...instrument,coupling})),
-      range('Excitation level',selected.excitation,0,1,.01,excitation=>editNode({excitation})),
-      range('Pickup',selected.pickup,0,1,.01,pickup=>editNode({pickup})),
-      range('Strength',selected.strength,0,2,.01,strength=>editNode({strength}))));
+      range('Aura',selected.radius,.04,.6,.005,radius=>editNode({radius}),selected.radius.toFixed(2),.3),
+      range('Coupling',instrument.coupling,0,.2,.001,coupling=>commit({...instrument,coupling}),instrument.coupling.toFixed(3),.12),
+      range('Excitation level',selected.excitation,0,1,.01,excitation=>editNode({excitation}),selected.excitation.toFixed(2),.7),
+      range('Pickup',selected.pickup,0,1,.01,pickup=>editNode({pickup}),selected.pickup.toFixed(2),.7),
+      range('Strength',selected.strength,0,2,.01,strength=>editNode({strength}),selected.strength.toFixed(2),1)));
   const libraryControls=h('div',{className:'nd-library-row'},h('label',{className:'nd-saved'},h('span',null,'SAVED INSTRUMENTS'),h('select',{'aria-label':'Load instrument',value:libraryChoice,onChange:e=>{const entry=saved.find(v=>v.id===e.target.value);if(entry){libraryIdentity.current=entry;setLibraryChoice(entry.id);commit(entry.instrument);setSelectedId(entry.instrument.nodes[0].id);setMessage(entry.instrument.name+' loaded');}}},h('option',{value:''},saved.length?'Select instrument…':'No saved instruments'),...saved.map(e=>h('option',{key:e.id,value:e.id},nodalLibraryEntryLabel(e,saved))))),
           h('button',{onClick:download,'aria-label':'Export instrument file'},'↓ File'),h('button',{onClick:()=>fileInput.current.click(),'aria-label':'Import instrument file'},'↑'),h('button',{onClick:removeSaved,disabled:!libraryChoice,'aria-label':'Remove saved instrument'},'×'),h('input',{ref:fileInput,type:'file',accept:'.json,.xen-nodal',hidden:true,onChange:importFile}));
   return h('div',{className:'nd-designer-body nd-open-workshop','data-nodal-designer':true,
@@ -339,29 +501,49 @@ function NodalSoundDesigner({onModeChange}) {
       h('div',{className:'nd-preview-control'},
         h('button',{className:'nd-play '+(phase!=='idle'?'is-playing':''),'aria-label':phase==='preparing'?'Cancel preparation':phase==='playing'?'Stop preview':'Preview sound',onClick:()=>{if(autoPreviewTimer.current!==null){clearTimeout(autoPreviewTimer.current);autoPreviewTimer.current=null;}phase==='idle'?audition():stop();}},phase==='idle'?'▶ Preview':phase==='preparing'?'■ Cancel':'■ Stop'),
         h('label',{className:'nd-auto-switch'},h('span',null,'Auto:'),h('input',{type:'checkbox','aria-label':'Auto preview',checked:autoPreview,onChange:e=>{const enabled=e.target.checked;autoPreviewEnabled.current=enabled;setAutoPreview(enabled);if(!enabled&&autoPreviewTimer.current!==null){clearTimeout(autoPreviewTimer.current);autoPreviewTimer.current=null;}}})))),
-    h('div',{className:'nd-preset-bank'},...__NodalOpenPresets.map(p=>h('button',{key:p.id,onClick:()=>loadPreset(p.id),title:p.hint,'aria-pressed':instrument.name===(p.id==='troodle'?'troodle':p.name+' Network')},h('i',{className:'nd-preset-glyph nd-glyph-'+p.id}),h('span',null,p.name),h('small',null,p.hint.split(' · ')[0])))),
+    h('div',{className:'nd-preset-bank'},...__NodalOpenPresets.map(p=>h('button',{key:p.id,onClick:()=>loadPreset(p.id),title:p.hint,'aria-pressed':instrument.name===(p.id==='troodle'?'troodle':p.name+' Network')},h('span',{className:'nd-preset-glyph nd-glyph-'+p.id},nodalPresetGlyphSvg(h,p.id)),h('span',null,p.name),h('small',null,p.hint.split(' · ')[0])))),
     h('div',{className:'nd-layout'},
       h('div',{className:'nd-body-panel'},
         h('div',{className:'nd-stage-heading'},h('span',null,'RESONANCE CONSTELLATION'),h('span',null,instrument.nodes.length+' nodes · '+plan.edges.length+' links')),
         h('div',{ref:stage,className:'nd-stage '+(phase==='playing'?'is-sounding':'')},
           h('div',{className:'nd-axis nd-axis-top'},'short resonance'),h('div',{className:'nd-axis nd-axis-bottom'},'long resonance'),
           h('svg',{ref:svg,viewBox:'0 0 1000 1000',role:'application','aria-label':'Nodal configuration: drag nodes or use arrow keys',tabIndex:0,onPointerMove:moveDrag,onPointerUp:finishDrag,onPointerCancel:()=>{drag.current=null;setDragView(null);},onLostPointerCapture:()=>{drag.current=null;setDragView(null);},onKeyUp:endGesture,onBlur:endGesture,onKeyDown:e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){openNodeMenu(e,selected);return;}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeNode();return;}if(e.key.startsWith('Arrow')&&!e.repeat)beginGesture();const d={ArrowLeft:[-.012,0],ArrowRight:[.012,0],ArrowUp:[0,-.012],ArrowDown:[0,.012]}[e.key];if(d){e.preventDefault();editNode({x:Math.max(.04,Math.min(.96,selected.x+d[0])),y:Math.max(.04,Math.min(.96,selected.y+d[1]))});}}},
-            h('defs',null,h('radialGradient',{id:'nd-open-field'},h('stop',{offset:'0%',stopColor:'#203e42'}),h('stop',{offset:'100%',stopColor:'#09151e'})),h('pattern',{id:'nd-open-grid',width:100,height:100,patternUnits:'userSpaceOnUse'},h('path',{d:'M100 0H0V100',fill:'none',stroke:'#9cc7be',strokeOpacity:.08,strokeWidth:1}))),
-            h('rect',{width:1000,height:1000,rx:26,fill:'url(#nd-open-field)'}),h('rect',{width:1000,height:1000,fill:'url(#nd-open-grid)'}),
-            ...instrument.nodes.map(node=>h('circle',{key:'aura-'+node.id,cx:node.x*1000,cy:node.y*1000,r:node.radius*1000,fill:__NodalOrgans[node.role].color,fillOpacity:.018,stroke:__NodalOrgans[node.role].color,strokeOpacity:node.id===selected.id?.22:.08,strokeDasharray:'3 12',pointerEvents:'none'})),
+            h('defs',null,
+              h('radialGradient',{id:'nd-open-field',cx:'50%',cy:'46%',r:'64%'},
+                h('stop',{offset:'0%',stopColor:'#1c444c'}),
+                h('stop',{offset:'52%',stopColor:'#0e242e'}),
+                h('stop',{offset:'100%',stopColor:'#061017'})),
+              h('radialGradient',{id:'nd-node-glass',cx:'35%',cy:'28%',r:'70%'},
+                h('stop',{offset:'0%',stopColor:'#1c3e48'}),
+                h('stop',{offset:'55%',stopColor:'#0a1c24'}),
+                h('stop',{offset:'100%',stopColor:'#050e14'})),
+              h('pattern',{id:'nd-open-grid',width:100,height:100,patternUnits:'userSpaceOnUse'},
+                h('path',{d:'M100 0H0V100',fill:'none',stroke:'#8fd4ca',strokeOpacity:.065,strokeWidth:1}))),
+            h('rect',{width:1000,height:1000,rx:26,fill:'url(#nd-open-field)'}),
+            h('rect',{width:1000,height:1000,fill:'url(#nd-open-grid)'}),
+            /* Subtle polar acoustic chamber rings */
+            ...[180,320,450].map(rad=>h('circle',{key:'chamber-'+rad,cx:500,cy:500,r:rad,fill:'none',stroke:'#89d8cc',strokeOpacity:.075,strokeWidth:1.2,strokeDasharray:rad===320?'6 10':undefined,pointerEvents:'none'})),
+            ...instrument.nodes.map(node=>h('circle',{key:'aura-'+node.id,className:'nd-node-aura',cx:node.x*1000,cy:node.y*1000,r:node.radius*1000,fill:__NodalOrgans[node.role].color,fillOpacity:node.id===selected.id?.055:.024,stroke:__NodalOrgans[node.role].color,strokeOpacity:node.id===selected.id?.34:.12,strokeWidth:node.id===selected.id?1.8:1.1,strokeDasharray:'4 11',pointerEvents:'none'})),
             ...plan.edges.map(edge=>{const a=activeNodes.find(v=>v.id===plan.nodes[edge.a].id),b=activeNodes.find(v=>v.id===plan.nodes[edge.b].id),negative=edge.polarity===-1;return h('g',{key:a.id+b.id,className:'nd-contact','data-edge':a.id+'|'+b.id,onClick:()=>toggleEdge(a.id,b.id),opacity:instrument.coupling>0?1:.15},
-              h('line',{x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:negative?'#edac8b':'#86dbcc',strokeWidth:2+edge.weight*12,strokeOpacity:.5,strokeDasharray:negative?'14 8':undefined}),
+              h('line',{className:'nd-edge-glow',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:negative?'#f2a57c':'#74e2d3',strokeWidth:6+edge.weight*16,strokeOpacity:.16,strokeLinecap:'round'}),
+              h('line',{className:'nd-edge-core',x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:negative?'#f4b08b':'#96efe1',strokeWidth:2+edge.weight*9,strokeOpacity:.74,strokeDasharray:negative?'14 8':undefined,strokeLinecap:'round'}),
               h('line',{x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'transparent',strokeWidth:35}),
-              modern?h('text',{x:(a.x+b.x)*500,y:(a.y+b.y)*500-12,fill:negative?'#edac8b':'#86dbcc',fontSize:24,textAnchor:'middle',pointerEvents:'none'},negative?'−':'+'):null,
+              modern?h('g',{pointerEvents:'none'},
+                h('circle',{cx:(a.x+b.x)*500,cy:(a.y+b.y)*500,r:14,fill:'#081720',stroke:negative?'#f4b08b':'#86dbcc',strokeWidth:1.4,strokeOpacity:.85}),
+                h('text',{x:(a.x+b.x)*500,y:(a.y+b.y)*500+7,fill:negative?'#f7bfa0':'#a8f7ea',fontSize:22,fontWeight:700,textAnchor:'middle'},negative?'−':'+')):null,
               h('title',null,modern?(negative?'Negative coupling · click to disconnect':'Positive coupling · click to invert'):'Disconnect nodes'));}),
             ...instrument.blockedEdges.map(([aid,bid])=>{const a=instrument.nodes.find(n=>n.id===aid),b=instrument.nodes.find(n=>n.id===bid);return h('g',{key:aid+bid,className:'nd-contact',onClick:()=>toggleEdge(aid,bid)},h('line',{x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'#6d7b85',strokeWidth:3,strokeDasharray:'5 16'}),h('line',{x1:a.x*1000,y1:a.y*1000,x2:b.x*1000,y2:b.y*1000,stroke:'transparent',strokeWidth:35}),h('title',null,'Reconnect nodes'));}),
             ...instrument.nodes.map(raw=>{const node=dragView?.id===raw.id?{...raw,...dragView}:raw,o=__NodalOrgans[node.role];return h('g',{key:node.id,'data-node-id':node.id,className:'nd-organ '+(node.id===selected.id?'is-selected ':'')+(node.muted?'is-muted':''),transform:'translate('+node.x*1000+' '+node.y*1000+')',onPointerDown:e=>startDrag(e,node),onContextMenu:e=>openNodeMenu(e,node)},
               h('circle',{r:67,fill:'transparent'}),
-              ...[0,1,2].map(b=>h('circle',{key:b,r:43+b*15,fill:'none',stroke:o.color,strokeOpacity:node.muted?.15:.25+(modern?plan.bandWeights[b]:[1,.22,.08][b])*.45,strokeWidth:modern?1+plan.bandWeights[b]*3:2,strokeDasharray:b===1?'4 7':undefined})),
-              h('circle',{r:34,fill:'#0a1920',stroke:o.color,strokeWidth:2}),
-              h('text',{y:11,textAnchor:'middle',fill:o.color,fontSize:31},o.glyph),
-              h('text',{y:node.y>.78?-126:108,textAnchor:'middle',fill:'#e7eee5',fontSize:29},o.label),h('text',{y:node.y>.78?-96:140,textAnchor:'middle',fill:'#a7c2c3',fontSize:26},nodalRatioText(node)),
-              modern?h('text',{x:55,y:-50,fill:'#eff2da',fontSize:19},node.excitation===0?'◉':node.pickup===0?'↗':'↗◉'):null,
+              ...[0,1,2].map(b=>h('circle',{key:b,className:'nd-organ-ring nd-organ-ring-'+b,r:43+b*15,fill:'none',stroke:o.color,strokeOpacity:node.muted?.14:.26+(modern?plan.bandWeights[b]:[1,.22,.08][b])*.48,strokeWidth:modern?1.1+plan.bandWeights[b]*3:2,strokeDasharray:b===1?'4 7':undefined})),
+              h('circle',{r:35,fill:'url(#nd-node-glass)',stroke:o.color,strokeWidth:node.id===selected.id?3:2.1}),
+              h('path',{d:'M-22 -16 A26 26 0 0 1 18 -20',fill:'none',stroke:'#ffffff',strokeOpacity:.22,strokeWidth:2.2,strokeLinecap:'round',pointerEvents:'none'}),
+              nodalOrganSigil(h,node.role,o.color),
+              h('text',{y:node.y>.78?-126:108,textAnchor:'middle',fill:'#edf6f1',fontSize:28,fontWeight:600},o.label),
+              h('text',{y:node.y>.78?-96:139,textAnchor:'middle',fill:'#9ec4c4',fontSize:24},nodalRatioText(node)),
+              modern?h('g',{transform:'translate(46,-46)',pointerEvents:'none'},
+                h('rect',{x:-18,y:-12,width:36,height:22,rx:11,fill:'#081720',fillOpacity:.88,stroke:o.color,strokeOpacity:.45,strokeWidth:1.2}),
+                h('text',{y:5,textAnchor:'middle',fill:'#eff6dc',fontSize:16},node.excitation===0?'◉':node.pickup===0?'↗':'↗◉')):null,
               h('title',null,o.label+' · '+nodalRatioText(node)+' · '+(instrument.referenceHz*node.ratio).toFixed(2)+' Hz'));})),
           h('div',{className:'nd-material-labels'},h('span',null,'dark / absorptive'),h('span',null,'bright / transmissive')),
           contextNode?h('div',{ref:menu,className:'nd-node-menu',role:'menu','aria-label':'Node actions',style:{left:contextNode.x,top:contextNode.y},onKeyDown:e=>{
@@ -379,22 +561,34 @@ function NodalSoundDesigner({onModeChange}) {
         h('div',{className:'nd-node-actions'},h('select',{'aria-label':'Add node',defaultValue:'',disabled:instrument.nodes.length>=7,onChange:e=>{if(e.target.value)addNode(e.target.value);e.target.value='';}},h('option',{value:'',disabled:true},'+ Node'),...Object.entries(__NodalOrgans).map(([r,o])=>h('option',{key:r,value:r},o.label))),
           h('button',{disabled:!history.current.canUndo,onClick:()=>applyHistory('undo')},'↶ Undo'),
           h('button',{disabled:!history.current.canRedo,onClick:()=>applyHistory('redo')},'↷ Redo'),
-          ...(modern?instrument.previewRatios:['1/1','5/4','3/2','2/1']).map((text,index)=>h('button',{key:index,'aria-label':'Preview '+text,onClick:()=>{const a=text.split('/').map(Number),v=a.length===2?a[0]/a[1]:a[0];if(Number.isFinite(v)&&v>0)audition(v);}},'♪ '+text))),
+          ...(modern?instrument.previewRatios:['1/1','5/4','3/2','2/1']).map((text,index)=>h('button',{key:index,className:'nd-audition-pad','aria-label':'Preview '+text,onClick:()=>{const a=text.split('/').map(Number),v=a.length===2?a[0]/a[1]:a[0];if(Number.isFinite(v)&&v>0)audition(v);}},'♪ '+text))),
         controls,libraryControls),
       h('div',{className:'nd-editor-panel'},
-        h('div',{className:'nd-sound-tabs',role:'tablist','aria-label':'Sound design panels'},h('button',{role:'tab','aria-selected':soundTab==='material',onClick:()=>setSoundTab('material')},'Material & Body'),h('button',{role:'tab','aria-selected':soundTab==='envelope',onClick:()=>setSoundTab('envelope')},'Envelopes'),h('span',{className:'nd-engine-tag'},modern?'Open sound space':'Original sound')),
+        h('div',{className:'nd-sound-tabs',role:'tablist','aria-label':'Sound design panels'},h('button',{role:'tab','aria-selected':soundTab==='material',onClick:()=>setSoundTab('material')},'Material & Body'),h('button',{role:'tab','aria-selected':soundTab==='envelope',onClick:()=>setSoundTab('envelope')},'Envelopes'),h('span',{className:'nd-engine-tag'},modern?'Nodal Engine v2+':'Original sound')),
         soundTab==='material'?h('div',{className:'nd-material-panel'},modern?h(P.Fragment,null,
           h('div',{className:'nd-section-label'},'WAVE MATERIAL',h('span',null,'source → body → pickup')),
           h('div',{className:'nd-wave-bank'},...['sine','triangle','saw','hollow','pulse'].map(w=>h('button',{key:w,'aria-pressed':m.wave===w,onClick:()=>editMaterial({wave:w},true),title:w},h('svg',{viewBox:'0 0 50 22','aria-hidden':true},h('path',{d:w==='sine'?'M1 11C9 -3 16 -3 25 11S41 25 49 11':w==='triangle'?'M1 11L13 1 37 21 49 11':w==='saw'?'M1 20L24 2V20L48 2V20':w==='hollow'?'M1 18V4H25V18H49': 'M1 18V4H12V18H49',fill:'none',stroke:'currentColor',strokeWidth:2})),h('span',null,w[0].toUpperCase()+w.slice(1))))),
-          h('div',{className:'nd-material-row'},range('Material richness',m.richness,0,1,.01,richness=>editMaterial({richness}),Math.round(m.richness*100)+'%'),range('Body · direct → resonant',m.body,0,1,.01,body=>editMaterial({body}),Math.round(m.body*100)+'%')),
+          h('div',{className:'nd-material-row'},range('Material richness',m.richness,0,1,.01,richness=>editMaterial({richness}),Math.round(m.richness*100)+'%',.85),range('Body · direct → resonant',m.body,0,1,.01,body=>editMaterial({body}),Math.round(m.body*100)+'%',.72)),
           h(NodalModalMap,{material:m,onChange:editMaterial,onGestureStart:beginGesture,onGestureEnd:endGesture}),
-          h('div',{className:'nd-material-row nd-time-controls'},range('Natural resonance',m.natural,0,1,.01,natural=>editMaterial({natural}),m.natural===0?'Gated':(m.natural*1.8).toFixed(2)+' s'),range('Spectral damping',m.damping,0,1,.01,damping=>editMaterial({damping}),m.damping<.5?'shimmering':'absorptive')),
+          h('div',{className:'nd-material-row nd-time-controls'},range('Natural resonance',m.natural,0,1,.01,natural=>editMaterial({natural}),m.natural===0?'Gated':(m.natural*1.8).toFixed(2)+' s',.35),range('Spectral damping',m.damping,0,1,.01,damping=>editMaterial({damping}),m.damping<.5?'shimmering':'absorptive',.45)),
+          h('div',{className:'nd-sculpt-card'},
+            h('div',{className:'nd-section-label'},'ENGINE SCULPTURE',
+              h('span',{className:'nd-sculpt-meta'},
+                hasSculptValues?'active · double-click resets':'neutral bypass (raw)',
+                hasSculptValues?h('button',{type:'button',className:'nd-sculpt-reset',title:'Reset all sculpture controls to neutral 0',onClick:()=>editMaterial({tone:0,resonance:0,envMod:0,drive:0,motion:0,space:0},true)},'Reset'):null)),
+            h('div',{className:'nd-sculpt-grid'},
+              range('Filter tone',m.tone??0,-1,1,.01,tone=>editMaterial({tone}),(m.tone??0)===0?'Open':(m.tone??0)<0?'LP '+Math.round(Math.abs(m.tone)*100)+'%':'BP/HP '+Math.round(m.tone*100)+'%',0),
+              range('Resonance',m.resonance??0,0,1,.01,resonance=>editMaterial({resonance}),Math.round((m.resonance??0)*100)+'%',0),
+              range('Transient env',m.envMod??0,0,1,.01,envMod=>editMaterial({envMod}),Math.round((m.envMod??0)*100)+'%',0),
+              range('Drive & fold',m.drive??0,0,1,.01,drive=>editMaterial({drive}),Math.round((m.drive??0)*100)+'%',0),
+              range('Organic motion',m.motion??0,0,1,.01,motion=>editMaterial({motion}),Math.round((m.motion??0)*100)+'%',0),
+              range('Body space',m.space??0,0,1,.01,space=>editMaterial({space}),Math.round((m.space??0)*100)+'%',0))),
           h('details',{className:'nd-fine-controls'},h('summary',null,'Body tuning · stereo · audition notes'),
-            h('div',{className:'nd-material-row'},range('Body pitch follow',m.follow,0,1,.01,follow=>editMaterial({follow}),Math.round(m.follow*100)+'%'),range('Body register',m.register??0,-2,2,.01,register=>editMaterial({register}),((m.register??0)>=0?'+':'')+(m.register??0).toFixed(2)+' oct'),range('Pickup width',m.width,0,1,.01,width=>editMaterial({width}),Math.round(m.width*100)+'%')),
+            h('div',{className:'nd-material-row'},range('Body pitch follow',m.follow,0,1,.01,follow=>editMaterial({follow}),Math.round(m.follow*100)+'%',1),range('Body register',m.register??0,-2,2,.01,register=>editMaterial({register}),((m.register??0)>=0?'+':'')+(m.register??0).toFixed(2)+' oct',0),range('Pickup width',m.width,0,1,.01,width=>editMaterial({width}),Math.round(m.width*100)+'%',.35)),
             h('div',{className:'nd-preview-ratios'},...instrument.previewRatios.map((v,index)=>h('label',{key:index},'Note '+(index+1),h('input',{value:v,'aria-label':'Audition ratio '+(index+1),onChange:e=>commit({...instrument,previewRatios:instrument.previewRatios.map((old,i)=>i===index?e.target.value:old)})})))),
             h('p',null,'Links: + → − → disconnected. Upper modes can hold their register; the played root keeps following the note.')))
           :h('div',{className:'nd-legacy-invitation'},h('p',null,'This instrument keeps its original synthesis. Open its material, modal structure and resonant lifetime as a new editable sound.'),h('button',{onClick:()=>{commit(__XenNodalModel.upgrade(instrument));setMessage('Open sound space enabled · Undo restores the original.');}},'Open sound space')),
-          h(NodalAuditionSpectrum,{analyser})):
+          h(NodalAuditionSpectrum,{analyser,plan,instrument})):
         h('div',{className:'nd-envelope-panel',onPointerDownCapture:e=>{if(e.button===0&&e.target.tagName==='CANVAS')beginGesture();},onPointerUp:endGesture,onPointerCancel:endGesture,onLostPointerCapture:endGesture},
           h('div',{className:'nd-curve-tabs'},h('div',null,h('span',null,'ENVELOPE'),h('small',null,'Carrier-controlled articulation')),h('div',{role:'tablist','aria-label':'Instrument envelope'},...['volume','pitch'].map(id=>h('button',{key:id,role:'tab','aria-selected':tab===id,onClick:()=>setTab(id)},id==='volume'?'Volume':'Pitch')))),
           h(G$,{fieldInput:instrument.articulation[envelopeKey],volumeScale:tab==='volume',historyController:{undo:()=>applyHistory('undo'),canUndo:history.current.canUndo},historyKey:'nodal-'+envelopeKey,fixedTarget:tab==='volume'?'dynamic-fade':'pitch-elastic',title:'',description:'',statusDescription:'',compact:true,onCommit:field=>{editArticulation({[envelopeKey]:field});setMessage(tab==='volume'?'Volume envelope updated':'Pitch envelope updated');}}),

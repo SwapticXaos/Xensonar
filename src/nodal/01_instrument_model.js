@@ -64,9 +64,21 @@ function createNodalInstrumentModel() {
   }
   const waveCache = new Map(), waveNames = ['sine','triangle','saw','hollow','pulse'];
   function normalizeMaterial(m = {}) {
+    const tone = number(m.tone, 0, -1, 1);
+    const resonance = number(m.resonance, 0, 0, 1);
+    const envMod = number(m.envMod, 0, 0, 1);
+    const drive = number(m.drive, 0, 0, 1);
+    const motion = number(m.motion, 0, 0, 1);
+    const space = number(m.space, 0, 0, 1);
     return {wave: waveNames.includes(m.wave) ? m.wave : 'saw', richness: number(m.richness,.7,0,1), body: number(m.body,.72,0,1),
       stretch: number(m.stretch,.25,-1,1), balance: number(m.balance,.45,0,1), damping: number(m.damping,.45,0,1),
-      natural: number(m.natural,.35,0,1), follow: number(m.follow,1,0,1), register: number(m.register,0,-2,2), width: number(m.width,.35,0,1)};
+      natural: number(m.natural,.35,0,1), follow: number(m.follow,1,0,1), register: number(m.register,0,-2,2), width: number(m.width,.35,0,1),
+      ...(tone !== 0 ? {tone} : {}),
+      ...(resonance !== 0 ? {resonance} : {}),
+      ...(envMod !== 0 ? {envMod} : {}),
+      ...(drive !== 0 ? {drive} : {}),
+      ...(motion !== 0 ? {motion} : {}),
+      ...(space !== 0 ? {space} : {})};
   }
   function normalizePolarities(value, ids) {
     if (value == null) return [];
@@ -163,7 +175,7 @@ function createNodalInstrumentModel() {
     return freeze({schema:'xensonar.nodal-plan',schemaVersion:2,kernelVersion:'coupled-modal-v2',key:semanticKey(instrument),nodes:programs,edges,bands,
       seed:instrument.seed,excitation:instrument.excitation,referenceHz:instrument.referenceHz,material:m,bandWeights:weights,
       articulation:{...instrument.articulation,...contours},nonlinearNodes:[],
-      tailSec:m.natural*1.8,cost:Math.max(1,Math.ceil(n/3)),silent:n===0});
+      tailSec:m.natural*1.8+(m.space?m.space*.48:0),cost:Math.max(1,Math.ceil(n/3)),silent:n===0});
   }
 
   function field(value) {

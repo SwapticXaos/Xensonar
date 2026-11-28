@@ -18,12 +18,12 @@ function nodalStarter(kind = 'glass') {
 /* xen-lazy:nodal */
 
 const __NodalOpenPresets = [
-  {id:'prism',name:'Prism',hint:'Struck glass · long, uneven modes',wave:'sine',kind:'impulse',roles:['resonator','resonator','tilt'],ratios:[1,1.003,1.007],body:.96,stretch:.62,balance:.78,damping:.28,natural:.85,follow:1,width:.55},
-  {id:'ember',name:'Ember',hint:'Dense grain · warm, folded material',wave:'saw',kind:'tone',roles:['sub','fold','drive'],ratios:[2,1,1.004],body:.3,stretch:-.24,balance:.38,damping:.65,natural:.12,follow:1,width:.3},
-  {id:'hollow',name:'Hollow',hint:'Odd partials · steady formant body',wave:'hollow',kind:'tone',roles:['resonator','formant','formant'],ratios:[1,1,1.006],body:.56,stretch:-.12,balance:.72,damping:.4,natural:.28,follow:.25,width:.46},
-  {id:'filament',name:'Filament',hint:'Exciter → listeners · a resonant thread',wave:'triangle',kind:'impulse',roles:['resonator','resonator','tilt'],ratios:[1,1.018,1.04],body:1,stretch:.27,balance:.6,damping:.3,natural:.9,follow:1,width:.72},
-  {id:'reed',name:'Reed',hint:'Periodic core · breath through the network',wave:'triangle',kind:'tone',roles:['resonator','formant','tilt'],ratios:[1,1.002,1.008],body:.62,stretch:.08,balance:.48,damping:.7,natural:.18,follow:.55,width:.36},
-  {id:'obsidian',name:'Obsidian',hint:'Narrow pulse · compressed, dark body',wave:'pulse',kind:'tone',roles:['drive','resonator','fold'],ratios:[1,1.005,1.01],body:.4,stretch:-.68,balance:.84,damping:.23,natural:.35,follow:1,width:.58},
+  {id:'prism',name:'Prism',hint:'Struck glass · long, shimmering bloom',wave:'sine',kind:'impulse',roles:['resonator','resonator','tilt'],ratios:[1,1.003,1.007],body:.96,stretch:.62,balance:.78,damping:.28,natural:.85,follow:1,width:.55,tone:.12,resonance:.18,envMod:.42,motion:.22,space:.48},
+  {id:'ember',name:'Ember',hint:'Dense grain · warm, folded saturation',wave:'saw',kind:'tone',roles:['sub','fold','drive'],ratios:[2,1,1.004],body:.34,stretch:-.24,balance:.38,damping:.65,natural:.16,follow:1,width:.34,tone:-.26,resonance:.32,envMod:.48,drive:.52,motion:.18,space:.22},
+  {id:'hollow',name:'Hollow',hint:'Odd partials · vocal formant chamber',wave:'hollow',kind:'tone',roles:['resonator','formant','formant'],ratios:[1,1,1.006],body:.58,stretch:-.12,balance:.72,damping:.4,natural:.32,follow:.25,width:.5,tone:.22,resonance:.42,envMod:.24,motion:.34,space:.42},
+  {id:'filament',name:'Filament',hint:'Exciter → listeners · living thread',wave:'triangle',kind:'impulse',roles:['resonator','resonator','tilt'],ratios:[1,1.018,1.04],body:1,stretch:.27,balance:.6,damping:.3,natural:.9,follow:1,width:.74,tone:.08,resonance:.26,envMod:.36,motion:.44,space:.58},
+  {id:'reed',name:'Reed',hint:'Periodic core · airy resonant reed',wave:'triangle',kind:'tone',roles:['resonator','formant','tilt'],ratios:[1,1.002,1.008],body:.62,stretch:.08,balance:.48,damping:.7,natural:.2,follow:.55,width:.38,tone:-.14,resonance:.36,envMod:.32,drive:.22,motion:.28,space:.24},
+  {id:'obsidian',name:'Obsidian',hint:'Narrow pulse · punchy resonant core',wave:'pulse',kind:'tone',roles:['drive','resonator','fold'],ratios:[1,1.005,1.01],body:.42,stretch:-.68,balance:.84,damping:.23,natural:.35,follow:1,width:.58,tone:-.34,resonance:.46,envMod:.64,drive:.42,motion:.15,space:.26},
   {id:'troodle',name:'troodle',hint:'Seven-node instrument · original saved sound'}
 ];
 function nodalOpenStarter(id='prism') {

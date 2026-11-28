@@ -718,3 +718,203 @@ body[data-nodal-sounddesign="true"] [data-xensonar-performance-strip] {display:n
 @keyframes nd-gate-gl-flick{0%,10%{opacity:1}11%{opacity:.1}16%{opacity:1}28%{opacity:0}30%{opacity:1}46%{opacity:.2}50%{opacity:1}66%{opacity:0}69%{opacity:1}90%,100%{opacity:1}}
 @keyframes nd-gate-gl-light{0%{opacity:.9;transform:scaleX(1)}5%{opacity:0}12%{opacity:1;transform:scaleX(.3)}18%{opacity:0}26%{opacity:.8;transform:scaleX(1.2)}32%{opacity:0}45%{opacity:1;transform:scaleX(.1)}50%{opacity:0}60%{opacity:.7;transform:scaleX(.8)}66%{opacity:0}76%{opacity:1;transform:scaleX(1)}81%,100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.nd-gate[data-nodal-gate=glitch],.nd-gate[data-nodal-gate=glitch] :is(.nd-gate-door,.nd-gate-seal,.nd-gate-seal-ring,.nd-gate-light){animation-duration:.01s!important}}
+
+/* NODAL-STUDIO-UI-01: Room III Sound Design visual polish (obsidian-teal studio glass,
+   luminous specular hairlines, vector preset emblems, audio-reactive stage, Engine Sculpture card). */
+.nd-room[data-nodal-mode="sounddesign"]{
+ position:relative;
+ background:
+  radial-gradient(ellipse 68% 48% at 18% 12%,rgba(74,196,188,.14),transparent 65%),
+  radial-gradient(ellipse 52% 42% at 84% 88%,rgba(232,168,112,.09),transparent 68%),
+  linear-gradient(155deg,#0d1f28 0%,#08141c 54%,#0d1b24 100%);
+ border:1px solid rgba(114,200,194,.32);
+ box-shadow:0 24px 70px rgba(0,0,0,.62),inset 0 1px 0 rgba(176,245,236,.16);
+}
+.nd-open-workshop .nd-toolbar{
+ background:linear-gradient(180deg,rgba(14,35,44,.78) 0%,rgba(9,23,31,.88) 100%);
+ border:1px solid rgba(108,188,184,.24);
+ border-radius:11px;
+ padding:10px 13px;
+ margin-bottom:12px;
+ box-shadow:inset 0 1px 0 rgba(168,242,232,.12),0 6px 18px rgba(0,0,0,.28);
+}
+.nd-open-workshop .nd-current-name strong{
+ color:#f7ebd6;font-size:15px;letter-spacing:.01em;text-shadow:0 1px 8px rgba(130,235,222,.22);
+}
+.nd-open-workshop .nd-toolbar select,
+.nd-open-workshop .nd-toolbar input:not([type="checkbox"]){
+ background:linear-gradient(180deg,#08151d,#0c1e27);
+ border-color:rgba(104,182,180,.34);
+ box-shadow:inset 0 1px 3px rgba(0,0,0,.5);
+}
+.nd-open-workshop .nd-toolbar .nd-play{
+ background:linear-gradient(180deg,#a6f0df 0%,#6ccab9 100%);
+ border:1px solid #d2fbf1;color:#0b2321;
+ box-shadow:0 4px 14px rgba(110,218,200,.28),inset 0 1px 0 rgba(255,255,255,.55);
+}
+.nd-open-workshop .nd-toolbar .nd-play:hover{
+ background:linear-gradient(180deg,#c4f8ec 0%,#83dac9 100%);
+ box-shadow:0 5px 18px rgba(130,236,218,.42),inset 0 1px 0 rgba(255,255,255,.7);
+}
+.nd-open-workshop .nd-toolbar .nd-play.is-playing{
+ background:linear-gradient(180deg,#ffd1be 0%,#ef9a7f 100%);
+ border-color:#ffe4d8;color:#28110c;
+ box-shadow:0 4px 16px rgba(242,158,128,.38);
+}
+
+/* Vector Preset Bank Cards */
+.nd-open-workshop .nd-preset-bank{gap:8px;margin-bottom:13px}
+.nd-open-workshop .nd-preset-bank button{
+ position:relative;overflow:hidden;
+ grid-template-columns:28px 1fr;column-gap:9px;
+ min-height:52px;padding:7px 10px;border-radius:10px;
+ background:linear-gradient(165deg,rgba(19,43,52,.92) 0%,rgba(10,24,32,.96) 100%);
+ border:1px solid rgba(98,176,174,.26);
+ box-shadow:inset 0 1px 0 rgba(164,238,230,.1),0 4px 12px rgba(0,0,0,.32);
+ transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease,background .14s ease;
+}
+.nd-open-workshop .nd-preset-bank button::before{
+ content:'';position:absolute;left:10px;right:10px;top:0;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(146,236,226,.34),transparent);
+ pointer-events:none;
+}
+.nd-open-workshop .nd-preset-bank button:hover{
+ transform:translateY(-1px);
+ border-color:rgba(136,228,218,.62);
+ background:linear-gradient(165deg,rgba(26,58,68,.95) 0%,rgba(13,31,40,.98) 100%);
+ box-shadow:inset 0 1px 0 rgba(190,248,240,.2),0 6px 16px rgba(0,0,0,.42);
+}
+.nd-open-workshop .nd-preset-bank button[aria-pressed="true"]{
+ border-color:rgba(240,192,132,.78);
+ background:linear-gradient(150deg,rgba(78,52,38,.94) 0%,rgba(22,47,52,.96) 100%);
+ box-shadow:0 0 18px rgba(236,180,118,.2),inset 0 1px 0 rgba(255,228,186,.32);
+}
+.nd-open-workshop .nd-preset-bank button[aria-pressed="true"]::before{
+ background:linear-gradient(90deg,transparent,rgba(255,214,158,.72),transparent);
+}
+.nd-open-workshop .nd-preset-glyph{
+ display:flex!important;align-items:center;justify-content:center;
+ grid-row:1/3;width:28px!important;height:28px!important;margin:0!important;
+ border:1px solid rgba(132,214,208,.22)!important;border-radius:7px!important;
+ background:rgba(6,16,22,.68)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.55)!important;
+ transform:none!important;
+}
+.nd-open-workshop .nd-preset-glyph-svg{display:block;width:22px;height:22px}
+
+/* Living Audio-Reactive Constellation Stage */
+.nd-open-workshop .nd-stage{
+ --nd-energy:0;
+ border:1px solid rgba(114,204,196,.36);
+ border-radius:14px;
+ box-shadow:
+  inset 0 0 32px rgba(4,12,18,.78),
+  0 10px 28px rgba(0,0,0,.44),
+  0 0 calc(16px + var(--nd-energy) * 34px) rgba(120,228,214,calc(.08 + var(--nd-energy) * .32));
+ transition:border-color .16s ease,box-shadow .08s linear;
+}
+.nd-open-workshop .nd-stage.is-sounding{
+ border-color:rgba(148,242,226,.78);
+}
+.nd-open-workshop .nd-stage.is-sounding .nd-node-aura{
+ stroke-opacity:calc(.22 + var(--nd-energy) * .55);
+}
+.nd-open-workshop .nd-stage.is-sounding .nd-edge-glow{
+ stroke-opacity:calc(.18 + var(--nd-energy) * .52);
+}
+.nd-open-workshop .nd-contact:hover .nd-edge-core{stroke-opacity:1;filter:drop-shadow(0 0 6px rgba(150,240,226,.65))}
+.nd-open-workshop .nd-organ.is-selected{filter:drop-shadow(0 0 12px rgba(152,240,228,.32))}
+
+/* Audition pads */
+.nd-open-workshop .nd-audition-pad{
+ background:linear-gradient(180deg,rgba(24,58,64,.92),rgba(13,34,40,.96));
+ border-color:rgba(116,204,194,.42);color:#d8f8f0;font-weight:600;
+}
+.nd-open-workshop .nd-audition-pad:hover{
+ background:linear-gradient(180deg,rgba(36,82,88,.96),rgba(19,49,56,.98));
+ border-color:#98eee0;color:#ffffff;
+ box-shadow:0 0 12px rgba(120,224,210,.25);
+}
+
+/* Studio Glass Cards for Inspector, Wave Bank, Modal Structure, Engine Sculpture & Spectrum */
+.nd-open-workshop .nd-inspector,
+.nd-open-workshop .nd-modal-space,
+.nd-open-workshop .nd-sculpt-card{
+ position:relative;
+ background:linear-gradient(170deg,rgba(14,34,42,.88) 0%,rgba(8,21,28,.95) 100%);
+ border:1px solid rgba(104,186,184,.28);
+ border-radius:11px;
+ box-shadow:inset 0 1px 0 rgba(164,238,230,.12),0 6px 20px rgba(0,0,0,.3);
+}
+.nd-open-workshop .nd-wave-bank button{
+ border-radius:9px;
+ background:linear-gradient(180deg,rgba(16,38,47,.9),rgba(9,23,30,.96));
+ border:1px solid rgba(98,172,172,.26);
+ box-shadow:inset 0 1px 0 rgba(164,236,228,.08);
+ transition:border-color .14s ease,background .14s ease,transform .12s ease;
+}
+.nd-open-workshop .nd-wave-bank button:hover{
+ border-color:rgba(132,222,212,.58);transform:translateY(-1px);
+}
+.nd-open-workshop .nd-wave-bank button[aria-pressed="true"]{
+ color:#ffe0be;border-color:rgba(238,186,126,.76);
+ background:linear-gradient(165deg,rgba(78,52,38,.92) 0%,rgba(28,43,46,.96) 100%);
+ box-shadow:0 0 14px rgba(238,182,120,.2),inset 0 1px 0 rgba(255,228,188,.3);
+}
+.nd-open-workshop .nd-modal-space>svg{
+ background:linear-gradient(165deg,#091922 0%,#123139 58%,#0a1e26 100%);
+ border:1px solid rgba(110,194,190,.3);
+ border-radius:7px;
+ box-shadow:inset 0 2px 10px rgba(0,0,0,.48);
+}
+
+/* Engine Sculpture Card */
+.nd-sculpt-card{padding:9px 11px 10px;margin:9px 0 10px}
+.nd-sculpt-card::before{
+ content:'';position:absolute;left:14px;right:14px;top:0;height:1px;
+ background:linear-gradient(90deg,transparent,rgba(244,196,142,.48),rgba(128,232,218,.48),transparent);
+ pointer-events:none;
+}
+.nd-sculpt-meta{display:inline-flex;align-items:center;gap:7px}
+.nd-sculpt-reset{
+ min-height:19px!important;padding:1px 7px!important;font-size:9px!important;
+ border-radius:999px!important;border:1px solid rgba(238,186,130,.52)!important;
+ background:rgba(68,42,28,.75)!important;color:#fde2c0!important;line-height:1.2;
+}
+.nd-sculpt-reset:hover{background:rgba(98,58,36,.92)!important;border-color:#ffd39e!important;color:#fff!important}
+.nd-sculpt-grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px;row-gap:7px;
+}
+@media(max-width:960px){.nd-sculpt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Dual-Layer Eigenmode + Live Spectrum Card */
+.nd-open-workshop .nd-spectrum{
+ margin-top:8px;padding:9px 11px 8px;
+ background:linear-gradient(180deg,rgba(10,25,33,.92),rgba(6,16,22,.96));
+ border:1px solid rgba(102,186,184,.26);border-radius:11px;
+ box-shadow:inset 0 1px 0 rgba(154,234,226,.1);
+}
+.nd-open-workshop .nd-spectrum canvas{
+ height:62px!important;min-height:54px;border-radius:5px;
+ background:linear-gradient(180deg,rgba(7,19,26,.92),rgba(11,30,36,.7));
+ border:1px solid rgba(98,176,176,.22);border-bottom-color:rgba(120,214,206,.4);
+}
+.nd-open-workshop .nd-engine-tag{
+ padding:2px 8px;border-radius:999px;
+ border:1px solid rgba(126,220,208,.34);background:rgba(20,56,60,.62);
+ color:#b8f3e8;font-size:9px;letter-spacing:.06em;
+}
+.nd-open-workshop .nd-export .nd-send{
+ background:linear-gradient(180deg,#2d645d 0%,#1b413e 100%);
+ border-color:#68b7a5;color:#e6fff8;font-weight:600;
+ box-shadow:0 3px 10px rgba(42,118,108,.3),inset 0 1px 0 rgba(196,252,240,.24);
+}
+.nd-open-workshop .nd-export .nd-send:hover{
+ background:linear-gradient(180deg,#397c74 0%,#23524e 100%);border-color:#98ead8;color:#ffffff;
+}
+@media(min-width:1180px) and (max-height:820px){
+ .nd-open-workshop .nd-modal-space>svg{height:76px!important}
+ .nd-open-workshop .nd-spectrum canvas{height:54px!important}
+ .nd-open-workshop .nd-preset-glyph{width:22px!important;height:22px!important}
+ .nd-open-workshop .nd-preset-glyph-svg{width:17px;height:17px}
+}
+
