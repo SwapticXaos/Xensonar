@@ -56,23 +56,27 @@ function makeMockCtx({ withSplitter = true } = {}) {
   return ctx;
 }
 
-test('__xenBalanceGains preserves unity at centre, exact equal-power L/R ratio, and never boosts > 1', () => {
+test('__xenBalanceGains: unity at centre, constant power (gL^2+gR^2=2), monotonic, symmetric', () => {
   const { __xenBalanceGains } = loadPanHelpers();
   assert.deepEqual(Array.from(__xenBalanceGains(0)), [1, 1]);
   assert.deepEqual(Array.from(__xenBalanceGains(NaN)), [1, 1]);
-  const [gL1, gR1] = __xenBalanceGains(1);
-  assert.ok(Math.abs(gL1) < 1e-12 && gR1 === 1);
-  const [gLm1, gRm1] = __xenBalanceGains(-1);
-  assert.ok(gLm1 === 1 && Math.abs(gRm1) < 1e-12);
-  // Matches equal-power L/R ratio at pan = +0.65 (~ -11.0 dB) without boosting dominant channel
-  const [gLp, gRp] = __xenBalanceGains(0.65);
-  assert.equal(gRp, 1);
-  const ratioDb = 20 * Math.log10(gLp / gRp);
-  assert.ok(Math.abs(ratioDb - (-11.0)) < 0.05, 'expected -11.0 dB at +0.65, got ' + ratioDb);
-  // Symmetry
-  const [gLn, gRn] = __xenBalanceGains(-0.65);
-  assert.equal(gLn, 1);
-  assert.ok(Math.abs(gRn - gLp) < 1e-12);
+  assert.deepEqual(Array.from(__xenBalanceGains(1)), [0, Math.SQRT2]);
+  assert.deepEqual(Array.from(__xenBalanceGains(-1)), [Math.SQRT2, 0]);
+  let prevL = Infinity, prevR = -Infinity;
+  for (let i = -100; i <= 100; i++) {
+    const p = i / 100;
+    const [gL, gR] = __xenBalanceGains(p);
+    assert.ok(Math.abs(gL * gL + gR * gR - 2) < 1e-9, 'constant power at ' + p);
+    assert.ok(gL >= 0 && gR >= 0);
+    assert.ok(gL <= prevL + 1e-12 && gR >= prevR - 1e-12, 'monotonic at ' + p);
+    prevL = gL; prevR = gR;
+    const [mL, mR] = __xenBalanceGains(-p);
+    assert.ok(Math.abs(mL - gR) < 1e-12 && Math.abs(mR - gL) < 1e-12, 'symmetric at ' + p);
+  }
+  // Far side at 50 % pan is gentler than the old tan() law (-7.7 dB): about -5.3 dB.
+  const [gL5] = __xenBalanceGains(0.5);
+  const farDb = 20 * Math.log10(gL5);
+  assert.ok(Math.abs(farDb - (-5.33)) < 0.05, 'expected about -5.3 dB far side at +0.5, got ' + farDb);
 });
 
 test('__xenCreateBalancePanner builds strict 2ch split-gain-merge graph without L/R crosstalk', () => {
@@ -123,3 +127,100 @@ test('__xenCreateBalancePanner falls back cleanly to StereoPannerNode on minimal
   assert.equal(ctx.counts().stereoPanners, 1);
   assert.equal(node.pan.value, -0.4);
 });
+
+test('__XenPan.tap reuses the single RFL Balance+EQ+Pitch chain for extra listeners (forgeSend)', () => {
+  const src = fs.readFileSync(path.join(root, 'src/mix/01_pan.js'), 'utf8');
+  const panEnd = src.indexOf('/* P7.39.26:');
+  const ctx = makeMockCtx({ withSplitter: true });
+  let eqRoutes = 0, pitchCreates = 0;
+  const eqOutMap = new WeakMap();
+  const scope = {
+    console, setTimeout, clearTimeout, Math, Number, WeakMap, WeakSet, Map, Set, Object, Array,
+    performance: { now: () => 0 },
+    localStorage: { getItem: () => null, setItem() {} },
+    __xenControlNotifier: () => ({ queue() {} }),
+    __XenLoopRec: { isDestination: () => false, route: (_c, _k, d) => d, capturedInput() {} },
+    __XenEQ: {
+      route(_c, _k, dest) {
+        eqRoutes++;
+        const inp = ctx.createGain(), out = ctx.createGain();
+        inp.connect(out); out.connect(dest);
+        eqOutMap.set(dest, out);
+        return inp;
+      },
+      routeOutput(_c, _k, dest) { return eqOutMap.get(dest) || null; },
+    },
+    __XenTimeStablePitch: {
+      ensure: () => Promise.resolve(true),
+      create: () => { pitchCreates++; return ctx.createGain(); },
+    },
+    __XenRootFollowPitch: { snapshot: () => 0, register: () => () => {} },
+  };
+  vm.runInNewContext(src.slice(0, panEnd) + ';globalThis.__XenPan=__XenPan;', scope);
+  const dc = ctx.createGain(), rhythmBus = ctx.createGain(), forgeSend = ctx.createGain();
+  dc.connect(scope.__XenPan.route(ctx, 'rootFollow', rhythmBus));
+  assert.equal(scope.__XenPan.tap(ctx, 'rootFollow', rhythmBus, dc, forgeSend), true);
+  // Idempotent on repeat calls (e.g. re-arming RFL)
+  assert.equal(scope.__XenPan.tap(ctx, 'rootFollow', rhythmBus, dc, forgeSend), true);
+  assert.equal(eqRoutes, 1, 'exactly one EQ chain');
+  assert.equal(ctx.counts().splitters, 1, 'exactly one Balance Panner');
+  const eqOut = eqOutMap.get(rhythmBus);
+  const toForge = ctx.connections.filter(([a, b]) => a === eqOut.kind && b === forgeSend.kind);
+  assert.equal(toForge.length, 1, 'post-EQ output connected to forgeSend exactly once');
+});
+
+test('__xenNParamsPublish renders at 80 ms cadence but debounces persistence until 380 ms idle or pagehide', () => {
+  const src = fs.readFileSync(path.join(root, 'src/mix/01_pan.js'), 'utf8');
+  const head = src.slice(0, src.indexOf('const __XenPan='));
+  let now = 0;
+  const timers = new Map();
+  let nextId = 1;
+  const listeners = new Map();
+  let saves = 0, savedKeys = [], workingCopies = 0, renders = 0;
+  const scope = {
+    console, Math, Number, WeakMap, Set, Object,
+    performance: { now: () => now },
+    window: { addEventListener: (ev, fn) => listeners.set(ev, fn) },
+    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, { fn, at: now + ms }); return id; },
+    clearTimeout: (id) => { timers.delete(id); },
+    __xenDronePersist: { save: (_cur, keys) => { saves++; savedKeys.push(keys); } },
+    __XenMetaSessions: { scheduleWorkingCopy: () => { workingCopies++; } },
+  };
+  vm.runInNewContext(head + ';globalThis.__xenNParamsPublish=__xenNParamsPublish;', scope);
+  const stepTo = (target) => {
+    while (true) {
+      let next = null;
+      for (const [id, entry] of timers.entries()) {
+        if (entry.at <= target && (!next || entry.at < next.entry.at)) next = { id, entry };
+      }
+      if (!next) break;
+      now = next.entry.at;
+      timers.delete(next.id);
+      next.entry.fn();
+    }
+    now = target;
+  };
+  const ref = { current: { a: 0, b: 0 } };
+  const render = () => { renders++; };
+  // Simulate a 400 ms continuous drag (events every 50 ms)
+  for (let i = 0; i < 8; i++) {
+    stepTo(i * 50);
+    ref.current.a = i;
+    scope.__xenNParamsPublish(ref, render, { a: i });
+  }
+  assert.ok(renders >= 4, 'UI rendered multiple times during drag (' + renders + ')');
+  assert.equal(saves, 0, 'zero localStorage writes mid-drag');
+  assert.equal(workingCopies, 0, 'zero workingCopy schedules mid-drag');
+  // After idle >= 380 ms past last flush, persistence fires once
+  stepTo(1000);
+  assert.equal(saves, 1, 'persisted once after idle');
+  assert.equal(workingCopies, 1, 'workingCopy scheduled once after idle');
+  // New edit followed immediately by pagehide flushes synchronously
+  ref.current.b = 9;
+  scope.__xenNParamsPublish(ref, render, { b: 9 });
+  assert.equal(saves, 1);
+  listeners.get('pagehide')();
+  assert.equal(saves, 2, 'pagehide flushed pending persistence');
+  assert.deepEqual({ ...savedKeys[1] }, { b: 9 });
+});
+

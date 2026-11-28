@@ -1820,50 +1820,76 @@ const __XenDjStage = (() => {
     P.useEffect(() => {
       if (!dj.expanded || (!visibleDecks.length && !visibleBuses.length)) return;
       let raf = 0;
-      const paintDom = (root, domKey, snap) => {
-        const esc = CSS.escape(domKey);
-        const ruler = root.querySelector('[data-xen-loop-ruler="' + esc + '"]');
-        const fill = root.querySelector('[data-xen-loop-fill="' + esc + '"]');
-        const needle = root.querySelector('[data-xen-loop-needle="' + esc + '"]');
-        const railCursor = root.querySelector('[data-xen-rail-cursor="' + esc + '"]');
-        const railFill = root.querySelector('[data-xen-rail-fill="' + esc + '"]');
-        const pct = (snap.progress01 * 100).toFixed(2) + '%';
+      /* HOTPATH-CLEAN-01: DOM handles are cached per lane instead of ~6 querySelector calls per lane
+       * and frame. A handle is looked up again only when it left the document (React remount) or,
+       * while still missing, at most every 500 ms. Styles are written only when they change. */
+      const domCache = new Map();
+      const LOOKUP_RETRY_MS = 500;
+      const lookup = (root, domKey, now) => {
+        let entry = domCache.get(domKey);
+        const stale = entry && (entry.root !== root
+          || entry.els.some(el => el && !el.isConnected)
+          || (entry.missing && now - entry.at > LOOKUP_RETRY_MS));
+        if (!entry || stale) {
+          const esc = CSS.escape(domKey);
+          const els = [
+            root.querySelector('[data-xen-loop-ruler="' + esc + '"]'),
+            root.querySelector('[data-xen-loop-fill="' + esc + '"]'),
+            root.querySelector('[data-xen-loop-needle="' + esc + '"]'),
+            root.querySelector('[data-xen-rail-cursor="' + esc + '"]'),
+            root.querySelector('[data-xen-rail-fill="' + esc + '"]'),
+            domKey.startsWith('bus:') ? null : root.querySelector('[data-xen-nudge-jog="' + esc + '"]')
+          ];
+          entry = { root, els, at: now, missing: els.slice(0, 5).some(el => !el) || (!domKey.startsWith('bus:') && !els[5]), last: '' };
+          domCache.set(domKey, entry);
+        }
+        return entry;
+      };
+      const paintDom = (root, domKey, snap, now) => {
+        const entry = lookup(root, domKey, now);
+        const [ruler, fill, needle, railCursor, railFill] = entry.els;
+        const playing = snap.state === 'playing';
+        const pct = playing ? (snap.progress01 * 100).toFixed(2) + '%' : '0%';
+        const sig = snap.state + '|' + pct;
+        if (entry.last === sig) return;
+        entry.last = sig;
         if (ruler) {
-          ruler.classList.toggle('is-playing', snap.state === 'playing');
+          ruler.classList.toggle('is-playing', playing);
           ruler.classList.toggle('is-armed', snap.state === 'armed');
           ruler.classList.toggle('is-idle', snap.state === 'idle');
         }
-        if (fill) fill.style.width = snap.state === 'playing' ? pct : '0%';
-        if (needle) needle.style.left = snap.state === 'playing' ? pct : '0%';
-        if (railFill) railFill.style.width = snap.state === 'playing' ? pct : '0%';
+        if (fill) fill.style.width = pct;
+        if (needle) needle.style.left = pct;
+        if (railFill) railFill.style.width = pct;
         if (railCursor) {
-          railCursor.style.left = snap.state === 'playing' ? pct : '0%';
-          railCursor.style.opacity = snap.state === 'playing' ? '1' : '0';
+          railCursor.style.left = pct;
+          railCursor.style.opacity = playing ? '1' : '0';
         }
       };
       const applyPhaseDom = () => {
         const root = rootRef.current;
         const meta = phaseMetaRef.current;
         if (root) {
+          const now = performance.now();
           for (const id of meta.deckIds) {
             const isMutedVoice = !meta.active || (id === meta.primaryId && meta.primaryMuted);
             const view = nudgeView(id);
             const snap = (typeof __XenMaterialLivePhase !== 'undefined' && !isMutedVoice)
               ? __XenMaterialLivePhase.read(id, view.att, false)
               : { state: 'idle', progress01: 0 };
-            const jog = root.querySelector('[data-xen-nudge-jog="' + CSS.escape(id) + '"]');
+            paintDom(root, id, snap, now);
+            const jog = domCache.get(id)?.els[5];
             if (jog && jog.dataset.motion !== view.motion) jog.dataset.motion = view.motion;
-            paintDom(root, id, snap);
           }
           for (const kind of meta.visibleBuses) {
             const snap = readBusPhase(kind, meta.busMetrics[kind], meta.params, meta.bpm);
-            paintDom(root, 'bus:' + kind, snap);
+            paintDom(root, 'bus:' + kind, snap, now);
           }
         }
         raf = requestAnimationFrame(applyPhaseDom);
       };
       raf = requestAnimationFrame(applyPhaseDom);
-      return () => cancelAnimationFrame(raf);
+      return () => { cancelAnimationFrame(raf); domCache.clear(); };
     }, [dj.expanded, visibleDecks.join('|'), visibleBuses.join('|'), dj.monitorMode]);
 
     if (!dj.expanded) return null;

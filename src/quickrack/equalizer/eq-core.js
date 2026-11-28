@@ -860,6 +860,9 @@ const __XenEQ = (() => {
   }
   const d=create(ctx,()=>keyFor(kind,id));d.output.connect(__XenLoopRec.rootDestination(ctx,kind,destination));channels.set(routeKey,d);return d.input;
  }
+ /* PAN-BAL-02: read-only access to the post-EQ output of an existing route, so a second
+  * listener (RFL forge send) can tap the one shared RFL chain instead of building a duplicate. */
+ function routeOutput(ctx,kind,destination,id=null){const d=routes.get(ctx)?.get(destination)?.get(kind+':'+(id||'selected'));return d?.output??null}
  function releaseRoute(ctx,kind,destination,id=null){
   const channels=routes.get(ctx)?.get(destination),routeKey=kind+':'+(id||'selected'),d=channels?.get(routeKey);
   if(!d)return false;
@@ -934,6 +937,6 @@ const __XenEQ = (() => {
  const field=curve=>{const value=Zr(null);value.deformation.curve=[...curve];value.deformation.interior=[...curve];value.edgeHandles={left:curve[0],right:curve[359]};return Zr(value)};
  function bind(){__XenQuick.subscribe(()=>{if(pending===null)pending=requestAnimationFrame(refresh)})}
  window.addEventListener('pagehide',flush);window.addEventListener('blur',flush);
- return {bindings,dropRuntime:key=>{runtimeState.delete(key);releaseLiveKey(key)},dropOffline,runtime,runtimeMorph,runtimeHoldMorph,audioIntent,livePlan,peekPlan,releaseLiveKey,revision:()=>version,rateFor:key=>__xenWaveOfflineRates.get(key)??[...devices].find(d=>(typeof d.key==='function'?d.key():d.key)===key)?.ctx.sampleRate??48000,get,set,restore,capture,snapshot,freeze,frozen,clearFrozen,applyFrozen,savePattern,saveFrozenPattern,listPatterns,applyPattern,removePattern,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),keyFor,selected,plan,target,response,responseProfile,field,create,route,releaseRoute,bind,flush,refresh,clean,neutral,startGesture,endGesture,rasterStroke,moveBand,
+ return {bindings,dropRuntime:key=>{runtimeState.delete(key);releaseLiveKey(key)},dropOffline,runtime,runtimeMorph,runtimeHoldMorph,audioIntent,livePlan,peekPlan,releaseLiveKey,revision:()=>version,rateFor:key=>__xenWaveOfflineRates.get(key)??[...devices].find(d=>(typeof d.key==='function'?d.key():d.key)===key)?.ctx.sampleRate??48000,get,set,restore,capture,snapshot,freeze,frozen,clearFrozen,applyFrozen,savePattern,saveFrozenPattern,listPatterns,applyPattern,removePattern,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),keyFor,selected,plan,target,response,responseProfile,field,create,route,routeOutput,releaseRoute,bind,flush,refresh,clean,neutral,startGesture,endGesture,rasterStroke,moveBand,
   diagnostics:()=>({version,audioPriority:{...audioCounters,heldKeys:audioHolds.size,morphHotKeys:morphGestures.size},morphHotKeys:morphGestures.size,workerActive:!!fitWorker,workerFailed:fitWorkerFailed,fitRunning:!!fitRunning,fitQueued:livePending.size,fitCache:fitResultCache.size,devices:devices.size,filters:[...devices].reduce((n,d)=>n+d.filterCount,0),sources:[...devices].map(d=>typeof d.key==='function'?d.key():d.key),live:[...devices].map(d=>({source:typeof d.key==='function'?d.key():d.key,...d.liveStatus,state:d.backend}))})};
 })();

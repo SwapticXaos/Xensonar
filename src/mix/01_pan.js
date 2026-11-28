@@ -8,11 +8,25 @@ const __XenMixTargets=new WeakMap();
  * app tree plus persistence, is gated to at most one pass per 80 ms (leading edge
  * immediate, trailing edge guaranteed). */
 const __xenNParamsGate=new WeakMap();
+/* HOTPATH-CLEAN-01: persistence (JSON + localStorage + session working copy) no longer runs
+ * inside the 80 ms render gate. It waits until the hand rests for 380 ms (or the page hides),
+ * so a slider drag never blocks a frame with synchronous storage writes. */
+const __XEN_NPARAMS_PERSIST_IDLE_MS=380,__xenNParamsPersistPending=new Set();
+function __xenNParamsPersistFlush(g,includeQueued){
+ if(g.persistTimer){clearTimeout(g.persistTimer);g.persistTimer=0}
+ __xenNParamsPersistPending.delete(g);
+ if(includeQueued&&Object.keys(g.keys).length){Object.assign(g.persistKeys,g.keys);g.keys={}}
+ const keys=g.persistKeys;g.persistKeys={};if(!g.ref||!Object.keys(keys).length)return;
+ try{__xenDronePersist.save(g.ref.current,keys)}catch{}
+ try{__XenMetaSessions.scheduleWorkingCopy()}catch{}
+}
+if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{for(const g of [...__xenNParamsPersistPending])__xenNParamsPersistFlush(g,true)});
 function __xenNParamsPublish(ref,render,patch){
- let g=__xenNParamsGate.get(ref);if(!g){g={last:-1e9,timer:0,keys:{}};__xenNParamsGate.set(ref,g)}
- Object.assign(g.keys,patch);if(g.timer)return;
+ let g=__xenNParamsGate.get(ref);if(!g){g={last:-1e9,timer:0,keys:{},persistTimer:0,persistKeys:{},ref};__xenNParamsGate.set(ref,g)}
+ Object.assign(g.keys,patch);__xenNParamsPersistPending.add(g);if(g.timer)return;
  const flush=()=>{g.timer=0;g.last=performance.now();const keys=g.keys;g.keys={};render({...ref.current});
-  try{__xenDronePersist.save(ref.current,keys)}catch{}__XenMetaSessions.scheduleWorkingCopy()};
+  Object.assign(g.persistKeys,keys);if(g.persistTimer)clearTimeout(g.persistTimer);
+  __xenNParamsPersistPending.add(g);g.persistTimer=setTimeout(()=>__xenNParamsPersistFlush(g,false),__XEN_NPARAMS_PERSIST_IDLE_MS)};
  const wait=80-(performance.now()-g.last);
  if(wait<=0)flush();else g.timer=setTimeout(flush,wait);
 }
@@ -47,16 +61,21 @@ function __xenSmoothMixParam(param,value,ctx){
  else{const held=param.value;param.cancelScheduledValues(at);param.setValueAtTime(held,at)}
  param.setTargetAtTime(value,at,.03);
 }
-/* Phase-free stereo balance panner (PAN-BAL-01):
+/* Phase-free stereo balance panner (PAN-BAL-01, curve PAN-BAL-02):
  * Keeps L and R strictly separated so stereo sources (RFL, Material, Drums Echo/Hall,
  * Synth/Wave/Multitrack) never suffer StereoPannerNode L+R phase cancellation or +6 dB
- * summing when panned. Mono inputs are explicitly upmixed to 2ch speakers at input,
- * preserving the familiar equal-power L/R ratio (tan((1-|p|)*pi/4)) without boosting > 1. */
+ * summing when panned. Mono inputs are explicitly upmixed to 2ch speakers at input.
+ * PAN-BAL-02: constant-power balance law gL=sqrt2*cos((1+p)*pi/4), gR=sqrt2*sin((1+p)*pi/4).
+ * Unity [1,1] at centre, gL^2+gR^2=2 everywhere, so total loudness stays constant while
+ * panning. The former tan() law held the near side at 0 dB and pulled the far side down
+ * steeply (-7.7 dB at 50 %, -16 dB at 80 %), which was heard as one speaker dropping out. */
 function __xenBalanceGains(pan){
  const p=Number.isFinite(pan)?Math.max(-1,Math.min(1,pan)):0;
  if(p===0)return [1,1];
- if(p>0)return [Math.tan((1-p)*Math.PI/4),1];
- return [1,Math.tan((1+p)*Math.PI/4)];
+ if(p>=1)return [0,Math.SQRT2];
+ if(p<=-1)return [Math.SQRT2,0];
+ const a=(1+p)*Math.PI/4;
+ return [Math.SQRT2*Math.cos(a),Math.SQRT2*Math.sin(a)];
 }
 function __xenCreateBalancePanner(ctx,initialPan=0){
  const clampPan=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
@@ -193,7 +212,21 @@ const __XenPan=(()=>{
   };
   ctx.addEventListener?.('statechange',onStateChange);return node;
  }
- return {snapshot,subscribe,subscribeLive:fn=>(liveListeners.add(fn),()=>liveListeners.delete(fn)),set,route};
+ /* PAN-BAL-02: one RFL insert chain (Balance -> LaneShift -> EQ) per context. Further
+  * listeners such as the forge send tap the post-EQ output of that chain. Previously a
+  * second route() call built a full duplicate chain (2x panner, 2x pitch worklet,
+  * 2x EQ worklet) for the identical signal. Falls back to the old route if no tap exists. */
+ const tapped=new WeakMap();
+ function tap(ctx,kind,primaryDestination,source,extraDestination){
+  if(!ctx||!source||!extraDestination)return false;
+  const input=route(ctx,kind,primaryDestination);
+  const eqOut=(kind==='bass'||kind==='rootFollow')&&typeof __XenEQ!=='undefined'&&typeof __XenEQ.routeOutput==='function'?__XenEQ.routeOutput(ctx,kind,primaryDestination):null;
+  if(!eqOut||input===primaryDestination){try{source.connect(route(ctx,kind,extraDestination))}catch{}return false}
+  let seen=tapped.get(eqOut);if(!seen){seen=new WeakSet();tapped.set(eqOut,seen)}
+  if(!seen.has(extraDestination)){try{eqOut.connect(extraDestination);seen.add(extraDestination)}catch{}}
+  return true;
+ }
+ return {snapshot,subscribe,subscribeLive:fn=>(liveListeners.add(fn),()=>liveListeners.delete(fn)),set,route,tap};
 })();
 /* P7.39.26: synthetic Bass relative cent offset. The native OscillatorNode
    detune parameter adds to existing frequency automation and glide without

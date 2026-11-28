@@ -339,13 +339,14 @@ function R4({holdPlan:__holdPlan,onHoldPlanChange:__onHoldPlan,onRestoreGrid:__o
  const planLabel=k=>((__holdPlan?.labels?.[k])||'').trim()||String(k+1);
  /* HOLD-PLAYHEAD: golden border on the slot card that is playing now (the figure shown = the figure that plays); direct class toggle, no React render per pulse */
  const panelRef=P.useRef(null);
- P.useEffect(()=>{if(!i)return;let raf=0,lit=null;const laneName=t==="Keyboard"?"klaviatur":"wellenstart";
+ P.useEffect(()=>{if(!i)return;let raf=0,lit=null,cards=null,cardsRoot=null;const laneName=t==="Keyboard"?"klaviatur":"wellenstart";
   const clearLit=()=>{if(lit){lit.classList.remove("xen-hold-playing");lit=null}};
   const tick=()=>{raf=requestAnimationFrame(tick);if(typeof document!=="undefined"&&document.hidden)return;const ph=__XenHoldPlayhead,root=panelRef.current;if(!root)return;
    if(ph.lane!==laneName||performance.now()-ph.at>=ph.gap){clearLit();return}
    const shownPlan=root.hasAttribute("data-xen-plan-step");
    if(ph.plan!==shownPlan){clearLit();return}
-   const cards=root.querySelectorAll("[data-xensonar-shared-segment-pattern-grid] > button");
+   /* HOTPATH-CLEAN-01: reuse the card list while it is still the live one (same root, same count, ends still in the document) instead of querySelectorAll every frame */
+   if(!cards||cardsRoot!==root||cards.length!==ph.slots||!cards[0]?.isConnected||!cards[cards.length-1]?.isConnected){cards=root.querySelectorAll("[data-xensonar-shared-segment-pattern-grid] > button");cardsRoot=root}
    const want=ph.slots===cards.length?cards[ph.slot]||null:null;
    if(want!==lit){if(lit)lit.classList.remove("xen-hold-playing");if(want)want.classList.add("xen-hold-playing");lit=want}};
   raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);clearLit()}},[i,t]);const qRef=P.useRef(Q);qRef.current=Q;const qChange=B=>{qRef.current=B;W?.(B)};

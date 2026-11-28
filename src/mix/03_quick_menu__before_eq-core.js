@@ -271,7 +271,7 @@ const __XenTimeStablePitch=(()=>{
 const XEN_PITCH_HANN=new Float32Array(4097);
 for(let j=0;j<=4096;j++)XEN_PITCH_HANN[j]=.5-.5*Math.cos(2*Math.PI*j/4096);
 class XenLaneShift extends AudioWorkletProcessor {
-  constructor(options={}){super();this.materialWarmup=options.processorOptions?.materialWarmup===true;this.startAtFrame=options.processorOptions?.startAtFrame||0;this.size=32768;this.mask=this.size-1;this.buffers=[new Float32Array(this.size),new Float32Array(this.size)];this.write=0;this.filled=0;this.phase=0;this.cents=0;this.targetRatio=1;this.smoothed=1;this.wet=0;this.span=Math.max(128,Math.min(4096,Math.floor(sampleRate*.055)));this.base=this.span*.62+4;this.warmFrames=Math.ceil(this.base+this.span*.5)+2;this.probeEnabled=false;this.probeHave=[false,false];this.probeLastInput=new Float32Array(2);this.probeLastOutput=new Float32Array(2);
+  constructor(options={}){super();this.materialWarmup=options.processorOptions?.materialWarmup===true;this.startAtFrame=options.processorOptions?.startAtFrame||0;this.size=32768;this.mask=this.size-1;this.buffers=[new Float32Array(this.size),new Float32Array(this.size)];this.write=0;this.filled=0;this.quietFrames=this.size;this.phase=0;this.cents=0;this.targetRatio=1;this.smoothed=1;this.wet=0;this.span=Math.max(128,Math.min(4096,Math.floor(sampleRate*.055)));this.base=this.span*.62+4;this.warmFrames=Math.ceil(this.base+this.span*.5)+2;this.probeEnabled=false;this.probeHave=[false,false];this.probeLastInput=new Float32Array(2);this.probeLastOutput=new Float32Array(2);
     this.probePeakIn=0;this.probePeakOut=0;this.probeStepIn=0;this.probeStepOut=0;
     this.probeStepInFrame=null;this.probeStepOutFrame=null;this.probeCandidateIn=0;this.probeCandidateOut=0;this.probeClipsIn=0;this.probeClipsOut=0;
     this.probeNextReportFrame=0;this.probeFrames=0;this.probeThreshold=.32;
@@ -321,7 +321,27 @@ class XenLaneShift extends AudioWorkletProcessor {
    // Exact native pass-through, no trig or granular CPU while at zero pitch.
    const warming=this.materialWarmup&&this.filled<this.warmFrames;
    if(warming||(Math.abs(this.cents)<.05&&this.wet<.0001&&Math.abs(this.smoothed-1)<.0002)){
-    for(let i=0;i<n;i++){for(let ch=0;ch<out.length;ch++){const input=ins.length>ch?ins[ch]:(ins.length===1?ins[0]:null),dry=input?input[i]||0:0;out[ch][i]=dry;if(this.probeEnabled)this.probeSample(ch,dry,dry,__xenProbeFrame===null?null:__xenProbeFrame+i);this.buffers[ch===0?0:1][this.write]=dry;}this.write=(this.write+1)&this.mask;}const frame=typeof currentFrame==='number'?currentFrame:0;this.filled=Math.min(this.size,this.filled+Math.max(0,n-Math.max(0,this.startAtFrame-frame)));this.probeFlush(__xenProbeFrame,n);return true;
+    // WORKLET-FUSE-01: block copy instead of a per-sample, per-channel JS loop when no probe listens.
+    // Same result as the loop below: output = input, ring buffer gets the same samples, NaN -> 0.
+    if(!this.probeEnabled){
+     const w=this.write,first=Math.min(n,this.size-w);
+     let anyNonZero=false;
+     for(let ch=0;ch<out.length;ch++){
+      const input=ins.length>ch?ins[ch]:(ins.length===1?ins[0]:null),o=out[ch];
+      if(!input){o.fill(0)}
+      else if(input.length<n){for(let i=0;i<n;i++){const v=input[i]||0;o[i]=v;if(v!==0)anyNonZero=true}}
+      else{o.set(input.length===n?input:input.subarray(0,n));for(let i=0;i<n;i++){const v=o[i];if(v!==v)o[i]=0;else if(v!==0)anyNonZero=true}}
+     }
+     if(anyNonZero){
+      this.quietFrames=0;
+      for(let ch=0;ch<out.length;ch++){const o=out[ch],buf=this.buffers[ch===0?0:1];buf.set(first===n?o:o.subarray(0,first),w);if(first<n)buf.set(o.subarray(first),0)}
+     }else if(this.quietFrames<this.size){
+      for(let ch=0;ch<out.length;ch++){const buf=this.buffers[ch===0?0:1];buf.fill(0,w,w+first);if(first<n)buf.fill(0,0,n-first)}
+      this.quietFrames=Math.min(this.size,this.quietFrames+n);
+     }
+     this.write=(w+n)&this.mask;
+    }else{this.quietFrames=0;
+    for(let i=0;i<n;i++){for(let ch=0;ch<out.length;ch++){const input=ins.length>ch?ins[ch]:(ins.length===1?ins[0]:null),dry=input?input[i]||0:0;out[ch][i]=dry;if(this.probeEnabled)this.probeSample(ch,dry,dry,__xenProbeFrame===null?null:__xenProbeFrame+i);this.buffers[ch===0?0:1][this.write]=dry;}this.write=(this.write+1)&this.mask;}}const frame=typeof currentFrame==='number'?currentFrame:0;this.filled=Math.min(this.size,this.filled+Math.max(0,n-Math.max(0,this.startAtFrame-frame)));this.probeFlush(__xenProbeFrame,n);return true;
    }
    const wanted=Math.abs(this.cents)>.05?1:0;
    for(let i=0;i<n;i++){
@@ -347,7 +367,7 @@ class XenLaneShift extends AudioWorkletProcessor {
       out[ch][i]=dry*(1-this.wet)+shifted*this.wet;if(this.probeEnabled)this.probeSample(ch,dry,out[ch][i],__xenProbeFrame===null?null:__xenProbeFrame+i);
     }
     this.write=(this.write+1)&this.mask;
-   }this.filled=Math.min(this.size,this.filled+n);this.probeFlush(__xenProbeFrame,n);return true;
+   }this.quietFrames=0;this.filled=Math.min(this.size,this.filled+n);this.probeFlush(__xenProbeFrame,n);return true;
   }
  }
  registerProcessor('xen-lane-time-pitch-v1',XenLaneShift);`;
