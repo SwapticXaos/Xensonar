@@ -126,6 +126,16 @@ var RawResidentCore = class {
     load(n, e, s = null) {
         this.stop(), this.left = n[0], this.right = n[1] ?? n[0], this.sourceSampleRate = e,
         this.cutMap = s;
+        /* PAN-BAL-02 dead-channel guard: a mono interface input recorded as 2ch [L, 0]
+         * kept one speaker silent and went quiet when panned to that side. If one channel
+         * is digitally silent while the other carries signal, play the audible one on both.
+         * Strided scan (max ~64k reads per channel) keeps load() cheap on the audio thread. */
+        if (this.left && this.right && this.left !== this.right) {
+            const peak = (c) => { const len = c.length, step = Math.max(1, Math.floor(len / 65536)); let m = 0; for (let k = 0; k < len; k += step) { const a = c[k] < 0 ? -c[k] : c[k]; if (a > m) m = a; } return m; };
+            const pl = peak(this.left), pr = peak(this.right);
+            if (pr < 1e-5 && pl > 1e-4) this.right = this.left;
+            else if (pl < 1e-5 && pr > 1e-4) this.left = this.right;
+        }
     }
     arm(n, e) {
         this.program = n, this.nextWindowSec = e, this.latticeOriginSec = e, this.ordinal = 0,

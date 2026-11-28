@@ -159,3 +159,5 @@ ui_m1_p1.cjs
 ui_m1_p2_carrier_play.cjs
 variante_port.test.cjs
 wave_fx_palette.test.cjs
+rfl_resident_dead_channel.cjs
+lane_shift_fastpath.cjs
