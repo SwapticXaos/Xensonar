@@ -23,23 +23,29 @@ const __F35640OfflineJob = (() => {
           worker = null;
         }
         if (url) { try { URL.revokeObjectURL(url); } catch {} url = null; }
+        options.signal?.removeEventListener?.('abort', onAbort);
       };
       const finish = (error, value) => {
         if (done) return;
         done = true; cleanup(); error ? reject(error) : resolve(value);
       };
       cancel = () => finish(abort());
+      const onAbort = () => cancel();
+      if (options.signal?.aborted) { cancel(); return; }
+      options.signal?.addEventListener?.('abort', onAbort, {once: true});
       const cancelled = () => {
-        try { if (options.isCancelled?.()) { cancel(); return true; } }
+        try { if (options.signal?.aborted || options.isCancelled?.()) { cancel(); return true; } }
         catch (error) { finish(error); return true; }
         return done;
       };
+      const needsPoll = typeof options.isCancelled === 'function';
       const recover = reason => {
         if (done || recovering || cancelled()) return;
         recovering = true; cleanup();
         if (!fallback) { finish(Error(label + ': worker startup unavailable (' + reason + ').')); return; }
-        poll = setInterval(cancelled, 20);
-        const guarded = {...options, isCancelled: () => done || !!options.isCancelled?.()};
+        if (options.signal) options.signal.addEventListener?.('abort', onAbort, {once: true});
+        if (needsPoll) poll = setInterval(cancelled, 20);
+        const guarded = {...options, isCancelled: () => done || !!options.signal?.aborted || !!options.isCancelled?.()};
         Promise.resolve().then(() => {
           if (guarded.isCancelled()) throw abort();
           return fallback(reason, guarded);
@@ -55,7 +61,7 @@ const __F35640OfflineJob = (() => {
         clearTimeout(idle);
         idle = setTimeout(() => finish(Error(label + ': worker stopped responding.')), 120000);
       };
-      poll = setInterval(cancelled, 20);
+      if (needsPoll) poll = setInterval(cancelled, 20);
       boot = setTimeout(() => recover('no startup receipt'), 12000);
       worker.onmessage = event => {
         if (recovering || cancelled()) return;

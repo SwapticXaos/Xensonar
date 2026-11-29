@@ -195,6 +195,8 @@ function drawTrack(p) {
     const mid = Math.round(h / 2) + 0.5;
     const halfH = h / 2 - 7;
     // ---- grid -------------------------------------------------------------
+    // The baseline intro is deliberately quieter than the letter animation.
+    if (p.mode !== "baseline") {
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(109, 160, 196, 0.07)";
     ctx.beginPath();
@@ -218,8 +220,12 @@ function drawTrack(p) {
     ctx.moveTo(0, mid);
     ctx.lineTo(w, mid);
     ctx.stroke();
+    }
     const gain = p.muted ? 0.08 : p.gain;
-    if (p.mode === "audio" && p.peaks) {
+    if (p.mode === "baseline") {
+        drawBaseline(p, mid);
+    }
+    else if (p.mode === "audio" && p.peaks) {
         drawAudio(p, mid, halfH, gain);
     }
     else {
@@ -233,6 +239,34 @@ function drawTrack(p) {
     sh.addColorStop(1, "rgba(0,0,0,0.45)");
     ctx.fillStyle = sh;
     ctx.fillRect(0, 0, w, h);
+    void colors;
+}
+/* ------------------------------------------------------------------ */
+/*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
+/* ------------------------------------------------------------------ */
+function drawBaseline(p, mid) {
+    const { ctx, width: w, time, colors } = p;
+    const sweep = 1 - ((Math.max(0, time) % 3.8) / 3.8);
+    const x = sweep * w;
+    // One continuous zero line, no glyph mask or noise spikes.
+    ctx.beginPath();
+    ctx.moveTo(0, mid); ctx.lineTo(w, mid);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(104,174,207,.28)";
+    ctx.stroke();
+    const left = Math.max(0, x - 30), right = Math.min(w, x + 100);
+    if (right <= left) return;
+    const glow = ctx.createLinearGradient(left, 0, right, 0);
+    glow.addColorStop(0, "rgba(95,227,247,0)");
+    glow.addColorStop(0.25, "rgba(95,227,247,.46)");
+    glow.addColorStop(0.43, "rgba(215,251,255,.68)");
+    glow.addColorStop(1, "rgba(95,227,247,0)");
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = glow;
+    ctx.beginPath(); ctx.moveTo(left, mid); ctx.lineTo(right, mid); ctx.stroke();
+    ctx.restore();
     void colors;
 }
 /* ------------------------------------------------------------------ */
@@ -416,3 +450,5 @@ function paintBody(ctx, topY, botY, w, mid, colors) {
 
 return Object.freeze({drawTrack,buildTextMask,IDLE_CYCLE,IDLE,IDLE_DURATION});
 })();
+if (typeof globalThis !== "undefined") globalThis.__XenIdleWaveDonorP33 = __XenIdleWaveDonorP33;
+

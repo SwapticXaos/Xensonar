@@ -199,8 +199,9 @@ const __XenNodalHoldPCM=(()=>{
    d.promise=(async()=>{
      if(!d.moduleLoaded){
        const code='('+xenNodalHoldProcessorFactory.toString()+')()';
-       d.moduleURL=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
-       await d.ctx.audioWorklet.addModule(d.moduleURL);d.moduleLoaded=true;
+       if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(d.ctx,code);
+       else await d.ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+       d.moduleLoaded=true;
      }
      if(d.disposed)return false;
      if(gen!==d.generation){d.promise=null;if(d.queue.size)queueMicrotask(()=>{if(!d.disposed)void ensure(d)});return false;}

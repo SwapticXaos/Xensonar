@@ -12,6 +12,13 @@
    ]
   },
   {
+   "id": "css-000b-xen-thunder-hpm01-styles",
+   "oct28_section": null,
+   "files": [
+    "styles/post-oct/000b-xen-thunder-hpm01-styles.css"
+   ]
+  },
+  {
    "id": "js-000-xen-render-monitor",
    "diag": true,
    "oct28_section": null,
@@ -716,6 +723,13 @@
    ]
   },
   {
+   "id": "js-013c-xen-idle-wave-core",
+   "oct28_section": null,
+   "files": [
+    "src/rooms/00_idle_wave_donor_p33.js"
+   ]
+  },
+  {
    "id": "css-049-xen-compose-tangerine-aurora-ta1",
    "oct28_section": null,
    "files": [
@@ -884,6 +898,13 @@
    ]
   },
   {
+   "id": "css-071b-xen-thunder-hpm02-editor-styles",
+   "oct28_section": null,
+   "files": [
+    "styles/post-oct/071b-xen-thunder-hpm02-editor-styles.css"
+   ]
+  },
+  {
    "id": "js-015c-xen-chunk-wave-editor-dsp",
    "oct28_section": null,
    "files": [
@@ -1016,7 +1037,6 @@
    "oct28_section": "@@XENSONAR_COMPONENT_051@@",
    "files": [
     "src/rooms/00_lab_chunk_imports.js",
-    "src/rooms/00_idle_wave_donor_p33.js",
     "src/rooms/00_forge_rack_presentation.js",
     "src/rooms/00_empty_audio_p32.js",
     "src/rooms/00_dual_aligned_dsp.js",
