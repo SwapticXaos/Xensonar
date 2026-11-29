@@ -352,7 +352,6 @@
    "files": [
     "styles/bundle/base_01.css",
     "styles/bundle/base_02.css",
-    "styles/post-oct/gaps/002-main-bundle__01_after_base_02.css",
     "styles/package_station/selection.css",
     "styles/ui-fonts.css"
    ]
@@ -501,8 +500,7 @@
    "id": "css-024-inline",
    "oct28_section": "@@XENSONAR_COMPONENT_028@@",
    "files": [
-    "styles/areas/028_inline-028.css",
-    "styles/post-oct/gaps/024-inline__01_after_028_inline-028.css"
+    "styles/areas/028_inline-028.css"
    ]
   },
   {
@@ -565,8 +563,7 @@
    "id": "css-033-xen-meta-menu",
    "oct28_section": "@@XENSONAR_COMPONENT_036@@",
    "files": [
-    "styles/areas/036_xen-meta-menu.css",
-    "styles/post-oct/gaps/033-xen-meta-menu__01_after_036_xen-meta-menu.css"
+    "styles/areas/036_xen-meta-menu.css"
    ]
   },
   {
@@ -587,8 +584,7 @@
    "id": "css-036-xen-meta-layout-mute-fix",
    "oct28_section": "@@XENSONAR_COMPONENT_039@@",
    "files": [
-    "styles/areas/039_xen-meta-layout-mute-fix.css",
-    "styles/post-oct/gaps/036-xen-meta-layout-mute-fix__01_after_039_xen-meta-layout-mute-fix.css"
+    "styles/areas/039_xen-meta-layout-mute-fix.css"
    ]
   },
   {
@@ -602,7 +598,6 @@
    "id": "css-038-xen-eq-p1",
    "oct28_section": "@@XENSONAR_COMPONENT_041@@",
    "files": [
-    "styles/post-oct/gaps/038-xen-eq-p1__01_after_eq_before.css",
     "styles/quickrack/eq.css"
    ]
   },
@@ -625,13 +620,6 @@
    "oct28_section": "@@XENSONAR_COMPONENT_044@@",
    "files": [
     "styles/merge_meta_additions/043_xen-h3-precision-rings.css"
-   ]
-  },
-  {
-   "id": "js-012-xen-h3-permanent-rails",
-   "oct28_section": "@@XENSONAR_COMPONENT_045@@",
-   "files": [
-    "src/merge_meta_additions/044_xen-h3-permanent-rails.js"
    ]
   },
   {
@@ -816,13 +804,6 @@
    "oct28_section": null,
    "files": [
     "styles/post-oct/060-xen-p36-session-instrument-settings.css"
-   ]
-  },
-  {
-   "id": "css-061-xen-p36-4b-material-nudge-style",
-   "oct28_section": null,
-   "files": [
-    "styles/post-oct/061-xen-p36-4b-material-nudge-style.css"
    ]
   },
   {
@@ -1175,6 +1156,14 @@
    "oct28_section": null,
    "files": [
     "src/post-oct/031-xen-sound-recipe-export-ui.js"
+   ]
+  },
+  {
+   "id": "js-039-xen-looprec-diag1",
+   "diag": true,
+   "oct28_section": null,
+   "files": [
+    "src/post-oct/039-xen-looprec-diag1.js"
    ]
   }
  ]

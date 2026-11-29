@@ -169,6 +169,46 @@ test('__XenPan.tap reuses the single RFL Balance+EQ+Pitch chain for extra listen
   assert.equal(toForge.length, 1, 'post-EQ output connected to forgeSend exactly once');
 });
 
+test('__XenPan.tap reuses the single Bass Balance+Duck+EQ chain for Enter-Hold PsyFX send without source node', () => {
+  const src = fs.readFileSync(path.join(root, 'src/mix/01_pan.js'), 'utf8');
+  const panEnd = src.indexOf('/* P7.39.26:');
+  const ctx = makeMockCtx({ withSplitter: true });
+  let eqRoutes = 0, duckRoutes = 0;
+  const eqOutMap = new WeakMap();
+  const scope = {
+    console, setTimeout, clearTimeout, Math, Number, WeakMap, WeakSet, Map, Set, Object, Array,
+    performance: { now: () => 0 },
+    localStorage: { getItem: () => null, setItem() {} },
+    __xenControlNotifier: () => ({ queue() {} }),
+    __XenLoopRec: { isDestination: () => false, route: (_c, _k, d) => d, capturedInput() {} },
+    __XenBassDuck: {
+      route(_c, dest) { duckRoutes++; const g = ctx.createGain(); g.connect(dest); return g; },
+    },
+    __XenEQ: {
+      route(_c, _k, dest) {
+        eqRoutes++;
+        const inp = ctx.createGain(), out = ctx.createGain();
+        inp.connect(out); out.connect(dest);
+        eqOutMap.set(dest, out);
+        return inp;
+      },
+      routeOutput(_c, _k, dest) { return eqOutMap.get(dest) || null; },
+    },
+  };
+  vm.runInNewContext(src.slice(0, panEnd) + ';globalThis.__XenPan=__XenPan;', scope);
+  const finalMixBus = ctx.createGain(), psySend = ctx.createGain();
+  scope.__XenPan.route(ctx, 'bass', finalMixBus);
+  assert.equal(scope.__XenPan.tap(ctx, 'bass', finalMixBus, null, psySend), true);
+  assert.equal(scope.__XenPan.tap(ctx, 'bass', finalMixBus, null, psySend), true);
+  assert.equal(eqRoutes, 1, 'exactly one Bass EQ chain');
+  assert.equal(duckRoutes, 1, 'exactly one BassDuck chain');
+  assert.equal(ctx.counts().splitters, 1, 'exactly one Bass Balance Panner');
+  const eqOut = eqOutMap.get(finalMixBus);
+  const toPsy = ctx.connections.filter(([a, b]) => a === eqOut.kind && b === psySend.kind);
+  assert.equal(toPsy.length, 1, 'post-EQ output tapped to psySend exactly once');
+});
+
+
 test('__xenNParamsPublish renders at 80 ms cadence but debounces persistence until 380 ms idle or pagehide', () => {
   const src = fs.readFileSync(path.join(root, 'src/mix/01_pan.js'), 'utf8');
   const head = src.slice(0, src.indexOf('const __XenPan='));

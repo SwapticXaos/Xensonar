@@ -661,7 +661,7 @@ if(phasePlayer){
 // Passive L9-DIAG1 playback witness: report effective playback plan for the
 // recorded Session Take (NOT proof that the user heard the same melody).
 if(n.sessionTake){
- __XenLoopRecWitness.recordPlayback({ctx:t,source:localOutput,id:n.id,entryId:n.id,
+ globalThis.__XenLoopRecWitness?.recordPlayback?.({ctx:t,source:localOutput,id:n.id,entryId:n.id,
   recordedBpm:n.bpm??n.timing?.bpm??null,bpm:r,materialTimeMode:a,
   playbackRate:d.playbackRate,startAtSec:d.startAtSec,offsetSec:offset,
   attackPhaseSec:attackPhase,phaseEngine:phasePlayer?'worklet':'native',
