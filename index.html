@@ -548,8 +548,7 @@ return Object.freeze({version:'HPP01',dbName:DB,nativeGrid,deviation,validatePla
  suggestName,positionLabel,setLabel,gridTitle,store,PlanView,patternOnly});
 }
 </script>
-<style id="xen-thunder-hpm01-styles">
-/* HPM01: compact in-panel controls, no new overlay or Thunder header buttons. */
+<style id="xen-thunder-hpm01-styles">/* HPM01: compact in-panel controls, no new overlay or Thunder header buttons. */
 .xen-hpm01{border:1px solid rgba(129,140,248,.35);background:rgba(17,13,33,.72);padding:8px;border-radius:6px;display:flex;flex-direction:column;gap:7px;color:#e5ddfa;min-width:0}
 .xen-hpm01-head{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;font-size:12px}
 .xen-hpm01-hint{font-size:10px;color:#b4a5cc}
@@ -2830,9 +2829,13 @@ const __XenMaterialPhase=(()=>{
  async function ensure(ctx){
   if(failed.has(ctx)||!ctx?.audioWorklet||typeof AudioWorkletNode!=='function')return false;
   let task=contexts.get(ctx);if(task)return task;
-  task=(async()=>{for(const scheme of (typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'])){
-   let url;try{url=scheme==='data'?'data:application/javascript;charset=utf-8,'+encodeURIComponent(code):URL.createObjectURL(new Blob([code],{type:'application/javascript'}));await ctx.audioWorklet.addModule(url);diagnostics.state='ready';return true;}catch(error){diagnostics.reason=String(error?.message??error);}finally{if(scheme==='blob'&&url)URL.revokeObjectURL(url);}
-  }diagnostics.state='unavailable';return false;})();contexts.set(ctx,task);if(!await task)contexts.delete(ctx);return task;
+  task=(async()=>{
+   try{
+    if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
+    else await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+    diagnostics.state='ready';return true;
+   }catch(error){diagnostics.reason=String(error?.message??error);diagnostics.state='unavailable';return false;}
+  })();contexts.set(ctx,task);if(!await task)contexts.delete(ctx);return task;
  }
  /* XPERF-12A: prioritize real browser task yield over clamped nested timers.
   * Do not use a microtask: it would starve input and transport scheduling.
@@ -4494,11 +4497,9 @@ const __XenEqLive=(()=>{
   if(!ctx.audioWorklet?.addModule||typeof AudioWorkletNode!=='function')return Promise.reject(Error('EQ worklet unavailable'));
   if(contexts.has(ctx))return contexts.get(ctx);
   const job=(async()=>{
-   const code='('+__xenEqLiveModule.toString()+')();';let error;
-   for(const mode of ['blob','data']){let url;
-    try{url=mode==='blob'?URL.createObjectURL(new Blob([code],{type:'application/javascript'})):'data:application/javascript;charset=utf-8,'+encodeURIComponent(code);await ctx.audioWorklet.addModule(url);return}
-    catch(e){error=e}finally{if(mode==='blob'&&url)URL.revokeObjectURL(url)}
-   }throw error;
+   const code='('+__xenEqLiveModule.toString()+')();';
+   if(typeof __xenAddWorkletModule==='function'){await __xenAddWorkletModule(ctx,code);return}
+   await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
   })();
   contexts.set(ctx,job);
   // A rejected registration is not a permanent browser capability verdict.
@@ -6497,18 +6498,12 @@ async function __xenReleaseSessionTakeToLibrary(entry){
   throw error;
  }
 }
-function __QuickDock({params={},update=()=>{}}={}){
- const displayMode=P.useSyncExternalStore(__XenQuickDisplay.subscribe,__XenQuickDisplay.snapshot,__XenQuickDisplay.snapshot);
- const recStatus=P.useSyncExternalStore(__XenLoopRec.subscribe,__XenLoopRec.snapshot,__XenLoopRec.snapshot);
- const layerIds=P.useSyncExternalStore(__XenMaterialLayers.subscribe,__XenMaterialLayers.snapshot,__XenMaterialLayers.snapshot);
- const primaryOff=P.useSyncExternalStore(__XenMaterialPrimarySwitch.subscribe,__XenMaterialPrimarySwitch.snapshot,__XenMaterialPrimarySwitch.snapshot);
- const s=P.useSyncExternalStore(__XenQuick.subscribe,__XenQuick.snapshot,__XenQuick.snapshot),[remove,setRemove]=P.useState(null),[editor,setEditor]=P.useState(null),[message,setMessage]=P.useState(''),[saveOpen,setSaveOpen]=P.useState(false);
- const metaState=P.useSyncExternalStore(__XenMetaSessions.subscribe,__XenMetaSessions.snapshot,__XenMetaSessions.snapshot);
- const [collapsed,setCollapsed]=P.useState(()=>{try{return localStorage.getItem('xensonar.quickrack.collapsed.v1')==='1'}catch{return false}});
- const dockRef=P.useRef(null);
+/* WAVE-2: shared floating-dock drag hook & symmetrical pot/cup wood handle used by
+   both Quickrack (left-side handle) and One-Shot Fills (mirrored right-side handle). */
+function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,handleSide='left',collapsed=false,moveEvent=null}){
  const [dragOffset,setDragOffset]=P.useState(()=>{
   try{
-   const raw=JSON.parse(localStorage.getItem('xensonar.quickrack.offset.v1')||'null');
+   const raw=JSON.parse(localStorage.getItem(storageKey)||'null');
    if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx),dy:Math.round(raw.dy)};
   }catch{}
   return {dx:0,dy:0};
@@ -6516,38 +6511,42 @@ function __QuickDock({params={},update=()=>{}}={}){
  const [dragging,setDragging]=P.useState(false);
  const dragOffsetRef=P.useRef(dragOffset);
  dragOffsetRef.current=dragOffset;
+ const emitMove=P.useCallback(()=>{if(moveEvent)try{window.dispatchEvent(new Event(moveEvent))}catch{}},[moveEvent]);
  const saveDragOffset=P.useCallback(next=>{
   const clean={dx:Math.round(next.dx)||0,dy:Math.round(next.dy)||0};
   dragOffsetRef.current=clean;
   setDragOffset(clean);
   try{
-   if(clean.dx===0&&clean.dy===0)localStorage.removeItem('xensonar.quickrack.offset.v1');
-   else localStorage.setItem('xensonar.quickrack.offset.v1',JSON.stringify(clean));
+   if(clean.dx===0&&clean.dy===0)localStorage.removeItem(storageKey);
+   else localStorage.setItem(storageKey,JSON.stringify(clean));
   }catch{}
-  try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
- },[]);
+  emitMove();
+ },[storageKey,emitMove]);
  const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
   const vw=typeof window!=='undefined'?window.innerWidth:1280;
   const vh=typeof window!=='undefined'?window.innerHeight:800;
   if(!baseRect||!(baseRect.width>0))return {dx:Math.round(dx),dy:Math.round(dy)};
-  const minLeft=38-baseRect.left; // keep the left handle & diskette reachable inside the viewport
-  const maxLeft=vw-Math.min(baseRect.width,96)-baseRect.left;
+  const minLeft=handleSide==='right'?Math.min(8,96-baseRect.width)-baseRect.left:38-baseRect.left;
+  const maxLeft=handleSide==='right'?Math.max(minLeft,vw-baseRect.width-34-baseRect.left):vw-Math.min(baseRect.width,96)-baseRect.left;
   const minTop=8-baseRect.top;
-  const maxTop=vh-84-baseRect.top;
+  const maxTop=Math.max(minTop,vh-84-baseRect.top);
   return {
    dx:Math.round(Math.max(minLeft,Math.min(maxLeft,dx))),
    dy:Math.round(Math.max(minTop,Math.min(maxTop,dy)))
   };
- },[]);
- const onDragHandlePointerDown=P.useCallback(e=>{
-  if(e.button!==0)return;
+ },[handleSide]);
+ const getMeasureEl=P.useCallback(()=>{
+  const dockEl=dockRef.current;
+  if(!dockEl)return null;
+  return (measureSelector&&dockEl.querySelector(measureSelector))||dockEl;
+ },[dockRef,measureSelector]);
+ const onPointerDown=P.useCallback(e=>{
+  if((e.pointerType==='mouse'||e.pointerType===undefined)&&e.button!==0)return;
   e.preventDefault();
   e.stopPropagation();
-  const dockEl=dockRef.current;
-  const rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
+  const dockEl=dockRef.current,rackEl=getMeasureEl();
   if(!dockEl||!rackEl)return;
-  const rect=rackEl.getBoundingClientRect();
-  const cur=dragOffsetRef.current;
+  const rect=rackEl.getBoundingClientRect(),cur=dragOffsetRef.current;
   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
   const startX=e.clientX,startY=e.clientY,startDx=cur.dx,startDy=cur.dy;
   let liveDx=startDx,liveDy=startDy,moved=false;
@@ -6555,13 +6554,10 @@ function __QuickDock({params={},update=()=>{}}={}){
   setDragging(true);
   const onMove=ev=>{
    const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
-   if(next.dx!==liveDx||next.dy!==liveDy){
-    if(!moved)try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
-    moved=true;
-   }
+   if(next.dx!==liveDx||next.dy!==liveDy){if(!moved)emitMove();moved=true;}
    liveDx=next.dx;liveDy=next.dy;
-   dockEl.style.setProperty('--xen-quick-dx',liveDx+'px');
-   dockEl.style.setProperty('--xen-quick-dy',liveDy+'px');
+   dockEl.style.setProperty(cssDx,liveDx+'px');
+   dockEl.style.setProperty(cssDy,liveDy+'px');
    dockEl.classList.toggle('is-drag-moved',liveDx!==0||liveDy!==0);
   };
   const onEnd=()=>{
@@ -6574,19 +6570,98 @@ function __QuickDock({params={},update=()=>{}}={}){
   window.addEventListener('pointermove',onMove,true);
   window.addEventListener('pointerup',onEnd,true);
   window.addEventListener('pointercancel',onEnd,true);
- },[clampDragOffset,saveDragOffset]);
- const onDragHandleKeyDown=P.useCallback(e=>{
-  if(e.key==='Home'||e.key==='Escape'){e.preventDefault();saveDragOffset({dx:0,dy:0});return}
+ },[dockRef,getMeasureEl,clampDragOffset,saveDragOffset,cssDx,cssDy,emitMove]);
+ const onKeyDown=P.useCallback(e=>{
+  if(e.key==='Home'||e.key==='Escape'){e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0});return}
   const step=e.shiftKey?48:16;
   const map={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
   const delta=map[e.key];if(!delta)return;
-  e.preventDefault();
-  const dockEl=dockRef.current,rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
-  const cur=dragOffsetRef.current;
+  e.preventDefault();e.stopPropagation();
+  const rackEl=getMeasureEl(),cur=dragOffsetRef.current;
   const rect=rackEl?.getBoundingClientRect();
   const baseRect=rect?{left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height}:null;
   saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],baseRect));
- },[clampDragOffset,saveDragOffset]);
+ },[getMeasureEl,clampDragOffset,saveDragOffset]);
+ const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
+ P.useEffect(()=>{
+  if(!dragMoved||collapsed)return;
+  const reclamp=()=>{
+   const rackEl=getMeasureEl();if(!rackEl)return;
+   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
+   const rect=rackEl.getBoundingClientRect();
+   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
+   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
+   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
+  };
+  window.addEventListener('resize',reclamp);
+  return()=>window.removeEventListener('resize',reclamp);
+ },[dragMoved,collapsed,getMeasureEl,clampDragOffset,saveDragOffset]);
+ const reset=P.useCallback(e=>{if(e){e.preventDefault();e.stopPropagation();}saveDragOffset({dx:0,dy:0})},[saveDragOffset]);
+ return {dragOffset,dragging,dragMoved,saveDragOffset,onPointerDown,onKeyDown,reset};
+}
+function __xenWoodDragHandle({className,svgClassName,gradPrefix,mirrored=false,name,dock}){
+ const mId=gradPrefix+'Metal',wId=gradPrefix+'Wood',bId=gradPrefix+'Brass';
+ const shapes=[
+  u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:`url(#${mId})`,stroke:'#3a7d8c',strokeWidth:1}),
+  u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:`url(#${mId})`,stroke:'#3a7d8c',strokeWidth:1}),
+  u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+  u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+  u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:`url(#${mId})`,stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
+  u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:`url(#${bId})`,stroke:'#3a220c',strokeWidth:.65}),
+  u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:`url(#${bId})`,stroke:'#3a220c',strokeWidth:.65}),
+  u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:`url(#${wId})`,stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
+  u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
+ ];
+ return u.jsx('button',{
+  type:'button',
+  className:className+(dock.dragging?' is-dragging':'')+(dock.dragMoved?' is-moved':''),
+  'aria-label':`Move ${name} (drag to reposition, double-click to reset)`,
+  title:dock.dragMoved?`Drag to move ${name} · Double-click to reset to start position`:`Drag to move ${name} anywhere · Double-click to reset`,
+  onPointerDown:dock.onPointerDown,
+  onDoubleClick:dock.reset,
+  onKeyDown:dock.onKeyDown,
+  children:u.jsxs('svg',{className:svgClassName,viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
+   u.jsxs('defs',{children:[
+    u.jsxs('linearGradient',{id:mId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
+     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
+    ]}),
+    u.jsxs('linearGradient',{id:wId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
+     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
+     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
+    ]}),
+    u.jsxs('linearGradient',{id:bId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
+     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
+    ]})
+   ]}),
+   u.jsxs('g',{transform:mirrored?'translate(28 0) scale(-1 1)':undefined,children:shapes})
+  ]})
+ });
+}
+function __QuickDock({params={},update=()=>{}}={}){
+ const displayMode=P.useSyncExternalStore(__XenQuickDisplay.subscribe,__XenQuickDisplay.snapshot,__XenQuickDisplay.snapshot);
+ const recStatus=P.useSyncExternalStore(__XenLoopRec.subscribe,__XenLoopRec.snapshot,__XenLoopRec.snapshot);
+ const layerIds=P.useSyncExternalStore(__XenMaterialLayers.subscribe,__XenMaterialLayers.snapshot,__XenMaterialLayers.snapshot);
+ const primaryOff=P.useSyncExternalStore(__XenMaterialPrimarySwitch.subscribe,__XenMaterialPrimarySwitch.snapshot,__XenMaterialPrimarySwitch.snapshot);
+ const s=P.useSyncExternalStore(__XenQuick.subscribe,__XenQuick.snapshot,__XenQuick.snapshot),[remove,setRemove]=P.useState(null),[editor,setEditor]=P.useState(null),[message,setMessage]=P.useState(''),[saveOpen,setSaveOpen]=P.useState(false);
+ const metaState=P.useSyncExternalStore(__XenMetaSessions.subscribe,__XenMetaSessions.snapshot,__XenMetaSessions.snapshot);
+ const [collapsed,setCollapsed]=P.useState(()=>{try{return localStorage.getItem('xensonar.quickrack.collapsed.v1')==='1'}catch{return false}});
+ const dockRef=P.useRef(null);
+ const dockDrag=__xenUseDraggableDock({
+  dockRef,measureSelector:'.xen-quick-collection.is-right-docked',
+  storageKey:'xensonar.quickrack.offset.v1',cssDx:'--xen-quick-dx',cssDy:'--xen-quick-dy',
+  handleSide:'left',collapsed,moveEvent:'xensonar:quickrack-move'
+ });
+ const {dragOffset,dragging,dragMoved}=dockDrag;
  const toggleCollapsed=()=>{const value=!collapsed;
   try{localStorage.setItem('xensonar.quickrack.collapsed.v1',value?'1':'0')}catch{}
   if(value){setSaveOpen(false);setRemove(null);setMessage('')}
@@ -6655,68 +6730,9 @@ function __QuickDock({params={},update=()=>{}}={}){
   if(quickCollection)observer?.observe(quickCollection);
   return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',queue);window.removeEventListener('scroll',queue);document.documentElement.style.removeProperty('--xen-quick-marker-top')};
  },[universalRows,needed,collapsed]);
- const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
- P.useEffect(()=>{
-  if(!dragMoved||collapsed)return;
-  const reclamp=()=>{
-   const dockEl=dockRef.current,rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
-   if(!rackEl)return;
-   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
-   const rect=rackEl.getBoundingClientRect();
-   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
-   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
-  };
-  window.addEventListener('resize',reclamp);
-  return()=>window.removeEventListener('resize',reclamp);
- },[dragMoved,collapsed,clampDragOffset,saveDragOffset]);
- const dragHandle=u.jsx('button',{
-  type:'button',
-  className:'xen-quick-drag-handle'+(dragging?' is-dragging':'')+(dragMoved?' is-moved':''),
-  'aria-label':'Move Quickrack (drag to reposition, double-click to reset)',
-  title:dragMoved?'Drag to move Quickrack · Double-click to reset to start position':'Drag to move Quickrack anywhere · Double-click to reset',
-  onPointerDown:onDragHandlePointerDown,
-  onDoubleClick:e=>{e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0})},
-  onKeyDown:onDragHandleKeyDown,
-  children:u.jsxs('svg',{className:'xen-quick-drag-handle-svg',viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
-   u.jsxs('defs',{children:[
-    u.jsxs('linearGradient',{id:'xenQhMetal',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
-     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenQhWood',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
-     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
-     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenQhBrass',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
-     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
-    ]})
-   ]}),
-   /* Symmetrical top & bottom mounting lugs flush with Quickrack's left wall */
-   u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:'url(#xenQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-   u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:'url(#xenQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-   u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-   u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-   /* Symmetrical D-shaped pot/cup bail with true open finger-hole in the centre */
-   u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:'url(#xenQhMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
-   /* Inner specular rim on top & bottom shoulders (mirror-symmetrical around y=28) */
-   u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-   /* Symmetrical brass ferrules framing the wooden grip sleeve */
-   u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:'url(#xenQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-   u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:'url(#xenQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-   /* Symmetrical curved wooden grip cladding in the middle (y=16..40, centred at y=28) */
-   u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:'url(#xenQhWood)',stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
-   /* Subtle symmetrical wood grain & highlight */
-   u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
-  ]})
+ const dragHandle=__xenWoodDragHandle({
+  className:'xen-quick-drag-handle',svgClassName:'xen-quick-drag-handle-svg',
+  gradPrefix:'xenQh',mirrored:false,name:'Quickrack',dock:dockDrag
  });
  const allColumnsFilled=Object.values(columns).every(entries=>entries.length>0);
  const collection=u.jsxs('div',{className:'xen-quick-collection is-right-docked'+(collapsed?' is-collapsed':''),
@@ -21008,8 +21024,9 @@ const __XenNodalHoldPCM=(()=>{
    d.promise=(async()=>{
      if(!d.moduleLoaded){
        const code='('+xenNodalHoldProcessorFactory.toString()+')()';
-       d.moduleURL=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
-       await d.ctx.audioWorklet.addModule(d.moduleURL);d.moduleLoaded=true;
+       if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(d.ctx,code);
+       else await d.ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+       d.moduleLoaded=true;
      }
      if(d.disposed)return false;
      if(gen!==d.generation){d.promise=null;if(d.queue.size)queueMicrotask(()=>{if(!d.disposed)void ensure(d)});return false;}
@@ -28842,98 +28859,11 @@ function __XenFillDock(){
  // pattern, trigger, or Quick Rack ownership changes. Resize is imperative so
  // pointermove never competes with the real-time One-Shot trigger via React renders.
  const fillDockRef=P.useRef(null),resizeHandleRef=P.useRef(null),resizeGesture=P.useRef(null);
- const [dragOffset,setDragOffset]=P.useState(()=>{
-  try{
-   const raw=JSON.parse(localStorage.getItem('xensonar.one-shot-fills.offset.v1')||'null');
-   if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx),dy:Math.round(raw.dy)};
-  }catch{}
-  return {dx:0,dy:0};
+ const fillDrag=__xenUseDraggableDock({
+  dockRef:fillDockRef,storageKey:'xensonar.one-shot-fills.offset.v1',
+  cssDx:'--xen-osqr-dx',cssDy:'--xen-osqr-dy',handleSide:'right',collapsed:fillCollapsed
  });
- const [dragging,setDragging]=P.useState(false);
- const dragOffsetRef=P.useRef(dragOffset);
- dragOffsetRef.current=dragOffset;
- const saveDragOffset=P.useCallback(next=>{
-  const clean={dx:Math.round(next.dx)||0,dy:Math.round(next.dy)||0};
-  dragOffsetRef.current=clean;
-  setDragOffset(clean);
-  try{
-   if(clean.dx===0&&clean.dy===0)localStorage.removeItem('xensonar.one-shot-fills.offset.v1');
-   else localStorage.setItem('xensonar.one-shot-fills.offset.v1',JSON.stringify(clean));
-  }catch{}
- },[]);
- const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
-  const vw=typeof window!=='undefined'?window.innerWidth:1280;
-  const vh=typeof window!=='undefined'?window.innerHeight:800;
-  if(!baseRect||!(baseRect.width>0))return {dx:Math.round(dx),dy:Math.round(dy)};
-  // Keep the right-side handle & collapse arrow reachable inside the viewport
-  const minLeft=Math.min(8,96-baseRect.width)-baseRect.left;
-  const maxLeft=Math.max(minLeft,vw-baseRect.width-34-baseRect.left);
-  const minTop=8-baseRect.top;
-  const maxTop=Math.max(minTop,vh-84-baseRect.top);
-  return {
-   dx:Math.round(Math.max(minLeft,Math.min(maxLeft,dx))),
-   dy:Math.round(Math.max(minTop,Math.min(maxTop,dy)))
-  };
- },[]);
- const onDragHandlePointerDown=P.useCallback(event=>{
-  if(event.pointerType==='mouse'&&event.button!==0)return;
-  event.preventDefault();
-  event.stopPropagation();
-  const dockEl=fillDockRef.current;
-  if(!dockEl)return;
-  const rect=dockEl.getBoundingClientRect();
-  const cur=dragOffsetRef.current;
-  const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-  const startX=event.clientX,startY=event.clientY,startDx=cur.dx,startDy=cur.dy;
-  let liveDx=startDx,liveDy=startDy,moved=false;
-  try{event.currentTarget.setPointerCapture(event.pointerId)}catch{}
-  setDragging(true);
-  const onMove=ev=>{
-   const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
-   if(next.dx!==liveDx||next.dy!==liveDy)moved=true;
-   liveDx=next.dx;liveDy=next.dy;
-   dockEl.style.setProperty('--xen-osqr-dx',liveDx+'px');
-   dockEl.style.setProperty('--xen-osqr-dy',liveDy+'px');
-   dockEl.classList.toggle('is-drag-moved',liveDx!==0||liveDy!==0);
-  };
-  const onEnd=()=>{
-   window.removeEventListener('pointermove',onMove,true);
-   window.removeEventListener('pointerup',onEnd,true);
-   window.removeEventListener('pointercancel',onEnd,true);
-   setDragging(false);
-   if(moved)saveDragOffset({dx:liveDx,dy:liveDy});
-  };
-  window.addEventListener('pointermove',onMove,true);
-  window.addEventListener('pointerup',onEnd,true);
-  window.addEventListener('pointercancel',onEnd,true);
- },[clampDragOffset,saveDragOffset]);
- const onDragHandleKeyDown=P.useCallback(event=>{
-  if(event.key==='Home'||event.key==='Escape'){event.preventDefault();event.stopPropagation();saveDragOffset({dx:0,dy:0});return}
-  const step=event.shiftKey?48:16;
-  const map={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
-  const delta=map[event.key];if(!delta)return;
-  event.preventDefault();event.stopPropagation();
-  const dockEl=fillDockRef.current;
-  const cur=dragOffsetRef.current;
-  const rect=dockEl?.getBoundingClientRect();
-  const baseRect=rect?{left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height}:null;
-  saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],baseRect));
- },[clampDragOffset,saveDragOffset]);
- const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
- P.useEffect(()=>{
-  if(!dragMoved||fillCollapsed)return;
-  const reclamp=()=>{
-   const dockEl=fillDockRef.current;
-   if(!dockEl)return;
-   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
-   const rect=dockEl.getBoundingClientRect();
-   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
-   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
-  };
-  window.addEventListener('resize',reclamp);
-  return()=>window.removeEventListener('resize',reclamp);
- },[dragMoved,fillCollapsed,clampDragOffset,saveDragOffset]);
+ const {dragOffset,dragging,dragMoved}=fillDrag;
  const resizeBounds=()=>{
   const dock=fillDockRef.current;
   const lanes=dock?.querySelectorAll('.xen-fill-live-lane')||[];
@@ -29090,50 +29020,9 @@ function __XenFillDock(){
  const item=menu&&(slots[menu.role]||[])[menu.index];
  const valid=item&&item.id===menu.sourceId;
  const sliders=valid?[['volume','Volume',0,2,.01],['pan','Pan',-1,1,.01],...(menu.role==='melodic'?[['pitch','Pitch',-24,24,1]]:[])]:[];
- const osqrDragHandle=!fillCollapsed&&u.jsx('button',{
-  type:'button',
-  className:'xen-osqr-drag-handle'+(dragging?' is-dragging':'')+(dragMoved?' is-moved':''),
-  'aria-label':'Move One-Shot Fills (drag to reposition, double-click to reset)',
-  title:dragMoved?'Drag to move One-Shot Fills · Double-click to reset to start position':'Drag to move One-Shot Fills anywhere · Double-click to reset',
-  onPointerDown:onDragHandlePointerDown,
-  onDoubleClick:e=>{e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0})},
-  onKeyDown:onDragHandleKeyDown,
-  children:u.jsxs('svg',{className:'xen-osqr-drag-handle-svg',viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
-   u.jsxs('defs',{children:[
-    u.jsxs('linearGradient',{id:'xenOsQhMetal',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
-     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenOsQhWood',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
-     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
-     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenOsQhBrass',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
-     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
-    ]})
-   ]}),
-   /* Horizontally mirrored copy of Quickrack's symmetrical pot/cup wood handle */
-   u.jsxs('g',{transform:'translate(28 0) scale(-1 1)',children:[
-    u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:'url(#xenOsQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-    u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:'url(#xenOsQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-    u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-    u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-    u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:'url(#xenOsQhMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
-    u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-    u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-    u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:'url(#xenOsQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-    u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:'url(#xenOsQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-    u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:'url(#xenOsQhWood)',stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
-    u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
-    u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
-    u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
-   ]})
-  ]})
+ const osqrDragHandle=!fillCollapsed&&__xenWoodDragHandle({
+  className:'xen-osqr-drag-handle',svgClassName:'xen-osqr-drag-handle-svg',
+  gradPrefix:'xenOsQh',mirrored:true,name:'One-Shot Fills',dock:fillDrag
  });
  const osqrResizeSvg=u.jsxs('svg',{className:'xen-osqr-resize-svg',viewBox:'0 0 64 46',width:64,height:46,'aria-hidden':true,focusable:'false',children:[
   u.jsxs('defs',{children:[
@@ -33772,7 +33661,10 @@ function createMyzelGDSP(sampleRate) {
       queued:webQueued}};}
   return {controls,process,snapshot};
 }
-const __MyzelGSource = `const createMyzelGDSP=${createMyzelGDSP.toString()};
+let __myzelGSourceCache=null;
+function __getMyzelGSource(){
+  if(__myzelGSourceCache)return __myzelGSourceCache;
+  return __myzelGSourceCache=`const createMyzelGDSP=${createMyzelGDSP.toString()};
 class XensonarMyzelGProcessor extends AudioWorkletProcessor {
   constructor(){super();this.running=true;this.audibleConfirmed=false;this.dsp=createMyzelGDSP(sampleRate);this.port.onmessage=e=>{
     if(e.data?.type==='dispose'){this.running=false;return;}
@@ -33796,10 +33688,11 @@ class XensonarMyzelGProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('xensonar-myzel-g',XensonarMyzelGProcessor);`;
+}
 const __myzelGLoaderCache=new WeakMap();
 async function myzelGPrepareWorklet(engine){
   const ctx=engine.ctx;let ready=__myzelGLoaderCache.get(ctx);
-  if(!ready){ready=jF(ctx,__MyzelGSource,'Myzel G2 spatial organ synth');__myzelGLoaderCache.set(ctx,ready);
+  if(!ready){ready=jF(ctx,__getMyzelGSource(),'Myzel G2 spatial organ synth');__myzelGLoaderCache.set(ctx,ready);
     ready.catch(()=>{if(__myzelGLoaderCache.get(ctx)===ready)__myzelGLoaderCache.delete(ctx);});}
   await ready;if(engine.disposed||ctx.state==='closed')return false;
   const node=new AudioWorkletNode(ctx,'xensonar-myzel-g',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
@@ -36916,7 +36809,7 @@ function ZV(janitor){
   if(janitor.records.size)ZV(janitor);
  },220);
 }
-function Bbe(e){const{refs:t,source:n,auxiliaries:r,cleanupDelayMs:a}=e,o=[n,...r];for(const c of o)t.activeNodesRef.current.add(c);const i=t.activeNodesRef.current;let s=I3.get(i);s||(s={records:new Map,timer:null},I3.set(i,s));const l={refs:t,owner:i,source:n,nodes:o,context:n.context,deadlineAudioSec:n.context.currentTime+Math.max(0,a)/1000,cleaned:!1};s.records.set(n,l),n.onended=()=>JV(s,l),ZV(s)}function Dbe(e){const{refs:t,node:n}=e;if(n instanceof AudioScheduledSourceNode){Tbe({refs:t,node:n});return}if(n instanceof GainNode||n instanceof StereoPannerNode||n instanceof BiquadFilterNode){XV({refs:t,node:n,cleanupDelayMs:e.cleanupDelayMs,defaultCleanupDelayMs:2e3,minCleanupDelayMs:250});return}t.activeNodesRef.current.add(n)}function Nbe(e){const{refs:t,getCleanupDelayMs:n}=e;return r=>{const a=n();if(r instanceof AudioScheduledSourceNode){Lbe({refs:t,node:r,cleanupDelayMs:a});return}XV({refs:t,node:r,cleanupDelayMs:a,defaultCleanupDelayMs:a,minCleanupDelayMs:0})}}function eW(e){const{refs:t,getCleanupDelayMs:n}=e;return({source:r,auxiliaries:a,cleanupDelayMs:o})=>{Bbe({refs:t,source:r,auxiliaries:a,cleanupDelayMs:Number.isFinite(o??NaN)?Number(o):n()})}}function E3(e){return t=>Dbe({refs:e,...t})}const lu=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t)),Obe=(e,t,n)=>{const r=lu((n-e)/(t-e),0,1);return r*r*(3-2*r)};function _be(e){const t=lu(e.pressureBias,0,1),n=Number.isFinite(e.currentTimeSec)?e.currentTimeSec:0,r=lu(e.triggerPressure??.72,.54,1),a=lu(e.holdSec??1.25,.25,3);if(t>=r)return e.state.holdUntilSec=n+a,e.state.heldPressure=Math.max(e.state.heldPressure,t),t;if(n<e.state.holdUntilSec&&e.state.heldPressure>0){const o=lu((e.state.holdUntilSec-n)/a,0,1),i=.54+(e.state.heldPressure-.54)*o;return Math.max(t,i)}return e.state.holdUntilSec=0,e.state.heldPressure=0,t}function tW(e){const t=lu(e.pressureBias,0,1),n=e.policy,r=lu(n?.densityReductionUnderLoad??0,0,.85),a=Obe(.54,.98,t),o=lu(1-r*a,.34,1);return{pressure:t,densityScale:o,densityReduction:r,lateGrainStrategy:n?.lateGrainStrategy??"short-catch-up",staleWindowMs:lu(n?.staleWindowMs??38,8,160),preventCatchUpStorm:n?.preventCatchUpStorm??!0,sourcePresetId:n?.sourcePresetId??"balanced"}}function nW(e){const{settings:t,envelope:n}=e;if(n.densityReduction<=.001||n.densityScale>=.997)return t;const r=n.densityScale;return Jr({...t,preset:"custom",powerMode:"custom",microDensity:Number((t.microDensity*r).toFixed(3)),maxGrainsPerWindow:Math.max(4,Math.round(t.maxGrainsPerWindow*r)),stepMs:Math.round(t.stepMs/Math.max(.52,r))},t.qualityMode==="fragment"?"grainy":"flowing")}function zbe(e){const t=e.currentTime+Math.max(.004,e.minimumLeadInSec),n=Math.max(0,t-e.nextSliceStart),r=Math.round(n*1e4)/10;return n<=5e-4?{nextSliceStart:e.nextSliceStart,action:"on-time",lateByMs:0,stale:!1}:r>e.envelope.staleWindowMs||e.envelope.lateGrainStrategy==="drop"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"stale-drop-resync",lateByMs:r,stale:!0}:e.envelope.lateGrainStrategy==="freeze"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"freeze-resync",lateByMs:r,stale:!1}:e.envelope.lateGrainStrategy==="jump"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"jump-current",lateByMs:r,stale:!1}:e.envelope.lateGrainStrategy==="smear"?{nextSliceStart:Math.max(e.currentTime+.006,e.nextSliceStart+n*.5),action:"smear-late-window",lateByMs:r,stale:!1}:e.envelope.preventCatchUpStorm&&r>e.envelope.staleWindowMs*.5?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"stale-drop-resync",lateByMs:r,stale:!0}:{nextSliceStart:Math.max(e.currentTime+.006,e.nextSliceStart),action:"short-catch-up",lateByMs:r,stale:!1}}function jbe(e){const t=[...e.events];if(t.length<=1)return t;const n=e.currentTime-e.envelope.staleWindowMs/1e3,r=t.filter(c=>{const d=e.getEventTime(c);return!Number.isFinite(d)||d>=n}),a=r.length>0?r:t.slice(-1);if(e.envelope.densityScale>=.997)return a;const o=Math.max(1,Math.ceil(a.length*e.envelope.densityScale));if(!e.getEventClass)return a.slice(0,o);const i=new Map;for(const c of a){const d=e.getEventClass(c),p=i.get(d)??[];p.push(c),i.set(d,p)}const s=new Set,l=Math.max(o,i.size);for(let c=0;s.size<l;c++){let d=!1;for(const p of i.values())p[c]&&s.size<l&&(s.add(p[c]),d=!0);if(!d)break}return a.filter(c=>s.has(c))}const ei=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t));function Gbe(e){return{version:1,lane:"root-follow-material-granular",mode:e.mode,entryId:e.entryId,audioNowSec:e.audioNowSec,transportAnchorSec:e.transportAnchorSec,desiredLoopDurationSec:e.desiredLoopDurationSec,sourceDurationSec:e.sourceDurationSec,loopStartSec:e.loopStartSec,loopEndSec:e.loopEndSec,crisis:{densityScale:e.envelope.densityScale,lateGrainStrategy:e.envelope.lateGrainStrategy,staleWindowMs:e.envelope.staleWindowMs,preventCatchUpStorm:e.envelope.preventCatchUpStorm,sourcePresetId:e.envelope.sourcePresetId},tuning:{grainWindowMs:ei(e.settings.windowMs,4,240),grainStepMs:ei(e.settings.stepMs,2,240),maxGrainsPerWindow:Math.round(ei(e.settings.maxGrainsPerWindow,1,256)),microDensity:ei(e.settings.microDensity,0,8),jitter:ei(e.settings.jitter,0,1),sourceSpread:ei(e.settings.sourceSpread,0,1)},windows:[],preservesLegacyMaterialPath:!0,hasSampleBufferTransfer:e.hasSampleBufferTransfer===!0,activeAudioPath:e.activeAudioPath===!0}}function F3(e,t){if(e.windows.length>=96)return;const n=ei(t.windowStartSec,0,Number.MAX_SAFE_INTEGER),r=ei(t.windowDurationSec,.001,8),a=ei(t.sourceOffsetSec,0,Number.MAX_SAFE_INTEGER),o=ei(t.sourceDurationSec,.001,8),i=ei(t.playbackRate,.03125,32),s=ei(t.targetHz,1,2e4),l=ei(t.anchorHz,1,2e4);e.windows.push({id:t.id||`${e.entryId}:${e.mode}:${Math.round(n*1e3)}:${e.windows.length}`,mode:t.mode,quality:t.quality,windowStartSec:n,windowDurationSec:r,sourceOffsetSec:a,sourceDurationSec:o,playbackRate:i,targetHz:s,anchorHz:l,densityScale:ei(t.densityScale,0,1)})}function rW(e){const t=e.windows.reduce((a,o)=>a+o.windowDurationSec,0),n=e.windows.reduce((a,o)=>Math.min(a,o.windowStartSec),Number.POSITIVE_INFINITY),r=e.windows.reduce((a,o)=>Math.max(a,o.windowStartSec+o.windowDurationSec),0);return{version:1,lane:e.lane,mode:e.mode,entryId:e.entryId,windowCount:e.windows.length,totalWindowDurationSec:Math.round(t*1e4)/1e4,horizonSec:Math.max(0,Math.round((r-e.audioNowSec)*1e4)/1e4),earliestLeadMs:Number.isFinite(n)?Math.round((n-e.audioNowSec)*1e4)/10:null,densityScale:e.crisis.densityScale,staleWindowMs:e.crisis.staleWindowMs,maxGrainsPerWindow:e.tuning.maxGrainsPerWindow,preservesLegacyMaterialPath:e.preservesLegacyMaterialPath,hasSampleBufferTransfer:e.hasSampleBufferTransfer,activeAudioPath:e.activeAudioPath}}const T3=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t)),L3=new WeakMap;let Hbe=1;function Vbe(e){const t=L3.get(e);if(t)return t;const n=Hbe++;return L3.set(e,n),n}function Wbe(e){return[e.entryId,Vbe(e.buffer),Math.max(1,Math.round(e.buffer.sampleRate||44100)),Math.max(0,e.buffer.length||0),Math.round(e.loopStartSec*1e5),Math.round(e.loopEndSec*1e5)].join(":")}function qbe(e){let t=0,n=0,r=0;const a=Math.max(1,Math.floor(e.length/512));for(let i=0;i<e.length;i+=1){const s=Number.isFinite(e[i])?e[i]:0,l=Math.abs(s);l>t&&(t=l),n+=s*s,i%a===0&&(r=(r+Math.round((s+1)*1000003)+i)%2147483647)}const o=e.length>0?Math.sqrt(n/e.length):0;return{peak:Math.round(t*1e6)/1e6,rms:Math.round(o*1e6)/1e6,checksum:r}}function Qbe(e,t,n,r){const a=new Float32Array(r);if(typeof e.copyFromChannel=="function")return e.copyFromChannel(a,t,n),a;const o=e.getChannelData(t);return a.set(o.subarray(n,Math.min(o.length,n+r))),a}function B3(e){const t=Math.max(1,Math.round(e.buffer.sampleRate||44100)),n=Math.max(0,e.buffer.length||0),r=Math.max(0,e.buffer.duration||n/t),a=T3(e.loopStartSec,0,Math.max(0,r-.001)),o=T3(e.loopEndSec,a+.001,Math.max(a+.001,r)),i=Math.max(512,Math.min(4194304,Math.round(e.maxTransferFrames??8192))),s=Math.max(0,Math.min(n,Math.floor(a*t))),l=Math.max(0,n-s),c=Math.max(1,Math.floor((o-a)*t)),d=Math.max(1,Math.min(i,l||i,c||i)),p=Math.max(0,e.buffer.numberOfChannels||0),f=Math.max(1,Math.min(2,Math.round(e.maxChannels??2))),b=[],g=e.diagnosticStats!==!1;for(let M=0;M<Math.min(p,f);M+=1){const v=Qbe(e.buffer,M,s,d),w=g?qbe(v):{peak:0,rms:0,checksum:0};b.push({channelIndex:M,frameCount:v.length,data:v,...w})}const y=b.reduce((M,v)=>M+v.data.byteLength,0),x=b.reduce((M,v)=>(M+v.checksum+v.channelIndex)%2147483647,0),A=[e.entryId,t,p,n,Math.round(a*1e3),Math.round(o*1e3),s,d,x].join(":");return{version:1,lane:"root-follow-material-buffer-shadow",entryId:e.entryId,audioNowSec:e.audioNowSec,sampleRate:t,numberOfChannels:p,sourceFrameCount:n,durationSec:r,loopStartSec:a,loopEndSec:o,transferStartFrame:s,transferFrameCount:d,transferDurationSec:d/t,transferByteLength:y,transferSignature:A,transferKind:"bounded-shadow-window",channels:b,preservesLegacyMaterialPath:!0,activeAudioPath:!1,hasSampleBufferTransfer:!0,transfersFullSourceBuffer:!1}}function rL(e){return{version:1,lane:e.lane,entryId:e.entryId,sampleRate:e.sampleRate,numberOfChannels:e.numberOfChannels,sourceFrameCount:e.sourceFrameCount,durationSec:Math.round(e.durationSec*1e4)/1e4,loopStartSec:Math.round(e.loopStartSec*1e4)/1e4,loopEndSec:Math.round(e.loopEndSec*1e4)/1e4,transferStartFrame:e.transferStartFrame,transferFrameCount:e.transferFrameCount,transferDurationSec:Math.round(e.transferDurationSec*1e4)/1e4,transferByteLength:e.transferByteLength,transferSignature:e.transferSignature,channelSummaries:e.channels.map(t=>({channelIndex:t.channelIndex,frameCount:t.frameCount,peak:t.peak,rms:t.rms,checksum:t.checksum})),preservesLegacyMaterialPath:e.preservesLegacyMaterialPath,activeAudioPath:e.activeAudioPath,hasSampleBufferTransfer:e.hasSampleBufferTransfer,transfersFullSourceBuffer:e.transfersFullSourceBuffer}}function aL(e){return e.channels.map(t=>t.data.buffer)}function aW(e){return typeof Blob>"u"||typeof URL>"u"||typeof URL.createObjectURL!="function"?"blob-url-unavailable":!("audioWorklet"in e)||!e.audioWorklet||typeof e.audioWorklet.addModule!="function"?"audio-worklet-unavailable":typeof AudioWorkletNode>"u"?"audio-worklet-node-unavailable":"supported"}function Ube(e){const t=new Blob([e],{type:"application/javascript"});return URL.createObjectURL(t)}async function oW(e,t){const n=Ube(t);try{await e.audioWorklet.addModule(n)}finally{try{URL.revokeObjectURL(n)}catch{}}}
+function Bbe(e){const{refs:t,source:n,auxiliaries:r,cleanupDelayMs:a}=e,o=[n,...r];for(const c of o)t.activeNodesRef.current.add(c);const i=t.activeNodesRef.current;let s=I3.get(i);s||(s={records:new Map,timer:null},I3.set(i,s));const l={refs:t,owner:i,source:n,nodes:o,context:n.context,deadlineAudioSec:n.context.currentTime+Math.max(0,a)/1000,cleaned:!1};s.records.set(n,l),n.onended=()=>JV(s,l),ZV(s)}function Dbe(e){const{refs:t,node:n}=e;if(n instanceof AudioScheduledSourceNode){Tbe({refs:t,node:n});return}if(n instanceof GainNode||n instanceof StereoPannerNode||n instanceof BiquadFilterNode){XV({refs:t,node:n,cleanupDelayMs:e.cleanupDelayMs,defaultCleanupDelayMs:2e3,minCleanupDelayMs:250});return}t.activeNodesRef.current.add(n)}function Nbe(e){const{refs:t,getCleanupDelayMs:n}=e;return r=>{const a=n();if(r instanceof AudioScheduledSourceNode){Lbe({refs:t,node:r,cleanupDelayMs:a});return}XV({refs:t,node:r,cleanupDelayMs:a,defaultCleanupDelayMs:a,minCleanupDelayMs:0})}}function eW(e){const{refs:t,getCleanupDelayMs:n}=e;return({source:r,auxiliaries:a,cleanupDelayMs:o})=>{Bbe({refs:t,source:r,auxiliaries:a,cleanupDelayMs:Number.isFinite(o??NaN)?Number(o):n()})}}function E3(e){return t=>Dbe({refs:e,...t})}const lu=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t)),Obe=(e,t,n)=>{const r=lu((n-e)/(t-e),0,1);return r*r*(3-2*r)};function _be(e){const t=lu(e.pressureBias,0,1),n=Number.isFinite(e.currentTimeSec)?e.currentTimeSec:0,r=lu(e.triggerPressure??.72,.54,1),a=lu(e.holdSec??1.25,.25,3);if(t>=r)return e.state.holdUntilSec=n+a,e.state.heldPressure=Math.max(e.state.heldPressure,t),t;if(n<e.state.holdUntilSec&&e.state.heldPressure>0){const o=lu((e.state.holdUntilSec-n)/a,0,1),i=.54+(e.state.heldPressure-.54)*o;return Math.max(t,i)}return e.state.holdUntilSec=0,e.state.heldPressure=0,t}function tW(e){const t=lu(e.pressureBias,0,1),n=e.policy,r=lu(n?.densityReductionUnderLoad??0,0,.85),a=Obe(.54,.98,t),o=lu(1-r*a,.34,1);return{pressure:t,densityScale:o,densityReduction:r,lateGrainStrategy:n?.lateGrainStrategy??"short-catch-up",staleWindowMs:lu(n?.staleWindowMs??38,8,160),preventCatchUpStorm:n?.preventCatchUpStorm??!0,sourcePresetId:n?.sourcePresetId??"balanced"}}function nW(e){const{settings:t,envelope:n}=e;if(n.densityReduction<=.001||n.densityScale>=.997)return t;const r=n.densityScale;return Jr({...t,preset:"custom",powerMode:"custom",microDensity:Number((t.microDensity*r).toFixed(3)),maxGrainsPerWindow:Math.max(4,Math.round(t.maxGrainsPerWindow*r)),stepMs:Math.round(t.stepMs/Math.max(.52,r))},t.qualityMode==="fragment"?"grainy":"flowing")}function zbe(e){const t=e.currentTime+Math.max(.004,e.minimumLeadInSec),n=Math.max(0,t-e.nextSliceStart),r=Math.round(n*1e4)/10;return n<=5e-4?{nextSliceStart:e.nextSliceStart,action:"on-time",lateByMs:0,stale:!1}:r>e.envelope.staleWindowMs||e.envelope.lateGrainStrategy==="drop"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"stale-drop-resync",lateByMs:r,stale:!0}:e.envelope.lateGrainStrategy==="freeze"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"freeze-resync",lateByMs:r,stale:!1}:e.envelope.lateGrainStrategy==="jump"?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"jump-current",lateByMs:r,stale:!1}:e.envelope.lateGrainStrategy==="smear"?{nextSliceStart:Math.max(e.currentTime+.006,e.nextSliceStart+n*.5),action:"smear-late-window",lateByMs:r,stale:!1}:e.envelope.preventCatchUpStorm&&r>e.envelope.staleWindowMs*.5?{nextSliceStart:rs({transportAnchor:e.transportAnchor,stepSec:e.stepSec,earliestStart:t}),action:"stale-drop-resync",lateByMs:r,stale:!0}:{nextSliceStart:Math.max(e.currentTime+.006,e.nextSliceStart),action:"short-catch-up",lateByMs:r,stale:!1}}function jbe(e){const t=[...e.events];if(t.length<=1)return t;const n=e.currentTime-e.envelope.staleWindowMs/1e3,r=t.filter(c=>{const d=e.getEventTime(c);return!Number.isFinite(d)||d>=n}),a=r.length>0?r:t.slice(-1);if(e.envelope.densityScale>=.997)return a;const o=Math.max(1,Math.ceil(a.length*e.envelope.densityScale));if(!e.getEventClass)return a.slice(0,o);const i=new Map;for(const c of a){const d=e.getEventClass(c),p=i.get(d)??[];p.push(c),i.set(d,p)}const s=new Set,l=Math.max(o,i.size);for(let c=0;s.size<l;c++){let d=!1;for(const p of i.values())p[c]&&s.size<l&&(s.add(p[c]),d=!0);if(!d)break}return a.filter(c=>s.has(c))}const ei=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t));function Gbe(e){return{version:1,lane:"root-follow-material-granular",mode:e.mode,entryId:e.entryId,audioNowSec:e.audioNowSec,transportAnchorSec:e.transportAnchorSec,desiredLoopDurationSec:e.desiredLoopDurationSec,sourceDurationSec:e.sourceDurationSec,loopStartSec:e.loopStartSec,loopEndSec:e.loopEndSec,crisis:{densityScale:e.envelope.densityScale,lateGrainStrategy:e.envelope.lateGrainStrategy,staleWindowMs:e.envelope.staleWindowMs,preventCatchUpStorm:e.envelope.preventCatchUpStorm,sourcePresetId:e.envelope.sourcePresetId},tuning:{grainWindowMs:ei(e.settings.windowMs,4,240),grainStepMs:ei(e.settings.stepMs,2,240),maxGrainsPerWindow:Math.round(ei(e.settings.maxGrainsPerWindow,1,256)),microDensity:ei(e.settings.microDensity,0,8),jitter:ei(e.settings.jitter,0,1),sourceSpread:ei(e.settings.sourceSpread,0,1)},windows:[],preservesLegacyMaterialPath:!0,hasSampleBufferTransfer:e.hasSampleBufferTransfer===!0,activeAudioPath:e.activeAudioPath===!0}}function F3(e,t){if(e.windows.length>=96)return;const n=ei(t.windowStartSec,0,Number.MAX_SAFE_INTEGER),r=ei(t.windowDurationSec,.001,8),a=ei(t.sourceOffsetSec,0,Number.MAX_SAFE_INTEGER),o=ei(t.sourceDurationSec,.001,8),i=ei(t.playbackRate,.03125,32),s=ei(t.targetHz,1,2e4),l=ei(t.anchorHz,1,2e4);e.windows.push({id:t.id||`${e.entryId}:${e.mode}:${Math.round(n*1e3)}:${e.windows.length}`,mode:t.mode,quality:t.quality,windowStartSec:n,windowDurationSec:r,sourceOffsetSec:a,sourceDurationSec:o,playbackRate:i,targetHz:s,anchorHz:l,densityScale:ei(t.densityScale,0,1)})}function rW(e){const t=e.windows.reduce((a,o)=>a+o.windowDurationSec,0),n=e.windows.reduce((a,o)=>Math.min(a,o.windowStartSec),Number.POSITIVE_INFINITY),r=e.windows.reduce((a,o)=>Math.max(a,o.windowStartSec+o.windowDurationSec),0);return{version:1,lane:e.lane,mode:e.mode,entryId:e.entryId,windowCount:e.windows.length,totalWindowDurationSec:Math.round(t*1e4)/1e4,horizonSec:Math.max(0,Math.round((r-e.audioNowSec)*1e4)/1e4),earliestLeadMs:Number.isFinite(n)?Math.round((n-e.audioNowSec)*1e4)/10:null,densityScale:e.crisis.densityScale,staleWindowMs:e.crisis.staleWindowMs,maxGrainsPerWindow:e.tuning.maxGrainsPerWindow,preservesLegacyMaterialPath:e.preservesLegacyMaterialPath,hasSampleBufferTransfer:e.hasSampleBufferTransfer,activeAudioPath:e.activeAudioPath}}const T3=(e,t,n)=>Math.max(t,Math.min(n,Number.isFinite(e)?e:t)),L3=new WeakMap;let Hbe=1;function Vbe(e){const t=L3.get(e);if(t)return t;const n=Hbe++;return L3.set(e,n),n}function Wbe(e){return[e.entryId,Vbe(e.buffer),Math.max(1,Math.round(e.buffer.sampleRate||44100)),Math.max(0,e.buffer.length||0),Math.round(e.loopStartSec*1e5),Math.round(e.loopEndSec*1e5)].join(":")}function qbe(e){let t=0,n=0,r=0;const a=Math.max(1,Math.floor(e.length/512));for(let i=0;i<e.length;i+=1){const s=Number.isFinite(e[i])?e[i]:0,l=Math.abs(s);l>t&&(t=l),n+=s*s,i%a===0&&(r=(r+Math.round((s+1)*1000003)+i)%2147483647)}const o=e.length>0?Math.sqrt(n/e.length):0;return{peak:Math.round(t*1e6)/1e6,rms:Math.round(o*1e6)/1e6,checksum:r}}function Qbe(e,t,n,r){const a=new Float32Array(r);if(typeof e.copyFromChannel=="function")return e.copyFromChannel(a,t,n),a;const o=e.getChannelData(t);return a.set(o.subarray(n,Math.min(o.length,n+r))),a}function B3(e){const t=Math.max(1,Math.round(e.buffer.sampleRate||44100)),n=Math.max(0,e.buffer.length||0),r=Math.max(0,e.buffer.duration||n/t),a=T3(e.loopStartSec,0,Math.max(0,r-.001)),o=T3(e.loopEndSec,a+.001,Math.max(a+.001,r)),i=Math.max(512,Math.min(4194304,Math.round(e.maxTransferFrames??8192))),s=Math.max(0,Math.min(n,Math.floor(a*t))),l=Math.max(0,n-s),c=Math.max(1,Math.floor((o-a)*t)),d=Math.max(1,Math.min(i,l||i,c||i)),p=Math.max(0,e.buffer.numberOfChannels||0),f=Math.max(1,Math.min(2,Math.round(e.maxChannels??2))),b=[],g=e.diagnosticStats!==!1;for(let M=0;M<Math.min(p,f);M+=1){const v=Qbe(e.buffer,M,s,d),w=g?qbe(v):{peak:0,rms:0,checksum:0};b.push({channelIndex:M,frameCount:v.length,data:v,...w})}const y=b.reduce((M,v)=>M+v.data.byteLength,0),x=b.reduce((M,v)=>(M+v.checksum+v.channelIndex)%2147483647,0),A=[e.entryId,t,p,n,Math.round(a*1e3),Math.round(o*1e3),s,d,x].join(":");return{version:1,lane:"root-follow-material-buffer-shadow",entryId:e.entryId,audioNowSec:e.audioNowSec,sampleRate:t,numberOfChannels:p,sourceFrameCount:n,durationSec:r,loopStartSec:a,loopEndSec:o,transferStartFrame:s,transferFrameCount:d,transferDurationSec:d/t,transferByteLength:y,transferSignature:A,transferKind:"bounded-shadow-window",channels:b,preservesLegacyMaterialPath:!0,activeAudioPath:!1,hasSampleBufferTransfer:!0,transfersFullSourceBuffer:!1}}function rL(e){return{version:1,lane:e.lane,entryId:e.entryId,sampleRate:e.sampleRate,numberOfChannels:e.numberOfChannels,sourceFrameCount:e.sourceFrameCount,durationSec:Math.round(e.durationSec*1e4)/1e4,loopStartSec:Math.round(e.loopStartSec*1e4)/1e4,loopEndSec:Math.round(e.loopEndSec*1e4)/1e4,transferStartFrame:e.transferStartFrame,transferFrameCount:e.transferFrameCount,transferDurationSec:Math.round(e.transferDurationSec*1e4)/1e4,transferByteLength:e.transferByteLength,transferSignature:e.transferSignature,channelSummaries:e.channels.map(t=>({channelIndex:t.channelIndex,frameCount:t.frameCount,peak:t.peak,rms:t.rms,checksum:t.checksum})),preservesLegacyMaterialPath:e.preservesLegacyMaterialPath,activeAudioPath:e.activeAudioPath,hasSampleBufferTransfer:e.hasSampleBufferTransfer,transfersFullSourceBuffer:e.transfersFullSourceBuffer}}function aL(e){return e.channels.map(t=>t.data.buffer)}function aW(e){return typeof Blob>"u"||typeof URL>"u"||typeof URL.createObjectURL!="function"?"blob-url-unavailable":!("audioWorklet"in e)||!e.audioWorklet||typeof e.audioWorklet.addModule!="function"?"audio-worklet-unavailable":typeof AudioWorkletNode>"u"?"audio-worklet-node-unavailable":"supported"}function Ube(e){const t=new Blob([e],{type:"application/javascript"});return URL.createObjectURL(t)}async function oW(e,t){if(typeof __xenAddWorkletModule==="function")return __xenAddWorkletModule(e,t);const n=Ube(t);try{await e.audioWorklet.addModule(n)}finally{try{URL.revokeObjectURL(n)}catch{}}}
 /* WAVE-1: retired dead XensonarRootFollowWorkletShadowBridge (~77 KB); active RFL runs
    via 01_resident_worklet.js and voiceEngineMode is permanently "legacy". Retain minimal
    no-op shims for unreachable legacy branches in 03_rfl_transport_legacy.js / 07_governor_and_drums.js. */
@@ -37318,19 +37211,8 @@ function __xenPcmModuleReady(ctx) {
   if (ready) return ready;
   ready = (async () => {
     const code = '(' + __xenMasterPcmWorkletModule.toString() + ')();';
-    let error = null;
-    for (const mode of ['blob', 'data']) {
-      let url = null;
-      try {
-        url = mode === 'blob'
-          ? URL.createObjectURL(new Blob([code], {type:'application/javascript'}))
-          : 'data:application/javascript;charset=utf-8,' + encodeURIComponent(code);
-        await ctx.audioWorklet.addModule(url);
-        return;
-      } catch (cause) { error = cause; }
-      finally { if (mode === 'blob' && url) URL.revokeObjectURL(url); }
-    }
-    throw error ?? Error('PCM recorder worklet could not be loaded.');
+    if (typeof __xenAddWorkletModule === 'function') { await __xenAddWorkletModule(ctx, code); return; }
+    await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(code));
   })();
   __xenPcmModuleByContext.set(ctx, ready);
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
@@ -56987,6 +56869,461 @@ header:has(> .xen-h1-room-nav) {
   window.__XenTitleArt = Object.freeze({ Title });
 })();
 </script>
+<script id="xen-idle-wave-core">/* xen-waveform-donor-idle-render: original animated-waveform-placeholder-animation.zip
+ * Original TypeScript modules copied in third_party/animated_waveform_placeholder_2026.
+ * tsc --target es2020 --module es2020; module boundaries concatenated for file://
+ * Export/import declarations removed only, animation and mask math unchanged.
+ * Only idle visuals are used, never the donor audio engine.
+ */
+const __XenIdleWaveDonorP33 = (()=>{
+// *** rand.ts (direct TypeScript transpilation, no reimplementation) ***
+/** Deterministic hash based pseudo randomness — stable per (x, seed). */
+function hash(x, seed = 0) {
+    let h = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(seed + 0x165667b1, 0xc2b2ae35);
+    h = Math.imul(h ^ (h >>> 13), 0x27d4eb2d);
+    h ^= h >>> 15;
+    return (h >>> 0) / 4294967295;
+}
+/** Signed hash noise in [-1, 1]. */
+function snoise(x, seed = 0) {
+    return hash(x | 0, seed) * 2 - 1;
+}
+/** Smooth 1D value noise in [-1, 1]. */
+function valueNoise(x, seed = 0) {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    const a = snoise(i, seed);
+    const b = snoise(i + 1, seed);
+    return a + (b - a) * u;
+}
+/** Layered value noise. */
+function fbm(x, seed = 0, octaves = 3) {
+    let amp = 0.6;
+    let freq = 1;
+    let sum = 0;
+    let norm = 0;
+    for (let o = 0; o < octaves; o++) {
+        sum += valueNoise(x * freq, seed + o * 17) * amp;
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2.1;
+    }
+    return sum / norm;
+}
+const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+const smoothstep = (edge0, edge1, x) => {
+    const t = clamp((x - edge0) / (edge1 - edge0 || 1e-6));
+    return t * t * (3 - 2 * t);
+};
+/** Ease with a little overshoot — makes the letters "pop" out of the line. */
+function easeOutBack(t, k = 1.45) {
+    const x = clamp(t);
+    const c3 = k + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
+}
+
+// *** textMask.ts (direct TypeScript transpilation, no reimplementation) ***
+const EMPTY_RUN = new Float32Array(0);
+function emptyMask(width, height) {
+    const w = Math.max(1, width | 0);
+    return {
+        width: w,
+        height: Math.max(1, height | 0),
+        runs: new Array(w).fill(EMPTY_RUN),
+        coverage: new Float32Array(w),
+        env: new Float32Array(w),
+        top: new Float32Array(w),
+        bottom: new Float32Array(w),
+        ink: new Uint8Array(w),
+    };
+}
+function buildTextMask(text, width, height, options = {}) {
+    const w = Math.max(1, Math.floor(width));
+    const h = Math.max(8, Math.floor(height));
+    const { fill = 0.9, capHeight = 0.74, tracking = 0.07, fontWeight = 900, fontFamily = '"Inter", "Helvetica Neue", Arial, sans-serif', } = options;
+    if (typeof document === "undefined")
+        return emptyMask(w, h);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx)
+        return emptyMask(w, h);
+    const chars = [...text];
+    const measure = (size) => {
+        ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+        const space = size * tracking;
+        let total = 0;
+        const widths = [];
+        for (const c of chars) {
+            const m = ctx.measureText(c).width;
+            widths.push(m);
+            total += m;
+        }
+        total += space * Math.max(0, chars.length - 1);
+        return { total, widths, space };
+    };
+    // Fit horizontally, then clamp by the available cap height.
+    let size = h * 0.8;
+    let m = measure(size);
+    if (m.total > 0)
+        size = (size * (w * fill)) / m.total;
+    const capTest = (() => {
+        ctx.font = `${fontWeight} 100px ${fontFamily}`;
+        const met = ctx.measureText("HX");
+        const asc = met.actualBoundingBoxAscent || 72;
+        return asc / 100;
+    })();
+    const maxSize = (h * capHeight) / capTest;
+    size = Math.min(size, maxSize);
+    m = measure(size);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#fff";
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    const met = ctx.measureText("HX");
+    const ascent = met.actualBoundingBoxAscent || size * 0.72;
+    const baseline = h / 2 + ascent / 2;
+    let x = (w - m.total) / 2;
+    chars.forEach((c, i) => {
+        ctx.fillText(c, x, baseline);
+        x += m.widths[i] + m.space;
+    });
+    const img = ctx.getImageData(0, 0, w, h).data;
+    const mask = emptyMask(w, h);
+    const halfH = h / 2;
+    const runBuf = [];
+    for (let col = 0; col < w; col++) {
+        runBuf.length = 0;
+        let inkCount = 0;
+        let runStart = -1;
+        for (let row = 0; row < h; row++) {
+            const a = img[(row * w + col) * 4 + 3];
+            const on = a > 110;
+            if (on)
+                inkCount++;
+            if (on && runStart < 0)
+                runStart = row;
+            if ((!on || row === h - 1) && runStart >= 0) {
+                const end = on ? row : row - 1;
+                if (end - runStart >= 0) {
+                    runBuf.push((runStart - halfH) / halfH, (end + 1 - halfH) / halfH);
+                }
+                runStart = -1;
+            }
+        }
+        if (runBuf.length) {
+            mask.runs[col] = Float32Array.from(runBuf);
+            mask.ink[col] = 1;
+            mask.top[col] = runBuf[0];
+            mask.bottom[col] = runBuf[runBuf.length - 1];
+            mask.coverage[col] = inkCount / h;
+        }
+    }
+    mask.env.set(smooth(smooth(mask.coverage, Math.max(3, Math.round(w / 110))), Math.max(2, Math.round(w / 180))));
+    return mask;
+}
+/** Box blur via prefix sums — turns the blocky ink coverage into a soft envelope. */
+function smooth(src, radius) {
+    const n = src.length;
+    const out = new Float32Array(n);
+    const sums = new Float32Array(n + 1);
+    for (let i = 0; i < n; i++)
+        sums[i + 1] = sums[i] + src[i];
+    for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - radius);
+        const b = Math.min(n, i + radius + 1);
+        out[i] = (sums[b] - sums[a]) / (b - a);
+    }
+    return out;
+}
+
+// *** render.ts (direct TypeScript transpilation, no reimplementation) ***
+const IDLE = {
+    sweep: 7.2,
+    hold: 1.7,
+    collapse: 0.95,
+    rest: 0.55,
+};
+const IDLE_CYCLE = IDLE.sweep + IDLE.hold + IDLE.collapse + IDLE.rest;
+const IDLE_DURATION = IDLE.sweep;
+function wipeRightToLeft(cp, u, soft = 0.22) {
+    const boundary = 1 - cp * (1 + soft);
+    return clamp((u - boundary) / soft);
+}
+function drawTrack(p) {
+    const { ctx, width: w, height: h, dpr, colors } = p;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // ---- background -------------------------------------------------------
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#080d13");
+    bg.addColorStop(0.5, "#0a1118");
+    bg.addColorStop(1, "#070b10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    const mid = Math.round(h / 2) + 0.5;
+    const halfH = h / 2 - 7;
+    // ---- grid -------------------------------------------------------------
+    // The baseline intro is deliberately quieter than the letter animation.
+    if (p.mode !== "baseline") {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(109, 160, 196, 0.07)";
+    ctx.beginPath();
+    for (const gx of p.gridXs) {
+        const x = Math.round(gx) + 0.5;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(109, 160, 196, 0.1)";
+    ctx.beginPath();
+    for (const f of [0.5, -0.5]) {
+        const y = Math.round(mid - f * halfH) + 0.5;
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+    // zero line
+    ctx.strokeStyle = "rgba(140, 190, 225, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(0, mid);
+    ctx.lineTo(w, mid);
+    ctx.stroke();
+    }
+    const gain = p.muted ? 0.08 : p.gain;
+    if (p.mode === "baseline") {
+        drawBaseline(p, mid);
+    }
+    else if (p.mode === "audio" && p.peaks) {
+        drawAudio(p, mid, halfH, gain);
+    }
+    else {
+        drawIdle(p, mid, halfH, gain);
+    }
+    // subtle top/bottom inner shadow for depth
+    const sh = ctx.createLinearGradient(0, 0, 0, h);
+    sh.addColorStop(0, "rgba(0,0,0,0.45)");
+    sh.addColorStop(0.14, "rgba(0,0,0,0)");
+    sh.addColorStop(0.86, "rgba(0,0,0,0)");
+    sh.addColorStop(1, "rgba(0,0,0,0.45)");
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, 0, w, h);
+    void colors;
+}
+/* ------------------------------------------------------------------ */
+/*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
+/* ------------------------------------------------------------------ */
+function drawBaseline(p, mid) {
+    const { ctx, width: w, time, colors } = p;
+    const sweep = 1 - ((Math.max(0, time) % 3.8) / 3.8);
+    const x = sweep * w;
+    // One continuous zero line, no glyph mask or noise spikes.
+    ctx.beginPath();
+    ctx.moveTo(0, mid); ctx.lineTo(w, mid);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(104,174,207,.28)";
+    ctx.stroke();
+    const left = Math.max(0, x - 30), right = Math.min(w, x + 100);
+    if (right <= left) return;
+    const glow = ctx.createLinearGradient(left, 0, right, 0);
+    glow.addColorStop(0, "rgba(95,227,247,0)");
+    glow.addColorStop(0.25, "rgba(95,227,247,.46)");
+    glow.addColorStop(0.43, "rgba(215,251,255,.68)");
+    glow.addColorStop(1, "rgba(95,227,247,0)");
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = glow;
+    ctx.beginPath(); ctx.moveTo(left, mid); ctx.lineTo(right, mid); ctx.stroke();
+    ctx.restore();
+    void colors;
+}
+/* ------------------------------------------------------------------ */
+/*  IDLE — the letters grow out of the flat line                       */
+/* ------------------------------------------------------------------ */
+function drawIdle(p, mid, halfH, gain) {
+    const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
+    const collapseStart = IDLE.sweep + IDLE.hold;
+    const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
+    const topY = new Array(w);
+    const botY = new Array(w);
+    const bright = new Path2D();
+    const core = new Path2D();
+    const hot = new Path2D();
+    const frameSeed = (p.frame * 2654435761) >>> 0;
+    for (let x = 0; x < w; x++) {
+        const u = w > 1 ? x / (w - 1) : 0;
+        const px = x + 0.5;
+        // --- reveal state for this column ---
+        const since = (head - u) * IDLE.sweep;
+        let r = easeOutBack(smoothstep(0, 0.34, since), 1.3);
+        if (cp > 0)
+            r *= 1 - wipeRightToLeft(cp, u);
+        r = Math.max(0, r);
+        // --- noise floor ("no signal" hiss) ---
+        const drift = time * 2.6;
+        let nf = 0.013 + 0.02 * Math.abs(fbm(x * 0.09 + drift, seed, 2));
+        if (hash(x + Math.floor(time * 20) * 7919, seed + 3) > 0.9965)
+            nf += 0.07;
+        // --- scan head: garbage right in front of the cursor ---
+        const d = (u - head) * w;
+        if (cp === 0 && d > -4 && d < 34) {
+            const fall = Math.exp(-Math.max(0, d) / 11);
+            nf += 0.34 * fall * Math.abs(fbm(x * 0.5 + time * 24, seed + 9, 2));
+        }
+        const headGlow = Math.exp(-(d * d) / (2 * 15 * 15));
+        const breath = 1 + 0.028 * Math.sin(time * 1.7 + u * 7.5);
+        const s = r * breath * gain * (1 + headGlow * 0.18);
+        const cov = mask ? mask.env[x] : 0;
+        const wobble = fbm(x * 0.035 + time * 0.75, seed + 5, 2) * 1.3;
+        // envelope body (plausible RMS shape of the word)
+        let bodyA = Math.min(1, cov * 2.1) * s * (0.86 + 0.14 * fbm(x * 0.12, seed + 61, 2));
+        bodyA = Math.max(bodyA, nf * (1 + headGlow * 2.2));
+        topY[x] = mid - bodyA * halfH + wobble * 0.5;
+        botY[x] = mid + bodyA * halfH + wobble * 0.5;
+        // noise floor strokes (always visible → the "empty" track)
+        const nY = nf * halfH * (1 + headGlow * 1.8);
+        hot.moveTo(px, mid - nY + wobble * 0.5);
+        hot.lineTo(px, mid + nY + wobble * 0.5);
+        // --- glyph runs = the actual letters ---
+        const runs = mask ? mask.runs[x] : null;
+        if (runs && runs.length && s > 0.004) {
+            const jitterA = (hash(x * 3 + frameSeed, seed) * 2 - 1) * 1.5;
+            const jitterB = (hash(x * 7 + frameSeed, seed + 1) * 2 - 1) * 1.5;
+            // ragged "audio" edge + occasional transient spikes
+            const fuzz = (0.9 + 1.5 * Math.abs(fbm(x * 0.55 + time * 5, seed + 21, 2))) * s;
+            const spike = hash(x * 13 + Math.floor(time * 12) * 104729, seed + 31) > 0.978 ? 5.5 + 7 * hash(x, seed + 2) : 0;
+            const lastRun = runs.length - 2;
+            for (let i = 0; i < runs.length; i += 2) {
+                const v0 = runs[i] * s;
+                const v1 = runs[i + 1] * s;
+                const outerTop = i === 0 ? fuzz + spike * s : 0;
+                const outerBot = i === lastRun ? fuzz + spike * s : 0;
+                const y0 = mid + v0 * halfH + wobble + jitterA - outerTop;
+                const y1 = mid + v1 * halfH + wobble + jitterB + outerBot;
+                if (y1 - y0 < 0.9) {
+                    bright.moveTo(px, y0 - 0.5);
+                    bright.lineTo(px, y0 + 0.5);
+                    continue;
+                }
+                bright.moveTo(px, y0);
+                bright.lineTo(px, y1);
+                const cy = (y0 + y1) / 2;
+                const ch = (y1 - y0) * 0.5 * (0.4 + 0.12 * fbm(x * 0.2 + time * 1.3, seed + 44, 2));
+                if (ch > 0.8) {
+                    core.moveTo(px, cy - ch);
+                    core.lineTo(px, cy + ch);
+                }
+            }
+        }
+    }
+    paintBody(ctx, topY, botY, w, mid, colors);
+    // noise floor
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = colors.noise;
+    ctx.stroke(hot);
+    // bloom + crisp letters
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = 0.1;
+    ctx.strokeStyle = colors.peak;
+    ctx.stroke(bright);
+    ctx.restore();
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = colors.peak;
+    ctx.stroke(bright);
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = colors.core;
+    ctx.stroke(core);
+    ctx.globalAlpha = 1;
+    // scan head comet trail
+    if (cp === 0 && head < 1) {
+        const hx = head * w;
+        const g = ctx.createLinearGradient(hx - 54, 0, hx + 16, 0);
+        g.addColorStop(0, "rgba(190, 235, 255, 0)");
+        g.addColorStop(0.62, "rgba(190, 235, 255, 0.035)");
+        g.addColorStop(0.77, "rgba(220, 245, 255, 0.075)");
+        g.addColorStop(1, "rgba(190, 235, 255, 0)");
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = g;
+        ctx.fillRect(hx - 54, 0, 70, p.height);
+        ctx.restore();
+    }
+}
+/* ------------------------------------------------------------------ */
+/*  AUDIO — real peaks                                                 */
+/* ------------------------------------------------------------------ */
+function drawAudio(p, mid, halfH, gain) {
+    const { ctx, width: w, peaks, colors } = p;
+    if (!peaks)
+        return;
+    const topY = new Array(w);
+    const botY = new Array(w);
+    const bright = new Path2D();
+    for (let x = 0; x < w; x++) {
+        const px = x + 0.5;
+        const hi = clamp(peaks.max[x] * gain, -1, 1);
+        const lo = clamp(peaks.min[x] * gain, -1, 1);
+        const rms = clamp(peaks.rms[x] * gain, 0, 1);
+        let y0 = mid - hi * halfH;
+        let y1 = mid - lo * halfH;
+        if (y1 - y0 < 1) {
+            y0 = mid - 0.5;
+            y1 = mid + 0.5;
+        }
+        bright.moveTo(px, y0);
+        bright.lineTo(px, y1);
+        topY[x] = mid - rms * halfH;
+        botY[x] = mid + rms * halfH;
+    }
+    paintBody(ctx, topY, botY, w, mid, colors);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.08;
+    ctx.strokeStyle = colors.peak;
+    ctx.stroke(bright);
+    ctx.restore();
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = colors.peak;
+    ctx.stroke(bright);
+    // played region tint
+    const hx = p.head * w;
+    if (hx > 0.5) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "rgba(120, 190, 255, 0.032)";
+        ctx.fillRect(0, 0, hx, p.height);
+        ctx.restore();
+    }
+}
+function paintBody(ctx, topY, botY, w, mid, colors) {
+    const path = new Path2D();
+    path.moveTo(0.5, topY[0]);
+    for (let x = 1; x < w; x++)
+        path.lineTo(x + 0.5, topY[x]);
+    for (let x = w - 1; x >= 0; x--)
+        path.lineTo(x + 0.5, botY[x]);
+    path.closePath();
+    const grad = ctx.createLinearGradient(0, mid - 60, 0, mid + 60);
+    grad.addColorStop(0, colors.body);
+    grad.addColorStop(0.5, colors.bodyEdge);
+    grad.addColorStop(1, colors.body);
+    ctx.fillStyle = grad;
+    ctx.fill(path);
+}
+
+return Object.freeze({drawTrack,buildTextMask,IDLE_CYCLE,IDLE,IDLE_DURATION});
+})();
+if (typeof globalThis !== "undefined") globalThis.__XenIdleWaveDonorP33 = __XenIdleWaveDonorP33;
+
+</script>
 <style id="xen-compose-tangerine-aurora-ta1">
 /*
  * XenSonar / Compose from Scratch / Tangerine Aurora / TA1
@@ -59886,12 +60223,7 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
 })(typeof globalThis!=='undefined'?globalThis:window);
 </script>
 
-
-
-
-
-<style id="xen-thunder-hpm02-editor-styles">
-/* HPM02-TUNINGPREVIEW01: instrument-first, viewport-height pitch editor. */
+<style id="xen-thunder-hpm02-editor-styles">/* HPM02-TUNINGPREVIEW01: instrument-first, viewport-height pitch editor. */
 .xen-hpm02-open{background:#21172e;border:1px solid #9d7ac9;border-radius:6px;color:#e8d8ff;padding:7px 10px;text-align:left;font-size:12px}.xen-hpm02-open:hover{background:#38254e}
 .xen-hpm02-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(4,7,18,.85);display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden}
 .xen-hpm02-dialog{width:min(1400px,calc(100vw - 12px));height:calc(100dvh - 12px);max-height:none;overflow:hidden;display:flex;flex-direction:column;min-height:0;background:#10101b;color:#e8e1f2;border:1px solid #9473c6;border-radius:11px;box-shadow:0 16px 62px #000;padding:11px;font:13px/1.35 system-ui,sans-serif}
@@ -62172,424 +62504,6 @@ return Object.freeze({"eKe":eKe});
 })()</script>
 <script type="application/x-xensonar-room" id="xen-room-lab" data-xen-deps="wave-editor-ui,forge-engines,forge-hearing-ui">const {__forgeGestaltToolsFactory,__F35634Key,__F35634LegacyKey}=__xenLoadChunk('forge-engines');
 const {KK,$je,$K,Xk,Yk,C6e,xi,Id,ZK,__ForgeDonorRoutingF317,n$,Q6e,U6e,H_,J6e,Z6e,cGe,dGe,qE,q_,mGe,bx,vGe,AGe,tP,l$,c$,BGe,DGe,gA,qGe,J_,Z_,u$,d$,uS,WHe,__f35645PairedMethods,eVe,rVe,aVe,oVe,iVe,sVe,lVe,uVe,nP,KE,fy,hWe,observeForgePreviewPCM,forgePCMMeasurementWorker}=__xenLoadChunk('forge-hearing-ui');
-/* xen-waveform-donor-idle-render: original animated-waveform-placeholder-animation.zip
- * Original TypeScript modules copied in third_party/animated_waveform_placeholder_2026.
- * tsc --target es2020 --module es2020; module boundaries concatenated for file://
- * Export/import declarations removed only, animation and mask math unchanged.
- * Only idle visuals are used, never the donor audio engine.
- */
-const __XenIdleWaveDonorP33 = (()=>{
-// *** rand.ts (direct TypeScript transpilation, no reimplementation) ***
-/** Deterministic hash based pseudo randomness — stable per (x, seed). */
-function hash(x, seed = 0) {
-    let h = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(seed + 0x165667b1, 0xc2b2ae35);
-    h = Math.imul(h ^ (h >>> 13), 0x27d4eb2d);
-    h ^= h >>> 15;
-    return (h >>> 0) / 4294967295;
-}
-/** Signed hash noise in [-1, 1]. */
-function snoise(x, seed = 0) {
-    return hash(x | 0, seed) * 2 - 1;
-}
-/** Smooth 1D value noise in [-1, 1]. */
-function valueNoise(x, seed = 0) {
-    const i = Math.floor(x);
-    const f = x - i;
-    const u = f * f * (3 - 2 * f);
-    const a = snoise(i, seed);
-    const b = snoise(i + 1, seed);
-    return a + (b - a) * u;
-}
-/** Layered value noise. */
-function fbm(x, seed = 0, octaves = 3) {
-    let amp = 0.6;
-    let freq = 1;
-    let sum = 0;
-    let norm = 0;
-    for (let o = 0; o < octaves; o++) {
-        sum += valueNoise(x * freq, seed + o * 17) * amp;
-        norm += amp;
-        amp *= 0.5;
-        freq *= 2.1;
-    }
-    return sum / norm;
-}
-const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
-const smoothstep = (edge0, edge1, x) => {
-    const t = clamp((x - edge0) / (edge1 - edge0 || 1e-6));
-    return t * t * (3 - 2 * t);
-};
-/** Ease with a little overshoot — makes the letters "pop" out of the line. */
-function easeOutBack(t, k = 1.45) {
-    const x = clamp(t);
-    const c3 = k + 1;
-    return 1 + c3 * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
-}
-
-// *** textMask.ts (direct TypeScript transpilation, no reimplementation) ***
-const EMPTY_RUN = new Float32Array(0);
-function emptyMask(width, height) {
-    const w = Math.max(1, width | 0);
-    return {
-        width: w,
-        height: Math.max(1, height | 0),
-        runs: new Array(w).fill(EMPTY_RUN),
-        coverage: new Float32Array(w),
-        env: new Float32Array(w),
-        top: new Float32Array(w),
-        bottom: new Float32Array(w),
-        ink: new Uint8Array(w),
-    };
-}
-function buildTextMask(text, width, height, options = {}) {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(8, Math.floor(height));
-    const { fill = 0.9, capHeight = 0.74, tracking = 0.07, fontWeight = 900, fontFamily = '"Inter", "Helvetica Neue", Arial, sans-serif', } = options;
-    if (typeof document === "undefined")
-        return emptyMask(w, h);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx)
-        return emptyMask(w, h);
-    const chars = [...text];
-    const measure = (size) => {
-        ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
-        const space = size * tracking;
-        let total = 0;
-        const widths = [];
-        for (const c of chars) {
-            const m = ctx.measureText(c).width;
-            widths.push(m);
-            total += m;
-        }
-        total += space * Math.max(0, chars.length - 1);
-        return { total, widths, space };
-    };
-    // Fit horizontally, then clamp by the available cap height.
-    let size = h * 0.8;
-    let m = measure(size);
-    if (m.total > 0)
-        size = (size * (w * fill)) / m.total;
-    const capTest = (() => {
-        ctx.font = `${fontWeight} 100px ${fontFamily}`;
-        const met = ctx.measureText("HX");
-        const asc = met.actualBoundingBoxAscent || 72;
-        return asc / 100;
-    })();
-    const maxSize = (h * capHeight) / capTest;
-    size = Math.min(size, maxSize);
-    m = measure(size);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#fff";
-    ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
-    const met = ctx.measureText("HX");
-    const ascent = met.actualBoundingBoxAscent || size * 0.72;
-    const baseline = h / 2 + ascent / 2;
-    let x = (w - m.total) / 2;
-    chars.forEach((c, i) => {
-        ctx.fillText(c, x, baseline);
-        x += m.widths[i] + m.space;
-    });
-    const img = ctx.getImageData(0, 0, w, h).data;
-    const mask = emptyMask(w, h);
-    const halfH = h / 2;
-    const runBuf = [];
-    for (let col = 0; col < w; col++) {
-        runBuf.length = 0;
-        let inkCount = 0;
-        let runStart = -1;
-        for (let row = 0; row < h; row++) {
-            const a = img[(row * w + col) * 4 + 3];
-            const on = a > 110;
-            if (on)
-                inkCount++;
-            if (on && runStart < 0)
-                runStart = row;
-            if ((!on || row === h - 1) && runStart >= 0) {
-                const end = on ? row : row - 1;
-                if (end - runStart >= 0) {
-                    runBuf.push((runStart - halfH) / halfH, (end + 1 - halfH) / halfH);
-                }
-                runStart = -1;
-            }
-        }
-        if (runBuf.length) {
-            mask.runs[col] = Float32Array.from(runBuf);
-            mask.ink[col] = 1;
-            mask.top[col] = runBuf[0];
-            mask.bottom[col] = runBuf[runBuf.length - 1];
-            mask.coverage[col] = inkCount / h;
-        }
-    }
-    mask.env.set(smooth(smooth(mask.coverage, Math.max(3, Math.round(w / 110))), Math.max(2, Math.round(w / 180))));
-    return mask;
-}
-/** Box blur via prefix sums — turns the blocky ink coverage into a soft envelope. */
-function smooth(src, radius) {
-    const n = src.length;
-    const out = new Float32Array(n);
-    const sums = new Float32Array(n + 1);
-    for (let i = 0; i < n; i++)
-        sums[i + 1] = sums[i] + src[i];
-    for (let i = 0; i < n; i++) {
-        const a = Math.max(0, i - radius);
-        const b = Math.min(n, i + radius + 1);
-        out[i] = (sums[b] - sums[a]) / (b - a);
-    }
-    return out;
-}
-
-// *** render.ts (direct TypeScript transpilation, no reimplementation) ***
-const IDLE = {
-    sweep: 7.2,
-    hold: 1.7,
-    collapse: 0.95,
-    rest: 0.55,
-};
-const IDLE_CYCLE = IDLE.sweep + IDLE.hold + IDLE.collapse + IDLE.rest;
-const IDLE_DURATION = IDLE.sweep;
-function wipeRightToLeft(cp, u, soft = 0.22) {
-    const boundary = 1 - cp * (1 + soft);
-    return clamp((u - boundary) / soft);
-}
-function drawTrack(p) {
-    const { ctx, width: w, height: h, dpr, colors } = p;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // ---- background -------------------------------------------------------
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "#080d13");
-    bg.addColorStop(0.5, "#0a1118");
-    bg.addColorStop(1, "#070b10");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-    const mid = Math.round(h / 2) + 0.5;
-    const halfH = h / 2 - 7;
-    // ---- grid -------------------------------------------------------------
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(109, 160, 196, 0.07)";
-    ctx.beginPath();
-    for (const gx of p.gridXs) {
-        const x = Math.round(gx) + 0.5;
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(109, 160, 196, 0.1)";
-    ctx.beginPath();
-    for (const f of [0.5, -0.5]) {
-        const y = Math.round(mid - f * halfH) + 0.5;
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-    }
-    ctx.stroke();
-    // zero line
-    ctx.strokeStyle = "rgba(140, 190, 225, 0.22)";
-    ctx.beginPath();
-    ctx.moveTo(0, mid);
-    ctx.lineTo(w, mid);
-    ctx.stroke();
-    const gain = p.muted ? 0.08 : p.gain;
-    if (p.mode === "audio" && p.peaks) {
-        drawAudio(p, mid, halfH, gain);
-    }
-    else {
-        drawIdle(p, mid, halfH, gain);
-    }
-    // subtle top/bottom inner shadow for depth
-    const sh = ctx.createLinearGradient(0, 0, 0, h);
-    sh.addColorStop(0, "rgba(0,0,0,0.45)");
-    sh.addColorStop(0.14, "rgba(0,0,0,0)");
-    sh.addColorStop(0.86, "rgba(0,0,0,0)");
-    sh.addColorStop(1, "rgba(0,0,0,0.45)");
-    ctx.fillStyle = sh;
-    ctx.fillRect(0, 0, w, h);
-    void colors;
-}
-/* ------------------------------------------------------------------ */
-/*  IDLE — the letters grow out of the flat line                       */
-/* ------------------------------------------------------------------ */
-function drawIdle(p, mid, halfH, gain) {
-    const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
-    const collapseStart = IDLE.sweep + IDLE.hold;
-    const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
-    const topY = new Array(w);
-    const botY = new Array(w);
-    const bright = new Path2D();
-    const core = new Path2D();
-    const hot = new Path2D();
-    const frameSeed = (p.frame * 2654435761) >>> 0;
-    for (let x = 0; x < w; x++) {
-        const u = w > 1 ? x / (w - 1) : 0;
-        const px = x + 0.5;
-        // --- reveal state for this column ---
-        const since = (head - u) * IDLE.sweep;
-        let r = easeOutBack(smoothstep(0, 0.34, since), 1.3);
-        if (cp > 0)
-            r *= 1 - wipeRightToLeft(cp, u);
-        r = Math.max(0, r);
-        // --- noise floor ("no signal" hiss) ---
-        const drift = time * 2.6;
-        let nf = 0.013 + 0.02 * Math.abs(fbm(x * 0.09 + drift, seed, 2));
-        if (hash(x + Math.floor(time * 20) * 7919, seed + 3) > 0.9965)
-            nf += 0.07;
-        // --- scan head: garbage right in front of the cursor ---
-        const d = (u - head) * w;
-        if (cp === 0 && d > -4 && d < 34) {
-            const fall = Math.exp(-Math.max(0, d) / 11);
-            nf += 0.34 * fall * Math.abs(fbm(x * 0.5 + time * 24, seed + 9, 2));
-        }
-        const headGlow = Math.exp(-(d * d) / (2 * 15 * 15));
-        const breath = 1 + 0.028 * Math.sin(time * 1.7 + u * 7.5);
-        const s = r * breath * gain * (1 + headGlow * 0.18);
-        const cov = mask ? mask.env[x] : 0;
-        const wobble = fbm(x * 0.035 + time * 0.75, seed + 5, 2) * 1.3;
-        // envelope body (plausible RMS shape of the word)
-        let bodyA = Math.min(1, cov * 2.1) * s * (0.86 + 0.14 * fbm(x * 0.12, seed + 61, 2));
-        bodyA = Math.max(bodyA, nf * (1 + headGlow * 2.2));
-        topY[x] = mid - bodyA * halfH + wobble * 0.5;
-        botY[x] = mid + bodyA * halfH + wobble * 0.5;
-        // noise floor strokes (always visible → the "empty" track)
-        const nY = nf * halfH * (1 + headGlow * 1.8);
-        hot.moveTo(px, mid - nY + wobble * 0.5);
-        hot.lineTo(px, mid + nY + wobble * 0.5);
-        // --- glyph runs = the actual letters ---
-        const runs = mask ? mask.runs[x] : null;
-        if (runs && runs.length && s > 0.004) {
-            const jitterA = (hash(x * 3 + frameSeed, seed) * 2 - 1) * 1.5;
-            const jitterB = (hash(x * 7 + frameSeed, seed + 1) * 2 - 1) * 1.5;
-            // ragged "audio" edge + occasional transient spikes
-            const fuzz = (0.9 + 1.5 * Math.abs(fbm(x * 0.55 + time * 5, seed + 21, 2))) * s;
-            const spike = hash(x * 13 + Math.floor(time * 12) * 104729, seed + 31) > 0.978 ? 5.5 + 7 * hash(x, seed + 2) : 0;
-            const lastRun = runs.length - 2;
-            for (let i = 0; i < runs.length; i += 2) {
-                const v0 = runs[i] * s;
-                const v1 = runs[i + 1] * s;
-                const outerTop = i === 0 ? fuzz + spike * s : 0;
-                const outerBot = i === lastRun ? fuzz + spike * s : 0;
-                const y0 = mid + v0 * halfH + wobble + jitterA - outerTop;
-                const y1 = mid + v1 * halfH + wobble + jitterB + outerBot;
-                if (y1 - y0 < 0.9) {
-                    bright.moveTo(px, y0 - 0.5);
-                    bright.lineTo(px, y0 + 0.5);
-                    continue;
-                }
-                bright.moveTo(px, y0);
-                bright.lineTo(px, y1);
-                const cy = (y0 + y1) / 2;
-                const ch = (y1 - y0) * 0.5 * (0.4 + 0.12 * fbm(x * 0.2 + time * 1.3, seed + 44, 2));
-                if (ch > 0.8) {
-                    core.moveTo(px, cy - ch);
-                    core.lineTo(px, cy + ch);
-                }
-            }
-        }
-    }
-    paintBody(ctx, topY, botY, w, mid, colors);
-    // noise floor
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = colors.noise;
-    ctx.stroke(hot);
-    // bloom + crisp letters
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 3.5;
-    ctx.globalAlpha = 0.1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.restore();
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.globalAlpha = 0.8;
-    ctx.strokeStyle = colors.core;
-    ctx.stroke(core);
-    ctx.globalAlpha = 1;
-    // scan head comet trail
-    if (cp === 0 && head < 1) {
-        const hx = head * w;
-        const g = ctx.createLinearGradient(hx - 54, 0, hx + 16, 0);
-        g.addColorStop(0, "rgba(190, 235, 255, 0)");
-        g.addColorStop(0.62, "rgba(190, 235, 255, 0.035)");
-        g.addColorStop(0.77, "rgba(220, 245, 255, 0.075)");
-        g.addColorStop(1, "rgba(190, 235, 255, 0)");
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = g;
-        ctx.fillRect(hx - 54, 0, 70, p.height);
-        ctx.restore();
-    }
-}
-/* ------------------------------------------------------------------ */
-/*  AUDIO — real peaks                                                 */
-/* ------------------------------------------------------------------ */
-function drawAudio(p, mid, halfH, gain) {
-    const { ctx, width: w, peaks, colors } = p;
-    if (!peaks)
-        return;
-    const topY = new Array(w);
-    const botY = new Array(w);
-    const bright = new Path2D();
-    for (let x = 0; x < w; x++) {
-        const px = x + 0.5;
-        const hi = clamp(peaks.max[x] * gain, -1, 1);
-        const lo = clamp(peaks.min[x] * gain, -1, 1);
-        const rms = clamp(peaks.rms[x] * gain, 0, 1);
-        let y0 = mid - hi * halfH;
-        let y1 = mid - lo * halfH;
-        if (y1 - y0 < 1) {
-            y0 = mid - 0.5;
-            y1 = mid + 0.5;
-        }
-        bright.moveTo(px, y0);
-        bright.lineTo(px, y1);
-        topY[x] = mid - rms * halfH;
-        botY[x] = mid + rms * halfH;
-    }
-    paintBody(ctx, topY, botY, w, mid, colors);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.08;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.restore();
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    // played region tint
-    const hx = p.head * w;
-    if (hx > 0.5) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = "rgba(120, 190, 255, 0.032)";
-        ctx.fillRect(0, 0, hx, p.height);
-        ctx.restore();
-    }
-}
-function paintBody(ctx, topY, botY, w, mid, colors) {
-    const path = new Path2D();
-    path.moveTo(0.5, topY[0]);
-    for (let x = 1; x < w; x++)
-        path.lineTo(x + 0.5, topY[x]);
-    for (let x = w - 1; x >= 0; x--)
-        path.lineTo(x + 0.5, botY[x]);
-    path.closePath();
-    const grad = ctx.createLinearGradient(0, mid - 60, 0, mid + 60);
-    grad.addColorStop(0, colors.body);
-    grad.addColorStop(0.5, colors.bodyEdge);
-    grad.addColorStop(1, colors.body);
-    ctx.fillStyle = grad;
-    ctx.fill(path);
-}
-
-return Object.freeze({drawTrack,buildTextMask,IDLE_CYCLE,IDLE,IDLE_DURATION});
-})();
 /* Single Forge action presentation owner (R14).
  * Material Intake constructs the actual controls and NAME band once.
  * The no-audio stage receives that tree inert/disabled, never a parallel dummy.
@@ -71443,11 +71357,10 @@ const moduleCode=()=>'('+psyLabWorkletModule.toString()+')('+JSON.stringify(RANG
 const moduleReady=new WeakMap();
 function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
  job=(async()=>{const code=moduleCode();
-  if(typeof __xenAddWorkletModule==='function'){try{await __xenAddWorkletModule(ctx,code);return}catch(e){throw e??Error('Psychedelic Lab engine could not be loaded.')}}
-  let error=null;for(const mode of(typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'])){let url=null;
-   try{url=mode==='blob'?URL.createObjectURL(new Blob([code],{type:'application/javascript'})):'data:application/javascript;charset=utf-8,'+encodeURIComponent(code);await ctx.audioWorklet.addModule(url);return}
-   catch(e){error=e}finally{if(mode==='blob'&&url)URL.revokeObjectURL(url)}}
-  throw error??Error('Psychedelic Lab engine could not be loaded.')})();
+  try{
+   if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
+   else await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+  }catch(e){throw e??Error('Psychedelic Lab engine could not be loaded.')}})();
  moduleReady.set(ctx,job);job.catch(()=>{if(moduleReady.get(ctx)===job)moduleReady.delete(ctx)});return job}
 
 /* Live engine: created on the first note, removed when the room closes. Slider moves are coalesced to one message per frame. */
@@ -78297,18 +78210,24 @@ onmessage=async event=>{try{const {data,grainData,width,height,sampleRate,durati
  renderer.idft=(real,imag,n)=>{const re=new Float64Array(n),im=new Float64Array(n);for(let i=0;i<n;i++)if(Math.abs(real[i])>1e-4||Math.abs(imag[i])>1e-4){re[i]=real[i];im[i]=imag[i]}fft(re,im,true);return Float32Array.from(re)};
  const buffer=await renderer.renderToBuffer(grid,mode,mix,p=>postMessage({progress:p}),{durationSec});const pcm=buffer.getChannelData(0);postMessage({pcm},[pcm.buffer]);
  }catch(e){postMessage({error:e.message||String(e)})}};`;
-  url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));return url;
+  url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(url){try{URL.revokeObjectURL(url)}catch{}url=null}},{once:true});
+  return url;
  }
  function create(){
  let active=null;
  function cancel(){active?.cancel()}
- function render({grid,durationSec,mode,mix,onProgress,context,check=()=>{}}){
+ function render({grid,durationSec,mode,mix,onProgress,context,check=()=>{},signal}){
   check();cancel();const sampleRate=context.sampleRate,frames=Math.round(durationSec*sampleRate);
   if(!Number.isFinite(frames)||frames<1||frames>24000000)throw Error('Pure Dieter: unsupported figure duration');
-  return new Promise((resolve,reject)=>{let worker,timer,deadline,settled=false;const finish=(error,pcm)=>{if(settled)return;settled=true;clearInterval(timer);clearTimeout(deadline);worker?.terminate();if(active===job)active=null;if(error){reject(error);return}try{check();const buffer=context.createBuffer(1,pcm.length,sampleRate);buffer.copyToChannel(pcm,0);resolve(buffer)}catch(e){reject(e)}};
-   const job={cancel:()=>finish(new DOMException('Pure Dieter rendering cancelled','AbortError'))};active=job;
+  return new Promise((resolve,reject)=>{let worker,timer,deadline,settled=false;
+   const onAbort=()=>finish(new DOMException('Pure Dieter rendering cancelled','AbortError'));
+   const finish=(error,pcm)=>{if(settled)return;settled=true;clearInterval(timer);clearTimeout(deadline);signal?.removeEventListener?.('abort',onAbort);worker?.terminate();if(active===job)active=null;if(error){reject(error);return}try{check();const buffer=context.createBuffer(1,pcm.length,sampleRate);buffer.copyToChannel(pcm,0);resolve(buffer)}catch(e){reject(e)}};
+   const job={cancel:onAbort};active=job;
+   if(signal?.aborted){onAbort();return}
+   signal?.addEventListener?.('abort',onAbort,{once:true});
    try{worker=new Worker(workerURL());worker.onmessage=e=>{try{check();if(e.data.error)finish(Error(e.data.error));else if(e.data.pcm)finish(null,e.data.pcm);else if(Number.isFinite(e.data.progress))onProgress?.(e.data.progress)}catch(error){finish(error)}};worker.onerror=e=>{e.preventDefault();finish(Error(e.message||'Pure Dieter background renderer failed'))};
-    timer=setInterval(()=>{try{check()}catch(error){finish(error)}},50);deadline=setTimeout(()=>finish(Error('Pure Dieter took longer than 30 seconds. Shorten the figure or reduce its density.')),30000);
+    if(!signal)timer=setInterval(()=>{try{check()}catch(error){finish(error)}},50);deadline=setTimeout(()=>finish(Error('Pure Dieter took longer than 30 seconds. Shorten the figure or reduce its density.')),30000);
     const data=grid.data.slice(),grainData=grid.grainData.slice();worker.postMessage({data,grainData,width:grid.width,height:grid.height,sampleRate,durationSec,mode,mix},[data.buffer,grainData.buffer]);
    }catch(error){finish(Error('Pure Dieter background renderer is unavailable: '+error.message))}
   });
@@ -78453,23 +78372,29 @@ const __F35640OfflineJob = (() => {
           worker = null;
         }
         if (url) { try { URL.revokeObjectURL(url); } catch {} url = null; }
+        options.signal?.removeEventListener?.('abort', onAbort);
       };
       const finish = (error, value) => {
         if (done) return;
         done = true; cleanup(); error ? reject(error) : resolve(value);
       };
       cancel = () => finish(abort());
+      const onAbort = () => cancel();
+      if (options.signal?.aborted) { cancel(); return; }
+      options.signal?.addEventListener?.('abort', onAbort, {once: true});
       const cancelled = () => {
-        try { if (options.isCancelled?.()) { cancel(); return true; } }
+        try { if (options.signal?.aborted || options.isCancelled?.()) { cancel(); return true; } }
         catch (error) { finish(error); return true; }
         return done;
       };
+      const needsPoll = typeof options.isCancelled === 'function';
       const recover = reason => {
         if (done || recovering || cancelled()) return;
         recovering = true; cleanup();
         if (!fallback) { finish(Error(label + ': worker startup unavailable (' + reason + ').')); return; }
-        poll = setInterval(cancelled, 20);
-        const guarded = {...options, isCancelled: () => done || !!options.isCancelled?.()};
+        if (options.signal) options.signal.addEventListener?.('abort', onAbort, {once: true});
+        if (needsPoll) poll = setInterval(cancelled, 20);
+        const guarded = {...options, isCancelled: () => done || !!options.signal?.aborted || !!options.isCancelled?.()};
         Promise.resolve().then(() => {
           if (guarded.isCancelled()) throw abort();
           return fallback(reason, guarded);
@@ -78485,7 +78410,7 @@ const __F35640OfflineJob = (() => {
         clearTimeout(idle);
         idle = setTimeout(() => finish(Error(label + ': worker stopped responding.')), 120000);
       };
-      poll = setInterval(cancelled, 20);
+      if (needsPoll) poll = setInterval(cancelled, 20);
       boot = setTimeout(() => recover('no startup receipt'), 12000);
       worker.onmessage = event => {
         if (recovering || cancelled()) return;
@@ -89785,13 +89710,18 @@ const __FractaliaMaterialRuntime=(()=>{
  let scriptURL=null,lastReport=null;const jobs=createFractaliaCompileJobs(async({model,check,onProgress})=>run('analyze',{model},{check,onProgress}),{maxCache:2});
  function script(){if(!scriptURL){const source=__forgeMaterialToolsFactory.toString()+'\n'+createFractaliaMaterialEngine.toString()+'\n'+renderFractaliaMaterialJob.toString()+'\n'+measureFractaliaSpectrum.toString()+`
  onmessage=async e=>{const {kind,payload}=e.data;try{const options={onProgress:p=>postMessage({progress:p})};let result;if(kind==='analyze')result=await createFractaliaMaterialEngine().analyze(payload.model,options);else if(kind==='spectrum')result=await measureFractaliaSpectrum(payload,options);else result=await renderFractaliaMaterialJob({...payload,worker:true},options);postMessage({result},result.left?[result.left.buffer]:[])}catch(error){postMessage({error:String(error.message||error)})}};`;
-  scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));}return scriptURL;}
- async function run(kind,payload,{check=()=>{},onProgress=()=>{}}={}){
+  scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+  if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(scriptURL){try{URL.revokeObjectURL(scriptURL)}catch{}scriptURL=null}},{once:true});}return scriptURL;}
+ async function run(kind,payload,{check=()=>{},onProgress=()=>{},signal}={}){
   check();if(typeof Worker==='undefined')return kind==='analyze'?createFractaliaMaterialEngine().analyze(payload.model,{check,onProgress}):kind==='spectrum'?measureFractaliaSpectrum(payload,{check,onProgress}):renderFractaliaMaterialJob(payload,{check,onProgress});
   return new Promise((resolve,reject)=>{
-   let worker,timer,done=false;const finish=(error,value)=>{if(done)return;done=true;clearInterval(timer);worker?.terminate();error?reject(error):resolve(value)};
+   let worker,timer,done=false;
+   const onAbort=()=>finish(new DOMException('Fractalia material render cancelled','AbortError'));
+   const finish=(error,value)=>{if(done)return;done=true;clearInterval(timer);signal?.removeEventListener?.('abort',onAbort);worker?.terminate();error?reject(error):resolve(value)};
+   if(signal?.aborted){onAbort();return}
+   signal?.addEventListener?.('abort',onAbort,{once:true});
    try{worker=new Worker(script());worker.onmessage=e=>{try{check();if(e.data.error)throw Error(e.data.error);if(e.data.result)finish(null,e.data.result);else onProgress(e.data.progress)}catch(error){finish(error)}};
-    worker.onerror=e=>finish(Error('Fractalia material worker: '+e.message));timer=setInterval(()=>{try{check()}catch(error){finish(error)}},20);worker.postMessage({kind,payload});
+    worker.onerror=e=>finish(Error('Fractalia material worker: '+e.message));if(!signal)timer=setInterval(()=>{try{check()}catch(error){finish(error)}},20);worker.postMessage({kind,payload});
    }catch(error){finish(error)}
   });
  }
@@ -91618,456 +91548,10 @@ function __XenSessionPeriodDialog({entry,onClose,onConfirm}){
  .xno-idle-overlay.is-switching .xno-crt-image,.xno-idle-overlay.is-switching::after{animation-duration:1ms}
 }
 </style>
-<script id="xno-original-cycle-runtime">
-(()=>{'use strict';
-// Exact original Spectral Forge idle donor (text mask + waveform rendering + timing).
-const __XenIdleWaveDonorP33 = (()=>{
-// *** rand.ts (direct TypeScript transpilation, no reimplementation) ***
-/** Deterministic hash based pseudo randomness — stable per (x, seed). */
-function hash(x, seed = 0) {
-    let h = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(seed + 0x165667b1, 0xc2b2ae35);
-    h = Math.imul(h ^ (h >>> 13), 0x27d4eb2d);
-    h ^= h >>> 15;
-    return (h >>> 0) / 4294967295;
-}
-/** Signed hash noise in [-1, 1]. */
-function snoise(x, seed = 0) {
-    return hash(x | 0, seed) * 2 - 1;
-}
-/** Smooth 1D value noise in [-1, 1]. */
-function valueNoise(x, seed = 0) {
-    const i = Math.floor(x);
-    const f = x - i;
-    const u = f * f * (3 - 2 * f);
-    const a = snoise(i, seed);
-    const b = snoise(i + 1, seed);
-    return a + (b - a) * u;
-}
-/** Layered value noise. */
-function fbm(x, seed = 0, octaves = 3) {
-    let amp = 0.6;
-    let freq = 1;
-    let sum = 0;
-    let norm = 0;
-    for (let o = 0; o < octaves; o++) {
-        sum += valueNoise(x * freq, seed + o * 17) * amp;
-        norm += amp;
-        amp *= 0.5;
-        freq *= 2.1;
-    }
-    return sum / norm;
-}
-const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
-const smoothstep = (edge0, edge1, x) => {
-    const t = clamp((x - edge0) / (edge1 - edge0 || 1e-6));
-    return t * t * (3 - 2 * t);
-};
-/** Ease with a little overshoot — makes the letters "pop" out of the line. */
-function easeOutBack(t, k = 1.45) {
-    const x = clamp(t);
-    const c3 = k + 1;
-    return 1 + c3 * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
-}
-
-// *** textMask.ts (direct TypeScript transpilation, no reimplementation) ***
-const EMPTY_RUN = new Float32Array(0);
-function emptyMask(width, height) {
-    const w = Math.max(1, width | 0);
-    return {
-        width: w,
-        height: Math.max(1, height | 0),
-        runs: new Array(w).fill(EMPTY_RUN),
-        coverage: new Float32Array(w),
-        env: new Float32Array(w),
-        top: new Float32Array(w),
-        bottom: new Float32Array(w),
-        ink: new Uint8Array(w),
-    };
-}
-function buildTextMask(text, width, height, options = {}) {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(8, Math.floor(height));
-    const { fill = 0.9, capHeight = 0.74, tracking = 0.07, fontWeight = 900, fontFamily = '"Inter", "Helvetica Neue", Arial, sans-serif', } = options;
-    if (typeof document === "undefined")
-        return emptyMask(w, h);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx)
-        return emptyMask(w, h);
-    const chars = [...text];
-    const measure = (size) => {
-        ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
-        const space = size * tracking;
-        let total = 0;
-        const widths = [];
-        for (const c of chars) {
-            const m = ctx.measureText(c).width;
-            widths.push(m);
-            total += m;
-        }
-        total += space * Math.max(0, chars.length - 1);
-        return { total, widths, space };
-    };
-    // Fit horizontally, then clamp by the available cap height.
-    let size = h * 0.8;
-    let m = measure(size);
-    if (m.total > 0)
-        size = (size * (w * fill)) / m.total;
-    const capTest = (() => {
-        ctx.font = `${fontWeight} 100px ${fontFamily}`;
-        const met = ctx.measureText("HX");
-        const asc = met.actualBoundingBoxAscent || 72;
-        return asc / 100;
-    })();
-    const maxSize = (h * capHeight) / capTest;
-    size = Math.min(size, maxSize);
-    m = measure(size);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#fff";
-    ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
-    const met = ctx.measureText("HX");
-    const ascent = met.actualBoundingBoxAscent || size * 0.72;
-    const baseline = h / 2 + ascent / 2;
-    let x = (w - m.total) / 2;
-    chars.forEach((c, i) => {
-        ctx.fillText(c, x, baseline);
-        x += m.widths[i] + m.space;
-    });
-    const img = ctx.getImageData(0, 0, w, h).data;
-    const mask = emptyMask(w, h);
-    const halfH = h / 2;
-    const runBuf = [];
-    for (let col = 0; col < w; col++) {
-        runBuf.length = 0;
-        let inkCount = 0;
-        let runStart = -1;
-        for (let row = 0; row < h; row++) {
-            const a = img[(row * w + col) * 4 + 3];
-            const on = a > 110;
-            if (on)
-                inkCount++;
-            if (on && runStart < 0)
-                runStart = row;
-            if ((!on || row === h - 1) && runStart >= 0) {
-                const end = on ? row : row - 1;
-                if (end - runStart >= 0) {
-                    runBuf.push((runStart - halfH) / halfH, (end + 1 - halfH) / halfH);
-                }
-                runStart = -1;
-            }
-        }
-        if (runBuf.length) {
-            mask.runs[col] = Float32Array.from(runBuf);
-            mask.ink[col] = 1;
-            mask.top[col] = runBuf[0];
-            mask.bottom[col] = runBuf[runBuf.length - 1];
-            mask.coverage[col] = inkCount / h;
-        }
-    }
-    mask.env.set(smooth(smooth(mask.coverage, Math.max(3, Math.round(w / 110))), Math.max(2, Math.round(w / 180))));
-    return mask;
-}
-/** Box blur via prefix sums — turns the blocky ink coverage into a soft envelope. */
-function smooth(src, radius) {
-    const n = src.length;
-    const out = new Float32Array(n);
-    const sums = new Float32Array(n + 1);
-    for (let i = 0; i < n; i++)
-        sums[i + 1] = sums[i] + src[i];
-    for (let i = 0; i < n; i++) {
-        const a = Math.max(0, i - radius);
-        const b = Math.min(n, i + radius + 1);
-        out[i] = (sums[b] - sums[a]) / (b - a);
-    }
-    return out;
-}
-
-// *** render.ts (direct TypeScript transpilation, no reimplementation) ***
-const IDLE = {
-    sweep: 7.2,
-    hold: 1.7,
-    collapse: 0.95,
-    rest: 0.55,
-};
-const IDLE_CYCLE = IDLE.sweep + IDLE.hold + IDLE.collapse + IDLE.rest;
-const IDLE_DURATION = IDLE.sweep;
-function wipeRightToLeft(cp, u, soft = 0.22) {
-    const boundary = 1 - cp * (1 + soft);
-    return clamp((u - boundary) / soft);
-}
-function drawTrack(p) {
-    const { ctx, width: w, height: h, dpr, colors } = p;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // ---- background -------------------------------------------------------
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "#080d13");
-    bg.addColorStop(0.5, "#0a1118");
-    bg.addColorStop(1, "#070b10");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-    const mid = Math.round(h / 2) + 0.5;
-    const halfH = h / 2 - 7;
-    // ---- grid -------------------------------------------------------------
-    // The intro is deliberately quieter than the letter animation.
-    if(p.mode !== 'baseline'){
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(109, 160, 196, 0.07)";
-    ctx.beginPath();
-    for (const gx of p.gridXs) {
-        const x = Math.round(gx) + 0.5;
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(109, 160, 196, 0.1)";
-    ctx.beginPath();
-    for (const f of [0.5, -0.5]) {
-        const y = Math.round(mid - f * halfH) + 0.5;
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-    }
-    ctx.stroke();
-    // zero line
-    ctx.strokeStyle = "rgba(140, 190, 225, 0.22)";
-    ctx.beginPath();
-    ctx.moveTo(0, mid);
-    ctx.lineTo(w, mid);
-    ctx.stroke();
-    }
-    const gain = p.muted ? 0.08 : p.gain;
-    if (p.mode === 'baseline') {
-        drawBaseline(p, mid);
-    }
-    else if (p.mode === "audio" && p.peaks) {
-        drawAudio(p, mid, halfH, gain);
-    }
-    else {
-        drawIdle(p, mid, halfH, gain);
-    }
-    // subtle top/bottom inner shadow for depth
-    const sh = ctx.createLinearGradient(0, 0, 0, h);
-    sh.addColorStop(0, "rgba(0,0,0,0.45)");
-    sh.addColorStop(0.14, "rgba(0,0,0,0)");
-    sh.addColorStop(0.86, "rgba(0,0,0,0)");
-    sh.addColorStop(1, "rgba(0,0,0,0.45)");
-    ctx.fillStyle = sh;
-    ctx.fillRect(0, 0, w, h);
-    void colors;
-}
-/* ------------------------------------------------------------------ */
-/*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
-/* ------------------------------------------------------------------ */
-function drawBaseline(p, mid) {
-    const {ctx, width: w, time, colors} = p;
-    const sweep = 1 - ((Math.max(0,time) % 3.8) / 3.8);
-    const x = sweep * w;
-    // One continuous zero line, no glyph mask or noise spikes.
-    ctx.beginPath();
-    ctx.moveTo(0,mid);ctx.lineTo(w,mid);
-    ctx.lineWidth=1;
-    ctx.strokeStyle='rgba(104,174,207,.28)';
-    ctx.stroke();
-    const left=Math.max(0,x-30), right=Math.min(w,x+100);
-    if(right<=left)return;
-    const glow=ctx.createLinearGradient(left,0,right,0);
-    glow.addColorStop(0,'rgba(95,227,247,0)');
-    glow.addColorStop(.25,'rgba(95,227,247,.46)');
-    glow.addColorStop(.43,'rgba(215,251,255,.68)');
-    glow.addColorStop(1,'rgba(95,227,247,0)');
-    ctx.save();
-    ctx.globalCompositeOperation='lighter';
-    ctx.lineWidth=1.4;
-    ctx.strokeStyle=glow;
-    ctx.beginPath();ctx.moveTo(left,mid);ctx.lineTo(right,mid);ctx.stroke();
-    ctx.restore();
-    void colors;
-}
-/* ------------------------------------------------------------------ */
-/*  IDLE — the letters grow out of the flat line                       */
-/* ------------------------------------------------------------------ */
-function drawIdle(p, mid, halfH, gain) {
-    const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
-    const collapseStart = IDLE.sweep + IDLE.hold;
-    const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
-    const topY = new Array(w);
-    const botY = new Array(w);
-    const bright = new Path2D();
-    const core = new Path2D();
-    const hot = new Path2D();
-    const frameSeed = (p.frame * 2654435761) >>> 0;
-    for (let x = 0; x < w; x++) {
-        const u = w > 1 ? x / (w - 1) : 0;
-        const px = x + 0.5;
-        // --- reveal state for this column ---
-        const since = (head - u) * IDLE.sweep;
-        let r = easeOutBack(smoothstep(0, 0.34, since), 1.3);
-        if (cp > 0)
-            r *= 1 - wipeRightToLeft(cp, u);
-        r = Math.max(0, r);
-        // --- noise floor ("no signal" hiss) ---
-        const drift = time * 2.6;
-        let nf = 0.013 + 0.02 * Math.abs(fbm(x * 0.09 + drift, seed, 2));
-        if (hash(x + Math.floor(time * 20) * 7919, seed + 3) > 0.9965)
-            nf += 0.07;
-        // --- scan head: garbage right in front of the cursor ---
-        const d = (u - head) * w;
-        if (cp === 0 && d > -4 && d < 34) {
-            const fall = Math.exp(-Math.max(0, d) / 11);
-            nf += 0.34 * fall * Math.abs(fbm(x * 0.5 + time * 24, seed + 9, 2));
-        }
-        const headGlow = Math.exp(-(d * d) / (2 * 15 * 15));
-        const breath = 1 + 0.028 * Math.sin(time * 1.7 + u * 7.5);
-        const s = r * breath * gain * (1 + headGlow * 0.18);
-        const cov = mask ? mask.env[x] : 0;
-        const wobble = fbm(x * 0.035 + time * 0.75, seed + 5, 2) * 1.3;
-        // envelope body (plausible RMS shape of the word)
-        let bodyA = Math.min(1, cov * 2.1) * s * (0.86 + 0.14 * fbm(x * 0.12, seed + 61, 2));
-        bodyA = Math.max(bodyA, nf * (1 + headGlow * 2.2));
-        topY[x] = mid - bodyA * halfH + wobble * 0.5;
-        botY[x] = mid + bodyA * halfH + wobble * 0.5;
-        // noise floor strokes (always visible → the "empty" track)
-        const nY = nf * halfH * (1 + headGlow * 1.8);
-        hot.moveTo(px, mid - nY + wobble * 0.5);
-        hot.lineTo(px, mid + nY + wobble * 0.5);
-        // --- glyph runs = the actual letters ---
-        const runs = mask ? mask.runs[x] : null;
-        if (runs && runs.length && s > 0.004) {
-            const jitterA = (hash(x * 3 + frameSeed, seed) * 2 - 1) * 1.5;
-            const jitterB = (hash(x * 7 + frameSeed, seed + 1) * 2 - 1) * 1.5;
-            // ragged "audio" edge + occasional transient spikes
-            const fuzz = (0.9 + 1.5 * Math.abs(fbm(x * 0.55 + time * 5, seed + 21, 2))) * s;
-            const spike = hash(x * 13 + Math.floor(time * 12) * 104729, seed + 31) > 0.978 ? 5.5 + 7 * hash(x, seed + 2) : 0;
-            const lastRun = runs.length - 2;
-            for (let i = 0; i < runs.length; i += 2) {
-                const v0 = runs[i] * s;
-                const v1 = runs[i + 1] * s;
-                const outerTop = i === 0 ? fuzz + spike * s : 0;
-                const outerBot = i === lastRun ? fuzz + spike * s : 0;
-                const y0 = mid + v0 * halfH + wobble + jitterA - outerTop;
-                const y1 = mid + v1 * halfH + wobble + jitterB + outerBot;
-                if (y1 - y0 < 0.9) {
-                    bright.moveTo(px, y0 - 0.5);
-                    bright.lineTo(px, y0 + 0.5);
-                    continue;
-                }
-                bright.moveTo(px, y0);
-                bright.lineTo(px, y1);
-                const cy = (y0 + y1) / 2;
-                const ch = (y1 - y0) * 0.5 * (0.4 + 0.12 * fbm(x * 0.2 + time * 1.3, seed + 44, 2));
-                if (ch > 0.8) {
-                    core.moveTo(px, cy - ch);
-                    core.lineTo(px, cy + ch);
-                }
-            }
-        }
-    }
-    paintBody(ctx, topY, botY, w, mid, colors);
-    // noise floor
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = colors.noise;
-    ctx.stroke(hot);
-    // bloom + crisp letters
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 3.5;
-    ctx.globalAlpha = 0.1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.restore();
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.globalAlpha = 0.8;
-    ctx.strokeStyle = colors.core;
-    ctx.stroke(core);
-    ctx.globalAlpha = 1;
-    // scan head comet trail
-    if (cp === 0 && head < 1) {
-        const hx = head * w;
-        const g = ctx.createLinearGradient(hx - 54, 0, hx + 16, 0);
-        g.addColorStop(0, "rgba(190, 235, 255, 0)");
-        g.addColorStop(0.62, "rgba(190, 235, 255, 0.035)");
-        g.addColorStop(0.77, "rgba(220, 245, 255, 0.075)");
-        g.addColorStop(1, "rgba(190, 235, 255, 0)");
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = g;
-        ctx.fillRect(hx - 54, 0, 70, p.height);
-        ctx.restore();
-    }
-}
-/* ------------------------------------------------------------------ */
-/*  AUDIO — real peaks                                                 */
-/* ------------------------------------------------------------------ */
-function drawAudio(p, mid, halfH, gain) {
-    const { ctx, width: w, peaks, colors } = p;
-    if (!peaks)
-        return;
-    const topY = new Array(w);
-    const botY = new Array(w);
-    const bright = new Path2D();
-    for (let x = 0; x < w; x++) {
-        const px = x + 0.5;
-        const hi = clamp(peaks.max[x] * gain, -1, 1);
-        const lo = clamp(peaks.min[x] * gain, -1, 1);
-        const rms = clamp(peaks.rms[x] * gain, 0, 1);
-        let y0 = mid - hi * halfH;
-        let y1 = mid - lo * halfH;
-        if (y1 - y0 < 1) {
-            y0 = mid - 0.5;
-            y1 = mid + 0.5;
-        }
-        bright.moveTo(px, y0);
-        bright.lineTo(px, y1);
-        topY[x] = mid - rms * halfH;
-        botY[x] = mid + rms * halfH;
-    }
-    paintBody(ctx, topY, botY, w, mid, colors);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.08;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    ctx.restore();
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = colors.peak;
-    ctx.stroke(bright);
-    // played region tint
-    const hx = p.head * w;
-    if (hx > 0.5) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = "rgba(120, 190, 255, 0.032)";
-        ctx.fillRect(0, 0, hx, p.height);
-        ctx.restore();
-    }
-}
-function paintBody(ctx, topY, botY, w, mid, colors) {
-    const path = new Path2D();
-    path.moveTo(0.5, topY[0]);
-    for (let x = 1; x < w; x++)
-        path.lineTo(x + 0.5, topY[x]);
-    for (let x = w - 1; x >= 0; x--)
-        path.lineTo(x + 0.5, botY[x]);
-    path.closePath();
-    const grad = ctx.createLinearGradient(0, mid - 60, 0, mid + 60);
-    grad.addColorStop(0, colors.body);
-    grad.addColorStop(0.5, colors.bodyEdge);
-    grad.addColorStop(1, colors.body);
-    ctx.fillStyle = grad;
-    ctx.fill(path);
-}
-
-return Object.freeze({drawTrack,buildTextMask,IDLE_CYCLE,IDLE,IDLE_DURATION});
-})();
-const wave=__XenIdleWaveDonorP33;
+<script id="xno-original-cycle-runtime">(()=>{'use strict';
+// Reuses canonical idle wave donor loaded eagerly via #xen-idle-wave-core (src/rooms/00_idle_wave_donor_p33.js).
+const wave=typeof globalThis!=="undefined"?globalThis.__XenIdleWaveDonorP33:null;
+if(!wave)return;
 const XNO_INTRO_SECONDS=15;
 const colors={peak:'#5fe3f7',core:'#d7fbff',body:'rgba(34,211,238,.24)',bodyEdge:'rgba(34,211,238,.08)',noise:'rgba(94,215,240,.42)'};
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;

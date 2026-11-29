@@ -1,0 +1,13 @@
+/* HPM01: compact in-panel controls, no new overlay or Thunder header buttons. */
+.xen-hpm01{border:1px solid rgba(129,140,248,.35);background:rgba(17,13,33,.72);padding:8px;border-radius:6px;display:flex;flex-direction:column;gap:7px;color:#e5ddfa;min-width:0}
+.xen-hpm01-head{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;font-size:12px}
+.xen-hpm01-hint{font-size:10px;color:#b4a5cc}
+.xen-hpm01-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.xen-hpm01-fields select,.xen-hpm01-fields input{box-sizing:border-box;min-width:0;width:100%;background:#0c101c;color:#e5ddfa;border:1px solid #5d5080;border-radius:4px;padding:6px;font-size:12px}
+.xen-hpm01-actions{display:flex;flex-wrap:wrap;gap:5px}
+.xen-hpm01-button{background:#211734;border:1px solid #69538e;border-radius:4px;color:#e4d5f7;padding:6px 9px;font-size:11px;cursor:pointer;min-height:30px}
+.xen-hpm01-button:hover:not(:disabled){background:#36254e}
+.xen-hpm01-button:disabled{opacity:.42;cursor:default}
+.xen-hpm01-button:focus-visible,.xen-hpm01-fields :focus-visible{outline:2px solid #d4a3ff;outline-offset:2px}
+.xen-hpm01-message{font-size:11px;color:#cbb6e9;overflow-wrap:anywhere}
+@media(max-width:520px){.xen-hpm01-fields{grid-template-columns:minmax(0,1fr)}}

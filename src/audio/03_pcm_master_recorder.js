@@ -89,19 +89,8 @@ function __xenPcmModuleReady(ctx) {
   if (ready) return ready;
   ready = (async () => {
     const code = '(' + __xenMasterPcmWorkletModule.toString() + ')();';
-    let error = null;
-    for (const mode of ['blob', 'data']) {
-      let url = null;
-      try {
-        url = mode === 'blob'
-          ? URL.createObjectURL(new Blob([code], {type:'application/javascript'}))
-          : 'data:application/javascript;charset=utf-8,' + encodeURIComponent(code);
-        await ctx.audioWorklet.addModule(url);
-        return;
-      } catch (cause) { error = cause; }
-      finally { if (mode === 'blob' && url) URL.revokeObjectURL(url); }
-    }
-    throw error ?? Error('PCM recorder worklet could not be loaded.');
+    if (typeof __xenAddWorkletModule === 'function') { await __xenAddWorkletModule(ctx, code); return; }
+    await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(code));
   })();
   __xenPcmModuleByContext.set(ctx, ready);
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });

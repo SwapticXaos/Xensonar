@@ -385,11 +385,10 @@ const moduleCode=()=>'('+psyLabWorkletModule.toString()+')('+JSON.stringify(RANG
 const moduleReady=new WeakMap();
 function loadModule(ctx){let job=moduleReady.get(ctx);if(job)return job;
  job=(async()=>{const code=moduleCode();
-  if(typeof __xenAddWorkletModule==='function'){try{await __xenAddWorkletModule(ctx,code);return}catch(e){throw e??Error('Psychedelic Lab engine could not be loaded.')}}
-  let error=null;for(const mode of(typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'])){let url=null;
-   try{url=mode==='blob'?URL.createObjectURL(new Blob([code],{type:'application/javascript'})):'data:application/javascript;charset=utf-8,'+encodeURIComponent(code);await ctx.audioWorklet.addModule(url);return}
-   catch(e){error=e}finally{if(mode==='blob'&&url)URL.revokeObjectURL(url)}}
-  throw error??Error('Psychedelic Lab engine could not be loaded.')})();
+  try{
+   if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
+   else await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+  }catch(e){throw e??Error('Psychedelic Lab engine could not be loaded.')}})();
  moduleReady.set(ctx,job);job.catch(()=>{if(moduleReady.get(ctx)===job)moduleReady.delete(ctx)});return job}
 
 /* Live engine: created on the first note, removed when the room closes. Slider moves are coalesced to one message per frame. */

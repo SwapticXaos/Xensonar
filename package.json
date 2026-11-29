@@ -7,6 +7,11 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node --check server.js && node -e \"const fs=require('fs'); if(!fs.existsSync('index.html')){console.error('index.html missing'); process.exit(1);}\"",
+    "build:html": "python3 tools/build.py",
+    "build:check": "python3 tools/build.py --check",
+    "build:diag": "python3 tools/build.py --diag",
+    "test": "bash tools/run_tests.sh",
+    "typecheck": "npm run typecheck --prefix tools/slim",
     "lint": "node --check server.js"
   },
   "dependencies": {

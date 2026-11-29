@@ -595,18 +595,12 @@ async function __xenReleaseSessionTakeToLibrary(entry){
   throw error;
  }
 }
-function __QuickDock({params={},update=()=>{}}={}){
- const displayMode=P.useSyncExternalStore(__XenQuickDisplay.subscribe,__XenQuickDisplay.snapshot,__XenQuickDisplay.snapshot);
- const recStatus=P.useSyncExternalStore(__XenLoopRec.subscribe,__XenLoopRec.snapshot,__XenLoopRec.snapshot);
- const layerIds=P.useSyncExternalStore(__XenMaterialLayers.subscribe,__XenMaterialLayers.snapshot,__XenMaterialLayers.snapshot);
- const primaryOff=P.useSyncExternalStore(__XenMaterialPrimarySwitch.subscribe,__XenMaterialPrimarySwitch.snapshot,__XenMaterialPrimarySwitch.snapshot);
- const s=P.useSyncExternalStore(__XenQuick.subscribe,__XenQuick.snapshot,__XenQuick.snapshot),[remove,setRemove]=P.useState(null),[editor,setEditor]=P.useState(null),[message,setMessage]=P.useState(''),[saveOpen,setSaveOpen]=P.useState(false);
- const metaState=P.useSyncExternalStore(__XenMetaSessions.subscribe,__XenMetaSessions.snapshot,__XenMetaSessions.snapshot);
- const [collapsed,setCollapsed]=P.useState(()=>{try{return localStorage.getItem('xensonar.quickrack.collapsed.v1')==='1'}catch{return false}});
- const dockRef=P.useRef(null);
+/* WAVE-2: shared floating-dock drag hook & symmetrical pot/cup wood handle used by
+   both Quickrack (left-side handle) and One-Shot Fills (mirrored right-side handle). */
+function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,handleSide='left',collapsed=false,moveEvent=null}){
  const [dragOffset,setDragOffset]=P.useState(()=>{
   try{
-   const raw=JSON.parse(localStorage.getItem('xensonar.quickrack.offset.v1')||'null');
+   const raw=JSON.parse(localStorage.getItem(storageKey)||'null');
    if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx),dy:Math.round(raw.dy)};
   }catch{}
   return {dx:0,dy:0};
@@ -614,38 +608,42 @@ function __QuickDock({params={},update=()=>{}}={}){
  const [dragging,setDragging]=P.useState(false);
  const dragOffsetRef=P.useRef(dragOffset);
  dragOffsetRef.current=dragOffset;
+ const emitMove=P.useCallback(()=>{if(moveEvent)try{window.dispatchEvent(new Event(moveEvent))}catch{}},[moveEvent]);
  const saveDragOffset=P.useCallback(next=>{
   const clean={dx:Math.round(next.dx)||0,dy:Math.round(next.dy)||0};
   dragOffsetRef.current=clean;
   setDragOffset(clean);
   try{
-   if(clean.dx===0&&clean.dy===0)localStorage.removeItem('xensonar.quickrack.offset.v1');
-   else localStorage.setItem('xensonar.quickrack.offset.v1',JSON.stringify(clean));
+   if(clean.dx===0&&clean.dy===0)localStorage.removeItem(storageKey);
+   else localStorage.setItem(storageKey,JSON.stringify(clean));
   }catch{}
-  try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
- },[]);
+  emitMove();
+ },[storageKey,emitMove]);
  const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
   const vw=typeof window!=='undefined'?window.innerWidth:1280;
   const vh=typeof window!=='undefined'?window.innerHeight:800;
   if(!baseRect||!(baseRect.width>0))return {dx:Math.round(dx),dy:Math.round(dy)};
-  const minLeft=38-baseRect.left; // keep the left handle & diskette reachable inside the viewport
-  const maxLeft=vw-Math.min(baseRect.width,96)-baseRect.left;
+  const minLeft=handleSide==='right'?Math.min(8,96-baseRect.width)-baseRect.left:38-baseRect.left;
+  const maxLeft=handleSide==='right'?Math.max(minLeft,vw-baseRect.width-34-baseRect.left):vw-Math.min(baseRect.width,96)-baseRect.left;
   const minTop=8-baseRect.top;
-  const maxTop=vh-84-baseRect.top;
+  const maxTop=Math.max(minTop,vh-84-baseRect.top);
   return {
    dx:Math.round(Math.max(minLeft,Math.min(maxLeft,dx))),
    dy:Math.round(Math.max(minTop,Math.min(maxTop,dy)))
   };
- },[]);
- const onDragHandlePointerDown=P.useCallback(e=>{
-  if(e.button!==0)return;
+ },[handleSide]);
+ const getMeasureEl=P.useCallback(()=>{
+  const dockEl=dockRef.current;
+  if(!dockEl)return null;
+  return (measureSelector&&dockEl.querySelector(measureSelector))||dockEl;
+ },[dockRef,measureSelector]);
+ const onPointerDown=P.useCallback(e=>{
+  if((e.pointerType==='mouse'||e.pointerType===undefined)&&e.button!==0)return;
   e.preventDefault();
   e.stopPropagation();
-  const dockEl=dockRef.current;
-  const rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
+  const dockEl=dockRef.current,rackEl=getMeasureEl();
   if(!dockEl||!rackEl)return;
-  const rect=rackEl.getBoundingClientRect();
-  const cur=dragOffsetRef.current;
+  const rect=rackEl.getBoundingClientRect(),cur=dragOffsetRef.current;
   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
   const startX=e.clientX,startY=e.clientY,startDx=cur.dx,startDy=cur.dy;
   let liveDx=startDx,liveDy=startDy,moved=false;
@@ -653,13 +651,10 @@ function __QuickDock({params={},update=()=>{}}={}){
   setDragging(true);
   const onMove=ev=>{
    const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
-   if(next.dx!==liveDx||next.dy!==liveDy){
-    if(!moved)try{window.dispatchEvent(new Event('xensonar:quickrack-move'))}catch{}
-    moved=true;
-   }
+   if(next.dx!==liveDx||next.dy!==liveDy){if(!moved)emitMove();moved=true;}
    liveDx=next.dx;liveDy=next.dy;
-   dockEl.style.setProperty('--xen-quick-dx',liveDx+'px');
-   dockEl.style.setProperty('--xen-quick-dy',liveDy+'px');
+   dockEl.style.setProperty(cssDx,liveDx+'px');
+   dockEl.style.setProperty(cssDy,liveDy+'px');
    dockEl.classList.toggle('is-drag-moved',liveDx!==0||liveDy!==0);
   };
   const onEnd=()=>{
@@ -672,19 +667,98 @@ function __QuickDock({params={},update=()=>{}}={}){
   window.addEventListener('pointermove',onMove,true);
   window.addEventListener('pointerup',onEnd,true);
   window.addEventListener('pointercancel',onEnd,true);
- },[clampDragOffset,saveDragOffset]);
- const onDragHandleKeyDown=P.useCallback(e=>{
-  if(e.key==='Home'||e.key==='Escape'){e.preventDefault();saveDragOffset({dx:0,dy:0});return}
+ },[dockRef,getMeasureEl,clampDragOffset,saveDragOffset,cssDx,cssDy,emitMove]);
+ const onKeyDown=P.useCallback(e=>{
+  if(e.key==='Home'||e.key==='Escape'){e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0});return}
   const step=e.shiftKey?48:16;
   const map={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
   const delta=map[e.key];if(!delta)return;
-  e.preventDefault();
-  const dockEl=dockRef.current,rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
-  const cur=dragOffsetRef.current;
+  e.preventDefault();e.stopPropagation();
+  const rackEl=getMeasureEl(),cur=dragOffsetRef.current;
   const rect=rackEl?.getBoundingClientRect();
   const baseRect=rect?{left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height}:null;
   saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],baseRect));
- },[clampDragOffset,saveDragOffset]);
+ },[getMeasureEl,clampDragOffset,saveDragOffset]);
+ const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
+ P.useEffect(()=>{
+  if(!dragMoved||collapsed)return;
+  const reclamp=()=>{
+   const rackEl=getMeasureEl();if(!rackEl)return;
+   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
+   const rect=rackEl.getBoundingClientRect();
+   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
+   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
+   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
+  };
+  window.addEventListener('resize',reclamp);
+  return()=>window.removeEventListener('resize',reclamp);
+ },[dragMoved,collapsed,getMeasureEl,clampDragOffset,saveDragOffset]);
+ const reset=P.useCallback(e=>{if(e){e.preventDefault();e.stopPropagation();}saveDragOffset({dx:0,dy:0})},[saveDragOffset]);
+ return {dragOffset,dragging,dragMoved,saveDragOffset,onPointerDown,onKeyDown,reset};
+}
+function __xenWoodDragHandle({className,svgClassName,gradPrefix,mirrored=false,name,dock}){
+ const mId=gradPrefix+'Metal',wId=gradPrefix+'Wood',bId=gradPrefix+'Brass';
+ const shapes=[
+  u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:`url(#${mId})`,stroke:'#3a7d8c',strokeWidth:1}),
+  u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:`url(#${mId})`,stroke:'#3a7d8c',strokeWidth:1}),
+  u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+  u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
+  u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:`url(#${mId})`,stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
+  u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
+  u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:`url(#${bId})`,stroke:'#3a220c',strokeWidth:.65}),
+  u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:`url(#${bId})`,stroke:'#3a220c',strokeWidth:.65}),
+  u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:`url(#${wId})`,stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
+  u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
+  u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
+ ];
+ return u.jsx('button',{
+  type:'button',
+  className:className+(dock.dragging?' is-dragging':'')+(dock.dragMoved?' is-moved':''),
+  'aria-label':`Move ${name} (drag to reposition, double-click to reset)`,
+  title:dock.dragMoved?`Drag to move ${name} · Double-click to reset to start position`:`Drag to move ${name} anywhere · Double-click to reset`,
+  onPointerDown:dock.onPointerDown,
+  onDoubleClick:dock.reset,
+  onKeyDown:dock.onKeyDown,
+  children:u.jsxs('svg',{className:svgClassName,viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
+   u.jsxs('defs',{children:[
+    u.jsxs('linearGradient',{id:mId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
+     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
+    ]}),
+    u.jsxs('linearGradient',{id:wId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
+     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
+     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
+    ]}),
+    u.jsxs('linearGradient',{id:bId,x1:'0',y1:'0',x2:'1',y2:'0',children:[
+     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
+     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
+     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
+    ]})
+   ]}),
+   u.jsxs('g',{transform:mirrored?'translate(28 0) scale(-1 1)':undefined,children:shapes})
+  ]})
+ });
+}
+function __QuickDock({params={},update=()=>{}}={}){
+ const displayMode=P.useSyncExternalStore(__XenQuickDisplay.subscribe,__XenQuickDisplay.snapshot,__XenQuickDisplay.snapshot);
+ const recStatus=P.useSyncExternalStore(__XenLoopRec.subscribe,__XenLoopRec.snapshot,__XenLoopRec.snapshot);
+ const layerIds=P.useSyncExternalStore(__XenMaterialLayers.subscribe,__XenMaterialLayers.snapshot,__XenMaterialLayers.snapshot);
+ const primaryOff=P.useSyncExternalStore(__XenMaterialPrimarySwitch.subscribe,__XenMaterialPrimarySwitch.snapshot,__XenMaterialPrimarySwitch.snapshot);
+ const s=P.useSyncExternalStore(__XenQuick.subscribe,__XenQuick.snapshot,__XenQuick.snapshot),[remove,setRemove]=P.useState(null),[editor,setEditor]=P.useState(null),[message,setMessage]=P.useState(''),[saveOpen,setSaveOpen]=P.useState(false);
+ const metaState=P.useSyncExternalStore(__XenMetaSessions.subscribe,__XenMetaSessions.snapshot,__XenMetaSessions.snapshot);
+ const [collapsed,setCollapsed]=P.useState(()=>{try{return localStorage.getItem('xensonar.quickrack.collapsed.v1')==='1'}catch{return false}});
+ const dockRef=P.useRef(null);
+ const dockDrag=__xenUseDraggableDock({
+  dockRef,measureSelector:'.xen-quick-collection.is-right-docked',
+  storageKey:'xensonar.quickrack.offset.v1',cssDx:'--xen-quick-dx',cssDy:'--xen-quick-dy',
+  handleSide:'left',collapsed,moveEvent:'xensonar:quickrack-move'
+ });
+ const {dragOffset,dragging,dragMoved}=dockDrag;
  const toggleCollapsed=()=>{const value=!collapsed;
   try{localStorage.setItem('xensonar.quickrack.collapsed.v1',value?'1':'0')}catch{}
   if(value){setSaveOpen(false);setRemove(null);setMessage('')}
@@ -753,68 +827,9 @@ function __QuickDock({params={},update=()=>{}}={}){
   if(quickCollection)observer?.observe(quickCollection);
   return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',queue);window.removeEventListener('scroll',queue);document.documentElement.style.removeProperty('--xen-quick-marker-top')};
  },[universalRows,needed,collapsed]);
- const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
- P.useEffect(()=>{
-  if(!dragMoved||collapsed)return;
-  const reclamp=()=>{
-   const dockEl=dockRef.current,rackEl=dockEl?.querySelector('.xen-quick-collection.is-right-docked')||dockEl;
-   if(!rackEl)return;
-   const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
-   const rect=rackEl.getBoundingClientRect();
-   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
-   if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
-  };
-  window.addEventListener('resize',reclamp);
-  return()=>window.removeEventListener('resize',reclamp);
- },[dragMoved,collapsed,clampDragOffset,saveDragOffset]);
- const dragHandle=u.jsx('button',{
-  type:'button',
-  className:'xen-quick-drag-handle'+(dragging?' is-dragging':'')+(dragMoved?' is-moved':''),
-  'aria-label':'Move Quickrack (drag to reposition, double-click to reset)',
-  title:dragMoved?'Drag to move Quickrack · Double-click to reset to start position':'Drag to move Quickrack anywhere · Double-click to reset',
-  onPointerDown:onDragHandlePointerDown,
-  onDoubleClick:e=>{e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0})},
-  onKeyDown:onDragHandleKeyDown,
-  children:u.jsxs('svg',{className:'xen-quick-drag-handle-svg',viewBox:'0 0 28 56',width:28,height:56,'aria-hidden':true,focusable:'false',children:[
-   u.jsxs('defs',{children:[
-    u.jsxs('linearGradient',{id:'xenQhMetal',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#205666'}),
-     u.jsx('stop',{offset:'48%',stopColor:'#103340'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#071b24'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenQhWood',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#d4844a'}),
-     u.jsx('stop',{offset:'26%',stopColor:'#9e4422'}),
-     u.jsx('stop',{offset:'68%',stopColor:'#5c1f10'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#2b0b06'})
-    ]}),
-    u.jsxs('linearGradient',{id:'xenQhBrass',x1:'0',y1:'0',x2:'1',y2:'0',children:[
-     u.jsx('stop',{offset:'0%',stopColor:'#f2cf94'}),
-     u.jsx('stop',{offset:'50%',stopColor:'#b68242'}),
-     u.jsx('stop',{offset:'100%',stopColor:'#613e18'})
-    ]})
-   ]}),
-   /* Symmetrical top & bottom mounting lugs flush with Quickrack's left wall */
-   u.jsx('path',{d:'M23.5 4.5 H28 V14.5 H23.5 Q22 14.5 22 13 V6 Q22 4.5 23.5 4.5 Z',fill:'url(#xenQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-   u.jsx('path',{d:'M23.5 41.5 H28 V51.5 H23.5 Q22 51.5 22 50 V43 Q22 41.5 23.5 41.5 Z',fill:'url(#xenQhMetal)',stroke:'#3a7d8c',strokeWidth:1}),
-   u.jsx('circle',{cx:25.2,cy:9.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-   u.jsx('circle',{cx:25.2,cy:46.5,r:1.25,fill:'#8cd8e6',fillOpacity:.68}),
-   /* Symmetrical D-shaped pot/cup bail with true open finger-hole in the centre */
-   u.jsx('path',{d:'M23 6.5 H11 C6.8 6.5 5 9.2 5 13.5 V42.5 C5 46.8 6.8 49.5 11 49.5 H23 V43.8 H13.5 C11.4 43.8 10.6 42.6 10.6 40.5 V15.5 C10.6 13.4 11.4 12.2 13.5 12.2 H23 Z',fill:'url(#xenQhMetal)',stroke:'#468f9e',strokeWidth:1.1,strokeLinejoin:'round'}),
-   /* Inner specular rim on top & bottom shoulders (mirror-symmetrical around y=28) */
-   u.jsx('path',{d:'M22 8.1 H11.5 C8.5 8.1 7 9.8 7 12.8',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M22 47.9 H11.5 C8.5 47.9 7 46.2 7 43.2',fill:'none',stroke:'#9be8f4',strokeOpacity:.36,strokeWidth:.8,strokeLinecap:'round'}),
-   /* Symmetrical brass ferrules framing the wooden grip sleeve */
-   u.jsx('rect',{x:3.3,y:13.8,width:9.2,height:2.7,rx:1.2,fill:'url(#xenQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-   u.jsx('rect',{x:3.3,y:39.5,width:9.2,height:2.7,rx:1.2,fill:'url(#xenQhBrass)',stroke:'#3a220c',strokeWidth:.65}),
-   /* Symmetrical curved wooden grip cladding in the middle (y=16..40, centred at y=28) */
-   u.jsx('rect',{x:2.6,y:16.1,width:10.6,height:23.8,rx:3.4,fill:'url(#xenQhWood)',stroke:'#d89a64',strokeOpacity:.62,strokeWidth:.85}),
-   /* Subtle symmetrical wood grain & highlight */
-   u.jsx('line',{x1:4.8,y1:18.5,x2:4.8,y2:37.5,stroke:'#ffd8b0',strokeOpacity:.42,strokeWidth:.9,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M7.5 18 C8.5 23 8.5 33 7.5 38',fill:'none',stroke:'#2b0904',strokeOpacity:.55,strokeWidth:.9,strokeLinecap:'round'}),
-   u.jsx('path',{d:'M10.1 18.5 C9.3 23.5 9.3 32.5 10.1 37.5',fill:'none',stroke:'#220603',strokeOpacity:.48,strokeWidth:.8,strokeLinecap:'round'})
-  ]})
+ const dragHandle=__xenWoodDragHandle({
+  className:'xen-quick-drag-handle',svgClassName:'xen-quick-drag-handle-svg',
+  gradPrefix:'xenQh',mirrored:false,name:'Quickrack',dock:dockDrag
  });
  const allColumnsFilled=Object.values(columns).every(entries=>entries.length>0);
  const collection=u.jsxs('div',{className:'xen-quick-collection is-right-docked'+(collapsed?' is-collapsed':''),
