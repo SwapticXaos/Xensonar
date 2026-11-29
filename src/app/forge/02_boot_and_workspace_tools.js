@@ -31,7 +31,7 @@ function fs(e){return!!e&&(l7(e.trackId)||e.noteClass==="material-base"||e.noteC
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function am(e){return hc(e)?.periodFamily==="tritave"?"tritave":"octave"}function DEe(e){return e==="tritave"?3:2}function m7(e){const t=Math.max(1,Math.round(e)),n=-Math.floor(t/2);return Array.from({length:t},(r,a)=>n+a)}function NL(e){return i7("step-",e)}function OL(e){return i7("line-",e)}function Li(e){return s7(e)}function Mu(e){return PEe(e)}function WS(e,t){const n=Math.max(30,Math.min(1200,Number.isFinite(t)?t:220));return e.map((r,a)=>({id:`step-${a}`,label:r.label,ratio:r.hz/n,cents:r.cents,offsetCents:r.offsetCents,muted:r.muted}))}function Su(e){return e.hz*Math.pow(2,(e.offsetCents??0)/1200)}function p7(e){return[...e].sort((t,n)=>Su(n)-Su(t)).map((t,n)=>({...t,id:`line-${n}`}))}function wa(e,t){const n=OL(t.lineId),r=Number.isFinite(t.channelIndex)?t.channelIndex:NL(t.stepId),a=n>=0?n:r>=0?r:0,o=Math.max(0,Math.min(e.pitchLines.length||e.pitchSteps.length,e.pitchSteps.length)-1);return Math.max(0,Math.min(o,a))}function cn(e,t){const n=Li(e),r=Number.isFinite(t.startUnit)?Number(t.startUnit):null,a=Number.isFinite(t.startStep)?Number(t.startStep):null,o=Number.isFinite(t.startBeat)?Number(t.startBeat)*n:null,i=r??a??o??0;return Math.max(0,Math.min(Mu(e),i))}function yr(e,t){const min=t.carrierGeometryVersion===1?1e-6:.125,n=Li(e),r=Number.isFinite(t.durationUnits)?Number(t.durationUnits):null,a=Number.isFinite(t.lengthSteps)?Number(t.lengthSteps):null,o=Number.isFinite(t.startBeat)&&Number.isFinite(t.endBeat)?Math.max(min,(Number(t.endBeat)-Number(t.startBeat))*n):null,i=r??a??o??1;return Math.max(min,Math.min(Mu(e),i))}function rR(e){return Math.max(0,Number.isFinite(e.fadeInUnits)?e.fadeInUnits:e.fadeInSteps??0)}function aR(e){return Math.max(0,Number.isFinite(e.fadeOutUnits)?e.fadeOutUnits:e.fadeOutSteps??0)}function _L(e,t){if(!t)return;const n=typeof t.instrumentPresetOverride=="string"&&t.instrumentPresetOverride.trim()?t.instrumentPresetOverride:null;return n||e.tracks.find(r=>r.id===t.trackId)?.instrumentPreset}function oR(e,t){const n=_L(e,t);return typeof n!="string"||!n.startsWith("sample:")?null:n.slice(7)||null}const NEe=["synth-live","synth-frozen-sample","material-import","sample-block"];function h7(e){return typeof e=="string"&&NEe.includes(e)?e:null}const OEe=0;function om(e){return OEe}function f7(e,t){const n=h7(t?.renderSourceKind);if(n)return n;if(fs(t))return"material-import";const r=_L(e,t);return typeof r=="string"&&r.startsWith("sample:")?"sample-block":"synth-live"}function ll(e,t=4,n=4){return IEe(e,t,n)}function qS(e){return EEe(e)}function QS(e,t){const n=wa(e,t),r=cn(e,t),a=yr(e,t),o=rR(t),i=aR(t),s=Li(e),l=r/s,c=(r+a)/s;return{...t,channelIndex:n,octaveOffset:om(),lineId:e.pitchLines[n]?.id??`line-${n}`,stepId:e.pitchSteps[n]?.id??`step-${n}`,startUnit:r,startStep:Math.round(r),durationUnits:a,lengthSteps:Math.max(1,Math.round(a)),startBeat:l,endBeat:c,fadeInUnits:o,fadeInSteps:Math.round(o),fadeOutUnits:i,fadeOutSteps:Math.round(i),renderSourceKind:h7(t.renderSourceKind),localField:t.localField?ai(t.localField):null}}function pr(e,t){const n=QS(e,t);return Object.assign(t,n),t}function g7(e,t,n){if(t.length===0)return[];const r=t.length-1,a=WS(t,t[0]?.hz??220),o={pitchLines:t,pitchSteps:a,stepsPerBar:n?.stepsPerBar??16,beatsPerBar:n?.beatsPerBar??4,bars:n?.bars??4};return e.map(i=>{const s=OL(i.lineId),l=Number.isFinite(i.channelIndex)?i.channelIndex:NL(i.stepId),c=Math.max(0,Math.min(r,s>=0?s:l>=0?l:0));return QS(o,{...i,channelIndex:c,lineId:t[c]?.id??`line-${c}`})})}function aS(e,t){return FEe(e,t)}function Ra(e){return Math.max(1,e.pitchLines?.length||e.pitchSteps.length)}function b7(e){return e.label.replace(/\s*\([^)]*Hz\)\s*$/i,"").trim()}function y7(e,t){if(t.kind!=="bar")return!1;const n=Math.max(1,e.beatsPerBar||4),r=Math.max(1,e.bars)*n;return t.beat>.001&&t.beat<r-.001}function eh(e,t){return t.kind==="guide"||y7(e,t)}function S7(e,t){return t.muted!==!0&&eh(e,t)}function ni(e){return e.timeGuideMarkers?.length?e.timeGuideMarkers:ll(e.bars,e.beatsPerBar||4,qS(e))}const il={drumPattern:"broken_lilt",drumKit:"dusty_tape",bassPattern:"forge_fractured",barsInterpretation:4,showGrid:!0,drumLaneKitOverrides:{...Ky},drumLaneSettings:tm(Z0)},wM={kick:"Kick",snare:"Snare",hatClosed:"Hat C",hatOpen:"Hat O",clap:"Clap",perc:"Perc"},RM={kick:"#38bdf8",snare:"#f472b6",hatClosed:"#f59e0b",hatOpen:"#fbbf24",clap:"#c084fc",perc:"#34d399"};function iR(e,t,n){return{useCustom:n,presetSource:e,bars:t.bars,segmentsPerBar:t.segmentsPerBar,segmentMarkers:[...t.segmentMarkers],stepCount:t.stepCount,laneOrder:[...t.laneOrder],laneSteps:Object.fromEntries(t.laneOrder.map(r=>[r,[...t.laneSteps[r]??[]]])),stepPrograms:{}}}function zL(e=il.barsInterpretation,t=16,n){const r=No(t),a=kL(il.drumPattern,e,r,n??_S(r));return iR(il.drumPattern,a,!1)}function jL(e){return{...il,...e??{},drumLaneKitOverrides:bc(e?.drumLaneKitOverrides),drumLaneSettings:yg(e?.drumLaneSettings)}}function v7(e){const t=jL(e);return{...t,drumLaneKitOverrides:{...t.drumLaneKitOverrides},drumLaneSettings:tm(t.drumLaneSettings)}}function im(e){const t=Math.max(1,e.bars||1),n=No(e.segmentsPerBar||Math.round((e.stepCount||16)/t)||16);return{useCustom:e.useCustom,presetSource:e.presetSource,bars:t,segmentsPerBar:n,segmentMarkers:sl(e.segmentMarkers,n),stepCount:Math.max(n,Math.round(e.stepCount||t*n)),laneOrder:[...e.laneOrder],laneSteps:Object.fromEntries(e.laneOrder.map(r=>[r,[...e.laneSteps[r]??[]]])),stepPrograms:efe(e.stepPrograms),sampleSlots:__f52NormalizeSampleSlots(e.sampleSlots)}}function wg(e,t,n=e.segmentsPerBar,r=e.segmentMarkers){const a=Math.max(1,Math.round(t||1)),o=No(n||16),i=a*o,s=im(e);return s.bars=a,s.segmentsPerBar=o,s.segmentMarkers=sl(r,o),s.stepCount=i,s.laneOrder.forEach(l=>{const c=s.laneSteps[l]??[];s.laneSteps[l]=Array.from({length:i},(d,p)=>c[p]??0)}),s.stepPrograms=tfe(s.stepPrograms,{laneOrder:s.laneOrder,stepCount:i}),s}function A7(e){return e<=0?.62:e<.8?.86:e<.97?1:0}function GL(e){return e.laneOrder.reduce((t,n)=>t+(e.laneSteps[n]??[]).filter(r=>r>0).length,0)}const HL=96;function CM(e){return`${b7(e)} (${Su(e).toFixed(1)}Hz)`}function th(e){const t=sR(e.tuning,e.baseHz),n=new Map((e.pitchLines??[]).map((s,l)=>[l,s.offsetCents])),r=t.map((s,l)=>({...s,offsetCents:n.get(l)??0})),a=WS(r,e.baseHz),o=g7(e.notes,r,e),i=o.some(s=>s.id===e.selectedNoteId)?e.selectedNoteId:o[0]?.id??null;return{nextPitchLines:r,nextPitchSteps:a,nextNotes:o,validSelectedNoteId:i}}function VL(e,t,n){const r=e.pitchLines?.length?e.pitchLines:(e.pitchSteps??[]).map((x,A)=>({id:`line-${A}`,label:x.label,hz:220*Math.max(.1,x.ratio||1),ratio:x.ratio,cents:x.cents,offsetCents:x.offsetCents,muted:x.muted,presetIndex:A})),a=n+18,o=Math.max(a+40,t-18),i=Math.max(40,o-a);if(!r.length)return{bodyTop:a,bodyBottom:o,lineYs:[],nearestLineIndex:x=>-1,bandTop:x=>a,bandBottom:x=>o};const s=r.map(x=>Math.max(1,Su(x))),l=Math.log2(Math.min(...s)),c=Math.log2(Math.max(...s)),d=Math.max(1e-6,c-l),f=1/Math.max(1,Math.min(12,e.zoomY??1)),b=Math.max(0,1-f),g=Math.max(0,Math.min(b,(e.scrollY??0)*b)),y=s.map(x=>{const M=((Math.log2(x)-l)/d-g)/Math.max(1e-6,f);return o-M*i});return{bodyTop:a,bodyBottom:o,lineYs:y,nearestLineIndex:x=>{let A=0,M=1/0;for(let v=0;v<y.length;v+=1){const w=Math.abs(y[v]-x);w<M&&(A=v,M=w)}return A},bandTop:x=>{const A=Math.max(0,Math.min(y.length-1,x)),M=y[A],v=A>0?y[A-1]:a;return A>0?(v+M)*.5:a},bandBottom:x=>{const A=Math.max(0,Math.min(y.length-1,x)),M=y[A],v=A<y.length-1?y[A+1]:o;return A<y.length-1?(M+v)*.5:o}}}function WL(e,t){const n=e.lineYs[t]??e.bodyTop,r=t>0?(e.lineYs[t-1]+n)*.5:e.bodyTop,a=t<e.lineYs.length-1?(n+e.lineYs[t+1])*.5:e.bodyBottom,o=Math.max(9,a-r),i=Math.max(6,Math.min(14,o*.42)),s=Math.max(4,Math.min(10,o*.42));return{lineY:n,top:r,bottom:a,noteH:i,hitPadY:s,y:n-i*.5}}function og(e,t,n,r){const a=wa(e,t),o=cn(e,t),i=o+yr(e,t),s=r.gutterW+(Math.max(o,r.scrollStart)-r.scrollStart)*r.cellW,l=Math.min(i,r.scrollStart+r.visibleSteps)-Math.max(o,r.scrollStart),c=Math.max(6,l*r.cellW),d=WL(n,a),p=c>=12?Math.min(12,Math.max(6,c*.18)):0;return{lineIndex:a,x:s,w:c,y:d.y,noteH:d.noteH,hitPadY:d.hitPadY,lineRect:d,handleW:p}}function sR(e,t){const n=Math.max(30,Math.min(1200,Number.isFinite(t)?t:220)),r=am(e),a=AF(e),o=1200*Math.log2(a),i=(()=>{if(e==="ji")return RW.map((y,x)=>({label:y.label,ratio:y.ratio,cents:y.cents,presetIndex:x}));const b=hc(e),g=Kp(e),__sr=b?.stepRatios;return e==="bp"?zSe.map((y,x)=>({label:`BP ${x+1}`,ratio:y,cents:1200*Math.log2(y),presetIndex:x})):g.map((y,x)=>({label:e==="gamelan"?`Pelog ${x+1}`:e==="maqam"?`Rast ${x+1}`:__sr?(x===0?"Root":(__sr[(Math.round(y*10)/10).toFixed(1)]??`${Math.round(y)}c`)):`${b?.label??e} ${x+1}`,ratio:Math.pow(2,y/1200),cents:y,presetIndex:x}))})(),s=HL,l=Math.max(1,i.length),c=Math.max(2,Math.min(5,Math.floor(s/l)||1)),d=m7(c),p=r==="tritave"?"T":"O",f=d.flatMap(b=>i.map((g,y)=>{const x=Math.pow(a,b),A=n*g.ratio*x;return{id:`line-${b}-${y}`,label:`${g.label} · ${p}${b}`,hz:A,ratio:g.ratio*x,cents:g.cents+b*o,offsetCents:0,muted:!1,presetIndex:g.presetIndex+d.indexOf(b)*l}}));return p7(f)}function qL(e){return Math.max(0,Math.min(1,e))}const cE={jazz:{id:"jazz",label:"Pulsbogen",tuning:"12edo",baseHz:220,rootLabel:"A",repetitionModel:"octave",instrumentPresets:{bass:"drone:dark_sub",companion:"wave:reed_sigh",aux:"particle:chime",texture:"drone:fjord_tape"},defaultTrackPatterns:{bass:"patternA",companion:"patternB",aux:"patternC",texture:"patternA"}},classical:{id:"classical",label:"Ji Halo",tuning:"ji",baseHz:196,rootLabel:"G",repetitionModel:"octave",instrumentPresets:{bass:"drone:cello",companion:"resident:resonance_pipe",aux:"particle:kalimba",texture:"drone:vocal_choir"},defaultTrackPatterns:{bass:"patternA",companion:"patternC",aux:"patternB",texture:"patternA"}},oriental:{id:"oriental",label:"Orient",tuning:"maqam",baseHz:293.66,rootLabel:"D",repetitionModel:"octave",instrumentPresets:{bass:"subPulse",companion:"airPluck",aux:"metalBloom",texture:"bowGlass"},defaultTrackPatterns:{bass:"patternA",companion:"patternC",aux:"patternB",texture:"patternA"}}};function x7(e){return cE[e??"jazz"]??cE.jazz}function Lp(e,t=0){return e==="bass"?"Instrument 1":e==="companion"?"Instrument 2":e==="aux"?"Instrument 3":e==="texture"?"Instrument 4":`Instrument ${t+1}`}const Vp=[{id:"bass",label:Lp("bass",0),color:"#38bdf8",volume:.9,instrumentRole:"bass",instrumentPreset:"subPulse",patternPresetId:"patternA",pan:0,enabled:!0},{id:"companion",label:Lp("companion",1),color:"#c084fc",volume:.72,instrumentRole:"companion",instrumentPreset:"reedTone",patternPresetId:"patternB",pan:0,enabled:!0},{id:"aux",label:Lp("aux",2),color:"#f59e0b",volume:.65,instrumentRole:"aux",instrumentPreset:"airPluck",patternPresetId:"patternC",pan:0,enabled:!0},{id:"texture",label:Lp("texture",3),color:"#34d399",volume:.62,instrumentRole:"texture",instrumentPreset:"glassPad",patternPresetId:"patternB",pan:0,enabled:!0}];// Four initial instruments, expandable to eight; imported material lanes do not consume slots.
+function am(e){return hc(e)?.periodFamily==="tritave"?"tritave":"octave"}function DEe(e){return e==="tritave"?3:2}function m7(e){const t=Math.max(1,Math.round(e)),n=-Math.floor(t/2);return Array.from({length:t},(r,a)=>n+a)}function NL(e){return i7("step-",e)}function OL(e){return i7("line-",e)}function Li(e){return s7(e)}function Mu(e){return PEe(e)}function WS(e,t){const n=Math.max(30,Math.min(1200,Number.isFinite(t)?t:220));return e.map((r,a)=>({id:`step-${a}`,label:r.label,ratio:r.hz/n,cents:r.cents,offsetCents:r.offsetCents,muted:r.muted}))}function Su(e){return e.hz*Math.pow(2,(e.offsetCents??0)/1200)}function p7(e){return[...e].sort((t,n)=>Su(n)-Su(t)).map((t,n)=>({...t,id:`line-${n}`}))}function wa(e,t){const n=OL(t.lineId),r=Number.isFinite(t.channelIndex)?t.channelIndex:NL(t.stepId),a=n>=0?n:r>=0?r:0,o=Math.max(0,Math.min(e.pitchLines.length||e.pitchSteps.length,e.pitchSteps.length)-1);return Math.max(0,Math.min(o,a))}function cn(e,t){const n=Li(e),r=Number.isFinite(t.startUnit)?Number(t.startUnit):null,a=Number.isFinite(t.startStep)?Number(t.startStep):null,o=Number.isFinite(t.startBeat)?Number(t.startBeat)*n:null,i=r??a??o??0;return Math.max(0,Math.min(Mu(e),i))}function yr(e,t){const min=t.carrierGeometryVersion===1?1e-6:.125,n=Li(e),r=Number.isFinite(t.durationUnits)?Number(t.durationUnits):null,a=Number.isFinite(t.lengthSteps)?Number(t.lengthSteps):null,o=Number.isFinite(t.startBeat)&&Number.isFinite(t.endBeat)?Math.max(min,(Number(t.endBeat)-Number(t.startBeat))*n):null,i=r??a??o??1;return Math.max(min,Math.min(Mu(e),i))}function rR(e){return Math.max(0,Number.isFinite(e.fadeInUnits)?e.fadeInUnits:e.fadeInSteps??0)}function aR(e){return Math.max(0,Number.isFinite(e.fadeOutUnits)?e.fadeOutUnits:e.fadeOutSteps??0)}function _L(e,t){if(!t)return;const n=typeof t.instrumentPresetOverride=="string"&&t.instrumentPresetOverride.trim()?t.instrumentPresetOverride:null;return n||e.tracks.find(r=>r.id===t.trackId)?.instrumentPreset}function oR(e,t){const n=_L(e,t);return typeof n!="string"||!n.startsWith("sample:")?null:n.slice(7)||null}const NEe=["synth-live","synth-frozen-sample","material-import","sample-block"];function h7(e){return typeof e=="string"&&NEe.includes(e)?e:null}const OEe=0;function om(e){return OEe}function f7(e,t){const n=h7(t?.renderSourceKind);if(n)return n;if(fs(t))return"material-import";const r=_L(e,t);return typeof r=="string"&&r.startsWith("sample:")?"sample-block":"synth-live"}function ll(e,t=4,n=4){return IEe(e,t,n)}function qS(e){return EEe(e)}function QS(e,t){const n=wa(e,t),r=cn(e,t),a=yr(e,t),o=rR(t),i=aR(t),s=Li(e),l=r/s,c=(r+a)/s;return{...t,channelIndex:n,octaveOffset:om(),lineId:e.pitchLines[n]?.id??`line-${n}`,stepId:e.pitchSteps[n]?.id??`step-${n}`,startUnit:r,startStep:Math.round(r),durationUnits:a,lengthSteps:Math.max(1,Math.round(a)),startBeat:l,endBeat:c,fadeInUnits:o,fadeInSteps:Math.round(o),fadeOutUnits:i,fadeOutSteps:Math.round(i),renderSourceKind:h7(t.renderSourceKind),localField:t.localField?ai(t.localField):null}}function pr(e,t){const n=QS(e,t);return Object.assign(t,n),t}function g7(e,t,n){if(t.length===0)return[];const r=t.length-1,a=WS(t,t[0]?.hz??220),o={pitchLines:t,pitchSteps:a,stepsPerBar:n?.stepsPerBar??16,beatsPerBar:n?.beatsPerBar??4,bars:n?.bars??4};return e.map(i=>{const s=OL(i.lineId),l=Number.isFinite(i.channelIndex)?i.channelIndex:NL(i.stepId),c=Math.max(0,Math.min(r,s>=0?s:l>=0?l:0));return QS(o,{...i,channelIndex:c,lineId:t[c]?.id??`line-${c}`})})}function aS(e,t){return FEe(e,t)}function Ra(e){return Math.max(1,e.pitchLines?.length||e.pitchSteps.length)}function b7(e){return e.label.replace(/\s*\([^)]*Hz\)\s*$/i,"").trim()}function y7(e,t){if(t.kind!=="bar")return!1;const n=Math.max(1,e.beatsPerBar||4),r=Math.max(1,e.bars)*n;return t.beat>.001&&t.beat<r-.001}function eh(e,t){return t.kind==="guide"||y7(e,t)}function S7(e,t){return t.muted!==!0&&eh(e,t)}function ni(e){return e.timeGuideMarkers?.length?e.timeGuideMarkers:ll(e.bars,e.beatsPerBar||4,qS(e))}const il={drumPattern:"broken_lilt",drumKit:"dusty_tape",bassPattern:"forge_fractured",barsInterpretation:4,showGrid:!0,drumLaneKitOverrides:{...Ky},drumLaneSettings:tm(Z0)},wM={kick:"Kick",snare:"Snare",hatClosed:"Hat C",hatOpen:"Hat O",clap:"Clap",perc:"Perc"},RM={kick:"#38bdf8",snare:"#f472b6",hatClosed:"#f59e0b",hatOpen:"#fbbf24",clap:"#c084fc",perc:"#34d399"};function iR(e,t,n){return{useCustom:n,presetSource:e,bars:t.bars,segmentsPerBar:t.segmentsPerBar,segmentMarkers:[...t.segmentMarkers],stepCount:t.stepCount,laneOrder:[...t.laneOrder],laneSteps:Object.fromEntries(t.laneOrder.map(r=>[r,[...t.laneSteps[r]??[]]])),stepPrograms:{}}}function zL(e=il.barsInterpretation,t=16,n){const r=No(t),a=kL(il.drumPattern,e,r,n??_S(r));return iR(il.drumPattern,a,!1)}function jL(e){return{...il,...e??{},drumLaneKitOverrides:bc(e?.drumLaneKitOverrides),drumLaneSettings:yg(e?.drumLaneSettings)}}function v7(e){const t=jL(e);return{...t,drumLaneKitOverrides:{...t.drumLaneKitOverrides},drumLaneSettings:tm(t.drumLaneSettings)}}function im(e){const t=Math.max(1,e.bars||1),n=No(e.segmentsPerBar||Math.round((e.stepCount||16)/t)||16);return{useCustom:e.useCustom,presetSource:e.presetSource,bars:t,segmentsPerBar:n,segmentMarkers:sl(e.segmentMarkers,n),stepCount:Math.max(n,Math.round(e.stepCount||t*n)),laneOrder:[...e.laneOrder],laneSteps:Object.fromEntries(e.laneOrder.map(r=>[r,[...e.laneSteps[r]??[]]])),stepPrograms:efe(e.stepPrograms),sampleSlots:__f52NormalizeSampleSlots(e.sampleSlots)}}function wg(e,t,n=e.segmentsPerBar,r=e.segmentMarkers){const a=Math.max(1,Math.round(t||1)),o=No(n||16),i=a*o,s=im(e);return s.bars=a,s.segmentsPerBar=o,s.segmentMarkers=sl(r,o),s.stepCount=i,s.laneOrder.forEach(l=>{const c=s.laneSteps[l]??[];s.laneSteps[l]=Array.from({length:i},(d,p)=>c[p]??0)}),s.stepPrograms=tfe(s.stepPrograms,{laneOrder:s.laneOrder,stepCount:i}),s}function A7(e){return e<=0?.62:e<.8?.86:e<.97?1:0}function GL(e){return e.laneOrder.reduce((t,n)=>t+(e.laneSteps[n]??[]).filter(r=>r>0).length,0)}const HL=96;function CM(e){return`${b7(e)} (${Su(e).toFixed(1)}Hz)`}function th(e){const t=sR(e.tuning,e.baseHz),n=new Map((e.pitchLines??[]).map((s,l)=>[l,s.offsetCents])),r=t.map((s,l)=>({...s,offsetCents:n.get(l)??0})),a=WS(r,e.baseHz),o=g7(e.notes,r,e),i=o.some(s=>s.id===e.selectedNoteId)?e.selectedNoteId:o[0]?.id??null;return{nextPitchLines:r,nextPitchSteps:a,nextNotes:o,validSelectedNoteId:i}}function VL(e,t,n){const r=e.pitchLines?.length?e.pitchLines:(e.pitchSteps??[]).map((x,A)=>({id:`line-${A}`,label:x.label,hz:220*Math.max(.1,x.ratio||1),ratio:x.ratio,cents:x.cents,offsetCents:x.offsetCents,muted:x.muted,presetIndex:A})),a=n+18,o=Math.max(a+40,t-18),i=Math.max(40,o-a);if(!r.length)return{bodyTop:a,bodyBottom:o,lineYs:[],nearestLineIndex:x=>-1,bandTop:x=>a,bandBottom:x=>o};const s=r.map(x=>Math.max(1,Su(x))),l=Math.log2(Math.min(...s)),c=Math.log2(Math.max(...s)),d=Math.max(1e-6,c-l),f=1/Math.max(1,Math.min(12,e.zoomY??1)),b=Math.max(0,1-f),g=Math.max(0,Math.min(b,(e.scrollY??0)*b)),y=s.map(x=>{const M=((Math.log2(x)-l)/d-g)/Math.max(1e-6,f);return o-M*i});return{bodyTop:a,bodyBottom:o,lineYs:y,nearestLineIndex:x=>{let A=0,M=1/0;for(let v=0;v<y.length;v+=1){const w=Math.abs(y[v]-x);w<M&&(A=v,M=w)}return A},bandTop:x=>{const A=Math.max(0,Math.min(y.length-1,x)),M=y[A],v=A>0?y[A-1]:a;return A>0?(v+M)*.5:a},bandBottom:x=>{const A=Math.max(0,Math.min(y.length-1,x)),M=y[A],v=A<y.length-1?y[A+1]:o;return A<y.length-1?(M+v)*.5:o}}}function WL(e,t){const n=e.lineYs[t]??e.bodyTop,r=t>0?(e.lineYs[t-1]+n)*.5:e.bodyTop,a=t<e.lineYs.length-1?(n+e.lineYs[t+1])*.5:e.bodyBottom,o=Math.max(9,a-r),i=Math.max(6,Math.min(14,o*.42)),s=Math.max(4,Math.min(10,o*.42));return{lineY:n,top:r,bottom:a,noteH:i,hitPadY:s,y:n-i*.5}}function og(e,t,n,r){const a=wa(e,t),o=cn(e,t),i=o+yr(e,t),s=r.gutterW+(Math.max(o,r.scrollStart)-r.scrollStart)*r.cellW,l=Math.min(i,r.scrollStart+r.visibleSteps)-Math.max(o,r.scrollStart),c=Math.max(6,l*r.cellW),d=WL(n,a),p=c>=12?Math.min(12,Math.max(6,c*.18)):0;return{lineIndex:a,x:s,w:c,y:d.y,noteH:d.noteH,hitPadY:d.hitPadY,lineRect:d,handleW:p}}function sR(e,t){const n=Math.max(30,Math.min(1200,Number.isFinite(t)?t:220)),r=am(e),a=AF(e),o=1200*Math.log2(a),i=(()=>{if(e==="ji")return RW.map((y,x)=>({label:y.label,ratio:y.ratio,cents:y.cents,presetIndex:x}));const b=hc(e),g=Kp(e),__sr=b?.stepRatios;return e==="bp"?zSe.map((y,x)=>({label:`BP ${x+1}`,ratio:y,cents:1200*Math.log2(y),presetIndex:x})):g.map((y,x)=>({label:e==="gamelan"?`Pelog ${x+1}`:e==="maqam"?`Rast ${x+1}`:__sr?(x===0?"Root":(__sr[(Math.round(y*10)/10).toFixed(1)]??`${Math.round(y)}c`)):`${b?.label??e} ${x+1}`,ratio:Math.pow(2,y/1200),cents:y,presetIndex:x}))})(),s=HL,l=Math.max(1,i.length),c=Math.max(2,Math.min(5,Math.floor(s/l)||1)),d=m7(c),p=r==="tritave"?"T":"O",f=d.flatMap(b=>i.map((g,y)=>{const x=Math.pow(a,b),A=n*g.ratio*x;return{id:`line-${b}-${y}`,label:`${g.label} · ${p}${b}`,hz:A,ratio:g.ratio*x,cents:g.cents+b*o,offsetCents:0,muted:!1,presetIndex:g.presetIndex+d.indexOf(b)*l}}));return p7(f)}function qL(e){return Math.max(0,Math.min(1,e))}const cE={jazz:{id:"jazz",label:"Pulsbogen",tuning:"12edo",baseHz:220,rootLabel:"A",repetitionModel:"octave",instrumentPresets:{bass:"drone:dark_sub",companion:"wave:reed_sigh",aux:"particle:chime",texture:"drone:fjord_tape"},defaultTrackPatterns:{bass:"patternA",companion:"patternB",aux:"patternC",texture:"patternA"}},classical:{id:"classical",label:"Ji Halo",tuning:"ji",baseHz:196,rootLabel:"G",repetitionModel:"octave",instrumentPresets:{bass:"drone:cello",companion:"resident:resonance_pipe",aux:"particle:kalimba",texture:"drone:vocal_choir"},defaultTrackPatterns:{bass:"patternA",companion:"patternC",aux:"patternB",texture:"patternA"}},oriental:{id:"oriental",label:"Orient",tuning:"maqam",baseHz:293.66,rootLabel:"D",repetitionModel:"octave",instrumentPresets:{bass:"subPulse",companion:"airPluck",aux:"metalBloom",texture:"bowGlass"},defaultTrackPatterns:{bass:"patternA",companion:"patternC",aux:"patternB",texture:"patternA"}},jazz31:{id:"jazz31",label:"31 EDO Mikrotonale Jazz-Komposition",tuning:"31edo",baseHz:164.81,rootLabel:"E",repetitionModel:"octave",bars:8,instrumentPresets:{bass:"wave:deep_sub",companion:"particle:marimba",aux:"saxLead",texture:"amberPad"},trackVolumes:{bass:.86,companion:.68,aux:.78,texture:.48},trackPans:{bass:0,companion:-.28,aux:.16,texture:.34},defaultTrackPatterns:{bass:"patternA",companion:"patternA",aux:"patternA",texture:"patternA"}},jazz12:{id:"jazz12",label:"12 EDO Jazz-Komposition",tuning:"12edo",baseHz:233.08,rootLabel:"Bb",repetitionModel:"octave",bars:8,instrumentPresets:{bass:"wave:soft_pluck",companion:"wave:glass_ping",aux:"wave:reed_sigh",texture:"drone:warm_pad"},trackVolumes:{bass:.92,companion:.66,aux:.78,texture:.46},trackPans:{bass:-.08,companion:-.32,aux:.22,texture:.36},defaultTrackPatterns:{bass:"patternA",companion:"patternA",aux:"patternA",texture:"patternA"}},baroqueJi:{id:"baroqueJi",label:"Barocke Fuge (Just Intonation)",tuning:"ji",baseHz:293.66,rootLabel:"D",repetitionModel:"octave",bars:8,instrumentPresets:{bass:"haloStrings",companion:"wave:clean_pluck",aux:"reedTone",texture:"wave:bell_tone"},trackVolumes:{bass:.76,companion:.72,aux:.70,texture:.74},trackPans:{bass:-.22,companion:-.12,aux:.18,texture:.30},defaultTrackPatterns:{bass:"patternA",companion:"patternA",aux:"patternA",texture:"patternA"}}};function x7(e){return cE[e??"jazz"]??cE.jazz}function Lp(e,t=0){return e==="bass"?"Instrument 1":e==="companion"?"Instrument 2":e==="aux"?"Instrument 3":e==="texture"?"Instrument 4":`Instrument ${t+1}`}const Vp=[{id:"bass",label:Lp("bass",0),color:"#38bdf8",volume:.9,instrumentRole:"bass",instrumentPreset:"subPulse",patternPresetId:"patternA",pan:0,enabled:!0},{id:"companion",label:Lp("companion",1),color:"#c084fc",volume:.72,instrumentRole:"companion",instrumentPreset:"reedTone",patternPresetId:"patternB",pan:0,enabled:!0},{id:"aux",label:Lp("aux",2),color:"#f59e0b",volume:.65,instrumentRole:"aux",instrumentPreset:"airPluck",patternPresetId:"patternC",pan:0,enabled:!0},{id:"texture",label:Lp("texture",3),color:"#34d399",volume:.62,instrumentRole:"texture",instrumentPreset:"glassPad",patternPresetId:"patternB",pan:0,enabled:!0}];// Four initial instruments, expandable to eight; imported material lanes do not consume slots.
 const MELODIC_INSTRUMENT_LIMIT=8;
 const MELODIC_EXTRA_TRACKS=[
  {id:"instrument5",color:"#fb7185",instrumentPreset:"reedTone",instrumentRole:"companion",pan:0},
@@ -50,7 +50,7 @@ const MELODIC_EXTRA_TRACKS=[
 
 /* xen-lazy:canonical */
 
-function Xa(e){return Mu(e)}function QL(e){return e==="quartal"?[0,3,6]:e==="cluster"?[0,1,2,4]:e==="open5"?[0,4,8]:[0,2,4]}function Fi(e,t){return QS(e,{id:crypto.randomUUID(),trackId:t.trackId,channelIndex:Math.max(0,Math.min(Ra(e)-1,t.channelIndex)),octaveOffset:om(),startUnit:t.startUnit,durationUnits:t.durationUnits,fadeInUnits:t.fadeInUnits??0,fadeOutUnits:t.fadeOutUnits??0,velocity:t.velocity??.72})}function M7(e,t){const n=Math.max(0,Math.round(t.strumUnits??0));return QL(t.voicing).map((r,a)=>{const o=Math.min(Ra(e)-1,t.rootChannelIndex+r);return o<0?null:{trackId:t.trackId,channelIndex:o,startUnit:t.startUnit+a*n,durationUnits:t.durationUnits}}).filter(r=>!!r)}function w7(e,t){const n=Math.max(0,Math.round(t.strumUnits??0)),r=Math.max(0,Math.min(.3,t.velocitySlope??.08)),a=Xa(e);return QL(t.voicing).map((o,i)=>{const s=Math.min(Ra(e)-1,t.rootChannelIndex+o);if(s<0)return null;const l=Math.min(a-.125,t.startUnit+i*n);return Fi(e,{trackId:t.trackId,channelIndex:s,startUnit:l,durationUnits:t.durationUnits,octaveOffset:t.octaveOffset,fadeInUnits:i===0?0:1,fadeOutUnits:1,velocity:qL(t.velocity-i*r)})}).filter(o=>!!o)}function nl(e){return Math.max(.125,Number.isFinite(e)?e:.125)}function UL(e,t){const n=Xa(t),r=[],a=(c,d,p,f,b=-1,g=.88)=>{d>=n||r.push(Fi(t,{trackId:c,channelIndex:p,startUnit:d,durationUnits:nl(Math.min(f,n-d)),velocity:g,fadeOutUnits:1}))},o=0,i=Math.min(6,Ra(t)-1),s=Math.min(3,Ra(t)-1),l=Math.min(9,Ra(t)-1);if(e==="forge_braided"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,3),a("bass",d+4,i,2,-1,.8),a("bass",d+8,s,3,-1,.78),a("bass",d+12,l,2,-1,.76)}return r}if(e==="forge_rooted"||e==="offbeat"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,2),a("bass",d+4,o,2),a("bass",d+8,i,2,-1,.82),a("bass",d+12,o,2)}return r}if(e==="walking"){for(let c=0;c<n;c+=2){const d=[o,s,i,l][Math.floor(c/2)%4]??o;a("bass",c,d,2,-1,.74)}return r}if(e==="arpeggio"){for(let c=0;c<n;c+=1){const d=[o,s,i,l][c%4]??o;a("bass",c,d,1,0,.66)}return r}for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,2),a("bass",d+3,o,1,-1,.8),a("bass",d+6,i,1,-1,.76),a("bass",d+8,o,2),a("bass",d+12,s,2,-1,.7)}return r}function R7(e,t){const n=Xa(t),r=[],a=(c,d,p,f=0,b=.62)=>{c>=n||r.push(Fi(t,{trackId:"companion",channelIndex:d,startUnit:c,durationUnits:nl(Math.min(p,n-c)),velocity:b,fadeOutUnits:Math.min(4,p)}))},o=0,i=Math.min(3,Ra(t)-1),s=Math.min(6,Ra(t)-1),l=Math.min(8,Ra(t)-1);if(e==="forge_braided"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a(d+0,o,6,0,.54),a(d+4,i,6,0,.5),a(d+8,s,6,0,.5),a(d+12,l,4,0,.46)}return r}if(e==="arpeggio"){for(let c=0;c<n;c+=2){const d=[o,i,s,l][Math.floor(c/2)%4]??o;a(c,d,2,1,.5)}return r}for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a(d+0,o,8,0,.48),a(d+8,s,8,0,.48)}return r}function US(e){return Vp.find(t=>t.id===e)?.patternPresetId??"patternA"}function _Ee(e,t,n){const r=Math.max(0,Ra(e)-1),a=s=>Math.max(0,Math.min(r,Math.round(r*s))),o={jazz:{bass:[.7,.76,.81,.85,.89,.93,.97],companion:[.42,.48,.54,.6,.66,.72,.78],aux:[.26,.32,.38,.44,.5,.56,.62],texture:[.08,.14,.2,.26,.32,.38,.44]},classical:{bass:[.62,.68,.73,.78,.83,.88,.93],companion:[.34,.4,.46,.52,.58,.64,.7],aux:[.2,.26,.32,.38,.44,.5,.56],texture:[.1,.16,.22,.28,.34,.4,.46]},oriental:{bass:[.66,.72,.77,.82,.87,.92,.97],companion:[.4,.45,.5,.56,.62,.68,.74],aux:[.24,.29,.34,.4,.46,.52,.58],texture:[.12,.18,.24,.3,.36,.42,.48]}};return(o[n][t]??o[n].companion).map(a)}function zEe(e){return 0}const mO={jazz:{patternA:[[[0,0,.24,.98],[.36,2,.12,.84],[.62,4,.16,.88]],[[0,1,.22,.96],[.34,3,.12,.84],[.62,5,.16,.88]],[[0,2,.22,.96],[.32,4,.12,.84],[.58,6,.16,.9],[.84,4,.08,.76]],[[0,1,.24,.98],[.38,3,.12,.84],[.66,0,.18,.82]]],patternB:[[[0,0,.18,.94],[.22,1,.08,.78],[.44,3,.14,.88],[.72,2,.1,.8]],[[0,1,.18,.94],[.22,2,.08,.78],[.44,4,.14,.88],[.72,3,.1,.8]],[[0,2,.18,.94],[.2,3,.08,.78],[.42,5,.14,.88],[.7,4,.1,.8]],[[0,1,.18,.94],[.24,3,.08,.78],[.5,2,.12,.84],[.76,0,.14,.82]]],patternC:[[[0,4,.16,.9],[.26,5,.12,.84],[.56,3,.18,.88]],[[0,5,.16,.9],[.26,6,.12,.84],[.56,4,.18,.88]],[[0,6,.16,.9],[.28,4,.12,.84],[.58,2,.18,.88]],[[0,4,.16,.9],[.28,2,.12,.84],[.6,0,.2,.9]]]},classical:{patternA:[[[0,0,.2,.94],[.3,2,.16,.88],[.62,4,.18,.9]],[[0,1,.2,.94],[.3,3,.16,.88],[.62,5,.18,.9]],[[0,2,.2,.94],[.3,4,.16,.88],[.62,6,.18,.9]],[[0,1,.2,.94],[.32,3,.16,.88],[.66,0,.2,.9]]],patternB:[[[0,0,.16,.92],[.2,2,.1,.84],[.42,4,.14,.88],[.7,2,.12,.82]],[[0,1,.16,.92],[.2,3,.1,.84],[.42,5,.14,.88],[.7,3,.12,.82]],[[0,2,.16,.92],[.2,4,.1,.84],[.42,6,.14,.88],[.7,4,.12,.82]],[[0,1,.16,.92],[.22,3,.1,.84],[.48,2,.14,.86],[.74,0,.12,.82]]],patternC:[[[0,4,.16,.9],[.24,3,.12,.84],[.5,2,.14,.86],[.78,0,.18,.92]],[[0,5,.16,.9],[.24,4,.12,.84],[.5,3,.14,.86],[.78,1,.18,.92]],[[0,6,.16,.9],[.24,5,.12,.84],[.5,4,.14,.86],[.78,2,.18,.92]],[[0,4,.16,.9],[.26,2,.12,.84],[.54,1,.14,.86],[.8,0,.2,.94]]]},oriental:{patternA:[[[0,0,.22,1],[.16,1,.06,.78],[.24,2,.1,.82],[.42,3,.14,.88],[.68,2,.1,.82],[.84,0,.1,.76]],[[0,1,.2,.96],[.14,2,.06,.8],[.24,3,.1,.84],[.44,4,.14,.9],[.7,3,.1,.82],[.86,1,.08,.76]],[[0,2,.18,.94],[.13,3,.06,.8],[.22,4,.1,.84],[.4,5,.14,.9],[.66,4,.1,.82],[.84,2,.08,.76]],[[0,1,.2,.96],[.18,2,.06,.8],[.3,3,.1,.84],[.5,4,.14,.9],[.74,2,.1,.82],[.88,0,.08,.76]]],patternB:[[[0,0,.16,.96],[.12,1,.06,.78],[.2,2,.1,.84],[.36,1,.08,.8],[.5,3,.14,.9],[.72,4,.12,.84],[.88,2,.08,.76]],[[0,1,.16,.96],[.12,2,.06,.78],[.2,3,.1,.84],[.36,2,.08,.8],[.5,4,.14,.9],[.72,5,.12,.84],[.88,3,.08,.76]],[[0,2,.16,.96],[.12,3,.06,.78],[.2,4,.1,.84],[.36,3,.08,.8],[.5,5,.14,.9],[.72,6,.12,.84],[.88,4,.08,.76]],[[0,1,.16,.96],[.12,2,.06,.78],[.2,3,.1,.84],[.38,4,.12,.86],[.6,2,.12,.82],[.84,0,.1,.76]]],patternC:[[[0,3,.16,.94],[.14,2,.08,.82],[.26,1,.08,.78],[.4,0,.16,.86],[.62,2,.12,.84],[.82,0,.12,.8]],[[0,4,.16,.94],[.14,3,.08,.82],[.26,2,.08,.78],[.4,1,.16,.86],[.62,3,.12,.84],[.82,1,.12,.8]],[[0,5,.16,.94],[.14,4,.08,.82],[.26,3,.08,.78],[.4,2,.16,.86],[.62,4,.12,.84],[.82,2,.12,.8]],[[0,3,.16,.94],[.16,2,.08,.82],[.3,1,.1,.78],[.5,0,.18,.9],[.78,0,.12,.82]]]}};function jEe(e,t,n){const r=mO[e]?.[t]??mO.jazz.patternA;return r[n%r.length]??r[0]??[]}function my(e,t){return Math.max(0,Math.min(6,e+t))}function pO(e,t,n,r,a,o){e(t,n,Math.max(.9,r*.34),a,o*.74),e(t+r*.03,my(n,2),Math.max(.75,r*.28),a,o*.58)}function lR(e,t,n){const r=Xa(n),a=Math.max(1,n.stepsPerBar),o=n.compositionPresetId??"jazz",i=_Ee(n,e,o),s=zEe(),l=e==="bass"?.8:e==="texture"?.44:e==="aux"?.54:.62,c=[],d=(p,f,b,g=s,y=l)=>{p>=r||c.push(Fi(n,{trackId:e,channelIndex:i[Math.max(0,Math.min(i.length-1,Math.round(f)))]??i[0]??0,startUnit:p,durationUnits:nl(Math.min(b,r-p)),velocity:y,fadeInUnits:Math.min(1.2,Math.max(.06,b*.1)),fadeOutUnits:Math.min(2.5,Math.max(.18,b*.2))}))};for(let p=0;p<n.bars;p+=1){const f=p*a,b=jEe(o,t,p);if(e==="bass"){b.forEach(([x,A,M,v=1],w)=>{if(!(w===0||w===b.length-1||w%2===0))return;const R=f+a*x,k=Math.max(.5,a*M*(w===0?1.6:1.22)),I=Math.max(0,Math.min(6,A-(o==="jazz"?1:0)));d(R,I,k,s,l*v*(w===0?1.06:.96))}),t==="patternB"&&d(f+a*.5,my(b[0]?.[1]??0,1),Math.max(.35,a*.12),s,l*.84);continue}if(e==="companion"){b.forEach(([x,A,M,v=1],w)=>{const R=f+a*x,k=Math.max(.28,a*M*.95),I=o==="classical"&&t==="patternB"&&w%3===0?1:0;d(R,my(A,I),k,s,l*v)});continue}if(e==="aux"){b.forEach(([x,A,M,v=1],w)=>{if(w%2===0&&t!=="patternC")return;const R=f+a*(x+.035),k=Math.max(.18,a*M*.55),I=o==="oriental"?w%3===0?-1:1:w%2===0?1:-1;d(R,my(A,I),k,s,l*v*.92),(t==="patternC"||o==="oriental")&&d(R+a*.035,A,Math.max(.12,k*.66),s,l*v*.74)});continue}const g=b[0]?.[1]??0;pO(d,f+a*.02,g,a,s,l);const y=b[b.length-1]?.[1]??g;pO(d,f+a*.56,y,a,s,l*.95),t==="patternC"&&d(f+a*.32,my(g,1),Math.max(.5,a*.2),s,l*.52)}return c.sort((p,f)=>cn(n,p)-cn(n,f))}function C7(e){return e==="12edo"||e==="19edo"||e==="22edo"||e==="ji"||e==="bp"?e:"ji"}function k7(e){return e==="step"||e==="land"||e==="checkpoint"||e==="fall"?"bass":e==="jump"||e==="coin"||e==="motion"||e==="turn"||e==="mode_shift"?"companion":"aux"}function P7(e){return Math.max(.25,Math.min(1,.42+e.energy*.5+(e.airborne?.08:0)))}function I7(e){const t=e.kind==="checkpoint"||e.kind==="gate_unlock"||e.kind==="sync_gate"||e.kind==="phase_gate"||e.kind==="tuning_crystal",n=e.kind==="step"||e.kind==="turn"||e.kind==="coin",r=t?5:e.airborne?3:n?1.5:2.5;return Math.max(1,Math.min(8,r+e.energy*2.5))}function ox(e,t){if(e<=1)return 0;const n=Math.max(0,Math.min(1,(t+24)/60));return Math.max(0,Math.min(e-1,Math.round((1-n)*(e-1))))}function GEe(e,t){const n=Da(e.bars||4),r=C7(e.tuningMode),a=Math.max(30,Math.min(1200,Number.isFinite(e.rootHz)?Number(e.rootHz):220)),o=e.fallbackPhrase.length?e.fallbackPhrase:[0,3,7,10],i=t.createEmptyLoopComposer(n);i.tuning=r,i.repetitionModel=am(r),i.baseHz=a;const s=th(i);i.pitchLines=s.nextPitchLines,i.pitchSteps=s.nextPitchSteps,i.notes=[],i.selectedNoteId=null,i.selectedTrackId="bass",i.compositionPresetId=r==="maqam"?"oriental":r==="ji"?"classical":"jazz",i.bars=n,i.beatsPerBar=4,i.stepsPerBar=16,i.segmentCount=qS(i),i.timeGuideMarkers=ll(n,i.beatsPerBar,i.segmentCount),i.zoom=1.08,i.scrollX=0,i.zoomY=1,i.scrollY=0,i.activeTrackIds=["bass","companion","aux"],i.tracks=i.tracks.map(M=>M.id==="aux"?{...M,enabled:!0}:{...M,enabled:!0});const l=Ra(i),c=Mu(i),d=i.stepsPerBar;for(let M=0;M<n;M+=1){const v=o[M%o.length]??0;i.notes.push(Fi(i,{trackId:"bass",channelIndex:ox(l,v-12),startUnit:M*d,durationUnits:4,velocity:.68,fadeOutUnits:.4}));const w=M*d+Math.min(6,Math.max(2,Math.round(2+e.evolutionDepth*3)));w<c&&i.notes.push(Fi(i,{trackId:"companion",channelIndex:ox(l,v+5+M%2*2),startUnit:w,durationUnits:2.5,velocity:.58,fadeOutUnits:.35}))}const p=[...e.movementEvents].sort((M,v)=>M.t-v.t||(M.ordinal??0)-(v.ordinal??0)),f=Math.max(1,Math.ceil(p.length/Math.max(18,n*8))),b=p.filter((M,v)=>v%f===0),g=b[0]?.t??0,y=b[b.length-1]?.t??g+1,x=Math.max(.001,y-g);b.forEach((M,v)=>{const w=Math.max(0,Math.min(c-1,Math.round((M.t-g)/x*Math.max(1,c-1)))),R=o[v%o.length]??0,k=M.semi*.75+R*.45+(M.lane-1.5)*2.2,I=Fi(i,{trackId:k7(M.kind),channelIndex:ox(l,k),startUnit:w,durationUnits:I7(M),velocity:P7(M),fadeOutUnits:M.airborne?.7:.3});i.notes.push(I)});const A=new Map;return i.notes.sort((M,v)=>M.startUnit-v.startUnit||M.channelIndex-v.channelIndex||M.trackId.localeCompare(v.trackId)).forEach(M=>{const v=`${M.trackId}:${Math.round(M.startUnit)}:${M.channelIndex}`;A.has(v)||A.set(v,M)}),i.notes=[...A.values()].slice(0,96).map(M=>pr(i,M)),i.selectedNoteId=i.notes[0]?.id??null,i.selectedTrackId=i.notes[0]?.trackId??"bass",t.cloneLoopComposerState(i)}const E7=32,Cp={brushSize:20,intensity:.4,hardness:.42,eraseMode:!1,morphMode:"push"},KL=152,$L=58,HEe={ji:"octave",gamelan:"octave",maqam:"octave","12edo":"octave","17edo":"octave","19edo":"octave","22edo":"octave","31edo":"octave",bp:"tritave"};function cR(e=il.barsInterpretation){const r=sR("ji",220);return{pitchSteps:WS(r,220),pitchLines:r,timeGuideMarkers:ll(e,4,4),tracks:Vp.map(a=>({...a})),notes:[],selectedTrackId:"bass",selectedNoteId:null,compositionPresetId:"jazz",tuning:"ji",repetitionModel:am("ji"),baseHz:220,beatsPerBar:4,stepsPerBar:16,segmentCount:4,bars:e,zoom:1,scrollX:0,zoomY:1,scrollY:0,activeTrackIds:Vp.map(a=>a.id)}}function F7(e){return GEe(e,{createEmptyLoopComposer:cR,cloneLoopComposerState:$n})}function uR(e,t){const n=Vp.find(a=>a.id===e.id)??MELODIC_EXTRA_TRACKS.find(a=>a.id===e.id)??Vp[t]??Vp[0],r=e.label&&!/^Lane [A-C]$/i.test(e.label)?e.label:Lp(e.id,t);return{...n,...e,label:r,instrumentPreset:e.instrumentPreset??n.instrumentPreset,patternPresetId:e.patternPresetId??n.patternPresetId,pan:Number.isFinite(e.pan??n.pan)?Math.max(-1,Math.min(1,e.pan??n.pan)):0}}/* SAMPLE-ANCHOR-04: speed and pitch tied at reference; granular target pitch afterwards independent of time. */
+function Xa(e){return Mu(e)}function QL(e){return e==="quartal"?[0,3,6]:e==="cluster"?[0,1,2,4]:e==="open5"?[0,4,8]:[0,2,4]}function Fi(e,t){return QS(e,{id:crypto.randomUUID(),trackId:t.trackId,channelIndex:Math.max(0,Math.min(Ra(e)-1,t.channelIndex)),octaveOffset:om(),startUnit:t.startUnit,durationUnits:t.durationUnits,fadeInUnits:t.fadeInUnits??0,fadeOutUnits:t.fadeOutUnits??0,velocity:t.velocity??.72})}function M7(e,t){const n=Math.max(0,Math.round(t.strumUnits??0));return QL(t.voicing).map((r,a)=>{const o=Math.min(Ra(e)-1,t.rootChannelIndex+r);return o<0?null:{trackId:t.trackId,channelIndex:o,startUnit:t.startUnit+a*n,durationUnits:t.durationUnits}}).filter(r=>!!r)}function w7(e,t){const n=Math.max(0,Math.round(t.strumUnits??0)),r=Math.max(0,Math.min(.3,t.velocitySlope??.08)),a=Xa(e);return QL(t.voicing).map((o,i)=>{const s=Math.min(Ra(e)-1,t.rootChannelIndex+o);if(s<0)return null;const l=Math.min(a-.125,t.startUnit+i*n);return Fi(e,{trackId:t.trackId,channelIndex:s,startUnit:l,durationUnits:t.durationUnits,octaveOffset:t.octaveOffset,fadeInUnits:i===0?0:1,fadeOutUnits:1,velocity:qL(t.velocity-i*r)})}).filter(o=>!!o)}function nl(e){return Math.max(.125,Number.isFinite(e)?e:.125)}function UL(e,t){const n=Xa(t),r=[],a=(c,d,p,f,b=-1,g=.88)=>{d>=n||r.push(Fi(t,{trackId:c,channelIndex:p,startUnit:d,durationUnits:nl(Math.min(f,n-d)),velocity:g,fadeOutUnits:1}))},o=0,i=Math.min(6,Ra(t)-1),s=Math.min(3,Ra(t)-1),l=Math.min(9,Ra(t)-1);if(e==="forge_braided"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,3),a("bass",d+4,i,2,-1,.8),a("bass",d+8,s,3,-1,.78),a("bass",d+12,l,2,-1,.76)}return r}if(e==="forge_rooted"||e==="offbeat"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,2),a("bass",d+4,o,2),a("bass",d+8,i,2,-1,.82),a("bass",d+12,o,2)}return r}if(e==="walking"){for(let c=0;c<n;c+=2){const d=[o,s,i,l][Math.floor(c/2)%4]??o;a("bass",c,d,2,-1,.74)}return r}if(e==="arpeggio"){for(let c=0;c<n;c+=1){const d=[o,s,i,l][c%4]??o;a("bass",c,d,1,0,.66)}return r}for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a("bass",d+0,o,2),a("bass",d+3,o,1,-1,.8),a("bass",d+6,i,1,-1,.76),a("bass",d+8,o,2),a("bass",d+12,s,2,-1,.7)}return r}function R7(e,t){const n=Xa(t),r=[],a=(c,d,p,f=0,b=.62)=>{c>=n||r.push(Fi(t,{trackId:"companion",channelIndex:d,startUnit:c,durationUnits:nl(Math.min(p,n-c)),velocity:b,fadeOutUnits:Math.min(4,p)}))},o=0,i=Math.min(3,Ra(t)-1),s=Math.min(6,Ra(t)-1),l=Math.min(8,Ra(t)-1);if(e==="forge_braided"){for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a(d+0,o,6,0,.54),a(d+4,i,6,0,.5),a(d+8,s,6,0,.5),a(d+12,l,4,0,.46)}return r}if(e==="arpeggio"){for(let c=0;c<n;c+=2){const d=[o,i,s,l][Math.floor(c/2)%4]??o;a(c,d,2,1,.5)}return r}for(let c=0;c<t.bars;c++){const d=c*t.stepsPerBar;a(d+0,o,8,0,.48),a(d+8,s,8,0,.48)}return r}function US(e){return Vp.find(t=>t.id===e)?.patternPresetId??"patternA"}function _Ee(e,t,n){const r=Math.max(0,Ra(e)-1),a=s=>Math.max(0,Math.min(r,Math.round(r*s))),o={jazz:{bass:[.7,.76,.81,.85,.89,.93,.97],companion:[.42,.48,.54,.6,.66,.72,.78],aux:[.26,.32,.38,.44,.5,.56,.62],texture:[.08,.14,.2,.26,.32,.38,.44]},classical:{bass:[.62,.68,.73,.78,.83,.88,.93],companion:[.34,.4,.46,.52,.58,.64,.7],aux:[.2,.26,.32,.38,.44,.5,.56],texture:[.1,.16,.22,.28,.34,.4,.46]},oriental:{bass:[.66,.72,.77,.82,.87,.92,.97],companion:[.4,.45,.5,.56,.62,.68,.74],aux:[.24,.29,.34,.4,.46,.52,.58],texture:[.12,.18,.24,.3,.36,.42,.48]}};return(o[n][t]??o[n].companion).map(a)}function zEe(e){return 0}const mO={jazz:{patternA:[[[0,0,.24,.98],[.36,2,.12,.84],[.62,4,.16,.88]],[[0,1,.22,.96],[.34,3,.12,.84],[.62,5,.16,.88]],[[0,2,.22,.96],[.32,4,.12,.84],[.58,6,.16,.9],[.84,4,.08,.76]],[[0,1,.24,.98],[.38,3,.12,.84],[.66,0,.18,.82]]],patternB:[[[0,0,.18,.94],[.22,1,.08,.78],[.44,3,.14,.88],[.72,2,.1,.8]],[[0,1,.18,.94],[.22,2,.08,.78],[.44,4,.14,.88],[.72,3,.1,.8]],[[0,2,.18,.94],[.2,3,.08,.78],[.42,5,.14,.88],[.7,4,.1,.8]],[[0,1,.18,.94],[.24,3,.08,.78],[.5,2,.12,.84],[.76,0,.14,.82]]],patternC:[[[0,4,.16,.9],[.26,5,.12,.84],[.56,3,.18,.88]],[[0,5,.16,.9],[.26,6,.12,.84],[.56,4,.18,.88]],[[0,6,.16,.9],[.28,4,.12,.84],[.58,2,.18,.88]],[[0,4,.16,.9],[.28,2,.12,.84],[.6,0,.2,.9]]]},classical:{patternA:[[[0,0,.2,.94],[.3,2,.16,.88],[.62,4,.18,.9]],[[0,1,.2,.94],[.3,3,.16,.88],[.62,5,.18,.9]],[[0,2,.2,.94],[.3,4,.16,.88],[.62,6,.18,.9]],[[0,1,.2,.94],[.32,3,.16,.88],[.66,0,.2,.9]]],patternB:[[[0,0,.16,.92],[.2,2,.1,.84],[.42,4,.14,.88],[.7,2,.12,.82]],[[0,1,.16,.92],[.2,3,.1,.84],[.42,5,.14,.88],[.7,3,.12,.82]],[[0,2,.16,.92],[.2,4,.1,.84],[.42,6,.14,.88],[.7,4,.12,.82]],[[0,1,.16,.92],[.22,3,.1,.84],[.48,2,.14,.86],[.74,0,.12,.82]]],patternC:[[[0,4,.16,.9],[.24,3,.12,.84],[.5,2,.14,.86],[.78,0,.18,.92]],[[0,5,.16,.9],[.24,4,.12,.84],[.5,3,.14,.86],[.78,1,.18,.92]],[[0,6,.16,.9],[.24,5,.12,.84],[.5,4,.14,.86],[.78,2,.18,.92]],[[0,4,.16,.9],[.26,2,.12,.84],[.54,1,.14,.86],[.8,0,.2,.94]]]},oriental:{patternA:[[[0,0,.22,1],[.16,1,.06,.78],[.24,2,.1,.82],[.42,3,.14,.88],[.68,2,.1,.82],[.84,0,.1,.76]],[[0,1,.2,.96],[.14,2,.06,.8],[.24,3,.1,.84],[.44,4,.14,.9],[.7,3,.1,.82],[.86,1,.08,.76]],[[0,2,.18,.94],[.13,3,.06,.8],[.22,4,.1,.84],[.4,5,.14,.9],[.66,4,.1,.82],[.84,2,.08,.76]],[[0,1,.2,.96],[.18,2,.06,.8],[.3,3,.1,.84],[.5,4,.14,.9],[.74,2,.1,.82],[.88,0,.08,.76]]],patternB:[[[0,0,.16,.96],[.12,1,.06,.78],[.2,2,.1,.84],[.36,1,.08,.8],[.5,3,.14,.9],[.72,4,.12,.84],[.88,2,.08,.76]],[[0,1,.16,.96],[.12,2,.06,.78],[.2,3,.1,.84],[.36,2,.08,.8],[.5,4,.14,.9],[.72,5,.12,.84],[.88,3,.08,.76]],[[0,2,.16,.96],[.12,3,.06,.78],[.2,4,.1,.84],[.36,3,.08,.8],[.5,5,.14,.9],[.72,6,.12,.84],[.88,4,.08,.76]],[[0,1,.16,.96],[.12,2,.06,.78],[.2,3,.1,.84],[.38,4,.12,.86],[.6,2,.12,.82],[.84,0,.1,.76]]],patternC:[[[0,3,.16,.94],[.14,2,.08,.82],[.26,1,.08,.78],[.4,0,.16,.86],[.62,2,.12,.84],[.82,0,.12,.8]],[[0,4,.16,.94],[.14,3,.08,.82],[.26,2,.08,.78],[.4,1,.16,.86],[.62,3,.12,.84],[.82,1,.12,.8]],[[0,5,.16,.94],[.14,4,.08,.82],[.26,3,.08,.78],[.4,2,.16,.86],[.62,4,.12,.84],[.82,2,.12,.8]],[[0,3,.16,.94],[.16,2,.08,.82],[.3,1,.1,.78],[.5,0,.18,.9],[.78,0,.12,.82]]]}};function jEe(e,t,n){const r=mO[e]?.[t]??mO.jazz.patternA;return r[n%r.length]??r[0]??[]}function my(e,t){return Math.max(0,Math.min(6,e+t))}function pO(e,t,n,r,a,o){e(t,n,Math.max(.9,r*.34),a,o*.74),e(t+r*.03,my(n,2),Math.max(.75,r*.28),a,o*.58)}function lR(e,t,n){if(__xenHasBuiltinCompositionScore(n.compositionPresetId))return __xenBuildBuiltinCompositionNotes(n.compositionPresetId,e,t,n);const r=Xa(n),a=Math.max(1,n.stepsPerBar),o=n.compositionPresetId??"jazz",i=_Ee(n,e,o),s=zEe(),l=e==="bass"?.8:e==="texture"?.44:e==="aux"?.54:.62,c=[],d=(p,f,b,g=s,y=l)=>{p>=r||c.push(Fi(n,{trackId:e,channelIndex:i[Math.max(0,Math.min(i.length-1,Math.round(f)))]??i[0]??0,startUnit:p,durationUnits:nl(Math.min(b,r-p)),velocity:y,fadeInUnits:Math.min(1.2,Math.max(.06,b*.1)),fadeOutUnits:Math.min(2.5,Math.max(.18,b*.2))}))};for(let p=0;p<n.bars;p+=1){const f=p*a,b=jEe(o,t,p);if(e==="bass"){b.forEach(([x,A,M,v=1],w)=>{if(!(w===0||w===b.length-1||w%2===0))return;const R=f+a*x,k=Math.max(.5,a*M*(w===0?1.6:1.22)),I=Math.max(0,Math.min(6,A-(o==="jazz"?1:0)));d(R,I,k,s,l*v*(w===0?1.06:.96))}),t==="patternB"&&d(f+a*.5,my(b[0]?.[1]??0,1),Math.max(.35,a*.12),s,l*.84);continue}if(e==="companion"){b.forEach(([x,A,M,v=1],w)=>{const R=f+a*x,k=Math.max(.28,a*M*.95),I=o==="classical"&&t==="patternB"&&w%3===0?1:0;d(R,my(A,I),k,s,l*v)});continue}if(e==="aux"){b.forEach(([x,A,M,v=1],w)=>{if(w%2===0&&t!=="patternC")return;const R=f+a*(x+.035),k=Math.max(.18,a*M*.55),I=o==="oriental"?w%3===0?-1:1:w%2===0?1:-1;d(R,my(A,I),k,s,l*v*.92),(t==="patternC"||o==="oriental")&&d(R+a*.035,A,Math.max(.12,k*.66),s,l*v*.74)});continue}const g=b[0]?.[1]??0;pO(d,f+a*.02,g,a,s,l);const y=b[b.length-1]?.[1]??g;pO(d,f+a*.56,y,a,s,l*.95),t==="patternC"&&d(f+a*.32,my(g,1),Math.max(.5,a*.2),s,l*.52)}return c.sort((p,f)=>cn(n,p)-cn(n,f))}function C7(e){return e==="12edo"||e==="19edo"||e==="22edo"||e==="ji"||e==="bp"?e:"ji"}function k7(e){return e==="step"||e==="land"||e==="checkpoint"||e==="fall"?"bass":e==="jump"||e==="coin"||e==="motion"||e==="turn"||e==="mode_shift"?"companion":"aux"}function P7(e){return Math.max(.25,Math.min(1,.42+e.energy*.5+(e.airborne?.08:0)))}function I7(e){const t=e.kind==="checkpoint"||e.kind==="gate_unlock"||e.kind==="sync_gate"||e.kind==="phase_gate"||e.kind==="tuning_crystal",n=e.kind==="step"||e.kind==="turn"||e.kind==="coin",r=t?5:e.airborne?3:n?1.5:2.5;return Math.max(1,Math.min(8,r+e.energy*2.5))}function ox(e,t){if(e<=1)return 0;const n=Math.max(0,Math.min(1,(t+24)/60));return Math.max(0,Math.min(e-1,Math.round((1-n)*(e-1))))}function GEe(e,t){const n=Da(e.bars||4),r=C7(e.tuningMode),a=Math.max(30,Math.min(1200,Number.isFinite(e.rootHz)?Number(e.rootHz):220)),o=e.fallbackPhrase.length?e.fallbackPhrase:[0,3,7,10],i=t.createEmptyLoopComposer(n);i.tuning=r,i.repetitionModel=am(r),i.baseHz=a;const s=th(i);i.pitchLines=s.nextPitchLines,i.pitchSteps=s.nextPitchSteps,i.notes=[],i.selectedNoteId=null,i.selectedTrackId="bass",i.compositionPresetId=r==="maqam"?"oriental":r==="ji"?"classical":"jazz",i.bars=n,i.beatsPerBar=4,i.stepsPerBar=16,i.segmentCount=qS(i),i.timeGuideMarkers=ll(n,i.beatsPerBar,i.segmentCount),i.zoom=1.08,i.scrollX=0,i.zoomY=1,i.scrollY=0,i.activeTrackIds=["bass","companion","aux"],i.tracks=i.tracks.map(M=>M.id==="aux"?{...M,enabled:!0}:{...M,enabled:!0});const l=Ra(i),c=Mu(i),d=i.stepsPerBar;for(let M=0;M<n;M+=1){const v=o[M%o.length]??0;i.notes.push(Fi(i,{trackId:"bass",channelIndex:ox(l,v-12),startUnit:M*d,durationUnits:4,velocity:.68,fadeOutUnits:.4}));const w=M*d+Math.min(6,Math.max(2,Math.round(2+e.evolutionDepth*3)));w<c&&i.notes.push(Fi(i,{trackId:"companion",channelIndex:ox(l,v+5+M%2*2),startUnit:w,durationUnits:2.5,velocity:.58,fadeOutUnits:.35}))}const p=[...e.movementEvents].sort((M,v)=>M.t-v.t||(M.ordinal??0)-(v.ordinal??0)),f=Math.max(1,Math.ceil(p.length/Math.max(18,n*8))),b=p.filter((M,v)=>v%f===0),g=b[0]?.t??0,y=b[b.length-1]?.t??g+1,x=Math.max(.001,y-g);b.forEach((M,v)=>{const w=Math.max(0,Math.min(c-1,Math.round((M.t-g)/x*Math.max(1,c-1)))),R=o[v%o.length]??0,k=M.semi*.75+R*.45+(M.lane-1.5)*2.2,I=Fi(i,{trackId:k7(M.kind),channelIndex:ox(l,k),startUnit:w,durationUnits:I7(M),velocity:P7(M),fadeOutUnits:M.airborne?.7:.3});i.notes.push(I)});const A=new Map;return i.notes.sort((M,v)=>M.startUnit-v.startUnit||M.channelIndex-v.channelIndex||M.trackId.localeCompare(v.trackId)).forEach(M=>{const v=`${M.trackId}:${Math.round(M.startUnit)}:${M.channelIndex}`;A.has(v)||A.set(v,M)}),i.notes=[...A.values()].slice(0,96).map(M=>pr(i,M)),i.selectedNoteId=i.notes[0]?.id??null,i.selectedTrackId=i.notes[0]?.trackId??"bass",t.cloneLoopComposerState(i)}const E7=32,Cp={brushSize:20,intensity:.4,hardness:.42,eraseMode:!1,morphMode:"push"},KL=152,$L=58,HEe={ji:"octave",gamelan:"octave",maqam:"octave","12edo":"octave","17edo":"octave","19edo":"octave","22edo":"octave","31edo":"octave",bp:"tritave"};function cR(e=il.barsInterpretation){const r=sR("ji",220);return{pitchSteps:WS(r,220),pitchLines:r,timeGuideMarkers:ll(e,4,4),tracks:Vp.map(a=>({...a})),notes:[],selectedTrackId:"bass",selectedNoteId:null,compositionPresetId:"jazz",tuning:"ji",repetitionModel:am("ji"),baseHz:220,beatsPerBar:4,stepsPerBar:16,segmentCount:4,bars:e,zoom:1,scrollX:0,zoomY:1,scrollY:0,activeTrackIds:Vp.map(a=>a.id)}}function F7(e){return GEe(e,{createEmptyLoopComposer:cR,cloneLoopComposerState:$n})}function uR(e,t){const n=Vp.find(a=>a.id===e.id)??MELODIC_EXTRA_TRACKS.find(a=>a.id===e.id)??Vp[t]??Vp[0],r=e.label&&!/^Lane [A-C]$/i.test(e.label)?e.label:Lp(e.id,t);return{...n,...e,label:r,instrumentPreset:e.instrumentPreset??n.instrumentPreset,patternPresetId:e.patternPresetId??n.patternPresetId,pan:Number.isFinite(e.pan??n.pan)?Math.max(-1,Math.min(1,e.pan??n.pan)):0}}/* SAMPLE-ANCHOR-04: speed and pitch tied at reference; granular target pitch afterwards independent of time. */
 function __xenNormalizeSpeedPitchAnchor(raw){return typeof raw==='number'&&Number.isFinite(raw)&&raw>=.25&&raw<=4?raw:1;}
 function __xenAnchorSliderToRate(pos){return Math.pow(2,(Math.max(0,Math.min(1000,Number(pos)||0))-500)/250);}
 function __xenAnchorRateToSlider(rate){return Math.round(500+250*Math.log2(__xenNormalizeSpeedPitchAnchor(rate)));}
@@ -96,7 +96,488 @@ function __mlApplyTapeRateEnvelope(param,baseRate,fields,noteStart,nominalDur){
  param.setValueAtTime(rates[0],noteStart);
  param.setValueCurveAtTime(rates,noteStart,Math.max(.001,nominalDur));
 }
-function $n(e){const t=Number.isFinite(e.baseHz)?e.baseHz:220,n=e.beatsPerBar??4,r=e.pitchLines?.length?e.pitchLines.map(s=>({...s})):sR(e.tuning??"ji",t),a=e.pitchSteps?.length?e.pitchSteps.map(s=>({...s})):WS(r,t),o=qS(e),i={pitchSteps:a,pitchLines:r,stepsPerBar:e.stepsPerBar,beatsPerBar:n,bars:e.bars};return{pitchSteps:a,pitchLines:r,timeGuideMarkers:e.timeGuideMarkers?.length?e.timeGuideMarkers.map(s=>({...s})):ll(e.bars,n,o),tracks:e.tracks.map((s,l)=>uR(s,l)),notes:e.notes.map(s=>QS(i,{...s})),selectedTrackId:e.selectedTrackId,selectedNoteId:e.selectedNoteId,compositionPresetId:e.compositionPresetId??"jazz",tuning:e.tuning??"12edo",repetitionModel:e.repetitionModel??am(e.tuning??"12edo"),baseHz:t,beatsPerBar:n,stepsPerBar:e.stepsPerBar,segmentCount:o,bars:e.bars,zoom:e.zoom,scrollX:e.scrollX,zoomY:e.zoomY??1,scrollY:e.scrollY??0,activeTrackIds:[...e.activeTrackIds],samplePlaybackSettings:__mlNormalizeSamplePlaybackSettings(e.samplePlaybackSettings),...nodalComposerSourceFields(e)}}function Bo(e,t){return e.tracks.find(n=>n.id===t)??e.tracks[0]}function XL(e,t,n,r,a){return e.notes.filter(o=>wa(e,o)===t&&n>=cn(e,o)&&n<cn(e,o)+yr(e,o)).sort((o,i)=>{if(a){const s=o.id===a?1:0,l=i.id===a?1:0;if(s!==l)return l-s}if(r){const s=o.trackId===r?1:0,l=i.trackId===r?1:0;if(s!==l)return l-s}return yr(e,o)!==yr(e,i)?yr(e,o)-yr(e,i):cn(e,o)-cn(e,i)})}function uE(e,t,n){return XL(e,t,n).length}function dE(e){return{startUnit:Math.min(e.anchorUnit,e.headUnit),endUnit:Math.max(e.anchorUnit,e.headUnit),startChannelIndex:Math.min(e.anchorChannelIndex,e.headChannelIndex),endChannelIndex:Math.max(e.anchorChannelIndex,e.headChannelIndex)}}function T7(e,t,n){const r=wa(e,t);if(r<n.startChannelIndex||r>n.endChannelIndex)return!1;const a=cn(e,t);return a+yr(e,t)>=n.startUnit&&a<=n.endUnit}function L7(e,t,n=e.bars){const r=x7(t),a=$n({...e,bars:Da(n)});return a.compositionPresetId=t,a.tuning=r.tuning,a.repetitionModel=r.repetitionModel??am(r.tuning),a.baseHz=r.baseHz,a.bars=Da(n),a.pitchLines=th(a).nextPitchLines,a.pitchSteps=th(a).nextPitchSteps,a.timeGuideMarkers=ll(a.bars,a.beatsPerBar,qS(a)),a.tracks=a.tracks.map((o,i)=>({...o,label:Lp(o.id,i),instrumentPreset:r.instrumentPresets[o.id]??o.instrumentPreset,patternPresetId:r.defaultTrackPatterns[o.id]??o.patternPresetId??"patternA",enabled:!0})),a.activeTrackIds=a.tracks.map(o=>o.id),a.notes=[],a.tracks.forEach(o=>{a.notes.push(...lR(o.id,o.patternPresetId??"patternA",a))}),a.notes=a.notes.map(o=>pr(a,o)).sort((o,i)=>cn(a,o)-cn(a,i)),a.selectedTrackId=a.tracks[0]?.id??"bass",a.selectedNoteId=a.notes[0]?.id??null,$n(a)}function YL(e,t,n){e.compositionPresetId||(e.compositionPresetId="jazz");const r=e.tracks.find(a=>a.id===t);r&&(r.patternPresetId=n,r.enabled=!0),e.notes=e.notes.filter(a=>a.trackId!==t),e.notes.push(...lR(t,n,e)),e.notes=e.notes.map(a=>pr(e,a)).sort((a,o)=>cn(e,a)-cn(e,o)),e.activeTrackIds.includes(t)||e.activeTrackIds.push(t),e.selectedTrackId=t,e.selectedNoteId=e.notes.find(a=>a.trackId===t)?.id??null}function VEe(e){const t=$n(e);return t.notes=t.notes.filter(n=>!t.tracks.some(r=>r.id===n.trackId)),t.tracks.forEach(n=>{YL(t,n.id,n.patternPresetId??US(n.id))}),t.activeTrackIds=t.tracks.map(n=>n.id),t.selectedTrackId=t.tracks[0]?.id??"bass",t.selectedNoteId=t.notes.find(n=>n.trackId===t.selectedTrackId)?.id??t.notes[0]?.id??null,$n(t)}function WEe(e,t){const n=$n(t);return n.notes=[...UL(e,n),...R7(e,n)],n.selectedTrackId="bass",n.selectedNoteId=n.notes[0]?.id??null,n.activeTrackIds=["bass","companion"],n}function B7(e=il.barsInterpretation,t=il.bassPattern,n="jazz"){const r=$n(cR(e));return L7(r,n,e)}const qEe=Object.freeze(Object.defineProperty({__proto__:null,DEFAULT_GROOVE_MACHINE:il,DEFAULT_LOOP_TRACKS:Vp,DEFAULT_TOOL_SETTINGS:Cp,DRUM_LANE_COLORS:RM,DRUM_LANE_LABELS:wM,LOOP_COMPOSER_GUTTER_W:KL,LOOP_COMPOSER_HEADER_H:$L,LOOP_COMPOSER_MAX_VISIBLE_LINES:HL,LOOP_COMPOSITION_PRESETS:cE,MAX_HISTORY:E7,TUNING_DEFAULT_REPETITION:HEe,applyLoopCompositionPreset:L7,applyLoopTrackPatternPreset:YL,buildBassPatternNotes:UL,buildChordGhostNotes:M7,buildChordNotesFromStep:w7,buildCompanionPatternNotes:R7,buildLoopComposerDemoState:B7,buildLoopComposerFromMicrotoSeed:F7,buildLoopComposerFromPresets:WEe,buildLoopLineLayout:VL,buildTrackPatternNotes:lR,canonicalLoopNoteOctaveOffset:om,centeredRegisterOffsets:m7,chordIntervalsForVoicing:QL,clamp01:qL,clampComposerLength:nl,cloneDrumComputerState:im,cloneGrooveMachineConfig:v7,cloneLoopComposerState:$n,composerChannelCount:Ra,composerRepetitionRatio:DEe,composerTrackById:Bo,countActiveDrumSteps:GL,createDefaultLoopTimeGuides:ll,createEmptyDrumComputer:zL,createEmptyLoopComposer:cR,createLoopPitchLinesFromTuning:sR,cycleDrumCellValue:A7,defaultLoopTrackLabel:Lp,defaultLoopTrackPatternPreset:US,derivePitchStepsFromLines:WS,drumPatternMatrixToState:iR,durationUnitsForMicrotoMovement:I7,effectiveLoopLineHz:Su,getDefaultRepetitionModelForTuning:am,getLoopCompositionPresetMeta:x7,getLoopNoteLineRect:WL,getLoopNoteScreenRect:og,getLoopTimeGuides:ni,hydrateLoopNoteEvent:QS,hydrateLoopTrack:uR,inferLoopSegmentCount:qS,isLoopActiveFragmentCutMarker:S7,isLoopEditableFragmentCutMarker:eh,isLoopInternalBarTimeGuideMarker:y7,lineIndexFromMicrotoSemi:ox,loopLineBaseLabel:b7,loopLineDisplayLabel:CM,loopUnitToLabel:aS,loopUnitsPerBeat:Li,makeLoopNote:Fi,mapMicrotoTuningToCanonical:C7,normalizeLoopSelectionBox:dE,noteChannelIndex:wa,noteDurationUnits:yr,noteFadeInUnits:rR,noteFadeOutUnits:aR,noteIntersectsLoopSelection:T7,noteStartUnit:cn,notesAtGridCell:XL,overlapCountAtCell:uE,parseLoopLineIndex:OL,parseLoopPitchIndex:NL,rebuildLoopComposerPitchField:th,remapLoopNotesToPitchLines:g7,resetLoopComposerTracksToInstrumentPresets:VEe,resizeDrumComputerState:wg,resolveLoopNoteInstrumentPreset:_L,resolveLoopNoteSampleId:oR,sanitizeGrooveMachineConfig:jL,sortLoopPitchLinesDescending:p7,syncLoopNoteToState:pr,totalComposerSteps:Xa,totalLoopUnits:Mu,trackIdForMicrotoMovementKind:k7,velocityForMicrotoMovement:P7},Symbol.toStringTag,{value:"Module"})),D7="xensonar-melodic-loop-projects-v1",JL="builtin-random-demo-preset",N7="Random Demo Preset",ZL=["patternA","patternB","patternC"];function Wd(e){return e.map(t=>({...t}))}function Bi(e){return Object.fromEntries(Object.entries(e).map(([t,n])=>[t,Object.fromEntries(ZL.map(r=>[r,Wd(n[r]??[])]))]))}function Di(e){return Object.fromEntries(Object.entries(e).map(([t,n])=>[t,{patternA:n.patternA??"patternA",patternB:n.patternB??"patternA",patternC:n.patternC??"patternA"}]))}function dR(e,t){return[...t].sort((n,r)=>cn(e,n)-cn(e,r))}function eB(){return{patternA:"patternA",patternB:"patternB",patternC:"patternC"}}function mR(){return{patternA:"patternA",patternB:"patternA",patternC:"patternA"}}function tB(e){return Object.fromEntries(e.map(t=>[t,eB()]))}function nB(e){return Object.fromEntries(e.map(t=>[t,mR()]))}function rB(e){return Object.fromEntries(e.tracks.map(t=>[t.id,Object.fromEntries(ZL.map(n=>[n,dR(e,lR(t.id,n,e))]))]))}function aB(e){return Object.fromEntries(e.tracks.map(t=>{const n=dR(e,e.notes.filter(r=>r.trackId===t.id));return[t.id,{patternA:Wd(n),patternB:Wd(n),patternC:Wd(n)}]}))}function O7(e,t,n){return e[t]?.[n]??n}function KS(e,t,n,r){const a=O7(t,n,r);return Wd(e[n]?.[a]??e[n]?.[r]??[])}function _7(e,t,n){const r=$n(e),a=r.tracks.flatMap(o=>KS(t,n,o.id,o.patternPresetId??"patternA"));return r.notes=dR(r,a),r.selectedNoteId=r.notes.find(o=>o.trackId===r.selectedTrackId)?.id??r.notes[0]?.id??null,r.activeTrackIds=r.tracks.filter(o=>o.enabled).map(o=>o.id),r}function hO(e,t){return JSON.stringify(dR(e,t))}function kM(e){const{previousComposer:t,nextComposer:n,variants:r,links:a}=e,o=Bi(r),i=Di(a);return n.tracks.forEach(s=>{const l=s.id,c=s.patternPresetId??"patternA",d=t.notes.filter(g=>g.trackId===l),p=n.notes.filter(g=>g.trackId===l),f=hO(t,d)!==hO(n,p);if(o[l]=o[l]??{patternA:[],patternB:[],patternC:[]},i[l]=i[l]??mR(),f&&c!=="patternA"&&i[l][c]!==c){const g=Wd(o[l].patternA??[]);["patternB","patternC"].forEach(y=>{y!==c&&i[l][y]==="patternA"&&(i[l][y]=y,o[l][y]=Wd(g))}),i[l][c]=c}ZL.forEach(g=>{(i[l]?.[g]??g)===c&&(o[l][g]=Wd(p))})}),{variants:o,links:i}}function oB(e){return B7(e,void 0,"oriental")}function z7(e){const t=oB(e),n={id:JL,name:N7,composer:t,patternVariants:rB(t),patternLinks:tB(t.tracks.map(r=>r.id))};return[{id:n.id,name:n.name,builtIn:!0,project:n}]}function iB(e){const t=$n(e);return t.notes=[],t.selectedNoteId=null,t.compositionPresetId="jazz",t.samplePlaybackSettings=__mlNormalizeSamplePlaybackSettings(null),t.tracks=t.tracks.map(n=>({...n,patternPresetId:"patternA"})),t.selectedTrackId=t.tracks[0]?.id??t.selectedTrackId,t.activeTrackIds=t.tracks.filter(n=>n.enabled).map(n=>n.id),{id:"scratch",name:"Scratch",composer:t,patternVariants:aB(t),patternLinks:nB(t.tracks.map(n=>n.id))}}function QEe(e){const t=cR(e);return iB(t)}// F4.3.8: A read error must never be auto-persisted as an empty project library.
+/* Built-in Melodic Loop Compositions:
+   1. 31 EDO Mikrotonale Jazz-Komposition (multi-root / multi-scale modulations directly on 31-EDO steps)
+   2. 12 EDO Jazz-Komposition (Bb major standard with swung rhythm, walking bass, rootless voicings, reed lead)
+   3. Barocke Fuge (Just Intonation) (4-voice Bach-style D-minor fugue using pure 5-limit RW ratios) */
+const __XEN_BUILTIN_COMPOSITIONS=[
+ {id:"builtin-31edo-microtonal-jazz",name:"31 EDO Mikrotonale Jazz-Komposition",presetId:"jazz31",bars:8},
+ {id:"builtin-12edo-jazz",name:"12 EDO Jazz-Komposition",presetId:"jazz12",bars:8},
+ {id:"builtin-ji-baroque-fugue",name:"Barocke Fuge (Just Intonation)",presetId:"baroqueJi",bars:8}
+];
+function __xenFindLineIndexByCents(lines,targetCents){
+ if(!lines||!lines.length)return 0;
+ let best=0,bestDiff=Infinity;
+ for(let i=0;i<lines.length;i+=1){
+  const diff=Math.abs((lines[i].cents??0)-targetCents);
+  if(diff<bestDiff){bestDiff=diff;best=i}
+ }
+ return best;
+}
+function __xenHasBuiltinCompositionScore(presetId){
+ return presetId==="jazz31"||presetId==="jazz12"||presetId==="baroqueJi";
+}
+function __xenScoreEventsToNotes(composer,trackId,events,centsOf,cycleBars,fadeProfile){
+ const totalUnits=Xa(composer),spb=Math.max(1,composer.stepsPerBar||16),scale=spb/16,lines=composer.pitchLines;
+ const notes=[],repeats=Math.max(1,Math.ceil(composer.bars/cycleBars));
+ for(let rep=0;rep<repeats;rep+=1){
+  const barOffset=rep*cycleBars;
+  for(const ev of events){
+   const bar=barOffset+ev[0];
+   if(bar>=composer.bars)continue;
+   const start=(bar*16+ev[1])*scale;
+   if(start>=totalUnits-.01)continue;
+   const dur=nl(Math.min(ev[2]*scale,totalUnits-start));
+   const pitches=Array.isArray(ev[3])&&!(typeof ev[3][0]==="number"&&ev[3].length===2&&fadeProfile.pairPitch)?ev[3]:[ev[3]];
+   const vel=ev[4]??.76;
+   const fi=Math.min(dur*.35,fadeProfile.fadeIn);
+   const fo=Math.min(dur*.45,Math.max(fadeProfile.fadeOutMin,dur*fadeProfile.fadeOutRatio));
+   for(const p of pitches){
+    const ch=__xenFindLineIndexByCents(lines,centsOf(p));
+    notes.push(Fi(composer,{trackId,channelIndex:ch,startUnit:start,durationUnits:dur,velocity:vel,fadeInUnits:fi,fadeOutUnits:fo}));
+   }
+  }
+ }
+ return notes.sort((a,b)=>cn(composer,a)-cn(composer,b));
+}
+const __XEN_JAZZ31_SCORES=(()=>{
+ // 31-EDO steps relative to E3 (0 = E3, -31 = E2, +31 = E4; 1 step = 1200/31 cents).
+ // Pattern A modulates across 4 roots & 4 scales:
+ //   Bars 0-1: Root 0  (E)          - E Dorian [0,5,8,13,18,23,26]
+ //   Bars 2-3: Root 14 (A-half-#)   - Neutral Jazz Mode 14+[0,5,9,14,18,22,27] -> [14,19,23,28,1,5,10]
+ //   Bars 4-5: Root 10 (G# = 5/4)   - Lydian 7/4 Mode 10+[0,5,10,15,18,23,25] -> [10,15,20,25,28,2,4]
+ //   Bars 6-7: Root 18 (B = 3/2)    - Bar 6 Septimal Subminor 7/6 (25) -> Bar 7 Harmonic Dominant 4:5:6:7 (28)
+ const bassA=[
+  // Bars 0-1: E Dorian walking bass
+  [0,0,3.6,-31,.92],[0,4,3.6,-26,.82],[0,8,3.6,-23,.86],[0,12,3.4,-18,.80],
+  [1,0,3.6,-13,.88],[1,4,3.6,-18,.82],[1,8,3.6,-23,.84],[1,12,2.4,-19,.80],[1,14.65,1.2,-18,.70],
+  // Bars 2-3: Root 14 (-17) Neutral Jazz Mode
+  [2,0,3.6,-17,.92],[2,4,3.6,-12,.82],[2,8,3.6,-8,.86],[2,12,3.6,-3,.82],
+  [3,0,3.6,-17,.90],[3,4,3.6,-8,.84],[3,8,3.6,-12,.80],[3,12,2.4,-19,.84],[3,14.65,1.2,-20,.72],
+  // Bars 4-5: Root 10 (-21) Lydian Harmonic-7th Mode
+  [4,0,3.6,-21,.92],[4,4,3.6,-16,.82],[4,8,3.6,-11,.86],[4,12,3.6,-6,.84],
+  [5,0,3.6,-21,.90],[5,4,3.6,-11,.84],[5,8,3.6,-3,.86],[5,12,2.4,-16,.80],[5,14.65,1.2,-15,.72],
+  // Bars 6-7: Root 18 (-13) Subminor -> Harmonic Dominant -> diesis turnaround to -31
+  [6,0,3.6,-13,.92],[6,4,3.6,-8,.82],[6,8,3.6,-6,.88],[6,12,3.6,0,.84],
+  [7,0,3.6,-13,.92],[7,4,3.6,-3,.86],[7,8,3.6,-18,.82],[7,12,2.4,-28,.86],[7,14.65,1.2,-29,.76]
+ ];
+ const compA=[
+  // Bars 0-1: Em9 & Em13 Dorian voicings (swing comping)
+  [0,0,2.8,[8,18,26,36],.74],[0,6.65,2.2,[8,18,26,36],.66],[0,12,2.4,[8,23,26,36],.70],
+  [1,2.65,2.4,[8,23,26,36],.68],[1,8,3.2,[8,18,23,26],.72],[1,14.65,1.3,[14,23,32],.62],
+  // Bars 2-3: Root 14 Neutral-7/9 voicings
+  [2,0,3.0,[14,23,32,41],.76],[2,6.65,2.6,[19,23,32,41],.68],[2,12,2.4,[14,23,36,41],.70],
+  [3,2.65,2.4,[19,28,36,41],.70],[3,8,3.2,[14,23,32,36],.72],[3,14.65,1.3,[15,20,28],.64],
+  // Bars 4-5: Root 10 Lydian 4:5:6:7 voicings
+  [4,0,3.0,[15,20,28,35],.76],[4,6.65,2.4,[20,25,28,35],.70],[4,12,2.4,[15,20,25,35],.68],
+  [5,2.65,2.6,[20,28,33,35],.72],[5,8,3.0,[15,20,25,28],.70],[5,14.65,1.3,[18,25,36],.64],
+  // Bars 6-7: Root 18 Subminor (25) -> Harmonic Dominant (28)
+  [6,0,3.2,[18,25,36,43],.76],[6,6.65,2.4,[23,25,36,43],.70],[6,12,2.6,[18,25,31,43],.70],
+  [7,0,3.0,[18,28,36,43],.78],[7,6.65,2.4,[23,28,36,43],.74],[7,12,2.8,[28,34,43],.72]
+ ];
+ const leadA=[
+  // Bars 0-1: Singing E Dorian melody, pivoting on 54 (C#5 = 23+31)
+  [0,2.65,1.3,39,.78],[0,4,2.5,44,.84],[0,6.65,3.2,49,.90],[0,10.65,1.3,54,.82],[0,12,2.4,49,.86],[0,14.65,1.3,44,.78],
+  [1,0,2.5,39,.84],[1,2.65,1.3,36,.74],[1,4,2.4,39,.82],[1,6.65,1.3,44,.80],[1,8,3.6,54,.90],[1,12,2.4,57,.88],[1,14.65,1.3,54,.84],
+  // Bars 2-3: Neutral Mode on Root 14 (45 = root, 54 = neutral 3rd, 59 = neutral 4th)
+  [2,0,3.4,54,.90],[2,4,2.4,50,.84],[2,6.65,1.3,45,.80],[2,8,3.4,59,.92],[2,12,2.4,54,.86],[2,14.65,1.3,50,.78],
+  [3,0,2.4,45,.84],[3,2.65,1.3,41,.76],[3,4,2.4,45,.84],[3,6.65,1.3,50,.82],[3,8,3.6,54,.88],[3,12,3.4,51,.84],
+  // Bars 4-5: Lydian 7/4 on Root 10 (41 = root, 51 = 5/4 M3, 56 = #4, 59 = P5)
+  [4,0,2.5,51,.88],[4,2.65,1.3,56,.86],[4,4,3.4,59,.92],[4,8,2.4,56,.86],[4,10.65,1.3,51,.80],[4,12,3.4,46,.84],
+  [5,0,2.4,41,.82],[5,2.65,1.3,46,.80],[5,4,2.4,51,.86],[5,6.65,1.3,56,.84],[5,8,3.4,59,.92],[5,12,3.6,56,.88],
+  // Bars 6-7: Subminor (56) -> Neutral (58) -> Pure Major 3rd (59) diesis resolution!
+  [6,0,3.2,56,.90],[6,4,2.4,54,.84],[6,6.65,1.3,49,.80],[6,8,3.2,43,.84],[6,12,2.4,49,.84],[6,14.65,1.3,54,.82],
+  [7,0,2.5,56,.86],[7,2.65,1.3,58,.88],[7,4,3.4,59,.94],[7,8,2.4,54,.86],[7,10.65,1.3,49,.82],[7,12,2.4,43,.84],[7,14.65,1.3,39,.82]
+ ];
+ const padA=[
+  [0,0,15.5,[8,26],.56],[1,0,15.5,[8,23],.54],
+  [2,0,15.5,[23,41],.58],[3,0,15.5,[19,36],.56],
+  [4,0,15.5,[20,35],.58],[5,0,15.5,[20,33],.56],
+  [6,0,15.5,[25,43],.58],[7,0,15.5,[28,43],.62]
+ ];
+ // Pattern B: Modulating Interlude (A Dorian-7/4 [13] -> C# Neutral-Lydian [23] -> F-half-# Subminor [7] -> B7/4 [18])
+ const bassB=[
+  [0,0,3.6,-18,.90],[0,4,3.6,-13,.82],[0,8,3.6,-10,.84],[0,12,3.6,-5,.82],
+  [1,0,3.6,-18,.88],[1,4,3.6,-5,.82],[1,8,3.6,-10,.84],[1,12,3.6,-9,.80],
+  [2,0,3.6,-8,.90],[2,4,3.6,-3,.82],[2,8,3.6,1,.86],[2,12,3.6,-3,.82],
+  [3,0,3.6,-8,.88],[3,4,3.6,1,.84],[3,8,3.6,-3,.82],[3,12,3.6,-22,.82],
+  [4,0,3.6,-24,.92],[4,4,3.6,-19,.82],[4,8,3.6,-17,.86],[4,12,3.6,-11,.84],
+  [5,0,3.6,-24,.90],[5,4,3.6,-17,.84],[5,8,3.6,-11,.84],[5,12,3.6,-14,.82],
+  [6,0,3.6,-13,.92],[6,4,3.6,-8,.84],[6,8,3.6,-3,.88],[6,12,3.6,5,.84],
+  [7,0,3.6,-13,.92],[7,4,3.6,-18,.84],[7,8,3.6,-21,.84],[7,12,3.6,-28,.86]
+ ];
+ const compB=[
+  [0,0,2.8,[21,31,38],.72],[0,6.65,2.6,[18,21,31,38],.68],[0,12,2.6,[21,26,38],.68],
+  [1,2.65,2.4,[18,21,31,38],.70],[1,8,3.0,[21,31,36,38],.72],
+  [2,0,3.0,[23,32,41,50],.74],[2,6.65,2.6,[28,32,41,50],.68],[2,12,2.6,[23,32,45,50],.70],
+  [3,2.65,2.4,[28,37,41,50],.70],[3,8,3.2,[23,32,41,45],.72],
+  [4,0,3.0,[14,25,32,38],.74],[4,6.65,2.4,[12,14,25,32],.68],[4,12,2.6,[14,20,25,32],.70],
+  [5,2.65,2.4,[12,14,25,32],.70],[5,8,3.0,[14,25,32,38],.72],
+  [6,0,2.8,[18,28,36,43],.76],[6,6.65,2.6,[23,28,36,43],.72],[6,12,2.6,[28,33,43],.72],
+  [7,0,3.0,[18,28,36,43],.78],[7,8,3.4,[23,28,34,43],.76]
+ ];
+ const leadB=[
+  [0,0,2.5,52,.86],[0,2.65,1.3,57,.84],[0,4,3.4,49,.88],[0,8,2.4,44,.82],[0,10.65,1.3,49,.80],[0,12,3.4,52,.86],
+  [1,0,2.4,57,.88],[1,2.65,1.3,54,.84],[1,4,3.4,52,.86],[1,8,3.6,49,.84],[1,12,3.4,54,.86],
+  [2,0,3.2,54,.88],[2,4,2.4,59,.92],[2,6.65,1.3,54,.84],[2,8,3.4,50,.86],[2,12,3.4,45,.82],
+  [3,0,2.4,50,.84],[3,2.65,1.3,54,.86],[3,4,3.4,59,.92],[3,8,3.6,55,.88],[3,12,3.4,50,.84],
+  [4,0,2.5,45,.86],[4,2.65,1.3,43,.84],[4,4,3.4,38,.86],[4,8,2.4,43,.84],[4,10.65,1.3,45,.84],[4,12,3.4,51,.88],
+  [5,0,2.4,56,.90],[5,2.65,1.3,51,.84],[5,4,3.4,45,.86],[5,8,3.6,43,.84],[5,12,3.4,49,.86],
+  [6,0,2.5,54,.88],[6,2.65,1.3,59,.92],[6,4,3.4,56,.88],[6,8,2.4,54,.86],[6,10.65,1.3,49,.82],[6,12,3.4,43,.86],
+  [7,0,2.4,49,.86],[7,2.65,1.3,54,.88],[7,4,2.4,58,.90],[7,6.65,1.3,59,.92],[7,8,3.6,54,.88],[7,12,3.4,49,.84]
+ ];
+ const padB=[
+  [0,0,15.5,[21,38],.54],[1,0,15.5,[18,38],.52],
+  [2,0,15.5,[32,50],.56],[3,0,15.5,[28,45],.54],
+  [4,0,15.5,[14,32],.56],[5,0,15.5,[12,32],.54],
+  [6,0,15.5,[28,43],.58],[7,0,15.5,[23,43],.60]
+ ];
+ // Pattern C: Energetic Microtonal Solo Chorus with diesis enclosures over the 4-root journey
+ const bassC=[
+  [0,0,2.6,-31,.94],[0,2.65,1.2,-26,.78],[0,4,3.6,-23,.88],[0,8,2.6,-18,.86],[0,10.65,1.2,-13,.80],[0,12,3.6,-8,.84],
+  [1,0,3.6,-5,.88],[1,4,3.6,-8,.84],[1,8,3.6,-13,.86],[1,12,2.4,-18,.82],[1,14.65,1.2,-16,.76],
+  [2,0,2.6,-17,.94],[2,2.65,1.2,-12,.78],[2,4,3.6,-8,.88],[2,8,3.6,-3,.86],[2,12,3.6,1,.84],
+  [3,0,3.6,-3,.86],[3,4,3.6,-8,.84],[3,8,3.6,-12,.82],[3,12,2.4,-19,.84],[3,14.65,1.2,-20,.76],
+  [4,0,2.6,-21,.94],[4,2.65,1.2,-16,.78],[4,4,3.6,-11,.88],[4,8,3.6,-6,.88],[4,12,3.6,-3,.86],
+  [5,0,3.6,-6,.88],[5,4,3.6,-11,.84],[5,8,3.6,-16,.84],[5,12,2.4,-14,.84],[5,14.65,1.2,-12,.76],
+  [6,0,2.6,-13,.94],[6,2.65,1.2,-8,.78],[6,4,3.6,-6,.88],[6,8,3.6,0,.86],[6,12,3.6,-6,.84],
+  [7,0,2.6,-13,.94],[7,2.65,1.2,-3,.84],[7,4,3.6,-8,.86],[7,8,3.6,-18,.84],[7,12,2.4,-28,.88],[7,14.65,1.2,-30,.78]
+ ];
+ const compC=[
+  [0,0,1.8,[8,18,26,36],.78],[0,4,1.6,[8,23,26,36],.72],[0,6.65,2.2,[8,18,26,36],.74],[0,10.65,1.8,[13,23,31],.70],[0,14.65,1.3,[8,18,26,36],.72],
+  [1,2.65,1.8,[8,23,26,36],.74],[1,8,2.2,[8,18,23,31],.76],[1,12,2.2,[13,23,26,36],.72],
+  [2,0,1.8,[14,23,32,41],.78],[2,4,1.6,[19,28,36,41],.72],[2,6.65,2.2,[14,23,32,41],.74],[2,12,2.0,[19,23,36,41],.72],
+  [3,2.65,1.8,[14,23,32,41],.74],[3,8,2.4,[19,28,36,41],.76],[3,14.65,1.3,[15,20,28,35],.70],
+  [4,0,1.8,[15,20,28,35],.78],[4,4,1.6,[20,25,28,35],.74],[4,6.65,2.2,[15,20,25,35],.74],[4,12,2.0,[20,28,33,35],.74],
+  [5,2.65,1.8,[15,20,28,35],.74],[5,8,2.4,[20,25,28,35],.76],[5,14.65,1.3,[18,25,36,43],.72],
+  [6,0,1.8,[18,25,36,43],.78],[6,6.65,2.2,[23,25,36,43],.74],[6,10.65,1.8,[18,25,31,43],.74],[6,14.65,1.3,[18,28,36,43],.76],
+  [7,2.65,1.8,[23,28,36,43],.78],[7,6.65,2.2,[18,28,36,43],.80],[7,12,2.6,[28,34,43],.78]
+ ];
+ const leadC=[
+  [0,0,1.8,49,.88],[0,2.65,1.2,54,.84],[0,4,1.8,57,.90],[0,6.65,1.2,54,.82],[0,8,1.8,49,.86],[0,10.65,1.2,44,.80],[0,12,1.8,39,.84],[0,14.65,1.2,44,.82],
+  [1,0,1.8,49,.88],[1,2.65,1.2,51,.84],[1,4,1.8,54,.90],[1,6.65,1.2,57,.88],[1,8,2.4,60,.94],[1,10.65,1.2,57,.86],[1,12,2.4,54,.88],[1,14.65,1.2,50,.82],
+  [2,0,1.8,54,.90],[2,2.65,1.2,59,.92],[2,4,1.8,54,.86],[2,6.65,1.2,50,.82],[2,8,1.8,45,.86],[2,10.65,1.2,50,.84],[2,12,1.8,54,.88],[2,14.65,1.2,59,.90],
+  [3,0,2.4,59,.92],[3,2.65,1.2,57,.84],[3,4,1.8,54,.88],[3,6.65,1.2,50,.82],[3,8,2.4,45,.86],[3,10.65,1.2,48,.82],[3,12,2.4,51,.88],[3,14.65,1.2,54,.84],
+  [4,0,1.8,56,.90],[4,2.65,1.2,59,.92],[4,4,1.8,56,.88],[4,6.65,1.2,51,.84],[4,8,1.8,46,.84],[4,10.65,1.2,41,.80],[4,12,1.8,46,.84],[4,14.65,1.2,51,.86],
+  [5,0,1.8,56,.90],[5,2.65,1.2,59,.92],[5,4,2.4,61,.94],[5,6.65,1.2,59,.88],[5,8,1.8,56,.90],[5,10.65,1.2,51,.84],[5,12,2.4,56,.88],[5,14.65,1.2,54,.84],
+  [6,0,1.8,56,.90],[6,2.65,1.2,54,.84],[6,4,1.8,49,.86],[6,6.65,1.2,43,.82],[6,8,1.8,49,.86],[6,10.65,1.2,54,.86],[6,12,1.8,56,.88],[6,14.65,1.2,58,.90],
+  [7,0,1.8,59,.94],[7,2.65,1.2,58,.86],[7,4,1.8,56,.88],[7,6.65,1.2,54,.84],[7,8,1.8,49,.88],[7,10.65,1.2,43,.84],[7,12,2.4,39,.86],[7,14.65,1.2,44,.84]
+ ];
+ const padC=[
+  [0,0,7.5,[8,26,36],.56],[0,8,7.5,[8,23,36],.54],[1,0,15.5,[8,18,26],.56],
+  [2,0,7.5,[14,23,41],.58],[2,8,7.5,[19,28,41],.56],[3,0,15.5,[14,23,36],.56],
+  [4,0,7.5,[15,20,35],.58],[4,8,7.5,[20,25,35],.58],[5,0,15.5,[15,20,28],.56],
+  [6,0,15.5,[18,25,43],.58],[7,0,15.5,[18,28,43],.62]
+ ];
+ return {
+  bass:{patternA:bassA,patternB:bassB,patternC:bassC},
+  companion:{patternA:compA,patternB:compB,patternC:compC},
+  aux:{patternA:leadA,patternB:leadB,patternC:leadC},
+  texture:{patternA:padA,patternB:padB,patternC:padC}
+ };
+})();
+const __XEN_JAZZ12_SCORES=(()=>{
+ // 12-EDO semitones relative to Bb3 (0=Bb3, 2=C4, 4=D4, 5=Eb4, 7=F4, 9=G4, 11=A4, 12=Bb4).
+ // Pattern A: 8-bar modern jazz standard in Bb:
+ //   Cm9 | F13 -> F7b9 | Bbmaj9 | G7#9 -> G7b9 | Cm9 -> Fm9 | Bb13 -> Ebmaj9 | Dm7 -> G7b13 | Cm9 -> F7alt
+ const bassA=[
+  [0,0,3.5,-10,.92],[0,4,3.5,-12,.84],[0,8,3.5,-13,.86],[0,12,3.5,-15,.84],
+  [1,0,3.5,-17,.94],[1,4,3.5,-15,.84],[1,8,3.5,-13,.86],[1,12,2.4,-10,.86],[1,14.65,1.2,-11,.74],
+  [2,0,3.5,-12,.94],[2,4,3.5,-13,.84],[2,8,3.5,-15,.86],[2,12,3.5,-14,.84],
+  [3,0,3.5,-15,.92],[3,4,3.5,-11,.84],[3,8,3.5,-8,.86],[3,12,2.4,-9,.84],[3,14.65,1.2,-11,.74],
+  [4,0,3.5,-10,.92],[4,4,3.5,-15,.84],[4,8,3.5,-17,.92],[4,12,3.5,-14,.86],
+  [5,0,3.5,-12,.92],[5,4,3.5,-10,.84],[5,8,3.5,-7,.90],[5,12,3.5,-9,.84],
+  [6,0,3.5,-8,.90],[6,4,3.5,-13,.84],[6,8,3.5,-15,.90],[6,12,3.5,-11,.84],
+  [7,0,3.5,-10,.92],[7,4,3.5,-15,.84],[7,8,3.5,-17,.92],[7,12,2.4,-11,.88],[7,14.65,1.2,-9,.76]
+ ];
+ const compA=[
+  [0,0,2.8,[-7,-3,0,4],.74],[0,6.65,2.4,[-7,-3,0,4],.68],[0,14.65,1.3,[-7,-3,-1,4],.64],
+  [1,4,2.8,[-7,-3,-1,4],.74],[1,10.65,2.4,[-7,-4,-1,2],.72],
+  [2,0,3.0,[-8,-5,-1,2],.76],[2,6.65,2.4,[-8,-5,-1,2],.68],[2,14.65,1.3,[-5,-1,1,5],.66],
+  [3,4,2.8,[-5,-1,1,5],.74],[3,10.65,2.4,[-5,-2,1,3],.72],
+  [4,0,2.8,[-7,-3,0,4],.74],[4,8,2.8,[-2,2,5,9],.76],[4,14.65,1.3,[-8,-2,2,9],.66],
+  [5,4,2.4,[-8,-2,2,7],.72],[5,8,3.2,[-3,0,4,7],.76],[5,14.65,1.3,[-5,-1,2,6],.64],
+  [6,0,2.8,[-5,-1,2,6],.74],[6,8,2.8,[-5,1,5,9],.76],[6,14.65,1.3,[-7,-3,0,4],.66],
+  [7,2.65,2.4,[-7,-3,0,4],.72],[7,8,2.6,[-7,-1,3,8],.76],[7,12,2.6,[-7,-1,2,8],.74]
+ ];
+ const leadA=[
+  [0,2.65,1.3,16,.84],[0,4,2.4,14,.86],[0,6.65,1.3,12,.82],[0,8,3.2,9,.88],[0,12,2.4,5,.80],[0,14.65,1.3,7,.78],
+  [1,0,2.4,9,.84],[1,2.65,1.3,11,.84],[1,4,2.4,14,.88],[1,6.65,1.3,16,.86],[1,8,2.4,17,.92],[1,10.65,1.3,14,.84],[1,12,2.4,11,.86],[1,14.65,1.3,8,.82],
+  [2,0,3.6,7,.86],[2,4,2.4,11,.86],[2,6.65,1.3,14,.88],[2,8,3.8,16,.92],[2,12,2.4,14,.86],[2,14.65,1.3,12,.82],
+  [3,0,2.4,12,.86],[3,2.65,1.3,11,.82],[3,4,2.4,9,.84],[3,6.65,1.3,7,.80],[3,8,2.4,5,.84],[3,10.65,1.3,4,.80],[3,12,2.4,1,.82],[3,14.65,1.3,2,.80],
+  [4,0,2.4,5,.84],[4,2.65,1.3,9,.84],[4,4,3.2,12,.88],[4,8,2.4,14,.88],[4,10.65,1.3,17,.92],[4,12,2.4,14,.86],[4,14.65,1.3,10,.82],
+  [5,0,2.4,9,.84],[5,2.65,1.3,10,.84],[5,4,3.2,12,.88],[5,8,2.4,16,.90],[5,10.65,1.3,19,.94],[5,12,2.4,16,.88],[5,14.65,1.3,14,.84],
+  [6,0,2.4,11,.86],[6,2.65,1.3,14,.88],[6,4,3.2,16,.90],[6,8,2.4,12,.86],[6,10.65,1.3,11,.84],[6,12,2.4,7,.82],[6,14.65,1.3,5,.80],
+  [7,0,2.4,7,.84],[7,2.65,1.3,9,.84],[7,4,2.4,12,.88],[7,6.65,1.3,15,.90],[7,8,2.4,14,.88],[7,10.65,1.3,11,.84],[7,12,2.4,8,.84],[7,14.65,1.3,7,.82]
+ ];
+ const padA=[
+  [0,0,15.5,[-7,0],.52],[1,0,15.5,[-7,-1],.54],
+  [2,0,15.5,[-8,-1],.54],[3,0,15.5,[-5,1],.54],
+  [4,0,7.5,[-7,0],.52],[4,8,7.5,[-2,5],.54],
+  [5,0,7.5,[-8,-2],.52],[5,8,7.5,[-3,4],.54],
+  [6,0,7.5,[-5,2],.52],[6,8,7.5,[-5,1],.54],
+  [7,0,7.5,[-7,0],.52],[7,8,7.5,[-7,-1],.56]
+ ];
+ // Pattern B: Bridge (Gm9 | C13 | Fm9 | Bb13 | Ebmaj9 | Ab13#11 | Dm7b5 | G7alt)
+ const bassB=[
+  [0,0,3.5,-15,.92],[0,4,3.5,-13,.84],[0,8,3.5,-12,.86],[0,12,3.5,-11,.84],
+  [1,0,3.5,-10,.92],[1,4,3.5,-12,.84],[1,8,3.5,-13,.86],[1,12,3.5,-15,.84],
+  [2,0,3.5,-17,.94],[2,4,3.5,-15,.84],[2,8,3.5,-14,.86],[2,12,3.5,-13,.84],
+  [3,0,3.5,-12,.92],[3,4,3.5,-10,.84],[3,8,3.5,-8,.86],[3,12,3.5,-8,.84],
+  [4,0,3.5,-7,.90],[4,4,3.5,-8,.84],[4,8,3.5,-10,.86],[4,12,3.5,-12,.84],
+  [5,0,3.5,-14,.92],[5,4,3.5,-12,.84],[5,8,3.5,-10,.86],[5,12,3.5,-9,.84],
+  [6,0,3.5,-8,.90],[6,4,3.5,-10,.84],[6,8,3.5,-14,.88],[6,12,3.5,-13,.84],
+  [7,0,3.5,-15,.92],[7,4,3.5,-11,.84],[7,8,3.5,-8,.86],[7,12,3.5,-9,.86]
+ ];
+ const compB=[
+  [0,0,2.8,[-3,0,4,7],.74],[0,6.65,2.4,[-3,0,4,7],.68],[0,14.65,1.3,[-6,-2,4,9],.66],
+  [1,4,2.8,[-6,-2,4,9],.74],[1,10.65,2.4,[-6,-2,2,9],.70],
+  [2,0,2.8,[-2,2,5,9],.74],[2,6.65,2.4,[-2,2,5,9],.68],[2,14.65,1.3,[-8,-2,2,9],.66],
+  [3,4,2.8,[-8,-2,2,9],.74],[3,10.65,2.4,[-8,-2,0,7],.70],
+  [4,0,3.0,[-3,0,4,7],.76],[4,6.65,2.4,[-3,0,4,7],.70],[4,14.65,1.3,[-4,0,4,8],.68],
+  [5,4,2.8,[-4,0,4,8],.76],[5,10.65,2.4,[-4,0,2,8],.72],
+  [6,0,2.8,[-5,-2,2,5],.74],[6,6.65,2.4,[-5,-2,2,5],.70],[6,14.65,1.3,[-5,-2,1,5],.68],
+  [7,2.65,2.6,[-5,-2,1,5],.76],[7,8,3.0,[-5,-2,1,3],.76]
+ ];
+ const leadB=[
+  [0,0,3.2,12,.88],[0,4,2.4,14,.86],[0,6.65,1.3,16,.88],[0,8,3.2,19,.92],[0,12,2.4,16,.86],[0,14.65,1.3,14,.84],
+  [1,0,2.4,18,.90],[1,2.65,1.3,16,.86],[1,4,3.2,14,.88],[1,8,2.4,12,.84],[1,10.65,1.3,9,.82],[1,12,3.2,10,.84],
+  [2,0,3.2,10,.88],[2,4,2.4,12,.86],[2,6.65,1.3,14,.88],[2,8,3.2,17,.92],[2,12,2.4,14,.86],[2,14.65,1.3,12,.84],
+  [3,0,2.4,16,.90],[3,2.65,1.3,14,.86],[3,4,3.2,12,.88],[3,8,2.4,10,.84],[3,10.65,1.3,7,.82],[3,12,3.2,9,.84],
+  [4,0,3.6,9,.88],[4,4,2.4,12,.88],[4,6.65,1.3,16,.90],[4,8,3.6,19,.94],[4,12,3.4,16,.88],
+  [5,0,2.4,14,.88],[5,2.65,1.3,16,.90],[5,4,3.2,18,.92],[5,8,2.4,16,.88],[5,10.65,1.3,12,.84],[5,12,3.2,10,.86],
+  [6,0,2.4,10,.86],[6,2.65,1.3,12,.86],[6,4,3.2,14,.88],[6,8,2.4,10,.86],[6,10.65,1.3,9,.84],[6,12,3.2,5,.84],
+  [7,0,2.4,5,.84],[7,2.65,1.3,8,.86],[7,4,2.4,10,.88],[7,6.65,1.3,13,.90],[7,8,3.2,12,.88],[7,12,3.2,9,.84]
+ ];
+ const padB=[
+  [0,0,15.5,[0,7],.52],[1,0,15.5,[-6,4],.54],
+  [2,0,15.5,[-2,5],.52],[3,0,15.5,[-8,-2],.54],
+  [4,0,15.5,[-3,4],.54],[5,0,15.5,[-4,4],.56],
+  [6,0,15.5,[-5,-2],.54],[7,0,15.5,[-5,1],.56]
+ ];
+ // Pattern C: Swinging Bebop Solo Chorus over Bb changes
+ const bassC=[
+  [0,0,2.6,-10,.94],[0,2.65,1.2,-12,.78],[0,4,3.5,-13,.88],[0,8,3.5,-15,.86],[0,12,3.5,-16,.84],
+  [1,0,3.5,-17,.94],[1,4,3.5,-15,.86],[1,8,3.5,-13,.88],[1,12,2.4,-10,.86],[1,14.65,1.2,-11,.76],
+  [2,0,2.6,-12,.94],[2,2.65,1.2,-10,.80],[2,4,3.5,-13,.88],[2,8,3.5,-15,.86],[2,12,3.5,-14,.84],
+  [3,0,3.5,-15,.94],[3,4,3.5,-11,.86],[3,8,3.5,-8,.88],[3,12,2.4,-9,.86],[3,14.65,1.2,-11,.76],
+  [4,0,3.5,-10,.94],[4,4,3.5,-15,.86],[4,8,3.5,-17,.94],[4,12,3.5,-14,.86],
+  [5,0,3.5,-12,.94],[5,4,3.5,-10,.86],[5,8,3.5,-7,.92],[5,12,3.5,-9,.86],
+  [6,0,3.5,-8,.92],[6,4,3.5,-13,.86],[6,8,3.5,-15,.92],[6,12,3.5,-11,.86],
+  [7,0,2.6,-10,.94],[7,2.65,1.2,-12,.80],[7,4,3.5,-17,.94],[7,8,3.5,-15,.88],[7,12,2.4,-11,.90],[7,14.65,1.2,-9,.78]
+ ];
+ const compC=[
+  [0,0,1.8,[-7,-3,0,4],.78],[0,6.65,1.8,[-7,-3,0,4],.74],[0,10.65,1.8,[-7,-3,2,4],.72],[0,14.65,1.3,[-7,-3,-1,4],.72],
+  [1,2.65,1.8,[-7,-3,-1,4],.76],[1,8,2.0,[-7,-4,-1,2],.76],[1,12,2.0,[-7,-1,3,8],.74],
+  [2,0,1.8,[-8,-5,-1,2],.78],[2,4,1.8,[-8,-3,-1,2],.72],[2,6.65,2.0,[-8,-5,-1,2],.74],[2,14.65,1.3,[-5,-1,1,5],.72],
+  [3,2.65,1.8,[-5,-1,1,5],.76],[3,8,2.2,[-5,-2,1,3],.76],[3,12,2.0,[-5,-2,1,5],.74],
+  [4,0,1.8,[-7,-3,0,4],.76],[4,4,1.8,[-7,-3,0,4],.72],[4,8,2.0,[-2,2,5,9],.78],[4,14.65,1.3,[-8,-2,2,9],.72],
+  [5,2.65,1.8,[-8,-2,2,9],.74],[5,8,2.2,[-3,0,4,7],.78],[5,12,2.0,[-3,0,4,9],.74],
+  [6,0,1.8,[-5,-1,2,6],.76],[6,6.65,1.8,[-5,-1,2,6],.72],[6,8,2.2,[-5,1,5,9],.78],[6,14.65,1.3,[-7,-3,0,4],.72],
+  [7,2.65,1.8,[-7,-3,0,4],.74],[7,6.65,2.0,[-7,-1,3,8],.78],[7,12,2.4,[-7,-1,2,8],.78]
+ ];
+ const leadC=[
+  [0,0,1.8,14,.88],[0,2.65,1.2,16,.84],[0,4,1.8,17,.90],[0,6.65,1.2,19,.92],[0,8,1.8,17,.86],[0,10.65,1.2,16,.84],[0,12,1.8,14,.86],[0,14.65,1.2,12,.82],
+  [1,0,1.8,11,.88],[1,2.65,1.2,14,.86],[1,4,1.8,16,.90],[1,6.65,1.2,17,.92],[1,8,1.8,15,.88],[1,10.65,1.2,14,.86],[1,12,1.8,11,.86],[1,14.65,1.2,8,.84],
+  [2,0,1.8,7,.86],[2,2.65,1.2,9,.84],[2,4,1.8,11,.88],[2,6.65,1.2,12,.88],[2,8,1.8,14,.90],[2,10.65,1.2,16,.92],[2,12,2.4,19,.94],[2,14.65,1.2,16,.86],
+  [3,0,1.8,17,.90],[3,2.65,1.2,15,.86],[3,4,1.8,14,.88],[3,6.65,1.2,12,.84],[3,8,1.8,11,.86],[3,10.65,1.2,9,.84],[3,12,1.8,7,.84],[3,14.65,1.2,5,.82],
+  [4,0,1.8,9,.86],[4,2.65,1.2,12,.88],[4,4,1.8,14,.90],[4,6.65,1.2,16,.90],[4,8,1.8,17,.92],[4,10.65,1.2,19,.94],[4,12,1.8,17,.88],[4,14.65,1.2,14,.84],
+  [5,0,1.8,12,.88],[5,2.65,1.2,14,.88],[5,4,1.8,16,.90],[5,6.65,1.2,17,.92],[5,8,1.8,19,.94],[5,10.65,1.2,21,.94],[5,12,2.4,19,.90],[5,14.65,1.2,16,.86],
+  [6,0,1.8,14,.88],[6,2.65,1.2,16,.88],[6,4,1.8,18,.90],[6,6.65,1.2,16,.86],[6,8,1.8,17,.90],[6,10.65,1.2,15,.86],[6,12,1.8,14,.88],[6,14.65,1.2,12,.84],
+  [7,0,1.8,14,.88],[7,2.65,1.2,12,.84],[7,4,1.8,9,.86],[7,6.65,1.2,11,.86],[7,8,1.8,15,.90],[7,10.65,1.2,14,.88],[7,12,2.4,11,.88],[7,14.65,1.2,8,.84]
+ ];
+ const padC=[
+  [0,0,15.5,[-7,0,4],.52],[1,0,15.5,[-7,-1,4],.54],
+  [2,0,15.5,[-8,-1,2],.54],[3,0,15.5,[-5,1,5],.54],
+  [4,0,7.5,[-7,0,4],.52],[4,8,7.5,[-2,5,9],.54],
+  [5,0,7.5,[-8,-2,2],.52],[5,8,7.5,[-3,4,7],.54],
+  [6,0,7.5,[-5,2,6],.52],[6,8,7.5,[-5,1,5],.54],
+  [7,0,7.5,[-7,0,4],.52],[7,8,7.5,[-7,-1,3],.56]
+ ];
+ return {
+  bass:{patternA:bassA,patternB:bassB,patternC:bassC},
+  companion:{patternA:compA,patternB:compB,patternC:compC},
+  aux:{patternA:leadA,patternB:leadB,patternC:leadC},
+  texture:{patternA:padA,patternB:padB,patternC:padC}
+ };
+})();
+const __XEN_BAROQUE_JI_SCORES=(()=>{
+ // Pure 5-limit Just Intonation (RW degrees at D4 = 293.66 Hz):
+ // 0:D(1/1), 1:E(9/8), 2:F(6/5), 3:F#(5/4), 4:G(4/3), 6:A(3/2), 7:Bb(8/5), 9:B(5/3), 11:C#(15/8)
+ // Voices: texture = Soprano (bell_tone), aux = Alto (reedTone), companion = Tenor (clean_pluck), bass = Bass (haloStrings)
+ // Subject in D minor (2 bars, shifted to octave `o`):
+ const subj=(b0,o,v)=>[
+  [b0,0,3.8,[o,0],v],[b0,4,3.8,[o,6],v+.04],[b0,8,2.85,[o,2],v],[b0,11,0.95,[o,1],v-.06],[b0,12,1.9,[o,0],v],[b0,14,1.9,[o,2],v],
+  [b0+1,0,1.9,[o,1],v],[b0+1,2,1.9,[o-1,11],v-.04],[b0+1,4,1.9,[o,0],v],[b0+1,6,1.9,[o,1],v],
+  [b0+1,8,0.95,[o,2],v],[b0+1,9,0.95,[o,4],v],[b0+1,10,0.95,[o,6],v+.04],[b0+1,11,0.95,[o,7],v+.04],
+  [b0+1,12,1.9,[o,6],v+.02],[b0+1,14,1.9,[o,4],v-.02]
+ ];
+ // Tonal Answer at the Dominant A (pure 5-limit A-D-C#-B-A hexachord, shifted to octave `o` where root A is [o-1,6]):
+ const answ=(b0,o,v)=>[
+  [b0,0,3.8,[o-1,6],v],[b0,4,3.8,[o,0],v+.04],[b0,8,2.85,[o-1,11],v],[b0,11,0.95,[o-1,9],v-.06],[b0,12,1.9,[o-1,6],v],[b0,14,1.9,[o-1,11],v],
+  [b0+1,0,1.9,[o-1,9],v],[b0+1,2,1.9,[o-1,6],v-.04],[b0+1,4,1.9,[o-1,9],v],[b0+1,6,1.9,[o-1,11],v],
+  [b0+1,8,0.95,[o,0],v],[b0+1,9,0.95,[o,1],v],[b0+1,10,0.95,[o,3],v+.04],[b0+1,11,0.95,[o,1],v],
+  [b0+1,12,1.9,[o,0],v+.02],[b0+1,14,1.9,[o-1,11],v-.02]
+ ];
+ // Pattern A: Authentic 4-Voice Baroque Fugal Exposition (Soprano -> Alto -> Tenor -> Bass)
+ const sopA=[
+  ...subj(0,0,.84),
+  // Bars 2-3: Countersubject above Alto's Tonal Answer
+  [2,0,1.9,[0,2],.78],[2,2,1.9,[0,1],.74],[2,4,1.9,[0,2],.78],[2,6,1.9,[0,6],.82],
+  [2,8,1.9,[0,6],.82],[2,10,1.9,[0,4],.78],[2,12,1.9,[0,3],.80],[2,14,1.9,[0,1],.76],
+  [3,0,1.9,[0,4],.78],[3,2,1.9,[0,3],.78],[3,4,1.9,[0,4],.80],[3,6,1.9,[0,1],.76],
+  [3,8,1.9,[0,3],.80],[3,10,1.9,[0,6],.84],[3,12,1.9,[0,6],.84],[3,14,1.9,[0,6],.82],
+  // Bars 4-5: Free sparkling counterpoint above Tenor Subject & Alto Countersubject
+  [4,0,3.8,[0,2],.80],[4,4,1.9,[0,4],.78],[4,6,1.9,[0,6],.82],[4,8,1.9,[0,7],.84],[4,10,1.9,[0,6],.80],[4,12,1.9,[0,4],.78],[4,14,1.9,[0,2],.76],
+  [5,0,1.9,[0,1],.78],[5,2,1.9,[0,6],.82],[5,4,1.9,[0,6],.82],[5,6,1.9,[0,4],.78],[5,8,1.9,[0,2],.80],[5,10,1.9,[0,7],.84],[5,12,1.9,[0,6],.84],[5,14,1.9,[0,4],.80],
+  // Bars 6-7: Four-voice climax & authentic cadence in D minor
+  [6,0,1.9,[0,2],.82],[6,2,1.9,[0,6],.86],[6,4,3.8,[1,0],.90],[6,8,1.9,[0,7],.86],[6,10,1.9,[0,6],.84],[6,12,1.9,[0,4],.82],[6,14,1.9,[0,2],.80],
+  [7,0,1.9,[0,4],.84],[7,2,1.9,[0,7],.88],[7,4,1.9,[0,6],.86],[7,6,1.9,[0,1],.84],[7,8,2.8,[0,1],.86],[7,11,0.95,[0,0],.82],[7,12,3.8,[0,0],.90]
+ ];
+ const altoA=[
+  // Bars 0-1: Rest (Soprano alone)
+  ...answ(2,0,.82),
+  // Bars 4-5: Countersubject above Tenor Subject
+  [4,0,1.9,[0,0],.78],[4,2,1.9,[-1,11],.74],[4,4,1.9,[0,0],.78],[4,6,1.9,[0,2],.80],
+  [4,8,1.9,[0,0],.78],[4,10,1.9,[-1,7],.76],[4,12,1.9,[-1,6],.78],[4,14,1.9,[0,0],.78],
+  [5,0,1.9,[-1,6],.76],[5,2,1.9,[-1,11],.78],[5,4,1.9,[0,0],.80],[5,6,1.9,[-1,6],.76],
+  [5,8,1.9,[0,0],.78],[5,10,1.9,[0,2],.80],[5,12,1.9,[0,1],.80],[5,14,1.9,[-1,11],.78],
+  // Bars 6-7: Four-voice harmonic weaving to D-minor cadence
+  [6,0,3.8,[0,0],.80],[6,4,1.9,[0,2],.82],[6,6,1.9,[0,0],.80],[6,8,3.8,[0,0],.80],[6,12,1.9,[-1,7],.78],[6,14,1.9,[-1,6],.78],
+  [7,0,3.8,[-1,7],.82],[7,4,1.9,[-1,6],.80],[7,6,1.9,[-1,11],.82],[7,8,3.8,[-1,11],.84],[7,12,3.8,[0,2],.86]
+ ];
+ const tenorA=[
+  // Bars 0-3: Rest (Soprano & Alto)
+  ...subj(4,-1,.82),
+  // Bars 6-7: Harpsichord/lute Tenor counterpoint above Bass entry
+  [6,0,1.9,[-1,6],.78],[6,2,1.9,[-1,4],.76],[6,4,1.9,[-1,2],.78],[6,6,1.9,[-1,6],.80],
+  [6,8,1.9,[-1,7],.82],[6,10,1.9,[-1,4],.78],[6,12,1.9,[-1,2],.80],[6,14,1.9,[-1,0],.78],
+  [7,0,1.9,[-1,4],.80],[7,2,1.9,[-1,2],.78],[7,4,1.9,[-1,1],.82],[7,6,1.9,[-1,6],.82],
+  [7,8,1.9,[-1,6],.84],[7,10,1.9,[-1,4],.80],[7,12,3.8,[-1,6],.86]
+ ];
+ const bassA=[
+  // Bars 0-5: Rest until 4th-voice Bass Entry!
+  ...answ(6,-1,.88).slice(0,8),
+  // Bar 7: Cadential Baroque Bass (iv -> V -> i: G2 -> A2 -> A1/D2)
+  [7,0,3.8,[-2,4],.88],[7,4,3.8,[-2,6],.90],[7,8,3.8,[-2,6],.92],[7,12,3.8,[-2,0],.94]
+ ];
+ // Pattern B: Baroque Episode (Bars 0-3) & Tight 4-Voice Stretto (Bars 4-7)
+ const sopB=[
+  // Episode trading 16th-note subject tail
+  [0,0,0.95,[0,2],.80],[0,1,0.95,[0,4],.80],[0,2,0.95,[0,6],.84],[0,3,0.95,[0,7],.84],[0,4,3.8,[0,6],.86],[0,8,3.8,[0,4],.80],[0,12,3.8,[0,2],.80],
+  [1,0,1.9,[0,4],.80],[1,2,1.9,[0,7],.84],[1,4,0.95,[0,6],.82],[1,5,0.95,[0,4],.80],[1,6,0.95,[0,2],.80],[1,7,0.95,[0,1],.78],[1,8,3.8,[0,2],.82],[1,12,3.8,[0,1],.80],
+  [2,0,3.8,[0,0],.82],[2,4,0.95,[0,2],.80],[2,5,0.95,[0,4],.82],[2,6,0.95,[0,6],.84],[2,7,0.95,[0,7],.86],[2,8,3.8,[1,0],.88],[2,12,3.8,[0,7],.84],
+  [3,0,1.9,[0,6],.84],[3,2,1.9,[0,4],.80],[3,4,1.9,[0,2],.82],[3,6,1.9,[0,1],.80],[3,8,3.8,[0,6],.86],[3,12,3.8,[0,1],.84],
+  // Stretto: Soprano leads at Bar 4.0!
+  ...subj(4,0,.88),
+  [6,0,1.9,[0,2],.84],[6,2,1.9,[0,4],.84],[6,4,1.9,[0,6],.88],[6,6,1.9,[0,7],.88],[6,8,3.8,[1,0],.92],[6,12,3.8,[0,7],.86],
+  [7,0,1.9,[0,6],.88],[7,2,1.9,[0,4],.84],[7,4,1.9,[0,3],.86],[7,6,1.9,[0,1],.84],[7,8,7.6,[0,6],.90]
+ ];
+ const altoB=[
+  [0,0,3.8,[0,0],.78],[0,4,0.95,[-1,11],.76],[0,5,0.95,[0,0],.78],[0,6,0.95,[0,1],.80],[0,7,0.95,[0,2],.82],[0,8,3.8,[0,0],.80],[0,12,3.8,[-1,7],.78],
+  [1,0,3.8,[-1,7],.80],[1,4,3.8,[-1,6],.78],[1,8,0.95,[-1,7],.78],[1,9,0.95,[0,0],.80],[1,10,0.95,[0,1],.80],[1,11,0.95,[0,2],.82],[1,12,3.8,[-1,11],.80],
+  [2,0,1.9,[0,2],.80],[2,2,1.9,[0,1],.78],[2,4,3.8,[0,0],.80],[2,8,1.9,[0,2],.82],[2,10,1.9,[0,4],.82],[2,12,3.8,[0,2],.80],
+  [3,0,3.8,[0,1],.80],[3,4,3.8,[-1,11],.80],[3,8,3.8,[0,1],.82],[3,12,3.8,[-1,11],.82],
+  // Stretto: Alto answers 2 beats after Soprano (Bar 4 beat 3)!
+  [4,8,3.8,[-1,6],.84],[4,12,3.8,[0,0],.86],
+  [5,0,2.85,[-1,11],.84],[5,3,0.95,[-1,9],.78],[5,4,1.9,[-1,6],.82],[5,6,1.9,[-1,11],.84],
+  [5,8,1.9,[-1,9],.80],[5,10,1.9,[-1,6],.80],[5,12,1.9,[-1,9],.82],[5,14,1.9,[-1,11],.84],
+  [6,0,1.9,[0,0],.84],[6,2,1.9,[0,2],.84],[6,4,3.8,[0,4],.86],[6,8,1.9,[0,2],.84],[6,10,1.9,[0,0],.82],[6,12,3.8,[0,2],.84],
+  [7,0,3.8,[0,1],.84],[7,4,3.8,[-1,11],.84],[7,8,7.6,[0,1],.88]
+ ];
+ const tenorB=[
+  [0,0,3.8,[-1,6],.78],[0,4,3.8,[-1,2],.78],[0,8,0.95,[-1,4],.78],[0,9,0.95,[-1,6],.80],[0,10,0.95,[-1,7],.82],[0,11,0.95,[0,0],.82],[0,12,3.8,[-1,6],.80],
+  [1,0,3.8,[-1,4],.80],[1,4,3.8,[-1,2],.78],[1,8,3.8,[-1,4],.80],[1,12,3.8,[-1,6],.82],
+  [2,0,0.95,[-1,2],.78],[2,1,0.95,[-1,4],.78],[2,2,0.95,[-1,6],.80],[2,3,0.95,[-1,7],.82],[2,4,3.8,[-1,6],.82],[2,8,3.8,[-1,7],.82],[2,12,3.8,[-1,4],.80],
+  [3,0,3.8,[-1,6],.82],[3,4,3.8,[-1,6],.82],[3,8,3.8,[-1,11],.84],[3,12,3.8,[-1,6],.82],
+  // Stretto: Tenor enters with Subject at Bar 5.0!
+  ...subj(5,-1,.86),
+  [7,0,1.9,[-1,6],.84],[7,2,1.9,[-1,4],.82],[7,4,1.9,[-1,6],.84],[7,6,1.9,[-1,1],.82],[7,8,7.6,[-1,11],.86]
+ ];
+ const bassB=[
+  [0,0,3.8,[-2,0],.88],[0,4,3.8,[-2,2],.84],[0,8,3.8,[-2,4],.86],[0,12,3.8,[-2,2],.84],
+  [1,0,3.8,[-2,4],.86],[1,4,3.8,[-2,0],.84],[1,8,3.8,[-2,7],.86],[1,12,3.8,[-2,6],.88],
+  [2,0,3.8,[-2,0],.88],[2,4,3.8,[-2,6],.86],[2,8,3.8,[-2,7],.88],[2,12,3.8,[-2,4],.86],
+  [3,0,3.8,[-2,6],.88],[3,4,3.8,[-2,6],.88],[3,8,3.8,[-2,6],.90],[3,12,3.8,[-2,6],.90],
+  // Stretto: Bass enters with Subject head at Bar 5 beat 3!
+  [5,8,3.8,[-2,0],.90],[5,12,3.8,[-2,6],.92],
+  [6,0,2.85,[-2,2],.88],[6,3,0.95,[-2,1],.82],[6,4,1.9,[-2,0],.88],[6,6,1.9,[-2,2],.86],[6,8,3.8,[-2,4],.90],[6,12,3.8,[-2,7],.88],
+  [7,0,3.8,[-2,6],.90],[7,4,3.8,[-2,6],.92],[7,8,7.6,[-2,6],.94]
+ ];
+ // Pattern C: Grand Organ Pedal Point (Dominant A -> Tonic D) & Pure JI Picardy Third Finale (D-F#-A)
+ const sopC=[
+  [0,0,1.9,[0,6],.86],[0,2,1.9,[0,7],.84],[0,4,1.9,[0,6],.86],[0,6,1.9,[0,4],.82],[0,8,0.95,[0,2],.82],[0,9,0.95,[0,4],.82],[0,10,0.95,[0,6],.86],[0,11,0.95,[0,7],.88],[0,12,3.8,[1,0],.90],
+  [1,0,1.9,[0,7],.86],[1,2,1.9,[0,6],.84],[1,4,1.9,[0,4],.84],[1,6,1.9,[0,2],.82],[1,8,1.9,[0,1],.84],[1,10,1.9,[0,4],.84],[1,12,1.9,[0,2],.84],[1,14,1.9,[0,1],.82],
+  [2,0,3.8,[0,6],.88],[2,4,1.9,[0,4],.84],[2,6,1.9,[0,6],.86],[2,8,1.9,[0,7],.88],[2,10,1.9,[1,0],.92],[2,12,1.9,[0,7],.88],[2,14,1.9,[0,6],.86],
+  [3,0,1.9,[0,4],.86],[3,2,1.9,[0,2],.84],[3,4,1.9,[0,1],.86],[3,6,1.9,[0,4],.86],[3,8,3.8,[0,6],.90],[3,12,3.8,[0,1],.88],
+  [4,0,3.8,[0,2],.88],[4,4,0.95,[0,4],.84],[4,5,0.95,[0,6],.86],[4,6,0.95,[0,7],.88],[4,7,0.95,[0,6],.86],[4,8,3.8,[0,4],.86],[4,12,3.8,[0,7],.88],
+  [5,0,1.9,[0,6],.88],[5,2,1.9,[0,4],.84],[5,4,1.9,[0,2],.84],[5,6,1.9,[0,6],.88],[5,8,3.8,[1,0],.92],[5,12,3.8,[0,6],.88],
+  [6,0,1.9,[0,7],.88],[6,2,1.9,[0,4],.86],[6,4,1.9,[0,6],.88],[6,6,1.9,[0,1],.86],[6,8,2.8,[0,1],.88],[6,11,0.95,[0,0],.84],[6,12,3.8,[0,3],.90],
+  [7,0,1.9,[0,4],.88],[7,2,1.9,[0,6],.90],[7,4,1.9,[0,9],.90],[7,6,1.9,[0,11],.92],[7,8,7.8,[1,0],.94]
+ ];
+ const altoC=[
+  [0,0,3.8,[0,1],.80],[0,4,3.8,[0,2],.82],[0,8,3.8,[0,0],.82],[0,12,3.8,[0,2],.82],
+  [1,0,3.8,[0,4],.82],[1,4,3.8,[0,0],.80],[1,8,3.8,[-1,11],.82],[1,12,3.8,[-1,6],.80],
+  [2,0,3.8,[0,1],.82],[2,4,3.8,[0,0],.82],[2,8,3.8,[0,2],.84],[2,12,3.8,[0,1],.82],
+  [3,0,3.8,[0,0],.82],[3,4,3.8,[-1,11],.84],[3,8,3.8,[0,1],.86],[3,12,3.8,[-1,11],.84],
+  [4,0,3.8,[0,0],.84],[4,4,3.8,[0,2],.84],[4,8,3.8,[0,0],.84],[4,12,3.8,[0,4],.84],
+  [5,0,3.8,[0,2],.84],[5,4,3.8,[0,0],.82],[5,8,3.8,[0,2],.86],[5,12,3.8,[0,0],.84],
+  [6,0,3.8,[0,4],.86],[6,4,3.8,[0,1],.86],[6,8,3.8,[-1,11],.86],[6,12,3.8,[0,0],.86],
+  [7,0,3.8,[0,4],.86],[7,4,3.8,[0,1],.86],[7,8,7.8,[0,3],.92]
+ ];
+ const tenorC=[
+  [0,0,1.9,[-1,11],.80],[0,2,1.9,[0,0],.80],[0,4,1.9,[-1,6],.80],[0,6,1.9,[-1,7],.82],[0,8,1.9,[-1,6],.80],[0,10,1.9,[-1,4],.78],[0,12,1.9,[-1,6],.82],[0,14,1.9,[-1,7],.82],
+  [1,0,1.9,[-1,4],.80],[1,2,1.9,[-1,7],.82],[1,4,1.9,[-1,6],.82],[1,6,1.9,[-1,4],.80],[1,8,1.9,[-1,6],.82],[1,10,1.9,[-1,11],.84],[1,12,1.9,[0,0],.84],[1,14,1.9,[-1,11],.82],
+  [2,0,1.9,[-1,6],.82],[2,2,1.9,[-1,11],.84],[2,4,1.9,[0,0],.84],[2,6,1.9,[-1,7],.82],[2,8,1.9,[-1,6],.82],[2,10,1.9,[-1,4],.80],[2,12,1.9,[-1,2],.82],[2,14,1.9,[-1,4],.82],
+  [3,0,1.9,[-1,6],.84],[3,2,1.9,[-1,4],.82],[3,4,1.9,[-1,6],.84],[3,6,1.9,[-1,11],.84],[3,8,3.8,[-1,11],.86],[3,12,3.8,[-1,6],.84],
+  [4,0,1.9,[-1,6],.84],[4,2,1.9,[-1,4],.82],[4,4,1.9,[-1,2],.84],[4,6,1.9,[-1,6],.84],[4,8,1.9,[-1,7],.86],[4,10,1.9,[-1,4],.84],[4,12,1.9,[-1,7],.86],[4,14,1.9,[-1,6],.84],
+  [5,0,1.9,[-1,2],.84],[5,2,1.9,[-1,6],.86],[5,4,1.9,[-1,4],.84],[5,6,1.9,[-1,2],.84],[5,8,1.9,[-1,6],.86],[5,10,1.9,[-1,7],.86],[5,12,1.9,[-1,6],.86],[5,14,1.9,[-1,4],.84],
+  [6,0,1.9,[-1,7],.86],[6,2,1.9,[-1,4],.84],[6,4,1.9,[-1,6],.86],[6,6,1.9,[-1,4],.84],[6,8,3.8,[-1,6],.88],[6,12,3.8,[-1,6],.88],
+  [7,0,1.9,[-1,7],.86],[7,2,1.9,[-1,4],.86],[7,4,1.9,[-1,6],.88],[7,6,1.9,[-1,11],.88],[7,8,7.8,[-1,6],.92]
+ ];
+ const bassC=[
+  // Bars 0-3: Dominant Pedal on A2 ([-2,6])
+  [0,0,15.6,[-2,6],.90],[1,0,15.6,[-2,6],.90],[2,0,15.6,[-2,6],.92],[3,0,15.6,[-2,6],.92],
+  // Bars 4-7: Tonic Pedal on D2 ([-2,0]) -> iv -> V -> Grand Picardy I (D2)
+  [4,0,15.6,[-2,0],.92],[5,0,15.6,[-2,0],.92],
+  [6,0,3.8,[-2,4],.90],[6,4,3.8,[-2,6],.92],[6,8,3.8,[-2,6],.92],[6,12,3.8,[-2,0],.94],
+  [7,0,3.8,[-2,4],.90],[7,4,3.8,[-2,6],.92],[7,8,7.8,[-2,0],.96]
+ ];
+ return {
+  bass:{patternA:bassA,patternB:bassB,patternC:bassC},
+  companion:{patternA:tenorA,patternB:tenorB,patternC:tenorC},
+  aux:{patternA:altoA,patternB:altoB,patternC:altoC},
+  texture:{patternA:sopA,patternB:sopB,patternC:sopC}
+ };
+})();
+function __xenBuildBuiltinCompositionNotes(presetId,trackId,patternId,composer){
+ const pat=patternId==="patternB"||patternId==="patternC"?patternId:"patternA";
+ if(presetId==="jazz31"){
+  const evs=__XEN_JAZZ31_SCORES[trackId]?.[pat]??[];
+  const fp=trackId==="texture"?{fadeIn:.4,fadeOutMin:.4,fadeOutRatio:.28}:trackId==="aux"?{fadeIn:.1,fadeOutMin:.14,fadeOutRatio:.2}:{fadeIn:.06,fadeOutMin:.14,fadeOutRatio:.2};
+  return __xenScoreEventsToNotes(composer,trackId,evs,s=>s*(1200/31),8,fp);
+ }
+ if(presetId==="jazz12"){
+  const evs=__XEN_JAZZ12_SCORES[trackId]?.[pat]??[];
+  const fp=trackId==="texture"?{fadeIn:.45,fadeOutMin:.45,fadeOutRatio:.3}:trackId==="aux"?{fadeIn:.08,fadeOutMin:.14,fadeOutRatio:.2}:{fadeIn:.05,fadeOutMin:.12,fadeOutRatio:.18};
+  return __xenScoreEventsToNotes(composer,trackId,evs,s=>s*100,8,fp);
+ }
+ if(presetId==="baroqueJi"){
+  const evs=__XEN_BAROQUE_JI_SCORES[trackId]?.[pat]??[];
+  const fp=trackId==="bass"?{fadeIn:.12,fadeOutMin:.18,fadeOutRatio:.16}:{fadeIn:.05,fadeOutMin:.1,fadeOutRatio:.14,pairPitch:!0};
+  if(trackId==="bass")fp.pairPitch=!0;
+  return __xenScoreEventsToNotes(composer,trackId,evs,pair=>pair[0]*1200+(RW[pair[1]]?.cents??0),8,fp);
+ }
+ return [];
+}
+function __xenBuildBuiltinCompositionChoices(){
+ return __XEN_BUILTIN_COMPOSITIONS.map(spec=>{
+  const composer=B7(spec.bars,void 0,spec.presetId);
+  const project={id:spec.id,name:spec.name,composer,patternVariants:rB(composer),patternLinks:tB(composer.tracks.map(r=>r.id))};
+  return {id:project.id,name:project.name,builtIn:!0,project};
+ });
+}
+function $n(e){const t=Number.isFinite(e.baseHz)?e.baseHz:220,n=e.beatsPerBar??4,r=e.pitchLines?.length?e.pitchLines.map(s=>({...s})):sR(e.tuning??"ji",t),a=e.pitchSteps?.length?e.pitchSteps.map(s=>({...s})):WS(r,t),o=qS(e),i={pitchSteps:a,pitchLines:r,stepsPerBar:e.stepsPerBar,beatsPerBar:n,bars:e.bars};return{pitchSteps:a,pitchLines:r,timeGuideMarkers:e.timeGuideMarkers?.length?e.timeGuideMarkers.map(s=>({...s})):ll(e.bars,n,o),tracks:e.tracks.map((s,l)=>uR(s,l)),notes:e.notes.map(s=>QS(i,{...s})),selectedTrackId:e.selectedTrackId,selectedNoteId:e.selectedNoteId,compositionPresetId:e.compositionPresetId??"jazz",tuning:e.tuning??"12edo",repetitionModel:e.repetitionModel??am(e.tuning??"12edo"),baseHz:t,beatsPerBar:n,stepsPerBar:e.stepsPerBar,segmentCount:o,bars:e.bars,zoom:e.zoom,scrollX:e.scrollX,zoomY:e.zoomY??1,scrollY:e.scrollY??0,activeTrackIds:[...e.activeTrackIds],samplePlaybackSettings:__mlNormalizeSamplePlaybackSettings(e.samplePlaybackSettings),...nodalComposerSourceFields(e)}}function Bo(e,t){return e.tracks.find(n=>n.id===t)??e.tracks[0]}function XL(e,t,n,r,a){return e.notes.filter(o=>wa(e,o)===t&&n>=cn(e,o)&&n<cn(e,o)+yr(e,o)).sort((o,i)=>{if(a){const s=o.id===a?1:0,l=i.id===a?1:0;if(s!==l)return l-s}if(r){const s=o.trackId===r?1:0,l=i.trackId===r?1:0;if(s!==l)return l-s}return yr(e,o)!==yr(e,i)?yr(e,o)-yr(e,i):cn(e,o)-cn(e,i)})}function uE(e,t,n){return XL(e,t,n).length}function dE(e){return{startUnit:Math.min(e.anchorUnit,e.headUnit),endUnit:Math.max(e.anchorUnit,e.headUnit),startChannelIndex:Math.min(e.anchorChannelIndex,e.headChannelIndex),endChannelIndex:Math.max(e.anchorChannelIndex,e.headChannelIndex)}}function T7(e,t,n){const r=wa(e,t);if(r<n.startChannelIndex||r>n.endChannelIndex)return!1;const a=cn(e,t);return a+yr(e,t)>=n.startUnit&&a<=n.endUnit}function L7(e,t,n=e.bars){const r=x7(t),a=$n({...e,bars:Da(n)});return a.compositionPresetId=t,a.tuning=r.tuning,a.repetitionModel=r.repetitionModel??am(r.tuning),a.baseHz=r.baseHz,a.bars=Da(n),a.pitchLines=th(a).nextPitchLines,a.pitchSteps=th(a).nextPitchSteps,a.timeGuideMarkers=ll(a.bars,a.beatsPerBar,qS(a)),a.tracks=a.tracks.map((o,i)=>({...o,label:Lp(o.id,i),instrumentPreset:r.instrumentPresets[o.id]??o.instrumentPreset,volume:r.trackVolumes?.[o.id]??o.volume,pan:r.trackPans?.[o.id]??o.pan,patternPresetId:r.defaultTrackPatterns[o.id]??o.patternPresetId??"patternA",enabled:!0})),a.activeTrackIds=a.tracks.map(o=>o.id),a.notes=[],a.tracks.forEach(o=>{a.notes.push(...lR(o.id,o.patternPresetId??"patternA",a))}),a.notes=a.notes.map(o=>pr(a,o)).sort((o,i)=>cn(a,o)-cn(a,i)),a.selectedTrackId=a.tracks[0]?.id??"bass",a.selectedNoteId=a.notes[0]?.id??null,$n(a)}function YL(e,t,n){e.compositionPresetId||(e.compositionPresetId="jazz");const r=e.tracks.find(a=>a.id===t);r&&(r.patternPresetId=n,r.enabled=!0),e.notes=e.notes.filter(a=>a.trackId!==t),e.notes.push(...lR(t,n,e)),e.notes=e.notes.map(a=>pr(e,a)).sort((a,o)=>cn(e,a)-cn(e,o)),e.activeTrackIds.includes(t)||e.activeTrackIds.push(t),e.selectedTrackId=t,e.selectedNoteId=e.notes.find(a=>a.trackId===t)?.id??null}function VEe(e){const t=$n(e);return t.notes=t.notes.filter(n=>!t.tracks.some(r=>r.id===n.trackId)),t.tracks.forEach(n=>{YL(t,n.id,n.patternPresetId??US(n.id))}),t.activeTrackIds=t.tracks.map(n=>n.id),t.selectedTrackId=t.tracks[0]?.id??"bass",t.selectedNoteId=t.notes.find(n=>n.trackId===t.selectedTrackId)?.id??t.notes[0]?.id??null,$n(t)}function WEe(e,t){const n=$n(t);return n.notes=[...UL(e,n),...R7(e,n)],n.selectedTrackId="bass",n.selectedNoteId=n.notes[0]?.id??null,n.activeTrackIds=["bass","companion"],n}function B7(e=il.barsInterpretation,t=il.bassPattern,n="jazz"){const r=$n(cR(e));return L7(r,n,e)}const qEe=Object.freeze(Object.defineProperty({__proto__:null,DEFAULT_GROOVE_MACHINE:il,DEFAULT_LOOP_TRACKS:Vp,DEFAULT_TOOL_SETTINGS:Cp,DRUM_LANE_COLORS:RM,DRUM_LANE_LABELS:wM,LOOP_COMPOSER_GUTTER_W:KL,LOOP_COMPOSER_HEADER_H:$L,LOOP_COMPOSER_MAX_VISIBLE_LINES:HL,LOOP_COMPOSITION_PRESETS:cE,MAX_HISTORY:E7,TUNING_DEFAULT_REPETITION:HEe,applyLoopCompositionPreset:L7,applyLoopTrackPatternPreset:YL,buildBassPatternNotes:UL,buildChordGhostNotes:M7,buildChordNotesFromStep:w7,buildCompanionPatternNotes:R7,buildLoopComposerDemoState:B7,buildLoopComposerFromMicrotoSeed:F7,buildLoopComposerFromPresets:WEe,buildLoopLineLayout:VL,buildTrackPatternNotes:lR,canonicalLoopNoteOctaveOffset:om,centeredRegisterOffsets:m7,chordIntervalsForVoicing:QL,clamp01:qL,clampComposerLength:nl,cloneDrumComputerState:im,cloneGrooveMachineConfig:v7,cloneLoopComposerState:$n,composerChannelCount:Ra,composerRepetitionRatio:DEe,composerTrackById:Bo,countActiveDrumSteps:GL,createDefaultLoopTimeGuides:ll,createEmptyDrumComputer:zL,createEmptyLoopComposer:cR,createLoopPitchLinesFromTuning:sR,cycleDrumCellValue:A7,defaultLoopTrackLabel:Lp,defaultLoopTrackPatternPreset:US,derivePitchStepsFromLines:WS,drumPatternMatrixToState:iR,durationUnitsForMicrotoMovement:I7,effectiveLoopLineHz:Su,getDefaultRepetitionModelForTuning:am,getLoopCompositionPresetMeta:x7,getLoopNoteLineRect:WL,getLoopNoteScreenRect:og,getLoopTimeGuides:ni,hydrateLoopNoteEvent:QS,hydrateLoopTrack:uR,inferLoopSegmentCount:qS,isLoopActiveFragmentCutMarker:S7,isLoopEditableFragmentCutMarker:eh,isLoopInternalBarTimeGuideMarker:y7,lineIndexFromMicrotoSemi:ox,loopLineBaseLabel:b7,loopLineDisplayLabel:CM,loopUnitToLabel:aS,loopUnitsPerBeat:Li,makeLoopNote:Fi,mapMicrotoTuningToCanonical:C7,normalizeLoopSelectionBox:dE,noteChannelIndex:wa,noteDurationUnits:yr,noteFadeInUnits:rR,noteFadeOutUnits:aR,noteIntersectsLoopSelection:T7,noteStartUnit:cn,notesAtGridCell:XL,overlapCountAtCell:uE,parseLoopLineIndex:OL,parseLoopPitchIndex:NL,rebuildLoopComposerPitchField:th,remapLoopNotesToPitchLines:g7,resetLoopComposerTracksToInstrumentPresets:VEe,resizeDrumComputerState:wg,resolveLoopNoteInstrumentPreset:_L,resolveLoopNoteSampleId:oR,sanitizeGrooveMachineConfig:jL,sortLoopPitchLinesDescending:p7,syncLoopNoteToState:pr,totalComposerSteps:Xa,totalLoopUnits:Mu,trackIdForMicrotoMovementKind:k7,velocityForMicrotoMovement:P7},Symbol.toStringTag,{value:"Module"})),D7="xensonar-melodic-loop-projects-v1",JL="builtin-random-demo-preset",N7="Random Demo Preset",ZL=["patternA","patternB","patternC"];function Wd(e){return e.map(t=>({...t}))}function Bi(e){return Object.fromEntries(Object.entries(e).map(([t,n])=>[t,Object.fromEntries(ZL.map(r=>[r,Wd(n[r]??[])]))]))}function Di(e){return Object.fromEntries(Object.entries(e).map(([t,n])=>[t,{patternA:n.patternA??"patternA",patternB:n.patternB??"patternA",patternC:n.patternC??"patternA"}]))}function dR(e,t){return[...t].sort((n,r)=>cn(e,n)-cn(e,r))}function eB(){return{patternA:"patternA",patternB:"patternB",patternC:"patternC"}}function mR(){return{patternA:"patternA",patternB:"patternA",patternC:"patternA"}}function tB(e){return Object.fromEntries(e.map(t=>[t,eB()]))}function nB(e){return Object.fromEntries(e.map(t=>[t,mR()]))}function rB(e){return Object.fromEntries(e.tracks.map(t=>[t.id,Object.fromEntries(ZL.map(n=>[n,dR(e,lR(t.id,n,e))]))]))}function aB(e){return Object.fromEntries(e.tracks.map(t=>{const n=dR(e,e.notes.filter(r=>r.trackId===t.id));return[t.id,{patternA:Wd(n),patternB:Wd(n),patternC:Wd(n)}]}))}function O7(e,t,n){return e[t]?.[n]??n}function KS(e,t,n,r){const a=O7(t,n,r);return Wd(e[n]?.[a]??e[n]?.[r]??[])}function _7(e,t,n){const r=$n(e),a=r.tracks.flatMap(o=>KS(t,n,o.id,o.patternPresetId??"patternA"));return r.notes=dR(r,a),r.selectedNoteId=r.notes.find(o=>o.trackId===r.selectedTrackId)?.id??r.notes[0]?.id??null,r.activeTrackIds=r.tracks.filter(o=>o.enabled).map(o=>o.id),r}function hO(e,t){return JSON.stringify(dR(e,t))}function kM(e){const{previousComposer:t,nextComposer:n,variants:r,links:a}=e,o=Bi(r),i=Di(a);return n.tracks.forEach(s=>{const l=s.id,c=s.patternPresetId??"patternA",d=t.notes.filter(g=>g.trackId===l),p=n.notes.filter(g=>g.trackId===l),f=hO(t,d)!==hO(n,p);if(o[l]=o[l]??{patternA:[],patternB:[],patternC:[]},i[l]=i[l]??mR(),f&&c!=="patternA"&&i[l][c]!==c){const g=Wd(o[l].patternA??[]);["patternB","patternC"].forEach(y=>{y!==c&&i[l][y]==="patternA"&&(i[l][y]=y,o[l][y]=Wd(g))}),i[l][c]=c}ZL.forEach(g=>{(i[l]?.[g]??g)===c&&(o[l][g]=Wd(p))})}),{variants:o,links:i}}function oB(e){return B7(e,void 0,"oriental")}function z7(e){const t=oB(e),n={id:JL,name:N7,composer:t,patternVariants:rB(t),patternLinks:tB(t.tracks.map(r=>r.id))};return[{id:n.id,name:n.name,builtIn:!0,project:n},...__xenBuildBuiltinCompositionChoices()]}function iB(e){const t=$n(e);return t.notes=[],t.selectedNoteId=null,t.compositionPresetId="jazz",t.samplePlaybackSettings=__mlNormalizeSamplePlaybackSettings(null),t.tracks=t.tracks.map(n=>({...n,patternPresetId:"patternA"})),t.selectedTrackId=t.tracks[0]?.id??t.selectedTrackId,t.activeTrackIds=t.tracks.filter(n=>n.enabled).map(n=>n.id),{id:"scratch",name:"Scratch",composer:t,patternVariants:aB(t),patternLinks:nB(t.tracks.map(n=>n.id))}}function QEe(e){const t=cR(e);return iB(t)}// F4.3.8: A read error must never be auto-persisted as an empty project library.
 // The raw, potentially recoverable browser value is retained until manually recovered.
 let __mlLibraryStorageProtected=false;
 let __mlLibraryStorageError="";

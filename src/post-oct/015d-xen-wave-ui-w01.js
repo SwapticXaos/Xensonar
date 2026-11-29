@@ -73,11 +73,17 @@ function category(effect){return displayText(effect.category||'Effects')}
 
 function attach(options){const canvas=options.detailCanvas;if(!canvas)return()=>{};let inst=instances.get(canvas);if(inst){inst.update(options);return()=>{}}try{inst=new Editor(options)}catch(error){console.warn('[Wave Editor W01] source unsupported:',error);return()=>{}}instances.set(canvas,inst);liveEditors.add(inst);return()=>{inst.dispose();liveEditors.delete(inst);instances.delete(canvas)}}
 class Editor{
- constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenGesture=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus='morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
+ constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeUnit='sec';this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenGesture=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus='morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
  this.hoverPointerMove=e=>this.onWavePointerMove(e);
  this.hoverPointerLeave=e=>this.onWavePointerLeave(e);
  for(const canvas of [options.overviewCanvas,options.detailCanvas])if(canvas){canvasOwners.set(canvas,this);canvas.addEventListener('pointerdown',this.channelPointerDown,true);canvas.addEventListener('pointermove',this.hoverPointerMove,true);canvas.addEventListener('pointerleave',this.hoverPointerLeave,true)}
  this.attachLoopMaskResize();
+ this.meterCanvas=null;
+ this.meterPointerMove=e=>this.onMeterPointerMove(e);
+ this.meterPointerLeave=e=>this.onMeterPointerLeave(e);
+ this.meterPointerDown=e=>{if(e.button!==0||!this.isMeterMaskHit(e))return;this.beginEditPointer(e,'move',this.meterCanvas)};
+ this.meterDoubleClick=e=>{if(e.button!==0||!this.isMeterMaskHit(e))return;this.toggleGoldenMove(e,true)};
+ this.bindMeterCanvas(options.meterCanvas);
  options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
  handleKey(e){/* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */const host=this.options.detailCanvas?.closest?.('[tabindex]');
   /* WAVE-KEYS-03 room separation: FORGE-SLEEP-01 removes this listener while the Forge is parked */if(!this.options.detailCanvas?.isConnected)return;
@@ -281,15 +287,16 @@ class Editor{
   this.syncMixPaneTarget();
   this.options.onViewChange?.();this.setStatus(channel==='all'?'L+R linked · both channels selected.':`Channel ${channel} · editing the ${channel==='L'?'upper':'lower'} waveform.`);
  }
- toggleGoldenMove(event){
+ toggleGoldenMove(event,forcedMove=false){
   if(!this.overlay||event.button!==0||!this.doc||this.activeWorkspace!=='project')return;
-  if(this.selectionPointerRegion(event)!=='move')return;
+  if(forcedMove){if(this.doc.selection.end<=this.doc.selection.start)return}
+  else if(this.selectionPointerRegion(event)!=='move')return;
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
   if(!this.goldenMoveArmed&&this.nodes.length){this.warnUnappliedFx('Golden Move');return}
   this.goldenMoveArmed=!this.goldenMoveArmed;
   this.goldenGesture=null;
   this.setStatus(this.goldenMoveArmed
-    ?'Golden Move armed · drag the top border to move and mix original PCM; double-click again to cancel.'
+    ?'Golden Move armed · drag the top border or Taktometer to move and mix original PCM; double-click again to cancel.'
     :'Golden Move cancelled · purple selection moves normally.');
   this.options.onViewChange?.();
  }
@@ -305,11 +312,12 @@ class Editor{
    return true;
   }catch(error){this.setStatus(error.message||String(error));return false}
  }
- beginEditPointer(event){
+ beginEditPointer(event,forcedMode=null,surfaceCanvas=null){
   if(!this.overlay||event.button!==0||!this.doc)return;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  const target=this.options.detailCanvas,rect=target.getBoundingClientRect();
-  if(!rect.width)return;
+  const target=surfaceCanvas||this.options.detailCanvas,rect=target?.getBoundingClientRect();
+  if(!rect?.width)return;
+  const verticalRect=this.options.detailCanvas?.getBoundingClientRect()||rect;
   // While the Wave Editor is expanded, the existing lower waveform is the edit surface.
   // Closed editor: keep the original P10 donor resize / nested selection gestures.
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
@@ -325,7 +333,7 @@ class Editor{
   const px=event.clientX;
   const hasRange=prior.start<prior.end;
   // Same region classifier drives cursor feedback and actual pointer gesture.
-  const mode=this.selectionPointerRegion(event);
+  const mode=forcedMode||this.selectionPointerRegion(event);
   // The two native stereo zero-lines are at height/4 and 3*height/4.
   // A fresh range/caret begins in L (above first line), L+R (between
   // lines), or R (below second line), regardless of the previous mode.
@@ -376,7 +384,7 @@ class Editor{
     const [ms,me]=(rangeHook&&hostSel(at(e)))||snapSel(shifted,shifted+span);
     this.doc=core().setSelection(this.doc,ms,me);
     if(retarget){
-     const centre=(gesture.priorChannel==='L'?.25:.75)+(e.clientY-gesture.clientY)/Math.max(1,rect.height);
+     const centre=(gesture.priorChannel==='L'?.25:.75)+(e.clientY-gesture.clientY)/Math.max(1,verticalRect.height);
      const dest=centre<.375?'L':centre>.625?'R':'all';
      this.goldenGesture.dest=dest;
      this.maskVertical=dest==='L'?{top:0,bottom:.5}:dest==='R'?{top:.5,bottom:1}:{top:0,bottom:1};
@@ -394,6 +402,10 @@ class Editor{
   };
   const clear=()=>{if(liveFrame){root.cancelAnimationFrame(liveFrame);liveFrame=0}root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false};
   const up=e=>{if(e.pointerId!==gesture.pointerId)return;e.stopPropagation();clear();
+   if(gesture.active&&surfaceCanvas&&surfaceCanvas!==this.options.detailCanvas){
+    surfaceCanvas.dataset.xweSuppressClick='1';
+    root.setTimeout(()=>{if(surfaceCanvas.dataset.xweSuppressClick==='1')delete surfaceCanvas.dataset.xweSuppressClick},250);
+   }
    if(gesture.golden){
     const destination=this.doc.selection.start,dest=this.goldenGesture?.dest||gesture.priorChannel;
     this.doc=core().setSelection(this.doc,gesture.prior.start,gesture.prior.end);
@@ -494,6 +506,50 @@ class Editor{
   delete canvas.dataset.xweHoverHit;
   if(this.hoverChannelLabel?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
  }
+ bindMeterCanvas(canvas){
+  if(!this.meterPointerDown)return;
+  const next=canvas||null;
+  if(this.meterCanvas===next)return;
+  if(this.meterCanvas){
+   this.meterCanvas.removeEventListener('pointermove',this.meterPointerMove,true);
+   this.meterCanvas.removeEventListener('pointerleave',this.meterPointerLeave,true);
+   this.meterCanvas.removeEventListener('pointerdown',this.meterPointerDown,true);
+   this.meterCanvas.removeEventListener('dblclick',this.meterDoubleClick,true);
+   delete this.meterCanvas.dataset.xweHoverHit;
+   delete this.meterCanvas.dataset.xweSuppressClick;
+  }
+  this.meterCanvas=next;
+  if(next){
+   next.addEventListener('pointermove',this.meterPointerMove,true);
+   next.addEventListener('pointerleave',this.meterPointerLeave,true);
+   next.addEventListener('pointerdown',this.meterPointerDown,true);
+   next.addEventListener('dblclick',this.meterDoubleClick,true);
+  }
+ }
+ isMeterMaskHit(event){
+  const canvas=this.meterCanvas;
+  if(!canvas||!this.overlay||!this.doc||this.activeWorkspace!=='project')return false;
+  const selection=this.doc.selection,view=this.doc.viewport;
+  if(!view||selection.end<=selection.start)return false;
+  const rect=canvas.getBoundingClientRect();
+  if(!rect.width||!rect.height)return false;
+  const span=Math.max(1,view.end-view.start);
+  const rawLeft=(selection.start-view.start)/span*rect.width;
+  const rawRight=(selection.end-view.start)/span*rect.width;
+  if(rawRight<0||rawLeft>rect.width)return false;
+  const left=clamp(rawLeft,0,rect.width),right=clamp(rawRight,0,rect.width);
+  const x=event.clientX-rect.left;
+  return x>=left-2&&x<=right+2;
+ }
+ onMeterPointerMove(event){
+  const canvas=this.meterCanvas;
+  if(!canvas)return;
+  if(this.isMeterMaskHit(event))canvas.dataset.xweHoverHit='move';
+  else delete canvas.dataset.xweHoverHit;
+ }
+ onMeterPointerLeave(){
+  if(this.meterCanvas)delete this.meterCanvas.dataset.xweHoverHit;
+ }
  selectionPointerRegion(event,canvas=this.options.detailCanvas,doc=this.doc,mask=this.maskVertical,view=doc?.viewport){
   if(!this.overlay||!doc)return 'select';
   const rect=canvas.getBoundingClientRect();
@@ -584,6 +640,7 @@ class Editor{
 
  update(options){
   this.options=options;
+  this.bindMeterCanvas(options.meterCanvas);
   if(!options.source)return;
   let fresh=false;
   if(this.source?.sourceAsset!==options.source.sourceAsset){
@@ -640,7 +697,7 @@ class Editor{
   }
  }
 
- dispose(){globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.launch?.remove();this.launchClose?.remove();for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ dispose(){globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true)}
@@ -881,7 +938,7 @@ class Editor{
    this.goldenMoveArmed=false;this.goldenGesture=null;this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.overlay?.remove();this.overlay=null;this.dialog=null;this.rangeControls=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.overlay?.remove();this.overlay=null;this.dialog=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
  }
@@ -974,14 +1031,7 @@ class Editor{
  this.undoApplyButton=button('↶ Undo',()=>this.undoDocument(),{'aria-label':'Undo',title:'Undo the last step: audio edit, applied effect, loop-mask change or bar count · Ctrl+Z',class:'xwe-apply-undo'});
  this.redoButton=button('↷ Redo',()=>this.runEdit('redo'),{'data-xwe-document-redo':'true',class:'xwe-apply-redo',title:'Redo · Ctrl+Shift+Z'});
  undoRedoPair.append(this.undoApplyButton,this.redoButton);
- const rangeGroup=$('div',{class:'xwe-tool-group xwe-tool-group-range'});
- const rangeIcon=$('span',{class:'xwe-range-icon','aria-hidden':'true',title:'Selection range in seconds and frames'});
- rangeIcon.innerHTML=WAVE_UI_ICONS.stopwatch;
- const secPair=$('div',{class:'xwe-range-pair'});
- for(const [key,label] of [['start','Start s'],['end','End s']])secPair.append(this.buildRangeField(key,'sec',label));
- const framePair=$('div',{class:'xwe-range-pair'});
- for(const [key,label] of [['start','Start Frame'],['end','End Frame']])framePair.append(this.buildRangeField(key,'frame',label));
- rangeGroup.append(rangeIcon,secPair,$('span',{class:'xwe-range-divider','aria-hidden':'true'}),framePair);
+ const rangeGroup=this.buildRangeStrip();
  headMain.append(title,undoRedoPair,rangeGroup);
  const headActions=$('div',{class:'xwe-head-actions'});
  this.playButton=button('',()=>this.playSelection(),{class:'xwe-btn-play','aria-label':'Play Audio','aria-pressed':'false',title:'Play the selection · from caret to project end when no range is selected'});
@@ -1237,12 +1287,16 @@ class Editor{
  }
  renderRangeFieldDigits(ctrl){
   if(!ctrl||!this.doc)return;
-  const {edge,unit,display,input}=ctrl;
+  const {edge,display}=ctrl;
+  const unit=this.rangeUnit||'sec';
   const sr=this.doc.sampleRate;
-  const rawVal=unit==='sec'?this.doc.selection[edge]/sr:this.doc.selection[edge];
+  const frameVal=this.doc.selection[edge];
+  const rawVal=unit==='sec'?frameVal/sr:frameVal;
   const {text,spec}=this.formatRangeDisplay(rawVal,unit);
-  input.value=unit==='sec'?fmt(rawVal,3):String(Math.round(rawVal));
-  input.max=unit==='sec'?this.doc.frames/sr:this.doc.frames;
+  const secInput=edge==='start'?this.startInput:this.endInput;
+  const frmInput=edge==='start'?this.startFrameInput:this.endFrameInput;
+  if(secInput){secInput.value=fmt(frameVal/sr,3);secInput.max=this.doc.frames/sr}
+  if(frmInput){frmInput.value=String(Math.round(frameVal));frmInput.max=this.doc.frames}
   const isFocused=document.activeElement===display;
   const activeDigit=isFocused?clamp(ctrl.activeDigit??0,0,spec.totalDigits-1):-1;
   ctrl.activeDigit=isFocused?activeDigit:ctrl.activeDigit;
@@ -1267,67 +1321,152 @@ class Editor{
    nodes.push($('span',{class:cls,'data-xwe-digit':String(dPos)},ch));
   }
   display.replaceChildren(...nodes);
-  display.setAttribute('aria-valuenow',input.value);
+  display.setAttribute('aria-valuenow',unit==='sec'?fmt(rawVal,3):String(Math.round(rawVal)));
+ }
+ toggleRangeUnit(){
+  this.rangeUnit=this.rangeUnit==='sec'?'frame':'sec';
+  if(this.rangeControls){
+   for(const ctrl of Object.values(this.rangeControls))ctrl.activeDigit=0;
+  }
+  this.syncRangeInputs();
  }
  syncRangeInputs(){
   if(!this.doc||!this.rangeControls)return;
-  for(const ctrl of Object.values(this.rangeControls))this.renderRangeFieldDigits(ctrl);
+  const isPoint=this.doc.selection.start===this.doc.selection.end;
+  const unit=this.rangeUnit||'sec';
+  const unitLabel=unit==='sec'?'sec':'Frame';
+  if(this.rangeGroup){
+   this.rangeGroup.dataset.xweRangeMode=isPoint?'point':'range';
+   this.rangeGroup.dataset.xweRangeUnit=unit;
+   this.rangeGroup.classList.toggle('is-single-point',isPoint);
+  }
+  if(this.rangeIcon){
+   this.rangeIcon.title=isPoint
+    ? `Caret position (${unit==='sec'?'seconds':'frames'})`
+    : `Selection mask range (${unit==='sec'?'seconds':'frames'})`;
+  }
+  if(this.rangeUnitToggle){
+   const toggleLabel=isPoint?(unit==='sec'?'Pos sec':'Frame'):(unit==='sec'?'Start sec':'Start Frame');
+   if(this.rangeUnitToggle.textContent!==toggleLabel)this.rangeUnitToggle.textContent=toggleLabel;
+   this.rangeUnitToggle.setAttribute('aria-label',`${toggleLabel} · Click to switch between Seconds and Frames`);
+   this.rangeUnitToggle.setAttribute('aria-pressed',String(unit==='frame'));
+  }
+  if(this.rangeEndUnitToggle){
+   const endLabel=unit==='sec'?'End sec':'End Frame';
+   if(this.rangeEndUnitToggle.textContent!==endLabel)this.rangeEndUnitToggle.textContent=endLabel;
+   this.rangeEndUnitToggle.setAttribute('aria-label',`${endLabel} · Click to switch between Seconds and Frames`);
+   this.rangeEndUnitToggle.setAttribute('aria-pressed',String(unit==='frame'));
+   this.rangeEndUnitToggle.hidden=isPoint;
+  }
+  if(this.rangeExpandGroup)this.rangeExpandGroup.hidden=isPoint;
+  for(const ctrl of Object.values(this.rangeControls)){
+   const hideField=isPoint&&ctrl.edge==='end';
+   if(hideField&&document.activeElement===ctrl.display)ctrl.display.blur();
+   ctrl.display.hidden=hideField;
+   const fieldLabel=ctrl.edge==='start'
+    ? (isPoint?(unit==='sec'?'Pos sec':'Frame'):`Start ${unitLabel}`)
+    : `End ${unitLabel}`;
+   if(ctrl.display.getAttribute('aria-label')!==fieldLabel)ctrl.display.setAttribute('aria-label',fieldLabel);
+   this.renderRangeFieldDigits(ctrl);
+  }
  }
- buildRangeField(edge,unit,label){
-  if(!this.rangeControls)this.rangeControls={};
-  const fieldId=`${edge}-${unit}`;
-  const wrap=$('div',{class:'xwe-num-label'}),caption=$('span',{class:'xwe-num-caption'},label);
-  const box=$('div',{class:'xwe-num-box','data-xwe-range-box':fieldId});
-  const hint=unit==='sec'
-   ? `${label} · click any digit and type 0–9 to replace immediately · ←/→ switch digit · ↑/↓ or ▲/▼ adjust (hold to glide)`
-   : `${label} · click any frame digit and type 0–9 to replace immediately · ←/→ switch digit · ↑/↓ or ▲/▼ adjust (hold to glide)`;
-  const input=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
-  const display=$('div',{
-   class:'xwe-num-digits',tabindex:'0',role:'spinbutton','aria-label':label,
-   'data-xwe-range-field':fieldId,title:hint
+ buildRangeStrip(){
+  this.rangeControls={};
+  const rangeGroup=$('div',{class:'xwe-tool-group xwe-tool-group-range is-single-point','data-xwe-range-mode':'point','data-xwe-range-unit':this.rangeUnit||'sec'});
+  this.rangeGroup=rangeGroup;
+  const rangeIcon=$('span',{class:'xwe-range-icon','aria-hidden':'true',title:'Position and selection range'});
+  this.rangeIcon=rangeIcon;
+  rangeIcon.innerHTML=WAVE_UI_ICONS.stopwatch;
+  const unitToggle=button('Pos sec',()=>this.toggleRangeUnit(),{
+   class:'xwe-unit-toggle xwe-unit-toggle-start','data-xwe-unit-toggle':'start','aria-pressed':String(this.rangeUnit==='frame'),
+   title:'Click to switch between Seconds (sec) and Frames'
   });
-  const ctrl={edge,unit,fieldId,box,display,input,activeDigit:0,spec:null,text:''};
-  this.rangeControls[fieldId]=ctrl;
-  display.addEventListener('pointerdown',ev=>{
-   if(ev.button!==0)return;
-   ev.preventDefault();
-   const digitEl=ev.target?.closest?.('[data-xwe-digit]');
-   const dotEl=ev.target?.closest?.('[data-xwe-after-digit]');
-   const maxD=Math.max(0,(ctrl.spec?.totalDigits||1)-1);
-   if(digitEl)ctrl.activeDigit=clamp(Number(digitEl.dataset.xweDigit)||0,0,maxD);
-   else if(dotEl)ctrl.activeDigit=clamp(Number(dotEl.dataset.xweAfterDigit)||0,0,maxD);
-   else{
-    const r=display.getBoundingClientRect();
-    ctrl.activeDigit=(ev.clientX-r.left)<r.width*.5?0:maxD;
-   }
-   display.focus({preventScroll:true});
-   this.renderRangeFieldDigits(ctrl);
+  this.rangeUnitToggle=unitToggle;
+  const endUnitToggle=button('End sec',()=>this.toggleRangeUnit(),{
+   class:'xwe-unit-toggle xwe-unit-toggle-end','data-xwe-unit-toggle':'end','aria-pressed':String(this.rangeUnit==='frame'),
+   title:'Click to switch between Seconds (sec) and Frames',hidden:true
   });
-  display.addEventListener('focus',()=>{
-   const maxD=Math.max(0,(ctrl.spec?.totalDigits||1)-1);
-   if(ctrl.activeDigit==null||ctrl.activeDigit<0||ctrl.activeDigit>maxD)ctrl.activeDigit=0;
-   this.renderRangeFieldDigits(ctrl);
-  });
-  display.addEventListener('blur',()=>{this.renderRangeFieldDigits(ctrl)});
-  display.addEventListener('keydown',e=>this.handleRangeInputKey(e));
-  const steppers=$('div',{class:'xwe-num-steppers',role:'group','aria-label':`Adjust ${label}`});
-  for(const [dir,sym,verb,cls] of [[1,'▲','Increase','xwe-num-step-up'],[-1,'▼','Decrease','xwe-num-step-down']]){
-   const btn=$('button',{type:'button',tabindex:'-1',class:`xwe-num-step ${cls}`,'aria-label':`${verb} ${label}`,title:hint},sym);
-   btn.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();btn.__xweStepPtr=true;this.startRangeStep(edge,unit,dir,btn,ev)});
+  this.rangeEndUnitToggle=endUnitToggle;
+  this.startInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  this.endInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  this.startFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  this.endFrameInput=$('input',{type:'hidden',value:'0','aria-hidden':'true'});
+  const makeActionBtn=(action,dir,content,ariaText,titleText,cls,isHtml=false)=>{
+   const btn=$('button',{type:'button',tabindex:'-1',class:`xwe-num-step ${cls}`,'aria-label':ariaText,title:titleText,'data-xwe-range-action':`${action}:${dir>0?'up':'down'}`});
+   if(isHtml)btn.innerHTML=content;
+   else btn.textContent=content;
+   btn.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();btn.__xweStepPtr=true;this.startRangeStep(action,dir,btn,ev)});
    const release=ev=>{if(this.rangeStepHeld?.pointerId===ev.pointerId)this.stopRangeStep()};
    btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release);
-   btn.addEventListener('click',ev=>{if(btn.__xweStepPtr){btn.__xweStepPtr=false;return}this.stepRangeEdge(edge,unit,dir,ev,true)});
-   steppers.append(btn);
-  }
-  this[edge+(unit==='sec'?'Input':'FrameInput')]=input;
-  box.append(input,display,steppers);wrap.append(caption,box);
-  return wrap;
+   btn.addEventListener('click',ev=>{if(btn.__xweStepPtr){btn.__xweStepPtr=false;return}this.stepRangeAction(action,dir,ev,true,1)});
+   return btn;
+  };
+  const makeDigitDisplay=(edge)=>{
+   const hint='Click any digit and type 0–9 to replace immediately · ←/→ switch digit · ↑/↓ adjust (Shift = coarse, Alt = fine)';
+   const display=$('div',{
+    class:`xwe-num-digits xwe-num-digits-${edge}`,tabindex:'0',role:'spinbutton',
+    'aria-label':edge==='start'?'Start sec':'End sec','data-xwe-range-field':edge,title:hint
+   });
+   const ctrl={edge,display,activeDigit:0,spec:null,text:''};
+   this.rangeControls[edge]=ctrl;
+   display.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0)return;
+    ev.preventDefault();
+    const digitEl=ev.target?.closest?.('[data-xwe-digit]');
+    const dotEl=ev.target?.closest?.('[data-xwe-after-digit]');
+    const maxD=Math.max(0,(ctrl.spec?.totalDigits||1)-1);
+    if(digitEl)ctrl.activeDigit=clamp(Number(digitEl.dataset.xweDigit)||0,0,maxD);
+    else if(dotEl)ctrl.activeDigit=clamp(Number(dotEl.dataset.xweAfterDigit)||0,0,maxD);
+    else{
+     const r=display.getBoundingClientRect();
+     ctrl.activeDigit=(ev.clientX-r.left)<r.width*.5?0:maxD;
+    }
+    display.focus({preventScroll:true});
+    this.renderRangeFieldDigits(ctrl);
+   });
+   display.addEventListener('focus',()=>{
+    const maxD=Math.max(0,(ctrl.spec?.totalDigits||1)-1);
+    if(ctrl.activeDigit==null||ctrl.activeDigit<0||ctrl.activeDigit>maxD)ctrl.activeDigit=0;
+    this.renderRangeFieldDigits(ctrl);
+   });
+   display.addEventListener('blur',()=>{this.renderRangeFieldDigits(ctrl)});
+   display.addEventListener('keydown',e=>this.handleRangeInputKey(e));
+   return display;
+  };
+  const shiftLeft=makeActionBtn('shift',-1,'◀','Shift left','Move caret or entire selection mask left (hold to glide · Shift = coarse, Alt = fine)','xwe-num-shift xwe-num-shift-left');
+  const startSteppers=$('div',{class:'xwe-num-steppers xwe-steppers-start',role:'group','aria-label':'Adjust start edge'});
+  startSteppers.append(
+   makeActionBtn('start',1,'▲','Increase start','Move start edge right · from caret opens mask (hold to glide)','xwe-num-step-up'),
+   makeActionBtn('start',-1,'▼','Decrease start','Move start edge left · from caret opens mask leftward (hold to glide)','xwe-num-step-down')
+  );
+  const startDisplay=makeDigitDisplay('start');
+  const expandOutMarkup='<span class="xwe-exp-chev">&lt;</span><span class="xwe-exp-tri">▲</span><span class="xwe-exp-chev">&gt;</span>';
+  const expandInMarkup='<span class="xwe-exp-chev">&gt;</span><span class="xwe-exp-tri">▼</span><span class="xwe-exp-chev">&lt;</span>';
+  const expandGroup=$('div',{class:'xwe-num-expand',role:'group','aria-label':'Expand or contract selection symmetrically','data-xwe-range-expand':'true',hidden:true});
+  expandGroup.append(
+   makeActionBtn('expand',1,expandOutMarkup,'Expand selection outward','Expand selection symmetrically in both directions (hold to glide)','xwe-num-step-up xwe-expand-out',true),
+   makeActionBtn('expand',-1,expandInMarkup,'Contract selection inward','Contract selection symmetrically from both sides inward (hold to glide)','xwe-num-step-down xwe-expand-in',true)
+  );
+  this.rangeExpandGroup=expandGroup;
+  const endDisplay=makeDigitDisplay('end');
+  endDisplay.hidden=true;
+  const endSteppers=$('div',{class:'xwe-num-steppers xwe-steppers-end',role:'group','aria-label':'Adjust end edge'});
+  endSteppers.append(
+   makeActionBtn('end',1,'▲','Increase end','Move end edge right · from caret opens mask rightward (hold to glide)','xwe-num-step-up'),
+   makeActionBtn('end',-1,'▼','Decrease end','Move end edge left · from caret opens mask (hold to glide)','xwe-num-step-down')
+  );
+  const shiftRight=makeActionBtn('shift',1,'▶','Shift right','Move caret or entire selection mask right (hold to glide · Shift = coarse, Alt = fine)','xwe-num-shift xwe-num-shift-right');
+  const box=$('div',{class:'xwe-num-box xwe-range-strip','data-xwe-range-strip':'true'});
+  box.append(this.startInput,this.endInput,this.startFrameInput,this.endFrameInput,shiftLeft,startSteppers,startDisplay,expandGroup,endDisplay,endSteppers,shiftRight);
+  rangeGroup.append(rangeIcon,unitToggle,box,endUnitToggle);
+  return rangeGroup;
  }
  activeDigitStepFrames(ctrl){
   if(!ctrl||!this.doc||document.activeElement!==ctrl.display)return null;
-  const spec=ctrl.spec||this.rangeDigitSpec(ctrl.unit);
+  const unit=this.rangeUnit||'sec';
+  const spec=ctrl.spec||this.rangeDigitSpec(unit);
   const dPos=clamp(ctrl.activeDigit??0,0,spec.totalDigits-1);
-  if(ctrl.unit==='sec'){
+  if(unit==='sec'){
    const power=spec.intDigits-1-dPos;
    const secStep=Math.pow(10,power);
    return Math.max(1,Math.round(secStep*this.doc.sampleRate));
@@ -1337,8 +1476,9 @@ class Editor{
  }
  replaceRangeDigit(ctrl,digitChar){
   if(!ctrl||!this.doc)return false;
-  const spec=ctrl.spec||this.rangeDigitSpec(ctrl.unit);
-  const text=ctrl.text||this.formatRangeDisplay(ctrl.unit==='sec'?this.doc.selection[ctrl.edge]/this.doc.sampleRate:this.doc.selection[ctrl.edge],ctrl.unit).text;
+  const unit=this.rangeUnit||'sec';
+  const spec=ctrl.spec||this.rangeDigitSpec(unit);
+  const text=ctrl.text||this.formatRangeDisplay(unit==='sec'?this.doc.selection[ctrl.edge]/this.doc.sampleRate:this.doc.selection[ctrl.edge],unit).text;
   const dPos=clamp(ctrl.activeDigit??0,0,spec.totalDigits-1);
   let chars=text.split(''),seen=0,charIdx=-1;
   for(let i=0;i<chars.length;i++){
@@ -1350,10 +1490,11 @@ class Editor{
   chars[charIdx]=digitChar;
   const nextNum=Number(chars.join(''));
   if(!Number.isFinite(nextNum))return false;
-  const targetFrame=ctrl.unit==='sec'?Math.round(nextNum*this.doc.sampleRate):Math.round(nextNum);
+  const targetFrame=unit==='sec'?Math.round(nextNum*this.doc.sampleRate):Math.round(nextNum);
   const prev=this.doc.selection;
-  const nextA=ctrl.edge==='start'?targetFrame:prev.start;
-  const nextB=ctrl.edge==='end'?targetFrame:prev.end;
+  const isPoint=prev.start===prev.end;
+  const nextA=(isPoint||ctrl.edge==='start')?targetFrame:prev.start;
+  const nextB=(isPoint||ctrl.edge==='end')?targetFrame:prev.end;
   ctrl.activeDigit=Math.min(spec.totalDigits-1,dPos+1);
   this.commitRangeSelection(nextA,nextB,true,true);
   return true;
@@ -1362,12 +1503,13 @@ class Editor{
   if(e.__xweRangeHandled)return;
   const fieldId=e.target?.dataset?.xweRangeField;if(!fieldId)return;
   const ctrl=this.rangeControls?.[fieldId];if(!ctrl)return;
-  const spec=ctrl.spec||this.rangeDigitSpec(ctrl.unit);
+  const unit=this.rangeUnit||'sec';
+  const spec=ctrl.spec||this.rangeDigitSpec(unit);
   const maxD=Math.max(0,spec.totalDigits-1);
   if(/^[0-9]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    e.__xweRangeHandled=true;e.preventDefault();
    this.replaceRangeDigit(ctrl,e.key);
-  }else if((e.key==='.'||e.key===',')&&ctrl.unit==='sec'){
+  }else if((e.key==='.'||e.key===',')&&unit==='sec'){
    e.__xweRangeHandled=true;e.preventDefault();
    ctrl.activeDigit=clamp(spec.intDigits,0,maxD);
    this.renderRangeFieldDigits(ctrl);
@@ -1387,7 +1529,8 @@ class Editor{
    ctrl.activeDigit=maxD;this.renderRangeFieldDigits(ctrl);
   }else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
    e.__xweRangeHandled=true;e.preventDefault();
-   this.stepRangeEdge(ctrl.edge,ctrl.unit,e.key==='ArrowUp'?1:-1,e,true,1);
+   const isPoint=this.doc.selection.start===this.doc.selection.end;
+   this.stepRangeAction(isPoint?'shift':ctrl.edge,e.key==='ArrowUp'?1:-1,e,true,1);
   }else if(e.key==='Backspace'){
    e.__xweRangeHandled=true;e.preventDefault();
    const prevPos=clamp((ctrl.activeDigit??0)-1,0,maxD);
@@ -1421,11 +1564,14 @@ class Editor{
   if(forceSync)this.syncRangeInputs();
   return changed;
  }
- stepRangeEdge(edge,unit,dir,event,pushUndo=true,accel=1){
+ stepRangeAction(action,dir,event,pushUndo=true,accel=1,holdState=null){
   if(!this.doc)return false;
-  const sr=this.doc.sampleRate,prev=this.doc.selection;
-  const ctrl=this.rangeControls?.[`${edge}-${unit}`];
-  const focusedStep=(!event?.shiftKey&&!event?.altKey)?this.activeDigitStepFrames(ctrl):null;
+  const sr=this.doc.sampleRate,frames=this.doc.frames,prev=this.doc.selection;
+  const unit=this.rangeUnit||'sec';
+  const activeCtrl=(action==='start'||action==='end')
+   ? this.rangeControls?.[action]
+   : (document.activeElement===this.rangeControls?.start?.display?this.rangeControls.start:document.activeElement===this.rangeControls?.end?.display?this.rangeControls.end:null);
+  const focusedStep=(!event?.shiftKey&&!event?.altKey)?this.activeDigitStepFrames(activeCtrl):null;
   let stepFrames;
   if(focusedStep!=null){
    stepFrames=Math.max(1,Math.round(focusedStep*accel));
@@ -1438,8 +1584,62 @@ class Editor{
   }
   const delta=stepFrames*(dir<0?-1:1),wasRange=prev.end>prev.start;
   let nextStart=prev.start,nextEnd=prev.end;
-  if(edge==='start')nextStart=clamp(prev.start+delta,0,wasRange?Math.max(0,prev.end-1):this.doc.frames);
-  else nextEnd=clamp(prev.end+delta,wasRange?Math.min(this.doc.frames,prev.start+1):0,this.doc.frames);
+  if(action==='shift'){
+   if(!wasRange){
+    const nextPos=clamp(prev.start+delta,0,frames);
+    nextStart=nextPos;nextEnd=nextPos;
+   }else{
+    const span=prev.end-prev.start;
+    nextStart=clamp(prev.start+delta,0,Math.max(0,frames-span));
+    nextEnd=nextStart+span;
+   }
+  }else if(action==='expand'){
+   if(dir>0){
+    nextStart=clamp(prev.start-stepFrames,0,prev.start);
+    nextEnd=clamp(prev.end+stepFrames,prev.end,frames);
+   }else{
+    if(!wasRange)return false;
+    if(prev.end-prev.start<=2*stepFrames){
+     const mid=Math.round((prev.start+prev.end)/2);
+     nextStart=mid;nextEnd=mid;
+     const changed=this.commitRangeSelection(nextStart,nextEnd,pushUndo,true);
+     this.stopRangeStep();
+     return changed;
+    }
+    nextStart=prev.start+stepFrames;
+    nextEnd=prev.end-stepFrames;
+   }
+  }else if(action==='start'){
+   if(!wasRange){
+    if(holdState?.fromRange)return false;
+    const target=clamp(prev.start+delta,0,frames);
+    nextStart=Math.min(prev.start,target);
+    nextEnd=Math.max(prev.start,target);
+    if(holdState&&dir>0&&nextEnd>prev.start)holdState.action='end';
+   }else if(dir>0){
+    const cand=prev.start+stepFrames;
+    if(cand>=prev.end){nextStart=prev.end;nextEnd=prev.end}
+    else{nextStart=cand;nextEnd=prev.end}
+   }else{
+    nextStart=clamp(prev.start-stepFrames,0,prev.end);
+    nextEnd=prev.end;
+   }
+  }else if(action==='end'){
+   if(!wasRange){
+    if(holdState?.fromRange)return false;
+    const target=clamp(prev.end+delta,0,frames);
+    nextStart=Math.min(prev.end,target);
+    nextEnd=Math.max(prev.end,target);
+    if(holdState&&dir<0&&nextStart<prev.end)holdState.action='start';
+   }else if(dir<0){
+    const cand=prev.end-stepFrames;
+    if(cand<=prev.start){nextStart=prev.start;nextEnd=prev.start}
+    else{nextStart=prev.start;nextEnd=cand}
+   }else{
+    nextStart=prev.start;
+    nextEnd=clamp(prev.end+stepFrames,prev.start,frames);
+   }
+  }
   return this.commitRangeSelection(nextStart,nextEnd,pushUndo,true);
  }
  stopRangeStep(){
@@ -1448,14 +1648,16 @@ class Editor{
   this.rangeStepHeld=null;
   this.dialog?.querySelectorAll('[data-xwe-step-held]').forEach(b=>delete b.dataset.xweStepHeld);
  }
- startRangeStep(edge,unit,dir,control,event){
+ startRangeStep(action,dir,control,event){
   this.stopRangeStep();
   if(!this.doc)return;
   const mods={shiftKey:!!event?.shiftKey,altKey:!!event?.altKey};
-  this.rangeStepHeld={edge,unit,dir,control,pointerId:event.pointerId,mods,start:0,lastTick:0};
+  const fromRange=this.doc.selection.end>this.doc.selection.start;
+  const holdState={action,dir,control,pointerId:event.pointerId,mods,fromRange,start:0,lastTick:0};
+  this.rangeStepHeld=holdState;
   control.dataset.xweStepHeld='true';
   try{control.setPointerCapture(event.pointerId)}catch{}
-  this.stepRangeEdge(edge,unit,dir,mods,true,1);
+  this.stepRangeAction(holdState.action,dir,mods,true,1,holdState);
   this.rangeStepTimer=setTimeout(()=>{
    this.rangeStepTimer=null;
    if(!this.rangeStepHeld||this.rangeStepHeld.control!==control)return;
@@ -1466,8 +1668,8 @@ class Editor{
      state.lastTick=now;
      const elapsed=Math.max(0,(now-state.start)/1000);
      const ramp=Math.min(1,elapsed/1.8),smooth=ramp*ramp*(3-2*ramp);
-     const accel=unit==='sec'?(1+7*smooth):(1+63*smooth);
-     this.stepRangeEdge(edge,unit,dir,state.mods,false,accel);
+     const accel=(this.rangeUnit||'sec')==='sec'?(1+7*smooth):(1+63*smooth);
+     this.stepRangeAction(state.action,state.dir,state.mods,false,accel,state);
     }
     this.rangeStepFrame=root.requestAnimationFrame(tick);
    };
