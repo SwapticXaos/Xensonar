@@ -2,6 +2,7 @@
 // DUAL-ALIGN-01 rig: loads the Dual Donor renderers (variant 2 'revised' and variant 3 'aligned') from src without a browser,
 // builds synthetic donors with known answers and measures the properties a hybrid must have.
 const fs=require('fs'),path=require('path'),extract=require('./extract_function.cjs');
+require('../../src/audio/00_dsp_primitives.js');
 const src=p=>fs.readFileSync(path.join(__dirname,'..','..',p),'utf8');
 const revised=new Function(src('tests/fixtures/dual_donor_v2_renderer.js')+';return __f35636DualDSPFactory();')(); // frozen variant 2 = the before-measurement
 const aligned=new Function(extract(src('src/rooms/00_dual_aligned_dsp.js'),'__f35636DualDSPFactoryAligned')+';return __f35636DualDSPFactoryAligned();')();

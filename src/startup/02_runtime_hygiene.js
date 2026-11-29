@@ -30,7 +30,8 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
   };
   const abort=()=>done(new DOMException('Abgebrochen','AbortError'));
   try{
-   url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+   const fullCode=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+code;
+   url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
    worker=name?new Worker(url,{name}):new Worker(url);
    worker.onmessage=({data})=>{
     if(!data)return;

@@ -54,7 +54,8 @@ const __F35640OfflineJob = (() => {
       if (cancelled()) return;
       if (typeof Worker !== 'function') { recover('Worker API unavailable'); return; }
       try {
-        url = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
+        const fullScript = (typeof globalThis.__XenFFT?.workerSource === 'function' ? globalThis.__XenFFT.workerSource() + '\n' : '') + script;
+        url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
         worker = new Worker(url);
       } catch (error) { recover(error.message || 'constructor failed'); return; }
       const touch = () => {

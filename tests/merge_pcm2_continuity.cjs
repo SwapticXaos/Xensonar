@@ -11,7 +11,8 @@ const graphNode=()=>({gain:{value:1},edges:new Set(),allDisconnects:0,
  connect(target){this.edges.add(target);return target},
  disconnect(target){if(target)this.edges.delete(target);else{this.edges.clear();this.allDisconnects++}}});
 let portCloses=0,recycles=0;
-const scope={ArrayBuffer,Blob,DataView,Float32Array,WeakMap,Promise,Math,Number,Error,
+const {__XenWav}=require('../src/audio/00_dsp_primitives.js');
+const scope={ArrayBuffer,Blob,DataView,Float32Array,WeakMap,Promise,Math,Number,Error,__XenWav,
  setTimeout,clearTimeout,encodeURIComponent,console,currentFrame:2048,
  registerProcessor(name,Processor){processors.set(name,Processor)},
  AudioWorkletProcessor:class{constructor(){this.port={onmessage:null,postMessage(){}}}},

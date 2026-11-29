@@ -104,6 +104,13 @@
    ]
   },
   {
+   "id": "js-009b-xen-dsp-primitives",
+   "oct28_section": null,
+   "files": [
+    "src/audio/00_dsp_primitives.js"
+   ]
+  },
+  {
    "id": "js-019d-xen-chunk-forge-engines",
    "oct28_section": null,
    "files": [
@@ -790,13 +797,6 @@
    "oct28_section": null,
    "files": [
     "styles/post-oct/056-xen-hold-pattern-tabs-v1.css"
-   ]
-  },
-  {
-   "id": "css-057-xen-thunder-hold-tabs-v3-geometry-safe",
-   "oct28_section": null,
-   "files": [
-    "styles/post-oct/057-xen-thunder-hold-tabs-v3-geometry-safe.css"
    ]
   },
   {

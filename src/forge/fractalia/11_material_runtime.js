@@ -2,7 +2,7 @@
    ownership of the donor cache. No new realtime/worklet work. */
 const __FractaliaMaterialRuntime=(()=>{
  let scriptURL=null,lastReport=null;const jobs=createFractaliaCompileJobs(async({model,check,onProgress})=>run('analyze',{model},{check,onProgress}),{maxCache:2});
- function script(){if(!scriptURL){const source=__forgeMaterialToolsFactory.toString()+'\n'+createFractaliaMaterialEngine.toString()+'\n'+renderFractaliaMaterialJob.toString()+'\n'+measureFractaliaSpectrum.toString()+`
+ function script(){if(!scriptURL){const source=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+__forgeMaterialToolsFactory.toString()+'\n'+createFractaliaMaterialEngine.toString()+'\n'+renderFractaliaMaterialJob.toString()+'\n'+measureFractaliaSpectrum.toString()+`
  onmessage=async e=>{const {kind,payload}=e.data;try{const options={onProgress:p=>postMessage({progress:p})};let result;if(kind==='analyze')result=await createFractaliaMaterialEngine().analyze(payload.model,options);else if(kind==='spectrum')result=await measureFractaliaSpectrum(payload,options);else result=await renderFractaliaMaterialJob({...payload,worker:true},options);postMessage({result},result.left?[result.left.buffer]:[])}catch(error){postMessage({error:String(error.message||error)})}};`;
   scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(scriptURL){try{URL.revokeObjectURL(scriptURL)}catch{}scriptURL=null}},{once:true});}return scriptURL;}

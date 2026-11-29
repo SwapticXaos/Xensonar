@@ -5,8 +5,9 @@ const __PureDieter=(()=>{
  let url=null;
  function workerURL(){if(url)return url;
   const declarations=[hs,mNe,lx,__fSpeed2OfflineWaveform,r5e,a5e,o5e].map(fn=>fn.toString()).join('\n');
-  const code=`const EM=20,cQ=20000,Ar=${Ar},JNe=${JNe},ZNe=${ZNe},e5e=${e5e},t5e=${t5e},n5e=${n5e},TAU=Math.PI*2;
-const Hf=()=>Promise.resolve();${declarations}\nconst fft=${__Fractalia.core.fft.toString()};
+  const code=`${globalThis.__XenFFT.workerSource()}
+const EM=20,cQ=20000,Ar=${Ar},JNe=${JNe},ZNe=${ZNe},e5e=${e5e},t5e=${t5e},n5e=${n5e},TAU=Math.PI*2;
+const Hf=()=>Promise.resolve();${declarations}\nconst fft=(re,im,inv)=>__XenFFT.fft(re,im,inv);
 onmessage=async event=>{try{const {data,grainData,width,height,sampleRate,durationSec,mode,mix}=event.data;
  const grid={width,height,get:(x,y)=>x<0||x>=width||y<0||y>=height?0:data[y*width+x],getGrain:(x,y)=>grainData[y*width+x]};
  const context={sampleRate,createBuffer:(channels,frames)=>{const pcm=new Float32Array(frames);return {getChannelData:()=>pcm}}},renderer=new o5e(()=>context);
