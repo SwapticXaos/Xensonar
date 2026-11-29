@@ -1178,12 +1178,15 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
   function writeAscii(view, offset, str){
     for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
   }
-  function writeHeader(view, { sampleRate, channels, dataBytes, format = 1, bitsPerSample = 16 }){
-    if (!Number.isSafeInteger(dataBytes) || dataBytes < 0 || dataBytes + 36 > 0xffffffff)
+  function writeHeader(view, { sampleRate, channels, dataBytes, format = 1, bitsPerSample = 16, factFrames = null, riffSize = null }){
+    const hasFact = factFrames !== null && factFrames !== undefined;
+    const headerBytes = hasFact ? 56 : 44;
+    const chunkSize = riffSize !== null && riffSize !== undefined ? riffSize : (headerBytes - 8 + dataBytes);
+    if (!Number.isSafeInteger(dataBytes) || dataBytes < 0 || chunkSize > 0xffffffff)
       throw new Error('WAV segment exceeds RIFF 4 GiB limit.');
     const blockAlign = channels * (bitsPerSample >> 3);
     writeAscii(view, 0, 'RIFF');
-    view.setUint32(4, 36 + dataBytes, true);
+    view.setUint32(4, chunkSize, true);
     writeAscii(view, 8, 'WAVE');
     writeAscii(view, 12, 'fmt ');
     view.setUint32(16, 16, true);
@@ -1193,8 +1196,14 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
     view.setUint32(28, sampleRate * blockAlign, true);
     view.setUint16(32, blockAlign, true);
     view.setUint16(34, bitsPerSample, true);
-    writeAscii(view, 36, 'data');
-    view.setUint32(40, dataBytes, true);
+    if (hasFact){
+      writeAscii(view, 36, 'fact');
+      view.setUint32(40, 4, true);
+      view.setUint32(44, factFrames >>> 0, true);
+    }
+    const dataAt = hasFact ? 48 : 36;
+    writeAscii(view, dataAt, 'data');
+    view.setUint32(dataAt + 4, dataBytes, true);
     return view;
   }
   function float32StereoHeader(frames, sampleRate){
@@ -1237,25 +1246,28 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
       trackedUrls.clear();
     });
   }
+  function trackUrl(url){
+    if (typeof url === 'string' && url) trackedUrls.add(url);
+    return url;
+  }
+  function revokeUrl(url){
+    if (!url) return;
+    trackedUrls.delete(url);
+    try { URL.revokeObjectURL(url); } catch {}
+  }
   function spawnWorker(code, options){
     if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function')
       throw new Error('Web Worker unavailable');
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    trackedUrls.add(url);
+    const url = trackUrl(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     let worker;
     try {
       worker = options ? new Worker(url, options) : new Worker(url);
     } catch (error){
-      trackedUrls.delete(url);
-      try { URL.revokeObjectURL(url); } catch {}
+      revokeUrl(url);
       throw error;
     }
     let disposed = false;
-    const revoke = () => {
-      if (!trackedUrls.has(url)) return;
-      trackedUrls.delete(url);
-      try { URL.revokeObjectURL(url); } catch {}
-    };
+    const revoke = () => revokeUrl(url);
     const dispose = () => {
       if (disposed) return;
       disposed = true;
@@ -1269,7 +1281,7 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
     const code = '(' + entryFn.toString() + ')(' + args + ');';
     return spawnWorker(code, options);
   }
-  const __XenWorker = Object.freeze({ spawn: spawnWorker, spawnNodalKernel });
+  const __XenWorker = Object.freeze({ spawn: spawnWorker, spawnNodalKernel, trackUrl, revokeUrl });
 
   const curveCache = new Map();
   const MAX_CURVES = 96;
@@ -1299,12 +1311,70 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
   }
   const __XenCurves = Object.freeze({ tanh: tanhCurve });
 
+  /* WAVE-5: Canonical IndexedDB opener ensuring uniform onblocked + onversionchange
+     handling across all stores so multi-tab schema upgrades never deadlock Promises. */
+  function openIdb(name, version, options = {}){
+    const {
+      idb = typeof indexedDB !== 'undefined' ? indexedDB : null,
+      onUpgrade = null,
+      onVersionChange = null,
+      unavailableMessage = 'IndexedDB unavailable.',
+      openErrorMessage = 'Failed to open IndexedDB.',
+      blockedMessage = 'IndexedDB upgrade blocked by another tab.',
+      timeoutMs = 0
+    } = options || {};
+    return new Promise((resolve, reject) => {
+      if (!idb || typeof idb.open !== 'function'){
+        reject(new Error(unavailableMessage));
+        return;
+      }
+      let settled = false, timer = null, req = null;
+      const done = (err, db) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null){ clearTimeout(timer); timer = null; }
+        if (err) reject(err);
+        else resolve(db);
+      };
+      if (Number.isFinite(timeoutMs) && timeoutMs > 0){
+        timer = setTimeout(() => done(new Error(openErrorMessage)), timeoutMs);
+      }
+      try {
+        req = version === undefined || version === null ? idb.open(name) : idb.open(name, version);
+      } catch (error){
+        done(error);
+        return;
+      }
+      if (typeof onUpgrade === 'function'){
+        req.onupgradeneeded = event => {
+          try { onUpgrade(req.result, event); }
+          catch (error){ done(error); }
+        };
+      }
+      req.onblocked = () => done(new Error(blockedMessage));
+      req.onerror = () => done(req.error || new Error(openErrorMessage));
+      req.onsuccess = () => {
+        const db = req.result;
+        if (settled){ try { db.close(); } catch {} return; }
+        db.onversionchange = () => {
+          try { db.close(); } catch {}
+          if (typeof onVersionChange === 'function'){
+            try { onVersionChange(db); } catch {}
+          }
+        };
+        done(null, db);
+      };
+    });
+  }
+  const __XenIDB = Object.freeze({ open: openIdb });
+
   root.__XenFFT = __XenFFT;
   root.__XenWav = __XenWav;
   root.__XenWorker = __XenWorker;
   root.__XenCurves = __XenCurves;
+  root.__XenIDB = __XenIDB;
   if (typeof module !== 'undefined' && module.exports){
-    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves };
+    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 </script>
@@ -1689,21 +1759,29 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException('Abgebrochen','AbortError'));return}
-  let worker=null,url=null,timer=null,settled=false;
+  let worker=null,url=null,disposeWorker=null,timer=null,settled=false;
   const done=(error,result)=>{
    if(settled)return;
    settled=true;
    if(timer!=null)clearTimeout(timer);
    signal?.removeEventListener('abort',abort);
-   try{worker?.terminate()}catch{}
-   if(url)try{URL.revokeObjectURL(url)}catch{}
+   if(disposeWorker)disposeWorker();
+   else{
+    try{worker?.terminate()}catch{}
+    if(url)try{URL.revokeObjectURL(url)}catch{}
+   }
    error?reject(error):resolve(result);
   };
   const abort=()=>done(new DOMException('Abgebrochen','AbortError'));
   try{
    const fullCode=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+code;
-   url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
-   worker=name?new Worker(url,{name}):new Worker(url);
+   if(typeof globalThis.__XenWorker?.spawn==='function'){
+    const spawned=globalThis.__XenWorker.spawn(fullCode,name?{name}:undefined);
+    worker=spawned.worker;url=spawned.url;disposeWorker=spawned.dispose;
+   }else{
+    url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
+    worker=name?new Worker(url,{name}):new Worker(url);
+   }
    worker.onmessage=({data})=>{
     if(!data)return;
     if(data.error)done(Error(data.error));
@@ -24254,6 +24332,16 @@ function __f35612RecordStore(dbName, errors = {}) {
   const storeName = 'records';
   const failure = (error, key) => error ?? (errors[key] ? new Error(errors[key]) : error);
   function open() {
+    if (typeof globalThis.__XenIDB?.open === 'function') {
+      return globalThis.__XenIDB.open(dbName, 1, {
+        idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
+        onUpgrade: db => {
+          if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
+        },
+        unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
+        openErrorMessage: errors.open || 'Failed to open IndexedDB.'
+      });
+    }
     return new Promise((resolve, reject) => {
       if (errors.unavailable && typeof indexedDB === 'undefined')
         return reject(new Error(errors.unavailable));
@@ -24262,7 +24350,12 @@ function __f35612RecordStore(dbName, errors = {}) {
         const db = request.result;
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab.'));
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { try { db.close(); } catch {} };
+        resolve(db);
+      };
       request.onerror = () => reject(failure(request.error, 'open'));
     });
   }
@@ -24449,12 +24542,12 @@ function __wave39Bank(ctx) {
     if (typeof Worker === 'undefined') { reject(new Error('Wave bank worker unavailable')); return; }
     const workerSource = ire.replace('self.postMessage({type:"prepared",session:s.session,bank:e},[e.buffer])',
       'let lut=new Float64Array(65537);for(let i=0;i<lut.length;i++)lut[i]=Math.tanh(i*8/65536);self.postMessage({type:"prepared",session:s.session,bank:e,tanh:lut},[e.buffer,lut.buffer])');
-    const url = URL.createObjectURL(new Blob([workerSource], {type:'text/javascript'}));
-    let worker, settled=false;
-    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url);error?reject(error):resolve(data)};
+    let worker, disposeWorker=null, settled=false;
+    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);if(disposeWorker)disposeWorker();else worker?.terminate();error?reject(error):resolve(data)};
     const timer=setTimeout(()=>finish(new Error('Wave bank preparation timed out')),10000);
     try {
-      worker=new Worker(url,{type:'classic',name:'xensonar-wave-bank'});
+      const spawned=globalThis.__XenWorker.spawn(workerSource,{type:'classic',name:'xensonar-wave-bank'});
+      worker=spawned.worker;disposeWorker=spawned.dispose;
       worker.onerror=e=>finish(new Error(e.message||'Wave bank worker failed'));
       worker.onmessageerror=()=>finish(new Error('Wave bank receipt failed'));
       worker.onmessage=e=>{
@@ -31010,12 +31103,12 @@ function __entrophonRenderWorkerMain() {
 function __entrophonCreateRenderWorker(signal) {
   if(typeof Worker==='undefined')throw Error('Entrophon rendering requires Worker support');
   const prelude='globalThis.__entFrame=0;globalThis.sampleRate=48000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage(){},start(){}}}};globalThis.registerProcessor=(name,processor)=>{globalThis.__entProcessor=processor};\n';
-  const url=URL.createObjectURL(new Blob([prelude,'const __xenHoldClock='+xenHoldClockSource()+';\n',T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame'),'\n(',__entrophonRenderWorkerMain.toString(),')();'],{type:'text/javascript'}));
-  let worker,revoked=false;const revoke=()=>{if(!revoked){revoked=true;URL.revokeObjectURL(url);}};
-  try{worker=new Worker(url);}catch(error){revoke();throw error;}
+  const code=prelude+'const __xenHoldClock='+xenHoldClockSource()+';\n'+T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame')+'\n('+__entrophonRenderWorkerMain.toString()+')();';
+  const spawned=globalThis.__XenWorker.spawn(code);
+  const worker=spawned.worker,revoke=spawned.revoke;
   let pending=null,closed=false;
   const fail=error=>{if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(error);}};
-  const dispose=()=>{if(closed)return;closed=true;signal?.removeEventListener('abort',abort);worker.terminate();revoke();fail(Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'}));};
+  const dispose=()=>{if(closed)return;closed=true;signal?.removeEventListener('abort',abort);spawned.dispose();fail(Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'}));};
   const abort=()=>dispose();signal?.addEventListener('abort',abort,{once:true});
   worker.onmessage=({data})=>{if(data.ready)revoke();if(!pending)return;const p=pending;pending=null;clearTimeout(p.timer);data.error?p.reject(Error(data.error)):p.resolve(data);};
   worker.onerror=event=>{fail(Error(event.message||'Entrophon worker failed'));dispose();};
@@ -34512,12 +34605,8 @@ function __xenDrumEchoTempo(stepSec){
 function __xenDrumEchoThrow(mode){
  for(const device of __f48RackDevices)if(!(typeof OfflineAudioContext!=='undefined'&&device.ctx instanceof OfflineAudioContext))device.throwEcho?.(mode);
 }
-let __xenDrumEchoCurveCache=null;
 function __xenDrumEchoCurve(){
- if(__xenDrumEchoCurveCache)return __xenDrumEchoCurveCache;
- const curve=new Float32Array(1024);
- for(let i=0;i<curve.length;i++){const x=i/(curve.length-1)*2-1;curve[i]=Math.tanh(x)}
- return __xenDrumEchoCurveCache=curve;
+ return globalThis.__XenCurves.tanh(1,1024,false);
 }
 /* HOT-PATH GUARD: while a slider moves, only AudioParams are touched (coalesced to
  * one write per animation frame). App state, React tree and storage are committed
@@ -36083,10 +36172,9 @@ self.onmessage=async event=>{
   self.postMessage({ok:true,tasks},tasks.flatMap(t=>t.channels.map(c=>c.buffer)));
  }catch(error){self.postMessage({ok:false,error:String(error?.message||error)})}
 };`;
- const objectUrl=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
- let worker=null;
+ const spawned=globalThis.__XenWorker.spawn(workerCode);
+ const worker=spawned.worker;
  try{
-  worker=new Worker(objectUrl);
   return await new Promise((resolve,reject)=>{
    let done=false;const complete=(error,result)=>{if(done)return;done=true;signal?.removeEventListener?.('abort',onAbort);
     if(error)reject(error);else resolve(result)};
@@ -36100,7 +36188,7 @@ self.onmessage=async event=>{
    const copies=tasks.map(t=>({lane:t.lane,banks:t.banks,channels:t.channels.map(c=>new Float32Array(c))}));
    worker.postMessage({tasks:copies},copies.flatMap(t=>t.channels.map(c=>c.buffer)));
   });
- }finally{try{worker?.terminate()}catch{}URL.revokeObjectURL(objectUrl)}
+ }finally{spawned.dispose()}
 }
 let __f52StaticDrumEQTail=Promise.resolve();
 async function __f52FinishStaticDrumEQ(buffer,tasks,signal){
@@ -37223,15 +37311,14 @@ const __xenLongMasterPCM=(()=>{
   let connection=null;
   function database(){
     if(connection)return connection;
-    connection=new Promise((resolve,reject)=>{
-      if(typeof indexedDB==='undefined'){reject(Error('IndexedDB unavailable: long-session recording requires browser storage.'));return;}
-      const req=indexedDB.open(DB,1);
-      req.onupgradeneeded=()=>{const db=req.result;
+    connection=globalThis.__XenIDB.open(DB,1,{
+      onUpgrade:db=>{
         if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);
         if(!db.objectStoreNames.contains(TAKES))db.createObjectStore(TAKES,{keyPath:'id'});
-      };
-      req.onerror=()=>reject(req.error||Error('Cannot open long-session storage.'));
-      req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};
+      },
+      onVersionChange:()=>{connection=null;},
+      unavailableMessage:'IndexedDB unavailable: long-session recording requires browser storage.',
+      openErrorMessage:'Cannot open long-session storage.'
     }).catch(error=>{connection=null;throw error;});
     return connection;
   }
@@ -38467,18 +38554,24 @@ function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bi
   if(!buffer) return Promise.reject(new Error('No recording available.'));
   const {left,right}=TW(buffer,range);
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
-  let worker, workerURL;
+  let worker, workerURL, disposeWorker=null;
   try {
-    workerURL=URL.createObjectURL(new Blob(['('+f319FlacWorkerEntry.toString()+')()'],{type:'text/javascript'}));
-    worker=new Worker(workerURL);
-  } catch(error){if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
+    const code='('+f319FlacWorkerEntry.toString()+')()';
+    if(typeof globalThis.__XenWorker?.spawn==='function'){
+      const spawned=globalThis.__XenWorker.spawn(code);
+      worker=spawned.worker;workerURL=spawned.url;disposeWorker=spawned.dispose;
+    }else{
+      workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      worker=new Worker(workerURL);
+    }
+  } catch(error){if(disposeWorker)disposeWorker();else if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
   return new Promise((resolve,reject)=>{
     const chunks=[];
     let closed=false, receivedBytes=0;
     function finish(error,blob){
       if(closed)return;
       closed=true;
-      worker.terminate();URL.revokeObjectURL(workerURL);
+      if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
       if(error)reject(error);else resolve(blob);
     }
     worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));
@@ -38536,12 +38629,10 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
     }
   }
   if(typeof indexedDB==='undefined')fail('OPFS denied and IndexedDB unavailable. No recording data was changed.');
-  const db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open('xensonar-mru01-flac-temp-v1',1);
-    req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});};
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error||Error('Cannot open FLAC temporary storage.'));
-    req.onblocked=()=>reject(Error('FLAC temporary storage is blocked by another tab.'));
+  const db=await globalThis.__XenIDB.open('xensonar-mru01-flac-temp-v1',1,{
+    onUpgrade:d=>{if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});},
+    openErrorMessage:'Cannot open FLAC temporary storage.',
+    blockedMessage:'FLAC temporary storage is blocked by another tab.'
   });
   const MAX=1048576;
   let index=0,buffer=new Uint8Array(MAX),used=0,header=null,expectPlaceholder=true,headerMode=false,closed=false,removed=false;
@@ -38606,7 +38697,7 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     throw Error('Invalid FLAC crop boundaries.');
   const totalFrames=endFrame-startFrame;
   const key='xen-mru01-flac-'+meta.id+'-'+Date.now()+'-'+bitsPerSample+'.flac';
-  let worker=null,workerUrl=null,closed=false,saved=false;
+  let worker=null,disposeWorker=null,closed=false,saved=false;
   const vendorLength=new TextEncoder().encode('XenSonar Recorder F3.19.1').length;
   const seekStep=Math.ceil(meta.sampleRate*10/4096)*4096;
   const expectedSeekPoints=Math.ceil(totalFrames/seekStep);
@@ -38616,8 +38707,8 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     sink=await __xenMRUFlacOutput(key,prefixBytes,{forceIdb});
     writable=sink.writable;
     await writable.write(new Uint8Array(prefixBytes));
-    workerUrl=URL.createObjectURL(new Blob(['('+f319FlacWorkerEntry.toString()+')()'],{type:'text/javascript'}));
-    worker=new Worker(workerUrl);
+    const spawned=globalThis.__XenWorker.spawn('('+f319FlacWorkerEntry.toString()+')()');
+    worker=spawned.worker;disposeWorker=spawned.dispose;
     const result=await new Promise((resolve,reject)=>{
       let terminal=false;
       async function abort(error){
@@ -38670,8 +38761,7 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     console.warn('[XenSonar] OPFS FLAC export denied during encoding; retrying in IndexedDB.',error?.name);
   }finally{
     if(!closed&&writable)try{await writable.abort()}catch{};
-    try{worker?.terminate()}catch{};
-    if(workerUrl)URL.revokeObjectURL(workerUrl);
+    if(disposeWorker)disposeWorker();else try{worker?.terminate()}catch{};
     if(!saved&&sink)try{await sink.release()}catch{};
   }
   if(retryIdb)return __xenLongSessionEncodeFlac(meta,bitsPerSample,onProgress,rangeFrames,true);
@@ -43512,7 +43602,7 @@ function __xenBassV2Native(ctx,plan,dest,send,audition){
  for(const src of sources){src.onended=()=>{if(++ended===sources.length)setTimeout(release,120)};src.start(plan.at);src.stop(plan.stop)}
  return {cancel(){out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setValueAtTime(0,ctx.currentTime);for(const x of sources)try{x.stop(ctx.currentTime)}catch{}release()},nodeCount:nodes.length};
 }
-const NPe=new ML(64,e=>{const n=new Float32Array(1024),r=.65+e*2.6;for(let a=0;a<1024;a+=1){const o=a/1023*2-1;n[a]=Math.tanh(o*r)}return n}),OPe=e=>{
+const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=>{
  const ctx=e.audioCtx;
  return {playBassNote:(time,hz,level,duration,accent=.72,options)=>{
   if(!Number.isFinite(time)||!Number.isFinite(hz)||hz<=0||!Number.isFinite(level)||level<=1e-5||ctx.state==='closed')return null;
@@ -45078,9 +45168,12 @@ const __XenSendToWaveEditor=(()=>{
 const __XenMultitrackInbox=(()=>{
  const DB='xensonar-multitrack-v1',STORE='projects',INBOX='inbox';let task=null;
  const uid=()=>globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
- function db(){if(task)return task;task=new Promise((ok,bad)=>{if(typeof indexedDB==='undefined'){bad(Error('IndexedDB unavailable'));return}
-  const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};
-  r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>bad(r.error||Error('Cannot open multitrack storage'))}).catch(e=>{task=null;throw e});return task}
+ function db(){if(task)return task;task=globalThis.__XenIDB.open(DB,1,{
+  onUpgrade:d=>{if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE)},
+  onVersionChange:()=>{task=null},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'Cannot open multitrack storage'
+ }).catch(e=>{task=null;throw e});return task}
  async function tx(mode,fn){const d=await db();return new Promise((ok,bad)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE);let out;Promise.resolve(fn(s,v=>{out=v})).catch(bad);t.oncomplete=()=>ok(out);t.onerror=()=>bad(t.error);t.onabort=()=>bad(t.error||Error('Inbox transaction aborted'))})}
  const notify=count=>{try{window.dispatchEvent(new CustomEvent('xensonar:multitrack-inbox',{detail:{count}}))}catch{}};
  async function add(item,{quiet=false}={}){if(!item?.materialId)throw Error('Inbox item needs a materialId.');let count=0;
@@ -60448,10 +60541,7 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
     const header=floating?56:44;
     if(dataBytes+header-8>0xffffffff)fail('WAV exceeds the RIFF 4 GiB limit.');
     const buffer=new ArrayBuffer(header+dataBytes+(dataBytes&1)),v=new DataView(buffer);/* a RIFF chunk is word aligned: odd 24-bit data gets one pad byte */
-    const str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};
-    str(0,'RIFF');v.setUint32(4,buffer.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,floating?3:1,true);v.setUint16(22,count,true);v.setUint32(24,doc.sampleRate,true);v.setUint32(28,doc.sampleRate*count*bytes,true);v.setUint16(32,count*bytes,true);v.setUint16(34,bytes*8,true);
-    if(floating){str(36,'fact');v.setUint32(40,4,true);v.setUint32(44,n,true);}
-    const dataAt=floating?48:36;str(dataAt,'data');v.setUint32(dataAt+4,dataBytes,true);
+    globalThis.__XenWav.writeHeader(v,{sampleRate:doc.sampleRate,channels:count,dataBytes,format:floating?3:1,bitsPerSample:bytes*8,factFrames:floating?n:null,riffSize:buffer.byteLength-8});
     let at=header,seed=Math.round(finite(options.seed,0x13579bdf))>>>0;
     const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;};
     for(let i=r.start;i<r.end;i++)for(const c of doc.channels) {
@@ -75287,6 +75377,7 @@ return Object.freeze({XenpolarRoom:__xenVariante.XenpolarRoom});
         const fftPrelude=typeof global.__XenFFT?.workerSource==='function'?global.__XenFFT.workerSource()+'\n':'';
         const source="'use strict';"+fftPrelude+"const registry=("+makeRegistry.toString()+")();const engine=("+workerEngine.toString()+")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
         workerURL=global.URL.createObjectURL(new Blob([source],{type:'application/javascript'}));
+        global.__XenWorker?.trackUrl?.(workerURL);
       }
       let worker;
       try {worker=new Worker(workerURL);}catch(error){reject(error);return;}
@@ -75309,7 +75400,7 @@ return Object.freeze({XenpolarRoom:__xenVariante.XenpolarRoom});
   }
   function cancel(jobId){const job=jobs.get(jobId);if(job){job.cancel();return true;}return false;}
   function cancelDocument(documentId){for(const job of Array.from(jobs.values()))if(job.documentId===documentId)job.cancel();}
-  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){global.URL.revokeObjectURL(workerURL);workerURL=null;}}
+  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){if(typeof global.__XenWorker?.revokeUrl==='function')global.__XenWorker.revokeUrl(workerURL);else global.URL.revokeObjectURL(workerURL);workerURL=null;}}
   global.__XenWaveDSPW01=Object.freeze({version:'W01.1',registry,getRegistry:()=>registry,render:renderStaged,graphOptions,cancel,cancelDocument,dispose,capabilities:Object.freeze({worker:true,stereo:true,automation:true,tailModes:['truncate','overlay','extend'],pitchShift:false,timeStretch:false,/* the effect CHAIN has neither; the editor's Pitch / Time edit (MTW-03) uses the shared offline pitch engine */noiseReduction:false,declip:false})});
 })(typeof window!=='undefined'?window:globalThis);
 globalThis.__XenWaveDSPW01;
@@ -78702,7 +78793,11 @@ const __F35640OfflineJob = (() => {
           try { worker.terminate(); } catch {}
           worker = null;
         }
-        if (url) { try { URL.revokeObjectURL(url); } catch {} url = null; }
+        if (url) {
+          if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+          else { try { URL.revokeObjectURL(url); } catch {} }
+          url = null;
+        }
         options.signal?.removeEventListener?.('abort', onAbort);
       };
       const finish = (error, value) => {
@@ -78735,8 +78830,13 @@ const __F35640OfflineJob = (() => {
       if (typeof Worker !== 'function') { recover('Worker API unavailable'); return; }
       try {
         const fullScript = (typeof globalThis.__XenFFT?.workerSource === 'function' ? globalThis.__XenFFT.workerSource() + '\n' : '') + script;
-        url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
-        worker = new Worker(url);
+        if (typeof globalThis.__XenWorker?.spawn === 'function') {
+          const spawned = globalThis.__XenWorker.spawn(fullScript);
+          worker = spawned.worker; url = spawned.url;
+        } else {
+          url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
+          worker = new Worker(url);
+        }
       } catch (error) { recover(error.message || 'constructor failed'); return; }
       const touch = () => {
         clearTimeout(idle);
@@ -78752,7 +78852,11 @@ const __F35640OfflineJob = (() => {
           if (message.ready === true) {
             if (ready) return;
             ready = true; clearTimeout(boot);
-            URL.revokeObjectURL(url); url = null;
+            if (url) {
+              if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+              else URL.revokeObjectURL(url);
+              url = null;
+            }
             touch(); deadline = setTimeout(() => finish(Error(label + ': offline job exceeded its time budget.')), 600000);
             // Start only after acknowledgement; a failed boot never starts duplicate CPU work.
             const sent = typeof payload === 'function' ? payload() : payload;
@@ -81011,7 +81115,7 @@ function __f347OriginalCeciliaDSPFactory(){
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Klangberechnung abgebrochen.','AbortError');};
- function fft(re,im,inverse=false){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}for(let s=2;s<=n;s*=2){const a=(inverse?2:-2)*Math.PI/s,cs=Math.cos(a),sn=Math.sin(a);for(let from=0;from<n;from+=s){let wr=1,wi=0;for(let k=0;k<s/2;k++){const x=from+k,y=x+s/2,tr=re[y]*wr-im[y]*wi,ti=re[y]*wi+im[y]*wr;re[y]=re[x]-tr;im[y]=im[x]-ti;re[x]+=tr;im[x]+=ti;const tmp=wr*cs-wi*sn;wi=wr*sn+wi*cs;wr=tmp;}}}if(inverse)for(let k=0;k<n;k++){re[k]/=n;im[k]/=n;}}
+ function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  async function complement(donor,synth,sr,strength,options){if(strength===0)return synth;const n=2048,hop=512,bands=24,window=Float64Array.from({length:n},(_,i)=>Math.sin(Math.PI*(i+.5)/n));
   const out=new Float32Array(synth.length),weights=new Float32Array(synth.length),dr=new Float64Array(n),di=new Float64Array(n),re=new Float64Array(n),im=new Float64Array(n),smooth=new Float64Array(bands).fill(1),bins=Int16Array.from({length:n/2+1},(_,k)=>clamp(Math.floor(Math.log(Math.max(40,k*sr/n)/40)/Math.log(sr*.5/40)*bands),0,bands-1));
   let frames=0;for(let start=-n+hop;start<synth.length;start+=hop){check(options);dr.fill(0);di.fill(0);re.fill(0);im.fill(0);for(let j=0;j<n;j++){const at=start+j;if(at>=0&&at<synth.length){dr[j]=donor[at]*window[j];re[j]=synth[at]*window[j];}}fft(dr,di);fft(re,im);
@@ -86033,11 +86137,15 @@ const __F35636DualWorker=(()=>{
 /* Session restoration contains real PCM, not merely source filenames. */
 const __F35636DualStore=(()=>{
   let opening=null;
-  function open(){if(opening)return opening;opening=new Promise((resolve,reject)=>{let request;
-    try{request=indexedDB.open('xensonar-dual-donor-material-f35636',1);}catch(e){reject(e);return;}
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('sessions'))request.result.createObjectStore('sessions');};
-    request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opening=null;};resolve(request.result);};
-    request.onerror=()=>{opening=null;reject(request.error||Error('Session storage unavailable.'));};});opening=opening.catch(e=>{opening=null;throw e;});return opening;}
+  function open(){
+    if(opening)return opening;
+    opening=globalThis.__XenIDB.open('xensonar-dual-donor-material-f35636',1,{
+      onUpgrade:db=>{if(!db.objectStoreNames.contains('sessions'))db.createObjectStore('sessions');},
+      onVersionChange:()=>{opening=null;},
+      openErrorMessage:'Session storage unavailable.'
+    }).catch(e=>{opening=null;throw e;});
+    return opening;
+  }
   async function read(){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('sessions','readonly'),r=tx.objectStore('sessions').get('current');let value=null;r.onsuccess=()=>{value=r.result??null;};tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Session read cancelled.'));});}
   async function write(value){const db=await open();const sources=Object.fromEntries(['A','B'].map(slot=>{const s=value.sources?.[slot];return [slot,s?{...s,samples:s.samples.slice()}:null];}));return new Promise((resolve,reject)=>{const tx=db.transaction('sessions','readwrite');tx.objectStore('sessions').put({...value,sources},'current');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Session save cancelled.'));});}
   return Object.freeze({read,write});
@@ -89610,7 +89718,7 @@ const __FractaliaMaterialRuntime=(()=>{
    IndexedDB uses structured clone; portable JSON preserves exact Float32 bytes. */
 const __FractaliaExperiments=(()=>{
  let latest=null,lastKey='',warning='';
- function database(){return new Promise((resolve,reject)=>{const r=indexedDB.open('xensonar.fractalia.material-experiments',1);r.onupgradeneeded=()=>r.result.createObjectStore('states');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+ function database(){return globalThis.__XenIDB.open('xensonar.fractalia.material-experiments',1,{onUpgrade:db=>{if(!db.objectStoreNames.contains('states'))db.createObjectStore('states');},openErrorMessage:'Experiment storage unavailable.'});}
  async function io(write,value){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('states',write?'readwrite':'readonly'),r=write?tx.objectStore('states').put(value,'latest'):tx.objectStore('states').get('latest');let result;r.onsuccess=()=>result=r.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Experiment save cancelled'))})}finally{db.close()}}
  function capture({atlas,sampleRate,durationSec,previewPitchRatio=1},captured,prepared){
   const state=pe.getState(),snapshot=structuredClone(state.createProjectSnapshot());snapshot.fractaliaInstrument=structuredClone(atlas.recipe);
@@ -90362,11 +90470,10 @@ function __xenM10BackupFactory(storage,metaStore){
   const index=new Map(catalog.map(row=>[row.id,row]));
   if(index.size!==rows.length||rows.some(row=>index.get(row.id)?.name!==row.name))
    return {ready:false,reason:'Metadata mismatch'};
-  const db=await new Promise((resolve,reject)=>{
-   const request=indexedDB.open('xensonar-meta-archive-m9',1);
-   request.onerror=()=>reject(request.error??new Error('Archive unavailable'));
-   request.onblocked=()=>reject(new Error('Archive blocked'));
-   request.onsuccess=()=>resolve(request.result);
+  const db=await globalThis.__XenIDB.open('xensonar-meta-archive-m9',1,{
+   idb:indexedDB,
+   openErrorMessage:'Archive unavailable',
+   blockedMessage:'Archive blocked'
   });
   try{
    const marker=await new Promise((resolve,reject)=>{

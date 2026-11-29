@@ -22,7 +22,11 @@ const __F35640OfflineJob = (() => {
           try { worker.terminate(); } catch {}
           worker = null;
         }
-        if (url) { try { URL.revokeObjectURL(url); } catch {} url = null; }
+        if (url) {
+          if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+          else { try { URL.revokeObjectURL(url); } catch {} }
+          url = null;
+        }
         options.signal?.removeEventListener?.('abort', onAbort);
       };
       const finish = (error, value) => {
@@ -55,8 +59,13 @@ const __F35640OfflineJob = (() => {
       if (typeof Worker !== 'function') { recover('Worker API unavailable'); return; }
       try {
         const fullScript = (typeof globalThis.__XenFFT?.workerSource === 'function' ? globalThis.__XenFFT.workerSource() + '\n' : '') + script;
-        url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
-        worker = new Worker(url);
+        if (typeof globalThis.__XenWorker?.spawn === 'function') {
+          const spawned = globalThis.__XenWorker.spawn(fullScript);
+          worker = spawned.worker; url = spawned.url;
+        } else {
+          url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
+          worker = new Worker(url);
+        }
       } catch (error) { recover(error.message || 'constructor failed'); return; }
       const touch = () => {
         clearTimeout(idle);
@@ -72,7 +81,11 @@ const __F35640OfflineJob = (() => {
           if (message.ready === true) {
             if (ready) return;
             ready = true; clearTimeout(boot);
-            URL.revokeObjectURL(url); url = null;
+            if (url) {
+              if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+              else URL.revokeObjectURL(url);
+              url = null;
+            }
             touch(); deadline = setTimeout(() => finish(Error(label + ': offline job exceeded its time budget.')), 600000);
             // Start only after acknowledgement; a failed boot never starts duplicate CPU work.
             const sent = typeof payload === 'function' ? payload() : payload;

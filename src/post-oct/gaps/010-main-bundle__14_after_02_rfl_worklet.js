@@ -32,15 +32,14 @@ const __xenLongMasterPCM=(()=>{
   let connection=null;
   function database(){
     if(connection)return connection;
-    connection=new Promise((resolve,reject)=>{
-      if(typeof indexedDB==='undefined'){reject(Error('IndexedDB unavailable: long-session recording requires browser storage.'));return;}
-      const req=indexedDB.open(DB,1);
-      req.onupgradeneeded=()=>{const db=req.result;
+    connection=globalThis.__XenIDB.open(DB,1,{
+      onUpgrade:db=>{
         if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);
         if(!db.objectStoreNames.contains(TAKES))db.createObjectStore(TAKES,{keyPath:'id'});
-      };
-      req.onerror=()=>reject(req.error||Error('Cannot open long-session storage.'));
-      req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};
+      },
+      onVersionChange:()=>{connection=null;},
+      unavailableMessage:'IndexedDB unavailable: long-session recording requires browser storage.',
+      openErrorMessage:'Cannot open long-session storage.'
     }).catch(error=>{connection=null;throw error;});
     return connection;
   }

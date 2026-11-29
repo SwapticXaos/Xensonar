@@ -207,18 +207,24 @@ function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bi
   if(!buffer) return Promise.reject(new Error('No recording available.'));
   const {left,right}=TW(buffer,range);
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
-  let worker, workerURL;
+  let worker, workerURL, disposeWorker=null;
   try {
-    workerURL=URL.createObjectURL(new Blob(['('+f319FlacWorkerEntry.toString()+')()'],{type:'text/javascript'}));
-    worker=new Worker(workerURL);
-  } catch(error){if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
+    const code='('+f319FlacWorkerEntry.toString()+')()';
+    if(typeof globalThis.__XenWorker?.spawn==='function'){
+      const spawned=globalThis.__XenWorker.spawn(code);
+      worker=spawned.worker;workerURL=spawned.url;disposeWorker=spawned.dispose;
+    }else{
+      workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      worker=new Worker(workerURL);
+    }
+  } catch(error){if(disposeWorker)disposeWorker();else if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
   return new Promise((resolve,reject)=>{
     const chunks=[];
     let closed=false, receivedBytes=0;
     function finish(error,blob){
       if(closed)return;
       closed=true;
-      worker.terminate();URL.revokeObjectURL(workerURL);
+      if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
       if(error)reject(error);else resolve(blob);
     }
     worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));

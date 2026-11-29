@@ -152,12 +152,8 @@ function __xenDrumEchoTempo(stepSec){
 function __xenDrumEchoThrow(mode){
  for(const device of __f48RackDevices)if(!(typeof OfflineAudioContext!=='undefined'&&device.ctx instanceof OfflineAudioContext))device.throwEcho?.(mode);
 }
-let __xenDrumEchoCurveCache=null;
 function __xenDrumEchoCurve(){
- if(__xenDrumEchoCurveCache)return __xenDrumEchoCurveCache;
- const curve=new Float32Array(1024);
- for(let i=0;i<curve.length;i++){const x=i/(curve.length-1)*2-1;curve[i]=Math.tanh(x)}
- return __xenDrumEchoCurveCache=curve;
+ return globalThis.__XenCurves.tanh(1,1024,false);
 }
 /* HOT-PATH GUARD: while a slider moves, only AudioParams are touched (coalesced to
  * one write per animation frame). App state, React tree and storage are committed

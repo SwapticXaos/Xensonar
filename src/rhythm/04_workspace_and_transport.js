@@ -457,7 +457,7 @@ function __xenBassV2Native(ctx,plan,dest,send,audition){
  for(const src of sources){src.onended=()=>{if(++ended===sources.length)setTimeout(release,120)};src.start(plan.at);src.stop(plan.stop)}
  return {cancel(){out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setValueAtTime(0,ctx.currentTime);for(const x of sources)try{x.stop(ctx.currentTime)}catch{}release()},nodeCount:nodes.length};
 }
-const NPe=new ML(64,e=>{const n=new Float32Array(1024),r=.65+e*2.6;for(let a=0;a<1024;a+=1){const o=a/1023*2-1;n[a]=Math.tanh(o*r)}return n}),OPe=e=>{
+const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=>{
  const ctx=e.audioCtx;
  return {playBassNote:(time,hz,level,duration,accent=.72,options)=>{
   if(!Number.isFinite(time)||!Number.isFinite(hz)||hz<=0||!Number.isFinite(level)||level<=1e-5||ctx.state==='closed')return null;

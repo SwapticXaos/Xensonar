@@ -128,12 +128,15 @@
   function writeAscii(view, offset, str){
     for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
   }
-  function writeHeader(view, { sampleRate, channels, dataBytes, format = 1, bitsPerSample = 16 }){
-    if (!Number.isSafeInteger(dataBytes) || dataBytes < 0 || dataBytes + 36 > 0xffffffff)
+  function writeHeader(view, { sampleRate, channels, dataBytes, format = 1, bitsPerSample = 16, factFrames = null, riffSize = null }){
+    const hasFact = factFrames !== null && factFrames !== undefined;
+    const headerBytes = hasFact ? 56 : 44;
+    const chunkSize = riffSize !== null && riffSize !== undefined ? riffSize : (headerBytes - 8 + dataBytes);
+    if (!Number.isSafeInteger(dataBytes) || dataBytes < 0 || chunkSize > 0xffffffff)
       throw new Error('WAV segment exceeds RIFF 4 GiB limit.');
     const blockAlign = channels * (bitsPerSample >> 3);
     writeAscii(view, 0, 'RIFF');
-    view.setUint32(4, 36 + dataBytes, true);
+    view.setUint32(4, chunkSize, true);
     writeAscii(view, 8, 'WAVE');
     writeAscii(view, 12, 'fmt ');
     view.setUint32(16, 16, true);
@@ -143,8 +146,14 @@
     view.setUint32(28, sampleRate * blockAlign, true);
     view.setUint16(32, blockAlign, true);
     view.setUint16(34, bitsPerSample, true);
-    writeAscii(view, 36, 'data');
-    view.setUint32(40, dataBytes, true);
+    if (hasFact){
+      writeAscii(view, 36, 'fact');
+      view.setUint32(40, 4, true);
+      view.setUint32(44, factFrames >>> 0, true);
+    }
+    const dataAt = hasFact ? 48 : 36;
+    writeAscii(view, dataAt, 'data');
+    view.setUint32(dataAt + 4, dataBytes, true);
     return view;
   }
   function float32StereoHeader(frames, sampleRate){
@@ -187,25 +196,28 @@
       trackedUrls.clear();
     });
   }
+  function trackUrl(url){
+    if (typeof url === 'string' && url) trackedUrls.add(url);
+    return url;
+  }
+  function revokeUrl(url){
+    if (!url) return;
+    trackedUrls.delete(url);
+    try { URL.revokeObjectURL(url); } catch {}
+  }
   function spawnWorker(code, options){
     if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function')
       throw new Error('Web Worker unavailable');
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-    trackedUrls.add(url);
+    const url = trackUrl(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
     let worker;
     try {
       worker = options ? new Worker(url, options) : new Worker(url);
     } catch (error){
-      trackedUrls.delete(url);
-      try { URL.revokeObjectURL(url); } catch {}
+      revokeUrl(url);
       throw error;
     }
     let disposed = false;
-    const revoke = () => {
-      if (!trackedUrls.has(url)) return;
-      trackedUrls.delete(url);
-      try { URL.revokeObjectURL(url); } catch {}
-    };
+    const revoke = () => revokeUrl(url);
     const dispose = () => {
       if (disposed) return;
       disposed = true;
@@ -219,7 +231,7 @@
     const code = '(' + entryFn.toString() + ')(' + args + ');';
     return spawnWorker(code, options);
   }
-  const __XenWorker = Object.freeze({ spawn: spawnWorker, spawnNodalKernel });
+  const __XenWorker = Object.freeze({ spawn: spawnWorker, spawnNodalKernel, trackUrl, revokeUrl });
 
   const curveCache = new Map();
   const MAX_CURVES = 96;
@@ -249,11 +261,69 @@
   }
   const __XenCurves = Object.freeze({ tanh: tanhCurve });
 
+  /* WAVE-5: Canonical IndexedDB opener ensuring uniform onblocked + onversionchange
+     handling across all stores so multi-tab schema upgrades never deadlock Promises. */
+  function openIdb(name, version, options = {}){
+    const {
+      idb = typeof indexedDB !== 'undefined' ? indexedDB : null,
+      onUpgrade = null,
+      onVersionChange = null,
+      unavailableMessage = 'IndexedDB unavailable.',
+      openErrorMessage = 'Failed to open IndexedDB.',
+      blockedMessage = 'IndexedDB upgrade blocked by another tab.',
+      timeoutMs = 0
+    } = options || {};
+    return new Promise((resolve, reject) => {
+      if (!idb || typeof idb.open !== 'function'){
+        reject(new Error(unavailableMessage));
+        return;
+      }
+      let settled = false, timer = null, req = null;
+      const done = (err, db) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null){ clearTimeout(timer); timer = null; }
+        if (err) reject(err);
+        else resolve(db);
+      };
+      if (Number.isFinite(timeoutMs) && timeoutMs > 0){
+        timer = setTimeout(() => done(new Error(openErrorMessage)), timeoutMs);
+      }
+      try {
+        req = version === undefined || version === null ? idb.open(name) : idb.open(name, version);
+      } catch (error){
+        done(error);
+        return;
+      }
+      if (typeof onUpgrade === 'function'){
+        req.onupgradeneeded = event => {
+          try { onUpgrade(req.result, event); }
+          catch (error){ done(error); }
+        };
+      }
+      req.onblocked = () => done(new Error(blockedMessage));
+      req.onerror = () => done(req.error || new Error(openErrorMessage));
+      req.onsuccess = () => {
+        const db = req.result;
+        if (settled){ try { db.close(); } catch {} return; }
+        db.onversionchange = () => {
+          try { db.close(); } catch {}
+          if (typeof onVersionChange === 'function'){
+            try { onVersionChange(db); } catch {}
+          }
+        };
+        done(null, db);
+      };
+    });
+  }
+  const __XenIDB = Object.freeze({ open: openIdb });
+
   root.__XenFFT = __XenFFT;
   root.__XenWav = __XenWav;
   root.__XenWorker = __XenWorker;
   root.__XenCurves = __XenCurves;
+  root.__XenIDB = __XenIDB;
   if (typeof module !== 'undefined' && module.exports){
-    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves };
+    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -734,6 +734,7 @@
         const fftPrelude=typeof global.__XenFFT?.workerSource==='function'?global.__XenFFT.workerSource()+'\n':'';
         const source="'use strict';"+fftPrelude+"const registry=("+makeRegistry.toString()+")();const engine=("+workerEngine.toString()+")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
         workerURL=global.URL.createObjectURL(new Blob([source],{type:'application/javascript'}));
+        global.__XenWorker?.trackUrl?.(workerURL);
       }
       let worker;
       try {worker=new Worker(workerURL);}catch(error){reject(error);return;}
@@ -756,7 +757,7 @@
   }
   function cancel(jobId){const job=jobs.get(jobId);if(job){job.cancel();return true;}return false;}
   function cancelDocument(documentId){for(const job of Array.from(jobs.values()))if(job.documentId===documentId)job.cancel();}
-  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){global.URL.revokeObjectURL(workerURL);workerURL=null;}}
+  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){if(typeof global.__XenWorker?.revokeUrl==='function')global.__XenWorker.revokeUrl(workerURL);else global.URL.revokeObjectURL(workerURL);workerURL=null;}}
   global.__XenWaveDSPW01=Object.freeze({version:'W01.1',registry,getRegistry:()=>registry,render:renderStaged,graphOptions,cancel,cancelDocument,dispose,capabilities:Object.freeze({worker:true,stereo:true,automation:true,tailModes:['truncate','overlay','extend'],pitchShift:false,timeStretch:false,/* the effect CHAIN has neither; the editor's Pitch / Time edit (MTW-03) uses the shared offline pitch engine */noiseReduction:false,declip:false})});
 })(typeof window!=='undefined'?window:globalThis);
 globalThis.__XenWaveDSPW01;

@@ -102,7 +102,7 @@
  function saveReport(){download(new Blob([JSON.stringify(report(),null,2)],{type:'application/json'}),'XenSonar_L9_DIAG1_'+(lastTakeId||'no-take')+'.json');return report()}
  async function exportLastWav(){
   if(!lastTakeId)throw Error('No DIAG1 take ID yet. Record a Loop before exporting.');
-  const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('xensonar-material-library');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+  const db=await globalThis.__XenIDB.open('xensonar-material-library',undefined,{openErrorMessage:'Cannot open material library.'});
   let row;try{row=await new Promise((resolve,reject)=>{const tx=db.transaction('materials','readonly'),req=tx.objectStore('materials').get(lastTakeId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}finally{db.close()}
   if(!row?.sessionTake||!(row.blob instanceof Blob)||row.blob.size<=44)throw Error('Durable raw WAV for '+lastTakeId+' not available in this origin; no fabricated export.');
   download(row.blob,(row.name||lastTakeId).replace(/[^\w.-]+/g,'_')+'_RAW.wav');return{id:row.id,bytes:row.blob.size};
