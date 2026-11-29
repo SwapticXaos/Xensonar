@@ -11,6 +11,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),root=path.join(__dirname,'..','..');
 // the measuring core, loaded on its own (the same source the app ships)
 const sandbox={console,Float32Array,Float64Array,Int32Array,Uint8Array,Uint32Array,ArrayBuffer,DataView,Math,Number,Object,Array,JSON,Map,Set,WeakMap,Promise,Error,RangeError,TypeError,Date,setTimeout,clearTimeout};sandbox.globalThis=sandbox;vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(root,'src/audio/00_dsp_primitives.js'),'utf8'),sandbox);
 vm.runInContext(fs.readFileSync(path.join(root,'src/post-oct/015-xen-wave-editor-w01-modules.js'),'utf8'),sandbox);const core=sandbox.__XenWaveCoreW01;
 function wav16(file,sr,sec,fn){const n=Math.round(sr*sec),buf=Buffer.alloc(44+n*4);buf.write('RIFF',0);buf.writeUInt32LE(36+n*4,4);buf.write('WAVEfmt ',8);buf.writeUInt32LE(16,16);buf.writeUInt16LE(1,20);buf.writeUInt16LE(2,22);buf.writeUInt32LE(sr,24);buf.writeUInt32LE(sr*4,28);buf.writeUInt16LE(4,32);buf.writeUInt16LE(16,34);buf.write('data',36);buf.writeUInt32LE(n*4,40);
  for(let i=0;i<n;i++){const [l,r]=fn(i,i/sr);buf.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(l*32767))),44+i*4);buf.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(r*32767))),46+i*4)}fs.writeFileSync(file,buf);return file}

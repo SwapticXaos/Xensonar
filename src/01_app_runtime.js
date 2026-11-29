@@ -142,6 +142,16 @@ function __f35612RecordStore(dbName, errors = {}) {
   const storeName = 'records';
   const failure = (error, key) => error ?? (errors[key] ? new Error(errors[key]) : error);
   function open() {
+    if (typeof globalThis.__XenIDB?.open === 'function') {
+      return globalThis.__XenIDB.open(dbName, 1, {
+        idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
+        onUpgrade: db => {
+          if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
+        },
+        unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
+        openErrorMessage: errors.open || 'Failed to open IndexedDB.'
+      });
+    }
     return new Promise((resolve, reject) => {
       if (errors.unavailable && typeof indexedDB === 'undefined')
         return reject(new Error(errors.unavailable));
@@ -150,7 +160,12 @@ function __f35612RecordStore(dbName, errors = {}) {
         const db = request.result;
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab.'));
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { try { db.close(); } catch {} };
+        resolve(db);
+      };
       request.onerror = () => reject(failure(request.error, 'open'));
     });
   }
@@ -337,12 +352,12 @@ function __wave39Bank(ctx) {
     if (typeof Worker === 'undefined') { reject(new Error('Wave bank worker unavailable')); return; }
     const workerSource = ire.replace('self.postMessage({type:"prepared",session:s.session,bank:e},[e.buffer])',
       'let lut=new Float64Array(65537);for(let i=0;i<lut.length;i++)lut[i]=Math.tanh(i*8/65536);self.postMessage({type:"prepared",session:s.session,bank:e,tanh:lut},[e.buffer,lut.buffer])');
-    const url = URL.createObjectURL(new Blob([workerSource], {type:'text/javascript'}));
-    let worker, settled=false;
-    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url);error?reject(error):resolve(data)};
+    let worker, disposeWorker=null, settled=false;
+    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);if(disposeWorker)disposeWorker();else worker?.terminate();error?reject(error):resolve(data)};
     const timer=setTimeout(()=>finish(new Error('Wave bank preparation timed out')),10000);
     try {
-      worker=new Worker(url,{type:'classic',name:'xensonar-wave-bank'});
+      const spawned=globalThis.__XenWorker.spawn(workerSource,{type:'classic',name:'xensonar-wave-bank'});
+      worker=spawned.worker;disposeWorker=spawned.dispose;
       worker.onerror=e=>finish(new Error(e.message||'Wave bank worker failed'));
       worker.onmessageerror=()=>finish(new Error('Wave bank receipt failed'));
       worker.onmessage=e=>{

@@ -2,7 +2,7 @@
    IndexedDB uses structured clone; portable JSON preserves exact Float32 bytes. */
 const __FractaliaExperiments=(()=>{
  let latest=null,lastKey='',warning='';
- function database(){return new Promise((resolve,reject)=>{const r=indexedDB.open('xensonar.fractalia.material-experiments',1);r.onupgradeneeded=()=>r.result.createObjectStore('states');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+ function database(){return globalThis.__XenIDB.open('xensonar.fractalia.material-experiments',1,{onUpgrade:db=>{if(!db.objectStoreNames.contains('states'))db.createObjectStore('states');},openErrorMessage:'Experiment storage unavailable.'});}
  async function io(write,value){const db=await database();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('states',write?'readwrite':'readonly'),r=write?tx.objectStore('states').put(value,'latest'):tx.objectStore('states').get('latest');let result;r.onsuccess=()=>result=r.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Experiment save cancelled'))})}finally{db.close()}}
  function capture({atlas,sampleRate,durationSec,previewPitchRatio=1},captured,prepared){
   const state=pe.getState(),snapshot=structuredClone(state.createProjectSnapshot());snapshot.fractaliaInstrument=structuredClone(atlas.recipe);

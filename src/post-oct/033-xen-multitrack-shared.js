@@ -41,9 +41,12 @@ const __XenSendToWaveEditor=(()=>{
 const __XenMultitrackInbox=(()=>{
  const DB='xensonar-multitrack-v1',STORE='projects',INBOX='inbox';let task=null;
  const uid=()=>globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
- function db(){if(task)return task;task=new Promise((ok,bad)=>{if(typeof indexedDB==='undefined'){bad(Error('IndexedDB unavailable'));return}
-  const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};
-  r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>bad(r.error||Error('Cannot open multitrack storage'))}).catch(e=>{task=null;throw e});return task}
+ function db(){if(task)return task;task=globalThis.__XenIDB.open(DB,1,{
+  onUpgrade:d=>{if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE)},
+  onVersionChange:()=>{task=null},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'Cannot open multitrack storage'
+ }).catch(e=>{task=null;throw e});return task}
  async function tx(mode,fn){const d=await db();return new Promise((ok,bad)=>{const t=d.transaction(STORE,mode),s=t.objectStore(STORE);let out;Promise.resolve(fn(s,v=>{out=v})).catch(bad);t.oncomplete=()=>ok(out);t.onerror=()=>bad(t.error);t.onabort=()=>bad(t.error||Error('Inbox transaction aborted'))})}
  const notify=count=>{try{window.dispatchEvent(new CustomEvent('xensonar:multitrack-inbox',{detail:{count}}))}catch{}};
  async function add(item,{quiet=false}={}){if(!item?.materialId)throw Error('Inbox item needs a materialId.');let count=0;
