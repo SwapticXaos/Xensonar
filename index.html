@@ -6766,17 +6766,67 @@ async function __xenReleaseSessionTakeToLibrary(entry){
 }
 /* WAVE-2: shared floating-dock drag hook & symmetrical pot/cup wood handle used by
    both Quickrack (left-side handle) and One-Shot Fills (mirrored right-side handle). */
+function __xenClampDockOffset({dx=0,dy=0,baseRect,vw=1280,vh=800,scrollY=0,docHeight=800,isFixed=false,handleSide='left',mode='reclamp'}={}){
+ const safeDx=Number.isFinite(dx)?dx:0,safeDy=Number.isFinite(dy)?dy:0;
+ if(!baseRect||!(baseRect.width>0)||!Number.isFinite(baseRect.left)||!Number.isFinite(baseRect.top)){
+  return {dx:Math.round(safeDx)||0,dy:Math.round(safeDy)||0};
+ }
+ const safeVw=Math.max(120,Number.isFinite(vw)?vw:1280);
+ const safeVh=Math.max(120,Number.isFinite(vh)?vh:800);
+ const safeScrollY=Math.max(0,Number.isFinite(scrollY)?scrollY:0);
+ const safeDocH=Math.max(safeVh,Number.isFinite(docHeight)?docHeight:safeVh);
+ const minLeftEdge=handleSide==='right'
+  ?Math.min(8,96-baseRect.width)
+  :Math.min(38,Math.max(8,safeVw-104));
+ const maxLeftEdge=handleSide==='right'
+  ?Math.max(minLeftEdge,safeVw-baseRect.width-34)
+  :Math.max(minLeftEdge,safeVw-Math.min(baseRect.width,96));
+ const minDx=minLeftEdge-baseRect.left;
+ const maxDx=maxLeftEdge-baseRect.left;
+ let minDy,maxDy;
+ if(isFixed){
+  minDy=8-baseRect.top;
+  maxDy=Math.max(minDy,safeVh-84-baseRect.top);
+ }else{
+  const baseDocTop=baseRect.top+safeScrollY;
+  const minDocTop=mode==='drag'?Math.max(8,safeScrollY+8):8;
+  const maxDocTop=mode==='drag'
+   ?Math.max(minDocTop,safeScrollY+safeVh-84)
+   :(safeScrollY===0&&baseDocTop<=safeVh-84
+     ?Math.max(minDocTop,safeVh-84)
+     :Math.max(minDocTop,Math.min(safeDocH-84,Math.max(safeVh-84,safeScrollY+safeVh-84,baseDocTop))));
+  minDy=minDocTop-baseDocTop;
+  maxDy=maxDocTop-baseDocTop;
+ }
+ return {
+  dx:Math.round(Math.max(minDx,Math.min(maxDx,safeDx)))||0,
+  dy:Math.round(Math.max(minDy,Math.min(maxDy,safeDy)))||0
+ };
+}
+if(typeof globalThis!=='undefined')globalThis.__xenClampDockOffset=__xenClampDockOffset;
+function __xenReadAppliedTranslate(el){
+ try{
+  const t=typeof getComputedStyle==='function'&&el?getComputedStyle(el).transform:'';
+  if(!t||t==='none')return {tx:0,ty:0};
+  const m=t.match(/^matrix\(([^)]+)\)$/);
+  if(m){const p=m[1].split(',').map(Number);if(p.length===6&&Number.isFinite(p[4])&&Number.isFinite(p[5]))return {tx:p[4],ty:p[5]};}
+  const m3=t.match(/^matrix3d\(([^)]+)\)$/);
+  if(m3){const p=m3[1].split(',').map(Number);if(p.length===16&&Number.isFinite(p[12])&&Number.isFinite(p[13]))return {tx:p[12],ty:p[13]};}
+ }catch{}
+ return {tx:0,ty:0};
+}
 function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,handleSide='left',collapsed=false,moveEvent=null}){
  const [dragOffset,setDragOffset]=P.useState(()=>{
   try{
    const raw=JSON.parse(localStorage.getItem(storageKey)||'null');
-   if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx),dy:Math.round(raw.dy)};
+   if(raw&&Number.isFinite(raw.dx)&&Number.isFinite(raw.dy))return {dx:Math.round(raw.dx)||0,dy:Math.round(raw.dy)||0};
   }catch{}
   return {dx:0,dy:0};
  });
  const [dragging,setDragging]=P.useState(false);
  const dragOffsetRef=P.useRef(dragOffset);
  dragOffsetRef.current=dragOffset;
+ const draggingRef=P.useRef(false);
  const emitMove=P.useCallback(()=>{if(moveEvent)try{window.dispatchEvent(new Event(moveEvent))}catch{}},[moveEvent]);
  const saveDragOffset=P.useCallback(next=>{
   const clean={dx:Math.round(next.dx)||0,dy:Math.round(next.dy)||0};
@@ -6788,38 +6838,45 @@ function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,h
   }catch{}
   emitMove();
  },[storageKey,emitMove]);
- const clampDragOffset=P.useCallback((dx,dy,baseRect)=>{
-  const vw=typeof window!=='undefined'?window.innerWidth:1280;
-  const vh=typeof window!=='undefined'?window.innerHeight:800;
-  if(!baseRect||!(baseRect.width>0))return {dx:Math.round(dx),dy:Math.round(dy)};
-  const minLeft=handleSide==='right'?Math.min(8,96-baseRect.width)-baseRect.left:38-baseRect.left;
-  const maxLeft=handleSide==='right'?Math.max(minLeft,vw-baseRect.width-34-baseRect.left):vw-Math.min(baseRect.width,96)-baseRect.left;
-  const minTop=8-baseRect.top;
-  const maxTop=Math.max(minTop,vh-84-baseRect.top);
-  return {
-   dx:Math.round(Math.max(minLeft,Math.min(maxLeft,dx))),
-   dy:Math.round(Math.max(minTop,Math.min(maxTop,dy)))
-  };
- },[handleSide]);
  const getMeasureEl=P.useCallback(()=>{
   const dockEl=dockRef.current;
   if(!dockEl)return null;
   return (measureSelector&&dockEl.querySelector(measureSelector))||dockEl;
  },[dockRef,measureSelector]);
+ const measureDockGeometry=P.useCallback(()=>{
+  const dockEl=dockRef.current,rackEl=getMeasureEl();
+  if(!dockEl||!rackEl)return null;
+  const rect=rackEl.getBoundingClientRect();
+  if(!(rect.width>0))return null;
+  const applied=__xenReadAppliedTranslate(dockEl);
+  let isFixed=false;
+  try{isFixed=getComputedStyle(dockEl).position==='fixed';}catch{}
+  return {
+   dockEl,rackEl,applied,isFixed,
+   baseRect:{left:rect.left-applied.tx,top:rect.top-applied.ty,width:rect.width,height:rect.height}
+  };
+ },[dockRef,getMeasureEl]);
+ const clampDragOffset=P.useCallback((dx,dy,baseRect,isFixed=false,mode='drag')=>{
+  const vw=typeof document!=='undefined'?(document.documentElement?.clientWidth||window.innerWidth):1280;
+  const vh=typeof window!=='undefined'?window.innerHeight:800;
+  const scrollY=typeof window!=='undefined'?window.scrollY:0;
+  const docHeight=typeof document!=='undefined'?(document.documentElement?.scrollHeight||vh):vh;
+  return __xenClampDockOffset({dx,dy,baseRect,vw,vh,scrollY,docHeight,isFixed,handleSide,mode});
+ },[handleSide]);
  const onPointerDown=P.useCallback(e=>{
   if((e.pointerType==='mouse'||e.pointerType===undefined)&&e.button!==0)return;
   e.preventDefault();
   e.stopPropagation();
-  const dockEl=dockRef.current,rackEl=getMeasureEl();
-  if(!dockEl||!rackEl)return;
-  const rect=rackEl.getBoundingClientRect(),cur=dragOffsetRef.current;
-  const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-  const startX=e.clientX,startY=e.clientY,startDx=cur.dx,startDy=cur.dy;
+  const geo=measureDockGeometry();
+  if(!geo)return;
+  const {dockEl,baseRect,applied,isFixed}=geo;
+  const startX=e.clientX,startY=e.clientY,startDx=Math.round(applied.tx)||0,startDy=Math.round(applied.ty)||0;
   let liveDx=startDx,liveDy=startDy,moved=false;
   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+  draggingRef.current=true;
   setDragging(true);
   const onMove=ev=>{
-   const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect);
+   const next=clampDragOffset(startDx+(ev.clientX-startX),startDy+(ev.clientY-startY),baseRect,isFixed,'drag');
    if(next.dx!==liveDx||next.dy!==liveDy){if(!moved)emitMove();moved=true;}
    liveDx=next.dx;liveDy=next.dy;
    dockEl.style.setProperty(cssDx,liveDx+'px');
@@ -6830,38 +6887,67 @@ function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,h
    window.removeEventListener('pointermove',onMove,true);
    window.removeEventListener('pointerup',onEnd,true);
    window.removeEventListener('pointercancel',onEnd,true);
+   draggingRef.current=false;
    setDragging(false);
    if(moved)saveDragOffset({dx:liveDx,dy:liveDy});
   };
   window.addEventListener('pointermove',onMove,true);
   window.addEventListener('pointerup',onEnd,true);
   window.addEventListener('pointercancel',onEnd,true);
- },[dockRef,getMeasureEl,clampDragOffset,saveDragOffset,cssDx,cssDy,emitMove]);
+ },[measureDockGeometry,clampDragOffset,saveDragOffset,cssDx,cssDy,emitMove]);
  const onKeyDown=P.useCallback(e=>{
   if(e.key==='Home'||e.key==='Escape'){e.preventDefault();e.stopPropagation();saveDragOffset({dx:0,dy:0});return}
   const step=e.shiftKey?48:16;
   const map={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
   const delta=map[e.key];if(!delta)return;
   e.preventDefault();e.stopPropagation();
-  const rackEl=getMeasureEl(),cur=dragOffsetRef.current;
-  const rect=rackEl?.getBoundingClientRect();
-  const baseRect=rect?{left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height}:null;
-  saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],baseRect));
- },[getMeasureEl,clampDragOffset,saveDragOffset]);
+  const geo=measureDockGeometry(),cur=dragOffsetRef.current;
+  saveDragOffset(clampDragOffset(cur.dx+delta[0],cur.dy+delta[1],geo?.baseRect||null,!!geo?.isFixed,'drag'));
+ },[measureDockGeometry,clampDragOffset,saveDragOffset]);
  const dragMoved=dragOffset.dx!==0||dragOffset.dy!==0;
  P.useEffect(()=>{
   if(!dragMoved||collapsed)return;
+  let raf1=0,raf2=0,cancelled=false;
   const reclamp=()=>{
-   const rackEl=getMeasureEl();if(!rackEl)return;
+   if(cancelled||draggingRef.current)return;
    const cur=dragOffsetRef.current;if(cur.dx===0&&cur.dy===0)return;
-   const rect=rackEl.getBoundingClientRect();
-   const baseRect={left:rect.left-cur.dx,top:rect.top-cur.dy,width:rect.width,height:rect.height};
-   const next=clampDragOffset(cur.dx,cur.dy,baseRect);
+   const geo=measureDockGeometry();if(!geo)return;
+   const next=clampDragOffset(cur.dx,cur.dy,geo.baseRect,geo.isFixed,'reclamp');
    if(next.dx!==cur.dx||next.dy!==cur.dy)saveDragOffset(next);
   };
-  window.addEventListener('resize',reclamp);
-  return()=>window.removeEventListener('resize',reclamp);
- },[dragMoved,collapsed,getMeasureEl,clampDragOffset,saveDragOffset]);
+  const schedule=()=>{
+   if(raf1)cancelAnimationFrame(raf1);
+   raf1=requestAnimationFrame(()=>{raf1=0;reclamp();});
+  };
+  // Reclamp immediately after mount/uncollapse and once more after stage-layout settles.
+  raf1=requestAnimationFrame(()=>{
+   raf1=0;reclamp();
+   if(!cancelled)raf2=requestAnimationFrame(()=>{raf2=0;reclamp();});
+  });
+  window.addEventListener('resize',schedule);
+  let mo=null,ro=null;
+  try{
+   if(typeof MutationObserver!=='undefined'&&document.documentElement){
+    mo=new MutationObserver(schedule);
+    mo.observe(document.documentElement,{attributes:true,attributeFilter:['class','style']});
+   }
+  }catch{}
+  try{
+   if(typeof ResizeObserver!=='undefined'){
+    ro=new ResizeObserver(schedule);
+    const parent=dockRef.current?.offsetParent||document.body;
+    if(parent)ro.observe(parent);
+   }
+  }catch{}
+  return()=>{
+   cancelled=true;
+   if(raf1)cancelAnimationFrame(raf1);
+   if(raf2)cancelAnimationFrame(raf2);
+   window.removeEventListener('resize',schedule);
+   mo?.disconnect();
+   ro?.disconnect();
+  };
+ },[dragMoved,collapsed,dockRef,measureDockGeometry,clampDragOffset,saveDragOffset]);
  const reset=P.useCallback(e=>{if(e){e.preventDefault();e.stopPropagation();}saveDragOffset({dx:0,dy:0})},[saveDragOffset]);
  return {dragOffset,dragging,dragMoved,saveDragOffset,onPointerDown,onKeyDown,reset};
 }

@@ -165,3 +165,4 @@ dsp_primitives.test.cjs
 nodal_synthesis_kernel.test.cjs
 bass_pan_tap_hotpath.test.cjs
 wave4_consolidation.test.cjs
+draggable_dock_bounds.test.cjs
