@@ -164,3 +164,4 @@ lane_shift_fastpath.cjs
 dsp_primitives.test.cjs
 nodal_synthesis_kernel.test.cjs
 bass_pan_tap_hotpath.test.cjs
+wave4_consolidation.test.cjs

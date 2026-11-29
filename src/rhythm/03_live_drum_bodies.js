@@ -462,9 +462,7 @@ function __xenRefucktorBuildWorkbenchFX(ctx,destination){
   tone.type='lowpass';tone.frequency.value=6500;tone.Q.value=.6;
   const output=ctx.createGain(),mute=ctx.createGain();
   dry.gain.value=1;wet.gain.value=0;mute.gain.value=1;
-  const curve=new Float32Array(1024);
-  for(let i=0;i<curve.length;i++){const x=2*i/(curve.length-1)-1;curve[i]=Math.tanh(x*3)/Math.tanh(3);}
-  crusher.curve=curve;crusher.oversample='2x';pre.gain.value=1;
+  crusher.curve=globalThis.__XenCurves.tanh(3,1024,true);crusher.oversample='2x';pre.gain.value=1;
   input.connect(dry);dry.connect(output);
   input.connect(pre);pre.connect(crusher);crusher.connect(tone);tone.connect(wet);wet.connect(output);
   const flangerDry=ctx.createGain(),flangerDelay=ctx.createDelay(.1),flangerWet=ctx.createGain();

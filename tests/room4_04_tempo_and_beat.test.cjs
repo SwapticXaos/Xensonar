@@ -1,6 +1,7 @@
 // ROOM4-04: (1) tempo change while playing keeps the beat position, (2) a beat at frame 0 is detected.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..');
+require(path.join(root,'src/audio/00_dsp_primitives.js'));
 const mt=fs.readFileSync(path.join(root,'src/post-oct/032-xen-room-multitrack.js'),'utf8');
 const sh=fs.readFileSync(path.join(root,'src/post-oct/033-xen-multitrack-shared.js'),'utf8');
 function cut(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a);assert(a>=0&&b>a,'marker '+start);return src.slice(a,b)}
