@@ -701,13 +701,7 @@ var __F350Donor=(()=>{
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
- function fft(re,im,inverse=false){
-  const n=re.length;
-  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
-  for(let s=2;s<=n;s*=2){const angle=(inverse?2:-2)*Math.PI/s,cs=Math.cos(angle),sn=Math.sin(angle);
-   for(let a=0;a<n;a+=s){let wr=1,wi=0;for(let k=0;k<s/2;k++){const x=a+k,y=x+s/2,tr=re[y]*wr-im[y]*wi,ti=re[y]*wi+im[y]*wr;re[y]=re[x]-tr;im[y]=im[x]-ti;re[x]+=tr;im[x]+=ti;const w=wr*cs-wi*sn;wi=wr*sn+wi*cs;wr=w;}}}
-  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}
- }
+ const fft=(re,im,inverse=false)=>__XenFFT.fft(re,im,inverse);
  function pitch(samples,sr,center){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.

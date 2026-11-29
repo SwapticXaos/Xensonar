@@ -138,14 +138,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
       if(longSessionSink)throw Error('Long PCM sessions export disk-backed WAV parts, not a full in-memory WAV.');
       const frames=this.frames, bytes=frames*8;
       if (!frames || bytes > 0xffffffff-36) throw Error('PCM recording is empty or exceeds WAV limits.');
-      const header=new ArrayBuffer(44), view=new DataView(header);
-      const str=(offset,s)=>{for(let j=0;j<s.length;j++)view.setUint8(offset+j,s.charCodeAt(j));};
-      str(0,'RIFF');view.setUint32(4,36+bytes,true);
-      str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);
-      view.setUint16(20,3,true);view.setUint16(22,2,true);
-      view.setUint32(24,this.sampleRate,true);view.setUint32(28,this.sampleRate*8,true);
-      view.setUint16(32,8,true);view.setUint16(34,32,true);
-      str(36,'data');view.setUint32(40,bytes,true);
+      const header=globalThis.__XenWav.float32StereoHeader(frames,this.sampleRate);
       return new Blob([header, ...this.chunks], {type:'audio/wav'});
     },
     async toAudioBuffer(audioContext, cancelled=()=>false) {
@@ -290,11 +283,7 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
 // Crop is frame-indexed and does not quantize, normalize, resample or remix stereo.
 async function __xenRecorderFloatWav(left,right,rate,cancelled=()=>false){
  if(left.length!==right.length||!left.length||left.length*8>0xffffffff-36)throw Error('Invalid Float32 WAV size');
- const header=new ArrayBuffer(44),v=new DataView(header),bytes=left.length*8;
- const tag=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i))};
- tag(0,'RIFF');v.setUint32(4,bytes+36,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);
- v.setUint16(20,3,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*8,true);
- v.setUint16(32,8,true);v.setUint16(34,32,true);tag(36,'data');v.setUint32(40,bytes,true);
+ const header=globalThis.__XenWav.float32StereoHeader(left.length,rate);
  const parts=[header];
  for(let start=0;start<left.length;start+=16384){
   if(cancelled())throw Error('Recording changed while exporting');

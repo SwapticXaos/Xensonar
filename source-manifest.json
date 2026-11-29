@@ -104,6 +104,13 @@
    ]
   },
   {
+   "id": "js-009b-xen-dsp-primitives",
+   "oct28_section": null,
+   "files": [
+    "src/audio/00_dsp_primitives.js"
+   ]
+  },
+  {
    "id": "js-019d-xen-chunk-forge-engines",
    "oct28_section": null,
    "files": [

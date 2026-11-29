@@ -20,24 +20,7 @@ function observeForgePreviewPCM(engine,receive) {
 // Self-contained worker program. Both the STFT and RGBA conversion stay here.
 function forgePCMMeasurementWorker() {
  let audio=null,sr=0,count=0,speed=1;
- function fft(real,imag) {
-  const size=real.length;
-  for(let i=1,j=0;i<size;i++){
-   let bit=size>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;
-   if(i<j){let v=real[i];real[i]=real[j];real[j]=v;v=imag[i];imag[i]=imag[j];imag[j]=v;}
-  }
-  for(let span=2;span<=size;span*=2){
-   const angle=-2*Math.PI/span,cos=Math.cos(angle),sin=Math.sin(angle);
-   for(let start=0;start<size;start+=span){
-    let wr=1,wi=0;
-    for(let j=0;j<span/2;j++){
-     const a=start+j,b=a+span/2,tr=wr*real[b]-wi*imag[b],ti=wr*imag[b]+wi*real[b];
-     real[b]=real[a]-tr;imag[b]=imag[a]-ti;real[a]+=tr;imag[a]+=ti;
-     const next=wr*cos-wi*sin;wi=wr*sin+wi*cos;wr=next;
-    }
-   }
-  }
- }
+ function fft(real,imag) { return globalThis.__XenFFT.fft(real,imag,false); }
  function measure() {
   const durationSec=count/(sr*speed),width=Math.max(48,Math.min(512,Math.ceil(durationSec*45))),height=256,size=8192;
   const pixels=new Uint8ClampedArray(width*height*4),values=new Float32Array(width*height),window=new Float64Array(size),real=new Float64Array(size),imag=new Float64Array(size),power=new Float64Array(size/2);

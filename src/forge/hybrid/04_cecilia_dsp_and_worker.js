@@ -7,35 +7,7 @@ function __f347CeciliaDSPFactory(){
     const yieldTask = () => new Promise(r => setTimeout(r, 0));
     const check = o => { if (o?.isCancelled?.())
         throw new DOMException('Klangberechnung abgebrochen.', 'AbortError'); };
-    function fft(re, im, inverse = false) { const n = re.length; for (let i = 1, j = 0; i < n; i++) {
-        let bit = n >> 1;
-        for (; j & bit; bit >>= 1)
-            j ^= bit;
-        j ^= bit;
-        if (i < j) {
-            [re[i], re[j]] = [re[j], re[i]];
-            [im[i], im[j]] = [im[j], im[i]];
-        }
-    } for (let s = 2; s <= n; s *= 2) {
-        const a = (inverse ? 2 : -2) * Math.PI / s, cs = Math.cos(a), sn = Math.sin(a);
-        for (let from = 0; from < n; from += s) {
-            let wr = 1, wi = 0;
-            for (let k = 0; k < s / 2; k++) {
-                const x = from + k, y = x + s / 2, tr = re[y] * wr - im[y] * wi, ti = re[y] * wi + im[y] * wr;
-                re[y] = re[x] - tr;
-                im[y] = im[x] - ti;
-                re[x] += tr;
-                im[x] += ti;
-                const tmp = wr * cs - wi * sn;
-                wi = wr * sn + wi * cs;
-                wr = tmp;
-            }
-        }
-    } if (inverse)
-        for (let k = 0; k < n; k++) {
-            re[k] /= n;
-            im[k] /= n;
-        } }
+    function fft(re, im, inverse = false) { return globalThis.__XenFFT.fft(re, im, inverse); }
     async function complement(donor, synth, sr, strength, options) {
         if (strength === 0)
             return synth;

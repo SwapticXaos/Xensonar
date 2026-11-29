@@ -3,6 +3,7 @@
 // (same factories, same order) and renders a captured real worker request (carrier plan, donor model, recipe) in Node.
 // `gestaltSource` lets a test render the same request with the parent revision of 02_gestalt.js for a PCM before/after.
 const fs=require('fs'),path=require('path'),zlib=require('zlib'),acorn=require('../../tools/slim/node_modules/acorn');
+require('../../src/audio/00_dsp_primitives.js');
 // Function source by AST from its declaration onward (bundle files are fragments of a larger script, and the plain brace
 // scanner cannot read every one of them).
 const extract=(source,name)=>{const at=source.indexOf('function '+name+'(');if(at<0)throw Error('Missing production function '+name);
