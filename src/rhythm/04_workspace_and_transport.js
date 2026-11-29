@@ -468,12 +468,23 @@ const NPe=new ML(64,e=>{const n=new Float32Array(1024),r=.65+e*2.6;for(let a=0;a
   const length=Me(duration*(params.bassDecay??1),.025,8),at=time+(e.applyLiveAttack===false?0:__XenAttackLanes.seconds('bass',params.quantizeBpm));
   // P9-C1: never collapse missed ATT-shifted notes onto now. Gate before graph work.
   if(at<ctx.currentTime)return null;
+  /* WAVE-1: share the primary Bass Pan->Duck->EQ chain for the Enter-Hold PsyFX send
+   * via __XenPan.tap() instead of spawning a second EQ Worklet + Duck + 5-node panner.
+   * enterHoldPsyFxSendsRef.current.bass is already a GainNode gated by Enter-Hold & bassLink. */
+  const resolveBassPsySend=(primary,source=null)=>{
+   if(!e.enterHoldPsyFxEnabled||!e.enterHoldRef.current)return null;
+   e.ensureEnterHoldPsyFxDevice(ctx);
+   const send=e.enterHoldPsyFxSendsRef.current.bass;
+   if(!send)return null;
+   if(!e.bassDestination&&__XenPan.tap(ctx,"bass",primary,source,send))return null;
+   return __XenPan.route(ctx,"bass",send);
+  };
   /* BASS-V2-01 / BASS-DAW-01: modern voices and per-note DAW locks (True Glide / Cutoff) share one note plan across worklet and native fallback */
   const hasDawLocks=(Number.isFinite(options?.cutoffScale)&&Math.abs(options.cutoffScale-1)>1e-4)||(Number.isFinite(options?.glideTargetHz)&&options.glideTargetHz>0);
   if(__xenBassVoiceV2(voice)||hasDawLocks){
-   const dest=e.bassDestination||__XenPan.route(ctx,"bass",e.ensureFinalMixBus(ctx));
+   const primary=e.ensureFinalMixBus(ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
    const plan=__xenBassV2Plan({voice,hz,at,length,level,accent,ghost,tone,grit,params,glide:!!options?.glideToNext,glideTargetHz:options?.glideTargetHz,cutoffScale:options?.cutoffScale});
-   let sendTarget=null;if(e.enterHoldPsyFxEnabled&&e.enterHoldRef.current){e.ensureEnterHoldPsyFxDevice(ctx);const t=e.enterHoldPsyFxSendsRef.current.bass;if(t)sendTarget=__XenPan.route(ctx,"bass",t)}
+   const sendTarget=resolveBassPsySend(primary);
    const host=__XenLiveVoiceHost.bass(ctx,dest),token=e.bassVoiceAudition===true?0:__XenBassGrid.recordPlayedBass(hz,at,length,ctx);
    if(host){if(sendTarget)host.send(sendTarget);const id=host.note({...plan,send:!!sendTarget,detuneFixed:e.bassVoiceAudition===true?__XenBassPitch.snapshot():null});
     return {startTime:at,cancel(){if(at<ctx.currentTime+.015)return false;__XenBassGrid.cancelPlayedBass(token);host.cancel(id,ctx.currentTime);return true},nodeCount:0}}
@@ -483,11 +494,12 @@ const NPe=new ML(64,e=>{const n=new Float32Array(1024),r=.65+e*2.6;for(let a=0;a
   /* VOICE-HOST-01: the same synth voice, rendered by the resident bass worklet (one node for all notes, no graph change per note) */
   {
    const waveA=classic?(grit>.56?'square':'sawtooth'):voice.wave,waveB=voice.second?(ghost?'sine':voice.second):null;
-   const dest=e.bassDestination||__XenPan.route(ctx,"bass",e.ensureFinalMixBus(ctx));
+   const primary=e.ensureFinalMixBus(ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
    const host=['sine','square','sawtooth','triangle'].includes(waveA)&&(!waveB||['sine','square','sawtooth','triangle'].includes(waveB))?__XenLiveVoiceHost.bass(ctx,dest):null;
    if(host){
-    let send=false;
-    if(e.enterHoldPsyFxEnabled&&e.enterHoldRef.current){e.ensureEnterHoldPsyFxDevice(ctx);const target=e.enterHoldPsyFxSendsRef.current.bass;if(target){host.send(__XenPan.route(ctx,"bass",target));send=true}}
+    const sendTarget=resolveBassPsySend(primary);
+    const send=!!sendTarget;
+    if(sendTarget)host.send(sendTarget);
     const glideEnd=options?.glideToNext?Math.min(at+length*.42,at+.08):0,osc=[];
     osc.push({type:waveA,w:1,freq:glideEnd?[[0,at,hz],[2,glideEnd,hz*1.122]]:[[0,at,hz]]});
     if(waveB){const hzB=hz*(classic&&ghost?1.0015:voice.detune);osc.push({type:waveB,w:1,freq:glideEnd?[[0,at,hzB],[2,glideEnd,hz*voice.detune*1.118/1.004]]:[[0,at,hzB]]})}
@@ -507,8 +519,10 @@ const NPe=new ML(64,e=>{const n=new Float32Array(1024),r=.65+e*2.6;for(let a=0;a
   const own=node=>(nodes.push(node),node),mix=own(ctx.createGain()),filter=own(ctx.createBiquadFilter()),output=own(ctx.createGain());
   let shaper=null;
   if(classic||grit>.001){shaper=own(ctx.createWaveShaper());shaper.curve=NPe.get(grit);mix.connect(shaper);shaper.connect(filter)}else mix.connect(filter);
-  filter.connect(output);output.connect(e.bassDestination||__XenPan.route(ctx,"bass",e.ensureFinalMixBus(ctx)));
-  if(e.enterHoldPsyFxEnabled&&e.enterHoldRef.current){e.ensureEnterHoldPsyFxDevice(ctx);const send=e.enterHoldPsyFxSendsRef.current.bass;if(send)output.connect(__XenPan.route(ctx,"bass",send))}
+  const primary=e.ensureFinalMixBus(ctx);
+  filter.connect(output);output.connect(e.bassDestination||__XenPan.route(ctx,"bass",primary));
+  const fallbackSend=resolveBassPsySend(primary);
+  if(fallbackSend)output.connect(fallbackSend);
   const oscillator=(type,frequency,weight=1)=>{
    const source=own(ctx.createOscillator());sources.push(source);source.type=type;source.frequency.setValueAtTime(frequency,at);if(e.bassVoiceAudition===true)source.detune.setValueAtTime(__XenBassPitch.snapshot(),at);
    else pitchDisposers.push(__XenBassPitch.register(ctx,source.detune));
