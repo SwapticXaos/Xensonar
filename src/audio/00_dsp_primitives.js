@@ -221,10 +221,39 @@
   }
   const __XenWorker = Object.freeze({ spawn: spawnWorker, spawnNodalKernel });
 
+  const curveCache = new Map();
+  const MAX_CURVES = 96;
+  function tanhCurve(drive = 1, length = 1024, normalized = false){
+    const d = Number.isFinite(drive) ? drive : 1;
+    const n = Math.max(2, Math.round(length) || 1024);
+    const key = (normalized ? 'n:' : 'r:') + n + ':' + Math.round(d * 10000);
+    let curve = curveCache.get(key);
+    if (curve){
+      curveCache.delete(key);
+      curveCache.set(key, curve);
+      return curve;
+    }
+    curve = new Float32Array(n);
+    const denom = normalized ? (Math.tanh(d) || 1) : 1;
+    const span = n - 1;
+    for (let i = 0; i < n; i++){
+      const x = (i / span) * 2 - 1;
+      curve[i] = Math.tanh(x * d) / denom;
+    }
+    if (curveCache.size >= MAX_CURVES){
+      const oldest = curveCache.keys().next().value;
+      if (oldest !== undefined) curveCache.delete(oldest);
+    }
+    curveCache.set(key, curve);
+    return curve;
+  }
+  const __XenCurves = Object.freeze({ tanh: tanhCurve });
+
   root.__XenFFT = __XenFFT;
   root.__XenWav = __XenWav;
   root.__XenWorker = __XenWorker;
+  root.__XenCurves = __XenCurves;
   if (typeof module !== 'undefined' && module.exports){
-    module.exports = { __XenFFT, __XenWav, __XenWorker };
+    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);
