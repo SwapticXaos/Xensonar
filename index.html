@@ -45836,7 +45836,7 @@ const __XenMultitrackInbox=(()=>{
   if(!x||!x.length||!(rate>0))return {bpm:null,confidence:0,offsetSec:0};
   const dur=x.length/rate;
   if(dur<2.5)return {bpm:null,confidence:0,offsetSec:0};
-  const meter=(typeof __xenMeterAnalysis!=='undefined'?__xenMeterAnalysis:null)||(typeof __xenLoadDeferred==='function'?(()=>{try{return __xenLoadDeferred('lab')?.meterAnalysis||null}catch{return null}})():null);
+  const meter=(globalThis.__xenMeterAnalysis||null)||(typeof __xenLoadDeferred==='function'?(()=>{try{return __xenLoadDeferred('lab')?.meterAnalysis||null}catch{return null}})():null);
   if(meter&&typeof meter.analyze==='function'){
    try{
     const asset={monoSamples:x,sampleRate:rate,originalDuration:dur};
