@@ -516,7 +516,8 @@
       "id": "css-024-inline",
       "oct28_section": "@@XENSONAR_COMPONENT_028@@",
       "files": [
-        "styles/areas/028_inline-028.css"
+        "styles/areas/028_inline-028.css",
+        "styles/post-oct/rec-ui-02.css"
       ]
     },
     {

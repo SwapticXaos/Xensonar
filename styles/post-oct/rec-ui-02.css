@@ -1,0 +1,83 @@
+/* REC-UI-02 · Master Recording + Stems in the Live Room: head (info + transport), then two cards (Take, Stems).
+   Colours of the room: magenta frame (Master Recording), amber for the stems, mint for the take name (Forge NAME grammar). */
+.xen-mainroom-shell [data-xensonar-master-recording-rack],[data-xensonar-master-recording-rack]{
+ --rec-ink:#e8e4f0;--rec-dim:#8d93a4;--rec-line:#2a2f3b;--rec-card:#0b0f17;--rec-accent:#e0a64a;--rec-mint:#8bddb1;--rec-red:#f05a72;
+}
+.xen-mrec-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 18px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--rec-line)}
+.xen-mrec-info{flex:1 1 360px;min-width:0}
+.xen-mrec-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.xen-mrec-title{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#f0b6dc}
+.xen-mrec-format{font-size:10px;letter-spacing:.12em;color:var(--rec-dim)}
+.xen-mrec-badge{font-size:10px;padding:2px 8px;border-radius:999px;border:1px solid #3a4150;color:#aab2c2;background:#080b12}
+.xen-mrec-badge.is-disk{border-color:#2f7a5a;color:#a9f0cc;background:#0a1d16}
+.xen-mrec-help{margin-top:6px;font-size:12.5px;line-height:1.45;color:#b6bccb;max-width:62ch}
+.xen-mrec-source{margin-top:4px;font-size:11px;color:var(--rec-dim)}
+.xen-mrec-transport{flex:none;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.xen-mrec-marker{min-height:34px;padding:0 14px;border:1px solid #2d333f;border-radius:6px;background:#0a0d14;color:#5d6474;font-size:13px;cursor:not-allowed}
+.xen-mrec-marker.is-live{border-color:#3fb987;background:#0d241b;color:#c9f7e1;cursor:pointer}
+.xen-mrec-marker.is-live:hover{background:#123326}
+
+.xen-mrec-cards{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,2fr);gap:12px;margin-bottom:12px;align-items:stretch}
+@media(max-width:1100px){.xen-mrec-cards{grid-template-columns:1fr}}
+.xen-rec-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--rec-line);border-radius:10px;background:linear-gradient(180deg,#0e1320,#0a0d15)}
+.xen-rec-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.xen-rec-card-title{display:flex;align-items:baseline;gap:8px;min-width:0}
+.xen-rec-card-title b{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--rec-ink)}
+.xen-rec-card-title span{font-size:11px;color:var(--rec-dim)}
+.xen-rec-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.xen-rec-field-label{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--rec-dim);min-width:3.6em}
+/* the take card keeps the Forge NAME glyph, without the fixed widths of the old rack */
+.xen-mrec-take .xen-master-take-name{display:flex;align-items:center;gap:8px}
+.xen-mrec-take .xen-master-take-input{flex:1;width:auto;min-width:0;border-radius:6px}
+.xen-mrec-take .xen-master-take-drums{padding:0;background:none;border:0}
+
+/* segmented control: one button with two halves (a toggle), or two buttons (.is-split) */
+.xen-seg{display:inline-flex;align-items:stretch;padding:2px;gap:2px;border:1px solid #2f3542;border-radius:7px;background:#070a10;cursor:pointer}
+.xen-seg:disabled,.xen-seg-opt:disabled{cursor:not-allowed;opacity:.55}
+.xen-seg-opt{display:inline-flex;align-items:center;padding:4px 10px;border-radius:5px;font-size:11.5px;color:#7f8798;border:0;background:none;white-space:nowrap}
+.xen-seg-opt.is-on{background:#2a2333;color:#f4e7ff;box-shadow:inset 0 0 0 1px #6b4c86}
+.xen-seg.is-split .xen-seg-opt{cursor:pointer}
+.xen-seg.is-split .xen-seg-opt:hover:not(.is-on):not(:disabled){color:#cfd5e2}
+.xen-master-take-drums .xen-seg-opt.is-on[aria-pressed="true"]:first-child{background:#331a33;box-shadow:inset 0 0 0 1px #b04fa8;color:#ffd8f6}
+.xen-master-take-drums .xen-seg-opt.is-on[aria-pressed="true"]:last-child{background:#10291f;box-shadow:inset 0 0 0 1px #2f9e70;color:#c6f6de}
+
+/* stems card */
+.xen-stems.xen-rec-card{border-color:#3d3220;background:linear-gradient(180deg,#141109,#0c0b09)}
+.xen-stems.is-recording{border-color:var(--rec-red);box-shadow:0 0 0 1px rgba(240,90,114,.25),0 0 18px rgba(240,90,114,.12)}
+.xen-stems-rec{min-height:32px;padding:0 14px;border-radius:999px;border:1px solid #9b6a25;background:#1d1408;color:#ffe2b0;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.xen-stems-rec:hover:not(:disabled){background:#2a1d0b}
+.xen-stems-rec.is-recording{border-color:var(--rec-red);background:#2a0d15;color:#ffd5dd;animation:xenRecPulse 1.6s ease-in-out infinite}
+.xen-stems-rec:disabled{border-color:#2c2a26;background:#0c0c0b;color:#5c5a55;cursor:not-allowed}
+@keyframes xenRecPulse{50%{box-shadow:0 0 0 4px rgba(240,90,114,.16)}}
+.xen-stems-setup{display:flex;flex-direction:column;gap:10px}
+.xen-stems-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.xen-switch{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:#b9b2a3;font-size:11.5px;cursor:pointer}
+.xen-switch:disabled{opacity:.5;cursor:not-allowed}
+.xen-switch-track{position:relative;width:30px;height:17px;border-radius:999px;background:#25221c;box-shadow:inset 0 0 0 1px #3d382e;transition:background .15s}
+.xen-switch-track i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#8a8270;transition:transform .15s,background .15s}
+.xen-switch.is-on{color:#ffd8de}
+.xen-switch.is-on .xen-switch-track{background:#4a1726;box-shadow:inset 0 0 0 1px var(--rec-red)}
+.xen-switch.is-on .xen-switch-track i{transform:translateX(13px);background:#ff9fb0}
+.xen-stem-chips{display:flex;flex-wrap:wrap;gap:6px}
+.xen-stem-chip{--c:#e0a64a;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;border:1px solid #2e2b25;background:#0b0a08;color:#7a7568;font-size:11.5px;cursor:pointer;transition:border-color .12s,background .12s,color .12s}
+.xen-stem-chip:hover:not(:disabled){color:#d9d2c2}
+.xen-stem-chip:disabled{cursor:not-allowed;opacity:.6}
+.xen-stem-dot{width:8px;height:8px;border-radius:50%;background:#3a372f}
+.xen-stem-chip.is-on{border-color:color-mix(in srgb,var(--c) 70%,#000);background:color-mix(in srgb,var(--c) 14%,#0b0a08);color:#f6ecd8}
+.xen-stem-chip.is-on .xen-stem-dot{background:var(--c);box-shadow:0 0 6px var(--c)}
+.xen-stem-chip[data-xen-stem-role=main],.xen-stem-chip[data-xen-stem-role=particle]{--c:#e7b14f}
+.xen-stem-chip[data-xen-stem-role=wave]{--c:#c98bf2}
+.xen-stem-chip[data-xen-stem-role=keyboard]{--c:#7fb6ff}
+.xen-stem-chip[data-xen-stem-role=psylab]{--c:#ff7fd0}
+.xen-stem-chip[data-xen-stem-role=drone]{--c:#5fd1c4}
+.xen-stem-chip[data-xen-stem-role=rhythm]{--c:#ff8a5c}
+.xen-stem-chip[data-xen-stem-role=space]{--c:#8fa7ff}
+.xen-stem-chip[data-xen-stem-role=rest]{--c:#a0a6b4}
+.xen-stems-note{font-size:11px;line-height:1.4;color:#8f897b}
+.xen-stems-note.is-status{color:#c8c1b1}
+.xen-stems-note.is-error{color:#ff9eae}
+.xen-seg:focus-visible,.xen-seg-opt:focus-visible,.xen-switch:focus-visible,.xen-stem-chip:focus-visible,.xen-stems-rec:focus-visible,.xen-mrec-marker:focus-visible{outline:2px solid #f4d9ff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.xen-stems-rec.is-recording{animation:none}.xen-switch-track,.xen-switch-track i,.xen-stem-chip{transition:none}}
+/* the Rec / Enough! trigger is the main action of the panel */
+.xen-mrec-transport .xen-master-rec-trigger{min-height:40px;min-width:96px;padding:0 18px;font-size:14px;border-radius:999px}
+.xen-mrec-transport .xen-mrec-marker{min-height:40px;border-radius:999px}

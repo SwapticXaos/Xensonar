@@ -65,36 +65,39 @@ function iie({nParamsUI:e,updateNParams:t,onLockCursorToGridChange:n,onCursorSna
    fraction of this gesture's slot duration, NOT a global/grid rephase. */
 /* STEMS-01: "Record stems → Multitrack" in the Master Recording panel. State lives in __XenStemRecorder; this control only starts / stops it and shows its message. */
 function __XenStemRecorderControls({masterRecording,name}){
+ /* REC-UI-02: one card. Head = what it does + the record button; then the setup as recognisable controls (segmented "Split" and
+    "Tap", a switch for "also on Rec"), then the stems as coloured chips. Same state owner (__XenStemRecorder), same data-attributes. */
  const st=P.useSyncExternalStore(__XenStemRecorder.subscribe,__XenStemRecorder.snapshot,__XenStemRecorder.snapshot);
- const inst=st.setup.mode==='instruments',rec=st.phase==='recording',busy=st.phase==='starting'||st.phase==='finalizing'||st.phase==='sending';
+ const inst=st.setup.mode==='instruments',rec=st.phase==='recording',busy=st.phase==='starting'||st.phase==='finalizing'||st.phase==='sending',locked=rec||busy;
  P.useEffect(()=>{if(st.phase!=='done'&&st.phase!=='error')return;const t=setTimeout(()=>__XenStemRecorder.reset(),20000);return()=>clearTimeout(t)},[st.phase,st.message]);
  const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
  const go=()=>{void __XenStemRecorder.start({name}).catch(()=>{})};
- return u.jsxs("div",{className:"xen-stems flex gap-2 items-center flex-wrap rounded border border-amber-900/60 bg-neutral-950/45 p-2",role:"group","aria-label":"Record stems for the Multitrack",children:[
-  /* the Rec / Enough! button of the Master Recording makes ONE stereo take; this box is the stem setup (separate tracks) */
-  u.jsx("span",{className:"px-1 text-[10px] uppercase tracking-widest text-amber-300/70",title:"Rec / Enough! below records the stereo take. This box is for stems: separate tracks in the Multitrack.",children:"Stems · separate tracks:"}),
-  u.jsx("button",{type:"button","data-xen-stems-rec":"true","aria-pressed":rec,disabled:busy||(masterRecording&&!rec),onClick:()=>rec?void __XenStemRecorder.stop():go(),
-   className:`px-3 py-1.5 border text-xs ${rec?"border-rose-500 bg-rose-950/50 text-rose-100":"border-amber-700/80 text-amber-100 hover:bg-amber-950/35"} disabled:text-neutral-600 disabled:border-neutral-800`,
-   title:"Record the Live Room as separate stems (Instruments, Drone, Rhythm, Space) for up to 5 minutes and send them to the Multitrack as new tracks. The stems are taken before the master chain; the stereo take is not affected.",
-   children:rec?"■ Stop stems · "+fmt(st.ms)+" / "+fmt(st.maxMs):busy?"Stems…":"● Record stems → Multitrack"}),
-  u.jsxs("span",{className:"flex gap-1 items-center flex-wrap","data-xen-stems-setup":"true",role:"group","aria-label":"Stems to record",children:[
-   u.jsx("button",{type:"button","data-xen-stems-withtake":st.setup.withTake?"on":"off","aria-pressed":!!st.setup.withTake,disabled:rec||busy||masterRecording,
-    title:"On: the Rec / Enough! button also records the stems chosen here (up to 5 minutes); \"Send to Multitrack\" of that take then sends them as separate tracks. Off: Rec records only the stereo take and Send to Multitrack sends it as ONE track.",
-    onClick:()=>__XenStemRecorder.configure({withTake:!st.setup.withTake}),
-    className:`px-2 py-1 border text-[11px] ${st.setup.withTake?"border-rose-600 text-rose-100 bg-rose-950/30":"border-neutral-700 text-neutral-400"} disabled:opacity-60`,children:st.setup.withTake?"Rec also records stems: on":"Rec also records stems: off"}),
-   u.jsx("button",{type:"button","data-xen-stem-mode":st.setup.mode,"aria-pressed":inst,disabled:rec||busy,
-    title:inst?"By instrument: the sound engines (particle, wave, keyboard lane), Drone, Rhythm and the rest, as raw signals before the role EQ and level. Click for the four mixer roles.":"By role: the four mixer roles (Instruments, Drone, Rhythm, Space). Click to split the instruments into their sound engines (particle, wave, keyboard lane) as own tracks.",
-    onClick:()=>__XenStemRecorder.configure({mode:inst?"roles":"instruments"}),
-    className:`px-2 py-1 border text-[11px] ${inst?"border-emerald-600 text-emerald-100 bg-emerald-950/30":"border-neutral-700 text-neutral-400"} disabled:opacity-60`,children:inst?"By instrument":"By role"}),
-   ...(inst?__XenStemRecorder.parts:__XenStemRecorder.roles).map(r=>{const list=inst?st.setup.parts:st.setup.roles,on=list.includes(r.id);return u.jsx("button",{type:"button","data-xen-stem-role":r.id,"aria-pressed":on,disabled:rec||busy,title:r.hint+(on?" - recorded":" - not recorded"),
+ const list=inst?st.setup.parts:st.setup.roles,items=inst?__XenStemRecorder.parts:__XenStemRecorder.roles;
+ const seg=(a,b,second)=>[u.jsx("span",{className:"xen-seg-opt"+(second?"":" is-on"),children:a},"a"),u.jsx("span",{className:"xen-seg-opt"+(second?" is-on":""),children:b},"b")];
+ return u.jsxs("div",{className:"xen-stems xen-rec-card"+(rec?" is-recording":""),role:"group","aria-label":"Record stems for the Multitrack",children:[
+  u.jsxs("div",{className:"xen-rec-card-head",children:[
+   u.jsxs("div",{className:"xen-rec-card-title",title:"Rec / Enough! records the stereo take. Stems are separate tracks in the Multitrack.",children:[u.jsx("b",{children:"Stems"}),u.jsx("span",{children:"separate tracks → Multitrack · up to 5 min"})]}),
+   u.jsx("button",{type:"button","data-xen-stems-rec":"true","aria-pressed":rec,disabled:busy||(masterRecording&&!rec),onClick:()=>rec?void __XenStemRecorder.stop():go(),className:"xen-stems-rec"+(rec?" is-recording":""),
+    title:"Record the Live Room as separate stems for up to 5 minutes and send them to the Multitrack as new tracks. The stems are taken before the master chain; the stereo take is not affected.",
+    children:rec?"■ Stop stems · "+fmt(st.ms)+" / "+fmt(st.maxMs):busy?"Stems…":"● Record stems → Multitrack"})]}),
+  u.jsxs("div",{className:"xen-stems-setup","data-xen-stems-setup":"true",role:"group","aria-label":"Stems to record",children:[
+   u.jsxs("div",{className:"xen-stems-options",children:[
+    u.jsxs("div",{className:"xen-rec-field",children:[u.jsx("span",{className:"xen-rec-field-label",children:"Split"}),
+     u.jsx("button",{type:"button",className:"xen-seg","data-xen-stem-mode":st.setup.mode,"aria-pressed":inst,disabled:locked,onClick:()=>__XenStemRecorder.configure({mode:inst?"roles":"instruments"}),
+      title:inst?"By instrument: the sound engines (particle, wave, keyboard lane, Psy Lab), Drone, Rhythm and the rest, as raw signals before the role EQ and level. Click for the four mixer roles.":"By role: the four mixer roles (Instruments, Drone, Rhythm, Space). Click to split the instruments into their sound engines.",
+      children:seg("By role","By instrument",inst)})]}),
+    inst?null:u.jsxs("div",{className:"xen-rec-field",children:[u.jsx("span",{className:"xen-rec-field-label",children:"Tap"}),
+     u.jsx("button",{type:"button",className:"xen-seg","data-xen-stem-tap":st.setup.tap,"aria-pressed":st.setup.tap==="before-eq",disabled:locked,onClick:()=>__XenStemRecorder.configure({tap:st.setup.tap==="before-eq"?"after-eq":"before-eq"}),
+      title:"Where the stems are taken: after the role EQ and level (default, the sum equals what enters the master chain) or before them (the raw role signal; EQ and automatic level are not in the stems).",
+      children:seg("After EQ","Before EQ",st.setup.tap==="before-eq")})]}),
+    u.jsxs("button",{type:"button",className:"xen-switch"+(st.setup.withTake?" is-on":""),"data-xen-stems-withtake":st.setup.withTake?"on":"off","aria-pressed":!!st.setup.withTake,disabled:locked||masterRecording,onClick:()=>__XenStemRecorder.configure({withTake:!st.setup.withTake}),
+     title:"On: the Rec / Enough! button also records the stems chosen here (up to 5 minutes); \"Send to Multitrack\" of that take then sends them as separate tracks. Off: Rec records only the stereo take and Send to Multitrack sends it as ONE track.",
+     children:[u.jsx("span",{className:"xen-switch-track","aria-hidden":true,children:u.jsx("i",{})}),u.jsx("span",{children:"Rec also records stems: "+(st.setup.withTake?"on":"off")})]})]}),
+   u.jsx("div",{className:"xen-stem-chips",children:items.map(r=>{const on=list.includes(r.id);return u.jsxs("button",{type:"button",className:"xen-stem-chip"+(on?" is-on":""),"data-xen-stem-role":r.id,"aria-pressed":on,disabled:locked,title:r.hint+(on?" - recorded":" - not recorded"),
     onClick:()=>__XenStemRecorder.configure(inst?{parts:on?list.filter(x=>x!==r.id):[...list,r.id]}:{roles:on?list.filter(x=>x!==r.id):[...list,r.id]}),
-    className:`px-2 py-1 border text-[11px] ${on?"border-amber-600 text-amber-100 bg-amber-950/30":"border-neutral-700 text-neutral-500"} disabled:opacity-60`,children:r.name},r.id)}),
-   inst?null:u.jsx("button",{type:"button","data-xen-stem-tap":st.setup.tap,"aria-pressed":st.setup.tap==="before-eq",disabled:rec||busy,
-    title:"Where the stems are taken: after the role EQ and level (default, the sum equals what enters the master chain) or before them (the raw role signal; EQ and automatic level are not in the stems).",
-    onClick:()=>__XenStemRecorder.configure({tap:st.setup.tap==="before-eq"?"after-eq":"before-eq"}),
-    className:`px-2 py-1 border text-[11px] ${st.setup.tap==="before-eq"?"border-sky-600 text-sky-100 bg-sky-950/30":"border-neutral-700 text-neutral-400"} disabled:opacity-60`,children:st.setup.tap==="before-eq"?"Before EQ":"After EQ"})]}),
-  inst&&!rec&&!busy?u.jsx("span",{"data-xen-stems-synths":"true",className:"text-[11px] text-neutral-500",children:__XenStemRecorder.describe()}):null,
-  st.message?u.jsx("span",{role:"status",className:`text-[11px] ${st.phase==="error"?"text-rose-300":"text-neutral-400"}`,children:st.message}):null]});
+    children:[u.jsx("i",{className:"xen-stem-dot","aria-hidden":true}),r.name]},r.id)})})]}),
+  inst&&!locked?u.jsx("div",{"data-xen-stems-synths":"true",className:"xen-stems-note",children:__XenStemRecorder.describe()}):null,
+  st.message?u.jsx("div",{role:"status",className:"xen-stems-note"+(st.phase==="error"?" is-error":" is-status"),children:st.message}):null]});
 }
 function __xenHoldSlotGain(values,index){
  const value=Array.isArray(values)&&values.length?values[((Math.round(index)%values.length)+values.length)%values.length]:undefined;
@@ -1013,32 +1016,40 @@ function Iie({
   };
 
   return u.jsxs("div",{[J6]:"true",className:"mt-4 bg-neutral-900/50 p-4 border border-neutral-800",children:[
-    // Header + Spontaneous Recording Controls (no upfront 15-min vs 2-h switch!)
-    u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3 border-b border-neutral-800 pb-2",children:[
-      u.jsxs("div",{children:[
-        u.jsxs("div",{className:"flex flex-wrap items-center gap-2",children:[
-          u.jsx("span",{className:"text-[10px] text-neutral-500 uppercase tracking-widest",children:"Master Recording · WAV / FLAC"}),
+    // REC-UI-02: head (what it is + transport), then two cards (Take, Stems). No upfront 15-min vs 2-h switch.
+    u.jsxs("div",{className:"xen-mrec-head",children:[
+      u.jsxs("div",{className:"xen-mrec-info",children:[
+        u.jsxs("div",{className:"xen-mrec-title-row",children:[
+          u.jsx("span",{className:"xen-mrec-title",children:"Master Recording"}),
+          u.jsx("span",{className:"xen-mrec-format",children:"WAV · FLAC"}),
           n.spilledToDisk||n.longSessionTake
-            ?u.jsx("span",{className:"rounded border border-emerald-700/80 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] text-emerald-200",title:"Recording automatically spilled over into lossless IndexedDB disk storage past 15 minutes (up to 2 hours)",children:"Disk archive active · up to 2 h"})
-            :u.jsx("span",{className:"rounded border border-neutral-700/80 bg-neutral-950/60 px-1.5 py-0.5 text-[10px] text-neutral-400",title:"Starts immediately in RAM and automatically transitions losslessly to disk storage past 15 minutes (up to 2 hours)",children:"Auto disk archive > 15 min (max 2 h)"})
+            ?u.jsx("span",{className:"xen-mrec-badge is-disk",title:"Recording automatically spilled over into lossless IndexedDB disk storage past 15 minutes (up to 2 hours)",children:"Disk archive active · up to 2 h"})
+            :u.jsx("span",{className:"xen-mrec-badge",title:"Starts immediately in RAM and automatically transitions losslessly to disk storage past 15 minutes (up to 2 hours)",children:"Auto disk archive > 15 min (max 2 h)"})
         ]}),
-        u.jsx("div",{className:"mt-1 text-sm text-neutral-400",children:"Records the full mix spontaneously — starts in RAM and switches seamlessly to lossless disk storage past 15 min (up to 2 h). Press F9 or click the logo to add a marker."}),
-        u.jsx("div",{className:"mt-1 text-[11px] text-neutral-500",children:e==="without_drums"?"Recording source: mix without drums; live drums remain audible.":"Recording source: full mix including drums."})
+        u.jsx("div",{className:"xen-mrec-help",children:"Records the full mix spontaneously: RAM first, lossless disk storage past 15 min (up to 2 h). F9 or a click on the logo adds a marker."}),
+        u.jsx("div",{className:"xen-mrec-source",children:e==="without_drums"?"Source: mix without drums (live drums stay audible)":"Source: full mix including drums"})
       ]}),
-      u.jsxs("div",{className:"xen-master-rec-controls",children:[
-        u.jsx(__XenStemRecorderControls,{masterRecording:n.isRecording,name:n.filenameBase}),
-        u.jsxs("div",{className:"xen-master-take-drums",role:"group","aria-label":"Drums in Take",children:[
-          u.jsx("span",{className:"xen-master-take-drums-label",children:"Drums in Take"}),
-          u.jsx("button",{type:"button",onClick:()=>t("with_drums"),disabled:n.isRecording,"aria-pressed":e==="with_drums",className:`px-2 py-1 text-xs border ${e==="with_drums"?"border-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"with"}),
-          u.jsx("button",{type:"button",onClick:()=>t("without_drums"),disabled:n.isRecording,"aria-pressed":e==="without_drums",className:`px-2 py-1 text-xs border ${e==="without_drums"?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"without"})
-        ]}),
+      u.jsxs("div",{className:"xen-master-rec-controls xen-mrec-transport",children:[
         u.jsx(__XenRecordEnoughButton,{recordingActive:n.isRecording,recordingDurationLabel:o(n.durationMs),onActivate:()=>{n.isRecording?r():a()},placement:'rack'}),
-        u.jsx("button",{type:"button",onClick:()=>i("logo"),disabled:!n.isRecording,className:`xen-master-rec-marker px-3 py-1.5 border text-sm ${n.isRecording?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-600 cursor-not-allowed"}`,children:"Add Marker"}),
+        u.jsx("button",{type:"button",onClick:()=>i("logo"),disabled:!n.isRecording,className:"xen-master-rec-marker xen-mrec-marker"+(n.isRecording?" is-live":""),children:"Add Marker"})
+      ]})
+    ]}),
+    u.jsxs("div",{className:"xen-mrec-cards",children:[
+      u.jsxs("div",{className:"xen-rec-card xen-mrec-take",role:"group","aria-label":"Take",children:[
+        u.jsx("div",{className:"xen-rec-card-head",children:u.jsxs("div",{className:"xen-rec-card-title",children:[u.jsx("b",{children:"Take"}),u.jsx("span",{children:"one stereo file"})]})}),
         u.jsxs("label",{className:"xen-master-take-name",children:[
           u.jsxs("span",{className:"xen-master-take-name-ink",children:[u.jsx("span",{className:"xen-master-take-name-glyph",children:"NAME"}),u.jsx("span",{className:"xen-master-take-name-colon",children:":"})]}),
           u.jsx("input",{value:n.filenameBase,onChange:B=>s(O=>({...O,filenameBase:B.target.value||"xensonar-take"})),className:"xen-master-take-input",placeholder:"File name","aria-label":"Take name"})
+        ]}),
+        u.jsxs("div",{className:"xen-rec-field xen-master-take-drums",role:"group","aria-label":"Drums in Take",children:[
+          u.jsx("span",{className:"xen-rec-field-label xen-master-take-drums-label",children:"Drums in Take"}),
+          u.jsxs("div",{className:"xen-seg is-split",children:[
+            u.jsx("button",{type:"button",onClick:()=>t("with_drums"),disabled:n.isRecording,"aria-pressed":e==="with_drums",className:"xen-seg-opt"+(e==="with_drums"?" is-on":""),children:"with"}),
+            u.jsx("button",{type:"button",onClick:()=>t("without_drums"),disabled:n.isRecording,"aria-pressed":e==="without_drums",className:"xen-seg-opt"+(e==="without_drums"?" is-on":""),children:"without"})
+          ]})
         ]})
-      ]})
+      ]}),
+      u.jsx(__XenStemRecorderControls,{masterRecording:n.isRecording,name:n.filenameBase})
     ]}),
 
     // Status + Export / Send Bar

@@ -472,6 +472,7 @@ const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=
    * via __XenPan.tap() instead of spawning a second EQ Worklet + Duck + 5-node panner.
    * enterHoldPsyFxSendsRef.current.bass is already a GainNode gated by Enter-Hold & bassLink. */
   const resolveBassPsySend=(primary,source=null)=>{
+   if(!primary)return null;
    if(!e.enterHoldPsyFxEnabled||!e.enterHoldRef.current)return null;
    e.ensureEnterHoldPsyFxDevice(ctx);
    const send=e.enterHoldPsyFxSendsRef.current.bass;
@@ -482,7 +483,7 @@ const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=
   /* BASS-V2-01 / BASS-DAW-01: modern voices and per-note DAW locks (True Glide / Cutoff) share one note plan across worklet and native fallback */
   const hasDawLocks=(Number.isFinite(options?.cutoffScale)&&Math.abs(options.cutoffScale-1)>1e-4)||(Number.isFinite(options?.glideTargetHz)&&options.glideTargetHz>0);
   if(__xenBassVoiceV2(voice)||hasDawLocks){
-   const primary=e.ensureFinalMixBus(ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
+   const primary=__xenBassPrimaryBus(e,ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
    const plan=__xenBassV2Plan({voice,hz,at,length,level,accent,ghost,tone,grit,params,glide:!!options?.glideToNext,glideTargetHz:options?.glideTargetHz,cutoffScale:options?.cutoffScale});
    const sendTarget=resolveBassPsySend(primary);
    const host=__XenLiveVoiceHost.bass(ctx,dest),token=e.bassVoiceAudition===true?0:__XenBassGrid.recordPlayedBass(hz,at,length,ctx);
@@ -494,7 +495,7 @@ const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=
   /* VOICE-HOST-01: the same synth voice, rendered by the resident bass worklet (one node for all notes, no graph change per note) */
   {
    const waveA=classic?(grit>.56?'square':'sawtooth'):voice.wave,waveB=voice.second?(ghost?'sine':voice.second):null;
-   const primary=e.ensureFinalMixBus(ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
+   const primary=__xenBassPrimaryBus(e,ctx),dest=e.bassDestination||__XenPan.route(ctx,"bass",primary);
    const host=['sine','square','sawtooth','triangle'].includes(waveA)&&(!waveB||['sine','square','sawtooth','triangle'].includes(waveB))?__XenLiveVoiceHost.bass(ctx,dest):null;
    if(host){
     const sendTarget=resolveBassPsySend(primary);
@@ -519,7 +520,7 @@ const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=
   const own=node=>(nodes.push(node),node),mix=own(ctx.createGain()),filter=own(ctx.createBiquadFilter()),output=own(ctx.createGain());
   let shaper=null;
   if(classic||grit>.001){shaper=own(ctx.createWaveShaper());shaper.curve=NPe.get(grit);mix.connect(shaper);shaper.connect(filter)}else mix.connect(filter);
-  const primary=e.ensureFinalMixBus(ctx);
+  const primary=__xenBassPrimaryBus(e,ctx);
   filter.connect(output);output.connect(e.bassDestination||__XenPan.route(ctx,"bass",primary));
   const fallbackSend=resolveBassPsySend(primary);
   if(fallbackSend)output.connect(fallbackSend);
@@ -703,3 +704,7 @@ function __f351BeginPreview(){
    const params=__XenMainRoomSessionBridge.capture().nParamsUI;__f350PersistRhythm(params);K2e(params);
   }};
 }
+
+/* BOUNCE-FIX-01: offline bass renders (Bounce, Multitrack, stems) pass their own bassDestination and have no live final mix bus.
+   Tech-debt wave 1 made ensureFinalMixBus unconditional ("Bounce failed: e.ensureFinalMixBus is not a function"). */
+function __xenBassPrimaryBus(e,ctx){return typeof e.ensureFinalMixBus==='function'?e.ensureFinalMixBus(ctx):null}
