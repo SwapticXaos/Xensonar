@@ -46,3 +46,33 @@ Neu: `tests/rfl_melodic_route.test.cjs` (Entscheidungsregeln mit den echten Funk
 - **Anhören**: Klangfarbe und Pegel gegenüber dem bisherigen granulierten Render; Verhalten bei schnellen Grundtonsprüngen.
 - Gespeicherte Entrophon-Sounds und eigene Instrumente werden im Root Follow Loop noch nicht synthetisiert (Loop mit solchen Spuren: weiter gerendertes Audio). Nächster Schritt: Entrophon-Noten über den C11-Weg als direkte Noten.
 - Die allererste Note nach dem Start kann fehlen, wenn das Instrument noch vorbereitet wird (gezählt als `unprepared`; im Test 0).
+
+---
+
+# RFL-ML-DIRECT-02 · Entrophon ebenfalls synthetisiert (Nachtrag, selber Tag)
+
+Parent: `f75b3ec`. Rollback: `f75b3ec`. Zone: WARM (ein Render-Worker je Root-Follow-Sitzung, Jobs nacheinander, Cache ≤ 64 MB), Audio je Note eine Pufferquelle wie im Melodic Loop selbst. Nicht gehört.
+
+## Was der Melodic Loop tut, und was der Root Follow Loop jetzt tut
+Der Melodic Loop rendert jede Entrophon-Note mit dem C11-Kern im Worker auf ihrer exakten Frequenz (`prepareEntrophonMelodicSources`). Neu `src/audio/rfl/04_entrophon_direct.js` macht dasselbe auf dem gefolgten Grundton:
+- **exakt:** Jede Note wird auf ihrer Root-Follow-Zielfrequenz gerendert und zwischengespeichert. Schlüssel: Form der Note (Dauer, Anschlag, Fades, Konturen) plus Frequenz auf 0,01 Hz. Der gefolgte Grundton ist auf das Raster quantisiert, also treffen nach einem Durchlauf alle Noten den Cache.
+- **Vorlauf:** Jeder Planer-Takt stellt das ganze Muster für den aktuellen Grundton in die Warteschlange (≤ 96 Aufträge, Duplikate entfallen).
+- **Überbrückung:** Fehlt die exakte Synthese noch, spielt die nächstgelegene Synthese **derselben Note** mit angepasster Geschwindigkeit (eine synthetische Note, umgetastet, keine Körner). Höchstens eine Oktave Abstand, sonst wird die Note verworfen (gezählt).
+- **Grundton bewegt sich:** Klingende Noten folgen über `playbackRate` (ab 1 Cent, 26 ms Glättung wie die Synth-Stimmen).
+- Instrumente reisen eingebettet mit dem Eintrag (`synthPattern.entrophonInstruments`); Werk und Bibliothek dienen als Rückfall.
+- Pegel wie im Melodic Loop: Spurlautstärke.
+- Ins gerenderte Audio fällt ein Loop jetzt **nur noch mit eigenen Instrumenten** (Rezepte mit mehreren Artikulationsfeldern je Note).
+
+## Messung (`tests/e2e/rfl_melodic_direct.cjs`, Werks-Entrophon, Pan +0,6)
+| | Ergebnis |
+|---|---|
+| Noten aus exakter Synthese / überbrückt / verworfen | 23 / 0 / 0 (der Vorlauf greift vor der ersten Note) |
+| Gerenderte Frequenzen | 205,73 · 308,59 (Verhältnis 1,4999); neuer Grundton: 294,21 · 441,32 |
+| Klingende Noten nachgestimmt | 3 |
+| Quellen in 4,2 s | 8 (je Note eine, kein Kornstrom) |
+| Pegel L / R | 0,067 / 0,206 |
+Grün: `rfl_melodic_route` 6/6, `run_tests` 177/0, `live_tempo_rfl`, `rfl_resident_clock_live`, `meta_copy_root_follow`, `melodic_factory_sounds`, `stems_instruments`, `song_sources`, `engine_smoke`.
+
+## Offen
+- Eigene Instrumente: Ein Rezept über Nodal/Entrophon/Werks-Synth mit mehreren Feldern je Note wird noch gerendert. Weg: Felder beim Senden zu `compiledGainCurve`/`compiledPitchSemitones` verdichten, die der direkte Weg schon kennt.
+- Entrophon klingt im Melodic Loop lauter als Nodal (gleiche Pegelverträge wie dort); bitte im Zusammenhang anhören.

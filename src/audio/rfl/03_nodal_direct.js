@@ -98,13 +98,12 @@ function __xenRflNodalRetune(refs,now,ratio){
   if(ok){v.ratio=ratio;n++;__xenRflNodalStats.retuned++}}
  return n;
 }
-/* Which instruments the direct path synthesizes: built-in synth presets, Nodal, and raw audio (sample/material notes, granular or
-   elastic, i.e. the hybrid). Saved Entrophon sounds and custom instruments are not synthesized here yet: such a loop is still
-   rendered to audio before it reaches the Root Follow Loop. */
+/* Which instruments the direct path synthesizes: built-in synth presets, Nodal, Entrophon (RFL-ML-DIRECT-02,
+   src/audio/rfl/04_entrophon_direct.js) and raw audio (sample/material notes, granular or elastic, i.e. the hybrid). Custom
+   instruments are not synthesized here yet: such a loop is still rendered to audio before it reaches the Root Follow Loop. */
 function __xenRflDirectSupportsPreset(presetId){
  if(typeof presetId!=='string'||!presetId)return true;
  if(presetId.startsWith('nodal:')||presetId.startsWith('sample:'))return true;
- try{if(typeof isSavedEntrophonSound==='function'&&isSavedEntrophonSound(presetId))return false}catch{}
  try{if(typeof __mlCustomId==='function'&&__mlCustomId(presetId))return false}catch{}
  return true;
 }

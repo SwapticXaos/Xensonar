@@ -349,9 +349,9 @@ function __mlContainsNodalTracks(composer) {
   });
 }
 /* RFL-ML-DIRECT-01: a Melodic Loop reaches the Root Follow Loop as its note pattern and is SYNTHESIZED there at the followed root
-   (built-in synths and Nodal instruments). Only raw audio inside the loop (sample blocks, imported material) is played as audio,
+   (built-in synths, Nodal and Entrophon instruments). Only raw audio inside the loop (sample blocks, imported material) is played as audio,
    granular or elastic: the loop is then a hybrid. Rendering the whole loop to audio (which the Root Follow Loop then granulates)
-   is left only for sounds the direct path cannot synthesize yet: saved Entrophon sounds and custom instruments.
+   is left only for sounds the direct path cannot synthesize yet: custom instruments.
    Track pan is no reason any more: the direct path pans every note (track pan / note pan override). */
 function __mlRflUnsupportedPresets(composer) {
   if (!composer?.tracks || !composer?.notes) return [];
@@ -376,18 +376,31 @@ function __mlRflNodalBank(composer) {
   }
   return bank;
 }
+function __mlRflEntrophonBank(composer) {
+  const bank = {};
+  for (const track of composer?.tracks ?? []) for (const note of composer?.notes ?? []) {
+    if (note.trackId !== track.id || track.enabled === false) continue;
+    const preset = yW(track, note);
+    if (typeof preset !== 'string' || !preset.startsWith('entrophon:') || bank[preset]) continue;
+    const instrument = entrophonFindInstrument(preset, composer);
+    if (!instrument) throw new Error('Entrophon instrument missing: ' + preset);
+    bank[preset] = instrument;
+  }
+  return bank;
+}
 function __mlNodalRflConfig(composer) {
   if (__mlRflUnsupportedPresets(composer).length) return {
     sourceKind: 'material', renderMode: 'flowing', anchorGridStep: null,
     synthPattern: null, synthPatch: null, formantWindowPlan: null
   };
-  const config = L9e({loopComposer: composer}), bank = __mlRflNodalBank(composer);
+  const config = L9e({loopComposer: composer}), bank = __mlRflNodalBank(composer), entrophon = __mlRflEntrophonBank(composer);
   if (Object.keys(bank).length) config.synthPattern = {...config.synthPattern, nodalInstruments: bank};
+  if (Object.keys(entrophon).length) config.synthPattern = {...config.synthPattern, entrophonInstruments: entrophon};
   return config;
 }
 function __mlRflRouteLabel(composer) {
   const unsupported = __mlRflUnsupportedPresets(composer);
-  if (unsupported.length) return 'rendered audio assigned to Root Follow (Entrophon / custom sounds are not synthesized there yet)';
+  if (unsupported.length) return 'rendered audio assigned to Root Follow (custom instruments are not synthesized there yet)';
   const hasAudio = composer?.notes?.some(note => { const track = composer.tracks?.find(t => t.id === note.trackId); const p = track ? yW(track, note) : null;
     return typeof p === 'string' && p.startsWith('sample:') || note.noteClass === 'material-base' || note.noteClass === 'material-fragment'; });
   return hasAudio ? 'marked as Root Follow Loop (synthesized, audio blocks granular: hybrid)' : 'marked as Root Follow Loop (synthesized, no granulation)';
