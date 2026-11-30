@@ -1582,3 +1582,5 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
  .xwe-golden-insert-edge,.xwe-golden-insert-edge::after{animation:none}
 }
 
+/* GOLDEN-FX-01: Golden-Move-Animation (Insert / Mix Paste) über der Loop-Mask-Wellenform; rein visuell, nie klickbar */
+.xwe-golden-fx{position:absolute;pointer-events:none;z-index:23;will-change:opacity}

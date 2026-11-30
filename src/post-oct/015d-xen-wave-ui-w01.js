@@ -368,6 +368,15 @@ class Editor{
     :'Golden Move cancelled · purple selection moves normally.');
   this.options.onViewChange?.();
  }
+ /* GOLDEN-FX-01: Insert = block jumps into the torn-open gap, pushes the rest aside and is welded in; Mix Paste = block glows, hovers and is baked in additively. Purely visual. */
+ playGoldenFx(mode,sourceRange,destination,channel,targetChannel){
+  const fx=root.__XenWaveGoldenFx,snapshot=this.goldenSnapshot,view=this.goldenSnapshotView;this.goldenSnapshot=null;this.goldenSnapshotView=null;
+  if(!fx||!snapshot||!view||!this.doc||!this.overlay)return false;
+  const sr=this.doc.sampleRate,stereo=this.doc.channels.length===2;
+  const lane=c=>!stereo||c==='all'?{top:0,bottom:1}:c==='R'?{top:.5,bottom:1}:{top:0,bottom:.5};
+  try{return fx.play({canvas:this.options.detailCanvas,snapshot,view,mode,stereo,sourceStartSec:sourceRange.start/sr,sourceEndSec:sourceRange.end/sr,destinationSec:destination/sr,laneFrom:lane(channel),laneTo:lane(targetChannel)})}
+  catch(error){console.warn('[Wave Editor W01] Golden FX failed:',error);return false}
+ }
  async applyGoldenMove(sourceRange,destination,channel,targetChannel=channel,mode=this.goldenMoveMode){
   if(!this.doc||!this.goldenMoveArmed||this.activeWorkspace!=='project')return false;
   if(this.warnUnappliedFx('Golden Move'))return false;
@@ -381,6 +390,7 @@ class Editor{
     const next=core().edit(this.doc,{type:'moveInsert',range:sourceRange,position:destination,channels:channel});
     if(next===this.doc)return false;
     await this.publish(next,mode==='insert-left'?'Golden Move · ↓ Insert':'Golden Move · Insert ↓');
+    this.playGoldenFx('insert',sourceRange,destination,channel,channel);
     return true;
    }catch(error){this.setStatus(error.message||String(error));return false}
   }
@@ -390,6 +400,7 @@ class Editor{
    if(next===this.doc)return false;
    await this.publish(next,'Golden Move & Mix');
    if(targetChannel!==channel&&this.channel!==targetChannel)this.setChannel(targetChannel);
+   this.playGoldenFx('mix',sourceRange,destination,channel,targetChannel);
    return true;
   }catch(error){this.setStatus(error.message||String(error));return false}
  }
@@ -402,7 +413,7 @@ class Editor{
   // While the Wave Editor is expanded, the existing lower waveform is the edit surface.
   // Closed editor: keep the original P10 donor resize / nested selection gestures.
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
-  this.cancelEditGesture?.();
+  this.cancelEditGesture?.();root.__XenWaveGoldenFx?.stop();
   const rate=this.doc.sampleRate,view=this.doc.viewport;
   const at=e=>clamp(Math.round(view.start+clamp((e.clientX-rect.left)/rect.width,0,1)*(view.end-view.start)),0,this.doc.frames);
   const prior={...this.doc.selection};
@@ -429,6 +440,8 @@ class Editor{
   if(golden){
    if(this.nodes.length){this.warnUnappliedFx('Golden Move');return}
    this.goldenGesture={sourceStart:prior.start,sourceEnd:prior.end,channels:this.doc.channels,src:this.channel,dest:this.channel};
+   /* GOLDEN-FX-01: the waveform as it looks BEFORE the move; the animation after release cuts it apart */
+   this.goldenSnapshot=root.__XenWaveGoldenFx?.capture(this.options.detailCanvas)||null;this.goldenSnapshotView=this.lastDetailView?{...this.lastDetailView}:null;
   }
   // GM02: a single-channel Golden Move retargets by vertical drag, like a fresh mask does:
   // the mask centre above 3/8 = L, 3/8..5/8 = L+R, below 5/8 = R (starting from its own lane).
@@ -665,6 +678,7 @@ class Editor{
  }
  drawEditOverlay(ctx,view,w,h){
   const isDetail=ctx.canvas===this.options.detailCanvas;
+  if(isDetail&&view?.durationSec)this.lastDetailView={startSec:view.startSec,durationSec:view.durationSec};/* GOLDEN-FX-01: geometry of the painted waveform */
   if(!this.overlay||!this.doc||!view?.durationSec){if(isDetail)this.hideGoldenInsertEdge();return}
   if(this.activeWorkspace==='scratch'){if(isDetail)this.hideGoldenInsertEdge();return}
   if(this.doc.markers?.length){
@@ -1041,7 +1055,7 @@ class Editor{
  }
  close(){
   if(globalThis.__XenMultitrackRoundTrip?.bound(this)){globalThis.__XenMultitrackRoundTrip.cancel('Wave Editor closed without applying the linked Multitrack edit.');window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));}
-   this.goldenMoveArmed=false;this.goldenGesture=null;this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
+   this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
   this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
