@@ -2069,6 +2069,16 @@ function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null
 const __xenSongPartsCache=new WeakMap();
 /* the latest finished strip analysis, so the Taktometer can count a mask the way its song part is counted */
 let __xenSongPartsLatest=null;
+/* SONG-PARTS-REORDER-01: revision-indexed Song Parts snapshots keyed by Wave Editor doc.id + history depth,
+   so rearranging parts and pressing Undo/Redo restores both audio and the colourful strip instantaneously. */
+const __xenSongPartsRevMap=new Map();
+function __xenSongPartsSaveRevSnap(docId,depth,snap){
+ if(!docId||!snap)return;
+ const k=docId+':'+depth;
+ __xenSongPartsRevMap.delete(k);
+ __xenSongPartsRevMap.set(k,snap);
+ while(__xenSongPartsRevMap.size>48){const first=__xenSongPartsRevMap.keys().next().value;__xenSongPartsRevMap.delete(first);}
+}
 /* MT-SONGPARTS-01: the parts (working copy, else analysis) and their sections of an audio, compact and in seconds of that audio,
    for "Send to Multitrack": the clip then shows them (parts in the middle band, sections at the bottom). Only when the sent
    audio has the analysed length (an edit that changes the length would move every part). */
@@ -2279,7 +2289,7 @@ function __xenSnapMaskCancel(drag,ctx){
  const patch={};for(const k of ['bars','guideSegments','beatsPerBar','bpm'])if(Number.isFinite(Number(m[k]))&&m[k]!=null)patch[k]=m[k];
  if(Object.keys(patch).length)ctx?.onMetaPatch?.(patch);
 }
-function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
+function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReorderParts,onUndoReorder,canUndoReorder=false}){
  const h=P.createElement,asset=source?.sourceAsset??null;
  const [state,setState]=P.useState({asset:null,status:'idle',result:null,error:''}),[nonce,setNonce]=P.useState(0);
  /* SONG-PARTS-MANUAL-01: no analysis on upload. A song analysed before shows its stored parts at once (persistent memory);
@@ -2287,6 +2297,17 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
  const runRef=P.useRef(0),autoRef=P.useRef(null),E0=__xenSongPartsEdit;
  P.useEffect(()=>{const id=++runRef.current;
   if(!asset?.monoSamples?.length){setState({asset:null,status:'idle',result:null,error:''});return}
+  const wMeta=asset.__waveEditorW01;
+  const revKey=wMeta?.id?wMeta.id+':'+(wMeta.history?.past?.length??0):null;
+  const revSnap=revKey?__xenSongPartsRevMap.get(revKey):null;
+  if(revSnap?.result){
+   E0.saveResult(asset,revSnap.result);
+   if(Array.isArray(revSnap.parts))E0.save(asset,revSnap.parts);
+   if(revSnap.kinds&&typeof revSnap.kinds==='object'){for(const [ltr,patch] of Object.entries(revSnap.kinds))E0.setKind(asset,ltr,patch)}
+   __xenSongPartsLatest={asset,result:revSnap.result};
+   setState({asset,status:'done',result:revSnap.result,error:'',stored:true});
+   return;
+  }
   const job=__xenSongPartsCache.get(asset),stored=job?null:(E0.loadResult(asset)??__xenSongPartsFromRoundTrip(asset));
   if(stored){__xenSongPartsLatest={asset,result:stored};setState({asset,status:'done',result:stored,error:'',stored:true});return}
   /* SONG-PARTS-AUTO-01: the audio is fully loaded here (samples present). The analysis starts by itself after a short pause that lets the browser settle; the bar in the strip shows the countdown, a click starts it at once. */
@@ -2304,13 +2325,13 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
  const r=state.asset===asset?state.result:null,D=r?.durationSec||source?.durationSec||0,fr=selection?.fineLoopRange;
  /* SONG-PARTS-EDIT-01: the strip shows the WORKING COPY (saved edits re-derived on the grid) or the analysis. Boundaries can be
     dragged (snap: bar / beat / off), a right click offers split / merge / letter / reset. Edits persist per song. */
- const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(null);
+ const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[partDrag,setPartDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(null),suppressPartClickRef=P.useRef(false);
  const [note,setNote]=P.useState('');
  /* KEY-01/02: the key of every part and section from the stored chroma timeline (free), the pitch lines on request.
     "Other key" for a returning letter only with another root: major / minor of the same root is the weakest call of a chroma. */
  const [tonalRun,setTonalRun]=P.useState(null),tonalAbort=P.useRef(null);
  P.useEffect(()=>()=>{tonalAbort.current?.abort()},[asset]);
- P.useEffect(()=>{setNote('');__xenPreviewCue.clear()},[asset]);// a new audio: no old note, no old cue
+ P.useEffect(()=>{setNote('');setPartDrag(null);__xenPreviewCue.clear()},[asset]);// a new audio: no old note, no old cue
  const keyOf=q=>r?.keyChroma?__xenSongParts.keyOfRange(r.keyChroma,q.startSec,q.endSec):null;
  const keyShort=k=>k?k.root+(k.minor?'m':''):'';
  const keyText=k=>k?'key '+k.name+(k.clarity==='clear'?'':' ('+k.clarity+')'):'';
@@ -2346,11 +2367,51 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
  const subsOf=p=>(p.subParts??[]).map((q,k)=>({...q,label:q.tag??((p.tag||p.label)+E.subLetter(k)),name:p.name?E.sectionName(p,q):undefined,parent:p,segmentsPerBar:q.segmentsPerBar??p.segmentsPerBar,groups:p.groups,shade:q.shade??E.shade(p.color,k)}));
  const activeSub=shown.flatMap(subsOf).find(isActive)??null;
  const active=activeSub??shown.find(isActive)??null,letterList=[...new Set(shown.map(p=>p.label))];
- const clickPart=(p,event)=>{setNote('');
+ const clickPart=(p,event)=>{if(suppressPartClickRef.current){suppressPartClickRef.current=false;return}setNote('');
   // Shift + click: a section boundary right at the mouse (snapped) – "here" is where you click
   if(event.shiftKey){const t=timeAt(event.clientX),next=E.addCut(view.parts,p.index,t,grid,snap,D);if(next!==view.parts){commit(next);setNote('Section boundary set in '+p.label+' at '+clock(E.snapTime(t,grid,snap))+'.')}return}
   const subs=subsOf(p);if(subs.length>1&&(isActive(p)||subs.some(isActive))){const t=timeAt(event.clientX);
    select(subs.find(q=>t>=q.startSec&&t<q.endSec)??subs[subs.length-1])}else select(p)};
+ /* SONG-PARTS-REORDER-01: horizontal drag of a song part to swap (middle 40 %) or insert before / after (outer 30 % zones),
+    inspired by the library drag-reorder UX. Activates after >= 6 px movement so normal clicks stay crisp. */
+ const startPartDrag=(p,event)=>{
+  if(event.button!==0||event.shiftKey||shown.length<2||typeof onReorderParts!=='function'||!(D>0))return;
+  const stripEl=stripRef.current;if(!stripEl)return;
+  const startX=event.clientX,startY=event.clientY,pid=event.pointerId;
+  const stripRect=stripEl.getBoundingClientRect();
+  if(!(stripRect.width>0))return;
+  const items=shown.map(q=>({index:q.index,left:stripRect.left+(q.startSec/D)*stripRect.width,right:stripRect.left+(q.endSec/D)*stripRect.width}));
+  let activeDrag=false,lastTarget=null;
+  const cleanup=()=>{
+   window.removeEventListener('pointermove',onMove);
+   window.removeEventListener('pointerup',onUp);
+   window.removeEventListener('pointercancel',onCancel);
+   window.removeEventListener('keydown',onKey,true);
+   try{stripEl.releasePointerCapture?.(pid)}catch{}
+  };
+  const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();cleanup();setPartDrag(null);if(activeDrag){suppressPartClickRef.current=true;setTimeout(()=>{suppressPartClickRef.current=false},50)}}};
+  const onMove=ev=>{
+   if(!activeDrag&&Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
+   if(!activeDrag){activeDrag=true;suppressPartClickRef.current=true;setMenu(null);try{stripEl.setPointerCapture?.(pid)}catch{}}
+   const offStrip=ev.clientY<stripRect.top-140||ev.clientY>stripRect.bottom+140;
+   lastTarget=offStrip?null:E.reorderZone({items,pointerX:ev.clientX,draggedIndex:p.index,insertBandRatio:.30});
+   setPartDrag({draggedIndex:p.index,pointerX:ev.clientX,pointerY:ev.clientY,target:lastTarget,stripRect:{left:stripRect.left,top:stripRect.top,width:stripRect.width,height:stripRect.height}});
+  };
+  const onCancel=()=>{cleanup();setPartDrag(null);if(activeDrag)setTimeout(()=>{suppressPartClickRef.current=false},50)};
+  const onUp=()=>{
+   cleanup();setPartDrag(null);
+   if(!activeDrag)return;
+   setTimeout(()=>{suppressPartClickRef.current=false},50);
+   if(lastTarget&&!lastTarget.noop){
+    const msg=onReorderParts({draggedIndex:p.index,targetIndex:lastTarget.targetIndex,operation:lastTarget.operation,order:lastTarget.order,parts:shown,result:r});
+    if(typeof msg==='string'&&msg)setNote(msg);
+   }
+  };
+  window.addEventListener('pointermove',onMove);
+  window.addEventListener('pointerup',onUp);
+  window.addEventListener('pointercancel',onCancel);
+  window.addEventListener('keydown',onKey,true);
+ };
  // boundary drag (pointer capture on the handle; the preview follows the snap, the release saves the working copy)
  const startDrag=(i,event)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();const el=event.currentTarget;try{el.setPointerCapture(event.pointerId)}catch{}
   setDrag({i,t:shown[i].startSec});
@@ -2437,9 +2498,39 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
    view.edited?mb('Reset all parts to the analysis',()=>E.clear(asset),{id:'reset'}):null)})():null;
  const caption=tonalRun?'Key & scale (pitch lines): part '+(tonalRun.i+1)+' of '+tonalRun.n+' · '+tonalRun.label+' · '+tonalRun.pct+' % · ■ Key cancels':note?note:state.status==='ready'?'Song parts: analysis starts in a moment (it is kept for this song)':state.status==='running'?'Analyzing the whole song … (step by step, in the background)':state.status==='error'?state.error:
   active?info(active):r?(r.rhythmic?`${shown.length} parts · ${letterList.length} kinds (${letterList.map(l=>shown.find(q=>q.label===l)?.name||l).join(' ')}) · ${r.segmentsPerBar} counts per bar · ${r.bpm.toFixed(2)} BPM · click a part`:'One part · '+(r.reason||'no clear meter')):'';
+ const pd=partDrag,pdTarget=pd?.target??null,pdActive=!!pd&&!!pdTarget&&!pdTarget.noop;
+ const pdIsSwap=pdActive&&pdTarget.operation==='swap';
+ const pdIsInsert=pdActive&&(pdTarget.operation==='insert-before'||pdTarget.operation==='insert-after');
+ const dragHudEl=pd&&shown[pd.draggedIndex]?(()=>{
+  const srcP=shown[pd.draggedIndex],srcName=E.displayName(srcP);
+  let opTitle='NO CHANGE',opDetail='Drag onto another part or boundary',hudCls='xwe-song-drag-hud is-noop',opAttr='noop';
+  if(!pdTarget){opTitle='CANCEL';opDetail='Outside strip';opAttr='cancel'}
+  else if(pdIsSwap){
+   const tgtP=shown[pdTarget.targetIndex];
+   opTitle='⇄ SWAP';opDetail='with '+(tgtP?E.displayName(tgtP):'');hudCls='xwe-song-drag-hud is-swap';opAttr='swap';
+  }else if(pdIsInsert){
+   const lP=pdTarget.leftNeighborIndex!=null?shown[pdTarget.leftNeighborIndex]:null;
+   const rP=pdTarget.rightNeighborIndex!=null?shown[pdTarget.rightNeighborIndex]:null;
+   opTitle='⇥ INSERT';
+   opDetail=(lP?E.displayName(lP)+' ▸ ':'Start ▸ ')+srcName+(rP?' ▸ '+E.displayName(rP):' ▸ End');
+   hudCls='xwe-song-drag-hud is-insert';opAttr=pdTarget.operation;
+  }
+  const vw=typeof window!=='undefined'?window.innerWidth:1280;
+  const x=Math.max(115,Math.min(vw-115,pd.pointerX));
+  const y=Math.max(54,(pd.stripRect?.top??pd.pointerY)-10);
+  return h('div',{className:hudCls,'data-xwe-song-drag-hud':true,'data-xwe-song-drag-op':opAttr,style:{left:x+'px',top:y+'px'}},
+   h('span',{className:'xwe-song-drag-hud-swatch',style:{background:srcP.color}}),
+   h('div',{className:'xwe-song-drag-hud-src'},
+    h('strong',null,srcName),
+    h('span',null,(srcP.bars??1)+' bars · '+clock(srcP.endSec-srcP.startSec))),
+   h('div',{className:'xwe-song-drag-hud-op'},
+    h('em',null,opTitle),
+    h('b',null,opDetail)));
+ })():null;
  return h('div',{className:'xwe-song-parts','data-xwe-song-parts':state.status,'data-xwe-song-edited':view.edited||undefined},
   h('div',{className:'xwe-song-caption'},h('span',{'data-xwe-song-caption':true},caption),
    h('span',{className:'xwe-song-tools'},
+    canUndoReorder&&typeof onUndoReorder==='function'?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-undo':true,title:'Undo last song part arrangement (restores audio and parts)',onClick:()=>{const msg=onUndoReorder();if(typeof msg==='string'&&msg)setNote(msg)}},'↩ Undo'):null,
     view.edited?h('span',{className:'xwe-song-edited',title:'Your working copy of the parts (saved for this song). Right click a part → Reset to return to the analysis.'},'working copy'):null,
     h('label',{className:'xwe-song-snap','data-xwe-snap-active':snap!=='off'?'true':'false',title:'Snap for dragging the purple loop mask (and part boundaries): Bar = current bar meter bars · Beat = analyzed BPM beats · Count = current bar meter counts (cell size) · Off = free'},
      h('svg',{className:'xwe-snap-icon','aria-hidden':true,focusable:'false',viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:2.1,strokeLinecap:'round',strokeLinejoin:'round'},
@@ -2459,18 +2550,29 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
     asset?h('button',{type:'button',className:'xwe-song-redo','data-xwe-song-redo':true,disabled:state.status==='running',title:state.status==='ready'?'Analyze the song structure (parts, bars, BPM)':'Analyze the whole song again (your edited parts stay until you reset them)',onClick:()=>analyzeSong(state.status!=='ready')},'↻'):null)),
   state.status==='ready'?h('button',{type:'button',className:'xwe-song-strip xwe-song-start','data-xwe-song-start':true,title:'Analyze the song structure now: parts, bars, counts, BPM. Runs once in the background and is kept for this song.',onClick:()=>analyzeSong(false)},
    h('span',{className:'xwe-song-start-icon','aria-hidden':true},'▶'),'Analyzing the song structure … (click to start now)'):
-  h('div',{ref:stripRef,className:'xwe-song-strip',role:'group','aria-label':'Song parts'},
-   ...shown.map(p=>h('button',{key:'p'+p.index+':'+p.startSec.toFixed(2),type:'button','data-xwe-song-part':p.label,'data-xwe-song-part-index':p.index,
-     className:'xwe-song-part'+(isActive(p)?' is-active':subsOf(p).some(isActive)?' has-active-sub':'')+(p.edited?' is-edited':''),style:{left:pct(p.startSec),width:pct(p.endSec-p.startSec),background:p.color},
-     title:info(p)+' · click: view range, loop mask and Taktometer on this part'+(subsOf(p).length>1?' · click again: section '+subsOf(p).map(q=>q.label).join(' / '):'')+' · right click: split / merge / subdivide / letter · Shift + click: section boundary here','aria-label':'Part '+info(p),'aria-pressed':isActive(p)||subsOf(p).some(isActive),'data-xwe-song-subs':subsOf(p).length||undefined,
-     onClick:event=>clickPart(p,event),onContextMenu:event=>{event.preventDefault();setMenu({i:p.index,t:timeAt(event.clientX),x:event.clientX,y:menuY(event.clientY)})}},
-     (p.endSec-p.startSec)/Math.max(1e-9,D)>.025?E.displayName(p):'',
-     /* SONG-PART-TAGS-01: the repetition (A1, A2 …) as a coloured edge – the same edge colour a sent card gets */
-     p.occColor?h('span',{className:'xwe-song-occ','data-xwe-song-occ':p.tag,'aria-hidden':true,style:{'--occ':p.occColor}}):null,
-     (()=>{const k=(p.endSec-p.startSec)/Math.max(1e-9,D)>.06?keyOf(p):null;return k?h('span',{className:'xwe-song-key'+(k.clarity==='unclear'?' is-unclear':''),'data-xwe-song-key':keyShort(k),'aria-hidden':true},keyShort(k)+(k.clarity==='unclear'?'?':'')+(E.tonalFor(asset,p)?.ok?' ♪':'')):null})(),
-     /* sections: the part colour on top, each section fades into its own shade below, labelled C1, C2 … */
-     ...subsOf(p).map((q,k)=>{const span=Math.max(1e-9,p.endSec-p.startSec),l=(q.startSec-p.startSec)/span*100,w=(q.endSec-q.startSec)/span*100,wide=(q.endSec-q.startSec)/Math.max(1e-9,D)>.03;
-      return h('span',{key:'s'+k,className:'xwe-song-sec'+(isActive(q)?' is-active':'')+(k?' has-line':''),'data-xwe-song-sub':q.label,style:{left:l+'%',width:w+'%','--sec':q.shade}},wide?h('span',{className:'xwe-song-sec-label'},q.name||q.label):null)}))),
+  h('div',{ref:stripRef,className:'xwe-song-strip'+(pd?' is-part-dragging':''),role:'group','aria-label':'Song parts'},
+   ...shown.map(p=>{
+     const isSrc=pd?.draggedIndex===p.index;
+     const isSwapTgt=pdIsSwap&&pdTarget.targetIndex===p.index;
+     const isInsLeft=pdIsInsert&&pdTarget.leftNeighborIndex===p.index;
+     const isInsRight=pdIsInsert&&pdTarget.rightNeighborIndex===p.index;
+     const canDragPart=shown.length>=2&&typeof onReorderParts==='function';
+     const cls='xwe-song-part'+(isActive(p)?' is-active':subsOf(p).some(isActive)?' has-active-sub':'')+(p.edited?' is-edited':'')+(canDragPart?' is-draggable':'')+(isSrc?' is-drag-source':'')+(isSwapTgt?' is-swap-target':'')+(isInsLeft?' is-insert-neighbor-left':'')+(isInsRight?' is-insert-neighbor-right':'');
+     return h('button',{key:'p'+p.index+':'+p.startSec.toFixed(2),type:'button','data-xwe-song-part':p.label,'data-xwe-song-part-index':p.index,
+       className:cls,style:{left:pct(p.startSec),width:pct(p.endSec-p.startSec),background:p.color},
+       title:info(p)+' · click: view range, loop mask and Taktometer on this part'+(subsOf(p).length>1?' · click again: section '+subsOf(p).map(q=>q.label).join(' / '):'')+(canDragPart?' · drag horizontally: edges = insert between parts, middle = swap':'')+' · right click: split / merge / subdivide / letter · Shift + click: section boundary here','aria-label':'Part '+info(p),'aria-pressed':isActive(p)||subsOf(p).some(isActive),'data-xwe-song-subs':subsOf(p).length||undefined,
+       onPointerDown:canDragPart?event=>startPartDrag(p,event):undefined,
+       onClick:event=>clickPart(p,event),onContextMenu:event=>{event.preventDefault();setMenu({i:p.index,t:timeAt(event.clientX),x:event.clientX,y:menuY(event.clientY)})}},
+       (p.endSec-p.startSec)/Math.max(1e-9,D)>.025?E.displayName(p):'',
+       /* SONG-PART-TAGS-01: the repetition (A1, A2 …) as a coloured edge – the same edge colour a sent card gets */
+       p.occColor?h('span',{className:'xwe-song-occ','data-xwe-song-occ':p.tag,'aria-hidden':true,style:{'--occ':p.occColor}}):null,
+       (()=>{const k=(p.endSec-p.startSec)/Math.max(1e-9,D)>.06?keyOf(p):null;return k?h('span',{className:'xwe-song-key'+(k.clarity==='unclear'?' is-unclear':''),'data-xwe-song-key':keyShort(k),'aria-hidden':true},keyShort(k)+(k.clarity==='unclear'?'?':'')+(E.tonalFor(asset,p)?.ok?' ♪':'')):null})(),
+       /* sections: the part colour on top, each section fades into its own shade below, labelled C1, C2 … */
+       ...subsOf(p).map((q,k)=>{const span=Math.max(1e-9,p.endSec-p.startSec),l=(q.startSec-p.startSec)/span*100,w=(q.endSec-q.startSec)/span*100,wide=(q.endSec-q.startSec)/Math.max(1e-9,D)>.03;
+        return h('span',{key:'s'+k,className:'xwe-song-sec'+(isActive(q)?' is-active':'')+(k?' has-line':''),'data-xwe-song-sub':q.label,style:{left:l+'%',width:w+'%','--sec':q.shade}},wide?h('span',{className:'xwe-song-sec-label'},q.name||q.label):null)}),
+       isSwapTgt?h('span',{className:'xwe-song-swap-badge','data-xwe-song-swap-badge':true,'aria-hidden':true},'⇄'):null);
+   }),
+   pdIsInsert&&pd.stripRect?h('span',{className:'xwe-song-insert-marker','data-xwe-song-insert-marker':pdTarget.operation,'aria-hidden':true,style:{left:Math.max(0,Math.min(100,(pdTarget.insertX-pd.stripRect.left)/Math.max(1,pd.stripRect.width)*100))+'%'}}):null,
    ...shown.slice(1).map((p,k)=>h('span',{key:'h'+(k+1),className:'xwe-song-handle'+(drag?.i===k+1?' is-dragging':''),'data-xwe-song-handle':k+1,role:'separator','aria-label':'Boundary before part '+p.label+' at '+clock(p.startSec)+' · drag to move',
      title:'Drag to move this boundary (snap: '+snap+') · '+clock(p.startSec),style:{left:pct(p.startSec)},onPointerDown:e=>startDrag(k+1,e),onContextMenu:e=>{e.preventDefault();const t=timeAt(e.clientX),j=shown.findIndex(q=>t>=q.startSec&&t<q.endSec);setMenu({i:j<0?k+1:j,t,x:e.clientX,y:menuY(e.clientY)})}})),
    ...shown.flatMap(p=>cutsOf(p).map((c,k)=>h('span',{key:'c'+p.index+':'+k,className:'xwe-song-cut-handle'+(cutDrag&&cutDrag.i===p.index&&cutDrag.k===k?' is-dragging':''),'data-xwe-song-cut':secTag(p,k+1),role:'separator',
@@ -2480,6 +2582,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue}){
    cutDrag&&shown[cutDrag.i]?h('span',{className:'xwe-song-drag-time'},clock(cutsOf(shown[cutDrag.i])[cutDrag.k]??0)+(snap!=='off'?' · '+snap:'')):null,
    drag&&shown[drag.i]?h('span',{className:'xwe-song-drag-time'},clock(shown[drag.i].startSec)+(snap!=='off'?' · '+snap:'')):null,
    state.status==='running'?h('div',{className:'xwe-song-strip-wait'}):null),
+  dragHudEl&&typeof document!=='undefined'?ao.createPortal(dragHudEl,document.body):null,
   menuEl&&typeof document!=='undefined'?ao.createPortal(menuEl,document.body):null);
 }
 /* METER-ANALYSIS-01: the analytic side of the Taktometer. Analyze = count the segments of the mask from the music around it
@@ -2733,6 +2836,62 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
    lt.length>0&&u.jsxs("div",{className:"flex flex-wrap items-center gap-2 rounded border border-neutral-800 bg-neutral-900/40 px-3 py-2 text-[11px] text-neutral-400",children:[u.jsx("span",{className:"uppercase tracking-[0.2em] text-neutral-500",children:"Alternative Taktdeutungen"}),lt.map((qe,mt)=>u.jsxs(xi,{tone:"neutral",onClick:()=>{le(`candidate-${mt}`,()=>te(qe))},pending:!!he[`candidate-${mt}`],success:!!re[`candidate-${mt}`],className:"px-2 py-1",children:[qe.bars," bars · ",qe.durationSec.toFixed(2),"s",qe.fitScore!=null?` · ${(qe.fitScore*100).toFixed(0)}%`:""]},`${qe.bars}-${mt}`))]})
  ]});
  const __forgeSharedControls=u.jsxs("div",{className:"space-y-2",children:[u.jsx(__ForgeRackRows,{primary:__ForgeRackOrder('primary',{load:u.jsx(xi,{tone:"neutral",onClick:()=>{le("fit",()=>Y())},disabled:!E||!F||T,pending:!!he.fit,success:!!re.fit,className:__ForgeRackClass('load',"min-h-[5rem] min-w-[9.25rem] justify-center text-center"),children:__ForgeRackCaption("load")}),repair:u.jsx(xi,{tone:"cyan",onClick:()=>{le("repair",()=>B?Z():J())},disabled:!E||!F||T,pending:!!he.repair,success:!!re.repair,active:B,className:__ForgeRackClass('repair',"min-h-[5rem] min-w-[10.5rem] justify-center text-center"),children:__ForgeRackCaption("repair",B?"Undo Fix Loop":undefined,B?"back to the mask before":undefined)}),apply:u.jsx(xi,{tone:"violet",onClick:()=>{le("commit",()=>ee())},disabled:!E||!F||T,pending:!!he.commit,success:!!re.commit,className:__ForgeRackClass('apply',"min-h-[5rem] min-w-[6.25rem] justify-center text-center"),children:__ForgeRackCaption("apply")}),extract:v?u.jsx(xi,{tone:"violet",onClick:()=>{__f435OnExtractTimbre();le("embody-timbre",async()=>{const qe=Ye();return!qe||!v?!1:await v(qe)})},disabled:!E||!F||T||!v,pending:!!he["embody-timbre"],success:!!re["embody-timbre"],className:__ForgeRackClass('extract',"min-h-[5rem] min-w-[11rem] justify-center text-center"),title:"Analyze the selected audio region and prepare its timbre as a donor in the Donor Workshop.",children:__ForgeRackCaption("extract")}):u.jsxs(u.Fragment,{children:[u.jsx(xi,{tone:"cyan",onClick:()=>{__f435OnExtractTimbre();le("extract-timbre",async()=>{const qe=Ye();return!qe||!x?!1:await x(qe)})},disabled:!E||!F||T||!x,pending:!!he["extract-timbre"],success:!!re["extract-timbre"],className:__ForgeRackClass('extract',"min-h-[5rem] min-w-[9rem] justify-center text-center"),title:"Analyze the selected audio region and prepare its timbre as a donor in the Donor Workshop.",children:__ForgeRackCaption("extract")}),u.jsx(xi,{tone:"violet",onClick:()=>{le("apply-timbre",async()=>{const qe=Ye();return!qe||!A?!1:await A(qe)})},disabled:!E||!F||T||!A,pending:!!he["apply-timbre"],success:!!re["apply-timbre"],className:"min-h-[5rem] min-w-[9rem] justify-center text-center",children:"Apply Timbre"})]}),play:u.jsx(xi,{tone:"emerald",onClick:()=>{le("preview",()=>X())},disabled:!E||!F||T,active:_,pending:!!he.preview,success:!!re.preview&&!_,className:__ForgeRackClass('play',"min-h-[5rem] min-w-[6.5rem] justify-center text-center xen-forge-giant-play"),children:_?"Stop":u.jsxs("span",{className:"xen-forge-giant-play-wrap",children:[u.jsx("span",{className:"xen-forge-giant-play-ghost",children:"Preview Loop"}),u.jsx("span",{className:"xen-forge-giant-play-legend",children:"PLAY"})]})}),material:n&&u.jsxs("div",{className:"xen-forge-raw-volume-dock",children:[u.jsx(xi,{tone:"amber",onClick:()=>{le("raw",()=>de(fe))},disabled:!E||!F||T,pending:!!he.raw,success:!!re.raw,className:__ForgeRackClass('material',"min-h-[5rem] min-w-[11.25rem] justify-center text-center"),children:__ForgeRackCaption("material")}),u.jsx(__XenForgeRawVolumeTriangle,{source:E,disabled:!E||!F||T})]})}),secondary:__ForgeRackOrder('secondary',{pink:a&&u.jsx(xi,{tone:"pink",onClick:event=>{const fromUser=event.nativeEvent?.isTrusted===true;le("raw-melodic-pink",()=>gt(fromUser))},disabled:!E||!F||T,pending:!!he["raw-melodic-pink"],success:!!re["raw-melodic-pink"],className:__ForgeRackClass('pink',"min-h-[5rem] min-w-[9.5rem] justify-center text-center"),children:__ForgeRackCaption("pink")}),saveGroup:u.jsxs("div",{"data-forge-source-save-actions":"true",className:"xen-forge-source-save-row flex items-stretch gap-2",children:[r&&u.jsx(xi,{tone:"violet",onClick:()=>{le("raw-root-follow",()=>dt())},disabled:!E||!F||T,pending:!!he["raw-root-follow"],success:!!re["raw-root-follow"],className:__ForgeRackClass('root',"min-h-[3.5rem] min-w-[9.5rem] justify-center text-center"),children:__ForgeRackCaption("root")}),o&&u.jsx(xi,{tone:"violet",onClick:()=>{le("raw-sample",()=>Ge())},disabled:!E||!F||T||!tt,pending:!!he["raw-sample"],success:!!re["raw-sample"],className:__ForgeRackClass('sample',`min-h-[3.5rem] min-w-[9.5rem] justify-center text-center ${tt?"":"opacity-60"}`),title:"Save as Sample for Melodic Loop, Wave Starter and Particles",children:__ForgeRackCaption("sample")}),u.jsx(xi,{tone:"cyan",onClick:()=>{le("donor-library-save",async()=>{await __DonorLibraryF36.donorLibrary.save(fe,"",{source:E,selection:F,readMode:G,sourceAdapterId:j});__setLibraryOpen(true);__setLibraryRevision(n=>n+1);window.dispatchEvent(new Event('xensonar:donor-library-changed'));return true})},disabled:!E||!E?.sourceAsset||!F?.fineLoopRange||T,pending:!!he["donor-library-save"],success:!!re["donor-library-save"],className:__ForgeRackClass('donor',"min-h-[3.5rem] min-w-[13rem] justify-center text-center px-2"),children:__ForgeRackCaption("donor")}),u.jsx(__AudioToCarrierControls,{source:E?.sourceAsset,range:F?.fineLoopRange,disabled:!E||T||__micBusy,onBusyChange:__setCarrierBusy})]})}),extras:[u.jsxs("button",{type:"button",className:"xen-forge-upper-triangle",title:"Upper · Scroll to top of XenSonar",'aria-label':"Scroll to very top",onClick:e=>__forgeScrollCompletelyUp(e.currentTarget),children:[u.jsx("span",{className:"xen-forge-upper-double-chevron",'aria-hidden':true,children:"⌃\n⌃"}),u.jsx("span",{className:"xen-forge-upper-label",children:"UPPER"})]}),u.jsxs("button",{type:"button",className:"xen-forge-up-triangle",title:"Up · Synth Lab / Carrier drawing","aria-label":"Scroll to Synth Lab",onClick:()=>{const target=document.querySelector('[aria-label="Collapse Synth Lab"]')||document.querySelector('[aria-label="Expand Synth Lab"]')||document.querySelector('[data-forge-synth-lab-header="true"]')||document.querySelector('#spectralforge-station-draw');if(!target)return;target.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start',inline:'nearest'});},children:[u.jsx("span",{className:"xen-forge-up-chevron","aria-hidden":true,children:"⌃"}),u.jsx("span",{className:"xen-forge-up-label",children:"UP"})]})]}),u.jsxs("div",{className:"xen-forge-name-section flex flex-col gap-2",children:[u.jsxs("div",{className:"xen-forge-name-rack rounded border border-violet-900/50 bg-violet-950/15 text-[11px] text-violet-100/85",children:[u.jsx("span",{className:"xen-forge-name-word","aria-hidden":"true",children:"NAME"}),u.jsx("span",{className:"xen-forge-name-colon","aria-hidden":"true",children:":"}),u.jsx("span",{className:"xen-forge-name-heading uppercase tracking-[0.18em] text-violet-300/80",children:__ForgeRackCopy.titleHeading}),u.jsx("input",{value:oe,onChange:qe=>ue(qe.target.value),disabled:!E,readOnly:!E,tabIndex:E?undefined:-1,placeholder:E?fA(E):"Import audio to name a loop","aria-label":"Name Loop / Sample",className:"xen-forge-name-input w-full rounded border border-violet-800/70 bg-neutral-950 px-2 py-2 text-sm text-violet-50 outline-none focus:border-violet-500"}),u.jsx("span",{className:"xen-forge-name-help text-[10px] leading-relaxed text-violet-100/60",children:__ForgeRackCopy.titleHelp}),s&&i?u.jsx(__ForgeMaterialQuickFields,{meta:s,onPatch:i,disabled:!E}):null]}),c==='spectral-forge3'&&__diagTargetP29?ao.createPortal(__diagnosticsP29, __diagTargetP29):null]})]});
+ const __songPartsReorder=({draggedIndex,targetIndex,operation,order,parts,result})=>{
+  const core=globalThis.__XenWaveCoreW01,ed=globalThis.__XenWaveUIW01?.getEditor?.(ge.current),Edit=__xenSongPartsEdit;
+  if(!E?.sourceAsset||!core||!Array.isArray(parts)||parts.length<2)return false;
+  const doc=ed?.doc||core.create(E);
+  if(!doc?.channels?.length)return false;
+  const totalSec=doc.frames/doc.sampleRate;
+  const plan=Edit.rearrangePlan(parts,order,result?.grid??null,totalSec,result?.keyChroma??null);
+  if(!plan)return false;
+  const rearranged=Edit.rearrangeAudio(doc.channels,doc.sampleRate,plan.slices,4);
+  if(!rearranged)return false;
+  const oldAsset=E.sourceAsset,oldKinds=Edit.kinds(oldAsset),oldDepth=doc.history?.past?.length??0;
+  __xenSongPartsSaveRevSnap(doc.id,oldDepth,{result,parts,kinds:oldKinds});
+  const movedNewIdx=order.indexOf(draggedIndex),movedSlice=rearranged.slices[movedNewIdx]||rearranged.slices[0];
+  const selStart=movedSlice?movedSlice.dstStart:0,selEnd=movedSlice?Math.min(rearranged.frames,movedSlice.dstStart+Math.max(1,movedSlice.length)):rearranged.frames;
+  const srcName=Edit.displayName(parts[draggedIndex]),tgtName=Edit.displayName(parts[targetIndex]);
+  const label=operation==='swap'?`swap ${srcName} ↔ ${tgtName}`:`move ${srcName}`;
+  const nextDoc=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels:rearranged.channels,sampleRate:doc.sampleRate,selection:{start:selStart,end:selEnd}},{label});
+  const newResult={...(result||{ok:true,rhythmic:true}),durationSec:totalSec,grid:plan.grid??result?.grid??null,keyChroma:plan.keyChroma??result?.keyChroma??null,parts:plan.parts};
+  const nextDepth=nextDoc.history?.past?.length??(oldDepth+1);
+  __xenSongPartsSaveRevSnap(nextDoc.id,nextDepth,{result:newResult,parts:plan.parts,kinds:oldKinds});
+  const msg=operation==='swap'?`Swapped ${srcName} ↔ ${tgtName} (audio rearranged · Undo available).`:`Moved ${srcName} (audio rearranged · Undo available).`;
+  if(ed?.publish){
+   void ed.publish(nextDoc,msg);
+  }else{
+   const mat=core.materialize(nextDoc,E);
+   __commitWaveDocument(mat);
+  }
+  const movedPart=plan.parts[movedNewIdx];
+  if(movedPart&&i){
+   __pushMaskUndoH();
+   i(__xenMeterAnalysis.metaPatch(movedPart.segments,movedPart.segmentsPerBar,Math.max(.05,movedPart.loopEndSec-movedPart.loopStartSec)));
+  }
+  return msg;
+ };
+ const __songPartsUndo=()=>{
+  const core=globalThis.__XenWaveCoreW01,ed=globalThis.__XenWaveUIW01?.getEditor?.(ge.current);
+  if(!core)return false;
+  if(ed?.doc?.history?.past?.length&&ed.publish){
+   void ed.publish(core.undo(ed.doc),'Song part arrangement undone');
+   return 'Song part arrangement undone.';
+  }
+  const meta=E?.sourceAsset?.__waveEditorW01;
+  if(meta?.history?.past?.length){
+   const curDoc=core.create(E);
+   if(curDoc?.history?.past?.length){
+    const prevDoc=core.undo(curDoc);
+    const mat=core.materialize(prevDoc,E);
+    __commitWaveDocument(mat);
+    return 'Song part arrangement undone.';
+   }
+  }
+  return false;
+ };
+ const __songPartsEdCur=globalThis.__XenWaveUIW01?.getEditor?.(ge.current);
+ const __songPartsHistMeta=__songPartsEdCur?.doc||E?.sourceAsset?.__waveEditorW01||null;
+ const __songPartsCanUndo=!!(__songPartsHistMeta?.history?.past?.length&&__xenSongPartsRevMap.has(__songPartsHistMeta.id+':'+(__songPartsHistMeta.history.past.length-1)));
  return u.jsxs("div",{ref:I,"data-material-intake-gateway":"true","data-cut-upload-entry-target":"true",className:"xen-raw-intake-compact scroll-mt-3 border-t border-neutral-800 bg-neutral-950/80 text-xs text-neutral-300",children:[u.jsx("input",{ref:k,type:"file",accept:"audio/*,audio/mpeg,.wav,.mp3,.ogg,.m4a,.aac,.flac",disabled:T||__micBusy||__carrierBusy||!N?.canImportFile,className:"hidden",onChange:qe=>{const mt=qe.target.files?.[0];mt&&le("load",()=>U(mt)),qe.currentTarget.value=""}}),__micNode,__libraryOpen&&u.jsx(__DonorLibraryF36.DonorLibraryPanel,{
  React:P,jsx:u,source:E,selection:F,readMode:G,sourceAdapterId:j,disabled:T, externalOpen:true,refreshToken:__libraryRevision,onClose:()=>__setLibraryOpen(false),
  onLoad:__loadLibraryEntry,
@@ -2741,7 +2900,7 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
  onLoadSelection:c==='spectral-forge3'?async id=>{const ticket=__ForgeDonorRoutingF317.beginRead('source-loading');try{const value=await __DonorLibraryF36.donorLibrary.load(id);if(!__ForgeDonorRoutingF317.current(ticket))throw new DOMException("Source superseded.",'AbortError');await __loadLibraryEntry(value,false,ticket);__ForgeDonorRoutingF317.finishRead(ticket);return true;}catch(error){__ForgeDonorRoutingF317.failed(ticket,error);throw error;}}:undefined,
  onPreview:async J=>{if(!J?.source?.sourceAsset||!J?.selection?.fineLoopRange)throw Error('Fehlende Donor-Maske');Id.stop();await Id.playLoop(J.source.sourceAsset,J.selection.fineLoopRange);},
  onStopPreview:()=>__ForgeDonorRoutingF317.cancel()
-}),!E&&__sourceOptions,!E&&N?.unavailableReason&&u.jsx("div",{className:"mb-3 rounded border border-amber-900/40 bg-amber-950/15 px-3 py-2 text-[11px] text-amber-100/85",children:N.unavailableReason}),E?u.jsxs("div",{className:"space-y-3",children:[u.jsxs("div",{className:"flex items-center justify-between text-[11px] text-neutral-500",children:[u.jsx("span",{title:"Full WAV · overall source view. Drag its range to choose which part is magnified below. The lower loop mask remains independent.",children:"Entire File"}),u.jsxs("span",{style:{marginLeft:10},children:["· ",E.label," · ",E.durationSec.toFixed(2),"s"]}),u.jsx("span",{"data-xwe-launch-slot":"true",className:"xwe-launch-slot"}),__sourceOptions]}),u.jsx(__XenSongPartsStrip,{source:E,selection:F,onSelectPart:__selectSongPart,onPatch:__p=>{__pushMaskUndoH();i(__p)},onCue:sec=>{const fr=F?.fineLoopRange;if(!fr||!__xenPreviewCue.inside(sec,fr))return false;__xenPreviewCue.set(sec);if(_)Q(sec);return true}}),u.jsx("canvas",{ref:ce,width:1200,height:102,title:"Full WAV / source overview: move the upper view range to zoom the lower view. This does not change the independent loop selection.",className:"w-full border border-neutral-800 bg-black",style:{cursor:Re},onPointerMove:xe,onPointerLeave:Ie,onPointerDown:Ne}),u.jsxs("div",{className:"grid gap-3 md:grid-cols-[11rem_11rem_minmax(0,1fr)]",children:[u.jsxs("div",{children:[u.jsx("div",{className:"uppercase tracking-[0.2em] text-neutral-500",children:"Viewport"}),u.jsx("div",{className:"mt-1 rounded border border-neutral-800 bg-neutral-900/60 px-2 py-1 text-neutral-100",children:ut})]}),u.jsxs("div",{children:[u.jsx("div",{className:"uppercase tracking-[0.2em] text-neutral-500",children:"Fine Selection"}),u.jsx("div",{className:"mt-1 rounded border border-neutral-800 bg-neutral-900/60 px-2 py-1 text-neutral-100",children:at})]}),u.jsx("div",{className:"rounded border border-neutral-800 bg-neutral-900/50 px-3 py-2 text-[11px] text-neutral-400",children:"The upper mask only determines what is magnified below. The lower mask is the actual loop used for preview, repair, raw sending, and transfer into the spectral Forge-3 workspace."})]}),u.jsxs("div",{className:"flex items-center justify-between text-[11px] text-neutral-500",title:"Independent Loop Mask: selects the actual loop for preview, repair, Raw Audio export and Forge transfer. The upper range only changes its visible context. "+Te.text,children:[u.jsx("span",{children:"Loop Mask"}),u.jsx("span",{title:Te.text,children:Te.text.startsWith("No fine")?Te.text:"ⓘ"})]}),u.jsx("canvas",{ref:ge,width:1200,height:124,title:"Independent Loop Mask · drag edges to choose the exact loop. Hover above for zoom context and selection status.",className:"w-full border border-neutral-800 bg-black",style:{cursor:se},onPointerMove:Be,onPointerLeave:Qe,onPointerDown:Ue}),u.jsx(__XenWaveTaktometer,{visible:Ae.hasActiveMask,onListen:()=>{if(!_)X();return true},canvasRef:Ce,meta:s,onPatch:__p=>{__pushMaskUndoH();i(__p)},disabled:!E,source:E,selection:F,onApplyRange:__applyMeterRange,onSeek:fraction=>{const vp=F?.detailViewport;if(!vp)return false;const sec=vp.startSec+fraction*vp.durationSec,ed=globalThis.__XenWaveUIW01?.getEditor(ge.current);if(ed?.audioNode&&ed.seekToSec)return ed.seekToSec(sec);if(_){Q(sec);return true}/* CUE-01: standing still, the click puts the green playhead there for the next Play */if(F?.fineLoopRange&&__xenPreviewCue.inside(sec,F.fineLoopRange)){__xenPreviewCue.set(sec);return true}return false}}),u.jsx("div",{"data-xwe-inline-slot":"true",className:"xwe-inline-mount"}),u.jsx(__XenWaveNativeMorph,{detailRef:ge}),u.jsx(__XenWaveOfflineEQPortal,{detailRef:ge}),__forgeSharedControls]}):u.jsx(__XenForgeNoAudioP32,{onImport:rt,disabled:T||__micBusy||__carrierBusy||!N?.canImportFile,controls:__forgeSharedControls})]})}
+}),!E&&__sourceOptions,!E&&N?.unavailableReason&&u.jsx("div",{className:"mb-3 rounded border border-amber-900/40 bg-amber-950/15 px-3 py-2 text-[11px] text-amber-100/85",children:N.unavailableReason}),E?u.jsxs("div",{className:"space-y-3",children:[u.jsxs("div",{className:"flex items-center justify-between text-[11px] text-neutral-500",children:[u.jsx("span",{title:"Full WAV · overall source view. Drag its range to choose which part is magnified below. The lower loop mask remains independent.",children:"Entire File"}),u.jsxs("span",{style:{marginLeft:10},children:["· ",E.label," · ",E.durationSec.toFixed(2),"s"]}),u.jsx("span",{"data-xwe-launch-slot":"true",className:"xwe-launch-slot"}),__sourceOptions]}),u.jsx(__XenSongPartsStrip,{source:E,selection:F,onSelectPart:__selectSongPart,onPatch:__p=>{__pushMaskUndoH();i(__p)},onReorderParts:__songPartsReorder,onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo,onCue:sec=>{const fr=F?.fineLoopRange;if(!fr||!__xenPreviewCue.inside(sec,fr))return false;__xenPreviewCue.set(sec);if(_)Q(sec);return true}}),u.jsx("canvas",{ref:ce,width:1200,height:102,title:"Full WAV / source overview: move the upper view range to zoom the lower view. This does not change the independent loop selection.",className:"w-full border border-neutral-800 bg-black",style:{cursor:Re},onPointerMove:xe,onPointerLeave:Ie,onPointerDown:Ne}),u.jsxs("div",{className:"grid gap-3 md:grid-cols-[11rem_11rem_minmax(0,1fr)]",children:[u.jsxs("div",{children:[u.jsx("div",{className:"uppercase tracking-[0.2em] text-neutral-500",children:"Viewport"}),u.jsx("div",{className:"mt-1 rounded border border-neutral-800 bg-neutral-900/60 px-2 py-1 text-neutral-100",children:ut})]}),u.jsxs("div",{children:[u.jsx("div",{className:"uppercase tracking-[0.2em] text-neutral-500",children:"Fine Selection"}),u.jsx("div",{className:"mt-1 rounded border border-neutral-800 bg-neutral-900/60 px-2 py-1 text-neutral-100",children:at})]}),u.jsx("div",{className:"rounded border border-neutral-800 bg-neutral-900/50 px-3 py-2 text-[11px] text-neutral-400",children:"The upper mask only determines what is magnified below. The lower mask is the actual loop used for preview, repair, raw sending, and transfer into the spectral Forge-3 workspace."})]}),u.jsxs("div",{className:"flex items-center justify-between text-[11px] text-neutral-500",title:"Independent Loop Mask: selects the actual loop for preview, repair, Raw Audio export and Forge transfer. The upper range only changes its visible context. "+Te.text,children:[u.jsx("span",{children:"Loop Mask"}),u.jsx("span",{title:Te.text,children:Te.text.startsWith("No fine")?Te.text:"ⓘ"})]}),u.jsx("canvas",{ref:ge,width:1200,height:124,title:"Independent Loop Mask · drag edges to choose the exact loop. Hover above for zoom context and selection status.",className:"w-full border border-neutral-800 bg-black",style:{cursor:se},onPointerMove:Be,onPointerLeave:Qe,onPointerDown:Ue}),u.jsx(__XenWaveTaktometer,{visible:Ae.hasActiveMask,onListen:()=>{if(!_)X();return true},canvasRef:Ce,meta:s,onPatch:__p=>{__pushMaskUndoH();i(__p)},disabled:!E,source:E,selection:F,onApplyRange:__applyMeterRange,onSeek:fraction=>{const vp=F?.detailViewport;if(!vp)return false;const sec=vp.startSec+fraction*vp.durationSec,ed=globalThis.__XenWaveUIW01?.getEditor(ge.current);if(ed?.audioNode&&ed.seekToSec)return ed.seekToSec(sec);if(_){Q(sec);return true}/* CUE-01: standing still, the click puts the green playhead there for the next Play */if(F?.fineLoopRange&&__xenPreviewCue.inside(sec,F.fineLoopRange)){__xenPreviewCue.set(sec);return true}return false}}),u.jsx("div",{"data-xwe-inline-slot":"true",className:"xwe-inline-mount"}),u.jsx(__XenWaveNativeMorph,{detailRef:ge}),u.jsx(__XenWaveOfflineEQPortal,{detailRef:ge}),__forgeSharedControls]}):u.jsx(__XenForgeNoAudioP32,{onImport:rt,disabled:T||__micBusy||__carrierBusy||!N?.canImportFile,controls:__forgeSharedControls})]})}
 function kGe({ready:e,selected:t=!1,phase:n,error:r,progress:a=0,prepared:o=!1,onPreview:i}){const s=P.useId(),l=n==="playing"||n==="rendering",c=!!i&&(e||l),d=n==="rendering"?"Cancel":n==="playing"?"Stop":e?n==="error"?"Listen Again":"Listen":"locked",p=n==="rendering"?`Rendering sound body … ${Math.round(Math.max(0,Math.min(1,a))*100)}%`:n==="playing"?"Donor timbre in your figure":e?o?"Calculated · ready to play":"Timbre Model · Ready":"Select audio and choose “Extract Timbre”.";return u.jsxs("div",{className:"space-y-1",children:[u.jsx("button",{type:"button",disabled:!c,onClick:()=>{c&&i?.()},className:`min-h-11 w-full rounded-lg border px-2 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300 disabled:opacity-50 disabled:cursor-not-allowed ${l||t?"border-violet-400 bg-violet-950 text-violet-100":e?"border-violet-700 bg-violet-950/30 text-violet-100 hover:bg-violet-950/60":"border-neutral-700 bg-gray-900/80 text-gray-300"}`,title:r||(!e&&!l?"Extract timbre first":p),"aria-pressed":l||t,"aria-describedby":s,"aria-label":`Donor: ${d}`,"data-spectral-forge-donor-hearing":"true",children:u.jsxs("span",{className:"flex items-center justify-between gap-2",children:[u.jsxs("span",{className:"flex items-center gap-2",children:[u.jsx("span",{"aria-hidden":"true",className:"rounded border border-violet-700 px-1.5 py-0.5 text-[10px]",children:"D"}),u.jsx("span",{className:"text-[11px] font-semibold",children:"Donor"})]}),u.jsx("span",{className:"text-[10px]",children:d})]})}),u.jsx("p",{id:s,role:"status",className:"px-1 text-[10px] leading-relaxed text-neutral-400",children:p}),r&&u.jsx("div",{role:"alert",className:"rounded border border-amber-800 bg-amber-950/30 px-2 py-1 text-[11px] text-amber-100",children:r})]})}
 function __F33BaseProof({ready:e,active:t,similarity:n,eventCount:r,onSelect:a,registerPolicy:o="resonance",registerAvailable:i=!1,onRegisterPolicy:s,renderMethod:l="spectral",hybridAvailable:c=!1,onRenderMethod:d}){const p=[["original","Original Body","Analyzed sound body from the donor mask; listen to the entire mask using Listen to Donor Sample"],["reconstruction","Model","Reconstruction without Carrier"],["transposed","+7","Reconstruction seven semitones higher"],["carrier","Figure","Donor body in the painted figure"]];return u.jsxs("div",{className:"mt-2 rounded border border-violet-900/60 bg-black/25 p-2","aria-label":"Donor-Vergleichsstrecke",children:[u.jsxs("div",{className:"flex items-center justify-between gap-2 text-[10px] text-neutral-400",children:[u.jsx("span",{children:"Original Body → Model → +7 → Figure"}),l==="spectral"&&Number.isFinite(n)?u.jsxs("span",{title:"Spectral similarity between original and model; not an assessment of recognizability",children:["Spectral: ",Math.round((n??0)*100),"%"]}):null]}),u.jsx("div",{className:"mt-1 grid grid-cols-4 gap-1",children:p.map(([f,b,g])=>u.jsx("button",{type:"button",disabled:!e||!a,"aria-pressed":t===f,title:g,onClick:()=>a?.(f),className:`min-h-8 rounded border px-1 text-[10px] ${t===f?"border-violet-300 bg-violet-800 text-white":"border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-violet-600"} disabled:cursor-not-allowed disabled:opacity-40`,children:b},f))}),(r??0)>1?u.jsxs("div",{className:"mt-1 text-[10px] text-amber-200",children:["Strongest of ",r," sound bodies used"]}):null,(!c?u.jsx("span",{className:"mt-1 block text-amber-200",children:"When selecting a listening mode, the donor is prepared from the lower mask or the most recent library selection."}):null),i&&s?u.jsxs("label",{className:"mt-2 block text-[10px] text-neutral-400",children:["Register",u.jsxs("select",{"aria-label":"Donor-Register",value:o,disabled:!e,onChange:f=>s(f.target.value),className:"mt-1 w-full min-w-0 rounded border border-neutral-700 bg-neutral-900 px-1 py-1 text-neutral-200",children:[u.jsx("option",{value:"resonance",children:"Hold resonances"}),u.jsx("option",{value:"partials",children:"Include overtones"})]})]}):null]})}
 function PGe(props){const session=P.useSyncExternalStore(__F352Session.subscribe,__F352Session.getSnapshot,__F352Session.getSnapshot),workbench=P.useSyncExternalStore(__F341Workbench.subscribe,__F341Workbench.getSnapshot,__F341Workbench.getSnapshot),runtime=cU();return (workbench.config.params.materialPilot)&&runtime.selected?u.jsx(__F352ResultPanel,{}):__F33BaseProof(props);}

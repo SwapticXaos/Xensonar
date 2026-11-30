@@ -237,7 +237,162 @@ function __xenSongPartsEditFactory(storage=null){
   snapMem=norm;try{storage?.setItem(SNAP_KEY,norm)}catch{}listeners.forEach(f=>{try{f('snap')}catch{}});
  }
  if(usesSharedSnap)globalThis.__XenMaskSnap.subscribeSnapMode(()=>listeners.forEach(f=>{try{f('snap')}catch{}}));
- return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,
+ /* SONG-PARTS-REORDER-01: horizontal drag-and-drop rearrangement of Song Parts (inspired by the library's
+    swap vs insert-before / insert-after zones). Left 30 % of a block = insert before, middle 40 % = swap,
+    right 30 % = insert after. Pure math + audio slice rearrangement with click-free micro-crossfades at seams. */
+ function reorderIndices(count,draggedIndex,targetIndex,operation){
+  const n=Math.max(0,Math.floor(Number(count)||0));
+  const base=Array.from({length:n},(_,i)=>i);
+  if(n<2||draggedIndex<0||draggedIndex>=n||targetIndex<0||targetIndex>=n||draggedIndex===targetIndex)return base;
+  if(operation==='swap'){
+   const next=base.slice();
+   next[draggedIndex]=targetIndex;next[targetIndex]=draggedIndex;
+   return next;
+  }
+  if(operation==='insert-before'||operation==='insert-after'){
+   const rest=base.filter(i=>i!==draggedIndex);
+   const pos=rest.indexOf(targetIndex);
+   if(pos<0)return base;
+   const insertAt=operation==='insert-before'?pos:pos+1;
+   rest.splice(Math.max(0,Math.min(rest.length,insertAt)),0,draggedIndex);
+   return rest;
+  }
+  return base;
+ }
+ function reorderZone({items,pointerX,draggedIndex,insertBandRatio=.30}){
+  if(!Array.isArray(items)||items.length<2||!Number.isFinite(pointerX))return null;
+  const sorted=[...items].filter(it=>Number.isInteger(it?.index)&&Number.isFinite(it.left)&&Number.isFinite(it.right)&&it.right>it.left).sort((a,b)=>a.left-b.left);
+  if(sorted.length<2)return null;
+  const first=sorted[0],last=sorted[sorted.length-1];
+  let operation,target;
+  if(pointerX<first.left){operation='insert-before';target=first}
+  else if(pointerX>last.right){operation='insert-after';target=last}
+  else{
+   target=sorted.find(it=>pointerX>=it.left&&pointerX<=it.right)??sorted.reduce((a,b)=>{
+    const ca=(a.left+a.right)/2,cb=(b.left+b.right)/2;
+    return Math.abs(cb-pointerX)<Math.abs(ca-pointerX)?b:a;
+   },first);
+   const w=Math.max(1,target.right-target.left),rel=(pointerX-target.left)/w;
+   const band=Math.max(.20,Math.min(.42,Number(insertBandRatio)||.30));
+   operation=rel<=band?'insert-before':rel>=1-band?'insert-after':'swap';
+  }
+  const order=reorderIndices(sorted.length,draggedIndex,target.index,operation);
+  const noop=order.every((v,i)=>v===i);
+  const insertX=operation==='insert-before'?target.left:operation==='insert-after'?target.right:(target.left+target.right)/2;
+  let leftNeighborIndex=null,rightNeighborIndex=null;
+  if(operation==='insert-before'||operation==='insert-after'){
+   const withoutDragged=sorted.filter(it=>it.index!==draggedIndex);
+   const pos=withoutDragged.findIndex(it=>it.index===target.index);
+   if(pos>=0){
+    leftNeighborIndex=operation==='insert-before'?(withoutDragged[pos-1]?.index??null):withoutDragged[pos].index;
+    rightNeighborIndex=operation==='insert-before'?withoutDragged[pos].index:(withoutDragged[pos+1]?.index??null);
+   }
+  }
+  return {operation,targetIndex:target.index,order,noop,insertX,leftNeighborIndex,rightNeighborIndex};
+ }
+ function rearrangePlan(parts,order,grid,total,keyChroma=null){
+  if(!Array.isArray(parts)||parts.length<2||!Array.isArray(order)||order.length!==parts.length)return null;
+  const seen=new Set(order);
+  if(seen.size!==parts.length||order.some(i=>!Number.isInteger(i)||i<0||i>=parts.length))return null;
+  const durTotal=Number.isFinite(Number(total))&&Number(total)>0?Number(total):(parts[parts.length-1]?.endSec||0);
+  const r3=t=>Math.round(t*1000)/1000;
+  let cursor=0;
+  const slices=[],rawParts=[];
+  for(let k=0;k<order.length;k++){
+   const oldIdx=order[k],p=parts[oldIdx];
+   const srcStart=oldIdx===0?0:p.startSec,srcEnd=oldIdx===parts.length-1?durTotal:p.endSec;
+   const dur=Math.max(.001,srcEnd-srcStart);
+   const dstStart=cursor,dstEnd=k===order.length-1?durTotal:cursor+dur;
+   const shift=dstStart-srcStart;
+   slices.push({oldIndex:oldIdx,newIndex:k,srcStartSec:srcStart,srcEndSec:srcEnd,dstStartSec:dstStart,dstEndSec:dstEnd,durationSec:dstEnd-dstStart,shiftSec:shift});
+   const origCuts=p.cuts??(p.subParts&&p.subParts.length>1?p.subParts.slice(1).map(q=>q.startSec):[]);
+   const shiftedCuts=origCuts.map(c=>c+shift).filter(c=>c>dstStart+.05&&c<dstEnd-.05);
+   rawParts.push({startSec:dstStart,endSec:dstEnd,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:shiftedCuts,edited:true});
+   cursor=dstEnd;
+  }
+  const remapLines=lines=>{
+   if(!Array.isArray(lines)||!lines.length)return [];
+   const out=[];
+   for(const sl of slices){
+    for(const t of lines){
+     if(t>=sl.srcStartSec-.001&&t<sl.srcEndSec-.001){
+      const nt=r3(Math.max(0,Math.min(durTotal,t+sl.shiftSec)));
+      if(!out.length||Math.abs(out[out.length-1]-nt)>.005)out.push(nt);
+     }
+    }
+   }
+   const lastOrig=lines[lines.length-1];
+   if(Number.isFinite(lastOrig)&&Math.abs(lastOrig-durTotal)<=.05&&(!out.length||Math.abs(out[out.length-1]-durTotal)>.005))out.push(r3(durTotal));
+   return out.sort((a,b)=>a-b);
+  };
+  const nextGrid=grid?{...grid,bars:remapLines(grid.bars),segments:remapLines(grid.segments)}:null;
+  let nextChroma=keyChroma;
+  if(keyChroma?.v?.length&&keyChroma.hopSec>0){
+   const hop=keyChroma.hopSec,nBins=Math.floor(keyChroma.v.length/12),outV=new Array(nBins*12).fill(0);
+   for(let b=0;b<nBins;b++){
+    const t=(b+.5)*hop;
+    const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
+    const srcT=sl.srcStartSec+(t-sl.dstStartSec);
+    const sb=Math.max(0,Math.min(nBins-1,Math.floor(srcT/hop)));
+    for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
+   }
+   nextChroma={...keyChroma,v:outV};
+  }
+  const normParts=normalize(rawParts,nextGrid,durTotal);
+  return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:durTotal};
+ }
+ function rearrangeAudio(channels,sampleRate,slices,crossfadeMs=4){
+  if(!Array.isArray(channels)||!channels.length||!Array.isArray(slices)||!slices.length)return null;
+  const totalFrames=channels[0].length,sr=Math.max(1,Number(sampleRate)||44100);
+  const frameSlices=[];
+  let dstCursor=0;
+  for(let k=0;k<slices.length;k++){
+   const sl=slices[k];
+   const s0=Math.max(0,Math.min(totalFrames,Math.round(sl.srcStartSec*sr)));
+   const s1=Math.max(s0,Math.min(totalFrames,Math.round(sl.srcEndSec*sr)));
+   let len=s1-s0;
+   if(k===slices.length-1)len=Math.max(0,totalFrames-dstCursor);
+   else if(dstCursor+len>totalFrames)len=Math.max(0,totalFrames-dstCursor);
+   frameSlices.push({oldIndex:sl.oldIndex,srcStart:s0,srcEnd:Math.min(totalFrames,s0+len),dstStart:dstCursor,length:len});
+   dstCursor+=len;
+  }
+  const nextChannels=channels.map(ch=>{
+   const out=new Float32Array(totalFrames);
+   for(const fs of frameSlices){
+    if(fs.length>0){
+     const avail=Math.min(fs.length,ch.length-fs.srcStart);
+     if(avail>0)out.set(ch.subarray(fs.srcStart,fs.srcStart+avail),fs.dstStart);
+    }
+   }
+   // Click-free raised-cosine micro-crossfade only at non-contiguous seams
+   const maxFade=Math.max(0,Math.round(sr*Math.max(0,Number(crossfadeMs)||0)/1000));
+   if(maxFade>=2){
+    for(let k=1;k<frameSlices.length;k++){
+     const prev=frameSlices[k-1],curr=frameSlices[k];
+     if(curr.oldIndex===prev.oldIndex+1)continue;
+     const seam=curr.dstStart;
+     const half=Math.min(maxFade,Math.floor(prev.length/6),Math.floor(curr.length/6));
+     if(half<2)continue;
+     for(let j=0;j<half;j++){
+      const w=.5-.5*Math.cos(Math.PI*(j+1)/(half+1)); // 0 -> 1 smoothly
+      // Left side of seam: blend tail of prev with pre-roll of curr (if available), else gentle taper
+      const idxL=seam-half+j;
+      const preCurrIdx=curr.srcStart-half+j;
+      const preCurr=preCurrIdx>=0&&preCurrIdx<ch.length?ch[preCurrIdx]:0;
+      out[idxL]=out[idxL]*(1-w*.5)+preCurr*(w*.5);
+      // Right side of seam: blend post-roll of prev (if available) with head of curr
+      const idxR=seam+j;
+      const postPrevIdx=prev.srcEnd+j;
+      const postPrev=postPrevIdx>=0&&postPrevIdx<ch.length?ch[postPrevIdx]:0;
+      out[idxR]=out[idxR]*(.5+w*.5)+postPrev*(.5-w*.5);
+     }
+    }
+   }
+   return out;
+  });
+  return {channels:nextChannels,frames:totalFrames,slices:frameSlices};
+ }
+ return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,reorderIndices,reorderZone,rearrangePlan,rearrangeAudio,
   subscribe:f=>(listeners.add(f),()=>listeners.delete(f))});
 }
 const __xenSongPartsEdit=__xenSongPartsEditFactory(typeof localStorage!=='undefined'?localStorage:null);
