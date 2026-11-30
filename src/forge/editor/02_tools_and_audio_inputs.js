@@ -78,9 +78,10 @@ async function Cg(file, onProgress) {
   }
   const ctx = new AudioContextCtor();
   try {
-    const raw = await file.arrayBuffer();
     onProgress?.(.08);
-    const decoded = await ctx.decodeAudioData(raw); // no redundant raw.slice(0) allocation
+    const decoded = globalThis.__XenAudioDecode?.decode
+      ? await globalThis.__XenAudioDecode.decode(file, { ctx, name: file.name, type: file.type })
+      : await ctx.decodeAudioData(await file.arrayBuffer());
     onProgress?.(.32);
     const channels = decoded.numberOfChannels;
     const length = decoded.length;
