@@ -199,21 +199,28 @@ const __XenNodalHoldPCM=(()=>{
    d.promise=(async()=>{
      if(!d.moduleLoaded){
        const code='('+xenNodalHoldProcessorFactory.toString()+')()';
-       d.moduleURL=URL.createObjectURL(new Blob([code],{type:'application/javascript'}));
-       await d.ctx.audioWorklet.addModule(d.moduleURL);d.moduleLoaded=true;
+       if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(d.ctx,code);
+       else await d.ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+       d.moduleLoaded=true;
      }
      if(d.disposed)return false;
      if(gen!==d.generation){d.promise=null;if(d.queue.size)queueMicrotask(()=>{if(!d.disposed)void ensure(d)});return false;}
      d.node=new AudioWorkletNode(d.ctx,'xen-nodal-hold-pcm-nh01',{numberOfInputs:0,numberOfOutputs:2,outputChannelCount:[2,2]});
      d.node.port.onmessage=ev=>{const msg=ev.data;if(msg?.type==='template-ready'){const item=d.entries.get(msg.id);if(item)item.ready=true;}if(msg?.type==='template-evicted')d.entries.delete(msg.id);};
-     const worker='('+function(modelFn,kernelFn){
+     const holdWorkerEntry=function(modelFn,kernelFn){
        const model=modelFn(),dsp=kernelFn();
        self.onmessage=ev=>{const m=ev.data;try{const plan=model.compile(m.instrument);
          const pcm=dsp.render(plan,m.options,m.sampleRate);const left=pcm.left??pcm.pcm,right=pcm.right??pcm.pcm;
          self.postMessage({id:m.id,left,right,releaseSec:plan.articulation.releaseSec},[left.buffer,...(left===right?[]:[right.buffer])]);
        }catch(error){self.postMessage({id:m.id,error:String(error)})}};
-     }.toString()+')('+createNodalInstrumentModel.toString()+','+createNodalSynthesisKernel.toString()+');';
-     d.workerURL=URL.createObjectURL(new Blob([worker],{type:'application/javascript'}));d.worker=new Worker(d.workerURL);
+     };
+     if(typeof globalThis.__XenWorker?.spawnNodalKernel==='function'){
+       const spawned=globalThis.__XenWorker.spawnNodalKernel(holdWorkerEntry,[createNodalInstrumentModel,createNodalSynthesisKernel],{name:'xensonar-nodal-hold-surface'});
+       d.worker=spawned.worker;d.workerURL=spawned.url;
+     }else{
+       const worker='('+holdWorkerEntry.toString()+')('+createNodalInstrumentModel.toString()+','+createNodalSynthesisKernel.toString()+');';
+       d.workerURL=URL.createObjectURL(new Blob([worker],{type:'application/javascript'}));d.worker=new Worker(d.workerURL);
+     }
      d.worker.onmessage=ev=>{const m=ev.data,item=d.entries.get(m?.id);d.inflight=null;drain(d);if(!item||item.generation!==d.generation)return;
        if(m.error){d.entries.delete(m.id);stats.failed++;return;}
        const bytes=m.left.length*4+m.right.length*4;

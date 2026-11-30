@@ -3,6 +3,7 @@
 // returning material gets its letter again; every part carries whole bars, segments per bar, segments and BPM.
 // No meter (drone, one hit, very short) = one part, 1 bar, 1 segment. Usage: node --test tests/song_parts.test.cjs
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 const extract=require('./helpers/extract_function.cjs'),{meterMusic,song,SR}=require('./helpers/meter_synth.cjs'),{rng}=require('./helpers/analysis_synth.cjs');
 const src=p=>fs.readFileSync(path.join(__dirname,'..','src','rooms',p),'utf8');
 const P=new Function(extract(src('00_meter_analysis.js'),'__xenMeterAnalysisFactory')+'\n'+extract(src('00_song_parts.js'),'__xenSongPartsFactory')+

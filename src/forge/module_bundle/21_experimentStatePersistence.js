@@ -248,7 +248,7 @@ if (restorePromise) return restorePromise;
 clearTimers();
 // Capture interaction ownership before waiting: edits during an outstanding save
 // must supersede this restore too. Already queued writes are allowed to finish.
-const restoreEpoch = __f333RestoreBarrier;
+const restoreEpoch = typeof __f333RestoreBarrier === 'number' ? __f333RestoreBarrier : 0;
 restorePromise = (async () => {
 await writeChain.catch(()=>{});
 if (disposed) return false;
@@ -270,7 +270,7 @@ const [mainSource, donorSource] = await Promise.all([
 loadAsset(workspace.mainSource), loadAsset(workspace.donorSource),
 ]);
 if (disposed) return false;
-if(restoreEpoch!==__f333RestoreBarrier){restoreComplete=true;restoreSkippedForInteraction=true;lastError="Loading interrupted by a newer edit.";return false;}
+if(restoreEpoch!==(typeof __f333RestoreBarrier === 'number' ? __f333RestoreBarrier : 0)){restoreComplete=true;restoreSkippedForInteraction=true;lastError="Loading interrupted by a newer edit.";return false;}
 const state = args.store.getState();
 __F341Workbench.withSnapshotRestore(()=>state.loadProjectSnapshot(workspace.projectSnapshot));
 const afterSnapshot = args.store.getState();

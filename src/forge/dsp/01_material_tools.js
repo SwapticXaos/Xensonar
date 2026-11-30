@@ -7,46 +7,7 @@ const check = (o) => {
       throw new DOMException("Sound Material rendering cancelled.", "AbortError");
   };
 const tick = () => new Promise((r) => setTimeout(r, 0));
-function complexFFT(real, imag, inverse = false) {
-    const n = real.length;
-    if (n !== imag.length || n < 2 || n & (n - 1)) throw new Error("FFT requires a power of two.");
-    for (let i = 1, j = 0; i < n; i++) {
-      let bit = n >> 1;
-      for (; j & bit; bit >>= 1) j ^= bit;
-      j ^= bit;
-      if (i < j) {
-        [real[i], real[j]] = [real[j], real[i]];
-        [imag[i], imag[j]] = [imag[j], imag[i]];
-      }
-    }
-    for (let size = 2; size <= n; size *= 2) {
-      const angle = ((inverse ? 2 : -2) * Math.PI) / size,
-        wr = Math.cos(angle),
-        wi = Math.sin(angle);
-      for (let start = 0; start < n; start += size) {
-        let r = 1,
-          im = 0;
-        for (let k = 0; k < size / 2; k++) {
-          const a = start + k,
-            b = a + size / 2;
-          const tr = real[b] * r - imag[b] * im,
-            ti = real[b] * im + imag[b] * r;
-          real[b] = real[a] - tr;
-          imag[b] = imag[a] - ti;
-          real[a] += tr;
-          imag[a] += ti;
-          const next = r * wr - im * wi;
-          im = r * wi + im * wr;
-          r = next;
-        }
-      }
-    }
-    if (inverse)
-      for (let i = 0; i < n; i++) {
-        real[i] /= n;
-        imag[i] /= n;
-      }
-  }
+function complexFFT(real, imag, inverse = false) { return globalThis.__XenFFT.fft(real, imag, inverse); }
 function allowedModel(input, cfg) {
     const model = input.sourceGrains ?? input,
       count = model.samples?.length ?? 0;

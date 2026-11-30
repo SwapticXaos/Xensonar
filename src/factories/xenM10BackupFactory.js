@@ -56,11 +56,10 @@ function __xenM10BackupFactory(storage,metaStore){
   const index=new Map(catalog.map(row=>[row.id,row]));
   if(index.size!==rows.length||rows.some(row=>index.get(row.id)?.name!==row.name))
    return {ready:false,reason:'Metadata mismatch'};
-  const db=await new Promise((resolve,reject)=>{
-   const request=indexedDB.open('xensonar-meta-archive-m9',1);
-   request.onerror=()=>reject(request.error??new Error('Archive unavailable'));
-   request.onblocked=()=>reject(new Error('Archive blocked'));
-   request.onsuccess=()=>{const d=request.result;d.onversionchange=()=>{try{d.close()}catch{}};resolve(d)};
+  const db=await globalThis.__XenIDB.open('xensonar-meta-archive-m9',1,{
+   idb:indexedDB,
+   openErrorMessage:'Archive unavailable',
+   blockedMessage:'Archive blocked'
   });
   try{
    const marker=await new Promise((resolve,reject)=>{

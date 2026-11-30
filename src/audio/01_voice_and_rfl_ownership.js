@@ -285,10 +285,9 @@ self.onmessage=async event=>{
   self.postMessage({ok:true,tasks},tasks.flatMap(t=>t.channels.map(c=>c.buffer)));
  }catch(error){self.postMessage({ok:false,error:String(error?.message||error)})}
 };`;
- const objectUrl=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
- let worker=null;
+ const spawned=globalThis.__XenWorker.spawn(workerCode);
+ const worker=spawned.worker;
  try{
-  worker=new Worker(objectUrl);
   return await new Promise((resolve,reject)=>{
    let done=false;const complete=(error,result)=>{if(done)return;done=true;signal?.removeEventListener?.('abort',onAbort);
     if(error)reject(error);else resolve(result)};
@@ -302,7 +301,7 @@ self.onmessage=async event=>{
    const copies=tasks.map(t=>({lane:t.lane,banks:t.banks,channels:t.channels.map(c=>new Float32Array(c))}));
    worker.postMessage({tasks:copies},copies.flatMap(t=>t.channels.map(c=>c.buffer)));
   });
- }finally{try{worker?.terminate()}catch{}URL.revokeObjectURL(objectUrl)}
+ }finally{spawned.dispose()}
 }
 let __f52StaticDrumEQTail=Promise.resolve();
 async function __f52FinishStaticDrumEQ(buffer,tasks,signal){
@@ -554,6 +553,21 @@ function __xenMaterialLaneChain(ctx,{source,pitchNode=null,gain,panValue=0,onPan
  route(eq.output);
  return {pan,eq,output:eq.output};
 }
+function __xenBoundAudioBufferCache(cache,key,buffer,maxCount=16,maxBytes=128*1024*1024){
+ if(!cache||!buffer)return buffer;
+ cache.delete(key);
+ cache.set(key,buffer);
+ let bytes=0;
+ for(const b of cache.values())bytes+=(b?.length??0)*(b?.numberOfChannels??1)*4;
+ if(cache.size<=maxCount&&bytes<=maxBytes)return buffer;
+ for(const [oldKey,oldBuf] of cache){
+  if(oldKey===key)continue;
+  if(cache.size<=maxCount&&bytes<=maxBytes)break;
+  cache.delete(oldKey);
+  bytes-=(oldBuf?.length??0)*(oldBuf?.numberOfChannels??1)*4;
+ }
+ return buffer;
+}
 function Kfe(e){const{entries:t,currentId:n,currentActive:r,pendingRegisteredId:a}=e;if(e.preserveCurrentId&&!a)return{patch:null,clearPendingRegisteredId:!1};if(!t.length)return n?{patch:{materialLoopId:"",materialLoopActive:!1},clearPendingRegisteredId:!0}:{patch:null,clearPendingRegisteredId:!0};if(n&&t.some(i=>i.id===n))return{patch:null,clearPendingRegisteredId:!1};const o=a?t.find(i=>i.id===a)?.id??"":"";return{patch:{materialLoopId:o||t[0].id,materialLoopActive:r||!!o},clearPendingRegisteredId:!!o}}async function $fe(e){const{ctx:t,entry:original,quantizeBpm:r,timeMode:a,volume:o,syncToBeat:i,refs:published}=e,
  l=published.tokenRef.current;let s=published;
  // Defer this voice until the Session-specific edited PCM is ready.
@@ -564,7 +578,8 @@ function Kfe(e){const{entries:t,currentId:n,currentActive:r,pendingRegisteredId:
  // Prepared PCM is copied to the live AudioContext on the control thread.
  // The durable/original decoded-buffer cache is never replaced by an edit.
  let c=edit?__XenRackLiveBarEdits.bufferFor(t,edit):s.cacheRef.current.get(n.id);
- if(!c)try{const g=await __materialAudioBlob(n,"material-decode").arrayBuffer();if(s.tokenRef.current!==l||t.state==="closed")return false;c=await t.decodeAudioData(g);if(s.tokenRef.current!==l||t.state==="closed")return false;s.cacheRef.current.set(n.id,c),Hfe(n,c)}catch(g){if(s.tokenRef.current!==l||t.state==="closed")return false;throw Ufe(n,g instanceof Error?g.message:"decode-or-cache-failed"),g}if(s.tokenRef.current!==l)return!1;
+ if(c&&!edit){s.cacheRef.current.delete(n.id);s.cacheRef.current.set(n.id,c);}
+ if(!c)try{const g=await __materialAudioBlob(n,"material-decode").arrayBuffer();if(s.tokenRef.current!==l||t.state==="closed")return false;c=await t.decodeAudioData(g);if(s.tokenRef.current!==l||t.state==="closed")return false;__xenBoundAudioBufferCache(s.cacheRef.current,n.id,c),Hfe(n,c)}catch(g){if(s.tokenRef.current!==l||t.state==="closed")return false;throw Ufe(n,g instanceof Error?g.message:"decode-or-cache-failed"),g}if(s.tokenRef.current!==l)return!1;
 // PITCH-HQ-01: a resting pitch plays its pre-rendered loop variant; the lane
 // shifter then only covers the difference (zero at rest = exact bypass).
 const pitchVariant=__XenMaterialPitchVariants.resolve(t,c,n,n.id,__XenMaterialVoiceMix.get(n.id).pitch);
@@ -661,7 +676,7 @@ if(phasePlayer){
 // Passive L9-DIAG1 playback witness: report effective playback plan for the
 // recorded Session Take (NOT proof that the user heard the same melody).
 if(n.sessionTake){
- __XenLoopRecWitness.recordPlayback({ctx:t,source:localOutput,id:n.id,entryId:n.id,
+ globalThis.__XenLoopRecWitness?.recordPlayback?.({ctx:t,source:localOutput,id:n.id,entryId:n.id,
   recordedBpm:n.bpm??n.timing?.bpm??null,bpm:r,materialTimeMode:a,
   playbackRate:d.playbackRate,startAtSec:d.startAtSec,offsetSec:offset,
   attackPhaseSec:attackPhase,phaseEngine:phasePlayer?'worklet':'native',

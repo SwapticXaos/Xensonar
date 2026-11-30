@@ -586,9 +586,13 @@ const __XenMaterialPhase=(()=>{
  async function ensure(ctx){
   if(failed.has(ctx)||!ctx?.audioWorklet||typeof AudioWorkletNode!=='function')return false;
   let task=contexts.get(ctx);if(task)return task;
-  task=(async()=>{for(const scheme of (typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'])){
-   let url;try{url=scheme==='data'?'data:application/javascript;charset=utf-8,'+encodeURIComponent(code):URL.createObjectURL(new Blob([code],{type:'application/javascript'}));await ctx.audioWorklet.addModule(url);diagnostics.state='ready';return true;}catch(error){diagnostics.reason=String(error?.message??error);}finally{if(scheme==='blob'&&url)URL.revokeObjectURL(url);}
-  }diagnostics.state='unavailable';return false;})();contexts.set(ctx,task);if(!await task)contexts.delete(ctx);return task;
+  task=(async()=>{
+   try{
+    if(typeof __xenAddWorkletModule==='function')await __xenAddWorkletModule(ctx,code);
+    else await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
+    diagnostics.state='ready';return true;
+   }catch(error){diagnostics.reason=String(error?.message??error);diagnostics.state='unavailable';return false;}
+  })();contexts.set(ctx,task);if(!await task)contexts.delete(ctx);return task;
  }
  /* XPERF-12A: prioritize real browser task yield over clamped nested timers.
   * Do not use a microtask: it would starve input and transport scheduling.
@@ -889,7 +893,7 @@ const __XenOneShotAudio=(()=>{
      const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
      if(!Offline)throw Error('Independent offline decoder unavailable.');
      const decoder=new Offline(2,128,44100);
-     return await decoder.decodeAudioData((await blob.arrayBuffer()).slice(0));
+     return await decoder.decodeAudioData(await blob.arrayBuffer());
    })().then(buffer=>{
      entry.status='ready';entry.value=buffer;
      if(epoch===sourceEpoch&&decodedSources.get(key)===entry)

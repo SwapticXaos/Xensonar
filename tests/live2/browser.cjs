@@ -8,7 +8,7 @@ const exe=process.env.XEN_CHROMIUM||'/workspace/scratch/49e69153c1ba/browser-run
  try{
  const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto('file://'+path.join(__dirname,'host.html'));
- await page.addScriptTag({content:read('src/quickrack/equalizer/eq-worklet.js')+'\n'+read('src/quickrack/equalizer/eq-core.js')+'\n'+read('src/audio/03_pcm_master_recorder.js')+'\nwindow.api={eq:__XenEQ,live:__XenEqLive,pcm:__xenCreateMasterPCMRecorder,wav:__xenRecorderFloatWav};'});
+ await page.addScriptTag({content:read('src/audio/00_dsp_primitives.js')+'\n'+read('src/quickrack/equalizer/eq-worklet.js')+'\n'+read('src/quickrack/equalizer/eq-core.js')+'\n'+read('src/audio/03_pcm_master_recorder.js')+'\nwindow.api={eq:__XenEQ,live:__XenEqLive,pcm:__xenCreateMasterPCMRecorder,wav:__xenRecorderFloatWav};'});
  const result=await page.evaluate(async()=>{
   const {eq,live,pcm,wav}=api,wait=ms=>new Promise(r=>setTimeout(r,ms)),out={};
   const rng=()=>{let x=7;return()=>{x=(Math.imul(x,1664525)+1013904223)|0;return (x>>>0)/4294967296-.5}};

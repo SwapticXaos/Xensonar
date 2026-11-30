@@ -18,20 +18,29 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException('Abgebrochen','AbortError'));return}
-  let worker=null,url=null,timer=null,settled=false;
+  let worker=null,url=null,disposeWorker=null,timer=null,settled=false;
   const done=(error,result)=>{
    if(settled)return;
    settled=true;
    if(timer!=null)clearTimeout(timer);
    signal?.removeEventListener('abort',abort);
-   try{worker?.terminate()}catch{}
-   if(url)try{URL.revokeObjectURL(url)}catch{}
+   if(disposeWorker)disposeWorker();
+   else{
+    try{worker?.terminate()}catch{}
+    if(url)try{URL.revokeObjectURL(url)}catch{}
+   }
    error?reject(error):resolve(result);
   };
   const abort=()=>done(new DOMException('Abgebrochen','AbortError'));
   try{
-   url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-   worker=name?new Worker(url,{name}):new Worker(url);
+   const fullCode=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+code;
+   if(typeof globalThis.__XenWorker?.spawn==='function'){
+    const spawned=globalThis.__XenWorker.spawn(fullCode,name?{name}:undefined);
+    worker=spawned.worker;url=spawned.url;disposeWorker=spawned.dispose;
+   }else{
+    url=URL.createObjectURL(new Blob([fullCode],{type:'text/javascript'}));
+    worker=name?new Worker(url,{name}):new Worker(url);
+   }
    worker.onmessage=({data})=>{
     if(!data)return;
     if(data.error)done(Error(data.error));

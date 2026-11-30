@@ -564,10 +564,7 @@
     const header=floating?56:44;
     if(dataBytes+header-8>0xffffffff)fail('WAV exceeds the RIFF 4 GiB limit.');
     const buffer=new ArrayBuffer(header+dataBytes+(dataBytes&1)),v=new DataView(buffer);/* a RIFF chunk is word aligned: odd 24-bit data gets one pad byte */
-    const str=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};
-    str(0,'RIFF');v.setUint32(4,buffer.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,floating?3:1,true);v.setUint16(22,count,true);v.setUint32(24,doc.sampleRate,true);v.setUint32(28,doc.sampleRate*count*bytes,true);v.setUint16(32,count*bytes,true);v.setUint16(34,bytes*8,true);
-    if(floating){str(36,'fact');v.setUint32(40,4,true);v.setUint32(44,n,true);}
-    const dataAt=floating?48:36;str(dataAt,'data');v.setUint32(dataAt+4,dataBytes,true);
+    globalThis.__XenWav.writeHeader(v,{sampleRate:doc.sampleRate,channels:count,dataBytes,format:floating?3:1,bitsPerSample:bytes*8,factFrames:floating?n:null,riffSize:buffer.byteLength-8});
     let at=header,seed=Math.round(finite(options.seed,0x13579bdf))>>>0;
     const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;};
     for(let i=r.start;i<r.end;i++)for(const c of doc.channels) {

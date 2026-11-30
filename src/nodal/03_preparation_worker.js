@@ -32,9 +32,14 @@ function createNodalPreparationCoordinator({modelFactory,kernelFactory}){
   function start(){
     if(worker)return worker;
     if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL?.createObjectURL!=='function')throw new Error('Nodal preparation Worker unavailable');
-    const body='('+nodalPrepareWorkerEntry.toString()+')('+modelFactory.toString()+','+kernelFactory.toString()+');';
-    const url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}));
-    try{worker=new Worker(url,{name:'xensonar-nodal-prepare'});}finally{URL.revokeObjectURL(url);}
+    if(typeof globalThis.__XenWorker?.spawnNodalKernel==='function'){
+      const spawned=globalThis.__XenWorker.spawnNodalKernel(nodalPrepareWorkerEntry,[modelFactory,kernelFactory],{name:'xensonar-nodal-prepare'});
+      worker=spawned.worker;spawned.revoke();
+    }else{
+      const body='('+nodalPrepareWorkerEntry.toString()+')('+modelFactory.toString()+','+kernelFactory.toString()+');';
+      const url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}));
+      try{worker=new Worker(url,{name:'xensonar-nodal-prepare'});}finally{URL.revokeObjectURL(url);}
+    }
     worker.onmessage=({data})=>{
       const job=jobs.get(data.id);if(!job)return;
       jobs.delete(data.id);clearTimeout(job.timer);

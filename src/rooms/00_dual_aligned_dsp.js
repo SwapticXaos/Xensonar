@@ -14,16 +14,8 @@ function __f35636DualDSPFactoryAligned(){
   const version='dual-donor-aligned-body-f3.57.1',TAU=Math.PI*2,SR=48000,N=2048,HOP=256,BINS=N/2+1;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>x-TAU*Math.round(x/TAU),lerp=(a,b,t)=>a+(b-a)*t;
   const freq=(y,sr)=>35*Math.pow(sr*.46/35,1-y);
-  const plans=new Map(),hanns=new Map();
-  function plan(n){let p=plans.get(n);if(p)return p;const bits=Math.round(Math.log2(n)),rev=new Uint32Array(n),cos=new Float64Array(n/2),sin=new Float64Array(n/2);
-    for(let i=0;i<n;i++){let r=0,x=i;for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1;}rev[i]=r;}
-    for(let i=0;i<n/2;i++){cos[i]=Math.cos(TAU*i/n);sin[i]=Math.sin(TAU*i/n);}p={rev,cos,sin};plans.set(n,p);return p;}
-  function fft(re,im,inverse=false){const n=re.length,{rev,cos,sin}=plan(n);
-    for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
-    for(let size=2;size<=n;size<<=1){const half=size>>1,step=n/size;
-      for(let s=0;s<n;s+=size)for(let j=0,t=0;j<half;j++,t+=step){const wr=cos[t],wi=inverse?sin[t]:-sin[t],a=s+j,b=a+half,tr=re[b]*wr-im[b]*wi,ti=re[b]*wi+im[b]*wr;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;}}
-    if(inverse){const k=1/n;for(let i=0;i<n;i++){re[i]*=k;im[i]*=k;}}}
-  function hann(n){let w=hanns.get(n);if(!w){w=Float64Array.from({length:n},(_,j)=>.5-.5*Math.cos(TAU*(j+.5)/n));hanns.set(n,w);}return w;}
+  const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
+  const hann=n=>globalThis.__XenFFT.hann(n,true);
   /* ---------- validation (same contract and messages as variants 1/2, plus morph settings) ---------- */
   function validate(plan,sources,settings={}){
     if(plan?.schema!=='xensonar-dual-donor-ui-v2')throw Error('Unsupported Dual Donor blueprint.');

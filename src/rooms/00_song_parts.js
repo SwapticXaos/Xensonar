@@ -64,8 +64,7 @@ function __xenSongPartsFactory(meter){
   return {St,phase:v.phase,level:lv.level,S:lv.S,groups:lv.groups,scores:ms.scores};
  }
  /* spectrum per frame: radix-2 FFT, 8 log bands, 12-bin chroma, level */
- function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
-  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a),h=len>>1;for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const xr=re[i+k+h]*cr-im[i+k+h]*ci,xi=re[i+k+h]*ci+im[i+k+h]*cr;re[i+k+h]=re[i+k]-xr;im[i+k+h]=im[i+k]-xi;re[i+k]+=xr;im[i+k]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+ function fft(re,im){return globalThis.__XenFFT.fft(re,im,false);}
  /* timbre = 13 MFCC from 24 mel bands (60–5000 Hz), harmony = 12-bin chroma (110–2000 Hz, 2048-point FFT), plus onset density */
  const NMEL=24,NMFCC=13,DIM=NMFCC+12+1;
  function frames(x,sr,D){

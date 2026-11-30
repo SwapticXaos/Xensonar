@@ -580,7 +580,10 @@ function createMyzelGDSP(sampleRate) {
       queued:webQueued}};}
   return {controls,process,snapshot};
 }
-const __MyzelGSource = `const createMyzelGDSP=${createMyzelGDSP.toString()};
+let __myzelGSourceCache=null;
+function __getMyzelGSource(){
+  if(__myzelGSourceCache)return __myzelGSourceCache;
+  return __myzelGSourceCache=`const createMyzelGDSP=${createMyzelGDSP.toString()};
 class XensonarMyzelGProcessor extends AudioWorkletProcessor {
   constructor(){super();this.running=true;this.audibleConfirmed=false;this.dsp=createMyzelGDSP(sampleRate);this.port.onmessage=e=>{
     if(e.data?.type==='dispose'){this.running=false;return;}
@@ -604,10 +607,11 @@ class XensonarMyzelGProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('xensonar-myzel-g',XensonarMyzelGProcessor);`;
+}
 const __myzelGLoaderCache=new WeakMap();
 async function myzelGPrepareWorklet(engine){
   const ctx=engine.ctx;let ready=__myzelGLoaderCache.get(ctx);
-  if(!ready){ready=jF(ctx,__MyzelGSource,'Myzel G2 spatial organ synth');__myzelGLoaderCache.set(ctx,ready);
+  if(!ready){ready=jF(ctx,__getMyzelGSource(),'Myzel G2 spatial organ synth');__myzelGLoaderCache.set(ctx,ready);
     ready.catch(()=>{if(__myzelGLoaderCache.get(ctx)===ready)__myzelGLoaderCache.delete(ctx);});}
   await ready;if(engine.disposed||ctx.state==='closed')return false;
   const node=new AudioWorkletNode(ctx,'xensonar-myzel-g',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});

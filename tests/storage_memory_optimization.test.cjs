@@ -557,8 +557,10 @@ test('Experiment State persistence compacts PCM and prunes orphan assets while p
   assert.equal(exp.audioAssetFingerprint(a1), exp.audioAssetFingerprint(stripped1));
   assert.equal(exp.audioAssetFingerprint(a2), exp.audioAssetFingerprint(stripped2));
 
-  // Stub workbench/combination globals used by saveNow()
-  ctx.__F341Workbench = { export: () => ({}), exportSession: () => ({}), exportPresets: () => ([]), restore: () => {}, restoreSession: () => {}, restorePresets: () => {} };
+  // Stub workbench/combination globals used by saveNow()/restore()
+  ctx.__f333RestoreBarrier = 0;
+  ctx.__f333Epoch = 0;
+  ctx.__F341Workbench = { export: () => ({}), exportSession: () => ({}), exportPresets: () => ([]), restore: () => {}, restoreSession: () => {}, restorePresets: () => {}, withSnapshotRestore: fn => fn() };
   ctx.__F351Combination = { export: () => ({}), restore: () => {} };
 
   // In-memory storage adapter matching browserStorage contract
@@ -904,18 +906,18 @@ test('Package Station: isPureJson/encode/decode, selectionPlan DB handle reuse, 
     ['m2', { id: 'm2', name: 'M2', blob: new Blob(['def']), createdAt: 2 }],
   ]);
 
-  // Seed stale spools & stale FLAC temp chunks
-  idb._seed('xensonar-package-station-v4', 'chunks', null, [
-    ['export:stale-1:0', new Uint8Array([1, 2, 3])],
-    ['incoming:stale-2:0', new Uint8Array([4, 5, 6])],
-    ['rollback:stale-3:0', new Uint8Array([7, 8, 9])],
+  // Seed stale spools & stale FLAC temp chunks using actual production TRANSPORT schema
+  idb._seed('xensonar-package-station-v4-transport', 'chunks', ['name', 'n'], [
+    [['export', 0], { name: 'export', n: 0, blob: new Blob([new Uint8Array([1, 2, 3])]) }],
+    [['incoming', 0], { name: 'incoming', n: 0, blob: new Blob([new Uint8Array([4, 5, 6])]) }],
+    [['rollback', 0], { name: 'rollback', n: 0, blob: new Blob([new Uint8Array([7, 8, 9])]) }],
   ]);
-  idb._seed('xensonar-package-station-v4', 'meta', 'id', [
-    ['runtime', { id: 'runtime', value: { main: { keep: true } } }],
-    ['preserved-runtime', { id: 'preserved-runtime', value: { old: true } }],
-    ['export:stale-1', { id: 'export:stale-1', bytes: 3 }],
-    ['incoming:stale-2', { id: 'incoming:stale-2', bytes: 3 }],
-    ['rollback:stale-3', { id: 'rollback:stale-3', bytes: 3 }],
+  idb._seed('xensonar-package-station-v4-transport', 'files', 'name', [
+    ['runtime', { name: 'runtime', value: { main: { keep: true } } }],
+    ['preserved-runtime', { name: 'preserved-runtime', value: { old: true } }],
+    ['export', { name: 'export', size: 3 }],
+    ['incoming', { name: 'incoming', size: 3 }],
+    ['rollback', { name: 'rollback', size: 3 }],
   ]);
   idb._seed('xensonar-mru01-flac-temp-v1', 'chunks', null, [
     ['job1:0', new Uint8Array([9, 9, 9])],
@@ -968,32 +970,58 @@ test('Package Station: isPureJson/encode/decode, selectionPlan DB handle reuse, 
   assert.ok(decSpecial.arr instanceof Float32Array);
   assert.equal(decSpecial.arr[1], -0.5);
 
-  const withToJson = { custom: { value: 7, toJSON() { return { serialized: 7 }; } } };
-  const decToJson = await roundTrip(withToJson);
-  assert.deepEqual(JSON.parse(JSON.stringify(decToJson.custom)), { value: 7 }, 'Objects with toJSON must take graph path, not silent JSON.stringify');
+  const withProtoToJson = { custom: Object.assign(Object.create({ toJSON() { return { serialized: 7 }; } }), { value: 7 }) };
+  const decToJson = await roundTrip(withProtoToJson);
+  assert.deepEqual(JSON.parse(JSON.stringify(decToJson.custom)), { value: 7 }, 'Objects with prototype toJSON must take graph path, not silent JSON.stringify');
+  await assert.rejects(
+    () => roundTrip({ bad: { fn() {} } }),
+    /Nicht speicherbarer Wert/,
+    'Own function properties must still be rejected by binary archive encoder'
+  );
 
   // 2. selectionPlan() reuses DB handles instead of reopening per record
   idb._resetOpenCalls();
-  const sel = vm.runInContext('__XenPackageSelection41.only("figureProjects")', ctx);
+  const sel = vm.runInContext('({...__XenPackageSelection41.none(), figureProjects: true})', ctx);
   const plan = await T.selectionPlan(sel, null);
   assert.equal(plan.rows.length, 4);
   assert.equal(idb._openCalls.get('xensonar-spectral-forge-projects'), 1, 'selectionPlan must open each DB at most once');
 
-  // 3. cleanupStaleSpools() skips completely when an active JOURNAL exists
-  idb._seed('xensonar-package-station-v4', 'meta', 'id', [
-    ['journal', { id: 'journal', stage: 'applying' }],
-  ]);
+  // 3. cleanupStaleSpools() skips completely when an active JOURNAL exists in localStorage
+  ls.setItem(T.JOURNAL, JSON.stringify({ phase: 'applying' }));
   const skipped = await T.cleanupStaleSpools();
   assert.equal(skipped.skipped, true, 'Must never clean spools while recovery JOURNAL is active');
-  assert.equal(idb._dumpStore('xensonar-package-station-v4', 'chunks').length, 3);
+  assert.equal(idb._dumpStore(T.TRANSPORT, 'chunks').length, 3);
   assert.equal(idb._dumpStore('xensonar-mru01-flac-temp-v1', 'chunks').length, 2);
 
   // Remove JOURNAL -> cleanupStaleSpools() reclaims stale spools & FLAC temp while preserving runtime
-  idb._dbs.get('xensonar-package-station-v4').stores.get('meta').data.delete(JSON.stringify('journal'));
+  ls.removeItem(T.JOURNAL);
   const cleaned = await T.cleanupStaleSpools();
   assert.equal(cleaned.skipped, false);
-  assert.equal(idb._dumpStore('xensonar-package-station-v4', 'chunks').length, 0, 'All stale spool chunks cleared');
-  const metaKeys = idb._dumpStore('xensonar-package-station-v4', 'meta').map(([k]) => k);
-  assert.deepEqual(metaKeys, ['runtime'], 'Only live runtime handoff record may remain in station meta');
+  assert.equal(idb._dumpStore(T.TRANSPORT, 'chunks').length, 0, 'All stale spool chunks cleared');
+  const fileKeys = idb._dumpStore(T.TRANSPORT, 'files').map(([k]) => k);
+  assert.deepEqual(fileKeys, ['runtime'], 'Only live runtime handoff record may remain in station files');
   assert.equal(idb._dumpStore('xensonar-mru01-flac-temp-v1', 'chunks').length, 0, 'Stale FLAC temp chunks cleared');
+});
+
+test('__xenBoundAudioBufferCache enforces LRU count and byte budgets without evicting the active key', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/audio/01_voice_and_rfl_ownership.js'), 'utf8');
+  const start = src.indexOf('function __xenBoundAudioBufferCache(');
+  const end = src.indexOf('function Kfe(', start);
+  assert.ok(start >= 0 && end > start);
+  const bound = new Function(src.slice(start, end) + '\nreturn __xenBoundAudioBufferCache;')();
+  const cache = new Map();
+  const buf = (frames, ch = 2) => ({ length: frames, numberOfChannels: ch });
+  // 1) Count cap = 3
+  bound(cache, 'a', buf(100), 3, 1024 * 1024);
+  bound(cache, 'b', buf(100), 3, 1024 * 1024);
+  bound(cache, 'c', buf(100), 3, 1024 * 1024);
+  bound(cache, 'a', buf(100), 3, 1024 * 1024); // refresh 'a'
+  bound(cache, 'd', buf(100), 3, 1024 * 1024); // evicts 'b'
+  assert.deepEqual([...cache.keys()], ['c', 'a', 'd']);
+  // 2) Byte cap = 1600 bytes (each stereo 100-frame buffer = 800 bytes -> max 2 fit)
+  bound(cache, 'e', buf(100), 10, 1600);
+  assert.deepEqual([...cache.keys()], ['d', 'e']);
+  // 3) Oversized active buffer is still retained while evicting older entries
+  bound(cache, 'huge', buf(500), 10, 1600);
+  assert.deepEqual([...cache.keys()], ['huge']);
 });

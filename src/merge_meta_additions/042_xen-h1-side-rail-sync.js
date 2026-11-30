@@ -12,9 +12,14 @@
     observer=new ResizeObserver(queue);observer.observe(strip);
    }
   }
-  const bottom=strip.getBoundingClientRect().bottom+window.scrollY;
-  const px=Math.ceil(Math.max(120,bottom+8));
+  const rect=strip.getBoundingClientRect();
+  const px=Math.ceil(Math.max(120,rect.bottom+window.scrollY+8));
   document.documentElement.style.setProperty('--xen-h1-side-rail-top',px+'px');
+  const main=document.querySelector('main.flex-1');
+  if(main){
+   const rel=Math.round(rect.bottom-main.getBoundingClientRect().top+8);
+   document.documentElement.style.setProperty('--xen-h3-relrail-top',rel+'px');
+  }
  };
  const queue=()=>{if(!frame)frame=requestAnimationFrame(refresh)};
  const init=()=>{

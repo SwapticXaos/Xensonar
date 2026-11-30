@@ -217,11 +217,9 @@ const __XenEqLive=(()=>{
   if(!ctx.audioWorklet?.addModule||typeof AudioWorkletNode!=='function')return Promise.reject(Error('EQ worklet unavailable'));
   if(contexts.has(ctx))return contexts.get(ctx);
   const job=(async()=>{
-   const code='('+__xenEqLiveModule.toString()+')();';let error;
-   for(const mode of ['blob','data']){let url;
-    try{url=mode==='blob'?URL.createObjectURL(new Blob([code],{type:'application/javascript'})):'data:application/javascript;charset=utf-8,'+encodeURIComponent(code);await ctx.audioWorklet.addModule(url);return}
-    catch(e){error=e}finally{if(mode==='blob'&&url)URL.revokeObjectURL(url)}
-   }throw error;
+   const code='('+__xenEqLiveModule.toString()+')();';
+   if(typeof __xenAddWorkletModule==='function'){await __xenAddWorkletModule(ctx,code);return}
+   await ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(code));
   })();
   contexts.set(ctx,job);
   // A rejected registration is not a permanent browser capability verdict.

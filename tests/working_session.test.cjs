@@ -85,7 +85,7 @@ function fixture(initialData, items = [
     setWaveSoundPreset:v=>{wavePreset=v},setWaveSoundEnabled:v=>{waveEnabled=v},setWaveSoundVolume:v=>{waveVolume=v}};
   const attach=(value=owner)=>context.__bridge.attach(value);
   if(!deferAttach)attach();
-  vm.runInContext(read('post-oct/gaps/010-main-bundle__02_after_03_quick_menu__after_eq-core__after_eq-ui.js'),context); // room-settings pack/unpack
+  vm.runInContext(read('storage/08_room_snapshot_packing.js'),context); // room-settings pack/unpack
   vm.runInContext(read('sessions/v2-session-store.js')+'\nglobalThis.__store=__createXenMetaSessionStore(storage,__XenQuick);',context);
   context.__XenMetaSessions=context.__store;
   return {context,s:context.__store,quick,storage,mixes,applied,roomUpdates,disk,items,panValues,attackValues,selectedByKind,attach,
