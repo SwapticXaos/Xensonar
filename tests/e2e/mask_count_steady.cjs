@@ -8,7 +8,7 @@ const {chromium}=require('playwright');const path=require('node:path'),fs=requir
 const {meterMusic,SR}=require('../helpers/meter_synth.cjs'),{wav}=require('../helpers/analysis_synth.cjs');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'xen-steady-'));
 const file=path.join(dir,'m.wav');fs.writeFileSync(file,wav(meterMusic({bpm:120,S:4,dur:30}),SR));
-const modes=(process.argv[3]||'segment,beat,bar').split(',');const VERBOSE=!!process.env.VERBOSE;
+const modes=(process.argv[3]||'count,beat,bar').split(',');const VERBOSE=!!process.env.VERBOSE;
 (async()=>{
  const b=await chromium.launch();const p=await(await b.newContext({viewport:{width:1440,height:1100}})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
@@ -32,7 +32,7 @@ const modes=(process.argv[3]||'segment,beat,bar').split(',');const VERBOSE=!!pro
  /* one sample per animation frame: what the user sees in that frame (mask of the Wave Editor document, Taktometer fields) */
  const frames=n=>p.evaluate(n=>new Promise(res=>{const out=[];const ed=(()=>{const c=[...document.querySelectorAll('canvas')].find(c=>c.offsetParent&&globalThis.__XenWaveUIW01.getEditor(c));return globalThis.__XenWaveUIW01.getEditor(c)})();
   const val=l=>{const i=[...document.querySelectorAll('input')].find(i=>i.offsetParent&&i.getAttribute('aria-label')===l);return i?i.value:null};
-  const tick=()=>{const d=ed.doc;out.push({s:d.selection.start/d.sampleRate,e:d.selection.end/d.sampleRate,bars:val('Number of Bars'),seg:val('Number of Segments')});if(out.length>=n)res(out);else requestAnimationFrame(tick)};requestAnimationFrame(tick)}),n);
+  const tick=()=>{const d=ed.doc;out.push({s:d.selection.start/d.sampleRate,e:d.selection.end/d.sampleRate,bars:val('Number of Bars'),seg:val('Counts per Bar')});if(out.length>=n)res(out);else requestAnimationFrame(tick)};requestAnimationFrame(tick)}),n);
  const num=t=>{const m=/^(\d+(?:\.\d+)?)(?:\/(\d+))?$/.exec(String(t||'').trim());return m?Number(m[1])/(m[2]?Number(m[2]):1):NaN};
  let fail=0;
  for(const mode of modes){
@@ -40,7 +40,7 @@ const modes=(process.argv[3]||'segment,beat,bar').split(',');const VERBOSE=!!pro
   for(const open of [false,true]){
    for(const gesture of ['right edge','left edge','move']){
     if(gesture==='move'&&!open)continue;/* the import view has no move gesture in the lower mask */
-    await setOpen(open);await setSel(2,10);await setField('Number of Segments',16);await setField('Number of Bars',4);await center();
+    await setOpen(open);await setSel(2,10);await setField('Counts per Bar',16);await setField('Number of Bars',4);await center();
     const px=sec=>st.x+(sec*st.sr-st.v0)/(st.v1-st.v0)*st.w,y=gesture==='move'?st.y+st.h*(st.mv?.top||0)+2:st.y+st.h*.5;
     const [from,to]=gesture==='right edge'?[10,7.3]:gesture==='left edge'?[2,4.7]:[6,8.7];
     await p.mouse.move(px(from),y);await p.evaluate(()=>{globalThis.__takt.length=0});await p.mouse.down();const samples=[];

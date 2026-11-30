@@ -22,9 +22,10 @@ const META={bars:4,guideSegments:16,beatsPerBar:16,bpm:60*64/8};
 const resizeEnd=(o,to,meta=META,total=30)=>{const drag={mode:'resize-end',anchorTime:10,startSec:2,durationSec:8,originalMask:{startSec:2,durationSec:8},state:{}};const patches=[];
  const r=o.__xenSnapMaskGesture(o.$_(to,drag,total,.05),drag,{source:null,total,exportMeta:meta,onMetaPatch:p=>patches.push(p)});return {r,patches,drag}};
 
-test('BEAT-01: Beat is a real beat (4 per bar at 16 segments), not a segment',()=>{
+test('BEAT-01: Beat is a real beat (4 per bar at 16 counts), not a count',()=>{
  const o=build('beat');let {r}=resizeEnd(o,8.3);assert.ok(near(r.durationSec,6.5),'beat = 0.5 s: '+r.durationSec);
- o.setMode('segment');({r}=resizeEnd(o,8.3));assert.ok(near(r.durationSec,6.25),'segment = 0.125 s: '+r.durationSec);
+ o.setMode('count');({r}=resizeEnd(o,8.3));assert.ok(near(r.durationSec,6.25),'count = 0.125 s: '+r.durationSec);
+ o.setMode('segment');({r}=resizeEnd(o,8.3));assert.ok(near(r.durationSec,6.25),'legacy segment alias = 0.125 s: '+r.durationSec);
  o.setMode('bar');({r}=resizeEnd(o,8.3));assert.ok(near(r.durationSec,6),'bar = 2 s: '+r.durationSec);
  o.setMode('off');({r}=resizeEnd(o,8.3));assert.ok(near(r.durationSec,6.3),'off = free: '+r.durationSec);
  assert.equal(o.__xenBeatsPerBar({guideSegments:12,beatsPerBar:12}),4);assert.equal(o.__xenBeatsPerBar({guideSegments:6,beatsPerBar:6}),3);
@@ -32,7 +33,7 @@ test('BEAT-01: Beat is a real beat (4 per bar at 16 segments), not a segment',()
  assert.equal(o.__xenBeatsPerBar({guideSegments:12,beatsPerBar:3}),3);
 });
 test('COUNT-STEADY-01: while the edge is dragged, length and count always belong together (tempo and bar length stay)',()=>{
- for(const mode of ['segment','beat','bar']){const o=build(mode);
+ for(const mode of ['count','segment','beat','bar']){const o=build(mode);
   for(let to=11.9;to>4.4;to-=.037){const {r,patches}=resizeEnd(o,to);const p=patches[patches.length-1];if(!p)continue;
    assert.ok(near(r.durationSec/p.bars,2,1e-9),mode+' bar length '+(r.durationSec/p.bars));assert.ok(near(p.bpm,META.bpm,1e-6),mode+' tempo '+p.bpm)}}
 });

@@ -1,0 +1,297 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+function loadMaskSnap() {
+  const { __XenMaskSnap } = require(path.join(root, 'src/audio/00_mask_snap.js'));
+  return __XenMaskSnap;
+}
+
+test('__XenMaskSnap: Bar / Beat / Count / Off normalization and shared storage sync', () => {
+  const snap = loadMaskSnap();
+  assert.equal(snap.normalizeSnapMode('bar'), 'bar');
+  assert.equal(snap.normalizeSnapMode('beat'), 'beat');
+  assert.equal(snap.normalizeSnapMode('count'), 'count');
+  assert.equal(snap.normalizeSnapMode('counts'), 'count');
+  assert.equal(snap.normalizeSnapMode('segment'), 'count', 'legacy segment preference normalizes to count');
+  assert.equal(snap.normalizeSnapMode('off'), 'off');
+  assert.equal(snap.normalizeSnapMode('unknown'), 'bar');
+
+  const storeMap = new Map();
+  const storage = {
+    getItem: k => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => storeMap.set(k, String(v))
+  };
+  const seen = [];
+  const unsub = snap.subscribeSnapMode(m => seen.push(m));
+  assert.equal(snap.setSnapMode('segment', storage), 'count');
+  assert.equal(storeMap.get(snap.SNAP_KEY), 'count');
+  assert.equal(snap.getSnapMode(storage), 'count');
+  assert.deepEqual(seen, ['count']);
+
+  // Direct external localStorage write is reflected immediately (live storage read)
+  storeMap.set(snap.SNAP_KEY, 'beat');
+  assert.equal(snap.getSnapMode(storage), 'beat');
+  unsub();
+});
+
+test('__XenMaskSnap: musicalUnits, Bar / Beat / Count / Off snapping, GRAB-EDGE-01, FILE-EDGE-01, gridLines', () => {
+  const snap = loadMaskSnap();
+  const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+
+  // 120 BPM, 16 counts per bar: beat = 0.5 s, bar = 2.0 s, count = 0.125 s
+  const u = snap.musicalUnits({ bpm: 120, countsPerBar: 16 });
+  assert.ok(near(u.beatSec, 0.5));
+  assert.ok(near(u.barSec, 2.0));
+  assert.ok(near(u.countSec, 0.125));
+
+  const drag = { mode: 'resize-end', anchorTime: 10, startSec: 2, durationSec: 8, originalMask: { startSec: 2, durationSec: 8 } };
+  const raw = snap.rangeFromDrag(8.3, drag, 30.7, 0.05);
+
+  const sBar = snap.snapRangeMusical(raw, drag, { mode: 'bar', bpm: 120, countsPerBar: 16, gridOriginSec: 0, total: 30.7 });
+  assert.ok(near(sBar.startSec, 2) && near(sBar.durationSec, 6), 'bar snap = 6.0 s: ' + JSON.stringify(sBar));
+
+  const sBeat = snap.snapRangeMusical(raw, drag, { mode: 'beat', bpm: 120, countsPerBar: 16, gridOriginSec: 0, total: 30.7 });
+  assert.ok(near(sBeat.startSec, 2) && near(sBeat.durationSec, 6.5), 'beat snap = 6.5 s: ' + JSON.stringify(sBeat));
+
+  const sCount = snap.snapRangeMusical(raw, drag, { mode: 'count', bpm: 120, countsPerBar: 16, gridOriginSec: 0, total: 30.7 });
+  assert.ok(near(sCount.startSec, 2) && near(sCount.durationSec, 6.25), 'count snap = 6.25 s: ' + JSON.stringify(sCount));
+
+  const sLegacy = snap.snapRangeMusical(raw, drag, { mode: 'segment', bpm: 120, countsPerBar: 16, gridOriginSec: 0, total: 30.7 });
+  assert.deepEqual(sLegacy, sCount, 'legacy segment alias matches count snap');
+
+  const sOff = snap.snapRangeMusical(raw, drag, { mode: 'off', bpm: 120, countsPerBar: 16, gridOriginSec: 0, total: 30.7 });
+  assert.ok(near(sOff.durationSec, 6.3), 'off snap = free 6.3 s');
+
+  // FILE-EDGE-01: total end (30.7 s, not on bar line) is still reachable
+  const rawEnd = snap.rangeFromDrag(40, drag, 30.7, 0.05);
+  const sEnd = snap.snapRangeMusical(rawEnd, drag, { mode: 'bar', bpm: 120, countsPerBar: 4, gridOriginSec: 0, total: 30.7 });
+  assert.ok(near(sEnd.startSec + sEnd.durationSec, 30.7), 'file end reachable under bar snap: ' + JSON.stringify(sEnd));
+
+  // GRAB-EDGE-01: nearest edge wins even on narrow masks
+  assert.equal(snap.hitTest(1.01, { startSec: 1.0, durationSec: 0.12 }, 0.01), 'resize-start');
+  assert.equal(snap.hitTest(1.11, { startSec: 1.0, durationSec: 0.12 }, 0.01), 'resize-end');
+  assert.equal(snap.hitTest(4.0, { startSec: 2.0, durationSec: 4.0 }, 0.01), 'move');
+  assert.equal(snap.hitTest(0.5, { startSec: 2.0, durationSec: 4.0 }, 0.01), 'new');
+
+  // gridLines aligns to gridOriginSec
+  const gl = snap.gridLines(0, 4.1, { bpm: 120, countsPerBar: 4, gridOriginSec: 0.1 });
+  assert.deepEqual(gl.bars.map(p => Number(p.t.toFixed(2))), [0.1, 2.1, 4.1]);
+  assert.equal(gl.beats.length, 9);
+});
+
+function loadPcmMasterRecorder() {
+  const code = read('src/audio/03_pcm_master_recorder.js');
+  const worklets = [];
+  const ctx = {
+    ArrayBuffer,
+    Float32Array,
+    Int32Array,
+    Uint8Array,
+    DataView,
+    Blob: class MockBlob { constructor(parts) { this.parts = parts; } },
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
+    console,
+    Math,
+    Promise,
+    WeakMap,
+    setTimeout,
+    clearTimeout,
+    AudioWorkletNode: class MockWorkletNode {
+      constructor() {
+        this.port = {
+          onmessage: null,
+          close() {},
+          postMessage: msg => {
+            if (msg?.kind === 'stop') {
+              setTimeout(() => this.port.onmessage?.({
+                data: { kind: 'done', firstFrame: 0, lastFrame: 0, frameGaps: 0, missingFrames: 0, overlapFrames: 0, timelineEvents: [], timelineOverflow: false }
+              }), 5);
+            }
+          }
+        };
+        worklets.push(this);
+      }
+      connect() {}
+      disconnect() {}
+    }
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+  return { createRecorder: ctx.__xenCreateMasterPCMRecorder, worklets };
+}
+
+function makeMockAudioContext() {
+  return {
+    sampleRate: 48000,
+    currentTime: 0,
+    destination: {},
+    audioWorklet: { addModule: async () => {} },
+    createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }),
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    createBuffer: (ch, len, sr) => {
+      const data = Array.from({ length: ch }, () => new Float32Array(len));
+      return { numberOfChannels: ch, length: len, sampleRate: sr, getChannelData: i => data[i] };
+    }
+  };
+}
+
+function makeInterleavedChunk(startFrame, frames) {
+  const buf = new ArrayBuffer(8192 * 8);
+  const f32 = new Float32Array(buf);
+  for (let i = 0; i < frames; i++) {
+    f32[i * 2] = (startFrame + i) * 0.001;
+    f32[i * 2 + 1] = -(startFrame + i) * 0.001;
+  }
+  return { kind: 'chunk', frames, firstFrame: 0, lastFrame: startFrame + frames, frameGaps: 0, firstGapFrame: null, gaps: [], missingFrames: 0, overlapFrames: 0, data: buf };
+}
+
+test('Master PCM Recorder: spontaneous RAM → Disk auto-spillover preserves bit-exact PCM and frees RAM', async () => {
+  const { createRecorder, worklets } = loadPcmMasterRecorder();
+  const ac = makeMockAudioContext();
+  const sinkFramesL = [];
+  const sinkFramesR = [];
+  let finishedCalled = 0;
+  let discarded = false;
+  let startNotified = 0;
+  let completeNotified = 0;
+
+  const mockSink = {
+    meta: { id: 'spilled-1', sampleRate: 48000, frames: 0, status: 'recording' },
+    getQueuedBytes: () => 0,
+    waitForQueueBelow: async () => { await new Promise(r => setTimeout(r, 2)); },
+    append(pcmArrayBuffer, frames) {
+      const f32 = new Float32Array(pcmArrayBuffer);
+      assert.equal(f32.length, frames * 2);
+      for (let i = 0; i < frames; i++) {
+        sinkFramesL.push(f32[i * 2]);
+        sinkFramesR.push(f32[i * 2 + 1]);
+      }
+      this.meta.frames += frames;
+    },
+    async finish() {
+      finishedCalled++;
+      this.meta.status = 'complete';
+      return { ...this.meta };
+    },
+    async discard() { discarded = true; }
+  };
+
+  const rec = await createRecorder(ac, {}, { connect() {}, disconnect() {} }, undefined, null, {
+    thresholdFrames: 256,
+    createSink: async () => {
+      await new Promise(r => setTimeout(r, 5));
+      return mockSink;
+    },
+    onSpilloverStart: () => { startNotified++; },
+    onSpilloverComplete: () => { completeNotified++; }
+  });
+  const worklet = worklets[worklets.length - 1];
+  rec.start();
+
+  // Push 5 chunks of 128 frames (640 frames total). Threshold (256) triggers on chunk 2 while chunks 3-5 arrive concurrently!
+  for (let c = 0; c < 5; c++) {
+    worklet.port.onmessage({ data: makeInterleavedChunk(c * 128, 128) });
+    if (c === 2) await new Promise(r => setTimeout(r, 3)); // chunks arriving mid-spillover
+  }
+
+  await new Promise((resolve, reject) => {
+    rec.onstop = resolve;
+    rec.onerror = ev => reject(ev?.error || Error('recorder error'));
+    rec.stop();
+  });
+
+  assert.equal(discarded, false);
+  assert.equal(finishedCalled, 1, 'disk sink finish() called once');
+  assert.equal(startNotified, 1, 'onSpilloverStart called once');
+  assert.equal(completeNotified, 1, 'onSpilloverComplete called once');
+  assert.equal(rec.__xenSpilledToDisk, true);
+  assert.equal(rec.__xenLongSessionSink, mockSink);
+  assert.equal(rec.chunks.length, 0, 'RAM chunks buffer emptied after spillover');
+  assert.equal(sinkFramesL.length, 640, 'all 640 frames preserved across spillover boundary');
+  for (let i = 0; i < 640; i++) {
+    assert.ok(Math.abs(sinkFramesL[i] - i * 0.001) < 1e-6, `left frame ${i} exact`);
+    assert.ok(Math.abs(sinkFramesR[i] - (-i * 0.001)) < 1e-6, `right frame ${i} exact`);
+  }
+});
+
+test('Master PCM Recorder: short take below 15-min threshold stays purely in RAM without creating disk sink', async () => {
+  const { createRecorder, worklets } = loadPcmMasterRecorder();
+  const ac = makeMockAudioContext();
+  let sinkCreated = false;
+  const rec = await createRecorder(ac, {}, { connect() {}, disconnect() {} }, undefined, null, {
+    thresholdFrames: 1000,
+    createSink: async () => { sinkCreated = true; return {}; }
+  });
+  const worklet = worklets[worklets.length - 1];
+  rec.start();
+  worklet.port.onmessage({ data: makeInterleavedChunk(0, 256) });
+
+  await new Promise((resolve, reject) => {
+    rec.onstop = resolve;
+    rec.onerror = ev => reject(ev?.error || Error('recorder error'));
+    rec.stop();
+  });
+
+  assert.equal(sinkCreated, false, 'short take never touches disk');
+  assert.equal(rec.__xenSpilledToDisk, false);
+  const buf = await rec.toAudioBuffer(ac);
+  assert.equal(buf.length, 256);
+  assert.ok(Math.abs(buf.getChannelData(0)[100] - 0.1) < 1e-6);
+});
+
+test('Master PCM Recorder: abort during active spillover discards cleanly', async () => {
+  const { createRecorder, worklets } = loadPcmMasterRecorder();
+  const ac = makeMockAudioContext();
+  let sinkDiscarded = false;
+  let resolveDiscarded;
+  const discardedP = new Promise(r => { resolveDiscarded = r; });
+
+  const rec = await createRecorder(ac, {}, { connect() {}, disconnect() {} }, undefined, null, {
+    thresholdFrames: 128,
+    createSink: async () => {
+      await new Promise(r => setTimeout(r, 10));
+      return {
+        meta: { id: 'aborted-1', frames: 0 },
+        getQueuedBytes: () => 0,
+        waitForQueueBelow: async () => {},
+        append() {},
+        finish: async () => ({}),
+        discard: async () => { sinkDiscarded = true; resolveDiscarded(); }
+      };
+    }
+  });
+  const worklet = worklets[worklets.length - 1];
+  rec.start();
+  worklet.port.onmessage({ data: makeInterleavedChunk(0, 128) });
+  rec.abort();
+  await discardedP;
+  assert.equal(sinkDiscarded, true, 'disk sink discarded when recording aborted mid-spillover');
+  assert.equal(rec.chunks.length, 0);
+});
+
+test('Live Room Master Recording UI & Wave Editor unification contracts', () => {
+  const mon = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js');
+  const lab = read('src/rooms/lab.js');
+
+  assert.doesNotMatch(mon, /Take · 15 min/, 'upfront 15 min mode button removed');
+  assert.doesNotMatch(mon, /Long Session · 2 h/, 'upfront 2 h mode button removed');
+  assert.match(mon, /function __XenMasterTakeTimeline\(/, 'unified Wave-Editor-grade Master Take timeline present');
+  assert.match(mon, /globalThis\.__XenMaskSnap/, 'Master Take timeline uses shared __XenMaskSnap');
+  assert.match(mon, /data-xen-master-snap/, 'Master Take timeline exposes Snap selector');
+  assert.match(mon, /value:"count",children:"Count"/, 'Master Take timeline uses Count (not Segment)');
+  assert.match(mon, /data-xen-saved-crops/, 'checkbox multi-crop list present');
+  assert.match(mon, /data-xen-send-material-track/, 'Send to Material Track button present');
+
+  assert.match(lab, /h\('option',\{value:'count'\},'Count'\)/, 'Wave Editor Snap uses Count');
+  assert.doesNotMatch(lab, /field\('Number of Segments'/, 'Wave Editor renamed Number of Segments to Counts per Bar');
+  assert.match(lab, /field\('Counts per Bar'/, 'Wave Editor displays Counts per Bar');
+});

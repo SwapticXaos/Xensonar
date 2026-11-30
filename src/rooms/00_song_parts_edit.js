@@ -6,9 +6,9 @@ function __xenSongPartsEditFactory(storage=null){
  const COLORS=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80'];
  const letterIndex=l=>{const c=String(l||'A').charCodeAt(0)-65;return c>=0&&c<26?c:0};
  const colorOf=l=>COLORS[letterIndex(l)%COLORS.length];
- /* nearest grid time (binary search); mode 'bar' | 'beat' | 'off' */
+ /* nearest grid time (binary search); mode 'bar' | 'beat' | 'count' | 'off' */
  function snapTime(t,grid,mode){
-  if(mode==='segment')mode='beat';/* parts: the analysis' segment grid */
+  if(mode==='segment'||mode==='count'||mode==='counts')mode='beat';/* parts: the analysis' count grid */
   const g=mode==='bar'?grid?.bars:mode==='beat'?grid?.segments:null;if(!g||!g.length||mode==='off')return t;
   let lo=0,hi=g.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(g[m]<=t)lo=m;else hi=m}
   return Math.abs(g[lo]-t)<=Math.abs(g[hi]-t)?g[lo]:g[hi];
@@ -221,10 +221,22 @@ function __xenSongPartsEditFactory(storage=null){
  function saveTonal(asset,entry){const k=keyOf(asset);if(!k||!entry)return;const list=tonalList(asset).filter(t=>!(Math.abs(t.startSec-entry.startSec)<.05&&Math.abs(t.endSec-entry.endSec)<.05));
   list.push(entry);list.sort((a,b)=>a.startSec-b.startSec);try{storage?.setItem(TON_KEY+k,JSON.stringify(list.slice(-64)))}catch{}listeners.forEach(f=>{try{f('tonal')}catch{}})}
  function clearTonal(asset){const k=keyOf(asset);if(!k)return;try{storage?.removeItem(TON_KEY+k)}catch{}listeners.forEach(f=>{try{f('tonal')}catch{}})}
- // mask snap mode (bar / beat / off), shared by the strip and the purple mask
+ // mask snap mode (bar / beat / count / off), shared by the Wave Editor strip, purple mask, and Live Room green mask
  const SNAP_KEY='xensonar.songParts.snap.v1';let snapMem=null;
- function snapMode(){let v=snapMem;if(v==null){try{v=storage?.getItem(SNAP_KEY)}catch{}}return v==='bar'||v==='beat'||v==='segment'||v==='off'?v:'bar'}
- function setSnapMode(m){snapMem=m;try{storage?.setItem(SNAP_KEY,m)}catch{}listeners.forEach(f=>{try{f('snap')}catch{}})}
+ const normSnap=v=>v==='segment'||v==='count'||v==='counts'?'count':v==='bar'||v==='beat'||v==='off'?v:'bar';
+ const usesSharedSnap=typeof localStorage!=='undefined'&&storage===localStorage&&typeof globalThis.__XenMaskSnap==='object'&&globalThis.__XenMaskSnap!==null;
+ function snapMode(){
+  if(usesSharedSnap)return globalThis.__XenMaskSnap.getSnapMode();
+  let v=null;if(storage){try{v=storage.getItem(SNAP_KEY)}catch{}}
+  if(v==null)v=snapMem;
+  return normSnap(v);
+ }
+ function setSnapMode(m){
+  const norm=normSnap(m);
+  if(usesSharedSnap){globalThis.__XenMaskSnap.setSnapMode(norm);return;}
+  snapMem=norm;try{storage?.setItem(SNAP_KEY,norm)}catch{}listeners.forEach(f=>{try{f('snap')}catch{}});
+ }
+ if(usesSharedSnap)globalThis.__XenMaskSnap.subscribeSnapMode(()=>listeners.forEach(f=>{try{f('snap')}catch{}}));
  return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,
   subscribe:f=>(listeners.add(f),()=>listeners.delete(f))});
 }

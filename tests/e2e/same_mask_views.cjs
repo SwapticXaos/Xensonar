@@ -8,7 +8,7 @@ const {chromium}=require('playwright');const path=require('node:path'),fs=requir
 const {meterMusic,SR}=require('../helpers/meter_synth.cjs'),{wav}=require('../helpers/analysis_synth.cjs');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'xen-same-'));
 const file=path.join(dir,'m.wav');fs.writeFileSync(file,wav(meterMusic({bpm:120,S:4,dur:30}),SR));
-const modes=(process.argv[3]||'bar,beat,segment,off').split(',');const DBG=!!process.env.DBG;
+const modes=(process.argv[3]||'bar,beat,count,off').split(',');const DBG=!!process.env.DBG;
 (async()=>{
  const b=await chromium.launch();const p=await(await b.newContext({viewport:{width:1440,height:1100}})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
@@ -28,7 +28,7 @@ const modes=(process.argv[3]||'bar,beat,segment,off').split(',');const DBG=!!pro
  const setSel=async(a,bb)=>{await E(FIND+`ed.doc=globalThis.__XenWaveCoreW01.setSelection(ed.doc,Math.round(${a}*ed.doc.sampleRate),Math.min(ed.doc.frames,Math.round(${bb}*ed.doc.sampleRate)));ed.applySelection();ed.refresh(false);'ok'`);await p.waitForTimeout(400)};
  const barsInput=()=>p.locator('input[aria-label="Number of Bars"]').first();
  const setBars=async v=>{const i=barsInput();await i.fill(String(v));await i.press('Enter');await p.waitForTimeout(400)};
- const fields=()=>p.evaluate(()=>[...document.querySelectorAll('input')].filter(i=>i.offsetParent&&/bars|bpm|segment/i.test(i.getAttribute('aria-label')||'')).map(i=>i.getAttribute('aria-label')+'='+i.value).join(' ; '));
+ const fields=()=>p.evaluate(()=>[...document.querySelectorAll('input')].filter(i=>i.offsetParent&&/bars|bpm|count|segment/i.test(i.getAttribute('aria-label')||'')).map(i=>i.getAttribute('aria-label')+'='+i.value).join(' ; '));
  const px=sec=>st.x+(sec*st.sr-st.v0)/(st.v1-st.v0)*st.w,yM=()=>st.y+st.h*.5;
  const drag=async(x0,x1)=>{const y=yM();await p.mouse.move(x0,y);await p.mouse.down();await p.mouse.move(x1,y,{steps:10});await p.mouse.up();await p.waitForTimeout(450)};
  const gestures=[

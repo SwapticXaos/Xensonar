@@ -32,7 +32,7 @@ const file=path.join(dir,'abacb_edit.wav');fs.writeFileSync(file,wav(song({bpm:1
  // drag the boundary A|B from 16 s to 19.3 s -> snapped to 20 s
  const hb=await p.locator('[data-xwe-song-handle="1"]').boundingBox();await p.mouse.move(hb.x+hb.width/2,Y);await p.mouse.down();await p.mouse.move(X(18),Y,{steps:4});await p.mouse.move(X(19.3),Y,{steps:4});await p.mouse.up();await p.waitForTimeout(300);
  await parts.first().click();await p.waitForTimeout(300);let cap=await p.locator('[data-xwe-song-caption]').innerText();
- assert.match(cap,/^A1? · 0:00–0:20 · 10 bars × 4 = 40 segments · 1(19|20)\.\d\d BPM · edited/,cap);
+ assert.match(cap,/^A1? · 0:00–0:20 · 10 bars × 4 = 40 counts · 1(19|20)\.\d\d BPM · edited/,cap);
  // the working copy survives a reload of the whole app
  await boot(true);await p.waitForFunction(()=>[...document.querySelectorAll('[data-xwe-song-part]')].map(x=>x.dataset.xweSongPart).join('')==='ABDACB',null,{timeout:15000}).catch(()=>{});assert.equal(await labels(),'ABDACB','edits restored after reload');assert.equal(await p.locator('.xwe-song-edited').count(),1);
  await parts.first().click();await p.waitForTimeout(300);assert.match(await p.locator('[data-xwe-song-caption]').innerText(),/^A1? · 0:00–0:20 · 10 bars/);
@@ -46,8 +46,8 @@ const file=path.join(dir,'abacb_edit.wav');fs.writeFileSync(file,wav(song({bpm:1
  await p.mouse.wheel(0,250);await p.waitForTimeout(400);if(await pop.count()){v=await visible();assert.ok(v.inView&&v.onTop,'after scrolling: '+JSON.stringify(v))}
  // ---- Fit inside the part: the target is the part itself -> nothing changes ----
  if(!(await pop.count())){await meter.scrollIntoViewIfNeeded();mb=await meter.boundingBox();await p.mouse.click(mb.x+mb.width*.5,mb.y+mb.height/2,{button:'right'});await pop.waitFor()}
- const fit=pop.locator('[data-xwe-meter-action="fit"]');assert.match(await fit.innerText(),/Fit mask to 40 segments ≈ 20\.0 s/);await fit.click();await p.waitForTimeout(400);
- assert.match(await pop.locator('[role=status]').innerText(),/Mask already fits: (19|20)\.\d+ s = 40 segments \(10 × 4\)/);await p.keyboard.press('Escape');
+ const fit=pop.locator('[data-xwe-meter-action="fit"]');assert.match(await fit.innerText(),/Fit mask to 40 counts ≈ 20\.0 s/);await fit.click();await p.waitForTimeout(400);
+ assert.match(await pop.locator('[role=status]').innerText(),/Mask already fits: (19|20)\.\d+ s = 40 counts \(10 × 4\)/);await p.keyboard.press('Escape');
  // ---- the purple mask snaps to bar lines while its end is dragged ----
  const det=p.locator('canvas[height="124"]').first();await det.scrollIntoViewIfNeeded();const db=await det.boundingBox();
  const fine=async()=>(await p.evaluate(()=>{const d=[...document.querySelectorAll('div')].find(d=>d.textContent==='Fine Selection');return d.nextElementSibling.textContent})).match(/[\d.]+/g).map(Number);

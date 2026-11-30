@@ -206,10 +206,10 @@ function __xenMeterAnalysisFactory(){
   const pad=clamp(L*.75,2,10),ctx0=Math.max(0,start-pad),ctx1=Math.min(total,start+L+pad),m0=start,m1=start+L;
   const F=features(samples,sr,ctx0-.02,ctx1+.05);if(F.n<16)return {ok:false,reason:'Not enough audio around the mask.'};
   let energy=0;for(let i=0;i<F.n;i++)energy+=F.nov[i];if(!(energy/F.n>1e-4))return {ok:false,reason:'No clear rhythm in or around the mask.'};
-  if(!pulse(F).ok)return {ok:false,reason:'No clear pulse in or around the mask (drone, texture or noise): count it as 1 bar, 1 segment.'};
-  /* the segment period comes from the music (context + mask), not from the mask length: pulse hierarchy (tatum -> bar -> counting level) */
+  if(!pulse(F).ok)return {ok:false,reason:'No clear pulse in or around the mask (drone, texture or noise): count it as 1 bar, 1 count.'};
+  /* the count period comes from the music (context + mask), not from the mask length: pulse hierarchy (tatum -> bar -> counting level) */
   const forced=Number(options.segments),cands=[];
-  /* prefer = the counting of the song part this mask lies in (strip): same segment length and bar, offered first */
+  /* prefer = the counting of the song part this mask lies in (strip): same count length and bar, offered first */
   const pref=options.prefer;
   if(!(forced>0)&&pref&&pref.segmentSec>MIN_T*.5&&pref.segmentsPerBar>=1){
    options={...options,__hier:{T0:pref.segmentSec,St:pref.segmentsPerBar,level:1,S:pref.segmentsPerBar,groups:pref.groups??null,fit:.75,fromPart:pref.label??true},segments:Math.max(1,Math.round(L/pref.segmentSec))};
@@ -228,7 +228,7 @@ function __xenMeterAnalysisFactory(){
    const ph=bestPhase(F,T,start,ctx0,ctx1,m0,m1,Math.min(.05,T*.25)),g=gridContrast(F,T,start+ph.phase,ctx0,ctx1,m0,m1),a=acf(F,T);
    const n=L/T,fit=1-Math.min(1,Math.abs(n-Math.round(n))*2);
    const score=(.6*g.contrast+.4*Math.max(0,a))*(.3+.7*tempoPrior(T))+.04*fit;cands.push({N:Math.max(1,Math.round(n)),T,score,contrast:g.contrast,acf:a})}
-  if(!cands.length)return {ok:false,reason:'No segment grid fits this mask.'};
+  if(!cands.length)return {ok:false,reason:'No count grid fits this mask.'};
   cands.sort((a,b)=>b.score-a.score);
   const best=cands[0],r=refine(F,best.T,start,ctx0,ctx1,m0,m1),T=r.T;
   const exact=L/T,N=forcedN>0?Math.round(forcedN):Math.max(1,Math.round(exact));
@@ -247,11 +247,11 @@ function __xenMeterAnalysisFactory(){
    confidence:Number(conf.toFixed(3)),hierarchy:H?{tatumSec:H.T0,tatumsPerBar:H.St,level:H.level,groups:H.groups,fromPart:H.fromPart??null}:null,segmentsInContext:meter.segmentsInContext,meterScores:meter.scores,readings:list,best:list[0]??null,levels,
    context:{startSec:Number(ctx0.toFixed(3)),endSec:Number(ctx1.toFixed(3))},__F:F};
  }
- /* cut a loop of `segments` (may be fractional) segments from the analysed grid; snaps the end to the next real attack */
+ /* cut a loop of `segments` (may be fractional) counts from the analysed grid; snaps the end to the next real attack */
  function cut(asset,analysis,segments){
   const {samples,sr,total}=input(asset),T=analysis.segmentPeriodSec,n=Number(segments);if(!(n>0)||!(T>0))throw Error('Invalid target.');
   let start=analysis.startPreciseSec,len=n*T;
-  if(len>total)throw Error('The target ('+n+' segments ≈ '+len.toFixed(2)+' s) is longer than the audio.');
+  if(len>total)throw Error('The target ('+n+' counts ≈ '+len.toFixed(2)+' s) is longer than the audio.');
   if(start+len>total){const back=Math.ceil((start+len-total)/T-1e-9);start=Math.max(0,start-back*T)}
   const grid=start+len;let end=grid;
   if(Math.abs(n-Math.round(n))<1e-9){const a=attackBefore(samples,sr,grid,.025);if(a!=null&&Math.abs(a-grid)<Math.min(.012,T*.05))end=a}
@@ -259,14 +259,14 @@ function __xenMeterAnalysisFactory(){
   end=Math.min(total,end);const dur=Math.max(.05,end-start);
   return {startSec:start,durationSec:dur,segments:n,bpm:60*n/dur,segmentPeriodSec:T};
  }
- /* Loop korrigieren (micro): same number of segments, exact grid, real attacks */
+ /* Loop korrigieren (micro): same number of counts, exact grid, real attacks */
  function microCorrect(asset,startSec,durationSec,options={}){
   const a=options.analysis??analyze(asset,startSec,durationSec,options);if(!a.ok)return a;
   const c=cut(asset,a,a.segments);return {...a,ok:true,corrected:c,changeStartSec:c.startSec-startSec,changeEndSec:c.startSec+c.durationSec-(startSec+durationSec)};
  }
- /* Fit to target (coarse): bars × segmentsPerBar from the Taktometer, cut along the segment grid of the music */
+ /* Fit to target (coarse): bars × counts per bar from the Taktometer, cut along the count grid of the music */
  function fitTarget(asset,startSec,durationSec,target,options={}){
-  const bars=Number(target?.bars),S=Math.round(Number(target?.segmentsPerBar));if(!(bars>0)||!(S>=1))throw Error('Set Number of Bars and Number of Segments first.');
+  const bars=Number(target?.bars),S=Math.round(Number(target?.segmentsPerBar));if(!(bars>0)||!(S>=1))throw Error('Set Number of Bars and Counts per Bar first.');
   const a=options.analysis??analyze(asset,startSec,durationSec,options);if(!a.ok)return a;
   const n=bars*S,c=cut(asset,a,n);return {...a,ok:true,corrected:c,target:{bars,segmentsPerBar:S,segments:n},reading:reading(n,S,null)};
  }
@@ -288,7 +288,7 @@ function __xenMeterAnalysisFactory(){
   internals:Object.freeze({pulse,onsetPeaks,gridFit,tatum,countingLevel,TATUM_PRIOR,features,at,comb,acf,tempoPrior,gridContrast,bestPhase,refine,attackBefore,zeroCross,meterScoresAt,MIN_T,MAX_T})});
 }
 const __xenMeterAnalysis=__xenMeterAnalysisFactory();
-/* Loop korrigieren (micro) for lGe: the counted segments on the exact grid, real attacks; null = fall back to the old tempo repair */
+/* Loop korrigieren (micro) for lGe: the counted counts on the exact grid, real attacks; null = fall back to the old tempo repair */
 function __xenMeterRepair(asset,range,meter){
  try{
   const r=__xenMeterAnalysis.microCorrect(asset,range.startSec,range.durationSec);
@@ -300,5 +300,5 @@ function __xenMeterRepair(asset,range,meter){
 }
 function __xenMeterRepairMessage(result){
  const m=result.meterAnalysis,p=result.primary,ms=v=>(v>0?'+':'')+v.toFixed(1)+' ms';
- return `Loop corrected precisely: ${m.segments} segments at ${m.segmentBpm.toFixed(2)} BPM (the mask counted ${m.segmentsExact}). Start ${ms(m.changeStartMs)}, end ${ms(m.changeEndMs)} · ${p.durationSec.toFixed(3)} s. Bars and segments: right click on the Taktometer → Analyze.`;
+ return `Loop corrected precisely: ${m.segments} counts at ${m.segmentBpm.toFixed(2)} BPM (the mask measured ${m.segmentsExact}). Start ${ms(m.changeStartMs)}, end ${ms(m.changeEndMs)} · ${p.durationSec.toFixed(3)} s. Bars and counts: right click on the Taktometer → Analyze.`;
 }

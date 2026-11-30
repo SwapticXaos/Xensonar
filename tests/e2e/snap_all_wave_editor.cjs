@@ -10,7 +10,7 @@ const {chromium}=require('playwright');const path=require('node:path'),fs=requir
 const {meterMusic,SR}=require('../helpers/meter_synth.cjs'),{wav}=require('../helpers/analysis_synth.cjs');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'xen-snapall-'));
 const file=path.join(dir,'m.wav');fs.writeFileSync(file,wav(meterMusic({bpm:120,S:4,dur:30.7}),SR)/* 30.7 s: the song does NOT end on a bar line (FILE-EDGE-01) */);
-const modes=(process.argv[3]||'bar,beat,segment,off').split(',');
+const modes=(process.argv[3]||'bar,beat,count,off').split(',');
 (async()=>{
  const b=await chromium.launch();const p=await(await b.newContext({viewport:{width:1440,height:1100}})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);

@@ -169,3 +169,4 @@ bass_pan_tap_hotpath.test.cjs
 wave4_consolidation.test.cjs
 draggable_dock_bounds.test.cjs
 wave5_consolidation.test.cjs
+master_recorder_unification.test.cjs

@@ -17,7 +17,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await p.mouse.click(mb.x+mb.width*.5,mb.y+mb.height/2);await p.waitForTimeout(400);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),0,'a left click no longer opens Number of Bars / Segments');
   // right click: settings popup
   await p.mouse.click(mb.x+mb.width*.5,mb.y+mb.height/2,{button:'right'});await p.waitForTimeout(400);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),1,'a right click opens Number of Bars / Segments');
-  assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Number of Bars/);assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Number of Segments/);
+  assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Number of Bars/);assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Counts per Bar/);
   await p.keyboard.press('Escape');await p.waitForTimeout(300);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),0);
   // not playing: the left click does nothing (no playback starts)
   await p.mouse.click(mb.x+mb.width*.3,mb.y+mb.height/2);await p.waitForTimeout(400);assert.equal((await ed()).playing,false,'not playing: a left click starts nothing');
