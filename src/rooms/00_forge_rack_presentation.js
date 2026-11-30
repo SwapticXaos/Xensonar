@@ -120,7 +120,7 @@ const __XenForgeRawGain=(()=>{
  function rebindCommitted(source){
   // Wave materialize creates a NEW wrapper id for EVERY PCM revision.
   // This is the same editor document, never a new imported source.
-  sourceKey=keyOf(source);asset=source?.sourceAsset??null;emit();return get(source);
+  sourceKey=keyOf(source);asset=source?.sourceAsset??null;emit();return mode==='gain'?gain:volume;
  }
  function setMode(next,owner=null){
   if(next!=='volume'&&next!=='gain')return false;
@@ -130,9 +130,12 @@ const __XenForgeRawGain=(()=>{
  function setRange(source,range){return same(source)&&!!range&&Number.isFinite(range.startSec)&&Number.isFinite(range.durationSec)};
  function get(source){return same(source)?(mode==='gain'?gain:volume):1}
  function effective(source){
-  // Waveform displays PCM, not outside audition Volume. In editor show only the
-  // uncommitted preview ratio; committed PCM already contains applied Gain.
-  return same(source)&&mode==='gain'&&committed>0?gain/committed:1;
+  if(!same(source))return 1;
+  // Volume mode scales the visual waveform preview to match audition loudness
+  // without mutating PCM or export gain. In editor Gain mode, show only the
+  // uncommitted preview ratio because committed PCM already contains applied Gain.
+  if(mode==='volume')return volume;
+  return committed>0?gain/committed:gain;
  }
  function set(source,value){
   if(!same(source)||busy)return false;
@@ -157,7 +160,7 @@ const __XenForgeRawGain=(()=>{
  function resetEditorGain(){if(mode!=='gain')return;gain=1;committed=1;emit()}
  return Object.freeze({
   bind,rebindCommitted,setRange,set,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},
-  setMode,getMode:()=>mode,get,committedGain:()=>committed,resetEditorGain,
+  setMode,getMode:()=>mode,get,currentValue:()=>mode==='gain'?gain:volume,committedGain:()=>committed,resetEditorGain,
   commitGain,cancelDraft,effective,
   // Outside VOL only reaches audition GainNode, NEVER export PCM.
   forAsset(candidate){return asset&&candidate===asset&&sourceKey!==null
@@ -180,13 +183,17 @@ function __XenForgeRawVolumeGain(reach,maxReach){
  return Math.pow(4,Math.min(1,(reach-rest)/(maxReach-rest)));
 }
 function __XenForgeRawVolumeTriangle({source,disabled=false}){
- const ref=P.useRef(null),dragOffset=P.useRef(0),[maxReach,setMaxReach]=P.useState(148),[gain,setGain]=P.useState(1),[dragging,setDragging]=P.useState(false);
+ const ref=P.useRef(null),dragOffset=P.useRef(0),draggingRef=P.useRef(false),[maxReach,setMaxReach]=P.useState(148),[gain,setGain]=P.useState(1),[gainMode,setGainMode]=P.useState(()=>__XenForgeRawGain.getMode());
  const sourceRef=P.useRef(source);
  P.useLayoutEffect(()=>{
   sourceRef.current=source;
   setGain(__XenForgeRawGain.bind(source));
+  setGainMode(__XenForgeRawGain.getMode());
  },[source?.id,source?.sourceAsset]);
- P.useEffect(()=>__XenForgeRawGain.subscribe(()=>setGain(__XenForgeRawGain.get(sourceRef.current))),[]);
+ P.useEffect(()=>__XenForgeRawGain.subscribe(()=>{
+  setGainMode(__XenForgeRawGain.getMode());
+  setGain(sourceRef.current?__XenForgeRawGain.currentValue():1);
+ }),[]);
  P.useLayoutEffect(()=>{
   const element=ref.current,dock=element?.parentElement,rack=element?.closest('.xen-forge-action-rack');
   if(!element||!dock||!rack)return;
@@ -235,7 +242,7 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
  };
  const tip=Math.max(8,Math.min(maxReach,width));
  const db=gain===0?'Muted':(20*Math.log10(gain)).toFixed(1)+' dB';
- const effective=__XenForgeRawGain.effective(source),editMode=__XenForgeRawGain.getMode()==='gain';
+ const effective=__XenForgeRawGain.effective(source),editMode=gainMode==='gain';
  return u.jsxs('svg',{ref,className:'xen-forge-raw-volume-triangle',viewBox:`0 0 ${maxReach} 80`,width:maxReach,height:80,
   'data-raw-export-gain':'1.0000','data-raw-effective-gain':effective.toFixed(4),'data-raw-gain-mode':editMode?'gain':'volume','data-source-ready':!!source,'aria-label':editMode?'Wave Editor audio gain':'Raw Audio playback volume',
   children:[
@@ -246,12 +253,12 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
     'aria-valuemin':0,'aria-valuemax':400,'aria-valuenow':Math.round(gain*100),
     'aria-valuetext':db+(effective<gain-.01?` (peak-safe: ${(20*Math.log10(Math.max(.0001,effective))).toFixed(1)} dB)`:'') ,
     'aria-disabled':!!disabled||!source,
-    title:editMode?'Gain: modifies Wave Editor PCM on release; Copy and Mix Paste keep their original amplitudes.':'Volume: changes only audition playback level; no PCM, waveform or export changes.',
+    title:editMode?'Gain: modifies Wave Editor PCM on release; Copy and Mix Paste keep their original amplitudes.':'Volume: adjusts audition playback level and visual waveform amplitude without modifying PCM or export.',
     transform:`translate(${tip-6} 1)`,onKeyDown:key,
-    onPointerDown:event=>{if(disabled||!source)return;event.preventDefault();event.stopPropagation();dragOffset.current=event.clientX-(ref.current?.getBoundingClientRect().left||0)-tip;event.currentTarget.setPointerCapture(event.pointerId);setDragging(true);track(event)},
-    onPointerMove:event=>{if(dragging)track(event)},
-    onPointerUp:event=>{if(!dragging)return;track(event);setDragging(false);if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);if(__XenForgeRawGain.getMode()==='gain')void __XenForgeRawGain.commitGain()},
-    onPointerCancel:()=>{setDragging(false);__XenForgeRawGain.cancelDraft()},
+    onPointerDown:event=>{if(disabled||!source)return;event.preventDefault();event.stopPropagation();dragOffset.current=event.clientX-(ref.current?.getBoundingClientRect().left||0)-tip;event.currentTarget.setPointerCapture(event.pointerId);draggingRef.current=true;track(event)},
+    onPointerMove:event=>{if(draggingRef.current)track(event)},
+    onPointerUp:event=>{if(!draggingRef.current)return;track(event);draggingRef.current=false;if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);if(__XenForgeRawGain.getMode()==='gain')void __XenForgeRawGain.commitGain()},
+    onPointerCancel:()=>{if(!draggingRef.current)return;draggingRef.current=false;__XenForgeRawGain.cancelDraft()},
     children:[u.jsx('path',{className:'xen-raw-volume-grip-hit',d:'M -14 -9 L 20 -9 L 20 25 L -14 25 Z'})]
    })
   ]});

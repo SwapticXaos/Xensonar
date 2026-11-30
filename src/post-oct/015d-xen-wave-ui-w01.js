@@ -21,7 +21,9 @@ const WAVE_UI_ICONS=Object.freeze({
  close:'<svg aria-hidden="true" class="xwe-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" focusable="false"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>',
  snapZero:'<svg aria-hidden="true" class="xwe-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M2.5 12h19" opacity=".45" stroke-dasharray="2 2"/><path d="M3.5 16.5C7 16.5 8.5 12 12 12s5-4.5 8.5-4.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>',
  stopwatch:'<svg aria-hidden="true" class="xwe-range-icon-svg" viewBox="0 0 24 24" fill="none" focusable="false"><rect x="8.6" y="1" width="6.8" height="2.3" rx="1" fill="#bae6fd"/><rect x="10.8" y="3.1" width="2.4" height="2.2" fill="#7dd3fc"/><path d="M17.3 5.7l1.8-1.8 1.5 1.5-1.8 1.8" fill="#7dd3fc"/><circle cx="12" cy="13.5" r="8.6" fill="#081224" stroke="#93c5fd" stroke-width="1.9"/><circle cx="12" cy="13.5" r="6.7" stroke="#38bdf8" stroke-opacity=".32" stroke-width=".9"/><path d="M12 13.5V7.1a6.4 6.4 0 0 1 4.9 2.3Z" fill="#38bdf8" fill-opacity=".22"/><path d="M12 6.8v1.5M12 18.7v1.5M5.3 13.5h1.5M17.2 13.5h1.5" stroke="#cbd5e1" stroke-width="1.35" stroke-linecap="round"/><path d="M12 13.5 16.2 9.7" stroke="#fb7185" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.5" fill="#f8fafc" stroke="#fb7185" stroke-width=".8"/></svg>',
- download:'<svg aria-hidden="true" class="xwe-btn-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 3v9.2"/><path d="M6.3 9 10 12.7 13.7 9"/><path d="M3.5 15v1.2A1.8 1.8 0 0 0 5.3 18h9.4a1.8 1.8 0 0 0 1.8-1.8V15"/></svg>'
+ download:'<svg aria-hidden="true" class="xwe-btn-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 3v9.2"/><path d="M6.3 9 10 12.7 13.7 9"/><path d="M3.5 15v1.2A1.8 1.8 0 0 0 5.3 18h9.4a1.8 1.8 0 0 0 1.8-1.8V15"/></svg>',
+ goldenInsertLeft:'<svg aria-hidden="true" class="xwe-gm-svg" viewBox="0 0 20 18" fill="none" focusable="false"><path d="M4.5 2v11.5M1.6 10.6 4.5 14.3 7.4 10.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><rect x="8.8" y="3.5" width="9.2" height="11" rx="1.6" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.35" stroke-opacity=".8"/></svg>',
+ goldenInsertRight:'<svg aria-hidden="true" class="xwe-gm-svg" viewBox="0 0 20 18" fill="none" focusable="false"><rect x="2" y="3.5" width="9.2" height="11" rx="1.6" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.35" stroke-opacity=".8"/><path d="M15.5 2v11.5M12.6 10.6 15.5 14.3 18.4 10.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 });
 const setIconButtonContent=(el,iconKey,label,iconAfter=false)=>{
  if(!el)return;
@@ -73,7 +75,7 @@ function category(effect){return displayText(effect.category||'Effects')}
 
 function attach(options){const canvas=options.detailCanvas;if(!canvas)return()=>{};let inst=instances.get(canvas);if(inst){inst.update(options);return()=>{}}try{inst=new Editor(options)}catch(error){console.warn('[Wave Editor W01] source unsupported:',error);return()=>{}}instances.set(canvas,inst);liveEditors.add(inst);return()=>{inst.dispose();liveEditors.delete(inst);instances.delete(canvas)}}
 class Editor{
- constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeUnit='sec';this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenGesture=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus='morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
+ constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeUnit='sec';this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenMoveMode='mix';this.goldenGesture=null;this.goldenInsertEdgeEl=null;this.goldenMoveGroup=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus='morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
  this.hoverPointerMove=e=>this.onWavePointerMove(e);
  this.hoverPointerLeave=e=>this.onWavePointerLeave(e);
  for(const canvas of [options.overviewCanvas,options.detailCanvas])if(canvas){canvasOwners.set(canvas,this);canvas.addEventListener('pointerdown',this.channelPointerDown,true);canvas.addEventListener('pointermove',this.hoverPointerMove,true);canvas.addEventListener('pointerleave',this.hoverPointerLeave,true)}
@@ -105,7 +107,7 @@ class Editor{
    if(e.key==='Escape'){e.preventDefault();e.target.blur?.()}
    return;
   }
-  if(e.key==='Escape'){e.preventDefault();if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
+  if(e.key==='Escape'){e.preventDefault();if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
   if(mod){const key=e.key.toLowerCase();if(['z','y','c','x','v','a'].includes(key)){e.preventDefault();if(key==='z')this.runEdit(e.shiftKey?'redo':'undo');if(key==='y')this.runEdit('redo');if(key==='c')this.runEdit('copy');if(key==='x')this.runEdit('cut');if(key==='v'){if(e.shiftKey)this.openMixPane();else this.runEdit(e.altKey?'overwrite':'insert')}if(key==='a'){this.doc=core().setSelection(this.doc,0,this.doc.frames);this.applySelection();this.refresh(false)}}return}
   if(e.code==='Space'){e.preventDefault();this.preview('chain');return}
   if(e.key==='z'||e.key==='Z'){e.preventDefault();this.snapZero();return}
@@ -158,7 +160,7 @@ class Editor{
  changeWorkspace(which){
   if(which===this.activeWorkspace){this.drawScratchpad();return true}
   if(which==='scratch'&&!this.scratchContext){this.setStatus('Copy audio in the project and choose Paste to Scratchpad first.');return false}
-  this.abort('choice');this.stopAudio();this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.closeMixPane();
+  this.abort('choice');this.stopAudio();this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.closeMixPane();
   if(this.activeWorkspace==='project')this.projectContext=this.workspaceSnapshot();
   else this.scratchContext=this.workspaceSnapshot();
   const next=which==='project'?this.projectContext:this.scratchContext;
@@ -287,6 +289,71 @@ class Editor{
   this.syncMixPaneTarget();
   this.options.onViewChange?.();this.setStatus(channel==='all'?'L+R linked · both channels selected.':`Channel ${channel} · editing the ${channel==='L'?'upper':'lower'} waveform.`);
  }
+ goldenMoveArmedStatus(){
+  if(this.goldenMoveMode==='insert-left')return 'Golden Move armed (↓ Insert · left edge) · drag the top border or Taktometer to insert at the pulsing left border; double-click again to cancel.';
+  if(this.goldenMoveMode==='insert-right')return 'Golden Move armed (Insert ↓ · right edge) · drag the top border or Taktometer to insert at the pulsing right border; double-click again to cancel.';
+  return 'Golden Move armed (Mix Paste) · drag the top border or Taktometer to move and mix original PCM; double-click again to cancel.';
+ }
+ hideGoldenInsertEdge(){
+  if(this.goldenInsertEdgeEl&&this.goldenInsertEdgeEl.style.display!=='none')this.goldenInsertEdgeEl.style.display='none';
+ }
+ syncGoldenInsertEdge(visible,ratio,topRatio,heightRatio,blocked=false){
+  const canvas=this.options.detailCanvas;
+  if(!visible||!this.overlay||!this.goldenMoveArmed||this.goldenMoveMode==='mix'||this.activeWorkspace==='scratch'||!canvas?.parentElement){
+   this.hideGoldenInsertEdge();return;
+  }
+  const parent=canvas.parentElement;
+  let el=this.goldenInsertEdgeEl;
+  if(!el||!el.isConnected){
+   el=this.goldenInsertEdgeEl=$('div',{class:'xwe-golden-insert-edge','aria-hidden':'true'});
+   parent.classList.add('xwe-playhead-owner');
+   parent.append(el);
+  }
+  const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+  if(!c.width||!c.height){this.hideGoldenInsertEdge();return}
+  const px=c.left-p.left+parent.scrollLeft+c.width*clamp(ratio,0,1);
+  const py=c.top-p.top+parent.scrollTop+c.height*clamp(topRatio,0,1);
+  const ph=Math.max(4,c.height*clamp(heightRatio,0,1));
+  el.style.left=px+'px';
+  el.style.top=py+'px';
+  el.style.height=ph+'px';
+  el.dataset.side=this.goldenMoveMode==='insert-right'?'right':'left';
+  el.dataset.blocked=String(!!blocked);
+  if(el.style.display!=='block')el.style.display='block';
+ }
+ syncGoldenMoveUI(){
+  if(this.goldenMoveGroup){
+   this.goldenMoveGroup.setAttribute('data-armed',String(!!this.goldenMoveArmed));
+   this.goldenMoveGroup.querySelectorAll('[data-xwe-golden-move-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.xweGoldenMoveMode===this.goldenMoveMode)));
+   const armBtn=this.goldenMoveGroup.querySelector('[data-xwe-golden-move-arm]');
+   if(armBtn)armBtn.setAttribute('aria-pressed',String(!!this.goldenMoveArmed));
+  }
+  if(!this.overlay||!this.goldenMoveArmed||this.goldenMoveMode==='mix'||this.activeWorkspace==='scratch')this.hideGoldenInsertEdge();
+ }
+ setGoldenMoveMode(mode){
+  if(!['mix','insert-left','insert-right'].includes(mode))return;
+  this.goldenMoveMode=mode;
+  this.syncGoldenMoveUI();
+  if(this.goldenMoveArmed){
+   this.setStatus(this.goldenMoveArmedStatus());
+  }else{
+   const label=mode==='insert-left'?'↓ Insert (left border)':mode==='insert-right'?'Insert ↓ (right border)':'Mix Paste';
+   this.setStatus(`Golden Move mode: ${label} · double-click the purple mask top border or click Golden Move to arm.`);
+  }
+  this.options.onViewChange?.();
+ }
+ toggleGoldenMoveFromButton(){
+  if(!this.overlay||!this.doc||this.activeWorkspace!=='project')return;
+  if(!this.goldenMoveArmed&&this.doc.selection.end<=this.doc.selection.start){
+   this.setStatus('Select a time range first to arm Golden Move.');return;
+  }
+  if(!this.goldenMoveArmed&&this.nodes.length){this.warnUnappliedFx('Golden Move');return}
+  this.goldenMoveArmed=!this.goldenMoveArmed;
+  this.goldenGesture=null;
+  this.syncGoldenMoveUI();
+  this.setStatus(this.goldenMoveArmed?this.goldenMoveArmedStatus():'Golden Move cancelled · purple selection moves normally.');
+  this.options.onViewChange?.();
+ }
  toggleGoldenMove(event,forcedMove=false){
   if(!this.overlay||event.button!==0||!this.doc||this.activeWorkspace!=='project')return;
   if(forcedMove){if(this.doc.selection.end<=this.doc.selection.start)return}
@@ -295,14 +362,28 @@ class Editor{
   if(!this.goldenMoveArmed&&this.nodes.length){this.warnUnappliedFx('Golden Move');return}
   this.goldenMoveArmed=!this.goldenMoveArmed;
   this.goldenGesture=null;
+  this.syncGoldenMoveUI();
   this.setStatus(this.goldenMoveArmed
-    ?'Golden Move armed · drag the top border or Taktometer to move and mix original PCM; double-click again to cancel.'
+    ?this.goldenMoveArmedStatus()
     :'Golden Move cancelled · purple selection moves normally.');
   this.options.onViewChange?.();
  }
- async applyGoldenMove(sourceRange,destination,channel,targetChannel=channel){
+ async applyGoldenMove(sourceRange,destination,channel,targetChannel=channel,mode=this.goldenMoveMode){
   if(!this.doc||!this.goldenMoveArmed||this.activeWorkspace!=='project')return false;
   if(this.warnUnappliedFx('Golden Move'))return false;
+  if(mode==='insert-left'||mode==='insert-right'){
+   if(destination>sourceRange.start&&destination<sourceRange.end){
+    this.setStatus('Golden Move Insert: insertion edge is inside the source range — drag past the edge or switch ↓ Insert / Insert ↓.');
+    return false;
+   }
+   if(destination===sourceRange.start||destination===sourceRange.end)return false;
+   try{
+    const next=core().edit(this.doc,{type:'moveInsert',range:sourceRange,position:destination,channels:channel});
+    if(next===this.doc)return false;
+    await this.publish(next,mode==='insert-left'?'Golden Move · ↓ Insert':'Golden Move · Insert ↓');
+    return true;
+   }catch(error){this.setStatus(error.message||String(error));return false}
+  }
   if(destination===sourceRange.start&&targetChannel===channel)return false;
   try{
    const next=core().edit(this.doc,{type:'moveMix',range:sourceRange,position:destination,channels:channel,targetChannels:targetChannel});
@@ -342,7 +423,7 @@ class Editor{
    const requested=localY<rect.height*.25?'L':localY>rect.height*.75?'R':'all';
    if(requested!==this.channel)this.setChannel(requested);
   }
-  if(mode!=='move'&&this.goldenMoveArmed){this.goldenMoveArmed=false;this.goldenGesture=null;this.options.onViewChange?.()}
+  if(mode!=='move'&&this.goldenMoveArmed){this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.options.onViewChange?.()}
   const golden=mode==='move'&&this.goldenMoveArmed;
   const gesture={start:at(event),clientX:event.clientX,clientY:event.clientY,prior,vertical:{...this.maskVertical},priorChannel:this.channel,pointerId:event.pointerId,active:false,mode,golden};
   if(golden){
@@ -351,7 +432,7 @@ class Editor{
   }
   // GM02: a single-channel Golden Move retargets by vertical drag, like a fresh mask does:
   // the mask centre above 3/8 = L, 3/8..5/8 = L+R, below 5/8 = R (starting from its own lane).
-  const retarget=golden&&stereo&&this.channel!=='all'&&this.goldenGesture;
+  const retarget=golden&&this.goldenMoveMode==='mix'&&stereo&&this.channel!=='all'&&this.goldenGesture;
   this.selectionGestureActive=true;
   this.options.onMaskGestureStart?.();/* UNDO-MASK-01: the state before this mask gesture is what ↶ Undo restores */
   /* BAR-METER-LIVE: the Taktometer (and the donor selection) follow the mask WHILE it is dragged, once per frame, as in the import view; before, they jumped at release. A Golden Move keeps its own commit at release. */
@@ -407,11 +488,14 @@ class Editor{
     root.setTimeout(()=>{if(surfaceCanvas.dataset.xweSuppressClick==='1')delete surfaceCanvas.dataset.xweSuppressClick},250);
    }
    if(gesture.golden){
-    const destination=this.doc.selection.start,dest=this.goldenGesture?.dest||gesture.priorChannel;
+    const gMode=this.goldenMoveMode||'mix';
+    const destination=gMode==='insert-right'?this.doc.selection.end:this.doc.selection.start;
+    const dest=gMode==='mix'?(this.goldenGesture?.dest||gesture.priorChannel):gesture.priorChannel;
     this.doc=core().setSelection(this.doc,gesture.prior.start,gesture.prior.end);
     this.goldenGesture=null;this.maskVertical=gesture.vertical;
     this.refresh(false);this.options.onViewChange?.();
-    if(gesture.active&&(destination!==gesture.prior.start||dest!==gesture.priorChannel))void this.applyGoldenMove(gesture.prior,destination,gesture.priorChannel,dest);
+    const moved=gMode==='insert-right'?destination!==gesture.prior.end:(destination!==gesture.prior.start||dest!==gesture.priorChannel);
+    if(gesture.active&&moved)void this.applyGoldenMove(gesture.prior,destination,gesture.priorChannel,dest,gMode);
     return;
    }
    if(gesture.active){this.applySelection();try{this.options.onMaskGestureEnd?.(snapDrag.mode)}catch{}}else if(gesture.mode==='select')this.setCursor(gesture.start);else {this.refresh(false);this.options.onViewChange?.()}
@@ -580,8 +664,9 @@ class Editor{
   return 'select';
  }
  drawEditOverlay(ctx,view,w,h){
-  if(!this.overlay||!this.doc||!view?.durationSec)return;
-  if(this.activeWorkspace==='scratch')return;
+  const isDetail=ctx.canvas===this.options.detailCanvas;
+  if(!this.overlay||!this.doc||!view?.durationSec){if(isDetail)this.hideGoldenInsertEdge();return}
+  if(this.activeWorkspace==='scratch'){if(isDetail)this.hideGoldenInsertEdge();return}
   if(this.doc.markers?.length){
    ctx.save();ctx.fillStyle='rgba(107,241,210,.95)';ctx.strokeStyle='#6bf1d2';ctx.lineWidth=1.5;
    const visibleStart=view.startSec,visibleEnd=view.startSec+view.durationSec;
@@ -595,13 +680,13 @@ class Editor{
    ctx.restore();
   }
   const a=this.doc.selection.start/this.doc.sampleRate,b=this.doc.selection.end/this.doc.sampleRate;
-  if(b<view.startSec||a>view.startSec+view.durationSec)return;
+  if(b<view.startSec||a>view.startSec+view.durationSec){if(isDetail)this.hideGoldenInsertEdge();return}
   const x=clamp((a-view.startSec)/view.durationSec*w,0,w),end=clamp((b-view.startSec)/view.durationSec*w,0,w);
   const stereo=this.doc.channels.length===2;
   const vertical=this.maskVertical||{top:0,bottom:1};
   const y=h*vertical.top,laneH=h*(vertical.bottom-vertical.top);
   ctx.save();ctx.lineWidth=1;
-  if(a===b){ctx.lineWidth=1.35;ctx.strokeStyle='#fbbf24';ctx.beginPath();ctx.moveTo(Math.round(x)+.5,y);ctx.lineTo(Math.round(x)+.5,y+laneH);ctx.stroke()}
+  if(a===b){if(isDetail)this.hideGoldenInsertEdge();ctx.lineWidth=1.35;ctx.strokeStyle='#fbbf24';ctx.beginPath();ctx.moveTo(Math.round(x)+.5,y);ctx.lineTo(Math.round(x)+.5,y+laneH);ctx.stroke()}
   else{
    ctx.fillStyle='rgba(168,85,247,.16)';ctx.fillRect(x,y,end-x,laneH);
    if(this.goldenMoveArmed){
@@ -633,6 +718,27 @@ class Editor{
    ctx.strokeStyle=this.goldenMoveArmed?'#f6c453':'rgba(192,132,252,.85)';
    ctx.lineWidth=this.goldenMoveArmed?2.2:1;
    ctx.strokeRect(x+.5,y+.5,Math.max(1,end-x-1),Math.max(1,laneH-1));
+   if(this.goldenMoveArmed&&this.goldenMoveMode!=='mix'){
+    const isRight=this.goldenMoveMode==='insert-right';
+    const edgeSec=isRight?b:a;
+    const edgeVisible=edgeSec>=view.startSec&&edgeSec<=view.startSec+view.durationSec;
+    const edgeFrame=isRight?this.doc.selection.end:this.doc.selection.start;
+    const blocked=!!(this.goldenGesture&&this.selectionGestureActive&&edgeFrame>this.goldenGesture.sourceStart&&edgeFrame<this.goldenGesture.sourceEnd);
+    if(edgeVisible){
+     const edgeX=clamp((edgeSec-view.startSec)/view.durationSec*w,1,Math.max(1,w-1));
+     ctx.save();
+     ctx.strokeStyle=blocked?'rgba(253,224,71,.42)':'#fef08a';
+     ctx.lineWidth=isDetail?3:2.4;
+     ctx.beginPath();ctx.moveTo(edgeX,y);ctx.lineTo(edgeX,y+laneH);ctx.stroke();
+     ctx.fillStyle=blocked?'rgba(253,224,71,.45)':'#fde047';
+     const tw=isDetail?5.5:4,th=isDetail?7.5:5.5;
+     ctx.beginPath();ctx.moveTo(edgeX-tw,y);ctx.lineTo(edgeX+tw,y);ctx.lineTo(edgeX,y+th);ctx.closePath();ctx.fill();
+     ctx.restore();
+    }
+    if(isDetail)this.syncGoldenInsertEdge(edgeVisible,(edgeSec-view.startSec)/view.durationSec,vertical.top,vertical.bottom-vertical.top,blocked);
+   }else if(isDetail){
+    this.hideGoldenInsertEdge();
+   }
   }
   ctx.restore();
  }
@@ -645,7 +751,7 @@ class Editor{
   let fresh=false;
   if(this.source?.sourceAsset!==options.source.sourceAsset){
    if(this.committedAsset!==options.source.sourceAsset){
-    this.abort();if(this.goldenGesture)this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;
+    this.abort();if(this.goldenGesture)this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();
     this.doc=core().create(options.source,{selection:options.selection,viewport:options.selection?.detailViewport});
     this.scratchContext=null;this.projectContext=null;this.activeWorkspace='project';this.triangleZeroSource=null;
     this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;this.lastResult=null;fresh=true;
@@ -672,7 +778,7 @@ class Editor{
    // Do not overwrite a live pointer gesture or the editor's local caret with
    // an echo of the last outgoing parent selection.
    if(rangeChanged&&!this.selectionGestureActive&&!this.rangeStepHeld&&!outgoingEcho){
-    this.goldenMoveArmed=false;this.goldenGesture=null;
+    this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();
     const previous=owner.doc.selection;
     const selected=core().setSelection(owner.doc,Math.round(range.startSec*rate),Math.round((range.startSec+range.durationSec)*rate));
     if(selected.selection.start!==previous.start||selected.selection.end!==previous.end){
@@ -697,7 +803,7 @@ class Editor{
   }
  }
 
- dispose(){globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ dispose(){globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true)}
@@ -802,7 +908,7 @@ class Editor{
    this.scratchContext=this.workspaceSnapshot();this.refresh();this.drawScratchpad();
    this.setStatus(message+' · Scratchpad only · revision '+next.revision);return;
   }
-  this.goldenMoveArmed=false;this.goldenGesture=null;this.abort();this.doc=next;
+  this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.abort();this.doc=next;
   if(next.channels.length===1&&this.channel==='R')this.channel='all';
   this.lastResult=null;this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;
   const result=core().materialize(next,this.source);
@@ -935,10 +1041,10 @@ class Editor{
  }
  close(){
   if(globalThis.__XenMultitrackRoundTrip?.bound(this)){globalThis.__XenMultitrackRoundTrip.cancel('Wave Editor closed without applying the linked Multitrack edit.');window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));}
-   this.goldenMoveArmed=false;this.goldenGesture=null;this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
+   this.goldenMoveArmed=false;this.goldenGesture=null;this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.overlay?.remove();this.overlay=null;this.dialog=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
  }
@@ -1037,7 +1143,7 @@ class Editor{
  this.playButton=button('',()=>this.playSelection(),{class:'xwe-btn-play','aria-label':'Play Audio','aria-pressed':'false',title:'Play the selection · from caret to project end when no range is selected'});
  setIconButtonContent(this.playButton,'play','Play');
  /* WAVE-LOOP-01: a second trigger for the big PLAY (Preview Loop) of the Forge panel: no new playback engine; Play stays "once", Loop = continuous cycle */
- this.loopButton=button('',()=>{if(this.audioNode)this.stopAudio();this.options.onLoopPlay?.()},{class:'xwe-btn-loop','aria-label':'Loop Audio','aria-pressed':'false',title:'Play the loop mask round and round (the same as the big PLAY below) · click again to stop'});
+ this.loopButton=button('',()=>{if(this.audioNode)this.stopAudio();let rangeOverride=null;if(this.doc&&this.activeWorkspace!=='scratch'&&this.doc.selection.start===this.doc.selection.end&&this.doc.frames>0){const sr=this.doc.sampleRate||44100,total=this.doc.frames/sr,caret=clamp(this.doc.selection.start/sr,0,total),startSec=caret>=total-.05?0:caret;rangeOverride={startSec,durationSec:Math.max(.05,total-startSec)}}this.options.onLoopPlay?.(rangeOverride)},{class:'xwe-btn-loop','aria-label':'Loop Audio','aria-pressed':'false',title:'Loop the purple selection mask (or from the yellow caret point to the end) · click again to stop'});
  setIconButtonContent(this.loopButton,'loop','Loop');
  headActions.append(this.playButton,this.loopButton);
  head.append(headMain,headActions,this.statusElement,this.computeStrip);dialog.append(head);
@@ -1049,7 +1155,16 @@ class Editor{
  const navGroup=$('div',{class:'xwe-tool-group xwe-tool-group-nav'});
  const snapZeroBtn=button('',()=>this.snapZero(),{class:'xwe-btn-snap-zero','data-xwe-snap-zero':'true',title:'Move the caret or both ends of the selection to the nearest zero crossing (within 5 ms): cuts, mutes and pastes then do not click · Z'});
  setIconButtonContent(snapZeroBtn,'snapZero','Snap Zero');
- navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{title:'Zoom to Selection'}),button('Full View',()=>this.setEditorViewport(0,this.doc.frames),{title:'Show Full Waveform'}),snapZeroBtn);
+ const goldenGroup=$('div',{class:'xwe-golden-move-group',role:'group','aria-label':'Golden Move Mode','data-xwe-golden-move-group':'true','data-armed':String(!!this.goldenMoveArmed)});
+ const goldenArmBtn=button('Golden Move',()=>this.toggleGoldenMoveFromButton(),{class:'xwe-gm-arm','data-xwe-golden-move-arm':'true','aria-pressed':String(!!this.goldenMoveArmed),title:'Arm or cancel Golden Move (or double-click the purple mask top border / Taktometer)'});
+ const gmMixBtn=button('Mix Paste',()=>this.setGoldenMoveMode('mix'),{class:'xwe-gm-btn','data-xwe-golden-move-mode':'mix','aria-pressed':String(this.goldenMoveMode==='mix'),title:'Golden Move: Mix Paste — cuts the selection and mixes it into the target position'});
+ const gmInsLBtn=button('',()=>this.setGoldenMoveMode('insert-left'),{class:'xwe-gm-btn','data-xwe-golden-move-mode':'insert-left','aria-pressed':String(this.goldenMoveMode==='insert-left'),'aria-label':'Insert at left mask edge',title:'Golden Move: ↓ Insert — moves the selection and inserts it at the pulsing LEFT border of the golden mask'});
+ setIconButtonContent(gmInsLBtn,'goldenInsertLeft','Insert');
+ const gmInsRBtn=button('',()=>this.setGoldenMoveMode('insert-right'),{class:'xwe-gm-btn','data-xwe-golden-move-mode':'insert-right','aria-pressed':String(this.goldenMoveMode==='insert-right'),'aria-label':'Insert at right mask edge',title:'Golden Move: Insert ↓ — moves the selection and inserts it at the pulsing RIGHT border of the golden mask'});
+ setIconButtonContent(gmInsRBtn,'goldenInsertRight','Insert',true);
+ goldenGroup.append(goldenArmBtn,gmMixBtn,gmInsLBtn,gmInsRBtn);
+ this.goldenMoveGroup=goldenGroup;
+ navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{title:'Zoom to Selection'}),button('Full View',()=>this.setEditorViewport(0,this.doc.frames),{title:'Show Full Waveform'}),snapZeroBtn,goldenGroup);
  toolMain.append(navGroup);
  const utilGroup=$('div',{class:'xwe-tool-group xwe-tool-group-util'});
  const abOrig=button('A · Original',()=>this.preview('original'),{class:'xwe-btn-ab'});
@@ -1847,14 +1962,32 @@ class Editor{
  updatePlayheads(){
   const t=this.transport;
   if(!t||!this.audioNode||!this.overlay)return;
-  const clock=Math.max(0,this.audioContext.currentTime-t.startAudioTime);
+  const ctx=this.audioContext,ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
+  let clock=ctxElapsed;
+  if(ctx.state==='running'){
+   const perfNow=performance.now()*.001;
+   let pred=Math.max(0,(t.anchorCtx-t.startAudioTime)+(perfNow-t.anchorPerf));
+   if(ctxNow!==t.lastCtx){
+    t.lastCtx=ctxNow;
+    const err=ctxElapsed-pred;
+    if(Math.abs(err)>.08){t.anchorCtx=ctxNow;t.anchorPerf=perfNow;pred=ctxElapsed}
+    else{t.anchorCtx+=err*.2;pred=Math.max(0,(t.anchorCtx-t.startAudioTime)+(perfNow-t.anchorPerf))}
+   }else if(pred-ctxElapsed>.08){t.anchorCtx=ctxNow;t.anchorPerf=perfNow;pred=ctxElapsed}
+   if(pred<t.smoothClock&&t.smoothClock-pred<.08)pred=t.smoothClock;
+   t.smoothClock=pred;clock=pred;
+  }else{t.anchorCtx=ctxNow;t.anchorPerf=performance.now()*.001;t.lastCtx=ctxNow;t.smoothClock=ctxElapsed}
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
+  const now=performance.now();
   for(const entry of this.playheadElements||[]){
    const {canvas,parent,el,time}=entry;
-   const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-   if(!c.width||!c.height)continue;
+   let g=entry.geo;
+   if(!g||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight){
+    const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+    g=entry.geo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,dx:c.left-p.left,dy:c.top-p.top,w:c.width,h:c.height};
+   }
+   if(!g.w||!g.h)continue;
    // Upper wave is the entire source; lower wave is the currently zoomed viewport.
    const overview=canvas===this.options.overviewCanvas;
    const scratch=canvas===this.scratchCanvas;
@@ -1865,16 +1998,22 @@ class Editor{
    const min=scratch?0:overview?0:owner.viewport.start,max=scratch?docFrames:overview?docFrames:owner.viewport.end;
    const ratio=(at-min)/Math.max(1,max-min);
    const visible=ratio>=0&&ratio<=1;
-   el.dataset.active=String(visible);el.style.display=visible?'block':'none';
-   el.style.left=(c.left-p.left+parent.scrollLeft+c.width*Math.max(0,Math.min(1,ratio)))+'px';
-   if(time&&visible)time.textContent=clockLabel(at/t.sampleRate);
-   el.style.top=(c.top-p.top+parent.scrollTop)+'px';el.style.height=c.height+'px';
+   if(entry.lastVisible!==visible){entry.lastVisible=visible;el.dataset.active=String(visible);el.style.display=visible?'block':'none'}
+   if(visible){
+    const px=g.dx+parent.scrollLeft+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy+parent.scrollTop;
+    el.style.left=px+'px';
+    if(entry.lastTop!==py){entry.lastTop=py;el.style.top=py+'px'}
+    if(entry.lastH!==g.h){entry.lastH=g.h;el.style.height=g.h+'px'}
+    if(time){const label=clockLabel(at/t.sampleRate);if(time.textContent!==label)time.textContent=label}
+   }
   }
   this.transportRaf=root.requestAnimationFrame(()=>this.updatePlayheads());
  }
  startPlayhead(mode,range,sr,frames){
   this.ensurePlayheads();
-  this.transport={mode,startAudioTime:this.audioContext.currentTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames};
+  for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null}
+  const startAudioTime=this.audioContext.currentTime;
+  this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,lastCtx:startAudioTime,anchorCtx:startAudioTime,anchorPerf:performance.now()*.001,smoothClock:0};
   if(this.playButton){setIconButtonContent(this.playButton,'stop','Stop');this.playButton.setAttribute('aria-pressed','true')}
   this.updatePlayheads();
  }
@@ -1895,10 +2034,11 @@ class Editor{
   const tx=g.dx+parent.scrollLeft+g.w*ratio,ty=g.dy+parent.scrollTop-22;
   if(el.style.display!=='block')el.style.display='block';if(el.style.visibility!=='visible')el.style.visibility='visible';
   const label=clockLabel(sec);if(el.textContent!==label)el.textContent=label;
-  el.style.left=tx+'px';el.style.top=ty+'px';if(el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
+  el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`;if(el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
  }
  setLoopPlaying(on){if(this.loopButton){setIconButtonContent(this.loopButton,on?'stop':'loop',on?'Stop':'Loop');this.loopButton.setAttribute('aria-pressed',String(!!on))}}
  playSelection(){if(this.audioNode){this.stopAudio();this.setStatus('Playback stopped.');return}return this.preview('document')}
+ playFromSec(sec){if(!this.doc||!this.overlay||!Number.isFinite(sec))return false;if(this.activeWorkspace==='scratch')this.changeWorkspace('project');const sr=this.doc.sampleRate||44100,total=this.doc.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));void this.preview('document',{from,to:total});return true}
  /* TAKT-SEEK: restart the running preview at another point (same mode, same end) */
  seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const from=clamp(Math.round(sec*t.sampleRate),0,Math.max(0,t.sourceFrames-1));void this.preview(t.mode,{from,to:t.endFrame});return true}
  async preview(mode,opts){try{if(mode!=='chain'&&this.controller)this.abort('choice');const token=this.renderToken;this.stopAudio();let cs=this.doc.channels,sr=this.doc.sampleRate,range=this.range();if(range.start===range.end){range=range.start>=this.doc.frames?{start:0,end:this.doc.frames}:{start:range.start,end:this.doc.frames}}if(mode==='chain'){

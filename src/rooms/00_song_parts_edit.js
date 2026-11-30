@@ -91,31 +91,44 @@ function __xenSongPartsEditFactory(storage=null){
  const OCC=globalThis.__XenSongPartTint?.OCC_COLORS??['#4ade80','#f43f5e','#facc15','#22d3ee','#c084fc','#fb923c','#e2e8f0','#84cc16'];
  const subLetter=k=>k<26?String.fromCharCode(97+k):'z'+(k-25);
  function tagParts(parts){
-  const count={},seen={};for(const p of parts)count[p.label]=(count[p.label]||0)+1;
-  return parts.map(p=>{const occ=seen[p.label]=(seen[p.label]||0)+1,repeats=count[p.label],tag=p.label+(repeats>1?occ:'');
-   return {...p,occ,repeats,tag,occColor:repeats>1?OCC[(occ-1)%OCC.length]:null,
-    subParts:p.subParts?p.subParts.map((q,k)=>({...q,tag:tag+subLetter(k),subLetter:subLetter(k)})):p.subParts}});
+  const dupCounts={};for(const p of parts)if(p.dupGroup)dupCounts[p.dupGroup]=(dupCounts[p.dupGroup]||0)+1;
+  const distinctByLabel={};
+  const keyOfPart=(p,idx)=>{const activeDup=!!(p.dupGroup&&dupCounts[p.dupGroup]>=2);return activeDup?'g:'+p.dupGroup:'i:'+idx};
+  parts.forEach((p,idx)=>{
+   let m=distinctByLabel[p.label];if(!m){m=new Map();distinctByLabel[p.label]=m}
+   const k=keyOfPart(p,idx);if(!m.has(k))m.set(k,m.size+1);
+  });
+  return parts.map((p,idx)=>{
+   const isDuplicate=!!(p.dupGroup&&dupCounts[p.dupGroup]>=2);
+   const m=distinctByLabel[p.label],k=keyOfPart(p,idx),occ=m.get(k)||1,repeats=m.size;
+   const tag=p.label+(repeats>1?occ:'')+(isDuplicate?'*':'');
+   const out={...p,occ,repeats,isDuplicate,tag,occColor:repeats>1?OCC[(occ-1)%OCC.length]:null,
+    subParts:p.subParts?p.subParts.map((q,sk)=>({...q,tag:tag+subLetter(sk),subLetter:subLetter(sk)})):p.subParts};
+   if(isDuplicate)out.dupGroup=p.dupGroup;else delete out.dupGroup;
+   return out;
+  });
  }
  function normalize(parts,grid,total){const n=parts.length;return tagParts(parts.map((p,i)=>derive({...p,edited:p.edited??false},grid,i,n,total)))}
  // editing starts from the parts as shown: sections found by the analysis become cuts the user can keep or remove
  const clean=p=>{const {subParts,...rest}=p;return {...rest,cuts:p.cuts??(subParts&&subParts.length>1?subParts.slice(1).map(q=>q.startSec):[])}};
+ const withoutDup=p=>{const out={...p};delete out.dupGroup;return out};
  const within=(cuts,a,b)=>(cuts??[]).filter(t=>t>a+.05&&t<b-.05);
  /* move the boundary between part i-1 and part i to time t (snapped); at least one grid step stays on each side */
  function moveBoundary(parts,i,t,grid,mode,total){
   if(i<=0||i>=parts.length)return parts;const a=parts[i-1],b=parts[i],min=(grid?.barSec??1)*(mode==='beat'?.25:1);
   let x=snapTime(t,grid,mode);x=Math.max(a.startSec+min,Math.min(b.endSec-min,x));if(!(x>a.startSec&&x<b.endSec))return parts;
-  const out=parts.map(clean);out[i-1]={...out[i-1],endSec:x,cuts:within(out[i-1].cuts,out[i-1].startSec,x),edited:true};out[i]={...out[i],startSec:x,cuts:within(out[i].cuts,x,out[i].endSec),edited:true};return normalize(out,grid,total);
+  const out=parts.map(clean);out[i-1]={...withoutDup(out[i-1]),endSec:x,cuts:within(out[i-1].cuts,out[i-1].startSec,x),edited:true};out[i]={...withoutDup(out[i]),startSec:x,cuts:within(out[i].cuts,x,out[i].endSec),edited:true};return normalize(out,grid,total);
  }
  function split(parts,i,t,grid,mode,total,label=null){
   const p=parts[i];if(!p)return parts;const x=snapTime(t,grid,mode),min=(grid?.barSec??1)*.5;if(!(x>p.startSec+min&&x<p.endSec-min))return parts;
-  const out=parts.map(clean),c=out[i];
+  const out=parts.map(clean),c=withoutDup(out[i]);
   out.splice(i,1,{...c,endSec:x,cuts:within(c.cuts,c.startSec,x),edited:true},{...c,startSec:x,cuts:within(c.cuts,x,c.endSec),label:label??nextLetter(parts),edited:true});return normalize(out,grid,total);
  }
  function merge(parts,i,grid,total){ // part i absorbs part i+1 (keeps the letter of i); the old boundary stays as a section cut
-  if(i<0||i+1>=parts.length)return parts;const out=parts.map(clean),a=out[i],b=out[i+1];
+  if(i<0||i+1>=parts.length)return parts;const out=parts.map(clean),a=withoutDup(out[i]),b=out[i+1];
   out.splice(i,2,{...a,endSec:b.endSec,cuts:[...a.cuts,a.endSec,...b.cuts],edited:true});return normalize(out,grid,total);
  }
- function setLabel(parts,i,label,grid,total){const out=parts.map(clean);if(!out[i])return parts;out[i]={...out[i],label,edited:true};return normalize(out,grid,total)}
+ function setLabel(parts,i,label,grid,total){const out=parts.map(clean);if(!out[i])return parts;out[i]={...withoutDup(out[i]),label,edited:true};return normalize(out,grid,total)}
  /* subdivide: a section boundary at t (snapped), n even sections in whole bars, remove one boundary, remove all */
  function addCut(parts,i,t,grid,mode,total){
   const out=parts.map(clean),p=out[i];if(!p)return parts;const x=snapTime(t,grid,mode),min=(grid?.barSec??1)*(mode==='beat'?.25:.5);
@@ -170,7 +183,7 @@ function __xenSongPartsEditFactory(storage=null){
  const keyOf=asset=>asset?`${asset.fileName||asset.label||'audio'}|${(Number(asset.originalDuration)||0).toFixed(3)}|${asset.sampleRate||0}`:null;
  function load(asset){const k=keyOf(asset);if(!k)return null;if(mem.has(k))return mem.get(k);
   try{const raw=storage?.getItem(KEY+k);const v=raw?JSON.parse(raw):null;if(v&&Array.isArray(v.parts)){mem.set(k,v);return v}}catch{}return null}
- function save(asset,parts){const k=keyOf(asset);if(!k)return;const v={savedAt:Date.now(),parts:parts.map(p=>({startSec:p.startSec,endSec:p.endSec,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:p.cuts??[],edited:!!p.edited}))};
+ function save(asset,parts){const k=keyOf(asset);if(!k)return;const v={savedAt:Date.now(),parts:parts.map(p=>({startSec:p.startSec,endSec:p.endSec,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:p.cuts??[],edited:!!p.edited,...(p.dupGroup?{dupGroup:p.dupGroup}:{})}))};
   mem.set(k,v);try{storage?.setItem(KEY+k,JSON.stringify(v))}catch{}listeners.forEach(f=>{try{f(k)}catch{}})}
  function clear(asset){const k=keyOf(asset);if(!k)return;mem.delete(k);try{storage?.removeItem(KEY+k)}catch{}listeners.forEach(f=>{try{f(k)}catch{}})}
  /* PART-NAMES-01: a name and a colour per KIND of part (letter), per song: all A parts are "Verse" and share the colour, their
@@ -195,9 +208,9 @@ function __xenSongPartsEditFactory(storage=null){
    return k>=0?{part:p,sub:subs[k],subIndex:k}:{part:p,sub:null,subIndex:-1}}
   return null;
  }
- /* "Verse 2" (named kind, repeated) · "Verse" · "A2" · "B"; a section: "Verse 2a" / "A2a" */
- const displayName=p=>p?.name?p.name+(p.repeats>1?' '+p.occ:''):(p?.tag||p?.label||'');
- const sectionName=(p,q)=>p?.name?displayName(p)+(p.repeats>1?'':' ')+(q?.subLetter??''):(q?.tag??'');
+ /* "Verse 2" (named kind, repeated) · "Verse" · "A2" · "A2*" (exact duplicate) · "B"; a section: "Verse 2a" / "A2*a" */
+ const displayName=p=>p?.name?p.name+(p.repeats>1?' '+p.occ:'')+(p.isDuplicate?'*':''):(p?.tag||p?.label||'');
+ const sectionName=(p,q)=>p?.name?displayName(p)+(p.repeats>1||p.isDuplicate?'':' ')+(q?.subLetter??''):(q?.tag??'');
  /* the parts to show: the saved working copy (re-derived on the current grid) or the analysis, with names and colours */
  function current(asset,result){const v=load(asset),kd=kinds(asset);if(!v||!result?.ok)return {parts:decorate(tagParts(result?.parts??[]),kd),edited:false};
   return {parts:decorate(normalize(v.parts,result.grid,result.durationSec),kd),edited:true}}
@@ -320,7 +333,7 @@ function __xenSongPartsEditFactory(storage=null){
    slices.push({oldIndex:oldIdx,newIndex:k,srcStartSec:srcStart,srcEndSec:srcEnd,dstStartSec:dstStart,dstEndSec:dstEnd,durationSec:dstEnd-dstStart,shiftSec:shift});
    const origCuts=p.cuts??(p.subParts&&p.subParts.length>1?p.subParts.slice(1).map(q=>q.startSec):[]);
    const shiftedCuts=origCuts.map(c=>c+shift).filter(c=>c>dstStart+.05&&c<dstEnd-.05);
-   rawParts.push({startSec:dstStart,endSec:dstEnd,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:shiftedCuts,edited:true});
+   rawParts.push({startSec:dstStart,endSec:dstEnd,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,cuts:shiftedCuts,edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{})});
    cursor=dstEnd;
   }
   const remapLines=lines=>{
@@ -354,7 +367,154 @@ function __xenSongPartsEditFactory(storage=null){
   const normParts=normalize(rawParts,nextGrid,durTotal);
   return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:durTotal};
  }
- function rearrangeAudio(channels,sampleRate,slices,crossfadeMs=4){
+ /* SMART-SPLICE-01: Phase-coherent, transient-aware, correlation-adaptive de-click seam splicer.
+  * Delegates to __XenWaveCoreW01.smartSpliceSeam when loaded, with identical standalone fallback for unit tests. */
+ function smartSpliceSeam(srcChannels,outChannels,sampleRate,opts){
+  if(globalThis.__XenWaveCoreW01?.smartSpliceSeam)return globalThis.__XenWaveCoreW01.smartSpliceSeam(srcChannels,outChannels,sampleRate,opts);
+  if(!Array.isArray(srcChannels)||!srcChannels.length||!Array.isArray(outChannels)||outChannels.length!==srcChannels.length)return null;
+  const sr=Math.max(1,Number(sampleRate)||44100);
+  const srcLen=srcChannels[0].length,outLen=outChannels[0].length;
+  const seam=Math.round(Number(opts?.seam)||0);
+  const prevSrcEnd=Math.round(Number(opts?.prevSrcEnd)||0);
+  const currSrcStart=Math.round(Number(opts?.currSrcStart)||0);
+  const prevLen=Math.max(0,Math.min(seam,Math.round(Number(opts?.prevLen)||0)));
+  const currLen=Math.max(0,Math.min(outLen-seam,Math.round(Number(opts?.currLen)||0)));
+  if(prevLen<16||currLen<16||srcLen<16||opts?.targetMs===0)return null;
+  const chCount=srcChannels.length,invCh=1/chCount;
+  const monoSrc=idx=>{if(idx<0||idx>=srcLen)return 0;let s=0;for(let c=0;c<chCount;c++)s+=srcChannels[c][idx];return s*invCh};
+  const preWin=Math.max(16,Math.round(sr*.010)),headWin=Math.max(16,Math.round(sr*.005)),peakWin=Math.max(12,Math.round(sr*.004));
+  let preSq=0,preCnt=0;
+  const availPreB=Math.max(0,currSrcStart),availPostA=Math.max(0,srcLen-prevSrcEnd);
+  if(availPreB>=Math.round(sr*.002)){
+   const nPre=Math.min(preWin,availPreB);
+   for(let i=1;i<=nPre;i++){const v=monoSrc(currSrcStart-i);preSq+=v*v;preCnt++}
+  }else{
+   const nPre=Math.min(preWin,prevLen);
+   for(let i=1;i<=nPre;i++){const v=monoSrc(prevSrcEnd-i);preSq+=v*v;preCnt++}
+  }
+  let headSq=0,headCnt=0,headPeak=0;
+  const nHead=Math.min(headWin,currLen,srcLen-currSrcStart);
+  for(let i=0;i<nHead;i++){
+   const v=monoSrc(currSrcStart+i);headSq+=v*v;headCnt++;
+   if(i<peakWin){const av=Math.abs(v);if(av>headPeak)headPeak=av}
+  }
+  const rmsPre=preCnt>0?Math.sqrt(preSq/preCnt):0,rmsHead=headCnt>0?Math.sqrt(headSq/headCnt):0;
+  const isTransient=headPeak>.035&&(rmsHead>Math.max(1e-4,rmsPre)*1.85||headPeak>Math.max(1e-4,rmsPre)*3.1);
+  const reqMs=opts?.targetMs!=null&&Number.isFinite(Number(opts.targetMs))&&Number(opts.targetMs)>0?Math.max(2,Math.min(40,Number(opts.targetMs))):null;
+  const baseMs=isTransient?Math.min(reqMs??6,6.5):(reqMs??16);
+  const maxLeft=Math.min(Math.floor(prevLen/3),Math.round(sr*.032));
+  const maxRight=Math.min(Math.floor(currLen/3),Math.round(sr*.032));
+  const maxTotalSpan=maxLeft+maxRight;
+  if(maxTotalSpan<8)return null;
+  let L=Math.max(8,Math.min(Math.round(sr*baseMs/1000),maxTotalSpan));
+  const minRealL=Math.max(8,Math.min(L,Math.round(sr*.005)));
+  let useExtrap=false,loReal=Math.max(-maxLeft,-availPreB),hiReal=Math.min(maxRight-L,availPostA-L);
+  if(loReal>hiReal){
+   const maxRealLen=Math.min(maxRight,availPostA)+Math.min(maxLeft,availPreB);
+   if(maxRealLen>=minRealL){L=Math.min(L,maxRealLen);loReal=Math.max(-maxLeft,-availPreB);hiReal=Math.min(maxRight-L,availPostA-L)}
+   else{useExtrap=true;L=Math.max(8,Math.min(L,Math.round(sr*.008),maxTotalSpan));const wsEx=Math.max(-maxLeft,Math.min(maxRight-L,-Math.floor(L/2)));loReal=wsEx;hiReal=wsEx}
+  }
+  let extA=null,extB=null;
+  if(useExtrap){
+   const needPostA=Math.max(0,(hiReal+L)-availPostA),needPreB=Math.max(0,-loReal-availPreB);
+   const findPeriod=(edgeIdx,dir)=>{
+    const avail=dir<0?Math.min(prevLen+availPostA,edgeIdx):Math.min(currLen+availPreB,srcLen-edgeIdx);
+    const minT=Math.max(16,Math.round(sr*.002)),maxT=Math.min(Math.round(sr*.020),Math.floor(avail*.45)),corrW=Math.min(Math.round(sr*.006),Math.floor(avail*.35));
+    if(maxT<=minT||corrW<16)return 0;
+    let bestT=0,bestR=.55;const step=Math.max(1,Math.round(sr*.00015));
+    for(let T=minT;T<=maxT;T+=step){
+     let dot=0,ea=0,eb=0;
+     for(let k=0;k<corrW;k++){const a=dir<0?monoSrc(edgeIdx-1-k):monoSrc(edgeIdx+k),b=dir<0?monoSrc(edgeIdx-1-k-T):monoSrc(edgeIdx+k+T);dot+=a*b;ea+=a*a;eb+=b*b}
+     const den=Math.sqrt(ea*eb),r=den>1e-9?dot/den:0;if(r>bestR){bestR=r;bestT=T}
+    }
+    return bestT;
+   };
+   if(needPostA>0){
+    const T=findPeriod(srcLen,-1);
+    extA=srcChannels.map(ch=>{
+     const buf=new Float32Array(needPostA),anchor=srcLen-1;let peak=0;
+     const pkN=Math.min(srcLen,Math.round(sr*.02));for(let i=0;i<pkN;i++){const av=Math.abs(ch[anchor-i]||0);if(av>peak)peak=av}
+     const lim=Math.max(peak*1.15,1e-4),canP=T>0&&anchor-T>=0,err=canP?(ch[anchor]-ch[anchor-T]):0;
+     for(let k=0;k<needPostA;k++){
+      const v=canP?ch[srcLen-T+(k%T)]+err*(1-(k+1)/(needPostA+1)):ch[Math.max(0,anchor-k)];
+      buf[k]=v>lim?lim:v<-lim?-lim:v;
+     }
+     return buf;
+    });
+   }
+   if(needPreB>0){
+    const T=findPeriod(0,1);
+    extB=srcChannels.map(ch=>{
+     const buf=new Float32Array(needPreB);let peak=0;
+     const pkN=Math.min(srcLen,Math.round(sr*.02));for(let i=0;i<pkN;i++){const av=Math.abs(ch[i]||0);if(av>peak)peak=av}
+     const lim=Math.max(peak*1.15,1e-4),canP=T>0&&T<srcLen,err=canP?(ch[0]-ch[T]):0;
+     for(let d=1;d<=needPreB;d++){
+      const v=canP?ch[(T-(d%T))%T]+err*(1-d/(needPreB+1)):ch[Math.min(srcLen-1,d-1)];
+      buf[d-1]=v>lim?lim:v<-lim?-lim:v;
+     }
+     return buf;
+    });
+   }
+  }
+  const sampleA=(c,t)=>{const idx=prevSrcEnd+t;if(idx>=0&&idx<srcLen)return srcChannels[c][idx];if(extA&&idx>=srcLen){const k=idx-srcLen;return k<extA[c].length?extA[c][k]:0}return 0};
+  const sampleB=(c,t)=>{const idx=currSrcStart+t;if(idx>=0&&idx<srcLen)return srcChannels[c][idx];if(extB&&idx<0){const d=-idx;return d<=extB[c].length?extB[c][d-1]:0}return 0};
+  const monoA=t=>{let s=0;for(let c=0;c<chCount;c++)s+=sampleA(c,t);return s*invCh};
+  const monoB=t=>{let s=0;for(let c=0;c<chCount;c++)s+=sampleB(c,t);return s*invCh};
+  const idealRaw=isTransient?(-L+Math.min(Math.floor(L*.15),Math.round(sr*.001))):-Math.floor(L/2);
+  const ideal=Math.max(loReal,Math.min(hiReal,idealRaw));
+  const searchRadius=useExtrap?0:Math.round(sr*(isTransient?.0015:.006));
+  const searchLo=Math.max(loReal,ideal-searchRadius),searchHi=Math.min(hiReal,ideal+searchRadius);
+  const searchStep=Math.max(1,Math.round(sr*.00025)),evalStride=L>160?Math.max(1,Math.floor(L/96)):1;
+  let bestStart=ideal,bestScore=-Infinity,bestR=0;const maxDist=Math.max(1,searchHi-searchLo);
+  const evalCand=ws=>{
+   let dot=0,ea=0,eb=0;
+   for(let j=0;j<L;j+=evalStride){const a=monoA(ws+j),b=monoB(ws+j);dot+=a*b;ea+=a*a;eb+=b*b}
+   const den=Math.sqrt(ea*eb),r=den>1e-10?dot/den:0;
+   const tMid=ws+(L>>1),diffMid=Math.abs(monoA(tMid)-monoB(tMid));
+   const scale=Math.sqrt((ea+eb)/Math.max(1,Math.ceil(L/evalStride)))+1e-5;
+   const score=r-.18*Math.min(1.5,diffMid/scale)-.06*(Math.abs(ws-ideal)/maxDist);
+   if(score>bestScore){bestScore=score;bestStart=ws;bestR=r}
+  };
+  evalCand(ideal);
+  if(searchHi>searchLo){
+   for(let ws=searchLo;ws<=searchHi;ws+=searchStep)evalCand(ws);
+   if((searchHi-searchLo)%searchStep!==0)evalCand(searchHi);
+  }
+  if(!useExtrap&&bestR<-.35&&L>Math.round(sr*.006)){
+   const tightL=Math.max(16,Math.round(sr*.006));
+   const tLo=Math.max(-maxLeft,-availPreB,ideal-Math.round(sr*.008));
+   const tHi=Math.min(maxRight-tightL,availPostA-tightL,ideal+Math.round(sr*.008));
+   if(tLo<=tHi){
+    let bestCross=Math.max(tLo,Math.min(tHi,bestStart+((L-tightL)>>1))),bestErr=Infinity;
+    for(let ws=tLo;ws<=tHi;ws+=2){
+     const tm=ws+(tightL>>1),da=monoA(tm)-monoB(tm);
+     const sa=(monoA(tm+1)-monoA(tm-1))-(monoB(tm+1)-monoB(tm-1));
+     const err=Math.abs(da)+.35*Math.abs(sa);
+     if(err<bestErr){bestErr=err;bestCross=ws}
+    }
+    L=tightL;bestStart=bestCross;
+   }
+  }
+  let dotAll=0,eaAll=0,ebAll=0;
+  for(let c=0;c<chCount;c++)for(let j=0;j<L;j++){const a=sampleA(c,bestStart+j),b=sampleB(c,bestStart+j);dotAll+=a*b;eaAll+=a*a;ebAll+=b*b}
+  const denAll=Math.sqrt(eaAll*ebAll),rExact=denAll>1e-10?Math.max(-1,Math.min(1,dotAll/denAll)):0;
+  const rEff=Math.max(-.25,Math.min(1,rExact)),winEnd=bestStart+L;
+  for(let c=0;c<chCount;c++){
+   const out=outChannels[c];
+   if(bestStart>0)for(let t=0;t<bestStart;t++)out[seam+t]=sampleA(c,t);
+   if(winEnd<0)for(let t=winEnd;t<0;t++)out[seam+t]=sampleB(c,t);
+   for(let j=0;j<L;j++){
+    const p=(j+1)/(L+1),u=.5-.5*Math.cos(Math.PI*p),a=1-u,b=u;
+    const denom=Math.sqrt(Math.max(.35,a*a+b*b+2*rEff*a*b));
+    const gA=a/denom,gB=b/denom,t=bestStart+j;
+    let y=gA*sampleA(c,t)+gB*sampleB(c,t);
+    if(!Number.isFinite(y))y=0;
+    out[seam+t]=y;
+   }
+  }
+  return {winStart:bestStart,length:L,r:rExact,isTransient,usedExtrapolation:useExtrap};
+ }
+ function rearrangeAudio(channels,sampleRate,slices,crossfadeMs=null){
   if(!Array.isArray(channels)||!channels.length||!Array.isArray(slices)||!slices.length)return null;
   const totalFrames=channels[0].length,sr=Math.max(1,Number(sampleRate)||44100);
   const frameSlices=[];
@@ -377,35 +537,176 @@ function __xenSongPartsEditFactory(storage=null){
      if(avail>0)out.set(ch.subarray(fs.srcStart,fs.srcStart+avail),fs.dstStart);
     }
    }
-   // Click-free raised-cosine micro-crossfade only at non-contiguous seams
-   const maxFade=Math.max(0,Math.round(sr*Math.max(0,Number(crossfadeMs)||0)/1000));
-   if(maxFade>=2){
-    for(let k=1;k<frameSlices.length;k++){
-     const prev=frameSlices[k-1],curr=frameSlices[k];
-     if(curr.oldIndex===prev.oldIndex+1)continue;
-     const seam=curr.dstStart;
-     const half=Math.min(maxFade,Math.floor(prev.length/6),Math.floor(curr.length/6));
-     if(half<2)continue;
-     for(let j=0;j<half;j++){
-      const w=.5-.5*Math.cos(Math.PI*(j+1)/(half+1)); // 0 -> 1 smoothly
-      // Left side of seam: blend tail of prev with pre-roll of curr (if available), else gentle taper
-      const idxL=seam-half+j;
-      const preCurrIdx=curr.srcStart-half+j;
-      const preCurr=preCurrIdx>=0&&preCurrIdx<ch.length?ch[preCurrIdx]:0;
-      out[idxL]=out[idxL]*(1-w*.5)+preCurr*(w*.5);
-      // Right side of seam: blend post-roll of prev (if available) with head of curr
-      const idxR=seam+j;
-      const postPrevIdx=prev.srcEnd+j;
-      const postPrev=postPrevIdx>=0&&postPrevIdx<ch.length?ch[postPrevIdx]:0;
-      out[idxR]=out[idxR]*(.5+w*.5)+postPrev*(.5-w*.5);
+   return out;
+  });
+  if(crossfadeMs!==0){
+   for(let k=1;k<frameSlices.length;k++){
+    const prev=frameSlices[k-1],curr=frameSlices[k];
+    if(curr.srcStart===prev.srcEnd)continue;
+    smartSpliceSeam(channels,nextChannels,sr,{
+     seam:curr.dstStart,
+     prevSrcEnd:prev.srcEnd,
+     prevLen:prev.length,
+     currSrcStart:curr.srcStart,
+     currLen:curr.length,
+     targetMs:crossfadeMs
+    });
+   }
+  }
+  return {channels:nextChannels,frames:totalFrames,slices:frameSlices};
+ }
+ /* SONG-PARTS-DUP-DEL-01: duplicate or delete a single Song Part (audio + parts + grid + chroma).
+    Exact copies created by Duplicate share a dupGroup so both original and every clone display '*' (e.g. A2* / A2*),
+    distinct from song-analysis repetition numbers (A1, A2). Removing clones until 1 remains clears '*' automatically. */
+ function remapTimeline(slices,grid,keyChroma,nextTotal){
+  const r3=t=>Math.round(t*1000)/1000;
+  const remapLines=lines=>{
+   if(!Array.isArray(lines)||!lines.length)return [];
+   const out=[];
+   for(const sl of slices){
+    for(const t of lines){
+     if(t>=sl.srcStartSec-.001&&t<sl.srcEndSec-.001){
+      const nt=r3(Math.max(0,Math.min(nextTotal,t+sl.shiftSec)));
+      if(!out.length||Math.abs(out[out.length-1]-nt)>.005)out.push(nt);
      }
     }
    }
+   if(out.length&&Math.abs(out[out.length-1]-nextTotal)>.005)out.push(r3(nextTotal));
+   return out.sort((a,b)=>a-b);
+  };
+  const nextGrid=grid?{...grid,bars:remapLines(grid.bars),segments:remapLines(grid.segments)}:null;
+  let nextChroma=keyChroma;
+  if(keyChroma?.v?.length&&keyChroma.hopSec>0){
+   const hop=keyChroma.hopSec,srcBins=Math.floor(keyChroma.v.length/12);
+   const dstBins=Math.max(1,Math.round(nextTotal/hop)),outV=new Array(dstBins*12).fill(0);
+   for(let b=0;b<dstBins;b++){
+    const t=(b+.5)*hop;
+    const sl=slices.find(s=>t>=s.dstStartSec&&t<s.dstEndSec)??slices[slices.length-1];
+    const srcT=sl.srcStartSec+(t-sl.dstStartSec);
+    const sb=Math.max(0,Math.min(srcBins-1,Math.floor(srcT/hop)));
+    for(let q=0;q<12;q++)outV[b*12+q]=keyChroma.v[sb*12+q];
+   }
+   nextChroma={...keyChroma,v:outV};
+  }
+  return {grid:nextGrid,keyChroma:nextChroma};
+ }
+ let __dupSerial=0;
+ function duplicatePartPlan(parts,index,grid,total,keyChroma=null){
+  if(!Array.isArray(parts)||!parts.length||!Number.isInteger(index)||index<0||index>=parts.length)return null;
+  const durTotal=Number.isFinite(Number(total))&&Number(total)>0?Number(total):(parts[parts.length-1]?.endSec||0);
+  const src=parts[index];
+  const srcStart=index===0?0:src.startSec,srcEnd=index===parts.length-1?durTotal:src.endSec;
+  const dur=Math.max(.001,srcEnd-srcStart),nextTotal=durTotal+dur;
+  const dupGroup=src.dupGroup||('dup-'+Date.now().toString(36)+'-'+(++__dupSerial)+'-'+Math.random().toString(36).slice(2,6));
+  const slices=[],rawParts=[];
+  const cutsOf=p=>p.cuts??(p.subParts&&p.subParts.length>1?p.subParts.slice(1).map(q=>q.startSec):[]);
+  let cursor=0;
+  for(let k=0;k<parts.length;k++){
+   const p=parts[k];
+   const s0=k===0?0:p.startSec,s1=k===parts.length-1?durTotal:p.endSec,d=Math.max(.001,s1-s0);
+   const dst0=cursor,dst1=cursor+d,shift=dst0-s0;
+   const grp=k===index?dupGroup:(p.dupGroup||null);
+   slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:dst0,dstEndSec:dst1,durationSec:d,shiftSec:shift});
+   rawParts.push({startSec:dst0,endSec:dst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
+    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(grp?{dupGroup:grp}:{})});
+   cursor=dst1;
+   if(k===index){
+    const cDst0=cursor,cDst1=cursor+d,cShift=cDst0-s0;
+    slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:cDst0,dstEndSec:cDst1,durationSec:d,shiftSec:cShift,isClone:true});
+    rawParts.push({startSec:cDst0,endSec:cDst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
+     cuts:cutsOf(p).map(c=>c+cShift).filter(c=>c>cDst0+.05&&c<cDst1-.05),edited:true,dupGroup});
+    cursor=cDst1;
+   }
+  }
+  if(rawParts.length)rawParts[rawParts.length-1].endSec=nextTotal;
+  const {grid:nextGrid,keyChroma:nextChroma}=remapTimeline(slices,grid,keyChroma,nextTotal);
+  const normParts=normalize(rawParts,nextGrid,nextTotal);
+  return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:nextTotal,insertedIndex:index+1,dupGroup,srcStartSec:srcStart,srcEndSec:srcEnd};
+ }
+ function duplicatePartAudio(channels,sampleRate,part,totalSec,crossfadeMs=null){
+  if(!Array.isArray(channels)||!channels.length||!part)return null;
+  const totalFrames=channels[0].length,sr=Math.max(1,Number(sampleRate)||44100);
+  const sSec=Number(part.srcStartSec??part.startSec),eSec=Number(part.srcEndSec??part.endSec);
+  if(!Number.isFinite(sSec)||!Number.isFinite(eSec))return null;
+  const s0=Math.max(0,Math.min(totalFrames,Math.round(sSec*sr)));
+  const s1=Math.max(s0,Math.min(totalFrames,Math.round(eSec*sr)));
+  const segLen=s1-s0;
+  if(segLen<=0)return null;
+  const nextFrames=totalFrames+segLen;
+  const nextChannels=channels.map(ch=>{
+   const out=new Float32Array(nextFrames);
+   if(s1>0)out.set(ch.subarray(0,s1),0);
+   out.set(ch.subarray(s0,s1),s1);
+   if(s1<totalFrames)out.set(ch.subarray(s1,totalFrames),s1+segLen);
    return out;
   });
-  return {channels:nextChannels,frames:totalFrames,slices:frameSlices};
+  // Only seam 1 (s1 meeting s0) is non-contiguous; seam 2 (s1+segLen) continues naturally from ch[s1-1] to ch[s1].
+  if(crossfadeMs!==0){
+   smartSpliceSeam(channels,nextChannels,sr,{
+    seam:s1,
+    prevSrcEnd:s1,
+    prevLen:s1,
+    currSrcStart:s0,
+    currLen:segLen,
+    targetMs:crossfadeMs
+   });
+  }
+  return {channels:nextChannels,frames:nextFrames,insertedStart:s1,insertedEnd:s1+segLen};
  }
- return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,reorderIndices,reorderZone,rearrangePlan,rearrangeAudio,
+ function deletePartPlan(parts,index,grid,total,keyChroma=null){
+  if(!Array.isArray(parts)||parts.length<2||!Number.isInteger(index)||index<0||index>=parts.length)return null;
+  const durTotal=Number.isFinite(Number(total))&&Number(total)>0?Number(total):(parts[parts.length-1]?.endSec||0);
+  const rem=parts[index];
+  const remStart=index===0?0:rem.startSec,remEnd=index===parts.length-1?durTotal:rem.endSec;
+  const remDur=Math.max(.001,remEnd-remStart),nextTotal=Math.max(.05,durTotal-remDur);
+  const slices=[],rawParts=[];
+  const cutsOf=p=>p.cuts??(p.subParts&&p.subParts.length>1?p.subParts.slice(1).map(q=>q.startSec):[]);
+  let cursor=0;
+  for(let k=0;k<parts.length;k++){
+   if(k===index)continue;
+   const p=parts[k];
+   const s0=k===0?0:p.startSec,s1=k===parts.length-1?durTotal:p.endSec,d=Math.max(.001,s1-s0);
+   const dst0=cursor,dst1=cursor+d,shift=dst0-s0;
+   slices.push({oldIndex:k,srcStartSec:s0,srcEndSec:s1,dstStartSec:dst0,dstEndSec:dst1,durationSec:d,shiftSec:shift});
+   rawParts.push({startSec:dst0,endSec:dst1,label:p.label,segmentsPerBar:p.segmentsPerBar,groups:p.groups??null,
+    cuts:cutsOf(p).map(c=>c+shift).filter(c=>c>dst0+.05&&c<dst1-.05),edited:true,...(p.dupGroup?{dupGroup:p.dupGroup}:{})});
+   cursor=dst1;
+  }
+  if(!rawParts.length)return null;
+  rawParts[0].startSec=0;
+  rawParts[rawParts.length-1].endSec=nextTotal;
+  const {grid:nextGrid,keyChroma:nextChroma}=remapTimeline(slices,grid,keyChroma,nextTotal);
+  const normParts=normalize(rawParts,nextGrid,nextTotal);
+  return {slices,parts:normParts,grid:nextGrid,keyChroma:nextChroma,durationSec:nextTotal,focusIndex:Math.min(index,normParts.length-1),remStartSec:remStart,remEndSec:remEnd};
+ }
+ function deletePartAudio(channels,sampleRate,part,totalSec,crossfadeMs=null){
+  if(!Array.isArray(channels)||!channels.length||!part)return null;
+  const totalFrames=channels[0].length,sr=Math.max(1,Number(sampleRate)||44100);
+  const sSec=Number(part.remStartSec??part.startSec),eSec=Number(part.remEndSec??part.endSec);
+  if(!Number.isFinite(sSec)||!Number.isFinite(eSec))return null;
+  const s0=Math.max(0,Math.min(totalFrames,Math.round(sSec*sr)));
+  const s1=Math.max(s0,Math.min(totalFrames,Math.round(eSec*sr)));
+  const segLen=s1-s0,nextFrames=totalFrames-segLen;
+  if(segLen<=0||nextFrames<64)return null;
+  const nextChannels=channels.map(ch=>{
+   const out=new Float32Array(nextFrames);
+   if(s0>0)out.set(ch.subarray(0,s0),0);
+   if(s1<totalFrames)out.set(ch.subarray(s1,totalFrames),s0);
+   return out;
+  });
+  if(crossfadeMs!==0&&s0>0&&s1<totalFrames){
+   smartSpliceSeam(channels,nextChannels,sr,{
+    seam:s0,
+    prevSrcEnd:s0,
+    prevLen:s0,
+    currSrcStart:s1,
+    currLen:totalFrames-s1,
+    targetMs:crossfadeMs
+   });
+  }
+  return {channels:nextChannels,frames:nextFrames,seamFrame:s0};
+ }
+ return Object.freeze({snapTime,snapRange,moveBoundary,split,merge,setLabel,addCut,subdivideEven,subdivideEvery,setCuts,moveCut,removeCut,clearCuts,shade,nextLetter,normalize,colorOf,keyOf,load,save,clear,kinds,setKind,decorate,displayName,sectionName,tagParts,unitForRange,subLetter,OCC_COLORS:OCC,loadResult,saveResult,clearResult,tonalList,tonalFor,saveTonal,clearTonal,current,snapMode,setSnapMode,reorderIndices,reorderZone,rearrangePlan,rearrangeAudio,duplicatePartPlan,duplicatePartAudio,deletePartPlan,deletePartAudio,smartSpliceSeam,
   subscribe:f=>(listeners.add(f),()=>listeners.delete(f))});
 }
 const __xenSongPartsEdit=__xenSongPartsEditFactory(typeof localStorage!=='undefined'?localStorage:null);
