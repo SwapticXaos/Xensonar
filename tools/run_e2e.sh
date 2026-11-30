@@ -12,10 +12,18 @@
 #   XEN_E2E_ONLY=<regex>        restrict to matching test paths (any mode)
 set -u
 cd "$(dirname "$0")/.."
-mode=${1:-all}
-case "$mode" in all|--fast|--measure) ;; *) echo "usage: $0 [--fast|--measure]"; exit 2;; esac
+mode=all; skip_index_check=0
+for arg in "$@"; do
+  case "$arg" in
+    all|--fast|--measure) mode="$arg" ;;
+    --skip-index-check) skip_index_check=1 ;;
+    *) echo "usage: $0 [all|--fast|--measure] [--skip-index-check]"; exit 2 ;;
+  esac
+done
 python3 tools/build.py --probe >/dev/null || exit 1
-python3 tools/build.py --check >/dev/null || exit 1
+if [[ "$skip_index_check" -eq 0 ]]; then
+  python3 tools/build.py --check >/dev/null || exit 1
+fi
 logs=dist/e2e-logs; rm -rf "$logs"; mkdir -p "$logs"
 jobs=${XEN_E2E_JOBS:-3}
 declare -A measure=()
