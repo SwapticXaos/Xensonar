@@ -34,8 +34,11 @@ const modes=(process.argv[3]||'bar,beat,count,off').split(',');
  await E(FIND+`c.scrollIntoView({block:'center'});'ok'`);await p.waitForTimeout(300);st=await state();
  for(const mode of modes){
   await E(`localStorage.setItem('xensonar.songParts.snap.v1','${mode}');'ok'`);
-  const unit=mode==='bar'?2:0.5;await p.locator('canvas').first().evaluate(()=>0);
+  // bar / count snap to the Taktometer grid (default session tempo 108 BPM since the tempo consolidation), beat to the analysed beat grid (120 BPM here)
+  const unit=mode==='bar'?240/108:mode==='count'?60/108:0.5;await p.locator('canvas').first().evaluate(()=>0);
   st=await state();const yMid=st.y+st.h*0.5;
+  // GRAB-EDGE-01: a press on an edge of the previous mode's mask resizes it; start every mode from a caret far away so 'new' is really new
+  await E(FIND+`ed.doc=globalThis.__XenWaveCoreW01.setSelection(ed.doc,Math.round(11.5*ed.doc.sampleRate),Math.round(11.5*ed.doc.sampleRate));ed.applySelection();ed.refresh(false);'ok'`);await p.waitForTimeout(400);st=await state();
   // 1) new mask from 1.13 s to 5.37 s
   await drag(px(1.13),yMid,px(5.37),yMid);check('new',mode,unit);
   // 2) right edge to ~7.71 s
@@ -54,10 +57,10 @@ const modes=(process.argv[3]||'bar,beat,count,off').split(',');
  const sec=()=>[st.s/st.sr,st.e/st.sr],yM=()=>st.y+st.h*.5;
  for(const m of ['bar','off']){
   await snap(m);await setView(0,12);await setSel(0,st.frames/st.sr);/* whole file, larger than the view */
-  await drag(st.x+st.w-3,yM(),px(9.3),yM());const [a,e]=sec();
-  expect(m+' · whole-file mask, right view border',a<1e-3&&e<12&&(m==='off'?Math.abs(e-9.3)<.05:Math.abs(e/2-Math.round(e/2))<.02),'start '+a.toFixed(3)+' end '+e.toFixed(3));
+  const bn=await bars();/* bars of the whole-file mask, read before the drag changes them */await drag(st.x+st.w-3,yM(),px(9.3),yM());const [a,e]=sec();
+  expect(m+' · whole-file mask, right view border',a<1e-3&&e<12&&(m==='off'?Math.abs(e-9.3)<.05:(()=>{/* a whole-file mask fits the Taktometer: bars = round(file / bar), bar length = file / bars */const nb=parseFloat(bn)||15,u=st.frames/st.sr/nb;return Math.abs(e/u-Math.round(e/u))<.02})()),'start '+a.toFixed(3)+' end '+e.toFixed(3));
   await setSel(0,st.frames/st.sr);await drag(st.x+3,yM(),px(2.7),yM());const [a2,e2]=sec();
-  expect(m+' · whole-file mask, left view border',Math.abs(e2-st.frames/st.sr)<1e-3&&(m==='off'?Math.abs(a2-2.7)<.05:Math.abs(a2/2-Math.round(a2/2))<.02),'start '+a2.toFixed(3)+' end '+e2.toFixed(3));
+  expect(m+' · whole-file mask, left view border',Math.abs(e2-st.frames/st.sr)<1e-3&&(m==='off'?Math.abs(a2-2.7)<.05:Math.abs(a2/(240/108)-Math.round(a2/(240/108)))<.02),'start '+a2.toFixed(3)+' end '+e2.toFixed(3));
  }
  await snap('off');await setView(0,12);await setSel(1.0,1.12);/* ~13 px wide */
  await drag(px(1.12)+3,yM(),px(3.0),yM());{const [a,e]=sec();expect('off · narrow mask, right edge wins',Math.abs(a-1)<.01&&Math.abs(e-3)<.05,'start '+a.toFixed(3)+' end '+e.toFixed(3))}
