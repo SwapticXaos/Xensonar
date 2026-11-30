@@ -46,7 +46,8 @@ if [[ "$mode" != --measure && ${#functional[@]} -gt 0 ]]; then
   # a functional test that is red under parallel load gets one quiet repeat before it counts as red
   for t in "${again[@]:-}"; do [ -n "$t" ] || continue
     if node "$t" dist/XenSonar_PROBE.html >"$logs/$(basename "$t" .cjs).repeat.log" 2>&1; then pass=$((pass+1)); flaky+=("$t (functional, red only under parallel load)"); echo "   FLAKY $t"
-    else failed+=("$t"); echo "!! RED  $t"; tail -5 "$logs/$(basename "$t" .cjs).repeat.log" | sed 's/^/      /'; fi
+    else failed+=("$t"); echo "!! RED  $t"; tail -5 "$logs/$(basename "$t" .cjs).repeat.log" | sed 's/^/      /';
+      if [[ -n "${GITHUB_ACTIONS:-}" ]]; then msg=$(tail -6 "$logs/$(basename "$t" .cjs).repeat.log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g'); echo "::error file=$t,title=E2E functional failed: $t::$msg"; fi; fi
   done
   echo "   ($((SECONDS-t0)) s)"
 fi
@@ -58,7 +59,8 @@ if [[ "$mode" != --fast && ${#measured[@]} -gt 0 ]]; then
     cp "$logs/$(basename "$t" .cjs).log" "$logs/$(basename "$t" .cjs).first.log"
     read -r st2 sec2 _ < <(one "$t")
     if [[ $st2 == ok ]]; then pass=$((pass+1)); flaky+=("$t (measurement, green on repeat)"); echo "   FLAKY ${sec}s+${sec2}s $t"
-    else failed+=("$t"); echo "!! RED  ${sec}s+${sec2}s $t"; tail -5 "$logs/$(basename "$t" .cjs).log" | sed 's/^/      /'; fi
+    else failed+=("$t"); echo "!! RED  ${sec}s+${sec2}s $t"; tail -5 "$logs/$(basename "$t" .cjs).log" | sed 's/^/      /';
+      if [[ -n "${GITHUB_ACTIONS:-}" ]]; then msg=$(tail -6 "$logs/$(basename "$t" .cjs).log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g'); echo "::error file=$t,title=E2E measurement failed: $t::$msg"; fi; fi
   done
   echo "   ($((SECONDS-t0)) s)"
 fi
@@ -68,7 +70,8 @@ if [[ "$mode" != --measure ]]; then
   for t in ui_side_arrows mix_audio_browser ui_visual_restore power_browser_smoke test_stamp_full_browser_p37; do
     want "tests/$t.cjs" || continue
     if bash -c "set -o pipefail; node tests/$t.cjs >'$logs/$t.log' 2>&1 && tail -1 '$logs/$t.log'" >/dev/null; then pass=$((pass+1)); echo "   ok   tests/$t.cjs"
-    else failed+=("tests/$t.cjs"); echo "!! RED  tests/$t.cjs"; tail -5 "$logs/$t.log" | sed 's/^/      /'; fi
+    else failed+=("tests/$t.cjs"); echo "!! RED  tests/$t.cjs"; tail -5 "$logs/$t.log" | sed 's/^/      /';
+      if [[ -n "${GITHUB_ACTIONS:-}" ]]; then msg=$(tail -6 "$logs/$t.log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g'); echo "::error file=tests/$t.cjs,title=E2E legacy failed: tests/$t.cjs::$msg"; fi; fi
   done
   git checkout -- docs/UI_VISUAL_RESTORE.json 2>/dev/null || true # ui_visual_restore rewrites its report on every run
 fi

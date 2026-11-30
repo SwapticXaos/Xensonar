@@ -318,11 +318,19 @@
   }
   const __XenIDB = Object.freeze({ open: openIdb });
 
-  root.__XenFFT = __XenFFT;
-  root.__XenWav = __XenWav;
-  root.__XenWorker = __XenWorker;
-  root.__XenCurves = __XenCurves;
-  root.__XenIDB = __XenIDB;
+  if (typeof globalThis !== 'undefined'){
+    globalThis.__XenFFT = __XenFFT;
+    globalThis.__XenWav = __XenWav;
+    globalThis.__XenWorker = __XenWorker;
+    globalThis.__XenCurves = __XenCurves;
+    globalThis.__XenIDB = __XenIDB;
+  } else {
+    root.__XenFFT = __XenFFT;
+    root.__XenWav = __XenWav;
+    root.__XenWorker = __XenWorker;
+    root.__XenCurves = __XenCurves;
+    root.__XenIDB = __XenIDB;
+  }
   if (typeof module !== 'undefined' && module.exports){
     module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB };
   }

@@ -1368,11 +1368,19 @@ window.XenSonarXMemMelodicCutoverTest=Object.freeze({
   }
   const __XenIDB = Object.freeze({ open: openIdb });
 
-  root.__XenFFT = __XenFFT;
-  root.__XenWav = __XenWav;
-  root.__XenWorker = __XenWorker;
-  root.__XenCurves = __XenCurves;
-  root.__XenIDB = __XenIDB;
+  if (typeof globalThis !== 'undefined'){
+    globalThis.__XenFFT = __XenFFT;
+    globalThis.__XenWav = __XenWav;
+    globalThis.__XenWorker = __XenWorker;
+    globalThis.__XenCurves = __XenCurves;
+    globalThis.__XenIDB = __XenIDB;
+  } else {
+    root.__XenFFT = __XenFFT;
+    root.__XenWav = __XenWav;
+    root.__XenWorker = __XenWorker;
+    root.__XenCurves = __XenCurves;
+    root.__XenIDB = __XenIDB;
+  }
   if (typeof module !== 'undefined' && module.exports){
     module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB };
   }
@@ -25046,7 +25054,7 @@ var __F350Donor=(()=>{
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
- const fft=(re,im,inverse=false)=>__XenFFT.fft(re,im,inverse);
+ const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
  function pitch(samples,sr,center){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.

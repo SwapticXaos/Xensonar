@@ -854,7 +854,7 @@ var __F350Donor=(()=>{
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
- const fft=(re,im,inverse=false)=>__XenFFT.fft(re,im,inverse);
+ const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
  function pitch(samples,sr,center){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.
