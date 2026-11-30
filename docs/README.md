@@ -41,6 +41,7 @@ Zuerst lesen (in dieser Reihenfolge): `../CLAUDE.md` (Arbeitsregeln) → `PRODUC
 | Keyboard-Hold + Mausziehen: Morph und Ball/Glissando parallel (Ball fror ein) | `PATCH_HOLD-GLISS-01.md` |
 | Technische Schuldenrunde 30.11. (toter Code, englische Tooltips, rote Tests, offen gelassen) | `PATCH_TECHDEBT-1130.md` |
 | Aufnahme-Leiste im Live Room (Master Recording, Stems) neu geordnet | `PATCH_REC-UI-02.md` |
+| Die 12 roten Browser-Tests der Wave-Editor-Phase: Ursachen, behobener Multitrack-Fehler (Peak-Block) | `PATCH_TESTS-WAVE-1130.md` |
 | Was ist als Nächstes denkbar? | `NEXT_STEPS.md`, `AUDIT_2026-11-13.md` (Abschnitt „Empfohlene Reihenfolge“) |
 
 Datierte Dokumente sind Momentaufnahmen: Zahlen darin gelten für den genannten Tag (siehe die Nachträge in `ARCHITECTURE.md` und `HOT_COLD_CONTRACT.md`).
