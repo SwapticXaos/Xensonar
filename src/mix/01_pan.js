@@ -212,16 +212,16 @@ const __XenPan=(()=>{
   };
   ctx.addEventListener?.('statechange',onStateChange);return node;
  }
- /* PAN-BAL-02: one RFL insert chain (Balance -> LaneShift -> EQ) per context. Further
-  * listeners such as the forge send tap the post-EQ output of that chain. Previously a
-  * second route() call built a full duplicate chain (2x panner, 2x pitch worklet,
-  * 2x EQ worklet) for the identical signal. Falls back to the old route if no tap exists. */
+ /* PAN-BAL-02 / WAVE-1: one insert chain (Balance -> [BassDuck / LaneShift] -> EQ) per
+  * context. Further listeners such as the RFL forge send or Bass Enter-Hold PsyFX send
+  * tap the post-EQ output of that chain instead of building a full duplicate chain
+  * (2x panner, 2x duck/pitch, 2x EQ worklet) for the identical signal. */
  const tapped=new WeakMap();
  function tap(ctx,kind,primaryDestination,source,extraDestination){
-  if(!ctx||!source||!extraDestination)return false;
+  if(!ctx||!primaryDestination||!extraDestination)return false;
   const input=route(ctx,kind,primaryDestination);
   const eqOut=(kind==='bass'||kind==='rootFollow')&&typeof __XenEQ!=='undefined'&&typeof __XenEQ.routeOutput==='function'?__XenEQ.routeOutput(ctx,kind,primaryDestination):null;
-  if(!eqOut||input===primaryDestination){try{source.connect(route(ctx,kind,extraDestination))}catch{}return false}
+  if(!eqOut||input===primaryDestination){if(source)try{source.connect(route(ctx,kind,extraDestination))}catch{}return false}
   let seen=tapped.get(eqOut);if(!seen){seen=new WeakSet();tapped.set(eqOut,seen)}
   if(!seen.has(extraDestination)){try{eqOut.connect(extraDestination);seen.add(extraDestination)}catch{}}
   return true;

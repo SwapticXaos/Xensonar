@@ -29,12 +29,10 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
     }
   }
   if(typeof indexedDB==='undefined')fail('OPFS denied and IndexedDB unavailable. No recording data was changed.');
-  const db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open('xensonar-mru01-flac-temp-v1',1);
-    req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});};
-    req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>{try{d.close()}catch{}};resolve(d)};
-    req.onerror=()=>reject(req.error||Error('Cannot open FLAC temporary storage.'));
-    req.onblocked=()=>reject(Error('FLAC temporary storage is blocked by another tab.'));
+  const db=await globalThis.__XenIDB.open('xensonar-mru01-flac-temp-v1',1,{
+    onUpgrade:d=>{if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});},
+    openErrorMessage:'Cannot open FLAC temporary storage.',
+    blockedMessage:'FLAC temporary storage is blocked by another tab.'
   });
   const MAX=1048576;
   let index=0,buffer=new Uint8Array(MAX),used=0,header=null,expectPlaceholder=true,headerMode=false,closed=false,removed=false;
@@ -99,7 +97,7 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     throw Error('Invalid FLAC crop boundaries.');
   const totalFrames=endFrame-startFrame;
   const key='xen-mru01-flac-'+meta.id+'-'+Date.now()+'-'+bitsPerSample+'.flac';
-  let worker=null,workerUrl=null,closed=false,saved=false;
+  let worker=null,disposeWorker=null,closed=false,saved=false;
   const vendorLength=new TextEncoder().encode('XenSonar Recorder F3.19.1').length;
   const seekStep=Math.ceil(meta.sampleRate*10/4096)*4096;
   const expectedSeekPoints=Math.ceil(totalFrames/seekStep);
@@ -109,8 +107,8 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     sink=await __xenMRUFlacOutput(key,prefixBytes,{forceIdb});
     writable=sink.writable;
     await writable.write(new Uint8Array(prefixBytes));
-    workerUrl=URL.createObjectURL(new Blob(['('+f319FlacWorkerEntry.toString()+')()'],{type:'text/javascript'}));
-    worker=new Worker(workerUrl);
+    const spawned=globalThis.__XenWorker.spawn('('+f319FlacWorkerEntry.toString()+')()');
+    worker=spawned.worker;disposeWorker=spawned.dispose;
     const result=await new Promise((resolve,reject)=>{
       let terminal=false;
       async function abort(error){
@@ -163,8 +161,7 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
     console.warn('[XenSonar] OPFS FLAC export denied during encoding; retrying in IndexedDB.',error?.name);
   }finally{
     if(!closed&&writable)try{await writable.abort()}catch{};
-    try{worker?.terminate()}catch{};
-    if(workerUrl)URL.revokeObjectURL(workerUrl);
+    if(disposeWorker)disposeWorker();else try{worker?.terminate()}catch{};
     if(!saved&&sink)try{await sink.release()}catch{};
   }
   if(retryIdb)return __xenLongSessionEncodeFlac(meta,bitsPerSample,onProgress,rangeFrames,true);

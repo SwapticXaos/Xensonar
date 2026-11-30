@@ -2,6 +2,7 @@
 // AUDIO-ANALYSE-01 (Wave Editor analysis core, no browser): tempo, root in Hz, tuning system and scale of an audio region, and where they change.
 // Synthetic, seeded music with known answers; negative cases must say "not determined" instead of inventing a key.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 const extract=require('./helpers/extract_function.cjs'),{render,rng}=require('./helpers/analysis_synth.cjs');
 const src=p=>fs.readFileSync(path.join(__dirname,'..','src',p),'utf8');
 const file=src('post-oct/015b-xen-wave-analysis.js'),code=['__xenAnalysisToolsFactory','__audioCarrierAnalysisFactory','__audioAnalysisFactory'].map(n=>extract(file,n)).join('\n')+

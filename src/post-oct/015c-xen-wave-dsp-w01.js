@@ -444,9 +444,7 @@
     }
     /* FX-PALETTE-01 · Tuning Resonator / Harmonic Memory (from Collective Memory): resonators on a pitch set over a root that is found in the
        audio itself (harmonic-sum on an averaged spectrum) or typed. Offline: the "memory" is the whole selection, not a guess per second. */
-    function fftMag(re){const n=re.length,im=new Float64Array(n);for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){const t=re[i];re[i]=re[j];re[j]=t}}
-      for(let len=2;len<=n;len<<=1){const ang=-TAU/len,wr=Math.cos(ang),wi=Math.sin(ang);for(let s0=0;s0<n;s0+=len){let ar=1,ai=0;for(let k=0;k<len/2;k++){const a=s0+k,b=a+len/2,br=re[b]*ar-im[b]*ai,bi=re[b]*ai+im[b]*ar;re[b]=re[a]-br;im[b]=im[a]-bi;re[a]+=br;im[a]+=bi;const nr=ar*wr-ai*wi;ai=ar*wi+ai*wr;ar=nr}}}
-      const mag=new Float64Array(n/2);for(let k=0;k<n/2;k++)mag[k]=Math.hypot(re[k],im[k]);return mag}
+    function fftMag(re){return globalThis.__XenFFT.fftMag(re);}
     function detectRootHz(data,length){const N=8192;if(length<N/2)return 110;const frames=Math.max(1,Math.min(48,Math.floor(length/N))),hop=frames>1?Math.floor((length-N)/(frames-1)):0,avg=new Float64Array(N/2);
       for(let f=0;f<frames;f++){const re=new Float64Array(N),at=f*hop;for(let i=0;i<N&&at+i<length;i++){let x=0;for(const ch of data)x+=ch[at+i];re[i]=x/data.length*(0.5-0.5*Math.cos(TAU*i/(N-1)))}const m=fftMag(re);for(let k=0;k<avg.length;k++)avg[k]+=m[k]}
       const bin=sampleRate/N,at=hz=>{const k=hz/bin,a=Math.floor(k);return a+1<avg.length?avg[a]*(1-(k-a))+avg[a+1]*(k-a):0};let best=110,score=-1;
@@ -733,8 +731,10 @@
       } catch(error) {reject(error);return;}
       if(jobs.has(job.jobId)) jobs.get(job.jobId).cancel('Gleichnamiger Renderauftrag ersetzt.');
       if(!workerURL) {
-        const source="'use strict';const registry=("+makeRegistry.toString()+")();const engine=("+workerEngine.toString()+")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
+        const fftPrelude=typeof global.__XenFFT?.workerSource==='function'?global.__XenFFT.workerSource()+'\n':'';
+        const source="'use strict';"+fftPrelude+"const registry=("+makeRegistry.toString()+")();const engine=("+workerEngine.toString()+")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
         workerURL=global.URL.createObjectURL(new Blob([source],{type:'application/javascript'}));
+        global.__XenWorker?.trackUrl?.(workerURL);
       }
       let worker;
       try {worker=new Worker(workerURL);}catch(error){reject(error);return;}
@@ -757,7 +757,7 @@
   }
   function cancel(jobId){const job=jobs.get(jobId);if(job){job.cancel();return true;}return false;}
   function cancelDocument(documentId){for(const job of Array.from(jobs.values()))if(job.documentId===documentId)job.cancel();}
-  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){global.URL.revokeObjectURL(workerURL);workerURL=null;}}
+  function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){if(typeof global.__XenWorker?.revokeUrl==='function')global.__XenWorker.revokeUrl(workerURL);else global.URL.revokeObjectURL(workerURL);workerURL=null;}}
   global.__XenWaveDSPW01=Object.freeze({version:'W01.1',registry,getRegistry:()=>registry,render:renderStaged,graphOptions,cancel,cancelDocument,dispose,capabilities:Object.freeze({worker:true,stereo:true,automation:true,tailModes:['truncate','overlay','extend'],pitchShift:false,timeStretch:false,/* the effect CHAIN has neither; the editor's Pitch / Time edit (MTW-03) uses the shared offline pitch engine */noiseReduction:false,declip:false})});
 })(typeof window!=='undefined'?window:globalThis);
 globalThis.__XenWaveDSPW01;

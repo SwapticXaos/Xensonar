@@ -4,15 +4,15 @@ const {read,declaration}=require('./p37_test_tools.cjs');
 // Execute the actual generated Worker script in a VM message harness. This is
 // a DSP/parity test, not a browser/thread/AudioContext latency measurement.
 class VMWorker{
- constructor(url){this.ended=false;this.ready=resolveObjectURL(url).text().then(code=>{const seededMath=Object.create(Math);let seed=123;seededMath.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);this.context=vm.createContext({Float32Array,Float64Array,Uint8Array,Math:seededMath,performance,Promise,console,setTimeout,postMessage:data=>{if(!this.ended)this.onmessage?.({data});}});vm.runInContext(code,this.context);});}
+ constructor(url){this.ended=false;this.ready=resolveObjectURL(url).text().then(code=>{const seededMath=Object.create(Math);let seed=123;seededMath.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);this.context=vm.createContext({Float32Array,Float64Array,Uint8Array,Uint32Array,Math:seededMath,performance,Promise,console,setTimeout,postMessage:data=>{if(!this.ended)this.onmessage?.({data});}});vm.runInContext(code,this.context);});}
  postMessage(data){void this.ready.then(()=>{if(!this.ended)this.context.onmessage({data});}).catch(error=>this.onerror?.({message:error.message,preventDefault(){}}));}
  terminate(){this.ended=true;}
 }
 function buffer(channels,length,sampleRate){const data=Array.from({length:channels},()=>new Float32Array(length));return {length,numberOfChannels:channels,sampleRate,duration:length/sampleRate,getChannelData:i=>data[i],copyToChannel:(a,i)=>data[i].set(a)};}
 const ctx={sampleRate:22050,createBuffer:buffer};
-const sandbox={Float32Array,Float64Array,Uint8Array,Math,Number,Object,Array,Map,Set,WeakMap,Blob,URL,Response,DecompressionStream,atob,DOMException,performance,console,setTimeout,clearTimeout,setInterval,clearInterval,Worker:VMWorker};
+const sandbox={Float32Array,Float64Array,Uint8Array,Uint32Array,Math,Number,Object,Array,Map,Set,WeakMap,Blob,URL,Response,DecompressionStream,atob,DOMException,performance,console,setTimeout,clearTimeout,setInterval,clearInterval,Worker:VMWorker};
 vm.createContext(sandbox);
-let src='const EM=20,cQ=20000,Ar=10,JNe=16,ZNe=32,e5e=24,t5e=64,n5e=32768,TAU=Math.PI*2;\n';
+let src=read('src/audio/00_dsp_primitives.js')+'\nconst EM=20,cQ=20000,Ar=10,JNe=16,ZNe=32,e5e=24,t5e=64,n5e=32768,TAU=Math.PI*2;\n';
 for(const n of ['hs'])src+=declaration('src/app/forge/03_spectral_grid_and_archives.js',n)+'\n';
 for(const n of ['mNe','lx'])src+=declaration('src/app/forge/05_forge_state_and_analysis.js',n)+'\n';
 for(const n of ['__fSpeed2OfflineWaveform','r5e','a5e'])src+=declaration('src/app/forge/07_preview_cache_and_controls.js',n)+'\n';

@@ -4,7 +4,7 @@ function __f347OriginalCeciliaDSPFactory(){
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Klangberechnung abgebrochen.','AbortError');};
- function fft(re,im,inverse=false){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}for(let s=2;s<=n;s*=2){const a=(inverse?2:-2)*Math.PI/s,cs=Math.cos(a),sn=Math.sin(a);for(let from=0;from<n;from+=s){let wr=1,wi=0;for(let k=0;k<s/2;k++){const x=from+k,y=x+s/2,tr=re[y]*wr-im[y]*wi,ti=re[y]*wi+im[y]*wr;re[y]=re[x]-tr;im[y]=im[x]-ti;re[x]+=tr;im[x]+=ti;const tmp=wr*cs-wi*sn;wi=wr*sn+wi*cs;wr=tmp;}}}if(inverse)for(let k=0;k<n;k++){re[k]/=n;im[k]/=n;}}
+ function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  async function complement(donor,synth,sr,strength,options){if(strength===0)return synth;const n=2048,hop=512,bands=24,window=Float64Array.from({length:n},(_,i)=>Math.sin(Math.PI*(i+.5)/n));
   const out=new Float32Array(synth.length),weights=new Float32Array(synth.length),dr=new Float64Array(n),di=new Float64Array(n),re=new Float64Array(n),im=new Float64Array(n),smooth=new Float64Array(bands).fill(1),bins=Int16Array.from({length:n/2+1},(_,k)=>clamp(Math.floor(Math.log(Math.max(40,k*sr/n)/40)/Math.log(sr*.5/40)*bands),0,bands-1));
   let frames=0;for(let start=-n+hop;start<synth.length;start+=hop){check(options);dr.fill(0);di.fill(0);re.fill(0);im.fill(0);for(let j=0;j<n;j++){const at=start+j;if(at>=0&&at<synth.length){dr[j]=donor[at]*window[j];re[j]=synth[at]*window[j];}}fft(dr,di);fft(re,im);

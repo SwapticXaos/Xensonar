@@ -6,6 +6,7 @@
 //  - every pitch set (harmonics, JI 5, JI 7, EDO, Bohlen–Pierce) and every material gives a DIFFERENT colour (palette, no sameness)
 //  - deterministic: the same job renders the same samples
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 const extract=require('./helpers/extract_function.cjs');
 const src=fs.readFileSync(path.join(__dirname,'..','src','post-oct','015c-xen-wave-dsp-w01.js'),'utf8');
 const registry=new Function('return ('+extract(src,'makeRegistry')+')()')();

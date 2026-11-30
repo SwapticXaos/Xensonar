@@ -902,6 +902,14 @@ function createNodalLiveRuntime({model, kernelFactory}) {
         node.port.postMessage({type:'pcm-hold-remove',pcmId:victim.id});
       }return true;
     }
+    function spawnPreviewWorker(name){
+      if(typeof globalThis.__XenWorker?.spawnNodalKernel==='function'){
+        return globalThis.__XenWorker.spawnNodalKernel(nodalPreviewWorkerEntry,[kernelFactory],{name});
+      }
+      const code='('+nodalPreviewWorkerEntry.toString()+')('+kernelFactory.toString()+');';
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      return {worker:new Worker(url,{name}),url};
+    }
     function holdPcmNext(){
       if(disposed||holdPcmBusy||context.state!=='running')return;
       // Live gestures always outrank speculative grid preparations. The same
@@ -914,8 +922,9 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL?.createObjectURL!=='function')return;
       try{
         if(!holdPcmWorker){
-          holdPcmWorkerUrl=URL.createObjectURL(new Blob(['('+nodalPreviewWorkerEntry.toString()+')('+kernelFactory.toString()+');'],{type:'text/javascript'}));
-          holdPcmWorker=new Worker(holdPcmWorkerUrl,{name:'xensonar-nodal-hold-attack'});
+          const spawned=spawnPreviewWorker('xensonar-nodal-hold-attack');
+          holdPcmWorkerUrl=spawned.url;
+          holdPcmWorker=spawned.worker;
         }
         const worker=holdPcmWorker;
         let completed=false;
@@ -1144,9 +1153,9 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       const generation=g2Generation;
       let worker,url;
       try{
-        const code='('+nodalPreviewWorkerEntry.toString()+')('+kernelFactory.toString()+');';
-        url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-        worker=new Worker(url,{name:'xensonar-nodal-g2-pcm-cache'});
+        const spawned=spawnPreviewWorker('xensonar-nodal-g2-pcm-cache');
+        url=spawned.url;
+        worker=spawned.worker;
         g2Worker=worker;g2WorkerUrl=url;
         let done=false;
         const finish=(error,result)=>{
@@ -1410,11 +1419,11 @@ function createNodalLiveRuntime({model, kernelFactory}) {
       if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL?.createObjectURL!=='function')
         throw new Error('G1 requires an offline worker (no main-thread rendering)');
       const plan=record.plan,id=++pocSequence,spec=pocSpec(instrument,options),planId=record.id;
-      const code='('+nodalPreviewWorkerEntry.toString()+')('+kernelFactory.toString()+');';
       let worker,url;
       try {
-        url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-        worker=new Worker(url,{name:'xensonar-nodal-pcm-poc'});pocWorker=worker;
+        const spawned=spawnPreviewWorker('xensonar-nodal-pcm-poc');
+        url=spawned.url;
+        worker=spawned.worker;pocWorker=worker;
         const result=await new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>reject(new Error('Nodal PCM PoC render timed out')),15000);
           worker.onmessage=({data})=>{clearTimeout(timer);data.type==='rendered'?resolve(data):reject(new Error(data.message||'PCM render failed'));};

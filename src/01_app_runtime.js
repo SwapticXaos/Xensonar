@@ -266,6 +266,16 @@ function __f35612RecordStore(dbName, errors = {}) {
   const storeName = 'records';
   const failure = (error, key) => error ?? (errors[key] ? new Error(errors[key]) : error);
   function open() {
+    if (typeof globalThis.__XenIDB?.open === 'function') {
+      return globalThis.__XenIDB.open(dbName, 1, {
+        idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
+        onUpgrade: db => {
+          if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
+        },
+        unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
+        openErrorMessage: errors.open || 'Failed to open IndexedDB.'
+      });
+    }
     return new Promise((resolve, reject) => {
       if (errors.unavailable && typeof indexedDB === 'undefined')
         return reject(new Error(errors.unavailable));
@@ -274,6 +284,7 @@ function __f35612RecordStore(dbName, errors = {}) {
         const db = request.result;
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       };
+      request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab.'));
       request.onsuccess = () => {
         const db = request.result;
         db.onversionchange = () => { try { db.close(); } catch {} };
@@ -479,12 +490,12 @@ function __wave39Bank(ctx) {
     if (typeof Worker === 'undefined') { reject(new Error('Wave bank worker unavailable')); return; }
     const workerSource = ire.replace('self.postMessage({type:"prepared",session:s.session,bank:e},[e.buffer])',
       'let lut=new Float64Array(65537);for(let i=0;i<lut.length;i++)lut[i]=Math.tanh(i*8/65536);self.postMessage({type:"prepared",session:s.session,bank:e,tanh:lut},[e.buffer,lut.buffer])');
-    const url = URL.createObjectURL(new Blob([workerSource], {type:'text/javascript'}));
-    let worker, settled=false;
-    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url);error?reject(error):resolve(data)};
+    let worker, disposeWorker=null, settled=false;
+    const finish=(error,data)=>{if(settled)return;settled=true;clearTimeout(timer);if(disposeWorker)disposeWorker();else worker?.terminate();error?reject(error):resolve(data)};
     const timer=setTimeout(()=>finish(new Error('Wave bank preparation timed out')),10000);
     try {
-      worker=new Worker(url,{type:'classic',name:'xensonar-wave-bank'});
+      const spawned=globalThis.__XenWorker.spawn(workerSource,{type:'classic',name:'xensonar-wave-bank'});
+      worker=spawned.worker;disposeWorker=spawned.dispose;
       worker.onerror=e=>finish(new Error(e.message||'Wave bank worker failed'));
       worker.onmessageerror=()=>finish(new Error('Wave bank receipt failed'));
       worker.onmessage=e=>{
@@ -843,13 +854,7 @@ var __F350Donor=(()=>{
  const yieldTask=()=>new Promise(r=>setTimeout(r,0));
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
- function fft(re,im,inverse=false){
-  const n=re.length;
-  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
-  for(let s=2;s<=n;s*=2){const angle=(inverse?2:-2)*Math.PI/s,cs=Math.cos(angle),sn=Math.sin(angle);
-   for(let a=0;a<n;a+=s){let wr=1,wi=0;for(let k=0;k<s/2;k++){const x=a+k,y=x+s/2,tr=re[y]*wr-im[y]*wi,ti=re[y]*wi+im[y]*wr;re[y]=re[x]-tr;im[y]=im[x]-ti;re[x]+=tr;im[x]+=ti;const w=wr*cs-wi*sn;wi=wr*sn+wi*cs;wr=w;}}}
-  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}
- }
+ const fft=(re,im,inverse=false)=>__XenFFT.fft(re,im,inverse);
  function pitch(samples,sr,center){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.

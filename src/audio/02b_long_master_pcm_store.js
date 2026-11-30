@@ -32,15 +32,14 @@ const __xenLongMasterPCM=(()=>{
   let connection=null;
   function database(){
     if(connection)return connection;
-    connection=new Promise((resolve,reject)=>{
-      if(typeof indexedDB==='undefined'){reject(Error('IndexedDB unavailable: long-session recording requires browser storage.'));return;}
-      const req=indexedDB.open(DB,1);
-      req.onupgradeneeded=()=>{const db=req.result;
+    connection=globalThis.__XenIDB.open(DB,1,{
+      onUpgrade:db=>{
         if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE);
         if(!db.objectStoreNames.contains(TAKES))db.createObjectStore(TAKES,{keyPath:'id'});
-      };
-      req.onerror=()=>reject(req.error||Error('Cannot open long-session storage.'));
-      req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};
+      },
+      onVersionChange:()=>{connection=null;},
+      unavailableMessage:'IndexedDB unavailable: long-session recording requires browser storage.',
+      openErrorMessage:'Cannot open long-session storage.'
     }).catch(error=>{connection=null;throw error;});
     return connection;
   }
@@ -71,16 +70,7 @@ const __xenLongMasterPCM=(()=>{
     });
   }
   function header(frames,rate){
-    const bytes=frames*8;
-    if(!Number.isSafeInteger(frames)||frames<1||bytes>0xffffffff-36)
-      throw Error('WAV segment exceeds RIFF 4 GiB limit.');
-    const h=new ArrayBuffer(44),v=new DataView(h);
-    for(const [offset,str] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])
-      for(let i=0;i<str.length;i++)v.setUint8(offset+i,str.charCodeAt(i));
-    v.setUint32(4,bytes+36,true);v.setUint32(16,16,true);v.setUint16(20,3,true);
-    v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*8,true);
-    v.setUint16(32,8,true);v.setUint16(34,32,true);v.setUint32(40,bytes,true);
-    return h;
+    return globalThis.__XenWav.float32StereoHeader(frames,rate);
   }
   function validateMeta(meta){
     if(!meta||!Number.isSafeInteger(meta.frames)||!Number.isSafeInteger(meta.parts)||

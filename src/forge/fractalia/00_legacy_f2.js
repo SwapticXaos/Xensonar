@@ -7,11 +7,7 @@ function createFractaliaLegacyCore(){
  const ENGINE='fractalia-contour-resonance-f2',SIZE=1024,STATES=7,POINTS=128,LEVELS=[1,2,4,8,16,32,64,128,256],TAU=Math.PI*2;
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a)),wrap=v=>v-Math.floor(v);
  const read=(a,x,cyclic=true)=>{const p=(cyclic?wrap(x):clamp(x))*(cyclic?a.length:a.length-1),i=Math.floor(p),f=p-i;return a[i]+(a[cyclic?(i+1)%a.length:Math.min(i+1,a.length-1)]-a[i])*f};
- function fft(re,im,inverse=false){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
-  for(let len=2;len<=n;len<<=1){const angle=(inverse?TAU:-TAU)/len,wr=Math.cos(angle),wi=Math.sin(angle);for(let start=0;start<n;start+=len){let ar=1,ai=0;for(let j=0;j<len/2;j++){
-   const a=start+j,b=a+len/2,br=re[b]*ar-im[b]*ai,bi=re[b]*ai+im[b]*ar;re[b]=re[a]-br;im[b]=im[a]-bi;re[a]+=br;im[a]+=bi;const nr=ar*wr-ai*wi;ai=ar*wi+ai*wr;ar=nr}}}
-  if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
- }
+ function fft(re,im,inverse=false){return globalThis.__XenFFT.fft(re,im,inverse);}
  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const x of Object.values(v))freeze(x);Object.freeze(v)}return v};
  function material(input){
   if(!input||input.schema!=='xensonar.fractalia-material'||input.version!==2)throw Error('Unsupported Fractalia material');

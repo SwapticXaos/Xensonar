@@ -83,12 +83,12 @@ function __entrophonRenderWorkerMain() {
 function __entrophonCreateRenderWorker(signal) {
   if(typeof Worker==='undefined')throw Error('Entrophon rendering requires Worker support');
   const prelude='globalThis.__entFrame=0;globalThis.sampleRate=48000;globalThis.AudioWorkletProcessor=class{constructor(){this.port={postMessage(){},start(){}}}};globalThis.registerProcessor=(name,processor)=>{globalThis.__entProcessor=processor};\n';
-  const url=URL.createObjectURL(new Blob([prelude,'const __xenHoldClock='+xenHoldClockSource()+';\n',T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame'),'\n(',__entrophonRenderWorkerMain.toString(),')();'],{type:'text/javascript'}));
-  let worker,revoked=false;const revoke=()=>{if(!revoked){revoked=true;URL.revokeObjectURL(url);}};
-  try{worker=new Worker(url);}catch(error){revoke();throw error;}
+  const code=prelude+'const __xenHoldClock='+xenHoldClockSource()+';\n'+T8.replace(/\bcurrentFrame\b/g,'globalThis.__entFrame')+'\n('+__entrophonRenderWorkerMain.toString()+')();';
+  const spawned=globalThis.__XenWorker.spawn(code);
+  const worker=spawned.worker,revoke=spawned.revoke;
   let pending=null,closed=false;
   const fail=error=>{if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(error);}};
-  const dispose=()=>{if(closed)return;closed=true;signal?.removeEventListener('abort',abort);worker.terminate();revoke();fail(Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'}));};
+  const dispose=()=>{if(closed)return;closed=true;signal?.removeEventListener('abort',abort);spawned.dispose();fail(Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'}));};
   const abort=()=>dispose();signal?.addEventListener('abort',abort,{once:true});
   worker.onmessage=({data})=>{if(data.ready)revoke();if(!pending)return;const p=pending;pending=null;clearTimeout(p.timer);data.error?p.reject(Error(data.error)):p.resolve(data);};
   worker.onerror=event=>{fail(Error(event.message||'Entrophon worker failed'));dispose();};

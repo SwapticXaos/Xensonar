@@ -5,9 +5,7 @@
 /* Minimal DSP tools the extractor and the analysis need (same maths as the Forge gestalt tools, which are private to the main bundle). */
 function __xenAnalysisToolsFactory(){
   const TAU=Math.PI*2,PHASES=64;
-  function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
-    for(let len=2;len<=n;len<<=1){const ang=(inverse?TAU:-TAU)/len,wr=Math.cos(ang),wi=Math.sin(ang);for(let s=0;s<n;s+=len){let ar=1,ai=0;for(let j=0;j<len/2;j++){const a=s+j,b=a+len/2,br=re[b]*ar-im[b]*ai,bi=re[b]*ai+im[b]*ar;re[b]=re[a]-br;im[b]=im[a]-bi;re[a]+=br;im[a]+=bi;const nr=ar*wr-ai*wi;ai=ar*wi+ai*wr;ar=nr}}}
-    if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}
+  function fft(re,im,inverse){return globalThis.__XenFFT.fft(re,im,!!inverse);}
   function makeSincKernel(step){
     if(step<=1.02)return null;
     const cutoff=1/step,radius=Math.min(64,Math.ceil(8*step)),taps=radius*2,table=new Float64Array((PHASES+1)*taps);

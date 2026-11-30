@@ -19,7 +19,7 @@ test('song instruments: factory sounds are skipped, unknown unversioned ids are 
 });
 
 test('lane input: one per lane and family, family recorded for the stems, Loop-Rec gets every one',()=>{
-  const src=read('src/post-oct/gaps/010-main-bundle__15_after_03_pcm_master_recorder.js');
+  const src=read('src/audio/03b_live_loop_recorder_bridge.js');
   const body=cut(src,'const __XenLoopRec=(()=>{','\n})();');
   // a minimal audio context: gain nodes that remember their connections
   const mkNode=()=>{const n={out:[],connect(d){n.out.push(d);return d},disconnect(){}};n.gain={value:1};return n};

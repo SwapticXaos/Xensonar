@@ -285,10 +285,9 @@ self.onmessage=async event=>{
   self.postMessage({ok:true,tasks},tasks.flatMap(t=>t.channels.map(c=>c.buffer)));
  }catch(error){self.postMessage({ok:false,error:String(error?.message||error)})}
 };`;
- const objectUrl=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
- let worker=null;
+ const spawned=globalThis.__XenWorker.spawn(workerCode);
+ const worker=spawned.worker;
  try{
-  worker=new Worker(objectUrl);
   return await new Promise((resolve,reject)=>{
    let done=false;const complete=(error,result)=>{if(done)return;done=true;signal?.removeEventListener?.('abort',onAbort);
     if(error)reject(error);else resolve(result)};
@@ -302,7 +301,7 @@ self.onmessage=async event=>{
    const copies=tasks.map(t=>({lane:t.lane,banks:t.banks,channels:t.channels.map(c=>new Float32Array(c))}));
    worker.postMessage({tasks:copies},copies.flatMap(t=>t.channels.map(c=>c.buffer)));
   });
- }finally{try{worker?.terminate()}catch{}URL.revokeObjectURL(objectUrl)}
+ }finally{spawned.dispose()}
 }
 let __f52StaticDrumEQTail=Promise.resolve();
 async function __f52FinishStaticDrumEQ(buffer,tasks,signal){
@@ -677,7 +676,7 @@ if(phasePlayer){
 // Passive L9-DIAG1 playback witness: report effective playback plan for the
 // recorded Session Take (NOT proof that the user heard the same melody).
 if(n.sessionTake){
- __XenLoopRecWitness.recordPlayback({ctx:t,source:localOutput,id:n.id,entryId:n.id,
+ globalThis.__XenLoopRecWitness?.recordPlayback?.({ctx:t,source:localOutput,id:n.id,entryId:n.id,
   recordedBpm:n.bpm??n.timing?.bpm??null,bpm:r,materialTimeMode:a,
   playbackRate:d.playbackRate,startAtSec:d.startAtSec,offsetSec:offset,
   attackPhaseSec:attackPhase,phaseEngine:phasePlayer?'worklet':'native',

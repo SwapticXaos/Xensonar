@@ -52,9 +52,14 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
         const cancel = error => finish(error);
         abortPreviewRender = cancel;
         try {
-          const code = '(' + nodalPreviewWorkerEntry.toString() + ')(' + createNodalSynthesisKernel.toString() + ');';
-          url = URL.createObjectURL(new Blob([code], {type:'text/javascript'}));
-          worker = new Worker(url); previewWorker = worker;
+          if (typeof globalThis.__XenWorker?.spawnNodalKernel === 'function') {
+            const spawned = globalThis.__XenWorker.spawnNodalKernel(nodalPreviewWorkerEntry, [createNodalSynthesisKernel]);
+            worker = spawned.worker; url = spawned.url; previewWorker = worker;
+          } else {
+            const code = '(' + nodalPreviewWorkerEntry.toString() + ')(' + createNodalSynthesisKernel.toString() + ');';
+            url = URL.createObjectURL(new Blob([code], {type:'text/javascript'}));
+            worker = new Worker(url); previewWorker = worker;
+          }
           worker.onmessage = ({data}) => data.type === 'rendered' ? finish(null, data) : finish(new Error(data.message ?? 'Nodal preview render failed'));
           worker.onerror = event => { event.preventDefault?.(); finish(new Error('Nodal preview rendering worker failed')); };
           worker.postMessage({plan, options: note, sampleRate});

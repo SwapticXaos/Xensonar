@@ -22,24 +22,34 @@ const __F35640OfflineJob = (() => {
           try { worker.terminate(); } catch {}
           worker = null;
         }
-        if (url) { try { URL.revokeObjectURL(url); } catch {} url = null; }
+        if (url) {
+          if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+          else { try { URL.revokeObjectURL(url); } catch {} }
+          url = null;
+        }
+        options.signal?.removeEventListener?.('abort', onAbort);
       };
       const finish = (error, value) => {
         if (done) return;
         done = true; cleanup(); error ? reject(error) : resolve(value);
       };
       cancel = () => finish(abort());
+      const onAbort = () => cancel();
+      if (options.signal?.aborted) { cancel(); return; }
+      options.signal?.addEventListener?.('abort', onAbort, {once: true});
       const cancelled = () => {
-        try { if (options.isCancelled?.()) { cancel(); return true; } }
+        try { if (options.signal?.aborted || options.isCancelled?.()) { cancel(); return true; } }
         catch (error) { finish(error); return true; }
         return done;
       };
+      const needsPoll = typeof options.isCancelled === 'function';
       const recover = reason => {
         if (done || recovering || cancelled()) return;
         recovering = true; cleanup();
         if (!fallback) { finish(Error(label + ': worker startup unavailable (' + reason + ').')); return; }
-        poll = setInterval(cancelled, 20);
-        const guarded = {...options, isCancelled: () => done || !!options.isCancelled?.()};
+        if (options.signal) options.signal.addEventListener?.('abort', onAbort, {once: true});
+        if (needsPoll) poll = setInterval(cancelled, 20);
+        const guarded = {...options, isCancelled: () => done || !!options.signal?.aborted || !!options.isCancelled?.()};
         Promise.resolve().then(() => {
           if (guarded.isCancelled()) throw abort();
           return fallback(reason, guarded);
@@ -48,14 +58,20 @@ const __F35640OfflineJob = (() => {
       if (cancelled()) return;
       if (typeof Worker !== 'function') { recover('Worker API unavailable'); return; }
       try {
-        url = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
-        worker = new Worker(url);
+        const fullScript = (typeof globalThis.__XenFFT?.workerSource === 'function' ? globalThis.__XenFFT.workerSource() + '\n' : '') + script;
+        if (typeof globalThis.__XenWorker?.spawn === 'function') {
+          const spawned = globalThis.__XenWorker.spawn(fullScript);
+          worker = spawned.worker; url = spawned.url;
+        } else {
+          url = URL.createObjectURL(new Blob([fullScript], {type:'text/javascript'}));
+          worker = new Worker(url);
+        }
       } catch (error) { recover(error.message || 'constructor failed'); return; }
       const touch = () => {
         clearTimeout(idle);
         idle = setTimeout(() => finish(Error(label + ': worker stopped responding.')), 120000);
       };
-      poll = setInterval(cancelled, 20);
+      if (needsPoll) poll = setInterval(cancelled, 20);
       boot = setTimeout(() => recover('no startup receipt'), 12000);
       worker.onmessage = event => {
         if (recovering || cancelled()) return;
@@ -65,7 +81,11 @@ const __F35640OfflineJob = (() => {
           if (message.ready === true) {
             if (ready) return;
             ready = true; clearTimeout(boot);
-            URL.revokeObjectURL(url); url = null;
+            if (url) {
+              if (typeof globalThis.__XenWorker?.revokeUrl === 'function') globalThis.__XenWorker.revokeUrl(url);
+              else URL.revokeObjectURL(url);
+              url = null;
+            }
             touch(); deadline = setTimeout(() => finish(Error(label + ': offline job exceeded its time budget.')), 600000);
             // Start only after acknowledgement; a failed boot never starts duplicate CPU work.
             const sent = typeof payload === 'function' ? payload() : payload;

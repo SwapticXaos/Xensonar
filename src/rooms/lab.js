@@ -10,9 +10,7 @@ function createForgeVoicesDSP(){
  // phase in cycles; linear interpolation of an 8192-point table (error below -90 dB)
  const sin1=p=>{p-=Math.floor(p);const x=p*SN,i=x|0;return SINE[i]+(SINE[i+1]-SINE[i])*(x-i)};
  const curve=(a,u)=>{const n=a.length;if(n===1)return a[0];const x=clamp(u,0,1)*(n-1),i=Math.min(n-2,x|0);return a[i]+(a[i+1]-a[i])*(x-i)};
- function fft(re,im,inverse){const n=re.length;for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
-  for(let len=2;len<=n;len<<=1){const ang=(inverse?TAU:-TAU)/len,wr=Math.cos(ang),wi=Math.sin(ang);for(let s=0;s<n;s+=len){let ar=1,ai=0;for(let j=0;j<len/2;j++){const a=s+j,b=a+len/2,br=re[b]*ar-im[b]*ai,bi=re[b]*ai+im[b]*ar;re[b]=re[a]-br;im[b]=im[a]-bi;re[a]+=br;im[a]+=bi;const nr=ar*wr-ai*wi;ai=ar*wi+ai*wr;ar=nr}}}
- }
+ function fft(re,im,inverse){return globalThis.__XenFFT.fft(re,im,!!inverse,false);}
  const rng=seed=>{let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
  // Same audible-range convention as the existing Carrier renderers: fold by octaves, never drop a note.
  function audibleHz(v,sr){let hz=Number.isFinite(v)&&v>0?v:220;const top=Math.min(12000,sr*.43);if(hz<20)hz*=2**Math.ceil(Math.log2(20/hz));if(hz>top)hz*=2**Math.floor(Math.log2(top/hz));return clamp(hz,20,top)}
@@ -252,7 +250,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=createForgeVoicesD
 const __ForgeVoicesRuntime=(()=>{
  let scriptURL=null,direct=null;
  function script(){
-  if(!scriptURL){const source=createForgeVoicesDSP.toString()+`
+  if(!scriptURL){const source=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+createForgeVoicesDSP.toString()+`
 const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.render(e.data,{onProgress:p=>postMessage({progress:p})});postMessage({result:r},[r.left.buffer,r.right.buffer])}catch(error){postMessage({error:String(error&&error.message||error)})}};`;
    scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))}
   return scriptURL;
@@ -1108,7 +1106,8 @@ function ForgePCMSpectrumOwner({frame}) {
    enqueue(()=>{
     if(token!==sequence||!buffer)return;
     try{
-     url=URL.createObjectURL(new Blob(['('+forgePCMMeasurementWorker.toString()+')()'],{type:'text/javascript'}));
+     const fftPrelude=typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'';
+     url=URL.createObjectURL(new Blob([fftPrelude+'('+forgePCMMeasurementWorker.toString()+')()'],{type:'text/javascript'}));
      worker=new Worker(url,{name:'forge-pcm-view'});
      worker.onerror=()=>{if(alive&&token===sequence){cancel();setStatus('Spectrum unavailable')}};
      worker.onmessage=({data})=>{

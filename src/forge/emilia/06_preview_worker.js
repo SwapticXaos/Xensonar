@@ -23,7 +23,7 @@ function createEmiliaPreviewWorker({kernelFactory,renderPCM,recipeTrim,audibleHz
    let worker;
    try{
     if(createWorker)worker=createWorker(source());
-    else{if(!url)url=URL.createObjectURL(new Blob([source()],{type:'text/javascript'}));worker=new Worker(url);}
+    else{if(!url){url=URL.createObjectURL(new Blob([source()],{type:'text/javascript'}));if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{if(url){try{URL.revokeObjectURL(url)}catch{}url=null;}},{once:true});}worker=new Worker(url);}
     const job={worker,reject};active=job;
     const finish=(error,result)=>{if(active!==job)return;active=null;worker.terminate();error?reject(error):resolve(result)};
     worker.onmessage=({data})=>data.error?finish(Error(data.error)):finish(null,data.result);

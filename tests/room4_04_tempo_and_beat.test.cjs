@@ -1,6 +1,7 @@
 // ROOM4-04: (1) tempo change while playing keeps the beat position, (2) a beat at frame 0 is detected.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..');
+require(path.join(root,'src/audio/00_dsp_primitives.js'));
 const mt=fs.readFileSync(path.join(root,'src/post-oct/032-xen-room-multitrack.js'),'utf8');
 const sh=fs.readFileSync(path.join(root,'src/post-oct/033-xen-multitrack-shared.js'),'utf8');
 function cut(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a);assert(a>=0&&b>a,'marker '+start);return src.slice(a,b)}
@@ -282,7 +283,8 @@ test('ROOM4-15: pattern clips keep their source; the synthetic plan asks the eng
   c=m.sanitize(raw({synth:{kind:'guitar',id:'x'}}),100).tracks[0].clips[0];assert.strictEqual(c.synth,undefined,'only drum and bass');
   c=m.sanitize(raw({}),100).tracks[0].clips[0];assert.strictEqual('synth' in c,false,'old clips unchanged');
 
-  const plan=new Function('audioNotify','variantListeners','__XenRhythmSources','AudioBuffer',cut(mt,'const synthVars=new Map();','/* What a voice really plays')+';return {synthPlan,requestSynth,synthVars}');
+  const trimSrc=cut(mt,'function trimAudioCache(','const pitchCentsOf=');
+  const plan=new Function('audioNotify','variantListeners','__XenRhythmSources','AudioBuffer',trimSrc+cut(mt,'const synthVars=new Map();','/* What a voice really plays')+';return {synthPlan,requestSynth,synthVars}');
   const calls=[],owner={renderDrum:async(id,o)=>{calls.push(['drum',id,+o.bpm.toFixed(3)]);const n=44100*10,l=new Float32Array(n).fill(.5);return {buffer:{sampleRate:44100,length:n,numberOfChannels:1,getChannelData:()=>l},bpm:o.bpm,bars:2,beatsPerBar:4,name:'x'}},renderBass:async()=>{throw Error('no bass')}};
   class AB{constructor(o){this.length=o.length;this.sampleRate=o.sampleRate;this.d=[new Float32Array(o.length),new Float32Array(o.length)]}get duration(){return this.length/this.sampleRate}copyToChannel(a,i){this.d[i].set(a)}}
   const P=plan(()=>{},new Set(),{current:owner},AB);
@@ -297,6 +299,6 @@ test('ROOM4-15: pattern clips keep their source; the synthetic plan asks the eng
   assert.strictEqual(row.buffer.length,Math.round(2*4*60/60*44100),'exactly one loop at that tempo (2 bars at 60 BPM = 8 s)');
   assert(row.buffer.d[0][row.buffer.length-1]<.5,'ends with a short fade');
   const bad=P.requestSynth(P.synthPlan({synth:{kind:'bass',id:'b'},warp:'synth'},100));await bad.promise;assert.strictEqual(bad.status,'error');assert.match(bad.error,/no bass/,'an engine failure is kept as a message, the clip falls back to the recorded audio');
-  const none=new Function('audioNotify','variantListeners','__XenRhythmSources','AudioBuffer',cut(mt,'const synthVars=new Map();','/* What a voice really plays')+';return {requestSynth,synthPlan}')(()=>{},new Set(),{current:null},AB);
+  const none=new Function('audioNotify','variantListeners','__XenRhythmSources','AudioBuffer',trimSrc+cut(mt,'const synthVars=new Map();','/* What a voice really plays')+';return {requestSynth,synthPlan}')(()=>{},new Set(),{current:null},AB);
   const r2=none.requestSynth(none.synthPlan({synth:syn,warp:'synth'},100));await r2.promise;assert.match(r2.error,/Live Room/,'without the Live Room the user is told what to do');
 });
