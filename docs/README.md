@@ -37,6 +37,8 @@ Zuerst lesen (in dieser Reihenfolge): `../CLAUDE.md` (Arbeitsregeln) → `PRODUC
 | Wie reif ist welche Engine, welche sind die schwächsten, was ist der Plan (inkl. Abgleich mit Gemini-Befund)? | `ENGINE_REIFE_2026-11-30.md` |
 | Root Follow Loop spielte lokal (`file://`) über Haupt-Thread-Grains statt residentem Worklet (seit GRAN-01) | `PATCH_RFL-FRAG-FILE-01.md` |
 | Melodic Loop im Root Follow Loop: synthetisiert statt granuliert (Nodal direkt), Roh-Audio als Hybrid | `PATCH_RFL-ML-DIRECT-01.md` |
+| Was ist seit dem letzten Claude-Zweig (great-cori, 27.11.) auf `main` passiert (Gemini-Phase)? | `RESUEMEE_SEIT_GREAT-CORI_2026-11-30.md` |
+| Keyboard-Hold + Mausziehen: Morph und Ball/Glissando parallel (Ball fror ein) | `PATCH_HOLD-GLISS-01.md` |
 | Was ist als Nächstes denkbar? | `NEXT_STEPS.md`, `AUDIT_2026-11-13.md` (Abschnitt „Empfohlene Reihenfolge“) |
 
 Datierte Dokumente sind Momentaufnahmen: Zahlen darin gelten für den genannten Tag (siehe die Nachträge in `ARCHITECTURE.md` und `HOT_COLD_CONTRACT.md`).
