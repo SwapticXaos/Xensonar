@@ -231,7 +231,7 @@ test('UI & CSS wiring: SongPartsStrip exposes hardened horizontal drag handlers,
  assert.match(LAB_SRC,/data-xwe-song-undo/);
  assert.match(LAB_SRC,/const __songPartsReorder=/);
  assert.match(LAB_SRC,/const __songPartsUndo=/);
- assert.match(LAB_SRC,/onReorderParts:__songPartsReorder,onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo/);
+ assert.match(LAB_SRC,/onReorderParts:__songPartsReorder,(?:on[A-Za-z]+:__songParts[A-Za-z]+,)*onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo/);
  for(const cls of [
   'body.xwe-song-part-dragging',
   '.xwe-song-strip.is-part-dragging',

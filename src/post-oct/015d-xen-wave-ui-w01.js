@@ -1156,7 +1156,7 @@ class Editor{
  const snapZeroBtn=button('',()=>this.snapZero(),{class:'xwe-btn-snap-zero','data-xwe-snap-zero':'true',title:'Move the caret or both ends of the selection to the nearest zero crossing (within 5 ms): cuts, mutes and pastes then do not click · Z'});
  setIconButtonContent(snapZeroBtn,'snapZero','Snap Zero');
  const goldenGroup=$('div',{class:'xwe-golden-move-group',role:'group','aria-label':'Golden Move Mode','data-xwe-golden-move-group':'true','data-armed':String(!!this.goldenMoveArmed)});
- const goldenArmBtn=button('Golden Move',()=>this.toggleGoldenMoveFromButton(),{class:'xwe-gm-arm','data-xwe-golden-move-arm':'true','aria-pressed':String(!!this.goldenMoveArmed),title:'Arm or cancel Golden Move (or double-click the purple mask top border / Taktometer)'});
+ const goldenArmBtn=button('Golden Move',()=>this.toggleGoldenMoveFromButton(),{class:'xwe-gm-arm','data-xwe-golden-move-arm':'true','aria-pressed':String(!!this.goldenMoveArmed),title:'Arm or cancel Golden Move (or double-click the purple mask top border / bar meter)'});
  const gmMixBtn=button('Mix Paste',()=>this.setGoldenMoveMode('mix'),{class:'xwe-gm-btn','data-xwe-golden-move-mode':'mix','aria-pressed':String(this.goldenMoveMode==='mix'),title:'Golden Move: Mix Paste — cuts the selection and mixes it into the target position'});
  const gmInsLBtn=button('',()=>this.setGoldenMoveMode('insert-left'),{class:'xwe-gm-btn','data-xwe-golden-move-mode':'insert-left','aria-pressed':String(this.goldenMoveMode==='insert-left'),'aria-label':'Insert at left mask edge',title:'Golden Move: ↓ Insert — moves the selection and inserts it at the pulsing LEFT border of the golden mask'});
  setIconButtonContent(gmInsLBtn,'goldenInsertLeft','Insert');
