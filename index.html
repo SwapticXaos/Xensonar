@@ -62164,7 +62164,7 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 (function (root) {
   'use strict';
   const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','toMono','mono','toStereo','stereo','swapChannels','split']);
-  const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024;
+  const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024;
   const MAX_FRAMES = 0x1fffffff;
   const finite = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -62226,11 +62226,13 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
     }
     channels = validateChannels(channels);
     const sr = rate(source.sampleRate), meta = source.__waveEditorW01;
+    const docBytes = channels.reduce((s, c) => s + c.byteLength, 0);
+    const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(MAX_AUTO_HISTORY_BYTES, docBytes * 4));
     const doc = {
       id:uid(), revision:0, sampleRate:sr, channels, frames:channels[0].length,
       original:{channels:channels.slice(),sampleRate:sr},
       selection:{start:0,end:channels[0].length}, viewport:{start:0,end:channels[0].length}, markers:[],
-      history:{past:[],future:[],bytes:0,maxBytes:Math.max(0,finite(options.maxHistoryBytes,DEFAULT_HISTORY_BYTES)),maxSteps:Math.max(1,Math.round(finite(options.maxHistorySteps,64))),dropped:0},
+      history:{past:[],future:[],bytes:0,maxBytes:Math.max(0,finite(options.maxHistoryBytes,defaultMaxHistoryBytes)),maxSteps:Math.max(1,Math.round(finite(options.maxHistorySteps,64))),dropped:0},
       label:wrapper?.label || source.label || source.fileName || 'Audio', lastOperation:null
     };
     if (meta?.version === VERSION) {
@@ -62512,7 +62514,42 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
     }
     return commit(doc,channels,r.start,n,n,type,{selection:r});
   }
+  function validPermutationSlices(slices, totalFrames) {
+    if (!Array.isArray(slices) || !slices.length || !Number.isSafeInteger(totalFrames) || totalFrames <= 0) return null;
+    const norm = [];
+    for (const sl of slices) {
+      const srcStart = sl?.srcStart, dstStart = sl?.dstStart, length = sl?.length;
+      if (!Number.isSafeInteger(srcStart) || !Number.isSafeInteger(dstStart) || !Number.isSafeInteger(length) || srcStart < 0 || dstStart < 0 || length < 0) return null;
+      if (srcStart + length > totalFrames || dstStart + length > totalFrames) return null;
+      if (length > 0) norm.push({srcStart, dstStart, length});
+    }
+    if (!norm.length) return null;
+    const bySrc = norm.slice().sort((a,b) => a.srcStart - b.srcStart);
+    let pos = 0;
+    for (const s of bySrc) { if (s.srcStart !== pos) return null; pos += s.length; }
+    if (pos !== totalFrames) return null;
+    const byDst = norm.slice().sort((a,b) => a.dstStart - b.dstStart);
+    pos = 0;
+    for (const s of byDst) { if (s.dstStart !== pos) return null; pos += s.length; }
+    if (pos !== totalFrames) return null;
+    return byDst;
+  }
   function applyHistory(doc, entry, backwards) {
+    if(entry.permutation===true){
+      const to=backwards?entry.before:entry.after,channels=doc.channels.slice();
+      for(const patch of entry.patches){
+        const src=channels[patch.channel],out=new Float32Array(to.frames);
+        for(const s of entry.slices){
+          if(backwards)out.set(src.subarray(s.dstStart,s.dstStart+s.length),s.srcStart);
+          else out.set(src.subarray(s.srcStart,s.srcStart+s.length),s.dstStart);
+        }
+        for(const part of patch.segments)out.set(part[backwards?'before':'after'],backwards?part.srcStart:part.dstStart);
+        channels[patch.channel]=out;
+      }
+      return {...doc,channels,frames:to.frames,selection:{...to.selection},viewport:{...to.viewport},
+        markers:to.markers.slice(),revision:doc.revision+1,
+        lastOperation:(backwards?'undo:':'redo:')+entry.label};
+    }
     if(entry.sparse===true){
       const to=backwards?entry.before:entry.after,channels=doc.channels.slice();
       for(const patch of entry.patches){
@@ -62593,6 +62630,42 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
     // Copy ONLY changed channels before attaching to the immutable document.
     // Non-Float32 input was already cloned by validateChannels above.
     if(borrowed)for(let c=0;c<channels.length;c++)if(channels[c]!==doc.channels[c])channels[c]=channels[c].slice();
+    const permSlices=sameChannels&&oldFrames===newFrames&&options.rearrangeSlices
+      ? validPermutationSlices(options.rearrangeSlices,oldFrames)
+      : null;
+    if(permSlices){
+      const label=options.label||result.label||'rearrange';
+      const before={frames:doc.frames,selection:{...doc.selection},viewport:{...doc.viewport},markers:doc.markers.slice(),channelCount:doc.channels.length};
+      const mapped=changedMetadata(doc,newFrames,0,doc.frames,newFrames);
+      const next={...doc,channels,frames:newFrames,revision:doc.revision+1,selection:range({frames:newFrames},result.selection||doc.selection),viewport:mapped.viewport,markers:mapped.markers,lastOperation:label};
+      const after={frames:newFrames,selection:{...next.selection},viewport:{...next.viewport},markers:next.markers.slice(),channelCount:channels.length};
+      const patches=[];
+      for(let c=0;c<channels.length;c++){
+        if(channels[c]===doc.channels[c])continue;
+        const oldCh=doc.channels[c],newCh=channels[c];
+        const oldB=new Uint32Array(oldCh.buffer,oldCh.byteOffset,oldCh.length);
+        const newB=new Uint32Array(newCh.buffer,newCh.byteOffset,newCh.length);
+        const segments=[];
+        for(const s of permSlices){
+          let i=0;
+          while(i<s.length){
+            while(i<s.length&&oldB[s.srcStart+i]===newB[s.dstStart+i])i++;
+            if(i>=s.length)break;
+            const runStart=i;
+            while(i<s.length&&oldB[s.srcStart+i]!==newB[s.dstStart+i])i++;
+            segments.push({
+              srcStart:s.srcStart+runStart,
+              dstStart:s.dstStart+runStart,
+              before:oldCh.slice(s.srcStart+runStart,s.srcStart+i),
+              after:newCh.slice(s.dstStart+runStart,s.dstStart+i)
+            });
+          }
+        }
+        patches.push({channel:c,segments});
+      }
+      next.history=limitedHistory(doc.history,{permutation:true,label,slices:permSlices,before,after,patches});
+      return next;
+    }
     return commit(doc,channels,start,oldEnd-start,newEnd-start,options.label||result.label||'effect chain',
       {selection:result.selection||doc.selection,metadataMapping:'fullRender'});
   }
@@ -62737,18 +62810,36 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
   }
   function exportWav(doc,options){return new Blob([encodeWav(doc,options)],{type:'audio/wav'});}
   function hydrateHistory(input, defaults) {
-    const history={...defaults,maxBytes:Math.max(0,finite(input.maxBytes,defaults.maxBytes)),maxSteps:Math.max(1,Math.round(finite(input.maxSteps,64))),dropped:Math.max(0,Math.round(finite(input.dropped))),past:[],future:[]};
+    const rawMaxBytes=finite(input.maxBytes,defaults.maxBytes);
+    const effectiveMaxBytes=rawMaxBytes===DEFAULT_HISTORY_BYTES&&defaults.maxBytes>DEFAULT_HISTORY_BYTES?defaults.maxBytes:rawMaxBytes;
+    const history={...defaults,maxBytes:Math.max(0,effectiveMaxBytes),maxSteps:Math.max(1,Math.round(finite(input.maxSteps,64))),dropped:Math.max(0,Math.round(finite(input.dropped))),past:[],future:[]};
     const parse=e=>{
       if(!e||!Array.isArray(e.patches)||!e.before||!e.after)fail('Invalid history entry.');
-      const sparse=e.sparse===true;
-      const clone={...e,before:{...e.before},after:{...e.after},patches:e.patches.map(p=>sparse
+      const sparse=e.sparse===true,permutation=e.permutation===true;
+      const clone={...e,before:{...e.before},after:{...e.after},...(permutation?{slices:Array.isArray(e.slices)?e.slices.map(s=>({srcStart:s.srcStart,dstStart:s.dstStart,length:s.length})):[]}:{}),patches:e.patches.map(p=>(sparse||permutation)
         ? {...p,segments:(p.segments||[]).map(part=>({...part,before:pcm(part.before),after:pcm(part.after)}))}
         : {...p,before:p.before==null?null:pcm(p.before),after:p.after==null?null:pcm(p.after)})};
       for(const state of [clone.before,clone.after]) {
         if(!Number.isSafeInteger(state.frames)||state.frames<0||state.frames>MAX_FRAMES||![1,2].includes(state.channelCount))fail('Invalid history frame metadata.');
         state.selection=range(state,state.selection);state.viewport=view(state,state.viewport);state.markers=(state.markers||[]).map(x=>frame(x,0,state.frames));
       }
-      if(sparse){
+      if(permutation){
+        if(clone.before.frames!==clone.after.frames||clone.before.channelCount!==clone.after.channelCount)
+          fail('Invalid permutation history clock.');
+        const validSlices=validPermutationSlices(clone.slices,clone.before.frames);
+        if(!validSlices)fail('Invalid permutation history slices.');
+        clone.slices=validSlices;
+        for(const patch of clone.patches){
+          if(!Number.isInteger(patch.channel)||patch.channel<0||patch.channel>=clone.before.channelCount||!Array.isArray(patch.segments))
+            fail('Invalid permutation history channel.');
+          for(const part of patch.segments){
+            if(!Number.isSafeInteger(part.srcStart)||part.srcStart<0||!Number.isSafeInteger(part.dstStart)||part.dstStart<0||
+               part.before.length!==part.after.length||!part.before.length||
+               part.srcStart+part.before.length>clone.before.frames||part.dstStart+part.after.length>clone.before.frames)
+              fail('Invalid permutation history segment.');
+          }
+        }
+      }else if(sparse){
         if(clone.before.frames!==clone.after.frames||clone.before.channelCount!==clone.after.channelCount)
           fail('Invalid sparse history clock.');
         for(const patch of clone.patches){
