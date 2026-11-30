@@ -90,15 +90,16 @@ const __XenMultitrackInbox=(()=>{
   const y0=ac(best.l-1)/a0,y1=best.v,y2=ac(best.l+1)/a0,den=y0-2*y1+y2,d=Math.abs(den)>1e-9?Math.max(-.5,Math.min(.5,.5*(y0-y2)/den)):0,lag=best.l+d;
   let phase=0,ps=-Infinity;for(let p=0;p<Math.ceil(lag);p++){let s=0;for(let k=p;k<n;k+=lag)s+=o[Math.round(k)]||0;if(s>ps){ps=s;phase=p}}
   return {bpm:Math.round(60/(lag*.01)*100)/100,confidence:Math.max(0,Math.min(1,best.v)),offsetSec:phase*.01}}
- async function decode(blob){const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;const ctx=new Offline(1,1,48000);return ctx.decodeAudioData(await blob.arrayBuffer())}
+ async function decode(blob,name){if(globalThis.__XenAudioDecode?.decode)return globalThis.__XenAudioDecode.decode(blob,{name:name||blob?.name||'',type:blob?.type||''});const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;const ctx=new Offline(1,1,48000);return ctx.decodeAudioData(await blob.arrayBuffer())}
  function monoOf(buffer){const n=buffer.length,c=buffer.numberOfChannels,out=new Float32Array(n);for(let ch=0;ch<c;ch++){const d=buffer.getChannelData(ch);for(let i=0;i<n;i++)out[i]+=d[i]/c}return out}
  /* blob: the audio as it should be kept (never re-encoded). bpm: known source tempo (wins over detection). */
  async function sendBlob({blob,name,origin='external',bpm=null,enqueue=true,startBeat=0,bars=null,synth=null,songParts=null}){
   if(!(blob instanceof Blob)||!blob.size)throw Error('No audio to send.');
-  const buffer=await decode(blob),dur=buffer.duration;if(!(dur>.02))throw Error('Audio is too short.');
+  const buffer=await decode(blob,name),dur=buffer.duration;if(!(dur>.02))throw Error('Audio is too short.');
   const det=enqueue?detectTempo(monoOf(buffer),buffer.sampleRate):{bpm:null,confidence:0,offsetSec:0},known=Number(bpm)>0?Number(bpm):null,useDet=!known&&det.bpm&&det.confidence>=.2;
   const sourceBpm=known??(useDet?det.bpm:null),pkgBpm=sourceBpm??108,clean=String(name||'Audio').replace(/\.[a-z0-9]{2,5}$/i,'').slice(0,80)||'Audio';
-  const pkg={schemaVersion:qT,id:'mt-'+uid(),name:clean,role:'loop',audio:{kind:'audio',mimeType:blob.type||'audio/wav',blob,durationSec:dur,channels:buffer.numberOfChannels,sampleRate:buffer.sampleRate},
+  const inferredMime=blob.type||(/\.mp3$/i.test(name||'')?'audio/mpeg':/\.flac$/i.test(name||'')?'audio/flac':/\.ogg$/i.test(name||'')?'audio/ogg':/\.m4a$/i.test(name||'')?'audio/mp4':'audio/wav');
+  const pkg={schemaVersion:qT,id:'mt-'+uid(),name:clean,role:'loop',audio:{kind:'audio',mimeType:inferredMime,blob,durationSec:dur,channels:buffer.numberOfChannels,sampleRate:buffer.sampleRate},
    timing:{bpm:pkgBpm,bars:Number(bars)>0?Number(bars):Math.max(.25,Math.round(dur*pkgBpm/240*100)/100),beatsPerBar:4,loopStartSec:0,loopEndSec:dur,intendedLoopDurationSec:dur},
    renderInfo:{sourceVersion:'Send to Multitrack',renderMode:'raw-pcm',workspaceOrigin:origin},provenance:{createdAt:new Date().toISOString()}};
   const entry=await __registerDurableMaterial(pkg,{selectOnRegister:false});

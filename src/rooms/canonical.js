@@ -1481,7 +1481,7 @@ function mQe({selectedMelodicProjectId:e,melodicProjectChoices:t,canDeleteMelodi
        u.jsxs("button",{type:"button","data-xen-sample-database-trigger":"true","aria-expanded":!!openSampleDatabase,"aria-controls":"melodic-sample-database-panel",onClick:onToggleSampleDatabase,className:"min-w-0 rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-200 hover:bg-neutral-800",children:[sampleCount," Samples ",openSampleDatabase?"▴":"▾"]}),
        u.jsx(__XenSampleRackRays,{open:!!openSampleDatabase}),
        u.jsx("button",{type:"button",onClick:()=>uploadRef.current?.click(),"data-xen-compose-port":"upload",className:"rounded border border-cyan-700/70 bg-cyan-950/25 px-3 py-2 text-cyan-100 hover:bg-cyan-900/30",children:"Upload Samples"}),
-       u.jsx("input",{ref:uploadRef,type:"file",accept:"audio/*",multiple:true,className:"hidden",onChange:melodicUpload})
+       u.jsx("input",{ref:uploadRef,type:"file",accept:"audio/*,audio/mpeg,.mp3,.wav,.flac,.ogg,.m4a,.aac",multiple:true,className:"hidden",onChange:melodicUpload})
      ]})
    ]}),
    u.jsxs("div",{className:"melodic-project-inline min-w-0 space-y-1 text-xs text-neutral-400",children:[

@@ -318,20 +318,336 @@
   }
   const __XenIDB = Object.freeze({ open: openIdb });
 
+  /* ---------- 6. Resilient Audio / MP3 Decoder (__XenAudioDecode) ---------- */
+  const MP3_SR = {
+    3: [44100, 48000, 32000], // MPEG 1
+    2: [22050, 24000, 16000], // MPEG 2
+    0: [11025, 12000, 8000]   // MPEG 2.5
+  };
+  const MP3_BR = {
+    '3_3': [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0], // MPEG1 L1
+    '3_2': [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 0],    // MPEG1 L2
+    '3_1': [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0],     // MPEG1 L3
+    '2_3': [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 0],    // MPEG2/2.5 L1
+    '2_2': [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0],          // MPEG2/2.5 L2
+    '2_1': [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]           // MPEG2/2.5 L3
+  };
+
+  function parseMpegFrameHeader(bytes, offset){
+    if (offset < 0 || offset + 4 > bytes.length) return null;
+    const b0 = bytes[offset], b1 = bytes[offset + 1], b2 = bytes[offset + 2], b3 = bytes[offset + 3];
+    if (b0 !== 0xff || (b1 & 0xe0) !== 0xe0) return null;
+    const version = (b1 >> 3) & 3;
+    const layer = (b1 >> 1) & 3;
+    if (version === 1 || layer === 0) return null;
+    const brIdx = (b2 >> 4) & 15;
+    const srIdx = (b2 >> 2) & 3;
+    const padding = (b2 >> 1) & 1;
+    if (brIdx === 0 || brIdx === 15 || srIdx === 3) return null;
+    const sampleRate = MP3_SR[version][srIdx];
+    const brKey = (version === 3 ? '3' : '2') + '_' + layer;
+    const bitrate = MP3_BR[brKey][brIdx];
+    if (!sampleRate || !bitrate) return null;
+    const samplesPerFrame = layer === 3 ? 384 : (layer === 2 || version === 3 ? 1152 : 576);
+    const frameLength = layer === 3
+      ? (Math.floor((12 * bitrate * 1000) / sampleRate) + padding) * 4
+      : Math.floor(((layer === 1 && version !== 3 ? 72 : 144) * bitrate * 1000) / sampleRate) + padding;
+    if (frameLength < 4 || offset + frameLength > bytes.length) return null;
+    const channels = ((b3 >> 6) & 3) === 3 ? 1 : 2;
+    return { offset, frameLength, version, layer, bitrate, sampleRate, samplesPerFrame, channels };
+  }
+
+  function hasXingOrVbriTag(bytes, frame){
+    const end = Math.min(bytes.length, frame.offset + frame.frameLength);
+    for (let i = frame.offset + 4; i + 4 <= end; i++){
+      const c0 = bytes[i], c1 = bytes[i + 1], c2 = bytes[i + 2], c3 = bytes[i + 3];
+      if ((c0 === 0x58 && c1 === 0x69 && c2 === 0x6e && c3 === 0x67) || // Xing
+          (c0 === 0x49 && c1 === 0x6e && c2 === 0x66 && c3 === 0x6f) || // Info
+          (c0 === 0x56 && c1 === 0x42 && c2 === 0x52 && c3 === 0x49)) { // VBRI
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function stripMp3Metadata(bytes){
+    if (!(bytes instanceof Uint8Array)) bytes = new Uint8Array(bytes);
+    let start = 0;
+    let end = bytes.length;
+    // Skip one or more leading ID3v2 tags.
+    while (start + 10 <= end && bytes[start] === 0x49 && bytes[start + 1] === 0x44 && bytes[start + 2] === 0x33){
+      const flags = bytes[start + 5];
+      const size = ((bytes[start + 6] & 0x7f) << 21) |
+                   ((bytes[start + 7] & 0x7f) << 14) |
+                   ((bytes[start + 8] & 0x7f) << 7) |
+                   (bytes[start + 9] & 0x7f);
+      const next = start + 10 + size + ((flags & 0x10) ? 10 : 0);
+      if (next <= start || next >= end) break;
+      start = next;
+    }
+    // Trim trailing ID3v1 tag ('TAG', 128 bytes).
+    if (end - start > 128 && bytes[end - 128] === 0x54 && bytes[end - 127] === 0x41 && bytes[end - 126] === 0x47){
+      end -= 128;
+    }
+    // Trim trailing APEv2 tag ('APETAGEX' footer at end - 32).
+    if (end - start > 32 &&
+        bytes[end - 32] === 0x41 && bytes[end - 31] === 0x50 && bytes[end - 30] === 0x45 && bytes[end - 29] === 0x54 &&
+        bytes[end - 28] === 0x41 && bytes[end - 27] === 0x47 && bytes[end - 26] === 0x45 && bytes[end - 25] === 0x58){
+      const dv = new DataView(bytes.buffer, bytes.byteOffset + end - 32, 32);
+      const tagSize = dv.getUint32(12, true);
+      const flags = dv.getUint32(20, true);
+      const total = tagSize + ((flags & 0x80000000) ? 32 : 0);
+      if (total > 0 && end - total > start) end -= total;
+    }
+    // Locate the first valid MPEG frame confirmed by a matching consecutive frame.
+    const scanLimit = Math.min(end - 4, start + 262144);
+    let firstFrame = null;
+    for (let i = start; i <= scanLimit; i++){
+      const h1 = parseMpegFrameHeader(bytes, i);
+      if (!h1) continue;
+      if (h1.offset + h1.frameLength >= end){
+        firstFrame = h1;
+        break;
+      }
+      const h2 = parseMpegFrameHeader(bytes, h1.offset + h1.frameLength);
+      if (h2 && h2.version === h1.version && h2.layer === h1.layer && h2.sampleRate === h1.sampleRate){
+        firstFrame = h1;
+        break;
+      }
+    }
+    if (!firstFrame) return null;
+    const xingFrame = hasXingOrVbriTag(bytes, firstFrame);
+    const secondOffset = firstFrame.offset + firstFrame.frameLength;
+    return {
+      start: firstFrame.offset,
+      end,
+      secondOffset: secondOffset < end ? secondOffset : firstFrame.offset,
+      xingFrame,
+      firstFrame,
+      trimmed: firstFrame.offset > 0 || end < bytes.length
+    };
+  }
+
+  function parseMpegFrames(bytes, start, end){
+    const frames = [];
+    let pos = start;
+    const limit = Math.min(end, bytes.length);
+    while (pos + 4 <= limit){
+      const h = parseMpegFrameHeader(bytes, pos);
+      if (h && pos + h.frameLength <= limit){
+        frames.push(h);
+        pos += h.frameLength;
+      } else {
+        pos += 1;
+      }
+    }
+    return frames;
+  }
+
+  function looksLikeMp3(bytes, name, type){
+    if (/\.mp3$/i.test(name || '') || /mpeg|mp3/i.test(type || '')) return true;
+    if (bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return true;
+    if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return true;
+    return false;
+  }
+
+  async function decodeViaWebCodecsMp3(bytes, meta, targetCtx){
+    const AudioDecoderCtor = globalThis.AudioDecoder;
+    const EncodedAudioChunkCtor = globalThis.EncodedAudioChunk;
+    if (typeof AudioDecoderCtor !== 'function' || typeof EncodedAudioChunkCtor !== 'function') return null;
+    const startOffset = meta.xingFrame && meta.secondOffset > meta.start ? meta.secondOffset : meta.start;
+    const frames = parseMpegFrames(bytes, startOffset, meta.end);
+    if (!frames.length) return null;
+    const sampleRate = frames[0].sampleRate;
+    const numberOfChannels = frames[0].channels;
+    if (typeof AudioDecoderCtor.isConfigSupported === 'function'){
+      const support = await AudioDecoderCtor.isConfigSupported({ codec: 'mp3', sampleRate, numberOfChannels });
+      if (!support || !support.supported) return null;
+    }
+    const chunks = [];
+    let outRate = sampleRate;
+    let outChannels = numberOfChannels;
+    let totalFrames = 0;
+    let decodeError = null;
+    const decoder = new AudioDecoderCtor({
+      output(audioData){
+        try {
+          const chCount = audioData.numberOfChannels || outChannels;
+          const nFrames = audioData.numberOfFrames || 0;
+          outRate = audioData.sampleRate || outRate;
+          outChannels = chCount;
+          if (nFrames > 0){
+            const fmt = String(audioData.format || '');
+            const planes = new Array(chCount);
+            if (fmt.endsWith('-planar')){
+              for (let c = 0; c < chCount; c++){
+                const dst = new Float32Array(nFrames);
+                audioData.copyTo(dst, { planeIndex: c, format: 'f32-planar' });
+                planes[c] = dst;
+              }
+            } else {
+              const interleaved = new Float32Array(nFrames * chCount);
+              audioData.copyTo(interleaved, { planeIndex: 0, format: 'f32' });
+              for (let c = 0; c < chCount; c++){
+                const dst = new Float32Array(nFrames);
+                for (let i = 0; i < nFrames; i++) dst[i] = interleaved[i * chCount + c];
+                planes[c] = dst;
+              }
+            }
+            chunks.push({ planes, frames: nFrames });
+            totalFrames += nFrames;
+          }
+        } catch (err){
+          decodeError = err;
+        } finally {
+          try { audioData.close(); } catch {}
+        }
+      },
+      error(err){ decodeError = err; }
+    });
+    try {
+      decoder.configure({ codec: 'mp3', sampleRate, numberOfChannels });
+      let tsUs = 0;
+      for (let i = 0; i < frames.length; i++){
+        if (decodeError) break;
+        const f = frames[i];
+        const durUs = Math.round((f.samplesPerFrame / f.sampleRate) * 1e6);
+        const slice = bytes.subarray(f.offset, f.offset + f.frameLength);
+        decoder.decode(new EncodedAudioChunkCtor({ type: 'key', timestamp: tsUs, duration: durUs, data: slice }));
+        tsUs += durUs;
+      }
+      await decoder.flush();
+    } finally {
+      try { decoder.close(); } catch {}
+    }
+    if (decodeError || totalFrames <= 0) return null;
+    const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+    const buffer = targetCtx && typeof targetCtx.createBuffer === 'function'
+      ? targetCtx.createBuffer(outChannels, totalFrames, outRate)
+      : Offline
+        ? new Offline(outChannels, 1, outRate).createBuffer(outChannels, totalFrames, outRate)
+        : null;
+    if (!buffer) return null;
+    for (let c = 0; c < outChannels; c++){
+      const out = buffer.getChannelData(c);
+      let pos = 0;
+      for (let k = 0; k < chunks.length; k++){
+        const src = chunks[k].planes[Math.min(c, chunks[k].planes.length - 1)];
+        out.set(src, pos);
+        pos += src.length;
+      }
+    }
+    return buffer;
+  }
+
+  async function tryDecodeBuffer(arrayBuffer, preferredCtx, useOffline){
+    if (preferredCtx && !useOffline && typeof preferredCtx.decodeAudioData === 'function'){
+      return await preferredCtx.decodeAudioData(arrayBuffer);
+    }
+    const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (useOffline && Offline){
+      return await new Offline(1, 1, 48000).decodeAudioData(arrayBuffer);
+    }
+    if (AudioCtx){
+      const ctx = new AudioCtx();
+      try { return await ctx.decodeAudioData(arrayBuffer); }
+      finally { try { await ctx.close(); } catch {} }
+    }
+    if (Offline){
+      return await new Offline(1, 1, 48000).decodeAudioData(arrayBuffer);
+    }
+    throw new Error('AudioContext unavailable.');
+  }
+
+  async function decodeAudio(input, options){
+    const opts = options || {};
+    const ctx = opts.ctx || null;
+    const isBlob = typeof Blob !== 'undefined' && input instanceof Blob;
+    const name = opts.name || (isBlob && typeof input.name === 'string' ? input.name : '');
+    const type = opts.type || (isBlob && typeof input.type === 'string' ? input.type : '');
+    const readBytes = async () => {
+      if (isBlob) return new Uint8Array(await input.arrayBuffer());
+      if (input instanceof Uint8Array) return input;
+      if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      if (input instanceof ArrayBuffer) return new Uint8Array(input);
+      throw new Error('Unsupported audio input.');
+    };
+
+    let firstError = null;
+    let backupBytes = null;
+    // Stage 1: zero-copy happy path (no extra buffer copy when Blob can be re-read on error).
+    try {
+      let ab;
+      if (isBlob){
+        ab = await input.arrayBuffer();
+      } else {
+        backupBytes = await readBytes();
+        ab = backupBytes.slice().buffer;
+      }
+      return await tryDecodeBuffer(ab, ctx, !ctx);
+    } catch (err){
+      firstError = err;
+    }
+
+    // Stage 2: re-read bytes once for resilient fallback decoding.
+    const bytes = backupBytes || await readBytes();
+    if (!bytes || !bytes.length) throw firstError || new Error('Audio file is empty.');
+
+    // Try alternate Web Audio context (AudioContext <-> OfflineAudioContext) on raw bytes.
+    try {
+      return await tryDecodeBuffer(bytes.slice().buffer, null, !!ctx);
+    } catch {}
+
+    // Stage 3: MP3 container cleanup (strip ID3v2/ID3v1/APEv2 & sync to valid MPEG frames).
+    if (looksLikeMp3(bytes, name, type)){
+      const meta = stripMp3Metadata(bytes);
+      if (meta){
+        if (meta.trimmed){
+          const cleaned = bytes.slice(meta.start, meta.end).buffer;
+          try { return await tryDecodeBuffer(cleaned, ctx, !ctx); } catch {}
+          try { return await tryDecodeBuffer(bytes.slice(meta.start, meta.end).buffer, null, !!ctx); } catch {}
+        }
+        if (meta.xingFrame && meta.secondOffset > meta.start){
+          try { return await tryDecodeBuffer(bytes.slice(meta.secondOffset, meta.end).buffer, ctx, !ctx); } catch {}
+        }
+        // Stage 4: WebCodecs AudioDecoder frame-by-frame MP3 fallback.
+        try {
+          const decoded = await decodeViaWebCodecsMp3(bytes, meta, ctx);
+          if (decoded && decoded.length > 0) return decoded;
+        } catch {}
+      }
+      const detail = firstError && firstError.message ? firstError.message : String(firstError || 'decode failed');
+      throw new Error('MP3 could not be decoded (' + detail + ').');
+    }
+
+    throw firstError || new Error('Audio could not be decoded.');
+  }
+
+  const __XenAudioDecode = Object.freeze({
+    decode: decodeAudio,
+    stripMp3Metadata,
+    parseMpegFrameHeader,
+    parseMpegFrames,
+    looksLikeMp3
+  });
+
   if (typeof globalThis !== 'undefined'){
     globalThis.__XenFFT = __XenFFT;
     globalThis.__XenWav = __XenWav;
     globalThis.__XenWorker = __XenWorker;
     globalThis.__XenCurves = __XenCurves;
     globalThis.__XenIDB = __XenIDB;
+    globalThis.__XenAudioDecode = __XenAudioDecode;
   } else {
     root.__XenFFT = __XenFFT;
     root.__XenWav = __XenWav;
     root.__XenWorker = __XenWorker;
     root.__XenCurves = __XenCurves;
     root.__XenIDB = __XenIDB;
+    root.__XenAudioDecode = __XenAudioDecode;
   }
   if (typeof module !== 'undefined' && module.exports){
-    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB };
+    module.exports = { __XenFFT, __XenWav, __XenWorker, __XenCurves, __XenIDB, __XenAudioDecode };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);
