@@ -29,7 +29,7 @@ const drone=path.join(dir,'drone.wav');{const n=SR*40,x=new Float32Array(n);for(
  // the strip sits right above the overview canvas and spans its width
  const geo=await p.evaluate(()=>{const s=document.querySelector('.xwe-song-strip').getBoundingClientRect(),c=document.querySelector('[data-xwe-song-parts]').nextElementSibling;const r=c.getBoundingClientRect();return{tag:c.tagName,gap:r.top-s.bottom,dw:Math.abs(r.width-s.width)}});
  assert.equal(geo.tag,'CANVAS');assert.ok(geo.gap>=0&&geo.gap<14,'strip above the overview: '+JSON.stringify(geo));assert.ok(geo.dw<4);
- assert.match(await strip.innerText(),/5 parts · 3 kinds \(A B C\) · 4 segments per bar · 1(19|20)\.\d\d BPM/);
+ assert.match(await strip.innerText(),/5 parts · 3 kinds \(A B C\) · 4 counts per bar · 1(19|20)\.\d\d BPM/);
  // KEY-01: every wide part shows its key (chroma timeline of the analysis); A is built on an A major triad
  const keys=await strip.locator('[data-xwe-song-key]').evaluateAll(n=>n.map(x=>x.dataset.xweSongKey));assert.equal(keys.length,5,'a key per part: '+keys);assert.equal(keys[0],'A','part A in A major: '+keys);assert.equal(keys[0],keys[2],'returning A, same key');
  assert.match(await parts.first().getAttribute('title'),/key A major/);
@@ -46,7 +46,7 @@ const drone=path.join(dir,'drone.wav');{const n=SR*40,x=new Float32Array(n);for(
  assert.equal(await parts.nth(2).getAttribute('aria-pressed'),'true');
  const sel=await p.evaluate(()=>{const v=[...document.querySelectorAll('div')].filter(d=>/^(Viewport|Fine Selection)$/.test(d.textContent));return v.map(d=>d.nextElementSibling?.textContent)});
  const nums=sel.map(t=>(t.match(/[\d.]+/g)||[]).map(Number));assert.ok(Math.abs(nums[0][0]-32)<.05&&Math.abs(nums[0][1]-48)<.05,'blue view '+sel[0]);assert.ok(Math.abs(nums[1][0]-32)<.05&&Math.abs(nums[1][1]-48)<.05,'purple mask '+sel[1]);
- assert.match(await strip.innerText(),/A2 · 0:32–0:48 · 8 bars × 4 = 32 segments · 1(19|20)\.\d\d BPM/);
+ assert.match(await strip.innerText(),/A2 · 0:32–0:48 · 8 bars × 4 = 32 counts · 1(19|20)\.\d\d BPM/);
  // CUE-01: Subdivide at bar 3 of this A (mask 32–48 s) puts the green playhead at 36 s for the next Play; the mask stays
  {const st=await p.locator('.xwe-song-strip').boundingBox();await p.mouse.click(st.x+st.width*.45,st.y+st.height*.3,{button:'right'});const sm=p.locator('[data-xwe-song-menu]');await sm.waitFor();
   await sm.locator('[data-xwe-song-bar]').click();await sm.locator('[data-xwe-song-barpick="3"]').click();await p.waitForTimeout(400);
@@ -56,10 +56,10 @@ const drone=path.join(dir,'drone.wav');{const n=SR*40,x=new Float32Array(n);for(
   const vp=(await p.evaluate(()=>{const d=[...document.querySelectorAll('div')].find(d=>d.textContent==='Viewport');return d.nextElementSibling.textContent})).match(/[\d.]+/g).map(Number);
   assert.ok(green!=null&&Math.abs(vp[0]+green*(vp[1]-vp[0])-36)<.3,'green playhead at 36 s: '+green+' in '+vp);await p.keyboard.press('Escape')}
  const m=p.locator('[data-xen-bar-meter]');await m.scrollIntoViewIfNeeded();const bb=await m.boundingBox();await p.mouse.click(bb.x+bb.width*.3,bb.y+bb.height/2,{button:'right'});
- const menu=p.locator('[data-xwe-meter-menu]');await menu.waitFor();assert.equal(await menu.locator('input[aria-label="Number of Bars"]').inputValue(),'8');assert.equal(await menu.locator('input[aria-label="Number of Segments"]').inputValue(),'4');
- // Analyze inside a part counts like the part (SONG-PARTS-02): 32 segments, 8 × 4 first
+ const menu=p.locator('[data-xwe-meter-menu]');await menu.waitFor();assert.equal(await menu.locator('input[aria-label="Number of Bars"]').inputValue(),'8');assert.equal(await menu.locator('input[aria-label="Counts per Bar"]').inputValue(),'4');
+ // Analyze inside a part counts like the part (SONG-PARTS-02): 32 counts, 8 × 4 first
  await menu.locator('[data-xwe-meter-action="analyze"]').click();await menu.locator('[data-xwe-meter-result]').waitFor();
- const res=await menu.locator('[data-xwe-meter-result]').innerText();assert.match(res,/^32 segments/m,res);assert.match(res,/counted like part A/,res);
+ const res=await menu.locator('[data-xwe-meter-result]').innerText();assert.match(res,/^32 counts/m,res);assert.match(res,/counted like part A/,res);
  assert.equal(await menu.locator('[data-xwe-meter-reading]').first().getAttribute('data-xwe-meter-reading'),'4');
  await p.keyboard.press('Escape');
  // a drone: one part, no meter

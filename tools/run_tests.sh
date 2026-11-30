@@ -9,7 +9,15 @@ pass=0; fail=0; failed=()
 while read -r t; do
   [ -z "$t" ] && continue
   if [[ "$t" == *.test.cjs ]]; then cmd=(node --test "tests/$t"); else cmd=(node "tests/$t"); fi
-  if timeout 180 "${cmd[@]}" >/tmp/xen_test_out.txt 2>&1 </dev/null; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$t"); tail -5 /tmp/xen_test_out.txt; fi
+  if timeout 180 "${cmd[@]}" >/tmp/xen_test_out.txt 2>&1 </dev/null; then pass=$((pass+1)); else
+    fail=$((fail+1)); failed+=("$t")
+    echo "FAIL $t"
+    tail -12 /tmp/xen_test_out.txt
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+      msg=$(tail -6 /tmp/xen_test_out.txt | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
+      echo "::error file=tests/$t,title=Unit test failed: $t::$msg"
+    fi
+  fi
 done < tests/GREEN_NODE_TESTS.txt
 echo "PASS $pass  FAIL $fail"
 for t in "${failed[@]:-}"; do [ -n "$t" ] && echo "  failed: $t"; done

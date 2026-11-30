@@ -170,9 +170,11 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    // Starter/demo materials receive their audio only on request (same owner as the Live Room).
    try{await __XenStarterMaterial.ensure({kind:'material',id:entry.id})}catch{}
    const fresh=materials().find(x=>x.id===entry.id)||entry;r.size=fresh.blob?.size??-1;
-   const blob=__materialAudioBlob(fresh,'multitrack-decode');const data=await blob.arrayBuffer();
-   const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;const decoder=new Offline(1,1,48000);
-   r.buffer=await decoder.decodeAudioData(data);r.peaks=computePeaks(r.buffer);r.status='ready';
+   const blob=__materialAudioBlob(fresh,'multitrack-decode');
+   r.buffer=globalThis.__XenAudioDecode?.decode
+    ?await globalThis.__XenAudioDecode.decode(blob,{name:fresh.name||'',type:blob.type||''})
+    :await new (globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)(1,1,48000).decodeAudioData(await blob.arrayBuffer());
+   r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
 function sourceInfo(b){if(!b)return 'decoding source …';const s=b.duration,m=Math.floor(s/60),r=(s-m*60).toFixed(1).padStart(4,'0'),ch=b.numberOfChannels;
@@ -1243,7 +1245,7 @@ function XenMultitrackRoom(){
    u.jsxs('select',{value:'',disabled:busy||!rhythm.bass.length,'aria-label':'Add a bass pattern as a new track','data-xmt-add-bass':'true',title:rhythm.ready?'Render a bass pattern or saved bass clip with the current bass sound and lay it on a new track at the cursor.':'Open the Live Room once so the bass library is available.',onChange:e=>{const id=e.target.value;if(id)void addRhythm('bass',id)},children:[u.jsx('option',{value:'',children:'+ Bass …'}),...rhythm.bass.map(d=>u.jsx('option',{value:d.id,children:d.name},d.id))]}),
 
    u.jsx('button',{type:'button',disabled:busy,onClick:()=>importRef.current?.click(),title:'Import audio files: each becomes a new track; tempo is detected and the clip is beat-aligned and fitted to the session tempo by playback rate (the file itself is kept unchanged).',children:'⤒ Import audio'}),
-   u.jsx('input',{type:'file',ref:importRef,accept:'audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aac',multiple:true,style:{display:'none'},onChange:e=>{const f=e.target.files;void importFiles(f);e.target.value=''}}),
+   u.jsx('input',{type:'file',ref:importRef,accept:'audio/*,audio/mpeg,.wav,.mp3,.ogg,.flac,.m4a,.aac',multiple:true,style:{display:'none'},onChange:e=>{const f=e.target.files;void importFiles(f);e.target.value=''}}),
    u.jsx('span',{style:{flex:1}}),
    u.jsxs('label',{children:['Master',u.jsx('input',{type:'range',min:0,max:1.5,step:.01,value:project.master.volume,title:'Master volume of the arrangement '+gainDb(project.master.volume),'aria-label':'Master volume','aria-valuetext':gainDb(project.master.volume),onChange:e=>commit({...project,master:{...project.master,volume:num(e.target.value,.9)}})})]}),
    /* MT-MASTER-01: master strip (Glue · Tape · Air · Limit) – listening and mixdown alike; stems stay raw */

@@ -384,14 +384,795 @@ function vie({onDronePresetChange:__chooseDrone,nParamsUI:e,droneVolume:t,setDro
  ]})}),
  u.jsx('p',{className:'text-[10px] text-neutral-600',children:'Original-Refucktor-Klangerzeugung → optionale Dub-Workbench → Refucktor-Echo → Kompressor → Drone-Bus. Legacy-Drone bleibt isoliert.'}) ]});
 }
-const Y6=()=>{const[e,t]=P.useState(()=>xp()),[n,r]=P.useState(0),a=P.useCallback(()=>{t(xp())},[]),o=P.useCallback(()=>{r(p=>p+1),t(xp())},[]);P.useEffect(()=>{const p=()=>{a(),o()};return window.addEventListener(xP,a),window.addEventListener(AP,o),window.addEventListener("storage",p),()=>{window.removeEventListener(xP,a),window.removeEventListener(AP,o),window.removeEventListener("storage",p)}},[o,a]);const i=P.useMemo(()=>cj(),[n]),s=P.useCallback(p=>{lj(p),t(xp())},[]),l=P.useCallback(()=>{OJ(),t(xp())},[]),c=P.useCallback(p=>ti(i,p),[i]),d=P.useCallback(p=>(p&&!e.includes(p)?[...e,p]:e).map(b=>({value:b,label:ti(i,b)})),[e,i]);return{activeGridRack:e,libraryOptions:i,setStoredActiveGridRack:s,resetStoredActiveGridRack:l,getLabel:c,getActiveOptions:d}},Aie=(e,t,n)=>Math.min(n,Math.max(t,e)),xie=400,Mie=1760;function wie(e){const{gridBase:t,gridTuning:n,updateNParams:r}=e,[a,o]=P.useState(()=>t.toFixed(1)),[i,s]=P.useState(!1),[l,c]=P.useState(!1),{activeGridRack:d,libraryOptions:p,setStoredActiveGridRack:f,resetStoredActiveGridRack:b,getActiveOptions:g}=Y6();P.useEffect(()=>{if(typeof window>"u")return;const x=()=>s(!0);return window.addEventListener(uI,x),()=>window.removeEventListener(uI,x)},[]),P.useEffect(()=>{o(t.toFixed(1))},[t]);const y=x=>{const A=Number(x.replace(",",".")),M=Number.isFinite(A)?Aie(A,xie,Mie):t,v=Math.round(M*10)/10;r({gridBase:v}),o(v.toFixed(1))};return{gridBaseInput:a,setGridBaseInput:o,gridRackDialogOpen:i,setGridRackDialogOpen:s,droneEditorOpen:l,setDroneEditorOpen:c,activeGridRack:d,gridTuningLibraryOptions:p,activeGridTuningOptions:g(n),commitGridBase:y,handleActiveRackChange:x=>f(x),handleResetActiveRack:()=>b()}}function Rie(e){const{nParamsUI:t,updateNParams:n,changeGridTuning:r}=e,a=wie({gridBase:t.gridBase,gridTuning:t.gridTuning,updateNParams:n});__useQuickAdapter('grid',a.gridTuningLibraryOptions.map(x=>({id:x.value,name:x.label})),t.gridTuning,id=>{__XenBassGrid.clearLiveOverride();__XenQuick.setSelected('grid',id);r(id)});return u.jsxs(u.Fragment,{children:[u.jsxs("div",{className:"xen-mainroom-control-triptych",children:[u.jsx(nie,{...e,gridBaseInput:a.gridBaseInput,setGridBaseInput:a.setGridBaseInput,commitGridBase:a.commitGridBase,activeGridRack:a.activeGridRack,activeGridTuningOptions:a.activeGridTuningOptions,gridTuningLibraryOptions:a.gridTuningLibraryOptions,openGridRack:()=>a.setGridRackDialogOpen(!0)}),u.jsx(iie,{...e}),u.jsx(vie,{...e,droneEditorOpen:a.droneEditorOpen,setDroneEditorOpen:a.setDroneEditorOpen})]}),(globalThis.__XenOpenGridWorkbench=()=>a.setGridRackDialogOpen(!0),u.jsx(U6,{open:a.gridRackDialogOpen,currentTuning:t.gridTuning,activeRack:a.activeGridRack,onClose:()=>a.setGridRackDialogOpen(!1),onRackChange:a.handleActiveRackChange,onActivateTuning:r,onResetRack:a.handleResetActiveRack}))]})}const J6="data-xensonar-master-recording-rack",Cie=`[${J6}="true"]`;function kie(e="smooth"){if(typeof document>"u")return!1;const t=document.querySelector(Cie);return t?(t.scrollIntoView({behavior:e,block:"start",inline:"nearest"}),!0):!1}function Pie(e="smooth"){if(typeof window>"u")return;const t=()=>kie(e);window.requestAnimationFrame(()=>{window.requestAnimationFrame(t)}),window.setTimeout(t,180)}function Iie({recordingSourceMode:e,setRecordingSourceMode:t,recordingState:n,stopRecording:r,startRecording:a,formatDuration:o,addRecordingMarker:i,setRecordingState:s,recordingMarkers:l,maxRecordingMs:c,downloadRecordingWav:d,downloadRecordingCropWav:p,downloadRecordingFlac:f319DownloadFlac,flacBusy:f319FlacBusy,sendRecordingToMaterialForge:f,recordingCrop:b,recordingPreviewUrl:g,recordingPreviewAudioRef:y,recordingTimelineRef:x,handleTimelinePointerDown:A,recordingWaveform:M,recordingCropDraft:v,recordingPlayheadMs:w,longSessionMode,setLongSessionMode,downloadLongSessionPart,downloadLongSessionMarkers,deleteLongSessionTake,longArchiveList,selectLongArchive,onLongPreviewEnded}){const[R,k]=P.useState("full"),[format,setFormat]=P.useState("wav"),[syncTones,setSyncTones]=P.useState(false),I=!!b,E=n.hasTake&&(R==="full"||I);P.useEffect(()=>{R==="crop"&&!I&&k("full")},[I,R]);const F=()=>{if(f319FlacBusy)return;if(format.startsWith("flac")){
-    f319DownloadFlac(R,{syncTones:!n.longSessionTake&&syncTones,bitDepth:format==="flac24"?24:16});return;
-  }if(n.longSessionTake){downloadLongSessionPart(R==="crop"?b:null);return;}if(R==="crop"){if(!I)return;p();return}d()},L=()=>{R==="crop"&&!I||f(R,"editor")},L2=()=>{R==="crop"&&!I||f(R,"multitrack")};return u.jsxs("div",{[J6]:"true",className:"mt-4 bg-neutral-900/50 p-4 border border-neutral-800",children:[u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3 border-b border-neutral-800 pb-1",children:[u.jsxs("div",{children:[u.jsx("div",{className:"text-[10px] text-neutral-500 uppercase tracking-widest",children:"Master Recording · WAV / FLAC"}),u.jsx("div",{className:"text-sm text-neutral-400",children:longSessionMode?"Lossless disk-backed long session: up to 2 hours. WAV Float32 / FLAC 24/16; preview loads a 20-second window.":"Records the current full mix (max. 15 minutes). During recording, press F9, click the logo or use the area to the right to add a marker."}),u.jsx("div",{className:"mt-2 text-[11px] text-neutral-500",children:e==="without_drums"?"Recording source: mix without drums; live drums remain audible.":"Recording source: full mix including drums."})]}),u.jsxs("div",{className:"xen-master-rec-controls",children:[
-u.jsxs("div",{className:"flex gap-1 items-center flex-wrap",role:"group","aria-label":"Master Recording length",children:[u.jsx("button",{type:"button",disabled:n.isRecording,onClick:()=>setLongSessionMode(false),"aria-pressed":!longSessionMode,className:`px-2 py-1 text-xs border ${!longSessionMode?"border-cyan-500 bg-cyan-950/40 text-cyan-100":"border-neutral-700 text-neutral-400"}`,children:"Take · 15 min"}),u.jsx("button",{type:"button",disabled:n.isRecording,onClick:()=>setLongSessionMode(true),"aria-pressed":!!longSessionMode,className:`px-2 py-1 text-xs border ${longSessionMode?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-700 text-neutral-400"}`,children:"Long Session · 2 h"})]}),u.jsx(__XenStemRecorderControls,{masterRecording:n.isRecording,name:n.filenameBase}),
- u.jsxs("div",{className:"xen-master-take-drums",role:"group","aria-label":"Drums in Take",children:[u.jsx("span",{className:"xen-master-take-drums-label",children:"Drums in Take"}),u.jsx("button",{type:"button",onClick:()=>t("with_drums"),disabled:n.isRecording,"aria-pressed":e==="with_drums",className:`px-2 py-1 text-xs border ${e==="with_drums"?"border-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"with"}),u.jsx("button",{type:"button",onClick:()=>t("without_drums"),disabled:n.isRecording,"aria-pressed":e==="without_drums",className:`px-2 py-1 text-xs border ${e==="without_drums"?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"without"})]}),
- u.jsx(__XenRecordEnoughButton,{recordingActive:n.isRecording,recordingDurationLabel:o(n.durationMs),onActivate:()=>{n.isRecording?r():a()},placement:'rack'}),
- u.jsx("button",{type:"button",onClick:()=>i("logo"),disabled:!n.isRecording,className:`xen-master-rec-marker px-3 py-1.5 border text-sm ${n.isRecording?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-600 cursor-not-allowed"}`,children:"Add Marker"}),
- u.jsxs("label",{className:"xen-master-take-name",children:[u.jsxs("span",{className:"xen-master-take-name-ink",children:[u.jsx("span",{className:"xen-master-take-name-glyph",children:"NAME"}),u.jsx("span",{className:"xen-master-take-name-colon",children:":"})]}),u.jsx("input",{value:n.filenameBase,onChange:B=>s(O=>({...O,filenameBase:B.target.value||"xensonar-take"})),className:"xen-master-take-input",placeholder:"File name","aria-label":"Take name"})]})]})]}),u.jsxs("div",{className:"flex flex-col gap-3",children:[u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-3",children:[u.jsxs("div",{className:"text-sm text-neutral-300",children:[n.hasTake?`Take: ${o(n.durationMs)} · markers: ${l.length}`:n.isRecording?`Recording: ${o(n.durationMs)} / ${o(c)}`:"No take yet",u.jsx("div",{className:`text-xs mt-1 ${n.exportStatus==="error"?"text-red-300":n.exportStatus==="ready"?"text-emerald-300":"text-neutral-500"}`,children:n.exportMessage||"Recorder ready."})]}),u.jsxs("div",{className:"flex flex-wrap items-center gap-2 rounded border border-neutral-800 bg-neutral-950/45 p-2",children:[u.jsx("span",{className:"px-1 text-[10px] uppercase tracking-widest text-neutral-500",children:"Export:"}),u.jsxs("div",{className:"flex items-center gap-1 rounded border border-neutral-800 bg-neutral-950/70 p-1",children:[u.jsx("button",{type:"button",onClick:()=>k("full"),disabled:!n.hasTake,className:`px-2 py-1 text-xs border ${R==="full"?"border-cyan-500 bg-cyan-950/40 text-cyan-100":"border-neutral-800 text-neutral-400"} ${n.hasTake?"":"opacity-60 cursor-not-allowed"}`,children:"Full"}),u.jsx("button",{type:"button",onClick:()=>k("crop"),disabled:!n.hasTake||!I,className:`px-2 py-1 text-xs border ${R==="crop"?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-400"} ${!n.hasTake||!I?"opacity-60 cursor-not-allowed":""}`,title:I?"Export Crop":"Set a crop in the take strip first",children:"Crop"})]}),u.jsxs("div",{className:"flex items-center gap-1 rounded border border-neutral-800 bg-neutral-950/70 p-1",children:[u.jsx("button",{type:"button",onClick:()=>setFormat("wav"),disabled:f319FlacBusy,"aria-pressed":format==="wav",className:`px-2 py-1 text-xs border ${format==="wav"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"WAV"}),u.jsx("button",{type:"button",onClick:()=>setFormat("flac24"),disabled:f319FlacBusy,"aria-pressed":format==="flac24",className:`px-2 py-1 text-xs border ${format==="flac24"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"FLAC 24",title:"Lossless FLAC of quantized 24-bit integer PCM; Float32 WAV preserves exact original"}),u.jsx("button",{type:"button",onClick:()=>setFormat("flac16"),disabled:f319FlacBusy,"aria-pressed":format==="flac16",className:`px-2 py-1 text-xs border ${format==="flac16"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"FLAC 16",title:"16-bit lossless integer PCM; the Float32-to-integer conversion is not bit-identical"})]}),format.startsWith("flac")&&!n.longSessionTake&&u.jsxs("label",{className:"flex items-center gap-1 text-[10px] text-neutral-400",title:"Add audible synchronization signals at recording markers for diagnostic analysis. Normal exports keep this off.",children:[u.jsx("input",{type:"checkbox",checked:syncTones,disabled:f319FlacBusy,onChange:event=>setSyncTones(event.target.checked)}),"Sync tones"]}),u.jsx("button",{type:"button",onClick:F,disabled:!E||f319FlacBusy,className:"px-3 py-1.5 border border-neutral-700 text-neutral-200 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-neutral-800",title:`Download selected ${format==="wav"?"WAV":format==="flac24"?"FLAC 24":"FLAC 16"} ${R==="crop"?"crop":"full take"}`,children:"⤓ Download"}),u.jsxs("div",{className:"flex gap-1 items-center",role:"group","aria-label":"Send the take to another room",children:[u.jsx("button",{type:"button","data-xen-send-wave-editor":"true",onClick:L,disabled:!E||(n.longSessionTake&&!I),className:"px-3 py-1.5 border border-amber-700/80 text-amber-100 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-amber-950/35",title:R==="crop"?"Send the crop to the Wave Editor (opens it and scrolls to it)":"Send the full take to the Wave Editor (opens it and scrolls to it)",children:"Send to Wave Editor"}),u.jsx("button",{type:"button","data-xen-send-multitrack":"true",onClick:L2,disabled:!E||(n.longSessionTake&&!I),className:"px-3 py-1.5 border border-amber-700/80 text-amber-100 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-amber-950/35",title:R==="crop"?"Send the crop to Room V · Multitrack as a new track (lossless Float32, live tempo)":"Send the full take to Room V · Multitrack as a new track (lossless Float32, live tempo)",children:"Send to Multitrack"})]})]})]}),longArchiveList?.length>0&&u.jsxs("label",{className:"flex items-center gap-2 text-xs text-neutral-400",children:["Browser archives:",u.jsx("select",{disabled:n.isRecording,value:n.longSessionTake?n.longTakeId||"":"",onChange:ev=>selectLongArchive(ev.target.value),className:"bg-neutral-900 border border-neutral-700 text-neutral-200 p-1",children:[u.jsx("option",{value:"",children:"Choose saved session…"}),...longArchiveList.map(meta=>u.jsx("option",{value:meta.id,children:new Date(meta.createdAt).toLocaleString()+" · "+Math.round(meta.frames/meta.sampleRate/60)+" min · "+meta.status},meta.id))]})]}),n.hasTake&&n.longSessionTake&&u.jsxs("div",{className:"flex flex-wrap gap-2 items-center text-xs rounded border border-emerald-900/70 p-2 text-emerald-100",children:[u.jsx("span",{children:`Lossless browser archive · continuous WAV/FLAC · 20-second window preview · select any crop`}),u.jsx("button",{type:"button",onClick:downloadLongSessionMarkers,className:"px-2 py-1 border border-emerald-700 text-emerald-200",children:"⤓ Markers JSON"}),u.jsx("button",{type:"button",onClick:deleteLongSessionTake,className:"px-2 py-1 border border-red-900 text-red-200",children:"Delete archive…"})]}),n.hasTake&&g&&u.jsxs("div",{className:"flex flex-col gap-3",children:[u.jsx("audio",{ref:y,src:g,controls:!0,onEnded:n.longSessionTake?()=>onLongPreviewEnded?.():void 0,className:"w-full h-10"}),u.jsx("div",{ref:x,onMouseDown:A,className:"w-full h-28 border border-neutral-800 bg-black/70 cursor-crosshair select-none relative",title:"Click & drag = crop selection. Click = set playback position.",children:u.jsxs("svg",{viewBox:`0 0 ${Math.max(1,M.length)} 100`,preserveAspectRatio:"none",className:"w-full h-full block",children:[u.jsx("rect",{x:"0",y:"0",width:Math.max(1,M.length),height:"100",fill:"rgba(0,0,0,0.82)"}),(()=>{const B=v??b;if(!B||!n.durationMs)return null;const O=B.startMs/n.durationMs*Math.max(1,M.length),T=(B.endMs-B.startMs)/n.durationMs*Math.max(1,M.length);return u.jsx("rect",{x:O,y:0,width:Math.max(1,T),height:100,fill:"rgba(52, 211, 153, 0.18)",stroke:"rgba(52, 211, 153, 0.75)",strokeWidth:1})})(),M.map((B,O)=>{const T=Math.max(1,B*42),_=50-T,G=50+T;return u.jsx("line",{x1:O+.5,y1:_,x2:O+.5,y2:G,stroke:"rgba(216, 180, 254, 0.75)",strokeWidth:.9},`wf-${O}`)}),l.map(B=>{const O=n.durationMs?B.timeMs/n.durationMs*Math.max(1,M.length):0;return u.jsx("line",{x1:O,y1:0,x2:O,y2:100,stroke:B.usedInCrop?"rgba(96,165,250,0.9)":"rgba(74, 222, 128, 0.95)",strokeWidth:2.2},B.id)}),n.durationMs>0&&u.jsx("line",{x1:w/n.durationMs*Math.max(1,M.length),y1:0,x2:w/n.durationMs*Math.max(1,M.length),y2:100,stroke:"rgba(255,255,255,0.9)",strokeWidth:1.6})]})}),u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-2 text-xs text-neutral-500",children:[u.jsx("div",{children:"Green lines = markers (F9 / logo / right outer area), blue = marker is already included in an exported crop."}),u.jsx("div",{children:b?`Crop: ${o(b.startMs)} - ${o(b.endMs)} (${o(b.endMs-b.startMs)})`:"Click & drag in the bar to set a crop range."})]})]})]})]})}const mI="xensonar:resonance-control-perf-monitor",pI="xensonar:resonance-transient-runtime-monitor";function Eie(e){typeof window>"u"||window.dispatchEvent(new CustomEvent(mI,{detail:e}))}function Fie(e){typeof window>"u"||window.dispatchEvent(new CustomEvent(pI,{detail:e}))}function Tie({initialControlPerfMonitor:e,initialTransientRuntimeMonitor:t}){const[n,r]=P.useState(e),[a,o]=P.useState(t);return P.useEffect(()=>{const i=l=>{r(l.detail)},s=l=>{o(l.detail)};return window.addEventListener(mI,i),window.addEventListener(pI,s),()=>{window.removeEventListener(mI,i),window.removeEventListener(pI,s)}},[]),u.jsxs(u.Fragment,{children:[u.jsxs("div",{className:"rounded border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-[11px] text-neutral-500",children:["Control Load ",u.jsxs("span",{className:"text-neutral-300",children:[(n.workRatio*100).toFixed(0),"%"]})," · ",n.taskRuns," Ticks/Window · ",n.avgWorkMs.toFixed(2),"ms work/frame"]}),u.jsxs("div",{className:"rounded border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-[11px] text-neutral-500",children:["Transients",u.jsxs("span",{className:"text-neutral-300",children:[a.activeVoices,"/",a.hardLimit]})," · Load ",u.jsxs("span",{className:"text-neutral-300",children:[(a.load*100).toFixed(0),"%"]})," · Drop ",u.jsx("span",{className:"text-neutral-300",children:a.droppedVoices})," · Send-Trims ",u.jsx("span",{className:"text-neutral-300",children:a.gatedSends})]})]})}function Lie({collectiveMemoryEnabled:e,setCollectiveMemoryEnabled:t,collectiveMemoryWindow:n,setCollectiveMemoryWindow:r,collectiveMemoryUi:a,updateCollectiveMemoryUi:o,collectiveMemoryMonitor:i,formatHzCompact:s,psychedelicSpiralEnabled:l,setPsychedelicSpiralEnabled:c,psychedelicSpiralUi:d,setPsychedelicSpiralUi:p,psychedelicSpiralFollow:f,setPsychedelicSpiralFollow:b,updatePsychedelicSpiralSource:g,psychedelicSpiralMonitor:y,enterHoldPsyFxEnabled:x,setEnterHoldPsyFxEnabled:A,enterHoldPsyFxUi:M,setEnterHoldPsyFxUi:v,schwarmEnabled:w,setSchwarmEnabled:R,schwarmUi:k,setSchwarmUi:I,schwarmMaterialOptions:E,controlPerfMonitor:F,transientRuntimeMonitor:L,updateSchwarmSource:B,schwarmMonitor:O,liveMasteringEnabled:T,setLiveMasteringEnabled:_,liveMasteringStrength:G,setLiveMasteringStrength:j,liveMasteringGlue:N,setLiveMasteringGlue:W,liveMasteringAir:V,setLiveMasteringAir:U,liveMasterMonitor:H}){const [rackOpen,setRackOpen]=P.useState(false);const enabledCount=[e,l,x,w,T].filter(Boolean).length;
+const Y6=()=>{const[e,t]=P.useState(()=>xp()),[n,r]=P.useState(0),a=P.useCallback(()=>{t(xp())},[]),o=P.useCallback(()=>{r(p=>p+1),t(xp())},[]);P.useEffect(()=>{const p=()=>{a(),o()};return window.addEventListener(xP,a),window.addEventListener(AP,o),window.addEventListener("storage",p),()=>{window.removeEventListener(xP,a),window.removeEventListener(AP,o),window.removeEventListener("storage",p)}},[o,a]);const i=P.useMemo(()=>cj(),[n]),s=P.useCallback(p=>{lj(p),t(xp())},[]),l=P.useCallback(()=>{OJ(),t(xp())},[]),c=P.useCallback(p=>ti(i,p),[i]),d=P.useCallback(p=>(p&&!e.includes(p)?[...e,p]:e).map(b=>({value:b,label:ti(i,b)})),[e,i]);return{activeGridRack:e,libraryOptions:i,setStoredActiveGridRack:s,resetStoredActiveGridRack:l,getLabel:c,getActiveOptions:d}},Aie=(e,t,n)=>Math.min(n,Math.max(t,e)),xie=400,Mie=1760;function wie(e){const{gridBase:t,gridTuning:n,updateNParams:r}=e,[a,o]=P.useState(()=>t.toFixed(1)),[i,s]=P.useState(!1),[l,c]=P.useState(!1),{activeGridRack:d,libraryOptions:p,setStoredActiveGridRack:f,resetStoredActiveGridRack:b,getActiveOptions:g}=Y6();P.useEffect(()=>{if(typeof window>"u")return;const x=()=>s(!0);return window.addEventListener(uI,x),()=>window.removeEventListener(uI,x)},[]),P.useEffect(()=>{o(t.toFixed(1))},[t]);const y=x=>{const A=Number(x.replace(",",".")),M=Number.isFinite(A)?Aie(A,xie,Mie):t,v=Math.round(M*10)/10;r({gridBase:v}),o(v.toFixed(1))};return{gridBaseInput:a,setGridBaseInput:o,gridRackDialogOpen:i,setGridRackDialogOpen:s,droneEditorOpen:l,setDroneEditorOpen:c,activeGridRack:d,gridTuningLibraryOptions:p,activeGridTuningOptions:g(n),commitGridBase:y,handleActiveRackChange:x=>f(x),handleResetActiveRack:()=>b()}}function Rie(e){const{nParamsUI:t,updateNParams:n,changeGridTuning:r}=e,a=wie({gridBase:t.gridBase,gridTuning:t.gridTuning,updateNParams:n});__useQuickAdapter('grid',a.gridTuningLibraryOptions.map(x=>({id:x.value,name:x.label})),t.gridTuning,id=>{__XenBassGrid.clearLiveOverride();__XenQuick.setSelected('grid',id);r(id)});return u.jsxs(u.Fragment,{children:[u.jsxs("div",{className:"xen-mainroom-control-triptych",children:[u.jsx(nie,{...e,gridBaseInput:a.gridBaseInput,setGridBaseInput:a.setGridBaseInput,commitGridBase:a.commitGridBase,activeGridRack:a.activeGridRack,activeGridTuningOptions:a.activeGridTuningOptions,gridTuningLibraryOptions:a.gridTuningLibraryOptions,openGridRack:()=>a.setGridRackDialogOpen(!0)}),u.jsx(iie,{...e}),u.jsx(vie,{...e,droneEditorOpen:a.droneEditorOpen,setDroneEditorOpen:a.setDroneEditorOpen})]}),(globalThis.__XenOpenGridWorkbench=()=>a.setGridRackDialogOpen(!0),u.jsx(U6,{open:a.gridRackDialogOpen,currentTuning:t.gridTuning,activeRack:a.activeGridRack,onClose:()=>a.setGridRackDialogOpen(!1),onRackChange:a.handleActiveRackChange,onActivateTuning:r,onResetRack:a.handleResetActiveRack}))]})}const J6="data-xensonar-master-recording-rack",Cie=`[${J6}="true"]`;function kie(e="smooth"){if(typeof document>"u")return!1;const t=document.querySelector(Cie);return t?(t.scrollIntoView({behavior:e,block:"start",inline:"nearest"}),!0):!1}function Pie(e="smooth"){if(typeof window>"u")return;const t=()=>kie(e);window.requestAnimationFrame(()=>{window.requestAnimationFrame(t)}),window.setTimeout(t,180)}
+
+function __XenMasterTakeTimeline({
+  durationMs,
+  waveform,
+  getRecordedBuffer,
+  markers,
+  playheadMs,
+  crop,
+  cropDraft,
+  setCrop,
+  setCropDraft,
+  savedCrops,
+  snapMode,
+  setSnapMode,
+  gridBpm,
+  setGridBpm,
+  countsPerBar,
+  setCountsPerBar,
+  gridOriginSec,
+  analyzingGrid,
+  analyzeTakeGrid,
+  seekTake,
+  auditionRange,
+  cropLooping,
+  stopCropLoop,
+  formatDuration,
+  focusRequest
+}){
+  const totalSec=Math.max(0.05,(Number(durationMs)||0)/1000);
+  const [view,setView]=P.useState({start:0,end:totalSec});
+  const [cursorStyle,setCursorStyle]=P.useState("crosshair");
+  const [hoverEdge,setHoverEdge]=P.useState(null);
+  const [canvasTick,setCanvasTick]=P.useState(0);
+  const overviewRef=P.useRef(null);
+  const detailRef=P.useRef(null);
+  const dragRef=P.useRef(null);
+  const ovDragRef=P.useRef(null);
+  const draftRef=P.useRef(null);
+  const viewRef=P.useRef(view);
+  viewRef.current=view;
+
+  // Reset viewport whenever take duration changes significantly
+  P.useEffect(()=>{
+    setView({start:0,end:totalSec});
+  },[totalSec]);
+
+  // Honor external focus requests (e.g., clicking "Focus" on a saved crop)
+  P.useEffect(()=>{
+    if(!focusRequest||!(focusRequest.endMs>focusRequest.startMs))return;
+    const s=focusRequest.startMs/1000,e=focusRequest.endMs/1000,dur=Math.max(0.25,e-s);
+    const pad=Math.max(dur*0.25,0.4);
+    const ns=Math.max(0,s-pad),ne=Math.min(totalSec,e+pad);
+    setView({start:ns,end:Math.max(ns+0.25,ne)});
+  },[focusRequest?.seq]);
+
+  // Keep canvas sharp on resize
+  P.useEffect(()=>{
+    if(typeof ResizeObserver==="undefined")return;
+    const ro=new ResizeObserver(()=>setCanvasTick(t=>t+1));
+    if(detailRef.current)ro.observe(detailRef.current);
+    if(overviewRef.current)ro.observe(overviewRef.current);
+    return()=>ro.disconnect();
+  },[]);
+
+  const activeRange=cropDraft||crop||null;
+  const activeMask=activeRange?{startSec:activeRange.startMs/1000,durationSec:Math.max(0.001,(activeRange.endMs-activeRange.startMs)/1000)}:null;
+
+  const snapApi=globalThis.__XenMaskSnap;
+  const clampView=(s,e)=>{
+    const minSpan=Math.min(totalSec,0.4);
+    let span=Math.max(minSpan,Math.min(totalSec,e-s));
+    let ns=Math.max(0,Math.min(totalSec-span,s));
+    return {start:ns,end:ns+span};
+  };
+  const zoomBy=(factor,centerRatio=0.5)=>{
+    setView(cur=>{
+      const span=Math.max(0.1,cur.end-cur.start);
+      const center=cur.start+span*centerRatio;
+      const nextSpan=Math.max(Math.min(totalSec,0.4),Math.min(totalSec,span*factor));
+      const ns=center-nextSpan*centerRatio;
+      return clampView(ns,ns+nextSpan);
+    });
+  };
+  const zoomToCrop=()=>{
+    if(!crop)return;
+    const s=crop.startMs/1000,e=crop.endMs/1000,pad=Math.max((e-s)*0.2,0.3);
+    setView(clampView(s-pad,e+pad));
+  };
+
+  // Draw Overview Canvas
+  P.useEffect(()=>{
+    const cv=overviewRef.current;if(!cv)return;
+    const rect=cv.getBoundingClientRect();
+    const w=Math.max(1,Math.floor(rect.width)),h=Math.max(1,Math.floor(rect.height));
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+    const ctx=cv.getContext("2d");if(!ctx)return;
+    ctx.save();ctx.scale(dpr,dpr);
+    ctx.fillStyle="#070a0f";ctx.fillRect(0,0,w,h);
+    // Waveform overview
+    const peaks=Array.isArray(waveform)?waveform:[];
+    if(peaks.length){
+      ctx.strokeStyle="rgba(192,132,252,0.55)";ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const idx=Math.min(peaks.length-1,Math.floor(x/w*peaks.length));
+        const amp=Math.max(0.03,peaks[idx]||0)*(h*0.42);
+        ctx.moveTo(x+0.5,h/2-amp);ctx.lineTo(x+0.5,h/2+amp);
+      }
+      ctx.stroke();
+    }
+    const t2x=t=>(t/totalSec)*w;
+    // Saved crops
+    for(const sc of (savedCrops||[])){
+      const x0=t2x(sc.startMs/1000),x1=t2x(sc.endMs/1000);
+      ctx.fillStyle=sc.checked?"rgba(16,185,129,0.28)":"rgba(148,163,184,0.16)";
+      ctx.fillRect(x0,2,Math.max(2,x1-x0),h-4);
+    }
+    // Active green mask
+    if(activeMask){
+      const x0=t2x(activeMask.startSec),x1=t2x(activeMask.startSec+activeMask.durationSec);
+      ctx.fillStyle="rgba(52,211,153,0.34)";
+      ctx.fillRect(x0,0,Math.max(2,x1-x0),h);
+      ctx.strokeStyle="rgba(52,211,153,0.95)";ctx.lineWidth=1.5;
+      ctx.strokeRect(x0+0.5,0.5,Math.max(1,x1-x0-1),h-1);
+    }
+    // Markers
+    for(const m of (markers||[])){
+      const mx=t2x((m.timeMs||0)/1000);
+      ctx.strokeStyle=m.usedInCrop?"rgba(96,165,250,0.85)":"rgba(74,222,128,0.85)";
+      ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(mx,0);ctx.lineTo(mx,h);ctx.stroke();
+    }
+    // Viewport indicator (cyan window)
+    const vx0=t2x(view.start),vx1=t2x(view.end);
+    if(view.end-view.start<totalSec-0.01){
+      ctx.fillStyle="rgba(0,0,0,0.48)";
+      if(vx0>0)ctx.fillRect(0,0,vx0,h);
+      if(vx1<w)ctx.fillRect(vx1,0,w-vx1,h);
+      ctx.strokeStyle="rgba(34,211,238,0.92)";ctx.lineWidth=1.5;
+      ctx.strokeRect(vx0+0.5,0.5,Math.max(4,vx1-vx0-1),h-1);
+    }
+    // Playhead
+    const px=t2x((Number(playheadMs)||0)/1000);
+    ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();
+    ctx.restore();
+  },[waveform,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,canvasTick]);
+
+  // Draw Detail Canvas
+  P.useEffect(()=>{
+    const cv=detailRef.current;if(!cv)return;
+    const rect=cv.getBoundingClientRect();
+    const w=Math.max(1,Math.floor(rect.width)),h=Math.max(1,Math.floor(rect.height));
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+    const ctx=cv.getContext("2d");if(!ctx)return;
+    ctx.save();ctx.scale(dpr,dpr);
+    ctx.fillStyle="#06090e";ctx.fillRect(0,0,w,h);
+    const vStart=view.start,vEnd=Math.max(vStart+0.05,view.end),vSpan=vEnd-vStart;
+    const t2x=t=>((t-vStart)/vSpan)*w;
+
+    // Musical grid lines (Bar / Beat / Count)
+    if(snapApi&&typeof snapApi.gridLines==="function"){
+      const gl=snapApi.gridLines(vStart,vEnd,{bpm:gridBpm,countsPerBar,gridOriginSec});
+      // Counts (finest, drawn when mode === 'count' or zoomed in)
+      if(gl.counts.length&&(snapMode==="count"||gl.counts.length<=160)){
+        ctx.strokeStyle=snapMode==="count"?"rgba(52,211,153,0.18)":"rgba(148,163,184,0.08)";
+        ctx.lineWidth=1;ctx.beginPath();
+        for(const pt of gl.counts){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+        ctx.stroke();
+      }
+      // Beats
+      if(gl.beats.length){
+        ctx.strokeStyle=snapMode==="beat"?"rgba(52,211,153,0.28)":"rgba(148,163,184,0.16)";
+        ctx.lineWidth=1;ctx.beginPath();
+        for(const pt of gl.beats){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+        ctx.stroke();
+      }
+      // Bars + bar labels
+      if(gl.bars.length){
+        ctx.strokeStyle=snapMode==="bar"?"rgba(52,211,153,0.42)":"rgba(148,163,184,0.32)";
+        ctx.lineWidth=1;ctx.beginPath();
+        for(const pt of gl.bars){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+        ctx.stroke();
+        ctx.fillStyle="rgba(148,163,184,0.7)";ctx.font="10px ui-monospace, SFMono-Regular, monospace";
+        let lastLabelX=-40;
+        for(const pt of gl.bars){
+          const gx=t2x(pt.t);
+          if(gx-lastLabelX>=28&&gx>=0&&gx<w-16){
+            ctx.fillText(String(pt.index+1),gx+3,11);
+            lastLabelX=gx;
+          }
+        }
+      }
+    }
+
+    // Center line
+    ctx.strokeStyle="rgba(255,255,255,0.08)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+
+    // Saved crops background bands
+    for(const sc of (savedCrops||[])){
+      const s=sc.startMs/1000,e=sc.endMs/1000;
+      if(e<vStart||s>vEnd)continue;
+      const x0=Math.max(0,t2x(s)),x1=Math.min(w,t2x(e));
+      ctx.fillStyle=sc.checked?"rgba(16,185,129,0.14)":"rgba(148,163,184,0.08)";
+      ctx.fillRect(x0,0,Math.max(2,x1-x0),h);
+      ctx.strokeStyle=sc.checked?"rgba(16,185,129,0.5)":"rgba(148,163,184,0.28)";
+      ctx.lineWidth=1;ctx.setLineDash([3,3]);
+      ctx.strokeRect(x0+0.5,0.5,Math.max(1,x1-x0-1),h-1);
+      ctx.setLineDash([]);
+      if(x1-x0>28){
+        ctx.fillStyle=sc.checked?"rgba(110,231,183,0.9)":"rgba(148,163,184,0.75)";
+        ctx.font="10px system-ui, sans-serif";
+        ctx.fillText((sc.checked?"✓ ":"")+sc.label,x0+4,h-6);
+      }
+    }
+
+    // Waveform (full-res AudioBuffer if available, otherwise peaks array)
+    const buf=typeof getRecordedBuffer==="function"?getRecordedBuffer():null;
+    const mid=h/2,scaleY=h*0.43;
+    ctx.strokeStyle="rgba(216,180,254,0.82)";ctx.lineWidth=1;ctx.beginPath();
+    if(buf&&buf.length>0&&buf.sampleRate>0){
+      const ch0=buf.getChannelData(0),ch1=buf.numberOfChannels>1?buf.getChannelData(1):null;
+      const sr=buf.sampleRate;
+      const s0=Math.max(0,Math.floor(vStart*sr)),s1=Math.min(buf.length,Math.ceil(vEnd*sr));
+      const samplesPerPx=Math.max(1,(s1-s0)/w);
+      const stride=Math.max(1,Math.floor(samplesPerPx/12));
+      for(let x=0;x<w;x++){
+        const a=Math.floor(s0+x*samplesPerPx),b=Math.min(buf.length,Math.ceil(s0+(x+1)*samplesPerPx));
+        let lo=0,hi=0;
+        for(let i=a;i<b;i+=stride){
+          const v=ch1?(ch0[i]+ch1[i])*0.5:ch0[i];
+          if(v<lo)lo=v;
+          if(v>hi)hi=v;
+        }
+        const yTop=mid-Math.max(0.012,hi)*scaleY,yBot=mid-Math.min(-0.012,lo)*scaleY;
+        ctx.moveTo(x+0.5,yTop);ctx.lineTo(x+0.5,yBot);
+      }
+    }else if(Array.isArray(waveform)&&waveform.length){
+      const nP=waveform.length;
+      for(let x=0;x<w;x++){
+        const t=vStart+(x/w)*vSpan;
+        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
+        const amp=Math.max(0.015,waveform[idx]||0)*scaleY;
+        ctx.moveTo(x+0.5,mid-amp);ctx.lineTo(x+0.5,mid+amp);
+      }
+    }
+    ctx.stroke();
+
+    // Markers
+    for(const m of (markers||[])){
+      const mt=(m.timeMs||0)/1000;
+      if(mt<vStart||mt>vEnd)continue;
+      const mx=t2x(mt);
+      ctx.strokeStyle=m.usedInCrop?"rgba(96,165,250,0.92)":"rgba(74,222,128,0.92)";
+      ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx,0);ctx.lineTo(mx,h);ctx.stroke();
+    }
+
+    // Active Green Selection Mask (Wave-Editor-grade handles & visual stability)
+    if(activeMask){
+      const ms=activeMask.startSec,me=ms+activeMask.durationSec;
+      if(me>=vStart&&ms<=vEnd){
+        const x0=Math.max(0,t2x(ms)),x1=Math.min(w,t2x(me)),mw=Math.max(2,x1-x0);
+        ctx.fillStyle="rgba(16,185,129,0.22)";
+        ctx.fillRect(x0,0,mw,h);
+        ctx.strokeStyle="rgba(52,211,153,0.95)";ctx.lineWidth=1.5;
+        ctx.strokeRect(x0+0.5,0.5,Math.max(1,mw-1),h-1);
+        // Left edge resize rail + grip
+        if(ms>=vStart-0.001){
+          const hl=hoverEdge==="resize-start"||dragRef.current?.mode==="resize-start";
+          ctx.fillStyle=hl?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.8)";
+          ctx.fillRect(x0,0,4,h);
+          ctx.fillStyle="#022c22";
+          ctx.fillRect(x0+1,h/2-12,2,24);
+        }
+        // Right edge resize rail + grip
+        if(me<=vEnd+0.001){
+          const hr=hoverEdge==="resize-end"||dragRef.current?.mode==="resize-end";
+          ctx.fillStyle=hr?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.8)";
+          ctx.fillRect(Math.max(0,x1-4),0,4,h);
+          ctx.fillStyle="#022c22";
+          ctx.fillRect(Math.max(1,x1-3),h/2-12,2,24);
+        }
+        // Top duration badge inside green mask
+        if(mw>54){
+          const uInfo=snapApi?snapApi.musicalUnits({bpm:gridBpm,countsPerBar}):{barSec:2,countSec:0.5};
+          const barsVal=(activeMask.durationSec/uInfo.barSec).toFixed(2);
+          const pill=`${formatDuration(activeMask.durationSec*1000)} · ${barsVal} bars`;
+          ctx.font="10px ui-monospace, SFMono-Regular, monospace";
+          const tw=ctx.measureText(pill).width+10;
+          if(tw<mw-10){
+            ctx.fillStyle="rgba(6,78,59,0.88)";
+            ctx.fillRect(x0+6,4,tw,15);
+            ctx.fillStyle="#a7f3d0";
+            ctx.fillText(pill,x0+11,15);
+          }
+        }
+      }
+    }
+
+    // Playhead
+    const pt=(Number(playheadMs)||0)/1000;
+    if(pt>=vStart&&pt<=vEnd){
+      const px=t2x(pt);
+      ctx.strokeStyle="rgba(255,255,255,0.95)";ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();
+      ctx.fillStyle="#ffffff";
+      ctx.beginPath();ctx.moveTo(px-4,0);ctx.lineTo(px+4,0);ctx.lineTo(px,6);ctx.closePath();ctx.fill();
+    }
+    ctx.restore();
+  },[waveform,getRecordedBuffer,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,snapMode,gridBpm,countsPerBar,gridOriginSec,hoverEdge,canvasTick]);
+
+  // Escape-to-cancel active mask drag
+  P.useEffect(()=>{
+    const onKey=ev=>{
+      if(ev.key==="Escape"&&dragRef.current){
+        ev.preventDefault();
+        dragRef.current=null;
+        draftRef.current=null;
+        setCropDraft(null);
+      }
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[setCropDraft]);
+
+  const clientXToSec=(clientX,el,vStart,vEnd)=>{
+    const rect=el.getBoundingClientRect();
+    const ratio=Math.max(0,Math.min(1,(clientX-rect.left)/Math.max(1,rect.width)));
+    return {sec:vStart+ratio*(vEnd-vStart),secPerPx:(vEnd-vStart)/Math.max(1,rect.width),ratio};
+  };
+
+  const onDetailPointerDown=ev=>{
+    if(ev.button!==0)return;
+    const el=detailRef.current;if(!el)return;
+    const v=viewRef.current;
+    const {sec,secPerPx}=clientXToSec(ev.clientX,el,v.start,v.end);
+    const cur=crop?{startSec:crop.startMs/1000,durationSec:Math.max(0.05,(crop.endMs-crop.startMs)/1000)}:null;
+    const mode=snapApi?snapApi.hitTest(sec,cur,secPerPx):"new";
+    dragRef.current={
+      pointerId:ev.pointerId,
+      mode,
+      anchorTime:sec,
+      startX:ev.clientX,
+      moved:false,
+      startSec:cur?cur.startSec:sec,
+      durationSec:cur?cur.durationSec:0,
+      originalMask:cur?{...cur}:null
+    };
+    draftRef.current=null;
+    try{el.setPointerCapture(ev.pointerId);}catch{}
+  };
+
+  const onDetailPointerMove=ev=>{
+    const el=detailRef.current;if(!el)return;
+    const v=viewRef.current;
+    const {sec,secPerPx}=clientXToSec(ev.clientX,el,v.start,v.end);
+    const drag=dragRef.current;
+    if(!drag){
+      const cur=crop?{startSec:crop.startMs/1000,durationSec:Math.max(0.05,(crop.endMs-crop.startMs)/1000)}:null;
+      const hit=snapApi?snapApi.hitTest(sec,cur,secPerPx):"new";
+      setHoverEdge(hit==="resize-start"||hit==="resize-end"?hit:null);
+      setCursorStyle(hit==="resize-start"||hit==="resize-end"?"ew-resize":hit==="move"?"grab":"crosshair");
+      return;
+    }
+    if(!drag.moved&&Math.abs(ev.clientX-drag.startX)<4)return;
+    drag.moved=true;
+    setCursorStyle(drag.mode==="resize-start"||drag.mode==="resize-end"?"ew-resize":drag.mode==="move"?"grabbing":"crosshair");
+    const clampedSec=Math.max(0,Math.min(totalSec,sec));
+    const raw=snapApi
+      ?snapApi.rangeFromDrag(clampedSec,drag,totalSec,0.05)
+      :{startSec:Math.min(drag.anchorTime,clampedSec),durationSec:Math.max(0.05,Math.abs(clampedSec-drag.anchorTime))};
+    const effectiveMode=ev.altKey?"off":snapMode;
+    const snapped=snapApi
+      ?snapApi.snapRangeMusical(raw,drag,{mode:effectiveMode,bpm:gridBpm,countsPerBar,gridOriginSec,total:totalSec,minDur:0.05})
+      :raw;
+    const nextDraft={startMs:Math.round(snapped.startSec*1000),endMs:Math.round((snapped.startSec+snapped.durationSec)*1000)};
+    draftRef.current=nextDraft;
+    setCropDraft(nextDraft);
+  };
+
+  const finishDetailDrag=(ev,cancelled)=>{
+    const drag=dragRef.current;if(!drag)return;
+    dragRef.current=null;
+    try{detailRef.current?.releasePointerCapture?.(ev.pointerId);}catch{}
+    setCursorStyle("crosshair");
+    const draft=draftRef.current;
+    draftRef.current=null;
+    setCropDraft(null);
+    if(cancelled)return;
+    if(!drag.moved){
+      // Plain click seeks without disturbing the green crop selection
+      seekTake?.(Math.round(drag.anchorTime*1000));
+      return;
+    }
+    if(draft&&draft.endMs-draft.startMs>=50){
+      setCrop?.(draft);
+    }
+  };
+
+  const onDetailWheel=ev=>{
+    if(Math.abs(ev.deltaY)<1)return;
+    ev.preventDefault();
+    const el=detailRef.current;if(!el)return;
+    const rect=el.getBoundingClientRect();
+    const ratio=Math.max(0,Math.min(1,(ev.clientX-rect.left)/Math.max(1,rect.width)));
+    zoomBy(ev.deltaY>0?1.25:0.8,ratio);
+  };
+
+  const panOverviewTo=clientX=>{
+    const el=overviewRef.current;if(!el)return;
+    const rect=el.getBoundingClientRect();
+    const ratio=Math.max(0,Math.min(1,(clientX-rect.left)/Math.max(1,rect.width)));
+    const center=ratio*totalSec;
+    const cur=viewRef.current;
+    const span=cur.end-cur.start;
+    if(span>=totalSec-0.01){
+      seekTake?.(Math.round(center*1000));
+      return;
+    }
+    setView(clampView(center-span/2,center+span/2));
+  };
+
+  const onOverviewPointerDown=ev=>{
+    if(ev.button!==0)return;
+    ovDragRef.current=ev.pointerId;
+    try{overviewRef.current?.setPointerCapture?.(ev.pointerId);}catch{}
+    panOverviewTo(ev.clientX);
+  };
+  const onOverviewPointerMove=ev=>{
+    if(ovDragRef.current==null)return;
+    panOverviewTo(ev.clientX);
+  };
+  const onOverviewPointerUp=ev=>{
+    if(ovDragRef.current==null)return;
+    ovDragRef.current=null;
+    try{overviewRef.current?.releasePointerCapture?.(ev.pointerId);}catch{}
+  };
+
+  const zoomRatio=(totalSec/Math.max(0.05,view.end-view.start));
+
+  return u.jsxs("div",{className:"flex flex-col gap-2","data-xen-master-timeline":"true",children:[
+    // Musical Snap / BPM / Counts / Zoom / Loop Toolbar
+    u.jsxs("div",{className:"flex flex-wrap items-center gap-2 rounded border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-xs",children:[
+      u.jsxs("label",{className:"flex items-center gap-1.5 text-neutral-300",title:"Snap green selection mask edges to musical Bar, Beat (from BPM), variable Count (cell size), or Off (hold Alt while dragging to bypass temporarily)",children:[
+        u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"Snap"}),
+        u.jsxs("select",{
+          "data-xen-master-snap":"true",
+          "aria-label":"Master recording crop snap mode",
+          value:snapMode,
+          onChange:ev=>setSnapMode(ev.target.value),
+          className:"rounded border border-emerald-700/70 bg-neutral-900 px-1.5 py-0.5 text-xs text-emerald-200",
+          children:[
+            u.jsx("option",{value:"bar",children:"Bar"}),
+            u.jsx("option",{value:"beat",children:"Beat"}),
+            u.jsx("option",{value:"count",children:"Count"}),
+            u.jsx("option",{value:"off",children:"Off"})
+          ]
+        })
+      ]}),
+      u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Tempo in BPM (Beat snap derives directly from this BPM)",children:[
+        u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"BPM"}),
+        u.jsx("input",{
+          type:"number",min:20,max:400,step:0.1,
+          "aria-label":"Take grid BPM",
+          value:Number.isFinite(Number(gridBpm))?gridBpm:120,
+          onChange:ev=>{const v=parseFloat(ev.target.value);if(Number.isFinite(v)&&v>=20&&v<=400)setGridBpm(v);},
+          className:"w-16 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 text-xs text-neutral-100 tabular-nums"
+        })
+      ]}),
+      u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Variable cell size: number of musical counts per bar (auto-detected by Analyze or edited manually)",children:[
+        u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"Counts / Bar"}),
+        u.jsx("input",{
+          type:"number",min:1,max:32,step:1,
+          "aria-label":"Counts per bar",
+          value:countsPerBar,
+          onChange:ev=>{const v=parseInt(ev.target.value,10);if(Number.isFinite(v)&&v>=1&&v<=32)setCountsPerBar(v);},
+          className:"w-12 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 text-xs text-neutral-100 tabular-nums"
+        })
+      ]}),
+      u.jsx("button",{
+        type:"button",
+        disabled:analyzingGrid,
+        onClick:()=>analyzeTakeGrid?.(crop),
+        title:"Auto-detect BPM, counts per bar, and downbeat from the take (or active green selection)",
+        className:"rounded border border-emerald-700/70 bg-emerald-950/40 px-2 py-0.5 text-xs text-emerald-200 hover:bg-emerald-900/40 disabled:opacity-50",
+        children:analyzingGrid?"Analyzing…":"Analyze"
+      }),
+      u.jsxs("div",{className:"ml-auto flex flex-wrap items-center gap-1",role:"group","aria-label":"Timeline zoom and preview",children:[
+        u.jsx("button",{type:"button",onClick:()=>zoomBy(1.5,0.5),title:"Zoom out",className:"rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800",children:"−"}),
+        u.jsx("button",{type:"button",onClick:()=>zoomBy(0.65,0.5),title:"Zoom in",className:"rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800",children:"+"}),
+        u.jsx("button",{type:"button",onClick:()=>setView({start:0,end:totalSec}),disabled:zoomRatio<=1.01,title:"Show entire take",className:"rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-40",children:"Fit"}),
+        u.jsx("button",{type:"button",onClick:zoomToCrop,disabled:!crop,title:"Zoom timeline to active green selection",className:"rounded border border-emerald-800/80 bg-neutral-900 px-2 py-0.5 text-xs text-emerald-200 hover:bg-emerald-950/50 disabled:opacity-40",children:"Zoom Crop"}),
+        u.jsx("button",{
+          type:"button",
+          disabled:!crop&&!cropLooping,
+          onClick:()=>cropLooping?stopCropLoop?.():auditionRange?.(crop,true),
+          title:cropLooping?"Stop looping preview":"Loop playback over the active green selection",
+          className:`rounded border px-2 py-0.5 text-xs ${cropLooping?"border-emerald-400 bg-emerald-800/60 text-emerald-50":"border-emerald-700/70 bg-emerald-950/30 text-emerald-200 hover:bg-emerald-900/40"} disabled:opacity-40`,
+          children:cropLooping?"■ Stop Loop":"▶ Loop Crop"
+        })
+      ]})
+    ]}),
+    // Overview Strip (full take + viewport window)
+    u.jsx("canvas",{
+      ref:overviewRef,
+      onPointerDown:onOverviewPointerDown,
+      onPointerMove:onOverviewPointerMove,
+      onPointerUp:onOverviewPointerUp,
+      onPointerCancel:onOverviewPointerUp,
+      className:"block w-full h-8 rounded border border-neutral-800 bg-black/80 cursor-pointer select-none touch-none",
+      title:"Take overview: click or drag to pan the zoomed view (or seek when zoomed out)."
+    }),
+    // Detail Waveform + Musical Grid + Stable Green Selection Mask
+    u.jsx("canvas",{
+      ref:detailRef,
+      onPointerDown:onDetailPointerDown,
+      onPointerMove:onDetailPointerMove,
+      onPointerUp:ev=>finishDetailDrag(ev,false),
+      onPointerCancel:ev=>finishDetailDrag(ev,true),
+      onWheel:onDetailWheel,
+      style:{cursor:cursorStyle},
+      className:"block w-full h-32 rounded border border-neutral-800 bg-black/85 select-none touch-none",
+      title:"Drag to create a green crop selection, drag edges to resize, drag inside to move, click to seek without clearing, wheel to zoom, Esc to cancel drag."
+    })
+  ]});
+}
+
+function Iie({
+  recordingSourceMode:e,setRecordingSourceMode:t,recordingState:n,stopRecording:r,startRecording:a,
+  formatDuration:o,addRecordingMarker:i,setRecordingState:s,recordingMarkers:l,maxRecordingMs:c,
+  downloadRecordingWav:d,downloadRecordingCropWav:p,downloadRecordingFlac:f319DownloadFlac,
+  flacBusy:f319FlacBusy,sendRecordingToMaterialForge:f,recordingCrop:b,setRecordingCrop,
+  recordingPreviewUrl:g,recordingPreviewAudioRef:y,recordingWaveform:M,recordingCropDraft:v,
+  setRecordingCropDraft,recordingPlayheadMs:w,
+  savedCrops=[],addSavedCrop,toggleSavedCrop,renameSavedCrop,removeSavedCrop,clearSavedCrops,
+  snapMode="bar",setSnapMode,gridBpm=120,setGridBpm,countsPerBar=4,setCountsPerBar,gridOriginSec=0,
+  analyzingGrid=false,analyzeTakeGrid,seekTake,auditionRange,cropLooping=false,stopCropLoop,getRecordedBuffer,
+  downloadLongSessionPart,downloadLongSessionMarkers,deleteLongSessionTake,longArchiveList,selectLongArchive,onLongPreviewEnded
+}){
+  const [useGreenCrop,setUseGreenCrop]=P.useState(true);
+  const [format,setFormat]=P.useState("wav");
+  const [syncTones,setSyncTones]=P.useState(false);
+  const [batchBusy,setBatchBusy]=P.useState(false);
+  const [focusRequest,setFocusRequest]=P.useState(null);
+
+  // Auto-check active green crop whenever a fresh selection is made
+  P.useEffect(()=>{if(b)setUseGreenCrop(true);},[b?.startMs,b?.endMs]);
+
+  const checkedSaved=P.useMemo(()=>(savedCrops||[]).filter(item=>item.checked),[savedCrops]);
+  const hasGreen=!!b&&b.endMs>b.startMs;
+  const targets=P.useMemo(()=>{
+    if(checkedSaved.length>0){
+      return checkedSaved.map(item=>({range:{startMs:item.startMs,endMs:item.endMs},label:item.label}));
+    }
+    if(hasGreen&&useGreenCrop){
+      return [{range:b,label:null}];
+    }
+    return [{range:null,label:null}];
+  },[checkedSaved,hasGreen,useGreenCrop,b]);
+
+  const targetSummary=checkedSaved.length>0
+    ?`${checkedSaved.length} checked crop${checkedSaved.length>1?"s":""}`
+    :(hasGreen&&useGreenCrop?`Green selection (${o(b.endMs-b.startMs)})`:`Full take (${o(n.durationMs)})`);
+
+  const isLongFullOnly=n.longSessionTake&&targets.length===1&&!targets[0].range;
+  const busy=f319FlacBusy||batchBusy;
+  const canDownload=n.hasTake&&!busy;
+  const canSend=n.hasTake&&!busy&&!isLongFullOnly;
+
+  const safeSlug=str=>String(str||"").trim().replace(/[^a-z0-9_-]/gi,"-").replace(/-+/g,"-").slice(0,40);
+
+  const handleDownload=async()=>{
+    if(!canDownload)return;
+    setBatchBusy(true);
+    try{
+      for(const tg of targets){
+        const nameOverride=tg.label?`${n.filenameBase||"xensonar-take"}-${safeSlug(tg.label)}`:null;
+        if(format.startsWith("flac")){
+          await f319DownloadFlac(tg.range?"crop":"full",{
+            syncTones:!n.longSessionTake&&syncTones,
+            bitDepth:format==="flac24"?24:16,
+            rangeOverride:tg.range,
+            nameOverride
+          });
+        }else if(n.longSessionTake){
+          await downloadLongSessionPart(tg.range,nameOverride);
+        }else{
+          await d(tg.range,nameOverride);
+        }
+      }
+    }finally{setBatchBusy(false);}
+  };
+
+  const handleSend=async dest=>{
+    if(!canSend)return;
+    setBatchBusy(true);
+    try{
+      // Wave Editor holds one active audio file at a time; Multitrack & Material Track accept all checked crops in sequence
+      const list=dest==="editor"?targets.slice(0,1):targets;
+      for(let idx=0;idx<list.length;idx++){
+        const tg=list[idx];
+        const labelOverride=tg.label?`${n.filenameBase||"xensonar-take"} · ${tg.label}`:null;
+        await f(tg.range?"crop":"full",dest,{
+          rangeOverride:tg.range,
+          labelOverride,
+          skipNavigate:idx<list.length-1
+        });
+      }
+    }finally{setBatchBusy(false);}
+  };
+
+  const formatMusicalSpan=range=>{
+    if(!range||!(range.endMs>range.startMs))return "";
+    const durSec=(range.endMs-range.startMs)/1000;
+    const uInfo=globalThis.__XenMaskSnap?globalThis.__XenMaskSnap.musicalUnits({bpm:gridBpm,countsPerBar}):{barSec:2,countSec:0.5};
+    const bars=(durSec/uInfo.barSec).toFixed(2);
+    const counts=Math.round(durSec/uInfo.countSec);
+    return `${bars} bars · ${counts} counts @ ${Math.round(gridBpm)} BPM`;
+  };
+
+  const toggleAllSaved=checked=>{
+    for(const item of (savedCrops||[])){
+      if(item.checked!==checked)toggleSavedCrop?.(item.id);
+    }
+  };
+
+  return u.jsxs("div",{[J6]:"true",className:"mt-4 bg-neutral-900/50 p-4 border border-neutral-800",children:[
+    // Header + Spontaneous Recording Controls (no upfront 15-min vs 2-h switch!)
+    u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3 border-b border-neutral-800 pb-2",children:[
+      u.jsxs("div",{children:[
+        u.jsxs("div",{className:"flex flex-wrap items-center gap-2",children:[
+          u.jsx("span",{className:"text-[10px] text-neutral-500 uppercase tracking-widest",children:"Master Recording · WAV / FLAC"}),
+          n.spilledToDisk||n.longSessionTake
+            ?u.jsx("span",{className:"rounded border border-emerald-700/80 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] text-emerald-200",title:"Recording automatically spilled over into lossless IndexedDB disk storage past 15 minutes (up to 2 hours)",children:"Disk archive active · up to 2 h"})
+            :u.jsx("span",{className:"rounded border border-neutral-700/80 bg-neutral-950/60 px-1.5 py-0.5 text-[10px] text-neutral-400",title:"Starts immediately in RAM and automatically transitions losslessly to disk storage past 15 minutes (up to 2 hours)",children:"Auto disk archive > 15 min (max 2 h)"})
+        ]}),
+        u.jsx("div",{className:"mt-1 text-sm text-neutral-400",children:"Records the full mix spontaneously — starts in RAM and switches seamlessly to lossless disk storage past 15 min (up to 2 h). Press F9 or click the logo to add a marker."}),
+        u.jsx("div",{className:"mt-1 text-[11px] text-neutral-500",children:e==="without_drums"?"Recording source: mix without drums; live drums remain audible.":"Recording source: full mix including drums."})
+      ]}),
+      u.jsxs("div",{className:"xen-master-rec-controls",children:[
+        u.jsx(__XenStemRecorderControls,{masterRecording:n.isRecording,name:n.filenameBase}),
+        u.jsxs("div",{className:"xen-master-take-drums",role:"group","aria-label":"Drums in Take",children:[
+          u.jsx("span",{className:"xen-master-take-drums-label",children:"Drums in Take"}),
+          u.jsx("button",{type:"button",onClick:()=>t("with_drums"),disabled:n.isRecording,"aria-pressed":e==="with_drums",className:`px-2 py-1 text-xs border ${e==="with_drums"?"border-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"with"}),
+          u.jsx("button",{type:"button",onClick:()=>t("without_drums"),disabled:n.isRecording,"aria-pressed":e==="without_drums",className:`px-2 py-1 text-xs border ${e==="without_drums"?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-400"} ${n.isRecording?"opacity-60 cursor-not-allowed":""}`,children:"without"})
+        ]}),
+        u.jsx(__XenRecordEnoughButton,{recordingActive:n.isRecording,recordingDurationLabel:o(n.durationMs),onActivate:()=>{n.isRecording?r():a()},placement:'rack'}),
+        u.jsx("button",{type:"button",onClick:()=>i("logo"),disabled:!n.isRecording,className:`xen-master-rec-marker px-3 py-1.5 border text-sm ${n.isRecording?"border-emerald-500 bg-emerald-950/40 text-emerald-100":"border-neutral-800 text-neutral-600 cursor-not-allowed"}`,children:"Add Marker"}),
+        u.jsxs("label",{className:"xen-master-take-name",children:[
+          u.jsxs("span",{className:"xen-master-take-name-ink",children:[u.jsx("span",{className:"xen-master-take-name-glyph",children:"NAME"}),u.jsx("span",{className:"xen-master-take-name-colon",children:":"})]}),
+          u.jsx("input",{value:n.filenameBase,onChange:B=>s(O=>({...O,filenameBase:B.target.value||"xensonar-take"})),className:"xen-master-take-input",placeholder:"File name","aria-label":"Take name"})
+        ]})
+      ]})
+    ]}),
+
+    // Status + Export / Send Bar
+    u.jsxs("div",{className:"flex flex-col gap-3",children:[
+      u.jsxs("div",{className:"flex flex-col md:flex-row md:items-center md:justify-between gap-3",children:[
+        u.jsxs("div",{className:"text-sm text-neutral-300",children:[
+          n.hasTake?`Take: ${o(n.durationMs)} · markers: ${l.length}`:n.isRecording?`Recording: ${o(n.durationMs)} / ${o(c)}`:"No take yet",
+          u.jsx("div",{className:`text-xs mt-1 ${n.exportStatus==="error"?"text-red-300":n.exportStatus==="ready"?"text-emerald-300":"text-neutral-500"}`,children:n.exportMessage||"Recorder ready."})
+        ]}),
+        u.jsxs("div",{className:"flex flex-wrap items-center gap-2 rounded border border-neutral-800 bg-neutral-950/45 p-2",children:[
+          u.jsxs("span",{className:`rounded border px-2 py-1 text-[11px] ${(checkedSaved.length>0||(hasGreen&&useGreenCrop))?"border-emerald-700/80 bg-emerald-950/40 text-emerald-200":"border-cyan-800/70 bg-cyan-950/30 text-cyan-200"}`,title:"Checked items that will be downloaded or sent",children:["Target: ",n.hasTake?targetSummary:"—"]}),
+          u.jsxs("div",{className:"flex items-center gap-1 rounded border border-neutral-800 bg-neutral-950/70 p-1",children:[
+            u.jsx("button",{type:"button",onClick:()=>setFormat("wav"),disabled:busy,"aria-pressed":format==="wav",className:`px-2 py-1 text-xs border ${format==="wav"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"WAV"}),
+            u.jsx("button",{type:"button",onClick:()=>setFormat("flac24"),disabled:busy,"aria-pressed":format==="flac24",className:`px-2 py-1 text-xs border ${format==="flac24"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"FLAC 24",title:"Lossless FLAC of quantized 24-bit integer PCM; Float32 WAV preserves exact original"}),
+            u.jsx("button",{type:"button",onClick:()=>setFormat("flac16"),disabled:busy,"aria-pressed":format==="flac16",className:`px-2 py-1 text-xs border ${format==="flac16"?"border-cyan-500 bg-cyan-950/50 text-cyan-100":"border-neutral-800 text-neutral-400"}`,children:"FLAC 16",title:"16-bit lossless integer PCM; the Float32-to-integer conversion is not bit-identical"})
+          ]}),
+          format.startsWith("flac")&&!n.longSessionTake&&u.jsxs("label",{className:"flex items-center gap-1 text-[10px] text-neutral-400",title:"Add audible synchronization signals at recording markers for diagnostic analysis. Normal exports keep this off.",children:[u.jsx("input",{type:"checkbox",checked:syncTones,disabled:busy,onChange:event=>setSyncTones(event.target.checked)}),"Sync tones"]}),
+          u.jsx("button",{type:"button",onClick:handleDownload,disabled:!canDownload,className:"px-3 py-1.5 border border-neutral-700 text-neutral-200 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-neutral-800",title:`Download ${targetSummary} as ${format==="wav"?"WAV":format==="flac24"?"FLAC 24":"FLAC 16"}`,children:"⤓ Download"}),
+          u.jsxs("div",{className:"flex flex-wrap gap-1 items-center",role:"group","aria-label":"Send the take to another room",children:[
+            u.jsx("button",{type:"button","data-xen-send-wave-editor":"true",onClick:()=>handleSend("editor"),disabled:!canSend,className:"px-3 py-1.5 border border-amber-700/80 text-amber-100 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-amber-950/35",title:isLongFullOnly?"Select or check a crop (up to 120 s) to send from a disk archive":`Send ${checkedSaved.length>1?"the first checked crop":targetSummary} to the Wave Editor`,children:"Send to Wave Editor"}),
+            u.jsx("button",{type:"button","data-xen-send-multitrack":"true",onClick:()=>handleSend("multitrack"),disabled:!canSend,className:"px-3 py-1.5 border border-amber-700/80 text-amber-100 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-amber-950/35",title:isLongFullOnly?"Select or check a crop (up to 120 s) to send from a disk archive":`Send ${targetSummary} to Multitrack as new track(s) (lossless Float32, live tempo)`,children:"Send to Multitrack"}),
+            u.jsx("button",{type:"button","data-xen-send-material-track":"true",onClick:()=>handleSend("material"),disabled:!canSend,className:"px-3 py-1.5 border border-emerald-700/80 text-emerald-100 disabled:text-neutral-600 disabled:border-neutral-800 hover:bg-emerald-950/35",title:isLongFullOnly?"Select or check a crop (up to 120 s) to send from a disk archive":`Add ${targetSummary} directly to the Material Track with current BPM and counts per bar`,children:"Send to Material Track"})
+          ]})
+        ]})
+      ]}),
+
+      longArchiveList?.length>0&&u.jsxs("label",{className:"flex items-center gap-2 text-xs text-neutral-400",children:[
+        "Browser archives:",
+        u.jsx("select",{disabled:n.isRecording,value:n.longSessionTake?n.longTakeId||"":"",onChange:ev=>selectLongArchive(ev.target.value),className:"bg-neutral-900 border border-neutral-700 text-neutral-200 p-1",children:[
+          u.jsx("option",{value:"",children:"Choose saved session…"}),
+          ...longArchiveList.map(meta=>u.jsx("option",{value:meta.id,children:new Date(meta.createdAt).toLocaleString()+" · "+Math.round(meta.frames/meta.sampleRate/60)+" min · "+meta.status},meta.id))
+        ]})
+      ]}),
+
+      n.hasTake&&n.longSessionTake&&u.jsxs("div",{className:"flex flex-wrap gap-2 items-center text-xs rounded border border-emerald-900/70 p-2 text-emerald-100",children:[
+        u.jsx("span",{children:"Lossless browser archive · continuous WAV/FLAC · 20-second window preview · check any crops below"}),
+        u.jsx("button",{type:"button",onClick:downloadLongSessionMarkers,className:"px-2 py-1 border border-emerald-700 text-emerald-200",children:"⤓ Markers JSON"}),
+        u.jsx("button",{type:"button",onClick:deleteLongSessionTake,className:"px-2 py-1 border border-red-900 text-red-200",children:"Delete archive…"})
+      ]}),
+
+      // Audio preview + Unified Wave-Editor-grade Timeline + Checkbox Crop Panel
+      n.hasTake&&g&&u.jsxs("div",{className:"flex flex-col gap-3",children:[
+        u.jsx("audio",{ref:y,src:g,controls:!0,onEnded:n.longSessionTake?()=>onLongPreviewEnded?.():void 0,className:"w-full h-10"}),
+        u.jsx(__XenMasterTakeTimeline,{
+          durationMs:n.durationMs,
+          waveform:M,
+          getRecordedBuffer,
+          markers:l,
+          playheadMs:w,
+          crop:b,
+          cropDraft:v,
+          setCrop:setRecordingCrop,
+          setCropDraft:setRecordingCropDraft,
+          savedCrops,
+          snapMode,
+          setSnapMode,
+          gridBpm,
+          setGridBpm,
+          countsPerBar,
+          setCountsPerBar,
+          gridOriginSec,
+          analyzingGrid,
+          analyzeTakeGrid,
+          seekTake,
+          auditionRange,
+          cropLooping,
+          stopCropLoop,
+          formatDuration:o,
+          focusRequest
+        }),
+
+        // Active Green Selection Checkbox Row
+        u.jsxs("div",{className:"flex flex-wrap items-center justify-between gap-2 rounded border border-neutral-800 bg-neutral-950/55 px-3 py-2 text-xs",children:[
+          hasGreen
+            ?u.jsxs("div",{className:"flex flex-wrap items-center gap-3",children:[
+              u.jsxs("label",{className:"flex items-center gap-2 cursor-pointer text-emerald-200",title:"Check to export or send the active green selection (uncheck to target the full take without removing the selection)",children:[
+                u.jsx("input",{type:"checkbox",checked:useGreenCrop&&checkedSaved.length===0,disabled:checkedSaved.length>0,onChange:ev=>setUseGreenCrop(ev.target.checked)}),
+                u.jsx("span",{className:"font-medium",children:"Green selection"})
+              ]}),
+              u.jsx("span",{className:"text-neutral-300 tabular-nums",children:`${o(b.startMs)} – ${o(b.endMs)} (${o(b.endMs-b.startMs)})`}),
+              u.jsx("span",{className:"text-emerald-300/85 tabular-nums",children:formatMusicalSpan(b)})
+            ]})
+            :u.jsx("div",{className:"text-neutral-500",children:"Drag on the waveform to create a snapped green crop selection. Single click seeks without clearing."}),
+          u.jsxs("div",{className:"flex flex-wrap items-center gap-1.5",children:[
+            hasGreen&&u.jsx("button",{
+              type:"button",
+              onClick:()=>addSavedCrop?.(b),
+              title:"Save this green selection into the checkable crop list below",
+              className:"rounded border border-emerald-600/80 bg-emerald-950/50 px-2.5 py-1 text-xs text-emerald-100 hover:bg-emerald-900/50",
+              children:"+ Keep Crop"
+            }),
+            hasGreen&&u.jsx("button",{
+              type:"button",
+              onClick:()=>{stopCropLoop?.();setRecordingCrop?.(null);setRecordingCropDraft?.(null);},
+              title:"Clear the active green selection",
+              className:"rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200",
+              children:"× Clear"
+            })
+          ]})
+        ]}),
+
+        // Saved Crops Checklist (multi-crop checkbox workflow)
+        savedCrops.length>0&&u.jsxs("div",{className:"flex flex-col gap-1.5 rounded border border-emerald-900/60 bg-neutral-950/65 p-2.5 text-xs","data-xen-saved-crops":"true",children:[
+          u.jsxs("div",{className:"flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-1.5",children:[
+            u.jsx("span",{className:"text-[11px] font-medium text-emerald-200",children:`Kept Crops (${checkedSaved.length} / ${savedCrops.length} checked for Download / Send)`}),
+            u.jsxs("div",{className:"flex items-center gap-1.5",children:[
+              u.jsx("button",{type:"button",onClick:()=>toggleAllSaved(true),className:"rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300 hover:bg-neutral-800",children:"Check all"}),
+              u.jsx("button",{type:"button",onClick:()=>toggleAllSaved(false),className:"rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300 hover:bg-neutral-800",children:"Uncheck all"}),
+              u.jsx("button",{type:"button",onClick:()=>clearSavedCrops?.(),className:"rounded border border-red-900/70 px-2 py-0.5 text-[11px] text-red-300 hover:bg-red-950/40",children:"Clear list"})
+            ]})
+          ]}),
+          savedCrops.map(item=>u.jsxs("div",{className:`flex flex-wrap items-center gap-2 rounded border px-2 py-1 ${item.checked?"border-emerald-800/80 bg-emerald-950/25":"border-neutral-800 bg-neutral-900/40 opacity-75"}`,children:[
+            u.jsx("input",{type:"checkbox",checked:!!item.checked,"aria-label":`Select ${item.label}`,onChange:()=>toggleSavedCrop?.(item.id)}),
+            u.jsx("input",{
+              type:"text",value:item.label,"aria-label":"Crop label",placeholder:"Crop name",
+              onChange:ev=>renameSavedCrop?.(item.id,ev.target.value),
+              className:"w-32 rounded border border-neutral-700 bg-neutral-950 px-1.5 py-0.5 text-xs text-neutral-100"
+            }),
+            u.jsx("span",{className:"text-neutral-300 tabular-nums",children:`${o(item.startMs)} – ${o(item.endMs)} (${o(item.endMs-item.startMs)})`}),
+            u.jsx("span",{className:"text-[11px] text-emerald-300/80 tabular-nums",children:formatMusicalSpan(item)}),
+            u.jsxs("div",{className:"ml-auto flex items-center gap-1",children:[
+              u.jsx("button",{type:"button",onClick:()=>{setRecordingCrop?.({startMs:item.startMs,endMs:item.endMs});setFocusRequest({startMs:item.startMs,endMs:item.endMs,seq:Date.now()});},title:"Load this crop into the green mask and zoom to it",className:"rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-800",children:"Focus"}),
+              u.jsx("button",{type:"button",onClick:()=>auditionRange?.({startMs:item.startMs,endMs:item.endMs},true),title:"Loop preview this crop",className:"rounded border border-emerald-800 px-2 py-0.5 text-[11px] text-emerald-200 hover:bg-emerald-950/50",children:"▶"}),
+              u.jsx("button",{type:"button",onClick:()=>removeSavedCrop?.(item.id),title:"Remove crop from list",className:"rounded border border-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400 hover:text-red-300",children:"×"})
+            ]})
+          ]},item.id))
+        ]}),
+
+        u.jsx("div",{className:"text-[11px] text-neutral-500",children:"Green vertical lines = markers (F9 / logo / right outer area); blue = marker already included in an exported crop. Hold Alt while dragging to temporarily disable snap."})
+      ]})
+    ]})
+  ]});
+}
+const mI="xensonar:resonance-control-perf-monitor",pI="xensonar:resonance-transient-runtime-monitor";function Eie(e){typeof window>"u"||window.dispatchEvent(new CustomEvent(mI,{detail:e}))}function Fie(e){typeof window>"u"||window.dispatchEvent(new CustomEvent(pI,{detail:e}))}function Tie({initialControlPerfMonitor:e,initialTransientRuntimeMonitor:t}){const[n,r]=P.useState(e),[a,o]=P.useState(t);return P.useEffect(()=>{const i=l=>{r(l.detail)},s=l=>{o(l.detail)};return window.addEventListener(mI,i),window.addEventListener(pI,s),()=>{window.removeEventListener(mI,i),window.removeEventListener(pI,s)}},[]),u.jsxs(u.Fragment,{children:[u.jsxs("div",{className:"rounded border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-[11px] text-neutral-500",children:["Control Load ",u.jsxs("span",{className:"text-neutral-300",children:[(n.workRatio*100).toFixed(0),"%"]})," · ",n.taskRuns," Ticks/Window · ",n.avgWorkMs.toFixed(2),"ms work/frame"]}),u.jsxs("div",{className:"rounded border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-[11px] text-neutral-500",children:["Transients",u.jsxs("span",{className:"text-neutral-300",children:[a.activeVoices,"/",a.hardLimit]})," · Load ",u.jsxs("span",{className:"text-neutral-300",children:[(a.load*100).toFixed(0),"%"]})," · Drop ",u.jsx("span",{className:"text-neutral-300",children:a.droppedVoices})," · Send-Trims ",u.jsx("span",{className:"text-neutral-300",children:a.gatedSends})]})]})}function Lie({collectiveMemoryEnabled:e,setCollectiveMemoryEnabled:t,collectiveMemoryWindow:n,setCollectiveMemoryWindow:r,collectiveMemoryUi:a,updateCollectiveMemoryUi:o,collectiveMemoryMonitor:i,formatHzCompact:s,psychedelicSpiralEnabled:l,setPsychedelicSpiralEnabled:c,psychedelicSpiralUi:d,setPsychedelicSpiralUi:p,psychedelicSpiralFollow:f,setPsychedelicSpiralFollow:b,updatePsychedelicSpiralSource:g,psychedelicSpiralMonitor:y,enterHoldPsyFxEnabled:x,setEnterHoldPsyFxEnabled:A,enterHoldPsyFxUi:M,setEnterHoldPsyFxUi:v,schwarmEnabled:w,setSchwarmEnabled:R,schwarmUi:k,setSchwarmUi:I,schwarmMaterialOptions:E,controlPerfMonitor:F,transientRuntimeMonitor:L,updateSchwarmSource:B,schwarmMonitor:O,liveMasteringEnabled:T,setLiveMasteringEnabled:_,liveMasteringStrength:G,setLiveMasteringStrength:j,liveMasteringGlue:N,setLiveMasteringGlue:W,liveMasteringAir:V,setLiveMasteringAir:U,liveMasterMonitor:H}){const [rackOpen,setRackOpen]=P.useState(false);const enabledCount=[e,l,x,w,T].filter(Boolean).length;
 return u.jsxs("section",{className:"xen-effects-rack","aria-label":"Parallel effects",children:[
  u.jsxs("button",{type:"button",className:"xen-effects-rack-toggle",onClick:()=>setRackOpen(open=>!open),"aria-expanded":rackOpen,"aria-controls":"xen-effects-rack-content",children:[
   u.jsxs("span",{className:"xen-effects-rack-label",children:[u.jsx("span",{className:"xen-effects-rack-icon",children:"◈"}),u.jsxs("span",{children:[u.jsx("strong",{children:"Effects"}),u.jsx("small",{children:"Collective Memory · Spiral · Enter Hold · Swarm · Live Mastering"})]})]}),

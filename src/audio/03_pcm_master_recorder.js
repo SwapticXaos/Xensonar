@@ -96,7 +96,7 @@ function __xenPcmModuleReady(ctx) {
   ready.catch(() => { if (__xenPcmModuleByContext.get(ctx) === ready) __xenPcmModuleByContext.delete(ctx); });
   return ready;
 }
-async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,captureStatus=__XenPcmCaptureStatus,longSessionSink=null) {
+async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,captureStatus=__XenPcmCaptureStatus,longSessionSink=null,spilloverOptions=null) {
   if (!ctx?.audioWorklet?.addModule || typeof AudioWorkletNode !== 'function'
       || (!directTap && (!ctx.createMediaStreamSource || !captureStream?.getAudioTracks?.().length)))
     throw Error('Native PCM capture is not supported by this browser.');
@@ -111,9 +111,14 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
   silence = ctx.createGain();
   } catch(error) {try{worklet?.disconnect();worklet?.port.close()}catch{}if(ownsInput)try{input.disconnect()}catch{}throw error}
   silence.gain.value = 0;  // keep capture alive, never add the take to live sound
-  let cleanupTimer = null, finished = false;
+  let cleanupTimer = null, finished = false, aborted = false;
+  let activeSink = longSessionSink || null;
+  let spilloverPromise = null, spilloverStarted = false, spilloverError = null;
+  const spillThreshold = spilloverOptions && Number(spilloverOptions.thresholdFrames) > 0 && typeof spilloverOptions.createSink === 'function'
+    ? Math.round(Number(spilloverOptions.thresholdFrames))
+    : Infinity;
   const recorder = {
-    __xenPcmCapture:true, __xenLongSessionSink:longSessionSink, state:'inactive', mimeType:'audio/wav',
+    __xenPcmCapture:true, __xenLongSessionSink:activeSink, __xenSpilledToDisk:!!activeSink, state:'inactive', mimeType:'audio/wav',
     onstop:null, onerror:null, ondataavailable:null,
     chunks:[], frames:0, firstFrame:null,frameGaps:0,timelineEvents:[],timelineOverflow:false,sampleRate:ctx.sampleRate,
     stopAtFrame(frame){if(this.state!=='recording')return;this.state='inactive';worklet.port.postMessage({kind:'stopAt',frame});cleanupTimer=setTimeout(()=>fail(Error('Loop-Rec boundary timeout.')),Math.max(2000,(frame/ctx.sampleRate-ctx.currentTime)*1000+2000));},
@@ -135,14 +140,14 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
       cleanupTimer = setTimeout(() => fail(Error('PCM recorder did not finish in time.')), 2000);
     },
     toWavBlob() {
-      if(longSessionSink)throw Error('Long PCM sessions export disk-backed WAV parts, not a full in-memory WAV.');
+      if(activeSink || spilloverStarted)throw Error('Long PCM sessions export disk-backed WAV parts, not a full in-memory WAV.');
       const frames=this.frames, bytes=frames*8;
       if (!frames || bytes > 0xffffffff-36) throw Error('PCM recording is empty or exceeds WAV limits.');
       const header=globalThis.__XenWav.float32StereoHeader(frames,this.sampleRate);
       return new Blob([header, ...this.chunks], {type:'audio/wav'});
     },
     async toAudioBuffer(audioContext, cancelled=()=>false) {
-      if(longSessionSink)throw Error('Long PCM sessions cannot allocate a full AudioBuffer.');
+      if(activeSink || spilloverStarted)throw Error('Long PCM sessions cannot allocate a full AudioBuffer.');
       if (!this.frames) throw Error('PCM recording contains no frames.');
       const decoded=audioContext.createBuffer(2,this.frames,this.sampleRate);
       const left=decoded.getChannelData(0),right=decoded.getChannelData(1);
@@ -223,8 +228,52 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
         projection:reconstructedFrames||duplicateFrames||this.timelineOverflow||this.frameGaps?'reconstructed':'original'}};
     },
     release() {this.chunks=[];},
-    abort() {if(!finished){finished=true;this.state="inactive";dispose();captureStatus.state="discarded";if(longSessionSink)void longSessionSink.discard().catch(()=>{});}this.chunks=[];}
+    abort() {
+      aborted = true;
+      if(!finished){
+        finished=true;this.state="inactive";dispose();captureStatus.state="discarded";
+        if(activeSink)void activeSink.discard().catch(()=>{});
+      }
+      this.chunks=[];
+    }
   };
+  function startSpillover() {
+    if (spilloverStarted || activeSink || aborted) return;
+    spilloverStarted = true;
+    recorder.__xenSpilledToDisk = true;
+    try { spilloverOptions.onSpilloverStart?.(); } catch {}
+    spilloverPromise = (async () => {
+      const sink = await spilloverOptions.createSink(ctx.sampleRate);
+      if (aborted) { await sink.discard().catch(()=>{}); return null; }
+      // Drain all accumulated RAM chunks in exact FIFO order while live worklet chunks
+      // continue pushing to the back of recorder.chunks. Release each chunk immediately.
+      let head = 0;
+      while (head < recorder.chunks.length) {
+        if (aborted) { await sink.discard().catch(()=>{}); return null; }
+        const pcm = recorder.chunks[head];
+        recorder.chunks[head] = null;
+        head++;
+        if (pcm && pcm.byteLength > 0) {
+          if (typeof sink.waitForQueueBelow === 'function') {
+            await sink.waitForQueueBelow();
+            if (aborted) { await sink.discard().catch(()=>{}); return null; }
+          }
+          sink.append(pcm, pcm.byteLength / 8);
+        }
+        if ((head & 31) === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      recorder.chunks = [];
+      activeSink = sink;
+      recorder.__xenLongSessionSink = sink;
+      try { spilloverOptions.onSpilloverComplete?.(sink); } catch {}
+      return sink;
+    })().catch(err => {
+      spilloverError = err;
+      try { spilloverOptions.onSpilloverError?.(err); } catch {}
+      if (!finished) fail(err);
+      return null;
+    });
+  }
   function dispose() {
     if (cleanupTimer !== null) {clearTimeout(cleanupTimer);cleanupTimer=null;}
     try {input.disconnect(worklet);} catch {}
@@ -236,11 +285,19 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
   function finish() {
     if (finished) return;
     finished = true; dispose();
-    if(longSessionSink){
+    if (activeSink || spilloverPromise) {
       captureStatus.state='saving';
-      void longSessionSink.finish().then(()=>{captureStatus.state='ready';
+      void (async () => {
+        if (spilloverPromise) await spilloverPromise;
+        if (spilloverError) throw spilloverError;
+        if (!activeSink) throw Error('Disk-backed recording sink unavailable.');
+        await activeSink.finish();
+        captureStatus.state='ready';
         if(recorder.onstop)recorder.onstop();else recorder.release();
-      },error=>{captureStatus.state='error';recorder.onerror?.({error});});
+      })().catch(error => {
+        captureStatus.state='error';
+        recorder.onerror?.({error});
+      });
       return;
     }
     captureStatus.state='ready';
@@ -251,7 +308,8 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
     if (finished) return;
     finished = true; recorder.state='inactive'; dispose();captureStatus.state='error';
     recorder.chunks=[];
-    if(longSessionSink)void longSessionSink.finish(true).catch(()=>{});
+    if(activeSink)void activeSink.finish(true).catch(()=>{});
+    else if(spilloverPromise)void spilloverPromise.then(s=>s?.finish(true).catch(()=>{})).catch(()=>{});
     recorder.onerror?.({error});
   }
   worklet.port.onmessage = event => {
@@ -264,11 +322,14 @@ async function __xenCreateMasterPCMRecorder(ctx, captureStream, directTap=null,c
       // Allocate retained take storage on the main thread, return the reusable
       // transfer block. The audio process() never allocates a replacement block.
       const pcm=payload.data.slice(0,payload.frames*8);
-      if(longSessionSink){try{longSessionSink.append(pcm,payload.frames);}catch(error){fail(error);return;}}
+      if(activeSink){try{activeSink.append(pcm,payload.frames);}catch(error){fail(error);return;}}
       else recorder.chunks.push(pcm);
       worklet.port.postMessage({kind:'recycle',data:payload.data},[payload.data]);
       recorder.frames+=payload.frames;recorder.firstFrame=payload.firstFrame;recorder.frameGaps=payload.frameGaps;recorder.firstGapFrame=payload.firstGapFrame;recorder.gaps=payload.gaps;recorder.missingFrames=payload.missingFrames;recorder.overlapFrames=payload.overlapFrames;
       Object.assign(captureStatus,{frames:recorder.frames,firstFrame:payload.firstFrame,lastFrame:payload.lastFrame,frameGaps:payload.frameGaps,missingFrames:payload.missingFrames,overlapFrames:payload.overlapFrames});
+      if(!activeSink && !spilloverStarted && recorder.frames >= spillThreshold){
+        startSpillover();
+      }
     } else if(payload?.kind==='error'){fail(Error(payload.message));}
     else if (payload?.kind === 'done') {recorder.timelineEvents=Array.isArray(payload.timelineEvents)?payload.timelineEvents:[];recorder.timelineOverflow=!!payload.timelineOverflow;recorder.missingFrames=payload.missingFrames;recorder.overlapFrames=payload.overlapFrames;recorder.frameGaps=payload.frameGaps;Object.assign(captureStatus,{firstFrame:payload.firstFrame,lastFrame:payload.lastFrame,frameGaps:payload.frameGaps,missingFrames:payload.missingFrames,overlapFrames:payload.overlapFrames});finish();}
   };

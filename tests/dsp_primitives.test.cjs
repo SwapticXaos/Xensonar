@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { __XenFFT, __XenWav } = require('../src/audio/00_dsp_primitives.js');
+const { __XenFFT, __XenWav, __XenAudioDecode } = require('../src/audio/00_dsp_primitives.js');
 
 test('__XenFFT: cached plan(n), impulse/DC, sine bin peak, Parseval, and exact roundtrip', () => {
   const N = 1024;
@@ -118,4 +118,124 @@ test('__XenWav: Float32 stereo header, PCM16 mono/stereo encoding, clamping, and
   assert.strictEqual(wv.getInt16(52, true), -32768); // clamped -2.0
   assert.strictEqual(wv.getInt16(56, true), 0); // NaN sanitized to 0
   assert.strictEqual(wv.getInt16(58, true), -32768);
+});
+
+function buildSyntheticMp3({ withId3v2 = true, leadingJunk = 0, withXing = false, withId3v1 = true, frameCount = 2 } = {}) {
+  // MPEG-1 Layer III, 128 kbps (brIdx=9), 44100 Hz (srIdx=0), padding=0, stereo (chMode=0) -> 417 bytes/frame
+  const frameLen = 417;
+  const parts = [];
+  if (withId3v2) {
+    const body = new Uint8Array(64);
+    const id3 = new Uint8Array(10 + body.length);
+    id3.set([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, body.length], 0);
+    id3.set(body, 10);
+    parts.push(id3);
+  }
+  if (leadingJunk > 0) parts.push(new Uint8Array(leadingJunk).fill(0x55));
+  const totalFrames = frameCount + (withXing ? 1 : 0);
+  for (let f = 0; f < totalFrames; f++) {
+    const frame = new Uint8Array(frameLen);
+    frame[0] = 0xff;
+    frame[1] = 0xfb; // MPEG1 (11), Layer III (01), no CRC (1)
+    frame[2] = 0x90; // 128 kbps (1001), 44100 Hz (00), pad=0, priv=0
+    frame[3] = 0x00; // stereo
+    if (withXing && f === 0) {
+      frame.set([0x58, 0x69, 0x6e, 0x67], 36); // 'Xing'
+    }
+    parts.push(frame);
+  }
+  if (withId3v1) {
+    const tag = new Uint8Array(128);
+    tag.set([0x54, 0x41, 0x47], 0); // 'TAG'
+    parts.push(tag);
+  }
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts) { out.set(p, pos); pos += p.length; }
+  return out;
+}
+
+test('__XenAudioDecode: parses MPEG frames and strips ID3v2, leading junk, Xing, and ID3v1 tags', () => {
+  const mp3 = buildSyntheticMp3({ withId3v2: true, leadingJunk: 23, withXing: true, withId3v1: true, frameCount: 3 });
+  assert.strictEqual(__XenAudioDecode.looksLikeMp3(mp3, 'track.mp3', 'audio/mpeg'), true);
+  const meta = __XenAudioDecode.stripMp3Metadata(mp3);
+  assert.ok(meta, 'expected MP3 metadata match');
+  assert.strictEqual(meta.start, 74 + 23); // 10+64 ID3v2 + 23 junk
+  assert.strictEqual(meta.end, mp3.length - 128); // ID3v1 removed
+  assert.strictEqual(meta.trimmed, true);
+  assert.strictEqual(meta.xingFrame, true);
+  assert.strictEqual(meta.secondOffset, meta.start + 417);
+  assert.strictEqual(meta.firstFrame.sampleRate, 44100);
+  assert.strictEqual(meta.firstFrame.bitrate, 128);
+  assert.strictEqual(meta.firstFrame.channels, 2);
+  assert.strictEqual(meta.firstFrame.samplesPerFrame, 1152);
+  const frames = __XenAudioDecode.parseMpegFrames(mp3, meta.secondOffset, meta.end);
+  assert.strictEqual(frames.length, 3);
+});
+
+test('__XenAudioDecode: retries decodeAudioData on ID3-stripped MP3 and falls back to WebCodecs AudioDecoder', async () => {
+  const mp3 = buildSyntheticMp3({ withId3v2: true, leadingJunk: 11, withXing: false, withId3v1: true, frameCount: 2 });
+  const blob = new Blob([mp3], { type: 'audio/mpeg' });
+  const fakeBuf = (n, sr = 44100, ch = 2) => {
+    const data = Array.from({ length: ch }, () => new Float32Array(n));
+    return { length: n, sampleRate: sr, numberOfChannels: ch, duration: n / sr, getChannelData: c => data[c] };
+  };
+
+  // Case 1: native decodeAudioData rejects ID3/junk header, succeeds once stripped to MPEG sync.
+  let seenSizes = [];
+  const ctx1 = {
+    async decodeAudioData(ab) {
+      seenSizes.push(ab.byteLength);
+      const b = new Uint8Array(ab);
+      if (b[0] !== 0xff) throw new Error('EncodingError: Unable to decode audio data');
+      return fakeBuf(2304, 44100, 2);
+    },
+    createBuffer: (ch, n, sr) => fakeBuf(n, sr, ch)
+  };
+  const decoded1 = await __XenAudioDecode.decode(blob, { ctx: ctx1, name: 'song.mp3', type: 'audio/mpeg' });
+  assert.strictEqual(decoded1.length, 2304);
+  assert.ok(seenSizes[0] === mp3.length && seenSizes.includes(417 * 2), 'retried with ID3/junk-stripped MP3 bytes');
+
+  // Case 2: decodeAudioData rejects all attempts -> WebCodecs AudioDecoder decodes frames into AudioBuffer.
+  const prevAD = globalThis.AudioDecoder;
+  const prevChunk = globalThis.EncodedAudioChunk;
+  try {
+    let decodedChunks = 0;
+    globalThis.EncodedAudioChunk = class EncodedAudioChunk { constructor(init) { Object.assign(this, init); } };
+    globalThis.AudioDecoder = class AudioDecoder {
+      static async isConfigSupported(cfg) { return { supported: cfg.codec === 'mp3' }; }
+      constructor({ output }) { this._output = output; }
+      configure() {}
+      decode(chunk) {
+        decodedChunks++;
+        const n = 1152;
+        const left = new Float32Array(n).fill(0.25);
+        const right = new Float32Array(n).fill(-0.25);
+        this._output({
+          numberOfChannels: 2,
+          numberOfFrames: n,
+          sampleRate: 44100,
+          format: 'f32-planar',
+          copyTo(dst, { planeIndex }) { dst.set(planeIndex === 0 ? left : right); },
+          close() {}
+        });
+      }
+      async flush() {}
+      close() {}
+    };
+    const ctx2 = {
+      async decodeAudioData() { throw new Error('EncodingError: unsupported mp3'); },
+      createBuffer: (ch, n, sr) => fakeBuf(n, sr, ch)
+    };
+    const decoded2 = await __XenAudioDecode.decode(blob, { ctx: ctx2, name: 'song.mp3', type: 'audio/mpeg' });
+    assert.strictEqual(decodedChunks, 2);
+    assert.strictEqual(decoded2.length, 2304);
+    assert.strictEqual(decoded2.numberOfChannels, 2);
+    assert.strictEqual(decoded2.getChannelData(0)[0], 0.25);
+    assert.strictEqual(decoded2.getChannelData(1)[0], -0.25);
+  } finally {
+    if (prevAD === undefined) delete globalThis.AudioDecoder; else globalThis.AudioDecoder = prevAD;
+    if (prevChunk === undefined) delete globalThis.EncodedAudioChunk; else globalThis.EncodedAudioChunk = prevChunk;
+  }
 });
