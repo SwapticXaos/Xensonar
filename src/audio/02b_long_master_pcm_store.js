@@ -118,6 +118,13 @@ const __xenLongMasterPCM=(()=>{
       writing.catch(()=>{});
     }
     const handle={id,sampleRate,meta:null,
+      getQueuedBytes(){return queuedBytes+pendingBytes;},
+      async waitForQueueBelow(limitBytes=BATCH_BYTES*3){
+        while(queuedBytes>limitBytes&&!closed&&!writeError){
+          try{await writing;}catch{break;}
+        }
+        if(writeError)throw writeError;
+      },
       append(buffer,chunkFrames){
         if(closed||writeError)throw writeError||Error('Session writer is closed.');
         if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==chunkFrames*8||!chunkFrames)

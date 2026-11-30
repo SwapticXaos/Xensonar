@@ -307,6 +307,7 @@
         "src/audio/03_acoustic_sync.js",
         "src/audio/03_flac_encoder.js",
         "src/audio/03c_flac_stream_spool.js",
+        "src/audio/00_mask_snap.js",
         "src/audio/03_recorder_helpers.js",
         "src/audio/03_pcm_range.js",
         "src/audio/03_recorder.js",
