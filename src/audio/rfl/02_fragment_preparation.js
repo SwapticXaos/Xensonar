@@ -1,7 +1,10 @@
 // RFL fragment cut-map preparation worker.
-// Self-contained Blob module for the standalone HTML. Host ABI alias: dne.
+// Self-contained Blob worker for the standalone HTML. Host ABI alias: dne.
+// RFL-FRAG-FILE-01: a CLASSIC worker (strict mode kept explicitly). Chromium refuses module workers from Blob URLs on file://
+// (opaque origin): the preparation failed with 'fragment-worker-error' and the Root Follow Loop fell back to main-thread grains
+// (~470 AudioBufferSourceNodes/s) whenever XenSonar was opened as a local file. The unused `export` made it a module.
 // Keep allocation and messaging out of the render hot path.
-const dne=String.raw`
+const dne=String.raw`"use strict";
 function _(e) {
     return e.buffer instanceof ArrayBuffer && e.byteOffset === 0 && e.byteLength === e.buffer.byteLength;
 }
@@ -108,5 +111,4 @@ y.onmessage = e => {
     }
 };
 
-export{ G as rawFragmentTransfers };
 `;
