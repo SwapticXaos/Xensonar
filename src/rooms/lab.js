@@ -2139,7 +2139,6 @@ function __xenSongPartsFromRoundTrip(asset){
 }
 /* the last numbers typed into "Subdivide every / evenly" (for the next menu) and the parser for bar counts: 7, 1.5, 1,5, 3/2 */
 const __xenSongSubdivideLast={every:'2',even:'4'};
-const __XEN_PART_SWATCHES=['#38bdf8','#f472b6','#a3e635','#fbbf24','#a78bfa','#2dd4bf','#fb923c','#f87171','#818cf8','#e879f9','#facc15','#4ade80','#94a3b8','#f5f5f4'];
 function __xenParseBarsNumber(v){const t=String(v??'').trim().replace(',','.'),f=/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(t);
  const n=f?Number(f[1])/Number(f[2]):/^\d*\.?\d+$/.test(t)?Number(t):NaN;return Number.isFinite(n)&&n>0?n:NaN}
 /* KEY-02: the Wave Editor's analysis (pitch lines -> root in Hz, tuning system, scale; 015b) on one part, in its own worker.
@@ -2700,7 +2699,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
      const cls='xwe-song-part'+(isActive(p)?' is-active':subsOf(p).some(isActive)?' has-active-sub':'')+(p.edited?' is-edited':'')+(canDragPart?' is-draggable':'')+(isSrc?' is-drag-source':'')+(isSwapTgt?' is-swap-target':'')+(isInsLeft?' is-insert-neighbor-left':'')+(isInsRight?' is-insert-neighbor-right':'');
      return h('button',{key:'p'+p.index+':'+p.startSec.toFixed(2),type:'button',draggable:false,'data-xwe-song-part':p.label,'data-xwe-song-part-index':p.index,
        className:cls,style:{left:pct(p.startSec),width:pct(p.endSec-p.startSec),background:p.color},
-       title:info(p)+' · click: view range, loop mask and Taktometer on this part'+(subsOf(p).length>1?' · click again: section '+subsOf(p).map(q=>q.label).join(' / '):'')+(canDragPart?' · drag horizontally: edges = insert between parts, middle = swap':'')+' · right click: split / merge / subdivide / letter · Shift + click: section boundary here','aria-label':'Part '+info(p),'aria-pressed':isActive(p)||subsOf(p).some(isActive),'data-xwe-song-subs':subsOf(p).length||undefined,
+       title:info(p)+' · click: view range, loop mask and bar meter on this part'+(subsOf(p).length>1?' · click again: section '+subsOf(p).map(q=>q.label).join(' / '):'')+(canDragPart?' · drag horizontally: edges = insert between parts, middle = swap':'')+' · right click: split / merge / subdivide / letter · Shift + click: section boundary here','aria-label':'Part '+info(p),'aria-pressed':isActive(p)||subsOf(p).some(isActive),'data-xwe-song-subs':subsOf(p).length||undefined,
        onDragStart:event=>event.preventDefault(),
        onMouseDown:canDragPart?event=>{if(event.button===0&&!event.shiftKey)event.preventDefault()}:undefined,
        onPointerDown:canDragPart?event=>startPartDrag(p,event):undefined,

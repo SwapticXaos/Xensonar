@@ -97,7 +97,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await p.click(strip+' .xen-dj-pad-btn.is-mute');await p.waitForTimeout(300);
  assert.ok(Math.abs(await E(`__NodalBallGrid.params().materialLoopVolume`)-0.31)<0.006,'mute/unmute restores the adopted level, not the old fader');
  // 10) DJ-BUS-01: Bass / Root Follow timing on the 1/16 grid
- await p.click('.xen-dj-segmented button:has-text("Root · Bass · Drums")');await p.waitForTimeout(200);
+ // MIX-DESK-02: the former tab "Root · Bass · Drums" became composable strips; bring the Bass strip into the desk
+ if(await p.getAttribute('[data-xen-dj-rubric="bass"]','aria-pressed')!=='true'){await p.click('[data-xen-dj-rubric="bass"]');}await p.waitForTimeout(200);
  await E(`__XenAttackLanes.set('bass',0)`);
  await p.click('button[aria-label="Bass 1/16 later"]');await p.waitForTimeout(60);
  assert.equal(await E(`__XenAttackLanes.snapshot().bass`),0.25,'» = one 1/16 later');

@@ -2536,8 +2536,8 @@ const __XenDjStage = (() => {
               u.jsx('button', {
                 type: 'button',
                 className: 'xen-dj-eject-btn',
-                title: title + ' aus Mixing Desk ausblenden',
-                'aria-label': title + ' aus Mixing Desk ausblenden',
+                title: title + ': hide from the Mixing Desk',
+                'aria-label': title + ': hide from the Mixing Desk',
                 onClick: () => hideBusStrip(kind),
                 children: '×'
               })
@@ -2821,7 +2821,7 @@ const __XenDjStage = (() => {
                       className: 'xen-dj-rubric-btn is-tracks' + (dj.showTracks ? ' is-active' : ''),
                       'aria-pressed': dj.showTracks,
                       'data-xen-dj-rubric': 'tracks',
-                      title: 'Material Tracks im Mixing Desk ein-/ausblenden',
+                      title: 'Show or hide the material tracks in the Mixing Desk',
                       onClick: () => setState({ showTracks: !dj.showTracks }),
                       children: 'Tracks (' + deckIds.length + ')'
                     }),
@@ -2835,7 +2835,7 @@ const __XenDjStage = (() => {
                         className: 'xen-dj-rubric-btn ' + m.cls + (shown ? ' is-active' : '') + (engineOn ? ' is-engine-on' : ''),
                         'aria-pressed': shown,
                         'data-xen-dj-rubric': kind,
-                        title: m.full + (shown ? ' ausblenden' : ' im Mixing Desk dazu holen') + (engineOn ? ' · aktiv' : ' · inaktiv'),
+                        title: m.full + (shown ? ': hide from the Mixing Desk' : ': bring into the Mixing Desk') + (engineOn ? ' · on' : ' · off'),
                         onClick: () => setState({ showBuses: { ...(state.showBuses || DEFAULT_SHOW_BUSES), [kind]: !shown } }),
                         children: [
                           u.jsx('i', { className: 'xen-dj-rubric-dot', style: { background: m.color }, 'aria-hidden': true }),

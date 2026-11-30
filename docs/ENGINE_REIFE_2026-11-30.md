@@ -56,5 +56,5 @@ Quer: `build.py --check` war auf `main` rot (seit den PRs vom 28.11. unverdichte
 - [ ] **2.1** Forge: Golden-Render-Test für die fünf testlosen Offline-Kerne (KALT, keine Produktänderung).
 - [ ] **1.2** RFL-Pitch-Regler weg von Weg A: grundtonsynchrones Überlappungsverfahren (Fenster = Vielfaches der bekannten Periode), Ziel ≤ −38 dB am Messplatz `tools/probes/pitch_engine_bench.js`.
 - [ ] Drums/Dub Echo: Node-Test `xen-drum-voices`, Odd-Meter-Funktionsprüfung, 3,9-s-Grenze sichtbar.
-- [ ] `dj_seek_nudge` (rot seit den Mixing-Desk-PRs), `wave_meter_live`.
+- [x] `dj_seek_nudge` (TECHDEBT-1130). [ ] `wave_meter_live` (seit der Gemini-Phase ganz rot).
 - [ ] Ausbau (nach Wunsch): MPE-Ausdruck am Hardware-Keyboard, Psy-Lab-Polyphonie/Anti-Aliasing, Multitrack-Aux-Busse.
