@@ -29,8 +29,8 @@ const file=path.join(dir,'abacb_tags.wav');fs.writeFileSync(file,wav(song({bpm:1
  assert.deepEqual(occ.map(o=>o[0]),['A1','B1','A2','B2'],'repetition frames only on repeated kinds (C occurs once)');assert.notEqual(occ[0][1],occ[2][1],'A1 and A2 differ in their frame colour');
  if(process.env.SHOT_DIR)await strip.screenshot({path:path.join(process.env.SHOT_DIR,'strip.png')});
  // send helper: click "Send to Material Track", wait for the status
- const send=async()=>{const btn=p.locator('button',{hasText:'Send raw as a loop to Material Track'}).first();await btn.scrollIntoViewIfNeeded();await btn.click();
-  await p.waitForFunction(()=>![...document.querySelectorAll('button')].some(x=>/Send raw as a loop to Material Track/.test(x.innerText)&&x.disabled),null,{timeout:60000});await p.waitForTimeout(2500)};
+ const send=async()=>{const btn=p.locator('button',{hasText:'Send as Stable Loop'}).first();await btn.scrollIntoViewIfNeeded();await btn.click();
+  await p.waitForFunction(()=>![...document.querySelectorAll('button')].some(x=>/Send as Stable Loop/.test(x.innerText)&&x.disabled),null,{timeout:60000});await p.waitForTimeout(2500)};
  // A2 (the third part): one click selects the part
  await strip.scrollIntoViewIfNeeded();sb=await strip.boundingBox();await p.mouse.click(sb.x+sb.width*.5,sb.y+sb.height*.3);await p.waitForTimeout(400);
  await send();

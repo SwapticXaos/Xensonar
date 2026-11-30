@@ -18,7 +18,7 @@ fs.writeFileSync(music,wav(render({sr:22050,dur:150,bpm:120,rootHz:110,scale:[0,
  const btn=p.locator('[data-xwe-tonal-analysis]'),out=p.locator('[data-xwe-tonal-result]');
  const revision=()=>p.evaluate(()=>{const x=globalThis.__XenWaveUIW01;for(const c of document.querySelectorAll('canvas')){try{const d=x.getEditor(c)?.doc;if(d?.frames)return d.revision}catch{}}return null});
  const done=()=>p.waitForFunction(()=>/Tempo:|failed|canceled|Select at least|edited during/.test(document.querySelector('[data-xwe-tonal-result]')?.textContent||''),null,{timeout:120000});
- const field=async(label,v)=>{const i=p.locator(`input[aria-label="${label}"]`).first();await i.fill(String(v));await i.dispatchEvent('change');await p.waitForTimeout(300)};
+ const field=async(label,v)=>{await p.evaluate(([label,v])=>{const X=globalThis.__XenWaveUIW01;const c=[...document.querySelectorAll('canvas')].find(c=>{try{return X.getEditor(c)?.doc}catch{return false}});const ed=X.getEditor(c);(label==='Start sec'?ed.startInput:ed.endInput).value=String(v);ed.setRangeFromFields(true)},[label,v]);await p.waitForTimeout(300)};
  const value=(t,l)=>(t.match(new RegExp('^'+l+': ([\\d.]+)','m'))||[])[1];
  await openEditor(music,true);
  assert.equal(await p.locator('.xen-analysis-tile').count(),0,'nothing of the analysis sits in the Forge rack');assert.equal(await p.locator('.xen-carrier-transform').count(),1,'Transform to Carrier is untouched');
@@ -29,21 +29,21 @@ fs.writeFileSync(music,wav(render({sr:22050,dur:150,bpm:120,rootHz:110,scale:[0,
  assert.match(t,/Root: 5[45]\.\d+ Hz = A1/);assert.match(t,/Tuning: 12-EDO/);assert.match(t,/Scale: (Harmonic|Natural) minor/);assert.ok((t.match(/accuracy \d+ %/g)||[]).length>=4,'each value carries an accuracy: '+t);
  assert.match(t,/^Selection 0:00–0:0\d/m);assert.equal(await revision(),rev0,'reading changes nothing');
  // ---- 10 s .. 2:20 = 130 s: capped at the first 2:00 ----
- await field('End s',140);await field('Start s',10);await btn.click();await done();t=await out.innerText();
+ await field('End sec',140);await field('Start sec',10);await btn.click();await done();t=await out.innerText();
  assert.match(t,/^Selection 0:10–2:10 · the first 2:00 of the 2:10 range \(the limit is 2:00 per analysis\)/m,t.split('\n')[0]);
  assert.ok(Math.abs(Number(value(t,'Tempo'))-120)<1.5);assert.match(t,/Scale: .*minor/);assert.doesNotMatch(t,/^\d:\d\d–\d:\d\d:/m,'one key: no sections');
  assert.equal(await revision(),rev0);
  // ---- too short ----
- await field('Start s',0);await field('End s',2);await btn.click();await done();assert.match(await out.innerText(),/at least 4 seconds/);
+ await field('Start sec',0);await field('End sec',2);await btn.click();await done();assert.match(await out.innerText(),/at least 4 seconds/);
  // ---- cancel while running ----
- await field('Start s',0);await field('End s',140);await btn.click();await p.waitForFunction(()=>/Cancel/.test(document.querySelector('[data-xwe-tonal-analysis]').innerText),null,{timeout:5000});await btn.click();await done();
+ await field('Start sec',0);await field('End sec',140);await btn.click();await p.waitForFunction(()=>/Cancel/.test(document.querySelector('[data-xwe-tonal-analysis]').innerText),null,{timeout:5000});await btn.click();await done();
  assert.match(await out.innerText(),/canceled/);assert.match(await btn.innerText(),/Analyse Tempo/);
  // ---- an edit made while it runs: the old answer is not shown for the new audio ----
  await btn.click();await p.waitForFunction(()=>/Cancel/.test(document.querySelector('[data-xwe-tonal-analysis]').innerText),null,{timeout:5000});
  await p.getByRole('button',{name:'Invert Polarity'}).click();await done();assert.match(await out.innerText(),/edited during the analysis/);assert.notEqual(await revision(),rev0,'the invert edit itself went through');
  // ---- noise: no invented key ----
- await p.getByRole('button',{name:'Close ×'}).click();await p.waitForTimeout(800);await openEditor(noise);
- await btn.scrollIntoViewIfNeeded();await field('Start s',0);await field('End s',12);await btn.click();await done();t=await out.innerText();
+ await p.getByRole('button',{name:'Close Wave Editor'}).click();await p.waitForTimeout(800);await openEditor(noise);
+ await btn.scrollIntoViewIfNeeded();await field('Start sec',0);await field('End sec',12);await btn.click();await done();t=await out.innerText();
  assert.match(t,/Tuning & scale: not determined/);assert.doesNotMatch(t,/^Root:/m,'no invented root');
  assert.deepEqual(errors,[]);console.log('PASS AUDIO-ANALYSE-01 Wave Editor: selection + 2:00 cap + <4 s + cancel + edit meanwhile + noise, read-only, nothing in the Forge rack');await b.close();fs.rmSync(dir,{recursive:true,force:true});
 })().catch(e=>{console.error(e);process.exit(1)});

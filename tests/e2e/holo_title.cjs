@@ -12,7 +12,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  const p=await open({});
  await p.getByRole('button',{name:'Sound Design'}).first().click();await p.waitForTimeout(500);
  const plain=await p.evaluate(()=>{const h=document.querySelector('.nd-heading-copy>h2');return {cls:h.className,text:h.textContent,holo:!!h.querySelector('.xen-holo')}});
- assert.equal(plain.holo,false,'Sound Design keeps its plain title: '+JSON.stringify(plain));assert.equal(plain.text,'Sound Design');
+ assert.equal(plain.holo,false,'Sound Design keeps its plain title: '+JSON.stringify(plain));assert.equal(plain.text,'Nodal Sound Design');
  await p.getByRole('button',{name:'Art Installation'}).first().click();await p.waitForTimeout(250);
  const mid=await p.evaluate(()=>{const m=document.querySelector('.xen-holo-main'),cs=getComputedStyle(m),beam=getComputedStyle(document.querySelector('.xen-holo-beam'));
   return {anims:m.getAnimations().map(a=>a.animationName).sort(),pseudo:[...document.getAnimations()].map(a=>a.animationName).filter(n=>/xenHolo(Cyan|Gold)/.test(n)).length,beamAnim:getComputedStyle(document.querySelector('.xen-holo-beam')).animationName,opacity:cs.opacity}});

@@ -4361,7 +4361,7 @@ const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.rende
 .xmt .meter{position:relative;width:132px;height:8px;background:#1c1917;border-radius:4px;overflow:hidden}.xmt .meter i,.xmt .tm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15 70%,#ef4444);background-size:132px 100%}
 .xmt .meter::after{content:'';position:absolute;top:0;bottom:0;left:90.9%;width:1px;background:#a8a29e}
 .xmt .meter.in{width:90px;outline:1px solid #3f3f46}.xmt .meter.in.over{outline:2px solid #ef4444}
-.xmt .pk{min-width:92px;padding:2px 6px;font-variant-numeric:tabular-nums;color:#a8a29e;text-align:left}.xmt .pk.clip{color:#fff;background:#b91c1c;border-color:#b91c1c}
+.xmt .pk{min-width:92px;padding:2px 6px;font-variant-numeric:tabular-nums;color:#a8a29e;text-align:left}/* MT-PEAK-01: the over-level state is also called .clip, like the audio clips (.xmt .clip is absolutely positioned): reset it, else the chip becomes a red block over the transport */.xmt .pk.clip{position:static;inset:auto;display:inline-block;color:#fff;background:#b91c1c;border-color:#b91c1c}
 .xmt .hdr .tm{position:absolute;left:3px;right:0;top:0;height:3px;background:#17171a;overflow:hidden;pointer-events:none}.xmt .hdr .tm i{background-size:240px 100%}
 .xmt .hdr label{gap:3px}.xmt .hdr .row+.row label{flex:1 1 0;min-width:0}.xmt .hdr .row+.row label:last-child{flex:0 0 auto}.xmt .hdr .row input[type=number]{width:46px!important;padding:3px 4px}
 .xmt table{border-collapse:collapse;width:100%}.xmt td,.xmt th{border-bottom:1px solid #26262b;padding:3px 6px;text-align:left}

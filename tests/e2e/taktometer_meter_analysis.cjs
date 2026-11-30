@@ -14,12 +14,12 @@ const BPM=132,beat=60/BPM,file=path.join(dir,'five_four_132.wav');fs.writeFileSy
  await p.getByText('Import Audio').first().click();await p.waitForTimeout(2500);
  await p.locator('input[type=file][accept^="audio/"]').setInputFiles(file);const wb=p.getByRole('button',{name:'Wave Editor'}).first();await wb.waitFor({timeout:60000});await p.waitForTimeout(1500);
  await wb.click();await p.waitForSelector('[data-xwe-tonal-analysis]',{timeout:30000});await p.waitForTimeout(800);
- const field=async(label,v)=>{const i=p.locator(`input[aria-label="${label}"]`).first();await i.fill(String(v));await i.dispatchEvent('change');await p.waitForTimeout(300)};
+ const field=async(label,v)=>{await p.evaluate(([label,v])=>{const X=globalThis.__XenWaveUIW01;const c=[...document.querySelectorAll('canvas')].find(c=>{try{return X.getEditor(c)?.doc}catch{return false}});const ed=X.getEditor(c);(label==='Start sec'?ed.startInput:ed.endInput).value=String(v);ed.setRangeFromFields(true)},[label,v]);await p.waitForTimeout(300)};
  const menu=p.locator('[data-xwe-meter-menu]'),act=id=>menu.locator(`[data-xwe-meter-action="${id}"]`);
  const open=async()=>{if(await menu.count())return;const m=p.locator('[data-xen-bar-meter]');await m.scrollIntoViewIfNeeded();const bb=await m.boundingBox();await p.mouse.click(bb.x+bb.width*.2,bb.y+bb.height/2,{button:'right'});await menu.waitFor({timeout:5000})};
  const barsValue=()=>menu.locator('input[aria-label="Number of Bars"]').inputValue(),segValue=()=>menu.locator('input[aria-label="Counts per Bar"]').inputValue();
  // ---- mask = 2 bars of 5 + 2 counts, from a downbeat (bar 5), 9 ms late and 26 ms too long ----
- const t0=beat*20;await field('End s',(t0+beat*12+.035).toFixed(3));await field('Start s',(t0+.009).toFixed(3));
+ const t0=beat*20;await field('End sec',(t0+beat*12+.035).toFixed(3));await field('Start sec',(t0+.009).toFixed(3));
  await open();assert.match(await menu.innerText(),/Number of Bars/);assert.match(await menu.innerText(),/Target: /);
  await act('analyze').click();await menu.locator('[data-xwe-meter-result]').waitFor({timeout:15000});
  let t=await menu.locator('[data-xwe-meter-result]').innerText();
@@ -63,12 +63,12 @@ const BPM=132,beat=60/BPM,file=path.join(dir,'five_four_132.wav');fs.writeFileSy
  assert.match(await menu.locator('[role=status]').innerText(),/Previous mask and bar settings restored/);
  // ---- Loop korrigieren (micro): an 8-count mask 14 ms early and 31 ms long is put on the grid, Undo restores it ----
  await p.keyboard.press('Escape');await p.waitForTimeout(200);
- const t1=beat*10;await field('Start s',(t1-.014).toFixed(3));await field('End s',(t1+beat*8+.017).toFixed(3));
+ const t1=beat*10;await field('Start sec',(t1-.014).toFixed(3));await field('End sec',(t1+beat*8+.017).toFixed(3));
  const repair=p.locator('.xen-forge-tile-repair').first();await repair.scrollIntoViewIfNeeded();await repair.click();
  await p.waitForFunction(()=>/Loop corrected precisely: 8 counts at 13[12]\.\d\d BPM/.test(document.body.textContent),null,{timeout:15000});
  const msg=await p.evaluate(()=>(document.body.textContent.match(/Loop corrected precisely:[^\n]*/)||[''])[0]);
  const plen=Number((msg.match(/· (\d+\.\d+) s/)||[])[1]);assert.ok(Math.abs(plen-beat*8)<.006,'micro length '+plen+' vs '+beat*8+' · '+msg);
- assert.match(await repair.innerText(),/Undo Loop korrigieren/);await repair.click();await p.waitForTimeout(400);
+ assert.match(await repair.innerText(),/Undo Fix Loop/);await repair.click();await p.waitForTimeout(400);
  assert.match(await p.evaluate(()=>document.body.textContent),/Loop correction reverted/);
  assert.deepEqual(errors,[]);console.log('PASS METER-ANALYSIS-01 5/4 mask → 12 counts = 2 × 5 + 2 (12/5 bars), corrected, re-read, fitted to 2 × 5 = '+len.toFixed(3)+' s, Loop korrigieren micro → '+plen.toFixed(3)+' s + Undo');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});

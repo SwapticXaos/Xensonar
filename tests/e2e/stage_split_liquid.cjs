@@ -24,6 +24,10 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const pos=await p.evaluate(()=>{const d=document.querySelector('.xen-dj-stage').getBoundingClientRect(),c=document.querySelector('canvas[data-xen-play-area]').getBoundingClientRect();return{deskRight:d.right,canvasLeft:c.left}});
   assert.ok(pos.deskRight<pos.canvasLeft,'desk left of playfield');
   await p.waitForTimeout(300);
+  // UI-SWAP-02: opening the desk now swaps desk + playfield up between the side rails by default (sideTop). The flush-to-the-window layout
+  // below is the classic one the swap ring still offers.
+  assert.equal(await p.evaluate(()=>__XenStageLayout.snapshot().sideTop),true,'default: desk + playfield sit up next to the instruments');
+  await p.evaluate(()=>__XenStageLayout.setSideTop(false));await p.waitForTimeout(500);
   const fb=await p.evaluate(()=>{const q=s=>document.querySelector(s).getBoundingClientRect();const d=q('.xen-stage-split-desk'),c=q('canvas[data-xen-play-area]'),below=q('.xen-mainroom-shell'),head=q('.xen-h1-tonal-stage > :first-child'),play=q('.xen-h1-tonal-stage > :nth-child(2)'),dock=q('.xen-power-loop-dock');
    return{vw:document.documentElement.clientWidth,sw:document.documentElement.scrollWidth,deskLeft:d.left,deskH:d.height,deskTop:d.top,canvasRight:play.right,canvasTop:c.top,dockBottom:dock.bottom,dockLeft:dock.left,canvasLeft:c.left,headTop:head.top,canvasH:play.bottom-head.top,shellLeft:below.left}});
   assert.ok(fb.deskLeft<=12&&fb.deskLeft<fb.shellLeft,'desk flush with the window edge, not the block column: '+JSON.stringify(fb));

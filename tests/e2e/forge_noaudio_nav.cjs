@@ -18,9 +18,9 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  assert.equal(st.dimmed,0,'the controls keep their normal look (not greyed out): '+JSON.stringify(st));assert.equal(st.rackOpacity,1,'the rack itself is not dimmed');
  assert(st.y>300,'the page is scrolled down: '+st.y);
  // a click on a control that cannot work yet does nothing; UPPER scrolls to the top
- const apply=p.locator('[data-p33-inactive-rack] button',{hasText:'Apply Raw'}).first();const ab=await apply.boundingBox();
+ const apply=p.locator('[data-p33-inactive-rack] button',{hasText:'Apply Audio'}).first();const ab=await apply.boundingBox();
  await p.mouse.click(ab.x+ab.width/2,ab.y+ab.height/2);await p.waitForTimeout(400);
- assert.equal(await p.evaluate(()=>scrollY),st.y,'Apply Raw without audio does nothing');
+ assert.equal(await p.evaluate(()=>scrollY),st.y,'Apply Audio without audio does nothing');
  const ub=await p.locator('.xen-forge-upper-triangle').boundingBox();
  await p.mouse.click(ub.x+ub.width*.8,ub.y+ub.height*.55);await p.waitForTimeout(1800);
  assert.equal(await p.evaluate(()=>scrollY),0,'UPPER scrolls to the very top without any audio');

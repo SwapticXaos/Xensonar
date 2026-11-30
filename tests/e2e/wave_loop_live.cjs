@@ -12,6 +12,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await p.waitForFunction(()=>{const x=globalThis.__XenWaveUIW01;return !!x&&[...document.querySelectorAll('canvas')].some(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}})},null,{timeout:60000});await p.waitForTimeout(1500);
   const E=c=>p.evaluate(x=>window.__xenProbe.draw.evalInBundle(x),c);
   const loop=async()=>JSON.parse(await E(`JSON.stringify({playing:Id.isPlaying(),start:Id.sourceNode&&Id.sourceNode.loopStart,end:Id.sourceNode&&Id.sourceNode.loopEnd})`));
+  await p.evaluate(()=>localStorage.setItem('xensonar.songParts.snap.v1','off'));// the mask drag snaps to bars by default (SNAP); these tests measure free edge movement
   const mask=p.locator('canvas[data-xwe-workspace-resize]');await mask.scrollIntoViewIfNeeded();const lm=await mask.boundingBox();
   // a mask 25%..60%, then start the loop
   await p.mouse.move(lm.x+lm.width*.25,lm.y+lm.height*.4);await p.mouse.down();await p.mouse.move(lm.x+lm.width*.6,lm.y+lm.height*.4,{steps:6});await p.mouse.up();await p.waitForTimeout(500);

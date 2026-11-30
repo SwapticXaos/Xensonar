@@ -11,6 +11,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const w=p.locator('[data-xen-send-wave-editor]');await w.scrollIntoViewIfNeeded();await w.click();
   await p.waitForFunction(()=>{const x=globalThis.__XenWaveUIW01;return !!x&&[...document.querySelectorAll('canvas')].some(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}})},null,{timeout:60000});await p.waitForTimeout(1500);
   const frameEnd=()=>p.evaluate(()=>{const c=document.querySelector('[data-xen-bar-meter]');const d=c.getContext('2d').getImageData(0,Math.floor(c.height/2),c.width,1).data;let z=-1;for(let i=0;i<c.width;i++)if(d[i*4+1]>150&&d[i*4+2]>180&&d[i*4]<100)z=i;return z});
+  await p.evaluate(()=>localStorage.setItem('xensonar.songParts.snap.v1','off'));// the mask drag snaps to bars by default (SNAP); these tests measure free edge movement
   const mask=p.locator('canvas[data-xwe-workspace-resize]');await mask.scrollIntoViewIfNeeded();const lm=await mask.boundingBox();
   await p.mouse.move(lm.x+lm.width*.25,lm.y+lm.height*.4);await p.mouse.down();
   const seen=[];for(const f of [.35,.5,.6]){await p.mouse.move(lm.x+lm.width*f,lm.y+lm.height*.4,{steps:4});await p.waitForTimeout(250);seen.push(await frameEnd())}

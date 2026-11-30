@@ -8,9 +8,9 @@ await header('^Rec$');await p.waitForTimeout(800);await p.keyboard.down('KeyA');
 await p.locator('[data-xen-send-wave-editor]').click();
 await p.waitForFunction(()=>{const x=globalThis.__XenWaveUIW01;return !!x&&[...document.querySelectorAll('canvas')].some(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}})},null,{timeout:60000});await p.waitForTimeout(1500);
 const lb=p.getByRole('button',{name:'Loop Audio'});assert.equal(await lb.count(),1);
-const order=await p.evaluate(()=>[...document.querySelector('[aria-label="Loop Audio"]').parentElement.children].map(b=>b.innerText.trim()));assert.deepEqual(order.slice(-3),['▶ Play','▶ Loop','Close ×']);
+const order=await p.evaluate(()=>[...document.querySelector('[aria-label="Loop Audio"]').parentElement.children].map(b=>b.getAttribute('aria-label')||b.innerText.trim()));assert.deepEqual(order.slice(-2),['Play Audio','Loop Audio']);// icon buttons since UI-ICONS (0205c39); Close moved to the launch bar
 const big=()=>p.evaluate(()=>document.querySelector('.xen-forge-giant-play')?.innerText.replace(/\s+/g,' '));
 assert.equal(await big(),'PLAY');
-await lb.click();await p.waitForTimeout(1500);assert.equal((await lb.innerText()).trim(),'■ Stop');assert.equal(await big(),'Stop','the big PLAY is the same loop');
-await lb.click();await p.waitForTimeout(1200);assert.equal((await lb.innerText()).trim(),'▶ Loop');assert.equal(await big(),'PLAY');
+await lb.click();await p.waitForTimeout(1500);assert.equal(await lb.getAttribute('aria-pressed'),'true');assert.equal(await big(),'Stop','the big PLAY is the same loop');
+await lb.click();await p.waitForTimeout(1200);assert.equal(await lb.getAttribute('aria-pressed'),'false');assert.equal(await big(),'PLAY');
 assert.deepEqual(errs,[]);console.log('PASS WAVE-LOOP-01 Loop button between Play and Close drives the existing Preview Loop');await b.close()})().catch(e=>{console.error(e);process.exit(1)});

@@ -97,9 +97,11 @@ const file=path.join(dir,'abacb_edit.wav');fs.writeFileSync(file,wav(song({bpm:1
   const bs=p.locator('[data-xwe-song-part="B"]');assert.ok((await bs.count())>=2);for(const t of await bs.allInnerTexts())assert.match(t,/^Chorus/,'every B reads Chorus: '+t);
   assert.match(await p.locator('[data-xwe-song-caption]').innerText(),/All B parts are now called "Chorus"/);
   await p.mouse.click(bAt.x+bAt.width/2,bAt.y+bAt.height*.3,{button:'right'});await menu.waitFor();assert.match(await menu.locator('.xwe-song-menu-title').innerText(),/^Part Chorus( \d+)? \(B\)/);
-  await menu.locator('[data-xwe-song-colour="#94a3b8"]').click();await p.waitForTimeout(300);
+  // the colour swatches became a colour rack with a free colour input (UI-COLOR rack); set that input like a user pick
+  await menu.locator('[data-xwe-song-colour-free]').evaluate(el=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'#94a3b8');el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))});await p.waitForTimeout(300);
   for(const c of await bs.evaluateAll(n=>n.map(x=>getComputedStyle(x).backgroundColor)))assert.equal(c,'rgb(148, 163, 184)','every B in the new colour');
-  await p.mouse.click(bAt.x+bAt.width/2,bAt.y+bAt.height*.3,{button:'right'});await menu.waitFor();await menu.locator('[data-xwe-song-action="kind-reset"]').click();await p.waitForTimeout(300);
+  if(!(await menu.isVisible())){await p.mouse.click(bAt.x+bAt.width/2,bAt.y+bAt.height*.3,{button:'right'});await menu.waitFor()}// the colour rack keeps the menu open
+  await menu.locator('[data-xwe-song-action="kind-reset"]').click();await p.waitForTimeout(300);
   for(const t of await bs.allInnerTexts())assert.match(t,/^B/,'reset: the letter again')}
  // ---- reset to the analysis ----
  await p.evaluate(()=>document.querySelector('[data-xwe-song-parts]').parentElement.scrollIntoView({block:'start'}));await p.waitForTimeout(200);
