@@ -2072,12 +2072,28 @@ let __xenSongPartsLatest=null;
 /* SONG-PARTS-REORDER-01: revision-indexed Song Parts snapshots keyed by Wave Editor doc.id + history depth,
    so rearranging parts and pressing Undo/Redo restores both audio and the colourful strip instantaneously. */
 const __xenSongPartsRevMap=new Map();
-function __xenSongPartsSaveRevSnap(docId,depth,snap){
- if(!docId||!snap)return;
- const k=docId+':'+depth;
+function __xenSongPartsPutSnap(k,snap){
  __xenSongPartsRevMap.delete(k);
  __xenSongPartsRevMap.set(k,snap);
- while(__xenSongPartsRevMap.size>48){const first=__xenSongPartsRevMap.keys().next().value;__xenSongPartsRevMap.delete(first);}
+ while(__xenSongPartsRevMap.size>96){const first=__xenSongPartsRevMap.keys().next().value;__xenSongPartsRevMap.delete(first);}
+}
+function __xenSongPartsSaveRevSnap(docId,depth,snap,revision=null){
+ if(!docId||!snap)return;
+ if(Number.isInteger(revision))__xenSongPartsPutSnap(docId+':r'+revision,snap);
+ if(Number.isInteger(depth))__xenSongPartsPutSnap(docId+':d'+depth,snap);
+}
+function __xenSongPartsLoadRevSnap(wMeta){
+ if(!wMeta?.id)return null;
+ if(Number.isInteger(wMeta.revision)){
+  const byRev=__xenSongPartsRevMap.get(wMeta.id+':r'+wMeta.revision);
+  if(byRev)return byRev;
+ }
+ const depth=wMeta.history?.past?.length??0;
+ return __xenSongPartsRevMap.get(wMeta.id+':d'+depth)||null;
+}
+function __xenSongPartsHasUndoSnap(meta){
+ if(!meta?.id||!(meta.history?.past?.length>0))return false;
+ return __xenSongPartsRevMap.has(meta.id+':d'+(meta.history.past.length-1));
 }
 /* MT-SONGPARTS-01: the parts (working copy, else analysis) and their sections of an audio, compact and in seconds of that audio,
    for "Send to Multitrack": the clip then shows them (parts in the middle band, sections at the bottom). Only when the sent
@@ -2298,8 +2314,7 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  P.useEffect(()=>{const id=++runRef.current;
   if(!asset?.monoSamples?.length){setState({asset:null,status:'idle',result:null,error:''});return}
   const wMeta=asset.__waveEditorW01;
-  const revKey=wMeta?.id?wMeta.id+':'+(wMeta.history?.past?.length??0):null;
-  const revSnap=revKey?__xenSongPartsRevMap.get(revKey):null;
+  const revSnap=__xenSongPartsLoadRevSnap(wMeta);
   if(revSnap?.result){
    E0.saveResult(asset,revSnap.result);
    if(Array.isArray(revSnap.parts))E0.save(asset,revSnap.parts);
@@ -2325,13 +2340,13 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
  const r=state.asset===asset?state.result:null,D=r?.durationSec||source?.durationSec||0,fr=selection?.fineLoopRange;
  /* SONG-PARTS-EDIT-01: the strip shows the WORKING COPY (saved edits re-derived on the grid) or the analysis. Boundaries can be
     dragged (snap: bar / beat / off), a right click offers split / merge / letter / reset. Edits persist per song. */
- const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[partDrag,setPartDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(null),suppressPartClickRef=P.useRef(false);
+ const E=__xenSongPartsEdit,[rev,setRev]=P.useState(0),[drag,setDrag]=P.useState(null),[partDrag,setPartDrag]=P.useState(null),[menu,setMenu]=P.useState(null),stripRef=P.useRef(null),suppressPartClickRef=P.useRef(false),suppressClickTimerRef=P.useRef(null),pendingNoteRef=P.useRef('');
  const [note,setNote]=P.useState('');
  /* KEY-01/02: the key of every part and section from the stored chroma timeline (free), the pitch lines on request.
     "Other key" for a returning letter only with another root: major / minor of the same root is the weakest call of a chroma. */
  const [tonalRun,setTonalRun]=P.useState(null),tonalAbort=P.useRef(null);
- P.useEffect(()=>()=>{tonalAbort.current?.abort()},[asset]);
- P.useEffect(()=>{setNote('');setPartDrag(null);__xenPreviewCue.clear()},[asset]);// a new audio: no old note, no old cue
+ P.useEffect(()=>()=>{tonalAbort.current?.abort();if(suppressClickTimerRef.current)clearTimeout(suppressClickTimerRef.current);document.body?.classList?.remove('xwe-song-part-dragging')},[asset]);
+ P.useEffect(()=>{const nextNote=pendingNoteRef.current||'';pendingNoteRef.current='';setNote(nextNote);setPartDrag(null);__xenPreviewCue.clear()},[asset]);// a new audio: carry over reorder note if any, else clear
  const keyOf=q=>r?.keyChroma?__xenSongParts.keyOfRange(r.keyChroma,q.startSec,q.endSec):null;
  const keyShort=k=>k?k.root+(k.minor?'m':''):'';
  const keyText=k=>k?'key '+k.name+(k.clarity==='clear'?'':' ('+k.clarity+')'):'';
@@ -2372,44 +2387,78 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
   if(event.shiftKey){const t=timeAt(event.clientX),next=E.addCut(view.parts,p.index,t,grid,snap,D);if(next!==view.parts){commit(next);setNote('Section boundary set in '+p.label+' at '+clock(E.snapTime(t,grid,snap))+'.')}return}
   const subs=subsOf(p);if(subs.length>1&&(isActive(p)||subs.some(isActive))){const t=timeAt(event.clientX);
    select(subs.find(q=>t>=q.startSec&&t<q.endSec)??subs[subs.length-1])}else select(p)};
- /* SONG-PARTS-REORDER-01: horizontal drag of a song part to swap (middle 40 %) or insert before / after (outer 30 % zones),
-    inspired by the library drag-reorder UX. Activates after >= 6 px movement so normal clicks stay crisp. */
+ /* SONG-PARTS-REORDER-01: horizontal drag of a song part to swap (middle) or insert before / after (edges),
+    inspired by the library drag-reorder UX. Activates after >= 5 px movement so normal clicks stay crisp. */
+ const armSuppressClick=()=>{
+  suppressPartClickRef.current=true;
+  if(suppressClickTimerRef.current)clearTimeout(suppressClickTimerRef.current);
+  suppressClickTimerRef.current=setTimeout(()=>{suppressPartClickRef.current=false;suppressClickTimerRef.current=null},80);
+ };
  const startPartDrag=(p,event)=>{
   if(event.button!==0||event.shiftKey||shown.length<2||typeof onReorderParts!=='function'||!(D>0))return;
   const stripEl=stripRef.current;if(!stripEl)return;
+  const dragIdx=Number.isInteger(p.index)?p.index:shown.indexOf(p);
+  if(dragIdx<0)return;
   const startX=event.clientX,startY=event.clientY,pid=event.pointerId;
-  const stripRect=stripEl.getBoundingClientRect();
-  if(!(stripRect.width>0))return;
-  const items=shown.map(q=>({index:q.index,left:stripRect.left+(q.startSec/D)*stripRect.width,right:stripRect.left+(q.endSec/D)*stripRect.width}));
-  let activeDrag=false,lastTarget=null;
+  const measureItems=()=>{
+   const rect=stripEl.getBoundingClientRect();
+   if(!(rect.width>0))return null;
+   return {rect,items:shown.map((q,i)=>({index:Number.isInteger(q.index)?q.index:i,left:rect.left+(q.startSec/D)*rect.width,right:rect.left+(q.endSec/D)*rect.width}))};
+  };
+  if(!measureItems())return;
+  let activeDrag=false,lastTarget=null,finished=false;
   const cleanup=()=>{
-   window.removeEventListener('pointermove',onMove);
-   window.removeEventListener('pointerup',onUp);
-   window.removeEventListener('pointercancel',onCancel);
+   if(finished)return;
+   finished=true;
+   window.removeEventListener('pointermove',onMove,true);
+   window.removeEventListener('pointerup',onUp,true);
+   window.removeEventListener('pointercancel',onCancel,true);
+   window.removeEventListener('blur',onCancel);
    window.removeEventListener('keydown',onKey,true);
-   try{stripEl.releasePointerCapture?.(pid)}catch{}
+   document.body?.classList?.remove('xwe-song-part-dragging');
   };
-  const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();cleanup();setPartDrag(null);if(activeDrag){suppressPartClickRef.current=true;setTimeout(()=>{suppressPartClickRef.current=false},50)}}};
+  const onKey=ev=>{if(ev.key==='Escape'){ev.preventDefault();cleanup();setPartDrag(null);if(activeDrag)armSuppressClick()}};
   const onMove=ev=>{
-   if(!activeDrag&&Math.hypot(ev.clientX-startX,ev.clientY-startY)<6)return;
-   if(!activeDrag){activeDrag=true;suppressPartClickRef.current=true;setMenu(null);try{stripEl.setPointerCapture?.(pid)}catch{}}
-   const offStrip=ev.clientY<stripRect.top-140||ev.clientY>stripRect.bottom+140;
-   lastTarget=offStrip?null:E.reorderZone({items,pointerX:ev.clientX,draggedIndex:p.index,insertBandRatio:.30});
-   setPartDrag({draggedIndex:p.index,pointerX:ev.clientX,pointerY:ev.clientY,target:lastTarget,stripRect:{left:stripRect.left,top:stripRect.top,width:stripRect.width,height:stripRect.height}});
+   if(ev.pointerId!=null&&pid!=null&&ev.pointerId!==pid)return;
+   if(activeDrag&&ev.pointerType==='mouse'&&ev.buttons===0){onUp(ev);return}
+   if(!activeDrag&&Math.hypot(ev.clientX-startX,ev.clientY-startY)<5)return;
+   if(!activeDrag){
+    activeDrag=true;
+    suppressPartClickRef.current=true;
+    setMenu(null);
+    document.body?.classList?.add('xwe-song-part-dragging');
+    try{window.getSelection?.()?.removeAllRanges?.()}catch{}
+   }
+   const measured=measureItems();
+   if(!measured)return;
+   const {rect,items}=measured;
+   const offStrip=ev.clientY<rect.top-180||ev.clientY>rect.bottom+180;
+   lastTarget=offStrip?null:E.reorderZone({items,pointerX:ev.clientX,draggedIndex:dragIdx,insertBandRatio:.30,maxEdgePx:36});
+   setPartDrag({draggedIndex:dragIdx,pointerX:ev.clientX,pointerY:ev.clientY,target:lastTarget,stripRect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height}});
   };
-  const onCancel=()=>{cleanup();setPartDrag(null);if(activeDrag)setTimeout(()=>{suppressPartClickRef.current=false},50)};
-  const onUp=()=>{
+  const onCancel=()=>{cleanup();setPartDrag(null);if(activeDrag)armSuppressClick()};
+  const onUp=ev=>{
+   if(ev?.pointerId!=null&&pid!=null&&ev.pointerId!==pid)return;
    cleanup();setPartDrag(null);
    if(!activeDrag)return;
-   setTimeout(()=>{suppressPartClickRef.current=false},50);
+   armSuppressClick();
    if(lastTarget&&!lastTarget.noop){
-    const msg=onReorderParts({draggedIndex:p.index,targetIndex:lastTarget.targetIndex,operation:lastTarget.operation,order:lastTarget.order,parts:shown,result:r});
-    if(typeof msg==='string'&&msg)setNote(msg);
+    const res=onReorderParts({draggedIndex:dragIdx,targetIndex:lastTarget.targetIndex,operation:lastTarget.operation,order:lastTarget.order,parts:shown,result:r});
+    const msg=typeof res==='string'?res:(typeof res?.msg==='string'?res.msg:'');
+    if(res&&res.samePcm&&res.result){
+     __xenSongPartsLatest={asset,result:res.result};
+     setState({asset,status:'done',result:res.result,error:'',stored:true});
+     if(msg)setNote(msg);
+    }else if(msg){
+     pendingNoteRef.current=msg;
+     setNote(msg);
+    }
    }
   };
-  window.addEventListener('pointermove',onMove);
-  window.addEventListener('pointerup',onUp);
-  window.addEventListener('pointercancel',onCancel);
+  window.addEventListener('pointermove',onMove,true);
+  window.addEventListener('pointerup',onUp,true);
+  window.addEventListener('pointercancel',onCancel,true);
+  window.addEventListener('blur',onCancel);
   window.addEventListener('keydown',onKey,true);
  };
  // boundary drag (pointer capture on the handle; the preview follows the snap, the release saves the working copy)
@@ -2558,9 +2607,11 @@ function __XenSongPartsStrip({source,selection,onSelectPart,onPatch,onCue,onReor
      const isInsRight=pdIsInsert&&pdTarget.rightNeighborIndex===p.index;
      const canDragPart=shown.length>=2&&typeof onReorderParts==='function';
      const cls='xwe-song-part'+(isActive(p)?' is-active':subsOf(p).some(isActive)?' has-active-sub':'')+(p.edited?' is-edited':'')+(canDragPart?' is-draggable':'')+(isSrc?' is-drag-source':'')+(isSwapTgt?' is-swap-target':'')+(isInsLeft?' is-insert-neighbor-left':'')+(isInsRight?' is-insert-neighbor-right':'');
-     return h('button',{key:'p'+p.index+':'+p.startSec.toFixed(2),type:'button','data-xwe-song-part':p.label,'data-xwe-song-part-index':p.index,
+     return h('button',{key:'p'+p.index+':'+p.startSec.toFixed(2),type:'button',draggable:false,'data-xwe-song-part':p.label,'data-xwe-song-part-index':p.index,
        className:cls,style:{left:pct(p.startSec),width:pct(p.endSec-p.startSec),background:p.color},
        title:info(p)+' · click: view range, loop mask and Taktometer on this part'+(subsOf(p).length>1?' · click again: section '+subsOf(p).map(q=>q.label).join(' / '):'')+(canDragPart?' · drag horizontally: edges = insert between parts, middle = swap':'')+' · right click: split / merge / subdivide / letter · Shift + click: section boundary here','aria-label':'Part '+info(p),'aria-pressed':isActive(p)||subsOf(p).some(isActive),'data-xwe-song-subs':subsOf(p).length||undefined,
+       onDragStart:event=>event.preventDefault(),
+       onMouseDown:canDragPart?event=>{if(event.button===0&&!event.shiftKey)event.preventDefault()}:undefined,
        onPointerDown:canDragPart?event=>startPartDrag(p,event):undefined,
        onClick:event=>clickPart(p,event),onContextMenu:event=>{event.preventDefault();setMenu({i:p.index,t:timeAt(event.clientX),x:event.clientX,y:menuY(event.clientY)})}},
        (p.endSec-p.startSec)/Math.max(1e-9,D)>.025?E.displayName(p):'',
@@ -2839,7 +2890,13 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
  const __songPartsReorder=({draggedIndex,targetIndex,operation,order,parts,result})=>{
   const core=globalThis.__XenWaveCoreW01,ed=globalThis.__XenWaveUIW01?.getEditor?.(ge.current),Edit=__xenSongPartsEdit;
   if(!E?.sourceAsset||!core||!Array.isArray(parts)||parts.length<2)return false;
-  const doc=ed?.doc||core.create(E);
+  const useEd=!!(ed&&ed.activeWorkspace!=='scratch');
+  if(useEd&&ed.nodes?.length){
+   ed.warnUnappliedFx?.('Rearrange Song Parts');
+   return 'Apply or clear unapplied Wave Editor effects first before rearranging song parts.';
+  }
+  const assetFrames=E.sourceAsset.monoSamples?.length||E.sourceAsset.leftSamples?.length||0;
+  const doc=(useEd&&ed.doc&&ed.doc.frames===assetFrames)?ed.doc:core.create(E);
   if(!doc?.channels?.length)return false;
   const totalSec=doc.frames/doc.sampleRate;
   const plan=Edit.rearrangePlan(parts,order,result?.grid??null,totalSec,result?.keyChroma??null);
@@ -2847,17 +2904,29 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
   const rearranged=Edit.rearrangeAudio(doc.channels,doc.sampleRate,plan.slices,4);
   if(!rearranged)return false;
   const oldAsset=E.sourceAsset,oldKinds=Edit.kinds(oldAsset),oldDepth=doc.history?.past?.length??0;
-  __xenSongPartsSaveRevSnap(doc.id,oldDepth,{result,parts,kinds:oldKinds});
+  __xenSongPartsSaveRevSnap(doc.id,oldDepth,{result,parts,kinds:oldKinds},doc.revision);
   const movedNewIdx=order.indexOf(draggedIndex),movedSlice=rearranged.slices[movedNewIdx]||rearranged.slices[0];
   const selStart=movedSlice?movedSlice.dstStart:0,selEnd=movedSlice?Math.min(rearranged.frames,movedSlice.dstStart+Math.max(1,movedSlice.length)):rearranged.frames;
   const srcName=Edit.displayName(parts[draggedIndex]),tgtName=Edit.displayName(parts[targetIndex]);
   const label=operation==='swap'?`swap ${srcName} ↔ ${tgtName}`:`move ${srcName}`;
   const nextDoc=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels:rearranged.channels,sampleRate:doc.sampleRate,selection:{start:selStart,end:selEnd}},{label});
   const newResult={...(result||{ok:true,rhythmic:true}),durationSec:totalSec,grid:plan.grid??result?.grid??null,keyChroma:plan.keyChroma??result?.keyChroma??null,parts:plan.parts};
+  const samePcm=nextDoc===doc||nextDoc.revision===doc.revision;
+  const msg=operation==='swap'?`Swapped ${srcName} ↔ ${tgtName}${samePcm?' (parts rearranged).':' (audio rearranged · Undo available).'}`:`Moved ${srcName}${samePcm?' (parts rearranged).':' (audio rearranged · Undo available).'}`;
+  if(samePcm){
+   Edit.saveResult(oldAsset,newResult);
+   Edit.save(oldAsset,plan.parts);
+   __xenSongPartsSaveRevSnap(doc.id,oldDepth,{result:newResult,parts:plan.parts,kinds:oldKinds},doc.revision);
+   const movedPart=plan.parts[movedNewIdx];
+   if(movedPart&&i){
+    __pushMaskUndoH();
+    i(__xenMeterAnalysis.metaPatch(movedPart.segments,movedPart.segmentsPerBar,Math.max(.05,movedPart.loopEndSec-movedPart.loopStartSec)));
+   }
+   return {samePcm:true,result:newResult,parts:plan.parts,msg};
+  }
   const nextDepth=nextDoc.history?.past?.length??(oldDepth+1);
-  __xenSongPartsSaveRevSnap(nextDoc.id,nextDepth,{result:newResult,parts:plan.parts,kinds:oldKinds});
-  const msg=operation==='swap'?`Swapped ${srcName} ↔ ${tgtName} (audio rearranged · Undo available).`:`Moved ${srcName} (audio rearranged · Undo available).`;
-  if(ed?.publish){
+  __xenSongPartsSaveRevSnap(nextDoc.id,nextDepth,{result:newResult,parts:plan.parts,kinds:oldKinds},nextDoc.revision);
+  if(useEd&&ed.publish&&ed.doc===doc){
    void ed.publish(nextDoc,msg);
   }else{
    const mat=core.materialize(nextDoc,E);
@@ -2873,7 +2942,7 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
  const __songPartsUndo=()=>{
   const core=globalThis.__XenWaveCoreW01,ed=globalThis.__XenWaveUIW01?.getEditor?.(ge.current);
   if(!core)return false;
-  if(ed?.doc?.history?.past?.length&&ed.publish){
+  if(ed?.activeWorkspace!=='scratch'&&ed?.doc?.history?.past?.length&&ed.publish){
    void ed.publish(core.undo(ed.doc),'Song part arrangement undone');
    return 'Song part arrangement undone.';
   }
@@ -2890,8 +2959,8 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
   return false;
  };
  const __songPartsEdCur=globalThis.__XenWaveUIW01?.getEditor?.(ge.current);
- const __songPartsHistMeta=__songPartsEdCur?.doc||E?.sourceAsset?.__waveEditorW01||null;
- const __songPartsCanUndo=!!(__songPartsHistMeta?.history?.past?.length&&__xenSongPartsRevMap.has(__songPartsHistMeta.id+':'+(__songPartsHistMeta.history.past.length-1)));
+ const __songPartsHistMeta=(__songPartsEdCur?.activeWorkspace!=='scratch'?__songPartsEdCur?.doc:null)||E?.sourceAsset?.__waveEditorW01||null;
+ const __songPartsCanUndo=__xenSongPartsHasUndoSnap(__songPartsHistMeta);
  return u.jsxs("div",{ref:I,"data-material-intake-gateway":"true","data-cut-upload-entry-target":"true",className:"xen-raw-intake-compact scroll-mt-3 border-t border-neutral-800 bg-neutral-950/80 text-xs text-neutral-300",children:[u.jsx("input",{ref:k,type:"file",accept:"audio/*,audio/mpeg,.wav,.mp3,.ogg,.m4a,.aac,.flac",disabled:T||__micBusy||__carrierBusy||!N?.canImportFile,className:"hidden",onChange:qe=>{const mt=qe.target.files?.[0];mt&&le("load",()=>U(mt)),qe.currentTarget.value=""}}),__micNode,__libraryOpen&&u.jsx(__DonorLibraryF36.DonorLibraryPanel,{
  React:P,jsx:u,source:E,selection:F,readMode:G,sourceAdapterId:j,disabled:T, externalOpen:true,refreshToken:__libraryRevision,onClose:()=>__setLibraryOpen(false),
  onLoad:__loadLibraryEntry,

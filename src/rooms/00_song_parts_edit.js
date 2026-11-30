@@ -259,11 +259,13 @@ function __xenSongPartsEditFactory(storage=null){
   }
   return base;
  }
- function reorderZone({items,pointerX,draggedIndex,insertBandRatio=.30}){
+ function reorderZone({items,pointerX,draggedIndex,insertBandRatio=.30,maxEdgePx=36}){
   if(!Array.isArray(items)||items.length<2||!Number.isFinite(pointerX))return null;
   const sorted=[...items].filter(it=>Number.isInteger(it?.index)&&Number.isFinite(it.left)&&Number.isFinite(it.right)&&it.right>it.left).sort((a,b)=>a.left-b.left);
   if(sorted.length<2)return null;
   const first=sorted[0],last=sorted[sorted.length-1];
+  const band=Math.max(.20,Math.min(.42,Number(insertBandRatio)||.30));
+  const capPx=Number.isFinite(Number(maxEdgePx))&&Number(maxEdgePx)>0?Number(maxEdgePx):36;
   let operation,target;
   if(pointerX<first.left){operation='insert-before';target=first}
   else if(pointerX>last.right){operation='insert-after';target=last}
@@ -272,12 +274,23 @@ function __xenSongPartsEditFactory(storage=null){
     const ca=(a.left+a.right)/2,cb=(b.left+b.right)/2;
     return Math.abs(cb-pointerX)<Math.abs(ca-pointerX)?b:a;
    },first);
-   const w=Math.max(1,target.right-target.left),rel=(pointerX-target.left)/w;
-   const band=Math.max(.20,Math.min(.42,Number(insertBandRatio)||.30));
-   operation=rel<=band?'insert-before':rel>=1-band?'insert-after':'swap';
+   const w=Math.max(1,target.right-target.left);
+   const edgePx=w>=28?Math.max(8,Math.min(w*band,capPx)):w*band;
+   const dx=pointerX-target.left;
+   operation=dx<=edgePx?'insert-before':dx>=w-edgePx?'insert-after':'swap';
   }
-  const order=reorderIndices(sorted.length,draggedIndex,target.index,operation);
-  const noop=order.every((v,i)=>v===i);
+  let order=reorderIndices(sorted.length,draggedIndex,target.index,operation);
+  let noop=order.every((v,i)=>v===i);
+  // No dead no-op zones on other parts: if the inner edge of an adjacent neighbor would be a no-op
+  // (e.g. dragging part 0 onto the left edge of part 1), promote smoothly to swapping with that neighbor.
+  if(noop&&target.index!==draggedIndex&&(operation==='insert-before'||operation==='insert-after')){
+   const swapOrder=reorderIndices(sorted.length,draggedIndex,target.index,'swap');
+   if(!swapOrder.every((v,i)=>v===i)){
+    operation='swap';
+    order=swapOrder;
+    noop=false;
+   }
+  }
   const insertX=operation==='insert-before'?target.left:operation==='insert-after'?target.right:(target.left+target.right)/2;
   let leftNeighborIndex=null,rightNeighborIndex=null;
   if(operation==='insert-before'||operation==='insert-after'){
