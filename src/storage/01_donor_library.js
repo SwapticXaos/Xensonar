@@ -51,7 +51,7 @@ function createDonorLibrary(storage, ports) {
     // Creating the resolver performs no reads or decoding.
     const audioRefs = __XenAssetResolutionV1.createResolver([
       {namespace:'asset',producer:'donor-library',
-        load:async (_key,id)=>(await storage.get(id))?.value ?? null},
+        load:async (_key,id)=>{const raw=(await storage.get(id))?.value ?? null;return raw&&typeof __XenCompactPcmV1!=='undefined'?__XenCompactPcmV1.hydrateFromStorage(raw):raw;}},
       {namespace:'melodic-sample',producer:'melodic-sample',
         load:async (_key,id)=>ports.loadLinkedSample(id)},
     ]);
@@ -64,8 +64,9 @@ function createDonorLibrary(storage, ports) {
             const now = Date.now();
             if (!asset.__melodicSampleId && !await storage.has(assetId)) {
                 const { analysisCache: _derived, ...raw } = asset;
-                // One structured clone by IndexedDB for a genuinely new raw asset.
-                await storage.put({ id: assetId, value: raw, updatedAt: now });
+                const compacted = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compactForStorage(raw) : raw;
+                // One structured clone by IndexedDB for a genuinely new raw asset (losslessly compacted).
+                await (storage.putLarge ?? storage.put)({ id: assetId, value: compacted, updatedAt: now });
             }
             const preset = {
                 version: 'donor-library-v1', id: newId(), assetId,

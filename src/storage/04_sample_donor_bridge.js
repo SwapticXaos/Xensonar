@@ -134,7 +134,7 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
     const rawId=__DonorLibraryF36.materialAssetId(standalone),now=Date.now();
     const existing=await __PaketDonorF3568.getRecord(rawId);
     const rows=[];
-    if(!existing?.value?.monoSamples?.length)rows.push({id:rawId,value:standalone,updatedAt:now});
+    if(!existing?.value?.monoSamples?.length&&!existing?.value?.leftSamples?.length)rows.push({id:rawId,value:typeof __XenCompactPcmV1!=='undefined'?__XenCompactPcmV1.compactForStorage(standalone):standalone,updatedAt:now});
     for(const p of presets){
       const old=await __PaketDonorF3568.getRecord('donor-library:preset:'+p.id);
       if(!old)continue;

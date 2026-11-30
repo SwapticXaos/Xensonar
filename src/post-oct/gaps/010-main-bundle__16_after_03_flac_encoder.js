@@ -32,7 +32,7 @@ async function __xenMRUFlacOutput(key,prefixBytes,{forceIdb=false}={}){
   const db=await new Promise((resolve,reject)=>{
     const req=indexedDB.open('xensonar-mru01-flac-temp-v1',1);
     req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains('chunks'))d.createObjectStore('chunks',{keyPath:['key','seq']});};
-    req.onsuccess=()=>resolve(req.result);
+    req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>{try{d.close()}catch{}};resolve(d)};
     req.onerror=()=>reject(req.error||Error('Cannot open FLAC temporary storage.'));
     req.onblocked=()=>reject(Error('FLAC temporary storage is blocked by another tab.'));
   });

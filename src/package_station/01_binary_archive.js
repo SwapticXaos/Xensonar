@@ -29,7 +29,8 @@ function __createXenPackageStation4(env=globalThis) {
  }
 
  const stats={bytes:0,records:0,databases:0,maxChunk:0,maxRecordBinary:0};
- const trace=(stage,detail={})=>{if(inPreview)return;note(stage,detail);hooks.trace?.step(stage,detail);if(dialog&&Date.now()-lastProgress>100){lastProgress=Date.now();dialog.text.textContent=stage+' · '+(stats.bytes/1048576).toFixed(1)+' MB · '+stats.records+' records';}};
+ const fmtBytes=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
+ const trace=(stage,detail={})=>{if(inPreview)return;note(stage,detail);hooks.trace?.step(stage,detail);if(dialog&&Date.now()-lastProgress>100){lastProgress=Date.now();dialog.text.textContent=stage+' · '+fmtBytes(stats.bytes)+' · '+stats.records+' records';}};
  function checkAbort(){if(aborted){const e=Error('Paketstation: Vorgang abgebrochen.');e.name='AbortError';throw e}}
  function progress(title){
   if(!env.document)return ()=>{};
@@ -124,7 +125,53 @@ function __createXenPackageStation4(env=globalThis) {
     return tag===1?{tag,value:JSON.parse(td.decode(b))}:{tag,bytes:b,slice:()=>src.slice(start,len)};
    }};
  }
- async function encode(w,input){const refs=new Map();let next=0,recordBinary=0;
+ async function encode(w,input){const refs=new Map(),shared=new WeakSet(),bufRefs=new WeakMap();let next=0,recordBinary=0;
+  // Pre-scan object identity & backing ArrayBuffer sharing so pure-JSON subtrees
+  // and unshared TypedArray subarrays serialize compactly without losing aliasing.
+  {const seen=new WeakSet(),stack=[input];
+   while(stack.length){
+    const cur=stack.pop();
+    if(!cur||typeof cur!=='object')continue;
+    if(ArrayBuffer.isView(cur)){bufRefs.set(cur.buffer,(bufRefs.get(cur.buffer)??0)+1)}
+    else if(cur instanceof ArrayBuffer){bufRefs.set(cur,(bufRefs.get(cur)??0)+1)}
+    if(seen.has(cur)){shared.add(cur);continue}
+    seen.add(cur);
+    if(cur instanceof ArrayBuffer||ArrayBuffer.isView(cur)||cur instanceof Blob||cur instanceof Date||cur instanceof RegExp)continue;
+    if(cur instanceof Map){for(const [k,x] of cur){stack.push(k,x)}continue}
+    if(cur instanceof Set){for(const x of cur)stack.push(x);continue}
+    if(Array.isArray(cur)){for(let i=cur.length-1;i>=0;i--)if(i in cur)stack.push(cur[i]);continue}
+    const ks=Object.keys(cur);for(let i=ks.length-1;i>=0;i--)stack.push(cur[ks[i]]);
+   }
+  }
+  const isPureJson=(root)=>{
+   let budget=80000;
+   const walkJson=(x,depth)=>{
+    if(depth>64||budget<0)return false;
+    if(x===null||typeof x==='boolean'){budget-=5;return true}
+    if(typeof x==='number'){if(!Number.isFinite(x)||Object.is(x,-0))return false;budget-=12;return true}
+    if(typeof x==='string'){budget-=x.length+4;return budget>=0}
+    if(typeof x!=='object'||shared.has(x)||typeof x.toJSON==='function')return false;
+    if(Array.isArray(x)){
+     const len=x.length,ks=Object.keys(x);
+     if(ks.length!==len)return false;
+     budget-=2;
+     for(let i=0;i<len;i++){if(!(i in x)||!walkJson(x[i],depth+1))return false}
+     return budget>=0;
+    }
+    const proto=Object.getPrototypeOf(x);
+    if(proto!==Object.prototype&&proto!==null)return false;
+    const ks=Object.keys(x);budget-=2;
+    for(let i=0;i<ks.length;i++){budget-=ks[i].length+4;if(budget<0||!walkJson(x[ks[i]],depth+1))return false}
+    return budget>=0;
+   };
+   return walkJson(root,0);
+  };
+  const isDenseNumArray=v=>{
+   if(!Array.isArray(v)||v.length<64)return false;
+   if(Object.keys(v).length!==v.length)return false;
+   for(let i=0;i<v.length;i++)if(!(i in v)||typeof v[i]!=='number')return false;
+   return true;
+  };
   const token=v=>w.json(v);
   const raw=async bytes=>{recordBinary+=bytes.byteLength;for(let i=0;i<bytes.byteLength;i+=CHUNK)await w.raw(bytes.subarray(i,i+CHUNK))};
   async function visit(v){
@@ -133,19 +180,38 @@ function __createXenPackageStation4(env=globalThis) {
    if(typeof v==='undefined'){await token({t:'undefined'});return}
    if(typeof v==='bigint'){await token({t:'bigint',v:String(v)});return}
    if(typeof v==='string'){
+    if(v.length<=32768){await token({t:'json',v});return}
     await token({t:'string',length:v.length});
     for(let i=0;i<v.length;){let end=Math.min(v.length,i+32768);if(end<v.length&&/[\uD800-\uDBFF]/.test(v[end-1]))end--;await token({t:'text',v:v.slice(i,end)});i=end}return;
    }
    check(typeof v==='object','Nicht speicherbarer Wert im Archiv.');
-   if(refs.has(v)){await token({t:'ref',id:refs.get(v)});return}const id=next++;refs.set(v,id);
+   if(refs.has(v)){await token({t:'ref',id:refs.get(v)});return}
+   if(isPureJson(v)){await token({t:'json',v});return}
+   const id=next++;refs.set(v,id);
    if(v instanceof ArrayBuffer){await token({t:'buffer',id,size:v.byteLength});await raw(new Uint8Array(v));return}
-   if(ArrayBuffer.isView(v)){await token({t:'view',id,kind:v.constructor.name,offset:v.byteOffset,length:v instanceof DataView?v.byteLength:v.length});await visit(v.buffer);return}
+   if(ArrayBuffer.isView(v)){
+    const sliced=(v.byteOffset!==0||v.byteLength!==v.buffer.byteLength)&&(bufRefs.get(v.buffer)??0)<=1;
+    if(sliced){
+     const bid=next++;
+     await token({t:'view',id,kind:v.constructor.name,offset:0,length:v instanceof DataView?v.byteLength:v.length});
+     await token({t:'buffer',id:bid,size:v.byteLength});
+     await raw(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));
+     return;
+    }
+    await token({t:'view',id,kind:v.constructor.name,offset:v.byteOffset,length:v instanceof DataView?v.byteLength:v.length});await visit(v.buffer);return;
+   }
    if(v instanceof Blob){const file=typeof File!=='undefined'&&v instanceof File;await token({t:file?'file':'blob',id,size:v.size,mime:v.type,name:file?v.name:null,modified:file?v.lastModified:null});recordBinary+=v.size;
     for(let i=0;i<v.size;i+=CHUNK)await w.raw(new Uint8Array(await v.slice(i,i+CHUNK).arrayBuffer()));return}
    if(v instanceof Date){await token({t:'date',id,v:String(v.getTime())});return}
    if(v instanceof RegExp){await token({t:'regexp',id,source:v.source,flags:v.flags});return}
    if(v instanceof Map){await token({t:'map',id,length:v.size});for(const [k,x] of v){await visit(k);await visit(x)}return}
    if(v instanceof Set){await token({t:'set',id,length:v.size});for(const x of v)await visit(x);return}
+   if(isDenseNumArray(v)){
+    const f64=Float64Array.from(v);
+    await token({t:'numarray',id,length:v.length});
+    await raw(new Uint8Array(f64.buffer,f64.byteOffset,f64.byteLength));
+    return;
+   }
    const keys=Object.keys(v);await token({t:Array.isArray(v)?'array':'object',id,length:Array.isArray(v)?v.length:undefined,count:keys.length});
    for(const k of keys){await visit(k);await visit(v[k])}
   }
@@ -160,6 +226,7 @@ function __createXenPackageStation4(env=globalThis) {
     case 'undefined':return undefined;
     case 'number':check(typeof n.v==='string'&&/^(?:-0|NaN|[-+]?Infinity|[-+\d.eE]+)$/.test(n.v),'Ungültige Zahl.');return Number(n.v);
     case 'bigint':return materialize?BigInt(n.v):null;
+    case 'json':check(Object.hasOwn(n,'v'),'Ungültiger JSON-Wert.');return materialize?n.v:null;
     case 'string':{integer(n.length);const parts=[];let len=0;while(len<n.length){const t=await token();check(t.t==='text'&&typeof t.v==='string'&&t.v.length>0,'Ungültiger Textblock.');len+=t.v.length;if(materialize)parts.push(t.v)}check(len===n.length,'Textlänge stimmt nicht.');return materialize?parts.join(''):null}
     case 'ref':check(refs.has(n.id),'Ungültige Objektbeziehung.');return refs.get(n.id);
    }
@@ -168,6 +235,10 @@ function __createXenPackageStation4(env=globalThis) {
     integer(n.size);binary+=n.size;const parts=[];out=n.t==='buffer'&&materialize?new Uint8Array(n.size):null;let pos=0;
     while(pos<n.size){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=n.size,'Binärdaten unvollständig.');if(materialize){if(out)out.set(f.bytes,pos);else parts.push(new Blob([f.bytes]))}pos+=f.bytes.length}
     if(materialize)out=n.t==='buffer'?out.buffer:n.t==='file'?new File(parts,n.name,{type:n.mime,lastModified:n.modified}):new Blob(parts,{type:n.mime});
+   }else if(n.t==='numarray'){
+    integer(n.length,0x0fffffff);const byteLen=n.length*8;binary+=byteLen;const rawBuf=materialize?new Uint8Array(byteLen):null;let pos=0;
+    while(pos<byteLen){const f=await r.next();check(f.tag===2&&f.bytes.length>0&&pos+f.bytes.length<=byteLen,'Binärdaten unvollständig.');if(rawBuf)rawBuf.set(f.bytes,pos);pos+=f.bytes.length}
+    out=materialize?Array.from(new Float64Array(rawBuf.buffer)):null;
    }else if(n.t==='view'){
     const types={Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float32Array,Float64Array,BigInt64Array,BigUint64Array,DataView};
     check(Object.hasOwn(types,n.kind),'Unbekanntes Binärformat.');integer(n.offset);integer(n.length);refs.set(n.id,null);const b=await visit(depth+1);out=materialize?new types[n.kind](b,n.offset,n.length):null;
@@ -427,78 +498,197 @@ function __createXenPackageStation4(env=globalThis) {
   const scope=__XenPackageSelection41.scope(selection);check(Object.values(scope.selected).some(Boolean),'Mindestens eine Rubrik auswählen.');
   if(scope.complete)return {scope,runtime};
   const initialLocal=localRows(env.localStorage),initialSession=localRows(env.sessionStorage);
-  const entries=await inventory(),rows=[],byID=new Map(),queue=[];
-  const addIndex=(id,value)=>{const list=byID.get(id)??[];list.push(value);byID.set(id,list)};
+  const entries=await inventory(),rows=[],idbByDbKey=new Map(),queue=[];
+  const addIdb=(dbName,key,row)=>{let m=idbByDbKey.get(dbName);if(!m){m=new Map();idbByDbKey.set(dbName,m)}const list=m.get(key)??[];list.push(row);m.set(key,list)};
+  const lookupIdb=(dbName,key)=>idbByDbKey.get(dbName)?.get(key)??[];
   const include=row=>{if(row.included)return;row.included=true;queue.push(row)};
   for(const entry of entries){const db=await open(entry.name);try{for(const store of db.objectStoreNames){
    const keys=await tx(db,store,'readonly',(s,set)=>{const found=[],q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set(found);return}found.push(c.primaryKey);c.continue()}});
-   for(const key of keys){const category=__XenPackageSelection41.recordCategory(entry.name,store,key),row={db:entry.name,store,key,category,included:false};rows.push(row);if(typeof key==='string')addIndex(key,row);if(scope.selected[category])include(row)}
+   for(const key of keys){const category=__XenPackageSelection41.recordCategory(entry.name,store,key),row={db:entry.name,store,key,category,included:false};rows.push(row);if(typeof key==='string')addIdb(entry.name,key,row);if(scope.selected[category])include(row)}
   }}finally{db.close()}}
   const localRowsByStorage={local:initialLocal,session:initialSession},locals=[];
-  const objectIDs=value=>{const ids=new Set(),seen=new WeakSet();function visit(v){if(!v||typeof v!=='object'||seen.has(v))return;seen.add(v);if(typeof v.id==='string')ids.add(v.id);for(const x of Object.values(v))visit(x)}visit(value);return ids};
-  for(const [storage,list] of Object.entries(localRowsByStorage))for(const [key,text]of list){const category=__XenPackageSelection41.keyCategory(key),row={storage,key,text,category,included:false};locals.push(row);try{for(const id of objectIDs(JSON.parse(text)))addIndex(id,row)}catch{}if(scope.selected[category])include(row)}
-  const explicit=(id,context)=>{
-   let candidates=[];
-   if(id.startsWith('melodic-sample:')||id.startsWith('sample:')){
-    const key=id.slice(id.startsWith('sample:')?7:15);candidates=(byID.get(key)??[]).filter(r=>r.db==='xensonar-melodic-samples');check(candidates.length,'Benötigtes Sample fehlt im Browserspeicher: '+key);
-   }else if(id.startsWith('asset:')){
-    const namespaces=['xensonar-spectral-forge-experiment-state','xensonar-spectral-forge-material-intake-v1'];const owner=namespaces.includes(context)?context:null;
-    candidates=(byID.get(id)??[]).filter(r=>owner?r.db===owner:namespaces.includes(r.db));check(candidates.length,'Benötigte Audioquelle fehlt im Browserspeicher: '+id);
-   }else{
-    let key=id;if(/^(nodal|entrophon):/.test(id))key=id.slice(id.indexOf(':')+1).split('@')[0];
-    if(key.length<6)return;
-    candidates=(byID.get(key)??[]).filter(r=>!['sampleMirror','sessionMirror','otherDatabases','recovery'].includes(r.category));
+  // Strictly scoped local library indices: NEVER scrape arbitrary nested `.id` values
+  // from sessions, workspaces or settings, which caused generic preset/machine IDs
+  // (e.g. 'emilia-nodal-carrier', 'neutral-body', 'current') to pull in the whole browser.
+  const localLibByKind={nodal:new Map(),entrophon:new Map(),bass:new Map(),grids:new Map()};
+  const addLocalLib=(kind,id,row)=>{if(typeof id!=='string'||!id)return;const m=localLibByKind[kind],list=m.get(id)??[];list.push(row);m.set(id,list)};
+  const topLevelEntryIDs=(parsed)=>{
+   if(Array.isArray(parsed))return parsed.map(x=>x?.id).filter(x=>typeof x==='string');
+   if(parsed&&typeof parsed==='object'){
+    for(const field of ['entries','clips','customTunings','instruments','presets'])if(Array.isArray(parsed[field]))return parsed[field].map(x=>x?.id).filter(x=>typeof x==='string');
    }
-   for(const row of candidates)include(row);
+   return [];
   };
+  for(const [storage,list] of Object.entries(localRowsByStorage))for(const [key,text]of list){
+   const category=__XenPackageSelection41.keyCategory(key),row={storage,key,text,category,included:false};locals.push(row);
+   if(storage==='local'){
+    let libKind=null;
+    if(key==='xensonar.nodal.instruments.v1')libKind='nodal';
+    else if(key==='xensonar.entrophon.instruments.v1')libKind='entrophon';
+    else if(key==='xensonar-bass-clip-library-v1')libKind='bass';
+    else if(/grid-tuning|grid-library/.test(key))libKind='grids';
+    if(libKind){try{for(const id of topLevelEntryIDs(JSON.parse(text)))addLocalLib(libKind,id,row)}catch{}}
+   }
+   if(scope.selected[category])include(row);
+  }
+  const ASSET_DBS=['xensonar-spectral-forge-experiment-state','xensonar-spectral-forge-material-intake-v1'];
   function references(value,context){
    const seen=new WeakSet();
    function visit(v,path=[]){
     if(typeof v==='string'){
+     if(!v||v.length>=2048)return;
      const last=path.at(-1),parent=path.at(-2),grandparent=path.at(-3);
-     const drumRef=last==='drumConfigId'||(last==='configId'&&parent==='selection'&&grandparent==='drumWorkspace');
-     const drumSample=last==='id'&&/^sample[1-6]$/.test(parent||'')&&grandparent==='sampleSlots';
-     if(v&&drumRef){
-      const needed=(byID.get(v)??[]).filter(row=>row.db==='xensonar-drum-config-library');
+     // 1. Explicit drum config & drum sample slot references
+     if(last==='drumConfigId'||(last==='configId'&&parent==='selection'&&grandparent==='drumWorkspace')){
+      const needed=lookupIdb('xensonar-drum-config-library',v);
       check(needed.length>0,'Verknüpftes Drum-Pattern fehlt im Browserspeicher: '+v);
       for(const row of needed)include(row);
       return;
      }
-     if(v&&drumSample){
-      const needed=(byID.get(v)??[]).filter(row=>row.db==='xensonar-melodic-samples');
+     if(last==='id'&&/^sample[1-6]$/.test(parent||'')&&grandparent==='sampleSlots'){
+      const needed=lookupIdb('xensonar-melodic-samples',v);
       check(needed.length>0,'Benötigtes Drum-Sample fehlt im Browserspeicher: '+v);
       for(const row of needed)include(row);
       return;
      }
-     if(v.length<2048)explicit(v,context);return;
+     // 2. Prefixed resource references (strictly namespace-scoped)
+     if(v.startsWith('melodic-sample:')||v.startsWith('sample:')){
+      const key=v.slice(v.startsWith('sample:')?7:15);
+      const needed=lookupIdb('xensonar-melodic-samples',key);
+      check(needed.length>0,'Benötigtes Sample fehlt im Browserspeicher: '+key);
+      for(const row of needed)include(row);
+      return;
+     }
+     if(v.startsWith('asset:')){
+      const owner=ASSET_DBS.includes(context)?context:null;
+      const needed=owner?lookupIdb(owner,v):ASSET_DBS.flatMap(db=>lookupIdb(db,v));
+      check(needed.length>0,'Benötigte Audioquelle fehlt im Browserspeicher: '+v);
+      for(const row of needed)include(row);
+      return;
+     }
+     if(v.startsWith('donor-library:preset:')){
+      for(const row of lookupIdb('xensonar-spectral-forge-material-intake-v1',v))include(row);
+      return;
+     }
+     if(v.startsWith('nodal:')){
+      const id=v.slice(6).split('@')[0];
+      for(const row of localLibByKind.nodal.get(id)??[])include(row);
+      return;
+     }
+     if(v.startsWith('entrophon:')){
+      const id=v.slice(10).split('@')[0];
+      for(const row of localLibByKind.entrophon.get(id)??[])include(row);
+      return;
+     }
+     if(v.startsWith('custom:')){
+      for(const row of localLibByKind.grids.get(v)??[])include(row);
+      return;
+     }
+     if(v.startsWith('material:')){
+      for(const row of lookupIdb('xensonar-material-library',v.slice(9)))include(row);
+      return;
+     }
+     // 3. Explicit typed ID fields (never untyped generic strings)
+     if(last==='sampleId'||last==='melodicSampleId'||last==='sourceSampleId'){
+      const key=v.replace(/^(?:sample:|melodic-sample:)/,'');
+      for(const row of lookupIdb('xensonar-melodic-samples',key))include(row);
+      return;
+     }
+     if(last==='materialId'||last==='sourceMaterialId'||last==='loopMaterialId'||parent==='memberIds'||parent==='orderedIds'){
+      for(const row of lookupIdb('xensonar-material-library',v))include(row);
+      return;
+     }
+     if(last==='bassClipId'||last==='selectedBassClipId'){
+      for(const row of localLibByKind.bass.get(v)??[])include(row);
+      return;
+     }
+     if(last==='holdPatternId'){
+      for(const row of lookupIdb('xensonar-thunder-hold-patterns-v1',v))include(row);
+      return;
+     }
+     if(last==='donorPresetId'||last==='activeDonorId'){
+      const key=v.startsWith('donor-library:preset:')?v:'donor-library:preset:'+v;
+      for(const row of lookupIdb('xensonar-spectral-forge-material-intake-v1',key))include(row);
+      return;
+     }
+     return;
     }
     if(!v||typeof v!=='object'||seen.has(v)||v instanceof Blob||v instanceof ArrayBuffer||ArrayBuffer.isView(v))return;
     seen.add(v);
+    if(Array.isArray(v)){
+     for(let i=0;i<v.length;i++)visit(v[i],path);
+     return;
+    }
     for(const [key,x] of Object.entries(v))if(!/^(dataBase64|base64|fileName|name|description)$/.test(key))visit(x,[...path,key]);
    }
    visit(value);
   }
   const chosenRuntime={};if(scope.selected.currentEditor&&runtime?.melodic)chosenRuntime.melodic=runtime.melodic;if(scope.selected.currentMain&&runtime?.main)chosenRuntime.main=runtime.main;references(chosenRuntime,null);
-  for(let index=0;index<queue.length;index++){
-   checkAbort();const row=queue[index];if(row.storage){try{references(JSON.parse(row.text),null)}catch(e){if(e?.message?.startsWith('Paketstation:'))throw e}}
-   else {if(['sampleMirror','sessionMirror'].includes(row.category))continue;const db=await open(row.db);try{let value=await tx(db,row.store,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');references(value,row.db);value=null}finally{db.close()}}
-   if(index%16===0){trace('selection-dependencies',{count:index+1});await yieldUI()}
-  }
+  const openDbs=new Map();
+  try{
+   for(let index=0;index<queue.length;index++){
+    checkAbort();const row=queue[index];if(row.storage){try{references(JSON.parse(row.text),null)}catch(e){if(e?.message?.startsWith('Paketstation:'))throw e}}
+    else {if(['sampleMirror','sessionMirror'].includes(row.category))continue;let db=openDbs.get(row.db);if(!db){db=await open(row.db);openDbs.set(row.db,db)}let value=await tx(db,row.store,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');references(value,row.db);value=null}
+    if(index%16===0){trace('selection-dependencies',{count:index+1});await yieldUI()}
+   }
+  }finally{for(const db of openDbs.values())try{db.close()}catch{}}
   scope.localDependencies={local:[],session:[]};for(const row of locals)if(row.included&&!scope.selected[row.category])scope.localDependencies[row.storage].push(row.key);
   const selectedRows=rows.filter(r=>r.included),selectedLocal={local:[],session:[]};for(const row of locals)if(row.included)selectedLocal[row.storage].push([row.key,row.text]);
+  const includedCategories=new Set([...selectedRows.map(r=>r.category),...locals.filter(r=>r.included).map(r=>r.category)]);
+  const dependencyCategories=[...includedCategories].filter(c=>!scope.selected[c]);
   trace('selection-ready',{records:selectedRows.length,count:locals.filter(r=>r.included).length});
-  return {scope,runtime:chosenRuntime,rows:selectedRows,local:selectedLocal,snapshot:{local:initialLocal,session:initialSession}};
+  return {scope,runtime:chosenRuntime,rows:selectedRows,local:selectedLocal,snapshot:{local:initialLocal,session:initialSession},summary:{records:selectedRows.length,localKeys:selectedLocal.local.length+selectedLocal.session.length,dependencyCategories}};
+ }
+ function mergeCollectionJson(previous,incoming,mode){
+  if(previous==null)return incoming;if(previous===incoming)return previous;
+  let a,b;try{a=JSON.parse(previous);b=JSON.parse(incoming)}catch{return null}
+  const normName=v=>typeof v?.name==='string'?v.name.trim().toLocaleLowerCase():typeof v?.label==='string'?v.label.trim().toLocaleLowerCase():'';
+  const mergeList=(x,y)=>{
+   if(!Array.isArray(x)||!Array.isArray(y))return null;
+   if(!x.every(v=>v&&typeof v==='object'&&typeof v.id==='string')||!y.every(v=>v&&typeof v==='object'&&typeof v.id==='string'))return null;
+   const out=[...x],byId=new Map(out.map((v,i)=>[v.id,i])),byName=new Map();
+   out.forEach((v,i)=>{const n=normName(v);if(n&&!byName.has(n))byName.set(n,i)});
+   for(const item of y){
+    if(byId.has(item.id)){
+     if(mode==='differential'){const idx=byId.get(item.id);out[idx]=item;const n=normName(item);if(n)byName.set(n,idx)}
+     continue;
+    }
+    const n=mode==='differential'?normName(item):'';
+    if(n&&byName.has(n)){
+     const idx=byName.get(n);byId.delete(out[idx].id);out[idx]=item;byId.set(item.id,idx);continue;
+    }
+    byId.set(item.id,out.length);if(n)byName.set(n,out.length);out.push(item);
+   }
+   return out;
+  };
+  if(Array.isArray(a)&&Array.isArray(b)){const rows=mergeList(a,b);return rows?JSON.stringify(rows):null}
+  if(a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){
+   const listFields=['entries','clips','projects','presets','patterns','items','saved','sessions','customTunings'];
+   const next=mode==='differential'?{...a,...b}:{...b,...a};
+   let mergedAny=false;
+   for(const field of listFields){
+    if(Array.isArray(a[field])&&Array.isArray(b[field])){
+     const rows=mergeList(a[field],b[field]);
+     if(!rows)return null;
+     next[field]=rows;mergedAny=true;
+    }
+   }
+   if(mergedAny){
+    if(Array.isArray(a.order)||Array.isArray(b.order)){
+     const seen=new Set(),order=[];
+     for(const id of [...(Array.isArray(a.order)?a.order:[]),...(Array.isArray(b.order)?b.order:[])]){if(typeof id==='string'&&!seen.has(id)){seen.add(id);order.push(id)}}
+     next.order=order;
+    }
+    return JSON.stringify(next);
+   }
+  }
+  return null;
  }
  function mergeDependencyLocal(previous,incoming){
   if(previous==null)return incoming;if(previous===incoming)return previous;
-  try{
-   const a=JSON.parse(previous),b=JSON.parse(incoming);
-   const mergeList=(x,y)=>{if(!x.every(v=>v&&typeof v.id==='string')||!y.every(v=>v&&typeof v.id==='string'))return null;const map=new Map(x.map(v=>[v.id,v]));for(const v of y)map.set(v.id,v);return [...map.values()]};
-   if(Array.isArray(a)&&Array.isArray(b)){const rows=mergeList(a,b);if(rows)return JSON.stringify(rows)}
-   if(a&&b&&!Array.isArray(a)&&!Array.isArray(b)&&Array.isArray(a.entries)&&Array.isArray(b.entries)){const entries=mergeList(a.entries,b.entries);if(entries)return JSON.stringify({...a,...b,entries})}
-   // Unknown dependency shapes may not silently replace an unchecked category.
-   fail('Benötigte Bibliothek unterscheidet sich im Zielbrowser. Die zugehörige Rubrik ausdrücklich mit auswählen.');
-  }catch(e){if(e?.message?.startsWith('Paketstation:'))throw e;fail('Benötigte Bibliothek kann nicht sicher zusammengeführt werden. Zugehörige Rubrik mit auswählen.')}
+  const merged=mergeCollectionJson(previous,incoming,'differential');
+  if(merged!=null)return merged;
+  fail('Benötigte Bibliothek unterscheidet sich im Zielbrowser. Die zugehörige Rubrik ausdrücklich mit auswählen.');
  }
  async function writeArchive(sink,runtime=null,validate=()=>{},plan=null){
   const xmem=globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?await xmemWitness():null;
@@ -626,47 +816,104 @@ function __createXenPackageStation4(env=globalThis) {
        'MR03C: source/archived Melodic ledger divergence, export refused.');
    }
    const name=filename(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?'XMEM_MR03C_TEST_EXPORT_ONLY_RESTORE_NOT_APPROVED':options.packageLabel);
-   if(saved.kind==='direct'){trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {saved:true,byteLength:saved.size,filename:chosen.name,statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':undefined}}
+   const summary={records:verified.records,databases:verified.databases,complete:!plan||plan.scope.complete,dependencyCategories:plan?.summary?.dependencyCategories??[]};
+   if(saved.kind==='direct'){trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {saved:true,byteLength:saved.size,filename:chosen.name,summary,statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':undefined}}
    if(saved.kind==='opfs'){
     const url=URL.createObjectURL(saved.file);trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});
-    return {download:{url,byteLength:saved.size,filename:name,extension:'.xenpack',createdAt:new Date().toISOString()},statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':plan&&!plan.scope.complete?'Selected workspace content verified.':'Full workspace backup verified.'};
+    return {download:{url,byteLength:saved.size,filename:name,extension:'.xenpack',createdAt:new Date().toISOString(),summary},summary,statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':plan&&!plan.scope.complete?'Selected workspace content verified.':'Full workspace backup verified.'};
    }
-   if(saved.size<=32*1024*1024){const blob=await saved.slice(0,saved.size),url=URL.createObjectURL(blob);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {download:{url,byteLength:blob.size,filename:name,extension:'.xenpack',createdAt:new Date().toISOString()},statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':undefined}}
-   await multipart(saved,name);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {saved:true,byteLength:saved.size,statusMessage:'All backup parts downloaded.'};
+   if(saved.size<=32*1024*1024){const blob=await saved.slice(0,saved.size),url=URL.createObjectURL(blob);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {download:{url,byteLength:blob.size,filename:name,extension:'.xenpack',createdAt:new Date().toISOString(),summary},summary,statusMessage:semantic?'XMEM MR03C TEST EXPORT ONLY — RESTORE NOT APPROVED.':undefined}}
+   await multipart(saved,name);await saved.remove();trace('backup-verified',{bytes:saved.size,records:verified.records});hooks.trace?.finish({bytes:saved.size,records:verified.records});return {saved:true,byteLength:saved.size,summary,statusMessage:'All backup parts downloaded.'};
   }catch(e){if(saved)await saved.remove().catch(()=>{});if(e?.name==='AbortError'){trace('operation-cancelled');hooks.trace?.fail(e);return {cancelled:true}}
    if(/während der Sicherung geändert/.test(String(e?.message))&&(options._retry??0)<2){trace('snapshot-retry');hooks.trace?.fail(e);await new Promise(r=>setTimeout(r,500));done();busy=false;return await prepare({...options,_retry:(options._retry??0)+1,_chosen:chosen})}
    trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
  }
  async function copyTo(src,name){const out=await spool(name,true);try{for(let i=0;i<src.size;i+=CHUNK)await out.write(await src.read(i,Math.min(CHUNK,src.size-i)));return await out.close()}catch(e){await out.abort();throw e}}
- async function applyArchive(src){
+ async function applyArchive(src,mode='replace'){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C APPLY BLOCKED: never mutate a selected IDB authority.');
+  check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
   // A COMPLETE validation pass precedes deleting or changing any application data.
   const valid=await walk(src);if(valid.version>=6)throw Error('XMEM-MR03C APPLY BLOCKED: v6/v7 IDB restore owner is not accepted.');
-  const existing=new Set((await inventory()).map(d=>d.name));let db=null,storeName=null,activeSchema=null;
+  const existing=new Set((await inventory()).map(d=>d.name));let db=null,storeName=null,activeSchema=null,storeNameIndex=null;
   const partial=valid.scope&&!valid.scope.complete,selected=valid.scope?.selected;
-  async function prune(storeDB,name){if(!partial){await tx(storeDB,name,'readwrite',s=>s.clear());return}await tx(storeDB,name,'readwrite',s=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const category=__XenPackageSelection41.recordCategory(storeDB.name,name,c.primaryKey);if(category!=='unusedAssets'&&selected[category])s.delete(c.primaryKey);c.continue()}})}
-  const storagePlan=[[env.localStorage,valid.storage.local,'local'],[env.sessionStorage,valid.storage.session,'session']].map(([storage,rows,name])=>({storage,name,remove:localRows(storage).filter(([key])=>!partial||selected[__XenPackageSelection41.keyCategory(key)]).map(([key])=>key),rows:rows.map(([key,value])=>[key,partial&&!selected[__XenPackageSelection41.keyCategory(key)]?mergeDependencyLocal(storage.getItem(key),value):value])}));
+  const NAME_MATCH_STORES=new Set(['forgeProjects','canonicalForgeProjects','customStamps','drumConfigs','patterns','plans']);
+  const normName=v=>typeof v?.name==='string'?v.name.trim().toLocaleLowerCase():'';
+  async function prune(storeDB,name){if(mode!=='replace')return;if(!partial){await tx(storeDB,name,'readwrite',s=>s.clear());return}await tx(storeDB,name,'readwrite',s=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const category=__XenPackageSelection41.recordCategory(storeDB.name,name,c.primaryKey);if(category!=='unusedAssets'&&selected[category])s.delete(c.primaryKey);c.continue()}})}
+  const storagePlan=[[env.localStorage,valid.storage.local,'local'],[env.sessionStorage,valid.storage.session,'session']].map(([storage,rows,name])=>{
+   if(mode==='replace'){
+    return {storage,name,remove:localRows(storage).filter(([key])=>!partial||selected[__XenPackageSelection41.keyCategory(key)]).map(([key])=>key),rows:rows.map(([key,value])=>[key,partial&&!selected[__XenPackageSelection41.keyCategory(key)]?mergeDependencyLocal(storage.getItem(key),value):value])};
+   }
+   const resolved=[];
+   for(const [key,value] of rows){
+    const prev=storage.getItem(key);
+    if(prev==null){resolved.push([key,value]);continue}
+    if(prev===value)continue;
+    const merged=mergeCollectionJson(prev,value,mode);
+    if(merged!=null){resolved.push([key,merged]);continue}
+    if(mode==='merge'){continue}
+    // differential: update selected non-collection keys; preserve unselected local keys unless safely merged
+    const cat=__XenPackageSelection41.keyCategory(key);
+    if(!partial||selected[cat])resolved.push([key,value]);
+   }
+   return {storage,name,remove:[],rows:resolved};
+  });
   const shape=s=>JSON.stringify({name:s.name,version:s.version,stores:s.stores.map(x=>({name:x.name,keyPath:x.keyPath,autoIncrement:x.autoIncrement,indexes:x.indexes})).sort((a,b)=>a.name.localeCompare(b.name))});
   // Schema compatibility is checked for ALL existing databases before the first clear.
   for(const s of valid.schemas)if(existing.has(s.name)){const d=await open(s.name);try{check(shape(schema(d))===shape(s),'Speicherschema unterscheidet sich. Dieselbe XenSonar-Version im Zielbrowser verwenden.')}finally{d.close()}}
   trace('import-schemas-verified',{count:valid.schemas.length});
   try{const info=await walk(src,{
    database:async s=>{activeSchema=s;db=await open(s.name,existing.has(s.name)?undefined:s.version,d=>{for(const x of s.stores){const os=d.createObjectStore(x.name,{keyPath:x.keyPath,autoIncrement:x.autoIncrement});for(const i of x.indexes)os.createIndex(i.name,i.keyPath,{unique:i.unique,multiEntry:i.multiEntry})}})},
-   store:async name=>{storeName=name;await prune(db,storeName)},
-   record:async row=>{const desc=activeSchema.stores.find(x=>x.name===storeName);await tx(db,storeName,'readwrite',s=>desc.keyPath===null?s.put(row.value,row.key):s.put(row.value))},
-   databaseEnd:async()=>{db.close();db=null}
+   store:async name=>{
+    storeName=name;storeNameIndex=null;
+    await prune(db,storeName);
+    const desc=activeSchema.stores.find(x=>x.name===storeName);
+    if(mode==='differential'&&desc?.keyPath==='id'&&NAME_MATCH_STORES.has(storeName)){
+     storeNameIndex=new Map();
+     await tx(db,storeName,'readonly',s=>{const q=s.openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const n=normName(c.value);if(n&&!storeNameIndex.has(n))storeNameIndex.set(n,c.primaryKey);c.continue()}});
+    }
+   },
+   record:async row=>{
+    const desc=activeSchema.stores.find(x=>x.name===storeName);
+    if(mode==='replace'){
+     await tx(db,storeName,'readwrite',s=>desc.keyPath===null?s.put(row.value,row.key):s.put(row.value));
+     return;
+    }
+    if(mode==='merge'){
+     await tx(db,storeName,'readwrite',s=>{
+      const q=s.get(row.key);
+      q.onsuccess=()=>{if(q.result===undefined){desc.keyPath===null?s.put(row.value,row.key):s.put(row.value)}};
+     });
+     return;
+    }
+    // differential: replace matching primary key or matching name in standalone library stores; add new records
+    await tx(db,storeName,'readwrite',s=>{
+     const q=s.get(row.key);
+     q.onsuccess=()=>{
+      if(q.result===undefined&&storeNameIndex){
+       const n=normName(row.value),matchedKey=n?storeNameIndex.get(n):undefined;
+       if(matchedKey!==undefined&&matchedKey!==row.key){s.delete(matchedKey);storeNameIndex.set(n,row.key)}
+       else if(n)storeNameIndex.set(n,row.key);
+      }
+      desc.keyPath===null?s.put(row.value,row.key):s.put(row.value);
+     };
+    });
+   },
+   databaseEnd:async()=>{db.close();db=null;storeNameIndex=null}
   });
-  // Empty absent target stores AFTER incoming writes. Keep their schema; deleting a
+  // Empty absent target stores AFTER incoming writes (replace mode only). Keep their schema; deleting a
   // database can leave an uncancellable blocked request racing the rollback.
-  trace('import-prune-start');
-  for(const entry of await inventory())if(!valid.names.includes(entry.name)){const extra=await open(entry.name);try{for(const store of extra.objectStoreNames)await prune(extra,store)}finally{extra.close()}}
+  if(mode==='replace'){
+   trace('import-prune-start');
+   for(const entry of await inventory())if(!valid.names.includes(entry.name)){const extra=await open(entry.name);try{for(const store of extra.objectStoreNames)await prune(extra,store)}finally{extra.close()}}
+  }
   trace('import-storage-start');
   for(const {storage,remove,rows}of storagePlan){for(const key of remove)storage.removeItem(key);for(const [key,value]of rows)storage.setItem(key,value)}
-  let previousRuntime=null;if(partial){const preserved=await transportIO('files','readonly',(s,set)=>{const q=s.get('preserved-runtime');q.onsuccess=()=>set(q.result)});previousRuntime=preserved?.value??null}
-  const runtime=Object.fromEntries(Object.entries({...previousRuntime,...info.runtime}).filter(([,v])=>v!=null));const hasRuntime=Object.keys(runtime).length>0;
+  let previousRuntime=null;if(partial||mode!=='replace'){const preserved=await transportIO('files','readonly',(s,set)=>{const q=s.get('preserved-runtime');q.onsuccess=()=>set(q.result)});previousRuntime=preserved?.value??null}
+  const mergedRuntime=mode==='merge'?{...info.runtime,...previousRuntime}:{...previousRuntime,...info.runtime};
+  const runtime=Object.fromEntries(Object.entries(mergedRuntime).filter(([,v])=>v!=null));const hasRuntime=Object.keys(runtime).length>0;
   await transportIO('files','readwrite',s=>{if(hasRuntime)s.put({name:'runtime',value:runtime});else s.delete('runtime')});
   if(hasRuntime)env.localStorage.setItem(RUNTIME,'1');else env.localStorage.removeItem(RUNTIME);
-  if(partial){for(const name of ['xensonar-melodic-metadata-m6','xensonar-meta-archive-m9'])if(existing.has(name)||valid.names.includes(name)){const mirror=await open(name);try{if(mirror.objectStoreNames.contains('control'))await tx(mirror,'control','readwrite',s=>s.clear())}finally{mirror.close()}}}
+  if(partial||mode!=='replace'){for(const name of ['xensonar-melodic-metadata-m6','xensonar-meta-archive-m9'])if(existing.has(name)||valid.names.includes(name)){const mirror=await open(name);try{if(mirror.objectStoreNames.contains('control'))await tx(mirror,'control','readwrite',s=>s.clear())}finally{mirror.close()}}}
   trace('import-data-complete',{records:info.records});return info;
   }finally{db?.close()}
  }
@@ -903,18 +1150,28 @@ function __createXenPackageStation4(env=globalThis) {
  async function importFiles(files,mode='replace'){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C RESTORE BLOCKED: v6 canonical IDB+assets cold restore not yet proven.');
   check(!busy,'Ein Vorgang läuft bereits.');check(!env.localStorage.getItem(JOURNAL),'Zuerst die ausstehende Wiederherstellung abschließen.');
+  check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
   const sorted=[...files].sort((a,b)=>a.name.localeCompare(b.name));check(sorted.length>0,'Keine Datei gewählt.');
   if(sorted.length>1){const base=sorted[0].name.replace(/\.\d{4}$/,'');check(sorted.every((f,i)=>f.name===base+'.'+String(i+1).padStart(4,'0')),'Alle zusammengehörigen Archivteile in lückenloser Reihenfolge auswählen.');}
   const file=sorted.length===1?sorted[0]:new Blob(sorted);check(await isPackage(file),'Kein vollständiges XenSonar-Archiv.');
-  // This format is a full exact restore. Do not pretend key-wise merging has musical semantics.
-  check(mode==='replace','Vollständige .xenpack-Sicherungen mit „Replace“ laden. Alte JSON-Pakete unterstützen weiterhin ihre bisherigen Importmodi.');
   busy=true;aborted=false;const done=progress('Package Station · Check backup');hooks.trace?.begin();trace('operation-begin');
   try{
    const info=await walk(source(file));if(info.version>=6)throw Error('XMEM-MR03C RESTORE BLOCKED: v6/v7 archive is verification-only.');trace('import-preflight-complete',{records:info.records,bytes:file.size});
-   if(env.confirm&&!env.confirm((info.scope&&!info.scope.complete?'Ausgewählte Rubriken aus diesem Paket wiederherstellen? Nicht ausgewählte Rubriken bleiben erhalten.':'Gesamten Arbeitsstand aus dieser Sicherung wiederherstellen? Die aktuelle Browser-Arbeitskopie wird ersetzt.')+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze. XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
+   const partial=info.scope&&!info.scope.complete;
+   const labelMap=Object.fromEntries(__XenPackageSelection41.groups.flatMap(g=>g.items));
+   const chosenLabels=partial?Object.entries(info.scope.selected).filter(([,v])=>v).map(([k])=>labelMap[k]??k):[];
+   const scopeLine=partial?'Rubriken: '+(chosenLabels.slice(0,6).join(', ')+(chosenLabels.length>6?' (+'+(chosenLabels.length-6)+' weitere)':'')):'Umfang: Vollständige Sicherung';
+   const modeLine=mode==='merge'
+    ?'Modus: Additiv — neue Einträge aus dem Paket werden hinzugefügt; bestehende Daten bleiben unverändert erhalten.'
+    :mode==='differential'
+     ?'Modus: Differenziell — Einträge mit gleicher ID oder gleichem Namen werden aktualisiert, neue hinzugefügt; übrige Daten bleiben erhalten.'
+     :partial
+      ?'Modus: Ersetzend — nur die ausgewählten Rubriken werden ersetzt; nicht ausgewählte Rubriken bleiben erhalten.'
+      :'Modus: Ersetzend — die aktuelle Browser-Arbeitskopie wird vollständig ersetzt.';
+   if(env.confirm&&!env.confirm(modeLine+'\n'+scopeLine+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze ('+fmtBytes(file.size)+'). XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
    await copyTo(source(file),'incoming');const runtime=await captureRollbackSnapshot();
    await transportIO('files','readwrite',s=>s.put({name:'preserved-runtime',value:runtime}));
-   env.localStorage.setItem(JOURNAL,JSON.stringify({version:4,phase:'prepared',startedAt:new Date().toISOString()}));
+   env.localStorage.setItem(JOURNAL,JSON.stringify({version:4,phase:'prepared',mode,startedAt:new Date().toISOString()}));
    trace('import-staged',{records:info.records,bytes:file.size});env.location.reload();
   }catch(e){if(!env.localStorage.getItem(JOURNAL)){await removeSpool('incoming').catch(()=>{});await removeSpool('rollback').catch(()=>{})}trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
  }
@@ -925,12 +1182,13 @@ function __createXenPackageStation4(env=globalThis) {
   if(raw){trace('recovery-start');
    let journal;try{journal=JSON.parse(raw);check(journal.version===4&&['prepared','applying','rolling-back'].includes(journal.phase),'Wiederherstellungsjournal ist ungültig.')}catch(e){showRecoveryError(e);throw e}
    aborted=false;const done=progress('Package Station · Restore');if(dialog)dialog.cancel.style.display='none';
+   const mode=['replace','merge','differential'].includes(journal.mode)?journal.mode:'replace';
    try{
     if(journal.phase==='prepared'){
      const incoming=await spool('incoming');journal.phase='applying';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));
-     try{const info=await applyArchive(incoming);trace('import-committed',{records:info.records});journal.phase='committed'}
-     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'));trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Import nicht abgeschlossen. Der vorherige Arbeitsstand wurde wiederhergestellt.\n'+error.message)}
-    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'));trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Unterbrochener Import: Der vorherige Arbeitsstand wurde wiederhergestellt.')}
+     try{const info=await applyArchive(incoming,mode);trace('import-committed',{records:info.records});journal.phase='committed'}
+     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'),'replace');trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Import nicht abgeschlossen. Der vorherige Arbeitsstand wurde wiederhergestellt.\n'+error.message)}
+    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'),'replace');trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Unterbrochener Import: Der vorherige Arbeitsstand wurde wiederhergestellt.')}
     env.localStorage.removeItem(JOURNAL);await removeSpool('incoming').catch(()=>trace('cleanup-deferred'));await removeSpool('rollback').catch(()=>trace('cleanup-deferred'));await transportIO('files','readwrite',s=>s.delete('preserved-runtime')).catch(()=>{});trace('recovery-finished');
    }catch(e){trace('recovery-failed');showRecoveryError(e);throw e}finally{done()}
   }
@@ -944,7 +1202,29 @@ function __createXenPackageStation4(env=globalThis) {
    return value;
   }
   if(marked)try{env.localStorage.removeItem(RUNTIME)}catch{note('runtime-marker-repair-deferred')}
+  await cleanupStaleSpools().catch(()=>{});
   return null;
+ }
+ async function cleanupStaleSpools(){
+  if(busy||env.localStorage.getItem(JOURNAL))return {skipped:true,removed:[]};
+  const removed=[];
+  for(const name of ['export','incoming','rollback']){
+   try{await removeSpool(name);removed.push(name)}catch{}
+  }
+  try{await transportIO('files','readwrite',s=>s.delete('preserved-runtime'))}catch{}
+  try{
+   const dbs=typeof env.indexedDB?.databases==='function'?await env.indexedDB.databases():null;
+   if(Array.isArray(dbs)&&dbs.some(d=>d?.name==='xensonar-mru01-flac-temp-v1')){
+    const fdb=await open('xensonar-mru01-flac-temp-v1');
+    try{
+     if(fdb.objectStoreNames.contains('chunks')){
+      await tx(fdb,'chunks','readwrite',s=>s.clear());
+      removed.push('flac-temp');
+     }
+    }finally{fdb.close()}
+   }
+  }catch{}
+  return {skipped:false,removed};
  }
  function showRecoveryError(error){const run=()=>{const x=progress('Package Station · Recovery needed');if(dialog){dialog.cancel.style.display='none';dialog.text.textContent='Wiederherstellung angehalten. '+error.message+' Nach Freigabe des Speichers oder Schließen anderer XenSonar-Tabs diese Datei erneut öffnen.'}};if(env.document?.body)run();else env.document?.addEventListener('DOMContentLoaded',run,{once:true})}
  async function consumeRuntime(field){
@@ -1093,7 +1373,7 @@ function __createXenPackageStation4(env=globalThis) {
   try{check(db.objectStoreNames.contains(row.store),'Audioarchiv nicht verfügbar.');const value=await tx(db,row.store,'readonly',(store,set)=>{const q=store.get(row.key);q.onsuccess=()=>set(q.result)});const blob=catalogueBlob(value);check(blob&&blob.size>0,'Für diesen Eintrag ist keine Audio-Vorschau gespeichert.');return blob}finally{db.close()}
  }
  return Object.freeze({configure:v=>{hooks={...hooks,...v}},catalogue,catalogueAudio,prepare,prepareXmemLab,previewRestore,restoreXmemLab,verifyXmemLab,importFiles,isPackage,boot,consumeRuntime,
-  inspect:file=>walk(source(file)),catalogueInspect,stats:()=>({...stats}),diagnostics:()=>({schemaVersion:4,events:[...events],limits:{chunkBytes:CHUNK,recordAtATime:true},stats:{...stats}}),_test:env.__XEN_PACKAGE_STATION_TEST__===true?{encode,decode,writer,reader,source,walk,spool,exportSpool,applyArchive,inventory,localRows,crc,resetStats,JOURNAL,RUNTIME,TRANSPORT,selectionPlan,writeArchive,xmemWitness}:undefined});
+  inspect:file=>walk(source(file)),catalogueInspect,stats:()=>({...stats}),diagnostics:()=>({schemaVersion:4,events:[...events],limits:{chunkBytes:CHUNK,recordAtATime:true},stats:{...stats}}),_test:env.__XEN_PACKAGE_STATION_TEST__===true?{encode,decode,writer,reader,source,walk,spool,exportSpool,applyArchive,inventory,localRows,crc,resetStats,JOURNAL,RUNTIME,TRANSPORT,selectionPlan,writeArchive,xmemWitness,cleanupStaleSpools}:undefined});
 }
 let __xenPackageStation4Instance;
 (__xenPackageStation4Instance=__createXenPackageStation4);

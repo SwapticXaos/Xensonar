@@ -14,7 +14,18 @@ const DB_NAME = 'xensonar-spectral-forge-material-intake-v1';
 const WORKSPACE_PREFIX = 'workspace:';
 const ASSET_PREFIX = 'asset:';
 const LIGHT_PREFIX = 'xensonar:spectral-forge:material-intake:v1:';
+const MAX_PRELOAD_WORKSPACES = 4;
 const preloadCache = new Map();
+function setPreloadCache(key, value) {
+  if (!key) return;
+  preloadCache.delete(key);
+  preloadCache.set(key, value);
+  while (preloadCache.size > MAX_PRELOAD_WORKSPACES) {
+    const oldest = preloadCache.keys().next().value;
+    if (!oldest || oldest === key) break;
+    preloadCache.delete(oldest);
+  }
+}
 // A cache miss means unloaded; a fulfilled null means the workspace is absent.
 const loadingWorkspaces = new Map(), loadingAssets = new Map(), workspaceVersions = new Map();
 const assetQueue = [];
@@ -55,7 +66,11 @@ function joinWorkspaceRead(request, signal) {
 }
 function ensureMaterialIntakeState(key, {signal} = {}) {
   if (!key) return joinWorkspaceRead(Promise.resolve(null),signal);
-  if (preloadCache.has(key)) return joinWorkspaceRead(Promise.resolve(preloadCache.get(key)),signal);
+  if (preloadCache.has(key)) {
+    const hit = preloadCache.get(key);
+    setPreloadCache(key, hit);
+    return joinWorkspaceRead(Promise.resolve(hit),signal);
+  }
   let request = loadingWorkspaces.get(key);
   if (!request) {
     const version = workspaceVersions.get(key) ?? 0;
@@ -63,9 +78,9 @@ function ensureMaterialIntakeState(key, {signal} = {}) {
       const record = await getRecord(WORKSPACE_PREFIX + key);
       const value = record?.value ? await hydrateWorkspace(record.value) : null;
       // A later accepted save owns this key, even if an older read finishes last.
-      if ((workspaceVersions.get(key) ?? 0) === version) preloadCache.set(key,value);
+      if ((workspaceVersions.get(key) ?? 0) === version) setPreloadCache(key,value);
       lastLoadedAt = Date.now(); lastError = null;
-      return preloadCache.get(key) ?? null;
+      return preloadCache.get(key) ?? value ?? null;
     })();
     loadingWorkspaces.set(key,request);
     request.catch(error => { lastError = error instanceof Error ? error.message : String(error); })
@@ -137,7 +152,8 @@ const sourceAsset = clean.source?.sourceAsset;
 if (!sourceAsset)
 return { workspace: clean, asset: null, assetId: null };
 const assetId = ASSET_PREFIX + assetFingerprint(sourceAsset);
-const { analysisCache: _derived, ...asset } = sourceAsset;
+const { analysisCache: _derived, ...rawAsset } = sourceAsset;
+const asset = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compactForStorage(rawAsset) : rawAsset;
 clean.source = { ...clean.source, sourceAsset: { __materialIntakeAssetRef: assetId } };
 return { workspace: clean, asset, assetId };
 }
@@ -148,7 +164,10 @@ return { workspace: clean, asset, assetId };
 function createMaterialIntakeAudioReader(readRecord) {
   const refs = __XenAssetResolutionV1.createResolver([
     {namespace:'asset',producer:'material-intake',
-      load:async (_key,id,options)=>(await readRecord(id,options?.priority ?? 0))?.value ?? null},
+      load:async (_key,id,options)=>{
+        const raw=(await readRecord(id,options?.priority ?? 0))?.value ?? null;
+        return raw && typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.hydrateFromStorage(raw) : raw;
+      }},
   ]);
   return async (id, priority=0) => {
     try { return (await refs.read(id,{priority})).asset; }
@@ -219,6 +238,34 @@ if (!saved?.selection || saved.assetFingerprint !== assetFingerprint(source.sour
 return null;
 return cloneValue(saved.selection);
 }
+async function pruneUnreferencedAssets(extraKeep = []) {
+  if (typeof indexedDB === 'undefined' || typeof recordStore.listKeysPrefix !== 'function' || typeof recordStore.listPrefix !== 'function')
+    return;
+  try {
+    const live = new Set(extraKeep.filter(Boolean));
+    for (const entry of pending.values()) {
+      const sa = entry?.state?.source?.sourceAsset;
+      if (sa?.__materialIntakeAssetRef) live.add(sa.__materialIntakeAssetRef);
+      else if (sa) live.add(ASSET_PREFIX + assetFingerprint(sa));
+    }
+    const [workspaces, presets, assetKeys] = await Promise.all([
+      recordStore.listPrefix(WORKSPACE_PREFIX),
+      recordStore.listPrefix('donor-library:preset:'),
+      recordStore.listKeysPrefix(ASSET_PREFIX),
+    ]);
+    for (const row of workspaces) {
+      const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
+      if (typeof ref === 'string') live.add(ref);
+    }
+    for (const row of presets) {
+      if (typeof row?.value?.assetId === 'string') live.add(row.value.assetId);
+      const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
+      if (typeof ref === 'string') live.add(ref);
+    }
+    const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+    if (orphans.length) await recordStore.putMany([], orphans);
+  } catch (_) { /* best-effort orphan cleanup must never disrupt saves */ }
+}
 async function writeNow(key, state) {
 try {
 const { workspace, asset, assetId } = serializeState(state);
@@ -229,7 +276,8 @@ if (!exists)
 await (recordStore.putLarge ?? putRecord)({ id: assetId, value: asset, updatedAt: now }); /* PERSIST-OFFTHREAD-01: big PCM off the main thread */
 }
 await putRecord({ id: WORKSPACE_PREFIX + key, value: workspace, updatedAt: now });
-preloadCache.set(key, state);
+setPreloadCache(key, state);
+await pruneUnreferencedAssets([assetId]);
 lastSavedAt = now;
 lastError = null;
 }
@@ -242,12 +290,13 @@ function saveMaterialIntakeState(key, state) {
 if (!key)
 return;
 workspaceVersions.set(key,(workspaceVersions.get(key) ?? 0)+1);
-preloadCache.set(key, snapshotState(state));
+const snap = snapshotState(state);
+setPreloadCache(key, snap);
 saveLightweight(key, state);
 const prior = pending.get(key);
 if (prior?.timer)
 clearTimeout(prior.timer);
-const entry = { state: snapshotState(state), timer: null };
+const entry = { state: snap, timer: null };
 entry.timer = setTimeout(() => {
 pending.delete(key);
 void writeNow(key, entry.state);
@@ -282,11 +331,12 @@ function preloadAllMaterialIntakeStates() {
 async function refreshAllMaterialIntakeStates() {
 try {
 const records = await getWorkspaceRecords();
-for (const record of records) {
+records.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+for (const record of records.slice(0, MAX_PRELOAD_WORKSPACES)) {
 if (!record.id.startsWith(WORKSPACE_PREFIX) || !record.value)
 continue;
 const key = record.id.slice(WORKSPACE_PREFIX.length);
-preloadCache.set(key, await hydrateWorkspace(record.value,1));
+setPreloadCache(key, await hydrateWorkspace(record.value,1));
 }
 lastLoadedAt = Date.now();
 lastError = null;
@@ -319,9 +369,10 @@ return { workspace, asset, assetId };
 }
 function hydrateMaterialIntakeStateForTest(workspace, asset) {
 const ref = workspace?.source?.sourceAsset?.__materialIntakeAssetRef;
+const hydrated = asset && typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.hydrateFromStorage(asset) : asset;
 return {
 ...cloneValue(workspace),
-source: workspace?.source ? { ...cloneValue(workspace.source), sourceAsset: ref ? cloneValue(asset) : cloneValue(workspace.source.sourceAsset) } : null,
+source: workspace?.source ? { ...cloneValue(workspace.source), sourceAsset: ref ? cloneValue(hydrated) : cloneValue(workspace.source.sourceAsset) } : null,
 };
 }
 }

@@ -104,11 +104,18 @@ async function Cg(file, onProgress) {
         if (end < length) await new Promise(resolve => setTimeout(resolve, 0));
       }
       mid = mono; // identical stereo mid and averaged mono; both are read-only audio arrays
+    } else if (channels === 1) {
+      // Mono audio: mono, left, right, and mid are identical read-only views; side is zero.
+      mono = n_(decoded, 0);
+      left = mono;
+      right = mono;
+      mid = mono;
+      side = new Float32Array(length);
     } else {
-      // Retain legacy channel semantics for mono and multichannel imports.
+      // Retain legacy channel semantics for multichannel (>2) imports.
       mono = k4e(decoded);
       left = n_(decoded, 0);
-      right = channels > 1 ? n_(decoded, 1) : left.slice();
+      right = n_(decoded, 1);
       const stereo = P4e(left, right);
       mid = stereo.mid;
       side = stereo.side;

@@ -12,7 +12,7 @@ async function EF(e){
   }catch(error){reject(error)}
  });
  __xenM6Invalidate(true)
-}async function Ij(e,t){const n=await vee(e),r=t.createdAt??Date.now(),a={id:Pj(),name:t.name,baseHz:n.baseHz,baseHzSource:n.baseHz!=null?"estimated":null,durationSec:n.durationSec,createdAt:r,sizeBytes:t.sizeBytes??e.size,tempoPitchLinked:!0,playbackDurationSec:null,volumeEnvelope:null,pitchEnvelope:null,origin:"browserLocal",sourcePackageId:null,syncState:"localOnly",contentHash:null,blob:e};return await EF(a),pw({reason:"save",sampleId:a.id,name:a.name}),fw(a)}async function See(e){const t=window.AudioContext||window.webkitAudioContext;if(!t)throw new Error("AudioContext not available");const n=new t;try{const r=await e.arrayBuffer();return await n.decodeAudioData(r.slice(0))}finally{n.close().catch(()=>{})}}async function vee(e){const t=await See(e),n=kj(t),r=bee(n,t.sampleRate),a=r?null:yee(t);return{baseHz:r??a??null,durationSec:t.duration}}/* P9/M6: non-authoritative metadata sidecar. Canonical sample database remains v3.
+}async function Ij(e,t){const n=await vee(e),r=t.createdAt??Date.now(),a={id:Pj(),name:t.name,baseHz:n.baseHz,baseHzSource:n.baseHz!=null?"estimated":null,durationSec:n.durationSec,createdAt:r,sizeBytes:t.sizeBytes??e.size,tempoPitchLinked:!0,playbackDurationSec:null,volumeEnvelope:null,pitchEnvelope:null,origin:"browserLocal",sourcePackageId:null,syncState:"localOnly",contentHash:null,blob:e};return await EF(a),pw({reason:"save",sampleId:a.id,name:a.name}),fw(a)}async function See(e){const t=window.AudioContext||window.webkitAudioContext;if(!t)throw new Error("AudioContext not available");const n=new t;try{const r=await e.arrayBuffer();return await n.decodeAudioData(r)}finally{n.close().catch(()=>{})}}async function vee(e){const t=await See(e),n=kj(t),r=bee(n,t.sampleRate),a=r?null:yee(t);return{baseHz:r??a??null,durationSec:t.duration}}/* P9/M6: non-authoritative metadata sidecar. Canonical sample database remains v3.
    The sidecar never stores PCM/Blobs and is not trusted across launches without
    re-reading canonical records, because older standalone HTMLs can still write v3. */
 const __xenM6Meta = {epoch:0,cache:null,pending:null,saveTimer:0,sidecarOpen:null};
@@ -218,7 +218,7 @@ async function pg(id,ctx){
     const record=await __xenSampleReadRecord(id);
     if(!record?.blob)return null;
     const bytes=await record.blob.arrayBuffer();
-    const buffer=await ctx.decodeAudioData(bytes.slice(0));
+    const buffer=await ctx.decodeAudioData(bytes);
     const metadata=fw(record);
     return {
       buffer,baseHz:metadata?.baseHz??null,

@@ -46,7 +46,7 @@ async function ledger(rows){
 async function openExisting(){
  if(!indexedDB||typeof indexedDB.databases!=='function')fail('Native DB enumeration unavailable');
  if(!(await indexedDB.databases()).some(d=>d.name===DB))fail('Test repository missing');
- return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('Open failed'));req.onblocked=()=>reject(Error('DB blocked by another tab'))});
+ return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>{try{d.close()}catch{}};resolve(d)};req.onerror=()=>reject(req.error||Error('Open failed'));req.onblocked=()=>reject(Error('DB blocked by another tab'))});
 }
 function readRaw(db){return new Promise((resolve,reject)=>{
   let tx,head=null,rows=[],invalid=false;

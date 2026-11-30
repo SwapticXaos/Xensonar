@@ -172,7 +172,7 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    const fresh=materials().find(x=>x.id===entry.id)||entry;r.size=fresh.blob?.size??-1;
    const blob=__materialAudioBlob(fresh,'multitrack-decode');const data=await blob.arrayBuffer();
    const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;const decoder=new Offline(1,1,48000);
-   r.buffer=await decoder.decodeAudioData(data.slice(0));r.peaks=computePeaks(r.buffer);r.status='ready';
+   r.buffer=await decoder.decodeAudioData(data);r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
 function sourceInfo(b){if(!b)return 'decoding source …';const s=b.duration,m=Math.floor(s/60),r=(s-m*60).toFixed(1).padStart(4,'0'),ch=b.numberOfChannels;
@@ -190,6 +190,13 @@ function regionOf(entry,buffer){const d=buffer.duration,a=clamp(num(entry?.loopS
    source by 1/R (plain resampling, pitch drops by R), then shift by pitch/R, play at rate 1 (full bandwidth). */
 const variants=new Map();// key -> {status,buffer,error,promise,last}
 const variantListeners=new Set();
+function trimAudioCache(map,maxCount,maxBytes,keepRow){
+ const rowBytes=v=>(v?.buffer?.length??0)*(v?.buffer?.numberOfChannels??1)*4;
+ let bytes=0;for(const v of map.values())bytes+=rowBytes(v);
+ if(map.size<=maxCount&&bytes<=maxBytes)return;
+ const old=[...map].filter(([,v])=>v.status!=='loading'&&v!==keepRow).sort((x,y)=>x[1].last-y[1].last);
+ for(const [k,v] of old){if(map.size<=maxCount&&bytes<=maxBytes)break;map.delete(k);bytes-=rowBytes(v)}
+}
 const pitchCentsOf=(c,t)=>num(c?.pitch,0)+num(t?.pitch,0);
 function variantPlan(c,t,entry,buffer,bpm){
  const cents=pitchCentsOf(c,t),grain=c.warp==='grain',rev=!!c.reverse;if(!grain&&Math.abs(cents)<.5&&!rev)return null;if(!entry||!buffer)return null;
@@ -219,8 +226,8 @@ function requestVariant(plan,buffer){
     }
    }
    try{const out=new AudioBuffer({numberOfChannels:plan.ch,length:plan.out,sampleRate:plan.sr});data.forEach((d,i)=>out.copyToChannel(d,i));row.buffer=out;row.status='ready'}finally{release?.()}
-   // keep RAM bounded: drop the least recently used finished variants
-   if(variants.size>24){const old=[...variants].filter(([,v])=>v.status!=='loading'&&v!==row).sort((x,y)=>x[1].last-y[1].last);for(const [k] of old.slice(0,variants.size-24))variants.delete(k)}
+   // keep RAM bounded by count and byte budget: drop least recently used finished variants
+   trimAudioCache(variants,24,128*1024*1024,row);
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
  return row}
 /* ---------- ROOM4-15 · the synthetic plan for drum and bass pattern clips ----------
@@ -238,7 +245,7 @@ function requestSynth(plan){if(!plan||plan.error)return null;let row=synthVars.g
    const n=Math.max(1,Math.min(r.buffer.length,Math.round(r.bars*r.beatsPerBar*60/r.bpm*sr))),fade=Math.min(n,Math.round(.003*sr)),out=new AudioBuffer({numberOfChannels:2,length:n,sampleRate:sr});
    for(let i=0;i<2;i++){const d=r.buffer.getChannelData(Math.min(i,r.buffer.numberOfChannels-1)).slice(0,n);for(let k=0;k<fade;k++)d[n-1-k]*=k/fade;out.copyToChannel(d,i)}
    row.buffer=out;row.status='ready';
-   if(synthVars.size>16){const old=[...synthVars].filter(([,v])=>v.status!=='loading'&&v!==row).sort((x,y)=>x[1].last-y[1].last);for(const [k] of old.slice(0,synthVars.size-16))synthVars.delete(k)}
+   trimAudioCache(synthVars,16,64*1024*1024,row);
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
  return row}
 /* What a voice really plays: the ready variant (whole buffer = one material cycle) or the source region (tape). */

@@ -419,7 +419,7 @@ function __f52CacheDecoded(id,decoded){const bytes=decoded.length*decoded.number
 }
 async function __f52PrepareDrumRaw(grid,ctx){
  const decoded=new Map();if(!grid?.sampleSlots)return decoded;
- for(const lane of __f52SampleLanes){const id=grid.sampleSlots[lane]?.id;if(!id||decoded.has(id))continue;try{let audio=__f52RawDecodedCache.get(id);if(!audio){const epoch=__f52RawDecodedEpoch,blob=await gw(id);if(!blob)continue;audio=await ctx.decodeAudioData((await blob.arrayBuffer()).slice(0));if(epoch===__f52RawDecodedEpoch)__f52CacheDecoded(id,audio);}else{__f52RawDecodedCache.delete(id);__f52RawDecodedCache.set(id,audio);}decoded.set(id,audio)}catch(err){console.warn("[xensonar][drum-sample] decode failed",id,err)}}
+ for(const lane of __f52SampleLanes){const id=grid.sampleSlots[lane]?.id;if(!id||decoded.has(id))continue;try{let audio=__f52RawDecodedCache.get(id);if(!audio){const epoch=__f52RawDecodedEpoch,blob=await gw(id);if(!blob)continue;audio=await ctx.decodeAudioData(await blob.arrayBuffer());if(epoch===__f52RawDecodedEpoch)__f52CacheDecoded(id,audio);}else{__f52RawDecodedCache.delete(id);__f52RawDecodedCache.set(id,audio);}decoded.set(id,audio)}catch(err){console.warn("[xensonar][drum-sample] decode failed",id,err)}}
  return decoded;
 }
 function __f52BlendDrumRaw(buffer,grid,cycleSec,decodedById,drumLevel=1,deferred=null){

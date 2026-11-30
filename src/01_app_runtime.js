@@ -86,16 +86,140 @@ function __f35612SparsePcmHash(samples) {
   }
   return h.toString(16).padStart(8, '0');
 }
+/* STORAGE-COMPACT-PCM-01: lossless PCM storage compaction.
+ * Audio assets hold 5 full-length Float32Arrays in RAM (mono, left, right, mid, side),
+ * where mono/mid/side are deterministically derived from left/right (or all 4 equal mono
+ * for mono sources). Persisting only canonical source channels reduces IndexedDB & .xenpack
+ * footprint by 60% (stereo: 2 vs 5 arrays) to 80% (mono: 1 vs 5 arrays) with zero loss.
+ */
+const __XenCompactPcmV1 = (() => {
+  const isF32 = v => v instanceof Float32Array && v.length > 0;
+  function sameDerivedMono(mono, left, right, mid, side) {
+    const n = mono.length;
+    if (left && (left.length !== n)) return false;
+    if (right && (right.length !== n)) return false;
+    if (mid && (mid.length !== n)) return false;
+    if (side && (side.length !== n)) return false;
+    if (left && left !== mono) {
+      for (let i = 0; i < n; i++) if (!Object.is(left[i], mono[i])) return false;
+    }
+    if (right && right !== mono && right !== left) {
+      for (let i = 0; i < n; i++) if (!Object.is(right[i], mono[i])) return false;
+    }
+    if (mid && mid !== mono) {
+      for (let i = 0; i < n; i++) if (!Object.is(mid[i], mono[i])) return false;
+    }
+    if (side) {
+      for (let i = 0; i < n; i++) if (!Object.is(side[i], 0)) return false;
+    }
+    return true;
+  }
+  function sameDerivedStereo(mono, left, right, mid, side) {
+    const n = left.length;
+    if (right.length !== n) return false;
+    if (mono && mono.length !== n) return false;
+    if (mid && mid.length !== n) return false;
+    if (side && side.length !== n) return false;
+    const checkMid = mid && mid !== mono;
+    for (let i = 0; i < n; i++) {
+      const a = left[i], b = right[i];
+      const expectedMid = Math.fround(a * 0.5 + b * 0.5);
+      const expectedSide = Math.fround((a - b) * 0.5);
+      if (mono && !Object.is(mono[i], expectedMid)) return false;
+      if (checkMid && !Object.is(mid[i], expectedMid)) return false;
+      if (side && !Object.is(side[i], expectedSide)) return false;
+    }
+    return true;
+  }
+  function compactForStorage(asset) {
+    if (!asset || typeof asset !== 'object') return asset;
+    if (asset.__xenCompactPcm === 'mono-v1' || asset.__xenCompactPcm === 'stereo-lr-v1') return asset;
+    const { analysisCache: _derived, ...base } = asset;
+    const mono = isF32(base.monoSamples) ? base.monoSamples : null;
+    const left = isF32(base.leftSamples) ? base.leftSamples : null;
+    const right = isF32(base.rightSamples) ? base.rightSamples : null;
+    const mid = isF32(base.midSamples) ? base.midSamples : null;
+    const side = isF32(base.sideSamples) ? base.sideSamples : null;
+    if (mono && sameDerivedMono(mono, left, right, mid, side)) {
+      const out = { ...base, monoSamples: mono, __xenCompactPcm: 'mono-v1', __xenPcmFrames: mono.length };
+      delete out.leftSamples; delete out.rightSamples; delete out.midSamples; delete out.sideSamples;
+      return out;
+    }
+    if (left && right && sameDerivedStereo(mono, left, right, mid, side)) {
+      const out = { ...base, leftSamples: left, rightSamples: right, __xenCompactPcm: 'stereo-lr-v1', __xenPcmFrames: left.length };
+      delete out.monoSamples; delete out.midSamples; delete out.sideSamples;
+      return out;
+    }
+    return base;
+  }
+  function hydrateFromStorage(asset) {
+    if (!asset || typeof asset !== 'object') return asset;
+    if (asset.__xenCompactPcm === 'mono-v1' && isF32(asset.monoSamples)) {
+      const { __xenCompactPcm: _tag, __xenPcmFrames: _frames, ...rest } = asset;
+      const mono = asset.monoSamples;
+      return {
+        ...rest,
+        monoSamples: mono,
+        leftSamples: mono,
+        rightSamples: mono,
+        midSamples: mono,
+        sideSamples: new Float32Array(mono.length),
+      };
+    }
+    if (asset.__xenCompactPcm === 'stereo-lr-v1' && isF32(asset.leftSamples) && isF32(asset.rightSamples) && asset.leftSamples.length === asset.rightSamples.length) {
+      const { __xenCompactPcm: _tag, __xenPcmFrames: _frames, ...rest } = asset;
+      const left = asset.leftSamples, right = asset.rightSamples, n = left.length;
+      const mono = new Float32Array(n), side = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = left[i], b = right[i];
+        mono[i] = a * 0.5 + b * 0.5;
+        side[i] = (a - b) * 0.5;
+      }
+      return {
+        ...rest,
+        monoSamples: mono,
+        leftSamples: left,
+        rightSamples: right,
+        midSamples: mono,
+        sideSamples: side,
+      };
+    }
+    return asset;
+  }
+  function sparseMonoHash(asset) {
+    if (asset?.monoSamples instanceof Float32Array && asset.monoSamples.length)
+      return __f35612SparsePcmHash(asset.monoSamples);
+    if (asset?.__xenCompactPcm === 'stereo-lr-v1' && isF32(asset.leftSamples) && isF32(asset.rightSamples)) {
+      const left = asset.leftSamples, right = asset.rightSamples, n = left.length;
+      let h = 0x811c9dc5 >>> 0;
+      const count = Math.min(257, Math.max(1, n));
+      for (let i = 0; i < count; i++) {
+        const index = count === 1 ? 0 : Math.round(i / (count - 1) * Math.max(0, n - 1));
+        const sample = __f35612Finite(left[index]) * 0.5 + __f35612Finite(right[index]) * 0.5;
+        const q = Math.round(Math.max(-1, Math.min(1, sample)) * 32767) | 0;
+        h ^= q & 0xffff;
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return h.toString(16).padStart(8, '0');
+    }
+    if (asset?.leftSamples instanceof Float32Array && asset.leftSamples.length)
+      return __f35612SparsePcmHash(asset.leftSamples);
+    return 'no-pcm';
+  }
+  return Object.freeze({ compactForStorage, hydrateFromStorage, sparseMonoHash });
+})();
 // Material Intake and Donor Library already share this exact ID format.
 // Experiment autosave retains its different fingerprint field order.
 function __f35612MaterialFingerprint(asset) {
-  const probe = asset?.monoSamples?.length ? asset.monoSamples : asset?.leftSamples;
+  const frames = Number.isSafeInteger(asset?.__xenPcmFrames) ? asset.__xenPcmFrames : 0;
+  const monoLen = asset?.monoSamples?.length ?? (asset?.__xenCompactPcm === 'stereo-lr-v1' ? (asset.leftSamples?.length ?? frames) : 0);
+  const leftLen = asset?.leftSamples?.length ?? (asset?.__xenCompactPcm === 'mono-v1' ? (asset.monoSamples?.length ?? frames) : 0);
   return [
     String(asset?.fileName ?? asset?.label ?? 'audio'),
     __f35612Finite(asset?.sampleRate), __f35612Finite(asset?.channelCount, 1),
     __f35612Finite(asset?.originalDuration ?? asset?.durationSec).toFixed(6),
-    asset?.monoSamples?.length ?? 0, asset?.leftSamples?.length ?? 0,
-    probe instanceof Float32Array ? __f35612SparsePcmHash(probe) : 'no-pcm',
+    monoLen, leftLen,
+    __XenCompactPcmV1.sparseMonoHash(asset),
   ].join('|');
 }
 // PERSIST-OFFTHREAD-01 (zone COLD): writing a big PCM record with IDBObjectStore.put clones it on the MAIN thread
@@ -109,7 +233,7 @@ function __f35612PutWorkerGet(){
   const src="'use strict';self.onmessage=e=>{const{seq,dbName,row}=e.data;const fail=x=>self.postMessage({seq,error:{name:x&&x.name||'Error',message:String(x&&x.message||x||'put failed')}});"+
     "if(typeof indexedDB==='undefined'){self.postMessage({seq,infra:'no indexedDB in worker'});return}let q;try{q=indexedDB.open(dbName,1)}catch(x){self.postMessage({seq,infra:String(x)});return}"+
     "q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'id'})};q.onerror=()=>fail(q.error);q.onblocked=()=>{};"+
-    "q.onsuccess=()=>{const db=q.result;let tx;try{tx=db.transaction('records','readwrite');tx.objectStore('records').put(row)}catch(x){db.close();fail(x);return}"+
+    "q.onsuccess=()=>{const db=q.result;db.onversionchange=()=>{try{db.close()}catch(_){}};let tx;try{tx=db.transaction('records','readwrite');tx.objectStore('records').put(row)}catch(x){db.close();fail(x);return}"+
     "tx.oncomplete=()=>{db.close();self.postMessage({seq,ok:true})};tx.onabort=()=>{db.close();fail(tx.error||new Error('put aborted'))}}};";
   let url;
   try{url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));__f35612PutWorker=new Worker(url,{name:'xensonar-record-put'})}
@@ -150,7 +274,11 @@ function __f35612RecordStore(dbName, errors = {}) {
         const db = request.result;
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { try { db.close(); } catch {} };
+        resolve(db);
+      };
       request.onerror = () => reject(failure(request.error, 'open'));
     });
   }
@@ -233,6 +361,20 @@ function __f35612RecordStore(dbName, errors = {}) {
       req.onerror = () => reject(failure(req.error, 'list'));
     });
   }
+  function listKeysPrefix(prefix) {
+    return operate('readonly', (store, tx, resolve, reject) => {
+      const keys = []; let cursorFinished = false;
+      tx.oncomplete = () => cursorFinished ? resolve(keys) : reject(new Error('Key cursor completed without final result'));
+      tx.onabort = () => reject(failure(tx.error, 'readAbort') ?? new Error('Key cursor transaction aborted'));
+      tx.onerror = () => reject(failure(tx.error, 'list'));
+      const req = store.openKeyCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (cursor) { keys.push(cursor.primaryKey); cursor.continue(); } else cursorFinished = true;
+      };
+      req.onerror = () => reject(failure(req.error, 'list'));
+    });
+  }
   function write(rows, deletes, deleting = false) {
     if (!rows.length && !deletes.length) return Promise.resolve();
     return operate('readwrite', (store, tx, resolve, reject) => {
@@ -306,7 +448,7 @@ function __f35612RecordStore(dbName, errors = {}) {
     });
   }
   return {
-    get: id => read(id, false), has: id => read(id, true), listPrefix,
+    get: id => read(id, false), has: id => read(id, true), listPrefix, listKeysPrefix,
     put: row => write([row], []), delete: id => write([], [id], true),
     // PERSIST-OFFTHREAD-01: same record, written by the put worker; old main-thread put when the worker cannot run.
     putLarge: async row => {

@@ -17,11 +17,13 @@ const __XenPackageTransactionsV1 = (() => {
   }
   function samePCM(left,right) {
     if (!left || !right) return false;
+    const aNorm = typeof __XenCompactPcmV1 !== 'undefined' && left.__xenCompactPcm ? __XenCompactPcmV1.hydrateFromStorage(left) : left;
+    const bNorm = typeof __XenCompactPcmV1 !== 'undefined' && right.__xenCompactPcm ? __XenCompactPcmV1.hydrateFromStorage(right) : right;
     for (const field of ['sampleRate','channelCount']) {
-      if (Number.isFinite(left[field]) && Number.isFinite(right[field]) && left[field]!==right[field]) return false;
+      if (Number.isFinite(aNorm[field]) && Number.isFinite(bNorm[field]) && aNorm[field]!==bNorm[field]) return false;
     }
     for (const name of bands) {
-      const a=left[name],b=right[name];
+      const a=aNorm[name],b=bNorm[name];
       if (a == null && b == null) continue;
       if (!a || !b || typeof a.length!=='number' || a.length!==b.length) return false;
       for (let i=0;i<a.length;i++) if (!Object.is(a[i],b[i])) return false;

@@ -14,20 +14,26 @@ const ASSET_PREFIX = 'asset:';
 const finite = __f35612Finite;
 const sparsePcmHash = __f35612SparsePcmHash;
 function audioAssetFingerprint(asset) {
-const probe = asset.monoSamples?.length ? asset.monoSamples : asset.leftSamples;
+const frames = Number.isSafeInteger(asset?.__xenPcmFrames) ? asset.__xenPcmFrames : 0;
+const leftLen = asset.leftSamples?.length ?? (asset.__xenCompactPcm === 'mono-v1' ? (asset.monoSamples?.length ?? frames) : 0);
+const rightLen = asset.rightSamples?.length ?? (asset.__xenCompactPcm === 'mono-v1' ? (asset.monoSamples?.length ?? frames) : 0);
+const monoLen = asset.monoSamples?.length ?? (asset.__xenCompactPcm === 'stereo-lr-v1' ? (asset.leftSamples?.length ?? frames) : 0);
+const hash = typeof __XenCompactPcmV1 !== 'undefined'
+  ? __XenCompactPcmV1.sparseMonoHash(asset)
+  : sparsePcmHash(asset.monoSamples?.length ? asset.monoSamples : asset.leftSamples);
 return [
 asset.fileName,
 asset.sampleRate,
 asset.channelCount,
 asset.originalDuration.toFixed(6),
-asset.leftSamples?.length ?? 0,
-asset.rightSamples?.length ?? 0,
-asset.monoSamples?.length ?? 0,
-sparsePcmHash(probe),
+leftLen,
+rightLen,
+monoLen,
+hash,
 ].join('|');
 }
 function stripDerivedAudioAsset(asset) {
-return {
+const base = {
 kind: 'audio',
 fileName: asset.fileName,
 projectionReadMode: asset.projectionReadMode,
@@ -43,6 +49,7 @@ waveformPreview: asset.waveformPreview,
 stereoWidthPreview: asset.stereoWidthPreview,
 __waveEditorW01: asset.__waveEditorW01,
 };
+return typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compactForStorage(base) : base;
 }
 function sourceRef(asset) {
 const assetId = ASSET_PREFIX + audioAssetFingerprint(asset);
@@ -56,8 +63,9 @@ base: stripDerivedAudioAsset(asset),
 };
 }
 function hydrateAudioAsset(base, ref) {
+const hydrated = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.hydrateFromStorage(base) : base;
 return {
-...base,
+...hydrated,
 kind: 'audio',
 importStartSec: finite(ref.importStartSec),
 importDurationSec: Math.max(0, finite(ref.importDurationSec)),
@@ -100,6 +108,10 @@ function browserStorage() {
     async has(id) { return typeof indexedDB === 'undefined' ? false : store.has(id); },
     async get(id) { return typeof indexedDB === 'undefined' ? null : store.get(id); },
     async put(row) { if (typeof indexedDB !== 'undefined') await store.put(row); },
+    async putLarge(row) { if (typeof indexedDB !== 'undefined') await (store.putLarge ?? store.put)(row); },
+    async putMany(rows, deletes) { if (typeof indexedDB !== 'undefined') await store.putMany(rows, deletes); },
+    async listPrefix(prefix) { return typeof indexedDB === 'undefined' ? [] : store.listPrefix(prefix); },
+    async listKeysPrefix(prefix) { return typeof indexedDB === 'undefined' ? [] : store.listKeysPrefix(prefix); },
     async delete(id) { if (typeof indexedDB !== 'undefined') await store.delete(id); },
   };
 }
@@ -133,8 +145,28 @@ return null;
 const { ref, base } = sourceRef(asset);
 const exists = args.storage.has ? await args.storage.has(ref.assetId) : !!(await args.storage.get(ref.assetId));
 if (!exists)
-await args.storage.put({ id: ref.assetId, value: base, updatedAt: Date.now() });
+await (args.storage.putLarge ?? args.storage.put)({ id: ref.assetId, value: base, updatedAt: Date.now() });
 return ref;
+};
+const pruneOrphanAssets = async (keepIds) => {
+if (typeof args.storage.listKeysPrefix !== 'function' || (typeof args.storage.putMany !== 'function' && typeof args.storage.delete !== 'function'))
+return;
+try {
+const live = new Set(keepIds);
+if (typeof args.storage.listPrefix === 'function') {
+const workspaces = await args.storage.listPrefix('workspace:');
+for (const row of workspaces) {
+const v = row?.value;
+if (v?.mainSource?.assetId) live.add(v.mainSource.assetId);
+if (v?.donorSource?.assetId) live.add(v.donorSource.assetId);
+}
+}
+const assetKeys = await args.storage.listKeysPrefix(ASSET_PREFIX);
+const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+if (!orphans.length) return;
+if (typeof args.storage.putMany === 'function') await args.storage.putMany([], orphans);
+else for (const id of orphans) await args.storage.delete(id);
+} catch (_) { /* best-effort orphan GC must never break an already committed save */ }
 };
 const saveNow = () => {
 clearTimers();
@@ -178,7 +210,7 @@ continuityOverlayVisible: !!v2.continuityOverlayVisible,
 bindingOverlayVisible: !!v2.bindingOverlayVisible,
 } : null,
 };
-const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await args.storage.put({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await args.storage.put({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});lastSavedAt=workspace.savedAt;lastError=null;return true;};
+const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await args.storage.put({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await args.storage.put({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
 writeChain=writeChain.catch(()=>{}).then(write);
 return writeChain.catch(error=>{lastError=error instanceof Error?error.message:String(error);return false;});
 }

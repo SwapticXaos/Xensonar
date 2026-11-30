@@ -133,6 +133,17 @@ function __xenM9ArchiveFactory(storage,metaStore,{idleDelay=950,batchSize=20,bat
      t.objectStore('control').delete('building');
     };
    });
+   const oldSlot=slot==='A'?'B':'A';
+   const [oldRec,oldCat]=slots[oldSlot];
+   try{
+    await tx(db,['control',oldRec,oldCat],'readwrite',t=>{
+     const lock=t.objectStore('control').get('lease');
+     lock.onsuccess=()=>{
+      if(lock.result?.owner!==instance){t.abort();return}
+      t.objectStore(oldRec).clear();t.objectStore(oldCat).clear();
+     };
+    });
+   }catch{}
    lastComplete=marker;return marker;
   }catch(e){lastError=String(e?.message||e);return null}
   finally{if(owns&&db)await release(db)}

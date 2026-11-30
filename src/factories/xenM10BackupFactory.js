@@ -60,7 +60,7 @@ function __xenM10BackupFactory(storage,metaStore){
    const request=indexedDB.open('xensonar-meta-archive-m9',1);
    request.onerror=()=>reject(request.error??new Error('Archive unavailable'));
    request.onblocked=()=>reject(new Error('Archive blocked'));
-   request.onsuccess=()=>resolve(request.result);
+   request.onsuccess=()=>{const d=request.result;d.onversionchange=()=>{try{d.close()}catch{}};resolve(d)};
   });
   try{
    const marker=await new Promise((resolve,reject)=>{
