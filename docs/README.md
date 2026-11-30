@@ -34,6 +34,8 @@ Zuerst lesen (in dieser Reihenfolge): `../CLAUDE.md` (Arbeitsregeln) → `PRODUC
 | Wie ist das CSS geschichtet? | `CSS_LAYERS_2026-11-09.md` |
 | Wie wird gebaut (verdichtet, mit/ohne Diagnose)? | `PATCH_MIN-01.md`, `PATCH_DIAG-01.md`, `../tools/build.py` |
 | Wie viel Ballast steckt im Code, wo geht die Rechenzeit hin, was bringt Verschlanken? | `SLIM_BEFUND_2026-11-14.md`, Werkzeuge in `../tools/slim/` |
+| Wie reif ist welche Engine, welche sind die schwächsten, was ist der Plan (inkl. Abgleich mit Gemini-Befund)? | `ENGINE_REIFE_2026-11-30.md` |
+| Root Follow Loop spielte lokal (`file://`) über Haupt-Thread-Grains statt residentem Worklet (seit GRAN-01) | `PATCH_RFL-FRAG-FILE-01.md` |
 | Was ist als Nächstes denkbar? | `NEXT_STEPS.md`, `AUDIT_2026-11-13.md` (Abschnitt „Empfohlene Reihenfolge“) |
 
 Datierte Dokumente sind Momentaufnahmen: Zahlen darin gelten für den genannten Tag (siehe die Nachträge in `ARCHITECTURE.md` und `HOT_COLD_CONTRACT.md`).
