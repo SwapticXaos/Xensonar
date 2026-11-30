@@ -6,8 +6,8 @@ assert.match(html,/await __xenCreateMasterPCMRecorder\(R,I\.stream,I\.__xenPcmTa
 assert.match(html,/n\.__xenPcmCapture\?n\.toWavBlob\(\)/);
 assert.match(html,/n\.__xenPcmCapture\?await n\.toAudioBuffer\(t/);
 assert.match(html,/new MediaRecorder\(I\.stream/);
-assert.match(html,/Browser-Codec \(möglicherweise verlustbehaftet\)/);
-assert.match(html,/PCM Float32 \(ohne Codec-Kompression\)/);
+assert.match(html,/Browser-Codec \(möglicherweise verlustbehaftet\)|Browser codec \(lossy fallback\)/);
+assert.match(html,/PCM Float32 \(ohne Codec-Kompression\)|PCM Float32 \(lossless\)/);
 assert.match(html,/u\.jsx\("audio",\{ref:y,src:g,controls:!0/);
 process.argv.length=2;
 require('./merge_pcm2_continuity.cjs');
