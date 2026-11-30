@@ -1,7 +1,4 @@
 (()=>{"use strict";
-function __mlHasTrackPan(composer) {
-  return composer?.tracks?.some(track => track.enabled !== false && __mlPan(track.pan) !== 0 && composer.notes?.some(note => note.trackId === track.id)) ?? false;
-}
 function __mlSetLiveTrackPan(trackId, value) {
   const playing = b9e(), node = playing?.trackPanners?.get(trackId);
   if (!node) return false;
@@ -351,11 +348,49 @@ function __mlContainsNodalTracks(composer) {
     return !!track && (yW(track, note)?.startsWith('nodal:')||isSavedEntrophonSound(yW(track,note))||__mlCustomId(yW(track,note)));
   });
 }
+/* RFL-ML-DIRECT-01: a Melodic Loop reaches the Root Follow Loop as its note pattern and is SYNTHESIZED there at the followed root
+   (built-in synths and Nodal instruments). Only raw audio inside the loop (sample blocks, imported material) is played as audio,
+   granular or elastic: the loop is then a hybrid. Rendering the whole loop to audio (which the Root Follow Loop then granulates)
+   is left only for sounds the direct path cannot synthesize yet: saved Entrophon sounds and custom instruments.
+   Track pan is no reason any more: the direct path pans every note (track pan / note pan override). */
+function __mlRflUnsupportedPresets(composer) {
+  if (!composer?.tracks || !composer?.notes) return [];
+  const enabled = new Map(composer.tracks.filter(track => track.enabled !== false).map(track => [track.id, track]));
+  const out = new Set();
+  for (const note of composer.notes) {
+    const track = enabled.get(note.trackId); if (!track) continue;
+    const preset = yW(track, note);
+    if (!__XenRflNodalDirect.supportsPreset(preset)) out.add(preset);
+  }
+  return [...out];
+}
+function __mlRflNodalBank(composer) {
+  const bank = {};
+  for (const track of composer?.tracks ?? []) for (const note of composer?.notes ?? []) {
+    if (note.trackId !== track.id || track.enabled === false) continue;
+    const preset = yW(track, note);
+    if (typeof preset !== 'string' || !preset.startsWith('nodal:') || bank[preset]) continue;
+    const instrument = nodalFindInstrument(preset, composer);
+    if (!instrument) throw new Error('Nodal instrument missing: ' + preset);
+    bank[preset] = __XenNodalModel.normalize(instrument);
+  }
+  return bank;
+}
 function __mlNodalRflConfig(composer) {
-  return (__mlContainsNodalTracks(composer) || __mlHasTrackPan(composer)) ? {
+  if (__mlRflUnsupportedPresets(composer).length) return {
     sourceKind: 'material', renderMode: 'flowing', anchorGridStep: null,
     synthPattern: null, synthPatch: null, formantWindowPlan: null
-  } : L9e({loopComposer: composer});
+  };
+  const config = L9e({loopComposer: composer}), bank = __mlRflNodalBank(composer);
+  if (Object.keys(bank).length) config.synthPattern = {...config.synthPattern, nodalInstruments: bank};
+  return config;
+}
+function __mlRflRouteLabel(composer) {
+  const unsupported = __mlRflUnsupportedPresets(composer);
+  if (unsupported.length) return 'rendered audio assigned to Root Follow (Entrophon / custom sounds are not synthesized there yet)';
+  const hasAudio = composer?.notes?.some(note => { const track = composer.tracks?.find(t => t.id === note.trackId); const p = track ? yW(track, note) : null;
+    return typeof p === 'string' && p.startsWith('sample:') || note.noteClass === 'material-base' || note.noteClass === 'material-fragment'; });
+  return hasAudio ? 'marked as Root Follow Loop (synthesized, audio blocks granular: hybrid)' : 'marked as Root Follow Loop (synthesized, no granulation)';
 }
 function NodalInstrumentEditButton({composer}) {
   const note = composer.notes.find(n => n.id === composer.selectedNoteId), track = composer.tracks.find(t => t.id === (note?.trackId ?? composer.selectedTrackId));
@@ -943,7 +978,7 @@ async function B9e(e){ULe("legacy");const t=await VR(e),n=I9e({material:{name:e.
 // before its Root Follow membership (a localStorage reference) can be published.
 a=await __registerDurableMaterial(r);
 }catch(error){e.setStatus("Melodic Loop snapshot NOT saved ["+(error?.stage??"export")+"/"+(error?.name??"Error")+"]: "+String(error?.message??error)+" · Root Follow assignment cancelled.");throw error;}
-e.materialExport.rootFollowPreferred&&ri("rootFollowBankMembership",{entryId:a.id,enabled:!0,config:__mlNodalRflConfig(e.loopComposer)}),e.setStatus(e.materialExport.rootFollowPreferred?`Melodic Loop sent to Xensonar via ${e.selectedAdapterName} · ${__mlContainsNodalTracks(e.loopComposer)?"rendered audio assigned to Root Follow (no direct Nodal RFL synth yet)":"marked as Root Follow Loop"}.`:`Melodic Loop sent to Xensonar via ${e.selectedAdapterName}.`);/* ROOM4-03: the same durable material, laid on a new Multitrack track at the render tempo. */if(e.materialExport.toMultitrack){const bpm=Number(e.materialExport.bpm)||null;await globalThis.__XenMultitrackInbox.add({materialId:a.id,name:a.name||e.materialExport.name,origin:"melodic-loop",sourceBpm:bpm,tempoSource:bpm?"known":"none",tempoConfidence:1,offsetSec:0});e.setStatus("Melodic Loop sent to Multitrack · new track"+(bpm?" · "+bpm+" BPM":"")+" · open Room IV.")}}
+e.materialExport.rootFollowPreferred&&ri("rootFollowBankMembership",{entryId:a.id,enabled:!0,config:__mlNodalRflConfig(e.loopComposer)}),e.setStatus(e.materialExport.rootFollowPreferred?`Melodic Loop sent to Xensonar via ${e.selectedAdapterName} · ${__mlRflRouteLabel(e.loopComposer)}.`:`Melodic Loop sent to Xensonar via ${e.selectedAdapterName}.`);/* ROOM4-03: the same durable material, laid on a new Multitrack track at the render tempo. */if(e.materialExport.toMultitrack){const bpm=Number(e.materialExport.bpm)||null;await globalThis.__XenMultitrackInbox.add({materialId:a.id,name:a.name||e.materialExport.name,origin:"melodic-loop",sourceBpm:bpm,tempoSource:bpm?"known":"none",tempoConfidence:1,offsetSec:0});e.setStatus("Melodic Loop sent to Multitrack · new track"+(bpm?" · "+bpm+" BPM":"")+" · open Room IV.")}}
 async function D9e(e){
  const transfer=__f334CreateTransfer(e.loopComposer,e.materialExport);
  QLe(transfer);e.onRequestModeChange?.('experimental');

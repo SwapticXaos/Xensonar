@@ -304,6 +304,7 @@
         "src/audio/03_pcm_master_recorder.js",
         "src/audio/03b_live_loop_recorder_bridge.js",
         "src/audio/03_rfl_transport_legacy.js",
+        "src/audio/rfl/03_nodal_direct.js",
         "src/audio/03_acoustic_sync.js",
         "src/audio/03_flac_encoder.js",
         "src/audio/03c_flac_stream_spool.js",

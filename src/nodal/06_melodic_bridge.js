@@ -70,8 +70,8 @@ function nodalHasMelodicNotes(request) {
 
 /* xen-lazy:canonical */
 
-/* No direct Nodal event player exists in Root Follow yet. A composed WAV must
-   be registered as material audio, never interpreted as an unsupported legacy synth pattern. */
+/* RFL-ML-DIRECT-01: Root Follow now plays Nodal notes directly (src/audio/rfl/03_nodal_direct.js). A composed WAV is used only
+   for loops with sounds the direct path cannot synthesize (saved Entrophon, custom instruments). */
 
 /* xen-lazy:canonical */
 
