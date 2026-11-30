@@ -87,13 +87,38 @@ test('reorderZone: horizontal 30%/40%/30% bands, outer edges, noop detection and
  assert.equal(pastRight.leftNeighborIndex,3);
  assert.equal(pastRight.rightNeighborIndex,null);
 
- // Dragging part 0 onto left 30% of part 1 => insert-before 1 is a no-op
- const noopAdj=E.reorderZone({items,pointerX:210,draggedIndex:0});
- assert.equal(noopAdj.operation,'insert-before');
- assert.equal(noopAdj.noop,true);
- assert.deepEqual(noopAdj.order,[0,1,2,3]);
+ // Dragging part 0 onto left edge of adjacent part 1 => promoted smoothly to swap (no dead zone!)
+ const adjRight=E.reorderZone({items,pointerX:210,draggedIndex:0});
+ assert.equal(adjRight.operation,'swap');
+ assert.equal(adjRight.targetIndex,1);
+ assert.equal(adjRight.noop,false);
+ assert.deepEqual(adjRight.order,[1,0,2,3]);
 
- // Dragging part 1 onto itself => noop
+ // Dragging part 1 onto right edge of adjacent part 0 => promoted smoothly to swap (no dead zone!)
+ const adjLeft=E.reorderZone({items,pointerX:190,draggedIndex:1});
+ assert.equal(adjLeft.operation,'swap');
+ assert.equal(adjLeft.targetIndex,0);
+ assert.equal(adjLeft.noop,false);
+ assert.deepEqual(adjLeft.order,[1,0,2,3]);
+
+ // Wide block (400 px): insert edge band is capped at maxEdgePx (36 px), so 60 px in is cleanly swap
+ const wideItems=[
+  {index:0,left:0,right:100},
+  {index:1,left:100,right:200},
+  {index:2,left:200,right:600}
+ ];
+ const wideEdge=E.reorderZone({items:wideItems,pointerX:220,draggedIndex:0});
+ assert.equal(wideEdge.operation,'insert-before','20 px into 400 px block is inside 36 px insert band');
+ const wideMiddle=E.reorderZone({items:wideItems,pointerX:260,draggedIndex:0});
+ assert.equal(wideMiddle.operation,'swap','60 px into 400 px block is swap (not stuck in 30% = 120 px edge)');
+
+ // 2-part song: dragging part 0 anywhere onto part 1 always swaps cleanly
+ const twoItems=[{index:0,left:0,right:200},{index:1,left:200,right:400}];
+ assert.deepEqual(E.reorderZone({items:twoItems,pointerX:205,draggedIndex:0}).order,[1,0]);
+ assert.deepEqual(E.reorderZone({items:twoItems,pointerX:300,draggedIndex:0}).order,[1,0]);
+ assert.deepEqual(E.reorderZone({items:twoItems,pointerX:395,draggedIndex:0}).order,[1,0]);
+
+ // Dragging part 1 onto itself => noop (safe cancel spot)
  const noopSelf=E.reorderZone({items,pointerX:275,draggedIndex:1});
  assert.equal(noopSelf.noop,true);
 });
@@ -192,9 +217,14 @@ test('rearrangeAudio: preserves stereo frame count, moves content accurately, sk
  }
 });
 
-test('UI & CSS wiring: SongPartsStrip exposes horizontal drag handlers, visual drop markers, HUD, Undo & styles',()=>{
+test('UI & CSS wiring: SongPartsStrip exposes hardened horizontal drag handlers, visual drop markers, HUD, Undo & styles',()=>{
  assert.match(LAB_SRC,/const startPartDrag=\(p,event\)=>\{/);
- assert.match(LAB_SRC,/E\.reorderZone\(\{items,pointerX:ev\.clientX,draggedIndex:p\.index,insertBandRatio:\.30\}\)/);
+ assert.match(LAB_SRC,/E\.reorderZone\(\{items,pointerX:ev\.clientX,draggedIndex:dragIdx,insertBandRatio:\.30,maxEdgePx:36\}\)/);
+ assert.match(LAB_SRC,/draggable:false/);
+ assert.match(LAB_SRC,/onDragStart:event=>event\.preventDefault\(\)/);
+ assert.match(LAB_SRC,/window\.addEventListener\('pointermove',onMove,true\)/);
+ assert.match(LAB_SRC,/function __xenSongPartsLoadRevSnap\(/);
+ assert.match(LAB_SRC,/const samePcm=nextDoc===doc\|\|nextDoc\.revision===doc\.revision;/);
  assert.match(LAB_SRC,/data-xwe-song-drag-hud/);
  assert.match(LAB_SRC,/data-xwe-song-insert-marker/);
  assert.match(LAB_SRC,/data-xwe-song-swap-badge/);
@@ -203,7 +233,9 @@ test('UI & CSS wiring: SongPartsStrip exposes horizontal drag handlers, visual d
  assert.match(LAB_SRC,/const __songPartsUndo=/);
  assert.match(LAB_SRC,/onReorderParts:__songPartsReorder,onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo/);
  for(const cls of [
+  'body.xwe-song-part-dragging',
   '.xwe-song-strip.is-part-dragging',
+  '.xwe-song-strip.is-part-dragging .xwe-song-handle',
   '.xwe-song-part.is-draggable',
   '.xwe-song-part.is-drag-source',
   '.xwe-song-part.is-swap-target',
