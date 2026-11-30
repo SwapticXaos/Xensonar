@@ -889,7 +889,7 @@ const __XenOneShotAudio=(()=>{
      const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
      if(!Offline)throw Error('Independent offline decoder unavailable.');
      const decoder=new Offline(2,128,44100);
-     return await decoder.decodeAudioData((await blob.arrayBuffer()).slice(0));
+     return await decoder.decodeAudioData(await blob.arrayBuffer());
    })().then(buffer=>{
      entry.status='ready';entry.value=buffer;
      if(epoch===sourceEpoch&&decodedSources.get(key)===entry)

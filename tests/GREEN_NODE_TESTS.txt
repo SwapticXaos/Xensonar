@@ -161,3 +161,5 @@ variante_port.test.cjs
 wave_fx_palette.test.cjs
 rfl_resident_dead_channel.cjs
 lane_shift_fastpath.cjs
+storage_memory_optimization.test.cjs
+package_station_selective_and_modes.test.cjs

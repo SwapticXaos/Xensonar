@@ -502,11 +502,13 @@ function __createXenPackageStation4(env=globalThis) {
   const addIdb=(dbName,key,row)=>{let m=idbByDbKey.get(dbName);if(!m){m=new Map();idbByDbKey.set(dbName,m)}const list=m.get(key)??[];list.push(row);m.set(key,list)};
   const lookupIdb=(dbName,key)=>idbByDbKey.get(dbName)?.get(key)??[];
   const include=row=>{if(row.included)return;row.included=true;queue.push(row)};
-  for(const entry of entries){const db=await open(entry.name);try{for(const store of db.objectStoreNames){
+  const openDbs=new Map(),locals=[],chosenRuntime={};
+  try{
+  for(const entry of entries){const db=await open(entry.name);let kept=false;try{for(const store of db.objectStoreNames){
    const keys=await tx(db,store,'readonly',(s,set)=>{const found=[],q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set(found);return}found.push(c.primaryKey);c.continue()}});
-   for(const key of keys){const category=__XenPackageSelection41.recordCategory(entry.name,store,key),row={db:entry.name,store,key,category,included:false};rows.push(row);if(typeof key==='string')addIdb(entry.name,key,row);if(scope.selected[category])include(row)}
-  }}finally{db.close()}}
-  const localRowsByStorage={local:initialLocal,session:initialSession},locals=[];
+   for(const key of keys){kept=true;const category=__XenPackageSelection41.recordCategory(entry.name,store,key),row={db:entry.name,store,key,category,included:false};rows.push(row);if(typeof key==='string')addIdb(entry.name,key,row);if(scope.selected[category])include(row)}
+  }if(kept)openDbs.set(entry.name,db);else db.close();}catch(err){try{db.close()}catch{}throw err}}
+  const localRowsByStorage={local:initialLocal,session:initialSession};
   // Strictly scoped local library indices: NEVER scrape arbitrary nested `.id` values
   // from sessions, workspaces or settings, which caused generic preset/machine IDs
   // (e.g. 'emilia-nodal-carrier', 'neutral-body', 'current') to pull in the whole browser.
@@ -623,9 +625,7 @@ function __createXenPackageStation4(env=globalThis) {
    }
    visit(value);
   }
-  const chosenRuntime={};if(scope.selected.currentEditor&&runtime?.melodic)chosenRuntime.melodic=runtime.melodic;if(scope.selected.currentMain&&runtime?.main)chosenRuntime.main=runtime.main;references(chosenRuntime,null);
-  const openDbs=new Map();
-  try{
+  if(scope.selected.currentEditor&&runtime?.melodic)chosenRuntime.melodic=runtime.melodic;if(scope.selected.currentMain&&runtime?.main)chosenRuntime.main=runtime.main;references(chosenRuntime,null);
    for(let index=0;index<queue.length;index++){
     checkAbort();const row=queue[index];if(row.storage){try{references(JSON.parse(row.text),null)}catch(e){if(e?.message?.startsWith('Paketstation:'))throw e}}
     else {if(['sampleMirror','sessionMirror'].includes(row.category))continue;let db=openDbs.get(row.db);if(!db){db=await open(row.db);openDbs.set(row.db,db)}let value=await tx(db,row.store,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');references(value,row.db);value=null}
