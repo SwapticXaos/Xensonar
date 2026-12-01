@@ -48,10 +48,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.evaluate(()=>__E.runEdit('redo'));assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),1,'redo brings it back');
  await ready();
  await p.evaluate(()=>{window.__orig=__E.doc.channels.map(c=>c.slice())});
+ /* the paint window (around the brush, independent of the purple mask) */
+ const W0=await p.evaluate(()=>({a:__E.paint.session.a,b:__E.paint.session.b}));
  await p.locator('[data-xwe-paint-apply]').click();
  await p.waitForFunction(rev=>__E.doc.revision===rev+1,P0.rev,{timeout:20000});
- const res=await p.evaluate(({a,b})=>{const d=__E.doc;let outside=0,inside=0;for(let c=0;c<d.channels.length;c++){const x=d.channels[c],o=__orig[c];for(let i=0;i<x.length;i++){if(i>=a&&i<b){if(x[i]!==o[i])inside++}else if(x[i]!==o[i])outside++}}return {outside,inside,len:d.frames,session:__E.paint.session}},P0);
- assert.equal(res.outside,0,'outside the session range the audio is bit-identical');assert.ok(res.inside>1000,'the session range changed');assert.equal(res.len,P0.frames);assert.equal(res.session,null,'session closed after Apply');
+ const res=await p.evaluate(({a,b})=>{const d=__E.doc;let outside=0,inside=0;for(let c=0;c<d.channels.length;c++){const x=d.channels[c],o=__orig[c];for(let i=0;i<x.length;i++){if(i>=a&&i<b){if(x[i]!==o[i])inside++}else if(x[i]!==o[i])outside++}}return {outside,inside,len:d.frames,session:__E.paint.session,sel:{...d.selection}}},W0);
+ assert.equal(res.outside,0,'outside the paint window the audio is bit-identical');assert.deepEqual(res.sel,{start:P0.a,end:P0.b},'Apply leaves the purple mask as it was');assert.ok(res.inside>1000,'the session range changed');assert.equal(res.len,P0.frames);assert.equal(res.session,null,'session closed after Apply');
  const after=await p.evaluate(({a,b})=>__band(__E.doc.channels,a,b,300,1200),P0);
  const dropDb=10*Math.log10(after.band/before.band);console.log('300–1200 Hz after the eraser stroke: '+dropDb.toFixed(1)+' dB');
  assert.ok(dropDb<-6,'the painted band lost energy');
@@ -92,10 +94,10 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.ok(ex.up>3&&ex.down>3,'expand pushes rows up AND down ('+JSON.stringify(ex)+')');
  await ready();
  // --- engine switch: the same strokes re-rendered with Painterly, a different (but finite) result
- const pw=await p.evaluate(()=>Array.from(__E.paint.session.preview[0].subarray(0,48000)));
+ const pw=await p.evaluate(()=>Array.from(__E.paint.session.preview[0]));
  await p.locator('[data-xwe-paint-engine="painterly"]').click();
  await p.waitForFunction(()=>__E.paint.session?.renderedVersion===__E.paint.session?.version&&!__E.paint.pending&&!__E.paint.renderTimer,null,{timeout:60000});
- const pt=await p.evaluate(()=>{const y=__E.paint.session.preview[0];let fin=true;for(const v of y)if(!Number.isFinite(v)){fin=false;break}return {fin,head:Array.from(y.subarray(0,48000)),engine:__E.paint.engine}});
+ const pt=await p.evaluate(()=>{const y=__E.paint.session.preview[0];let fin=true;for(const v of y)if(!Number.isFinite(v)){fin=false;break}return {fin,head:Array.from(y),engine:__E.paint.engine}});
  let diff=0;for(let i=0;i<pw.length;i++)diff=Math.max(diff,Math.abs(pw[i]-pt.head[i]));
  assert.ok(pt.fin&&pt.engine==='painterly'&&diff>1e-4,'Painterly re-renders the same strokes differently (max diff '+diff.toExponential(2)+')');
  await p.locator('[data-xwe-paint-engine="phase-warp"]').click();

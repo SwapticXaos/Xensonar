@@ -109,6 +109,23 @@ test('Painterly engine: untouched = exact; one-octave push lands on 880 Hz (± 3
  assert.ok(db(tone(y,440,...m).mag/.5)<-20);
 });
 
+test('downward shifts into the bass keep the level (400 → 200 Hz, 400 → 174 Hz ± 1.5 dB; 200 → 100 Hz ± 2.5 dB)',()=>{
+ const span=Math.log(P.maxHz(SR)/P.MIN_HZ);
+ for(const [f0,oct,tol] of [[400,-1,1.5],[400,-1.2,1.5],[200,-1,2.5]]){const n=SR*2,x=sine(n,f0,.3),an=session([x],0,n),f=P.createFields(an);fill(f.dy[0],an,()=>oct*Math.LN2/span);
+  const y=P.render(an,f).channels[0],ft=f0*Math.pow(2,oct),lv=db(tone(y,ft,SR/2,SR*3/2).mag/.3);assert.ok(Math.abs(lv)<tol,f0+' → '+ft.toFixed(0)+' Hz at '+lv.toFixed(2)+' dB')}
+});
+
+test('opposing spread with a brush (Expand): highs up, mids down, the centre stays — energy arrives (bands within 4 dB of the old partials)',()=>{
+ const n=SR*3,x=add(sine(n,400,.22),sine(n,1100,.22),sine(n,3000,.22)),an=session([x],0,n),f=P.createFields(an),R=P.ROWS,u0=P.hzToU(1095,SR);
+ fill(f.dy[0],an,(m,r)=>{const u=r/(R-1),d=Math.abs(u-u0)/.38;if(d>=1)return 0;let w=d<=.6?1:(1-d)/.4;w=w*w*(3-2*w);return .7*(u-u0)*w});
+ const y=P.render(an,f).channels[0];
+ const band=(z,lo,hi)=>{const a=P.analyze({start:0,channels:[z]},SR,SR,2*SR),bin=SR/P.N;let e=0;for(let m=a.lay.inFirst;m<=a.lay.inLast;m++)for(let k=Math.ceil(lo/bin);k<=Math.floor(hi/bin);k++){const r=a.spec[0].re[m*P.K+k],i=a.spec[0].im[m*P.K+k];e+=r*r+i*i}return e};
+ const d=(a,b)=>10*Math.log10(a/b),low=d(band(y,60,360),band(x,370,430)),high=d(band(y,3300,16000),band(x,2800,3200)),centre=d(band(y,1000,1250),band(x,1000,1250));
+ console.log(`# opposing spread: low ${low.toFixed(1)} dB · high ${high.toFixed(1)} dB · centre ${centre.toFixed(1)} dB`);
+ assert.ok(low>-4&&high>-4&&Math.abs(centre)<1.5,'low '+low.toFixed(1)+', high '+high.toFixed(1)+', centre '+centre.toFixed(1));
+ assert.ok(d(band(y,370,430),band(x,370,430))<-20&&d(band(y,2800,3200),band(x,2800,3200))<-20,'the old 400 / 3000 Hz partials are gone');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

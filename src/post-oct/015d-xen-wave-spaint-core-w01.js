@@ -14,7 +14,7 @@
      ein: an den Rändern ist das Ergebnis bitgenau das Original (klickfrei, kein Überblenden nötig). */
 (function(root){'use strict';
 function makeSpectralPaintCore(){
- const N=2048,LOG2N=11,HOP=512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI;
+ const N=2048,LOG2N=11,HOP=512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
  const rev=new Uint16Array(N),cosT=new Float64Array(N/2),sinT=new Float64Array(N/2),win=new Float64Array(N);
  for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r;win[i]=.5-.5*Math.cos(TAU*i/N)}
@@ -73,7 +73,7 @@ function makeSpectralPaintCore(){
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
-  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),
+  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),
    argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
@@ -105,14 +105,14 @@ function makeSpectralPaintCore(){
      if(Math.abs(de)<1e-6&&Math.abs(dt)<1e-3){S.yr[k]=s.re[m*K+k]*ge;S.yi[k]=s.im[m*K+k]*ge;continue}
      // backward warp: target (m, k) reads source frame m − dt and source frequency k·e^(−de·span)
      const ks=k*Math.exp(-de*ax.span),sf=clamp(Math.round(m-dt),0,M-1);
-     S.warped[k]=1;S.sf[k]=sf;phases(S,s,m);frameEdited=true;
+     S.warped[k]=1;S.sf[k]=sf;S.ks[k]=ks;phases(S,s,m);frameEdited=true;
      if(ks<1||ks>=K-2){S.mag[k]=0;S.om[k]=TAU*k/N;S.src[k]=-1;continue}
      const j0=ks|0,fr=ks-j0;
      S.mag[k]=(magAt(sf,j0)*(1-fr)+magAt(sf,j0+1)*fr)*ge;
      const j=Math.round(ks);
      let omega=TAU*j/N;
      if(sf>0)omega+=wrap(argAt(sf,j)-argAt(sf-1,j)-HOP*TAU*j/N)/HOP;
-     S.om[k]=omega*(k/ks);S.src[k]=j;
+     S.om[k]=omega*(k/ks);S.os[k]=omega;S.src[k]=j;
     }
     // peak-locked phase for the warped runs
     let k=0;
@@ -120,7 +120,19 @@ function makeSpectralPaintCore(){
      if(!S.warped[k]){k++;continue}
      let e=k;while(e+1<K&&S.warped[e+1])e++;
      const peaks=[];
-     for(let q=k;q<=e;q++){const l=q>k?S.mag[q-1]:-1,r=q<e?S.mag[q+1]:-1;if(S.mag[q]>0&&S.mag[q]>=l&&S.mag[q]>r)peaks.push(q)}
+     /* a peak counts only if its SOURCE bin is a real partial: a local maximum over ±2 bins and at most 20 dB below the strongest bin within
+        ±6 — when a spread stretches the spectrum, the window's side lobes would otherwise become peaks of their own (ghost partials) */
+     /* the source partial is searched over the whole source span this target bin covers (a downward shift squeezes several source
+        bins into one target bin); the peak then sits on it exactly: region, phase relations and frequency all come from that bin */
+     const realPeak=q=>{let j=S.src[q];if(j<0)return true;const f=S.sf[q];
+      const h=Math.max(1,Math.ceil(Math.abs((q+1<=e?S.ks[q+1]:S.ks[q]+1)-(q-1>=k?S.ks[q-1]:S.ks[q]-1))/2));
+      for(let d=-h;d<=h;d++){const jj=S.src[q]+d;if(jj>=1&&jj<K-1&&magAt(f,jj)>magAt(f,j))j=jj}
+      const v=magAt(f,j);let top=v;
+      for(let d=-6;d<=6;d++){const jj=j+d;if(jj<1||jj>=K-1||!d)continue;const w=magAt(f,jj);if(Math.abs(d)<=2&&w>v)return false;if(w>top)top=w}
+      if(v<top*.1)return false;
+      if(j!==S.src[q]){S.src[q]=j;let om=TAU*j/N;if(f>0)om+=wrap(argAt(f,j)-argAt(f-1,j)-HOP*TAU*j/N)/HOP;S.os[q]=om;S.om[q]=om*(q/Math.max(1e-9,S.ks[q]))}
+      return true};
+     for(let q=k;q<=e;q++){const l=q>k?S.mag[q-1]:-1,r=q<e?S.mag[q+1]:-1;if(S.mag[q]>0&&S.mag[q]>=l&&S.mag[q]>r&&realPeak(q))peaks.push(q)}
      const prevPhase=q=>S.was[q]?S.ph[q]:(m>0?S.argPrev[q]:0);
      /* the output phase runs on with the SOURCE frequency (× frequency ratio), wherever the source frame is read: a phase-vocoder time warp */
      const advance=q=>m>0?wrap(prevPhase(q)+HOP*S.om[q]):(S.src[q]>=0?argAt(S.sf[q],S.src[q]):0);/* kept within ±π: cos/sin of ever-growing phases get slow */
@@ -128,17 +140,33 @@ function makeSpectralPaintCore(){
      else{
       // region of a peak ends at the smallest magnitude before the next peak
       const bound=[];for(let i=0;i+1<peaks.length;i++){let lo=peaks[i];for(let t=peaks[i];t<=peaks[i+1];t++)if(S.mag[t]<S.mag[lo])lo=t;bound.push(lo)}
-      for(const p of peaks)S.ph[p]=advance(p);
+      /* the frequency a partial runs at in the target: its measured source frequency carried FORWARD through the displacement field
+         (u_t = u_s + dy(u_t), fixed-point). With a non-uniform field (Expand / Pinch / Shear) the ratio at the peak BIN is not the
+         ratio at the partial: a partial at the fixed point of a spread would drift by a few Hz against its untouched neighbours. */
+      for(const p of peaks){
+       const bs=S.os[p]*N/TAU;
+       if(S.src[p]>=0&&bs>0&&bs*ax.binHz>MIN_HZ){
+        const us=Math.log(bs*ax.binHz/MIN_HZ)/ax.span;let ut=us+S.de[p];
+        for(let it=0;it<24;it++){const kb=clamp(Math.exp(ut*ax.span)*MIN_HZ/ax.binHz,0,K-1.001),k0=kb|0,f=kb-k0,nu=us+S.de[k0]*(1-f)+S.de[k0+1]*f;if(Math.abs(nu-ut)<1e-7){ut=nu;break}ut=nu}
+        S.om[p]=TAU*Math.exp(ut*ax.span)*MIN_HZ/ax.binHz/N;
+       }
+       S.ph[p]=advance(p);
+      }
       /* Laroche–Dolson region shift: every bin of a peak's region takes magnitude AND phase relation from the source bin at the SAME
          offset from the source peak (in the peak's source frame). The window kernel of a partial keeps its shape (exact partial levels,
          no lobe stretching), and the source's vertical phase relations survive (transients stay sharp). The exact frequency comes from
          the peak's phase advance. */
+      const regions=new Map(),srcRegion=(p,j,f)=>{let r=regions.get(p);if(r)return r;let lo=j,hi=j;while(lo>1&&magAt(f,lo-1)<=magAt(f,lo))lo--;while(hi<K-2&&magAt(f,hi+1)<=magAt(f,hi))hi++;r=[lo,hi];regions.set(p,r);return r};
       let pi=0;
       for(let q=k;q<=e;q++){
        while(pi<bound.length&&q>bound[pi])pi++;
        const p=peaks[pi],jp=S.src[p],fp=S.sf[p];
        if(jp<0){if(q!==p)S.ph[q]=advance(q);continue}
+       /* the shape is copied 1:1 around the peak — exact for shifts, keeps transients (one broad source region) sharp — but only within
+          the peak's SOURCE region (down to the valleys on either side). Where a spread opens a gap wider than that, the bin keeps its own
+          warped magnitude and phase advance instead of copying the NEIGHBOUR partial's lobe into the gap (ghost partials). */
        const js=jp+(q-p);
+       if(Math.abs(q-p)>LOBE){const rg=srcRegion(p,jp,fp);if(js<rg[0]||js>rg[1]){S.ph[q]=advance(q);continue}}
        if(js<1||js>=K-1){S.mag[q]=0;S.ph[q]=S.ph[p];S.src[q]=-1;continue}
        S.mag[q]=magAt(fp,js)*S.ge[q];S.src[q]=js;S.sf[q]=fp;
        if(q!==p)S.ph[q]=S.ph[p]+(argAt(fp,js)-argAt(fp,jp));

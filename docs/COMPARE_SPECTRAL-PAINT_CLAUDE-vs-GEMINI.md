@@ -13,7 +13,7 @@ Gemessen mit **identischen Signalen und Messgrößen** (beide Kerne im selben No
 | Gegenläufig (300 Hz ↓, 1800 Hz ↑ je ½ Oktave): Pegel am Ziel | **−0,22 / −0,12 dB** | −0,74 / −0,94 dB | Claude |
 | Stereo-Phasendifferenz (1 rad) nach Push | 1,00 rad | 1,00 rad | gleich |
 | Harmonischer Klang (10 Teiltöne) um eine Quinte: größter Teiltonfehler | **0,75 dB** | 1,33 dB | Claude (knapp) |
-| Klick-Folge um einen Halbton: Energie abseits der Klicks (Verschmieren) | **−37,8 dB** | **+1,4 dB** | Claude (deutlich) |
+| Klick-Folge um einen Halbton: Energie abseits der Klicks (Verschmieren) | **−37,8 dB** (seit SPECTRAL-PAINT-04: −23,4 dB, Preis für geisterfreies Spreizen) | **+1,4 dB** | Claude (deutlich) |
 | 20 s Stereo, Render mit Verschiebung | **0,95 s** | 1,51 s | Claude |
 | Speicher der Analyse, 20 s Stereo | **37 MB** | 78–95 MB | Claude |
 
