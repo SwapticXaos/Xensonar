@@ -33,6 +33,7 @@ const ICONS={
  freeze:svg('<path d="M10 2v16M3.1 6l13.8 8M3.1 14l13.8-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 3.6 10 5.4l2-1.8M8 16.4l2-1.8 2 1.8" stroke="#bae6fd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'),
  loupe:svg('<path d="M4 9a6 6 0 1 1 9.4 4.9c-1 .7-1.4 1.6-1.4 2.6a2 2 0 0 1-3.8.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M7 9a3 3 0 1 1 4.6 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".7"/><path d="M15.5 3.5l2 -1.5M16.5 7h2.3" stroke="#67e8f9" stroke-width="1.3" stroke-linecap="round"/>',15),
  donor:svg('<circle cx="7" cy="8" r="4.6" stroke="#f9a8d4" stroke-width="1.5"/><path d="M10.5 10.5c2.6-.6 5 .9 5.8 3.4.8 2.4-.6 4.3-3.1 4.3H6.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M9.6 7.8l3.4 2.6-.6-3.6" stroke="#f9a8d4" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>'),
+ gradient:svg('<defs><linearGradient id="xwpGradIc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity=".05"/><stop offset="1" stop-color="currentColor" stop-opacity=".85"/></linearGradient></defs><rect x="2.5" y="2.5" width="15" height="15" rx="2" fill="url(#xwpGradIc)" stroke="currentColor" stroke-width="1.1" opacity=".9"/><path d="M4.5 15.5 15.5 4.5" stroke="#facc15" stroke-width="1.6" stroke-linecap="round"/><circle cx="4.5" cy="15.5" r="1.6" fill="#facc15"/><circle cx="15.5" cy="4.5" r="1.6" fill="#facc15"/>'),
  fx:svg('<path d="M14.8 3.2 8.6 9.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 9c-2.1-.2-3.6 1.3-3.4 3.4-.1 1.1-.8 1.9-2.1 2.2 2.6 1.3 6.2.6 7.1-2.2Z" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M14 11.5l1 2.2 2.3.4-1.7 1.5.5 2.3-2.1-1.2-2 1.2.4-2.3-1.7-1.5 2.3-.4Z" fill="#fb923c"/>'),
  dodge:svg('<circle cx="10" cy="10" r="5.6" stroke="currentColor" stroke-width="1.4"/><path d="M10 4.4a5.6 5.6 0 0 1 0 11.2Z" fill="currentColor"/><path d="M10 1.2v1.6M10 17.2v1.6M1.2 10h1.6M17.2 10h1.6M3.8 3.8l1.1 1.1M15.1 15.1l1.1 1.1M3.8 16.2l1.1-1.1M15.1 4.9l1.1-1.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>'),
  smear:svg('<path d="M2.5 10h9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 6.5 15.8 10 12 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 6.5h4.5M4 13.5h4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/><path d="M17.5 7v6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>'),
@@ -62,6 +63,7 @@ const TOOLS=[
  ['formant','f','Vowel · F — shapes the sound with the formants of a vowel (a e i o u) · Alt: the opposite'],
  ['stamp','t','Stamp · T — places a spectral stamp (Forge library, Atlas 2026, or capture one with R) · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves'],
  ['donor','u','Donor · U — mixes the timbre of a donor (Donor Library incl. Dual Donor hybrids, the last Forge donor, or another place of this song: R) into the existing sound, exactly where you paint · Resonance · Texture · Morph · Replace · Motion · Alt takes it back'],
+ ['gradient','j','Gradient · J — drag from A to B: the effect of the chosen tool (FX, Donor, Boost, Eraser, Dodge …) rises along the drag, in time and / or frequency, in a corridor of ± Size; the curve is the tip profile · Shift: straight in time or in frequency · Alt: the effect falls instead'],
  ['fx','x','FX Brush · X — paints an effect of the offline chain (distortion, flanger, reverb …) exactly where you paint, as strongly as the tip says; adjust the effect afterwards and the painted region follows · Alt takes it back'],
  ['dodge','d','Dodge / Burn · D — brightens the loud parts where you paint · Alt darkens them'],
  ['blur','k','Blur / Sharpen · K — smooths the spectrum where you paint · Alt sharpens'],
@@ -90,7 +92,7 @@ const FX_BRUSHES=[['overdrive','Overdrive'],['hardDistortion','Hard Clip'],['fuz
  ['flanger','Flanger'],['chorus','Chorus'],['phaser','Phaser'],['tremolo','Tremolo'],['delay','Delay'],['reverb','Reverb'],['materialResonator','Material Resonator'],['tuningResonator','Tuning Resonator']];
 const FX_PARAM_EN={'Drive':'Drive','Tone':'Tone','Bias':'Bias','Gate':'Gate','LFO-Frequenz':'Rate','Modulationstiefe':'Depth','Rückkopplung':'Feedback','Basisdelay':'Delay','Delayzeit':'Time','Raumgröße':'Room','Höhendämpfung':'Damping','Fold drive':'Fold','Shape sine ↔ triangle':'Shape','Memory (ring time)':'Ring','Pitch set':'Set','Material':'Material'};
 /* rhythm (time structure) of a brush: the strength is multiplied by a pattern over time — Taktometer steps, an LFO, or the material itself */
-const RHYTHM_TOOLS=new Set(['brush','line','timbre','harmonic','noise','spray','formant','donor','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
+const RHYTHM_TOOLS=new Set(['gradient','brush','line','timbre','harmonic','noise','spray','formant','donor','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
 const STEPS=[['1','1 bar'],['1/2','½'],['1/4','¼'],['1/8','⅛'],['1/16','1/16'],['1/8T','⅛T'],['1/16T','1/16T']];
 const STEP_BEATS={'1':0,'1/2':2,'1/4':1,'1/8':.5,'1/16':.25,'1/8T':1/3,'1/16T':1/6};
 const STAMP_MIN=.2,STAMP_MAX=4,ROT_STEP=Math.PI/32;
@@ -119,7 +121,7 @@ const AIR_TOOLS=new Set(['donor','fx','brush','noise','dodge','blur','smear','th
 class SpectralPaint{
  constructor(editor){
   this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.eraserMode='attenuate';this.brushMode='paint';
-  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='res';this.donorLib=[];this.fxType='overdrive';this.fxParams={};this.pSel=new Set();this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
+  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.gradTool='fx';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='res';this.donorLib=[];this.fxType='overdrive';this.fxParams={};this.pSel=new Set();this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
   this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
   this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this.stroke=null;this.hover=null;this.frame=0;this.tick=0;
@@ -148,7 +150,7 @@ class SpectralPaint{
   if(!TOOLS.some(t=>t[0]===tool))return;
   this.tool=tool;
   if(tool!=='select'&&!this.spectral())this.ed.setViewMode('spectral');
-  if(tool==='stamp'||tool==='timbre')this.loadStamps();if(tool==='fx')this.fillFxSelect();if(tool==='donor')this.loadDonorLib();
+  if(tool==='stamp'||tool==='timbre')this.loadStamps();if(tool==='fx'||tool==='gradient')this.fillFxSelect();if(tool==='donor'||tool==='gradient')this.loadDonorLib();
   this.ed.setStatus(tool==='select'?'Select / Mask: the purple mask and Golden Move work as usual; spectral edits stay until Apply or Clear.':TOOLS.find(t=>t[0]===tool)[2]+'. Paint anywhere; the sound is computed in a window of up to '+MAX_SEC+' s around the brush. Alt + wheel zooms the frequency axis.');
   this.sync();this.requestDraw();
  }
@@ -191,8 +193,11 @@ class SpectralPaint{
   this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
   this.vowelSeg=seg(Object.keys(VOWELS).map(v=>[v,v,'Vowel '+v+': formants '+VOWELS[v].map(f=>f[0]).join(' / ')+' Hz']),'vowel','data-xwe-vowel','Vowel');
   this.stampGroup=this.buildStampGroup();
+  this.gradSelect=$('select',{class:'xwe-paint-select','data-xwe-grad-tool':'true',title:'Which effect the gradient lays down (with that tool\'s current settings)'});
+  for(const [v,l] of [['fx','FX Brush'],['donor','Donor'],['brush','Brush'],['eraser','Eraser'],['dodge','Dodge / Burn'],['blur','Blur / Sharpen'],['smear','Delay Smear'],['phase','Phase'],['width','Width'],['freeze','Freeze'],['threshold','Threshold'],['formant','Vowel']])this.gradSelect.append($('option',{value:v},l));
+  this.gradSelect.addEventListener('change',()=>{this.gradTool=this.gradSelect.value;this.gradSelect.blur();if(this.gradTool==='fx')this.fillFxSelect();if(this.gradTool==='donor')this.loadDonorLib();this.sync()});
   this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.fxGroup=this.buildFxGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
-  ctx.append(this.donorGroup,this.fxGroup,this.partialGroup,this.brushModes,this.eraserModes,this.morphModes,this.phaseModes,this.vowelSeg,this.stampGroup);
+  ctx.append(this.gradSelect,this.donorGroup,this.fxGroup,this.partialGroup,this.brushModes,this.eraserModes,this.morphModes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
    input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness'||key==='flow')this.sync();this.requestDraw()});
@@ -300,6 +305,62 @@ class SpectralPaint{
    s.wetKey[type]=key;return true;
   }).catch(e=>{console.warn('[Spectral Paint] FX brush failed:',e);this.ed.setStatus('FX brush failed: '+(e?.message||e));return false});
   s.wetJobs[type]={key,p};return p;
+ }
+ /* ---------- KEY-GRID-01: Apply Live Room Grid (the Live Room's grid onto one song part, root from the song) ---------- */
+ /** the range to transform: the purple mask (the whole file with a caret), at most ONE song part — the part with the largest overlap */
+ gridRange(){
+  const ed=this.ed,doc=ed.doc,sr=doc.sampleRate,sel=doc.selection;let a=sel.start,b=sel.end,note='';
+  if(b-a<sr*.5){a=0;b=doc.frames}
+  const asset=ed.committedAsset||ed.source?.sourceAsset,ex=asset&&root.__xenSongPartsExport?.(asset,doc.frames/sr),parts=(ex?.parts||[]).map(p=>({s:Math.round(p.s*sr),e:Math.round(p.e*sr),l:p.l||p.n||''}));
+  if(parts.length){const ov=parts.map(p=>({p,o:Math.max(0,Math.min(b,p.e)-Math.max(a,p.s))})).filter(x=>x.o>0);
+   if(ov.length>1){const best=ov.sort((x,y)=>y.o-x.o)[0].p;a=Math.max(a,best.s);b=Math.min(b,best.e);note=`The mask spans ${ov.length} song parts: only part ${best.l||''} (${(a/sr).toFixed(2)}–${(b/sr).toFixed(2)} s) is transformed — one part at a time.`}}
+  const max=Math.round(180*sr);if(b-a>max){b=a+max;note+=(note?' ':'')+'At most 3 minutes at once.'}
+  return {a,b,note};
+ }
+ async applyLiveGrid(out,strength=1){
+  const ed=this.ed,doc=ed.doc,show=t=>{if(out){out.classList.remove('xwe-hidden');out.textContent=t}ed.setStatus(t.split('\n')[0])};
+  if(!doc?.frames)return;
+  if(this.gridJob){this.gridJob.abort();return}
+  if(this.dirty){this.blocked('Apply Live Room Grid');show('Open spectral strokes: Apply Spectral or Clear them first.');return}
+  if(ed.nodes?.length){ed.warnUnappliedFx?.('Apply Live Room Grid');return}
+  const grid=root.__XenLiveGrid?.snapshot?.();
+  if(!grid){show('No Live Room grid yet: open the Live Room once and choose a tuning / mode there.');return}
+  if(!grid.allowed.length){show(`The Live Room grid (${grid.tuningLabel} · ${grid.modeLabel}) has every step muted — nothing to snap to.`);return}
+  const sr=doc.sampleRate,{a,b,note}=this.gridRange();if(b-a<sr){show('Select at least one second (or place the caret for the whole file / the part under it).');return}
+  const abort=new AbortController();this.gridJob=abort;const btn=ed.gridApplyButton,lab=btn?.querySelector('.xwe-chromatic-label'),label=lab?.textContent;if(lab)lab.textContent='Cancel';
+  try{
+   /* 1. the song's root (the deep tonal analysis: root in Hz incl. its cents, also for microtonal material) */
+   show(`${note?note+'\n':''}Analysing the root of ${(a/sr).toFixed(2)}–${(b/sr).toFixed(2)} s …`);
+   const wa=root.__XenLazyLoader.loadChunk('wave-analysis'),bb=Math.min(b,a+Math.round(wa.MAX_SEC*sr)),picked=ed.channel==='all'||doc.channels.length<2?doc.channels:[doc.channels[ed.channel==='R'?1:0]],mono=new Float32Array(bb-a);
+   for(const ch of picked)for(let i=0;i<mono.length;i++)mono[i]+=ch[a+i]/picked.length;
+   const res=await wa.run(mono,sr,{signal:abort.signal,onProgress:f=>show(`${note?note+'\n':''}Analysing the root … ${Math.round(f*100)} %`)});
+   const rt=res?.tonal&&!res.tonal.none?res.tonal.root:null;if(!(rt?.hz>0)){show('No clear root found in this range (no steady pitch lines). Nothing changed.');return}
+   if(ed.doc!==doc)throw new DOMException('The audio changed during the analysis.','AbortError');
+   /* 2. the transform (worker): notes onto the grid, root = the song's */
+   const g={rootHz:rt.hz,period:grid.period,allowed:grid.allowed},head=`Live Room grid ${grid.tuningLabel} · ${grid.modeLabel} (${grid.allowed.length} of ${grid.steps.length} steps open) on root ${rt.name||''} ${rt.hz.toFixed(2)} Hz`;
+   show(`${note?note+'\n':''}${head}\nRetuning … 0 %`);
+   const core=P(),e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N),C=Math.min(2,doc.channels.length),excerpt={start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))};
+   const result=await this.runGridWorker({excerpt,sr,a,b,grid:g,strength,engine:this.engine},abort.signal,f=>show(`${note?note+'\n':''}${head}\nRetuning … ${Math.round(f*100)} %`));
+   if(ed.doc!==doc)throw new DOMException('The audio changed during the transform.','AbortError');
+   /* 3. one undoable edit; the purple mask stays */
+   const channels=doc.channels.map((orig,c)=>{if(c>=C)return orig;const o=orig.slice();o.set(result.channels[c],a);return o});
+   const edited=root.__XenWaveCoreW01.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{...doc.selection}},{label:'Live Room grid'});
+   const st=result.stats;await ed.publish(edited,`Live Room grid applied: ${st.moved} of ${st.notes} notes moved (mean ${st.meanAbs.toFixed(0)} ct)`);
+   show(`${note?note+'\n':''}${head}\n${st.moved} of ${st.notes} notes moved onto the grid (mean ${st.meanAbs.toFixed(0)} ct, strength ${Math.round(strength*100)} %). Undo takes it back.\nThe root is the song's (analysis confidence ${Math.round((rt.confidence||0)*100)} %); the Live Room's own root and its Bass Grid are not used.`);
+  }catch(err){show(err?.name==='AbortError'?'Apply Live Room Grid canceled.':'Apply Live Room Grid failed: '+(err?.message||err))}
+  finally{if(this.gridJob===abort)this.gridJob=null;if(lab)lab.textContent=label}
+ }
+ runGridWorker(msg,signal,onProgress){
+  return new Promise((resolve,reject)=>{
+   const src="'use strict';const P=("+root.__XenSpectralPaintCoreSource+")();self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
+   let url=null,w=null;const done=()=>{try{w?.terminate()}catch{}if(url)(root.__XenWorker?.revokeUrl||URL.revokeObjectURL)(url)};
+   const local=()=>{try{const r=P().retuneRange(msg.excerpt,msg.sr,msg.a,msg.b,msg.grid,{strength:msg.strength,engine:msg.engine,onProgress});resolve(r)}catch(e){reject(e)}};
+   try{url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));root.__XenWorker?.trackUrl?.(url);w=new Worker(url)}catch{return root.setTimeout(local,0)}
+   w.onmessage=e=>{const d=e.data;if(d.progress!=null)onProgress?.(d.progress);else if(d.done){done();resolve(d)}else if(d.error){done();reject(new Error(d.error))}};
+   w.onerror=e=>{done();reject(new Error(e.message||'worker failed'))};
+   signal?.addEventListener('abort',()=>{done();reject(new DOMException('canceled','AbortError'))},{once:true});
+   w.postMessage(msg,msg.excerpt.channels.map(c=>c.buffer));
+  });
  }
  /* ---------- Rhythm: time structure for every brush ---------- */
  buildRhythmGroup(){
@@ -714,14 +775,14 @@ class SpectralPaint{
   }
   const bar=this.bar;
   if(bar){
-   const t=this.tool;
+   const t=this.tool,gt=t==='gradient'?this.gradTool:null,is=x=>t===x||gt===x;
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=t!=='brush';this.eraserModes.hidden=t!=='eraser';this.morphModes.hidden=t!=='morph';this.vowelSeg.hidden=t!=='formant';this.partialGroup.hidden=t!=='partial';this.fxGroup.hidden=t!=='fx';this.donorGroup.hidden=t!=='donor';this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donor')this.syncDonor();if(t==='partial')this.syncPartials();this.phaseModes.hidden=t!=='phase';this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
-   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t);this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
+   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';this.fxGroup.hidden=!is('fx');this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(is('donor'))this.syncDonor();if(t==='partial')this.syncPartials();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
-   const show={size:!['stamp','select','line','partial'].includes(t),intensity:!['select','partial'].includes(t),hardness:(TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t))&&this.profile!=='hard',tone:t==='brush'&&this.brushMode==='paint'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t)&&this.roundness<.98,flow:AIR_TOOLS.has(t)};
+   const show={size:!['stamp','select','line','partial'].includes(t),intensity:!['select','partial'].includes(t),hardness:(TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient')&&this.profile!=='hard',tone:t==='brush'&&this.brushMode==='paint'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t)&&this.roundness<.98,flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
    for(const [seg,key,attr] of [[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.vowelSeg,'vowel','xweVowel']])
     seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
@@ -877,6 +938,7 @@ class SpectralPaint{
  fieldsFor(tool){
   if(tool==='brush')return this.brushMode==='paint'?['add','grain']:[];
   if(ADD_TOOLS.has(tool))return ['add','grain'];
+  if(tool==='gradient')return this.fieldsFor(this.gradTool);
   if(tool==='fx')return ['fx:'+this.fxType];
   if(tool==='donor')return this.donorSlot?['dn:'+this.donorSlot+':'+this.donorMode]:[];
   return FIELD_OF[tool]?[FIELD_OF[tool]]:[];
@@ -1011,7 +1073,7 @@ class SpectralPaint{
    last:{x:event.clientX,y:event.clientY,u:g.u,frame:g.frame},lane:g.lane,alt:event.altKey,shift:event.shiftKey};
   if(tool==='donor'&&this.donorSlot){this.lastDonorCol=Math.round(this.brushAt(g).col);s.donorAnchor||(s.donorAnchor={});if(s.donorAnchor[this.donorSlot]==null)s.donorAnchor[this.donorSlot]=Math.round(this.brushAt(g).col)}/* the donor's time 0 sits where it is first painted */
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
-  if(tool!=='line')this.dab(g,0,0);
+  if(tool!=='line'&&tool!=='gradient')this.dab(g,0,0);
   const timed=tool==='morph'&&this.morphMode!=='push'||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
@@ -1025,7 +1087,7 @@ class SpectralPaint{
  }
  strokeTo(e){
   const st=this.stroke;if(!st)return;
-  if(st.tool==='line'){const g=this.geometry(e.clientX,e.clientY,st.lane);st.last={x:e.clientX,y:e.clientY,u:g.u,frame:g.frame};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();return}
+  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane);st.last={x:e.clientX,y:e.clientY,u:g.u,frame:g.frame};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();return}
   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(dist/Math.max(2,this.size*.25)));
   const g1=this.geometry(e.clientX,e.clientY,st.lane),dU=(g1.u-st.last.u)/steps,dF=(g1.frame-st.last.frame)/steps;
   for(let i=1;i<=steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane),dU,dF)}
@@ -1147,6 +1209,26 @@ class SpectralPaint{
    else if(mode==='relax'){const k=1-Math.min(1,.12*I*w);DY[i]*=k;DX[i]*=k}
   },false);
  }
+ /** Gradient: the chosen tool's effect rises from A to B (its curve = the tip profile read from the rim to the centre), in a corridor of
+     ± Size around the drag (soft edges by Hardness). Geometry on SCREEN (like the tip), so the corridor looks and acts the same at any zoom. */
+ gradientFill(){
+  const st=this.stroke,s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
+  const tool=this.gradTool,put=this.writer(tool,st.alt&&false);if(!put)return;
+  let a={x:st.start.x,y:st.start.y},b={x:st.last.x,y:st.last.y};
+  if(st.shift){if(Math.abs(b.x-a.x)>=Math.abs(b.y-a.y))b.y=a.y;else b.x=a.x}
+  const L=Math.hypot(b.x-a.x,b.y-a.y);if(L<3){this.notice('Gradient: drag a little further (from where the effect starts to where it is full).',2500);return}
+  const ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,half=this.size,ga=this.geometry(a.x,a.y,st.lane),gb=this.geometry(b.x,b.y,st.lane),rect=ga.rect,laneTop=rect.top+st.lane*ga.laneH,f=this.fv();
+  /* cell → screen: column / row back to pixels */
+  const v=this.ed.doc.viewport,span=Math.max(1,v.end-v.start),pxX=c=>rect.left+((s.lay.first+c*core.HOP+core.N/2)-v.start)/span*rect.width,pxY=r=>laneTop+(1-(r/(R-1)-f.lo)/(f.hi-f.lo))*ga.laneH;
+  const prof=t=>this.tipKern(1-t);/* rim → centre: rises from 0 to 1 */
+  const fall=!!st.alt,inner=this.profile==='hard'?1:Math.min(.98,this.hardness);
+  const xs=[a.x,b.x].map(x=>(this.geometry(x,a.y,st.lane).frame-(s.lay.first+core.N/2))/core.HOP),ys=[ga.u,gb.u].map(u=>u*(R-1));
+  const pad=c=>c,colPad=half*ga.framesPerPx/core.HOP+1,rowPad=half*ga.uPerPx*(R-1)+1;
+  this.cells(Math.min(...xs)-colPad,Math.max(...xs)+colPad,Math.min(...ys)-rowPad,Math.max(...ys)+rowPad,(c,r)=>{
+   const dx=pxX(c)-a.x,dy=pxY(r)-a.y,t=(dx*ux+dy*uy)/L,d=Math.abs(-dx*uy+dy*ux)/half;if(t<0||t>1||d>=1)return 0;
+   const side=d<=inner?1:kern((d-inner)/(1-inner),0);return side*prof(fall?1-t:t);
+  },put);
+ }
  /** Line: a straight, thin tone line from press to release (Shift: constant pitch); the core plays it as a sine gliding along the line */
  lineDabs(){
   const st=this.stroke,s=this.session,core=P(),R=core.ROWS;if(!st||!s)return;
@@ -1213,6 +1295,10 @@ class SpectralPaint{
  }
  endStroke(){
   const st=this.stroke;
+  if(st?.tool==='gradient'&&this.session){
+   const lo=Math.min(st.start.frame,st.last.frame),hi=Math.max(st.start.frame,st.last.frame),sr=this.ed.doc.sampleRate;
+   if(this.ensureSession(Math.round((lo+hi)/2),Math.round((hi-lo)/2+sr*.5))){this.ensureFields(this.fieldsFor('gradient'));this.gradientFill()}
+  }
   if(st?.tool==='line'&&this.session){
    /* the line may reach beyond the window it started in: widen it first (nothing of this stroke is written yet) */
    const lo=Math.min(st.start.frame,st.last.frame),hi=Math.max(st.start.frame,st.last.frame),sr=this.ed.doc.sampleRate;
@@ -1410,6 +1496,14 @@ class SpectralPaint{
    const c=this.capture;ctx.save();ctx.strokeStyle=c.alt?'rgba(244,63,94,.95)':'rgba(103,232,249,.95)';ctx.fillStyle=c.alt?'rgba(244,63,94,.12)':'rgba(103,232,249,.1)';ctx.lineWidth=1.4*k;ctx.setLineDash([6*k,3*k]);
    const rx=(Math.min(c.x0,c.x1)-rect.left)*k,ry=(Math.min(c.y0,c.y1)-rect.top)*k,rw=Math.abs(c.x1-c.x0)*k,rh=Math.abs(c.y1-c.y0)*k;ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);
    ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText(c.alt?'capture + cut out':'capture',rx,ry-3*k);ctx.restore();
+  }
+  if(this.stroke?.tool==='gradient'){/* the gradient under construction: its corridor, brightening towards B */
+   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*k;
+   if(st.shift){if(Math.abs(bx-ax)>=Math.abs(by-ay))by=ay;else bx=ax}
+   const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*k,gr=ctx.createLinearGradient(0,0,L,0);
+    for(let i=0;i<=10;i++){const t=i/10;gr.addColorStop(t,`rgba(250,204,21,${(.32*this.tipKern(1-(st.alt?1-t:t))).toFixed(3)})`)}
+    ctx.fillStyle=gr;ctx.fillRect(0,-h,L,2*h);ctx.strokeStyle='rgba(250,204,21,.9)';ctx.setLineDash([5*k,3*k]);ctx.lineWidth=1.2*k;ctx.strokeRect(0,-h,L,2*h);ctx.setLineDash([]);
+    ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText((st.alt?'falls':'rises')+' · '+(this.gradSelect?.selectedOptions?.[0]?.textContent||this.gradTool),0,-h-3*k);ctx.restore()}
   }
   if(this.stroke?.tool==='line'){/* the line under construction */
    const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*k;

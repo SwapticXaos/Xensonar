@@ -541,7 +541,62 @@ function makeSpectralPaintCore(){
   const out=done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
   out.energy=energy;/* frame energy (skeleton: a glide that smears the spectrum keeps sounding) */return out;
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton});
+ /** KEY-GRID · the notes of a window onto a pitch grid (the Live Room's grid, without its root: rootHz comes from the song). Per note
+     (skeleton voice, linked ±50 ct): its median pitch → nearest ALLOWED step (muted steps excluded; cents within the period, relative
+     to rootHz) → one shift for the whole note (vibrato and glides stay). Every partial track point moves with the note it belongs to
+     (its harmonic ≤ 45 ct; shared partials follow the stronger note): dy on the target band, so the timbre stays and only the pitch
+     changes. grid = {rootHz, period (cents), allowed:[cents]}, strength 0…1. → {fields, stats} */
+ function retuneFields(an,grid,{strength=1}={}){
+  const {lay,sampleRate:sr}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
+  const P0=grid.period||1200,allowed=(grid.allowed||[]).map(c=>((c%P0)+P0)%P0),root=grid.rootHz;
+  const stats={notes:0,moved:0,meanAbs:0};if(!allowed.length||!(root>0))return {fields,stats};
+  const tracks=partials(an),sk=skeleton(tracks,M),NN=sk.maxNotes;
+  /* voices: notes linked from frame to frame */
+  const vid=new Int32Array(M*NN).fill(-1),voices=[];
+  for(let m=0;m<M;m++)for(let j=0;j<NN;j++){const f=sk.f0[m*NN+j];if(!(f>0))continue;let v=-1,bd=50;
+   for(let b=1;b<=4&&m-b>=0&&v<0;b++)for(let i=0;i<NN;i++){const g=sk.f0[(m-b)*NN+i];if(!(g>0))continue;const d=Math.abs(1200*Math.log2(g/f));if(d<bd&&vid[(m-b)*NN+i]>=0){bd=d;v=vid[(m-b)*NN+i]}}
+   if(v<0){v=voices.length;voices.push([])}vid[m*NN+j]=v;voices[v].push(f)}
+  const snap=f=>{const c=1200*Math.log2(f/root),pc=((c%P0)+P0)%P0;let best=0,bd=Infinity;for(const a of allowed){let d=a-pc;d-=P0*Math.round(d/P0);if(Math.abs(d)<bd){bd=Math.abs(d);best=d}}return best};
+  const shift=voices.map(fs=>{const srt=[...fs].sort((a,b)=>a-b),med=srt[srt.length>>1];return snap(med)*strength});
+  stats.notes=voices.length;for(const d of shift)if(Math.abs(d)>1){stats.moved++;stats.meanAbs+=Math.abs(d)}if(stats.moved)stats.meanAbs/=stats.moved;
+  /* every partial point follows its note */
+  const R=ROWS,w=new Float32Array(M*R),binHz=sr/N;
+  for(const t of tracks)for(let i=0;i<t.f.length;i++){
+   const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;let best=-1,bw=0;
+   for(let j=0;j<NN;j++){const f0=sk.f0[m*NN+j];if(!(f0>0))continue;const h=Math.max(1,Math.round(f/f0));if(h>40||Math.abs(1200*Math.log2(f/(h*f0)))>45)continue;const ww=sk.w[m*NN+j]/Math.sqrt(h);if(ww>bw){bw=ww;best=j}}
+   if(best<0)continue;const d=shift[vid[m*NN+best]];if(!d)continue;
+   const du=d/1200*Math.LN2/ax.span,rowT=hzToU(f*Math.pow(2,d/1200),sr)*(R-1),rowsPerBin=(R-1)*binHz/(f*ax.span),hb=Math.max(3,2.2*rowsPerBin);
+   for(let r=Math.max(0,Math.floor(rowT-hb));r<=Math.min(R-1,Math.ceil(rowT+hb));r++){const x=Math.abs(r-rowT)/hb;if(x>=1)continue;let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k);const o=m*R+r;if(k<=w[o])continue;w[o]=k;for(let c=0;c<C;c++)fields.dy[c][o]=du*k}
+  }
+  return {fields,stats};
+ }
+ /** a whole range (e.g. one song part) onto the grid. Up to 45 s in ONE window (phase-coherent throughout). Longer ranges: windows that
+     continue from the QUIETEST moment of the previous window's second half (usually between two notes), joined there with a 30 ms cross-fade — two
+     separately rendered windows carry different phases on the moved partials, so a long fade inside a held note would dip. The range
+     edges themselves stay exact (the window taper). excerpt must hold [a − N, b + N]. → {channels:[Float32Array(b − a)], stats} */
+ function retuneRange(excerpt,sr,a,b,grid,opts={}){
+  const C=Math.min(2,excerpt.channels.length),W=Math.max(Math.round(sr*.5),Math.round((opts.windowSec||45)*sr)),OV=Math.min(Math.round(4*sr),Math.floor(W/4)),XF=Math.max(8,Math.round(sr*.03)),out=[];
+  for(let c=0;c<C;c++)out.push(new Float32Array(b-a));
+  const src=excerpt.channels,off=excerpt.start,quietest=(t0,t1)=>{/* lowest 20 ms energy of the original in the middle 80 % of [t0, t1) */
+   const hop=Math.max(1,Math.round(sr*.02)),lo=t0+Math.round((t1-t0)*.1),hi=t1-Math.round((t1-t0)*.1);let best=Math.round((t0+t1)/2),be=Infinity;
+   for(let t=lo;t+hop<=hi;t+=Math.round(hop/2)){let e=0;for(const ch of src.slice(0,C))for(let i=t;i<t+hop;i++){const v=ch[i-off]||0;e+=v*v}if(e<be){be=e;best=t+(hop>>1)}}return best};
+  const stats={notes:0,moved:0,meanAbs:0,windows:0,joins:[]};let w0=a,join=-1;
+  while(true){
+   const w1=Math.min(b,w0+W),an=analyze(excerpt,sr,w0,w1),{fields,stats:st}=retuneFields(an,grid,opts),r=render(an,fields,{ipdLock:C===2,engine:opts.engine});
+   stats.windows++;stats.notes+=st.notes;stats.moved+=st.moved;stats.meanAbs+=st.meanAbs*st.moved;
+   /* the next join (if any) at the quietest moment of the coming overlap; this window covers up to there */
+   const next=w1<b?quietest(Math.max(w0+Math.round(W/2),w1-Math.round(W/2)),w1-XF):-1;/* searched in the whole second half of the window: there is almost always a gap between two notes */
+   for(let c=0;c<C;c++){const sc=r.channels[c],dst=out[c];
+    for(let t=w0;t<w1;t++){const v=sc[t-w0],o=t-a;
+     if(join>=0&&t<join-XF/2)continue;/* before the previous join: the previous window */
+     if(join>=0&&t<join+XF/2){const g=(t-(join-XF/2))/XF;dst[o]=dst[o]*(1-g)+v*g;continue}
+     if(next>=0&&t>=next+XF/2)break;dst[o]=v}}
+   opts.onProgress?.((w1-a)/(b-a));
+   if(w1>=b)break;stats.joins.push(next);join=next;w0=Math.max(a,next-Math.round(OV/2));if(w0>join-XF)w0=join-XF;
+  }
+  if(stats.moved)stats.meanAbs/=stats.moved;return {channels:out,stats};
+ }
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton,retuneFields,retuneRange});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

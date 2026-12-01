@@ -306,6 +306,21 @@ test('donor vibrato: \'donor\' keeps the donor\'s own pitch motion on the song\'
  assert.ok(vD>80&&vD<140,'the donor\'s ±50 ct vibrato rides on the note (range '+vD.toFixed(0)+' ct)');assert.ok(vS<35,'song: steady on the note');
 });
 
+test('key grid: A major (12-EDO) onto a just minor grid rooted on the song\'s A — C♯ → C (6/5), E → 3/2, A stays; partials move with their note; windows join seamlessly',()=>{
+ const n=SR*5,x=new Float32Array(n),notes=[[0,1.2,440],[1.2,2.4,554.37],[2.4,3.6,659.26],[3.6,5,440]];
+ for(const [t0,t1,f] of notes)for(let i=Math.round(t0*SR);i<Math.round(t1*SR);i++){const t=i/SR,e=Math.min(1,(t-t0)/.01,(t1-t)/.01);for(let h=1;h<=5;h++)x[i]+=e*.1/h*Math.sin(2*Math.PI*f*h*t+h)}
+ const grid={rootHz:440,period:1200,allowed:[0,203.9,315.6,498,701.9,813.7,1017.6]};
+ let prog=0;const r=P.retuneRange({start:0,channels:[x]},SR,0,n,grid,{windowSec:2.6,onProgress:v=>prog=v});
+ const y=r.channels[0],peak=(t0,t1,lo,hi)=>{let best=0,bf=0;const a=Math.round(t0*SR),b=Math.round(t1*SR);for(let f=lo;f<=hi;f+=.25){const m=tone(y.subarray(0),f,a,b).mag;if(m>best){best=m;bf=f}}return bf};
+ const cs=peak(1.5,2.1,500,580),c2=peak(1.5,2.1,1000,1160),e=peak(2.7,3.3,640,680),a4=peak(.3,.9,430,450);
+ console.log(`# key grid: A ${a4} · C♯ → ${cs} Hz (2nd partial ${c2}) · E → ${e} Hz · ${r.stats.windows} windows, ${r.stats.moved}/${r.stats.notes} notes moved, progress ${prog}`);
+ assert.ok(Math.abs(a4-440)<1,'A stays');assert.ok(Math.abs(cs-528)<2,'C♯ → 6/5 above A');assert.ok(Math.abs(c2-1056)<4,'its 2nd partial moves with it');assert.ok(Math.abs(e-660)<2,'E → 3/2');
+ /* windows of 2.6 s (in the app: 45 s): the joins fall on the quietest moments, between the notes — the notes stay steady */
+ console.log('# joins at',r.stats.joins.map(j=>(j/SR).toFixed(2)).join(', '),'s');assert.ok(r.stats.joins.every(j=>[1.2,2.4,3.6].some(t=>Math.abs(j/SR-t)<.05)),'every join sits at a note boundary');
+ let mx=0,mn=Infinity;for(let t=1.4;t<2.2;t+=.05){let e2=0;for(let i=Math.round(t*SR);i<Math.round((t+.05)*SR);i++)e2+=y[i]*y[i];mx=Math.max(mx,e2);mn=Math.min(mn,e2)}
+ assert.ok(10*Math.log10(mx/mn)<1.5,'steady level through the window joins ('+(10*Math.log10(mx/mn)).toFixed(2)+' dB)');assert.equal(prog,1);
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

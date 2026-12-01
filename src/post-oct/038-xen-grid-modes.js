@@ -100,3 +100,20 @@ function XenModeWorkbench({currentTuning}){
     u.jsx('div',{className:'text-[10px] text-fuchsia-100/70',children:'Chromatic opens every grid step. For 12 semitones on a finer grid use "Chromatic 12 (projected)".'}),
    u.jsx('div',{className:'mt-2 text-[10px] text-fuchsia-100/60',children:'Each mode position switches on the nearest grid step (folded into the period); yellow = more than 15 ct away.'})]})]});
 }
+
+/* KEY-GRID-01: the Live Room's ACTIVE grid for other rooms (the Wave Editor's "Apply Live Room Grid"): its tuning, mode and mute pattern as
+   allowed pitch classes in cents within the period — WITHOUT its root (the song brings its own) and without the Bass Grid. null while the
+   Live Room has never been mounted. */
+globalThis.__XenLiveGrid=Object.freeze({
+ snapshot(){
+  const G=typeof __NodalBallGrid!=='undefined'?__NodalBallGrid:null,p=G?.params?.();if(!p||!p.gridTuning)return null;
+  const id=p.gridTuning,steps=Kp(id),period=vF(id),muted=new Set(p.manualGridMutedSteps||[]),offs=p.manualGridStepOffsets||[];
+  const all=steps.map((c,i)=>({step:i,cents:(((c+(Number(offs[i])||0)*10)%period)+period)%period,muted:muted.has(i)}));
+  const modeLabel=(()=>{try{return ti(Ka(id),p.gridMode)}catch{return String(p.gridMode||'')}})();
+  return {tuning:id,tuningLabel:hc(id)?.label||id,mode:p.gridMode,modeLabel,period,steps:all,allowed:all.filter(s=>!s.muted).map(s=>s.cents),
+   bypassed:typeof __xenGridMuted==='function'?!!__xenGridMuted(p):false,rootHz:p.gridBase};
+ },
+ subscribe(fn){return (typeof __NodalBallGrid!=='undefined'&&__NodalBallGrid.subscribe?.(fn))||(()=>{})},
+ /* the same switches as the Live Room's grid controls (automation / tests): {tuning, mode, rootHz} */
+ set({tuning,mode,rootHz}={}){if(typeof __NodalBallGrid==='undefined'||!__NodalBallGrid.params?.())return false;if(tuning)__NodalBallGrid.changeTuning(tuning);if(mode)__NodalBallGrid.changeMode(mode);if(rootHz>0)__NodalBallGrid.update({gridBase:rootHz});return true}
+});
