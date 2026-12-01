@@ -65,7 +65,8 @@ function makeSpectralPaintCore(){
   }
   return {N,HOP,K,ROWS,sampleRate,a,b,lay,channels:C,spec};
  }
- function createFields(an){const n=an.lay.frames*ROWS,out={gain:[],dy:[],dx:[]};for(let c=0;c<an.channels;c++){const g=new Float32Array(n);g.fill(1);out.gain.push(g);out.dy.push(new Float32Array(n));out.dx.push(new Float32Array(n))}return out}
+ const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0});
+ function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
  const wrap=x=>x-TAU*Math.round(x/TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
  function render(an,fields,opts={}){
@@ -83,6 +84,72 @@ function makeSpectralPaintCore(){
    const o=m*K;for(let k=0;k<K;k++)S.argNow[k]=Math.atan2(s.im[o+k],s.re[o+k]);S.haveNow=m;
   };
   const hasDx=!!fields.dx;
+  /** shapes the frame's spectrum (S.yr / S.yi) of channel c with the optional fields; true when it changed anything */
+  const postShape=(c,m,tau,fo)=>{
+   const S=st[c],Q=post[c],act={};let any=false;
+   if(tau>0)for(const n in OPT)if(has(n)&&colActive(fields[n][c],m,OPT[n])){act[n]=true;any=true}
+   const smearTail=Q.ring&&Q.live>0;
+   if(!any&&!smearTail){if(Q.prev)for(let k=0;k<K;k++)Q.prev[k]=Math.hypot(S.yr[k],S.yi[k]);if(Q.ring){const slot=m%DLY;for(let k=0;k<K;k++){Q.ring[slot][k]=Math.hypot(S.yr[k],S.yi[k]);Q.echo[slot][k]=0}}return false}
+   const mag=Q.mag,ph=Q.ph;let peak=1e-12;
+   for(let k=0;k<K;k++){const r=S.yr[k],i=S.yi[k];mag[k]=Math.sqrt(r*r+i*i);ph[k]=Math.atan2(i,r);if(mag[k]>peak)peak=mag[k]}
+   const val=(n,k)=>sampleField(fields[n][c],fo,k)*tau;
+   if(act.dodge)for(let k=0;k<K;k++){const d=val('dodge',k);if(d)mag[k]*=Math.pow(10,d*12*Math.sqrt(mag[k]/peak)/20)}
+   /* gate > 0: quiet bins (below the frame peak − (60 − 50·g) dB) are pushed down; gate < 0 (Alt, like the Forge's Restore): they are lifted */
+   if(act.gate)for(let k=0;k<K;k++){const g=val('gate',k);if(!g)continue;const a=Math.abs(g);if(mag[k]<peak*Math.pow(10,-(60-50*a)/20))mag[k]*=g>0?1-g:1+a*3}
+   if(act.blur){const src=Float64Array.from(mag);for(let k=0;k<K;k++){const b=val('blur',k);if(!b)continue;let a=0,n=0;for(let d=-2;d<=2;d++){const j=k+d;if(j>=0&&j<K){a+=src[j];n++}}if(Q.prev){a+=2*Q.prev[k];n+=2}mag[k]=Math.max(0,src[k]+b*(a/n-src[k]))}}
+   if(Q.prev)Q.prev.set(mag);
+   let er=null,ei=null;
+   if(Q.ring){
+    const slot=m%DLY,old=Q.ring[slot],oldE=Q.echo[slot];er=new Float64Array(K);ei=new Float64Array(K);let alive=0;
+    for(let k=0;k<K;k++){const sm=act.smear?val('smear',k):0,e=(sm>0?sm*old[k]:0)+oldE[k]*ECHO;oldE[k]=e>1e-9*peak?e:0;if(oldE[k]){alive=1;const a=(hash(m,k,c+7)-.5)*TAU;er[k]=oldE[k]*Math.cos(a);ei[k]=oldE[k]*Math.sin(a)}old[k]=mag[k]}
+    Q.live=alive?DLY*8:Math.max(0,Q.live-1);
+   }
+   for(let k=0;k<K;k++){let r=mag[k]*Math.cos(ph[k]),i=mag[k]*Math.sin(ph[k]);if(er){r+=er[k];i+=ei[k]}S.yr[k]=r;S.yi[k]=i}
+   if(act.add)addEnergy(c,m,tau,fo);else if(addSt[c])addSt[c].peaks=[];
+   return true;
+  };
+  /* optional fields (created only when a tool needs them): add (painted energy, 1 = −18 dBFS sine per bin) + grain (1 tonal … 0 noise),
+     blur (+ smooth / − sharpen), gate (threshold strength), smear (delay echoes), dodge (+ brighten / − darken the loud parts) */
+  const OPT={add:0,blur:0,gate:0,smear:0,dodge:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
+  const colActive=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
+  const hash=(m,k,c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
+  const post=[];for(let c=0;c<C;c++)post.push({mag:new Float64Array(K),ph:new Float64Array(K),prev:has('blur')?new Float64Array(K):null,
+   ring:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,echo:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,live:0});
+  /* painted energy (add / grain): thin painted lines become real sines at the painted pitch (any pitch, also far below one FFT bin):
+     local maxima of the add column are partials (parabolic sub-row pitch), tracked from frame to frame with their own running phase and
+     spread over the Hann main lobe (±2 bins, the analysis window's own shape) — broad painted areas are filled bin by bin (bin-centre
+     sines with fixed random start phases, energy per row kept constant: × √(rows per bin) where a row spans several bins).
+     grain 1 = tonal (coherent phase) … 0 = noise (random phase per frame). 1 add = a sine of −18 dBFS. */
+  const binHz=sr/N,rowHz=rp=>MIN_HZ*Math.exp(rp/(ROWS-1)*ax.span),hannW=d=>{const a=Math.abs(d);if(a<1e-9)return 1;if(a>=2)return 0;if(Math.abs(a-1)<1e-9)return .5;const x=Math.PI*a;return Math.sin(x)/x/(1-a*a)};
+  const dens=new Float64Array(K);for(let k=1;k<K-1;k++)dens[k]=Math.sqrt(Math.min(1,ax.row[k+1]-ax.row[k]));
+  const addSt=[];if(has('add'))for(let c=0;c<C;c++)addSt.push({col:new Float64Array(ROWS),mag:new Float64Array(K),ph:new Float64Array(K),peaks:[]});
+  const addEnergy=(c,m,tau,fo)=>{
+   const A=fields.add[c],G=fields.grain?.[c],Q=addSt[c],col=Q.col,mag=Q.mag,ph=Q.ph;
+   for(let r=0;r<ROWS;r++){const v=A[fo+r]*tau;col[r]=v>0?v:0}
+   const peaks=[];
+   for(let r=0;r<ROWS;r++){
+    const v=col[r];if(v<=0)continue;const lo=r>0?col[r-1]:0;if(v<lo)continue;
+    let e=r;while(e+1<ROWS&&col[e+1]===v)e++;const hi=e+1<ROWS?col[e+1]:0;
+    if(v>hi){
+     /* pitch = centroid of the hill (exact for any symmetric brush profile), level = parabolic peak through the top three rows */
+     let sw=0,sr0=0;for(let j=Math.max(0,r-3);j<=Math.min(ROWS-1,e+3);j++){const w=col[j];if(j<r&&w>col[j+1]||j>e&&w>col[j-1])continue;sw+=w;sr0+=w*j}
+     const rp=sw>0?sr0/sw:(r+e)/2;let a=v;if(r===e){const d=lo-2*v+hi;if(d<0){const q=.5*(lo-hi)/d;a=Math.min(v*1.5,v-.25*(lo-hi)*q)}}
+     peaks.push({row:rp,a,f:rowHz(rp),acc:0});
+    }
+    r=e;
+   }
+   /* continue each partial's phase from the nearest partial of the previous frame (glides keep running), new ones start at a fixed random phase */
+   const prev=Q.peaks,used=new Uint8Array(prev.length);
+   for(const p of peaks){let best=-1,bd=4.5;for(let i=0;i<prev.length;i++){if(used[i])continue;const d=Math.abs(prev[i].row-p.row);if(d<bd){bd=d;best=i}}
+    if(best>=0){used[best]=1;const q=prev[best];p.acc=wrap(q.acc+Math.PI*(q.f+p.f)/sr*HOP)}else p.acc=TAU*hash(Math.round(p.row*8),c,11)}
+   Q.peaks=peaks;
+   mag.fill(0);
+   for(const p of peaks){const kc=p.f/binHz;for(let q=Math.max(1,Math.ceil(kc-2)),e=Math.min(K-2,Math.floor(kc+2));q<=e;q++){const d=kc-q,v=p.a*hannW(d);if(v>mag[q]){mag[q]=v;ph[q]=p.acc+Math.PI*d}}}
+   for(let k=1;k<K-1;k++){const v=sampleField(A,fo,k)*tau*dens[k];if(v>mag[k]){mag[k]=v;ph[k]=TAU*(m*HOP*k/N+hash(0,k,c+3))}}
+   for(let k=1;k<K-1;k++){const a=mag[k];if(a<=0)continue;const g=G?sampleField(G,fo,k):.5,phase=ph[k]+(1-g)*(hash(m,k,c)-.5)*TAU,amp=a*REF;S_add(c,k,amp*Math.cos(phase),amp*Math.sin(phase))}
+  };
+  const S_add=(c,k,r,i)=>{const S=st[c];S.yr[k]+=r;S.yi[k]+=i};
+  const sampleField=(arr,fo,k)=>{const rp=ax.row[k],r0=rp|0,r1=r0<ROWS-1?r0+1:r0,fr=rp-r0;return arr[fo+r0]*(1-fr)+arr[fo+r1]*fr};
   /* Painterly: the same warped magnitudes, but in the edited frames the phase is re-negotiated by Fast Griffin-Lim, warm-started from the
      Phase-Warp result (as in the Gemini variant) — consistency over precision: softer attacks, a smoother, floating texture. */
   const painterly=opts.engine==='painterly',edited=painterly?new Map():null;
@@ -180,6 +247,7 @@ function makeSpectralPaintCore(){
      for(let q=0;q<K;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
     }
     for(let q=0;q<K;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
+    if(postShape(c,m,tau,fo))frameEdited=true;
     S.yi[0]=0;S.yi[K-1]=0;
    }
    if(painterly&&frameEdited){
@@ -251,7 +319,7 @@ function makeSpectralPaintCore(){
   const len=an.b-an.a,off=an.a-origin;
   for(let t=0;t<len;t++){const q=off+t;if(q<0||q>=Lf)continue;for(let c=0;c<C;c++)acc[c][t]=sig[c][q];wsum[t]=ws[q]}
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render});
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

@@ -126,6 +126,39 @@ test('opposing spread with a brush (Expand): highs up, mids down, the centre sta
  assert.ok(d(band(y,370,430),band(x,370,430))<-20&&d(band(y,2800,3200),band(x,2800,3200))<-20,'the old 400 / 3000 Hz partials are gone');
 });
 
+test('painted energy: a thin tonal line at 110 Hz (below one FFT bin of 23 Hz) sounds AT 110 Hz, −18 dBFS for add 1 (± 1.5 dB)',()=>{
+ const n=SR*2,x=new Float32Array(n),a=SR/4,b=SR*7/4,an=session([x],a,b),f=P.createFields(an,['gain','dy','dx','add','grain']),r0=rowOf(110);
+ fill(f.add[0],an,(m,r)=>Math.max(0,1-Math.abs(r-r0)/1.2));fill(f.grain[0],an,()=>1);
+ const y=P.render(an,f).channels[0],mid=[SR/2-a,SR-a];
+ const lv=hz=>db(tone(y,hz,...mid).mag/.125);
+ assert.ok(Math.abs(lv(110))<1.5,'110 Hz at '+lv(110).toFixed(2)+' dB re −18 dBFS');
+ for(const hz of [94,117,104,116])assert.ok(lv(hz)<lv(110)-12,hz+' Hz '+lv(hz).toFixed(1)+' dB: the line is one sine, not the neighbouring bins');
+});
+
+test('painted energy: harmonic comb at 98 Hz — every partial at its own pitch; noise grain spreads energy without a pitch',()=>{
+ const n=SR*2,x=new Float32Array(n),a=SR/4,b=SR*7/4,an=session([x],a,b),f=P.createFields(an,['gain','dy','dx','add','grain']);
+ const rows=[1,2,3,4,5,6].map(h=>rowOf(98*h)),bump=d=>Math.abs(d)<2.5?.5+.5*Math.cos(Math.PI*d/2.5):0;/* the brush profile: smooth, 2.5 rows */
+ fill(f.add[0],an,(m,r)=>Math.max(0,...rows.map((r0,i)=>Math.pow(.7,i)*bump(r-r0))));fill(f.grain[0],an,()=>1);
+ const y=P.render(an,f).channels[0],mid=[SR/2-a,SR-a];
+ rows.forEach((r0,i)=>{const hz=98*(i+1),l=db(tone(y,hz,...mid).mag/.125),want=db(Math.pow(.7,i));assert.ok(Math.abs(l-want)<1.5,hz+' Hz at '+l.toFixed(2)+' dB, wanted '+want.toFixed(2))});
+ const g=P.createFields(an,['gain','dy','dx','add','grain']);fill(g.add[0],an,(m,r)=>Math.abs(r-rowOf(2000))<20?.5:0);fill(g.grain[0],an,()=>0);
+ const z=P.render(an,g).channels[0];let e=0;for(let t=mid[0];t<mid[1];t++)e+=z[t]*z[t];
+ assert.ok(e>1e-3,'noise band has energy');const peak=Math.max(...[1700,1850,2000,2150,2300].map(hz=>tone(z,hz,...mid).mag));
+ assert.ok(peak<.125*.5*.7,'no single sine dominates the noise band ('+db(peak/.125).toFixed(1)+' dB)');
+});
+
+test('optional fields: threshold removes quiet material, Alt (negative) lifts it; blur/dodge/smear stay finite and change only where painted',()=>{
+ const n=SR*2,x=add(sine(n,440,.5),sine(n,3000,.002)),a=SR/4,b=SR*7/4,an=session([x],a,b),mid=[SR/2-a,SR-a];
+ const run=(name,v)=>{const f=P.createFields(an,['gain','dy','dx',name]);fill(f[name][0],an,()=>v);const o=P.render(an,f);assert.equal(o.nonFinite,0,name);return o.channels[0]};
+ const gate=run('gate',1),lift=run('gate',-1);
+ assert.ok(db(tone(gate,3000,...mid).mag/.002)<-20,'gate removes the −54 dB partial ('+db(tone(gate,3000,...mid).mag/.002).toFixed(1)+' dB)');
+ assert.ok(Math.abs(db(tone(gate,440,...mid).mag/.5))<1,'the loud partial stays');
+ assert.ok(db(tone(lift,3000,...mid).mag/.002)>6,'lift raises the quiet partial ('+db(tone(lift,3000,...mid).mag/.002).toFixed(1)+' dB)');
+ const dodge=run('dodge',1),burn=run('dodge',-1);
+ assert.ok(db(tone(dodge,440,...mid).mag/.5)>6&&db(tone(burn,440,...mid).mag/.5)<-6,'dodge brightens, burn darkens the loud partial');
+ for(const name of ['blur','smear']){const y=run(name,name==='blur'?1:.8);assert.ok(Math.abs(db(tone(y,440,...mid).mag/.5))<6,name+' keeps the tone roughly ('+db(tone(y,440,...mid).mag/.5).toFixed(1)+' dB)')}
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

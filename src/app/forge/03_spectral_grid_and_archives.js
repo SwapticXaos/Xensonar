@@ -320,3 +320,6 @@ function __xenCaptureWorkspace4(selection){
  const melodic=current?Object.fromEntries(Object.keys(current).filter(key=>key!=='bundle').map(key=>[key,current[key]])):null;
  return {melodic,main:(!selection||selection.currentMain)&&__XenMainRoomSessionBridge.available()?__XenMainRoomSessionBridge.capture():null};
 }
+/* SPECTRAL-PAINT-05: the Forge stamp library under a stable name for the Wave Editor's stamp tool (the module-scoped names above are minified).
+   presets(): the built-in stamps {id,name,category,stamp:{width,height,data,grainData}}; atlas(): the 2026 Atlas variants (lazy chunk). */
+globalThis.__XenForgeStampLibrary=Object.freeze({presets:()=>Wb,atlas:()=>__XenStampAtlas2026.loadVariants(Wb)});
