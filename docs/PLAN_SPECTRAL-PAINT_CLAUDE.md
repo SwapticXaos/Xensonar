@@ -68,3 +68,4 @@ Wave Editor (Main Thread)                         Spectral Worker (Blob-Worker, 
 - **Stufe 0 + 1: umgesetzt** (SPECTRAL-PAINT-01, `docs/PATCH_SPECTRAL-PAINT-01.md`). Kern, Worker, Mal-Leiste, Overlay, Pinsel, Radierer (Attenuate/Restore),
   Morph Push (Frequenz), eine Undo-Kette, Sperre anderer Änderungen, Vorschau über Play/Loop/B, Apply als ein Undo-Schritt. Tests: Node 6/6, Browser-E2E.
 - Offen für Stufe 1-Feinschliff: nur den geänderten Zeitstreifen neu rendern (statt ganzer Sitzung).
+- **SPECTRAL-PAINT-03:** Zusammenführung mit Gemini (Ort, Host-Loop, Morph-Untermodi, Painterly), Live-Morph-Bild, Zeitrichtung, vertikaler Zoom, 512 Zeilen (`docs/PATCH_SPECTRAL-PAINT-03.md`).

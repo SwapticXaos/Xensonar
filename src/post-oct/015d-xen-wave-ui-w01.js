@@ -58,7 +58,7 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  const hover=editor?.hoverChannelLabel,cs=channels(asset),lane=height/cs.length,prof=waveProfile();
  ctx.save();
  let spectral=false;
- if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor;try{spectral=spectralApi().draw(ctx,asset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
+ if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor,detail=!!editor&&ctx.canvas===editor.options.detailCanvas;if(detail)editor.lastSpectralGain=gain;try{spectral=spectralApi().draw(ctx,asset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress,freqView:detail?editor.freqView:null/* vertical zoom: the Loop-Mask spectrum only */})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
  if(!spectral){
   const ps=peaks(asset,range,width);
   ctx.fillStyle=prof.bg;ctx.fillRect(0,0,width,height);
@@ -134,7 +134,7 @@ class Editor{
   if(this.paint?.handleKey(e))return;
   if(e.key==='Escape'){e.preventDefault();if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
   if(mod){const key=e.key.toLowerCase();if(['z','y','c','x','v','a'].includes(key)){e.preventDefault();if(key==='z')this.runEdit(e.shiftKey?'redo':'undo');if(key==='y')this.runEdit('redo');if(key==='c')this.runEdit('copy');if(key==='x')this.runEdit('cut');if(key==='v'){if(e.shiftKey)this.openMixPane();else this.runEdit(e.altKey?'overwrite':'insert')}if(key==='a'){this.doc=core().setSelection(this.doc,0,this.doc.frames);this.applySelection();this.refresh(false)}}return}
-  if(e.code==='Space'){e.preventDefault();this.preview('chain');return}
+  if(e.code==='Space'){e.preventDefault();if(this.paint?.hasPreview()&&!this.nodes?.length)this.preview('document');else this.preview('chain');return}/* open spectral edits: Space hears them */
   if(e.key==='z'||e.key==='Z'){e.preventDefault();this.snapZero();return}
   if(['Delete','Backspace'].includes(e.key)){e.preventDefault();this.runEdit('delete');return}
   if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();let f=this.doc.selection.start;if(e.key==='Home')f=0;else if(e.key==='End')f=this.doc.frames;else f=clamp(f+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?Math.round(this.doc.sampleRate*.01):1),0,this.doc.frames);this.doc=core().setSelection(this.doc,f,f);this.applySelection();this.refresh(false)}
@@ -617,13 +617,13 @@ class Editor{
    const initial=canvas.getBoundingClientRect().height,top=e.clientY,id=e.pointerId;
    let scheduled=0,pending=Math.round(initial);
    const queueHeight=y=>{
-    pending=Math.round(clamp(initial+(y-top),124,500));
+    pending=Math.round(clamp(initial+(y-top),124,900));
     if(scheduled)return;
     scheduled=root.requestAnimationFrame(()=>{scheduled=0;canvas.style.height=pending+'px'});
    };
    const finish=y=>{
     if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}
-    pending=Math.round(clamp(initial+(y-top),124,500));
+    pending=Math.round(clamp(initial+(y-top),124,900));
     canvas.style.height=pending+'px';
     // Reallocate the bitmap ONCE at pointer release. Doing this on every
     // pointermove cleared the waveform each time and caused visible flashes.
@@ -1235,7 +1235,7 @@ class Editor{
  this.playButton=button('',()=>this.playSelection(),{class:'xwe-btn-play','aria-label':'Play Audio','aria-pressed':'false',title:'Play the selection · from caret to project end when no range is selected'});
  setIconButtonContent(this.playButton,'play','Play');
  /* WAVE-LOOP-01: a second trigger for the big PLAY (Preview Loop) of the Forge panel: no new playback engine; Play stays "once", Loop = continuous cycle */
- this.loopButton=button('',()=>{if(this.paint?.hasPreview()){/* SPECTRAL-PAINT-01: the host loop plays the stored audio; open spectral edits are looped here */if(this.audioNode&&this.transport?.loop){this.stopAudio();this.setLoopPlaying(false);return}void this.preview('document',{loop:true}).then(()=>this.setLoopPlaying(!!this.transport?.loop));return}if(this.audioNode)this.stopAudio();let rangeOverride=null;if(this.doc&&this.activeWorkspace!=='scratch'&&this.doc.selection.start===this.doc.selection.end&&this.doc.frames>0){const sr=this.doc.sampleRate||44100,total=this.doc.frames/sr,caret=clamp(this.doc.selection.start/sr,0,total),startSec=caret>=total-.05?0:caret;rangeOverride={startSec,durationSec:Math.max(.05,total-startSec)}}this.options.onLoopPlay?.(rangeOverride)},{class:'xwe-btn-loop','aria-label':'Loop Audio','aria-pressed':'false',title:'Loop the purple selection mask (or from the yellow caret point to the end) · click again to stop'});
+ this.loopButton=button('',()=>{if(this.audioNode)this.stopAudio();let rangeOverride=null;if(this.doc&&this.activeWorkspace!=='scratch'&&this.doc.selection.start===this.doc.selection.end&&this.doc.frames>0){const sr=this.doc.sampleRate||44100,total=this.doc.frames/sr,caret=clamp(this.doc.selection.start/sr,0,total),startSec=caret>=total-.05?0:caret;rangeOverride={startSec,durationSec:Math.max(.05,total-startSec)}}this.options.onLoopPlay?.(rangeOverride)},{class:'xwe-btn-loop','aria-label':'Loop Audio','aria-pressed':'false',title:'Loop the purple selection mask (or from the yellow caret point to the end) · click again to stop'});
  setIconButtonContent(this.loopButton,'loop','Loop');
  headActions.append(this.playButton,this.loopButton);
  head.append(headMain,headActions,this.statusElement,this.computeStrip);dialog.append(head);
@@ -1296,8 +1296,8 @@ class Editor{
  this.applyButton=button('Apply / Bake',()=>this.applyChain(),{class:'xwe-primary xwe-btn-apply',title:'Bake the offline effect chain permanently into the audio document'});
  fxActions.append(this.previewButton,this.applyButton);
  tool.append(toolMain,fxActions);dialog.append(tool);
- /* SPECTRAL-PAINT-01: the spectral paint bar (shown only in the Spectrum view) */
- this.paint??=root.__XenSpectralPaint?.create(this)||null;if(this.paint)dialog.append(this.paint.buildBar());
+ /* SPECTRAL-PAINT: tools in the Loop Mask header slot, parameters between Taktometer and editor */
+ this.paint??=root.__XenSpectralPaint?.create(this)||null;this.paint?.mount();
 
  const body=$('div',{class:'xwe-body'}),edits=$('div',{class:'xwe-panel','data-xwe-edit-panel':'true'});edits.append($('h3',{},'Edit Audio'));const grid=$('div',{class:'xwe-edit-grid'});for(const key of ['copy','cut','insert','overwrite','mix','delete','trim','split','silence','reverse','invert','normalize','dcRemove'])grid.append(chromaticButton(key,this.operationLabel(key),()=>key==='mix'?this.openMixPane():this.runEdit(key),key==='mix'?{'data-xwe-mix-trigger':'true'}:{}));grid.append(chromaticButton('envelope','Envelope',()=>this.openVolumeEnvelope(),{title:'Draw a gain envelope with the original XenSonar Morph/Paint tool.'}));edits.append(grid);
  edits.append($('div',{class:'xwe-subhead'},'Level & Silence'));
@@ -2091,7 +2091,7 @@ class Editor{
    if(pred<t.smoothClock&&t.smoothClock-pred<.08)pred=t.smoothClock;
    t.smoothClock=pred;clock=pred;
   }else{t.anchorCtx=ctxNow;t.anchorPerf=performance.now()*.001;t.lastCtx=ctxNow;t.smoothClock=ctxElapsed}
-  const at=t.loop?t.startFrame+(clock*t.sampleRate)%Math.max(1,t.endFrame-t.startFrame):Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
+  const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
   const now=performance.now();
@@ -2132,7 +2132,7 @@ class Editor{
   if(this.playButton){setIconButtonContent(this.playButton,'stop','Stop');this.playButton.setAttribute('aria-pressed','true')}
   this.updatePlayheads();
  }
- stopAudio(){if(this.transport?.loop){this.transport.loop=false;this.setLoopPlaying(false)}if(this.audioNode){try{this.audioNode.stop()}catch{}this.audioNode.disconnect();this.audioNode=null}this.clearPlayheads();this.audioContext?.suspend?.()}
+ stopAudio(){if(this.audioNode){try{this.audioNode.stop()}catch{}this.audioNode.disconnect();this.audioNode=null}this.clearPlayheads();this.audioContext?.suspend?.()}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -2164,7 +2164,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-  }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(!this.overlay)return;const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);if(opts?.loop){node.loop=true;node.loopStart=start;node.loopEnd=start+duration;node.start(0,start)}else node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);this.transport.loop=!!opts?.loop;node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
+  }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(!this.overlay)return;const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
@@ -2270,6 +2270,6 @@ class Editor{
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
-root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},version:'W15-mixpaste-perchannel-percent'});
+root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},version:'W15-mixpaste-perchannel-percent'});
 })(globalThis);
 globalThis.__XenWaveUIW01;

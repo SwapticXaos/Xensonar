@@ -66,25 +66,28 @@ const cache=new WeakMap();
 const queue=new Set();let pumping=false;
 const now=()=>root.performance?.now?.()??Date.now();
 // row → bin mapping for one lane (top row = highest frequency)
-function rowMap(laneH,sampleRate){
+/* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
+function rowMap(laneH,sampleRate,vlo=0,vhi=1){
  const maxHz=Math.min(20000,sampleRate/2*.98),binHz=sampleRate/N,ratio=maxHz/MIN_HZ;
  const lo=new Int32Array(laneH),hi=new Int32Array(laneH),frac=new Float32Array(laneH),mode=new Uint8Array(laneH);
- const f=y=>MIN_HZ*Math.pow(ratio,1-y/laneH);
+ const f=y=>MIN_HZ*Math.pow(ratio,vlo+(vhi-vlo)*(1-y/laneH));
  for(let y=0;y<laneH;y++){
   const fTop=f(y),fBot=f(y+1),fMid=f(y+.5),b0=Math.floor(fBot/binHz),b1=Math.ceil(fTop/binHz);
   if(b1-b0>2){mode[y]=1;lo[y]=clamp(b0,0,N/2);hi[y]=clamp(b1,0,N/2)}
   else{const b=fMid/binHz;lo[y]=clamp(Math.floor(b),0,N/2-1);hi[y]=lo[y]+1;frac[y]=b-Math.floor(b)}
  }
- return {lo,hi,frac,mode,maxHz,ratio};
+ return {lo,hi,frac,mode,maxHz,ratio,vlo,vhi};
 }
-function entryFor(asset,chans,range,width,height){
+const viewOf=fv=>{const lo=clamp(+fv?.lo||0,0,1),hi=clamp(fv?.hi==null?1:+fv.hi,0,1);return hi-lo>=.01?{lo,hi}:{lo:0,hi:1}};
+const keyOf=(range,width,height,count,fv)=>[range.startSec,range.durationSec,width,height,count,fv.lo.toFixed(5),fv.hi.toFixed(5)].join(':');
+function entryFor(asset,chans,range,width,height,fv){
  let map=cache.get(asset);if(!map){map=new Map();cache.set(asset,map)}
- const key=[range.startSec,range.durationSec,width,height,chans.length].join(':');
+ const key=keyOf(range,width,height,chans.length,fv);
  let e=map.get(key);
  if(!e){
   const sr=asset.sampleRate||48000,laneH=Math.max(1,Math.floor(height/chans.length));
   e={key,asset,chans,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
-   map:rowMap(laneH,sr),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,owners:new Set(),seen:now()};
+   map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,owners:new Set(),seen:now()};
   while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
   map.set(key,e);
  }
@@ -139,14 +142,20 @@ function topDb(e){
  let acc=0,b=255;for(;b>0;b--){acc+=hist[b];if(acc>=n*.004)break}
  return clamp(b/2-127.5+3,-70,0);
 }
+const LITTLE=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+/** level byte (0.5 dB steps) → RGBA pixel of the profile, with the entry's auto-level (also used by the live morph image, so it looks exactly like the render) */
+function lutFor(e,profile,gainDb){
+ const rgb=ramp(SPECTRAL_PROFILES[profile]?profile:'turquoise'),lut=new Uint32Array(256),floor=topDb(e)-RANGE_DB;
+ for(let b=0;b<256;b++){
+  const db=b/2-127.5+gainDb,v=Math.pow(clamp((db-floor)/RANGE_DB,0,1),GAMMA),i=Math.round(v*255)*3,r=rgb[i],g=rgb[i+1],bl=rgb[i+2];
+  lut[b]=LITTLE?(255<<24|bl<<16|g<<8|r)>>>0:(r<<24|g<<16|bl<<8|255)>>>0;
+ }
+ return lut;
+}
 function render(e,profile,gainDb){
  const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version;
  if(e.renderKey===key&&e.img)return e.img;
- const rgb=ramp(profile),lut=new Uint32Array(256),little=new Uint8Array(new Uint32Array([1]).buffer)[0]===1,floor=topDb(e)-RANGE_DB;
- for(let b=0;b<256;b++){
-  const db=b/2-127.5+gainDb,v=Math.pow(clamp((db-floor)/RANGE_DB,0,1),GAMMA),i=Math.round(v*255)*3,r=rgb[i],g=rgb[i+1],bl=rgb[i+2];
-  lut[b]=little?(255<<24|bl<<16|g<<8|r)>>>0:(r<<24|g<<16|bl<<8|255)>>>0;
- }
+ const lut=lutFor(e,profile,gainDb);
  if(!e.img){e.img=document.createElement('canvas');e.img.width=e.width;e.img.height=e.height}
  const ctx=e.img.getContext('2d'),data=ctx.createImageData(e.width,e.height),px=new Uint32Array(data.data.buffer),lv=e.levels;
  const bg=lut[0];
@@ -158,23 +167,29 @@ function render(e,profile,gainDb){
 const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6'],[3520,'A7'],[7040,'A8'],[14080,'A9']];
 const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
 function grid(ctx,e,width){
- const {laneH,map:m,chans}=e,octPx=laneH*Math.LN2/Math.log(m.ratio),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
+ const {laneH,map:m,chans}=e,span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
+ const yOf=(c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
  ctx.save();ctx.font='600 9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3;
  for(let c=0;c<chans.length;c++){
   for(const [i,[hz,name]] of A_OCTAVES.entries()){
    if(hz>=m.maxHz)continue;
-   const y=Math.round(c*laneH+(1-Math.log(hz/MIN_HZ)/Math.log(m.ratio))*laneH)+.5,a4=hz===440;
+   const y=yOf(c,hz),a4=hz===440;if(y==null)continue;
    ctx.shadowBlur=0;ctx.strokeStyle=a4?'rgba(226,232,240,.16)':'rgba(226,232,240,.065)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();
    if(laneH>=36&&(i-3)%step===0){ctx.shadowBlur=3;ctx.fillStyle=a4?'rgba(241,245,249,.85)':'rgba(226,232,240,.5)';ctx.fillText(name+' '+hzText(hz),width-4,y-5)}
+  }
+  if(span<.999&&laneH>=36){/* zoomed in: the lane's frequency range at its top and bottom edge */
+   const top=MIN_HZ*Math.pow(m.ratio,m.vhi),bot=MIN_HZ*Math.pow(m.ratio,m.vlo),f=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
+   /* left, next to the L / R mark: the octave labels own the right edge */
+   ctx.save();ctx.textAlign='left';ctx.shadowBlur=3;ctx.fillStyle='rgba(103,232,249,.85)';ctx.textBaseline='top';ctx.fillText('↑ '+f(top),46,c*laneH+4);ctx.textBaseline='bottom';ctx.fillText('↓ '+f(bot),46,(c+1)*laneH-3);ctx.restore();
   }
   if(c){ctx.shadowBlur=0;ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
  }
  ctx.restore();
 }
 /** draws the spectrogram of `chans` (Float32Array per channel) for `range` into ctx; false = nothing drawable */
-function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null}={}){
+function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
- const e=entryFor(asset,chans,range,Math.round(width),Math.round(height));
+ const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
  if(onProgress)e.owners.add(onProgress);
  if(!e.complete){queue.add(e);schedule()}
  const gainDb=gain>0?20*Math.log10(gain):-120;
@@ -182,6 +197,13 @@ function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onP
  grid(ctx,e,width);
  return true;
 }
-function progress(asset,range,width,height,channelCount){const e=cache.get(asset)?.get([range.startSec,range.durationSec,Math.round(width),Math.round(height),channelCount].join(':'));return e?{done:e.done,total:e.width,complete:e.complete}:null}
-root.__XenWaveSpectral=Object.freeze({draw,progress,gradientCss,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ});
+function progress(asset,range,width,height,channelCount,freqView=null){const e=cache.get(asset)?.get(keyOf(range,Math.round(width),Math.round(height),channelCount,viewOf(freqView)));return e?{done:e.done,total:e.width,complete:e.complete}:null}
+/** the level image of a view (computed in slices like draw) — the live morph image warps exactly these levels */
+function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
+ if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
+ const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
+ if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
+ return e;
+}
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

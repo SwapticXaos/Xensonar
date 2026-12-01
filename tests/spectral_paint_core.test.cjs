@@ -83,6 +83,32 @@ test('transients: a click train pushed up a semitone stays sharp (energy away fr
  const smear=10*Math.log10(far/near);assert.ok(smear<-10,'smear '+smear.toFixed(1)+' dB');
 });
 
+test('time morph: dx = +20 frames moves a tone burst 20 hops later (± 1500 samples)',()=>{
+ const n=SR*3,x=new Float32Array(n),c0=SR;for(let i=-4800;i<4800;i++){const w=.5+.5*Math.cos(Math.PI*i/4800);x[c0+i]=.6*w*Math.sin(2*Math.PI*660*(c0+i)/SR)}
+ const an=session([x],0,n),f=P.createFields(an);fill(f.dx[0],an,()=>20);
+ const y=P.render(an,f).channels[0],centre=z=>{let e=0,t=0;for(let i=0;i<z.length;i++){const v=z[i]*z[i];e+=v;t+=v*i}return t/e};
+ const moved=centre(y)-centre(x);assert.ok(Math.abs(moved-20*P.HOP)<1500,'moved by '+moved.toFixed(0)+' samples (expected '+20*P.HOP+')');
+});
+
+test('time morph on a steady tone: level and frequency unchanged (± 1 dB, nothing else appears)',()=>{
+ const n=SR*2,x=sine(n,523.25,.5),an=session([x],0,n),f=P.createFields(an);fill(f.dx[0],an,()=>10);
+ const out=P.render(an,f),y=out.channels[0],m=[SR/2,SR*3/2];
+ assert.equal(out.nonFinite,0);assert.ok(Math.abs(db(tone(y,523.25,...m).mag/.5))<1,'level '+db(tone(y,523.25,...m).mag/.5).toFixed(2)+' dB');
+ assert.ok(db(tone(y,800,...m).mag/.5)<-60);
+});
+
+test('Painterly engine: untouched = exact; one-octave push lands on 880 Hz (± 3 dB), finite, 440 Hz gone; runtime measured',()=>{
+ const n=SR*2,x=add(sine(n,440,.5),noise(n,.05,4)),a=SR/4,b=SR*7/4;
+ let an=session([x,x.slice()],a,b);const dry=P.render(an,P.createFields(an),{engine:'painterly'}).channels[0];let e=0;for(let t=0;t<b-a;t++)e=Math.max(e,Math.abs(dry[t]-x[a+t]));
+ assert.ok(db(e/.55)<-100,'painterly without edits deviates '+db(e/.55).toFixed(1)+' dB');
+ const f=P.createFields(an),oct=Math.log(2)/Math.log(P.maxHz(SR)/P.MIN_HZ);fill(f.dy[0],an,()=>oct);fill(f.dy[1],an,()=>oct);
+ const t0=Date.now(),out=P.render(an,f,{engine:'painterly',iterations:16,ipdLock:true}),ms=Date.now()-t0,y=out.channels[0],m=[SR/2-a,SR-a];
+ console.log('# painterly 1.5 s stereo, full-axis push, 16 iterations: '+ms+' ms; 880 Hz '+db(tone(y,880,...m).mag/.5).toFixed(2)+' dB');
+ assert.equal(out.nonFinite,0);assert.ok(out.peak<1.2,'peak '+out.peak.toFixed(2));
+ assert.ok(Math.abs(db(tone(y,880,...m).mag/.5))<3,'880 Hz at '+db(tone(y,880,...m).mag/.5).toFixed(2)+' dB');
+ assert.ok(db(tone(y,440,...m).mag/.5)<-20);
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

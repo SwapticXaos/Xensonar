@@ -1,8 +1,10 @@
 'use strict';
-// Wave Editor (real app, real mouse): SPECTRAL-PAINT-01 stage 0+1 — the paint bar shows only in the Spectrum view; an eraser stroke is rendered
-// in the worker and shown; other audio edits wait while strokes are open; stroke Undo/Redo run through the editor's Undo; Apply writes ONE undo
-// step that changes only the session range (outside bit-identical) and removes energy in the painted band; document Undo restores the audio
-// exactly; a Morph Push upwards raises the spectral centroid. Usage: node tests/e2e/wave_spectral_paint.cjs dist/XenSonar_PROBE.html [shotDir]
+// Wave Editor (real app, real mouse): SPECTRAL-PAINT — tools sit in the Loop Mask header slot, the parameter row between Taktometer and editor
+// (folded away while Select is active and nothing is open); an eraser stroke is rendered in the worker; other audio edits wait while strokes
+// are open; stroke Undo/Redo run through the editor's Undo; Apply writes ONE undo step that changes only the session range (outside
+// bit-identical) and removes energy in the painted band; document Undo restores exactly; Morph Push shows a LIVE picture that matches the
+// rendered sound's spectrum far better than the original does; Expand spreads symmetrically while held; Alt + wheel zooms the frequency axis;
+// the host loop gets the preview asset. Usage: node tests/e2e/wave_spectral_paint.cjs dist/XenSonar_PROBE.html [shotDir]
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
 (async()=>{
  const shots=process.argv[3]||null;
@@ -13,63 +15,90 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const w=p.locator('[data-xen-send-wave-editor]');await w.scrollIntoViewIfNeeded();await w.click();
  await p.waitForFunction(()=>{const x=globalThis.__XenWaveUIW01;return !!x&&[...document.querySelectorAll('canvas')].some(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}})},null,{timeout:60000});await p.waitForTimeout(1500);
  await p.evaluate(()=>{const x=__XenWaveUIW01,c=[...document.querySelectorAll('canvas')].find(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}});window.__E=x.getEditor(c);window.__C=c});
- const bar=p.locator('[data-xwe-paint-bar]');
- assert.equal(await bar.count(),1,'one paint bar');assert.equal(await bar.isVisible(),false,'hidden in the Wave view');
- // a tool click switches to the Spectrum view and shows the bar
+ const shot=n=>shots?p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,n+'.png')}).catch(()=>{}):null;
+ // --- placement
+ const place=await p.evaluate(()=>{const slot=document.querySelector('[data-xwe-spectral-tools-slot]'),tools=document.querySelector('[data-xwe-paint-tools]'),bar=document.querySelector('[data-xwe-paint-bar]');
+  return {inSlot:!!slot&&slot.contains(tools),toolsVisible:!!tools&&!tools.hidden,barBeforeEditor:bar?.nextElementSibling===__E.overlay,barHidden:bar?.hidden}});
+ assert.deepEqual(place,{inSlot:true,toolsVisible:true,barBeforeEditor:true,barHidden:true},'tools in the Loop Mask header, parameter row folded away before the editor');
  await p.evaluate(()=>{const e=__E,C=__XenWaveCoreW01,f=e.doc.frames;e.setChannel('all');e.doc=C.setSelection(e.doc,Math.floor(f*.25),Math.floor(f*.6));e.refresh(false);e.applySelection?.();e.options.onViewChange?.()});await p.waitForTimeout(400);
- await p.evaluate(()=>__E.paint.setTool('eraser'));await p.waitForTimeout(500);
- assert.equal(await p.evaluate(()=>__XenWaveUIW01.viewMode()),'spectral','a paint tool opens the Spectrum view');assert.equal(await bar.isVisible(),true,'bar visible in Spectrum');
+ await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="eraser"]').click();await p.waitForTimeout(500);
+ assert.equal(await p.evaluate(()=>__XenWaveUIW01.viewMode()),'spectral','a paint tool opens the Spectrum view');
+ assert.equal(await p.locator('[data-xwe-paint-bar]').isVisible(),true,'parameter row shows with a tool');
  await p.waitForTimeout(2500);
- // band energy measure (the core's own STFT) over the session range
  await p.evaluate(()=>{window.__band=(chs,a,b,f0,f1)=>{const P=__XenSpectralPaintCore,sr=__E.doc.sampleRate,an=P.analyze({start:0,channels:chs},sr,a,b);let e=0,ec=0,tot=0;const bin=sr/P.N;
   for(let m=an.lay.inFirst+3;m<=an.lay.inLast-3;m++)for(let c=0;c<an.channels;c++)for(let k=1;k<P.K;k++){const re=an.spec[c].re[m*P.K+k],im=an.spec[c].im[m*P.K+k],pw=re*re+im*im,hz=k*bin;tot+=pw;ec+=pw*hz;if(hz>=f0&&hz<=f1)e+=pw}
   return {band:e,total:tot,centroid:ec/Math.max(1e-30,tot)}}});
- const P0=await p.evaluate(()=>({a:__E.doc.selection.start,b:__E.doc.selection.end,rev:__E.doc.revision,sr:__E.doc.sampleRate,frames:__E.doc.frames}));
+ const P0=await p.evaluate(()=>({a:__E.doc.selection.start,b:__E.doc.selection.end,rev:__E.doc.revision,frames:__E.doc.frames}));
  const before=await p.evaluate(({a,b})=>__band(__E.doc.channels,a,b,300,1200),P0);
- // eraser stroke, full intensity, along the L lane at ~600 Hz across the mask
+ // --- eraser stroke
  await p.evaluate(()=>{__E.paint.intensity=1;__E.paint.hardness=.8;__E.paint.size=34});
- const g=await p.evaluate(()=>{const r=__C.getBoundingClientRect(),d=__E.doc,v=d.viewport,sp=v.end-v.start,P=__XenSpectralPaintCore,u=P.hzToU(600,d.sampleRate);
-  return {x0:r.left+(d.selection.start-v.start)/sp*r.width,x1:r.left+(d.selection.end-v.start)/sp*r.width,yL:r.top+(1-u)*r.height/2,yR:r.top+r.height/2+(1-u)*r.height/2}});
+ const geo=()=>p.evaluate(()=>{const r=__C.getBoundingClientRect(),d=__E.doc,v=d.viewport,sp=v.end-v.start,P=__XenSpectralPaintCore,f=__E.freqView||{lo:0,hi:1},u=P.hzToU(600,d.sampleRate);
+  return {x0:r.left+(d.selection.start-v.start)/sp*r.width,x1:r.left+(d.selection.end-v.start)/sp*r.width,top:r.top,h:r.height,yL:r.top+(1-(u-f.lo)/(f.hi-f.lo))*r.height/2}});
+ let g=await geo();
  /* start 18 px inside: the outer 10 px of the mask are its resize handles, which keep priority over painting */
- const swipe=async y=>{await p.mouse.move(g.x0+18,y);await p.mouse.down();for(let i=1;i<=24;i++)await p.mouse.move(g.x0+18+(g.x1-g.x0-36)*i/24,y);await p.mouse.up()};
- await swipe(g.yL);
- if(shots)await p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,'paint_stroke.png')}).catch(()=>{});
- await p.waitForFunction(()=>__E.paint.session?.rendered&&!__E.paint.pending&&!__E.paint.renderTimer,null,{timeout:20000});
- const st=await p.evaluate(()=>({dirty:__E.paint.dirty,worker:!!__E.paint.worker,strokes:__E.paint.undoStack.length,overlay:getComputedStyle(document.querySelector('.xwe-paint-overlay')).display}));
- assert.deepEqual(st,{dirty:true,worker:true,strokes:1,overlay:'block'},'stroke rendered in the worker, overlay shown');
- await p.waitForTimeout(1500);
- if(shots)await p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,'paint_rendered.png')}).catch(()=>{});
- // other audio edits wait
+ await p.mouse.move(g.x0+18,g.yL);await p.mouse.down();for(let i=1;i<=24;i++)await p.mouse.move(g.x0+18+(g.x1-g.x0-36)*i/24,g.yL);await p.mouse.up();
+ const ready=()=>p.waitForFunction(()=>__E.paint.session?.rendered&&!__E.paint.pending&&!__E.paint.renderTimer&&!__E.paint.liveNeeded(),null,{timeout:30000});
+ await ready();await shot('paint_erase');
+ assert.deepEqual(await p.evaluate(()=>({dirty:__E.paint.dirty,worker:!!__E.paint.worker,strokes:__E.paint.undoStack.length})),{dirty:true,worker:true,strokes:1},'stroke rendered in the worker');
+ // host loop / overview play get the preview
+ assert.ok(await p.evaluate(()=>{const a=__XenSpectralPaint.previewAsset(__E.committedAsset||__E.source.sourceAsset);return !!a&&a.leftSamples===__E.paint.session.work[0]}),'host loop plays the preview asset');
  await p.evaluate(()=>__E.runEdit('delete'));await p.waitForTimeout(300);
  assert.equal(await p.evaluate(()=>__E.doc.revision),P0.rev,'delete is blocked while strokes are open');
- // stroke undo / redo through the editor's undo chain
  await p.evaluate(()=>__E.runEdit('undo'));assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),0,'undo takes the stroke back first');assert.equal(await p.evaluate(()=>__E.doc.revision),P0.rev);
  await p.evaluate(()=>__E.runEdit('redo'));assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),1,'redo brings it back');
- await p.waitForFunction(()=>!__E.paint.pending&&!__E.paint.renderTimer,null,{timeout:20000});
- // apply
+ await ready();
  await p.evaluate(()=>{window.__orig=__E.doc.channels.map(c=>c.slice())});
  await p.locator('[data-xwe-paint-apply]').click();
  await p.waitForFunction(rev=>__E.doc.revision===rev+1,P0.rev,{timeout:20000});
  const res=await p.evaluate(({a,b})=>{const d=__E.doc;let outside=0,inside=0;for(let c=0;c<d.channels.length;c++){const x=d.channels[c],o=__orig[c];for(let i=0;i<x.length;i++){if(i>=a&&i<b){if(x[i]!==o[i])inside++}else if(x[i]!==o[i])outside++}}return {outside,inside,len:d.frames,session:__E.paint.session}},P0);
- assert.equal(res.outside,0,'outside the session range the audio is bit-identical');assert.ok(res.inside>1000,'the session range changed');assert.equal(res.len,P0.frames,'length unchanged');assert.equal(res.session,null,'session closed after Apply');
+ assert.equal(res.outside,0,'outside the session range the audio is bit-identical');assert.ok(res.inside>1000,'the session range changed');assert.equal(res.len,P0.frames);assert.equal(res.session,null,'session closed after Apply');
  const after=await p.evaluate(({a,b})=>__band(__E.doc.channels,a,b,300,1200),P0);
- const dropDb=10*Math.log10(after.band/before.band);
- console.log('300–1200 Hz energy change after the eraser stroke (L lane, both channels via L+R): '+dropDb.toFixed(1)+' dB');
- assert.ok(dropDb<-6,'the painted band lost energy ('+dropDb.toFixed(1)+' dB)');
- // document undo restores exactly
+ const dropDb=10*Math.log10(after.band/before.band);console.log('300–1200 Hz after the eraser stroke: '+dropDb.toFixed(1)+' dB');
+ assert.ok(dropDb<-6,'the painted band lost energy');
  await p.evaluate(()=>__E.runEdit('undo'));await p.waitForTimeout(400);
- const restored=await p.evaluate(()=>{const d=__E.doc;let diff=0;for(let c=0;c<d.channels.length;c++)for(let i=0;i<d.frames;i++)if(d.channels[c][i]!==__orig[c][i])diff++;return {diff,rev:d.revision}});
- assert.equal(restored.diff,0,'document Undo restores the audio bit-exactly');
- // morph push upwards raises the centroid
- await p.evaluate(()=>{__E.paint.setTool('morph');__E.paint.intensity=1;__E.paint.size=90;__E.paint.hardness=.3});
- const g2=await p.evaluate(()=>{const r=__C.getBoundingClientRect(),d=__E.doc,v=d.viewport,sp=v.end-v.start;return {x0:r.left+(d.selection.start-v.start)/sp*r.width,x1:r.left+(d.selection.end-v.start)/sp*r.width,top:r.top,h:r.height}});
- for(const fx of [.2,.35,.5,.65,.8]){const x=g2.x0+(g2.x1-g2.x0)*fx,y=g2.top+g2.h*.36;await p.mouse.move(x,y);await p.mouse.down();for(let i=1;i<=10;i++)await p.mouse.move(x,y-i*3);await p.mouse.up()}
- await p.waitForFunction(()=>__E.paint.session?.rendered&&!__E.paint.pending&&!__E.paint.renderTimer,null,{timeout:30000});
- await p.waitForTimeout(1200);
- if(shots)await p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,'paint_morph.png')}).catch(()=>{});
- const c0=before.centroid,prev=await p.evaluate(({a,b})=>__band(__E.paint.session.work,a,b,0,1),P0);
- console.log('spectral centroid '+c0.toFixed(0)+' Hz → '+prev.centroid.toFixed(0)+' Hz after Morph Push up');
- assert.ok(prev.centroid>c0*1.03,'push up raises the centroid');
+ assert.equal(await p.evaluate(()=>{const d=__E.doc;let n=0;for(let c=0;c<d.channels.length;c++)for(let i=0;i<d.frames;i++)if(d.channels[c][i]!==__orig[c][i])n++;return n}),0,'document Undo restores bit-exactly');
+ // --- vertical zoom: Alt + wheel
+ await p.waitForTimeout(800);g=await geo();
+ await p.mouse.move((g.x0+g.x1)/2,g.top+g.h*.2);await p.keyboard.down('Alt');for(let i=0;i<4;i++){await p.mouse.wheel(0,-100);await p.waitForTimeout(60)}await p.keyboard.up('Alt');
+ const fv=await p.evaluate(()=>({...__E.freqView,label:document.querySelector('.xwe-paint-zoom-label')?.textContent}));
+ assert.ok(fv.hi-fv.lo<.5&&fv.label,'Alt + wheel zooms the frequency axis ('+JSON.stringify(fv)+')');
+ await p.waitForTimeout(2500);await shot('paint_zoomed');
+ await p.locator('[data-xwe-freq-zoom] button').nth(2).click();assert.deepEqual(await p.evaluate(()=>__E.freqView),{lo:0,hi:1},'Full resets the frequency axis');
+ // --- live morph: the picture during / right after the stroke vs the rendered sound's spectrum
+ await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="morph"]').click();
+ await p.evaluate(()=>{__E.paint.morphMode='push';__E.paint.intensity=1;__E.paint.size=70;__E.paint.hardness=.4;__E.paint.sync()});
+ await p.waitForTimeout(2500);g=await geo();
+ const lum=()=>p.evaluate(({x0,x1})=>{const c=__C,r=c.getBoundingClientRect(),k=c.width/r.width,a=Math.round((x0-r.left+40)*k),b=Math.round((x1-r.left-40)*k),h=Math.floor(c.height/2);
+  const read=cv=>{const d=cv.getContext('2d').getImageData(a,4,b-a,h-8).data,o=new Float32Array(d.length/4);for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o};
+  const comp=document.createElement('canvas');comp.width=c.width;comp.height=c.height;const ctx=comp.getContext('2d');ctx.drawImage(c,0,0);const ov=document.querySelector('[data-xwe-paint-overlay]');if(ov&&ov.style.display!=='none')ctx.drawImage(ov,0,0);return Array.from(read(comp))},g);
+ const orig=await lum();
+ const cx=(g.x0+g.x1)/2,cy=g.top+g.h*.3;await p.mouse.move(cx,cy);await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(cx+i,cy-i*2.5);await p.waitForTimeout(16)}
+ await p.waitForTimeout(120);const liveMid=await p.evaluate(()=>__E.paint.liveNeeded()&&!!__E.paint.warp);await shot('paint_live_mid');
+ await p.mouse.up();await p.waitForTimeout(60);
+ const live=await lum();
+ await ready();await p.waitForTimeout(400);
+ const rendered=await lum();await shot('paint_live_rendered');
+ const corr=(x,y)=>{let mx=0,my=0;for(let i=0;i<x.length;i++){mx+=x[i];my+=y[i]}mx/=x.length;my/=y.length;let sxy=0,sx=0,sy=0;for(let i=0;i<x.length;i++){const a=x[i]-mx,b=y[i]-my;sxy+=a*b;sx+=a*a;sy+=b*b}return sxy/Math.sqrt(sx*sy)};
+ const cLive=corr(live,rendered),cOrig=corr(orig,rendered);
+ console.log(`live picture vs rendered spectrum r=${cLive.toFixed(3)} · original vs rendered r=${cOrig.toFixed(3)}`);
+ assert.ok(liveMid,'during the drag the live picture is shown');
+ assert.ok(cLive>.75&&cLive>cOrig+.1,'the live picture already shows the result (r '+cLive.toFixed(3)+' vs original '+cOrig.toFixed(3)+')');
+ // --- expand while held: symmetric spreading around the brush centre
+ await p.evaluate(()=>{__E.paint.morphMode='expand';__E.paint.sync()});
+ const before2=await p.evaluate(()=>__E.paint.undoStack.length);
+ await p.mouse.move(cx+60,cy+10);await p.mouse.down();await p.waitForTimeout(500);await p.mouse.up();
+ const ex=await p.evaluate(()=>{const s=__E.paint.session,R=__XenSpectralPaintCore.ROWS,e=__E.paint.undoStack.at(-1),c=e.cols[Math.floor(e.cols.length/2)],a=e.after.get(c).dy[0],b0=e.before.get(c).dy[0];let up=0,down=0;for(let r=0;r<R;r++){const d=a[r]-b0[r];if(d>1e-4)up++;if(d<-1e-4)down++}return {up,down}});
+ assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),before2+1,'expand made one stroke');
+ assert.ok(ex.up>3&&ex.down>3,'expand pushes rows up AND down ('+JSON.stringify(ex)+')');
+ await ready();
+ // --- engine switch: the same strokes re-rendered with Painterly, a different (but finite) result
+ const pw=await p.evaluate(()=>Array.from(__E.paint.session.preview[0].subarray(0,48000)));
+ await p.locator('[data-xwe-paint-engine="painterly"]').click();
+ await p.waitForFunction(()=>__E.paint.session?.renderedVersion===__E.paint.session?.version&&!__E.paint.pending&&!__E.paint.renderTimer,null,{timeout:60000});
+ const pt=await p.evaluate(()=>{const y=__E.paint.session.preview[0];let fin=true;for(const v of y)if(!Number.isFinite(v)){fin=false;break}return {fin,head:Array.from(y.subarray(0,48000)),engine:__E.paint.engine}});
+ let diff=0;for(let i=0;i<pw.length;i++)diff=Math.max(diff,Math.abs(pw[i]-pt.head[i]));
+ assert.ok(pt.fin&&pt.engine==='painterly'&&diff>1e-4,'Painterly re-renders the same strokes differently (max diff '+diff.toExponential(2)+')');
+ await p.locator('[data-xwe-paint-engine="phase-warp"]').click();
  await p.evaluate(()=>__E.paint.clear());assert.equal(await p.evaluate(()=>__E.paint.session),null,'Clear closes the session');
- assert.deepEqual(errors,[]);console.log('PASS wave spectral paint: bar, worker render, block, stroke undo/redo, Apply (one step, outside bit-identical), Undo exact, Morph Push');await b.close();
+ assert.deepEqual(errors,[]);console.log('PASS wave spectral paint: header tools, folding row, worker render, block, undo/redo, Apply bit-exact outside, Undo exact, Alt-wheel zoom, live morph picture, expand, host-loop preview');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
