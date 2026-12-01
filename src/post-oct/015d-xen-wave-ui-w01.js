@@ -37,18 +37,33 @@ const core=()=>root.__XenWaveCoreW01,dsp=()=>root.__XenWaveDSPW01;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),fmt=(v,n=3)=>Number(v||0).toFixed(n);
 function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length&&asset.rightSamples?.length?[asset.leftSamples,asset.rightSamples]:[asset?.monoSamples||asset?.leftSamples||new Float32Array()]}
 function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key))return cache.get(key);const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span)));for(let i=a;i<b;i++){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>8)cache.clear();cache.set(key,result);return result}
-function drawStereo(ctx,asset,range,width,height,gain=1){
+/* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
+const VIEW_KEY='xensonar.waveEditor.view.v1';
+const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise'};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral}}catch{}return d})();
+function saveViewPrefs(){try{root.localStorage?.setItem(VIEW_KEY,JSON.stringify(viewPrefs))}catch{}}
+const spectralApi=()=>root.__XenWaveSpectral||null;
+const CLASSIC_WAVE={bg:'#030817',L:'#7dd3fc',R:'#c4a7ff',mid:'#33405a'};
+function waveProfile(){return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave]||CLASSIC_WAVE}
+function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  if(!asset)return false;
- const ps=peaks(asset,range,width),lane=height/ps.length;
- const editor=canvasOwners.get(ctx.canvas),hover=editor?.hoverChannelLabel;
- ctx.save();ctx.fillStyle='#030817';ctx.fillRect(0,0,width,height);
- for(let c=0;c<ps.length;c++){
-  const middle=lane*(c+.5),p=ps[c];
-  ctx.strokeStyle=c?'#c4a7ff':'#7dd3fc';ctx.lineWidth=1;ctx.beginPath();
-  for(let x=0;x<width;x++){ctx.moveTo(x+.5,middle-clamp(p[x*2+1]*gain,-1,1)*lane*.41);ctx.lineTo(x+.5,middle-clamp(p[x*2]*gain,-1,1)*lane*.41)}ctx.stroke();
-  ctx.strokeStyle='#33405a';ctx.beginPath();ctx.moveTo(0,middle+.5);ctx.lineTo(width,middle+.5);ctx.stroke();
-  const ch=ps.length===1?'MONO':c?'R':'L',isHover=hover?.canvas===ctx.canvas&&hover?.channel===ch;
+ const editor=canvasOwners.get(ctx.canvas),hover=editor?.hoverChannelLabel,cs=channels(asset),lane=height/cs.length,prof=waveProfile();
+ ctx.save();
+ let spectral=false;
+ if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor;try{spectral=spectralApi().draw(ctx,asset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
+ if(!spectral){
+  const ps=peaks(asset,range,width);
+  ctx.fillStyle=prof.bg;ctx.fillRect(0,0,width,height);
+  for(let c=0;c<ps.length;c++){
+   const middle=lane*(c+.5),p=ps[c];
+   ctx.strokeStyle=c?prof.R:prof.L;ctx.lineWidth=1;ctx.beginPath();
+   for(let x=0;x<width;x++){ctx.moveTo(x+.5,middle-clamp(p[x*2+1]*gain,-1,1)*lane*.41);ctx.lineTo(x+.5,middle-clamp(p[x*2]*gain,-1,1)*lane*.41)}ctx.stroke();
+   ctx.strokeStyle=prof.mid;ctx.beginPath();ctx.moveTo(0,middle+.5);ctx.lineTo(width,middle+.5);ctx.stroke();
+  }
+ }
+ for(let c=0;c<cs.length;c++){
+  const ch=cs.length===1?'MONO':c?'R':'L',isHover=hover?.canvas===ctx.canvas&&hover?.channel===ch;
   const selected=editor?.channel==='all'||editor?.channel===ch;
+  if(spectral){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=3}
   ctx.fillStyle=isHover?'#ffffff':selected?(c?'#e5cfff':'#b5f0ff'):'#72809a';
   ctx.font=`700 ${isHover?16:11}px system-ui`;
   ctx.fillText(ch,24,lane*c+18);
@@ -235,7 +250,7 @@ class Editor{
    const asset={channelCount:d.channels.length,leftSamples:d.channels[0],rightSamples:d.channels[1],monoSamples:d.channels[0],sampleRate:d.sampleRate};
    this.scratchPeakAsset={revision:d.revision,frames:d.frames,sampleRate:d.sampleRate,left:d.channels[0],right:d.channels[1]||null,asset};
   }
-  drawStereo(ctx,this.scratchPeakAsset.asset,{startSec:0,durationSec:d.frames/Math.max(1,d.sampleRate)},w,h);
+  drawStereo(ctx,this.scratchPeakAsset.asset,{startSec:0,durationSec:d.frames/Math.max(1,d.sampleRate)},w,h,1,this);
   const range=d.selection,from=Math.max(0,Math.min(w,range.start/Math.max(1,d.frames)*w)),to=Math.max(0,Math.min(w,range.end/Math.max(1,d.frames)*w));
   const vertical=(this.activeWorkspace==='scratch'?this.maskVertical:this.scratchContext?.maskVertical)||{top:0,bottom:1};
   const top=vertical.top*h,height=(vertical.bottom-vertical.top)*h;
@@ -320,6 +335,41 @@ class Editor{
   el.dataset.side=this.goldenMoveMode==='insert-right'?'right':'left';
   el.dataset.blocked=String(!!blocked);
   if(el.style.display!=='block')el.style.display='block';
+ }
+ /* WAVE-SPEC-01: Wave / Spectrum and the colour profile of the current view; every open editor follows */
+ get specProgress(){return this._specProgress||(this._specProgress=()=>this.requestSpecRedraw())}
+ requestSpecRedraw(){
+  if(this.specRedrawTimer)return;
+  this.specRedrawTimer=root.setTimeout(()=>{this.specRedrawTimer=0;if(viewPrefs.mode!=='spectral'||!this.enabled)return;this.options.onViewChange?.();this.drawScratchpad()},70);
+ }
+ setViewMode(mode){
+  if(mode!=='wave'&&mode!=='spectral')return;
+  viewPrefs.mode=mode;saveViewPrefs();
+  for(const e of liveEditors){e.syncViewUI();if(e.enabled){e.options.onViewChange?.();e.drawScratchpad()}}
+  this.setStatus(mode==='spectral'?'Spectrum view · frequency over time (log, 30 Hz – 20 kHz), brightness = level · overtones run as horizontal lines.':'Wave view · amplitude over time.');
+ }
+ setViewProfile(id){
+  const api=spectralApi(),table=viewPrefs.mode==='spectral'?api?.SPECTRAL_PROFILES:api?.WAVE_PROFILES;
+  if(!table?.[id])return;
+  viewPrefs[viewPrefs.mode==='spectral'?'spectral':'wave']=id;saveViewPrefs();
+  for(const e of liveEditors){e.syncViewUI();if(e.enabled){e.options.onViewChange?.();e.drawScratchpad()}}
+ }
+ syncViewUI(){
+  const g=this.viewGroup;if(!g)return;
+  const api=spectralApi(),spectral=viewPrefs.mode==='spectral';
+  g.dataset.mode=viewPrefs.mode;
+  g.querySelectorAll('[data-xwe-view-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweViewMode===viewPrefs.mode)));
+  const table=(spectral?api?.SPECTRAL_PROFILES:api?.WAVE_PROFILES)||{},current=spectral?viewPrefs.spectral:viewPrefs.wave,sel=this.viewProfileSelect;
+  if(sel){
+   const ids=Object.keys(table);
+   if(sel.dataset.table!==viewPrefs.mode){sel.replaceChildren(...ids.map(id=>$('option',{value:id},table[id].label)));sel.dataset.table=viewPrefs.mode}
+   sel.value=table[current]?current:ids[0]||'';
+   sel.title=spectral?'Colour profile of the Spectrum view':'Colour profile of the Wave view';
+  }
+  if(this.viewSwatch){
+   if(spectral)this.viewSwatch.style.background=api?.gradientCss(current)||'';
+   else{const p=waveProfile();this.viewSwatch.style.background=`linear-gradient(180deg,${p.L} 0 46%,${p.bg} 46% 54%,${p.R} 54% 100%)`}
+  }
  }
  syncGoldenMoveUI(){
   if(this.goldenMoveGroup){
@@ -1058,7 +1108,7 @@ class Editor{
    this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.viewSwatch=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
  }
@@ -1178,8 +1228,15 @@ class Editor{
  setIconButtonContent(gmInsRBtn,'goldenInsertRight','Insert',true);
  goldenGroup.append(goldenArmBtn,gmMixBtn,gmInsLBtn,gmInsRBtn);
  this.goldenMoveGroup=goldenGroup;
+ const viewGroup=$('div',{class:'xwe-view-group',role:'group','aria-label':'Waveform view','data-xwe-view-group':'true'});
+ const waveViewBtn=button('Wave',()=>this.setViewMode('wave'),{class:'xwe-view-btn','data-xwe-view-mode':'wave','aria-pressed':String(viewPrefs.mode==='wave'),title:'Wave view: amplitude over time'});
+ const specViewBtn=button('Spectrum',()=>this.setViewMode('spectral'),{class:'xwe-view-btn','data-xwe-view-mode':'spectral','aria-pressed':String(viewPrefs.mode==='spectral'),title:'Spectrum view (spectrogram): frequency over time on a log scale (30 Hz – 20 kHz), brightness = level. Overtones show as horizontal lines, noise as haze, attacks as vertical streaks.'});
+ this.viewSwatch=$('span',{class:'xwe-view-swatch','aria-hidden':'true'});
+ this.viewProfileSelect=$('select',{class:'xwe-view-profile','aria-label':'Colour profile','data-xwe-view-profile':'true',onchange:()=>this.setViewProfile(this.viewProfileSelect.value)});
+ viewGroup.append(waveViewBtn,specViewBtn,this.viewSwatch,this.viewProfileSelect);
+ this.viewGroup=viewGroup;this.syncViewUI();
  navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{title:'Zoom to Selection'}),button('Full View',()=>this.setEditorViewport(0,this.doc.frames),{title:'Show Full Waveform'}),snapZeroBtn,goldenGroup);
- toolMain.append(navGroup);
+ toolMain.append(viewGroup,navGroup);/* WAVE-SPEC-01: the view switch sits in the channel row, which has room */
  const utilGroup=$('div',{class:'xwe-tool-group xwe-tool-group-util'});
  const abOrig=button('A · Original',()=>this.preview('original'),{class:'xwe-btn-ab'});
  this.previewTargetButton=button('B · Project',()=>this.preview('document'),{class:'xwe-btn-ab'});
@@ -2169,6 +2226,6 @@ class Editor{
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
-root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},version:'W15-mixpaste-perchannel-percent'});
+root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},version:'W15-mixpaste-perchannel-percent'});
 })(globalThis);
 globalThis.__XenWaveUIW01;

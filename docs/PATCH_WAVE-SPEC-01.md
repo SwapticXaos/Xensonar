@@ -1,0 +1,19 @@
+# WAVE-SPEC-01 · Wave Editor: Spektralansicht (Spektrogramm) + Farbprofile
+
+Rollback: der Commit davor. Zone: KALT (nur Darstellung im geöffneten Wave Editor). Liest PCM, ändert nichts.
+Status: CODE_PRESENT, BROWSER_CHECKED (1 neuer Test, Screenshots geprüft).
+
+In der Kanalzeile der Toolbar (neben L · R · L+R) sitzt der Umschalter **Wave | Spectrum** mit Farbfeld und **Farbprofil**-Auswahl.
+Beide Wellenformen des Editors (Übersicht oben, Loop Mask unten) und das Scratchpad folgen.
+
+- **Spectrum:** Zeit → x, Frequenz → y logarithmisch (30 Hz … 20 kHz bzw. Nyquist), je Spur L/R, Pegel → Farbe. Hann-FFT 4096 pro Pixelspalte.
+  Obertöne erscheinen als waagerechte Linien, Rauschen als Schleier, Anschläge als senkrechte Streifen. Rasterlinien 50 Hz … 10 kHz, Beschriftung 100 / 1k / 10k rechts.
+  Auto-Pegel: die hellsten 0,4 % der Ansicht liegen oben im Profil (78 dB Fenster); der Raw-Gain-Regler hellt mit auf.
+  Berechnung in Zeitscheiben von ~10 ms, grob → fein (jede 16./8./4./2./1. Spalte): sofort ein Bild, die Seite hängt nie (Test: Timer-Verzug < 200 ms, gemessen ~18 ms).
+  Pegel werden je Ansicht gecacht; Profilwechsel und Gain färben nur um, ohne neue FFT.
+- **Farbprofile Spectrum:** Turquoise (Standard, wie Spectral Forge), Inferno, Magma, Viridis, Aurora, Violet / Gold, Ice, Greyscale.
+- **Farbprofile Wave:** Classic (Standard, pixelgleich wie bisher), Turquoise, Amber, Neon, Ember, Ice, Mono.
+- Jede Ansicht merkt sich ihr eigenes Profil; Ansicht und Profile werden im Browser gespeichert (`localStorage` `xensonar.waveEditor.view.v1`) und gelten für alle Wave Editoren.
+
+Dateien: `src/post-oct/015d-xen-wave-spectral-w01.js` (neu, im Chunk `wave-editor-ui`), `drawStereo` + Toolbar in `015d-xen-wave-ui-w01.js`, CSS `.xwe-view-*`.
+Test: `tests/e2e/wave_spectral_view.cjs`.

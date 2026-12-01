@@ -1,0 +1,183 @@
+
+/* WAVE-SPEC-01: Spektralansicht (Spektrogramm) und Farbprofile für den Wave Editor.
+   Zeit → x, Frequenz → y (logarithmisch, 30 Hz … Nyquist, pro Spur L/R), Pegel → Farbe des gewählten Profils.
+   Eine Hann-gefensterte FFT (4096) pro Pixelspalte; berechnet in Zeitscheiben von ~10 ms, grob → fein
+   (erst jede 16. Spalte, dann 8, 4, 2, 1), damit sofort ein Bild steht und die Oberfläche nie hängt.
+   Pegel werden als Bytes (0,5 dB) gecacht; Profilwechsel und Gain färben nur um, ohne neue FFT. Liest nur PCM. */
+(function(root){'use strict';
+if(root.__XenWaveSpectral)return;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=10,MAX_ENTRIES=6,STALE_MS=1500;
+/* ---------- colour profiles ---------- */
+const SPECTRAL_PROFILES=Object.freeze({
+ turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
+ inferno:{label:'Inferno',stops:[[0,'#000004'],[.18,'#280b54'],[.36,'#65156e'],[.54,'#9f2a63'],[.7,'#d44842'],[.84,'#f57d15'],[.94,'#fac228'],[1,'#fcffa4']]},
+ magma:{label:'Magma',stops:[[0,'#000004'],[.2,'#221150'],[.4,'#5f187f'],[.6,'#982d80'],[.76,'#d3436e'],[.9,'#f8765c'],[1,'#fcfdbf']]},
+ viridis:{label:'Viridis',stops:[[0,'#050210'],[.12,'#440154'],[.32,'#3b528b'],[.52,'#21918c'],[.74,'#5ec962'],[1,'#fde725']]},
+ aurora:{label:'Aurora',stops:[[0,'#020617'],[.28,'#1e1b4b'],[.5,'#6d28d9'],[.7,'#0ea5a4'],[.86,'#6ee7b7'],[1,'#ffffff']]},
+ xen:{label:'Violet / Gold',stops:[[0,'#030817'],[.3,'#2e1065'],[.55,'#9333ea'],[.78,'#f59e0b'],[.92,'#fde68a'],[1,'#fffbeb']]},
+ ice:{label:'Ice',stops:[[0,'#01040b'],[.35,'#0c2a5b'],[.62,'#2563eb'],[.84,'#93c5fd'],[1,'#ffffff']]},
+ grey:{label:'Greyscale',stops:[[0,'#000000'],[1,'#ffffff']]}
+});
+const WAVE_PROFILES=Object.freeze({
+ classic:{label:'Classic',bg:'#030817',L:'#7dd3fc',R:'#c4a7ff',mid:'#33405a'},
+ turquoise:{label:'Turquoise',bg:'#021012',L:'#2dd4bf',R:'#67e8f9',mid:'#164e54'},
+ amber:{label:'Amber',bg:'#0d0903',L:'#fbbf24',R:'#fb923c',mid:'#45330f'},
+ neon:{label:'Neon',bg:'#05030f',L:'#4ade80',R:'#f472b6',mid:'#2b2545'},
+ ember:{label:'Ember',bg:'#110405',L:'#fb7185',R:'#fdba74',mid:'#45181d'},
+ ice:{label:'Ice',bg:'#020713',L:'#93c5fd',R:'#e0f2fe',mid:'#1e3355'},
+ mono:{label:'Mono',bg:'#09090b',L:'#f4f4f5',R:'#a1a1aa',mid:'#3f3f46'}
+});
+const hex=h=>{const v=parseInt(h.slice(1),16);return [v>>16&255,v>>8&255,v&255]};
+const ramps=new Map();
+// 256 RGB entries for a profile
+function ramp(id){
+ const p=SPECTRAL_PROFILES[id]||SPECTRAL_PROFILES.turquoise;let r=ramps.get(p);if(r)return r;
+ r=new Uint8Array(256*3);const st=p.stops.map(([t,c])=>[t,hex(c)]);
+ for(let i=0;i<256;i++){const t=i/255;let k=1;while(k<st.length-1&&st[k][0]<t)k++;const [t0,a]=st[k-1],[t1,b]=st[k],u=clamp((t-t0)/Math.max(1e-6,t1-t0),0,1);for(let j=0;j<3;j++)r[i*3+j]=Math.round(a[j]+(b[j]-a[j])*u)}
+ ramps.set(p,r);return r;
+}
+function gradientCss(id){const p=SPECTRAL_PROFILES[id]||SPECTRAL_PROFILES.turquoise;return `linear-gradient(90deg,${p.stops.map(([t,c])=>`${c} ${Math.round(t*100)}%`).join(',')})`}
+/* ---------- FFT (radix-2, in place) ---------- */
+const rev=new Uint16Array(N),cosT=new Float64Array(N/2),sinT=new Float64Array(N/2),hann=new Float32Array(N);
+for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r;hann[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1))}
+for(let i=0;i<N/2;i++){cosT[i]=Math.cos(-2*Math.PI*i/N);sinT[i]=Math.sin(-2*Math.PI*i/N)}
+const re=new Float64Array(N),im=new Float64Array(N),power=new Float32Array(N/2+1);
+function fft(){
+ for(let i=0;i<N;i++){const j=rev[i];if(j>i){const t=re[i];re[i]=re[j];re[j]=t;const u=im[i];im[i]=im[j];im[j]=u}}
+ for(let size=2;size<=N;size<<=1){
+  const half=size>>1,step=N/size;
+  for(let s=0;s<N;s+=size)for(let k=0;k<half;k++){
+   const c=cosT[k*step],sn=sinT[k*step],a=s+k,b=a+half,tr=re[b]*c-im[b]*sn,ti=re[b]*sn+im[b]*c;
+   re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;
+  }
+ }
+}
+const NORM=1/((N/4)*(N/4));
+// power spectrum (full-scale sine ≈ 0 dB) of the window centred at `centre`
+function spectrum(samples,centre){
+ const s0=centre-N/2,len=samples.length;
+ for(let i=0;i<N;i++){const j=s0+i;re[i]=j>=0&&j<len?(samples[j]||0)*hann[i]:0;im[i]=0}
+ fft();
+ for(let k=0;k<=N/2;k++)power[k]=(re[k]*re[k]+im[k]*im[k])*NORM;
+}
+/* ---------- per-view entries ---------- */
+const cache=new WeakMap();
+const queue=new Set();let pumping=false;
+const now=()=>root.performance?.now?.()??Date.now();
+// row → bin mapping for one lane (top row = highest frequency)
+function rowMap(laneH,sampleRate){
+ const maxHz=Math.min(20000,sampleRate/2*.98),binHz=sampleRate/N,ratio=maxHz/MIN_HZ;
+ const lo=new Int32Array(laneH),hi=new Int32Array(laneH),frac=new Float32Array(laneH),mode=new Uint8Array(laneH);
+ const f=y=>MIN_HZ*Math.pow(ratio,1-y/laneH);
+ for(let y=0;y<laneH;y++){
+  const fTop=f(y),fBot=f(y+1),fMid=f(y+.5),b0=Math.floor(fBot/binHz),b1=Math.ceil(fTop/binHz);
+  if(b1-b0>2){mode[y]=1;lo[y]=clamp(b0,0,N/2);hi[y]=clamp(b1,0,N/2)}
+  else{const b=fMid/binHz;lo[y]=clamp(Math.floor(b),0,N/2-1);hi[y]=lo[y]+1;frac[y]=b-Math.floor(b)}
+ }
+ return {lo,hi,frac,mode,maxHz,ratio};
+}
+function entryFor(asset,chans,range,width,height){
+ let map=cache.get(asset);if(!map){map=new Map();cache.set(asset,map)}
+ const key=[range.startSec,range.durationSec,width,height,chans.length].join(':');
+ let e=map.get(key);
+ if(!e){
+  const sr=asset.sampleRate||48000,laneH=Math.max(1,Math.floor(height/chans.length));
+  e={key,asset,chans,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
+   map:rowMap(laneH,sr),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,owners:new Set(),seen:now()};
+  while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
+  map.set(key,e);
+ }
+ e.seen=now();
+ return e;
+}
+function computeColumn(e,x){
+ const {chans,laneH,map:m,width,levels}=e,centre=Math.round(e.start+(x+.5)/width*e.span);
+ for(let c=0;c<chans.length;c++){
+  spectrum(chans[c],centre);
+  const top=c*laneH;
+  for(let y=0;y<laneH;y++){
+   let p;
+   if(m.mode[y]){p=0;for(let b=m.lo[y];b<=m.hi[y];b++)p+=power[b];p/=m.hi[y]-m.lo[y]+1}
+   else p=power[m.lo[y]]*(1-m.frac[y])+power[m.hi[y]]*m.frac[y];
+   const db=p>1e-14?10*Math.log10(p):-140;
+   levels[(top+y)*width+x]=clamp(Math.round((db+127.5)*2),0,255);
+  }
+ }
+}
+// copy column x into x+1 … x+n-1 (coarse preview until the finer passes arrive)
+function smear(e,x,n){
+ const {width,levels,height,exact}=e;
+ for(let k=1;k<n&&x+k<width;k++){if(exact[x+k])continue;for(let y=0;y<height;y++)levels[y*width+x+k]=levels[y*width+x]}
+}
+function work(e,deadline){
+ while(now()<deadline){
+  if(e.next>=e.width){if(e.stride===1){e.complete=true;return true}e.stride>>=1;e.next=0;continue}
+  const x=e.next;e.next+=e.stride;
+  if(e.exact[x])continue;
+  computeColumn(e,x);e.exact[x]=1;e.done++;smear(e,x,e.stride);
+ }
+ return false;
+}
+function pump(){
+ pumping=false;
+ const t=now();let best=null;
+ for(const e of queue){if(t-e.seen>STALE_MS){queue.delete(e);continue}if(!best||e.seen>best.seen)best=e}
+ if(!best)return;
+ const finished=work(best,t+SLICE_MS);best.version++;
+ if(finished)queue.delete(best);
+ for(const notify of best.owners)try{notify()}catch{}
+ if(queue.size)schedule();
+}
+function schedule(){if(pumping)return;pumping=true;root.setTimeout(pump,0)}
+/* ---------- painting ---------- */
+// auto-level: the brightest 0.4 % of the view sit at the top of the profile (quiet takes stay readable), at most 0 dBFS
+function topDb(e){
+ const hist=new Uint32Array(256),lv=e.levels;let n=0;
+ for(let i=0;i<lv.length;i+=3)if(lv[i]){hist[lv[i]]++;n++}
+ if(!n)return 0;
+ let acc=0,b=255;for(;b>0;b--){acc+=hist[b];if(acc>=n*.004)break}
+ return clamp(b/2-127.5+3,-70,0);
+}
+function render(e,profile,gainDb){
+ const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version;
+ if(e.renderKey===key&&e.img)return e.img;
+ const rgb=ramp(profile),lut=new Uint32Array(256),little=new Uint8Array(new Uint32Array([1]).buffer)[0]===1,floor=topDb(e)-RANGE_DB;
+ for(let b=0;b<256;b++){
+  const db=b/2-127.5+gainDb,v=Math.pow(clamp((db-floor)/RANGE_DB,0,1),GAMMA),i=Math.round(v*255)*3,r=rgb[i],g=rgb[i+1],bl=rgb[i+2];
+  lut[b]=little?(255<<24|bl<<16|g<<8|r)>>>0:(r<<24|g<<16|bl<<8|255)>>>0;
+ }
+ if(!e.img){e.img=document.createElement('canvas');e.img.width=e.width;e.img.height=e.height}
+ const ctx=e.img.getContext('2d'),data=ctx.createImageData(e.width,e.height),px=new Uint32Array(data.data.buffer),lv=e.levels;
+ const bg=lut[0];
+ for(let i=0;i<lv.length;i++)px[i]=lv[i]?lut[lv[i]]:bg;
+ ctx.putImageData(data,0,0);e.renderKey=key;return e.img;
+}
+function grid(ctx,e,width){
+ const {laneH,map:m,chans}=e,marks=[[50,0],[100,1],[200,0],[500,0],[1000,1],[2000,0],[5000,0],[10000,1]];
+ ctx.save();ctx.font='600 9.5px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
+ for(let c=0;c<chans.length;c++){
+  for(const [hz,major] of marks){
+   if(hz>=m.maxHz)continue;
+   const y=Math.round(c*laneH+(1-Math.log(hz/MIN_HZ)/Math.log(m.ratio))*laneH)+.5;
+   ctx.strokeStyle=major?'rgba(226,232,240,.2)':'rgba(226,232,240,.09)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width-(major?30:0),y);ctx.stroke();
+   if(major&&laneH>=46){ctx.fillStyle='rgba(226,232,240,.62)';ctx.fillText(hz>=1000?hz/1000+'k':String(hz),width-4,y)}
+  }
+  if(c){ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
+ }
+ ctx.restore();
+}
+/** draws the spectrogram of `chans` (Float32Array per channel) for `range` into ctx; false = nothing drawable */
+function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null}={}){
+ if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
+ const e=entryFor(asset,chans,range,Math.round(width),Math.round(height));
+ if(onProgress)e.owners.add(onProgress);
+ if(!e.complete){queue.add(e);schedule()}
+ const gainDb=gain>0?20*Math.log10(gain):-120;
+ ctx.drawImage(render(e,SPECTRAL_PROFILES[profile]?profile:'turquoise',gainDb),0,0,width,height);
+ grid(ctx,e,width);
+ return true;
+}
+function progress(asset,range,width,height,channelCount){const e=cache.get(asset)?.get([range.startSec,range.durationSec,Math.round(width),Math.round(height),channelCount].join(':'));return e?{done:e.done,total:e.width,complete:e.complete}:null}
+root.__XenWaveSpectral=Object.freeze({draw,progress,gradientCss,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ});
+})(typeof window!=='undefined'?window:globalThis);

@@ -918,6 +918,7 @@
       "id": "js-015d-xen-chunk-wave-editor-ui",
       "oct28_section": null,
       "files": [
+        "src/post-oct/015d-xen-wave-spectral-w01.js",
         "src/post-oct/015d-xen-wave-ui-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
       ]
