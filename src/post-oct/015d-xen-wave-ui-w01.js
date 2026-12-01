@@ -1253,7 +1253,7 @@ class Editor{
  viewGroup.append(waveViewBtn,specViewBtn,this.viewSwatch,this.viewProfileSelect);
  this.viewGroup=viewGroup;this.syncViewUI();
  navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{title:'Zoom to Selection'}),button('Full View',()=>this.setEditorViewport(0,this.doc.frames),{title:'Show Full Waveform'}),snapZeroBtn,goldenGroup);
- toolMain.append(viewGroup,navGroup);/* WAVE-SPEC-01: the view switch sits in the channel row, which has room */
+ toolMain.append(navGroup);
  const utilGroup=$('div',{class:'xwe-tool-group xwe-tool-group-util'});
  const abOrig=button('A · Original',()=>this.preview('original'),{class:'xwe-btn-ab'});
  this.previewTargetButton=button('B · Project',()=>this.preview('document'),{class:'xwe-btn-ab'});
@@ -1264,6 +1264,7 @@ class Editor{
  const wavExport=button('',()=>this.downloadWav(),{class:'xwe-btn-export','aria-label':'Download WAV',title:'Download edited audio as WAV'});
  setIconButtonContent(wavExport,'download','WAV');
  exportGroup.append(this.formatSelect,wavExport);
+ utilGroup.prepend(viewGroup);/* WAVE-SPEC-03: the view switch lives in the display/output row, which has room; in the channel row it pushed the navigation into an extra line */
  utilGroup.append(abOrig,this.previewTargetButton,exportGroup);
  toolMain.append(utilGroup);
  const fxActions=$('div',{class:'xwe-fx-actions'});

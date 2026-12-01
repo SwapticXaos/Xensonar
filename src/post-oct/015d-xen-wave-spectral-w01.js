@@ -153,17 +153,21 @@ function render(e,profile,gainDb){
  for(let i=0;i<lv.length;i++)px[i]=lv[i]?lut[lv[i]]:bg;
  ctx.putImageData(data,0,0);e.renderKey=key;return e.img;
 }
+/* Reference lines are the OCTAVES OF A (A1 = 55 Hz … A9 = 14 080 Hz; A4 = 440): an octave is the one interval every tuning shares, so they read
+   musically in any tuning. Hairlines only; the numbers sit at the right edge. */
+const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6'],[3520,'A7'],[7040,'A8'],[14080,'A9']];
+const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
 function grid(ctx,e,width){
- const {laneH,map:m,chans}=e,marks=[[50,0],[100,1],[200,0],[500,0],[1000,1],[2000,0],[5000,0],[10000,1]];
- ctx.save();ctx.font='600 9.5px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
+ const {laneH,map:m,chans}=e,octPx=laneH*Math.LN2/Math.log(m.ratio),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
+ ctx.save();ctx.font='600 9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3;
  for(let c=0;c<chans.length;c++){
-  for(const [hz,major] of marks){
+  for(const [i,[hz,name]] of A_OCTAVES.entries()){
    if(hz>=m.maxHz)continue;
-   const y=Math.round(c*laneH+(1-Math.log(hz/MIN_HZ)/Math.log(m.ratio))*laneH)+.5;
-   ctx.strokeStyle=major?'rgba(226,232,240,.2)':'rgba(226,232,240,.09)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width-(major?30:0),y);ctx.stroke();
-   if(major&&laneH>=46){ctx.fillStyle='rgba(226,232,240,.62)';ctx.fillText(hz>=1000?hz/1000+'k':String(hz),width-4,y)}
+   const y=Math.round(c*laneH+(1-Math.log(hz/MIN_HZ)/Math.log(m.ratio))*laneH)+.5,a4=hz===440;
+   ctx.shadowBlur=0;ctx.strokeStyle=a4?'rgba(226,232,240,.16)':'rgba(226,232,240,.065)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();
+   if(laneH>=36&&(i-3)%step===0){ctx.shadowBlur=3;ctx.fillStyle=a4?'rgba(241,245,249,.85)':'rgba(226,232,240,.5)';ctx.fillText(name+' '+hzText(hz),width-4,y-5)}
   }
-  if(c){ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
+  if(c){ctx.shadowBlur=0;ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
  }
  ctx.restore();
 }

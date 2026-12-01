@@ -22,3 +22,7 @@ Test: `tests/e2e/wave_spectral_view.cjs`.
 - Toolbar: Ansichts-Gruppe und Profil-Auswahl haben feste Breite (kein Umbruch mehr beim Wechsel Wave ⇄ Spectrum, auch bei großer Ansicht).
 - Golden Move: In der Spektralansicht zeigt die beim Ziehen mitgeführte Maske einen Ausschnitt des Spektrums (aus dem Bild beim Drag-Start) statt der goldenen Wellenform.
 - Test: `tests/e2e/wave_spectral_layout.cjs` (3 Fenstergrößen, alle Profile; Ghost-Farbprüfung).
+
+## Nachtrag WAVE-SPEC-03
+- Der Wave|Spectrum-Umschalter sitzt jetzt in der Zeile A · Original / B · Project / WAV (dort ist viel Platz). In der Kanalzeile hatte er die Navigation in eine zusätzliche Toolbar-Zeile gedrängt. Test: Toolbar hat mit und ohne Umschalter dieselbe Höhe (1000 / 1440 / 2200 px).
+- Raster der Spektralansicht: Haarlinien nur noch auf den **Oktaven von A** (A1 55 Hz … A9 14 kHz, A4 = 440 Hz etwas heller), Zahlen am rechten Rand, nur so viele beschriftet wie Platz haben (A4 immer). Oktaven sind in jeder Stimmung gleich, daher musikalisch lesbar.

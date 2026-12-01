@@ -15,6 +15,11 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
    const layout=()=>p.evaluate(()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),tb=q('.xwe-toolbar'),g=q('[data-xwe-view-group]'),ch=q('.xwe-channel-modes');return {tb:Math.round(tb.height),gy:Math.round(g.top),gh:Math.round(g.height),gw:Math.round(g.width),chy:Math.round(ch.top)}});
    const group=p.locator('[data-xwe-view-group]'),sel=p.locator('[data-xwe-view-profile]');
    const base=await layout();
+   // the group must not cost a toolbar line: same height as without it
+   const without=await p.evaluate(()=>{const g=document.querySelector('[data-xwe-view-group]');g.style.display='none';const h=Math.round(document.querySelector('.xwe-toolbar').getBoundingClientRect().height);g.style.display='';return h});
+   assert.equal(base.tb,without,vp.width+'px: view switch adds no toolbar line ('+base.tb+' vs '+without+')');
+   const row=await p.evaluate(()=>{const v=document.querySelector('[data-xwe-view-group]').getBoundingClientRect(),a=document.querySelector('.xwe-btn-ab').getBoundingClientRect();return Math.abs(v.top-a.top)<8});
+   assert.ok(row,vp.width+'px: view switch shares its row with A · Original / WAV');
    for(const id of ['spectral','wave','spectral','wave']){await group.locator(`[data-xwe-view-mode="${id}"]`).click();await p.waitForTimeout(300);assert.deepEqual(await layout(),base,vp.width+'px: toolbar identical in '+id)}
    for(const prof of ['classic','amber','neon']){await sel.selectOption(prof);assert.deepEqual(await layout(),base,vp.width+'px: wave profile '+prof)}
    await group.locator('[data-xwe-view-mode="spectral"]').click();
