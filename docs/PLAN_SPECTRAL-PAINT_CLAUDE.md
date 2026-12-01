@@ -63,3 +63,8 @@ Wave Editor (Main Thread)                         Spectral Worker (Blob-Worker, 
 - Phase-Warp für Bin k mit Verschiebung d (log-Einheiten): Quellfrequenz fₛ = f_k · e^(−d·ln(maxHz/30)), Betrag linear aus dem Quellframe interpoliert,
   Phase = Vorgänger-Ausgabephase + Hop · r · ω_inst(Quelle), r = f_k / fₛ; Peak-Locking: Nicht-Spitzen-Bins übernehmen die Phasenbeziehung zur nächsten Spitze.
   Unverschobene Zellen: Original × gain (exakt). Bei L+R: R-Phase = L-Ausgabephase + ursprüngliche IPD.
+
+## 5. Stand der Umsetzung
+- **Stufe 0 + 1: umgesetzt** (SPECTRAL-PAINT-01, `docs/PATCH_SPECTRAL-PAINT-01.md`). Kern, Worker, Mal-Leiste, Overlay, Pinsel, Radierer (Attenuate/Restore),
+  Morph Push (Frequenz), eine Undo-Kette, Sperre anderer Änderungen, Vorschau über Play/Loop/B, Apply als ein Undo-Schritt. Tests: Node 6/6, Browser-E2E.
+- Offen für Stufe 1-Feinschliff: nur den geänderten Zeitstreifen neu rendern (statt ganzer Sitzung).

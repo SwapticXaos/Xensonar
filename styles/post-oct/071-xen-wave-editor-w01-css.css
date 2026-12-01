@@ -1602,3 +1602,26 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-toolbar .xwe-view-group select.xwe-view-profile{flex:none;width:auto;height:24px;min-height:24px;padding:0 2px 3px 5px;border:1px solid #31415f;border-radius:4px;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer;
  background:#091222 var(--xwe-profile-strip,none) no-repeat left bottom/100% 3px}
 .xwe-toolbar .xwe-view-group select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
+/* SPECTRAL-PAINT-01: Mal-Leiste (nur Spektralansicht) unter der Toolbar, Overlay über der Loop-Mask-Wellenform */
+.xwe-paint-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:4px 10px;border-bottom:1px solid #24314c;background:#0a1222}
+.xwe-paint-bar[hidden]{display:none}
+.xwe-paint-tools,.xwe-paint-seg,.xwe-paint-actions{display:inline-flex;align-items:center;gap:2px}
+.xwe-paint-tools{padding:2px;border:1px solid #31415f;border-radius:6px;background:#0d1526}
+.xwe-inline .xwe-paint-bar button{min-height:24px;height:24px;padding:0 8px;border:1px solid #31415f;border-radius:4px;background:#0f1a2e;color:#c9d6ec;font-size:11px;font-weight:600;cursor:pointer}
+.xwe-inline .xwe-paint-bar button:hover:not(:disabled){background:#1f2f4f;border-color:#7492c9;color:#fff}
+.xwe-inline .xwe-paint-bar button[aria-pressed="true"]{background:rgba(8,145,178,.45);border-color:#67e8f9;color:#ecfeff}
+.xwe-inline .xwe-paint-bar .xwe-paint-tool{display:inline-flex;align-items:center;justify-content:center;width:28px;padding:0;border-color:transparent;background:transparent;color:#a9bad6}
+.xwe-paint-context{display:inline-flex;align-items:center;min-width:0}
+.xwe-paint-note{font-size:11px;color:#c4b5fd;font-weight:600}
+.xwe-paint-params{display:inline-flex;align-items:center;gap:10px}
+.xwe-paint-slider{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#9fb4d4}
+.xwe-paint-slider input[type=range]{width:78px;accent-color:#22d3ee}
+.xwe-paint-value{min-width:38px;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#e2e8f0}
+.xwe-paint-engine{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#67e8f9;padding:2px 6px;border:1px solid rgba(103,232,249,.35);border-radius:4px}
+.xwe-paint-info{flex:1;min-width:90px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ea3c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xwe-paint-bar[data-rendering="true"] .xwe-paint-info{color:#67e8f9}
+.xwe-inline .xwe-paint-bar .xwe-paint-apply{background:#0e5f74;border-color:#22d3ee;color:#ecfeff}
+.xwe-inline .xwe-paint-bar .xwe-paint-apply:hover:not(:disabled){background:#0e7490;border-color:#67e8f9}
+.xwe-inline .xwe-paint-bar button:disabled{opacity:.4;cursor:default}
+.xwe-paint-overlay{position:absolute;pointer-events:none;z-index:21;display:none}
+canvas[data-xwe-paint-tool]:not([data-xwe-hover-hit]){cursor:crosshair!important}
