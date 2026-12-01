@@ -1602,3 +1602,284 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-toolbar .xwe-view-group select.xwe-view-profile{flex:none;width:auto;height:24px;min-height:24px;padding:0 2px 3px 5px;border:1px solid #31415f;border-radius:4px;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer;
  background:#091222 var(--xwe-profile-strip,none) no-repeat left bottom/100% 3px}
 .xwe-toolbar .xwe-view-group select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
+
+/* WAVE-SPECTRAL-PAINT: Horizontal Forge-style paint tool bar in Loop Mask header,
+   compact parameter & resynthesis strip directly below Taktometer, and transparent 60-fps overlay canvas. */
+.xsp-loopmask-head{
+ gap:8px;
+ flex-wrap:wrap;
+ align-items:center;
+}
+.xsp-loopmask-right{
+ display:inline-flex;
+ align-items:center;
+ gap:7px;
+ margin-left:auto;
+ min-width:0;
+ max-width:100%;
+ flex-wrap:wrap;
+ justify-content:flex-end;
+}
+.xsp-tools-slot{
+ display:inline-flex;
+ align-items:center;
+ min-width:0;
+ max-width:100%;
+}
+.xsp-tools-slot:empty{display:none}
+.xsp-tools-bar{
+ display:inline-flex;
+ align-items:center;
+ gap:2px;
+ padding:2px 3px;
+ border:1px solid #29364f;
+ border-radius:5px;
+ background:#0a1120;
+ max-width:100%;
+ overflow-x:auto;
+ scrollbar-width:none;
+}
+.xsp-tools-bar::-webkit-scrollbar{display:none}
+.xsp-tool-btn{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ flex:0 0 auto;
+ width:24px;
+ height:22px;
+ padding:0;
+ border:1px solid transparent;
+ border-radius:4px;
+ background:transparent;
+ color:#8fa4c8;
+ cursor:pointer;
+ transition:background-color .12s ease,border-color .12s ease,color .12s ease;
+}
+.xsp-tool-btn:hover{
+ background:#17243d;
+ border-color:#42567a;
+ color:#e2f0ff;
+}
+.xsp-tool-btn:focus-visible{
+ outline:2px solid #67e8f9;
+ outline-offset:-1px;
+}
+.xsp-tool-btn[aria-pressed="true"]{
+ background:rgba(8,145,178,.32);
+ border-color:#38bdf8;
+ color:#e0f7ff;
+ box-shadow:inset 0 -2px 0 #22d3ee;
+}
+.xsp-tool-btn.xsp-tool-select[aria-pressed="true"]{
+ background:#1a2842;
+ border-color:#64748b;
+ color:#e2e8f0;
+ box-shadow:none;
+}
+.xsp-tool-btn[data-xsp-tool="morph"][aria-pressed="true"]{
+ background:rgba(126,34,206,.34);
+ border-color:#c084fc;
+ color:#f5e8ff;
+ box-shadow:inset 0 -2px 0 #c084fc;
+}
+.xsp-tool-btn[data-xsp-tool="eraser"][aria-pressed="true"]{
+ background:rgba(153,27,27,.36);
+ border-color:#f87171;
+ color:#fee2e2;
+ box-shadow:inset 0 -2px 0 #f87171;
+}
+.xsp-tool-btn svg{
+ display:block;
+ width:14px;
+ height:14px;
+ pointer-events:none;
+}
+
+/* Transparent 60-fps interactive overlay positioned directly over detailCanvas */
+.xsp-overlay-canvas{
+ position:absolute;
+ z-index:6;
+ display:block;
+ pointer-events:none;
+ touch-action:none;
+}
+.xsp-overlay-canvas.is-interactive,
+.xsp-overlay-canvas[data-active="true"]{
+ pointer-events:auto;
+}
+
+/* Collapsible Parameter & Resynthesis Strip (directly below Taktometer, above Wave Editor / Play / Loop) */
+.xsp-param-bar{
+ display:flex;
+ flex-direction:column;
+ gap:5px;
+ margin:4px 0 6px;
+ padding:6px 10px;
+ border:1px solid #2b3c5c;
+ border-radius:7px;
+ background:linear-gradient(180deg,#0c1426 0%,#080e1c 100%);
+ color:#dbeafe;
+ font:11px/1.35 system-ui,-apple-system,sans-serif;
+ box-shadow:inset 0 1px 0 rgba(103,232,249,.08);
+}
+.xsp-param-bar[hidden]{display:none!important}
+.xsp-param-bar[data-xsp-dirty="true"]{
+ border-color:#1fb5c4;
+ box-shadow:0 0 0 1px rgba(34,211,238,.18),inset 0 1px 0 rgba(103,232,249,.14);
+}
+.xsp-param-row{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:7px 10px;
+ min-width:0;
+}
+.xsp-param-context{
+ padding-top:5px;
+ border-top:1px solid #1e2b45;
+}
+.xsp-param-context[hidden]{display:none!important}
+.xsp-active-tool-name{
+ font-weight:700;
+ font-size:11px;
+ letter-spacing:.03em;
+ color:#67e8f9;
+ min-width:60px;
+ white-space:nowrap;
+}
+.xsp-seg-group{
+ display:inline-flex;
+ align-items:center;
+ gap:1px;
+ padding:2px;
+ border:1px solid #2a3956;
+ border-radius:5px;
+ background:#070c17;
+ flex:0 0 auto;
+}
+.xsp-seg-btn{
+ min-height:22px;
+ padding:2px 7px;
+ border:1px solid transparent;
+ border-radius:3px;
+ background:transparent;
+ color:#94a9cb;
+ font:600 10.5px/16px system-ui,sans-serif;
+ white-space:nowrap;
+ cursor:pointer;
+ transition:background-color .12s ease,border-color .12s ease,color .12s ease;
+}
+.xsp-seg-btn:hover{
+ background:#16233b;
+ color:#e2f0ff;
+}
+.xsp-seg-btn[aria-pressed="true"]{
+ background:#12344d;
+ border-color:#38bdf8;
+ color:#e0f7ff;
+}
+.xsp-seg-btn:focus-visible,
+.xsp-act-btn:focus-visible,
+.xsp-select:focus-visible{
+ outline:2px solid #67e8f9;
+ outline-offset:1px;
+}
+.xsp-slider-field{
+ display:inline-flex;
+ align-items:center;
+ gap:5px;
+ min-width:0;
+ white-space:nowrap;
+}
+.xsp-slider-lbl{
+ font-size:10.5px;
+ font-weight:600;
+ color:#8ea4c6;
+ letter-spacing:.02em;
+}
+.xsp-slider{
+ width:70px;
+ height:14px;
+ margin:0;
+ accent-color:#22d3ee;
+ cursor:pointer;
+}
+.xsp-slider-sm{
+ width:54px;
+}
+.xsp-slider-val{
+ min-width:34px;
+ text-align:right;
+ font:600 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+ font-variant-numeric:tabular-nums;
+ color:#cbd9f0;
+}
+.xsp-ctx-block{
+ display:inline-flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:6px 8px;
+ min-width:0;
+}
+.xsp-ctx-block[hidden]{display:none!important}
+.xsp-select{
+ height:24px;
+ max-width:190px;
+ padding:0 6px;
+ border:1px solid #314364;
+ border-radius:4px;
+ background:#0b1324;
+ color:#dbeafe;
+ font:600 11px/22px system-ui,sans-serif;
+ cursor:pointer;
+}
+.xsp-param-actions{
+ display:inline-flex;
+ align-items:center;
+ gap:5px;
+ margin-left:auto;
+ flex:0 0 auto;
+}
+.xsp-session-meta{
+ font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+ font-variant-numeric:tabular-nums;
+ color:#7dd3fc;
+ white-space:nowrap;
+ margin-right:2px;
+}
+.xsp-act-btn{
+ min-height:24px;
+ padding:2px 8px;
+ border:1px solid #324364;
+ border-radius:4px;
+ background:#132038;
+ color:#cfe0fb;
+ font:600 11px/18px system-ui,sans-serif;
+ white-space:nowrap;
+ cursor:pointer;
+ transition:background-color .12s ease,border-color .12s ease,color .12s ease;
+}
+.xsp-act-btn:hover:not(:disabled){
+ background:#1d3052;
+ border-color:#60a5fa;
+ color:#fff;
+}
+.xsp-act-btn:disabled{
+ opacity:.38;
+ cursor:default;
+}
+.xsp-act-apply{
+ background:#0e3b4a;
+ border-color:#22d3ee;
+ color:#ecfeff;
+}
+.xsp-act-apply:hover:not(:disabled){
+ background:#155e75;
+ border-color:#67e8f9;
+ color:#fff;
+}
+@media(max-width:900px){
+ .xsp-param-actions{margin-left:0}
+ .xsp-slider{width:56px}
+}
+

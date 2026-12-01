@@ -54,12 +54,15 @@ const CLASSIC_WAVE={bg:'#030817',L:'#7dd3fc',R:'#c4a7ff',mid:'#33405a'};
 function waveProfile(){return spectralApi()?.WAVE_PROFILES?.[viewPrefs.wave]||CLASSIC_WAVE}
 function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  if(!asset)return false;
- const editor=canvasOwners.get(ctx.canvas),hover=editor?.hoverChannelLabel,cs=channels(asset),lane=height/cs.length,prof=waveProfile();
+ const editor=canvasOwners.get(ctx.canvas),hover=editor?.hoverChannelLabel;
+ const spPreview=(editor&&ctx.canvas===editor.options?.detailCanvas)?editor.spectralPaint?.getPreviewAsset?.():null;
+ const activeAsset=spPreview||asset;
+ const cs=channels(activeAsset),lane=height/cs.length,prof=waveProfile();
  ctx.save();
  let spectral=false;
- if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor;try{spectral=spectralApi().draw(ctx,asset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
+ if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor;try{spectral=spectralApi().draw(ctx,activeAsset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
  if(!spectral){
-  const ps=peaks(asset,range,width);
+  const ps=peaks(activeAsset,range,width);
   ctx.fillStyle=prof.bg;ctx.fillRect(0,0,width,height);
   for(let c=0;c<ps.length;c++){
    const middle=lane*(c+.5),p=ps[c];
@@ -119,7 +122,8 @@ class Editor{
    const mod=e.ctrlKey||e.metaKey,k=String(e.key).toLowerCase();let type=null;
    if(!mod&&['Delete','Backspace'].includes(e.key))type='delete';else if(mod&&!e.shiftKey&&!e.altKey&&k==='x')type='cut';else if(mod&&!e.shiftKey&&!e.altKey&&k==='c')type='copy';else if(mod&&!e.shiftKey&&!e.altKey&&k==='v')type='insert';else if(mod&&k==='z')type=e.shiftKey?'redo':'undo';else if(mod&&k==='y')type='redo';
    if(type){e.preventDefault();e.stopImmediatePropagation();this.runEdit(type)}return}
-  if(!this.overlay||this.menu?.contains(e.target)||!(this.dialog?.contains(e.target)||e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||(weak&&editKey)))return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
+  const inSpUI=!!(this.spectralPaint?.paramBar?.contains(e.target)||this.spectralPaint?.toolsBar?.contains(e.target)||e.target===this.spectralPaint?.overlayCanvas);
+  if(!this.overlay||this.menu?.contains(e.target)||!(this.dialog?.contains(e.target)||inSpUI||e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||(weak&&editKey)))return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
   // Hotkeys only when editor or waveform owns focus; other XenSonar instruments keep their keyboard events.
   e.stopImmediatePropagation();
   if(input){
@@ -130,9 +134,9 @@ class Editor{
    if(e.key==='Escape'){e.preventDefault();e.target.blur?.()}
    return;
   }
-  if(e.key==='Escape'){e.preventDefault();if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
+  if(e.key==='Escape'){e.preventDefault();if(this.spectralPaint&&this.spectralPaint.activeTool!=='select'){this.spectralPaint.setTool('select');this.setStatus('Spectral tool exited (Select mode).');return}if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
   if(mod){const key=e.key.toLowerCase();if(['z','y','c','x','v','a'].includes(key)){e.preventDefault();if(key==='z')this.runEdit(e.shiftKey?'redo':'undo');if(key==='y')this.runEdit('redo');if(key==='c')this.runEdit('copy');if(key==='x')this.runEdit('cut');if(key==='v'){if(e.shiftKey)this.openMixPane();else this.runEdit(e.altKey?'overwrite':'insert')}if(key==='a'){this.doc=core().setSelection(this.doc,0,this.doc.frames);this.applySelection();this.refresh(false)}}return}
-  if(e.code==='Space'){e.preventDefault();this.preview('chain');return}
+  if(e.code==='Space'){e.preventDefault();if(this.spectralPaint?.hasActiveEdits?.()&&!this.nodes?.length)this.preview('document');else this.preview('chain');return}
   if(e.key==='z'||e.key==='Z'){e.preventDefault();this.snapZero();return}
   if(['Delete','Backspace'].includes(e.key)){e.preventDefault();this.runEdit('delete');return}
   if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();let f=this.doc.selection.start;if(e.key==='Home')f=0;else if(e.key==='End')f=this.doc.frames;else f=clamp(f+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?Math.round(this.doc.sampleRate*.01):1),0,this.doc.frames);this.doc=core().setSelection(this.doc,f,f);this.applySelection();this.refresh(false)}
@@ -350,9 +354,12 @@ class Editor{
   if(this.specRedrawTimer)return;
   this.specRedrawTimer=root.setTimeout(()=>{this.specRedrawTimer=0;if(viewPrefs.mode!=='spectral'||!this.enabled)return;this.options.onViewChange?.();this.drawScratchpad()},70);
  }
+ getViewMode(){return viewPrefs.mode}
+ requestWaveRedraw(){this.options.onViewChange?.();this.drawScratchpad()}
  setViewMode(mode){
   if(mode!=='wave'&&mode!=='spectral')return;
   viewPrefs.mode=mode;applyViewPrefs();
+  this.spectralPaint?.syncUI?.();
   this.setStatus(mode==='spectral'?'Spectrum view · frequency over time (log, 30 Hz – 20 kHz), brightness = level · overtones run as horizontal lines.':'Wave view · amplitude over time.');
  }
  setViewProfile(id){
@@ -894,6 +901,11 @@ class Editor{
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  warnUnappliedFx(operation='Audio edit'){
+  if(this.spectralPaint?.hasActiveEdits?.()){
+   this.setStatus(`${operation} not applied · unapplied Spectral Paint edits exist. Use Apply Spectral or Clear first.`);
+   if(this.statusElement){this.statusElement.classList.add('xwe-p5-warning');this.p5WarningTimer=root.setTimeout(()=>this.clearP5Warning(),5000)}
+   return true;
+  }
   if(!this.nodes?.length)return false;
   this.setStatus(`${operation} not applied · ${this.nodes.length} unapplied effect stage(s) preserved. Use Apply / Bake, or remove the stages (×) first.`);
   // W12 uses an invisible ARIA status. Only a blocked action needs brief visible feedback.
@@ -1059,10 +1071,13 @@ class Editor{
   }
  }
 
- async runEdit(type,extra={}){try{if(!this.doc)return;if(type==='undo'&&this.takeMaskUndo())return;
-  // P5: no destructive edit, document undo or redo may silently clear a draft FX chain.
+ async runEdit(type,extra={}){try{if(!this.doc)return;
+  if(type==='undo'&&this.spectralPaint?.undoStroke?.()){if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.doc?.history?.future?.length||this.spectralPaint?.canRedoStroke?.());return}
+  if(type==='redo'&&this.spectralPaint?.redoStroke?.()){if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.doc?.history?.future?.length||this.spectralPaint?.canRedoStroke?.());return}
+  if(type==='undo'&&this.takeMaskUndo())return;
+  // P5: no destructive edit, document undo or redo may silently clear a draft FX chain or unapplied spectral edits.
   // Copy/navigation and the separate Morph-curve undo remain independent.
-  if(type!=='copy'&&this.nodes.length){
+  if(type!=='copy'&&(this.nodes.length||this.spectralPaint?.hasActiveEdits?.())){
    if(type==='undo'&&!this.doc.history.past.length)return;
    if(type==='redo'&&!this.doc.history.future.length)return;
    this.warnUnappliedFx(this.operationLabel(type));return;
@@ -1118,13 +1133,13 @@ class Editor{
   this.overlay=$('div',{class:'xwe-inline','data-xwe-editor':'open'});
   this.dialog=$('section',{class:'xwe-dialog',role:'region','aria-label':'XenSonar Stereo Wave Editor'});
   this.overlay.append(this.dialog);host.append(this.overlay);
-  this.build();globalThis.__XenForgeRawGain?.setMode('gain',this);this.refresh();
+  this.build();globalThis.__XenForgeRawGain?.setMode('gain',this);this.spectralPaint=root.__XenSpectralPaintUI?.attach(this)||null;this.refresh();
   root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:true}}));
   this.dialog.querySelector('button')?.focus({preventScroll:true});
  }
  close(){
   if(globalThis.__XenMultitrackRoundTrip?.bound(this)){globalThis.__XenMultitrackRoundTrip.cancel('Wave Editor closed without applying the linked Multitrack edit.');window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));}
-   this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
+   this.spectralPaint?.dispose?.();this.spectralPaint=null;this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
   this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
@@ -1367,7 +1382,7 @@ class Editor{
  field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
  refresh(rebuild=true){if(!this.overlay)return;this.drawScratchpad();
   if(this.channelConvertButton){const mono=this.doc?.channels?.length===1;this.channelConvertButton.textContent=mono?'Mono':'Stereo';this.channelConvertButton.disabled=!mono;this.channelConvertButton.setAttribute('aria-label',mono?'Convert Mono to Stereo':'Stereo source');this.channelConvertButton.title=mono?'Click to convert Mono to Stereo (copy channel; preserve amplitude; Undo supported)':'Already stereo (two original or edited channels)';}
- this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!this.doc?.history?.future?.length;this.syncRangeInputs(false);if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.syncMixPaneTarget();this.setStatus(this.status);this.scheduleFxLayout()}
+ this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.doc?.history?.future?.length||this.spectralPaint?.canRedoStroke?.());this.syncRangeInputs(false);if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.spectralPaint?.onDocumentChanged?.();this.spectralPaint?.syncUI?.();this.syncMixPaneTarget();this.setStatus(this.status);this.scheduleFxLayout()}
  applySelection(){
   this.syncFxTargetsToSelection();
   const selection=this.doc.selection;
@@ -2029,7 +2044,7 @@ class Editor{
    this.finishComputeFeedback(token);
   }
  }
- canUndoDocument(){return !!this.doc?.history?.past?.length||!!this.maskUndo?.length}
+ canUndoDocument(){return !!this.spectralPaint?.canUndoStroke?.()||!!this.doc?.history?.past?.length||!!this.maskUndo?.length}
  takeMaskUndo(){const top=this.maskUndo?.[this.maskUndo.length-1];if(top==null||top.at<(this.doc?.history?.past?.length||0))return false;this.maskUndo.pop();globalThis.dispatchEvent(new CustomEvent('xensonar:mask-undo-run'));
   /* UNDO-MASK-03: a stray click collapses the mask to a caret only in THIS editor (the host still holds the old loop); the editor's own selection is put back too */
   if(this.doc&&Number.isFinite(top.start)&&Number.isFinite(top.end)&&top.end>top.start&&top.end<=this.doc.frames){this.doc=core().setSelection(this.doc,top.start,top.end);this.refresh(false);this.applySelection();this.options.onViewChange?.()}
@@ -2153,7 +2168,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-  }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(!this.overlay)return;const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
+   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}else if(mode==='document'&&this.activeWorkspace!=='scratch'){const spCh=this.spectralPaint?.getPreviewChannels?.();if(spCh&&spCh.length)cs=spCh}if(opts&&Number.isFinite(opts.from)){const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(!this.overlay)return;const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};const spActive=mode==='document'&&this.activeWorkspace!=='scratch'&&!!this.spectralPaint?.getPreviewChannels?.();this.setStatus((mode==='original'?'A · Original':spActive?'B · Spectral Preview':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}

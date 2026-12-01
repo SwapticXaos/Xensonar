@@ -919,6 +919,8 @@
       "oct28_section": null,
       "files": [
         "src/post-oct/015d-xen-wave-spectral-w01.js",
+        "src/post-oct/015d-xen-wave-spectral-paint-core.js",
+        "src/post-oct/015d-xen-wave-spectral-paint-ui.js",
         "src/post-oct/015d-xen-wave-ui-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
       ]
