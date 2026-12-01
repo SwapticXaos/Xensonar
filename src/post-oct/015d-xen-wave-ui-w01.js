@@ -366,9 +366,9 @@ class Editor{
    sel.value=table[current]?current:ids[0]||'';
    sel.title=spectral?'Colour profile of the Spectrum view':'Colour profile of the Wave view';
   }
-  if(this.viewSwatch){
-   if(spectral)this.viewSwatch.style.background=api?.gradientCss(current)||'';
-   else{const p=waveProfile();this.viewSwatch.style.background=`linear-gradient(180deg,${p.L} 0 46%,${p.bg} 46% 54%,${p.R} 54% 100%)`}
+  if(sel){
+   const strip=spectral?(api?.gradientCss(current)||''):(()=>{const p=waveProfile();return `linear-gradient(90deg,${p.L} 0 50%,${p.R} 50% 100%)`})();
+   sel.style.setProperty('--xwe-profile-strip',strip||'none');
   }
  }
  syncGoldenMoveUI(){
@@ -1125,7 +1125,7 @@ class Editor{
    this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.viewSwatch=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.viewSwatch=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
  }
@@ -1231,7 +1231,7 @@ class Editor{
  /* Row 2 left-to-right: Channels · View/Cursor/Snap · A/B & Fused WAV Download | Right dock: Preview FX (under Play) · Apply / Bake (under Loop) */
  const tool=$('div',{class:'xwe-toolbar'}),toolMain=$('div',{class:'xwe-toolbar-main'});
  this.channelModes=$('div',{class:'xwe-channel-modes',role:'group','aria-label':'Channel Selection'});
- for(const [value,label] of [['L','L'],['R','R'],['all','L+R · Both']])this.channelModes.append(button(label,()=>this.setChannel(value),{'data-xwe-channel-mode':value,'aria-pressed':String(this.channel===value),title:value==='all'?'Edit Both Channels':`Channel ${value} bearbeiten`}));
+ for(const [value,label] of [['L','L'],['R','R'],['all','L+R']])this.channelModes.append(button(label,()=>this.setChannel(value),{'data-xwe-channel-mode':value,'aria-pressed':String(this.channel===value),title:value==='all'?'Edit Both Channels':`Channel ${value} bearbeiten`}));
  if(this.doc.channels.length>1)toolMain.append(this.channelModes);
  const navGroup=$('div',{class:'xwe-tool-group xwe-tool-group-nav'});
  const snapZeroBtn=button('',()=>this.snapZero(),{class:'xwe-btn-snap-zero','data-xwe-snap-zero':'true',title:'Move the caret or both ends of the selection to the nearest zero crossing (within 5 ms): cuts, mutes and pastes then do not click · Z'});
@@ -1246,13 +1246,16 @@ class Editor{
  goldenGroup.append(goldenArmBtn,gmMixBtn,gmInsLBtn,gmInsRBtn);
  this.goldenMoveGroup=goldenGroup;
  const viewGroup=$('div',{class:'xwe-view-group',role:'group','aria-label':'Waveform view','data-xwe-view-group':'true'});
- const waveViewBtn=button('Wave',()=>this.setViewMode('wave'),{class:'xwe-view-btn','data-xwe-view-mode':'wave','aria-pressed':String(viewPrefs.mode==='wave'),title:'Wave view: amplitude over time'});
- const specViewBtn=button('Spectrum',()=>this.setViewMode('spectral'),{class:'xwe-view-btn','data-xwe-view-mode':'spectral','aria-pressed':String(viewPrefs.mode==='spectral'),title:'Spectrum view (spectrogram): frequency over time on a log scale (30 Hz – 20 kHz), brightness = level. Overtones show as horizontal lines, noise as haze, attacks as vertical streaks.'});
- this.viewSwatch=$('span',{class:'xwe-view-swatch','aria-hidden':'true'});
+ /* WAVE-SPEC-04: compact icon buttons (a waveform / a little spectrogram with overtone lines) */
+ const waveViewBtn=button('',()=>this.setViewMode('wave'),{class:'xwe-view-btn','data-xwe-view-mode':'wave','aria-pressed':String(viewPrefs.mode==='wave'),'aria-label':'Wave view',title:'Wave view: amplitude over time'});
+ waveViewBtn.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 16" width="18" height="14" fill="none"><path d="M1 8h2l1.5-4 2 9 2-12 2 13 2-10 2 7 1.5-3H19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const specViewBtn=button('',()=>this.setViewMode('spectral'),{class:'xwe-view-btn','data-xwe-view-mode':'spectral','aria-pressed':String(viewPrefs.mode==='spectral'),'aria-label':'Spectrum view',title:'Spectrum view (spectrogram): frequency over time on a log scale (30 Hz – 20 kHz), brightness = level. Overtones show as horizontal lines, noise as haze, attacks as vertical streaks.'});
+ specViewBtn.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 16" width="18" height="14" fill="currentColor"><rect x="1" y="12.5" width="18" height="2" rx="1"/><rect x="2" y="9" width="15" height="1.6" rx=".8" opacity=".8"/><rect x="3" y="5.8" width="11" height="1.4" rx=".7" opacity=".6"/><rect x="5" y="3" width="7" height="1.2" rx=".6" opacity=".42"/><rect x="7" y=".8" width="4" height="1" rx=".5" opacity=".28"/></svg>';
+ this.viewSwatch=null;/* the palette shows as a thin strip inside the profile select */
  this.viewProfileSelect=$('select',{class:'xwe-view-profile','aria-label':'Colour profile','data-xwe-view-profile':'true',onchange:()=>this.setViewProfile(this.viewProfileSelect.value)});
- viewGroup.append(waveViewBtn,specViewBtn,this.viewSwatch,this.viewProfileSelect);
+ viewGroup.append(waveViewBtn,specViewBtn,this.viewProfileSelect);
  this.viewGroup=viewGroup;this.syncViewUI();
- navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{title:'Zoom to Selection'}),button('Full View',()=>this.setEditorViewport(0,this.doc.frames),{title:'Show Full Waveform'}),snapZeroBtn,goldenGroup);
+ navGroup.append(this.buildBlueViewControls(),button('← Start',()=>this.setCursor(this.doc.selection.start),{title:'Cursor ← Start'}),button('End →',()=>this.setCursor(this.doc.selection.end),{title:'Cursor → End'}),(()=>{const z=button('Zoom Sel',()=>{if(this.doc.selection.start===this.doc.selection.end){this.setStatus('Select an audio range before zooming.');return}this.setEditorViewport(this.doc.selection.start,this.doc.selection.end)},{class:'xwe-btn-zoom-sel','aria-label':'Zoom to Selection',title:'Zoom to Selection: fit the purple mask into the view'});/* WAVE-SPEC-04: compact icon — a magnifier held over the purple mask */z.innerHTML='<svg aria-hidden="true" viewBox="0 0 22 18" width="20" height="16" fill="none"><rect x="1.5" y="2" width="11" height="10" rx="1.5" fill="rgba(168,85,247,.28)" stroke="#c084fc" stroke-width="1.3"/><path d="M3.2 7h1.2l1-2.4 1.4 4.8 1.4-3.6 1 1.2h1.6" stroke="#e9d5ff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12.6" cy="9.2" r="4.6" fill="rgba(15,23,42,.35)" stroke="currentColor" stroke-width="1.7"/><path d="M16 12.6l4 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';return z})(),(()=>{const f=button('',()=>this.setEditorViewport(0,this.doc.frames),{class:'xwe-btn-full-view','aria-label':'Full View',title:'Full View: show the whole waveform'});f.innerHTML='<svg aria-hidden="true" viewBox="0 0 26 16" width="24" height="15" fill="none"><path d="M1.5 8h4.5M1.5 8l2.6-2.6M1.5 8l2.6 2.6M24.5 8H20M24.5 8l-2.6-2.6M24.5 8l-2.6 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.2 8C8.8 5.2 10.8 3.8 13 3.8S17.2 5.2 18.8 8C17.2 10.8 15.2 12.2 13 12.2S8.8 10.8 7.2 8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="13" cy="8" r="2.1" fill="currentColor"/><circle cx="13.7" cy="7.3" r=".6" fill="#0b1020"/></svg>';return f})(),snapZeroBtn,goldenGroup);
  toolMain.append(navGroup);
  const utilGroup=$('div',{class:'xwe-tool-group xwe-tool-group-util'});
  const abOrig=button('A · Original',()=>this.preview('original'),{class:'xwe-btn-ab'});
@@ -1264,9 +1267,14 @@ class Editor{
  const wavExport=button('',()=>this.downloadWav(),{class:'xwe-btn-export','aria-label':'Download WAV',title:'Download edited audio as WAV'});
  setIconButtonContent(wavExport,'download','WAV');
  exportGroup.append(this.formatSelect,wavExport);
- utilGroup.prepend(viewGroup);/* WAVE-SPEC-03: the view switch lives in the display/output row, which has room; in the channel row it pushed the navigation into an extra line */
  utilGroup.append(abOrig,this.previewTargetButton,exportGroup);
- toolMain.append(utilGroup);
+ /* WAVE-SPEC-04: view switch + A/B/WAV are ONE unit at the right end: wide editor = same row as the navigation; narrow = both move together into the next row, right-aligned */
+ const endGroup=$('div',{class:'xwe-toolbar-end','data-xwe-toolbar-end':'true'});endGroup.append(viewGroup,utilGroup);
+ toolMain.append(endGroup);
+ /* once the end group has to wrap, it starts at the LEFT edge under the channel buttons (compact, not offset); on one line it stays at the right end */
+ this.toolbarObserver?.disconnect();
+ const markWrap=()=>{const wrapped=endGroup.offsetTop>navGroup.offsetTop+4;if(endGroup.dataset.wrapped!==String(wrapped))endGroup.dataset.wrapped=String(wrapped)};
+ if(root.ResizeObserver){this.toolbarObserver=new ResizeObserver(markWrap);this.toolbarObserver.observe(toolMain)}root.requestAnimationFrame?.(markWrap);
  const fxActions=$('div',{class:'xwe-fx-actions'});
  this.previewButton=button('▶ Preview FX',()=>this.preview('chain'),{class:'xwe-btn-preview',title:'Audition the offline effect chain on the selection · Space'});
  this.applyButton=button('Apply / Bake',()=>this.applyChain(),{class:'xwe-primary xwe-btn-apply',title:'Bake the offline effect chain permanently into the audio document'});

@@ -15,9 +15,9 @@ const SPECTRAL_PROFILES=Object.freeze({
  magma:{label:'Magma',stops:[[0,'#000004'],[.2,'#221150'],[.4,'#5f187f'],[.6,'#982d80'],[.76,'#d3436e'],[.9,'#f8765c'],[1,'#fcfdbf']]},
  viridis:{label:'Viridis',stops:[[0,'#050210'],[.12,'#440154'],[.32,'#3b528b'],[.52,'#21918c'],[.74,'#5ec962'],[1,'#fde725']]},
  aurora:{label:'Aurora',stops:[[0,'#020617'],[.28,'#1e1b4b'],[.5,'#6d28d9'],[.7,'#0ea5a4'],[.86,'#6ee7b7'],[1,'#ffffff']]},
- xen:{label:'Violet / Gold',stops:[[0,'#030817'],[.3,'#2e1065'],[.55,'#9333ea'],[.78,'#f59e0b'],[.92,'#fde68a'],[1,'#fffbeb']]},
+ xen:{label:'Violet',stops:[[0,'#030817'],[.3,'#2e1065'],[.55,'#9333ea'],[.78,'#f59e0b'],[.92,'#fde68a'],[1,'#fffbeb']]},
  ice:{label:'Ice',stops:[[0,'#01040b'],[.35,'#0c2a5b'],[.62,'#2563eb'],[.84,'#93c5fd'],[1,'#ffffff']]},
- grey:{label:'Greyscale',stops:[[0,'#000000'],[1,'#ffffff']]}
+ grey:{label:'Grey',stops:[[0,'#000000'],[1,'#ffffff']]}
 });
 const WAVE_PROFILES=Object.freeze({
  classic:{label:'Classic',bg:'#030817',L:'#7dd3fc',R:'#c4a7ff',mid:'#33405a'},

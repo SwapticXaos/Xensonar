@@ -1584,17 +1584,27 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 
 /* GOLDEN-FX-01: Golden-Move-Animation (Insert / Mix Paste) über der Loop-Mask-Wellenform; rein visuell, nie klickbar */
 .xwe-golden-fx{position:absolute;pointer-events:none;z-index:23;will-change:opacity}
-/* WAVE-SPEC-01: Wave / Spectrum umschalten + Farbprofil */
-.xwe-toolbar .xwe-view-group{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid #31415f;border-radius:6px;background:#0d1526}
-.xwe-toolbar .xwe-view-group[data-mode="spectral"]{border-color:#1fb5c4;box-shadow:0 0 0 1px rgba(34,211,238,.22),0 0 10px rgba(34,211,238,.18)}
-.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{min-height:24px;height:24px;padding:2px 8px;border-radius:4px;border:1px solid transparent;background:transparent;color:#a9bad6;font-size:11px;font-weight:650;cursor:pointer}
+/* WAVE-SPEC-04: Wave / Spectrum als Icon-Schalter + schmale Profilwahl (Farbstreifen unten im Feld); passt in die zweite Toolbar-Zeile */
+.xwe-toolbar .xwe-view-group{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid #31415f;border-radius:6px;background:#0d1526;flex:0 0 auto;flex-wrap:nowrap;white-space:nowrap}
+.xwe-toolbar .xwe-view-group[data-mode="spectral"]{border-color:#1fb5c4;box-shadow:0 0 0 1px rgba(34,211,238,.22)}
+.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;min-width:28px;min-height:24px;height:24px;padding:0;border-radius:4px;border:1px solid transparent;background:transparent;color:#8193b2;cursor:pointer;flex:none}
 .xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn:hover:not(:disabled){background:#1f2f4f;border-color:#7492c9;color:#fff}
-.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn[aria-pressed="true"]{background:#16324a;border-color:#38bdf8;color:#f0f9ff}
-.xwe-inline .xwe-toolbar .xwe-view-group[data-mode="spectral"] .xwe-view-btn[aria-pressed="true"]{background:linear-gradient(180deg,rgba(8,145,178,.5) 0%,rgba(14,116,144,.55) 100%);border-color:#67e8f9}
-.xwe-toolbar .xwe-view-swatch{display:inline-block;width:22px;height:14px;margin:0 2px 0 4px;border-radius:3px;border:1px solid rgba(148,163,184,.45);flex:none}
-.xwe-toolbar select.xwe-view-profile{min-height:24px;height:24px;max-width:150px;padding:1px 4px;border:1px solid #31415f;border-radius:4px;background:#091222;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer}
-.xwe-toolbar select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
-/* WAVE-SPEC-02: feste Breite, damit ein Wechsel Wave ⇄ Spectrum die Toolbar nie umbricht */
-.xwe-toolbar .xwe-view-group{flex:0 0 auto;flex-wrap:nowrap;white-space:nowrap}
-.xwe-toolbar select.xwe-view-profile{width:116px;max-width:116px;flex:none;text-overflow:ellipsis}
-.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{flex:none;min-width:58px}
+.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn[aria-pressed="true"]{background:#16324a;border-color:#38bdf8;color:#e0f7ff}
+.xwe-inline .xwe-toolbar .xwe-view-group[data-mode="spectral"] .xwe-view-btn[aria-pressed="true"]{background:rgba(8,145,178,.45);border-color:#67e8f9}
+.xwe-toolbar .xwe-view-group select.xwe-view-profile{width:auto;min-height:24px;height:24px;padding:0 2px 3px 5px;border:1px solid #31415f;border-radius:4px;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer;flex:none;
+ background:#091222 var(--xwe-profile-strip,none) no-repeat left bottom/100% 3px}
+.xwe-toolbar .xwe-view-group select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
+.xwe-dialog .xwe-channel-modes button[data-xwe-channel-mode="all"]{min-width:0}
+.xwe-toolbar-end{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto;flex-wrap:nowrap}
+.xwe-toolbar-end .xwe-tool-group-util{margin-left:0}
+@media(max-width:900px){.xwe-toolbar-end{margin-left:0;flex-wrap:wrap}}
+/* the 2×2 dock stays one block: Preview FX / Apply always directly under Play / Loop, even when the toolbar takes two rows */
+.xwe-inline .xwe-dialog>.xwe-toolbar>.xwe-fx-actions{align-self:start;margin-top:2px}
+.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn[aria-pressed="false"]{color:#a9bad6}
+.xwe-inline .xwe-toolbar .xwe-btn-zoom-sel{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
+/* WAVE-SPEC-04: a little tighter, so the whole second row fits one line from ~1700 px editor windows on */
+.xwe-inline .xwe-toolbar .xwe-toolbar-main{gap:6px}
+.xwe-inline .xwe-toolbar .xwe-tool-group{padding:2px 4px}
+.xwe-inline .xwe-toolbar .xwe-toolbar-end{gap:5px}
+.xwe-inline .xwe-toolbar .xwe-btn-full-view{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
+.xwe-toolbar-end[data-wrapped="true"]{margin-left:0}

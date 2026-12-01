@@ -26,3 +26,9 @@ Test: `tests/e2e/wave_spectral_view.cjs`.
 ## Nachtrag WAVE-SPEC-03
 - Der Wave|Spectrum-Umschalter sitzt jetzt in der Zeile A · Original / B · Project / WAV (dort ist viel Platz). In der Kanalzeile hatte er die Navigation in eine zusätzliche Toolbar-Zeile gedrängt. Test: Toolbar hat mit und ohne Umschalter dieselbe Höhe (1000 / 1440 / 2200 px).
 - Raster der Spektralansicht: Haarlinien nur noch auf den **Oktaven von A** (A1 55 Hz … A9 14 kHz, A4 = 440 Hz etwas heller), Zahlen am rechten Rand, nur so viele beschriftet wie Platz haben (A4 immer). Oktaven sind in jeder Stimmung gleich, daher musikalisch lesbar.
+
+## Nachtrag WAVE-SPEC-04 (Toolbar kompakt)
+- „L+R · Both“ → „L+R“. Wave / Spectrum als Icon-Schalter (Wellenform / kleines Spektrogramm). Profilwahl so breit wie ihr längster Eintrag („Turquoise“; „Violet / Gold“ → „Violet“, „Greyscale“ → „Grey“), Farbstreifen unten im Feld statt eigenem Farbfeld.
+- „Zoom Sel“ → Icon (Lupe über lila Maske), „Full View“ → Icon (Doppelpfeil mit Auge).
+- Umschalter + A/B/WAV bilden eine Einheit am Ende der zweiten Zeile. Eine Zeile ab ca. 1700 px Fensterbreite (CSS-Pixel); darunter bricht die Einheit geschlossen um und beginnt **links** unter den Kanalknöpfen (ResizeObserver setzt `data-wrapped`).
+- Rechter 2×2-Block Play / Loop / Preview FX / Apply bleibt beisammen (Preview/Apply oben ausgerichtet, auch bei zwei Zeilen).
