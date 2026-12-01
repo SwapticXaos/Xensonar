@@ -89,6 +89,10 @@ const VOWELS={a:[[730,1],[1090,.75],[2440,.45]],e:[[530,1],[1840,.8],[2480,.5]],
 const FX_BRUSHES=[['overdrive','Overdrive'],['hardDistortion','Hard Clip'],['fuzz','Fuzz'],['ampCrunch','Amp Crunch'],['wavefolder','Wavefolder'],['distortion','Saturation'],
  ['flanger','Flanger'],['chorus','Chorus'],['phaser','Phaser'],['tremolo','Tremolo'],['delay','Delay'],['reverb','Reverb'],['materialResonator','Material Resonator'],['tuningResonator','Tuning Resonator']];
 const FX_PARAM_EN={'Drive':'Drive','Tone':'Tone','Bias':'Bias','Gate':'Gate','LFO-Frequenz':'Rate','Modulationstiefe':'Depth','Rückkopplung':'Feedback','Basisdelay':'Delay','Delayzeit':'Time','Raumgröße':'Room','Höhendämpfung':'Damping','Fold drive':'Fold','Shape sine ↔ triangle':'Shape','Memory (ring time)':'Ring','Pitch set':'Set','Material':'Material'};
+/* rhythm (time structure) of a brush: the strength is multiplied by a pattern over time — Taktometer steps, an LFO, or the material itself */
+const RHYTHM_TOOLS=new Set(['brush','line','timbre','harmonic','noise','spray','formant','donor','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
+const STEPS=[['1','1 bar'],['1/2','½'],['1/4','¼'],['1/8','⅛'],['1/16','1/16'],['1/8T','⅛T'],['1/16T','1/16T']];
+const STEP_BEATS={'1':0,'1/2':2,'1/4':1,'1/8':.5,'1/16':.25,'1/8T':1/3,'1/16T':1/6};
 const STAMP_MIN=.2,STAMP_MAX=4,ROT_STEP=Math.PI/32;
 /* live instances, so the host loop can ask for the preview of its asset */
 const live=new Set();
@@ -115,7 +119,7 @@ const AIR_TOOLS=new Set(['donor','fx','brush','noise','dodge','blur','smear','th
 class SpectralPaint{
  constructor(editor){
   this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.eraserMode='attenuate';this.brushMode='paint';
-  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.donors=new Map();this.donorSlot=null;this.donorMode='res';this.donorLib=[];this.fxType='overdrive';this.fxParams={};this.pSel=new Set();this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
+  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='res';this.donorLib=[];this.fxType='overdrive';this.fxParams={};this.pSel=new Set();this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
   this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
   this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this.stroke=null;this.hover=null;this.frame=0;this.tick=0;
@@ -186,7 +190,7 @@ class SpectralPaint{
   this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
   this.vowelSeg=seg(Object.keys(VOWELS).map(v=>[v,v,'Vowel '+v+': formants '+VOWELS[v].map(f=>f[0]).join(' / ')+' Hz']),'vowel','data-xwe-vowel','Vowel');
   this.stampGroup=this.buildStampGroup();
-  this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.fxGroup=this.buildFxGroup();this.donorGroup=this.buildDonorGroup();
+  this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.fxGroup=this.buildFxGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
   ctx.append(this.donorGroup,this.fxGroup,this.partialGroup,this.brushModes,this.eraserModes,this.morphModes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
@@ -205,7 +209,7 @@ class SpectralPaint{
    roundness:slider('Round','roundness',10,100,100,pct,'Roundness of the tip: 100 % = round, lower = a flat (elliptic) tip'),
    angle:slider('Angle','angle',-90,90,1,v=>Math.round(v)+'°','Angle of a flat tip on the screen (0° = flat along time, 90° = upright along frequency) — a tilted tip follows a glide'),
    flow:slider('Flow','flow',5,100,100,v=>v>=1?'coat':pct(v),'Flow: 100 % = one even coat per stroke · lower = airbrush, the strength builds up as you paint over the same place or hold still (up to Int)')};
-  params.append(this.tipGroup,...Object.values(this.sliders));
+  params.append(this.tipGroup,...Object.values(this.sliders),this.rhythmGroup);
   /* two engines for the SAME strokes: switching re-renders at once, so the sound can be compared directly */
   const engine=$('div',{class:'xwe-paint-seg xwe-paint-engines',role:'group','aria-label':'Resynthesis engine'});
   for(const [id,label,title] of ENGINES)engine.append($('button',{type:'button','data-xwe-paint-engine':id,title,'aria-pressed':'false',onclick:()=>this.setEngine(id)},label));
@@ -295,6 +299,74 @@ class SpectralPaint{
    s.wetKey[type]=key;return true;
   }).catch(e=>{console.warn('[Spectral Paint] FX brush failed:',e);this.ed.setStatus('FX brush failed: '+(e?.message||e));return false});
   s.wetJobs[type]={key,p};return p;
+ }
+ /* ---------- Rhythm: time structure for every brush ---------- */
+ buildRhythmGroup(){
+  const g=$('div',{class:'xwe-paint-rhythm',role:'group','aria-label':'Rhythm','data-xwe-rhythm':'true'}),R=this.rhythm;
+  const seg=$('div',{class:'xwe-paint-seg',role:'group','aria-label':'Rhythm mode'});
+  for(const [id,label,title] of [['off','Steady','The brush acts evenly in time'],['grid','Steps','The strength follows a step pattern on the Taktometer grid (from the purple mask: bars × counts) — e.g. an effect only on every third eighth'],['lfo','LFO','The strength swings with an LFO locked to the Taktometer steps'],['follow','Follow','The strength follows the material itself: its attacks (Onset) or its level (Level)']])
+   seg.append($('button',{type:'button','data-xwe-rhythm-mode':id,title,'aria-pressed':'false',onclick:()=>{R.mode=id;this.rhythmChanged()}},label));
+  const sel=(key,items,title)=>{const e=$('select',{class:'xwe-paint-select','data-xwe-rhythm-param':key,title});for(const [v,l] of items)e.append($('option',{value:v},l));e.addEventListener('change',()=>{R[key]=isNaN(+e.value)||key==='step'?e.value:Number(e.value);e.blur();this.rhythmChanged()});return e};
+  const num=(key,label,min,max,step,fmt,title,scale=1)=>{const w=$('label',{class:'xwe-paint-slider',title}),inp=$('input',{type:'range',min,max,step,'data-xwe-rhythm-param':key}),out=$('span',{class:'xwe-paint-value'});inp.addEventListener('input',()=>{R[key]=Number(inp.value)/scale;out.textContent=fmt(R[key]);this.rhythmChanged()});w.append($('span',{class:'xwe-paint-label'},label),inp,out);w.sync=()=>{inp.value=String(Math.round(R[key]*scale));out.textContent=fmt(R[key])};return w};
+  this.rhStep=sel('step',STEPS,'Step length (the beat = one count of the Taktometer)');
+  this.rhPattern=$('div',{class:'xwe-rhythm-pattern','data-xwe-rhythm-pattern':'true',title:'Step pattern: click a step to switch it on / off · the length (number of steps before it repeats) is set with the last step you click with Shift'});
+  for(let i=0;i<16;i++){const b=$('button',{type:'button',class:'xwe-rhythm-step','data-step':String(i),'aria-pressed':'false',onclick:e=>{if(e.shiftKey){R.len=i+1}else R.pattern[i]=R.pattern[i]?0:1;this.rhythmChanged()}});this.rhPattern.append(b)}
+  this.rhLen=num('len','Len',1,16,1,v=>String(v),'Pattern length in steps (it repeats after that) — 3 with only the first step on = every third step');
+  const pc=v=>Math.round(v*100)+' %';
+  this.rhDuty=num('duty','Gate',5,100,5,pc,'How much of each step the gate stays open',100);
+  this.rhSoft=num('soft','Soft',0,50,1,pc,'Soft edges of each gate (0 = hard on / off)',100);
+  this.rhLfo=num('lfoSteps','Cycle',1,32,1,v=>v+' st','LFO cycle length in steps');
+  this.rhShape=sel('shape',[['sine','Sine'],['tri','Triangle'],['up','Ramp up'],['down','Ramp down'],['square','Square']],'LFO shape');
+  this.rhFollow=sel('follow',[['onset','Onset'],['level','Level']],'Follow the attacks (Onset) or the loudness (Level) of the material');
+  this.rhDepth=num('depth','Depth',0,100,5,pc,'How deep the rhythm cuts in (100 % = down to nothing between the hits)',100);
+  g.append($('span',{class:'xwe-paint-label xwe-rhythm-title'},'Rhythm'),seg,this.rhStep,this.rhPattern,this.rhLen,this.rhDuty,this.rhSoft,this.rhLfo,this.rhShape,this.rhFollow,this.rhDepth);this.rhSeg=seg;return g;
+ }
+ syncRhythm(){
+  const R=this.rhythm,m=R.mode;if(!this.rhSeg)return;
+  this.rhSeg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweRhythmMode===m)));
+  this.rhStep.value=R.step;this.rhShape.value=R.shape;this.rhFollow.value=R.follow;
+  this.rhStep.hidden=!(m==='grid'||m==='lfo');this.rhPattern.hidden=this.rhLen.hidden=this.rhDuty.hidden=this.rhSoft.hidden=m!=='grid';this.rhLfo.hidden=this.rhShape.hidden=m!=='lfo';this.rhFollow.hidden=m!=='follow';this.rhDepth.hidden=m==='off';
+  [...this.rhPattern.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(!!R.pattern[i]));b.dataset.out=String(i>=R.len)});
+  for(const x of [this.rhLen,this.rhLfo,this.rhDuty,this.rhSoft,this.rhDepth])x.sync();
+ }
+ rhythmChanged(){this.rhythmCache=null;this.syncRhythm();this.requestDraw()}
+ /** the Taktometer grid: the purple mask is the loop of `bars` bars × `beatsPerBar` counts; one beat = one count. Falls back to the meta BPM, then 120 BPM 4/4 */
+ meter(){
+  const doc=this.ed.doc,sr=doc.sampleRate,m=this.ed.options.meterInfo?.()||null,sel=doc.selection,bars=Number(m?.bars)||0,bpb=Number(m?.beatsPerBar)||4,len=sel.end-sel.start;
+  let beat=bars>0&&len>sr*.2?len/(bars*bpb):Number(m?.bpm)>0?sr*60/Number(m.bpm):sr*.5;
+  return {beat,bpb,anchor:len>0?sel.start:0,from:bars>0&&len>sr*.2?'mask':Number(m?.bpm)>0?'bpm':'default'};
+ }
+ stepFrames(){const M=this.meter(),b=STEP_BEATS[this.rhythm.step];return Math.max(1,(b===0?M.bpb:b)*M.beat)}
+ /** the rhythm as a factor 0…1 per session column (cached per stroke / setting) */
+ rhythmCols(){
+  const R=this.rhythm,s=this.session;if(R.mode==='off'||!s)return null;
+  const key=s.id+'|'+s.lay.frames+'|'+JSON.stringify(R)+'|'+JSON.stringify(this.meter());if(this.rhythmCache?.key===key)return this.rhythmCache.v;
+  const core=P(),M=s.lay.frames,v=new Float32Array(M),depth=R.depth,mt=this.meter(),step=this.stepFrames();
+  const at=c=>s.lay.first+c*core.HOP+core.N/2;
+  if(R.mode==='grid'){const len=Math.max(1,R.len),soft=Math.max(1e-3,R.soft),duty=R.duty;
+   for(let c=0;c<M;c++){const x=(at(c)-mt.anchor)/step,i=Math.floor(x),ph=x-i,on=R.pattern[((i%len)+len)%len];let g=0;
+    if(on){const e=soft*duty/2;g=ph<duty?Math.min(1,e>0?Math.min(ph/e,(duty-ph)/e,1):1):0;if(e>0)g=g*g*(3-2*g)}v[c]=1-depth*(1-g)}}
+  else if(R.mode==='lfo'){const cyc=step*Math.max(1,R.lfoSteps);for(let c=0;c<M;c++){let ph=((at(c)-mt.anchor)/cyc)%1;if(ph<0)ph+=1;
+   const sh=R.shape==='tri'?1-Math.abs(2*ph-1):R.shape==='up'?ph:R.shape==='down'?1-ph:R.shape==='square'?(ph<.5?1:0):.5-.5*Math.cos(2*Math.PI*ph);v[c]=1-depth*(1-sh)}}
+  else if(R.mode==='follow'){
+   /* level / attacks of the material per column (the document, mixed to mono), normalised to the window */
+   const doc=s.doc,ch=doc.channels,N=core.N,lv=new Float64Array(M);for(let c=0;c<M;c++){const t0=Math.max(0,Math.round(at(c)-N/2)),t1=Math.min(doc.frames,t0+N);let e=0;for(const x of ch)for(let i=t0;i<t1;i+=2)e+=x[i]*x[i];lv[c]=Math.log(1e-12+e)}
+   let mx=-Infinity,mn=Infinity;const f=new Float64Array(M);
+   if(R.follow==='onset')for(let c=0;c<M;c++){const d=c>0?Math.max(0,lv[c]-Math.max(lv[c-1],c>1?lv[c-2]:-1e9)):0;f[c]=d}else for(let c=0;c<M;c++)f[c]=lv[c];
+   for(let c=0;c<M;c++){mx=Math.max(mx,f[c]);mn=Math.min(mn,f[c])}
+   if(R.follow==='onset'){/* an attack opens and decays over ~120 ms */let hold=0;const dec=Math.exp(-core.HOP/(doc.sampleRate*.12));for(let c=0;c<M;c++){hold=Math.max(f[c]/(mx||1),hold*dec);v[c]=1-depth*(1-hold)}}
+   else for(let c=0;c<M;c++){const n=mx>mn?Math.max(0,(f[c]-(mx-9.2))/Math.max(1e-9,9.2)):1;/* the top 40 dB of the window */v[c]=1-depth*(1-Math.min(1,n))}
+  }
+  this.rhythmCache={key,v};return v;
+ }
+ /** step grid on the spectrum while a rhythmic brush is chosen (active steps brighter) */
+ drawRhythm(ctx,W,H,k){
+  const R=this.rhythm;if(R.mode!=='grid'&&R.mode!=='lfo')return;const doc=this.ed.doc,v=doc.viewport,span=Math.max(1,v.end-v.start),mt=this.meter(),step=this.stepFrames();if(step/span*W<3)return;
+  ctx.save();const i0=Math.floor((v.start-mt.anchor)/step),i1=Math.ceil((v.end-mt.anchor)/step);
+  for(let i=i0;i<=i1;i++){const x=(mt.anchor+i*step-v.start)/span*W,len=Math.max(1,R.len),on=R.mode==='lfo'||R.pattern[((i%len)+len)%len];
+   if(R.mode==='grid'&&on){ctx.fillStyle='rgba(250,204,21,.07)';ctx.fillRect(x,0,step/span*W*R.duty,H)}
+   ctx.fillStyle=on?'rgba(250,204,21,.45)':'rgba(250,204,21,.15)';ctx.fillRect(x,0,1*k,H)}
+  ctx.restore();
  }
  /* ---------- Donor (U): a donor's timbre mixed into the existing sound ---------- */
  buildDonorGroup(){
@@ -602,7 +674,7 @@ class SpectralPaint{
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=t!=='brush';this.eraserModes.hidden=t!=='eraser';this.morphModes.hidden=t!=='morph';this.vowelSeg.hidden=t!=='formant';this.partialGroup.hidden=t!=='partial';this.fxGroup.hidden=t!=='fx';this.donorGroup.hidden=t!=='donor';if(t==='donor')this.syncDonor();if(t==='partial')this.syncPartials();this.phaseModes.hidden=t!=='phase';this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden=t!=='brush';this.eraserModes.hidden=t!=='eraser';this.morphModes.hidden=t!=='morph';this.vowelSeg.hidden=t!=='formant';this.partialGroup.hidden=t!=='partial';this.fxGroup.hidden=t!=='fx';this.donorGroup.hidden=t!=='donor';this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donor')this.syncDonor();if(t==='partial')this.syncPartials();this.phaseModes.hidden=t!=='phase';this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t);this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial'].includes(t),intensity:!['select','partial'].includes(t),hardness:(TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t))&&this.profile!=='hard',tone:t==='brush'&&this.brushMode==='paint'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t)&&this.roundness<.98,flow:AIR_TOOLS.has(t)};
@@ -890,7 +962,7 @@ class SpectralPaint{
   const chans=ed.channel==='all'||s.C<2?[...Array(s.C).keys()]:[ed.channel==='R'?1:0];
   this.ensureFields(this.fieldsFor(tool));
   /* copy-on-write: a column's fields are saved the first time this stroke touches it (undo needs only those) */
-  this.stroke={id:event.pointerId,tool,chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,frame:g.frame},
+  this.stroke={id:event.pointerId,t0:performance.now(),tool,chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,frame:g.frame},
    last:{x:event.clientX,y:event.clientY,u:g.u,frame:g.frame},lane:g.lane,alt:event.altKey,shift:event.shiftKey};
   if(tool==='donor'&&this.donorSlot){this.lastDonorCol=Math.round(this.brushAt(g).col);s.donorAnchor||(s.donorAnchor={});if(s.donorAnchor[this.donorSlot]==null)s.donorAnchor[this.donorSlot]=Math.round(this.brushAt(g).col)}/* the donor's time 0 sits where it is first painted */
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
@@ -938,10 +1010,10 @@ class SpectralPaint{
  cells(c0,c1,r0,r1,weight,apply,keepMax=true,flow=1){
   const s=this.session,st=this.stroke,R=P().ROWS,M=s.lay.frames;
   c0=Math.max(0,Math.floor(c0));c1=Math.min(M-1,Math.ceil(c1));r0=Math.max(0,Math.floor(r0));r1=Math.min(R-1,Math.ceil(r1));if(c0>c1||r0>r1)return false;
-  let hit=false,hr0=R,hr1=-1,hc0=M,hc1=-1;
+  let hit=false,hr0=R,hr1=-1,hc0=M,hc1=-1;const rm=st.tool&&RHYTHM_TOOLS.has(st.tool)?this.rhythmCols():null;
   for(let c=c0;c<=c1;c++){
    for(let r=r0;r<=r1;r++){
-    const w=weight(c,r);if(!(w>0))continue;
+    let w=weight(c,r);if(!(w>0))continue;if(rm){w*=rm[c];if(!(w>0))continue}
     if(!st.base.has(c))this.saveCol(c);
     let ww=w;
     if(keepMax){const wc=st.weight.get(c);if(flow<1){ww=Math.min(1,wc[r]+w*flow);if(ww<=wc[r]+1e-6)continue}else if(w<=wc[r])continue;wc[r]=ww}
@@ -1300,6 +1372,7 @@ class SpectralPaint{
    ctx.fillStyle=ctx.strokeStyle;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
   }
   if(this.tool==='partial'&&this.painting())this.drawTracks(ctx,W,H,k);
+  if(RHYTHM_TOOLS.has(this.tool)&&this.painting()&&this.rhythm.mode!=='off')this.drawRhythm(ctx,W,H,k);
   if(this.loupe&&this.hover){/* the region the loupe plays */
    const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*k;
    const bwOct=Math.log2((lp.hz*(1+1/(2*lp.Q)))/(lp.hz*(1-1/(2*lp.Q)))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;

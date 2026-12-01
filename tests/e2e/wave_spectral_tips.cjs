@@ -45,8 +45,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.evaluate(()=>{const S=__E.paint;S.roundness=1;S.angle=0;S.profile='smooth';S.sync()});
  // --- flow: airbrush builds up while held still
  await p.evaluate(()=>{const S=__E.paint;S.flow=.05;S.sync()});
- await p.mouse.move(cx,cy);await p.mouse.down();await p.waitForTimeout(60);const early=(await probe(cx,cy,[[0,0]]))[0];await p.waitForTimeout(900);const late=(await probe(cx,cy,[[0,0]]))[0];await p.mouse.up();
- console.log('airbrush (flow 5 %) at the centre: after 60 ms',early,'dB, after ~1 s',late,'dB');assert.ok(late>early+8,'holding builds up');
+ /* time-based build-up: the strength after t ms of holding ≈ flow × (1 + t / 30 ms), measured with the page's own clock (load-proof) */
+ const held=()=>p.evaluate(()=>performance.now()-__E.paint.stroke.t0);
+ await p.mouse.move(cx,cy);await p.mouse.down();await p.waitForTimeout(40);const early=(await probe(cx,cy,[[0,0]]))[0],tE=await held();await p.waitForTimeout(1200);const late=(await probe(cx,cy,[[0,0]]))[0],tL=await held();await p.mouse.up();
+ const bound=t=>24*Math.min(1,.05*(1+t/30))+1.5;
+ console.log('airbrush (flow 5 %) at the centre: after',Math.round(tE),'ms',early,'dB (≤',bound(tE).toFixed(1),') · after',Math.round(tL),'ms',late,'dB');
+ assert.ok(early<=bound(tE)&&late>23,'holding builds up with the time held');
  await p.evaluate(()=>{__E.paint.undo();__E.paint.flow=1;__E.paint.sync()});
  // --- custom curve: drag the middle point down
  await p.locator('[data-xwe-tip="custom"]').click();const cb=await p.locator('[data-xwe-tip-curve]').boundingBox();assert.ok(cb,'the curve editor shows for Curve');
