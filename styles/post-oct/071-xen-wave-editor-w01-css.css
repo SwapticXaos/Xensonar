@@ -1631,6 +1631,12 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-paint-bar select.xwe-paint-select{height:24px;max-width:220px;padding:0 4px;border:1px solid #31415f;border-radius:4px;background:#0f1a2e;color:#d7e7ff;font:600 11px system-ui;cursor:pointer}
 .xwe-paint-bar select.xwe-paint-select:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
 .xwe-paint-stamp{gap:3px}
+.xwe-paint-stamp[data-mode="timbre"] .xwe-stamp-xf-ctl{display:none}
+.xwe-paint-tipgroup{gap:1px}
+.xwe-paint-bar button.xwe-tip-btn{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#a9bad6}
+.xwe-paint-bar button.xwe-tip-btn[aria-pressed="true"]{color:#ecfeff}
+.xwe-tip-curve{width:132px;height:40px;margin-left:4px;border:1px solid #31415f;border-radius:4px;cursor:ns-resize;touch-action:none}
+.xwe-tip-curve[hidden]{display:none}
 .xwe-paint-stamp .xwe-paint-stamp-xf{min-width:0;padding-left:4px;white-space:nowrap;color:#a5f3fc}
 .xwe-paint-bar [data-xwe-vowel]{min-width:24px;padding:0 6px;font-family:Georgia,serif;font-style:italic}
 .xwe-paint-value{min-width:38px;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#e2e8f0}

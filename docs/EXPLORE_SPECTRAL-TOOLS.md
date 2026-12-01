@@ -162,7 +162,24 @@ Live-Monitor der Pinselwirkung (kurze Schleife um den Zeiger). Aufwand S. Hebel 
 | **B4 Neue Kern-Operatoren**: Phase (Rotation, Dekorrelation, Dispersion, Zufall), Pan/Breite-Feld, Freeze, lokales Dehnen | Phasen-, Raum- und Zeit-Pinsel | S je Operator | schnelle neue Klangfarben, prüft das Feldmodell |
 | *Querschnitt* **Hör-Lupe** | besseres Greifen für alle Werkzeuge | S | macht Präzision hörbar, bevor gemalt wird |
 
+### Nachtrag (Nutzer-Feedback): Pinselspitzen, Verläufe, Klangfarbe entlang von Linien
+- **Spitzen-Profile** (umgesetzt in SPECTRAL-PAINT-06): Pen, Dome, Soft, Linear, Bell, Peak, Ring, eigene Kurve. Dazu Rundheit, Winkel und Flow (Airbrush).
+  Mit B2 entsteht daraus ein Effekt, der „irgendwo leicht ansetzt und stärker wird“: Das Profil ist der Dry/Wet-Verlauf des Effekts im Bild.
+- **Verlaufswerkzeug** (wie der Photoshop-Verlauf): von A nach B ziehen; die Wirkung steigt entlang der Zugrichtung in Zeit **und/oder** Frequenz,
+  mit wählbarer Kurve. Beispiel: ein Verzerrer, der nach oben hin zunimmt.
+- **Spitzen-Dynamik**: Stiftdruck/Neigung bzw. Geschwindigkeit steuern Größe, Flow und Winkel. Dazu Spacing und Scatter wie bei Bildpinseln.
+- **Klangfarben-Linie / Donor-Carrier** (Timbre, umgesetzt in -06 als erste Stufe): Spektralprofil eines Donors entlang eines Strichs. Mögliche Ausbauten:
+  - *formanttreu*: die Hülle bleibt bei absoluter Frequenz, nur die Teiltöne folgen dem Strich (klingt eher wie Stimme statt wie Chipmunk);
+  - *Überblendung A → B* entlang des Strichs (zwei Donors);
+  - *zeitlich lebendig*: die Quelle läuft beim Malen ab, statt nur gemittelt zu werden.
+- **Klonpinsel**: Alt-Klick setzt die Quelle, gemalt wird mit Versatz in Zeit **und** Frequenz. Modi: absolut / tonhöhenrelativ / nur Hülle
+  (Kreuzsynthese: Hülle der Quelle, Feinstruktur des Ziels).
+- **Heilen-Pinsel**: aus der Umgebung interpolieren (Klicks, Huster, Störtöne).
+
 ### Vorschlag zur Reihenfolge
+Grundsatz (abgestimmt): Wir setzen alles nach und nach um, gruppiert in gemeinsame Bausteine statt vieler Einzelfunktionen.
+Was ungenutzt bleibt, dampfen wir später wieder ein.
+
 1. **Hör-Lupe + B4** (Phase/Breite/Freeze-Pinsel): schnell, sofort neue Klänge, wenig Risiko.
 2. **B1 Teilton-Ebene mit Xen-Snap**: der eigentliche neue Ort, also „genau diesen Oberton greifen und umstimmen“.
 3. **B2 Masken-Sidechain**: Effektpinsel mit der vorhandenen Offline-Kette.
