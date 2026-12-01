@@ -283,6 +283,29 @@ test('skeleton ages: a note that splits into two (300 Hz → 280 + 320 Hz) is no
  const n523=ages(2.4).find(([f])=>Math.abs(f-523)<5);assert.ok(n523&&n523[1]<=at(2.4)-at(2)+2,'the new note at 2 s starts with age 0');
 });
 
+test('fast glide (portamento, ~1 octave in 120 ms) without a new attack stays one note; a jump with an attack is a new note',()=>{
+ const n=SR*3,x=new Float32Array(n);let ph=0;
+ for(let i=0;i<n;i++){const t=i/SR,f=t<1?220:t<1.12?220*Math.pow(2,(t-1)/.12):440;ph+=2*Math.PI*f/SR;const att=t>=2?Math.min(1,(t-2)/.003):0,f2=330;for(let h=1;h<=6;h++){x[i]+=(t<2?.12:.05)/h*Math.sin(h*ph);if(t>=2)x[i]+=att*.2/h*Math.sin(2*Math.PI*f2*h*t)}}
+ const an=session([x],0,n),sk=P.skeleton(P.partials(an),an.lay.frames),at=t=>Math.round((t*SR-(an.lay.first+P.N/2))/P.HOP);
+ const note=(t,hz)=>{const m=at(t);for(let j=0;j<4;j++){const f=sk.f0[m*4+j];if(f>0&&Math.abs(1200*Math.log2(f/hz))<60)return sk.age[m*4+j]}return -1};
+ console.log(`# glide: 440 Hz at 1.5 s age ${note(1.5,440)} (from 0 s: ${at(1.5)}) · new 330 Hz at 2.3 s age ${note(2.3,330)}`);
+ assert.ok(note(1.5,440)>at(1.5)-at(.9),'the glide carries the note on (no new attack)');assert.ok(note(2.3,330)>=0&&note(2.3,330)<=at(2.3)-at(2)+3,'the attacked 330 Hz note is new');
+});
+
+test('donor vibrato: \'donor\' keeps the donor\'s own pitch motion on the song\'s note, \'song\' puts it exactly onto the note',()=>{
+ const n=SR*3,a=SR/4,b=SR*11/4,x=new Float32Array(n);for(let i=0;i<n;i++)for(let h=1;h<=6;h++)x[i]+=.05/h*Math.sin(2*Math.PI*300*h*i/SR+h);
+ const an=session([x],a,b),sk=P.skeleton(P.partials(an),an.lay.frames);
+ const dn=new Float32Array(SR*2);let ph=0;for(let i=0;i<dn.length;i++){const f=200*Math.pow(2,50/1200*Math.sin(2*Math.PI*5.5*i/SR));ph+=2*Math.PI*f/SR;for(let h=1;h<=6;h++)dn[i]+=.08/h*Math.sin(h*ph)}
+ const dAn=P.analyze({start:0,channels:[dn]},SR,0,dn.length),dsk=P.skeleton(P.partials(dAn),dAn.lay.frames,{maxNotes:1}),F=dAn.lay.inLast-dAn.lay.inFirst+1;
+ const dF0=new Float32Array(F);for(let f=0;f<F;f++)dF0[f]=dsk.f0[dAn.lay.inFirst+f];const dF0s=dF0.map((v,f)=>{const w=[];for(let j=Math.max(0,f-25);j<=Math.min(F-1,f+25);j++)if(dF0[j]>0)w.push(dF0[j]);w.sort((p,q)=>p-q);return w.length?w[w.length>>1]:0});
+ const run=vib=>{const f=P.createFields(an,['gain','dy','dx']);f['dn:d:rep']=[new Float32Array(an.lay.frames*P.ROWS).fill(1)];
+  return P.render(an,f,{donors:{d:{data:P.prepDonor({start:0,channels:[dn]},SR),timing:'loop',anchor:0,follow:true,skel:sk,dF0,dF0s,dMain:200,octave:'exact',shape:'formant',vibrato:vib}}}).channels[0]};
+ /* the pitch of the 300 Hz partial over time, by a fine DFT peak search on 60 ms windows (follows the phase, not just the magnitude) */
+ const spread=y=>{const c=[];for(let a0=Math.round(.3*SR);a0+SR*.06<y.length-SR*.3;a0+=Math.round(SR*.015)){const b0=a0+Math.round(SR*.06);let best=0,bf=0;for(let f=270;f<=335;f+=.5){let re=0,im=0;for(let i=a0;i<b0;i++){const h=.5-.5*Math.cos(2*Math.PI*(i-a0)/(b0-a0));re+=y[i]*h*Math.cos(2*Math.PI*f*i/SR);im-=y[i]*h*Math.sin(2*Math.PI*f*i/SR)}const m=Math.hypot(re,im);if(m>best){best=m;bf=f}}c.push(1200*Math.log2(bf/300))}c.sort((p,q)=>p-q);return c[Math.floor(c.length*.95)]-c[Math.floor(c.length*.05)]};
+ const vD=spread(run('donor')),vS=spread(run('song'));console.log(`# vibrato range at the 300 Hz note: donor ${vD.toFixed(0)} ct · song ${vS.toFixed(0)} ct`);
+ assert.ok(vD>80&&vD<140,'the donor\'s ±50 ct vibrato rides on the note (range '+vD.toFixed(0)+' ct)');assert.ok(vS<35,'song: steady on the note');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

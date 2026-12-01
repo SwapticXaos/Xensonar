@@ -55,3 +55,25 @@ Nutzer-Anforderung: Der Donor wird nicht hineinkopiert, er ist sich des Songs be
   - Ein Strich über die Melodie: +20,1 / +20,1 / +20,2 dB auf allen drei Noten.
   - Akkord: 990 Hz +22 dB, die 220-Hz-Note ±0,0 dB.
 - Weiter grün: `wave_spectral_donor` (Match / Texture mit Own pitch), `_tools`, `_fx`, `_rhythm`.
+
+---
+
+# DONOR-PAINT-03 · Nachtrag: offene Punkte gelöst, Malen unabhängig von der Maske
+
+- **Malen hängt nicht an der lila Maske** (Nutzer: „die Maske ist nur zum Anhören und Senden“): Mit einem Malwerkzeug gehört die ganze
+  Spektralfläche dem Pinsel, auch dort, wo die Griffe der Maske liegen. Die Maske verschiebt man am Taktometer oder mit dem Masken-Werkzeug (V).
+  Der Cursor bleibt beim Malen ein Fadenkreuz.
+- **Schnelles Portamento** (z. B. eine Oktave in 120 ms) bleibt eine Note:
+  - Die Teiltonverfolgung sagt die Gleitrichtung voraus (setzt die Steigung fort).
+  - Wo das 43-ms-Fenster das Gleiten so verschmiert, dass gar keine Note erkannt wird, überbrückt das Skelett bis ~160 ms. Bedingungen:
+    Der Klang klang ohne neuen Anschlag weiter (Energie weder > 2× gestiegen noch < 10 % gefallen), und dazwischen lagen mindestens 2 notenlose Frames.
+  - Legato-Tonwechsel und hinzukommende Akkordnoten bleiben neue Einsätze.
+- **Donor-Vibrato** (Auswahl „Steady on the note / Donor vibrato“):
+  - Bei Donor vibrato bezieht sich die Transposition auf die geglättete Tonhöhe des Donors (Median ±0,27 s). Seine eigene Tonhöhenbewegung bleibt so erhalten.
+  - Die Phase läuft als Phase-Vocoder mit Regionen-Verschiebung (Laroche/Dolson): Jeder Donor-Teilton wird als Ganzes um ganze Bins an seinen Platz auf der Note
+    verschoben, seine Phase mit dem eigenen Fortschritt × Transposition fortgeführt.
+  - Das gilt für Replace und Texture (Loop/Notes). Morph behält definitionsgemäß Phase und Timing des Songs.
+- Tests: Kern 29/29, neu:
+  - Portamento bleibt eine Note (Alter 139 bei 143 möglichen Frames), eine angeschlagene neue Note beginnt neu.
+  - Donor-Vibrato ±50 ct kommt mit 116 ct Spanne an, „Steady“ hält 12 ct.
+- `wave_spectral_donor_follow`: Ein Strich direkt am linken Dateirand malt, die Maske bleibt unverändert.

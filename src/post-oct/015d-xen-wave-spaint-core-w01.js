@@ -131,7 +131,7 @@ function makeSpectralPaintCore(){
        mot  Motion    — the donor's band loudness contour (its rhythm / dynamics, relative to its mean) imposed on the carrier */
   const DN_MODES=['res','tex','mor','rep','mot'];
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
-  const dnEnvC={},dnTmp=new Float64Array(K),dnMag=new Float64Array(K),dnPh=new Float64Array(K),dnEnvRows={};
+  const dnPV={},dnEnvC={},dnTmp=new Float64Array(K),dnMag=new Float64Array(K),dnPh=new Float64Array(K),dnEnvRows={};
   const rowAt=k=>ax.row[k],envAt=(rows,k)=>{const rp=ax.row[k],r0=rp|0,r1=r0<ROWS-1?r0+1:r0,f=rp-r0;return rows[r0]*(1-f)+rows[r1]*f};
   /* the donor is AWARE of the song (cfg.follow + cfg.skel = the carrier skeleton, see skeleton()): WHERE it acts is the brush's painted area;
      WHAT it does there follows the song's notes — every painted cell belongs to the note whose partial it is, and the donor's fine
@@ -154,7 +154,8 @@ function makeSpectralPaintCore(){
        with timing 'notes' its time is that note's own age (a note start = the donor's attack, per note; a split or glide is no new attack). */
     const notesM=[];if(cfg.follow&&cfg.skel){const NN=cfg.skel.maxNotes||4;for(let j=0;j<NN;j++){const f0=cfg.skel.f0[m*NN+j];if(f0>0)notesM.push([f0,cfg.skel.age?cfg.skel.age[m*NN+j]:0])}}
     const frOfAge=a=>{if(a<F)return a;const sus=Math.max(1,Math.floor(F/3));return F-sus+((a-F)%sus)};
-    const pitchAt=fr2=>timed?(cfg.dF0?.[fr2]||cfg.dMain||0):(cfg.dMain||0);
+    /* vibrato 'donor': the transposition refers to the donor's SMOOTHED pitch, so its own pitch motion (vibrato, small slides) rides on the song's notes; 'song': exactly onto the notes */
+    const dP=cfg.vibrato==='donor'&&cfg.dF0s?cfg.dF0s:cfg.dF0,pitchAt=fr2=>timed?(dP?.[fr2]||cfg.dMain||0):(cfg.dMain||0);
     const follow=notesM.length>0&&(cfg.dMain>0||cfg.dF0);
     /* → for bin k: list of [q, donor frame] */
     const owners=k=>{if(!follow)return [[off,fr]];const hz=k*ax.binHz,out=[];let near=null,nd=1e9;
@@ -169,6 +170,29 @@ function makeSpectralPaintCore(){
     const magAt=(Mg,x)=>{if(x<1||x>=K-2)return 0;const k0=x|0,f=x-k0;return Mg[k0]*(1-f)+Mg[k0+1]*f};
     /* the donor's fine structure (partials ÷ envelope) read at k / q, the strongest of all notes, weighted */
     const recipe=cfg.shape==='recipe';
+    /* vibrato 'donor' (follow): the output phase runs with the DONOR's phase advance × the transposition (phase vocoder, locked to the
+       spectral peaks of the transposed donor), so its own pitch motion is heard on the song's note; otherwise the song's phase pins the pitch */
+    let pvPh=null,pvMag=null;
+    if(follow&&cfg.vibrato==='donor'&&timed&&modes.some(([md])=>md==='rep'||md==='tex')){
+     /* region shift (Laroche/Dolson, as in Phase-Warp): each partial of the donor frame is moved as a whole, by whole bins, to its place on
+        the note (bin j·q); its phase runs on with the donor's own advance × q (tracked per partial), its neighbours keep their phase offset
+        to it — the lobe keeps its shape, so the donor's vibrato arrives exactly. Formants stay: magnitudes take the donor envelope at the new place. */
+     const PV=dnPV[cfg.__id||(cfg.__id=Math.random())]||(dnPV[cfg.__id]={}),st2=PV[c]||(PV[c]={peaks:[]});
+     const arg=(f2,j)=>Math.atan2(D.im[f2*K+j],D.re[f2*K+j]),next=[];pvPh=new Float64Array(K);pvMag=new Float64Array(K);
+     const list=notesM.map(([f0,a])=>{const f2=cfg.timing==='notes'?frOfAge(a):fr,fD=pitchAt(f2);if(!(fD>0))return null;let q=f0*off/fD;if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));return [q,f2]}).filter(Boolean);
+     for(const [q,f2] of list){
+      const Mg=D.mag.subarray(f2*K,f2*K+K),E=D.env.subarray(f2*R,f2*R+R),f1=f2>0?f2-1:F-1;let mx=0;for(let k=1;k<K-1;k++)if(Mg[k]>mx)mx=Mg[k];
+      const pk=[];for(let j=2;j<K-2;j++)if(Mg[j]>mx*1e-4&&Mg[j]>=Mg[j-1]&&Mg[j]>Mg[j+1])pk.push(j);
+      for(let i=0;i<pk.length;i++){
+       const jp=pk[i],lo=i?Math.floor((pk[i-1]+jp)/2)+1:Math.max(1,jp-6),hi=i<pk.length-1?Math.floor((jp+pk[i+1])/2):Math.min(K-2,jp+6),p=Math.round(jp*q),offB=p-jp;
+       if(p<1||p>=K-1)continue;const wj=TAU*jp/N,dph=wrap(arg(f2,jp)-arg(f1,jp)-wj*HOP)+wj*HOP;
+       let prev=null,bd=2.5;for(const o of st2.peaks){const d=Math.abs(o[0]-p);if(d<bd){bd=d;prev=o}}
+       const acc=prev?prev[1]+dph*q:arg(f2,jp);next.push([p,acc]);
+       for(let j=lo;j<=hi;j++){const k=j+offB;if(k<1||k>=K-1)continue;const mg=Mg[j]*(recipe?1:Math.exp(envAt(E,k)-envAtBin(E,j)));if(mg>pvMag[k]){pvMag[k]=mg;pvPh[k]=acc+(arg(f2,j)-arg(f2,jp))}}
+      }
+     }
+     st2.peaks=next;
+    }
     /* the donor's fine structure (partials ÷ envelope) at k, from its owner note(s): the strongest */
     const frameMag=f2=>timed?D.mag.subarray(f2*K,f2*K+K):D.avgMag,frameEnv=f2=>timed?D.env.subarray(f2*R,f2*R+R):D.avgEnv;
     const fineAt=(k,running)=>{let v=0;for(const [q,f2] of owners(k)){const Mg=running?D.mag.subarray(f2*K,f2*K+K):frameMag(f2),E=running?D.env.subarray(f2*R,f2*R+R):frameEnv(f2),x=k/q,mg=magAt(Mg,x);if(mg<=0)continue;const fv=mg/Math.exp(envAtBin(E,x));if(fv>v)v=fv}return v};
@@ -181,12 +205,12 @@ function makeSpectralPaintCore(){
       const re=S.yr[k],im=S.yi[k],mc=Math.hypot(re,im),lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
       if(md==='res')nm=Math.exp(lc+s*clamp(envAt(envD,k)-envAt(envC,k)+norm,-2.77,2.77));
       else if(md==='tex'){/* the carrier's envelope over the donor's running fine structure; phase: the song's where the donor follows its notes, else the donor's own (grain / noise) */
-       const fv=fineAt(k,true);if(fv<=0)continue;const tm=Math.exp(envAt(envC,k)+lvl)*fv;let tr,ti;
-       if(follow){tr=tm*Math.cos(ph);ti=tm*Math.sin(ph)}else{const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di)||1;tr=dr/dm*tm;ti=di/dm*tm}
+       const fv=pvMag?pvMag[k]/Math.exp(envAt(envF,k)):fineAt(k,true);if(fv<=0)continue;const tm=Math.exp(envAt(envC,k)+lvl)*fv;let tr,ti;
+       if(follow){const pp=pvPh?pvPh[k]:ph;tr=tm*Math.cos(pp);ti=tm*Math.sin(pp)}else{const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di)||1;tr=dr/dm*tm;ti=di/dm*tm}
        S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
       else if(md==='mor'){const dm=shifted(k,false);nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc))}
       else if(md==='rep'){const g=Math.exp(norm+lvl);let tr,ti;
-       if(!follow&&Math.abs(off-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=shifted(k,true)*g;tr=dm*Math.cos(ph);ti=dm*Math.sin(ph)}
+       if(!follow&&Math.abs(off-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=(pvMag?pvMag[k]:shifted(k,true))*g,pp=pvPh?pvPh[k]:ph;tr=dm*Math.cos(pp);ti=dm*Math.sin(pp)}
        S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
       else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));nm=mc*Math.exp(s*clamp(D.bandOK[rp]?D.loud[fr*R+rp]-D.avgLoud[rp]:D.tot[fr]-D.avgTot,-2.07,2.07))}
       S.yr[k]=nm*Math.cos(ph);S.yi[k]=nm*Math.sin(ph);
@@ -473,6 +497,7 @@ function makeSpectralPaintCore(){
     raw[m*maxNotes+j]=bf;rw[m*maxNotes+j]=best;
    }
   }
+  const en=tracks.energy||null;
   const has=(m,f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<50)return true}return false};
   const f0=new Float32Array(frames*maxNotes),w=new Float32Array(frames*maxNotes),age=new Int32Array(frames*maxNotes),onsets=new Int32Array(frames).fill(-1);let notes=0,last=-1;
   for(let m=0;m<frames;m++){
@@ -481,6 +506,12 @@ function makeSpectralPaintCore(){
     /* age = frames since the note began: continued (±50 ct) or branching / gliding off a note that was there (≤ 150 ct: a split, not an attack) */
     /* look back up to 4 frames (~40 ms): while a note splits, its two branches beat and the tracking may lose it for a moment */
     let best=-1,bm=-1,bd=151;for(let b=1;b<=4&&m-b>=0&&best<0;b++)for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd){bd=d;best=i;bm=m-b}}
+    /* a fast glide smears the spectrum for a while (the 43 ms window sees half an octave): if the sound kept sounding without a new attack
+       (frame energy never rose > 2× nor fell below 10 % since a note seen up to ~160 ms ago, and at least 2 frames in between showed no note
+       at all), the note glided here — same note, not an attack */
+    if(best<0&&en){for(let b=5;b<=15&&m-b>=0&&best<0;b++){let ok=true,empty=0;for(let x=m-b+1;x<=m&&ok;x++){if(en[x]>2*Math.max(en[x-1],1e-12)||en[x]<.1*en[m-b])ok=false;if(x<m){let any=false;for(let i=0;i<maxNotes;i++)if(f0[x*maxNotes+i]>0)any=true;if(!any)empty++}}
+     if(!ok)break;if(empty<2)continue;/* only across a gap in which NO note was seen (a smeared glide), never past a legato note change or an added chord note */
+     let bd2=1501;for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd2){bd2=d;best=i;bm=m-b}}}}
     age[m*maxNotes+j]=best>=0?age[bm*maxNotes+best]+(m-bm):0;
     if(best<0&&w[m*maxNotes+j]>=.3){last=m;notes++}}
    onsets[m]=last;
@@ -492,20 +523,23 @@ function makeSpectralPaintCore(){
      tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
  function partials(an,{floorDb=54,maxPeaks=48,maxCents=45,minFrames=5}={}){
   const {lay,spec,channels:C,sampleRate:sr}=an,binHz=sr/N,lo=Math.max(2,Math.ceil(MIN_HZ/binHz)),hi=Math.min(K-2,Math.floor(maxHz(sr)/binHz));
-  const pw=new Float64Array(K),done=[],active=[];let id=0;
+  const pw=new Float64Array(K),done=[],active=[],energy=new Float64Array(lay.frames);let id=0;
   for(let m=lay.inFirst;m<=lay.inLast;m++){
    let mx=0;for(let k=0;k<K;k++){let e=0;for(let c=0;c<C;c++){const r=spec[c].re[m*K+k],i=spec[c].im[m*K+k];e+=r*r+i*i}pw[k]=e;if(e>mx)mx=e}
+   {let e=0;for(let k=lo;k<=hi;k++)e+=pw[k];energy[m]=e}
    const thr=mx*Math.pow(10,-floorDb/10),peaks=[];
    if(mx>1e-12)for(let k=lo;k<=hi;k++){const e=pw[k];if(e<thr||e<=pw[k-1]||e<pw[k+1])continue;const a=10*Math.log10(pw[k-1]+1e-30),b=10*Math.log10(e),g=10*Math.log10(pw[k+1]+1e-30),d=a-2*b+g,q=d<0?.5*(a-g)/d:0;peaks.push({f:(k+q)*binHz,a:Math.sqrt(Math.pow(10,(b-.25*(a-g)*q)/10)/C)})}
    peaks.sort((x,y)=>y.a-x.a);if(peaks.length>maxPeaks)peaks.length=maxPeaks;
    const used=new Set();
-   for(const pk of peaks){let best=null,bd=maxCents;for(const t of active){if(used.has(t))continue;const d=Math.abs(1200*Math.log2(pk.f/t.lf));if(d<bd){bd=d;best=t}}
-    if(best){used.add(best);while(best.f.length<m-best.m0){best.f.push(best.lf);best.a.push(0)}best.f.push(pk.f);best.a.push(pk.a);best.lf=pk.f;best.lm=m}
+   /* linking predicts a glide: the next frequency continues the track's last step (portamento keeps one track instead of breaking every frame) */
+   for(const pk of peaks){let best=null,bd=maxCents;for(const t of active){if(used.has(t))continue;const pred=t.lf*Math.pow(t.slope||1,m-t.lm),d=Math.min(Math.abs(1200*Math.log2(pk.f/pred)),Math.abs(1200*Math.log2(pk.f/t.lf)));if(d<bd){bd=d;best=t}}
+    if(best){used.add(best);while(best.f.length<m-best.m0){best.f.push(best.lf);best.a.push(0)}best.slope=Math.pow(pk.f/best.lf,1/Math.max(1,m-best.lm));if(Math.abs(Math.log2(best.slope))>.2)best.slope=1;best.f.push(pk.f);best.a.push(pk.a);best.lf=pk.f;best.lm=m}
     else{const t={id:++id,m0:m,f:[pk.f],a:[pk.a],lf:pk.f,lm:m};active.push(t);used.add(t)}}
    for(let i=active.length-1;i>=0;i--)if(m-active[i].lm>1){done.push(active[i]);active.splice(i,1)}
   }
   done.push(...active);
-  return done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
+  const out=done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
+  out.energy=energy;/* frame energy (skeleton: a glide that smears the spectrum keeps sounding) */return out;
  }
  return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton});
 }

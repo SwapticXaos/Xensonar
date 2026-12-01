@@ -56,5 +56,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const v990=await lvl(990,3.3,3.7),v660=await lvl(660,3.3,3.7),v1320=await lvl(1320,3.3,3.7),o990=await lvl(990,3.3,3.7,true),o1320=await lvl(1320,3.3,3.7,true),v440=await lvl(440,3.3,3.7),o440=await lvl(440,3.3,3.7,true);
  console.log('chord aimed at 330 Hz: 990 / 1320 Hz',v990.toFixed(1),'/',v1320.toFixed(1),'(orig',o990.toFixed(1),'/',o1320.toFixed(1),') · 220-note partial 440 Hz',o440.toFixed(1),'→',v440.toFixed(1),'dB');
  assert.ok((v990-v1320)-(o990-o1320)>10,'the aimed 330 Hz note carries the donor');assert.ok(Math.abs(v440-o440)<3,'the 220 Hz note of the chord (its 440 Hz partial, outside the brush) stays');
+ // painting does not depend on the purple mask: a stroke right at the left file edge (where the mask's handle is) paints, the mask stays
+ const m0=await p.evaluate(()=>({...__E.doc.selection,strokes:__E.paint.undoStack.length}));
+ y=await yOf(500);await p.mouse.move(r.l+4,y);await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(r.l+4+i*3,y);await p.waitForTimeout(12)}await p.mouse.up();await p.waitForTimeout(200);
+ const m1=await p.evaluate(()=>({...__E.doc.selection,strokes:__E.paint.undoStack.length}));
+ console.log('stroke at the left edge: strokes',m0.strokes,'→',m1.strokes,'· mask',m0.start,m0.end,'→',m1.start,m1.end);
+ assert.equal(m1.strokes,m0.strokes+1,'the brush paints at the file edge');assert.ok(m1.start===m0.start&&m1.end===m0.end,'the mask is not grabbed while painting');
+ assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('[data-xwe-donor-opt="vibrato"] option')].map(o=>o.value)),['song','donor'],'vibrato choice');
  assert.deepEqual(errors,[]);console.log('PASS donor follows the song: the brush\'s area decides, each partial follows its note — through the melody, in a chord only the notes it reaches');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
