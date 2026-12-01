@@ -32,3 +32,4 @@ Test: `tests/e2e/wave_spectral_view.cjs`.
 - „Zoom Sel“ → Icon (Lupe über lila Maske), „Full View“ → Icon (Doppelpfeil mit Auge).
 - Umschalter + A/B/WAV bilden eine Einheit am Ende der zweiten Zeile. Eine Zeile ab ca. 1700 px Fensterbreite (CSS-Pixel); darunter bricht die Einheit geschlossen um und beginnt **links** unter den Kanalknöpfen (ResizeObserver setzt `data-wrapped`).
 - Rechter 2×2-Block Play / Loop / Preview FX / Apply bleibt beisammen (Preview/Apply oben ausgerichtet, auch bei zwei Zeilen).
+- Bei Umbruch: Ansichts-Umschalter links unter L/R/L+R, A · Original / B · Project / Float32 / WAV exakt unter Golden Move … Insert ↓ (gleiche linke und rechte Kante). In einer Zeile unverändert.

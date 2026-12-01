@@ -1608,3 +1608,5 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-inline .xwe-toolbar .xwe-toolbar-end{gap:5px}
 .xwe-inline .xwe-toolbar .xwe-btn-full-view{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
 .xwe-toolbar-end[data-wrapped="true"]{margin-left:0}
+.xwe-toolbar-end[data-wrapped="true"]{justify-content:space-between}
+.xwe-toolbar .xwe-golden-move-group{justify-content:space-between}

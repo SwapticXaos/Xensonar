@@ -1273,7 +1273,17 @@ class Editor{
  toolMain.append(endGroup);
  /* once the end group has to wrap, it starts at the LEFT edge under the channel buttons (compact, not offset); on one line it stays at the right end */
  this.toolbarObserver?.disconnect();
- const markWrap=()=>{const wrapped=endGroup.offsetTop>navGroup.offsetTop+4;if(endGroup.dataset.wrapped!==String(wrapped))endGroup.dataset.wrapped=String(wrapped)};
+ /* wrapped: the second row spans exactly as wide as the row above (to the right edge of Golden Move): view switch left, A/B/WAV right — a squarer, calmer block */
+ const markWrap=()=>{
+  endGroup.style.width='';goldenGroup.style.minWidth='';
+  const wrapped=endGroup.offsetTop>navGroup.offsetTop+4;
+  if(endGroup.dataset.wrapped!==String(wrapped))endGroup.dataset.wrapped=String(wrapped);
+  if(wrapped){
+   /* A/B/WAV sits exactly under Golden Move … Insert ↓: same right edge, same width */
+   const uw=Math.ceil(utilGroup.getBoundingClientRect().width);if(uw>goldenGroup.getBoundingClientRect().width)goldenGroup.style.minWidth=uw+'px';
+   if(navGroup.offsetTop!==endGroup.offsetTop){const right=goldenGroup.getBoundingClientRect().right,left=endGroup.getBoundingClientRect().left,span=Math.round(right-left);if(span>endGroup.scrollWidth)endGroup.style.width=span+'px'}
+  }
+ };
  if(root.ResizeObserver){this.toolbarObserver=new ResizeObserver(markWrap);this.toolbarObserver.observe(toolMain)}root.requestAnimationFrame?.(markWrap);
  const fxActions=$('div',{class:'xwe-fx-actions'});
  this.previewButton=button('▶ Preview FX',()=>this.preview('chain'),{class:'xwe-btn-preview',title:'Audition the offline effect chain on the selection · Space'});
