@@ -58,7 +58,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const c1=await p.evaluate(()=>[...__E.paint.curve]);console.log('custom curve',c0.map(v=>v.toFixed(2)).join(' '),'→',c1.map(v=>v.toFixed(2)).join(' '));assert.ok(c1[2]<.1&&c1[2]<c0[2],'dragging a point changes the curve');
  // --- Timbre: capture the 200 Hz tone, paint it at 300 Hz
  await p.evaluate(()=>{__E.paint.profile='smooth';__E.paint.sync()});
- await tool('timbre');await p.waitForTimeout(400);await p.keyboard.press('r');
+ await tool('timbre');await p.waitForTimeout(400);await p.mouse.move(xAt(4),await yOf(500));await p.keyboard.press('r');/* the stamp / capture keys work while the pointer is over the spectrum */
  await p.mouse.move(xAt(.5),await yOf(800));await p.mouse.down();await p.mouse.move(xAt(1.5),await yOf(150),{steps:6});await p.mouse.up();await p.waitForTimeout(300);
  const src=await p.evaluate(()=>{const t=__E.paint.timbreSource();return {name:__E.paint.stamp.name,peaks:t.peaks.map(([o,v])=>[o,+v.toFixed(2)])}});console.log('timbre source:',src.name,JSON.stringify(src.peaks));
  await p.evaluate(()=>{const S=__E.paint;S.intensity=1;S.size=30;S.sync()});

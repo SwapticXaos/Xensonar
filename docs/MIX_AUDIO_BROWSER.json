@@ -7,6 +7,7 @@
     "levelStages": 1,
     "level": 0,
     "phaserNodes": 0,
+    "punchNodes": 0,
     "placementNodes": 0,
     "echoNodes": 0,
     "echoSec": null,

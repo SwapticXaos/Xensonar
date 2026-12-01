@@ -133,9 +133,10 @@ class SpectralPaint{
    if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&this.hover&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
    this.stampKeyScope(e)};
   const c=editor.options.detailCanvas;c?.addEventListener('pointermove',this.onHover);c?.addEventListener('pointerleave',this.onLeave);c?.addEventListener('wheel',this.onWheel,{passive:false});
-  root.addEventListener?.('keyup',this.onKeyUp);root.addEventListener?.('keydown',this.onKeyDown,true);
+  this.listenKeys(!!editor.keysOn);/* FORGE-SLEEP-01: the window key listeners live only while the editor listens (not while the Forge is parked) */
   live.add(this);
  }
+ listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';root[m]?.('keyup',this.onKeyUp);root[m]?.('keydown',this.onKeyDown,true);if(!on){this.arrowHold={};this.loupeStop()}}
  /* ---------- state ---------- */
  spectral(){return root.__XenWaveUIW01?.viewMode?.()==='spectral'}
  painting(){return this.tool!=='select'&&this.spectral()&&!!this.ed.overlay&&this.ed.activeWorkspace!=='scratch'}
@@ -1499,7 +1500,7 @@ class SpectralPaint{
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;
  }
- dispose(){this.unmount();const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);root.removeEventListener?.('keyup',this.onKeyUp);root.removeEventListener?.('keydown',this.onKeyDown,true);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);if(a!==asset)return a}return null}
