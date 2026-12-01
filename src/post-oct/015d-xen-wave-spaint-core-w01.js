@@ -65,7 +65,7 @@ function makeSpectralPaintCore(){
   }
   return {N,HOP,K,ROWS,sampleRate,a,b,lay,channels:C,spec};
  }
- const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0});
+ const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
  function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
  const wrap=x=>x-TAU*Math.round(x/TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
@@ -88,6 +88,10 @@ function makeSpectralPaintCore(){
   const postShape=(c,m,tau,fo)=>{
    const S=st[c],Q=post[c],act={};let any=false;
    if(tau>0)for(const n in OPT)if(has(n)&&colActive(fields[n][c],m,OPT[n])){act[n]=true;any=true}
+   if(Q.frz){/* freeze: the instantaneous frequency of the incoming spectrum is tracked every frame; holds release where the field is 0 */
+    const Z=Q.frz,t=Z.prev;Z.prev=Z.arg;Z.arg=t;for(let k=0;k<K;k++)Z.arg[k]=Math.atan2(S.yi[k],S.yr[k]);Z.cont=Z.last===m-1;Z.last=m;
+    if(!act.freeze)Z.on.fill(0);
+   }
    const smearTail=Q.ring&&Q.live>0;
    if(!any&&!smearTail){if(Q.prev)for(let k=0;k<K;k++)Q.prev[k]=Math.hypot(S.yr[k],S.yi[k]);if(Q.ring){const slot=m%DLY;for(let k=0;k<K;k++){Q.ring[slot][k]=Math.hypot(S.yr[k],S.yi[k]);Q.echo[slot][k]=0}}return false}
    const mag=Q.mag,ph=Q.ph;let peak=1e-12;
@@ -104,16 +108,22 @@ function makeSpectralPaintCore(){
     for(let k=0;k<K;k++){const sm=act.smear?val('smear',k):0,e=(sm>0?sm*old[k]:0)+oldE[k]*ECHO;oldE[k]=e>1e-9*peak?e:0;if(oldE[k]){alive=1;const a=(hash(m,k,c+7)-.5)*TAU;er[k]=oldE[k]*Math.cos(a);ei[k]=oldE[k]*Math.sin(a)}old[k]=mag[k]}
     Q.live=alive?DLY*8:Math.max(0,Q.live-1);
    }
+   /* phase > 0: whisper (the phase is scattered every frame: same envelope, no pitch); phase < 0: robot (the phase is pulled to 0 every frame) */
+   if(act.phase)for(let k=1;k<K-1;k++){const v=val('phase',k);if(!v)continue;if(v>0){ph[k]+=v*(hash(m,k,c+19)-.5)*TAU;mag[k]*=Math.pow(1.93,v)}/* scattered frames add up incoherently: −5.7 dB made up */else ph[k]=wrap(ph[k])*(1+v)}
    for(let k=0;k<K;k++){let r=mag[k]*Math.cos(ph[k]),i=mag[k]*Math.sin(ph[k]);if(er){r+=er[k];i+=ei[k]}S.yr[k]=r;S.yi[k]=i}
+   /* freeze: where the field sets in, each bin keeps the magnitude of that moment and runs on with its own measured frequency */
+   if(act.freeze){const Z=Q.frz;for(let k=1;k<K-1;k++){const f=Math.min(1,val('freeze',k));if(f<=0){Z.on[k]=0;continue}
+    if(!Z.on[k]){const wb=TAU*k/N;Z.on[k]=1;Z.held[k]=mag[k];Z.hp[k]=Z.arg[k];Z.om[k]=Z.cont?wb+wrap(Z.arg[k]-Z.prev[k]-wb*HOP)/HOP:wb}else Z.hp[k]+=Z.om[k]*HOP;
+    const h=Z.held[k];S.yr[k]=S.yr[k]*(1-f)+f*h*Math.cos(Z.hp[k]);S.yi[k]=S.yi[k]*(1-f)+f*h*Math.sin(Z.hp[k])}}
    if(act.add)addEnergy(c,m,tau,fo);else if(addSt[c])addSt[c].peaks=[];
    return true;
   };
   /* optional fields (created only when a tool needs them): add (painted energy, 1 = −18 dBFS sine per bin) + grain (1 tonal … 0 noise),
      blur (+ smooth / − sharpen), gate (threshold strength), smear (delay echoes), dodge (+ brighten / − darken the loud parts) */
-  const OPT={add:0,blur:0,gate:0,smear:0,dodge:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
+  const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
   const colActive=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
   const hash=(m,k,c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
-  const post=[];for(let c=0;c<C;c++)post.push({mag:new Float64Array(K),ph:new Float64Array(K),prev:has('blur')?new Float64Array(K):null,
+  const post=[];for(let c=0;c<C;c++)post.push({frz:has('freeze')?{arg:new Float64Array(K),prev:new Float64Array(K),on:new Uint8Array(K),held:new Float64Array(K),hp:new Float64Array(K),om:new Float64Array(K),last:-9,cont:false}:null,mag:new Float64Array(K),ph:new Float64Array(K),prev:has('blur')?new Float64Array(K):null,
    ring:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,echo:has('smear')?Array.from({length:DLY},()=>new Float64Array(K)):null,live:0});
   /* painted energy (add / grain): thin painted lines become real sines at the painted pitch (any pitch, also far below one FFT bin):
      local maxima of the add column are partials (parabolic sub-row pitch), tracked from frame to frame with their own running phase and
@@ -249,6 +259,13 @@ function makeSpectralPaintCore(){
     for(let q=0;q<K;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
     if(postShape(c,m,tau,fo))frameEdited=true;
     S.yi[0]=0;S.yi[K-1]=0;
+   }
+   /* width (stereo, after both channels): > 0 decorrelates L and R with a fixed phase offset per bin (wider), < 0 pulls both to the middle */
+   if(C===2&&has('width')&&tau>0&&(colActive(fields.width[0],m,0)||colActive(fields.width[1],m,0))){
+    const L=st[0],R=st[1],W0=fields.width[0],W1=fields.width[1];
+    for(let k=1;k<K-1;k++){const v=(sampleField(W0,fo,k)+sampleField(W1,fo,k))/2*tau;if(!v)continue;frameEdited=true;
+     if(v>0){const th=v*Math.PI/2*(2*hash(7,k,1)-1),c1=Math.cos(th),s1=Math.sin(th),lr=L.yr[k],li=L.yi[k],rr=R.yr[k],ri=R.yi[k];L.yr[k]=lr*c1-li*s1;L.yi[k]=lr*s1+li*c1;R.yr[k]=rr*c1+ri*s1;R.yi[k]=-rr*s1+ri*c1}
+     else{const a=Math.min(1,-v),mr=(L.yr[k]+R.yr[k])/2,mi=(L.yi[k]+R.yi[k])/2;L.yr[k]+=(mr-L.yr[k])*a;L.yi[k]+=(mi-L.yi[k])*a;R.yr[k]+=(mr-R.yr[k])*a;R.yi[k]+=(mi-R.yi[k])*a}}
    }
    if(painterly&&frameEdited){
     // target = the warped magnitude, start = the Phase-Warp spectrum itself (resolved by Griffin-Lim below)

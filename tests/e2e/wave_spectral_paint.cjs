@@ -65,7 +65,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const fv=await p.evaluate(()=>({...__E.freqView,label:document.querySelector('.xwe-paint-zoom-label')?.textContent}));
  assert.ok(fv.hi-fv.lo<.5&&fv.label,'Alt + wheel zooms the frequency axis ('+JSON.stringify(fv)+')');
  await p.waitForTimeout(2500);await shot('paint_zoomed');
- await p.locator('[data-xwe-freq-zoom] button').nth(2).click();assert.deepEqual(await p.evaluate(()=>__E.freqView),{lo:0,hi:1},'Full resets the frequency axis');
+ await p.locator('[data-xwe-freq-zoom] button[aria-label^="Whole frequency"]').click();assert.deepEqual(await p.evaluate(()=>__E.freqView),{lo:0,hi:1},'Full resets the frequency axis');
  // --- live morph: the picture during / right after the stroke vs the rendered sound's spectrum
  await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="morph"]').click();
  await p.evaluate(()=>{__E.paint.morphMode='push';__E.paint.intensity=1;__E.paint.size=70;__E.paint.hardness=.4;__E.paint.sync()});

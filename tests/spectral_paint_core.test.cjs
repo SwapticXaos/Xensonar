@@ -159,6 +159,35 @@ test('optional fields: threshold removes quiet material, Alt (negative) lifts it
  for(const name of ['blur','smear']){const y=run(name,name==='blur'?1:.8);assert.ok(Math.abs(db(tone(y,440,...mid).mag/.5))<6,name+' keeps the tone roughly ('+db(tone(y,440,...mid).mag/.5).toFixed(1)+' dB)')}
 });
 
+test('phase: whisper scatters a tone into a pitchless band at the same level, robot replaces its pitch by the hop rate; untouched elsewhere',()=>{
+ const n=SR*2,x=sine(n,440,.5),a=SR/4,b=SR*7/4,an=session([x],a,b),mid=[SR/2-a,SR-a];
+ const run=v=>{const f=P.createFields(an,['gain','dy','dx','phase']);fill(f.phase[0],an,()=>v);const o=P.render(an,f);assert.equal(o.nonFinite,0);return o.channels[0]};
+ const rms=y=>{let e=0;for(let t=mid[0];t<mid[1];t++)e+=y[t]*y[t];return Math.sqrt(e/(mid[1]-mid[0]))};
+ const wh=run(1),rb=run(-1);
+ console.log(`# whisper: 440 Hz ${db(tone(wh,440,...mid).mag/.5).toFixed(1)} dB, level ${db(rms(wh)/rms(x.subarray(a))).toFixed(1)} dB · robot: 440 Hz ${db(tone(rb,440,...mid).mag/.5).toFixed(1)} dB`);
+ assert.ok(db(tone(wh,440,...mid).mag/.5)<-8,'whisper: the steady 440 Hz line becomes a band (no steady phase)');assert.ok(Math.abs(db(rms(wh)/.3536))<4,'whisper keeps the level');
+ assert.ok(db(tone(rb,440,...mid).mag/.5)<-6,'robot: the 440 Hz pitch is replaced');
+});
+
+test('width: + decorrelates a mono source (L/R correlation < 0.5), − folds a wide source to the middle (> 0.98)',()=>{
+ const n=SR*2,m=noise(n,.2,3),a=SR/4,b=SR*7/4,mid=[SR/2-a,SR-a];
+ const corr=(L,R)=>{let lr=0,ll=0,rr=0;for(let t=mid[0];t<mid[1];t++){lr+=L[t]*R[t];ll+=L[t]*L[t];rr+=R[t]*R[t]}return lr/Math.sqrt(ll*rr)};
+ const run=(L,R,v)=>{const an=session([L,R],a,b),f=P.createFields(an,['gain','dy','dx','width']);fill(f.width[0],an,()=>v);fill(f.width[1],an,()=>v);const o=P.render(an,f,{ipdLock:true});return o.channels};
+ const wide=run(m,m,1),narrow=run(noise(n,.2,4),noise(n,.2,5),-1);
+ console.log(`# width +1 on mono: r = ${corr(...wide).toFixed(3)} · width −1 on independent noise: r = ${corr(...narrow).toFixed(3)}`);
+ assert.ok(corr(...wide)<.5);assert.ok(corr(...narrow)>.98);
+});
+
+test('freeze: a tone burst that ends at 0.8 s keeps sounding where the freeze field holds it (to 1.5 s, ± 3 dB, at its pitch)',()=>{
+ const n=SR*2,x=sine(n,440,.4);for(let i=Math.round(.8*SR);i<n;i++)x[i]=0;
+ const a=SR/4,b=SR*7/4,an=session([x],a,b),f=P.createFields(an,['gain','dy','dx','freeze']);
+ fill(f.freeze[0],an,m=>{const t=(an.lay.first+m*P.HOP+P.N/2)/SR;return t>=.6&&t<=1.5?1:0});
+ const o=P.render(an,f);assert.equal(o.nonFinite,0);const y=o.channels[0],seg=[Math.round(1.05*SR)-a,Math.round(1.35*SR)-a];
+ const l=db(tone(y,440,...seg).mag/.4);console.log(`# frozen 440 Hz at 1.05–1.35 s: ${l.toFixed(2)} dB`);
+ assert.ok(Math.abs(l)<3,'frozen tone level '+l.toFixed(2));
+ const seg2=[Math.round(1.6*SR)-a,Math.round(1.74*SR)-a];assert.ok(tone(y,440,...seg2).mag<.4*.05,'released after the field ends');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

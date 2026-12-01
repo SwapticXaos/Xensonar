@@ -27,6 +27,10 @@ const ICONS={
  harmonic:svg('<path d="M3 16.5h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 12.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".85"/><path d="M3 9h8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".7"/><path d="M3 6h6.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/><path d="M3 3.5h5" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".4"/>'),
  noise:svg('<g fill="currentColor"><circle cx="4" cy="5" r="1.1"/><circle cx="9" cy="3.5" r=".9" opacity=".7"/><circle cx="14.5" cy="5.5" r="1.2"/><circle cx="6.5" cy="9" r=".9" opacity=".8"/><circle cx="11.5" cy="9.5" r="1.1"/><circle cx="16.5" cy="10.5" r=".8" opacity=".6"/><circle cx="3.5" cy="13" r="1" opacity=".7"/><circle cx="8.5" cy="14" r="1.2"/><circle cx="13.5" cy="14.5" r=".9" opacity=".75"/><circle cx="6" cy="17" r=".8" opacity=".55"/><circle cx="16" cy="16.5" r="1.1"/></g>'),
  formant:svg('<path d="M2 15c2.2 0 2.6-9 5-9s2.6 6 4.6 6 2.4-4 3.8-4 1.6 7 2.6 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 17.5h16" stroke="currentColor" stroke-width="1" opacity=".4"/>'),
+ phase:svg('<circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.3" opacity=".55"/><path d="M10 10 15.6 5.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10 3a7 7 0 0 1 6.6 4.7" stroke="#67e8f9" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="10" r="1.4" fill="currentColor"/>'),
+ width:svg('<path d="M10 4v12" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="2 2"/><path d="M7.5 10H2.5M4.6 7.6 2.3 10l2.3 2.4M12.5 10h5M15.4 7.6l2.3 2.4-2.3 2.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+ freeze:svg('<path d="M10 2v16M3.1 6l13.8 8M3.1 14l13.8-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 3.6 10 5.4l2-1.8M8 16.4l2-1.8 2 1.8" stroke="#bae6fd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+ loupe:svg('<path d="M4 9a6 6 0 1 1 9.4 4.9c-1 .7-1.4 1.6-1.4 2.6a2 2 0 0 1-3.8.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M7 9a3 3 0 1 1 4.6 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".7"/><path d="M15.5 3.5l2 -1.5M16.5 7h2.3" stroke="#67e8f9" stroke-width="1.3" stroke-linecap="round"/>',15),
  dodge:svg('<circle cx="10" cy="10" r="5.6" stroke="currentColor" stroke-width="1.4"/><path d="M10 4.4a5.6 5.6 0 0 1 0 11.2Z" fill="currentColor"/><path d="M10 1.2v1.6M10 17.2v1.6M1.2 10h1.6M17.2 10h1.6M3.8 3.8l1.1 1.1M15.1 15.1l1.1 1.1M3.8 16.2l1.1-1.1M15.1 4.9l1.1-1.1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>'),
  smear:svg('<path d="M2.5 10h9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 6.5 15.8 10 12 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 6.5h4.5M4 13.5h4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/><path d="M17.5 7v6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>'),
  threshold:svg('<path d="M2 8.5h16" stroke="#67e8f9" stroke-width="1.4" stroke-dasharray="2.4 1.6"/><path d="M4 17V4M8 17V6.5M12 17v-4M16 17v-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13v-2.6M16 14.5v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".25"/>'),
@@ -56,13 +60,16 @@ const TOOLS=[
  ['dodge','d','Dodge / Burn · D — brightens the loud parts where you paint · Alt darkens them'],
  ['blur','k','Blur / Sharpen · K — smooths the spectrum where you paint · Alt sharpens'],
  ['smear','y','Delay Smear · Y — smears echoes of the spectrum forward in time · Alt removes smear'],
+ ['phase','p','Phase · P — Whisper scatters the phase (same colour, no pitch), Robot pulls it straight (buzzing, metallic) · Alt takes it back'],
+ ['width','w','Width · W — widens the stereo image only where you paint (decorrelates L and R) · Alt narrows it to the middle'],
+ ['freeze','i','Freeze · I — holds the sound of the moment where you start painting, as long as you paint on in time · Alt releases'],
  ['threshold','g','Threshold · G — thins out the quiet material where you paint · Alt lifts quiet zones'],
  ['eraser','e','Eraser · E — Attenuate removes sound where you paint; Restore paints back to the original'],
  ['morph','m','Morph · M — reshape the spectrum like an image; the sound follows (Phase-Warp)']];
 const toolName=id=>TOOLS.find(t=>t[0]===id)[2].split(' · ')[0];
 /* tools that paint energy (add + grain); with Alt they cut instead */
 const ADD_TOOLS=new Set(['line','harmonic','noise','spray','stamp','timbre']);
-const FIELD_OF={blur:'blur',dodge:'dodge',smear:'smear',threshold:'gate'};
+const FIELD_OF={blur:'blur',dodge:'dodge',smear:'smear',threshold:'gate',phase:'phase',width:'width',freeze:'freeze'};
 const ENGINES=[['phase-warp','Precise','Phase-Warp: untouched cells stay exact; shifted partials keep their shape and coherent phase (Laroche/Dolson); transients stay sharp; L+R keeps the stereo phase'],
  ['painterly','Painterly','Painterly: the same shapes, but the phase is re-negotiated by Fast Griffin-Lim (warm start from Phase-Warp) — softer attacks, a smoother, floating texture. Slower to compute.']];
 const MORPHS=[['push','Push','Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only)'],
@@ -91,23 +98,26 @@ const PROFILES=[
  ['custom','Curve',null,'Your own curve: drag the six points (centre left, rim right)']];
 const PROFILE_FN=Object.fromEntries(PROFILES.filter(p=>p[2]).map(p=>[p[0],p[2]]));
 /* tools with a round tip (shape, angle, flow apply); time-only tips: the tip profile acts along time */
-const TIP_TOOLS=new Set(['brush','noise','dodge','blur','smear','threshold','eraser','morph']),TIME_TIP_TOOLS=new Set(['formant','timbre']);
+const TIP_TOOLS=new Set(['brush','noise','dodge','blur','smear','threshold','phase','width','freeze','eraser','morph']),TIME_TIP_TOOLS=new Set(['formant','timbre']);
 /* below 100 % flow the strength builds up while painting over the same place or holding still (airbrush) */
-const AIR_TOOLS=new Set(['brush','noise','dodge','blur','smear','threshold','eraser','formant','timbre']);
+const AIR_TOOLS=new Set(['brush','noise','dodge','blur','smear','threshold','phase','width','freeze','eraser','formant','timbre']);
 
 class SpectralPaint{
  constructor(editor){
   this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.eraserMode='attenuate';this.brushMode='paint';
-  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';
+  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';
   this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
   this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this.stroke=null;this.hover=null;this.frame=0;this.tick=0;
   this.worker=null;this.workerFailed=false;this.job=0;this.renderTimer=0;this.pending=null;
-  this.onHover=e=>{if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()};
-  this.onLeave=()=>{if(this.hover){this.hover=null;this.requestDraw()}};
+  this.onHover=e=>{if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()}}if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()};
+  this.onLeave=()=>{this.loupeStop();if(this.hover){this.hover=null;this.requestDraw()}};
   this.onWheel=e=>{this.wheel(e)};
   this.onKeyUp=e=>{delete this.arrowHold[e.key]};
-  this.onKeyDown=e=>this.stampKeyScope(e);
+  this.onKeyDown=e=>{
+   /* H (loupe) also works while the focus is on a button of the spectral tools, as long as the pointer / last click is in the editor */
+   if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&(this.hover||this.ed.pointerOwnsKeys)&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
+   this.stampKeyScope(e)};
   const c=editor.options.detailCanvas;c?.addEventListener('pointermove',this.onHover);c?.addEventListener('pointerleave',this.onLeave);c?.addEventListener('wheel',this.onWheel,{passive:false});
   root.addEventListener?.('keyup',this.onKeyUp);root.addEventListener?.('keydown',this.onKeyDown,true);
   live.add(this);
@@ -145,13 +155,14 @@ class SpectralPaint{
   for(const [id,,title] of TOOLS){
    const b=$('button',{type:'button',class:'xwe-paint-tool','data-xwe-paint-tool':id,'aria-label':title.split(' — ')[0],title,'aria-pressed':'false',onclick:()=>this.setTool(this.tool===id&&id!=='select'?'select':id)});
    b.innerHTML=iconFor(id);if(FORGE_ICON[id]&&root.__XenForgeToolIcons)b.dataset.xweForgeIcon='true';
-   if(id==='brush'||id==='stamp'||id==='eraser')tools.append($('span',{class:'xwe-paint-sep','aria-hidden':'true'}));
+   if(id==='brush'||id==='stamp'||id==='phase'||id==='eraser')tools.append($('span',{class:'xwe-paint-sep','aria-hidden':'true'}));
    tools.append(b);
   }
   const zoom=$('div',{class:'xwe-paint-tools xwe-paint-zoom',role:'group','aria-label':'Frequency zoom','data-xwe-freq-zoom':'true'});
   const zb=(icon,label,fn)=>{const b=$('button',{type:'button',class:'xwe-paint-tool','aria-label':label,title:label,onclick:fn});b.innerHTML=ICONS[icon];return b};
   this.zoomLabel=$('span',{class:'xwe-paint-zoom-label','aria-live':'polite'});
-  zoom.append(zb('zoomIn','Zoom the frequency axis in (Alt + wheel over the spectrum)',()=>this.zoomFreq(1/1.6)),zb('zoomOut','Zoom the frequency axis out',()=>this.zoomFreq(1.6)),zb('zoomFull','Whole frequency range (30 Hz – 20 kHz)',()=>this.setFreqView(0,1)),this.zoomLabel);
+  this.loupeBtn=$('button',{type:'button',class:'xwe-paint-tool','data-xwe-loupe':'true','aria-pressed':'false','aria-label':'Listening loupe',title:'Listening loupe · H — hear what lies under the brush before you paint: a short loop around the pointer, band-passed to the brush\'s frequency range (the sound as it is now, with open strokes)',onclick:()=>this.setLoupe(!this.loupeOn)});this.loupeBtn.innerHTML=ICONS.loupe;
+  zoom.append(this.loupeBtn,zb('zoomIn','Zoom the frequency axis in (Alt + wheel over the spectrum)',()=>this.zoomFreq(1/1.6)),zb('zoomOut','Zoom the frequency axis out',()=>this.zoomFreq(1.6)),zb('zoomFull','Whole frequency range (30 Hz – 20 kHz)',()=>this.setFreqView(0,1)),this.zoomLabel);
   wrap.append(tools,zoom);return wrap;
  }
  buildParams(){
@@ -162,10 +173,11 @@ class SpectralPaint{
   this.brushModes=seg([['paint','Paint','Adds energy where you paint (Tone: noise … tonal)'],['boost','Boost','Raises what is already there (up to +24 dB)']],'brushMode','data-xwe-brush-mode','Brush mode');
   this.eraserModes=seg([['attenuate','Attenuate','Removes sound where you paint'],['restore','Restore','Paints the edit back to the original audio']],'eraserMode','data-xwe-eraser-mode','Eraser mode');
   this.morphModes=seg(MORPHS,'morphMode','data-xwe-morph-mode','Morph mode');
+  this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
   this.vowelSeg=seg(Object.keys(VOWELS).map(v=>[v,v,'Vowel '+v+': formants '+VOWELS[v].map(f=>f[0]).join(' / ')+' Hz']),'vowel','data-xwe-vowel','Vowel');
   this.stampGroup=this.buildStampGroup();
   this.tipGroup=this.buildTipGroup();
-  ctx.append(this.brushModes,this.eraserModes,this.morphModes,this.vowelSeg,this.stampGroup);
+  ctx.append(this.brushModes,this.eraserModes,this.morphModes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
    input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness'||key==='flow')this.sync();this.requestDraw()});
@@ -308,7 +320,7 @@ class SpectralPaint{
   if(this.toolsEl){
    this.toolsEl.hidden=!open;
    this.toolsEl.querySelectorAll('[data-xwe-paint-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintTool===this.tool)));
-   const z=this.toolsEl.querySelector('[data-xwe-freq-zoom]');if(z)z.hidden=!spectral;
+   const z=this.toolsEl.querySelector('[data-xwe-freq-zoom]');if(z)z.hidden=!spectral;this.loupeBtn?.setAttribute('aria-pressed',String(!!this.loupeOn));
    if(this.zoomLabel){const f=this.fv(),sr=this.ed.doc?.sampleRate||48000,hz=u=>{const v=P().uToHz(u,sr);return v>=1000?(v/1000).toFixed(v>=10000?1:2)+'k':Math.round(v)+''};this.zoomLabel.textContent=f.hi-f.lo>.999?'':`${hz(f.lo)}–${hz(f.hi)} Hz`}
   }
   const bar=this.bar;
@@ -317,12 +329,12 @@ class SpectralPaint{
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=t!=='brush';this.eraserModes.hidden=t!=='eraser';this.morphModes.hidden=t!=='morph';this.vowelSeg.hidden=t!=='formant';this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden=t!=='brush';this.eraserModes.hidden=t!=='eraser';this.morphModes.hidden=t!=='morph';this.vowelSeg.hidden=t!=='formant';this.phaseModes.hidden=t!=='phase';this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t);this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line'].includes(t),intensity:t!=='select',hardness:(TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t))&&this.profile!=='hard',tone:t==='brush'&&this.brushMode==='paint'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t)&&this.roundness<.98,flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
-   for(const [seg,key,attr] of [[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of [[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.vowelSeg,'vowel','xweVowel']])
     seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    this.engineSeg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintEngine===this.engine)));
    this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty;
@@ -368,6 +380,7 @@ class SpectralPaint{
   const k=String(e.key).toLowerCase();
   if((this.tool==='stamp'||this.tool==='timbre')&&this.stampKey(e))return true;
   if(e.key==='Escape'&&this.tool!=='select'){e.preventDefault();this.setTool('select');return true}
+  if(k==='h'&&!e.shiftKey){e.preventDefault();this.setLoupe(!this.loupeOn);return true}
   const tool=TOOLS.find(t=>t[1]===k);
   if(tool&&!e.shiftKey){e.preventDefault();this.setTool(tool[0]);return true}
   if(e.key==='['||e.key===']'){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
@@ -393,6 +406,39 @@ class SpectralPaint{
   const t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
   if(!this.hover&&!this.ed.pointerOwnsKeys)return;
   if(this.stampKey(e))e.stopImmediatePropagation();
+ }
+ /* ---------- listening loupe: hear the region under the brush before painting ---------- */
+ setLoupe(on){
+  this.loupeOn=!!on;if(!on)this.loupeStop();
+  this.ed.setStatus(on?'Listening loupe on: hover over the spectrum to hear what lies under the brush (H turns it off).':'Listening loupe off.');
+  if(on&&this.hover)this.loupeMove(this.hover.x,this.hover.y);this.sync();
+ }
+ /** a loop of ±(brush width, at least 120 ms) around the pointer, through two band-passes at the pointer's frequency whose width is the
+     brush height; moving in frequency glides the filter, moving in time re-cuts the loop (crossfaded) */
+ loupeMove(x,y){
+  const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay)return;
+  const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
+  const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
+  const L=Math.log(core.maxHz(sr)/core.MIN_HZ),oct=Math.max(1/12,this.size*g.uPerPx*L/Math.LN2),bw=hz*(Math.pow(2,oct/2)-Math.pow(2,-oct/2)),Q=clamp(hz/bw,.4,30);
+  const half=Math.max(Math.round(sr*.12),Math.round(this.size*g.framesPerPx)),t=Math.round(g.frame);
+  const ctx=ed.audioContext||=new AC();ctx.resume?.();
+  const lp=this.loupe,key=doc.revision+'|'+(this.dirty?this.session.renderedVersion:-1);
+  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
+  ed.stopAudio?.();
+  const src=this.previewChannels()||doc.channels,a=clamp(t-half,0,doc.frames-1),b=clamp(t+half,a+1,doc.frames),n=b-a,fade=Math.min(Math.round(sr*.008),n>>2);
+  const buf=ctx.createBuffer(Math.min(2,src.length),n,sr);
+  for(let c=0;c<buf.numberOfChannels;c++){const d=src[c].slice(a,b);for(let i=0;i<fade;i++){const k=i/fade;d[i]*=k;d[n-1-i]*=k}buf.copyToChannel(d,c)}
+  const node=ctx.createBufferSource();node.buffer=buf;node.loop=true;
+  const filters=[0,1].map(()=>{const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=hz;f.Q.value=Q;return f});
+  const gain=ctx.createGain();gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.9,ctx.currentTime+.03);
+  node.connect(filters[0]);filters[0].connect(filters[1]);filters[1].connect(gain);gain.connect(ctx.destination);node.start();
+  this.loupeStop(.03);
+  this.loupe={node,filters,gain,t,half,hz,Q,key,a,b};this.requestDraw();
+ }
+ loupeStop(fade=.04){
+  const lp=this.loupe;if(!lp)return;this.loupe=null;
+  try{const ctx=lp.gain.context,now=ctx.currentTime;lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);lp.node.stop(now+fade+.01)}catch{}
+  this.requestDraw();
  }
  /* ---------- session ---------- */
  /** a short visible message on the spectrum and in the parameter row (the editor status line is for screen readers) */
@@ -533,6 +579,7 @@ class SpectralPaint{
   if(region==='move'||region==='resize-left'||region==='resize-right')return false;/* the purple mask handles stay grabbable */
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
   if(ed.nodes?.length){ed.warnUnappliedFx('Spectral paint');return true}
+  this.loupeStop();
   if((this.tool==='stamp'||this.tool==='timbre')&&(this.stampPhase==='selecting'||!this.stamp)){this.captureGesture(event);return true}
   const g=this.geometry(event.clientX,event.clientY);
   /* at least 1 s (and the brush / the stamp) of room around the stroke, so nothing thins out at a window edge */
@@ -633,7 +680,9 @@ class SpectralPaint{
   if(tool==='formant')return (i,r,ch,b,w)=>{F.gain[ch][i]=b.gain[ch][r]*Math.pow(10,sgn*15*I*w/20)};
   if(tool==='eraser'&&this.eraserMode==='restore'){const defs=P().FIELD_DEFAULTS;return (i,r,ch,b,w)=>{const k=I*w;for(const n of Object.keys(F)){const d=defs[n]||0,v=b[n]?.[ch]?.[r];if(v!=null)F[n][ch][i]=v+(d-v)*k}}}
   if(tool==='eraser')return cut;
-  if(tool==='blur'||tool==='dodge'||tool==='threshold'){const n=FIELD_OF[tool];return (i,r,ch,b,w)=>{F[n][ch][i]=clamp(b[n][ch][r]+sgn*I*w,-1,1)}}
+  if(tool==='phase'){const d=this.phaseMode==='robot'?-1:1;return alt?(i,r,ch,b,w)=>{F.phase[ch][i]=b.phase[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.phase[ch][i]=clamp(b.phase[ch][r]+d*I*w,-1,1)}}
+  if(tool==='freeze')return alt?(i,r,ch,b,w)=>{F.freeze[ch][i]=b.freeze[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.freeze[ch][i]=clamp(b.freeze[ch][r]+I*w,0,1)};
+  if(tool==='blur'||tool==='dodge'||tool==='threshold'||tool==='width'){const n=FIELD_OF[tool];return (i,r,ch,b,w)=>{F[n][ch][i]=clamp(b[n][ch][r]+sgn*I*w,-1,1)}}
   if(tool==='smear')return alt?(i,r,ch,b,w)=>{F.smear[ch][i]=b.smear[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.smear[ch][i]=clamp(b.smear[ch][r]+I*w,0,1)};
   return null;
  }
@@ -816,7 +865,7 @@ class SpectralPaint{
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const g=v.getContext('2d'),w=c1-c0+1,h=r1-r0+1,img=g.createImageData(w,h),px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
-   const AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch];
+   const AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch];
    for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
     const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i],moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8);
     let cr=0,cg=0,cb=0,a=0;
@@ -828,6 +877,9 @@ class SpectralPaint{
     else if(DG&&DG[i]){const p=DG[i]>0;cr=p?254:146;cg=p?240:94;cb=p?138:62;a=Math.abs(DG[i])*.6}
     else if(SM&&SM[i]){cr=244;cg=114;cb=182;a=SM[i]*.6}
     else if(GT&&GT[i]){cr=148;cg=163;cb=184;a=Math.abs(GT[i])*.6}
+    else if(PH&&PH[i]){const p=PH[i]>0;cr=p?45:251;cg=p?212:146;cb=p?191:60;a=Math.abs(PH[i])*.6}
+    else if(WD&&WD[i]){const p=WD[i]>0;cr=p?74:226;cg=p?222:232;cb=p?128:240;a=Math.abs(WD[i])*.6}
+    else if(FZ&&FZ[i]){cr=224;cg=242;cb=254;a=FZ[i]*.7}
     px[o]=cr;px[o+1]=cg;px[o+2]=cb;px[o+3]=a*255;
    }
    g.putImageData(img,c0,R-1-r1);
@@ -917,7 +969,7 @@ class SpectralPaint{
   this.warp={key,canvas:cv,x0,x1,H:lanes*laneH};return this.warp;
  }
  draw(){
-  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||this.noticeUntil>performance.now());
+  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
   if(!show){if(this.overlay)this.overlay.style.display='none';this.syncScroll(null);return}
   const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;el.style.display='block';
   const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),view=doc.viewport,span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
@@ -952,6 +1004,12 @@ class SpectralPaint{
    const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*k;
    ctx.save();ctx.strokeStyle=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';ctx.lineWidth=2*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
    ctx.fillStyle=ctx.strokeStyle;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
+  }
+  if(this.loupe&&this.hover){/* the region the loupe plays */
+   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*k;
+   const bwOct=Math.log2((lp.hz*(1+1/(2*lp.Q)))/(lp.hz*(1-1/(2*lp.Q)))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
+   const x0=X(lp.a),x1=X(lp.b),y0=uh(u0+du),y1=uh(u0-du);ctx.save();ctx.fillStyle='rgba(250,204,21,.10)';ctx.strokeStyle='rgba(250,204,21,.85)';ctx.lineWidth=1.2*k;ctx.setLineDash([3*k,3*k]);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeRect(x0,y0,x1-x0,y1-y0);
+   ctx.setLineDash([]);ctx.font=`600 ${9*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText('listening',x0+2*k,y0-2*k);ctx.restore();
   }
   if(this.hover&&this.painting())this.drawCursor(ctx,rect,k,W,H);
  }
@@ -1022,7 +1080,7 @@ class SpectralPaint{
  }
  unmount(){
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
-  this.capture=null;
+  this.capture=null;this.loupeStop(.01);
   if(this.overlay)this.overlay.style.display='none';
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;
