@@ -55,7 +55,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const o=[await lvl(1050,1.3,1.7,true),await lvl(3000,1.3,1.7,true)],n=[await lvl(1050,1.3,1.7),await lvl(3000,1.3,1.7),await lvl(1000,1.3,1.7),await lvl(150,1.3,1.7),await lvl(150,1.3,1.7,true)];
  console.log('resonance: 1050 − 3000 Hz',(o[0]-o[1]).toFixed(1),'→',(n[0]-n[1]).toFixed(1),'dB · 1050 vs 1000 Hz',(n[0]-n[2]).toFixed(1),'dB · 150 Hz',n[4].toFixed(1),'→',n[3].toFixed(1),'dB');
  assert.ok((n[0]-n[1])-(o[0]-o[1])>10,'the formant of the donor is imprinted');assert.ok(n[0]-n[2]>15,'the carrier keeps its own partials');assert.ok(n[3]>n[4]-15,'and its fundamental');
- // Match: donor (100 Hz) to the carrier (150 Hz), octave-equivalent
+ // Match (own pitch, not following the song): donor (100 Hz) to the carrier (150 Hz), octave-equivalent
+ await p.locator('[data-xwe-donor-opt="follow"]').selectOption('off');
  await p.locator('[data-xwe-donor-group] button',{hasText:'Match'}).click();await p.waitForTimeout(300);
  const cents=await p.evaluate(()=>__E.paint.donors.get(__E.paint.donorSlot).cents);const want=1200*Math.log2(1.5)-1200;
  console.log('Match →',cents,'ct (wanted',Math.round(want),'ct)');assert.ok(Math.abs(cents-want)<15,'Match finds the pitch relation');

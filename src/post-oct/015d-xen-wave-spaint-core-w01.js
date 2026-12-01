@@ -133,32 +133,61 @@ function makeSpectralPaintCore(){
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
   const dnEnvC={},dnTmp=new Float64Array(K),dnMag=new Float64Array(K),dnPh=new Float64Array(K),dnEnvRows={};
   const rowAt=k=>ax.row[k],envAt=(rows,k)=>{const rp=ax.row[k],r0=rp|0,r1=r0<ROWS-1?r0+1:r0,f=rp-r0;return rows[r0]*(1-f)+rows[r1]*f};
+  /* the donor is AWARE of the song (cfg.follow + cfg.skel = the carrier skeleton, see skeleton()): WHERE it acts is the brush's painted area;
+     WHAT it does there follows the song's notes — every painted cell belongs to the note whose partial it is, and the donor's fine
+     structure — the partial series that carries its pitch (donor magnitude ÷ donor envelope) — is set onto that note, frame by frame,
+     while its envelope (resonances, formants) stays where it is: source–filter, as in the Dual Donor Assembly (shape 'recipe': the whole
+     partial profile moves with the note instead). The donor's partials then land on the song's own partial
+     grid, so the song's phase there is coherent. Timing 'notes' restarts the donor at every note start of the song (its attack on every
+     note, the sustain third loops while the note holds). Octave 'near' keeps the donor in its own register (pitch class of the note). */
   const applyDonors=(c,m,tau,fo)=>{
    const S=st[c];let any=false,envC=null;
    for(const {cfg,modes} of donorSlots){
     if(!modes.some(([,A])=>colActive(A[c],m,0)))continue;any=true;
-    const D=cfg.data,loop=cfg.timing==='loop',F=D.F,R=ROWS;
-    /* Texture, Replace and Motion always run through the donor's frames (a texture lives in time); Average only affects Resonance / Morph */
-    const fr=(((m-(cfg.anchor??0))%F)+F)%F,q=Math.pow(2,(cfg.cents||0)/1200),lvl=(cfg.levelDb||0)/20*Math.LN10;
+    const D=cfg.data,F=D.F,R=ROWS,timed=cfg.timing==='loop'||cfg.timing==='notes';
+    let fr;if(cfg.timing==='notes'&&cfg.onsets){const o=cfg.onsets[m];let d=m-(o>=0?o:(cfg.anchor??0));if(d<0)d=0;if(d<F)fr=d;else{const sus=Math.max(1,Math.floor(F/3));fr=F-sus+((d-F)%sus)}}else fr=(((m-(cfg.anchor??0))%F)+F)%F;
+    const lvl=(cfg.levelDb||0)/20*Math.LN10,off=Math.pow(2,(cfg.cents||0)/1200);
     if(!envC){for(let k=0;k<K;k++)dnMag[k]=Math.hypot(S.yr[k],S.yi[k]);envC=envRows(dnMag,ax,dnEnvC[c]||(dnEnvC[c]={}))}
-    const envD=loop?D.env.subarray(fr*R,fr*R+R):D.avgEnv,magD=loop?D.mag.subarray(fr*K,fr*K+K):D.avgMag;
+    const envF=D.env.subarray(fr*R,fr*R+R),magF=D.mag.subarray(fr*K,fr*K+K),envD=timed?envF:D.avgEnv,magD=timed?magF:D.avgMag;
+    /* the song's notes in this frame (follow): each bin belongs to the note one of whose harmonics lies nearest (≤ 45 ct: all such notes —
+       a partial shared by two notes serves both; between partials: the nearest). The donor's partial series is transposed onto that note;
+       with timing 'notes' its time is that note's own age (a note start = the donor's attack, per note; a split or glide is no new attack). */
+    const notesM=[];if(cfg.follow&&cfg.skel){const NN=cfg.skel.maxNotes||4;for(let j=0;j<NN;j++){const f0=cfg.skel.f0[m*NN+j];if(f0>0)notesM.push([f0,cfg.skel.age?cfg.skel.age[m*NN+j]:0])}}
+    const frOfAge=a=>{if(a<F)return a;const sus=Math.max(1,Math.floor(F/3));return F-sus+((a-F)%sus)};
+    const pitchAt=fr2=>timed?(cfg.dF0?.[fr2]||cfg.dMain||0):(cfg.dMain||0);
+    const follow=notesM.length>0&&(cfg.dMain>0||cfg.dF0);
+    /* → for bin k: list of [q, donor frame] */
+    const owners=k=>{if(!follow)return [[off,fr]];const hz=k*ax.binHz,out=[];let near=null,nd=1e9;
+     for(const [f0,a] of notesM){const h=Math.max(1,Math.round(hz/f0)),d=Math.abs(1200*Math.log2(hz/(h*f0)));const f2=cfg.timing==='notes'?frOfAge(a):fr,fD=pitchAt(f2);if(!(fD>0))continue;let q=f0*off/fD;if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));
+      if(d<=45)out.push([q,f2]);if(d<nd){nd=d;near=[q,f2]}}
+     return out.length?out:near?[near]:[[off,fr]]};
     /* level match over the painted bins: mean(carrier envelope − donor envelope), within −40 … +20 dB */
-    let sw=0,sd=0;const wAt=new Float64Array(K);
-    for(let k=1;k<K-1;k++){let w=0;for(const [,A] of modes){const v=sampleField(A[c],fo,k);if(v>w)w=v}if(w<=0)continue;wAt[k]=w;sw+=w;sd+=w*(envAt(envC,k)-envAt(envD,k))}
+    let sw=0,sd=0;
+    for(let k=1;k<K-1;k++){let w=0;for(const [,A] of modes){const v=sampleField(A[c],fo,k);if(v>w)w=v}if(w<=0)continue;sw+=w;sd+=w*(envAt(envC,k)-envAt(envD,k))}
     if(sw<=0)continue;const norm=clamp(sd/sw,-40/20*Math.LN10,20/20*Math.LN10);
-    const dmag=k=>{const kk=k/q;if(kk<1||kk>=K-2)return 0;const k0=kk|0,f=kk-k0;return magD[k0]*(1-f)+magD[k0+1]*f};
-    const denv=k=>{const kk=k/q;if(kk<1)return envAt(envD,1);const rp=clamp(Math.log(Math.max(kk*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,f=rp-r0;return envD[r0]*(1-f)+envD[r1]*f};
+    const envAtBin=(E,x)=>{const rp=clamp(Math.log(Math.max(x*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,f=rp-r0;return E[r0]*(1-f)+E[r1]*f};
+    const magAt=(Mg,x)=>{if(x<1||x>=K-2)return 0;const k0=x|0,f=x-k0;return Mg[k0]*(1-f)+Mg[k0+1]*f};
+    /* the donor's fine structure (partials ÷ envelope) read at k / q, the strongest of all notes, weighted */
+    const recipe=cfg.shape==='recipe';
+    /* the donor's fine structure (partials ÷ envelope) at k, from its owner note(s): the strongest */
+    const frameMag=f2=>timed?D.mag.subarray(f2*K,f2*K+K):D.avgMag,frameEnv=f2=>timed?D.env.subarray(f2*R,f2*R+R):D.avgEnv;
+    const fineAt=(k,running)=>{let v=0;for(const [q,f2] of owners(k)){const Mg=running?D.mag.subarray(f2*K,f2*K+K):frameMag(f2),E=running?D.env.subarray(f2*R,f2*R+R):frameEnv(f2),x=k/q,mg=magAt(Mg,x);if(mg<=0)continue;const fv=mg/Math.exp(envAtBin(E,x));if(fv>v)v=fv}return v};
+    /* the donor magnitude transposed onto the notes: Formants — fine structure moves, the envelope stays; Recipe — the whole partial profile moves with the note */
+    const shifted=(k,running)=>{if(!recipe){const f2=owners(k)[0][1];return fineAt(k,running)*Math.exp(envAt(running?D.env.subarray(f2*R,f2*R+R):frameEnv(f2),k))}let v=0;for(const [q,f2] of owners(k)){const mg=magAt(running?D.mag.subarray(f2*K,f2*K+K):frameMag(f2),k/q);if(mg>v)v=mg}return v};
     for(const [md,A] of modes){
      const Ac=A[c];if(!colActive(Ac,m,0))continue;
      for(let k=1;k<K-1;k++){
       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
       const re=S.yr[k],im=S.yi[k],mc=Math.hypot(re,im),lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
       if(md==='res')nm=Math.exp(lc+s*clamp(envAt(envD,k)-envAt(envC,k)+norm,-2.77,2.77));
-      else if(md==='tex'){/* the carrier's envelope over the donor's running fine structure, with the donor's phase (its grain / noise) */
-       const kk=Math.round(k/q);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di);if(dm<=0)continue;
-       const de=envAt(D.env.subarray(fr*R,fr*R+R),kk),g=Math.exp(envAt(envC,k)-de+lvl);S.yr[k]=re+(dr*g-re)*s;S.yi[k]=im+(di*g-im)*s;continue}
-      else if(md==='mor'){const dm=dmag(k);nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc))}
-      else if(md==='rep'){const g=Math.exp(norm+lvl);let tr,ti;if(loop&&Math.abs(q-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=dmag(k)*g;tr=dm*Math.cos(ph);ti=dm*Math.sin(ph)}S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
+      else if(md==='tex'){/* the carrier's envelope over the donor's running fine structure; phase: the song's where the donor follows its notes, else the donor's own (grain / noise) */
+       const fv=fineAt(k,true);if(fv<=0)continue;const tm=Math.exp(envAt(envC,k)+lvl)*fv;let tr,ti;
+       if(follow){tr=tm*Math.cos(ph);ti=tm*Math.sin(ph)}else{const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di)||1;tr=dr/dm*tm;ti=di/dm*tm}
+       S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
+      else if(md==='mor'){const dm=shifted(k,false);nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc))}
+      else if(md==='rep'){const g=Math.exp(norm+lvl);let tr,ti;
+       if(!follow&&Math.abs(off-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=shifted(k,true)*g;tr=dm*Math.cos(ph);ti=dm*Math.sin(ph)}
+       S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
       else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));nm=mc*Math.exp(s*clamp(D.bandOK[rp]?D.loud[fr*R+rp]-D.avgLoud[rp]:D.tot[fr]-D.avgTot,-2.07,2.07))}
       S.yr[k]=nm*Math.cos(ph);S.yi[k]=nm*Math.sin(ph);
      }
@@ -423,6 +452,41 @@ function makeSpectralPaintCore(){
   let top=-1e9;for(let r=0;r<R;r++)top=Math.max(top,avgLoud[r]);const bandOK=new Uint8Array(R);for(let r=0;r<R;r++)bandOK[r]=avgLoud[r]>top-3.45?1:0;
   return {F,re,im,mag,env,loud,avgMag:Float32Array.from(avgMag),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,bandOK,sr};
  }
+ /** the CARRIER SKELETON: from partial tracks (partials()), per frame up to maxNotes notes — each an f0 whose multiples explain the most
+     partial weight (missing predicted harmonics cost), explained partials are removed, the next note is searched (polyphony). Notes that do
+     not persist (no note within ±50 ct in the neighbouring frames) are dropped; a note start (no matching note in the frame before, at least
+     30 % of the frame's strongest note) is an onset. → {f0:Float32Array(frames·maxNotes), w (0…1 per frame), onsets:Int32Array(frames)
+     (frame of the last note start, −1 before the first), notes (count)} — frames as in the tracks (session columns) */
+ function skeleton(tracks,frames,{maxNotes=4,minRel=.15}={}){
+  const pts=Array.from({length:frames},()=>[]);
+  for(const t of tracks)for(let i=0;i<t.f.length;i++){const m=t.m0+i;if(m>=0&&m<frames&&t.a[i]>0)pts[m].push([t.f[i],t.a[i]])}
+  const near=(f,f0,n)=>Math.abs(1200*Math.log2(f/(n*f0)))<35;
+  const raw=new Float32Array(frames*maxNotes),rw=new Float32Array(frames*maxNotes);
+  for(let m=0;m<frames;m++){
+   const P0=pts[m].sort((x,y)=>y[1]-x[1]);if(!P0.length)continue;const used=new Uint8Array(P0.length),mean=P0.reduce((a,p)=>a+p[1],0)/P0.length,top=P0[0][0]>0?Math.max(...P0.map(p=>p[0])):0;let first=0;
+   for(let j=0;j<maxNotes;j++){
+    let best=-Infinity,bf=0;const cands=[];for(let i=0,n=0;i<P0.length&&n<6;i++)if(!used[i]){n++;for(let h=1;h<=6;h++){const f=P0[i][0]/h;if(f>=40)cands.push(f)}}
+    for(const f0 of cands){let sc=0,miss=0;for(let i=0;i<P0.length;i++){if(used[i])continue;const h=Math.round(P0[i][0]/f0);if(h>=1&&h<=40&&near(P0[i][0],f0,h))sc+=P0[i][1]}
+     for(let h=1;h*f0<=top*1.02&&h<=24;h++)if(!P0.some(p=>near(p[0],f0,h)))miss++;sc-=mean*miss;/* a common root of two notes predicts many gaps */if(sc>best+1e-9){best=sc;bf=f0}}
+    if(!(bf>0)||best<=0||(j&&best<minRel*first))break;if(!j)first=best;
+    for(let i=0;i<P0.length;i++){const h=Math.round(P0[i][0]/bf);if(h>=1&&h<=40&&near(P0[i][0],bf,h))used[i]=1}
+    raw[m*maxNotes+j]=bf;rw[m*maxNotes+j]=best;
+   }
+  }
+  const has=(m,f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<50)return true}return false};
+  const f0=new Float32Array(frames*maxNotes),w=new Float32Array(frames*maxNotes),age=new Int32Array(frames*maxNotes),onsets=new Int32Array(frames).fill(-1);let notes=0,last=-1;
+  for(let m=0;m<frames;m++){
+   let mx=0;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&(has(m-1,g)||has(m+1,g))){f0[m*maxNotes+j]=g;w[m*maxNotes+j]=rw[m*maxNotes+j];mx=Math.max(mx,rw[m*maxNotes+j])}}
+   for(let j=0;j<maxNotes;j++){const g=f0[m*maxNotes+j];if(!g)continue;w[m*maxNotes+j]/=mx||1;
+    /* age = frames since the note began: continued (±50 ct) or branching / gliding off a note that was there (≤ 150 ct: a split, not an attack) */
+    /* look back up to 4 frames (~40 ms): while a note splits, its two branches beat and the tracking may lose it for a moment */
+    let best=-1,bm=-1,bd=151;for(let b=1;b<=4&&m-b>=0&&best<0;b++)for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd){bd=d;best=i;bm=m-b}}
+    age[m*maxNotes+j]=best>=0?age[bm*maxNotes+best]+(m-bm):0;
+    if(best<0&&w[m*maxNotes+j]>=.3){last=m;notes++}}
+   onsets[m]=last;
+  }
+  return {f0,w,age,onsets,notes,maxNotes};
+ }
  /** partial tracking over an analysed session (L+R power summed): per frame the spectral peaks (≥ −floorDb under the frame maximum,
      parabolic on dB → sub-bin frequency), linked from frame to frame by the nearest frequency within ±maxCents (one frame gap allowed);
      tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
@@ -443,7 +507,7 @@ function makeSpectralPaintCore(){
   done.push(...active);
   return done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows});
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

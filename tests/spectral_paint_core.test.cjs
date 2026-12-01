@@ -232,6 +232,57 @@ test('Donor brush: Resonance gives a flat carrier the donor\'s formant, Texture 
  console.log(`# motion: loudest / quietest 31 ms slot ${(on-off).toFixed(1)} dB`);assert.ok(on-off>10,'motion: the donor\'s rhythm gates the carrier');
 });
 
+test('carrier skeleton: a melody (220 → 330 → 262 Hz) and a chord (220 + 330 Hz) — the notes, their pitches and their starts',()=>{
+ const n=SR*3,x=new Float32Array(n),notes=[[0,.6,[220]],[.6,1.2,[330]],[1.2,1.8,[262]],[1.9,2.7,[220,277.2]]];
+ for(const [t0,t1,fs] of notes)for(const f of fs)for(let i=Math.round(t0*SR);i<Math.round(t1*SR);i++){const e=Math.min(1,(i/SR-t0)/.01,(t1-i/SR)/.01);for(let h=1;h<=6;h++)x[i]+=e*.12/h*Math.sin(2*Math.PI*f*h*i/SR+h)}
+ const an=session([x],0,n),tr=P.partials(an),sk=P.skeleton(tr,an.lay.frames),at=t=>Math.round((t*SR-(an.lay.first+P.N/2))/P.HOP);
+ const notesAt=t=>{const m=at(t),o=[];for(let j=0;j<4;j++){const f=sk.f0[m*4+j];if(f>0)o.push(+f.toFixed(1))}return o.sort((a,b)=>a-b)};
+ console.log(`# skeleton: 0.3 s ${notesAt(.3)} · 0.9 s ${notesAt(.9)} · 1.5 s ${notesAt(1.5)} · 2.3 s ${notesAt(2.3)} · note starts ${sk.notes}`);
+ for(const [t,want] of [[.3,[220]],[.9,[330]],[1.5,[262]],[2.3,[220,277.2]]]){const got=notesAt(t);assert.equal(got.length,want.length,'notes at '+t+' s: '+got);got.forEach((f,i)=>assert.ok(Math.abs(1200*Math.log2(f/want[i]))<20,t+' s: '+f+' ≈ '+want[i]))}
+ const on=t=>sk.onsets[at(t)];assert.ok(Math.abs(on(.9)-at(.6))<=3&&Math.abs(on(1.5)-at(1.2))<=3&&Math.abs(on(2.3)-at(1.9))<=3,'the onsets sit at the note starts');
+});
+
+test('aware donor: Morph with follow sets the donor onto every note of the song — Recipe: its partial profile moves with the note; Formants: its resonance stays',()=>{
+ const n=SR*3,a=SR/4,b=SR*11/4,x=new Float32Array(n);for(let i=0;i<n;i++){const t=i/SR,f=t<1.4?220:330;for(let h=1;h<=10;h++)x[i]+=.03*Math.sin(2*Math.PI*f*h*t+h)}
+ const an=session([x],a,b),sk=P.skeleton(P.partials(an),an.lay.frames);
+ // donor: 100 Hz with a strong 3rd harmonic shape (its "recipe"), no formant
+ const dn=new Float32Array(SR*2);for(let i=0;i<dn.length;i++)for(let h=1;h<=12;h++)dn[i]+=(h===3?.2:.02)*Math.sin(2*Math.PI*100*h*i/SR+h);
+ const D=P.prepDonor({start:0,channels:[dn]},SR),f=P.createFields(an,['gain','dy','dx']);f['dn:d:mor']=[new Float32Array(an.lay.frames*P.ROWS).fill(1)];
+ const y=P.render(an,f,{donors:{d:{data:D,timing:'avg',anchor:0,follow:true,skel:sk,dMain:100,octave:'exact',shape:'recipe'}}}).channels[0];
+ const lv=(hz,t0,t1)=>db(tone(y,hz,Math.round(t0*SR)-a,Math.round(t1*SR)-a).mag);
+ console.log(`# follow: 220-note: 660 Hz ${lv(660,.6,1.2).toFixed(1)} vs 440 ${lv(440,.6,1.2).toFixed(1)} · 330-note: 990 Hz ${lv(990,1.7,2.4).toFixed(1)} vs 660 ${lv(660,1.7,2.4).toFixed(1)} · donor pitch 300 Hz ${lv(300,.6,1.2).toFixed(1)}`);
+ assert.ok(lv(660,.6,1.2)-lv(440,.6,1.2)>10,'on the 220 Hz note the donor\'s strong 3rd harmonic sits at 660 Hz');
+ assert.ok(lv(990,1.7,2.4)-lv(660,1.7,2.4)>10,'on the 330 Hz note it follows to 990 Hz');
+ assert.ok(lv(300,.6,1.2)<lv(660,.6,1.2)-25,'nothing at the donor\'s own pitch');
+ // Formants: a vowel-like donor (100 Hz comb, +24 dB around 1 kHz) — on both notes the partial nearest 1 kHz is lifted, the pitch is the song's
+ const dv=new Float32Array(SR*2);for(let i=0;i<dv.length;i++)for(let h=1;h<=60;h++){const fq=100*h,g=1+15*Math.exp(-Math.pow(Math.log2(fq/1000)/.25,2));dv[i]+=.003*g*Math.sin(2*Math.PI*fq*i/SR+h)}
+ const y2=P.render(an,f,{donors:{d:{data:P.prepDonor({start:0,channels:[dv]},SR),timing:'avg',anchor:0,follow:true,skel:sk,dMain:100,octave:'exact',shape:'formant'}}}).channels[0];
+ const l2=(hz,t0,t1)=>db(tone(y2,hz,Math.round(t0*SR)-a,Math.round(t1*SR)-a).mag);
+ console.log(`# formants: 220-note 880 / 2200 Hz ${l2(880,.6,1.2).toFixed(1)} / ${l2(2200,.6,1.2).toFixed(1)} · 330-note 990 / 2310 Hz ${l2(990,1.7,2.4).toFixed(1)} / ${l2(2310,1.7,2.4).toFixed(1)} · 1000 Hz (donor grid) ${l2(1000,1.7,2.4).toFixed(1)}`);
+ assert.ok(l2(880,.6,1.2)-l2(2200,.6,1.2)>12&&l2(990,1.7,2.4)-l2(2310,1.7,2.4)>12,'the formant stays at ~1 kHz on both notes');
+ assert.ok(l2(1000,1.7,2.4)<l2(990,1.7,2.4)-20,'on the song\'s grid, not the donor\'s');
+});
+
+test('the brush\'s area decides: in a chord (220 + 330 Hz) painted only around 990 Hz, the donor lands on the 330 Hz note there; the 220 Hz note and the rest stay',()=>{
+ const n=SR*2,a=SR/4,b=SR*7/4,x=new Float32Array(n);for(let i=0;i<n;i++)for(const f of [220,330])for(let h=1;h<=10;h++)x[i]+=.03*Math.sin(2*Math.PI*f*h*i/SR+h);
+ const an=session([x],a,b),sk=P.skeleton(P.partials(an),an.lay.frames),dn=new Float32Array(SR*2);for(let i=0;i<dn.length;i++)for(let h=1;h<=12;h++)dn[i]+=(h===3?.2:.02)*Math.sin(2*Math.PI*100*h*i/SR+h);
+ const f=P.createFields(an,['gain','dy','dx']),r9=rowOf(990);f['dn:d:mor']=[new Float32Array(an.lay.frames*P.ROWS)];fill(f['dn:d:mor'][0],an,(m,r)=>Math.abs(r-r9)<6?1:0);
+ const y=P.render(an,f,{donors:{d:{data:P.prepDonor({start:0,channels:[dn]},SR),timing:'avg',anchor:0,follow:true,skel:sk,dMain:100,octave:'exact',shape:'recipe'}}}).channels[0],mid=[SR/2-a,SR-a];
+ const lv=hz=>db(tone(y,hz,...mid).mag),o=hz=>db(tone(x.subarray(a),hz,...mid).mag);
+ console.log(`# painted around 990 Hz: 990 ${o(990).toFixed(1)} → ${lv(990).toFixed(1)} · 880 (220·4) ${o(880).toFixed(1)} → ${lv(880).toFixed(1)} · 660 ${o(660).toFixed(1)} → ${lv(660).toFixed(1)} dB`);
+ assert.ok(lv(990)-o(990)>10,'the donor\'s strong 3rd harmonic on the 330 Hz note (990 Hz)');assert.ok(Math.abs(lv(880)-o(880))<1&&Math.abs(lv(660)-o(660))<1,'outside the painted area nothing changes');
+});
+
+test('skeleton ages: a note that splits into two (300 Hz → 280 + 320 Hz) is no new attack; a real new note is',()=>{
+ const n=SR*3,x=new Float32Array(n);let p1=0,p2=0;
+ for(let i=0;i<n;i++){const t=i/SR;const f1=t<1?300:300-20*Math.min(1,(t-1)/.3),f2=t<1?0:300+20*Math.min(1,(t-1)/.3);p1+=2*Math.PI*f1/SR;p2+=2*Math.PI*f2/SR;for(let h=1;h<=6;h++){x[i]+=.1/h*Math.sin(h*p1);if(f2)x[i]+=.1/h*Math.sin(h*p2+h)}if(t>=2)for(let h=1;h<=6;h++)x[i]+=.1/h*Math.sin(2*Math.PI*523*h*t)}
+ const an=session([x],0,n),sk=P.skeleton(P.partials(an),an.lay.frames),at=t=>Math.round((t*SR-(an.lay.first+P.N/2))/P.HOP);
+ const ages=t=>{const m=at(t),o=[];for(let j=0;j<4;j++)if(sk.f0[m*4+j]>0)o.push([Math.round(sk.f0[m*4+j]),sk.age[m*4+j]]);return o};
+ console.log(`# ages: 1.6 s ${JSON.stringify(ages(1.6))} · 2.4 s ${JSON.stringify(ages(2.4))}`);
+ const a16=ages(1.6);assert.ok(a16.length>=2&&a16.every(([,a])=>a>at(1.6)-at(.8)),'both branches of the split carry on the old note\'s age (no new attack)');
+ const n523=ages(2.4).find(([f])=>Math.abs(f-523)<5);assert.ok(n523&&n523[1]<=at(2.4)-at(2)+2,'the new note at 2 s starts with age 0');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;
