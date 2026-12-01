@@ -57,7 +57,7 @@ canvas[data-xwe-hover-hit="resize-left"],canvas[data-xwe-hover-hit="resize-right
 /* W07: compact toolbar stereo modes. Original drawn waveform letters remain unchanged. */
 .xwe-channel-modes{display:inline-flex;align-items:center;gap:3px;padding:0 4px;border-left:1px solid #495273;border-right:1px solid #495273;flex:0 0 auto}
 .xwe-dialog .xwe-channel-modes button{min-height:27px;padding:3px 8px;border:0;background:transparent;color:#c2cbe0;font-size:12px;line-height:19px;border-radius:3px}
-.xwe-dialog .xwe-channel-modes button[data-xwe-channel-mode="all"]{min-width:96px;background:rgba(139,92,246,.12);border:1px solid rgba(169,133,208,.55);color:#ece4fa}
+.xwe-dialog .xwe-channel-modes button[data-xwe-channel-mode="all"]{background:rgba(139,92,246,.12);border:1px solid rgba(169,133,208,.55);color:#ece4fa}
 .xwe-dialog .xwe-channel-modes button[aria-pressed=true]{background:rgba(161,111,211,.23);color:#efdbff;font-weight:750;box-shadow:inset 0 -2px 0 #c084fc}
 .xwe-mix-popup{position:fixed;z-index:2147483300;width:min(335px,calc(100vw - 16px));max-height:none;overflow:visible;background:#13172a;border:1px solid #9975cf;box-shadow:0 16px 48px #000c;border-radius:8px;padding:12px;color:#e5e6fa}
 .xwe-mix-popup h3{margin:0 0 4px;font-size:13px;color:#e2ceff;text-transform:none;letter-spacing:0}
@@ -671,7 +671,7 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
  display:flex;
  align-items:center;
  flex-wrap:wrap;
- gap:6px 8px;
+ gap:6px;
  min-width:0;
 }
 .xwe-tool-group{
@@ -679,14 +679,11 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
  align-items:center;
  flex-wrap:nowrap;
  gap:5px;
- padding:2px 6px;
+ padding:2px 4px;
  border-radius:7px;
  background:rgba(15,23,42,.68);
  border:1px solid rgba(148,163,184,.16);
  max-width:100%;
-}
-.xwe-tool-group-util{
- margin-left:auto;
 }
 .xwe-range-icon{
  display:inline-flex;
@@ -1109,7 +1106,6 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
  .xwe-head .xwe-head-actions,
  .xwe-inline .xwe-toolbar .xwe-fx-actions{padding-left:0;border-left:0;max-width:280px}
  .xwe-head-main .xwe-tool-group-range{margin-left:auto;margin-right:auto}
- .xwe-tool-group-util{margin-left:0}
  .xwe-tool-group-range,.xwe-tool-group-nav{flex-wrap:wrap}
 }
 
@@ -1426,6 +1422,7 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-toolbar .xwe-golden-move-group{
  display:inline-flex;
  align-items:center;
+ justify-content:space-between;/* may be widened to the A/B/WAV block below it when the toolbar wraps */
  gap:2px;
  padding:2px;
  border:1px solid #31415f;
@@ -1584,29 +1581,24 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 
 /* GOLDEN-FX-01: Golden-Move-Animation (Insert / Mix Paste) über der Loop-Mask-Wellenform; rein visuell, nie klickbar */
 .xwe-golden-fx{position:absolute;pointer-events:none;z-index:23;will-change:opacity}
-/* WAVE-SPEC-04: Wave / Spectrum als Icon-Schalter + schmale Profilwahl (Farbstreifen unten im Feld); passt in die zweite Toolbar-Zeile */
-.xwe-toolbar .xwe-view-group{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid #31415f;border-radius:6px;background:#0d1526;flex:0 0 auto;flex-wrap:nowrap;white-space:nowrap}
+/* WAVE-SPEC: Toolbar-Ende = Ansicht (Wave | Spectrum + Farbprofil) und A/B/WAV als EIN Block.
+   Eine Zeile: rechts am Ende der Navigation. Umbruch (data-wrapped, gesetzt per ResizeObserver): Block spannt genau bis zur
+   rechten Kante von Golden Move, Ansicht links unter L/R/L+R, A/B/WAV exakt unter Golden Move … Insert ↓. */
+.xwe-toolbar-end{display:inline-flex;align-items:center;gap:5px;margin-left:auto;flex:0 0 auto;flex-wrap:nowrap}
+.xwe-toolbar-end[data-wrapped="true"]{margin-left:0;justify-content:space-between}
+@media(max-width:900px){.xwe-toolbar-end{margin-left:0;flex-wrap:wrap}}
+/* the 2×2 dock (Play / Loop over Preview FX / Apply) stays one block, also when the toolbar takes two rows */
+.xwe-inline .xwe-dialog>.xwe-toolbar>.xwe-fx-actions{align-self:start;margin-top:2px}
+/* icon buttons of the navigation (Zoom to Selection, Full View) */
+.xwe-inline .xwe-toolbar .xwe-btn-zoom-sel,
+.xwe-inline .xwe-toolbar .xwe-btn-full-view{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
+/* view switch: two icon buttons + profile select with its colour strip along the bottom edge */
+.xwe-toolbar .xwe-view-group{display:inline-flex;align-items:center;flex:0 0 auto;flex-wrap:nowrap;gap:2px;padding:2px;border:1px solid #31415f;border-radius:6px;background:#0d1526;white-space:nowrap}
 .xwe-toolbar .xwe-view-group[data-mode="spectral"]{border-color:#1fb5c4;box-shadow:0 0 0 1px rgba(34,211,238,.22)}
-.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;min-width:28px;min-height:24px;height:24px;padding:0;border-radius:4px;border:1px solid transparent;background:transparent;color:#8193b2;cursor:pointer;flex:none}
+.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;min-width:28px;height:24px;min-height:24px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:#a9bad6;cursor:pointer}
 .xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn:hover:not(:disabled){background:#1f2f4f;border-color:#7492c9;color:#fff}
 .xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn[aria-pressed="true"]{background:#16324a;border-color:#38bdf8;color:#e0f7ff}
 .xwe-inline .xwe-toolbar .xwe-view-group[data-mode="spectral"] .xwe-view-btn[aria-pressed="true"]{background:rgba(8,145,178,.45);border-color:#67e8f9}
-.xwe-toolbar .xwe-view-group select.xwe-view-profile{width:auto;min-height:24px;height:24px;padding:0 2px 3px 5px;border:1px solid #31415f;border-radius:4px;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer;flex:none;
+.xwe-toolbar .xwe-view-group select.xwe-view-profile{flex:none;width:auto;height:24px;min-height:24px;padding:0 2px 3px 5px;border:1px solid #31415f;border-radius:4px;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer;
  background:#091222 var(--xwe-profile-strip,none) no-repeat left bottom/100% 3px}
 .xwe-toolbar .xwe-view-group select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
-.xwe-dialog .xwe-channel-modes button[data-xwe-channel-mode="all"]{min-width:0}
-.xwe-toolbar-end{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto;flex-wrap:nowrap}
-.xwe-toolbar-end .xwe-tool-group-util{margin-left:0}
-@media(max-width:900px){.xwe-toolbar-end{margin-left:0;flex-wrap:wrap}}
-/* the 2×2 dock stays one block: Preview FX / Apply always directly under Play / Loop, even when the toolbar takes two rows */
-.xwe-inline .xwe-dialog>.xwe-toolbar>.xwe-fx-actions{align-self:start;margin-top:2px}
-.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn[aria-pressed="false"]{color:#a9bad6}
-.xwe-inline .xwe-toolbar .xwe-btn-zoom-sel{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
-/* WAVE-SPEC-04: a little tighter, so the whole second row fits one line from ~1700 px editor windows on */
-.xwe-inline .xwe-toolbar .xwe-toolbar-main{gap:6px}
-.xwe-inline .xwe-toolbar .xwe-tool-group{padding:2px 4px}
-.xwe-inline .xwe-toolbar .xwe-toolbar-end{gap:5px}
-.xwe-inline .xwe-toolbar .xwe-btn-full-view{display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;color:#dbeafe}
-.xwe-toolbar-end[data-wrapped="true"]{margin-left:0}
-.xwe-toolbar-end[data-wrapped="true"]{justify-content:space-between}
-.xwe-toolbar .xwe-golden-move-group{justify-content:space-between}

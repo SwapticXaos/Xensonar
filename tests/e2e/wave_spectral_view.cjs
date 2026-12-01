@@ -45,6 +45,17 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await group.locator('[data-xwe-view-mode="wave"]').click();await p.waitForTimeout(300);
   assert.equal(await sel.inputValue(),'amber','back in Wave: its own profile');
   assert.deepEqual(await pcm(),pcm0,'the views never change the audio');
+  // correctness: a pure sine lands on its own octave line (440 Hz on A4, 1760 Hz on A6), within one pixel row
+  for(const hz of [440,1760]){
+   const r=await p.evaluate(async hz=>{const sr=48000,n=sr,x=new Float32Array(n);for(let i=0;i<n;i++)x[i]=.5*Math.sin(2*Math.PI*hz*i/sr);
+    const asset={sampleRate:sr},c=document.createElement('canvas');c.width=64;c.height=200;const g=c.getContext('2d'),S=__XenWaveSpectral,range={startSec:0,durationSec:1};
+    for(let k=0;k<200;k++){S.draw(g,asset,[x],range,64,200,1,{profile:'grey'});const pr=S.progress(asset,range,64,200,1);if(pr?.complete)break;await new Promise(r=>setTimeout(r,20))}
+    S.draw(g,asset,[x],range,64,200,1,{profile:'grey'});
+    // brightest row in a column away from the edges and the labels
+    const d=g.getImageData(20,0,1,200).data;let best=0,row=-1;for(let y=0;y<200;y++)if(d[y*4]>best){best=d[y*4];row=y}
+    const maxHz=Math.min(20000,sr/2*.98),expect=(1-Math.log(hz/S.MIN_HZ)/Math.log(maxHz/S.MIN_HZ))*200;return {row,expect}},hz);
+   assert.ok(Math.abs(r.row-r.expect)<=1.5,hz+' Hz sits on its octave line (row '+r.row+', expected '+r.expect.toFixed(1)+')');
+  }
   console.log('click→spectral '+clickMs+' ms, worst timer lag '+Math.round(lag)+' ms');
   assert.ok(lag<200,'the page stays responsive while the spectrum is computed (worst lag '+Math.round(lag)+' ms)');
   assert.deepEqual(errors,[]);console.log('PASS wave spectral view: Wave ⇄ Spectrum, profiles per view, remembered, audio untouched');await b.close();

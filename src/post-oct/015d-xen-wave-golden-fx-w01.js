@@ -18,7 +18,7 @@ const reducedMotion=()=>{try{return !!root.matchMedia?.('(prefers-reduced-motion
 const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 
 function capture(canvas){
- if(typeof document==='undefined'||!canvas?.width||!canvas.height||reducedMotion())return null;
+ if(typeof document==='undefined'||!canvas?.width||!canvas.height)return null;/* also with reduced motion: the Spectrum view's drag ghost is cut from this picture; only play() honours reduced motion */
  const c=makeCanvas(canvas.width,canvas.height);
  try{c.getContext('2d').drawImage(canvas,0,0)}catch{return null}
  return c;
