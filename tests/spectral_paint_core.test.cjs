@@ -196,6 +196,18 @@ test('partial tracking: two harmonic notes (220 Hz, then 330 Hz) → one track p
  assert.ok(tr.length<40,'no clutter ('+tr.length+' tracks)');
 });
 
+test('FX brush: an fx field cross-fades to the processed version only in the painted cells (band and time), exact elsewhere',()=>{
+ const n=SR*2,x=add(sine(n,300,.3),sine(n,2000,.3)),wet=add(sine(n,300,.3),sine(n,2000,.3*0)),a=SR/4,b=SR*7/4;
+ for(let i=0;i<n;i++)wet[i]+=.3*Math.sin(2*Math.PI*3000*i/SR);/* the "effect": 2 kHz replaced by 3 kHz */
+ const an=session([x],a,b),aw=session([wet],a,b),f=P.createFields(an,['gain','dy','dx']);f['fx:test']=[new Float32Array(an.lay.frames*P.ROWS)];
+ const r2=rowOf(2000),r3=rowOf(3000);fill(f['fx:test'][0],an,(m,r)=>{const t=(an.lay.first+m*P.HOP+P.N/2)/SR;return t>.8&&t<1.2&&r>r2-30&&r<r3+30?1:0});
+ const y=P.render(an,f,{wets:{test:aw}}).channels[0],mid=[Math.round(.9*SR)-a,Math.round(1.1*SR)-a],out=[Math.round(.4*SR)-a,Math.round(.6*SR)-a];
+ const l=(hz,seg,sig=y,amp=.3)=>db(tone(sig,hz,...seg).mag/amp);
+ console.log(`# fx painted: 2k ${l(2000,mid).toFixed(1)} dB, 3k ${l(3000,mid).toFixed(1)} dB, 300 Hz ${l(300,mid).toFixed(2)} dB · outside: 2k ${l(2000,out).toFixed(2)} dB, 3k ${l(3000,out).toFixed(1)} dB`);
+ assert.ok(l(2000,mid)<-25&&Math.abs(l(3000,mid))<1.5,'painted cells take the processed sound');assert.ok(Math.abs(l(300,mid))<.5,'the unpainted band keeps the dry sound');
+ assert.ok(Math.abs(l(2000,out))<.5&&l(3000,out)<-60,'outside the painted time it stays dry');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

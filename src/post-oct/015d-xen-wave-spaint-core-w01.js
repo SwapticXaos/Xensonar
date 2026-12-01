@@ -120,6 +120,7 @@ function makeSpectralPaintCore(){
   };
   /* optional fields (created only when a tool needs them): add (painted energy, 1 = −18 dBFS sine per bin) + grain (1 tonal … 0 noise),
      blur (+ smooth / − sharpen), gate (threshold strength), smear (delay echoes), dodge (+ brighten / − darken the loud parts) */
+  const fxSlots=Object.keys(fields).filter(n=>n.startsWith('fx:')&&opts.wets?.[n.slice(3)]&&fields[n]?.[0]).map(n=>[n,opts.wets[n.slice(3)]]);
   const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
   const colActive=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
   const hash=(m,k,c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
@@ -258,6 +259,10 @@ function makeSpectralPaintCore(){
     }
     for(let q=0;q<K;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
     if(postShape(c,m,tau,fo))frameEdited=true;
+    /* FX brushes: 'fx:<slot>' fields cross-fade cell by cell to the spectrum of a processed version of the same window (opts.wets[slot],
+       analysed with the same layout) — the effect acts exactly where, and as strongly as, it was painted */
+    if(tau>0)for(const [name,W] of fxSlots){const A=fields[name][c];if(!colActive(A,m,0))continue;const ws=W.spec[Math.min(c,W.channels-1)],o=m*K;frameEdited=true;
+     for(let k=0;k<K;k++){const f=Math.min(1,sampleField(A,fo,k)*tau);if(f<=0)continue;S.yr[k]+=(ws.re[o+k]-S.yr[k])*f;S.yi[k]+=(ws.im[o+k]-S.yi[k])*f}}
     S.yi[0]=0;S.yi[K-1]=0;
    }
    /* width (stereo, after both channels): > 0 decorrelates L and R with a fixed phase offset per bin (wider), < 0 pulls both to the middle */
