@@ -188,6 +188,14 @@ test('freeze: a tone burst that ends at 0.8 s keeps sounding where the freeze fi
  const seg2=[Math.round(1.6*SR)-a,Math.round(1.74*SR)-a];assert.ok(tone(y,440,...seg2).mag<.4*.05,'released after the field ends');
 });
 
+test('partial tracking: two harmonic notes (220 Hz, then 330 Hz) → one track per partial, at its frequency (± 1 Hz)',()=>{
+ const n=SR*2,x=new Float32Array(n);for(let i=0;i<n;i++){const t=i/SR;if(t<1)for(let h=1;h<=6;h++)x[i]+=.3/h*Math.sin(2*Math.PI*220*h*t);else for(let h=1;h<=4;h++)x[i]+=.3/h*Math.sin(2*Math.PI*h*(330*t+3*Math.sin(2*Math.PI*5*t)/(2*Math.PI*5)*0))}
+ const an=session([x],SR/8,SR*15/8),tr=P.partials(an);
+ const near=hz=>tr.filter(t=>Math.abs(t.med-hz)<1&&t.f.length>30);
+ for(const hz of [220,440,660,880,1100,1320,330,660,990,1320])assert.ok(near(hz).length>=1,'a long track at '+hz+' Hz ('+tr.map(t=>t.med.toFixed(1)).join(' ')+')');
+ assert.ok(tr.length<40,'no clutter ('+tr.length+' tracks)');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

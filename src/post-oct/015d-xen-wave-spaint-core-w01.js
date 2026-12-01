@@ -336,7 +336,27 @@ function makeSpectralPaintCore(){
   const len=an.b-an.a,off=an.a-origin;
   for(let t=0;t<len;t++){const q=off+t;if(q<0||q>=Lf)continue;for(let c=0;c<C;c++)acc[c][t]=sig[c][q];wsum[t]=ws[q]}
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render});
+ /** partial tracking over an analysed session (L+R power summed): per frame the spectral peaks (≥ −floorDb under the frame maximum,
+     parabolic on dB → sub-bin frequency), linked from frame to frame by the nearest frequency within ±maxCents (one frame gap allowed);
+     tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
+ function partials(an,{floorDb=54,maxPeaks=48,maxCents=45,minFrames=5}={}){
+  const {lay,spec,channels:C,sampleRate:sr}=an,binHz=sr/N,lo=Math.max(2,Math.ceil(MIN_HZ/binHz)),hi=Math.min(K-2,Math.floor(maxHz(sr)/binHz));
+  const pw=new Float64Array(K),done=[],active=[];let id=0;
+  for(let m=lay.inFirst;m<=lay.inLast;m++){
+   let mx=0;for(let k=0;k<K;k++){let e=0;for(let c=0;c<C;c++){const r=spec[c].re[m*K+k],i=spec[c].im[m*K+k];e+=r*r+i*i}pw[k]=e;if(e>mx)mx=e}
+   const thr=mx*Math.pow(10,-floorDb/10),peaks=[];
+   if(mx>1e-12)for(let k=lo;k<=hi;k++){const e=pw[k];if(e<thr||e<=pw[k-1]||e<pw[k+1])continue;const a=10*Math.log10(pw[k-1]+1e-30),b=10*Math.log10(e),g=10*Math.log10(pw[k+1]+1e-30),d=a-2*b+g,q=d<0?.5*(a-g)/d:0;peaks.push({f:(k+q)*binHz,a:Math.sqrt(Math.pow(10,(b-.25*(a-g)*q)/10)/C)})}
+   peaks.sort((x,y)=>y.a-x.a);if(peaks.length>maxPeaks)peaks.length=maxPeaks;
+   const used=new Set();
+   for(const pk of peaks){let best=null,bd=maxCents;for(const t of active){if(used.has(t))continue;const d=Math.abs(1200*Math.log2(pk.f/t.lf));if(d<bd){bd=d;best=t}}
+    if(best){used.add(best);while(best.f.length<m-best.m0){best.f.push(best.lf);best.a.push(0)}best.f.push(pk.f);best.a.push(pk.a);best.lf=pk.f;best.lm=m}
+    else{const t={id:++id,m0:m,f:[pk.f],a:[pk.a],lf:pk.f,lm:m};active.push(t);used.add(t)}}
+   for(let i=active.length-1;i>=0;i--)if(m-active[i].lm>1){done.push(active[i]);active.splice(i,1)}
+  }
+  done.push(...active);
+  return done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
+ }
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();
