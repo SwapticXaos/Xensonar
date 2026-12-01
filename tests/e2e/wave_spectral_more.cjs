@@ -63,7 +63,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  console.log('hits: last attack seen at 3.1 s →',on.at31,'(3.0 s =',on.c3,') · at 5.2 s →',on.at52,'(5.0 s =',on.c5,')');assert.ok(Math.abs(on.at31-on.c3)<=3&&Math.abs(on.at52-on.c5)<=3,'attacks found at 3.0 s and 5.0 s');
  const before=await p.evaluate(async()=>(await __XenDonorAccess.list()).length);
  await p.locator('[data-xwe-donor-select]').selectOption(slots[1]);await p.locator('[data-xwe-donor-save]').click();
- await p.waitForFunction(n=>__XenDonorAccess.list().then(l=>l.length>n),before,{timeout:20000}).catch(()=>{});
+ /* saving is asynchronous (IndexedDB): poll the list until the entry is there (up to 30 s) */
+ for(let i=0;i<60;i++){if(await p.evaluate(async n=>(await __XenDonorAccess.list()).length>n,before))break;await p.waitForTimeout(500)}
  const after=await p.evaluate(async()=>(await __XenDonorAccess.list()).map(e=>e.name));console.log('Donor Library after Save:',after.length,'entries ·',after[0]);
  assert.equal(after.length,before+1,'the capture is a new Donor Library entry');
  if(shots)await p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,'more_tools.png')}).catch(()=>{});

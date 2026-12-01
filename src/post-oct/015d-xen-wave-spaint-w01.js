@@ -340,7 +340,7 @@ class SpectralPaint{
    const rt=res?.tonal&&!res.tonal.none?res.tonal.root:null;if(!(rt?.hz>0)){show('No clear root found in this range (no steady pitch lines). Nothing changed.');return}
    if(ed.doc!==doc)throw new DOMException('The audio changed during the analysis.','AbortError');
    /* 2. the transform (worker): notes onto the grid, root = the song's */
-   const g={rootHz:rt.hz,period:grid.period,allowed:grid.allowed},head=`Live Room grid ${grid.tuningLabel} · ${grid.modeLabel} (${grid.allowed.length} of ${grid.steps.length} steps open) on root ${rt.name||''} ${rt.hz.toFixed(2)} Hz`;
+   const g={rootHz:rt.hz,period:grid.period,allowed:grid.allowed},head=`Live Room grid ${grid.tuningLabel} · ${grid.modeLabel} (${grid.allowed.length} of ${grid.steps.length} steps open${grid.bypassed?'; the grid is switched off in the Live Room right now — its pattern is used anyway':''}) on root ${rt.name||''} ${rt.hz.toFixed(2)} Hz`;
    show(`${note?note+'\n':''}${head}\nRetuning … 0 %`);
    const core=P(),e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N),C=Math.min(2,doc.channels.length),excerpt={start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))};
    const result=await this.runGridWorker({excerpt,sr,a,b,grid:g,strength,engine:this.engine},abort.signal,f=>show(`${note?note+'\n':''}${head}\nRetuning … ${Math.round(f*100)} %`));
