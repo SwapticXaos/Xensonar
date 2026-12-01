@@ -62,6 +62,27 @@ test('L+R: a pushed stereo tone keeps its inter-channel phase difference',()=>{
  assert.ok(Math.abs(db(pl.mag/pr.mag))<.5);
 });
 
+test('harmonic tone pushed up a fifth: every partial keeps its level (± 1.5 dB) — the window kernel is shifted, not stretched',()=>{
+ const n=SR*2,x=new Float32Array(n);for(let h=1;h<=10;h++){const t=sine(n,220*h,.25/h);for(let i=0;i<n;i++)x[i]+=t[i]}
+ const an=session([x],0,n),f=P.createFields(an);fill(f.dy[0],an,()=>Math.log(1.5)/Math.log(P.maxHz(SR)/P.MIN_HZ));
+ const y=P.render(an,f).channels[0];let worst=0;for(let h=1;h<=10;h++)worst=Math.max(worst,Math.abs(db(tone(y,330*h,SR/2,SR*3/2).mag/(.25/h))));
+ assert.ok(worst<1.5,'largest partial deviation '+worst.toFixed(2)+' dB');
+});
+
+test('opposing morph (upper band up, lower band down half an octave): both bands arrive at level (± 1 dB)',()=>{
+ const n=SR*2,x=add(sine(n,300,.32),sine(n,1800,.32)),an=session([x],0,n),f=P.createFields(an),half=Math.log(2)/2/Math.log(P.maxHz(SR)/P.MIN_HZ),mid=rowOf(750);
+ fill(f.dy[0],an,(m,r)=>r>mid?half:-half);
+ const y=P.render(an,f).channels[0],m=[SR/2,SR*3/2],lo=db(tone(y,300/Math.SQRT2,...m).mag/.32),hi=db(tone(y,1800*Math.SQRT2,...m).mag/.32);
+ assert.ok(Math.abs(lo)<1&&Math.abs(hi)<1,'212 Hz '+lo.toFixed(2)+' dB, 2546 Hz '+hi.toFixed(2)+' dB');
+});
+
+test('transients: a click train pushed up a semitone stays sharp (energy away from the clicks < −10 dB)',()=>{
+ const n=SR*2,x=new Float32Array(n);for(let t=SR/4;t<n-SR/4;t+=SR/4)for(let i=0;i<48;i++)x[t+i]=.8*Math.exp(-i/8)*Math.sin(i*.9);
+ const an=session([x],0,n),f=P.createFields(an);fill(f.dy[0],an,()=>Math.log(Math.pow(2,1/12))/Math.log(P.maxHz(SR)/P.MIN_HZ));
+ const y=P.render(an,f).channels[0];let near=0,far=0;for(let t=SR/2;t<n-SR/2;t+=SR/4)for(let i=-2400;i<2400;i++){const v=y[t+i]**2;if(i>=-240&&i<480)near+=v;else far+=v}
+ const smear=10*Math.log10(far/near);assert.ok(smear<-10,'smear '+smear.toFixed(1)+' dB');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

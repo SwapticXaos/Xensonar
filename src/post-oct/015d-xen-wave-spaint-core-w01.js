@@ -72,7 +72,7 @@ function makeSpectralPaintCore(){
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins
-  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),
+  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),ge:new Float64Array(K),
    argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
@@ -93,7 +93,7 @@ function makeSpectralPaintCore(){
       ge=1+((g[fo+r0]*(1-fr)+g[fo+r1]*fr)-1)*tau;
       if(ax.u[k]>=0)de=(dy[fo+r0]*(1-fr)+dy[fo+r1]*fr)*tau;
      }
-     S.de[k]=de;
+     S.de[k]=de;S.ge[k]=ge;
      if(Math.abs(de)<1e-6){S.yr[k]=s.re[o+k]*ge;S.yi[k]=s.im[o+k]*ge;continue}
      // backward warp: target bin k reads the source frequency fs (log shift by de)
      const ks=k*Math.exp(-de*ax.span);
@@ -117,15 +117,22 @@ function makeSpectralPaintCore(){
      const advance=q=>m>0?wrap(prevPhase(q)+HOP*S.om[q]):(S.src[q]>=0?S.argNow[S.src[q]]:0);/* kept within ±π: cos/sin of ever-growing phases get slow */
      if(!peaks.length){for(let q=k;q<=e;q++)S.ph[q]=advance(q)}
      else{
-      for(const p of peaks)S.ph[p]=advance(p);
       // region of a peak ends at the smallest magnitude before the next peak
       const bound=[];for(let i=0;i+1<peaks.length;i++){let lo=peaks[i];for(let t=peaks[i];t<=peaks[i+1];t++)if(S.mag[t]<S.mag[lo])lo=t;bound.push(lo)}
+      for(const p of peaks)S.ph[p]=advance(p);
+      /* Laroche–Dolson region shift: every bin of a peak's region takes magnitude AND phase relation from the source bin at the SAME
+         offset from the source peak. The window kernel of a partial keeps its shape (exact partial levels, no lobe stretching), and the
+         source's vertical phase relations survive (transients stay sharp). Exact frequency comes from the peak's phase advance. */
+      const o=m*K,mag=j=>{const r=s.re[o+j],i=s.im[o+j];return Math.sqrt(r*r+i*i)};
       let pi=0;
       for(let q=k;q<=e;q++){
        while(pi<bound.length&&q>bound[pi])pi++;
-       const p=peaks[pi];
-       if(q===p)continue;
-       S.ph[q]=S.src[q]>=0&&S.src[p]>=0?S.ph[p]+(S.argNow[S.src[q]]-S.argNow[S.src[p]]):advance(q);
+       const p=peaks[pi],jp=S.src[p];
+       if(jp<0){if(q!==p)S.ph[q]=advance(q);continue}
+       const js=jp+(q-p);
+       if(js<1||js>=K-1){S.mag[q]=0;S.ph[q]=S.ph[p];S.src[q]=-1;continue}
+       S.mag[q]=mag(js)*S.ge[q];S.src[q]=js;
+       if(q!==p)S.ph[q]=S.ph[p]+(S.argNow[js]-S.argNow[jp]);
       }
      }
      k=e+1;
