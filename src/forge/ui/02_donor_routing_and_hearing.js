@@ -39,6 +39,8 @@ function __donorSampleBufferF317(context,source,isCancelled=()=>false){
   const buffer=context.createBuffer(stereo?2:1,length,sr);buffer.copyToChannel((stereo?source.leftSamples:source.monoSamples).subarray(start,start+length),0);if(stereo)buffer.copyToChannel(source.rightSamples.subarray(start,start+length),1);return buffer;
 }
 const __ForgeDonorRoutingF317=__createDonorRoutingF317(Vt,Id,xt);
+/* DONOR-PAINT-01: the Wave Editor's Donor brush reads the Donor Library (also Dual Donor hybrids saved there) and the last applied donor */
+globalThis.__XenDonorAccess=Object.freeze({list:()=>__DonorLibraryF36.donorLibrary.list(),load:id=>__DonorLibraryF36.donorLibrary.load(id),lastId:()=>__ForgeDonorRoutingF317.lastId()});
 const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id);
 Id.stop=()=>{__rawStopF317();window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));};
 Id.playLoop=async(...args)=>{Vt.stop();xt.stop();const ok=await __rawPlayF317(...args);window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));return ok;};

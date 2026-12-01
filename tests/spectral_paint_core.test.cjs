@@ -208,6 +208,30 @@ test('FX brush: an fx field cross-fades to the processed version only in the pai
  assert.ok(Math.abs(l(2000,out))<.5&&l(3000,out)<-60,'outside the painted time it stays dry');
 });
 
+test('Donor brush: Resonance gives a flat carrier the donor\'s formant, Texture its noise, Replace its sound, Motion its rhythm',()=>{
+ const n=SR*3,a=SR/4,b=SR*11/4,mid=[SR-a,Math.round(1.5*SR)-a];
+ const carrier=new Float32Array(n);for(let i=0;i<n;i++)for(let h=1;h<=30;h++)carrier[i]+=.03*Math.sin(2*Math.PI*150*h*i/SR+h*h);
+ const run=(donorCh,mode,timing='avg',cents=0,src=carrier)=>{const an=session([src],a,b),f=P.createFields(an,['gain','dy','dx']),name='dn:d:'+mode;f[name]=[new Float32Array(an.lay.frames*P.ROWS).fill(1)];
+  const D=P.prepDonor({start:0,channels:[donorCh]},SR);const o=P.render(an,f,{donors:{d:{data:D,timing,anchor:an.lay.inFirst,cents}}});assert.equal(o.nonFinite,0,mode);return o.channels[0]};
+ // formant donor: a 100 Hz comb with a +24 dB resonance around 1 kHz
+ const donor=new Float32Array(SR*2);for(let i=0;i<donor.length;i++)for(let h=1;h<=60;h++){const f=100*h,g=1+15*Math.exp(-Math.pow(Math.log2(f/1000)/.25,2));donor[i]+=.004*g*Math.sin(2*Math.PI*f*i/SR+h)}
+ const res=run(donor,'res'),lv=(y,hz)=>db(tone(y,hz,...mid).mag);
+ const d1=lv(res,1050)-lv(res,3000),d0=lv(carrier.subarray(a),1050)-lv(carrier.subarray(a),3000);
+ console.log(`# resonance: 1050 Hz vs 3000 Hz ${d0.toFixed(1)} → ${d1.toFixed(1)} dB · 1050 Hz stays a partial: ${lv(res,1050).toFixed(1)} dB vs 1000 Hz ${lv(res,1000).toFixed(1)} dB`);
+ assert.ok(d1-d0>10,'the donor formant is imprinted');assert.ok(lv(res,1050)-lv(res,1000)>15,'the carrier keeps its own partials (150 Hz series)');
+ // texture: a noise donor turns the steady partials into noise in the same envelope
+ const tex=run(noise(SR*2,.2,11),'tex');console.log(`# texture: 1050 Hz line ${(lv(tex,1050)-lv(carrier.subarray(a),1050)).toFixed(1)} dB`);
+ assert.ok(lv(tex,1050)-lv(carrier.subarray(a),1050)<-8,'texture: the steady partial dissolves into the donor\'s noise');
+ // replace (loop): a 2 kHz donor tone takes over at the carrier's level
+ const rp=run(sine(SR*2,2000,.3),'rep','loop');console.log(`# replace: 2 kHz ${lv(rp,2000).toFixed(1)} dB, 1050 Hz ${(lv(rp,1050)-lv(carrier.subarray(a),1050)).toFixed(1)} dB`);
+ assert.ok(lv(rp,2000)>lv(carrier.subarray(a),2000)+15&&lv(rp,1050)-lv(carrier.subarray(a),1050)<-20,'replace: the donor sounds instead');
+ // motion (loop): a donor gated 4× per second imposes its rhythm
+ const gated=sine(SR*2,1000,.3);for(let i=0;i<gated.length;i++)if(Math.floor(i/(SR/8))%2)gated[i]=0;
+ const mo=run(gated,'mot','loop'),rmsAt=(y,t0,t1)=>{let e=0;for(let i=Math.round(t0*SR)-a;i<Math.round(t1*SR)-a;i++)e+=y[i]*y[i];return 10*Math.log10(e)};
+ let on=-1e9,off=1e9;for(let t=1;t<2;t+=.03125){const v=rmsAt(mo,t,t+.03125);on=Math.max(on,v);off=Math.min(off,v)}
+ console.log(`# motion: loudest / quietest 31 ms slot ${(on-off).toFixed(1)} dB`);assert.ok(on-off>10,'motion: the donor\'s rhythm gates the carrier');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
  let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;

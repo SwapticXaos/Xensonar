@@ -121,6 +121,51 @@ function makeSpectralPaintCore(){
   /* optional fields (created only when a tool needs them): add (painted energy, 1 = −18 dBFS sine per bin) + grain (1 tonal … 0 noise),
      blur (+ smooth / − sharpen), gate (threshold strength), smear (delay echoes), dodge (+ brighten / − darken the loud parts) */
   const fxSlots=Object.keys(fields).filter(n=>n.startsWith('fx:')&&opts.wets?.[n.slice(3)]&&fields[n]?.[0]).map(n=>[n,opts.wets[n.slice(3)]]);
+  /* Donor brush: 'dn:<slot>:<mode>' fields mix a donor's timbre into the existing sound where painted (opts.donors[slot] = {data:prepDonor(),
+     timing:'avg'|'loop', anchor (session column where its time 0 sits), cents (transposes its fine structure), levelDb}). Modes, after
+     the source–filter split of the Dual Donor Assembly:
+       res  Resonance — the carrier keeps its partials and time, its spectral envelope moves towards the donor's (formants), level-neutral
+       tex  Texture   — the carrier's envelope with the donor's fine structure (donor magnitude ÷ donor envelope), carrier phase
+       mor  Morph     — log-magnitude morph towards the donor (level-matched to the carrier), carrier phase
+       rep  Replace   — cross-fade to the donor itself (its own phase in Loop timing without transposition), level-matched
+       mot  Motion    — the donor's band loudness contour (its rhythm / dynamics, relative to its mean) imposed on the carrier */
+  const DN_MODES=['res','tex','mor','rep','mot'];
+  const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
+  const dnEnvC={},dnTmp=new Float64Array(K),dnMag=new Float64Array(K),dnPh=new Float64Array(K),dnEnvRows={};
+  const rowAt=k=>ax.row[k],envAt=(rows,k)=>{const rp=ax.row[k],r0=rp|0,r1=r0<ROWS-1?r0+1:r0,f=rp-r0;return rows[r0]*(1-f)+rows[r1]*f};
+  const applyDonors=(c,m,tau,fo)=>{
+   const S=st[c];let any=false,envC=null;
+   for(const {cfg,modes} of donorSlots){
+    if(!modes.some(([,A])=>colActive(A[c],m,0)))continue;any=true;
+    const D=cfg.data,loop=cfg.timing==='loop',F=D.F,R=ROWS;
+    /* Texture, Replace and Motion always run through the donor's frames (a texture lives in time); Average only affects Resonance / Morph */
+    const fr=(((m-(cfg.anchor??0))%F)+F)%F,q=Math.pow(2,(cfg.cents||0)/1200),lvl=(cfg.levelDb||0)/20*Math.LN10;
+    if(!envC){for(let k=0;k<K;k++)dnMag[k]=Math.hypot(S.yr[k],S.yi[k]);envC=envRows(dnMag,ax,dnEnvC[c]||(dnEnvC[c]={}))}
+    const envD=loop?D.env.subarray(fr*R,fr*R+R):D.avgEnv,magD=loop?D.mag.subarray(fr*K,fr*K+K):D.avgMag;
+    /* level match over the painted bins: mean(carrier envelope − donor envelope), within −40 … +20 dB */
+    let sw=0,sd=0;const wAt=new Float64Array(K);
+    for(let k=1;k<K-1;k++){let w=0;for(const [,A] of modes){const v=sampleField(A[c],fo,k);if(v>w)w=v}if(w<=0)continue;wAt[k]=w;sw+=w;sd+=w*(envAt(envC,k)-envAt(envD,k))}
+    if(sw<=0)continue;const norm=clamp(sd/sw,-40/20*Math.LN10,20/20*Math.LN10);
+    const dmag=k=>{const kk=k/q;if(kk<1||kk>=K-2)return 0;const k0=kk|0,f=kk-k0;return magD[k0]*(1-f)+magD[k0+1]*f};
+    const denv=k=>{const kk=k/q;if(kk<1)return envAt(envD,1);const rp=clamp(Math.log(Math.max(kk*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,f=rp-r0;return envD[r0]*(1-f)+envD[r1]*f};
+    for(const [md,A] of modes){
+     const Ac=A[c];if(!colActive(Ac,m,0))continue;
+     for(let k=1;k<K-1;k++){
+      const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+      const re=S.yr[k],im=S.yi[k],mc=Math.hypot(re,im),lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
+      if(md==='res')nm=Math.exp(lc+s*clamp(envAt(envD,k)-envAt(envC,k)+norm,-2.77,2.77));
+      else if(md==='tex'){/* the carrier's envelope over the donor's running fine structure, with the donor's phase (its grain / noise) */
+       const kk=Math.round(k/q);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di);if(dm<=0)continue;
+       const de=envAt(D.env.subarray(fr*R,fr*R+R),kk),g=Math.exp(envAt(envC,k)-de+lvl);S.yr[k]=re+(dr*g-re)*s;S.yi[k]=im+(di*g-im)*s;continue}
+      else if(md==='mor'){const dm=dmag(k);nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc))}
+      else if(md==='rep'){const g=Math.exp(norm+lvl);let tr,ti;if(loop&&Math.abs(q-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=dmag(k)*g;tr=dm*Math.cos(ph);ti=dm*Math.sin(ph)}S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
+      else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));nm=mc*Math.exp(s*clamp(D.bandOK[rp]?D.loud[fr*R+rp]-D.avgLoud[rp]:D.tot[fr]-D.avgTot,-2.07,2.07))}
+      S.yr[k]=nm*Math.cos(ph);S.yi[k]=nm*Math.sin(ph);
+     }
+    }
+   }
+   return any;
+  };
   const OPT={add:0,blur:0,gate:0,smear:0,dodge:0,phase:0,freeze:0},has=n=>!!fields[n]?.[0],REF=(N/4)*.125,DLY=6,ECHO=.55;
   const colActive=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};/* gate may be negative (lift) */
   const hash=(m,k,c)=>{let h=(m*73856093^k*19349663^c*83492791)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;h=Math.imul(h^h>>>13,3266489909)>>>0;return ((h^h>>>16)>>>0)/4294967296};
@@ -263,6 +308,7 @@ function makeSpectralPaintCore(){
        analysed with the same layout) — the effect acts exactly where, and as strongly as, it was painted */
     if(tau>0)for(const [name,W] of fxSlots){const A=fields[name][c];if(!colActive(A,m,0))continue;const ws=W.spec[Math.min(c,W.channels-1)],o=m*K;frameEdited=true;
      for(let k=0;k<K;k++){const f=Math.min(1,sampleField(A,fo,k)*tau);if(f<=0)continue;S.yr[k]+=(ws.re[o+k]-S.yr[k])*f;S.yi[k]+=(ws.im[o+k]-S.yi[k])*f}}
+    if(tau>0&&donorSlots.length&&applyDonors(c,m,tau,fo))frameEdited=true;
     S.yi[0]=0;S.yi[K-1]=0;
    }
    /* width (stereo, after both channels): > 0 decorrelates L and R with a fixed phase offset per bin (wider), < 0 pulls both to the middle */
@@ -341,6 +387,42 @@ function makeSpectralPaintCore(){
   const len=an.b-an.a,off=an.a-origin;
   for(let t=0;t<len;t++){const q=off+t;if(q<0||q>=Lf)continue;for(let c=0;c<C;c++)acc[c][t]=sig[c][q];wsum[t]=ws[q]}
  }
+ /** spectral envelope on the 512 log rows (natural log of magnitude): per row the strongest bin (rows finer than a bin read the bin
+     magnitude interpolated), then the upper hull over ±1/6 octave (bridges the gaps between harmonics → formants / resonances, not the
+     comb) and a moving average over the same width. out: Float64Array(ROWS) */
+ function envRows(mag,ax,out){
+  const R=ROWS,raw=out.raw||(out.raw=new Float64Array(R)),tmp=out.tmp||(out.tmp=new Float64Array(R)),w=Math.max(2,Math.round((R-1)*(Math.LN2/6)/ax.span));
+  raw.fill(-1e9);
+  for(let k=1;k<K-1;k++){const r=Math.round(ax.row[k]);if(ax.u[k]<0||ax.u[k]>1)continue;const v=mag[k];if(v>raw[r])raw[r]=v}
+  for(let r=0;r<R;r++){const kf=MIN_HZ*Math.exp(r/(R-1)*ax.span)/ax.binHz,k0=Math.floor(kf);if(k0>=1&&k0<K-1){const v=mag[k0]*(1+k0-kf)+mag[k0+1]*(kf-k0);if(v>raw[r])raw[r]=v}raw[r]=Math.log(Math.max(raw[r],1e-9))}
+  for(let r=0;r<R;r++){let m=-1e9;for(let j=Math.max(0,r-w);j<=Math.min(R-1,r+w);j++)if(raw[j]>m)m=raw[j];tmp[r]=m}
+  for(let r=0;r<R;r++){let a=0,n=0;for(let j=Math.max(0,r-w);j<=Math.min(R-1,r+w);j++){a+=tmp[j];n++}out[r]=a/n}
+  return out;
+ }
+ /** a donor for the Donor brush, analysed once at the session rate: per frame the mono spectrum (complex sum of its channels), its envelope
+     rows and band loudness rows; plus the time-averaged magnitude / envelope / loudness (timing "Average": its timbre without its time) */
+ function prepDonor(excerpt,sr,band=null){
+  const len=excerpt.channels[0].length,an=analyze(excerpt,sr,excerpt.start,excerpt.start+len),ax=axis(sr),C=an.channels;
+  /* a captured band (lo / hi Hz): only that part of the donor counts, soft edges of 1/6 octave */
+  const bw=new Float64Array(K).fill(1);if(band){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
+  const m0=an.lay.inFirst,F=Math.max(1,an.lay.inLast-m0+1),R=ROWS;
+  const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R);
+  const tot=new Float32Array(F);let avgTot=0;
+  const mm=new Float64Array(K),er=new Float64Array(R),wl=Math.max(2,Math.round((R-1)*(Math.LN2/3)/ax.span));
+  for(let f=0;f<F;f++){
+   const m=Math.min(an.lay.frames-1,m0+f);
+   for(let k=0;k<K;k++){let a=0,b=0;for(let c=0;c<C;c++){a+=an.spec[c].re[m*K+k];b+=an.spec[c].im[m*K+k]}a*=bw[k]/C;b*=bw[k]/C;re[f*K+k]=a;im[f*K+k]=b;mm[k]=Math.hypot(a,b);mag[f*K+k]=mm[k];avgMag[k]+=mm[k]/F}
+   envRows(mm,ax,er);for(let r=0;r<R;r++){env[f*R+r]=er[r];avgEnv[r]+=er[r]/F}
+   /* band loudness: energy of the bins of ±1/3 octave around each row, log */
+   const e=new Float64Array(R);for(let k=1;k<K-1;k++){if(ax.u[k]<0||ax.u[k]>1)continue;e[Math.round(ax.row[k])]+=mm[k]*mm[k]}
+   const cs=new Float64Array(R+1);for(let r=0;r<R;r++)cs[r+1]=cs[r]+e[r];
+   for(let r=0;r<R;r++){const v=.5*Math.log(Math.max(1e-18,cs[Math.min(R,r+wl+1)]-cs[Math.max(0,r-wl)]));loud[f*R+r]=v;avgLoud[r]+=v/F}
+   const t=.5*Math.log(Math.max(1e-18,cs[R]));tot[f]=t;avgTot+=t/F;
+  }
+  /* bands where the donor has (almost) nothing follow its overall loudness instead (a narrow donor still lends its rhythm everywhere) */
+  let top=-1e9;for(let r=0;r<R;r++)top=Math.max(top,avgLoud[r]);const bandOK=new Uint8Array(R);for(let r=0;r<R;r++)bandOK[r]=avgLoud[r]>top-3.45?1:0;
+  return {F,re,im,mag,env,loud,avgMag:Float32Array.from(avgMag),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,bandOK,sr};
+ }
  /** partial tracking over an analysed session (L+R power summed): per frame the spectral peaks (≥ −floorDb under the frame maximum,
      parabolic on dB → sub-bin frequency), linked from frame to frame by the nearest frequency within ±maxCents (one frame gap allowed);
      tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
@@ -361,7 +443,7 @@ function makeSpectralPaintCore(){
   done.push(...active);
   return done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials});
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

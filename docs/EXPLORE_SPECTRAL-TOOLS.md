@@ -193,3 +193,37 @@ Jede Stufe folgt dem bekannten Muster: Kerntest mit Messung, dann UI mit Live-Bi
 - Snare: Die Rauschfahne verhallt, der Körper bleibt trocken (B2 + Schicht-Auswahl).
 - Pad: Die Höhen breit und dekorreliert, die Tiefen mono und fest (B4).
 - Akkord: Ein Ton wird herausgelöst, umgestimmt und als eigenes Material in die Forge geschickt (B1 + D).
+
+---
+
+## 6. Carrier–Donor im Song: Möglichkeitsraum (Nutzer-Impuls, Stand DONOR-PAINT-01)
+
+**Grundverschiebung:** Bisher: Donor-Klangfarbe → gemaltes *Skelett* (global). Jetzt: Donor-Aspekt → *reicher Carrier* (fertiger Song), **lokal**,
+**teilweise** (nur ein Band, ein Teilton, ein Moment) und **dosiert** (Pinselform = Übergang). Ein Klang wird nicht ersetzt, sondern um einen Aspekt erweitert.
+
+**Zerlegung eines Klangs in übertragbare Aspekte**
+| Aspekt | Messgröße | Werkzeug heute | ausbaufähig |
+|---|---|---|---|
+| Resonanz / Körper | spektrale Hüllkurve (absolut in Hz) | Donor · Resonance | Formant-Bewegung über die Zeit, Formant-Verschiebung (Geschlecht/Größe) |
+| Obertonrezept | Pegel der Harmonischen relativ zu f0 | Teilton · Donor-Regler | Inharmonizitäts-Muster des Donors (Glocke → Saite), Phasenrezept |
+| Textur / Oberfläche | Feinstruktur, Rauschanteil, Rauheit | Donor · Texture | nur Rauschanteil (HPSS), nur Rauheit (Modulationsspektrum) |
+| Bewegung | Lautheitskontur je Band, Einsätze | Donor · Motion | Vibrato- und Tonhöhenkontur, Swing/Mikrotiming (DTW auf Carrier-Einsätze) |
+| Tonhöhe / Skelett | f0, Teiltonspuren, Tonart | Teilton · Detune / Xen-Snap, Match | Skelett aus Transform-to-Carrier bzw. Part- und Tonart-Analyse als Ziel-Raster |
+| Raum / Breite | Hall, Dekorrelation | Width, FX-Pinsel (Reverb) | Raum eines Donors (Nachhall-Profil) übertragen |
+
+**Ideen für die nächsten Stufen** (nach Hebel sortiert)
+1. **Follow-Timing (DTW)**: Donor-Ereignisse folgen den Einsätzen des Carriers (aus der Dual Donor Assembly „aligned“). Ein Donor-Anschlag sitzt
+   dann auf jedem Carrier-Anschlag statt in einer starren Schleife.
+2. **Tonhöhen-Folgen**: Die Feinstruktur des Donors wird je Frame auf den f0-Verlauf des Carriers gestimmt (aus den Teiltonspuren), statt einmal per Match.
+   Die Klangfarbe singt die Melodie des Songs mit.
+3. **Zwei Donors im Strich (Dual im Pinsel)**: entlang des Strichs A → B überblenden. Alternativ steuern Druck oder Alt zwischen A und B,
+   oder A bekommt die Resonanz und B die Textur derselben Stelle (Rollen wie in der Assembly, aber gemalt).
+4. **Aspekt-Schichten aus dem Song selbst**: „Was hier klingt, soll dort klingen“. Eine Stelle wird aufgenommen und in Aspekte zerlegt
+   (Resonanz / Textur / Bewegung). Sie erscheinen als drei Stempel, die einzeln gemalt werden.
+5. **Nahtlose Übergänge**: Ein Verlaufswerkzeug (vgl. Abschnitt 5) über Donor-Ebenen lässt einen Songteil über 8 Takte in die Klangfarbe eines anderen gleiten,
+   nur in den Höhen oder nur auf der Melodie.
+6. **Key-/Skelett-Raster**: Tonart und Parts aus der Analyse als Raster im Spektrum anzeigen. Donor-Pinsel und Xen-Snap rasten darauf ein.
+7. **Rückweg in die Forge**: Das Ergebnis einer Stelle geht als neuer Donor in die Library (Kreislauf: Song → Donor → Song).
+
+**Abgrenzung zu generativen Modellen** (Udio u. ä.): Dort wird *irgendwie* gemischt. Hier ist jede Übertragung benennbar (welcher Aspekt), örtlich
+(welche Zellen), dosiert (welche Kurve), umkehrbar (Undo pro Strich) und messbar (Tests im berechneten Klang).
