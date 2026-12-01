@@ -1594,3 +1594,7 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-toolbar .xwe-view-swatch{display:inline-block;width:22px;height:14px;margin:0 2px 0 4px;border-radius:3px;border:1px solid rgba(148,163,184,.45);flex:none}
 .xwe-toolbar select.xwe-view-profile{min-height:24px;height:24px;max-width:150px;padding:1px 4px;border:1px solid #31415f;border-radius:4px;background:#091222;color:#d7e7ff;font-size:11px;font-weight:600;cursor:pointer}
 .xwe-toolbar select.xwe-view-profile:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
+/* WAVE-SPEC-02: feste Breite, damit ein Wechsel Wave ⇄ Spectrum die Toolbar nie umbricht */
+.xwe-toolbar .xwe-view-group{flex:0 0 auto;flex-wrap:nowrap;white-space:nowrap}
+.xwe-toolbar select.xwe-view-profile{width:116px;max-width:116px;flex:none;text-overflow:ellipsis}
+.xwe-inline .xwe-toolbar .xwe-view-group .xwe-view-btn{flex:none;min-width:58px}

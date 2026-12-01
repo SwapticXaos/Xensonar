@@ -17,3 +17,8 @@ Beide Wellenformen des Editors (Übersicht oben, Loop Mask unten) und das Scratc
 
 Dateien: `src/post-oct/015d-xen-wave-spectral-w01.js` (neu, im Chunk `wave-editor-ui`), `drawStereo` + Toolbar in `015d-xen-wave-ui-w01.js`, CSS `.xwe-view-*`.
 Test: `tests/e2e/wave_spectral_view.cjs`.
+
+## Nachtrag WAVE-SPEC-02
+- Toolbar: Ansichts-Gruppe und Profil-Auswahl haben feste Breite (kein Umbruch mehr beim Wechsel Wave ⇄ Spectrum, auch bei großer Ansicht).
+- Golden Move: In der Spektralansicht zeigt die beim Ziehen mitgeführte Maske einen Ausschnitt des Spektrums (aus dem Bild beim Drag-Start) statt der goldenen Wellenform.
+- Test: `tests/e2e/wave_spectral_layout.cjs` (3 Fenstergrößen, alle Profile; Ghost-Farbprüfung).

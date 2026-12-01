@@ -763,6 +763,22 @@ class Editor{
      const idx=v=>v==='all'?ghost.channels.map((_,i)=>i):[v==='R'?1:0];
      const from=idx(ghost.src||this.channel),to=idx(ghost.dest||this.channel);
      const stereoLanes=ghost.channels.length===2&&to.length===2;
+     if(viewPrefs.mode==='spectral'){
+      /* WAVE-SPEC-02: in the Spectrum view the dragged ghost is the SPECTRUM of the source (slice of the picture taken at drag start), never a waveform */
+      const snap=this.goldenSnapshot,sv=this.goldenSnapshotView;
+      if(snap&&sv?.durationSec>0){
+       const sr=this.doc.sampleRate,sw=snap.width,sh=snap.height,sx=(ghost.sourceStart/sr-sv.startSec)/sv.durationSec*sw,sW=(frames/sr)/sv.durationSec*sw;
+       const stereoSrc=ghost.channels.length===2;
+       ctx.save();ctx.globalAlpha=.9;
+       for(let k=0;k<to.length;k++){
+        const c=from.length===to.length?from[k]:from[0],srcY=stereoSrc?c*sh/2:0,srcH=stereoSrc?sh/2:sh;
+        const dY=stereoLanes?y+k*laneH/2:y,dH=stereoLanes?laneH/2:laneH;
+        const cx0=Math.max(0,sx),cx1=Math.min(sw,sx+sW);if(cx1-cx0<1||sW<=0)continue;
+        ctx.drawImage(snap,cx0,srcY,cx1-cx0,srcH,x+(cx0-sx)/sW*(end-x),dY,(cx1-cx0)/sW*(end-x),dH);
+       }
+       ctx.restore();
+      }
+     }else{
      ctx.fillStyle='rgba(255,215,90,.78)';
      for(let k=0;k<to.length;k++){
       const c=from.length===to.length?from[k]:from[0];
@@ -776,6 +792,7 @@ class Editor{
        const top=cy-Math.min(1,max)*hh,btm=cy-Math.max(-1,min)*hh;
        ctx.fillRect(x+col*(end-x)/columns,top,Math.max(.7,(end-x)/columns),Math.max(1,btm-top));
       }
+     }
      }
     }
    }
