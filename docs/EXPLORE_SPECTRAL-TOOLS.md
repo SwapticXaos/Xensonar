@@ -243,4 +243,6 @@ Jede Stufe folgt dem bekannten Muster: Kerntest mit Messung, dann UI mit Live-Bi
 | Donor-Pinsel (Resonance / Texture / Morph / Replace / Motion), Library-Brücke, Song-Capture, Donor-Obertöne | umgesetzt | DONOR-PAINT-01 |
 | Donor kennt den Song (Skelett, Zugehörigkeit je Zelle, Melodie, Akkord, Split, Notes-Timing pro Note) | umgesetzt | DONOR-PAINT-02 |
 | Portamento bleibt eine Note, Donor-Vibrato, Malen unabhängig von der Maske | umgesetzt | DONOR-PAINT-03 |
-| Verlaufswerkzeug, Klon-/Heilen-Pinsel, zwei Donors in einem Strich, Follow-Timing per DTW, Spitzen-Dynamik (Druck/Neigung), Key-Raster, Rückweg Song → Donor Library | offen | — |
+| Tonart-Raster: Live-Room-Grid (Stimmung, Modus, Mute-Pattern; ohne Grundton und Bass-Grid) auf einen Songpart, Grundton aus dem Song | umgesetzt | KEY-GRID-01 |
+| Verlauf, Klon / Heilen, Stiftdruck / Neigung, Donor Blend A→B, Donor-Timing Hits, Song → Donor Library | umgesetzt | SPECTRAL-PAINT-11 |
+| Donor-Zeitverzerrung per DTW (statt Neustart je Note / Anschlag), Raster-Zuordnung „nach Stufe“ statt „nach Nähe“ | offen | — |

@@ -40,7 +40,14 @@ function __donorSampleBufferF317(context,source,isCancelled=()=>false){
 }
 const __ForgeDonorRoutingF317=__createDonorRoutingF317(Vt,Id,xt);
 /* DONOR-PAINT-01: the Wave Editor's Donor brush reads the Donor Library (also Dual Donor hybrids saved there) and the last applied donor */
-globalThis.__XenDonorAccess=Object.freeze({list:()=>__DonorLibraryF36.donorLibrary.list(),load:id=>__DonorLibraryF36.donorLibrary.load(id),lastId:()=>__ForgeDonorRoutingF317.lastId()});
+globalThis.__XenDonorAccess=Object.freeze({list:()=>__DonorLibraryF36.donorLibrary.list(),load:id=>__DonorLibraryF36.donorLibrary.load(id),lastId:()=>__ForgeDonorRoutingF317.lastId(),
+ /* DONOR-PAINT-04: the way back — a place of a song (PCM) becomes a new Donor Library entry (whole buffer = the donor mask) */
+ async save(name,{channels,sampleRate,label}){
+  const L=channels[0],R=channels[1]||null,n=L.length,dur=n/sampleRate;
+  const asset={channelCount:R?2:1,leftSamples:L,rightSamples:R||undefined,monoSamples:R?Float32Array.from(L,(v,i)=>(v+R[i])/2):L,sampleRate,durationSec:dur,originalDuration:dur,fileName:String(label||name||'Song capture')+'.wav'};
+  const entry=await __DonorLibraryF36.donorLibrary.save(name,'song capture',{source:{label:asset.fileName,durationSec:dur,sampleRate,channelCount:asset.channelCount,sourceAsset:asset},selection:{fineLoopRange:{startSec:0,durationSec:dur},detailViewport:{startSec:0,durationSec:dur}},readMode:'hybrid',sourceAdapterId:'local-file'});
+  window.dispatchEvent(new Event('xensonar:donor-library-changed'));return entry;
+ }});
 const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id);
 Id.stop=()=>{__rawStopF317();window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));};
 Id.playLoop=async(...args)=>{Vt.stop();xt.stop();const ok=await __rawPlayF317(...args);window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));return ok;};

@@ -144,8 +144,9 @@ function makeSpectralPaintCore(){
    const S=st[c];let any=false,envC=null;
    for(const {cfg,modes} of donorSlots){
     if(!modes.some(([,A])=>colActive(A[c],m,0)))continue;any=true;
-    const D=cfg.data,F=D.F,R=ROWS,timed=cfg.timing==='loop'||cfg.timing==='notes';
-    let fr;if(cfg.timing==='notes'&&cfg.onsets){const o=cfg.onsets[m];let d=m-(o>=0?o:(cfg.anchor??0));if(d<0)d=0;if(d<F)fr=d;else{const sus=Math.max(1,Math.floor(F/3));fr=F-sus+((d-F)%sus)}}else fr=(((m-(cfg.anchor??0))%F)+F)%F;
+    const D=cfg.data,F=D.F,R=ROWS,timed=cfg.timing==='loop'||cfg.timing==='notes'||cfg.timing==='hits';
+    /* 'notes': restart at every note start of the song (per note when following), 'hits': at every attack (energy onset), also unpitched */
+    let fr;if((cfg.timing==='notes'||cfg.timing==='hits')&&cfg.onsets){const o=cfg.onsets[m];let d=m-(o>=0?o:(cfg.anchor??0));if(d<0)d=0;if(d<F)fr=d;else{const sus=Math.max(1,Math.floor(F/3));fr=F-sus+((d-F)%sus)}}else fr=(((m-(cfg.anchor??0))%F)+F)%F;
     const lvl=(cfg.levelDb||0)/20*Math.LN10,off=Math.pow(2,(cfg.cents||0)/1200);
     if(!envC){for(let k=0;k<K;k++)dnMag[k]=Math.hypot(S.yr[k],S.yi[k]);envC=envRows(dnMag,ax,dnEnvC[c]||(dnEnvC[c]={}))}
     const envF=D.env.subarray(fr*R,fr*R+R),magF=D.mag.subarray(fr*K,fr*K+K),envD=timed?envF:D.avgEnv,magD=timed?magF:D.avgMag;
