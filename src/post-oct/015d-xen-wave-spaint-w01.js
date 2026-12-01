@@ -129,8 +129,8 @@ class SpectralPaint{
   this.onWheel=e=>{this.wheel(e)};
   this.onKeyUp=e=>{delete this.arrowHold[e.key]};
   this.onKeyDown=e=>{
-   /* H (loupe) also works while the focus is on a button of the spectral tools, as long as the pointer / last click is in the editor */
-   if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&(this.hover||this.ed.pointerOwnsKeys)&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
+   /* H (loupe) also works while the focus is still on a button of the spectral tools — as long as the pointer is over the spectrum */
+   if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&this.hover&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
    this.stampKeyScope(e)};
   const c=editor.options.detailCanvas;c?.addEventListener('pointermove',this.onHover);c?.addEventListener('pointerleave',this.onLeave);c?.addEventListener('wheel',this.onWheel,{passive:false});
   root.addEventListener?.('keyup',this.onKeyUp);root.addEventListener?.('keydown',this.onKeyDown,true);
@@ -788,11 +788,11 @@ class SpectralPaint{
   return false;
  }
  /** the stamp keys also work while the focus is still on a button (e.g. the stamp icon just clicked): whenever the pointer is over the
-     spectrum or the last click was in the editor's audio box — never in text fields, menus or other rooms */
+     spectrum — never in text fields, menus or other rooms (elsewhere the letters belong to the instrument) */
  stampKeyScope(e){
   if(this.tool!=='stamp'&&this.tool!=='timbre'&&this.tool!=='donor'||!this.painting())return;
   const t=e.target;if(/INPUT|SELECT|TEXTAREA/.test(t?.tagName)||t?.isContentEditable||t?.closest?.('[role=menu],[role=listbox],[role=dialog]')&&!this.ed.dialog?.contains(t))return;
-  if(!this.hover&&!this.ed.pointerOwnsKeys)return;
+  if(!this.hover)return;/* only while the pointer is over the spectrum: elsewhere the letters belong to the instrument */
   if(this.stampKey(e))e.stopImmediatePropagation();
  }
  /* ---------- listening loupe: hear the region under the brush before painting ---------- */
@@ -933,7 +933,9 @@ class SpectralPaint{
   const wait=this.wetsReady();if(wait)return wait.then(ok=>ok&&this.session===s?this.renderNow():false);
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
   const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine;
-  for(const [name,arr] of Object.entries(s.fields))fields[name]=arr.map(f=>f.slice());
+  /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
+  const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
+  for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
   const p=new Promise(resolve=>{this.pending={job,resolve,session:s,version}});
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   if(this.worker){this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
@@ -1052,7 +1054,7 @@ class SpectralPaint{
  cells(c0,c1,r0,r1,weight,apply,keepMax=true,flow=1){
   const s=this.session,st=this.stroke,R=P().ROWS,M=s.lay.frames;
   c0=Math.max(0,Math.floor(c0));c1=Math.min(M-1,Math.ceil(c1));r0=Math.max(0,Math.floor(r0));r1=Math.min(R-1,Math.ceil(r1));if(c0>c1||r0>r1)return false;
-  let hit=false,hr0=R,hr1=-1,hc0=M,hc1=-1;const rm=st.tool&&RHYTHM_TOOLS.has(st.tool)?this.rhythmCols():null;
+  let hit=false,hr0=R,hr1=-1,hc0=M,hc1=-1;const rm=st.id>=0&&st.tool&&RHYTHM_TOOLS.has(st.tool)?this.rhythmCols():null;/* only real brush strokes, not programmatic ones (Alt-capture cut, partial edits) */
   for(let c=c0;c<=c1;c++){
    for(let r=r0;r<=r1;r++){
     let w=weight(c,r);if(!(w>0))continue;if(rm){w*=rm[c];if(!(w>0))continue}

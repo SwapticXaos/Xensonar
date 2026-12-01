@@ -227,3 +227,20 @@ Jede Stufe folgt dem bekannten Muster: Kerntest mit Messung, dann UI mit Live-Bi
 
 **Abgrenzung zu generativen Modellen** (Udio u. ä.): Dort wird *irgendwie* gemischt. Hier ist jede Übertragung benennbar (welcher Aspekt), örtlich
 (welche Zellen), dosiert (welche Kurve), umkehrbar (Undo pro Strich) und messbar (Tests im berechneten Klang).
+
+---
+
+## 7. Umsetzungsstand (Stand Push auf main)
+
+| Baustein / Idee | Stand | Patch |
+|---|---|---|
+| Spezialpinsel (Linie, Harmonisch, Rauschen, Spray, Vokal, Dodge/Burn, Blur, Smear, Threshold) + Stempel mit Forge-Logik | umgesetzt | SPECTRAL-PAINT-05 |
+| Pinselspitzen (8 Profile, eigene Kurve, Rundheit, Winkel, Flow/Airbrush), Timbre-Linie | umgesetzt | -06 |
+| Hör-Lupe, Phase (Whisper/Robot), Width, Freeze | umgesetzt | -07 |
+| B1 Teilton-Ebene (greifen, Familie, Level, Detune, Xen-Snap) | umgesetzt | -08 |
+| B2 FX-Pinsel (Masken-Sidechain mit der Offline-Kette) | umgesetzt | -09 |
+| B3 Rhythmus (Taktometer-Steps, LFO, Follow) | umgesetzt | -10 |
+| Donor-Pinsel (Resonance / Texture / Morph / Replace / Motion), Library-Brücke, Song-Capture, Donor-Obertöne | umgesetzt | DONOR-PAINT-01 |
+| Donor kennt den Song (Skelett, Zugehörigkeit je Zelle, Melodie, Akkord, Split, Notes-Timing pro Note) | umgesetzt | DONOR-PAINT-02 |
+| Portamento bleibt eine Note, Donor-Vibrato, Malen unabhängig von der Maske | umgesetzt | DONOR-PAINT-03 |
+| Verlaufswerkzeug, Klon-/Heilen-Pinsel, zwei Donors in einem Strich, Follow-Timing per DTW, Spitzen-Dynamik (Druck/Neigung), Key-Raster, Rückweg Song → Donor Library | offen | — |
