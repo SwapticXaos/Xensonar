@@ -55,6 +55,8 @@
     return r;
   }
   const equalRange = (a,b) => a.start === b.start && a.end === b.end;
+  let audioStateSeq = 0;
+  const nextAudioStateId = docId => `${docId}:s${++audioStateSeq}`;
   function create(source, options = {}) {
     if (!source) fail('An imported audio source is required.');
     const wrapper = source.sourceAsset ? source : null;
@@ -87,6 +89,7 @@
         if (meta.history) doc.history = hydrateHistory(meta.history,doc.history);
       } catch (error) { doc.restoreWarning = 'Edited audio restored; editor history metadata could not be restored: ' + error.message; }
     }
+    doc.audioStateId = (typeof meta?.audioStateId === 'string' && meta.audioStateId) ? meta.audioStateId : nextAudioStateId(doc.id);
     const legacySelection = options.selection?.fineLoopRange;
     const legacyViewport = options.selection?.detailViewport || options.viewport?.detailViewport;
     if (legacySelection) doc.selection = range(doc,{start:legacySelection.startSec*sr,end:(legacySelection.startSec+legacySelection.durationSec)*sr});
@@ -135,6 +138,13 @@
     while (past.length > history.maxSteps || bytes > history.maxBytes) { bytes -= payloadBytes(past.shift()); dropped++; }
     return {...history,past,future:[],bytes,dropped,lastWarning:null};
   }
+  function pushHistory(doc, next, entry) {
+    const prevStateId = doc.audioStateId || nextAudioStateId(doc.id);
+    const nextStateId = nextAudioStateId(doc.id);
+    next.audioStateId = nextStateId;
+    next.history = limitedHistory(doc.history, { ...entry, beforeStateId: prevStateId, afterStateId: nextStateId });
+    return next;
+  }
   function changedMetadata(doc, nextFrames, start, removed, inserted) {
     const map = x => x <= start ? x : x >= start+removed ? x + inserted-removed : start+Math.min(inserted,x-start);
     const temp = {...doc,frames:nextFrames};
@@ -159,8 +169,7 @@
       patches.push({channel:c,before:doc.channels[c]?.slice(start,start+remove) ?? null,after:nextChannels[c]?.slice(start,start+insert) ?? null});
     }
     const entry = {label,start,remove,insert,before,after,patches};
-    next.history = limitedHistory(doc.history,entry);
-    return next;
+    return pushHistory(doc,next,entry);
   }
   function splice(doc, start, remove, inserts, label, options) {
     const length = inserts[0].length;
@@ -243,8 +252,7 @@
         selection:{start:destination,end:destination+n},lastOperation:'moveMix'};
       const after={frames:next.frames,selection:{...next.selection},viewport:{...next.viewport},
         markers:next.markers.slice(),channelCount:next.channels.length};
-      next.history=limitedHistory(doc.history,{sparse:true,label:'moveMix',before,after,patches});
-      return next;
+      return pushHistory(doc,next,{sparse:true,label:'moveMix',before,after,patches});
     }
     // GM03: Golden Move Insert — ripple-cut the selected range [r.start, r.end)
     // and insert it at the active mask border position (insertAt) on the original timeline.
@@ -328,8 +336,7 @@
       const next={...doc,channels,revision:doc.revision+1,selection:nextSelection,markers,lastOperation:'moveInsert'};
       const after={frames:next.frames,selection:{...next.selection},viewport:{...next.viewport},
         markers:next.markers.slice(),channelCount:next.channels.length};
-      next.history=limitedHistory(doc.history,{permutation:true,label:'moveInsert',slices,before,after,patches});
-      return next;
+      return pushHistory(doc,next,{permutation:true,label:'moveInsert',slices,before,after,patches});
     }
     if (['cut','delete','rippleDelete','ripple-delete'].includes(type)) {
       if(!n)return doc;
@@ -769,11 +776,13 @@
   function undo(doc) {
     if(!doc.history.past.length)return doc;
     const entry=doc.history.past[doc.history.past.length-1], next=applyHistory(doc,entry,true);
+    next.audioStateId=entry.beforeStateId||nextAudioStateId(doc.id);
     next.history={...doc.history,past:doc.history.past.slice(0,-1),future:[...doc.history.future,entry]};return next;
   }
   function redo(doc) {
     if(!doc.history.future.length)return doc;
     const entry=doc.history.future[doc.history.future.length-1], next=applyHistory(doc,entry,false);
+    next.audioStateId=entry.afterStateId||nextAudioStateId(doc.id);
     next.history={...doc.history,past:[...doc.history.past,entry],future:doc.history.future.slice(0,-1)};return next;
   }
   function commitRender(doc, result, options = {}) {
@@ -832,8 +841,7 @@
       const mapped=changedMetadata(doc,newFrames,0,doc.frames,newFrames);
       const next={...doc,channels,frames:newFrames,revision:doc.revision+1,selection:range({frames:newFrames},result.selection||doc.selection),viewport:mapped.viewport,markers:mapped.markers,lastOperation:label};
       const after={frames:newFrames,selection:{...next.selection},viewport:{...next.viewport},markers:next.markers.slice(),channelCount:channels.length};
-      next.history=limitedHistory(doc.history,{permutation:true,label,slices:permSlices,before,after,patches});
-      return next;
+      return pushHistory(doc,next,{permutation:true,label,slices:permSlices,before,after,patches});
     }
     const gainFactor=sameChannels&&oldFrames===newFrames&&Number.isFinite(options.gainFactor)&&options.gainFactor>0&&Number.isFinite(1/options.gainFactor)?options.gainFactor:null;
     if(gainFactor!=null&&oldFrames*channels.length*8>Math.min(DEFAULT_HISTORY_BYTES/2,doc.history.maxBytes/2)){
@@ -847,8 +855,7 @@
       const mapped=changedMetadata(doc,newFrames,0,doc.frames,newFrames);
       const next={...doc,channels,frames:newFrames,revision:doc.revision+1,selection:range({frames:newFrames},result.selection||doc.selection),viewport:mapped.viewport,markers:mapped.markers,lastOperation:label};
       const after={frames:newFrames,selection:{...next.selection},viewport:{...next.viewport},markers:next.markers.slice(),channelCount:channels.length};
-      next.history=limitedHistory(doc.history,{gain:true,factor:gainFactor,label,before,after,patches:[]});
-      return next;
+      return pushHistory(doc,next,{gain:true,factor:gainFactor,label,before,after,patches:[]});
     }
     let start=0,oldEnd=oldFrames,newEnd=newFrames;
     if(sameChannels){
@@ -975,7 +982,7 @@
     return quiet;
   }
   function metadata(doc) {
-    return {version:VERSION,id:doc.id,revision:doc.revision,original:doc.original,selection:doc.selection,viewport:doc.viewport,markers:doc.markers,history:doc.history};
+    return {version:VERSION,id:doc.id,revision:doc.revision,audioStateId:doc.audioStateId,original:doc.original,selection:doc.selection,viewport:doc.viewport,markers:doc.markers,history:doc.history};
   }
   function materialize(doc, priorSource = {}) {
     const wrapper=priorSource.sourceAsset ? priorSource : null;
@@ -990,7 +997,7 @@
       waveformPreview[b]=peak;stereoWidthPreview[b]=sideEnergy>0?Math.sqrt(sideEnergy/(midEnergy+sideEnergy+1e-24)):0;
     }
     const base=String(doc.label||priorSource.fileName||'Audio').replace(/\.[a-z0-9]{1,8}$/i,'').replace(/\s*\[W01 .*\]$/,'');
-    const source={kind:'audio',label:priorSource.label||doc.label,fileName:base+' [W01 '+doc.id+' r'+doc.revision+'].wav',sampleRate:doc.sampleRate,channelCount:doc.channels.length,originalDuration:doc.frames/doc.sampleRate,leftSamples:left,rightSamples:right||left,monoSamples:mono,midSamples:mono,sideSamples:side,waveformPreview,stereoWidthPreview,importStartSec:doc.viewport.start/doc.sampleRate,importDurationSec:(doc.viewport.end-doc.viewport.start)/doc.sampleRate,__waveEditorW01:metadata(doc),projectionReadMode:priorAsset.projectionReadMode};
+    const source={kind:'audio',label:priorSource.label||doc.label,fileName:base+' [W01 '+doc.id+' r'+doc.revision+'].wav',sampleRate:doc.sampleRate,channelCount:doc.channels.length,originalDuration:doc.frames/doc.sampleRate,leftSamples:left,rightSamples:right||left,monoSamples:mono,midSamples:mono,sideSamples:side,waveformPreview,stereoWidthPreview,importStartSec:doc.viewport.start/doc.sampleRate,importDurationSec:(doc.viewport.end-doc.viewport.start)/doc.sampleRate,__waveEditorW01:metadata(doc),__specStateKey:doc.audioStateId,projectionReadMode:priorAsset.projectionReadMode};
     for(const key of ['analysisCache','__melodicSampleId','__materialIntakeAssetRef','audioIdentityKey','assetId','contentHash','sourceAssetId','__xenAssetDescriptor','__assetRef'])delete source[key];
     if(wrapper) {
       const result={id:doc.id+':r'+doc.revision,label:wrapper.label||doc.label,durationSec:doc.frames/doc.sampleRate,sampleRate:doc.sampleRate,channelCount:doc.channels.length,waveformPreview,stereoWidthPreview,sourceAsset:source};
