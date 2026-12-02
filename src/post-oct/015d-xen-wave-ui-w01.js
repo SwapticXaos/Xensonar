@@ -108,7 +108,7 @@ class Editor{
  this.meterPointerMove=e=>this.onMeterPointerMove(e);
  this.meterPointerLeave=e=>this.onMeterPointerLeave(e);
  this.meterPointerDown=e=>{if(e.button!==0)return;const region=this.meterPointerRegion(e);if(!region)return;this.beginEditPointer(e,region,this.meterCanvas)};
- this.meterDoubleClick=e=>{if(e.button!==0||!this.isMeterMaskHit(e))return;this.toggleGoldenMove(e,true)};
+ this.meterDoubleClick=e=>{if(e.button!==0||!this.meterPointerRegion(e))return;this.toggleGoldenMove(e,true)};
  this.bindMeterCanvas(options.meterCanvas);
  options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
  handleKey(e){/* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */const host=this.options.detailCanvas?.closest?.('[tabindex]');
@@ -701,7 +701,6 @@ class Editor{
   if(x>=left-2&&x<=right+2)return 'move';
   return null;
  }
- isMeterMaskHit(event){return !!this.meterPointerRegion(event)}
  onMeterPointerMove(event){
   const canvas=this.meterCanvas;
   if(!canvas)return;
