@@ -721,23 +721,6 @@ function makeSpectralPaintCore(){
   for(let r=0;r<R;r++){let a=0,n=0;for(let j=Math.max(0,r-w);j<=Math.min(R-1,r+w);j++){a+=tmp[j];n++}out[r]=a/n}
   return out;
  }
- /** liftered real cepstrum spectral envelope (identical principle to Forge Klanggestalt): erases the donor's harmonic comb cleanly */
- function cepstrumEnv(mm,f0,conf,sr,out){
-  let mx=0;for(let k=0;k<K;k++)if(mm[k]>mx)mx=mm[k];
-  const floor=Math.max(1e-12,mx*4e-5);
-  im.fill(0);
-  for(let k=0;k<K;k++)re[k]=Math.log(Math.max(floor,mm[k]));
-  for(let k=1;k<K-1;k++)re[N-k]=re[k];
-  fft();
-  const cutoff=clamp(Math.round(sr/(conf>.6&&f0>0?f0*1.8:650)),8,N>>3);
-  re[0]/=N;im.fill(0);
-  for(let q=1;q<K;q++){
-   const w=q<=cutoff?.5+.5*Math.cos(Math.PI*q/cutoff):0,v=re[q]/N*w;
-   re[q]=v;if(q<K-1)re[N-q]=v;
-  }
-  fft();
-  for(let k=0;k<K;k++)out[k]=re[k];
- }
  /** fast unbiased FFT autocorrelation pitch estimate from a frame's magnitude spectrum (Wiener–Khinchin ÷ Hann window ACF) */
  function acfPitch(mm,sr){
   im.fill(0);
@@ -781,20 +764,20 @@ function makeSpectralPaintCore(){
   return out;
  }
  /** a donor for the Donor brush, analysed once at the session rate: per frame the mono spectrum (complex sum of its channels), its envelope
-     rows, cepstral formant envelope, peak-locked PV peak table, per-frame pitch/confidence + canonical spectral anchor (refHz > 0), and
+     rows, peak-locked PV peak table, per-frame pitch/confidence + canonical spectral anchor (refHz > 0), and
      band loudness rows; plus the time-averaged timbre (timing "Average") */
  function prepDonor(excerpt,sr,band=null){
   const len=excerpt.channels[0].length,an=analyze(excerpt,sr,excerpt.start,excerpt.start+len),ax=axis(sr),C=an.channels;
   /* a captured band (lo / hi Hz): only that part of the donor counts, soft edges of 1/6 octave */
   const bw=new Float64Array(K).fill(1);if(band){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
   const m0=an.lay.inFirst,F=Math.max(1,an.lay.inLast-m0+1),R=ROWS;
-  const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),angZp=new Float32Array(F*K),cEnv=new Float32Array(F*K);
-  const env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R),avgCEnv=new Float64Array(K);
+  const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),angZp=new Float32Array(F*K);
+  const env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R);
   const harm=new Float32Array(F*K),noise=new Float32Array(F*K),avgHarm=new Float64Array(K),avgNoise=new Float64Array(K);
   const tot=new Float32Array(F),rms=new Float32Array(F),flux=new Float32Array(F),f0=new Float32Array(F),pitchConf=new Float32Array(F);
   const peaks=new Array(F);
   let avgTot=0,peakRms=0,peakFrame=0;
-  const mm=new Float64Array(K),prevMm=new Float64Array(K),er=new Float64Array(R),ce=new Float64Array(K),wl=Math.max(2,Math.round((R-1)*(Math.LN2/3)/ax.span));
+  const mm=new Float64Array(K),prevMm=new Float64Array(K),er=new Float64Array(R),bandE=new Float64Array(R),cs=new Float64Array(R+1),wl=Math.max(2,Math.round((R-1)*(Math.LN2/3)/ax.span));
   for(let f=0;f<F;f++){
    const m=Math.min(an.lay.frames-1,m0+f);let eSum=0,flSum=0;
    for(let k=0;k<K;k++){
@@ -807,13 +790,11 @@ function makeSpectralPaintCore(){
    rms[f]=Math.sqrt(eSum/K);flux[f]=flSum/K;
    if(rms[f]>peakRms){peakRms=rms[f];peakFrame=f}
    const pt=acfPitch(mm,sr);f0[f]=pt.hz;pitchConf[f]=pt.conf;
-   cepstrumEnv(mm,pt.hz,pt.conf,sr,ce);
-   for(let k=0;k<K;k++){cEnv[f*K+k]=ce[k];avgCEnv[k]+=ce[k]/F}
    prevMm.set(mm);
    envRows(mm,ax,er);for(let r=0;r<R;r++){env[f*R+r]=er[r];avgEnv[r]+=er[r]/F}
    /* band loudness: energy of the bins of ±1/3 octave around each row, log */
-   const e=new Float64Array(R);for(let k=1;k<K-1;k++){if(ax.u[k]<0||ax.u[k]>1)continue;e[Math.round(ax.row[k])]+=mm[k]*mm[k]}
-   const cs=new Float64Array(R+1);for(let r=0;r<R;r++)cs[r+1]=cs[r]+e[r];
+   bandE.fill(0);for(let k=1;k<K-1;k++){if(ax.u[k]<0||ax.u[k]>1)continue;bandE[Math.round(ax.row[k])]+=mm[k]*mm[k]}
+   cs[0]=0;for(let r=0;r<R;r++)cs[r+1]=cs[r]+bandE[r];
    for(let r=0;r<R;r++){const v=.5*Math.log(Math.max(1e-18,cs[Math.min(R,r+wl+1)]-cs[Math.max(0,r-wl)]));loud[f*R+r]=v;avgLoud[r]+=v/F}
    const t=.5*Math.log(Math.max(1e-18,cs[R]));tot[f]=t;avgTot+=t/F;
   }
@@ -822,7 +803,7 @@ function makeSpectralPaintCore(){
    const pA=f>0?angZp.subarray((f-1)*K,f*K):null,nA=f+1<F?angZp.subarray((f+1)*K,(f+2)*K):null;
    peaks[f]=extractFramePeaks(curM,curA,ax.binHz,pA,nA);
   }
-  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (kept for diagnostics / legacy tests) */
+  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (used by Root Pulse & diagnostics) */
   const tWin=Math.min(2,F-1);
   for(let f=0;f<F;f++){
    const fLo=Math.max(0,f-tWin),fHi=Math.min(F-1,f+tWin),tCnt=fHi-fLo+1,base=f*K;
@@ -882,7 +863,7 @@ function makeSpectralPaintCore(){
   const avgPeaks=extractFramePeaks(avgMag,avgAngZp,ax.binHz,null,null);
   /* bands where the donor has (almost) nothing follow its overall loudness instead (a narrow donor still lends its rhythm everywhere) */
   let top=-1e9;for(let r=0;r<R;r++)top=Math.max(top,avgLoud[r]);const bandOK=new Uint8Array(R);for(let r=0;r<R;r++)bandOK[r]=avgLoud[r]>top-3.45?1:0;
-  return {F,re,im,mag,angZp,cEnv,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgCEnv:Float32Array.from(avgCEnv),avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,struct,sr};
+  return {F,re,im,mag,angZp,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,struct,sr};
  }
  /** the CARRIER SKELETON (Transform-to-Carrier harmonic salience + GCD octave guard): from partial tracks (partials()), per frame up to
      maxNotes polyphonic voices — each with persistent voice ID (vid), continuous slope-predicted linking across counter-moving glissandos,
