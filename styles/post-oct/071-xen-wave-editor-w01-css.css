@@ -1711,3 +1711,6 @@ canvas[data-xwe-paint-tool]{cursor:crosshair!important}/* painting: no mask-hand
 .xwe-donor-pop-foot{padding:5px 6px;border-top:1px solid rgba(148,163,184,.2);display:flex;gap:4px}
 .xwe-donor-pop-foot button{flex:1;height:26px;border:1px solid rgba(168,85,247,.45);border-radius:5px;background:rgba(88,28,135,.32);color:#f3e8ff;font:600 11px system-ui;cursor:pointer}
 .xwe-donor-pop-foot button:hover{background:rgba(126,34,206,.48);border-color:#c084fc}
+/* Morph Axis 3-button group (Chaos Star Free · Vertical ↕ · Horizontal ↔) */
+.xwe-morph-axes button{padding:0 5px;min-width:26px;display:inline-flex;align-items:center;justify-content:center}
+.xwe-morph-axes button svg{display:block;pointer-events:none}
