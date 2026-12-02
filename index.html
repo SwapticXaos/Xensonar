@@ -61869,7 +61869,7 @@ canvas[data-xwe-hover-hit="resize-left"],canvas[data-xwe-hover-hit="resize-right
 .xwe-head .xwe-status.xwe-p5-warning{position:fixed!important;left:50%!important;top:14px!important;transform:translateX(-50%)!important;z-index:2147483000!important;width:max-content!important;max-width:min(620px,calc(100vw - 28px))!important;height:auto!important;overflow:visible!important;clip-path:none!important;white-space:normal!important;pointer-events:none!important;display:block!important;padding:9px 14px!important;border:1px solid #f6ca76!important;border-radius:8px!important;background:#302017f5!important;color:#ffeac5!important;box-shadow:0 8px 28px #000b!important;font:600 12px/1.45 system-ui,sans-serif!important;text-align:center!important}
 /* Playheads are positioned over existing Forge wave canvases, never drawn into new waveform canvases. */
 .xwe-playhead-owner{position:relative}
-.xwe-playhead{position:absolute;left:0;top:0;margin:0!important;pointer-events:none;z-index:30;width:2px;background:#59f8e6;box-shadow:0 0 7px #59f8e6aa,1px 0 1px #001;display:none;will-change:left}
+.xwe-playhead{position:absolute;left:0;top:0;margin:0!important;pointer-events:none;z-index:30;width:2px;background:#59f8e6;box-shadow:0 0 7px #59f8e6aa,1px 0 1px #001;display:none;will-change:transform}
 .xwe-playhead-time{position:absolute;top:-22px;left:0;margin:0!important;transform:translateX(-50%);z-index:31;padding:1px 6px;border-radius:3px;background:#020617f2;border:1px solid #59f8e699;color:#bffcf4;font:600 11px/14px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .xwe-playhead-time.xwe-loop-clock{left:0;top:0;border-color:#22c55e99;color:#bbf7d0;will-change:transform}
 .xwe-loop-clock::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:var(--xwe-ph,0);margin-left:-1px;background:#22c55ecc;box-shadow:0 0 6px #22c55e88}
@@ -70134,8 +70134,8 @@ function ForgePCMSpectrumOwner({frame}) {
   context.globalCompositeOperation='source-over';
   const red=redOutput.current;
   if(red){
-   red.width=target.width;red.height=target.height;
-   const tint=red.getContext('2d');tint.drawImage(target,0,0);
+   if(red.width!==target.width||red.height!==target.height){red.width=target.width;red.height=target.height}
+   const tint=red.getContext('2d');tint.globalCompositeOperation='source-over';tint.clearRect(0,0,red.width,red.height);tint.drawImage(target,0,0);
    tint.globalCompositeOperation='source-in';tint.fillStyle='rgb(245,76,82)';tint.fillRect(0,0,red.width,red.height);
   }
  }
@@ -70879,7 +70879,7 @@ function oGe(e,t){return`Loop corrected: start remains at ${e.primary.startSec.t
 function iGe(e){return`Alternative applied: start remains at ${e.startSec.toFixed(2)}s · Ende ${a$(e).toFixed(2)}s. Working meter remains unchanged.`}
 function sGe(e){return{success:`The raw loop was set to ${e}.`,failure:`Rohsendung an ${e} failed.`}}
 function a$(e){return e.startSec+e.durationSec}
-function lGe({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,onMetaPatch:r,meter:a,persistenceKey:o,onUseDonorFromLibrary:__useDonor}){const i=E6e(o),__activation=P.useRef(0),__fileLoadSerial=P.useRef(0),__fileLoadPending=P.useRef(false),[s,l]=P.useState(()=>i?.source??null),[c,d]=P.useState(()=>i?.selection??null),[p,f]=P.useState(()=>i?.sourceAdapterId??e[0]?.id??"local-file"),[b,g]=P.useState(()=>i?.readMode??"hybrid"),[y,x]=P.useState(()=>i?.repairResult??null),[A,M]=P.useState(null),[v,w]=P.useState(!1),[R,k]=P.useState(()=>i?.status??"No source loaded yet."),[I,E]=P.useState(!1),F=P.useMemo(()=>e.find(J=>J.id===p)??e[0]??null,[p,e]);P.useEffect(()=>{const update=()=>E(Id.isPlaying());window.addEventListener('xensonar:forge:raw-preview-state',update);return()=>{window.removeEventListener('xensonar:forge:raw-preview-state',update);Id.stop();};},[]),P.useEffect(()=>{F6e(o,{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:R})},[o,b,y,c,s,p,R]);const L=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,detailViewport:VE(J.startSec,J.durationSec,s.durationSec,.15)})},[s]),B=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,fineLoopRange:VE(J.startSec,J.durationSec,s.durationSec,.05)})},[s]),O=P.useCallback(async(J,{fromEditor=false}={})=>{__ForgeDonorRoutingF317.cancel();const sourceAdapter=fromEditor?rVe:F;if(!sourceAdapter?.loadFromFile)return k(sourceAdapter?.unavailableReason??"This source cannot load files in this build."),!1;const epoch=++__fileLoadSerial.current;__fileLoadPending.current=true;w(!0),k(`Loading ${J.name} …`);try{const Z=await sourceAdapter.loadFromFile(J);if(epoch!==__fileLoadSerial.current)return!1;if(fromEditor)f("local-file");const te=__ForgeF33.resolveMaterialIntakeSelection(o,Z)??tGe(Z);return l(Z),d(te),x(null),M(null),E(!1),r?.({name:eGe(Z.label)}),k(`${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`),!0}catch(Z){if(epoch!==__fileLoadSerial.current)return!1;const msg=Z instanceof Error&&Z.message?` (${Z.message})`:"";return console.error("[xensonar][material-intake][load]",Z),k(`Source could not be loaded${msg}.`),!1}finally{if(epoch===__fileLoadSerial.current){__fileLoadPending.current=false;w(!1)}}},[F,r]),T=P.useCallback(()=>{if(!s||!c)return!1;const J=$B(c.fineLoopRange.startSec,c.fineLoopRange.durationSec,s.durationSec,2.4);return d(Z=>Z&&{...Z,detailViewport:J}),k("The lower fine selection now determines the upper view range without changing the fine selection itself."),!0},[c,s]),_=P.useCallback(()=>{M(null),x(null)},[]),G=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k("Loop repair respects your chosen start point, measures tempo in context, and then primarily adjusts the end.");try{/* METER-ANALYSIS-01: micro correction on the counted segment grid; the old tempo repair stays as fallback */const J=__xenMeterRepair(s.sourceAsset,c.fineLoopRange,a)??Y6e(s.sourceAsset,c.fineLoopRange.startSec,c.fineLoopRange.durationSec,{detailViewport:c.detailViewport,meter:a});return M(Z=>Z??nGe(c,y)),x(J),d(Z=>Z&&{...Z,...rGe(J,s.durationSec)}),Id.stop(),E(!1),k(J.meterAnalysis?__xenMeterRepairMessage(J):oGe(J,a)),!0}catch(J){return console.error("[xensonar][material-intake][repair]",J),k("Loop repair failed."),!1}finally{w(!1)}},[a,y,c,s]),__selectSongPart=P.useCallback(part=>{if(!s||!part)return!1;__pushMaskUndo();const total=s.durationSec,ls=part.loopStartSec,ld=Math.max(.05,part.loopEndSec-part.loopStartSec);d(Z=>Z&&{...Z,detailViewport:VE(part.startSec,Math.max(.15,part.endSec-part.startSec),total,.15),fineLoopRange:VE(ls,ld,total,.05)});Id.stop();E(!1);k(`Part ${part.label}: ${ls.toFixed(2)} s → ${(ls+ld).toFixed(2)} s · ${part.bars} bars of ${part.segmentsPerBar}.`);return!0},[s]),__applyMeterRange=P.useCallback((J,message)=>{if(!s||!c||!J)return!1;__pushMaskUndo();d(Z=>Z&&{...Z,...aGe(J,s.durationSec)});Id.stop();E(!1);k(message||"Loop mask set by the Taktometer.");return!0},[c,s,y]),j=P.useCallback(()=>A?(Id.stop(),E(!1),d(r$(A.selection)),x(A.repairResult),M(null),k("Loop correction reverted. Start and end are restored to their pre-correction positions."),!0):!1,[A]),N=P.useCallback(J=>s?(d(Z=>Z&&{...Z,...aGe(J,s.durationSec)}),k(iGe(J)),!0):!1,[s]),W=P.useCallback(async(J,Z=0)=>{if(!s)return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playLoop(__pa,J,Z),E(Id.isPlaying()),k(Z>0?"Loop preview jumps to the clicked position of the lower mask.":"Loop preview reads the current lower mask."),!0}catch(te){return console.error("[xensonar][material-intake][preview-restart]",te),k("Loop preview could not be updated."),E(!1),!1}},[s]),__playOverviewFrom=P.useCallback(async J=>{if(!s||!Number.isFinite(J))return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playOnceFrom(__pa,J),E(Id.isPlaying()),k(`Playing from ${J.toFixed(2)} s.`),!0}catch(te){return console.error("[xensonar][material-intake][overview-play]",te),k("Playback could not be started."),E(!1),!1}},[s]),V=P.useCallback(async(J,Z)=>{if(!s||!c)return!1;const te=Z??c.fineLoopRange,X=Math.max(0,Math.min(Math.max(0,te.durationSec-.001),J-te.startSec));return W(te,X)},[W,c,s]),U=P.useCallback(J=>{const Z=Id.updateLoopRangeLive(J);return Z&&(E(!0),k("Loop preview follows the moved lower mask without restarting.")),Z},[]),H=P.useCallback(async(rangeOverride=null)=>!s||!c?!1:Id.isPlaying()?(Id.stop(),E(!1),k("Loop preview stopped."),!0):rangeOverride?W(rangeOverride,0):W(c.fineLoopRange,__xenPreviewCue.take(c.fineLoopRange)),[W,c,s]),q=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k(`${t.label} is receiving the selected loop …`);try{return await t.commitLoop({source:s,selection:c,readMode:b,repairResult:y}),k("Loop transferred to the Forge-3 workbench."),!0}catch(J){return console.error("[xensonar][material-intake][commit]",J),k("Transfer to workbench failed."),!1}finally{w(!1)}},[b,y,c,s,t]),K=P.useCallback(async(J,Z,te,intent=null)=>{if(!J||!s||!c)return!1;if(J.id==="raw-melodic-pink-lane-send"&&(!intent?.fromUser||intent.sourceId!==s.id||__fileLoadPending.current))return!1;w(!0),k(`${J.label} …`);try{return await J.commitLoop({source:s,selection:c,readMode:b,repairResult:y,exportTitle:te?.trim()||null}),k(Z?.success??`${J.label} abgeschlossen.`),!0}catch(X){return console.error("[xensonar][material-intake][raw-send]",X),k(Z?.failure??`${J.label} failed.`),!1}finally{w(!1)}},[b,y,c,s]),Y=P.useCallback(async J=>n?K(n,sGe("Xensonar"),J):!1,[n,K]);
+function lGe({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,onMetaPatch:r,meter:a,persistenceKey:o,onUseDonorFromLibrary:__useDonor}){const i=E6e(o),__activation=P.useRef(0),__fileLoadSerial=P.useRef(0),__fileLoadPending=P.useRef(false),[s,l]=P.useState(()=>i?.source??null),[c,d]=P.useState(()=>i?.selection??null),[p,f]=P.useState(()=>i?.sourceAdapterId??e[0]?.id??"local-file"),[b,g]=P.useState(()=>i?.readMode??"hybrid"),[y,x]=P.useState(()=>i?.repairResult??null),[A,M]=P.useState(null),[v,w]=P.useState(!1),[R,k]=P.useState(()=>i?.status??"No source loaded yet."),[I,E]=P.useState(!1),F=P.useMemo(()=>e.find(J=>J.id===p)??e[0]??null,[p,e]);P.useEffect(()=>{const update=()=>E(Id.isPlaying());window.addEventListener('xensonar:forge:raw-preview-state',update);return()=>{window.removeEventListener('xensonar:forge:raw-preview-state',update);Id.stop();};},[]),P.useEffect(()=>{F6e(o,{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:R})},[o,b,y,c,s,p,R]);const L=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,detailViewport:VE(J.startSec,J.durationSec,s.durationSec,.15)})},[s]),B=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,fineLoopRange:VE(J.startSec,J.durationSec,s.durationSec,.05)})},[s]),O=P.useCallback(async(J,{fromEditor=false}={})=>{__ForgeDonorRoutingF317.cancel();const sourceAdapter=fromEditor?rVe:F;if(!sourceAdapter?.loadFromFile)return k(sourceAdapter?.unavailableReason??"This source cannot load files in this build."),!1;const epoch=++__fileLoadSerial.current;__fileLoadPending.current=true;w(!0),k(`Loading ${J.name} …`);try{const Z=await sourceAdapter.loadFromFile(J);if(epoch!==__fileLoadSerial.current)return!1;if(fromEditor)f("local-file");const te=__ForgeF33.resolveMaterialIntakeSelection(o,Z)??tGe(Z);Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();return l(Z),d(te),x(null),M(null),E(!1),r?.({name:eGe(Z.label)}),k(`${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`),!0}catch(Z){if(epoch!==__fileLoadSerial.current)return!1;const msg=Z instanceof Error&&Z.message?` (${Z.message})`:"";return console.error("[xensonar][material-intake][load]",Z),k(`Source could not be loaded${msg}.`),!1}finally{if(epoch===__fileLoadSerial.current){__fileLoadPending.current=false;w(!1)}}},[F,r]),T=P.useCallback(()=>{if(!s||!c)return!1;const J=$B(c.fineLoopRange.startSec,c.fineLoopRange.durationSec,s.durationSec,2.4);return d(Z=>Z&&{...Z,detailViewport:J}),k("The lower fine selection now determines the upper view range without changing the fine selection itself."),!0},[c,s]),_=P.useCallback(()=>{M(null),x(null)},[]),G=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k("Loop repair respects your chosen start point, measures tempo in context, and then primarily adjusts the end.");try{/* METER-ANALYSIS-01: micro correction on the counted segment grid; the old tempo repair stays as fallback */const J=__xenMeterRepair(s.sourceAsset,c.fineLoopRange,a)??Y6e(s.sourceAsset,c.fineLoopRange.startSec,c.fineLoopRange.durationSec,{detailViewport:c.detailViewport,meter:a});return M(Z=>Z??nGe(c,y)),x(J),d(Z=>Z&&{...Z,...rGe(J,s.durationSec)}),Id.stop(),E(!1),k(J.meterAnalysis?__xenMeterRepairMessage(J):oGe(J,a)),!0}catch(J){return console.error("[xensonar][material-intake][repair]",J),k("Loop repair failed."),!1}finally{w(!1)}},[a,y,c,s]),__selectSongPart=P.useCallback(part=>{if(!s||!part)return!1;__pushMaskUndo();const total=s.durationSec,ls=part.loopStartSec,ld=Math.max(.05,part.loopEndSec-part.loopStartSec);d(Z=>Z&&{...Z,detailViewport:VE(part.startSec,Math.max(.15,part.endSec-part.startSec),total,.15),fineLoopRange:VE(ls,ld,total,.05)});Id.stop();E(!1);k(`Part ${part.label}: ${ls.toFixed(2)} s → ${(ls+ld).toFixed(2)} s · ${part.bars} bars of ${part.segmentsPerBar}.`);return!0},[s]),__applyMeterRange=P.useCallback((J,message)=>{if(!s||!c||!J)return!1;__pushMaskUndo();d(Z=>Z&&{...Z,...aGe(J,s.durationSec)});Id.stop();E(!1);k(message||"Loop mask set by the Taktometer.");return!0},[c,s,y]),j=P.useCallback(()=>A?(Id.stop(),E(!1),d(r$(A.selection)),x(A.repairResult),M(null),k("Loop correction reverted. Start and end are restored to their pre-correction positions."),!0):!1,[A]),N=P.useCallback(J=>s?(d(Z=>Z&&{...Z,...aGe(J,s.durationSec)}),k(iGe(J)),!0):!1,[s]),W=P.useCallback(async(J,Z=0)=>{if(!s)return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playLoop(__pa,J,Z),E(Id.isPlaying()),k(Z>0?"Loop preview jumps to the clicked position of the lower mask.":"Loop preview reads the current lower mask."),!0}catch(te){return console.error("[xensonar][material-intake][preview-restart]",te),k("Loop preview could not be updated."),E(!1),!1}},[s]),__playOverviewFrom=P.useCallback(async J=>{if(!s||!Number.isFinite(J))return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playOnceFrom(__pa,J),E(Id.isPlaying()),k(`Playing from ${J.toFixed(2)} s.`),!0}catch(te){return console.error("[xensonar][material-intake][overview-play]",te),k("Playback could not be started."),E(!1),!1}},[s]),V=P.useCallback(async(J,Z)=>{if(!s||!c)return!1;const te=Z??c.fineLoopRange,X=Math.max(0,Math.min(Math.max(0,te.durationSec-.001),J-te.startSec));return W(te,X)},[W,c,s]),U=P.useCallback(J=>{const Z=Id.updateLoopRangeLive(J);return Z&&(E(!0),k("Loop preview follows the moved lower mask without restarting.")),Z},[]),H=P.useCallback(async(rangeOverride=null)=>!s||!c?!1:Id.isPlaying()?(Id.stop(),E(!1),k("Loop preview stopped."),!0):rangeOverride?W(rangeOverride,0):W(c.fineLoopRange,__xenPreviewCue.take(c.fineLoopRange)),[W,c,s]),q=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k(`${t.label} is receiving the selected loop …`);try{return await t.commitLoop({source:s,selection:c,readMode:b,repairResult:y}),k("Loop transferred to the Forge-3 workbench."),!0}catch(J){return console.error("[xensonar][material-intake][commit]",J),k("Transfer to workbench failed."),!1}finally{w(!1)}},[b,y,c,s,t]),K=P.useCallback(async(J,Z,te,intent=null)=>{if(!J||!s||!c)return!1;if(J.id==="raw-melodic-pink-lane-send"&&(!intent?.fromUser||intent.sourceId!==s.id||__fileLoadPending.current))return!1;w(!0),k(`${J.label} …`);try{return await J.commitLoop({source:s,selection:c,readMode:b,repairResult:y,exportTitle:te?.trim()||null}),k(Z?.success??`${J.label} abgeschlossen.`),!0}catch(X){return console.error("[xensonar][material-intake][raw-send]",X),k(Z?.failure??`${J.label} failed.`),!1}finally{w(!1)}},[b,y,c,s]),Y=P.useCallback(async J=>n?K(n,sGe("Xensonar"),J):!1,[n,K]);
 const __commitWaveDocument=P.useCallback(result=>{
  if(!result?.source?.sourceAsset||!result?.selection)return false;
  const request=__XenForgeRawGain.get(s);
@@ -70920,7 +70920,8 @@ const __loadDonorLibrary=P.useCallback(async(J,apply=false,requestedTicket=null)
     try{if(en.sel?.fineLoopRange&&Id.isPlaying())Id.updateLoopRangeLive(en.sel.fineLoopRange)}catch{}
     k("Mask and count restored (undo).");__muBump(v=>v+1);return true},[]);
   P.useEffect(()=>{const run=()=>__undoMask();globalThis.addEventListener('xensonar:mask-undo-run',run);return()=>globalThis.removeEventListener('xensonar:mask-undo-run',run)},[__undoMask]);
-  return{pushMaskUndo:__pushMaskUndo,source:s,selection:c,repairResult:y,hasRepairUndo:!!A,status:R,busy:v,previewPlaying:I,readMode:b,sourceAdapterId:p,activeSourceAdapter:F,setSourceAdapterId:f,setReadMode:g,loadSourceFromFile:O,setDetailViewport:L,setFineLoopRange:B,clearRepairUndo:_,fitViewportToFineLoop:T,repairLoop:G,applyMeterRange:__applyMeterRange,selectSongPart:__selectSongPart,undoRepairLoop:j,applyRepairCandidate:N,togglePreview:H,playOverviewFrom:__playOverviewFrom,restartPreviewWithRange:W,scrubPreviewAt:V,updateActivePreviewRange:U,commitToTarget:q,sendRawToAdapter:K,sendRawToTarget:Y,loadLibraryEntry:__loadDonorLibrary,commitWaveDocument:__commitWaveDocument,setWaveSelection:__setWaveSelection,stopWaveSourcePreview:()=>{Id.stop();E(false)}}}
+  const __stopWaveSourcePreview=P.useCallback(()=>{Id.stop();E(false);try{Vt?.stop?.();xt?.stop?.()}catch{}},[]);
+  return{pushMaskUndo:__pushMaskUndo,source:s,selection:c,repairResult:y,hasRepairUndo:!!A,status:R,busy:v,previewPlaying:I,readMode:b,sourceAdapterId:p,activeSourceAdapter:F,setSourceAdapterId:f,setReadMode:g,loadSourceFromFile:O,setDetailViewport:L,setFineLoopRange:B,clearRepairUndo:_,fitViewportToFineLoop:T,repairLoop:G,applyMeterRange:__applyMeterRange,selectSongPart:__selectSongPart,undoRepairLoop:j,applyRepairCandidate:N,togglePreview:H,playOverviewFrom:__playOverviewFrom,restartPreviewWithRange:W,scrubPreviewAt:V,updateActivePreviewRange:U,commitToTarget:q,sendRawToAdapter:K,sendRawToTarget:Y,loadLibraryEntry:__loadDonorLibrary,commitWaveDocument:__commitWaveDocument,setWaveSelection:__setWaveSelection,stopWaveSourcePreview:__stopWaveSourcePreview}}
 function uGe(e=cGe){const t=P.useRef({}),[n,r]=P.useState({}),[a,o]=P.useState({});P.useEffect(()=>()=>{Object.values(t.current).forEach(l=>window.clearTimeout(l)),t.current={}},[]);const i=P.useCallback(l=>{t.current[l]&&window.clearTimeout(t.current[l]),o(c=>({...c,[l]:!0})),t.current[l]=window.setTimeout(()=>{o(c=>({...c,[l]:!1})),delete t.current[l]},e)},[e]),s=P.useCallback(async(l,c)=>{r(d=>({...d,[l]:!0}));try{const d=await c();return d&&i(l),d}finally{r(d=>({...d,[l]:!1}))}},[i]);return{pendingMap:n,successMap:a,flashSuccess:i,runActionWithFeedback:s}}
 function o$(e){if(e.getAttribute("data-spectralforge-scroll-root")==="true")return"spectral-root";const t=e.getAttribute("data-xensonar-scroll-island");return t?"scroll-island:"+t:e.getAttribute("data-wheel-allow-scroll")==="true"?"wheel-allow-scroll":null}
 function pGe(e){const t=o$(e),n=e.id?"#"+e.id:"",r=typeof e.className=="string"&&e.className.trim()?"."+e.className.trim().split(/\s+/).slice(0,3).join("."):"";return e.tagName.toLowerCase()+n+r+(t?"["+t+"]":"")}
@@ -71017,7 +71018,7 @@ function RGe(e){const{source:t,selection:n,previewPlaying:r,meter:a,setDetailVie
  const [cueRev,bumpCue]=P.useState(0);P.useEffect(()=>__xenPreviewCue.subscribe(()=>bumpCue(v=>v+1)),[]);
  const [pvRev,bumpPv]=P.useState(0);P.useEffect(()=>__xenTaktPreview.subscribe(()=>bumpPv(v=>v+1)),[]);
  P.useEffect(()=>{if(!t||!p.current)return;return globalThis.__XenWaveUIW01.attach({source:t,selection:n,detailCanvas:p.current,overviewCanvas:d.current,meterCanvas:f.current,onCommit:e.commitWaveDocument,onSelection:e.setWaveSelection,stopSourcePreview:e.stopWaveSourcePreview,onMaskGestureStart:()=>e.pushMaskUndo?.(),snapMask:(range,drag)=>__xenSnapMaskGesture(range,drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),/* SAME-MASK-01: the open Wave Editor runs EXACTLY the gesture code of this view: hit test (hA on the mask clipped to the view), range ($_: no crossing, min 50 ms) and snap */maskHit:(sec,mask,view,secPerPx)=>hA(sec,Ty(mask,view)??mask,secPerPx),maskRange:(sec,drag)=>__xenSnapMaskGesture($_(sec,drag,t?.durationSec,.05),drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),onMaskGestureEnd:mode=>{if(mode==='new')s()},snapMaskCancel:drag=>__xenSnapMaskCancel(drag,{onMetaPatch:snapMetaRef.current?.onMetaPatch}),onLoopPlay:range=>e.onLoopPlay?.(range),onViewChange:()=>bumpWaveEditor(v=>v+1),previewCue:{get:()=>__xenPreviewCue.get(),set:sec=>__xenPreviewCue.set(sec),clear:()=>__xenPreviewCue.clear(),inside:(sec,fr)=>__xenPreviewCue.inside(sec,fr)},/* SPECTRAL-PAINT-10: the Taktometer's meter for rhythmic brushes */meterInfo:()=>snapMetaRef.current?.exportMeta||null})},[!!t]);
- P.useLayoutEffect(()=>{if(t&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.update({source:t,selection:n,detailCanvas:p.current,overviewCanvas:d.current,meterCanvas:f.current,onCommit:e.commitWaveDocument,onSelection:e.setWaveSelection,stopSourcePreview:e.stopWaveSourcePreview,onMaskGestureStart:()=>e.pushMaskUndo?.(),snapMask:(range,drag)=>__xenSnapMaskGesture(range,drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),/* SAME-MASK-01: the open Wave Editor runs EXACTLY the gesture code of this view: hit test (hA on the mask clipped to the view), range ($_: no crossing, min 50 ms) and snap */maskHit:(sec,mask,view,secPerPx)=>hA(sec,Ty(mask,view)??mask,secPerPx),maskRange:(sec,drag)=>__xenSnapMaskGesture($_(sec,drag,t?.durationSec,.05),drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),onMaskGestureEnd:mode=>{if(mode==='new')s()},snapMaskCancel:drag=>__xenSnapMaskCancel(drag,{onMetaPatch:snapMetaRef.current?.onMetaPatch}),onLoopPlay:range=>e.onLoopPlay?.(range),onViewChange:()=>bumpWaveEditor(v=>v+1),previewCue:{get:()=>__xenPreviewCue.get(),set:sec=>__xenPreviewCue.set(sec),clear:()=>__xenPreviewCue.clear(),inside:(sec,fr)=>__xenPreviewCue.inside(sec,fr)},/* SPECTRAL-PAINT-10: the Taktometer's meter for rhythmic brushes */meterInfo:()=>snapMetaRef.current?.exportMeta||null})});
+ P.useLayoutEffect(()=>{if(t&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.update({source:t,selection:n,detailCanvas:p.current,overviewCanvas:d.current,meterCanvas:f.current,onCommit:e.commitWaveDocument,onSelection:e.setWaveSelection,stopSourcePreview:e.stopWaveSourcePreview,onMaskGestureStart:()=>e.pushMaskUndo?.(),snapMask:(range,drag)=>__xenSnapMaskGesture(range,drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),/* SAME-MASK-01: the open Wave Editor runs EXACTLY the gesture code of this view: hit test (hA on the mask clipped to the view), range ($_: no crossing, min 50 ms) and snap */maskHit:(sec,mask,view,secPerPx)=>hA(sec,Ty(mask,view)??mask,secPerPx),maskRange:(sec,drag)=>__xenSnapMaskGesture($_(sec,drag,t?.durationSec,.05),drag,{source:t,total:t?.durationSec,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch}),onMaskGestureEnd:mode=>{if(mode==='new')s()},snapMaskCancel:drag=>__xenSnapMaskCancel(drag,{onMetaPatch:snapMetaRef.current?.onMetaPatch}),onLoopPlay:range=>e.onLoopPlay?.(range),onViewChange:()=>bumpWaveEditor(v=>v+1),previewCue:{get:()=>__xenPreviewCue.get(),set:sec=>__xenPreviewCue.set(sec),clear:()=>__xenPreviewCue.clear(),inside:(sec,fr)=>__xenPreviewCue.inside(sec,fr)},/* SPECTRAL-PAINT-10: the Taktometer's meter for rhythmic brushes */meterInfo:()=>snapMetaRef.current?.exportMeta||null})},[t,n,e.commitWaveDocument,e.setWaveSelection,e.stopWaveSourcePreview,e.onLoopPlay,e.pushMaskUndo,s]);
  /* WAVE-LOOP-01: the editor's Loop button mirrors the big PLAY (Preview Loop) of this panel */
  P.useEffect(()=>{if(t&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.setLoopPlaying?.(!!r)},[r,t,waveEditorRevision]);
  P.useEffect(()=>__XenForgeRawGain.subscribe(()=>bumpRawGain(v=>v+1)),[]);
@@ -71029,13 +71030,14 @@ function RGe(e){const{source:t,selection:n,previewPlaying:r,meter:a,setDetailVie
   const drawOverviewPlayheadLine=(L,B,O,src,absSec)=>{if(absSec==null||!src||!(src.durationSec>0))return;if(absSec>=0&&absSec<=src.durationSec){const H=pA(absSec,src.durationSec,B);L.strokeStyle="rgba(34, 197, 94, 0.98)",L.lineWidth=2,L.beginPath(),L.moveTo(H+.5,0),L.lineTo(H+.5,O),L.stroke()}};
   const drawDetailPlayheadLine=(L,B,O,sel,absSec)=>{if(absSec==null||!sel)return;const vp=sel.detailViewport;if(!vp)return;if(absSec>=vp.startSec&&absSec<=pc(vp)){const H=(absSec-vp.startSec)/Math.max(1e-4,vp.durationSec)*B;L.strokeStyle="rgba(34, 197, 94, 0.98)",L.lineWidth=2,L.beginPath(),L.moveTo(H+.5,0),L.lineTo(H+.5,O),L.stroke()}};
   const paintPlayheadFrame=absSec=>{playSecRef.current=absSec;const st=playRenderRef.current;if(!st)return;const {t:src,n:sel,a:meter,r:playing,waveActive:wa,waveEd:we,hasActiveMask:hm}=st;if(src&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.setLoopClock?.(absSec);const D=d.current,oCache=overviewCacheRef.current;if(D&&oCache&&src&&!globalThis.__XenWaveUIW01.enabled(p.current)){const L=D.getContext("2d");if(L){L.drawImage(oCache,0,0);if(playing&&absSec!=null)drawOverviewPlayheadLine(L,D.width,D.height,src,absSec)}}const F=p.current,cache=detailCacheRef.current;if(F&&cache&&src&&sel&&!globalThis.__XenWaveUIW01.enabled(F)){const L=F.getContext("2d");if(L){L.drawImage(cache,0,0);drawDetailPlayheadLine(L,F.width,F.height,sel,absSec)}}const M=f.current;if(M&&sel){const L=M.getContext("2d");if(L){if(!hm){L.clearRect(0,0,M.width,M.height)}else{const activeRange=(wa&&we?.doc)?{startSec:we.doc.selection.start/we.doc.sampleRate,durationSec:(we.doc.selection.end-we.doc.selection.start)/we.doc.sampleRate}:sel.fineLoopRange;wGe(L,M.width,M.height,sel.detailViewport,activeRange,meter,absSec,__xenTaktPreview.get(),!!(wa&&we?.goldenMoveArmed))}}}};
-  return P.useEffect(()=>{if(t&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.setLoopClock?.(playSecRef.current)},[r,n,t,waveEditorRevision]),P.useEffect(()=>{if(!r||!n){const activeMask=(waveActive&&waveEd?.doc&&waveEd.doc.selection.end>waveEd.doc.selection.start)?{startSec:waveEd.doc.selection.start/waveEd.doc.sampleRate,durationSec:(waveEd.doc.selection.end-waveEd.doc.selection.start)/waveEd.doc.sampleRate}:n?.fineLoopRange;const off=activeMask?__xenPreviewCue.offsetIn(activeMask):null;paintPlayheadFrame(off!=null?activeMask.startSec+off:null);return}let F=0;const L=()=>{paintPlayheadFrame(Id.getPlaybackPositionSec()),F=window.requestAnimationFrame(L)};return L(),()=>window.cancelAnimationFrame(F)},[r,n,cueRev,waveEditorRevision]),P.useEffect(()=>{const F=d.current;if(!F||!t||!n)return;const L=F.getContext("2d");if(!L)return;const{width:B,height:O}=F;const editorOn=globalThis.__XenWaveUIW01.enabled(p.current);if(editorOn)overviewCacheRef.current=null;L.clearRect(0,0,B,O),L.fillStyle="#020617",L.fillRect(0,0,B,O),L.strokeStyle="rgba(148,163,184,0.35)",L.beginPath(),L.moveTo(0,O*.5+.5),L.lineTo(B,O*.5+.5),L.stroke(),(editorOn&&globalThis.__XenWaveUIW01.drawStereo(L,t.sourceAsset,{startSec:0,durationSec:t.durationSec},B,O,__XenForgeRawGain.effective(t)))||K_(L,t.waveformPreview,B,O,"rgba(248,250,252,0.92)",__XenForgeRawGain.effective(t));const T=pA(n.detailViewport.startSec,t.durationSec,B),_=Math.max(2,pA(n.detailViewport.durationSec,t.durationSec,B));L.fillStyle="rgba(34, 211, 238, 0.12)",L.fillRect(T,0,_,O),L.strokeStyle="rgba(34, 211, 238, 0.95)",L.lineWidth=1.5,L.strokeRect(T+.5,.5,Math.max(1,_-1),O-1);if(!editorOn){const G=pA(n.fineLoopRange.startSec,t.durationSec,B),j=Math.max(2,pA(n.fineLoopRange.durationSec,t.durationSec,B));L.fillStyle="rgba(168, 85, 247, 0.13)",L.fillRect(G,6,j,O-12),L.strokeStyle="rgba(168, 85, 247, 0.95)",L.strokeRect(G+.5,6.5,Math.max(1,j-1),O-13);}globalThis.__XenWaveUIW01.drawEditSelection?.(L,p.current,{startSec:0,durationSec:t.durationSec},B,O);if(!editorOn){let cache=overviewCacheRef.current;if(!cache||cache.width!==B||cache.height!==O){cache=document.createElement("canvas");cache.width=B;cache.height=O;overviewCacheRef.current=cache}const cl=cache.getContext("2d");if(cl){cl.clearRect(0,0,B,O);cl.drawImage(F,0,0)}if(r&&playSecRef.current!=null)drawOverviewPlayheadLine(L,B,O,t,playSecRef.current)}},[n,t,r,rawGainRevision,waveEditorRevision]),P.useEffect(()=>{const F=p.current;if(!F||!t||!n)return;const L=F.getContext("2d");if(!L)return;const{width:B,height:O}=F;L.clearRect(0,0,B,O),L.fillStyle="#020617",L.fillRect(0,0,B,O),L.strokeStyle="rgba(148,163,184,0.35)",L.beginPath(),L.moveTo(0,O*.5+.5),L.lineTo(B,O*.5+.5),L.stroke();const editorOn=globalThis.__XenWaveUIW01.enabled(p.current);if(editorOn)detailCacheRef.current=null;(editorOn&&globalThis.__XenWaveUIW01.drawStereo(L,t.sourceAsset,n.detailViewport,B,O,__XenForgeRawGain.effective(t)))||K_(L,__XenForgeWaveformEnvelope(t.sourceAsset,n.detailViewport,B),B,O,"rgba(248,250,252,0.92)",__XenForgeRawGain.effective(t));const _=Ty(n.fineLoopRange,n.detailViewport);if(_&&!editorOn){const G=(_.startSec-n.detailViewport.startSec)/Math.max(1e-4,n.detailViewport.durationSec),j=_.durationSec/Math.max(1e-4,n.detailViewport.durationSec),N=G*B,W=Math.max(2,j*B);L.fillStyle="rgba(168, 85, 247, 0.16)",L.fillRect(N,0,W,O),L.strokeStyle="rgba(168, 85, 247, 0.95)",L.lineWidth=1.5,L.strokeRect(N+.5,.5,Math.max(1,W-1),O-1)}globalThis.__XenWaveUIW01.drawEditSelection?.(L,p.current,n.detailViewport,B,O);if(!editorOn){let cache=detailCacheRef.current;if(!cache||cache.width!==B||cache.height!==O){cache=document.createElement("canvas");cache.width=B;cache.height=O;detailCacheRef.current=cache}const cl=cache.getContext("2d");if(cl){cl.clearRect(0,0,B,O);cl.drawImage(F,0,0)}drawDetailPlayheadLine(L,B,O,n,playSecRef.current)}},[a,r,n,t,rawGainRevision,waveEditorRevision]),P.useEffect(()=>{const F=f.current;if(!F||!n)return;const L=F.getContext("2d");if(!L)return;if(!hasActiveMask){L.clearRect(0,0,F.width,F.height);return}const activeRange=(waveActive&&waveEd?.doc)?{startSec:waveEd.doc.selection.start/waveEd.doc.sampleRate,durationSec:(waveEd.doc.selection.end-waveEd.doc.selection.start)/waveEd.doc.sampleRate}:n.fineLoopRange;wGe(L,F.width,F.height,n.detailViewport,activeRange,a,playSecRef.current,__xenTaktPreview.get(),!!(waveActive&&waveEd?.goldenMoveArmed))},[a,r,n,pvRev,waveEditorRevision,hasActiveMask]),P.useEffect(()=>{if(!b||!t||!n)return;
+  return P.useEffect(()=>{if(t&&p.current)globalThis.__XenWaveUIW01.getEditor(p.current)?.setLoopClock?.(playSecRef.current)},[r,n,t,waveEditorRevision]),P.useEffect(()=>{if(!r||!n){const activeMask=(waveActive&&waveEd?.doc&&waveEd.doc.selection.end>waveEd.doc.selection.start)?{startSec:waveEd.doc.selection.start/waveEd.doc.sampleRate,durationSec:(waveEd.doc.selection.end-waveEd.doc.selection.start)/waveEd.doc.sampleRate}:n?.fineLoopRange;const off=activeMask?__xenPreviewCue.offsetIn(activeMask):null;paintPlayheadFrame(off!=null?activeMask.startSec+off:null);return}let F=0;const L=()=>{paintPlayheadFrame(Id.getPlaybackPositionSec()),F=window.requestAnimationFrame(L)};return L(),()=>window.cancelAnimationFrame(F)},[r,n,cueRev,waveEditorRevision]),P.useEffect(()=>{const F=d.current;if(!F||!t||!n)return;const L=F.getContext("2d");if(!L)return;const{width:B,height:O}=F;const editorOn=globalThis.__XenWaveUIW01.enabled(p.current);if(editorOn)overviewCacheRef.current=null;L.clearRect(0,0,B,O),L.fillStyle="#020617",L.fillRect(0,0,B,O),L.strokeStyle="rgba(148,163,184,0.35)",L.beginPath(),L.moveTo(0,O*.5+.5),L.lineTo(B,O*.5+.5),L.stroke(),(editorOn&&globalThis.__XenWaveUIW01.drawStereo(L,t.sourceAsset,{startSec:0,durationSec:t.durationSec},B,O,__XenForgeRawGain.effective(t)))||K_(L,t.waveformPreview,B,O,"rgba(248,250,252,0.92)",__XenForgeRawGain.effective(t));const T=pA(n.detailViewport.startSec,t.durationSec,B),_=Math.max(2,pA(n.detailViewport.durationSec,t.durationSec,B));L.fillStyle="rgba(34, 211, 238, 0.12)",L.fillRect(T,0,_,O),L.strokeStyle="rgba(34, 211, 238, 0.95)",L.lineWidth=1.5,L.strokeRect(T+.5,.5,Math.max(1,_-1),O-1);if(!editorOn){const G=pA(n.fineLoopRange.startSec,t.durationSec,B),j=Math.max(2,pA(n.fineLoopRange.durationSec,t.durationSec,B));L.fillStyle="rgba(168, 85, 247, 0.13)",L.fillRect(G,6,j,O-12),L.strokeStyle="rgba(168, 85, 247, 0.95)",L.strokeRect(G+.5,6.5,Math.max(1,j-1),O-13);}globalThis.__XenWaveUIW01.drawEditSelection?.(L,p.current,{startSec:0,durationSec:t.durationSec},B,O);if(!editorOn){let cache=overviewCacheRef.current;if(!cache||cache.width!==B||cache.height!==O){cache=document.createElement("canvas");cache.width=B;cache.height=O;overviewCacheRef.current=cache}const cl=cache.getContext("2d");if(cl){cl.clearRect(0,0,B,O);cl.drawImage(F,0,0)}if(r&&playSecRef.current!=null)drawOverviewPlayheadLine(L,B,O,t,playSecRef.current)}},[n,t,r,rawGainRevision,waveEditorRevision]),P.useEffect(()=>{const F=p.current;if(!F||!t||!n)return;const L=F.getContext("2d");if(!L)return;const{width:B,height:O}=F;L.clearRect(0,0,B,O),L.fillStyle="#020617",L.fillRect(0,0,B,O),L.strokeStyle="rgba(148,163,184,0.35)",L.beginPath(),L.moveTo(0,O*.5+.5),L.lineTo(B,O*.5+.5),L.stroke();const editorOn=globalThis.__XenWaveUIW01.enabled(p.current);if(editorOn)detailCacheRef.current=null;(editorOn&&globalThis.__XenWaveUIW01.drawStereo(L,t.sourceAsset,n.detailViewport,B,O,__XenForgeRawGain.effective(t)))||K_(L,__XenForgeWaveformEnvelope(t.sourceAsset,n.detailViewport,B),B,O,"rgba(248,250,252,0.92)",__XenForgeRawGain.effective(t));const _=Ty(n.fineLoopRange,n.detailViewport);if(_&&!editorOn){const G=(_.startSec-n.detailViewport.startSec)/Math.max(1e-4,n.detailViewport.durationSec),j=_.durationSec/Math.max(1e-4,n.detailViewport.durationSec),N=G*B,W=Math.max(2,j*B);L.fillStyle="rgba(168, 85, 247, 0.16)",L.fillRect(N,0,W,O),L.strokeStyle="rgba(168, 85, 247, 0.95)",L.lineWidth=1.5,L.strokeRect(N+.5,.5,Math.max(1,W-1),O-1)}globalThis.__XenWaveUIW01.drawEditSelection?.(L,p.current,n.detailViewport,B,O);if(!editorOn){let cache=detailCacheRef.current;if(!cache||cache.width!==B||cache.height!==O){cache=document.createElement("canvas");cache.width=B;cache.height=O;detailCacheRef.current=cache}const cl=cache.getContext("2d");if(cl){cl.clearRect(0,0,B,O);cl.drawImage(F,0,0)}drawDetailPlayheadLine(L,B,O,n,playSecRef.current)}},[r,n,t,rawGainRevision,waveEditorRevision]),P.useEffect(()=>{const F=f.current;if(!F||!n)return;const L=F.getContext("2d");if(!L)return;if(!hasActiveMask){L.clearRect(0,0,F.width,F.height);return}const activeRange=(waveActive&&waveEd?.doc)?{startSec:waveEd.doc.selection.start/waveEd.doc.sampleRate,durationSec:(waveEd.doc.selection.end-waveEd.doc.selection.start)/waveEd.doc.sampleRate}:n.fineLoopRange;wGe(L,F.width,F.height,n.detailViewport,activeRange,a,playSecRef.current,__xenTaktPreview.get(),!!(waveActive&&waveEd?.goldenMoveArmed))},[a,r,n,pvRev,waveEditorRevision,hasActiveMask]),P.useEffect(()=>{if(!b||!t||!n)return;
  const F=B=>{if(b.pointerId!=null&&B.pointerId!==b.pointerId)return;const O=b.target==="overview"?d.current:p.current;if(!O)return;
  const T=O.getBoundingClientRect(),_="clientX"in B?B.clientX:0,G=Jb((_-T.left)/Math.max(1,T.width)),j=t.durationSec;
  if(b.target==="overview"){if(!b.activated){if(!__xenP10CrossedDragThreshold(b.clientX,_))return;b.activated=true}const N=G*t.durationSec;o($_(N,b,j,.15));return}
  // Do not mutate the lower mask or repair undo on click / 1-3px jitter.
  if(!b.activated){if(!__xenP10CrossedDragThreshold(b.clientX,_))return;b.activated=true;e.pushMaskUndo?.()}
- const N=n.detailViewport,W=N.startSec+G*N.durationSec;
+ const curSel=playRenderRef.current?.n;if(!curSel)return;
+ const N=curSel.detailViewport,W=N.startSec+G*N.durationSec;
  /* TAKT-SNAP-04 / SNAP-ALL-01: Bar / Beat / Segment only decide HOW THE WINDOW IS DEFINED (stepped instead of free); the live loop (i / c below) and the playhead run the same code as for Off. One snap function for this view and the open Wave Editor. */
  const V=__xenSnapMaskGesture($_(W,b,j,.05),b,{source:t,total:j,exportMeta:snapMetaRef.current?.exportMeta,onMetaPatch:snapMetaRef.current?.onMetaPatch});
  i(V),r&&c(V)
@@ -71052,7 +71054,7 @@ function RGe(e){const{source:t,selection:n,previewPlaying:r,meter:a,setDetailVie
  window.addEventListener("pointercancel",K);window.addEventListener("blur",K);
  return()=>{window.removeEventListener("pointermove",F);window.removeEventListener("pointerup",L);
  window.removeEventListener("pointercancel",K);window.removeEventListener("blur",K)}
-  },[b,r,n,o,i,t,c,s,playOverviewFrom]),{overviewRef:d,detailRef:p,playstripRef:f,hasActiveMask,overviewCursor:A,detailCursor:v,resetOverviewCursor:()=>M("crosshair"),resetDetailCursor:()=>w("crosshair"),updateOverviewCursor:F=>{if(!t||!n){M("crosshair");return}const L=F.currentTarget.getBoundingClientRect(),O=Jb((F.clientX-L.left)/Math.max(1,L.width))*t.durationSec,T=hA(O,n.detailViewport,t.durationSec/Math.max(1,L.width));M(T==="resize-start"||T==="resize-end"?"ew-resize":T==="move"?"pointer":"crosshair")},updateDetailCursor:F=>{if(!t||!n){w("crosshair");return}const L=F.currentTarget.getBoundingClientRect(),B=Jb((F.clientX-L.left)/Math.max(1,L.width)),O=n.detailViewport.startSec+B*n.detailViewport.durationSec,T=Ty(n.fineLoopRange,n.detailViewport)??n.fineLoopRange,_=hA(O,T,n.detailViewport.durationSec/Math.max(1,L.width));w(_==="resize-start"||_==="resize-end"?"ew-resize":"crosshair")},beginOverviewDrag:F=>{if(F.button!==0||!t||!n)return;const L=F.currentTarget.getBoundingClientRect(),O=Jb((F.clientX-L.left)/Math.max(1,L.width))*t.durationSec,T=hA(O,n.detailViewport,t.durationSec/Math.max(1,L.width));g({target:"overview",pointerId:F.pointerId,clientX:F.clientX,activated:false,mode:T,anchorTime:O,startSec:T==="new"?O:n.detailViewport.startSec,durationSec:T==="new"?.15:n.detailViewport.durationSec})},beginDetailDrag:F=>{if(F.button!==0||!t||!n)return;const L=F.currentTarget.getBoundingClientRect(),B=Jb((F.clientX-L.left)/Math.max(1,L.width)),O=n.detailViewport.startSec+B*n.detailViewport.durationSec,T=Ty(n.fineLoopRange,n.detailViewport)??n.fineLoopRange,_=hA(O,T,n.detailViewport.durationSec/Math.max(1,L.width));const D=__xenP10DetailMode(_);g({target:"detail",pointerId:F.pointerId,clientX:F.clientX,activated:false,originalMask:{...n.fineLoopRange},mode:D,anchorTime:O,startSec:D==="new"?O:n.fineLoopRange.startSec,durationSec:D==="new"?.05:n.fineLoopRange.durationSec})}}}
+  },[b,r,o,i,t,c,s,playOverviewFrom]),{overviewRef:d,detailRef:p,playstripRef:f,hasActiveMask,overviewCursor:A,detailCursor:v,resetOverviewCursor:()=>M("crosshair"),resetDetailCursor:()=>w("crosshair"),updateOverviewCursor:F=>{if(!t||!n){M("crosshair");return}const L=F.currentTarget.getBoundingClientRect(),O=Jb((F.clientX-L.left)/Math.max(1,L.width))*t.durationSec,T=hA(O,n.detailViewport,t.durationSec/Math.max(1,L.width));M(T==="resize-start"||T==="resize-end"?"ew-resize":T==="move"?"pointer":"crosshair")},updateDetailCursor:F=>{if(!t||!n){w("crosshair");return}const L=F.currentTarget.getBoundingClientRect(),B=Jb((F.clientX-L.left)/Math.max(1,L.width)),O=n.detailViewport.startSec+B*n.detailViewport.durationSec,T=Ty(n.fineLoopRange,n.detailViewport)??n.fineLoopRange,_=hA(O,T,n.detailViewport.durationSec/Math.max(1,L.width));w(_==="resize-start"||_==="resize-end"?"ew-resize":"crosshair")},beginOverviewDrag:F=>{if(F.button!==0||!t||!n)return;const L=F.currentTarget.getBoundingClientRect(),O=Jb((F.clientX-L.left)/Math.max(1,L.width))*t.durationSec,T=hA(O,n.detailViewport,t.durationSec/Math.max(1,L.width));g({target:"overview",pointerId:F.pointerId,clientX:F.clientX,activated:false,mode:T,anchorTime:O,startSec:T==="new"?O:n.detailViewport.startSec,durationSec:T==="new"?.15:n.detailViewport.durationSec})},beginDetailDrag:F=>{if(F.button!==0||!t||!n)return;const L=F.currentTarget.getBoundingClientRect(),B=Jb((F.clientX-L.left)/Math.max(1,L.width)),O=n.detailViewport.startSec+B*n.detailViewport.durationSec,T=Ty(n.fineLoopRange,n.detailViewport)??n.fineLoopRange,_=hA(O,T,n.detailViewport.durationSec/Math.max(1,L.width));const D=__xenP10DetailMode(_);g({target:"detail",pointerId:F.pointerId,clientX:F.clientX,activated:false,originalMask:{...n.fineLoopRange},mode:D,anchorTime:O,startSec:D==="new"?O:n.fineLoopRange.startSec,durationSec:D==="new"?.05:n.fineLoopRange.durationSec})}}}
 function fA(e){const t=(e?.sourceAsset?.fileName||e?.label||"").trim();return t.replace(/\.[a-z0-9]{1,8}$/i,"").trim()||t||"Audio Selection"}
 function __f3562SameMask(a,b){
  if(!a||!b)return false;
@@ -72521,6 +72523,7 @@ function FWe(e,t,n='legacy',r='classic'){const __forgeShown=P.useContext(__Forge
  if(target?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target?.tagName))return;
  if(event.ctrlKey||event.metaKey){if(event.key.toLowerCase()==='z'){event.preventDefault();event.shiftKey?state.redo():state.undo();}else if(event.key.toLowerCase()==='y'){event.preventDefault();state.redo();}return;}
  if(event.key===' '){event.preventDefault();if(n==='forge3'&&__ForgeTransportAccess.hasOwner()){void __ForgeTransportAccess.toggle();return;}if(state.isPlaying){__f333Stop();pe.setState(__f333Idle());return;}
+  Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();
   __f333PlayCurrent(state,{audioMode:r,fromPosition:state.playheadPosition,onPosition:p=>pe.getState().setPlayheadPosition(p),onEnd:()=>pe.setState(__f333Idle())})
    .then(played=>{if(played)pe.setState({isPlaying:true,showPlayheadMarker:true})}).catch(error=>console.warn('[forge][play]',error));return;}
  const tools={b:'brush',h:'hardBrush',l:'line',a:'harmonicBrush',n:'noiseBrush',s:'spray',f:'formant',t:'stamp',m:'morph',j:'smudge',d:'dodgeBurn',k:'blurSharpen',y:'delaySmear',r:'threshold',u:'sourceTrace'};
@@ -72531,7 +72534,7 @@ function FWe(e,t,n='legacy',r='classic'){const __forgeShown=P.useContext(__Forge
  }
  if(tools[lower])state.setActiveTool(tools[lower]);else if(lower==='x')state.toggleEraseMode();else if(lower==='g')state.setShowGrainLayer(!state.showGrainLayer);
  };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
-},[e,r,__forgeShown]);}
+},[e,n,r,__forgeShown]);}
 function LWe(e){const t=new ph(Math.max(8,e.width),Math.max(8,e.height));return t.data.set(e.data),t.grainData.set(e.grainData),t}
 /* Spectral Forge UI-only pointer pitch. No influence on material, audio, or tuning. */
 const __XenForgePitchHeaderState=(()=>{
@@ -73245,8 +73248,9 @@ function __f341Selection(source,model){
 function __f341CanvasSetup(canvas){
  const box=canvas.getBoundingClientRect(),ratio=Math.min(2,globalThis.devicePixelRatio||1);
  const w=Math.max(1,Math.round(box.width)),h=canvas.dataset.output?160:canvas.dataset.f350Sample?Math.max(280,Math.round(box.height)||380):520;
- canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
- const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
+ const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
+ const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
  return {ctx,w,h};
 }
 function __f341Heatmap(ctx,heat,x,y,w,h){if(!heat)return;let small=__F343HeatCanvas.get(heat);if(!small){small=document.createElement('canvas');small.width=heat.width;small.height=heat.height;const c=small.getContext('2d'),image=c.createImageData(heat.width,heat.height);for(let i=0;i<heat.values.length;i++){const db=20*Math.log10(Math.max(1e-12,heat.values[i])/Math.max(1e-12,heat.maximum)),t=Math.max(0,Math.min(1,(db+66)/66));image.data[i*4]=Math.round(10+245*t**2);image.data[i*4+1]=Math.round(18+185*Math.sin(t*Math.PI*.7));image.data[i*4+2]=Math.round(35+130*Math.sin(t*Math.PI));image.data[i*4+3]=255;}c.putImageData(image,0,0);__F343HeatCanvas.set(heat,small);}ctx.imageSmoothingEnabled=true;ctx.drawImage(small,x,y,w,h);}
@@ -73874,7 +73878,7 @@ function __F35634Spectrum({slot,source,regions,selected,onPick,onAdd,feature,lin
  const canvas=P.useRef(null),draw=P.useRef(null),[heat,setHeat]=P.useState(null),[draft,setDraft]=P.useState(null),drag=P.useRef(null),[analysisState,setAnalysisState]=P.useState('');
  P.useEffect(()=>{let disposed=false;setHeat(null);setAnalysisState(source?'Preparing spectrum…':'Choose a source to view its real spectrum.');if(!source)return;
  __f341Spectrogram(source.samples,source.sampleRate,()=>disposed).then(h=>{if(!disposed){setHeat(h);setAnalysisState(h?'':'Spectrum unavailable.')}}).catch(e=>{if(!disposed)setAnalysisState('Spectrum: '+(e.message||e))});return()=>{disposed=true};},[source]);
- const paint=()=>{const c=canvas.current;if(!c)return;const w=c.clientWidth||600,h=c.clientHeight||250,ratio=Math.min(2,window.devicePixelRatio||1);c.width=Math.round(w*ratio);c.height=Math.round(h*ratio);const ctx=c.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
+ const paint=()=>{const c=canvas.current;if(!c)return;const w=c.clientWidth||600,h=c.clientHeight||250,ratio=Math.min(2,window.devicePixelRatio||1),pw=Math.round(w*ratio),ph=Math.round(h*ratio);if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph}const ctx=c.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);
  ctx.fillStyle='#07111e';ctx.fillRect(0,0,w,h);const g={left:45,top:8,width:Math.max(50,w-57),height:Math.max(60,h-34)};draw.current=g;
  if(heat)__f341Heatmap(ctx,heat,g.left,g.top,g.width,g.height);
  else{ctx.fillStyle='#101e30';ctx.fillRect(g.left,g.top,g.width,g.height);ctx.fillStyle='#7790a9';ctx.font='12px system-ui';ctx.fillText(analysisState||'Awaiting source',g.left+18,g.top+g.height/2);}
@@ -74021,7 +74025,7 @@ function __F35634DualWorkbench({activeSource,visible=true}){
  P.useEffect(()=>{active.current=true;return()=>{active.current=false;tokens.current.A++;tokens.current.B++;preview.current.token++;try{preview.current.node?.stop()}catch{}preview.current.node=null;void preview.current.ctx?.close().catch(()=>{});}},[]);
  P.useEffect(()=>{if(!visible){preview.current.token++;try{preview.current.node?.stop()}catch{}preview.current.node=null;setAudition(null)}},[visible]);
  const stopPreview=()=>{preview.current.token++;try{preview.current.node?.stop()}catch{}preview.current.node=null;setAudition(null);};
- const listen=async(slot,selectedOnly=false,provided=null)=>{if(!provided&&audition?.slot===slot&&audition?.selection===selectedOnly){stopPreview();return;}const source=slot==='result'?bodyRef.current:sources[slot];if(!source)return;const token=++preview.current.token;try{preview.current.node?.stop()}catch{}preview.current.node=null;setAudition(null);
+ const listen=async(slot,selectedOnly=false,provided=null)=>{if(!provided&&audition?.slot===slot&&audition?.selection===selectedOnly){stopPreview();return;}const source=slot==='result'?bodyRef.current:sources[slot];if(!source)return;Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();try{Vt?.stop?.();xt?.stop?.()}catch{}const token=++preview.current.token;try{preview.current.node?.stop()}catch{}preview.current.node=null;setAudition(null);
  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('AudioContext unavailable');let ctx=preview.current.ctx;if(!ctx||ctx.state==='closed'){ctx=new AC();preview.current.ctx=ctx;buffers.current=new WeakMap();}await ctx.resume();if(token!==preview.current.token)return;
  let audioBuffer=buffers.current.get(source);if(!audioBuffer){audioBuffer=ctx.createBuffer(1,source.samples.length,source.sampleRate);audioBuffer.copyToChannel(source.samples,0);buffers.current.set(source,audioBuffer)}
  const region=selectedOnly?plan.regions.find(r=>r.id===selected[slot]&&r.slot===slot):null;if(selectedOnly&&!region)throw new Error('Select a marked region first');
@@ -80322,7 +80326,7 @@ globalThis.__XenWaveDSPW01;
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=12,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -80593,7 +80597,7 @@ function pump(){
  for(const notify of best.owners)try{notify()}catch{}
  if(queue.size)schedule();
 }
-function schedule(){if(pumping)return;pumping=true;root.setTimeout(pump,0)}
+function schedule(){if(pumping)return;pumping=true;if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0)}
 /* ---------- painting ---------- */
 const _hist=new Uint32Array(256);
 // auto-level: the brightest 0.4 % of the view sit at the top of the profile (quiet takes stay readable), at most 0 dBFS
@@ -80618,11 +80622,13 @@ function lutFor(e,profile,gainDb){
  return buildLut(profile,gainDb,topDb(e)-RANGE_DB);
 }
 function render(e,profile,gainDb){
- const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version;
+ const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version+(e.complete?'|1':'|0');
  if(e.renderKey===key&&e.img)return e.img;
- const floor=topDb(e)-RANGE_DB,lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
+ const rawFloor=topDb(e)-RANGE_DB;
+ const floor=(!e.complete&&e.lut&&Number.isFinite(e.lutFloor)&&Math.abs(rawFloor-e.lutFloor)<2)?e.lutFloor:rawFloor;
+ const lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
  const lutChanged=e.lutKey!==lutKey||!e.lut;
- if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey}
+ if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey;e.lutFloor=floor}
  const lut=e.lut,bg=lut[0],lv=e.levels,w=e.width,h=e.height;
  if(!e.img){e.img=document.createElement('canvas');e.img.width=w;e.img.height=h;e.imgCtx=null;e.imgData=null;e.imgPx=null}
  const ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
@@ -82855,7 +82861,7 @@ class SpectralPaint{
   if(s.wetKey[this.fxType]!==this.fxKey(this.fxType))void this.computeWet(s,this.fxType);
  }
  /** a parameter of an effect changed: its processed version is computed again (debounced) and the painted cells follow */
- fxChanged(type){const s=this.session;if(!s)return;const hasPainted=Object.keys(s.fields).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
+ fxChanged(type){const s=this.session;if(!s)return;const hasPainted=Object.keys(s.fields).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
  fxKey(type){if(this.isChainFx(type))return type+'|'+this.chainSignature(type);return type+'|'+JSON.stringify(this.fxValues(type))}
  /** the processed versions of the session window for every painted effect; null when all are ready, else a promise (true = ready) */
  wetsReady(){
@@ -82866,7 +82872,7 @@ class SpectralPaint{
  }
  computeWet(s,type){
   const key=this.fxKey(type);if(s.wetJobs[type]?.key===key)return s.wetJobs[type].p;
-  const d=root.__XenWaveDSPW01,len=s.excerpt.channels[0].length;if(!d?.render)return Promise.resolve(false);
+  const d=root.__XenWaveDSPW01,len=s.excerpt.channels[0].length,origId=s.id;if(!d?.render)return Promise.resolve(false);
   let nodes,label;
   if(this.isChainFx(type)){
    nodes=this.chainDspNodes(type,s.excerpt.start,len);
@@ -82882,7 +82888,7 @@ class SpectralPaint{
   }
   this.ed.setStatus('FX brush: processing the window with '+label+'…');
   const p=d.render({jobId:'spfx-'+(++this.job),documentId:s.doc.id,revision:s.doc.revision,sampleRate:s.sr,channels:s.excerpt.channels,range:{start:0,end:len},nodes,tailMode:'truncate'}).then(res=>{
-   if(this.session!==s)return false;
+   if(this.session!==s||s.id!==origId||s.wetJobs[type]?.key!==key)return false;
    const chans=res.channels.slice(0,s.C).map(c=>c.length===len?Float32Array.from(c):Float32Array.from(c.subarray(0,len)));
    const ex={start:s.excerpt.start,channels:chans};
    if(this.worker)this.worker.postMessage({kind:'wet',id:s.id,slot:type,excerpt:ex,sampleRate:s.sr,a:s.a,b:s.b});
@@ -82941,7 +82947,9 @@ class SpectralPaint{
   btn.textContent=playing?'■ Stop':'▶ Preview';
   btn.setAttribute('aria-pressed',String(playing));
  }
- stopGridPreview(){
+ stopGridPreview(abortJob=true){
+  this.gridPreviewToken=(this.gridPreviewToken||0)+1;
+  if(abortJob&&this.gridJob){try{this.gridJob.abort()}catch{}}
   if(this.gridPreviewNode){try{this.gridPreviewNode.stop()}catch{}try{this.gridPreviewNode.disconnect()}catch{}this.gridPreviewNode=null}
   this.syncGridPreviewUI();
  }
@@ -83010,16 +83018,16 @@ class SpectralPaint{
   if(this.gridPreviewNode){this.stopGridPreview();return}
   if(!ed.doc?.frames)return;
   if(this.gridJob){this.gridJob.abort();return}
-  const doc=ed.doc,abort=new AbortController();this.gridJob=abort;this.gridDoc=doc;
+  const doc=ed.doc,abort=new AbortController(),gTok=(this.gridPreviewToken=(this.gridPreviewToken||0)+1);this.gridJob=abort;this.gridDoc=doc;
   const pBtn=ed.gridPreviewButton;if(pBtn){pBtn.textContent='Cancel';pBtn.setAttribute('aria-pressed','true')}
   try{
    const pack=await this.computeLiveGrid(out,strength,opts,abort,true);
-   if(!pack)return;
-   ed.stopAudio?.();ed.options.stopSourcePreview?.();this.stopDonorPreview();
+   if(!pack||abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null)return;
+   ed.stopAudio?.({keepGridPreview:true,keepContext:true});ed.options.stopSourcePreview?.();this.stopDonorPreview();
    const chs=pack.result.channels,len=chs[0].length;
    const node=await this.playPreviewBuffer(chs,pack.sr,n=>{if(this.gridPreviewNode===n){this.gridPreviewNode=null;this.syncGridPreviewUI()}});
    if(!node){show('Audio playback is unavailable in this browser.');return}
-   if(abort.signal.aborted){try{node.stop();node.disconnect()}catch{}return}
+   if(abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null){try{node.stop();node.disconnect()}catch{}return}
    this.gridPreviewNode=node;this.syncGridPreviewUI();
    const st=pack.result.stats,addTxt=st.addedVoices?`, +${st.addedVoices} tetrad voice${st.addedVoices>1?'s':''}`:'';
    show(`${pack.note?pack.note+'\n':''}${pack.head}\nPreviewing ${(len/pack.sr).toFixed(2)} s (${st.moved}/${st.notes} notes moved, mean ${st.meanAbs.toFixed(0)} ct${addTxt}) — click Apply Live Room Grid to commit instantly.`);
@@ -83241,7 +83249,7 @@ class SpectralPaint{
   }
   if(!audio||this.donorPreviewToken!==token)return false;
   try{
-   this.ed.stopAudio?.();this.ed.options.stopSourcePreview?.();this.stopGridPreview();
+   this.ed.stopAudio?.({keepDonorPreview:true,keepContext:true});this.ed.options.stopSourcePreview?.();this.stopGridPreview();
    const len=audio.channels[0].length,sr=audio.sr||44100;
    const node=await this.playPreviewBuffer(audio.channels,sr,n=>{if(this.donorPreviewNode===n){this.donorPreviewNode=null;this.donorPreviewKey=null;this.syncDonorPreviewUI()}});
    if(!node){this.notice('Audio playback is unavailable in this browser.',2500);return false}
@@ -83396,6 +83404,7 @@ class SpectralPaint{
  }
  slotId(text){return String(text).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,48)}
  async selectDonor(value){
+  const tok=(this._donorSelectTok=(this._donorSelectTok||0)+1);
   if(!value){this.donorSlot=null;this.syncDonor();return}
   if(this.donors.has(value)){this.donorSlot=value;this.stampPhase='stamping';this.syncDonor();this.ed.setStatus('Donor “'+this.donors.get(value).name+'” · paint where its timbre should go.');return}
   if(!value.startsWith('lib:'))return;
@@ -83406,8 +83415,9 @@ class SpectralPaint{
    const sliced=this.sliceDonorAudio(a,reg?.startSec,reg?.durationSec);
    if(!sliced)throw Error('this donor has no readable audio');
    this.donors.set(slot,{slot,name:e.name||id,kind:'library',libId:id,channels:sliced.channels,sr:sliced.sr,band:null,timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+   if(this._donorSelectTok!==tok)return;
    this.donorSlot=slot;this.stampPhase='stamping';this.syncDonor();this.notice(`Donor “${e.name||id}” (${sliced.dur.toFixed(1)} s) · Elastic Fusion ready.`,3000);
-  }catch(err){this.notice('Donor could not be loaded: '+(err?.message||err),4000);this.syncDonor()}
+  }catch(err){if(this._donorSelectTok===tok){this.notice('Donor could not be loaded: '+(err?.message||err),4000);this.syncDonor()}}
  }
  /** Capture (R) with the Donor tool: another place of THIS song (as heard now) becomes a donor — its time span, and its band as the donor's band */
  captureDonor(c){
@@ -83496,7 +83506,7 @@ class SpectralPaint{
   s.voices=[...byId.values()].filter(v=>v.f0.length>=3);return s.voices;
  }
  /** the song's skeleton for aiming: its notes as pink lines (the voice the stroke follows brighter) */
- drawVoices(ctx,W,H,k){
+ drawVoices(ctx,W,H,k,cachedRect=null){
   const s=this.session;if(!s)return;
   if(!(s.skel&&s.skelId===s.id)){this.requestSkeleton(s);return}
   const core=P(),doc=this.ed.doc,v=doc.viewport,span=Math.max(1,v.end-v.start),f=this.fv(),stereo=doc.channels.length===2,laneH=stereo?H/2:H,vs=this.voices();
@@ -83505,12 +83515,13 @@ class SpectralPaint{
   for(const vo of vs){const mEnd=vo.m1!=null?vo.m1:vo.m0+vo.f0.length;if(X(mEnd)<0||X(vo.m0)>W)continue;const on=vo===cur;
    for(let ln=0;ln<(stereo?2:1);ln++){ctx.beginPath();vo.f0.forEach((hz,i)=>{const col=vo.ms?vo.ms[i]:vo.m0+i,x=X(col),y=Y(hz,ln);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.setLineDash([6*k,3*k]);ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=2*k;ctx.strokeStyle=on?'rgba(249,168,212,1)':'rgba(249,168,212,.85)';ctx.lineWidth=(on?2.4:1.7)*k;ctx.stroke();ctx.setLineDash([])}}
   if(this.hover){/* which of the song's notes the brush reaches here: its partials inside the brush follow those notes */
-   const g=this.geometry(this.hover.x,this.hover.y),b=this.brushAt(g),R=core.ROWS,du=b.rr/(R-1)*Math.max(.1,this.roundness),ns=this.notesInBrush(Math.round(b.col),g.u-du,g.u+du);
+   const g=this.geometry(this.hover.x,this.hover.y,null,cachedRect),b=this.brushAt(g),R=core.ROWS,du=b.rr/(R-1)*Math.max(.1,this.roundness),ns=this.notesInBrush(Math.round(b.col),g.u-du,g.u+du);
    const fmt=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':hz.toFixed(0)+' Hz';
    const dk=this.donors.get(this.donorSlot),dTag=dk?`${this.donorMode} · ${dk.name.slice(0,22)} · `:'';
    const noteTxt=dk?.follow===false?'keep donor root':(ns.length?'follows '+ns.map(fmt).join(' + '):'no note here — body only');
+   const ky=H/Math.max(1,g.rect.height);
    ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fbcfe8';ctx.textBaseline='top';
-   ctx.fillText(dTag+noteTxt,(this.hover.x-g.rect.left)*k+8*k,(this.hover.y-g.rect.top)*k+6*k)}
+   ctx.fillText(dTag+noteTxt,(this.hover.x-g.rect.left)*k+8*k,(this.hover.y-g.rect.top)*ky+6*k)}
   ctx.restore();
  }
  /** the song's notes inside the brush at a column: those with a partial (n ≤ 16) within the brush's frequency span */
@@ -83539,7 +83550,7 @@ class SpectralPaint{
    for(const ch of st.chans){const a=F[na][ch],b=F[nb][ch],ba=base[na]?.[ch],bb=base[nb]?.[ch];for(let r=0;r<R;r++){const add=a[o+r]-(ba?ba[r]:0);if(add<=0)continue;a[o+r]=(ba?ba[r]:0)+add*(1-t);b[o+r]=Math.min(1,(bb?bb[r]:0)+add*t)}}}
   s.version++;
  }
- donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!Object.keys(s.fields).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
+ donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!Object.keys(s.fields).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
  /** main pitch: among the strong partial tracks (≥ 30 % of the strongest), the lowest */
  /** main pitch: the f0 whose multiples explain most of the partial weight (candidates: strong partials ÷ 1…8) minus a penalty for every
      harmonic it predicts (up to the highest strong partial) that has no partial at all — so neither a sub-octave (predicts gaps) nor an
@@ -83818,7 +83829,7 @@ class SpectralPaint{
    const activeN=this.activeStrokeCount();
    if(!this.dirty&&this.bypassPreview)this.bypassPreview=false;
    if(this.abBtn){this.abBtn.disabled=!this.dirty;this.abBtn.setAttribute('aria-pressed',String(!!this.bypassPreview));this.abBtn.textContent=this.bypassPreview?'Orig':'A/B'}
-   this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty;
+   this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty||!!this.applying;
    this.applyBtn.textContent=activeN?`Apply Spectral (${activeN})`:'Apply Spectral';
    const hidePaintAct=t==='livegrid'&&!this.session;
    if(this.paintActions)this.paintActions.hidden=hidePaintAct;
@@ -83903,15 +83914,17 @@ class SpectralPaint{
  /** a loop of ±(brush width, at least 120 ms) around the pointer, through two band-passes at the pointer's frequency whose width is the
      brush height; moving in frequency glides the filter, moving in time re-cuts the loop (crossfaded) */
  loupeMove(x,y){
-  const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay)return;
+  const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay||ed.activeWorkspace==='scratch')return;
   const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),oct=Math.max(1/12,this.size*g.uPerPx*L/Math.LN2),bw=hz*(Math.pow(2,oct/2)-Math.pow(2,-oct/2)),Q=clamp(hz/bw,.4,30);
   const half=Math.max(Math.round(sr*.12),Math.round(this.size*g.framesPerPx)),t=Math.round(g.frame);
-  const ctx=ed.audioContext||=new AC();ctx.resume?.();
-  const lp=this.loupe,key=doc.revision+'|'+(this.dirty?this.session.renderedVersion:-1);
-  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
-  ed.stopAudio?.();
+  const ctx=ed.audioContext||=new AC();
+  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
+  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){ctx.resume?.();for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
+  ed.options.stopSourcePreview?.();
+  ed.stopAudio?.({keepContext:true,keepLoupe:true});
+  ctx.resume?.();
   const src=this.previewChannels()||doc.channels,a=clamp(t-half,0,doc.frames-1),b=clamp(t+half,a+1,doc.frames),n=b-a,fade=Math.min(Math.round(sr*.008),n>>2);
   const buf=ctx.createBuffer(Math.min(2,src.length),n,sr);
   for(let c=0;c<buf.numberOfChannels;c++){const d=src[c].slice(a,b);for(let i=0;i<fade;i++){const k=i/fade;d[i]*=k;d[n-1-i]*=k}buf.copyToChannel(d,c)}
@@ -83924,7 +83937,12 @@ class SpectralPaint{
  }
  loupeStop(fade=.04){
   const lp=this.loupe;if(!lp)return;this.loupe=null;
-  try{const ctx=lp.gain.context,now=ctx.currentTime;lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);lp.node.stop(now+fade+.01)}catch{}
+  try{
+   const ctx=lp.gain.context,now=ctx.currentTime;
+   lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);
+   lp.node.stop(now+fade+.01);
+   root.setTimeout(()=>{try{lp.node.disconnect()}catch{}for(const f of lp.filters||[])try{f.disconnect()}catch{}try{lp.gain.disconnect()}catch{}},Math.round((fade+.05)*1000));
+  }catch{}
   this.requestDraw();
  }
  /* ---------- session ---------- */
@@ -83991,6 +84009,8 @@ class SpectralPaint{
   const shift=e=>{e.cols=e.cols.map(c=>c+off);e.c0+=off;e.c1+=off;for(const k of ['before','after'])e[k]=new Map([...e[k]].map(([c,v])=>[c+off,v]))};
   this.undoStack.forEach(shift);this.redoStack.forEach(shift);
   if(this.pending){this.pending.resolve(false);this.pending=null}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
+  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   this.cancelQueuedRenders();
   const e0=Math.max(0,a2-core.N),e1=Math.min(doc.frames,b2+core.N);
   Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
@@ -84006,12 +84026,16 @@ class SpectralPaint{
   this.requestDraw();
  }
  discard(message){
+  if(this.tick){root.clearInterval(this.tick);this.tick=0}
+  if(this.stroke){this.stroke=null;this.finishStroke=null}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
+  this.loupeStop(.01);
   this.bypassPreview=false;
-  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
   this.clearOverlay();
   if(message)this.ed.setStatus(message);
   this.ed.options.onViewChange?.();this.sync();
@@ -84047,12 +84071,12 @@ class SpectralPaint{
    return true;
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
- dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;this.cancelQueuedRenders()}
+ dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
  initRunner(s){
   if(this.workerOK())this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
   else s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
  }
- stackSig(){return this.engine+'|'+this.undoStack.map(e=>e.id||0).join(',')}
+ stackSig(){const pr=this.session?.paramRev||0;return this.engine+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
  /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
  restoreCachedRender(){
   const s=this.session;if(!s||!s.renderCache||!this.dirty)return false;
@@ -84061,9 +84085,9 @@ class SpectralPaint{
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   s.preview=hit.preview;
-  if(!s.work)s.work=s.doc.channels.map(ch=>ch.slice());
-  for(let c=0;c<s.C;c++)s.work[c].set(hit.preview[c],s.a);
-  s.asset=s.C>1?{channelCount:2,leftSamples:s.work[0],rightSamples:s.work[1],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:s.work[0],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
+  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(hit.preview[c],s.a);return o});
+  s.work=work;
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
   s.rendered=true;s.renderedVersion=s.version;this.warp=null;s.liveDirty=null;
   this.ed.options.onViewChange?.();
   return true;
@@ -84090,6 +84114,8 @@ class SpectralPaint{
    this.renderQueued=true;this.sync();
    return new Promise(resolve=>{this._queuedResolvers.push(resolve)});
   }
+  const waiting=this._queuedResolvers.length?this._queuedResolvers.splice(0):null;
+  this.renderQueued=false;
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
   const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine;
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
@@ -84097,7 +84123,7 @@ class SpectralPaint{
   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   let resFn=null;
-  const p=new Promise(resolve=>{resFn=resolve});
+  const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
@@ -84131,9 +84157,10 @@ class SpectralPaint{
   }
   const stateKey=`sp:${this._instId}:${s.id}:${p.sig||p.version}`;
   s.preview=d.channels;
-  if(!s.work)s.work=s.doc.channels.map(ch=>ch.slice());
-  for(let c=0;c<s.C;c++)s.work[c].set(d.channels[c],s.a);
-  s.asset=s.C>1?{channelCount:2,leftSamples:s.work[0],rightSamples:s.work[1],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:s.work[0],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:stateKey};
+  /* Fresh per-state work buffers so earlier cached spectrograms still in SPEC() pump queue never read overwritten PCM */
+  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(d.channels[c],s.a);return o});
+  s.work=work;
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
   if(s.baseAsset&&!SPEC()?.hasState?.(s.asset))SPEC()?.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
   if(s.renderCache&&p.sig){
    s.renderCache.delete(p.sig);
@@ -84146,8 +84173,8 @@ class SpectralPaint{
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** the shown waveform/spectrum: the preview while a session with edits is open */
- displayAsset(asset){const s=this.session;if(!s?.asset||!this.dirty||this.bypassPreview)return asset;const ed=this.ed;return asset&&(asset===ed.committedAsset||asset===ed.source?.sourceAsset||asset===s.baseAsset)?s.asset:asset}
- previewChannels(){return this.hasPreview()?this.session.work:null}
+ displayAsset(asset){const s=this.session;if(!s?.asset||!this.dirty||this.bypassPreview||this.ed.activeWorkspace==='scratch')return asset;const ed=this.ed;return asset&&(asset===ed.committedAsset||asset===ed.source?.sourceAsset||asset===s.baseAsset)?s.asset:asset}
+ previewChannels(){return this.ed.activeWorkspace!=='scratch'&&this.hasPreview()?this.session.work:null}
  /* ---------- geometry ---------- */
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
  geometry(clientX,clientY,lockLane=null,cachedRect=null){
@@ -84271,7 +84298,7 @@ class SpectralPaint{
    if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,hc0);s.liveDirty.c1=Math.max(s.liveDirty.c1,hc1)}
    else s.liveDirty={c0:hc0,c1:hc1};
    s.version++;
-   if(this.stroke&&this.stroke.id>=0){
+   if(this.stroke){
     const vd=s.visDirty;
     if(vd){vd.c0=Math.min(vd.c0,hc0);vd.c1=Math.max(vd.c1,hc1);vd.r0=Math.min(vd.r0,hr0);vd.r1=Math.max(vd.r1,hr1)}
     else s.visDirty={c0:hc0,c1:hc1,r0:hr0,r1:hr1};
@@ -84481,7 +84508,7 @@ class SpectralPaint{
   const s=this.session,R=P().ROWS,F=s.fields;
   /* a field created after this entry was recorded is still at its default in these columns (the later strokes are undone first) */
   for(const c of entry.cols){const v=entry[which].get(c),o=c*R;for(const n of Object.keys(v))if(F[n])for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o)}
-  s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
+  this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
  }
  undo(){
   if(!this.undoStack.length||!this.session)return false;
@@ -84494,7 +84521,7 @@ class SpectralPaint{
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('All spectral strokes undone · the original audio shows again (Redo brings them back).');
   }else{
-   this.session.liveDirty=null;
+   this.warp=null;this.session.liveDirty=null;
    this.ed.setStatus(e.cleared?'Cleared spectral strokes restored.':'Spectral stroke undone.');
    if(!this.restoreCachedRender())this.scheduleRender();
   }
@@ -84510,7 +84537,7 @@ class SpectralPaint{
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('Spectral clear redone.');this.sync();return true;
   }
-  this.session.liveDirty=null;
+  this.warp=null;this.session.liveDirty=null;
   this.ed.setStatus('Spectral stroke redone.');
   if(!this.restoreCachedRender())this.scheduleRender();
   this.sync();return true;
@@ -84536,8 +84563,9 @@ class SpectralPaint{
   }
   if(!cols.length){this.discard('Spectral edits cleared · the original audio is untouched.');return}
   this.undoStack.push({id:++this._strokeIdSeq,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:true});
-  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
+  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
@@ -84548,14 +84576,20 @@ class SpectralPaint{
   this.sync();
  }
  async apply(){
+  if(this.applying)return false;
   const s=this.session,ed=this.ed;if(!s||!this.dirty)return true;
   this.bypassPreview=false;
   if(!sameAudioDoc(s.doc,ed.doc)){this.discard('The audio changed: the open spectral edits were discarded.');return false}
   s.doc=ed.doc;
+  let paramDirty=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
-  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0;paramDirty=true}
+  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0;paramDirty=true}
+  if(paramDirty){s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++}
+  this.applying=true;
+  if(this.applyBtn)this.applyBtn.disabled=true;
   try{
-   if(this.pending||s.renderedVersion!==s.version){if(this.applyBtn)this.applyBtn.disabled=true;ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
+   if(this.pending||s.renderedVersion!==s.version){ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
    const core=root.__XenWaveCoreW01,doc=ed.doc,F=s.fields,defs=P().FIELD_DEFAULTS;
@@ -84564,7 +84598,7 @@ class SpectralPaint{
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
-   this.applying=true;this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;
+   this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
    this.clearOverlay();
    await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]})`,{preserveChain:true,adoptAsset,dirtyRange});
    return true;
@@ -84626,8 +84660,8 @@ class SpectralPaint{
  /* ---------- vertical scrollbar of the frequency window (right edge of the Loop-Mask spectrum; top = high) ---------- */
  syncScroll(rect){
   const canvas=this.ed.options.detailCanvas,parent=canvas?.parentElement,f=this.fv(),zoomed=f.hi-f.lo<.999;
-  const visible=zoomed&&this.spectral()&&!!this.ed.overlay;
-  if(!visible){if(this.scroll)this.scroll.style.display='none';return}
+  const visible=zoomed&&this.spectral()&&!!this.ed.overlay&&this.ed.activeWorkspace!=='scratch';
+  if(!visible){if(this.scroll&&this.scroll.style.display!=='none')this.scroll.style.display='none';this._scrollKey='';return}
   if(!parent)return;
   let bar=this.scroll;
   if(!bar||!bar.isConnected){
@@ -84635,8 +84669,13 @@ class SpectralPaint{
    this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList.add('xwe-playhead-owner');parent.append(bar);
    bar.addEventListener('pointerdown',e=>this.scrollDown(e));
    bar.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
+   this._scrollKey='';
   }
-  const c=rect||canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+  const c=rect||canvas.getBoundingClientRect();
+  const sKey=`${Math.round(c.right)}|${Math.round(c.top)}|${Math.round(c.height)}|${parent.scrollLeft}|${parent.scrollTop}|${f.lo.toFixed(4)}|${f.hi.toFixed(4)}`;
+  if(this._scrollKey===sKey&&bar.style.display==='block')return;
+  this._scrollKey=sKey;
+  const p=parent.getBoundingClientRect();
   Object.assign(bar.style,{display:'block',left:(c.right-p.left+parent.scrollLeft-12)+'px',top:(c.top-p.top+parent.scrollTop)+'px',height:c.height+'px'});
   this.thumb.style.top=((1-f.hi)*100)+'%';this.thumb.style.height=Math.max(4,(f.hi-f.lo)*100)+'%';
   bar.setAttribute('aria-valuenow',String(Math.round((1-f.hi)*100)));
@@ -84678,12 +84717,16 @@ class SpectralPaint{
   const baseKey=e.version+'|'+wetSig+'|'+W+'x'+H+'|'+v.start+'-'+v.end+'|'+f.lo+'-'+f.hi+'|'+prof+'|'+gainDb.toFixed(2);
   const key=s.version+'|'+baseKey;
   if(this.warp?.key===key)return this.warp;
-  const lut=api.lutFor(e,prof,gainDb),R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
+  const lutKey=e.key+'|'+e.version+'|'+prof+'|'+gainDb.toFixed(2);
+  let lut;
+  if(this._warpLut?.key===lutKey)lut=this._warpLut.lut;
+  else{lut=api.lutFor(e,prof,gainDb);this._warpLut={key:lutKey,lut}}
+  const R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
   const x0=Math.max(0,Math.floor((s.a-v.start)/span*W)),x1=Math.min(W,Math.ceil((s.b-v.start)/span*W));if(x1<=x0)return null;
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
   if(freshBuf){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
-  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,bg=lut[0];
+  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
   const canIncr=!freshBuf&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
@@ -84693,43 +84736,60 @@ class SpectralPaint{
    ux1=Math.min(x1,Math.ceil((fHi-v.start)/span*W)+2);
   }
   s.liveDirty=null;
+  /* Precompute per-y row mapping & painted-energy density once per (laneH, f.lo, f.hi, sr) — zero per-pixel closures or log/pow recomputes */
+  const yKey=`${laneH}|${f.lo}|${f.hi}|${sr}`;
+  let yt=this._warpYT;
+  if(!yt||yt.key!==yKey){
+   const uY=new Float32Array(laneH),r0Y=new Int32Array(laneH),r1Y=new Int32Array(laneH),rfY=new Float32Array(laneH),omrfY=new Float32Array(laneH),densY=new Float32Array(laneH);
+   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N;
+   for(let y=0;y<laneH;y++){
+    const u=f.lo+fw*(1-(y+.5)/laneH),rowF=clamp(u,0,1)*(R-1),r0=rowF|0,r1=Math.min(R-1,r0+1),rf=rowF-r0;
+    uY[y]=u;r0Y[y]=r0;r1Y[y]=r1;rfY[y]=rf;omrfY[y]=1-rf;
+    densY[y]=.125*Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
+   }
+   yt=this._warpYT={key:yKey,uY,r0Y,r1Y,rfY,omrfY,densY};
+  }
+  const {uY,r0Y,r1Y,rfY,omrfY,densY}=yt;
   /* Hoist per-lane FX & Donor field references ONCE before the pixel loop (zero per-column Object.keys/filter/map allocations). */
   const dnNames=fieldNames.filter(n=>n.startsWith('dn:'));
   const laneFx=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return fxEntries.map(fx=>({A:F[fx.name][ch],lv:fx.we?.levels||null}))});
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
-  /* painted energy in display levels (2 per dB, 255 = 0 dB): a sine of 0.125·add, a row spanning several bins spreads it (√ rows per bin) */
-  const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N,densAt=u=>Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
+  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0;
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
-   const a=c0*R,b=c1*R,omcf=1-cf;
+   const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
    for(let ln=0;ln<lanes;ln++){
-    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=F.add?.[ch],DG=F.dodge?.[ch],GT=F.gate?.[ch],FXS=laneFx[ln],DNS=laneDn[ln];
+    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
+    const lnBase=ln*laneH;
     for(let y=0;y<laneH;y++){
-     const u=f.lo+fw*(1-(y+.5)/laneH),rowF=clamp(u,0,1)*(R-1),r0=rowF|0,r1=Math.min(R-1,r0+1),rf=rowF-r0,omrf=1-rf;
-     const bil=A=>(A[a+r0]*omrf+A[a+r1]*rf)*omcf+(A[b+r0]*omrf+A[b+r1]*rf)*cf;
-     const gain=1+(bil(G)-1)*tau,us=u-bil(DY)*tau,fs=fpos-bil(DX)*tau*HOP;
-     const xs=Math.floor((fs-v.start)/span*W),ys=Math.floor((1-(us-f.lo)/fw)*laneH);
+     const r0=r0Y[y],r1=r1Y[y],rf=rfY[y],omrf=omrfY[y],a0=a+r0,a1=a+r1,b0=b+r0,b1=b+r1;
+     const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
+     const dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
+     const dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
+     const gain=1+(gVal-1)*tau,us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
+     const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
      let level=0;
-     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(ln*laneH+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
+     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
      if(tau>0&&level){
-      if(DG){const d=bil(DG)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
-      if(GT){const g=bil(GT)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
+      if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
+      if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
      }
-     if(AD&&tau>0){const ad=bil(AD)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*.125*densAt(u))+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
+     if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*densY[y])+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
      let fxTint=0;
-     if(FXS.length&&tau>0){
-      const pxIdx=(ln*laneH+y)*W+x;
-      for(const fx of FXS){
-       const fv=Math.min(1,bil(fx.A)*tau);if(fv<=1e-3)continue;
+     if(hasFx&&tau>0){
+      const pxIdx=(lnBase+y)*W+x;
+      for(let fi=0;fi<FXS.length;fi++){
+       const fx=FXS[fi],FA=fx.A,fv=Math.min(1,((FA[a0]*omrf+FA[a1]*rf)*omcf+(FA[b0]*omrf+FA[b1]*rf)*cf)*tau);
+       if(fv<=1e-3)continue;
        if(fv>fxTint)fxTint=fv;
        if(fx.lv){const wl=fx.lv[pxIdx];level=clamp(Math.round(level+(wl-level)*fv),0,255)}
       }
      }
      let col=level?lut[level]:bg;
-     if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(60-b)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
-     if(DNS.length&&tau>0){let dv=0;for(const A of DNS){const v=bil(A);if(v>dv)dv=v}dv=Math.min(1,dv*tau);
-      if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(208-b)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
-     px[(ln*laneH+y)*rw+(x-x0)]=col;
+     if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(60-b_)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
+     if(hasDn&&tau>0){let dv=0;for(let di=0;di<DNS.length;di++){const DA=DNS[di],v_=((DA[a0]*omrf+DA[a1]*rf)*omcf+(DA[b0]*omrf+DA[b1]*rf)*cf);if(v_>dv)dv=v_}dv=Math.min(1,dv*tau);
+      if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(208-b_)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
+     px[(lnBase+y)*rw+xOff]=col;
     }
    }
   }
@@ -84740,10 +84800,10 @@ class SpectralPaint{
   this.warp={key,baseKey,canvas:cv,x0,x1,H:rh};return this.warp;
  }
  draw(){
-  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
-  if(!show){if(this.overlay)this.overlay.style.display='none';this.syncScroll(null);return}
-  const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;el.style.display='block';
-  const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),view=doc.viewport,span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
+  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&ed.activeWorkspace!=='scratch'&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
+  if(!show){if(this.overlay&&this.overlay.style.display!=='none')this.overlay.style.display='none';this.syncScroll(null);return}
+  const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;if(el.style.display!=='block')el.style.display='block';
+  const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),ky=H/Math.max(1,rect.height),view=doc.viewport,span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
   ctx.clearRect(0,0,W,H);
   const s=this.session,stereo=doc.channels.length===2,laneH=stereo?H/2:H;
   if(s){
@@ -84751,7 +84811,7 @@ class SpectralPaint{
    const core=P(),x0=X(s.a),x1=X(s.b),live=this.liveNeeded();
    let liveRect=null;
    if(live){const w=this.liveImage(W,H);if(w){ctx.drawImage(w.canvas,w.x0,0,w.x1-w.x0,Math.min(H,w.H));liveRect=w}}
-   if(!live){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
+   if(!live&&!this.bypassPreview){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
     this.flushVis();
     ctx.save();ctx.globalAlpha=.16;ctx.imageSmoothingEnabled=true;const f=this.fv();
     const cx0=X(s.lay.first+core.N/2-core.HOP/2),cw=X(s.lay.first+core.N/2-core.HOP/2+s.lay.frames*core.HOP)-cx0,R=core.ROWS;
@@ -84760,9 +84820,9 @@ class SpectralPaint{
    }
    /* Never draw a competing dashed "second mask" over the spectrum (the purple selection mask is the sole mask).
       Only on long files (> 20 s) with active open strokes inside a partial compute window, show a subtle 2 px bottom rail. */
-   if(this.dirty&&(s.a>0||s.b<doc.frames)){
+   if(this.dirty&&!this.bypassPreview&&(s.a>0||s.b<doc.frames)){
     const rx0=clamp(x0,0,W),rx1=clamp(x1,0,W);
-    if(rx1>rx0){ctx.save();ctx.fillStyle='rgba(103,232,249,.65)';ctx.fillRect(rx0,H-2*k,rx1-rx0,2*k);ctx.restore()}
+    if(rx1>rx0){ctx.save();ctx.fillStyle='rgba(103,232,249,.65)';ctx.fillRect(rx0,H-2*ky,rx1-rx0,2*ky);ctx.restore()}
    }
    /* Keep the purple selection mask / yellow caret / split markers visibly drawn on top of opaque liveImage pixels! */
    if(liveRect&&typeof ed.drawEditOverlay==='function'){
@@ -84779,89 +84839,93 @@ class SpectralPaint{
   if(this.noticeUntil>performance.now()){
    ctx.save();ctx.font=`600 ${11*k}px system-ui`;const tw=ctx.measureText(this.noticeText).width,px=10*k,py=6*k,x=48*k,y=H-(11*k+py*2)-8*k;/* bottom left: the brush works mostly higher up */
    ctx.fillStyle='rgba(2,6,23,.88)';ctx.strokeStyle='rgba(103,232,249,.8)';ctx.lineWidth=1*k;ctx.beginPath();ctx.roundRect?.(x,y,tw+px*2,11*k+py*2,5*k);ctx.fill();ctx.stroke();
-   ctx.fillStyle='#e0f7ff';ctx.textBaseline='top';ctx.fillText(this.noticeText,x+px,y+py);ctx.restore();this.requestDraw();
+   ctx.fillStyle='#e0f7ff';ctx.textBaseline='top';ctx.fillText(this.noticeText,x+px,y+py);ctx.restore();
   }
-  if(this.pending||this.renderTimer){const t=(performance.now()%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*k,W*.3,2*k);this.requestDraw()}
+  if(this.pending||this.renderTimer){
+   const t=(performance.now()%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*ky,W*.3,2*ky);
+   if(!this._progDrawTimer)this._progDrawTimer=root.setTimeout(()=>{this._progDrawTimer=0;if(this.pending||this.renderTimer)this.requestDraw()},66);
+  }
   if(this.capture){/* capture rectangle */
    const c=this.capture,isCut=this.tool!=='donor'&&!!(c.alt||this.stampCut),soft=this.tool==='stamp'?clamp(this.stampSoft,0,1):0;
    ctx.save();ctx.strokeStyle=isCut?'rgba(244,63,94,.95)':'rgba(103,232,249,.95)';ctx.fillStyle=isCut?'rgba(244,63,94,.12)':'rgba(103,232,249,.1)';ctx.lineWidth=1.4*k;ctx.setLineDash([6*k,3*k]);
-   const rx=(Math.min(c.x0,c.x1)-rect.left)*k,ry=(Math.min(c.y0,c.y1)-rect.top)*k,rw=Math.abs(c.x1-c.x0)*k,rh=Math.abs(c.y1-c.y0)*k;ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);
-   if(soft>.01&&soft<.99&&rw>6*k&&rh>6*k){const ix=rw*soft/2,iy=rh*soft/2;ctx.setLineDash([2*k,3*k]);ctx.globalAlpha=.55;ctx.strokeRect(rx+ix,ry+iy,rw-2*ix,rh-2*iy);ctx.globalAlpha=1}
+   const rx=(Math.min(c.x0,c.x1)-rect.left)*k,ry=(Math.min(c.y0,c.y1)-rect.top)*ky,rw=Math.abs(c.x1-c.x0)*k,rh=Math.abs(c.y1-c.y0)*ky;ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);
+   if(soft>.01&&soft<.99&&rw>6*k&&rh>6*ky){const ix=rw*soft/2,iy=rh*soft/2;ctx.setLineDash([2*k,3*k]);ctx.globalAlpha=.55;ctx.strokeRect(rx+ix,ry+iy,rw-2*ix,rh-2*iy);ctx.globalAlpha=1}
    ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText((isCut?'capture + cut out':'capture')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),rx,ry-3*k);ctx.restore();
   }
   if(this.stroke?.tool==='gradient'){/* the gradient under construction: its corridor, brightening towards B */
-   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*k;
+   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
    if(st.shift){if(Math.abs(bx-ax)>=Math.abs(by-ay))by=ay;else bx=ax}
-   const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*k,gr=ctx.createLinearGradient(0,0,L,0);
+   const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*ky,gr=ctx.createLinearGradient(0,0,L,0);
     for(let i=0;i<=10;i++){const t=i/10;gr.addColorStop(t,`rgba(250,204,21,${(.32*this.tipKern(1-(st.alt?1-t:t))).toFixed(3)})`)}
     ctx.fillStyle=gr;ctx.fillRect(0,-h,L,2*h);ctx.strokeStyle='rgba(250,204,21,.9)';ctx.setLineDash([5*k,3*k]);ctx.lineWidth=1.2*k;ctx.strokeRect(0,-h,L,2*h);ctx.setLineDash([]);
     ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText((st.alt?'falls':'rises')+' · '+(this.gradSelect?.selectedOptions?.[0]?.textContent||this.gradTool),0,-h-3*k);ctx.restore()}
   }
   if(this.stroke?.tool==='line'){/* the line under construction */
-   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*k;
+   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
    ctx.save();ctx.strokeStyle=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';ctx.lineWidth=2*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
    ctx.fillStyle=ctx.strokeStyle;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
   }
   if(this.tool==='partial'&&this.painting())this.drawTracks(ctx,W,H,k);
-  if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k);
+  if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k,rect);
   if(RHYTHM_TOOLS.has(this.tool)&&this.painting()&&this.rhythm.mode!=='off')this.drawRhythm(ctx,W,H,k);
   if(this.loupe&&this.hover){/* the region the loupe plays */
-   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*k;
-   const bwOct=Math.log2((lp.hz*(1+1/(2*lp.Q)))/(lp.hz*(1-1/(2*lp.Q)))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
+   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y,null,rect),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*ky;
+   const bwOct=Math.log2((1+1/(2*lp.Q))/Math.max(.05,1-1/(2*lp.Q))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
    const x0=X(lp.a),x1=X(lp.b),y0=uh(u0+du),y1=uh(u0-du);ctx.save();ctx.fillStyle='rgba(250,204,21,.10)';ctx.strokeStyle='rgba(250,204,21,.85)';ctx.lineWidth=1.2*k;ctx.setLineDash([3*k,3*k]);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeRect(x0,y0,x1-x0,y1-y0);
    ctx.setLineDash([]);ctx.font=`600 ${9*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText('listening',x0+2*k,y0-2*k);ctx.restore();
   }
-  if(this.hover&&this.painting())this.drawCursor(ctx,rect,k,W,H);
+  if(this.hover&&this.painting())this.drawCursor(ctx,rect,k,ky,W,H);
  }
- drawCursor(ctx,rect,k,W,H){
-  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*k,r=this.size*k,tool=this.tool,core=P();
-  const g=this.geometry(this.hover.x,this.hover.y),R=core.ROWS;
+ drawCursor(ctx,rect,k,ky,W,H){
+  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
+  const g=this.geometry(this.hover.x,this.hover.y,null,rect),R=core.ROWS;
   if(hx<-r||hx>W+r||hy<0||hy>H)return;
   ctx.save();ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.3*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;
-  const laneTop=(g.lane*g.laneH)*k,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*g.laneH*k;
+  const laneTop=(g.lane*g.laneH)*ky,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*g.laneH*ky;
   if(tool==='stamp'){
    if(this.stampPhase==='selecting'||!this.stamp){/* capture cross-hair */
-    ctx.setLineDash([4*k,3*k]);ctx.strokeStyle=this.stampCut?'rgba(244,63,94,.95)':'rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*k);ctx.lineTo(hx,hy+12*k);ctx.stroke();
+    ctx.setLineDash([4*k,3*k]);ctx.strokeStyle=this.stampCut?'rgba(244,63,94,.95)':'rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle=this.stampCut?'#fecdd3':'#e0f7ff';ctx.textBaseline='bottom';ctx.fillText(this.stampCut?'drag to capture + cut out':'drag to capture (Cut / Alt: + cut out)',hx+8*k,hy-6*k);ctx.restore();return;
    }
    /* the stamp's ghost: exactly the transform the sound gets (stamp pixels → frames × stamp rows → screen) */
    const pl=this.stampPlace(g,this.hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1);
-   const kx=core.HOP/g.framesPerPx*k,ky=pl.uRow/g.uPerPx*k,cy=yOfU(pl.u);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
+   const kx=core.HOP/g.framesPerPx*k,ksy=pl.uRow/g.uPerPx*ky,cy=yOfU(pl.u);
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
    if(img)ctx.drawImage(img,-st.width/2,-st.height/2);
    ctx.restore();
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-st.width/2,-st.height/2,st.width,st.height);ctx.restore();
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-st.width/2,-st.height/2,st.width,st.height);ctx.restore();
    ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.95)':'rgba(255,255,255,.85)';ctx.setLineDash([5*k,3*k]);ctx.stroke();
-   if(soft>.01&&soft<.99){const iw=st.width*(1-soft),ih=st.height*(1-soft);ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-iw/2,-ih/2,iw,ih);ctx.restore();ctx.globalAlpha=.45;ctx.setLineDash([2*k,3*k]);ctx.stroke();ctx.globalAlpha=1}
+   if(soft>.01&&soft<.99){const iw=st.width*(1-soft),ih=st.height*(1-soft);ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-iw/2,-ih/2,iw,ih);ctx.restore();ctx.globalAlpha=.45;ctx.setLineDash([2*k,3*k]);ctx.stroke();ctx.globalAlpha=1}
    ctx.setLineDash([]);
    ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((this.hover.alt?'carve · ':'')+st.name+(this.hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),hx+8*k,cy-6*k);
    ctx.restore();return;
   }
   if(tool==='clone'){const sr=doc.sampleRate,v=doc.viewport,span=Math.max(1,v.end-v.start),f=this.fv();let off=this.stroke?.off||this.cloneOff;
    if(!off&&this.cloneSrc&&this.cloneMode==='clone')off={frame:g.frame-this.cloneSrc.frame,u:g.u-this.cloneSrc.u};if(this.cloneMode==='heal')off={frame:this.size*2*g.framesPerPx*(this.hover.alt?-1:1),u:0};
-   ctx.beginPath();ctx.arc(hx,hy,r,0,TAU);ctx.stroke();
-   if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*g.laneH*k;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*k);ctx.lineTo(sx,sy+6*k);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*g.laneH*ky;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.ellipse(sx,sy,r,ry,0,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*ky);ctx.lineTo(sx,sy+6*ky);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
    else{ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fbcfe8';ctx.textBaseline='bottom';ctx.fillText('Alt-click: set the source',hx+8*k,hy-6*k)}
    ctx.restore();return}
   if(tool==='partial'){const tt=this.session?.tracks?this.trackAt(g):null;ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText(tt?`${tt.med.toFixed(1)} Hz · ${(1200*Math.log2(tt.med/440)%100+150)%100-50>0?'+':''}${Math.round((1200*Math.log2(tt.med/440)%100+150)%100-50)} ct`:'',hx+8*k,hy-4*k);ctx.beginPath();ctx.arc(hx,hy,4*k,0,TAU);ctx.stroke();ctx.restore();return}
   if(TIP_TOOLS.has(tool)){
    /* the tip as it acts: its shape (roundness, angle) and its profile as a fill — bright where it is strong */
-   ctx.save();ctx.translate(hx,hy);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
+   const yRatio=ky/Math.max(1e-6,k);
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
    const gr=ctx.createRadialGradient(0,0,0,0,0,r);for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
    ctx.shadowBlur=0;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.restore();
-   ctx.save();ctx.translate(hx,hy);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();ctx.stroke();
-   if(this.flow<1){ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.arc(hx,hy,r+4*k,0,TAU);ctx.stroke();ctx.setLineDash([])}/* airbrush */
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();ctx.stroke();
+   if(this.flow<1){ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*k,ry+4*ky,0,0,TAU);ctx.stroke();ctx.setLineDash([])}/* airbrush */
   }else if(tool==='timbre'){
    const src=this.timbreSource();
-   if(this.stampPhase==='selecting'||!src){ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*k);ctx.lineTo(hx,hy+12*k);ctx.stroke();
+   if(this.stampPhase==='selecting'||!src){ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText('drag to capture a timbre (Alt: + cut out)',hx+8*k,hy-6*k);ctx.restore();return}
    /* the source's partials relative to the pointer (the fundamental sits at the pointer) */
    const f=this.fv(),u0=this.hover.shift&&this.stroke?this.stroke.start.u:g.u;ctx.strokeStyle='rgba(249,168,212,.95)';
    for(const [off,v] of src.peaks){const u=u0+off*src.uRow;if(u<f.lo||u>f.hi)continue;const y=yOfU(u);ctx.globalAlpha=.3+.7*v;ctx.lineWidth=(1+1.5*v)*k;ctx.beginPath();ctx.moveTo(hx-r,y);ctx.lineTo(hx+r,y);ctx.stroke()}
-   ctx.globalAlpha=.9;ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-r,hy);ctx.lineTo(hx-r,hy-6*k);ctx.moveTo(hx+r,hy);ctx.lineTo(hx+r,hy-6*k);ctx.stroke();
+   ctx.globalAlpha=.9;ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-r,hy);ctx.lineTo(hx-r,hy-6*ky);ctx.moveTo(hx+r,hy);ctx.lineTo(hx+r,hy-6*ky);ctx.stroke();
   }else{
-   ctx.beginPath();ctx.arc(hx,hy,r,0,TAU);ctx.stroke();
-   if(this.hardness<.95&&!['harmonic','spray','formant'].includes(tool)){ctx.globalAlpha=.45;ctx.setLineDash([3*k,3*k]);ctx.beginPath();ctx.arc(hx,hy,r*Math.max(.05,this.hardness),0,TAU);ctx.stroke()}
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   if(this.hardness<.95&&!['harmonic','spray','formant'].includes(tool)){ctx.globalAlpha=.45;ctx.setLineDash([3*k,3*k]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);ctx.stroke()}
   }
   ctx.setLineDash([]);ctx.globalAlpha=.9;
   if(tool==='harmonic'){/* where the overtones land */
@@ -84874,26 +84938,27 @@ class SpectralPaint{
    ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';
   }
   if(tool==='morph'){
-   const a=r*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    ctx.beginPath();
    if(m==='push'){
-    if(ax!=='horiz'){arrow(hx,hy,hx,hy-a);arrow(hx,hy,hx,hy+a)}
+    if(ax!=='horiz'){arrow(hx,hy,hx,hy-ay);arrow(hx,hy,hx,hy+ay)}
     if(ax!=='vert'){arrow(hx,hy,hx+a,hy);arrow(hx,hy,hx-a,hy)}
    }else if(m==='expand'||m==='pinch'){
-    const s1=inward?a:a*.3,s2=inward?a*.3:a;
+    const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
     if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
-    else{arrow(hx,hy-s1,hx,hy-s2);arrow(hx,hy+s1,hx,hy+s2)}
+    else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
    }else if(m==='shear'){
-    if(ax==='horiz'){arrow(hx-a*.4,hy-a,hx+a*.4,hy+a)}
-    else{arrow(hx-a,hy+a*.4,hx+a,hy-a*.4)}
-   }else{ctx.arc(hx,hy,a*.45,0,Math.PI*1.6)}
+    if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
+    else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
+   }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
    ctx.stroke();
   }
   if(doc.channels.length===2&&this.ed.channel==='all'&&tool!=='partial'){
-   const mirY=((1-g.lane)*g.laneH+(hy/k-g.lane*g.laneH))*k;
+   const mirY=((1-g.lane)*g.laneH+(hy/ky-g.lane*g.laneH))*ky;
    ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*k,3*k]);ctx.translate(hx,mirY);
-   if(TIP_TOOLS.has(tool)){ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness))}
-   ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();ctx.restore();
+   if(TIP_TOOLS.has(tool)){ctx.scale(1,ky/Math.max(1e-6,k));ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU)}
+   else{ctx.beginPath();ctx.ellipse(0,0,r,ry,0,0,TAU)}
+   ctx.stroke();ctx.restore();
   }
   const hz=core.uToHz(g.u,doc.sampleRate);
   ctx.globalAlpha=1;ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';
@@ -84902,7 +84967,9 @@ class SpectralPaint{
  }
  unmount(){
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
-  this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview();this.closeDonorPopover();
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
+  if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
+  this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();
   if(this.overlay)this.overlay.style.display='none';
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;
@@ -85522,8 +85589,8 @@ class Editor{
   canvas.dataset.xweWorkspaceResize='true';
   this.detailResizeMove=e=>{
    const r=canvas.getBoundingClientRect();
-   const near=e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3;
-   canvas.dataset.xweWorkspaceEdge=String(near);
+   const near=String(e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
+   if(canvas.dataset.xweWorkspaceEdge!==near)canvas.dataset.xweWorkspaceEdge=near;
   };
   this.detailResizeDown=e=>{
    if(e.button!==0)return;
@@ -85546,6 +85613,7 @@ class Editor{
     const pixels=Math.max(124,Math.round(pending*canvas.width/Math.max(1,r.width)));
     if(canvas.height!==pixels)canvas.height=pixels;
     this.options.onViewChange?.();
+    this.paint?.requestDraw?.();
    };
    const move=ev=>{if(ev.pointerId===id)queueHeight(ev.clientY)};
    const up=ev=>{if(ev.pointerId!==id)return;finish(ev.clientY);clean()};
@@ -85560,19 +85628,19 @@ class Editor{
   const canvas=event.currentTarget,ch=this.waveformChannelHit(event);
   const old=this.hoverChannelLabel;
   if(ch){
-   canvas.dataset.xweHoverHit='channel';
+   if(canvas.dataset.xweHoverHit!=='channel')canvas.dataset.xweHoverHit='channel';
    if(!old||old.canvas!==canvas||old.channel!==ch){this.hoverChannelLabel={canvas,channel:ch};this.options.onViewChange?.()}
    return;
   }
   if(old?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
-  if(canvas!==this.options.detailCanvas||!this.overlay){delete canvas.dataset.xweHoverHit;return}
+  if(canvas!==this.options.detailCanvas||!this.overlay){if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;return}
   const region=this.selectionPointerRegion(event);
-  if(region==='move'||region==='resize-left'||region==='resize-right')canvas.dataset.xweHoverHit=region;
-  else delete canvas.dataset.xweHoverHit;
+  if(region==='move'||region==='resize-left'||region==='resize-right'){if(canvas.dataset.xweHoverHit!==region)canvas.dataset.xweHoverHit=region}
+  else if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
  }
  onWavePointerLeave(event){
   const canvas=event.currentTarget;
-  delete canvas.dataset.xweHoverHit;
+  if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
   if(this.hoverChannelLabel?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
  }
  bindMeterCanvas(canvas){
@@ -85620,8 +85688,8 @@ class Editor{
   const canvas=this.meterCanvas;
   if(!canvas)return;
   const region=this.meterPointerRegion(event);
-  if(region)canvas.dataset.xweHoverHit=region;
-  else delete canvas.dataset.xweHoverHit;
+  if(region){if(canvas.dataset.xweHoverHit!==region)canvas.dataset.xweHoverHit=region}
+  else if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
  }
  onMeterPointerLeave(){
   if(this.meterCanvas)delete this.meterCanvas.dataset.xweHoverHit;
@@ -85828,7 +85896,7 @@ class Editor{
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
- setAwake(on){this.listenKeys(on);if(on)return;this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeMixPane();this.stopBluePan();this.stopRangeStep();if(this.audioNode)this.stopAudio()}
+ setAwake(on){this.listenKeys(on);if(on)return;this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeMixPane();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  async commitPendingSpectral(operation='Action'){
@@ -85984,12 +86052,13 @@ class Editor{
    if(this.staleSourceAssets.size>16)this.staleSourceAssets.delete(this.staleSourceAssets.values().next().value);
   }
   this.committedAsset=result.source.sourceAsset;this.source=result.source;
+  this.paint?.docChanged();
   if(!this.triangleGainPending){this.triangleZeroSource=null;globalThis.__XenForgeRawGain?.resetEditorGain()}
   globalThis.__XenForgeRawGain?.rebindCommitted(result.source);
   this.options.onCommit(result);
   this.options.onViewChange?.();
   this.drawScratchpad();this.setStatus(message+' · revision '+next.revision+(next.history.lastWarning?' · '+next.history.lastWarning:''));
-  this.refresh();this.paint?.docChanged();
+  this.refresh();
  }
 
  async applyTriangleGain(next,prior){
@@ -86365,7 +86434,10 @@ class Editor{
   // Only a real range may update the pre-existing donor selection.
   this.pendingOutgoingRange={...update.fineLoopRange};
   this.options.onSelection?.(update);
-  this.drawParameters();
+  if(this.selectionGestureActive){
+   const node=this.currentNode();
+   if(node&&node.type!=='liveRoomEQ'&&this.curveHint)this.curveHint.textContent=`Target: ${fmt(node.targetRange.start/this.doc.sampleRate)}–${fmt(node.targetRange.end/this.doc.sampleRate)} s · ${node.channels==='all'?'L/R linked':node.channels} · Drag points; double-click to delete. Untouched automation uses the constant value.`;
+  }else this.drawParameters();
   this.options.onViewChange?.();
  }
 
@@ -87075,15 +87147,19 @@ class Editor{
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
-  const now=performance.now();
-  for(const entry of this.playheadElements||[]){
-   const {canvas,parent,el,time}=entry;
+  const now=performance.now(),entries=this.playheadElements||[];
+  /* Batch any expired geometry reads before style writes to prevent interleaved layout thrash */
+  for(const entry of entries){
+   const {canvas,parent}=entry;
    let g=entry.geo;
-   if(!g||!g.w||!g.h||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight){
+   if(!g||!g.w||!g.h||now-g.at>400){
     const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-    g=entry.geo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,dx:c.left-p.left,dy:c.top-p.top,w:c.width,h:c.height};
+    entry.geo={at:now,dx:c.left-p.left+parent.scrollLeft,dy:c.top-p.top+parent.scrollTop,w:c.width,h:c.height};
    }
-   if(!g.w||!g.h)continue;
+  }
+  for(const entry of entries){
+   const {canvas,el,time}=entry,g=entry.geo;
+   if(!g||!g.w||!g.h)continue;
    // Upper wave is the entire source; lower wave is the currently zoomed viewport.
    const overview=canvas===this.options.overviewCanvas;
    const scratch=canvas===this.scratchCanvas;
@@ -87096,9 +87172,8 @@ class Editor{
    const visible=ratio>=0&&ratio<=1;
    if(entry.lastVisible!==visible){entry.lastVisible=visible;el.dataset.active=String(visible);el.style.display=visible?'block':'none'}
    if(visible){
-    const px=g.dx+parent.scrollLeft+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy+parent.scrollTop;
-    el.style.left=px+'px';
-    if(entry.lastTop!==py){entry.lastTop=py;el.style.top=py+'px'}
+    const px=g.dx+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy;
+    el.style.transform=`translate3d(${px}px,${py}px,0)`;
     if(entry.lastH!==g.h){entry.lastH=g.h;el.style.height=g.h+'px'}
     if(time){const label=clockLabel(at/t.sampleRate);if(time.textContent!==label)time.textContent=label}
    }
@@ -87113,7 +87188,7 @@ class Editor{
   if(this.playButton){setIconButtonContent(this.playButton,'stop','Stop');this.playButton.setAttribute('aria-pressed','true')}
   this.updatePlayheads();
  }
- stopAudio(){this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode;this.audioNode=null;try{old.onended=null;old.stop()}catch{}try{old.disconnect()}catch{}}this.paint?.stopGridPreview?.();this.paint?.stopDonorPreview?.();this.clearPlayheads();this.audioContext?.suspend?.()}
+ stopAudio(opts={}){this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode;this.audioNode=null;try{old.onended=null;old.stop()}catch{}try{old.disconnect()}catch{}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext)this.audioContext?.suspend?.()}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -87137,7 +87212,7 @@ class Editor{
  playFromSec(sec){if(!this.doc||!this.overlay||!Number.isFinite(sec))return false;if(this.activeWorkspace==='scratch')this.changeWorkspace('project');const sr=this.doc.sampleRate||44100,total=this.doc.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));void this.preview('document',{from,to:total});return true}
  /* TAKT-SEEK: restart the running preview at another point (same mode, same end) */
  seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const from=clamp(Math.round(sec*t.sampleRate),0,Math.max(0,t.sourceFrames-1));void this.preview(t.mode,{from,to:t.endFrame});return true}
- async preview(mode,opts){try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio();this.paint?.loupeStop?.();const playTok=++this.playToken;let cs=(mode==='document'&&this.paint?.previewChannels())||this.doc.channels,sr=this.doc.sampleRate,range=this.range();if(range.start===range.end){range=range.start>=this.doc.frames?{start:0,end:this.doc.frames}:{start:range.start,end:this.doc.frames}}if(mode==='chain'){
+ async preview(mode,opts){try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});const playTok=++this.playToken;let cs=(mode==='document'&&this.activeWorkspace!=='scratch'&&this.paint?.previewChannels())||this.doc.channels,sr=this.doc.sampleRate,range=this.range();if(range.start===range.end){range=range.start>=this.doc.frames?{start:0,end:this.doc.frames}:{start:range.start,end:this.doc.frames}}if(mode==='chain'){
    const result=this.cachedRender()||await this.render();
    if(this.playToken!==playTok||!this.overlay)return;
    if(this.cachedRender()!==result)throw new DOMException('Selection changed while preparing preview.','AbortError');
@@ -87146,7 +87221,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode;this.audioNode=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}}const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
+   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode;this.audioNode=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}}const c0=cs[0],c1=cs[1]||null,bc=this._previewBufCache;let buffer;if(bc&&bc.ctx===this.audioContext&&bc.sr===sr&&bc.ch===cs.length&&bc.c0===c0&&bc.c1===c1&&bc.len===c0.length){buffer=bc.buffer}else{buffer=this.audioContext.createBuffer(cs.length,c0.length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));this._previewBufCache={ctx:this.audioContext,sr,ch:cs.length,c0,c1,len:c0.length,buffer}}const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,c0.length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
@@ -98187,6 +98262,7 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
             f(0);
             return;
         }
+        Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();
         const ticket={};__f31PlayRef.current=ticket;const epoch = __f333Epoch;
         Y(true);
         Q("Preparing listening mode …");
@@ -98356,7 +98432,7 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function xi({tone:e="neutral",active:t=!1,pending:n=!1,success:r=!1,disabled:a=!1,className:o="",children:i,onClick:s,title:helpTitle}){const l={neutral:"border-neutral-700 text-neutral-100 hover:bg-neutral-900",cyan:"border-cyan-700 text-cyan-100 hover:bg-cyan-950/30",violet:"border-violet-700 text-violet-100 hover:bg-violet-950/30",emerald:"border-emerald-700 text-emerald-100 hover:bg-emerald-950/30",amber:"border-amber-700 text-amber-100 hover:bg-amber-950/30",pink:"border-pink-600 text-pink-100 hover:bg-pink-950/30"},c={neutral:"bg-neutral-800/90 shadow-[0_0_0_1px_rgba(255,255,255,0.06)]",cyan:"bg-cyan-950/60 shadow-[0_0_0_1px_rgba(34,211,238,0.38)]",violet:"bg-violet-950/60 shadow-[0_0_0_1px_rgba(168,85,247,0.4)]",emerald:"bg-emerald-950/65 shadow-[0_0_0_1px_rgba(16,185,129,0.42)]",amber:"bg-amber-950/60 shadow-[0_0_0_1px_rgba(245,158,11,0.4)]",pink:"bg-pink-950/60 shadow-[0_0_0_1px_rgba(236,72,153,0.42)]"};return u.jsx("button",{type:"button",onClick:s,disabled:a,title:helpTitle,className:`rounded border px-3 py-2 transition ${l[e]} ${t||n||r?c[e]:""} ${a?"opacity-40":""} ${o}`,children:u.jsxs("span",{className:"inline-flex items-center gap-2",children:[u.jsx("span",{children:i}),n?u.jsx("span",{className:"text-[11px] opacity-80",children:"…"}):null,!n&&r?u.jsx("span",{className:"text-[11px] text-emerald-300",children:"✓"}):null]})})}const Jk=.05,Yb=.001,r0=(e,t,n)=>Math.max(t,Math.min(n,e)),P6e=e=>e.sampleRate<=0?0:e.monoSamples.length/e.sampleRate,O_=(e,t)=>{const n=Math.max(Jk,Math.min(Math.max(Jk,t),e.durationSec)),r=r0(e.startSec,0,Math.max(0,t-n));return{startSec:r,durationSec:Math.min(n,Math.max(Jk,t-r))}},__=e=>e.startSec+e.durationSec;class I6e{ctx=null;sourceNode=null;gainNode=null;rawPreviewAsset=null;playing=!1;oneShot=!1;playbackStartedAtCtxSec=0;playbackLoopStartSec=0;playbackLoopDurationSec=0;playbackInitialAbsoluteSec=0;assetDurationSec=0;_clkAnchorCtx=0;_clkAnchorPerf=0;_clkLastCtx=0;_clkSmoothElapsed=0;getContext(){if(!this.ctx||this.ctx.state==="closed")this.ctx=new AudioContext({sampleRate:44100});__xenForgePreviewIdle(this).schedule();return this.ctx}isPlaying(){return this.playing}_resetClockAnchor(ctxNow){const p=performance.now()*.001;this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=p;this._clkLastCtx=ctxNow;this._clkSmoothElapsed=0}_smoothElapsedSec(){const ctx=this.ctx,ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-this.playbackStartedAtCtxSec);if(ctx.state!=="running"){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=performance.now()*.001;this._clkLastCtx=ctxNow;this._clkSmoothElapsed=ctxElapsed;return ctxElapsed}const perfNow=performance.now()*.001;let pred=Math.max(0,(this._clkAnchorCtx-this.playbackStartedAtCtxSec)+(perfNow-this._clkAnchorPerf));if(ctxNow!==this._clkLastCtx){this._clkLastCtx=ctxNow;const err=ctxElapsed-pred;if(Math.abs(err)>.08){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=perfNow;pred=ctxElapsed}else{this._clkAnchorCtx+=err*.2;pred=Math.max(0,(this._clkAnchorCtx-this.playbackStartedAtCtxSec)+(perfNow-this._clkAnchorPerf))}}else if(pred-ctxElapsed>.08){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=perfNow;pred=ctxElapsed}if(pred<this._clkSmoothElapsed&&this._clkSmoothElapsed-pred<.08)pred=this._clkSmoothElapsed;this._clkSmoothElapsed=pred;return pred}getPlaybackPositionSec(){if(!this.playing||!this.ctx||this.playbackLoopDurationSec<=0)return null;const t=this._smoothElapsedSec();if(this.oneShot)return Math.min(this.assetDurationSec,this.playbackInitialAbsoluteSec+t);const n=this.playbackLoopStartSec,r=this.playbackLoopDurationSec,a=r0(this.playbackInitialAbsoluteSec-n,0,Math.max(0,r-Yb));return n+(a+t)%r}getPlaybackOffsetSec(){const t=this.getPlaybackPositionSec();return t==null||this.playbackLoopDurationSec<=0?null:r0(t-this.playbackLoopStartSec,0,Math.max(0,this.playbackLoopDurationSec-Yb))}async playLoop(t,n,r=0){this.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const __generation=this.previewGeneration,a=this.getContext();if(!await __xenForgePreviewIdle(this).ready(a,()=>this.previewGeneration===__generation))return false;if(this.previewGeneration!==__generation)return false;if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.disconnect()}catch{}this.sourceNode=null}const o=P6e(t),i=O_(n,o),s=Math.min(o,__(i)),l=r0(r,0,Math.max(0,i.durationSec-Yb)),c=r0(i.startSec+l,0,Math.max(0,o-Yb)),d=__xenRawLoopBuffer(a,t);const p=a.createBufferSource();p.buffer=d,p.loop=!0,p.loopStart=i.startSec,p.loopEnd=s;const f=a.createGain();f.gain.value=(globalThis.__XenForgeRawGain?.forAsset(t)??1),(p.__fade=a.createGain(),p.connect(p.__fade),p.__fade.connect(f)),f.connect(a.destination),p.start(0,c),this.sourceNode=p,this.gainNode=f,this.rawPreviewAsset=t,this.playing=!0,this.oneShot=!1,this.assetDurationSec=o,this.playbackStartedAtCtxSec=a.currentTime,this._resetClockAnchor(a.currentTime),this.playbackLoopStartSec=i.startSec,this.playbackLoopDurationSec=i.durationSec,this.playbackInitialAbsoluteSec=c,p.onended=()=>{this.sourceNode===p&&(this.sourceNode=null,this.gainNode=null,this.rawPreviewAsset=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0,__xenForgePreviewIdle(this).schedule())}}async playOnceFrom(t,startSec=0){this.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const __generation=this.previewGeneration,a=this.getContext();if(!await __xenForgePreviewIdle(this).ready(a,()=>this.previewGeneration===__generation))return false;if(this.previewGeneration!==__generation)return false;if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.disconnect()}catch{}this.sourceNode=null}const o=P6e(t);if(o<=0)return false;const c=r0(startSec,0,Math.max(0,o-Yb)),d=__xenRawLoopBuffer(a,t),p=a.createBufferSource();p.buffer=d,p.loop=!1;const f=a.createGain();f.gain.value=(globalThis.__XenForgeRawGain?.forAsset(t)??1),(p.__fade=a.createGain(),p.connect(p.__fade),p.__fade.connect(f)),f.connect(a.destination),p.start(0,c),this.sourceNode=p,this.gainNode=f,this.rawPreviewAsset=t,this.playing=!0,this.oneShot=!0,this.assetDurationSec=o,this.playbackStartedAtCtxSec=a.currentTime,this._resetClockAnchor(a.currentTime),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=o,this.playbackInitialAbsoluteSec=c,p.onended=()=>{this.sourceNode===p&&(this.sourceNode=null,this.gainNode=null,this.rawPreviewAsset=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0,__xenForgePreviewIdle(this).schedule(),globalThis.dispatchEvent?.(new CustomEvent('xensonar:forge:raw-preview-state')))};return true}
+function xi({tone:e="neutral",active:t=!1,pending:n=!1,success:r=!1,disabled:a=!1,className:o="",children:i,onClick:s,title:helpTitle}){const l={neutral:"border-neutral-700 text-neutral-100 hover:bg-neutral-900",cyan:"border-cyan-700 text-cyan-100 hover:bg-cyan-950/30",violet:"border-violet-700 text-violet-100 hover:bg-violet-950/30",emerald:"border-emerald-700 text-emerald-100 hover:bg-emerald-950/30",amber:"border-amber-700 text-amber-100 hover:bg-amber-950/30",pink:"border-pink-600 text-pink-100 hover:bg-pink-950/30"},c={neutral:"bg-neutral-800/90 shadow-[0_0_0_1px_rgba(255,255,255,0.06)]",cyan:"bg-cyan-950/60 shadow-[0_0_0_1px_rgba(34,211,238,0.38)]",violet:"bg-violet-950/60 shadow-[0_0_0_1px_rgba(168,85,247,0.4)]",emerald:"bg-emerald-950/65 shadow-[0_0_0_1px_rgba(16,185,129,0.42)]",amber:"bg-amber-950/60 shadow-[0_0_0_1px_rgba(245,158,11,0.4)]",pink:"bg-pink-950/60 shadow-[0_0_0_1px_rgba(236,72,153,0.42)]"};return u.jsx("button",{type:"button",onClick:s,disabled:a,title:helpTitle,className:`rounded border px-3 py-2 transition ${l[e]} ${t||n||r?c[e]:""} ${a?"opacity-40":""} ${o}`,children:u.jsxs("span",{className:"inline-flex items-center gap-2",children:[u.jsx("span",{children:i}),n?u.jsx("span",{className:"text-[11px] opacity-80",children:"…"}):null,!n&&r?u.jsx("span",{className:"text-[11px] text-emerald-300",children:"✓"}):null]})})}const Jk=.05,Yb=.001,r0=(e,t,n)=>Math.max(t,Math.min(n,e)),P6e=e=>e.sampleRate<=0?0:e.monoSamples.length/e.sampleRate,O_=(e,t)=>{const n=Math.max(Jk,Math.min(Math.max(Jk,t),e.durationSec)),r=r0(e.startSec,0,Math.max(0,t-n));return{startSec:r,durationSec:Math.min(n,Math.max(Jk,t-r))}},__=e=>e.startSec+e.durationSec;class I6e{ctx=null;sourceNode=null;gainNode=null;rawPreviewAsset=null;playing=!1;oneShot=!1;playbackStartedAtCtxSec=0;playbackLoopStartSec=0;playbackLoopDurationSec=0;playbackInitialAbsoluteSec=0;assetDurationSec=0;_clkAnchorCtx=0;_clkAnchorPerf=0;_clkLastCtx=0;_clkSmoothElapsed=0;getContext(){if(!this.ctx||this.ctx.state==="closed")this.ctx=new AudioContext({sampleRate:44100});__xenForgePreviewIdle(this).schedule();return this.ctx}isPlaying(){return this.playing}_resetClockAnchor(ctxNow){const p=performance.now()*.001;this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=p;this._clkLastCtx=ctxNow;this._clkSmoothElapsed=0}_smoothElapsedSec(){const ctx=this.ctx,ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-this.playbackStartedAtCtxSec);if(ctx.state!=="running"){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=performance.now()*.001;this._clkLastCtx=ctxNow;this._clkSmoothElapsed=ctxElapsed;return ctxElapsed}const perfNow=performance.now()*.001;let pred=Math.max(0,(this._clkAnchorCtx-this.playbackStartedAtCtxSec)+(perfNow-this._clkAnchorPerf));if(ctxNow!==this._clkLastCtx){this._clkLastCtx=ctxNow;const err=ctxElapsed-pred;if(Math.abs(err)>.08){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=perfNow;pred=ctxElapsed}else{this._clkAnchorCtx+=err*.2;pred=Math.max(0,(this._clkAnchorCtx-this.playbackStartedAtCtxSec)+(perfNow-this._clkAnchorPerf))}}else if(pred-ctxElapsed>.08){this._clkAnchorCtx=ctxNow;this._clkAnchorPerf=perfNow;pred=ctxElapsed}if(pred<this._clkSmoothElapsed&&this._clkSmoothElapsed-pred<.08)pred=this._clkSmoothElapsed;this._clkSmoothElapsed=pred;return pred}getPlaybackPositionSec(){if(!this.playing||!this.ctx||this.playbackLoopDurationSec<=0)return null;const t=this._smoothElapsedSec();if(this.oneShot)return Math.min(this.assetDurationSec,this.playbackInitialAbsoluteSec+t);const n=this.playbackLoopStartSec,r=this.playbackLoopDurationSec,a=r0(this.playbackInitialAbsoluteSec-n,0,Math.max(0,r-Yb));return n+(a+t)%r}getPlaybackOffsetSec(){const t=this.getPlaybackPositionSec();return t==null||this.playbackLoopDurationSec<=0?null:r0(t-this.playbackLoopStartSec,0,Math.max(0,this.playbackLoopDurationSec-Yb))}async playLoop(t,n,r=0){this.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const __generation=this.previewGeneration,a=this.getContext();if(!await __xenForgePreviewIdle(this).ready(a,()=>this.previewGeneration===__generation))return false;if(this.previewGeneration!==__generation)return false;if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.disconnect()}catch{}this.sourceNode=null}const o=P6e(t),i=O_(n,o),s=Math.min(o,__(i)),l=r0(r,0,Math.max(0,i.durationSec-Yb)),c=r0(i.startSec+l,0,Math.max(0,o-Yb)),d=__xenRawLoopBuffer(a,t);const p=a.createBufferSource();p.buffer=d,p.loop=!0,p.loopStart=i.startSec,p.loopEnd=s;const f=a.createGain();f.gain.value=(globalThis.__XenForgeRawGain?.forAsset(t)??1),(p.__fade=a.createGain(),p.connect(p.__fade),p.__fade.connect(f)),f.connect(a.destination),p.start(0,c),this.sourceNode=p,this.gainNode=f,this.rawPreviewAsset=t,this.playing=!0,this.oneShot=!1,this.assetDurationSec=o,this.playbackStartedAtCtxSec=a.currentTime,this._resetClockAnchor(a.currentTime),this.playbackLoopStartSec=i.startSec,this.playbackLoopDurationSec=i.durationSec,this.playbackInitialAbsoluteSec=c,p.onended=()=>{if(this.sourceNode===p){try{p.__fade?.disconnect()}catch{}this.sourceNode=null,this.gainNode=null,this.rawPreviewAsset=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0,__xenForgePreviewIdle(this).schedule(),globalThis.dispatchEvent?.(new CustomEvent('xensonar:forge:raw-preview-state'))}}}async playOnceFrom(t,startSec=0){this.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const __generation=this.previewGeneration,a=this.getContext();if(!await __xenForgePreviewIdle(this).ready(a,()=>this.previewGeneration===__generation))return false;if(this.previewGeneration!==__generation)return false;if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.disconnect()}catch{}this.sourceNode=null}const o=P6e(t);if(o<=0)return false;const c=r0(startSec,0,Math.max(0,o-Yb)),d=__xenRawLoopBuffer(a,t),p=a.createBufferSource();p.buffer=d,p.loop=!1;const f=a.createGain();f.gain.value=(globalThis.__XenForgeRawGain?.forAsset(t)??1),(p.__fade=a.createGain(),p.connect(p.__fade),p.__fade.connect(f)),f.connect(a.destination),p.start(0,c),this.sourceNode=p,this.gainNode=f,this.rawPreviewAsset=t,this.playing=!0,this.oneShot=!0,this.assetDurationSec=o,this.playbackStartedAtCtxSec=a.currentTime,this._resetClockAnchor(a.currentTime),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=o,this.playbackInitialAbsoluteSec=c,p.onended=()=>{if(this.sourceNode===p){try{p.__fade?.disconnect()}catch{}this.sourceNode=null,this.gainNode=null,this.rawPreviewAsset=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0,__xenForgePreviewIdle(this).schedule(),globalThis.dispatchEvent?.(new CustomEvent('xensonar:forge:raw-preview-state'))}};return true}
  setRawGainLive(){
   if(!this.playing||!this.gainNode||!this.ctx||!this.rawPreviewAsset)return;
   const next=(globalThis.__XenForgeRawGain?.forAsset(this.rawPreviewAsset)??1);
@@ -98366,7 +98442,7 @@ function xi({tone:e="neutral",active:t=!1,pending:n=!1,success:r=!1,disabled:a=!
   if(typeof parameter.setTargetAtTime==='function')parameter.setTargetAtTime(next,now,.008);
   else parameter.value=next;
  }
- updateLoopRangeLive(t){if(!this.playing||this.oneShot||!this.ctx||!this.sourceNode||this.assetDurationSec<=0)return!1;const n=this.getPlaybackPositionSec()??t.startSec,r=O_(t,this.assetDurationSec),a=Math.min(this.assetDurationSec,__(r));this.sourceNode.loopStart=r.startSec,this.sourceNode.loopEnd=a;const o=n-r.startSec,i=o>=0&&o<r.durationSec?n:r.startSec+(o%r.durationSec+r.durationSec)%r.durationSec;return this.playbackStartedAtCtxSec=this.ctx.currentTime,this._resetClockAnchor(this.playbackStartedAtCtxSec),this.playbackLoopStartSec=r.startSec,this.playbackLoopDurationSec=r.durationSec,this.playbackInitialAbsoluteSec=r0(i,r.startSec,Math.max(r.startSec,a-Yb)),!0}stop(){this.previewGeneration=(this.previewGeneration??0)+1;this.rawPreviewAsset=null;if(this.__seamOldNode){try{this.__seamOldNode.onended=null;this.__seamOldNode.stop()}catch{}try{this.__seamOldNode.disconnect()}catch{}this.__seamOldNode=null}if(this.__seamOldFade){try{this.__seamOldFade.disconnect()}catch{}this.__seamOldFade=null}if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.disconnect()}catch{}}if(this.gainNode)try{this.gainNode.disconnect()}catch{}this.sourceNode=null,this.gainNode=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0;__xenForgePreviewIdle(this).schedule()}}/* SEEK-JANK-01: every click into the Taktometer while looping restarts the raw loop (playLoop). It copied the WHOLE recording into a new AudioBuffer each time (hundreds of ms on a long
+ updateLoopRangeLive(t){if(!this.playing||this.oneShot||!this.ctx||!this.sourceNode||this.assetDurationSec<=0)return!1;const n=this.getPlaybackPositionSec()??t.startSec,r=O_(t,this.assetDurationSec),a=Math.min(this.assetDurationSec,__(r));this.sourceNode.loopStart=r.startSec,this.sourceNode.loopEnd=a;const o=n-r.startSec,i=o>=0&&o<r.durationSec?n:r.startSec+(o%r.durationSec+r.durationSec)%r.durationSec;return this.playbackStartedAtCtxSec=this.ctx.currentTime,this._resetClockAnchor(this.playbackStartedAtCtxSec),this.playbackLoopStartSec=r.startSec,this.playbackLoopDurationSec=r.durationSec,this.playbackInitialAbsoluteSec=r0(i,r.startSec,Math.max(r.startSec,a-Yb)),!0}stop(){this.previewGeneration=(this.previewGeneration??0)+1;this.rawPreviewAsset=null;if(this.__seamOldNode){try{this.__seamOldNode.onended=null;this.__seamOldNode.stop()}catch{}try{this.__seamOldNode.disconnect()}catch{}this.__seamOldNode=null}if(this.__seamOldFade){try{this.__seamOldFade.disconnect()}catch{}this.__seamOldFade=null}if(this.sourceNode){try{this.sourceNode.onended=null;this.sourceNode.stop()}catch{}try{this.sourceNode.__fade?.disconnect()}catch{}try{this.sourceNode.disconnect()}catch{}}if(this.gainNode)try{this.gainNode.disconnect()}catch{}this.sourceNode=null,this.gainNode=null,this.playing=!1,this.oneShot=!1,this.playbackStartedAtCtxSec=0,this._resetClockAnchor(0),this.playbackLoopStartSec=0,this.playbackLoopDurationSec=0,this.playbackInitialAbsoluteSec=0,this.assetDurationSec=0;__xenForgePreviewIdle(this).schedule()}}/* SEEK-JANK-01: every click into the Taktometer while looping restarts the raw loop (playLoop). It copied the WHOLE recording into a new AudioBuffer each time (hundreds of ms on a long
    file = the page stutters). The buffer of an asset is built once per audio context and reused; the samples of an asset object never change (an edit makes a new asset). */
 const __xenRawLoopBuffers=new WeakMap;
 function __xenRawLoopBuffer(ctx,t){
@@ -98407,8 +98483,8 @@ function __xenRawLoopBuffer(ctx,t){
   const og=old.__fade;old.onended=null;if(og){og.gain.cancelScheduledValues(T);og.gain.setValueAtTime(1,T);og.gain.linearRampToValueAtTime(0,T+X)}
   this.__seamOldNode=old;this.__seamOldFade=og||null;
   try{old.stop(T+(og?X+.01:0))}catch{}setTimeout(()=>{if(this.__seamOldNode===old)this.__seamOldNode=null;if(this.__seamOldFade===og)this.__seamOldFade=null;try{old.disconnect()}catch{}try{og?.disconnect()}catch{}},(X+.3)*1000);
-  node.onended=()=>{if(this.sourceNode===node)origStop.call(this)};
-  this.sourceNode=node;this.playbackStartedAtCtxSec=T;this.playbackLoopStartSec=ls;this.playbackLoopDurationSec=ld;this.playbackInitialAbsoluteSec=pos;return true;
+  node.onended=()=>{if(this.sourceNode===node)this.stop()};
+  this.sourceNode=node;this.playbackStartedAtCtxSec=T;this._resetClockAnchor(T);this.playbackLoopStartSec=ls;this.playbackLoopDurationSec=ld;this.playbackInitialAbsoluteSec=pos;return true;
  };
 })();
 const Id=new I6e,ZK=new Map;/* Presets and database stamps are accessible from the same visible library. */
@@ -98425,8 +98501,8 @@ function __createDonorRoutingF317(runtime, rawPlayer, engine) {
   const sourceKey=()=>__F341Workbench.sourceKey(runtime.getSnapshot().source);
   const originalStop=runtime.stop.bind(runtime),originalCarrier=runtime.selectCarrier.bind(runtime);
   runtime.selectCarrier=()=>{rawPlayer.stop();if(state.phase!=='idle'){serial++;originalStop();publish({phase:'idle',message:"Donor activation cancelled."});}return originalCarrier();};
-  const stopAudio=()=>{rawPlayer.stop();originalStop();engine.stop();};
-  runtime.stop=()=>{rawPlayer.stop();if(!invoking&&state.phase!=='idle'){serial++;publish({phase:'idle',message:"Donor activation cancelled."});}originalStop();};
+  const stopAudio=()=>{rawPlayer.stop();originalStop();engine.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();};
+  runtime.stop=()=>{rawPlayer.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();if(!invoking&&state.phase!=='idle'){serial++;publish({phase:'idle',message:"Donor activation cancelled."});}originalStop();};
   runtime.subscribe(()=>{const s=runtime.getSnapshot();if(state.phase!=='idle')return;
     if(s.model&&s.source&&remembered?.sourceKey===sourceKey()&&(state.activeId!==remembered.id||state.sourceRevision!==s.sourceRevision))publish({activeId:remembered.id,draftId:remembered.id,sourceRevision:s.sourceRevision,message:''});
     else if(state.activeId&&s.sourceRevision!==state.sourceRevision)publish({activeId:null,draftId:'',sourceRevision:-1,message:''});
