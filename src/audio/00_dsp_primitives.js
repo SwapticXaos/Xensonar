@@ -15,19 +15,31 @@
       if (p) return p;
       const bits = Math.round(Math.log2(n));
       const rev = new Uint32Array(n);
-      const cos = new Float64Array(n >> 1);
-      const sin = new Float64Array(n >> 1);
+      const halfN = n >> 1;
+      const cos = new Float64Array(halfN);
+      const sin = new Float64Array(halfN);
+      const sinNeg = new Float64Array(halfN);
+      let swapCount = 0;
       for (let i = 0; i < n; i++){
         let r = 0, x = i;
         for (let b = 0; b < bits; b++){ r = (r << 1) | (x & 1); x >>= 1; }
         rev[i] = r;
+        if (r > i) swapCount++;
       }
-      for (let i = 0; i < (n >> 1); i++){
+      const swapA = new Uint32Array(swapCount);
+      const swapB = new Uint32Array(swapCount);
+      for (let i = 0, idx = 0; i < n; i++){
+        const r = rev[i];
+        if (r > i){ swapA[idx] = i; swapB[idx] = r; idx++; }
+      }
+      for (let i = 0; i < halfN; i++){
         const a = TAU * i / n;
+        const s = Math.sin(a);
         cos[i] = Math.cos(a);
-        sin[i] = Math.sin(a);
+        sin[i] = s;
+        sinNeg[i] = -s;
       }
-      p = { n, rev, cos, sin };
+      p = { n, bits, rev, swapA, swapB, cos, sin, sinNeg };
       plans.set(n, p);
       return p;
     }
@@ -35,24 +47,65 @@
       const n = re.length;
       if (n !== im.length || n < 2 || (n & (n - 1)) !== 0)
         throw new Error('FFT requires a power of two.');
-      const { rev, cos, sin } = plan(n);
-      for (let i = 0; i < n; i++){
-        const j = rev[i];
-        if (j > i){
-          let t = re[i]; re[i] = re[j]; re[j] = t;
-          t = im[i]; im[i] = im[j]; im[j] = t;
-        }
+      const { bits, swapA, swapB, cos, sin, sinNeg } = plan(n);
+      for (let p = 0, sc = swapA.length; p < sc; p++){
+        const i = swapA[p], j = swapB[p];
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
       }
-      for (let size = 2; size <= n; size <<= 1){
-        const half = size >> 1, step = n / size;
+      const sinT = inverse ? sin : sinNeg;
+      const sgn = inverse ? 1 : -1;
+      let size;
+      if (n >= 4 && (bits & 1) === 0){
+        for (let i = 0; i < n; i += 4){
+          const r0 = re[i], i0 = im[i], r1 = re[i + 1], i1 = im[i + 1];
+          const r2 = re[i + 2], i2 = im[i + 2], r3 = re[i + 3], i3 = im[i + 3];
+          const a0r = r0 + r1, a0i = i0 + i1, a1r = r0 - r1, a1i = i0 - i1;
+          const b0r = r2 + r3, b0i = i2 + i3, b1r = r2 - r3, b1i = i2 - i3;
+          re[i]     = a0r + b0r; im[i]     = a0i + b0i;
+          re[i + 2] = a0r - b0r; im[i + 2] = a0i - b0i;
+          re[i + 1] = a1r - sgn * b1i; im[i + 1] = a1i + sgn * b1r;
+          re[i + 3] = a1r + sgn * b1i; im[i + 3] = a1i - sgn * b1r;
+        }
+        size = 16;
+      } else {
+        for (let i = 0; i < n; i += 2){
+          const r0 = re[i], i0 = im[i], r1 = re[i + 1], i1 = im[i + 1];
+          re[i]     = r0 + r1; im[i]     = i0 + i1;
+          re[i + 1] = r0 - r1; im[i + 1] = i0 - i1;
+        }
+        size = 8;
+      }
+      for (; size <= n; size <<= 2){
+        const q = size >> 2, h = size >> 1, q3 = q + h, step = n / size;
         for (let s = 0; s < n; s += size){
-          for (let j = 0, t = 0; j < half; j++, t += step){
-            const wr = cos[t], wi = inverse ? sin[t] : -sin[t];
-            const a = s + j, b = a + half;
-            const tr = re[b] * wr - im[b] * wi;
-            const ti = re[b] * wi + im[b] * wr;
-            re[b] = re[a] - tr; im[b] = im[a] - ti;
-            re[a] += tr; im[a] += ti;
+          const k0 = s, k1 = s + q, k2 = s + h, k3 = s + q3;
+          {
+            const r0 = re[k0], m0 = im[k0], r1 = re[k1], m1 = im[k1];
+            const r2 = re[k2], m2 = im[k2], r3 = re[k3], m3 = im[k3];
+            const a0r = r0 + r1, a0i = m0 + m1, a1r = r0 - r1, a1i = m0 - m1;
+            const b0r = r2 + r3, b0i = m2 + m3, b1r = r2 - r3, b1i = m2 - m3;
+            re[k0] = a0r + b0r; im[k0] = a0i + b0i;
+            re[k2] = a0r - b0r; im[k2] = a0i - b0i;
+            re[k1] = a1r - sgn * b1i; im[k1] = a1i + sgn * b1r;
+            re[k3] = a1r + sgn * b1i; im[k3] = a1i - sgn * b1r;
+          }
+          for (let j = 1, t1 = step; j < q; j++, t1 += step){
+            const t2 = t1 << 1;
+            const w1r = cos[t1], w1i = sinT[t1];
+            const w2r = cos[t2], w2i = sinT[t2];
+            const w3r = w1r * w2r - w1i * w2i, w3i = w1r * w2i + w1i * w2r;
+            const i0 = s + j, i1 = i0 + q, i2 = i0 + h, i3 = i0 + q3;
+            const r0 = re[i0], m0 = im[i0];
+            const x1r = re[i1], x1i = im[i1], r1 = x1r * w2r - x1i * w2i, m1 = x1r * w2i + x1i * w2r;
+            const x2r = re[i2], x2i = im[i2], r2 = x2r * w1r - x2i * w1i, m2 = x2r * w1i + x2i * w1r;
+            const x3r = re[i3], x3i = im[i3], r3 = x3r * w3r - x3i * w3i, m3 = x3r * w3i + x3i * w3r;
+            const a0r = r0 + r1, a0i = m0 + m1, a1r = r0 - r1, a1i = m0 - m1;
+            const b0r = r2 + r3, b0i = m2 + m3, b1r = r2 - r3, b1i = m2 - m3;
+            re[i0] = a0r + b0r; im[i0] = a0i + b0i;
+            re[i2] = a0r - b0r; im[i2] = a0i - b0i;
+            re[i1] = a1r - sgn * b1i; im[i1] = a1i + sgn * b1r;
+            re[i3] = a1r + sgn * b1i; im[i3] = a1i - sgn * b1r;
           }
         }
       }
@@ -74,7 +127,7 @@
       fft(re, im, false);
       const half = n >> 1;
       const mag = new Float64Array(half);
-      for (let k = 0; k < half; k++) mag[k] = Math.hypot(re[k], im[k]);
+      for (let k = 0; k < half; k++){ const rr = re[k], ii = im[k]; mag[k] = Math.sqrt(rr * rr + ii * ii); }
       return mag;
     }
     function fftMagnitudesReal(input){

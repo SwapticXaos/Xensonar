@@ -123,20 +123,28 @@ function linkState(asset,stateKey){
  if(!asset||typeof stateKey!=='string'||!stateKey)return;
  assetStateKeys.set(asset,stateKey);
  const existing=cache.get(asset);
- if(existing&&!stateCache.has(stateKey))touchStateMap(stateKey,existing);
+ if(existing&&!stateCache.has(stateKey)){
+  const chs=chansOfAsset(asset),frames=chs[0]?.length||0,sr=asset.sampleRate||48000;
+  let ok=true;
+  for(const pe of existing.values()){if(frames&&(pe.frames||pe.chans?.[0]?.length||0)!==frames||pe.sr!==sr||(chs.length&&pe.chans.length!==chs.length)){ok=false;break}}
+  if(ok)touchStateMap(stateKey,existing);
+ }
 }
 /** Transfer already-computed spectrogram entries from an identical-PCM preview asset into a newly materialized committed asset (0 ms Apply Spectral) */
 function adoptState(fromAsset,toAsset){
  if(!fromAsset||!toAsset||fromAsset===toAsset)return false;
  const srcMap=mapFor(fromAsset,false);if(!srcMap||!srcMap.size)return false;
+ const nextChans=chansOfAsset(toAsset),sr=toAsset.sampleRate||48000,nextFrames=nextChans[0]?.length||0;
+ if(!nextChans.length||!nextFrames)return false;
+ const prevChans=chansOfAsset(fromAsset);
+ if(prevChans.length&&(prevChans.length!==nextChans.length||(prevChans[0]?.length||0)!==nextFrames))return false;
  const dstMap=mapFor(toAsset,true);if(!dstMap)return false;
- const nextChans=chansOfAsset(toAsset),sr=toAsset.sampleRate||48000;
  let copied=0;
  for(const [key,pe] of srcMap){
   if(dstMap.has(key))continue;
-  if(nextChans.length&&pe.chans.length!==nextChans.length)continue;
-  if(pe.sr!==sr)continue;
-  const clone={...pe,asset:toAsset,chans:nextChans.length?nextChans:pe.chans,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
+  const peFrames=pe.frames||pe.chans?.[0]?.length||0;
+  if(pe.chans.length!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
+  const clone={...pe,asset:toAsset,chans:nextChans,frames:nextFrames,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
   /* Reuse the finished rendered bitmap canvas directly when complete so frame 0 drawImage is 0 ms */
   if(pe.complete&&pe.img&&typeof document!=='undefined'){
    const cv=document.createElement('canvas');cv.width=pe.img.width;cv.height=pe.img.height;
@@ -150,14 +158,17 @@ function adoptState(fromAsset,toAsset){
 function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
  if(!prevAsset||!nextAsset||prevAsset===nextAsset)return 0;
  const srcMap=mapFor(prevAsset,false);if(!srcMap||!srcMap.size)return 0;
+ const prevChans=chansOfAsset(prevAsset),nextChans=chansOfAsset(nextAsset),sr=nextAsset.sampleRate||48000;
+ const nextFrames=nextChans[0]?.length||0;
+ if(!nextChans.length||!nextFrames)return 0;
+ if(prevChans.length&&(prevChans.length!==nextChans.length||(prevChans[0]?.length||0)!==nextFrames||(prevAsset.sampleRate||48000)!==sr))return 0;
  const dstMap=mapFor(nextAsset,true);if(!dstMap)return 0;
- const nextChans=chansOfAsset(nextAsset),sr=nextAsset.sampleRate||48000;
- if(!nextChans.length)return 0;
  const d0=Math.min(dirtyStartFrame,dirtyEndFrame)-N/2,d1=Math.max(dirtyStartFrame,dirtyEndFrame)+N/2;
  let seeded=0;
  for(const [key,pe] of srcMap){
   if(dstMap.has(key))continue;
-  if(pe.chans.length!==nextChans.length||pe.sr!==sr)continue;
+  const peFrames=pe.frames||pe.chans?.[0]?.length||0;
+  if(pe.chans.length!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
   const width=pe.width,levels=pe.levels.slice(),exact=pe.exact.slice();
   let done=0;
   for(let x=0;x<width;x++){
@@ -167,7 +178,7 @@ function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
   }
   const dirtyCols=width-done,complete=dirtyCols===0;
   const stride=complete?1:dirtyCols<=120?1:dirtyCols<=400?4:8;
-  dstMap.set(key,{key,asset:nextAsset,chans:nextChans,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
+  dstMap.set(key,{key,asset:nextAsset,chans:nextChans,frames:nextFrames,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
    map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0});
   seeded++;
  }
@@ -192,10 +203,14 @@ const keyOf=(range,width,height,count,fv)=>[Number(range.startSec||0).toFixed(6)
 function entryFor(asset,chans,range,width,height,fv){
  const map=mapFor(asset,true);
  const key=keyOf(range,width,height,chans.length,fv);
+ const sr=asset.sampleRate||48000,frames=chans[0]?.length||0;
  let e=map.get(key);
+ if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||e.chans.length!==chans.length)){
+  queue.delete(e);map.delete(key);e=null;
+ }
  if(!e){
-  const sr=asset.sampleRate||48000,laneH=Math.max(1,Math.floor(height/chans.length));
-  e={key,asset,chans,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
+  const laneH=Math.max(1,Math.floor(height/chans.length));
+  e={key,asset,chans,frames,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
    map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0};
   while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
   map.set(key,e);
