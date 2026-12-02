@@ -56,7 +56,7 @@ function createDonorLibrary(storage, ports) {
         load:async (_key,id)=>ports.loadLinkedSample(id)},
     ]);
     const notifyChanged = () => {
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function')
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function')
             window.dispatchEvent(new Event('xensonar:donor-library-changed'));
     };
     return {
@@ -64,25 +64,52 @@ function createDonorLibrary(storage, ports) {
             if (!state?.source?.sourceAsset || !state?.selection?.fineLoopRange)
                 throw new Error("First select an audio source and a donor mask.");
             const validName = safeName(name);
-            const asset = state.source.sourceAsset, assetId = asset.__melodicSampleId ? __F35614AudioRef.sampleId(asset.__melodicSampleId) : materialAssetId(asset);
+            const asset = state.source.sourceAsset;
             const now = Date.now();
-            if (!asset.__melodicSampleId && !await storage.has(assetId)) {
-                const { analysisCache: _derived, ...raw } = asset;
-                const compacted = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compactForStorage(raw) : raw;
-                // One structured clone by IndexedDB for a genuinely new raw asset (losslessly compacted).
-                await (storage.putLarge ?? storage.put)({ id: assetId, value: compacted, updatedAt: now });
+            const compactApi = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1 : null;
+            let assetId, savedSource = state.source, savedSelection = smallClone(state.selection);
+            let durationSec = finite(state.source.durationSec ?? asset.durationSec ?? asset.originalDuration);
+            let selectionStartSec = finite(state.selection.fineLoopRange.startSec);
+            let selectionDurationSec = finite(state.selection.fineLoopRange.durationSec);
+            if (asset.__melodicSampleId) {
+                assetId = __F35614AudioRef.sampleId(asset.__melodicSampleId);
+            } else {
+                const trimmed = compactApi?.trimDonorAssetForSelection?.(asset, state.selection.fineLoopRange) ?? null;
+                if (trimmed) {
+                    assetId = trimmed.assetId;
+                    if (!await storage.has(assetId)) {
+                        await (storage.putLarge ?? storage.put)({ id: assetId, value: trimmed.asset, updatedAt: now });
+                    }
+                    durationSec = trimmed.durationSec;
+                    selectionStartSec = 0;
+                    selectionDurationSec = trimmed.durationSec;
+                    savedSource = { ...state.source, durationSec: trimmed.durationSec };
+                    savedSelection = {
+                        ...(savedSelection ?? {}),
+                        detailViewport: { startSec: 0, durationSec: trimmed.durationSec },
+                        fineLoopRange: { startSec: 0, durationSec: trimmed.durationSec },
+                    };
+                } else {
+                    const { analysisCache: _derived, __waveEditorW01: _waveMeta, ...raw } = asset;
+                    const compacted = compactApi ? compactApi.compactForStorage(raw, { stripWaveMeta: true }) : raw;
+                    assetId = materialAssetId(compacted);
+                    if (!await storage.has(assetId)) {
+                        // One structured clone by IndexedDB for a genuinely new raw asset (losslessly compacted).
+                        await (storage.putLarge ?? storage.put)({ id: assetId, value: compacted, updatedAt: now });
+                    }
+                }
             }
             const preset = {
                 version: 'donor-library-v1', id: newId(), assetId,
                 name: validName, tags: safeTags(tags), favorite: false,
                 createdAt: now, updatedAt: now,
-                source: cleanSource(state.source, assetId),
-                selection: smallClone(state.selection), readMode: state.readMode ?? 'hybrid',
+                source: cleanSource(savedSource, assetId),
+                selection: savedSelection, readMode: state.readMode ?? 'hybrid',
                 sourceAdapterId: state.sourceAdapterId ?? 'local-file',
                 sourceLabel: String(state.source.label ?? asset.fileName ?? 'Audio'),
-                durationSec: finite(state.source.durationSec ?? asset.durationSec ?? asset.originalDuration),
-                selectionStartSec: finite(state.selection.fineLoopRange.startSec),
-                selectionDurationSec: finite(state.selection.fineLoopRange.durationSec),
+                durationSec,
+                selectionStartSec,
+                selectionDurationSec,
             };
             await storage.put({ id: PREFIX + preset.id, value: preset, updatedAt: now });
             notifyChanged();

@@ -100,14 +100,20 @@ if (value == null || typeof value === 'string' || typeof value === 'number' || t
 return value;
 if (typeof value === 'function' || typeof value === 'symbol')
 return undefined;
-if (value instanceof Float32Array)
-return value.slice();
-if (value instanceof Float64Array)
-return value.slice();
-if (value instanceof Uint8Array)
-return value.slice();
-if (value instanceof ArrayBuffer)
-return value.slice(0);
+if (value instanceof Float32Array || value instanceof Float64Array || value instanceof Uint8Array) {
+if (seen.has(value))
+return seen.get(value);
+const copy = value.slice();
+seen.set(value, copy);
+return copy;
+}
+if (value instanceof ArrayBuffer) {
+if (seen.has(value))
+return seen.get(value);
+const copy = value.slice(0);
+seen.set(value, copy);
+return copy;
+}
 if (typeof Blob !== 'undefined' && value instanceof Blob)
 return value;
 if (Array.isArray(value))

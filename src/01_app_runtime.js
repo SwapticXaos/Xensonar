@@ -94,6 +94,7 @@ function __f35612SparsePcmHash(samples) {
  */
 const __XenCompactPcmV1 = (() => {
   const isF32 = v => v instanceof Float32Array && v.length > 0;
+  const sameF32 = (x, y) => x === y || (Number.isNaN(x) && Number.isNaN(y));
   function sameDerivedMono(mono, left, right, mid, side) {
     const n = mono.length;
     if (left && (left.length !== n)) return false;
@@ -101,16 +102,16 @@ const __XenCompactPcmV1 = (() => {
     if (mid && (mid.length !== n)) return false;
     if (side && (side.length !== n)) return false;
     if (left && left !== mono) {
-      for (let i = 0; i < n; i++) if (!Object.is(left[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(left[i], mono[i])) return false;
     }
     if (right && right !== mono && right !== left) {
-      for (let i = 0; i < n; i++) if (!Object.is(right[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(right[i], mono[i])) return false;
     }
     if (mid && mid !== mono) {
-      for (let i = 0; i < n; i++) if (!Object.is(mid[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(mid[i], mono[i])) return false;
     }
     if (side) {
-      for (let i = 0; i < n; i++) if (!Object.is(side[i], 0)) return false;
+      for (let i = 0; i < n; i++) if (side[i] !== 0) return false;
     }
     return true;
   }
@@ -124,17 +125,40 @@ const __XenCompactPcmV1 = (() => {
     for (let i = 0; i < n; i++) {
       const a = left[i], b = right[i];
       const expectedMid = Math.fround(a * 0.5 + b * 0.5);
+      const expectedMidAlt = Math.fround((a + b) * 0.5);
       const expectedSide = Math.fround((a - b) * 0.5);
-      if (mono && !Object.is(mono[i], expectedMid)) return false;
-      if (checkMid && !Object.is(mid[i], expectedMid)) return false;
-      if (side && !Object.is(side[i], expectedSide)) return false;
+      const expectedSideAlt = Math.fround(0.5 * (a - b));
+      if (mono && !sameF32(mono[i], expectedMid) && !sameF32(mono[i], expectedMidAlt)) return false;
+      if (checkMid && !sameF32(mid[i], expectedMid) && !sameF32(mid[i], expectedMidAlt)) return false;
+      if (side && !sameF32(side[i], expectedSide) && !sameF32(side[i], expectedSideAlt)) return false;
     }
     return true;
   }
-  function compactForStorage(asset) {
+  function stripWaveHistory(asset, dropWholeMeta = false) {
     if (!asset || typeof asset !== 'object') return asset;
-    if (asset.__xenCompactPcm === 'mono-v1' || asset.__xenCompactPcm === 'stereo-lr-v1') return asset;
-    const { analysisCache: _derived, ...base } = asset;
+    if (!asset.__waveEditorW01) return asset;
+    if (dropWholeMeta) {
+      const { __waveEditorW01: _meta, ...rest } = asset;
+      return rest;
+    }
+    if (!asset.__waveEditorW01.history) return asset;
+    const { history: _hist, ...metaRest } = asset.__waveEditorW01;
+    return { ...asset, __waveEditorW01: metaRest };
+  }
+  function compactForStorage(asset, options = {}) {
+    if (!asset || typeof asset !== 'object') return asset;
+    const stripHist = !!options?.stripWaveHistory;
+    const dropMeta = !!options?.stripWaveMeta;
+    let working = asset;
+    if (dropMeta || stripHist) working = stripWaveHistory(working, dropMeta);
+    if (working.__xenCompactPcm === 'mono-v1' || working.__xenCompactPcm === 'stereo-lr-v1') {
+      if (working.analysisCache !== undefined) {
+        const { analysisCache: _derived, ...cleaned } = working;
+        return cleaned;
+      }
+      return working;
+    }
+    const { analysisCache: _derived, ...base } = working;
     const mono = isF32(base.monoSamples) ? base.monoSamples : null;
     const left = isF32(base.leftSamples) ? base.leftSamples : null;
     const right = isF32(base.rightSamples) ? base.rightSamples : null;
@@ -151,6 +175,23 @@ const __XenCompactPcmV1 = (() => {
       return out;
     }
     return base;
+  }
+  // Only rewrites records that actually carry redundant channels, derived caches,
+  // or Wave Editor undo history — leaves minimal/already-compact records untouched.
+  function compactIfRedundant(asset, options = {}) {
+    if (!asset || typeof asset !== 'object') return { value: asset, changed: false };
+    const stripHist = !!options?.stripWaveHistory;
+    const dropMeta = !!options?.stripWaveMeta;
+    const hasHist = !!asset.__waveEditorW01 && (dropMeta || (stripHist && !!asset.__waveEditorW01.history));
+    const hasCache = asset.analysisCache !== undefined;
+    const isCompacted = asset.__xenCompactPcm === 'mono-v1' || asset.__xenCompactPcm === 'stereo-lr-v1';
+    const hasRedundantChannels = !isCompacted && (
+      (isF32(asset.monoSamples) && (isF32(asset.leftSamples) || isF32(asset.rightSamples) || isF32(asset.midSamples) || isF32(asset.sideSamples))) ||
+      (isF32(asset.leftSamples) && isF32(asset.rightSamples) && (isF32(asset.monoSamples) || isF32(asset.midSamples) || isF32(asset.sideSamples)))
+    );
+    if (!hasHist && !hasCache && !hasRedundantChannels) return { value: asset, changed: false };
+    const next = compactForStorage(asset, options);
+    return { value: next, changed: next !== asset };
   }
   function hydrateFromStorage(asset) {
     if (!asset || typeof asset !== 'object') return asset;
@@ -186,6 +227,126 @@ const __XenCompactPcmV1 = (() => {
     }
     return asset;
   }
+  function canonicalChannels(asset) {
+    if (!asset || typeof asset !== 'object') return null;
+    const sr = Number(asset.sampleRate);
+    if (!Number.isFinite(sr) || sr < 1000 || sr > 768000) return null;
+    if (asset.__xenCompactPcm === 'mono-v1' && isF32(asset.monoSamples)) {
+      return { stereo: false, sampleRate: Math.round(sr), mono: asset.monoSamples, frames: asset.monoSamples.length };
+    }
+    if (asset.__xenCompactPcm === 'stereo-lr-v1' && isF32(asset.leftSamples) && isF32(asset.rightSamples) && asset.leftSamples.length === asset.rightSamples.length) {
+      return { stereo: true, sampleRate: Math.round(sr), left: asset.leftSamples, right: asset.rightSamples, frames: asset.leftSamples.length };
+    }
+    const left = isF32(asset.leftSamples) ? asset.leftSamples : null;
+    const right = isF32(asset.rightSamples) ? asset.rightSamples : null;
+    const mono = isF32(asset.monoSamples) ? asset.monoSamples : null;
+    if (left && right && left.length === right.length && left !== right && asset.channelCount !== 1) {
+      return { stereo: true, sampleRate: Math.round(sr), left, right, frames: left.length };
+    }
+    const primary = mono || left;
+    if (!primary) return null;
+    return { stereo: false, sampleRate: Math.round(sr), mono: primary, frames: primary.length };
+  }
+  function donorSliceBounds(asset, fineLoopRange) {
+    const ch = canonicalChannels(asset);
+    if (!ch || !fineLoopRange || typeof fineLoopRange !== 'object') return null;
+    const startSec = Math.max(0, Number(fineLoopRange.startSec) || 0);
+    const durSec = Number(fineLoopRange.durationSec);
+    if (!Number.isFinite(durSec) || durSec <= 0) return null;
+    const startFrame = Math.max(0, Math.min(ch.frames - 1, Math.floor(startSec * ch.sampleRate)));
+    const selFrames = Math.max(1, Math.min(ch.frames - startFrame, Math.round(durSec * ch.sampleRate)));
+    const endFrame = Math.min(ch.frames, startFrame + selFrames);
+    const frames = endFrame - startFrame;
+    if (frames < 1 || frames >= ch.frames) return null;
+    const extraSec = (ch.frames - frames) / ch.sampleRate;
+    // Trim whenever > 2.0 s of unused audio outside the donor mask would be carried along
+    // and the mask occupies < 85% of the source file (e.g. a short donor cut from a full song).
+    if (!(extraSec > 2.0 && frames < ch.frames * 0.85)) return null;
+    return { ch, startFrame, endFrame, frames, startSec: startFrame / ch.sampleRate, durationSec: frames / ch.sampleRate };
+  }
+  function shouldTrimDonorAsset(asset, fineLoopRange) {
+    return donorSliceBounds(asset, fineLoopRange) !== null;
+  }
+  function computePreviews(left, right) {
+    const n = left.length, bins = 1024;
+    const waveformPreview = new Float32Array(bins);
+    const stereoWidthPreview = new Float32Array(bins);
+    for (let b = 0; b < bins; b++) {
+      const a = Math.floor(b * n / bins);
+      const z = Math.max(a + 1, Math.floor((b + 1) * n / bins));
+      let peak = 0, midE = 0, sideE = 0;
+      for (let i = a; i < z && i < n; i++) {
+        const l = left[i];
+        const al = l < 0 ? -l : l;
+        if (al > peak) peak = al;
+        if (right) {
+          const r = right[i];
+          const ar = r < 0 ? -r : r;
+          if (ar > peak) peak = ar;
+          const m = (l + r) * 0.5, s = (l - r) * 0.5;
+          midE += m * m;
+          sideE += s * s;
+        }
+      }
+      waveformPreview[b] = peak;
+      stereoWidthPreview[b] = right && sideE > 0 ? Math.sqrt(sideE / (midE + sideE + 1e-24)) : 0;
+    }
+    return { waveformPreview, stereoWidthPreview };
+  }
+  function trimDonorAssetForSelection(asset, fineLoopRange) {
+    const bounds = donorSliceBounds(asset, fineLoopRange);
+    if (!bounds) return null;
+    const { ch, startFrame, endFrame, frames, startSec, durationSec } = bounds;
+    const rawName = String(asset.fileName ?? asset.label ?? 'donor')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\.[a-z0-9]{1,8}$/i, '')
+      .replace(/\s*\[W01 [^\]]*\]$/, '')
+      .slice(0, 140) || 'donor';
+    const fileName = `${rawName} [${startSec.toFixed(2)}-${(startSec + durationSec).toFixed(2)}s].wav`;
+    let trimmed;
+    if (ch.stereo) {
+      const left = ch.left.slice(startFrame, endFrame);
+      const right = ch.right.slice(startFrame, endFrame);
+      const { waveformPreview, stereoWidthPreview } = computePreviews(left, right);
+      trimmed = {
+        kind: 'audio',
+        fileName,
+        sampleRate: ch.sampleRate,
+        channelCount: 2,
+        originalDuration: durationSec,
+        durationSec,
+        importStartSec: 0,
+        importDurationSec: durationSec,
+        waveformPreview,
+        stereoWidthPreview,
+        leftSamples: left,
+        rightSamples: right,
+        __xenCompactPcm: 'stereo-lr-v1',
+        __xenPcmFrames: frames,
+      };
+    } else {
+      const mono = ch.mono.slice(startFrame, endFrame);
+      const { waveformPreview, stereoWidthPreview } = computePreviews(mono, null);
+      trimmed = {
+        kind: 'audio',
+        fileName,
+        sampleRate: ch.sampleRate,
+        channelCount: 1,
+        originalDuration: durationSec,
+        durationSec,
+        importStartSec: 0,
+        importDurationSec: durationSec,
+        waveformPreview,
+        stereoWidthPreview,
+        monoSamples: mono,
+        __xenCompactPcm: 'mono-v1',
+        __xenPcmFrames: frames,
+      };
+    }
+    if (typeof asset.projectionReadMode === 'string') trimmed.projectionReadMode = asset.projectionReadMode;
+    const assetId = 'asset:' + __f35612MaterialFingerprint(trimmed);
+    return { asset: trimmed, assetId, startSec, durationSec, endSec: startSec + durationSec };
+  }
   function sparseMonoHash(asset) {
     if (asset?.monoSamples instanceof Float32Array && asset.monoSamples.length)
       return __f35612SparsePcmHash(asset.monoSamples);
@@ -206,7 +367,15 @@ const __XenCompactPcmV1 = (() => {
       return __f35612SparsePcmHash(asset.leftSamples);
     return 'no-pcm';
   }
-  return Object.freeze({ compactForStorage, hydrateFromStorage, sparseMonoHash });
+  return Object.freeze({
+    compactForStorage,
+    compactIfRedundant,
+    hydrateFromStorage,
+    sparseMonoHash,
+    stripWaveHistory,
+    shouldTrimDonorAsset,
+    trimDonorAssetForSelection,
+  });
 })();
 // Material Intake and Donor Library already share this exact ID format.
 // Experiment autosave retains its different fingerprint field order.
