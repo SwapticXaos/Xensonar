@@ -55,6 +55,10 @@ function createDonorLibrary(storage, ports) {
       {namespace:'melodic-sample',producer:'melodic-sample',
         load:async (_key,id)=>ports.loadLinkedSample(id)},
     ]);
+    const notifyChanged = () => {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function')
+            window.dispatchEvent(new Event('xensonar:donor-library-changed'));
+    };
     return {
         async save(name, tags, state) {
             if (!state?.source?.sourceAsset || !state?.selection?.fineLoopRange)
@@ -81,6 +85,7 @@ function createDonorLibrary(storage, ports) {
                 selectionDurationSec: finite(state.selection.fineLoopRange.durationSec),
             };
             await storage.put({ id: PREFIX + preset.id, value: preset, updatedAt: now });
+            notifyChanged();
             return preset;
         },
         async list() {
@@ -103,11 +108,13 @@ function createDonorLibrary(storage, ports) {
             if (!row?.value || row.value.version !== 'donor-library-v1')
                 throw new Error("Donor not found.");
             await storage.put({ ...row, updatedAt: Date.now(), value: { ...row.value, favorite: !!value, updatedAt: Date.now() } });
+            notifyChanged();
         },
         async remove(id) {
             // Deliberately retain shared assets; potentially referenced by workspace,
             // session and other presets. No speculative garbage collection.
             await storage.del(PREFIX + id);
+            notifyChanged();
         },
     };
 }
@@ -121,6 +128,7 @@ exports.donorLibrary = createDonorLibrary(storage, {
   // Composition root: the only concrete dependency on the sample/donor bridge.
   loadLinkedSample:async id=>(await __F3569SampleDonor.loadLinkedPreset({assetId:id})).source.sourceAsset,
 });
+if (typeof globalThis !== 'undefined') globalThis.__XenDonorLibrary = exports.donorLibrary;
 /** Mounted only within Material Intake, so no extra browser scroll region. */
 function __F36UsePanelController({ React: P, source, externalOpen, disabled, refreshToken }) {
     const open = !!externalOpen, [items, setItems] = P.useState([]);
@@ -173,7 +181,34 @@ function __xenSampleLibraryBrowse(rows,query,letter,mode) {
 exports.sampleBrowse=Object.freeze({letters:__xenSampleLetters,bucket:__xenSampleBucket,browse:__xenSampleLibraryBrowse});
 function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceAdapterId, disabled, onLoad, onActivate, onLoadSelection, onPreview, onPreviewSelection, onStopPreview, externalOpen, onClose, refreshToken }) {
     const {open,items,name,setName,tags,setTags,filter,setFilter,working,message,setMessage,sampleMode,setSampleMode,sampleRows,run}=__F36UsePanelController({React:P,source,externalOpen,disabled,refreshToken});
+    const [playingId, setPlayingId] = P.useState(null);
+    const stopPreviewNow = () => { setPlayingId(null); onStopPreview?.(); };
     const button = (label, action, off = false, title) => jsx.jsx('button', { type: 'button', onClick: action, disabled: off || ((working || disabled) && label !== 'Stop preview'), title, style: { background: '#113336', color: '#b6f4eb', border: '1px solid #346966', padding: '4px 8px', borderRadius: 5, opacity: off ? .5 : 1, cursor: off ? 'default' : 'pointer' }, children: label });
+    const rowPlayBtn = (id, itemName, onPlay) => {
+        const active = playingId === id;
+        return jsx.jsx('button', {
+            type: 'button',
+            'data-donor-row-play': id,
+            'aria-pressed': String(active),
+            'aria-label': active ? `Stop preview of ${itemName}` : `Preview ${itemName}`,
+            title: active ? `Stop preview of “${itemName}”` : `Play preview of “${itemName}” before selecting`,
+            disabled: !active && (working || disabled),
+            onClick: () => {
+                if (active) { stopPreviewNow(); setMessage('Preview stopped.'); return; }
+                void run(async () => {
+                    setPlayingId(id);
+                    try { await onPlay(); }
+                    catch (err) { setPlayingId(null); throw err; }
+                });
+            },
+            style: {
+                width: 28, height: 28, minWidth: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                background: active ? '#155e75' : '#0f2d32', color: active ? '#ecfeff' : '#67e8f9',
+                border: '1px solid ' + (active ? '#67e8f9' : '#2f6a70'), borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0
+            },
+            children: active ? '■' : '▶'
+        });
+    };
     const [donorSampleLetter,setDonorSampleLetter]=P.useState('All');
     const donorSampleRows=__xenSampleLibraryBrowse(sampleRows,filter,donorSampleLetter,'donor');
     const matches = items.filter((x) => `${x.name} ${x.sourceLabel} ${x.tags.join(' ')}`.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -181,8 +216,8 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
     return jsx.jsxs('section', { 'data-donor-library': 'v1', style: { margin: '6px 0 12px', border: '1px solid #275955', borderRadius: 7, padding: '8px 10px', background: '#0b1b20', fontSize: 11 }, children: [
             jsx.jsxs('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }, children: [
                     jsx.jsx('strong', { style: { color: '#b6f4eb' }, children: sampleMode ? "Sample Library" : "Donor Library" }),
-                    button(sampleMode ? "Switch to Donor Library" : "Switch to Sample Library", () => { setMessage(''); setSampleMode(v=>!v); }),
-                    button("Close", () => onClose?.()),
+                    button(sampleMode ? "Switch to Donor Library" : "Switch to Sample Library", () => { stopPreviewNow(); setMessage(''); setSampleMode(v=>!v); }),
+                    button("Close", () => { stopPreviewNow(); onClose?.(); }),
                     jsx.jsx('span', { style: { color: '#78bbb5' }, children: sampleMode ? `${sampleRows.length} saved samples · shared audio references` : `${items.length} saved donor selections · PCM is shared` }),
                 ] }),
             open && sampleMode && jsx.jsxs('div',{style:{marginTop:8},children:[
@@ -196,13 +231,13 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
 
                 jsx.jsx('div',{style:{maxHeight:350,overflowY:'auto',overscrollBehavior:'contain'},children:donorSampleRows.map(row=>
                     jsx.jsxs('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',padding:'7px 0',borderTop:'1px solid #234340'},children:[
+                        rowPlayBtn('sample:'+row.id, row.name, async()=>{const value=await __F3569SampleDonor.loadSample(row.id);await onPreview(value);setMessage(`Preview playing: “${row.name}”.`);}),
                         jsx.jsxs('div',{style:{flex:'1 1 190px',minWidth:140},children:[
                             jsx.jsx('strong',{style:{color:'#d9f6ef'},children:row.name}),
                             jsx.jsx('div',{style:{fontSize:10,color:'#83a9a3'},children:`${Number(row.durationSec||0).toFixed(2)} s · ${donorAssetIds.has(__F35614AudioRef.sampleId(row.id))?'Sample + Donor':'Sample'}`})
                         ]}),
-                        button('Preview',()=>run(async()=>{const value=await __F3569SampleDonor.loadSample(row.id);await onPreview(value);setMessage('Sample preview playing.');})),
-                        button('Use as Donor',()=>run(async()=>{await onLoad(await __F3569SampleDonor.loadSample(row.id),true);setMessage('Sample timbre activated as Donor · audio still stored once.');})),
-                        button('Load / Edit Mask',()=>run(async()=>{await onLoad(await __F3569SampleDonor.loadSample(row.id),false);setMessage('Sample loaded; choose a mask and save it as a Donor selection if desired.');})),
+                        button('Use as Donor',()=>run(async()=>{stopPreviewNow();await onLoad(await __F3569SampleDonor.loadSample(row.id),true);setMessage('Sample timbre activated as Donor · audio still stored once.');})),
+                        button('Load / Edit Mask',()=>run(async()=>{stopPreviewNow();await onLoad(await __F3569SampleDonor.loadSample(row.id),false);setMessage('Sample loaded; choose a mask and save it as a Donor selection if desired.');})),
                         button(donorAssetIds.has(__F35614AudioRef.sampleId(row.id))?'✓ In Donor Library':'Add to Donor Library',()=>run(async()=>{await __F3569SampleDonor.addToDonors(row);setMessage('Sample linked as Donor without audio duplication.');}),donorAssetIds.has(__F35614AudioRef.sampleId(row.id)))
                     ]},row.id))}),
                 sampleRows.length===0&&jsx.jsx('div',{style:{color:'#83a9a3',padding:7},children:'No samples saved in the Melodic Loop Sample Database.'}),
@@ -213,19 +248,19 @@ function DonorLibraryPanel({ React: P, jsx, source, selection, readMode, sourceA
                             jsx.jsx('input', { 'aria-label': 'Donor-Name', placeholder: 'Donor name', value: name, onChange: (e) => setName(e.target.value), maxLength: 100, style: { minWidth: 175, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
                             jsx.jsx('input', { 'aria-label': 'Donor-Tags', placeholder: 'Tags (kommagetrennt)', value: tags, onChange: (e) => setTags(e.target.value), style: { minWidth: 140, flex: 1, background: '#06161a', border: '1px solid #3b6663', borderRadius: 4, color: '#e1f7f4', padding: '5px' } }),
                             button("Save Current Selection", () => run(async () => { await exports.donorLibrary.save(name, tags, { source, selection, readMode, sourceAdapterId }); setMessage('Donor selection saved.'); }), !source?.sourceAsset || !selection),
-                            button("Stop preview", () => onStopPreview?.()),
+                            button("Stop preview", () => { stopPreviewNow(); setMessage('Preview stopped.'); }),
                         ] }),
                     jsx.jsx('input', { 'aria-label': "Search Donor Library", placeholder: "Search library …", value: filter, onChange: (e) => setFilter(e.target.value), style: { width: '100%', marginBottom: 6, background: '#06161a', border: '1px solid #2b4b49', color: '#d9f4ef', borderRadius: 4, padding: '5px' } }),
                     matches.length === 0 ? jsx.jsx('div', { style: { color: '#7c9d9b', padding: 6 }, children: items.length ? "No matching donors." : "No donors saved yet." }) :
                         jsx.jsx('div', { style: { display: 'grid', gap: 5 }, children: matches.map((item) => jsx.jsxs('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 5, borderTop: '1px solid #234340', paddingTop: 6 }, children: [
+                                    rowPlayBtn('donor:'+item.id, item.name, async () => { if(onPreviewSelection)await onPreviewSelection(item.id);else{const value = await exports.donorLibrary.load(item.id); await onPreview(value);} setMessage(`Preview playing: “${item.name}” · click ■ to stop.`); }),
                                     jsx.jsxs('div', { style: { flex: '1 1 190px', minWidth: 150 }, children: [
                                             jsx.jsx('strong', { style: { color: '#d9f6ef' }, children: item.name }),
                                             jsx.jsx('div', { style: { fontSize: 10, color: '#83a9a3' }, children: `${item.sourceLabel} · ${Number(item.selectionStartSec).toFixed(2)}–${Number(item.selectionStartSec + item.selectionDurationSec).toFixed(2)} s · ${item.tags.join(', ')}` }),
                                         ] }),
                                     button(item.favorite ? '★' : '☆', () => run(async () => exports.donorLibrary.favorite(item.id, !item.favorite)), false, 'Favorit'),
-                                    button("Preview", () => run(async () => { if(onPreviewSelection)await onPreviewSelection(item.id);else{const value = await exports.donorLibrary.load(item.id); await onPreview(value);} setMessage("Preview playing · stop using the existing audio controls."); })),
-                                    button("Load", () => run(async () => { if(onLoadSelection)await onLoadSelection(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, false);} setMessage("Donor loaded as source. “Use as Donor” transfers the timbre onto your painted figure; “Send to Workbench” projects the raw sample instead."); })),
-                                    button("Use as Donor", () => run(async () => { if(onActivate)await onActivate(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, true);} setMessage("Donor timbre activated for the painted figure."); })),
+                                    button("Load", () => run(async () => { stopPreviewNow(); if(onLoadSelection)await onLoadSelection(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, false);} setMessage("Donor loaded as source. “Use as Donor” transfers the timbre onto your painted figure; “Send to Workbench” projects the raw sample instead."); })),
+                                    button("Use as Donor", () => run(async () => { stopPreviewNow(); if(onActivate)await onActivate(item.id);else{const value = await exports.donorLibrary.load(item.id); await onLoad(value, true);} setMessage("Donor timbre activated for the painted figure."); })),
                                     button("Delete", () => { if (window.confirm(`Remove donor selection “${item.name}”? The audio file will remain available for other selections.`))
                                         void run(async () => exports.donorLibrary.remove(item.id)); }),
                                 ] }, item.id)) }),

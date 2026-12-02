@@ -39,14 +39,36 @@ function __donorSampleBufferF317(context,source,isCancelled=()=>false){
   const buffer=context.createBuffer(stereo?2:1,length,sr);buffer.copyToChannel((stereo?source.leftSamples:source.monoSamples).subarray(start,start+length),0);if(stereo)buffer.copyToChannel(source.rightSamples.subarray(start,start+length),1);return buffer;
 }
 const __ForgeDonorRoutingF317=__createDonorRoutingF317(Vt,Id,xt);
-/* DONOR-PAINT-01: the Wave Editor's Donor brush reads the Donor Library (also Dual Donor hybrids saved there) and the last applied donor */
-globalThis.__XenDonorAccess=Object.freeze({list:()=>__DonorLibraryF36.donorLibrary.list(),load:id=>__DonorLibraryF36.donorLibrary.load(id),lastId:()=>__ForgeDonorRoutingF317.lastId(),
+/* DONOR-PAINT-01: canonical bridge to the Donor Library and active Forge Donor (Use as Donor / Extract Timbre / Dual Donor hybrids) — single source of truth, no duplicate state */
+const __xenActiveDonorSnapshot=()=>{
+  const snap=Vt.getSnapshot(),src=snap?.source,activeId=__ForgeDonorRoutingF317.activeId();
+  const hasPcm=!!(src&&Number(src.sampleRate)>0&&(src.monoSamples?.length||src.leftSamples?.length));
+  if(!hasPcm)return activeId?{id:activeId,key:'lib:'+activeId,sourceRevision:snap?.sourceRevision??-1,name:null,startSec:0,durationSec:0,source:null}:null;
+  const startSec=Math.max(0,Number(src.importStartSec)||0);
+  const durationSec=Number(src.importDurationSec)>0?Number(src.importDurationSec):(Number(src.originalDuration)||0);
+  const name=String(src.fileName||'Active Forge Donor').replace(/\.[^.]+$/,'');
+  const key=activeId?'lib:'+activeId:'forge:'+__F341Workbench.sourceKey(src);
+  return {id:activeId||null,key,sourceRevision:snap.sourceRevision,name,startSec,durationSec,source:src};
+};
+globalThis.__XenDonorAccess=Object.freeze({
+ list:()=>__DonorLibraryF36.donorLibrary.list(),
+ load:id=>__DonorLibraryF36.donorLibrary.load(id),
+ lastId:()=>__ForgeDonorRoutingF317.activeId()||__ForgeDonorRoutingF317.lastId(),
+ active:__xenActiveDonorSnapshot,
+ subscribe(fn){
+  if(typeof fn!=='function')return()=>{};
+  let lastSig='';
+  const emit=()=>{const cur=__xenActiveDonorSnapshot();const sig=cur?`${cur.key}|${cur.sourceRevision}|${cur.source?1:0}`:'';if(sig===lastSig)return;lastSig=sig;fn(cur);};
+  const a=Vt.subscribe(emit),b=__ForgeDonorRoutingF317.subscribe(emit);
+  return()=>{a();b();};
+ },
+ openLibrary(){if(typeof window!=='undefined')window.dispatchEvent(new Event('xensonar:forge:donor-library-toggle'));},
  /* DONOR-PAINT-04: the way back — a place of a song (PCM) becomes a new Donor Library entry (whole buffer = the donor mask) */
  async save(name,{channels,sampleRate,label}){
   const L=channels[0],R=channels[1]||null,n=L.length,dur=n/sampleRate;
   const asset={channelCount:R?2:1,leftSamples:L,rightSamples:R||undefined,monoSamples:R?Float32Array.from(L,(v,i)=>(v+R[i])/2):L,sampleRate,durationSec:dur,originalDuration:dur,fileName:String(label||name||'Song capture')+'.wav'};
   const entry=await __DonorLibraryF36.donorLibrary.save(name,'song capture',{source:{label:asset.fileName,durationSec:dur,sampleRate,channelCount:asset.channelCount,sourceAsset:asset},selection:{fineLoopRange:{startSec:0,durationSec:dur},detailViewport:{startSec:0,durationSec:dur}},readMode:'hybrid',sourceAdapterId:'local-file'});
-  window.dispatchEvent(new Event('xensonar:donor-library-changed'));return entry;
+  return entry;
  }});
 const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id);
 Id.stop=()=>{__rawStopF317();window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));};
