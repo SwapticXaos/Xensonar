@@ -7,7 +7,7 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=12,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -278,7 +278,7 @@ function pump(){
  for(const notify of best.owners)try{notify()}catch{}
  if(queue.size)schedule();
 }
-function schedule(){if(pumping)return;pumping=true;root.setTimeout(pump,0)}
+function schedule(){if(pumping)return;pumping=true;if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0)}
 /* ---------- painting ---------- */
 const _hist=new Uint32Array(256);
 // auto-level: the brightest 0.4 % of the view sit at the top of the profile (quiet takes stay readable), at most 0 dBFS
@@ -303,11 +303,13 @@ function lutFor(e,profile,gainDb){
  return buildLut(profile,gainDb,topDb(e)-RANGE_DB);
 }
 function render(e,profile,gainDb){
- const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version;
+ const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version+(e.complete?'|1':'|0');
  if(e.renderKey===key&&e.img)return e.img;
- const floor=topDb(e)-RANGE_DB,lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
+ const rawFloor=topDb(e)-RANGE_DB;
+ const floor=(!e.complete&&e.lut&&Number.isFinite(e.lutFloor)&&Math.abs(rawFloor-e.lutFloor)<2)?e.lutFloor:rawFloor;
+ const lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
  const lutChanged=e.lutKey!==lutKey||!e.lut;
- if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey}
+ if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey;e.lutFloor=floor}
  const lut=e.lut,bg=lut[0],lv=e.levels,w=e.width,h=e.height;
  if(!e.img){e.img=document.createElement('canvas');e.img.width=w;e.img.height=h;e.imgCtx=null;e.imgData=null;e.imgPx=null}
  const ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));

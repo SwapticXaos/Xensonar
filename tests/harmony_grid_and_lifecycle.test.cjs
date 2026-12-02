@@ -1854,6 +1854,178 @@ test('Perf 21: Radix-4 __XenFFT matches exact DFT across N=2..4096 and SpectralP
   assert.equal(s.visDirty, null, 'visDirty cleared after flush');
 });
 
+test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, paramRev cache invalidation, AudioBuffer cache, GPU playhead & deferred partial updateVis', async () => {
+  // 1) Behavioral test: Editor.preview() AudioBuffer caching, stopAudio(opts) non-self-cancel, and GPU translate3d playheads
+  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const core = loadCore();
+
+  let createBufCalls = 0, suspendCalls = 0, resumeCalls = 0;
+  const startedNodes = [], stoppedNodes = [];
+  class FakeAudioContext {
+    constructor() { this.currentTime = 1; this.state = 'running'; this.destination = {}; }
+    resume() { resumeCalls++; this.state = 'running'; return Promise.resolve(); }
+    suspend() { suspendCalls++; this.state = 'suspended'; return Promise.resolve(); }
+    createBuffer(ch, len, sr) { createBufCalls++; return { numberOfChannels: ch, length: len, duration: len / sr, copyToChannel() {} }; }
+    createBiquadFilter() { return { type: 'bandpass', frequency: { value: 0, setTargetAtTime() {} }, Q: { value: 1, setTargetAtTime() {} }, connect() {}, disconnect() {} }; }
+    createGain() { return { context: this, gain: { value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {}, disconnect() {} }; }
+    createBufferSource() {
+      const node = {
+        buffer: null, loop: false, onended: null,
+        connect() {}, disconnect() {},
+        start() { startedNodes.push(node); },
+        stop() { stoppedNodes.push(node); },
+      };
+      return node;
+    }
+  }
+  const makeEl = () => ({
+    style: {}, dataset: {}, textContent: '', innerHTML: '', className: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    addEventListener() {}, removeEventListener() {},
+    append() {}, appendChild() {}, replaceChildren() {}, remove() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 10, top: 20, width: 400, height: 120, bottom: 140 }),
+  });
+  const win = {
+    AudioContext: FakeAudioContext, AbortController, DOMException,
+    __XenSpectralPaintCore: core,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+    setTimeout: (fn) => { return setTimeout(fn, 0); }, clearTimeout,
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    document: {
+      createElement: makeEl, createElementNS: makeEl, createTextNode: t => String(t),
+      querySelector: () => null, querySelectorAll: () => [],
+      addEventListener() {}, removeEventListener() {}, hidden: false,
+    },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, ArrayBuffer,
+    Array, Object, Number, String, Set, Map, WeakMap, Promise, Error, DOMException, AbortController,
+    performance: { now: () => 100 }, console, isFinite,
+    setTimeout: win.setTimeout, clearTimeout, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015-xen-wave-editor-w01-modules.js', 'utf8'), ctx);
+  vm.runInContext(spSrc, ctx);
+  vm.runInContext(uiSrc, ctx);
+
+  const detailCanvas = makeEl();
+  detailCanvas.parentElement = makeEl();
+  const sr = 48000, samples = new Float32Array(sr);
+  for (let i = 0; i < sr; i++) samples[i] = 0.2 * Math.sin(2 * Math.PI * 440 * i / sr);
+  let stopSourceCalls = 0;
+  const srcA = { id: 'ux22', label: 'UX22', durationSec: 1, sampleRate: sr, channelCount: 1, sourceAsset: { sampleRate: sr, channelCount: 1, leftSamples: samples, monoSamples: samples } };
+  const detach = win.__XenWaveUIW01.attach({
+    source: srcA, detailCanvas, overviewCanvas: null, meterCanvas: null,
+    selection: { fineLoopRange: { startSec: 0, durationSec: 1 }, detailViewport: { startSec: 0, durationSec: 1 } },
+    onCommit() {}, onSelection() {}, stopSourcePreview() { stopSourceCalls++; }, onViewChange() {},
+  });
+  const ed = win.__XenWaveUIW01.getEditor(detailCanvas);
+  ed.overlay = makeEl();
+  ed.clearPlayheads = () => {};
+  ed.startPlayhead = () => {};
+
+  // A) 3 consecutive preview() seeks on unchanged audio build AudioBuffer ONCE (cached) and never suspend AudioContext
+  await ed.preview('document', { from: 0, to: sr });
+  await ed.preview('document', { from: 12000, to: sr });
+  await ed.preview('document', { from: 24000, to: sr });
+  assert.equal(createBufCalls, 1, `Editor.preview() MUST reuse cached AudioBuffer across seeks (createBuffer called ${createBufCalls} times, expected 1)`);
+  assert.equal(suspendCalls, 0, 'Editor.preview() with keepContext:true MUST NOT suspend AudioContext between seeks');
+
+  // B) updatePlayheads() uses GPU translate3d transform (never mutating style.left)
+  const phEl = makeEl();
+  const phParent = makeEl();
+  phParent.scrollLeft = 0; phParent.scrollTop = 0;
+  ed.playheadElements = [{ el: phEl, time: makeEl(), canvas: detailCanvas, parent: phParent }];
+  ed.transport = { startAudioTime: 0.5, startFrame: 0, endFrame: sr, sampleRate: sr, sourceFrames: sr, mode: 'document', anchorCtx: 1, anchorPerf: 0.1, lastCtx: 1, smoothClock: 0.5 };
+  ed.updatePlayheads();
+  assert.match(String(phEl.style.transform || ''), /^translate3d\(/, `Playhead MUST animate via GPU translate3d, got "${phEl.style.transform}"`);
+  assert.equal(phEl.style.left, undefined, 'Playhead MUST NOT write style.left during animation');
+
+  // C) previewDonor() with REAL ed.stopAudio() MUST NOT self-cancel!
+  const sp = ed.paint || (ed.paint = win.__XenSpectralPaint.create(ed));
+  assert.ok(sp, 'Editor has SpectralPaint instance');
+  sp.donors.set('d1', { slot: 'd1', name: 'Test Donor', channels: [samples.slice()], sr });
+  const donorOk = await sp.previewDonor('d1');
+  assert.equal(donorOk, true, 'previewDonor() MUST succeed without self-cancelling via ed.stopAudio()');
+  assert.ok(sp.donorPreviewNode, 'donorPreviewNode remains active after previewDonor()');
+  assert.equal(sp.donorPreviewKey, 'd1', 'donorPreviewKey tracks playing donor');
+  sp.stopDonorPreview();
+  assert.equal(sp.donorPreviewNode, null);
+
+  // D) stopGridPreview(true) aborts an in-flight gridJob and bumps gridPreviewToken
+  let gridAborted = false;
+  sp.gridJob = { abort() { gridAborted = true; } };
+  const prevTok = sp.gridPreviewToken || 0;
+  sp.stopGridPreview(true);
+  assert.equal(gridAborted, true, 'stopGridPreview(true) MUST abort in-flight gridJob');
+  assert.ok(sp.gridPreviewToken > prevTok, 'stopGridPreview() MUST bump gridPreviewToken');
+
+  // E) loupeMove() stops Forge preview + calls ed.stopAudio({ keepContext: true, keepLoupe: true }) BEFORE ctx.resume() (zero self-suspend)
+  sp.spectral = () => true;
+  const beforeStopSource = stopSourceCalls;
+  const beforeSuspend = suspendCalls;
+  const beforeResume = resumeCalls;
+  sp.loupeMove(200, 60);
+  assert.ok(stopSourceCalls > beforeStopSource, 'loupeMove() MUST stop Forge source preview');
+  assert.equal(suspendCalls, beforeSuspend, 'loupeMove() MUST NOT suspend AudioContext via ed.stopAudio()');
+  assert.ok(resumeCalls > beforeResume, 'loupeMove() resumes AudioContext cleanly');
+  assert.ok(sp.loupe && sp.loupe.node, 'Loupe audition node started cleanly');
+  sp.loupeStop();
+  assert.equal(sp.loupe, null, 'loupeStop() clears loupe handle');
+
+  // F) fxChanged() & donorParamChanged() bump paramRev -> fresh stackSig(); cells() defers updateVis() for stroke.id === -2 (rewritePartials)
+  sp.workerFailed = true;
+  sp.scheduleRender = () => {};
+  const s = sp.ensureSession(sr / 2);
+  sp.ensureFields(['fx:reverb', 'dn:d1:fuse']);
+  sp.undoStack = [{ id: 1 }];
+  const sig0 = sp.stackSig();
+  sp.fxChanged('reverb');
+  await new Promise(r => setTimeout(r, 10));
+  const sig1 = sp.stackSig();
+  assert.notEqual(sig1, sig0, 'fxChanged() MUST bump paramRev so stackSig() invalidates stale spectrogram/renderCache');
+  sp.donorSlot = 'd1';
+  sp.donorParamChanged();
+  await new Promise(r => setTimeout(r, 10));
+  const sig2 = sp.stackSig();
+  assert.notEqual(sig2, sig1, 'donorParamChanged() MUST bump paramRev so stackSig() changes');
+
+  let visCalls = 0;
+  sp.updateVis = () => { visCalls++; };
+  sp.stroke = { id: -2, tool: 'partial', chans: [0], base: new Map(), weight: new Map(), box: { c0: 1e9, c1: -1, r0: 1e9, r1: -1 } };
+  for (let k = 0; k < 10; k++) {
+    sp.cells(5 + k, 6 + k, 80, 85, () => 0.5, (i, r, c, b, w) => { s.fields.gain[c][i] = b.gain[c][r] * (1 + w); });
+  }
+  assert.equal(visCalls, 0, 'rewritePartials (stroke.id === -2) MUST defer updateVis() during cells() loop');
+  sp.endStroke();
+  assert.equal(visCalls, 1, 'endStroke() flushes deferred partial visDirty in 1 updateVis() call');
+  detach();
+
+  // 2) Source-level invariants for bidirectional audio isolation & anti-jank guards
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
+  const specSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8');
+  const cssSrc = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
+
+  assert.match(prevUiSrc, /Id\.stop\(\);globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\);/, 'Forge Play stops Raw Loop and Wave Editor audio');
+  assert.match(prevUiSrc, /this\._resetClockAnchor\(T\)/, 'I6e.__seamSwapTo resets clock anchor on seam handover');
+  assert.match(hearingSrc, /globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'Donor routing stopAudio stops Wave Editor audio');
+  assert.match(labSrc, /__stopWaveSourcePreview=P\.useCallback\(\(\)=>\{Id\.stop\(\);E\(false\);try\{Vt\?\.stop\?\.\(\);xt\?\.stop\?\.\(\)\}catch\{\}\},\[\]\);/, 'Wave Editor stopSourcePreview is memoized and stops Forge playback (Vt/xt) as well as Id');
+  assert.match(labSrc, /if\(red\.width!==target\.width\|\|red\.height!==target\.height\)\{red\.width=target\.width;red\.height=target\.height\}/, 'ForgePCMSpectrumOwner avoids 60Hz canvas backing-store reallocation');
+  assert.match(labSrc, /\},\[t,n,e\.commitWaveDocument,e\.setWaveSelection,e\.stopWaveSourcePreview,e\.onLoopPlay,e\.pushMaskUndo,s\]\);/, 'RGe useLayoutEffect has explicit dependency array (no per-render feedback loop)');
+  assert.match(specSrc, /\bSLICE_MS=7\b/, 'Spectrogram uses 7ms slice budget for smooth 60fps painting');
+  assert.match(specSrc, /requestAnimationFrame\(pump\)/, 'Spectrogram schedules progressive slices via rAF when visible');
+  assert.match(cssSrc, /\.xwe-playhead\{[^}]*will-change:transform/, 'Playhead CSS hints will-change:transform');
+});
+
+
 
 
 
