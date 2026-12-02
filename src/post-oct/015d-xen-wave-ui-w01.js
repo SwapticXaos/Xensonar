@@ -42,7 +42,7 @@ const setIconButtonContent=(el,iconKey,label,iconAfter=false)=>{
 const core=()=>root.__XenWaveCoreW01,dsp=()=>root.__XenWaveDSPW01;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),fmt=(v,n=3)=>Number(v||0).toFixed(n);
 function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length&&asset.rightSamples?.length?[asset.leftSamples,asset.rightSamples]:[asset?.monoSamples||asset?.leftSamples||new Float32Array()]}
-function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key))return cache.get(key);const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span)));for(let i=a;i<b;i++){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>8)cache.clear();cache.set(key,result);return result}
+function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span))),step=b-a>512?(b-a)>>8:1;for(let i=a;i<b;i+=step){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,result);return result}
 /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
 const VIEW_KEY='xensonar.waveEditor.view.v1';
 const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise'};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral}}catch{}return d})();
@@ -350,7 +350,7 @@ class Editor{
  get specProgress(){return this._specProgress||(this._specProgress=()=>this.requestSpecRedraw())}
  requestSpecRedraw(){
   if(this.specRedrawTimer)return;
-  this.specRedrawTimer=root.setTimeout(()=>{this.specRedrawTimer=0;if(viewPrefs.mode!=='spectral'||!this.enabled)return;this.options.onViewChange?.();this.drawScratchpad()},70);
+  this.specRedrawTimer=root.setTimeout(()=>{this.specRedrawTimer=0;if(viewPrefs.mode!=='spectral'||!this.enabled)return;this.options.onViewChange?.();this.drawScratchpad()},50);
  }
  setViewMode(mode){
   if(mode!=='wave'&&mode!=='spectral')return;
@@ -2163,7 +2163,7 @@ class Editor{
   for(const entry of this.playheadElements||[]){
    const {canvas,parent,el,time}=entry;
    let g=entry.geo;
-   if(!g||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight){
+   if(!g||!g.w||!g.h||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight){
     const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
     g=entry.geo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,dx:c.left-p.left,dy:c.top-p.top,w:c.width,h:c.height};
    }
@@ -2210,11 +2210,11 @@ class Editor{
   /* SEEK-JANK-02: this runs on every animation frame while a loop plays. Reading getBoundingClientRect right after writing styles forced a layout each frame (a click in the
      Taktometer made it visible as stutter of the whole page). The canvas position inside its parent is measured at most every 400 ms (and when the canvas size changes). */
   const now=performance.now(),geo=this.loopClockGeo;let g=geo;
-  if(!g||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight||g.parent!==parent){const c=canvas.getBoundingClientRect(),pr=parent.getBoundingClientRect();g=this.loopClockGeo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,parent,dx:c.left-pr.left,dy:c.top-pr.top,w:c.width,h:c.height}}
+  if(!g||!g.w||!g.h||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight||g.parent!==parent){const c=canvas.getBoundingClientRect(),pr=parent.getBoundingClientRect();g=this.loopClockGeo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,parent,dx:c.left-pr.left,dy:c.top-pr.top,w:c.width,h:c.height}}
   const tx=g.dx+parent.scrollLeft+g.w*ratio,ty=g.dy+parent.scrollTop-22;
   if(el.style.display!=='block')el.style.display='block';if(el.style.visibility!=='visible')el.style.visibility='visible';
   const label=clockLabel(sec);if(el.textContent!==label)el.textContent=label;
-  el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`;if(el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
+  el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`;if(g.h>0&&el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
  }
  setLoopPlaying(on){if(this.loopButton){setIconButtonContent(this.loopButton,on?'stop':'loop',on?'Stop':'Loop');this.loopButton.setAttribute('aria-pressed',String(!!on))}}
  playSelection(){if(this.audioNode){this.stopAudio();this.setStatus('Playback stopped.');return}return this.preview('document')}

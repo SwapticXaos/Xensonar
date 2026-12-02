@@ -7,7 +7,7 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=10,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=1500;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=12,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -39,7 +39,7 @@ function ramp(id){
 }
 function gradientCss(id){const p=SPECTRAL_PROFILES[id]||SPECTRAL_PROFILES.turquoise;return `linear-gradient(90deg,${p.stops.map(([t,c])=>`${c} ${Math.round(t*100)}%`).join(',')})`}
 /* ---------- FFT (delegates to shared __XenFFT; lazy fallback only in standalone tests) ---------- */
-const re=new Float64Array(N),im=new Float64Array(N),power=new Float32Array(N/2+1);
+const re=new Float64Array(N),im=new Float64Array(N),power=new Float32Array(N/2+1),powerR=new Float32Array(N/2+1);
 let _hann=null,_fb=null;
 function hannWin(){
  if(_hann)return _hann;
@@ -64,13 +64,28 @@ function fft(){
   }
  }
 }
-const NORM=1/((N/4)*(N/4));
+const NORM=1/((N/4)*(N/4)),PAIR_NORM=NORM*.25;
 // power spectrum (full-scale sine ≈ 0 dB) of the window centred at `centre`
 function spectrum(samples,centre){
  const s0=centre-N/2,len=samples.length,w=hannWin();
  for(let i=0;i<N;i++){const j=s0+i;re[i]=j>=0&&j<len?(samples[j]||0)*w[i]:0;im[i]=0}
  fft();
  for(let k=0;k<=N/2;k++)power[k]=(re[k]*re[k]+im[k]*im[k])*NORM;
+}
+/* Dual-real stereo FFT: packs L into re[] and R into im[], computes ONE N-point FFT, and unpacks bit-identical L/R power spectra (2x speedup). */
+function spectrumPair(left,right,centre){
+ const s0=centre-N/2,lenL=left.length,lenR=right.length,w=hannWin();
+ for(let i=0;i<N;i++){const j=s0+i,wi=w[i];re[i]=j>=0&&j<lenL?(left[j]||0)*wi:0;im[i]=j>=0&&j<lenR?(right[j]||0)*wi:0}
+ fft();
+ power[0]=re[0]*re[0]*NORM;powerR[0]=im[0]*im[0]*NORM;
+ const half=N>>1;
+ for(let k=1;k<half;k++){
+  const nk=N-k,rk=re[k],ik=im[k],rn=re[nk],in_=im[nk];
+  const lr=rk+rn,li=ik-in_,rr=ik+in_,ri=rn-rk;
+  power[k]=(lr*lr+li*li)*PAIR_NORM;
+  powerR[k]=(rr*rr+ri*ri)*PAIR_NORM;
+ }
+ power[half]=re[half]*re[half]*NORM;powerR[half]=im[half]*im[half]*NORM;
 }
 /* ---------- per-view entries (WeakMap per asset + bounded LRU Map per audio stateKey for instant Undo/Redo) ---------- */
 const cache=new WeakMap();
@@ -121,11 +136,11 @@ function adoptState(fromAsset,toAsset){
   if(dstMap.has(key))continue;
   if(nextChans.length&&pe.chans.length!==nextChans.length)continue;
   if(pe.sr!==sr)continue;
-  const clone={...pe,asset:toAsset,chans:nextChans.length?nextChans:pe.chans,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now()};
+  const clone={...pe,asset:toAsset,chans:nextChans.length?nextChans:pe.chans,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
   /* Reuse the finished rendered bitmap canvas directly when complete so frame 0 drawImage is 0 ms */
   if(pe.complete&&pe.img&&typeof document!=='undefined'){
    const cv=document.createElement('canvas');cv.width=pe.img.width;cv.height=pe.img.height;
-   cv.getContext('2d')?.drawImage(pe.img,0,0);clone.img=cv;
+   const ctx=cv.getContext('2d');ctx?.drawImage(pe.img,0,0);clone.img=cv;clone.imgCtx=ctx||null;
   }else{clone.img=null;clone.renderKey=''}
   dstMap.set(key,clone);copied++;
  }
@@ -153,7 +168,7 @@ function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
   const dirtyCols=width-done,complete=dirtyCols===0;
   const stride=complete?1:dirtyCols<=120?1:dirtyCols<=400?4:8;
   dstMap.set(key,{key,asset:nextAsset,chans:nextChans,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
-   map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,owners:new Set(),seen:now()});
+   map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0});
   seeded++;
  }
  return seeded;
@@ -181,7 +196,7 @@ function entryFor(asset,chans,range,width,height,fv){
  if(!e){
   const sr=asset.sampleRate||48000,laneH=Math.max(1,Math.floor(height/chans.length));
   e={key,asset,chans,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
-   map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,owners:new Set(),seen:now()};
+   map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0};
   while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
   map.set(key,e);
  }else{
@@ -190,18 +205,26 @@ function entryFor(asset,chans,range,width,height,fv){
  e.seen=now();
  return e;
 }
+function fillLane(levels,width,laneH,m,top,x,pw){
+ for(let y=0;y<laneH;y++){
+  let p;
+  if(m.mode[y]){p=0;const b0=m.lo[y],b1=m.hi[y];for(let b=b0;b<=b1;b++)p+=pw[b];p/=b1-b0+1}
+  else p=pw[m.lo[y]]*(1-m.frac[y])+pw[m.hi[y]]*m.frac[y];
+  const db=p>1e-14?10*Math.log10(p):-140;
+  levels[(top+y)*width+x]=clamp(Math.round((db+127.5)*2),0,255);
+ }
+}
 function computeColumn(e,x){
  const {chans,laneH,map:m,width,levels}=e,centre=Math.round(e.start+(x+.5)/width*e.span);
+ if(chans.length===2){
+  spectrumPair(chans[0],chans[1],centre);
+  fillLane(levels,width,laneH,m,0,x,power);
+  fillLane(levels,width,laneH,m,laneH,x,powerR);
+  return;
+ }
  for(let c=0;c<chans.length;c++){
   spectrum(chans[c],centre);
-  const top=c*laneH;
-  for(let y=0;y<laneH;y++){
-   let p;
-   if(m.mode[y]){p=0;for(let b=m.lo[y];b<=m.hi[y];b++)p+=power[b];p/=m.hi[y]-m.lo[y]+1}
-   else p=power[m.lo[y]]*(1-m.frac[y])+power[m.hi[y]]*m.frac[y];
-   const db=p>1e-14?10*Math.log10(p):-140;
-   levels[(top+y)*width+x]=clamp(Math.round((db+127.5)*2),0,255);
-  }
+  fillLane(levels,width,laneH,m,c*laneH,x,power);
  }
 }
 // copy column x into x+1 … x+n-1 (coarse preview until the finer passes arrive)
@@ -210,53 +233,84 @@ function smear(e,x,n){
  for(let k=1;k<n&&x+k<width;k++){if(exact[x+k])continue;for(let y=0;y<height;y++)levels[y*width+x+k]=levels[y*width+x]}
 }
 function work(e,deadline){
- while(now()<deadline){
+ let computed=0;
+ while(now()<deadline||computed===0){
   if(e.next>=e.width){if(e.stride===1){e.complete=true;return true}e.stride>>=1;e.next=0;continue}
-  const x=e.next;e.next+=e.stride;
+  const x=e.next,s=e.stride;e.next+=s;
   if(e.exact[x])continue;
-  computeColumn(e,x);e.exact[x]=1;e.done++;smear(e,x,e.stride);
+  computeColumn(e,x);e.exact[x]=1;e.done++;computed++;smear(e,x,s);
+  const xEnd=Math.min(e.width-1,x+s-1);
+  if(x<e.dirtyMin)e.dirtyMin=x;
+  if(xEnd>e.dirtyMax)e.dirtyMax=xEnd;
  }
  return false;
 }
 function pump(){
  pumping=false;
  const t=now();let best=null;
- for(const e of queue){if(t-e.seen>STALE_MS){queue.delete(e);continue}if(!best||e.seen>best.seen)best=e}
+ /* Fair coarse-first + round-robin scheduler: both overview and detail finish their coarse pass quickly and refine smoothly together.
+    Actively pumped entries refresh lastWorked so neither view is ever dropped half-rendered while the other is computing. */
+ for(const e of queue){
+  if(e.complete){queue.delete(e);continue}
+  const activeAt=Math.max(e.seen||0,e.lastWorked||0);
+  if(t-activeAt>STALE_MS){queue.delete(e);continue}
+  if(!best||e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))best=e;
+ }
  if(!best)return;
- const finished=work(best,t+SLICE_MS);best.version++;
+ const finished=work(best,t+SLICE_MS);
+ const after=now();best.lastWorked=after;best.seen=Math.max(best.seen||0,after);best.version++;
  if(finished)queue.delete(best);
  for(const notify of best.owners)try{notify()}catch{}
  if(queue.size)schedule();
 }
 function schedule(){if(pumping)return;pumping=true;root.setTimeout(pump,0)}
 /* ---------- painting ---------- */
+const _hist=new Uint32Array(256);
 // auto-level: the brightest 0.4 % of the view sit at the top of the profile (quiet takes stay readable), at most 0 dBFS
 function topDb(e){
- const hist=new Uint32Array(256),lv=e.levels;let n=0;
- for(let i=0;i<lv.length;i+=3)if(lv[i]){hist[lv[i]]++;n++}
+ _hist.fill(0);const lv=e.levels,step=Math.max(1,lv.length>>12);let n=0;
+ for(let i=0;i<lv.length;i+=step){const v=lv[i];if(v){_hist[v]++;n++}}
  if(!n)return 0;
- let acc=0,b=255;for(;b>0;b--){acc+=hist[b];if(acc>=n*.004)break}
+ let acc=0,b=255;for(;b>0;b--){acc+=_hist[b];if(acc>=n*.004)break}
  return clamp(b/2-127.5+3,-70,0);
 }
 const LITTLE=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
-/** level byte (0.5 dB steps) → RGBA pixel of the profile, with the entry's auto-level (also used by the live morph image, so it looks exactly like the render) */
-function lutFor(e,profile,gainDb){
- const rgb=ramp(SPECTRAL_PROFILES[profile]?profile:'turquoise'),lut=new Uint32Array(256),floor=topDb(e)-RANGE_DB;
+function buildLut(profile,gainDb,floor){
+ const rgb=ramp(SPECTRAL_PROFILES[profile]?profile:'turquoise'),lut=new Uint32Array(256);
  for(let b=0;b<256;b++){
   const db=b/2-127.5+gainDb,v=Math.pow(clamp((db-floor)/RANGE_DB,0,1),GAMMA),i=Math.round(v*255)*3,r=rgb[i],g=rgb[i+1],bl=rgb[i+2];
   lut[b]=LITTLE?(255<<24|bl<<16|g<<8|r)>>>0:(r<<24|g<<16|bl<<8|255)>>>0;
  }
  return lut;
 }
+/** level byte (0.5 dB steps) → RGBA pixel of the profile, with the entry's auto-level (also used by the live morph image, so it looks exactly like the render) */
+function lutFor(e,profile,gainDb){
+ return buildLut(profile,gainDb,topDb(e)-RANGE_DB);
+}
 function render(e,profile,gainDb){
  const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version;
  if(e.renderKey===key&&e.img)return e.img;
- const lut=lutFor(e,profile,gainDb);
- if(!e.img){e.img=document.createElement('canvas');e.img.width=e.width;e.img.height=e.height}
- const ctx=e.img.getContext('2d'),data=ctx.createImageData(e.width,e.height),px=new Uint32Array(data.data.buffer),lv=e.levels;
- const bg=lut[0];
- for(let i=0;i<lv.length;i++)px[i]=lv[i]?lut[lv[i]]:bg;
- ctx.putImageData(data,0,0);e.renderKey=key;return e.img;
+ const floor=topDb(e)-RANGE_DB,lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
+ const lutChanged=e.lutKey!==lutKey||!e.lut;
+ if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey}
+ const lut=e.lut,bg=lut[0],lv=e.levels,w=e.width,h=e.height;
+ if(!e.img){e.img=document.createElement('canvas');e.img.width=w;e.img.height=h;e.imgCtx=null;e.imgData=null;e.imgPx=null}
+ const ctx=e.imgCtx||(e.imgCtx=e.img.getContext('2d'));
+ const freshBuf=!e.imgData||e.imgData.width!==w||e.imgData.height!==h;
+ if(freshBuf){e.imgData=ctx.createImageData(w,h);e.imgPx=new Uint32Array(e.imgData.data.buffer)}
+ const px=e.imgPx;
+ if(freshBuf||lutChanged||(e.dirtyMin<=0&&e.dirtyMax>=w-1)){
+  for(let i=0;i<lv.length;i++)px[i]=lv[i]?lut[lv[i]]:bg;
+  ctx.putImageData(e.imgData,0,0);
+ }else if(e.dirtyMin<=e.dirtyMax){
+  const x0=clamp(e.dirtyMin,0,w-1),x1=clamp(e.dirtyMax,x0,w-1);
+  for(let y=0;y<h;y++){
+   const row=y*w;
+   for(let x=x0;x<=x1;x++){const v=lv[row+x];px[row+x]=v?lut[v]:bg}
+  }
+  ctx.putImageData(e.imgData,0,0,x0,0,x1-x0+1,h);
+ }
+ e.dirtyMin=w;e.dirtyMax=-1;e.renderKey=key;return e.img;
 }
 /* Reference lines are the OCTAVES OF A (A1 = 55 Hz … A9 = 14 080 Hz; A4 = 440): an octave is the one interval every tuning shares, so they read
    musically in any tuning. Hairlines only; the numbers sit at the right edge. */
