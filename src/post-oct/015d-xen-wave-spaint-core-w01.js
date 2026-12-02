@@ -16,11 +16,19 @@
 function makeSpectralPaintCore(){
  const N=2048,LOG2N=11,HOP=512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
- const rev=new Uint16Array(N),cosT=new Float64Array(N/2),sinT=new Float64Array(N/2),win=new Float64Array(N);
- for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r;win[i]=.5-.5*Math.cos(TAU*i/N)}
- for(let i=0;i<N/2;i++){cosT[i]=Math.cos(-TAU*i/N);sinT[i]=Math.sin(-TAU*i/N)}
+ const win=new Float64Array(N);
+ for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(TAU*i/N);
  const re=new Float64Array(N),im=new Float64Array(N);
+ let _fb=null;
  function fft(){
+  if(typeof globalThis!=='undefined'&&globalThis.__XenFFT?.fft){globalThis.__XenFFT.fft(re,im,false);return}
+  if(!_fb){
+   const rev=new Uint16Array(N),cosT=new Float64Array(N/2),sinT=new Float64Array(N/2);
+   for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r}
+   for(let i=0;i<N/2;i++){cosT[i]=Math.cos(-TAU*i/N);sinT[i]=Math.sin(-TAU*i/N)}
+   _fb={rev,cosT,sinT};
+  }
+  const {rev,cosT,sinT}=_fb;
   for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
   for(let size=2;size<=N;size<<=1){
    const half=size>>1,step=N/size;

@@ -133,7 +133,7 @@ function sameAudioDoc(a,b){
 class SpectralPaint{
  constructor(editor){
   this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.morphAxis='free';this.eraserMode='attenuate';this.brushMode='paint';
-  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.cloneMode='clone';this.cloneSrc=null;this.cloneOff=null;this.penPressure=true;this.gradTool='fx';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='fuse';this.donorLib=[];this.donorLastId=null;this.donorActiveId=null;this.forgeActiveDonor=null;this.donorLibOpen=false;this._donorAccessUnsub=null;this.donorPreviewNode=null;this.donorPreviewKey=null;this.donorPreviewToken=0;this.donorPreviewCache=new Map();this.donorPopover=null;this.previewCtx=null;this.fxType='overdrive';this.fxUserPickedQuick=false;this.fxParams={};this.pSel=new Set();this.pLane=0;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
+  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.cloneMode='clone';this.cloneSrc=null;this.cloneOff=null;this.penPressure=true;this.gradTool='fx';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='fuse';this.donorLib=[];this.donorLastId=null;this.donorActiveId=null;this.forgeActiveDonor=null;this.donorLibOpen=false;this._donorAccessUnsub=null;this.donorPreviewNode=null;this.donorPreviewKey=null;this.donorPreviewToken=0;this.donorPreviewCache=new Map();this.donorPopover=null;this.fxType='overdrive';this.fxUserPickedQuick=false;this.fxParams={};this.pSel=new Set();this.pLane=0;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
   this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
   this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.stampSoft=.25;this.stampCut=false;this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
@@ -475,8 +475,7 @@ class SpectralPaint{
  async playPreviewBuffer(channels,sr,onEnded){
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
-  const ctx=this.previewCtx||this.ed.audioContext||new AC();
-  this.previewCtx=ctx;
+  const ctx=this.ed.audioContext||(this.ed.audioContext=new AC());
   if(ctx.state==='suspended')await ctx.resume?.();
   const chCount=Math.max(1,channels.length),len=channels[0].length;
   const buf=ctx.createBuffer(chCount,len,sr||44100);
@@ -485,6 +484,15 @@ class SpectralPaint{
   node.onended=()=>onEnded?.(node);
   node.start(0);
   return node;
+ }
+ /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
+ spawnCoreWorker(body){
+  const fftSrc=typeof root.__XenFFT?.workerSource==='function'?root.__XenFFT.workerSource()+'\n':'';
+  const src="'use strict';"+fftSrc+"const P=("+root.__XenSpectralPaintCoreSource+")();"+body;
+  if(root.__XenWorker?.spawn)return root.__XenWorker.spawn(src);
+  const url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));
+  const worker=new Worker(url);
+  return {worker,dispose:()=>{try{worker.terminate()}catch{}try{URL.revokeObjectURL(url)}catch{}}};
  }
  syncGridPreviewUI(){
   const btn=this.ed.gridPreviewButton;if(!btn)return;
@@ -606,10 +614,10 @@ class SpectralPaint{
  }
  runGridWorker(msg,signal,onProgress){
   return new Promise((resolve,reject)=>{
-   const src="'use strict';const P=("+root.__XenSpectralPaintCoreSource+")();self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,mapMode:d.mapMode,spread:d.spread,addVoice:d.addVoice,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
-   let url=null,w=null;const done=()=>{try{w?.terminate()}catch{}if(url)(root.__XenWorker?.revokeUrl||URL.revokeObjectURL)(url)};
+   const body="self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,mapMode:d.mapMode,spread:d.spread,addVoice:d.addVoice,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
    const local=()=>{try{const r=P().retuneRange(msg.excerpt,msg.sr,msg.a,msg.b,msg.grid,{strength:msg.strength,mapMode:msg.mapMode,spread:msg.spread,addVoice:msg.addVoice,engine:msg.engine,onProgress});resolve(r)}catch(e){reject(e)}};
-   try{url=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));root.__XenWorker?.trackUrl?.(url);w=new Worker(url)}catch{return root.setTimeout(local,0)}
+   let handle;try{handle=this.spawnCoreWorker(body)}catch{return root.setTimeout(local,0)}
+   const w=handle.worker,done=()=>handle.dispose();
    w.onmessage=e=>{const d=e.data;if(d.progress!=null)onProgress?.(d.progress);else if(d.done){done();resolve(d)}else if(d.error){done();reject(new Error(d.error))}};
    w.onerror=e=>{done();reject(new Error(e.message||'worker failed'))};
    signal?.addEventListener('abort',()=>{done();reject(new DOMException('canceled','AbortError'))},{once:true});
@@ -1530,21 +1538,21 @@ class SpectralPaint{
  workerOK(){
   if(this.worker||this.workerFailed)return !!this.worker;
   try{
-   const src="'use strict';const P=("+root.__XenSpectralPaintCoreSource+")();const sessions=new Map();"+
+   const body="const sessions=new Map();"+
     "self.onmessage=function(e){const d=e.data;try{if(d.kind==='init'){sessions.clear();sessions.set(d.id,P.analyze(d.excerpt,d.sampleRate,d.a,d.b));}"+
     "else if(d.kind==='donor'){const an=sessions.get(d.id);if(an){an.donors=an.donors||{};an.donors[d.slot]=P.prepDonor(d.excerpt,d.sampleRate,d.band);}}"+
     "else if(d.kind==='wet'){const an=sessions.get(d.id);if(an){an.wets=an.wets||{};an.wets[d.slot]=P.analyze(d.excerpt,d.sampleRate,d.a,d.b);}}"+
     "else if(d.kind==='render'){const an=sessions.get(d.id);if(!an)throw new Error('spectral session not analysed');const dn={};for(const k in (d.donorCfg||{}))if(an.donors&&an.donors[k])dn[k]=Object.assign({},d.donorCfg[k],{data:an.donors[k]});const out=P.render(an,d.fields,{ipdLock:d.ipdLock,engine:d.engine,wets:an.wets||{},donors:dn});"+
     "self.postMessage({kind:'result',id:d.id,job:d.job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite},out.channels.map(c=>c.buffer));}}"+
     "catch(err){self.postMessage({kind:'error',id:d.id,job:d.job,message:String(err&&err.message||err)});}};";
-   this.workerURL=URL.createObjectURL(new Blob([src],{type:'application/javascript'}));root.__XenWorker?.trackUrl?.(this.workerURL);
-   this.worker=new Worker(this.workerURL);
+   this._workerHandle=this.spawnCoreWorker(body);
+   this.worker=this._workerHandle.worker;
    this.worker.onmessage=e=>this.onWorker(e.data);
    this.worker.onerror=e=>{console.warn('[Spectral Paint] worker failed, computing on the main thread:',e.message);this.dropWorker();this.workerFailed=true;if(this.session)this.initRunner(this.session);this.scheduleRender(0)};
    return true;
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
- dropWorker(){try{this.worker?.terminate()}catch{}this.worker=null;if(this.workerURL){(root.__XenWorker?.revokeUrl||URL.revokeObjectURL)(this.workerURL);this.workerURL=null}}
+ dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null}
  initRunner(s){
   if(this.workerOK())this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
   else s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
