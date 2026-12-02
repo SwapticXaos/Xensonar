@@ -132,8 +132,10 @@ function sameAudioDoc(a,b){
  return true;
 }
 
+let _spInstSeq=0;
 class SpectralPaint{
  constructor(editor){
+  this._instId=++_spInstSeq;
   this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.morphAxis='free';this.eraserMode='attenuate';this.brushMode='paint';
   this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.cloneMode='clone';this.cloneSrc=null;this.cloneOff=null;this.penPressure=true;this.gradTool='fx';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='fuse';this.donorLib=[];this.donorLastId=null;this.donorActiveId=null;this.forgeActiveDonor=null;this.donorLibOpen=false;this._donorAccessUnsub=null;this.donorPreviewNode=null;this.donorPreviewKey=null;this.donorPreviewToken=0;this.donorPreviewCache=new Map();this.donorPopover=null;this.fxType='overdrive';this.fxUserPickedQuick=false;this.fxParams={};this.pSel=new Set();this.pLane=0;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
   this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
@@ -1613,8 +1615,8 @@ class SpectralPaint{
   const lay=core.layout(a,b),C=Math.min(2,doc.channels.length),n=lay.frames*core.ROWS;
   const fields={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);fields.gain.push(g);fields.dy.push(new Float32Array(n));fields.dx.push(new Float32Array(n))}
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
-  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,baseAsset:this.ed.committedAsset||this.ed.source?.sourceAsset||null,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
-   preview:null,work:null,asset:null,vis:[],version:0,renderedVersion:-1,renderCache:new Map()};
+  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,baseAsset:this.ed.source?.sourceAsset||this.ed.committedAsset||null,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+   preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
   this.undoStack=[];this.redoStack=[];
   this.initRunner(this.session);
   if(B-A>max)this.notice(`Painting in a ${MAX_SEC} s compute window (${(a/sr).toFixed(1)}–${(b/sr).toFixed(1)} s); it widens or commits automatically as you paint.`);
@@ -1643,13 +1645,17 @@ class SpectralPaint{
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   const e0=Math.max(0,a2-core.N),e1=Math.min(doc.frames,b2+core.N);
-  Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,asset:null,vis:[],rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
-  this.warp=null;s.wetKey={};s.wetJobs={};s.wetAssets={};s.donorSent={};if(s.donorAnchor)for(const k in s.donorAnchor)s.donorAnchor[k]+=off;this.pSel=new Set();this.pEdit=null;this.updateVis(0,lay.frames-1,0,R-1);this.initRunner(s);this.scheduleRender(0);
+  Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
+  this.warp=null;this.warpImg=null;this.warpPx=null;s.wetKey={};s.wetJobs={};s.wetAssets={};s.donorSent={};if(s.donorAnchor)for(const k in s.donorAnchor)s.donorAnchor[k]+=off;this.pSel=new Set();this.pEdit=null;this.updateVis(0,lay.frames-1,0,R-1);this.initRunner(s);this.scheduleRender(0);
   this.notice(`Spectral window widened to ${(a2/s.sr).toFixed(1)}–${(b2/s.sr).toFixed(1)} s.`,2500);
  }
  cancelQueuedRenders(){
   this.renderQueued=false;
   if(this._queuedResolvers.length){const rs=this._queuedResolvers;this._queuedResolvers=[];for(const r of rs)try{r(false)}catch{}}
+ }
+ clearOverlay(){
+  if(this.overlay){try{const ctx=this.overlay.getContext('2d');if(ctx)ctx.clearRect(0,0,this.overlay.width,this.overlay.height)}catch{}}
+  this.requestDraw();
  }
  discard(message){
   if(this.pending){this.pending.resolve(false);this.pending=null}
@@ -1657,7 +1663,8 @@ class SpectralPaint{
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   this.bypassPreview=false;
-  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.pSel=new Set();this.pEdit=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;
+  this.clearOverlay();
   if(message)this.ed.setStatus(message);
   this.ed.options.onViewChange?.();this.sync();
  }
@@ -1666,7 +1673,7 @@ class SpectralPaint{
   if(this.gridCache&&!sameAudioDoc(this.gridCache.doc,this.ed.doc)){this.stopGridPreview();this.gridCache=null}
   if(this.gridJob&&!sameAudioDoc(this.gridDoc,this.ed.doc)){try{this.gridJob.abort()}catch{}}
   this.ed.refreshGridStatus?.();
-  if(!this.session||this.applying)return;
+  if(!this.session||this.applying){this.warp=null;this.warpImg=null;this.warpPx=null;this.clearOverlay();return}
   if(sameAudioDoc(this.session.doc,this.ed.doc)){this.session.doc=this.ed.doc;this.requestDraw();return}
   this.discard(this.dirty?'The audio changed: the open spectral edits were discarded.':null);
  }
@@ -1774,7 +1781,7 @@ class SpectralPaint{
    if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
    return;
   }
-  const stateKey=`sp:${s.id}:${p.sig||p.version}`;
+  const stateKey=`sp:${this._instId}:${s.id}:${p.sig||p.version}`;
   s.preview=d.channels;
   if(!s.work)s.work=s.doc.channels.map(ch=>ch.slice());
   for(let c=0;c<s.C;c++)s.work[c].set(d.channels[c],s.a);
@@ -1915,7 +1922,13 @@ class SpectralPaint{
    const b=st.box;b.c0=Math.min(b.c0,hc0);b.c1=Math.max(b.c1,hc1);b.r0=Math.min(b.r0,hr0);b.r1=Math.max(b.r1,hr1);
    if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,hc0);s.liveDirty.c1=Math.max(s.liveDirty.c1,hc1)}
    else s.liveDirty={c0:hc0,c1:hc1};
-   s.version++;this.updateVis(hc0,hc1,hr0,hr1);
+   s.version++;
+   if(this.stroke&&this.stroke.id>=0){
+    const vd=s.visDirty;
+    if(vd){vd.c0=Math.min(vd.c0,hc0);vd.c1=Math.max(vd.c1,hc1);vd.r0=Math.min(vd.r0,hr0);vd.r1=Math.max(vd.r1,hr1)}
+    else s.visDirty={c0:hc0,c1:hc1,r0:hr0,r1:hr1};
+    this.requestDraw();
+   }else this.updateVis(hc0,hc1,hr0,hr1);
   }
   return hit;
  }
@@ -2107,11 +2120,12 @@ class SpectralPaint{
   const s=this.session;
   this.stroke=null;
   if(st&&st.tool!=='partial'&&this.pEdit){this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.syncPartials()}
-  if(!st||!s||st.box.c1<0){this.requestDraw();if(this.renderQueued&&!this.workerBusy)this.flushQueuedRender();return}
+  if(!st||!s||st.box.c1<0){this.flushVis();this.requestDraw();if(this.renderQueued&&!this.workerBusy)this.flushQueuedRender();return}
   const {c0,c1}=st.box,R=P().ROWS,F=s.fields;
   /* undo entry: the touched columns before and after (whole columns, so later strokes with other row ranges compose exactly) */
   const cols=[...st.base.keys()].sort((a,b)=>a-b),after=new Map(cols.map(c=>{const o=c*R,v={};for(const n of Object.keys(F))v[n]=F[n].map(f=>f.slice(o,o+R));return [c,v]}));
   this.undoStack.push({id:++this._strokeIdSeq,cols,before:st.base,after,c0,c1});this.redoStack=[];s.version++;
+  this.flushVis();
   this.ed.setStatus(`Spectral stroke ${this.undoStack.length} · the picture shows the result now; the sound follows… Play, Loop and B · Project hear it; Apply Spectral writes it.`);
   this.scheduleRender();
  }
@@ -2119,7 +2133,7 @@ class SpectralPaint{
   const s=this.session,R=P().ROWS,F=s.fields;
   /* a field created after this entry was recorded is still at its default in these columns (the later strokes are undone first) */
   for(const c of entry.cols){const v=entry[which].get(c),o=c*R;for(const n of Object.keys(v))if(F[n])for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o)}
-  s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
+  s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
  }
  undo(){
   if(!this.undoStack.length||!this.session)return false;
@@ -2129,7 +2143,7 @@ class SpectralPaint{
    if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
    if(this.pending){this.pending.resolve(false);this.pending=null}
    this.cancelQueuedRenders();
-   this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.renderedVersion=this.session.version;
+   this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('All spectral strokes undone · the original audio shows again (Redo brings them back).');
   }else{
    this.session.liveDirty=null;
@@ -2145,7 +2159,7 @@ class SpectralPaint{
    if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
    if(this.pending){this.pending.resolve(false);this.pending=null}
    this.cancelQueuedRenders();
-   this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.renderedVersion=this.session.version;
+   this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('Spectral clear redone.');this.sync();return true;
   }
   this.session.liveDirty=null;
@@ -2174,7 +2188,7 @@ class SpectralPaint{
   }
   if(!cols.length){this.discard('Spectral edits cleared · the original audio is untouched.');return}
   this.undoStack.push({id:++this._strokeIdSeq,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:true});
-  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.warp=null;s.liveDirty=null;this.bypassPreview=false;
+  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   if(this.pending){this.pending.resolve(false);this.pending=null}
@@ -2202,12 +2216,18 @@ class SpectralPaint{
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
-   this.applying=true;this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;
+   this.applying=true;this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;
+   this.clearOverlay();
    await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]})`,{preserveChain:true,adoptAsset,dirtyRange});
    return true;
   }finally{this.applying=false;this.sync()}
  }
  /* ---------- overlay: live picture, session frame, edit tint, brush ring, stamp ghost ---------- */
+ flushVis(){
+  const s=this.session;if(!s?.visDirty)return;
+  const d=s.visDirty;s.visDirty=null;
+  this.updateVis(d.c0,d.c1,d.r0,d.r1);
+ }
  updateVis(c0,c1,r0,r1){
   const s=this.session;if(!s)return;const R=P().ROWS,M=s.lay.frames,F=s.fields;
   for(let ch=0;ch<s.C;ch++){
@@ -2384,6 +2404,7 @@ class SpectralPaint{
    let liveRect=null;
    if(live){const w=this.liveImage(W,H);if(w){ctx.drawImage(w.canvas,w.x0,0,w.x1-w.x0,Math.min(H,w.H));liveRect=w}}
    if(!live){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
+    this.flushVis();
     ctx.save();ctx.globalAlpha=.16;ctx.imageSmoothingEnabled=true;const f=this.fv();
     const cx0=X(s.lay.first+core.N/2-core.HOP/2),cw=X(s.lay.first+core.N/2-core.HOP/2+s.lay.frames*core.HOP)-cx0,R=core.ROWS;
     for(let ch=0;ch<s.C;ch++)if(s.vis[ch]){const sy=(1-f.hi)*(R-1),sh=(f.hi-f.lo)*(R-1);ctx.drawImage(s.vis[ch],0,sy,s.lay.frames,Math.max(1,sh),cx0,ch*laneH,cw,laneH)}

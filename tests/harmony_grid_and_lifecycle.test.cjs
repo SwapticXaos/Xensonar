@@ -1398,7 +1398,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
   assert.match(labSrc, /if\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\)\{__xenPreviewCue\.set\(sec\);void ed\.playSelection\(\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts playSelection immediately from cue');
   assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
-  assert.match(labSrc, /if\(sx!=null&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
+  assert.match(labSrc, /if\(sx!=null&&Number\.isFinite\(sx\)&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
 
   // 3) Spectrogram: stereo dual-real FFT accuracy + dual-canvas non-starving queue (>2s elapsed) + ImageData reuse
   let fakeNow = 1000;
@@ -1622,6 +1622,236 @@ test('UX 19: Donor brush uses Extract Timbre DNA helix icon, never freezes main 
   assert.deepEqual(results, [true, true, true, true], 'All coalesced renderNow() promises resolved cleanly on completion');
   assert.equal(sp.workerBusy, false, 'Worker idle after coalesced render completes');
   assert.equal(sp.renderQueued, false, 'No stray queued renders remain');
+});
+
+test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed), spectral cache checks frame length, and Golden Move/preview never double-play', async () => {
+  // 1) Spectral cache frame-length isolation: seedFrom / adoptState / entryFor reject mismatched songs
+  const specWin = {
+    performance: { now: () => Date.now() },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const specCtx = {
+    window: specWin, globalThis: specWin,
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint16Array,
+    Map, Set, WeakMap, Array, Object, Number, isFinite,
+    performance: specWin.performance,
+    setTimeout: specWin.setTimeout,
+    clearTimeout: specWin.clearTimeout,
+  };
+  vm.createContext(specCtx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), specCtx);
+  const SPEC = specCtx.window.__XenWaveSpectral;
+
+  const songA = {
+    sampleRate: 48000, channelCount: 1,
+    leftSamples: new Float32Array(48000 * 2).fill(0.25),
+    monoSamples: new Float32Array(48000 * 2).fill(0.25),
+    __specStateKey: 'songA:s1',
+  };
+  const songB = {
+    sampleRate: 48000, channelCount: 1,
+    leftSamples: new Float32Array(48000 * 4).fill(0.1),
+    monoSamples: new Float32Array(48000 * 4).fill(0.1),
+    __specStateKey: 'songB:s1',
+  };
+  const eA = SPEC.levels(songA, [songA.monoSamples], { startSec: 0, durationSec: 2 }, 100, 32);
+  assert.ok(eA && eA.frames === 96000);
+  // Attempting to seed or adopt Song A (2s) into Song B (4s) MUST be refused!
+  assert.equal(SPEC.seedFrom(songA, songB, 0, 48000), 0, 'seedFrom MUST refuse cross-length song seeding');
+  assert.equal(SPEC.adoptState(songA, songB), false, 'adoptState MUST refuse cross-length adoption');
+  assert.equal(SPEC.hasState(songB), false, 'Song B MUST NOT inherit Song A stateCache map');
+
+  // Even if stateKeys collided, entryFor MUST discard stale entry with mismatched frame count
+  const songBColliding = { ...songB, __specStateKey: 'songA:s1' };
+  const eB = SPEC.levels(songBColliding, [songBColliding.monoSamples], { startSec: 0, durationSec: 2 }, 100, 32);
+  assert.equal(eB.frames, 192000, 'entryFor MUST discard mismatched-length cached entry instead of reusing Song A');
+  assert.notEqual(eB, eA);
+
+  // 2) Verify source-level invariants in wave-ui, lab.js, 07_composition_and_preview_ui, 02_donor_routing_and_hearing, and spaint
+  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
+  const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+
+  assert.match(uiSrc, /this\.committedAsset=null;\s*this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
+  assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
+  assert.match(uiSrc, /const playTok=\+\+this\.playToken;[\s\S]*?await this\.audioContext\.resume\(\);if\(this\.playToken!==playTok\|\|!this\.overlay\)return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
+  assert.match(uiSrc, /stopAllAudio\(\)\{for\(const e of liveEditors\)/, '__XenWaveUIW01 exposes stopAllAudio()');
+  assert.match(prevUiSrc, /async playLoop[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playLoop stops all Wave Editor audio');
+  assert.match(prevUiSrc, /async playOnceFrom[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playOnceFrom stops all Wave Editor audio');
+  assert.match(prevUiSrc, /if\(this\.__seamOldNode\)/, 'I6e.stop cleans up in-flight seam crossfade nodes');
+  assert.match(hearingSrc, /Id\.playOnceFrom=async\(/, 'Id.playOnceFrom is wrapped to stop competing audio sources');
+  assert.match(labSrc, /if\(editorOn\)overviewCacheRef\.current=null;/, 'RGe clears stale closed-editor overview cache when editor is active');
+  assert.match(labSrc, /if\(editorOn\)detailCacheRef\.current=null;/, 'RGe clears stale closed-editor detail cache when editor is active');
+  assert.match(labSrc, /if\(event\.detail>=2\)return;/, 'Taktometer onClick ignores double-click second click');
+  assert.match(labSrc, /if\(ed\?\.goldenMoveArmed\)return false;/, 'Taktometer onSeek ignores clicks while Golden Move is armed');
+  assert.match(spSrc, /sp:\$\{this\._instId\}:\$\{s\.id\}:/, 'SpectralPaint namespaces stateCache keys per instance');
+
+  // 3) Behavioral async test: overlapping Editor.preview() calls start ONLY ONE AudioBufferSourceNode (zero double playback!)
+  const startedNodes = [];
+  const stoppedNodes = [];
+  const resumeResolvers = [];
+  class FakeAudioContext {
+    constructor() { this.currentTime = 0; }
+    resume() { return new Promise(res => resumeResolvers.push(res)); }
+    suspend() {}
+    createBuffer(ch, len, sr) { return { duration: len / sr, copyToChannel() {} }; }
+    createBufferSource() {
+      const node = {
+        buffer: null, onended: null,
+        connect() {}, disconnect() {},
+        start() { startedNodes.push(node); },
+        stop() { stoppedNodes.push(node); },
+      };
+      return node;
+    }
+  }
+  const win = {
+    AudioContext: FakeAudioContext,
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+    setTimeout: () => 0, clearTimeout: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+  };
+  const makeMockEl = () => ({
+    style: {}, dataset: {},
+    classList: { add() {}, remove() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    addEventListener() {}, removeEventListener() {},
+    append() {}, appendChild() {}, replaceChildren() {}, remove() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 120, bottom: 120 }),
+  });
+  const uiCtx = {
+    window: win, globalThis: win,
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    document: {
+      createElement: makeMockEl,
+      createElementNS: makeMockEl,
+      createTextNode: t => String(t),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {}, removeEventListener() {},
+      hidden: false,
+    },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Array, Object, Number, Set, Map, WeakMap,
+    Promise, DOMException, performance: { now: () => 0 }, console,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+  };
+  vm.createContext(uiCtx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015-xen-wave-editor-w01-modules.js', 'utf8'), uiCtx);
+  vm.runInContext(uiSrc, uiCtx);
+
+  const detailCanvas = uiCtx.document.createElement('canvas');
+  detailCanvas.closest = () => null;
+  const sr = 48000, samples = new Float32Array(sr);
+  const srcA = { id: 'a', label: 'A', durationSec: 1, sampleRate: sr, channelCount: 1, sourceAsset: { sampleRate: sr, channelCount: 1, leftSamples: samples, monoSamples: samples } };
+  const detach = uiCtx.window.__XenWaveUIW01.attach({
+    source: srcA, detailCanvas, overviewCanvas: null, meterCanvas: null,
+    selection: { fineLoopRange: { startSec: 0, durationSec: 1 }, detailViewport: { startSec: 0, durationSec: 1 } },
+    onCommit() {}, onSelection() {}, stopSourcePreview() {}, onViewChange() {},
+  });
+  const ed = uiCtx.window.__XenWaveUIW01.getEditor(detailCanvas);
+  ed.overlay = makeMockEl();
+  ed.clearPlayheads = () => {};
+  ed.startPlayhead = () => {};
+
+  // Fire TWO concurrent preview() calls before resume() resolves (simulating double-click / rapid Taktometer clicks)
+  const pr1 = ed.preview('document', { from: 0, to: sr });
+  const pr2 = ed.preview('document', { from: 1000, to: sr });
+  assert.equal(resumeResolvers.length, 2, 'Both calls awaited audioContext.resume()');
+  resumeResolvers.forEach(fn => fn());
+  await Promise.all([pr1, pr2]);
+  assert.equal(startedNodes.length, 1, 'ONLY the latest preview() call may start an AudioBufferSourceNode (zero double playback!)');
+  assert.ok(ed.audioNode === startedNodes[0]);
+
+  // Loading a new song resets committedAsset and stops playback
+  ed.committedAsset = srcA.sourceAsset;
+  const samplesB = new Float32Array(sr * 2);
+  const srcB = { id: 'b', label: 'B', durationSec: 2, sampleRate: sr, channelCount: 1, sourceAsset: { sampleRate: sr, channelCount: 1, leftSamples: samplesB, monoSamples: samplesB } };
+  ed.update({
+    source: srcB, detailCanvas, overviewCanvas: null, meterCanvas: null,
+    selection: { fineLoopRange: { startSec: 0, durationSec: 2 }, detailViewport: { startSec: 0, durationSec: 2 } },
+    onCommit() {}, onSelection() {}, stopSourcePreview() {}, onViewChange() {},
+  });
+  assert.equal(ed.committedAsset, null, 'Loading a new song MUST reset committedAsset to null');
+  assert.equal(stoppedNodes.length, 1, 'Loading a new song MUST stop any playing audioNode');
+  assert.equal(ed.audioNode, null);
+  detach();
+});
+
+test('Perf 21: Radix-4 __XenFFT matches exact DFT across N=2..4096 and SpectralPaint defers updateVis() during brush strokes', () => {
+  // 1) Radix-4 __XenFFT accuracy across all powers of two (odd & even log2)
+  const fftCtx = { window: {}, globalThis: null, Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Map, Set, Array, Object, Number };
+  fftCtx.globalThis = fftCtx.window;
+  vm.createContext(fftCtx);
+  vm.runInContext(fs.readFileSync('src/audio/00_dsp_primitives.js', 'utf8'), fftCtx);
+  const FFT = fftCtx.window.__XenFFT;
+
+  for (const n of [2, 4, 8, 16, 32, 64, 256, 1024, 2048, 4096]) {
+    const origRe = new Float64Array(n), origIm = new Float64Array(n);
+    const re = new Float64Array(n), im = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      origRe[i] = re[i] = Math.sin(i * 0.37 + 0.1) + 0.5 * Math.cos(i * 1.13);
+      origIm[i] = im[i] = Math.cos(i * 0.51 - 0.2);
+    }
+    FFT.fft(re, im, false);
+    let eTime = 0, eFreq = 0;
+    for (let i = 0; i < n; i++) { eTime += origRe[i] * origRe[i] + origIm[i] * origIm[i]; eFreq += re[i] * re[i] + im[i] * im[i]; }
+    assert.ok(Math.abs(eFreq / n - eTime) < 1e-9 * n, `Parseval failed for N=${n}`);
+    FFT.fft(re, im, true, true);
+    let maxErr = 0;
+    for (let i = 0; i < n; i++) maxErr = Math.max(maxErr, Math.abs(re[i] - origRe[i]), Math.abs(im[i] - origIm[i]));
+    assert.ok(maxErr < 1e-11, `Inverse FFT round-trip error ${maxErr} too large for N=${n}`);
+  }
+
+  // 2) Deferred updateVis() during active brush strokes: 20 dabs -> 0 updateVis calls; endStroke() -> 1 updateVis call
+  const core = loadCore();
+  const spWin = {
+    __XenSpectralPaintCore: core,
+    __XenSpectralPaintCoreSource: 'function makeSpectralPaintCore(){return {}}',
+    performance: { now: () => 0 },
+    setTimeout: () => 0, clearTimeout: () => {},
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+  };
+  const ctx = {
+    window: spWin, globalThis: spWin, self: spWin,
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, ArrayBuffer,
+    Map, Set, Array, Object, Number, isFinite, Promise, console,
+    performance: spWin.performance,
+    setTimeout: spWin.setTimeout, clearTimeout: spWin.clearTimeout,
+    requestAnimationFrame: spWin.requestAnimationFrame, cancelAnimationFrame: spWin.cancelAnimationFrame,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  const SP = ctx.window.__XenSpectralPaint;
+
+  const sr = 48000, len = sr;
+  const ch = new Float32Array(len);
+  const doc = { id: 'p21', revision: 1, sampleRate: sr, frames: len, channels: [ch], selection: { start: 0, end: len }, viewport: { start: 0, end: len } };
+  const fakeEd = {
+    doc, source: { sourceAsset: { sampleRate: sr, channelCount: 1, leftSamples: ch, monoSamples: ch } },
+    overlay: true, options: { detailCanvas: { width: 400, height: 120, addEventListener() {}, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 120 }) }, onViewChange() {} },
+    setStatus() {}, refresh() {},
+  };
+  const sp = SP.create(fakeEd);
+  sp.workerFailed = true;
+  const s = sp.ensureSession(len / 2);
+  let visCalls = 0;
+  sp.updateVis = () => { visCalls++; };
+  sp.scheduleRender = () => {};
+  sp.sync = () => {};
+  sp.stroke = { id: 1, tool: 'brush', chans: [0], base: new Map(), weight: new Map(), box: { c0: 1e9, c1: -1, r0: 1e9, r1: -1 } };
+  for (let k = 0; k < 20; k++) {
+    sp.cells(10 + k, 12 + k, 100, 110, () => 0.5, (i, r, c, b, w) => { s.fields.gain[c][i] = b.gain[c][r] * (1 + w); });
+  }
+  assert.equal(visCalls, 0, 'Active brush stroke MUST defer updateVis() across consecutive dabs (0 calls during 20 dabs)');
+  assert.ok(s.visDirty && s.visDirty.c0 === 10 && s.visDirty.c1 === 31, 'visDirty accumulates union bounds of all dabs');
+  sp.endStroke();
+  assert.equal(visCalls, 1, 'endStroke() flushes deferred visDirty in exactly 1 updateVis() call');
+  assert.equal(s.visDirty, null, 'visDirty cleared after flush');
 });
 
 

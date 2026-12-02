@@ -70,9 +70,10 @@ globalThis.__XenDonorAccess=Object.freeze({
   const entry=await __DonorLibraryF36.donorLibrary.save(name,'song capture',{source:{label:asset.fileName,durationSec:dur,sampleRate,channelCount:asset.channelCount,sourceAsset:asset},selection:{fineLoopRange:{startSec:0,durationSec:dur},detailViewport:{startSec:0,durationSec:dur}},readMode:'hybrid',sourceAdapterId:'local-file'});
   return entry;
  }});
-const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id);
+const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id),__rawPlayOnceF317=Id.playOnceFrom.bind(Id);
 Id.stop=()=>{__rawStopF317();window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));};
-Id.playLoop=async(...args)=>{Vt.stop();xt.stop();const ok=await __rawPlayF317(...args);window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));return ok;};
+Id.playLoop=async(...args)=>{Vt.stop();xt.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const ok=await __rawPlayF317(...args);window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));return ok;};
+Id.playOnceFrom=async(...args)=>{Vt.stop();xt.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();const ok=await __rawPlayOnceF317(...args);window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));return ok;};
 const __proofBufferF317=xt.renderDonorProofToBuffer.bind(xt);
 xt.renderDonorProofToBuffer=async(source,model,kind,isCancelled,progress)=>kind==='sample'?__donorSampleBufferF317(xt.getContext(),source,isCancelled):__proofBufferF317(source,model,kind,isCancelled,progress);
 
