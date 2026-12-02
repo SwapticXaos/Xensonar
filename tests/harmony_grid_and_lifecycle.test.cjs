@@ -2436,3 +2436,49 @@ test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped 
   ed.stopAudio();
   detach();
 });
+
+test('UX 25: Zero main-thread IDB autosaves or idle 60 Hz overlay redraws during Play / Loop / Taktometer seek', () => {
+  const expSrc = fs.readFileSync('src/forge/module_bundle/21_experimentStatePersistence.js', 'utf8');
+  const intakeSrc = fs.readFileSync('src/forge/module_bundle/22_materialIntakePersistence.js', 'utf8');
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const runtimeSrc = fs.readFileSync('src/01_app_runtime.js', 'utf8');
+
+  // 1) experimentStatePersistence ignores transient Vt.stop() fields (generation, phase, error, auditionKind, candidateSource)
+  const rtSubMatch = /unsubRuntime\s*=\s*subscribeChanges\(args\.runtime[^;]+/.exec(expSrc);
+  assert.ok(rtSubMatch, 'Located runtime subscription in 21_experimentStatePersistence.js');
+  for (const key of ['generation', 'phase', 'error', 'auditionKind', 'candidateSource']) {
+    assert.ok(rtSubMatch[0].includes(`'${key}'`), `experimentStatePersistence MUST ignore transient Vt field '${key}' so Play/Stop/Loop never triggers 500-800ms IDB autosave`);
+  }
+
+  // 2) Both orphan pruners check lightweight listKeysPrefix FIRST and short-circuit before listPrefix('workspace:')
+  const expPruneStart = expSrc.indexOf('const pruneOrphanAssets');
+  assert.ok(expPruneStart >= 0, 'Located pruneOrphanAssets in 21_experimentStatePersistence.js');
+  const expPrune = expSrc.slice(expPruneStart);
+  assert.ok(
+    expPrune.indexOf('listKeysPrefix(ASSET_PREFIX)') >= 0 &&
+    expPrune.indexOf('listKeysPrefix(ASSET_PREFIX)') < expPrune.indexOf("listPrefix('workspace:')"),
+    'experimentStatePersistence pruneOrphanAssets MUST check listKeysPrefix before deserializing workspaces via listPrefix'
+  );
+  const intakePruneStart = intakeSrc.indexOf('async function pruneUnreferencedAssets');
+  assert.ok(intakePruneStart >= 0, 'Located pruneUnreferencedAssets in 22_materialIntakePersistence.js');
+  const intakePrune = intakeSrc.slice(intakePruneStart);
+  assert.ok(
+    intakePrune.indexOf('listKeysPrefix(ASSET_PREFIX)') >= 0 &&
+    intakePrune.indexOf('listKeysPrefix(ASSET_PREFIX)') < intakePrune.indexOf('listPrefix(WORKSPACE_PREFIX)'),
+    'materialIntakePersistence pruneUnreferencedAssets MUST check listKeysPrefix before deserializing workspaces via listPrefix'
+  );
+
+  // 3) Background autosave timers defer while audio is playing, and off-thread putLarge handles >= 512 KB rows
+  assert.match(expSrc, /isPreviewPlaying\s*=\s*\(\)\s*=>/, 'experimentStatePersistence defers background autosave while audio plays');
+  assert.match(expSrc, /putRow\s*=\s*\(row\)\s*=>\s*\(args\.storage\.putLarge\s*\?\?\s*args\.storage\.put\)\(row\)/, 'experimentStatePersistence uses putLarge off-thread worker for workspace/backup writes');
+  assert.match(intakeSrc, /__XenWaveUIW01\?\.anyPlaying\?\.\(\)\s*\|\|\s*globalThis\.__XenRawPreviewPlaying\?\.\(\)/, 'materialIntakePersistence defers background IDB write while audio plays');
+  assert.match(runtimeSrc, /if\(bytes<512\*1024\)return null;/, 'putLarge offloads typed-array rows >= 512 KB off the main thread');
+
+  // 4) lGe does NOT persist Material Intake on ephemeral status text (R) changes during Play/Stop/Taktometer seek
+  assert.match(labSrc, /F6e\(o,\{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:__statusRef\.current\}\)\},\[o,b,y,c,s,p\]\)/, 'lGe persists only on real source/selection changes, never on ephemeral status text updates');
+
+  // 5) t4e SpectralForge overlay does NOT burn 60/120 Hz rAF when idle
+  const t4eLine = labSrc.split('\n').find(l => l.startsWith('function t4e('));
+  assert.ok(t4eLine && t4eLine.includes('if(a){let loopId=0') && t4eLine.includes('pointermove'), 't4e SpectralForge overlay runs rAF loop only while playing and is event-driven when idle');
+});
+

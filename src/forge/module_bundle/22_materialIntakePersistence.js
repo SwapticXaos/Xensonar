@@ -254,10 +254,12 @@ async function pruneUnreferencedAssets(extraKeep = []) {
       if (sa?.__materialIntakeAssetRef) live.add(sa.__materialIntakeAssetRef);
       else if (sa) live.add(ASSET_PREFIX + assetFingerprint(sa));
     }
-    const [workspaces, presets, assetKeys] = await Promise.all([
+    const assetKeys = await recordStore.listKeysPrefix(ASSET_PREFIX);
+    const candidates = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+    if (!candidates.length) return;
+    const [workspaces, presets] = await Promise.all([
       recordStore.listPrefix(WORKSPACE_PREFIX),
       recordStore.listPrefix('donor-library:preset:'),
-      recordStore.listKeysPrefix(ASSET_PREFIX),
     ]);
     for (const row of workspaces) {
       const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
@@ -268,7 +270,7 @@ async function pruneUnreferencedAssets(extraKeep = []) {
       const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
       if (typeof ref === 'string') live.add(ref);
     }
-    const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+    const orphans = candidates.filter(id => !live.has(id));
     if (orphans.length) await recordStore.putMany([], orphans);
   } catch (_) { /* best-effort orphan cleanup must never disrupt saves */ }
 }
@@ -303,10 +305,22 @@ const prior = pending.get(key);
 if (prior?.timer)
 clearTimeout(prior.timer);
 const entry = { state: snap, timer: null };
-entry.timer = setTimeout(() => {
+let wasPlaying = false;
+const fireWrite = () => {
+if (globalThis.__XenWaveUIW01?.anyPlaying?.() || globalThis.__XenRawPreviewPlaying?.()) {
+wasPlaying = true;
+entry.timer = setTimeout(fireWrite, 1000);
+return;
+}
+if (wasPlaying) {
+wasPlaying = false;
+entry.timer = setTimeout(fireWrite, 1000);
+return;
+}
 pending.delete(key);
 void writeNow(key, entry.state);
-}, 550);
+};
+entry.timer = setTimeout(fireWrite, 550);
 pending.set(key, entry);
 attachBrowserFlushHooks();
 }
