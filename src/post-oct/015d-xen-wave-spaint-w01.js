@@ -568,15 +568,41 @@ class SpectralPaint{
  async playPreviewBuffer(channels,sr,onEnded){
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
+  const wasCold=!this.ed.audioContext||this.ed.audioContext.state!=='running';
   const ctx=this.ed.audioContext||(this.ed.audioContext=new AC());
   if(ctx.state==='suspended')await ctx.resume?.();
-  const chCount=Math.max(1,channels.length),len=channels[0].length;
-  const buf=ctx.createBuffer(chCount,len,sr||44100);
+  const chCount=Math.max(1,channels.length),len=channels[0].length,rate=sr||44100;
+  const buf=ctx.createBuffer(chCount,len,rate);
   for(let c=0;c<chCount;c++)buf.copyToChannel(channels[c],c);
-  const node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);
-  node.onended=()=>onEnded?.(node);
-  node.start(0);
+  const node=ctx.createBufferSource();node.buffer=buf;
+  const dur=len/rate,lead=(wasCold||ctx.currentTime<.05)?.025:.015,t0=ctx.currentTime+lead;
+  if(typeof ctx.createGain==='function'){
+   const fade=ctx.createGain(),fadeIn=Math.min(.01,dur*.25);
+   if(typeof fade.gain?.setValueAtTime==='function'&&typeof fade.gain?.linearRampToValueAtTime==='function'){
+    fade.gain.value=0;fade.gain.setValueAtTime(0,t0);fade.gain.linearRampToValueAtTime(1,t0+fadeIn);
+    if(dur>.024){fade.gain.setValueAtTime(1,t0+dur-.01);fade.gain.linearRampToValueAtTime(0,t0+dur)}
+   }
+   node.connect(fade);fade.connect(ctx.destination);node.__fade=fade;node.__ctx=ctx;
+  }else{node.connect(ctx.destination)}
+  node.onended=()=>{try{node.__fade?.disconnect()}catch{}onEnded?.(node)};
+  node.start(t0);
   return node;
+ }
+ softStopPreviewNode(node){
+  if(!node)return;
+  try{node.onended=null}catch{}
+  const fade=node.__fade,ctx=node.__ctx;
+  if(fade&&ctx&&ctx.state==='running'&&typeof fade.gain?.linearRampToValueAtTime==='function'){
+   try{
+    const t0=ctx.currentTime+.01,gp=fade.gain;
+    if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(t0);
+    else{const cur=Number.isFinite(gp.value)?gp.value:1;gp.cancelScheduledValues?.(t0);gp.setValueAtTime(cur,t0)}
+    gp.linearRampToValueAtTime(0,t0+.015);node.stop(t0+.022);
+    root.setTimeout(()=>{try{node.disconnect()}catch{}try{fade.disconnect()}catch{}},90);
+    return;
+   }catch{}
+  }
+  try{node.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}
  }
  /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
  spawnCoreWorker(body){
@@ -596,7 +622,7 @@ class SpectralPaint{
  stopGridPreview(abortJob=true){
   this.gridPreviewToken=(this.gridPreviewToken||0)+1;
   if(abortJob&&this.gridJob){try{this.gridJob.abort()}catch{}}
-  if(this.gridPreviewNode){try{this.gridPreviewNode.stop()}catch{}try{this.gridPreviewNode.disconnect()}catch{}this.gridPreviewNode=null}
+  if(this.gridPreviewNode){const nd=this.gridPreviewNode;this.gridPreviewNode=null;this.softStopPreviewNode(nd)}
   this.syncGridPreviewUI();
  }
  gridCacheKey(doc,a,b,grid,strength,mapMode,spread,addVoice,rootSource){
@@ -865,7 +891,7 @@ class SpectralPaint{
  }
  stopDonorPreview(){
   this.donorPreviewToken++;
-  if(this.donorPreviewNode){try{this.donorPreviewNode.stop()}catch{}try{this.donorPreviewNode.disconnect()}catch{}this.donorPreviewNode=null}
+  if(this.donorPreviewNode){const nd=this.donorPreviewNode;this.donorPreviewNode=null;this.softStopPreviewNode(nd)}
   this.donorPreviewKey=null;
   this.syncDonorPreviewUI();
  }
