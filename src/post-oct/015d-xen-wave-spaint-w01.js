@@ -507,7 +507,7 @@ class SpectralPaint{
   if(s.wetKey[this.fxType]!==this.fxKey(this.fxType))void this.computeWet(s,this.fxType);
  }
  /** a parameter of an effect changed: its processed version is computed again (debounced) and the painted cells follow */
- fxChanged(type){const s=this.session;if(!s)return;const hasPainted=Object.keys(s.fields).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
+ fxChanged(type){const s=this.session;if(!s)return;const hasPainted=Object.keys(s.fields).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
  fxKey(type){if(this.isChainFx(type))return type+'|'+this.chainSignature(type);return type+'|'+JSON.stringify(this.fxValues(type))}
  /** the processed versions of the session window for every painted effect; null when all are ready, else a promise (true = ready) */
  wetsReady(){
@@ -518,7 +518,7 @@ class SpectralPaint{
  }
  computeWet(s,type){
   const key=this.fxKey(type);if(s.wetJobs[type]?.key===key)return s.wetJobs[type].p;
-  const d=root.__XenWaveDSPW01,len=s.excerpt.channels[0].length;if(!d?.render)return Promise.resolve(false);
+  const d=root.__XenWaveDSPW01,len=s.excerpt.channels[0].length,origId=s.id;if(!d?.render)return Promise.resolve(false);
   let nodes,label;
   if(this.isChainFx(type)){
    nodes=this.chainDspNodes(type,s.excerpt.start,len);
@@ -534,7 +534,7 @@ class SpectralPaint{
   }
   this.ed.setStatus('FX brush: processing the window with '+label+'…');
   const p=d.render({jobId:'spfx-'+(++this.job),documentId:s.doc.id,revision:s.doc.revision,sampleRate:s.sr,channels:s.excerpt.channels,range:{start:0,end:len},nodes,tailMode:'truncate'}).then(res=>{
-   if(this.session!==s)return false;
+   if(this.session!==s||s.id!==origId||s.wetJobs[type]?.key!==key)return false;
    const chans=res.channels.slice(0,s.C).map(c=>c.length===len?Float32Array.from(c):Float32Array.from(c.subarray(0,len)));
    const ex={start:s.excerpt.start,channels:chans};
    if(this.worker)this.worker.postMessage({kind:'wet',id:s.id,slot:type,excerpt:ex,sampleRate:s.sr,a:s.a,b:s.b});
@@ -593,7 +593,9 @@ class SpectralPaint{
   btn.textContent=playing?'■ Stop':'▶ Preview';
   btn.setAttribute('aria-pressed',String(playing));
  }
- stopGridPreview(){
+ stopGridPreview(abortJob=true){
+  this.gridPreviewToken=(this.gridPreviewToken||0)+1;
+  if(abortJob&&this.gridJob){try{this.gridJob.abort()}catch{}}
   if(this.gridPreviewNode){try{this.gridPreviewNode.stop()}catch{}try{this.gridPreviewNode.disconnect()}catch{}this.gridPreviewNode=null}
   this.syncGridPreviewUI();
  }
@@ -662,16 +664,16 @@ class SpectralPaint{
   if(this.gridPreviewNode){this.stopGridPreview();return}
   if(!ed.doc?.frames)return;
   if(this.gridJob){this.gridJob.abort();return}
-  const doc=ed.doc,abort=new AbortController();this.gridJob=abort;this.gridDoc=doc;
+  const doc=ed.doc,abort=new AbortController(),gTok=(this.gridPreviewToken=(this.gridPreviewToken||0)+1);this.gridJob=abort;this.gridDoc=doc;
   const pBtn=ed.gridPreviewButton;if(pBtn){pBtn.textContent='Cancel';pBtn.setAttribute('aria-pressed','true')}
   try{
    const pack=await this.computeLiveGrid(out,strength,opts,abort,true);
-   if(!pack)return;
-   ed.stopAudio?.();ed.options.stopSourcePreview?.();this.stopDonorPreview();
+   if(!pack||abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null)return;
+   ed.stopAudio?.({keepGridPreview:true,keepContext:true});ed.options.stopSourcePreview?.();this.stopDonorPreview();
    const chs=pack.result.channels,len=chs[0].length;
    const node=await this.playPreviewBuffer(chs,pack.sr,n=>{if(this.gridPreviewNode===n){this.gridPreviewNode=null;this.syncGridPreviewUI()}});
    if(!node){show('Audio playback is unavailable in this browser.');return}
-   if(abort.signal.aborted){try{node.stop();node.disconnect()}catch{}return}
+   if(abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null){try{node.stop();node.disconnect()}catch{}return}
    this.gridPreviewNode=node;this.syncGridPreviewUI();
    const st=pack.result.stats,addTxt=st.addedVoices?`, +${st.addedVoices} tetrad voice${st.addedVoices>1?'s':''}`:'';
    show(`${pack.note?pack.note+'\n':''}${pack.head}\nPreviewing ${(len/pack.sr).toFixed(2)} s (${st.moved}/${st.notes} notes moved, mean ${st.meanAbs.toFixed(0)} ct${addTxt}) — click Apply Live Room Grid to commit instantly.`);
@@ -893,7 +895,7 @@ class SpectralPaint{
   }
   if(!audio||this.donorPreviewToken!==token)return false;
   try{
-   this.ed.stopAudio?.();this.ed.options.stopSourcePreview?.();this.stopGridPreview();
+   this.ed.stopAudio?.({keepDonorPreview:true,keepContext:true});this.ed.options.stopSourcePreview?.();this.stopGridPreview();
    const len=audio.channels[0].length,sr=audio.sr||44100;
    const node=await this.playPreviewBuffer(audio.channels,sr,n=>{if(this.donorPreviewNode===n){this.donorPreviewNode=null;this.donorPreviewKey=null;this.syncDonorPreviewUI()}});
    if(!node){this.notice('Audio playback is unavailable in this browser.',2500);return false}
@@ -1048,6 +1050,7 @@ class SpectralPaint{
  }
  slotId(text){return String(text).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,48)}
  async selectDonor(value){
+  const tok=(this._donorSelectTok=(this._donorSelectTok||0)+1);
   if(!value){this.donorSlot=null;this.syncDonor();return}
   if(this.donors.has(value)){this.donorSlot=value;this.stampPhase='stamping';this.syncDonor();this.ed.setStatus('Donor “'+this.donors.get(value).name+'” · paint where its timbre should go.');return}
   if(!value.startsWith('lib:'))return;
@@ -1058,8 +1061,9 @@ class SpectralPaint{
    const sliced=this.sliceDonorAudio(a,reg?.startSec,reg?.durationSec);
    if(!sliced)throw Error('this donor has no readable audio');
    this.donors.set(slot,{slot,name:e.name||id,kind:'library',libId:id,channels:sliced.channels,sr:sliced.sr,band:null,timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+   if(this._donorSelectTok!==tok)return;
    this.donorSlot=slot;this.stampPhase='stamping';this.syncDonor();this.notice(`Donor “${e.name||id}” (${sliced.dur.toFixed(1)} s) · Elastic Fusion ready.`,3000);
-  }catch(err){this.notice('Donor could not be loaded: '+(err?.message||err),4000);this.syncDonor()}
+  }catch(err){if(this._donorSelectTok===tok){this.notice('Donor could not be loaded: '+(err?.message||err),4000);this.syncDonor()}}
  }
  /** Capture (R) with the Donor tool: another place of THIS song (as heard now) becomes a donor — its time span, and its band as the donor's band */
  captureDonor(c){
@@ -1148,7 +1152,7 @@ class SpectralPaint{
   s.voices=[...byId.values()].filter(v=>v.f0.length>=3);return s.voices;
  }
  /** the song's skeleton for aiming: its notes as pink lines (the voice the stroke follows brighter) */
- drawVoices(ctx,W,H,k){
+ drawVoices(ctx,W,H,k,cachedRect=null){
   const s=this.session;if(!s)return;
   if(!(s.skel&&s.skelId===s.id)){this.requestSkeleton(s);return}
   const core=P(),doc=this.ed.doc,v=doc.viewport,span=Math.max(1,v.end-v.start),f=this.fv(),stereo=doc.channels.length===2,laneH=stereo?H/2:H,vs=this.voices();
@@ -1157,12 +1161,13 @@ class SpectralPaint{
   for(const vo of vs){const mEnd=vo.m1!=null?vo.m1:vo.m0+vo.f0.length;if(X(mEnd)<0||X(vo.m0)>W)continue;const on=vo===cur;
    for(let ln=0;ln<(stereo?2:1);ln++){ctx.beginPath();vo.f0.forEach((hz,i)=>{const col=vo.ms?vo.ms[i]:vo.m0+i,x=X(col),y=Y(hz,ln);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.setLineDash([6*k,3*k]);ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=2*k;ctx.strokeStyle=on?'rgba(249,168,212,1)':'rgba(249,168,212,.85)';ctx.lineWidth=(on?2.4:1.7)*k;ctx.stroke();ctx.setLineDash([])}}
   if(this.hover){/* which of the song's notes the brush reaches here: its partials inside the brush follow those notes */
-   const g=this.geometry(this.hover.x,this.hover.y),b=this.brushAt(g),R=core.ROWS,du=b.rr/(R-1)*Math.max(.1,this.roundness),ns=this.notesInBrush(Math.round(b.col),g.u-du,g.u+du);
+   const g=this.geometry(this.hover.x,this.hover.y,null,cachedRect),b=this.brushAt(g),R=core.ROWS,du=b.rr/(R-1)*Math.max(.1,this.roundness),ns=this.notesInBrush(Math.round(b.col),g.u-du,g.u+du);
    const fmt=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':hz.toFixed(0)+' Hz';
    const dk=this.donors.get(this.donorSlot),dTag=dk?`${this.donorMode} · ${dk.name.slice(0,22)} · `:'';
    const noteTxt=dk?.follow===false?'keep donor root':(ns.length?'follows '+ns.map(fmt).join(' + '):'no note here — body only');
+   const ky=H/Math.max(1,g.rect.height);
    ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fbcfe8';ctx.textBaseline='top';
-   ctx.fillText(dTag+noteTxt,(this.hover.x-g.rect.left)*k+8*k,(this.hover.y-g.rect.top)*k+6*k)}
+   ctx.fillText(dTag+noteTxt,(this.hover.x-g.rect.left)*k+8*k,(this.hover.y-g.rect.top)*ky+6*k)}
   ctx.restore();
  }
  /** the song's notes inside the brush at a column: those with a partial (n ≤ 16) within the brush's frequency span */
@@ -1191,7 +1196,7 @@ class SpectralPaint{
    for(const ch of st.chans){const a=F[na][ch],b=F[nb][ch],ba=base[na]?.[ch],bb=base[nb]?.[ch];for(let r=0;r<R;r++){const add=a[o+r]-(ba?ba[r]:0);if(add<=0)continue;a[o+r]=(ba?ba[r]:0)+add*(1-t);b[o+r]=Math.min(1,(bb?bb[r]:0)+add*t)}}}
   s.version++;
  }
- donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!Object.keys(s.fields).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
+ donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!Object.keys(s.fields).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
  /** main pitch: among the strong partial tracks (≥ 30 % of the strongest), the lowest */
  /** main pitch: the f0 whose multiples explain most of the partial weight (candidates: strong partials ÷ 1…8) minus a penalty for every
      harmonic it predicts (up to the highest strong partial) that has no partial at all — so neither a sub-octave (predicts gaps) nor an
@@ -1470,7 +1475,7 @@ class SpectralPaint{
    const activeN=this.activeStrokeCount();
    if(!this.dirty&&this.bypassPreview)this.bypassPreview=false;
    if(this.abBtn){this.abBtn.disabled=!this.dirty;this.abBtn.setAttribute('aria-pressed',String(!!this.bypassPreview));this.abBtn.textContent=this.bypassPreview?'Orig':'A/B'}
-   this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty;
+   this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty||!!this.applying;
    this.applyBtn.textContent=activeN?`Apply Spectral (${activeN})`:'Apply Spectral';
    const hidePaintAct=t==='livegrid'&&!this.session;
    if(this.paintActions)this.paintActions.hidden=hidePaintAct;
@@ -1555,15 +1560,17 @@ class SpectralPaint{
  /** a loop of ±(brush width, at least 120 ms) around the pointer, through two band-passes at the pointer's frequency whose width is the
      brush height; moving in frequency glides the filter, moving in time re-cuts the loop (crossfaded) */
  loupeMove(x,y){
-  const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay)return;
+  const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay||ed.activeWorkspace==='scratch')return;
   const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),oct=Math.max(1/12,this.size*g.uPerPx*L/Math.LN2),bw=hz*(Math.pow(2,oct/2)-Math.pow(2,-oct/2)),Q=clamp(hz/bw,.4,30);
   const half=Math.max(Math.round(sr*.12),Math.round(this.size*g.framesPerPx)),t=Math.round(g.frame);
-  const ctx=ed.audioContext||=new AC();ctx.resume?.();
-  const lp=this.loupe,key=doc.revision+'|'+(this.dirty?this.session.renderedVersion:-1);
-  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
-  ed.stopAudio?.();
+  const ctx=ed.audioContext||=new AC();
+  const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
+  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){ctx.resume?.();for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
+  ed.options.stopSourcePreview?.();
+  ed.stopAudio?.({keepContext:true,keepLoupe:true});
+  ctx.resume?.();
   const src=this.previewChannels()||doc.channels,a=clamp(t-half,0,doc.frames-1),b=clamp(t+half,a+1,doc.frames),n=b-a,fade=Math.min(Math.round(sr*.008),n>>2);
   const buf=ctx.createBuffer(Math.min(2,src.length),n,sr);
   for(let c=0;c<buf.numberOfChannels;c++){const d=src[c].slice(a,b);for(let i=0;i<fade;i++){const k=i/fade;d[i]*=k;d[n-1-i]*=k}buf.copyToChannel(d,c)}
@@ -1576,7 +1583,12 @@ class SpectralPaint{
  }
  loupeStop(fade=.04){
   const lp=this.loupe;if(!lp)return;this.loupe=null;
-  try{const ctx=lp.gain.context,now=ctx.currentTime;lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);lp.node.stop(now+fade+.01)}catch{}
+  try{
+   const ctx=lp.gain.context,now=ctx.currentTime;
+   lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);
+   lp.node.stop(now+fade+.01);
+   root.setTimeout(()=>{try{lp.node.disconnect()}catch{}for(const f of lp.filters||[])try{f.disconnect()}catch{}try{lp.gain.disconnect()}catch{}},Math.round((fade+.05)*1000));
+  }catch{}
   this.requestDraw();
  }
  /* ---------- session ---------- */
@@ -1643,6 +1655,8 @@ class SpectralPaint{
   const shift=e=>{e.cols=e.cols.map(c=>c+off);e.c0+=off;e.c1+=off;for(const k of ['before','after'])e[k]=new Map([...e[k]].map(([c,v])=>[c+off,v]))};
   this.undoStack.forEach(shift);this.redoStack.forEach(shift);
   if(this.pending){this.pending.resolve(false);this.pending=null}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
+  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   this.cancelQueuedRenders();
   const e0=Math.max(0,a2-core.N),e1=Math.min(doc.frames,b2+core.N);
   Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
@@ -1658,12 +1672,16 @@ class SpectralPaint{
   this.requestDraw();
  }
  discard(message){
+  if(this.tick){root.clearInterval(this.tick);this.tick=0}
+  if(this.stroke){this.stroke=null;this.finishStroke=null}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
+  this.loupeStop(.01);
   this.bypassPreview=false;
-  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
   this.clearOverlay();
   if(message)this.ed.setStatus(message);
   this.ed.options.onViewChange?.();this.sync();
@@ -1699,12 +1717,12 @@ class SpectralPaint{
    return true;
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
- dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;this.cancelQueuedRenders()}
+ dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
  initRunner(s){
   if(this.workerOK())this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
   else s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
  }
- stackSig(){return this.engine+'|'+this.undoStack.map(e=>e.id||0).join(',')}
+ stackSig(){const pr=this.session?.paramRev||0;return this.engine+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
  /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
  restoreCachedRender(){
   const s=this.session;if(!s||!s.renderCache||!this.dirty)return false;
@@ -1713,9 +1731,9 @@ class SpectralPaint{
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   s.preview=hit.preview;
-  if(!s.work)s.work=s.doc.channels.map(ch=>ch.slice());
-  for(let c=0;c<s.C;c++)s.work[c].set(hit.preview[c],s.a);
-  s.asset=s.C>1?{channelCount:2,leftSamples:s.work[0],rightSamples:s.work[1],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:s.work[0],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
+  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(hit.preview[c],s.a);return o});
+  s.work=work;
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
   s.rendered=true;s.renderedVersion=s.version;this.warp=null;s.liveDirty=null;
   this.ed.options.onViewChange?.();
   return true;
@@ -1742,6 +1760,8 @@ class SpectralPaint{
    this.renderQueued=true;this.sync();
    return new Promise(resolve=>{this._queuedResolvers.push(resolve)});
   }
+  const waiting=this._queuedResolvers.length?this._queuedResolvers.splice(0):null;
+  this.renderQueued=false;
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
   const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine;
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
@@ -1749,7 +1769,7 @@ class SpectralPaint{
   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   let resFn=null;
-  const p=new Promise(resolve=>{resFn=resolve});
+  const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
@@ -1783,9 +1803,10 @@ class SpectralPaint{
   }
   const stateKey=`sp:${this._instId}:${s.id}:${p.sig||p.version}`;
   s.preview=d.channels;
-  if(!s.work)s.work=s.doc.channels.map(ch=>ch.slice());
-  for(let c=0;c<s.C;c++)s.work[c].set(d.channels[c],s.a);
-  s.asset=s.C>1?{channelCount:2,leftSamples:s.work[0],rightSamples:s.work[1],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:s.work[0],monoSamples:s.work[0],sampleRate:s.sr,__specStateKey:stateKey};
+  /* Fresh per-state work buffers so earlier cached spectrograms still in SPEC() pump queue never read overwritten PCM */
+  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(d.channels[c],s.a);return o});
+  s.work=work;
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
   if(s.baseAsset&&!SPEC()?.hasState?.(s.asset))SPEC()?.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
   if(s.renderCache&&p.sig){
    s.renderCache.delete(p.sig);
@@ -1798,8 +1819,8 @@ class SpectralPaint{
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** the shown waveform/spectrum: the preview while a session with edits is open */
- displayAsset(asset){const s=this.session;if(!s?.asset||!this.dirty||this.bypassPreview)return asset;const ed=this.ed;return asset&&(asset===ed.committedAsset||asset===ed.source?.sourceAsset||asset===s.baseAsset)?s.asset:asset}
- previewChannels(){return this.hasPreview()?this.session.work:null}
+ displayAsset(asset){const s=this.session;if(!s?.asset||!this.dirty||this.bypassPreview||this.ed.activeWorkspace==='scratch')return asset;const ed=this.ed;return asset&&(asset===ed.committedAsset||asset===ed.source?.sourceAsset||asset===s.baseAsset)?s.asset:asset}
+ previewChannels(){return this.ed.activeWorkspace!=='scratch'&&this.hasPreview()?this.session.work:null}
  /* ---------- geometry ---------- */
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
  geometry(clientX,clientY,lockLane=null,cachedRect=null){
@@ -1923,7 +1944,7 @@ class SpectralPaint{
    if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,hc0);s.liveDirty.c1=Math.max(s.liveDirty.c1,hc1)}
    else s.liveDirty={c0:hc0,c1:hc1};
    s.version++;
-   if(this.stroke&&this.stroke.id>=0){
+   if(this.stroke){
     const vd=s.visDirty;
     if(vd){vd.c0=Math.min(vd.c0,hc0);vd.c1=Math.max(vd.c1,hc1);vd.r0=Math.min(vd.r0,hr0);vd.r1=Math.max(vd.r1,hr1)}
     else s.visDirty={c0:hc0,c1:hc1,r0:hr0,r1:hr1};
@@ -2133,7 +2154,7 @@ class SpectralPaint{
   const s=this.session,R=P().ROWS,F=s.fields;
   /* a field created after this entry was recorded is still at its default in these columns (the later strokes are undone first) */
   for(const c of entry.cols){const v=entry[which].get(c),o=c*R;for(const n of Object.keys(v))if(F[n])for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o)}
-  s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
+  this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
  }
  undo(){
   if(!this.undoStack.length||!this.session)return false;
@@ -2146,7 +2167,7 @@ class SpectralPaint{
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('All spectral strokes undone · the original audio shows again (Redo brings them back).');
   }else{
-   this.session.liveDirty=null;
+   this.warp=null;this.session.liveDirty=null;
    this.ed.setStatus(e.cleared?'Cleared spectral strokes restored.':'Spectral stroke undone.');
    if(!this.restoreCachedRender())this.scheduleRender();
   }
@@ -2162,7 +2183,7 @@ class SpectralPaint{
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus('Spectral clear redone.');this.sync();return true;
   }
-  this.session.liveDirty=null;
+  this.warp=null;this.session.liveDirty=null;
   this.ed.setStatus('Spectral stroke redone.');
   if(!this.restoreCachedRender())this.scheduleRender();
   this.sync();return true;
@@ -2188,8 +2209,9 @@ class SpectralPaint{
   }
   if(!cols.length){this.discard('Spectral edits cleared · the original audio is untouched.');return}
   this.undoStack.push({id:++this._strokeIdSeq,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:true});
-  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
+  this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
@@ -2200,14 +2222,20 @@ class SpectralPaint{
   this.sync();
  }
  async apply(){
+  if(this.applying)return false;
   const s=this.session,ed=this.ed;if(!s||!this.dirty)return true;
   this.bypassPreview=false;
   if(!sameAudioDoc(s.doc,ed.doc)){this.discard('The audio changed: the open spectral edits were discarded.');return false}
   s.doc=ed.doc;
+  let paramDirty=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
-  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0;paramDirty=true}
+  if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0;paramDirty=true}
+  if(paramDirty){s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++}
+  this.applying=true;
+  if(this.applyBtn)this.applyBtn.disabled=true;
   try{
-   if(this.pending||s.renderedVersion!==s.version){if(this.applyBtn)this.applyBtn.disabled=true;ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
+   if(this.pending||s.renderedVersion!==s.version){ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
    const core=root.__XenWaveCoreW01,doc=ed.doc,F=s.fields,defs=P().FIELD_DEFAULTS;
@@ -2216,7 +2244,7 @@ class SpectralPaint{
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
-   this.applying=true;this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;
+   this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
    this.clearOverlay();
    await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]})`,{preserveChain:true,adoptAsset,dirtyRange});
    return true;
@@ -2278,8 +2306,8 @@ class SpectralPaint{
  /* ---------- vertical scrollbar of the frequency window (right edge of the Loop-Mask spectrum; top = high) ---------- */
  syncScroll(rect){
   const canvas=this.ed.options.detailCanvas,parent=canvas?.parentElement,f=this.fv(),zoomed=f.hi-f.lo<.999;
-  const visible=zoomed&&this.spectral()&&!!this.ed.overlay;
-  if(!visible){if(this.scroll)this.scroll.style.display='none';return}
+  const visible=zoomed&&this.spectral()&&!!this.ed.overlay&&this.ed.activeWorkspace!=='scratch';
+  if(!visible){if(this.scroll&&this.scroll.style.display!=='none')this.scroll.style.display='none';this._scrollKey='';return}
   if(!parent)return;
   let bar=this.scroll;
   if(!bar||!bar.isConnected){
@@ -2287,8 +2315,13 @@ class SpectralPaint{
    this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList.add('xwe-playhead-owner');parent.append(bar);
    bar.addEventListener('pointerdown',e=>this.scrollDown(e));
    bar.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
+   this._scrollKey='';
   }
-  const c=rect||canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+  const c=rect||canvas.getBoundingClientRect();
+  const sKey=`${Math.round(c.right)}|${Math.round(c.top)}|${Math.round(c.height)}|${parent.scrollLeft}|${parent.scrollTop}|${f.lo.toFixed(4)}|${f.hi.toFixed(4)}`;
+  if(this._scrollKey===sKey&&bar.style.display==='block')return;
+  this._scrollKey=sKey;
+  const p=parent.getBoundingClientRect();
   Object.assign(bar.style,{display:'block',left:(c.right-p.left+parent.scrollLeft-12)+'px',top:(c.top-p.top+parent.scrollTop)+'px',height:c.height+'px'});
   this.thumb.style.top=((1-f.hi)*100)+'%';this.thumb.style.height=Math.max(4,(f.hi-f.lo)*100)+'%';
   bar.setAttribute('aria-valuenow',String(Math.round((1-f.hi)*100)));
@@ -2330,12 +2363,16 @@ class SpectralPaint{
   const baseKey=e.version+'|'+wetSig+'|'+W+'x'+H+'|'+v.start+'-'+v.end+'|'+f.lo+'-'+f.hi+'|'+prof+'|'+gainDb.toFixed(2);
   const key=s.version+'|'+baseKey;
   if(this.warp?.key===key)return this.warp;
-  const lut=api.lutFor(e,prof,gainDb),R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
+  const lutKey=e.key+'|'+e.version+'|'+prof+'|'+gainDb.toFixed(2);
+  let lut;
+  if(this._warpLut?.key===lutKey)lut=this._warpLut.lut;
+  else{lut=api.lutFor(e,prof,gainDb);this._warpLut={key:lutKey,lut}}
+  const R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
   const x0=Math.max(0,Math.floor((s.a-v.start)/span*W)),x1=Math.min(W,Math.ceil((s.b-v.start)/span*W));if(x1<=x0)return null;
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
   if(freshBuf){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
-  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,bg=lut[0];
+  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
   const canIncr=!freshBuf&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
@@ -2345,43 +2382,60 @@ class SpectralPaint{
    ux1=Math.min(x1,Math.ceil((fHi-v.start)/span*W)+2);
   }
   s.liveDirty=null;
+  /* Precompute per-y row mapping & painted-energy density once per (laneH, f.lo, f.hi, sr) — zero per-pixel closures or log/pow recomputes */
+  const yKey=`${laneH}|${f.lo}|${f.hi}|${sr}`;
+  let yt=this._warpYT;
+  if(!yt||yt.key!==yKey){
+   const uY=new Float32Array(laneH),r0Y=new Int32Array(laneH),r1Y=new Int32Array(laneH),rfY=new Float32Array(laneH),omrfY=new Float32Array(laneH),densY=new Float32Array(laneH);
+   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N;
+   for(let y=0;y<laneH;y++){
+    const u=f.lo+fw*(1-(y+.5)/laneH),rowF=clamp(u,0,1)*(R-1),r0=rowF|0,r1=Math.min(R-1,r0+1),rf=rowF-r0;
+    uY[y]=u;r0Y[y]=r0;r1Y[y]=r1;rfY[y]=rf;omrfY[y]=1-rf;
+    densY[y]=.125*Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
+   }
+   yt=this._warpYT={key:yKey,uY,r0Y,r1Y,rfY,omrfY,densY};
+  }
+  const {uY,r0Y,r1Y,rfY,omrfY,densY}=yt;
   /* Hoist per-lane FX & Donor field references ONCE before the pixel loop (zero per-column Object.keys/filter/map allocations). */
   const dnNames=fieldNames.filter(n=>n.startsWith('dn:'));
   const laneFx=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return fxEntries.map(fx=>({A:F[fx.name][ch],lv:fx.we?.levels||null}))});
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
-  /* painted energy in display levels (2 per dB, 255 = 0 dB): a sine of 0.125·add, a row spanning several bins spreads it (√ rows per bin) */
-  const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N,densAt=u=>Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
+  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0;
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
-   const a=c0*R,b=c1*R,omcf=1-cf;
+   const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
    for(let ln=0;ln<lanes;ln++){
-    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=F.add?.[ch],DG=F.dodge?.[ch],GT=F.gate?.[ch],FXS=laneFx[ln],DNS=laneDn[ln];
+    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
+    const lnBase=ln*laneH;
     for(let y=0;y<laneH;y++){
-     const u=f.lo+fw*(1-(y+.5)/laneH),rowF=clamp(u,0,1)*(R-1),r0=rowF|0,r1=Math.min(R-1,r0+1),rf=rowF-r0,omrf=1-rf;
-     const bil=A=>(A[a+r0]*omrf+A[a+r1]*rf)*omcf+(A[b+r0]*omrf+A[b+r1]*rf)*cf;
-     const gain=1+(bil(G)-1)*tau,us=u-bil(DY)*tau,fs=fpos-bil(DX)*tau*HOP;
-     const xs=Math.floor((fs-v.start)/span*W),ys=Math.floor((1-(us-f.lo)/fw)*laneH);
+     const r0=r0Y[y],r1=r1Y[y],rf=rfY[y],omrf=omrfY[y],a0=a+r0,a1=a+r1,b0=b+r0,b1=b+r1;
+     const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
+     const dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
+     const dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
+     const gain=1+(gVal-1)*tau,us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
+     const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
      let level=0;
-     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(ln*laneH+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
+     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
      if(tau>0&&level){
-      if(DG){const d=bil(DG)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
-      if(GT){const g=bil(GT)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
+      if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
+      if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
      }
-     if(AD&&tau>0){const ad=bil(AD)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*.125*densAt(u))+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
+     if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*densY[y])+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
      let fxTint=0;
-     if(FXS.length&&tau>0){
-      const pxIdx=(ln*laneH+y)*W+x;
-      for(const fx of FXS){
-       const fv=Math.min(1,bil(fx.A)*tau);if(fv<=1e-3)continue;
+     if(hasFx&&tau>0){
+      const pxIdx=(lnBase+y)*W+x;
+      for(let fi=0;fi<FXS.length;fi++){
+       const fx=FXS[fi],FA=fx.A,fv=Math.min(1,((FA[a0]*omrf+FA[a1]*rf)*omcf+(FA[b0]*omrf+FA[b1]*rf)*cf)*tau);
+       if(fv<=1e-3)continue;
        if(fv>fxTint)fxTint=fv;
        if(fx.lv){const wl=fx.lv[pxIdx];level=clamp(Math.round(level+(wl-level)*fv),0,255)}
       }
      }
      let col=level?lut[level]:bg;
-     if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(60-b)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
-     if(DNS.length&&tau>0){let dv=0;for(const A of DNS){const v=bil(A);if(v>dv)dv=v}dv=Math.min(1,dv*tau);
-      if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(208-b)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
-     px[(ln*laneH+y)*rw+(x-x0)]=col;
+     if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(60-b_)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
+     if(hasDn&&tau>0){let dv=0;for(let di=0;di<DNS.length;di++){const DA=DNS[di],v_=((DA[a0]*omrf+DA[a1]*rf)*omcf+(DA[b0]*omrf+DA[b1]*rf)*cf);if(v_>dv)dv=v_}dv=Math.min(1,dv*tau);
+      if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b_=col>>16&255;col=(255<<24|Math.round(b_+(208-b_)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
+     px[(lnBase+y)*rw+xOff]=col;
     }
    }
   }
@@ -2392,10 +2446,10 @@ class SpectralPaint{
   this.warp={key,baseKey,canvas:cv,x0,x1,H:rh};return this.warp;
  }
  draw(){
-  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
-  if(!show){if(this.overlay)this.overlay.style.display='none';this.syncScroll(null);return}
-  const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;el.style.display='block';
-  const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),view=doc.viewport,span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
+  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&ed.activeWorkspace!=='scratch'&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
+  if(!show){if(this.overlay&&this.overlay.style.display!=='none')this.overlay.style.display='none';this.syncScroll(null);return}
+  const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;if(el.style.display!=='block')el.style.display='block';
+  const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),ky=H/Math.max(1,rect.height),view=doc.viewport,span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
   ctx.clearRect(0,0,W,H);
   const s=this.session,stereo=doc.channels.length===2,laneH=stereo?H/2:H;
   if(s){
@@ -2403,7 +2457,7 @@ class SpectralPaint{
    const core=P(),x0=X(s.a),x1=X(s.b),live=this.liveNeeded();
    let liveRect=null;
    if(live){const w=this.liveImage(W,H);if(w){ctx.drawImage(w.canvas,w.x0,0,w.x1-w.x0,Math.min(H,w.H));liveRect=w}}
-   if(!live){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
+   if(!live&&!this.bypassPreview){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
     this.flushVis();
     ctx.save();ctx.globalAlpha=.16;ctx.imageSmoothingEnabled=true;const f=this.fv();
     const cx0=X(s.lay.first+core.N/2-core.HOP/2),cw=X(s.lay.first+core.N/2-core.HOP/2+s.lay.frames*core.HOP)-cx0,R=core.ROWS;
@@ -2412,9 +2466,9 @@ class SpectralPaint{
    }
    /* Never draw a competing dashed "second mask" over the spectrum (the purple selection mask is the sole mask).
       Only on long files (> 20 s) with active open strokes inside a partial compute window, show a subtle 2 px bottom rail. */
-   if(this.dirty&&(s.a>0||s.b<doc.frames)){
+   if(this.dirty&&!this.bypassPreview&&(s.a>0||s.b<doc.frames)){
     const rx0=clamp(x0,0,W),rx1=clamp(x1,0,W);
-    if(rx1>rx0){ctx.save();ctx.fillStyle='rgba(103,232,249,.65)';ctx.fillRect(rx0,H-2*k,rx1-rx0,2*k);ctx.restore()}
+    if(rx1>rx0){ctx.save();ctx.fillStyle='rgba(103,232,249,.65)';ctx.fillRect(rx0,H-2*ky,rx1-rx0,2*ky);ctx.restore()}
    }
    /* Keep the purple selection mask / yellow caret / split markers visibly drawn on top of opaque liveImage pixels! */
    if(liveRect&&typeof ed.drawEditOverlay==='function'){
@@ -2431,89 +2485,93 @@ class SpectralPaint{
   if(this.noticeUntil>performance.now()){
    ctx.save();ctx.font=`600 ${11*k}px system-ui`;const tw=ctx.measureText(this.noticeText).width,px=10*k,py=6*k,x=48*k,y=H-(11*k+py*2)-8*k;/* bottom left: the brush works mostly higher up */
    ctx.fillStyle='rgba(2,6,23,.88)';ctx.strokeStyle='rgba(103,232,249,.8)';ctx.lineWidth=1*k;ctx.beginPath();ctx.roundRect?.(x,y,tw+px*2,11*k+py*2,5*k);ctx.fill();ctx.stroke();
-   ctx.fillStyle='#e0f7ff';ctx.textBaseline='top';ctx.fillText(this.noticeText,x+px,y+py);ctx.restore();this.requestDraw();
+   ctx.fillStyle='#e0f7ff';ctx.textBaseline='top';ctx.fillText(this.noticeText,x+px,y+py);ctx.restore();
   }
-  if(this.pending||this.renderTimer){const t=(performance.now()%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*k,W*.3,2*k);this.requestDraw()}
+  if(this.pending||this.renderTimer){
+   const t=(performance.now()%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*ky,W*.3,2*ky);
+   if(!this._progDrawTimer)this._progDrawTimer=root.setTimeout(()=>{this._progDrawTimer=0;if(this.pending||this.renderTimer)this.requestDraw()},66);
+  }
   if(this.capture){/* capture rectangle */
    const c=this.capture,isCut=this.tool!=='donor'&&!!(c.alt||this.stampCut),soft=this.tool==='stamp'?clamp(this.stampSoft,0,1):0;
    ctx.save();ctx.strokeStyle=isCut?'rgba(244,63,94,.95)':'rgba(103,232,249,.95)';ctx.fillStyle=isCut?'rgba(244,63,94,.12)':'rgba(103,232,249,.1)';ctx.lineWidth=1.4*k;ctx.setLineDash([6*k,3*k]);
-   const rx=(Math.min(c.x0,c.x1)-rect.left)*k,ry=(Math.min(c.y0,c.y1)-rect.top)*k,rw=Math.abs(c.x1-c.x0)*k,rh=Math.abs(c.y1-c.y0)*k;ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);
-   if(soft>.01&&soft<.99&&rw>6*k&&rh>6*k){const ix=rw*soft/2,iy=rh*soft/2;ctx.setLineDash([2*k,3*k]);ctx.globalAlpha=.55;ctx.strokeRect(rx+ix,ry+iy,rw-2*ix,rh-2*iy);ctx.globalAlpha=1}
+   const rx=(Math.min(c.x0,c.x1)-rect.left)*k,ry=(Math.min(c.y0,c.y1)-rect.top)*ky,rw=Math.abs(c.x1-c.x0)*k,rh=Math.abs(c.y1-c.y0)*ky;ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);
+   if(soft>.01&&soft<.99&&rw>6*k&&rh>6*ky){const ix=rw*soft/2,iy=rh*soft/2;ctx.setLineDash([2*k,3*k]);ctx.globalAlpha=.55;ctx.strokeRect(rx+ix,ry+iy,rw-2*ix,rh-2*iy);ctx.globalAlpha=1}
    ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText((isCut?'capture + cut out':'capture')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),rx,ry-3*k);ctx.restore();
   }
   if(this.stroke?.tool==='gradient'){/* the gradient under construction: its corridor, brightening towards B */
-   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*k;
+   const st=this.stroke;let ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=(st.last.y-rect.top)*ky;
    if(st.shift){if(Math.abs(bx-ax)>=Math.abs(by-ay))by=ay;else bx=ax}
-   const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*k,gr=ctx.createLinearGradient(0,0,L,0);
+   const L=Math.hypot(bx-ax,by-ay);if(L>2){ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(by-ay,bx-ax));const h=this.size*ky,gr=ctx.createLinearGradient(0,0,L,0);
     for(let i=0;i<=10;i++){const t=i/10;gr.addColorStop(t,`rgba(250,204,21,${(.32*this.tipKern(1-(st.alt?1-t:t))).toFixed(3)})`)}
     ctx.fillStyle=gr;ctx.fillRect(0,-h,L,2*h);ctx.strokeStyle='rgba(250,204,21,.9)';ctx.setLineDash([5*k,3*k]);ctx.lineWidth=1.2*k;ctx.strokeRect(0,-h,L,2*h);ctx.setLineDash([]);
     ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText((st.alt?'falls':'rises')+' · '+(this.gradSelect?.selectedOptions?.[0]?.textContent||this.gradTool),0,-h-3*k);ctx.restore()}
   }
   if(this.stroke?.tool==='line'){/* the line under construction */
-   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*k,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*k;
+   const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
    ctx.save();ctx.strokeStyle=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';ctx.lineWidth=2*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
    ctx.fillStyle=ctx.strokeStyle;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
   }
   if(this.tool==='partial'&&this.painting())this.drawTracks(ctx,W,H,k);
-  if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k);
+  if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k,rect);
   if(RHYTHM_TOOLS.has(this.tool)&&this.painting()&&this.rhythm.mode!=='off')this.drawRhythm(ctx,W,H,k);
   if(this.loupe&&this.hover){/* the region the loupe plays */
-   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*k;
-   const bwOct=Math.log2((lp.hz*(1+1/(2*lp.Q)))/(lp.hz*(1-1/(2*lp.Q)))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
+   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y,null,rect),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*ky;
+   const bwOct=Math.log2((1+1/(2*lp.Q))/Math.max(.05,1-1/(2*lp.Q))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
    const x0=X(lp.a),x1=X(lp.b),y0=uh(u0+du),y1=uh(u0-du);ctx.save();ctx.fillStyle='rgba(250,204,21,.10)';ctx.strokeStyle='rgba(250,204,21,.85)';ctx.lineWidth=1.2*k;ctx.setLineDash([3*k,3*k]);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeRect(x0,y0,x1-x0,y1-y0);
    ctx.setLineDash([]);ctx.font=`600 ${9*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText('listening',x0+2*k,y0-2*k);ctx.restore();
   }
-  if(this.hover&&this.painting())this.drawCursor(ctx,rect,k,W,H);
+  if(this.hover&&this.painting())this.drawCursor(ctx,rect,k,ky,W,H);
  }
- drawCursor(ctx,rect,k,W,H){
-  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*k,r=this.size*k,tool=this.tool,core=P();
-  const g=this.geometry(this.hover.x,this.hover.y),R=core.ROWS;
+ drawCursor(ctx,rect,k,ky,W,H){
+  const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
+  const g=this.geometry(this.hover.x,this.hover.y,null,rect),R=core.ROWS;
   if(hx<-r||hx>W+r||hy<0||hy>H)return;
   ctx.save();ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.3*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;
-  const laneTop=(g.lane*g.laneH)*k,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*g.laneH*k;
+  const laneTop=(g.lane*g.laneH)*ky,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*g.laneH*ky;
   if(tool==='stamp'){
    if(this.stampPhase==='selecting'||!this.stamp){/* capture cross-hair */
-    ctx.setLineDash([4*k,3*k]);ctx.strokeStyle=this.stampCut?'rgba(244,63,94,.95)':'rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*k);ctx.lineTo(hx,hy+12*k);ctx.stroke();
+    ctx.setLineDash([4*k,3*k]);ctx.strokeStyle=this.stampCut?'rgba(244,63,94,.95)':'rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle=this.stampCut?'#fecdd3':'#e0f7ff';ctx.textBaseline='bottom';ctx.fillText(this.stampCut?'drag to capture + cut out':'drag to capture (Cut / Alt: + cut out)',hx+8*k,hy-6*k);ctx.restore();return;
    }
    /* the stamp's ghost: exactly the transform the sound gets (stamp pixels → frames × stamp rows → screen) */
    const pl=this.stampPlace(g,this.hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1);
-   const kx=core.HOP/g.framesPerPx*k,ky=pl.uRow/g.uPerPx*k,cy=yOfU(pl.u);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
+   const kx=core.HOP/g.framesPerPx*k,ksy=pl.uRow/g.uPerPx*ky,cy=yOfU(pl.u);
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
    if(img)ctx.drawImage(img,-st.width/2,-st.height/2);
    ctx.restore();
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-st.width/2,-st.height/2,st.width,st.height);ctx.restore();
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-st.width/2,-st.height/2,st.width,st.height);ctx.restore();
    ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.95)':'rgba(255,255,255,.85)';ctx.setLineDash([5*k,3*k]);ctx.stroke();
-   if(soft>.01&&soft<.99){const iw=st.width*(1-soft),ih=st.height*(1-soft);ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ky);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-iw/2,-ih/2,iw,ih);ctx.restore();ctx.globalAlpha=.45;ctx.setLineDash([2*k,3*k]);ctx.stroke();ctx.globalAlpha=1}
+   if(soft>.01&&soft<.99){const iw=st.width*(1-soft),ih=st.height*(1-soft);ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();ctx.rect(-iw/2,-ih/2,iw,ih);ctx.restore();ctx.globalAlpha=.45;ctx.setLineDash([2*k,3*k]);ctx.stroke();ctx.globalAlpha=1}
    ctx.setLineDash([]);
    ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';ctx.fillText((this.hover.alt?'carve · ':'')+st.name+(this.hover.shift?' · original pitch':'')+(soft>.01?' · soft '+Math.round(soft*100)+' %':''),hx+8*k,cy-6*k);
    ctx.restore();return;
   }
   if(tool==='clone'){const sr=doc.sampleRate,v=doc.viewport,span=Math.max(1,v.end-v.start),f=this.fv();let off=this.stroke?.off||this.cloneOff;
    if(!off&&this.cloneSrc&&this.cloneMode==='clone')off={frame:g.frame-this.cloneSrc.frame,u:g.u-this.cloneSrc.u};if(this.cloneMode==='heal')off={frame:this.size*2*g.framesPerPx*(this.hover.alt?-1:1),u:0};
-   ctx.beginPath();ctx.arc(hx,hy,r,0,TAU);ctx.stroke();
-   if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*g.laneH*k;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.arc(sx,sy,r,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*k);ctx.lineTo(sx,sy+6*k);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*g.laneH*ky;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.ellipse(sx,sy,r,ry,0,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*ky);ctx.lineTo(sx,sy+6*ky);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
    else{ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fbcfe8';ctx.textBaseline='bottom';ctx.fillText('Alt-click: set the source',hx+8*k,hy-6*k)}
    ctx.restore();return}
   if(tool==='partial'){const tt=this.session?.tracks?this.trackAt(g):null;ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText(tt?`${tt.med.toFixed(1)} Hz · ${(1200*Math.log2(tt.med/440)%100+150)%100-50>0?'+':''}${Math.round((1200*Math.log2(tt.med/440)%100+150)%100-50)} ct`:'',hx+8*k,hy-4*k);ctx.beginPath();ctx.arc(hx,hy,4*k,0,TAU);ctx.stroke();ctx.restore();return}
   if(TIP_TOOLS.has(tool)){
    /* the tip as it acts: its shape (roundness, angle) and its profile as a fill — bright where it is strong */
-   ctx.save();ctx.translate(hx,hy);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
+   const yRatio=ky/Math.max(1e-6,k);
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
    const gr=ctx.createRadialGradient(0,0,0,0,0,r);for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
    ctx.shadowBlur=0;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.restore();
-   ctx.save();ctx.translate(hx,hy);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();ctx.stroke();
-   if(this.flow<1){ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.arc(hx,hy,r+4*k,0,TAU);ctx.stroke();ctx.setLineDash([])}/* airbrush */
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();ctx.stroke();
+   if(this.flow<1){ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*k,ry+4*ky,0,0,TAU);ctx.stroke();ctx.setLineDash([])}/* airbrush */
   }else if(tool==='timbre'){
    const src=this.timbreSource();
-   if(this.stampPhase==='selecting'||!src){ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*k);ctx.lineTo(hx,hy+12*k);ctx.stroke();
+   if(this.stampPhase==='selecting'||!src){ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.moveTo(hx-12*k,hy);ctx.lineTo(hx+12*k,hy);ctx.moveTo(hx,hy-12*ky);ctx.lineTo(hx,hy+12*ky);ctx.stroke();
     ctx.setLineDash([]);ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#e0f7ff';ctx.textBaseline='bottom';ctx.fillText('drag to capture a timbre (Alt: + cut out)',hx+8*k,hy-6*k);ctx.restore();return}
    /* the source's partials relative to the pointer (the fundamental sits at the pointer) */
    const f=this.fv(),u0=this.hover.shift&&this.stroke?this.stroke.start.u:g.u;ctx.strokeStyle='rgba(249,168,212,.95)';
    for(const [off,v] of src.peaks){const u=u0+off*src.uRow;if(u<f.lo||u>f.hi)continue;const y=yOfU(u);ctx.globalAlpha=.3+.7*v;ctx.lineWidth=(1+1.5*v)*k;ctx.beginPath();ctx.moveTo(hx-r,y);ctx.lineTo(hx+r,y);ctx.stroke()}
-   ctx.globalAlpha=.9;ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-r,hy);ctx.lineTo(hx-r,hy-6*k);ctx.moveTo(hx+r,hy);ctx.lineTo(hx+r,hy-6*k);ctx.stroke();
+   ctx.globalAlpha=.9;ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-r,hy);ctx.lineTo(hx-r,hy-6*ky);ctx.moveTo(hx+r,hy);ctx.lineTo(hx+r,hy-6*ky);ctx.stroke();
   }else{
-   ctx.beginPath();ctx.arc(hx,hy,r,0,TAU);ctx.stroke();
-   if(this.hardness<.95&&!['harmonic','spray','formant'].includes(tool)){ctx.globalAlpha=.45;ctx.setLineDash([3*k,3*k]);ctx.beginPath();ctx.arc(hx,hy,r*Math.max(.05,this.hardness),0,TAU);ctx.stroke()}
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   if(this.hardness<.95&&!['harmonic','spray','formant'].includes(tool)){ctx.globalAlpha=.45;ctx.setLineDash([3*k,3*k]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);ctx.stroke()}
   }
   ctx.setLineDash([]);ctx.globalAlpha=.9;
   if(tool==='harmonic'){/* where the overtones land */
@@ -2526,26 +2584,27 @@ class SpectralPaint{
    ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';
   }
   if(tool==='morph'){
-   const a=r*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    ctx.beginPath();
    if(m==='push'){
-    if(ax!=='horiz'){arrow(hx,hy,hx,hy-a);arrow(hx,hy,hx,hy+a)}
+    if(ax!=='horiz'){arrow(hx,hy,hx,hy-ay);arrow(hx,hy,hx,hy+ay)}
     if(ax!=='vert'){arrow(hx,hy,hx+a,hy);arrow(hx,hy,hx-a,hy)}
    }else if(m==='expand'||m==='pinch'){
-    const s1=inward?a:a*.3,s2=inward?a*.3:a;
+    const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
     if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
-    else{arrow(hx,hy-s1,hx,hy-s2);arrow(hx,hy+s1,hx,hy+s2)}
+    else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
    }else if(m==='shear'){
-    if(ax==='horiz'){arrow(hx-a*.4,hy-a,hx+a*.4,hy+a)}
-    else{arrow(hx-a,hy+a*.4,hx+a,hy-a*.4)}
-   }else{ctx.arc(hx,hy,a*.45,0,Math.PI*1.6)}
+    if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
+    else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
+   }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
    ctx.stroke();
   }
   if(doc.channels.length===2&&this.ed.channel==='all'&&tool!=='partial'){
-   const mirY=((1-g.lane)*g.laneH+(hy/k-g.lane*g.laneH))*k;
+   const mirY=((1-g.lane)*g.laneH+(hy/ky-g.lane*g.laneH))*ky;
    ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*k,3*k]);ctx.translate(hx,mirY);
-   if(TIP_TOOLS.has(tool)){ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness))}
-   ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();ctx.restore();
+   if(TIP_TOOLS.has(tool)){ctx.scale(1,ky/Math.max(1e-6,k));ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU)}
+   else{ctx.beginPath();ctx.ellipse(0,0,r,ry,0,0,TAU)}
+   ctx.stroke();ctx.restore();
   }
   const hz=core.uToHz(g.u,doc.sampleRate);
   ctx.globalAlpha=1;ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#f8fafc';ctx.textBaseline='bottom';
@@ -2554,7 +2613,9 @@ class SpectralPaint{
  }
  unmount(){
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
-  this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview();this.closeDonorPopover();
+  if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
+  if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
+  this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();
   if(this.overlay)this.overlay.style.display='none';
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;

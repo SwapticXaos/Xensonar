@@ -607,8 +607,8 @@ class Editor{
   canvas.dataset.xweWorkspaceResize='true';
   this.detailResizeMove=e=>{
    const r=canvas.getBoundingClientRect();
-   const near=e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3;
-   canvas.dataset.xweWorkspaceEdge=String(near);
+   const near=String(e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
+   if(canvas.dataset.xweWorkspaceEdge!==near)canvas.dataset.xweWorkspaceEdge=near;
   };
   this.detailResizeDown=e=>{
    if(e.button!==0)return;
@@ -631,6 +631,7 @@ class Editor{
     const pixels=Math.max(124,Math.round(pending*canvas.width/Math.max(1,r.width)));
     if(canvas.height!==pixels)canvas.height=pixels;
     this.options.onViewChange?.();
+    this.paint?.requestDraw?.();
    };
    const move=ev=>{if(ev.pointerId===id)queueHeight(ev.clientY)};
    const up=ev=>{if(ev.pointerId!==id)return;finish(ev.clientY);clean()};
@@ -645,19 +646,19 @@ class Editor{
   const canvas=event.currentTarget,ch=this.waveformChannelHit(event);
   const old=this.hoverChannelLabel;
   if(ch){
-   canvas.dataset.xweHoverHit='channel';
+   if(canvas.dataset.xweHoverHit!=='channel')canvas.dataset.xweHoverHit='channel';
    if(!old||old.canvas!==canvas||old.channel!==ch){this.hoverChannelLabel={canvas,channel:ch};this.options.onViewChange?.()}
    return;
   }
   if(old?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
-  if(canvas!==this.options.detailCanvas||!this.overlay){delete canvas.dataset.xweHoverHit;return}
+  if(canvas!==this.options.detailCanvas||!this.overlay){if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;return}
   const region=this.selectionPointerRegion(event);
-  if(region==='move'||region==='resize-left'||region==='resize-right')canvas.dataset.xweHoverHit=region;
-  else delete canvas.dataset.xweHoverHit;
+  if(region==='move'||region==='resize-left'||region==='resize-right'){if(canvas.dataset.xweHoverHit!==region)canvas.dataset.xweHoverHit=region}
+  else if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
  }
  onWavePointerLeave(event){
   const canvas=event.currentTarget;
-  delete canvas.dataset.xweHoverHit;
+  if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
   if(this.hoverChannelLabel?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
  }
  bindMeterCanvas(canvas){
@@ -705,8 +706,8 @@ class Editor{
   const canvas=this.meterCanvas;
   if(!canvas)return;
   const region=this.meterPointerRegion(event);
-  if(region)canvas.dataset.xweHoverHit=region;
-  else delete canvas.dataset.xweHoverHit;
+  if(region){if(canvas.dataset.xweHoverHit!==region)canvas.dataset.xweHoverHit=region}
+  else if('xweHoverHit' in canvas.dataset)delete canvas.dataset.xweHoverHit;
  }
  onMeterPointerLeave(){
   if(this.meterCanvas)delete this.meterCanvas.dataset.xweHoverHit;
@@ -913,7 +914,7 @@ class Editor{
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
- setAwake(on){this.listenKeys(on);if(on)return;this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeMixPane();this.stopBluePan();this.stopRangeStep();if(this.audioNode)this.stopAudio()}
+ setAwake(on){this.listenKeys(on);if(on)return;this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeMixPane();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  async commitPendingSpectral(operation='Action'){
@@ -1069,12 +1070,13 @@ class Editor{
    if(this.staleSourceAssets.size>16)this.staleSourceAssets.delete(this.staleSourceAssets.values().next().value);
   }
   this.committedAsset=result.source.sourceAsset;this.source=result.source;
+  this.paint?.docChanged();
   if(!this.triangleGainPending){this.triangleZeroSource=null;globalThis.__XenForgeRawGain?.resetEditorGain()}
   globalThis.__XenForgeRawGain?.rebindCommitted(result.source);
   this.options.onCommit(result);
   this.options.onViewChange?.();
   this.drawScratchpad();this.setStatus(message+' · revision '+next.revision+(next.history.lastWarning?' · '+next.history.lastWarning:''));
-  this.refresh();this.paint?.docChanged();
+  this.refresh();
  }
 
  async applyTriangleGain(next,prior){
@@ -1450,7 +1452,10 @@ class Editor{
   // Only a real range may update the pre-existing donor selection.
   this.pendingOutgoingRange={...update.fineLoopRange};
   this.options.onSelection?.(update);
-  this.drawParameters();
+  if(this.selectionGestureActive){
+   const node=this.currentNode();
+   if(node&&node.type!=='liveRoomEQ'&&this.curveHint)this.curveHint.textContent=`Target: ${fmt(node.targetRange.start/this.doc.sampleRate)}–${fmt(node.targetRange.end/this.doc.sampleRate)} s · ${node.channels==='all'?'L/R linked':node.channels} · Drag points; double-click to delete. Untouched automation uses the constant value.`;
+  }else this.drawParameters();
   this.options.onViewChange?.();
  }
 
@@ -2160,15 +2165,19 @@ class Editor{
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
-  const now=performance.now();
-  for(const entry of this.playheadElements||[]){
-   const {canvas,parent,el,time}=entry;
+  const now=performance.now(),entries=this.playheadElements||[];
+  /* Batch any expired geometry reads before style writes to prevent interleaved layout thrash */
+  for(const entry of entries){
+   const {canvas,parent}=entry;
    let g=entry.geo;
-   if(!g||!g.w||!g.h||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight){
+   if(!g||!g.w||!g.h||now-g.at>400){
     const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-    g=entry.geo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,dx:c.left-p.left,dy:c.top-p.top,w:c.width,h:c.height};
+    entry.geo={at:now,dx:c.left-p.left+parent.scrollLeft,dy:c.top-p.top+parent.scrollTop,w:c.width,h:c.height};
    }
-   if(!g.w||!g.h)continue;
+  }
+  for(const entry of entries){
+   const {canvas,el,time}=entry,g=entry.geo;
+   if(!g||!g.w||!g.h)continue;
    // Upper wave is the entire source; lower wave is the currently zoomed viewport.
    const overview=canvas===this.options.overviewCanvas;
    const scratch=canvas===this.scratchCanvas;
@@ -2181,9 +2190,8 @@ class Editor{
    const visible=ratio>=0&&ratio<=1;
    if(entry.lastVisible!==visible){entry.lastVisible=visible;el.dataset.active=String(visible);el.style.display=visible?'block':'none'}
    if(visible){
-    const px=g.dx+parent.scrollLeft+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy+parent.scrollTop;
-    el.style.left=px+'px';
-    if(entry.lastTop!==py){entry.lastTop=py;el.style.top=py+'px'}
+    const px=g.dx+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy;
+    el.style.transform=`translate3d(${px}px,${py}px,0)`;
     if(entry.lastH!==g.h){entry.lastH=g.h;el.style.height=g.h+'px'}
     if(time){const label=clockLabel(at/t.sampleRate);if(time.textContent!==label)time.textContent=label}
    }
@@ -2198,7 +2206,7 @@ class Editor{
   if(this.playButton){setIconButtonContent(this.playButton,'stop','Stop');this.playButton.setAttribute('aria-pressed','true')}
   this.updatePlayheads();
  }
- stopAudio(){this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode;this.audioNode=null;try{old.onended=null;old.stop()}catch{}try{old.disconnect()}catch{}}this.paint?.stopGridPreview?.();this.paint?.stopDonorPreview?.();this.clearPlayheads();this.audioContext?.suspend?.()}
+ stopAudio(opts={}){this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode;this.audioNode=null;try{old.onended=null;old.stop()}catch{}try{old.disconnect()}catch{}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext)this.audioContext?.suspend?.()}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -2222,7 +2230,7 @@ class Editor{
  playFromSec(sec){if(!this.doc||!this.overlay||!Number.isFinite(sec))return false;if(this.activeWorkspace==='scratch')this.changeWorkspace('project');const sr=this.doc.sampleRate||44100,total=this.doc.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));void this.preview('document',{from,to:total});return true}
  /* TAKT-SEEK: restart the running preview at another point (same mode, same end) */
  seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const from=clamp(Math.round(sec*t.sampleRate),0,Math.max(0,t.sourceFrames-1));void this.preview(t.mode,{from,to:t.endFrame});return true}
- async preview(mode,opts){try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio();this.paint?.loupeStop?.();const playTok=++this.playToken;let cs=(mode==='document'&&this.paint?.previewChannels())||this.doc.channels,sr=this.doc.sampleRate,range=this.range();if(range.start===range.end){range=range.start>=this.doc.frames?{start:0,end:this.doc.frames}:{start:range.start,end:this.doc.frames}}if(mode==='chain'){
+ async preview(mode,opts){try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});const playTok=++this.playToken;let cs=(mode==='document'&&this.activeWorkspace!=='scratch'&&this.paint?.previewChannels())||this.doc.channels,sr=this.doc.sampleRate,range=this.range();if(range.start===range.end){range=range.start>=this.doc.frames?{start:0,end:this.doc.frames}:{start:range.start,end:this.doc.frames}}if(mode==='chain'){
    const result=this.cachedRender()||await this.render();
    if(this.playToken!==playTok||!this.overlay)return;
    if(this.cachedRender()!==result)throw new DOMException('Selection changed while preparing preview.','AbortError');
@@ -2231,7 +2239,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode;this.audioNode=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}}const buffer=this.audioContext.createBuffer(cs.length,cs[0].length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,cs[0].length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
+   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}this.options.stopSourcePreview?.();const AC=root.AudioContext||root.webkitAudioContext;this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode;this.audioNode=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}}const c0=cs[0],c1=cs[1]||null,bc=this._previewBufCache;let buffer;if(bc&&bc.ctx===this.audioContext&&bc.sr===sr&&bc.ch===cs.length&&bc.c0===c0&&bc.c1===c1&&bc.len===c0.length){buffer=bc.buffer}else{buffer=this.audioContext.createBuffer(cs.length,c0.length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));this._previewBufCache={ctx:this.audioContext,sr,ch:cs.length,c0,c1,len:c0.length,buffer}}const node=this.audioContext.createBufferSource();node.buffer=buffer;node.connect(this.audioContext.destination);const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start);node.start(0,start,duration);this.audioNode=node;this.startPlayhead(mode,range,sr,c0.length);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
