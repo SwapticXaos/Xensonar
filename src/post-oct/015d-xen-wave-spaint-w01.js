@@ -575,34 +575,35 @@ class SpectralPaint{
   const buf=ctx.createBuffer(chCount,len,rate);
   for(let c=0;c<chCount;c++)buf.copyToChannel(channels[c],c);
   const node=ctx.createBufferSource();node.buffer=buf;
-  const dur=len/rate,lead=(wasCold||ctx.currentTime<.05)?.025:.015,t0=ctx.currentTime+lead;
+  const dur=len/rate,lead=(wasCold||ctx.currentTime<.05)?.025:.008,t0=ctx.currentTime+lead;
   if(typeof ctx.createGain==='function'){
-   const fade=ctx.createGain(),fadeIn=Math.min(.01,dur*.25);
+   const fade=ctx.createGain(),stopFade=ctx.createGain(),fadeIn=Math.min(.01,dur*.25);
+   stopFade.gain.value=1;
    if(typeof fade.gain?.setValueAtTime==='function'&&typeof fade.gain?.linearRampToValueAtTime==='function'){
     fade.gain.value=0;fade.gain.setValueAtTime(0,t0);fade.gain.linearRampToValueAtTime(1,t0+fadeIn);
     if(dur>.024){fade.gain.setValueAtTime(1,t0+dur-.01);fade.gain.linearRampToValueAtTime(0,t0+dur)}
    }
-   node.connect(fade);fade.connect(ctx.destination);node.__fade=fade;node.__ctx=ctx;
+   node.connect(fade);fade.connect(stopFade);stopFade.connect(ctx.destination);node.__fade=fade;node.__stopFade=stopFade;node.__ctx=ctx;
   }else{node.connect(ctx.destination)}
-  node.onended=()=>{try{node.__fade?.disconnect()}catch{}onEnded?.(node)};
+  node.onended=()=>{try{node.__fade?.disconnect()}catch{}try{node.__stopFade?.disconnect()}catch{}onEnded?.(node)};
   node.start(t0);
   return node;
  }
  softStopPreviewNode(node){
-  if(!node)return;
+  if(!node||node.__stopping)return;
+  node.__stopping=true;
   try{node.onended=null}catch{}
-  const fade=node.__fade,ctx=node.__ctx;
-  if(fade&&ctx&&ctx.state==='running'&&typeof fade.gain?.linearRampToValueAtTime==='function'){
+  const fade=node.__fade,stopFade=node.__stopFade,ctx=node.__ctx;
+  if(stopFade&&ctx&&ctx.state==='running'&&typeof stopFade.gain?.setValueAtTime==='function'&&typeof stopFade.gain?.linearRampToValueAtTime==='function'){
    try{
-    const t0=ctx.currentTime+.01,gp=fade.gain;
-    if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(t0);
-    else{const cur=Number.isFinite(gp.value)?gp.value:1;gp.cancelScheduledValues?.(t0);gp.setValueAtTime(cur,t0)}
-    gp.linearRampToValueAtTime(0,t0+.015);node.stop(t0+.022);
-    root.setTimeout(()=>{try{node.disconnect()}catch{}try{fade.disconnect()}catch{}},90);
+    const t0=ctx.currentTime+.008;
+    stopFade.gain.setValueAtTime(1,t0);
+    stopFade.gain.linearRampToValueAtTime(0,t0+.012);node.stop(t0+.018);
+    root.setTimeout(()=>{try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade.disconnect()}catch{}},80);
     return;
    }catch{}
   }
-  try{node.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}
+  try{node.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade?.disconnect()}catch{}
  }
  /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
  spawnCoreWorker(body){

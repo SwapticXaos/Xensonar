@@ -1396,7 +1396,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   // 2) Taktometer click-to-play & drag suppression wiring in lab.js
   const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
-  assert.match(labSrc, /if\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\)\{__xenPreviewCue\.set\(sec\);void ed\.playSelection\(\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts playSelection immediately from cue');
+  assert.match(labSrc, /if\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*ed\.doc\.sampleRate\),to:ed\.doc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
   assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
   assert.match(labSrc, /if\(sx!=null&&Number\.isFinite\(sx\)&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
 
@@ -2053,13 +2053,16 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
     createBuffer(ch, len, sr) { return { numberOfChannels: ch, length: len, duration: len / sr, copyToChannel() {} }; }
     createGain() {
       const events = [];
+      let _val = 1;
       const g = {
         context: this,
         _events: events,
+        _initValue: 1,
         gain: {
-          value: 1,
-          setValueAtTime(v, t) { events.push({ op: 'set', v, t }); this.value = v; },
-          linearRampToValueAtTime(v, t) { events.push({ op: 'ramp', v, t }); this.value = v; },
+          get value() { return _val; },
+          set value(v) { _val = v; if (!events.length) g._initValue = v; },
+          setValueAtTime(v, t) { events.push({ op: 'set', v, t }); _val = v; },
+          linearRampToValueAtTime(v, t) { events.push({ op: 'ramp', v, t }); _val = v; },
           cancelScheduledValues(t) { events.push({ op: 'cancel', t }); },
           cancelAndHoldAtTime(t) { events.push({ op: 'hold', t }); },
         },
@@ -2156,15 +2159,73 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   ed.clearPlayheads = () => {};
   ed.startPlayhead = () => {};
 
+  // W3C-accurate sample-by-sample GainNode evaluator (including Chromium's real cancelAndHoldAtTime behavior:
+  // cancelAndHoldAtTime after a completed ramp does NOT insert an anchor at t0, so a following linearRampToValueAtTime
+  // ramps from the previous event and causes a ~97.5% single-sample cliff!)
+  function evalParamCurve(gainNode, tStart, tEnd, sr = 44100) {
+    const evs = gainNode._events;
+    const initVal = gainNode._initValue ?? 1;
+    const n = Math.max(2, Math.round((tEnd - tStart) * sr));
+    const out = new Float32Array(n);
+    // Build effective timeline applying Chromium cancel/hold semantics
+    const tl = [];
+    for (const e of evs) {
+      if (e.op === 'cancel') {
+        while (tl.length && tl[tl.length - 1].t >= e.t) tl.pop();
+      } else if (e.op === 'hold') {
+        // Real Chromium: removes events >= e.t; ONLY inserts a hold point if e.t falls strictly inside an active ramp
+        const idx = tl.findIndex(x => x.t > e.t);
+        if (idx >= 0) {
+          const nextEv = tl[idx];
+          const prevEv = idx > 0 ? tl[idx - 1] : null;
+          tl.length = idx;
+          if (nextEv.op === 'ramp' && prevEv && e.t > prevEv.t) {
+            const frac = (e.t - prevEv.t) / Math.max(1e-9, nextEv.t - prevEv.t);
+            tl.push({ op: 'set', v: prevEv.v + (nextEv.v - prevEv.v) * frac, t: e.t });
+          }
+        }
+        // Notice: when no event exists after e.t, NO anchor is inserted at e.t (matches real Chromium!)
+      } else {
+        tl.push(e);
+      }
+    }
+    tl.sort((a, b) => a.t - b.t);
+    for (let i = 0; i < n; i++) {
+      const t = tStart + i / sr;
+      let val = initVal;
+      for (let k = 0; k < tl.length; k++) {
+        const cur = tl[k];
+        if (t < cur.t) {
+          if (cur.op === 'ramp') {
+            const prev = k > 0 ? tl[k - 1] : { t: 0, v: initVal };
+            const u = Math.max(0, Math.min(1, (t - prev.t) / Math.max(1e-9, cur.t - prev.t)));
+            val = prev.v + (cur.v - prev.v) * u;
+          }
+          break;
+        }
+        val = cur.v;
+      }
+      out[i] = val;
+    }
+    return out;
+  }
+  function maxSampleStep(arr) {
+    let m = 0;
+    for (let i = 1; i < arr.length; i++) m = Math.max(m, Math.abs(arr[i] - arr[i - 1]));
+    return m;
+  }
+
   // 1) Click Play button (playSelection): MUST ACTUALLY START playing (regression check for Vt.stop self-cancel!)
   await ed.playSelection();
   assert.ok(ed.audioNode && ed.audioNode._started && !ed.audioNode._stopped, 'Play button (ed.playSelection) MUST start and stay playing with real Vt.stop wiring!');
   assert.equal(activeNodes, 1, 'Exactly 1 AudioBufferSourceNode playing');
   assert.ok(vtOrigStops >= 1 && xtStops >= 1, 'Play stopped Forge Vt/xt cleanly without cancelling itself');
 
-  // Verify cold-start headroom (>=25ms on fresh AudioContext), zero-initialized GainNode, 10ms fade-in & end fade-out
+  // Verify cold-start headroom (>=25ms on fresh AudioContext), zero-initialized GainNode, 10ms fade-in & dedicated stopGain
   const playGain = ed.audioGain;
-  assert.ok(playGain, 'Editor.preview routes through a de-click GainNode');
+  const playStopGain = ed.audioStopGain;
+  assert.ok(playGain && playStopGain, 'Editor.preview routes through fadeIn GainNode + dedicated stopGain');
+  assert.equal(playStopGain._events.length, 0, 'Dedicated stopGain has zero scheduled events until stop');
   const set0 = playGain._events.find(e => e.op === 'set' && e.v === 0);
   const ramp1 = playGain._events.find(e => e.op === 'ramp' && e.v === 1);
   const rampEnd = playGain._events.find(e => e.op === 'ramp' && e.v === 0 && e.t > 2.5);
@@ -2172,40 +2233,54 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.ok(ramp1 && Math.abs((ramp1.t - set0.t) - 0.01) < 1e-4, `Editor.preview ramps gain 0 -> 1 over 10ms (dt=${ramp1 ? ramp1.t - set0.t : 'none'})`);
   assert.ok(rampEnd, 'Editor.preview schedules 10ms fade-out at mask end');
 
-  // 2) Click inside purple mask / Taktometer to seek: >=10ms IPC headroom + 15ms smooth fade-out BEFORE node.stop()
+  // 2) Click inside purple mask / Taktometer to seek at t=2.5s (mid-selection, well after fade-in finished!): sample-by-sample PCM step MUST be click-free (<0.0045)!
+  ed.audioContext.currentTime = 2.5;
   const firstNode = ed.audioNode;
   const firstGain = ed.audioGain;
+  const firstStopGain = ed.audioStopGain;
   ed.transport = { mode: 'document', sampleRate: sr, sourceFrames: sr * 2, endFrame: sr * 2 };
   await ed.preview('document', { from: Math.round(0.5 * sr), to: sr * 2 });
   assert.equal(firstNode._stopped, true, 'Previous Play node stopped on seek');
-  const holdEv = firstGain._events.find(e => e.op === 'hold');
-  const stopRamp = firstGain._events.find(e => e.op === 'ramp' && e.v === 0 && e.t < 2.1);
-  assert.ok(holdEv && holdEv.t >= 2.009, `Stop fade-out starts with >=10ms IPC headroom (holdAt=${holdEv?.t})`);
-  assert.ok(stopRamp && (stopRamp.t - holdEv.t) >= 0.014, `Stop fade-out ramps smoothly over 15ms (dur=${stopRamp ? stopRamp.t - holdEv.t : 'none'})`);
-  assert.ok(firstNode._stopAt > stopRamp.t + 0.004, `Previous Play node stops strictly AFTER 15ms fade-out finishes (stopAt=${firstNode._stopAt}, rampEnd=${stopRamp?.t})`);
+  const stopSet1 = firstStopGain._events.find(e => e.op === 'set' && e.v === 1);
+  const stopRamp0 = firstStopGain._events.find(e => e.op === 'ramp' && e.v === 0);
+  assert.ok(stopSet1 && stopSet1.t >= 2.507, `Stop fade-out anchors at 1 with >=8ms headroom (t0=${stopSet1?.t})`);
+  assert.ok(stopRamp0 && Math.abs((stopRamp0.t - stopSet1.t) - 0.012) < 1e-4, `Stop fade-out ramps 1 -> 0 over 12ms (dur=${stopRamp0 ? stopRamp0.t - stopSet1.t : 'none'})`);
+  assert.ok(firstNode._stopAt > stopRamp0.t + 0.004, `Previous Play node stops strictly AFTER 12ms fade-out finishes (stopAt=${firstNode._stopAt}, rampEnd=${stopRamp0?.t})`);
+  // Evaluate REAL combined envelope of old voice (fadeIn * stopFade) + worst-case opposite-polarity new voice!
+  const oldFadeCurve = evalParamCurve(firstGain, 2.48, 2.54, 44100);
+  const oldStopCurve = evalParamCurve(firstStopGain, 2.48, 2.54, 44100);
+  const newFadeCurve = evalParamCurve(ed.audioGain, 2.48, 2.54, 44100);
+  const mixedSeek = new Float32Array(oldFadeCurve.length);
+  for (let i = 0; i < mixedSeek.length; i++) mixedSeek[i] = oldFadeCurve[i] * oldStopCurve[i] - newFadeCurve[i];
+  const seekMaxStep = maxSampleStep(mixedSeek);
+  assert.ok(seekMaxStep < 0.0045, `Worst-case +1 -> -1 Taktometer seek MUST be click-free sample-by-sample (maxStep=${seekMaxStep.toFixed(6)})`);
   assert.ok(ed.audioNode && ed.audioNode !== firstNode && !ed.audioNode._stopped, 'New seek node is playing');
   assert.equal(activeNodes, 1, 'Still strictly 1 active audio node (zero double-play)');
 
-  // 3) Click Loop (I6e.playLoop): stops Editor node smoothly and starts Loop with headroom + 10ms fade-in
+  // 3) Click Loop (I6e.playLoop): stops Editor node smoothly and starts Loop with headroom + 10ms fade-in + dedicated __stopFade
   await Id.playLoop(srcAsset, { startSec: 0.2, durationSec: 1.0 }, 0.3);
   assert.equal(ed.audioNode, null, 'Starting Loop stopped Wave Editor playback');
   assert.equal(Id.isPlaying(), true, 'Loop is playing');
   assert.equal(activeNodes, 1, 'Strictly 1 active node (Loop only)');
   const loopFade = Id.sourceNode.__fade;
+  const loopStopFade = Id.sourceNode.__stopFade;
+  assert.ok(loopFade && loopStopFade, 'I6e.playLoop creates separate __fade and __stopFade GainNodes');
   const loopSet0 = loopFade._events.find(e => e.op === 'set' && e.v === 0);
   const loopRamp1 = loopFade._events.find(e => e.op === 'ramp' && e.v === 1);
   assert.ok(loopSet0 && loopSet0.t >= 2.024, `I6e.playLoop cold start uses >=25ms headroom (t0=${loopSet0?.t})`);
   assert.ok(loopRamp1 && Math.abs((loopRamp1.t - loopSet0.t) - 0.01) < 1e-4, 'I6e.playLoop ramps __fade 0 -> 1 over 10ms');
 
-  // 4) Click Play again while Loop is playing: stops Loop with 10ms headroom + 15ms fade-out and starts Wave Editor Play!
+  // 4) Stop Loop at t=3.5s (1.5s after fade-in finished!): sample-by-sample curve MUST NOT cliff-drop!
+  Id.ctx.currentTime = 3.5;
   const loopNode = Id.sourceNode;
   await ed.playSelection();
   assert.equal(Id.isPlaying(), false, 'Wave Editor Play stopped Loop');
-  const loopHold = loopFade._events.find(e => e.op === 'hold');
-  const loopStopRamp = loopFade._events.find(e => e.op === 'ramp' && e.v === 0);
-  assert.ok(loopHold && loopHold.t >= 2.009, `Loop stop uses >=10ms IPC headroom (holdAt=${loopHold?.t})`);
-  assert.ok(loopStopRamp && (loopStopRamp.t - loopHold.t) >= 0.014, 'Loop stop ramps smoothly over 15ms');
-  assert.ok(loopNode._stopped && loopNode._stopAt > loopStopRamp.t + 0.004, `Loop node stops AFTER 15ms fade-out (stopAt=${loopNode._stopAt}, rampEnd=${loopStopRamp?.t})`);
+  const loopStopCurve = evalParamCurve(loopStopFade, 3.48, 3.54, 44100);
+  const loopFadeCurve = evalParamCurve(loopFade, 3.48, 3.54, 44100);
+  const loopOut = Float32Array.from(loopStopCurve, (v, i) => v * loopFadeCurve[i]);
+  const loopStopMaxStep = maxSampleStep(loopOut);
+  assert.ok(loopStopMaxStep < 0.004, `I6e.stop() at t=3.5s MUST ramp smoothly without Chromium cancelAndHoldAtTime cliff (maxStep=${loopStopMaxStep.toFixed(6)})`);
+  assert.ok(loopNode._stopped && loopNode._stopAt >= 3.525, `Loop node stops AFTER 12ms fade-out finishes (stopAt=${loopNode._stopAt})`);
   assert.ok(ed.audioNode && !ed.audioNode._stopped, 'Wave Editor Play is actively playing after Loop handoff!');
   assert.equal(activeNodes, 1, 'Strictly 1 active node (Play only)');
 
@@ -2213,16 +2288,151 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.equal(activeNodes, 0, 'All audio stopped cleanly');
   detach();
 
-  // 5) Layout stability CSS & LOOP-SEAM-03 exact alignment checks
+  // 5) Layout stability CSS, LOOP-SEAM-03 exact alignment & zero cancelAndHoldAtTime+linearRamp traps
   assert.match(cssSrc, /\.xwe-toolbar \.xwe-view-group select\.xwe-view-profile\{[^}]*width:102px/, 'Profile select has fixed width so Wave <-> Spectrum never shifts toolbar');
   assert.match(cssSrc, /\.xwe-paint-zoom\[hidden\]\{display:inline-flex;visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
+  assert.match(cssSrc, /\.xwe-playhead-time\{[^}]*contain:layout style/, 'Playhead time badge isolates layout with CSS contain:layout style');
   assert.match(prevUiSrc, /buf\.__seamStartSec=a\/sr;/, 'LOOP-SEAM-03 records exact sample-aligned start sec for phase-exact swap');
-  assert.match(prevUiSrc, /fade\.gain\.value=0;node\.connect\(fade\)/, 'LOOP-SEAM-03 initializes crossfade GainNode to 0 before connect');
+  assert.match(prevUiSrc, /fade\.gain\.value=0;stopFade\.gain\.value=1;node\.connect\(fade\);fade\.connect\(stopFade\)/, 'LOOP-SEAM-03 uses dedicated stopFade for zero-click handover');
+  assert.doesNotMatch(uiSrc, /cancelAndHoldAtTime\([^)]+\)[^;]*linearRampToValueAtTime/, 'Wave UI MUST NOT combine cancelAndHoldAtTime with linearRampToValueAtTime');
+  assert.doesNotMatch(prevUiSrc.slice(prevUiSrc.indexOf('stop(){')), /cancelAndHoldAtTime/, 'I6e.stop and LOOP-SEAM-03 MUST NOT use cancelAndHoldAtTime');
 });
 
+test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped Chromium ctx.currentTime + zero layout reads in rAF hotpath', () => {
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const i6Src = prevUiSrc.slice(prevUiSrc.indexOf('const Jk=.05'), prevUiSrc.indexOf('/* LOOP-SEAM-03'));
 
+  let fakePerfMs = 1000;
+  let rectReads = 0;
+  const fakeCtx = { currentTime: 5.0, state: 'running', destination: {}, createBuffer: () => ({ duration: 10 }), createBufferSource: () => ({ connect() {}, start() {}, stop() {} }), createGain: () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, disconnect() {} }) };
+  const makeEl = () => ({
+    style: { setProperty() {} }, dataset: {}, textContent: '', innerHTML: '', className: '', scrollLeft: 0, scrollTop: 0, isConnected: true,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    addEventListener() {}, removeEventListener() {},
+    append() {}, appendChild() {}, replaceChildren() {}, remove() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    closest: () => null,
+    getBoundingClientRect: () => { rectReads++; return { left: 10, top: 20, width: 800, height: 120, bottom: 140 }; },
+  });
+  const win = {
+    AudioContext: function () { return fakeCtx; },
+    localStorage: { getItem: () => null, setItem() {} },
+    requestAnimationFrame: () => 1, cancelAnimationFrame: () => {},
+    setTimeout: () => 0, clearTimeout: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    AudioContext: win.AudioContext, localStorage: win.localStorage,
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    document: { createElement: makeEl, createElementNS: makeEl, createTextNode: t => String(t), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, hidden: false },
+    __xenForgePreviewIdle: () => ({ schedule() {}, ready: async () => true }),
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, ArrayBuffer,
+    Array, Object, Number, String, Set, Map, WeakMap, Promise, Error, DOMException,
+    performance: { now: () => fakePerfMs }, console, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015-xen-wave-editor-w01-modules.js', 'utf8'), ctx);
+  vm.runInContext(uiSrc, ctx);
+  vm.runInContext(i6Src + '\nglobalThis.__TestI6e = I6e;', ctx);
 
+  // 1) Test I6e (green Loop playhead) at 60 Hz AND 120 Hz with realistic 32ms stepped ctx.currentTime (lagging behind perf by 0..32ms!)
+  for (const fps of [60, 120]) {
+    const id = new win.__TestI6e();
+    id.ctx = fakeCtx;
+    fakeCtx.currentTime = 5.0;
+    fakePerfMs = 1000;
+    const startAt = 5.015;
+    id.playing = true; id.oneShot = false; id.assetDurationSec = 10;
+    id.playbackStartedAtCtxSec = startAt;
+    id.playbackLoopStartSec = 0; id.playbackLoopDurationSec = 10; id.playbackInitialAbsoluteSec = 0;
+    id._resetClockAnchor(startAt);
 
+    const frameMs = 1000 / fps;
+    const positions = [];
+    // Advance past the 15ms startup lead and run 120 frames (~2s at 60fps / 1s at 120fps)
+    for (let f = 0; f < 120; f++) {
+      fakePerfMs = 1015 + f * frameMs;
+      // Simulate real Chromium audio quantum: ctx.currentTime only updates every 32ms and trails real time by up to 32ms!
+      const elapsedSec = (fakePerfMs - 1015) / 1000;
+      fakeCtx.currentTime = startAt + Math.floor(elapsedSec / 0.032) * 0.032;
+      positions.push(id.getPlaybackPositionSec(fakePerfMs));
+    }
+    let frozen = 0, backwards = 0, maxJitterRatio = 0;
+    const expectedStep = 1 / fps;
+    for (let i = 1; i < positions.length; i++) {
+      const step = positions[i] - positions[i - 1];
+      if (step <= 1e-6) frozen++;
+      if (step < -1e-6) backwards++;
+      maxJitterRatio = Math.max(maxJitterRatio, Math.abs(step - expectedStep) / expectedStep);
+    }
+    assert.equal(frozen, 0, `I6e at ${fps} Hz MUST have 0 frozen frames under 32ms stepped ctx.currentTime (got ${frozen})`);
+    assert.equal(backwards, 0, `I6e at ${fps} Hz MUST have 0 backwards jumps (got ${backwards})`);
+    assert.ok(maxJitterRatio < 0.01, `I6e at ${fps} Hz MUST glide at locked VSync pace (<1% frame jitter, got ${(maxJitterRatio * 100).toFixed(2)}%)`);
+  }
 
+  // 2) Test Wave Editor cyan playhead (updatePlayheads) + green loop clock (setLoopClock):
+  //    a) 0 frozen frames, 0 backwards jumps, <1% frame jitter at 120 Hz under 32ms stepped ctx.currentTime
+  //    b) ZERO getBoundingClientRect() layout reads during steady-state playback after initial frame!
+  const parent = makeEl();
+  const detailCanvas = makeEl(); detailCanvas.parentElement = parent;
+  const overviewCanvas = makeEl(); overviewCanvas.parentElement = parent;
+  const sr = 48000, samples = new Float32Array(sr * 10).fill(0.1);
+  const srcA = { id: 'ux24', label: 'UX24', durationSec: 10, sampleRate: sr, channelCount: 1, sourceAsset: { sampleRate: sr, channelCount: 1, leftSamples: samples, monoSamples: samples } };
+  const detach = win.__XenWaveUIW01.attach({
+    source: srcA, detailCanvas, overviewCanvas, meterCanvas: null,
+    selection: { fineLoopRange: { startSec: 0, durationSec: 10 }, detailViewport: { startSec: 0, durationSec: 10 } },
+    onCommit() {}, onSelection() {}, onViewChange() {},
+  });
+  const ed = win.__XenWaveUIW01.getEditor(detailCanvas);
+  ed.overlay = makeEl();
+  ed.audioContext = fakeCtx;
+  ed.audioNode = { stop() {}, disconnect() {} };
+  fakeCtx.currentTime = 10.0;
+  fakePerfMs = 5000;
+  ed.startPlayhead('document', { start: 0, end: sr * 10 }, sr, sr * 10, 10.015);
+  const initialReads = rectReads;
+  assert.ok(initialReads > 0, 'Initial frame measured canvas geometry once');
 
+  const xs = [];
+  for (let f = 0; f < 120; f++) {
+    fakePerfMs = 5015 + f * (1000 / 120); // 1 full second at 120 Hz (crosses the old 400ms threshold twice!)
+    const elapsedSec = (fakePerfMs - 5015) / 1000;
+    fakeCtx.currentTime = 10.015 + Math.floor(elapsedSec / 0.032) * 0.032;
+    ed.updatePlayheads(fakePerfMs);
+    const m = /translate3d\(([-\d.]+)px/.exec(ed.playheadElements[1].el.style.transform || '');
+    assert.ok(m, 'Playhead uses GPU translate3d');
+    xs.push(Number(m[1]));
+  }
+  assert.equal(rectReads, initialReads, `updatePlayheads MUST perform ZERO getBoundingClientRect() layout reads during 1s of steady-state playback (extra reads=${rectReads - initialReads})`);
+  const expectedPxStep = 800 / (10 * 120); // 800px / 10s / 120fps
+  let edFrozen = 0, edBack = 0, edMaxJitter = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const dx = xs[i] - xs[i - 1];
+    if (dx <= 1e-6) edFrozen++;
+    if (dx < -1e-6) edBack++;
+    edMaxJitter = Math.max(edMaxJitter, Math.abs(dx - expectedPxStep) / expectedPxStep);
+  }
+  assert.equal(edFrozen, 0, `Editor cyan playhead MUST have 0 frozen frames (got ${edFrozen})`);
+  assert.equal(edBack, 0, `Editor cyan playhead MUST have 0 backwards jumps (got ${edBack})`);
+  assert.ok(edMaxJitter < 0.01, `Editor cyan playhead MUST glide at locked VSync pace (<1% jitter, got ${(edMaxJitter * 100).toFixed(2)}%)`);
 
+  // Also check setLoopClock: 0 extra getBoundingClientRect() reads across 120 frames (> 1 second!)
+  ed.setLoopClock(0.1);
+  const readsAfterFirstLoopClock = rectReads;
+  for (let f = 1; f < 120; f++) {
+    fakePerfMs += 16.67;
+    ed.setLoopClock(0.1 + f * 0.01667);
+  }
+  assert.equal(rectReads, readsAfterFirstLoopClock, `setLoopClock MUST perform ZERO getBoundingClientRect() reads during steady-state playback (extra reads=${rectReads - readsAfterFirstLoopClock})`);
+
+  // Verify lab.js caches static Taktometer canvas (meterCacheRef) and passes VSync rafTs into Id.getPlaybackPositionSec(rafTs)
+  assert.match(labSrc, /meterCacheRef=P\.useRef\(null\)/, 'RGe caches static Taktometer canvas in meterCacheRef');
+  assert.match(labSrc, /Id\.getPlaybackPositionSec\(rafTs\)/, 'RGe passes rAF VSync timestamp into Id.getPlaybackPositionSec(rafTs)');
+  ed.stopAudio();
+  detach();
+});

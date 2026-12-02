@@ -504,7 +504,9 @@ class Editor{
   // the mask centre above 3/8 = L, 3/8..5/8 = L+R, below 5/8 = R (starting from its own lane).
   const retarget=golden&&this.goldenMoveMode==='mix'&&stereo&&this.channel!=='all'&&this.goldenGesture;
   this.selectionGestureActive=true;
-  this.options.onMaskGestureStart?.();/* UNDO-MASK-01: the state before this mask gesture is what ↶ Undo restores */
+  let maskUndoPushed=false;
+  const ensureMaskUndo=()=>{if(maskUndoPushed)return;maskUndoPushed=true;this.options.onMaskGestureStart?.()};/* UNDO-MASK-01: push lazily when the mask actually changes (never on a bare Taktometer click-to-play) */
+  if(golden)ensureMaskUndo();
   /* BAR-METER-LIVE: the Taktometer (and the donor selection) follow the mask WHILE it is dragged, once per frame, as in the import view; before, they jumped at release. A Golden Move keeps its own commit at release. */
   let liveFrame=0,lastCountKey=null;
   /* SNAP-ALL-01: the purple mask snaps here exactly as in the closed (import) view: the host's snapMask (Bar / Beat / Segment / Off of the
@@ -528,7 +530,7 @@ class Editor{
    if(e.pointerId!==gesture.pointerId)return;
    e.stopPropagation();
    if(!gesture.active&&Math.max(Math.abs(e.clientX-gesture.clientX),Math.abs(e.clientY-gesture.clientY))<4)return;
-   if(!gesture.active)this.invalidate();gesture.active=true;
+   if(!gesture.active){ensureMaskUndo();this.invalidate()}gesture.active=true;
    if(gesture.mode==='move'){
     const span=gesture.prior.end-gesture.prior.start;
     const shifted=clamp(gesture.prior.start+at(e)-gesture.start,0,this.doc.frames-span);
@@ -568,7 +570,7 @@ class Editor{
     if(gesture.active&&moved)void this.applyGoldenMove(gesture.prior,destination,gesture.priorChannel,dest,gMode);
     return;
    }
-   if(gesture.active){this.applySelection();try{this.options.onMaskGestureEnd?.(snapDrag.mode)}catch{}}else if(gesture.mode==='select')this.setCursor(gesture.start);else {this.refresh(false);this.options.onViewChange?.()}
+   if(gesture.active){this.applySelection();try{this.options.onMaskGestureEnd?.(snapDrag.mode)}catch{}}else if(gesture.mode==='select'){ensureMaskUndo();this.setCursor(gesture.start)}else if(!surfaceCanvas||surfaceCanvas===this.options.detailCanvas){this.refresh(false);this.options.onViewChange?.()}
   };
   const cancel=e=>{if(e?.pointerId!=null&&e.pointerId!==gesture.pointerId)return;clear();if(snapHook)try{this.options.snapMaskCancel?.(snapDrag)}catch{}this.goldenGesture=null;this.goldenSnapshot=null;this.doc=core().setSelection(this.doc,gesture.prior.start,gesture.prior.end);this.maskVertical=gesture.vertical;if(this.channel!==gesture.priorChannel)this.setChannel(gesture.priorChannel,true);this.refresh(false);this.options.onViewChange?.()};
   this.cancelEditGesture=cancel;
@@ -910,7 +912,7 @@ class Editor{
   }
  }
 
- dispose(){this.paint?.dispose();this.paint=null;globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ dispose(){this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
@@ -2124,11 +2126,30 @@ class Editor{
   await this.publish(next,this.activeWorkspace==='scratch'?'Effect chain applied to scratchpad':'Effect chain applied to project',{consumeChain:true});
  }catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
 
+ invalidatePlayheadGeo(){
+  this.loopClockGeo=null;
+  for(const entry of this.playheadElements||[])entry.geo=null;
+ }
+ attachPlayheadGeoObserver(canvases){
+  if(this._phGeoCleanup)return;
+  const inv=()=>this.invalidatePlayheadGeo();
+  const ro=typeof root.ResizeObserver==='function'?new root.ResizeObserver(inv):null;
+  const observed=new Set();
+  for(const c of canvases||[]){
+   if(!c)continue;
+   if(ro&&!observed.has(c)){try{ro.observe(c);observed.add(c)}catch{}}
+   if(c.parentElement&&ro&&!observed.has(c.parentElement)){try{ro.observe(c.parentElement);observed.add(c.parentElement)}catch{}}
+  }
+  root.addEventListener?.('resize',inv,{passive:true});
+  this._phGeoCleanup=()=>{ro?.disconnect();root.removeEventListener?.('resize',inv);this._phGeoCleanup=null};
+ }
+ detachPlayheadGeoObserver(){this._phGeoCleanup?.()}
  ensurePlayheads(){
   const canvases=this.activeWorkspace==='scratch'?[this.scratchCanvas]:[this.options.overviewCanvas,this.options.detailCanvas];
   if(this.playheadElements?.length===canvases.length&&this.playheadElements.every((entry,i)=>entry.canvas===canvases[i]))return;
   for(const entry of this.playheadElements||[])entry.el.remove();
   this.playheadElements=[];
+  this.detachPlayheadGeoObserver();
   for(const canvas of canvases){
    if(!canvas?.parentElement)continue;
    const parent=canvas.parentElement;
@@ -2137,6 +2158,7 @@ class Editor{
    const time=canvas===this.options.detailCanvas?$('span',{class:'xwe-playhead-time'}):null;if(time)el.append(time);
    parent.append(el);this.playheadElements.push({canvas,parent,el,time});
   }
+  this.attachPlayheadGeoObserver(canvases);
  }
  clearPlayheads(){
   if(this.transportRaf!=null){root.cancelAnimationFrame(this.transportRaf);this.transportRaf=null}
@@ -2145,34 +2167,35 @@ class Editor{
   this.playheadElements=[];
   if(this.playButton){setIconButtonContent(this.playButton,'play','Play');this.playButton.setAttribute('aria-pressed','false')}
  }
- updatePlayheads(){
+ updatePlayheads(rafMs){
   const t=this.transport;
   if(!t||!this.audioNode||!this.overlay)return;
   const ctx=this.audioContext,ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
+  const perfNow=(Number.isFinite(rafMs)?rafMs:performance.now())*.001;
   let clock=ctxElapsed;
   if(ctx.state==='running'){
-   const perfNow=performance.now()*.001;
-   let pred=Math.max(0,(t.anchorCtx-t.startAudioTime)+(perfNow-t.anchorPerf));
-   if(ctxNow!==t.lastCtx){
-    t.lastCtx=ctxNow;
-    const err=ctxElapsed-pred;
-    if(Math.abs(err)>.08){t.anchorCtx=ctxNow;t.anchorPerf=perfNow;pred=ctxElapsed}
-    else{t.anchorCtx+=err*.2;pred=Math.max(0,(t.anchorCtx-t.startAudioTime)+(perfNow-t.anchorPerf))}
-   }else if(pred-ctxElapsed>.08){t.anchorCtx=ctxNow;t.anchorPerf=perfNow;pred=ctxElapsed}
-   if(pred<t.smoothClock&&t.smoothClock-pred<.08)pred=t.smoothClock;
-   t.smoothClock=pred;clock=pred;
-  }else{t.anchorCtx=ctxNow;t.anchorPerf=performance.now()*.001;t.lastCtx=ctxNow;t.smoothClock=ctxElapsed}
+   if(!Number.isFinite(t.startPerf)){t.startPerf=perfNow;t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
+   if(perfNow<t.startPerf){t.lastPerf=perfNow;t.smoothClock=0;clock=0}
+   else{
+    const prev=Math.max(t.startPerf,t.lastPerf),dt=Math.max(0,Math.min(.1,perfNow-prev));
+    t.lastPerf=perfNow;
+    let next=t.smoothClock+dt*(t.rate||1);
+    const err=ctxElapsed-next;
+    if(Math.abs(err)>.25){next=ctxElapsed;t.rate=1}
+    else if(Math.abs(err)>.045){t.rate=Math.max(.94,Math.min(1.06,1+err*.4))}
+    else{t.rate=1}
+    t.smoothClock=next;clock=next;
+   }
+  }else{t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
-  const now=performance.now(),entries=this.playheadElements||[];
-  /* Batch any expired geometry reads before style writes to prevent interleaved layout thrash */
+  const entries=this.playheadElements||[];
+  /* Measure geometry ONLY on start or resize (zero forced layout reads during 60/120 Hz playback!) */
   for(const entry of entries){
-   const {canvas,parent}=entry;
-   let g=entry.geo;
-   if(!g||!g.w||!g.h||now-g.at>400){
-    const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-    entry.geo={at:now,dx:c.left-p.left+parent.scrollLeft,dy:c.top-p.top+parent.scrollTop,w:c.width,h:c.height};
+   if(!entry.geo||!entry.geo.w||!entry.geo.h){
+    const {canvas,parent}=entry,c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+    entry.geo={dx:c.left-p.left+(parent.scrollLeft||0),dy:c.top-p.top+(parent.scrollTop||0),w:c.width,h:c.height};
    }
   }
   for(const entry of entries){
@@ -2196,17 +2219,18 @@ class Editor{
     if(time){const label=clockLabel(at/t.sampleRate);if(time.textContent!==label)time.textContent=label}
    }
   }
-  this.transportRaf=root.requestAnimationFrame(()=>this.updatePlayheads());
+  this.transportRaf=root.requestAnimationFrame(ts=>this.updatePlayheads(ts));
  }
  startPlayhead(mode,range,sr,frames,startAt){
   this.ensurePlayheads();
   for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null}
   const startAudioTime=Number.isFinite(startAt)?startAt:this.audioContext.currentTime;
-  this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,lastCtx:startAudioTime,anchorCtx:startAudioTime,anchorPerf:performance.now()*.001,smoothClock:0};
+  const perfNow=performance.now()*.001,lead=Math.max(0,startAudioTime-this.audioContext.currentTime);
+  this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,startPerf:perfNow+lead,lastPerf:perfNow,smoothClock:0,rate:1};
   if(this.playButton){setIconButtonContent(this.playButton,'stop','Stop');this.playButton.setAttribute('aria-pressed','true')}
-  this.updatePlayheads();
+  this.updatePlayheads(perfNow*1000);
  }
- stopAudio(opts={}){const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;try{old.onended=null}catch{}const canFade=oldGain&&ctx&&ctx.state==='running'&&typeof oldGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.01,gp=oldGain.gain;if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(t0);else{const cur=Number.isFinite(gp.value)?gp.value:1;gp.cancelScheduledValues?.(t0);gp.setValueAtTime(cur,t0)}gp.linearRampToValueAtTime(0,t0+.015);old.stop(t0+.022);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain.disconnect()}catch{}},90)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
+ stopAudio(opts={}){const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,oldStopGain=this.audioStopGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{old.onended=null}catch{}const canFade=oldStopGain&&ctx&&ctx.state==='running'&&typeof oldStopGain.gain?.setValueAtTime==='function'&&typeof oldStopGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.008;oldStopGain.gain.setValueAtTime(1,t0);oldStopGain.gain.linearRampToValueAtTime(0,t0+.012);old.stop(t0+.018);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}},80)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -2215,12 +2239,11 @@ class Editor{
   if(sec==null||!Number.isFinite(sec)||!canvas?.parentElement||!doc?.viewport){if(el&&el.isConnected&&el.style.visibility!=='hidden')el.style.visibility='hidden';return}
   const parent=canvas.parentElement,view=doc.viewport,ratio=(sec*doc.sampleRate-view.start)/Math.max(1,view.end-view.start);
   if(ratio<0||ratio>1){if(el&&el.style.visibility!=='hidden')el.style.visibility='hidden';return}
-  if(!el||!el.isConnected){el=this.loopClockEl=$('span',{class:'xwe-playhead-time xwe-loop-clock','aria-hidden':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el);this.loopClockGeo=null}
-  /* SEEK-JANK-02: this runs on every animation frame while a loop plays. Reading getBoundingClientRect right after writing styles forced a layout each frame (a click in the
-     Taktometer made it visible as stutter of the whole page). The canvas position inside its parent is measured at most every 400 ms (and when the canvas size changes). */
-  const now=performance.now(),geo=this.loopClockGeo;let g=geo;
-  if(!g||!g.w||!g.h||now-g.at>400||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight||g.parent!==parent){const c=canvas.getBoundingClientRect(),pr=parent.getBoundingClientRect();g=this.loopClockGeo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,parent,dx:c.left-pr.left,dy:c.top-pr.top,w:c.width,h:c.height}}
-  const tx=g.dx+parent.scrollLeft+g.w*ratio,ty=g.dy+parent.scrollTop-22;
+  if(!el||!el.isConnected){el=this.loopClockEl=$('span',{class:'xwe-playhead-time xwe-loop-clock','aria-hidden':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el);this.loopClockGeo=null;this.attachPlayheadGeoObserver([this.options.overviewCanvas,canvas])}
+  /* SEEK-JANK-02: zero layout reads (no getBoundingClientRect/clientWidth/scrollLeft) inside the 60/120 Hz rAF hotpath; geometry is measured once and invalidated by ResizeObserver/resize. */
+  let g=this.loopClockGeo;
+  if(!g||!g.w||!g.h||g.parent!==parent){const c=canvas.getBoundingClientRect(),pr=parent.getBoundingClientRect();g=this.loopClockGeo={parent,dx:c.left-pr.left+(parent.scrollLeft||0),dy:c.top-pr.top+(parent.scrollTop||0),w:c.width,h:c.height}}
+  const tx=g.dx+g.w*ratio,ty=g.dy-22;
   if(el.style.display!=='block')el.style.display='block';if(el.style.visibility!=='visible')el.style.visibility='visible';
   const label=clockLabel(sec);if(el.textContent!==label)el.textContent=label;
   el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`;if(g.h>0&&el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
@@ -2239,7 +2262,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const AC=root.AudioContext||root.webkitAudioContext;const wasCold=!this.audioContext||this.audioContext.state!=='running';this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain;this.audioNode=null;this.audioGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}}const c0=cs[0],c1=cs[1]||null,bc=this._previewBufCache;let buffer;if(bc&&bc.ctx===this.audioContext&&bc.sr===sr&&bc.ch===cs.length&&bc.c0===c0&&bc.c1===c1&&bc.len===c0.length){buffer=bc.buffer}else{buffer=this.audioContext.createBuffer(cs.length,c0.length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));this._previewBufCache={ctx:this.audioContext,sr,ch:cs.length,c0,c1,len:c0.length,buffer}}const node=this.audioContext.createBufferSource();node.buffer=buffer;const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.015,t0=this.audioContext.currentTime+lead;let gain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this.audioGain=gain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.audioGain=null;try{gain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
+   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const AC=root.AudioContext||root.webkitAudioContext;const wasCold=!this.audioContext||this.audioContext.state!=='running';this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0],c1=cs[1]||null,bc=this._previewBufCache;let buffer;if(bc&&bc.ctx===this.audioContext&&bc.sr===sr&&bc.ch===cs.length&&bc.c0===c0&&bc.c1===c1&&bc.len===c0.length){buffer=bc.buffer}else{buffer=this.audioContext.createBuffer(cs.length,c0.length,sr);cs.forEach((c,i)=>buffer.copyToChannel(c,i));this._previewBufCache={ctx:this.audioContext,sr,ch:cs.length,c0,c1,len:c0.length,buffer}}const node=this.audioContext.createBufferSource();node.buffer=buffer;const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.008,t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(error.name!=='AbortError')this.setStatus(error.message)}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
