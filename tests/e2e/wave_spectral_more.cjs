@@ -52,7 +52,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await tool('donor');await p.mouse.move(xAt(1.5),await yOf(500));await p.keyboard.press('r');await drag(.5,2.5,r.t+14,r.t+r.h/2-4,8);await p.waitForTimeout(300);
  await p.locator('[data-xwe-donor-capture]').click();await drag(3.5,4.8,r.t+14,r.t+r.h/2-4,8);await p.waitForTimeout(300);
  const slots=await p.evaluate(()=>[...__E.paint.donors.keys()]);assert.equal(slots.length,2,'two song donors');
- await p.locator('[data-xwe-donor-select]').selectOption(slots[0]);await p.locator('[data-xwe-donor-blend]').selectOption(slots[1]);
+ const pickDonor=async id=>{await p.locator('[data-xwe-donor-picker]').click();await p.locator(`[data-xwe-donor-row-pick="${id}"]`).click();await p.waitForTimeout(150)};
+ await pickDonor(slots[0]);await p.locator('[data-xwe-donor-blend]').selectOption(slots[1]);
  await p.locator('[data-xwe-donor-mode="res"]').click();await p.evaluate(()=>{const S=__E.paint;S.size=40;S.sync()});
  await drag(3.2,7.8,await yOf(900),await yOf(900),40);await ready();
  const bl2=await p.evaluate(sl=>{const S=__E.paint,s=S.session,P=__XenSpectralPaintCore,R=P.ROWS,row=Math.round(P.hzToU(900,s.sr)*(R-1)),A=s.fields['dn:'+sl[0]+':res'][0],B=s.fields['dn:'+sl[1]+':res'][0];return [3.6,5.5,7.4].map(t=>{const c=Math.round((t*s.sr-(s.lay.first+P.N/2))/P.HOP);return [+A[c*R+row].toFixed(2),+B[c*R+row].toFixed(2)]})},slots);
@@ -62,7 +63,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const on=await p.evaluate(()=>{const s=__E.paint.session,h=__E.paint.hitOnsets(s),P=__XenSpectralPaintCore,col=t=>Math.round((t*s.sr-(s.lay.first+P.N/2))/P.HOP);return {at31:h[col(3.1)],c3:col(3),at52:h[col(5.2)],c5:col(5)}});
  console.log('hits: last attack seen at 3.1 s →',on.at31,'(3.0 s =',on.c3,') · at 5.2 s →',on.at52,'(5.0 s =',on.c5,')');assert.ok(Math.abs(on.at31-on.c3)<=3&&Math.abs(on.at52-on.c5)<=3,'attacks found at 3.0 s and 5.0 s');
  const before=await p.evaluate(async()=>(await __XenDonorAccess.list()).length);
- await p.locator('[data-xwe-donor-select]').selectOption(slots[1]);await p.locator('[data-xwe-donor-save]').click();
+ await pickDonor(slots[1]);await p.locator('[data-xwe-donor-save]').click();
  /* saving is asynchronous (IndexedDB): poll the list until the entry is there (up to 30 s) */
  for(let i=0;i<60;i++){if(await p.evaluate(async n=>(await __XenDonorAccess.list()).length>n,before))break;await p.waitForTimeout(500)}
  const after=await p.evaluate(async()=>(await __XenDonorAccess.list()).map(e=>e.name));console.log('Donor Library after Save:',after.length,'entries ·',after[0]);

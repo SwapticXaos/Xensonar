@@ -34,7 +34,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.locator('[data-xwe-donor-mode="mor"]').click();await p.locator('[data-xwe-donor-opt="shape"]').selectOption('recipe');
  await p.evaluate(()=>{const S=__E.paint;S.size=14;S.intensity=1;S.profile='hard';S.sync()});
  // which notes the brush reaches: over the chord at 990 Hz (= 3 × 330; 990 / 220 = 4.5 is no partial) only the 330 Hz note
- await p.mouse.move(xAt(3.5),await yOf(990));await p.mouse.down();await p.mouse.up();await p.waitForTimeout(100);await p.evaluate(()=>__E.paint.undo());/* opens the window, computes the skeleton */
+ await p.mouse.move(xAt(3.5),await yOf(990));await p.mouse.down();await p.mouse.up();await p.waitForFunction(()=>!!__E.paint.session?.skel,null,{timeout:20000});await p.evaluate(()=>__E.paint.undo());/* opens the window, waits for async worker skeleton */
  const reach=await p.evaluate(()=>{const S=__E.paint,P=__XenSpectralPaintCore,s=S.session,c=Math.round((3.5*s.sr-(s.lay.first+P.N/2))/P.HOP),u=P.hzToU(990,s.sr),du=.004;return {in990:S.notesInBrush(c,u-du,u+du).map(Math.round),wide:S.notesInBrush(c,P.hzToU(600,s.sr),P.hzToU(1000,s.sr)).map(Math.round).sort((a,b)=>a-b)}});
  const voices=await p.evaluate(()=>__E.paint.voices().map(v=>Math.round(v.f0[0])));
  console.log('skeleton voices:',voices.join(' '),'· brush at 990 Hz over the chord reaches',reach.in990.join('+'),'Hz · a band 600–1000 Hz reaches',reach.wide.join('+'),'Hz');
