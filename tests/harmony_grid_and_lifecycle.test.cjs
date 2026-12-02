@@ -847,4 +847,133 @@ test('UX 13: Morph axis 3-button group sits after Relax before brush tip graphs 
   assert.ok(Math.max(...sp.session.fields.dx[0].map(Math.abs)) > 1e-3, 'Horizontal expand stretches time (dx>0)');
 });
 
+test('UX 14: Stable Spectral Paint layout (Angle/Hard/Tone/Donor selects disable in place, never pop in/out) & full-size Chaos Star icon', () => {
+  const core = loadCore();
+  const makeEl = tag => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: [],
+      attrs: {},
+      dataset: {},
+      style: {},
+      className: '',
+      innerHTML: '',
+      hidden: false,
+      disabled: false,
+      value: '',
+      get options() {
+        const opts = [];
+        const walk = n => { for (const c of n.children || []) { if (c.tagName === 'OPTION') opts.push(c); else walk(c); } };
+        walk(this);
+        return opts;
+      },
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+        if (k.startsWith('data-')) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          this.dataset[camel] = String(v);
+        }
+      },
+      getAttribute(k) { return this.attrs[k]; },
+      addEventListener() {},
+      removeEventListener() {},
+      append(...nodes) {
+        for (const n of nodes) {
+          if (n && typeof n === 'object') { n.parentElement = this; this.children.push(n); }
+        }
+      },
+      replaceChildren(...nodes) { this.children = []; this.append(...nodes); },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = node => {
+          for (const ch of node.children || []) {
+            if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+            else if (sel === 'input' && ch.tagName === 'INPUT') out.push(ch);
+            else if (sel.startsWith('[') && sel.endsWith(']')) {
+              const attr = sel.slice(1, -1);
+              if (ch.attrs && attr in ch.attrs) out.push(ch);
+            }
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} }; },
+    };
+    return el;
+  };
+  const win = {
+    setTimeout, clearTimeout,
+    __XenSpectralPaintCore: core,
+    __XenWaveUIW01: { viewMode: () => 'spectral' },
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout,
+    performance: { now: () => Date.now() },
+    isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  const fakeEd = {
+    options: {}, overlay: {}, channel: 'all',
+    doc: { channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 },
+    setStatus() {}, draw() {},
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  sp.bar = sp.buildParams();
+  sp.requestDraw = () => {};
+
+  // 1) Chaos Star SVG fills the button (22x22)
+  const freeBtn = sp.morphAxes.querySelectorAll('button')[0];
+  assert.match(freeBtn.innerHTML, /width="22" height="22"/, 'Chaos Star SVG is full 22x22 size');
+
+  // 2) Roundness 100% -> 50%: Angle stays stably visible (hidden=false) and flips disabled true -> false
+  sp.tool = 'brush';
+  sp.roundness = 1;
+  sp.sync();
+  assert.equal(sp.sliders.angle.hidden, false, 'Angle slider stays visible at Round=100% (no pop-in/out)');
+  assert.equal(sp.sliders.angle.dataset.disabled, 'true', 'Angle slider dimmed/disabled at Round=100%');
+  assert.equal(sp.sliders.angle.querySelector('input').disabled, true);
+
+  sp.roundness = 0.5;
+  sp.syncSliderStates();
+  assert.equal(sp.sliders.angle.hidden, false, 'Angle slider remains visible at Round=50%');
+  assert.equal(sp.sliders.angle.dataset.disabled, 'false', 'Angle slider enabled at Round=50%');
+  assert.equal(sp.sliders.angle.querySelector('input').disabled, false);
+
+  // 3) Hard profile disables Hard slider in place without hiding it
+  sp.profile = 'hard';
+  sp.sync();
+  assert.equal(sp.sliders.hardness.hidden, false, 'Hard slider stays visible on Hard profile');
+  assert.equal(sp.sliders.hardness.dataset.disabled, 'true', 'Hard slider disabled on Hard profile');
+
+  // 4) Brush Boost mode disables Tone slider in place without hiding it
+  sp.brushMode = 'boost';
+  sp.sync();
+  assert.equal(sp.sliders.tone.hidden, false, 'Tone slider stays visible in Boost mode');
+  assert.equal(sp.sliders.tone.dataset.disabled, 'true', 'Tone slider disabled in Boost mode');
+
+  // 5) Donor Root Pulse disables melody-only selects in place without hiding them
+  sp.tool = 'donor';
+  sp.donors.set('d1', { slot: 'd1', name: 'Test', channels: [new Float32Array(2048)], sr: 44100, follow: true, timing: 'elastic', cents: 0, levelDb: 0 });
+  sp.donorSlot = 'd1';
+  sp.donorMode = 'pulse';
+  sp.sync();
+  assert.equal(sp.donorShape.hidden, false, 'donorShape stays visible in Root Pulse');
+  assert.equal(sp.donorOct.hidden, false, 'donorOct stays visible in Root Pulse');
+  assert.equal(sp.donorVib.hidden, false, 'donorVib stays visible in Root Pulse');
+  assert.equal(sp.donorShape.disabled, true, 'donorShape disabled in Root Pulse');
+  assert.equal(sp.donorOct.disabled, true, 'donorOct disabled in Root Pulse');
+  assert.equal(sp.donorVib.disabled, true, 'donorVib disabled in Root Pulse');
+  assert.equal(sp.donorFollow.disabled, true, 'donorFollow disabled in Root Pulse');
+});
+
+
 
