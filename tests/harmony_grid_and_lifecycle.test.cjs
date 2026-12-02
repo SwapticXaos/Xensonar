@@ -1485,6 +1485,145 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   assert.ok(maxDiffR <= 1, `Stereo dual-real FFT R lane matches mono FFT within 0.5 dB (maxDiff=${maxDiffR})`);
 });
 
+test('UX 19: Donor brush uses Extract Timbre DNA helix icon, never freezes main thread on skeleton/analysis, and coalesces worker renders single-flight', async () => {
+  const core = loadCore();
+  let mainThreadAnalyzeCalls = 0;
+  let mainThreadPartialsCalls = 0;
+  let mainThreadSkeletonCalls = 0;
+  const wrappedCore = {
+    ...core,
+    analyze(...args) { mainThreadAnalyzeCalls++; return core.analyze(...args); },
+    partials(...args) { mainThreadPartialsCalls++; return core.partials(...args); },
+    skeleton(...args) { mainThreadSkeletonCalls++; return core.skeleton(...args); },
+  };
+  const makeEl = (tag) => {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      attrs: {}, dataset: {}, style: {}, children: [], className: '', innerHTML: '', textContent: '',
+      listeners: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+      removeEventListener() {},
+      append(...xs) { for (const x of xs) if (x && typeof x === 'object') { x.parentElement = el; el.children.push(x); } },
+      prepend(...xs) { for (const x of xs) if (x && typeof x === 'object') { x.parentElement = el; el.children.unshift(x); } },
+      replaceChildren(...xs) { el.children = []; el.append(...xs); },
+      querySelector(sel) {
+        const m = /^\[([^=\]]+)(?:="([^"]*)")?\]$/.exec(sel);
+        if (!m) return null;
+        const walk = (n) => {
+          if (n.attrs && (m[2] == null ? m[1] in n.attrs : n.attrs[m[1]] === m[2])) return n;
+          for (const c of n.children || []) { const hit = walk(c); if (hit) return hit; }
+          return null;
+        };
+        return walk(el);
+      },
+      querySelectorAll() { return []; },
+      remove() {},
+    };
+    return el;
+  };
+
+  const win = {
+    setTimeout, clearTimeout,
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    __XenSpectralPaintCore: wrappedCore,
+    __XenWaveUIW01: { viewMode: () => 'spectral' },
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint8ClampedArray,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  // 1) Donor brush button uses the exact Extract Timbre DNA double-helix SVG (old circle+arrow discarded)
+  const rackSrc = fs.readFileSync('src/rooms/00_forge_rack_presentation.js', 'utf8');
+  assert.ok(rackSrc.includes('M8 4c0 6 12 6 12 12s-12 6-12 12'), 'Extract Timbre DNA path present in Forge rack');
+  const sr = 44100;
+  const sig = synthChord(sr, 0.8, [220, 440]);
+  const fakeEd = {
+    options: { onViewChange() {} },
+    overlay: {},
+    channel: 'all',
+    doc: { id: 'd-ux19', revision: 1, channels: [sig.slice(), sig.slice()], sampleRate: sr, frames: sig.length, viewport: { start: 0, end: sig.length }, selection: { start: 0, end: sig.length } },
+    setStatus() {}, draw() {},
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  const toolsDom = sp.buildTools();
+  const donorBtn = toolsDom.querySelector('[data-xwe-paint-tool="donor"]');
+  assert.ok(donorBtn, 'Donor tool button exists');
+  assert.ok(donorBtn.innerHTML.includes('M8 4c0 6 12 6 12 12s-12 6-12 12'), 'Donor brush uses Extract Timbre DNA strand 1');
+  assert.ok(donorBtn.innerHTML.includes('M20 4c0 6-12 6-12 12s12 6 12 12'), 'Donor brush uses Extract Timbre DNA strand 2');
+  assert.equal(donorBtn.innerHTML.includes('<circle cx="7" cy="8"'), false, 'Old circle+arrow donor icon is completely discarded');
+
+  // 2) Mock worker: drawVoices() & donorCfg() NEVER run core.analyze / core.partials / core.skeleton synchronously on the main thread
+  const posted = [];
+  sp.worker = { postMessage(msg) { posted.push(msg); } };
+  sp.workerOK = () => true;
+  sp.sync = () => {};
+  sp.requestDraw = () => {};
+
+  const s = sp.ensureSession(Math.round(sr * 0.4), Math.round(sr * 0.4));
+  assert.ok(s, 'Session created');
+  sp.donors.set('d1', { slot: 'd1', name: 'Test Donor', kind: 'song', channels: [sig.slice()], sr, band: null, timing: 'elastic', cents: 0, levelDb: 0, follow: true });
+  sp.donorSlot = 'd1';
+  sp.ensureFields(['dn:d1:fuse']);
+  s.fields['dn:d1:fuse'][0].fill(0.8);
+
+  sp.drawVoices({}, 400, 120, 1);
+  assert.equal(mainThreadAnalyzeCalls, 0, 'drawVoices() MUST NOT run core.analyze() on main thread');
+  assert.equal(mainThreadPartialsCalls, 0, 'drawVoices() MUST NOT run core.partials() on main thread');
+  assert.equal(mainThreadSkeletonCalls, 0, 'drawVoices() MUST NOT run core.skeleton() on main thread');
+  assert.ok(posted.some(m => m.kind === 'skel' && m.id === s.id), 'drawVoices() requests skeleton asynchronously from worker');
+
+  const cfg = sp.donorCfg(s);
+  assert.equal(mainThreadAnalyzeCalls, 0, 'donorCfg() MUST NOT run core.analyze() on main thread when worker is active');
+  assert.equal(mainThreadSkeletonCalls, 0, 'donorCfg() MUST NOT run core.skeleton() on main thread when worker is active');
+  assert.equal(cfg.d1.needSkel, true, 'donorCfg() delegates skeleton build to worker via needSkel:true');
+
+  // Worker delivers skeleton back asynchronously
+  const fakeSkel = { f0: new Float32Array(s.lay.frames * 4), w: new Float32Array(s.lay.frames * 4), vAmp: new Float32Array(s.lay.frames * 4), vid: new Int32Array(s.lay.frames * 4), age: new Int32Array(s.lay.frames * 4), noteLen: new Int32Array(s.lay.frames * 4), maxNotes: 4, notes: 0, onsets: new Int32Array(s.lay.frames), flux: new Float32Array(s.lay.frames) };
+  sp.onWorker({ kind: 'skel', id: s.id, tracks: [], skel: fakeSkel });
+  assert.equal(s.skel, fakeSkel, 'onWorker("skel") populates session skeleton without main-thread recompute');
+  assert.equal(s.skelPending, false);
+
+  // 3) Single-flight worker queue: 5 rapid renderNow() calls coalesce into at most 1 active + 1 follow-up render (never 5 queued 28MB copies)
+  posted.length = 0;
+  s.version = 1;
+  const p1 = sp.renderNow();
+  assert.equal(sp.workerBusy, true, 'Worker marked busy after first render dispatch');
+  assert.equal(posted.filter(m => m.kind === 'render').length, 1, 'Exactly 1 render job dispatched to worker');
+
+  // 4 more rapid edits while job 1 is still computing in worker
+  s.version = 2; const p2 = sp.renderNow();
+  s.version = 3; const p3 = sp.renderNow();
+  s.version = 4; const p4 = sp.renderNow();
+  s.version = 5; const p5 = sp.renderNow();
+  assert.equal(posted.filter(m => m.kind === 'render').length, 1, 'NO extra render jobs piled into worker queue while worker is busy');
+  assert.equal(sp.renderQueued, true, 'Rapid edits coalesced into a single pending follow-up render');
+
+  // Job 1 finishes → triggers exactly ONE coalesced follow-up render for version 5
+  const job1 = posted.find(m => m.kind === 'render').job;
+  const outLen = s.b - s.a;
+  sp.onWorker({ kind: 'result', id: s.id, job: job1, channels: [new Float32Array(outLen), new Float32Array(outLen)], peak: 0.5, nonFinite: 0 });
+  await p1;
+  const renderMsgs = posted.filter(m => m.kind === 'render');
+  assert.equal(renderMsgs.length, 2, 'Exactly 1 coalesced follow-up render dispatched after job 1 completed (2 total instead of 5)');
+  assert.equal(sp.workerBusy, true, 'Worker busy with coalesced job 2');
+
+  // Job 2 finishes → resolves all coalesced promises cleanly
+  sp.onWorker({ kind: 'result', id: s.id, job: renderMsgs[1].job, channels: [new Float32Array(outLen), new Float32Array(outLen)], peak: 0.5, nonFinite: 0 });
+  const results = await Promise.all([p2, p3, p4, p5]);
+  assert.deepEqual(results, [true, true, true, true], 'All coalesced renderNow() promises resolved cleanly on completion');
+  assert.equal(sp.workerBusy, false, 'Worker idle after coalesced render completes');
+  assert.equal(sp.renderQueued, false, 'No stray queued renders remain');
+});
+
 
 
 
