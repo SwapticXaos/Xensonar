@@ -1588,13 +1588,16 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-donor-row-pick{flex:1;min-width:0;height:26px;padding:0 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#d7e7ff;font:600 11.5px system-ui;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .xwe-donor-row-pick:hover{background:#182945;border-color:#4b6b99;color:#fff}
 .xwe-donor-pop-empty{padding:10px 8px;font-size:11px;color:#8ea3c4}
-.xwe-paint-params{display:inline-flex;align-items:center;gap:10px}
-.xwe-paint-slider{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#9fb4d4}
+.xwe-paint-params{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.xwe-paint-slider{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#9fb4d4;transition:opacity .12s}
 .xwe-paint-slider input[type=range]{width:78px;accent-color:#22d3ee}
 .xwe-paint-slider[hidden]{display:none}
+.xwe-paint-slider[data-disabled="true"]{opacity:.42}
+.xwe-paint-slider[data-disabled="true"] input[type=range]{cursor:not-allowed}
 .xwe-paint-sep{width:1px;height:22px;margin:0 3px;background:#31415f}
 .xwe-paint-tool[data-xwe-forge-icon] svg{display:block}
-.xwe-paint-bar select.xwe-paint-select{height:28px;max-width:220px;padding:0 6px;border:1px solid #31415f;border-radius:5px;background:#0f1a2e;color:#d7e7ff;font:600 11.5px system-ui;cursor:pointer}
+.xwe-paint-bar select.xwe-paint-select{height:28px;max-width:220px;padding:0 6px;border:1px solid #31415f;border-radius:5px;background:#0f1a2e;color:#d7e7ff;font:600 11.5px system-ui;cursor:pointer;transition:opacity .12s}
+.xwe-paint-bar select.xwe-paint-select:disabled{opacity:.42;cursor:not-allowed}
 .xwe-paint-bar select.xwe-sr-only{display:none!important}
 .xwe-paint-bar select.xwe-paint-select:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
 .xwe-paint-stamp{gap:3px}
@@ -1615,7 +1618,8 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-paint-bar button.xwe-rhythm-step[data-out="true"]{opacity:.25}
 .xwe-paint-stamp .xwe-paint-stamp-xf{min-width:0;padding-left:4px;white-space:nowrap;color:#a5f3fc}
 .xwe-paint-bar [data-xwe-vowel]{min-width:26px;padding:0 6px;font-family:Georgia,serif;font-style:italic}
-.xwe-paint-value{min-width:38px;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#e2e8f0}
+.xwe-paint-value{display:inline-block;min-width:46px;text-align:right;white-space:nowrap;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#e2e8f0}
+.xwe-paint-partials .xwe-paint-value,.xwe-paint-donorgroup .xwe-paint-value{min-width:58px}
 
 .xwe-paint-info{flex:1;min-width:90px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ea3c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xwe-paint-bar[data-rendering="true"] .xwe-paint-info{color:#67e8f9}
@@ -1662,5 +1666,5 @@ canvas[data-xwe-paint-tool]{cursor:crosshair!important}/* painting: no mask-hand
 .xwe-donor-pop-foot button{flex:1;height:26px;border:1px solid rgba(168,85,247,.45);border-radius:5px;background:rgba(88,28,135,.32);color:#f3e8ff;font:600 11px system-ui;cursor:pointer}
 .xwe-donor-pop-foot button:hover{background:rgba(126,34,206,.48);border-color:#c084fc}
 /* Morph Axis 3-button group (Chaos Star Free · Vertical ↕ · Horizontal ↔) */
-.xwe-morph-axes button{padding:0 5px;min-width:26px;display:inline-flex;align-items:center;justify-content:center}
+.xwe-morph-axes button{width:28px;min-width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .xwe-morph-axes button svg{display:block;pointer-events:none}
