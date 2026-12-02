@@ -24615,6 +24615,7 @@ function __f35612SparsePcmHash(samples) {
  */
 const __XenCompactPcmV1 = (() => {
   const isF32 = v => v instanceof Float32Array && v.length > 0;
+  const sameF32 = (x, y) => x === y || (Number.isNaN(x) && Number.isNaN(y));
   function sameDerivedMono(mono, left, right, mid, side) {
     const n = mono.length;
     if (left && (left.length !== n)) return false;
@@ -24622,16 +24623,16 @@ const __XenCompactPcmV1 = (() => {
     if (mid && (mid.length !== n)) return false;
     if (side && (side.length !== n)) return false;
     if (left && left !== mono) {
-      for (let i = 0; i < n; i++) if (!Object.is(left[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(left[i], mono[i])) return false;
     }
     if (right && right !== mono && right !== left) {
-      for (let i = 0; i < n; i++) if (!Object.is(right[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(right[i], mono[i])) return false;
     }
     if (mid && mid !== mono) {
-      for (let i = 0; i < n; i++) if (!Object.is(mid[i], mono[i])) return false;
+      for (let i = 0; i < n; i++) if (!sameF32(mid[i], mono[i])) return false;
     }
     if (side) {
-      for (let i = 0; i < n; i++) if (!Object.is(side[i], 0)) return false;
+      for (let i = 0; i < n; i++) if (side[i] !== 0) return false;
     }
     return true;
   }
@@ -24645,17 +24646,40 @@ const __XenCompactPcmV1 = (() => {
     for (let i = 0; i < n; i++) {
       const a = left[i], b = right[i];
       const expectedMid = Math.fround(a * 0.5 + b * 0.5);
+      const expectedMidAlt = Math.fround((a + b) * 0.5);
       const expectedSide = Math.fround((a - b) * 0.5);
-      if (mono && !Object.is(mono[i], expectedMid)) return false;
-      if (checkMid && !Object.is(mid[i], expectedMid)) return false;
-      if (side && !Object.is(side[i], expectedSide)) return false;
+      const expectedSideAlt = Math.fround(0.5 * (a - b));
+      if (mono && !sameF32(mono[i], expectedMid) && !sameF32(mono[i], expectedMidAlt)) return false;
+      if (checkMid && !sameF32(mid[i], expectedMid) && !sameF32(mid[i], expectedMidAlt)) return false;
+      if (side && !sameF32(side[i], expectedSide) && !sameF32(side[i], expectedSideAlt)) return false;
     }
     return true;
   }
-  function compactForStorage(asset) {
+  function stripWaveHistory(asset, dropWholeMeta = false) {
     if (!asset || typeof asset !== 'object') return asset;
-    if (asset.__xenCompactPcm === 'mono-v1' || asset.__xenCompactPcm === 'stereo-lr-v1') return asset;
-    const { analysisCache: _derived, ...base } = asset;
+    if (!asset.__waveEditorW01) return asset;
+    if (dropWholeMeta) {
+      const { __waveEditorW01: _meta, ...rest } = asset;
+      return rest;
+    }
+    if (!asset.__waveEditorW01.history) return asset;
+    const { history: _hist, ...metaRest } = asset.__waveEditorW01;
+    return { ...asset, __waveEditorW01: metaRest };
+  }
+  function compactForStorage(asset, options = {}) {
+    if (!asset || typeof asset !== 'object') return asset;
+    const stripHist = !!options?.stripWaveHistory;
+    const dropMeta = !!options?.stripWaveMeta;
+    let working = asset;
+    if (dropMeta || stripHist) working = stripWaveHistory(working, dropMeta);
+    if (working.__xenCompactPcm === 'mono-v1' || working.__xenCompactPcm === 'stereo-lr-v1') {
+      if (working.analysisCache !== undefined) {
+        const { analysisCache: _derived, ...cleaned } = working;
+        return cleaned;
+      }
+      return working;
+    }
+    const { analysisCache: _derived, ...base } = working;
     const mono = isF32(base.monoSamples) ? base.monoSamples : null;
     const left = isF32(base.leftSamples) ? base.leftSamples : null;
     const right = isF32(base.rightSamples) ? base.rightSamples : null;
@@ -24672,6 +24696,23 @@ const __XenCompactPcmV1 = (() => {
       return out;
     }
     return base;
+  }
+  // Only rewrites records that actually carry redundant channels, derived caches,
+  // or Wave Editor undo history — leaves minimal/already-compact records untouched.
+  function compactIfRedundant(asset, options = {}) {
+    if (!asset || typeof asset !== 'object') return { value: asset, changed: false };
+    const stripHist = !!options?.stripWaveHistory;
+    const dropMeta = !!options?.stripWaveMeta;
+    const hasHist = !!asset.__waveEditorW01 && (dropMeta || (stripHist && !!asset.__waveEditorW01.history));
+    const hasCache = asset.analysisCache !== undefined;
+    const isCompacted = asset.__xenCompactPcm === 'mono-v1' || asset.__xenCompactPcm === 'stereo-lr-v1';
+    const hasRedundantChannels = !isCompacted && (
+      (isF32(asset.monoSamples) && (isF32(asset.leftSamples) || isF32(asset.rightSamples) || isF32(asset.midSamples) || isF32(asset.sideSamples))) ||
+      (isF32(asset.leftSamples) && isF32(asset.rightSamples) && (isF32(asset.monoSamples) || isF32(asset.midSamples) || isF32(asset.sideSamples)))
+    );
+    if (!hasHist && !hasCache && !hasRedundantChannels) return { value: asset, changed: false };
+    const next = compactForStorage(asset, options);
+    return { value: next, changed: next !== asset };
   }
   function hydrateFromStorage(asset) {
     if (!asset || typeof asset !== 'object') return asset;
@@ -24707,6 +24748,126 @@ const __XenCompactPcmV1 = (() => {
     }
     return asset;
   }
+  function canonicalChannels(asset) {
+    if (!asset || typeof asset !== 'object') return null;
+    const sr = Number(asset.sampleRate);
+    if (!Number.isFinite(sr) || sr < 1000 || sr > 768000) return null;
+    if (asset.__xenCompactPcm === 'mono-v1' && isF32(asset.monoSamples)) {
+      return { stereo: false, sampleRate: Math.round(sr), mono: asset.monoSamples, frames: asset.monoSamples.length };
+    }
+    if (asset.__xenCompactPcm === 'stereo-lr-v1' && isF32(asset.leftSamples) && isF32(asset.rightSamples) && asset.leftSamples.length === asset.rightSamples.length) {
+      return { stereo: true, sampleRate: Math.round(sr), left: asset.leftSamples, right: asset.rightSamples, frames: asset.leftSamples.length };
+    }
+    const left = isF32(asset.leftSamples) ? asset.leftSamples : null;
+    const right = isF32(asset.rightSamples) ? asset.rightSamples : null;
+    const mono = isF32(asset.monoSamples) ? asset.monoSamples : null;
+    if (left && right && left.length === right.length && left !== right && asset.channelCount !== 1) {
+      return { stereo: true, sampleRate: Math.round(sr), left, right, frames: left.length };
+    }
+    const primary = mono || left;
+    if (!primary) return null;
+    return { stereo: false, sampleRate: Math.round(sr), mono: primary, frames: primary.length };
+  }
+  function donorSliceBounds(asset, fineLoopRange) {
+    const ch = canonicalChannels(asset);
+    if (!ch || !fineLoopRange || typeof fineLoopRange !== 'object') return null;
+    const startSec = Math.max(0, Number(fineLoopRange.startSec) || 0);
+    const durSec = Number(fineLoopRange.durationSec);
+    if (!Number.isFinite(durSec) || durSec <= 0) return null;
+    const startFrame = Math.max(0, Math.min(ch.frames - 1, Math.floor(startSec * ch.sampleRate)));
+    const selFrames = Math.max(1, Math.min(ch.frames - startFrame, Math.round(durSec * ch.sampleRate)));
+    const endFrame = Math.min(ch.frames, startFrame + selFrames);
+    const frames = endFrame - startFrame;
+    if (frames < 1 || frames >= ch.frames) return null;
+    const extraSec = (ch.frames - frames) / ch.sampleRate;
+    // Trim whenever > 2.0 s of unused audio outside the donor mask would be carried along
+    // and the mask occupies < 85% of the source file (e.g. a short donor cut from a full song).
+    if (!(extraSec > 2.0 && frames < ch.frames * 0.85)) return null;
+    return { ch, startFrame, endFrame, frames, startSec: startFrame / ch.sampleRate, durationSec: frames / ch.sampleRate };
+  }
+  function shouldTrimDonorAsset(asset, fineLoopRange) {
+    return donorSliceBounds(asset, fineLoopRange) !== null;
+  }
+  function computePreviews(left, right) {
+    const n = left.length, bins = 1024;
+    const waveformPreview = new Float32Array(bins);
+    const stereoWidthPreview = new Float32Array(bins);
+    for (let b = 0; b < bins; b++) {
+      const a = Math.floor(b * n / bins);
+      const z = Math.max(a + 1, Math.floor((b + 1) * n / bins));
+      let peak = 0, midE = 0, sideE = 0;
+      for (let i = a; i < z && i < n; i++) {
+        const l = left[i];
+        const al = l < 0 ? -l : l;
+        if (al > peak) peak = al;
+        if (right) {
+          const r = right[i];
+          const ar = r < 0 ? -r : r;
+          if (ar > peak) peak = ar;
+          const m = (l + r) * 0.5, s = (l - r) * 0.5;
+          midE += m * m;
+          sideE += s * s;
+        }
+      }
+      waveformPreview[b] = peak;
+      stereoWidthPreview[b] = right && sideE > 0 ? Math.sqrt(sideE / (midE + sideE + 1e-24)) : 0;
+    }
+    return { waveformPreview, stereoWidthPreview };
+  }
+  function trimDonorAssetForSelection(asset, fineLoopRange) {
+    const bounds = donorSliceBounds(asset, fineLoopRange);
+    if (!bounds) return null;
+    const { ch, startFrame, endFrame, frames, startSec, durationSec } = bounds;
+    const rawName = String(asset.fileName ?? asset.label ?? 'donor')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\.[a-z0-9]{1,8}$/i, '')
+      .replace(/\s*\[W01 [^\]]*\]$/, '')
+      .slice(0, 140) || 'donor';
+    const fileName = `${rawName} [${startSec.toFixed(2)}-${(startSec + durationSec).toFixed(2)}s].wav`;
+    let trimmed;
+    if (ch.stereo) {
+      const left = ch.left.slice(startFrame, endFrame);
+      const right = ch.right.slice(startFrame, endFrame);
+      const { waveformPreview, stereoWidthPreview } = computePreviews(left, right);
+      trimmed = {
+        kind: 'audio',
+        fileName,
+        sampleRate: ch.sampleRate,
+        channelCount: 2,
+        originalDuration: durationSec,
+        durationSec,
+        importStartSec: 0,
+        importDurationSec: durationSec,
+        waveformPreview,
+        stereoWidthPreview,
+        leftSamples: left,
+        rightSamples: right,
+        __xenCompactPcm: 'stereo-lr-v1',
+        __xenPcmFrames: frames,
+      };
+    } else {
+      const mono = ch.mono.slice(startFrame, endFrame);
+      const { waveformPreview, stereoWidthPreview } = computePreviews(mono, null);
+      trimmed = {
+        kind: 'audio',
+        fileName,
+        sampleRate: ch.sampleRate,
+        channelCount: 1,
+        originalDuration: durationSec,
+        durationSec,
+        importStartSec: 0,
+        importDurationSec: durationSec,
+        waveformPreview,
+        stereoWidthPreview,
+        monoSamples: mono,
+        __xenCompactPcm: 'mono-v1',
+        __xenPcmFrames: frames,
+      };
+    }
+    if (typeof asset.projectionReadMode === 'string') trimmed.projectionReadMode = asset.projectionReadMode;
+    const assetId = 'asset:' + __f35612MaterialFingerprint(trimmed);
+    return { asset: trimmed, assetId, startSec, durationSec, endSec: startSec + durationSec };
+  }
   function sparseMonoHash(asset) {
     if (asset?.monoSamples instanceof Float32Array && asset.monoSamples.length)
       return __f35612SparsePcmHash(asset.monoSamples);
@@ -24727,7 +24888,15 @@ const __XenCompactPcmV1 = (() => {
       return __f35612SparsePcmHash(asset.leftSamples);
     return 'no-pcm';
   }
-  return Object.freeze({ compactForStorage, hydrateFromStorage, sparseMonoHash });
+  return Object.freeze({
+    compactForStorage,
+    compactIfRedundant,
+    hydrateFromStorage,
+    sparseMonoHash,
+    stripWaveHistory,
+    shouldTrimDonorAsset,
+    trimDonorAssetForSelection,
+  });
 })();
 // Material Intake and Donor Library already share this exact ID format.
 // Experiment autosave retains its different fingerprint field order.
@@ -25596,7 +25765,7 @@ function createDonorLibrary(storage, ports) {
         load:async (_key,id)=>ports.loadLinkedSample(id)},
     ]);
     const notifyChanged = () => {
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function')
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function')
             window.dispatchEvent(new Event('xensonar:donor-library-changed'));
     };
     return {
@@ -25604,25 +25773,52 @@ function createDonorLibrary(storage, ports) {
             if (!state?.source?.sourceAsset || !state?.selection?.fineLoopRange)
                 throw new Error("First select an audio source and a donor mask.");
             const validName = safeName(name);
-            const asset = state.source.sourceAsset, assetId = asset.__melodicSampleId ? __F35614AudioRef.sampleId(asset.__melodicSampleId) : materialAssetId(asset);
+            const asset = state.source.sourceAsset;
             const now = Date.now();
-            if (!asset.__melodicSampleId && !await storage.has(assetId)) {
-                const { analysisCache: _derived, ...raw } = asset;
-                const compacted = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compactForStorage(raw) : raw;
-                // One structured clone by IndexedDB for a genuinely new raw asset (losslessly compacted).
-                await (storage.putLarge ?? storage.put)({ id: assetId, value: compacted, updatedAt: now });
+            const compactApi = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1 : null;
+            let assetId, savedSource = state.source, savedSelection = smallClone(state.selection);
+            let durationSec = finite(state.source.durationSec ?? asset.durationSec ?? asset.originalDuration);
+            let selectionStartSec = finite(state.selection.fineLoopRange.startSec);
+            let selectionDurationSec = finite(state.selection.fineLoopRange.durationSec);
+            if (asset.__melodicSampleId) {
+                assetId = __F35614AudioRef.sampleId(asset.__melodicSampleId);
+            } else {
+                const trimmed = compactApi?.trimDonorAssetForSelection?.(asset, state.selection.fineLoopRange) ?? null;
+                if (trimmed) {
+                    assetId = trimmed.assetId;
+                    if (!await storage.has(assetId)) {
+                        await (storage.putLarge ?? storage.put)({ id: assetId, value: trimmed.asset, updatedAt: now });
+                    }
+                    durationSec = trimmed.durationSec;
+                    selectionStartSec = 0;
+                    selectionDurationSec = trimmed.durationSec;
+                    savedSource = { ...state.source, durationSec: trimmed.durationSec };
+                    savedSelection = {
+                        ...(savedSelection ?? {}),
+                        detailViewport: { startSec: 0, durationSec: trimmed.durationSec },
+                        fineLoopRange: { startSec: 0, durationSec: trimmed.durationSec },
+                    };
+                } else {
+                    const { analysisCache: _derived, __waveEditorW01: _waveMeta, ...raw } = asset;
+                    const compacted = compactApi ? compactApi.compactForStorage(raw, { stripWaveMeta: true }) : raw;
+                    assetId = materialAssetId(compacted);
+                    if (!await storage.has(assetId)) {
+                        // One structured clone by IndexedDB for a genuinely new raw asset (losslessly compacted).
+                        await (storage.putLarge ?? storage.put)({ id: assetId, value: compacted, updatedAt: now });
+                    }
+                }
             }
             const preset = {
                 version: 'donor-library-v1', id: newId(), assetId,
                 name: validName, tags: safeTags(tags), favorite: false,
                 createdAt: now, updatedAt: now,
-                source: cleanSource(state.source, assetId),
-                selection: smallClone(state.selection), readMode: state.readMode ?? 'hybrid',
+                source: cleanSource(savedSource, assetId),
+                selection: savedSelection, readMode: state.readMode ?? 'hybrid',
                 sourceAdapterId: state.sourceAdapterId ?? 'local-file',
                 sourceLabel: String(state.source.label ?? asset.fileName ?? 'Audio'),
-                durationSec: finite(state.source.durationSec ?? asset.durationSec ?? asset.originalDuration),
-                selectionStartSec: finite(state.selection.fineLoopRange.startSec),
-                selectionDurationSec: finite(state.selection.fineLoopRange.durationSec),
+                durationSec,
+                selectionStartSec,
+                selectionDurationSec,
             };
             await storage.put({ id: PREFIX + preset.id, value: preset, updatedAt: now });
             notifyChanged();
@@ -26255,7 +26451,7 @@ const __F3569SampleDonor = __createF3569SampleDonorBridge({
     const rawId=__DonorLibraryF36.materialAssetId(standalone),now=Date.now();
     const existing=await __PaketDonorF3568.getRecord(rawId);
     const rows=[];
-    if(!existing?.value?.monoSamples?.length&&!existing?.value?.leftSamples?.length)rows.push({id:rawId,value:typeof __XenCompactPcmV1!=='undefined'?__XenCompactPcmV1.compactForStorage(standalone):standalone,updatedAt:now});
+    if(!existing?.value?.monoSamples?.length&&!existing?.value?.leftSamples?.length)rows.push({id:rawId,value:typeof __XenCompactPcmV1!=='undefined'?__XenCompactPcmV1.compactForStorage(standalone,{stripWaveMeta:true}):standalone,updatedAt:now});
     for(const p of presets){
       const old=await __PaketDonorF3568.getRecord('donor-library:preset:'+p.id);
       if(!old)continue;
@@ -28555,9 +28751,10 @@ function __XenStorageSafetyLine({safety,retry}){
 }
 function __XenArchiveInventory({open,onClose,selection}){
  const ref=P.useRef(null),player=P.useRef(null),url=P.useRef(null),generation=P.useRef(0),ownerPreview=P.useRef(null),ownerAbort=P.useRef(null),ownerTimer=P.useRef(null),nativeOwner=P.useRef(null);
- const [rows,setRows]=P.useState([]),[loading,setLoading]=P.useState(false),[error,setError]=P.useState(null),[selected,setSelected]=P.useState([]),[query,setQuery]=P.useState(''),[playing,setPlaying]=P.useState(null),[details,setDetails]=P.useState(null),[safety,setSafety]=P.useState(null),inspectGeneration=P.useRef(0);
+ const [rows,setRows]=P.useState([]),[loading,setLoading]=P.useState(false),[error,setError]=P.useState(null),[notice,setNotice]=P.useState(null),[selected,setSelected]=P.useState([]),[query,setQuery]=P.useState(''),[sortBySize,setSortBySize]=P.useState(true),[playing,setPlaying]=P.useState(null),[details,setDetails]=P.useState(null),[safety,setSafety]=P.useState(null),inspectGeneration=P.useRef(0);
  const stop=()=>{generation.current++;ownerAbort.current?.abort();ownerAbort.current=null;ownerPreview.current?.noteOff?.();ownerPreview.current=null;if(ownerTimer.current!==null)clearTimeout(ownerTimer.current);ownerTimer.current=null;if(nativeOwner.current&&__XenMetaAudition.snapshot()===nativeOwner.current)__XenMetaAudition.stop();nativeOwner.current=null;if(player.current){player.current.pause();player.current.src='';player.current=null}if(url.current){URL.revokeObjectURL(url.current);url.current=null}setPlaying(null)};
  const load=async()=>{setLoading(true);setError(null);try{const station=__xenPackageStation4();station.configure({trace:__XenPackageExportTraceP315,flush:__xenFlushWorkspace4,capture:__xenCaptureWorkspace4});setRows(await station.catalogue(selection));setSelected([]);inspectGeneration.current++;setDetails(null)}catch(reason){setError(reason.message??String(reason))}finally{setLoading(false)}};
+ const optimize=async()=>{stop();setLoading(true);setError(null);setNotice(null);try{const res=await __xenPackageStation4().optimizeStorage();await load();setNotice(res.savedBytes>0||res.trimmedDonors||res.compactedAssets||res.prunedOrphans?`Storage optimized: ${Jte(res.beforeBytes)} → ${Jte(res.afterBytes)} (${Jte(res.savedBytes)} freed · ${res.trimmedDonors} donor(s) trimmed, ${res.compactedAssets} asset(s) compacted, ${res.prunedOrphans} orphan(s) removed).`:'Storage is already compact — no redundant audio found.')}catch(reason){setError(reason?.message??String(reason))}finally{setLoading(false)}};
  P.useEffect(()=>{if(!open)return;ref.current?.showModal();void load();let alive=true;__xenStoragePersistence.ask().then(s=>{if(alive)setSafety(s)});return()=>{alive=false;inspectGeneration.current++;stop();ref.current?.close()}},[open]);
  const inspect=async row=>{
   if(details?.id===row.id){inspectGeneration.current++;setDetails(null);return}
@@ -28568,13 +28765,16 @@ function __XenArchiveInventory({open,onClose,selection}){
  const preview=async row=>{if(playing===row.id){stop();return}stop();const token=generation.current;setError(null);try{if(__XenArchiveOwnerActions.available(row)){const controller=new AbortController();ownerAbort.current=controller;const handle=await __XenArchiveOwnerActions.preview(row,controller.signal);if(token!==generation.current){handle.noteOff?.();return}ownerPreview.current=handle;ownerTimer.current=setTimeout(()=>{if(token===generation.current)stop()},handle.durationMs??2500);setPlaying(row.id);return;}if(row.native&&__XenMetaAudition.available(row.native)){nativeOwner.current=__xenGridKey(row.native);await __XenMetaAudition.toggle(row.native);if(token===generation.current)setPlaying(row.id);return;}const blob=await __xenPackageStation4().catalogueAudio(row);if(token!==generation.current)return;url.current=URL.createObjectURL(blob);const audio=new Audio(url.current);player.current=audio;audio.onended=()=>{if(token===generation.current)stop()};audio.onerror=()=>{if(token===generation.current){stop();setError('This saved audio could not be previewed.')}};await audio.play();if(token===generation.current)setPlaying(row.id)}catch(reason){if(token===generation.current){stop();setError(reason.message??String(reason))}}};
  const remove=async()=>{stop();setLoading(true);setError(null);try{for(const row of rows.filter(item=>selected.includes(item.id)&&item.managed)){const removed=await __XenArchiveOwnerActions.remove(row);if(!removed)break;}await load()}catch(reason){setError(reason.message??String(reason))}finally{setLoading(false)}};
  if(!open)return null;
- const labels=Object.fromEntries(__XenPackageSelection41.groups.flatMap(group=>group.items)),visible=rows.filter(row=>(row.name+' '+(labels[row.category]??row.category)).toLowerCase().includes(query.toLowerCase()));
+ const labels=Object.fromEntries(__XenPackageSelection41.groups.flatMap(group=>group.items));
+ const totalBytes=rows.reduce((sum,r)=>sum+(r.bytes||0),0),selectedBytes=rows.reduce((sum,r)=>sum+(r.inPackage?(r.bytes||0):0),0);
+ const filtered=rows.filter(row=>(row.name+' '+(labels[row.category]??row.category)).toLowerCase().includes(query.toLowerCase()));
+ const visible=sortBySize?[...filtered].sort((a,b)=>(b.bytes||0)-(a.bytes||0)):filtered;
  return u.jsxs('dialog',{ref,className:'xen-archive-inventory',onCancel:event=>{event.preventDefault();stop();onClose()},onKeyDown:event=>event.stopPropagation(),style:{width:'min(1000px,calc(100vw - 24px))',maxHeight:'calc(100dvh - 24px)',padding:'16px',border:'1px solid #155e75',borderRadius:'16px',background:'#0a0a0a',color:'#dff7ff',overflow:'auto'},'aria-labelledby':'xen-archive-title',children:[
-  u.jsxs('header',{className:'flex items-start justify-between gap-3',children:[u.jsxs('div',{children:[u.jsx('h2',{id:'xen-archive-title',className:'text-lg font-semibold',children:'Saved content · Package Station'}),u.jsx('p',{className:'mt-1 text-xs text-neutral-400',children:rows.length+' entries · Export badges show the next package selection, including required dependencies.'}),u.jsx(__XenStorageSafetyLine,{safety,retry:()=>{setSafety(null);__xenStoragePersistence.ask(true).then(setSafety)}})]}),u.jsx('button',{type:'button',onClick:()=>{stop();onClose()},'aria-label':'Close archive inventory',className:'h-8 w-8 rounded border border-cyan-800 text-xl',children:'×'})]}),
-  u.jsxs('div',{className:'my-3 flex flex-wrap items-center gap-2',children:[u.jsx('input',{type:'search',value:query,onChange:event=>setQuery(event.target.value),placeholder:'Find a name or content type','aria-label':'Search archive',className:'min-w-0 flex-1 rounded border border-cyan-800 bg-neutral-900 px-2 py-2 text-sm'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>void load(),className:'rounded border border-cyan-800 px-3 py-2 text-xs',children:'Refresh'}),u.jsx('button',{type:'button',disabled:loading||!selected.length,onClick:()=>void remove(),className:'rounded border border-red-700 px-3 py-2 text-xs text-red-200',children:'Delete Selected ('+selected.length+')'})]}),
+  u.jsxs('header',{className:'flex items-start justify-between gap-3',children:[u.jsxs('div',{children:[u.jsx('h2',{id:'xen-archive-title',className:'text-lg font-semibold',children:'Saved content · Package Station'}),u.jsx('p',{className:'mt-1 text-xs text-neutral-400',children:rows.length+' entries · Stored: '+Jte(totalBytes)+' · Selected for export: '+Jte(selectedBytes)+' (including dependencies).'}),u.jsx(__XenStorageSafetyLine,{safety,retry:()=>{setSafety(null);__xenStoragePersistence.ask(true).then(setSafety)}})]}),u.jsx('button',{type:'button',onClick:()=>{stop();onClose()},'aria-label':'Close archive inventory',className:'h-8 w-8 rounded border border-cyan-800 text-xl',children:'×'})]}),
+  u.jsxs('div',{className:'my-3 flex flex-wrap items-center gap-2',children:[u.jsx('input',{type:'search',value:query,onChange:event=>setQuery(event.target.value),placeholder:'Find a name or content type','aria-label':'Search archive',className:'min-w-0 flex-1 rounded border border-cyan-800 bg-neutral-900 px-2 py-2 text-sm'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>setSortBySize(v=>!v),title:'Toggle sorting by largest entries first',className:'rounded border border-cyan-800 px-3 py-2 text-xs',children:sortBySize?'Largest first':'Default order'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>void optimize(),title:'Compact legacy 5-channel PCM, trim full-song donor assets to their saved loop mask, and remove unreferenced orphan assets',className:'rounded border border-emerald-700 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200',children:'Optimize Storage'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>void load(),className:'rounded border border-cyan-800 px-3 py-2 text-xs',children:'Refresh'}),u.jsx('button',{type:'button',disabled:loading||!selected.length,onClick:()=>void remove(),className:'rounded border border-red-700 px-3 py-2 text-xs text-red-200',children:'Delete Selected ('+selected.length+')'})]}),
   u.jsx('p',{className:'mb-3 text-xs text-neutral-400',children:'Details öffnet jeden gespeicherten Eintrag ohne Änderung. Nicht jeder Eintrag enthält eine abspielbare Audiodatei. Löschen ist nur über geprüfte Bibliotheks-Owner möglich. Export ✓ zeigt lediglich die Paket-Rubrik: Paketinhalt wird separat gewählt, keine Einzelauswahl pro Zeile. Bei Material / Bass werden bekannte Session-Verweise nach Auswahl angezeigt.'}),
   u.jsx('button',{type:'button',disabled:loading,onClick:()=>{localStorage.removeItem('xensonar:melodic-import-hidden:v1');window.dispatchEvent(new CustomEvent('xensonar:import-slots-restore'));setError('Removed import slots are visible again.');},className:'mb-3 rounded border border-fuchsia-800 px-2 py-1 text-xs',children:'Restore removed import slots'}),
-  loading?u.jsx('p',{role:'status',children:'Reading archive …'}):null,error?u.jsx('p',{role:'status',className:'mb-2 text-sm text-amber-200',children:error}):null,
+  loading?u.jsx('p',{role:'status',children:'Reading archive …'}):null,notice?u.jsx('p',{role:'status',className:'mb-2 text-sm text-emerald-200',children:notice}):null,error?u.jsx('p',{role:'status',className:'mb-2 text-sm text-amber-200',children:error}):null,
   u.jsx('div',{className:'space-y-2',children:visible.map(row=>u.jsxs('article',{className:'flex flex-wrap items-center gap-2 rounded border border-neutral-800 p-2',children:[
    u.jsx('input',{type:'checkbox',disabled:loading||!row.managed,checked:selected.includes(row.id),'aria-label':'Select '+row.name+' for deletion from local library',title:row.managed?'Delete with reference confirmation':'Manage this entry in its source library',onChange:event=>{if(event.target.checked){try{__xenEye02AssertOrphan(row);setError(null);setSelected(ids=>ids.includes(row.id)?ids:[...ids,row.id])}catch(reason){setError(reason.message??String(reason))}}else setSelected(ids=>ids.filter(id=>id!==row.id))}}),
    u.jsxs('div',{className:'min-w-0 flex-1',children:[u.jsx('strong',{className:'block break-words text-sm',children:row.name}),u.jsx('span',{className:'text-xs text-neutral-400',children:(labels[row.category]??row.category)+(row.bytes?' · '+Jte(row.bytes):'')+(row.usedIn?' · Used in: '+row.usedIn:'')})]}),
@@ -87302,6 +87502,7 @@ function __createXenPackageStation4(env=globalThis) {
    const head=new Uint8Array(9);head[0]=tag;new DataView(head.buffer).setUint32(1,b.length,true);new DataView(head.buffer).setUint32(5,(crc(b)^0xffffffff)>>>0,true);
    checksum=crc(b,crc(head,checksum));frames++;stats.bytes+=head.length+b.length;stats.maxChunk=Math.max(stats.maxChunk,b.length);
    await output(head);await output(b);
+   if(dialog&&!inPreview&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent='Export · '+fmtBytes(stats.bytes)+' · '+stats.records+' records'}
   }
   return {json:v=>frame(1,v),raw:b=>frame(2,b),async finish(){await frame(3,{checksum:(checksum^0xffffffff)>>>0,frames});await flush();return sink.close()}};
  }
@@ -87889,6 +88090,26 @@ function __createXenPackageStation4(env=globalThis) {
   if(merged!=null)return merged;
   fail('Benötigte Bibliothek unterscheidet sich im Zielbrowser. Die zugehörige Rubrik ausdrücklich mit auswählen.');
  }
+ function getCompactApi(){try{if(typeof __XenCompactPcmV1!=='undefined')return __XenCompactPcmV1}catch{}return env.__XenCompactPcmV1??null}
+ function compactRecordForExport(dbName,storeName,row,stripWaveHistory,dropWaveMeta=false){
+  const compactApi=getCompactApi();
+  if(!compactApi||!row||!row.value||typeof row.value!=='object')return row;
+  if((dbName==='xensonar-spectral-forge-material-intake-v1'||dbName==='xensonar-spectral-forge-experiment-state')&&storeName==='records'&&String(row.key).startsWith('asset:')&&row.value.value&&typeof row.value.value==='object'){
+   const res=compactApi.compactIfRedundant(row.value.value,{stripWaveHistory,stripWaveMeta:dropWaveMeta});
+   if(res.changed)return {key:row.key,value:{...row.value,value:res.value}};
+  }
+  if(dbName==='xensonar.fractalia.material-experiments'&&storeName==='states'&&row.value.source&&typeof row.value.source==='object'){
+   const res=compactApi.compactIfRedundant(row.value.source,{stripWaveHistory,stripWaveMeta:dropWaveMeta});
+   if(res.changed)return {key:row.key,value:{...row.value,source:res.value}};
+  }
+  return row;
+ }
+ function rewriteDonorPresetForTrimmed(presetRow,trimmed){
+  const v=presetRow.value;
+  return {...presetRow,value:{...v,assetId:trimmed.assetId,durationSec:trimmed.durationSec,selectionStartSec:0,selectionDurationSec:trimmed.durationSec,
+   source:{...(v.source??{}),durationSec:trimmed.durationSec,sourceAsset:{__materialIntakeAssetRef:trimmed.assetId}},
+   selection:{...(v.selection??{}),detailViewport:{startSec:0,durationSec:trimmed.durationSec},fineLoopRange:{startSec:0,durationSec:trimmed.durationSec}}}};
+ }
  async function writeArchive(sink,runtime=null,validate=()=>{},plan=null){
   const xmem=globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?await xmemWitness():null;
   if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)check(xmem?.active&&xmem?.headVersion===2&&xmem.phase==='retained',
@@ -87905,13 +88126,76 @@ function __createXenPackageStation4(env=globalThis) {
    createdAt:new Date().toISOString(),databases:dbs.length,scope:plan?.scope??(xmemArchived?__XenPackageSelection41.scope(__XenPackageSelection41.all()):undefined),xmem:xmemArchive});
   await w.json({kind:'storage'});await encode(w,{local,session});
   await w.json({kind:'runtime'});await encode(w,plan?plan.runtime:runtime);
+  const compactApi=getCompactApi();
+  const stripWaveHistory=partial&&!plan.scope.selected.recovery;
   for(const entry of dbs){checkAbort();const db=await open(entry.name);try{
    await w.json({kind:'database',schema:schema(db)});stats.databases++;trace('database-start',{count:stats.databases});
    for(const store of db.objectStoreNames){await w.json({kind:'store',name:store});let after,first=true,count=0;
+    const emitRecord=async rec=>{await w.json({kind:'record'});await encode(w,rec);stats.records++;count++;if(count%8===0){trace('records-written',{records:stats.records,bytes:stats.bytes});await yieldUI()}};
     const selected=partial?plan.rows.filter(r=>r.db===entry.name&&r.store===store):null;
-    while(true){let row;if(partial){const item=selected[count];if(!item)break;const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');row={key:item.key,value}}
-     else row=await nextRecord(db,store,after,first);
-     if(!row)break;after=row.key;first=false;await w.json({kind:'record'});await encode(w,row);row=null;stats.records++;count++;if(count%8===0){trace('records-written',{records:stats.records,bytes:stats.bytes});await yieldUI()}}
+    if(partial&&entry.name==='xensonar-spectral-forge-material-intake-v1'&&store==='records'&&!plan.scope.selected.unusedAssets&&compactApi?.trimDonorAssetForSelection){
+     const workspaceItems=[],presetItems=[],assetItems=[],otherItems=[];
+     for(const item of selected){
+      const ks=String(item.key);
+      if(ks.startsWith('workspace:'))workspaceItems.push(item);
+      else if(ks.startsWith('donor-library:preset:'))presetItems.push(item);
+      else if(ks.startsWith('asset:'))assetItems.push(item);
+      else otherItems.push(item);
+     }
+     const protectedAssets=new Set();
+     for(const item of workspaceItems){
+      const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
+      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      const ref=value?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
+      if(typeof ref==='string'&&ref.startsWith('asset:'))protectedAssets.add(ref);
+      await emitRecord({key:item.key,value});
+     }
+     const presetsByAsset=new Map();
+     for(const item of presetItems){
+      const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
+      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      const assetId=value?.value?.assetId;
+      if(typeof assetId==='string'&&assetId.startsWith('asset:')&&!protectedAssets.has(assetId)&&value?.value?.selection?.fineLoopRange){
+       const list=presetsByAsset.get(assetId)??[];list.push({key:item.key,row:value});presetsByAsset.set(assetId,list);
+      }else await emitRecord({key:item.key,value});
+     }
+     const writtenAssets=new Set(),handledAssets=new Set();
+     for(const [assetId,entries] of presetsByAsset.entries()){
+      checkAbort();handledAssets.add(assetId);
+      let assetRow=await tx(db,store,'readonly',(s,set)=>{const q=s.get(assetId);q.onsuccess=()=>set(q.result)});
+      check(assetRow!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      const rawAsset=assetRow?.value;
+      const canTrimAll=!!rawAsset&&entries.every(p=>compactApi.shouldTrimDonorAsset(rawAsset,p.row.value.selection.fineLoopRange));
+      if(canTrimAll){
+       for(const p of entries){
+        const trimmed=compactApi.trimDonorAssetForSelection(rawAsset,p.row.value.selection.fineLoopRange);
+        if(!writtenAssets.has(trimmed.assetId)){
+         writtenAssets.add(trimmed.assetId);
+         await emitRecord({key:trimmed.assetId,value:{...assetRow,id:trimmed.assetId,value:trimmed.asset}});
+        }
+        await emitRecord({key:p.key,value:rewriteDonorPresetForTrimmed(p.row,trimmed)});
+       }
+      }else{
+       if(!writtenAssets.has(assetId)){
+        writtenAssets.add(assetId);
+        await emitRecord(compactRecordForExport(entry.name,store,{key:assetId,value:assetRow},true,true));
+       }
+       for(const p of entries)await emitRecord({key:p.key,value:p.row});
+      }
+      assetRow=null;
+     }
+     for(const item of [...assetItems,...otherItems]){
+      if(handledAssets.has(item.key)||writtenAssets.has(item.key))continue;
+      const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});
+      check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');
+      if(String(item.key).startsWith('asset:'))writtenAssets.add(item.key);
+      await emitRecord(compactRecordForExport(entry.name,store,{key:item.key,value},stripWaveHistory,false));
+     }
+    }else{
+     while(true){let row;if(partial){const item=selected[count];if(!item)break;const value=await tx(db,store,'readonly',(s,set)=>{const q=s.get(item.key);q.onsuccess=()=>set(q.result)});check(value!==undefined,'Datensatz wurde während der Sicherung geändert.');row={key:item.key,value}}
+      else row=await nextRecord(db,store,after,first);
+      if(!row)break;after=row.key;first=false;row=compactRecordForExport(entry.name,store,row,stripWaveHistory,false);await emitRecord(row);row=null}
+    }
     await w.json({kind:'store-end',count});
    }await w.json({kind:'database-end'});
   }finally{db.close()}}
@@ -88470,7 +88754,28 @@ function __createXenPackageStation4(env=globalThis) {
   if(value.audio?.blob instanceof Blob)return value.audio.blob;
   return null;
  }
- function catalogueTitle(value,fallback){return String(value?.name??value?.title??value?.instrument?.name??value?.project?.name??value?.fileName??value?.id??fallback).slice(0,200)}
+ function catalogueTitle(value,fallback){return String(value?.name??value?.title??value?.value?.name??value?.instrument?.name??value?.project?.name??value?.fileName??value?.value?.fileName??value?.id??fallback).slice(0,200)}
+ function recordPayloadBytes(value){
+  if(value==null)return 0;
+  if(typeof value==='string')return value.length*2;
+  if(typeof value!=='object')return 8;
+  let bytes=0;const seen=new WeakSet(),seenBufs=new WeakSet(),stack=[value];let visited=0;
+  while(stack.length&&visited<50000){
+   const v=stack.pop();visited++;
+   if(v==null)continue;
+   if(typeof v==='string'){bytes+=v.length*2;continue}
+   if(typeof v!=='object'){bytes+=8;continue}
+   if(v instanceof Blob){bytes+=v.size;continue}
+   if(v instanceof ArrayBuffer){if(!seenBufs.has(v)){seenBufs.add(v);bytes+=v.byteLength}continue}
+   if(ArrayBuffer.isView(v)){if(!seenBufs.has(v.buffer)){seenBufs.add(v.buffer);bytes+=v.byteLength}continue}
+   if(seen.has(v))continue;seen.add(v);
+   if(Array.isArray(v)){for(let i=0;i<v.length;i++)stack.push(v[i]);continue}
+   if(v instanceof Map){for(const [k,x] of v){stack.push(k,x)}continue}
+   if(v instanceof Set){for(const x of v)stack.push(x);continue}
+   for(const k of Object.keys(v)){bytes+=k.length+4;stack.push(v[k])}
+  }
+  return bytes;
+ }
  function catalogueDescription(value){
   const kind=v=>v instanceof Blob?'Audio/Blob':ArrayBuffer.isView(v)?v.constructor.name:v instanceof ArrayBuffer?'ArrayBuffer':Array.isArray(v)?'Liste ('+v.length+')':v===null?'Null':typeof v==='object'?'Datensatz':typeof v;
   const fields=value&&typeof value==='object'&&!ArrayBuffer.isView(value)&&!(value instanceof Blob)?
@@ -88545,21 +88850,22 @@ function __createXenPackageStation4(env=globalThis) {
   const usedIn=id=>{const n=typeof id==='string'?mtUse.get(id):0;return n?'Multitrack · '+n+(n===1?' Clip':' Clips'):null};
   for(const [storage,owner] of [['local',env.localStorage],['session',env.sessionStorage]])for(const [key,text]of localRows(owner)){
    let value;try{value=JSON.parse(text)}catch{value=text}
-   const category=__XenPackageSelection41.keyCategory(key),items=catalogueItems(value);
+   const category=__XenPackageSelection41.keyCategory(key),items=catalogueItems(value),perItemBytes=items.length?Math.round((text.length*2)/items.length):0;
    items.forEach((item,index)=>{
     const owner=storage!=='local'||typeof item?.id!=='string'?null:
      key==='xensonar-bass-clip-library-v1'?'bass':
      key==='xensonar.nodal.instruments.v1'?'nodal':key==='xensonar.entrophon.instruments.v1'?'entrophon':
      category==='melodicProjects'&&item.composer?'melodicProject':null;
     const native=owner==='bass'?{kind:'bass',id:'clip:'+item.id,name:catalogueTitle(item,item.id)}:null;
-    rows.push({usedIn:usedIn(item?.id),id:storage+':'+key+':'+index,source:storage,key,itemId:typeof item?.id==='string'?item.id:null,name:catalogueTitle(item,__XenPackageSelection41.groups.flatMap(group=>group.items).find(pair=>pair[0]===category)?.[1]??'Saved settings'),category,inPackage:complete||chosenLocal.has(storage+':'+key),previewable:false,managed:!!owner,owner,revision:Number.isInteger(item?.revision)?item.revision:null,native});
+    rows.push({usedIn:usedIn(item?.id),id:storage+':'+key+':'+index,source:storage,key,itemId:typeof item?.id==='string'?item.id:null,name:catalogueTitle(item,__XenPackageSelection41.groups.flatMap(group=>group.items).find(pair=>pair[0]===category)?.[1]??'Saved settings'),category,inPackage:complete||chosenLocal.has(storage+':'+key),previewable:false,bytes:perItemBytes||null,managed:!!owner,owner,revision:Number.isInteger(item?.revision)?item.revision:null,native});
    });
   }
   for(const entry of await inventory()){
    const db=await open(entry.name);try{for(const store of db.objectStoreNames){let after,first=true;
     while(true){const row=await nextRecord(db,store,after,first);if(!row)break;after=row.key;first=false;
      const category=__XenPackageSelection41.recordCategory(entry.name,store,row.key),blob=catalogueBlob(row.value),id=JSON.stringify([entry.name,store,row.key]);
-     rows.push({usedIn:entry.name==='xensonar-material-library'&&store==='materials'?usedIn(String(row.value?.id??row.key)):null,id:'db:'+id,source:'database',db:entry.name,store,key:row.key,name:catalogueTitle(row.value,row.key),category,inPackage:complete||chosen.has(id),previewable:!!blob,bytes:blob?.size??null,managed:entry.name==='xensonar-material-library'&&store==='materials',materialId:entry.name==='xensonar-material-library'&&store==='materials'?String(row.value?.id??row.key):null});
+     const totalBytes=blob?Math.max(blob.size,recordPayloadBytes(row.value)):recordPayloadBytes(row.value);
+     rows.push({usedIn:entry.name==='xensonar-material-library'&&store==='materials'?usedIn(String(row.value?.id??row.key)):null,id:'db:'+id,source:'database',db:entry.name,store,key:row.key,name:catalogueTitle(row.value,row.key),category,inPackage:complete||chosen.has(id),previewable:!!blob,bytes:totalBytes||null,managed:entry.name==='xensonar-material-library'&&store==='materials',materialId:entry.name==='xensonar-material-library'&&store==='materials'?String(row.value?.id??row.key):null});
      if(rows.length%32===0)await yieldUI();
     }
    }}finally{db.close()}
@@ -88567,12 +88873,112 @@ function __createXenPackageStation4(env=globalThis) {
   for(const field of Object.keys(runtime??{}))rows.push({id:'runtime:'+field,source:'runtime',name:field==='main'?'Current main room':'Current Melodic / Forge editor',category:field==='main'?'currentMain':'currentEditor',inPackage:complete||!!plan?.runtime?.[field],previewable:false,managed:false});
   return rows;
  }
+ async function optimizeStorage(){
+  if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C OPTIMIZE BLOCKED.');
+  check(!busy,'Ein Vorgang läuft bereits.');
+  check(!env.localStorage.getItem(JOURNAL),'Zuerst die ausstehende Wiederherstellung abschließen.');
+  const compactApi=getCompactApi();
+  check(compactApi&&typeof compactApi.compactIfRedundant==='function','PCM-Optimierung ist nicht verfügbar.');
+  busy=true;aborted=false;
+  let beforeBytes=0,afterBytes=0,trimmedDonors=0,compactedAssets=0,prunedOrphans=0;
+  try{
+   const dbs=await inventory();
+   if(dbs.some(d=>d.name==='xensonar-spectral-forge-material-intake-v1')){
+    const db=await open('xensonar-spectral-forge-material-intake-v1');
+    try{
+     if(db.objectStoreNames.contains('records')){
+      const keys=await tx(db,'records','readonly',(s,set)=>{const found=[],q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set(found);return}found.push(c.primaryKey);c.continue()}});
+      const protectedAssets=new Set(),presetsByAsset=new Map();
+      for(const k of keys){
+       const ks=String(k);
+       if(ks.startsWith('workspace:')){
+        const row=await tx(db,'records','readonly',(s,set)=>{const q=s.get(k);q.onsuccess=()=>set(q.result)});
+        const ref=row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
+        if(typeof ref==='string'&&ref.startsWith('asset:'))protectedAssets.add(ref);
+       }else if(ks.startsWith('donor-library:preset:')){
+        const row=await tx(db,'records','readonly',(s,set)=>{const q=s.get(k);q.onsuccess=()=>set(q.result)});
+        const aid=row?.value?.assetId;
+        if(typeof aid==='string'&&aid.startsWith('asset:')){
+         const list=presetsByAsset.get(aid)??[];list.push(row);presetsByAsset.set(aid,list);
+        }
+       }
+      }
+      for(const k of keys){
+       if(!String(k).startsWith('asset:'))continue;
+       let assetRow=await tx(db,'records','readonly',(s,set)=>{const q=s.get(k);q.onsuccess=()=>set(q.result)});
+       if(!assetRow)continue;
+       const b=recordPayloadBytes(assetRow);beforeBytes+=b;
+       const isProtected=protectedAssets.has(k),donorPresets=presetsByAsset.get(k)??null;
+       if(!isProtected&&(!donorPresets||!donorPresets.length)){
+        await tx(db,'records','readwrite',s=>s.delete(k));
+        prunedOrphans++;
+       }else if(!isProtected&&donorPresets&&typeof compactApi.trimDonorAssetForSelection==='function'&&assetRow.value&&donorPresets.every(p=>p?.value?.selection?.fineLoopRange&&compactApi.shouldTrimDonorAsset(assetRow.value,p.value.selection.fineLoopRange))){
+        const newAssets=new Map(),updatedPresets=[];
+        for(const p of donorPresets){
+         const trimmed=compactApi.trimDonorAssetForSelection(assetRow.value,p.value.selection.fineLoopRange);
+         if(!newAssets.has(trimmed.assetId))newAssets.set(trimmed.assetId,{...assetRow,id:trimmed.assetId,value:trimmed.asset,updatedAt:Date.now()});
+         updatedPresets.push(rewriteDonorPresetForTrimmed(p,trimmed));
+        }
+        await tx(db,'records','readwrite',s=>{
+         for(const row of newAssets.values())s.put(row);
+         for(const row of updatedPresets)s.put(row);
+         if(!newAssets.has(k))s.delete(k);
+        });
+        for(const row of newAssets.values())afterBytes+=recordPayloadBytes(row);
+        trimmedDonors+=updatedPresets.length;
+       }else if(assetRow.value&&typeof assetRow.value==='object'){
+        const res=compactApi.compactIfRedundant(assetRow.value,{stripWaveHistory:!isProtected,stripWaveMeta:!isProtected});
+        if(res.changed){
+         const nextRow={...assetRow,value:res.value};
+         await tx(db,'records','readwrite',s=>s.put(nextRow));
+         afterBytes+=recordPayloadBytes(nextRow);
+         compactedAssets++;
+        }else afterBytes+=b;
+       }else afterBytes+=b;
+       assetRow=null;
+       await yieldUI();
+      }
+     }
+    }finally{db.close()}
+   }
+   if(dbs.some(d=>d.name==='xensonar-spectral-forge-experiment-state')){
+    const db=await open('xensonar-spectral-forge-experiment-state');
+    try{
+     if(db.objectStoreNames.contains('records')){
+      const keys=await tx(db,'records','readonly',(s,set)=>{const found=[],q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set(found);return}found.push(c.primaryKey);c.continue()}});
+      for(const k of keys){
+       if(!String(k).startsWith('asset:'))continue;
+       let assetRow=await tx(db,'records','readonly',(s,set)=>{const q=s.get(k);q.onsuccess=()=>set(q.result)});
+       if(!assetRow)continue;
+       const b=recordPayloadBytes(assetRow);beforeBytes+=b;
+       if(assetRow.value&&typeof assetRow.value==='object'){
+        const res=compactApi.compactIfRedundant(assetRow.value,{stripWaveHistory:false});
+        if(res.changed){
+         const nextRow={...assetRow,value:res.value};
+         await tx(db,'records','readwrite',s=>s.put(nextRow));
+         afterBytes+=recordPayloadBytes(nextRow);
+         compactedAssets++;
+        }else afterBytes+=b;
+       }else afterBytes+=b;
+       assetRow=null;
+       await yieldUI();
+      }
+     }
+    }finally{db.close()}
+   }
+   await cleanupStaleSpools().catch(()=>{});
+   if(trimmedDonors>0&&typeof env.dispatchEvent==='function'&&typeof env.Event==='function'){
+    try{env.dispatchEvent(new env.Event('xensonar:donor-library-changed'))}catch{}
+   }
+   return {beforeBytes,afterBytes,savedBytes:Math.max(0,beforeBytes-afterBytes),trimmedDonors,compactedAssets,prunedOrphans};
+  }finally{busy=false}
+ }
  async function catalogueAudio(row){
   check(row?.source==='database'&&dbKey(row.db),'Unbekannte Audioquelle.');const db=await open(row.db);
   try{check(db.objectStoreNames.contains(row.store),'Audioarchiv nicht verfügbar.');const value=await tx(db,row.store,'readonly',(store,set)=>{const q=store.get(row.key);q.onsuccess=()=>set(q.result)});const blob=catalogueBlob(value);check(blob&&blob.size>0,'Für diesen Eintrag ist keine Audio-Vorschau gespeichert.');return blob}finally{db.close()}
  }
- return Object.freeze({configure:v=>{hooks={...hooks,...v}},catalogue,catalogueAudio,prepare,prepareXmemLab,previewRestore,restoreXmemLab,verifyXmemLab,importFiles,isPackage,boot,consumeRuntime,
-  inspect:file=>walk(source(file)),catalogueInspect,stats:()=>({...stats}),diagnostics:()=>({schemaVersion:4,events:[...events],limits:{chunkBytes:CHUNK,recordAtATime:true},stats:{...stats}}),_test:env.__XEN_PACKAGE_STATION_TEST__===true?{encode,decode,writer,reader,source,walk,spool,exportSpool,applyArchive,inventory,localRows,crc,resetStats,JOURNAL,RUNTIME,TRANSPORT,selectionPlan,writeArchive,xmemWitness,cleanupStaleSpools}:undefined});
+ return Object.freeze({configure:v=>{hooks={...hooks,...v}},catalogue,catalogueAudio,optimizeStorage,prepare,prepareXmemLab,previewRestore,restoreXmemLab,verifyXmemLab,importFiles,isPackage,boot,consumeRuntime,
+  inspect:file=>walk(source(file)),catalogueInspect,stats:()=>({...stats}),diagnostics:()=>({schemaVersion:4,events:[...events],limits:{chunkBytes:CHUNK,recordAtATime:true},stats:{...stats}}),_test:env.__XEN_PACKAGE_STATION_TEST__===true?{encode,decode,writer,reader,source,walk,spool,exportSpool,applyArchive,inventory,localRows,crc,resetStats,JOURNAL,RUNTIME,TRANSPORT,selectionPlan,writeArchive,xmemWitness,cleanupStaleSpools,recordPayloadBytes,optimizeStorage}:undefined});
 }
 let __xenPackageStation4Instance;
 (__xenPackageStation4Instance=__createXenPackageStation4);
@@ -94963,14 +95369,20 @@ if (value == null || typeof value === 'string' || typeof value === 'number' || t
 return value;
 if (typeof value === 'function' || typeof value === 'symbol')
 return undefined;
-if (value instanceof Float32Array)
-return value.slice();
-if (value instanceof Float64Array)
-return value.slice();
-if (value instanceof Uint8Array)
-return value.slice();
-if (value instanceof ArrayBuffer)
-return value.slice(0);
+if (value instanceof Float32Array || value instanceof Float64Array || value instanceof Uint8Array) {
+if (seen.has(value))
+return seen.get(value);
+const copy = value.slice();
+seen.set(value, copy);
+return copy;
+}
+if (value instanceof ArrayBuffer) {
+if (seen.has(value))
+return seen.get(value);
+const copy = value.slice(0);
+seen.set(value, copy);
+return copy;
+}
 if (typeof Blob !== 'undefined' && value instanceof Blob)
 return value;
 if (Array.isArray(value))
