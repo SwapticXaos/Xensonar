@@ -1634,10 +1634,12 @@ canvas[data-xwe-paint-tool]{cursor:crosshair!important}/* painting: no mask-hand
 /* KEY-GRID-01/02/03: Live Room Harmony Grid inside the top Spectral Paint bar (directly under the Wave) */
 .xwe-paint-livegrid{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px 7px}
 .xwe-paint-livegrid[hidden]{display:none}
-.xwe-harmony-status{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border-radius:5px;background:rgba(2,6,23,.65);border:1px solid rgba(103,232,249,.26);color:#cbd5e1;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;white-space:nowrap}
-.xwe-harmony-status[data-ready="true"]{color:#a5f3fc;border-color:rgba(34,211,238,.45)}
-.xwe-harmony-status[data-ready="true"]::before{content:'●';color:#22d3ee;font-size:9px}
-.xwe-harmony-status[data-ready="false"]::before{content:'○';color:#64748b;font-size:9px}
+.xwe-paint-bar .xwe-harmony-status,.xwe-harmony-status{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;background:linear-gradient(180deg,rgba(109,40,217,.38),rgba(76,29,149,.56));border:1px solid rgba(192,132,252,.62);color:#f3e8ff;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;white-space:nowrap;box-shadow:0 0 10px rgba(168,85,247,.2);transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
+.xwe-paint-bar .xwe-harmony-status:hover,.xwe-harmony-status:hover{background:linear-gradient(180deg,rgba(126,34,206,.56),rgba(88,28,135,.74));border-color:#d8b4fe;color:#faf5ff;box-shadow:0 0 14px rgba(192,132,252,.35)}
+.xwe-paint-bar .xwe-harmony-status:active,.xwe-harmony-status:active{transform:translateY(.5px)}
+.xwe-harmony-status[data-ready="true"]{color:#f5f3ff;border-color:rgba(216,180,254,.72)}
+.xwe-harmony-status[data-ready="true"]::before{content:'●';color:#e879f9;font-size:9px;text-shadow:0 0 6px rgba(232,121,249,.7)}
+.xwe-harmony-status[data-ready="false"]::before{content:'○';color:#a78bfa;font-size:9px}
 .xwe-livegrid-field{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#9fb4d4}
 .xwe-paint-bar .xwe-grid-preview-btn{height:28px;padding:0 10px;border:1px solid #38bdf8;border-radius:5px;background:rgba(14,116,144,.28);color:#bae6fd;font:600 11.5px system-ui;white-space:nowrap;cursor:pointer}
 .xwe-paint-bar .xwe-grid-preview-btn:hover{background:rgba(14,116,144,.48);color:#ecfeff}

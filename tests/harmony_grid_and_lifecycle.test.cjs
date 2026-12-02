@@ -536,7 +536,7 @@ test('UX 8 & 9: Spectral Paint A/B Orig/Edit toggle bypasses preview cleanly AND
   assert.equal(d.channels[0].length, Math.round(sr * 0.6), 'Captured donor length matches purple mask exactly');
 });
 
-test('Donor 10: Root Pulse mode keeps donor fixed root pitch and pulses with carrier loudness envelope', () => {
+test('Donor 10: Pulse mode keeps donor fixed pitch and pulses with carrier loudness envelope', () => {
   const core = loadCore();
   const sr = 44100;
   const dur = 1.2;
@@ -565,7 +565,7 @@ test('Donor 10: Root Pulse mode keeps donor fixed root pitch and pulses with car
       d1: {
         data: donorData,
         timing: 'elastic',
-        follow: true, // Root Pulse MUST ignore melodic follow and stay on donor's fixed root!
+        follow: true, // Pulse MUST ignore melodic follow and stay on donor's fixed pitch!
         shape: 'body',
         levelDb: 0,
         cents: 0,
@@ -584,12 +584,12 @@ test('Donor 10: Root Pulse mode keeps donor fixed root pitch and pulses with car
   };
   const quietRms = rmsSlice(out, 0.08, 0.36);
   const loudRms = rmsSlice(out, 0.56, 1.04);
-  assert.ok(loudRms > quietRms * 10, `Root Pulse must pulse with carrier loudness (loud=${loudRms.toFixed(4)} vs quiet=${quietRms.toFixed(4)})`);
+  assert.ok(loudRms > quietRms * 10, `Pulse must pulse with carrier loudness (loud=${loudRms.toFixed(4)} vs quiet=${quietRms.toFixed(4)})`);
 
-  // Energy at donor's fixed 220 Hz root must appear in the loud beat (proving donor stays at its own root)
+  // Energy at donor's fixed 220 Hz pitch must appear in the loud beat
   const db220 = goertzelDb(out, sr, 220, 0.56, 1.04);
   const db220Orig = goertzelDb(carrier, sr, 220, 0.56, 1.04);
-  assert.ok(db220 > db220Orig + 12 && db220 > -50, `Root Pulse imprints donor fixed 220 Hz root (out=${db220.toFixed(1)} dB, orig=${db220Orig.toFixed(1)} dB)`);
+  assert.ok(db220 > db220Orig + 12 && db220 > -50, `Pulse imprints donor fixed 220 Hz pitch (out=${db220.toFixed(1)} dB, orig=${db220Orig.toFixed(1)} dB)`);
 });
 
 test('UX 11: Taktometer left & right edge resize handles detect edges, middle move, hover cursor, and pointerdown delegation', () => {
@@ -960,19 +960,19 @@ test('UX 14: Stable Spectral Paint layout (Angle/Hard/Tone/Donor selects disable
   assert.equal(sp.sliders.tone.hidden, false, 'Tone slider stays visible in Boost mode');
   assert.equal(sp.sliders.tone.dataset.disabled, 'true', 'Tone slider disabled in Boost mode');
 
-  // 5) Donor Root Pulse disables melody-only selects in place without hiding them
+  // 5) Donor Pulse disables melody-only selects in place without hiding them
   sp.tool = 'donor';
   sp.donors.set('d1', { slot: 'd1', name: 'Test', channels: [new Float32Array(2048)], sr: 44100, follow: true, timing: 'elastic', cents: 0, levelDb: 0 });
   sp.donorSlot = 'd1';
   sp.donorMode = 'pulse';
   sp.sync();
-  assert.equal(sp.donorShape.hidden, false, 'donorShape stays visible in Root Pulse');
-  assert.equal(sp.donorOct.hidden, false, 'donorOct stays visible in Root Pulse');
-  assert.equal(sp.donorVib.hidden, false, 'donorVib stays visible in Root Pulse');
-  assert.equal(sp.donorShape.disabled, true, 'donorShape disabled in Root Pulse');
-  assert.equal(sp.donorOct.disabled, true, 'donorOct disabled in Root Pulse');
-  assert.equal(sp.donorVib.disabled, true, 'donorVib disabled in Root Pulse');
-  assert.equal(sp.donorFollow.disabled, true, 'donorFollow disabled in Root Pulse');
+  assert.equal(sp.donorShape.hidden, false, 'donorShape stays visible in Pulse');
+  assert.equal(sp.donorOct.hidden, false, 'donorOct stays visible in Pulse');
+  assert.equal(sp.donorVib.hidden, false, 'donorVib stays visible in Pulse');
+  assert.equal(sp.donorShape.disabled, true, 'donorShape disabled in Pulse');
+  assert.equal(sp.donorOct.disabled, true, 'donorOct disabled in Pulse');
+  assert.equal(sp.donorVib.disabled, true, 'donorVib disabled in Pulse');
+  assert.equal(sp.donorFollow.disabled, true, 'donorFollow disabled in Pulse');
 });
 
 test('UX 15: Live Room Grid is a Spectral Tool right after Partial with top-bar controls and no sidebar harmony card', () => {
@@ -1265,6 +1265,120 @@ test('Harmony 6: High-resolution retune eliminates granularity on vibrato mono (
   assert.ok(outE > origEb - 3.5, `Vibrato chord E4 arrives cleanly: origEb=${origEb.toFixed(1)}, outE=${outE.toFixed(1)}`);
   assert.ok(outE - outEb > 25, `Vibrato chord Eb4 ghost cleanly suppressed (>25 dB): E4=${outE.toFixed(1)}, Eb4=${outEb.toFixed(1)}`);
 });
+
+test('UX 17: Donor mode is named Pulse, Live Room Grid status is a purple button opening the global Grid Workbench, and Workbench header shows active Tuning · Mode · Root', () => {
+  const core = loadCore();
+  const makeEl = (tag) => {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      className: '', textContent: '', value: '', type: '', hidden: false, disabled: false,
+      style: {}, dataset: {}, attrs: {}, children: [], listeners: {},
+      classList: {
+        _set: new Set(),
+        add(...cs) { cs.forEach(c => this._set.add(c)); },
+        remove(...cs) { cs.forEach(c => this._set.delete(c)); },
+        toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); },
+        contains(c) { return this._set.has(c); },
+      },
+      get options() { return this.children.filter(ch => ch.tagName === 'OPTION'); },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      click() { for (const fn of this.listeners.click || []) fn({ currentTarget: this }); },
+      blur() {},
+      append(...nodes) {
+        for (const n of nodes) {
+          if (typeof n === 'string') this.textContent += n;
+          else if (n && typeof n === 'object') { n.parentElement = this; this.children.push(n); }
+        }
+      },
+      replaceChildren(...nodes) { this.children = []; this.append(...nodes); },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = node => {
+          for (const ch of node.children || []) {
+            if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+            else if (sel.startsWith('[') && sel.endsWith(']')) {
+              const inner = sel.slice(1, -1);
+              const [k, rawV] = inner.split('=');
+              const v = rawV?.replace(/^"|"$/g, '');
+              if (ch.attrs && k in ch.attrs && (v === undefined || ch.attrs[k] === v)) out.push(ch);
+            }
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} }; },
+    };
+    return el;
+  };
+
+  let snap = { tuningLabel: '31-EDO', modeLabel: 'Lydian', allowed: [0, 200, 400, 600, 700, 900, 1100], steps: Array(31).fill(0), rootHz: 432 };
+  const subs = new Set();
+  let wbOpened = 0;
+  const win = {
+    setTimeout, clearTimeout,
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    __XenSpectralPaintCore: core,
+    __XenWaveUIW01: { viewMode: () => 'spectral' },
+    __XenOpenGridWorkbench: () => { wbOpened++; },
+    __XenLiveGrid: {
+      snapshot: () => snap,
+      subscribe: fn => { subs.add(fn); return () => subs.delete(fn); },
+    },
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error, CustomEvent: class CustomEvent {},
+    setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  const fakeEd = {
+    options: {}, overlay: {}, channel: 'all',
+    doc: { channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 },
+    setStatus() {}, draw() {},
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  sp.bar = sp.buildParams();
+
+  // 1) Donor mode button is labelled 'Pulse' (never 'Root Pulse')
+  const pulseBtn = sp.donorModes.querySelector('[data-xwe-donor-mode="pulse"]');
+  assert.ok(pulseBtn, 'Pulse donor mode button exists');
+  assert.equal(pulseBtn.textContent, 'Pulse', `Expected 'Pulse', got '${pulseBtn.textContent}'`);
+  assert.equal(pulseBtn.attrs.title.includes('Root Pulse'), false, 'Pulse tooltip does not mention Root Pulse');
+
+  // 2) Live Room Grid status readout is an interactive purple button that opens the Grid Workbench and updates live
+  assert.equal(sp.gridStatusBadge.tagName, 'BUTTON', 'Live Room Grid status badge is a real <button>');
+  assert.match(sp.gridStatusBadge.className, /xwe-livegrid-wb-btn/, 'Live Room Grid button has purple workbench class');
+  assert.match(sp.gridStatusBadge.textContent, /31-EDO · Lydian \(7\/31\) · 432 Hz/, 'Button displays active tuning, mode, open steps & root Hz');
+  sp.gridStatusBadge.click();
+  assert.equal(wbOpened, 1, 'Clicking the purple Live Room Grid button opens the Grid Workbench');
+
+  // Live update when user switches grid/mode/root inside Grid Workbench
+  snap = { tuningLabel: '19-EDO', modeLabel: 'Phrygian', allowed: [0, 100, 300, 500, 700, 800, 1000], steps: Array(19).fill(0), rootHz: 440 };
+  for (const fn of subs) fn();
+  assert.match(sp.gridStatusBadge.textContent, /19-EDO · Phrygian \(7\/19\) · 440 Hz/, 'Button updates immediately on live grid changes');
+
+  // 3) CSS styles the button in purple, global host is mounted outside Xce(room), and U6 renders active summary + portal
+  const css = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
+  assert.match(css, /\.xwe-harmony-status\{[^}]*rgba\(109,40,217/, 'Live Room Grid status button styled in purple');
+
+  const rackSrc = fs.readFileSync('src/rhythm/02_bass_and_rack.js', 'utf8');
+  assert.match(rackSrc, /data-xensonar-global-manager-window-host.*__XenGridWorkbenchHost/, 'Grid Workbench host mounted globally for Wave Editor and all rooms');
+
+  const myzelSrc = fs.readFileSync('src/myzel/01_effect_mapping.js', 'utf8');
+  assert.ok(myzelSrc.includes('data-xen-wb-active-summary'), 'Grid Workbench header shows active combination summary');
+  assert.ok(myzelSrc.includes('data-xen-wb-active-tuning') && myzelSrc.includes('data-xen-wb-active-mode') && myzelSrc.includes('data-xen-wb-active-root'), 'Active summary includes tuning, mode, and root');
+  assert.ok(myzelSrc.includes('ao.createPortal(__wbDialog,document.body)'), 'Grid Workbench modal portals to document.body above all rooms');
+});
+
 
 
 

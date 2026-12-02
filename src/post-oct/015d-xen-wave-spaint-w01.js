@@ -297,24 +297,39 @@ class SpectralPaint{
     rootSource:this.gridRootSource?.value||'song',
    };
   };
-  this.gridStatusBadge=$('span',{class:'xwe-harmony-status','data-xwe-live-grid-status':'true',title:'Currently armed Live Room tuning, mode, open steps and root frequency (click to refresh)'});
+  this.gridStatusBadge=$('button',{type:'button',class:'xwe-harmony-status xwe-livegrid-wb-btn','data-xwe-live-grid-status':'true','data-xwe-live-grid-open-wb':'true',title:'Active Live Room grid (tuning, mode, open steps & root) — click to open the Grid Workbench'});
   const refreshGridStatus=()=>{
    const snap=root.__XenLiveGrid?.snapshot?.();
    if(!this.gridStatusBadge)return;
    if(!snap){
-    this.gridStatusBadge.textContent='Open Live Room once to arm grid';
+    this.gridStatusBadge.textContent='🪜 Open Grid Workbench';
     this.gridStatusBadge.dataset.ready='false';
     return;
    }
    const hz=snap.rootHz>0?` · ${Math.round(snap.rootHz)} Hz`:'';
-   this.gridStatusBadge.textContent=`${snap.tuningLabel} · ${snap.modeLabel} (${snap.allowed.length}/${snap.steps.length})${hz}`;
+   this.gridStatusBadge.textContent=`🪜 ${snap.tuningLabel} · ${snap.modeLabel} (${snap.allowed.length}/${snap.steps.length})${hz}`;
    this.gridStatusBadge.dataset.ready=String(snap.allowed.length>0);
   };
   this.refreshGridStatus=refreshGridStatus;
   ed.gridStatusBadge=this.gridStatusBadge;
   ed.refreshGridStatus=refreshGridStatus;
-  this.gridStatusBadge.addEventListener('click',refreshGridStatus);
+  this.gridStatusBadge.addEventListener('click',()=>{
+   if(typeof root.__XenOpenGridWorkbench==='function')root.__XenOpenGridWorkbench();
+   else root.dispatchEvent?.(new CustomEvent('xensonar:open-grid-workbench'));
+   refreshGridStatus();
+  });
   g.addEventListener('pointerenter',refreshGridStatus);
+  this._gridUnsubs=this._gridUnsubs||[];
+  const unsubLive=root.__XenLiveGrid?.subscribe?.(refreshGridStatus);
+  if(typeof unsubLive==='function')this._gridUnsubs.push(unsubLive);
+  if(typeof root.addEventListener==='function'){
+   root.addEventListener('xensonar:grid-modes-changed',refreshGridStatus);
+   root.addEventListener('xensonar:grid-tuning-library-updated',refreshGridStatus);
+   this._gridUnsubs.push(()=>{
+    root.removeEventListener('xensonar:grid-modes-changed',refreshGridStatus);
+    root.removeEventListener('xensonar:grid-tuning-library-updated',refreshGridStatus);
+   });
+  }
   const presetsRow=$('div',{class:'xwe-paint-seg xwe-livegrid-presets',role:'group','aria-label':'Harmony presets'});
   const PRESETS=[
    ['tune','Tune','Snap each voice cleanly to the nearest open Live Room grid step (keeps original chord voicing)','snap','keep'],
@@ -791,7 +806,7 @@ class SpectralPaint{
    ['mor','Morph','Morph: the magnitude spectrum morphs towards the transposed donor spectrum (level-matched), carrier phase and timing stay'],
    ['rep','Replace','Replace: phase-coherent donor transport takes over with the donor\'s own dynamics (level-matched to what was there)'],
    ['mot','Motion','Motion: the donor\'s loudness contour per band — its rhythm and dynamics — is imposed on your sound'],
-   ['pulse','Root Pulse','Original pulsing sample-mix variant: keeps the donor at its own fixed root pitch (or + Pitch / Match) and pulses it rhythmically inside the song\'s loudness envelope — without melodic pitch-following']],'donorMode','data-xwe-donor-mode','Donor mode',id=>{this.donorMode=id});
+   ['pulse','Pulse','Original pulsing sample-mix variant: keeps the donor at its own fixed pitch (or + Pitch / Match) and pulses it rhythmically inside the song\'s loudness envelope — without melodic pitch-following']],'donorMode','data-xwe-donor-mode','Donor mode',id=>{this.donorMode=id});
   this.donorTiming=seg([['elastic','Elastic','Elastic (default): detects the donor\'s true Attack, Sustain Core and Release and stretches them seamlessly to every carrier note and attack — zero loop clicks, zero static mix-paste'],
    ['loop','Loop','Loop: seamless ping-pong traversal over the donor\'s active body from where you first paint it'],
    ['hits','Hits','Hits: locks the donor\'s attack to every energy transient of the song, pitched or percussive'],
@@ -2405,7 +2420,7 @@ class SpectralPaint{
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;
  }
- dispose(){this.unmount();this.gridCache=null;this.donorPreviewCache.clear();root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);if(a!==asset)return a}return null}

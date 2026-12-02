@@ -815,7 +815,7 @@ function makeSpectralPaintCore(cfg){
    const pA=f>0?angZp.subarray((f-1)*K,f*K):null,nA=f+1<F?angZp.subarray((f+1)*K,(f+2)*K):null;
    peaks[f]=extractFramePeaks(curM,curA,ax.binHz,pA,nA);
   }
-  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (used by Root Pulse & diagnostics) */
+  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (used by Pulse & diagnostics) */
   const tWin=Math.min(2,F-1);
   for(let f=0;f<F;f++){
    const fLo=Math.max(0,f-tWin),fHi=Math.min(F-1,f+tWin),tCnt=fHi-fLo+1,base=f*K;
