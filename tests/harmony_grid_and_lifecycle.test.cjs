@@ -1379,6 +1379,112 @@ test('UX 17: Donor mode is named Pulse, Live Room Grid status is a purple button
   assert.ok(myzelSrc.includes('ao.createPortal(__wbDialog,document.body)'), 'Grid Workbench modal portals to document.body above all rooms');
 });
 
+test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediately (not on drag), and spectrogram renders stereo cleanly without partial drop-outs', () => {
+  // 1) Playhead & loop-clock CSS z-index > paint overlay (21), golden fx (23), freq scroll (24)
+  const css = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
+  const zOf = sel => {
+    const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css);
+    return m ? Number(m[1]) : -1;
+  };
+  const zPlayhead = zOf('.xwe-playhead');
+  const zTime = zOf('.xwe-playhead-time');
+  const zOverlay = zOf('.xwe-paint-overlay');
+  const zScroll = zOf('.xwe-freq-scroll');
+  assert.ok(zPlayhead > zOverlay && zPlayhead > zScroll, `Playhead z-index (${zPlayhead}) must sit above paint overlay (${zOverlay}) and freq scroll (${zScroll})`);
+  assert.ok(zTime > zOverlay && zTime > zScroll, `Playhead/loop-clock z-index (${zTime}) must sit above paint overlay (${zOverlay}) and freq scroll (${zScroll})`);
+
+  // 2) Taktometer click-to-play & drag suppression wiring in lab.js
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
+  assert.match(labSrc, /if\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\)\{__xenPreviewCue\.set\(sec\);void ed\.playSelection\(\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts playSelection immediately from cue');
+  assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
+  assert.match(labSrc, /if\(sx!=null&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
+
+  // 3) Spectrogram: stereo dual-real FFT accuracy + dual-canvas non-starving queue (>2s elapsed) + ImageData reuse
+  let fakeNow = 1000;
+  const timers = [];
+  let createImgDataCalls = 0;
+  let partialPutCalls = 0;
+  const makeMockCanvas = () => ({
+    width: 0, height: 0,
+    getContext() {
+      return {
+        createImageData(w, h) {
+          createImgDataCalls++;
+          return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+        },
+        putImageData(...args) {
+          if (args.length >= 7) partialPutCalls++;
+        },
+        drawImage() {}, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {},
+      };
+    },
+  });
+  const win = {
+    performance: { now: () => (fakeNow += 6) },
+    setTimeout(fn) { timers.push(fn); return timers.length; },
+    clearTimeout() {},
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: () => makeMockCanvas() },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint8ClampedArray,
+    ArrayBuffer, Map, Set, WeakMap, Array, Object, Number, String,
+    performance: win.performance, setTimeout: win.setTimeout, clearTimeout: win.clearTimeout,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), ctx);
+  const Spec = win.__XenWaveSpectral;
+  assert.ok(Spec, '__XenWaveSpectral loaded');
+
+  const sr = 44100;
+  const left = synthChord(sr, 1.0, [440]);
+  const right = synthChord(sr, 1.0, [1760]);
+  const stereoAsset = { sampleRate: sr, channelCount: 2, leftSamples: left, rightSamples: right, monoSamples: left };
+  const monoL = { sampleRate: sr, channelCount: 1, monoSamples: left };
+  const monoR = { sampleRate: sr, channelCount: 1, monoSamples: right };
+  const outCtx = makeMockCanvas().getContext('2d');
+  const rangeFull = { startSec: 0, durationSec: 1.0 };
+  const rangeZoom = { startSec: 0.1, durationSec: 0.5 };
+
+  // Queue BOTH overview and detail canvases simultaneously; let slices span >2s total (past old 1500ms STALE_MS)
+  Spec.draw(outCtx, stereoAsset, [left, right], rangeFull, 64, 64, 1);
+  Spec.draw(outCtx, stereoAsset, [left, right], rangeZoom, 64, 64, 1);
+  let guard = 0;
+  while (timers.length && guard++ < 500) {
+    const fn = timers.shift();
+    fakeNow += 30;
+    fn();
+    if (guard % 2 === 0) Spec.draw(outCtx, stereoAsset, [left, right], rangeZoom, 64, 64, 1);
+  }
+  assert.ok(fakeNow - 1000 > 2000, `Simulated >2s elapsed (${fakeNow - 1000}ms) past old 1500ms STALE_MS`);
+  const pFull = Spec.progress(stereoAsset, rangeFull, 64, 64, 2);
+  const pZoom = Spec.progress(stereoAsset, rangeZoom, 64, 64, 2);
+  assert.equal(pFull?.complete, true, `Overview spectrogram must complete 100% without STALE_MS starvation (${JSON.stringify(pFull)})`);
+  assert.equal(pZoom?.complete, true, `Detail spectrogram must complete 100% without STALE_MS starvation (${JSON.stringify(pZoom)})`);
+  assert.equal(pFull.done, 64, 'All 64 overview columns computed');
+  assert.equal(pZoom.done, 64, 'All 64 detail columns computed');
+  assert.equal(createImgDataCalls, 2, `ImageData allocated once per canvas (got ${createImgDataCalls}, zero per-frame GC churn)`);
+  assert.ok(partialPutCalls > 0, `Incremental dirty-column putImageData used (${partialPutCalls} partial uploads)`);
+
+  // Verify dual-real stereo FFT matches independent mono FFTs for L (440 Hz) and R (1760 Hz)
+  const eStereo = Spec.levels(stereoAsset, [left, right], rangeFull, 64, 64);
+  const eMonoL = Spec.levels(monoL, [left], rangeFull, 64, 32);
+  const eMonoR = Spec.levels(monoR, [right], rangeFull, 64, 32);
+  guard = 0;
+  while (timers.length && guard++ < 500) { fakeNow += 5; timers.shift()(); }
+  assert.equal(eMonoL.complete, true);
+  assert.equal(eMonoR.complete, true);
+  let maxDiffL = 0, maxDiffR = 0;
+  const col = 32;
+  for (let y = 0; y < 32; y++) {
+    maxDiffL = Math.max(maxDiffL, Math.abs(eStereo.levels[y * 64 + col] - eMonoL.levels[y * 64 + col]));
+    maxDiffR = Math.max(maxDiffR, Math.abs(eStereo.levels[(32 + y) * 64 + col] - eMonoR.levels[y * 64 + col]));
+  }
+  assert.ok(maxDiffL <= 1, `Stereo dual-real FFT L lane matches mono FFT within 0.5 dB (maxDiff=${maxDiffL})`);
+  assert.ok(maxDiffR <= 1, `Stereo dual-real FFT R lane matches mono FFT within 0.5 dB (maxDiff=${maxDiffR})`);
+});
+
 
 
 

@@ -2157,11 +2157,20 @@ class SpectralPaint{
  ensureOverlay(){
   const canvas=this.ed.options.detailCanvas,parent=canvas?.parentElement;if(!parent)return null;
   let el=this.overlay;
-  if(!el||!el.isConnected){el=this.overlay=$('canvas',{class:'xwe-paint-overlay','aria-hidden':'true','data-xwe-paint-overlay':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el)}
-  const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-  if(el.width!==canvas.width||el.height!==canvas.height){el.width=canvas.width;el.height=canvas.height}
-  Object.assign(el.style,{left:(c.left-p.left+parent.scrollLeft)+'px',top:(c.top-p.top+parent.scrollTop)+'px',width:c.width+'px',height:c.height+'px'});
-  return {el,rect:c};
+  if(!el||!el.isConnected){el=this.overlay=$('canvas',{class:'xwe-paint-overlay','aria-hidden':'true','data-xwe-paint-overlay':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el);this._ovGeo=null}
+  if(el.width!==canvas.width||el.height!==canvas.height){el.width=canvas.width;el.height=canvas.height;this._ovGeo=null}
+  const now=performance.now(),g0=this._ovGeo;
+  let g=g0;
+  if(!g||!g.rect.width||!g.rect.height||now-g.at>250||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight||g.parent!==parent||g.sl!==parent.scrollLeft||g.st!==parent.scrollTop){
+   const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
+   const l=(c.left-p.left+parent.scrollLeft)+'px',t=(c.top-p.top+parent.scrollTop)+'px',w=c.width+'px',h=c.height+'px';
+   if(el.style.left!==l)el.style.left=l;
+   if(el.style.top!==t)el.style.top=t;
+   if(el.style.width!==w)el.style.width=w;
+   if(el.style.height!==h)el.style.height=h;
+   g=this._ovGeo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,parent,sl:parent.scrollLeft,st:parent.scrollTop,rect:c};
+  }
+  return {el,rect:g.rect};
  }
  /* ---------- vertical scrollbar of the frequency window (right edge of the Loop-Mask spectrum; top = high) ---------- */
  syncScroll(rect){
@@ -2190,6 +2199,7 @@ class SpectralPaint{
   const up=ev=>{if(ev.pointerId!==id)return;bar.removeEventListener('pointermove',move);bar.removeEventListener('pointerup',up);bar.removeEventListener('pointercancel',up)};
   bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up);
  }
+ get onSpecProgress(){return this._onSpecProgress||(this._onSpecProgress=()=>this.requestDraw())}
  requestDraw(){if(this.frame)return;this.frame=root.requestAnimationFrame?.(()=>{this.frame=0;this.draw()})||0}
  /** true while the shown spectrum does not yet carry the current edits: the live picture stands in for it */
  liveNeeded(){
@@ -2204,12 +2214,12 @@ class SpectralPaint{
  liveImage(W,H){
   const s=this.session,doc=this.ed.doc,api=SPEC(),core=P();if(!api||!s?.baseAsset)return null;
   const v=doc.viewport,sr=doc.sampleRate,span=Math.max(1,v.end-v.start),range={startSec:v.start/sr,durationSec:span/sr},chs=chansOf(s.baseAsset),f=this.fv();
-  const e=api.levels(s.baseAsset,chs,range,W,H,{freqView:f,onProgress:()=>this.requestDraw()});if(!e)return null;
+  const e=api.levels(s.baseAsset,chs,range,W,H,{freqView:f,onProgress:this.onSpecProgress});if(!e)return null;
   const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise',gainDb=this.ed.lastSpectralGain>0?20*Math.log10(this.ed.lastSpectralGain):0;
   /* Gather real wet spectrogram levels for any painted FX brush slot so the user sees the ACTUAL spectral transformation live while painting! */
   const fxEntries=Object.keys(s.fields).filter(n=>n.startsWith('fx:')).map(n=>{
    const slot=n.slice(3),wa=s.wetAssets?.[slot];
-   const we=wa?api.levels(wa,chansOf(wa),range,W,H,{freqView:f,onProgress:()=>this.requestDraw()}):null;
+   const we=wa?api.levels(wa,chansOf(wa),range,W,H,{freqView:f,onProgress:this.onSpecProgress}):null;
    return {name:n,slot,we};
   });
   const wetSig=fxEntries.map(x=>x.slot+':'+(x.we?.version||0)).join(',');
@@ -2217,7 +2227,9 @@ class SpectralPaint{
   if(this.warp?.key===key)return this.warp;
   const lut=api.lutFor(e,prof,gainDb),R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
   const x0=Math.max(0,Math.floor((s.a-v.start)/span*W)),x1=Math.min(W,Math.ceil((s.b-v.start)/span*W));if(x1<=x0)return null;
-  const img=new ImageData(x1-x0,lanes*laneH),px=new Uint32Array(img.data.buffer),fw=f.hi-f.lo,bg=lut[0];
+  const rw=x1-x0,rh=lanes*laneH;
+  if(!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
+  const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,bg=lut[0];
   /* painted energy in display levels (2 per dB, 255 = 0 dB): a sine of 0.125·add, a row spanning several bins spreads it (√ rows per bin) */
   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),binHz=sr/core.N,densAt=u=>Math.sqrt(Math.min(1,(R-1)*binHz/(core.uToHz(u,sr)*L)));
   for(let x=x0;x<x1;x++){
@@ -2249,12 +2261,12 @@ class SpectralPaint{
      if(fxTint>1e-3){/* subtle warm highlight marking the painted FX region on top of the live wet spectrum */const t=.28*fxTint,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(60-b)*t)<<16|Math.round(g+(113-g)*t)<<8|Math.round(r+(251-r)*t))>>>0}
      if(DNS.length&&tau>0){let dv=0;for(const A of DNS){const v=bil(A);if(v>dv)dv=v}dv=Math.min(1,dv*tau);
       if(dv>1e-3){/* Donor brush: a pink glow matching the post-render tint */const t=.5*dv,r=col&255,g=col>>8&255,b=col>>16&255;col=(255<<24|Math.round(b+(208-b)*t)<<16|Math.round(g+(114-g)*t)<<8|Math.round(r+(244-r)*t))>>>0}}
-     px[(ln*laneH+y)*(x1-x0)+(x-x0)]=col;
+     px[(ln*laneH+y)*rw+(x-x0)]=col;
     }
    }
   }
-  const cv=this.warp?.canvas||document.createElement('canvas');cv.width=x1-x0;cv.height=lanes*laneH;cv.getContext('2d').putImageData(img,0,0);
-  this.warp={key,canvas:cv,x0,x1,H:lanes*laneH};return this.warp;
+  const cv=this.warp?.canvas||document.createElement('canvas');if(cv.width!==rw||cv.height!==rh){cv.width=rw;cv.height=rh}cv.getContext('2d').putImageData(img,0,0);
+  this.warp={key,canvas:cv,x0,x1,H:rh};return this.warp;
  }
  draw(){
   const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
@@ -2286,7 +2298,10 @@ class SpectralPaint{
     ed.drawEditOverlay(ctx,{startSec:view.start/doc.sampleRate,durationSec:span/doc.sampleRate},W,H);
     ctx.restore();
    }
-   if(live&&!this.stroke)this.requestDraw();/* keep checking until the rendered spectrum is complete */
+   if(live&&!this.stroke&&s.asset&&s.renderedVersion===s.version){
+    /* Event-driven handoff: subscribe to the rendered asset's spectrogram progress instead of spinning 60 fps RAF. */
+    SPEC()?.levels(s.asset,chansOf(s.asset),{startSec:view.start/doc.sampleRate,durationSec:span/doc.sampleRate},W,H,{freqView:this.fv(),onProgress:this.onSpecProgress});
+   }
   }
   this.syncScroll(rect);
   if(this.noticeUntil>performance.now()){
