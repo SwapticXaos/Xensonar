@@ -2162,39 +2162,50 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.equal(activeNodes, 1, 'Exactly 1 AudioBufferSourceNode playing');
   assert.ok(vtOrigStops >= 1 && xtStops >= 1, 'Play stopped Forge Vt/xt cleanly without cancelling itself');
 
-  // Verify 5ms click-free fade-in AND end fade-out on Editor.preview GainNode
+  // Verify cold-start headroom (>=25ms on fresh AudioContext), zero-initialized GainNode, 10ms fade-in & end fade-out
   const playGain = ed.audioGain;
   assert.ok(playGain, 'Editor.preview routes through a de-click GainNode');
-  assert.ok(playGain._events.some(e => e.op === 'set' && e.v === 0), 'Editor.preview starts gain ramp from 0 (no click)');
-  assert.ok(playGain._events.some(e => e.op === 'ramp' && e.v === 1 && e.t > 2.0 && e.t <= 2.006), 'Editor.preview ramps gain 0 -> 1 over ~5ms');
-  assert.ok(playGain._events.some(e => e.op === 'ramp' && e.v === 0 && e.t > 2.5), 'Editor.preview schedules 5ms fade-out at mask end');
+  const set0 = playGain._events.find(e => e.op === 'set' && e.v === 0);
+  const ramp1 = playGain._events.find(e => e.op === 'ramp' && e.v === 1);
+  const rampEnd = playGain._events.find(e => e.op === 'ramp' && e.v === 0 && e.t > 2.5);
+  assert.ok(set0 && set0.t >= 2.024, `Cold start schedules >=25ms headroom before audio starts (t0=${set0?.t})`);
+  assert.ok(ramp1 && Math.abs((ramp1.t - set0.t) - 0.01) < 1e-4, `Editor.preview ramps gain 0 -> 1 over 10ms (dt=${ramp1 ? ramp1.t - set0.t : 'none'})`);
+  assert.ok(rampEnd, 'Editor.preview schedules 10ms fade-out at mask end');
 
-  // 2) Click inside purple mask / Taktometer to seek (seekToSec): smoothly fades out old node (5ms) and starts new node (5ms fade-in)
+  // 2) Click inside purple mask / Taktometer to seek: >=10ms IPC headroom + 15ms smooth fade-out BEFORE node.stop()
   const firstNode = ed.audioNode;
   const firstGain = ed.audioGain;
   ed.transport = { mode: 'document', sampleRate: sr, sourceFrames: sr * 2, endFrame: sr * 2 };
   await ed.preview('document', { from: Math.round(0.5 * sr), to: sr * 2 });
   assert.equal(firstNode._stopped, true, 'Previous Play node stopped on seek');
-  assert.ok(firstNode._stopAt > 2.0, `Previous Play node stops AFTER 5ms fade-out (stopAt=${firstNode._stopAt})`);
-  assert.ok(firstGain._events.some(e => e.op === 'hold') && firstGain._events.some(e => e.op === 'ramp' && e.v === 0 && e.t <= 2.006), 'Previous Play node ramps smoothly to 0 over 5ms on seek (click-free)');
+  const holdEv = firstGain._events.find(e => e.op === 'hold');
+  const stopRamp = firstGain._events.find(e => e.op === 'ramp' && e.v === 0 && e.t < 2.1);
+  assert.ok(holdEv && holdEv.t >= 2.009, `Stop fade-out starts with >=10ms IPC headroom (holdAt=${holdEv?.t})`);
+  assert.ok(stopRamp && (stopRamp.t - holdEv.t) >= 0.014, `Stop fade-out ramps smoothly over 15ms (dur=${stopRamp ? stopRamp.t - holdEv.t : 'none'})`);
+  assert.ok(firstNode._stopAt > stopRamp.t + 0.004, `Previous Play node stops strictly AFTER 15ms fade-out finishes (stopAt=${firstNode._stopAt}, rampEnd=${stopRamp?.t})`);
   assert.ok(ed.audioNode && ed.audioNode !== firstNode && !ed.audioNode._stopped, 'New seek node is playing');
   assert.equal(activeNodes, 1, 'Still strictly 1 active audio node (zero double-play)');
 
-  // 3) Click Loop (I6e.playLoop): stops Editor node smoothly and starts Loop with 5ms fade-in
+  // 3) Click Loop (I6e.playLoop): stops Editor node smoothly and starts Loop with headroom + 10ms fade-in
   await Id.playLoop(srcAsset, { startSec: 0.2, durationSec: 1.0 }, 0.3);
   assert.equal(ed.audioNode, null, 'Starting Loop stopped Wave Editor playback');
   assert.equal(Id.isPlaying(), true, 'Loop is playing');
   assert.equal(activeNodes, 1, 'Strictly 1 active node (Loop only)');
   const loopFade = Id.sourceNode.__fade;
-  assert.ok(loopFade._events.some(e => e.op === 'set' && e.v === 0), 'I6e.playLoop starts __fade from 0 (no click)');
-  assert.ok(loopFade._events.some(e => e.op === 'ramp' && e.v === 1 && e.t <= 2.006), 'I6e.playLoop ramps __fade 0 -> 1 over 5ms');
+  const loopSet0 = loopFade._events.find(e => e.op === 'set' && e.v === 0);
+  const loopRamp1 = loopFade._events.find(e => e.op === 'ramp' && e.v === 1);
+  assert.ok(loopSet0 && loopSet0.t >= 2.024, `I6e.playLoop cold start uses >=25ms headroom (t0=${loopSet0?.t})`);
+  assert.ok(loopRamp1 && Math.abs((loopRamp1.t - loopSet0.t) - 0.01) < 1e-4, 'I6e.playLoop ramps __fade 0 -> 1 over 10ms');
 
-  // 4) Click Play again while Loop is playing: stops Loop with 5ms fade-out and starts Wave Editor Play!
+  // 4) Click Play again while Loop is playing: stops Loop with 10ms headroom + 15ms fade-out and starts Wave Editor Play!
   const loopNode = Id.sourceNode;
   await ed.playSelection();
   assert.equal(Id.isPlaying(), false, 'Wave Editor Play stopped Loop');
-  assert.ok(loopNode._stopped && loopNode._stopAt > 2.0, `Loop node fades out over 5ms before stopping (stopAt=${loopNode._stopAt})`);
-  assert.ok(loopFade._events.some(e => e.op === 'hold') && loopFade._events.some(e => e.op === 'ramp' && e.v === 0 && e.t <= 2.006), 'Loop __fade ramps smoothly to 0 on stop (click-free)');
+  const loopHold = loopFade._events.find(e => e.op === 'hold');
+  const loopStopRamp = loopFade._events.find(e => e.op === 'ramp' && e.v === 0);
+  assert.ok(loopHold && loopHold.t >= 2.009, `Loop stop uses >=10ms IPC headroom (holdAt=${loopHold?.t})`);
+  assert.ok(loopStopRamp && (loopStopRamp.t - loopHold.t) >= 0.014, 'Loop stop ramps smoothly over 15ms');
+  assert.ok(loopNode._stopped && loopNode._stopAt > loopStopRamp.t + 0.004, `Loop node stops AFTER 15ms fade-out (stopAt=${loopNode._stopAt}, rampEnd=${loopStopRamp?.t})`);
   assert.ok(ed.audioNode && !ed.audioNode._stopped, 'Wave Editor Play is actively playing after Loop handoff!');
   assert.equal(activeNodes, 1, 'Strictly 1 active node (Play only)');
 
@@ -2202,9 +2213,11 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.equal(activeNodes, 0, 'All audio stopped cleanly');
   detach();
 
-  // 5) Layout stability CSS checks (wave_spectral_layout)
+  // 5) Layout stability CSS & LOOP-SEAM-03 exact alignment checks
   assert.match(cssSrc, /\.xwe-toolbar \.xwe-view-group select\.xwe-view-profile\{[^}]*width:102px/, 'Profile select has fixed width so Wave <-> Spectrum never shifts toolbar');
   assert.match(cssSrc, /\.xwe-paint-zoom\[hidden\]\{display:inline-flex;visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
+  assert.match(prevUiSrc, /buf\.__seamStartSec=a\/sr;/, 'LOOP-SEAM-03 records exact sample-aligned start sec for phase-exact swap');
+  assert.match(prevUiSrc, /fade\.gain\.value=0;node\.connect\(fade\)/, 'LOOP-SEAM-03 initializes crossfade GainNode to 0 before connect');
 });
 
 
