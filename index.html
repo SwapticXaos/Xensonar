@@ -24996,7 +24996,7 @@ async function __f35612DetachedCopy(row){
   const arrays=new Map();let bytes=0;
   const scan=(v,d)=>{if(!v||typeof v!=='object'||d>8)return;if(ArrayBuffer.isView(v)){if(!(v instanceof DataView)&&!arrays.has(v)){arrays.set(v,null);bytes+=v.byteLength}return}
     if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return;if(Array.isArray(v)){for(const x of v)scan(x,d+1);return}for(const k of Object.keys(v))scan(v[k],d+1)};
-  scan(row,0);if(bytes<8*1024*1024)return null;
+  scan(row,0);if(bytes<512*1024)return null;
   const STEP=1<<21;// 2 Mi elements per slice (8 MB Float32): a few ms each
   for(const src of arrays.keys()){const copy=new src.constructor(src.length);for(let a=0;a<src.length;a+=STEP){copy.set(src.subarray(a,Math.min(src.length,a+STEP)),a);if(src.length>STEP)await __f35612Yield()}arrays.set(src,copy)}
   const seen=new Map();
@@ -70386,7 +70386,7 @@ function J5e(e){const t=Math.max(1,Math.min(e.spectralWidth,e.mainCanvasWidth/e.
 function Z5e(e,t,n=U5e){return Math.abs(e-t.leftPx)<=n?"resize-left":Math.abs(e-t.rightPx)<=n?"resize-right":"move"}
 function e4e({mainCanvasRef:e,colorLUTRef:t,spectralData:n,viewPort:r,setViewPort:a,renderVersion:o,showGrainLayer:i,synthMode:s,playheadPosition:l,isPlaying:c,showPlayheadMarker:d}){const __forgeShown=P.useContext(__ForgeWorkspaceVisibility),p=P.useRef(null),f=P.useRef(null),b=P.useRef(null),g=P.useCallback(()=>{const A=f.current;if(!A)return;const M=A.getContext("2d");if(!M)return;const box=A.parentElement.getBoundingClientRect(),v=Math.max(1,Math.round(box.width)),w=Math.max(1,Math.round(box.height));if(A.width!==v)A.width=v;if(A.height!==w)A.height=w;M.clearRect(0,0,v,w);const R=t.current,k=i||s==="granular",I=n.width/v,E=n.height/w,cache=A.__fullOverview;let F;if(cache&&cache.grid===n&&cache.version===o&&cache.lut===R&&cache.grains===k&&cache.width===v&&cache.height===w)F=cache.pixels;else{F=M.createImageData(v,w);const L=F.data;for(let G=0;G<w;G++){const j=Math.floor(G*E),N=Math.min(n.height,Math.ceil((G+1)*E));for(let W=0;W<v;W++){const V=Math.floor(W*I),U=Math.min(n.width,Math.ceil((W+1)*I));let H=0,q=0;for(let J=j;J<N;J++)for(let Z=V;Z<U;Z++){const te=n.get(Z,J);te>H&&(H=te,q=n.getGrain(Z,J))}const K=Math.round(Math.max(0,Math.min(1,H))*255)*3,Y=(G*v+W)*4;if(k&&H>.01){const[J,Z,te]=kB(q),X=.36;L[Y]=Math.round(R[K]*(1-X)+J*X),L[Y+1]=Math.round(R[K+1]*(1-X)+Z*X),L[Y+2]=Math.round(R[K+2]*(1-X)+te*X)}else L[Y]=R[K],L[Y+1]=R[K+1],L[Y+2]=R[K+2];L[Y+3]=255}}A.__fullOverview={grid:n,version:o,lut:R,grains:k,width:v,height:w,pixels:F};}M.putImageData(F,0,0);const __liveViewport=pe.getState().viewPort,B=e_({spectralWidth:n.width,mainCanvasWidth:e.current?.width??n.width,containerWidth:v,offsetX:__liveViewport.offsetX,zoomX:__liveViewport.zoomX}),{widthPx:O}=B,T=Y5e(v,O,B.leftPx);A.__navigatorViewport=B;M.fillStyle="rgba(0, 0, 0, 0.28)",M.fillRect(0,0,T,w),M.fillRect(T+O,0,v-(T+O),w);const _=M.createLinearGradient(T,0,T+O,0);if(_.addColorStop(0,"rgba(34, 211, 238, 0.18)"),_.addColorStop(.5,"rgba(34, 211, 238, 0.08)"),_.addColorStop(1,"rgba(34, 211, 238, 0.18)"),M.fillStyle=_,M.fillRect(T,0,O,w),M.strokeStyle="rgba(103, 232, 249, 0.95)",M.lineWidth=2,M.strokeRect(T+.5,.5,Math.max(1,O-1),w-1),M.fillStyle="rgba(103, 232, 249, 0.95)",M.fillRect(T-1,2,4,w-4),M.fillRect(T+O-3,2,4,w-4),c||d){const G=l*v;M.strokeStyle="rgba(0,255,136,0.95)",M.lineWidth=1.5,M.beginPath(),M.moveTo(G,0),M.lineTo(G,w),M.stroke()}},[t,c,e,l,i,d,n,s,r,o]),y=P.useCallback((A,M)=>{const v=p.current,w=e.current;if(!v||!w)return;const R=v.getBoundingClientRect(),k=Math.max(0,Math.min(R.width,A-R.left));a(J5e({mode:M,pointerX:k,containerWidth:R.width,spectralWidth:n.width,mainCanvasWidth:w.width,offsetX:r.offsetX,zoomX:r.zoomX}))},[e,a,n.width,r.offsetX,r.zoomX]);P.useEffect(()=>{g()},[g,o]);/*navigator-bitmap-fit*/P.useEffect(()=>{const wrap=p.current,bitmap=f.current;if(!wrap||!bitmap||typeof ResizeObserver==="undefined")return;let frame=0;const sync=()=>{const box=wrap.getBoundingClientRect(),width=Math.max(1,Math.round(box.width)),height=Math.max(1,Math.round(box.height));if(!box.width||!box.height)return;if(bitmap.width!==width)bitmap.width=width;if(bitmap.height!==height)bitmap.height=height;g()};const queue=()=>{if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{frame=0;sync()})};const observer=new ResizeObserver(queue);observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[g]);const x=P.useCallback(A=>{if(A.button!==0)return;const M=p.current,v=e.current;if(!M||!v)return;const w=M.getBoundingClientRect(),R=Math.max(0,Math.min(w.width,A.clientX-w.left)),k=e_({spectralWidth:n.width,mainCanvasWidth:v.width,containerWidth:w.width,offsetX:r.offsetX,zoomX:r.zoomX}),{leftPx:I}=k,E=Z5e(R,k),selection=__ForgeNavigatorSample.current(),selectionResize=!A.altKey?__f333NavigatorSampleEdgeHit(R,w.width,selection):null;
  b.current={mode:E,selectionResize,fixedRatio:selectionResize?(selectionResize==='selection-left'?selection.end:selection.start):0,select:!A.altKey&&!selectionResize&&E==='move',startRatio:w.width?R/w.width:0,grabOffsetPx:R-I,startLeftPx:I,startRightPx:k.rightPx,rectWidth:w.width,pointerDownX:A.clientX,moved:!1}},[e,n.width,r.offsetX,r.zoomX]);return P.useEffect(()=>{if(!__forgeShown){b.current=null;return}/* FORGE-SLEEP-01 */const ratio=v=>{const R=p.current?.getBoundingClientRect();return R&&R.width?Math.max(0,Math.min(1,(v-R.left)/R.width)):0};const A=v=>{const w=b.current;if(!w)return;if(!w.moved&&Math.abs(v.clientX-w.pointerDownX)>3)w.moved=!0;if(!w.moved)return;if(w.selectionResize){const span=__f333NavigatorSampleResize(w.selectionResize,w.fixedRatio,ratio(v.clientX));__ForgeNavigatorSample.select(span.start,span.end)}else if(w.select)__ForgeNavigatorSample.select(w.startRatio,ratio(v.clientX));else y(v.clientX,w.mode)},M=v=>{const w=b.current;if(!w)return;if(!w.moved){if(!w.selectionResize){__ForgeNavigatorSample.clear();__f340SeekFromNavigator(ratio(v.clientX))}}else if(w.selectionResize){const span=__f333NavigatorSampleResize(w.selectionResize,w.fixedRatio,ratio(v.clientX));__ForgeNavigatorSample.select(span.start,span.end)}else if(w.select)__ForgeNavigatorSample.select(w.startRatio,ratio(v.clientX));b.current=null};const cancel=()=>{b.current=null};return window.addEventListener("mousemove",A),window.addEventListener("mouseup",M),window.addEventListener("blur",cancel),()=>{window.removeEventListener("mousemove",A),window.removeEventListener("mouseup",M),window.removeEventListener("blur",cancel)}},[y,__forgeShown]),{overviewWrapRef:p,overviewCanvasRef:f,onNavigatorMouseDown:x}}
-function t4e({mainCanvasRef:e,spectralWidth:t,viewPort:n,setViewPort:r,isPlaying:a,playheadPosition:o,renderVersion:i,renderMain:s,renderOverlay:l}){const __forgeVisible=P.useContext(__ForgeWorkspaceVisibility),c=P.useRef(null),d=P.useRef(()=>{});P.useEffect(()=>{if(!a)return;const p=e.current;if(!p)return;const f=Math.max(1,p.width/n.zoomX),b=Math.max(0,t-f),g=o*t,y=(g-n.offsetX)*n.zoomX,x=Math.max(36,p.width*.14);if(y<x||y>p.width-x){const A=g-f*.5,M=Math.max(0,Math.min(b,A));Math.abs(M-n.offsetX)>.5&&r({offsetX:M})}},[a,e,o,r,t,n.offsetX,n.zoomX]),P.useEffect(()=>{d.current=l},[l]),P.useEffect(()=>{if(!__forgeVisible)return;let p=!0;const f=()=>{p&&(d.current(),c.current=requestAnimationFrame(f))};return c.current=requestAnimationFrame(f),()=>{p=!1,c.current&&cancelAnimationFrame(c.current),c.current=null}},[__forgeVisible]),P.useEffect(()=>{if(__forgeVisible)s()},[s,i,__forgeVisible])}
+function t4e({mainCanvasRef:e,spectralWidth:t,viewPort:n,setViewPort:r,isPlaying:a,playheadPosition:o,renderVersion:i,renderMain:s,renderOverlay:l}){const __forgeVisible=P.useContext(__ForgeWorkspaceVisibility),c=P.useRef(null),d=P.useRef(()=>{});P.useEffect(()=>{if(!a)return;const p=e.current;if(!p)return;const f=Math.max(1,p.width/n.zoomX),b=Math.max(0,t-f),g=o*t,y=(g-n.offsetX)*n.zoomX,x=Math.max(36,p.width*.14);if(y<x||y>p.width-x){const A=g-f*.5,M=Math.max(0,Math.min(b,A));Math.abs(M-n.offsetX)>.5&&r({offsetX:M})}},[a,e,o,r,t,n.offsetX,n.zoomX]),P.useEffect(()=>{d.current=l},[l]),P.useEffect(()=>{if(!__forgeVisible)return;let alive=!0;const kick=()=>{if(!alive||c.current)return;c.current=requestAnimationFrame(()=>{c.current=null;if(alive)d.current()})};kick();if(a){let loopId=0;const f=()=>{if(!alive)return;d.current();loopId=requestAnimationFrame(f)};loopId=requestAnimationFrame(f);return()=>{alive=!1;if(c.current){cancelAnimationFrame(c.current);c.current=null}if(loopId)cancelAnimationFrame(loopId)}}const host=e.current?.parentElement||e.current;const evs=["pointermove","pointerdown","pointerup","pointerleave","mousemove","mousedown","mouseup","mouseleave"];if(host)for(const ev of evs)host.addEventListener(ev,kick,{passive:!0});return()=>{alive=!1;if(c.current){cancelAnimationFrame(c.current);c.current=null}if(host)for(const ev of evs)host.removeEventListener(ev,kick)}},[__forgeVisible,a,l,e]),P.useEffect(()=>{if(__forgeVisible)s()},[s,i,__forgeVisible])}
 function __forgeResizeViewportProjection(view,previous,size,spectralWidth,spectralHeight){
  if(!size||size.width<=0||size.height<=0)return view;let next={...view};
  if(Number.isFinite(view.spanX)||view.autoFitX){const span=view.autoFitX?1:Math.max(.005,Math.min(1,view.spanX||1)),start=Math.max(0,Math.min(1-span,view.startX||0));next={...next,zoomX:size.width/(spectralWidth*span),offsetX:start*spectralWidth,spanX:span,startX:start,autoFitX:span>=.999999}}
@@ -70880,7 +70880,7 @@ function oGe(e,t){return`Loop corrected: start remains at ${e.primary.startSec.t
 function iGe(e){return`Alternative applied: start remains at ${e.startSec.toFixed(2)}s · Ende ${a$(e).toFixed(2)}s. Working meter remains unchanged.`}
 function sGe(e){return{success:`The raw loop was set to ${e}.`,failure:`Rohsendung an ${e} failed.`}}
 function a$(e){return e.startSec+e.durationSec}
-function lGe({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,onMetaPatch:r,meter:a,persistenceKey:o,onUseDonorFromLibrary:__useDonor}){const i=E6e(o),__activation=P.useRef(0),__fileLoadSerial=P.useRef(0),__fileLoadPending=P.useRef(false),[s,l]=P.useState(()=>i?.source??null),[c,d]=P.useState(()=>i?.selection??null),[p,f]=P.useState(()=>i?.sourceAdapterId??e[0]?.id??"local-file"),[b,g]=P.useState(()=>i?.readMode??"hybrid"),[y,x]=P.useState(()=>i?.repairResult??null),[A,M]=P.useState(null),[v,w]=P.useState(!1),[R,k]=P.useState(()=>i?.status??"No source loaded yet."),[I,E]=P.useState(!1),F=P.useMemo(()=>e.find(J=>J.id===p)??e[0]??null,[p,e]);P.useEffect(()=>{const update=()=>E(Id.isPlaying());window.addEventListener('xensonar:forge:raw-preview-state',update);return()=>{window.removeEventListener('xensonar:forge:raw-preview-state',update);Id.stop();};},[]),P.useEffect(()=>{F6e(o,{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:R})},[o,b,y,c,s,p,R]);const L=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,detailViewport:VE(J.startSec,J.durationSec,s.durationSec,.15)})},[s]),B=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,fineLoopRange:VE(J.startSec,J.durationSec,s.durationSec,.05)})},[s]),O=P.useCallback(async(J,{fromEditor=false}={})=>{__ForgeDonorRoutingF317.cancel();const sourceAdapter=fromEditor?rVe:F;if(!sourceAdapter?.loadFromFile)return k(sourceAdapter?.unavailableReason??"This source cannot load files in this build."),!1;const epoch=++__fileLoadSerial.current;__fileLoadPending.current=true;w(!0),k(`Loading ${J.name} …`);try{const Z=await sourceAdapter.loadFromFile(J);if(epoch!==__fileLoadSerial.current)return!1;if(fromEditor)f("local-file");const te=__ForgeF33.resolveMaterialIntakeSelection(o,Z)??tGe(Z);Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();return l(Z),d(te),x(null),M(null),E(!1),r?.({name:eGe(Z.label)}),k(`${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`),!0}catch(Z){if(epoch!==__fileLoadSerial.current)return!1;const msg=Z instanceof Error&&Z.message?` (${Z.message})`:"";return console.error("[xensonar][material-intake][load]",Z),k(`Source could not be loaded${msg}.`),!1}finally{if(epoch===__fileLoadSerial.current){__fileLoadPending.current=false;w(!1)}}},[F,r]),T=P.useCallback(()=>{if(!s||!c)return!1;const J=$B(c.fineLoopRange.startSec,c.fineLoopRange.durationSec,s.durationSec,2.4);return d(Z=>Z&&{...Z,detailViewport:J}),k("The lower fine selection now determines the upper view range without changing the fine selection itself."),!0},[c,s]),_=P.useCallback(()=>{M(null),x(null)},[]),G=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k("Loop repair respects your chosen start point, measures tempo in context, and then primarily adjusts the end.");try{/* METER-ANALYSIS-01: micro correction on the counted segment grid; the old tempo repair stays as fallback */const J=__xenMeterRepair(s.sourceAsset,c.fineLoopRange,a)??Y6e(s.sourceAsset,c.fineLoopRange.startSec,c.fineLoopRange.durationSec,{detailViewport:c.detailViewport,meter:a});return M(Z=>Z??nGe(c,y)),x(J),d(Z=>Z&&{...Z,...rGe(J,s.durationSec)}),Id.stop(),E(!1),k(J.meterAnalysis?__xenMeterRepairMessage(J):oGe(J,a)),!0}catch(J){return console.error("[xensonar][material-intake][repair]",J),k("Loop repair failed."),!1}finally{w(!1)}},[a,y,c,s]),__selectSongPart=P.useCallback(part=>{if(!s||!part)return!1;__pushMaskUndo();const total=s.durationSec,ls=part.loopStartSec,ld=Math.max(.05,part.loopEndSec-part.loopStartSec);d(Z=>Z&&{...Z,detailViewport:VE(part.startSec,Math.max(.15,part.endSec-part.startSec),total,.15),fineLoopRange:VE(ls,ld,total,.05)});Id.stop();E(!1);k(`Part ${part.label}: ${ls.toFixed(2)} s → ${(ls+ld).toFixed(2)} s · ${part.bars} bars of ${part.segmentsPerBar}.`);return!0},[s]),__applyMeterRange=P.useCallback((J,message)=>{if(!s||!c||!J)return!1;__pushMaskUndo();d(Z=>Z&&{...Z,...aGe(J,s.durationSec)});Id.stop();E(!1);k(message||"Loop mask set by the Taktometer.");return!0},[c,s,y]),j=P.useCallback(()=>A?(Id.stop(),E(!1),d(r$(A.selection)),x(A.repairResult),M(null),k("Loop correction reverted. Start and end are restored to their pre-correction positions."),!0):!1,[A]),N=P.useCallback(J=>s?(d(Z=>Z&&{...Z,...aGe(J,s.durationSec)}),k(iGe(J)),!0):!1,[s]),W=P.useCallback(async(J,Z=0)=>{if(!s)return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playLoop(__pa,J,Z),E(Id.isPlaying()),k(Z>0?"Loop preview jumps to the clicked position of the lower mask.":"Loop preview reads the current lower mask."),!0}catch(te){return console.error("[xensonar][material-intake][preview-restart]",te),k("Loop preview could not be updated."),E(!1),!1}},[s]),__playOverviewFrom=P.useCallback(async J=>{if(!s||!Number.isFinite(J))return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playOnceFrom(__pa,J),E(Id.isPlaying()),k(`Playing from ${J.toFixed(2)} s.`),!0}catch(te){return console.error("[xensonar][material-intake][overview-play]",te),k("Playback could not be started."),E(!1),!1}},[s]),V=P.useCallback(async(J,Z)=>{if(!s||!c)return!1;const te=Z??c.fineLoopRange,X=Math.max(0,Math.min(Math.max(0,te.durationSec-.001),J-te.startSec));return W(te,X)},[W,c,s]),U=P.useCallback(J=>{const Z=Id.updateLoopRangeLive(J);return Z&&(E(!0),k("Loop preview follows the moved lower mask without restarting.")),Z},[]),H=P.useCallback(async(rangeOverride=null)=>!s||!c?!1:Id.isPlaying()?(Id.stop(),E(!1),k("Loop preview stopped."),!0):rangeOverride?W(rangeOverride,0):W(c.fineLoopRange,__xenPreviewCue.take(c.fineLoopRange)),[W,c,s]),q=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k(`${t.label} is receiving the selected loop …`);try{return await t.commitLoop({source:s,selection:c,readMode:b,repairResult:y}),k("Loop transferred to the Forge-3 workbench."),!0}catch(J){return console.error("[xensonar][material-intake][commit]",J),k("Transfer to workbench failed."),!1}finally{w(!1)}},[b,y,c,s,t]),K=P.useCallback(async(J,Z,te,intent=null)=>{if(!J||!s||!c)return!1;if(J.id==="raw-melodic-pink-lane-send"&&(!intent?.fromUser||intent.sourceId!==s.id||__fileLoadPending.current))return!1;w(!0),k(`${J.label} …`);try{return await J.commitLoop({source:s,selection:c,readMode:b,repairResult:y,exportTitle:te?.trim()||null}),k(Z?.success??`${J.label} abgeschlossen.`),!0}catch(X){return console.error("[xensonar][material-intake][raw-send]",X),k(Z?.failure??`${J.label} failed.`),!1}finally{w(!1)}},[b,y,c,s]),Y=P.useCallback(async J=>n?K(n,sGe("Xensonar"),J):!1,[n,K]);
+function lGe({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,onMetaPatch:r,meter:a,persistenceKey:o,onUseDonorFromLibrary:__useDonor}){const i=E6e(o),__activation=P.useRef(0),__fileLoadSerial=P.useRef(0),__fileLoadPending=P.useRef(false),[s,l]=P.useState(()=>i?.source??null),[c,d]=P.useState(()=>i?.selection??null),[p,f]=P.useState(()=>i?.sourceAdapterId??e[0]?.id??"local-file"),[b,g]=P.useState(()=>i?.readMode??"hybrid"),[y,x]=P.useState(()=>i?.repairResult??null),[A,M]=P.useState(null),[v,w]=P.useState(!1),[R,k]=P.useState(()=>i?.status??"No source loaded yet."),__statusRef=P.useRef(R),[I,E]=P.useState(!1),F=P.useMemo(()=>e.find(J=>J.id===p)??e[0]??null,[p,e]);__statusRef.current=R;P.useEffect(()=>{const update=()=>E(Id.isPlaying());window.addEventListener('xensonar:forge:raw-preview-state',update);return()=>{window.removeEventListener('xensonar:forge:raw-preview-state',update);Id.stop();};},[]),P.useEffect(()=>{F6e(o,{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:__statusRef.current})},[o,b,y,c,s,p]);const L=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,detailViewport:VE(J.startSec,J.durationSec,s.durationSec,.15)})},[s]),B=P.useCallback(J=>{d(Z=>!Z||!s?Z:{...Z,fineLoopRange:VE(J.startSec,J.durationSec,s.durationSec,.05)})},[s]),O=P.useCallback(async(J,{fromEditor=false}={})=>{__ForgeDonorRoutingF317.cancel();const sourceAdapter=fromEditor?rVe:F;if(!sourceAdapter?.loadFromFile)return k(sourceAdapter?.unavailableReason??"This source cannot load files in this build."),!1;const epoch=++__fileLoadSerial.current;__fileLoadPending.current=true;w(!0),k(`Loading ${J.name} …`);try{const Z=await sourceAdapter.loadFromFile(J);if(epoch!==__fileLoadSerial.current)return!1;if(fromEditor)f("local-file");const te=__ForgeF33.resolveMaterialIntakeSelection(o,Z)??tGe(Z);Id.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();return l(Z),d(te),x(null),M(null),E(!1),r?.({name:eGe(Z.label)}),k(`${Z.label} loaded. The middle shows the full WAV; the lower view shows the precise loop.`),!0}catch(Z){if(epoch!==__fileLoadSerial.current)return!1;const msg=Z instanceof Error&&Z.message?` (${Z.message})`:"";return console.error("[xensonar][material-intake][load]",Z),k(`Source could not be loaded${msg}.`),!1}finally{if(epoch===__fileLoadSerial.current){__fileLoadPending.current=false;w(!1)}}},[F,r]),T=P.useCallback(()=>{if(!s||!c)return!1;const J=$B(c.fineLoopRange.startSec,c.fineLoopRange.durationSec,s.durationSec,2.4);return d(Z=>Z&&{...Z,detailViewport:J}),k("The lower fine selection now determines the upper view range without changing the fine selection itself."),!0},[c,s]),_=P.useCallback(()=>{M(null),x(null)},[]),G=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k("Loop repair respects your chosen start point, measures tempo in context, and then primarily adjusts the end.");try{/* METER-ANALYSIS-01: micro correction on the counted segment grid; the old tempo repair stays as fallback */const J=__xenMeterRepair(s.sourceAsset,c.fineLoopRange,a)??Y6e(s.sourceAsset,c.fineLoopRange.startSec,c.fineLoopRange.durationSec,{detailViewport:c.detailViewport,meter:a});return M(Z=>Z??nGe(c,y)),x(J),d(Z=>Z&&{...Z,...rGe(J,s.durationSec)}),Id.stop(),E(!1),k(J.meterAnalysis?__xenMeterRepairMessage(J):oGe(J,a)),!0}catch(J){return console.error("[xensonar][material-intake][repair]",J),k("Loop repair failed."),!1}finally{w(!1)}},[a,y,c,s]),__selectSongPart=P.useCallback(part=>{if(!s||!part)return!1;__pushMaskUndo();const total=s.durationSec,ls=part.loopStartSec,ld=Math.max(.05,part.loopEndSec-part.loopStartSec);d(Z=>Z&&{...Z,detailViewport:VE(part.startSec,Math.max(.15,part.endSec-part.startSec),total,.15),fineLoopRange:VE(ls,ld,total,.05)});Id.stop();E(!1);k(`Part ${part.label}: ${ls.toFixed(2)} s → ${(ls+ld).toFixed(2)} s · ${part.bars} bars of ${part.segmentsPerBar}.`);return!0},[s]),__applyMeterRange=P.useCallback((J,message)=>{if(!s||!c||!J)return!1;__pushMaskUndo();d(Z=>Z&&{...Z,...aGe(J,s.durationSec)});Id.stop();E(!1);k(message||"Loop mask set by the Taktometer.");return!0},[c,s,y]),j=P.useCallback(()=>A?(Id.stop(),E(!1),d(r$(A.selection)),x(A.repairResult),M(null),k("Loop correction reverted. Start and end are restored to their pre-correction positions."),!0):!1,[A]),N=P.useCallback(J=>s?(d(Z=>Z&&{...Z,...aGe(J,s.durationSec)}),k(iGe(J)),!0):!1,[s]),W=P.useCallback(async(J,Z=0)=>{if(!s)return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playLoop(__pa,J,Z),E(Id.isPlaying()),k(Z>0?"Loop preview jumps to the clicked position of the lower mask.":"Loop preview reads the current lower mask."),!0}catch(te){return console.error("[xensonar][material-intake][preview-restart]",te),k("Loop preview could not be updated."),E(!1),!1}},[s]),__playOverviewFrom=P.useCallback(async J=>{if(!s||!Number.isFinite(J))return!1;try{const __pa=globalThis.__XenSpectralPaint?.previewAsset?.(s.sourceAsset)||s.sourceAsset;return await Id.playOnceFrom(__pa,J),E(Id.isPlaying()),k(`Playing from ${J.toFixed(2)} s.`),!0}catch(te){return console.error("[xensonar][material-intake][overview-play]",te),k("Playback could not be started."),E(!1),!1}},[s]),V=P.useCallback(async(J,Z)=>{if(!s||!c)return!1;const te=Z??c.fineLoopRange,X=Math.max(0,Math.min(Math.max(0,te.durationSec-.001),J-te.startSec));return W(te,X)},[W,c,s]),U=P.useCallback(J=>{const Z=Id.updateLoopRangeLive(J);return Z&&(E(!0),k("Loop preview follows the moved lower mask without restarting.")),Z},[]),H=P.useCallback(async(rangeOverride=null)=>!s||!c?!1:Id.isPlaying()?(Id.stop(),E(!1),k("Loop preview stopped."),!0):rangeOverride?W(rangeOverride,0):W(c.fineLoopRange,__xenPreviewCue.take(c.fineLoopRange)),[W,c,s]),q=P.useCallback(async()=>{if(!s||!c)return!1;w(!0),k(`${t.label} is receiving the selected loop …`);try{return await t.commitLoop({source:s,selection:c,readMode:b,repairResult:y}),k("Loop transferred to the Forge-3 workbench."),!0}catch(J){return console.error("[xensonar][material-intake][commit]",J),k("Transfer to workbench failed."),!1}finally{w(!1)}},[b,y,c,s,t]),K=P.useCallback(async(J,Z,te,intent=null)=>{if(!J||!s||!c)return!1;if(J.id==="raw-melodic-pink-lane-send"&&(!intent?.fromUser||intent.sourceId!==s.id||__fileLoadPending.current))return!1;w(!0),k(`${J.label} …`);try{return await J.commitLoop({source:s,selection:c,readMode:b,repairResult:y,exportTitle:te?.trim()||null}),k(Z?.success??`${J.label} abgeschlossen.`),!0}catch(X){return console.error("[xensonar][material-intake][raw-send]",X),k(Z?.failure??`${J.label} failed.`),!1}finally{w(!1)}},[b,y,c,s]),Y=P.useCallback(async J=>n?K(n,sGe("Xensonar"),J):!1,[n,K]);
 const __commitWaveDocument=P.useCallback(result=>{
  if(!result?.source?.sourceAsset||!result?.selection)return false;
  const request=__XenForgeRawGain.get(s);
@@ -87379,7 +87379,7 @@ class Editor{
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
-root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},version:'W15-mixpaste-perchannel-percent'});
+root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},version:'W15-mixpaste-perchannel-percent'});
 })(globalThis);
 globalThis.__XenWaveUIW01;
 
@@ -95556,6 +95556,9 @@ if (typeof args.storage.listKeysPrefix !== 'function' || (typeof args.storage.pu
 return;
 try {
 const live = new Set(keepIds);
+const assetKeys = await args.storage.listKeysPrefix(ASSET_PREFIX);
+const candidates = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+if (!candidates.length) return;
 if (typeof args.storage.listPrefix === 'function') {
 const workspaces = await args.storage.listPrefix('workspace:');
 for (const row of workspaces) {
@@ -95564,8 +95567,7 @@ if (v?.mainSource?.assetId) live.add(v.mainSource.assetId);
 if (v?.donorSource?.assetId) live.add(v.donorSource.assetId);
 }
 }
-const assetKeys = await args.storage.listKeysPrefix(ASSET_PREFIX);
-const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+const orphans = candidates.filter(id => !live.has(id));
 if (!orphans.length) return;
 if (typeof args.storage.putMany === 'function') await args.storage.putMany([], orphans);
 else for (const id of orphans) await args.storage.delete(id);
@@ -95613,7 +95615,8 @@ continuityOverlayVisible: !!v2.continuityOverlayVisible,
 bindingOverlayVisible: !!v2.bindingOverlayVisible,
 } : null,
 };
-const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await args.storage.put({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await args.storage.put({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
+const putRow = (row) => (args.storage.putLarge ?? args.storage.put)(row);
+const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await putRow({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await putRow({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
 writeChain=writeChain.catch(()=>{}).then(write);
 return writeChain.catch(error=>{lastError=error instanceof Error?error.message:String(error);return false;});
 }
@@ -95629,6 +95632,23 @@ if (hardTimer)
 clearTimeout(hardTimer);
 idleTimer = hardTimer = null;
 };
+const isPreviewPlaying = () => !!(globalThis.__XenWaveUIW01?.anyPlaying?.() || globalThis.__XenRawPreviewPlaying?.());
+let deferWasPlaying = false;
+const runScheduledSave = () => {
+if (isPreviewPlaying()) {
+deferWasPlaying = true;
+clearTimers();
+idleTimer = setTimeout(runScheduledSave, 1200);
+return;
+}
+if (deferWasPlaying) {
+deferWasPlaying = false;
+clearTimers();
+idleTimer = setTimeout(runScheduledSave, 1200);
+return;
+}
+void saveNow();
+};
 const scheduleSave = () => {
 if (restorePromise || restoring || disposed || !restoreComplete || protectingSavedState)
 return;
@@ -95637,12 +95657,12 @@ clearTimeout(idleTimer);
 idleTimer = setTimeout(() => { idleTimer = null; if (hardTimer) {
 clearTimeout(hardTimer);
 hardTimer = null;
-} void saveNow(); }, debounceMs);
+} runScheduledSave(); }, debounceMs);
 if (!hardTimer)
 hardTimer = setTimeout(() => { hardTimer = null; if (idleTimer) {
 clearTimeout(idleTimer);
 idleTimer = null;
-} void saveNow(); }, maxLatencyMs);
+} runScheduledSave(); }, maxLatencyMs);
 };
 const loadAsset = createExperimentAudioReader(args.storage);
 const restore = () => {
@@ -95788,7 +95808,7 @@ if (changed) scheduleSave();
 });
 };
 unsubStore = subscribeChanges(args.store, () => args.store.getState(), ['isPlaying','playheadPosition','showPlayheadMarker','basisHearingTransportBridge','audioBufferDirty']);
-unsubRuntime = subscribeChanges(args.runtime, () => args.runtime.getSnapshot(), ['renderProgress','preparedFigureKey','preparedFigureRenderVersion','preparedFigureCacheHit']);const unsubWorkbench=__F341Workbench.subscribe(scheduleSave);cleanupDom.push(unsubWorkbench);
+unsubRuntime = subscribeChanges(args.runtime, () => args.runtime.getSnapshot(), ['renderProgress','preparedFigureKey','preparedFigureRenderVersion','preparedFigureCacheHit','generation','phase','error','auditionKind','candidateSource']);const unsubWorkbench=__F341Workbench.subscribe(scheduleSave);cleanupDom.push(unsubWorkbench);
 const unsubCombination=__F351Combination.subscribe(scheduleSave);cleanupDom.push(unsubCombination);
 if(typeof __F3564Master!=='undefined')cleanupDom.push(__F3564Master.subscribe(scheduleSave));
 })();
@@ -96071,10 +96091,12 @@ async function pruneUnreferencedAssets(extraKeep = []) {
       if (sa?.__materialIntakeAssetRef) live.add(sa.__materialIntakeAssetRef);
       else if (sa) live.add(ASSET_PREFIX + assetFingerprint(sa));
     }
-    const [workspaces, presets, assetKeys] = await Promise.all([
+    const assetKeys = await recordStore.listKeysPrefix(ASSET_PREFIX);
+    const candidates = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+    if (!candidates.length) return;
+    const [workspaces, presets] = await Promise.all([
       recordStore.listPrefix(WORKSPACE_PREFIX),
       recordStore.listPrefix('donor-library:preset:'),
-      recordStore.listKeysPrefix(ASSET_PREFIX),
     ]);
     for (const row of workspaces) {
       const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
@@ -96085,7 +96107,7 @@ async function pruneUnreferencedAssets(extraKeep = []) {
       const ref = row?.value?.source?.sourceAsset?.__materialIntakeAssetRef;
       if (typeof ref === 'string') live.add(ref);
     }
-    const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+    const orphans = candidates.filter(id => !live.has(id));
     if (orphans.length) await recordStore.putMany([], orphans);
   } catch (_) { /* best-effort orphan cleanup must never disrupt saves */ }
 }
@@ -96120,10 +96142,22 @@ const prior = pending.get(key);
 if (prior?.timer)
 clearTimeout(prior.timer);
 const entry = { state: snap, timer: null };
-entry.timer = setTimeout(() => {
+let wasPlaying = false;
+const fireWrite = () => {
+if (globalThis.__XenWaveUIW01?.anyPlaying?.() || globalThis.__XenRawPreviewPlaying?.()) {
+wasPlaying = true;
+entry.timer = setTimeout(fireWrite, 1000);
+return;
+}
+if (wasPlaying) {
+wasPlaying = false;
+entry.timer = setTimeout(fireWrite, 1000);
+return;
+}
 pending.delete(key);
 void writeNow(key, entry.state);
-}, 550);
+};
+entry.timer = setTimeout(fireWrite, 550);
 pending.set(key, entry);
 attachBrowserFlushHooks();
 }
@@ -98547,7 +98581,7 @@ function __xenRawLoopBuffer(ctx,t){
   this.sourceNode=node;this.playbackStartedAtCtxSec=T;this._resetClockAnchor(T);this.playbackLoopStartSec=ls;this.playbackLoopDurationSec=ld;this.playbackInitialAbsoluteSec=pos;return true;
  };
 })();
-const Id=new I6e,ZK=new Map;/* Presets and database stamps are accessible from the same visible library. */
+const Id=new I6e,ZK=new Map;globalThis.__XenRawPreviewPlaying=()=>Id.isPlaying();/* Presets and database stamps are accessible from the same visible library. */
 
 /* xen-lazy:lab */
 

@@ -422,7 +422,7 @@ async function __f35612DetachedCopy(row){
   const arrays=new Map();let bytes=0;
   const scan=(v,d)=>{if(!v||typeof v!=='object'||d>8)return;if(ArrayBuffer.isView(v)){if(!(v instanceof DataView)&&!arrays.has(v)){arrays.set(v,null);bytes+=v.byteLength}return}
     if(v instanceof ArrayBuffer||(typeof Blob!=='undefined'&&v instanceof Blob))return;if(Array.isArray(v)){for(const x of v)scan(x,d+1);return}for(const k of Object.keys(v))scan(v[k],d+1)};
-  scan(row,0);if(bytes<8*1024*1024)return null;
+  scan(row,0);if(bytes<512*1024)return null;
   const STEP=1<<21;// 2 Mi elements per slice (8 MB Float32): a few ms each
   for(const src of arrays.keys()){const copy=new src.constructor(src.length);for(let a=0;a<src.length;a+=STEP){copy.set(src.subarray(a,Math.min(src.length,a+STEP)),a);if(src.length>STEP)await __f35612Yield()}arrays.set(src,copy)}
   const seen=new Map();

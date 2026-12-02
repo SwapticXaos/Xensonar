@@ -1119,7 +1119,7 @@ function __xenRawLoopBuffer(ctx,t){
   this.sourceNode=node;this.playbackStartedAtCtxSec=T;this._resetClockAnchor(T);this.playbackLoopStartSec=ls;this.playbackLoopDurationSec=ld;this.playbackInitialAbsoluteSec=pos;return true;
  };
 })();
-const Id=new I6e,ZK=new Map;/* Presets and database stamps are accessible from the same visible library. */
+const Id=new I6e,ZK=new Map;globalThis.__XenRawPreviewPlaying=()=>Id.isPlaying();/* Presets and database stamps are accessible from the same visible library. */
 
 /* xen-lazy:lab */
 

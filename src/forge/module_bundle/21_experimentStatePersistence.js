@@ -153,6 +153,9 @@ if (typeof args.storage.listKeysPrefix !== 'function' || (typeof args.storage.pu
 return;
 try {
 const live = new Set(keepIds);
+const assetKeys = await args.storage.listKeysPrefix(ASSET_PREFIX);
+const candidates = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+if (!candidates.length) return;
 if (typeof args.storage.listPrefix === 'function') {
 const workspaces = await args.storage.listPrefix('workspace:');
 for (const row of workspaces) {
@@ -161,8 +164,7 @@ if (v?.mainSource?.assetId) live.add(v.mainSource.assetId);
 if (v?.donorSource?.assetId) live.add(v.donorSource.assetId);
 }
 }
-const assetKeys = await args.storage.listKeysPrefix(ASSET_PREFIX);
-const orphans = assetKeys.filter(id => typeof id === 'string' && !live.has(id));
+const orphans = candidates.filter(id => !live.has(id));
 if (!orphans.length) return;
 if (typeof args.storage.putMany === 'function') await args.storage.putMany([], orphans);
 else for (const id of orphans) await args.storage.delete(id);
@@ -210,7 +212,8 @@ continuityOverlayVisible: !!v2.continuityOverlayVisible,
 bindingOverlayVisible: !!v2.bindingOverlayVisible,
 } : null,
 };
-const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await args.storage.put({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await args.storage.put({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
+const putRow = (row) => (args.storage.putLarge ?? args.storage.put)(row);
+const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await putRow({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await putRow({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
 writeChain=writeChain.catch(()=>{}).then(write);
 return writeChain.catch(error=>{lastError=error instanceof Error?error.message:String(error);return false;});
 }
@@ -226,6 +229,23 @@ if (hardTimer)
 clearTimeout(hardTimer);
 idleTimer = hardTimer = null;
 };
+const isPreviewPlaying = () => !!(globalThis.__XenWaveUIW01?.anyPlaying?.() || globalThis.__XenRawPreviewPlaying?.());
+let deferWasPlaying = false;
+const runScheduledSave = () => {
+if (isPreviewPlaying()) {
+deferWasPlaying = true;
+clearTimers();
+idleTimer = setTimeout(runScheduledSave, 1200);
+return;
+}
+if (deferWasPlaying) {
+deferWasPlaying = false;
+clearTimers();
+idleTimer = setTimeout(runScheduledSave, 1200);
+return;
+}
+void saveNow();
+};
 const scheduleSave = () => {
 if (restorePromise || restoring || disposed || !restoreComplete || protectingSavedState)
 return;
@@ -234,12 +254,12 @@ clearTimeout(idleTimer);
 idleTimer = setTimeout(() => { idleTimer = null; if (hardTimer) {
 clearTimeout(hardTimer);
 hardTimer = null;
-} void saveNow(); }, debounceMs);
+} runScheduledSave(); }, debounceMs);
 if (!hardTimer)
 hardTimer = setTimeout(() => { hardTimer = null; if (idleTimer) {
 clearTimeout(idleTimer);
 idleTimer = null;
-} void saveNow(); }, maxLatencyMs);
+} runScheduledSave(); }, maxLatencyMs);
 };
 const loadAsset = createExperimentAudioReader(args.storage);
 const restore = () => {
@@ -385,7 +405,7 @@ if (changed) scheduleSave();
 });
 };
 unsubStore = subscribeChanges(args.store, () => args.store.getState(), ['isPlaying','playheadPosition','showPlayheadMarker','basisHearingTransportBridge','audioBufferDirty']);
-unsubRuntime = subscribeChanges(args.runtime, () => args.runtime.getSnapshot(), ['renderProgress','preparedFigureKey','preparedFigureRenderVersion','preparedFigureCacheHit']);const unsubWorkbench=__F341Workbench.subscribe(scheduleSave);cleanupDom.push(unsubWorkbench);
+unsubRuntime = subscribeChanges(args.runtime, () => args.runtime.getSnapshot(), ['renderProgress','preparedFigureKey','preparedFigureRenderVersion','preparedFigureCacheHit','generation','phase','error','auditionKind','candidateSource']);const unsubWorkbench=__F341Workbench.subscribe(scheduleSave);cleanupDom.push(unsubWorkbench);
 const unsubCombination=__F351Combination.subscribe(scheduleSave);cleanupDom.push(unsubCombination);
 if(typeof __F3564Master!=='undefined')cleanupDom.push(__F3564Master.subscribe(scheduleSave));
 })();
