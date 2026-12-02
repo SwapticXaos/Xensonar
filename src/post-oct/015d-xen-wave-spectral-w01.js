@@ -7,7 +7,7 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=10,MAX_ENTRIES=6,STALE_MS=1500;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=10,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=1500;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -72,10 +72,93 @@ function spectrum(samples,centre){
  fft();
  for(let k=0;k<=N/2;k++)power[k]=(re[k]*re[k]+im[k]*im[k])*NORM;
 }
-/* ---------- per-view entries ---------- */
+/* ---------- per-view entries (WeakMap per asset + bounded LRU Map per audio stateKey for instant Undo/Redo) ---------- */
 const cache=new WeakMap();
+const stateCache=new Map();
+const assetStateKeys=new WeakMap();
 const queue=new Set();let pumping=false;
 const now=()=>root.performance?.now?.()??Date.now();
+const stateKeyOf=asset=>(typeof asset?.__specStateKey==='string'&&asset.__specStateKey)||assetStateKeys.get(asset)||null;
+const chansOfAsset=a=>a?.channelCount>1&&a.leftSamples&&a.rightSamples?[a.leftSamples,a.rightSamples]:[a?.monoSamples||a?.leftSamples].filter(Boolean);
+function touchStateMap(sk,map){
+ if(stateCache.has(sk)){stateCache.delete(sk);stateCache.set(sk,map);return map}
+ while(stateCache.size>=MAX_STATES){
+  const oldKey=stateCache.keys().next().value;
+  const oldMap=stateCache.get(oldKey);
+  if(oldMap)for(const oldEntry of oldMap.values())queue.delete(oldEntry);
+  stateCache.delete(oldKey);
+ }
+ stateCache.set(sk,map);return map;
+}
+function mapFor(asset,create=false){
+ if(!asset)return null;
+ const sk=stateKeyOf(asset);
+ if(sk){
+  const m=stateCache.get(sk);
+  if(m)return touchStateMap(sk,m);
+  if(!create)return cache.get(asset)||null;
+  return touchStateMap(sk,cache.get(asset)||new Map());
+ }
+ let m=cache.get(asset);
+ if(!m&&create){m=new Map();cache.set(asset,m)}
+ return m||null;
+}
+/** Associate an asset (e.g. initial imported audio before first edit) with a stable audioStateId so Undo back to it hits cache in 0 ms */
+function linkState(asset,stateKey){
+ if(!asset||typeof stateKey!=='string'||!stateKey)return;
+ assetStateKeys.set(asset,stateKey);
+ const existing=cache.get(asset);
+ if(existing&&!stateCache.has(stateKey))touchStateMap(stateKey,existing);
+}
+/** Transfer already-computed spectrogram entries from an identical-PCM preview asset into a newly materialized committed asset (0 ms Apply Spectral) */
+function adoptState(fromAsset,toAsset){
+ if(!fromAsset||!toAsset||fromAsset===toAsset)return false;
+ const srcMap=mapFor(fromAsset,false);if(!srcMap||!srcMap.size)return false;
+ const dstMap=mapFor(toAsset,true);if(!dstMap)return false;
+ const nextChans=chansOfAsset(toAsset),sr=toAsset.sampleRate||48000;
+ let copied=0;
+ for(const [key,pe] of srcMap){
+  if(dstMap.has(key))continue;
+  if(nextChans.length&&pe.chans.length!==nextChans.length)continue;
+  if(pe.sr!==sr)continue;
+  const clone={...pe,asset:toAsset,chans:nextChans.length?nextChans:pe.chans,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now()};
+  /* Reuse the finished rendered bitmap canvas directly when complete so frame 0 drawImage is 0 ms */
+  if(pe.complete&&pe.img&&typeof document!=='undefined'){
+   const cv=document.createElement('canvas');cv.width=pe.img.width;cv.height=pe.img.height;
+   cv.getContext('2d')?.drawImage(pe.img,0,0);clone.img=cv;
+  }else{clone.img=null;clone.renderKey=''}
+  dstMap.set(key,clone);copied++;
+ }
+ return copied>0;
+}
+/** Seed a newly edited asset from the previous audio state's spectrogram: untouched columns stay razor-sharp & exact, only columns overlapping [dirtyStart, dirtyEnd) recompute */
+function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
+ if(!prevAsset||!nextAsset||prevAsset===nextAsset)return 0;
+ const srcMap=mapFor(prevAsset,false);if(!srcMap||!srcMap.size)return 0;
+ const dstMap=mapFor(nextAsset,true);if(!dstMap)return 0;
+ const nextChans=chansOfAsset(nextAsset),sr=nextAsset.sampleRate||48000;
+ if(!nextChans.length)return 0;
+ const d0=Math.min(dirtyStartFrame,dirtyEndFrame)-N/2,d1=Math.max(dirtyStartFrame,dirtyEndFrame)+N/2;
+ let seeded=0;
+ for(const [key,pe] of srcMap){
+  if(dstMap.has(key))continue;
+  if(pe.chans.length!==nextChans.length||pe.sr!==sr)continue;
+  const width=pe.width,levels=pe.levels.slice(),exact=pe.exact.slice();
+  let done=0;
+  for(let x=0;x<width;x++){
+   const centre=Math.round(pe.start+(x+.5)/width*pe.span);
+   if(centre>d0&&centre<d1)exact[x]=0;
+   else if(exact[x])done++;
+  }
+  const dirtyCols=width-done,complete=dirtyCols===0;
+  const stride=complete?1:dirtyCols<=120?1:dirtyCols<=400?4:8;
+  dstMap.set(key,{key,asset:nextAsset,chans:nextChans,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
+   map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,owners:new Set(),seen:now()});
+  seeded++;
+ }
+ return seeded;
+}
+function hasState(asset){const m=mapFor(asset,false);return !!(m&&m.size)}
 // row → bin mapping for one lane (top row = highest frequency)
 /* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
 function rowMap(laneH,sampleRate,vlo=0,vhi=1){
@@ -90,9 +173,9 @@ function rowMap(laneH,sampleRate,vlo=0,vhi=1){
  return {lo,hi,frac,mode,maxHz,ratio,vlo,vhi};
 }
 const viewOf=fv=>{const lo=clamp(+fv?.lo||0,0,1),hi=clamp(fv?.hi==null?1:+fv.hi,0,1);return hi-lo>=.01?{lo,hi}:{lo:0,hi:1}};
-const keyOf=(range,width,height,count,fv)=>[range.startSec,range.durationSec,width,height,count,fv.lo.toFixed(5),fv.hi.toFixed(5)].join(':');
+const keyOf=(range,width,height,count,fv)=>[Number(range.startSec||0).toFixed(6),Number(range.durationSec||0).toFixed(6),width,height,count,fv.lo.toFixed(5),fv.hi.toFixed(5)].join(':');
 function entryFor(asset,chans,range,width,height,fv){
- let map=cache.get(asset);if(!map){map=new Map();cache.set(asset,map)}
+ const map=mapFor(asset,true);
  const key=keyOf(range,width,height,chans.length,fv);
  let e=map.get(key);
  if(!e){
@@ -101,6 +184,8 @@ function entryFor(asset,chans,range,width,height,fv){
    map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,owners:new Set(),seen:now()};
   while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
   map.set(key,e);
+ }else{
+  e.asset=asset;e.chans=chans;
  }
  e.seen=now();
  return e;
@@ -208,7 +293,7 @@ function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onP
  grid(ctx,e,width);
  return true;
 }
-function progress(asset,range,width,height,channelCount,freqView=null){const e=cache.get(asset)?.get(keyOf(range,Math.round(width),Math.round(height),channelCount,viewOf(freqView)));return e?{done:e.done,total:e.width,complete:e.complete}:null}
+function progress(asset,range,width,height,channelCount,freqView=null){const e=mapFor(asset,false)?.get(keyOf(range,Math.round(width),Math.round(height),channelCount,viewOf(freqView)));return e?{done:e.done,total:e.width,complete:e.complete}:null}
 /** the level image of a view (computed in slices like draw) — the live morph image warps exactly these levels */
 function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
  if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
@@ -216,5 +301,5 @@ function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={
  if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

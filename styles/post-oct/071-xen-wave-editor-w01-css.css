@@ -1631,28 +1631,20 @@ canvas[data-xwe-paint-tool]{cursor:crosshair!important}/* painting: no mask-hand
 .xwe-freq-scroll{position:absolute;z-index:24;width:10px;display:none;border-radius:5px;background:rgba(2,6,23,.55);box-shadow:inset 0 0 0 1px rgba(103,232,249,.25);cursor:pointer;touch-action:none}
 .xwe-freq-thumb{position:absolute;left:1px;right:1px;min-height:8px;border-radius:4px;background:rgba(103,232,249,.75);box-shadow:0 0 6px rgba(34,211,238,.5);cursor:grab}
 .xwe-freq-thumb:active{cursor:grabbing;background:#67e8f9}
-/* KEY-GRID-01/02/03: Live Room Harmony Card */
-.xwe-harmony-card{margin:8px 0 6px;padding:8px;border:1px solid rgba(56,189,248,.28);border-radius:8px;background:linear-gradient(180deg,rgba(15,26,46,.92),rgba(11,18,34,.92));display:flex;flex-direction:column;gap:6px}
-.xwe-harmony-head{display:flex;flex-direction:column;gap:3px}
-.xwe-harmony-title{font:700 10px/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc}
-.xwe-harmony-status{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:5px;background:rgba(2,6,23,.65);border:1px solid rgba(103,232,249,.22);color:#cbd5e1;font:600 10.5px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;word-break:break-word}
+/* KEY-GRID-01/02/03: Live Room Harmony Grid inside the top Spectral Paint bar (directly under the Wave) */
+.xwe-paint-livegrid{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px 7px}
+.xwe-paint-livegrid[hidden]{display:none}
+.xwe-harmony-status{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border-radius:5px;background:rgba(2,6,23,.65);border:1px solid rgba(103,232,249,.26);color:#cbd5e1;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;white-space:nowrap}
 .xwe-harmony-status[data-ready="true"]{color:#a5f3fc;border-color:rgba(34,211,238,.45)}
 .xwe-harmony-status[data-ready="true"]::before{content:'●';color:#22d3ee;font-size:9px}
 .xwe-harmony-status[data-ready="false"]::before{content:'○';color:#64748b;font-size:9px}
-.xwe-harmony-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.xwe-harmony-preset{height:24px;min-height:24px!important;padding:0 6px!important;border:1px solid #2b3a57!important;border-radius:5px!important;background:#111d34!important;color:#cbd5e1!important;font:600 11px system-ui!important;cursor:pointer;text-align:center;transition:background .12s,border-color .12s,color .12s}
-.xwe-harmony-preset:hover{border-color:#38bdf8!important;color:#f0f9ff!important}
-.xwe-harmony-preset[aria-pressed="true"]{background:rgba(14,116,144,.42)!important;border-color:#22d3ee!important;color:#ecfeff!important;box-shadow:0 0 0 1px rgba(34,211,238,.25) inset}
-.xwe-grid-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.xwe-grid-field{display:flex;flex-direction:column;gap:2px;min-width:0}
-.xwe-grid-field-lbl{font:700 9px/1 system-ui;letter-spacing:.09em;text-transform:uppercase;color:#8ea3c4;padding-left:2px}
-.xwe-grid-strength{height:26px;min-height:26px!important;margin:0;padding:0 5px!important;border:1px solid #31415f;border-radius:5px;background:#0f1a2e;color:#d7e7ff;font:600 11px system-ui;cursor:pointer;min-width:0;width:100%}
-.xwe-grid-strength:focus-visible{outline:2px solid #67e8f9;outline-offset:-1px}
-.xwe-grid-actions{display:grid;grid-template-columns:auto 1fr;gap:5px;align-items:stretch}
-.xwe-grid-preview-btn{padding:0 9px!important;min-height:30px;border:1px solid #38bdf8!important;border-radius:6px!important;background:rgba(14,116,144,.28)!important;color:#bae6fd!important;font:600 11px system-ui!important;white-space:nowrap;cursor:pointer}
-.xwe-grid-preview-btn:hover{background:rgba(14,116,144,.48)!important;color:#ecfeff!important}
-.xwe-grid-preview-btn[aria-pressed="true"]{background:rgba(217,119,6,.38)!important;border-color:#fbbf24!important;color:#fef3c7!important}
-.xwe-grid-actions .xwe-chromatic-btn{width:100%;min-width:0;margin:0}
+.xwe-livegrid-field{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#9fb4d4}
+.xwe-paint-bar .xwe-grid-preview-btn{height:28px;padding:0 10px;border:1px solid #38bdf8;border-radius:5px;background:rgba(14,116,144,.28);color:#bae6fd;font:600 11.5px system-ui;white-space:nowrap;cursor:pointer}
+.xwe-paint-bar .xwe-grid-preview-btn:hover{background:rgba(14,116,144,.48);color:#ecfeff}
+.xwe-paint-bar .xwe-grid-preview-btn[aria-pressed="true"]{background:rgba(217,119,6,.38);border-color:#fbbf24;color:#fef3c7}
+.xwe-paint-bar .xwe-livegrid-apply{height:28px;padding:0 11px;font-weight:700}
+.xwe-livegrid-result{flex-basis:100%;padding:4px 8px;border-radius:5px;background:rgba(2,6,23,.62);border:1px solid rgba(56,189,248,.22);color:#bae6fd;font:500 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-line}
+.xwe-livegrid-result.xwe-hidden{display:none}
 /* Spectral Paint UX polish: A/B compare toggle, Rhythm active accent, Donor visual tiers */
 .xwe-paint-bar .xwe-paint-ab{border-color:#475569;color:#cbd5e1;font-weight:700;min-width:42px}
 .xwe-paint-bar .xwe-paint-ab[aria-pressed="true"]{background:rgba(217,119,6,.36);border-color:#fbbf24;color:#fef3c7;box-shadow:0 0 8px rgba(251,191,36,.25)}

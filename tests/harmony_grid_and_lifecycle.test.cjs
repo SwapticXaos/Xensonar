@@ -975,5 +975,297 @@ test('UX 14: Stable Spectral Paint layout (Angle/Hard/Tone/Donor selects disable
   assert.equal(sp.donorFollow.disabled, true, 'donorFollow disabled in Root Pulse');
 });
 
+test('UX 15: Live Room Grid is a Spectral Tool right after Partial with top-bar controls and no sidebar harmony card', () => {
+  const core = loadCore();
+  const makeEl = (tag) => {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      className: '', textContent: '', value: '', type: '', hidden: false, disabled: false,
+      style: {}, dataset: {}, attrs: {}, children: [], listeners: {},
+      classList: {
+        _set: new Set(),
+        add(...cs) { cs.forEach(c => this._set.add(c)); },
+        remove(...cs) { cs.forEach(c => this._set.delete(c)); },
+        toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); },
+        contains(c) { return this._set.has(c); },
+      },
+      get options() { return this.children.filter(ch => ch.tagName === 'OPTION'); },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      blur() {},
+      append(...nodes) { for (const n of nodes) if (n && typeof n === 'object') { n.parentElement = this; this.children.push(n); } },
+      replaceChildren(...nodes) { this.children = []; this.append(...nodes); },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = node => {
+          for (const ch of node.children || []) {
+            if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+            else if (sel === 'input' && ch.tagName === 'INPUT') out.push(ch);
+            else if (sel.startsWith('[') && sel.endsWith(']')) {
+              const attr = sel.slice(1, -1);
+              if (ch.attrs && attr in ch.attrs) out.push(ch);
+            }
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} }; },
+    };
+    return el;
+  };
+  const win = {
+    setTimeout, clearTimeout,
+    __XenSpectralPaintCore: core,
+    __XenWaveUIW01: { viewMode: () => 'spectral' },
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout,
+    performance: { now: () => Date.now() },
+    isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  // 1) livegrid sits directly after partial in the Spectral Tools row
+  const tools = win.__XenSpectralPaint.TOOLS;
+  const pIdx = tools.indexOf('partial');
+  const gIdx = tools.indexOf('livegrid');
+  assert.ok(pIdx >= 0 && gIdx === pIdx + 1, `Expected livegrid immediately after partial, got partial=${pIdx}, livegrid=${gIdx}`);
+
+  // 2) liveGridGroup mounted in top param bar, visible only for tool==='livegrid', and painting() stays false so mask stays interactive
+  const fakeEd = {
+    options: {}, overlay: {}, channel: 'all',
+    doc: { channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 },
+    setStatus() {}, draw() {},
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  sp.bar = sp.buildParams();
+  sp.requestDraw = () => {};
+
+  assert.ok(sp.liveGridGroup, 'liveGridGroup built inside top param bar');
+  assert.equal(fakeEd.gridApplyButton, sp.gridApplyBtn, 'editor wired to top-bar Apply button');
+  assert.equal(fakeEd.gridPreviewButton, sp.gridPreviewBtn, 'editor wired to top-bar Preview button');
+
+  sp.tool = 'brush';
+  sp.sync();
+  assert.equal(sp.liveGridGroup.hidden, true, 'liveGridGroup hidden when another tool is active');
+
+  sp.tool = 'livegrid';
+  sp.sync();
+  assert.equal(sp.liveGridGroup.hidden, false, 'liveGridGroup shown under Wave when Live Room Grid tool is active');
+  assert.equal(sp.painting(), false, 'Live Room Grid keeps purple selection mask interactive (painting()===false)');
+
+  // 3) Old lower-sidebar harmony card is removed from wave UI
+  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  assert.equal(uiSrc.includes('xwe-harmony-card'), false, 'Lower-sidebar harmony card removed from 015d-xen-wave-ui-w01.js');
+});
+
+test('UX 16: Instant Undo/Redo preserves audioStateId, spectrogram FFT cache (linkState/seedFrom/adoptState), and stroke render cache', () => {
+  // 1) Core audioStateId round-trip across commit -> undo -> redo
+  const coreWin = {};
+  const coreCtx = {
+    window: coreWin, globalThis: coreWin, self: coreWin,
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint16Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Date, Error, isFinite,
+  };
+  vm.createContext(coreCtx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015-xen-wave-editor-w01-modules.js', 'utf8'), coreCtx);
+  const WaveCore = coreWin.__XenWaveCoreW01;
+
+  const sr = 44100;
+  const pcm0 = new Float32Array(sr);
+  for (let i = 0; i < sr; i++) pcm0[i] = 0.25 * Math.sin(2 * Math.PI * 440 * i / sr);
+  const doc0 = WaveCore.create({ monoSamples: pcm0, sampleRate: sr, channelCount: 1, label: 'UndoTest' });
+  const id0 = doc0.audioStateId;
+  assert.ok(typeof id0 === 'string' && id0.length > 0, 'Initial doc has stable audioStateId');
+
+  const doc1 = WaveCore.edit(doc0, { type: 'gain', gain: 0.5, range: { start: 4000, end: 12000 } });
+  const id1 = doc1.audioStateId;
+  assert.notEqual(id1, id0, 'Edit allocates a new audioStateId');
+
+  const docUndo = WaveCore.undo(doc1);
+  assert.equal(docUndo.audioStateId, id0, 'Undo restores exact pre-edit audioStateId');
+  const matUndo = WaveCore.materialize(docUndo);
+  assert.equal(matUndo.source.__specStateKey, id0, 'Materialized undo asset carries restored __specStateKey');
+
+  const docRedo = WaveCore.redo(docUndo);
+  assert.equal(docRedo.audioStateId, id1, 'Redo restores exact post-edit audioStateId');
+  const matRedo = WaveCore.materialize(docRedo);
+  assert.equal(matRedo.source.__specStateKey, id1, 'Materialized redo asset carries restored __specStateKey');
+
+  // 2) Spectrogram state-keyed cache: linkState -> seedFrom (partial column reuse) -> adoptState -> Undo instant hit
+  const makeCanvas = () => ({
+    width: 0, height: 0,
+    getContext() {
+      return {
+        createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData() {},
+        drawImage() {},
+      };
+    },
+  });
+  const timers = [];
+  const specWin = { performance: { now: () => Date.now() }, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} };
+  const specCtx = {
+    window: specWin, globalThis: specWin, self: specWin,
+    document: { createElement: () => makeCanvas() },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint16Array, Uint8ClampedArray,
+    ArrayBuffer, Map, Set, WeakMap, Array, Object, Number, String, Date, Error, isFinite,
+  };
+  vm.createContext(specCtx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), specCtx);
+  const Spec = specWin.__XenWaveSpectral;
+
+  const asset0 = { monoSamples: pcm0, sampleRate: sr, channelCount: 1 };
+  Spec.linkState(asset0, id0);
+  const dummyDrawCtx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {}, drawImage() {} };
+  const rangeObj = { startSec: 0, durationSec: 1 };
+  assert.equal(Spec.draw(dummyDrawCtx, asset0, [pcm0], rangeObj, 64, 32, 1, { profile: 'turquoise' }), true);
+  let guard = 0;
+  while (timers.length && guard++ < 64) { const fn = timers.shift(); fn(); }
+  assert.equal(Spec.hasState(asset0), true, 'State id0 is cached');
+  const p0 = Spec.progress(asset0, rangeObj, 64, 32, 1);
+  assert.ok(p0 && p0.complete && p0.done === 64, `Expected 64/64 columns cached for id0, got ${JSON.stringify(p0)}`);
+
+  // Partial edit in middle [18000..26000]: seedFrom reuses untouched outer columns immediately
+  const asset1 = { monoSamples: doc1.channels[0], sampleRate: sr, channelCount: 1, __specStateKey: id1 };
+  const seeded = Spec.seedFrom(asset0, asset1, 18000, 26000);
+  assert.ok(seeded > 0, `seedFrom seeded untouched spectrogram columns from previous state (got ${seeded})`);
+  const pSeeded = Spec.progress(asset1, rangeObj, 64, 32, 1);
+  assert.ok(pSeeded && pSeeded.done > 32 && pSeeded.done < 64, `Expected >50% of columns instantly reused on narrow edit, got ${JSON.stringify(pSeeded)}`);
+
+  // Undo back to a brand-new materialized object carrying __specStateKey === id0: instant 100% cache hit
+  const assetUndo = { monoSamples: pcm0.slice(), sampleRate: sr, channelCount: 1, __specStateKey: id0 };
+  assert.equal(Spec.hasState(assetUndo), true, 'New materialized undo asset hits existing spectrogram state cache');
+  const pUndo = Spec.progress(assetUndo, rangeObj, 64, 32, 1);
+  assert.ok(pUndo && pUndo.complete && pUndo.done === 64, `Undo spectrogram already 100% cached (${JSON.stringify(pUndo)})`);
+
+  // adoptState transfers preview cache to freshly committed asset with zero FFT rebuild
+  const adoptedAsset = { monoSamples: pcm0.slice(), sampleRate: sr, channelCount: 1, __specStateKey: 'adopted:1' };
+  assert.ok(Spec.adoptState(asset0, adoptedAsset) > 0, 'adoptState clones cached spectrogram state');
+  const pAdopted = Spec.progress(adoptedAsset, rangeObj, 64, 32, 1);
+  assert.ok(pAdopted && pAdopted.complete && pAdopted.done === 64, `Adopted asset preserves 100% cached columns (${JSON.stringify(pAdopted)})`);
+
+  // 3) SpectralPaint renderCache restores previous stroke state on Undo/Redo without invoking renderNow()
+  const paintCore = loadCore();
+  const pWin = { setTimeout, clearTimeout, __XenSpectralPaintCore: paintCore, __XenWaveUIW01: { viewMode: () => 'spectral' } };
+  const pCtx = {
+    window: pWin, globalThis: pWin, self: pWin,
+    document: { createElement: () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, append() {}, querySelectorAll: () => [], querySelector: () => null }) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
+  };
+  vm.createContext(pCtx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), pCtx);
+
+  const sp = pWin.__XenSpectralPaint.create({ options: {}, overlay: {}, doc: { channels: [pcm0], sampleRate: sr, frames: sr }, setStatus() {}, draw() {} });
+  let renderCalls = 0;
+  sp.scheduleRender = () => { renderCalls++; };
+  sp.writeEntry = () => {};
+  sp.invalidateOverlay = () => {};
+  sp.sync = () => {};
+  sp.ed.draw = () => {};
+
+  const dummyFields = { gain: [new Float32Array(8).fill(1)], dy: [new Float32Array(8)] };
+  const preview1 = [pcm0.slice()];
+  const preview2 = [pcm0.map(v => v * 0.5)];
+  sp.session = {
+    id: 1, a: 0, b: sr, sr, C: 1, doc: { channels: [pcm0] }, fields: dummyFields, version: 2, renderedVersion: 2,
+    asset: { monoSamples: preview2[0], sampleRate: sr, channelCount: 1, __specStateKey: 'sp:1:phase-warp|1,2' },
+    baseAsset: asset0,
+    renderCache: new Map([
+      ['phase-warp|1', { preview: preview1, stateKey: 'sp:1:phase-warp|1' }],
+      ['phase-warp|1,2', { preview: preview2, stateKey: 'sp:1:phase-warp|1,2' }],
+    ]),
+  };
+  sp.undoStack = [{ id: 1 }, { id: 2 }];
+  sp.redoStack = [];
+  // Undo from stack [1,2] -> [1] and Redo back -> [1,2]: both hit renderCache in 0 ms with zero worker recomputes!
+  assert.equal(sp.undo(), true, 'SpectralPaint undo succeeded');
+  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|1', 'Undo restored cached preview stateKey directly');
+  assert.equal(sp.redo(), true, 'SpectralPaint redo succeeded');
+  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|1,2', 'Redo restored cached preview stateKey directly');
+  assert.equal(renderCalls, 0, 'Undo/Redo with cached renders triggered zero worker recomputes');
+});
+
+test('Harmony 6: High-resolution retune eliminates granularity on vibrato mono (uniform fast path) and polyphonic vibrato chords', () => {
+  const core = loadCore();
+  const sr = 44100;
+  const C4 = 261.6256;
+  const Eb4 = C4 * Math.pow(2, 300 / 1200);
+  const E4 = C4 * Math.pow(2, 400 / 1200);
+  const G4 = C4 * Math.pow(2, 700 / 1200);
+
+  function synthVibrato(freqs, durSec) {
+    const n = Math.round(sr * durSec), x = new Float32Array(n);
+    let s = 12345;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s / 4294967296) * 2 - 1; };
+    for (let vi = 0; vi < freqs.length; vi++) {
+      const f0 = freqs[vi]; let ph = vi * 1.1;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        const env = Math.min(1, t / 0.025) * Math.exp(-t * 0.45) * Math.min(1, (durSec - t) / 0.08);
+        const fv = f0 * Math.pow(2, (12 / 1200) * Math.sin(2 * Math.PI * 5.2 * t + vi));
+        ph += 2 * Math.PI * fv / sr;
+        for (let h = 1; h <= 12; h++) x[i] += env * (0.14 / Math.pow(h, 0.85)) * Math.sin(h * ph + h * 0.7);
+      }
+    }
+    for (let i = 0; i < n; i++) x[i] += 0.006 * rnd();
+    return x;
+  }
+
+  const countToggles = (an, fields) => {
+    let toggles = 0, carved = 0;
+    const R = core.ROWS, dy = fields.dy[0], g = fields.gain[0];
+    for (let r = 0; r < R; r++) {
+      let prev = 0;
+      for (let m = an.lay.inFirst; m <= an.lay.inLast; m++) {
+        const on = Math.abs(dy[m * R + r]) > 1e-6 ? 1 : 0;
+        if (g[m * R + r] < 0.9) carved++;
+        if (m > an.lay.inFirst && on !== prev) toggles++;
+        prev = on;
+      }
+    }
+    return { toggles, carved };
+  };
+
+  const grid = { rootHz: C4, period: 1200, allowed: [0, 400, 700] };
+
+  // 1) Monophonic vibrato note uses uniform-shift fast path: zero carving, zero mid-note toggles, high harmonics move cleanly
+  const mono = synthVibrato([Eb4], 1.5);
+  const exM = makeExcerpt(mono, core.N);
+  const anM = core.analyze(exM, sr, exM.a, exM.b);
+  const rfM = core.retuneFields(anM, grid);
+  const stM = countToggles(anM, rfM.fields);
+  assert.equal(stM.carved, 0, `Monophonic retune uses uniform fast path with 0 carved cells (got ${stM.carved})`);
+  assert.equal(stM.toggles, 0, `Monophonic retune has 0 mid-note dy toggles (got ${stM.toggles})`);
+  const outM = core.retuneRange(exM, sr, exM.a, exM.b, grid).channels[0];
+  assert.ok(goertzelDb(outM, sr, E4 * 8, 0.3, 1.2) - goertzelDb(outM, sr, Eb4 * 8, 0.3, 1.2) > 25, '8th harmonic retunes cleanly along with fundamental');
+
+  // 2) Polyphonic vibrato chord (C4 + Eb4 + G4 -> C4 + E4 + G4): static ribbons keep toggles minimal and achieve >25 dB clean separation
+  const chord = synthVibrato([C4, Eb4, G4], 1.5);
+  const exC = makeExcerpt(chord, core.N);
+  const anC = core.analyze(exC, sr, exC.a, exC.b);
+  const rfC = core.retuneFields(anC, grid);
+  const stC = countToggles(anC, rfC.fields);
+  assert.ok(stC.toggles < 400, `Static vibrato ribbons eliminate mid-note flicker (toggles=${stC.toggles}, was >5000)`);
+  const outC = core.retuneRange(exC, sr, exC.a, exC.b, grid).channels[0];
+  const origEb = goertzelDb(chord, sr, Eb4, 0.3, 1.2);
+  const outE = goertzelDb(outC, sr, E4, 0.3, 1.2);
+  const outEb = goertzelDb(outC, sr, Eb4, 0.3, 1.2);
+  assert.ok(outE > origEb - 3.5, `Vibrato chord E4 arrives cleanly: origEb=${origEb.toFixed(1)}, outE=${outE.toFixed(1)}`);
+  assert.ok(outE - outEb > 25, `Vibrato chord Eb4 ghost cleanly suppressed (>25 dB): E4=${outE.toFixed(1)}, Eb4=${outEb.toFixed(1)}`);
+});
+
+
 
 

@@ -24,7 +24,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await e.publish(d,'test: A major');e.setChannel('all');e.doc=C.setSelection(e.doc,0,e.doc.frames);e.setEditorViewport(0,e.doc.frames);e.applySelection?.();e.options.onViewChange?.();window.__orig=e.doc.channels.map(c=>c.slice())});
  await p.waitForTimeout(800);
  const rev0=await p.evaluate(()=>__E.doc.revision);
- const btn=p.locator('[data-xwe-live-grid]');await btn.scrollIntoViewIfNeeded();await btn.click();
+ await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="livegrid"]').click();await p.waitForTimeout(200);
+ const btn=p.locator('[data-xwe-live-grid]');await btn.click();
  await p.waitForFunction(r=>__E.doc.revision>r,rev0,{timeout:180000});await p.waitForTimeout(300);
  const text=await p.locator('[data-xwe-live-grid-result]').innerText();console.log(text.replace(/\n/g,' | '));
  if(shots)await p.locator('[data-xwe-live-grid-result]').screenshot({path:path.join(shots,'live_grid_result.png')}).catch(()=>{});

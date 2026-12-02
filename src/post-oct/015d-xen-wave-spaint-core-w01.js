@@ -13,8 +13,8 @@
    - Frames, deren Fenster über die Sitzungsgrenzen ragen, bleiben unbearbeitet, danach laufen die Felder über 2 Frames
      ein: an den Rändern ist das Ergebnis bitgenau das Original (klickfrei, kein Überblenden nötig). */
 (function(root){'use strict';
-function makeSpectralPaintCore(){
- const N=2048,LOG2N=11,HOP=512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
+function makeSpectralPaintCore(cfg){
+ const N=(cfg&&cfg.N)||2048,LOG2N=Math.round(Math.log2(N)),HOP=(cfg&&cfg.HOP)||512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
  const win=new Float64Array(N);
  for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(TAU*i/N);
@@ -571,7 +571,11 @@ function makeSpectralPaintCore(){
     let k=0;
     while(k<K){
      if(!S.warped[k]){k++;continue}
-     let e=k;while(e+1<K&&S.warped[e+1])e++;
+     let e=k;while(e+1<K&&S.warped[e+1]&&Math.abs(S.dt[e+1]-S.dt[e])<1.5){
+      const jump=Math.abs(S.de[e+1]-S.de[e]);
+      if(jump>.004&&((e>k&&Math.abs(S.de[e]-S.de[e-1])<.001)||(e+2<K&&Math.abs(S.de[e+2]-S.de[e+1])<.001)))break;
+      e++;
+     }
      const peaks=[];
      /* a peak counts only if its SOURCE bin is a real partial: a local maximum over ±2 bins and at most 20 dB below the strongest bin within
         ±6 — when a spread stretches the spectrum, the window's side lobes would otherwise become peaks of their own (ghost partials) */
@@ -1093,14 +1097,14 @@ function makeSpectralPaintCore(){
          from the recording's own extracted partial tracks — zero synthetic oscillators!
      grid = {rootHz, period (cents), allowed:[cents], sourceDegrees?:[cents]}. → {fields, addFields, stats} */
  function retuneFields(an,grid,{strength=1,mapMode='snap',spread=0,addVoice=false}={}){
-  const {lay,sampleRate:sr}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
+  const {lay,sampleRate:sr,spec}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
   const P0=grid.period||1200,modP=x=>((x%P0)+P0)%P0,wrapP=d=>d-P0*Math.round(d/P0);
   const rawAllowed=(grid.allowed||[]).map(modP).sort((a,b)=>a-b);
   const allowed=[];for(const c of rawAllowed)if(!allowed.length||c-allowed.at(-1)>3)allowed.push(c);
   const root=grid.rootHz,L=allowed.length;
   const stats={notes:0,moved:0,meanAbs:0,addedVoices:0,mapMode,spread};
   if(!L||!(root>0))return {fields,addFields:null,stats};
-  const tracks=partials(an),sk=skeleton(tracks,M,{maxNotes:6}),NN=sk.maxNotes;
+  const tracks=partials(an,{floorDb:58,maxPeaks:64,maxCents:65,minFrames:4}),sk=skeleton(tracks,M,{maxNotes:6}),NN=sk.maxNotes;
   /* group steady note events by skeleton voice ID, splitting whenever a legato melody steps to a new pitch (>= 48 ct) */
   const vidMap=new Map(),vidIdx=new Int32Array(M*NN).fill(-1),voices=[];
   for(let m=0;m<M;m++)for(let j=0;j<NN;j++){
@@ -1109,24 +1113,30 @@ function makeSpectralPaintCore(){
    let v=-1;
    if(id>0&&vidMap.has(id)){
     const cand=vidMap.get(id),vo=voices[cand];
-    if(m-vo.m1<=4&&Math.abs(1200*Math.log2(f/vo.lastF))<48&&Math.abs(1200*Math.log2(f/vo.anchorF))<55)v=cand;
+    if(m-vo.m1<=6&&Math.abs(1200*Math.log2(f/vo.lastF))<48&&Math.abs(1200*Math.log2(f/vo.anchorF))<55)v=cand;
    }
    if(v<0){
-    /* fallback linking by pitch across up to 4 frames */
+    /* fallback linking by pitch across up to 6 frames */
     let bd=48;
-    for(let b=1;b<=4&&m-b>=0&&v<0;b++)for(let i=0;i<NN;i++){
+    for(let b=1;b<=6&&m-b>=0&&v<0;b++)for(let i=0;i<NN;i++){
      const pIdx=(m-b)*NN+i,g=sk.f0[pIdx],pv=vidIdx[pIdx];
      if(!(g>0)||pv<0)continue;
      const vo=voices[pv],d=Math.abs(1200*Math.log2(g/f));
      if(d<bd&&Math.abs(1200*Math.log2(f/vo.anchorF))<55){bd=d;v=pv}
     }
    }
-   if(v<0){v=voices.length;voices.push({id:v,fs:[],m0:m,m1:m,lastF:f,anchorF:f,amp:0,frames:new Set()})}
+   if(v<0){v=voices.length;voices.push({id:v,fs:[],m0:m,m1:m,lastF:f,anchorF:f,amp:0,frames:new Set(),obs:new Map(),obsW:new Map()})}
    if(id>0)vidMap.set(id,v);
-   vidIdx[idx]=v;const vo=voices[v];vo.fs.push(f);vo.m1=m;vo.lastF=f;vo.frames.add(m);vo.amp+=sk.vAmp?.[idx]||sk.w[idx]||1;
+   vidIdx[idx]=v;const vo=voices[v],vw=sk.vAmp?.[idx]||sk.w[idx]||1;
+   vo.fs.push(f);vo.m1=m;vo.lastF=f;vo.frames.add(m);vo.amp+=vw;
+   if(!(vo.obsW.get(m)>vw)){vo.obs.set(m,f);vo.obsW.set(m,vw)}
    if(vo.fs.length<=8){const srt=[...vo.fs].sort((a,b)=>a-b);vo.anchorF=srt[srt.length>>1]}
   }
-  for(const vo of voices){const srt=[...vo.fs].sort((a,b)=>a-b);vo.med=srt[srt.length>>1];vo.pc=modP(1200*Math.log2(vo.med/root))}
+  for(const vo of voices){
+   const srt=[...vo.fs].sort((a,b)=>a-b);vo.med=srt[srt.length>>1];vo.pc=modP(1200*Math.log2(vo.med/root));
+   const p10=srt[Math.floor(srt.length*.1)]||vo.med,p90=srt[Math.min(srt.length-1,Math.floor(srt.length*.9))]||vo.med;
+   vo.vibCt=clamp(Math.max(Math.abs(1200*Math.log2(p10/vo.med)),Math.abs(1200*Math.log2(p90/vo.med))),0,42);
+  }
   /* source scale degrees for order-preserving Mode/Degree mapping (explicit from tonal analysis or clustered from voices) */
   let srcDeg=[];
   if(mapMode==='degree'){
@@ -1203,61 +1213,197 @@ function makeSpectralPaintCore(){
    }
   }
   const shift=voices.map((_,vi)=>rawShift[vi]*strength);
+  /* Tiny < 3.5 ct deadband keeps already-in-tune voices (with slight vibrato jitter) 100 % untouched */
+  const effShift=shift.map(d=>Math.abs(d)>3.5?d:0);
   stats.notes=voices.length;
   for(const d of shift)if(Math.abs(d)>1){stats.moved++;stats.meanAbs+=Math.abs(d)}
   if(stats.moved)stats.meanAbs/=stats.moved;
-  /* Two-pass harmonic-stem partial assignment:
-     Pass 1: assign each partial track point to its owning voice, build targetMask (all voices) and write dy at rowT.
-     Pass 2: carve moved source partials at rowS where targetMask is low — zero dissonant ghost partials! */
-  const R=ROWS,w=new Float32Array(M*R),targetMask=new Float32Array(M*R),binHz=sr/N;
-  const movedPts=[];
-  const trackOwner=(m,f)=>{
-   let best=-1,bw=0,bestH=1,bestF0=f;
+  /* Build continuous, gap-bridged & attack/release-padded f0 trajectories per voice so partials NEVER blink on/off mid-note */
+  const PAD_PRE=3,PAD_POST=4,smoothstep=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  for(let vi=0;vi<voices.length;vi++){
+   const vo=voices[vi],f0At=new Float32Array(M),envAt=new Float32Array(M);
+   const ms=[...vo.obs.keys()].sort((a,b)=>a-b);
+   for(let i=0;i<ms.length;i++){
+    const mA=ms[i],fA=vo.obs.get(mA);f0At[mA]=fA;envAt[mA]=1;
+    if(i+1<ms.length){
+     const mB=ms[i+1],fB=vo.obs.get(mB),gap=mB-mA;
+     for(let m=mA+1;m<mB;m++){f0At[m]=fA+(fB-fA)*((m-mA)/gap);envAt[m]=1}
+    }
+   }
+   /* 3-point median + gentle 0.25/0.5/0.25 smoothing eliminates 1-frame pitch glitches while preserving true vibrato */
+   if(vo.m1-vo.m0>=2){
+    const tmp=new Float32Array(vo.m1-vo.m0+1);
+    for(let m=vo.m0;m<=vo.m1;m++){
+     const a=f0At[Math.max(vo.m0,m-1)],b=f0At[m],c=f0At[Math.min(vo.m1,m+1)];
+     tmp[m-vo.m0]=a>b?(b>c?b:(a>c?c:a)):(a>c?a:(b>c?c:b));
+    }
+    for(let m=vo.m0;m<=vo.m1;m++){
+     const a=tmp[Math.max(0,m-vo.m0-1)],b=tmp[m-vo.m0],c=tmp[Math.min(tmp.length-1,m-vo.m0+1)];
+     f0At[m]=.25*a+.5*b+.25*c;
+    }
+   }
+   vo.f0At=f0At;vo.envAt=envAt;vo.fStart=f0At[vo.m0]||vo.med;vo.fEnd=f0At[vo.m1]||vo.med;
+  }
+  /* Pad attacks (PAD_PRE) & releases (PAD_POST) into empty/non-conflicting frames so note attacks and tails sit at target pitch */
+  const hasCoreAt=new Uint8Array(M);
+  for(const vo of voices)for(let m=vo.m0;m<=vo.m1;m++)hasCoreAt[m]=1;
+  for(let vi=0;vi<voices.length;vi++){
+   const vo=voices[vi],d=effShift[vi];
+   for(let k=1;k<=PAD_PRE;k++){
+    const m=vo.m0-k;if(m<lay.inFirst)break;
+    const conflict=voices.some((ov,oi)=>oi!==vi&&m>=ov.m0&&m<=ov.m1&&(Math.abs(1200*Math.log2(ov.f0At[m]/vo.fStart))<140||Math.abs(effShift[oi]-d)>8&&!hasCoreAt[vo.m0-1]));
+    if(conflict)break;
+    vo.f0At[m]=vo.fStart;vo.envAt[m]=smoothstep((PAD_PRE-k+1)/(PAD_PRE+1));
+   }
+   for(let k=1;k<=PAD_POST;k++){
+    const m=vo.m1+k;if(m>lay.inLast)break;
+    const conflict=voices.some((ov,oi)=>oi!==vi&&m>=ov.m0&&m<=ov.m1&&(Math.abs(1200*Math.log2(ov.f0At[m]/vo.fEnd))<140||Math.abs(effShift[oi]-d)>8&&!hasCoreAt[vo.m1+1]));
+    if(conflict)break;
+    vo.f0At[m]=vo.fEnd;vo.envAt[m]=smoothstep((PAD_POST-k+1)/(PAD_POST+1));
+   }
+  }
+  /* Frame broadband transientness (0..1): relaxes narrow spectral carving during percussive drum hits so attacks stay punchy */
+  const trans=new Float32Array(M);
+  const kFlatLo=Math.max(2,Math.round(300/ax.binHz)),kFlatHi=Math.min(K-2,Math.round(6000/ax.binHz)),kFlatStep=Math.max(1,Math.floor((kFlatHi-kFlatLo+1)/64));
+  let prevTotE=0;
+  for(let m=lay.inFirst;m<=lay.inLast;m++){
+   let sumP=0,sumLogP=0,cnt=0;
+   for(let k=kFlatLo;k<=kFlatHi;k+=kFlatStep){
+    let p=0;for(let c=0;c<C;c++){const r=spec[c].re[m*K+k],im=spec[c].im[m*K+k];p+=r*r+im*im}
+    sumP+=p;sumLogP+=Math.log(p+1e-20);cnt++;
+   }
+   const arith=sumP/Math.max(1,cnt),flat=arith>1e-16?Math.exp(sumLogP/Math.max(1,cnt))/arith:0;
+   const flux=prevTotE>1e-16?Math.max(0,Math.log((sumP+1e-16)/(prevTotE+1e-16))):0;
+   prevTotE=sumP;
+   /* Only fires when BOTH broadband flatness (>0.22) and sharp onset flux (>0.7) occur together — zero effect on tonal chords */
+   trans[m]=clamp((flat-.22)*3.5,0,1)*clamp((flux-.7)/2.2,0,1);
+  }
+  /* Continuous Harmonic-Stem Field synthesis:
+     1) Uniform-shift frames (solo melody / unison / uniform tuning shift): fill entire column smoothly — 100 % Morph-grade quality, zero carving!
+     2) Polyphonic frames (different shifts per voice): walk each voice's full harmonic comb h=1..36 anchored on its static note median
+        widened by its vibrato margin (eliminating mid-note on/off boundary toggling & phase resets!), with adaptive non-colliding
+        full-lobe bandwidths (±2.6 FFT bins clamped cleanly to midpoints between neighbours), plus track-level coverage for inharmonic partials
+        and transient-aware soft carving of vacated source frequencies. */
+  const R=ROWS,w=new Float32Array(M*R),targetMask=new Float32Array(M*R),binHz=sr/N,uniformCol=new Uint8Array(M);
+  const ctToRows=(R-1)*Math.LN2/(1200*ax.span);
+  for(let m=lay.inFirst;m<=lay.inLast;m++){
+   const actV=[];
+   for(let vi=0;vi<voices.length;vi++)if(voices[vi].f0At[m]>0)actV.push(vi);
+   if(!actV.length)continue;
+   let minD=Infinity,maxD=-Infinity,dSum=0,wSum=0;
+   for(const vi of actV){
+    const d=effShift[vi],wt=(voices[vi].amp||1)*voices[vi].envAt[m];
+    if(d<minD)minD=d;if(d>maxD)maxD=d;dSum+=d*wt;wSum+=wt;
+   }
+   if(maxD-minD<=8){
+    uniformCol[m]=1;
+    const dAvg=wSum>0?dSum/wSum:0;
+    if(Math.abs(dAvg)>3.5){
+     const du=dAvg/1200*Math.LN2/ax.span,colO=m*R;
+     for(let c=0;c<C;c++)fields.dy[c].fill(du,colO,colO+R);
+    }
+    continue;
+   }
+   /* Polyphonic frame: generate full harmonic comb of every active voice (anchored on vo.med + vibRows for zero mid-note flicker) */
+   const harms=[];
+   for(const vi of actV){
+    const vo=voices[vi],f0=vo.med,d=effShift[vi],moved=Math.abs(d)>3.5;
+    const du=moved?d/1200*Math.LN2/ax.span:0,ratio=moved?Math.pow(2,d/1200):1,env=vo.envAt[m],vibR=(vo.vibCt||0)*ctToRows;
+    const hMax=Math.min(36,Math.floor(ax.top*.96/Math.max(f0,30)));
+    for(let h=1;h<=hMax;h++){
+     const fS=h*f0,fT=fS*ratio;
+     if(fT<MIN_HZ||fT>=ax.top*.98)break;
+     const basePrio=(moved?(h===1?1.18:1.05):(h===1?1.22:.92))/Math.pow(h,.14);
+     harms.push({vi,h,fS,fT,rowT:hzToU(fT,sr)*(R-1),d,du,moved,env,vibR,basePrio});
+    }
+   }
+   harms.sort((a,b)=>a.rowT-b.rowT);
+   const colO=m*R;
+   for(let i=0;i<harms.length;i++){
+    const hi=harms[i],rowsPerBin=(R-1)*binHz/(Math.max(30,hi.fT)*ax.span);
+    const hbBase=Math.max(3.5,(hi.moved?2.6:2.1)*rowsPerBin)+hi.vibR;
+    let hbLo=hbBase,hbHi=hbBase;
+    for(let j=i-1;j>=0;j--)if(Math.abs(harms[j].d-hi.d)>8&&(harms[j].basePrio>=hi.basePrio-.05||hi.rowT-harms[j].rowT>1.2*rowsPerBin)){hbLo=Math.min(hbBase,Math.max(1.5,(hi.rowT-harms[j].rowT)*.52));break}
+    for(let j=i+1;j<harms.length;j++)if(Math.abs(harms[j].d-hi.d)>8&&(harms[j].basePrio>=hi.basePrio-.05||harms[j].rowT-hi.rowT>1.2*rowsPerBin)){hbHi=Math.min(hbBase,Math.max(1.5,(harms[j].rowT-hi.rowT)*.52));break}
+    const r0=Math.max(0,Math.floor(hi.rowT-hbLo)),r1=Math.min(R-1,Math.ceil(hi.rowT+hbHi));
+    for(let r=r0;r<=r1;r++){
+     const hbSide=r<hi.rowT?hbLo:hbHi,x=Math.abs(r-hi.rowT)/Math.max(1,hbSide);if(x>=1)continue;
+     let k=x<=.65?1:(1-x)/.35;k=k*k*(3-2*k)*hi.env;
+     const o=colO+r;
+     if(k>targetMask[o])targetMask[o]=k;
+     const prio=(hi.moved?hi.basePrio:(hi.h===1?(x<=.75?hi.basePrio:0):(x<=.65?hi.basePrio:0)))*k;
+     if(prio>w[o]){w[o]=prio;for(let c=0;c<C;c++)fields.dy[c][o]=hi.du}
+    }
+   }
+   /* Soft, transient-aware carving of vacated source harmonics where not protected by any surviving partial or active warp */
+   const trRelax=1-.55*trans[m];
+   for(const hi of harms){
+    if(!hi.moved||Math.abs(hi.d)<=16)continue;
+    const rowS=hzToU(hi.fS,sr)*(R-1),rowsPerBinS=(R-1)*binHz/(Math.max(30,hi.fS)*ax.span);
+    const hbS=Math.max(3.5,2.35*rowsPerBinS)+hi.vibR;
+    const r0=Math.max(0,Math.floor(rowS-hbS)),r1=Math.min(R-1,Math.ceil(rowS+hbS));
+    for(let r=r0;r<=r1;r++){
+     const x=Math.abs(r-rowS)/hbS;if(x>=1)continue;
+     const o=colO+r,protect=1-targetMask[o];
+     if(protect<=.02||Math.abs(fields.dy[0][o]-hi.du)<1e-4)continue;
+     let k=x<=.55?1:(1-x)/.45;k=k*k*(3-2*k)*hi.env;
+     const atten=1-k*protect*trRelax*.97;
+     for(let c=0;c<C;c++)if(atten<fields.gain[c][o])fields.gain[c][o]=atten;
+    }
+   }
+  }
+  /* Track-level residual pass for slightly inharmonic/stretched overtones not hit by exact integer h*f0 (majority vote per track: zero flicker) */
+  const trackOwnerPt=(m,f)=>{
+   let best=-1,bw=0;
    for(let j=0;j<NN;j++){
     const idx=m*NN+j,f0=sk.f0[idx];if(!(f0>0))continue;
     const h=Math.max(1,Math.round(f/f0));if(h>40)continue;
-    const maxErr=h===1?Math.max(55,Math.min(95,1000*binHz/Math.max(80,f0))):45;
+    const maxErr=h===1?Math.max(55,Math.min(95,1000*binHz/Math.max(80,f0))):48;
     const err=Math.abs(1200*Math.log2(f/(h*f0)));if(err>maxErr)continue;
     const sig=h===1?Math.max(24,maxErr*.5):22;
     const ww=((sk.w[idx]||1)/Math.pow(h,.75))*Math.exp(-.5*(err/sig)*(err/sig));
-    if(ww>bw){bw=ww;best=idx;bestH=h;bestF0=f0}
+    if(ww>bw){bw=ww;best=vidIdx[idx]}
    }
-   return best>=0?{vi:vidIdx[best],h:bestH,f0:bestF0}:null;
+   return best;
   };
-  for(const t of tracks)for(let i=0;i<t.f.length;i++){
-   const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;
-   const own=trackOwner(m,f);if(!own||own.vi<0)continue;
-   const vi=own.vi,d=shift[vi],edge=Math.min(1,(i+1)/2,(t.f.length-i)/2);
-   /* For fundamentals pulled by close beating chord neighbours, centre warp on the voice's multi-harmonic f0 */
-   const fUse=own.h===1&&Math.abs(1200*Math.log2(f/own.f0))>12?own.f0:f;
-   const moved=Math.abs(d)>2;
-   const fT=fUse*Math.pow(2,d/1200),rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span);
-   const hbT=Math.max(3,(moved?1.85:1.35)*rowsPerBin);
-   const du=moved?d/1200*Math.LN2/ax.span:0;
-   for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
-    const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
-    let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k)*edge;
-    const o=m*R+r;
-    if(k>targetMask[o])targetMask[o]=k;
-    /* Priority: unmoved fundamental (1.15) > moved fundamental (1.10) > moved harmonic (1.0) > unmoved harmonic (0.90) */
-    const prio=moved?(own.h===1?k*1.1:k):(own.h===1?(x<=.65?k*1.15:0):(x<=.55?k*.9:0));
-    if(prio>w[o]){w[o]=prio;for(let c=0;c<C;c++)fields.dy[c][o]=du}
+  for(const t of tracks){
+   const votes=new Map();let total=0;
+   for(let i=0;i<t.f.length;i++){
+    const m=t.m0+i;if(!(t.a[i]>0)||m<lay.inFirst||m>lay.inLast||uniformCol[m])continue;
+    const vi=trackOwnerPt(m,t.f[i]);if(vi>=0){votes.set(vi,(votes.get(vi)||0)+1);total++}
    }
-   if(Math.abs(d)>15)movedPts.push([m,fUse,edge,d]);
-  }
-  for(const [m,f,edge] of movedPts){
-   const rowS=hzToU(f,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,f)*ax.span),hbS=Math.max(3,1.95*rowsPerBin);
-   for(let r=Math.max(0,Math.floor(rowS-hbS));r<=Math.min(R-1,Math.ceil(rowS+hbS));r++){
-    const x=Math.abs(r-rowS)/hbS;if(x>=1)continue;
-    let k=x<=.55?1:(1-x)/.45;k=k*k*(3-2*k)*edge;
-    const o=m*R+r,protect=1-targetMask[o];
-    if(protect<=.02)continue;
-    const atten=1-k*protect*.96;
-    for(let c=0;c<C;c++)if(atten<fields.gain[c][o])fields.gain[c][o]=atten;
+   if(!total)continue;
+   let winVi=-1,winCnt=0;for(const [vi,cnt] of votes)if(cnt>winCnt){winCnt=cnt;winVi=vi}
+   if(winVi<0||winCnt<total*.55)continue;
+   const d=effShift[winVi];if(Math.abs(d)<=3.5)continue;
+   const du=d/1200*Math.LN2/ax.span,ratio=Math.pow(2,d/1200);
+   for(let i=0;i<t.f.length;i++){
+    const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<lay.inFirst||m>lay.inLast||uniformCol[m])continue;
+    const fT=f*ratio,rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span),hbT=Math.max(3.5,2.2*rowsPerBin);
+    const colO=m*R,edge=Math.min(1,(i+1)/2,(t.f.length-i)/2);
+    for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
+     const o=colO+r;if(w[o]>0)continue;
+     const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
+     let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k)*edge;
+     if(k>targetMask[o])targetMask[o]=k;
+     w[o]=k*.9;for(let c=0;c<C;c++)fields.dy[c][o]=du;
+    }
+    if(Math.abs(d)>16){
+     const rowS=hzToU(f,sr)*(R-1),rowsPerBinS=(R-1)*binHz/(Math.max(30,f)*ax.span),hbS=Math.max(3.5,2.1*rowsPerBinS);
+     const trRelax=1-.55*trans[m];
+     for(let r=Math.max(0,Math.floor(rowS-hbS));r<=Math.min(R-1,Math.ceil(rowS+hbS));r++){
+      const o=colO+r,protect=1-targetMask[o];
+      if(protect<=.02||Math.abs(fields.dy[0][o]-du)<1e-4)continue;
+      const x=Math.abs(r-rowS)/hbS;if(x>=1)continue;
+      let k=x<=.55?1:(1-x)/.45;k=k*k*(3-2*k)*edge;
+      const atten=1-k*protect*trRelax*.96;
+      for(let c=0;c<C;c++)if(atten<fields.gain[c][o])fields.gain[c][o]=atten;
+     }
+    }
    }
   }
   /* Optional Triad → Tetrad (+ 4th Voice) harmonic-stem synthesis:
-     Finds unoccupied open steps of the target Live Room Grid during chords/notes and clones the anchor voice's partial tracks
+     Finds unoccupied open steps of the target Live Room Grid during chords/notes and clones the anchor voice's continuous harmonic comb
      onto that missing chord tone — using 100% of the recording's own instrument timbre! */
   let addFields=null;
   if(addVoice&&L>=3&&voices.length>=1){
@@ -1290,30 +1436,38 @@ function makeSpectralPaintCore(){
     addFields=createFields(an);
     for(let c=0;c<C;c++)addFields.gain[c].fill(0);
     const aw=new Float32Array(M*R);
-    for(const t of tracks)for(let i=0;i<t.f.length;i++){
-     const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;
-     const own=trackOwner(m,f);if(!own||own.vi<0||!chosenAnchors.has(own.vi))continue;
-     const d=voiceAddShift[own.vi];if(!d)continue;
-     const fUse=own.h===1&&Math.abs(1200*Math.log2(f/own.f0))>12?own.f0:f;
-     const edge=Math.min(1,(i+1)/2,(t.f.length-i)/2),fT=fUse*Math.pow(2,d/1200);
-     const rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span),hbT=Math.max(3,1.85*rowsPerBin);
-     const du=d/1200*Math.LN2/ax.span;
-     for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
-      const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
-      let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k)*edge;
-      const o=m*R+r;if(k<=aw[o])continue;
-      aw[o]=k;for(let c=0;c<C;c++){addFields.dy[c][o]=du;addFields.gain[c][o]=.58*k}
+    for(const vi of chosenAnchors){
+     const vo=voices[vi],d=voiceAddShift[vi];if(!d)continue;
+     const du=d/1200*Math.LN2/ax.span,ratio=Math.pow(2,d/1200);
+     for(let m=lay.inFirst;m<=lay.inLast;m++){
+      const f0=vo.f0At[m];if(!(f0>0))continue;
+      const env=vo.envAt[m],colO=m*R,hMax=Math.min(28,Math.floor(ax.top*.96/Math.max(f0,30)));
+      for(let h=1;h<=hMax;h++){
+       const fT=h*f0*ratio;if(fT<MIN_HZ||fT>=ax.top*.98)break;
+       const rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span),hbT=Math.max(3.5,2.5*rowsPerBin);
+       for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
+        const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
+        let k=x<=.62?1:(1-x)/.38;k=k*k*(3-2*k)*env;
+        const o=colO+r;if(k<=aw[o])continue;
+        aw[o]=k;for(let c=0;c<C;c++){addFields.dy[c][o]=du;addFields.gain[c][o]=.58*k}
+       }
+      }
      }
     }
    }
   }
   return {fields,addFields,stats};
  }
- /** a whole range (e.g. one song part) onto the grid. Up to 45 s in ONE window (phase-coherent throughout). Longer ranges: windows that
-     continue from the QUIETEST moment of the previous window's second half (usually between two notes), joined there with a 30 ms cross-fade — two
-     separately rendered windows carry different phases on the moved partials, so a long fade inside a held note would dip. The range
-     edges themselves stay exact (the window taper). excerpt must hold [a − N, b + N]. → {channels:[Float32Array(b − a)], stats} */
+ /** a whole range (e.g. one song part) onto the grid. Uses high-resolution N = 4096 / HOP = 512 (87.5 % overlap, 10.8 Hz bin spacing)
+     for clean polyphonic separation and liquid-smooth resynthesis. Up to 45 s in ONE window (phase-coherent throughout). Longer ranges:
+     windows continue from the QUIETEST moment of the previous window's second half, joined with a 30 ms raised-cosine cross-fade.
+     excerpt must hold [a − 2048, b + 2048]. → {channels:[Float32Array(b − a)], stats} */
+ let _hiRes=null;
  function retuneRange(excerpt,sr,a,b,grid,opts={}){
+  if(N<4096&&opts.highRes!==false&&b-a>=8192){
+   if(!_hiRes)_hiRes=makeSpectralPaintCore({N:4096,HOP:512});
+   return _hiRes.retuneRange(excerpt,sr,a,b,grid,{...opts,highRes:false});
+  }
   const C=Math.min(2,excerpt.channels.length),W=Math.max(Math.round(sr*.5),Math.round((opts.windowSec||45)*sr)),OV=Math.min(Math.round(4*sr),Math.floor(W/4)),XF=Math.max(8,Math.round(sr*.03)),out=[];
   for(let c=0;c<C;c++)out.push(new Float32Array(b-a));
   const src=excerpt.channels,off=excerpt.start,quietest=(t0,t1)=>{/* lowest 20 ms energy of the original in the middle 80 % of [t0, t1) */
@@ -1332,7 +1486,7 @@ function makeSpectralPaintCore(){
    for(let c=0;c<C;c++){const sc=r.channels[c],dst=out[c];
     for(let t=w0;t<w1;t++){const v=sc[t-w0],o=t-a;
      if(join>=0&&t<join-XF/2)continue;/* before the previous join: the previous window */
-     if(join>=0&&t<join+XF/2){const g=(t-(join-XF/2))/XF;dst[o]=dst[o]*(1-g)+v*g;continue}
+     if(join>=0&&t<join+XF/2){const u=(t-(join-XF/2))/XF,g=.5-.5*Math.cos(Math.PI*u);dst[o]=dst[o]*(1-g)+v*g;continue}
      if(next>=0&&t>=next+XF/2)break;dst[o]=v}}
    opts.onProgress?.((w1-a)/(b-a));
    if(w1>=b)break;stats.joins.push(next);join=next;w0=Math.max(a,next-Math.round(OV/2));if(w0>join-XF)w0=join-XF;
