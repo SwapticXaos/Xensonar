@@ -2025,6 +2025,189 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
   assert.match(cssSrc, /\.xwe-playhead\{[^}]*will-change:transform/, 'Playhead CSS hints will-change:transform');
 });
 
+test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, never double-plays) and click-free 5ms fade-in/out ramps on Editor & Loop', async () => {
+  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const cssSrc = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
+
+  // Extract real __createDonorRoutingF317 function from 02_donor_routing_and_hearing.js
+  const fnStart = hearingSrc.indexOf('function __createDonorRoutingF317(');
+  const fnEnd = hearingSrc.indexOf('\nfunction __donorSampleBufferF317(');
+  assert.ok(fnStart >= 0 && fnEnd > fnStart, 'Located real __createDonorRoutingF317 source');
+  const donorRoutingFnSrc = hearingSrc.slice(fnStart, fnEnd);
+
+  // Extract real I6e class + helpers from 07_composition_and_preview_ui.js
+  const i6Start = prevUiSrc.indexOf('const Jk=.05');
+  const i6End = prevUiSrc.indexOf('/* LOOP-SEAM-03');
+  assert.ok(i6Start >= 0 && i6End > i6Start, 'Located real I6e class source');
+  const i6Src = prevUiSrc.slice(i6Start, i6End);
+
+  // Shared instrumenting Web Audio context tracking every start/stop/gain ramp
+  const audioLog = [];
+  let activeNodes = 0;
+  class InstrumentedAudioContext {
+    constructor() { this.currentTime = 2.0; this.state = 'running'; this.destination = {}; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    createBuffer(ch, len, sr) { return { numberOfChannels: ch, length: len, duration: len / sr, copyToChannel() {} }; }
+    createGain() {
+      const events = [];
+      const g = {
+        context: this,
+        _events: events,
+        gain: {
+          value: 1,
+          setValueAtTime(v, t) { events.push({ op: 'set', v, t }); this.value = v; },
+          linearRampToValueAtTime(v, t) { events.push({ op: 'ramp', v, t }); this.value = v; },
+          cancelScheduledValues(t) { events.push({ op: 'cancel', t }); },
+          cancelAndHoldAtTime(t) { events.push({ op: 'hold', t }); },
+        },
+        connect() {}, disconnect() {},
+      };
+      return g;
+    }
+    createBufferSource() {
+      const node = {
+        buffer: null, loop: false, onended: null, _started: false, _stopped: false, _connectedTo: null, _stopAt: null,
+        connect(dest) { this._connectedTo = dest; },
+        disconnect() {},
+        start(when, offset, dur) {
+          this._started = true;
+          activeNodes++;
+          audioLog.push({ kind: 'start', node, when, offset, dur });
+        },
+        stop(when) {
+          if (!this._stopped) { this._stopped = true; activeNodes--; }
+          this._stopAt = when;
+          audioLog.push({ kind: 'stop', node, when });
+        },
+      };
+      return node;
+    }
+  }
+
+  const makeEl = () => ({
+    style: {}, dataset: {}, textContent: '', innerHTML: '', className: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    addEventListener() {}, removeEventListener() {},
+    append() {}, appendChild() {}, replaceChildren() {}, remove() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 120, bottom: 120 }),
+  });
+
+  const win = {
+    AudioContext: InstrumentedAudioContext,
+    localStorage: { getItem: () => null, setItem() {} },
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+    setTimeout: () => 0, clearTimeout: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    AudioContext: InstrumentedAudioContext,
+    localStorage: win.localStorage,
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    document: {
+      createElement: makeEl, createElementNS: makeEl, createTextNode: t => String(t),
+      querySelector: () => null, querySelectorAll: () => [],
+      addEventListener() {}, removeEventListener() {}, hidden: false,
+    },
+    __F341Workbench: { sourceKey: () => 'src1' },
+    __xenForgePreviewIdle: () => ({ schedule() {}, ready: async () => true }),
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, ArrayBuffer,
+    Array, Object, Number, String, Set, Map, WeakMap, Promise, Error, DOMException,
+    performance: { now: () => 100 }, console, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015-xen-wave-editor-w01-modules.js', 'utf8'), ctx);
+  vm.runInContext(uiSrc, ctx);
+  vm.runInContext(i6Src + '\nglobalThis.__TestI6e = I6e;', ctx);
+  vm.runInContext(donorRoutingFnSrc + '\nglobalThis.__TestCreateRouting = __createDonorRoutingF317;', ctx);
+
+  // Wire REAL I6e + REAL __createDonorRoutingF317(Vt, Id, xt) + REAL Wave Editor exactly like lab.js!
+  const Id = new win.__TestI6e();
+  let vtOrigStops = 0, xtStops = 0;
+  const Vt = {
+    getSnapshot: () => ({ source: null, model: null, sourceRevision: 0, phase: 'idle' }),
+    subscribe: () => () => {},
+    stop() { vtOrigStops++; },
+    selectCarrier() {},
+  };
+  const xt = { stop() { xtStops++; } };
+  win.__TestCreateRouting(Vt, Id, xt);
+
+  const detailCanvas = makeEl();
+  const sr = 48000, samples = new Float32Array(sr * 2).fill(0.35);
+  const srcAsset = { sampleRate: sr, channelCount: 1, leftSamples: samples, monoSamples: samples };
+  const srcA = { id: 'ux23', label: 'UX23', durationSec: 2, sampleRate: sr, channelCount: 1, sourceAsset: srcAsset };
+  const detach = win.__XenWaveUIW01.attach({
+    source: srcA, detailCanvas, overviewCanvas: null, meterCanvas: null,
+    selection: { fineLoopRange: { startSec: 0.2, durationSec: 1.0 }, detailViewport: { startSec: 0, durationSec: 2 } },
+    onCommit() {}, onSelection() {}, onViewChange() {},
+    // Exact production wiring from lab.js __stopWaveSourcePreview!
+    stopSourcePreview: () => { Id.stop(); try { Vt?.stop?.(); xt?.stop?.(); } catch {} },
+  });
+  const ed = win.__XenWaveUIW01.getEditor(detailCanvas);
+  ed.overlay = makeEl();
+  ed.clearPlayheads = () => {};
+  ed.startPlayhead = () => {};
+
+  // 1) Click Play button (playSelection): MUST ACTUALLY START playing (regression check for Vt.stop self-cancel!)
+  await ed.playSelection();
+  assert.ok(ed.audioNode && ed.audioNode._started && !ed.audioNode._stopped, 'Play button (ed.playSelection) MUST start and stay playing with real Vt.stop wiring!');
+  assert.equal(activeNodes, 1, 'Exactly 1 AudioBufferSourceNode playing');
+  assert.ok(vtOrigStops >= 1 && xtStops >= 1, 'Play stopped Forge Vt/xt cleanly without cancelling itself');
+
+  // Verify 5ms click-free fade-in AND end fade-out on Editor.preview GainNode
+  const playGain = ed.audioGain;
+  assert.ok(playGain, 'Editor.preview routes through a de-click GainNode');
+  assert.ok(playGain._events.some(e => e.op === 'set' && e.v === 0), 'Editor.preview starts gain ramp from 0 (no click)');
+  assert.ok(playGain._events.some(e => e.op === 'ramp' && e.v === 1 && e.t > 2.0 && e.t <= 2.006), 'Editor.preview ramps gain 0 -> 1 over ~5ms');
+  assert.ok(playGain._events.some(e => e.op === 'ramp' && e.v === 0 && e.t > 2.5), 'Editor.preview schedules 5ms fade-out at mask end');
+
+  // 2) Click inside purple mask / Taktometer to seek (seekToSec): smoothly fades out old node (5ms) and starts new node (5ms fade-in)
+  const firstNode = ed.audioNode;
+  const firstGain = ed.audioGain;
+  ed.transport = { mode: 'document', sampleRate: sr, sourceFrames: sr * 2, endFrame: sr * 2 };
+  await ed.preview('document', { from: Math.round(0.5 * sr), to: sr * 2 });
+  assert.equal(firstNode._stopped, true, 'Previous Play node stopped on seek');
+  assert.ok(firstNode._stopAt > 2.0, `Previous Play node stops AFTER 5ms fade-out (stopAt=${firstNode._stopAt})`);
+  assert.ok(firstGain._events.some(e => e.op === 'hold') && firstGain._events.some(e => e.op === 'ramp' && e.v === 0 && e.t <= 2.006), 'Previous Play node ramps smoothly to 0 over 5ms on seek (click-free)');
+  assert.ok(ed.audioNode && ed.audioNode !== firstNode && !ed.audioNode._stopped, 'New seek node is playing');
+  assert.equal(activeNodes, 1, 'Still strictly 1 active audio node (zero double-play)');
+
+  // 3) Click Loop (I6e.playLoop): stops Editor node smoothly and starts Loop with 5ms fade-in
+  await Id.playLoop(srcAsset, { startSec: 0.2, durationSec: 1.0 }, 0.3);
+  assert.equal(ed.audioNode, null, 'Starting Loop stopped Wave Editor playback');
+  assert.equal(Id.isPlaying(), true, 'Loop is playing');
+  assert.equal(activeNodes, 1, 'Strictly 1 active node (Loop only)');
+  const loopFade = Id.sourceNode.__fade;
+  assert.ok(loopFade._events.some(e => e.op === 'set' && e.v === 0), 'I6e.playLoop starts __fade from 0 (no click)');
+  assert.ok(loopFade._events.some(e => e.op === 'ramp' && e.v === 1 && e.t <= 2.006), 'I6e.playLoop ramps __fade 0 -> 1 over 5ms');
+
+  // 4) Click Play again while Loop is playing: stops Loop with 5ms fade-out and starts Wave Editor Play!
+  const loopNode = Id.sourceNode;
+  await ed.playSelection();
+  assert.equal(Id.isPlaying(), false, 'Wave Editor Play stopped Loop');
+  assert.ok(loopNode._stopped && loopNode._stopAt > 2.0, `Loop node fades out over 5ms before stopping (stopAt=${loopNode._stopAt})`);
+  assert.ok(loopFade._events.some(e => e.op === 'hold') && loopFade._events.some(e => e.op === 'ramp' && e.v === 0 && e.t <= 2.006), 'Loop __fade ramps smoothly to 0 on stop (click-free)');
+  assert.ok(ed.audioNode && !ed.audioNode._stopped, 'Wave Editor Play is actively playing after Loop handoff!');
+  assert.equal(activeNodes, 1, 'Strictly 1 active node (Play only)');
+
+  ed.stopAudio();
+  assert.equal(activeNodes, 0, 'All audio stopped cleanly');
+  detach();
+
+  // 5) Layout stability CSS checks (wave_spectral_layout)
+  assert.match(cssSrc, /\.xwe-toolbar \.xwe-view-group select\.xwe-view-profile\{[^}]*width:102px/, 'Profile select has fixed width so Wave <-> Spectrum never shifts toolbar');
+  assert.match(cssSrc, /\.xwe-paint-zoom\[hidden\]\{display:inline-flex;visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
+});
+
+
 
 
 

@@ -53,12 +53,12 @@ const modes=(process.argv[3]||'count,beat,bar').split(',');const VERBOSE=!!proce
     const paints=await p.evaluate(()=>globalThis.__takt.filter(r=>r.title));const pos=new Map();let jumps=0;
     for(const r of paints)for(const [k,x] of r.nums){if(!pos.has(k))pos.set(k,new Set());pos.get(k).add(x)}
     if(gesture==='right edge')for(const [k,xs] of pos)if(k<4&&Math.max(...xs)-Math.min(...xs)>1)jumps++;/* 1 px = rounding: on the analysis grid a beat is the REAL detected beat (±3 ms), the tempo follows time-true by ~0.1 % *//* bars 1..3 lie left of the moving end the whole time */
-    /* every gesture: within ONE painted frame the bar numbers are evenly spaced (= one bar length), and that spacing never changes */
-    const gaps=[];for(const r of paints){const n=r.nums.slice().sort((a,b)=>a[0]-b[0]);for(let i=1;i<n.length;i++)if(n[i][0]===n[i-1][0]+1&&n[i][1]<st.w-14)gaps.push(n[i][1]-n[i-1][1])}
+    /* every gesture: within ONE painted frame the bar numbers are evenly spaced (= one bar length; bar 1 sits +4 px right of the left resize handle), and that spacing never changes */
+    const gaps=[];for(const r of paints){const n=r.nums.slice().sort((a,b)=>a[0]-b[0]);for(let i=1;i<n.length;i++)if(n[i][0]===n[i-1][0]+1&&n[i][1]<st.w-14)gaps.push(n[i][1]-n[i-1][1]+(n[i-1][0]===1?4:0))}
     if(gaps.length&&Math.max(...gaps)-Math.min(...gaps)>2)jumps++;
     const titles=[...new Set(paints.map(r=>r.title))];
     const steady=(hi-lo)/hi<0.002&&jumps===0;if(!steady)fail++;
-    console.log((steady?'ok   ':'FAIL ')+mode.padEnd(8)+(open?'Wave Editor ':'import view ')+gesture.padEnd(11)+' bar length '+lo.toFixed(4)+'…'+hi.toFixed(4)+' s · '+counts.length+' counts · '+lens.length+' lengths · '+paints.length+' paints, '+jumps+' bar-number jumps (spacing '+(()=>{const g=[];for(const r of paints){const n=r.nums.slice().sort((a,b)=>a[0]-b[0]);for(let i=1;i<n.length;i++)if(n[i][0]===n[i-1][0]+1)g.push(n[i][1]-n[i-1][1])}return g.length?Math.min(...g)+'…'+Math.max(...g):'-'})()+' px)'+(VERBOSE||jumps?'\n      '+[...pos].map(([k,xs])=>k+'@'+[...xs].join(',')).join(' ')+'\n      '+titles.slice(0,12).join(' | '):'')+(VERBOSE||!steady?'\n      '+samples.map(q=>(q.e-q.s).toFixed(3)+'/'+q.bars).join(' '):''));
+    console.log((steady?'ok   ':'FAIL ')+mode.padEnd(8)+(open?'Wave Editor ':'import view ')+gesture.padEnd(11)+' bar length '+lo.toFixed(4)+'…'+hi.toFixed(4)+' s · '+counts.length+' counts · '+lens.length+' lengths · '+paints.length+' paints, '+jumps+' bar-number jumps (spacing '+(()=>{const g=[];for(const r of paints){const n=r.nums.slice().sort((a,b)=>a[0]-b[0]);for(let i=1;i<n.length;i++)if(n[i][0]===n[i-1][0]+1)g.push(n[i][1]-n[i-1][1]+(n[i-1][0]===1?4:0))}return g.length?Math.min(...g)+'…'+Math.max(...g):'-'})()+' px)'+(VERBOSE||jumps?'\n      '+[...pos].map(([k,xs])=>k+'@'+[...xs].join(',')).join(' ')+'\n      '+titles.slice(0,12).join(' | '):'')+(VERBOSE||!steady?'\n      '+samples.map(q=>(q.e-q.s).toFixed(3)+'/'+q.bars).join(' '):''));
    }
   }
  }

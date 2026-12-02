@@ -1,5 +1,8 @@
 name: build-check
 on: [push, pull_request]
+concurrency:
+  group: build-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   unit-tests:
     runs-on: ubuntu-latest

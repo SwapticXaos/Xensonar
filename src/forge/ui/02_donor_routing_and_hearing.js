@@ -9,7 +9,7 @@ function __createDonorRoutingF317(runtime, rawPlayer, engine) {
   const originalStop=runtime.stop.bind(runtime),originalCarrier=runtime.selectCarrier.bind(runtime);
   runtime.selectCarrier=()=>{rawPlayer.stop();if(state.phase!=='idle'){serial++;originalStop();publish({phase:'idle',message:"Donor activation cancelled."});}return originalCarrier();};
   const stopAudio=()=>{rawPlayer.stop();originalStop();engine.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();};
-  runtime.stop=()=>{rawPlayer.stop();globalThis.__XenWaveUIW01?.stopAllAudio?.();if(!invoking&&state.phase!=='idle'){serial++;publish({phase:'idle',message:"Donor activation cancelled."});}originalStop();};
+  runtime.stop=()=>{rawPlayer.stop();if(!invoking&&state.phase!=='idle'){serial++;publish({phase:'idle',message:"Donor activation cancelled."});}originalStop();};
   runtime.subscribe(()=>{const s=runtime.getSnapshot();if(state.phase!=='idle')return;
     if(s.model&&s.source&&remembered?.sourceKey===sourceKey()&&(state.activeId!==remembered.id||state.sourceRevision!==s.sourceRevision))publish({activeId:remembered.id,draftId:remembered.id,sourceRevision:s.sourceRevision,message:''});
     else if(state.activeId&&s.sourceRevision!==state.sourceRevision)publish({activeId:null,draftId:'',sourceRevision:-1,message:''});

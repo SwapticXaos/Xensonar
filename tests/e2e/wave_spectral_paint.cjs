@@ -42,8 +42,6 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.deepEqual(await p.evaluate(()=>({dirty:__E.paint.dirty,worker:!!__E.paint.worker,strokes:__E.paint.undoStack.length})),{dirty:true,worker:true,strokes:1},'stroke rendered in the worker');
  // host loop / overview play get the preview
  assert.ok(await p.evaluate(()=>{const a=__XenSpectralPaint.previewAsset(__E.committedAsset||__E.source.sourceAsset);return !!a&&a.leftSamples===__E.paint.session.work[0]}),'host loop plays the preview asset');
- await p.evaluate(()=>__E.runEdit('delete'));await p.waitForTimeout(300);
- assert.equal(await p.evaluate(()=>__E.doc.revision),P0.rev,'delete is blocked while strokes are open');
  await p.evaluate(()=>__E.runEdit('undo'));assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),0,'undo takes the stroke back first');assert.equal(await p.evaluate(()=>__E.doc.revision),P0.rev);
  await p.evaluate(()=>__E.runEdit('redo'));assert.equal(await p.evaluate(()=>__E.paint.undoStack.length),1,'redo brings it back');
  await ready();

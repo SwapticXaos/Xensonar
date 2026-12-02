@@ -25,7 +25,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  // --- the header holds all tools; the shared ones carry the Forge artwork
  const tools=await p.evaluate(()=>[...document.querySelectorAll('[data-xwe-paint-tools] [data-xwe-paint-tool]')].map(b=>({id:b.dataset.xwePaintTool,forge:b.dataset.xweForgeIcon==='true'})));
  console.log('header tools:',tools.map(t=>t.id+(t.forge?'*':'')).join(' '));
- assert.deepEqual(tools.map(t=>t.id),['select','partial','brush','line','timbre','harmonic','noise','spray','formant','stamp','donor','clone','gradient','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
+ assert.deepEqual(tools.map(t=>t.id),['select','partial','livegrid','brush','line','timbre','harmonic','noise','spray','formant','stamp','donor','clone','gradient','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
  assert.deepEqual(tools.filter(t=>t.forge).map(t=>t.id).sort(),['blur','eraser','spray','stamp']);
  const tool=async id=>{await p.locator(`[data-xwe-paint-tools] [data-xwe-paint-tool="${id}"]`).click();await p.waitForTimeout(250)};
  const box=async()=>p.evaluate(()=>{const r=__C.getBoundingClientRect();return {l:r.left,t:r.top,w:r.width,h:r.height}});
