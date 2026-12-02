@@ -1345,10 +1345,79 @@ class Editor{
  this.pitchInput=this.field(edits,'Pitch (ratio or cents)','text',this.pitchInput?.value||'0',{'data-xwe-pitch':'true',title:'Retune the selection (or the whole file) without changing its length. A frequency ratio (3/2, 7:4, 81/80) or cents (50, -1200, 386.3). Between ¼ and 4.'});
  this.timeInput=this.field(edits,'Length × (factor or ratio)','text',this.timeInput?.value||'1',{'data-xwe-time':'true',title:'Make the selection (or the whole file) longer or shorter without changing its pitch. 2 = twice as long, 0.5 = half, 3/2 = one and a half. Between ¼ and 4.'});
  this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the XenSonar pitch engine (the same one the Material Track and the Multitrack use). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
-/* KEY-GRID-01: the Live Room's active grid (tuning + mode + mute pattern, without its root and without the Bass Grid) onto the purple mask — at most one song part; the root comes from the song (deep analysis) */
-this.gridApplyButton=chromaticButton('analyze','Apply Live Room Grid',()=>this.paint?.applyLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100),{title:'Retunes the notes in the purple mask (at most one song part) onto the grid that is active in the Live Room right now: its tuning, mode and mute pattern — not its root (the root is analysed from the song) and not the Bass Grid. Each note moves as a whole (its overtones go with it, vibrato stays). One undoable edit.','data-xwe-live-grid':'true'});this.gridApplyButton.setAttribute('data-xwe-chromatic-action','live-grid');edits.append(this.gridApplyButton);
-this.gridStrength=$('select',{class:'xwe-grid-strength','data-xwe-live-grid-strength':'true',title:'How far the notes move onto the grid (100 % = exactly on it)'});for(const v of [100,75,50,25])this.gridStrength.append($('option',{value:String(v)},v+' %'));edits.append(this.gridStrength);
-this.gridApplyElement=$('div',{class:'xwe-tonal xwe-hidden','data-xwe-live-grid-result':'true','aria-live':'polite'});edits.append(this.gridApplyElement);
+/* KEY-GRID-01/02/03: Live Room Harmony Card — live grid status readout, 1-click presets, labelled 2×2 options, non-destructive ▶ Preview & instant Apply */
+ const liveGridOpts=()=>{
+  const v=this.gridVoicing?.value||'keep';
+  return {
+   mapMode:this.gridMapMode?.value||'snap',
+   spread:v==='spread1'?1:v==='spread2'?2:v==='tight1'?-1:v==='tetradSpread'?1:0,
+   addVoice:v==='tetrad'||v==='tetradSpread',
+   rootSource:this.gridRootSource?.value||'song',
+  };
+ };
+ const harmonyCard=$('div',{class:'xwe-harmony-card','data-xwe-harmony-card':'true'});
+ const harmonyHead=$('div',{class:'xwe-harmony-head'});
+ harmonyHead.append($('span',{class:'xwe-harmony-title'},'Live Room Harmony'));
+ this.gridStatusBadge=$('span',{class:'xwe-harmony-status','data-xwe-live-grid-status':'true',title:'Currently armed Live Room tuning, mode, open steps and root frequency (click to refresh)'});
+ const refreshGridStatus=()=>{
+  const g=root.__XenLiveGrid?.snapshot?.();
+  if(!this.gridStatusBadge)return;
+  if(!g){
+   this.gridStatusBadge.textContent='Open Live Room once to arm grid';
+   this.gridStatusBadge.dataset.ready='false';
+   return;
+  }
+  const hz=g.rootHz>0?` · ${Math.round(g.rootHz)} Hz`:'';
+  this.gridStatusBadge.textContent=`${g.tuningLabel} · ${g.modeLabel} (${g.allowed.length}/${g.steps.length})${hz}`;
+  this.gridStatusBadge.dataset.ready=String(g.allowed.length>0);
+ };
+ this.refreshGridStatus=refreshGridStatus;
+ this.gridStatusBadge.addEventListener('click',refreshGridStatus);
+ harmonyCard.addEventListener('pointerenter',refreshGridStatus);
+ harmonyHead.append(this.gridStatusBadge);
+ harmonyCard.append(harmonyHead);
+ const presetsRow=$('div',{class:'xwe-harmony-presets',role:'group','aria-label':'Harmony presets'});
+ const PRESETS=[
+  ['tune','Tune','Snap each voice cleanly to the nearest open Live Room grid step (keeps original chord voicing)','snap','keep'],
+  ['mode','Mode Shift','Map detected source scale degrees order-preservingly onto the Live Room mode (e.g. Phrygian → Lydian, Minor → Major)','degree','keep'],
+  ['open','Open Chord','Anchor the bass voice and spread upper chord voices upward across open Live Room grid steps','snap','spread1'],
+  ['tetrad','+ Tetrad','Transform triads into 4-voice chords by synthesizing a missing color tone (7th/6th/9th) from the recording\'s own harmonic stems','snap','tetrad'],
+ ];
+ const presetBtns=[];
+ const syncHarmonyPresets=()=>{
+  const m=this.gridMapMode?.value||'snap',v=this.gridVoicing?.value||'keep';
+  for(const [btn,pm,pv] of presetBtns)btn.setAttribute('aria-pressed',String(m===pm&&v===pv));
+ };
+ for(const [id,lbl,tip,pm,pv] of PRESETS){
+  const b=$('button',{type:'button',class:'xwe-harmony-preset','data-xwe-live-grid-preset':id,'aria-pressed':'false',title:tip,onclick:()=>{
+   if(this.gridMapMode)this.gridMapMode.value=pm;
+   if(this.gridVoicing)this.gridVoicing.value=pv;
+   if(this.gridStrength)this.gridStrength.value='100';
+   syncHarmonyPresets();refreshGridStatus();
+  }},lbl);
+  presetBtns.push([b,pm,pv]);presetsRow.append(b);
+ }
+ harmonyCard.append(presetsRow);
+ this.gridStrength=$('select',{class:'xwe-grid-strength','data-xwe-live-grid-strength':'true',title:'How far the notes move onto the grid (100 % = exact)'});for(const v of [100,75,50,25])this.gridStrength.append($('option',{value:String(v)},v+' %'));
+ this.gridMapMode=$('select',{class:'xwe-grid-strength','data-xwe-live-grid-map':'true',title:'Nearest step: snaps each voice to the closest open grid step (with chord collision avoidance). Mode map: maps detected source scale degrees order-preservingly onto the target Live Room mode (e.g. Phrygian → Lydian, Minor → Major).'});
+ for(const [val,lbl] of [['snap','Nearest step'],['degree','Mode map (Scale → Scale)']])this.gridMapMode.append($('option',{value:val},lbl));
+ this.gridVoicing=$('select',{class:'xwe-grid-strength','data-xwe-live-grid-voicing':'true',title:'Voicing: keep chord spacing, spread upper chord voices across open grid steps, or synthesize a missing 4th chord voice (Triad → Tetrad) from the recording\'s own harmonic stems.'});
+ for(const [val,lbl] of [['keep','Keep voicing'],['spread1','Spread +1 step'],['spread2','Spread +2 steps'],['tight1','Tighten −1 step'],['tetrad','+ 4th voice (Tetrad)'],['tetradSpread','+ 4th & Spread']])this.gridVoicing.append($('option',{value:val},lbl));
+ this.gridRootSource=$('select',{class:'xwe-grid-strength','data-xwe-live-grid-root':'true',title:'Song root: analysed automatically from the selection (works from 0.5 s up). Live Room root: anchors directly to the Live Room\'s root frequency.'});
+ for(const [val,lbl] of [['song','Song root'],['live','Live Room root']])this.gridRootSource.append($('option',{value:val},lbl));
+ for(const sel of [this.gridStrength,this.gridMapMode,this.gridVoicing,this.gridRootSource])sel.addEventListener('change',syncHarmonyPresets);
+ const gridField=(lbl,el)=>{const w=$('label',{class:'xwe-grid-field'});w.append($('span',{class:'xwe-grid-field-lbl'},lbl),el);return w};
+ const gridOptsRow=$('div',{class:'xwe-grid-opts'});
+ gridOptsRow.append(gridField('Strength',this.gridStrength),gridField('Mapping',this.gridMapMode),gridField('Voicing',this.gridVoicing),gridField('Root',this.gridRootSource));
+ harmonyCard.append(gridOptsRow);
+ const gridActions=$('div',{class:'xwe-grid-actions'});
+ this.gridPreviewButton=$('button',{type:'button',class:'xwe-grid-preview-btn','data-xwe-live-grid-preview':'true','aria-pressed':'false',title:'Non-destructive audition of the Live Room Grid harmony transform on the purple selection (does not modify audio; Apply immediately reuses this render)',onclick:()=>this.paint?.previewLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100,liveGridOpts())},'▶ Preview');
+ this.gridApplyButton=chromaticButton('analyze','Apply Live Room Grid',()=>this.paint?.applyLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100,liveGridOpts()),{title:'Retunes and re-harmonizes the purple selection (down to 0.5 s chords or a whole song part) onto the Live Room grid: tuning, mode and mute pattern. Carves moved source partials cleanly, supports Mode Map (e.g. Phrygian → Lydian, Minor → Major), Voicing Spread, and Triad → Tetrad (+ 4th voice). One undoable edit.','data-xwe-live-grid':'true'});this.gridApplyButton.setAttribute('data-xwe-chromatic-action','live-grid');
+ gridActions.append(this.gridPreviewButton,this.gridApplyButton);
+ harmonyCard.append(gridActions);
+ this.gridApplyElement=$('div',{class:'xwe-tonal xwe-hidden','data-xwe-live-grid-result':'true','aria-live':'polite'});harmonyCard.append(this.gridApplyElement);
+ edits.append(harmonyCard);
+ syncHarmonyPresets();refreshGridStatus();
  this.pitchNotice=$('p',{class:'xwe-small','data-xwe-pitch-notice':'true','aria-live':'polite'},'');edits.append(this.pitchNotice);
  edits.append($('div',{class:'xwe-subhead'},'Analysis'));
  edits.append(chromaticButton('analyze','Analyze Selection',()=>this.analyze()));this.analysisElement=$('div',{class:'xwe-analysis xwe-hidden'});edits.append(this.analysisElement);

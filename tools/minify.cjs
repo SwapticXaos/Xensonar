@@ -8,8 +8,14 @@
  * - <style>: CSS minified.
  * Everything else (markup, other script types) is copied unchanged. esbuild is pinned in tools/slim/package.json, so the output
  * is reproducible (CI: npm ci --prefix tools/slim). */
-const esbuild=require('./slim/node_modules/esbuild');
+let esbuild=null;
+try{esbuild=require('./slim/node_modules/esbuild')}catch{}
 const input=require('fs').readFileSync(0,'utf8');
+if(!esbuild){
+ process.stderr.write('[minify] esbuild not installed — writing unminified HTML (run `npm ci --prefix tools/slim` to enable compaction)\n');
+ process.stdout.end(input);
+ return;
+}
 (async()=>{
  const parts=[];let last=0;const re=/<(script|style)\b([^>]*)>/gi;let m;
  while((m=re.exec(input))){
