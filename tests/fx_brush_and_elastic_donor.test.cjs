@@ -419,3 +419,231 @@ test('FX Brush binds to Offline Effect Chain, never blocks on active stages, and
   assert.equal(paint.donorMode, 'fuse', 'Elastic Timbre Fusion is default donor mode');
   paint.dispose();
 });
+
+function bandEnergyAt(pcm, sr, centerSec, fLo, fHi) {
+  const N = 2048;
+  const off = Math.max(0, Math.min(pcm.length - N, Math.round(centerSec * sr - N / 2)));
+  let sum = 0;
+  const kLo = Math.max(1, Math.floor((fLo * N) / sr));
+  const kHi = Math.min(N / 2 - 1, Math.ceil((fHi * N) / sr));
+  for (let k = kLo; k <= kHi; k++) {
+    let re = 0;
+    let im = 0;
+    const w = (2 * Math.PI * k) / N;
+    for (let n = 0; n < N; n++) {
+      const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (N - 1));
+      const x = pcm[off + n] * win;
+      re += x * Math.cos(w * n);
+      im -= x * Math.sin(w * n);
+    }
+    sum += re * re + im * im;
+  }
+  return sum;
+}
+
+test('Forge Material Motion (fuse): counter-moving 2-voice glissandos carry full Donor timbre on BOTH voices with zero raw donor anchor leak', () => {
+  const { core } = loadCoreAndPaint(makeWindow());
+  const sr = 44100;
+  const dur = 1.2;
+  const n = Math.round(sr * dur);
+  // Carrier: Voice 1 glides UP 200 -> 380 Hz, Voice 2 glides DOWN 520 -> 260 Hz (pure sines, so ALL 3rd harmonics come 100% from Donor!)
+  const carrier = new Float32Array(n);
+  let p1 = 0;
+  let p2 = 0;
+  const f1At = t => 200 * Math.pow(380 / 200, t / dur);
+  const f2At = t => 520 * Math.pow(260 / 520, t / dur);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const env = Math.min(1, i / (sr * 0.02), (n - 1 - i) / (sr * 0.02));
+    p1 += (2 * Math.PI * f1At(t)) / sr;
+    p2 += (2 * Math.PI * f2At(t)) / sr;
+    carrier[i] = env * 0.22 * (Math.sin(p1) + Math.sin(p2));
+  }
+  // Donor: 150 Hz with dominant 3rd harmonic (450 Hz)
+  const donorPcm = synthTone(sr, 0.5, 150, [0.35, 0.2, 1.0, 0.15]);
+  const donor = core.prepDonor({ start: 0, channels: [donorPcm] }, sr);
+  assert.ok(Math.abs(donor.refHz - 150) < 4, `donor refHz detected accurately (${donor.refHz.toFixed(1)} Hz)`);
+
+  const an = core.analyze({ start: 0, channels: [carrier] }, sr, 0, n);
+  const skel = core.skeleton(core.partials(an), an.lay.frames);
+  assert.ok(skel.vid, 'skeleton provides persistent voice IDs');
+
+  const fields = core.createFields(an);
+  fields['dn:g:fuse'] = [new Float32Array(an.lay.frames * core.ROWS).fill(1.0)];
+  const out = core.render(an, fields, {
+    donors: {
+      g: {
+        data: donor,
+        timing: 'elastic',
+        follow: true,
+        octave: 'exact',
+        shape: 'recipe',
+        vibrato: 'song',
+        cents: 0,
+        levelDb: 0,
+        anchor: 0,
+        skel,
+        flux: skel.flux,
+        onsets: skel.onsets,
+      },
+    },
+  }).channels[0];
+
+  // Check early (t=0.25 s) and late (t=0.95 s) slices: BOTH voices' 3rd harmonics track their exact counter-moving pitches!
+  for (const t of [0.25, 0.95]) {
+    const h3v1 = 3 * f1At(t);
+    const h3v2 = 3 * f2At(t);
+    const e1 = bandEnergyAt(out, sr, t, h3v1 - 45, h3v1 + 45);
+    const e2 = bandEnergyAt(out, sr, t, h3v2 - 45, h3v2 + 45);
+    const eRawDonor = bandEnergyAt(out, sr, t, 130, 170);
+    assert.ok(e1 > eRawDonor * 15, `t=${t}s voice 1 3rd harmonic (${h3v1.toFixed(0)} Hz) carries donor timbre (e1=${e1.toFixed(1)} vs raw150=${eRawDonor.toFixed(2)})`);
+    assert.ok(e2 > eRawDonor * 15, `t=${t}s voice 2 3rd harmonic (${h3v2.toFixed(0)} Hz) carries donor timbre (e2=${e2.toFixed(1)} vs raw150=${eRawDonor.toFixed(2)})`);
+  }
+});
+
+test('Inharmonic bell Donor with follow=true STILL transposes pitch-relatively along the Carrier melody (never falls back to raw pitch)', () => {
+  const { core } = loadCoreAndPaint(makeWindow());
+  const sr = 44100;
+  // Inharmonic bell donor: 1.0, 2.76, 5.40 (no integer harmonic series!)
+  const dLen = Math.round(sr * 0.5);
+  const bell = new Float32Array(dLen);
+  for (let i = 0; i < dLen; i++) {
+    const t = i / sr;
+    const env = Math.min(1, i / (sr * 0.005)) * Math.exp(-t * 4);
+    bell[i] = env * 0.25 * (Math.sin(2 * Math.PI * 220 * t) + 0.8 * Math.sin(2 * Math.PI * 607.2 * t) + 0.6 * Math.sin(2 * Math.PI * 1188 * t));
+  }
+  const donor = core.prepDonor({ start: 0, channels: [bell] }, sr);
+  assert.ok(donor.refHz >= 110 && donor.refHz <= 660, `inharmonic donor always gets valid refHz (${donor.refHz.toFixed(1)} Hz)`);
+
+  // Carrier melody: 200 Hz (0..0.6s) -> 360 Hz (0.6..1.2s)
+  const n = Math.round(sr * 1.2);
+  const carrier = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const f = t < 0.6 ? 200 : 360;
+    carrier[i] = 0.3 * Math.sin(2 * Math.PI * f * t);
+  }
+  const an = core.analyze({ start: 0, channels: [carrier] }, sr, 0, n);
+  const skel = core.skeleton(core.partials(an), an.lay.frames);
+  const fields = core.createFields(an);
+  fields['dn:b:fuse'] = [new Float32Array(an.lay.frames * core.ROWS).fill(1.0)];
+  const out = core.render(an, fields, {
+    donors: {
+      b: {
+        data: donor,
+        timing: 'elastic',
+        follow: true,
+        octave: 'exact',
+        shape: 'recipe',
+        vibrato: 'song',
+        cents: 0,
+        levelDb: 0,
+        anchor: 0,
+        skel,
+        flux: skel.flux,
+        onsets: skel.onsets,
+      },
+    },
+  }).channels[0];
+
+  // Spectral centroid of note 2 (360 Hz) must shift upward proportionally vs note 1 (200 Hz)
+  const centroidAt = centerSec => {
+    const N = 2048;
+    const off = Math.round(centerSec * sr - N / 2);
+    let num = 0;
+    let den = 0;
+    for (let k = 4; k < 400; k++) {
+      let re = 0;
+      let im = 0;
+      const w = (2 * Math.PI * k) / N;
+      for (let i = 0; i < N; i++) {
+        const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+        const x = out[off + i] * win;
+        re += x * Math.cos(w * i);
+        im -= x * Math.sin(w * i);
+      }
+      const p = re * re + im * im;
+      num += p * (k * sr) / N;
+      den += p;
+    }
+    return den > 0 ? num / den : 0;
+  };
+  const c1 = centroidAt(0.3);
+  const c2 = centroidAt(0.9);
+  const ratio = c2 / Math.max(1, c1);
+  assert.ok(ratio > 1.45 && ratio < 2.2, `inharmonic bell timbre transposes with melody (c1=${c1.toFixed(0)} Hz -> c2=${c2.toFixed(0)} Hz, ratio=${ratio.toFixed(2)})`);
+});
+
+test('Follow=true suppresses raw Donor pitch bleed on unpitched percussive noise, while Keep Donor Root (follow=false) allows fixed-pitch variation', () => {
+  const { core } = loadCoreAndPaint(makeWindow());
+  const sr = 22050;
+  const n = Math.round(sr * 0.6);
+  const noise = new Float32Array(n);
+  let seed = 4242;
+  for (let i = 0; i < n; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    noise[i] = ((seed / 0xffffffff) * 2 - 1) * 0.25;
+  }
+  const donorPcm = synthTone(sr, 0.4, 440, [1.0]);
+  const donor = core.prepDonor({ start: 0, channels: [donorPcm] }, sr);
+  const an = core.analyze({ start: 0, channels: [noise] }, sr, 0, n);
+  const skel = core.skeleton(core.partials(an), an.lay.frames);
+  const fields = core.createFields(an);
+  fields['dn:n:fuse'] = [new Float32Array(an.lay.frames * core.ROWS).fill(1.0)];
+
+  const run = follow => core.render(an, fields, {
+    donors: {
+      n: { data: donor, timing: 'elastic', follow, octave: 'exact', shape: 'recipe', vibrato: 'song', cents: 0, levelDb: 0, anchor: 0, skel: follow ? skel : null },
+    },
+  }).channels[0];
+
+  const outFollow = run(true);
+  const outRoot = run(false);
+  const e440Follow = bandEnergy(outFollow, sr, 415, 465);
+  const e440Root = bandEnergy(outRoot, sr, 415, 465);
+  const eWideFollow = bandEnergy(outFollow, sr, 1000, 3000);
+  assert.ok(e440Root > e440Follow * 8, `Keep Donor Root injects 440 Hz (${e440Root.toFixed(1)}) while follow=true suppresses raw-pitch leak on noise (${e440Follow.toFixed(1)})`);
+  assert.ok(eWideFollow > 0.5, `follow=true preserves the percussive carrier energy (${eWideFollow.toFixed(1)})`);
+});
+
+test('Elastic articulation: sustained note stays in Donor sustain core; broken line re-triggers Donor bright attack', () => {
+  const { core } = loadCoreAndPaint(makeWindow());
+  const sr = 22050;
+  // Donor at 220 Hz: bright high-harmonic burst (h=6,7,8) ONLY in first 55 ms, warm fundamental-only sustain after
+  const dLen = Math.round(sr * 0.45);
+  const donorPcm = new Float32Array(dLen);
+  for (let i = 0; i < dLen; i++) {
+    const t = i / sr;
+    const atkBurst = t < 0.055 ? Math.sin((Math.PI * t) / 0.055) : 0;
+    const bodyEnv = Math.min(1, t / 0.008) * Math.min(1, (0.45 - t) / 0.02);
+    donorPcm[i] = bodyEnv * 0.25 * Math.sin(2 * Math.PI * 220 * t)
+      + atkBurst * 0.25 * (Math.sin(2 * Math.PI * 1320 * t) + Math.sin(2 * Math.PI * 1540 * t));
+  }
+  const donor = core.prepDonor({ start: 0, channels: [donorPcm] }, sr);
+
+  // Carrier: held 330 Hz note (0.05..0.75s), silent break (0.75..0.95s), re-started 330 Hz note (0.95..1.45s)
+  const n = Math.round(sr * 1.5);
+  const carrier = new Float32Array(n);
+  for (const [t0, t1] of [[0.05, 0.75], [0.95, 1.45]]) {
+    for (let i = Math.round(t0 * sr); i < Math.round(t1 * sr); i++) {
+      const t = i / sr;
+      const env = Math.min(1, (t - t0) / 0.01, (t1 - t) / 0.01);
+      carrier[i] = env * 0.3 * Math.sin(2 * Math.PI * 330 * t);
+    }
+  }
+  const an = core.analyze({ start: 0, channels: [carrier] }, sr, 0, n);
+  const skel = core.skeleton(core.partials(an), an.lay.frames);
+  const fields = core.createFields(an);
+  fields['dn:a:fuse'] = [new Float32Array(an.lay.frames * core.ROWS).fill(1.0)];
+  const out = core.render(an, fields, {
+    donors: {
+      a: { data: donor, timing: 'elastic', follow: true, octave: 'exact', shape: 'recipe', vibrato: 'song', cents: 0, levelDb: 0, anchor: 0, skel, flux: skel.flux, onsets: skel.onsets },
+    },
+  }).channels[0];
+
+  // Bright 6th+7th transposed donor attack sits at 6*330=1980 Hz & 7*330=2310 Hz
+  const eSusHi = bandEnergyAt(out, sr, 0.45, 1850, 2450);
+  const eReAtkHi = bandEnergyAt(out, sr, 0.99, 1850, 2450);
+  assert.ok(eReAtkHi > eSusHi * 3, `broken line re-triggers donor bright attack (${eReAtkHi.toFixed(1)}) while sustained middle stays warm (${eSusHi.toFixed(1)})`);
+});
+

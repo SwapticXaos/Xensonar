@@ -30,6 +30,9 @@ function makeSpectralPaintCore(){
    }
   }
  }
+ /* Exact autocorrelation of the Hann analysis window (used to unbias FFT autocorrelation for accurate low-f0 pitch detection) */
+ const winAcf=new Float64Array(K);
+ {im.fill(0);for(let i=0;i<N;i++)re[i]=win[i];fft();for(let k=0;k<N;k++){re[k]=re[k]*re[k]+im[k]*im[k];im[k]=0}fft();const w0=re[0]||1;for(let k=0;k<K;k++)winAcf[k]=re[k]/w0}
  const maxHz=sr=>Math.min(20000,sr/2*.98);
  /** frequency axis shared with the Spectrum view: u = 0 at 30 Hz, 1 at maxHz */
  function axis(sr){
@@ -121,19 +124,24 @@ function makeSpectralPaintCore(){
   /* optional fields (created only when a tool needs them): add (painted energy, 1 = −18 dBFS sine per bin) + grain (1 tonal … 0 noise),
      blur (+ smooth / − sharpen), gate (threshold strength), smear (delay echoes), dodge (+ brighten / − darken the loud parts) */
   const fxSlots=Object.keys(fields).filter(n=>n.startsWith('fx:')&&opts.wets?.[n.slice(3)]&&fields[n]?.[0]).map(n=>[n,opts.wets[n.slice(3)]]);
-  /* Donor brush: 'dn:<slot>:<mode>' fields fuse a donor's extracted structural timbre into the carrier's detected wave/note structure.
-     Modes:
-       fuse Elastic Fusion (default) — structure-aware transfer: donor's harmonic partial structure tracks each carrier note's f0,
-            donor's formants shape the body, donor's unpitched breath/transient residual follows the carrier's own attacks & dynamics,
-            and donor's Attack→Sustain→Release arc stretches elastically to every carrier note without loop seams or static mix-paste
-       res  Resonance — carrier keeps its partials and time, its spectral envelope moves towards the donor's formants, level-neutral
-       tex  Texture   — carrier's envelope filled with the donor's elastic fine structure (harmonic + breath/grain)
-       mor  Morph     — log-magnitude morph towards the donor's elastic transposed spectrum (level-matched), carrier phase
-       rep  Replace   — elastically time-mapped cross-fade to the donor's transposed spectrum, level-matched
+  /* Donor brush: 'dn:<slot>:<mode>' weaves a donor's timbre into the Rich Carrier's analyzed voice skeleton
+     using the Spectral Forge Sound Material · Motion / Klanggestalt peak-locked Phase-Vocoder transport:
+     - Each active Carrier voice (melody, chord, counter-moving glissando) independently transports the donor's
+       complete complex spectrum by q = carrierF0 / donorRefHz with continuous trapezoidal phase integration
+       (old.angle + π*(old.target + target)*HOP/sr) and zero-phase-aligned fractional lobe shifts.
+     - Continuous lines sustain elastically through the donor's sustain core; broken lines re-trigger its attack.
+     - Modes:
+       fuse Timbre Weave (default) — Carrier drives pitch, polyphony & dynamics; Donor gives full phase-coherent timbre
+       res  Resonance — carrier keeps its partials and time, its spectral envelope moves towards the donor's formants
+       tex  Texture   — carrier's spectral envelope filled with the donor's phase-coherent transposed fine structure
+       mor  Morph     — log-magnitude morph towards the transposed donor spectrum (level-matched), carrier phase
+       rep  Replace   — phase-coherent donor transport takes over with the donor's own dynamics (level-matched)
        mot  Motion    — donor's band loudness contour (rhythm / dynamics, relative to its mean) imposed on the carrier */
   const DN_MODES=['fuse','res','tex','mor','rep','mot'];
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
-  const dnPV={},dnEnvC={},dnTmp=new Float64Array(K),dnMag=new Float64Array(K),dnPh=new Float64Array(K),dnEnvRows={};
+  const dnPV={},dnEnvC={},dnMag=new Float64Array(K),dnPaintW=new Float64Array(K);
+  const dnSumRe=new Float64Array(K),dnSumIm=new Float64Array(K),dnSumEnv=new Float64Array(K),dnSumRepRe=new Float64Array(K),dnSumRepIm=new Float64Array(K);
+  const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const rowAt=k=>ax.row[k],envAt=(rows,k)=>{const rp=ax.row[k],r0=rp|0,r1=r0<ROWS-1?r0+1:r0,f=rp-r0;return rows[r0]*(1-f)+rows[r1]*f};
   /* seamless elastic frame mapping over a donor's analyzed structure (activeStart..attackEnd..susStart..susEnd..activeEnd).
      Returns {fA, fB, mix} so any note duration (short staccato or long drone) stretches smoothly without jump clicks or silent loops. */
@@ -168,6 +176,65 @@ function makeSpectralPaintCore(){
    const stretch=nLen>effAtk+2?clamp(susSpan/Math.max(susSpan,nLen-effAtk),.35,1.25):1;
    return pingPong(susAge*stretch,s0,s1);
   };
+  /* Synthesizes ONE voice's full complex Donor spectrum (dnVRe, dnVIm) at transposition ratio q via Forge-grade
+     peak-locked Phase-Vocoder transport (zero-phase-aligned fractional lobe shifts + trapezoidal phase integration). */
+  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow)=>{
+   dnVRe.fill(0);dnVIm.fill(0);
+   const fA=mp.fA,fB=mp.fB,mix=mp.mix,fSrc=mix<.5?fA:fB;
+   const peaks=timed?(D.peaks?.[fSrc]||[]):(D.avgPeaks||[]);
+   const continuous=vState.lastM===mNow-1&&vState.peaks.length>0;
+   const oldPeaks=continuous?vState.peaks:[];
+   for(let i=0;i<oldPeaks.length;i++)oldPeaks[i].used=false;
+   const curPeaks=[];
+   let oldIdx=0;
+   for(let i=0;i<peaks.length;i++){
+    const pk=peaks[i],hz=pk.hz,target=hz*q;
+    let old=null,dist=Infinity;
+    const tol=ax.binHz*2+hz*.035;
+    while(oldIdx<oldPeaks.length&&oldPeaks[oldIdx].hz<hz-tol)oldIdx++;
+    for(let oi=oldIdx;oi<oldPeaks.length&&oldPeaks[oi].hz<=hz+tol;oi++){
+     const op=oldPeaks[oi];if(op.used)continue;
+     const d=Math.abs(op.hz-hz);if(d<dist){dist=d;old=op}
+    }
+    if(old)old.used=true;
+    const angle=old?wrap(old.angle+Math.PI*(old.target+target)*HOP/sr):pk.az;
+    curPeaks.push({bin:pk.b,hz,target,angle,azOrig:pk.az,used:false});
+   }
+   vState.peaks=curPeaks;vState.lastM=mNow;
+   if(!curPeaks.length)return 0;
+   const magA=timed?D.mag.subarray(fA*K,fA*K+K):D.avgMag;
+   const magB=timed&&mix>1e-4&&fB!==fA?D.mag.subarray(fB*K,fB*K+K):null;
+   const angZ=timed?D.angZp.subarray(fSrc*K,fSrc*K+K):D.avgAngZp;
+   const envA=timed?D.env.subarray(fA*ROWS,fA*ROWS+ROWS):D.avgEnv;
+   const envB=timed&&mix>1e-4&&fB!==fA?D.env.subarray(fB*ROWS,fB*ROWS+ROWS):null;
+   const envAtBinF=x=>{
+    const rp=clamp(Math.log(Math.max(x*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(ROWS-1),r0=rp|0,r1=r0<ROWS-1?r0+1:r0,fr=rp-r0;
+    const a0=envA[r0]*(1-fr)+envA[r1]*fr;
+    return envB?a0*(1-mix)+(envB[r0]*(1-fr)+envB[r1]*fr)*mix:a0;
+   };
+   const invBinHz=1/ax.binHz;
+   for(let j=1,pi=0;j<K-1;j++){
+    while(pi+1<curPeaks.length&&Math.abs(curPeaks[pi+1].bin-j)<Math.abs(curPeaks[pi].bin-j))pi++;
+    const pk=curPeaks[pi];
+    const dest=pk.target*invBinHz+(j-pk.bin);
+    if(dest<1||dest>=K-2)continue;
+    let amp=magB?magA[j]*(1-mix)+magB[j]*mix:magA[j];
+    if(amp<=1e-12)continue;
+    if(!recipe){
+     const eSrc=envAtBinF(j),eDst=envAtBinF(dest);
+     amp*=Math.exp(clamp((eDst-eSrc)*.96,-2.77,2.77));
+    }
+    const phZ=wrap(pk.angle+wrap(angZ[j]-pk.azOrig));
+    const dr=amp*Math.cos(phZ),di=amp*Math.sin(phZ);
+    const a=dest|0,fr=dest-a,sA=(a&1)?-1:1;
+    /* Restore causal-window alternating bin sign (-1)^a so fractional bin splits add constructively at window center */
+    dnVRe[a]+=sA*dr*(1-fr);dnVIm[a]+=sA*di*(1-fr);
+    dnVRe[a+1]-=sA*dr*fr;dnVIm[a+1]-=sA*di*fr;
+   }
+   let energy=0;
+   for(let k=1;k<K-1;k++)energy+=dnVRe[k]*dnVRe[k]+dnVIm[k]*dnVIm[k];
+   return energy;
+  };
   const applyDonors=(c,m,tau,fo)=>{
    const S=st[c];let any=false,envC=null;
    for(const {cfg,modes} of donorSlots){
@@ -180,7 +247,6 @@ function makeSpectralPaintCore(){
      return Math.max(0,m-(cfg.anchor??0));
     };
     const baseMap=timed?elasticMap(D,onsetAge(),0,timing):{fA:0,fB:0,mix:0};
-    const fr=baseMap.fA;
     const lvl=(cfg.levelDb||0)/20*Math.LN10,off=Math.pow(2,(cfg.cents||0)/1200);
     if(!envC){for(let k=0;k<K;k++)dnMag[k]=Math.hypot(S.yr[k],S.yi[k]);envC=envRows(dnMag,ax,dnEnvC[c]||(dnEnvC[c]={}))}
     const envAtMap=(mp,k)=>{
@@ -189,127 +255,188 @@ function makeSpectralPaintCore(){
      if(mp.mix<1e-4||mp.fA===mp.fB)return eA;
      return eA*(1-mp.mix)+envAt(D.env.subarray(mp.fB*R,mp.fB*R+R),k)*mp.mix;
     };
-    const envAtBinMap=(mp,x)=>{
-     const rp=clamp(Math.log(Math.max(x*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,f=rp-r0;
-     const rd=E=>E[r0]*(1-f)+E[r1]*f;
-     if(!timed)return rd(D.avgEnv);
-     const eA=rd(D.env.subarray(mp.fA*R,mp.fA*R+R));
-     if(mp.mix<1e-4||mp.fA===mp.fB)return eA;
-     return eA*(1-mp.mix)+rd(D.env.subarray(mp.fB*R,mp.fB*R+R))*mp.mix;
-    };
-    const magAtArr=(Mg,x)=>{if(x<1||x>=K-2)return 0;const k0=x|0,f=x-k0;return Mg[k0]*(1-f)+Mg[k0+1]*f};
-    const magAtMap=(arr,avgArr,mp,x)=>{
-     if(!timed)return magAtArr(avgArr,x);
-     const vA=magAtArr(arr.subarray(mp.fA*K,mp.fA*K+K),x);
-     if(mp.mix<1e-4||mp.fA===mp.fB)return vA;
-     return vA*(1-mp.mix)+magAtArr(arr.subarray(mp.fB*K,mp.fB*K+K),x)*mp.mix;
-    };
-    /* Carrier notes in this frame (with age & noteLen for elastic Attack→Sustain→Release alignment) */
-    const notesM=[];
-    if(cfg.follow&&cfg.skel){
-     const NN=cfg.skel.maxNotes||4;
-     for(let j=0;j<NN;j++){
-      const f0=cfg.skel.f0[m*NN+j];
-      if(f0>0)notesM.push([f0,cfg.skel.age?cfg.skel.age[m*NN+j]:0,cfg.skel.noteLen?cfg.skel.noteLen[m*NN+j]:0]);
-     }
+    /* Painted coverage map across all active donor modes in this frame */
+    let sw=0,sd=0,paintCentroidNum=0,paintCentroidDen=0;
+    dnPaintW.fill(0);
+    for(let k=1;k<K-1;k++){
+     let w=0;for(const [,A] of modes){const v=sampleField(A[c],fo,k)*tau;if(v>w)w=v}
+     dnPaintW[k]=w;if(w<=0)continue;
+     sw+=w;sd+=w*(envAt(envC,k)-envAtMap(baseMap,k));
+     paintCentroidNum+=w*k*ax.binHz;paintCentroidDen+=w;
     }
-    const dP=cfg.vibrato==='donor'&&cfg.dF0s?cfg.dF0s:cfg.dF0,pitchAt=f2=>timed?(dP?.[f2]||cfg.dMain||0):(cfg.dMain||0);
-    const follow=notesM.length>0&&(cfg.dMain>0||cfg.dF0);
-    const mapForNote=(a,nLen)=>(timing==='elastic'||timing==='notes')?elasticMap(D,a,nLen,timing):baseMap;
-    /* → for bin k: list of [q, frameMap, harmonicMatchWeight] */
-    const owners=k=>{
-     if(!follow)return [[off,baseMap,0]];
-     const hz=k*ax.binHz,out=[];let near=null,nd=1e9;
-     for(const [f0,a,nLen] of notesM){
-      const h=Math.max(1,Math.round(hz/f0)),d=Math.abs(1200*Math.log2(hz/(h*f0)));
-      const mp=mapForNote(a,nLen),fD=pitchAt(mp.fA);if(!(fD>0))continue;
-      let q=f0*off/fD;if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));
-      const hw=d<=55?Math.cos(d/55*Math.PI*.5):0;
-      if(d<=55)out.push([q,mp,hw]);
-      if(d<nd){nd=d;near=[q,mp,hw]}
-     }
-     return out.length?out:near?[near]:[[off,baseMap,0]];
-    };
-    /* level match over the painted bins: mean(carrier envelope − donor envelope), within −40 … +20 dB */
-    let sw=0,sd=0;
-    for(let k=1;k<K-1;k++){let w=0;for(const [,A] of modes){const v=sampleField(A[c],fo,k);if(v>w)w=v}if(w<=0)continue;sw+=w;sd+=w*(envAt(envC,k)-envAtMap(baseMap,k))}
-    if(sw<=0)continue;const norm=clamp(sd/sw,-40/20*Math.LN10,20/20*Math.LN10);
+    if(sw<=0)continue;
+    const norm=clamp(sd/sw,-40/20*Math.LN10,20/20*Math.LN10);
     const recipe=cfg.shape==='recipe';
-    const envAtBin=(E,x)=>{const rp=clamp(Math.log(Math.max(x*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,f=rp-r0;return E[r0]*(1-f)+E[r1]*f};
-    let pvPh=null,pvMag=null;
-    if(follow&&cfg.vibrato==='donor'&&timed&&modes.some(([md])=>md==='fuse'||md==='rep'||md==='tex')){
-     const PV=dnPV[cfg.__id||(cfg.__id=Math.random())]||(dnPV[cfg.__id]={}),st2=PV[c]||(PV[c]={peaks:[]});
-     const arg=(f2,j)=>Math.atan2(D.im[f2*K+j],D.re[f2*K+j]),next=[];pvPh=new Float64Array(K);pvMag=new Float64Array(K);
-     const list=notesM.map(([f0,a,nLen])=>{const mp=mapForNote(a,nLen),fD=pitchAt(mp.fA);if(!(fD>0))return null;let q=f0*off/fD;if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));return [q,mp.fA]}).filter(Boolean);
-     for(const [q,f2] of list){
-      const Mg=D.mag.subarray(f2*K,f2*K+K),E=D.env.subarray(f2*R,f2*R+R),f1=f2>0?f2-1:F-1;let mx=0;for(let k=1;k<K-1;k++)if(Mg[k]>mx)mx=Mg[k];
-      const pk=[];for(let j=2;j<K-2;j++)if(Mg[j]>mx*1e-4&&Mg[j]>=Mg[j-1]&&Mg[j]>Mg[j+1])pk.push(j);
-      for(let i=0;i<pk.length;i++){
-       const jp=pk[i],lo=i?Math.floor((pk[i-1]+jp)/2)+1:Math.max(1,jp-6),hi=i<pk.length-1?Math.floor((jp+pk[i+1])/2):Math.min(K-2,jp+6),p=Math.round(jp*q),offB=p-jp;
-       if(p<1||p>=K-1)continue;const wj=TAU*jp/N,dph=wrap(arg(f2,jp)-arg(f1,jp)-wj*HOP)+wj*HOP;
-       let prev=null,bd=2.5;for(const o of st2.peaks){const d=Math.abs(o[0]-p);if(d<bd){bd=d;prev=o}}
-       const acc=prev?prev[1]+dph*q:arg(f2,jp);next.push([p,acc]);
-       for(let j=lo;j<=hi;j++){const k=j+offB;if(k<1||k>=K-1)continue;const mg=Mg[j]*(recipe?1:Math.exp(envAt(E,k)-envAtBin(E,j)));if(mg>pvMag[k]){pvMag[k]=mg;pvPh[k]=acc+(arg(f2,j)-arg(f2,jp))}}
+    const needPV=modes.some(([md])=>md==='fuse'||md==='rep'||md==='tex'||md==='mor');
+    const PV=dnPV[cfg.__id||(cfg.__id=Math.random())]||(dnPV[cfg.__id]={});
+    const PCh=PV[c]||(PV[c]={voices:new Map(),nextVid:1,prevTrack:[],root:{peaks:[],lastM:-9,lastRef:0}});
+    /* Canonical Donor pitch references: explicit override > prepDonor pitch > neutral spectral anchor (NEVER silently 0) */
+    const dF0=cfg.dF0||D.f0||null;
+    const dF0s=cfg.dF0s||D.f0s||null;
+    const dRef=(cfg.dMain>0?cfg.dMain:0)||D.refHz||220;
+    const wantFollow=!!(cfg.follow&&cfg.skel);
+    /* Gather active Carrier voices in frame m (with persistent voice IDs for independent polyphonic PV tracking) */
+    const notesM=[];
+    if(wantFollow){
+     const sk=cfg.skel,NN=sk.maxNotes||4,hasVid=!!sk.vid;
+     const usedPrev=new Uint8Array(PCh.prevTrack.length);
+     const nextTrack=[];
+     for(let j=0;j<NN;j++){
+      const idx=m*NN+j,f0=sk.f0[idx];
+      if(!(f0>0))continue;
+      const age=sk.age?sk.age[idx]:0,nLen=sk.noteLen?sk.noteLen[idx]:0,vw=sk.w?sk.w[idx]:1;
+      let vid=hasVid?sk.vid[idx]:0;
+      if(!(vid>0)){
+       let best=-1,bd=160;
+       if(age>0)for(let p=0;p<PCh.prevTrack.length;p++){if(usedPrev[p])continue;const d=Math.abs(1200*Math.log2(PCh.prevTrack[p].f0/f0));if(d<bd){bd=d;best=p}}
+       if(best>=0){usedPrev[best]=1;vid=PCh.prevTrack[best].vid}else vid=PCh.nextVid++;
+      }
+      nextTrack.push({f0,vid});
+      notesM.push({f0,age,nLen,w:vw>0?vw:1,vid,touched:false,cEnergy:0});
+     }
+     PCh.prevTrack=nextTrack;
+    }
+    const mapForNote=(a,nLen)=>(timing==='elastic'||timing==='notes')?elasticMap(D,a,nLen,timing):baseMap;
+    /* Determine which Carrier voices are selectively touched by the brush in frame m */
+    const activeVoices=[];
+    if(wantFollow&&notesM.length){
+     for(const nv of notesM){
+      let hit=false;
+      for(let h=1;h<=24;h++){
+       const kf=h*nv.f0/ax.binHz;if(kf>=K-1)break;
+       const k0=Math.max(1,Math.floor(kf-1.5)),k1=Math.min(K-2,Math.ceil(kf+1.5));
+       for(let k=k0;k<=k1;k++)if(dnPaintW[k]>1e-4){hit=true;break}
+       if(hit)break;
+      }
+      if(hit){nv.touched=true;activeVoices.push(nv)}
+     }
+     /* Fallback if painted in a gap between harmonics of active voices: follow the voice with nearest partial to paint centroid */
+     if(!activeVoices.length&&paintCentroidDen>0){
+      const pHz=paintCentroidNum/paintCentroidDen;let best=null,bd=1e9;
+      for(const nv of notesM){const h=Math.max(1,Math.round(pHz/nv.f0)),d=Math.abs(1200*Math.log2(pHz/(h*nv.f0)));if(d<bd){bd=d;best=nv}}
+      if(best){best.touched=true;activeVoices.push(best)}
+     }
+     /* Measure each active voice's true Carrier energy (splitting shared harmonics cleanly by voice weight) */
+     dnBinClaim.fill(0);
+     for(const nv of activeVoices){
+      for(let h=1;h<=24;h++){
+       const kf=h*nv.f0/ax.binHz;if(kf>=K-1)break;
+       const k0=Math.max(1,Math.round(kf)-2),k1=Math.min(K-2,Math.round(kf)+2);
+       for(let k=k0;k<=k1;k++)dnBinClaim[k]+=nv.w;
       }
      }
-     st2.peaks=next;
+     for(const nv of activeVoices){
+      let ce=0;
+      for(let h=1;h<=24;h++){
+       const kf=h*nv.f0/ax.binHz;if(kf>=K-1)break;
+       const k0=Math.max(1,Math.round(kf)-2),k1=Math.min(K-2,Math.round(kf)+2);
+       for(let k=k0;k<=k1;k++){const cl=dnBinClaim[k];if(cl>0)ce+=(dnMag[k]*dnMag[k])*(nv.w/cl)}
+      }
+      nv.cEnergy=ce;
+     }
     }
-    const fineAt=(k,running)=>{let v=0;for(const [q,mp] of owners(k)){const x=k/q,mg=running?magAtMap(D.mag,D.avgMag,mp,x):magAtMap(D.mag,D.avgMag,mp,x);if(mg<=0)continue;const fv=mg/Math.exp(envAtBinMap(mp,x));if(fv>v)v=fv}return v};
-    const shifted=(k,running)=>{if(!recipe){const mp=owners(k)[0][1];return fineAt(k,running)*Math.exp(envAtMap(mp,k))}let v=0;for(const [q,mp] of owners(k)){const mg=magAtMap(D.mag,D.avgMag,mp,k/q);if(mg>v)v=mg}return v};
-    /* Carrier frame flux ratio (0..1) so donor breath/transient texture breathes naturally with carrier attacks */
-    const cFlux=cfg.flux&&m<cfg.flux.length?cfg.flux[m]:0;
-    const hasHN=!!(D.harm&&D.noise);
+    const donorRefEnergy=Math.max(1e-18,(D.activeRms||D.struct?.peakRms||1e-3)*(D.activeRms||D.struct?.peakRms||1e-3)*K);
+    const hasPolyPV=needPV&&wantFollow&&activeVoices.length>0;
+    const hasRootPV=needPV&&(!wantFollow||(timing==='hits'&&!activeVoices.length));
+    dnSumRe.fill(0);dnSumIm.fill(0);dnSumEnv.fill(0);dnSumRepRe.fill(0);dnSumRepIm.fill(0);
+    if(hasPolyPV){
+     const gainLvl=Math.exp(lvl),repG=Math.exp(norm+lvl);
+     for(const nv of activeVoices){
+      const mp=mapForNote(nv.age,nv.nLen);
+      const f2=mp.mix<.5?mp.fA:mp.fB;
+      let vSt=PCh.voices.get(nv.vid);
+      if(!vSt){vSt={peaks:[],lastM:-9,lastRef:0};PCh.voices.set(nv.vid,vSt)}
+      /* Donor reference pitch for this voice:
+         - vibrato 'donor': smoothed donor pitch (dF0s) so the donor's own vibrato/slides ride on the carrier note
+         - vibrato 'song':  instantaneous donor pitch (dF0) directly (zero lag) so the donor locks cleanly onto the note */
+      const rawRef=timed?(cfg.vibrato==='donor'?(dF0s?.[f2]||dRef):(dF0?.[f2]||dRef)):dRef;
+      let useRef=rawRef;
+      if(cfg.vibrato==='donor'&&vSt.lastM===m-1&&vSt.lastRef>0&&Math.abs(Math.log(rawRef/vSt.lastRef))<.25)
+       useRef=Math.exp(Math.log(vSt.lastRef)*.75+Math.log(rawRef)*.25);
+      vSt.lastRef=useRef;
+      let q=(nv.f0*off)/Math.max(20,useRef);
+      if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));
+      q=clamp(q,.125,8);
+      const dEnergy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m);
+      if(!(dEnergy>1e-18))continue;
+      /* Fuse scale: obeys the Carrier voice's own frame-by-frame dynamics (clamped against silent donor noise blowup) */
+      const fuseDenom=Math.max(dEnergy,donorRefEnergy*.04);
+      const fuseScale=Math.min(16,Math.sqrt(nv.cEnergy/fuseDenom))*gainLvl;
+      /* Replace/Morph scale: keeps the donor's authentic internal attack/decay contour normalized to the painted region */
+      const repScale=repG;
+      for(let k=1;k<K-1;k++){
+       const vr=dnVRe[k],vi=dnVIm[k];if(vr===0&&vi===0)continue;
+       dnSumRe[k]+=vr*fuseScale;dnSumIm[k]+=vi*fuseScale;
+       dnSumRepRe[k]+=vr*repScale;dnSumRepIm[k]+=vi*repScale;
+       const mg=Math.hypot(vr,vi);if(mg>dnSumEnv[k])dnSumEnv[k]=mg;
+      }
+     }
+     /* Prune stale voice PV states that have been inactive for > 4 frames */
+     if(PCh.voices.size>16)for(const [id,vs] of PCh.voices)if(m-vs.lastM>4)PCh.voices.delete(id);
+    }else if(hasRootPV){
+     /* Keep Donor Root (Own pitch) OR percussive Hits with no pitched carrier voice */
+     const q=clamp(off,.125,8),gainLvl=Math.exp(lvl),repG=Math.exp(norm+lvl);
+     const dEnergy=synthDonorVoice(D,baseMap,timed,q,recipe,PCh.root,m);
+     if(dEnergy>1e-18){
+      let cTot=0;for(let k=1;k<K-1;k++)if(dnPaintW[k]>0)cTot+=dnMag[k]*dnMag[k]*dnPaintW[k];
+      let dPaintE=0;for(let k=1;k<K-1;k++)if(dnPaintW[k]>0)dPaintE+=(dnVRe[k]*dnVRe[k]+dnVIm[k]*dnVIm[k])*dnPaintW[k];
+      const fuseScale=Math.min(16,Math.sqrt(cTot/Math.max(dPaintE,donorRefEnergy*.04)))*gainLvl;
+      for(let k=1;k<K-1;k++){
+       const vr=dnVRe[k],vi=dnVIm[k];
+       dnSumRe[k]=vr*fuseScale;dnSumIm[k]=vi*fuseScale;
+       dnSumRepRe[k]=vr*repG;dnSumRepIm[k]=vi*repG;
+       dnSumEnv[k]=Math.hypot(vr,vi);
+      }
+     }
+    }
+    const pvActive=hasPolyPV||hasRootPV;
+    const repEnvNorm=Math.exp(norm+lvl);
     for(const [md,A] of modes){
      const Ac=A[c];if(!colActive(Ac,m,0))continue;
      for(let k=1;k<K-1;k++){
       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
       const re=S.yr[k],im=S.yi[k],mc=Math.hypot(re,im),lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
       if(md==='fuse'){
-       /* Wave- & Structure-Aware Elastic Timbre Fusion:
-          1. Carrier's own dynamic energy & formant envelope anchor the phrasing
-          2. Donor's harmonic partial structure (harm ÷ env) maps elastically onto the carrier's detected notes (f0 lattice)
-          3. Donor's formant/body resonance shapes the spectral hull (formant vs recipe)
-          4. Donor's aperiodic breath / bow / transient residual stays UN-PITCH-SHIFTED and breathes with the carrier's level & attacks */
-       const own=owners(k),mp0=own[0][1],eC=envAt(envC,k),eD=envAtMap(mp0,k);
-       let hFine=0,hMatch=0;
-       for(const [q,mp,hw] of own){
-        const x=k/q,hm=hasHN?magAtMap(D.harm,D.avgHarm,mp,x):magAtMap(D.mag,D.avgMag,mp,x);
-        if(hm<=0)continue;
-        const fv=hm/Math.exp(envAtBinMap(mp,x));
-        if(fv>hFine){hFine=fv;hMatch=hw}
+       if(pvActive){
+        /* Forge-grade polyphonic Timbre Weave with energy-preserving phase-dip guard */
+        const dr=dnSumRe[k],di=dnSumIm[k],dm=Math.hypot(dr,di);
+        let mr=re*(1-s)+dr*s,mi=im*(1-s)+di*s;
+        const mm=Math.hypot(mr,mi),want=Math.hypot(mc*(1-s),dm*s);
+        if(mm<want&&mm>1e-12){const b=want/mm;mr*=b;mi*=b}
+        else if(mm<=1e-12&&want>1e-12){const ang=dm*s>=mc*(1-s)?Math.atan2(di,dr):ph;mr=want*Math.cos(ang);mi=want*Math.sin(ang)}
+        S.yr[k]=mr;S.yi[k]=mi;continue;
        }
-       /* Target harmonic magnitude: carrier loudness + donor formant body + donor partial lattice */
-       const bodyEnv=recipe?eC+lvl:eC+(eD-eC+norm)*s+lvl;
-       const cFine=mc/Math.exp(eC);
-       const harmMix=follow?clamp(s*(.65+.35*hMatch),0,1):s*.75;
-       const fusedFine=cFine*(1-harmMix)+Math.max(cFine*.18,hFine)*harmMix;
-       const harmTarget=Math.exp(bodyEnv)*fusedFine;
-       /* Donor unpitched residual (breath, scrape, attack transient): never chipmunk-shifted, modulated by carrier envelope + attack flux */
-       let noiseTarget=0;
-       if(hasHN){
-        const nMag=magAtMap(D.noise,D.avgNoise,mp0,k),nFine=nMag/Math.exp(eD);
-        const fluxBoost=1+.85*cFlux;
-        noiseTarget=Math.exp(eC+lvl)*nFine*fluxBoost*s;
-       }
-       const targetMag=Math.hypot(harmTarget,noiseTarget);
-       const usePh=pvPh&&pvMag&&pvMag[k]>0?pvPh[k]:ph;
-       /* Blend coherent carrier/harmonic phase with natural decorrelated phase for the residual breath layer */
-       if(noiseTarget>harmTarget*.12){
-        const nAng=(hash(m,k,c+31)-.5)*TAU;
-        const tr=harmTarget*Math.cos(usePh)+noiseTarget*Math.cos(nAng),ti=harmTarget*Math.sin(usePh)+noiseTarget*Math.sin(nAng);
-        S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue;
-       }
-       S.yr[k]=targetMag*Math.cos(usePh);S.yi[k]=targetMag*Math.sin(usePh);continue;
+       /* Unpitched/percussive Carrier frame while Follow is ON: NEVER leak raw unshifted donor pitch; apply subtle formant body only */
+       nm=Math.exp(lc+s*.5*clamp(envAtMap(baseMap,k)-envAt(envC,k)+norm,-1.8,1.8));
       }
       else if(md==='res')nm=Math.exp(lc+s*clamp(envAtMap(baseMap,k)-envAt(envC,k)+norm,-2.77,2.77));
       else if(md==='tex'){
-       const fv=pvMag?pvMag[k]/Math.exp(envAtMap(baseMap,k)):fineAt(k,true);if(fv<=0)continue;const tm=Math.exp(envAt(envC,k)+lvl)*fv;let tr,ti;
-       if(follow){const pp=pvPh?pvPh[k]:ph;tr=tm*Math.cos(pp);ti=tm*Math.sin(pp)}else{const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;const dr=D.re[fr*K+kk],di=D.im[fr*K+kk],dm=Math.hypot(dr,di)||1;tr=dr/dm*tm;ti=di/dm*tm}
-       S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
-      else if(md==='mor'){const dm=shifted(k,false);nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc))}
-      else if(md==='rep'){const g=Math.exp(norm+lvl);let tr,ti;
-       if(!follow&&Math.abs(off-1)<1e-6){tr=D.re[fr*K+k]*g;ti=D.im[fr*K+k]*g}else{const dm=(pvMag?pvMag[k]:shifted(k,true))*g,pp=pvPh?pvPh[k]:ph;tr=dm*Math.cos(pp);ti=dm*Math.sin(pp)}
-       S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue}
+       if(!wantFollow&&!timed){
+        /* Average-timing broadband Texture (e.g. noise donor): carrier envelope filled with donor's fine structure & running donor phase */
+        const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;
+        const fv=D.avgMag[kk]/Math.exp(envAt(D.avgEnv,kk));if(fv<=0)continue;
+        const tm=Math.exp(envAt(envC,k)+lvl)*fv,fRun=m%F,dr=D.re[fRun*K+kk],di=D.im[fRun*K+kk],dm=Math.hypot(dr,di)||1;
+        S.yr[k]=re+(dr/dm*tm-re)*s;S.yi[k]=im+(di/dm*tm-im)*s;continue;
+       }
+       if(pvActive){
+        const dr=dnSumRepRe[k],di=dnSumRepIm[k],dm=Math.hypot(dr,di);if(dm<=1e-12)continue;
+        const dEnv=Math.exp(envAtMap(baseMap,k))*repEnvNorm;
+        const tm=Math.exp(envAt(envC,k)+lvl)*(dm/Math.max(dEnv,1e-12));
+        S.yr[k]=re+(dr/dm*tm-re)*s;S.yi[k]=im+(di/dm*tm-im)*s;continue;
+       }
+       continue;
+      }
+      else if(md==='mor'){
+       if(!pvActive)continue;
+       const dm=dnSumEnv[k];
+       nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc));
+      }
+      else if(md==='rep'){
+       if(pvActive){
+        S.yr[k]=re+(dnSumRepRe[k]-re)*s;S.yi[k]=im+(dnSumRepIm[k]-im)*s;continue;
+       }
+       continue;
+      }
       else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));const dl=D.bandOK[rp]?(D.loud[baseMap.fA*R+rp]*(1-baseMap.mix)+D.loud[baseMap.fB*R+rp]*baseMap.mix)-D.avgLoud[rp]:(D.tot[baseMap.fA]*(1-baseMap.mix)+D.tot[baseMap.fB]*baseMap.mix)-D.avgTot;nm=mc*Math.exp(s*clamp(dl,-2.07,2.07))}
       S.yr[k]=nm*Math.cos(ph);S.yi[k]=nm*Math.sin(ph);
      }
@@ -550,26 +677,94 @@ function makeSpectralPaintCore(){
   for(let r=0;r<R;r++){let a=0,n=0;for(let j=Math.max(0,r-w);j<=Math.min(R-1,r+w);j++){a+=tmp[j];n++}out[r]=a/n}
   return out;
  }
+ /** liftered real cepstrum spectral envelope (identical principle to Forge Klanggestalt): erases the donor's harmonic comb cleanly */
+ function cepstrumEnv(mm,f0,conf,sr,out){
+  let mx=0;for(let k=0;k<K;k++)if(mm[k]>mx)mx=mm[k];
+  const floor=Math.max(1e-12,mx*4e-5);
+  im.fill(0);
+  for(let k=0;k<K;k++)re[k]=Math.log(Math.max(floor,mm[k]));
+  for(let k=1;k<K-1;k++)re[N-k]=re[k];
+  fft();
+  const cutoff=clamp(Math.round(sr/(conf>.6&&f0>0?f0*1.8:650)),8,N>>3);
+  re[0]/=N;im.fill(0);
+  for(let q=1;q<K;q++){
+   const w=q<=cutoff?.5+.5*Math.cos(Math.PI*q/cutoff):0,v=re[q]/N*w;
+   re[q]=v;if(q<K-1)re[N-q]=v;
+  }
+  fft();
+  for(let k=0;k<K;k++)out[k]=re[k];
+ }
+ /** fast unbiased FFT autocorrelation pitch estimate from a frame's magnitude spectrum (Wiener–Khinchin ÷ Hann window ACF) */
+ function acfPitch(mm,sr){
+  im.fill(0);
+  for(let k=0;k<K;k++)re[k]=mm[k]*mm[k];
+  for(let k=1;k<K-1;k++)re[N-k]=re[k];
+  fft();
+  const r0=re[0];if(!(r0>1e-18))return {hz:0,conf:0};
+  const lo=Math.max(2,Math.floor(sr/2200)),hi=Math.min(Math.floor(N*.42),Math.ceil(sr/45));
+  let maxC=0;const pks=[];
+  const val=l=>winAcf[l]>.12?(re[l]/r0)/winAcf[l]:0;
+  for(let lag=lo;lag<=hi;lag++){
+   const c=val(lag);
+   if(c>val(lag-1)&&c>=val(lag+1)){if(c>maxC)maxC=c;pks.push([lag,c])}
+  }
+  if(maxC<.58||!pks.length)return {hz:0,conf:maxC};
+  const thr=Math.max(.58,maxC*.92),hit=pks.find(p=>p[1]>=thr);
+  if(!hit)return {hz:0,conf:maxC};
+  const pk=hit[0],a=val(pk-1),b=val(pk),c=val(pk+1),d=a-2*b+c,off=d<0?clamp(.5*(a-c)/d,-.5,.5):0;
+  return {hz:sr/(pk+off),conf:clamp(b,0,1)};
+ }
+ /** extract frame-centered spectral peaks + zero-phase angles using zero-lag central-difference PV frequency (< 1 ct accuracy even at low bins) */
+ function extractFramePeaks(mm,angZ,binHz,prevAngZ,nextAngZ){
+  let mx=0;for(let k=1;k<K-1;k++)if(mm[k]>mx)mx=mm[k];
+  if(!(mx>1e-12))return [];
+  const thr=mx*1e-4,out=[];
+  for(let k=1;k<K-1;k++){
+   if(mm[k]<=thr||mm[k]<=mm[k-1]||mm[k]<mm[k+1])continue;
+   const l=Math.log(Math.max(1e-20,mm[k-1])),m=Math.log(Math.max(1e-20,mm[k])),r=Math.log(Math.max(1e-20,mm[k+1]));
+   const d=l-2*m+r,off=d<0?clamp(.5*(l-r)/d,-.5,.5):0;
+   let hz=(k+off)*binHz;
+   if(prevAngZ&&nextAngZ){
+    const wHop=TAU*k*HOP/N;
+    const d1=wrap(angZ[k]-prevAngZ[k]-wHop),d2=wrap(nextAngZ[k]-angZ[k]-wHop);
+    if(Math.abs(d1-d2)<.7){
+     const est=k*binHz+.5*(d1+d2)*binHz*N/(TAU*HOP);
+     if(Math.abs(est-k*binHz)<=binHz*.52)hz=est;
+    }
+   }
+   out.push({b:k,hz:clamp(hz,(k-.5)*binHz,(k+.5)*binHz),az:angZ[k]});
+  }
+  return out;
+ }
  /** a donor for the Donor brush, analysed once at the session rate: per frame the mono spectrum (complex sum of its channels), its envelope
-     rows and band loudness rows; plus the time-averaged magnitude / envelope / loudness (timing "Average": its timbre without its time) */
+     rows, cepstral formant envelope, peak-locked PV peak table, per-frame pitch/confidence + canonical spectral anchor (refHz > 0), and
+     band loudness rows; plus the time-averaged timbre (timing "Average") */
  function prepDonor(excerpt,sr,band=null){
   const len=excerpt.channels[0].length,an=analyze(excerpt,sr,excerpt.start,excerpt.start+len),ax=axis(sr),C=an.channels;
   /* a captured band (lo / hi Hz): only that part of the donor counts, soft edges of 1/6 octave */
   const bw=new Float64Array(K).fill(1);if(band){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
   const m0=an.lay.inFirst,F=Math.max(1,an.lay.inLast-m0+1),R=ROWS;
-  const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R);
+  const re=new Float32Array(F*K),im=new Float32Array(F*K),mag=new Float32Array(F*K),angZp=new Float32Array(F*K),cEnv=new Float32Array(F*K);
+  const env=new Float32Array(F*R),loud=new Float32Array(F*R),avgMag=new Float64Array(K),avgEnv=new Float64Array(R),avgLoud=new Float64Array(R),avgCEnv=new Float64Array(K);
   const harm=new Float32Array(F*K),noise=new Float32Array(F*K),avgHarm=new Float64Array(K),avgNoise=new Float64Array(K);
-  const tot=new Float32Array(F),rms=new Float32Array(F),flux=new Float32Array(F);let avgTot=0,peakRms=0,peakFrame=0;
-  const mm=new Float64Array(K),prevMm=new Float64Array(K),er=new Float64Array(R),wl=Math.max(2,Math.round((R-1)*(Math.LN2/3)/ax.span));
+  const tot=new Float32Array(F),rms=new Float32Array(F),flux=new Float32Array(F),f0=new Float32Array(F),pitchConf=new Float32Array(F);
+  const peaks=new Array(F);
+  let avgTot=0,peakRms=0,peakFrame=0;
+  const mm=new Float64Array(K),prevMm=new Float64Array(K),er=new Float64Array(R),ce=new Float64Array(K),wl=Math.max(2,Math.round((R-1)*(Math.LN2/3)/ax.span));
   for(let f=0;f<F;f++){
    const m=Math.min(an.lay.frames-1,m0+f);let eSum=0,flSum=0;
    for(let k=0;k<K;k++){
     let a=0,b=0;for(let c=0;c<C;c++){a+=an.spec[c].re[m*K+k];b+=an.spec[c].im[m*K+k]}
     a*=bw[k]/C;b*=bw[k]/C;re[f*K+k]=a;im[f*K+k]=b;const mg=Math.hypot(a,b);mm[k]=mg;mag[f*K+k]=mg;avgMag[k]+=mg/F;
+    /* zero-phase angle removes the causal Hann window's alternating (-1)^k sign across each partial's main lobe */
+    angZp[f*K+k]=wrap(Math.atan2(b,a)-((k&1)?Math.PI:0));
     eSum+=mg*mg;if(f>0){const df=mg-prevMm[k];if(df>0)flSum+=df}
    }
    rms[f]=Math.sqrt(eSum/K);flux[f]=flSum/K;
    if(rms[f]>peakRms){peakRms=rms[f];peakFrame=f}
+   const pt=acfPitch(mm,sr);f0[f]=pt.hz;pitchConf[f]=pt.conf;
+   cepstrumEnv(mm,pt.hz,pt.conf,sr,ce);
+   for(let k=0;k<K;k++){cEnv[f*K+k]=ce[k];avgCEnv[k]+=ce[k]/F}
    prevMm.set(mm);
    envRows(mm,ax,er);for(let r=0;r<R;r++){env[f*R+r]=er[r];avgEnv[r]+=er[r]/F}
    /* band loudness: energy of the bins of ±1/3 octave around each row, log */
@@ -578,9 +773,12 @@ function makeSpectralPaintCore(){
    for(let r=0;r<R;r++){const v=.5*Math.log(Math.max(1e-18,cs[Math.min(R,r+wl+1)]-cs[Math.max(0,r-wl)]));loud[f*R+r]=v;avgLoud[r]+=v/F}
    const t=.5*Math.log(Math.max(1e-18,cs[R]));tot[f]=t;avgTot+=t/F;
   }
-  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (fast Wiener mask from temporal-vs-frequency support):
-     Harmonic partials are temporally steady (strong median across ±2 frames) & sharp in frequency (prominent over ±6-bin baseline).
-     Breath / bow scrape / strikes are broadband in frequency and/or impulsive in time. */
+  for(let f=0;f<F;f++){
+   const curM=mag.subarray(f*K,f*K+K),curA=angZp.subarray(f*K,f*K+K);
+   const pA=f>0?angZp.subarray((f-1)*K,f*K):null,nA=f+1<F?angZp.subarray((f+1)*K,(f+2)*K):null;
+   peaks[f]=extractFramePeaks(curM,curA,ax.binHz,pA,nA);
+  }
+  /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin (kept for diagnostics / legacy tests) */
   const tWin=Math.min(2,F-1);
   for(let f=0;f<F;f++){
    const fLo=Math.max(0,f-tWin),fHi=Math.min(F-1,f+tWin),tCnt=fHi-fLo+1,base=f*K;
@@ -591,7 +789,6 @@ function makeSpectralPaintCore(){
     const kLo=Math.max(1,k-6),kHi=Math.min(K-2,k+6);let fSum=0,fCnt=0;
     for(let j=kLo;j<=kHi;j++){if(Math.abs(j-k)<=1)continue;fSum+=mag[base+j];fCnt++}
     const fBg=fCnt?fSum/fCnt:cur;
-    /* Wiener-style harmonic prominence: narrow peak in frequency AND persistent across time */
     const hSupport=Math.min(cur,tAvg)*clamp(cur/(fBg*1.35+1e-12),0,2);
     const nSupport=fBg+Math.max(0,cur-tAvg);
     const hp=hSupport*hSupport,np=nSupport*nSupport,hr=hp/(hp+np+1e-18);
@@ -604,54 +801,173 @@ function makeSpectralPaintCore(){
   let activeStart=0;while(activeStart<F-1&&rms[activeStart]<silThr)activeStart++;
   let activeEnd=F-1;while(activeEnd>activeStart&&rms[activeEnd]<silThr)activeEnd--;
   const activeLen=Math.max(1,activeEnd-activeStart+1);
-  /* Attack ends after the energy crest (peakFrame) and initial flux burst settles, bounded to keep elastic stretch responsive */
+  let activeE=0;for(let f=activeStart;f<=activeEnd;f++)activeE+=rms[f]*rms[f];
+  const activeRms=Math.sqrt(activeE/activeLen);
   let peakFl=0;for(let f=activeStart;f<=activeEnd;f++)if(flux[f]>peakFl)peakFl=flux[f];
   let attackEnd=clamp(peakFrame,activeStart,activeEnd);
   const maxAtk=activeStart+Math.min(18,Math.max(1,Math.floor(activeLen*.35)));
   while(attackEnd<maxAtk&&flux[attackEnd+1]>peakFl*.25)attackEnd++;
   attackEnd=clamp(attackEnd,activeStart,Math.max(activeStart,activeEnd-1));
-  /* Sustain core: energetically rich (>= -18 dB of peak) & stable segment after attack, so stretching never loops fading silence */
   const susFloor=peakRms*.125;
   let susStart=clamp(attackEnd,activeStart,activeEnd),susEnd=activeEnd;
   while(susEnd>susStart&&rms[susEnd]<susFloor)susEnd--;
   if(susEnd-susStart<2){susStart=activeStart;susEnd=activeEnd}
   const struct={activeStart,attackEnd,susStart,susEnd,activeEnd,peakFrame,peakRms};
+  /* Canonical Donor pitch anchor (refHz > 0 ALWAYS):
+     - Tonal donors: median confident f0 across active frames (+ smoothed f0s over ±25 frames for Donor Vibrato mode).
+     - Inharmonic / metallic / breath / complex donors: log-energy spectral centroid / peak anchor clamped to [110, 660] Hz (fallback 220 Hz),
+       just like Spectral Forge Sound Material · Motion so the donor ALWAYS tracks the carrier's melody & glissandos! */
+  const tonalF0s=[];
+  for(let f=activeStart;f<=activeEnd;f++)if(f0[f]>0&&pitchConf[f]>=.62&&rms[f]>=peakRms*.05)tonalF0s.push(f0[f]);
+  tonalF0s.sort((a,b)=>a-b);
+  const tonal=tonalF0s.length>=Math.max(1,Math.floor(activeLen*.12));
+  let refHz=220;
+  if(tonal)refHz=tonalF0s[tonalF0s.length>>1];
+  else{
+   let wSum=0,logSum=0;
+   for(let k=2;k<K-1;k++){const hz=k*ax.binHz;if(hz<60||hz>4000)continue;const e=avgMag[k]*avgMag[k];wSum+=e;logSum+=e*Math.log(hz)}
+   if(wSum>1e-18)refHz=clamp(Math.exp(logSum/wSum),110,660);
+  }
+  const f0s=new Float32Array(F);
+  for(let f=0;f<F;f++){
+   const w=[];for(let j=Math.max(0,f-25);j<=Math.min(F-1,f+25);j++)if(f0[j]>0)w.push(f0[j]);
+   w.sort((a,b)=>a-b);f0s[f]=w.length?w[w.length>>1]:refHz;
+  }
+  const avgAngZp=new Float32Array(K);
+  for(let k=0;k<K;k++)avgAngZp[k]=angZp[peakFrame*K+k];
+  const avgPeaks=extractFramePeaks(avgMag,avgAngZp,ax.binHz,null,null);
   /* bands where the donor has (almost) nothing follow its overall loudness instead (a narrow donor still lends its rhythm everywhere) */
   let top=-1e9;for(let r=0;r<R;r++)top=Math.max(top,avgLoud[r]);const bandOK=new Uint8Array(R);for(let r=0;r<R;r++)bandOK[r]=avgLoud[r]>top-3.45?1:0;
-  return {F,re,im,mag,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,bandOK,struct,sr};
+  return {F,re,im,mag,angZp,cEnv,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgCEnv:Float32Array.from(avgCEnv),avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,struct,sr};
  }
- /** the CARRIER SKELETON: from partial tracks (partials()), per frame up to maxNotes notes — each an f0 whose multiples explain the most
-     partial weight (missing predicted harmonics cost), explained partials are removed, the next note is searched (polyphony). Notes that do
-     not persist (no note within ±50 ct in the neighbouring frames) are dropped; a note start (no matching note in the frame before, at least
-     30 % of the frame's strongest note) is an onset. → {f0, w, age, noteLen, flux, onsets, notes, maxNotes} */
+ /** the CARRIER SKELETON (Transform-to-Carrier harmonic salience + GCD octave guard): from partial tracks (partials()), per frame up to
+     maxNotes polyphonic voices — each with persistent voice ID (vid), continuous slope-predicted linking across counter-moving glissandos,
+     splits (inheriting age with a new independent vid), portamento bridging, noteLen, and energy flux.
+     → {f0, w, vAmp, vid, age, noteLen, flux, onsets, notes, maxNotes} */
  function skeleton(tracks,frames,{maxNotes=4,minRel=.15}={}){
   const pts=Array.from({length:frames},()=>[]);
   for(const t of tracks)for(let i=0;i<t.f.length;i++){const m=t.m0+i;if(m>=0&&m<frames&&t.a[i]>0)pts[m].push([t.f[i],t.a[i]])}
-  const near=(f,f0,n)=>Math.abs(1200*Math.log2(f/(n*f0)))<35;
-  const raw=new Float32Array(frames*maxNotes),rw=new Float32Array(frames*maxNotes);
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  const near=(f,f0,h)=>Math.abs(1200*Math.log2(f/(h*f0)))<42;
+  const raw=new Float32Array(frames*maxNotes),rw=new Float32Array(frames*maxNotes),rAmp=new Float32Array(frames*maxNotes);
   for(let m=0;m<frames;m++){
-   const P0=pts[m].sort((x,y)=>y[1]-x[1]);if(!P0.length)continue;const used=new Uint8Array(P0.length),mean=P0.reduce((a,p)=>a+p[1],0)/P0.length,top=P0[0][0]>0?Math.max(...P0.map(p=>p[0])):0;let first=0;
+   const P0=pts[m].sort((x,y)=>y[1]-x[1]);if(!P0.length)continue;
+   const maxA=P0[0][1];if(!(maxA>0))continue;
+   const res=P0.map(p=>p[1]/maxA),chosen=[];let first=0;
+   const cands=new Map();
+   for(let i=0,n=0;i<P0.length&&n<16;i++){
+    n++;for(let h=1;h<=6;h++){
+     const f=P0[i][0]/h;if(f<40||f>3200)continue;
+     const key=Math.round(1200*Math.log2(f)/15);if(!cands.has(key))cands.set(key,f);
+    }
+   }
    for(let j=0;j<maxNotes;j++){
-    let best=-Infinity,bf=0;const cands=[];for(let i=0,n=0;i<P0.length&&n<6;i++)if(!used[i]){n++;for(let h=1;h<=6;h++){const f=P0[i][0]/h;if(f>=40)cands.push(f)}}
-    for(const f0 of cands){let sc=0,miss=0;for(let i=0;i<P0.length;i++){if(used[i])continue;const h=Math.round(P0[i][0]/f0);if(h>=1&&h<=40&&near(P0[i][0],f0,h))sc+=P0[i][1]}
-     for(let h=1;h*f0<=top*1.02&&h<=24;h++)if(!P0.some(p=>near(p[0],f0,h)))miss++;sc-=mean*miss;/* a common root of two notes predicts many gaps */if(sc>best+1e-9){best=sc;bf=f0}}
-    if(!(bf>0)||best<=0||(j&&best<minRel*first))break;if(!j)first=best;
-    for(let i=0;i<P0.length;i++){const h=Math.round(P0[i][0]/bf);if(h>=1&&h<=40&&near(P0[i][0],bf,h))used[i]=1}
-    raw[m*maxNotes+j]=bf;rw[m*maxNotes+j]=best;
+    let best=null;
+    for(const f0 of cands.values()){
+     /* Never spawn a secondary voice on an integer harmonic (or duplicate) of an already-extracted voice */
+     if(chosen.some(ef=>{const hh=Math.max(1,Math.round(f0/ef));return hh<=8&&Math.abs(1200*Math.log2(f0/(hh*ef)))<48}))continue;
+     let sc=0,div=0,fund=0,fSum=0,wSum=0,cnt=0,eSum=0,minH=99;
+     for(let i=0;i<P0.length;i++){
+      if(res[i]<.008)continue;
+      const pf=P0[i][0],h=Math.round(pf/f0);
+      if(h<1||h>20||!near(pf,f0,h))continue;
+      const wt=Math.pow(res[i],.8)/Math.pow(h,.25);
+      sc+=wt;div=gcd(div,h);if(h===1)fund=res[i];if(h<minH)minH=h;
+      /* Higher harmonics are h× sharper in frequency when close fundamentals pull each other in the low FFT bins */
+      const fWt=wt*Math.min(h,4);
+      fSum+=(pf/h)*fWt;wSum+=fWt;cnt++;eSum+=P0[i][1]*P0[i][1];
+     }
+     /* Missing fundamental handling:
+        - Merged close fundamentals (e.g. 280+320 Hz at 48 kHz merging into a single lobe at 295 Hz) have a strong peak
+          within 42 Hz of f0 (nearFund): allow gentle penalty (0.88) when >=3 harmonics with gcd=1 and minH<=2 exist.
+        - True missing fundamental (NO energy near f0): require consecutive low harmonics including h=5 and apply strong
+          penalty (0.42) so a phantom sub-octave (e.g. C3=131 Hz) NEVER steals a real fifth chord (C4+G4)! */
+     if(!cnt)continue;
+     if(!fund){
+      if(cnt<3||div!==1||minH>2)continue;
+      const nearFund=P0.some(p=>p[1]>=.04*maxA&&Math.abs(p[0]-f0)<42);
+      if(nearFund)sc*=.88;
+      else{
+       const hasH5=P0.some((p,idx)=>res[idx]>=.015&&near(p[0],f0,5));
+       const h5Is2nd=P0.some((p,idx)=>res[idx]>=.20&&near(p[0],f0*2.5,1));
+       if(cnt<4||!hasH5||h5Is2nd)continue;
+       sc*=.72;
+      }
+     }
+     if(cnt===1){
+      if(fund<.35)continue;
+      /* Suppress a single leftover peak that is just the merged FFT fundamental lobe of close already-extracted voices */
+      if(chosen.some(ef=>Math.abs(f0-ef)<38))continue;
+      sc*=.65;
+     }
+     if(fund>0&&cnt>=2){
+      let lowMiss=0;for(let h=2;h<=Math.min(5,Math.floor(P0[0][0]/f0));h++)if(!P0.some((p,idx)=>res[idx]>=.008&&near(p[0],f0,h)))lowMiss++;
+      if(lowMiss>=2&&fund<.18)sc*=.55;
+     }
+     sc*=1+.025*Math.min(5,cnt-1);
+     if(!best||sc>best.sc+1e-9)best={hz:fSum/wSum,sc,amp:Math.sqrt(eSum)};
+    }
+    if(!best||best.sc<.08||(j&&best.sc<minRel*first))break;
+    if(!j)first=best.sc;
+    if(chosen.some(f=>Math.abs(1200*Math.log2(f/best.hz))<65))break;
+    chosen.push(best.hz);
+    raw[m*maxNotes+j]=best.hz;rw[m*maxNotes+j]=best.sc;rAmp[m*maxNotes+j]=best.amp;
+    for(let i=0;i<P0.length;i++){const h=Math.round(P0[i][0]/best.hz);if(h>=1&&h<=32&&Math.abs(1200*Math.log2(P0[i][0]/(h*best.hz)))<48)res[i]=0}
    }
   }
   const en=tracks.energy||null;
-  const has=(m,f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<50)return true}return false};
-  const f0=new Float32Array(frames*maxNotes),w=new Float32Array(frames*maxNotes),age=new Int32Array(frames*maxNotes),noteLen=new Int32Array(frames*maxNotes),prevIdx=new Int32Array(frames*maxNotes).fill(-1),onsets=new Int32Array(frames).fill(-1);let notes=0,last=-1;
+  /* Allow fast glissandos (up to 120 ct/frame) to survive the persistence filter while dropping isolated 1-frame glitches */
+  const has=(m,f)=>{if(m<0||m>=frames)return false;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&Math.abs(1200*Math.log2(g/f))<120)return true}return false};
+  const f0=new Float32Array(frames*maxNotes),w=new Float32Array(frames*maxNotes),vAmp=new Float32Array(frames*maxNotes);
+  const vid=new Int32Array(frames*maxNotes),age=new Int32Array(frames*maxNotes),noteLen=new Int32Array(frames*maxNotes),prevIdx=new Int32Array(frames*maxNotes).fill(-1),onsets=new Int32Array(frames).fill(-1);
+  const vSlope=new Float32Array(frames*maxNotes).fill(1),onsetFired=new Set();
+  let notes=0,last=-1,nextVid=1;
   for(let m=0;m<frames;m++){
-   let mx=0;for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&(has(m-1,g)||has(m+1,g))){f0[m*maxNotes+j]=g;w[m*maxNotes+j]=rw[m*maxNotes+j];mx=Math.max(mx,rw[m*maxNotes+j])}}
-   for(let j=0;j<maxNotes;j++){const g=f0[m*maxNotes+j];if(!g)continue;w[m*maxNotes+j]/=mx||1;
-    let best=-1,bm=-1,bd=151;for(let b=1;b<=4&&m-b>=0&&best<0;b++)for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd){bd=d;best=i;bm=m-b}}
-    if(best<0&&en){for(let b=5;b<=15&&m-b>=0&&best<0;b++){let ok=true,empty=0;for(let x=m-b+1;x<=m&&ok;x++){if(en[x]>2*Math.max(en[x-1],1e-12)||en[x]<.1*en[m-b])ok=false;if(x<m){let any=false;for(let i=0;i<maxNotes;i++)if(f0[x*maxNotes+i]>0)any=true;if(!any)empty++}}
-     if(!ok)break;if(empty<2)continue;
-     let bd2=1501;for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd2){bd2=d;best=i;bm=m-b}}}}
-    const idx=m*maxNotes+j;
-    if(best>=0){age[idx]=age[bm*maxNotes+best]+(m-bm);prevIdx[idx]=bm*maxNotes+best}else{age[idx]=0;if(w[idx]>=.3){last=m;notes++}}
+   let mx=0;const cur=[];
+   for(let j=0;j<maxNotes;j++){const g=raw[m*maxNotes+j];if(g>0&&(has(m-1,g)||has(m+1,g))){f0[m*maxNotes+j]=g;w[m*maxNotes+j]=rw[m*maxNotes+j];vAmp[m*maxNotes+j]=rAmp[m*maxNotes+j];mx=Math.max(mx,rw[m*maxNotes+j]);cur.push(j)}}
+   for(const j of cur)w[m*maxNotes+j]/=mx||1;
+   /* Greedy slope-predicted closest-pair linking keeps counter-moving & crossing glissandos locked to their own voice IDs */
+   const matchedCur=new Uint8Array(maxNotes),usedPrev=new Set();
+   for(let b=1;b<=4&&m-b>=0;b++){
+    const pairs=[];
+    for(const j of cur){
+     if(matchedCur[j])continue;
+     const g=f0[m*maxNotes+j];
+     for(let i=0;i<maxNotes;i++){
+      const pIdx=(m-b)*maxNotes+i,p=f0[pIdx];if(!(p>0))continue;
+      const pred=p*Math.pow(vSlope[pIdx]||1,b);
+      const d=Math.min(Math.abs(1200*Math.log2(pred/g)),Math.abs(1200*Math.log2(p/g)));
+      if(d<165)pairs.push({j,i,pIdx,b,d});
+     }
+    }
+    pairs.sort((a,b2)=>a.d-b2.d);
+    for(const pr of pairs){
+     if(matchedCur[pr.j])continue;
+     const idx=m*maxNotes+pr.j,pVid=vid[pr.pIdx];
+     matchedCur[pr.j]=1;
+     age[idx]=age[pr.pIdx]+pr.b;prevIdx[idx]=pr.pIdx;
+     const sl=Math.pow(f0[idx]/f0[pr.pIdx],1/pr.b);
+     vSlope[idx]=Math.abs(Math.log2(sl))<.22?sl:1;
+     /* First (closest) branch inherits existing vid; a split branch inherits age (no fake re-attack) with a fresh independent vid */
+     if(!usedPrev.has(pVid)){usedPrev.add(pVid);vid[idx]=pVid}else{vid[idx]=nextVid++;onsetFired.add(vid[idx])}
+     if(age[idx]<=2&&w[idx]>=.3&&!onsetFired.has(vid[idx])){onsetFired.add(vid[idx]);last=m-age[idx];notes++}
+    }
+   }
+   /* Remaining unmatched notes: check portamento bridge over 5..15 frames (smeared fast glides), else genuine new note onset */
+   for(const j of cur){
+    if(matchedCur[j])continue;
+    const idx=m*maxNotes+j,g=f0[idx];
+    let best=-1,bm=-1;
+    if(en){
+     for(let b=5;b<=15&&m-b>=0&&best<0;b++){
+      let ok=true,empty=0;
+      for(let x=m-b+1;x<=m&&ok;x++){if(en[x]>2*Math.max(en[x-1],1e-12)||en[x]<.1*en[m-b])ok=false;if(x<m){let any=false;for(let i=0;i<maxNotes;i++)if(f0[x*maxNotes+i]>0)any=true;if(!any)empty++}}
+      if(!ok)break;if(empty<2)continue;
+      let bd2=1501;for(let i=0;i<maxNotes;i++){const p=f0[(m-b)*maxNotes+i];if(!(p>0))continue;const d=Math.abs(1200*Math.log2(p/g));if(d<bd2){bd2=d;best=i;bm=m-b}}
+     }
+    }
+    if(best>=0){const pIdx=bm*maxNotes+best;age[idx]=age[pIdx]+(m-bm);prevIdx[idx]=pIdx;vid[idx]=vid[pIdx]||nextVid++}
+    else{age[idx]=0;vid[idx]=nextVid++;if(w[idx]>=.3){onsetFired.add(vid[idx]);last=m;notes++}}
    }
    onsets[m]=last;
   }
@@ -670,12 +986,12 @@ function makeSpectralPaintCore(){
    for(let m=1;m<frames;m++){const d=Math.log(en[m]+1e-12)-Math.log(en[m-1]+1e-12);if(d>0){flux[m]=d;if(d>mxFl)mxFl=d}}
    if(mxFl>1e-9)for(let m=0;m<frames;m++)flux[m]=clamp(flux[m]/mxFl,0,1);
   }
-  return {f0,w,age,noteLen,flux,onsets,notes,maxNotes};
+  return {f0,w,vAmp,vid,age,noteLen,flux,onsets,notes,maxNotes};
  }
  /** partial tracking over an analysed session (L+R power summed): per frame the spectral peaks (≥ −floorDb under the frame maximum,
      parabolic on dB → sub-bin frequency), linked from frame to frame by the nearest frequency within ±maxCents (one frame gap allowed);
      tracks shorter than minFrames are dropped. → [{id, m0, f:Float32Array (Hz), a:Float32Array (linear magnitude), med (Hz)}] (frames = session columns) */
- function partials(an,{floorDb=54,maxPeaks=48,maxCents=45,minFrames=5}={}){
+ function partials(an,{floorDb=54,maxPeaks=48,maxCents=65,minFrames=5}={}){
   const {lay,spec,channels:C,sampleRate:sr}=an,binHz=sr/N,lo=Math.max(2,Math.ceil(MIN_HZ/binHz)),hi=Math.min(K-2,Math.floor(maxHz(sr)/binHz));
   const pw=new Float64Array(K),done=[],active=[],energy=new Float64Array(lay.frames);let id=0;
   for(let m=lay.inFirst;m<=lay.inLast;m++){
@@ -695,34 +1011,270 @@ function makeSpectralPaintCore(){
   const out=done.filter(t=>t.f.length>=minFrames).map(t=>{const f=Float32Array.from(t.f),srt=[...t.f].sort((x,y)=>x-y);return {id:t.id,m0:t.m0,f,a:Float32Array.from(t.a),med:srt[srt.length>>1]}});
   out.energy=energy;/* frame energy (skeleton: a glide that smears the spectrum keeps sounding) */return out;
  }
- /** KEY-GRID · the notes of a window onto a pitch grid (the Live Room's grid, without its root: rootHz comes from the song). Per note
-     (skeleton voice, linked ±50 ct): its median pitch → nearest ALLOWED step (muted steps excluded; cents within the period, relative
-     to rootHz) → one shift for the whole note (vibrato and glides stay). Every partial track point moves with the note it belongs to
-     (its harmonic ≤ 45 ct; shared partials follow the stronger note): dy on the target band, so the timbre stays and only the pitch
-     changes. grid = {rootHz, period (cents), allowed:[cents]}, strength 0…1. → {fields, stats} */
- function retuneFields(an,grid,{strength=1}={}){
-  const {lay,sampleRate:sr}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
-  const P0=grid.period||1200,allowed=(grid.allowed||[]).map(c=>((c%P0)+P0)%P0),root=grid.rootHz;
-  const stats={notes:0,moved:0,meanAbs:0};if(!allowed.length||!(root>0))return {fields,stats};
-  const tracks=partials(an),sk=skeleton(tracks,M),NN=sk.maxNotes;
-  /* voices: notes linked from frame to frame */
-  const vid=new Int32Array(M*NN).fill(-1),voices=[];
-  for(let m=0;m<M;m++)for(let j=0;j<NN;j++){const f=sk.f0[m*NN+j];if(!(f>0))continue;let v=-1,bd=50;
-   for(let b=1;b<=4&&m-b>=0&&v<0;b++)for(let i=0;i<NN;i++){const g=sk.f0[(m-b)*NN+i];if(!(g>0))continue;const d=Math.abs(1200*Math.log2(g/f));if(d<bd&&vid[(m-b)*NN+i]>=0){bd=d;v=vid[(m-b)*NN+i]}}
-   if(v<0){v=voices.length;voices.push([])}vid[m*NN+j]=v;voices[v].push(f)}
-  const snap=f=>{const c=1200*Math.log2(f/root),pc=((c%P0)+P0)%P0;let best=0,bd=Infinity;for(const a of allowed){let d=a-pc;d-=P0*Math.round(d/P0);if(Math.abs(d)<bd){bd=Math.abs(d);best=d}}return best};
-  const shift=voices.map(fs=>{const srt=[...fs].sort((a,b)=>a-b),med=srt[srt.length>>1];return snap(med)*strength});
-  stats.notes=voices.length;for(const d of shift)if(Math.abs(d)>1){stats.moved++;stats.meanAbs+=Math.abs(d)}if(stats.moved)stats.meanAbs/=stats.moved;
-  /* every partial point follows its note */
-  const R=ROWS,w=new Float32Array(M*R),binHz=sr/N;
-  for(const t of tracks)for(let i=0;i<t.f.length;i++){
-   const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;let best=-1,bw=0;
-   for(let j=0;j<NN;j++){const f0=sk.f0[m*NN+j];if(!(f0>0))continue;const h=Math.max(1,Math.round(f/f0));if(h>40||Math.abs(1200*Math.log2(f/(h*f0)))>45)continue;const ww=sk.w[m*NN+j]/Math.sqrt(h);if(ww>bw){bw=ww;best=j}}
-   if(best<0)continue;const d=shift[vid[m*NN+best]];if(!d)continue;
-   const du=d/1200*Math.LN2/ax.span,rowT=hzToU(f*Math.pow(2,d/1200),sr)*(R-1),rowsPerBin=(R-1)*binHz/(f*ax.span),hb=Math.max(3,2.2*rowsPerBin);
-   for(let r=Math.max(0,Math.floor(rowT-hb));r<=Math.min(R-1,Math.ceil(rowT+hb));r++){const x=Math.abs(r-rowT)/hb;if(x>=1)continue;let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k);const o=m*R+r;if(k<=w[o])continue;w[o]=k;for(let c=0;c<C;c++)fields.dy[c][o]=du*k}
+ /** fast root & observed scale-degree estimate from skeleton voices (works on short selections down to 0.5 s where full 4 s analysis cannot run) */
+ function quickTonalEstimate(an,period=1200){
+  const tracks=partials(an),sk=skeleton(tracks,an.lay.frames,{maxNotes:6}),NN=sk.maxNotes,M=an.lay.frames;
+  const obs=[];
+  for(let m=0;m<M;m++){
+   let lowF=Infinity;
+   for(let j=0;j<NN;j++){const f=sk.f0[m*NN+j];if(f>0&&f<lowF)lowF=f}
+   for(let j=0;j<NN;j++){
+    const idx=m*NN+j,f=sk.f0[idx];if(!(f>0))continue;
+    const isBass=Math.abs(f-lowF)<1;
+    obs.push({f,c:1200*Math.log2(f/440),w:(sk.w[idx]||1)*(isBass?1.8:1),bass:isBass});
+   }
   }
-  return {fields,stats};
+  if(!obs.length)return null;
+  const modP=x=>((x%period)+period)%period,L=Math.ceil(period),H=new Float64Array(L);
+  for(const o of obs){const bin=Math.round(modP(o.c))%L;for(let d=-12;d<=12;d++)H[(bin+d+L)%L]+=o.w*(1-Math.abs(d)/13)}
+  let bestC=0,bestV=0,tot=0;
+  for(let i=0;i<L;i++){tot+=H[i];if(H[i]>bestV){bestV=H[i];bestC=i}}
+  if(!(bestV>0))return null;
+  /* refine root Hz from observations near bestC (preferring bass register) */
+  const nearRoot=obs.filter(o=>{let d=modP(o.c)-bestC;d-=period*Math.round(d/period);return Math.abs(d)<=35});
+  const bassNear=nearRoot.filter(o=>o.bass);
+  const pick=bassNear.length?bassNear:nearRoot;
+  const fs=pick.map(o=>o.f).sort((a,b)=>a-b),rootHz=fs[fs.length>>1]||440*Math.pow(2,bestC/1200);
+  /* cluster observed pitch classes relative to rootHz */
+  const rel=obs.map(o=>({pc:modP(1200*Math.log2(o.f/rootHz)),w:o.w})).sort((a,b)=>a.pc-b.pc);
+  const cl=[];
+  for(const r of rel){
+   const prev=cl.at(-1);
+   if(prev&&Math.abs(r.pc-prev.c)<=38){prev.c=(prev.c*prev.w+r.pc*r.w)/(prev.w+r.w);prev.w+=r.w}
+   else cl.push({c:r.pc,w:r.w});
+  }
+  if(cl.length>1&&period-cl.at(-1).c+cl[0].c<=38){const a=cl[0],b=cl.pop();a.c=modP((a.c*a.w+(b.c-period)*b.w)/(a.w+b.w));a.w+=b.w}
+  const maxW=Math.max(...cl.map(x=>x.w),1e-9);
+  const degrees=cl.filter(x=>x.w>=maxW*.08).map(x=>modP(x.c)).sort((a,b)=>a-b);
+  return {rootHz,degrees,confidence:clamp(bestV/Math.max(1e-9,tot/14),0,1),observations:obs.length};
+ }
+ /** KEY-GRID · Harmonic-stem retuning onto a pitch grid (Live Room tuning + mode + mute pattern):
+     - Tracks up to 6 polyphonic voices via persistent skeleton IDs (sk.vid).
+     - Assigns every partial track point to its owning voice (rudimentary harmonic stem separation) and carves moved source partial
+       locations (protected by targetMask so unmoved/arriving voices never dip) — eliminating dissonant ghost partials on mode changes!
+     - Supports:
+       * mapMode 'snap': nearest open step with chord voice-leading collision avoidance.
+       * mapMode 'degree': order-preserving scale-to-scale mapping (e.g. Phrygian → Lydian, Minor → Major, 12-EDO → 19-EDO/JI).
+       * spread (-2..+2): spreads upper chord voices apart across open target grid steps while anchoring the bass.
+       * addVoice (boolean): prepares a companion harmonic-stem field (`addFields`) synthesizing a missing 4th chord voice (Triad → Tetrad)
+         from the recording's own extracted partial tracks — zero synthetic oscillators!
+     grid = {rootHz, period (cents), allowed:[cents], sourceDegrees?:[cents]}. → {fields, addFields, stats} */
+ function retuneFields(an,grid,{strength=1,mapMode='snap',spread=0,addVoice=false}={}){
+  const {lay,sampleRate:sr}=an,M=lay.frames,ax=axis(sr),fields=createFields(an),C=an.channels;
+  const P0=grid.period||1200,modP=x=>((x%P0)+P0)%P0,wrapP=d=>d-P0*Math.round(d/P0);
+  const rawAllowed=(grid.allowed||[]).map(modP).sort((a,b)=>a-b);
+  const allowed=[];for(const c of rawAllowed)if(!allowed.length||c-allowed.at(-1)>3)allowed.push(c);
+  const root=grid.rootHz,L=allowed.length;
+  const stats={notes:0,moved:0,meanAbs:0,addedVoices:0,mapMode,spread};
+  if(!L||!(root>0))return {fields,addFields:null,stats};
+  const tracks=partials(an),sk=skeleton(tracks,M,{maxNotes:6}),NN=sk.maxNotes;
+  /* group steady note events by skeleton voice ID, splitting whenever a legato melody steps to a new pitch (>= 48 ct) */
+  const vidMap=new Map(),vidIdx=new Int32Array(M*NN).fill(-1),voices=[];
+  for(let m=0;m<M;m++)for(let j=0;j<NN;j++){
+   const idx=m*NN+j,f=sk.f0[idx];if(!(f>0))continue;
+   const id=sk.vid?.[idx]||0;
+   let v=-1;
+   if(id>0&&vidMap.has(id)){
+    const cand=vidMap.get(id),vo=voices[cand];
+    if(m-vo.m1<=4&&Math.abs(1200*Math.log2(f/vo.lastF))<48&&Math.abs(1200*Math.log2(f/vo.anchorF))<55)v=cand;
+   }
+   if(v<0){
+    /* fallback linking by pitch across up to 4 frames */
+    let bd=48;
+    for(let b=1;b<=4&&m-b>=0&&v<0;b++)for(let i=0;i<NN;i++){
+     const pIdx=(m-b)*NN+i,g=sk.f0[pIdx],pv=vidIdx[pIdx];
+     if(!(g>0)||pv<0)continue;
+     const vo=voices[pv],d=Math.abs(1200*Math.log2(g/f));
+     if(d<bd&&Math.abs(1200*Math.log2(f/vo.anchorF))<55){bd=d;v=pv}
+    }
+   }
+   if(v<0){v=voices.length;voices.push({id:v,fs:[],m0:m,m1:m,lastF:f,anchorF:f,amp:0,frames:new Set()})}
+   if(id>0)vidMap.set(id,v);
+   vidIdx[idx]=v;const vo=voices[v];vo.fs.push(f);vo.m1=m;vo.lastF=f;vo.frames.add(m);vo.amp+=sk.vAmp?.[idx]||sk.w[idx]||1;
+   if(vo.fs.length<=8){const srt=[...vo.fs].sort((a,b)=>a-b);vo.anchorF=srt[srt.length>>1]}
+  }
+  for(const vo of voices){const srt=[...vo.fs].sort((a,b)=>a-b);vo.med=srt[srt.length>>1];vo.pc=modP(1200*Math.log2(vo.med/root))}
+  /* source scale degrees for order-preserving Mode/Degree mapping (explicit from tonal analysis or clustered from voices) */
+  let srcDeg=[];
+  if(mapMode==='degree'){
+   if(grid.sourceDegrees?.length>=2){
+    const sRaw=grid.sourceDegrees.map(modP).sort((a,b)=>a-b);
+    for(const c of sRaw)if(!srcDeg.length||c-srcDeg.at(-1)>15)srcDeg.push(c);
+   }else{
+    const cl=[];
+    for(const vo of [...voices].sort((a,b)=>a.pc-b.pc)){
+     const prev=cl.at(-1);
+     if(prev&&Math.abs(vo.pc-prev.c)<=38){prev.c=(prev.c*prev.w+vo.pc*vo.fs.length)/(prev.w+vo.fs.length);prev.w+=vo.fs.length}
+     else cl.push({c:vo.pc,w:vo.fs.length});
+    }
+    if(cl.length>1&&P0-cl.at(-1).c+cl[0].c<=38){const a=cl[0],b=cl.pop();a.c=modP((a.c*a.w+(b.c-P0)*b.w)/(a.w+b.w));a.w+=b.w}
+    srcDeg=cl.map(x=>modP(x.c)).sort((a,b)=>a-b);
+   }
+   if(srcDeg.length&&srcDeg[0]>40&&P0-srcDeg.at(-1)>40)srcDeg.unshift(0);
+  }
+  /* Build monotonic source-degree → target-step table when mapMode === 'degree' */
+  const degToTarget=[];
+  if(mapMode==='degree'&&srcDeg.length>=2){
+   if(srcDeg.length===L){for(let i=0;i<L;i++)degToTarget.push(i)}
+   else{
+    let prevTi=0;
+    for(let i=0;i<srcDeg.length;i++){
+     if(i===0){degToTarget.push(0);prevTi=0;continue}
+     let bestTi=prevTi,bd=Infinity;
+     for(let ti=prevTi;ti<L;ti++){const d=Math.abs(wrapP(allowed[ti]-srcDeg[i]));if(d<bd){bd=d;bestTi=ti}}
+     degToTarget.push(bestTi);prevTi=bestTi;
+    }
+   }
+  }
+  const nearestStepIdx=pc=>{let best=0,bd=Infinity;for(let ti=0;ti<L;ti++){const d=Math.abs(wrapP(allowed[ti]-pc));if(d<bd){bd=d;best=ti}}return best};
+  const stepCentsAt=idx=>Math.floor(idx/L)*P0+allowed[((idx%L)+L)%L];
+  /* Base target step index per voice (processing voices low → high so chord collision-avoidance respects the bass) */
+  const order=[...voices.keys()].sort((a,b)=>voices[a].med-voices[b].med);
+  const voiceTi=new Int32Array(voices.length);
+  const rawShift=new Float64Array(voices.length);
+  const overlap=(a,b)=>{const va=voices[a],vb=voices[b];if(va.m1<vb.m0||vb.m1<va.m0)return false;let ov=0;for(const m of va.frames)if(vb.frames.has(m))ov++;return ov>=Math.max(2,Math.min(va.frames.size,vb.frames.size)*.25)};
+  for(const vi of order){
+   const vo=voices[vi];
+   let ti=0;
+   if(mapMode==='degree'&&srcDeg.length>=2){
+    let si=0,sd=Infinity;
+    for(let i=0;i<srcDeg.length;i++){const d=Math.abs(wrapP(srcDeg[i]-vo.pc));if(d<sd){sd=d;si=i}}
+    ti=sd<=75?degToTarget[si]:nearestStepIdx(vo.pc);
+   }else{
+    /* Nearest step with voice-leading collision avoidance on near-ties (within 25 ct of equidistant) */
+    const ranked=allowed.map((c,i)=>({i,d:wrapP(c-vo.pc),ad:Math.abs(wrapP(c-vo.pc))})).sort((a,b)=>a.ad-b.ad);
+    ti=ranked[0].i;
+    if(ranked.length>1&&ranked[1].ad-ranked[0].ad<=25){
+     const busy0=order.some(oj=>oj!==vi&&voices[oj].med<vo.med&&overlap(vi,oj)&&voiceTi[oj]===ranked[0].i);
+     const busy1=order.some(oj=>oj!==vi&&voices[oj].med<vo.med&&overlap(vi,oj)&&voiceTi[oj]===ranked[1].i);
+     if(busy0&&!busy1)ti=ranked[1].i;
+    }
+   }
+   voiceTi[vi]=ti;
+   rawShift[vi]=wrapP(allowed[ti]-vo.pc);
+  }
+  /* Optional Harmonic Voicing Spread: keep bass anchored, spread upper chord voices apart across open grid steps */
+  const spInt=Math.round(clamp(spread||0,-2,2));
+  if(spInt!==0&&voices.length>=2){
+   for(const vi of order){
+    const chordPeers=order.filter(oj=>oj!==vi&&overlap(vi,oj));
+    if(!chordPeers.length)continue;
+    const all=[vi,...chordPeers].sort((a,b)=>voices[a].med-voices[b].med);
+    const rank=all.indexOf(vi);
+    if(rank<=0)continue;
+    const tiNew=voiceTi[vi]+spInt*rank;
+    const extra=stepCentsAt(tiNew)-allowed[voiceTi[vi]];
+    const total=clamp(rawShift[vi]+extra,-1200,1200);
+    rawShift[vi]=total;
+    voiceTi[vi]=((tiNew%L)+L)%L;
+   }
+  }
+  const shift=voices.map((_,vi)=>rawShift[vi]*strength);
+  stats.notes=voices.length;
+  for(const d of shift)if(Math.abs(d)>1){stats.moved++;stats.meanAbs+=Math.abs(d)}
+  if(stats.moved)stats.meanAbs/=stats.moved;
+  /* Two-pass harmonic-stem partial assignment:
+     Pass 1: assign each partial track point to its owning voice, build targetMask (all voices) and write dy at rowT.
+     Pass 2: carve moved source partials at rowS where targetMask is low — zero dissonant ghost partials! */
+  const R=ROWS,w=new Float32Array(M*R),targetMask=new Float32Array(M*R),binHz=sr/N;
+  const movedPts=[];
+  const trackOwner=(m,f)=>{
+   let best=-1,bw=0,bestH=1,bestF0=f;
+   for(let j=0;j<NN;j++){
+    const idx=m*NN+j,f0=sk.f0[idx];if(!(f0>0))continue;
+    const h=Math.max(1,Math.round(f/f0));if(h>40)continue;
+    const maxErr=h===1?Math.max(55,Math.min(95,1000*binHz/Math.max(80,f0))):45;
+    const err=Math.abs(1200*Math.log2(f/(h*f0)));if(err>maxErr)continue;
+    const sig=h===1?Math.max(24,maxErr*.5):22;
+    const ww=((sk.w[idx]||1)/Math.pow(h,.75))*Math.exp(-.5*(err/sig)*(err/sig));
+    if(ww>bw){bw=ww;best=idx;bestH=h;bestF0=f0}
+   }
+   return best>=0?{vi:vidIdx[best],h:bestH,f0:bestF0}:null;
+  };
+  for(const t of tracks)for(let i=0;i<t.f.length;i++){
+   const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;
+   const own=trackOwner(m,f);if(!own||own.vi<0)continue;
+   const vi=own.vi,d=shift[vi],edge=Math.min(1,(i+1)/2,(t.f.length-i)/2);
+   /* For fundamentals pulled by close beating chord neighbours, centre warp on the voice's multi-harmonic f0 */
+   const fUse=own.h===1&&Math.abs(1200*Math.log2(f/own.f0))>12?own.f0:f;
+   const moved=Math.abs(d)>2;
+   const fT=fUse*Math.pow(2,d/1200),rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span);
+   const hbT=Math.max(3,(moved?1.85:1.35)*rowsPerBin);
+   const du=moved?d/1200*Math.LN2/ax.span:0;
+   for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
+    const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
+    let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k)*edge;
+    const o=m*R+r;
+    if(k>targetMask[o])targetMask[o]=k;
+    /* Priority: unmoved fundamental (1.15) > moved fundamental (1.10) > moved harmonic (1.0) > unmoved harmonic (0.90) */
+    const prio=moved?(own.h===1?k*1.1:k):(own.h===1?(x<=.65?k*1.15:0):(x<=.55?k*.9:0));
+    if(prio>w[o]){w[o]=prio;for(let c=0;c<C;c++)fields.dy[c][o]=du}
+   }
+   if(Math.abs(d)>15)movedPts.push([m,fUse,edge,d]);
+  }
+  for(const [m,f,edge] of movedPts){
+   const rowS=hzToU(f,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,f)*ax.span),hbS=Math.max(3,1.95*rowsPerBin);
+   for(let r=Math.max(0,Math.floor(rowS-hbS));r<=Math.min(R-1,Math.ceil(rowS+hbS));r++){
+    const x=Math.abs(r-rowS)/hbS;if(x>=1)continue;
+    let k=x<=.55?1:(1-x)/.45;k=k*k*(3-2*k)*edge;
+    const o=m*R+r,protect=1-targetMask[o];
+    if(protect<=.02)continue;
+    const atten=1-k*protect*.96;
+    for(let c=0;c<C;c++)if(atten<fields.gain[c][o])fields.gain[c][o]=atten;
+   }
+  }
+  /* Optional Triad → Tetrad (+ 4th Voice) harmonic-stem synthesis:
+     Finds unoccupied open steps of the target Live Room Grid during chords/notes and clones the anchor voice's partial tracks
+     onto that missing chord tone — using 100% of the recording's own instrument timbre! */
+  let addFields=null;
+  if(addVoice&&L>=3&&voices.length>=1){
+   const voiceAddShift=new Float64Array(voices.length);
+   const chosenAnchors=new Set();
+   /* Prioritize musical color tones (7ths, 6ths, 9ths, #4) when picking which missing open grid step to voice */
+   const colorPref=c=>{const r=c/P0;if(r>=.78&&r<=.96)return 3;/* 7th */if(r>=.66&&r<.78)return 2.2;/* 6th */if(r>=.12&&r<=.24)return 2;/* 9th */if(r>=.42&&r<=.56)return 1.8;/* 4th/#4 */return 1};
+   for(const vi of [...order].reverse()){
+    if(chosenAnchors.has(vi))continue;
+    const peers=order.filter(oj=>oj!==vi&&overlap(vi,oj));
+    const group=[vi,...peers];
+    if(group.some(g=>chosenAnchors.has(g)))continue;
+    const usedSteps=new Set(group.map(g=>voiceTi[g]));
+    const missing=[];
+    for(let ti=0;ti<L;ti++)if(!usedSteps.has(ti))missing.push(ti);
+    if(!missing.length)continue;
+    missing.sort((a,b)=>colorPref(allowed[b])-colorPref(allowed[a]));
+    const wantC=allowed[missing[0]];
+    /* Pick the cleanest upper voice as timbre source and place the new 4th voice musically above/near it */
+    const anchor=group.sort((a,b)=>voices[b].med-voices[a].med)[0];
+    let dAdd=modP(wantC-voices[anchor].pc);
+    if(dAdd<120)dAdd+=P0;
+    if(dAdd>1150)dAdd-=P0;
+    if(Math.abs(dAdd)<80)continue;
+    chosenAnchors.add(anchor);
+    voiceAddShift[anchor]=dAdd*strength;
+    stats.addedVoices++;
+   }
+   if(stats.addedVoices>0){
+    addFields=createFields(an);
+    for(let c=0;c<C;c++)addFields.gain[c].fill(0);
+    const aw=new Float32Array(M*R);
+    for(const t of tracks)for(let i=0;i<t.f.length;i++){
+     const m=t.m0+i,f=t.f[i];if(!(t.a[i]>0)||m<0||m>=M)continue;
+     const own=trackOwner(m,f);if(!own||own.vi<0||!chosenAnchors.has(own.vi))continue;
+     const d=voiceAddShift[own.vi];if(!d)continue;
+     const fUse=own.h===1&&Math.abs(1200*Math.log2(f/own.f0))>12?own.f0:f;
+     const edge=Math.min(1,(i+1)/2,(t.f.length-i)/2),fT=fUse*Math.pow(2,d/1200);
+     const rowT=hzToU(fT,sr)*(R-1),rowsPerBin=(R-1)*binHz/(Math.max(30,fT)*ax.span),hbT=Math.max(3,1.85*rowsPerBin);
+     const du=d/1200*Math.LN2/ax.span;
+     for(let r=Math.max(0,Math.floor(rowT-hbT));r<=Math.min(R-1,Math.ceil(rowT+hbT));r++){
+      const x=Math.abs(r-rowT)/hbT;if(x>=1)continue;
+      let k=x<=.6?1:(1-x)/.4;k=k*k*(3-2*k)*edge;
+      const o=m*R+r;if(k<=aw[o])continue;
+      aw[o]=k;for(let c=0;c<C;c++){addFields.dy[c][o]=du;addFields.gain[c][o]=.58*k}
+     }
+    }
+   }
+  }
+  return {fields,addFields,stats};
  }
  /** a whole range (e.g. one song part) onto the grid. Up to 45 s in ONE window (phase-coherent throughout). Longer ranges: windows that
      continue from the QUIETEST moment of the previous window's second half (usually between two notes), joined there with a 30 ms cross-fade — two
@@ -734,10 +1286,14 @@ function makeSpectralPaintCore(){
   const src=excerpt.channels,off=excerpt.start,quietest=(t0,t1)=>{/* lowest 20 ms energy of the original in the middle 80 % of [t0, t1) */
    const hop=Math.max(1,Math.round(sr*.02)),lo=t0+Math.round((t1-t0)*.1),hi=t1-Math.round((t1-t0)*.1);let best=Math.round((t0+t1)/2),be=Infinity;
    for(let t=lo;t+hop<=hi;t+=Math.round(hop/2)){let e=0;for(const ch of src.slice(0,C))for(let i=t;i<t+hop;i++){const v=ch[i-off]||0;e+=v*v}if(e<be){be=e;best=t+(hop>>1)}}return best};
-  const stats={notes:0,moved:0,meanAbs:0,windows:0,joins:[]};let w0=a,join=-1;
+  const stats={notes:0,moved:0,meanAbs:0,addedVoices:0,windows:0,joins:[]};let w0=a,join=-1;
   while(true){
-   const w1=Math.min(b,w0+W),an=analyze(excerpt,sr,w0,w1),{fields,stats:st}=retuneFields(an,grid,opts),r=render(an,fields,{ipdLock:C===2,engine:opts.engine});
-   stats.windows++;stats.notes+=st.notes;stats.moved+=st.moved;stats.meanAbs+=st.meanAbs*st.moved;
+   const w1=Math.min(b,w0+W),an=analyze(excerpt,sr,w0,w1),{fields,addFields,stats:st}=retuneFields(an,grid,opts),r=render(an,fields,{ipdLock:C===2,engine:opts.engine});
+   if(addFields){
+    const ar=render(an,addFields,{ipdLock:C===2,engine:opts.engine});
+    for(let c=0;c<C;c++){const dst=r.channels[c],add=ar.channels[c];for(let i=0;i<dst.length;i++)dst[i]+=add[i]}
+   }
+   stats.windows++;stats.notes+=st.notes;stats.moved+=st.moved;stats.meanAbs+=st.meanAbs*st.moved;stats.addedVoices+=st.addedVoices||0;
    /* the next join (if any) at the quietest moment of the coming overlap; this window covers up to there */
    const next=w1<b?quietest(Math.max(w0+Math.round(W/2),w1-Math.round(W/2)),w1-XF):-1;/* searched in the whole second half of the window: there is almost always a gap between two notes */
    for(let c=0;c<C;c++){const sc=r.channels[c],dst=out[c];
@@ -750,7 +1306,7 @@ function makeSpectralPaintCore(){
   }
   if(stats.moved)stats.meanAbs/=stats.moved;return {channels:out,stats};
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton,retuneFields,retuneRange});
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton,quickTonalEstimate,retuneFields,retuneRange});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

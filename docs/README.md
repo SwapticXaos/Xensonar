@@ -1,6 +1,6 @@
 # Wegweiser durch `docs/`
 
-Zuerst lesen (in dieser Reihenfolge): `../CLAUDE.md` (Arbeitsregeln) → `PRODUCT_PHILOSOPHY.md` → `HOT_COLD_CONTRACT.md` → `ARCHITECTURE.md`.
+Zuerst lesen (in dieser Reihenfolge): `../XENSONAR.md` (Projekt-Leitfaden) → `PRODUCT_PHILOSOPHY.md` → `HOT_COLD_CONTRACT.md` → `ARCHITECTURE.md`.
 
 | Frage | Dokument |
 |---|---|
