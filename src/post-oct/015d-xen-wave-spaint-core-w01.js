@@ -137,7 +137,7 @@ function makeSpectralPaintCore(){
        mor  Morph     — log-magnitude morph towards the transposed donor spectrum (level-matched), carrier phase
        rep  Replace   — phase-coherent donor transport takes over with the donor's own dynamics (level-matched)
        mot  Motion    — donor's band loudness contour (rhythm / dynamics, relative to its mean) imposed on the carrier */
-  const DN_MODES=['fuse','res','tex','mor','rep','mot'];
+  const DN_MODES=['fuse','res','tex','mor','rep','mot','pulse'];
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
   const dnPV={},dnEnvC={},dnMag=new Float64Array(K),dnPaintW=new Float64Array(K);
   const dnSumRe=new Float64Array(K),dnSumIm=new Float64Array(K),dnSumEnv=new Float64Array(K),dnSumRepRe=new Float64Array(K),dnSumRepIm=new Float64Array(K);
@@ -254,6 +254,24 @@ function makeSpectralPaintCore(){
      const eA=envAt(D.env.subarray(mp.fA*R,mp.fA*R+R),k);
      if(mp.mix<1e-4||mp.fA===mp.fB)return eA;
      return eA*(1-mp.mix)+envAt(D.env.subarray(mp.fB*R,mp.fB*R+R),k)*mp.mix;
+    };
+    const magAtBin=(arr,off0,xk)=>{
+     if(xk<1||xk>=K-1)return 0;
+     const i=xk|0,fr=xk-i;
+     return arr[off0+i]*(1-fr)+arr[off0+i+1]*fr;
+    };
+    const magAtMap=(arr,avg,mp,xk)=>{
+     if(!timed)return magAtBin(avg,0,xk);
+     const vA=magAtBin(arr,mp.fA*K,xk);
+     if(mp.mix<1e-4||mp.fA===mp.fB)return vA;
+     return vA*(1-mp.mix)+magAtBin(arr,mp.fB*K,xk)*mp.mix;
+    };
+    const envAtBinMap=(mp,xk)=>{
+     const rp=clamp(Math.log(Math.max(xk*ax.binHz,MIN_HZ)/MIN_HZ)/ax.span,0,1)*(R-1),r0=rp|0,r1=r0<R-1?r0+1:r0,fr=rp-r0;
+     if(!timed)return D.avgEnv[r0]*(1-fr)+D.avgEnv[r1]*fr;
+     const eA=D.env[mp.fA*R+r0]*(1-fr)+D.env[mp.fA*R+r1]*fr;
+     if(mp.mix<1e-4||mp.fA===mp.fB)return eA;
+     return eA*(1-mp.mix)+(D.env[mp.fB*R+r0]*(1-fr)+D.env[mp.fB*R+r1]*fr)*mp.mix;
     };
     /* Painted coverage map across all active donor modes in this frame */
     let sw=0,sd=0,paintCentroidNum=0,paintCentroidDen=0;
@@ -390,6 +408,8 @@ function makeSpectralPaintCore(){
      }
     }
     const pvActive=hasPolyPV||hasRootPV;
+    const hasPulse=modes.some(([md])=>md==='pulse');
+    if(hasPulse)synthDonorVoice(D,baseMap,timed,clamp(off,.125,8),recipe,PCh.pulse||(PCh.pulse={peaks:[],lastM:-9,lastRef:0}),m);
     const repEnvNorm=Math.exp(norm+lvl);
     for(const [md,A] of modes){
      const Ac=A[c];if(!colActive(Ac,m,0))continue;
@@ -438,6 +458,30 @@ function makeSpectralPaintCore(){
        continue;
       }
       else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));const dl=D.bandOK[rp]?(D.loud[baseMap.fA*R+rp]*(1-baseMap.mix)+D.loud[baseMap.fB*R+rp]*baseMap.mix)-D.avgLoud[rp]:(D.tot[baseMap.fA]*(1-baseMap.mix)+D.tot[baseMap.fB]*baseMap.mix)-D.avgTot;nm=mc*Math.exp(s*clamp(dl,-2.07,2.07))}
+      else if(md==='pulse'){
+       /* Original pulsing fixed-pitch sample-imprint variant (kept as creative option):
+          Donor stays at its own absolute root frequency (× off), pulsing inside the carrier's per-band loudness & rhythm envelope */
+       const eC=envAt(envC,k),eD=envAtMap(baseMap,k),xk=k/off;
+       const hasHN=!!(D.harm&&D.noise),cFlux=cfg.flux&&m<cfg.flux.length?cfg.flux[m]:0;
+       const hm=hasHN?magAtMap(D.harm,D.avgHarm,baseMap,xk):magAtMap(D.mag,D.avgMag,baseMap,xk);
+       const hFine=hm>0?hm/Math.exp(envAtBinMap(baseMap,xk)):0;
+       const bodyEnv=recipe?eC+lvl:eC+(eD-eC+norm)*s+lvl;
+       const cFine=mc/Math.exp(eC),harmMix=s*.75;
+       const harmTarget=Math.exp(bodyEnv)*(cFine*(1-harmMix)+Math.max(cFine*.18,hFine)*harmMix);
+       let noiseTarget=0;
+       if(hasHN){
+        const nMag=magAtMap(D.noise,D.avgNoise,baseMap,k),nFine=nMag/Math.exp(eD);
+        noiseTarget=Math.exp(eC+lvl)*nFine*(1+.85*cFlux)*s;
+       }
+       const pr=dnVRe[k],pi=dnVIm[k],usePh=(pr*pr+pi*pi)>1e-24?Math.atan2(pi,pr):ph;
+       if(noiseTarget>harmTarget*.12){
+        const nAng=(hash(m,k,c+31)-.5)*TAU;
+        const tr=harmTarget*Math.cos(usePh)+noiseTarget*Math.cos(nAng),ti=harmTarget*Math.sin(usePh)+noiseTarget*Math.sin(nAng);
+        S.yr[k]=re+(tr-re)*s;S.yi[k]=im+(ti-im)*s;continue;
+       }
+       const tm=Math.hypot(harmTarget,noiseTarget);
+       S.yr[k]=tm*Math.cos(usePh);S.yi[k]=tm*Math.sin(usePh);continue;
+      }
       S.yr[k]=nm*Math.cos(ph);S.yi[k]=nm*Math.sin(ph);
      }
     }

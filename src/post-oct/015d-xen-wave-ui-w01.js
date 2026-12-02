@@ -107,7 +107,7 @@ class Editor{
  this.meterCanvas=null;
  this.meterPointerMove=e=>this.onMeterPointerMove(e);
  this.meterPointerLeave=e=>this.onMeterPointerLeave(e);
- this.meterPointerDown=e=>{if(e.button!==0||!this.isMeterMaskHit(e))return;this.beginEditPointer(e,'move',this.meterCanvas)};
+ this.meterPointerDown=e=>{if(e.button!==0)return;const region=this.meterPointerRegion(e);if(!region)return;this.beginEditPointer(e,region,this.meterCanvas)};
  this.meterDoubleClick=e=>{if(e.button!==0||!this.isMeterMaskHit(e))return;this.toggleGoldenMove(e,true)};
  this.bindMeterCanvas(options.meterCanvas);
  options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
@@ -680,25 +680,33 @@ class Editor{
    next.addEventListener('dblclick',this.meterDoubleClick,true);
   }
  }
- isMeterMaskHit(event){
+ meterPointerRegion(event){
   const canvas=this.meterCanvas;
-  if(!canvas||!this.overlay||!this.doc||this.activeWorkspace!=='project')return false;
+  if(!canvas||!this.overlay||!this.doc||this.activeWorkspace!=='project')return null;
   const selection=this.doc.selection,view=this.doc.viewport;
-  if(!view||selection.end<=selection.start)return false;
+  if(!view||selection.end<=selection.start)return null;
   const rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return false;
+  if(!rect.width||!rect.height)return null;
   const span=Math.max(1,view.end-view.start);
   const rawLeft=(selection.start-view.start)/span*rect.width;
   const rawRight=(selection.end-view.start)/span*rect.width;
-  if(rawRight<0||rawLeft>rect.width)return false;
+  if(rawRight<0||rawLeft>rect.width)return null;
   const left=clamp(rawLeft,0,rect.width),right=clamp(rawRight,0,rect.width);
   const x=event.clientX-rect.left;
-  return x>=left-2&&x<=right+2;
+  const w=Math.max(0,right-left);
+  const edge=Math.min(11,Math.max(6,w*.18));
+  const dl=Math.abs(x-left),dr=Math.abs(x-right);
+  if(x>=left-4&&x<=left+edge&&(dl<=dr||x<left))return 'resize-left';
+  if(x>=right-edge&&x<=right+4)return 'resize-right';
+  if(x>=left-2&&x<=right+2)return 'move';
+  return null;
  }
+ isMeterMaskHit(event){return !!this.meterPointerRegion(event)}
  onMeterPointerMove(event){
   const canvas=this.meterCanvas;
   if(!canvas)return;
-  if(this.isMeterMaskHit(event))canvas.dataset.xweHoverHit='move';
+  const region=this.meterPointerRegion(event);
+  if(region)canvas.dataset.xweHoverHit=region;
   else delete canvas.dataset.xweHoverHit;
  }
  onMeterPointerLeave(){

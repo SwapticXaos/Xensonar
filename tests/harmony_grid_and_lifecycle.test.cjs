@@ -536,3 +536,315 @@ test('UX 8 & 9: Spectral Paint A/B Orig/Edit toggle bypasses preview cleanly AND
   assert.equal(d.channels[0].length, Math.round(sr * 0.6), 'Captured donor length matches purple mask exactly');
 });
 
+test('Donor 10: Root Pulse mode keeps donor fixed root pitch and pulses with carrier loudness envelope', () => {
+  const core = loadCore();
+  const sr = 44100;
+  const dur = 1.2;
+  const N = Math.round(sr * dur);
+  // Carrier: quiet pause [0..0.4s] + loud 330 Hz beat [0.5..1.1s]
+  const carrier = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const t = i / sr;
+    const env = t < 0.42 ? 0.005 : (t >= 0.48 && t <= 1.12 ? 0.55 : 0.02);
+    let v = 0;
+    for (let h = 1; h <= 4; h++) v += Math.sin(2 * Math.PI * 330 * h * t) / h;
+    carrier[i] = env * v * 0.4;
+  }
+  // Donor: fixed 220 Hz harmonic tone (distinct from 330 Hz carrier)
+  const donorWave = synthChord(sr, 0.7, [220]);
+  const donorData = core.prepDonor({ channels: [donorWave], start: 0 }, sr);
+
+  const analysis = core.analyze({ channels: [carrier], start: 0 }, sr, 0, N);
+  const fields = core.createFields(analysis);
+  const pulseField = new Float32Array(analysis.lay.frames * core.ROWS).fill(1);
+  fields['dn:d1:pulse'] = [pulseField];
+
+  const out = core.render(analysis, fields, {
+    engine: 'phase-warp',
+    donors: {
+      d1: {
+        data: donorData,
+        timing: 'elastic',
+        follow: true, // Root Pulse MUST ignore melodic follow and stay on donor's fixed root!
+        shape: 'body',
+        levelDb: 0,
+        cents: 0,
+        anchor: 0,
+      },
+    },
+  }).channels[0];
+
+  assert.equal(out.length, N);
+  for (let i = 0; i < N; i += 64) assert.ok(Number.isFinite(out[i]), 'output sample is finite');
+
+  const rmsSlice = (arr, aSec, bSec) => {
+    let s = 0, a = Math.round(aSec * sr), b = Math.round(bSec * sr);
+    for (let i = a; i < b; i++) s += arr[i] * arr[i];
+    return Math.sqrt(s / Math.max(1, b - a));
+  };
+  const quietRms = rmsSlice(out, 0.08, 0.36);
+  const loudRms = rmsSlice(out, 0.56, 1.04);
+  assert.ok(loudRms > quietRms * 10, `Root Pulse must pulse with carrier loudness (loud=${loudRms.toFixed(4)} vs quiet=${quietRms.toFixed(4)})`);
+
+  // Energy at donor's fixed 220 Hz root must appear in the loud beat (proving donor stays at its own root)
+  const db220 = goertzelDb(out, sr, 220, 0.56, 1.04);
+  const db220Orig = goertzelDb(carrier, sr, 220, 0.56, 1.04);
+  assert.ok(db220 > db220Orig + 12 && db220 > -50, `Root Pulse imprints donor fixed 220 Hz root (out=${db220.toFixed(1)} dB, orig=${db220Orig.toFixed(1)} dB)`);
+});
+
+test('UX 11: Taktometer left & right edge resize handles detect edges, middle move, hover cursor, and pointerdown delegation', () => {
+  const mkNode = () => {
+    const l = new Map();
+    const node = {
+      style: {}, dataset: {}, children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      addEventListener(type, fn) { l.set(type, fn); },
+      removeEventListener(type) { l.delete(type); },
+      _listeners: l,
+      append(...xs) { for (const x of xs) if (x && typeof x === 'object') { x.parentElement = node; node.children.push(x); } },
+      prepend(...xs) { for (const x of xs) if (x && typeof x === 'object') { x.parentElement = node; node.children.unshift(x); } },
+      replaceChildren(...xs) { node.children = []; node.append(...xs); },
+      remove() {},
+      closest: () => null,
+      getBoundingClientRect: () => ({ left: 100, top: 0, width: 400, height: 32 }),
+      querySelector: () => null, querySelectorAll: () => [],
+      setAttribute() {}, getAttribute: () => null,
+    };
+    return node;
+  };
+  const win = {
+    setTimeout, clearTimeout,
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    devicePixelRatio: 1,
+    __XenWaveCoreW01: {},
+  };
+  const ctx = {
+    window: win, globalThis: win, self: win, console,
+    CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    document: { createElement: mkNode, body: mkNode(), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {} },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout,
+    performance: { now: () => Date.now() },
+    isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8'), ctx);
+
+  const host = mkNode();
+  const detailCanvas = mkNode();
+  const overviewCanvas = mkNode();
+  const meterCanvas = mkNode();
+  host.append(overviewCanvas, detailCanvas, meterCanvas);
+  const detach = win.__XenWaveUIW01.attach({ detailCanvas, overviewCanvas, meterCanvas });
+  const ed = win.__XenWaveUIW01.getEditor(detailCanvas);
+  assert.ok(ed, 'WaveEditor attached via __XenWaveUIW01');
+
+  ed.overlay = mkNode();
+  ed.activeWorkspace = 'project';
+  ed.doc = {
+    viewport: { start: 0, end: 4000 },
+    selection: { start: 1000, end: 3000 }, // spans x = 100..300 in local canvas coords (clientX 200..400)
+  };
+  const began = [];
+  ed.beginEditPointer = (ev, mode, canvas) => { began.push({ mode, canvas }); };
+  ed.bindMeterCanvas(meterCanvas);
+
+  assert.equal(ed.meterPointerRegion({ clientX: 120 }), null, 'far left outside selection -> null');
+  assert.equal(ed.meterPointerRegion({ clientX: 202 }), 'resize-left', 'front Taktometer handle -> resize-left');
+  assert.equal(ed.meterPointerRegion({ clientX: 300 }), 'move', 'middle of Taktometer bar -> move');
+  assert.equal(ed.meterPointerRegion({ clientX: 398 }), 'resize-right', 'back Taktometer handle -> resize-right');
+  assert.equal(ed.meterPointerRegion({ clientX: 460 }), null, 'far right outside selection -> null');
+
+  // Hover cursor dataset feedback
+  ed.onMeterPointerMove({ clientX: 202 });
+  assert.equal(meterCanvas.dataset.xweHoverHit, 'resize-left');
+  ed.onMeterPointerMove({ clientX: 300 });
+  assert.equal(meterCanvas.dataset.xweHoverHit, 'move');
+  ed.onMeterPointerMove({ clientX: 398 });
+  assert.equal(meterCanvas.dataset.xweHoverHit, 'resize-right');
+  ed.onMeterPointerMove({ clientX: 120 });
+  assert.equal(meterCanvas.dataset.xweHoverHit, undefined);
+
+  // Real constructor meterPointerDown routes edge handles & middle drag through beginEditPointer (preserving Snap)
+  const pd = meterCanvas._listeners.get('pointerdown');
+  pd({ button: 0, altKey: false, clientX: 202, preventDefault() {}, stopPropagation() {} });
+  pd({ button: 0, altKey: false, clientX: 398, preventDefault() {}, stopPropagation() {} });
+  pd({ button: 0, altKey: false, clientX: 300, preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(began.map(x => x.mode), ['resize-left', 'resize-right', 'move']);
+  assert.equal(began[0].canvas, meterCanvas);
+  detach();
+});
+
+test('UX 12: Smart stereo channel painting paints gestured lane when L or R is selected, and both only on L+R', () => {
+  const core = loadCore();
+  const win = { setTimeout, clearTimeout, __XenSpectralPaintCore: core };
+  const ctx = {
+    window: win, globalThis: win, self: win, document: {},
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout,
+    performance: { now: () => Date.now() },
+    isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  const fakeEd = {
+    options: {},
+    channel: 'all',
+    doc: { channels: [new Float32Array(1024), new Float32Array(1024)], sampleRate: 44100, frames: 1024 },
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+
+  // L+R synchronous mode
+  fakeEd.channel = 'all';
+  assert.deepEqual(Array.from(sp.paintChans(0)), [0, 1], 'L+R on lane 0 paints both L and R synchronously');
+  assert.deepEqual(Array.from(sp.paintChans(1)), [0, 1], 'L+R on lane 1 paints both L and R synchronously');
+
+  // Single-channel mode ('L' or 'R'): always paints in whichever lane the gesture actually happens in
+  fakeEd.channel = 'L';
+  assert.deepEqual(Array.from(sp.paintChans(0)), [0], 'L selected + gesture in L lane -> paints L');
+  assert.deepEqual(Array.from(sp.paintChans(1)), [1], 'L selected + gesture in R lane -> paints R (never a dead stroke)');
+
+  fakeEd.channel = 'R';
+  assert.deepEqual(Array.from(sp.paintChans(0)), [0], 'R selected + gesture in L lane -> paints L (never a dead stroke)');
+  assert.deepEqual(Array.from(sp.paintChans(1)), [1], 'R selected + gesture in R lane -> paints R');
+});
+
+test('UX 13: Morph axis 3-button group sits after Relax before brush tip graphs and locks Free / Vertical / Horizontal', () => {
+  const core = loadCore();
+  const makeEl = tag => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: [],
+      attrs: {},
+      dataset: {},
+      style: {},
+      className: '',
+      innerHTML: '',
+      hidden: false,
+      value: '',
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+        if (k.startsWith('data-')) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          this.dataset[camel] = String(v);
+        }
+      },
+      getAttribute(k) { return this.attrs[k]; },
+      addEventListener() {},
+      removeEventListener() {},
+      append(...nodes) {
+        for (const n of nodes) {
+          if (typeof n === 'string') continue;
+          if (n && typeof n === 'object') { n.parentElement = this; this.children.push(n); }
+        }
+      },
+      prepend(...nodes) {
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const n = nodes[i];
+          if (n && typeof n === 'object') { n.parentElement = this; this.children.unshift(n); }
+        }
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = node => {
+          for (const ch of node.children || []) {
+            if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+            else if (sel.startsWith('[') && sel.endsWith(']')) {
+              const attr = sel.slice(1, -1);
+              if (ch.attrs && attr in ch.attrs) out.push(ch);
+            }
+            walk(ch);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} }; },
+    };
+    return el;
+  };
+  const win = { setTimeout, clearTimeout, __XenSpectralPaintCore: core };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout,
+    performance: { now: () => Date.now() },
+    isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  const fakeEd = { options: {}, channel: 'all', doc: { channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 } };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  assert.equal(sp.morphAxis, 'free', 'Default morphAxis is free');
+
+  const bar = sp.buildParams();
+  // Verify exact DOM placement: morphModes (ending with Relax) -> morphAxes -> params (starting with tipGroup)
+  const ctxEl = sp.morphModes.parentElement;
+  const idxModes = ctxEl.children.indexOf(sp.morphModes);
+  const idxAxes = ctxEl.children.indexOf(sp.morphAxes);
+  assert.equal(idxAxes, idxModes + 1, 'morphAxes follows morphModes (Relax) directly');
+  const idxCtxInBar = bar.children.indexOf(ctxEl);
+  const idxParamsInBar = bar.children.indexOf(sp.tipGroup.parentElement);
+  assert.equal(idxParamsInBar, idxCtxInBar + 1, 'params (with tipGroup first) follows ctx right after morphAxes');
+  assert.equal(sp.tipGroup.parentElement.children[0], sp.tipGroup, 'tipGroup is first inside params, right after morphAxes');
+
+  const axisBtns = sp.morphAxes.querySelectorAll('button');
+  assert.deepEqual(Array.from(axisBtns.map(b => b.dataset.xweMorphAxis)), ['free', 'vert', 'horiz'], '3-button group order: Free, Vertical, Horizontal');
+
+  // Test morphDab DSP behavior for each axis
+  sp.updateVis = () => {};
+  const lay = core.layout(0, 4096);
+  const makeSession = () => ({
+    a: 0, b: 4096, sr: 44100, C: 1, lay, version: 0,
+    fields: core.createFields({ lay, channels: 1 }),
+  });
+  const makeStroke = () => ({
+    id: 1,
+    alt: false, shift: false,
+    chans: [0],
+    base: new Map(),
+    weight: new Map(),
+    box: { c0: 1e9, c1: -1, r0: 1e9, r1: -1 },
+    g: { framesPerPx: 128, uPerPx: 0.005 },
+  });
+  const runPush = axis => {
+    sp.session = makeSession();
+    sp.morphMode = 'push';
+    sp.morphAxis = axis;
+    sp.intensity = 1;
+    sp.stroke = makeStroke();
+    const col = Math.floor(lay.frames / 2), row = Math.floor(core.ROWS / 2);
+    sp.morphDab(col, row, 4, 8, 0.5, 0.12, 512);
+    const dyMax = Math.max(...sp.session.fields.dy[0].map(Math.abs));
+    const dxMax = Math.max(...sp.session.fields.dx[0].map(Math.abs));
+    return { dyMax, dxMax };
+  };
+
+  const freeRes = runPush('free');
+  assert.ok(freeRes.dyMax > 1e-3 && freeRes.dxMax > 1e-2, `Free morph moves both pitch & time (dy=${freeRes.dyMax}, dx=${freeRes.dxMax})`);
+
+  const vertRes = runPush('vert');
+  assert.ok(vertRes.dyMax > 1e-3 && vertRes.dxMax === 0, `Vertical-only morph moves ONLY pitch (dy=${vertRes.dyMax}, dx=${vertRes.dxMax})`);
+
+  const horizRes = runPush('horiz');
+  assert.ok(horizRes.dyMax === 0 && horizRes.dxMax > 1e-2, `Horizontal-only morph moves ONLY time (dy=${horizRes.dyMax}, dx=${horizRes.dxMax})`);
+
+  // Also test expand in horizontal vs vertical mode
+  sp.session = makeSession();
+  sp.morphMode = 'expand';
+  sp.morphAxis = 'horiz';
+  sp.stroke = makeStroke();
+  sp.morphDab(Math.floor(lay.frames / 2), Math.floor(core.ROWS / 2), 4, 8, 0.5, 0, 0);
+  assert.equal(Math.max(...sp.session.fields.dy[0].map(Math.abs)), 0, 'Horizontal expand keeps pitch locked (dy=0)');
+  assert.ok(Math.max(...sp.session.fields.dx[0].map(Math.abs)) > 1e-3, 'Horizontal expand stretches time (dx>0)');
+});
+
+
