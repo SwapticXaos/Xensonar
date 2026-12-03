@@ -190,13 +190,16 @@ const __XenPan=(()=>{
   let targets=contexts.get(ctx);if(!targets){targets=new WeakMap();contexts.set(ctx,targets)}
   let channels=targets.get(destination);if(!channels){channels=new Map();targets.set(destination,channels)}
   if(channels.has(kind))return channels.get(kind).node;
+  // PARTICLE-ROUTE-01: a stage that feeds an existing captured lane input (a particle agent's placement in front of the
+  // shared particle lane) is itself inside that lane: Loop-Rec and the instrument EQ must not build a second chain for it.
+  const insideLane=typeof __XenLoopRec!=='undefined'&&__XenLoopRec.isCaptured?.(destination)===true;
   if(kind==='bass'||kind==='rootFollow')destination=__XenEQ.route(ctx,kind,destination);
   if(kind==='bass'&&typeof __XenBassDuck!=='undefined')destination=__XenBassDuck.route(ctx,destination);
   const loopRecInput=kind==='particle'||(['wave','keyboard'].includes(kind)&&__XenLoopRec.isDestination(destination));if(loopRecInput)destination=__XenLoopRec.route(ctx,kind,destination);
   const initialPan=state[kind]||0;
   const stage=__xenCreateBalancePanner(ctx,initialPan);if(!stage)return destination;
   const node=stage.input??stage,out=stage.output??stage;
-  out.connect(destination);if(loopRecInput)__XenLoopRec.capturedInput(node);
+  out.connect(destination);if(loopRecInput||insideLane)__XenLoopRec.capturedInput(node);
   const d={ctx,kind,node,out,stage,pan:stage.pan,destination,pitchNode:null,pitchOff:null};channels.set(kind,d);devices.add(d);
   // One shared RFL pitch processor after all RFL synthesis and PCM components.
   // Switch to the worklet only after it has been prepared; never retime RFL notes.
@@ -226,7 +229,15 @@ const __XenPan=(()=>{
   if(!seen.has(extraDestination)){try{eqOut.connect(extraDestination);seen.add(extraDestination)}catch{}}
   return true;
  }
- return {snapshot,subscribe,subscribeLive:fn=>(liveListeners.add(fn),()=>liveListeners.delete(fn)),set,route,tap};
+ // PARTICLE-ROUTE-01: a particle agent gets its own balance stage only once it is placed off centre (or already has one).
+ // At pan 0 the stage is exactly neutral (gains 1/1, same stereo up-mix as the shared particle stage), so a centred agent
+ // goes straight into the particle lane: no nodes are built on its first note in the middle of playing.
+ function routeAgent(ctx,kind,destination){
+  if(!ctx||!destination)return destination;
+  if(state[kind]||contexts.get(ctx)?.get(destination)?.has(kind))return route(ctx,kind,destination);
+  return destination;
+ }
+ return {snapshot,subscribe,subscribeLive:fn=>(liveListeners.add(fn),()=>liveListeners.delete(fn)),set,route,routeAgent,tap};
 })();
 /* P7.39.26: synthetic Bass relative cent offset. The native OscillatorNode
    detune parameter adds to existing frequency automation and glide without
