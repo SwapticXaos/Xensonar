@@ -314,7 +314,7 @@ function __f48GetDrumRack(ctx,destination){
   // discontinuity into the loop, so the line is muted for ~40 ms, re-placed, and faded back.
   const jump=glide&&lines.some(([d,time])=>{const target=echo.targets.get(d)??d.delayTime.value;return Math.abs(Math.log(Math.max(.005,time)/Math.max(.005,target)))>Math.log(1.12)});
   if(jump){
-   for(const node of [echo.nodeL,echo.nodeR]){hold(node.gain);node.gain.linearRampToValueAtTime(0,now+.035)}
+   for(const node of [echo.nodeL,echo.nodeR]){const v=node.gain.value;node.gain.cancelScheduledValues(now);node.gain.setValueAtTime(v,now);node.gain.linearRampToValueAtTime(0,now+.035)}
    for(const [d,time] of lines){hold(d.delayTime);d.delayTime.setValueAtTime(time,now+.04);echo.targets.set(d,time)}
    for(const node of [echo.nodeL,echo.nodeR]){node.gain.setValueAtTime(0,now+.04);node.gain.linearRampToValueAtTime(1,now+.11)}
   }else for(const [d,time] of lines){

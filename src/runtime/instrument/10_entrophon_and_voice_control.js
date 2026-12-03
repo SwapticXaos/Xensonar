@@ -85,8 +85,7 @@ function __xenCutLiveScheduledTones(context,tones){
       if(tone.backend==='particle-resident'){tone.release?.();continue;}
       if(tone.backend==='entrophon-c11-held'||tone.backend==='wave-c11-held'){tone.release?.();continue;}
       const gain=tone.gain?.gain;if(!gain||!tone.osc)continue;
-      if(typeof gain.cancelAndHoldAtTime==='function')gain.cancelAndHoldAtTime(now);
-      else{gain.cancelScheduledValues(now);gain.setValueAtTime(Math.max(1e-4,gain.value||1e-4),now);}
+      gain.cancelScheduledValues(now);gain.setValueAtTime(Math.max(1e-4,gain.value||1e-4),now);
       gain.linearRampToValueAtTime(0,stop);tone.osc.stop(stop+.001);
     }catch{}
   }

@@ -8,8 +8,10 @@
     "start": "node server.js",
     "build": "node tools/build.cjs && node --check server.js && node --check tools/build.cjs",
     "build:html": "node tools/build.cjs",
+    "build:check": "node tools/build.cjs --check",
     "build:diag": "node tools/build.cjs --diag",
-    "test": "node --test tests/live_lane_01.test.cjs",
+    "test": "bash tools/run_tests.sh",
+    "typecheck": "npm run typecheck --prefix tools/slim",
     "lint": "node --check server.js && node --check tools/build.cjs"
   },
   "dependencies": {

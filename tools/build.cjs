@@ -3,28 +3,18 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { stripTypeScriptTypes } = require('node:module');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_PATH = path.join(ROOT, 'source-manifest.json');
 const SEP = '\u2063';
 
 function compileTsModule(filePath) {
-  const stem = path.basename(filePath, '.ts');
-  const globalName = `__XenTs_${stem}`;
-  const raw = fs.readFileSync(filePath, 'utf8');
-  const stripped = stripTypeScriptTypes(raw, { mode: 'strip' });
-
-  const exportedNames = [];
-  const transformed = stripped.replace(
-    /^(\s*)export\s+(async\s+function|function|const|let|var|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm,
-    (_match, indent, decl, name) => {
-      exportedNames.push(name);
-      return `${indent}${decl} ${name}`;
-    }
-  );
-
-  return `\nconst ${globalName} = (() => {\n${transformed}\nreturn Object.freeze({${exportedNames.join(', ')}});\n})();\n`;
+  return execFileSync(process.execPath, [path.join(__dirname, 'ts_module.cjs'), filePath], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
 function readSectionFiles(files) {
@@ -43,24 +33,45 @@ function readSectionFiles(files) {
 }
 
 function stripDiagScriptElement(html, marker) {
-  const idx = html.indexOf(marker);
-  if (idx < 0) return html;
-  const open = html.lastIndexOf('<script', idx);
-  const closeEnd = html.indexOf('</script>', idx + marker.length) + '</script>'.length;
-  if (open < 0 || closeEnd < '</script>'.length) return html;
-  let start = open;
-  while (start > 0 && (html[start - 1] === ' ' || html[start - 1] === '\t')) start--;
-  let end = closeEnd;
-  while (end < html.length && (html[end] === ' ' || html[end] === '\t')) end++;
-  if (html[end] === '\n') end++;
-  return html.slice(0, start) + html.slice(end);
+  const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`[ \\t]*<script\\b[^>]*>${escaped}<\\/script>[ \\t]*\\n?`, 'g');
+  let count = 0;
+  const next = html.replace(pattern, () => {
+    count += 1;
+    return '';
+  });
+  if (count !== 1) {
+    throw new Error(`diagnostic section must sit alone in its own <script> element: ${marker}`);
+  }
+  return next;
+}
+
+function compactHtml(html) {
+  return execFileSync(process.execPath, [path.join(__dirname, 'minify.cjs')], {
+    input: Buffer.from(html, 'utf8'),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
 function buildHtml(options = {}) {
   const includeDiag = Boolean(options.diag);
+  const includeProbe = Boolean(options.probe);
+  const plain = Boolean(options.plain);
+  const check = Boolean(options.check);
+
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const templatePath = path.join(ROOT, manifest.template || 'src/index.template.html');
   let html = fs.readFileSync(templatePath, 'utf8');
+
+  const secMap = new Map(manifest.sources.map((s) => [s.id, [...s.files]]));
+  let probeCfg = null;
+  if (includeProbe) {
+    probeCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/probe/probe.json'), 'utf8'));
+    for (const [sid, extra] of Object.entries(probeCfg.append || {})) {
+      secMap.set(sid, [...(secMap.get(sid) || []), ...extra]);
+    }
+  }
 
   for (const section of manifest.sources) {
     const marker = `${SEP}XEN-SECTION:${section.id}${SEP}`;
@@ -71,22 +82,56 @@ function buildHtml(options = {}) {
       html = stripDiagScriptElement(html, marker);
       continue;
     }
-    const content = readSectionFiles(section.files);
+    const content = readSectionFiles(secMap.get(section.id) || section.files);
     html = html.replace(marker, () => content);
   }
 
-  const outRel = includeDiag ? 'dist/XenSonar_DIAG.html' : (manifest.output || 'index.html');
+  if (html.includes(SEP)) {
+    throw new Error('unresolved template token');
+  }
+
+  if (!plain) {
+    html = compactHtml(html);
+  }
+
+  let outRel = includeProbe
+    ? probeCfg.output
+    : includeDiag
+      ? 'dist/XenSonar_DIAG.html'
+      : (manifest.output || 'index.html');
+  if (plain) {
+    outRel = (outRel.startsWith('dist/') ? outRel : 'dist/XenSonar.html').replace('.html', '_PLAIN.html');
+  }
+
   const outPath = path.join(ROOT, outRel);
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, html, 'utf8');
-  return { outPath, bytes: Buffer.byteLength(html, 'utf8') };
+  const data = Buffer.from(html, 'utf8');
+  const sha = crypto.createHash('sha256').update(data).digest('hex');
+
+  if (check) {
+    const ok = fs.existsSync(outPath) && fs.readFileSync(outPath).equals(data);
+    return { outPath, bytes: data.length, sha, ok };
+  }
+
+  if (includeProbe || includeDiag || plain) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  }
+  fs.writeFileSync(outPath, data);
+  return { outPath, bytes: data.length, sha, ok: true };
 }
 
 if (require.main === module) {
   const args = new Set(process.argv.slice(2));
-  const includeDiag = args.has('--diag');
-  const { outPath, bytes } = buildHtml({ diag: includeDiag });
-  console.log(`Built ${path.relative(ROOT, outPath)} (${bytes.toLocaleString('en-US')} bytes)`);
+  const res = buildHtml({
+    diag: args.has('--diag'),
+    probe: args.has('--probe'),
+    plain: args.has('--plain'),
+    check: args.has('--check'),
+  });
+  if (args.has('--check')) {
+    console.log(`${res.ok ? 'OK' : 'MISMATCH'} ${res.bytes} bytes sha256 ${res.sha}`);
+    process.exit(res.ok ? 0 : 1);
+  }
+  console.log(`${path.basename(res.outPath)} ${res.bytes} bytes sha256 ${res.sha}`);
 }
 
 module.exports = { buildHtml };

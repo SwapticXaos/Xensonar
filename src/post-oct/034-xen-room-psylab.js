@@ -97,7 +97,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    // voices
    this.vAct=new Uint8Array(NV);this.vGate=new Uint8Array(NV);this.vFast=new Uint8Array(NV);this.vStage=new Uint8Array(NV);this.vId=new Float64Array(NV).fill(-1);this.vAge=new Float64Array(NV);
    this.vHz=new Float64Array(NV);this.vF=new Float64Array(NV);this.vVel=new Float64Array(NV);this.vEnv=new Float64Array(NV);this.vMod=new Float64Array(NV);this.vZap=new Float64Array(NV);this.vPan=new Float64Array(NV);
-   this.vPh=new Float64Array(NV*5);this.vPrev=new Float64Array(NV);this.vNSt=new Float64Array(NV);this.vSh=new Float64Array(NV*NP*2);
+   this.vPh=new Float64Array(NV*5);this.vPrev=new Float64Array(NV);this.vNSt=new Float64Array(NV);this.vSh=new Float64Array(NV*NP*2);this.vLastL=new Float64Array(NV);this.vLastR=new Float64Array(NV);
    this.active=0;this.clock=0;
    // Shepard stack (shared by all voices so they climb together)
    this.shU=new Float64Array(NP);for(let j=0;j<NP;j++)this.shU[j]=j/NP;this.shR=new Float64Array(NP);this.shW=new Float64Array(NP);
@@ -141,7 +141,8 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    if(v<0)for(let i=0;i<NV;i++)if(!this.vAct[i]){v=i;break}
    if(v<0){let best=1/0;for(let i=0;i<NV;i++){const score=this.vAge[i]+(this.vGate[i]?1e12:0);if(score<best){best=score;v=i}}} // steal: released first, then oldest
    const fresh=!this.vAct[v];
-   if(fresh){this.active++;this.vF[v]=hz;this.vEnv[v]=0;this.vPrev[v]=0;this.vNSt[v]=0;for(let k=0;k<5;k++)this.vPh[v*5+k]=0;for(let k=0;k<NP*2;k++)this.vSh[v*NP*2+k]=0}
+   if(!fresh){this.st[14]+=this.vLastL[v];this.st[15]+=this.vLastR[v]}else this.active++;
+   this.vF[v]=hz;this.vEnv[v]=0;this.vPrev[v]=0;this.vNSt[v]=0;this.vLastL[v]=0;this.vLastR[v]=0;for(let k=0;k<5;k++)this.vPh[v*5+k]=0;for(let k=0;k<NP*2;k++)this.vSh[v*NP*2+k]=0;
    this.vAct[v]=1;this.vGate[v]=1;this.vFast[v]=0;this.vStage[v]=0;this.vMod[v]=1;this.vZap[v]=1;this.vId[v]=id;this.vHz[v]=hz;this.vVel[v]=vel<0?0:vel>1?1:vel;this.vAge[v]=++this.clock;this.vPan[v]=((v*0.6180339887)%1)*2-1;
    this.quiet=0;
   }
@@ -187,7 +188,12 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
     for(let j=0;j<NP;j++){let uu=shU[j]+du;uu-=uu|0;if(uu<0)uu+=1;shU[j]=uu;shR[j]=Math.exp(lnI*NP*(uu-.5));const w=.5-.5*Math.cos(6.283185307*uu);shW[j]=w;sum+=w}
     const norm=sum>1e-6?1.6/sum:0;for(let j=0;j<NP;j++)shW[j]*=norm}
    // ---- voices ----
-   for(let i=0;i<n;i++){bL[i]=0;bR[i]=0}
+   let cL=this.st[14],cR=this.st[15];
+   if(cL>1e-6||cL<-1e-6||cR>1e-6||cR<-1e-6){
+    const clkDec=Math.exp(-isr/.0028);
+    for(let i=0;i<n;i++){cL*=clkDec;cR*=clkDec;bL[i]=cL;bR[i]=cR}
+    this.st[14]=cL<1e-6&&cL>-1e-6?0:cL;this.st[15]=cR<1e-6&&cR>-1e-6?0:cR;
+   }else{for(let i=0;i<n;i++){bL[i]=0;bR[i]=0}}
    const panMod=cur[33]*m1;
    let peakMod=0,hzSum=0,hzCnt=0,rng=this.st[8]|0;
    for(let v=0;v<NV;v++){if(!this.vAct[v])continue;
@@ -205,6 +211,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
     const iAB=baseAB*fmMul,iBC=baseBC*fmMul;
     let fold=hasEnvFm?baseFold+envFm*modE*.45:baseFold;if(fold>1)fold=1;
     const foldG=(1+fold*7)*.25,foldMix=fold*5>1?1:fold*5;
+    let sL=0,sR=0;
     for(let i=0;i<n;i++){
      f+=(ft-f)*gk;pMul*=pStep;const inc=f*pMul*isr;
      // C ← A, B ← C
@@ -217,11 +224,11 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
      if(hasWm)aL+=((rich[k]+(rich[k+1]-rich[k])*(x-k))-aL)*wm;
      p=pr+pm;p-=p|0;if(p<0)p+=1;x=p*TS;k=x|0;let aR=SIN[k]+(SIN[k+1]-SIN[k])*(x-k);
      if(hasWm)aR+=((rich[k]+(rich[k+1]-rich[k])*(x-k))-aR)*wm;
-     if(shepOn){let sL=0,sR=0;
+     if(shepOn){let sL2=0,sR2=0;
       for(let j=0;j<NP;j++){const fi=inc*shR[j];if(fi>.47||fi<.00018)continue;const w=shW[j],s2=so+j*2;
-       let ph=sh[s2]+fi*(1+det);ph-=ph|0;if(ph<0)ph+=1;sh[s2]=ph;p=ph+pm;p-=p|0;if(p<0)p+=1;x=p*TS;k=x|0;sL+=w*(SIN[k]+(SIN[k+1]-SIN[k])*(x-k));
-       ph=sh[s2+1]+fi*(1-det);ph-=ph|0;if(ph<0)ph+=1;sh[s2+1]=ph;p=ph+pm;p-=p|0;if(p<0)p+=1;x=p*TS;k=x|0;sR+=w*(SIN[k]+(SIN[k+1]-SIN[k])*(x-k))}
-      aL+=(sL-aL)*shepMix;aR+=(sR-aR)*shepMix}
+       let ph=sh[s2]+fi*(1+det);ph-=ph|0;if(ph<0)ph+=1;sh[s2]=ph;p=ph+pm;p-=p|0;if(p<0)p+=1;x=p*TS;k=x|0;sL2+=w*(SIN[k]+(SIN[k+1]-SIN[k])*(x-k));
+       ph=sh[s2+1]+fi*(1-det);ph-=ph|0;if(ph<0)ph+=1;sh[s2+1]=ph;p=ph+pm;p-=p|0;if(p<0)p+=1;x=p*TS;k=x|0;sR2+=w*(SIN[k]+(SIN[k+1]-SIN[k])*(x-k))}
+      aL+=(sL2-aL)*shepMix;aR+=(sR2-aR)*shepMix}
      prev=(aL+aR)*.5;
      let yL=aL+(bOut-aL)*opMix,yR=aR+(bOut-aR)*opMix;
      if(hasRing){yL+=(aL*bOut-yL)*ringMix;yR+=(aR*bOut-yR)*ringMix}
@@ -233,14 +240,15 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
      else env-=env*rk;
      if(modE>1e-6)modE-=modE*decK;else modE=0;
      if(zapE>1e-6)zapE-=zapE*zapK;else zapE=0;
-     bL[i]+=yL*env*gl;bR[i]+=yR*env*gr;
+     sL=yL*env*gl;sR=yR*env*gr;
+     bL[i]+=sL;bR[i]+=sR;
     }
-    vPh[q]=pa;vPh[q+1]=pr;vPh[q+2]=pb;vPh[q+3]=pc;vPh[q+4]=ps;this.vPrev[v]=prev;this.vF[v]=f;this.vEnv[v]=env;this.vMod[v]=modE;this.vZap[v]=zapE;this.vNSt[v]=nst;this.vStage[v]=stage;
+    vPh[q]=pa;vPh[q+1]=pr;vPh[q+2]=pb;vPh[q+3]=pc;vPh[q+4]=ps;this.vPrev[v]=prev;this.vF[v]=f;this.vEnv[v]=env;this.vMod[v]=modE;this.vZap[v]=zapE;this.vNSt[v]=nst;this.vStage[v]=stage;this.vLastL[v]=sL;this.vLastR[v]=sR;
     const mEff=modE*(gate?1:env);if(mEff>peakMod)peakMod=mEff;
     hzSum+=f;hzCnt++;
-    if(!gate&&env<2e-5){this.vAct[v]=0;this.vId[v]=-1;this.active--}
+    if(!gate&&env<2e-5){this.vAct[v]=0;this.vId[v]=-1;this.vLastL[v]=0;this.vLastR[v]=0;this.active--}
    }
-   this.st[8]=rng;this.st[9]=peakMod;if(hzCnt>0)this.st[10]=hzSum/hzCnt;
+   this.st[8]=rng;this.st[9]+=(peakMod-this.st[9])*(1-Math.exp(-n*isr/.012));if(hzCnt>0)this.st[10]=hzSum/hzCnt;
   }
   shape(n){
    const bL=this.bL,bR=this.bR,cur=this.cur,sr=this.sr,isr=this.isr,mod=this.mod,m2=mod[2],macro=mod[3];
@@ -372,9 +380,9 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
      x=bR[i];y=x-x2+.9995*y2;x2=x;y2=y;a=y*dg;a=a>3?1:a<-3?-1:a*(27+a*a)/(27+9*a*a);a*=lvl;if(oR!==oL)oR[i]=a;if(a>peak)peak=a;else if(-a>peak)peak=-a}
     dc[0]=x1;dc[1]=y1<1e-20&&y1>-1e-20?0:y1;dc[2]=x2;dc[3]=y2<1e-20&&y2>-1e-20?0:y2;
     if(!(peak<=1.5)||!(y1===y1)||!(y2===y2)){ // a non-finite state must never reach the master: silence this block and reset every memory
-     for(let i=0;i<n;i++){oL[i]=0;if(oR!==oL)oR[i]=0}this.svf.fill(0);this.fmS.fill(0);this.rY.fill(0);this.H.fill(0);this.dL.fill(0);this.dR.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.vPrev.fill(0);this.vNSt.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0;peak=0}
+     for(let i=0;i<n;i++){oL[i]=0;if(oR!==oL)oR[i]=0}this.svf.fill(0);this.fmS.fill(0);this.rY.fill(0);this.H.fill(0);this.dL.fill(0);this.dR.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.vPrev.fill(0);this.vNSt.fill(0);this.vLastL.fill(0);this.vLastR.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0;this.st[14]=0;this.st[15]=0;peak=0}
     this.st[6]=peak;this.quiet=this.active===0&&peak<1e-5?this.quiet+1:0;
-    if(this.active===0&&this.quiet===this.sleepBlocks){this.dL.fill(0);this.dR.fill(0);this.H.fill(0);this.rY.fill(0);this.svf.fill(0);this.fmS.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0} // going to sleep with clean memories
+    if(this.active===0&&this.quiet===this.sleepBlocks){this.dL.fill(0);this.dR.fill(0);this.H.fill(0);this.rY.fill(0);this.svf.fill(0);this.fmS.fill(0);this.spAL1.fill(0);this.spAL2.fill(0);this.spAR1.fill(0);this.spAR2.fill(0);this.spTL.fill(0);this.spTR.fill(0);this.spLp.fill(0);this.dc.fill(0);this.vLastL.fill(0);this.vLastR.fill(0);this.st[11]=0;this.st[12]=0;this.st[13]=0;this.st[14]=0;this.st[15]=0} // going to sleep with clean memories
    }
   }
  }
@@ -421,7 +429,7 @@ class PsyEngine{
  dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=this;this.node=null;this.queue.length=0;if(!node)return;
   try{node.port.postMessage({t:'alloff'});out.gain.setTargetAtTime(0,ctx.currentTime,.04)}catch{}
   this.laneIn=null;setTimeout(()=>{try{node.port.postMessage({t:'dispose'});node.disconnect();out.disconnect();split?.disconnect();anL?.disconnect();anR?.disconnect()}catch{}},400)}/* the lane input belongs to the Live Room and stays (the next Psy Lab engine of this lane reuses it) */
- setLaneGain(g,now){this.laneGain=g;const o=this.out,c=this.ctx;if(!o||!c)return;try{if(now){o.gain.cancelScheduledValues(c.currentTime);o.gain.setValueAtTime(g,c.currentTime)}else o.gain.setTargetAtTime(g,c.currentTime,.02)}catch{}}
+ setLaneGain(g,now){this.laneGain=g;const o=this.out,c=this.ctx;if(!o||!c)return;try{if(now&&c.state!=='running'){o.gain.cancelScheduledValues(c.currentTime);o.gain.setValueAtTime(g,c.currentTime)}else o.gain.setTargetAtTime(g,c.currentTime,now?.003:.02)}catch{}}
 }
 /* Offline render of the same processor: deterministic, no realtime capture. */
 async function bounce({params,res,notes,seconds,sampleRate}){

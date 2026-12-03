@@ -1054,7 +1054,7 @@ if(typeof document!=='undefined'){
    ghost.classList.toggle('is-sorting',!!zone);ghost.classList.toggle('is-library-sorting',!!libraryTarget||!!sessionTarget);
    const detail=zone?sort.preview?.():'';
    ghost.textContent=(session.entry.kind==='session'?'🎧':__XenQuick.icons[session.entry.kind]||'')+' '+session.entry.name+
-    (sessionTarget?__xenMetaSessionOrderHud(sessionTarget):libraryTarget?__xenMetaLibraryOrderHud(libraryTarget):trash?' · RELEASE → LIBRARY TRASH':fill?' · '+(fill.valid?'RELEASE → '+fill.role.toUpperCase()+' FILL':'WRONG FILL COLUMN'):meta?(meta.invalidReason?' · ✕ HIER NICHT ABLEGBAR':meta.copy?' · LOSLASSEN → KOPIE IN ROOT FOLLOW LOOP':' · LOSLASSEN → SESSION'):inside?' · RELEASE → LIVE QUICK RACK':session.entry.kind==='session'?' · SORT SESSIONS':session.modal.dataset.xenHeaderMenu==='meta'?' · DRAG TO QUICK RACK':detail?' · '+detail:'');
+    (sessionTarget?__xenMetaSessionOrderHud(sessionTarget):libraryTarget?__xenMetaLibraryOrderHud(libraryTarget):trash?' · RELEASE → LIBRARY TRASH':fill?' · '+(fill.valid?'RELEASE → '+fill.role.toUpperCase()+' FILL':'WRONG FILL COLUMN'):meta?(meta.invalidReason?' · ✕ CANNOT DROP HERE':meta.copy?' · RELEASE → COPY TO ROOT FOLLOW LOOP':' · RELEASE → SESSION'):inside?' · RELEASE → LIVE QUICK RACK':session.entry.kind==='session'?' · SORT SESSIONS':session.modal.dataset.xenHeaderMenu==='meta'?' · DRAG TO QUICK RACK':detail?' · '+detail:'');
    ghost.style.left=Math.max(4,Math.min(e.clientX+14,window.innerWidth-ghost.offsetWidth-4))+'px';
    ghost.style.top=Math.max(4,Math.min(e.clientY-18,window.innerHeight-ghost.offsetHeight-4))+'px';
   }
@@ -1164,9 +1164,11 @@ if(typeof document!=='undefined'){
   const row=e.target?.closest?.('[data-xen-quick-kind][data-xen-quick-id]');
   if(!e.defaultPrevented&&row?.closest('[data-xen-header-menu]')&&!row.closest('[data-xen-header-menu="meta"]'))__XenQuick.signal();
  },true);
- const placeQuickHelp=(e,inside=inDock(e))=>{
+ const placeQuickHelp=(e,inside)=>{
+  if(e.pointerType==='touch'||!__XenQuick.snapshot().active){const hint=document.querySelector('.xen-quick-hover-info');if(hint&&hint.style.display!=='none')hint.style.display='none';return}
   const hint=document.querySelector('.xen-quick-hover-info');if(!hint)return;
-  if(e.pointerType==='touch'||!__XenQuick.snapshot().active||!inside){hint.style.display='none';return}
+  if(inside===undefined)inside=inDock(e);
+  if(!inside){if(hint.style.display!=='none')hint.style.display='none';return}
   hint.style.display='block';
   const w=hint.offsetWidth,h=hint.offsetHeight;
   hint.style.left=Math.max(8,Math.min(e.clientX+14,window.innerWidth-w-8))+'px';
