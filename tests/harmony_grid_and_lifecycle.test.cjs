@@ -2553,4 +2553,52 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
   assert.ok(stealStep < 0.05, `Psy Lab voice steal must be click-free (measured boundary step ${stealStep.toFixed(4)})`);
 });
 
+test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without React/ResizeObserver churn, Live Room Nce stops idle rAF, and Multitrack playhead uses GPU translate3d', () => {
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const compSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const previewSrc = fs.readFileSync('src/app/forge/07_preview_cache_and_controls.js', 'utf8');
+  const bassSrc = fs.readFileSync('src/rhythm/02_bass_and_rack.js', 'utf8');
+  const mtSrc = fs.readFileSync('src/post-oct/032-xen-room-multitrack.js', 'utf8');
+
+  // 1) t4e rAF effect MUST NOT depend on l (renderOverlay) or playheadPosition — prevents upper playhead rAF starvation!
+  const t4eLine = labSrc.split('\n').find(l => l.startsWith('function t4e('));
+  assert.ok(t4eLine, 't4e exists in src/rooms/lab.js');
+  assert.ok(!t4eLine.includes('[__forgeVisible,a,l,e]'), 't4e rAF effect must NEVER include l (renderOverlay) in its dependency array');
+  assert.ok(t4eLine.includes('},[__forgeVisible,a,e])'), 't4e rAF effect depends only on [__forgeVisible,a,e]');
+  assert.ok(t4eLine.includes('d.current();ovRef.current?.();loopId=requestAnimationFrame(f)'), 't4e playback rAF drives upper overlay and Navigator in lockstep');
+  assert.ok(t4eLine.includes('pe.subscribe(()=>{const st=pe.getState()'), 't4e uses 0-arg pe.subscribe for paused Navigator seek redraws');
+
+  // 2) r4e & C6e MUST NOT subscribe directly to 60 FPS playheadPosition (prevents full React tree re-renders during playback)
+  const r4eLine = labSrc.split('\n').find(l => l.startsWith('function r4e('));
+  assert.ok(r4eLine, 'r4e exists in src/rooms/lab.js');
+  assert.ok(!/=\s*pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(r4eLine), 'r4e must not subscribe to pe.playheadPosition');
+  assert.ok(r4eLine.includes('playheadPosition:__st.playheadPosition'), 'r4e overlay callback reads live playheadPosition from pe.getState()');
+  const c6eIdx = compSrc.indexOf('const C6e = P.forwardRef(');
+  const c6eBody = compSrc.slice(c6eIdx, c6eIdx + 1200);
+  assert.ok(!/pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(c6eBody), 'C6e must not subscribe to pe.playheadPosition (isolated in __ForgeLegacyPlayheadTime)');
+  assert.ok(compSrc.includes('function __ForgeLegacyPlayheadTime('), 'legacy playhead time readout isolated in leaf component');
+
+  // 3) e4e Navigator & Dual Donor Workbench ResizeObservers MUST be mount-only ([]) — zero ResizeObserver churn during playback
+  const e4eLine = labSrc.split('\n').find(l => l.startsWith('function e4e('));
+  assert.ok(e4eLine, 'e4e exists in src/rooms/lab.js');
+  assert.ok(e4eLine.includes('sizeRef=P.useRef({w:0,h:0})') && e4eLine.includes('observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[])'), 'e4e caches container size and mounts ResizeObserver once ([])');
+  const dualSpecIdx = labSrc.indexOf('function __F35634Spectrum(');
+  const dualSpecEnd = labSrc.indexOf('function __F35635NumericMark(', dualSpecIdx);
+  const dualSpecBody = labSrc.slice(dualSpecIdx, dualSpecEnd);
+  assert.ok(dualSpecBody.includes('new ResizeObserver(()=>paintRef.current?.())') && dualSpecBody.includes('obs?.disconnect()},[])'), 'Dual Donor Workbench ResizeObserver is mount-only ([])');
+
+  // 4) g5e.playBufferInternal uses VSync PLL smoothing for jitter-free Spectral Forge playhead progression
+  const g5eLine = previewSrc.split('\n').find(l => l.startsWith('class g5e{'));
+  assert.ok(g5eLine && g5eLine.includes('__clkSmooth') && g5eLine.includes('const A=rafMs=>'), 'g5e.playBufferInternal smooths playhead clock against VSync rafMs');
+
+  // 5) Nce Resident overlay stops spinning 60 Hz clearRect rAF when inactive
+  const nceIdx = bassSrc.indexOf('function Nce(');
+  const nceBody = bassSrc.slice(nceIdx, nceIdx + 1200);
+  assert.ok(nceBody.includes('if(!r||!n){f.clearRect(0,0,e,t);') && nceBody.includes('return}let b=0,g=!0;'), 'Nce returns early without scheduling rAF when inactive');
+
+  // 6) Multitrack playhead animates via GPU translate3d without per-frame style.left + scrollHeight thrash
+  assert.ok(mtSrc.includes('will-change:transform') && mtSrc.includes('ph.style.transform=`translate3d(${240+b*z}px,0,0)`') && !mtSrc.includes('ph.style.left='), 'Multitrack playhead uses GPU translate3d');
+});
+
+
 
