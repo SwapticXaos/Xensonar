@@ -12,7 +12,7 @@ Status: CODE_PRESENT, BROWSER_CHECKED (headless Chromium, Audio-Thread-CPU aus `
 
 | Szenario | vorher | nachher |
 |---|---|---|
-| Power, Leerlauf | 15 % | 15 % |
+| Power, Standard-Groove (Drone + Drums + Bass laufen ab Power) | 15 % | 15 % |
 | Bell-Klaviatur: 3 Tasten anschlagen und halten, erste 2 s | 42 % | 25 % |
 | Bell-Klaviatur: 12 kurze Anschläge / s | 42 % | 24–25 % |
 | **Gesamtes Setup** (Drums+Bass, RFL, Partikel, Wellenstarter gehalten, 12 Anschläge / s) | **46–47 %** | **33–34 %** |
@@ -84,8 +84,9 @@ Loose-Pulse werden billiger, wackeln aber genau wie vorher.
 - **Erstes Anspielen baut Spur-Ketten nach:** beim ersten Ton einer Spur entstehen EQ-Worklet, Balance-Panner und Gains
   (`__XenLoopRec.route` je Synth-Familie, `__XenPan.route` je Partikel-Index 0–31): ≈ 90 Knoten / 15 Graph-Änderungen pro Sekunde in den
   ersten Sekunden des Spielens, danach null. Graph-Änderungen sind der bekannte Auslöser veralteter `currentFrame` in Worklets
-  (VOICE-HOST-01). Vorwärmen bei Power würde das beseitigen, kostet aber dauerhaft Knoten im Leerlauf – eigener Patch mit Messung.
-- **Leerlauf 15 % Audio-Thread** mit vier C11-Hosts (1× Profil 0, 3× Profil 1), Drum-/Bass-Voice-Hosts, Nodal- und EQ-Worklets.
+  (VOICE-HOST-01). Erledigt in `docs/PATCH_PARTICLE-ROUTE-01.md`.
+- **15 % nach Power** sind kein Leerlauf, sondern der Standard-Groove (Drone, Drums, Bass); Aufschlüsselung in
+  `docs/PATCH_PARTICLE-ROUTE-01.md`. Vor Power: ≈ 8 %.
 - Die Gradient-Stimme bleibt der teuerste Legacy-Pfad (tanh-Shaper, 10 Filter). Eine echte Neufassung bräuchte den Kern-Quelltext;
   das Dekompilat (`wasm-decompile`) ist eine brauchbare Vorlage dafür.
 - `tests/hold_prefix_takeover.cjs` und `tests/e2e/live_tempo_hold.cjs` sind vorbestehend rot (`__xenHoldVolumeVector is not defined` bzw. Glide-Abstand), nicht in der Grünliste.

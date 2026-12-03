@@ -44,3 +44,25 @@ während des Spielens sind der bekannte Auslöser veralteter `currentFrame` in W
 ## Prüfung
 - `bash tools/run_tests.sh` → 182/182, `python3 tools/build.py --check`.
 - Browser: `looprec_*`, `stems_*`, `particle_head_hum`, `keyboard_lane_eq`, `live_gf05_mix_bus_eq_park`, `psylab_stage1_expansion`.
+
+## Leerlauf-Analyse (gemessen, ohne Codeänderung)
+Die in LIVE-HOT-02 als „Leerlauf“ geführten 15 % Audio-Thread sind **kein Leerlauf**: Power startet standardmäßig Drone, Drums (🥁1)
+und Bass (🎸2). In 10 s nach Power gingen 64 Drum-Hits und 19 Bass-Noten an die Voice-Hosts, der Ausgang liegt bei ≈ −18 dBFS RMS.
+
+| Bestandteil (Power, Standard-Groove) | Anteil Audio-Thread | Bemerkung |
+|---|---|---|
+| Kontext vor Power (16 Worklets, Master, kein Klang) | ≈ 8 % | davon Worklet-JS ≈ 1,3–2 % |
+| Drone-Klangpfad (Oszillatoren, Chorus, Refucktor-Submix) | ≈ 3,7 % | hörbarer Klang |
+| 22 stumme JI-Obertonoszillatoren (Gain 0) | **≈ 0 %** | nicht messbar, kein Handlungsbedarf |
+| Worklet-JS gesamt (`process()` je Prozessor gemessen) | 3–4,4 % | C11-Hosts 4× ≈ 0,2–0,5 %, EQ 7× ≈ 0,1–0,16 %, Bass/Drums spielen |
+
+Instrumentierung: `registerProcessor` im Worklet-Scope gewrappt, `process()`-Dauer per `Date.now()`-Stichprobe aufsummiert.
+
+Nicht umgesetzt, weil Risiko > Nutzen:
+- C11-Hosts im Leerlauf nicht rendern (≈ 0,2–0,5 % je Host): der Kern-Takt (`renderedFrames`) läuft über `render()`, geplante
+  Records und Hold-Schritte hängen daran. Ein Aussetzen wäre ein Eingriff in die Exact-Zeitbasis.
+- EQ-Worklets: haben bereits Schlafmodus (nach 1 s Stille) und einen Identitätspfad ohne Filterarithmetik.
+- Meter-Analyser/Kompressor im Master: Teil der Pegelanzeige bzw. des Ausgangs, je < 1 %.
+
+Fazit: Die Grundlast ist überwiegend Klang. Für Kratzer zählen Lastspitzen (Kernel-Neubau pro Anschlag, Graph-Umbauten beim ersten
+Spielen) – beide sind mit LIVE-HOT-02 und diesem Patch beseitigt. Gesamtes Setup jetzt ≈ 29–30 % statt 46–48 %.
