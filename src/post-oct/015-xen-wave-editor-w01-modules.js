@@ -5,7 +5,7 @@
  * Time is integer sample frames; ranges are half-open [start,end). */
 (function (root) {
   'use strict';
-  const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','moveInsert','toMono','mono','toStereo','stereo','swapChannels','split']);
+  const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','moveInsert','toMono','mono','toStereo','stereo','swapChannels','split','trimSilence','stripSilence']);
   const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024;
   const MAX_FRAMES = 0x1fffffff;
   const finite = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
@@ -401,6 +401,38 @@
       if(doc.channels.length!==2)fail('Channel swap requires stereo audio.');
       return commit(doc,[doc.channels[1].slice(),doc.channels[0].slice()],0,doc.frames,doc.frames,'swapChannels',{selection:doc.selection});
     }
+    /* WAVE-REPAIR-01: silence tools. Level = linked peak over all channels in 5 ms blocks; time-changing, so always all channels.
+       trimSilence: cut leading / trailing silence of the range (default whole file), keeping padMs.
+       stripSilence: remove every silent gap ≥ minSilenceMs inside the range, keeping padMs on both sides; 3 ms fades at the joins. */
+    if(type==='trimSilence'||type==='stripSilence') {
+      const whole=!n, a0=whole?0:r.start, b0=whole?doc.frames:r.end, len=b0-a0;
+      if(len<2)return doc;
+      const thr=Math.pow(10,finite(op.thresholdDb,-50)/20), pad=Math.max(0,Math.round(finite(op.padMs,20)*doc.sampleRate/1000)), blk=Math.max(1,Math.round(doc.sampleRate*0.005));
+      const loud=new Uint8Array(Math.ceil(len/blk));
+      for(let b=0;b<loud.length;b++){const s0=a0+b*blk,s1=Math.min(b0,s0+blk);let pk=0;for(const ch of doc.channels)for(let i=s0;i<s1;i++){const v=Math.abs(ch[i]);if(v>pk)pk=v}loud[b]=pk>=thr?1:0}
+      const keep=[];
+      if(type==='trimSilence'){
+        let first=loud.indexOf(1),last=loud.lastIndexOf(1);if(first<0)fail('The whole range is below the silence threshold; nothing to keep.');
+        const s0=Math.max(a0,a0+first*blk-pad),s1=Math.min(b0,a0+(last+1)*blk+pad);keep.push([s0,s1]);
+      } else {
+        const minGap=Math.max(1,Math.round(finite(op.minSilenceMs,400)*doc.sampleRate/1000));let cursor=a0;
+        for(let b=0;b<loud.length;){if(loud[b]){b++;continue}let e=b;while(e<loud.length&&!loud[e])e++;
+          const g0=a0+b*blk,g1=Math.min(b0,a0+e*blk);
+          if(g1-g0>=minGap){const cut0=g0===a0?a0:g0+pad,cut1=g1===b0?b0:g1-pad;if(cut1>cut0){if(cut0>cursor)keep.push([cursor,cut0]);cursor=cut1}}
+          b=e}
+        if(cursor<b0)keep.push([cursor,b0]);
+        if(!keep.length)fail('The whole range is below the silence threshold; nothing to keep.');
+      }
+      const kept=keep.reduce((t,[x,y])=>t+y-x,0);
+      if(kept===len)return doc;
+      const xf=Math.max(1,Math.round(doc.sampleRate*0.003));
+      const inserts=doc.channels.map(ch=>{const out=new Float32Array(kept);let o=0;
+        keep.forEach(([x,y],k)=>{out.set(ch.subarray(x,y),o);const L=y-x,f=Math.min(xf,L>>1);
+          if(k>0||x>a0)for(let i=0;i<f;i++)out[o+i]*=i/f;
+          if(k<keep.length-1||y<b0)for(let i=0;i<f;i++)out[o+L-1-i]*=i/f;
+          o+=L});return out});
+      return splice(doc,a0,len,inserts,type,{selection:whole?{start:0,end:0}:{start:a0,end:a0+kept}});
+    }
     if(type==='toMono'||type==='mono') {
       if(doc.channels.length===1)return doc;
       const c=new Float32Array(doc.frames);
@@ -437,6 +469,9 @@
         else if(type==='fadeIn'||type==='fadeOut') {
           let u=n===1?1:i/(n-1);if(type==='fadeOut')u=1-u;
           if(op.curve==='equalPower')u=Math.sin(u*Math.PI/2);
+          else if(op.curve==='sCurve')u=u*u*(3-2*u);
+          else if(op.curve==='exponential')u=u*u*u;
+          else if(op.curve==='logarithmic')u=1-Math.pow(1-u,3);
           x*=u;
         } else x*=gain;
         if(op.clip===true)x=clamp(x,-1,1);
