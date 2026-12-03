@@ -40,8 +40,51 @@ function __createXenPackageStation4(env=globalThis) {
   const heading=env.document.createElement('h2');heading.textContent=title;
   const text=env.document.createElement('p');text.textContent='Preparing …';text.setAttribute('aria-live','polite');
   const actions=env.document.createElement('div'),cancel=env.document.createElement('button');cancel.textContent='Cancel';cancel.style.cssText='padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px';
-  cancel.onclick=()=>{aborted=true;cancel.disabled=true};actions.append(cancel);box.append(heading,text,actions);outer.append(box);env.document.body.append(outer);dialog={outer,text,actions,cancel};
+  cancel.onclick=()=>{aborted=true;cancel.disabled=true};actions.append(cancel);box.append(heading,text,actions);outer.append(box);env.document.body.append(outer);dialog={outer,heading,text,actions,cancel};
   return ()=>{outer.remove();dialog=null};
+ }
+ function isFramed(){try{return !!(env.self&&env.top&&env.self!==env.top)}catch{return true}}
+ async function confirmStep(message){
+  if(!isFramed()&&typeof env.confirm==='function')return env.confirm(message);
+  if(dialog&&env.document){
+   return await new Promise(resolve=>{
+    const prevHeading=dialog.heading.textContent,prevText=dialog.text.textContent,prevWhiteSpace=dialog.text.style.whiteSpace;
+    dialog.heading.textContent='Package Station · Import bestätigen';
+    dialog.text.style.whiteSpace='pre-line';
+    dialog.text.textContent=message;
+    dialog.cancel.style.display='none';
+    const row=env.document.createElement('div');row.style.cssText='display:flex;gap:10px;margin-top:14px;flex-wrap:wrap';
+    const ok=env.document.createElement('button');ok.type='button';ok.textContent='Importieren';ok.style.cssText='padding:9px 20px;background:#78350f;color:#fef3c7;border:1px solid #d97706;border-radius:8px;font-weight:600;cursor:pointer';
+    const no=env.document.createElement('button');no.type='button';no.textContent='Abbrechen';no.style.cssText='padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px;cursor:pointer';
+    let settled=false;
+    const finish=answer=>{
+     if(settled)return;settled=true;
+     env.removeEventListener?.('keydown',onKey);
+     row.remove();dialog.cancel.style.display='';
+     dialog.heading.textContent=prevHeading;dialog.text.style.whiteSpace=prevWhiteSpace;dialog.text.textContent=prevText;
+     resolve(answer);
+    };
+    const onKey=ev=>{if(ev.key==='Escape')finish(false)};
+    ok.onclick=()=>finish(true);no.onclick=()=>finish(false);
+    env.addEventListener?.('keydown',onKey);
+    row.append(ok,no);dialog.actions.prepend(row);ok.focus();
+   });
+  }
+  return typeof env.confirm==='function'?env.confirm(message):true;
+ }
+ async function noticeStep(message){
+  if(!isFramed()&&typeof env.alert==='function'){env.alert(message);return}
+  if(!env.document)return;
+  await new Promise(resolve=>{
+   const outer=env.document.createElement('div');outer.setAttribute('role','alertdialog');outer.setAttribute('aria-modal','true');
+   outer.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#050b14e8;display:grid;place-items:center;color:#d5fcff;font:15px system-ui';
+   const box=env.document.createElement('div');box.style.cssText='max-width:560px;padding:28px;border:1px solid #277c89;border-radius:18px;background:#08151f';
+   const heading=env.document.createElement('h2');heading.textContent='Package Station';
+   const text=env.document.createElement('p');text.style.whiteSpace='pre-line';text.textContent=message;
+   const ok=env.document.createElement('button');ok.type='button';ok.textContent='OK';ok.style.cssText='margin-top:14px;padding:9px 20px;background:#173841;color:#d5fcff;border:1px solid #3e818b;border-radius:8px;cursor:pointer';
+   ok.onclick=()=>{outer.remove();resolve()};
+   box.append(heading,text,ok);outer.append(box);env.document.body.append(outer);ok.focus();
+  });
  }
  const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
  function crc(bytes,c=0xffffffff){for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return c>>>0}
@@ -66,9 +109,11 @@ function __createXenPackageStation4(env=globalThis) {
  async function spool(name,write=false){
   const dir=await directory();
   if(dir){
-   const h=await dir.getFileHandle('xen-p4-'+name,{create:write});
-   if(write){const w=await h.createWritable();let size=0;return {kind:'opfs',name,async write(b){checkAbort();await w.write(b);size+=b.byteLength??b.size},async close(){await w.close();return spool(name)},async abort(){try{await w.abort()}catch{}try{await dir.removeEntry('xen-p4-'+name)}catch{}}}}
-   const file=await h.getFile();return {kind:'opfs',name,size:file.size,read:async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer()),slice:(o,n)=>file.slice(o,o+n),file,remove:()=>dir.removeEntry('xen-p4-'+name)};
+   try{
+    const h=await dir.getFileHandle('xen-p4-'+name,{create:write});
+    if(write){const w=await h.createWritable();let size=0;return {kind:'opfs',name,async write(b){checkAbort();await w.write(b);size+=b.byteLength??b.size},async close(){await w.close();return spool(name)},async abort(){try{await w.abort()}catch{}try{await dir.removeEntry('xen-p4-'+name)}catch{}}}}
+    const file=await h.getFile();return {kind:'opfs',name,size:file.size,read:async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer()),slice:(o,n)=>file.slice(o,o+n),file,remove:()=>dir.removeEntry('xen-p4-'+name)};
+   }catch{/* OPFS may be unavailable/unwritable in restricted iframes or file may live in IDB fallback */}
   }
   if(write){
    await removeSpool(name);let n=0,size=0;
@@ -94,7 +139,7 @@ function __createXenPackageStation4(env=globalThis) {
   await transportIO('files','readwrite',s=>s.delete(name));
  }
  function source(file){return {size:file.size,read:async(o,n)=>new Uint8Array(await file.slice(o,o+n).arrayBuffer()),slice:(o,n)=>file.slice(o,o+n)}}
- async function writer(sink){
+ async function writer(sink,label='Export'){
   let pending=new Uint8Array(CHUNK),used=0;
   async function flush(){if(used){await sink.write(pending.subarray(0,used));pending=new Uint8Array(CHUNK);used=0}}
   async function output(bytes){for(let at=0;at<bytes.length;){const take=Math.min(CHUNK-used,bytes.length-at);pending.set(bytes.subarray(at,at+take),used);used+=take;at+=take;if(used===CHUNK)await flush()}}
@@ -103,7 +148,7 @@ function __createXenPackageStation4(env=globalThis) {
    const head=new Uint8Array(9);head[0]=tag;new DataView(head.buffer).setUint32(1,b.length,true);new DataView(head.buffer).setUint32(5,(crc(b)^0xffffffff)>>>0,true);
    checksum=crc(b,crc(head,checksum));frames++;stats.bytes+=head.length+b.length;stats.maxChunk=Math.max(stats.maxChunk,b.length);
    await output(head);await output(b);
-   if(dialog&&!inPreview&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent='Export · '+fmtBytes(stats.bytes)+' · '+stats.records+' records'}
+   if(dialog&&!inPreview&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent=label+' · '+fmtBytes(stats.bytes)+' · '+stats.records+' records'}
   }
   return {json:v=>frame(1,v),raw:b=>frame(2,b),async finish(){await frame(3,{checksum:(checksum^0xffffffff)>>>0,frames});await flush();return sink.close()}};
  }
@@ -711,12 +756,13 @@ function __createXenPackageStation4(env=globalThis) {
    source:{...(v.source??{}),durationSec:trimmed.durationSec,sourceAsset:{__materialIntakeAssetRef:trimmed.assetId}},
    selection:{...(v.selection??{}),detailViewport:{startSec:0,durationSec:trimmed.durationSec},fineLoopRange:{startSec:0,durationSec:trimmed.durationSec}}}};
  }
- async function writeArchive(sink,runtime=null,validate=()=>{},plan=null){
+ async function writeArchive(sink,runtime=null,validate=()=>{},plan=null,meta=null){
+  const label=meta?.label||'Export',isRollback=!!meta?.isRollback;
   const xmem=globalThis.__XMEM_MR03_ENABLE_MELODIC__===true?await xmemWitness():null;
   if(globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)check(xmem?.active&&xmem?.headVersion===2&&xmem.phase==='retained',
     'MR03C Melodic IDB must be active, retained and independently verified.');
   check(!plan?.xmem||xmemSame(plan.xmem,xmem),'XMEM-Repository seit der Auswahl verändert.');
-  const w=await writer(sink),allLocal=localRows(env.localStorage),allSession=localRows(env.sessionStorage),allDBs=await inventory(),partial=plan&&!plan.scope.complete,local=partial?plan.local.local:allLocal,session=partial?plan.local.session:allSession,dbs=partial?allDBs.filter(d=>plan.rows.some(r=>r.db===d.name)):allDBs;
+  const w=await writer(sink,label),allLocal=localRows(env.localStorage),allSession=localRows(env.sessionStorage),allDBs=await inventory(),partial=plan&&!plan.scope.complete,local=partial?plan.local.local:allLocal,session=partial?plan.local.session:allSession,dbs=partial?allDBs.filter(d=>plan.rows.some(r=>r.db===d.name)):allDBs;
   if(partial)check(JSON.stringify(plan.snapshot.local)===JSON.stringify(allLocal)&&JSON.stringify(plan.snapshot.session)===JSON.stringify(allSession),'Arbeitsstand wurde während der Sicherung geändert.');
   const xmemArchived=!!xmem?.active&&xmem.available&&dbs.some(d=>d.name===XMEM_REPO);
   const headerVersion=xmemArchived?6:(plan?5:4);
@@ -800,12 +846,12 @@ function __createXenPackageStation4(env=globalThis) {
     await w.json({kind:'store-end',count});
    }await w.json({kind:'database-end'});
   }finally{db.close()}}
-  check(JSON.stringify(allLocal)===JSON.stringify(localRows(env.localStorage))&&JSON.stringify(allSession)===JSON.stringify(localRows(env.sessionStorage)),'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut sichern.');
+  check(JSON.stringify(allLocal)===JSON.stringify(localRows(env.localStorage))&&JSON.stringify(allSession)===JSON.stringify(localRows(env.sessionStorage)),isRollback?'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut versuchen.':'Arbeitsstand wurde während der Sicherung geändert. Bitte erneut sichern.');
   check(JSON.stringify((await inventory()).map(d=>d.name))===JSON.stringify(allDBs.map(d=>d.name)),'Datenbankinventar wurde während der Sicherung geändert.');
-  if(xmem)check(xmemSame(xmem,await xmemWitness()),'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
+  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM-Repository während der Rückfallsicherung verändert; Import abgebrochen.':'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
   await w.json({kind:'end',databases:stats.databases,records:stats.records});validate();
   const saved=await w.finish();
-  if(xmem)check(xmemSame(xmem,await xmemWitness()),'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
+  if(xmem)check(xmemSame(xmem,await xmemWitness()),isRollback?'XMEM-Repository während der Rückfallsicherung verändert; Import abgebrochen.':'XMEM-Repository während der Paketsicherung verändert; Export verworfen.');
   return saved;
  }
  // First pass validates all framing/checksums/structure with no decoded PCM allocation.
@@ -855,7 +901,7 @@ function __createXenPackageStation4(env=globalThis) {
   return {version:header.version,storage,runtime,databases,records,names:[...names],schemas,scope:header.scope??null,xmem:header.xmem??null};
  }
  function resetStats(){for(const k of Object.keys(stats))stats[k]=0}
- async function exportSpool(name,runtime,validate,plan){resetStats();const out=await spool(name,true);try{return await writeArchive(out,runtime,validate,plan)}catch(e){await out.abort();throw e}}
+ async function exportSpool(name,runtime,validate,plan){resetStats();const isRollback=name==='rollback';const out=await spool(name,true);try{return await writeArchive(out,runtime,validate,plan,{label:isRollback?'Rückfallsicherung':'Export',isRollback})}catch(e){await out.abort();throw e}}
  function filename(label){return (String(label||'XenSonar_Workspace').replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(0,90)||'XenSonar_Workspace')+'_'+new Date().toISOString().replace(/[:.]/g,'-')+'.xenpack'}
  async function multipart(src,name){
   check(dialog,'Browser ohne Dateistream benötigt den Paketstationsdialog.');trace('multipart-download',{bytes:src.size});
@@ -876,7 +922,7 @@ function __createXenPackageStation4(env=globalThis) {
    check(options.selection==null||__XenPackageSelection41.scope(options.selection).complete,'MR03C: selektive XMEM-Projektsicherung ist noch gesperrt.');
   }
   if(options.selection!=null)check(Object.values(__XenPackageSelection41.normalize(options.selection)).some(Boolean),'Mindestens eine Rubrik auswählen.');
-  check(!busy,'Ein Vorgang läuft bereits.');busy=true;aborted=false;const done=progress('Package Station · Backup');hooks.trace?.begin();trace('operation-begin');
+  check(!busy,'Ein Vorgang läuft bereits.');busy=true;aborted=false;const done=progress('Package Station · Backup');hooks.trace?.begin('export');trace('operation-begin');
   let saved,chosen=options._chosen??null;
   try{
    // Must be invoked while the header button's user activation is still alive.
@@ -912,17 +958,84 @@ function __createXenPackageStation4(env=globalThis) {
    if(/während der Sicherung geändert/.test(String(e?.message))&&(options._retry??0)<2){trace('snapshot-retry');hooks.trace?.fail(e);await new Promise(r=>setTimeout(r,500));done();busy=false;return await prepare({...options,_retry:(options._retry??0)+1,_chosen:chosen})}
    trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
  }
- async function copyTo(src,name){const out=await spool(name,true);try{for(let i=0;i<src.size;i+=CHUNK)await out.write(await src.read(i,Math.min(CHUNK,src.size-i)));return await out.close()}catch(e){await out.abort();throw e}}
- async function applyArchive(src,mode='replace'){
+ async function copyTo(src,name,label='Übernehme Paket'){const out=await spool(name,true);let copied=0;try{for(let i=0;i<src.size;i+=CHUNK){checkAbort();const part=await src.read(i,Math.min(CHUNK,src.size-i));await out.write(part);copied+=part.byteLength;if(dialog&&Date.now()-lastProgress>150){lastProgress=Date.now();dialog.text.textContent=label+' · '+fmtBytes(copied)+' / '+fmtBytes(src.size)}}return await out.close()}catch(e){await out.abort();throw e}}
+ const SCOPED_UNDO='undo',SCOPED_META='scoped-rollback';
+ async function clearScopedUndo(){
+  await transportIO('chunks','readwrite',s=>s.delete(IDBKeyRange.bound([SCOPED_UNDO,0],[SCOPED_UNDO,Number.MAX_SAFE_INTEGER])));
+  await transportIO('files','readwrite',s=>s.delete(SCOPED_META));
+ }
+ async function captureScopedRollbackMeta(){
+  const prevRuntime=await transportIO('files','readonly',(s,set)=>{const q=s.get('runtime');q.onsuccess=()=>set(q.result)});
+  await transportIO('files','readwrite',s=>s.put({name:SCOPED_META,value:{
+   local:localRows(env.localStorage),
+   session:localRows(env.sessionStorage),
+   runtime:prevRuntime?.value??null,
+   hasRuntime:!!prevRuntime,
+   runtimeMarked:!!env.localStorage.getItem(RUNTIME)
+  }}));
+ }
+ function createScopedUndo(){
+  let seq=0;
+  async function push(entry){const n=seq++;await transportIO('chunks','readwrite',s=>s.put({name:SCOPED_UNDO,n,...entry}))}
+  return {
+   put:(db,store,key,value,keyPath)=>push({op:'put',db,store,key,value,keyPath}),
+   del:(db,store,key)=>push({op:'delete',db,store,key})
+  };
+ }
+ async function rollbackScoped(){
+  const seqs=await transportIO('chunks','readonly',(s,set)=>{
+   const out=[],q=s.openKeyCursor(IDBKeyRange.bound([SCOPED_UNDO,0],[SCOPED_UNDO,Number.MAX_SAFE_INTEGER]));
+   q.onsuccess=()=>{const c=q.result;if(!c){set(out);return}out.push(c.primaryKey[1]);c.continue()};
+  });
+  const existing=new Set((await inventory()).map(d=>d.name));
+  let curDB=null,curName=null;
+  try{
+   for(let i=seqs.length-1;i>=0;i--){
+    const entry=await transportIO('chunks','readonly',(s,set)=>{const q=s.get([SCOPED_UNDO,seqs[i]]);q.onsuccess=()=>set(q.result)});
+    if(!entry||!existing.has(entry.db))continue;
+    if(curName!==entry.db){curDB?.close();curDB=await open(entry.db);curName=entry.db}
+    if(!curDB.objectStoreNames.contains(entry.store))continue;
+    if(entry.op==='delete'){
+     await tx(curDB,entry.store,'readwrite',s=>s.delete(entry.key));
+    }else if(entry.op==='put'){
+     await tx(curDB,entry.store,'readwrite',s=>entry.keyPath===null?s.put(entry.value,entry.key):s.put(entry.value));
+    }
+   }
+  }finally{curDB?.close()}
+  const meta=await transportIO('files','readonly',(s,set)=>{const q=s.get(SCOPED_META);q.onsuccess=()=>set(q.result)});
+  if(meta?.value){
+   for(const [storage,rows] of [[env.localStorage,meta.value.local],[env.sessionStorage,meta.value.session]]){
+    for(const [key] of localRows(storage))storage.removeItem(key);
+    for(const [key,value] of rows)storage.setItem(key,value);
+   }
+   await transportIO('files','readwrite',s=>{if(meta.value.hasRuntime)s.put({name:'runtime',value:meta.value.runtime});else s.delete('runtime')});
+   if(meta.value.runtimeMarked)env.localStorage.setItem(RUNTIME,'1');else env.localStorage.removeItem(RUNTIME);
+  }
+  await clearScopedUndo();
+ }
+ async function applyArchive(src,mode='replace',undo=null){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C APPLY BLOCKED: never mutate a selected IDB authority.');
   check(['replace','merge','differential'].includes(mode),'Unbekannter Importmodus.');
+  resetStats();
   // A COMPLETE validation pass precedes deleting or changing any application data.
   const valid=await walk(src);if(valid.version>=6)throw Error('XMEM-MR03C APPLY BLOCKED: v6/v7 IDB restore owner is not accepted.');
   const existing=new Set((await inventory()).map(d=>d.name));let db=null,storeName=null,activeSchema=null,storeNameIndex=null;
   const partial=valid.scope&&!valid.scope.complete,selected=valid.scope?.selected;
   const NAME_MATCH_STORES=new Set(['forgeProjects','canonicalForgeProjects','customStamps','drumConfigs','patterns','plans']);
   const normName=v=>typeof v?.name==='string'?v.name.trim().toLocaleLowerCase():'';
-  async function prune(storeDB,name){if(mode!=='replace')return;if(!partial){await tx(storeDB,name,'readwrite',s=>s.clear());return}await tx(storeDB,name,'readwrite',s=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const category=__XenPackageSelection41.recordCategory(storeDB.name,name,c.primaryKey);if(category!=='unusedAssets'&&selected[category])s.delete(c.primaryKey);c.continue()}})}
+  async function prune(storeDB,name){
+   if(mode!=='replace')return;
+   if(!partial){await tx(storeDB,name,'readwrite',s=>s.clear());return}
+   if(!undo){
+    await tx(storeDB,name,'readwrite',s=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c)return;const category=__XenPackageSelection41.recordCategory(storeDB.name,name,c.primaryKey);if(category!=='unusedAssets'&&selected[category])s.delete(c.primaryKey);c.continue()}});
+    return;
+   }
+   const found=await tx(storeDB,name,'readonly',(s,set)=>{const keys=[],kp=s.keyPath,q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set({keys,kp});return}const category=__XenPackageSelection41.recordCategory(storeDB.name,name,c.primaryKey);if(category!=='unusedAssets'&&selected[category])keys.push(c.primaryKey);c.continue()}});
+   for(const k of found.keys){
+    const prev=await tx(storeDB,name,'readonly',(s,set)=>{const q=s.get(k);q.onsuccess=()=>set(q.result)});
+    if(prev!==undefined){await undo.put(storeDB.name,name,k,prev,found.kp);await tx(storeDB,name,'readwrite',s=>s.delete(k))}
+   }
+  }
   const storagePlan=[[env.localStorage,valid.storage.local,'local'],[env.sessionStorage,valid.storage.session,'session']].map(([storage,rows,name])=>{
    if(mode==='replace'){
     return {storage,name,remove:localRows(storage).filter(([key])=>!partial||selected[__XenPackageSelection41.keyCategory(key)]).map(([key])=>key),rows:rows.map(([key,value])=>[key,partial&&!selected[__XenPackageSelection41.keyCategory(key)]?mergeDependencyLocal(storage.getItem(key),value):value])};
@@ -959,10 +1072,22 @@ function __createXenPackageStation4(env=globalThis) {
    record:async row=>{
     const desc=activeSchema.stores.find(x=>x.name===storeName);
     if(mode==='replace'){
+     if(undo){
+      const prev=await tx(db,storeName,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});
+      if(prev!==undefined)await undo.put(activeSchema.name,storeName,row.key,prev,desc.keyPath);
+      else await undo.del(activeSchema.name,storeName,row.key);
+     }
      await tx(db,storeName,'readwrite',s=>desc.keyPath===null?s.put(row.value,row.key):s.put(row.value));
      return;
     }
     if(mode==='merge'){
+     if(undo){
+      const existed=await tx(db,storeName,'readonly',(s,set)=>{const q=typeof s.getKey==='function'?s.getKey(row.key):s.get(row.key);q.onsuccess=()=>set(q.result!==undefined)});
+      if(existed)return;
+      await undo.del(activeSchema.name,storeName,row.key);
+      await tx(db,storeName,'readwrite',s=>desc.keyPath===null?s.put(row.value,row.key):s.put(row.value));
+      return;
+     }
      await tx(db,storeName,'readwrite',s=>{
       const q=s.get(row.key);
       q.onsuccess=()=>{if(q.result===undefined){desc.keyPath===null?s.put(row.value,row.key):s.put(row.value)}};
@@ -970,6 +1095,25 @@ function __createXenPackageStation4(env=globalThis) {
      return;
     }
     // differential: replace matching primary key or matching name in standalone library stores; add new records
+    if(undo){
+     const prev=await tx(db,storeName,'readonly',(s,set)=>{const q=s.get(row.key);q.onsuccess=()=>set(q.result)});
+     if(prev===undefined&&storeNameIndex){
+      const n=normName(row.value),matchedKey=n?storeNameIndex.get(n):undefined;
+      if(matchedKey!==undefined&&matchedKey!==row.key){
+       const prevMatched=await tx(db,storeName,'readonly',(s,set)=>{const q=s.get(matchedKey);q.onsuccess=()=>set(q.result)});
+       if(prevMatched!==undefined)await undo.put(activeSchema.name,storeName,matchedKey,prevMatched,desc.keyPath);
+       await undo.del(activeSchema.name,storeName,row.key);
+       await tx(db,storeName,'readwrite',s=>{s.delete(matchedKey);desc.keyPath===null?s.put(row.value,row.key):s.put(row.value)});
+       storeNameIndex.set(n,row.key);
+       return;
+      }
+      if(n)storeNameIndex.set(n,row.key);
+     }
+     if(prev!==undefined)await undo.put(activeSchema.name,storeName,row.key,prev,desc.keyPath);
+     else await undo.del(activeSchema.name,storeName,row.key);
+     await tx(db,storeName,'readwrite',s=>desc.keyPath===null?s.put(row.value,row.key):s.put(row.value));
+     return;
+    }
     await tx(db,storeName,'readwrite',s=>{
      const q=s.get(row.key);
      q.onsuccess=()=>{
@@ -997,7 +1141,19 @@ function __createXenPackageStation4(env=globalThis) {
   const runtime=Object.fromEntries(Object.entries(mergedRuntime).filter(([,v])=>v!=null));const hasRuntime=Object.keys(runtime).length>0;
   await transportIO('files','readwrite',s=>{if(hasRuntime)s.put({name:'runtime',value:runtime});else s.delete('runtime')});
   if(hasRuntime)env.localStorage.setItem(RUNTIME,'1');else env.localStorage.removeItem(RUNTIME);
-  if(partial||mode!=='replace'){for(const name of ['xensonar-melodic-metadata-m6','xensonar-meta-archive-m9'])if(existing.has(name)||valid.names.includes(name)){const mirror=await open(name);try{if(mirror.objectStoreNames.contains('control'))await tx(mirror,'control','readwrite',s=>s.clear())}finally{mirror.close()}}}
+  if(partial||mode!=='replace'){
+   for(const name of ['xensonar-melodic-metadata-m6','xensonar-meta-archive-m9'])if(existing.has(name)||valid.names.includes(name)){
+    const mirror=await open(name);try{
+     if(mirror.objectStoreNames.contains('control')){
+      if(undo){
+       const saved=await tx(mirror,'control','readonly',(s,set)=>{const rows=[],kp=s.keyPath,q=s.openCursor();q.onsuccess=()=>{const c=q.result;if(!c){set({rows,kp});return}rows.push([c.primaryKey,c.value]);c.continue()}});
+       for(const [k,v] of saved.rows)await undo.put(name,'control',k,v,saved.kp);
+      }
+      await tx(mirror,'control','readwrite',s=>s.clear());
+     }
+    }finally{mirror.close()}
+   }
+  }
   trace('import-data-complete',{records:info.records});return info;
   }finally{db?.close()}
  }
@@ -1011,7 +1167,7 @@ function __createXenPackageStation4(env=globalThis) {
   // checked. Retake the entire rollback snapshot after a detected mutation;
   // never weaken its write fence or reuse an earlier runtime capture.
   for(let attempt=0;attempt<3;attempt++){
-   checkAbort();await hooks.flush?.();await yieldUI();
+   checkAbort();await hooks.flush?.(undefined,{operation:'import'});await yieldUI();
    const runtime=await hooks.capture?.()??null,guard=observeWrites();
    try{
     await exportSpool('rollback',runtime,guard.assert);guard.assert();
@@ -1238,10 +1394,11 @@ function __createXenPackageStation4(env=globalThis) {
   const sorted=[...files].sort((a,b)=>a.name.localeCompare(b.name));check(sorted.length>0,'Keine Datei gewählt.');
   if(sorted.length>1){const base=sorted[0].name.replace(/\.\d{4}$/,'');check(sorted.every((f,i)=>f.name===base+'.'+String(i+1).padStart(4,'0')),'Alle zusammengehörigen Archivteile in lückenloser Reihenfolge auswählen.');}
   const file=sorted.length===1?sorted[0]:new Blob(sorted);check(await isPackage(file),'Kein vollständiges XenSonar-Archiv.');
-  busy=true;aborted=false;const done=progress('Package Station · Check backup');hooks.trace?.begin();trace('operation-begin');
+  busy=true;aborted=false;const done=progress('Package Station · Import');if(dialog)dialog.text.textContent='Prüfe Paket …';hooks.trace?.begin('import');trace('operation-begin');
   try{
    const info=await walk(source(file));if(info.version>=6)throw Error('XMEM-MR03C RESTORE BLOCKED: v6/v7 archive is verification-only.');trace('import-preflight-complete',{records:info.records,bytes:file.size});
-   const partial=info.scope&&!info.scope.complete;
+   const partial=!!(info.scope&&!info.scope.complete);
+   const rollbackKind=mode==='replace'&&!partial?'full':'scoped';
    const labelMap=Object.fromEntries(__XenPackageSelection41.groups.flatMap(g=>g.items));
    const chosenLabels=partial?Object.entries(info.scope.selected).filter(([,v])=>v).map(([k])=>labelMap[k]??k):[];
    const scopeLine=partial?'Rubriken: '+(chosenLabels.slice(0,6).join(', ')+(chosenLabels.length>6?' (+'+(chosenLabels.length-6)+' weitere)':'')):'Umfang: Vollständige Sicherung';
@@ -1252,12 +1409,34 @@ function __createXenPackageStation4(env=globalThis) {
      :partial
       ?'Modus: Ersetzend — nur die ausgewählten Rubriken werden ersetzt; nicht ausgewählte Rubriken bleiben erhalten.'
       :'Modus: Ersetzend — die aktuelle Browser-Arbeitskopie wird vollständig ersetzt.';
-   if(env.confirm&&!env.confirm(modeLine+'\n'+scopeLine+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze ('+fmtBytes(file.size)+'). XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
-   await copyTo(source(file),'incoming');const runtime=await captureRollbackSnapshot();
+   let rollbackLine;
+   if(rollbackKind==='scoped'){
+    rollbackLine=mode==='merge'
+     ?'Rückfallsicherung: nur neue Einträge werden protokolliert (keine Kopie bestehender Browser-Audiodaten).'
+     :'Rückfallsicherung: nur direkt betroffene Einträge werden gesichert (übrige Browser-Daten bleiben unberührt).';
+   }else{
+    let usageNote='';
+    try{const est=await env.navigator?.storage?.estimate?.();if(Number.isFinite(est?.usage)&&est.usage>0)usageNote=' (aktuell ca. '+fmtBytes(est.usage)+' im Browserspeicher)'}catch{}
+    rollbackLine='Rückfallsicherung: vor dem vollständigen Ersetzen wird eine Komplettsicherung des aktuellen Browser-Stands angelegt'+usageNote+'.';
+   }
+   if(!await confirmStep(modeLine+'\n'+scopeLine+'\n'+rollbackLine+'\n'+info.databases+' Datenbanken, '+info.records+' Datensätze ('+fmtBytes(file.size)+'). XenSonar startet anschließend neu.')){trace('operation-cancelled');hooks.trace?.fail(new DOMException('Cancelled','AbortError'));return;}
+   if(dialog)dialog.text.textContent='Übernehme Paket · 0 B / '+fmtBytes(file.size);
+   await copyTo(source(file),'incoming','Übernehme Paket');
+   let runtime=null;
+   if(rollbackKind==='full'){
+    if(dialog)dialog.text.textContent='Sichere aktuellen Stand für Rückfall …';
+    runtime=await captureRollbackSnapshot();
+   }else{
+    if(dialog)dialog.text.textContent='Bereite Import vor …';
+    await clearScopedUndo();
+    await removeSpool('rollback').catch(()=>{});
+    await hooks.flush?.(undefined,{operation:'import'});await yieldUI();
+    runtime=await hooks.capture?.()??null;
+   }
    await transportIO('files','readwrite',s=>s.put({name:'preserved-runtime',value:runtime}));
-   env.localStorage.setItem(JOURNAL,JSON.stringify({version:4,phase:'prepared',mode,startedAt:new Date().toISOString()}));
+   env.localStorage.setItem(JOURNAL,JSON.stringify({version:4,phase:'prepared',mode,rollbackKind,startedAt:new Date().toISOString()}));
    trace('import-staged',{records:info.records,bytes:file.size});env.location.reload();
-  }catch(e){if(!env.localStorage.getItem(JOURNAL)){await removeSpool('incoming').catch(()=>{});await removeSpool('rollback').catch(()=>{})}trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
+  }catch(e){if(!env.localStorage.getItem(JOURNAL)){await removeSpool('incoming').catch(()=>{});await removeSpool('rollback').catch(()=>{});await clearScopedUndo().catch(()=>{})}trace('operation-failed');hooks.trace?.fail(e);throw e}finally{done();busy=false}
  }
  async function boot(){
   if(mr03dJournal())throw Error('MR03D DISPOSABLE RESTORE JOURNAL PRESENT: normal boot blocked; use isolated laboratory verification only.');
@@ -1267,13 +1446,17 @@ function __createXenPackageStation4(env=globalThis) {
    let journal;try{journal=JSON.parse(raw);check(journal.version===4&&['prepared','applying','rolling-back'].includes(journal.phase),'Wiederherstellungsjournal ist ungültig.')}catch(e){showRecoveryError(e);throw e}
    aborted=false;const done=progress('Package Station · Restore');if(dialog)dialog.cancel.style.display='none';
    const mode=['replace','merge','differential'].includes(journal.mode)?journal.mode:'replace';
+   const rollbackKind=journal.rollbackKind==='scoped'?'scoped':'full';
+   const runRollback=async()=>{if(rollbackKind==='scoped')await rollbackScoped();else await applyArchive(await spool('rollback'),'replace')};
    try{
     if(journal.phase==='prepared'){
-     const incoming=await spool('incoming');journal.phase='applying';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));
-     try{const info=await applyArchive(incoming,mode);trace('import-committed',{records:info.records});journal.phase='committed'}
-     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'),'replace');trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Import nicht abgeschlossen. Der vorherige Arbeitsstand wurde wiederhergestellt.\n'+error.message)}
-    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await applyArchive(await spool('rollback'),'replace');trace('rollback-complete');journal.phase='rolled-back';env.alert?.('Unterbrochener Import: Der vorherige Arbeitsstand wurde wiederhergestellt.')}
-    env.localStorage.removeItem(JOURNAL);await removeSpool('incoming').catch(()=>trace('cleanup-deferred'));await removeSpool('rollback').catch(()=>trace('cleanup-deferred'));await transportIO('files','readwrite',s=>s.delete('preserved-runtime')).catch(()=>{});trace('recovery-finished');
+     const incoming=await spool('incoming');
+     if(rollbackKind==='scoped'){await clearScopedUndo();await captureScopedRollbackMeta()}
+     journal.phase='applying';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));
+     try{const info=await applyArchive(incoming,mode,rollbackKind==='scoped'?createScopedUndo():null);trace('import-committed',{records:info.records});journal.phase='committed'}
+     catch(error){journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Import nicht abgeschlossen. Der vorherige Arbeitsstand wurde wiederhergestellt.\n'+error.message)}
+    }else{journal.phase='rolling-back';env.localStorage.setItem(JOURNAL,JSON.stringify(journal));await runRollback();trace('rollback-complete');journal.phase='rolled-back';await noticeStep('Unterbrochener Import: Der vorherige Arbeitsstand wurde wiederhergestellt.')}
+    env.localStorage.removeItem(JOURNAL);await removeSpool('incoming').catch(()=>trace('cleanup-deferred'));await removeSpool('rollback').catch(()=>trace('cleanup-deferred'));await clearScopedUndo().catch(()=>trace('cleanup-deferred'));await transportIO('files','readwrite',s=>s.delete('preserved-runtime')).catch(()=>{});trace('recovery-finished');
    }catch(e){trace('recovery-failed');showRecoveryError(e);throw e}finally{done()}
   }
   // The IDB record, not the localStorage marker, is authoritative for pending runtime.
@@ -1295,6 +1478,7 @@ function __createXenPackageStation4(env=globalThis) {
   for(const name of ['export','incoming','rollback']){
    try{await removeSpool(name);removed.push(name)}catch{}
   }
+  try{await clearScopedUndo();removed.push(SCOPED_UNDO)}catch{}
   try{await transportIO('files','readwrite',s=>s.delete('preserved-runtime'))}catch{}
   try{
    const dbs=typeof env.indexedDB?.databases==='function'?await env.indexedDB.databases():null;

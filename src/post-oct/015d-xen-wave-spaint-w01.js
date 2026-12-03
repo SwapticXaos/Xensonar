@@ -41,16 +41,16 @@ const ICONS={
  smear:svg('<path d="M2.5 10h9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 6.5 15.8 10 12 13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 6.5h4.5M4 13.5h4.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/><path d="M17.5 7v6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>'),
  threshold:svg('<path d="M2 8.5h16" stroke="#67e8f9" stroke-width="1.4" stroke-dasharray="2.4 1.6"/><path d="M4 17V4M8 17V6.5M12 17v-4M16 17v-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13v-2.6M16 14.5v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".25"/>'),
  eraser:svg('<path d="M3.5 12.6 10.8 5.3a1.6 1.6 0 0 1 2.3 0l2.6 2.6a1.6 1.6 0 0 1 0 2.3l-6 6H6.4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.2 8.9l4.9 4.9" stroke="currentColor" stroke-width="1.4"/><path d="M9.7 16.2H17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
- morph:svg('<path d="M2.5 14c3-.2 4.5-1.4 5.3-4.2.8-2.8 2.4-4.3 5.5-4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/><path d="M2.5 17.2c3.4-.2 5.2-1.8 6.1-4.9.9-3 2.8-4.6 6.4-4.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/><path d="M15.5 2.5v6M13 5l2.5-2.5L18 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'),
+ morph:'<svg aria-hidden="true" focusable="false" viewBox="0 0 64 64" width="26" height="26"><defs><linearGradient id="xenWpMorphBg02" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05112b"/><stop offset="1" stop-color="#0e2963"/></linearGradient><radialGradient id="xenWpMorphDome02" cx="42%" cy="44%" r="48%"><stop offset="0" stop-color="#38bdf8" stop-opacity=".36"/><stop offset=".55" stop-color="#2563eb" stop-opacity=".16"/><stop offset="1" stop-color="#05112b" stop-opacity="0"/></radialGradient><radialGradient id="xenWpMorphCore02" cx="50%" cy="52%" r="32%"><stop offset="0" stop-color="#020714" stop-opacity=".68"/><stop offset=".65" stop-color="#020714" stop-opacity=".32"/><stop offset="1" stop-color="#020714" stop-opacity="0"/></radialGradient><linearGradient id="xenWpMorphGold02" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe78a"/><stop offset=".5" stop-color="#ffc130"/><stop offset="1" stop-color="#e58805"/></linearGradient><clipPath id="xenWpMorphClip02"><rect width="64" height="64" rx="10"/></clipPath><filter id="xenWpMorphDrop02" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="1.6" flood-color="#010510" flood-opacity=".98"/></filter></defs><g clip-path="url(#xenWpMorphClip02)"><rect width="64" height="64" fill="url(#xenWpMorphBg02)"/><rect width="64" height="64" fill="url(#xenWpMorphDome02)"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 -4.8L8 -2.2L8 0.4L7.9 2.8L7.9 5.1L7.8 7.4L7.6 9.6L7.4 11.8L7.1 14.2L6.8 16.6L6.5 19.3L6.2 22.3L6 25.4L5.9 28.8L5.9 32.4L6 36.1L6.2 39.9L6.5 43.6L6.7 47.3L7 50.9L7.2 54.4L7.4 57.8L7.6 61.2L7.7 64.4L7.8 67.6M57.1 -4.3L57.2 -1.5L57.3 1.4L57.4 4.2L57.5 7L57.6 9.9L57.8 12.9L57.9 16L58 19.4L58.1 22.9L58.1 26.6L58.1 30.4L58 34.2L57.9 37.8L57.8 41.2L57.6 44.2L57.5 47L57.4 49.6L57.2 52L57.2 54.4L57.1 56.9L57.1 59.5L57 62.3L57 65.1L57 68" stroke="#2557b8" stroke-width="1.35" opacity=".72"/><path d="M18.1 -5.4L18.2 -3.1L18.2 -0.9L18.3 1.1L18.3 2.9L18.2 4.5L18 6.1L17.8 7.7L17.4 9.5L16.8 11.6L16.1 14.1L15.4 17.2L14.8 20.9L14.5 24.9L14.5 29.1L14.8 33.3L15.1 37.6L15.6 41.7L16 45.8L16.4 49.7L16.8 53.5L17.1 57.2L17.4 60.7L17.6 64.1L17.7 67.4M48.3 -4.8L48.4 -2.1L48.6 0.5L48.8 3L49 5.6L49.3 8.2L49.6 10.9L49.9 13.9L50.2 17.2L50.4 20.9L50.4 24.9L50.3 29.2L50.1 33.4L49.8 37.5L49.4 41.2L49.1 44.5L48.7 47.4L48.5 49.9L48.3 52.2L48.1 54.5L48 56.9L48 59.4L48 62.2L48 65L48 67.9" stroke="#4282e6" stroke-width="1.55" opacity=".82"/><path d="M28.3 -5.7L28.5 -3.5L28.6 -1.5L28.8 0.3L29.1 1.9L29.3 3.4L29.5 4.8L29.6 6.3L29.7 8L29.5 10.1L29.1 12.7L28.1 16.3L26.5 21.6L25.9 26.4L25.7 30.7L25.7 34.8L25.9 38.7L26.1 42.6L26.4 46.4L26.7 50.1L27 53.7L27.2 57.3L27.4 60.7L27.6 64.1L27.7 67.4M38.4 -5.4L38.6 -3L38.8 -0.8L39.1 1.3L39.5 3.3L39.9 5.3L40.3 7.3L40.8 9.6L41.2 12.2L41.5 15.4L41.7 19.2L41.5 23.4L40.9 28L40 32.4L39.2 36.5L38.5 40.2L38.1 43.5L37.8 46.6L37.6 49.5L37.6 52.5L37.6 55.4L37.7 58.4L37.7 61.4L37.8 64.5L37.9 67.6" stroke="#68aaf9" stroke-width="1.75" opacity=".88"/><path d="M-4.1 6.2L-1.1 5.9L1.9 5.4L4.9 4.9L7.9 4.4L11 3.7L14.1 3.1L17.2 2.5L20.4 2L23.6 1.6L26.8 1.4L30.1 1.5L33.2 1.7L36.3 2.1L39.3 2.7L42.3 3.3L45.2 3.9L48 4.5L50.8 5.1L53.7 5.6L56.5 6L59.4 6.3L62.3 6.5L65.2 6.7L68.1 6.8" stroke="#2c63c9" stroke-width="1.65" opacity=".84"/><path d="M-4.2 13.6L-1.3 13L1.6 12.3L4.6 11.4L7.5 10.3L10.5 9.2L13.7 8.1L16.9 7L20.2 6.1L23.7 5.5L27.2 5.2L30.7 5.4L34.2 6L37.4 6.9L40.5 8L43.4 9.3L46.1 10.5L48.8 11.5L51.5 12.5L54.2 13.2L56.9 13.8L59.7 14.2L62.5 14.4L65.3 14.6L68.2 14.8" stroke="#5395f6" stroke-width="1.95" opacity=".92"/><path d="M-4.5 22L-1.7 21.2L1.1 20.2L3.9 18.9L6.7 17.5L9.5 15.9L12.4 14.3L15.5 12.8L18.8 11.6L22.5 10.7L26.5 10.5L30.9 11.2L35 12.6L38.5 14.6L41.6 16.6L44.4 18.6L47 20.3L49.6 21.8L52.1 22.9L54.6 23.6L57.2 24L59.9 24.2L62.6 24.2L65.4 24.2L68.3 24.1" stroke="#8fd0ff" stroke-width="2.35"/><path d="M-4.6 31L-1.9 30.2L0.8 29.1L3.4 27.9L6 26.6L8.5 25.1L11.1 23.7L13.7 22.5L16.5 21.7L19.6 21.5L23.2 22.2L28.1 24L33.2 25.8L37.2 27.5L40.6 29.5L43.6 31.4L46.4 33.2L49.1 34.5L51.8 35.3L54.4 35.6L57.1 35.5L59.8 35.1L62.6 34.6L65.4 34.1L68.3 33.7" stroke="#e4f6ff" stroke-width="2.65"/><path d="M-4.6 40.5L-1.8 39.9L0.9 39.2L3.5 38.3L6.1 37.4L8.7 36.4L11.3 35.5L14 34.9L16.8 34.6L19.9 34.7L23.3 35.4L27 36.5L30.9 38L34.7 39.6L38.3 41.3L41.7 42.9L44.9 44.3L48 45.3L50.9 45.8L53.8 45.8L56.6 45.4L59.5 44.8L62.4 44.1L65.3 43.4L68.2 42.9" stroke="#bde4ff" stroke-width="2.45"/><path d="M-4.4 50.2L-1.5 49.8L1.3 49.4L4.1 49L6.8 48.5L9.6 48L12.4 47.5L15.2 47.2L18.1 47L21.2 47L24.3 47.3L27.6 47.8L30.9 48.6L34.3 49.5L37.6 50.5L40.9 51.5L44.1 52.3L47.2 52.8L50.2 53.1L53.2 53.1L56.2 52.9L59.2 52.6L62.2 52.2L65.1 51.8L68.1 51.5" stroke="#78b8fc" stroke-width="2.1" opacity=".95"/><path d="M-4.2 58.6L-1.3 58.5L1.6 58.3L4.5 58.1L7.4 57.8L10.3 57.6L13.2 57.4L16.1 57.2L19.1 57.1L22.1 57.1L25.2 57.1L28.3 57.3L31.4 57.6L34.5 58L37.7 58.4L40.8 58.8L43.9 59.1L47 59.4L50 59.5L53 59.6L56.1 59.6L59.1 59.5L62 59.4L65 59.2L68 59.2" stroke="#4783e0" stroke-width="1.75" opacity=".88"/></g><rect width="64" height="64" fill="url(#xenWpMorphCore02)"/><g filter="url(#xenWpMorphDrop02)" stroke-linejoin="miter" stroke-miterlimit="6"><path d="M36 29.2L43.2 24.9Q41.5 23.4 39.1 22.7Q44.4 23.5 51.5 21.3Q46.2 26.5 44.4 31.6Q44.9 29.1 44.4 26.9L37.2 31.2ZM35.8 37L40.1 44.2Q41.6 42.5 42.3 40.1Q41.5 45.4 43.7 52.5Q38.5 47.2 33.4 45.4Q35.9 45.9 38.1 45.4L33.8 38.2ZM28 36.8L20.8 41.1Q22.5 42.6 24.9 43.3Q19.6 42.5 12.5 44.7Q17.8 39.5 19.6 34.4Q19.1 36.9 19.6 39.1L26.8 34.8ZM28.2 29L23.9 21.8Q22.4 23.5 21.7 25.9Q22.5 20.6 20.3 13.5Q25.5 18.8 30.6 20.6Q28.1 20.1 25.9 20.6L30.2 27.8Z" fill="url(#xenWpMorphGold02)" stroke="#020714" stroke-width="2.4" paint-order="stroke"/><path d="M51.5 21.3Q44.4 23.5 39.1 22.7Q41.5 23.4 44.2 25.7ZM43.7 52.5Q41.5 45.4 42.3 40.1Q41.6 42.5 39.3 45.2ZM12.5 44.7Q19.6 42.5 24.9 43.3Q22.5 42.6 19.8 40.3ZM20.3 13.5Q22.5 20.6 21.7 25.9Q22.4 23.5 24.7 20.8Z" fill="#fffbe8" opacity=".82"/><path d="M32 27.4L34.9 15.6Q32.1 15.8 29.4 17.1Q34.6 13.4 38.8 5.6Q38.9 14.5 41.8 20.2Q40 17.8 37.6 16.2L34.6 28.1ZM37.6 33L49.4 35.9Q49.2 33.1 47.9 30.4Q51.6 35.6 59.4 39.8Q50.5 39.9 44.8 42.8Q47.2 41 48.8 38.6L36.9 35.6ZM32 38.6L29.1 50.4Q31.9 50.2 34.6 48.9Q29.4 52.6 25.2 60.4Q25.1 51.5 22.2 45.8Q24 48.2 26.4 49.8L29.4 37.9ZM26.4 33L14.6 30.1Q14.8 32.9 16.1 35.6Q12.4 30.4 4.6 26.2Q13.5 26.1 19.2 23.2Q16.8 25 15.2 27.4L27.1 30.4Z" fill="url(#xenWpMorphGold02)" stroke="#020714" stroke-width="2.6" paint-order="stroke"/><path d="M38.8 5.6Q34.6 13.4 29.4 17.1Q32.1 15.8 36.4 15.5ZM59.4 39.8Q51.6 35.6 47.9 30.4Q49.2 33.1 49.5 37.4ZM25.2 60.4Q29.4 52.6 34.6 48.9Q31.9 50.2 27.6 50.5ZM4.6 26.2Q12.4 30.4 16.1 35.6Q14.8 32.9 14.5 28.6Z" fill="#fffce8" opacity=".88"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#020714" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#f59e0b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.5 32.5L32.8 32.6L33.1 32.8L33.4 33.2L33.4 33.7L33.3 34.3L32.9 34.9L32.3 35.3L31.5 35.5L30.7 35.4L29.8 35L29.1 34.3L28.6 33.3L28.4 32.2L28.7 31L29.3 29.9L30.4 29L31.7 28.5L33.2 28.4L34.7 28.8L36.1 29.7L37.1 31.1L37.7 32.8L37.7 34.6L37.1 36.5L35.9 38.1L34.1 39.2" fill="none" stroke="#fffbe6" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32.2" cy="32.8" r="1.65" fill="#fffef2"/></g></g><rect x=".75" y=".75" width="62.5" height="62.5" rx="9.5" fill="none" stroke="#60a5fa" stroke-opacity=".42" stroke-width="1.5"/></svg>',
  zoomIn:'<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="19" height="19" fill="none"><path d="M10 2.5v15M6.5 6 10 2.5 13.5 6M6.5 14 10 17.5 13.5 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 10h4M16.5 8v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
  zoomOut:'<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="19" height="19" fill="none"><path d="M10 2.5v15M6.5 6 10 2.5 13.5 6M6.5 14 10 17.5 13.5 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 10h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
  zoomFull:'<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="19" height="19" fill="none"><rect x="4" y="2.5" width="12" height="15" rx="1.5" stroke="currentColor" stroke-width="1.3" opacity=".6"/><path d="M10 5v10M7.5 7.5 10 5l2.5 2.5M7.5 12.5 10 15l2.5-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
-/* the Spectral Forge's own accepted artwork for the tools both share (stamp, blur/sharpen, spray, eraser) — same look in both rooms */
-const FORGE_ICON={stamp:'stamp',blur:'blurSharpen',spray:'spray',eraser:'erase'};
+/* the Spectral Forge's own accepted artwork for the tools both share (stamp, blur/sharpen, spray, eraser, morph) — same look in both rooms */
+const FORGE_ICON={stamp:'stamp',blur:'blurSharpen',spray:'spray',eraser:'erase',morph:'morph'};
 function iconFor(id){
  const art=root.__XenForgeToolIcons?.[FORGE_ICON[id]];
- if(art)return art.replace('<svg ','<svg width="22" height="22" ').replace(/xenSf(\w+?)01/g,'xenWp$102');/* own gradient / filter ids next to the Forge's */
+ if(art){const sz=id==='morph'?26:22;return art.replace('<svg ',`<svg width="${sz}" height="${sz}" `).replace(/xenSf(\w+?)01/g,'xenWp$102');}/* own gradient / filter ids next to the Forge's */
  return ICONS[id];
 }
 const TOOLS=[
@@ -132,14 +132,68 @@ function sameAudioDoc(a,b){
  return true;
 }
 
+const MORPH_CURSOR_KEY='xensonar.wave.morph-cursor.v1';
+const MORPH_CURSOR_MODES=Object.freeze([
+ ['complement','Komplementär','Transparent mit Komplementärfarbe (hell bleibt hell, dunkel bleibt dunkel)'],
+ ['transparent','Durchsichtig','Komplett durchsichtig (nur Kontur)'],
+ ['same','Gleiche Farben','Transparent in den Farben des aktuellen Farbprofils'],
+ ['negative','Negativ','Echtes Negativ (hell und dunkel invertiert)'],
+ ['off','Aus','Kein Stern im Cursor'],
+]);
+const loadMorphCursor=()=>{try{const v=root.localStorage?.getItem(MORPH_CURSOR_KEY);return MORPH_CURSOR_MODES.some(m=>m[0]===v)?v:'complement'}catch{return 'complement'}};
+const hexRgb=h=>{const v=parseInt(String(h||'').replace('#',''),16);return Number.isFinite(v)?[(v>>16)&255,(v>>8)&255,v&255]:[103,232,249]};
+const compRgb=(r,g,b)=>{const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b),s=mx+mn,cr=s-r,cg=s-g,cb=s-b,dy=(.2126*r+.7152*g+.0722*b)-(.2126*cr+.7152*cg+.0722*cb);return [clamp(Math.round(cr+dy),0,255),clamp(Math.round(cg+dy),0,255),clamp(Math.round(cb+dy),0,255)]};
+const spectralStopRgb=(profId,t)=>{
+ const sp=SPEC()?.SPECTRAL_PROFILES,p=sp?.[profId]||sp?.turquoise;const st=p?.stops;
+ if(!st?.length)return [103,232,249];
+ let i=1;while(i<st.length-1&&st[i][0]<t)i++;
+ const [t0,c0]=st[i-1],[t1,c1]=st[i],a=hexRgb(c0),b=hexRgb(c1),u=clamp((t-t0)/Math.max(1e-6,t1-t0),0,1);
+ return [Math.round(a[0]+(b[0]-a[0])*u),Math.round(a[1]+(b[1]-a[1])*u),Math.round(a[2]+(b[2]-a[2])*u)];
+};
+
+const SPAINT_PREFS_KEY='xensonar.wave.spaint.prefs.v1';
+const loadSpaintPrefs=()=>{
+ try{const s=JSON.parse(root.localStorage?.getItem(SPAINT_PREFS_KEY)||'null');return s&&typeof s==='object'?s:null}catch{return null}
+};
+
 let _spInstSeq=0;
 class SpectralPaint{
  constructor(editor){
   this._instId=++_spInstSeq;
-  this.ed=editor;this.tool='select';this.engine='phase-warp';this.morphMode='push';this.morphAxis='free';this.eraserMode='attenuate';this.brushMode='paint';
-  this.size=26;this.intensity=.6;this.hardness=.5;this.tone=.7;this.partials=8;this.rolloff=.45;this.density=.5;this.vowel='a';this.phaseMode='whisper';this.cloneMode='clone';this.cloneSrc=null;this.cloneOff=null;this.penPressure=true;this.gradTool='fx';this.rhythm={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};this.donors=new Map();this.donorSlot=null;this.donorMode='fuse';this.donorLib=[];this.donorLastId=null;this.donorActiveId=null;this.forgeActiveDonor=null;this.donorLibOpen=false;this._donorAccessUnsub=null;this.donorPreviewNode=null;this.donorPreviewKey=null;this.donorPreviewToken=0;this.donorPreviewCache=new Map();this.donorPopover=null;this.fxType='overdrive';this.fxUserPickedQuick=false;this.fxParams={};this.pSel=new Set();this.pLane=0;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
-  this.profile='smooth';this.curve=[1,.92,.72,.45,.18,0];this.roundness=1;this.angle=0;this.flow=1;
-  this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.stampSoft=.25;this.stampCut=false;this.arrowHold={};
+  const saved=loadSpaintPrefs();
+  this.ed=editor;this.tool='select';
+  this.engine=typeof saved?.engine==='string'?saved.engine:'phase-warp';
+  this.morphMode=['push','expand','pinch','shear','swirl'].includes(saved?.morphMode)?saved.morphMode:'push';
+  this.morphAxis=['free','vert','horiz'].includes(saved?.morphAxis)?saved.morphAxis:'free';
+  this.morphCursor=loadMorphCursor();
+  this.eraserMode=['attenuate','restore'].includes(saved?.eraserMode)?saved.eraserMode:'attenuate';
+  this.brushMode=['paint','boost'].includes(saved?.brushMode)?saved.brushMode:'paint';
+  this.size=Number.isFinite(saved?.size)?clamp(Math.round(saved.size),4,160):26;
+  this.intensity=Number.isFinite(saved?.intensity)?clamp(saved.intensity,.05,1):.6;
+  this.hardness=Number.isFinite(saved?.hardness)?clamp(saved.hardness,0,1):.5;
+  this.tone=Number.isFinite(saved?.tone)?clamp(saved.tone,0,1):.7;
+  this.partials=Number.isFinite(saved?.partials)?clamp(Math.round(saved.partials),1,24):8;
+  this.rolloff=Number.isFinite(saved?.rolloff)?clamp(saved.rolloff,0,1):.45;
+  this.density=Number.isFinite(saved?.density)?clamp(saved.density,0,1):.5;
+  this.vowel=typeof saved?.vowel==='string'&&VOWELS[saved.vowel]?saved.vowel:'a';
+  this.phaseMode=['whisper','robot'].includes(saved?.phaseMode)?saved.phaseMode:'whisper';
+  this.cloneMode=['clone','heal'].includes(saved?.cloneMode)?saved.cloneMode:'clone';
+  this.cloneSrc=null;this.cloneOff=null;
+  this.penPressure=typeof saved?.penPressure==='boolean'?saved.penPressure:true;
+  this.gradTool=typeof saved?.gradTool==='string'?saved.gradTool:'fx';
+  const defRhy={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};
+  this.rhythm=saved?.rhythm&&typeof saved.rhythm==='object'?{...defRhy,...saved.rhythm,pattern:Array.isArray(saved.rhythm.pattern)&&saved.rhythm.pattern.length===16?saved.rhythm.pattern.map(v=>v?1:0):defRhy.pattern}:defRhy;
+  this.donors=new Map();this.donorSlot=null;this.donorMode='fuse';this.donorLib=[];this.donorLastId=null;this.donorActiveId=null;this.forgeActiveDonor=null;this.donorLibOpen=false;this._donorAccessUnsub=null;this.donorPreviewNode=null;this.donorPreviewKey=null;this.donorPreviewToken=0;this.donorPreviewCache=new Map();this.donorPopover=null;this.fxType='overdrive';this.fxUserPickedQuick=false;this.fxParams={};this.pSel=new Set();this.pLane=0;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.pEdo='12';this.pEdit=null;
+  this.profile=typeof saved?.profile==='string'&&PROFILE_FN[saved.profile]||saved?.profile==='custom'?saved.profile:'smooth';
+  this.curve=Array.isArray(saved?.curve)&&saved.curve.length===6&&saved.curve.every(Number.isFinite)?saved.curve.map(v=>clamp(v,0,1)):[1,.92,.72,.45,.18,0];
+  this.roundness=Number.isFinite(saved?.roundness)?clamp(saved.roundness,.1,1):1;
+  this.angle=Number.isFinite(saved?.angle)?clamp(Math.round(saved.angle),-90,90):0;
+  this.flow=Number.isFinite(saved?.flow)?clamp(saved.flow,.05,1):1;
+  this.stampLib=[];this.stampAtlas=null;this.captures=[];this.stamp=null;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';
+  this.stampSoft=Number.isFinite(saved?.stampSoft)?clamp(saved.stampSoft,0,1):.25;
+  this.stampCut=typeof saved?.stampCut==='boolean'?saved.stampCut:false;
+  this._lastPrefsRaw='';
+  this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   this.onHover=e=>{if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()}}if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()};
@@ -214,6 +268,7 @@ class SpectralPaint{
   const tools=$('div',{class:'xwe-paint-tools',role:'group','aria-label':'Spectral tools'});
   for(const [id,,title] of TOOLS){
    const b=$('button',{type:'button',class:'xwe-paint-tool','data-xwe-paint-tool':id,'aria-label':title.split(' — ')[0],title,'aria-pressed':'false',onclick:()=>this.setTool(this.tool===id&&id!=='select'?'select':id)});
+   if(id==='morph')b.addEventListener('dblclick',e=>{e.preventDefault();if(this.tool!=='morph')this.setTool('morph');this.cycleMorphCursor()});
    b.innerHTML=iconFor(id);if(FORGE_ICON[id]&&root.__XenForgeToolIcons)b.dataset.xweForgeIcon='true';
    if(id==='partial'||id==='brush'||id==='stamp'||id==='donor'||id==='eraser')tools.append($('span',{class:'xwe-paint-sep','aria-hidden':'true'}));
    tools.append(b);
@@ -235,12 +290,13 @@ class SpectralPaint{
   this.morphModes=seg(MORPHS,'morphMode','data-xwe-morph-mode','Morph mode');
   const morphAxes=$('div',{class:'xwe-paint-seg xwe-morph-axes',role:'group','aria-label':'Morph direction','data-xwe-morph-axes':'true'});
   const MORPH_AXIS_ITEMS=[
-   ['free','Free (pitch & time)','Free morph (default): moves both frequency and time freely in all directions',svg('<circle cx="10" cy="10" r="1.9" fill="currentColor"/><path d="M10 10V1.2M7.7 3.7L10 1.2L12.3 3.7M10 10V18.8M7.7 16.3L10 18.8L12.3 16.3M10 10H18.8M16.3 7.7L18.8 10L16.3 12.3M10 10H1.2M3.7 7.7L1.2 10L3.7 12.3M10 10L17.4 2.6M14.3 2.6H17.4V5.7M10 10L17.4 17.4M17.4 14.3V17.4H14.3M10 10L2.6 17.4M5.7 17.4H2.6V14.3M10 10L2.6 2.6M2.6 5.7V2.6H5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',22)],
+   ['free','Free (pitch & time)','Free morph (default): moves both frequency and time freely in all directions',svg('<path d="M9.45 8.7L9.45 4.5Q9.23 4.18 8.1 4.95Q9.32 3 10 0.5Q10.68 3 11.9 4.95Q10.77 4.18 10.55 4.5L10.55 8.7ZM11.3 9.45L15.5 9.45Q15.82 9.23 15.05 8.1Q17 9.32 19.5 10Q17 10.68 15.05 11.9Q15.82 10.77 15.5 10.55L11.3 10.55ZM10.55 11.3L10.55 15.5Q10.77 15.82 11.9 15.05Q10.68 17 10 19.5Q9.32 17 8.1 15.05Q9.23 15.82 9.45 15.5L9.45 11.3ZM8.7 10.55L4.5 10.55Q4.18 10.77 4.95 11.9Q3 10.68 0.5 10Q3 9.32 4.95 8.1Q4.18 9.23 4.5 9.45L8.7 9.45ZM10.53 8.83L12.83 6.54Q12.88 6.22 11.8 6.08Q13.66 5.6 15.44 4.56Q14.4 6.34 13.92 8.2Q13.78 7.12 13.46 7.17L11.17 9.47ZM11.17 10.53L13.46 12.83Q13.78 12.88 13.92 11.8Q14.4 13.66 15.44 15.44Q13.66 14.4 11.8 13.92Q12.88 13.78 12.83 13.46L10.53 11.17ZM9.47 11.17L7.17 13.46Q7.12 13.78 8.2 13.92Q6.34 14.4 4.56 15.44Q5.6 13.66 6.08 11.8Q6.22 12.88 6.54 12.83L8.83 10.53ZM8.83 9.47L6.54 7.17Q6.22 7.12 6.08 8.2Q5.6 6.34 4.56 4.56Q6.34 5.6 8.2 6.08Q7.12 6.22 7.17 6.54L9.47 8.83ZM10 7.8L12.2 10L10 12.2L7.8 10Z" fill="currentColor"/>',22)],
    ['vert','Vertical only (pitch)','Vertical only: moves pitch / frequency up and down while keeping timing locked',svg('<path d="M10 1.6V18.4M6.1 5.6L10 1.6L13.9 5.6M6.1 14.4L10 18.4L13.9 14.4" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>',20)],
    ['horiz','Horizontal only (time)','Horizontal only: shifts / stretches timing left and right while keeping pitch locked',svg('<path d="M1.6 10H18.4M5.6 6.1L1.6 10L5.6 13.9M14.4 6.1L18.4 10L14.4 13.9" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>',20)],
   ];
   for(const [id,aria,title,ic] of MORPH_AXIS_ITEMS){
    const b=$('button',{type:'button','data-xwe-morph-axis':id,'aria-label':aria,title,'aria-pressed':'false',onclick:()=>{this.morphAxis=id;this.sync()}});
+   if(id==='free'){b.dataset.xweBaseTitle=title;b.addEventListener('dblclick',e=>{e.preventDefault();this.morphAxis='free';this.cycleMorphCursor()})}
    b.innerHTML=ic;morphAxes.append(b);
   }
   this.morphAxes=morphAxes;
@@ -255,7 +311,7 @@ class SpectralPaint{
   ctx.append(this.cloneModes,this.gradSelect,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
-   input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.requestDraw()});
+   input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();this.requestDraw()});
    wrap.append($('span',{class:'xwe-paint-label'},label),input,out);return wrap};
   const pct=v=>Math.round(v*100)+' %';
   const params=$('div',{class:'xwe-paint-params'});
@@ -1498,6 +1554,12 @@ class SpectralPaint{
    this.syncSliderStates();
    for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
+   const freeBtn=this.morphAxes?.querySelector('[data-xwe-morph-axis="free"]');
+   if(freeBtn){
+    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
+    freeBtn.dataset.xweMorphCursor=cm[0];
+    freeBtn.title=`${freeBtn.dataset.xweBaseTitle||'Free morph'} · Cursor: ${cm[1]} (Doppelklick wechselt Modus)`;
+   }
    this.engineSeg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintEngine===this.engine)));
    const activeN=this.activeStrokeCount();
    if(!this.dirty&&this.bypassPreview)this.bypassPreview=false;
@@ -1517,7 +1579,14 @@ class SpectralPaint{
   if(canvas){if(this.painting())canvas.dataset.xwePaintTool=this.tool;else delete canvas.dataset.xwePaintTool}
   const ub=this.ed.undoApplyButton;if(ub)ub.disabled=!this.ed.canUndoDocument();
   if(this.ed.redoButton)this.ed.redoButton.disabled=!(this.redoStack.length||this.ed.doc?.history?.future?.length);
+  this.savePrefs();
   this.requestDraw();
+ }
+ savePrefs(){
+  try{
+   const raw=JSON.stringify({engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,rhythm:this.rhythm});
+   if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
+  }catch{}
  }
  setEngine(id){
   if(!ENGINES.some(e=>e[0]===id)||id===this.engine)return;
@@ -1620,6 +1689,19 @@ class SpectralPaint{
  }
  /* ---------- session ---------- */
  /** a short visible message on the spectrum and in the parameter row (the editor status line is for screen readers) */
+ setMorphCursor(mode,announce=false){
+  const entry=MORPH_CURSOR_MODES.find(m=>m[0]===mode)||MORPH_CURSOR_MODES[0];
+  this.morphCursor=entry[0];
+  try{root.localStorage?.setItem(MORPH_CURSOR_KEY,entry[0])}catch{}
+  for(const inst of live){if(inst!==this){inst.morphCursor=entry[0];inst.sync()}}
+  this.sync();
+  if(announce)this.notice(`Stern-Cursor: ${entry[1]} — ${entry[2]}`,2600);
+ }
+ cycleMorphCursor(){
+  const idx=MORPH_CURSOR_MODES.findIndex(m=>m[0]===this.morphCursor);
+  const next=MORPH_CURSOR_MODES[(idx+1)%MORPH_CURSOR_MODES.length][0];
+  this.setMorphCursor(next,true);
+ }
  notice(text,ms=4200){this.noticeText=text;this.noticeUntil=performance.now()+ms;this.ed.setStatus(text);if(this.info)this.info.textContent=text;this.requestDraw();root.setTimeout(()=>{this.sync();this.requestDraw()},ms+30)}
  /** Painting works anywhere in the file (the purple mask only decides what is heard and sent on). The session is a window of at most
      20 s around where the stroke starts; a stroke outside an open session GROWS it (whole hops, the strokes keep their place); beyond
@@ -2612,19 +2694,100 @@ class SpectralPaint{
   }
   if(tool==='morph'){
    const a=r*.5,ay=ry*.5,t=4*k,m=this.morphMode,inward=m==='pinch',ax=this.hover.shift?'vert':(this.morphAxis||'free'),arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
-   ctx.beginPath();
-   if(m==='push'){
-    if(ax!=='horiz'){arrow(hx,hy,hx,hy-ay);arrow(hx,hy,hx,hy+ay)}
-    if(ax!=='vert'){arrow(hx,hy,hx+a,hy);arrow(hx,hy,hx-a,hy)}
-   }else if(m==='expand'||m==='pinch'){
-    const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
-    if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
-    else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
-   }else if(m==='shear'){
-    if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
-    else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
-   }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
-   ctx.stroke();
+   if(m==='push'&&ax==='free'){
+    const cm=this.morphCursor||'complement';
+    if(cm!=='off'){
+     const srx=Math.min(r*.74,Math.max(r*.52,36*k)),sry=srx*(ry/Math.max(1e-6,r));
+     const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
+      const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
+      const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
+      ctx.moveTo(X(base,-sw),Y(base,-sw));ctx.lineTo(X(neck,-sw),Y(neck,-sw));
+      ctx.quadraticCurveTo(X(ucR,-ucW),Y(ucR,-ucW),X(bR,-bW),Y(bR,-bW));
+      ctx.quadraticCurveTo(X(tcR,-tcW),Y(tcR,-tcW),X(tip,0),Y(tip,0));
+      ctx.quadraticCurveTo(X(tcR,tcW),Y(tcR,tcW),X(bR,bW),Y(bR,bW));
+      ctx.quadraticCurveTo(X(ucR,ucW),Y(ucR,ucW),X(neck,sw),Y(neck,sw));
+      ctx.lineTo(X(base,sw),Y(base,sw));ctx.closePath();
+     };
+     const traceStar=()=>{
+      ctx.beginPath();
+      for(let i=0;i<4;i++){
+       const ca=i*Math.PI/2,da=ca+Math.PI/4;
+       starRay(ca,1,.58,.53,.20,.052,.14,.74,.072);
+       starRay(da,.81,.47,.425,.158,.044,.13,.60,.055);
+      }
+      ctx.moveTo(hx,hy-.22*sry);ctx.lineTo(hx+.22*srx,hy);ctx.lineTo(hx,hy+.22*sry);ctx.lineTo(hx-.22*srx,hy);ctx.closePath();
+     };
+     const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise';
+     const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
+     const [cr,cg,cb]=compRgb(pr,pg,pb);
+     ctx.save();
+     if(cm==='complement'||cm==='negative'){
+      const baseCanvas=this.ed.options.detailCanvas;
+      const pad=Math.ceil(2*k),bx=Math.max(0,Math.floor(hx-srx-pad)),by=Math.max(0,Math.floor(hy-sry-pad));
+      const bx2=Math.min(W,Math.ceil(hx+srx+pad)),by2=Math.min(H,Math.ceil(hy+sry+pad)),bw=bx2-bx,bh=by2-by;
+      if(bw>0&&bh>0&&baseCanvas&&baseCanvas.width>0&&baseCanvas.height>0){
+       try{
+        let lens=this._starLens;
+        if(!lens)lens=this._starLens=document.createElement('canvas');
+        if(lens.width<bw||lens.height<bh){lens.width=Math.max(lens.width,bw);lens.height=Math.max(lens.height,bh)}
+        const lctx=lens.getContext('2d',{willReadFrequently:true});
+        lctx.clearRect(0,0,bw,bh);
+        lctx.drawImage(baseCanvas,bx,by,bw,bh,0,0,bw,bh);
+        if(this.liveNeeded()&&this.warp?.canvas){
+         const w=this.warp,wx0=Math.max(bx,w.x0),wx1=Math.min(bx2,w.x1),wy1=Math.min(by2,w.H);
+         if(wx1>wx0&&wy1>by)lctx.drawImage(w.canvas,wx0-w.x0,by,wx1-wx0,wy1-by,wx0-bx,0,wx1-wx0,wy1-by);
+        }
+        const img=lctx.getImageData(0,0,bw,bh),d=img.data;
+        if(cm==='complement'){
+         for(let i=0;i<d.length;i+=4){
+          const r0=d[i],g0=d[i+1],b0=d[i+2];
+          const mx=r0>g0?(r0>b0?r0:b0):(g0>b0?g0:b0),mn=r0<g0?(r0<b0?r0:b0):(g0<b0?g0:b0),s=mx+mn;
+          const r1=s-r0,g1=s-g0,b1=s-b0,dy=(.2126*r0+.7152*g0+.0722*b0)-(.2126*r1+.7152*g1+.0722*b1);
+          const nr=r1+dy,ng=g1+dy,nb=b1+dy;
+          d[i]=nr<0?0:(nr>255?255:(nr+.5)|0);
+          d[i+1]=ng<0?0:(ng>255?255:(ng+.5)|0);
+          d[i+2]=nb<0?0:(nb>255?255:(nb+.5)|0);
+         }
+        }else{
+         for(let i=0;i<d.length;i+=4){d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2]}
+        }
+        lctx.putImageData(img,0,0);
+        ctx.save();traceStar();ctx.clip();ctx.shadowBlur=0;
+        ctx.drawImage(lens,0,0,bw,bh,bx,by,bw,bh);
+        ctx.restore();
+       }catch{}
+      }
+     }else if(cm==='same'){
+      ctx.save();traceStar();ctx.shadowBlur=0;
+      const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
+      gRad.addColorStop(0,`rgba(${hr},${hg},${hb},.20)`);
+      gRad.addColorStop(1,`rgba(${pr},${pg},${pb},.36)`);
+      ctx.fillStyle=gRad;ctx.fill();
+      ctx.restore();
+     }
+     traceStar();
+     ctx.lineJoin='miter';ctx.miterLimit=6;
+     ctx.lineWidth=Math.min(1.25*k,Math.max(.75*k,srx*.07));
+     ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=2.5*k;
+     ctx.strokeStyle=cm==='complement'?`rgba(${cr},${cg},${cb},.86)`:cm==='same'?`rgba(${hr},${hg},${hb},.92)`:cm==='negative'?'rgba(255,255,255,.5)':'rgba(244,250,255,.86)';
+     ctx.stroke();
+     ctx.restore();
+    }
+   }else{
+    ctx.beginPath();
+    if(m==='push'){
+     if(ax!=='horiz'){arrow(hx,hy,hx,hy-ay);arrow(hx,hy,hx,hy+ay)}
+     if(ax!=='vert'){arrow(hx,hy,hx+a,hy);arrow(hx,hy,hx-a,hy)}
+    }else if(m==='expand'||m==='pinch'){
+     const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
+     if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
+     else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
+    }else if(m==='shear'){
+     if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
+     else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
+    }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
+    ctx.stroke();
+   }
   }
   if(doc.channels.length===2&&this.ed.channel==='all'&&tool!=='partial'){
    const mirY=((1-g.lane)*g.laneH+(hy/ky-g.lane*g.laneH))*ky;

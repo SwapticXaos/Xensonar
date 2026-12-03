@@ -45,7 +45,7 @@ function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length
 function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span))),step=b-a>512?(b-a)>>8:1;for(let i=a;i<b;i+=step){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,result);return result}
 /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
 const VIEW_KEY='xensonar.waveEditor.view.v1';
-const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise'};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral}}catch{}return d})();
+const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph'};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch'}}catch{}return d})();
 function saveViewPrefs(){try{root.localStorage?.setItem(VIEW_KEY,JSON.stringify(viewPrefs))}catch{}}
 // store the choice, update every editor's switch and repaint every open editor
 function applyViewPrefs(){saveViewPrefs();for(const e of liveEditors){e.syncViewUI();if(e.enabled){e.options.onViewChange?.();e.drawScratchpad()}}}
@@ -99,7 +99,7 @@ function category(effect){return displayText(effect.category||'Effects')}
 
 function attach(options){const canvas=options.detailCanvas;if(!canvas)return()=>{};let inst=instances.get(canvas);if(inst){inst.update(options);return()=>{}}try{inst=new Editor(options)}catch(error){console.warn('[Wave Editor W01] source unsupported:',error);return()=>{}}instances.set(canvas,inst);liveEditors.add(inst);return()=>{inst.dispose();liveEditors.delete(inst);instances.delete(canvas)}}
 class Editor{
- constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeUnit='sec';this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenMoveMode='mix';this.goldenGesture=null;this.goldenInsertEdgeEl=null;this.goldenMoveGroup=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus='morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
+ constructor(options){this.options=options;/* UNDO-MASK-01: mask / Taktometer steps of the host join this editor's Undo; each remembers how many audio edits existed then, so one Undo walks back in the order of the actions */this.maskUndo=[];this.onMaskUndoPush=()=>{const sel=this.doc?.selection;this.maskUndo.push({at:this.doc?.history?.past?.length||0,start:sel?.start,end:sel?.end});if(this.maskUndo.length>60)this.maskUndo.shift();if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument()};globalThis.addEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.bluePanFrame=null;this.bluePanHeld=null;this.rangeUnit=viewPrefs.rangeUnit||'sec';this.rangeStepTimer=null;this.rangeStepFrame=null;this.rangeStepHeld=null;this.bluePanStopOnBlur=()=>{this.stopBluePan();this.stopRangeStep()};this.bluePanStopOnVisibility=()=>{if(document.hidden){this.stopBluePan();this.stopRangeStep()}};root.addEventListener('blur',this.bluePanStopOnBlur);document.addEventListener('visibilitychange',this.bluePanStopOnVisibility);this.enabled=false;this.goldenMoveArmed=false;this.goldenMoveMode=viewPrefs.goldenMoveMode||'mix';this.goldenGesture=null;this.goldenInsertEdgeEl=null;this.goldenMoveGroup=null;this.doc=null;this.source=null;this.nodes=[];this.activeNode=null;this.eqVisible=false;this.channel='all';this.maskVertical={top:0,bottom:1};this.activeWorkspace='project';this.fxFocus=viewPrefs.fxFocus||'morph';this.scratchContext=null;this.projectContext=null;this.renderToken=0;this.lastResult=null;this.computeJob=null;this.computeNoticeTimer=null;this.status='Ready · Right-click either waveform for editing and effects.';this.update(options);this.context=e=>this.contextMenu(e);options.detailCanvas.addEventListener('contextmenu',this.context);options.overviewCanvas?.addEventListener('contextmenu',this.context);const region=options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;this.launchHost=region.querySelector('[data-xwe-launch-slot="true"]');this.launch=button('Wave Editor',()=>this.open(),{class:'xwe-launch',title:'Open stereo Wave Editor · right-click the waveform','aria-label':'Open Wave Editor'});this.launchClose=button('',()=>this.close(),{class:'xwe-launch-close','aria-label':'Close Wave Editor',title:'Close Wave Editor (Esc)',hidden:true});setIconButtonContent(this.launchClose,'close','Close',true);this.launchHost?.append(this.launch,this.launchClose);this.editPointerDown=e=>this.beginEditPointer(e);this.goldenDoubleClick=e=>this.toggleGoldenMove(e);this.channelPointerDown=e=>this.handleChannelPointerDown(e);
  this.hoverPointerMove=e=>this.onWavePointerMove(e);
  this.hoverPointerLeave=e=>this.onWavePointerLeave(e);
  for(const canvas of [options.overviewCanvas,options.detailCanvas])if(canvas){canvasOwners.set(canvas,this);canvas.addEventListener('pointerdown',this.channelPointerDown,true);canvas.addEventListener('pointermove',this.hoverPointerMove,true);canvas.addEventListener('pointerleave',this.hoverPointerLeave,true)}
@@ -144,6 +144,7 @@ class Editor{
  setFxFocus(target){
   if(target!=='morph'&&target!=='scratch')return;
   this.fxFocus=target;
+  if(viewPrefs.fxFocus!==target){viewPrefs.fxFocus=target;saveViewPrefs()}
   this.fxLayout?.setAttribute('data-xwe-fx-focus',target);
   this.morphFocusButton?.setAttribute('aria-pressed',String(target==='morph'));
   this.scratchFocusButton?.setAttribute('aria-pressed',String(target==='scratch'));
@@ -388,6 +389,7 @@ class Editor{
  setGoldenMoveMode(mode){
   if(!['mix','insert-left','insert-right'].includes(mode))return;
   this.goldenMoveMode=mode;
+  if(viewPrefs.goldenMoveMode!==mode){viewPrefs.goldenMoveMode=mode;saveViewPrefs()}
   this.syncGoldenMoveUI();
   if(this.goldenMoveArmed){
    this.setStatus(this.goldenMoveArmedStatus());
@@ -604,9 +606,32 @@ class Editor{
   event.preventDefault();event.stopImmediatePropagation();event.stopPropagation();
   this.setChannel(ch);
  }
+ applySavedDetailHeight(redraw=false){
+  const h=viewPrefs.detailHeight,canvas=this.options?.detailCanvas;
+  if(!canvas||!(h>=124&&h<=900))return;
+  const pxCss=Math.round(clamp(h,124,900));
+  if(canvas.style.height!==pxCss+'px')canvas.style.height=pxCss+'px';
+  const syncBitmap=()=>{
+   if(!canvas.isConnected)return;
+   const r=canvas.getBoundingClientRect();
+   if(!(r.width>10))return;
+   const pixels=Math.max(124,Math.round(pxCss*canvas.width/Math.max(1,r.width)));
+   if(canvas.height!==pixels){
+    canvas.height=pixels;
+    this.options.onViewChange?.();
+    this.paint?.requestDraw?.();
+   }else if(redraw){
+    this.options.onViewChange?.();
+    this.paint?.requestDraw?.();
+   }
+  };
+  syncBitmap();
+  if(!(canvas.getBoundingClientRect().width>10))root.requestAnimationFrame(syncBitmap);
+ }
  attachLoopMaskResize(){
   const canvas=this.options.detailCanvas;
   canvas.dataset.xweWorkspaceResize='true';
+  this.applySavedDetailHeight(false);
   this.detailResizeMove=e=>{
    const r=canvas.getBoundingClientRect();
    const near=String(e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
@@ -628,12 +653,14 @@ class Editor{
     if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}
     pending=Math.round(clamp(initial+(y-top),124,900));
     canvas.style.height=pending+'px';
+    viewPrefs.detailHeight=pending;saveViewPrefs();
     // Reallocate the bitmap ONCE at pointer release. Doing this on every
     // pointermove cleared the waveform each time and caused visible flashes.
     const pixels=Math.max(124,Math.round(pending*canvas.width/Math.max(1,r.width)));
     if(canvas.height!==pixels)canvas.height=pixels;
     this.options.onViewChange?.();
     this.paint?.requestDraw?.();
+    for(const other of liveEditors){if(other!==this)other.applySavedDetailHeight(true)}
    };
    const move=ev=>{if(ev.pointerId===id)queueHeight(ev.clientY)};
    const up=ev=>{if(ev.pointerId!==id)return;finish(ev.clientY);clean()};
@@ -844,6 +871,7 @@ class Editor{
 
  update(options){
   this.options=options;
+  this.applySavedDetailHeight(false);
   this.bindMeterCanvas(options.meterCanvas);
   if(!options.source)return;
   let fresh=false;
@@ -1624,6 +1652,7 @@ class Editor{
  }
  toggleRangeUnit(){
   this.rangeUnit=this.rangeUnit==='sec'?'frame':'sec';
+  if(viewPrefs.rangeUnit!==this.rangeUnit){viewPrefs.rangeUnit=this.rangeUnit;saveViewPrefs()}
   if(this.rangeControls){
    for(const ctrl of Object.values(this.rangeControls))ctrl.activeDigit=0;
   }

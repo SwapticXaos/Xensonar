@@ -294,14 +294,19 @@ const __forgeImported=__packageP22?
 __packageP22?.finish();
 const __forgeApplied=__forgeImported?.activeWorkspaceImported?await globalThis.__SpectralForgeF35?.restoreExperiment?.():false;n.forgeExperiment=__forgeImported?{present:true,incoming:__forgeImported.workspaceTotal,imported:__forgeImported.workspaceCount,assets:__forgeImported.audioImported}: {present:false};n.donorLibrary=__donorImported?{present:true,incoming:__donorImported.donorTotal,imported:__donorImported.donorCount,reused:__donorImported.donorTotal-__donorImported.donorCount,workspaces:__donorImported.workspaceCount,assets:__donorImported.audioImported}: {present:false};Zge(n);const Z=__XenWorkspaceResultProjectionP32.tail({settingsCount:r.importedCount,summary:GV(n),donor:__donorImported,forge:__forgeImported,forgeApplied:__forgeApplied}),__p32Status=__XenWorkspaceResultProjectionP32.status({mode:e.mode,sampleCount:t.samples.length,projectCount:k.length,segments:{sample:A,grid:F,material:B,bass:T,drums:G,forgeProjects:N,forgeStamps:V,forgeWorkspaces:U,nodal:q,mirror:H,rootFollow:K},tail:Z}),te=()=>{!s||typeof window>"u"||window.setTimeout(()=>{window.dispatchEvent(new CustomEvent(yE))},0)};if(e.mode==="replace"||e.mode==="differential"){const __workspaceP35=__XenMelodicProjectRestoreP35.workspace({archived:t.workspace,mapping:l,packageId:t.packageId,convert:wO,cloneComposer:$n,cloneVariants:Bi,cloneLinks:Di});return te(),{mode:e.mode,archive:t,refreshedSamples:M,importedProjects:k,workspaceComposer:__workspaceP35.composer,workspaceVariants:__workspaceP35.variants,workspaceLinks:__workspaceP35.links,ledger:n,statusMessage:__p32Status}}return te(),{mode:"merge",archive:t,refreshedSamples:M,importedProjects:k,projectReservationP36:!!__projectReservationP36,ledger:n,statusMessage:__p32Status}}
 /* Full-workspace backup ports: no semantic export codecs and no Base64 conversion. */
-async function __xenFlushWorkspace4(selection){
+async function __xenFlushWorkspace4(selection,options){
+ const actionLabel=options?.operation==='import'?'Import':'Export';
  // The editor's working Drum Workspace uses a delayed owner write. A package must
  // never capture a stale pre-gesture copy when the user immediately exports.
  if(!selection||selection.sessions||selection.currentMain){
   const meta=typeof __XenMetaSessions!=='undefined'?__XenMetaSessions:null;
-  if(meta?.hasWorkingSession?.()&&meta.flushWorkingCopy?.()===false)
-   throw Error('Paketstation: Working Session konnte nicht gespeichert werden; Export abgebrochen.');
-  else if(!meta?.hasWorkingSession?.())meta?.flushWorkingCopy?.();
+  const mainAvailable=typeof __XenMainRoomSessionBridge==='undefined'||__XenMainRoomSessionBridge.available();
+  if(meta&&mainAvailable){
+   if(meta.hasWorkingSession?.()&&meta.flushWorkingCopy?.()===false){
+    const detail=meta.snapshot?.()?.error;
+    if(detail)throw Error('Paketstation: Working Session konnte nicht gespeichert werden ('+detail+'); '+actionLabel+' abgebrochen.');
+   }else if(!meta.hasWorkingSession?.())meta.flushWorkingCopy?.();
+  }
  }
  // Finish pending Melodic IDB writes before collecting Package Station records.
  await window.__XenMelodicCompact.flush();

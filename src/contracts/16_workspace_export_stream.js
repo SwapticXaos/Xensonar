@@ -119,14 +119,14 @@ const __XenPackageExportTraceP315=(()=>{
     // Existing Runtime-Diagnose ZIP events.log receives the same stage events.
     if(typeof bn==='function')try{bn('package-station',stage,{run:current.run,elapsedMs:elapsed,...safe(detail)});}catch{}
   }
-  function begin(){
-    current={run:++next,startedIso:new Date().toISOString(),startedPerf:now(),status:'running',events:[]};
+  function begin(operation='export'){
+    current={run:++next,operation:operation==='import'?'import':'export',startedIso:new Date().toISOString(),startedPerf:now(),status:'running',events:[]};
     runs.push(current);if(runs.length>5)runs.shift();record('begin');return current.run;
   }
   function step(stage,detail){record(stage,detail);}
   function fail(error){
     if(!current)return;
-    const reason=error?.name==='RangeError'?'range-limit':error?.name==='QuotaExceededError'?'quota':error?.name==='TypeError'?'invalid-data':'export-error';
+    const reason=error?.name==='RangeError'?'range-limit':error?.name==='QuotaExceededError'?'quota':error?.name==='TypeError'?'invalid-data':(current.operation==='import'?'import-error':'export-error');
     record('failed');
     current.error={type:reason,name:typeof error?.name==='string'?error.name.slice(0,60):'Error',
       invalidStringLength: /invalid string length/i.test(String(error?.message??''))};

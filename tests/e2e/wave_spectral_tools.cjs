@@ -26,7 +26,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const tools=await p.evaluate(()=>[...document.querySelectorAll('[data-xwe-paint-tools] [data-xwe-paint-tool]')].map(b=>({id:b.dataset.xwePaintTool,forge:b.dataset.xweForgeIcon==='true'})));
  console.log('header tools:',tools.map(t=>t.id+(t.forge?'*':'')).join(' '));
  assert.deepEqual(tools.map(t=>t.id),['select','partial','livegrid','brush','line','timbre','harmonic','noise','spray','formant','stamp','donor','clone','gradient','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
- assert.deepEqual(tools.filter(t=>t.forge).map(t=>t.id).sort(),['blur','eraser','spray','stamp']);
+ assert.deepEqual(tools.filter(t=>t.forge).map(t=>t.id).sort(),['blur','eraser','morph','spray','stamp']);
  const tool=async id=>{await p.locator(`[data-xwe-paint-tools] [data-xwe-paint-tool="${id}"]`).click();await p.waitForTimeout(250)};
  const box=async()=>p.evaluate(()=>{const r=__C.getBoundingClientRect();return {l:r.left,t:r.top,w:r.width,h:r.height}});
  const yOf=async hz=>p.evaluate(hz=>{const P=__XenSpectralPaintCore,u=P.hzToU(hz,__E.doc.sampleRate),b=__C.getBoundingClientRect(),f=__E.freqView||{lo:0,hi:1};return b.top+(1-(u-f.lo)/(f.hi-f.lo))*b.height/2},hz);

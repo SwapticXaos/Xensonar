@@ -1,106 +1,223 @@
-/* Saved instruments use the existing selectors, composer snapshots and transport. */
-const __EntrophonLiveDefinitions=new Map();
-if(typeof window!=='undefined')window.addEventListener('xensonar:entrophon-library-changed',()=>__EntrophonLiveDefinitions.clear());
-/* Session recipes are immutable values, independent of mutable library ownership. */
+/* Entrophon integration: live definitions, Melodic scheduling, sound menu options,
+   and song-owned instrument definitions for saved Nodal & Entrophon sounds. */
+const __EntrophonLiveDefinitions = new Map();
+
+function isSavedEntrophonSound(preset) {
+  return typeof preset === 'string' && preset.startsWith('entrophon:');
+}
+
+function entrophonLiveDefinition(preset) {
+  if (!isSavedEntrophonSound(preset)) return null;
+  const cached = __EntrophonLiveDefinitions.get(preset);
+  if (cached) return cached;
+  const found = entrophonFindInstrument(preset, null);
+  if (found) __EntrophonLiveDefinitions.set(preset, found);
+  return found;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('xensonar:entrophon-library-changed', () => {
+    __EntrophonLiveDefinitions.clear();
+  });
+}
+
+function entrophonComposerSourceFields(composer) {
+  if (!composer?.entrophonInstruments) return {};
+  const entries = Object.entries(composer.entrophonInstruments);
+  if (entries.length > 48) throw new Error('Too many Entrophon instrument sources');
+  const bank = Object.create(null);
+  for (const [key, instrument] of entries) {
+    if (!key.startsWith('entrophon:') || key.length > 220) throw new Error('Invalid Entrophon source ID');
+    bank[key] = normalizeEntrophonInstrument(instrument);
+  }
+  return {entrophonInstruments: bank};
+}
+
+function hasEntrophonMelodicNotes(request) {
+  if (request.drumPreviewOnly) return false;
+  return request.composer.notes.some(note => {
+    const track = request.composer.tracks.find(t => t.id === note.trackId);
+    return track && (request.noteId ? note.id === request.noteId : request.trackIds.includes(track.id)) && isSavedEntrophonSound(yW(track, note));
+  });
+}
+
+let __entrophonMelodicPrepAbort = null;
+function cancelEntrophonMelodicPreparation() {
+  if (__entrophonMelodicPrepAbort) {
+    const prev = __entrophonMelodicPrepAbort;
+    __entrophonMelodicPrepAbort = null;
+    try { prev.abort(); } catch {}
+  }
+}
+function beginEntrophonMelodicPreparation() {
+  cancelEntrophonMelodicPreparation();
+  __entrophonMelodicPrepAbort = new AbortController();
+  return __entrophonMelodicPrepAbort.signal;
+}
+
+function entrophonScheduleMelodic(ctx, destination, composer, note, track, start, stepSec, source, register) {
+  const prepared = source?.noteBuffers?.get(note.id);
+  if (!prepared?.buffer) throw new Error('Entrophon note not prepared: ' + note.id);
+  const player = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  const pan = ctx.__mlMonoRender ? null : ctx.createStereoPanner();
+  player.buffer = prepared.buffer;
+  gain.gain.value = Math.max(0, Math.min(1, track.volume ?? 0.8));
+  if (pan) {
+    pan.pan.value = Math.max(-1, Math.min(1, (track.pan ?? 0) + (note.carrierVoicePan ?? 0)));
+    player.connect(pan);
+    pan.connect(gain);
+  } else {
+    player.connect(gain);
+  }
+  gain.connect(destination);
+  player.start(start + Ax(composer, note) * stepSec);
+  register?.(player);
+  register?.(gain);
+  if (pan) register?.(pan);
+}
+
 const __XenSongInstrumentDefinitions=(()=>{
-  let bank=Object.freeze({version:1,nodal:Object.freeze(Object.create(null)),entrophon:Object.freeze(Object.create(null))}),epoch=0;
-  const kind=id=>typeof id==='string'&&/^(nodal|entrophon):[^\s]+@[1-9][0-9]*$/.exec(id)?.[1];
-  function normalize(value){
-    if(value==null)value={version:1,nodal:{},entrophon:{}};
-    if(!value||typeof value!=='object'||Array.isArray(value)||value.version!==1||Object.keys(value).some(key=>!['version','nodal','entrophon'].includes(key)))throw new Error('Invalid song instrument definitions');
-    const result={version:1};let count=0;
-    for(const type of ['nodal','entrophon']){
-      const items=value[type]??{};
-      if(!items||typeof items!=='object'||Array.isArray(items))throw new Error('Invalid song instrument bank');
-      const out=Object.create(null);
-      for(const [id,recipe]of Object.entries(items)){
-        if(kind(id)!==type||id.length>220||id.startsWith('entrophon:factory:')||++count>48)throw new Error('Invalid song instrument source');
-        out[id]=type==='nodal'?__XenNodalModel.normalize(recipe):normalizeEntrophonInstrument(recipe);
+  let active = {nodal: new Map(), entrophon: new Map()};
+  const nodalPattern = /^nodal:(.+)@([1-9][0-9]*)$/;
+  const entrophonPattern = /^entrophon:(.+)@([1-9][0-9]*)$/;
+
+  function findNodal(id) {
+    if (active.nodal.has(id)) return active.nodal.get(id);
+    const match = nodalPattern.exec(id);
+    if (!match) return null;
+    try {
+      const entry = __XenNodalLibrary.list().find(item => item.id === match[1] && item.revision === Number(match[2]));
+      return entry?.instrument ?? null;
+    } catch { return null; }
+  }
+
+  function findEntrophon(id) {
+    if (active.entrophon.has(id)) return active.entrophon.get(id);
+    return entrophonFindInstrument(id, null);
+  }
+
+  function capture(ids) {
+    const nodal = {};
+    const entrophon = {};
+    const seen = new Set();
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      seen.add(id);
+      if (id.startsWith('nodal:')) {
+        if (id.startsWith('nodal:factory:')) continue;
+        if (!nodalPattern.test(id) || id.length > 220) throw new Error('Invalid song instrument source: ' + id);
+        const instrument = findNodal(id);
+        if (!instrument) throw new Error('Missing song instrument: ' + id);
+        nodal[id] = __XenNodalModel.normalize(instrument);
+      } else if (id.startsWith('entrophon:')) {
+        if (id.startsWith('entrophon:factory:')) continue;
+        if (!entrophonPattern.test(id) || id.length > 220) throw new Error('Invalid song instrument source: ' + id);
+        const instrument = findEntrophon(id);
+        if (!instrument) throw new Error('Missing song instrument: ' + id);
+        entrophon[id] = normalizeEntrophonInstrument(instrument);
       }
-      result[type]=Object.freeze(out);
     }
-    return Object.freeze(result);
+    return {version: 1, nodal, entrophon};
   }
-  function find(id){return bank[kind(id)]?.[id]??null;}
-  function capture(ids){
-    if(!Array.isArray(ids))throw new Error('Invalid song instrument sources');
-    const result={version:1,nodal:Object.create(null),entrophon:Object.create(null)};
-    for(const id of new Set(ids)){
-      /* LIVE-LANE-01: built-in factory sounds (entrophon:factory:…, the Nodal factory sound nodal:factory:troodle) ship with XenSonar and carry no revision:
-         nothing to store. A Nodal factory sound on the Keyboard used to stop every Loop-Rec take ("Invalid song instrument source"). */
-      if(typeof id==='string'&&/^(nodal|entrophon):factory:/.test(id))continue;
-      const type=kind(id);
-      if(id==='nodal:factory:troodle')continue;/* built-in, read-only, resolved by key; never part of the song bank */
-      if(typeof id==='string'&&/^(nodal|entrophon):/.test(id)&&!type)throw new Error('Invalid song instrument source');
-      if(!type||id.startsWith('entrophon:factory:'))continue;
-      let recipe=find(id);
-      if(!recipe){
-        if(type==='entrophon')recipe=entrophonFindInstrument(id);
-        else recipe=__XenNodalLibrary.list().find(entry=>'nodal:'+entry.id+'@'+entry.revision===id)?.instrument;
-      }
-      if(!recipe)throw new Error('Missing song instrument: '+id);
-      result[type][id]=recipe;
+
+  function normalize(value) {
+    if (!value) return {version: 1, nodal: {}, entrophon: {}};
+    if (typeof value !== 'object' || Array.isArray(value) || value.version !== 1) {
+      throw new Error('Invalid song instrument definitions');
     }
-    return normalize(result);
+    const nodal = {};
+    for (const [id, raw] of Object.entries(value.nodal ?? {})) {
+      if (!nodalPattern.test(id) || id.length > 220) throw new Error('Invalid song instrument source: ' + id);
+      nodal[id] = __XenNodalModel.normalize(raw);
+    }
+    const entrophon = {};
+    for (const [id, raw] of Object.entries(value.entrophon ?? {})) {
+      if (!entrophonPattern.test(id) || id.length > 220) throw new Error('Invalid song instrument source: ' + id);
+      entrophon[id] = normalizeEntrophonInstrument(raw);
+    }
+    return {version: 1, nodal, entrophon};
   }
-  function restore(value){
-    const next=normalize(value);bank=next;epoch++;__EntrophonLiveDefinitions.clear();
-    if(typeof window!=='undefined'&&typeof Event==='function')window.dispatchEvent(new Event('xensonar:song-instrument-definitions-changed'));
-    return bank;
+
+  function restore(value) {
+    const next = normalize(value);
+    active = {
+      nodal: new Map(Object.entries(next.nodal)),
+      entrophon: new Map(Object.entries(next.entrophon))
+    };
+    __EntrophonLiveDefinitions.clear();
+    if (typeof window !== 'undefined' && typeof Event === 'function') {
+      window.dispatchEvent(new Event('xensonar:nodal-library-changed'));
+      window.dispatchEvent(new Event('xensonar:entrophon-library-changed'));
+    }
+    return true;
   }
-  function options(type){return Object.entries(bank[type]??{}).map(([value,recipe])=>({value,label:recipe.name+' · '+(type==='nodal'?'Nodal':'Entrophon'),originLabel:type==='nodal'?'Nodal Sounddesign':'Entrophon',hint:'Song instrument'}));}
-  return Object.freeze({normalize,capture,restore,find,options,snapshot:()=>bank,epoch:()=>epoch});
+
+  function find(id) {
+    if (typeof id !== 'string') return null;
+    if (active.nodal.has(id)) return active.nodal.get(id);
+    if (active.entrophon.has(id)) return active.entrophon.get(id);
+    return null;
+  }
+
+  function options(kind) {
+    if (kind === 'nodal') {
+      return [...active.nodal.entries()].map(([value, instrument]) => ({
+        value,
+        label: instrument.name + ' · Nodal (Song)',
+        hint: 'Song-owned Nodal sound · ' + (instrument.nodes?.length ?? 0) + ' Nodes',
+        originLabel: 'Nodal Sounddesign'
+      }));
+    }
+    if (kind === 'entrophon') {
+      return [...active.entrophon.entries()].map(([value, instrument]) => ({
+        value,
+        label: instrument.name + ' · Entrophon (Song)',
+        hint: 'Song-owned Entrophon sound',
+        originLabel: 'Entrophon'
+      }));
+    }
+    return [];
+  }
+
+  return Object.freeze({capture, normalize, restore, find, options});
 })();
-function isSavedEntrophonSound(id){return typeof id==='string'&&id.startsWith('entrophon:');}
-function entrophonLiveDefinition(id){
-  if(!isSavedEntrophonSound(id))return null;
-  const owned=__XenSongInstrumentDefinitions.find(id);if(owned)return owned;
-  if(__EntrophonLiveDefinitions.has(id))return __EntrophonLiveDefinitions.get(id);
-  const value=entrophonFindInstrument(id);
-  if(value){if(__EntrophonLiveDefinitions.size>=96)__EntrophonLiveDefinitions.delete(__EntrophonLiveDefinitions.keys().next().value);__EntrophonLiveDefinitions.set(id,value);return value;}
-  return null;
-}
-function entrophonSoundOptions(existing=[]){
-  let entries=[];try{entries=__XenEntrophonLibrary.list();}catch{}
-  const factory=Yx.map(profile=>({value:'entrophon:factory:'+profile.id+'@1',label:profile.label+' · Entrophon',originLabel:'Entrophon',hint:profile.hint}));
-  const owned=__XenSongInstrumentDefinitions.options('entrophon');
-  /* BUILTIN-SEED-01: an unchanged copy of a built-in sound (seeded into the library) is not listed a second time next to the built-in one */
-  const builtinForms=new Set(Yx.map(profile=>{try{return serializeEntrophonInstrument(__xenEntrophonFactoryDefinition('entrophon:factory:'+profile.id+'@1'))}catch{return null}}));
-  return [...existing,...factory,...owned,...entries.filter(entry=>!owned.some(option=>option.value==='entrophon:'+entry.id+'@'+entry.revision)&&!builtinForms.has(serializeEntrophonInstrument(entry.instrument))).map(entry=>({value:'entrophon:'+entry.id+'@'+entry.revision,label:entry.instrument.name+' · Entrophon',originLabel:'Entrophon',hint:'Saved synthetic instrument'}))];
-}
-function entrophonComposerSourceFields(composer){
-  const bank=Object.create(null),stored=composer.entrophonInstruments??{};
-  // Keep definitions referenced by a slot or note; replaced drafts must not grow the project forever.
-  const keys=new Set();
-  for(const track of composer.tracks??[])if(isSavedEntrophonSound(track.instrumentPreset))keys.add(track.instrumentPreset);
-  for(const note of composer.notes??[])if(isSavedEntrophonSound(note.instrumentPresetOverride))keys.add(note.instrumentPresetOverride);
-  if(keys.size>48)throw new Error('Too many Entrophon project instruments');
-  for(const key of keys){
-    if(!/^entrophon:.+@[1-9][0-9]*$/.test(key)||key.length>220)throw new Error('Invalid Entrophon project source');
-    const value=stored[key]??entrophonFindInstrument(key,composer);
-    if(!value)throw new Error('Missing Entrophon instrument: '+key);
-    bank[key]=normalizeEntrophonInstrument(value);
+
+function entrophonSoundOptions(existing = []) {
+  let entries = [];
+  try { entries = __XenEntrophonLibrary.list(); } catch {}
+  const owned = typeof __XenSongInstrumentDefinitions !== 'undefined' ? __XenSongInstrumentDefinitions.options('entrophon') : [];
+  const factorySignatures = new Set();
+  const factoryChoices = [];
+  if (typeof Yx !== 'undefined' && Array.isArray(Yx)) {
+    for (const profile of Yx) {
+      const value = 'entrophon:factory:' + profile.id + '@1';
+      factoryChoices.push({
+        value,
+        label: profile.label + ' · Entrophon',
+        hint: profile.hint || 'Entrophon factory profile',
+        originLabel: 'Entrophon'
+      });
+      try {
+        const def = typeof __xenEntrophonFactoryDefinition === 'function' ? __xenEntrophonFactoryDefinition(value) : null;
+        if (def) factorySignatures.add(serializeEntrophonInstrument(def));
+      } catch {}
+    }
   }
-  return keys.size?{entrophonInstruments:bank}:{};
+  const savedChoices = entries
+    .filter(entry => {
+      const id = 'entrophon:' + entry.id + '@' + entry.revision;
+      if (owned.some(option => option.value === id)) return false;
+      try {
+        if (factorySignatures.has(serializeEntrophonInstrument(entry.instrument))) return false;
+      } catch {}
+      return true;
+    })
+    .map(entry => ({
+      value: 'entrophon:' + entry.id + '@' + entry.revision,
+      label: entry.instrument.name + ' · Entrophon',
+      hint: 'Entrophon · ' + (entry.instrument.surface || 'wave'),
+      originLabel: 'Entrophon'
+    }));
+  return [...existing, ...owned, ...factoryChoices, ...savedChoices];
 }
-
-/* xen-lazy:canonical */
-
-function entrophonScheduleMelodic(ctx,destination,composer,note,track,start,stepSec,source,register){
-  const item=source.noteBuffers.get(note.id);if(!item)throw new Error('Entrophon note not prepared: '+note.id);
-  const player=ctx.createBufferSource(),pan=ctx.__mlMonoRender?null:ctx.createStereoPanner(),gain=ctx.createGain();
-  player.buffer=item.buffer??item;if(pan)pan.pan.value=Math.max(-1,Math.min(1,track.pan??0));gain.gain.value=Math.max(0,Math.min(1,track.volume??.8));
-  if(pan){player.connect(pan);pan.connect(gain);}else player.connect(gain);gain.connect(destination);player.start(start+Ax(composer,note)*stepSec);
-  register?.(player);if(pan)register?.(pan);register?.(gain);
-}
-
-/* xen-lazy:canonical */
-
-
-/* xen-lazy:canonical */
-
-
-let __EntrophonMelodicPreparationController=null;
-function beginEntrophonMelodicPreparation(){cancelEntrophonMelodicPreparation();__EntrophonMelodicPreparationController=new AbortController();return __EntrophonMelodicPreparationController.signal;}
-function cancelEntrophonMelodicPreparation(){__EntrophonMelodicPreparationController?.abort();__EntrophonMelodicPreparationController=null;}
-function hasEntrophonMelodicNotes(request){return !request.drumPreviewOnly&&(request.composer.notes??[]).some(note=>{const track=request.composer.tracks.find(t=>t.id===note.trackId);return track&&isSavedEntrophonSound(yW(track,note));});}

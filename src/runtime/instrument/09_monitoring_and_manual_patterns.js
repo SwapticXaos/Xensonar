@@ -392,6 +392,7 @@ const Y6=()=>{const[e,t]=P.useState(()=>xp()),[n,r]=P.useState(0),a=P.useCallbac
 function __XenMasterTakeTimeline({
   durationMs,
   waveform,
+  stereoPeaks,
   getRecordedBuffer,
   markers,
   playheadMs,
@@ -409,6 +410,8 @@ function __XenMasterTakeTimeline({
   gridOriginSec,
   analyzingGrid,
   analyzeTakeGrid,
+  takeAnalysis,
+  addSongPartsAsCrops,
   seekTake,
   auditionRange,
   cropLooping,
@@ -429,16 +432,20 @@ function __XenMasterTakeTimeline({
   const viewRef=P.useRef(view);
   viewRef.current=view;
 
+  const hasRhythmicAnalysis=!!(takeAnalysis?.analyzed&&takeAnalysis?.rhythmic);
+  const effectiveSnapMode=hasRhythmicAnalysis?snapMode:"off";
+  const analyzedParts=Array.isArray(takeAnalysis?.parts)?takeAnalysis.parts:[];
+
   // Reset viewport whenever take duration changes significantly
   P.useEffect(()=>{
     setView({start:0,end:totalSec});
   },[totalSec]);
 
-  // Honor external focus requests (e.g., clicking "Focus" on a saved crop)
+  // Honor external focus requests (e.g., clicking "Focus" on a saved crop or a song part)
   P.useEffect(()=>{
     if(!focusRequest||!(focusRequest.endMs>focusRequest.startMs))return;
     const s=focusRequest.startMs/1000,e=focusRequest.endMs/1000,dur=Math.max(0.25,e-s);
-    const pad=Math.max(dur*0.25,0.4);
+    const pad=Math.max(dur*0.2,0.35);
     const ns=Math.max(0,s-pad),ne=Math.min(totalSec,e+pad);
     setView({start:ns,end:Math.max(ns+0.25,ne)});
   },[focusRequest?.seq]);
@@ -476,8 +483,143 @@ function __XenMasterTakeTimeline({
     const s=crop.startMs/1000,e=crop.endMs/1000,pad=Math.max((e-s)*0.2,0.3);
     setView(clampView(s-pad,e+pad));
   };
+  const selectSongPart=part=>{
+    if(!part)return;
+    const s=Math.max(0,Number.isFinite(part.loopStartSec)?part.loopStartSec:part.startSec);
+    const e=Math.min(totalSec,Number.isFinite(part.loopEndSec)?part.loopEndSec:part.endSec);
+    if(!(e-s>=0.05))return;
+    const next={startMs:Math.round(s*1000),endMs:Math.round(e*1000)};
+    setCrop?.(next);
+    const pad=Math.max((e-s)*0.15,0.3);
+    setView(clampView(s-pad,e+pad));
+  };
 
-  // Draw Overview Canvas
+  // Snap helper using tracked beat/bar timestamps from Wave-Editor Song Structure Analysis when present
+  const snapWithTrackedGrid=(raw,drag,mode)=>{
+    if(mode==="off")return raw;
+    const g=takeAnalysis?.grid;
+    const pts=mode==="bar"?g?.bars:(mode==="beat"||mode==="count")?g?.segments:null;
+    if(Array.isArray(pts)&&pts.length>=2){
+      const nearest=t=>{
+        let best=t,bestD=Infinity;
+        for(let i=0;i<pts.length;i++){
+          const d=Math.abs(pts[i]-t);
+          if(d<bestD){bestD=d;best=pts[i];}
+        }
+        return best;
+      };
+      if(drag.mode==="move"){
+        const dur=raw.durationSec;
+        const ns=Math.max(0,Math.min(totalSec-dur,nearest(raw.startSec)));
+        return {startSec:ns,durationSec:dur};
+      }
+      if(drag.mode==="resize-start"){
+        const end=raw.startSec+raw.durationSec;
+        const ns=Math.max(0,Math.min(end-0.05,nearest(raw.startSec)));
+        return {startSec:ns,durationSec:Math.max(0.05,end-ns)};
+      }
+      if(drag.mode==="resize-end"){
+        const ne=Math.max(raw.startSec+0.05,Math.min(totalSec,nearest(raw.startSec+raw.durationSec)));
+        return {startSec:raw.startSec,durationSec:Math.max(0.05,ne-raw.startSec)};
+      }
+      const ns=Math.max(0,Math.min(totalSec-0.05,nearest(raw.startSec)));
+      const ne=Math.max(ns+0.05,Math.min(totalSec,nearest(raw.startSec+raw.durationSec)));
+      return {startSec:ns,durationSec:Math.max(0.05,ne-ns)};
+    }
+    if(snapApi&&typeof snapApi.snapRangeMusical==="function"){
+      return snapApi.snapRangeMusical(raw,drag,{mode,bpm:gridBpm,countsPerBar,gridOriginSec,total:totalSec,minDur:0.05});
+    }
+    return raw;
+  };
+
+  // Helper: draw a stereo L/R waveform into a canvas rectangle
+  const drawStereoWave=(ctx,w,h,vStart,vEnd,buf,stPeaks,monoPeaks,isOverview)=>{
+    const laneH=h/2,midL=laneH*0.5,midR=laneH*1.5,ampScale=laneH*0.44;
+    // Center divider & zero lines (Wave Editor palette)
+    ctx.strokeStyle="rgba(51,64,90,0.85)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(0,Math.round(laneH)+0.5);ctx.lineTo(w,Math.round(laneH)+0.5);ctx.stroke();
+    ctx.strokeStyle="rgba(148,163,184,0.14)";ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(0,Math.round(midL)+0.5);ctx.lineTo(w,Math.round(midL)+0.5);
+    ctx.moveTo(0,Math.round(midR)+0.5);ctx.lineTo(w,Math.round(midR)+0.5);
+    ctx.stroke();
+
+    const vSpan=Math.max(0.001,vEnd-vStart);
+    if(buf&&buf.length>0&&buf.sampleRate>0){
+      const ch0=buf.getChannelData(0),ch1=buf.numberOfChannels>1?buf.getChannelData(1):ch0;
+      const sr=buf.sampleRate;
+      const s0=Math.max(0,Math.floor(vStart*sr)),s1=Math.min(buf.length,Math.ceil(vEnd*sr));
+      const spp=Math.max(1,(s1-s0)/w);
+      const stride=Math.max(1,Math.floor(spp/(isOverview?8:14)));
+      // Left channel (cyan #7dd3fc)
+      ctx.strokeStyle=isOverview?"rgba(125,211,252,0.72)":"rgba(125,211,252,0.92)";
+      ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const a=Math.floor(s0+x*spp),b=Math.min(buf.length,Math.ceil(s0+(x+1)*spp));
+        let lo=0,hi=0;
+        for(let i=a;i<b;i+=stride){const v=ch0[i];if(v<lo)lo=v;if(v>hi)hi=v;}
+        ctx.moveTo(x+0.5,midL-Math.max(0.02,hi)*ampScale);
+        ctx.lineTo(x+0.5,midL-Math.min(-0.02,lo)*ampScale);
+      }
+      ctx.stroke();
+      // Right channel (violet #c4a7ff)
+      ctx.strokeStyle=isOverview?"rgba(196,167,255,0.72)":"rgba(196,167,255,0.92)";
+      ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const a=Math.floor(s0+x*spp),b=Math.min(buf.length,Math.ceil(s0+(x+1)*spp));
+        let lo=0,hi=0;
+        for(let i=a;i<b;i+=stride){const v=ch1[i];if(v<lo)lo=v;if(v>hi)hi=v;}
+        ctx.moveTo(x+0.5,midR-Math.max(0.02,hi)*ampScale);
+        ctx.lineTo(x+0.5,midR-Math.min(-0.02,lo)*ampScale);
+      }
+      ctx.stroke();
+    }else if(stPeaks&&Array.isArray(stPeaks.left)&&stPeaks.left.length){
+      const nP=stPeaks.left.length,pL=stPeaks.left,pR=Array.isArray(stPeaks.right)&&stPeaks.right.length===nP?stPeaks.right:pL;
+      ctx.strokeStyle=isOverview?"rgba(125,211,252,0.72)":"rgba(125,211,252,0.92)";
+      ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const t=vStart+(x/w)*vSpan;
+        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
+        const a=Math.max(0.02,pL[idx]||0)*ampScale;
+        ctx.moveTo(x+0.5,midL-a);ctx.lineTo(x+0.5,midL+a);
+      }
+      ctx.stroke();
+      ctx.strokeStyle=isOverview?"rgba(196,167,255,0.72)":"rgba(196,167,255,0.92)";
+      ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const t=vStart+(x/w)*vSpan;
+        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
+        const a=Math.max(0.02,pR[idx]||0)*ampScale;
+        ctx.moveTo(x+0.5,midR-a);ctx.lineTo(x+0.5,midR+a);
+      }
+      ctx.stroke();
+    }else if(Array.isArray(monoPeaks)&&monoPeaks.length){
+      const nP=monoPeaks.length;
+      ctx.strokeStyle="rgba(125,211,252,0.72)";ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const t=vStart+(x/w)*vSpan;
+        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
+        const a=Math.max(0.02,monoPeaks[idx]||0)*ampScale;
+        ctx.moveTo(x+0.5,midL-a);ctx.lineTo(x+0.5,midL+a);
+      }
+      ctx.stroke();
+      ctx.strokeStyle="rgba(196,167,255,0.72)";ctx.lineWidth=1;ctx.beginPath();
+      for(let x=0;x<w;x++){
+        const t=vStart+(x/w)*vSpan;
+        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
+        const a=Math.max(0.02,monoPeaks[idx]||0)*ampScale;
+        ctx.moveTo(x+0.5,midR-a);ctx.lineTo(x+0.5,midR+a);
+      }
+      ctx.stroke();
+    }
+    if(!isOverview){
+      ctx.font="bold 9px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillStyle="rgba(125,211,252,0.85)";ctx.fillText("L",4,11);
+      ctx.fillStyle="rgba(196,167,255,0.85)";ctx.fillText("R",4,Math.round(laneH)+11);
+    }
+  };
+
+  // Draw Overview Canvas (compact Stereo L/R)
   P.useEffect(()=>{
     const cv=overviewRef.current;if(!cv)return;
     const rect=cv.getBoundingClientRect();
@@ -486,24 +628,21 @@ function __XenMasterTakeTimeline({
     if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
     const ctx=cv.getContext("2d");if(!ctx)return;
     ctx.save();ctx.scale(dpr,dpr);
-    ctx.fillStyle="#070a0f";ctx.fillRect(0,0,w,h);
-    // Waveform overview
-    const peaks=Array.isArray(waveform)?waveform:[];
-    if(peaks.length){
-      ctx.strokeStyle="rgba(192,132,252,0.55)";ctx.lineWidth=1;ctx.beginPath();
-      for(let x=0;x<w;x++){
-        const idx=Math.min(peaks.length-1,Math.floor(x/w*peaks.length));
-        const amp=Math.max(0.03,peaks[idx]||0)*(h*0.42);
-        ctx.moveTo(x+0.5,h/2-amp);ctx.lineTo(x+0.5,h/2+amp);
-      }
-      ctx.stroke();
-    }
+    ctx.fillStyle="#030817";ctx.fillRect(0,0,w,h);
+    const buf=typeof getRecordedBuffer==="function"?getRecordedBuffer():null;
     const t2x=t=>(t/totalSec)*w;
+    // Analyzed song part subtle tinting on overview
+    for(const part of analyzedParts){
+      const x0=t2x(part.startSec),x1=t2x(part.endSec);
+      ctx.fillStyle=(part.color||"#38bdf8")+"18";
+      ctx.fillRect(x0,0,Math.max(1,x1-x0),h);
+    }
+    drawStereoWave(ctx,w,h,0,totalSec,buf,stereoPeaks,waveform,true);
     // Saved crops
     for(const sc of (savedCrops||[])){
       const x0=t2x(sc.startMs/1000),x1=t2x(sc.endMs/1000);
       ctx.fillStyle=sc.checked?"rgba(16,185,129,0.28)":"rgba(148,163,184,0.16)";
-      ctx.fillRect(x0,2,Math.max(2,x1-x0),h-4);
+      ctx.fillRect(x0,1,Math.max(2,x1-x0),h-2);
     }
     // Active green mask
     if(activeMask){
@@ -533,9 +672,9 @@ function __XenMasterTakeTimeline({
     ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=1.4;
     ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();
     ctx.restore();
-  },[waveform,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,canvasTick]);
+  },[waveform,stereoPeaks,getRecordedBuffer,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,analyzedParts,canvasTick]);
 
-  // Draw Detail Canvas
+  // Draw Detail Canvas (compact Stereo L/R blocks + analyzed grid only when analyzed)
   P.useEffect(()=>{
     const cv=detailRef.current;if(!cv)return;
     const rect=cv.getBoundingClientRect();
@@ -544,98 +683,106 @@ function __XenMasterTakeTimeline({
     if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}
     const ctx=cv.getContext("2d");if(!ctx)return;
     ctx.save();ctx.scale(dpr,dpr);
-    ctx.fillStyle="#06090e";ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#030817";ctx.fillRect(0,0,w,h);
     const vStart=view.start,vEnd=Math.max(vStart+0.05,view.end),vSpan=vEnd-vStart;
     const t2x=t=>((t-vStart)/vSpan)*w;
 
-    // Musical grid lines (Bar / Beat / Count)
-    if(snapApi&&typeof snapApi.gridLines==="function"){
-      const gl=snapApi.gridLines(vStart,vEnd,{bpm:gridBpm,countsPerBar,gridOriginSec});
-      // Counts (finest, drawn when mode === 'count' or zoomed in)
-      if(gl.counts.length&&(snapMode==="count"||gl.counts.length<=160)){
-        ctx.strokeStyle=snapMode==="count"?"rgba(52,211,153,0.18)":"rgba(148,163,184,0.08)";
+    // Analyzed Song Parts subtle background bands
+    for(const part of analyzedParts){
+      if(part.endSec<vStart||part.startSec>vEnd)continue;
+      const x0=Math.max(0,t2x(part.startSec)),x1=Math.min(w,t2x(part.endSec));
+      ctx.fillStyle=(part.color||"#38bdf8")+"12";
+      ctx.fillRect(x0,0,Math.max(1,x1-x0),h);
+    }
+
+    // Musical grid lines ONLY after rhythmic analysis has run (never draw unanalyzed phantom lines!)
+    if(hasRhythmicAnalysis){
+      const tg=takeAnalysis?.grid;
+      if(tg&&Array.isArray(tg.bars)&&tg.bars.length>=2){
+        if(Array.isArray(tg.segments)&&tg.segments.length){
+          ctx.strokeStyle=(effectiveSnapMode==="beat"||effectiveSnapMode==="count")?"rgba(52,211,153,0.28)":"rgba(148,163,184,0.14)";
+          ctx.lineWidth=1;ctx.beginPath();
+          for(let i=0;i<tg.segments.length;i++){
+            const st=tg.segments[i];
+            if(st<vStart||st>vEnd)continue;
+            const gx=Math.round(t2x(st))+0.5;
+            ctx.moveTo(gx,0);ctx.lineTo(gx,h);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle=effectiveSnapMode==="bar"?"rgba(52,211,153,0.44)":"rgba(148,163,184,0.32)";
         ctx.lineWidth=1;ctx.beginPath();
-        for(const pt of gl.counts){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+        for(let i=0;i<tg.bars.length;i++){
+          const bt=tg.bars[i];
+          if(bt<vStart||bt>vEnd)continue;
+          const gx=Math.round(t2x(bt))+0.5;
+          ctx.moveTo(gx,0);ctx.lineTo(gx,h);
+        }
         ctx.stroke();
-      }
-      // Beats
-      if(gl.beats.length){
-        ctx.strokeStyle=snapMode==="beat"?"rgba(52,211,153,0.28)":"rgba(148,163,184,0.16)";
-        ctx.lineWidth=1;ctx.beginPath();
-        for(const pt of gl.beats){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
-        ctx.stroke();
-      }
-      // Bars + bar labels
-      if(gl.bars.length){
-        ctx.strokeStyle=snapMode==="bar"?"rgba(52,211,153,0.42)":"rgba(148,163,184,0.32)";
-        ctx.lineWidth=1;ctx.beginPath();
-        for(const pt of gl.bars){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
-        ctx.stroke();
-        ctx.fillStyle="rgba(148,163,184,0.7)";ctx.font="10px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillStyle="rgba(148,163,184,0.72)";ctx.font="9px ui-monospace, SFMono-Regular, monospace";
         let lastLabelX=-40;
-        for(const pt of gl.bars){
-          const gx=t2x(pt.t);
-          if(gx-lastLabelX>=28&&gx>=0&&gx<w-16){
-            ctx.fillText(String(pt.index+1),gx+3,11);
+        for(let i=0;i<tg.bars.length;i++){
+          const bt=tg.bars[i];
+          if(bt<vStart||bt>vEnd)continue;
+          const gx=t2x(bt);
+          if(gx-lastLabelX>=28&&gx>=14&&gx<w-16){
+            ctx.fillText(String(i+1),gx+3,10);
             lastLabelX=gx;
+          }
+        }
+      }else if(snapApi&&typeof snapApi.gridLines==="function"){
+        const gl=snapApi.gridLines(vStart,vEnd,{bpm:gridBpm,countsPerBar,gridOriginSec});
+        if(gl.counts.length&&(effectiveSnapMode==="count"||gl.counts.length<=160)){
+          ctx.strokeStyle=effectiveSnapMode==="count"?"rgba(52,211,153,0.18)":"rgba(148,163,184,0.08)";
+          ctx.lineWidth=1;ctx.beginPath();
+          for(const pt of gl.counts){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+          ctx.stroke();
+        }
+        if(gl.beats.length){
+          ctx.strokeStyle=effectiveSnapMode==="beat"?"rgba(52,211,153,0.28)":"rgba(148,163,184,0.16)";
+          ctx.lineWidth=1;ctx.beginPath();
+          for(const pt of gl.beats){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+          ctx.stroke();
+        }
+        if(gl.bars.length){
+          ctx.strokeStyle=effectiveSnapMode==="bar"?"rgba(52,211,153,0.44)":"rgba(148,163,184,0.32)";
+          ctx.lineWidth=1;ctx.beginPath();
+          for(const pt of gl.bars){const gx=Math.round(t2x(pt.t))+0.5;ctx.moveTo(gx,0);ctx.lineTo(gx,h);}
+          ctx.stroke();
+          ctx.fillStyle="rgba(148,163,184,0.72)";ctx.font="9px ui-monospace, SFMono-Regular, monospace";
+          let lastLabelX=-40;
+          for(const pt of gl.bars){
+            const gx=t2x(pt.t);
+            if(gx-lastLabelX>=28&&gx>=14&&gx<w-16){
+              ctx.fillText(String(pt.index+1),gx+3,10);
+              lastLabelX=gx;
+            }
           }
         }
       }
     }
-
-    // Center line
-    ctx.strokeStyle="rgba(255,255,255,0.08)";ctx.lineWidth=1;
-    ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
 
     // Saved crops background bands
     for(const sc of (savedCrops||[])){
       const s=sc.startMs/1000,e=sc.endMs/1000;
       if(e<vStart||s>vEnd)continue;
       const x0=Math.max(0,t2x(s)),x1=Math.min(w,t2x(e));
-      ctx.fillStyle=sc.checked?"rgba(16,185,129,0.14)":"rgba(148,163,184,0.08)";
+      ctx.fillStyle=sc.checked?"rgba(16,185,129,0.15)":"rgba(148,163,184,0.08)";
       ctx.fillRect(x0,0,Math.max(2,x1-x0),h);
-      ctx.strokeStyle=sc.checked?"rgba(16,185,129,0.5)":"rgba(148,163,184,0.28)";
+      ctx.strokeStyle=sc.checked?"rgba(16,185,129,0.55)":"rgba(148,163,184,0.3)";
       ctx.lineWidth=1;ctx.setLineDash([3,3]);
       ctx.strokeRect(x0+0.5,0.5,Math.max(1,x1-x0-1),h-1);
       ctx.setLineDash([]);
       if(x1-x0>28){
-        ctx.fillStyle=sc.checked?"rgba(110,231,183,0.9)":"rgba(148,163,184,0.75)";
-        ctx.font="10px system-ui, sans-serif";
-        ctx.fillText((sc.checked?"✓ ":"")+sc.label,x0+4,h-6);
+        ctx.fillStyle=sc.checked?"rgba(110,231,183,0.92)":"rgba(148,163,184,0.75)";
+        ctx.font="9px system-ui, sans-serif";
+        ctx.fillText((sc.checked?"✓ ":"")+sc.label,x0+4,h-5);
       }
     }
 
-    // Waveform (full-res AudioBuffer if available, otherwise peaks array)
+    // True Stereo L/R Waveform
     const buf=typeof getRecordedBuffer==="function"?getRecordedBuffer():null;
-    const mid=h/2,scaleY=h*0.43;
-    ctx.strokeStyle="rgba(216,180,254,0.82)";ctx.lineWidth=1;ctx.beginPath();
-    if(buf&&buf.length>0&&buf.sampleRate>0){
-      const ch0=buf.getChannelData(0),ch1=buf.numberOfChannels>1?buf.getChannelData(1):null;
-      const sr=buf.sampleRate;
-      const s0=Math.max(0,Math.floor(vStart*sr)),s1=Math.min(buf.length,Math.ceil(vEnd*sr));
-      const samplesPerPx=Math.max(1,(s1-s0)/w);
-      const stride=Math.max(1,Math.floor(samplesPerPx/12));
-      for(let x=0;x<w;x++){
-        const a=Math.floor(s0+x*samplesPerPx),b=Math.min(buf.length,Math.ceil(s0+(x+1)*samplesPerPx));
-        let lo=0,hi=0;
-        for(let i=a;i<b;i+=stride){
-          const v=ch1?(ch0[i]+ch1[i])*0.5:ch0[i];
-          if(v<lo)lo=v;
-          if(v>hi)hi=v;
-        }
-        const yTop=mid-Math.max(0.012,hi)*scaleY,yBot=mid-Math.min(-0.012,lo)*scaleY;
-        ctx.moveTo(x+0.5,yTop);ctx.lineTo(x+0.5,yBot);
-      }
-    }else if(Array.isArray(waveform)&&waveform.length){
-      const nP=waveform.length;
-      for(let x=0;x<w;x++){
-        const t=vStart+(x/w)*vSpan;
-        const idx=Math.max(0,Math.min(nP-1,Math.floor((t/totalSec)*nP)));
-        const amp=Math.max(0.015,waveform[idx]||0)*scaleY;
-        ctx.moveTo(x+0.5,mid-amp);ctx.lineTo(x+0.5,mid+amp);
-      }
-    }
-    ctx.stroke();
+    drawStereoWave(ctx,w,h,vStart,vEnd,buf,stereoPeaks,waveform,false);
 
     // Markers
     for(const m of (markers||[])){
@@ -646,7 +793,7 @@ function __XenMasterTakeTimeline({
       ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx,0);ctx.lineTo(mx,h);ctx.stroke();
     }
 
-    // Active Green Selection Mask (Wave-Editor-grade handles & visual stability)
+    // Active Green Selection Mask
     if(activeMask){
       const ms=activeMask.startSec,me=ms+activeMask.durationSec;
       if(me>=vStart&&ms<=vEnd){
@@ -655,34 +802,34 @@ function __XenMasterTakeTimeline({
         ctx.fillRect(x0,0,mw,h);
         ctx.strokeStyle="rgba(52,211,153,0.95)";ctx.lineWidth=1.5;
         ctx.strokeRect(x0+0.5,0.5,Math.max(1,mw-1),h-1);
-        // Left edge resize rail + grip
         if(ms>=vStart-0.001){
           const hl=hoverEdge==="resize-start"||dragRef.current?.mode==="resize-start";
-          ctx.fillStyle=hl?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.8)";
+          ctx.fillStyle=hl?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.82)";
           ctx.fillRect(x0,0,4,h);
           ctx.fillStyle="#022c22";
-          ctx.fillRect(x0+1,h/2-12,2,24);
+          ctx.fillRect(x0+1,h/2-10,2,20);
         }
-        // Right edge resize rail + grip
         if(me<=vEnd+0.001){
           const hr=hoverEdge==="resize-end"||dragRef.current?.mode==="resize-end";
-          ctx.fillStyle=hr?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.8)";
+          ctx.fillStyle=hr?"rgba(110,231,183,0.95)":"rgba(52,211,153,0.82)";
           ctx.fillRect(Math.max(0,x1-4),0,4,h);
           ctx.fillStyle="#022c22";
-          ctx.fillRect(Math.max(1,x1-3),h/2-12,2,24);
+          ctx.fillRect(Math.max(1,x1-3),h/2-10,2,20);
         }
-        // Top duration badge inside green mask
-        if(mw>54){
-          const uInfo=snapApi?snapApi.musicalUnits({bpm:gridBpm,countsPerBar}):{barSec:2,countSec:0.5};
-          const barsVal=(activeMask.durationSec/uInfo.barSec).toFixed(2);
-          const pill=`${formatDuration(activeMask.durationSec*1000)} · ${barsVal} bars`;
+        if(mw>48){
+          let pill=formatDuration(activeMask.durationSec*1000);
+          if(hasRhythmicAnalysis){
+            const uInfo=snapApi?snapApi.musicalUnits({bpm:gridBpm,countsPerBar}):{barSec:2,countSec:0.5};
+            const barsVal=(activeMask.durationSec/uInfo.barSec).toFixed(2);
+            pill=`${pill} · ${barsVal} bars`;
+          }
           ctx.font="10px ui-monospace, SFMono-Regular, monospace";
           const tw=ctx.measureText(pill).width+10;
           if(tw<mw-10){
-            ctx.fillStyle="rgba(6,78,59,0.88)";
-            ctx.fillRect(x0+6,4,tw,15);
+            ctx.fillStyle="rgba(6,78,59,0.9)";
+            ctx.fillRect(x0+6,3,tw,14);
             ctx.fillStyle="#a7f3d0";
-            ctx.fillText(pill,x0+11,15);
+            ctx.fillText(pill,x0+11,13);
           }
         }
       }
@@ -692,13 +839,13 @@ function __XenMasterTakeTimeline({
     const pt=(Number(playheadMs)||0)/1000;
     if(pt>=vStart&&pt<=vEnd){
       const px=t2x(pt);
-      ctx.strokeStyle="rgba(255,255,255,0.95)";ctx.lineWidth=1.6;
+      ctx.strokeStyle="rgba(255,255,255,0.95)";ctx.lineWidth=1.5;
       ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke();
       ctx.fillStyle="#ffffff";
-      ctx.beginPath();ctx.moveTo(px-4,0);ctx.lineTo(px+4,0);ctx.lineTo(px,6);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(px-3.5,0);ctx.lineTo(px+3.5,0);ctx.lineTo(px,5);ctx.closePath();ctx.fill();
     }
     ctx.restore();
-  },[waveform,getRecordedBuffer,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,snapMode,gridBpm,countsPerBar,gridOriginSec,hoverEdge,canvasTick]);
+  },[waveform,stereoPeaks,getRecordedBuffer,totalSec,view,activeMask?.startSec,activeMask?.durationSec,savedCrops,markers,playheadMs,effectiveSnapMode,hasRhythmicAnalysis,takeAnalysis,analyzedParts,gridBpm,countsPerBar,gridOriginSec,hoverEdge,canvasTick]);
 
   // Escape-to-cancel active mask drag
   P.useEffect(()=>{
@@ -707,7 +854,7 @@ function __XenMasterTakeTimeline({
         ev.preventDefault();
         dragRef.current=null;
         draftRef.current=null;
-        setCropDraft(null);
+        setCropDraft?.(null);
       }
     };
     window.addEventListener("keydown",onKey);
@@ -760,13 +907,11 @@ function __XenMasterTakeTimeline({
     const raw=snapApi
       ?snapApi.rangeFromDrag(clampedSec,drag,totalSec,0.05)
       :{startSec:Math.min(drag.anchorTime,clampedSec),durationSec:Math.max(0.05,Math.abs(clampedSec-drag.anchorTime))};
-    const effectiveMode=ev.altKey?"off":snapMode;
-    const snapped=snapApi
-      ?snapApi.snapRangeMusical(raw,drag,{mode:effectiveMode,bpm:gridBpm,countsPerBar,gridOriginSec,total:totalSec,minDur:0.05})
-      :raw;
+    const activeSnap=ev.altKey?"off":effectiveSnapMode;
+    const snapped=snapWithTrackedGrid(raw,drag,activeSnap);
     const nextDraft={startMs:Math.round(snapped.startSec*1000),endMs:Math.round((snapped.startSec+snapped.durationSec)*1000)};
     draftRef.current=nextDraft;
-    setCropDraft(nextDraft);
+    setCropDraft?.(nextDraft);
   };
 
   const finishDetailDrag=(ev,cancelled)=>{
@@ -776,10 +921,9 @@ function __XenMasterTakeTimeline({
     setCursorStyle("crosshair");
     const draft=draftRef.current;
     draftRef.current=null;
-    setCropDraft(null);
+    setCropDraft?.(null);
     if(cancelled)return;
     if(!drag.moved){
-      // Plain click seeks without disturbing the green crop selection
       seekTake?.(Math.round(drag.anchorTime*1000));
       return;
     }
@@ -830,52 +974,57 @@ function __XenMasterTakeTimeline({
   const zoomRatio=(totalSec/Math.max(0.05,view.end-view.start));
 
   return u.jsxs("div",{className:"flex flex-col gap-2","data-xen-master-timeline":"true",children:[
-    // Musical Snap / BPM / Counts / Zoom / Loop Toolbar
+    // Analysis, Snap (gated on Analysis), BPM/Counts, Zoom & Loop Toolbar
     u.jsxs("div",{className:"flex flex-wrap items-center gap-2 rounded border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5 text-xs",children:[
-      u.jsxs("label",{className:"flex items-center gap-1.5 text-neutral-300",title:"Snap green selection mask edges to musical Bar, Beat (from BPM), variable Count (cell size), or Off (hold Alt while dragging to bypass temporarily)",children:[
+      u.jsx("button",{
+        type:"button",
+        "data-xen-master-analyze":"true",
+        disabled:analyzingGrid,
+        onClick:()=>analyzeTakeGrid?.(crop),
+        title:"Run Wave-Editor audio & song-structure analysis to detect BPM, counts per bar, song parts (A/B/C…), and unlock Beat/Bar Snap",
+        className:`rounded border px-2.5 py-0.5 text-xs font-medium disabled:opacity-50 ${hasRhythmicAnalysis?"border-emerald-700/70 bg-emerald-950/40 text-emerald-200 hover:bg-emerald-900/40":"border-cyan-600/80 bg-cyan-950/50 text-cyan-100 hover:bg-cyan-900/50"}`,
+        children:analyzingGrid?"Analyzing…":(takeAnalysis?.analyzed?"↻ Re-Analyze":"Analyze Audio & Parts")
+      }),
+      u.jsxs("label",{className:"flex items-center gap-1.5 text-neutral-300",title:hasRhythmicAnalysis?"Snap green selection edges to analyzed Bar, Beat, Count, or Off (hold Alt while dragging to bypass)":"Run Analyze first to detect tempo & bar grid before enabling Snap",children:[
         u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"Snap"}),
         u.jsxs("select",{
           "data-xen-master-snap":"true",
           "aria-label":"Master recording crop snap mode",
-          value:snapMode,
-          onChange:ev=>setSnapMode(ev.target.value),
-          className:"rounded border border-emerald-700/70 bg-neutral-900 px-1.5 py-0.5 text-xs text-emerald-200",
-          children:[
+          value:effectiveSnapMode,
+          disabled:!hasRhythmicAnalysis,
+          onChange:ev=>setSnapMode?.(ev.target.value),
+          className:`rounded border px-1.5 py-0.5 text-xs ${hasRhythmicAnalysis?"border-emerald-700/70 bg-neutral-900 text-emerald-200":"border-neutral-700 bg-neutral-900 text-neutral-500"} disabled:opacity-60`,
+          children:hasRhythmicAnalysis?[
             u.jsx("option",{value:"bar",children:"Bar"}),
             u.jsx("option",{value:"beat",children:"Beat"}),
             u.jsx("option",{value:"count",children:"Count"}),
             u.jsx("option",{value:"off",children:"Off"})
+          ]:[
+            u.jsx("option",{value:"off",children:"Off (Analyze first)"})
           ]
         })
       ]}),
-      u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Tempo in BPM (Beat snap derives directly from this BPM)",children:[
+      hasRhythmicAnalysis&&u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Analyzed tempo in BPM (editable)",children:[
         u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"BPM"}),
         u.jsx("input",{
           type:"number",min:20,max:400,step:0.1,
           "aria-label":"Take grid BPM",
           value:Number.isFinite(Number(gridBpm))?gridBpm:120,
-          onChange:ev=>{const v=parseFloat(ev.target.value);if(Number.isFinite(v)&&v>=20&&v<=400)setGridBpm(v);},
+          onChange:ev=>{const v=parseFloat(ev.target.value);if(Number.isFinite(v)&&v>=20&&v<=400)setGridBpm?.(v);},
           className:"w-16 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 text-xs text-neutral-100 tabular-nums"
         })
       ]}),
-      u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Variable cell size: number of musical counts per bar (auto-detected by Analyze or edited manually)",children:[
-        u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"Counts / Bar"}),
+      hasRhythmicAnalysis&&u.jsxs("label",{className:"flex items-center gap-1 text-neutral-300",title:"Analyzed counts per bar (editable)",children:[
+        u.jsx("span",{className:"text-[10px] uppercase tracking-wider text-neutral-500",children:"Counts/Bar"}),
         u.jsx("input",{
           type:"number",min:1,max:32,step:1,
           "aria-label":"Counts per bar",
           value:countsPerBar,
-          onChange:ev=>{const v=parseInt(ev.target.value,10);if(Number.isFinite(v)&&v>=1&&v<=32)setCountsPerBar(v);},
+          onChange:ev=>{const v=parseInt(ev.target.value,10);if(Number.isFinite(v)&&v>=1&&v<=32)setCountsPerBar?.(v);},
           className:"w-12 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-0.5 text-xs text-neutral-100 tabular-nums"
         })
       ]}),
-      u.jsx("button",{
-        type:"button",
-        disabled:analyzingGrid,
-        onClick:()=>analyzeTakeGrid?.(crop),
-        title:"Auto-detect BPM, counts per bar, and downbeat from the take (or active green selection)",
-        className:"rounded border border-emerald-700/70 bg-emerald-950/40 px-2 py-0.5 text-xs text-emerald-200 hover:bg-emerald-900/40 disabled:opacity-50",
-        children:analyzingGrid?"Analyzing…":"Analyze"
-      }),
+      !hasRhythmicAnalysis&&u.jsx("span",{className:"text-[11px] text-neutral-500",children:takeAnalysis?.analyzed?"Ambient / free crop":"Click Analyze for BPM, song parts & grid snap"}),
       u.jsxs("div",{className:"ml-auto flex flex-wrap items-center gap-1",role:"group","aria-label":"Timeline zoom and preview",children:[
         u.jsx("button",{type:"button",onClick:()=>zoomBy(1.5,0.5),title:"Zoom out",className:"rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800",children:"−"}),
         u.jsx("button",{type:"button",onClick:()=>zoomBy(0.65,0.5),title:"Zoom in",className:"rounded border border-neutral-700 bg-neutral-900 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-800",children:"+"}),
@@ -891,17 +1040,69 @@ function __XenMasterTakeTimeline({
         })
       ]})
     ]}),
-    // Overview Strip (full take + viewport window)
+
+    // Wave-Editor Song Structure Strip (shown once Analyze detects parts)
+    analyzedParts.length>0&&u.jsxs("div",{className:"flex flex-col gap-1","data-xen-master-song-parts":"true",children:[
+      u.jsxs("div",{className:"flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400",children:[
+        u.jsx("span",{children:`Song Structure (${analyzedParts.length} part${analyzedParts.length===1?"":"s"}) — click a part to crop & send`}),
+        u.jsx("button",{
+          type:"button",
+          onClick:()=>addSongPartsAsCrops?.(),
+          title:"Add all analyzed song parts to the checkable Kept Crops list below for batch Send / Download",
+          className:"rounded border border-cyan-700/70 bg-cyan-950/40 px-2 py-0.5 text-[11px] text-cyan-100 hover:bg-cyan-900/40",
+          children:"+ All Parts → Crops"
+        })
+      ]}),
+      u.jsx("div",{
+        className:"relative w-full overflow-hidden rounded border border-neutral-800 bg-[#030817]",
+        style:{height:"24px"},
+        children:analyzedParts.map((part,idx)=>{
+          const leftPct=Math.max(0,Math.min(100,(part.startSec/totalSec)*100));
+          const widthPct=Math.max(1.5,Math.min(100-leftPct,((part.endSec-part.startSec)/totalSec)*100));
+          const col=part.color||"#38bdf8";
+          const isSelected=crop&&Math.abs(crop.startMs-Math.round((Number.isFinite(part.loopStartSec)?part.loopStartSec:part.startSec)*1000))<40&&Math.abs(crop.endMs-Math.round((Number.isFinite(part.loopEndSec)?part.loopEndSec:part.endSec)*1000))<40;
+          return u.jsx("button",{
+            type:"button",
+            onClick:()=>selectSongPart(part),
+            title:`Part ${part.label} · ${formatDuration((part.loopEndSec-part.loopStartSec)*1000)}${part.bars?` · ${part.bars} bars`:""}${part.bpm?` · ${Math.round(part.bpm)} BPM`:""} — click to select as green crop`,
+            style:{
+              position:"absolute",
+              left:`${leftPct}%`,
+              width:`${widthPct}%`,
+              top:0,
+              bottom:0,
+              backgroundColor:isSelected?`${col}55`:`${col}2e`,
+              borderRight:"1px solid rgba(3,8,23,0.9)",
+              borderBottom:isSelected?`2px solid ${col}`:"2px solid transparent",
+              color:"#f8fafc",
+              fontSize:"10px",
+              fontWeight:600,
+              lineHeight:"22px",
+              overflow:"hidden",
+              whiteSpace:"nowrap",
+              textOverflow:"ellipsis",
+              padding:"0 4px",
+              cursor:"pointer"
+            },
+            children:`${part.label}${part.bars?` · ${part.bars}b`:""}`
+          },`song-part-${idx}-${part.label}`);
+        })
+      })
+    ]}),
+
+    // Compact Balanced Stereo Overview Strip (38px explicit height)
     u.jsx("canvas",{
       ref:overviewRef,
       onPointerDown:onOverviewPointerDown,
       onPointerMove:onOverviewPointerMove,
       onPointerUp:onOverviewPointerUp,
       onPointerCancel:onOverviewPointerUp,
-      className:"block w-full h-8 rounded border border-neutral-800 bg-black/80 cursor-pointer select-none touch-none",
-      title:"Take overview: click or drag to pan the zoomed view (or seek when zoomed out)."
+      style:{height:"38px",cursor:"pointer"},
+      className:"block w-full rounded border border-neutral-800 select-none touch-none",
+      title:"Stereo overview (L/R): click or drag to pan the zoomed view (or seek when zoomed out)."
     }),
-    // Detail Waveform + Musical Grid + Stable Green Selection Mask
+
+    // Compact Stereo L/R Detail Waveform (84px total = 42px L + 42px R explicit height)
     u.jsx("canvas",{
       ref:detailRef,
       onPointerDown:onDetailPointerDown,
@@ -909,9 +1110,9 @@ function __XenMasterTakeTimeline({
       onPointerUp:ev=>finishDetailDrag(ev,false),
       onPointerCancel:ev=>finishDetailDrag(ev,true),
       onWheel:onDetailWheel,
-      style:{cursor:cursorStyle},
-      className:"block w-full h-32 rounded border border-neutral-800 bg-black/85 select-none touch-none",
-      title:"Drag to create a green crop selection, drag edges to resize, drag inside to move, click to seek without clearing, wheel to zoom, Esc to cancel drag."
+      style:{height:"84px",cursor:cursorStyle},
+      className:"block w-full rounded border border-neutral-800 select-none touch-none",
+      title:"Stereo L/R crop view: drag to select green crop, drag edges to resize, drag inside to move, click to seek, wheel to zoom, Esc to cancel drag."
     })
   ]});
 }
@@ -921,11 +1122,11 @@ function Iie({
   formatDuration:o,addRecordingMarker:i,setRecordingState:s,recordingMarkers:l,maxRecordingMs:c,
   downloadRecordingWav:d,downloadRecordingCropWav:p,downloadRecordingFlac:f319DownloadFlac,
   flacBusy:f319FlacBusy,sendRecordingToMaterialForge:f,recordingCrop:b,setRecordingCrop,
-  recordingPreviewUrl:g,recordingPreviewAudioRef:y,recordingWaveform:M,recordingCropDraft:v,
+  recordingPreviewUrl:g,recordingPreviewAudioRef:y,recordingWaveform:M,recordingStereoPeaks=null,recordingCropDraft:v,
   setRecordingCropDraft,recordingPlayheadMs:w,
-  savedCrops=[],addSavedCrop,toggleSavedCrop,renameSavedCrop,removeSavedCrop,clearSavedCrops,
-  snapMode="bar",setSnapMode,gridBpm=120,setGridBpm,countsPerBar=4,setCountsPerBar,gridOriginSec=0,
-  analyzingGrid=false,analyzeTakeGrid,seekTake,auditionRange,cropLooping=false,stopCropLoop,getRecordedBuffer,
+  savedCrops=[],addSavedCrop,addSongPartsAsCrops,toggleSavedCrop,renameSavedCrop,removeSavedCrop,clearSavedCrops,
+  snapMode="off",setSnapMode,gridBpm=120,setGridBpm,countsPerBar=4,setCountsPerBar,gridOriginSec=0,
+  analyzingGrid=false,analyzeTakeGrid,takeAnalysis=null,microCorrectCrop,seekTake,auditionRange,cropLooping=false,stopCropLoop,getRecordedBuffer,
   downloadLongSessionPart,downloadLongSessionMarkers,deleteLongSessionTake,longArchiveList,selectLongArchive,onLongPreviewEnded
 }){
   const [useGreenCrop,setUseGreenCrop]=P.useState(true);
@@ -939,6 +1140,7 @@ function Iie({
 
   const checkedSaved=P.useMemo(()=>(savedCrops||[]).filter(item=>item.checked),[savedCrops]);
   const hasGreen=!!b&&b.endMs>b.startMs;
+  const hasRhythmicAnalysis=!!(takeAnalysis?.analyzed&&takeAnalysis?.rhythmic);
   const targets=P.useMemo(()=>{
     if(checkedSaved.length>0){
       return checkedSaved.map(item=>({range:{startMs:item.startMs,endMs:item.endMs},label:item.label}));
@@ -986,7 +1188,6 @@ function Iie({
     if(!canSend)return;
     setBatchBusy(true);
     try{
-      // Wave Editor holds one active audio file at a time; Multitrack & Material Track accept all checked crops in sequence
       const list=dest==="editor"?targets.slice(0,1):targets;
       for(let idx=0;idx<list.length;idx++){
         const tg=list[idx];
@@ -1001,7 +1202,7 @@ function Iie({
   };
 
   const formatMusicalSpan=range=>{
-    if(!range||!(range.endMs>range.startMs))return "";
+    if(!hasRhythmicAnalysis||!range||!(range.endMs>range.startMs))return "";
     const durSec=(range.endMs-range.startMs)/1000;
     const uInfo=globalThis.__XenMaskSnap?globalThis.__XenMaskSnap.musicalUnits({bpm:gridBpm,countsPerBar}):{barSec:2,countSec:0.5};
     const bars=(durSec/uInfo.barSec).toFixed(2);
@@ -1090,12 +1291,13 @@ function Iie({
         u.jsx("button",{type:"button",onClick:deleteLongSessionTake,className:"px-2 py-1 border border-red-900 text-red-200",children:"Delete archive…"})
       ]}),
 
-      // Audio preview + Unified Wave-Editor-grade Timeline + Checkbox Crop Panel
-      n.hasTake&&g&&u.jsxs("div",{className:"flex flex-col gap-3",children:[
+      // Audio preview + Compact Stereo L/R Timeline + Song Structure + Checkbox Crop Panel
+      n.hasTake&&g&&u.jsxs("div",{className:"flex flex-col gap-2",children:[
         u.jsx("audio",{ref:y,src:g,controls:!0,onEnded:n.longSessionTake?()=>onLongPreviewEnded?.():void 0,className:"w-full h-10"}),
         u.jsx(__XenMasterTakeTimeline,{
           durationMs:n.durationMs,
           waveform:M,
+          stereoPeaks:recordingStereoPeaks,
           getRecordedBuffer,
           markers:l,
           playheadMs:w,
@@ -1113,6 +1315,8 @@ function Iie({
           gridOriginSec,
           analyzingGrid,
           analyzeTakeGrid,
+          takeAnalysis,
+          addSongPartsAsCrops,
           seekTake,
           auditionRange,
           cropLooping,
@@ -1130,10 +1334,17 @@ function Iie({
                 u.jsx("span",{className:"font-medium",children:"Green selection"})
               ]}),
               u.jsx("span",{className:"text-neutral-300 tabular-nums",children:`${o(b.startMs)} – ${o(b.endMs)} (${o(b.endMs-b.startMs)})`}),
-              u.jsx("span",{className:"text-emerald-300/85 tabular-nums",children:formatMusicalSpan(b)})
+              hasRhythmicAnalysis&&u.jsx("span",{className:"text-emerald-300/85 tabular-nums",children:formatMusicalSpan(b)})
             ]})
-            :u.jsx("div",{className:"text-neutral-500",children:"Drag on the waveform to create a snapped green crop selection. Single click seeks without clearing."}),
+            :u.jsx("div",{className:"text-neutral-500",children:hasRhythmicAnalysis?"Drag on the stereo waveform or click a song part above to crop. Single click seeks without clearing.":"Drag on the stereo waveform for a free crop, or click Analyze Audio & Parts to unlock Bar/Beat Snap and Song Parts."}),
           u.jsxs("div",{className:"flex flex-wrap items-center gap-1.5",children:[
+            hasGreen&&u.jsx("button",{
+              type:"button",
+              onClick:()=>microCorrectCrop?.(b),
+              title:"Wave-Editor micro-correction: snap crop edges cleanly to sample-accurate zero-crossing attacks",
+              className:"rounded border border-cyan-700/80 bg-cyan-950/40 px-2 py-1 text-xs text-cyan-100 hover:bg-cyan-900/40",
+              children:"Fit Attacks"
+            }),
             hasGreen&&u.jsx("button",{
               type:"button",
               onClick:()=>addSavedCrop?.(b),
@@ -1166,10 +1377,11 @@ function Iie({
             u.jsx("input",{
               type:"text",value:item.label,"aria-label":"Crop label",placeholder:"Crop name",
               onChange:ev=>renameSavedCrop?.(item.id,ev.target.value),
-              className:"w-32 rounded border border-neutral-700 bg-neutral-950 px-1.5 py-0.5 text-xs text-neutral-100"
+              style:{width:"8rem"},
+              className:"rounded border border-neutral-700 bg-neutral-950 px-1.5 py-0.5 text-xs text-neutral-100"
             }),
             u.jsx("span",{className:"text-neutral-300 tabular-nums",children:`${o(item.startMs)} – ${o(item.endMs)} (${o(item.endMs-item.startMs)})`}),
-            u.jsx("span",{className:"text-[11px] text-emerald-300/80 tabular-nums",children:formatMusicalSpan(item)}),
+            hasRhythmicAnalysis&&u.jsx("span",{className:"text-[11px] text-emerald-300/80 tabular-nums",children:formatMusicalSpan(item)}),
             u.jsxs("div",{className:"ml-auto flex items-center gap-1",children:[
               u.jsx("button",{type:"button",onClick:()=>{setRecordingCrop?.({startMs:item.startMs,endMs:item.endMs});setFocusRequest({startMs:item.startMs,endMs:item.endMs,seq:Date.now()});},title:"Load this crop into the green mask and zoom to it",className:"rounded border border-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-800",children:"Focus"}),
               u.jsx("button",{type:"button",onClick:()=>auditionRange?.({startMs:item.startMs,endMs:item.endMs},true),title:"Loop preview this crop",className:"rounded border border-emerald-800 px-2 py-0.5 text-[11px] text-emerald-200 hover:bg-emerald-950/50",children:"▶"}),
@@ -1178,7 +1390,7 @@ function Iie({
           ]},item.id))
         ]}),
 
-        u.jsx("div",{className:"text-[11px] text-neutral-500",children:"Green vertical lines = markers (F9 / logo / right outer area); blue = marker already included in an exported crop. Hold Alt while dragging to temporarily disable snap."})
+        u.jsx("div",{className:"text-[11px] text-neutral-500",children:"Stereo L (cyan) / R (violet) · green lines = markers (F9 / logo); blue = exported marker. Hold Alt while dragging to bypass Snap."})
       ]})
     ]})
   ]});

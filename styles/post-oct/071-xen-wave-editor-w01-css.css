@@ -1597,6 +1597,11 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-paint-slider[data-disabled="true"] input[type=range]{cursor:not-allowed}
 .xwe-paint-sep{width:1px;height:22px;margin:0 3px;background:#31415f}
 .xwe-paint-tool[data-xwe-forge-icon] svg{display:block}
+.xwe-paint-tool[data-xwe-paint-tool="morph"]{position:relative;overflow:visible;transition:background .16s ease,border-color .16s ease,transform .18s cubic-bezier(.22,1.28,.36,1),box-shadow .18s ease}
+.xwe-paint-tool[data-xwe-paint-tool="morph"] svg{transition:transform .18s cubic-bezier(.22,1.28,.36,1),filter .18s ease;will-change:transform,filter}
+.xwe-paint-tool[data-xwe-paint-tool="morph"]:hover,.xwe-paint-tool[data-xwe-paint-tool="morph"]:focus-visible{z-index:6;background:#162b54;border-color:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.42),0 3px 10px rgba(2,6,23,.72)}
+.xwe-paint-tool[data-xwe-paint-tool="morph"]:hover svg,.xwe-paint-tool[data-xwe-paint-tool="morph"]:focus-visible svg{transform:scale(1.18) translateY(-1px);filter:brightness(1.32) saturate(1.18) drop-shadow(0 0 6px rgba(255,204,92,.65)) drop-shadow(0 2px 4px rgba(1,6,20,.85))}
+.xwe-paint-tool[data-xwe-paint-tool="morph"][aria-pressed="true"] svg{filter:brightness(1.16) saturate(1.1) drop-shadow(0 0 4px rgba(103,232,249,.45))}
 .xwe-paint-bar select.xwe-paint-select{height:28px;max-width:220px;padding:0 6px;border:1px solid #31415f;border-radius:5px;background:#0f1a2e;color:#d7e7ff;font:600 11.5px system-ui;cursor:pointer;transition:opacity .12s}
 .xwe-paint-bar select.xwe-paint-select:disabled{opacity:.42;cursor:not-allowed}
 .xwe-paint-bar select.xwe-sr-only{display:none!important}

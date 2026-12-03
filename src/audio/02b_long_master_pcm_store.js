@@ -293,6 +293,34 @@ const __xenLongMasterPCM=(()=>{
     }
     return values;
   }
-  return {create,latest,list,remove,purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
+  async function getStereoPeaks(meta,bins=1024){
+    validateMeta(meta);
+    if(!Number.isInteger(bins)||bins<16||bins>8192)throw Error('Invalid waveform resolution.');
+    if(meta.stereoPeakCache?.width===bins&&meta.stereoPeakCache.left?.length===bins&&meta.stereoPeakCache.right?.length===bins){
+      return {left:meta.stereoPeakCache.left,right:meta.stereoPeakCache.right};
+    }
+    const left=new Float32Array(bins),right=new Float32Array(bins);let atFrame=0;
+    for await(const block of streamFrames(meta)){
+      const src=new Float32Array(await block.arrayBuffer());
+      for(let i=0;i<src.length;i+=2){
+        const cell=Math.min(bins-1,Math.floor(atFrame/meta.frames*bins));
+        const aL=Math.abs(src[i]),aR=Math.abs(src[i+1]);
+        if(Number.isFinite(aL)&&aL>left[cell])left[cell]=aL;
+        if(Number.isFinite(aR)&&aR>right[cell])right[cell]=aR;
+        atFrame++;
+      }
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(atFrame!==meta.frames)throw Error('Stereo waveform build detected missing PCM frames.');
+    const out={left:Array.from(left),right:Array.from(right)};
+    const current=await requestValue(TAKES,'get',meta.id);
+    if(current?.frames===meta.frames){
+      const next={...current,stereoPeakCache:{width:bins,left:out.left,right:out.right}};
+      await requestValue(TAKES,'put',next);
+      meta.stereoPeakCache=next.stereoPeakCache;
+    }
+    return out;
+  }
+  return {create,latest,list,remove,purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,getStereoPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
 })();
 
