@@ -2482,3 +2482,75 @@ test('UX 25: Zero main-thread IDB autosaves or idle 60 Hz overlay redraws during
   assert.ok(t4eLine && t4eLine.includes('if(a){let loopId=0') && t4eLine.includes('pointermove'), 't4e SpectralForge overlay runs rAF loop only while playing and is event-driven when idle');
 });
 
+test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keeps it for horiz/vert), Psy Lab steals voices click-free, and Live Room eliminates pointermove reflows & static grid fillText churn', () => {
+  const spaintSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const waveCss = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
+  const buildCjs = fs.readFileSync('tools/build.cjs', 'utf8');
+  const quickSrc = fs.readFileSync('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js', 'utf8');
+  const drumBodiesSrc = fs.readFileSync('src/rhythm/03_live_drum_bodies.js', 'utf8');
+  const monitorSrc = fs.readFileSync('src/runtime/instrument/09_monitoring_and_manual_patterns.js', 'utf8');
+  const liveVoiceSrc = fs.readFileSync('src/audio/05_live_voice_runtime.js', 'utf8');
+  const granHoldSrc = fs.readFileSync('src/audio/05_sample_granular_hold.js', 'utf8');
+  const entCtrlSrc = fs.readFileSync('src/runtime/instrument/10_entrophon_and_voice_control.js', 'utf8');
+  const psySrc = fs.readFileSync('src/post-oct/034-xen-room-psylab.js', 'utf8');
+
+  // 1) Unified build.cjs delegates to ts_module.cjs + minify.cjs and supports --check
+  assert.ok(buildCjs.includes("'ts_module.cjs'") && buildCjs.includes("'minify.cjs'") && buildCjs.includes("'--check'"), 'tools/build.cjs matches tools/build.py pipeline');
+
+  // 2) Morph Chaos Star cursor hides OS crosshair ONLY in 2D free-push mode when star is visible
+  assert.match(waveCss, /canvas\[data-xwe-paint-tool="morph"\]\[data-xwe-morph-star-cursor="true"\]\{cursor:none!important\}/, 'CSS hides redundant OS crosshair when Chaos Star cursor is active');
+  assert.match(spaintSrc, /const starActive=this\.painting\(\)&&this\.tool==='morph'&&this\.morphMode==='push'&&ax==='free'&&\(this\.morphCursor\|\|'complement'\)!=='off';/, 'syncMorphStarCursor restricts cursor:none to 2D free-push Morph with visible Chaos Star');
+  assert.ok(!/Komplementär|Durchsichtig|Stern-Cursor/.test(spaintSrc), 'Morph cursor UI labels and notices are English');
+
+  // 3) Live Room render/reflow/waveform-cache & de-click invariants
+  assert.ok(!/placeQuickHelp=\(e,inside=inDock\(e\)\)/.test(quickSrc), 'placeQuickHelp does not eagerly call inDock(e) on every global pointermove');
+  assert.ok(drumBodiesSrc.includes('__xenGridStaticCache') && drumBodiesSrc.includes('t.drawImage(sc.cv,0,0,vr,logicalH)'), '__xenDrawMainGridLayer caches static grid lines/labels onto offscreen canvas');
+  assert.ok(monitorSrc.includes('blitStereoWave(ovWaveCacheRef') && monitorSrc.includes('blitStereoWave(detWaveCacheRef'), '__XenMasterTakeTimeline caches stereo waveform offscreen for O(1) playhead updates');
+  assert.ok(!/cancelAndHoldAtTime/.test(granHoldSrc), '05_sample_granular_hold.js avoids Chromium cancelAndHoldAtTime+linearRamp click');
+  assert.ok(!/cancelAndHoldAtTime/.test(entCtrlSrc), '10_entrophon_and_voice_control.js avoids Chromium cancelAndHoldAtTime+linearRamp click');
+  assert.ok(!/cancelAndHoldAtTime/.test(liveVoiceSrc.slice(0, 12000)), '__XenP36SamplePreviewOwner avoids Chromium cancelAndHoldAtTime+linearRamp click');
+
+  // 4) Real DSP test: Psy Lab voice stealing decays the stolen voice output smoothly with zero discontinuity
+  const stub = {
+    React: { createElement: () => null, useState: () => [0, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useMemo: f => f(), useCallback: f => f, Fragment: Symbol('F') },
+    u: { jsx: () => null, jsxs: () => null, Fragment: Symbol('F') },
+    P: { useState: () => [0, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useMemo: f => f(), useCallback: f => f, Fragment: Symbol('F') },
+    window: { addEventListener: () => {}, removeEventListener: () => {} },
+    document: { addEventListener: () => {}, removeEventListener: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    performance: { now: () => 0 },
+    Math, Float32Array, Float64Array, Uint8Array, Int32Array, Uint32Array, Array, Object, Map, Set, Number, String, Boolean, JSON, Error, Date, Promise, RegExp, console,
+    setTimeout, clearTimeout, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+  };
+  stub.globalThis = stub;
+  vm.createContext(stub);
+  const psyChunk = vm.runInContext(psySrc, stub);
+  const wlScope = {
+    sampleRate: 48000, currentFrame: 0,
+    AudioWorkletProcessor: class { constructor() { this.port = { onmessage: null, postMessage() {} }; } },
+    registerProcessor(name, cls) { wlScope.K = cls; },
+    Math, Float32Array, Float64Array, Uint8Array, Int32Array, Array, Object, Number,
+  };
+  vm.createContext(wlScope);
+  vm.runInContext(psyChunk.__test.moduleCode(), wlScope);
+  const p = new Array(psyChunk.__test.PARAMS.length);
+  psyChunk.__test.PARAMS.forEach((def, i) => { p[i] = def[5]; });
+  // Pure sine-like patch (zero FM, zero fold, zero delay, zero space, 6 ms attack, long sustain) so any click on steal stands out cleanly
+  p[2] = 0; p[3] = 0; p[4] = 0; p[5] = 0; p[6] = 0; p[8] = 0; p[11] = 0; p[12] = 18000; p[16] = 0.006; p[17] = 1.5; p[18] = 0; p[23] = 0; p[35] = 0; p[36] = 0.8; p[54] = 0;
+  const proc = new wlScope.K({ processorOptions: { params: p, res: [220] } });
+  const oL = new Float32Array(128), oR = new Float32Array(128);
+  // Fill all 6 voices and let them reach steady-state loud amplitude
+  for (let i = 0; i < 6; i++) proc.handle({ t: 'on', id: i + 1, hz: 140 + i * 37, vel: 1 });
+  let prevL = 0, prevR = 0;
+  for (let b = 0; b < 40; b++) {
+    proc.process([], [[oL, oR]]);
+    prevL = oL[127]; prevR = oR[127];
+  }
+  // Steal a loud active voice with a brand-new note and measure the boundary step at sample 0 of the next block!
+  proc.handle({ t: 'on', id: 99, hz: 311, vel: 1 });
+  proc.process([], [[oL, oR]]);
+  const stealStep = Math.max(Math.abs(oL[0] - prevL), Math.abs(oR[0] - prevR));
+  assert.ok(stealStep < 0.05, `Psy Lab voice steal must be click-free (measured boundary step ${stealStep.toFixed(4)})`);
+});
+
+

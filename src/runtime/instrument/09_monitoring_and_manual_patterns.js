@@ -618,6 +618,25 @@ function __XenMasterTakeTimeline({
       ctx.fillStyle="rgba(196,167,255,0.85)";ctx.fillText("R",4,Math.round(laneH)+11);
     }
   };
+  const ovWaveCacheRef=P.useRef({cv:null,ctx:null,key:"",buf:null,stPeaks:null,mono:null});
+  const detWaveCacheRef=P.useRef({cv:null,ctx:null,key:"",buf:null,stPeaks:null,mono:null});
+  const blitStereoWave=(cacheRef,ctx,w,h,dpr,vStart,vEnd,buf,stPeaks,monoPeaks,isOverview)=>{
+    const cache=cacheRef.current;
+    const key=`${w}|${h}|${dpr}|${vStart.toFixed(4)}|${vEnd.toFixed(4)}|${totalSec.toFixed(4)}|${isOverview?1:0}`;
+    if(!cache.cv||cache.key!==key||cache.buf!==buf||cache.stPeaks!==stPeaks||cache.mono!==monoPeaks){
+      if(!cache.cv){cache.cv=document.createElement("canvas");cache.ctx=cache.cv.getContext("2d");}
+      const pw=Math.max(1,Math.round(w*dpr)),ph=Math.max(1,Math.round(h*dpr));
+      if(cache.cv.width!==pw||cache.cv.height!==ph){cache.cv.width=pw;cache.cv.height=ph;}
+      const cctx=cache.ctx;
+      if(cctx){
+        cctx.save();cctx.setTransform(dpr,0,0,dpr,0,0);cctx.clearRect(0,0,w,h);
+        drawStereoWave(cctx,w,h,vStart,vEnd,buf,stPeaks,monoPeaks,isOverview);
+        cctx.restore();
+      }
+      cache.key=key;cache.buf=buf;cache.stPeaks=stPeaks;cache.mono=monoPeaks;
+    }
+    if(cache.cv)ctx.drawImage(cache.cv,0,0,w,h);
+  };
 
   // Draw Overview Canvas (compact Stereo L/R)
   P.useEffect(()=>{
@@ -637,7 +656,7 @@ function __XenMasterTakeTimeline({
       ctx.fillStyle=(part.color||"#38bdf8")+"18";
       ctx.fillRect(x0,0,Math.max(1,x1-x0),h);
     }
-    drawStereoWave(ctx,w,h,0,totalSec,buf,stereoPeaks,waveform,true);
+    blitStereoWave(ovWaveCacheRef,ctx,w,h,dpr,0,totalSec,buf,stereoPeaks,waveform,true);
     // Saved crops
     for(const sc of (savedCrops||[])){
       const x0=t2x(sc.startMs/1000),x1=t2x(sc.endMs/1000);
@@ -780,9 +799,9 @@ function __XenMasterTakeTimeline({
       }
     }
 
-    // True Stereo L/R Waveform
+    // True Stereo L/R Waveform (offscreen-cached per viewport/take so playhead ticks blit in O(1))
     const buf=typeof getRecordedBuffer==="function"?getRecordedBuffer():null;
-    drawStereoWave(ctx,w,h,vStart,vEnd,buf,stereoPeaks,waveform,false);
+    blitStereoWave(detWaveCacheRef,ctx,w,h,dpr,vStart,vEnd,buf,stereoPeaks,waveform,false);
 
     // Markers
     for(const m of (markers||[])){

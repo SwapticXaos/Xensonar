@@ -134,11 +134,11 @@ function sameAudioDoc(a,b){
 
 const MORPH_CURSOR_KEY='xensonar.wave.morph-cursor.v1';
 const MORPH_CURSOR_MODES=Object.freeze([
- ['complement','Komplementär','Transparent mit Komplementärfarbe (hell bleibt hell, dunkel bleibt dunkel)'],
- ['transparent','Durchsichtig','Komplett durchsichtig (nur Kontur)'],
- ['same','Gleiche Farben','Transparent in den Farben des aktuellen Farbprofils'],
- ['negative','Negativ','Echtes Negativ (hell und dunkel invertiert)'],
- ['off','Aus','Kein Stern im Cursor'],
+ ['complement','Complement','Transparent with complementary hue (light stays light, dark stays dark)'],
+ ['transparent','Transparent','Fully transparent (outline only)'],
+ ['same','Matching','Transparent in the colors of the active spectral profile'],
+ ['negative','Negative','True negative (light and dark inverted)'],
+ ['off','Off','No Chaos Star in cursor'],
 ]);
 const loadMorphCursor=()=>{try{const v=root.localStorage?.getItem(MORPH_CURSOR_KEY);return MORPH_CURSOR_MODES.some(m=>m[0]===v)?v:'complement'}catch{return 'complement'}};
 const hexRgb=h=>{const v=parseInt(String(h||'').replace('#',''),16);return Number.isFinite(v)?[(v>>16)&255,(v>>8)&255,v&255]:[103,232,249]};
@@ -196,11 +196,12 @@ class SpectralPaint{
   this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
-  this.onHover=e=>{if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()}}if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()};
-  this.onLeave=()=>{this.loupeStop();if(this.hover){this.hover=null;this.requestDraw()}};
+  this.onHover=e=>{if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()}}if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.syncMorphStarCursor();this.requestDraw()};
+  this.onLeave=()=>{this.loupeStop();if(this.hover){this.hover=null;this.syncMorphStarCursor();this.requestDraw()}};
   this.onWheel=e=>{this.wheel(e)};
-  this.onKeyUp=e=>{delete this.arrowHold[e.key]};
+  this.onKeyUp=e=>{delete this.arrowHold[e.key];if(e.key==='Shift'&&this.hover&&this.hover.shift){this.hover.shift=false;this.syncMorphStarCursor();this.requestDraw()}};
   this.onKeyDown=e=>{
+   if(e.key==='Shift'&&this.hover&&!this.hover.shift){this.hover.shift=true;this.syncMorphStarCursor();this.requestDraw()}
    /* H (loupe) also works while the focus is still on a button of the spectral tools — as long as the pointer is over the spectrum */
    if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&this.hover&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
    this.stampKeyScope(e)};
@@ -1558,7 +1559,7 @@ class SpectralPaint{
    if(freeBtn){
     const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
     freeBtn.dataset.xweMorphCursor=cm[0];
-    freeBtn.title=`${freeBtn.dataset.xweBaseTitle||'Free morph'} · Cursor: ${cm[1]} (Doppelklick wechselt Modus)`;
+    freeBtn.title=`${freeBtn.dataset.xweBaseTitle||'Free morph'} · Cursor: ${cm[1]} (double-click cycles mode)`;
    }
    this.engineSeg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintEngine===this.engine)));
    const activeN=this.activeStrokeCount();
@@ -1577,6 +1578,7 @@ class SpectralPaint{
   }
   const canvas=this.ed.options.detailCanvas;
   if(canvas){if(this.painting())canvas.dataset.xwePaintTool=this.tool;else delete canvas.dataset.xwePaintTool}
+  this.syncMorphStarCursor();
   const ub=this.ed.undoApplyButton;if(ub)ub.disabled=!this.ed.canUndoDocument();
   if(this.ed.redoButton)this.ed.redoButton.disabled=!(this.redoStack.length||this.ed.doc?.history?.future?.length);
   this.savePrefs();
@@ -1689,13 +1691,21 @@ class SpectralPaint{
  }
  /* ---------- session ---------- */
  /** a short visible message on the spectrum and in the parameter row (the editor status line is for screen readers) */
+ syncMorphStarCursor(){
+  const canvas=this.ed.options.detailCanvas;
+  if(!canvas)return;
+  const ax=this.hover?.shift?'vert':(this.morphAxis||'free');
+  const starActive=this.painting()&&this.tool==='morph'&&this.morphMode==='push'&&ax==='free'&&(this.morphCursor||'complement')!=='off';
+  if(starActive){if(canvas.dataset.xweMorphStarCursor!=='true')canvas.dataset.xweMorphStarCursor='true'}
+  else if(canvas.dataset.xweMorphStarCursor!==undefined)delete canvas.dataset.xweMorphStarCursor;
+ }
  setMorphCursor(mode,announce=false){
   const entry=MORPH_CURSOR_MODES.find(m=>m[0]===mode)||MORPH_CURSOR_MODES[0];
   this.morphCursor=entry[0];
   try{root.localStorage?.setItem(MORPH_CURSOR_KEY,entry[0])}catch{}
   for(const inst of live){if(inst!==this){inst.morphCursor=entry[0];inst.sync()}}
   this.sync();
-  if(announce)this.notice(`Stern-Cursor: ${entry[1]} — ${entry[2]}`,2600);
+  if(announce)this.notice(`Star cursor: ${entry[1]} — ${entry[2]}`,2600);
  }
  cycleMorphCursor(){
   const idx=MORPH_CURSOR_MODES.findIndex(m=>m[0]===this.morphCursor);
@@ -2728,9 +2738,9 @@ class SpectralPaint{
       if(bw>0&&bh>0&&baseCanvas&&baseCanvas.width>0&&baseCanvas.height>0){
        try{
         let lens=this._starLens;
-        if(!lens)lens=this._starLens=document.createElement('canvas');
+        if(!lens){lens=this._starLens=document.createElement('canvas');this._starLensCtx=lens.getContext('2d',{willReadFrequently:true})}
         if(lens.width<bw||lens.height<bh){lens.width=Math.max(lens.width,bw);lens.height=Math.max(lens.height,bh)}
-        const lctx=lens.getContext('2d',{willReadFrequently:true});
+        const lctx=this._starLensCtx||lens.getContext('2d',{willReadFrequently:true});
         lctx.clearRect(0,0,bw,bh);
         lctx.drawImage(baseCanvas,bx,by,bw,bh,0,0,bw,bh);
         if(this.liveNeeded()&&this.warp?.canvas){
@@ -2808,7 +2818,7 @@ class SpectralPaint{
   this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();
   if(this.overlay)this.overlay.style.display='none';
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
-  const c=this.ed.options.detailCanvas;if(c)delete c.dataset.xwePaintTool;
+  const c=this.ed.options.detailCanvas;if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor}
  }
  dispose(){this.unmount();this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }

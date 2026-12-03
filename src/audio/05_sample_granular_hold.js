@@ -141,8 +141,8 @@ function __xenAttachSampleHold(options) {
       if (!state.active.size && state.timer !== null) {clearTimeout(state.timer);state.timer=null;}
       const now=ctx.currentTime,end=now+(request.keyUp===true?0.006:(options.tailFadeSec??.020));
       const gain=master.gain;
-      if (typeof gain.cancelAndHoldAtTime==='function') gain.cancelAndHoldAtTime(now);
-      else {gain.cancelScheduledValues(now);gain.setValueAtTime(extended?peak:__xenSampleEnvelope(tone,now),now);}
+      const cur=Number.isFinite(gain.value)?gain.value:(extended?peak:__xenSampleEnvelope(tone,now));
+      gain.cancelScheduledValues(now);gain.setValueAtTime(cur,now);
       gain.linearRampToValueAtTime(0,end);
       try {source.stop(end+.001);} catch {}
       for (const grain of grains.keys()) try {grain.stop(end+.001);} catch {}

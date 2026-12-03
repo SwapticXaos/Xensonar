@@ -48,8 +48,8 @@ const __XenP36SamplePreviewOwner=(()=>{
     const now=Math.max(0,ctx.currentTime),end=now+.008;
     try{
       const control=previous.gain.gain;
-      if(typeof control.cancelAndHoldAtTime==='function')control.cancelAndHoldAtTime(now);
-      else{const level=control.value;control.cancelScheduledValues(now);control.setValueAtTime(level,now)}
+      const level=Math.max(1e-5,control.value);
+      control.cancelScheduledValues(now);control.setValueAtTime(level,now);
       control.linearRampToValueAtTime(.00001,end);
     }catch{}
     try{previous.source.stop(end+.002)}catch{}
