@@ -22,6 +22,8 @@ grid_ratio_01.test.cjs
 hard_vinyl_settlement.test.cjs
 hold_factory_patterns.cjs
 hold_resident_processor.cjs
+hold_stem_cache.cjs
+c11_kernel_krate.cjs
 hwkeyboard_core.cjs
 lazy_architecture.test.cjs
 lazy_export_bindings.test.cjs

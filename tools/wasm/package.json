@@ -1,0 +1,8 @@
+{
+  "name": "xensonar-wasm-tools",
+  "private": true,
+  "description": "Dev-only: wabt for reproducible patches of the embedded C11 kernel (tools/wasm/c11_krate_patch.py).",
+  "devDependencies": {
+    "wabt": "1.0.39"
+  }
+}

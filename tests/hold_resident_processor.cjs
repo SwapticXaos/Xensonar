@@ -32,7 +32,7 @@ function render(ctx,frames,mono=false){const {h,box}=ctx,out=Array.from({length:
  return {pcm,maxMs};}
 function compare(a,b){let max=0,energy=0;for(let c=0;c<a.length;c++)for(let i=0;i<a[c].length;i++){max=Math.max(max,Math.abs(a[c][i]-b[c][i]));energy+=a[c][i]*a[c][i];}assert(energy>0,'PCM must contain sound');assert(max<2e-6,'PCM difference '+max);return max;}
 async function prepare(ctx,p){const {h}=ctx;h.holdPlans=[p];p.mode='tap';p.prepared=false;const t=performance.now();await h.holdPrepareStems(p,1,h.bridge.epoch,p.nrec);let calls=0,maxMs=0;while(!p.prepared){const t=performance.now();h.advanceHoldStemPrep();maxMs=Math.max(maxMs,performance.now()-t);assert(++calls<10000);}
- assert(p.tap);return {elapsedMs:performance.now()-t,quanta:calls,maxPrepCallMs:maxMs,allocatedPCMBytes:p.prep?.ch?.reduce((s,b)=>s+b.byteLength,0)??p.tap.len*40,retainedPCMBytes:p.tap.ch.reduce((s,c)=>s+c.buf.byteLength,0)};}
+ assert(p.tap);return {elapsedMs:performance.now()-t,quanta:calls,maxPrepCallMs:maxMs,allocatedPCMBytes:p.prep?.ch?.reduce((s,b)=>s+(b?.byteLength??0),0)??p.tap.ch.reduce((s,c)=>s+c.buf.byteLength,0),retainedPCMBytes:p.tap.ch.reduce((s,c)=>s+c.buf.byteLength,0)};}
 (async()=>{
  const results=[];
  // THUNDER-ONE protocol with a real initialized kernel: PLAN carries the gesture's hold clock, COMMIT is the ownership
@@ -44,7 +44,7 @@ async function prepare(ctx,p){const {h}=ctx;h.holdPlans=[p];p.mode='tap';p.prepa
  await h.onMessage({type:'HOLD_COMMIT',id,epoch,count:1,mode:'tap'});
  assert(h.port.events.some(e=>e.type==='HOLD_ACTIVE'&&e.id===id),'the commit is the ownership');
  assert(!h.port.events.some(e=>/HOLD_READY|HOLD_GO/.test(e.type)),'no READY / GO round trip any more');
- for(let guard=0;!h.holdPlans.find(p=>p?.id===id)?.prep&&!h.holdPlans.find(p=>p?.id===id)?.tap;guard++){assert(guard<10000);await new Promise(setImmediate);}
+ for(let guard=0;!h.holdPlans.find(p=>p?.id===id)?.prep&&!h.holdPlans.find(p=>p?.id===id)?.tap;guard++){assert(guard<10000);h.tickHoldPlans(0);await new Promise(setImmediate);}
  const played=()=>(h.holdTapStarts||0)+(h.holdCompleteSteps||0);
  for(let frame=0;frame<19200;frame+=128){box.currentFrame=frame;h.advanceHoldStemPrep();h.tickHoldPlans(128);}
  assert.equal(played(),2,'mask has exactly two active due steps');assert(h.holdTapStarts>=1,'the PCM of the note is ready after a few quanta');
