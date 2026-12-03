@@ -88,7 +88,7 @@ Loose-Pulse werden billiger, wackeln aber genau wie vorher.
 - **Leerlauf 15 % Audio-Thread** mit vier C11-Hosts (1× Profil 0, 3× Profil 1), Drum-/Bass-Voice-Hosts, Nodal- und EQ-Worklets.
 - Die Gradient-Stimme bleibt der teuerste Legacy-Pfad (tanh-Shaper, 10 Filter). Eine echte Neufassung bräuchte den Kern-Quelltext;
   das Dekompilat (`wasm-decompile`) ist eine brauchbare Vorlage dafür.
-- `tests/hold_prefix_takeover.cjs` ist vorbestehend rot (`__xenHoldVolumeVector is not defined`), nicht in der Grünliste.
+- `tests/hold_prefix_takeover.cjs` und `tests/e2e/live_tempo_hold.cjs` sind vorbestehend rot (`__xenHoldVolumeVector is not defined` bzw. Glide-Abstand), nicht in der Grünliste.
 
 ## Prüfung
 - `node tests/c11_kernel_krate.cjs` (neu): alle 15 Legacy-Programme aus der App gegen den Original-Kern (Git-Historie), SNR-Gate
@@ -96,4 +96,7 @@ Loose-Pulse werden billiger, wackeln aber genau wie vorher.
 - `node tests/hold_stem_cache.cjs` (neu): Producer-Wiederverwendung und Cache bit-identisch zum frischen Kern, Abbruch,
   Konkurrenz (3 resident + 1 temporär), Protokoll (kein Producer bei kurzem Anschlag, Start ≈ 4096 Frames vor dem Schritt, Cache bei COMMIT).
 - `node tests/hold_resident_processor.cjs` (angepasst: verzögerter Start, Nullkanäle).
-- `bash tools/run_tests.sh` → 181/181 (vor dem Hinzufügen des Kernel-Tests), `python3 tools/build.py --check`.
+- `bash tools/run_tests.sh` → **182/182**, `python3 tools/build.py --check`.
+- Browser: `XEN_E2E_ONLY='thunder|hold_|live_click_during_hold|legacy' tools/run_e2e.sh --fast` → 9/9; zusätzlich
+  `thunder_one_clock`, `hold_arp_classic`, `hold_quiet_classic` grün. `live_tempo_hold` ist rot – **vorbestehend**, auf `7ffefc2`
+  mit demselben Bild (Abstand Onset↔Uhr während des Glides > 6 ms: vorher 48,9 ms, jetzt 41,7 ms).
