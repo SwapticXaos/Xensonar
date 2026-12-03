@@ -309,7 +309,16 @@ async function __xenRackRenderBarEdit(buffer,source,front,back,cancelled=()=>fal
   left.set(inputL.subarray(src,src+n),dst);right.set(inputR.subarray(src,src+n),dst);
   if(i+32768<length)await new Promise(resolve=>setTimeout(resolve,0));
  }
- if(front!==0||back!==0)__xenRackSeamFade(left,right,plan.padLeftFrames,length,rate);
+ /* LOOP-EDIT-SMOOTH-01: a pure trim (no added silent bar) wraps audio into audio, like the Wave Editor's Loop Mask: the SAME seam repair as there
+    (click test; if it would click, the loop start is blended from what really follows the new loop end in the take, else the end glides onto the start).
+    No fade to zero, so no gap at every wrap. With silent bars the audio borders silence on both sides: the short raised-cosine fade stays. */
+ if(front!==0||back!==0){
+  const seam=globalThis.__xenSeamChannels,a=start+from;
+  if(plan.padLeftFrames===0&&plan.padRightFrames===0&&length===plan.frames&&typeof seam==='function'){
+   try{const r=seam([inputL,inputR],null,a,a+length,rate);left.set(r.channels[0].subarray(0,length));right.set(r.channels[1].subarray(0,length))}
+   catch{__xenRackSeamFade(left,right,plan.padLeftFrames,length,rate)}
+  }else __xenRackSeamFade(left,right,plan.padLeftFrames,length,rate);
+ }
  if(cancelled())throw new DOMException('Superseded bar edit.','AbortError');
  if(onPcmReady)onPcmReady({plan,pcm:{left,right,rate}});
  if(pcmOnly)return {plan,pcm:{left,right,rate}};

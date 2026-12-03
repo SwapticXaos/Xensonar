@@ -493,7 +493,10 @@ function __xenLRF53Fade(param,ctx,at,seconds,level,descending){
  if(at<now+.002)return false;
  const start=descending?level:0,end=descending?0:level;
  try{
-  __f49HoldParam(param,now);
+  /* LOOP-EDIT-SMOOTH-01: a fade-IN belongs to a freshly built candidate. Holding its "current" value would hold the GainNode default 1
+     (the 0 scheduled a moment ago is not rendered yet): the candidate sounded at full level from its pre-roll until `at` and then
+     jumped to 0 = two clicks and a doubled loop at every live bar edit / material handoff. A fade-in holds silence until `at`. */
+  if(descending)__f49HoldParam(param,now);else{param.cancelScheduledValues(now);param.setValueAtTime(0,now)}
   // Keep the old level until the intended musical instant.
   // AF01: Firefox (Bug 1752775) retains an in-progress value curve even
    // after cancelScheduledValues/cancelAndHoldAtTime. Material handoffs are
