@@ -592,9 +592,8 @@ function R6e(e) {
             }), e.variant !== "forge3" && u.jsx("span", {
                 className: "text-[10px] text-neutral-500 w-28 text-right",
                 children: e.transportDurationLabel
-            }), e.variant !== "forge3" && u.jsxs("span", {
-                className: "text-xs font-mono text-gray-400 w-24 text-right",
-                children: [ e.formatActivePreviewTime(e.playheadPosition), " / ", e.formatActivePreviewTime(1) ]
+            }), e.variant !== "forge3" && u.jsx(__ForgeLegacyPlayheadTime, {
+                format: e.formatActivePreviewTime
             }), e.variant !== "forge3" && e.statusMessage && u.jsx("div", {
                 className: "max-w-64 truncate text-[10px] text-cyan-300",
                 title: e.statusMessage,
@@ -678,6 +677,7 @@ function R6e(e) {
         }) ]
     });
 }
+function __ForgeLegacyPlayheadTime({format}){const p=pe(Fe=>Fe.playheadPosition);return u.jsxs("span",{className:"text-xs font-mono text-gray-400 w-24 text-right",children:[format(p)," / ",format(1)]})}
 const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "classic", onChangeForge3AudioMode: r}, a) {
     const __forgeVisible = P.useContext(__ForgeWorkspaceVisibility);
     const __donorRoutingState = P.useSyncExternalStore(__ForgeDonorRoutingF317.subscribe, __ForgeDonorRoutingF317.getSnapshot, __ForgeDonorRoutingF317.getSnapshot);
@@ -685,7 +685,7 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
     const __f333HybridStatus=P.useSyncExternalStore(__F352Runtime.subscribe,__F352Runtime.getSnapshot,__F352Runtime.getSnapshot);
     const __f333CachedRevision=P.useSyncExternalStore(__f333CacheReadySubscribe,__f333CacheReadySnapshot,__f333CacheReadySnapshot);
     const __f333TransportTuning=P.useSyncExternalStore(__F3564Master.subscribe,__F3564Master.getSnapshot,__F3564Master.getSnapshot).tuning;
-    const o = cU(), i = pe(Fe => Fe.spectralData), s = pe(Fe => Fe.synthMode), l = pe(Fe => Fe.waveformMix), c = pe(Fe => Fe.isPlaying), d = pe(Fe => Fe.setIsPlaying), p = pe(Fe => Fe.playheadPosition), f = pe(Fe => Fe.setPlayheadPosition), b = pe(Fe => Fe.setShowPlayheadMarker);
+    const o = cU(), i = pe(Fe => Fe.spectralData), s = pe(Fe => Fe.synthMode), l = pe(Fe => Fe.waveformMix), c = pe(Fe => Fe.isPlaying), d = pe(Fe => Fe.setIsPlaying), f = pe(Fe => Fe.setPlayheadPosition), b = pe(Fe => Fe.setShowPlayheadMarker);
     P.useEffect(() => {
         if (!o.selected) return;
         const Fe = o.phase === "playing" && o.auditionKind === "carrier";
@@ -1016,7 +1016,6 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
         forge3TransportBadges: ft,
         handleSendCurrentPreviewToXensonar: Oe,
         handleDownloadCurrentPreview: Je,
-        playheadPosition: p,
         setPlayheadPosition: f,
         setShowPlayheadMarker: b,
         previewBpmInputValue: kt,

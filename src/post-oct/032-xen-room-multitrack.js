@@ -605,7 +605,7 @@ const CSS=`.xmt{color:#e7e5e4;font:13px/1.35 system-ui,sans-serif;max-width:1500
 .xmt .trk.mini .clip .sp{top:0}.xmt .trk.mini .clip .sp .spp,.xmt .trk.mini .clip .sp .sps{font-size:0}
 .xmt .clip[aria-selected=true]{outline:2px solid #fde68a;z-index:2}.xmt .clip.muted{opacity:.45}.xmt .clip.bad{--c:#ef4444!important}
 .xmt .clip .rep{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(253,230,138,.5);pointer-events:none}
-.xmt .ph{position:absolute;top:0;bottom:0;width:2px;background:#fbbf24;pointer-events:none;z-index:5;display:none}
+.xmt .ph{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fbbf24;pointer-events:none;z-index:5;display:none;will-change:transform}
 .xmt .mk{position:absolute;top:0;height:28px;width:0;padding:0;border:0;border-left:2px solid #f472b6;background:transparent;cursor:pointer;z-index:2;color:#f9a8d4;font-size:10px;text-align:left}.xmt .mk span{position:absolute;bottom:0;left:2px;white-space:nowrap;background:rgba(17,17,19,.8);padding:0 3px;border-radius:0 3px 3px 0;max-width:110px;overflow:hidden;text-overflow:ellipsis}.xmt .mk::before{content:'';position:absolute;top:0;left:0;border:5px solid transparent;border-top-color:#f472b6;border-left-color:#f472b6}
 .xmt .trk.frozen .lane{opacity:.42;filter:saturate(.3)}.xmt .trk.frozen .clip{pointer-events:none}
 .xmt .band{position:fixed;border:1px solid #fde68a;background:rgba(253,230,138,.12);pointer-events:none;z-index:50}
@@ -911,14 +911,15 @@ function XenMultitrackRoom(){
  const meterIdle=()=>{if(meterRef.current)meterRef.current.style.width='0';for(const el of trackMeters.current.values())el.style.width='0';meterFall.current.clear()};
  const meterShow=(el,key,v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);el.style.width=pos.toFixed(1)+'%';el.style.background=v>=1?'#ef4444':''};
  const resetPeak=()=>{peakHold.current=0;if(peakRef.current){peakRef.current.textContent='peak —';peakRef.current.classList.remove('clip')}};
- const startMeters=()=>{const loop=()=>{const b=engine.position();if(b===null){if(phRef.current)phRef.current.style.display='none';meterIdle();return}
+ const startMeters=()=>{let lastTrackCount=-1,cachedScrollH=0,phShown=false;const loop=()=>{const b=engine.position();if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();return}
   /* MT-END-01: without Loop the engine plans to infinity and played on silently after the last clip; the button stayed on Stop.
      Now it stops by itself once the song end plus 1.5 s of echo / reverb tail has passed and shows Play again (the cursor stays where
      playback started). Not while recording, and not when playback started behind the song end (metronome practice). */
   {const P0=projectRef.current,end=songEndRef.current,tail=1.5*(P0?.bpm||120)/60;if(P0&&!P0.loop.on&&!recRef.current&&end>0&&playFromRef.current<end&&b>=end+tail){stopPlayback();setStatus('End of the song · press Play to hear it again');return}}
-  if(phRef.current){const ph=phRef.current,sc=scrollRef.current;ph.style.display='block';ph.style.left=(240+b*projectRef.current.zoom)+'px';/* MT-PLAYHEAD: the line spans the whole scrollable height (it used to end at the visible height, so it stopped over the first screenful of tracks) */if(sc){const h=sc.scrollHeight+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}}
+  const sc=scrollRef.current,P0=projectRef.current,z=P0?.zoom||0;
+  if(phRef.current){const ph=phRef.current;if(!phShown){ph.style.display='block';phShown=true}const tc=P0?.tracks?.length??0;if(sc&&tc!==lastTrackCount){lastTrackCount=tc;cachedScrollH=sc.scrollHeight;const h=cachedScrollH+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}ph.style.transform=`translate3d(${240+b*z}px,0,0)`}
   /* MT-FOLLOW-01: page-wise follow – when the playhead leaves the visible timeline (right edge, or left after a loop jump / seek) the view jumps so it stands near the left edge again; not while the navigator is dragged */
-  {const sc=scrollRef.current,z=projectRef.current?.zoom;if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,sc.clientWidth-240);if(x>sc.scrollLeft+uw-6||x<sc.scrollLeft){sc.scrollLeft=Math.max(0,x-uw*.05);updateRail()}}}
+  {if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,sc.clientWidth-240);if(x>sc.scrollLeft+uw-6||x<sc.scrollLeft){sc.scrollLeft=Math.max(0,x-uw*.05);updateRail()}}}
   const lv=engine.level();if(meterRef.current)meterShow(meterRef.current,'#master',lv);
   if(lv>peakHold.current+1e-9){peakHold.current=lv;const el=peakRef.current;if(el){el.textContent='peak '+(20*Math.log10(lv)).toFixed(1)+' dB';el.classList.toggle('clip',lv>=1)}}
   for(const [id,el] of trackMeters.current)meterShow(el,id,engine.trackLevel(id));
