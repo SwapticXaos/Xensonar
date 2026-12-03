@@ -78,9 +78,10 @@ test('stalled hold processor skips stale catch-up and new phase traffic does not
   };
   // Provenance: SHA-256 of the decoded `process(inputs,outputs)` body. Re-pinned 2026-11-27 (the old pin was
   // already stale at d73a825); deliberate process changes since: DJ-SEEK-01 (jump de-click length `fadeLen`),
-  // DJ-CUE-01 (loop roll: `!this.roll` in the fast-path test, playhead step via `advance()`).
+  // DJ-CUE-01 (loop roll: `!this.roll` in the fast-path test, playhead step via `advance()`),
+  // LOOP-TRIM-LIVE-01 (live crop applied at its frame, seam blend at the wrap of a trimmed loop; the fast path only gains three guards).
   // Pinning the body keeps this test portable; the baseline checkout is not needed.
   assert.equal(crypto.createHash('sha256').update(processBody(current)).digest('hex'),
-    'f357b7b623df94e0483b16f86063d3b59e613a6b4dcb10038707018f26a8950e',
+    'd4e82e5ccadc7ec4b5af44b2b602931eb57ced74faed35641a43e62db4284251',
     'expressive control-message edits must not add work to the AudioWorklet process callback');
 });

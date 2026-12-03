@@ -571,22 +571,67 @@ function __xenBoundAudioBufferCache(cache,key,buffer,maxCount=16,maxBytes=128*10
  }
  return buffer;
 }
+/* LOOP-TRIM-LIVE-01: the take's own loop region (the same clamping as zfe) and a whole-bar trim of it. One source bar = the region / its bars,
+   so the playback rate of a trimmed loop is exactly the rate of the whole take (a running player can keep it). */
+function __xenMaterialNaturalRegion(entry,duration){
+ const dur=Math.max(.01,Number.isFinite(duration)?duration:.01),start=Math.max(0,Math.min(dur-.01,entry?.loopStartSec??0)),end=Math.max(start+.01,Math.min(dur,entry?.loopEndSec??dur));
+ return {start,end};
+}
+function __xenMaterialTrimEntry(entry,trim,natural){
+ const bars=Math.max(1,Math.round(Number(entry.bars)||1)),bar=(natural.end-natural.start)/bars;
+ return {...entry,bars:trim.bars,loopStartSec:natural.start-trim.front*bar,loopEndSec:natural.end+trim.back*bar};
+}
+/* LOOP-TRIM-LIVE-01: a pure trim of the material that is playing, on the same running phase player: its loop bounds move at the next bar (the
+   bar the old handoff would have used, same phase mapping), the playhead goes on. No new graph, no PCM transfer, no crossfade between two players.
+   Anything else changed (tempo, time mode, ATT applied, pitch variant, edited PCM, a pending handoff) → false: the regular handoff runs. */
+function __xenMaterialLiveCrop({ctx:t,refs:published,entry:n,buffer:c,natural,edit,bpm:r,timeMode:a,syncToBeat:i,volume:o}){
+ const gain=published.gainRef.current,rec=gain?.__xenMaterialCrop,timeline=gain?.__xenMaterialTimeline??published.__xenMaterialTimeline;
+ if(!rec||!natural||published.__xenLRF5Pending||rec.player.ended||published.sourceRef.current!==rec.player.node||rec.ctx!==t||t.state!=='running'||
+    rec.entryId!==n.id||rec.buffer!==c||rec.bpm!==r||rec.timeMode!==a||rec.syncToBeat!==i||timeline?.entryId!==n.id)return false;
+ const voice=__XenMaterialVoiceMix.get(n.id);if(rec.attApplied!==voice.attApplied)return false;
+ const d=zfe({audioCtx:t,entry:n,bufferDurationSec:c.duration,bpm:r,timeMode:a,volume:o,syncToBeat:i});
+ if(d.supported===false||Math.abs(d.playbackRate-rec.playbackRate)>1e-9)return false;
+ if(Math.abs(d.loopStartSec-rec.loopStartSec)<1e-9&&Math.abs(d.loopEndSec-rec.loopEndSec)<1e-9)return true;
+ const barSec=d.barDurationSec,scale=tV(a);
+ const old={beatsPerBar:barSec*r/60,bpm:r,origin:d.sharedTime.anchorSec,bars:Number(timeline.bars)||Math.max(.25,timeline.duration/barSec),
+  front:timeline.front??0,back:timeline.back??0,startAt:timeline.startAtSec??timeline.originSec,offset:timeline.offsetSec??0};
+ const target={bars:d.interpretedBars,front:(edit?.front??0)*scale,back:(edit?.back??0)*scale};
+ const h=__xenRackPhaseHandoff(old,target,t.currentTime+.080);
+ if(!Number.isFinite(h.at)||!(h.at>t.currentTime+.060))return false;
+ const offset=__xenMaterialLoopPhaseSec(d,voice.att,r,h.offset*d.playbackRate);
+ if(!rec.player.crop({loopStartSec:d.loopStartSec,loopEndSec:d.loopEndSec,naturalStartSec:natural.start,naturalEndSec:natural.end},h.at,offset))return false;
+ rec.loopStartSec=d.loopStartSec;rec.loopEndSec=d.loopEndSec;
+ const originSec=h.at-h.offset,next={entryId:n.id,ctx:t,bpm:r,playbackRate:d.playbackRate,duration:d.desiredLoopDurationSec,originSec,bars:d.interpretedBars,
+  front:target.front,back:target.back,startAtSec:h.at,offsetSec:h.offset};
+ gain.__xenMaterialTimeline=next;published.__xenMaterialTimeline=next;
+ __XenMaterialLivePhase.register(n.id,gain,{ctx:t,originSec,startAtSec:h.at,duration:d.desiredLoopDurationSec,bars:d.interpretedBars,bpm:r});
+ qfe({entry:n,loopStart:d.loopStartSec,loopEnd:d.loopEndSec,playbackRate:d.playbackRate,startAt:h.at,syncToBeat:d.syncToBeat});
+ try{globalThis.__XenRenderMonitor?.mark('material-live-crop',{id:n.id,at:h.at},t)}catch{}
+ (globalThis.__XEN_LOOP_TRIM_LIVE__??=[]).push({id:n.id,at:h.at,loopStartSec:d.loopStartSec,loopEndSec:d.loopEndSec});
+ return true;
+}
 function Kfe(e){const{entries:t,currentId:n,currentActive:r,pendingRegisteredId:a}=e;if(e.preserveCurrentId&&!a)return{patch:null,clearPendingRegisteredId:!1};if(!t.length)return n?{patch:{materialLoopId:"",materialLoopActive:!1},clearPendingRegisteredId:!0}:{patch:null,clearPendingRegisteredId:!0};if(n&&t.some(i=>i.id===n))return{patch:null,clearPendingRegisteredId:!1};const o=a?t.find(i=>i.id===a)?.id??"":"";return{patch:{materialLoopId:o||t[0].id,materialLoopActive:r||!!o},clearPendingRegisteredId:!!o}}async function $fe(e){const{ctx:t,entry:original,quantizeBpm:r,timeMode:a,volume:o,syncToBeat:i,refs:published}=e,
  l=published.tokenRef.current;let s=published;
  // Defer this voice until the Session-specific edited PCM is ready.
  const restoring=__XenRackLiveBarEdits.pendingFor(original.id);
  if(restoring){await restoring;if(published.tokenRef.current!==l||t.state==='closed')return false}
- let edit=__XenRackLiveBarEdits.get(original.id),
- n=edit?{...original,bars:edit.bars,loopStartSec:0,loopEndSec:edit.duration}:original;
+ let edit=__XenRackLiveBarEdits.get(original.id);
+ /* LOOP-TRIM-LIVE-01: a pure trim (no added silent bar) plays the ORIGINAL take with narrower loop bounds, like the Wave Editor's Loop Mask:
+    no edited PCM, and a running phase player just moves its bounds at the next bar (__xenMaterialLiveCrop). Silent bars still need the edited PCM. */
+ const trim=edit&&edit.front<=0&&edit.back<=0?edit:null,pcmEdit=trim?null:edit;
+ let n=pcmEdit?{...original,bars:pcmEdit.bars,loopStartSec:0,loopEndSec:pcmEdit.duration}:original;
  // Prepared PCM is copied to the live AudioContext on the control thread.
  // The durable/original decoded-buffer cache is never replaced by an edit.
- let c=edit?__XenRackLiveBarEdits.bufferFor(t,edit):s.cacheRef.current.get(n.id);
- if(c&&!edit){s.cacheRef.current.delete(n.id);s.cacheRef.current.set(n.id,c);}
+ let c=pcmEdit?__XenRackLiveBarEdits.bufferFor(t,pcmEdit):s.cacheRef.current.get(n.id);
+ if(c&&!pcmEdit){s.cacheRef.current.delete(n.id);s.cacheRef.current.set(n.id,c);}
  if(!c)try{const blob=__materialAudioBlob(n,"material-decode");if(s.tokenRef.current!==l||t.state==="closed")return false;c=globalThis.__XenAudioDecode?.decode?await globalThis.__XenAudioDecode.decode(blob,{ctx:t,name:n.name||"",type:blob.type||""}):await t.decodeAudioData(await blob.arrayBuffer());if(s.tokenRef.current!==l||t.state==="closed")return false;__xenBoundAudioBufferCache(s.cacheRef.current,n.id,c),Hfe(n,c)}catch(g){if(s.tokenRef.current!==l||t.state==="closed")return false;throw Ufe(n,g instanceof Error?g.message:"decode-or-cache-failed"),g}if(s.tokenRef.current!==l)return!1;
 // PITCH-HQ-01: a resting pitch plays its pre-rendered loop variant; the lane
 // shifter then only covers the difference (zero at rest = exact bypass).
+const natural=pcmEdit?null:__xenMaterialNaturalRegion(original,c.duration);
+if(trim)n=__xenMaterialTrimEntry(original,trim,natural);
 const pitchVariant=__XenMaterialPitchVariants.resolve(t,c,n,n.id,__XenMaterialVoiceMix.get(n.id).pitch);
 const pitchBase=pitchVariant?pitchVariant.cents:0;
+if(!pitchVariant&&e.liveBarEdit&&!pcmEdit&&__xenMaterialLiveCrop({ctx:t,refs:published,entry:n,buffer:c,natural,edit,bpm:r,timeMode:a,syncToBeat:i,volume:s.__f35639MaterialVolume??o}))return true;
 if(pitchVariant){c=pitchVariant.buffer;n=pitchVariant.entry}
 // Load processor only at source activation. The native zero-pitch bypass is exact.
 const pitchReady=await __XenTimeStablePitch.ensure(t);
@@ -673,7 +718,9 @@ s.sourceRef.current=p,s.gainRef.current=f,qfe({entry:n,loopStart:d.loopStartSec,
 if(phasePlayer){
  p.__xenLRF5PhaseDispose=()=>phasePlayer.dispose();
  phasePlayer.onFault=()=>{if(s.tokenRef.current!==l||s.sourceRef.current!==p)return;s.tokenRef.current++;qA(s);$fe({...e,forceNativePhase:true}).catch(error=>console.error('[xensonar][material-phase] fallback',error));};
- phasePlayer.start({...d,bpm:r,startAtSec:preflightAt},preflightOffset,initialAttack,currentVoice.nudgeMode,n.id,currentVoice.nudgeFeel);
+ phasePlayer.start({...d,bpm:r,startAtSec:preflightAt,naturalStartSec:natural&&!pitchVariant?natural.start:undefined,naturalEndSec:natural&&!pitchVariant?natural.end:undefined},preflightOffset,initialAttack,currentVoice.nudgeMode,n.id,currentVoice.nudgeFeel);
+ // LOOP-TRIM-LIVE-01: what a later pure trim may change on this running player without a new one.
+ if(!pitchVariant&&!pcmEdit)f.__xenMaterialCrop={player:phasePlayer,ctx:t,entryId:n.id,buffer:c,bpm:r,timeMode:a,syncToBeat:i,attApplied:currentVoice.attApplied,playbackRate:d.playbackRate,loopStartSec:d.loopStartSec,loopEndSec:d.loopEndSec};
  p.__xenMaterialTransportOff=__XenMaterialVoiceMix.registerTransport(n.id,phasePlayer);
 }else p.start(preflightAt,preflightOffset);
 // Passive L9-DIAG1 playback witness: report effective playback plan for the

@@ -1,9 +1,10 @@
 'use strict';
-// LOOP-EDIT-SMOOTH-01 (real app, audio output measured): a Loop-Rec take plays live on the Material Track while its bars are edited in the
-// Loop Editor (Quick Rack tile → handles / arrow keys). Every edit hands the playing loop over at the next bar with a crossfade.
-// Measured on the rendered output (AudioWorklet tap, tests/helpers/output_tap_init.js): no sample jump near any handoff, also when edits
-// follow each other faster than a bar (pending handoffs cancelled). Before the fix the new player sounded at full level from its 250 ms
-// pre-roll (GainNode default 1 held instead of 0) and dropped to 0 at the crossfade: two clicks and a doubled loop per edit.
+// LOOP-EDIT-SMOOTH-01 / LOOP-TRIM-LIVE-01 (real app, audio output measured): a Loop-Rec take plays live on the Material Track while its bars are
+// edited in the Loop Editor (Quick Rack tile → handles / arrow keys).
+//  - a pure trim (also undoing it) moves the loop bounds of the RUNNING phase player at the next bar: no new player, no handoff;
+//  - an added silent bar needs edited PCM: handed over at the next bar with a crossfade.
+// Measured on the rendered output (AudioWorklet tap, tests/helpers/output_tap_init.js): no sample jump near any crop or handoff, also when edits
+// follow each other faster than a bar.
 // Usage: node tests/e2e/loop_edit_live_smooth.cjs dist/XenSonar_PROBE.html
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
@@ -25,13 +26,23 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await E(`(()=>{globalThis.__handoffs=[];const o=__xenLRF53Fade;__xenLRF53Fade=function(param,ctx,at,seconds,level,desc){if(!desc)globalThis.__handoffs.push(at);return o.apply(this,arguments)};return 1})()`);
  await p.evaluate(()=>__tapFlush());await p.evaluate(()=>__tapReset());
  const key=async(edge,k)=>{await dlg.locator('.xen-loop-bar-handle[data-edge="'+edge+'"]').focus();await p.keyboard.press(k)};
+ const crops=()=>E('JSON.stringify((globalThis.__XEN_LOOP_TRIM_LIVE__||[]).map(c=>c.at))').then(JSON.parse);
+ /* trims only: slow, then faster than a bar */
  for(const [e,k] of [['front','ArrowRight'],['back','ArrowLeft'],['front','ArrowLeft'],['back','ArrowRight']]){await key(e,k);await p.waitForTimeout(barSec*1000*1.6)}
- for(const [e,k] of [['front','ArrowRight'],['front','ArrowLeft'],['back','ArrowLeft'],['back','ArrowRight'],['back','ArrowLeft']]){await key(e,k);await p.waitForTimeout(150)}/* faster than a bar */
- await p.waitForTimeout(barSec*2500);await p.evaluate(()=>__tapFlush());
+ for(const [e,k] of [['front','ArrowRight'],['front','ArrowLeft'],['back','ArrowLeft'],['back','ArrowRight'],['back','ArrowLeft']]){await key(e,k);await p.waitForTimeout(150)}
+ await p.waitForTimeout(barSec*2500);
+ const cropTimes=await crops(),trimHandoffs=JSON.parse(await E('JSON.stringify(globalThis.__handoffs)'));
+ assert(cropTimes.length>=6,'pure trims move the loop bounds of the running player: '+cropTimes.length);
+ assert.deepEqual(trimHandoffs,[],'a pure trim needs no new player / no handoff');
+ /* an added silent bar: edited PCM, regular handoff */
+ await key('back','ArrowRight');await p.waitForTimeout(150);await key('back','ArrowRight');await p.waitForTimeout(barSec*2500);
+ await p.evaluate(()=>__tapFlush());
  const result=await p.evaluate(()=>__tapAnalyse());const handoffs=JSON.parse(await E('JSON.stringify(globalThis.__handoffs)'));
  assert(result&&result.rms>.02,'the loop sounds during the edits: '+JSON.stringify(result&&{rms:result.rms,s:result.seconds}));
- assert(handoffs.length>=4,'live handoffs happened: '+handoffs.length);
+ assert(handoffs.length>=1,'the silent bar is handed over: '+handoffs.length);
+ const nearCrop=result.events.filter(e=>cropTimes.some(t=>e.ctx>t-.05&&e.ctx<t+.08));
+ assert.deepEqual(nearCrop,[],'no sample jump at a live crop (crops at '+cropTimes.map(t=>t.toFixed(2)).join(', ')+')');
  const near=result.events.filter(e=>handoffs.some(t=>e.ctx>t-.3&&e.ctx<t+.08));
  assert.deepEqual(near,[],'no sample jump within 300 ms before / 80 ms after a handoff (handoffs at '+handoffs.map(t=>t.toFixed(2)).join(', ')+')');
- assert.deepEqual(errors,[]);console.log('PASS LOOP-EDIT-SMOOTH-01 · '+handoffs.length+' live handoffs ('+new Set(handoffs.map(t=>t.toFixed(3))).size+' bar boundaries), '+result.seconds+' s measured, 0 jumps at the handoffs ('+result.events.length+' elsewhere: note onsets of the take)');await b.close();
+ assert.deepEqual(errors,[]);console.log('PASS LOOP-TRIM-LIVE-01 · '+cropTimes.length+' live crops on the running player ('+new Set(cropTimes.map(t=>t.toFixed(3))).size+' bar boundaries, 0 handoffs), '+handoffs.length+' handoff(s) for the silent bar, '+result.seconds+' s measured, 0 jumps at the handoffs ('+result.events.length+' elsewhere: note onsets of the take)');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});

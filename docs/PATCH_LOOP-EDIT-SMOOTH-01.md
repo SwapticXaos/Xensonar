@@ -18,7 +18,7 @@ Ursache: `__xenLRF53Fade` hielt vor dem Einblenden den *aktuellen* Wert des Gain
 
 ## Vergleich mit der Loop Mask (Nutzerfrage „konsolidieren?“)
 - **Loop Mask (Wave Editor):** ein laufender Quellknoten; beim Ziehen werden nur `loopStart/loopEnd` verschoben (`Id.updateLoopRangeLive`), Naht per `__xenSeamRegion`. Kein neuer Player → nichts zu überblenden.
-- **Quick Rack Loop Editor:** ganze Takte, auch *hinzugefügte* Stilletakte, Phasen-Worklet-Player mit Pitch/ATT, Wechsel auf den nächsten Raumtakt → baut eine neue PCM und übergibt mit Überblendung. Die Naht-Logik ist jetzt dieselbe; der Übergabeweg bleibt getrennt, weil Stilletakte und die Phase-Engine eine neue PCM brauchen. Ein Umbau auf „nur Loop-Grenzen verschieben“ ginge für reine Trims, müsste aber in den Phasen-Worklet-Player (nicht nur in den nativen Quellknoten): eigener, größerer Schritt, nicht gemacht.
+- **Quick Rack Loop Editor:** ganze Takte, auch *hinzugefügte* Stilletakte, Phasen-Worklet-Player mit Pitch/ATT, Wechsel auf den nächsten Raumtakt → baut eine neue PCM und übergibt mit Überblendung. Die Naht-Logik ist jetzt dieselbe; der Übergabeweg bleibt getrennt, weil Stilletakte und die Phase-Engine eine neue PCM brauchen. Umbau auf „nur Loop-Grenzen verschieben“ für reine Trims: erledigt in LOOP-TRIM-LIVE-01 (`docs/PATCH_LOOP-TRIM-LIVE-01.md`).
 
 ## Tests
 - `tests/e2e/loop_edit_live_smooth.cjs` (neu, misst den Ausgang; Hilfe `tests/helpers/output_tap_init.js`).
