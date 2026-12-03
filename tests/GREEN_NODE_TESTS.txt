@@ -181,3 +181,4 @@ package_station_donor_bloat_fix.test.cjs
 harmony_grid_and_lifecycle.test.cjs
 ux_playhead_donor_grid_automation.test.cjs
 wave_repair.test.cjs
+wave_history_one_side.test.cjs

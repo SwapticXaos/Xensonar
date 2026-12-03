@@ -170,7 +170,14 @@ if (typeof args.storage.putMany === 'function') await args.storage.putMany([], o
 else for (const id of orphans) await args.storage.delete(id);
 } catch (_) { /* best-effort orphan GC must never break an already committed save */ }
 };
-const saveNow = () => {
+/* STAB-01: an AUTOMATIC save (debounced after store changes, every few seconds while working) rotates the last-good backup at most
+   every 30 s. Rotating means reading the whole previous workspace back on the main thread (~45 ms block for a 2048x512 body) and
+   writing it again; between rotations an autosave writes only the new workspace. An explicit save (flush on hide / pagehide, callers)
+   rotates every time as before. The assets of the backup stay protected from pruning (remembered ids). */
+const BACKUP_ROTATE_MS = 30000;
+let lastBackupAt = 0, backupAssetIds = [];
+const saveNow = (options) => {
+const auto = options?.auto === true;
 clearTimers();
 if (disposed || restorePromise || restoring || !restoreComplete || protectingSavedState)
 return false;
@@ -213,7 +220,7 @@ bindingOverlayVisible: !!v2.bindingOverlayVisible,
 } : null,
 };
 const putRow = (row) => (args.storage.putLarge ?? args.storage.put)(row);
-const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const previous=await args.storage.get(WORKSPACE_ID);if(previous?.value?.version==='spectral-forge-experiment-v1')await putRow({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});if(disposed||restoring||protectingSavedState)return false;await putRow({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,previous?.value?.mainSource?.assetId,previous?.value?.donorSource?.assetId].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
+const write=async()=>{if(disposed||restoring||protectingSavedState)return false;const [mainRef,donorRef]=await Promise.all([persistAsset(mainSource),persistAsset(donorSource)]);workspace.mainSource=mainRef;workspace.donorSource=donorRef;const rotate=!auto||Date.now()-lastBackupAt>=BACKUP_ROTATE_MS;const previous=rotate?await args.storage.get(WORKSPACE_ID):null;if(previous?.value?.version==='spectral-forge-experiment-v1'){await putRow({id:BACKUP_ID,value:previous.value,updatedAt:previous.updatedAt});backupAssetIds=[previous.value.mainSource?.assetId,previous.value.donorSource?.assetId].filter(Boolean)}if(rotate)lastBackupAt=Date.now();if(disposed||restoring||protectingSavedState)return false;await putRow({id:WORKSPACE_ID,value:workspace,updatedAt:workspace.savedAt});const keep=[mainRef?.assetId,donorRef?.assetId,...backupAssetIds].filter(Boolean);await pruneOrphanAssets(keep);lastSavedAt=workspace.savedAt;lastError=null;return true;};
 writeChain=writeChain.catch(()=>{}).then(write);
 return writeChain.catch(error=>{lastError=error instanceof Error?error.message:String(error);return false;});
 }
@@ -244,7 +251,7 @@ clearTimers();
 idleTimer = setTimeout(runScheduledSave, 1200);
 return;
 }
-void saveNow();
+void saveNow({auto:true});
 };
 const scheduleSave = () => {
 if (restorePromise || restoring || disposed || !restoreComplete || protectingSavedState)

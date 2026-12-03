@@ -613,7 +613,60 @@
     throw new Error('AudioContext unavailable.');
   }
 
+  /* STAB-01: memory budget for decoded audio. A decoded file is held several times while it is imported, played and edited
+     (measured: 15 min stereo = 318 MB decoded -> 1.6 GB extra during import, 3.4 GB tab while editing). A file beyond the budget is
+     refused with a clear message instead of taking the tab down. 40 MiB decoded per GB of device memory (navigator.deviceMemory,
+     reported up to 8; unknown -> 8): 320 MiB = about 14 min stereo / 28 min mono at 48 kHz. */
+  function decodeBudgetBytes(){
+    const gb = Number(globalThis.navigator?.deviceMemory);
+    return Math.max(128, (Number.isFinite(gb) && gb > 0 ? Math.min(8, gb) : 8) * 40) * 1024 * 1024;
+  }
+  function tooLong(seconds, channels, bytes){
+    const budget = decodeBudgetBytes(), mb = x => Math.round(x / 1048576);
+    const maxStereo = budget / (48000 * 2 * 4) / 60, maxMono = budget / (48000 * 4) / 60;
+    const e = new Error('Audio too long for this device\'s memory: ' + (seconds / 60).toFixed(1) + ' min ' + (channels > 1 ? 'stereo' : 'mono') +
+      ' needs ' + mb(bytes) + ' MB decoded; the safe limit here is ' + mb(budget) + ' MB (about ' + maxStereo.toFixed(0) + ' min stereo / ' +
+      maxMono.toFixed(0) + ' min mono). Please trim the file or convert it to mono first.');
+    e.code = 'XEN_AUDIO_TOO_LONG';
+    return e;
+  }
+  /* A lower bound of the decoded size BEFORE decoding (nothing allocated yet): WAV from its header, compressed audio from the file size
+     at 320 kbit/s (the highest common rate: never longer than the real file, so a file is never refused by mistake). */
+  function preflightBytes(bytesLength, head){
+    const ascii = (a, n) => String.fromCharCode(...head.subarray(a, a + n));
+    if (head.length >= 44 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE'){
+      const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
+      let at = 12, channels = 0, rate = 0, bits = 0;
+      while (at + 8 <= head.length){
+        const id = ascii(at, 4), size = v.getUint32(at + 4, true);
+        if (id === 'fmt ' && at + 24 <= head.length){ channels = v.getUint16(at + 10, true); rate = v.getUint32(at + 12, true); bits = v.getUint16(at + 22, true); }
+        if (id === 'data' && channels && rate && bits){
+          const frames = Math.min(size, bytesLength - at - 8) / (channels * bits / 8);
+          return {seconds: frames / rate, channels, bytes: frames / rate * 44100 * Math.min(2, channels) * 4};
+        }
+        at += 8 + size + (size & 1);
+      }
+      return null;
+    }
+    const seconds = bytesLength * 8 / 320000;
+    return {seconds, channels: 1, bytes: seconds * 44100 * 4};
+  }
+  function checkDecoded(buffer){
+    if (buffer && buffer.length * buffer.numberOfChannels * 4 > decodeBudgetBytes())
+      throw tooLong(buffer.length / buffer.sampleRate, buffer.numberOfChannels, buffer.length * buffer.numberOfChannels * 4);
+    return buffer;
+  }
   async function decodeAudio(input, options){
+    const head = await (async () => { try {
+      if (typeof Blob !== 'undefined' && input instanceof Blob) return {n: input.size, head: new Uint8Array(await input.slice(0, 65536).arrayBuffer())};
+      if (input instanceof ArrayBuffer) return {n: input.byteLength, head: new Uint8Array(input, 0, Math.min(65536, input.byteLength))};
+      if (ArrayBuffer.isView(input)) return {n: input.byteLength, head: new Uint8Array(input.buffer, input.byteOffset, Math.min(65536, input.byteLength))};
+    } catch {} return null; })();
+    const pre = head ? preflightBytes(head.n, head.head) : null;
+    if (pre && pre.bytes > decodeBudgetBytes()) throw tooLong(pre.seconds, pre.channels, pre.bytes);
+    return checkDecoded(await decodeAudioUnchecked(input, options));
+  }
+  async function decodeAudioUnchecked(input, options){
     const opts = options || {};
     const ctx = opts.ctx || null;
     const isBlob = typeof Blob !== 'undefined' && input instanceof Blob;

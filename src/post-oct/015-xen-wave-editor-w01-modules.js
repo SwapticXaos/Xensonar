@@ -71,7 +71,10 @@
     channels = validateChannels(channels);
     const sr = rate(source.sampleRate), meta = source.__waveEditorW01;
     const docBytes = channels.reduce((s, c) => s + c.byteLength, 0);
-    const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(MAX_AUTO_HISTORY_BYTES, docBytes * 4));
+    /* STAB-01: the automatic undo budget also follows the device's memory (navigator.deviceMemory, GB, reported up to 8):
+       64 MiB per GB, never above 512 MiB and never below the 64 MiB default. A 2 GB device no longer reserves 512 MiB for undo. */
+    const deviceGb = Number(root.navigator?.deviceMemory), autoCap = Number.isFinite(deviceGb) && deviceGb > 0 ? Math.max(DEFAULT_HISTORY_BYTES, Math.min(MAX_AUTO_HISTORY_BYTES, deviceGb * 64 * 1024 * 1024)) : MAX_AUTO_HISTORY_BYTES;
+    const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(autoCap, docBytes * 4));
     const doc = {
       id:uid(), revision:0, sampleRate:sr, channels, frames:channels[0].length,
       original:{channels:channels.slice(),sampleRate:sr},
@@ -127,7 +130,7 @@
     return out;
   }
   const payloadBytes = entry => entry.patches.reduce((s,p) => s+
-    (p.segments ? p.segments.reduce((n,part)=>n+part.before.byteLength+part.after.byteLength,0)
+    (p.segments ? p.segments.reduce((n,part)=>n+(part.before?.byteLength||0)+(part.after?.byteLength||0),0)
                 : (p.before?.byteLength||0)+(p.after?.byteLength||0)),0);
   function limitedHistory(history, entry) {
     let past = history.past.slice(), dropped = history.dropped;
@@ -138,11 +141,32 @@
     while (past.length > history.maxSteps || bytes > history.maxBytes) { bytes -= payloadBytes(past.shift()); dropped++; }
     return {...history,past,future:[],bytes,dropped,lastWarning:null};
   }
+  /* STAB-01: a history step keeps ONE side of its audio. An undo step (past) keeps `before`: its `after` is exactly the current document then.
+     A redo step (future) keeps `after`. The missing side is copied from the document right before the step is applied (fillSide).
+     Half the undo memory, half the copies per edit, and a whole-file edit of a long file fits the budget again (it needed 2x before).
+     Steps from older saves (both sides, no `stored`) keep working. */
+  function oneSide(entry, keep) {
+    if (entry.gain) return entry;
+    const drop = keep === 'before' ? 'after' : 'before';
+    return {...entry, stored:keep, patches:entry.patches.map(p => p.segments ? {...p,segments:p.segments.map(part => ({...part,[drop]:null}))} : {...p,[drop]:null})};
+  }
+  function fillSide(doc, entry, side) {
+    if (entry.gain || !entry.stored || entry.stored === side) return entry;
+    const take = (c, a, n) => doc.channels[c] ? doc.channels[c].slice(a, a + n) : null;
+    return {...entry, patches:entry.patches.map(p => {
+      if (!p.segments) return {...p,[side]:take(p.channel, entry.start, side === 'after' ? entry.insert : entry.remove)};
+      return {...p,segments:p.segments.map(part => {
+        const n = (part.before ?? part.after).length;
+        const at = entry.permutation ? (side === 'after' ? part.dstStart : part.srcStart) : part.start;
+        return {...part,[side]:take(p.channel, at, n)};
+      })};
+    })};
+  }
   function pushHistory(doc, next, entry) {
     const prevStateId = doc.audioStateId || nextAudioStateId(doc.id);
     const nextStateId = nextAudioStateId(doc.id);
     next.audioStateId = nextStateId;
-    next.history = limitedHistory(doc.history, { ...entry, beforeStateId: prevStateId, afterStateId: nextStateId });
+    next.history = limitedHistory(doc.history, oneSide({ ...entry, beforeStateId: prevStateId, afterStateId: nextStateId }, 'before'));
     return next;
   }
   function changedMetadata(doc, nextFrames, start, removed, inserted) {
@@ -810,15 +834,15 @@
   }
   function undo(doc) {
     if(!doc.history.past.length)return doc;
-    const entry=doc.history.past[doc.history.past.length-1], next=applyHistory(doc,entry,true);
+    const entry=fillSide(doc,doc.history.past[doc.history.past.length-1],'after'), next=applyHistory(doc,entry,true);
     next.audioStateId=entry.beforeStateId||nextAudioStateId(doc.id);
-    next.history={...doc.history,past:doc.history.past.slice(0,-1),future:[...doc.history.future,entry]};return next;
+    next.history={...doc.history,past:doc.history.past.slice(0,-1),future:[...doc.history.future,oneSide(entry,'after')]};return next;
   }
   function redo(doc) {
     if(!doc.history.future.length)return doc;
-    const entry=doc.history.future[doc.history.future.length-1], next=applyHistory(doc,entry,false);
+    const entry=fillSide(doc,doc.history.future[doc.history.future.length-1],'before'), next=applyHistory(doc,entry,false);
     next.audioStateId=entry.afterStateId||nextAudioStateId(doc.id);
-    next.history={...doc.history,past:[...doc.history.past,entry],future:doc.history.future.slice(0,-1)};return next;
+    next.history={...doc.history,past:[...doc.history.past,oneSide(entry,'before')],future:doc.history.future.slice(0,-1)};return next;
   }
   function commitRender(doc, result, options = {}) {
     if(!result||result.documentId!==doc.id||result.revision!==doc.revision)fail('This render belongs to an older audio revision.','WAVE_STALE_RENDER');
@@ -1019,16 +1043,21 @@
   function metadata(doc) {
     return {version:VERSION,id:doc.id,revision:doc.revision,audioStateId:doc.audioStateId,original:doc.original,selection:doc.selection,viewport:doc.viewport,markers:doc.markers,history:doc.history};
   }
+  let sharedZeroSide=null;
+  function zeroSide(frames){if(!sharedZeroSide||sharedZeroSide.length!==frames)sharedZeroSide=new Float32Array(frames);return sharedZeroSide}
   function materialize(doc, priorSource = {}) {
     const wrapper=priorSource.sourceAsset ? priorSource : null;
     const priorAsset=wrapper?.sourceAsset || priorSource;
-    const left=doc.channels[0],right=doc.channels[1], mono=right?new Float32Array(doc.frames):left, side=new Float32Array(doc.frames);
+    /* STAB-01: a mono document's side channel is silence: one shared, read-only zero array per length instead of a new full-length
+       allocation (and its persistence copy) at every edit. */
+    const left=doc.channels[0],right=doc.channels[1], mono=right?new Float32Array(doc.frames):left, side=right?new Float32Array(doc.frames):zeroSide(doc.frames);
     if(right)for(let i=0;i<doc.frames;i++){mono[i]=.5*(left[i]+right[i]);side[i]=.5*(left[i]-right[i]);}
     const bins=1024,waveformPreview=new Float32Array(bins),stereoWidthPreview=new Float32Array(bins);
     // Overview envelope uses max L/R as well as mono to keep antiphase audio visible.
     for(let b=0;b<bins;b++) {
       const a=Math.floor(b*doc.frames/bins),z=Math.floor((b+1)*doc.frames/bins);let peak=0,midEnergy=0,sideEnergy=0;
-      for(let i=a;i<z;i++){peak=Math.max(peak,Math.abs(left[i]),right?Math.abs(right[i]):0);midEnergy+=mono[i]*mono[i];sideEnergy+=side[i]*side[i];}
+      if(right)for(let i=a;i<z;i++){peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));midEnergy+=mono[i]*mono[i];sideEnergy+=side[i]*side[i];}
+      else for(let i=a;i<z;i++){const v=left[i]<0?-left[i]:left[i];if(v>peak)peak=v}
       waveformPreview[b]=peak;stereoWidthPreview[b]=sideEnergy>0?Math.sqrt(sideEnergy/(midEnergy+sideEnergy+1e-24)):0;
     }
     const base=String(doc.label||priorSource.fileName||'Audio').replace(/\.[a-z0-9]{1,8}$/i,'').replace(/\s*\[W01 .*\]$/,'');
@@ -1071,7 +1100,7 @@
       if(!e||!Array.isArray(e.patches)||!e.before||!e.after)fail('Invalid history entry.');
       const sparse=e.sparse===true,permutation=e.permutation===true,gainEntry=e.gain===true;
       const clone={...e,before:{...e.before},after:{...e.after},...(permutation?{slices:Array.isArray(e.slices)?e.slices.map(s=>({srcStart:s.srcStart,dstStart:s.dstStart,length:s.length})):[]}:{}),patches:gainEntry?[]:e.patches.map(p=>(sparse||permutation)
-        ? {...p,segments:(p.segments||[]).map(part=>({...part,before:pcm(part.before),after:pcm(part.after)}))}
+        ? {...p,segments:(p.segments||[]).map(part=>{if(part.before==null&&part.after==null)fail('Invalid history segment.');return {...part,before:part.before==null?null:pcm(part.before),after:part.after==null?null:pcm(part.after)}})}
         : {...p,before:p.before==null?null:pcm(p.before),after:p.after==null?null:pcm(p.after)})};
       for(const state of [clone.before,clone.after]) {
         if(!Number.isSafeInteger(state.frames)||state.frames<0||state.frames>MAX_FRAMES||![1,2].includes(state.channelCount))fail('Invalid history frame metadata.');
@@ -1090,9 +1119,10 @@
           if(!Number.isInteger(patch.channel)||patch.channel<0||patch.channel>=clone.before.channelCount||!Array.isArray(patch.segments))
             fail('Invalid permutation history channel.');
           for(const part of patch.segments){
+            const L=(part.before??part.after).length;
             if(!Number.isSafeInteger(part.srcStart)||part.srcStart<0||!Number.isSafeInteger(part.dstStart)||part.dstStart<0||
-               part.before.length!==part.after.length||!part.before.length||
-               part.srcStart+part.before.length>clone.before.frames||part.dstStart+part.after.length>clone.before.frames)
+               (part.before&&part.after&&part.before.length!==part.after.length)||!L||
+               part.srcStart+L>clone.before.frames||part.dstStart+L>clone.before.frames)
               fail('Invalid permutation history segment.');
           }
         }
@@ -1104,8 +1134,9 @@
              !Array.isArray(patch.segments)||patch.segments.length<1||patch.segments.length>2)
             fail('Invalid sparse history channel.');
           for(const part of patch.segments){
-            if(!Number.isSafeInteger(part.start)||part.start<0||part.before.length!==part.after.length||
-               !part.before.length||part.start+part.before.length>clone.before.frames)
+            const L=(part.before??part.after).length;
+            if(!Number.isSafeInteger(part.start)||part.start<0||(part.before&&part.after&&part.before.length!==part.after.length)||
+               !L||part.start+L>clone.before.frames)
               fail('Invalid sparse history segment.');
           }
         }

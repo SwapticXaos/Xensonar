@@ -188,12 +188,15 @@ const __XenRackLiveBarEdits=(()=>{
  function publish(id,draft,front,back){
   const wanted=desired.get(id);
   if(wanted&&(wanted.front!==front||wanted.back!==back))return false;
-  if(!valid(id)||!draft?.pcm?.left?.length||!draft?.pcm?.right?.length||!draft?.plan?.bars)return false;
-  const pcm=draft.pcm;
-  if(pcm.left.length!==pcm.right.length||!Number.isFinite(pcm.rate)||pcm.rate<=0)return false;
+  if(!valid(id)||!draft?.plan?.bars)return false;
+  /* LOOP-TRIM-LIGHT-01: a pure trim needs no PCM at all (the live voice plays the original with narrower loop bounds): a light edit, nothing rendered. */
+  const light=front<=0&&back<=0&&!draft.pcm;
+  const pcm=light?null:draft.pcm;
+  if(!light&&(!pcm?.left?.length||!pcm?.right?.length||pcm.left.length!==pcm.right.length||!Number.isFinite(pcm.rate)||pcm.rate<=0))return false;
+  const plan=draft.plan,duration=light?plan.bars*plan.beatsPerBar*60/plan.bpm:pcm.left.length/pcm.rate;
+  if(!(duration>0))return false;
   desired.set(id,Object.freeze({id,front,back}));
-  const edit=Object.freeze({id,bars:draft.plan.bars,front,back,
-   duration:pcm.left.length/pcm.rate,pcm,stamp:serial+1});
+  const edit=Object.freeze({id,bars:plan.bars,front,back,duration,pcm,stamp:serial+1});
   overrides.set(id,edit);notify(id);return true;
  }
  function clear(id){const a=desired.delete(id),b=overrides.delete(id);if(!a&&!b)return false;notify(id);return true}
@@ -217,6 +220,11 @@ const __XenRackLiveBarEdits=(()=>{
      source.bars+spec.front+spec.back<1||source.bars+spec.front+spec.back>128)){
     if(active()){desired.delete(spec.id);overrides.delete(spec.id);notify(spec.id)}
     throw Error('Persisted bar edit cannot fit original loop length');
+   }
+   /* LOOP-TRIM-LIGHT-01: a restored pure trim decodes and renders nothing (it used to decode the whole take at every Session load). */
+   if(spec.front<=0&&spec.back<=0){
+    const plan=__xenRackBarPlan({bars:Math.max(1,Math.round(Number(source.bars)||1)),bpm:Number(source.bpm),beatsPerBar:Math.max(1,Math.round(Number(source.beatsPerBar)||4)),rate:48000},spec.front,spec.back);
+    if(active())publish(spec.id,{plan},spec.front,spec.back);return;
    }
    const AC=window.AudioContext||window.webkitAudioContext;
    if(!AC)throw Error('Audio decoding unavailable');
@@ -244,7 +252,7 @@ const __XenRackLiveBarEdits=(()=>{
   }
  }
  function bufferFor(ctx,edit){
-  if(!ctx||ctx.state==='closed'||!edit)return null;
+  if(!ctx||ctx.state==='closed'||!edit?.pcm)return null;
   let byId=buffers.get(ctx);if(!byId){byId=new Map();buffers.set(ctx,byId)}
   const found=byId.get(edit.id);if(found?.stamp===edit.stamp)return found.audio;
   const pcm=edit.pcm,audio=ctx.createBuffer(2,pcm.left.length,pcm.rate);
@@ -491,20 +499,29 @@ function __XenLoopRackBarEditor({entry,onClose,onRemove,onDelete,onSaved,onRenam
    try{
     if(!decoded.current){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio decoding is unavailable.');
      const ctx=new AC();try{const data=await source.blob.arrayBuffer();const decodedBuffer=await ctx.decodeAudioData(data);if(abandoned||version!==job.current)return;decoded.current=decodedBuffer;setPeaks(__xenLoopBarPeaks(decodedBuffer,source));}finally{await ctx.close().catch(()=>{});} }
-    const result=await __xenRackRenderBarEdit(decoded.current,source,front,back,
-     ()=>abandoned||version!==job.current||closed.current||scopeVersion!==__XenRackLiveBarEdits.scopeVersion(),
-     prepared=>{
-      if(abandoned||version!==job.current||closed.current||scopeVersion!==__XenRackLiveBarEdits.scopeVersion())return;
-      if(front===0&&back===0)__XenRackLiveBarEdits.clear(source.id);
-      else __XenRackLiveBarEdits.publish(source.id,prepared,front,back);
-     });
+    const stale=()=>abandoned||version!==job.current||closed.current||scopeVersion!==__XenRackLiveBarEdits.scopeVersion();
+    /* LOOP-TRIM-LIGHT-01: nothing is rendered per edit any more. A pure trim publishes a light edit (no PCM); PCM is made only where it is
+       needed: added silent bars (live), the running preview, and Save (then also the WAV, once). */
+    const plan=__xenRackBarPlan({bars:Math.max(1,Math.round(Number(source.bars)||1)),bpm:Number(source.bpm),beatsPerBar:Math.max(1,Math.round(Number(source.beatsPerBar)||4)),rate:decoded.current.sampleRate},front,back);
+    const trim=front<=0&&back<=0;
+    if(trim){if(stale())return;if(front===0&&back===0)__XenRackLiveBarEdits.clear(source.id);else __XenRackLiveBarEdits.publish(source.id,{plan},front,back)}
+    let result={plan,pcm:null,blob:null};
+    if(!trim||engine.current)result=await __xenRackRenderBarEdit(decoded.current,source,front,back,stale,
+     prepared=>{if(stale()||trim)return;__XenRackLiveBarEdits.publish(source.id,prepared,front,back)},true);
     if(abandoned||version!==job.current)return;
     setDraft(result);
    }catch(e){if(!abandoned&&e.name!=='AbortError')setError(e.message||String(e));}
    finally{if(!abandoned&&version===job.current)setBusy(false)}
-  },120);
+  },decoded.current?40:120);
   return()=>{abandoned=true;clearTimeout(timer);};
  },[source,front,back]);
+ /* LOOP-TRIM-LIGHT-01: PCM of the current edit on demand (preview, Save); a light draft is rendered once and kept. */
+ const materialize=async(withBlob=false)=>{
+  if(!draft||!source||!decoded.current)throw Error('Loop not prepared.');
+  if(draft.pcm&&(!withBlob||draft.blob))return draft;
+  const f=front,b=back,r=await __xenRackRenderBarEdit(decoded.current,source,f,b,()=>closed.current,null,!withBlob);
+  if(f===front&&b===back)setDraft(r);return r;
+ };
  /* LOOPREC-BARS-01: both edges at once (the bar map); the same checks and the same owner as the − / + buttons */
  const setEdges=(f,b)=>{if(!source||saving||(f===front&&b===back))return;
   try{__xenRackBarPlan({bars:source.bars,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4,rate:decoded.current?.sampleRate||48000},f,b);if(!__XenRackLiveBarEdits.setIntent(source.id,f,b,scopeAtOpen.current))throw Error('Session changed; reopen the Loop Editor.');setFront(f);setBack(b);setError('')}catch(e){/* an impossible position (no bar of the take left, more than 128 bars) is simply not taken */}};
@@ -517,12 +534,12 @@ function __XenLoopRackBarEditor({entry,onClose,onRemove,onDelete,onSaved,onRenam
   if(engine.current){stopPreview();return;}
   if(!draft||!source)return;
   const transport=__xenRackCreatePreviewTransport();engine.current=transport;
-  try{transport.setMetronome(metronome);await transport.start(draft,{bars:draft.plan.bars,front,back,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4});
+  try{const ready=await materialize();if(engine.current!==transport)return;transport.setMetronome(metronome);await transport.start(ready,{bars:ready.plan.bars,front,back,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4});
    if(engine.current===transport)setPlaying(true);
   }catch(e){if(engine.current===transport){engine.current=null;setPlaying(false);setError('Preview: '+e.message);}void transport.dispose();}
  };
  const toggleMetro=()=>{const next=!metronome;setMetronome(next);engine.current?.setMetronome(next);};
- P.useEffect(()=>{if(!draft||!engine.current||!playing||!source)return;
+ P.useEffect(()=>{if(!draft?.pcm||!engine.current||!playing||!source)return;
   try{engine.current.replace(draft,{bars:draft.plan.bars,front,back,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4});}
   catch(e){setError('Live preview: '+e.message)}
  },[draft]);
@@ -531,11 +548,12 @@ function __XenLoopRackBarEditor({entry,onClose,onRemove,onDelete,onSaved,onRenam
   setSaving(true);stopPreview();setError('');
   try{
    const n=String(name||'').trim().slice(0,100);if(!n)throw Error('Please enter a name.');
-   const duration=draft.plan.frames/draft.plan.rate;
-   const meta={name:n,role:'loop',bars:draft.plan.bars,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4,
+   const ready=await materialize(true);
+   const duration=ready.plan.frames/ready.plan.rate;
+   const meta={name:n,role:'loop',bars:ready.plan.bars,bpm:source.bpm,beatsPerBar:source.beatsPerBar||4,
     durationSec:duration,loopStartSec:0,loopEndSec:duration,intendedLoopDurationSec:duration,
     renderMode:'live-pcm',sourceVersion:'looprack-bar-editor-v1',rootHz:source.rootHz??null};
-   const saved=await __registerDurableMaterial(Yd(meta,draft.blob),{selectOnRegister:false});
+   const saved=await __registerDurableMaterial(Yd(meta,ready.blob),{selectOnRegister:false});
    __XenQuick.add({kind:'material',id:saved.id,name:saved.name});
    onSaved(saved);onClose();
   }catch(e){setError(e.message||String(e));}finally{setSaving(false)}

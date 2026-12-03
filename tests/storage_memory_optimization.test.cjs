@@ -550,6 +550,7 @@ test('Experiment State persistence compacts PCM and prunes orphan assets while p
   const a1 = makeMonoAsset(512, 'a1.wav');
   const a2 = makeStereoAsset(512, 'a2.wav');
   const a3 = makeMonoAsset(512, 'a3.wav');
+  const a4 = makeMonoAsset(512, 'a4.wav');
   const stripped1 = exp.stripDerivedAudioAsset(a1);
   const stripped2 = exp.stripDerivedAudioAsset(a2);
   assert.equal(stripped1.__xenCompactPcm, 'mono-v1');
@@ -633,6 +634,20 @@ test('Experiment State persistence compacts PCM and prunes orphan assets while p
   assert.equal(rows.has(id1), false, 'Old superseded asset a1 must be garbage collected');
   assert.ok(rows.has(id2), 'Backup asset a2 must remain protected');
   assert.ok(rows.has(id3), 'Active asset a3 must exist');
+
+  // STAB-01: AUTOMATIC saves within 30 s of the last rotation do not rotate the backup (no read-back, no backup write):
+  // last-good stays a2 (its asset protected), autosave moves on; the superseded autosave asset is pruned.
+  const backupBefore = JSON.stringify(rows.get('workspace:last-good-v1')?.value?.mainSource);
+  currentAsset = a4;
+  assert.equal(await controller.saveNow({ auto: true }), true);
+  const id4 = 'asset:' + exp.audioAssetFingerprint(a4);
+  assert.equal(JSON.stringify(rows.get('workspace:last-good-v1')?.value?.mainSource), backupBefore, 'An autosave within 30 s keeps the backup');
+  assert.ok(rows.has(id2), 'Backup asset a2 stays protected without a rotation');
+  assert.ok(rows.has(id4), 'Active asset a4 must exist');
+  assert.equal(rows.has(id3), false, 'The superseded autosave asset a3 is pruned');
+  // an explicit save rotates again: last-good becomes a4
+  assert.equal(await controller.saveNow(), true);
+  assert.equal(rows.get('workspace:last-good-v1')?.value?.mainSource?.assetId, id4, 'An explicit save rotates the backup');
 
   // Restore hydrates compacted asset back to 5 full Float32Arrays
   restoredMain = null;
