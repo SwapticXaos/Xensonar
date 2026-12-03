@@ -1558,7 +1558,7 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xsp-tools-slot{display:inline-flex;align-items:center}
 .xwe-paint-head{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;padding:3px 0}
 .xwe-paint-head[hidden],.xwe-paint-bar[hidden]{display:none}
-.xwe-paint-zoom[hidden]{display:inline-flex;visibility:hidden;pointer-events:none}
+.xwe-paint-zoom.is-off{visibility:hidden;pointer-events:none}
 .xwe-paint-tools{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid #31415f;border-radius:7px;background:#0d1526}
 .xwe-paint-tool{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:#a9bad6;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
 .xwe-paint-tool:hover{background:#1f2f4f;border-color:#7492c9;color:#fff}

@@ -2290,7 +2290,9 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
 
   // 5) Layout stability CSS, LOOP-SEAM-03 exact alignment & zero cancelAndHoldAtTime+linearRamp traps
   assert.match(cssSrc, /\.xwe-toolbar \.xwe-view-group select\.xwe-view-profile\{[^}]*width:102px/, 'Profile select has fixed width so Wave <-> Spectrum never shifts toolbar');
-  assert.match(cssSrc, /\.xwe-paint-zoom\[hidden\]\{display:inline-flex;visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
+  /* a class, not [hidden]: the layered base rule [hidden]{display:none!important} beats every unlayered rule, so the old [hidden] rule never applied */
+  assert.match(cssSrc, /\.xwe-paint-zoom\.is-off\{visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
+  assert.doesNotMatch(cssSrc, /\.xwe-paint-zoom\[hidden\]/, 'no [hidden] rule that the layered base CSS would override');
   assert.match(cssSrc, /\.xwe-playhead-time\{[^}]*contain:layout style/, 'Playhead time badge isolates layout with CSS contain:layout style');
   assert.match(prevUiSrc, /buf\.__seamStartSec=a\/sr;/, 'LOOP-SEAM-03 records exact sample-aligned start sec for phase-exact swap');
   assert.match(prevUiSrc, /fade\.gain\.value=0;stopFade\.gain\.value=1;node\.connect\(fade\);fade\.connect\(stopFade\)/, 'LOOP-SEAM-03 uses dedicated stopFade for zero-click handover');

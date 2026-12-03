@@ -18,7 +18,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.equal(await p.locator('[data-xwe-meter-menu]').count(),0,'a left click no longer opens Number of Bars / Segments');
   const sIdle=await ed();assert(sIdle.playing,'TAKT-PLAY-01: left click in Taktometer starts playback immediately');
   // stop via Play/Stop button, then verify Play Audio button actually starts playback (never self-cancels!)
-  await p.getByRole('button',{name:'Stop'}).click();await p.waitForTimeout(300);
+  await p.getByRole('button',{name:'Play Audio',pressed:true}).click();/* the Play toggle shows Stop while playing (aria-pressed); a bare name 'Stop' also matched the Forge 'Stop preview' */await p.waitForTimeout(300);
   assert.equal((await ed()).playing,false,'Stop button stops playback');
   // right click: settings popup
   await p.mouse.click(mb.x+mb.width*.5,mb.y+mb.height/2,{button:'right'});await p.waitForTimeout(400);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),1,'a right click opens Number of Bars / Segments');

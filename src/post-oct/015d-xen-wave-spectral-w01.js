@@ -8,6 +8,11 @@
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
+/* SPEC-MEM-01: the per-state cache keeps only level bytes (and, for the newest states, the finished bitmap). A finished entry lets go of
+   its PCM (chans/asset): before, 24 cached audio states each pinned a full-length copy of the song (L+R+mono+side) and two RGBA bitmaps,
+   several GB on a long file, which crashed the tab. Budget = bytes of levels + bitmaps over all cached states; the newest states keep
+   their bitmaps (0 ms Undo/Redo), older ones keep levels only (one LUT pass ≈ 2–5 ms when they come back). */
+const STATE_BUDGET_BYTES=160*1024*1024,KEEP_BITMAP_STATES=3;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -95,15 +100,42 @@ const queue=new Set();let pumping=false;
 const now=()=>root.performance?.now?.()??Date.now();
 const stateKeyOf=asset=>(typeof asset?.__specStateKey==='string'&&asset.__specStateKey)||assetStateKeys.get(asset)||null;
 const chansOfAsset=a=>a?.channelCount>1&&a.leftSamples&&a.rightSamples?[a.leftSamples,a.rightSamples]:[a?.monoSamples||a?.leftSamples].filter(Boolean);
-function touchStateMap(sk,map){
- if(stateCache.has(sk)){stateCache.delete(sk);stateCache.set(sk,map);return map}
- while(stateCache.size>=MAX_STATES){
-  const oldKey=stateCache.keys().next().value;
-  const oldMap=stateCache.get(oldKey);
-  if(oldMap)for(const oldEntry of oldMap.values())queue.delete(oldEntry);
-  stateCache.delete(oldKey);
+/* an asset may carry only an excerpt of the song: __specOffset = song frame of sample 0, __specFrames = song length (spectral FX brush wets) */
+const offsetOf=a=>Math.max(0,Math.round(+a?.__specOffset||0));
+const framesOf=(a,chans)=>Number.isFinite(+a?.__specFrames)&&+a.__specFrames>0?Math.round(+a.__specFrames):(chans?.[0]?.length||0);
+const nchOf=e=>e.nch||e.chans?.length||0;
+const entryBytes=e=>(e.levels?.length||0)+(e.img?e.width*e.height*4:0)+(e.imgData?e.width*e.height*4:0);
+function dropBitmap(e){e.img=null;e.imgCtx=null;e.imgData=null;e.imgPx=null;e.renderKey='';e.lutKey='';e.lut=null;e.dirtyMin=0;e.dirtyMax=e.width-1}
+/* a finished entry no longer needs the PCM it was computed from */
+function releasePcm(e){if(e&&e.complete){e.nch=nchOf(e);e.chans=null;e.asset=null}}
+function evictState(key){
+ const oldMap=stateCache.get(key);
+ if(oldMap)for(const oldEntry of oldMap.values())queue.delete(oldEntry);
+ stateCache.delete(key);
+}
+let trimPending=false,newestKey=null;
+/* newest states last: older ones lose their bitmaps, then (over budget) whole states go, oldest first; the newest state always stays */
+function trimStates(){
+ trimPending=false;
+ const keys=[...stateCache.keys()],n=keys.length;let total=0;
+ for(let i=0;i<n;i++){
+  const m=stateCache.get(keys[i]);
+  for(const e of m.values()){
+   if(i<n-KEEP_BITMAP_STATES&&e.img&&!queue.has(e))dropBitmap(e);
+   else if(e.complete&&e.imgData&&e.renderKey)e.imgData=e.imgPx=null;
+   total+=entryBytes(e);
+  }
  }
- stateCache.set(sk,map);return map;
+ for(let i=0;i<n-1&&total>STATE_BUDGET_BYTES;i++){
+  const m=stateCache.get(keys[i]);let bytes=0;for(const e of m.values())bytes+=entryBytes(e);
+  evictState(keys[i]);total-=bytes;
+ }
+}
+function scheduleTrim(){if(trimPending)return;trimPending=true;(root.queueMicrotask||(f=>Promise.resolve().then(f)))(trimStates)}
+function touchStateMap(sk,map){
+ if(stateCache.has(sk)){if(newestKey!==sk){stateCache.delete(sk);stateCache.set(sk,map);newestKey=sk;scheduleTrim()}return map}
+ while(stateCache.size>=MAX_STATES)evictState(stateCache.keys().next().value);
+ stateCache.set(sk,map);newestKey=sk;scheduleTrim();return map;
 }
 function mapFor(asset,create=false){
  if(!asset)return null;
@@ -126,7 +158,7 @@ function linkState(asset,stateKey){
  if(existing&&!stateCache.has(stateKey)){
   const chs=chansOfAsset(asset),frames=chs[0]?.length||0,sr=asset.sampleRate||48000;
   let ok=true;
-  for(const pe of existing.values()){if(frames&&(pe.frames||pe.chans?.[0]?.length||0)!==frames||pe.sr!==sr||(chs.length&&pe.chans.length!==chs.length)){ok=false;break}}
+  for(const pe of existing.values()){if(frames&&(pe.frames||pe.chans?.[0]?.length||0)!==frames||pe.sr!==sr||(chs.length&&nchOf(pe)!==chs.length)){ok=false;break}}
   if(ok)touchStateMap(stateKey,existing);
  }
 }
@@ -143,13 +175,14 @@ function adoptState(fromAsset,toAsset){
  for(const [key,pe] of srcMap){
   if(dstMap.has(key))continue;
   const peFrames=pe.frames||pe.chans?.[0]?.length||0;
-  if(pe.chans.length!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
-  const clone={...pe,asset:toAsset,chans:nextChans,frames:nextFrames,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
+  if(nchOf(pe)!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
+  const clone={...pe,asset:toAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
   /* Reuse the finished rendered bitmap canvas directly when complete so frame 0 drawImage is 0 ms */
   if(pe.complete&&pe.img&&typeof document!=='undefined'){
    const cv=document.createElement('canvas');cv.width=pe.img.width;cv.height=pe.img.height;
    const ctx=cv.getContext('2d');ctx?.drawImage(pe.img,0,0);clone.img=cv;clone.imgCtx=ctx||null;
   }else{clone.img=null;clone.renderKey=''}
+  releasePcm(clone);
   dstMap.set(key,clone);copied++;
  }
  return copied>0;
@@ -168,7 +201,7 @@ function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
  for(const [key,pe] of srcMap){
   if(dstMap.has(key))continue;
   const peFrames=pe.frames||pe.chans?.[0]?.length||0;
-  if(pe.chans.length!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
+  if(nchOf(pe)!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
   const width=pe.width,levels=pe.levels.slice(),exact=pe.exact.slice();
   let done=0;
   for(let x=0;x<width;x++){
@@ -178,13 +211,25 @@ function seedFrom(prevAsset,nextAsset,dirtyStartFrame,dirtyEndFrame){
   }
   const dirtyCols=width-done,complete=dirtyCols===0;
   const stride=complete?1:dirtyCols<=120?1:dirtyCols<=400?4:8;
-  dstMap.set(key,{key,asset:nextAsset,chans:nextChans,frames:nextFrames,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
-   map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0});
+  const ne={key,asset:nextAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,sr,width,height:pe.height,laneH:pe.laneH,levels,exact,stride,next:0,done,complete,
+   map:pe.map,start:pe.start,span:pe.span,version:1,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0};
+  releasePcm(ne);dstMap.set(key,ne);
   seeded++;
  }
  return seeded;
 }
 function hasState(asset){const m=mapFor(asset,false);return !!(m&&m.size)}
+/** the caller is about to OVERWRITE these PCM arrays (pooled preview buffers): unfinished entries computed from them are dropped (their
+    half-done levels would mix two audio states), finished ones simply let go of the reference */
+function retire(chans){
+ const list=(chans||[]).filter(Boolean);if(!list.length)return 0;
+ const uses=e=>!!e.chans&&e.chans.some(c=>list.includes(c));let n=0;
+ for(const [sk,m] of stateCache)for(const [k,e] of m){if(!uses(e))continue;if(e.complete)releasePcm(e);else{queue.delete(e);m.delete(k);n++}}
+ for(const e of queue)if(uses(e)){queue.delete(e);n++}
+ return n;
+}
+/** diagnostics: what the cache holds right now */
+function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size}}
 // row → bin mapping for one lane (top row = highest frequency)
 /* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
 function rowMap(laneH,sampleRate,vlo=0,vhi=1){
@@ -203,19 +248,19 @@ const keyOf=(range,width,height,count,fv)=>[Number(range.startSec||0).toFixed(6)
 function entryFor(asset,chans,range,width,height,fv){
  const map=mapFor(asset,true);
  const key=keyOf(range,width,height,chans.length,fv);
- const sr=asset.sampleRate||48000,frames=chans[0]?.length||0;
+ const sr=asset.sampleRate||48000,frames=framesOf(asset,chans),off=offsetOf(asset);
  let e=map.get(key);
- if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||e.chans.length!==chans.length)){
+ if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||nchOf(e)!==chans.length||(e.off||0)!==off)){
   queue.delete(e);map.delete(key);e=null;
  }
  if(!e){
   const laneH=Math.max(1,Math.floor(height/chans.length));
-  e={key,asset,chans,frames,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
+  e={key,asset,chans,nch:chans.length,off,frames,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
    map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0};
   while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
   map.set(key,e);
- }else{
-  e.asset=asset;e.chans=chans;
+ }else if(!e.complete){
+  e.asset=asset;e.chans=chans;e.nch=chans.length;
  }
  e.seen=now();
  return e;
@@ -230,7 +275,7 @@ function fillLane(levels,width,laneH,m,top,x,pw){
  }
 }
 function computeColumn(e,x){
- const {chans,laneH,map:m,width,levels}=e,centre=Math.round(e.start+(x+.5)/width*e.span);
+ const {chans,laneH,map:m,width,levels}=e,centre=Math.round(e.start+(x+.5)/width*e.span)-(e.off||0);
  if(chans.length===2){
   spectrumPair(chans[0],chans[1],centre);
   fillLane(levels,width,laneH,m,0,x,power);
@@ -250,7 +295,7 @@ function smear(e,x,n){
 function work(e,deadline){
  let computed=0;
  while(now()<deadline||computed===0){
-  if(e.next>=e.width){if(e.stride===1){e.complete=true;return true}e.stride>>=1;e.next=0;continue}
+  if(e.next>=e.width){if(e.stride===1){e.complete=true;releasePcm(e);return true}e.stride>>=1;e.next=0;continue}
   const x=e.next,s=e.stride;e.next+=s;
   if(e.exact[x])continue;
   computeColumn(e,x);e.exact[x]=1;e.done++;computed++;smear(e,x,s);
@@ -266,7 +311,7 @@ function pump(){
  /* Fair coarse-first + round-robin scheduler: both overview and detail finish their coarse pass quickly and refine smoothly together.
     Actively pumped entries refresh lastWorked so neither view is ever dropped half-rendered while the other is computing. */
  for(const e of queue){
-  if(e.complete){queue.delete(e);continue}
+  if(e.complete||!e.chans){queue.delete(e);continue}
   const activeAt=Math.max(e.seen||0,e.lastWorked||0);
   if(t-activeAt>STALE_MS){queue.delete(e);continue}
   if(!best||e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))best=e;
@@ -327,29 +372,34 @@ function render(e,profile,gainDb){
   }
   ctx.putImageData(e.imgData,0,0,x0,0,x1-x0+1,h);
  }
- e.dirtyMin=w;e.dirtyMax=-1;e.renderKey=key;return e.img;
+ e.dirtyMin=w;e.dirtyMax=-1;e.renderKey=key;
+ if(e.complete){e.imgData=null;e.imgPx=null}/* a finished picture changes only with profile / gain: the full pass rebuilds the buffer then */
+ return e.img;
 }
 /* Reference lines are the OCTAVES OF A (A1 = 55 Hz … A9 = 14 080 Hz; A4 = 440): an octave is the one interval every tuning shares, so they read
    musically in any tuning. Hairlines only; the numbers sit at the right edge. */
 const A_OCTAVES=[[55,'A1'],[110,'A2'],[220,'A3'],[440,'A4'],[880,'A5'],[1760,'A6'],[3520,'A7'],[7040,'A8'],[14080,'A9']];
 const hzText=hz=>hz>=1000?(hz/1000).toFixed(hz%1000?2:0).replace(/0$/,'')+'k':String(hz);
 function grid(ctx,e,width){
- const {laneH,map:m,chans}=e,span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
+ const {laneH,map:m}=e,nch=nchOf(e),span=m.vhi-m.vlo,octPx=laneH*Math.LN2/(Math.log(m.ratio)*span),step=Math.max(1,Math.ceil(11/octPx));/* label only as many octaves as fit; always includes A4 */
  const yOf=(c,hz)=>{const u=Math.log(hz/MIN_HZ)/Math.log(m.ratio);return u<m.vlo||u>m.vhi?null:Math.round(c*laneH+(1-(u-m.vlo)/span)*laneH)+.5};
- ctx.save();ctx.font='600 9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3;
- for(let c=0;c<chans.length;c++){
+ /* SPEC-PERF-02: labels get a dark outline (strokeText) instead of a Gaussian shadowBlur: the grid is drawn on every refinement slice of the
+    spectrogram, and blurred text was one of the largest costs per frame while painting */
+ const label=(text,x,y,fill)=>{ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.78)';ctx.strokeText(text,x,y);ctx.fillStyle=fill;ctx.fillText(text,x,y)};
+ ctx.save();ctx.font='600 9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';ctx.lineJoin='round';
+ for(let c=0;c<nch;c++){
   for(const [i,[hz,name]] of A_OCTAVES.entries()){
    if(hz>=m.maxHz)continue;
    const y=yOf(c,hz),a4=hz===440;if(y==null)continue;
-   ctx.shadowBlur=0;ctx.strokeStyle=a4?'rgba(226,232,240,.16)':'rgba(226,232,240,.065)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();
-   if(laneH>=36&&(i-3)%step===0){ctx.shadowBlur=3;ctx.fillStyle=a4?'rgba(241,245,249,.85)':'rgba(226,232,240,.5)';ctx.fillText(name+' '+hzText(hz),width-4,y-5)}
+   ctx.strokeStyle=a4?'rgba(226,232,240,.16)':'rgba(226,232,240,.065)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();
+   if(laneH>=36&&(i-3)%step===0)label(name+' '+hzText(hz),width-4,y-5,a4?'rgba(241,245,249,.85)':'rgba(226,232,240,.5)');
   }
   if(span<.999&&laneH>=36){/* zoomed in: the lane's frequency range at its top and bottom edge */
    const top=MIN_HZ*Math.pow(m.ratio,m.vhi),bot=MIN_HZ*Math.pow(m.ratio,m.vlo),f=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
    /* left, next to the L / R mark: the octave labels own the right edge */
-   ctx.save();ctx.textAlign='left';ctx.shadowBlur=3;ctx.fillStyle='rgba(103,232,249,.85)';ctx.textBaseline='top';ctx.fillText('↑ '+f(top),46,c*laneH+4);ctx.textBaseline='bottom';ctx.fillText('↓ '+f(bot),46,(c+1)*laneH-3);ctx.restore();
+   ctx.save();ctx.textAlign='left';ctx.textBaseline='top';label('↑ '+f(top),46,c*laneH+4,'rgba(103,232,249,.85)');ctx.textBaseline='bottom';label('↓ '+f(bot),46,(c+1)*laneH-3,'rgba(103,232,249,.85)');ctx.restore();
   }
-  if(c){ctx.shadowBlur=0;ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
+  if(c){ctx.strokeStyle='rgba(2,6,23,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,c*laneH);ctx.lineTo(width,c*laneH);ctx.stroke()}
  }
  ctx.restore();
 }
@@ -372,5 +422,5 @@ function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={
  if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

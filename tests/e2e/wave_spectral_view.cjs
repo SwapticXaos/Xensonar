@@ -41,7 +41,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await p.evaluate(()=>{const f=__E.doc.frames;__E.setEditorViewport(Math.floor(f*.1),Math.floor(f*.3))});await p.waitForTimeout(2500);
   if(shots)await p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,'spec_zoom.png')}).catch(()=>{});
   const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('xensonar.waveEditor.view.v1')));
-  assert.deepEqual(stored,{mode:'spectral',wave:'amber',spectral:'inferno'},'choice is remembered');
+  assert.deepEqual({mode:stored.mode,wave:stored.wave,spectral:stored.spectral},{mode:'spectral',wave:'amber',spectral:'inferno'},'choice is remembered');/* the prefs object also carries other view settings */
   await group.locator('[data-xwe-view-mode="wave"]').click();await p.waitForTimeout(300);
   assert.equal(await sel.inputValue(),'amber','back in Wave: its own profile');
   assert.deepEqual(await pcm(),pcm0,'the views never change the audio');

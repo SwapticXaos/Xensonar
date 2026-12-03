@@ -17,6 +17,7 @@ if(root.__XenSpectralPaint)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
 const P=()=>root.__XenSpectralPaintCore,SPEC=()=>root.__XenWaveSpectral;
+const RENDER_CACHE_BYTES=48*1024*1024;
 const MAX_SEC=20,MIN_SEC=.25,TICK_MS=30,TAU=Math.PI*2;
 const svg=(body,w=20)=>`<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="${w}" height="${w}" fill="none">${body}</svg>`;
 const ICONS={
@@ -596,11 +597,10 @@ class SpectralPaint{
    const ex={start:s.excerpt.start,channels:chans};
    if(this.worker)this.worker.postMessage({kind:'wet',id:s.id,slot:type,excerpt:ex,sampleRate:s.sr,a:s.a,b:s.b});
    else{s.analysis.wets=s.analysis.wets||{};s.analysis.wets[type]=P().analyze(ex,s.sr,s.a,s.b)}
-   /* Store full-frame aligned wet asset so liveImage() immediately displays the REAL spectral effect while painting! */
-   const off=s.a-s.excerpt.start,span=s.b-s.a;
-   const fullCh=s.doc.channels.slice(0,s.C).map((orig,c)=>{const out=orig.slice();out.set(chans[c].subarray(off,off+span),s.a);return out});
+   /* the wet excerpt, placed in the song by __specOffset / __specFrames, so liveImage() shows the REAL spectral effect while painting
+      (SPAINT-MEM-01: no full-song copy per FX type any more — the spectrogram reads the excerpt in place) */
    s.wetAssets=s.wetAssets||{};
-   s.wetAssets[type]=s.C>1?{channelCount:2,leftSamples:fullCh[0],rightSamples:fullCh[1],monoSamples:fullCh[0],sampleRate:s.sr}:{channelCount:1,leftSamples:fullCh[0],monoSamples:fullCh[0],sampleRate:s.sr};
+   s.wetAssets[type]=s.C>1?{channelCount:2,leftSamples:chans[0],rightSamples:chans[1],monoSamples:chans[0],sampleRate:s.sr,__specOffset:s.excerpt.start,__specFrames:s.doc.frames}:{channelCount:1,leftSamples:chans[0],monoSamples:chans[0],sampleRate:s.sr,__specOffset:s.excerpt.start,__specFrames:s.doc.frames};
    s.wetKey[type]=key;
    this.warp=null;this.requestDraw();
    const effs=res.metrics?.effects||[];
@@ -973,7 +973,8 @@ class SpectralPaint{
      const sliced=this.sliceDonorAudio(a,reg?.startSec,reg?.durationSec);
      if(!sliced)throw Error('Donor has no readable audio');
      audio={channels:sliced.channels,sr:sliced.sr};name=e.name||id;
-     this.donorPreviewCache.set(id,{audio,name});
+     this.donorPreviewCache.set(id,{audio,name});/* up to 12 s each: keep the last 8 previewed library donors, not every one ever heard */
+     while(this.donorPreviewCache.size>8)this.donorPreviewCache.delete(this.donorPreviewCache.keys().next().value);
     }catch(err){if(this.donorPreviewToken===token)this.notice('Donor preview failed: '+(err?.message||err),3000);return false}
    }
   }
@@ -1538,7 +1539,7 @@ class SpectralPaint{
   if(this.toolsEl){
    this.toolsEl.hidden=!open;
    this.toolsEl.querySelectorAll('[data-xwe-paint-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintTool===this.tool)));
-   const z=this.toolsEl.querySelector('[data-xwe-freq-zoom]');if(z)z.hidden=!spectral;this.loupeBtn?.setAttribute('aria-pressed',String(!!this.loupeOn));
+   const z=this.toolsEl.querySelector('[data-xwe-freq-zoom]');if(z){/* keeps its place in the Wave view (no re-wrap on Wave ⇄ Spectrum): a class, not [hidden] — the layered base rule [hidden]{display:none!important} beats any unlayered rule */z.classList.toggle('is-off',!spectral);z.inert=!spectral;z.setAttribute('aria-hidden',String(!spectral))}this.loupeBtn?.setAttribute('aria-pressed',String(!!this.loupeOn));
    if(this.zoomLabel){const f=this.fv(),sr=this.ed.doc?.sampleRate||48000,hz=u=>{const v=P().uToHz(u,sr);return v>=1000?(v/1000).toFixed(v>=10000?1:2)+'k':Math.round(v)+''};this.zoomLabel.textContent=f.hi-f.lo>.999?'':`${hz(f.lo)}–${hz(f.hi)} Hz`}
   }
   const bar=this.bar;
@@ -1778,7 +1779,7 @@ class SpectralPaint{
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   this.cancelQueuedRenders();
   const e0=Math.max(0,a2-core.N),e1=Math.min(doc.frames,b2+core.N);
-  Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
+  Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,workPool:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
   this.warp=null;this.warpImg=null;this.warpPx=null;s.wetKey={};s.wetJobs={};s.wetAssets={};s.donorSent={};if(s.donorAnchor)for(const k in s.donorAnchor)s.donorAnchor[k]+=off;this.pSel=new Set();this.pEdit=null;this.updateVis(0,lay.frames-1,0,R-1);this.initRunner(s);this.scheduleRender(0);
   this.notice(`Spectral window widened to ${(a2/s.sr).toFixed(1)}–${(b2/s.sr).toFixed(1)} s.`,2500);
  }
@@ -1841,6 +1842,24 @@ class SpectralPaint{
   if(this.workerOK())this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
   else s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
  }
+ /** SPAINT-MEM-01: the full-length preview PCM (the song with the session window replaced by the rendered preview) lives in TWO pooled
+     buffer sets per session (double buffering): the shown state keeps its set, the next result is written into the other one. Only the
+     window is rewritten. Before, every render and every cached Undo/Redo allocated a fresh full-song copy (≈ 80 MB per stroke on a 4-minute
+     stereo song), and the spectrogram cache kept them alive: GBs within minutes of painting. A recycled set is first retired from the
+     spectrogram cache, so no unfinished picture ever reads overwritten PCM. */
+ previewWork(s,preview){
+  const src=s.doc.channels,len=preview?.[0]?.length||0;
+  let pool=s.workPool;
+  if(!pool||pool.src.length!==src.length||pool.src.some((ch,i)=>ch!==src[i])){pool=s.workPool={src:src.slice(),sets:[]}}
+  let set=pool.sets.find(x=>x.ch!==s.work);/* at most two sets: one is shown, the other is free */
+  if(!set){set={ch:src.map(ch=>ch.slice()),a:s.a,len:0};pool.sets.push(set)}
+  else SPEC()?.retire?.(set.ch);
+  /* undo what the previous state wrote here, then write this one */
+  if(set.len)for(let c=0;c<set.ch.length;c++)set.ch[c].set(src[c].subarray(set.a,set.a+set.len),set.a);
+  for(let c=0;c<Math.min(s.C,set.ch.length);c++)set.ch[c].set(preview[c].subarray(0,Math.min(len,src[c].length-s.a)),s.a);
+  set.a=s.a;set.len=Math.min(len,src[0].length-s.a);
+  return set.ch;
+ }
  stackSig(){const pr=this.session?.paramRev||0;return this.engine+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
  /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
  restoreCachedRender(){
@@ -1850,7 +1869,7 @@ class SpectralPaint{
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
   s.preview=hit.preview;
-  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(hit.preview[c],s.a);return o});
+  const work=this.previewWork(s,hit.preview);
   s.work=work;
   s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
   s.rendered=true;s.renderedVersion=s.version;this.warp=null;s.liveDirty=null;
@@ -1922,15 +1941,16 @@ class SpectralPaint{
   }
   const stateKey=`sp:${this._instId}:${s.id}:${p.sig||p.version}`;
   s.preview=d.channels;
-  /* Fresh per-state work buffers so earlier cached spectrograms still in SPEC() pump queue never read overwritten PCM */
-  const work=s.doc.channels.map((ch,c)=>{const o=ch.slice();if(c<s.C)o.set(d.channels[c],s.a);return o});
+  const work=this.previewWork(s,d.channels);
   s.work=work;
   s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
   if(s.baseAsset&&!SPEC()?.hasState?.(s.asset))SPEC()?.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
   if(s.renderCache&&p.sig){
    s.renderCache.delete(p.sig);
-   if(s.renderCache.size>=12)s.renderCache.delete(s.renderCache.keys().next().value);
-   s.renderCache.set(p.sig,{preview:d.channels,stateKey});
+   s.renderCache.set(p.sig,{preview:d.channels,stateKey,bytes:d.channels.reduce((n,c)=>n+c.byteLength,0)});
+   /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
+   let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
+   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
   }
   s.rendered=true;s.renderedVersion=p.version;
   if(d.peak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(d.peak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
@@ -2409,9 +2429,12 @@ class SpectralPaint{
   let el=this.overlay;
   if(!el||!el.isConnected){el=this.overlay=$('canvas',{class:'xwe-paint-overlay','aria-hidden':'true','data-xwe-paint-overlay':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el);this._ovGeo=null}
   if(el.width!==canvas.width||el.height!==canvas.height){el.width=canvas.width;el.height=canvas.height;this._ovGeo=null}
+  this.watchOverlayGeometry(canvas,parent);
   const now=performance.now(),g0=this._ovGeo;
   let g=g0;
-  if(!g||!g.rect.width||!g.rect.height||now-g.at>250||g.cw!==canvas.clientWidth||g.ch!==canvas.clientHeight||g.parent!==parent||g.sl!==parent.scrollLeft||g.st!==parent.scrollTop){
+  /* SPAINT-PERF-02: no layout reads on the fast path (clientWidth / scrollLeft forced a reflow on EVERY painted frame): resize and scroll
+     invalidate the cached geometry; a 250 ms re-measure still catches pure position shifts of the panel */
+  if(!g||!g.rect.width||!g.rect.height||now-g.at>250||g.parent!==parent){
    const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
    const l=(c.left-p.left+parent.scrollLeft)+'px',t=(c.top-p.top+parent.scrollTop)+'px',w=c.width+'px',h=c.height+'px';
    if(el.style.left!==l)el.style.left=l;
@@ -2422,6 +2445,15 @@ class SpectralPaint{
   }
   return {el,rect:g.rect};
  }
+ watchOverlayGeometry(canvas,parent){
+  if(this._ovWatch?.canvas===canvas&&this._ovWatch.parent===parent)return;
+  this.unwatchOverlayGeometry();
+  const inval=()=>{this._ovGeo=null},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
+  try{ro?.observe(canvas);ro?.observe(parent)}catch{}
+  root.addEventListener?.('scroll',inval,{passive:true,capture:true});root.addEventListener?.('resize',inval,{passive:true});
+  this._ovWatch={canvas,parent,dispose:()=>{try{ro?.disconnect()}catch{}root.removeEventListener?.('scroll',inval,{capture:true});root.removeEventListener?.('resize',inval)}};
+ }
+ unwatchOverlayGeometry(){try{this._ovWatch?.dispose()}catch{}this._ovWatch=null;this._ovGeo=null}
  /* ---------- vertical scrollbar of the frequency window (right edge of the Loop-Mask spectrum; top = high) ---------- */
  syncScroll(rect){
   const canvas=this.ed.options.detailCanvas,parent=canvas?.parentElement,f=this.fv(),zoomed=f.hi-f.lo<.999;
@@ -2817,6 +2849,7 @@ class SpectralPaint{
   if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
   this.capture=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();
   if(this.overlay)this.overlay.style.display='none';
+  this.unwatchOverlayGeometry();
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   const c=this.ed.options.detailCanvas;if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor}
  }

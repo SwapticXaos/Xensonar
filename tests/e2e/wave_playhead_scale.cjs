@@ -25,7 +25,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  assert.equal(info.mode,'chain','the chain preview is running: '+setup);
  assert(info.sourceFrames>info.frames,'the render is longer than the document (echo tail), the case that went wrong: '+setup);
  const m=JSON.parse(await run(`const t=ed.transport,ctx=ed.audioContext;const at=Math.min(t.endFrame,t.startFrame+Math.max(0,ctx.currentTime-t.startAudioTime)*t.sampleRate);
-  const out=[];for(const e of ed.playheadElements||[]){const c=e.canvas.getBoundingClientRect(),p=e.parent.getBoundingClientRect();const left=parseFloat(e.el.style.left)-(c.left-p.left+e.parent.scrollLeft);
+  const out=[];for(const e of ed.playheadElements||[]){const c=e.canvas.getBoundingClientRect(),p=e.parent.getBoundingClientRect();const ts=e.el.style.transform||'',ti=ts.indexOf('translate3d('),x=ti>=0?parseFloat(ts.slice(ti+12)):parseFloat(e.el.style.left)/* the playhead moves by transform (compositor) since the anti-stutter work; left as fallback */;const left=x-(c.left-p.left+e.parent.scrollLeft);
    out.push({overview:e.canvas===ed.options.overviewCanvas,scratch:e.canvas===ed.scratchCanvas,shown:e.el.style.display!=='none',pos:left/c.width})}
   return JSON.stringify({at,frames:ed.doc.frames,vs:ed.doc.viewport.start,ve:ed.doc.viewport.end,out})`));
  const over=m.out.find(o=>o.overview),lower=m.out.find(o=>!o.overview&&!o.scratch);
