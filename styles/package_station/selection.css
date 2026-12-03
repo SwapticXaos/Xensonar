@@ -16,3 +16,56 @@
 .xen-package-selection-note{padding:6px 5px 2px;color:#9ca3af;font-size:10px;line-height:1.4}
 @media(max-width:850px){.xen-package-selection-panel{left:auto;right:0;top:calc(100% + 10px)}}
 @media(max-width:650px){.xen-package-selection-panel{position:fixed;left:12px;right:12px;top:var(--xen-package-selection-top,240px);width:auto;max-height:calc(100dvh - var(--xen-package-selection-top,240px) - 14px)}}
+/* EYE-03: content-picker satellite, docked to the right edge of the square download button. It sits in the popup's own padding
+   (absolute), so the station keeps its size. The amber dot marks a partial selection while the picker is closed. */
+.xen-package-download-dock{position:relative;display:flex}
+.xen-package-contents-satellite{position:absolute;left:calc(100% - 1px);top:50%;transform:translateY(-50%);width:13px;height:30px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid rgba(8,145,178,.8);border-left:0;border-radius:0 7px 7px 0;background:rgba(8,51,68,.55);color:#a5f3fc;cursor:pointer}
+.xen-package-contents-satellite:hover,.xen-package-contents-satellite[aria-expanded=true]{background:rgba(14,116,144,.6);color:#ecfeff}
+.xen-package-contents-satellite:focus-visible{outline:2px solid #67e8f9;outline-offset:1px}
+.xen-package-contents-satellite[data-partial=true]::after{content:"";position:absolute;top:-3px;right:-3px;width:6px;height:6px;border-radius:50%;background:#fbbf24;box-shadow:0 0 0 1.5px #0a0a0a}
+/* EYE-03: Saved content inventory (the eye) — areas with sizes, a box only where deletion is possible, one footer for the selection. */
+.xen-archive-inventory{box-sizing:border-box;width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #155e75;border-radius:16px;background:#0a0a0a;color:#dff7ff;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#155e75 #0a0a0a}
+.xen-archive-inventory::backdrop{background:#000b}
+.xen-archive-inventory>*{margin-left:16px;margin-right:16px}
+.xen-eye-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:14px}
+.xen-eye-head h2{margin:0;font-size:18px;font-weight:650}
+.xen-eye-head p{margin:3px 0 0;font-size:12px;color:#9ca3af}
+.xen-eye-close{flex:0 0 auto;width:32px;height:32px;border:1px solid #155e75;border-radius:8px;font-size:20px;line-height:1;color:#cffafe;background:transparent;cursor:pointer}
+.xen-eye-where{margin-top:10px;border:1px solid rgba(14,116,144,.45);border-radius:10px;background:rgba(8,51,68,.18);font-size:12px}
+.xen-eye-where>summary{cursor:pointer;padding:7px 10px;color:#a5f3fc}
+.xen-eye-where>p{margin:0;padding:0 10px 8px;color:#b6c8cf;line-height:1.5}
+.xen-archive-inventory>[data-xen-storage-safety]{margin-top:6px}
+.xen-eye-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.xen-eye-tools>input{flex:1 1 220px;min-width:0;border:1px solid #155e75;border-radius:8px;background:#111;color:#e5faff;padding:6px 9px;font-size:13px}
+.xen-eye-tools>button,.xen-eye-foot>button{border:1px solid #155e75;border-radius:8px;background:transparent;color:#cffafe;padding:6px 10px;font-size:12px;cursor:pointer}
+.xen-eye-tools>button.is-good{border-color:#047857;background:rgba(6,78,59,.3);color:#a7f3d0}
+.xen-eye-tools>button:disabled,.xen-eye-foot>button:disabled{opacity:.45;cursor:default}
+.xen-eye-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:10px}
+.xen-eye-areas>button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid rgba(14,116,144,.45);border-radius:9px;background:rgba(10,10,10,.6);padding:6px 9px;color:#cffafe;cursor:pointer;text-align:left}
+.xen-eye-areas>button>b{font-size:12px;font-weight:650}
+.xen-eye-areas>button>span{font-size:11px;color:#8aa7b0}
+.xen-eye-areas>button[aria-pressed=true]{border-color:#22d3ee;background:rgba(8,51,68,.55)}
+.xen-eye-areas>button:disabled{opacity:.4;cursor:default}
+.xen-eye-status{margin-top:8px;font-size:13px;color:#cffafe}.xen-eye-status.is-good{color:#a7f3d0}.xen-eye-status.is-warn{color:#fcd34d}
+.xen-eye-area{margin-top:10px;border-top:1px solid rgba(14,116,144,.3)}
+.xen-eye-area-head{display:flex;align-items:baseline;gap:8px;width:100%;padding:8px 2px;border:0;background:transparent;color:#ecfeff;cursor:pointer;text-align:left}
+.xen-eye-area-head>strong{font-size:14px}
+.xen-eye-area-head>span:last-child{font-size:12px;color:#8aa7b0}
+.xen-eye-rows{display:flex;flex-direction:column;gap:4px;padding-bottom:4px}
+.xen-eye-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #1f2937;border-radius:8px;padding:6px 8px}
+.xen-eye-row.is-chosen{border-color:#b45309;background:rgba(120,53,15,.18)}
+.xen-eye-check{flex:0 0 16px;width:16px;height:16px;margin:0;accent-color:#f59e0b;cursor:pointer}
+.xen-eye-lock{flex:0 0 auto;min-width:16px;padding:1px 5px;border:1px solid #374151;border-radius:5px;color:#7b8a91;font-size:9px;letter-spacing:.06em;text-transform:uppercase;cursor:help}
+.xen-eye-name{flex:1 1 240px;min-width:0;display:flex;flex-direction:column}
+.xen-eye-name>strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.xen-eye-name>span{font-size:11px;color:#8aa7b0;overflow-wrap:anywhere}
+.xen-eye-btn{flex:0 0 auto;min-width:32px;height:28px;border:1px solid #155e75;border-radius:6px;background:transparent;color:#cffafe;padding:0 8px;font-size:12px;cursor:pointer}
+.xen-eye-details{flex:1 1 100%;border:1px solid #164e63;border-radius:6px;background:#060a0c;padding:6px 8px;font-size:11px;color:#b6c8cf;overflow-wrap:anywhere}
+.xen-eye-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 0 14px;background:#0a0a0a;border-top:1px solid rgba(14,116,144,.35);box-shadow:0 -10px 14px #0a0a0a;font-size:12px;color:#8aa7b0}
+.xen-eye-foot>span{flex:1}
+.xen-eye-foot.is-active>span{color:#fde68a}
+.xen-eye-foot>button.is-danger{border-color:#b91c1c;color:#fecaca}
+.xen-eye-foot.is-active>button.is-danger{background:rgba(127,29,29,.45)}
+.xen-eye-confirm>h2{margin:0;padding:15px 18px 10px;font:650 16px/1.35 system-ui,sans-serif;color:#e0f6ff;border-bottom:1px solid #334c61}
+.xen-eye-confirm>ul{margin:0;padding:10px 18px 0 34px;max-height:40vh;overflow:auto;color:#d9f3ff}
+.xen-eye-confirm>p{margin:0;padding:10px 18px 14px;color:#abc7d7}

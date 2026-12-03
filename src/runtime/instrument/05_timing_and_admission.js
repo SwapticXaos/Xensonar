@@ -20,6 +20,23 @@ function __xenConfirmArchiveOwnerRemoval(row){
   try{document.body.append(dialog);dialog.showModal();cancel.focus()}catch{dialog.remove();resolve(false)}
  });
 }
+/* EYE-03: one confirmation for a selection in the inventory (names, total size, what happens). */
+function __xenConfirmArchiveBatchRemoval(rows,bytes){
+ if(typeof document==='undefined'||typeof HTMLDialogElement==='undefined')return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const trigger=document.activeElement,dialog=document.createElement('dialog');dialog.className='xen-library-delete-dialog xen-eye-confirm';
+  const heading=document.createElement('h2');heading.id='xen-eye-confirm-title';heading.textContent='Delete '+rows.length+(rows.length===1?' saved entry':' saved entries')+' ('+Jte(bytes)+')?';dialog.setAttribute('aria-labelledby',heading.id);
+  const list=document.createElement('ul');for(const row of rows.slice(0,12)){const li=document.createElement('li');li.textContent=row.name+(row.bytes?' · '+Jte(row.bytes):'');list.append(li)}
+  if(rows.length>12){const li=document.createElement('li');li.textContent='… and '+(rows.length-12)+' more';list.append(li)}
+  const body=document.createElement('p');body.textContent='They are removed from this browser for good. Copies already placed inside compositions, packages you exported and WAV files you downloaded stay. If you might need them again, export a Workspace Package first.';
+  const actions=document.createElement('footer');actions.className='xen-library-delete-actions';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='xen-library-delete-cancel';cancel.textContent='Cancel';
+  const remove=document.createElement('button');remove.type='button';remove.className='xen-library-delete-approve';remove.textContent='Delete';actions.append(cancel,remove);dialog.append(heading,list,body,actions);
+  let settled=false;const finish=answer=>{if(settled)return;settled=true;dialog.close();dialog.remove();trigger?.isConnected&&trigger.focus?.({preventScroll:true});resolve(answer)};
+  cancel.onclick=()=>finish(false);remove.onclick=()=>finish(true);dialog.addEventListener('cancel',event=>{event.preventDefault();finish(false)});
+  try{document.body.append(dialog);dialog.showModal();cancel.focus()}catch{dialog.remove();resolve(false)}
+ });
+}
 /* EYE02: only orphaned saved resources may be removed here.
  * This is a conservative, read-only preflight. Session deletion stays in Meta.
  * The source owner still controls the actual deletion and its own reference rules. */
@@ -49,7 +66,7 @@ function __xenEye02AssertOrphan(row,storage=globalThis.localStorage){
   while(stack.length){
    const next=stack.pop();
    if(typeof next==='string'){
-    if(refs.has(next))throw Error('Still referenced in '+source+'. Delete the using session in Meta first.');
+    if(refs.has(next))throw Error(/working-session/.test(source)?'Still used in the current main room. Remove it there first.':/melodic-session/.test(source)?'Still used in the current Melodic session. Remove it there first.':/quick-menu/.test(source)?'Still used in the Quick Rack.':'Still used in a saved session ('+source+'). Delete that session in Meta first.');
    }else if(next&&typeof next==='object'){
     if(seen.has(next))continue;seen.add(next);
     if(++inspected>250000)throw Error('Session inventory too complex; no deletion.');
@@ -89,7 +106,23 @@ const __XenArchiveOwnerActions=Object.freeze({
   signal?.addEventListener('abort',()=>handle.noteOff?.(),{once:true});await handle.started;current();return {...handle,durationMs:row.owner==='entrophon'?2500:(Math.min(2,entry.instrument.articulation.durationSec)+entry.instrument.articulation.releaseSec+.2)*1000};
  },
  async remove(row,ask=__xenConfirmArchiveOwnerRemoval){
+  /* EYE-03: master recordings are owned by the recorder store (the same remove() its own Delete button uses);
+     samples by the Sample Database (the same strict delete Melodic Loop uses, after the shared reference check). */
+  if(row.owner==='recording'){
+   if(typeof row.itemId!=='string'||!row.itemId)throw Error('Recording has no verified identity; no deletion.');
+   if(__xenLongMasterPCM.isRecording(row.itemId))throw Error('This recording is still running; stop it first.');
+   if(!await ask(row))return false;
+   if(__xenLongMasterPCM.isRecording(row.itemId))throw Error('This recording is still running; stop it first.');
+   await __xenLongMasterPCM.remove(row.itemId,row.parts||0);
+   window.dispatchEvent(new CustomEvent('xensonar:long-archives-changed',{detail:{id:row.itemId}}));
+   return true;
+  }
   __xenEye02AssertOrphan(row);
+  if(row.owner==='sample'){
+   if(!await ask(row))return false;
+   __xenEye02AssertOrphan(row);
+   return DP(row.itemId);
+  }
   if(row.owner==='bass')return Fce(row.itemId);
   if(row.materialId)return LI(row.materialId);
   if(!['nodal','entrophon','melodicProject'].includes(row.owner))throw Error('Manage this entry in its source library.');
@@ -132,34 +165,86 @@ function __XenArchiveInventory({open,onClose,selection}){
   catch(reason){if(ticket===inspectGeneration.current)setDetails({id:row.id,error:reason?.message??String(reason)})}
  };
  const preview=async row=>{if(playing===row.id){stop();return}stop();const token=generation.current;setError(null);try{if(__XenArchiveOwnerActions.available(row)){const controller=new AbortController();ownerAbort.current=controller;const handle=await __XenArchiveOwnerActions.preview(row,controller.signal);if(token!==generation.current){handle.noteOff?.();return}ownerPreview.current=handle;ownerTimer.current=setTimeout(()=>{if(token===generation.current)stop()},handle.durationMs??2500);setPlaying(row.id);return;}if(row.native&&__XenMetaAudition.available(row.native)){nativeOwner.current=__xenGridKey(row.native);await __XenMetaAudition.toggle(row.native);if(token===generation.current)setPlaying(row.id);return;}const blob=await __xenPackageStation4().catalogueAudio(row);if(token!==generation.current)return;url.current=URL.createObjectURL(blob);const audio=new Audio(url.current);player.current=audio;audio.onended=()=>{if(token===generation.current)stop()};audio.onerror=()=>{if(token===generation.current){stop();setError('This saved audio could not be previewed.')}};await audio.play();if(token===generation.current)setPlaying(row.id)}catch(reason){if(token===generation.current){stop();setError(reason.message??String(reason))}}};
- const remove=async()=>{stop();setLoading(true);setError(null);try{for(const row of rows.filter(item=>selected.includes(item.id)&&item.managed)){const removed=await __XenArchiveOwnerActions.remove(row);if(!removed)break;}await load()}catch(reason){setError(reason.message??String(reason))}finally{setLoading(false)}};
+ /* EYE-03: one confirmation for the whole selection, then every row through its owner; one refused row does not stop the others. */
+ const [area,setArea]=P.useState('all'),[folded,setFolded]=P.useState(()=>({preferences:true,internal:true}));
+ const removable=row=>!!row.managed&&!(row.owner==='recording'&&__xenLongMasterPCM.isRecording(row.itemId));
+ const remove=async()=>{
+  const chosen=rows.filter(item=>selected.includes(item.id)&&removable(item));if(!chosen.length)return;
+  const bytes=chosen.reduce((sum,row)=>sum+(row.bytes||0),0);
+  if(!await __xenConfirmArchiveBatchRemoval(chosen,bytes))return;
+  stop();setLoading(true);setError(null);setNotice(null);const failed=[];let done=0,freed=0;
+  try{for(const row of chosen){try{if(await __XenArchiveOwnerActions.remove(row,()=>Promise.resolve(true))){done++;freed+=row.bytes||0}else failed.push(row.name+': not found')}catch(reason){failed.push(row.name+': '+(reason?.message??String(reason)))}}
+   await load();
+   setNotice(done?'Deleted '+done+(done===1?' entry':' entries')+' · '+Jte(freed)+' freed.':null);
+   if(failed.length)setError('Not deleted: '+failed.slice(0,4).join(' · ')+(failed.length>4?' · +'+(failed.length-4)+' more':''));
+  }finally{setLoading(false)}
+ };
+ const choose=(row,checked)=>{
+  if(!checked){setSelected(ids=>ids.filter(id=>id!==row.id));return}
+  try{if(row.owner!=='recording')__xenEye02AssertOrphan(row);setError(null);setSelected(ids=>ids.includes(row.id)?ids:[...ids,row.id])}catch(reason){setError(row.name+': '+(reason.message??String(reason)))}
+ };
  if(!open)return null;
- const labels=Object.fromEntries(__XenPackageSelection41.groups.flatMap(group=>group.items));
- const totalBytes=rows.reduce((sum,r)=>sum+(r.bytes||0),0),selectedBytes=rows.reduce((sum,r)=>sum+(r.inPackage?(r.bytes||0):0),0);
- const filtered=rows.filter(row=>(row.name+' '+(labels[row.category]??row.category)).toLowerCase().includes(query.toLowerCase()));
- const visible=sortBySize?[...filtered].sort((a,b)=>(b.bytes||0)-(a.bytes||0)):filtered;
- return u.jsxs('dialog',{ref,className:'xen-archive-inventory',onCancel:event=>{event.preventDefault();stop();onClose()},onKeyDown:event=>event.stopPropagation(),style:{width:'min(1000px,calc(100vw - 24px))',maxHeight:'calc(100dvh - 24px)',padding:'16px',border:'1px solid #155e75',borderRadius:'16px',background:'#0a0a0a',color:'#dff7ff',overflow:'auto'},'aria-labelledby':'xen-archive-title',children:[
-  u.jsxs('header',{className:'flex items-start justify-between gap-3',children:[u.jsxs('div',{children:[u.jsx('h2',{id:'xen-archive-title',className:'text-lg font-semibold',children:'Saved content · Package Station'}),u.jsx('p',{className:'mt-1 text-xs text-neutral-400',children:rows.length+' entries · Stored: '+Jte(totalBytes)+' · Selected for export: '+Jte(selectedBytes)+' (including dependencies).'}),u.jsx(__XenStorageSafetyLine,{safety,retry:()=>{setSafety(null);__xenStoragePersistence.ask(true).then(setSafety)}})]}),u.jsx('button',{type:'button',onClick:()=>{stop();onClose()},'aria-label':'Close archive inventory',className:'h-8 w-8 rounded border border-cyan-800 text-xl',children:'×'})]}),
-  u.jsxs('div',{className:'my-3 flex flex-wrap items-center gap-2',children:[u.jsx('input',{type:'search',value:query,onChange:event=>setQuery(event.target.value),placeholder:'Find a name or content type','aria-label':'Search archive',className:'min-w-0 flex-1 rounded border border-cyan-800 bg-neutral-900 px-2 py-2 text-sm'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>setSortBySize(v=>!v),title:'Toggle sorting by largest entries first',className:'rounded border border-cyan-800 px-3 py-2 text-xs',children:sortBySize?'Largest first':'Default order'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>void optimize(),title:'Compact legacy 5-channel PCM, trim full-song donor assets to their saved loop mask, and remove unreferenced orphan assets',className:'rounded border border-emerald-700 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200',children:'Optimize Storage'}),u.jsx('button',{type:'button',disabled:loading,onClick:()=>void load(),className:'rounded border border-cyan-800 px-3 py-2 text-xs',children:'Refresh'}),u.jsx('button',{type:'button',disabled:loading||!selected.length,onClick:()=>void remove(),className:'rounded border border-red-700 px-3 py-2 text-xs text-red-200',children:'Delete Selected ('+selected.length+')'})]}),
-  u.jsx('p',{className:'mb-3 text-xs text-neutral-400',children:'Details öffnet jeden gespeicherten Eintrag ohne Änderung. Nicht jeder Eintrag enthält eine abspielbare Audiodatei. Löschen ist nur über geprüfte Bibliotheks-Owner möglich. Export ✓ zeigt lediglich die Paket-Rubrik: Paketinhalt wird separat gewählt, keine Einzelauswahl pro Zeile. Bei Material / Bass werden bekannte Session-Verweise nach Auswahl angezeigt.'}),
-  u.jsx('button',{type:'button',disabled:loading,onClick:()=>{localStorage.removeItem('xensonar:melodic-import-hidden:v1');window.dispatchEvent(new CustomEvent('xensonar:import-slots-restore'));setError('Removed import slots are visible again.');},className:'mb-3 rounded border border-fuchsia-800 px-2 py-1 text-xs',children:'Restore removed import slots'}),
-  loading?u.jsx('p',{role:'status',children:'Reading archive …'}):null,notice?u.jsx('p',{role:'status',className:'mb-2 text-sm text-emerald-200',children:notice}):null,error?u.jsx('p',{role:'status',className:'mb-2 text-sm text-amber-200',children:error}):null,
-  u.jsx('div',{className:'space-y-2',children:visible.map(row=>u.jsxs('article',{className:'flex flex-wrap items-center gap-2 rounded border border-neutral-800 p-2',children:[
-   u.jsx('input',{type:'checkbox',disabled:loading||!row.managed,checked:selected.includes(row.id),'aria-label':'Select '+row.name+' for deletion from local library',title:row.managed?'Delete with reference confirmation':'Manage this entry in its source library',onChange:event=>{if(event.target.checked){try{__xenEye02AssertOrphan(row);setError(null);setSelected(ids=>ids.includes(row.id)?ids:[...ids,row.id])}catch(reason){setError(reason.message??String(reason))}}else setSelected(ids=>ids.filter(id=>id!==row.id))}}),
-   u.jsxs('div',{className:'min-w-0 flex-1',children:[u.jsx('strong',{className:'block break-words text-sm',children:row.name}),u.jsx('span',{className:'text-xs text-neutral-400',children:(labels[row.category]??row.category)+(row.bytes?' · '+Jte(row.bytes):'')+(row.usedIn?' · Used in: '+row.usedIn:'')})]}),
-   u.jsx('span',{className:row.inPackage?'text-xs text-cyan-200':'text-xs text-neutral-500',children:row.inPackage?'Export ✓':'Export —'}),
-   (row.previewable||__XenArchiveOwnerActions.available(row)||(row.native&&__XenMetaAudition.available(row.native)))?u.jsx('button',{type:'button',disabled:loading,onClick:()=>void preview(row),'aria-label':(playing===row.id?'Stop ':'Preview ')+row.name,className:'h-8 min-w-8 rounded border border-cyan-700 px-2',children:playing===row.id?'■':'▶'}):u.jsx('span',{className:'text-[10px] text-neutral-500',children:'Keine direkte Audio-Vorschau'}),
-   u.jsx('button',{type:'button',disabled:loading,onClick:()=>void inspect(row),'aria-label':'Details '+row.name,'aria-expanded':details?.id===row.id,className:'h-8 rounded border border-cyan-800 px-2 text-xs',children:'Details'}),
-   details?.id===row.id?u.jsx('section',{className:'w-full rounded border border-cyan-900 bg-neutral-950 p-2 text-xs text-neutral-300','aria-label':'Eintragsdetails',children:details.pending?'Eintrag wird schreibgeschützt geprüft …':details.error?'Inspektion nicht möglich: '+details.error:u.jsxs('div',{className:'space-y-1 break-words',children:[
-    u.jsx('div',{children:'Quelle: '+details.data.location}),
-    u.jsx('div',{children:'Schlüssel: '+String(details.data.key).slice(0,200)}),
-    u.jsx('div',{children:'Typ: '+details.data.summary.kind+' · '+(labels[details.data.category]??details.data.category)}),
-    u.jsx('div',{children:'Inhalt: '+(details.data.summary.fields.join(' · ')||'Keine benannten Felder')}),
-    u.jsx('div',{children:'Binärinhalt: '+details.data.summary.blobCount+' Blob(s) · '+Jte(details.data.summary.blobBytes)+'; '+details.data.summary.binaryCount+' Binär-/PCM-Kandidat(en) · '+Jte(details.data.summary.binaryBytes)+(details.data.summary.truncated?' · nur begrenzt untersucht':'')}),
-    u.jsx('div',{children:details.data.managed?'Löschung über Bibliotheks-Owner nach Bestätigung möglich.':'Nur anzeigen: Für diesen Typ ist hier kein sicherer Owner-Löschpfad registriert.'}),
-    u.jsx('div',{children:'Exportstatus betrifft die gewählte Rubrik, nicht einen einzeln auswählbaren Datensatz.'})
+ const groups=__XenPackageSelection41.groups,labels=Object.fromEntries(groups.flatMap(group=>group.items));
+ const areaOf=Object.fromEntries(groups.flatMap(group=>group.items.map(([id])=>[id,group.id])));
+ const areaShort={projects:'Projects',audio:'Audio & material',music:'Instruments & templates',preferences:'Settings',internal:'Backups & internals'};
+ const size=list=>list.reduce((sum,r)=>sum+(r.bytes||0),0);
+ const totalBytes=size(rows),selectedBytes=rows.reduce((sum,r)=>sum+(r.inPackage?(r.bytes||0):0),0);
+ const why=row=>row.source==='runtime'?['Live','The current working state of an open room; it is saved with the room.']:
+  row.recording?.stem?['Stems','Stem archive of the stem recorder; it removes leftovers on its own.']:
+  row.owner==='recording'?['Recording','This recording is still running. Stop it first.']:
+  row.category==='sessions'?['Meta','Sessions are managed (and deleted) in the Meta menu.']:
+  row.category==='unusedAssets'?['Optimize','Unused Forge audio is removed with Optimize Storage.']:
+  areaOf[row.category]==='internal'?['Auto','Automatic backup or mirror; XenSonar keeps and trims it itself.']:
+  areaOf[row.category]==='preferences'?['Setting','A setting, not a saved item. It is changed in its room.']:
+  ['Room','This kind of entry is managed in its own room or editor.'];
+ const term=query.trim().toLowerCase();
+ const matches=rows.filter(row=>!term||(row.name+' '+(labels[row.category]??row.category)+' '+(row.db??row.key??'')).toLowerCase().includes(term));
+ const order=list=>sortBySize?[...list].sort((a,b)=>(b.bytes||0)-(a.bytes||0)):list;
+ const sections=groups.map(group=>({group,list:order(matches.filter(row=>areaOf[row.category]===group.id))})).filter(s=>s.list.length);
+ if(sortBySize)sections.sort((a,b)=>size(b.list)-size(a.list)); // cleanup starts where the space is
+ const shown=area==='all'?sections:sections.filter(s=>s.group.id===area);
+ const chosen=rows.filter(row=>selected.includes(row.id)),chosenBytes=size(chosen);
+ const where=row=>row.source==='database'?'IndexedDB · '+row.db:row.source==='local'?'localStorage':row.source==='session'?'sessionStorage':'Live state';
+ const rowView=row=>{const can=removable(row),[tag,tip]=can?[null,null]:why(row);const playable=row.previewable||__XenArchiveOwnerActions.available(row)||(row.native&&__XenMetaAudition.available(row.native));
+  return u.jsxs('article',{className:'xen-eye-row'+(selected.includes(row.id)?' is-chosen':''),'data-xen-eye-row':row.owner??row.category,children:[
+   can?u.jsx('input',{type:'checkbox',className:'xen-eye-check',disabled:loading,checked:selected.includes(row.id),'aria-label':'Select '+row.name+' for deletion',onChange:event=>choose(row,event.target.checked)})
+    :u.jsx('span',{className:'xen-eye-lock',title:tip,'aria-label':'Not deletable here: '+tip,children:tag}),
+   u.jsxs('div',{className:'xen-eye-name',children:[u.jsx('strong',{children:row.name}),u.jsx('span',{children:[labels[row.category]??row.category,row.bytes?Jte(row.bytes):null,where(row),row.usedIn?'Used in: '+row.usedIn:null].filter(Boolean).join(' · ')})]}),
+   playable?u.jsx('button',{type:'button',className:'xen-eye-btn',disabled:loading,onClick:()=>void preview(row),'aria-label':(playing===row.id?'Stop ':'Preview ')+row.name,children:playing===row.id?'■':'▶'}):null,
+   u.jsx('button',{type:'button',className:'xen-eye-btn',disabled:loading,onClick:()=>void inspect(row),'aria-label':'Details '+row.name,'aria-expanded':details?.id===row.id,children:'Details'}),
+   details?.id===row.id?u.jsx('section',{className:'xen-eye-details','aria-label':'Entry details',children:details.pending?'Reading entry (read-only) …':details.error?'Cannot inspect: '+details.error:u.jsxs('div',{children:[
+    u.jsx('div',{children:'Stored in: '+details.data.location}),
+    u.jsx('div',{children:'Key: '+String(details.data.key).slice(0,200)}),
+    u.jsx('div',{children:'Type: '+details.data.summary.kind+' · '+(labels[details.data.category]??details.data.category)+' · owner: '+details.data.owner}),
+    u.jsx('div',{children:'Fields: '+(details.data.summary.fields.join(' · ')||'none')}),
+    u.jsx('div',{children:'Binary: '+details.data.summary.blobCount+' blob(s) · '+Jte(details.data.summary.blobBytes)+'; '+details.data.summary.binaryCount+' PCM/binary block(s) · '+Jte(details.data.summary.binaryBytes)+(details.data.summary.truncated?' · partly inspected':'')}),
+    u.jsx('div',{children:can?'Can be deleted here (after a reference check).':'Not deletable here: '+tip}),
+    u.jsx('div',{children:row.inPackage?'Included in the package selection.':'Not in the current package selection.'})
    ]})}):null
-  ]},row.id))})
+  ]},row.id)};
+ return u.jsxs('dialog',{ref,className:'xen-archive-inventory',onCancel:event=>{event.preventDefault();stop();onClose()},onKeyDown:event=>event.stopPropagation(),'aria-labelledby':'xen-archive-title',children:[
+  u.jsxs('header',{className:'xen-eye-head',children:[u.jsxs('div',{children:[u.jsx('h2',{id:'xen-archive-title',children:'Saved content'}),u.jsx('p',{children:rows.length+' entries · '+Jte(totalBytes)+' stored · '+Jte(selectedBytes)+' in the package selection'})]}),u.jsx('button',{type:'button',onClick:()=>{stop();onClose()},'aria-label':'Close archive inventory',className:'xen-eye-close',children:'×'})]}),
+  u.jsxs('details',{className:'xen-eye-where',children:[u.jsx('summary',{children:'Where is this stored? On this computer, in this browser — not in a cloud.'}),
+   u.jsx('p',{children:'Everything listed here lives in the site data of this page inside your browser profile on this computer (IndexedDB for audio and libraries, localStorage for settings and small lists). Nothing is uploaded. Another browser, another browser profile or a private window does not see it. If you clear this site’s data in the browser (or the browser frees space on its own while storage is not protected), all of it is gone — a Workspace Package (download button) is your copy.'}),
+   u.jsx('p',{children:'The browser keeps it in its own database files in the profile folder; they are not meant to be opened by hand. Clean up here instead: tick entries and delete them, or use Optimize Storage for unused Forge audio.'})]}),
+  u.jsx(__XenStorageSafetyLine,{safety,retry:()=>{setSafety(null);__xenStoragePersistence.ask(true).then(setSafety)}}),
+  u.jsxs('div',{className:'xen-eye-tools',children:[u.jsx('input',{type:'search',value:query,onChange:event=>setQuery(event.target.value),placeholder:'Find a name or content type','aria-label':'Search archive'}),
+   u.jsx('button',{type:'button',disabled:loading,onClick:()=>setSortBySize(v=>!v),title:'Toggle sorting by largest entries first',children:sortBySize?'Largest first':'Stored order'}),
+   u.jsx('button',{type:'button',disabled:loading,onClick:()=>void optimize(),title:'Compact legacy 5-channel PCM, trim full-song donor assets to their saved loop mask, and remove unreferenced orphan assets',className:'is-good',children:'Optimize Storage'}),
+   u.jsx('button',{type:'button',disabled:loading,onClick:()=>void load(),children:'Refresh'}),
+   u.jsx('button',{type:'button',disabled:loading,title:'Show import slots again that were removed from the Melodic list',onClick:()=>{localStorage.removeItem('xensonar:melodic-import-hidden:v1');window.dispatchEvent(new CustomEvent('xensonar:import-slots-restore'));setNotice('Removed import slots are visible again.')},children:'Restore import slots'})]}),
+  u.jsxs('nav',{className:'xen-eye-areas','aria-label':'Storage areas',children:[
+   u.jsxs('button',{type:'button','aria-pressed':area==='all',onClick:()=>setArea('all'),children:[u.jsx('b',{children:'All'}),u.jsx('span',{children:Jte(totalBytes)})]}),
+   ...groups.map(group=>{const list=rows.filter(row=>areaOf[row.category]===group.id);return u.jsxs('button',{type:'button','aria-pressed':area===group.id,disabled:!list.length,onClick:()=>setArea(group.id),title:group.label,children:[u.jsx('b',{children:areaShort[group.id]??group.label}),u.jsx('span',{children:list.length?Jte(size(list))+' · '+list.length:'empty'})]},group.id)})]}),
+  loading?u.jsx('p',{role:'status',className:'xen-eye-status',children:'Reading archive …'}):null,notice?u.jsx('p',{role:'status',className:'xen-eye-status is-good',children:notice}):null,error?u.jsx('p',{role:'status',className:'xen-eye-status is-warn',children:error}):null,
+  ...shown.map(({group,list})=>{const isFolded=!term&&area==='all'&&folded[group.id],deletable=list.filter(removable).length;
+   return u.jsxs('section',{className:'xen-eye-area','data-xen-eye-area':group.id,children:[
+    u.jsxs('button',{type:'button',className:'xen-eye-area-head','aria-expanded':!isFolded,onClick:()=>setFolded(f=>({...f,[group.id]:!isFolded})),children:[u.jsx('span',{'aria-hidden':true,children:isFolded?'▸':'▾'}),u.jsx('strong',{children:group.label}),u.jsx('span',{children:list.length+' · '+Jte(size(list))+(deletable?' · '+deletable+' deletable':' · nothing to delete here')})]}),
+    isFolded?null:u.jsx('div',{className:'xen-eye-rows',children:list.map(rowView)})]},group.id)}),
+  !loading&&!shown.length?u.jsx('p',{className:'xen-eye-status',children:term?'Nothing matches the search.':'Nothing stored yet.'}):null,
+  u.jsxs('footer',{className:'xen-eye-foot'+(chosen.length?' is-active':''),children:[u.jsx('span',{children:chosen.length?chosen.length+' selected · '+Jte(chosenBytes):'Tick entries to delete them. Only entries with a box can be deleted here.'}),
+   chosen.length?u.jsx('button',{type:'button',disabled:loading,onClick:()=>setSelected([]),children:'Clear'}):null,
+   u.jsx('button',{type:'button',className:'is-danger',disabled:loading||!chosen.length,onClick:()=>void remove(),children:'Delete selected ('+chosen.length+')'})]})
  ]});
 }
 function Zte({open,onToggleOpen,onOpenMaterialschmiede}){
@@ -167,6 +252,10 @@ function Zte({open,onToggleOpen,onOpenMaterialschmiede}){
  const [chooseMode,setChooseMode]=P.useState(false),[download,setDownload]=P.useState(null),[alias,setAlias]=P.useState(GP),[busy,setBusy]=P.useState(false),[error,setError]=P.useState(null);
  const catalogue=__XenPackageSelection41,[selection,setSelection]=P.useState(()=>catalogue.all());
  const [inventoryOpen,setInventoryOpen]=P.useState(false);
+ /* EYE-03: the content picker is closed until its satellite (docked to the download button) is clicked; closing the
+    station closes it too. The selection itself is kept for the page session. */
+ const [contentsOpen,setContentsOpen]=P.useState(false);
+ P.useEffect(()=>{if(!open)setContentsOpen(false)},[open]);
  P.useEffect(()=>()=>Ox(download),[download]);
  P.useLayoutEffect(()=>{if(!open)return;const measure=()=>{const popup=popupRef.current,trigger=triggerRef.current;if(!popup||!trigger)return;if(window.innerWidth<=650){const box=trigger.getBoundingClientRect();Object.assign(popup.style,{position:'fixed',right:'12px',left:'auto',top:Math.max(12,box.bottom+8)+'px'})}else{for(const key of ['position','right','left','top'])popup.style[key]=''}popup.style.setProperty('--xen-package-selection-top',Math.round(popup.getBoundingClientRect().bottom+10)+'px')};measure();window.addEventListener('resize',measure);window.addEventListener('scroll',measure,{passive:true});return()=>{window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure)}},[open,download,busy,error]);
  const clearDownload=()=>setDownload(value=>(Ox(value),null));
@@ -187,7 +276,7 @@ function Zte({open,onToggleOpen,onOpenMaterialschmiede}){
  };
  const downloadName=item=>item.extension==='.xenpack'?vw(alias).replace(/[^\p{L}\p{N}._-]+/gu,'_')+'.xenpack':Ote(item,vw(alias));
  const shortcut=(label,title,action)=>u.jsx('button',{type:'button',className:'xen-package-shortcut',disabled:busy,onClick:action,title,'aria-label':title,children:label});
- const choices=open&&!chooseMode?u.jsxs('aside',{'aria-label':'Paketinhalt','data-xen-package-selection':true,className:'xen-package-selection-panel rounded-2xl border border-cyan-800/70 bg-neutral-950/95 p-2 shadow-2xl shadow-black/60 backdrop-blur',children:[
+ const choices=open&&!chooseMode&&contentsOpen?u.jsxs('aside',{id:'xen-package-contents','aria-label':'Paketinhalt','data-xen-package-selection':true,className:'xen-package-selection-panel rounded-2xl border border-cyan-800/70 bg-neutral-950/95 p-2 shadow-2xl shadow-black/60 backdrop-blur',children:[
   u.jsxs('div',{className:'xen-package-selection-heading',children:[u.jsx('strong',{children:'Paketinhalt'}),u.jsx('span',{children:selectedCount+' / '+catalogue.ids.length})]}),
   u.jsxs('div',{className:'xen-package-selection-tools',children:[shortcut('Alle','Alle Rubriken auswählen',()=>change(catalogue.all())),shortcut('Keine','Alle Rubriken abwählen',()=>change(catalogue.none())),shortcut('Invertieren','Gesamte Auswahl invertieren',()=>change(previous=>Object.fromEntries(catalogue.ids.map(id=>[id,!previous[id]]))))]}),
   ...catalogue.groups.map(group=>{
@@ -214,7 +303,10 @@ function Zte({open,onToggleOpen,onOpenMaterialschmiede}){
     u.jsxs('div',{className:'flex justify-center gap-2',children:[
      u.jsx('button',{type:'button',onClick:requestImport,disabled:busy,className:'flex h-14 w-14 items-center justify-center rounded-xl border border-amber-600/80 bg-amber-950/25 text-amber-100 hover:bg-amber-900/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',title:'Load Workspace Package: Restore a .xenpack or JSON package in Replace, Additive, or Differential mode.','aria-label':'Load Workspace Package',children:u.jsx(Xte,{})}),
      u.jsx('button',{type:'button',onClick:()=>setInventoryOpen(true),disabled:busy,className:'flex h-14 w-14 items-center justify-center rounded-xl border border-cyan-600/80 bg-cyan-950/30 text-cyan-100 hover:bg-cyan-900/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70',title:'Inspect the archive and selected package contents','aria-label':'Open Archive Inventory',children:u.jsxs('svg',{width:30,height:30,viewBox:'0 0 32 32',fill:'none','aria-hidden':true,children:[u.jsx('path',{d:'M3 16 Q16 1 29 16 Q16 31 3 16 Z',stroke:'currentColor',strokeWidth:2}),u.jsx('circle',{cx:16,cy:16,r:5,stroke:'currentColor',strokeWidth:2})]})}),
-     u.jsx('button',{type:'button',onClick:()=>void prepare(),disabled:busy||selectedCount===0,className:'flex h-14 w-14 items-center justify-center rounded-xl border border-cyan-600/80 bg-cyan-950/30 text-cyan-100 hover:bg-cyan-900/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 disabled:cursor-wait disabled:opacity-60',title:selectedCount?'Download the selected workspace content.':'Select at least one category.','aria-label':'Prepare Workspace Package',children:u.jsx(Yte,{})})
+     u.jsxs('div',{className:'xen-package-download-dock',children:[
+      u.jsx('button',{type:'button',onClick:()=>void prepare(),disabled:busy||selectedCount===0,className:'flex h-14 w-14 items-center justify-center rounded-xl border border-cyan-600/80 bg-cyan-950/30 text-cyan-100 hover:bg-cyan-900/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 disabled:cursor-wait disabled:opacity-60',title:selectedCount?'Download the selected workspace content.':'Select at least one category.','aria-label':'Prepare Workspace Package',children:u.jsx(Yte,{})}),
+      u.jsx('button',{type:'button',className:'xen-package-contents-satellite','data-partial':selectedCount<catalogue.ids.length?'true':undefined,onClick:()=>setContentsOpen(v=>!v),'aria-expanded':contentsOpen,'aria-controls':'xen-package-contents','aria-label':'Choose package contents',title:'Choose package contents ('+selectedCount+' of '+catalogue.ids.length+' categories)',children:u.jsx('svg',{width:8,height:12,viewBox:'0 0 8 12','aria-hidden':true,children:u.jsx('path',{d:contentsOpen?'M6 1 1.5 6 6 11':'M2 1 6.5 6 2 11',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'})})})
+     ]})
     ]}),
     busy?u.jsx('div',{className:'mt-2 rounded-lg border border-cyan-800/50 bg-cyan-950/20 px-2 py-1.5 text-center text-[10px] uppercase tracking-[0.16em] text-cyan-100/80',children:'Preparing package …'}):null,
     download?.completed?u.jsx('div',{className:'mt-2 p-2 text-emerald-100',children:'Workspace package saved · '+Jte(download.byteLength)+(download.summary?` (${download.summary.records} records)`:'')}):download?u.jsxs('div',{className:'mt-2 rounded-xl border border-emerald-700/70 bg-emerald-950/20 p-2 text-[11px] text-emerald-100',children:[

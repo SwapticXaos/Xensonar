@@ -6,7 +6,10 @@ const out=path.join(__dirname,'../test-results-p41');fs.mkdirSync(out,{recursive
 (async()=>{
  const browser=await pw.chromium.launch({executablePath:executable,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});try{
  const a=await go(browser),page=a.page;const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
- await page.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=page.getByRole('complementary',{name:'Paketinhalt'});await panel.waitFor();
+ await page.getByRole('button',{name:'Open Package Station',exact:true}).click();const panel=page.getByRole('complementary',{name:'Paketinhalt'});
+ // EYE-03: the picker stays closed until its satellite on the download button is clicked
+ await page.waitForTimeout(200);assert.equal(await panel.count(),0,'contents are hidden when the station opens');
+ const satellite=page.getByRole('button',{name:'Choose package contents',exact:true});await satellite.click();await panel.waitFor();assert.equal(await satellite.getAttribute('aria-expanded'),'true');
  assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),28);const keyboardBox=panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true});await keyboardBox.focus();await keyboardBox.press('Space');assert(!(await keyboardBox.isChecked()));await keyboardBox.press('Space');assert(await keyboardBox.isChecked());
  for(const group of ['Projekte & Arbeitsstände','Audio & Material','Instrumente & Vorlagen','Einstellungen & Sammlungen','Interne Sicherungen & Altbestände'])assert(await panel.getByRole('checkbox',{name:group+' auswählen',exact:true}).isChecked());
  const positions=[];
@@ -18,7 +21,7 @@ const out=path.join(__dirname,'../test-results-p41');fs.mkdirSync(out,{recursive
  await panel.getByRole('button',{name:'Nur Audio & Material',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),3);
  await panel.getByRole('button',{name:'Alles außer Samples & Uploads',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),27);assert(!(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked()));assert(await panel.getByRole('checkbox',{name:'Audio & Material auswählen',exact:true}).evaluate(el=>el.indeterminate));
  await panel.getByRole('button',{name:'Gesamte Auswahl invertieren',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);assert(await panel.getByRole('checkbox',{name:'Samples & Uploads',exact:true}).isChecked());
- await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.count(),0);await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);
+ await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.count(),0);await page.getByRole('button',{name:'Open Package Station',exact:true}).click();assert.equal(await panel.count(),0,'reopened station starts with the picker closed');await satellite.click();assert.equal(await panel.locator('[data-xen-package-category] input:checked').count(),1);
  // Populate actual namespaces; an orphan and an unrelated sample must not be read.
  await page.evaluate(async()=>{
   const open=(name,version,create)=>new Promise((resolve,reject)=>{const q=indexedDB.open(name,version);q.onupgradeneeded=()=>create(q.result);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});

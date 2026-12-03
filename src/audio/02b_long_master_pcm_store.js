@@ -30,6 +30,8 @@ const __xenLongMasterPCM=(()=>{
   const DB='xensonar-master-long-sessions-v1', STORE='pcm', TAKES='takes';
   const BATCH_BYTES=4194304, MAX_QUEUED_BYTES=33554432, SEGMENT_SECONDS=600;
   let connection=null;
+  /* EYE-03: takes still being written in this page (their checkpoints already read 'partial'); never offered for deletion */
+  const openTakes=new Set();
   function database(){
     if(connection)return connection;
     connection=globalThis.__XenIDB.open(DB,1,{
@@ -96,6 +98,7 @@ const __xenLongMasterPCM=(()=>{
     let writing=Promise.resolve(),closed=false;
     const base={id,schemaVersion:2,format:'float32-le-interleaved',channels:2,sampleRate,createdAt:Date.now(),status:'recording',frames:0,committedFrames:0,parts:0,chunkBytes:BATCH_BYTES,updatedAt:Date.now(),...(extra&&typeof extra==='object'?extra:{})};
     await requestValue(TAKES,'put',base);
+    openTakes.add(id);
     function flush(){
       if(!pendingBytes)return;
       if(writeError)throw writeError;
@@ -142,7 +145,7 @@ const __xenLongMasterPCM=(()=>{
       },
       async finish(partial=false){
         if(this.meta)return this.meta;
-        closed=true;
+        closed=true;openTakes.delete(id);
         // Even partial sessions retain already captured samples for recovery.
         if(!writeError)flush();
         await writing;
@@ -152,7 +155,7 @@ const __xenLongMasterPCM=(()=>{
         else await requestValue(TAKES,'delete',id);
         return meta;
       },
-      async discard(){closed=true;pending=[];pendingBytes=0;
+      async discard(){closed=true;openTakes.delete(id);pending=[];pendingBytes=0;
         try{await writing;}catch{};
         await remove(id,parts);
       }
@@ -321,6 +324,6 @@ const __xenLongMasterPCM=(()=>{
     }
     return out;
   }
-  return {create,latest,list,remove,purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,getStereoPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
+  return {create,latest,list,remove,isRecording:id=>openTakes.has(id),purgeStems,streamFrames,readFrames,exportWhole,exportRange,getPeaks,getStereoPeaks,exportPart,numberOfSegments,BATCH_BYTES,SEGMENT_SECONDS};
 })();
 

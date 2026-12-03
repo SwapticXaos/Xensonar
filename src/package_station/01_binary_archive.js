@@ -1594,6 +1594,9 @@ function __createXenPackageStation4(env=globalThis) {
    if(row.itemId!==null&&row.itemId!==undefined)check(value?.id===row.itemId,'Eintrag wurde verändert; Bestand aktualisieren.');
    location=(storage===env.localStorage?'localStorage':'sessionStorage')+' / '+row.key;
    owner=row.owner||'Speichereigentümer nicht zugeordnet';
+  }else if(row.source==='database'&&row.db===LONG_MASTER_DB&&row.store==='pcm'){
+   value={type:'recording-fragments',recordingId:row.key,batches:row.parts??0};
+   location='IndexedDB / '+row.db+' / pcm';owner='Master Recording';
   }else if(row.source==='database'){
    check(dbKey(row.db),'Unbekannte Datenbank.');
    // Opening a deleted database without a version would otherwise recreate it.
@@ -1607,13 +1610,39 @@ function __createXenPackageStation4(env=globalThis) {
     check(value!==undefined,'Eintrag wurde gelöscht; Bestand aktualisieren.');
    }finally{db.close()}
    location='IndexedDB / '+row.db+' / '+row.store;
-   owner=row.managed?'Materialbibliothek':'Kein sicherer Löschpfad für diesen Speicher-Owner im Auge';
+   owner=row.owner==='sample'?'Sample Database':row.owner==='recording'?'Master Recording':row.managed?'Materialbibliothek':'Kein sicherer Löschpfad für diesen Speicher-Owner im Auge';
   }else if(row.source==='runtime'){
    value={type:'runtime',state:'Aktueller Laufzeitstatus, keine separat gespeicherte Audio-Datei'};
    location='Aktuelle Arbeitssession';owner='Laufzeit';
   }else fail('Unbekannte Eintragsquelle.');
   return {location,owner,key:row.source==='database'?String(row.key):row.key??row.id,category:row.category,
    inPackage:!!row.inPackage,managed:!!row.managed,summary:catalogueDescription(value)};
+ }
+ const LONG_MASTER_DB='xensonar-master-long-sessions-v1';
+ async function catalogueLongMaster(entry,rows,complete,chosen){
+  const db=await open(entry.name);try{
+   const names=db.objectStoreNames,batches=new Map();
+   if(names.contains('pcm'))await tx(db,'pcm','readonly',(s,set)=>{const q=s.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){set();return}
+    const key=String(c.primaryKey),cut=key.lastIndexOf('-'),take=cut>0?key.slice(0,cut):key;batches.set(take,(batches.get(take)||0)+1);c.continue()}});
+   const takes=names.contains('takes')?await tx(db,'takes','readonly',(s,set)=>{const q=s.getAll();q.onsuccess=()=>set(q.result||[])}):[];
+   const seen=new Set();
+   for(const meta of takes){
+    if(!meta||typeof meta.id!=='string')continue;seen.add(meta.id);
+    const parts=Math.max(meta.parts||0,batches.get(meta.id)||0),frames=Number(meta.frames)||0,sr=Number(meta.sampleRate)||48000;
+    const stem=meta.kind==='stem',finished=meta.status==='ready'||meta.status==='partial';
+    const when=Number.isFinite(meta.createdAt)?new Date(meta.createdAt).toLocaleString():'';
+    const minutes=frames/sr/60,length=minutes>=1?minutes.toFixed(1)+' min':(frames/sr).toFixed(1)+' s';
+    const name=(stem?'Stem archive':'Master recording')+(meta.filenameBase?' · '+String(meta.filenameBase).slice(0,80):'')+(when?' · '+when:'')+' · '+length;
+    const id=JSON.stringify([entry.name,'takes',meta.id]);
+    rows.push({id:'db:'+id,source:'database',db:entry.name,store:'takes',key:meta.id,name,category:'materials',inPackage:complete||chosen.has(id),previewable:false,
+     bytes:frames*8||parts*4194304||null,managed:!stem&&finished&&frames>0,owner:!stem&&finished&&frames>0?'recording':null,itemId:meta.id,parts,recording:{stem,status:meta.status||null}});
+   }
+   for(const [take,count] of batches){if(seen.has(take))continue;
+    const id=JSON.stringify([entry.name,'pcm',take]);
+    rows.push({id:'db:'+id,source:'database',db:entry.name,store:'pcm',key:take,name:'Unfinished recording fragments · '+count+' batch'+(count===1?'':'es'),category:'materials',inPackage:complete||chosen.has(id),previewable:false,
+     bytes:count*4194304,managed:true,owner:'recording',itemId:take,parts:count,recording:{fragment:true}});
+   }
+  }finally{db.close()}
  }
  async function catalogue(selection){
   if(__xmemRootPilotEarly()||globalThis.__XMEM_MR03_ENABLE_MELODIC__===true)throw Error('XMEM-MR03C CATALOGUE BLOCKED: canonical IDB categories not yet independently verified.');
@@ -1646,10 +1675,15 @@ function __createXenPackageStation4(env=globalThis) {
    });
   }
   for(const entry of await inventory()){
+   /* EYE-03: a master recording is one row (its manifest), not one row per 4 MiB PCM batch. Batches are counted by key only
+      (no PCM is read); batches without a manifest are crash leftovers and get one row per recording id. */
+   if(entry.name===LONG_MASTER_DB){await catalogueLongMaster(entry,rows,complete,chosen);continue}
    const db=await open(entry.name);try{for(const store of db.objectStoreNames){let after,first=true;
     while(true){const row=await nextRecord(db,store,after,first);if(!row)break;after=row.key;first=false;
      const category=__XenPackageSelection41.recordCategory(entry.name,store,row.key),blob=catalogueBlob(row.value),id=JSON.stringify([entry.name,store,row.key]);
      const totalBytes=blob?Math.max(blob.size,recordPayloadBytes(row.value)):recordPayloadBytes(row.value);
+     const sampleRow=entry.name==='xensonar-melodic-samples'&&store==='samples'&&typeof row.value?.id==='string';
+     if(sampleRow){rows.push({id:'db:'+id,source:'database',db:entry.name,store,key:row.key,name:catalogueTitle(row.value,row.key),category,inPackage:complete||chosen.has(id),previewable:!!blob,bytes:totalBytes||null,managed:true,owner:'sample',itemId:row.value.id});if(rows.length%32===0)await yieldUI();continue}
      rows.push({usedIn:entry.name==='xensonar-material-library'&&store==='materials'?usedIn(String(row.value?.id??row.key)):null,id:'db:'+id,source:'database',db:entry.name,store,key:row.key,name:catalogueTitle(row.value,row.key),category,inPackage:complete||chosen.has(id),previewable:!!blob,bytes:totalBytes||null,managed:entry.name==='xensonar-material-library'&&store==='materials',materialId:entry.name==='xensonar-material-library'&&store==='materials'?String(row.value?.id??row.key):null});
      if(rows.length%32===0)await yieldUI();
     }

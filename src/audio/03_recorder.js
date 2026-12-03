@@ -320,6 +320,11 @@ function downloadLongSessionMarkers(){
  const filename=String(meta.filenameBase||'xensonar-take').replace(/[^a-z0-9_-]/gi,'_').slice(0,80)||'xensonar-take';
  Ave(new Blob([JSON.stringify(sidecar,null,2)],{type:'application/json'}),filename+'_markers.json');
 }
+/* EYE-03: a take deleted in the Package Station inventory leaves this list and, if it is the loaded take, the recorder. */
+P.useEffect(()=>{const changed=event=>{const id=event.detail?.id;void refreshLongArchives();if(!id||longSinkRef.current?.meta?.id!==id)return;
+ longSinkRef.current=null;previewEpochRef.current++;setSavedCrops([]);setTakeAnalysis(null);setSnapModeState('off');setRecordingStereoPeaks(null);L(null);O(null);setCropLooping(false);
+ x(st=>st.isRecording?st:({...st,hasTake:false,longSessionTake:false,spilledToDisk:false,longSessionParts:0,longSessionPartIndex:0,longTakeId:null,durationMs:0,exportStatus:'idle',exportMessage:'Long session deleted from browser storage.'}))};
+ window.addEventListener('xensonar:long-archives-changed',changed);return()=>window.removeEventListener('xensonar:long-archives-changed',changed)},[]);
 async function deleteLongSessionTake(){
  const meta=longSinkRef.current?.meta;
  if(!meta||!window.confirm('Delete this archived session permanently? Export the continuous WAV first.'))return;
