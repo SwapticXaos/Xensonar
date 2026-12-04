@@ -19,6 +19,7 @@ const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v
 const P=()=>root.__XenSpectralPaintCore,SPEC=()=>root.__XenWaveSpectral;
 const RENDER_CACHE_BYTES=48*1024*1024;
 const MAX_UNDO_BYTES=96*1024*1024,SOFT_APPLY_STROKES=25,SOFT_APPLY_BYTES=48*1024*1024;
+const PARK_SYNC_SEC=8;/* STAMP-PAD-01: longest open window finished synchronously when its workspace is parked */
 const MAX_SEC=20,MIN_SEC=.25,TICK_MS=30,TAU=Math.PI*2;
 const svg=(body,w=20)=>`<svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="${w}" height="${w}" fill="none">${body}</svg>`;
 const ICONS={
@@ -620,6 +621,15 @@ class SpectralPaint{
  /** Saves per-workspace open spectral session when switching Project ⇄ Scratchpad so neither workspace loses edits. */
  saveWorkspaceState(){
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
+  /* STAMP-PAD-01: edits still waiting on a debounce timer (partial sliders / drag, FX or donor parameters) were simply dropped here, so
+     after switching back the picture and sound went back to the state before them. Commit them into the session first. */
+  const s0=this.session;
+  if(s0&&(this._pSliderTimer||this._pDragCommitTimer)){
+   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
+   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
+   if(this.pSel.size)this.rewritePartials();
+  }
+  if(s0&&(this.fxTimer||this.donorTimer)){s0.paramRev=(s0.paramRev||0)+1;this.warp=null;s0.renderCache?.clear();s0.version++}
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
@@ -630,6 +640,9 @@ class SpectralPaint{
   this.cancelQueuedRenders();
   this.loupeStop(.01);
   this.hover=null;this._pHover=null;this._partialDragging=false;this.capture=null;this.extractLasso=null;
+  /* STAMP-PAD-01: the parked workspace keeps showing (and, for a Stamp motif, feeding the stamp) its LAST RENDERED preview. A render still
+     in flight is cancelled above, so finish it now: from the Undo/Redo cache, else on the main thread (short windows only). */
+  if(s0&&this.session===s0&&this.dirty&&!this.bypassPreview&&(s0.renderedVersion!==s0.version||!s0.work)){if(!this.restoreCachedRender())this.renderParkedSync(s0)}
   const snap={
    session:this.session,undoStack:this.undoStack,redoStack:this.redoStack,bypassPreview:this.bypassPreview,
    pSel:this.pSel,pEdit:this.pEdit,pLane:this.pLane,pLevel:this.pLevel,pCents:this.pCents,pSnap:this.pSnap,pDonor:this.pDonor
@@ -639,6 +652,26 @@ class SpectralPaint{
   this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
   this.clearOverlay();
   return snap;
+ }
+ /** renders the open strokes of s synchronously (main thread) into its preview — used when a workspace is parked mid-render.
+     Donor strokes and FX strokes whose processed window is not ready yet stay with the last finished render. */
+ renderParkedSync(s){
+  const core=P();if(!core||!s)return false;
+  const names=Object.keys(s.fields);
+  if(names.some(n=>n.startsWith('dn:')))return false;
+  if(names.some(n=>n.startsWith('fx:')&&s.wetKey?.[n.slice(3)]!==this.fxKey(n.slice(3))))return false;
+  if(s.b-s.a>PARK_SYNC_SEC*s.sr)return false;
+  try{
+   const an=s.analysis||core.analyze(s.excerpt,s.sr,s.a,s.b),wets={};
+   for(const [t,wa] of Object.entries(s.wetAssets||{}))if(wa&&s.fields['fx:'+t])wets[t]=an.wets?.[t]||core.analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b);
+   const defs=core.FIELD_DEFAULTS,fields={};
+   const neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
+   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
+   const out=core.render(an,fields,{ipdLock:s.C===2,engine:this.engine,wets,donors:{}});
+   if(!out?.channels?.length)return false;
+   this.commitRender(s,out.channels,this.stackSig(),s.version);
+   return true;
+  }catch(error){console.warn('[Spectral Paint] parked render failed:',error);return false}
  }
  restoreWorkspaceState(snap){
   this.warp=null;this.warpImg=null;this.warpPx=null;this._tracksCache=null;this._ovGeo=null;
@@ -733,7 +766,7 @@ class SpectralPaint{
   if(!TOOLS.some(t=>t[0]===tool))return;
   this.tool=tool;
   if(tool!=='select'&&!this.spectral())this.ed.setViewMode('spectral');
-  if(tool==='stamp'||tool==='timbre')this.loadStamps();if(tool==='fx'||tool==='gradient')this.fillFxSelect(true);if(tool==='donor'||tool==='donorExtract'||tool==='gradient')this.loadDonorLib();if(tool==='livegrid')this.refreshGridStatus?.();
+  if(tool==='stamp'||tool==='timbre')this.loadStamps();if(tool==='stamp')this.syncStampFromPad();if(tool==='fx'||tool==='gradient')this.fillFxSelect(true);if(tool==='donor'||tool==='donorExtract'||tool==='gradient')this.loadDonorLib();if(tool==='livegrid')this.refreshGridStatus?.();
   if(tool==='donorExtract'){this.capture=null;this.extractLasso=null}
   this.ed.setStatus(tool==='select'?'Select / Mask: the purple mask and Golden Move work as usual; spectral edits stay until Apply or Clear.':tool==='livegrid'?'Live Room Grid: select any chord or song section with the purple mask (or Taktometer), choose preset & options below the wave, then Preview or Apply.':tool==='donorExtract'?'DNA Extract: draw a freehand lasso (or Box) around any spectral detail — or click From Mask — to isolate clean timbre audio for the DNA Brush, Donor Library, or Forge Carrier.':TOOLS.find(t=>t[0]===tool)[2]+'. Paint anywhere; the sound is computed in a window of up to '+MAX_SEC+' s around the brush. Alt + wheel zooms the frequency axis.');
   this.sync();this.requestDraw();
@@ -2346,10 +2379,44 @@ class SpectralPaint{
   this.closeStampPerspective();
   const ok=this.ed.loadScratchAudio(synth.channels,synth.sampleRate,{label:synth.meta.baseName+' · Stamp',stampMeta:synth.meta,expandFocus:true});
   if(!ok)return false;
+  this.markPadStampSynced();this._padStampOf=st;
   if(!this.spectral())this.ed.setViewMode?.('spectral');
   if(this.tool==='select'||this.tool==='stamp')this.setTool('eraser');
   else{this.sync();this.requestDraw()}
   this.notice(`Stamp motif “${synth.meta.baseName}” loaded in Scratchpad (unwarped) · soft-erase edges, morph, paint, or apply FX, then click “Pad → Stamp”.`,4600);
+  return true;
+ }
+ /** STAMP-PAD-01: the Scratchpad's stamp motif as it is NOW — the pad's audio with its open (not yet applied) strokes — and a signature
+     that changes with every edit. null when the pad holds no stamp motif. */
+ padStampSource(){
+  const ed=this.ed,active=ed.activeWorkspace==='scratch';
+  const doc=active?ed.doc:ed.scratchContext?.doc,meta=active?ed.scratchStampMeta:ed.scratchContext?.stampMeta;
+  if(!doc?.channels?.length||!meta)return null;
+  let chans=doc.channels,rev=0;
+  const st=active?{session:this.session,undoStack:this.undoStack,bypassPreview:this.bypassPreview}:ed.scratchContext?.paintState;
+  const os=st?.session,open=!!os&&!st.bypassPreview&&st.undoStack?.length>0&&!st.undoStack[st.undoStack.length-1]?.cleared&&sameAudioDoc(os.doc,doc);
+  if(open&&os.work){chans=os.work;rev=os.workRev||0}
+  const sel=doc.selection,useSel=!!sel&&sel.end>sel.start&&(sel.start>0||sel.end<doc.frames);
+  return {chans,sampleRate:doc.sampleRate,meta,start:useSel?sel.start:0,end:useSel?sel.end:doc.frames,sig:[doc.id,doc.revision,rev,useSel?sel.start+'-'+sel.end:'all'].join(':')};
+ }
+ markPadStampSynced(){this._padStampSig=this.padStampSource()?.sig||null}
+ /** Before the stamp is used in the PROJECT: if its motif was changed in the Scratchpad since it was sent there (strokes still open
+     included), the stamp follows those edits. Before, only the explicit “Pad → Stamp” carried them over: erased parts came back as soon as
+     one stamped. Perspective warp, size, rotation and mirroring stay as they are. */
+ syncStampFromPad(){
+  if(this.isScratch())return false;
+  const src=this.padStampSource();
+  if(!src||src.sig===this._padStampSig)return false;
+  /* only the stamp that came from (or was made from) the pad follows it — a stamp chosen since then stays as chosen */
+  if(this.stamp&&this.stamp!==this._padStampOf)return false;
+  this._padStampSig=src.sig;
+  const stamp=pcmToStamp(src.chans,src.sampleRate,{start:src.start,end:src.end,meta:src.meta});
+  if(!stamp){this.notice('The Scratchpad motif is silent: the stamp keeps its previous motif.',3000);return false}
+  const at=this.captures.findIndex(c=>c===this.stamp||c.name===stamp.name);
+  if(at>=0&&this.captures[at].kind==='capture')this.captures[at]=stamp;else this.captures.unshift(stamp);
+  this.stamp=stamp;this._padStampOf=stamp;this.stampPhase='stamping';
+  this.fillStampSelect();this.syncStamp();
+  this.notice(`Stamp follows the Scratchpad edits (“${stamp.name}”).`,2600);
   return true;
  }
  /** Captures the edited Audio Scratchpad (auto-baking open spectral paint strokes & optional FX chain) back into the active Stamp motif
@@ -2379,6 +2446,7 @@ class SpectralPaint{
   this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};
   this.stampPhase='stamping';
   this.fillStampSelect();
+  this._padStampSig=this.padStampSource()?.sig||null;this._padStampOf=stamp;/* the stamp IS the pad now: no second, automatic update */
   if(ed.projectContext)ed.changeWorkspace?.('project');
   ed.restoreSavedAudioScratchpad?.();
   this.setTool('stamp');
@@ -3357,8 +3425,18 @@ class SpectralPaint{
  }
  dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
  initRunner(s){
-  if(this.workerOK())this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
-  else s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
+  /* STAMP-PAD-01: an 'init' clears EVERYTHING the worker held (the worker keeps one session). A session re-initialised after a workspace
+     switch Project ⇄ Scratchpad (or after the worker fell back to the main thread) still believed its FX wets and donors were there:
+     the next render silently left those strokes out, so painted FX / donor areas jumped back to the unedited sound. Send them again. */
+  s.donorSent={};s.skelPending=false;
+  const wets=Object.entries(s.wetAssets||{}).filter(([t,wa])=>wa&&s.wetKey?.[t]!=null);
+  if(this.workerOK()){
+   this.worker.postMessage({kind:'init',id:s.id,excerpt:s.excerpt,sampleRate:s.sr,a:s.a,b:s.b});
+   for(const [t,wa] of wets)this.worker.postMessage({kind:'wet',id:s.id,slot:t,excerpt:{start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},sampleRate:s.sr,a:s.a,b:s.b});
+  }else{
+   s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);
+   for(const [t,wa] of wets){s.analysis.wets=s.analysis.wets||{};s.analysis.wets[t]=P().analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b)}
+  }
  }
  /** SPAINT-MEM-01: the full-length preview PCM (the song with the session window replaced by the rendered preview) lives in TWO pooled
      buffer sets per session (double buffering): the shown state keeps its set, the next result is written into the other one. Only the
@@ -3390,7 +3468,9 @@ class SpectralPaint{
   s.preview=hit.preview;
   const work=this.previewWork(s,hit.preview);
   s.work=work;
+  const prevAsset=s.asset;
   s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
+  this.seedSpectrum(s,prevAsset);
   s.rendered=true;s.renderedVersion=s.version;this.warp=null;s.liveDirty=null;
   this.notifySurfaceRedraw();
   this.notifyAudioChanged();
@@ -3459,30 +3539,53 @@ class SpectralPaint{
    if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
    return;
   }
-  const stateKey=`sp:${this._instId}:${s.id}:${p.sig||p.version}`;
-  s.preview=d.channels;
-  const work=this.previewWork(s,d.channels);
-  s.work=work;
-  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
-  if(s.baseAsset&&!SPEC()?.hasState?.(s.asset))SPEC()?.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
-  if(s.renderCache&&p.sig){
-   s.renderCache.delete(p.sig);
-   s.renderCache.set(p.sig,{preview:d.channels,stateKey,bytes:d.channels.reduce((n,c)=>n+c.byteLength,0)});
-   /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
-   let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
-   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
-  }
-  s.rendered=true;s.renderedVersion=p.version;
+  this.commitRender(s,d.channels,p.sig,p.version);
   if(d.peak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(d.peak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();p.resolve(true);
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
+ /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
+ commitRender(s,channels,sig,version){
+  const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
+  s.preview=channels;
+  const work=this.previewWork(s,channels);
+  s.work=work;
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
+  this.seedSpectrum(s,prevAsset);
+  if(s.renderCache&&sig){
+   s.renderCache.delete(sig);
+   s.renderCache.set(sig,{preview:channels,stateKey,bytes:channels.reduce((n,c)=>n+c.byteLength,0)});
+   /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
+   let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
+   while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
+  }
+  s.rendered=true;s.renderedVersion=version;
+ }
+ /** STAMP-PAD-01: a new preview state starts its spectrogram from the state shown JUST BEFORE (all earlier strokes included), not from the
+     unedited original. Seeded from the original, every render made the whole window (in the Scratchpad: the whole motif) flash back to the
+     un-erased picture until the recompute had caught up — on every surface without the live overlay (overview, parked Scratchpad). */
+ seedSpectrum(s,prevAsset){
+  const api=SPEC();if(!api||!s.asset||api.hasState?.(s.asset))return;
+  if(prevAsset&&prevAsset!==s.asset&&api.hasState?.(prevAsset)&&api.seedFrom?.(prevAsset,s.asset,s.a,s.b))return;
+  if(s.baseAsset)api.seedFrom?.(s.baseAsset,s.asset,s.a,s.b);
+ }
  /** the shown waveform/spectrum: the preview while a session with edits is open (works on both Project and Scratchpad) */
  displayAsset(asset){
-  const s=this.session;if(!s?.asset||!this.dirty||this.bypassPreview)return asset;
-  const ed=this.ed;
-  if(this.isScratch())return asset&&(asset===ed.scratchPeakAsset?.asset||asset===s.baseAsset)?s.asset:asset;
-  return asset&&(asset===ed.committedAsset||asset===ed.source?.sourceAsset||asset===s.baseAsset)?s.asset:asset;
+  if(!asset)return asset;
+  const ed=this.ed,scratchAsset=asset===ed.scratchPeakAsset?.asset,projectAsset=asset===ed.committedAsset||asset===ed.source?.sourceAsset,inScratch=this.isScratch();
+  const s=this.session;
+  if(s?.asset&&this.dirty&&!this.bypassPreview&&(asset===s.baseAsset||(inScratch?scratchAsset:projectAsset)))return s.asset;
+  /* STAMP-PAD-01: the PARKED workspace (the Scratchpad while the project is edited, or the other way round) shows its open strokes too.
+     Before, its canvas fell back to the unedited audio: erased parts reappeared until one switched back — and looked lost. */
+  const ps=this.parkedPaint(),os=ps?.session;
+  if(os?.asset&&(asset===os.baseAsset||(inScratch?projectAsset:scratchAsset)))return os.asset;
+  return asset;
+ }
+ /** the open spectral session parked with the workspace that is NOT active (only when it carries visible edits) */
+ parkedPaint(){
+  const ed=this.ed,ps=this.isScratch()?ed.projectContext?.paintState:(ed.activeWorkspace==='project'?ed.scratchContext?.paintState:null);
+  const st=ps?.undoStack;
+  return ps?.session&&!ps.bypassPreview&&st?.length&&!st[st.length-1]?.cleared?ps:null;
  }
  previewChannels(){return this.hasPreview()?this.session.work:null}
  /* ---------- geometry ---------- */
@@ -3505,6 +3608,7 @@ class SpectralPaint{
   if(this.tool==='clone'&&this.cloneMode==='clone'&&event.altKey){const g=this.geometry(event.clientX,event.clientY);this.cloneSrc={frame:g.frame,u:g.u,lane:g.lane};this.cloneOff=null;this.notice('Clone source set at '+(g.frame/this.ed.doc.sampleRate).toFixed(2)+' s · '+Math.round(P().uToHz(g.u,this.ed.doc.sampleRate))+' Hz — now paint where it should appear.',3000);return true}
   if(this.tool==='clone'&&this.cloneMode==='clone'&&!this.cloneSrc){this.notice('Clone: Alt-click the place to copy from first.',2800);return true}
   if(this.tool==='donorExtract'){if(this.extractShape==='lasso')this.extractLassoGesture(event);else this.captureGesture(event);return true}
+  if(this.tool==='stamp'&&this.stampPhase!=='selecting')this.syncStampFromPad();/* STAMP-PAD-01: the stamp follows its motif's Scratchpad edits */
   if((this.tool==='stamp'||this.tool==='timbre')&&(this.stampPhase==='selecting'||!this.stamp)){this.captureGesture(event);return true}
   if(this.tool==='donor'&&!this.donorSlot){this.setTool('donorExtract');this.notice('No donor loaded yet — switched to DNA Extract. Trace a Lasso, drag a Box, or click From Mask.',3800);return true}
   const g=this.geometry(event.clientX,event.clientY);
@@ -3532,7 +3636,7 @@ class SpectralPaint{
  }
  /** begins a stroke at a pointer position (a real event or a replayed one) and follows the pointer until it is released */
  startStroke(event,s){
-  if(this.bypassPreview){this.bypassPreview=false;this.ed.options.onViewChange?.()}
+  if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
   const ed=this.ed,g=this.geometry(event.clientX,event.clientY),tool=this.tool;
   const chans=this.paintChans(g.lane);
   this.ensureFields(this.fieldsFor(tool));
@@ -4179,6 +4283,9 @@ class SpectralPaint{
    const core=P(),x0=X(s.a),x1=X(s.b),live=this.liveNeeded();
    let liveRect=null;
    if(live){const w=this.liveImage(W,H);if(w){ctx.drawImage(w.canvas,w.x0,0,w.x1-w.x0,Math.min(H,w.H));liveRect=w}}
+   /* STAMP-PAD-01: in the Scratchpad the purple selection is painted INTO the canvas: the opaque live picture covered it while painting
+      and it popped back with every finished render (a flicker on every stroke). Lay the same tint over the live picture. */
+   if(liveRect&&this.isScratch()){const sel=doc.selection;if(sel&&sel.end>sel.start){const mv=ed.maskVertical||{top:0,bottom:1},lx0=Math.max(X(sel.start),liveRect.x0),lx1=Math.min(X(sel.end),liveRect.x1);if(lx1>lx0){ctx.save();ctx.fillStyle='rgba(170,104,237,.26)';ctx.fillRect(lx0,mv.top*H,lx1-lx0,Math.max(1,(mv.bottom-mv.top)*H));ctx.restore()}}}
    if(!live&&!this.bypassPreview){/* after the render the spectrum shows the RESULT; the tint only hints where was painted */
     this.flushVis();
     ctx.save();ctx.globalAlpha=.16;ctx.imageSmoothingEnabled=true;const f=this.fv();

@@ -224,6 +224,7 @@ class Editor{
   if(this.scratchCanvas){this.scratchCanvas.style.cursor=which==='scratch'?'crosshair':'pointer'}
   this.syncScratchStampUI();
   this.paint?.restoreWorkspaceState?.(next.paintState||null);
+  if(which==='project'&&this.paint?.tool==='stamp')this.paint.syncStampFromPad?.();/* STAMP-PAD-01: the stamp follows its motif's Scratchpad edits */
   if(this.overlay){this.refresh();this.drawScratchpad()}
   this.options.onViewChange?.();this.setStatus(which==='scratch'?(this.scratchStampMeta?'Scratchpad active (Stamp motif · unwarped) · use any Spectral Paint tool or Offline FX, then click Pad → Stamp.':'Scratchpad active · Spectral Paint & Offline FX work locally here until copied or sent to Stamp.'):'Project active · use Insert, Mix Paste, or Stamp to place your edited Scratchpad audio.');
   return true;
