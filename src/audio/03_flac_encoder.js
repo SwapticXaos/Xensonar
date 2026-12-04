@@ -203,9 +203,9 @@ function f319FlacWorkerEntry() {
   };
 }
 
-function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bitsPerSample=16) {
+function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
   if(!buffer) return Promise.reject(new Error('No recording available.'));
-  const {left,right}=TW(buffer,range);
+  const {left,right}=typeof TW==='function'?TW(buffer,range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
   let worker, workerURL, disposeWorker=null;
   try {
@@ -248,6 +248,17 @@ function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bi
         else if(m.type==='error')finish(new Error(m.message||'FLAC-Encoderfehler'));
       }catch(error){finish(error);}
     };
-    worker.postMessage({type:'init',sampleRate:Math.round(buffer.sampleRate),frames:left.length,bitsPerSample,strictLevels:bitsPerSample===24});
+    worker.postMessage({type:'init',sampleRate:Math.round(buffer.sampleRate),frames:left.length,bitsPerSample,strictLevels:!!strictLevels});
+  });
+}
+if(typeof globalThis!=='undefined'){
+  globalThis.__XenFlacEncode=Object.freeze({
+    encodeChannels(channels,sampleRate,{bitsPerSample=16,onProgress=null,strictLevels=false}={}){
+      const left=channels?.[0],right=channels?.[1]||left;
+      if(!left?.length)return Promise.reject(new Error('No audio channels to encode as FLAC.'));
+      const sr=Math.max(8000,Math.round(Number(sampleRate)||48000));
+      const buf={sampleRate:sr,numberOfChannels:channels.length>1?2:1,length:left.length,duration:left.length/sr,getChannelData:i=>i===1?right:left};
+      return f319RecorderFlacEncode(buf,null,onProgress,null,bitsPerSample===24?24:16,!!strictLevels);
+    }
   });
 }

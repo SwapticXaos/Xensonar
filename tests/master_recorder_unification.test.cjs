@@ -294,4 +294,187 @@ test('Live Room Master Recording UI & Wave Editor unification contracts', () => 
   assert.match(lab, /h\('option',\{value:'count'\},'Count'\)/, 'Wave Editor Snap uses Count');
   assert.doesNotMatch(lab, /field\('Number of Segments'/, 'Wave Editor renamed Number of Segments to Counts per Bar');
   assert.match(lab, /field\('Counts per Bar'/, 'Wave Editor displays Counts per Bar');
+  assert.match(mon, /data-xen-long-stream-player/, 'full-length long stream player rendered for disk-backed takes');
+  assert.match(mon, /xen-mrec-workspace/, 'Master Recording panel uses unified 3-band workspace layout');
 });
+
+function loadLongStreamPlayerFactory() {
+  const code = read('src/audio/03_recorder.js');
+  const startIdx = code.indexOf('function createLongPcmStreamPlayer(');
+  const endIdx = code.indexOf('function Dve(');
+  assert.ok(startIdx > 0 && endIdx > startIdx, 'createLongPcmStreamPlayer found in 03_recorder.js');
+  const slice = code.slice(startIdx, endIdx);
+  const ctx = {
+    Math,
+    Number,
+    Set,
+    Float32Array,
+    Promise,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    requestAnimationFrame: fn => setTimeout(() => fn(Date.now()), 8),
+    cancelAnimationFrame: id => clearTimeout(id)
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(slice, ctx);
+  assert.equal(typeof ctx.__xenCreateLongPcmStreamPlayer, 'function');
+  return ctx.__xenCreateLongPcmStreamPlayer;
+}
+
+test('createLongPcmStreamPlayer: streams continuously past 20s and 15+ min with bounded lookahead, instant seek, and arbitrary-length gapless loop', async () => {
+  const createPlayer = loadLongStreamPlayerFactory();
+  const sampleRate = 1000; // fast deterministic clock (1000 Hz = 1000 frames/sec)
+  const totalSec = 25 * 60; // 25-minute virtual archive (> 15 min spillover)
+  const meta = { id: 'long-25m', sampleRate, frames: totalSec * sampleRate };
+
+  const scheduled = [];
+  const reads = [];
+  let maxSimultaneousActive = 0;
+  let activeCount = 0;
+
+  const mockGainParam = () => ({
+    value: 1,
+    events: [],
+    cancelScheduledValues(t) { this.events.push(['cancel', t]); },
+    setValueAtTime(v, t) { this.value = v; this.events.push(['set', v, t]); },
+    linearRampToValueAtTime(v, t) { this.value = v; this.events.push(['ramp', v, t]); },
+    setTargetAtTime(v, t) { this.value = v; this.events.push(['target', v, t]); }
+  });
+
+  const ac = {
+    state: 'running',
+    sampleRate,
+    currentTime: 0,
+    destination: { kind: 'destination' },
+    async resume() { this.state = 'running'; },
+    createGain() {
+      const g = { gain: mockGainParam(), connectedTo: null, disconnected: false, connect(dest) { this.connectedTo = dest; }, disconnect() { this.disconnected = true; } };
+      return g;
+    },
+    createBuffer(ch, len, sr) {
+      const data = Array.from({ length: ch }, () => new Float32Array(len));
+      return { numberOfChannels: ch, length: len, sampleRate: sr, getChannelData: i => data[i] };
+    },
+    createBufferSource() {
+      const src = {
+        buffer: null,
+        onended: null,
+        startedAt: null,
+        stoppedAt: null,
+        connectedTo: null,
+        connect(dest) { this.connectedTo = dest; },
+        disconnect() {},
+        start(when) {
+          this.startedAt = when;
+          activeCount++;
+          if (activeCount > maxSimultaneousActive) maxSimultaneousActive = activeCount;
+          scheduled.push(this);
+        },
+        stop(when) {
+          this.stoppedAt = when;
+        },
+        finish() {
+          activeCount--;
+          if (typeof this.onended === 'function') this.onended();
+        }
+      };
+      return src;
+    }
+  };
+
+  let lastState = null;
+  let lastPlayheadMs = 0;
+  let lastError = null;
+  const player = createPlayer({
+    getAudioContext: async () => ac,
+    readFrames: async (_meta, first, last) => {
+      reads.push([first, last]);
+      const frames = last - first;
+      const out = new Float32Array(frames * 2);
+      for (let i = 0; i < frames; i++) {
+        out[i * 2] = (first + i) / 1e6;
+        out[i * 2 + 1] = -(first + i) / 1e6;
+      }
+      return out;
+    },
+    onStateChange: st => { lastState = st; },
+    onPlayheadMs: ms => { lastPlayheadMs = ms; },
+    onError: err => { lastError = err; },
+    chunkSec: 4,
+    lookaheadSec: 8,
+    maxQueuedSources: 4
+  });
+
+  try {
+    player.loadMeta(meta);
+    assert.equal(lastState.durationMs, totalSec * 1000);
+    assert.equal(lastState.playing, false);
+
+    // 1) Start playback from 00:00 and advance through 32 seconds (well past old 20s window!)
+    await player.play({ meta, startMs: 0 });
+    assert.equal(lastState.playing, true);
+    assert.equal(lastState.buffering, false);
+    assert.ok(scheduled.length >= 2 && scheduled.length <= 4, 'bounded lookahead queued 2..4 chunks');
+
+    // Verify sample-accurate back-to-back chunk scheduling across 32s (8 x 4s chunks)
+    let processed = 0;
+    while (reads.length < 8) {
+      const src = scheduled[processed++];
+      ac.currentTime = src.startedAt + src.buffer.length / sampleRate;
+      src.finish();
+      await new Promise(r => setTimeout(r, 4));
+    }
+    assert.ok(reads.length >= 8, 'streamed past 20s continuously');
+    for (let i = 1; i < 8; i++) {
+      const prev = scheduled[i - 1];
+      const curr = scheduled[i];
+      const expectedStart = prev.startedAt + prev.buffer.length / sampleRate;
+      assert.ok(Math.abs(curr.startedAt - expectedStart) < 1e-6, `chunk ${i} scheduled sample-accurately back-to-back`);
+      assert.equal(reads[i][0], reads[i - 1][1], `chunk ${i} PCM frames contiguous`);
+    }
+    assert.ok(maxSimultaneousActive <= 4, `bounded RAM: max queued sources ${maxSimultaneousActive} <= 4`);
+
+    // 2) Instant seek to minute 18:00 (1,080,000 ms — past 15-minute spillover boundary)
+    const prevReadCount = reads.length;
+    player.seek(18 * 60 * 1000);
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(lastPlayheadMs, 18 * 60 * 1000);
+    assert.equal(reads[prevReadCount][0], 18 * 60 * sampleRate, 'seek reads directly from minute 18 in archive');
+
+    // 3) Arbitrary-length gapless loop (e.g., 3-minute crop from 10:00 to 13:00 — previously capped at 120s)
+    const beforeLoopReads = reads.length;
+    await player.play({ meta, startMs: 10 * 60 * 1000, rangeStartMs: 10 * 60 * 1000, endMs: 13 * 60 * 1000, loop: true });
+    assert.equal(lastState.looping, true);
+    assert.equal(lastState.loopRange.startMs, 600000);
+    assert.equal(lastState.loopRange.endMs, 780000);
+    assert.equal(reads[beforeLoopReads][0], 600 * sampleRate);
+
+    // 4) Short gapless loop wraparound check (5s loop with 4s chunks wraps cleanly back to rangeStart)
+    const beforeShortLoop = reads.length;
+    const beforeShortSched = scheduled.length;
+    await player.play({ meta, startMs: 120000, rangeStartMs: 120000, endMs: 125000, loop: true });
+    const loopReads = reads.slice(beforeShortLoop);
+    assert.ok(loopReads.length >= 3, 'short loop pre-queues wraparound chunk immediately');
+    assert.deepEqual(loopReads[0], [120000, 124000]);
+    assert.deepEqual(loopReads[1], [124000, 125000]);
+    assert.deepEqual(loopReads[2], [120000, 124000], 'loop wrapped back to rangeStart gaplessly');
+    const s0 = scheduled[beforeShortSched], s1 = scheduled[beforeShortSched + 1], s2 = scheduled[beforeShortSched + 2];
+    assert.ok(Math.abs(s1.startedAt - (s0.startedAt + 4)) < 1e-6);
+    assert.ok(Math.abs(s2.startedAt - (s1.startedAt + 1)) < 1e-6, 'wraparound chunk stitched with zero gap');
+
+    // 5) Volume, mute, pause
+    player.setVolume(0.5);
+    assert.equal(lastState.volume, 0.5);
+    player.toggleMute();
+    assert.equal(lastState.muted, true);
+    player.pause();
+    assert.equal(lastState.playing, false);
+    assert.equal(lastError, null);
+  } finally {
+    player.dispose();
+  }
+});
+

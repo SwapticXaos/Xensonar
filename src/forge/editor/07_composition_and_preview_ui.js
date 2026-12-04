@@ -1070,10 +1070,11 @@ function xi({tone:e="neutral",active:t=!1,pending:n=!1,success:r=!1,disabled:a=!
    file = the page stutters). The buffer of an asset is built once per audio context and reused; the samples of an asset object never change (an edit makes a new asset). */
 const __xenRawLoopBuffers=new WeakMap;
 function __xenRawLoopBuffer(ctx,t){
- const hit=__xenRawLoopBuffers.get(t);if(hit&&hit.ctx===ctx&&hit.len===t.monoSamples.length)return hit.buffer;
+ const sk=t?.__specStateKey||'';
+ const hit=__xenRawLoopBuffers.get(t);if(hit&&hit.ctx===ctx&&hit.len===t.monoSamples.length&&hit.stateKey===sk)return hit.buffer;
  const d=ctx.createBuffer(t.channelCount>1&&t.leftSamples?.length&&t.rightSamples?.length?2:1,Math.max(1,t.monoSamples.length),t.sampleRate);
  if(d.numberOfChannels===2){d.copyToChannel(t.leftSamples,0,0);d.copyToChannel(t.rightSamples,1,0)}else d.copyToChannel(t.monoSamples instanceof Float32Array?t.monoSamples:Float32Array.from(t.monoSamples),0,0);
- __xenRawLoopBuffers.set(t,{ctx,len:t.monoSamples.length,buffer:d});return d;
+ __xenRawLoopBuffers.set(t,{ctx,len:t.monoSamples.length,stateKey:sk,buffer:d});return d;
 }
 /* LOOP-SEAM-03: the raw loop is tested for a click at its wrap shortly after Play and after every change of the mask (debounced). A loop that
    clicks is handed over, while it plays, to a repaired copy of just that loop (LOOP-SEAM-02: continuation blend, no fade); the hand-over is a
@@ -1118,7 +1119,19 @@ function __xenRawLoopBuffer(ctx,t){
   node.onended=()=>{if(this.sourceNode===node)this.stop()};
   this.sourceNode=node;this.playbackStartedAtCtxSec=T;this._resetClockAnchor(T);this.playbackLoopStartSec=ls;this.playbackLoopDurationSec=ld;this.playbackInitialAbsoluteSec=pos;return true;
  };
+ P0.refreshLoopAssetLive=function(newAsset,baseAsset){
+  if(!this.playing||this.oneShot||!this.ctx||!this.sourceNode||!newAsset)return false;
+  const cur=this.rawPreviewAsset;
+  const sameOwner=cur===newAsset||cur===baseAsset||(cur?.__specStateKey&&baseAsset&&cur.sampleRate===baseAsset.sampleRate&&cur.monoSamples?.length===baseAsset.monoSamples?.length);
+  if(!sameOwner)return false;
+  const buf=__xenRawLoopBuffer(this.ctx,newAsset);
+  this.__seamFull=buf;this.__seamAsset=newAsset;this.rawPreviewAsset=newAsset;
+  const swapped=this.__seamSwapTo(null,null);
+  if(swapped)this.__seamSchedule(180);
+  return swapped;
+ };
 })();
+if(typeof window!=='undefined'){window.addEventListener('xensonar:spectral-preview-updated',e=>{const d=e?.detail;if(d?.asset&&typeof Id!=='undefined'&&Id?.isPlaying?.())try{Id.refreshLoopAssetLive?.(d.asset,d.baseAsset)}catch{}})}
 const Id=new I6e,ZK=new Map;globalThis.__XenRawPreviewPlaying=()=>Id.isPlaying();/* Presets and database stamps are accessible from the same visible library. */
 
 /* xen-lazy:lab */

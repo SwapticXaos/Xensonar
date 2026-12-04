@@ -1652,7 +1652,103 @@ function makeSpectralPaintCore(cfg){
   }
   if(stats.moved)stats.meanAbs/=stats.moved;return {channels:out,stats};
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,envRows,skeleton,quickTonalEstimate,retuneFields,retuneRange});
+ /** Surgically isolates a 2D time-frequency region (freehand lasso polygon or rectangle) into clean, phase-coherent PCM audio.
+     `region`: { kind:'lasso', points:[{frame,u},...] } | { kind:'rect', u0, u1 }
+     `opts`: { soft:0..1 (default 0.25), mono:boolean (default true), normalize:boolean (default true) } */
+ function extractRegion(excerpt,sr,a,b,region,opts={}){
+  a=Math.max(0,Math.round(a));b=Math.max(a+1,Math.round(b));
+  const len=b-a,an=analyze(excerpt,sr,a,b),{lay,spec,channels:C}=an,M=lay.frames,R=ROWS,ax=axis(sr);
+  const mask=new Float32Array(M*R);
+  let minU=1,maxU=0;
+  if(region?.kind==='lasso'&&Array.isArray(region.points)&&region.points.length>=3){
+   const pts=region.points.map(p=>{const u=clamp(Number(p.u)||0,0,1);if(u<minU)minU=u;if(u>maxU)maxU=u;return [(p.frame-(lay.first+N/2))/HOP,u*(R-1)]});
+   const P=pts.length,ys=[];
+   for(let m=0;m<M;m++){
+    const xm=m+1e-4;ys.length=0;
+    for(let i=0,j=P-1;i<P;j=i++){
+     const x0=pts[j][0],y0=pts[j][1],x1=pts[i][0],y1=pts[i][1];
+     if((x0<=xm&&x1>xm)||(x1<=xm&&x0>xm))ys.push(y0+(xm-x0)/(x1-x0)*(y1-y0));
+    }
+    if(ys.length>=2){
+     ys.sort((u,v)=>u-v);
+     for(let i=0;i+1<ys.length;i+=2){
+      const r0=clamp(Math.floor(ys[i]),0,R-1),r1=clamp(Math.ceil(ys[i+1]),0,R-1),o=m*R;
+      for(let r=r0;r<=r1;r++)mask[o+r]=1;
+     }
+    }
+   }
+   /* Ensure razor-thin hand-drawn loops around narrow partials never drop out between scanlines */
+   for(let i=0,j=P-1;i<P;j=i++){
+    const x0=pts[j][0],y0=pts[j][1],x1=pts[i][0],y1=pts[i][1],steps=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*2));
+    for(let s=0;s<=steps;s++){
+     const t=s/steps,cm=clamp(Math.round(x0+(x1-x0)*t),0,M-1),rm=clamp(Math.round(y0+(y1-y0)*t),0,R-1),o=cm*R;
+     mask[o+rm]=1;if(rm>0)mask[o+rm-1]=1;if(rm+1<R)mask[o+rm+1]=1;
+    }
+   }
+  }else{
+   minU=clamp(Math.min(region?.u0??0,region?.u1??1),0,1);maxU=clamp(Math.max(region?.u0??0,region?.u1??1),0,1);
+   const r0=clamp(Math.floor(minU*(R-1)),0,R-1),r1=clamp(Math.ceil(maxU*(R-1)),0,R-1);
+   for(let m=0;m<M;m++){
+    const t=lay.first+m*HOP+N/2;if(t<a-HOP||t>b+HOP)continue;
+    const o=m*R;for(let r=r0;r<=r1;r++)mask[o+r]=1;
+   }
+  }
+  /* Separable 2-pass running-sum feather (Gaussian-like smooth skirt in both log-frequency and time, < 2 ms) */
+  const soft=clamp(Number(opts.soft??.25),0,1);
+  if(soft>.01){
+   const radR=Math.max(1,Math.round(soft*14)),radC=Math.max(1,Math.round(soft*Math.min(4,Math.max(1,Math.floor(M/8)))));
+   const tmp=new Float32Array(M*R),pref=new Float32Array(Math.max(R,M)+1);
+   for(let pass=0;pass<2;pass++){
+    for(let m=0;m<M;m++){
+     const o=m*R;pref[0]=0;for(let r=0;r<R;r++)pref[r+1]=pref[r]+mask[o+r];
+     for(let r=0;r<R;r++){const lo=r>radR?r-radR:0,hi=r+radR<R-1?r+radR:R-1;tmp[o+r]=(pref[hi+1]-pref[lo])/(hi-lo+1)}
+    }
+    for(let r=0;r<R;r++){
+     pref[0]=0;for(let m=0;m<M;m++)pref[m+1]=pref[m]+tmp[m*R+r];
+     for(let m=0;m<M;m++){const lo=m>radC?m-radC:0,hi=m+radC<M-1?m+radC:M-1;mask[m*R+r]=(pref[hi+1]-pref[lo])/(hi-lo+1)}
+    }
+   }
+  }
+  const acc=Array.from({length:C},()=>new Float64Array(len)),wsum=new Float64Array(len);
+  const yl={yr:new Float32Array(K),yi:new Float32Array(K)},yr=C>1?{yr:new Float32Array(K),yi:new Float32Array(K)}:null;
+  const keepSub=minU<=.015,keepTop=maxU>=.985,rowIdx=ax.rowIdx,axU=ax.u,invN=1/N;
+  for(let m=0;m<M;m++){
+   const mo=m*K,fo=m*R,s0=spec[0],s1=C>1?spec[1]:null;
+   yl.yr[0]=keepSub?s0.re[mo]*mask[fo]:0;yl.yi[0]=0;
+   yl.yr[K-1]=keepTop?s0.re[mo+K-1]*mask[fo+R-1]:0;yl.yi[K-1]=0;
+   if(yr){yr.yr[0]=keepSub?s1.re[mo]*mask[fo]:0;yr.yi[0]=0;yr.yr[K-1]=keepTop?s1.re[mo+K-1]*mask[fo+R-1]:0;yr.yi[K-1]=0}
+   for(let k=1;k<K-1;k++){
+    const w=axU[k]<0?(keepSub?mask[fo]:0):(axU[k]>1?(keepTop?mask[fo+R-1]:0):mask[fo+rowIdx[k]]);
+    yl.yr[k]=s0.re[mo+k]*w;yl.yi[k]=s0.im[mo+k]*w;
+    if(yr){yr.yr[k]=s1.re[mo+k]*w;yr.yi[k]=s1.im[mo+k]*w}
+   }
+   ifftPair(yl,yr);
+   const start=lay.first+m*HOP-a,iLo=Math.max(0,-start),iHi=Math.min(N,len-start),a0=acc[0],a1=C>1?acc[1]:null;
+   for(let i=iLo;i<iHi;i++){const t=start+i,w=win[i],wn=w*invN;a0[t]+=re[i]*wn;if(a1)a1[t]+=-im[i]*wn;wsum[t]+=w*w}
+  }
+  let out=acc.map(buf=>{const y=new Float32Array(len);for(let t=0;t<len;t++){const v=wsum[t]>1e-12?buf[t]/wsum[t]:0;y[t]=Number.isFinite(v)?v:0}return y});
+  /* Clean ~6 ms cosine edge fade so isolated extracts loop and trigger without clicks */
+  const fade=Math.min(Math.floor(len/4),Math.max(16,Math.round(sr*.006)));
+  for(const ch of out){
+   for(let i=0;i<fade;i++){const g=.5-.5*Math.cos(Math.PI*i/fade);ch[i]*=g;ch[len-1-i]*=g}
+  }
+  if(opts.mono!==false&&out.length>1){
+   const mono=new Float32Array(len),L=out[0],Rch=out[1];
+   for(let i=0;i<len;i++)mono[i]=.5*(L[i]+Rch[i]);
+   out=[mono];
+  }
+  let peak=0;
+  for(const ch of out)for(let i=0;i<len;i++){const av=ch[i]<0?-ch[i]:ch[i];if(av>peak)peak=av}
+  if(peak<1e-6)return {channels:null,sampleRate:sr,durationSec:len/sr,peak:0,gain:0,empty:true,frames:len};
+  let gain=1;
+  if(opts.normalize!==false){
+   if(peak<.72)gain=Math.min(16,.72/peak);
+   else if(peak>.94)gain=.92/peak;
+   if(Math.abs(gain-1)>1e-4)for(const ch of out)for(let i=0;i<len;i++)ch[i]*=gain;
+  }
+  return {channels:out,sampleRate:sr,durationSec:len/sr,peak:peak*gain,gain,empty:false,frames:len};
+ }
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,extractRegion,envRows,skeleton,quickTonalEstimate,retuneFields,retuneRange});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();

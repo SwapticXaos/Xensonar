@@ -19,14 +19,14 @@
       peaking:effect('Parametrischer EQ','Filter & EQ',{frequency:frequency(),q:q(),gainDb:p('Bandverstärkung','dB',-36,36,0,0)},'Parametrisches Bell-Band; 0 dB ist bitidentisch.'),
       lowshelf:effect('Low Shelf','Filter & EQ',{frequency:frequency(),q:q(),gainDb:p('Bandverstärkung','dB',-36,36,0,0)},'Tiefen-Shelving; Q steuert den Übergang.'),
       highshelf:effect('High Shelf','Filter & EQ',{frequency:frequency(),q:q(),gainDb:p('Bandverstärkung','dB',-36,36,0,0)},'Höhen-Shelving; Q steuert den Übergang.'),
-      compressor:effect('Kompressor','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-72,0,-18),ratio:p('Verhältnis',':1',1,30,4,1),kneeDb:p('Knie','dB',0,24,6),attackMs:p('Attack','ms',0.1,200,10,null,true),releaseMs:p('Release','ms',5,3000,150,null,true),makeupDb:p('Aufholverstärkung','dB',-24,24,0,0)},'Stereo-gekoppelter Peak-Kompressor mit weichem Knie.'),
-      limiter:effect('Lookahead-Limiter','Lautstärke & Dynamik',{ceilingDb:p('Ceiling','dB',-24,0,-1),releaseMs:p('Release','ms',5,2000,80,null,true),lookaheadMs:Object.assign(p('Vorausschau','ms',0,20,3),{automateAllowed:false})},'Stereo-gekoppelte Peak-Begrenzung mit vorausberechnetem Fenster; keine Zeitverschiebung. Vorausschau ist pro Render fest.'),
+      compressor:effect('Kompressor','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-72,0,-18),ratio:p('Verhältnis',':1',1,30,4,1),kneeDb:p('Knie','dB',0,24,6),attackMs:p('Attack','ms',0.1,200,10,null,true),releaseMs:p('Release','ms',5,3000,150,null,true),makeupDb:p('Aufholverstärkung','dB',-24,24,0,0),sidechainHpHz:Object.assign(p('Sidechain HPF','Hz',20,500,20,20,true),{automateAllowed:false}),rmsBlend:p('Peak ↔ RMS','',0,1,0,0),wet:wet(1)},'Stereo-gekoppelter Peak/RMS-Kompressor mit weichem Knie, Sidechain-Hochpass und Parallel-Mix.'),
+      limiter:effect('Lookahead-Limiter','Lautstärke & Dynamik',{ceilingDb:p('Ceiling','dB',-24,0,-1),releaseMs:p('Release','ms',5,2000,80,null,true),lookaheadMs:Object.assign(p('Vorausschau','ms',0,20,3),{automateAllowed:false}),truePeak:Object.assign(p('True Peak (4×)','',0,1,1),{automateAllowed:false,step:1,options:['Sample Peak','True Peak (4×)']})},'Stereo-gekoppelter Lookahead-Limiter mit weicher Attack-Rampe und 4× True-Peak-Erkennung ohne Zeitverschiebung.'),
       gate:effect('Gate / Expander','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-96,-3,-45),ratio:p('Expansionsverhältnis',':1',1,20,4,1),attackMs:p('Attack','ms',0.1,200,2,null,true),releaseMs:p('Release','ms',5,3000,120,null,true)},'Stereo-gekoppelte Abwärts-Expansion mit geglätteter Verstärkung.'),
-      delay:effect('Delay / Echo','Delay & Raum',{delayMs:p('Delayzeit','ms',1,2000,250,null,true),feedback:p('Rückkopplung','',-0.95,0.95,0.35),wet:wet(0.3)},'Fraktionales Stereo-Delay, Dry = 1 − Wet; explizite Tail-Behandlung.'),
-      reverb:effect('Algorithmischer Hall','Delay & Raum',{roomSize:p('Raumgröße','',0,1,0.65),damping:p('Höhendämpfung','',0,0.95,0.45),wet:wet(0.25)},'Vier gedämpfte parallele Kammfilter plus zwei Allpässe pro Kanal.'),
+      delay:effect('Delay / Echo','Delay & Raum',{delayMs:p('Delayzeit','ms',1,2000,250,null,true),feedback:p('Rückkopplung','',-0.95,0.95,0.35),pingPong:p('Ping-Pong','',0,1,0,0),toneHz:p('Feedback High-Cut','Hz',500,20000,12000,null,true),lowCutHz:p('Feedback Low-Cut','Hz',20,1000,60,null,true),stereoSpread:p('Stereo Offset','',-0.5,0.5,0,0),wet:wet(0.3)},'Kubisch interpoliertes Stereo-/Ping-Pong-Delay mit Feedback-Filter und expliziter Tail-Behandlung.'),
+      reverb:effect('Algorithmischer Hall','Delay & Raum',{roomSize:p('Raumgröße','',0,1,0.65),damping:p('Höhendämpfung','',0,0.95,0.45),preDelayMs:Object.assign(p('Pre-Delay','ms',0,250,12,0),{automateAllowed:false}),lowCutHz:Object.assign(p('Low-Cut','Hz',20,600,80,null,true),{automateAllowed:false}),modulation:p('Modulation','',0,1,0.25,0),width:p('Stereo Width','',0,1.5,1,1),wet:wet(0.25)},'8-liniger modulierter Hadamard-FDN-Hall mit Eingangs-Diffusion, Pre-Delay, Low-Cut und Stereobreite.'),
       phaser:effect('Phaser','Modulation',{rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.65),feedback:p('Rückkopplung','',-0.9,0.9,0.25),wet:wet(0.5)},'Sechs zeitvariable Allpass-Stufen mit Rückkopplung.'),
-      flanger:effect('Flanger','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,8,2),delayMs:p('Basisdelay','ms',0.2,15,3),feedback:p('Rückkopplung','',-0.9,0.9,0.4),wet:wet(0.5)},'Fraktionales moduliertes Delay mit Stereo-LFO-Offset.'),
-      chorus:effect('Chorus','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,15,5),delayMs:p('Basisdelay','ms',5,40,18),feedback:p('Rückkopplung','',-0.7,0.7,0.1),wet:wet(0.35)},'Zwei fraktionale modulierte Stimmen je Kanal.'),
+      flanger:effect('Flanger','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,8,2),delayMs:p('Basisdelay','ms',0.2,15,3),feedback:p('Rückkopplung','',-0.9,0.9,0.4),wet:wet(0.5)},'Kubisch interpoliertes moduliertes Delay mit Stereo-LFO-Offset und Feedback-Hochpass.'),
+      chorus:effect('Chorus','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,15,5),delayMs:p('Basisdelay','ms',5,40,18),feedback:p('Rückkopplung','',-0.7,0.7,0.1),wet:wet(0.35)},'Vier phasenversetzte, kubisch interpolierte Stimmen je Kanal mit weicher Stereo-Breite.'),
       tremolo:effect('Tremolo','Modulation',{rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.5,0)},'Sinusförmige, kanalgekoppelte Amplitudenmodulation.'),
       pan:effect('Stereo-Balance','Stereo & Kanäle',{pan:p('Balance','',-1,1,0,0)},'Mitte ist unverändert; Links/Rechts dämpft den gegenüberliegenden Kanal. Mono bleibt mono.'),
       width:effect('Stereobreite','Stereo & Kanäle',{width:p('Stereobreite','',0,3,1,1)},'Mid bleibt konstant, Side wird skaliert; 1 ist bitidentisch. Mono bleibt mono.'),
@@ -111,7 +111,7 @@
       switch(node.type) {
         case 'gain':return isConstant(node,'gainDb',0);
         case 'peaking':case 'lowshelf':case 'highshelf':return isConstant(node,'gainDb',0);
-        case 'compressor':return isConstant(node,'ratio',1)&&isConstant(node,'makeupDb',0);
+        case 'compressor':return isConstant(node,'wet',0)||(isConstant(node,'ratio',1)&&isConstant(node,'makeupDb',0));
         case 'gate':return isConstant(node,'ratio',1);
         case 'delay':case 'reverb':case 'phaser':case 'flanger':case 'chorus':case 'tuningResonator':case 'materialResonator':return isConstant(node,'wet',0);
         case 'tremolo':return isConstant(node,'depth',0);
@@ -154,9 +154,10 @@
       if(node.type==='delay'||node.type==='flanger'||node.type==='chorus') {
         const feedback=Math.max(...bounds(node,'feedback').map(Math.abs));
         const repeats=feedback>0?Math.max(1,Math.ceil(Math.log(0.00001)/Math.log(feedback))):1;
-        const maxMs=bounds(node,'delayMs')[1]+(node.type==='delay'?0:bounds(node,'depthMs')[1]);
+        const spreadMax=node.type==='delay'?1+Math.max(...bounds(node,'stereoSpread').map(Math.abs)):1;
+        const maxMs=bounds(node,'delayMs')[1]*spreadMax+(node.type==='delay'?0:bounds(node,'depthMs')[1]);
         seconds=maxMs/1000*(repeats+1);
-      } else if(node.type==='reverb') seconds=1.5+8*bounds(node,'roomSize')[1];
+      } else if(node.type==='reverb') seconds=(bounds(node,'preDelayMs')[1]/1000)+1.2+9.5*bounds(node,'roomSize')[1];
       else if(node.type==='tuningResonator') seconds=Math.min(12,bounds(node,'memorySec')[1]*1.2);
       else if(node.type==='materialResonator') seconds=2.5;
       // Phaser is a selection-bounded phase effect, not an echo/reverb.
@@ -244,34 +245,83 @@
     function dynamics(data,node,ev,start) {
       const n=data[0].length;
       if(node.type==='limiter') {
-        const look=Math.round(bounds(node,'lookaheadMs')[1]*sampleRate/1000);
-        const peaks=new Float64Array(n), windowPeak=new Float64Array(n), queue=new Int32Array(n);
-        for(let i=0;i<n;i++) for(let c=0;c<data.length;c++) peaks[i]=Math.max(peaks[i],Math.abs(data[c][i]));
+        const look=Math.max(0,Math.round(bounds(node,'lookaheadMs')[1]*sampleRate/1000));
+        const useTruePeak=Math.round(node.params.truePeak??1)===1;
+        const reqGain=new Float64Array(n), minGain=new Float64Array(n), queue=new Int32Array(n);
+        for(let i=0;i<n;i++) {
+          let peak=0;
+          for(let c=0;c<data.length;c++) {
+            const ch=data[c], s1=ch[i];
+            const a1=Math.abs(s1);
+            if(a1>peak) peak=a1;
+            if(useTruePeak&&i>0&&i+2<n) {
+              // 4x Catmull-Rom inter-sample peak estimation (phases 0.25, 0.5, 0.75)
+              const s0=ch[i-1], s2=ch[i+1], s3=ch[i+2];
+              const c0=s1, c1=0.5*(s2-s0), c2=s0-2.5*s1+2*s2-0.5*s3, c3=1.5*(s1-s2)+0.5*(s3-s0);
+              const p25=Math.abs(c0+0.25*(c1+0.25*(c2+0.25*c3)));
+              const p50=Math.abs(c0+0.5*(c1+0.5*(c2+0.5*c3)));
+              const p75=Math.abs(c0+0.75*(c1+0.75*(c2+0.75*c3)));
+              if(p25>peak) peak=p25;
+              if(p50>peak) peak=p50;
+              if(p75>peak) peak=p75;
+            }
+          }
+          const ceiling=db(ev.ceilingDb(start+i));
+          reqGain[i]=Math.min(1,ceiling/Math.max(peak,1e-30));
+        }
+        // Monotonic deque: minGain[i] = min(reqGain[i .. i + look])
         let head=0,tail=0;
         for(let i=n-1;i>=0;i--) {
           while(tail>head&&queue[head]>i+look) head++;
-          while(tail>head&&peaks[queue[tail-1]]<=peaks[i]) tail--;
-          queue[tail++]=i;windowPeak[i]=peaks[queue[head]];
+          while(tail>head&&reqGain[queue[tail-1]]>=reqGain[i]) tail--;
+          queue[tail++]=i;
+          minGain[i]=reqGain[queue[head]];
         }
-        let gain=1;
+        // Smooth attack ramp across the lookahead window: moving average of minGain over
+        // [i - look .. i] mathematically guarantees smoothGain[i] <= reqGain[i] with zero step clicks.
+        const winLen=look+1;
+        let winSum=winLen, gain=1;
         for(let i=0;i<n;i++) {
-          const ceiling=db(ev.ceilingDb(start+i));
-          const target=Math.min(1,ceiling/Math.max(windowPeak[i],1e-30));
+          const leaving=i-winLen>=0?minGain[i-winLen]:1;
+          winSum+=minGain[i]-leaving;
+          const target=Math.min(1,winSum/winLen);
           const release=Math.exp(-1/(sampleRate*ev.releaseMs(start+i)/1000));
           gain=target<gain?target:target+(gain-target)*release;
-          gain=Math.min(gain,ceiling/Math.max(peaks[i],1e-30));
+          if(gain>reqGain[i]) gain=reqGain[i];
           for(let c=0;c<data.length;c++) data[c][i]*=gain;
         }
         return;
       }
-      let gain=1, envelope=0;
+      const isComp=node.type==='compressor';
+      const scHz=isComp?(node.params.sidechainHpHz||20):20;
+      const useScHp=isComp&&scHz>20.5;
+      const scCoeff=useScHp?biquad('highpass',scHz,Math.SQRT1_2,0):null;
+      const scState=useScHp?data.map(()=>[0,0]):null;
+      const rmsAlpha=1-Math.exp(-1/(sampleRate*0.015));
+      let gain=1, envelope=0, rmsSq=0;
       for(let i=0;i<n;i++) {
         const frame=start+i, threshold=ev.thresholdDb(frame), ratio=ev.ratio(frame);
-        let peak=0;for(let c=0;c<data.length;c++) peak=Math.max(peak,Math.abs(data[c][i]));
+        let peak=0, sq=0;
+        for(let c=0;c<data.length;c++) {
+          let s=data[c][i];
+          if(useScHp) {
+            const st=scState[c], y=scCoeff[0]*s+st[0];
+            st[0]=scCoeff[1]*s-scCoeff[3]*y+st[1];
+            st[1]=scCoeff[2]*s-scCoeff[4]*y;
+            s=y;
+          }
+          const a=Math.abs(s);
+          if(a>peak) peak=a;
+          sq+=s*s;
+        }
+        sq/=data.length;
         // A peak follower avoids opening/closing repeatedly at every waveform zero crossing.
         const detectorRelease=Math.exp(-1/(sampleRate*Math.max(10,ev.releaseMs(frame))/1000));
         envelope=Math.max(peak,envelope*detectorRelease);
-        const level=20*Math.log10(Math.max(envelope,1e-20)), over=level-threshold;
+        rmsSq+=(sq-rmsSq)*rmsAlpha;
+        const blend=isComp?ev.rmsBlend(frame):0;
+        const detLevel=blend>0?envelope*(1-blend)+Math.sqrt(Math.max(rmsSq,0))*1.41421356237*blend:envelope;
+        const level=20*Math.log10(Math.max(detLevel,1e-20)), over=level-threshold;
         let reduction=0;
         if(node.type==='gate') reduction=over<0?Math.max(-120,over*(ratio-1)):0;
         else {
@@ -283,44 +333,193 @@
         const opening=node.type==='gate'?target>gain:target<gain;
         const ms=opening?ev.attackMs(frame):ev.releaseMs(frame);
         const coeff=Math.exp(-1/(sampleRate*ms/1000));gain=target+(gain-target)*coeff;
-        const makeup=node.type==='compressor'?db(ev.makeupDb(frame)):1;
-        for(let c=0;c<data.length;c++) data[c][i]*=gain*makeup;
+        const makeup=isComp?db(ev.makeupDb(frame)):1;
+        const wet=isComp?ev.wet(frame):1;
+        const compMul=gain*makeup;
+        for(let c=0;c<data.length;c++) {
+          const dry=data[c][i];
+          data[c][i]=wet>=1?dry*compMul:dry*(1-wet)+dry*compMul*wet;
+        }
       }
     }
-    function fractional(buffer,position) {
+    function cubicRead(buffer,position) {
       const n=buffer.length;
       position=((position%n)+n)%n;
-      const a=Math.floor(position), t=position-a;
-      return buffer[a]*(1-t)+buffer[(a+1)%n]*t;
+      const i1=Math.floor(position), t=position-i1;
+      const i0=(i1-1+n)%n, i2=(i1+1)%n, i3=(i1+2)%n;
+      const y0=buffer[i0], y1=buffer[i1], y2=buffer[i2], y3=buffer[i3];
+      const c1=0.5*(y2-y0);
+      const c2=y0-2.5*y1+2*y2-0.5*y3;
+      const c3=1.5*(y1-y2)+0.5*(y3-y0);
+      return y1+t*(c1+t*(c2+t*c3));
     }
     function delay(data,node,ev,start) {
-      const n=data[0].length, mod=node.type!=='delay', chorus=node.type==='chorus';
-      const maxMs=bounds(node,'delayMs')[1]+(mod?bounds(node,'depthMs')[1]:0);
-      const buffers=data.map(()=>new Float64Array(Math.ceil(maxMs*sampleRate/1000)+4));
-      let phase=0;
+      const n=data[0].length, mod=node.type!=='delay', chorus=node.type==='chorus', flanger=node.type==='flanger', C=data.length;
+      const spreadMax=mod?1:1+Math.max(...bounds(node,'stereoSpread').map(Math.abs));
+      const maxMs=bounds(node,'delayMs')[1]*spreadMax+(mod?bounds(node,'depthMs')[1]:0);
+      const bufLen=Math.ceil(maxMs*sampleRate/1000)+8;
+      const buffers=Array.from({length:Math.max(C,mod?C:2)},()=>new Float64Array(bufLen));
+      const lpState=new Float64Array(2), hpPrevX=new Float64Array(2), hpPrevY=new Float64Array(2);
+      const modHpCoeff=Math.exp(-TAU*(flanger?90:120)/sampleRate);
+      let phase=0, lastTone=-1, lastLow=-1, toneA=0, lowA=0;
       for(let i=0;i<n;i++) {
-        const frame=start+i, base=ev.delayMs(frame)*sampleRate/1000, depth=mod?ev.depthMs(frame)*sampleRate/1000:0, feedback=ev.feedback(frame),wet=ev.wet(frame);
-        for(let c=0;c<data.length;c++) {
-          const ring=buffers[c], cursor=i%ring.length, x=data[c][i];
-          const offset=c*0.7;
-          const time=Math.max(1,base+depth*Math.sin(phase+offset));
-          let y=fractional(ring,cursor-time);
-          if(chorus) y=(y+fractional(ring,cursor-Math.max(1,base+depth*Math.sin(phase*1.13+2.1+offset))))*0.5;
-          ring[cursor]=x+feedback*y;data[c][i]=x*(1-wet)+y*wet;
+        const frame=start+i, base=ev.delayMs(frame)*sampleRate/1000, depth=mod?ev.depthMs(frame)*sampleRate/1000:0, feedback=ev.feedback(frame), wet=ev.wet(frame);
+        const cursor=i%bufLen;
+        if(!mod) {
+          const pp=ev.pingPong(frame), spread=ev.stereoSpread(frame);
+          const thz=clamp(ev.toneHz(frame),200,sampleRate*0.47);
+          if(Math.abs(thz-lastTone)>1e-4){lastTone=thz;toneA=1-Math.exp(-TAU*thz/sampleRate);}
+          const lhz=clamp(ev.lowCutHz(frame),10,sampleRate*0.45);
+          if(Math.abs(lhz-lastLow)>1e-4){lastLow=lhz;lowA=Math.exp(-TAU*lhz/sampleRate);}
+          const timeL=Math.max(1,base*(1-spread)), timeR=Math.max(1,base*(1+spread));
+          const inL=data[0][i], inR=C>1?data[1][i]:inL;
+          const yL=cubicRead(buffers[0],cursor-timeL);
+          const yR=cubicRead(buffers[1],cursor-timeR);
+          // Feedback tone shaping (LP + HP) prevents harsh buildup or sub-bass mud
+          lpState[0]+=toneA*(yL-lpState[0]);
+          lpState[1]+=toneA*(yR-lpState[1]);
+          const hpL=lowA*(hpPrevY[0]+lpState[0]-hpPrevX[0]); hpPrevX[0]=lpState[0]; hpPrevY[0]=hpL;
+          const hpR=lowA*(hpPrevY[1]+lpState[1]-hpPrevX[1]); hpPrevX[1]=lpState[1]; hpPrevY[1]=hpR;
+          // Ping-pong blends parallel feedback (pp=0) with crossed L<->R bounce (pp=1)
+          const fbL=hpL*(1-pp)+hpR*pp;
+          const fbR=hpR*(1-pp)+hpL*pp;
+          const sendL=pp>0?(inL*(1-pp*0.5)+inR*pp*0.5):inL;
+          const sendR=pp>0?(inR*(1-pp)):inR;
+          let wL=sendL+feedback*fbL, wR=sendR+feedback*fbR;
+          if(Math.abs(wL)>1.2) wL=Math.tanh(wL*0.8)/0.8;
+          if(Math.abs(wR)>1.2) wR=Math.tanh(wR*0.8)/0.8;
+          buffers[0][cursor]=wL;
+          buffers[1][cursor]=wR;
+          if(C>1) {
+            data[0][i]=inL*(1-wet)+yL*wet;
+            data[1][i]=inR*(1-wet)+yR*wet;
+          } else {
+            data[0][i]=inL*(1-wet)+0.5*(yL+yR)*wet;
+          }
+        } else {
+          for(let c=0;c<C;c++) {
+            const ring=buffers[c], x=data[c][i], offset=c*1.04719755;
+            let y=0;
+            if(chorus) {
+              // 4 quadrature cubic-interpolated voices per channel for lush, alias-free width
+              const t0=Math.max(1,base+depth*Math.sin(phase+offset));
+              const t1=Math.max(1,base+depth*Math.sin(phase*1.11+1.5707963+offset));
+              const t2=Math.max(1,base+depth*Math.sin(phase*0.89+3.1415927+offset));
+              const t3=Math.max(1,base+depth*Math.sin(phase*1.23+4.7123890+offset));
+              y=0.25*(cubicRead(ring,cursor-t0)+cubicRead(ring,cursor-t1)+cubicRead(ring,cursor-t2)+cubicRead(ring,cursor-t3));
+            } else {
+              const time=Math.max(1,base+depth*Math.sin(phase+offset));
+              y=cubicRead(ring,cursor-time);
+            }
+            const fbHp=modHpCoeff*(hpPrevY[c]+y-hpPrevX[c]); hpPrevX[c]=y; hpPrevY[c]=fbHp;
+            ring[cursor]=x+feedback*fbHp;
+            data[c][i]=x*(1-wet)+y*wet;
+          }
+          phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;
         }
-        if(mod) phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;
       }
     }
     function reverb(data,node,ev,start) {
-      const scale=sampleRate/44100, combTimes=[1116,1277,1422,1557], allTimes=[225,556];
-      const state=data.map((_,c)=>({combs:combTimes.map(t=>({ring:new Float64Array(Math.max(2,Math.round((t+c*23)*scale))),pos:0,low:0})),all:allTimes.map(t=>({ring:new Float64Array(Math.max(2,Math.round((t+c*17)*scale))),pos:0}))}));
-      for(let i=0;i<data[0].length;i++) {
-        const frame=start+i, room=0.65+0.31*ev.roomSize(frame), damp=ev.damping(frame), wet=ev.wet(frame);
-        for(let c=0;c<data.length;c++) {
-          const x=data[c][i], s=state[c];let sum=0;
-          for(const comb of s.combs) {const y=comb.ring[comb.pos];comb.low=y*(1-damp)+comb.low*damp;comb.ring[comb.pos]=x+comb.low*room;comb.pos=(comb.pos+1)%comb.ring.length;sum+=y*0.25;}
-          for(const all of s.all) {const delayed=all.ring[all.pos], y=delayed-0.5*sum;all.ring[all.pos]=sum+0.5*y;all.pos=(all.pos+1)%all.ring.length;sum=y;}
-          data[c][i]=x*(1-wet)+sum*wet;
+      // 8-line modulated Hadamard FDN Hall: pre-delay -> input low-cut -> 2x input allpass diffusion
+      // -> 8 mutually-prime modulated delay lines mixed by orthogonal 8x8 Walsh-Hadamard matrix -> stereo tap & width.
+      const n=data[0].length, C=data.length, scale=sampleRate/44100;
+      const preSamples=Math.max(0,Math.round((node.params.preDelayMs||0)*sampleRate/1000));
+      const preBufs=preSamples>0?[new Float64Array(preSamples+1),new Float64Array(preSamples+1)]:null;
+      let prePos=0;
+      const lowCutHz=clamp(node.params.lowCutHz||80,20,600);
+      const hpCoeff=Math.exp(-TAU*lowCutHz/sampleRate);
+      const hpX=[0,0], hpY=[0,0];
+      // Two cascaded input diffuser allpasses per channel (prime lengths)
+      const diffLens=[[Math.max(4,Math.round(142*scale)),Math.max(4,Math.round(379*scale))],[Math.max(4,Math.round(163*scale)),Math.max(4,Math.round(419*scale))]];
+      const diffs=diffLens.map(pair=>pair.map(len=>({ring:new Float64Array(len),pos:0})));
+      // 8 mutually-prime FDN delay lines (~25 ms to ~72 ms at 44.1 kHz)
+      const fdnBase=[1117,1327,1559,1811,2089,2411,2777,3187];
+      const modDepthMax=Math.max(2,Math.round(6*scale));
+      const lines=fdnBase.map((base,idx)=>{
+        const len=Math.max(16,Math.round(base*scale));
+        return {len,cap:len+modDepthMax+4,ring:new Float64Array(len+modDepthMax+4),pos:0,lp:0,rate:0.37+idx*0.13,phase:idx*0.78539816};
+      });
+      const y=new Float64Array(8), m=new Float64Array(8), gains=new Float64Array(8);
+      const HAD=0.35355339059327373; // 1 / sqrt(8)
+      const inScale=0.35355339059327373;
+      const invSr=1/sampleRate;
+      let lastRoom=-1;
+      for(let i=0;i<n;i++) {
+        const frame=start+i;
+        const room=clamp(ev.roomSize(frame),0,1);
+        const damp=clamp(ev.damping(frame),0,0.95);
+        const modAmt=clamp(ev.modulation(frame),0,1)*modDepthMax;
+        const width=clamp(ev.width(frame),0,1.5);
+        const wet=clamp(ev.wet(frame),0,1);
+        if(Math.abs(room-lastRoom)>1e-6) {
+          lastRoom=room;
+          // RT60 from 0.28 s (room=0) to 13.5 s (room=1)
+          const rt60=0.28*Math.pow(48.2,room);
+          for(let k=0;k<8;k++) gains[k]=Math.min(0.996,Math.pow(10,-3*(lines[k].len*invSr)/rt60));
+        }
+        const dryL=data[0][i], dryR=C>1?data[1][i]:dryL;
+        let inL=dryL, inR=dryR;
+        if(preBufs) {
+          const pL=preBufs[0][prePos], pR=preBufs[1][prePos];
+          preBufs[0][prePos]=inL; preBufs[1][prePos]=inR;
+          prePos=(prePos+1)%preBufs[0].length;
+          inL=pL; inR=pR;
+        }
+        // Input low-cut HPF on wet feed
+        const hL=hpCoeff*(hpY[0]+inL-hpX[0]); hpX[0]=inL; hpY[0]=hL;
+        const hR=hpCoeff*(hpY[1]+inR-hpX[1]); hpX[1]=inR; hpY[1]=hR;
+        // Input diffusion (2 allpasses per channel, g = 0.58)
+        let dL=hL, dR=hR;
+        for(let a=0;a<2;a++) {
+          const ap0=diffs[0][a], del0=ap0.ring[ap0.pos], out0=del0-0.58*dL;
+          ap0.ring[ap0.pos]=dL+0.58*out0; ap0.pos=(ap0.pos+1)%ap0.ring.length; dL=out0;
+          const ap1=diffs[1][a], del1=ap1.ring[ap1.pos], out1=del1-0.58*dR;
+          ap1.ring[ap1.pos]=dR+0.58*out1; ap1.pos=(ap1.pos+1)%ap1.ring.length; dR=out1;
+        }
+        // Read modulated, damped outputs from all 8 FDN lines
+        for(let k=0;k<8;k++) {
+          const ln=lines[k];
+          let rd;
+          if(modAmt>0.01&&(k&1)===0) {
+            ln.phase=(ln.phase+TAU*ln.rate*invSr)%TAU;
+            const dly=ln.len+modAmt*Math.sin(ln.phase);
+            let p=ln.pos-dly;
+            while(p<0) p+=ln.cap;
+            const a=Math.floor(p)%ln.cap, b=(a+1)%ln.cap, frac=p-Math.floor(p);
+            rd=ln.ring[a]*(1-frac)+ln.ring[b]*frac;
+          } else {
+            let p=ln.pos-ln.len;
+            if(p<0) p+=ln.cap;
+            rd=ln.ring[p];
+          }
+          // One-pole lowpass damping inside feedback loop
+          ln.lp=rd*(1-damp)+ln.lp*damp;
+          y[k]=ln.lp;
+        }
+        // Fast 8x8 Walsh-Hadamard orthogonal mixing butterfly
+        const a0=y[0]+y[1], a1=y[0]-y[1], a2=y[2]+y[3], a3=y[2]-y[3];
+        const a4=y[4]+y[5], a5=y[4]-y[5], a6=y[6]+y[7], a7=y[6]-y[7];
+        const b0=a0+a2, b1=a1+a3, b2=a0-a2, b3=a1-a3;
+        const b4=a4+a6, b5=a5+a7, b6=a4-a6, b7=a5-a7;
+        m[0]=(b0+b4)*HAD; m[1]=(b1+b5)*HAD; m[2]=(b2+b6)*HAD; m[3]=(b3+b7)*HAD;
+        m[4]=(b0-b4)*HAD; m[5]=(b1-b5)*HAD; m[6]=(b2-b6)*HAD; m[7]=(b3-b7)*HAD;
+        // Write back with RT60-calibrated per-line decay gain + stereo diffused feed
+        for(let k=0;k<8;k++) {
+          const ln=lines[k];
+          const feed=((k&1)===0?dL:dR)*inScale*((k&2)?-1:1);
+          ln.ring[ln.pos]=feed+m[k]*gains[k];
+          ln.pos=(ln.pos+1)%ln.cap;
+        }
+        // Decorrelated stereo tap + Mid/Side width control
+        const rawL=0.45*((y[0]+y[2]+y[4]+y[6])*0.5-0.25*(y[1]-y[3]+y[5]-y[7]));
+        const rawR=0.45*((y[1]+y[3]+y[5]+y[7])*0.5+0.25*(y[0]-y[2]+y[4]-y[6]));
+        const mid=0.5*(rawL+rawR), side=0.5*(rawL-rawR)*width;
+        const wetL=mid+side, wetR=mid-side;
+        if(C>1) {
+          data[0][i]=dryL*(1-wet)+wetL*wet;
+          data[1][i]=dryR*(1-wet)+wetR*wet;
+        } else {
+          data[0][i]=dryL*(1-wet)+mid*wet;
         }
       }
     }

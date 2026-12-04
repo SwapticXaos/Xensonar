@@ -68,7 +68,29 @@ globalThis.__XenDonorAccess=Object.freeze({
   const L=channels[0],R=channels[1]||null,n=L.length,dur=n/sampleRate;
   const asset={channelCount:R?2:1,leftSamples:L,rightSamples:R||undefined,monoSamples:R?Float32Array.from(L,(v,i)=>(v+R[i])/2):L,sampleRate,durationSec:dur,originalDuration:dur,fileName:String(label||name||'Song capture')+'.wav'};
   const entry=await __DonorLibraryF36.donorLibrary.save(name,'song capture',{source:{label:asset.fileName,durationSec:dur,sampleRate,channelCount:asset.channelCount,sourceAsset:asset},selection:{fineLoopRange:{startSec:0,durationSec:dur},detailViewport:{startSec:0,durationSec:dur}},readMode:'hybrid',sourceAdapterId:'local-file'});
+  if(typeof window!=='undefined')try{window.dispatchEvent(new Event('xensonar:donor-library-changed'))}catch{}
   return entry;
+ },
+ /* DONOR-EXTRACT-01: directly activates a spectrally isolated PCM clip as the live Forge Carrier Donor without leaving the Wave Editor */
+ async activate(name,{channels,sampleRate,label}){
+  const L=channels[0],R=channels[1]||null,n=L.length,dur=n/sampleRate;
+  const fileName=String(label||name||'Spectral Extract').replace(/\.wav$/i,'')+'.wav';
+  const mono=R?Float32Array.from(L,(v,i)=>(v+R[i])/2):L;
+  const asset={channelCount:R?2:1,leftSamples:L,rightSamples:R||undefined,monoSamples:mono,sampleRate,durationSec:dur,originalDuration:dur,importStartSec:0,importDurationSec:dur,fileName};
+  const ticket=Vt.beginReplacement(asset);
+  try{
+   const model=await kE(asset,()=>Vt.getSnapshot().generation!==ticket);
+   if(Vt.getSnapshot().generation!==ticket)return false;
+   if(!Vt.commitExtraction(ticket,asset,model))return false;
+   pe.getState().setSpectralEmbodimentSourceAsset(asset);
+   try{__F341Workbench?.sourceChanged?.(asset)}catch{}
+   try{pe.getState().setCarrierDonorV2DonorUseMode?.('timbre_projection')}catch{}
+   try{Vt.selectDonor()}catch{}
+   return true;
+  }catch(err){
+   if(Vt.getSnapshot().generation===ticket)Vt.failExtraction(ticket,err);
+   throw err;
+  }
  }});
 const __rawStopF317=Id.stop.bind(Id),__rawPlayF317=Id.playLoop.bind(Id),__rawPlayOnceF317=Id.playOnceFrom.bind(Id);
 Id.stop=()=>{__rawStopF317();window.dispatchEvent(new Event('xensonar:forge:raw-preview-state'));};
