@@ -306,6 +306,7 @@ lastError = error instanceof Error ? error.message : String(error);
 console.warn('[xensonar][material-intake][persistent-save]', error);
 }
 }
+const writing = new Map(); // STAB-02: key -> the save being written now
 function saveMaterialIntakeState(key, state) {
 if (!key)
 return;
@@ -319,6 +320,12 @@ clearTimeout(prior.timer);
 const entry = { state: snap, timer: null };
 let wasPlaying = false;
 const fireWrite = () => {
+// STAB-02: while a Wave edit is computed in slices, or while the previous save of this workspace is still being written, wait:
+// at most ONE full-size save copy at a time (otherwise several hundred-MB copies of consecutive edits stack up).
+if (globalThis.__XenWaveUIW01?.anyEditing?.() || writing.has(key)) {
+entry.timer = setTimeout(fireWrite, 300);
+return;
+}
 if (globalThis.__XenWaveUIW01?.anyPlaying?.() || globalThis.__XenRawPreviewPlaying?.()) {
 wasPlaying = true;
 entry.timer = setTimeout(fireWrite, 1000);
@@ -330,7 +337,8 @@ entry.timer = setTimeout(fireWrite, 1000);
 return;
 }
 pending.delete(key);
-void writeNow(key, entry.state);
+const job = writeNow(key, entry.state).finally(() => { if (writing.get(key) === job) writing.delete(key); });
+writing.set(key, job);
 };
 entry.timer = setTimeout(fireWrite, 550);
 pending.set(key, entry);

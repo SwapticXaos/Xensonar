@@ -27,7 +27,8 @@ const rss=browserPid=>{try{const out=execSync('ps -eo pid,ppid,rss,args --no-hea
   else{for(let i=0;i<n;i++)x[i]=.3*Math.sin(2*Math.PI*220*i/SR)+.1*Math.sin(2*Math.PI*331*i/SR);fs.writeFileSync(file,wav(x,SR))}
   await p.evaluate(()=>[...document.querySelectorAll('header button')].find(b=>/MATERIAL FORGE/.test(b.innerText)).click());await p.waitForTimeout(2000);
   await p.getByText('Import Audio').first().click();await p.waitForTimeout(2000);
-  const t0=Date.now();await p.locator('input[type=file][accept^="audio/"]').first().setInputFiles(file);const wb=p.getByRole('button',{name:'Wave Editor'}).first();await wb.waitFor({timeout:180000});
+  let peak=0;const sampler=setInterval(()=>{peak=Math.max(peak,rss())},100);
+  const t0=Date.now();await p.locator('input[type=file][accept^="audio/"]').first().setInputFiles(file);const wb=p.getByRole('button',{name:'Wave Editor'}).first();await wb.waitFor({timeout:180000});await p.waitForTimeout(3000);clearInterval(sampler);console.log('import peak RSS MB',peak);
   console.log('import',minutes,'min',process.env.STEREO?'stereo':'mono','WAV',((Date.now()-t0)/1000).toFixed(1),'s');await p.waitForTimeout(1500);await snap('imported');
   await wb.click();await p.waitForTimeout(3000);await snap('wave editor open');
   const FIND=`const c=[...document.querySelectorAll('canvas')].find(c=>c.offsetParent&&globalThis.__XenWaveUIW01.getEditor(c)&&globalThis.__XenWaveUIW01.enabled(c)),ed=c&&globalThis.__XenWaveUIW01.getEditor(c);`;
