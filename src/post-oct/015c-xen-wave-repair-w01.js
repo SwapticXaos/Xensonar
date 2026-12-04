@@ -244,9 +244,10 @@ function createWaveRepair(){
         lo[i]=l;mi[i]=tick(lp2[1],tick(lp2[0],r));hi[i]=tick(hp2[1],tick(hp2[0],r))}
       return [lo,mi,hi]});
     const keys=[['lowThresholdDb','lowGainDb'],['midThresholdDb','midGainDb'],['highThresholdDb','highGainDb']],red=[0,0,0];
-    for(let b=0;b<3;b++){let env=0,g=1;const [tk,gk]=keys[b];
+    for(let b=0;b<3;b++){let env=0,g=1,lastAtMs=-1,lastRlMs=-1,at=0,rl=0;const [tk,gk]=keys[b];
       for(let i=0;i<n;i++){const frame=start+i;let pk=0;for(const bd of bands)pk=Math.max(pk,Math.abs(bd[b][i]));
-        const at=Math.exp(-1/(sr*ev.attackMs(frame)/1000)),rl=Math.exp(-1/(sr*ev.releaseMs(frame)/1000));env=pk>env?pk+(env-pk)*at:pk+(env-pk)*rl;
+        const am=ev.attackMs(frame),rm=ev.releaseMs(frame);if(am!==lastAtMs){lastAtMs=am;at=Math.exp(-1/(sr*am/1000))}if(rm!==lastRlMs){lastRlMs=rm;rl=Math.exp(-1/(sr*rm/1000))}
+        env=pk>env?pk+(env-pk)*at:pk+(env-pk)*rl;
         const over=toDb(env)-ev[tk](frame),knee=6,slope=1/ev.ratio(frame)-1;let r=0;if(over>knee/2)r=slope*over;else if(over>-knee/2)r=slope*Math.pow(over+knee/2,2)/(2*knee);
         g=db(r);red[b]=Math.max(red[b],-r);const k=g*db(ev[gk](frame));for(const bd of bands)bd[b][i]*=k}}
     data.forEach((ch,c)=>{const [lo,mi,hi]=bands[c];for(let i=0;i<n;i++)ch[i]=lo[i]+mi[i]+hi[i]});
@@ -275,7 +276,11 @@ function createWaveRepair(){
         const p0=at(k-1),p1=at(k),p2=at(k+1),p3=at(k+2);ch[i]=p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));ph=(ph+TAU*rate/sr)%TAU}})
   }
   function autoPan(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate;let ph=0;for(let i=0;i<data[0].length;i++){const frame=start+i,p=ev.depth(frame)*Math.sin(ph),a=(p+1)*Math.PI/4,gl=Math.cos(a)*Math.SQRT2,gr=Math.sin(a)*Math.SQRT2;
+    const sr=ctx.sampleRate,hasShape=typeof ev.shape==='function';let ph=0;
+    for(let i=0;i<data[0].length;i++){const frame=start+i,sh=hasShape?ev.shape(frame):0,s=Math.sin(ph);
+      let wv=s;
+      if(sh>1e-6){const u=((ph/TAU)%1+1)%1,tri=u<0.25?4*u:u<0.75?2-4*u:4*u-4;if(sh<=0.5)wv=s+(tri-s)*(sh*2);else{const sq=Math.tanh(s*14)/Math.tanh(14);wv=tri+(sq-tri)*((sh-0.5)*2)}}
+      const p=ev.depth(frame)*wv,a=(p+1)*Math.PI/4,gl=Math.cos(a)*Math.SQRT2,gr=Math.sin(a)*Math.SQRT2;
       data.forEach((ch,k)=>{ch[i]*=ctx.indices[k]===0?gl:gr});ph=(ph+TAU*ev.rateHz(frame)/sr)%TAU}
   }
   const UTILITY_MODES=['Mono sum (L+R)/2','Swap L ↔ R','Side only (L−R)/2','Invert polarity L','Invert polarity R','Left to both','Right to both','Encode L/R → M/S','Decode M/S → L/R'];

@@ -63,7 +63,7 @@ function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length
 function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span))),step=b-a>512?(b-a)>>8:1;for(let i=a;i<b;i+=step){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,result);return result}
 /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
 const VIEW_KEY='xensonar.waveEditor.view.v1';
-const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph',playMode:'play',exportFormat:'float32',exportScope:'full'};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch';if(s.playMode==='loop')d.playMode='loop';if(['float32','pcm24','pcm16','flac24','flac16'].includes(s.exportFormat))d.exportFormat=s.exportFormat;if(s.exportScope==='crop')d.exportScope='crop'}}catch{}return d})();
+const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph',playMode:'play',exportFormat:'float32',exportScope:'full',editorOpen:false};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch';if(s.playMode==='loop')d.playMode='loop';if(['float32','pcm24','pcm16','flac24','flac16'].includes(s.exportFormat))d.exportFormat=s.exportFormat;if(s.exportScope==='crop')d.exportScope='crop';if(typeof s.editorOpen==='boolean')d.editorOpen=s.editorOpen}}catch{}return d})();
 function saveViewPrefs(){try{root.localStorage?.setItem(VIEW_KEY,JSON.stringify(viewPrefs))}catch{}}
 // store the choice, update every editor's switch and repaint every open editor
 function applyViewPrefs(){saveViewPrefs();for(const e of liveEditors){e.syncViewUI();if(e.enabled){e.options.onViewChange?.();e.drawScratchpad()}}}
@@ -1103,14 +1103,35 @@ class Editor{
      this.curveHint.textContent='No active time range · select a purple region before Preview FX or Apply.';
    }
    this.syncSendPopover();
+  }else if(this.doc&&viewPrefs.editorOpen&&forgeAwake){
+   this.scheduleAutoOpen();
   }
  }
 
- dispose(){this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close();this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ cancelAutoOpen(){
+  if(this.autoOpenFrame!=null){root.cancelAnimationFrame?.(this.autoOpenFrame);this.autoOpenFrame=null}
+  if(this.autoOpenTimer!=null){root.clearTimeout?.(this.autoOpenTimer);this.autoOpenTimer=null}
+ }
+ scheduleAutoOpen(){
+  if(!viewPrefs.editorOpen||!forgeAwake||!this.doc||this.overlay||this.disposed)return;
+  if(this.autoOpenFrame!=null||this.autoOpenTimer!=null)return;
+  const run=()=>{
+   this.autoOpenFrame=null;
+   this.autoOpenTimer=root.setTimeout(()=>{
+    this.autoOpenTimer=null;
+    if(!viewPrefs.editorOpen||!forgeAwake||!this.doc||this.overlay||this.disposed)return;
+    if(this.options.detailCanvas&&this.options.detailCanvas.isConnected===false)return;
+    this.open({silent:true,persist:false});
+   },40);
+  };
+  if(typeof root.requestAnimationFrame==='function')this.autoOpenFrame=root.requestAnimationFrame(run);
+  else run();
+ }
+ dispose(){this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
- setAwake(on){this.listenKeys(on);if(on)return;this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
+ setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  async commitPendingSpectral(operation='Action'){
@@ -1413,23 +1434,35 @@ class Editor{
  }
  closeMenu(){this.menu?.remove();this.menu=null;if(this.menuOutside)document.removeEventListener('pointerdown',this.menuOutside,true);if(this.menuKey)document.removeEventListener('keydown',this.menuKey,true)}
  menuPage(page){this.closeMenu();const menu=$('div',{class:'xwe-menu',role:'menu','aria-label':'Wave Editor Context Menu'});this.menu=menu;const row=(label,action)=>menu.append(button(label,()=>{this.closeMenu();action()},{role:'menuitem'}));if(page!=='root')row('‹ Back',()=>this.menuPage('root'));menu.append($('div',{class:'xwe-menu-title'},page==='root'?'Wave Editor · Selection':page));if(page==='root'){row('Open Editor & Effect Chain',()=>this.open());row('Edit ›',()=>this.menuPage('Edit'));for(const c of [...new Set(selectableEffects().map(category))])if(c!=='Stereo & Channels')row(c+' ›',()=>this.menuPage(c));row('Stereo & Channels ›',()=>this.menuPage('Stereo & Channels'));row('Analyze · Peaks / RMS / Loudness',()=>{this.open();this.analyze()});row('Export Audio (WAV / FLAC)',()=>{this.open();void this.downloadWav()})}else if(page==='Edit'){for(const key of ['undo','redo','copy','cut','insert','overwrite','mix','delete','trim','split','insertSilence','silence','reverse','invert','normalize','dcRemove','fadeIn','fadeOut','trimSilence','stripSilence'])row(this.operationLabel(key),()=>{if(key==='insertSilence'){this.open();this.runEdit('insertSilence')}else if(key==='mix'){this.open();this.openMixPane()}else this.runEdit(key)});row('Envelope',()=>this.openVolumeEnvelope())}else if(page==='Stereo & Channels'){row('Both Channels Linked',()=>{this.open();this.setChannel('all')});row('Edit L Only',()=>{this.open();this.setChannel('L')});if(this.doc.channels.length>1)row('Edit R Only',()=>{this.open();this.setChannel('R')});row('Convert to Mono',()=>this.runEdit('toMono'));row('Convert to Stereo',()=>this.runEdit('toStereo'));if(this.doc.channels.length>1)row('Swap L ↔ R',()=>this.runEdit('swapChannels'));for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)})}else for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)});document.body.append(menu);const box=menu.getBoundingClientRect();menu.style.left=clamp(this.menuX,8,Math.max(8,innerWidth-box.width-8))+'px';menu.style.top=clamp(this.menuY,8,Math.max(8,innerHeight-box.height-8))+'px';this.menuOutside=e=>{if(!menu.contains(e.target))this.closeMenu()};this.menuKey=e=>{const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();this.closeMenu();this.contextTarget?.focus?.()}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}if(e.key==='ArrowLeft'&&page!=='root'){e.preventDefault();this.menuPage('root')}};document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('button')?.focus()}
- open(){
+ open({silent=false,persist=true}={}){
   if(!this.doc)return;
+  this.cancelAutoOpen();
   this.closeMenu();
-  if(this.overlay){this.dialog.querySelector('button')?.focus({preventScroll:true});return}
+  if(this.overlay){
+   if(persist&&!viewPrefs.editorOpen){viewPrefs.editorOpen=true;saveViewPrefs()}
+   if(!silent)this.dialog.querySelector('button')?.focus({preventScroll:true});
+   return;
+  }
   const region=this.options.detailCanvas.closest('[data-material-intake-gateway="true"]')||document;
   const host=region.querySelector('[data-xwe-inline-slot="true"]');
   if(!host){this.setEnabled(false);this.setStatus('Wave Editor mount point not found next to the material timeline.');return}
+  /* WAVE-LAZY-01: Spectral Paint (474 KB) stays uncompiled until the Wave Editor actually opens. */
+  if(!root.__XenSpectralPaint&&typeof root.__XenLazyLoader?.loadChunk==='function'){
+   try{root.__XenLazyLoader.loadChunk('wave-spaint')}catch(error){console.warn('[Wave Editor W01] spectral paint chunk failed:',error)}
+  }
+  if(persist&&!viewPrefs.editorOpen){viewPrefs.editorOpen=true;saveViewPrefs()}
   this.setEnabled(true);
-  this.previousFocus=document.activeElement;
+  this.previousFocus=silent?null:document.activeElement;
   this.overlay=$('div',{class:'xwe-inline','data-xwe-editor':'open'});
   this.dialog=$('section',{class:'xwe-dialog',role:'region','aria-label':'XenSonar Stereo Wave Editor'});
   this.overlay.append(this.dialog);host.append(this.overlay);
   this.build();globalThis.__XenForgeRawGain?.setMode('gain',this);this.refresh();
   root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:true}}));
-  this.dialog.querySelector('button')?.focus({preventScroll:true});
+  if(!silent)this.dialog.querySelector('button')?.focus({preventScroll:true});
  }
- close(){
+ close({persist=true}={}){
+  this.cancelAutoOpen();
+  if(persist&&viewPrefs.editorOpen){viewPrefs.editorOpen=false;saveViewPrefs()}
   if(globalThis.__XenMultitrackRoundTrip?.bound(this)){globalThis.__XenMultitrackRoundTrip.cancel('Wave Editor closed without applying the linked Multitrack edit.');window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));}
    this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeSendPopover();this.closeMixPane();
   const wasOpen=!!this.overlay;
@@ -3209,6 +3242,6 @@ class Editor{
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
-root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},/* STAB-02: an edit is being computed in slices (autosaves wait for it: no full-size save copy next to the edit's own) */anyEditing(){for(const e of liveEditors)if(e.editBusy)return true;return false},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},version:'W15-mixpaste-perchannel-percent'});
+root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;spectralApi()?.setPaused?.(!forgeAwake);for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},/* STAB-02: an edit is being computed in slices (autosaves wait for it: no full-size save copy next to the edit's own) */anyEditing(){for(const e of liveEditors)if(e.editBusy)return true;return false},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},editorOpenPref(){return !!viewPrefs.editorOpen},version:'W15-mixpaste-perchannel-percent'});
 })(globalThis);
 globalThis.__XenWaveUIW01;

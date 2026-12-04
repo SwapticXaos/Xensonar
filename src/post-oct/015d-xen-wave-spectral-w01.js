@@ -7,7 +7,7 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=20000;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=4500;
 /* SPEC-MEM-01: the per-state cache keeps only level bytes (and, for the newest states, the finished bitmap). A finished entry lets go of
    its PCM (chans/asset): before, 24 cached audio states each pinned a full-length copy of the song (L+R+mono+side) and two RGBA bitmaps,
    several GB on a long file, which crashed the tab. Budget = bytes of levels + bitmaps over all cached states; the newest states keep
@@ -96,7 +96,7 @@ function spectrumPair(left,right,centre){
 const cache=new WeakMap();
 const stateCache=new Map();
 const assetStateKeys=new WeakMap();
-const queue=new Set();let pumping=false;
+const queue=new Set();let pumping=false,paused=false;
 const now=()=>root.performance?.now?.()??Date.now();
 const stateKeyOf=asset=>(typeof asset?.__specStateKey==='string'&&asset.__specStateKey)||assetStateKeys.get(asset)||null;
 const chansOfAsset=a=>a?.channelCount>1&&a.leftSamples&&a.rightSamples?[a.leftSamples,a.rightSamples]:[a?.monoSamples||a?.leftSamples].filter(Boolean);
@@ -307,23 +307,32 @@ function work(e,deadline){
 }
 function pump(){
  pumping=false;
+ if(paused)return;
  const t=now();let best=null;
  /* Fair coarse-first + round-robin scheduler: both overview and detail finish their coarse pass quickly and refine smoothly together.
-    Actively pumped entries refresh lastWorked so neither view is ever dropped half-rendered while the other is computing. */
+    Only draw()/levels() refresh e.seen so abandoned zoom/scroll viewports expire cleanly after STALE_MS instead of burning FFT slices forever. */
  for(const e of queue){
   if(e.complete||!e.chans){queue.delete(e);continue}
-  const activeAt=Math.max(e.seen||0,e.lastWorked||0);
-  if(t-activeAt>STALE_MS){queue.delete(e);continue}
+  if(t-(e.seen||0)>STALE_MS){queue.delete(e);continue}
   if(!best||e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))best=e;
  }
  if(!best)return;
  const finished=work(best,t+SLICE_MS);
- const after=now();best.lastWorked=after;best.seen=Math.max(best.seen||0,after);best.version++;
+ const after=now();best.lastWorked=after;best.version++;
  if(finished)queue.delete(best);
  for(const notify of best.owners)try{notify()}catch{}
- if(queue.size)schedule();
+ if(queue.size&&!paused)schedule();
 }
-function schedule(){if(pumping)return;pumping=true;if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0)}
+function schedule(){if(pumping||paused)return;pumping=true;if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0)}
+function setPaused(on){
+ const next=!!on;if(paused===next)return;paused=next;
+ if(!paused&&queue.size){const t=now();for(const e of queue)e.seen=t;schedule()}
+}
+function removeOwner(fn){
+ if(!fn)return;
+ for(const e of queue)e.owners?.delete(fn);
+ for(const m of stateCache.values())for(const e of m.values())e.owners?.delete(fn);
+}
 /* ---------- painting ---------- */
 const _hist=new Uint32Array(256);
 // auto-level: the brightest 0.4 % of the view sit at the top of the profile (quiet takes stay readable), at most 0 dBFS
@@ -422,5 +431,5 @@ function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={
  if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

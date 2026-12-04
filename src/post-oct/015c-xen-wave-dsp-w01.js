@@ -21,16 +21,16 @@
       highshelf:effect('High Shelf','Filter & EQ',{frequency:frequency(),q:q(),gainDb:p('Bandverstärkung','dB',-36,36,0,0)},'Höhen-Shelving; Q steuert den Übergang.'),
       compressor:effect('Kompressor','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-72,0,-18),ratio:p('Verhältnis',':1',1,30,4,1),kneeDb:p('Knie','dB',0,24,6),attackMs:p('Attack','ms',0.1,200,10,null,true),releaseMs:p('Release','ms',5,3000,150,null,true),makeupDb:p('Aufholverstärkung','dB',-24,24,0,0),sidechainHpHz:Object.assign(p('Sidechain HPF','Hz',20,500,20,20,true),{automateAllowed:false}),rmsBlend:p('Peak ↔ RMS','',0,1,0,0),wet:wet(1)},'Stereo-gekoppelter Peak/RMS-Kompressor mit weichem Knie, Sidechain-Hochpass und Parallel-Mix.'),
       limiter:effect('Lookahead-Limiter','Lautstärke & Dynamik',{ceilingDb:p('Ceiling','dB',-24,0,-1),releaseMs:p('Release','ms',5,2000,80,null,true),lookaheadMs:Object.assign(p('Vorausschau','ms',0,20,3),{automateAllowed:false}),truePeak:Object.assign(p('True Peak (4×)','',0,1,1),{automateAllowed:false,step:1,options:['Sample Peak','True Peak (4×)']})},'Stereo-gekoppelter Lookahead-Limiter mit weicher Attack-Rampe und 4× True-Peak-Erkennung ohne Zeitverschiebung.'),
-      gate:effect('Gate / Expander','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-96,-3,-45),ratio:p('Expansionsverhältnis',':1',1,20,4,1),attackMs:p('Attack','ms',0.1,200,2,null,true),releaseMs:p('Release','ms',5,3000,120,null,true)},'Stereo-gekoppelte Abwärts-Expansion mit geglätteter Verstärkung.'),
+      gate:effect('Gate / Expander','Lautstärke & Dynamik',{thresholdDb:p('Schwelle','dB',-96,-3,-45),hysteresisDb:p('Hysteresis','dB',0,24,4,0),holdMs:p('Hold','ms',0,1000,25,0),rangeDb:p('Range / Floor','dB',-96,-6,-96),ratio:p('Expansionsverhältnis',':1',1,20,4,1),attackMs:p('Attack','ms',0.1,200,2,null,true),releaseMs:p('Release','ms',5,3000,120,null,true),sidechainHpHz:Object.assign(p('Sidechain HPF','Hz',20,500,20,20,true),{automateAllowed:false})},'Stereo-gekoppeltes Gate/Expander mit Hold, Hysterese, Range-Floor und Sidechain-Hochpass.'),
       delay:effect('Delay / Echo','Delay & Raum',{delayMs:p('Delayzeit','ms',1,2000,250,null,true),feedback:p('Rückkopplung','',-0.95,0.95,0.35),pingPong:p('Ping-Pong','',0,1,0,0),toneHz:p('Feedback High-Cut','Hz',500,20000,12000,null,true),lowCutHz:p('Feedback Low-Cut','Hz',20,1000,60,null,true),stereoSpread:p('Stereo Offset','',-0.5,0.5,0,0),wet:wet(0.3)},'Kubisch interpoliertes Stereo-/Ping-Pong-Delay mit Feedback-Filter und expliziter Tail-Behandlung.'),
       reverb:effect('Algorithmischer Hall','Delay & Raum',{roomSize:p('Raumgröße','',0,1,0.65),damping:p('Höhendämpfung','',0,0.95,0.45),preDelayMs:Object.assign(p('Pre-Delay','ms',0,250,12,0),{automateAllowed:false}),lowCutHz:Object.assign(p('Low-Cut','Hz',20,600,80,null,true),{automateAllowed:false}),modulation:p('Modulation','',0,1,0.25,0),width:p('Stereo Width','',0,1.5,1,1),wet:wet(0.25)},'8-liniger modulierter Hadamard-FDN-Hall mit Eingangs-Diffusion, Pre-Delay, Low-Cut und Stereobreite.'),
-      phaser:effect('Phaser','Modulation',{rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.65),feedback:p('Rückkopplung','',-0.9,0.9,0.25),wet:wet(0.5)},'Sechs zeitvariable Allpass-Stufen mit Rückkopplung.'),
+      phaser:effect('Phaser','Modulation',{stages:Object.assign(p('Stages','',0,4,2),{automateAllowed:false,step:1,options:['2 stages','4 stages','6 stages','8 stages','12 stages']}),centerHz:p('Center Freq','Hz',80,4000,700,null,true),rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.65),feedback:p('Rückkopplung','',-0.9,0.9,0.25),stereoPhase:p('Stereo Phase','°',0,180,90,0),wet:wet(0.5)},'Wählbare 2–12 Allpass-Stufen mit Mittenfrequenz, Stereo-Phasenversatz und sanfter Feedback-Sättigung.'),
       flanger:effect('Flanger','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,8,2),delayMs:p('Basisdelay','ms',0.2,15,3),feedback:p('Rückkopplung','',-0.9,0.9,0.4),wet:wet(0.5)},'Kubisch interpoliertes moduliertes Delay mit Stereo-LFO-Offset und Feedback-Hochpass.'),
       chorus:effect('Chorus','Modulation',{rateHz:rate(),depthMs:p('Modulationstiefe','ms',0,15,5),delayMs:p('Basisdelay','ms',5,40,18),feedback:p('Rückkopplung','',-0.7,0.7,0.1),wet:wet(0.35)},'Vier phasenversetzte, kubisch interpolierte Stimmen je Kanal mit weicher Stereo-Breite.'),
-      tremolo:effect('Tremolo','Modulation',{rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.5,0)},'Sinusförmige, kanalgekoppelte Amplitudenmodulation.'),
+      tremolo:effect('Tremolo','Modulation',{rateHz:rate(),depth:p('Modulationstiefe','',0,1,0.5,0),shape:p('LFO Shape (Sine ↔ Tri ↔ Chop)','',0,1,0,0),stereoPhase:p('Stereo Phase','°',0,180,0,0)},'Amplitudenmodulation mit stufenloser LFO-Form (Sinus ↔ Dreieck ↔ Chop) und Stereo-Phasenversatz.'),
       pan:effect('Stereo-Balance','Stereo & Kanäle',{pan:p('Balance','',-1,1,0,0)},'Mitte ist unverändert; Links/Rechts dämpft den gegenüberliegenden Kanal. Mono bleibt mono.'),
       width:effect('Stereobreite','Stereo & Kanäle',{width:p('Stereobreite','',0,3,1,1)},'Mid bleibt konstant, Side wird skaliert; 1 ist bitidentisch. Mono bleibt mono.'),
-      distortion:effect('Sättigung / Distortion','Lautstärke & Dynamik',{driveDb:p('Drive','dB',0,36,0,0),wet:wet(0.5)},'tanh-Sättigung mit Drive-Überblendung und zweifach abgetasteter Differenzkorrektur; keine aliasfreie Mastering-Sättigung.'),
+      distortion:effect('Sättigung / Distortion','Lautstärke & Dynamik',{mode:Object.assign(p('Character','',0,2,0),{automateAllowed:false,step:1,options:['Soft (Clean)','Tape (Warm)','Tube (Asymmetric)']}),driveDb:p('Drive','dB',0,36,0,0),tone:p('Tone','',0,1,0.8),wet:wet(0.5)},'4× Windowed-Sinc-oversampelte Sättigung mit Soft-, Tape- und Tube-Charakter, Tone-Filter und DC-Blocker.'),
       overdrive:effect('Overdrive · Soft Diode','Verzerrung & Amp',{driveDb:p('Drive','dB',0,40,14,0),tone:p('Tone','',0,1,0.5),outputDb:p('Output','dB',-24,12,0,0),wet:wet(1)},'Frequenzgeformter asymmetrischer Softclip: warm, anschlagdynamisch, 4× Oversampling plus FIR-Rückfilterung.'),
       hardDistortion:effect('Distortion · Hard Clip','Verzerrung & Amp',{driveDb:p('Drive','dB',0,42,19,0),tone:p('Tone','',0,1,0.6),outputDb:p('Output','dB',-24,12,-3,0),wet:wet(1)},'Asymmetrische harte Begrenzung mit dichter Obertonstruktur, Pre-/Postfilter und 8×-Antialiasing.'),
       fuzz:effect('Fuzz · Dynamic Bias','Verzerrung & Amp',{driveDb:p('Drive','dB',0,42,24,0),tone:p('Tone','',0,1,0.65),gate:p('Gate','',0,1,0.16,0),outputDb:p('Output','dB',-24,12,-3,0),wet:wet(1)},'Dynamischer Arbeitspunkt, hochverstärkte Begrenzung und einstellbares Gate: rauer Transistor-Fuzz-Charakter.'),
@@ -38,7 +38,7 @@
       /* FX-PALETTE-01 (from the Live Room's Collective Memory and Schwarmdeuter, rebuilt as offline DSP; see docs/REVIEW_LIVE_FX_2026-11-25.md) */
       tuningResonator:effect('Tuning Resonator · Harmonic Memory','Resonance & Material',{memorySec:p('Memory (ring time)','s',0.05,12,1.6,null,true),set:Object.assign(p('Pitch set','',0,5,2),{automateAllowed:false,step:1,options:['Harmonics','JI 5-limit','JI 7-limit','EDO','Bohlen–Pierce','Live Room grid']}),edo:Object.assign(p('EDO steps (set 3)','',5,72,31),{automateAllowed:false,step:1}),rootHz:Object.assign(p('Root (0 = from the audio)','Hz',0,2000,0,null,false),{automateAllowed:false}),lowHz:Object.assign(p('Lowest resonance','Hz',30,2000,60,null,true),{automateAllowed:false}),highHz:Object.assign(p('Highest resonance','Hz',400,16000,5000,null,true),{automateAllowed:false}),excite:p('Excite (saturation)','',0,1,0.2),spreadCents:Object.assign(p('Stereo detune','ct',0,40,7),{automateAllowed:false}),wet:wet(0.45)},'A bank of resonators on a pitch set: the harmonics or a just / EDO / Bohlen–Pierce scale over a root that is found in the audio itself ("harmonic memory") or typed. Memory = how long each tone rings. The resonance is level-matched to the input; Excite drives it.'),
       materialResonator:effect('Material Resonator · Swarm Materials','Resonance & Material',{material:Object.assign(p('Material','',0,5,0),{automateAllowed:false,step:1,options:['Glass','Metal','Resin','Fungus','Dust','Plasma']}),crystal:p('Crystal (resonance)','',0,1,0.5),fracture:p('Fracture (cracks on attacks)','',0,1,0.5),weave:p('Weave (stereo braid echo)','',0,1,0.4),undercurrent:p('Undercurrent (low bed)','',0,1,0.5),follow:p('Follow the audio','',0,1,0.7),wet:wet(0.55)},'Four material voices from the Swarm Interpreter – resonance (resin), cracks (fracture), a crossed stereo echo (braid) and a low undercurrent – shaped by six material profiles and steered by the loudness, attacks and brightness of the audio itself.'),
-      wavefolder:effect('Wavefolder · Spiral Fold','Distortion & Amp',{driveDb:p('Fold drive','dB',0,36,12,0),shape:p('Shape sine ↔ triangle','',0,1,0.3),symmetry:p('Symmetry (even harmonics)','',-1,1,0,0),wet:wet(1)},'From the Psychedelic Spiral: instead of clipping, the wave folds back on itself – bell-like, metallic overtones that grow with the drive. 4× oversampled, DC-free.'),
+      wavefolder:effect('Wavefolder · Spiral Fold','Distortion & Amp',{driveDb:p('Fold drive','dB',0,36,12,0),shape:p('Shape sine ↔ triangle','',0,1,0.3),symmetry:p('Symmetry (even harmonics)','',-1,1,0,0),tone:p('Tone','',0,1,0.75),wet:wet(1)},'4× Windowed-Sinc-oversampelter Wavefolder mit Post-Tone-Filter und DC-Blocker: statt Clipping faltet sich die Welle glockig-metallisch zurück.'),
       /* WAVE-REPAIR-01: restoration, enhancement and character effects (DSP in 015c-xen-wave-repair-w01.js, same worker) */
       declick:effect('De-Click / De-Crackle','Restoration & Repair',{sensitivity:Object.assign(p('Sensitivity','',0,1,0.5),{automateAllowed:false}),maxClickMs:Object.assign(p('Longest click','ms',0.1,15,2.5,null,true),{automateAllowed:false}),output:Object.assign(p('Output (listen)','',0,1,0),{automateAllowed:false,step:1,options:['Repaired','Clicks only']})},'Finds clicks, pops and vinyl crackle as outliers of a linear-prediction model and rebuilds the damaged samples from both sides (AR interpolation). Higher sensitivity finds quieter clicks; very sharp drum attacks may count as clicks at the top end. Output "Clicks only" plays what would be taken out.'),
       declip:effect('De-Clip','Restoration & Repair',{clipLevel:Object.assign(p('Clip level (0 = auto)','',0,1,0),{automateAllowed:false}),outputDb:Object.assign(p('Output gain','dB',-24,0,-3,0),{automateAllowed:false})},'Rebuilds flattened (clipped) peaks: every run of samples stuck at the clip level is redrawn as the arc the waveform had, from the slopes and a prediction model on both sides. The rebuilt peaks rise above the old ceiling, so the output is lowered (default −3 dB).'),
@@ -53,7 +53,7 @@
       ringMod:effect('Ring Modulator','Character & Modulation',{frequencyHz:p('Carrier','Hz',1,5000,220,null,true),wet:wet(0.5)},'Multiplies the audio with a sine: sum and difference tones, bell-like and metallic, inharmonic.'),
       freqShift:effect('Frequency Shifter','Character & Modulation',{shiftHz:p('Shift','Hz',-2000,2000,40,0),wet:wet(1)},'Moves every partial by the same number of Hz (not a pitch shift): small shifts give slow phasing and beating, large shifts make harmonic sounds inharmonic. Hilbert-transform single-sideband.'),
       vibrato:effect('Vibrato','Character & Modulation',{rateHz:p('Rate','Hz',0.1,14,5.5,null,true),depthCents:p('Depth','ct',0,200,25,0)},'Periodic pitch wobble (100 % wet modulated delay, centred, no time shift).'),
-      autoPan:effect('Auto-Pan','Stereo & Kanäle',{rateHz:rate(),depth:p('Depth','',0,1,0.7,0)},'Moves the sound between left and right with a sine LFO (equal power). Stereo only.'),
+      autoPan:effect('Auto-Pan','Stereo & Kanäle',{rateHz:rate(),depth:p('Depth','',0,1,0.7,0),shape:p('LFO Shape (Sine ↔ Tri ↔ Chop)','',0,1,0,0)},'Moves the sound between left and right with a continuous LFO shape (Sine ↔ Triangle ↔ Chop, equal power). Stereo only.'),
       channelUtility:effect('Channel Utility','Stereo & Kanäle',{mode:Object.assign(p('Operation','',0,8,0),{automateAllowed:false,step:1,options:['Mono sum (L+R)/2','Swap L ↔ R','Side only (L−R)/2','Invert polarity L','Invert polarity R','Left to both','Right to both','Encode L/R → M/S','Decode M/S → L/R']})},'Channel operations on the selection: mono sum, swap, side only, polarity per channel, one channel to both, Mid/Side encode and decode (edit M/S with the other effects, then decode). Stereo only.'),
       /* FX-NET-01: devices of other rooms as Wave Editor effects (engine 'graph': rendered offline through their own Web Audio / AudioWorklet code) */
       psyLabFx:Object.assign(effect('Psy Lab FX · patch chain','Room Devices',{patch:Object.assign(p('Psy Lab patch','',0,127,0),{automateAllowed:false,step:1,optionsFrom:'psylabPatches'}),crystalOn:Object.assign(p('Crystal pitches','',0,1,0),{automateAllowed:false,step:1,options:['Live Room grid','Fixed 220 Hz']}),wet:wet(1)},'The effect chain of a Psy Lab patch on this audio: filter, crystal resonators, frequency shifter, spiral echo, space cloud, chaos and drive – the same engine as the Psy Lab room (your own patches included).'),{engine:'graph'}),
@@ -292,13 +292,14 @@
         }
         return;
       }
-      const isComp=node.type==='compressor';
-      const scHz=isComp?(node.params.sidechainHpHz||20):20;
-      const useScHp=isComp&&scHz>20.5;
+      const isComp=node.type==='compressor', isGate=node.type==='gate';
+      const scHz=(isComp||isGate)?(node.params.sidechainHpHz||20):20;
+      const useScHp=(isComp||isGate)&&scHz>20.5;
       const scCoeff=useScHp?biquad('highpass',scHz,Math.SQRT1_2,0):null;
       const scState=useScHp?data.map(()=>[0,0]):null;
       const rmsAlpha=1-Math.exp(-1/(sampleRate*0.015));
-      let gain=1, envelope=0, rmsSq=0;
+      let gain=1, envelope=0, rmsSq=0, gateOpen=false, holdRemaining=0;
+      let lastAttMs=-1, lastRelMs=-1, lastDetRelMs=-1, attCoeff=0, relCoeff=0, detRelCoeff=0;
       for(let i=0;i<n;i++) {
         const frame=start+i, threshold=ev.thresholdDb(frame), ratio=ev.ratio(frame);
         let peak=0, sq=0;
@@ -315,24 +316,41 @@
           sq+=s*s;
         }
         sq/=data.length;
+        const attMs=ev.attackMs(frame), relMs=ev.releaseMs(frame);
+        if(attMs!==lastAttMs){lastAttMs=attMs;attCoeff=Math.exp(-1/(sampleRate*attMs/1000));}
+        if(relMs!==lastRelMs){lastRelMs=relMs;relCoeff=Math.exp(-1/(sampleRate*relMs/1000));}
+        const detMs=Math.max(10,relMs);
+        if(detMs!==lastDetRelMs){lastDetRelMs=detMs;detRelCoeff=Math.exp(-1/(sampleRate*detMs/1000));}
         // A peak follower avoids opening/closing repeatedly at every waveform zero crossing.
-        const detectorRelease=Math.exp(-1/(sampleRate*Math.max(10,ev.releaseMs(frame))/1000));
-        envelope=Math.max(peak,envelope*detectorRelease);
+        envelope=Math.max(peak,envelope*detRelCoeff);
         rmsSq+=(sq-rmsSq)*rmsAlpha;
         const blend=isComp?ev.rmsBlend(frame):0;
         const detLevel=blend>0?envelope*(1-blend)+Math.sqrt(Math.max(rmsSq,0))*1.41421356237*blend:envelope;
         const level=20*Math.log10(Math.max(detLevel,1e-20)), over=level-threshold;
         let reduction=0;
-        if(node.type==='gate') reduction=over<0?Math.max(-120,over*(ratio-1)):0;
-        else {
+        if(isGate) {
+          const hyst=ev.hysteresisDb(frame), floorDb=ev.rangeDb(frame), holdSamples=Math.round(ev.holdMs(frame)*sampleRate/1000);
+          const closeThresh=threshold-hyst;
+          if(level>=threshold) {
+            gateOpen=true; holdRemaining=holdSamples;
+          } else if(gateOpen) {
+            if(level>=closeThresh) holdRemaining=holdSamples;
+            else if(holdRemaining>0) holdRemaining--;
+            else gateOpen=false;
+          }
+          if(!gateOpen) {
+            const under=Math.min(0,level-closeThresh);
+            reduction=Math.max(floorDb,under*(ratio-1));
+          }
+        } else {
           const knee=ev.kneeDb(frame), slope=1/ratio-1;
           if(knee>0&&Math.abs(over)<knee/2) reduction=slope*Math.pow(over+knee/2,2)/(2*knee);
           else if(over>=knee/2) reduction=slope*over;
         }
         const target=db(reduction);
-        const opening=node.type==='gate'?target>gain:target<gain;
-        const ms=opening?ev.attackMs(frame):ev.releaseMs(frame);
-        const coeff=Math.exp(-1/(sampleRate*ms/1000));gain=target+(gain-target)*coeff;
+        const opening=isGate?target>gain:target<gain;
+        const coeff=opening?attCoeff:relCoeff;
+        gain=target+(gain-target)*coeff;
         const makeup=isComp?db(ev.makeupDb(frame)):1;
         const wet=isComp?ev.wet(frame):1;
         const compMul=gain*makeup;
@@ -523,20 +541,40 @@
         }
       }
     }
+    const PHASER_STAGES=[2,4,6,8,12];
     function phaser(data,node,ev,start) {
-      const state=data.map(()=>({x:new Float64Array(6),y:new Float64Array(6),feedback:0}));let phase=0;
-      for(let i=0;i<data[0].length;i++) {
-        const frame=start+i, depth=ev.depth(frame), feedback=ev.feedback(frame), wet=ev.wet(frame);
-        for(let c=0;c<data.length;c++) {
-          const s=state[c], dry=data[c][i];let x=dry+feedback*s.feedback;
-          for(let stage=0;stage<6;stage++) {
-            const freq=clamp(350*Math.pow(1.7,stage)*Math.pow(6,depth*Math.sin(phase+c*0.15)),20,sampleRate*0.45);
-            const tangent=Math.tan(Math.PI*freq/sampleRate), a=(tangent-1)/(tangent+1);
-            const y=a*x+s.x[stage]-a*s.y[stage];s.x[stage]=x;s.y[stage]=y;x=y;
+      const stages=PHASER_STAGES[Math.round(clamp(node.params.stages??2,0,4))]||6;
+      const spread=new Float64Array(stages);
+      for(let st=0;st<stages;st++) spread[st]=Math.pow(1.42,st-(stages-1)*0.5);
+      const state=data.map(()=>({x:new Float64Array(stages),y:new Float64Array(stages),a:new Float64Array(stages),feedback:0}));
+      const n=data[0].length, C=data.length, BLOCK=8, invSr=1/sampleRate;
+      let phase=0;
+      for(let i=0;i<n;i+=BLOCK) {
+        const end=Math.min(n,i+BLOCK), frame0=start+i;
+        const center=ev.centerHz(frame0), depth=ev.depth(frame0), stereoRad=ev.stereoPhase(frame0)*Math.PI/180;
+        for(let c=0;c<C;c++) {
+          const s=state[c], sweep=Math.pow(4.5,depth*Math.sin(phase+c*stereoRad));
+          for(let st=0;st<stages;st++) {
+            const freq=clamp(center*spread[st]*sweep,25,sampleRate*0.45);
+            const t=Math.tan(Math.PI*freq*invSr);
+            s.a[st]=(t-1)/(t+1);
           }
-          s.feedback=x;data[c][i]=dry*(1-wet)+x*wet;
         }
-        phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;
+        for(let j=i;j<end;j++) {
+          const frame=start+j, feedback=ev.feedback(frame), wet=ev.wet(frame);
+          for(let c=0;c<C;c++) {
+            const s=state[c], dry=data[c][j], a=s.a, sx=s.x, sy=s.y;
+            // Soft feedback saturation keeps high-resonance phaser sweeps musical and bounded
+            let x=dry+Math.tanh(feedback*s.feedback*1.15)/1.15;
+            for(let st=0;st<stages;st++) {
+              const ak=a[st], y=ak*x+sx[st]-ak*sy[st];
+              sx[st]=x; sy[st]=y; x=y;
+            }
+            s.feedback=x;
+            data[c][j]=dry*(1-wet)+x*wet;
+          }
+          phase=(phase+TAU*ev.rateHz(frame)*invSr)%TAU;
+        }
       }
     }
     // W13 offline nonlinear pedals: prefilter -> nonlinear stage -> postfilter.
@@ -556,14 +594,7 @@
       return taps;
     };
     const distortionFIR4=distortionFIR(4),distortionFIR8=distortionFIR(8);
-    function processGuitarDistortion(data,node,ev,start){
-      const factor=(node.type==='hardDistortion'||node.type==='fuzz')?8:4;
-      const taps=factor===8?distortionFIR8:distortionFIR4;
-      const rate=sampleRate*factor,delay=(taps.length-1)/2,F=taps.length;
-      // Polyphase windowed-sinc upsampling. A cubic interpolator is cheaper,
-      // but leaves input images near 4× Nyquist which intermodulate in a hard
-      // clipper and create low-frequency aliases. This 25-tap windowed-sinc
-      // interpolation suppresses those images before the nonlinearity.
+    function buildSincPhases(factor) {
       const phases=[null];
       for(let q=1;q<factor;q++){
         const weights=new Float64Array(25),t=q/factor;
@@ -576,6 +607,14 @@
         for(let j=0;j<25;j++)weights[j]/=sum;
         phases[q]=weights;
       }
+      return phases;
+    }
+    const sincPhases4=buildSincPhases(4), sincPhases8=buildSincPhases(8);
+    function processGuitarDistortion(data,node,ev,start){
+      const factor=(node.type==='hardDistortion'||node.type==='fuzz')?8:4;
+      const taps=factor===8?distortionFIR8:distortionFIR4;
+      const phases=factor===8?sincPhases8:sincPhases4;
+      const rate=sampleRate*factor,delay=(taps.length-1)/2,F=taps.length;
       for(const channel of data){
         const length=channel.length,ring=new Float64Array(F);
         // The sinc input interpolation looks 12 frames into the past, while
@@ -714,28 +753,140 @@
           const inL=data[0][i],inR=C>1?data[1][i]:inL;ring[0][pos]=inL*weave*.6+tone[0]*fb;ring[1][pos]=inR*weave*.6+tone[1]*fb;pos=(pos+1)%ring[0].length;
           for(let c=0;c<C;c++){const br=C>1?(c===0?yL:yR):(yL+yR)*.5;data[c][i]=data[c][i]*(1-amount*.34)+amount*.92*makeup*(wetIn[c]+br)}}}
       return {material:Math.round(node.params.material)}}
-    /* FX-PALETTE-01 · Wavefolder (from the Psychedelic Spiral): sine/triangle fold, symmetry = bias (even harmonics), 4× oversampled (linear up, 4-tap box down), DC blocked */
-    function wavefolder(data,node,ev,start){const OS=4;
-      const fold=(x,shape)=>{const sn=Math.sin(x*Math.PI/2);let t=((x+1)%4+4)%4;t=t<2?t-1:3-t;return sn*(1-shape)+t*shape};
-      for(const ch of data){let prev=0,dcx=0,dcy=0;const R=0.9995;
-        for(let i=0;i<ch.length;i++){const frame=start+i,drive=db(ev.driveDb(frame)),shape=ev.shape(frame),bias=ev.symmetry(frame)*.5,w=ev.wet(frame),x=ch[i];let acc=0;
-          for(let k=1;k<=OS;k++){const u=prev+(x-prev)*k/OS;acc+=fold(u*drive+bias,shape)-fold(bias,shape)}
-          prev=x;const y=acc/OS,out=y-dcx+R*dcy;dcx=y;dcy=out;ch[i]=x*(1-w)+out*w}}}
+    /* Continuous LFO wave: shape 0 = pure Sine, 0.5 = Triangle, 1 = soft anti-click Chop/Square. Returns [-1, 1]. */
+    function lfoWave(phase,shape) {
+      const s=Math.sin(phase);
+      if(shape<=1e-6) return s;
+      const u=((phase/TAU)%1+1)%1;
+      const tri=u<0.25?4*u:u<0.75?2-4*u:4*u-4;
+      if(shape<=0.5) {const t=shape*2;return s+(tri-s)*t;}
+      const sq=Math.tanh(s*14)/Math.tanh(14);
+      const t=(shape-0.5)*2;
+      return tri+(sq-tri)*t;
+    }
+    /* FX-PALETTE-01 · Wavefolder (4x polyphase windowed-sinc oversampling + 65-tap FIR decimation + post-tone + DC blocker) */
+    function wavefolder(data,node,ev,start){
+      const factor=4,taps=distortionFIR4,phases=sincPhases4,rate=sampleRate*factor,delay=(taps.length-1)/2,F=taps.length;
+      const dcAlpha=1-Math.exp(-TAU*10/rate);
+      const fold=(x,shape)=>{const sn=Math.sin(x*Math.PI*0.5);let t=((x+1)%4+4)%4;t=t<2?t-1:3-t;return sn*(1-shape)+t*shape;};
+      for(const channel of data){
+        const length=channel.length,ring=new Float64Array(F),originalArchive=new Float64Array(32);
+        let lastWritten=-1,post=0,dc=0,cachedFrame=-1,drive=1,shape=0.3,bias=0,biasZero=0,lpAlpha=1;
+        const raw=idx=>idx<0||idx>=length?0:idx<=lastWritten?originalArchive[idx%32]:channel[idx];
+        for(let high=0;high<length*factor+delay;high++){
+          const i=Math.floor(high/factor),phase=high%factor,frame=start+Math.min(i,length-1);
+          let sample;
+          if(phase===0)sample=raw(i);
+          else{sample=0;const weights=phases[phase];for(let j=-12;j<=12;j++)sample+=raw(i+j)*weights[j+12];}
+          if(frame!==cachedFrame){
+            cachedFrame=frame;drive=db(ev.driveDb(frame));shape=ev.shape(frame);bias=ev.symmetry(frame)*0.5;
+            biasZero=fold(bias,shape);
+            const tone=ev.tone(frame),fc=clamp(900*Math.pow(21,tone),900,Math.min(18500,sampleRate*0.47));
+            lpAlpha=tone>=0.995?1:1-Math.exp(-TAU*fc/rate);
+          }
+          const folded=fold(sample*drive+bias,shape)-biasZero;
+          post+=lpAlpha*(folded-post);
+          dc+=(post-dc)*dcAlpha;
+          ring[high%F]=post-dc;
+          if(high<delay||(high-delay)%factor!==0)continue;
+          const index=(high-delay)/factor;
+          if(index>=length)break;
+          let filtered=0;
+          for(let k=0;k<F;k++)filtered+=taps[k]*ring[(high-k+F*2)%F];
+          const w=ev.wet(start+index),dry=channel[index];
+          originalArchive[index%32]=dry;lastWritten=index;
+          channel[index]=w<=0?dry:dry*(1-w)+filtered*w;
+        }
+      }
+    }
+    /* Upgraded Saturation (4x polyphase windowed-sinc oversampling + Soft / Tape / Tube character + post-tone + DC blocker) */
+    function processSaturation(data,node,ev,start){
+      const mode=Math.round(clamp(node.params.mode??0,0,2));
+      const factor=4,taps=distortionFIR4,phases=sincPhases4,rate=sampleRate*factor,delay=(taps.length-1)/2,F=taps.length;
+      const dcAlpha=1-Math.exp(-TAU*10/rate);
+      for(const channel of data){
+        const length=channel.length,ring=new Float64Array(F),originalArchive=new Float64Array(32);
+        let lastWritten=-1,post=0,dc=0,tapeMem=0,cachedFrame=-1,drive=1,normal=1,amount=0,lpAlpha=1;
+        const raw=idx=>idx<0||idx>=length?0:idx<=lastWritten?originalArchive[idx%32]:channel[idx];
+        for(let high=0;high<length*factor+delay;high++){
+          const i=Math.floor(high/factor),phase=high%factor,frame=start+Math.min(i,length-1);
+          let sample;
+          if(phase===0)sample=raw(i);
+          else{sample=0;const weights=phases[phase];for(let j=-12;j<=12;j++)sample+=raw(i+j)*weights[j+12];}
+          if(frame!==cachedFrame){
+            cachedFrame=frame;drive=db(ev.driveDb(frame));normal=Math.max(1e-6,Math.tanh(drive));amount=1-1/drive;
+            const tone=ev.tone(frame),fc=clamp(1200*Math.pow(16,tone),1200,Math.min(18500,sampleRate*0.47));
+            lpAlpha=tone>=0.995?1:1-Math.exp(-TAU*fc/rate);
+          }
+          let shaped;
+          if(amount<=1e-6){
+            shaped=sample;
+          }else if(mode===1){
+            // Tape (Warm): gentle hysteresis memory + soft-knee algebraic saturation
+            const pre=sample*drive+0.12*tapeMem;
+            const sat=pre/Math.pow(1+Math.pow(Math.abs(pre),1.6),0.625);
+            tapeMem=tapeMem*0.85+sat*0.15;
+            const ref=drive/Math.pow(1+Math.pow(drive,1.6),0.625);
+            shaped=sample+(sat/Math.max(0.25,ref)-sample)*amount;
+          }else if(mode===2){
+            // Tube (Asymmetric triode): warm 2nd harmonic asymmetry
+            const b=0.18*amount;
+            const sat=(Math.tanh(sample*drive+b)-Math.tanh(b))/normal;
+            shaped=sample+(sat-sample)*amount;
+          }else{
+            // Soft (Clean): symmetric tanh saturation
+            shaped=sample+(Math.tanh(sample*drive)/normal-sample)*amount;
+          }
+          post+=lpAlpha*(shaped-post);
+          dc+=(post-dc)*dcAlpha;
+          ring[high%F]=mode===2?(post-dc):post;
+          if(high<delay||(high-delay)%factor!==0)continue;
+          const index=(high-delay)/factor;
+          if(index>=length)break;
+          let filtered=0;
+          for(let k=0;k<F;k++)filtered+=taps[k]*ring[(high-k+F*2)%F];
+          const wet=ev.wet(start+index),dry=channel[index];
+          originalArchive[index%32]=dry;lastWritten=index;
+          channel[index]=wet<=0?dry:dry*(1-wet)+filtered*wet;
+        }
+      }
+    }
     function processSimple(data,node,ev,start,originalLength,channelIndices,allChannels,channelOrigin=0) {
       let phase=0;
-      const previous=data.map(()=>0);
       for(let i=0;i<data[0].length;i++) {
         const frame=start+i;
         if(node.type==='gain') {const gain=db(ev.gainDb(frame));for(const channel of data) channel[i]*=gain;}
         else if(node.type==='fadeIn'||node.type==='fadeOut') {const t=originalLength<=1?1:i/(originalLength-1);const gain=Math.pow(node.type==='fadeIn'?t:1-t,ev.curve(frame));for(const channel of data) channel[i]*=gain;}
-        else if(node.type==='tremolo') {const gain=1-ev.depth(frame)*(0.5-0.5*Math.cos(phase));for(const channel of data) channel[i]*=gain;phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;}
+        else if(node.type==='tremolo') {
+          const depth=ev.depth(frame), shape=ev.shape(frame), stereoRad=ev.stereoPhase(frame)*Math.PI/180;
+          for(let c=0;c<data.length;c++) {
+            const lfo=lfoWave(phase+c*stereoRad-Math.PI*0.5,shape);
+            const gain=1-depth*(0.5-0.5*lfo);
+            data[c][i]*=gain;
+          }
+          phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;
+        }
         else if(node.type==='pan') {const pan=ev.pan(frame);for(let c=0;c<data.length;c++) {const index=channelIndices[c];data[c][i]*=index===0&&pan>0?Math.cos(pan*Math.PI/2):index===1&&pan<0?Math.cos(pan*Math.PI/2):1;}}
         else if(node.type==='width') {const left=allChannels[0][frame-channelOrigin],right=allChannels[1][frame-channelOrigin],mid=(left+right)*0.5,side=(left-right)*0.5*ev.width(frame);for(let c=0;c<data.length;c++) data[c][i]=channelIndices[c]===0?mid+side:mid-side;}
-        else if(node.type==='distortion') {
-          const drive=db(ev.driveDb(frame)),wet=ev.wet(frame),normal=Math.tanh(drive),amount=1-1/drive;
-          // Filter the nonlinear difference only: drive=0 dB is exactly neutral,
-          // including inside an automation lane, without delaying the dry signal.
-          for(let c=0;c<data.length;c++) {const x=data[c][i],prior=previous[c],middle=(x+prior)*0.5;const a=Math.tanh(prior*drive)/normal-prior,b=Math.tanh(middle*drive)/normal-middle,d=Math.tanh(x*drive)/normal-x;const delta=(a+2*b+d)*0.25*amount;previous[c]=x;data[c][i]=x+wet*delta;}
+      }
+    }
+    /* Click-safe dry<->wet raised-cosine edge blend for partial mid-file selections (never touches full-file renders or neutral bypasses). */
+    const EDGE_BLEND_TYPES=new Set(['compressor','gate','phaser','tremolo','distortion','overdrive','hardDistortion','fuzz','ampCrunch','wavefolder','deess','exciter','bassEnhancer','transientShaper','multibandCompressor','bitcrusher','ringMod','freqShift','vibrato','autoPan']);
+    function blendSelectionEdges(data,drySource,start,selectionLength,totalFrames,tail) {
+      if(selectionLength<8)return;
+      const leftSeam=start>0, rightSeam=tail===0&&start+selectionLength<totalFrames;
+      if(!leftSeam&&!rightSeam)return;
+      const edge=Math.max(2,Math.min(Math.round(sampleRate*0.0025),Math.floor(selectionLength/2)));
+      if(leftSeam) {
+        for(let i=0;i<edge;i++) {
+          const w=0.5-0.5*Math.cos(Math.PI*i/edge);
+          for(let c=0;c<data.length;c++) {const d=drySource[c][i];data[c][i]=d+(data[c][i]-d)*w;}
+        }
+      }
+      if(rightSeam) {
+        for(let i=0;i<edge;i++) {
+          const at=selectionLength-1-i, w=0.5-0.5*Math.cos(Math.PI*i/edge);
+          for(let c=0;c<data.length;c++) {const d=drySource[c][at];data[c][at]=d+(data[c][at]-d)*w;}
         }
       }
     }
@@ -779,6 +930,8 @@
         if(!Number.isSafeInteger(size)||scratchBytes>512*1024*1024||start+size>268435456)
           fail('Serielle Effektkette überschreitet das W01-Arbeitsspeicherlimit (512 MiB temporäre DSP-Daten). Bitte kleineren Bereich bearbeiten.');
         const data=indices.map(c=>{const result=new Float32Array(size);result.set(wet[c].subarray(0,wetFrames));return result;});
+        const needEdge=EDGE_BLEND_TYPES.has(node.type)&&(start>0||(tail===0&&start+wetFrames<originalFrames));
+        const dryCopy=needEdge?indices.map(c=>wet[c].subarray(0,wetFrames)):null;
         const ev=evaluators(node,start);
         if(['lowpass','highpass','bandpass','notch','peaking','lowshelf','highshelf'].includes(node.type))
           processSelectionFilter(data,node,ev,start,indices,original,{input:wet,first:processedStages===0,selectionLength});
@@ -787,11 +940,13 @@
         else if(node.type==='reverb') reverb(data,node,ev,start);
         else if(node.type==='phaser') phaser(data,node,ev,start);
         else if(node.type==='wavefolder') wavefolder(data,node,ev,start);
+        else if(node.type==='distortion') processSaturation(data,node,ev,start);
         else if(node.type==='tuningResonator') node.__detail=tuningResonator(data,node,ev,start,selectionLength);
         else if(node.type==='materialResonator') node.__detail=materialResonator(data,node,ev,start,selectionLength);
         else if(['overdrive','hardDistortion','fuzz','ampCrunch'].includes(node.type)) processGuitarDistortion(data,node,ev,start);
         else if(repair&&repair.has(node.type)) {const lane=wet,frames=wetFrames;node.__detail=repair.process(node.type,data,node,ev,start,{sampleRate,indices,selectionLength:Math.min(selectionLength,data[0].length),hasAfter:source.end<originalFrames,read:(c,f)=>{const i=f-start;if(i>=0&&i<frames)return lane[c][i];return f>=0&&f<originalFrames?original[c][f]:0},dry:(c,f)=>{const i=f-start;if(i>=0&&i<frames)return lane[c][i];return f>=0&&f<originalFrames?original[c][f]:0}});}
         else processSimple(data,node,ev,start,wetFrames,indices,wet,start);
+        if(dryCopy) blendSelectionEdges(data,dryCopy,start,wetFrames,originalFrames,tail);
         if(tail) {
           const fade=Math.min(tail,Math.ceil(sampleRate*0.02));
           for(const channel of data)for(let i=0;i<fade;i++)channel[size-fade+i]*=(fade-1-i)/Math.max(1,fade-1);
@@ -842,6 +997,8 @@
         const scratchBytes=size*indices.length*4+(node.type==='limiter'?length*20:0);
         if(scratchBytes>512*1024*1024) fail('Effektauswahl überschreitet das W01-Arbeitsspeicherlimit (512 MiB temporäre DSP-Daten). Bitte kleineren Bereich bearbeiten.');
         const data=indices.map(c=>{const result=new Float32Array(size);result.set(channels[c].subarray(start,end));return result;});
+        const needEdge=EDGE_BLEND_TYPES.has(node.type)&&(start>0||(tail===0&&end<channels[0].length));
+        const dryCopy=needEdge?indices.map(c=>channels[c].subarray(start,end)):null;
         const ev=evaluators(node,start);
         if(['lowpass','highpass','bandpass','notch','peaking','lowshelf','highshelf'].includes(node.type)) processSelectionFilter(data,node,ev,start,indices,channels);
         else if(['compressor','limiter','gate'].includes(node.type)) dynamics(data,node,ev,start);
@@ -849,11 +1006,13 @@
         else if(node.type==='reverb') reverb(data,node,ev,start);
         else if(node.type==='phaser') phaser(data,node,ev,start);
         else if(node.type==='wavefolder') wavefolder(data,node,ev,start);
+        else if(node.type==='distortion') processSaturation(data,node,ev,start);
         else if(node.type==='tuningResonator') node.__detail=tuningResonator(data,node,ev,start,length);
         else if(node.type==='materialResonator') node.__detail=materialResonator(data,node,ev,start,length);
         else if(['overdrive','hardDistortion','fuzz','ampCrunch'].includes(node.type))processGuitarDistortion(data,node,ev,start);
         else if(repair&&repair.has(node.type)) {const all=channels,read=(c,f)=>f>=0&&f<all[0].length&&all[c]?all[c][f]:0;node.__detail=repair.process(node.type,data,node,ev,start,{sampleRate,indices,selectionLength:length,hasAfter:end<all[0].length,read,dry:read});}
         else processSimple(data,node,ev,start,length,indices,channels);
+        if(dryCopy) blendSelectionEdges(data,dryCopy,start,length,channels[0].length,tail);
         if(tail) {
           const fade=Math.min(tail,Math.ceil(sampleRate*0.02));
           for(const channel of data) for(let i=0;i<fade;i++) channel[size-fade+i]*=(fade-1-i)/Math.max(1,fade-1);

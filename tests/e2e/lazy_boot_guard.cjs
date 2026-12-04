@@ -29,7 +29,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  // (entrophon-wasm is also used by Live Room's WaveStarter worklet backend and compiles
  // asynchronously after AudioWorklet registration — verified non-synchronous by lazy_architecture.test.cjs.)
  assert.ok(cold.chunks['entrophon-wasm'],'chunk entrophon-wasm must be registered');
- for(const chunk of ['wave-editor-dsp','wave-editor-ui','wave-analysis','package-station','forge-engines','forge-hearing-ui','forge-stamps','forge-emilia','forge-fractalia','forge-workflow','sound-recipe-export']){
+ for(const chunk of ['wave-editor-dsp','wave-editor-ui','wave-spaint','wave-analysis','package-station','forge-engines','forge-hearing-ui','forge-stamps','forge-emilia','forge-fractalia','forge-workflow','sound-recipe-export']){
   assert.equal(cold.chunks[chunk]?.loaded,false,'chunk '+chunk+' must stay cold at boot');
  }
 
@@ -57,7 +57,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  // forge-fractalia legitimately compiles on Forge entry. Both stay cold at boot (above).
  assert.equal(afterForge.chunks['forge-fractalia'].loaded,true,'forge-fractalia loaded for the Forge project snapshot');
  // Chunks that were NOT triggered must still stay cold
- for(const stillCold of ['wave-analysis','package-station','forge-workflow','sound-recipe-export']){
+ for(const stillCold of ['wave-spaint','wave-analysis','package-station','forge-workflow','sound-recipe-export']){
   assert.equal(afterForge.chunks[stillCold]?.loaded,false,'chunk '+stillCold+' must still stay cold until triggered');
  }
 
