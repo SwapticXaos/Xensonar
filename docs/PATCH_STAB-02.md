@@ -43,8 +43,15 @@ deshalb **unverändert**. Eine Lockerung ist durch die Messung nicht gedeckt.
   - Kompaktierung in Scheiben ist gleich der direkten.
 - Angepasst: `tests/e2e/song_parts_edit.cjs` (Live Room vor Power).
 
+## Was dauerhaft gespeichert wird (gemessen, `tools/probes/idb_songs_probe.cjs`)
+Als Absturzsicherung liegt immer genau **ein** Song in IndexedDB: die aktuelle Quelle der Material Forge
+(`spectral-forge-material-intake-v1`). Nach Wave-Bearbeitungen enthält sie das Original und die Undo-Historie (im Rahmen
+des Undo-Budgets). Lädt man einen neuen Song, wird der alte gelöscht. Der Experiment-Autosave
+(`workspace:autosave-v1`, ~42 MB) enthält die Spektral-Malfläche, nicht den Song. Gemessener Ablauf: Song A importiert,
+3 Edits, Song B importiert, 2 Edits. Danach gibt es jeweils nur einen Song-Datensatz, A ist nach dem Import von B weg.
+
 ## Offen
-- Speicherspitze beim Import und beim Speichern großer Assets: Das Material-Intake-Asset enthält nach einer Wave-Bearbeitung
-  die Undo-Historie und das Original (bei 15 min Stereo ~950 MB pro Speichern). Ein Speichern als Blob oder in Teilen würde
-  die Kopie für den Worker sparen. Ob Historie und Original dort gespeichert werden müssen (Undo nach Neuladen), ist zu
-  klären, bevor sie wegfallen.
+- Speichern eines langen bearbeiteten Songs ist teuer (15 min Stereo mit Original + Undo ~950 MB pro Speichern, eine Kopie
+  für den Put-Worker). Das ist der Preis für Undo nach einem Absturz. Speichern in Teilen oder als Blob würde die
+  Worker-Kopie sparen.
+- Nicht geprüft: ob mehrere Forge-Arbeitsplätze (verschiedene `persistenceKey`) je einen eigenen Song halten können.
