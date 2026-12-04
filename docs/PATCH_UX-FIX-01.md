@@ -75,3 +75,11 @@ F-Tasten gerade so“.
 
 Hinweis: In headless Chromium ist das Fenster so groß wie der „Bildschirm“. Dort zeigt der Knopf deshalb den Browser-Vollbild-Zustand.
 Er bleibt dabei im Header und verdeckt nichts.
+
+## Testlauf
+- Unit: 185 grün, 0 rot. Build-Check grün.
+- E2E (Auswahl: pink, take_name, fullscreen, send_figure, rec, power, melodic): 15 grün, 5 rot.
+- Rot sind nur `melodic_drag_preview`, `melodic_erase`, `melodic_noteclip`, `melodic_noteclip_playing` und
+  `melodic_rclick_play_and_octave_glow`. Sie sind schon auf dem Stand vor dieser Sitzung (3cbd49b) rot, haben also nichts mit
+  diesen Änderungen zu tun. Offen: klären, ob der Rechtsklick im Melodic-Loop-Raster (spielt Noten / beendet Copy und leert die
+  Zwischenablage) und Undo beim Einfügen gewollt geändert wurden und nur die Tests veraltet sind.
