@@ -7,13 +7,14 @@
     const q = () => p('Resonanz Q','',0.1,30,0.70710678118);
     const wet = (value) => p('Effektanteil','',0,1,value,0);
     const rate = () => p('LFO-Frequenz','Hz',0.01,20,0.5,null,true);
+    const slope = () => Object.assign(p('Flankensteilheit','',0,3,0,0),{automateAllowed:false,step:1,options:['12 dB/oct','24 dB/oct','36 dB/oct','48 dB/oct']});
     const effect = (label, category, params, description) => ({label,category,params,description,version:1,available:true});
     return {
       gain:effect('Verstärkung','Lautstärke & Dynamik',{gainDb:p('Verstärkung','dB',-96,36,0,0)},'Pegelautomation in dB; 0 dB ist bitidentisch.'),
       fadeIn:effect('Einblenden','Lautstärke & Dynamik',{curve:p('Kurvenexponent','',0.1,8,1)},'Auswahl von null bis zum ursprünglichen Pegel.'),
       fadeOut:effect('Ausblenden','Lautstärke & Dynamik',{curve:p('Kurvenexponent','',0.1,8,1)},'Auswahl vom ursprünglichen Pegel bis null.'),
-      lowpass:effect('Tiefpass','Filter & EQ',{frequency:frequency(),q:q()},'Zweipoliger RBJ-Biquad.'),
-      highpass:effect('Hochpass','Filter & EQ',{frequency:frequency(),q:q()},'Zweipoliger RBJ-Biquad.'),
+      lowpass:effect('Tiefpass','Filter & EQ',{frequency:frequency(),q:q(),slope:slope()},'RBJ-Tiefpass mit wählbarer Flankensteilheit (12/24/36/48 dB/Okt., Butterworth-gestaffelt).'),
+      highpass:effect('Hochpass','Filter & EQ',{frequency:frequency(),q:q(),slope:slope()},'RBJ-Hochpass mit wählbarer Flankensteilheit (12/24/36/48 dB/Okt., Butterworth-gestaffelt).'),
       bandpass:effect('Bandpass','Filter & EQ',{frequency:frequency(),q:q()},'Bandpass mit konstantem Spitzenpegel.'),
       notch:effect('Kerbfilter','Filter & EQ',{frequency:frequency(),q:q()},'Zweipolige Bandsperre.'),
       peaking:effect('Parametrischer EQ','Filter & EQ',{frequency:frequency(),q:q(),gainDb:p('Bandverstärkung','dB',-36,36,0,0)},'Parametrisches Bell-Band; 0 dB ist bitidentisch.'),
@@ -44,11 +45,11 @@
       declip:effect('De-Clip','Restoration & Repair',{clipLevel:Object.assign(p('Clip level (0 = auto)','',0,1,0),{automateAllowed:false}),outputDb:Object.assign(p('Output gain','dB',-24,0,-3,0),{automateAllowed:false})},'Rebuilds flattened (clipped) peaks: every run of samples stuck at the clip level is redrawn as the arc the waveform had, from the slopes and a prediction model on both sides. The rebuilt peaks rise above the old ceiling, so the output is lowered (default −3 dB).'),
       denoise:effect('Noise Reduction · Spectral','Restoration & Repair',{reductionDb:p('Reduction','dB',0,48,12,0),sensitivityDb:p('Threshold over noise','dB',-12,24,4),smoothing:Object.assign(p('Smoothing (less musical noise)','',0,1,0.5),{automateAllowed:false}),profile:Object.assign(p('Noise profile','',0,1,0),{automateAllowed:false,step:1,options:['Auto','Learned']}),output:Object.assign(p('Output (listen)','',0,1,0),{automateAllowed:false,step:1,options:['Clean','Noise only']})},'Hiss, hum beds, room and fan noise: a spectral Wiener filter (decision-directed, with smoothing against "musical noise") lowers every frequency where the audio is not clearly above the noise profile. Best: select a pure-noise moment, press "Learn Noise Profile", choose Noise profile "Learned". Reduction = how far noise may be pulled down.'),
       dehum:effect('De-Hum · 50/60 Hz','Restoration & Repair',{baseHz:Object.assign(p('Hum frequency (0 = auto)','Hz',0,400,0),{automateAllowed:false}),harmonics:Object.assign(p('Harmonics','',1,40,10),{automateAllowed:false,step:1}),widthHz:Object.assign(p('Notch width','Hz',0.3,20,2,null,true),{automateAllowed:false}),wet:wet(1)},'Mains hum and buzz: narrow notches on the hum fundamental and its harmonics. Auto finds 50 or 60 Hz (and the exact drift) in the audio itself.'),
-      deess:effect('De-Esser','Restoration & Repair',{frequency:p('Sibilance from','Hz',2000,12000,5500,null,true),thresholdDb:p('Threshold','dB',-60,0,-30),rangeDb:p('Max reduction','dB',0,24,8,0)},'Tames sharp S, Sh and T sounds: only the band above the split frequency is turned down while it is too loud; the rest of the voice stays untouched (split band, stereo linked).'),
-      exciter:effect('Harmonic Exciter','Enhance & Shape',{frequency:p('Excite from','Hz',800,16000,3000,null,true),driveDb:p('Drive','dB',0,30,12),even:p('Character odd ↔ even','',0,1,0.4),amount:p('Amount','',0,1,0.3,0)},'Adds fresh high overtones that the recording lacks (air, presence, clarity) instead of only boosting what is there: the band above the frequency is saturated (odd = brighter, even = warmer), filtered and blended in.'),
-      bassEnhancer:effect('Bass Enhancer · Psychoacoustic','Enhance & Shape',{frequency:Object.assign(p('Bass below','Hz',30,250,90,null,true),{automateAllowed:false}),character:p('Harmonic 2nd ↔ 3rd','',0,1,0.4),amount:p('Amount','',0,1,0.35,0)},'Makes low bass audible on small speakers: the 2nd and 3rd harmonics of the bass are generated (level-following, no distortion of the rest) so the ear hears the fundamental.'),
-      transientShaper:effect('Transient Shaper','Enhance & Shape',{attackDb:p('Attack','dB',-24,24,6,0),sustainDb:p('Sustain','dB',-24,24,0,0)},'Punch or softness independent of level: Attack lifts or softens the start of each hit, Sustain the ring and room after it. Stereo linked.'),
-      multibandCompressor:effect('Multiband Compressor · 3 bands','Enhance & Shape',{lowFreq:Object.assign(p('Low / mid split','Hz',40,1000,200,null,true),{automateAllowed:false}),highFreq:Object.assign(p('Mid / high split','Hz',1000,16000,3500,null,true),{automateAllowed:false}),lowThresholdDb:p('Low threshold','dB',-60,0,-20),midThresholdDb:p('Mid threshold','dB',-60,0,-20),highThresholdDb:p('High threshold','dB',-60,0,-20),ratio:p('Ratio',':1',1,20,3,1),attackMs:p('Attack','ms',0.1,200,10,null,true),releaseMs:p('Release','ms',5,2000,150,null,true),lowGainDb:p('Low gain','dB',-24,24,0,0),midGainDb:p('Mid gain','dB',-24,24,0,0),highGainDb:p('High gain','dB',-24,24,0,0)},'Mastering-style dynamics per band: Linkwitz–Riley crossovers (24 dB/oct, flat sum), one compressor per band, gain per band. Ratio 1 with 0 dB gains leaves the audio untouched.'),
+      deess:effect('De-Esser','Restoration & Repair',{frequency:p('Sibilance freq','Hz',2000,12000,5500,null,true),bandwidthQ:p('Detector focus (Q)','',0.5,8,1.0),thresholdDb:p('Threshold','dB',-60,0,-30),rangeDb:p('Max reduction','dB',0,24,8,0),lookaheadMs:Object.assign(p('Lookahead','ms',0,10,2,0),{automateAllowed:false}),output:Object.assign(p('Output (listen)','',0,2,0,0),{automateAllowed:false,step:1,options:['De-Essed','Listen Sibilance','Listen Removed']})},'Tames sharp S, Sh and T sounds: focused bandpass detector with zero-latency lookahead and dynamic high-shelf reduction (stereo linked). Output "Listen Sibilance" auditions the detector band; "Listen Removed" auditions the delta.'),
+      exciter:effect('Harmonic Exciter','Enhance & Shape',{frequency:p('Excite from','Hz',800,16000,3000,null,true),driveDb:p('Drive','dB',0,30,12),even:p('Character odd ↔ even','',0,1,0.4),amount:p('Amount','',0,1,0.3,0),output:Object.assign(p('Output (listen)','',0,1,0,0),{automateAllowed:false,step:1,options:['Mixed','Wet only (harmonics)']})},'Adds fresh high overtones (air, presence, clarity) with 4× windowed-sinc oversampling to suppress aliasing; "Wet only" auditions the generated harmonics alone.'),
+      bassEnhancer:effect('Bass Enhancer · Psychoacoustic','Enhance & Shape',{frequency:Object.assign(p('Bass below','Hz',30,250,90,null,true),{automateAllowed:false}),character:p('Harmonic 2nd ↔ 3rd','',0,1,0.4),amount:p('Amount','',0,1,0.35,0),output:Object.assign(p('Output (listen)','',0,1,0,0),{automateAllowed:false,step:1,options:['Mixed','Wet only (harmonics)']})},'Makes low bass audible on small speakers: 4×-oversampled 2nd and 3rd harmonics of the bass (level-following); "Wet only" auditions the generated harmonics alone.'),
+      transientShaper:effect('Transient Shaper','Enhance & Shape',{attackDb:p('Attack','dB',-24,24,6,0),sustainDb:p('Sustain','dB',-24,24,0,0),attackMs:p('Attack window','ms',2,100,18,null,true),releaseMs:p('Sustain release','ms',40,1000,320,null,true),detectorHpHz:Object.assign(p('Detector HPF','Hz',20,1000,20,20,true),{automateAllowed:false})},'Punch or softness independent of level with adjustable detector windows and a sidechain highpass to stop subbass from false-triggering attacks. Stereo linked.'),
+      multibandCompressor:effect('Multiband Compressor · 3 bands','Enhance & Shape',{lowFreq:Object.assign(p('Low / mid split','Hz',40,1000,200,null,true),{automateAllowed:false}),highFreq:Object.assign(p('Mid / high split','Hz',1000,16000,3500,null,true),{automateAllowed:false}),lowThresholdDb:p('Low threshold','dB',-60,0,-20),lowRatio:p('Low ratio',':1',1,20,3,1),lowAttackMs:p('Low attack','ms',0.1,200,15,null,true),lowReleaseMs:p('Low release','ms',5,2000,180,null,true),lowGainDb:p('Low gain','dB',-24,24,0,0),lowBypass:Object.assign(p('Low bypass','',0,1,0,0),{automateAllowed:false,step:1,options:['Active','Bypass']}),midThresholdDb:p('Mid threshold','dB',-60,0,-20),midRatio:p('Mid ratio',':1',1,20,3,1),midAttackMs:p('Mid attack','ms',0.1,200,10,null,true),midReleaseMs:p('Mid release','ms',5,2000,150,null,true),midGainDb:p('Mid gain','dB',-24,24,0,0),midBypass:Object.assign(p('Mid bypass','',0,1,0,0),{automateAllowed:false,step:1,options:['Active','Bypass']}),highThresholdDb:p('High threshold','dB',-60,0,-20),highRatio:p('High ratio',':1',1,20,3,1),highAttackMs:p('High attack','ms',0.1,200,5,null,true),highReleaseMs:p('High release','ms',5,2000,100,null,true),highGainDb:p('High gain','dB',-24,24,0,0),highBypass:Object.assign(p('High bypass','',0,1,0,0),{automateAllowed:false,step:1,options:['Active','Bypass']}),soloBand:Object.assign(p('Band solo','',0,3,0,0),{automateAllowed:false,step:1,options:['All bands','Solo Low','Solo Mid','Solo High']}),wet:wet(1)},'Mastering-style 3-band dynamics: Linkwitz–Riley 24 dB/oct crossovers (flat sum), independent Ratio/Attack/Release/Gain/Bypass per band, band solo and phase-aligned parallel mix.'),
       bitcrusher:effect('Bitcrusher · Lo-Fi','Character & Modulation',{bits:p('Bit depth','bit',1,24,8),rateHz:p('Sample rate','Hz',200,48000,11025,null,true),wet:wet(1)},'Lower bit depth (quantisation grit) and lower sample rate (aliasing, sample-and-hold) for lo-fi and 8-bit colours.'),
       ringMod:effect('Ring Modulator','Character & Modulation',{frequencyHz:p('Carrier','Hz',1,5000,220,null,true),wet:wet(0.5)},'Multiplies the audio with a sine: sum and difference tones, bell-like and metallic, inharmonic.'),
       freqShift:effect('Frequency Shifter','Character & Modulation',{shiftHz:p('Shift','Hz',-2000,2000,40,0),wet:wet(1)},'Moves every partial by the same number of Hz (not a pitch shift): small shifts give slow phasing and beating, large shifts make harmonic sounds inharmonic. Hilbert-transform single-sideband.'),
@@ -81,13 +82,35 @@
       const spec=registry[node.type];
       if (!spec) fail('Unbekannter Effekt: '+node.type);
       const params={}, automation={};
-      Object.keys(node.params||{}).forEach(k=>{if (!spec.params[k]) fail('Unbekannter Parameter: '+node.type+'.'+k);});
-      Object.keys(node.automation||{}).forEach(k=>{if (!spec.params[k]) fail('Unbekannte Automationsspur: '+node.type+'.'+k);});
+      let rawParams=node.params||{}, rawAuto=node.automation||{};
+      if (node.type==='multibandCompressor') {
+        const aliases=[['ratio',['lowRatio','midRatio','highRatio']],['attackMs',['lowAttackMs','midAttackMs','highAttackMs']],['releaseMs',['lowReleaseMs','midReleaseMs','highReleaseMs']]];
+        if (aliases.some(([k])=>rawParams[k]!==undefined)) {
+          rawParams=Object.assign({},rawParams);
+          for (const [legacy,targets] of aliases) {
+            if (rawParams[legacy]!==undefined) {
+              for (const t of targets) if (rawParams[t]===undefined) rawParams[t]=rawParams[legacy];
+              delete rawParams[legacy];
+            }
+          }
+        }
+        if (aliases.some(([k])=>rawAuto[k]!==undefined)) {
+          rawAuto=Object.assign({},rawAuto);
+          for (const [legacy,targets] of aliases) {
+            if (rawAuto[legacy]!==undefined) {
+              for (const t of targets) if (rawAuto[t]===undefined) rawAuto[t]=rawAuto[legacy];
+              delete rawAuto[legacy];
+            }
+          }
+        }
+      }
+      Object.keys(rawParams).forEach(k=>{if (!spec.params[k]) fail('Unbekannter Parameter: '+node.type+'.'+k);});
+      Object.keys(rawAuto).forEach(k=>{if (!spec.params[k]) fail('Unbekannte Automationsspur: '+node.type+'.'+k);});
       for (const key of Object.keys(spec.params)) {
-        const desc=spec.params[key], raw=node.params && node.params[key];
+        const desc=spec.params[key], raw=rawParams[key];
         if (raw !== undefined && !Number.isFinite(raw)) fail('Nicht endlicher Effektparameter: '+key);
         params[key]=clamp(raw===undefined?desc.default:raw,desc.min,desc.max);
-        const lane=node.automation && node.automation[key];
+        const lane=rawAuto[key];
         if (!lane) continue;
         if (!desc.automateAllowed && lane.points && lane.points.length) fail('Parameter ist pro Render fest: '+key);
         if (!Array.isArray(lane.points)) fail('Automation benötigt points: '+key);
@@ -178,23 +201,47 @@
       }
       return [b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];
     }
+    const BUTTER_Q=[
+      [Math.SQRT1_2],
+      [0.541196100146197,1.3065629648763766],
+      [0.5176380902050415,Math.SQRT1_2,1.9318516525781366],
+      [0.5097955791041592,0.6013448869350453,0.8999762231364156,2.562915447741506]
+    ];
+    function filterStageCount(node) {
+      if(node.type!=='lowpass'&&node.type!=='highpass') return 1;
+      return Math.round(clamp(node.params.slope??0,0,3))+1;
+    }
+    function stageCoeffs(node,freq,userQ,gain,stages) {
+      if(stages<=1) return [biquad(node.type,freq,userQ,gain)];
+      const qs=BUTTER_Q[stages-1], qScale=userQ/Math.SQRT1_2, out=new Array(stages);
+      for(let s=0;s<stages;s++) {
+        const sq=s===stages-1?clamp(qs[s]*qScale,0.1,30):qs[s];
+        out[s]=biquad(node.type,freq,sq,gain);
+      }
+      return out;
+    }
     // State belongs to each processed channel; a warm-up pass may seed it
     // from untouched *preceding* audio. The warm-up audio is never committed.
     function processFilter(data,node,ev,start,initialStates) {
-      const states=initialStates||data.map(()=>[0,0]);
+      const stages=filterStageCount(node);
+      const states=initialStates||Array.from({length:stages},()=>data.map(()=>[0,0]));
       const n=data[0].length;
-      let coeff=biquad(node.type,ev.frequency(start),ev.q(start),ev.gainDb?ev.gainDb(start):0);
+      let coeffs=stageCoeffs(node,ev.frequency(start),ev.q(start),ev.gainDb?ev.gainDb(start):0,stages);
       for(let i=0;i<n;) {
         const count=Math.min(16,n-i), at=start+i+count;
-        const target=biquad(node.type,ev.frequency(at),ev.q(at),ev.gainDb?ev.gainDb(at):0);
-        const step=target.map((v,k)=>(v-coeff[k])/count);
+        const targets=stageCoeffs(node,ev.frequency(at),ev.q(at),ev.gainDb?ev.gainDb(at):0,stages);
+        const steps=targets.map((t,s)=>t.map((v,k)=>(v-coeffs[s][k])/count));
         for(let j=0;j<count;j++,i++) {
           for(let c=0;c<data.length;c++) {
-            const x=data[c][i], state=states[c], y=coeff[0]*x+state[0];
-            state[0]=coeff[1]*x-coeff[3]*y+state[1];state[1]=coeff[2]*x-coeff[4]*y;
-            data[c][i]=y;
+            let x=data[c][i];
+            for(let s=0;s<stages;s++) {
+              const co=coeffs[s], st=states[s][c], y=co[0]*x+st[0];
+              st[0]=co[1]*x-co[3]*y+st[1];st[1]=co[2]*x-co[4]*y;
+              x=y;
+            }
+            data[c][i]=x;
           }
-          for(let k=0;k<5;k++) coeff[k]+=step[k];
+          for(let s=0;s<stages;s++) for(let k=0;k<5;k++) coeffs[s][k]+=steps[s][k];
         }
       }
       return states;
@@ -204,11 +251,12 @@
     // (with absolute-frame automation) so they do not start at a false zero.
     function processSelectionFilter(data,node,ev,start,indices,channels,serialContext) {
       const length=data[0].length;
+      const stages=filterStageCount(node);
       const minFreq=Math.max(20,Math.min(...bounds(node,'frequency')));
       const maxQ=Math.max(.1,Math.max(...bounds(node,'q')));
       // High-Q resonances retain state far longer than a simple lowpass.
       // About five pole-decay time constants, capped at two seconds.
-      const warmSeconds=Math.max(.05,Math.min(2,5*maxQ/(Math.PI*minFreq)));
+      const warmSeconds=Math.max(.05,Math.min(2,5*maxQ*stages/(Math.PI*minFreq)));
       const warmFrames=serialContext&&!serialContext.first?0:Math.min(start,Math.ceil(sampleRate*warmSeconds));
       let initialStates;
       if(warmFrames>0) {

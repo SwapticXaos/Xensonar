@@ -190,68 +190,193 @@ function createWaveRepair(){
       for(let i=0;i<ch.length;i++){const x=ch[i];let y=x;for(const f of fs)y=tick(f,y);const w=ev.wet(start+i);ch[i]=x+(y-x)*w}});
     return {hz:+f0.toFixed(3),notches:cos.length,...(detected?{auto:true,strengthDb:detected.strength}:{auto:false})};
   }
-  /* ---- De-Esser (split-band detector, dynamic high shelf on the band above the split, stereo linked) ---- */
+  /* ---- Shared 4x windowed-sinc oversampling kernels (65-tap Blackman-sinc FIR + 25-tap polyphase upsampler, zero latency) ---- */
+  const OS4_FIR=(()=>{const count=65,center=32,cutoff=0.42/4,taps=new Float64Array(count);let sum=0;
+    for(let i=0;i<count;i++){const x=i-center,s=x===0?2*cutoff:Math.sin(2*Math.PI*cutoff*x)/(Math.PI*x),w=0.42+0.5*Math.cos(Math.PI*x/center)+0.08*Math.cos(2*Math.PI*x/center);taps[i]=s*w;sum+=taps[i]}
+    for(let i=0;i<count;i++)taps[i]/=sum;return taps})();
+  const OS4_PHASES=(()=>{const ph=[null];for(let q=1;q<4;q++){const wt=new Float64Array(25),t=q/4;let sum=0;
+    for(let j=-12;j<=12;j++){const d=t-j,w=0.42+0.5*Math.cos(Math.PI*d/12.5)+0.08*Math.cos(2*Math.PI*d/12.5),s=Math.abs(d)<1e-9?1:Math.sin(Math.PI*d)/(Math.PI*d);wt[j+12]=s*w;sum+=wt[j+12]}
+    for(let j=0;j<25;j++)wt[j]/=sum;ph[q]=wt}return ph})();
+  /* ---- De-Esser (focused 4th-order bandpass detector, zero-latency lookahead, dynamic high shelf, Sibilance/Removed listen modes) ---- */
   function deess(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate,att=Math.exp(-1/(sr*0.0008)),rel=Math.exp(-1/(sr*0.06)),n=data[0].length;
-    let f=node.params.frequency,co=biq('highpass',f,BW,0,sr);const det=data.map(()=>[filt(co),filt(co)]),shelf=data.map(()=>filt([1,0,0,0,0]));
+    const sr=ctx.sampleRate,att=Math.exp(-1/(sr*0.0008)),rel=Math.exp(-1/(sr*0.06)),n=data[0].length,C=data.length;
+    const mode=Math.round(clamp(node.params.output??0,0,2));
+    const lookSamples=Math.max(0,Math.round((node.params.lookaheadMs??0)*sr/1000));
+    let f=node.params.frequency,q=node.params.bandwidthQ??1.0,co=biq('bandpass',f,q,0,sr);
+    const det=data.map(()=>[filt(co),filt(co)]);
+    const detPeak=new Float32Array(n);
+    const listenBuf=mode===1?data.map(()=>new Float32Array(n)):null;
+    // Pass 1: focused cascaded bandpass detector (and optional Listen Sibilance capture)
+    for(let i=0;i<n;i+=16){
+      const frame=start+i,ff=ev.frequency(frame),qq=ev.bandwidthQ?ev.bandwidthQ(frame):q;
+      if(Math.abs(ff-f)>1||Math.abs(qq-q)>1e-3){f=ff;q=qq;co=biq('bandpass',f,q,0,sr);for(const d of det){d[0].co=co;d[1].co=co}}
+      const end=Math.min(n,i+16);
+      for(let j=i;j<end;j++){
+        let lvl=0;
+        for(let c=0;c<C;c++){const s=tick(det[c][1],tick(det[c][0],data[c][j]));if(listenBuf)listenBuf[c][j]=s;const a=Math.abs(s);if(a>lvl)lvl=a}
+        detPeak[j]=lvl;
+      }
+    }
+    if(mode===1){for(let c=0;c<C;c++)data[c].set(listenBuf[c]);return {maxReductionDb:0,listen:'sibilance'};}
+    // Zero-latency lookahead: sliding max over [i .. min(n-1, i + lookSamples)] via monotonic deque
+    let detSrc=detPeak;
+    if(lookSamples>0){
+      const ahead=new Float32Array(n),queue=new Int32Array(n);let head=0,tail=0;
+      for(let i=n-1;i>=0;i--){
+        while(tail>head&&queue[head]>i+lookSamples)head++;
+        while(tail>head&&detPeak[queue[tail-1]]<=detPeak[i])tail--;
+        queue[tail++]=i;ahead[i]=detPeak[queue[head]];
+      }
+      detSrc=ahead;
+    }
+    const shelf=data.map(()=>filt([1,0,0,0,0]));
     let env=0,g=0,maxRed=0;
-    for(let i=0;i<n;i+=16){const frame=start+i,ff=ev.frequency(frame);if(Math.abs(ff-f)>1){f=ff;co=biq('highpass',f,BW,0,sr);for(const d of det){d[0].co=co;d[1].co=co}}
-      const end=Math.min(n,i+16);let red=0;
-      for(let j=i;j<end;j++){let lvl=0;for(let c=0;c<data.length;c++)lvl=Math.max(lvl,Math.abs(tick(det[c][1],tick(det[c][0],data[c][j]))));env=lvl>env?lvl+(env-lvl)*att:lvl+(env-lvl)*rel}
-      const over=toDb(env)-ev.thresholdDb(frame);red=Math.min(ev.rangeDb(frame),Math.max(0,over*0.75));
+    for(let i=0;i<n;i+=16){
+      const frame=start+i,ff=ev.frequency(frame),end=Math.min(n,i+16);
+      for(let j=i;j<end;j++){const lvl=detSrc[j];env=lvl>env?lvl+(env-lvl)*att:lvl+(env-lvl)*rel}
+      const over=toDb(env)-ev.thresholdDb(frame),red=Math.min(ev.rangeDb(frame),Math.max(0,over*0.75));
       g=red>g?red+(g-red)*Math.pow(att,16):red+(g-red)*Math.pow(rel,16);maxRed=Math.max(maxRed,g);
-      const sc=biq('highshelf',f*0.85,0.8,-g,sr);
-      for(let c=0;c<data.length;c++){const sh=shelf[c];sh.co=sc;const ch=data[c];for(let j=i;j<end;j++)ch[j]=tick(sh,ch[j])}}
-    return {maxReductionDb:+maxRed.toFixed(2)};
+      const sc=biq('highshelf',ff*0.85,0.8,-g,sr);
+      for(let c=0;c<C;c++){const sh=shelf[c];sh.co=sc;const ch=data[c];
+        if(mode===2){for(let j=i;j<end;j++){const dry=ch[j];ch[j]=dry-tick(sh,dry)}}
+        else{for(let j=i;j<end;j++)ch[j]=tick(sh,ch[j])}
+      }
+    }
+    return {maxReductionDb:+maxRed.toFixed(2),...(mode===2?{listen:'removed'}:{})};
   }
-  /* ---- Harmonic Exciter ---- */
+  /* ---- Harmonic Exciter (4x windowed-sinc oversampling + Wet-only listen mode) ---- */
   function exciter(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate;
-    data.forEach(ch=>{let f=node.params.frequency,h1=filt(biq('highpass',f,BW,0,sr)),h2=filt(biq('highpass',f,BW,0,sr)),prev=0;
-      for(let i=0;i<ch.length;i++){const frame=start+i,ff=ev.frequency(frame);if(Math.abs(ff-f)>1){f=ff;h1.co=h2.co=biq('highpass',f,BW,0,sr)}
-        const d=db(ev.driveDb(frame)),even=ev.even(frame),b=0.6*even,tb=Math.tanh(b),norm=1-tb*tb;
-        const u=tick(h1,ch[i]),mid=(u+prev)*0.5;prev=u;const va=d*mid,vb=d*u;
-        const s=(1-even)*(Math.tanh(va)+Math.tanh(vb))+even*(Math.tanh(va+b)+Math.tanh(vb+b)-2*tb)/norm;
-        const e=tick(h2,s*0.5/d);ch[i]+=ev.amount(frame)*e*1.5}})
+    const sr=ctx.sampleRate,factor=4,sr4=sr*factor,F=OS4_FIR.length,delay=(F-1)/2;
+    const listen=Math.round(clamp(node.params.output??0,0,1))===1;
+    const dcAlpha=1-Math.exp(-TAU*15/sr4);
+    data.forEach(ch=>{
+      const L=ch.length,ring=new Float64Array(F),archive=new Float64Array(32);
+      const raw=idx=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
+      let f=node.params.frequency,co=biq('highpass',f,BW,0,sr4),h1=filt(co),h2=filt(co),dc=0,lastWritten=-1,cachedFrame=-1;
+      let d=db(node.params.driveDb),even=node.params.even,b=0.6*even,tb=Math.tanh(b),norm=1-tb*tb;
+      for(let high=0;high<L*factor+delay;high++){
+        const i=Math.floor(high/factor),phase=high%factor,frame=start+Math.min(i,L-1);
+        let sample;
+        if(phase===0)sample=raw(i);
+        else{sample=0;const wt=OS4_PHASES[phase];for(let j=-12;j<=12;j++)sample+=raw(i+j)*wt[j+12]}
+        if(frame!==cachedFrame){
+          cachedFrame=frame;
+          const ff=ev.frequency(frame);
+          if(Math.abs(ff-f)>1){f=ff;co=biq('highpass',f,BW,0,sr4);h1.co=co;h2.co=co}
+          d=db(ev.driveDb(frame));even=ev.even(frame);b=0.6*even;tb=Math.tanh(b);norm=1-tb*tb;
+        }
+        const u=tick(h1,sample),va=d*u;
+        const s=(1-even)*Math.tanh(va)+even*(Math.tanh(va+b)-tb)/norm;
+        const e=tick(h2,s/d);
+        dc+=(e-dc)*dcAlpha;
+        ring[high%F]=e-dc;
+        if(high<delay||(high-delay)%factor!==0)continue;
+        const idx=(high-delay)/factor;
+        if(idx>=L)break;
+        let dec=0;for(let k=0;k<F;k++)dec+=OS4_FIR[k]*ring[(high-k+F*2)%F];
+        const dry=ch[idx],amt=ev.amount(start+idx);
+        archive[idx%32]=dry;lastWritten=idx;
+        const wet=amt*dec*1.5;
+        ch[idx]=listen?wet:dry+wet;
+      }
+    });
   }
-  /* ---- Bass Enhancer (psychoacoustic: 2nd/3rd harmonics of the low band, level-following) ---- */
+  /* ---- Bass Enhancer (psychoacoustic: 4x-oversampled 2nd/3rd harmonics of the low band, level-following, Wet-only listen) ---- */
   function bassEnhancer(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate,f=node.params.frequency,rel=Math.exp(-1/(sr*Math.max(0.03,3/f)));
-    data.forEach(ch=>{const l1=filt(biq('lowpass',f,BW,0,sr)),l2=filt(biq('lowpass',f,BW,0,sr)),hp=filt(biq('highpass',f*0.9,BW,0,sr)),lp=filt(biq('lowpass',f*6,BW,0,sr));let env=0;
-      for(let i=0;i<ch.length;i++){const frame=start+i,l=tick(l2,tick(l1,ch[i])),a=Math.abs(l);env=a>env?a:env*rel;
-        const v=clamp(l/(env+1e-9),-1,1),mix=ev.character(frame),h=((1-mix)*(2*v*v-1)+mix*(4*v*v*v-3*v))*env;
-        ch[i]+=ev.amount(frame)*1.4*tick(lp,tick(hp,h))}});
+    const sr=ctx.sampleRate,factor=4,sr4=sr*factor,F=OS4_FIR.length,delay=(F-1)/2;
+    const f=node.params.frequency,rel4=Math.exp(-1/(sr4*Math.max(0.03,3/f)));
+    const listen=Math.round(clamp(node.params.output??0,0,1))===1;
+    data.forEach(ch=>{
+      const L=ch.length,ring=new Float64Array(F),archive=new Float64Array(32);
+      const raw=idx=>idx<0||idx>=L?0:idx<=lastWritten?archive[idx%32]:ch[idx];
+      const l1=filt(biq('lowpass',f,BW,0,sr4)),l2=filt(biq('lowpass',f,BW,0,sr4)),hp=filt(biq('highpass',f*0.9,BW,0,sr4)),lp=filt(biq('lowpass',f*6,BW,0,sr4));
+      let env=0,lastWritten=-1,cachedFrame=-1,mix=node.params.character;
+      for(let high=0;high<L*factor+delay;high++){
+        const i=Math.floor(high/factor),phase=high%factor,frame=start+Math.min(i,L-1);
+        let sample;
+        if(phase===0)sample=raw(i);
+        else{sample=0;const wt=OS4_PHASES[phase];for(let j=-12;j<=12;j++)sample+=raw(i+j)*wt[j+12]}
+        if(frame!==cachedFrame){cachedFrame=frame;mix=ev.character(frame)}
+        const l=tick(l2,tick(l1,sample)),a=Math.abs(l);
+        env=a>env?a:env*rel4;
+        const v=clamp(l/(env+1e-9),-1,1);
+        const h=((1-mix)*(2*v*v-1)+mix*(4*v*v*v-3*v))*env;
+        ring[high%F]=tick(lp,tick(hp,h));
+        if(high<delay||(high-delay)%factor!==0)continue;
+        const idx=(high-delay)/factor;
+        if(idx>=L)break;
+        let dec=0;for(let k=0;k<F;k++)dec+=OS4_FIR[k]*ring[(high-k+F*2)%F];
+        const dry=ch[idx],amt=ev.amount(start+idx);
+        archive[idx%32]=dry;lastWritten=idx;
+        const wet=amt*1.4*dec;
+        ch[idx]=listen?wet:dry+wet;
+      }
+    });
   }
-  /* ---- Transient Shaper (linked detectors: attack = fast vs slow attack, sustain = slow vs fast release) ---- */
+  /* ---- Transient Shaper (adjustable detector windows + 4th-order sidechain HPF to ignore subbass, stereo linked) ---- */
   function transientShaper(data,node,ev,start,ctx){
-    const sr=ctx.sampleRate,co=ms=>Math.exp(-1/(sr*ms/1000)),fA=co(0.3),sA=co(18),R=co(40),longR=co(320),gS=co(0.6);
-    let fast=0,slow=0,e1=0,e2=0,g=0;
-    for(let i=0;i<data[0].length;i++){const frame=start+i;let x=0;for(const ch of data)x=Math.max(x,Math.abs(ch[i]));
+    const sr=ctx.sampleRate,co=ms=>Math.exp(-1/(sr*ms/1000)),fA=co(0.3),gS=co(0.6);
+    const hpHz=node.params.detectorHpHz??20,useHp=hpHz>20.5;
+    const hpCo=useHp?biq('highpass',hpHz,BW,0,sr):null;
+    const hpF=useHp?data.map(()=>[filt(hpCo),filt(hpCo)]):null;
+    let fast=0,slow=0,rawFast=0,e1=0,e2=0,g=0,lastAttMs=-1,lastRelMs=-1,sA=co(18),R=co(40),longR=co(320);
+    for(let i=0;i<data[0].length;i++){
+      const frame=start+i;
+      const attMs=ev.attackMs?ev.attackMs(frame):18,relMs=ev.releaseMs?ev.releaseMs(frame):320;
+      if(attMs!==lastAttMs){lastAttMs=attMs;sA=co(attMs)}
+      if(relMs!==lastRelMs){lastRelMs=relMs;longR=co(relMs);R=co(clamp(relMs*0.125,15,80))}
+      let x=0,rawX=0;
+      for(let c=0;c<data.length;c++){
+        const d=data[c][i],ra=Math.abs(d);
+        if(ra>rawX)rawX=ra;
+        const s=useHp?tick(hpF[c][1],tick(hpF[c][0],d)):d,a=Math.abs(s);
+        if(a>x)x=a;
+      }
       fast=x>fast?x+(fast-x)*fA:x+(fast-x)*R;slow=fast>slow?fast+(slow-fast)*sA:fast;/* slow trails the fast envelope only upwards: the difference is the attack, zero on the decay */
+      rawFast=rawX>rawFast?rawX+(rawFast-rawX)*fA:rawX+(rawFast-rawX)*R;
       e1=x>e1?x+(e1-x)*fA:x+(e1-x)*R;e2=x>e2?x+(e2-x)*fA:x+(e2-x)*longR;
-      const tr=clamp((toDb(fast)-toDb(slow))/9,0,1),su=clamp((toDb(e2)-toDb(e1))/9,0,1),target=(x>1e-6||fast>1e-6)?ev.attackDb(frame)*tr+ev.sustainDb(frame)*su:0;
-      g=target+(g-target)*gS;const k=db(g);for(const ch of data)ch[i]*=k}
+      const hpWeight=useHp?clamp((fast/Math.max(rawFast,1e-6)-0.05)/0.2,0,1):1;
+      const tr=clamp((toDb(fast)-toDb(slow))/9,0,1)*hpWeight,su=clamp((toDb(e2)-toDb(e1))/9,0,1)*hpWeight;
+      const target=(x>1e-6||fast>1e-6)?ev.attackDb(frame)*tr+ev.sustainDb(frame)*su:0;
+      g=target+(g-target)*gS;const k=db(g);for(const ch of data)ch[i]*=k;
+    }
   }
-  /* ---- Multiband Compressor (3 bands, Linkwitz–Riley 24 dB/oct, phase-matched sum) ---- */
+  /* ---- Multiband Compressor (3 bands, Linkwitz–Riley 24 dB/oct, per-band Ratio/Attack/Release/Gain/Bypass, Solo, phase-aligned Parallel Mix) ---- */
   function multiband(data,node,ev,start,ctx){
     const sr=ctx.sampleRate,P=node.params,f1=Math.min(P.lowFreq,P.highFreq*0.8),f2=Math.max(P.highFreq,f1*1.25),n=data[0].length;
+    const solo=Math.round(clamp(P.soloBand??0,0,3));
+    const bypass=[Math.round(P.lowBypass??0)===1,Math.round(P.midBypass??0)===1,Math.round(P.highBypass??0)===1];
     const bands=data.map(ch=>{const lp1=[filt(biq('lowpass',f1,BW,0,sr)),filt(biq('lowpass',f1,BW,0,sr))],hp1=[filt(biq('highpass',f1,BW,0,sr)),filt(biq('highpass',f1,BW,0,sr))],
       lp2=[filt(biq('lowpass',f2,BW,0,sr)),filt(biq('lowpass',f2,BW,0,sr))],hp2=[filt(biq('highpass',f2,BW,0,sr)),filt(biq('highpass',f2,BW,0,sr))],
       apL=[filt(biq('lowpass',f2,BW,0,sr)),filt(biq('lowpass',f2,BW,0,sr))],apH=[filt(biq('highpass',f2,BW,0,sr)),filt(biq('highpass',f2,BW,0,sr))];
-      const lo=new Float32Array(n),mi=new Float32Array(n),hi=new Float32Array(n);
+      const lo=new Float32Array(n),mi=new Float32Array(n),hi=new Float32Array(n),drySum=new Float32Array(n);
       for(let i=0;i<n;i++){const x=ch[i];let l=tick(lp1[1],tick(lp1[0],x));const r=tick(hp1[1],tick(hp1[0],x));
         l=tick(apL[1],tick(apL[0],l))+tick(apH[1],tick(apH[0],l));/* LR4 allpass at f2 keeps the low band in phase with mid + high */
-        lo[i]=l;mi[i]=tick(lp2[1],tick(lp2[0],r));hi[i]=tick(hp2[1],tick(hp2[0],r))}
-      return [lo,mi,hi]});
-    const keys=[['lowThresholdDb','lowGainDb'],['midThresholdDb','midGainDb'],['highThresholdDb','highGainDb']],red=[0,0,0];
-    for(let b=0;b<3;b++){let env=0,g=1,lastAtMs=-1,lastRlMs=-1,at=0,rl=0;const [tk,gk]=keys[b];
+        const m=tick(lp2[1],tick(lp2[0],r)),h=tick(hp2[1],tick(hp2[0],r));
+        lo[i]=l;mi[i]=m;hi[i]=h;drySum[i]=l+m+h}
+      return [lo,mi,hi,drySum]});
+    const keys=[
+      ['lowThresholdDb','lowRatio','lowAttackMs','lowReleaseMs','lowGainDb'],
+      ['midThresholdDb','midRatio','midAttackMs','midReleaseMs','midGainDb'],
+      ['highThresholdDb','highRatio','highAttackMs','highReleaseMs','highGainDb']
+    ],red=[0,0,0];
+    for(let b=0;b<3;b++){
+      if(bypass[b])continue;
+      let env=0,g=1,lastAtMs=-1,lastRlMs=-1,at=0,rl=0;const [tk,rk,ak,rlk,gk]=keys[b];
       for(let i=0;i<n;i++){const frame=start+i;let pk=0;for(const bd of bands)pk=Math.max(pk,Math.abs(bd[b][i]));
-        const am=ev.attackMs(frame),rm=ev.releaseMs(frame);if(am!==lastAtMs){lastAtMs=am;at=Math.exp(-1/(sr*am/1000))}if(rm!==lastRlMs){lastRlMs=rm;rl=Math.exp(-1/(sr*rm/1000))}
+        const am=ev[ak](frame),rm=ev[rlk](frame);if(am!==lastAtMs){lastAtMs=am;at=Math.exp(-1/(sr*am/1000))}if(rm!==lastRlMs){lastRlMs=rm;rl=Math.exp(-1/(sr*rm/1000))}
         env=pk>env?pk+(env-pk)*at:pk+(env-pk)*rl;
-        const over=toDb(env)-ev[tk](frame),knee=6,slope=1/ev.ratio(frame)-1;let r=0;if(over>knee/2)r=slope*over;else if(over>-knee/2)r=slope*Math.pow(over+knee/2,2)/(2*knee);
-        g=db(r);red[b]=Math.max(red[b],-r);const k=g*db(ev[gk](frame));for(const bd of bands)bd[b][i]*=k}}
-    data.forEach((ch,c)=>{const [lo,mi,hi]=bands[c];for(let i=0;i<n;i++)ch[i]=lo[i]+mi[i]+hi[i]});
-    return {maxReductionDb:red.map(v=>+v.toFixed(2))};
+        const over=toDb(env)-ev[tk](frame),knee=6,slope=1/ev[rk](frame)-1;let r=0;if(over>knee/2)r=slope*over;else if(over>-knee/2)r=slope*Math.pow(over+knee/2,2)/(2*knee);
+        g=db(r);red[b]=Math.max(red[b],-r);const k=g*db(ev[gk](frame));for(const bd of bands)bd[b][i]*=k}
+    }
+    data.forEach((ch,c)=>{const [lo,mi,hi,drySum]=bands[c];
+      for(let i=0;i<n;i++){
+        const wetSum=solo===1?lo[i]:solo===2?mi[i]:solo===3?hi[i]:(lo[i]+mi[i]+hi[i]);
+        const w=ev.wet?ev.wet(start+i):1;
+        ch[i]=w>=1?wetSum:drySum[i]+(wetSum-drySum[i])*w;
+      }
+    });
+    return {maxReductionDb:red.map(v=>+v.toFixed(2)),...(solo>0?{soloBand:solo}:{})};
   }
   /* ---- Character ---- */
   function bitcrusher(data,node,ev,start,ctx){
@@ -297,10 +422,10 @@ function createWaveRepair(){
     switch(node.type){
       case 'denoise':return isConstant(node,'reductionDb',0);
       case 'dehum':case 'bitcrusher':case 'ringMod':return isConstant(node,'wet',0);
-      case 'deess':return isConstant(node,'rangeDb',0);
-      case 'exciter':case 'bassEnhancer':return isConstant(node,'amount',0);
+      case 'deess':return isConstant(node,'rangeDb',0)&&Math.round(node.params.output||0)===0;
+      case 'exciter':case 'bassEnhancer':return isConstant(node,'amount',0)&&Math.round(node.params.output||0)===0;
       case 'transientShaper':return isConstant(node,'attackDb',0)&&isConstant(node,'sustainDb',0);
-      case 'multibandCompressor':return isConstant(node,'ratio',1)&&['lowGainDb','midGainDb','highGainDb'].every(k=>isConstant(node,k,0));
+      case 'multibandCompressor':return isConstant(node,'wet',0)||(Math.round(node.params.soloBand||0)===0&&[['low','lowBypass'],['mid','midBypass'],['high','highBypass']].every(([p,bp])=>Math.round(node.params[bp]||0)===1||(isConstant(node,p+'Ratio',1)&&isConstant(node,p+'GainDb',0))));
       case 'freqShift':return isConstant(node,'wet',0)||isConstant(node,'shiftHz',0);
       case 'vibrato':return isConstant(node,'depthCents',0);
       case 'autoPan':return count<2||isConstant(node,'depth',0);
