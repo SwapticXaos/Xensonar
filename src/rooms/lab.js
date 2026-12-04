@@ -1783,7 +1783,7 @@ function __AudioToCarrierControls({source,range,disabled=false,onBusyChange,shar
     return()=>{window.removeEventListener('resize',relocate);document.removeEventListener('scroll',relocate,true)};},[]);
   const field=(key,label,min,max,step,display)=>u.jsxs('label',{style:{display:'grid',gap:2,minWidth:0,fontSize:10},children:[label,u.jsx('input',{type:'range',min,max,step,value:settings[key],'aria-label':label,onChange:event=>{const next=Number(event.currentTarget.value);updateSettings({[key]:next});}}),u.jsx('output',{children:display})]});
   return u.jsxs('div',{ref:element,'data-audio-to-carrier':status.phase,className:'xen-carrier-actions',children:[
-    u.jsx('button',{type:'button',disabled:!busy&&(disabled||!source||!range),onClick:busy?cancel:transform,'aria-busy':busy,
+    u.jsx('button',{type:'button',disabled:!busy&&(disabled||!source||!range),onClick:busy?cancel:()=>transform()/* the click event is not a range */,'aria-busy':busy,
       title:status.message?status.message+' · Audio to Carrier · Undo remains available.':'Audio to Carrier · detects fundamental pitch lines, including chords, from the Raw Audio selection below. Replaces the carrier figure; Undo remains available.',
       className:__ForgeRackClass('carrier'),
       children:__ForgeRackCaption('carrier',busy?'Cancel · '+Math.round(status.progress*100)+' %':undefined)}),
