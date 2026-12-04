@@ -50,8 +50,20 @@ des Undo-Budgets). Lädt man einen neuen Song, wird der alte gelöscht. Der Expe
 (`workspace:autosave-v1`, ~42 MB) enthält die Spektral-Malfläche, nicht den Song. Gemessener Ablauf: Song A importiert,
 3 Edits, Song B importiert, 2 Edits. Danach gibt es jeweils nur einen Song-Datensatz, A ist nach dem Import von B weg.
 
+## Undo-Schritte einstellbar (UNDO-STEPS-01)
+Rechtsklick auf **Undo** oder **Redo** im Wave Editor öffnet das Menü „Undo steps“:
+- Es zeigt den aktuellen Stand (Undo- und Redo-Schritte, belegter Speicher, Speichergrenze).
+- Zur Wahl stehen **Auto** (bis 64, durch das Speicherbudget begrenzt) und feste Stufen **1, 2, 3, 5, 10, 20, 40**.
+- Die Wahl kürzt die Historie sofort auf die neuesten Schritte (Redo: die nächsten) und wird gemerkt
+  (`localStorage xensonar.wave.undo-steps.v1`). Sie gilt für jeden geladenen Song und für alle weiteren Edits.
+- Weniger Schritte bedeuten weniger Arbeitsspeicher und eine kleinere Absturzsicherung des Songs.
+
+Die Tooltips beider Knöpfe nennen den Rechtsklick. Der Listener sitzt auf der Knopf-Gruppe, weil ein deaktivierter Knopf
+(Redo meistens) selbst keine Mausereignisse bekommt. Core: `limitHistory(doc, steps)`.
+Tests: `tests/wave_sliced_edit.test.cjs` (Test 5), `tests/e2e/wave_undo_steps.cjs`.
+
 ## Offen
 - Speichern eines langen bearbeiteten Songs ist teuer (15 min Stereo mit Original + Undo ~950 MB pro Speichern, eine Kopie
-  für den Put-Worker). Das ist der Preis für Undo nach einem Absturz. Speichern in Teilen oder als Blob würde die
+  für den Put-Worker). Das ist der Preis für Undo nach einem Absturz; mit weniger Undo-Schritten (Rechtsklick) wird es kleiner. Speichern in Teilen oder als Blob würde die
   Worker-Kopie sparen.
 - Nicht geprüft: ob mehrere Forge-Arbeitsplätze (verschiedene `persistenceKey`) je einen eigenen Song halten können.

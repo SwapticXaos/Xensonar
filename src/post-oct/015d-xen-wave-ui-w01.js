@@ -2,6 +2,9 @@
 (function(root){'use strict';
 /* STAB-02: sliced whole-file edits. Above this many samples (all channels) a range edit runs in slices with a yield between them. */
 const SLICE_MIN_SAMPLES=1<<20;
+/* UNDO-STEPS-01: user setting for the number of undo steps (null = Auto: up to 64, limited by the memory budget). */
+const UNDO_STEPS_KEY='xensonar.wave.undo-steps.v1',UNDO_STEP_CHOICES=[1,2,3,5,10,20,40];
+const undoStepsSetting=()=>{try{const n=Number(localStorage.getItem(UNDO_STEPS_KEY));return UNDO_STEP_CHOICES.includes(n)?n:null}catch{return null}};
 const drain=gen=>{for(;;){const s=gen.next();if(s.done)return s.value}};
 const sliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 const instances=new WeakMap(),canvasOwners=new WeakMap(),liveEditors=new Set()/* FORGE-SLEEP-01: editors that exist; awake = the Forge is the shown room (set only by the Forge lifecycle owner __setForgeWorkspaceVisible) */,peakCache=new WeakMap();let forgeAwake=typeof __forgeWorkspaceVisible==='boolean'?__forgeWorkspaceVisible:false,serial=0,clipboard=null,laneClipboard=null;
@@ -890,6 +893,7 @@ class Editor{
     this.committedAsset=null;
     this.abort();this.stopAudio();root.__XenWaveGoldenFx?.stop();if(this.goldenGesture)this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;this.syncGoldenMoveUI();
     this.doc=core().create(options.source,{selection:options.selection,viewport:options.selection?.detailViewport});
+    {const steps=undoStepsSetting();if(steps)this.doc=core().limitHistory(this.doc,steps);}
     this.scratchContext=null;this.projectContext=null;this.activeWorkspace='project';this.triangleZeroSource=null;
     this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;this.lastResult=null;fresh=true;
     this.stopBluePan();this.stopRangeStep();
@@ -1228,6 +1232,25 @@ class Editor{
   this.menuPage('root');
  }
 
+ /* UNDO-STEPS-01: right-click on Undo / Redo: how many undo steps are kept. */
+ undoStepsMenu(event){
+  event.preventDefault();event.stopPropagation();this.closeMenu();const opener=event.target?.closest?.('button')||this.undoApplyButton;
+  const h=this.doc?.history,current=undoStepsSetting(),MB=n=>(n/1048576).toFixed(n<10485760?1:0)+' MB';
+  const menu=$('div',{class:'xwe-menu',role:'menu','aria-label':'Undo steps','data-xwe-undo-steps-menu':'true'});this.menu=menu;
+  menu.append($('div',{class:'xwe-menu-title'},'Undo steps'));
+  if(h)menu.append($('div',{class:'xwe-menu-title','data-xwe-undo-steps-info':'true'},`Kept now: ${h.past.length} undo · ${h.future.length} redo · ${MB(h.bytes||0)} (memory limit ${MB(h.maxBytes)})`));
+  const pick=n=>{try{if(n)localStorage.setItem(UNDO_STEPS_KEY,String(n));else localStorage.removeItem(UNDO_STEPS_KEY)}catch{}
+   if(this.doc)this.doc=core().limitHistory(this.doc,n||64);this.closeMenu();this.refresh(false);
+   this.setStatus(n?`Undo keeps the last ${n} step${n>1?'s':''}.`:'Undo steps: Auto (up to 64, limited by memory).')};
+  const row=(label,n)=>menu.append(button((current===n?'✓ ':'   ')+label,()=>pick(n),{role:'menuitemradio','aria-checked':String(current===n),'data-xwe-undo-steps':String(n||'auto')}));
+  row('Auto (up to 64, limited by memory)',null);
+  for(const n of UNDO_STEP_CHOICES)row(n+(n===1?' step':' steps'),n);
+  document.body.append(menu);const box=menu.getBoundingClientRect();
+  menu.style.left=clamp(event.clientX,8,Math.max(8,innerWidth-box.width-8))+'px';menu.style.top=clamp(event.clientY,8,Math.max(8,innerHeight-box.height-8))+'px';
+  this.menuOutside=e=>{if(!menu.contains(e.target))this.closeMenu()};
+  this.menuKey=e=>{const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();this.closeMenu();opener?.focus?.()}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}};
+  document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('[aria-checked="true"]')?.focus()||menu.querySelector('button')?.focus();
+ }
  closeMenu(){this.menu?.remove();this.menu=null;if(this.menuOutside)document.removeEventListener('pointerdown',this.menuOutside,true);if(this.menuKey)document.removeEventListener('keydown',this.menuKey,true)}
  menuPage(page){this.closeMenu();const menu=$('div',{class:'xwe-menu',role:'menu','aria-label':'Wave Editor Context Menu'});this.menu=menu;const row=(label,action)=>menu.append(button(label,()=>{this.closeMenu();action()},{role:'menuitem'}));if(page!=='root')row('‹ Back',()=>this.menuPage('root'));menu.append($('div',{class:'xwe-menu-title'},page==='root'?'Wave Editor · Selection':page));if(page==='root'){row('Open Editor & Effect Chain',()=>this.open());row('Edit ›',()=>this.menuPage('Edit'));for(const c of [...new Set(selectableEffects().map(category))])if(c!=='Stereo & Channels')row(c+' ›',()=>this.menuPage(c));row('Stereo & Channels ›',()=>this.menuPage('Stereo & Channels'));row('Analyze · Peaks / RMS / Loudness',()=>{this.open();this.analyze()});row('Export WAV',()=>{this.open();this.downloadWav()})}else if(page==='Edit'){for(const key of ['undo','redo','copy','cut','insert','overwrite','mix','delete','trim','split','insertSilence','silence','reverse','invert','normalize','dcRemove','fadeIn','fadeOut','trimSilence','stripSilence'])row(this.operationLabel(key),()=>{if(key==='insertSilence'){this.open();this.runEdit('insertSilence')}else if(key==='mix'){this.open();this.openMixPane()}else this.runEdit(key)});row('Envelope',()=>this.openVolumeEnvelope())}else if(page==='Stereo & Channels'){row('Both Channels Linked',()=>{this.open();this.setChannel('all')});row('Edit L Only',()=>{this.open();this.setChannel('L')});if(this.doc.channels.length>1)row('Edit R Only',()=>{this.open();this.setChannel('R')});row('Convert to Mono',()=>this.runEdit('toMono'));row('Convert to Stereo',()=>this.runEdit('toStereo'));if(this.doc.channels.length>1)row('Swap L ↔ R',()=>this.runEdit('swapChannels'));for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)})}else for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)});document.body.append(menu);const box=menu.getBoundingClientRect();menu.style.left=clamp(this.menuX,8,Math.max(8,innerWidth-box.width-8))+'px';menu.style.top=clamp(this.menuY,8,Math.max(8,innerHeight-box.height-8))+'px';this.menuOutside=e=>{if(!menu.contains(e.target))this.closeMenu()};this.menuKey=e=>{const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();this.closeMenu();this.contextTarget?.focus?.()}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}if(e.key==='ArrowLeft'&&page!=='root'){e.preventDefault();this.menuPage('root')}};document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('button')?.focus()}
  open(){
@@ -1342,9 +1365,10 @@ class Editor{
  this.computeStrip.append(this.computeMessage,this.progressElement,this.computeCancel);
  /* Row 1 left-to-right: Title · Undo/Redo (inseparable) · Stopwatch Time & Frame Range (right-aligned) | Right dock: Play · Loop */
  const undoRedoPair=$('div',{class:'xwe-undo-redo-pair',role:'group','aria-label':'Undo and Redo'});
- this.undoApplyButton=button('↶ Undo',()=>this.undoDocument(),{'aria-label':'Undo',title:'Undo last step in exact order: 1) open spectral brush strokes, 2) purple mask / bar changes, 3) committed audio & baked effect steps · Ctrl+Z',class:'xwe-apply-undo'});
- this.redoButton=button('↷ Redo',()=>this.runEdit('redo'),{'data-xwe-document-redo':'true',class:'xwe-apply-redo',title:'Redo last undone spectral stroke or committed audio step · Ctrl+Shift+Z'});
+ this.undoApplyButton=button('↶ Undo',()=>this.undoDocument(),{'aria-label':'Undo',title:'Undo last step in exact order: 1) open spectral brush strokes, 2) purple mask / bar changes, 3) committed audio & baked effect steps · Ctrl+Z · Right-click: set the number of undo steps (fewer = less memory)',class:'xwe-apply-undo'});
+ this.redoButton=button('↷ Redo',()=>this.runEdit('redo'),{'data-xwe-document-redo':'true',class:'xwe-apply-redo',title:'Redo last undone spectral stroke or committed audio step · Ctrl+Shift+Z · Right-click: set the number of undo steps (fewer = less memory)'});
  undoRedoPair.append(this.undoApplyButton,this.redoButton);
+ undoRedoPair.addEventListener('contextmenu',e=>this.undoStepsMenu(e)); // on the pair: a disabled button gets no events of its own
  const rangeGroup=this.buildRangeStrip();
  headMain.append(title,undoRedoPair,rangeGroup);
  const headActions=$('div',{class:'xwe-head-actions'});

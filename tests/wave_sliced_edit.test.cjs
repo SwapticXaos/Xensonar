@@ -71,3 +71,15 @@ test('storage compaction: sliced equals direct; Wave-derived channels are known 
  const mono=tone(N,110),m={leftSamples:mono,rightSamples:mono,monoSamples:mono,midSamples:mono,sideSamples:new Float32Array(N)};
  assert.equal((await api.compactForStorageAsync(m)).__xenCompactPcm,'mono-v1');
 });
+test('UNDO-STEPS-01: limitHistory keeps the newest steps and the nearest redo steps; later edits respect the limit',()=>{
+ let d=core.create({sampleRate:48000,channels:[tone(4800,220)]});
+ for(let k=0;k<6;k++)d=core.edit(d,{type:'gain',db:-1,range:{start:0,end:4800}});
+ const states=[];let u=d;for(let k=0;k<6;k++){states.push(u);u=core.undo(u)}
+ const lim=core.limitHistory(d,2);assert.equal(lim.history.past.length,2);assert.equal(lim.history.maxSteps,2);
+ assert.equal(lim.history.past[1],d.history.past[5],'the newest step stays');
+ let x=core.undo(core.undo(lim));same(x.channels[0],states[2].channels[0],'two undos still exact');assert.equal(core.undo(x),x,'no third undo');
+ x=core.edit(lim,{type:'invert',range:{start:0,end:4800}});assert.equal(x.history.past.length,2,'a new edit keeps the limit');
+ let r=d;for(let k=0;k<5;k++)r=core.undo(r);const rl=core.limitHistory(r,3);assert.equal(rl.history.future.length,3);
+ same(core.redo(rl).channels[0],core.redo(r).channels[0],'the nearest redo stays');
+ assert.equal(core.limitHistory(lim,2),lim,'unchanged limit returns the same document');
+});

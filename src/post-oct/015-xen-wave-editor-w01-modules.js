@@ -162,6 +162,16 @@
       })};
     })};
   }
+  /* UNDO-STEPS-01: the number of kept undo steps, set by the user (right-click on Undo / Redo). Keeps the NEWEST steps (and the nearest
+     redo steps); the memory budget still applies on top. Fewer steps = less memory and a smaller crash backup of the song. */
+  function limitHistory(doc, steps) {
+    const maxSteps = Math.max(1, Math.min(64, Math.round(finite(steps, 64))));
+    const h = doc.history;
+    if (h.maxSteps === maxSteps && h.past.length <= maxSteps && h.future.length <= maxSteps) return doc;
+    const past = h.past.slice(Math.max(0, h.past.length - maxSteps)), future = h.future.slice(Math.max(0, h.future.length - maxSteps));
+    const bytes = past.reduce((n, e) => n + payloadBytes(e), 0);
+    return {...doc, history:{...h, past, future, bytes, maxSteps, dropped:h.dropped + (h.past.length - past.length)}};
+  }
   function pushHistory(doc, next, entry) {
     const prevStateId = doc.audioStateId || nextAudioStateId(doc.id);
     const nextStateId = nextAudioStateId(doc.id);
@@ -1241,5 +1251,5 @@
     if(!persistenceAdapter?.load)fail('The existing Forge persistence adapter is not connected.','WAVE_NO_PERSISTENCE');
     const source=await persistenceAdapter.load(key);return create(source);
   }
-  root.__XenWaveCoreW01=Object.freeze({version:VERSION,operationTypes:OPERATION_TYPES,create,createDocument:create,edit,applyEdit:edit,editSteps,copy,undo,redo,setSelection,setViewport,materialize,materializeSteps,assetFromDocument:(doc,source)=>materialize(doc,source).source,encodeWav,exportWav,commitRender,commitRendered:commitRender,smartSpliceSeam,peaks,analyze,loudness,kWeighting,zeroCrossing,resampleChannel,mapClipboard,encodeProject,decodeProject,serializeProject:encodeProject,deserializeProject:decodeProject,exportProject:doc=>new Blob([encodeProject(doc)],{type:'application/x-xensonar-wave-project'}),setPersistenceAdapter,persist,restore});
+  root.__XenWaveCoreW01=Object.freeze({version:VERSION,operationTypes:OPERATION_TYPES,create,createDocument:create,edit,applyEdit:edit,editSteps,copy,undo,redo,limitHistory,setSelection,setViewport,materialize,materializeSteps,assetFromDocument:(doc,source)=>materialize(doc,source).source,encodeWav,exportWav,commitRender,commitRendered:commitRender,smartSpliceSeam,peaks,analyze,loudness,kWeighting,zeroCrossing,resampleChannel,mapClipboard,encodeProject,decodeProject,serializeProject:encodeProject,deserializeProject:decodeProject,exportProject:doc=>new Blob([encodeProject(doc)],{type:'application/x-xensonar-wave-project'}),setPersistenceAdapter,persist,restore});
 })(typeof globalThis!=='undefined'?globalThis:window);
