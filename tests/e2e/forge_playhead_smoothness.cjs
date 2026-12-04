@@ -43,7 +43,7 @@ async function main() {
   ], { stdio: 'ignore' });
   try {
     let wsUrl = null;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 160; i++) { // up to 24 s: Chrome starts slowly on a loaded CI runner
       await new Promise(r => setTimeout(r, 150));
       try {
         const list = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
