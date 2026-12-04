@@ -15,8 +15,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await p.evaluate(()=>localStorage.setItem('xensonar.songParts.snap.v1','off'));// the mask drag snaps to bars by default (SNAP); these tests measure free edge movement
   const mask=p.locator('canvas[data-xwe-workspace-resize]');await mask.scrollIntoViewIfNeeded();const lm=await mask.boundingBox();
   // a mask 25%..60%, then start the loop
-  await p.mouse.move(lm.x+lm.width*.25,lm.y+lm.height*.4);await p.mouse.down();await p.mouse.move(lm.x+lm.width*.6,lm.y+lm.height*.4,{steps:6});await p.mouse.up();await p.waitForTimeout(500);
-  await p.getByRole('button',{name:'Loop Audio'}).click();await p.waitForTimeout(1200);
+const T=()=>p.locator('[data-xwe-transport-button]').first(),mode=async m=>{if(await T().getAttribute('data-play-mode')!==m){await T().click({button:'right'});await p.waitForTimeout(200)}};/* WAVE-TRANSPORT-01: Play and Loop are one button, right-click switches the mode */  await p.mouse.move(lm.x+lm.width*.25,lm.y+lm.height*.4);await p.mouse.down();await p.mouse.move(lm.x+lm.width*.6,lm.y+lm.height*.4,{steps:6});await p.mouse.up();await p.waitForTimeout(500);
+  await mode('loop');await T().click();await p.waitForTimeout(1200);
   const l1=await loop();assert(l1.playing,'the loop plays');
   // drag the right edge of the mask outwards while it plays
   await p.mouse.move(lm.x+lm.width*.6,lm.y+lm.height*.4);await p.mouse.down();await p.mouse.move(lm.x+lm.width*.85,lm.y+lm.height*.4,{steps:8});await p.waitForTimeout(250);

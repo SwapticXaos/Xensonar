@@ -18,14 +18,14 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.equal(await p.locator('[data-xwe-meter-menu]').count(),0,'a left click no longer opens Number of Bars / Segments');
   const sIdle=await ed();assert(sIdle.playing,'TAKT-PLAY-01: left click in Taktometer starts playback immediately');
   // stop via Play/Stop button, then verify Play Audio button actually starts playback (never self-cancels!)
-  await p.getByRole('button',{name:'Play Audio',pressed:true}).click();/* the Play toggle shows Stop while playing (aria-pressed); a bare name 'Stop' also matched the Forge 'Stop preview' */await p.waitForTimeout(300);
+const T=()=>p.locator('[data-xwe-transport-button]').first(),mode=async m=>{if(await T().getAttribute('data-play-mode')!==m){await T().click({button:'right'});await p.waitForTimeout(200)}};/* WAVE-TRANSPORT-01: Play and Loop are one button, right-click switches the mode */  await T().click();/* the Play toggle shows Stop while playing (aria-pressed); a bare name 'Stop' also matched the Forge 'Stop preview' */await p.waitForTimeout(300);
   assert.equal((await ed()).playing,false,'Stop button stops playback');
   // right click: settings popup
   await p.mouse.click(mb.x+mb.width*.5,mb.y+mb.height/2,{button:'right'});await p.waitForTimeout(400);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),1,'a right click opens Number of Bars / Segments');
   assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Number of Bars/);assert.match(await p.locator('[data-xwe-meter-menu]').innerText(),/Counts per Bar/);
   await p.keyboard.press('Escape');await p.waitForTimeout(300);assert.equal(await p.locator('[data-xwe-meter-menu]').count(),0);
   // Play Audio button starts playback, then left click in Taktometer seeks forward and keeps playing
-  await p.getByRole('button',{name:'Play Audio'}).click();await p.waitForTimeout(900);let s0=await ed();assert(s0.playing,'the Wave Editor Play Audio button plays');
+  await mode('play');await T().click();await p.waitForTimeout(900);let s0=await ed();assert(s0.playing,'the Wave Editor Play Audio button plays');
   await p.mouse.click(mb.x+mb.width*.7,mb.y+mb.height/2);await p.waitForTimeout(700);
   const s1=await ed();const want=s1.vs+.7*(s1.ve-s1.vs);
   assert(s1.playing,'it keeps playing after the click');assert(Math.abs(s1.start-want)<(s1.ve-s1.vs)*.03,'the playback restarted at the clicked point: start '+s1.start+' wanted ≈ '+Math.round(want)+' (earlier start '+s0.start+')');

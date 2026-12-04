@@ -7,10 +7,13 @@ const header=t=>p.evaluate(t=>{[...document.querySelectorAll('header button')].f
 await header('^Rec$');await p.waitForTimeout(800);await p.keyboard.down('KeyA');await p.waitForTimeout(5000);await p.keyboard.up('KeyA');await p.waitForTimeout(300);await header('Enough');await p.waitForTimeout(2500);
 await p.locator('[data-xen-send-wave-editor]').click();
 await p.waitForFunction(()=>{const x=globalThis.__XenWaveUIW01;return !!x&&[...document.querySelectorAll('canvas')].some(c=>{try{return x.getEditor(c)?.doc?.frames>0}catch{return false}})},null,{timeout:60000});await p.waitForTimeout(1500);
-const lb=p.getByRole('button',{name:'Loop Audio'});assert.equal(await lb.count(),1);
-const order=await p.evaluate(()=>[...document.querySelector('[aria-label="Loop Audio"]').parentElement.children].map(b=>b.getAttribute('aria-label')||b.innerText.trim()));assert.deepEqual(order.slice(-2),['Play Audio','Loop Audio']);// icon buttons since UI-ICONS (0205c39); Close moved to the launch bar
+/* WAVE-TRANSPORT-01: Play and Loop share one transport button; right-click switches the mode, left click starts / stops */
+const lb=p.locator('[data-xwe-transport-button]');assert.equal(await lb.count(),1,'one transport button');
+assert.equal(await lb.getAttribute('data-play-mode'),'play','Play is the default mode');assert.match(await lb.getAttribute('aria-label'),/^Play Audio/);
 const big=()=>p.evaluate(()=>document.querySelector('.xen-forge-giant-play')?.innerText.replace(/\s+/g,' '));
 assert.equal(await big(),'PLAY');
-await lb.click();await p.waitForTimeout(1500);assert.equal(await lb.getAttribute('aria-pressed'),'true');assert.equal(await big(),'Stop','the big PLAY is the same loop');
+await lb.click({button:'right'});await p.waitForTimeout(300);assert.equal(await lb.getAttribute('data-play-mode'),'loop','right-click switches to Loop');assert.match(await lb.getAttribute('aria-label'),/^Loop Audio/);
+await lb.click();await p.waitForTimeout(1500);assert.equal(await lb.getAttribute('aria-pressed'),'true');assert.equal(await lb.getAttribute('aria-label'),'Stop Loop');assert.equal(await big(),'Stop','the big PLAY is the same loop');
 await lb.click();await p.waitForTimeout(1200);assert.equal(await lb.getAttribute('aria-pressed'),'false');assert.equal(await big(),'PLAY');
-assert.deepEqual(errs,[]);console.log('PASS WAVE-LOOP-01 Loop button between Play and Close drives the existing Preview Loop');await b.close()})().catch(e=>{console.error(e);process.exit(1)});
+await lb.click({button:'right'});await p.waitForTimeout(300);assert.equal(await lb.getAttribute('data-play-mode'),'play','right-click switches back to Play');
+assert.deepEqual(errs,[]);console.log('PASS WAVE-LOOP-01 the transport button in Loop mode drives the existing Preview Loop; right-click switches Play / Loop');await b.close()})().catch(e=>{console.error(e);process.exit(1)});

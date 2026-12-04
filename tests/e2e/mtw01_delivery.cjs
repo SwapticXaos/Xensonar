@@ -82,7 +82,7 @@ const crc32=d=>{let c=0xffffffff;for(let i=0;i<d.length;i++){c^=d[i];for(let k=0
   const ED=`(()=>{const w=globalThis.__XenWaveUIW01;return w.getEditor([...document.querySelectorAll('canvas')].find(c=>{try{return w.getEditor(c)?.doc?.frames>0}catch{return false}}))})()`;
   const ed=await p.evaluate(`(()=>{const e=${ED};return {frames:e.doc.frames,rate:e.doc.sampleRate,ch:e.doc.channels.length,lufs:__XenWaveCoreW01.loudness(e.doc.channels,e.doc.sampleRate).integrated}})()`);
   assert.equal(ed.ch,2);assert(ed.frames>ed.rate*3.9,'the mixdown is in the Wave Editor: '+ed.frames+' frames at '+ed.rate+' Hz (the editor works at the rate of the Forge)');
-  assert.deepEqual(await p.locator('select[aria-label="WAV Format"] option').evaluateAll(o=>o.map(x=>x.value)),['float32','pcm24','pcm16'],'the editor exports 24-bit too');
+  {const fmts=await p.locator('select[aria-label="Export Format"] option').evaluateAll(o=>o.map(x=>x.value));assert(['float32','pcm24','pcm16'].every(f=>fmts.includes(f)),'the editor exports 24-bit too (WAV; FLAC since f7136ff): '+fmts)}
   await p.evaluate(`(()=>{const e=${ED};e.doc=__XenWaveCoreW01.setSelection(e.doc,0,e.doc.frames);e.refresh(false)})()`);
   await p.locator('[data-xwe-chromatic-action="analyze"]').click();await p.waitForTimeout(300);
   const analysis=await p.locator('.xwe-analysis').innerText();assert(/Whole file/.test(analysis)&&/LUFS integrated/.test(analysis)&&/True peak -?[\d.]+ dBTP/.test(analysis)&&/L\/R correlation/.test(analysis),'analysis with loudness, true peak and correlation: '+analysis);

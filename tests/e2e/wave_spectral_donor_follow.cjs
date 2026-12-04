@@ -28,9 +28,11 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const ready=()=>p.waitForFunction(()=>{const s=__E.paint;return !s.session||(s.session.rendered&&!s.pending&&!s.renderTimer&&!s.donorTimer&&!s.liveNeeded())},null,{timeout:90000});
  const lvl=(hz,t0,t1,orig)=>p.evaluate(([hz,t0,t1,orig])=>{const sr=__E.doc.sampleRate,a=Math.round(t0*sr),b=Math.round(t1*sr),x=orig?__E.doc.channels[0]:(__E.paint.previewChannels()?.[0]||__E.doc.channels[0]);let re=0,im=0;for(let i=a;i<b;i++){const h=.5-.5*Math.cos(2*Math.PI*(i-a)/(b-a));re+=x[i]*h*Math.cos(2*Math.PI*hz*i/sr);im-=x[i]*h*Math.sin(2*Math.PI*hz*i/sr)}return 20*Math.log10(Math.max(1e-12,Math.hypot(re,im)/((b-a)/4)))},[hz,t0,t1,orig]);
  // capture the donor (5.1–6.9 s, the whole visible band)
- await p.mouse.move(xAt(5.5),await yOf(500));await p.keyboard.press('r');
+ await p.mouse.move(xAt(5.5),await yOf(500));await p.keyboard.press('r');await p.waitForTimeout(150);await p.locator('[data-xwe-extract-shape="rect"]').click();
  await p.mouse.move(xAt(5.1),r.t+14);await p.mouse.down();await p.mouse.move(xAt(6.9),r.t+r.h/2-4,{steps:8});await p.mouse.up();await p.waitForTimeout(300);
  assert.equal(await p.evaluate(()=>__E.paint.donors.get(__E.paint.donorSlot)?.kind),'song','donor captured');
+ // capture now hands over to DNA Extract: back to the brush to reach its modes
+ await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="donor"]').click();await p.waitForTimeout(250);
  await p.locator('[data-xwe-donor-mode="mor"]').click();await p.locator('[data-xwe-donor-opt="shape"]').selectOption('recipe');
  await p.evaluate(()=>{const S=__E.paint;S.size=14;S.intensity=1;S.profile='hard';S.sync()});
  // which notes the brush reaches: over the chord at 990 Hz (= 3 × 330; 990 / 220 = 4.5 is no partial) only the 330 Hz note

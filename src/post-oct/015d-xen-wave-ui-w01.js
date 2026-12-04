@@ -140,6 +140,8 @@ class Editor{
    if(!mod&&['Delete','Backspace'].includes(e.key))type='delete';else if(mod&&!e.shiftKey&&!e.altKey&&k==='x')type='cut';else if(mod&&!e.shiftKey&&!e.altKey&&k==='c')type='copy';else if(mod&&!e.shiftKey&&!e.altKey&&k==='v')type='insert';else if(mod&&k==='z')type=e.shiftKey?'redo':'undo';else if(mod&&k==='y')type='redo';
    if(type){e.preventDefault();e.stopImmediatePropagation();this.runEdit(type)}return}
   const editorOwnsKey=this.dialog?.contains(e.target)||inPaintUI||e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||e.target===this.scratchCanvas||zone||(weak&&editKey);
+  /* ESC-MENU-01: with the pointer over the editor (zone) the editor takes every key; an open Taktometer menu still gets Escape first (it closes the menu, not the editor) */
+  if(e.key==='Escape'&&!this.dialog?.contains(e.target)&&!inPaintUI&&document.querySelector('[data-xwe-meter-menu]'))return;
   if(!this.overlay||this.menu?.contains(e.target)||!editorOwnsKey)return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
   // Hotkeys only when editor or waveform owns focus; other XenSonar instruments keep their keyboard events.
   e.stopImmediatePropagation();
