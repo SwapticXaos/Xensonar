@@ -25,7 +25,7 @@ const __XenHwKeyboard=(()=>{
  const CURVES=Object.freeze({linear:1,soft:.5,hard:2});
  const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
  const noteName=n=>NAMES[((n%12)+12)%12]+(Math.floor(n/12)-1);
- const VEL0=Object.freeze({curve:'linear',min:1,max:127,floor:.15,top:1});
+ const VEL0=Object.freeze({curve:'linear',min:1,max:127,floor:.15,top:1,bright:.5});
  const DEFAULT_ASSIGNS=Object.freeze([Object.freeze({src:'cc',num:64,ch:0,code:'Equal',key:'´',shift:false,label:'Sustain (the ´ key)'})]);
  /* HWKB-03 · Official Lumatone SysEx constants (F0 00 21 50 <board 0..5> <cmd> <status/data…> F7) */
  const LUMA_MFR=Object.freeze([0x00,0x21,0x50]);
@@ -38,7 +38,7 @@ const __XenHwKeyboard=(()=>{
  const clampInt=(v,lo,hi,d)=>{v=Math.round(Number(v));return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
  const clampNum=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d};
  const str=(v,n,d='')=>typeof v==='string'?v.slice(0,n):d;
- const cleanVel=v=>{const min=clampInt(v?.min,1,126,1),max=Math.max(min+1,clampInt(v?.max,2,127,127));return{curve:v?.curve==='fixed'||Object.hasOwn(CURVES,v?.curve)?v.curve:'linear',min,max,floor:clampNum(v?.floor,0,1,.15),top:clampNum(v?.top,.1,1.5,1)}};
+ const cleanVel=v=>{const min=clampInt(v?.min,1,126,1),max=Math.max(min+1,clampInt(v?.max,2,127,127));return{curve:v?.curve==='fixed'||Object.hasOwn(CURVES,v?.curve)?v.curve:'linear',min,max,floor:clampNum(v?.floor,0,1,.15),bright:clampNum(v?.bright,0,1,.5),top:clampNum(v?.top,.1,1.5,1)}};
  const cleanAssign=a=>a&&['cc','note','pc'].includes(a.src)&&typeof a.code==='string'&&a.code?{src:a.src,num:clampInt(a.num,0,127,0),ch:clampInt(a.ch,0,16,0),code:a.code.slice(0,40),key:str(a.key,20,'Unidentified'),shift:!!a.shift,label:str(a.label,60)}:null;
  const cleanLuma=v=>({sysex:!!v?.sysex,ledSync:v?.ledSync!==false,includeMuted:!!v?.includeMuted,outputId:str(v?.outputId,200)});
  const clean=v=>({deviceId:str(v?.deviceId,200),channel:clampInt(v?.channel,0,16,0),root:clampInt(v?.root,0,127,48),offset:clampInt(v?.offset,-512,512,0),preset:str(v?.preset,20,'custom'),
@@ -49,7 +49,7 @@ const __XenHwKeyboard=(()=>{
  const cleanProfiles=p=>{const out={};if(p&&typeof p==='object')for(const k of Object.keys(p).slice(0,16)){const {deviceId,...rest}=clean(p[k]);out[k.slice(0,120)]=rest}return out};
  const load=()=>{try{const raw=typeof localStorage!=='undefined'?localStorage.getItem(KEY):null;if(!raw)return{cfg:clean(DEFAULTS),profiles:{}};const j=JSON.parse(raw);return{cfg:clean(j),profiles:cleanProfiles(j?.profiles)}}catch{return{cfg:clean(DEFAULTS),profiles:{}}}};
  let {cfg,profiles}=load(),enabled=false,status='off',access=null,learning=false,errorText='',lastErr=null,permState='',lastControl=null,sysexGranted=false;
- const held=new Map(),attached=new Map(),listeners=new Set(),gains=new Map(),ctl=new Map(),lumaMap=new Map(),ledCache=new Map();
+ const held=new Map(),attached=new Map(),listeners=new Set(),gains=new Map(),brights=new Map(),ctl=new Map(),lumaMap=new Map(),ledCache=new Map();
  const blankBoard=()=>({notes:Array.from({length:56},(_,k)=>k),channels:Array.from({length:56},()=>0),types:Array.from({length:56},()=>1),red:Array.from({length:56},()=>0),green:Array.from({length:56},()=>0),blue:Array.from({length:56},()=>0)});
  const blankLuma=()=>({detected:false,firmware:null,lastStatus:null,pingEcho:null,peripherals:null,lumaTouchLut:null,txCount:0,rxCount:0,busyRetries:0,boards:{1:blankBoard(),2:blankBoard(),3:blankBoard(),4:blankBoard(),5:blankBoard()}});
  let lumaState=blankLuma(),txQueue=[],txInflight=null,txTimer=0,ledSyncTimer=0;
@@ -62,9 +62,17 @@ const __XenHwKeyboard=(()=>{
  /* board (1..5) and key (0..55) for a linear position 0..279 on Lumatone */
  const boardKeyOf=pos=>{const p=Math.trunc(Number(pos));if(!Number.isFinite(p)||p<0||p>=280)return null;return{board:Math.floor(p/56)+1,key:p%56}};
  /* velocity 1..127 -> level of the note (a factor on the slot volume): the played range of THIS keyboard is spread over floor..top along the curve; 'fixed' = every key at top */
- const levelOf=(v,c=cfg.vel)=>{if(c.curve==='fixed')return c.top;const x=Math.max(0,Math.min(1,(v-c.min)/(c.max-c.min)));return (c.floor+(1-c.floor)*Math.pow(x,CURVES[c.curve]||1))*c.top};
+ /* TOUCH-01: the curve runs in decibels (floor^(1-y)), so equal steps of touch are equal steps of loudness: half force is about half as loud
+    to the ear (linear, floor 15 %: −8 dB instead of −5 dB). Softest and loudest stay where they were. */
+ const touchOf=(v,c=cfg.vel)=>{if(c.curve==='fixed')return null;const x=Math.max(0,Math.min(1,(v-c.min)/(c.max-c.min)));return Math.pow(x,CURVES[c.curve]||1)};
+ const levelOf=(v,c=cfg.vel)=>{const y=touchOf(v,c);if(y===null)return c.top;return (c.floor>=1?1:Math.pow(Math.max(.001,c.floor),1-y))*c.top};
+ /* TOUCH-01: velocity -> brightness, a factor on the cutoff of the voice's own tone filter (no new audio node, nothing per sample):
+    a soft touch is darker, a firm one a little brighter; neutral (1) at about 80 % of the force, so a firm key sounds like a computer key.
+    Brightness 0 = off; 0.5 (default) = soft touch 0.64x, hardest 1.12x; 1 = 0.41x .. 1.25x. */
+ const brightOf=(v,c=cfg.vel)=>{const y=touchOf(v,c);if(y===null||!(c.bright>0))return 1;return Math.pow(2,c.bright*1.6*(y-.8))};
  /* the level of a key by its key id (event.code): 1 for computer keys and anything unknown. Read by the voice starters (first note, Hold pulses, Psy Lab). */
  const gainFor=code=>{const g=typeof code==='string'?gains.get(code):undefined;return g===undefined?1:g};
+ const brightFor=code=>{const g=typeof code==='string'?brights.get(code):undefined;return g===undefined?1:g};
  /* HWKB-03 · Lumatone SysEx encoders and decoder (exact spec: F0 00 21 50 <board 0..5> <cmd> <data…> F7) */
  function encodeLumaSysex(board,cmd,data=[]){
   const b=clampInt(board,0,5,0),c=clampInt(cmd,0,127,0);
@@ -168,7 +176,7 @@ const __XenHwKeyboard=(()=>{
   if(pos<0){stats.below++;return}
   const code=keyId(ch,note);
   if(held.has(code))release(code);
-  if(gains.size>4096)gains.clear();gains.set(code,levelOf(vel));
+  if(gains.size>4096){gains.clear();brights.clear()}gains.set(code,levelOf(vel));brights.set(code,brightOf(vel));
   held.set(code,{code,pos});emit('keydown',code,pos);
   if(cfg.luma.sysex&&cfg.luma.ledSync)scheduleLedSync(pos);
  }
@@ -436,7 +444,7 @@ const __XenHwKeyboard=(()=>{
   L.push('Outputs: '+(outputs().map(d=>(d.manufacturer?d.manufacturer+' ':'')+d.name+' ['+d.state+']').join('; ')||'none'));
   L.push('Settings: layout '+cfg.layout+(cfg.layout==='blocks'?' ('+cfg.blockSize+' keys per channel, first key '+cfg.blockFirstNote+' on channel '+cfg.blockFirstChannel+')':', first key '+cfg.root+' ('+noteName(cfg.root)+')')+', offset '+cfg.offset+', channel '+(cfg.channel||'all')+', preset '+cfg.preset+', device '+(cfg.deviceId?'selected':'all'));
   L.push('Lumatone SysEx: '+(cfg.luma.sysex?'enabled':'disabled')+' · LED sync: '+(cfg.luma.ledSync?'on':'off')+' · detected: '+lumaState.detected+(lumaState.firmware?' · firmware '+lumaState.firmware:'')+' · tx '+lumaState.txCount+' · rx '+lumaState.rxCount+' · busy retries '+lumaState.busyRetries+' · mapped keys '+lumaMap.size);
-  L.push('Velocity: curve '+cfg.vel.curve+', range '+cfg.vel.min+'..'+cfg.vel.max+', softest level '+cfg.vel.floor+', loudest level '+cfg.vel.top);
+  L.push('Velocity: curve '+cfg.vel.curve+', range '+cfg.vel.min+'..'+cfg.vel.max+', softest level '+cfg.vel.floor+', loudest level '+cfg.vel.top+', brightness '+cfg.vel.bright);
   L.push('Controls: '+(cfg.assigns.map(a=>describe(a)+' → '+(a.label||a.code)).join('; ')||'none'));
   L.push('Messages: '+stats.messages+' · note on '+stats.noteOn+' (velocity '+(stats.velMin===null?'-':stats.velMin+'..'+stats.velMax)+') · note off '+stats.noteOff+' · pitch bend '+stats.bend+' · aftertouch '+stats.aftertouch+' · program '+stats.pc+' · sysex '+stats.sysex+' · other '+stats.other);
   L.push('Channels seen: '+(Object.keys(stats.channels).map(k=>k+'×'+stats.channels[k]).join(' ')||'none'));
@@ -453,14 +461,14 @@ const __XenHwKeyboard=(()=>{
    velSeen:stats.velMin===null?null:[stats.velMin,stats.velMax],channelsSeen:Object.keys(stats.channels).map(Number),lastControl,lastControlText:describe(lastControl)});
   return snap;
  }
- return Object.freeze({PRESETS,LAYOUTS,ACTIONS,LUMA_MFR,LUMA_CMD,LUMA_RESP,LUMA_COLORS,parse,split,positionOf,boardKeyOf,levelOf,gainFor,describe,rangeMiss,kindOfError,noteName,
+ return Object.freeze({PRESETS,LAYOUTS,ACTIONS,LUMA_MFR,LUMA_CMD,LUMA_RESP,LUMA_COLORS,parse,split,positionOf,boardKeyOf,levelOf,brightOf,gainFor,brightFor,describe,rangeMiss,kindOfError,noteName,
   encodeLumaSysex,encodeLumaKeyParams,encodeLumaKeyRgb,decodeLumaSysex,lumaPing,lumaRequestFirmware,lumaReadBoard,lumaReadBoardLeds,lumaReadAll,lumaSetKeyParams,lumaSetKeyRgb,lumaApplyXenLayout,syncLeds,
   enable,disable,setConfig,applyPreset,learn,usePlayedRange,addAssign,removeAssign,report,snapshot,
   subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),
   /* test hook: feed bytes as if a device sent them (also used by the browser test with a simulated device) */
   _message:(bytes,name)=>{for(const m of split(bytes,_port))note(parse(m),name||'test')},
   _lumaState:()=>lumaState,
-  _reset:()=>{clearTxQueue();releaseAll();cfg=clean(DEFAULTS);profiles={};held.clear();gains.clear();ctl.clear();lumaMap.clear();ledCache.clear();lumaState=blankLuma();log=[];stats=blank();snap=null;learning=false;lastControl=null;_port.rs=0}});
+  _reset:()=>{clearTxQueue();releaseAll();cfg=clean(DEFAULTS);profiles={};held.clear();gains.clear();brights.clear();ctl.clear();lumaMap.clear();ledCache.clear();lumaState=blankLuma();log=[];stats=blank();snap=null;learning=false;lastControl=null;_port.rs=0}});
 })();
 const _port={rs:0};
 
@@ -547,11 +555,12 @@ function __XenHwKeyboardSettings({onClose}){
     u.jsx('button',{type:'button',style:S.btn,'data-xen-luma-apply-layout':'true',disabled:!s.enabled||!s.sysexGranted,onClick:()=>HW.lumaApplyXenLayout(),title:'Configure all 5 boards (00h) as 56 keys per channel (channels 1–5, notes 0–55) in volatile RAM and sync LEDs',children:'Push 5×56 layout to RAM'})]}):null,
    c.luma.sysex?u.jsx('p',{style:S.note,'data-xen-luma-status':'true',children:'Lumatone: '+(s.luma.detected?'connected':'waiting for response')+(s.luma.firmware?' · FW '+s.luma.firmware:'')+(s.luma.lastStatus?' · last '+s.luma.lastStatus:'')+' · mapped keys '+s.luma.mappedKeys+' · tx '+s.luma.txCount+' / rx '+s.luma.rxCount+(s.luma.busyRetries?' · busy retries '+s.luma.busyRetries:'')+' · Color updates (01h) stay in RAM and never overwrite saved presets.'}):null]}),
   /* HWKB-02 touch: velocity of the key -> level of the note */
-  u.jsxs('fieldset',{style:S.group,'data-xen-hw-velocity':'true',children:[u.jsx('legend',{style:S.legend,children:'Touch (velocity → level)'}),
+  u.jsxs('fieldset',{style:S.group,'data-xen-hw-velocity':'true',children:[u.jsx('legend',{style:S.legend,children:'Touch (velocity → level & brightness)'}),
    u.jsxs('div',{style:S.field,children:[
     u.jsxs('label',{style:S.field,title:'How the force of your touch becomes level. Soft: a light touch is already fairly loud. Hard: you have to dig in. Fixed: every key the same (for keyboards without velocity).',children:['Curve',u.jsxs('select',{style:S.inp,'aria-label':'Velocity curve',value:c.vel.curve,onChange:e=>HW.setConfig({vel:{...c.vel,curve:e.target.value}}),children:[u.jsx('option',{value:'soft',children:'Soft (light touch)'}),u.jsx('option',{value:'linear',children:'Linear'}),u.jsx('option',{value:'hard',children:'Hard (firm touch)'}),u.jsx('option',{value:'fixed',children:'Fixed (no velocity)'})]})]}),
     u.jsxs('label',{style:S.field,title:'Level of the softest touch, relative to the loudest (0 = silent, 1 = no dynamics).',children:['Softest',u.jsx('input',{type:'range',min:0,max:1,step:.01,style:{width:90},'aria-label':'Softest level',value:c.vel.floor,disabled:c.vel.curve==='fixed',onChange:e=>HW.setConfig({vel:{...c.vel,floor:+e.target.value}})}),u.jsx('span',{style:{color:'#8a8a98',minWidth:30},children:Math.round(c.vel.floor*100)+'%'})]}),
-    u.jsxs('label',{style:S.field,title:'Level of the hardest touch as a factor on the slot volume of the sound (100% = as loud as the computer keys).',children:['Loudest',u.jsx('input',{type:'range',min:.1,max:1.5,step:.01,style:{width:90},'aria-label':'Loudest level',value:c.vel.top,onChange:e=>HW.setConfig({vel:{...c.vel,top:+e.target.value}})}),u.jsx('span',{style:{color:'#8a8a98',minWidth:34},children:Math.round(c.vel.top*100)+'%'})]})]}),
+    u.jsxs('label',{style:S.field,title:'Level of the hardest touch as a factor on the slot volume of the sound (100% = as loud as the computer keys).',children:['Loudest',u.jsx('input',{type:'range',min:.1,max:1.5,step:.01,style:{width:90},'aria-label':'Loudest level',value:c.vel.top,onChange:e=>HW.setConfig({vel:{...c.vel,top:+e.target.value}})}),u.jsx('span',{style:{color:'#8a8a98',minWidth:34},children:Math.round(c.vel.top*100)+'%'})]}),
+    u.jsxs('label',{style:S.field,title:'How much the touch also changes the tone: a soft touch sounds darker, a firm one a little brighter (0 = only the level changes). Uses the tone filter the sound already has, so it costs nothing extra.',children:['Brightness',u.jsx('input',{type:'range',min:0,max:1,step:.05,style:{width:90},'aria-label':'Touch brightness',value:c.vel.bright,disabled:c.vel.curve==='fixed','data-xen-hw-bright':'true',onChange:e=>HW.setConfig({vel:{...c.vel,bright:+e.target.value}})}),u.jsx('span',{style:{color:'#8a8a98',minWidth:30},children:Math.round(c.vel.bright*100)+'%'})]})]}),
    u.jsxs('div',{style:S.field,children:[
     u.jsxs('label',{style:S.field,title:'The velocity values your keyboard really sends for the softest and the hardest touch (1 to 127). Many keyboards never reach 127 or never go below 20.',children:['Range of this keyboard',u.jsx('input',{type:'number',min:1,max:126,style:{...S.inp,width:54},'aria-label':'Softest velocity',value:c.vel.min,onChange:e=>HW.setConfig({vel:{...c.vel,min:e.target.value}})}),'to',u.jsx('input',{type:'number',min:2,max:127,style:{...S.inp,width:54},'aria-label':'Hardest velocity',value:c.vel.max,onChange:e=>HW.setConfig({vel:{...c.vel,max:e.target.value}})})]}),
     u.jsx('button',{type:'button',style:S.btn,'data-xen-hw-calibrate':'true',disabled:!s.velSeen||s.velSeen[1]-s.velSeen[0]<8,onClick:()=>HW.usePlayedRange(),title:'Play a few keys as softly and as hard as you can, then press this: the softest and hardest touch that arrived become the range.',children:s.velSeen?'Use what I played ('+s.velSeen[0]+'–'+s.velSeen[1]+')':'Use what I played'})]})]}),

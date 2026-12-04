@@ -88,19 +88,25 @@ async function stage2(){
  const near=(a,b,t,m)=>assert(Math.abs(a-b)<=t,m+': '+a+' vs '+b);
  // ---- velocity → level ----
  {const {HW}=make();const V=(v,c)=>HW.levelOf(v,{curve:'linear',min:1,max:127,floor:.15,top:1,...c});
-  near(V(127),1,1e-12,'hardest = top');near(V(1),.15,1e-12,'softest = floor');near(V(64),.15+.85*.5,1e-9,'linear middle');
-  assert(V(64,{curve:'soft'})>V(64)&&V(64,{curve:'hard'})<V(64),'soft is louder and hard is quieter in the middle');near(V(64,{curve:'hard'}),.15+.85*.25,1e-9,'hard = square');
+  near(V(127),1,1e-12,'hardest = top');near(V(1),.15,1e-12,'softest = floor');near(V(64),Math.pow(.15,.5),1e-9,'linear middle (in dB: half force = half the dB range)');
+  assert(V(64,{curve:'soft'})>V(64)&&V(64,{curve:'hard'})<V(64),'soft is louder and hard is quieter in the middle');near(V(64,{curve:'hard'}),Math.pow(.15,.75),1e-9,'hard = square');
   near(V(5,{curve:'fixed',top:.8}),.8,1e-12,'fixed: every key the same (keyboards without velocity)');near(V(127,{curve:'fixed',top:.8}),.8,1e-12,'fixed');
   near(V(40,{min:40,max:100}),.15,1e-12,'the played range of this keyboard is the whole range');near(V(100,{min:40,max:100}),1,1e-12,'range top');near(V(20,{min:40,max:100}),.15,1e-12,'below the range');
   for(let v=1;v<127;v++)for(const curve of ['linear','soft','hard'])assert(V(v+1,{curve})>=V(v,{curve}),'monotonic');
   near(V(127,{top:1.4}),1.4,1e-12,'loudest level up to 1.5');
+  near(V(30,{floor:1}),1,1e-12,'softest 100 % = no dynamics');assert(V(1,{floor:0})<.002,'softest 0 % = (almost) silent');
+  // TOUCH-01 velocity → brightness (cutoff factor of the existing tone filter)
+  const B=(v,c)=>HW.brightOf(v,{curve:'linear',min:1,max:127,floor:.15,top:1,bright:.5,...c});
+  near(B(1),Math.pow(2,-.64),1e-12,'soft touch darker');near(B(127),Math.pow(2,.16),1e-12,'hardest a little brighter');near(B(1+126*.8),1,1e-9,'neutral at 80 % force');
+  near(B(1,{bright:0}),1,1e-12,'brightness 0 = off');near(B(1,{curve:'fixed'}),1,1e-12,'fixed curve: no brightness change');
+  for(let v=1;v<127;v++)assert(B(v+1)>=B(v),'brightness monotonic');
   // the level belongs to the key id and is 1 for computer keys
   assert.equal(HW.gainFor('KeyQ'),1);assert.equal(HW.gainFor(undefined),1);
-  HW._message([0x90,48,127]);near(HW.gainFor('XenHw1_48'),1,1e-12,'hard key');HW._message([0x80,48,0]);HW._message([0x90,48,1]);near(HW.gainFor('XenHw1_48'),.15,1e-12,'soft key');near(HW.gainFor('XenHw1_48'),.15,1e-12,'still known after release');HW._message([0x80,48,0]);
+  HW._message([0x90,48,127]);near(HW.gainFor('XenHw1_48'),1,1e-12,'hard key');HW._message([0x80,48,0]);HW._message([0x90,48,1]);near(HW.gainFor('XenHw1_48'),.15,1e-12,'soft key');near(HW.gainFor('XenHw1_48'),.15,1e-12,'still known after release');near(HW.brightFor('XenHw1_48'),Math.pow(2,-.64),1e-12,'brightness by key id');assert.equal(HW.brightFor('KeyQ'),1,'computer keys unchanged');HW._message([0x80,48,0]);
   // calibrate from what was played
   HW._reset();assert.equal(HW.usePlayedRange(),false,'nothing played yet');HW._message([0x90,50,30]);HW._message([0x80,50,0]);HW._message([0x90,50,110]);HW._message([0x80,50,0]);assert.equal(HW.usePlayedRange(),true);
   assert.deepEqual([HW.snapshot().cfg.vel.min,HW.snapshot().cfg.vel.max],[30,110]);near(HW.levelOf(30),.15,1e-12,'calibrated soft');near(HW.levelOf(110),1,1e-12,'calibrated hard');
-  HW.setConfig({vel:{curve:'bogus',min:500,max:-3,floor:9,top:99}});const v=HW.snapshot().cfg.vel;assert.deepEqual([v.curve,v.min<v.max,v.floor,v.top],['linear',true,1,1.5],'velocity settings are sanitised')}
+  HW.setConfig({vel:{curve:'bogus',min:500,max:-3,floor:9,top:99}});const v=HW.snapshot().cfg.vel;assert.deepEqual([v.curve,v.min<v.max,v.floor,v.top,v.bright],['linear',true,1,1.5,.5],'velocity settings are sanitised')}
  // ---- layouts ----
  {const {HW,events}=make();
   // blocks: Lumatone-like, 56 keys per board on channels 1..5

@@ -21,7 +21,7 @@ const near=(a,b,t,m)=>assert(Math.abs(a-b)<=t,m+': '+a+' vs '+b);
  await p.locator('[data-xen-hw-keyboard]').first().scrollIntoViewIfNeeded();await p.getByRole('button',{name:'Set up hardware keyboard…'}).click();
  await p.getByRole('checkbox',{name:'Use a hardware keyboard'}).check();await p.waitForFunction(()=>window.__midi.attached());
  // every voice that starts tells its level factor (touchGain, as the voice starter receives it) and the volume it computes from it
- await E(`(()=>{window.__v=[];const o=pL;pL=function(e){const r=o(e);window.__v.push({g:e.options?.touchGain??1,vol:r.volume});return r}})()`);
+ await E(`(()=>{window.__v=[];const o=pL;pL=function(e){const r=o(e);window.__v.push({g:e.options?.touchGain??1,vol:r.volume,b:e.options?.touchBright??1,cm:r.waveGradient?.coreCutoffMul});return r}})()`);
  const voices=async act=>{await p.evaluate(()=>{window.__v.length=0});await act();await p.waitForTimeout(250);return p.evaluate(()=>window.__v.slice())};
  const hw=(note,vel,hold=900,ch=0)=>voices(async()=>{await p.evaluate(([n,v,c])=>window.__midi.send(0x90+c,n,v),[note,vel,ch]);await p.waitForTimeout(hold);await p.evaluate(([n,c])=>window.__midi.send(0x80+c,n,0),[note,ch])});
  const held=()=>E('JSON.stringify(__xenHeldKeys.hz())').then(JSON.parse);
@@ -31,13 +31,16 @@ const near=(a,b,t,m)=>assert(Math.abs(a-b)<=t,m+': '+a+' vs '+b);
  const base=hard[0].g;assert(base>0,'level factor of the hardest touch: '+base);
  for(const v of hard)near(v.g,base,1e-9,'every voice of the hard key (first note and Hold pulses) has the same touch');
  for(const v of soft)near(v.g/base,.15,1e-6,'softest touch = 15 % (first note and every Hold pulse)');
- near(mid[0].g/base,.15+.85*(63/126),1e-6,'linear curve in the middle');
+ near(mid[0].g/base,Math.pow(.15,1-63/126),1e-6,'linear curve in the middle');
  near(soft[0].vol/hard[0].vol,.15,.02,'… and the voice volume follows');
+ // TOUCH-01: the touch also sets the brightness (cutoff factor of the voice's own tone filter), for the first note and every Hold pulse
+ for(const v of soft)near(v.b,Math.pow(2,-.64),1e-9,'soft touch: darker');for(const v of hard)near(v.b,Math.pow(2,.16),1e-9,'hard touch: a little brighter');
+ near(soft[0].cm/hard[0].cm,Math.pow(2,-.8),1e-6,'the tone filter of the voice follows the touch');
  const comp=await voices(async()=>{await p.keyboard.down('q');await p.waitForTimeout(500);await p.keyboard.up('q')});
  assert(comp.length>=1,'computer key plays');for(const v of comp)near(v.g,base,1e-9,'a computer key is not touched by the velocity settings');
  // ---- the dialog steers it ----
- await p.getByLabel('Velocity curve').selectOption('hard');near((await hw(55,64))[0].g/base,.15+.85*Math.pow(63/126,2),1e-6,'hard curve');
- await p.getByLabel('Velocity curve').selectOption('soft');near((await hw(55,64))[0].g/base,.15+.85*Math.sqrt(63/126),1e-6,'soft curve');
+ await p.getByLabel('Velocity curve').selectOption('hard');near((await hw(55,64))[0].g/base,Math.pow(.15,1-Math.pow(63/126,2)),1e-6,'hard curve');
+ await p.getByLabel('Velocity curve').selectOption('soft');near((await hw(55,64))[0].g/base,Math.pow(.15,1-Math.sqrt(63/126)),1e-6,'soft curve');
  await p.getByLabel('Velocity curve').selectOption('fixed');near((await hw(55,3))[0].g/base,1,1e-9,'fixed: a keyboard without velocity plays at full level');
  await p.getByLabel('Velocity curve').selectOption('linear');await p.getByLabel('Softest level').fill('0.5');near((await hw(55,1))[0].g/base,.5,1e-6,'softest level 50 %');
  await p.getByLabel('Loudest level').fill('0.6');near((await hw(55,127))[0].g/base,.6,1e-6,'loudest level 60 %');await p.getByLabel('Loudest level').fill('1');await p.getByLabel('Softest level').fill('0.15');
