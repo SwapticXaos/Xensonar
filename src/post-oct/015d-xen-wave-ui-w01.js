@@ -1725,10 +1725,10 @@ class Editor{
  fxHeader.append(scratchHeader);
  this.scratchRoot.append(scratchWorkspace);
  fx.append(this.scratchRoot);
- this.tailSelect=$('select',{'aria-label':'Effect Tail',onchange:()=>this.invalidate()});for(const [v,l] of [['extend','Tail · Overlay and extend project if needed (default)'],['overlay','Tail · Overlay existing project, truncate at its end'],['truncate','Tail · Truncate at selection end (intentional)']])this.tailSelect.append($('option',{value:v},l));const tail=$('div',{class:'xwe-field'});tail.append($('label',{},'Delay / Reverb'),this.tailSelect);this.tailSelect.style.maxWidth='260px';fx.append(tail);const presets=$('div',{class:'xwe-toolbar',style:'padding:8px 0;border:0'});presets.append(button('Save Chain',()=>this.savePreset()),button('Load Chain',()=>this.loadPreset()));this.presetInput=$('input',{type:'file',accept:'.json,application/json',class:'xwe-hidden',onchange:e=>this.readPreset(e.target.files[0])});presets.append(this.presetInput,button('Save Project',()=>this.saveProject()),button('Load Project',()=>this.projectInput.click()));this.projectInput=$('input',{type:'file',accept:'.xwe,application/x-xensonar-wave-project',class:'xwe-hidden',onchange:e=>this.readProject(e.target.files[0])});presets.append(this.projectInput);/* ROOM4-03: Send Full Track to Multitrack sits in the editor's bottom-right corner; top Send popover sends only the purple mask selection. */this.multitrackButton=button('',()=>this.sendToMultitrack(),{class:'xwe-primary xwe-btn-with-icon xwe-btn-multitrack','data-xwe-send-multitrack':'true',title:'Create a new track in Room V from the ENTIRE edited Wave Editor track (use top Send → Send Mask to Multitrack for the purple selection only).'});setIconButtonContent(this.multitrackButton,'sendMultitrack','Send Full Track to Multitrack');
+ this.tailSelect=$('select',{'aria-label':'Effect Tail',onchange:()=>this.invalidate()});for(const [v,l] of [['extend','Tail · Overlay and extend project if needed (default)'],['overlay','Tail · Overlay existing project, truncate at its end'],['truncate','Tail · Truncate at selection end (intentional)']])this.tailSelect.append($('option',{value:v},l));const tail=$('div',{class:'xwe-field'});tail.append($('label',{},'Delay / Reverb'),this.tailSelect);this.tailSelect.style.maxWidth='260px';fx.append(tail);const presets=$('div',{class:'xwe-toolbar',style:'padding:8px 0;border:0'});presets.append(button('Save Chain',()=>this.savePreset()),button('Load Chain',()=>this.loadPreset()));this.presetInput=$('input',{type:'file',accept:'.json,application/json',class:'xwe-hidden',onchange:e=>this.readPreset(e.target.files[0])});presets.append(this.presetInput,button('Save Project',()=>this.saveProject()),button('Load Project',()=>this.projectInput.click()));this.projectInput=$('input',{type:'file',accept:'.xwe,application/x-xensonar-wave-project',class:'xwe-hidden',onchange:e=>this.readProject(e.target.files[0])});presets.append(this.projectInput);/* SEND-MT-01: the former bottom-right “Send Full Track to Multitrack” button lives in the top Send menu now (Send to Multitrack · Mask | Full Track). */
   this.roundTripButton=button('✓ Apply & Return to Multitrack',()=>this.applyAndReturnToMultitrack(),{class:'xwe-primary','data-xwe-apply-return':'true',title:'Bake pending FX, then replace ONLY the selected originating Multitrack clip at the same start position.'});
   const handoffActions=$('div',{class:'xwe-roundtrip-actions',style:'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:6px 0'});
-  this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.multitrackButton,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
+  this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
 }
  field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
  refresh(rebuild=true){if(!this.overlay)return;this.drawScratchpad();
@@ -2750,12 +2750,12 @@ class Editor{
   if(!this.dialog||!this.sendButton)return;
   this.closeMenu();this.closeMixPane();this.closeSendPopover();
   const bridge=this.options.sendBridge||null;
-  const pane=$('div',{class:'xwe-send-popover',role:'dialog','aria-label':'Send Mask Selection','data-xwe-send-popover':'true'});
+  const pane=$('div',{class:'xwe-send-popover',role:'dialog','aria-label':'Send','data-xwe-send-popover':'true'});
   this.sendPopover=pane;
   this.sendButton.setAttribute('aria-expanded','true');
   const head=$('div',{class:'xwe-send-head'});
   const headText=$('div',{class:'xwe-send-head-text'});
-  headText.append($('h3',{},'Send Mask Selection'));
+  headText.append($('h3',{},'Send'));
   const rangeEl=$('div',{class:'xwe-send-range','data-xwe-send-range':'true'});
   headText.append(rangeEl);
   const closeBtn=button('×',()=>{this.closeSendPopover();this.sendButton?.focus({preventScroll:true})},{class:'xwe-send-close','aria-label':'Close Send menu',title:'Close (Esc)'});
@@ -2766,6 +2766,12 @@ class Editor{
   nameInput.value=bridge?.getTitle?.()??'';
   nameInput.addEventListener('input',()=>bridge?.setTitle?.(nameInput.value));
   nameWrap.append(nameInput);
+  /* SEND-MT-01: ONE scope for every target in this menu — the purple Mask (default) or the Full Track */
+  const scopeWrap=$('div',{class:'xwe-send-scope-row'});
+  scopeWrap.append($('span',{class:'xwe-send-name-label'},'Send'));
+  const scopeSeg=$('div',{class:'xwe-send-scope',role:'group','aria-label':'Send the purple Mask or the Full Track','data-xwe-send-scope-group':'true'});
+  const scopeBtns=[['mask','Mask','Only the purple mask selection'],['full','Full Track','The entire track']].map(([v,l,t])=>button(l,()=>{this.sendScope=v;setFeedback('');this.syncSendPopover()},{class:'xwe-send-scope-btn','data-xwe-send-scope':v,'aria-pressed':'false',title:t}));
+  scopeSeg.append(...scopeBtns);scopeWrap.append(scopeSeg);
   const unbakedBanner=$('div',{class:'xwe-send-warn','data-xwe-send-unbaked':'true',hidden:true},'Unbaked spectral strokes or FX chain are not included until Apply / Bake.');
   const feedbackEl=$('div',{class:'xwe-send-feedback',role:'status','aria-live':'polite','data-xwe-send-feedback':'true',hidden:true});
   const setFeedback=(msg,kind='ok')=>{if(!feedbackEl)return;if(!msg){feedbackEl.hidden=true;feedbackEl.textContent='';return}feedbackEl.hidden=false;feedbackEl.dataset.kind=kind;feedbackEl.textContent=msg};
@@ -2800,17 +2806,18 @@ class Editor{
    return {btn,icon,main,meta,state};
   };
   const secRooms=$('div',{class:'xwe-send-section'});
-  secRooms.append($('div',{class:'xwe-send-section-title'},'Rooms & Tracks · Mask Selection'));
-  const rowStable=makeRow('stable-loop','Send as Stable Loop','Material Track · Live Room','amber','sendStable',()=>bridge?.sendStableLoop?.());
-  const rowPink=makeRow('pink-track','Send as Pink Track','Melodic Loop · direct audio lane','pink','sendPink',()=>bridge?.sendPinkTrack?.());
-  const rowRoot=makeRow('root-follow','Use as Root Follow Loop','Root Follow · harmonic anchor','violet','sendRoot',()=>bridge?.sendRootFollow?.());
-  const rowMaskMt=makeRow('mask-multitrack','Send Mask to Multitrack','Room V · purple selection slice only','sky','sendMultitrack',()=>this.sendMaskToMultitrack());
-  secRooms.append(rowStable.btn,rowPink.btn,rowRoot.btn,rowMaskMt.btn);
+  secRooms.append($('div',{class:'xwe-send-section-title'},'Rooms & Tracks'));
+  const scope=()=>this.sendScope==='full'?'full':'mask';
+  const rowStable=makeRow('stable-loop','Send as Stable Loop','Material Track · Live Room','amber','sendStable',()=>bridge?.sendStableLoop?.(scope()));
+  const rowPink=makeRow('pink-track','Send as Pink Track','Melodic Loop · direct audio lane','pink','sendPink',()=>bridge?.sendPinkTrack?.(scope()));
+  const rowRoot=makeRow('root-follow','Use as Root Follow Loop','Root Follow · harmonic anchor','violet','sendRoot',()=>bridge?.sendRootFollow?.(scope()));
+  const rowMt=makeRow('multitrack','Send to Multitrack','Room V · new track','sky','sendMultitrack',()=>scope()==='full'?this.sendToMultitrack():this.sendMaskToMultitrack());
+  secRooms.append(rowStable.btn,rowPink.btn,rowRoot.btn,rowMt.btn);
 
   const secLib=$('div',{class:'xwe-send-section'});
   secLib.append($('div',{class:'xwe-send-section-title'},'Sample & Library · Length-Checked'));
-  const rowSample=makeRow('save-sample','Save as Sample','Melodic Loop · Wave Starter · max 5.0 s','violet','sendSample',()=>bridge?.saveAsSample?.());
-  const rowDonor=makeRow('donor-library','Add to Donor Library','Timbre donor reference · max 8.0 s','cyan','sendDonor',()=>bridge?.addToDonorLibrary?.());
+  const rowSample=makeRow('save-sample','Save as Sample','Melodic Loop · Wave Starter · max 5.0 s','violet','sendSample',()=>bridge?.saveAsSample?.(scope()));
+  const rowDonor=makeRow('donor-library','Add to Donor Library','Timbre donor reference · max 8.0 s','cyan','sendDonor',()=>bridge?.addToDonorLibrary?.(scope()));
   secLib.append(rowSample.btn,rowDonor.btn);
 
   const secCarrier=$('div',{class:'xwe-send-section'});
@@ -2826,7 +2833,7 @@ class Editor{
   carrierBtn.addEventListener('click',()=>{
    const st=bridge?.getState?.();
    if(st?.carrierBusy)bridge?.cancelCarrier?.();
-   else void bridge?.transformToCarrier?.();
+   else void bridge?.transformToCarrier?.(this.sendScope==='full'?'full':'mask');
   });
   const filterBtn=button('Filter ▾',()=>{
    this.sendFilterOpen=!this.sendFilterOpen;
@@ -2870,8 +2877,8 @@ class Editor{
   const carrierFeedback=$('div',{class:'xwe-send-carrier-status',role:'status','aria-live':'polite','data-xwe-send-carrier-status':'true',hidden:true});
   secCarrier.append(carrierSplit,filterBox,carrierFeedback);
 
-  pane.append(head,nameWrap,unbakedBanner,secRooms,secLib,secCarrier,feedbackEl);
-  pane._refs={rangeEl,nameInput,unbakedBanner,rowStable,rowPink,rowRoot,rowMaskMt,rowSample,rowDonor,carrierBtn,carrierMain,carrierSub,filterBtn,filterBox,sliders,regSelect,carrierFeedback};
+  pane.append(head,nameWrap,scopeWrap,unbakedBanner,secRooms,secLib,secCarrier,feedbackEl);
+  pane._refs={rangeEl,nameInput,unbakedBanner,rowStable,rowPink,rowRoot,rowMt,scopeBtns,rowSample,rowDonor,carrierBtn,carrierMain,carrierSub,filterBtn,filterBox,sliders,regSelect,carrierFeedback};
   this.dialog.append(pane);
   if(bridge?.subscribe)this.sendBridgeUnsub=bridge.subscribe(()=>this.syncSendPopover());
   this.syncSendPopover();
@@ -2891,8 +2898,13 @@ class Editor{
   const pane=this.sendPopover;
   if(!pane||!pane._refs)return;
   const r=pane._refs,bridge=this.options.sendBridge||null,st=bridge?.getState?.()||null;
-  const m=this.sendMaskMetrics(),hasSource=!!(this.doc?.frames||st?.hasSource),hasMask=m.hasMask&&m.durationSec>0,busy=!!st?.busy;
-  r.rangeEl.textContent=hasMask?`Purple mask · ${fmt(m.startSec,2)} s → ${fmt(m.endSec,2)} s (${fmt(m.durationSec,2)} s)`:'No purple mask range selected';
+  const m=this.sendMaskMetrics(),hasSource=!!(this.doc?.frames||st?.hasSource),busy=!!st?.busy;
+  /* SEND-MT-01: one scope for every target — purple Mask (default) or Full Track; the length gates follow the scope */
+  const full=this.sendScope==='full',pdoc=this.activeWorkspace==='scratch'?this.projectContext?.doc:this.doc;
+  const fullSec=Number(st?.sourceSec)>0?Number(st.sourceSec):(pdoc?.frames?pdoc.frames/(pdoc.sampleRate||44100):0);
+  const hasMask=full?fullSec>0:m.hasMask&&m.durationSec>0,lenSec=full?fullSec:m.durationSec,what=full?'track':'mask';
+  for(const b of r.scopeBtns)b.setAttribute('aria-pressed',String(b.dataset.xweSendScope===(full?'full':'mask')));
+  r.rangeEl.textContent=full?(fullSec>0?`Full track · ${fmt(fullSec,2)} s`:'No audio loaded'):(hasMask?`Purple mask · ${fmt(m.startSec,2)} s → ${fmt(m.endSec,2)} s (${fmt(m.durationSec,2)} s)`:'No purple mask range selected');
   if(document.activeElement!==r.nameInput&&st&&typeof st.title==='string'&&r.nameInput.value!==st.title)r.nameInput.value=st.title;
   r.nameInput.disabled=!hasSource;
   if(st?.placeholder)r.nameInput.placeholder=st.placeholder;
@@ -2903,22 +2915,26 @@ class Editor{
   r.rowRoot.btn.hidden=st?!caps.rootFollow:false;
   r.rowSample.btn.hidden=st?!caps.saveSample:false;
   r.rowStable.btn.disabled=!bridge||!hasSource||!hasMask||busy;
-  r.rowPink.btn.disabled=!bridge||!hasSource||!hasMask||busy;
+  /* the Melodic Loop holds at most maxPinkBars bars (64): a longer mask / track cannot become one pink track */
+  const maskBars=Number(st?.maskBars)||0,maxBars=Number(st?.maxPinkBars)||64,pinkBars=maskBars>0&&m.durationSec>0?maskBars*lenSec/(full?m.durationSec:lenSec||1):0,pinkOk=!(pinkBars>maxBars+1e-6);
+  r.rowPink.btn.disabled=!bridge||!hasSource||!hasMask||busy||!pinkOk;
+  r.rowPink.meta.textContent=pinkOk?'Melodic Loop · direct audio lane':`Too long for the Melodic Loop (${fmt(pinkBars,1)} bars · max ${maxBars})`;
   r.rowRoot.btn.disabled=!bridge||!hasSource||!hasMask||busy;
-  r.rowMaskMt.btn.disabled=!hasSource||!hasMask||!globalThis.__XenMultitrackInbox;
-  const sampleOk=hasMask&&m.durationSec<=5;
+  r.rowMt.meta.textContent=full?(this.activeWorkspace==='scratch'?'Room V · new track from the whole Scratchpad':'Room V · new track · whole track, song parts included'):(hasMask?'Room V · new track from the mask':'Select a purple mask — or switch to Full Track');
+  r.rowMt.btn.disabled=!globalThis.__XenMultitrackInbox||(full?!this.doc?.frames:!hasSource||!hasMask);
+  const sampleOk=hasMask&&lenSec<=5;
   r.rowSample.btn.disabled=!bridge||!hasSource||!sampleOk||busy;
-  r.rowSample.meta.textContent=!hasMask?'Select a purple mask (≤ 5.0 s)':sampleOk?'Melodic Loop · Wave Starter · Particles':`Mask too long (${fmt(m.durationSec,2)} s · max 5.0 s)`;
-  const donorOk=hasMask&&m.durationSec>=.025&&m.durationSec<=8;
+  r.rowSample.meta.textContent=!hasMask?'Select a purple mask (≤ 5.0 s)':sampleOk?'Melodic Loop · Wave Starter · Particles':`${full?'Track':'Mask'} too long (${fmt(lenSec,2)} s · max 5.0 s)`;
+  const donorOk=hasMask&&lenSec>=.025&&lenSec<=8;
   r.rowDonor.btn.disabled=!bridge||!hasSource||!donorOk||busy;
-  r.rowDonor.meta.textContent=!hasMask?'Select a purple mask (25 ms – 8.0 s)':m.durationSec<.025?'Mask too short (min 25 ms)':donorOk?'Save timbre reference in Donor Library':`Mask too long (${fmt(m.durationSec,2)} s · max 8.0 s)`;
+  r.rowDonor.meta.textContent=!hasMask?'Select a purple mask (25 ms – 8.0 s)':lenSec<.025?`${full?'Track':'Mask'} too short (min 25 ms)`:donorOk?'Save timbre reference in Donor Library':`${full?'Track':'Mask'} too long (${fmt(lenSec,2)} s · max 8.0 s)`;
   const cBusy=!!st?.carrierBusy,cStatus=st?.carrierStatus||{phase:'idle',progress:0,message:''},cSet=st?.carrierSettings||{voices:4,strictness:.5,noiseDb:-46,minimumMs:90,register:'standard'};
   if(cStatus.phase==='failed'&&cStatus.message&&!this.sendFilterOpen)this.sendFilterOpen=true;
   r.carrierBtn.disabled=!bridge||(!cBusy&&(!hasSource||!hasMask||busy||!!st?.micBusy));
   r.carrierBtn.setAttribute('aria-busy',String(cBusy));
   r.carrierBtn.dataset.busy=String(cBusy);
   r.carrierMain.textContent=cBusy?`Cancel · ${Math.round((cStatus.progress||0)*100)} %`:'Transform to Carrier';
-  r.carrierSub.textContent=cBusy?'Analyzing fundamental pitches in background…':'Extract pitch lines from purple mask';
+  r.carrierSub.textContent=cBusy?'Analyzing fundamental pitches in background…':`Extract pitch lines from the ${what}`;
   r.filterBtn.setAttribute('aria-expanded',String(!!this.sendFilterOpen));
   r.filterBtn.textContent=this.sendFilterOpen?'Filter ▴':'Filter ▾';
   r.filterBox.hidden=!this.sendFilterOpen;
@@ -2986,7 +3002,7 @@ class Editor{
    try{const result=await flow.apply(this);this.setStatus('Clip '+result.clipId+' updated. Returning to Multitrack.');this.close();}
    catch(error){this.setStatus('Return failed: '+String(error?.message||error));}
    finally{if(btn)btn.disabled=false;this.refreshRoundTripButton()}}
- async sendToMultitrack(){const inbox=globalThis.__XenMultitrackInbox;if(!inbox){this.setStatus('Multitrack is not available in this build.');return}if(!this.doc?.frames){this.setStatus('No audio to send.');return}const btn=this.multitrackButton;if(btn)btn.disabled=true;this.setStatus('Sending full track to Multitrack…');try{const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));/* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,this.doc.frames/this.doc.sampleRate)??null);const r=await inbox.send({channels:this.doc.channels,sampleRate:this.doc.sampleRate,name,origin:'wave-editor',songParts});this.setStatus('Sent full track to Multitrack as a new track'+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(this.nodes.length?' Unapplied FX chain was not included: use Apply / Bake first.':''))}catch(error){this.setStatus('Send Full Track to Multitrack failed: '+error.message)}finally{if(btn)btn.disabled=false}}
+ async sendToMultitrack(){const inbox=globalThis.__XenMultitrackInbox;if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}if(!this.doc?.frames){this.setStatus('No audio to send.');return false}this.setStatus('Sending full track to Multitrack…');try{const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));/* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,this.doc.frames/this.doc.sampleRate)??null);const r=await inbox.send({channels:this.doc.channels,sampleRate:this.doc.sampleRate,name,origin:'wave-editor',songParts});this.setStatus('Sent full track to Multitrack as a new track'+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(this.nodes.length?' Unapplied FX chain was not included: use Apply / Bake first.':''));return true}catch(error){this.setStatus('Send Full Track to Multitrack failed: '+error.message);throw error}}
  async sendMaskToMultitrack(){
   const inbox=globalThis.__XenMultitrackInbox;
   if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}

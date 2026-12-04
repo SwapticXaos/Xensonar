@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function loadWaveUiHarness({ maskStartSec = 1, maskDurSec = 2, totalSec = 12 } = {}) {
+function loadWaveUiHarness({ maskStartSec = 1, maskDurSec = 2, totalSec = 12, maskBars = 0 } = {}) {
   const listeners = new Map();
   const storage = new Map();
 
@@ -328,6 +328,9 @@ function loadWaveUiHarness({ maskStartSec = 1, maskDurSec = 2, totalSec = 12 } =
       hasMask: maskDurSec > 0,
       maskStartSec,
       maskSec: maskDurSec,
+      sourceSec: totalSec,
+      maskBars,
+      maxPinkBars: 64,
       busy: false,
       micBusy: false,
       carrierBusy: carrierState.busy,
@@ -478,7 +481,7 @@ test('fiery Undo and luminous green Redo SVG icons render and Redo enables only 
 
 test('top Send popover exposes all mask actions (excluding Extract Timbre), Carrier Filter, and Mask vs Full Track Multitrack', async () => {
   const h = loadWaveUiHarness({ maskStartSec: 1.5, maskDurSec: 2.5, totalSec: 12 });
-  assert.equal(h.editor.multitrackButton.textContent, 'Send Full Track to Multitrack');
+  assert.equal(h.editor.multitrackButton, undefined, 'no separate bottom Multitrack button any more (SEND-MT-01)');
 
   // Open top Send popover
   h.editor.sendButton.click();
@@ -487,7 +490,7 @@ test('top Send popover exposes all mask actions (excluding Extract Timbre), Carr
   assert.doesNotMatch(h.editor.sendPopover.textContent, /Extract Timbre/i, 'Extract Timbre is excluded from Send popover');
 
   // All 7 mask distribution actions exist and are enabled for a 2.5s mask
-  for (const key of ['stable-loop', 'pink-track', 'root-follow', 'mask-multitrack', 'save-sample', 'donor-library', 'transform-carrier']) {
+  for (const key of ['stable-loop', 'pink-track', 'root-follow', 'multitrack', 'save-sample', 'donor-library', 'transform-carrier']) {
     const el = h.editor.sendPopover.querySelector(`[data-xwe-send-action="${key}"]`);
     assert.ok(el, `action ${key} exists`);
     assert.equal(el.disabled, false, `action ${key} enabled for 2.5s mask`);
@@ -524,15 +527,22 @@ test('top Send popover exposes all mask actions (excluding Extract Timbre), Carr
   assert.ok(carrierCall);
   assert.equal(carrierCall.settings.voices, 6);
 
-  // Send Mask to Multitrack sends ONLY the 2.5 s slice (2500 frames), while bottom button sends full 12 s track (12000 frames)
-  h.editor.sendPopover.querySelector('[data-xwe-send-action="mask-multitrack"]').click();
+  // Send to Multitrack · Mask (default) sends ONLY the 2.5 s slice (2500 frames); toggled to Full Track it sends the full 12 s track
+  const scopeBtn = (v) => h.editor.sendPopover.querySelector(`[data-xwe-send-scope="${v}"]`);
+  assert.equal(scopeBtn('mask').getAttribute('aria-pressed'), 'true', 'Mask is the default');
+  assert.equal(scopeBtn('full').getAttribute('aria-pressed'), 'false');
+  h.editor.sendPopover.querySelector('[data-xwe-send-action="multitrack"]').click();
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(h.sentMultitrack.length, 1);
   assert.equal(h.sentMultitrack[0].origin, 'wave-editor-mask');
   assert.equal(h.sentMultitrack[0].channels[0].length, 2500);
   assert.match(h.sentMultitrack[0].name, /Sunset Chords · Mask/);
 
-  await h.editor.sendToMultitrack();
+  scopeBtn('full').click();
+  assert.equal(scopeBtn('full').getAttribute('aria-pressed'), 'true', 'Full Track toggled on');
+  assert.equal(scopeBtn('mask').getAttribute('aria-pressed'), 'false');
+  h.editor.sendPopover.querySelector('[data-xwe-send-action="multitrack"]').click();
+  await new Promise((r) => setTimeout(r, 15));
   assert.equal(h.sentMultitrack.length, 2);
   assert.equal(h.sentMultitrack[1].origin, 'wave-editor');
   assert.equal(h.sentMultitrack[1].channels[0].length, 12000);
@@ -552,7 +562,7 @@ test('Send popover enforces length gates: Save as Sample <= 5s and Donor Library
   assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="stable-loop"]').disabled, false);
   assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="pink-track"]').disabled, false);
   assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="root-follow"]').disabled, false);
-  assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="mask-multitrack"]').disabled, false);
+  assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="multitrack"]').disabled, false);
   assert.equal(h65.editor.sendPopover.querySelector('[data-xwe-send-action="transform-carrier"]').disabled, false);
 
   // 10 s mask: both Sample (>5s) and Donor (>8s) disabled, while all other mask sends remain enabled
@@ -563,8 +573,21 @@ test('Send popover enforces length gates: Save as Sample <= 5s and Donor Library
   assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="stable-loop"]').disabled, false);
   assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="pink-track"]').disabled, false);
   assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="root-follow"]').disabled, false);
-  assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="mask-multitrack"]').disabled, false);
+  assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="multitrack"]').disabled, false);
   assert.equal(h10.editor.sendPopover.querySelector('[data-xwe-send-action="transform-carrier"]').disabled, false);
+});
+
+test('Pink Track is gated by the Melodic Loop bar limit (64), for the mask and for the full track', () => {
+  // 2 s mask = 16 bars, track 12 s -> full track = 96 bars
+  const h = loadWaveUiHarness({ maskStartSec: 1, maskDurSec: 2, totalSec: 12, maskBars: 16 });
+  h.editor.sendButton.click();
+  const pink = () => h.editor.sendPopover.querySelector('[data-xwe-send-action="pink-track"]');
+  assert.equal(pink().disabled, false, 'mask of 16 bars fits');
+  h.editor.sendPopover.querySelector('[data-xwe-send-scope="full"]').click();
+  assert.equal(pink().disabled, true, 'full track of 96 bars exceeds 64');
+  assert.match(pink().closest('[data-xwe-send-row]')?.textContent || pink().textContent, /Too long for the Melodic Loop/);
+  h.editor.sendPopover.querySelector('[data-xwe-send-scope="mask"]').click();
+  assert.equal(pink().disabled, false);
 });
 
 test('Send popover rows and Multitrack button render canonical colored XenSonar SVG icons', () => {
@@ -574,7 +597,7 @@ test('Send popover rows and Multitrack button render canonical colored XenSonar 
     ['stable-loop', 'sendStable'],
     ['pink-track', 'sendPink'],
     ['root-follow', 'sendRoot'],
-    ['mask-multitrack', 'sendMultitrack'],
+    ['multitrack', 'sendMultitrack'],
     ['save-sample', 'sendSample'],
     ['donor-library', 'sendDonor'],
     ['transform-carrier', 'sendCarrier'],
@@ -586,11 +609,7 @@ test('Send popover rows and Multitrack button render canonical colored XenSonar 
     assert.ok(iconWrap, `row ${action} has colored icon wrapper ${iconKey}`);
     assert.match(iconWrap.innerHTML, /<svg[^>]+class="xwe-send-svg"/, `row ${action} renders SVG icon`);
   }
-  const mtBtn = h.editor.multitrackButton;
-  assert.ok(mtBtn, 'bottom Multitrack button exists');
-  const mtIcon = mtBtn.querySelector('.xwe-btn-icon');
-  assert.ok(mtIcon, 'bottom Multitrack button has icon container');
-  assert.match(mtIcon.innerHTML, /class="xwe-send-svg"/, 'bottom Multitrack button renders Multitrack SVG icon');
+  assert.equal(h.editor.multitrackButton, undefined, 'the Multitrack send lives only in the Send menu');
 });
 
 test('Morph tool restores vertical ns-resize cursor on bottom edge and advertises double-click cursor-style tooltip', () => {
