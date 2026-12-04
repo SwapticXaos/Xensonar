@@ -89,17 +89,18 @@ async function Cg(file, onProgress) {
     if (!channels || !length || !Number.isFinite(length)) throw new Error("Audio file contains no decodable samples.");
     let mono, left, right, mid, side;
     if (channels === 2) {
-      left = new Float32Array(length);
-      right = new Float32Array(length);
+      /* STAB-02: left / right ARE the decoded channels (read-only audio arrays, like every asset channel): no second copy of the
+         file next to the decoder's (the import peak was AudioBuffer + 4 copies, now AudioBuffer + mono + side). */
+      left = decoded.getChannelData(0);
+      right = decoded.getChannelData(1);
       mono = new Float32Array(length);
       side = new Float32Array(length);
-      const l = decoded.getChannelData(0), r = decoded.getChannelData(1);
+      const l = left, r = right;
       // One pass instead of five, periodically yield so UI can respond.
       for (let start = 0; start < length; start += 262144) {
         const end = Math.min(length, start + 262144);
         for (let i = start; i < end; i++) {
           const a = l[i], b = r[i];
-          left[i] = a; right[i] = b;
           mono[i] = a*.5 + b*.5;
           side[i] = (a-b)*.5;
         }
@@ -108,7 +109,7 @@ async function Cg(file, onProgress) {
       mid = mono; // identical stereo mid and averaged mono; both are read-only audio arrays
     } else if (channels === 1) {
       // Mono audio: mono, left, right, and mid are identical read-only views; side is zero.
-      mono = n_(decoded, 0);
+      mono = decoded.getChannelData(0); // STAB-02: the decoded channel itself, not a copy
       left = mono;
       right = mono;
       mid = mono;

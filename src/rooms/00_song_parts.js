@@ -311,16 +311,26 @@ function __xenSongPartsFactory(meter){
 }
 const __xenSongParts=__xenSongPartsFactory(__xenMeterAnalysis);
 /* worker run (keeps the UI responsive on long songs); falls back to the main thread when Blob workers are unavailable */
+const __xenSliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
+/* STAB-02: decimate() in slices of about 8 ms with a yield between them: identical output */
+async function __xenDecimateSliced(samples,sr,signal,target=11025){
+ const f=Math.max(1,Math.floor(sr/target)),n=f===1?samples.length:Math.floor(samples.length/f),x=new Float32Array(n),clock=()=>typeof performance!=='undefined'?performance.now():Date.now();let t=clock();
+ for(let i=0,o=0;i<n;){const e=Math.min(n,i+(1<<16));
+  if(f===1){x.set(samples.subarray(i,e),i);i=e}else for(;i<e;i++,o+=f){let s=0;for(let j=0;j<f;j++)s+=samples[o+j];x[i]=s/f}
+  if(clock()-t>8){await __xenSliceYield();if(signal?.aborted)throw new DOMException('Abgebrochen','AbortError');t=clock()}}
+ return {samples:x,sampleRate:f===1?sr:sr/f};
+}
 function __xenAnalyzeSongParts(asset,{signal,range=null,mainMinSec=null,sections=null}={}){
  /* range: analyse only [start, end) of the audio (Subdivide by analysis); times come back in song time */
  const sr=asset.sampleRate,off=range?Math.max(0,range.startSec):0,full=asset.monoSamples;
  const src=range?full.subarray(Math.floor(off*sr),Math.min(full.length,Math.ceil(range.endSec*sr))):full;
- const d={...__xenSongParts.decimate(src,sr),mainMinSec,sections};
+ /* STAB-02: the decimated copy is made in slices (same samples as decimate()); the page is not blocked for the whole file */
+ const prep=__xenDecimateSliced(src,sr,signal);
  const code="'use strict';const meter=("+__xenMeterAnalysisFactory.toString()+")();const parts=("+__xenSongPartsFactory.toString()+")(meter);"+
   "self.onmessage=e=>{try{self.postMessage({result:parts.analyze(e.data)})}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
- const run=typeof Worker!=='undefined'&&typeof __xenRunBlobWorker==='function'
+ const run=prep.then(dec=>{const d={...dec,mainMinSec,sections};return typeof Worker!=='undefined'&&typeof __xenRunBlobWorker==='function'
   ?__xenRunBlobWorker({code,payload:d,transfer:[d.samples.buffer],signal,timeoutMs:600000,name:'xensonar-song-parts',errorMessage:'Song analysis failed.'}).catch(error=>{if(error?.name==='AbortError')throw error;console.warn('[xensonar][song-parts] worker failed, main thread',error);return __xenSongParts.analyze({...__xenSongParts.decimate(src,sr),mainMinSec,sections})})
-  :Promise.resolve().then(()=>__xenSongParts.analyze(d));
+  :__xenSongParts.analyze(d)});
  const shift=r=>{if(!off||!r?.ok)return r;if(r.sections&&!r.parts)return {...r,offsetSec:off,sections:r.sections.map(t=>t+off)};const o=t=>t+off,sh=p=>({...p,startSec:o(p.startSec),endSec:o(p.endSec),loopStartSec:o(p.loopStartSec),loopEndSec:o(p.loopEndSec)});
   return {...r,offsetSec:off,parts:r.parts.map(p=>({...sh(p),subParts:p.subParts?p.subParts.map(sh):null})),grid:r.grid?{...r.grid,segments:r.grid.segments.map(o),bars:r.grid.bars.map(o)}:null}};
  return run.then(result=>{const r=shift(result);return r?.parts?__xenSongParts.snap(r,asset):r});

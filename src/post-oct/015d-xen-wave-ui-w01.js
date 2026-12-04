@@ -1,5 +1,9 @@
 /* W01 UI: native DOM overlay; source owner remains lGe, PCM authority remains Core. */
 (function(root){'use strict';
+/* STAB-02: sliced whole-file edits. Above this many samples (all channels) a range edit runs in slices with a yield between them. */
+const SLICE_MIN_SAMPLES=1<<20;
+const drain=gen=>{for(;;){const s=gen.next();if(s.done)return s.value}};
+const sliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=>{if(typeof MessageChannel==='undefined'){setTimeout(resolve,0);return}if(!ch){ch=new MessageChannel();ch.port1.onmessage=()=>{const w=waits.shift();if(w)w()}}waits.push(resolve);ch.port2.postMessage(0)})})();
 const instances=new WeakMap(),canvasOwners=new WeakMap(),liveEditors=new Set()/* FORGE-SLEEP-01: editors that exist; awake = the Forge is the shown room (set only by the Forge lifecycle owner __setForgeWorkspaceVisible) */,peakCache=new WeakMap();let forgeAwake=typeof __forgeWorkspaceVisible==='boolean'?__forgeWorkspaceVisible:false,serial=0,clipboard=null,laneClipboard=null;
 const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
 const button=(text,fn,attrs={})=>$('button',{type:'button',...attrs,onclick:fn},text);
@@ -1045,7 +1049,7 @@ class Editor{
    this.computeNoticeTimer=root.setTimeout(()=>{if(!this.computeJob&&this.computeStrip){this.computeStrip.hidden=true;this.progressElement.hidden=false;}this.computeNoticeTimer=null;},1450);
   }else{this.computeStrip.hidden=true;this.progressElement.hidden=false;}
  }
- async publish(next,message,{consumeChain=false,preserveChain=false,adoptAsset=null,dirtyRange=null}={}){
+ async publish(next,message,{consumeChain=false,preserveChain=false,adoptAsset=null,dirtyRange=null,materialized=null}={}){
   if(!next)return false;
   if(next===this.doc){this.setStatus('Nothing changed.');return false;}
   if(this.nodes.length&&!consumeChain&&!preserveChain)return !this.warnUnappliedFx(message||'Audio edit');
@@ -1071,7 +1075,8 @@ class Editor{
   if(next.channels.length===1&&this.channel==='R')this.channel='all';
   this.lastResult=null;
   if(!preserveChain){this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;}
-  const result=core().materialize(next,this.source);
+  // STAB-02: a sliced edit brings its result already materialized (same document, same prior source).
+  const result=materialized&&materialized.doc===next&&materialized.prior===this.source&&materialized.result?materialized.result:core().materialize(next,this.source);
   const spec=spectralApi(),nextAsset=result.source.sourceAsset;
   if(spec&&nextAsset){
    if(adoptAsset)spec.adoptState?.(adoptAsset,nextAsset);
@@ -1155,7 +1160,25 @@ class Editor{
   }
  }
 
- async runEdit(type,extra={}){try{if(!this.doc)return;
+ /* STAB-02: a whole-file range edit (gain, normalize, fades, reverse, …) of a long file runs in slices and gives the page back
+    between them, so playback, drawing and input stay alive. While one runs, further edits wait in order behind it; an idle
+    editor starts an edit at once, exactly as before. */
+ runEdit(type,extra={}){
+  const run=()=>this.runEditNow(type,extra),p=this.editBusy?this.editBusy.then(run,run):run();
+  const tail=p.then(()=>{},()=>{});this.editBusy=tail;tail.then(()=>{if(this.editBusy===tail)this.editBusy=null});
+  return p;
+ }
+ async slicedSteps(gen){let t=performance.now();for(;;){const s=gen.next();if(s.done)return s.value;if(performance.now()-t>8){await sliceYield();t=performance.now()}}}
+ async computeEdit(base,op,label){
+  const steps=core().editSteps?.(base,op);
+  if(!steps||base.frames*base.channels.length<SLICE_MIN_SAMPLES)return {next:steps?drain(steps):core().edit(base,op)};
+  this.setStatus(label+' …');
+  const next=await this.slicedSteps(steps);
+  if(this.doc!==base&&(this.doc?.channels!==base.channels||this.doc?.revision!==base.revision||this.doc?.id!==base.id)){this.setStatus(label+' discarded: the audio changed while it was being computed.');return {next:null}}
+  const prior=this.source,materialized=next&&next!==base?{doc:next,prior,result:await this.slicedSteps(core().materializeSteps(next,prior))}:null;
+  return {next,materialized};
+ }
+ async runEditNow(type,extra={}){try{if(!this.doc)return;
   /* SPECTRAL-PAINT-01: open strokes are the newest steps of the one undo chain; other audio edits automatically commit them first */
   if(type==='undo'&&this.paint?.undo())return;if(type==='redo'&&this.paint?.redo())return;
   if(type==='undo'&&this.takeMaskUndo())return;
@@ -1168,7 +1191,7 @@ class Editor{
    if(!await this.commitPendingSpectral(this.operationLabel(type)))return;
   }
   const autoWhole=this.activeWorkspace==='scratch'&&!['undo','redo'].includes(type)?this.ensureScratchSelection():false;
-  if(type==='copy'){clipboard=core().copy(this.doc,this.range(),this.target());this.setStatus(`${clipboard.frames} frames copied across ${clipboard.channels.length} channel(s).`);return}if(type==='undo'||type==='redo'){if(!(type==='undo'?this.doc.history.past.length:this.doc.history.future.length))return;await this.publish(core()[type](this.doc),type==='undo'?'Edit undone':'Edit redone',{preserveChain:true});return}const selection=this.range();const op={type:type==='insert'&&selection.start<selection.end?'replace':type,range:selection,channels:this.target(),...extra};if(['insert','overwrite','replace','mix'].includes(type)){if(!clipboard?.frames)throw Error('Copy an audio selection first.');op.clipboard=clipboard}if(type==='cut')clipboard=core().copy(this.doc,this.range(),this.target());if(type==='insertSilence'){op.frames=Math.max(1,Math.round(Number(this.silenceInput?.value||1)*this.doc.sampleRate));op.durationFrames=op.frames;op.durationSec=op.frames/this.doc.sampleRate}if(type==='gain')op.db=Number.isFinite(extra.db)?extra.db:Number(this.gainInput?.value||0);if(type==='normalize'){const t=Number(this.peakInput?.value);op.targetDb=Number.isFinite(t)?clamp(t,-60,0):-1}if(type==='fadeIn'||type==='fadeOut')op.curve=extra.curve||this.fadeCurve?.value||'linear';if(type==='trimSilence'||type==='stripSilence'){const t=Number(this.silenceThreshold?.value),m=Number(this.silenceMinMs?.value);op.thresholdDb=Number.isFinite(t)?clamp(t,-120,-6):-50;op.minSilenceMs=Number.isFinite(m)?clamp(m,5,60000):400;op.padMs=20}if(type==='swapChannels'&&this.doc.channels.length<2)throw Error('Swap L/R needs stereo audio.');if(type==='mix'){op.limitToSelection=true;op.existingGain=1;op.insertGain=1;op.crossfadeFrames=0;op.clip=false}await this.publish(core().edit(this.doc,op),this.operationLabel(type)+' applied');
+  if(type==='copy'){clipboard=core().copy(this.doc,this.range(),this.target());this.setStatus(`${clipboard.frames} frames copied across ${clipboard.channels.length} channel(s).`);return}if(type==='undo'||type==='redo'){if(!(type==='undo'?this.doc.history.past.length:this.doc.history.future.length))return;const base=this.doc,next=core()[type](base);let materialized=null;if(next!==base&&core().materializeSteps&&next.frames*next.channels.length>=SLICE_MIN_SAMPLES){const prior=this.source;materialized={doc:next,prior,result:await this.slicedSteps(core().materializeSteps(next,prior))};if(this.doc!==base)return}await this.publish(next,type==='undo'?'Edit undone':'Edit redone',{preserveChain:true,materialized});return}const selection=this.range();const op={type:type==='insert'&&selection.start<selection.end?'replace':type,range:selection,channels:this.target(),...extra};if(['insert','overwrite','replace','mix'].includes(type)){if(!clipboard?.frames)throw Error('Copy an audio selection first.');op.clipboard=clipboard}if(type==='cut')clipboard=core().copy(this.doc,this.range(),this.target());if(type==='insertSilence'){op.frames=Math.max(1,Math.round(Number(this.silenceInput?.value||1)*this.doc.sampleRate));op.durationFrames=op.frames;op.durationSec=op.frames/this.doc.sampleRate}if(type==='gain')op.db=Number.isFinite(extra.db)?extra.db:Number(this.gainInput?.value||0);if(type==='normalize'){const t=Number(this.peakInput?.value);op.targetDb=Number.isFinite(t)?clamp(t,-60,0):-1}if(type==='fadeIn'||type==='fadeOut')op.curve=extra.curve||this.fadeCurve?.value||'linear';if(type==='trimSilence'||type==='stripSilence'){const t=Number(this.silenceThreshold?.value),m=Number(this.silenceMinMs?.value);op.thresholdDb=Number.isFinite(t)?clamp(t,-120,-6):-50;op.minSilenceMs=Number.isFinite(m)?clamp(m,5,60000):400;op.padMs=20}if(type==='swapChannels'&&this.doc.channels.length<2)throw Error('Swap L/R needs stereo audio.');if(type==='mix'){op.limitToSelection=true;op.existingGain=1;op.insertGain=1;op.crossfadeFrames=0;op.clip=false}const base=this.doc,label=this.operationLabel(type);const big=!!core().editSteps&&base.frames*base.channels.length>=SLICE_MIN_SAMPLES&&core().editSteps(base,op);if(big){const out=await this.computeEdit(base,op,label);if(!out.next)return;if(this.doc!==base&&(this.doc?.channels!==base.channels||this.doc?.revision!==base.revision))return;await this.publish(out.next,label+' applied',{materialized:out.materialized})}else await this.publish(core().edit(this.doc,op),label+' applied');
   if(this.activeWorkspace==='scratch'&&this.doc?.frames>0&&type!=='cut'&&autoWhole){
    // A whole-pad action stays visibly whole; never expand a deliberate subset.
    this.doc=core().setSelection(this.doc,0,this.doc.frames);

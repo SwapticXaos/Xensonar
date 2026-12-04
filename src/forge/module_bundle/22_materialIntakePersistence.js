@@ -163,6 +163,18 @@ const asset = typeof __XenCompactPcmV1 !== 'undefined' ? __XenCompactPcmV1.compa
 clean.source = { ...clean.source, sourceAsset: { __materialIntakeAssetRef: assetId } };
 return { workspace: clean, asset, assetId };
 }
+/* STAB-02: the same record, but the lossless compaction check of a long file runs in slices (the autosave no longer blocks the page). */
+async function serializeStateSliced(state) {
+const clean = snapshotState(state);
+const sourceAsset = clean.source?.sourceAsset;
+if (!sourceAsset || typeof __XenCompactPcmV1?.compactForStorageAsync !== 'function')
+return serializeState(state);
+const assetId = ASSET_PREFIX + assetFingerprint(sourceAsset);
+const { analysisCache: _derived, ...rawAsset } = sourceAsset;
+const asset = await __XenCompactPcmV1.compactForStorageAsync(rawAsset);
+clean.source = { ...clean.source, sourceAsset: { __materialIntakeAssetRef: assetId } };
+return { workspace: clean, asset, assetId };
+}
 // P1.3: material workspace references are resolved ONLY in Material Intake.
 // Keep the pre-existing priority/deduplicated read queue and the intentional
 // PCM clone at the mutable workspace boundary; unlike experiment autosave,
@@ -276,7 +288,7 @@ async function pruneUnreferencedAssets(extraKeep = []) {
 }
 async function writeNow(key, state) {
 try {
-const { workspace, asset, assetId } = serializeState(state);
+const { workspace, asset, assetId } = await serializeStateSliced(state);
 const now = Date.now();
 if (assetId && asset) {
 const exists = await recordExists(assetId);

@@ -152,7 +152,7 @@
   }
   function fillSide(doc, entry, side) {
     if (entry.gain || !entry.stored || entry.stored === side) return entry;
-    const take = (c, a, n) => doc.channels[c] ? doc.channels[c].slice(a, a + n) : null;
+    const take = (c, a, n) => { const ch = doc.channels[c]; return ch ? (a === 0 && n === ch.length ? ch : ch.slice(a, a + n)) : null; };
     return {...entry, patches:entry.patches.map(p => {
       if (!p.segments) return {...p,[side]:take(p.channel, entry.start, side === 'after' ? entry.insert : entry.remove)};
       return {...p,segments:p.segments.map(part => {
@@ -190,7 +190,10 @@
     const patches = [];
     for (let c = 0; c < Math.max(doc.channels.length,nextChannels.length); c++) {
       if (doc.channels[c] === nextChannels[c] && remove === insert) continue;
-      patches.push({channel:c,before:doc.channels[c]?.slice(start,start+remove) ?? null,after:nextChannels[c]?.slice(start,start+insert) ?? null});
+      // STAB-02: the step keeps only `before` (oneSide). A whole-channel `before` is the old channel itself: samples are
+      // read-only by contract, so it is shared, not copied (a whole-file edit no longer copies the file twice).
+      const prior=doc.channels[c];
+      patches.push({channel:c,before:prior?(start===0&&remove===prior.length?prior:prior.slice(start,start+remove)):null,after:null});
     }
     const entry = {label,start,remove,insert,before,after,patches};
     return pushHistory(doc,next,entry);
@@ -227,10 +230,10 @@
     for(let i=0;i<mono.length;i++) mono[i]=.5*(converted[0][i]+converted[1][i]);
     return [mono];
   }
+  const EDIT_ALIASES=Object.freeze({pasteInsert:'insert',pasteOverwrite:'overwrite',pasteReplace:'replace',mixPaste:'mix',swapChannels:'swap'});
   function edit(doc, operation) {
     if (!operation || typeof operation.type !== 'string') fail('Edit operation is missing a type.');
-    const aliases={pasteInsert:'insert',pasteOverwrite:'overwrite',pasteReplace:'replace',mixPaste:'mix',swapChannels:'swap'};
-    const op=operation,type=aliases[op.type]||op.type, r=range(doc,op.range), n=r.end-r.start;
+    const op=operation,type=EDIT_ALIASES[op.type]||op.type, r=range(doc,op.range), n=r.end-r.start;
     const chosen=selectedChannels(doc,op.channels), all=doc.channels.map((_,i)=>i);
     const silent = count => doc.channels.map(()=>new Float32Array(count));
     // GM01: ONE atomic cut-and-mix, with a pre-edit source snapshot. Keep
@@ -467,45 +470,63 @@
       if(doc.channels.length===2)return doc;
       return commit(doc,[doc.channels[0],doc.channels[0].slice()],0,doc.frames,doc.frames,'toStereo',{selection:doc.selection});
     }
-    if(!['silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','removeDC'].includes(type)) fail('Unsupported edit operation: '+type);
+    if(!RANGE_OPS.includes(type)) fail('Unsupported edit operation: '+type);
+    return drainSteps(rangeSteps(doc,op,type));
+  }
+  /* STAB-02: the per-sample range operations as ONE generator. edit() drains it at once; editSteps() hands it to a caller that
+     yields to the browser between slices (a whole-file edit of a long file no longer blocks the page for its full length).
+     One implementation for both: identical samples. The type is resolved once per operation, not per sample, and the output
+     copies only the untouched outside of the range. A range op on finite input can only leave the Float32 range through a gain,
+     a DC offset or a clip-free mix, so only those are scanned. */
+  const RANGE_OPS=Object.freeze(['silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','removeDC']);
+  const STEP_FRAMES=1<<16;
+  function drainSteps(gen){for(;;){const s=gen.next();if(s.done)return s.value;}}
+  function* rangeSteps(doc, op, type) {
+    const r=range(doc,op.range), n=r.end-r.start, chosen=selectedChannels(doc,op.channels);
     if(!n)return doc;
     if((type==='gain'||type==='amplify')&&(op.db!=null?finite(op.db)===0:finite(op.gain,1)===1)&&op.clip!==true)return doc;
-    const channels=doc.channels.slice();
+    const channels=doc.channels.slice(), a=r.start, z=r.end, clip=op.clip===true, curve=op.curve, S=STEP_FRAMES;
     let sharedPeak=0;
-    if(type==='normalize')for(const c of chosen)for(let i=r.start;i<r.end;i++)sharedPeak=Math.max(sharedPeak,Math.abs(doc.channels[c][i]));
+    if(type==='normalize')for(const c of chosen){const ch=doc.channels[c];for(let i=a;i<z;i+=S){const e=Math.min(z,i+S);for(let j=i;j<e;j++)sharedPeak=Math.max(sharedPeak,Math.abs(ch[j]));yield;}}
     for(const c of chosen) {
-      const input=doc.channels[c], output=input.slice();
+      const input=doc.channels[c], output=new Float32Array(input.length);
+      if(a>0)output.set(input.subarray(0,a));
+      if(z<input.length)output.set(input.subarray(z),z);
       let gain=op.db!=null ? Math.pow(10,finite(op.db)/20) : finite(op.gain,1), mean=0,peak=sharedPeak;
       if(!Number.isFinite(gain))fail('Gain is outside the supported range.');
       if(type==='normalize') {
-        if(op.independent===true) {peak=0;for(let i=r.start;i<r.end;i++)peak=Math.max(peak,Math.abs(input[i]));}
+        if(op.independent===true) {peak=0;for(let i=a;i<z;i+=S){const e=Math.min(z,i+S);for(let j=i;j<e;j++)peak=Math.max(peak,Math.abs(input[j]));yield;}}
         const target=op.targetDb!=null?Math.pow(10,finite(op.targetDb,-1)/20):finite(op.targetPeak,Math.pow(10,-1/20));
         gain=peak>0?Math.max(0,target)/peak:1;
       }
-      if(type==='dcRemove'||type==='removeDC') {for(let i=r.start;i<r.end;i++)mean+=input[i];mean/=n;}
-      for(let i=0;i<n;i++) {
-        const at=r.start+i;
-        let x=input[at];
-        if(type==='silence'||type==='clear')x=0;
-        else if(type==='reverse')x=input[r.end-1-i];
-        else if(type==='invert')x=-x;
-        else if(type==='dcRemove'||type==='removeDC')x-=mean;
-        else if(type==='fadeIn'||type==='fadeOut') {
-          let u=n===1?1:i/(n-1);if(type==='fadeOut')u=1-u;
-          if(op.curve==='equalPower')u=Math.sin(u*Math.PI/2);
-          else if(op.curve==='sCurve')u=u*u*(3-2*u);
-          else if(op.curve==='exponential')u=u*u*u;
-          else if(op.curve==='logarithmic')u=1-Math.pow(1-u,3);
-          x*=u;
-        } else x*=gain;
-        if(op.clip===true)x=clamp(x,-1,1);
-        if(!Number.isFinite(x))fail('Edit produced a non-finite sample.');
-        output[at]=x;
-        if(!Number.isFinite(output[at]))fail('Edit produced a sample outside Float32 range.');
+      if(type==='dcRemove'||type==='removeDC') {for(let i=a;i<z;i+=S){const e=Math.min(z,i+S);for(let j=i;j<e;j++)mean+=input[j];yield;}mean/=n;}
+      const fade=type==='fadeIn'||type==='fadeOut', fadeOut=type==='fadeOut', last=n-1;
+      for(let i=a;i<z;i+=S) {
+        const e=Math.min(z,i+S);
+        if(type==='silence'||type==='clear'){/* already zero */}
+        else if(type==='reverse'){for(let j=i;j<e;j++)output[j]=input[z-1-(j-a)];}
+        else if(type==='invert'){for(let j=i;j<e;j++)output[j]=-input[j];}
+        else if(type==='dcRemove'||type==='removeDC'){for(let j=i;j<e;j++)output[j]=input[j]-mean;}
+        else if(fade) {
+          if(curve==='equalPower')for(let j=i;j<e;j++){let u=n===1?1:(j-a)/last;if(fadeOut)u=1-u;output[j]=input[j]*Math.sin(u*Math.PI/2);}
+          else if(curve==='sCurve')for(let j=i;j<e;j++){let u=n===1?1:(j-a)/last;if(fadeOut)u=1-u;output[j]=input[j]*(u*u*(3-2*u));}
+          else if(curve==='exponential')for(let j=i;j<e;j++){let u=n===1?1:(j-a)/last;if(fadeOut)u=1-u;output[j]=input[j]*(u*u*u);}
+          else if(curve==='logarithmic')for(let j=i;j<e;j++){let u=n===1?1:(j-a)/last;if(fadeOut)u=1-u;output[j]=input[j]*(1-Math.pow(1-u,3));}
+          else for(let j=i;j<e;j++){let u=n===1?1:(j-a)/last;if(fadeOut)u=1-u;output[j]=input[j]*u;}
+        } else for(let j=i;j<e;j++)output[j]=input[j]*gain;
+        if(clip)for(let j=i;j<e;j++){const x=output[j];output[j]=x<-1?-1:x>1?1:x;}
+        else if(type==='normalize'||type==='gain'||type==='amplify'||type==='dcRemove'||type==='removeDC')
+          for(let j=i;j<e;j++)if(!Number.isFinite(output[j]))fail('Edit produced a sample outside Float32 range.');
+        yield;
       }
       channels[c]=output;
     }
-    return commit(doc,channels,r.start,n,n,type,{selection:r});
+    return commit(doc,channels,a,n,n,type,{selection:r});
+  }
+  function editSteps(doc, operation) {
+    if (!operation || typeof operation.type !== 'string') return null;
+    const type=EDIT_ALIASES[operation.type]||operation.type;
+    return RANGE_OPS.includes(type) ? rangeSteps(doc,operation,type) : null;
   }
   /* SMART-SPLICE-01: Phase-coherent, transient-aware, correlation-adaptive de-click seam splicer.
    * Eliminates clicks/pops AND loudness dips ("Tonlücken") without shifting beat timing:
@@ -827,7 +848,8 @@
       else if(!current) {
         if(entry.start!==0||insert!==to.frames||!data)fail('History channel reconstruction failed.');
         channels.push(data.slice());
-      } else channels.push(spliceChannel(current,entry.start,remove,data||new Float32Array(0)));
+      } else if(data&&entry.start===0&&remove===current.length&&data.length===to.frames)channels.push(data); // STAB-02: whole channel, shared read-only
+      else channels.push(spliceChannel(current,entry.start,remove,data||new Float32Array(0)));
     }
     if(channels.some(c=>c.length!==to.frames))fail('History frame count is inconsistent.');
     return {...doc,channels,frames:to.frames,selection:{...to.selection},viewport:{...to.viewport},markers:to.markers.slice(),revision:doc.revision+1,lastOperation:(backwards?'undo:':'redo:')+entry.label};
@@ -1045,21 +1067,28 @@
   }
   let sharedZeroSide=null;
   function zeroSide(frames){if(!sharedZeroSide||sharedZeroSide.length!==frames)sharedZeroSide=new Float32Array(frames);return sharedZeroSide}
-  function materialize(doc, priorSource = {}) {
+  function materialize(doc, priorSource = {}) { return drainSteps(materializeSteps(doc, priorSource)); }
+  function* materializeSteps(doc, priorSource = {}) {
     const wrapper=priorSource.sourceAsset ? priorSource : null;
     const priorAsset=wrapper?.sourceAsset || priorSource;
     /* STAB-01: a mono document's side channel is silence: one shared, read-only zero array per length instead of a new full-length
        allocation (and its persistence copy) at every edit. */
     const left=doc.channels[0],right=doc.channels[1], mono=right?new Float32Array(doc.frames):left, side=right?new Float32Array(doc.frames):zeroSide(doc.frames);
-    if(right)for(let i=0;i<doc.frames;i++){mono[i]=.5*(left[i]+right[i]);side[i]=.5*(left[i]-right[i]);}
+    // STAB-02: in slices (see rangeSteps); materialize() drains at once, materializeSteps() lets the caller yield between slices.
+    if(right)for(let a=0;a<doc.frames;a+=STEP_FRAMES){const e=Math.min(doc.frames,a+STEP_FRAMES);for(let i=a;i<e;i++){mono[i]=.5*(left[i]+right[i]);side[i]=.5*(left[i]-right[i]);}yield;}
     const bins=1024,waveformPreview=new Float32Array(bins),stereoWidthPreview=new Float32Array(bins);
     // Overview envelope uses max L/R as well as mono to keep antiphase audio visible.
+    let since=0;
     for(let b=0;b<bins;b++) {
       const a=Math.floor(b*doc.frames/bins),z=Math.floor((b+1)*doc.frames/bins);let peak=0,midEnergy=0,sideEnergy=0;
       if(right)for(let i=a;i<z;i++){peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));midEnergy+=mono[i]*mono[i];sideEnergy+=side[i]*side[i];}
       else for(let i=a;i<z;i++){const v=left[i]<0?-left[i]:left[i];if(v>peak)peak=v}
       waveformPreview[b]=peak;stereoWidthPreview[b]=sideEnergy>0?Math.sqrt(sideEnergy/(midEnergy+sideEnergy+1e-24)):0;
+      since+=z-a;if(since>=STEP_FRAMES){since=0;yield;}
     }
+    /* STAB-02: mono/mid/side above are derived from left/right by construction (exactly the arithmetic the storage compaction checks).
+       Registered by identity, so the autosave can skip its full-length re-verification for exactly these arrays (read-only by contract). */
+    try{(root.__XenDerivedPcm||(root.__XenDerivedPcm=new WeakMap())).set(mono,{left,right:right||left,mid:mono,side,stereo:!!right});}catch(_){}
     const base=String(doc.label||priorSource.fileName||'Audio').replace(/\.[a-z0-9]{1,8}$/i,'').replace(/\s*\[W01 .*\]$/,'');
     const source={kind:'audio',label:priorSource.label||doc.label,fileName:base+' [W01 '+doc.id+' r'+doc.revision+'].wav',sampleRate:doc.sampleRate,channelCount:doc.channels.length,originalDuration:doc.frames/doc.sampleRate,leftSamples:left,rightSamples:right||left,monoSamples:mono,midSamples:mono,sideSamples:side,waveformPreview,stereoWidthPreview,importStartSec:doc.viewport.start/doc.sampleRate,importDurationSec:(doc.viewport.end-doc.viewport.start)/doc.sampleRate,__waveEditorW01:metadata(doc),__specStateKey:doc.audioStateId,projectionReadMode:priorAsset.projectionReadMode};
     for(const key of ['analysisCache','__melodicSampleId','__materialIntakeAssetRef','audioIdentityKey','assetId','contentHash','sourceAssetId','__xenAssetDescriptor','__assetRef'])delete source[key];
@@ -1212,5 +1241,5 @@
     if(!persistenceAdapter?.load)fail('The existing Forge persistence adapter is not connected.','WAVE_NO_PERSISTENCE');
     const source=await persistenceAdapter.load(key);return create(source);
   }
-  root.__XenWaveCoreW01=Object.freeze({version:VERSION,operationTypes:OPERATION_TYPES,create,createDocument:create,edit,applyEdit:edit,copy,undo,redo,setSelection,setViewport,materialize,assetFromDocument:(doc,source)=>materialize(doc,source).source,encodeWav,exportWav,commitRender,commitRendered:commitRender,smartSpliceSeam,peaks,analyze,loudness,kWeighting,zeroCrossing,resampleChannel,mapClipboard,encodeProject,decodeProject,serializeProject:encodeProject,deserializeProject:decodeProject,exportProject:doc=>new Blob([encodeProject(doc)],{type:'application/x-xensonar-wave-project'}),setPersistenceAdapter,persist,restore});
+  root.__XenWaveCoreW01=Object.freeze({version:VERSION,operationTypes:OPERATION_TYPES,create,createDocument:create,edit,applyEdit:edit,editSteps,copy,undo,redo,setSelection,setViewport,materialize,materializeSteps,assetFromDocument:(doc,source)=>materialize(doc,source).source,encodeWav,exportWav,commitRender,commitRendered:commitRender,smartSpliceSeam,peaks,analyze,loudness,kWeighting,zeroCrossing,resampleChannel,mapClipboard,encodeProject,decodeProject,serializeProject:encodeProject,deserializeProject:decodeProject,exportProject:doc=>new Blob([encodeProject(doc)],{type:'application/x-xensonar-wave-project'}),setPersistenceAdapter,persist,restore});
 })(typeof globalThis!=='undefined'?globalThis:window);

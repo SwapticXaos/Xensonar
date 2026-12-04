@@ -10,7 +10,10 @@ const T={A:{},B:{root:73.4,chord:[1,1.2,1.5,1.8],chordHz:293.7,hats:false,lead:6
 const file=path.join(dir,'abacb_edit.wav');fs.writeFileSync(file,wav(song({bpm:120,S:4,sections:[...'ABACB'].map(k=>({bars:8,...T[k]}))}).samples,SR));
 (async()=>{
  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1440,height:900}});const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
- const boot=async(stored=false)=>{await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
+ const boot=async(stored=false)=>{await p.goto('file://'+html);await p.waitForTimeout(3500);
+  // The app restores the last room (xensonar.ui.active-room.v1); Power lives in the Live Room.
+  if(!await p.locator('[data-xen-power-button]').count()){await p.getByText('LIVE ROOM',{exact:true}).first().click();await p.waitForTimeout(1200);}
+  await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
   await p.evaluate(()=>[...document.querySelectorAll('header button')].find(b=>/MATERIAL FORGE/.test(b.innerText)).click());await p.waitForTimeout(2000);
   await p.getByText('Import Audio').first().click();await p.waitForTimeout(2500);
   await p.locator('input[type=file][accept^="audio/"]').setInputFiles(file);await p.getByRole('button',{name:'Wave Editor'}).first().waitFor({timeout:60000});

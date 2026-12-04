@@ -95,44 +95,68 @@ function __f35612SparsePcmHash(samples) {
 const __XenCompactPcmV1 = (() => {
   const isF32 = v => v instanceof Float32Array && v.length > 0;
   const sameF32 = (x, y) => x === y || (Number.isNaN(x) && Number.isNaN(y));
-  function sameDerivedMono(mono, left, right, mid, side) {
+  /* STAB-02: the checks are generators that yield every 64 Ki samples: compactForStorage() runs them at once (as before),
+     compactForStorageAsync() gives the page back between slices. A positive verdict is remembered per array identity
+     (samples are read-only by contract), and the Wave core registers the channels it derives itself, so repeated saves of
+     the same audio skip the full-length pass. */
+  const SLICE = 1 << 16;
+  const verified = () => globalThis.__XenDerivedPcm || (globalThis.__XenDerivedPcm = new WeakMap());
+  const knownDerived = (mono, left, right, mid, side) => {
+    const k = mono && verified().get(mono);
+    return k && k.left === left && k.right === right && k.mid === mid && k.side === side ? k : null;
+  };
+  function* sameDerivedMono(mono, left, right, mid, side) {
     const n = mono.length;
     if (left && (left.length !== n)) return false;
     if (right && (right.length !== n)) return false;
     if (mid && (mid.length !== n)) return false;
     if (side && (side.length !== n)) return false;
     if (left && left !== mono) {
-      for (let i = 0; i < n; i++) if (!sameF32(left[i], mono[i])) return false;
+      for (let a = 0; a < n; a += SLICE) { const e = Math.min(n, a + SLICE); for (let i = a; i < e; i++) if (!sameF32(left[i], mono[i])) return false; yield; }
     }
     if (right && right !== mono && right !== left) {
-      for (let i = 0; i < n; i++) if (!sameF32(right[i], mono[i])) return false;
+      for (let a = 0; a < n; a += SLICE) { const e = Math.min(n, a + SLICE); for (let i = a; i < e; i++) if (!sameF32(right[i], mono[i])) return false; yield; }
     }
     if (mid && mid !== mono) {
-      for (let i = 0; i < n; i++) if (!sameF32(mid[i], mono[i])) return false;
+      for (let a = 0; a < n; a += SLICE) { const e = Math.min(n, a + SLICE); for (let i = a; i < e; i++) if (!sameF32(mid[i], mono[i])) return false; yield; }
     }
     if (side) {
-      for (let i = 0; i < n; i++) if (side[i] !== 0) return false;
+      for (let a = 0; a < n; a += SLICE) { const e = Math.min(n, a + SLICE); for (let i = a; i < e; i++) if (side[i] !== 0) return false; yield; }
     }
     return true;
   }
-  function sameDerivedStereo(mono, left, right, mid, side) {
+  function* sameDerivedStereo(mono, left, right, mid, side) {
     const n = left.length;
     if (right.length !== n) return false;
     if (mono && mono.length !== n) return false;
     if (mid && mid.length !== n) return false;
     if (side && side.length !== n) return false;
     const checkMid = mid && mid !== mono;
-    for (let i = 0; i < n; i++) {
-      const a = left[i], b = right[i];
-      const expectedMid = Math.fround(a * 0.5 + b * 0.5);
-      const expectedMidAlt = Math.fround((a + b) * 0.5);
-      const expectedSide = Math.fround((a - b) * 0.5);
-      const expectedSideAlt = Math.fround(0.5 * (a - b));
-      if (mono && !sameF32(mono[i], expectedMid) && !sameF32(mono[i], expectedMidAlt)) return false;
-      if (checkMid && !sameF32(mid[i], expectedMid) && !sameF32(mid[i], expectedMidAlt)) return false;
-      if (side && !sameF32(side[i], expectedSide) && !sameF32(side[i], expectedSideAlt)) return false;
+    for (let s = 0; s < n; s += SLICE) {
+      const end = Math.min(n, s + SLICE);
+      for (let i = s; i < end; i++) {
+        const a = left[i], b = right[i];
+        const expectedMid = Math.fround(a * 0.5 + b * 0.5);
+        const expectedMidAlt = Math.fround((a + b) * 0.5);
+        const expectedSide = Math.fround((a - b) * 0.5);
+        const expectedSideAlt = Math.fround(0.5 * (a - b));
+        if (mono && !sameF32(mono[i], expectedMid) && !sameF32(mono[i], expectedMidAlt)) return false;
+        if (checkMid && !sameF32(mid[i], expectedMid) && !sameF32(mid[i], expectedMidAlt)) return false;
+        if (side && !sameF32(side[i], expectedSide) && !sameF32(side[i], expectedSideAlt)) return false;
+      }
+      yield;
     }
     return true;
+  }
+  const drain = gen => { for (;;) { const s = gen.next(); if (s.done) return s.value; } };
+  const sliceYield = () => new Promise(resolve => {
+    if (typeof MessageChannel === 'undefined') { setTimeout(resolve, 0); return; }
+    const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); resolve(); }; ch.port2.postMessage(0);
+  });
+  const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  async function drainSliced(gen) {
+    let t = now();
+    for (;;) { const s = gen.next(); if (s.done) return s.value; if (now() - t > 8) { await sliceYield(); t = now(); } }
   }
   function stripWaveHistory(asset, dropWholeMeta = false) {
     if (!asset || typeof asset !== 'object') return asset;
@@ -145,7 +169,9 @@ const __XenCompactPcmV1 = (() => {
     const { history: _hist, ...metaRest } = asset.__waveEditorW01;
     return { ...asset, __waveEditorW01: metaRest };
   }
-  function compactForStorage(asset, options = {}) {
+  function compactForStorage(asset, options = {}) { return drain(compactSteps(asset, options)); }
+  function compactForStorageAsync(asset, options = {}) { return drainSliced(compactSteps(asset, options)); }
+  function* compactSteps(asset, options = {}) {
     if (!asset || typeof asset !== 'object') return asset;
     const stripHist = !!options?.stripWaveHistory;
     const dropMeta = !!options?.stripWaveMeta;
@@ -164,12 +190,15 @@ const __XenCompactPcmV1 = (() => {
     const right = isF32(base.rightSamples) ? base.rightSamples : null;
     const mid = isF32(base.midSamples) ? base.midSamples : null;
     const side = isF32(base.sideSamples) ? base.sideSamples : null;
-    if (mono && sameDerivedMono(mono, left, right, mid, side)) {
+    const known = knownDerived(mono, left, right, mid, side);
+    if (mono && (known ? !known.stereo : yield* sameDerivedMono(mono, left, right, mid, side))) {
+      if (!known) verified().set(mono, { left, right, mid, side, stereo: false });
       const out = { ...base, monoSamples: mono, __xenCompactPcm: 'mono-v1', __xenPcmFrames: mono.length };
       delete out.leftSamples; delete out.rightSamples; delete out.midSamples; delete out.sideSamples;
       return out;
     }
-    if (left && right && sameDerivedStereo(mono, left, right, mid, side)) {
+    if (left && right && (known ? known.stereo : yield* sameDerivedStereo(mono, left, right, mid, side))) {
+      if (!known && mono) verified().set(mono, { left, right, mid, side, stereo: true });
       const out = { ...base, leftSamples: left, rightSamples: right, __xenCompactPcm: 'stereo-lr-v1', __xenPcmFrames: left.length };
       delete out.monoSamples; delete out.midSamples; delete out.sideSamples;
       return out;
@@ -369,6 +398,7 @@ const __XenCompactPcmV1 = (() => {
   }
   return Object.freeze({
     compactForStorage,
+    compactForStorageAsync,
     compactIfRedundant,
     hydrateFromStorage,
     sparseMonoHash,
