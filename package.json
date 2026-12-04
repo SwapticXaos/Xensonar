@@ -15,7 +15,7 @@
     "lint": "node --check server.js && node --check tools/build.cjs"
   },
   "dependencies": {
-    "esbuild": "^0.28.2",
+    "esbuild": "0.25.10",
     "express": "^5.3.0"
   }
 }

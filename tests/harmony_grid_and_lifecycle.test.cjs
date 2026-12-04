@@ -1396,7 +1396,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   // 2) Taktometer click-to-play & drag suppression wiring in lab.js
   const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
-  assert.match(labSrc, /if\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*ed\.doc\.sampleRate\),to:ed\.doc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
+  assert.match(labSrc, /const inMask=!!\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\);[\s\S]*?if\(inMask\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*projDoc\.sampleRate\),to:projDoc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
   assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
   assert.match(labSrc, /if\(sx!=null&&Number\.isFinite\(sx\)&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
 
@@ -1557,8 +1557,8 @@ test('UX 19: Donor brush uses Extract Timbre DNA helix icon, never freezes main 
   const toolsDom = sp.buildTools();
   const donorBtn = toolsDom.querySelector('[data-xwe-paint-tool="donor"]');
   assert.ok(donorBtn, 'Donor tool button exists');
-  assert.ok(donorBtn.innerHTML.includes('M8 4c0 6 12 6 12 12s-12 6-12 12'), 'Donor brush uses Extract Timbre DNA strand 1');
-  assert.ok(donorBtn.innerHTML.includes('M20 4c0 6-12 6-12 12s12 6 12 12'), 'Donor brush uses Extract Timbre DNA strand 2');
+  assert.ok(donorBtn.innerHTML.includes('M5.5 4c0 5 8 5 8 10s-8 5-8 10'), 'Donor brush uses Extract Timbre DNA strand 1');
+  assert.ok(donorBtn.innerHTML.includes('M13.5 4c0 5-8 5-8 10s8 5 8 10'), 'Donor brush uses Extract Timbre DNA strand 2');
   assert.equal(donorBtn.innerHTML.includes('<circle cx="7" cy="8"'), false, 'Old circle+arrow donor icon is completely discarded');
 
   // 2) Mock worker: drawVoices() & donorCfg() NEVER run core.analyze / core.partials / core.skeleton synchronously on the main thread
@@ -1677,7 +1677,7 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
 
   assert.match(uiSrc, /this\.committedAsset=null;\s*this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
   assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
-  assert.match(uiSrc, /const playTok=\+\+this\.playToken;[\s\S]*?await this\.audioContext\.resume\(\);if\(this\.playToken!==playTok\|\|!this\.overlay\)return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
+  assert.match(uiSrc, /playTok=\+\+this\.playToken;[\s\S]*?await this\.audioContext\.resume\(\);if\(this\.playToken!==playTok\|\|!this\.overlay\)return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
   assert.match(uiSrc, /stopAllAudio\(\)\{for\(const e of liveEditors\)/, '__XenWaveUIW01 exposes stopAllAudio()');
   assert.match(prevUiSrc, /async playLoop[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playLoop stops all Wave Editor audio');
   assert.match(prevUiSrc, /async playOnceFrom[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playOnceFrom stops all Wave Editor audio');
@@ -2019,7 +2019,7 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
   assert.match(hearingSrc, /globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'Donor routing stopAudio stops Wave Editor audio');
   assert.match(labSrc, /__stopWaveSourcePreview=P\.useCallback\(\(\)=>\{Id\.stop\(\);E\(false\);try\{Vt\?\.stop\?\.\(\);xt\?\.stop\?\.\(\)\}catch\{\}\},\[\]\);/, 'Wave Editor stopSourcePreview is memoized and stops Forge playback (Vt/xt) as well as Id');
   assert.match(labSrc, /if\(red\.width!==target\.width\|\|red\.height!==target\.height\)\{red\.width=target\.width;red\.height=target\.height\}/, 'ForgePCMSpectrumOwner avoids 60Hz canvas backing-store reallocation');
-  assert.match(labSrc, /\},\[t,n,e\.commitWaveDocument,e\.setWaveSelection,e\.stopWaveSourcePreview,e\.onLoopPlay,e\.pushMaskUndo,s\]\);/, 'RGe useLayoutEffect has explicit dependency array (no per-render feedback loop)');
+  assert.match(labSrc, /\},\[t,n,e\.commitWaveDocument,e\.setWaveSelection,e\.stopWaveSourcePreview,e\.sendBridge,e\.onLoopPlay,e\.pushMaskUndo,s\]\);/, 'RGe useLayoutEffect has explicit dependency array (no per-render feedback loop)');
   assert.match(specSrc, /\bSLICE_MS=7\b/, 'Spectrogram uses 7ms slice budget for smooth 60fps painting');
   assert.match(specSrc, /requestAnimationFrame\(pump\)/, 'Spectrogram schedules progressive slices via rAF when visible');
   assert.match(cssSrc, /\.xwe-playhead\{[^}]*will-change:transform/, 'Playhead CSS hints will-change:transform');
@@ -2501,7 +2501,7 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
 
   // 2) Morph Chaos Star cursor hides OS crosshair ONLY in 2D free-push mode when star is visible
   assert.match(waveCss, /canvas\[data-xwe-paint-tool="morph"\]\[data-xwe-morph-star-cursor="true"\]\{cursor:none!important\}/, 'CSS hides redundant OS crosshair when Chaos Star cursor is active');
-  assert.match(spaintSrc, /const starActive=this\.painting\(\)&&this\.tool==='morph'&&this\.morphMode==='push'&&ax==='free'&&\(this\.morphCursor\|\|'complement'\)!=='off';/, 'syncMorphStarCursor restricts cursor:none to 2D free-push Morph with visible Chaos Star');
+  assert.match(spaintSrc, /const starActive=!onResizeEdge&&this\.painting\(\)&&this\.tool==='morph'&&this\.morphMode==='push'&&ax==='free'&&\(this\.morphCursor\|\|'complement'\)!=='off';/, 'syncMorphStarCursor restricts cursor:none to 2D free-push Morph with visible Chaos Star');
   assert.ok(!/Komplementär|Durchsichtig|Stern-Cursor/.test(spaintSrc), 'Morph cursor UI labels and notices are English');
 
   // 3) Live Room render/reflow/waveform-cache & de-click invariants

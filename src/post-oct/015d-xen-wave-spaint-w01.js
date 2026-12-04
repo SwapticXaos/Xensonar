@@ -1770,13 +1770,13 @@ class SpectralPaint{
   }else{
    const pad=core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
    const excerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
-   const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'rect',u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:true});
+   const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'rect',u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:false}/* DNA-BAND-01: keep the song's level (Resonance responds to it) */);
    if(res.empty||!res.channels){this.notice('The selected box is silent — drag over a visible sound in the spectrum.',3000);return false}
    channels=res.channels;
   }
   const n=[...this.donors.values()].filter(d=>d.kind==='song').length+1,fmt=v=>v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+'',slot=this.slotId('song_'+n+'_'+Date.now());
   const dur=(f1-f0)/sr,name=`Box ${n} · ${dur.toFixed(2)}s${full?'':' · '+fmt(lo)+'–'+fmt(hi)+' Hz'}`;
-  this.donors.set(slot,{slot,name,kind:'song',channels,sr,band:null,isolated:!full,shapeKind:'rect',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+  /* DNA-BAND-01: the captured band also limits what Resonance/Texture evaluate (as before DNA Extract); without it the donor's gaps between its partials pull the carrier's own partials down */this.donors.set(slot,{slot,name,kind:'song',channels,sr,band:full?null:{lo,hi},isolated:!full,shapeKind:'rect',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
   this.donorSlot=slot;this.stampPhase='stamping';
   this.lastExtractShape={kind:'rect',f0,f1,u0,u1,lane:c.lane??0,name};
   this.syncExtract();this.syncDonor();this.requestDraw();
@@ -1801,12 +1801,12 @@ class SpectralPaint{
   }
   const src=this.previewChannels()||doc.channels,pad=core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
   const excerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
-  const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'lasso',points:lasso.points},{soft:this.extractSoft,mono:this.extractMono,normalize:true});
+  const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'lasso',points:lasso.points},{soft:this.extractSoft,mono:this.extractMono,normalize:false}/* DNA-BAND-01: keep the song's level (Resonance responds to it) */);
   if(res.empty||!res.channels){this.notice('The circled region is silent — trace around a visible sound in the spectrum.',3000);return false}
   const lo=core.uToHz(u0,sr),hi=core.uToHz(u1,sr),dur=(f1-f0)/sr;
   const n=[...this.donors.values()].filter(d=>d.kind==='song').length+1,fmt=v=>v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+'',slot=this.slotId('song_'+n+'_'+Date.now());
   const name=`Lasso ${n} · ${dur.toFixed(2)}s · ${fmt(lo)}–${fmt(hi)} Hz`;
-  this.donors.set(slot,{slot,name,kind:'song',channels:res.channels,sr,band:null,isolated:true,shapeKind:'lasso',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+  this.donors.set(slot,{slot,name,kind:'song',channels:res.channels,sr,band:u1-u0>.97?null:{lo,hi},isolated:true,shapeKind:'lasso',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
   this.donorSlot=slot;this.stampPhase='stamping';
   this.lastExtractShape={kind:'lasso',points:lasso.points.map(p=>({frame:p.frame,u:p.u})),f0,f1,u0,u1,lane:lasso.lane??0,name};
   this.syncExtract();this.syncDonor();this.requestDraw();

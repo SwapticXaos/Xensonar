@@ -1,205 +1,142 @@
+#!/usr/bin/env node
 'use strict';
+/* BUILD-ONE-01: the SAME pipeline as tools/build.py (CI reference): sections from source-manifest.json, TypeScript modules via
+ * tools/ts_module.cjs, compaction via tools/minify.cjs. Both helpers use esbuild 0.25.10 (tools/slim, else the root package.json
+ * pins the same version), so `node tools/build.cjs` (AI Studio / server.js) and `python3 tools/build.py` give byte-identical
+ * index.html. Do not replace this with a separate esbuild pipeline: a different esbuild version or option set yields a
+ * different index.html (the drift fixed in BUILD-ONE-01). Check: `node tools/build.cjs --check`. */
 
 const fs = require('node:fs');
 const path = require('node:path');
-const esbuild = require('esbuild');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_PATH = path.join(ROOT, 'source-manifest.json');
-const MARKER_DELIM = '\u2063';
+const SEP = '\u2063';
 
-function compileTsModule(relPath) {
-  const absPath = path.join(ROOT, relPath);
-  const baseName = path.basename(relPath, '.ts');
-  const globalName = `__XenTs_${baseName}`;
-  const result = esbuild.buildSync({
-    entryPoints: [absPath],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    globalName,
-    target: 'es2020',
-    charset: 'utf8',
-    legalComments: 'none',
+function compileTsModule(filePath) {
+  return execFileSync(process.execPath, [path.join(__dirname, 'ts_module.cjs'), filePath], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
   });
-  return result.outputFiles[0].text;
 }
 
-function readSectionSource(files) {
+function readSectionFiles(files) {
   return files
-    .map((relPath) => {
-      if (relPath.endsWith('.ts')) {
-        return compileTsModule(relPath);
+    .map((rel) => {
+      const abs = path.join(ROOT, rel);
+      if (!fs.existsSync(abs)) {
+        throw new Error(`Missing source file in source-manifest.json: ${rel}`);
       }
-      return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      if (rel.endsWith('.ts')) {
+        return compileTsModule(abs);
+      }
+      return fs.readFileSync(abs, 'utf8');
     })
     .join('');
 }
 
-function compactSection(raw, { isStyle, isFunctionIsland, isInertScript, plain }) {
-  if (plain) {
-    return raw;
+function stripDiagScriptElement(html, marker) {
+  const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`[ \\t]*<script\\b[^>]*>${escaped}<\\/script>[ \\t]*\\n?`, 'g');
+  let count = 0;
+  const next = html.replace(pattern, () => {
+    count += 1;
+    return '';
+  });
+  if (count !== 1) {
+    throw new Error(`diagnostic section must sit alone in its own <script> element: ${marker}`);
   }
-  if (isStyle) {
-    return esbuild
-      .transformSync(raw, {
-        loader: 'css',
-        charset: 'utf8',
-        minifyWhitespace: true,
-        minifySyntax: true,
-        legalComments: 'none',
-      })
-      .code.trim();
-  }
-  if (isFunctionIsland) {
-    const code = esbuild
-      .transformSync(raw, {
-        loader: 'js',
-        charset: 'utf8',
-        minifyWhitespace: true,
-        legalComments: 'none',
-      })
-      .code.trim();
-    return `(${code})`;
-  }
-  if (isInertScript) {
-    return esbuild
-      .transformSync(raw, {
-        loader: 'js',
-        charset: 'utf8',
-        minifyWhitespace: true,
-        legalComments: 'none',
-      })
-      .code.trim();
-  }
-  return esbuild
-    .transformSync(raw, {
-      loader: 'js',
-      charset: 'utf8',
-      minifyWhitespace: true,
-      minifySyntax: true,
-      legalComments: 'none',
-    })
-    .code.trim();
+  return next;
 }
 
-function stripDiagScript(html, markerIndex, markerLength) {
-  const open = html.lastIndexOf('<script', markerIndex);
-  const closeEnd = html.indexOf('</script>', markerIndex + markerLength);
-  if (open < 0 || closeEnd < 0) {
-    throw new Error('Malformed <script> tag around diagnostic section marker.');
-  }
-  const close = closeEnd + '</script>'.length;
-  let start = open;
-  while (start > 0 && (html[start - 1] === ' ' || html[start - 1] === '\t')) {
-    start--;
-  }
-  let end = close;
-  while (end < html.length && (html[end] === ' ' || html[end] === '\t')) {
-    end++;
-  }
-  if (html[end] === '\n') {
-    end++;
-  }
-  return html.slice(0, start) + html.slice(end);
+function compactHtml(html) {
+  return execFileSync(process.execPath, [path.join(__dirname, 'minify.cjs')], {
+    input: Buffer.from(html, 'utf8'),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
-function assembleHtml({ diag = false, plain = false } = {}) {
+function buildHtml(options = {}) {
+  const includeDiag = Boolean(options.diag);
+  const includeProbe = Boolean(options.probe);
+  const plain = Boolean(options.plain);
+  const check = Boolean(options.check);
+
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const templatePath = path.join(ROOT, manifest.template || 'src/index.template.html');
   let html = fs.readFileSync(templatePath, 'utf8');
 
-  for (const section of manifest.sources) {
-    const marker = `${MARKER_DELIM}XEN-SECTION:${section.id}${MARKER_DELIM}`;
-    const index = html.indexOf(marker);
-    if (index < 0) {
-      throw new Error(`Missing template marker for section "${section.id}".`);
+  const secMap = new Map(manifest.sources.map((s) => [s.id, [...s.files]]));
+  let probeCfg = null;
+  if (includeProbe) {
+    probeCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/probe/probe.json'), 'utf8'));
+    for (const [sid, extra] of Object.entries(probeCfg.append || {})) {
+      secMap.set(sid, [...(secMap.get(sid) || []), ...extra]);
     }
+  }
 
-    if (section.diag && !diag) {
-      html = stripDiagScript(html, index, marker.length);
+  for (const section of manifest.sources) {
+    const marker = `${SEP}XEN-SECTION:${section.id}${SEP}`;
+    if (!html.includes(marker)) {
+      throw new Error(`Template marker not found for section: ${section.id}`);
+    }
+    if (section.diag && !includeDiag) {
+      html = stripDiagScriptElement(html, marker);
       continue;
     }
-
-    const openTagStart = html.lastIndexOf('<', index);
-    const openTag = openTagStart >= 0 ? html.slice(openTagStart, index) : '';
-    const isStyle = openTag.startsWith('<style');
-    const isFunctionIsland = openTag.includes('application/x-xensonar-function');
-    const isInertScript = openTag.includes('application/x-xensonar-');
-
-    const raw = readSectionSource(section.files);
-    const body = compactSection(raw, {
-      isStyle,
-      isFunctionIsland,
-      isInertScript,
-      plain,
-    });
-
-    html = html.slice(0, index) + body + html.slice(index + marker.length);
+    const content = readSectionFiles(secMap.get(section.id) || section.files);
+    html = html.replace(marker, () => content);
   }
 
-  return { html, manifest };
-}
+  if (html.includes(SEP)) {
+    throw new Error('unresolved template token');
+  }
 
-function resolveOutputPath(manifest, { diag = false, plain = false } = {}) {
-  if (diag && plain) return path.join(ROOT, 'dist', 'XenSonar_DIAG_PLAIN.html');
-  if (diag) return path.join(ROOT, 'dist', 'XenSonar_DIAG.html');
-  if (plain) return path.join(ROOT, 'dist', 'XenSonar_PLAIN.html');
-  return path.join(ROOT, manifest.output || 'index.html');
-}
+  if (!plain) {
+    html = compactHtml(html);
+  }
 
-function buildHtml(options = {}) {
-  const { diag = false, plain = false, check = false } = options;
-  const { html, manifest } = assembleHtml({ diag, plain });
-  const outputPath = resolveOutputPath(manifest, { diag, plain });
+  let outRel = includeProbe
+    ? probeCfg.output
+    : includeDiag
+      ? 'dist/XenSonar_DIAG.html'
+      : (manifest.output || 'index.html');
+  if (plain) {
+    outRel = (outRel.startsWith('dist/') ? outRel : 'dist/XenSonar.html').replace('.html', '_PLAIN.html');
+  }
+
+  const outPath = path.join(ROOT, outRel);
+  const data = Buffer.from(html, 'utf8');
+  const sha = crypto.createHash('sha256').update(data).digest('hex');
 
   if (check) {
-    if (!fs.existsSync(outputPath)) {
-      throw new Error(`Build check failed: ${path.relative(ROOT, outputPath)} does not exist.`);
-    }
-    const existing = fs.readFileSync(outputPath, 'utf8');
-    if (existing !== html) {
-      throw new Error(
-        `Build check failed: ${path.relative(ROOT, outputPath)} does not match fresh build (${existing.length} vs ${html.length} chars).`
-      );
-    }
-    return { outputPath, bytes: Buffer.byteLength(html, 'utf8'), changed: false };
+    const ok = fs.existsSync(outPath) && fs.readFileSync(outPath).equals(data);
+    return { outPath, bytes: data.length, sha, ok };
   }
 
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  let changed = true;
-  if (fs.existsSync(outputPath)) {
-    const existing = fs.readFileSync(outputPath, 'utf8');
-    if (existing === html) {
-      changed = false;
-    }
+  if (includeProbe || includeDiag || plain) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
   }
-  if (changed) {
-    fs.writeFileSync(outputPath, html, 'utf8');
-  }
-  return { outputPath, bytes: Buffer.byteLength(html, 'utf8'), changed };
+  fs.writeFileSync(outPath, data);
+  return { outPath, bytes: data.length, sha, ok: true };
 }
 
 if (require.main === module) {
   const args = new Set(process.argv.slice(2));
-  const diag = args.has('--diag');
-  const plain = args.has('--plain');
-  const check = args.has('--check');
-
-  try {
-    const result = buildHtml({ diag, plain, check });
-    const rel = path.relative(ROOT, result.outputPath);
-    if (check) {
-      console.log(`OK ${rel} (${result.bytes} bytes) matches source build.`);
-    } else {
-      console.log(
-        `${result.changed ? 'Built' : 'Up-to-date'} ${rel} (${result.bytes} bytes).`
-      );
-    }
-  } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
+  const res = buildHtml({
+    diag: args.has('--diag'),
+    probe: args.has('--probe'),
+    plain: args.has('--plain'),
+    check: args.has('--check'),
+  });
+  if (args.has('--check')) {
+    console.log(`${res.ok ? 'OK' : 'MISMATCH'} ${res.bytes} bytes sha256 ${res.sha}`);
+    process.exit(res.ok ? 0 : 1);
   }
+  console.log(`${path.basename(res.outPath)} ${res.bytes} bytes sha256 ${res.sha}`);
 }
 
 module.exports = { buildHtml };

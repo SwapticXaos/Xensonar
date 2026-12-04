@@ -9,7 +9,7 @@ const file=process.argv[2];
 const name='__XenTs_'+path.basename(file,'.ts').replace(/[^A-Za-z0-9_]/g,'_');
 const src=fs.readFileSync(file,'utf8');
 let esbuild=null;
-try{esbuild=require(path.join(__dirname,'slim/node_modules/esbuild'))}catch{}
+try{esbuild=require(path.join(__dirname,'slim/node_modules/esbuild'))}catch{try{esbuild=require('esbuild')}catch{}}
 if(esbuild){
  const out=esbuild.transformSync(src,{loader:'ts',format:'iife',globalName:name,target:'es2020',sourcefile:file,legalComments:'none'});
  process.stdout.write(out.code);

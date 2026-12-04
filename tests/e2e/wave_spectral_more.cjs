@@ -50,7 +50,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const lo=await pen(7.0,3000,.3),hi=await pen(7.5,3000,1);console.log('pen pressure 0.3 / 1.0: boost',lo,'/',hi,'dB');assert.ok(hi>lo*2&&hi>10,'pressure scales the stroke');
  // --- Donor: two captures A (440 tone, 0.5–2.5 s) and B (300 tone, 3.5–4.8 s); Blend A→B along one stroke; Hits timing; Save to Library
  await tool('donor');await p.mouse.move(xAt(1.5),await yOf(500));await p.keyboard.press('r');await drag(.5,2.5,r.t+14,r.t+r.h/2-4,8);await p.waitForTimeout(300);
- await p.locator('[data-xwe-donor-capture]').click();await drag(3.5,4.8,r.t+14,r.t+r.h/2-4,8);await p.waitForTimeout(300);
+ if(await p.evaluate(()=>__E.paint.tool)!=='donorExtract')await tool('donorExtract');await drag(3.5,4.8,r.t+14,r.t+r.h/2-4,8);await p.waitForTimeout(300);await tool('donor');
  const slots=await p.evaluate(()=>[...__E.paint.donors.keys()]);assert.equal(slots.length,2,'two song donors');
  const pickDonor=async id=>{await p.locator('[data-xwe-donor-picker]').click();await p.locator(`[data-xwe-donor-row-pick="${id}"]`).click();await p.waitForTimeout(150)};
  await pickDonor(slots[0]);await p.locator('[data-xwe-donor-blend]').selectOption(slots[1]);

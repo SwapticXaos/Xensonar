@@ -25,7 +25,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  // --- the header holds all tools; the shared ones carry the Forge artwork
  const tools=await p.evaluate(()=>[...document.querySelectorAll('[data-xwe-paint-tools] [data-xwe-paint-tool]')].map(b=>({id:b.dataset.xwePaintTool,forge:b.dataset.xweForgeIcon==='true'})));
  console.log('header tools:',tools.map(t=>t.id+(t.forge?'*':'')).join(' '));
- assert.deepEqual(tools.map(t=>t.id),['select','partial','livegrid','brush','line','timbre','harmonic','noise','spray','formant','stamp','donor','clone','gradient','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
+ assert.deepEqual(tools.map(t=>t.id),['select','partial','livegrid','brush','line','timbre','harmonic','noise','spray','formant','stamp','donorExtract','donor','clone','gradient','fx','dodge','blur','smear','phase','width','freeze','threshold','eraser','morph']);
  assert.deepEqual(tools.filter(t=>t.forge).map(t=>t.id).sort(),['blur','eraser','morph','spray','stamp']);
  const tool=async id=>{await p.locator(`[data-xwe-paint-tools] [data-xwe-paint-tool="${id}"]`).click();await p.waitForTimeout(250)};
  const box=async()=>p.evaluate(()=>{const r=__C.getBoundingClientRect();return {l:r.left,t:r.top,w:r.width,h:r.height}});
@@ -74,8 +74,8 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  console.log('stamp occupies',JSON.stringify(occ),'· columns: width ½ →',s1,'· rotated 90° with height 0.4 →',s2,'· mirrored →',s3);
  assert.ok(Math.abs(s1-occ.w*.5)<=3,'width ½: '+s1+' columns ≈ '+occ.w*.5);assert.ok(Math.abs(s2-occ.h*.4)<=3,'rotated 90°: the height becomes the time extent ('+s2+' ≈ '+occ.h*.4+')');assert.equal(s3,s1,'mirroring keeps the extent');
  for(let i=0;i<3;i++)await p.evaluate(()=>__E.paint.undo());
- // Capture (R): the 1 kHz line becomes a stamp; Shift-click places it at its original pitch at 6.2 s
- await p.keyboard.press('r');assert.equal(await p.evaluate(()=>__E.paint.stampPhase),'selecting');
+ // Capture (button; R was dropped as the stamp hotkey): the 1 kHz line becomes a stamp; Shift-click places it at its original pitch at 6.2 s
+ await p.locator('[data-xwe-stamp-capture]').click();assert.equal(await p.evaluate(()=>__E.paint.stampPhase),'selecting');
  const ya=await yOf(1250),yb=await yOf(800);await p.mouse.move(xAt(3.25),ya);await p.mouse.down();await p.mouse.move(xAt(3.75),yb,{steps:6});await p.mouse.up();await p.waitForTimeout(300);
  const cap=await p.evaluate(()=>({name:__E.paint.stamp.name,kind:__E.paint.stamp.kind,phase:__E.paint.stampPhase}));console.log('captured:',cap.name);assert.equal(cap.kind,'capture');assert.equal(cap.phase,'stamping');
  await p.evaluate(()=>{Object.assign(__E.paint.stampXf,{sx:1,sy:1,rot:0,fx:1,fy:1});__E.paint.intensity=1;__E.paint.syncStamp()});
