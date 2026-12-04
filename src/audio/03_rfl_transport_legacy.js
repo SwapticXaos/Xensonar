@@ -86,7 +86,7 @@ try{const R=await t(),k=n;
 if(x.current!==pendingCapture||pendingCapture.cancelled)return;r.current=k;const I=a(R,k);if(!I)return;ive({recordedBufferRef:o,recordingChunksRef:i,recordingStartAtRef:s,recordingMarkersRef:l,setRecordingMarkers:c,setRecordingWaveform:d,setRecordingCrop:p,setRecordingCropDraft:f,setRecordingPlayheadMs:b,updateRecordingPreviewUrl:g});let F,E='audio/wav',longSink=null;
 const createDiskSink=async sampleRate=>{
   const sink=await __xenLongMasterPCM.create(sampleRate);
-  sink.metadata=()=>({markers:l.current.slice(),filenameBase:e.filenameBase||'xensonar-take',sourceMode:k,liveBpm:capturedBpm});
+  sink.metadata=()=>({markers:l.current.slice(),filenameBase:String(e.filenameBase||'').trim()||'xensonar-take',sourceMode:k,liveBpm:capturedBpm});
   return sink;
 };
 const spilloverOptions=longMode?null:{

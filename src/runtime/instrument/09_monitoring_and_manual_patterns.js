@@ -1186,7 +1186,7 @@ function Iie({
     setBatchBusy(true);
     try{
       for(const tg of targets){
-        const nameOverride=tg.label?`${n.filenameBase||"xensonar-take"}-${safeSlug(tg.label)}`:null;
+        const nameOverride=tg.label?`${String(n.filenameBase||"").trim()||"xensonar-take"}-${safeSlug(tg.label)}`:null;
         if(format.startsWith("flac")){
           await f319DownloadFlac(tg.range?"crop":"full",{
             syncTones:!n.longSessionTake&&syncTones,
@@ -1210,7 +1210,7 @@ function Iie({
       const list=dest==="editor"?targets.slice(0,1):targets;
       for(let idx=0;idx<list.length;idx++){
         const tg=list[idx];
-        const labelOverride=tg.label?`${n.filenameBase||"xensonar-take"} · ${tg.label}`:null;
+        const labelOverride=tg.label?`${String(n.filenameBase||"").trim()||"xensonar-take"} · ${tg.label}`:null;
         await f(tg.range?"crop":"full",dest,{
           rangeOverride:tg.range,
           labelOverride,
@@ -1259,7 +1259,8 @@ function Iie({
         u.jsx("div",{className:"xen-rec-card-head",children:u.jsxs("div",{className:"xen-rec-card-title",children:[u.jsx("b",{children:"Take"}),u.jsx("span",{children:"one stereo file"})]})}),
         u.jsxs("label",{className:"xen-master-take-name",children:[
           u.jsxs("span",{className:"xen-master-take-name-ink",children:[u.jsx("span",{className:"xen-master-take-name-glyph",children:"NAME"}),u.jsx("span",{className:"xen-master-take-name-colon",children:":"})]}),
-          u.jsx("input",{value:n.filenameBase,onChange:B=>s(O=>({...O,filenameBase:B.target.value||"xensonar-take"})),className:"xen-master-take-input",placeholder:"File name","aria-label":"Take name"})
+          /* NAME-CLEAR-01: the field holds exactly what was typed (it may be empty); only the file name falls back to "xensonar-take" (shown as the placeholder). */
+          u.jsx("input",{value:n.filenameBase??"",onChange:B=>s(O=>({...O,filenameBase:B.target.value})),className:"xen-master-take-input",placeholder:"xensonar-take","aria-label":"Take name"})
         ]}),
         u.jsxs("div",{className:"xen-rec-field xen-master-take-drums",role:"group","aria-label":"Drums in Take",children:[
           u.jsx("span",{className:"xen-rec-field-label xen-master-take-drums-label",children:"Drums in Take"}),

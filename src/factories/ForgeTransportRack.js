@@ -138,7 +138,7 @@ function __ForgeTransportRack(e){
        className:'w-full text-left rounded border border-pink-900/80 bg-pink-950/25 px-3 py-2 text-xs mb-1 hover:bg-pink-900/50 disabled:opacity-35 disabled:cursor-not-allowed',
        onClick:()=>void quickSend('pink',item.id)},item.label,
        !availability?.ready&&h('span',{className:'block text-[10px] text-amber-300/90 mt-1'},'Unavailable · '+(availability?.reason||'No compatible figure')))}),
-    h('p',{className:'text-[10px] mt-1 text-neutral-400'},'Available modes import immediately. Melodic Loop verifies the inserted track; no second confirmation.')),
+    h('p',{className:'text-[10px] mt-1 text-neutral-400'},'Available modes import immediately. If a pink track already exists, Melodic Loop asks for the colour of the additional track (PINK-COLOR-01).')),
    quickSendFeedback&&h('div',{'data-forge-send-feedback':quickSendFeedback.phase,
      role:quickSendFeedback.phase==='failed'?'alert':'status','aria-live':quickSendFeedback.phase==='failed'?'assertive':'polite',
      className:'rounded border px-2.5 py-2 text-xs mt-2 '+(quickSendFeedback.phase==='failed'?'border-rose-500 bg-rose-950/65 text-rose-100':quickSendFeedback.phase==='sent'?'border-emerald-500/80 bg-emerald-950/60 text-emerald-100':'border-cyan-500/70 bg-cyan-950/60 text-cyan-100')},

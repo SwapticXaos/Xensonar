@@ -1193,11 +1193,13 @@ function K7e(e){const t=P.useRef(null),[n,r]=P.useState(!1),[a,o]=P.useState("")
  {pendingColoredImport:k,importLaneColorDraft:I,setImportLaneColorDraft:E,requestImportLane:F,confirmColoredImport:L,cancelColoredImport:B}=U7e({loopComposer:e.loopComposer,setActionMessage:p,setBusy:c}),O=P.useMemo(()=>N7e(e.materialEntries,a),[e.materialEntries,a]);Q7e({materialEntries:e.materialEntries,onReadyToImport:async(H,q,source)=>{
   /* PINK-STACK-01: the raw send has no pitch of its own (fixed 55 Hz): middle line, then one step lower per further pink track */
   if((source?.source??'spectral-forge-raw-audio')==='spectral-forge-raw-audio'){const hz=__mlDefaultPinkAnchorHz(e.loopComposer);if(hz)q=hz}
+  /* PINK-COLOR-01: the direct send from the SpectralForge also asks for the colour once a pink track exists (the same chooser as
+     every other import; the first pink track stays pink). SFML-003 had placed it with an automatic colour, without asking. */
   if(source?.source==='spectral-forge-direct'){
-   const placement=Az('material',Vqe(e.loopComposer)?qqe(e.loopComposer):oD);
-   await e.onImportMaterialToMelodicLoop(H.id,q,placement);
-   e.onMutateLoopComposer(c=>{__mlRevealTrack(c,placement.trackId)},void 0,{history:!1});
-   setDirectVerify({ticket:{transferId:source.transferId,entryId:H.id},trackId:placement.trackId,label:H.name});
+   await F({family:"material",importLabel:H.name,run:async placement=>{
+    await e.onImportMaterialToMelodicLoop(H.id,q,placement);
+    e.onMutateLoopComposer(c=>{__mlRevealTrack(c,placement.trackId)},void 0,{history:!1});
+    setDirectVerify({ticket:{transferId:source.transferId,entryId:H.id},trackId:placement.trackId,label:H.name})}});
   }else await F({family:"material",importLabel:H.name,run:async K=>{
    await e.onImportMaterialToMelodicLoop(H.id,q,K);e.onMutateLoopComposer(c=>{__mlRevealTrack(c,K?.trackId)},void 0,{history:!1});R(`Raw Audio inserted as its own import track · ${H.name}`)}});
  },emitStatus:R}),void 0;const T=P.useMemo(()=>{const H=Number(i.trim().replace(",","."));return Number.isFinite(H)&&H>0?H:null},[i]),_=P.useMemo(()=>{if(!e.loopComposer.pitchLines.length)return null;const H=T??55;let q=e.loopComposer.pitchLines[0],K=Number.POSITIVE_INFINITY;for(const Y of e.loopComposer.pitchLines){const J=Y.hz*Math.pow(2,(Y.offsetCents??0)/1200),Z=Math.abs(J-H);Z<K&&(K=Z,q=Y)}return{lineId:q.id,label:q.label,hz:q.hz*Math.pow(2,(q.offsetCents??0)/1200)}},[e.loopComposer.pitchLines,T]),G=P.useCallback(()=>{try{window.sessionStorage.removeItem(OR),window.sessionStorage.removeItem(KB)}catch{}x(null)},[]),j=P.useCallback(()=>G7e({entry:O,variant:A,anchorHz:T??55,loopComposer:e.loopComposer,mutate:e.onMutateLoopComposer,importMaterial:e.onImportMaterialToMelodicLoop,requestImportLane:F,setBusy:c,emitStatus:R,clearPendingHandoff:G,closeDialog:()=>r(!1)}),[e.loopComposer,e.onImportMaterialToMelodicLoop,e.onMutateLoopComposer,A,G,R,T,F,O]),N=P.useCallback(H=>H7e({entryId:H,materialEntries:e.materialEntries,projects:v,variant:A,anchorHz:T??55,loopComposer:e.loopComposer,mutate:e.onMutateLoopComposer,requestImportLane:F,setBusy:c,setActionMessage:p,closeDialog:()=>r(!1)}),[e.loopComposer,e.materialEntries,e.onMutateLoopComposer,A,v,T,F]),W=P.useCallback(H=>{const q=e.materialEntries.find(Y=>Y.id===H)??null;if(!q||q.lane!=="audio-paint")return;const K=z7e(q,v);r(!1),p(null),zHe(K)},[e.materialEntries,v]);P.useEffect(()=>{const H=()=>{p(null),r(!0)};return window.addEventListener(L_,H),()=>window.removeEventListener(L_,H)},[]),P.useEffect(()=>{e.materialImportRequestNonce<=0||(p(null),r(!0))},[e.materialImportRequestNonce]);const V=P.useCallback((H,q)=>{if(!H.entryId)return;const K=Number.isFinite(H.rootHz??NaN)?Number(H.rootHz):55,Y=gje.includes(H.projectionMode)?H.projectionMode:"scattered";s(K.toFixed(2)),o(H.entryId),M(Y),r(!0),p(H.renderFallback?"Basic Synth fallback · original machine audio unavailable. Raw Audio uses the Basic render; structured modes retain the painted voices.":H.fallback?.kind==="basic-synth"?"Basic Synth fallback · painted voices preserved. Raw Audio retains the original rendered listening mode.":q==="session"?"Carrier interpretation selected from buffer · choose Fretless Field, scattered, Raw Audio, or monotone.":"Carrier interpretation selected · choose Fretless Field, scattered, Raw Audio, or monotone."),b(J=>J+1)},[]),U=P.useCallback((H,q="event")=>{const K=H?.entryId;if(!K)return;const Y=Number.isFinite(H?.rootHz??NaN)?Number(H?.rootHz):T??55,J={...H,entryId:K,rootHz:Y};s(Y.toFixed(2)),o(K),M("grained"),r(!0),x({detail:J,source:q}),p(H.reason??(q==="session"?"Raw Audio carrier selected from buffer · confirm Raw Audio or choose another pink-track mode.":"Raw Audio carrier selected · confirm Raw Audio or choose another pink-track mode.")),b(Z=>Z+1)},[T]);/* SFML-003: Direct source-scoped import. Manual import-browser flows still use
@@ -1218,16 +1220,18 @@ function K7e(e){const t=P.useRef(null),[n,r]=P.useState(!1),[a,o]=P.useState("")
    directVerified.current.add(ticket.transferId);setDirectTicket(null);return;
   }
   directInFlight.current=ticket.transferId;
-  const family=mode.kind==='structured-carrier'?'carrier-field':'material',
-   placement=Az(family,Vqe(e.loopComposer)?qqe(e.loopComposer):oD);
+  const family=mode.kind==='structured-carrier'?'carrier-field':'material';
   (async()=>{
    try{
-    const result=await j7e({entry:body,mode:ticket.directMode,anchorHz:ticket.rootHz??55,
-     loopComposer:e.loopComposer,onMutateLoopComposer:e.onMutateLoopComposer,
-     onImportMaterialToMelodicLoop:e.onImportMaterialToMelodicLoop,lanePlacement:placement});
-    if(!result.ok)throw Error(result.message);
-    __xenSfmlAckP8(ticket,'composer-mutation-submitted');
-    setDirectVerify({ticket,trackId:placement.trackId,label:body.name});
+    // PINK-COLOR-01: colour chooser as for every import (asks only when a pink track exists); the import runs on confirm.
+    const now=await F({family,importLabel:body.name,run:async placement=>{
+     const result=await j7e({entry:body,mode:ticket.directMode,anchorHz:ticket.rootHz??55,
+      loopComposer:e.loopComposer,onMutateLoopComposer:e.onMutateLoopComposer,
+      onImportMaterialToMelodicLoop:e.onImportMaterialToMelodicLoop,lanePlacement:placement});
+     if(!result.ok)throw Error(result.message);
+     __xenSfmlAckP8(ticket,'composer-mutation-submitted');
+     setDirectVerify({ticket,trackId:placement.trackId,label:body.name});}});
+    if(!now)__xenSfmlAckP8(ticket,'awaiting-color');
     setDirectTicket(null);
    }catch(error){
     const reason=error instanceof Error?error.message:String(error);
@@ -1235,7 +1239,7 @@ function K7e(e){const t=P.useRef(null),[n,r]=P.useState(!1),[a,o]=P.useState("")
     directVerified.current.add(ticket.transferId);setDirectTicket(null);
    }finally{directInFlight.current=null}
   })();
- },[directTicket,e.materialEntries,e.loopComposer,e.onMutateLoopComposer,e.onImportMaterialToMelodicLoop]);
+ },[directTicket,e.materialEntries,e.loopComposer,e.onMutateLoopComposer,e.onImportMaterialToMelodicLoop,F]);
  P.useEffect(()=>{
   if(!directTicket?.transferId)return;
   const timer=setTimeout(()=>{const reason='Direct Carrier import timed out waiting for the verified Material entry.';

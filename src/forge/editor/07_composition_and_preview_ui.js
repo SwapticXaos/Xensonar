@@ -248,6 +248,7 @@ function x6e(e){const __f345BusyRef=P.useRef(false),__f345Transfer=P.useRef(null
   if(ack.stage==='receiver-queued')__f345Status(`Carrier received · automatic import pending · ${ack.entryId}`);
   if(ack.stage==='import-verified')__f345Status(`Melodic Loop confirmed import · ${ack.entryId}`);
   if(ack.stage==='chooser-queued')__f345Status(`Carrier received · verifying Material library · ${ack.entryId}`);
+  if(ack.stage==='awaiting-color')__f345Status(`Carrier received · choose the colour of the additional pink track in the Melodic Loop · ${ack.entryId}`);
   if(ack.stage==='chooser-ready')__f345Status(`Carrier ready in Melodic Loop · Choose interpretation (not imported) · ${ack.entryId}`);
   if(ack.stage==='composer-mutation-submitted')__f345Status(`Pink Track composer mutation submitted · verify playback · ${ack.entryId}`);
   if(ack.stage==='raw-material-import-submitted')__f345Status(`Raw Audio import submitted · verify playback · ${ack.entryId}`);
