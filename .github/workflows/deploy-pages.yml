@@ -1,0 +1,57 @@
+# Puts the app online on GitHub Pages, built FRESH from src/ and styles/ (tools/build.py) on every push to main.
+# The checked-in index.html is not used: whatever an editor (AI Studio, Claude, …) commits as index.html, the live site
+# always matches the sources.
+#
+# Another branch online (to test it before it is merged): Actions → deploy-pages → "Run workflow" → enter the branch name.
+# The next push to main puts main back online.
+#
+# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+name: deploy-pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch (or tag / commit) to put online
+        required: true
+        default: main
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build tools (esbuild for compaction)
+        run: npm ci --prefix tools/slim
+      - name: build index.html from the sources
+        run: python3 tools/build.py
+      - name: assemble the site
+        run: |
+          mkdir -p _site
+          cp index.html favicon.ico _site/
+          touch _site/.nojekyll
+          echo "$(git rev-parse --short HEAD) $(git log -1 --format=%cI)" > _site/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
