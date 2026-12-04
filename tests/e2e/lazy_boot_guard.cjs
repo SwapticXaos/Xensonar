@@ -51,17 +51,14 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  // EmiliaForgeLab mounts with the Forge and is therefore a legitimate trigger
  // for forge-emilia - not a boot leak. It is still asserted cold *before* Forge.
  assert.equal(afterForge.chunks['forge-emilia'].loaded,true,'forge-emilia loaded because Emilia is the default Forge carrier');
- // The Forge workshop captures the full project snapshot on mount (oz() in src/rooms/lab.js)
- // so it can restore it on exit; that snapshot carries the persisted Fractalia recipe
- // (fractaliaInstrument). A cold null would change saved-project/restore semantics, so
- // forge-fractalia legitimately compiles on Forge entry. Both stay cold at boot (above).
- assert.equal(afterForge.chunks['forge-fractalia'].loaded,true,'forge-fractalia loaded for the Forge project snapshot');
+ // forge-fractalia now stays cold on Forge entry until Fractalia is actually enabled
+ // (cold project snapshots read persisted localStorage without compiling the 117 KB chunk).
  // Chunks that were NOT triggered must still stay cold
- for(const stillCold of ['wave-spaint','wave-analysis','package-station','forge-workflow','sound-recipe-export']){
+ for(const stillCold of ['forge-fractalia','wave-spaint','wave-analysis','package-station','forge-workflow','sound-recipe-export']){
   assert.equal(afterForge.chunks[stillCold]?.loaded,false,'chunk '+stillCold+' must still stay cold until triggered');
  }
 
  assert.deepEqual(errs,[],'no page errors');
- console.log(`PASS LAZY-BOOT-GUARD-01: ${cold.totals.coldCount}/${cold.totals.count} lazy blocks cold at boot (${Math.round(cold.totals.deferredBytes/1024)} KB deferred); Forge loads lab+wave-editor+Emilia/Fractalia (default carrier, project snapshot) while keeping analysis/package/workflow/recipe-export cold`);
+ console.log(`PASS LAZY-BOOT-GUARD-01: ${cold.totals.coldCount}/${cold.totals.count} lazy blocks cold at boot (${Math.round(cold.totals.deferredBytes/1024)} KB deferred); Forge loads lab+wave-editor+Emilia while keeping forge-fractalia/wave-spaint/analysis/package/workflow/recipe-export cold`);
  await b.close();
 })().catch(e=>{console.error(String(e?.message||e));process.exit(1)});
