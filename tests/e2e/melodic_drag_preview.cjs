@@ -13,7 +13,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await p.goto('file://'+html);await p.waitForTimeout(3500);
  await p.locator('button',{hasText:'MATERIAL FORGE'}).first().click();await p.waitForTimeout(2500);
  await p.locator('button',{hasText:'MELODIC LOOP'}).first().click();await p.waitForTimeout(4000);
- const cv=p.locator('canvas').last();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
+ const cv=p.locator('canvas[class*="h-\[700px\]"]').first();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
  const E=c=>p.evaluate(x=>window.__xenProbe.draw.evalInBundle(x),c);
  await E(`globalThis.__ev=[];const __oh=hh;hh=function(e){__ev.push(['hh',Math.round(performance.now()),e.noteId||null]);return __oh.apply(this,arguments)};
   const __of=__f49FadeAndRelease;__f49FadeAndRelease=function(b,s,rel,lead){__ev.push(['fade',Math.round(performance.now()),lead||0]);return __of.apply(this,arguments)};1`);

@@ -65,7 +65,7 @@ const __XenMainRoomSessionBridge=(()=>{
    if(__xenRestoredWorkspace4?.main){bootRestored=true;const value=__xenRestoredWorkspace4.main;delete __xenRestoredWorkspace4.main;requestAnimationFrame(()=>{try{__XenMainRoomSessionBridge.apply(value);__XenMetaSessions.startWorkingCopy?.();void __xenPackageStation4().consumeRuntime('main').catch(console.error)}catch(error){console.error('[package-station][restore-main]',error)}})}
    if(pendingSongSources){const pending=pendingSongSources;pendingSongSources=null;try{__XenMainRoomSessionBridge.applySongSources(pending)}catch(error){console.warn('[xensonar][song] Pending sources could not be applied:',error);pendingSongSources=pending;}}
    restoreBoot();if(typeof __XenMetaSessions!=='undefined')__XenMetaSessions.scheduleWorkingCopy?.();
-   return()=>{if(owner===props)owner=null}},available:()=>!!owner,clearPendingSongSources:()=>{pendingSongSources=null},
+   return()=>{if(owner===props)owner=null}},available:()=>!!owner,bootDone:()=>bootRestored&&!!owner,clearPendingSongSources:()=>{pendingSongSources=null},
   startMuted(){if(!owner||typeof owner.updateNParams!=='function')return false;owner.updateNParams({materialLoopActive:false,rootFollowLoopActive:false});return true},
   enableMaterialTrack(){if(!owner||typeof owner.updateNParams!=='function')return false;owner.updateNParams({materialLoopActive:true});return true},
   capture(){if(!owner)throw Error('Main Room controls are not currently available.');

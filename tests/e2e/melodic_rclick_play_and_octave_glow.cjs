@@ -24,7 +24,7 @@ const shotPath = process.env.ML_SHOT_PATH || '';
  await page.locator('button', { hasText: 'MELODIC LOOP' }).first().click();
  await page.waitForTimeout(3500);
 
- const cv = page.locator('canvas').last();
+ const cv = page.locator('canvas[class*="h-\[700px\]"]').first();
  await cv.scrollIntoViewIfNeeded();
  await page.waitForTimeout(300);
  const rect = await cv.boundingBox();
@@ -37,7 +37,7 @@ const shotPath = process.env.ML_SHOT_PATH || '';
  async function getComposerLayout() {
   return page.evaluate(() => {
    const canvases = Array.from(document.querySelectorAll('canvas'));
-   const canvas = canvases[canvases.length - 1];
+   const canvas = canvases.find(c=>c.className.includes('h-[700px]'))||canvases[canvases.length - 1];
    const r = canvas.getBoundingClientRect();
    const st = window.__xenProbe.draw.evalInBundle('EQ()?.loopComposer');
    if (!st) return null;

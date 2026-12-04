@@ -14,7 +14,7 @@ await p.locator('button',{hasText:'MELODIC LOOP'}).first().click();await p.waitF
 const play=p.locator('.melodic-transport-dock button').first(),playing=async()=>(await play.getAttribute('aria-label'))==='Stop loop';
 await play.click();await p.waitForTimeout(1200);assert.ok(await playing(),'the Melodic Loop plays');
 const undo=p.getByRole('button',{name:'Undo',exact:true}).first();
-const cv=p.locator('canvas').last();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
+const cv=p.locator('canvas[class*="h-\[700px\]"]').first();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
 // Copy/Paste off: an empty-grid click during playback moves the playhead and places no note (unchanged behaviour)
 assert.equal(await undo.isDisabled(),true,'nothing to undo yet');await p.mouse.click(r.x+545,r.y+672);await p.waitForTimeout(250);
 assert.equal(await undo.isDisabled(),true,'with Copy/Paste off the playback click places no note (playhead click)');

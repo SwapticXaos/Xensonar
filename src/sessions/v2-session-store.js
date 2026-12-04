@@ -856,9 +856,13 @@ function __createXenMetaSessionStore(storage,quick){
  function liveItems(){return __xenMetaValidateItems(loopRecPublicationPending?(workingRow?.id===(state.activePalette?.id??null)?workingRow.items:state.activePalette?.items??quick.getItems()):quick.getItems())}
  function captureWorking(identity=state.activePalette){
   const items=identity===state.activePalette?liveItems():__xenMetaValidateItems(quick.getItems());
+  /* ROOM-AWAY-01: while the Live Room is closed its controls cannot change; keep its part of the
+     last Working Session so drum edits in the Melodic Loop, takes etc. still save instead of every
+     write failing ("Song mixer is not ready") until the Live Room is opened again. */
+  const away=identity===state.activePalette&&!__XenMainRoomSessionBridge.available()&&workingRow&&(workingRow.id??null)===(identity?.id??null)&&workingRow.roomSettings&&workingRow.songPerformance?workingRow:null;
   return {id:identity?.id??null,loopRecOwnerKey:identity===state.activePalette?loopRecOwnerKey():(identity?.loopRecOwnerKey||identity?.id||uid()),name:identity?.name||'Untitled Session',items,colors:__xenMetaValidateColors(items,identity?.colors),
-   roomSettings:__XenMainRoomSessionBridge.capture(),
-   songPerformance:__xenSongPerformanceCapture(items,false,
+   roomSettings:away?away.roomSettings:__XenMainRoomSessionBridge.capture(),
+   songPerformance:away?away.songPerformance:__xenSongPerformanceCapture(items,false,
     (identity?.id?state.saved.find(row=>row.id===identity.id)?.songPerformance:null)??
     (workingRow?.id===identity?.id?workingRow?.songPerformance:null)??state.songPerformance),
    oneShotFills:__xenOneShotSafe(identity?.id?__XenOneShotAssignments.read(identity.id):workingOneShots??__XenOneShotAssignments.read(null)),

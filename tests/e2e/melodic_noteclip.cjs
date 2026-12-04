@@ -8,7 +8,7 @@ const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto('file://'+html);await p.waitForTimeout(3500);
 await p.locator('button',{hasText:'MATERIAL FORGE'}).first().click();await p.waitForTimeout(2500);
 await p.locator('button',{hasText:'MELODIC LOOP'}).first().click();await p.waitForTimeout(4000);
-const cv=p.locator('canvas').last();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
+const cv=p.locator('canvas[class*="h-\[700px\]"]').first();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
 const paste=p.locator('[data-ml-noteclip=paste]').first();
 assert.equal(await paste.isDisabled(),true,'paste disabled while nothing is loaded');for(const k of ['flip-h','flip-v'])assert.equal(await p.locator('[data-ml-noteclip='+k+']').first().isDisabled(),true,k+' greyed out while empty');
 await p.locator('[data-ml-noteclip=copy]').first().click();

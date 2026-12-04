@@ -8,7 +8,7 @@ const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto('file://'+html);await p.waitForTimeout(3500);
 await p.locator('button',{hasText:'MATERIAL FORGE'}).first().click();await p.waitForTimeout(2500);
 await p.locator('button',{hasText:'MELODIC LOOP'}).first().click();await p.waitForTimeout(4000);
-const cv=p.locator('canvas').last();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
+const cv=p.locator('canvas[class*="h-\[700px\]"]').first();await cv.scrollIntoViewIfNeeded();await p.waitForTimeout(300);const r=await cv.boundingBox();
 const copy=p.locator('[data-ml-noteclip=copy]').first(),erase=p.locator('[data-ml-noteclip=erase]').first(),paste=p.locator('[data-ml-noteclip=paste]').first();
 const undo=p.getByRole('button',{name:'Undo',exact:true}).first();
 assert.match(await copy.getAttribute('title'),/right-click/i,'the Copy hint names the right-click, not Esc');assert.doesNotMatch(await copy.getAttribute('title'),/Esc/);
