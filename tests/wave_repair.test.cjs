@@ -49,6 +49,7 @@ test('De-Click: injected clicks are found and removed; clean audio stays (nearly
  assert.ok(after<before*0.15,'error to clean audio '+before.toFixed(5)+' → '+after.toFixed(5));
  const untouched=run('declick',{sensitivity:.5},[clean]);assert.ok(errRms(untouched.channels[0],clean)<1e-3,'clean music is not damaged: '+errRms(untouched.channels[0],clean));
  const listen=run('declick',{sensitivity:.5,output:1},[dirty]);assert.ok(rms(listen.channels[0])>0&&rms(listen.channels[0])<rms(dirty)*.5,'listen mode = only the removed clicks');
+ const listenClean=run('declick',{sensitivity:.5,output:1},[sine(.5,440,.4)]);assert.ok(rms(listenClean.channels[0])<1e-6,'listen mode on click-free audio must output silence, not dry signal');
 });
 test('De-Clip: clipped peaks are rebuilt closer to the original waveform',()=>{
  const orig=sine(.5,220,.9),clipped=orig.map(v=>Math.max(-.6,Math.min(.6,v)));

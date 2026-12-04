@@ -69,7 +69,7 @@ function createWaveRepair(){
   }
   function declick(data,node,ev,start,ctx){
     const sr=ctx.sampleRate,sens=node.params.sensitivity,maxLen=Math.max(2,Math.round(node.params.maxClickMs*sr/1000)),listen=Math.round(node.params.output)===1;let total=0;
-    for(const ch of data){const L=ch.length,src=Float64Array.from(ch),{regions,order}=detectClicks(src,L,sr,sens,maxLen);if(!regions.length)continue;
+    for(const ch of data){const L=ch.length,src=Float64Array.from(ch),{regions,order}=detectClicks(src,L,sr,sens,maxLen);if(!regions.length){if(listen)ch.fill(0);continue}
       const y=Float64Array.from(src);
       for(const [a,b] of regions){const ctxLen=Math.max(256,order*8),segs=[[Math.max(0,a-ctxLen),a],[b,Math.min(L,b+ctxLen)]],coef=lpc(y,segs,order);
         const lim=Math.max(1e-6,localPeak(y,a,b,order*2)*1.25);
@@ -271,7 +271,7 @@ function createWaveRepair(){
   }
   function vibrato(data,node,ev,start,ctx){
     const sr=ctx.sampleRate;data.forEach(ch=>{const src=Float64Array.from(ch),L=src.length,at=k=>src[k<0?0:k>=L?L-1:k];let ph=0;
-      for(let i=0;i<L;i++){const frame=start+i,rate=ev.rateHz(frame),r=Math.pow(2,ev.depthCents(frame)/1200),D=(r-1)/(TAU*rate)*sr,pos=i+D*Math.sin(ph),k=Math.floor(pos),t=pos-k;
+      for(let i=0;i<L;i++){const frame=start+i,rate=Math.max(0.05,ev.rateHz(frame)),r=Math.pow(2,ev.depthCents(frame)/1200),D=(r-1)/(TAU*rate)*sr,pos=i+D*Math.sin(ph),k=Math.floor(pos),t=pos-k;
         const p0=at(k-1),p1=at(k),p2=at(k+1),p3=at(k+2);ch[i]=p1+0.5*t*(p2-p0+t*(2*p0-5*p1+4*p2-p3+t*(3*(p1-p2)+p3-p0)));ph=(ph+TAU*rate/sr)%TAU}})
   }
   function autoPan(data,node,ev,start,ctx){

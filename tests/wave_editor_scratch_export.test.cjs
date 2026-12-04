@@ -553,3 +553,67 @@ test('Collapsed Wave Editor launch button has violet spectral sheen and preserve
   assert.match(w01Css, /prefers-reduced-motion:reduce/);
   assert.match(w01Css, /\.xwe-launch\[aria-pressed="true"\]::after\s*\{\s*content:none/);
 });
+
+test('Export download button is icon-only when idle, keeps WAV/FLAC color state, and shows % only during encoding', () => {
+  const { editor } = loadFullWaveHarness();
+  editor.formatSelect.value = 'float32';
+  editor.formatSelect.dispatch('change');
+  assert.equal(editor.exportButton.dataset.format, 'wav');
+  assert.equal(editor.exportButton.textContent.trim(), '', 'Idle WAV export button must be icon-only (no duplicate WAV text)');
+  assert.equal(editor.exportButton.children.length, 1, 'Idle icon-only export button must render only the icon wrapper');
+  assert.match(editor.exportButton.getAttribute('aria-label') || '', /Download Full as WAV/);
+
+  editor.formatSelect.value = 'flac24';
+  editor.formatSelect.dispatch('change');
+  assert.equal(editor.exportButton.dataset.format, 'flac');
+  assert.equal(editor.exportButton.textContent.trim(), '', 'Idle FLAC export button must be icon-only (no duplicate FLAC text)');
+  assert.match(editor.exportButton.getAttribute('aria-label') || '', /Download Full as FLAC/);
+
+  editor.syncExportUI(42);
+  assert.equal(editor.exportButton.textContent.trim(), '42%', 'Progress state shows compact percentage without repeating FLAC');
+});
+
+test('Scratchpad canvas dynamically matches its CSS layout box to prevent stretched/squashed typography', () => {
+  const { editor } = loadFullWaveHarness();
+  editor.scratchCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 340, bottom: 260, width: 340, height: 260 });
+  editor.drawScratchpad();
+  assert.equal(editor.scratchCanvas.width, 340, 'Scratchpad backing width must match CSS layout width');
+  assert.equal(editor.scratchCanvas.height, 260, 'Scratchpad backing height must match CSS layout height');
+
+  editor.scratchCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 480, bottom: 420, width: 480, height: 420 });
+  editor.drawScratchpad();
+  assert.equal(editor.scratchCanvas.width, 480);
+  assert.equal(editor.scratchCanvas.height, 420);
+});
+
+test('Spectral Paint ensureSession auto-applies instead of clipping a brush into a semicircle at internal 20 s window edges', () => {
+  const { editor, sr } = loadFullWaveHarness({ totalSec: 32.0, maskStartSec: 1.0, maskDurSec: 2.0 });
+  const sp = editor.paint;
+  /* Open a 20 s session centered near t=5s => [0, 20s] with internal right boundary at 20s < 32s */
+  const s = sp.ensureSession(Math.round(5 * sr), Math.round(sr), Math.round(0.3 * sr));
+  assert.ok(s);
+  assert.equal(s.a, 0);
+  assert.equal(s.b, Math.round(20 * sr));
+  /* Mark session dirty (1 open stroke) */
+  sp.undoStack.push({ id: 1, cols: [10], before: new Map(), after: new Map(), c0: 10, c1: 10, bytes: 1024 });
+  assert.equal(sp.dirty, true);
+
+  let applyCalls = 0;
+  sp.apply = async () => { applyCalls++; return true; };
+
+  /* Clicking well inside [0, 20s] keeps the open session */
+  const sInside = sp.ensureSession(Math.round(10 * sr), Math.round(sr), Math.round(0.3 * sr));
+  assert.equal(sInside, s);
+  assert.equal(applyCalls, 0);
+
+  /* Clicking near t=19.7s with a 0.5s brush radius overhangs s.b (20s < 32s): MUST trigger auto-apply instead of slicing into a semicircle */
+  const sNearEdge = sp.ensureSession(Math.round(19.7 * sr), Math.round(sr), Math.round(0.5 * sr));
+  assert.equal(sNearEdge, null, 'Overhanging an internal 20 s boundary must trigger auto-apply & re-center');
+  assert.equal(applyCalls, 1, 'autoApply must be invoked exactly once');
+
+  /* A second rapid click while autoApply is still in flight must NOT overwrite or double-invoke apply() */
+  const sSecond = sp.ensureSession(Math.round(19.8 * sr), Math.round(sr), Math.round(0.5 * sr));
+  assert.equal(sSecond, null);
+  assert.equal(applyCalls, 1, 'In-flight autoApply must not be double-invoked');
+});
+

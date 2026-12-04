@@ -606,3 +606,78 @@ test('Morph tool restores vertical ns-resize cursor on bottom edge and advertise
   assert.match(spaintCode, /if\(this\.hover&&this\.painting\(\)&&!onResizeEdge\)this\.drawCursor/, 'overlay draw hides star reticle on bottom resize edge');
 });
 
+test('seekToSec stays strictly bounded inside purple mask, plays to file end outside mask, and Space toggles Play/Stop', async () => {
+  /* Mask is 1.0s..3.0s (frames 1000..3000) inside a 12.0s (12000 frames) document */
+  const h = loadWaveUiHarness({ maskStartSec: 1, maskDurSec: 2, totalSec: 12 });
+  const ed = h.editor;
+
+  /* 1) Start playback OUTSIDE the purple mask (at 5.0s) -> plays to end of file (12000) */
+  await ed.playFromSec(5.0);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.ok(ed.transport, 'transport active after playFromSec');
+  assert.equal(ed.transport.startFrame, 5000);
+  assert.equal(ed.transport.endFrame, 12000, 'Playback started outside purple mask plays to end of file');
+
+  /* 2) Click/seek INSIDE the purple mask (at 1.5s) while playing -> MUST tighten endFrame to mask end (3000)! */
+  await ed.seekToSec(1.5);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(ed.transport.startFrame, 1500);
+  assert.equal(ed.transport.endFrame, 3000, 'Seeking inside purple mask must bound playback strictly to mask end');
+
+  /* 3) Click/seek OUTSIDE the purple mask (at 6.0s) while playing -> expands endFrame back to file end (12000) */
+  await ed.seekToSec(6.0);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(ed.transport.startFrame, 6000);
+  assert.equal(ed.transport.endFrame, 12000, 'Seeking outside purple mask plays to end of file');
+
+  /* 4) Space key while playing MUST stop playback instead of restarting it */
+  assert.ok(ed.audioNode, 'audioNode active before Space stop');
+  const startsBefore = h.getAudioStarts();
+  h.documentMock.dispatchDoc('keydown', { key: ' ', code: 'Space', target: ed.dialog });
+  assert.equal(ed.audioNode, null, 'Space stops active playback');
+  assert.equal(h.getAudioStarts(), startsBefore, 'Space does not restart audio when stopping');
+
+  /* 5) Clear purple mask (caret only) and playFromSec(2.0) (as Taktometer click-to-play does) -> plays freely to file end */
+  ed.doc = { ...ed.doc, selection: { start: 2000, end: 2000 } };
+  await ed.playFromSec(2.0);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(ed.transport.startFrame, 2000);
+  assert.equal(ed.transport.endFrame, 12000, 'Playing from clicked position with no purple mask plays to end of file');
+
+  /* 6) Verify Taktometer strip in lab.js stays clickable even when !visible (no purple mask) */
+  const labSrc = fs.readFileSync(path.join(process.cwd(), 'src/rooms/lab.js'), 'utf8');
+  assert.match(labSrc, /'data-xwe-meter-visible':String\(!!visible\)/, 'Taktometer exposes visibility data attribute');
+  assert.doesNotMatch(labSrc, /visibility:'hidden',pointerEvents:'none'/, 'Taktometer must NOT disable pointer-events when hidden');
+  assert.match(labSrc, /if\(disabled\|\|!onSeek\)return;const rect=el\.getBoundingClientRect\(\)/, 'Taktometer click-to-play fires even when bar meter is hidden');
+  assert.match(labSrc, /onContextMenu:event=>\{if\(!visible\)return;/, 'Taktometer right-click menu stays gated on visible mask');
+});
+
+test('Wave Editor routes Spectral Paint hotkeys even when focus is on Spectral tool icons or spectrum canvas zone', () => {
+  const h = loadWaveUiHarness();
+  const ed = h.editor;
+  const received = [];
+  const fakeToolBtn = h.documentMock.createElement('button');
+  const fakeToolsEl = h.documentMock.createElement('div');
+  fakeToolsEl.append(fakeToolBtn);
+  ed.paint = {
+    toolsEl: fakeToolsEl,
+    bar: null,
+    handleKey(e) { received.push(e.key); return true; },
+    hasPreview: () => false,
+    loupeStop() {},
+    stopGridPreview() {},
+    stopDonorPreview() {},
+  };
+
+  /* Focus on a Spectral Tool button (mounted OUTSIDE ed.dialog) -> hotkeys MUST reach ed.paint.handleKey */
+  h.documentMock.dispatchDoc('keydown', { key: 'b', target: fakeToolBtn });
+  assert.deepEqual(received, ['b'], 'Letter hotkey reaches SpectralPaint when focus is on a Spectral tool icon');
+
+  /* Clicking on the waveform canvas sets pointerOwnsKeys=true; subsequent keydown on BODY/host MUST also route */
+  h.documentMock.dispatchDoc('pointerdown', { target: ed.options.detailCanvas });
+  h.documentMock.dispatchDoc('keydown', { key: 'm', target: h.documentMock.body });
+  assert.deepEqual(received, ['b', 'm'], 'Letter hotkey reaches SpectralPaint after clicking waveform/gateway');
+});
+
+
+

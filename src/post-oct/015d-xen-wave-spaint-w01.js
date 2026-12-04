@@ -67,7 +67,7 @@ const TOOLS=[
  ['noise','n','Noise · N — paints noise without a pitch · Alt attenuates'],
  ['spray','s','Spray · S — sprays grains of energy while held (Density) · Alt sprays holes'],
  ['formant','f','Vowel · F — shapes the sound with the formants of a vowel (a e i o u) · Alt: the opposite'],
- ['stamp','t','Stamp · T — places a spectral stamp (Forge library, Atlas 2026, or capture one with R / right-click to clear & capture) · Soft: feathered edges · Cut / Alt-capture: cut out · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves'],
+ ['stamp','t','Stamp · T — places a spectral stamp (Forge library, Atlas 2026, or Capture / right-click to clear & capture) · Soft: feathered edges · Cut / Alt-capture: cut out · ←→ width · ↑↓ height · Q/E rotate · wheel size · Shift: original pitch · Alt carves'],
  ['donorExtract','','DNA Extract · Shift+U — surgically isolate any spectral region (Freehand Lasso, Box, or Purple Mask) into clean raw timbre audio, auto-loaded into the DNA Brush and saveable to the Donor Library or Forge Carrier'],
  ['donor','u','DNA Brush · U — paints the timbre of a donor (extracted via DNA Extract, Donor Library incl. Dual Donor hybrids, or active Forge Donor) into the existing sound · Fuse · Resonance · Texture · Morph · Replace · Motion · Alt takes it back'],
  ['clone','q','Clone · Q — Alt-click sets the source; paint copies what is there, shifted in time AND frequency (aligned: the offset stays) · Heal: fills from right next to the brush (clicks, coughs, stray tones)'],
@@ -184,6 +184,25 @@ function normalizeStampWarp(raw){
   attrY:Number.isFinite(raw.attrY)?clamp(Number(raw.attrY),-.15,1.15):.5,
   attrPull:Number.isFinite(raw.attrPull)?clamp(Number(raw.attrPull),-1,1):0
  };
+}
+function mirrorStampWarpData(raw,axis){
+ const w=normalizeStampWarp(raw);
+ if(axis==='h'||axis==='x'){
+  return normalizeStampWarp({
+   ...w,
+   A:{x:1-w.A.x,y:w.A.y},B:{x:1-w.B.x,y:w.B.y},
+   C:{x:1-w.C.x,y:w.C.y},D:{x:1-w.D.x,y:w.D.y},
+   bendH:-w.bendH,bendV:-w.bendV,
+   attrX:1-w.attrX,attrY:w.attrY
+  });
+ }
+ return normalizeStampWarp({
+  ...w,
+  A:{x:w.A.x,y:1-w.A.y},B:{x:w.B.x,y:1-w.B.y},
+  C:{x:w.C.x,y:1-w.C.y},D:{x:w.D.x,y:1-w.D.y},
+  bendH:-w.bendH,bendV:-w.bendV,
+  attrX:w.attrX,attrY:1-w.attrY
+ });
 }
 function isStampWarpIdentity(w){
  if(!w)return true;
@@ -467,6 +486,42 @@ function pcmToStamp(channels,sampleRate=48000,opts={}){
  };
 }
 
+/** Builds a click-free, zero-dropout seamlessly looping mono slice [a, b) via C¹ raised-cosine overlap-add crossfading. */
+const LOUPE_MS_MIN=80,LOUPE_MS_MAX=2400,LOUPE_MS_DEF=320;
+const LOUPE_OCT_MIN=.15,LOUPE_OCT_MAX=6,LOUPE_OCT_DEF=1;
+function buildLoupeLoopSamples(srcCh,a,b,sr){
+ const total=srcCh?.length||0;
+ if(!total)return new Float32Array(2);
+ const start=clamp(Math.floor(a),0,Math.max(0,total-1));
+ const end=clamp(Math.floor(b),start+1,total);
+ const n=Math.max(2,end-start);
+ const out=new Float32Array(n);
+ out.set(srcCh.subarray(start,start+n));
+ const xf=Math.min(Math.round(sr*.045),Math.floor(n*.35));
+ if(xf>=8&&end+xf<=total){
+  /* Fold continuation [end .. end+xf) seamlessly into head [0 .. xf) so out[n-1] flows directly into out[0] */
+  for(let i=0;i<xf;i++){
+   const s=Math.sin(((i+.5)/xf)*(Math.PI*.5)),wHead=s*s,wTail=1-wHead;
+   out[i]=srcCh[end+i]*wTail+srcCh[start+i]*wHead;
+  }
+ }else if(xf>=8&&start>=xf){
+  /* Near file end: fold pre-roll [start-xf .. start) seamlessly into tail [n-xf .. n) */
+  for(let i=0;i<xf;i++){
+   const s=Math.sin(((i+.5)/xf)*(Math.PI*.5)),wPre=s*s,wEnd=1-wPre;
+   out[n-xf+i]=srcCh[end-xf+i]*wEnd+srcCh[start-xf+i]*wPre;
+  }
+ }else{
+  /* Short file fallback: smooth C¹ raised-cosine edge tapers (never linear corners) */
+  const edge=Math.min(Math.max(4,xf),n>>2);
+  for(let i=0;i<edge;i++){
+   const s=Math.sin(((i+.5)/edge)*(Math.PI*.5)),w=s*s;
+   out[i]*=w;
+   out[n-1-i]*=w;
+  }
+ }
+ return out;
+}
+
 let _spInstSeq=0;
 class SpectralPaint{
  constructor(editor){
@@ -508,13 +563,16 @@ class SpectralPaint{
   this.extractShape=['lasso','rect'].includes(saved?.extractShape)?saved.extractShape:'lasso';
   this.extractSoft=Number.isFinite(saved?.extractSoft)?clamp(saved.extractSoft,0,1):.25;
   this.extractMono=typeof saved?.extractMono==='boolean'?saved.extractMono:true;
+  this.loupeMs=Number.isFinite(saved?.loupeMs)?clamp(Math.round(saved.loupeMs),LOUPE_MS_MIN,LOUPE_MS_MAX):LOUPE_MS_DEF;
+  this.loupeOct=Number.isFinite(saved?.loupeOct)?clamp(saved.loupeOct,LOUPE_OCT_MIN,LOUPE_OCT_MAX):LOUPE_OCT_DEF;
+  this.loupePopover=null;this._loupeBus=null;this._loupeLastSwapMs=0;this._loupeSwapTimer=0;
   this.extractLasso=null;this.lastExtractShape=null;this.extractBusy=false;this._activatingOwnDonor=false;
   this._lastPrefsRaw='';
   this._tracksCache=null;this._pHover=null;this._partialDragging=false;this._pSliderTimer=0;this._pDragCommitTimer=0;this._noticeTimer=0;
   this.arrowHold={};
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
-  this.onHover=e=>{const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw()}}if(!this.painting())return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(this.tool==='partial'){this.ensurePartialsReady();this.syncPartialHover()}this.syncMorphStarCursor();this.requestDraw()};
+  this.onHover=e=>{const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;if(!this.spectral()||!this.ed.overlay)return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.requestDraw();return}}if(!this.painting())return;if(this.tool==='partial'){this.ensurePartialsReady();this.syncPartialHover()}this.syncMorphStarCursor();this.requestDraw()};
   this.onLeave=e=>{const tc=this.targetCanvas();if(e?.currentTarget&&tc&&e.currentTarget!==tc)return;this.loupeStop();if(this.hover||this._pHover){this.hover=null;this._pHover=null;this.syncPartialCursor();this.syncMorphStarCursor();this.requestDraw()}};
   this.onWheel=e=>{const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;this.wheel(e)};
   this.onKeyUp=e=>{delete this.arrowHold[e.key];let modChanged=false;if(e.key==='Shift'&&this.hover&&this.hover.shift){this.hover.shift=false;modChanged=true}if(e.key==='Alt'&&this.hover&&this.hover.alt){this.hover.alt=false;modChanged=true}if(modChanged){if(this.tool==='partial')this.syncPartialHover();this.syncMorphStarCursor();this.requestDraw()}};
@@ -709,7 +767,8 @@ class SpectralPaint{
   const zoom=$('div',{class:'xwe-paint-tools xwe-paint-zoom',role:'group','aria-label':'Frequency zoom','data-xwe-freq-zoom':'true'});
   const zb=(icon,label,fn)=>{const b=$('button',{type:'button',class:'xwe-paint-tool','aria-label':label,title:label,onclick:fn});b.innerHTML=ICONS[icon];return b};
   this.zoomLabel=$('span',{class:'xwe-paint-zoom-label','aria-live':'polite'});
-  this.loupeBtn=$('button',{type:'button',class:'xwe-paint-tool','data-xwe-loupe':'true','aria-pressed':'false','aria-label':'Listening loupe',title:'Listening loupe · H — hear what lies under the brush before you paint: a short loop around the pointer, band-passed to the brush\'s frequency range (the sound as it is now, with open strokes)',onclick:()=>this.setLoupe(!this.loupeOn)});this.loupeBtn.innerHTML=ICONS.loupe;
+  this.loupeBtn=$('button',{type:'button',class:'xwe-paint-tool','data-xwe-loupe':'true','aria-pressed':'false','aria-label':'Listening loupe',title:'Listening loupe · H — click to toggle & adjust horizontal (time) and vertical (frequency) loupe size · hover over the spectrum to hear a smooth loop under the pointer',onclick:()=>this.onLoupeBtnClick()});this.loupeBtn.innerHTML=ICONS.loupe;
+  this.loupeBtn.addEventListener('contextmenu',e=>{e.preventDefault();this.toggleLoupePopover()});
   zoom.append(this.loupeBtn,zb('zoomIn','Zoom the frequency axis in (Alt + wheel over the spectrum)',()=>this.zoomFreq(1/1.6)),zb('zoomOut','Zoom the frequency axis out',()=>this.zoomFreq(1.6)),zb('zoomFull','Whole frequency range (30 Hz – 20 kHz)',()=>this.setFreqView(0,1)),this.zoomLabel);
   wrap.append(tools,zoom);return wrap;
  }
@@ -2260,18 +2319,18 @@ class SpectralPaint{
   this.stampSelect=$('select',{class:'xwe-paint-select','aria-label':'Stamp','data-xwe-stamp-select':'true',title:'Stamp from the Spectral Forge library, the Atlas 2026 or your own captures'});
   this.stampSelect.addEventListener('change',()=>{this.selectStamp(this.stampSelect.value);this.stampSelect.blur()});
   const btn=(text,title,fn,attr)=>$('button',{type:'button',title,class:'xwe-stamp-xf-ctl',[attr||'data-xwe-stamp-act']:attr?'true':text,onclick:fn},text);
-  this.captureBtn=$('button',{type:'button',title:'Capture · R (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
+  this.captureBtn=$('button',{type:'button',title:'Capture (or right-click canvas to clear) — drag a rectangle over the spectrum: it becomes the stamp (Alt: cut it out as well)','aria-pressed':'false','data-xwe-stamp-capture':'true',onclick:()=>{if(this.stampPhase==='selecting'&&!this.stampCut){this.setStampPhase('stamping')}else{this.stampCut=false;this.setStampPhase('selecting')}}},'Capture');
   this.cutBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl',title:'Cut out — drag a rectangle to capture AND cut it out of the audio with Soft edges, ready to stamp elsewhere (same as Alt + Capture)','aria-pressed':'false','data-xwe-stamp-cut':'true',onclick:()=>{if(this.stampPhase==='selecting'&&this.stampCut){this.stampCut=false;this.setStampPhase('stamping')}else{this.stampCut=true;this.setStampPhase('selecting')}}},'Cut');
-  this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, bend AB/CD & AC/BD arches, curve skew and attractor (persistent across new captures)',onclick:()=>this.toggleStampPerspective()});
+  this.stampPerspBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-persp-btn','data-xwe-stamp-perspective':'true','aria-haspopup':'dialog','aria-expanded':'false',title:'Perspective & Curvature Warp — drag A/B/C/D corners, mirror shape, bend AB/CD & AC/BD arches, curve skew and attractor',onclick:()=>this.toggleStampPerspective()});
   this.stampPerspBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><path d="M4.2 3.2 L13.8 4.4 L16 14.8 L2 13.6 Z" fill="rgba(56,189,248,.16)" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M3.1 8.4 Q9 6.7 14.9 9.6 M9 3.8 Q10.4 9 9 14.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".78"/><circle cx="4.2" cy="3.2" r="1.4" fill="#67e8f9"/><circle cx="13.8" cy="4.4" r="1.4" fill="#67e8f9"/><circle cx="2" cy="13.6" r="1.4" fill="#c084fc"/><circle cx="16" cy="14.8" r="1.4" fill="#c084fc"/></svg><span>Perspective</span>';
   this.stampScratchBtn=$('button',{type:'button',class:'xwe-stamp-xf-ctl xwe-stamp-scratch-btn','data-xwe-stamp-to-scratch':'true',title:'Edit unwarped stamp motif in the Audio Scratchpad — soft-erase edges, morph, paint, or apply FX, then bring it back as a stamp (keeps Perspective warp separate)',onclick:()=>this.sendStampToScratchpad()});
   this.stampScratchBtn.innerHTML='<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><rect x="2.2" y="3" width="13.6" height="12" rx="2.2" fill="rgba(192,132,252,.14)" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 11.2 L7.2 7.5 L10 10.2 L12.2 6.8 L13.8 9" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.4" cy="12.2" r="1.6" fill="#67e8f9"/></svg><span>Scratchpad</span>';
   this.stampReadout=$('span',{class:'xwe-paint-value xwe-paint-stamp-xf xwe-stamp-xf-ctl','data-xwe-stamp-xf':'true'});
   g.append(this.stampSelect,this.captureBtn,this.cutBtn,
-   btn('⇋','Mirror in time',()=>{this.stampXf.fx*=-1;this.syncStamp()}),btn('⇵','Mirror in frequency',()=>{this.stampXf.fy*=-1;this.syncStamp()}),
+   btn('⇋','Mirror stamp motif horizontally (time · keeps Perspective shape)',()=>{this.stampXf.fx*=-1;this.syncStamp()}),btn('⇵','Mirror stamp motif vertically (frequency · keeps Perspective shape)',()=>{this.stampXf.fy*=-1;this.syncStamp()}),
    btn('↺','Rotate left · Q',()=>this.rotateStamp(-1)),btn('↻','Rotate right · E',()=>this.rotateStamp(1)),
    this.stampPerspBtn,this.stampScratchBtn,
-   btn('1:1','Reset width, height, rotation and mirroring (keeps persistent Perspective warp)',()=>{this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.syncStamp()}),this.stampReadout);
+   btn('1:1','Reset width, height, rotation and motif mirroring (keeps Perspective warp)',()=>{this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.syncStamp()}),this.stampReadout);
   return g;
  }
  /** Loads the active UNWARPED stamp motif into the Audio Scratchpad as real audio PCM so all Spectral Paint tools
@@ -2342,6 +2401,13 @@ class SpectralPaint{
   this.renderStampPerspective();
   if(save)this.savePrefs();
  }
+ mirrorStampWarp(axis){
+  this.stampWarp=mirrorStampWarpData(this.stampWarp,axis);
+  this._stampWarpCache=null;
+  this.syncStamp();
+  this.renderStampPerspective();
+  this.savePrefs();
+ }
  resetStampWarp(){
   this.stampWarp=defaultStampWarp();
   this._stampWarpCache=null;
@@ -2352,7 +2418,7 @@ class SpectralPaint{
  closeStampPerspective(){
   if(this._perspPopOutside){document.removeEventListener('pointerdown',this._perspPopOutside,true);this._perspPopOutside=null}
   if(this._perspPopKey){document.removeEventListener('keydown',this._perspPopKey,true);this._perspPopKey=null}
-  this.stampPerspPopover?.remove();this.stampPerspPopover=null;this._perspCanvas=null;this._perspSliders=null;this._perspModeBtns=null;this._perspDragging=false;
+  this.stampPerspPopover?.remove();this.stampPerspPopover=null;this._perspCanvas=null;this._perspSliders=null;this._perspModeBtns=null;this._perspMirrorBtns=null;this._perspDragging=false;
   this.stampPerspBtn?.setAttribute('aria-expanded','false');
  }
  toggleStampPerspective(){
@@ -2362,11 +2428,14 @@ class SpectralPaint{
   this.stampPerspBtn?.setAttribute('aria-expanded','true');
   const head=$('div',{class:'xwe-persp-head'});
   const titleWrap=$('div',{class:'xwe-persp-title-wrap'});
-  titleWrap.append($('span',{class:'xwe-persp-title'},'Perspective & Warp'),$('span',{class:'xwe-persp-sub'},'Persistent'));
+  titleWrap.append($('span',{class:'xwe-persp-title'},'Perspective & Warp'));
   const headActs=$('div',{class:'xwe-persp-head-acts'});
+  const mirrorHBtn=$('button',{type:'button',class:'xwe-persp-mirror','data-xwe-persp-mirror':'h','aria-label':'Mirror stamp shape horizontally','aria-pressed':'false',title:'Mirror stamp shape horizontally (A/C ↔ B/D · also mirrors motif; use Stamp bar ⇋ to mirror motif only)',onclick:()=>this.mirrorStampWarp('h')},'⇋');
+  const mirrorVBtn=$('button',{type:'button',class:'xwe-persp-mirror','data-xwe-persp-mirror':'v','aria-label':'Mirror stamp shape vertically','aria-pressed':'false',title:'Mirror stamp shape vertically (A/B ↔ C/D · also mirrors motif; use Stamp bar ⇵ to mirror motif only)',onclick:()=>this.mirrorStampWarp('v')},'⇵');
+  this._perspMirrorBtns={h:mirrorHBtn,v:mirrorVBtn};
   const resetBtn=$('button',{type:'button',class:'xwe-persp-reset','data-xwe-persp-reset':'true',title:'Reset corners A–D, curvature, skew and attractor back to rectangle',onclick:()=>this.resetStampWarp()},'Reset');
   const closeBtn=$('button',{type:'button',class:'xwe-persp-close','aria-label':'Close Perspective panel',onclick:()=>this.closeStampPerspective()},'×');
-  headActs.append(resetBtn,closeBtn);
+  headActs.append(mirrorHBtn,mirrorVBtn,resetBtn,closeBtn);
   head.append(titleWrap,headActs);
 
   const stage=$('div',{class:'xwe-persp-stage'});
@@ -2503,6 +2572,12 @@ class SpectralPaint{
  renderStampPerspective(){
   if(!this.stampPerspPopover)return;
   const w=this.stampWarp;
+  if(this._perspMirrorBtns){
+   const flipH=((w.B.x+w.D.x)-(w.A.x+w.C.x))<0;
+   const flipV=((w.C.y+w.D.y)-(w.A.y+w.B.y))<0;
+   this._perspMirrorBtns.h?.setAttribute('aria-pressed',String(flipH));
+   this._perspMirrorBtns.v?.setAttribute('aria-pressed',String(flipV));
+  }
   if(this._perspModeBtns){
    for(const b of this._perspModeBtns)b.setAttribute('aria-pressed',String(b.dataset.xwePerspMode===w.bendMode));
   }
@@ -2543,14 +2618,14 @@ class SpectralPaint{
   ctx.closePath();
   ctx.fillStyle='rgba(56,189,248,.11)';ctx.fill();
 
-  // Optional subtle live stamp preview dots inside the warped mesh
+  // Optional subtle live stamp preview dots inside the warped mesh (reflecting separate motif mirror fx/fy)
   const st=this.stamp;
   if(st&&st.data&&st.width>0&&st.height>0){
-   const cols=18,rows=14;
+   const cols=18,rows=14,mfx=this.stampXf.fx<0,mfy=this.stampXf.fy<0;
    for(let j=0;j<rows;j++){
-    const v=(j+.5)/rows,ry=clamp(Math.floor(v*st.height),0,st.height-1);
+    const v=(j+.5)/rows,sv=mfy?1-v:v,ry=clamp(Math.floor(sv*st.height),0,st.height-1);
     for(let i=0;i<cols;i++){
-     const u=(i+.5)/cols,rx=clamp(Math.floor(u*st.width),0,st.width-1);
+     const u=(i+.5)/cols,su=mfx?1-u:u,rx=clamp(Math.floor(su*st.width),0,st.width-1);
      const amp=st.data[ry*st.width+rx];
      if(amp<.08)continue;
      const [px,py]=mapPt(u,v);
@@ -2620,7 +2695,7 @@ class SpectralPaint{
   const sel=this.stampSelect;if(!sel)return;
   const groups=new Map();for(const s of this.allStamps()){const k=s.kind==='capture'?'Captured':s.category==='Atlas 2026'?'Atlas 2026':String(s.category||'').replace(/^./,c=>c.toUpperCase());if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s)}
   sel.replaceChildren();
-  if(!groups.size)sel.append($('option',{value:''},'no stamps — capture one (R)'));
+  if(!groups.size)sel.append($('option',{value:''},'no stamps — click Capture'));
   for(const [k,list] of groups){const og=$('optgroup',{label:k});for(const s of list)og.append($('option',{value:s.id},s.name));sel.append(og)}
   if(this.stamp)sel.value=this.stamp.id;else sel.selectedIndex=-1;
  }
@@ -2673,7 +2748,7 @@ class SpectralPaint{
    const xs=[cw.minX*st.width,cw.maxX*st.width],ys=[cw.minY*st.height,cw.maxY*st.height];
    ex=0;ey=0;
    for(const bx of xs)for(const by of ys){
-    const sx=bx*x.sx*x.fx,sy=by*x.sy*x.fy;
+    const sx=bx*x.sx,sy=by*x.sy;
     ex=Math.max(ex,Math.abs(cos*sx-sin*sy));
     ey=Math.max(ey,Math.abs(sin*sx+cos*sy));
    }
@@ -2687,21 +2762,24 @@ class SpectralPaint{
   const fx=dx>=s?1:(dx<=0?0:dx/s),fy=dy>=s?1:(dy<=0?0:dy/s);
   return (fx*fx*(3-2*fx))*(fy*fy*(3-2*fy));
  }
- /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards) */
+ /** stamp value (0…1) and grain at an offset from its centre, in stamp pixels (x = frames, y = stamp rows downwards).
+     Perspective warp defines the shape (and its own mirrored orientation); stampXf.fx / fy mirror ONLY the motif inside that shape. */
  stampSample(ox,oy,pl,out){
   const st=this.stamp,x=this.stampXf,cw=pl?.cw||this.compiledStampWarp();
-  const lx=(pl.cos*ox+pl.sin*oy)/(x.sx*x.fx),ly=(-pl.sin*ox+pl.cos*oy)/(x.sy*x.fy);
-  let px,py,mask=1;
+  const lx=(pl.cos*ox+pl.sin*oy)/x.sx,ly=(-pl.sin*ox+pl.cos*oy)/x.sy;
+  let u,v,mask=1;
   if(cw.identity){
-   px=lx+st.width/2-.5;py=ly+st.height/2-.5;
-   if(px<-.5||py<-.5||px>st.width-.5||py>st.height-.5)return 0;
+   u=lx/st.width+.5;v=ly/st.height+.5;
+   if(u<0||v<0||u>1||v>1)return 0;
   }else{
    const uv={u:0,v:0};
    mask=cw.lookup(lx/st.width,ly/st.height,uv);
    if(!(mask>1e-4))return 0;
-   px=uv.u*st.width-.5;py=uv.v*st.height-.5;
+   u=uv.u;v=uv.v;
   }
-  const edge=this.stampEdge((px+.5)/st.width,(py+.5)/st.height)*mask;if(!(edge>0))return 0;
+  const su=x.fx<0?1-u:u,sv=x.fy<0?1-v:v;
+  const px=su*st.width-.5,py=sv*st.height-.5;
+  const edge=this.stampEdge(su,sv)*mask;if(!(edge>0))return 0;
   const x0=clamp(Math.floor(px),0,st.width-1),y0=clamp(Math.floor(py),0,st.height-1),x1=Math.min(st.width-1,x0+1),y1=Math.min(st.height-1,y0+1),fx=clamp(px-x0,0,1),fy=clamp(py-y0,0,1),W=st.width;
   const bil=A=>(A[y0*W+x0]*(1-fx)+A[y0*W+x1]*fx)*(1-fy)+(A[y1*W+x0]*(1-fx)+A[y1*W+x1]*fx)*fy;
   if(out)out.grain=st.grainData?bil(st.grainData):.7;
@@ -2709,13 +2787,14 @@ class SpectralPaint{
  }
  ghostImage(){
   const st=this.stamp;if(!st)return null;
-  const softKey=Math.round(clamp(this.stampSoft,0,1)*100),cw=this.compiledStampWarp(),warpKey=cw.key;
+  const softKey=Math.round(clamp(this.stampSoft,0,1)*100),cw=this.compiledStampWarp();
+  const fx=this.stampXf.fx<0?-1:1,fy=this.stampXf.fy<0?-1:1,warpKey=cw.key+'|'+fx+','+fy;
   if(st.ghost&&st.ghostSoft===softKey&&st.ghostWarpKey===warpKey)return st.ghost;
   const hex=String(st.color||'#70d8e3').replace('#',''),col=hex.length===6?[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)):[112,216,227];
   const cv=document.createElement('canvas');
   if(cw.identity){
    cv.width=st.width;cv.height=st.height;const g=cv.getContext('2d'),img=g.createImageData(st.width,st.height),px=img.data;
-   for(let y=0;y<st.height;y++){const uy=(y+.5)/st.height;for(let x=0;x<st.width;x++){const i=y*st.width+x,v=st.data[i]*this.stampEdge((x+.5)/st.width,uy),a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;px[i*4]=col[0];px[i*4+1]=col[1];px[i*4+2]=col[2];px[i*4+3]=a*235}}
+   for(let y=0;y<st.height;y++){const sy=fy<0?st.height-1-y:y,uy=(sy+.5)/st.height;for(let x=0;x<st.width;x++){const sx=fx<0?st.width-1-x:x,i=y*st.width+x,v=st.data[sy*st.width+sx]*this.stampEdge((sx+.5)/st.width,uy),a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;px[i*4]=col[0];px[i*4+1]=col[1];px[i*4+2]=col[2];px[i*4+3]=a*235}}
    g.putImageData(img,0,0);
   }else{
    const spanX=cw.maxX-cw.minX,spanY=cw.maxY-cw.minY;
@@ -2726,9 +2805,10 @@ class SpectralPaint{
     for(let x=0;x<gw;x++){
      const nx=cw.minX+(x+.5)/gw*spanX,m=cw.lookup(nx,ny,uv);
      if(m<=1e-4)continue;
-     const sx=uv.u*W-.5,sy=uv.v*H-.5,x0=clamp(Math.floor(sx),0,W-1),y0=clamp(Math.floor(sy),0,H-1),x1=Math.min(W-1,x0+1),y1=Math.min(H-1,y0+1),fx=clamp(sx-x0,0,1),fy=clamp(sy-y0,0,1);
-     const raw=(st.data[y0*W+x0]*(1-fx)+st.data[y0*W+x1]*fx)*(1-fy)+(st.data[y1*W+x0]*(1-fx)+st.data[y1*W+x1]*fx)*fy;
-     const v=raw*this.stampEdge(uv.u,uv.v)*m,a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;
+     const su=fx<0?1-uv.u:uv.u,sv=fy<0?1-uv.v:uv.v;
+     const sx=su*W-.5,sy=sv*H-.5,x0=clamp(Math.floor(sx),0,W-1),y0=clamp(Math.floor(sy),0,H-1),x1=Math.min(W-1,x0+1),y1=Math.min(H-1,y0+1),bx=clamp(sx-x0,0,1),by=clamp(sy-y0,0,1);
+     const raw=(st.data[y0*W+x0]*(1-bx)+st.data[y0*W+x1]*bx)*(1-by)+(st.data[y1*W+x0]*(1-bx)+st.data[y1*W+x1]*bx)*by;
+     const v=raw*this.stampEdge(su,sv)*m,a=v>1e-4?clamp(1+20*Math.log10(v)/42,0,1):0;
      const i=(y*gw+x)*4;px[i]=col[0];px[i+1]=col[1];px[i+2]=col[2];px[i+3]=a*235;
     }
    }
@@ -2838,7 +2918,7 @@ class SpectralPaint{
  }
  savePrefs(){
   try{
-   const raw=JSON.stringify({engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,rhythm:this.rhythm});
+   const raw=JSON.stringify({engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
    if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
   }catch{}
  }
@@ -2869,10 +2949,15 @@ class SpectralPaint{
  }
  /* ---------- keys (only while the Spectrum view is shown) ---------- */
  handleKey(e){
-  if(!this.spectral()||!this.ed.overlay||e.ctrlKey||e.metaKey||e.altKey)return false;
+  if(!this.spectral()||!this.ed.overlay)return false;
+  const altGr=!!(e.getModifierState?.('AltGraph')||(e.ctrlKey&&e.altKey&&!e.metaKey));
+  const noMod=!e.ctrlKey&&!e.metaKey&&!e.altKey;
+  if(e.key==='\\'&&this.dirty&&(noMod||altGr)){e.preventDefault();this.toggleBypass();return true}
+  if((e.key==='['||e.key===']')&&(noMod||altGr)){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if(!noMod)return false;
   const k=String(e.key).toLowerCase();
   if((this.tool==='stamp'||this.tool==='timbre'||this.tool==='donor')&&this.stampKey(e))return true;
-  if(e.key==='\\'&&this.dirty){e.preventDefault();this.toggleBypass();return true}
+  if(e.key==='Escape'&&this.loupePopover){e.preventDefault();this.closeLoupePopover();return true}
   if(e.key==='Escape'&&this.tool==='donorExtract'&&(this.extractLasso||this.capture||this.lastExtractShape)){e.preventDefault();this.extractLasso=null;this.capture=null;this.lastExtractShape=null;this.requestDraw();return true}
   if(e.key==='Escape'&&this.tool==='partial'&&this.pSel.size){e.preventDefault();this.selectPartials(new Set());this.ed.setStatus('Partial selection released (edits kept).');return true}
   if(e.key==='Escape'&&this.tool!=='select'){e.preventDefault();this.setTool('select');return true}
@@ -2880,7 +2965,7 @@ class SpectralPaint{
   if(k==='u'&&e.shiftKey){e.preventDefault();this.setTool('donorExtract');return true}
   const tool=k?TOOLS.find(t=>t[1]&&t[1]===k):null;
   if(tool&&!e.shiftKey){e.preventDefault();this.setTool(tool[0]);return true}
-  if(e.key==='['||e.key===']'){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key===']'?1.2:1/1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
+  if(e.key==='-'||e.key==='+'||e.key==='='){e.preventDefault();this.size=clamp(Math.round(this.size*(e.key==='-'?1/1.2:1.2)),4,160);const inp=this.bar?.querySelector('[data-xwe-paint-param="size"]');if(inp){inp.value=String(this.size);inp.dispatchEvent(new Event('input'))}return true}
   return false;
  }
  /** the stamp's transform keys (as in the Forge; they come first, so E rotates here instead of choosing the eraser) */
@@ -2891,7 +2976,6 @@ class SpectralPaint{
   if(e.key==='Escape'&&this.stampPhase==='selecting'&&this.stamp){e.preventDefault();this.capture=null;this.setStampPhase('stamping');return true}
   if(this.tool==='timbre'){if(k==='r'){e.preventDefault();this.setStampPhase('selecting');return true}if(e.key==='Enter'&&this.stamp){e.preventDefault();this.stampPhase='stamping';this.sync();return true}return false}
   if(k==='q'||k==='e'){e.preventDefault();this.rotateStamp(k==='q'?-1:1);return true}
-  if(k==='r'){e.preventDefault();this.setStampPhase('selecting');return true}
   if(e.key==='Enter'&&this.stamp){e.preventDefault();this.setStampPhase('stamping');return true}
   const ax={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
   if(ax){e.preventDefault();const d=this.arrowDelta(e),x=this.stampXf;x.sx=clamp(x.sx+ax[0]*d,STAMP_MIN,STAMP_MAX);x.sy=clamp(x.sy+ax[1]*d,STAMP_MIN,STAMP_MAX);this.syncStamp();return true}
@@ -2905,43 +2989,204 @@ class SpectralPaint{
   if(!this.hover)return;/* only while the pointer is over the spectrum: elsewhere the letters belong to the instrument */
   if(this.stampKey(e))e.stopImmediatePropagation();
  }
- /* ---------- listening loupe: hear the region under the brush before painting ---------- */
+ /* ---------- listening loupe: smooth overlap-add loop & H/V size controls ---------- */
+ onLoupeBtnClick(){
+  if(!this.loupeOn){
+   this.setLoupe(true);
+   this.openLoupePopover();
+  }else if(this.loupePopover){
+   this.setLoupe(false);
+   this.closeLoupePopover();
+  }else{
+   this.openLoupePopover();
+  }
+ }
+ toggleLoupePopover(){
+  if(this.loupePopover)this.closeLoupePopover();
+  else this.openLoupePopover();
+ }
+ closeLoupePopover(){
+  if(this._loupePopDown){document.removeEventListener('pointerdown',this._loupePopDown,true);this._loupePopDown=null}
+  if(this._loupePopKey){document.removeEventListener('keydown',this._loupePopKey,true);this._loupePopKey=null}
+  this.loupePopover?.remove();this.loupePopover=null;this._loupePopCtrls=null;
+ }
+ syncLoupePopover(){
+  const c=this._loupePopCtrls;if(!c)return;
+  const full=this.loupeOct>=LOUPE_OCT_MAX-.05;
+  c.toggleBtn.setAttribute('aria-pressed',String(!!this.loupeOn));
+  c.toggleBtn.textContent=this.loupeOn?'On':'Off';
+  const msNorm=Math.log(this.loupeMs/LOUPE_MS_MIN)/Math.log(LOUPE_MS_MAX/LOUPE_MS_MIN)*100;
+  const octNorm=Math.log(this.loupeOct/LOUPE_OCT_MIN)/Math.log(LOUPE_OCT_MAX/LOUPE_OCT_MIN)*100;
+  c.msSlider.value=String(Math.round(clamp(msNorm,0,100)));
+  c.msVal.textContent=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(2)+' s':this.loupeMs+' ms';
+  c.octSlider.value=String(Math.round(clamp(octNorm,0,100)));
+  c.octVal.textContent=full?'Full':this.loupeOct.toFixed(2)+' oct';
+ }
+ setLoupeSize({ms,oct}={}){
+  let changedMs=false,changedOct=false;
+  if(Number.isFinite(ms)){const next=clamp(Math.round(ms),LOUPE_MS_MIN,LOUPE_MS_MAX);if(next!==this.loupeMs){this.loupeMs=next;changedMs=true}}
+  if(Number.isFinite(oct)){const next=clamp(oct,LOUPE_OCT_MIN,LOUPE_OCT_MAX);if(Math.abs(next-this.loupeOct)>1e-4){this.loupeOct=next;changedOct=true}}
+  if(!changedMs&&!changedOct)return;
+  this.syncLoupePopover();
+  this.savePrefs();
+  if(this.loupeOn&&this.hover){
+   this.loupeMove(this.hover.x,this.hover.y,{forceSwap:changedMs});
+  }else if(this.loupe&&changedOct){
+   this.applyLoupeFilter(this.loupe.hz,this.loupeOct,this.ed.doc?.sampleRate||48000);
+  }
+  this.requestDraw();
+ }
+ openLoupePopover(){
+  if(this.loupePopover){this.syncLoupePopover();return}
+  const pop=$('div',{class:'xwe-loupe-pop',role:'dialog','aria-label':'Listening loupe size','data-xwe-loupe-popover':'true'});
+  const head=$('div',{class:'xwe-loupe-head'});
+  const title=$('span',{class:'xwe-loupe-title'},'Listening Loupe');
+  const acts=$('div',{class:'xwe-loupe-acts'});
+  const toggleBtn=$('button',{type:'button',class:'xwe-loupe-toggle','data-xwe-loupe-toggle':'true','aria-pressed':String(!!this.loupeOn),title:'Turn listening loupe on or off (H)',onclick:()=>{this.setLoupe(!this.loupeOn);this.syncLoupePopover()}},this.loupeOn?'On':'Off');
+  const resetBtn=$('button',{type:'button',class:'xwe-loupe-reset','data-xwe-loupe-reset':'true',title:'Reset horizontal & vertical loupe size',onclick:()=>this.setLoupeSize({ms:LOUPE_MS_DEF,oct:LOUPE_OCT_DEF})},'Reset');
+  const closeBtn=$('button',{type:'button',class:'xwe-loupe-close','aria-label':'Close loupe settings',onclick:()=>this.closeLoupePopover()},'×');
+  acts.append(toggleBtn,resetBtn,closeBtn);
+  head.append(title,acts);
+  const body=$('div',{class:'xwe-loupe-sliders'});
+  const makeRow=(key,labelText,hint,onInput)=>{
+   const row=$('div',{class:'xwe-loupe-row'});
+   const top=$('div',{class:'xwe-loupe-row-top'});
+   const lbl=$('span',{class:'xwe-loupe-lbl'},labelText);
+   const val=$('span',{class:'xwe-loupe-val'});
+   top.append(lbl,val);
+   const inp=$('input',{type:'range',min:'0',max:'100',step:'1','data-xwe-loupe-slider':key,'aria-label':labelText,title:hint});
+   inp.addEventListener('input',()=>onInput(Number(inp.value)));
+   row.append(top,inp);
+   return {row,inp,val};
+  };
+  const rMs=makeRow('ms','↔ Horizontal (Time)','Time window length around the pointer (80 ms – 2.4 s)',v=>{
+   const ms=LOUPE_MS_MIN*Math.pow(LOUPE_MS_MAX/LOUPE_MS_MIN,clamp(v,0,100)/100);
+   this.setLoupeSize({ms});
+  });
+  const rOct=makeRow('oct','↕ Vertical (Freq)','Frequency bandwidth around the pointer (0.15 oct – Full spectrum)',v=>{
+   const oct=LOUPE_OCT_MIN*Math.pow(LOUPE_OCT_MAX/LOUPE_OCT_MIN,clamp(v,0,100)/100);
+   this.setLoupeSize({oct});
+  });
+  body.append(rMs.row,rOct.row);
+  const foot=$('div',{class:'xwe-loupe-foot'},'H toggles listening · hover spectrum to audition');
+  pop.append(head,body,foot);
+  document.body.append(pop);
+  this.loupePopover=pop;
+  this._loupePopCtrls={toggleBtn,msSlider:rMs.inp,msVal:rMs.val,octSlider:rOct.inp,octVal:rOct.val};
+  this.syncLoupePopover();
+  const rect=this.loupeBtn?.getBoundingClientRect?.();
+  if(rect){
+   const pw=232,ph=158;
+   const left=clamp(Math.round(rect.right-pw),8,Math.max(8,(root.innerWidth||1200)-pw-8));
+   const top=rect.bottom+6+ph>(root.innerHeight||800)?Math.max(8,Math.round(rect.top-ph-6)):Math.round(rect.bottom+6);
+   pop.style.left=left+'px';pop.style.top=top+'px';
+  }
+  this._loupePopDown=e=>{
+   if(pop.contains(e.target)||this.loupeBtn?.contains(e.target))return;
+   this.closeLoupePopover();
+  };
+  this._loupePopKey=e=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.closeLoupePopover()}
+  };
+  document.addEventListener('pointerdown',this._loupePopDown,true);
+  document.addEventListener('keydown',this._loupePopKey,true);
+ }
  setLoupe(on){
   this.loupeOn=!!on;if(!on)this.loupeStop();
-  this.ed.setStatus(on?'Listening loupe on: hover over the spectrum to hear what lies under the brush (H turns it off).':'Listening loupe off.');
-  if(on&&this.hover)this.loupeMove(this.hover.x,this.hover.y);this.sync();
+  this.ed.setStatus(on?'Listening loupe on: hover over the spectrum to hear a smooth loop under the pointer (H turns it off).':'Listening loupe off.');
+  if(on&&this.hover)this.loupeMove(this.hover.x,this.hover.y,{forceSwap:true});
+  this.syncLoupePopover();
+  this.sync();
  }
- /** a loop of ±(brush width, at least 120 ms) around the pointer, through two band-passes at the pointer's frequency whose width is the
-     brush height; moving in frequency glides the filter, moving in time re-cuts the loop (crossfaded) */
- loupeMove(x,y){
+ /** Persistent critically-damped 4th-order Butterworth HPF+LPF flat-top band window (zero high-Q resonance or startup pops). */
+ ensureLoupeBus(ctx,hz,oct,sr){
+  if(this._loupeBus&&this._loupeBus.ctx===ctx)return this._loupeBus;
+  if(this._loupeBus){
+   const old=this._loupeBus;this._loupeBus=null;
+   try{old.input.disconnect();old.center.disconnect();old.hp1.disconnect();old.hp2.disconnect();old.lp1.disconnect();old.lp2.disconnect();old.makeup.disconnect()}catch{}
+  }
+  const input=ctx.createGain();input.gain.value=1;
+  const center=ctx.createBiquadFilter();center.type='peaking';center.frequency.value=hz;center.Q.value=.7071;if(center.gain)center.gain.value=0;
+  const hp1=ctx.createBiquadFilter();hp1.type='highpass';hp1.Q.value=.7071;
+  const hp2=ctx.createBiquadFilter();hp2.type='highpass';hp2.Q.value=.7071;
+  const lp1=ctx.createBiquadFilter();lp1.type='lowpass';lp1.Q.value=.7071;
+  const lp2=ctx.createBiquadFilter();lp2.type='lowpass';lp2.Q.value=.7071;
+  const makeup=ctx.createGain();makeup.gain.value=.78;
+  input.connect(center);center.connect(hp1);hp1.connect(hp2);hp2.connect(lp1);lp1.connect(lp2);lp2.connect(makeup);makeup.connect(ctx.destination);
+  this._loupeBus={ctx,input,center,hp1,hp2,lp1,lp2,makeup,filters:[center,hp1,hp2,lp1,lp2]};
+  this.applyLoupeFilter(hz,oct,sr,true);
+  return this._loupeBus;
+ }
+ applyLoupeFilter(hz,oct,sr,immediate=false){
+  const bus=this._loupeBus;if(!bus)return {fLo:20,fHi:sr*.47,Q:1};
+  const nyq=sr*.47,full=oct>=LOUPE_OCT_MAX-.05;
+  const halfRatio=Math.pow(2,oct*.5);
+  const fLo=full?20:clamp(hz/halfRatio,20,nyq*.92);
+  const fHi=full?nyq:clamp(hz*halfRatio,Math.min(nyq,fLo*1.05),nyq);
+  const r=Math.max(1.025,Math.sqrt(fHi/Math.max(20,fLo)));
+  const r4=Math.pow(r,-4),passMag=full?1:1/((1+r4)*(1+r4));
+  const targetGain=clamp(.76/Math.max(.34,passMag),.68,1.55);
+  const now=bus.ctx.currentTime||0,tau=.028;
+  const setParam=(param,val)=>{if(!param)return;if(immediate||typeof param.setTargetAtTime!=='function')param.value=val;else param.setTargetAtTime(val,now,tau)};
+  setParam(bus.center.frequency,hz);
+  setParam(bus.hp1.frequency,fLo);setParam(bus.hp2.frequency,fLo);
+  setParam(bus.lp1.frequency,fHi);setParam(bus.lp2.frequency,fHi);
+  setParam(bus.makeup.gain,targetGain);
+  const bw=Math.max(1,fHi-fLo),Q=clamp(hz/bw,.25,30);
+  if(this.loupe){this.loupe.hz=hz;this.loupe.fLo=fLo;this.loupe.fHi=fHi;this.loupe.oct=oct;this.loupe.Q=Q}
+  return {fLo,fHi,Q};
+ }
+ /** Smooth overlap-add loop of loupeMs around the pointer through a critically-damped Butterworth band window of loupeOct octaves. */
+ loupeMove(x,y,opts={}){
   const ed=this.ed,doc=ed.doc;if(!doc||!this.spectral()||!ed.overlay)return;
   const AC=root.AudioContext||root.webkitAudioContext;if(!AC)return;
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
-  const L=Math.log(core.maxHz(sr)/core.MIN_HZ),oct=Math.max(1/12,this.size*g.uPerPx*L/Math.LN2),bw=hz*(Math.pow(2,oct/2)-Math.pow(2,-oct/2)),Q=clamp(hz/bw,.4,30);
-  const half=Math.max(Math.round(sr*.12),Math.round(this.size*g.framesPerPx)),t=Math.round(g.frame);
+  const oct=clamp(this.loupeOct||LOUPE_OCT_DEF,LOUPE_OCT_MIN,LOUPE_OCT_MAX);
+  const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
   const ctx=ed.audioContext||=new AC();
   const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
-  if(lp&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){ctx.resume?.();for(const f of lp.filters){f.frequency.setTargetAtTime(hz,ctx.currentTime,.03);f.Q.setTargetAtTime(Q,ctx.currentTime,.03)}lp.hz=hz;lp.Q=Q;return}
+  if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
+   ctx.resume?.();
+   this.applyLoupeFilter(hz,oct,sr,false);
+   this.requestDraw();
+   return;
+  }
+  const nowPerf=performance.now();
+  if(lp&&!opts.forceSwap&&nowPerf-(this._loupeLastSwapMs||0)<26){
+   this.applyLoupeFilter(hz,oct,sr,false);
+   if(!this._loupeSwapTimer){
+    this._loupeSwapTimer=root.setTimeout(()=>{this._loupeSwapTimer=0;if(this.loupeOn&&this.hover)this.loupeMove(this.hover.x,this.hover.y,{forceSwap:true})},28);
+   }
+   this.requestDraw();
+   return;
+  }
+  if(this._loupeSwapTimer){root.clearTimeout(this._loupeSwapTimer);this._loupeSwapTimer=0}
+  this._loupeLastSwapMs=nowPerf;
   ed.options.stopSourcePreview?.();
   ed.stopAudio?.({keepContext:true,keepLoupe:true});
   ctx.resume?.();
-  const src=this.previewChannels()||doc.channels,a=clamp(t-half,0,doc.frames-1),b=clamp(t+half,a+1,doc.frames),n=b-a,fade=Math.min(Math.round(sr*.008),n>>2);
+  const bus=this.ensureLoupeBus(ctx,hz,oct,sr);
+  const {fLo,fHi,Q}=this.applyLoupeFilter(hz,oct,sr,!lp);
+  const src=this.previewChannels()||doc.channels,a=clamp(t-half,0,Math.max(0,doc.frames-2)),b=clamp(t+half,a+2,doc.frames),n=b-a;
   const buf=ctx.createBuffer(Math.min(2,src.length),n,sr);
-  for(let c=0;c<buf.numberOfChannels;c++){const d=src[c].slice(a,b);for(let i=0;i<fade;i++){const k=i/fade;d[i]*=k;d[n-1-i]*=k}buf.copyToChannel(d,c)}
+  for(let c=0;c<buf.numberOfChannels;c++)buf.copyToChannel(buildLoupeLoopSamples(src[c],a,b,sr),c);
   const node=ctx.createBufferSource();node.buffer=buf;node.loop=true;
-  const filters=[0,1].map(()=>{const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=hz;f.Q.value=Q;return f});
-  const gain=ctx.createGain();gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.9,ctx.currentTime+.03);
-  node.connect(filters[0]);filters[0].connect(filters[1]);filters[1].connect(gain);gain.connect(ctx.destination);node.start();
-  this.loupeStop(.03);
-  this.loupe={node,filters,gain,t,half,hz,Q,key,a,b};this.requestDraw();
+  const voiceGain=ctx.createGain(),now=ctx.currentTime||0,xfade=.042;
+  voiceGain.gain.setValueAtTime(0,now);voiceGain.gain.linearRampToValueAtTime(1,now+xfade);
+  node.connect(voiceGain);voiceGain.connect(bus.input);node.start(now);
+  this.loupeStop(xfade);
+  this.loupe={node,filters:bus.filters,gain:voiceGain,t,half,hz,fLo,fHi,oct,Q,key,a,b};this.requestDraw();
  }
- loupeStop(fade=.04){
+ loupeStop(fade=.042){
+  if(this._loupeSwapTimer){root.clearTimeout(this._loupeSwapTimer);this._loupeSwapTimer=0}
   const lp=this.loupe;if(!lp)return;this.loupe=null;
   try{
-   const ctx=lp.gain.context,now=ctx.currentTime;
-   lp.gain.gain.cancelScheduledValues(now);lp.gain.gain.setValueAtTime(lp.gain.gain.value,now);lp.gain.gain.linearRampToValueAtTime(0,now+fade);
-   lp.node.stop(now+fade+.01);
-   root.setTimeout(()=>{try{lp.node.disconnect()}catch{}for(const f of lp.filters||[])try{f.disconnect()}catch{}try{lp.gain.disconnect()}catch{}},Math.round((fade+.05)*1000));
+   const ctx=lp.gain.context,now=ctx.currentTime||0,gp=lp.gain.gain;
+   if(typeof gp.cancelAndHoldAtTime==='function')gp.cancelAndHoldAtTime(now);
+   else{gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now)}
+   gp.linearRampToValueAtTime(0,now+fade);
+   lp.node.stop(now+fade+.015);
+   root.setTimeout(()=>{try{lp.node.disconnect()}catch{}try{lp.gain.disconnect()}catch{}},Math.round((fade+.06)*1000));
   }catch{}
   this.requestDraw();
  }
@@ -2974,7 +3219,7 @@ class SpectralPaint{
  /** Painting works anywhere in the file (the purple mask only decides what is heard and sent on). The session is a window of at most
      20 s around where the stroke starts; a stroke outside an open session GROWS it (whole hops, the strokes keep their place); beyond
      20 s the open window is applied (one undo step) and a new one opens there. */
- ensureSession(atFrame=null,margin=0){
+ ensureSession(atFrame=null,margin=0,brushSpan=0){
   const doc=this.ed.doc,core=P();if(!doc||!core)return null;
   if(this.session){
    if(sameAudioDoc(this.session.doc,doc))this.session.doc=doc;
@@ -2992,14 +3237,25 @@ class SpectralPaint{
     if(w0<s.a)a2=s.a-Math.min(Math.ceil((s.a-w0)/H),Math.floor((s.a-A)/H))*H;
     if(w1>s.b)b2=Math.min(B,w1);
     if(b2-a2<=max&&(a2<s.a||b2>s.b)){this.growSession(a2,b2);return this.session}
-    if(atFrame>=s.a&&atFrame<=s.b)return s;/* inside, only the margin cannot grow (mask edge or 20 s): paint in the open window */
-    this.notice(`Applying the open ${MAX_SEC} s spectral window (one undo step) — then paint on here.`);
-    this.autoApply=this.apply().then(()=>{this.autoApply=null;this.notice('Applied. The stroke continues in a new window.',2500)});
+    /* Avoid slicing a circular brush dab into a semicircle against an invisible internal 20 s window edge:
+       if the brush footprint (plus the STFT taper margin) overhangs s.a > A or s.b < B, auto-apply and re-center. */
+    const edgePad=Math.ceil(core.N/2+2*H);
+    const need=Math.min(Math.floor(max*.4),Math.max(0,brushSpan)+edgePad);
+    const hitsInternalEdge=(s.a>A&&atFrame-need<s.a)||(s.b<B&&atFrame+need>s.b);
+    if(atFrame>=s.a&&atFrame<=s.b&&!hitsInternalEdge)return s;
+    if(!this.autoApply){
+     this.notice(`Applying the open ${MAX_SEC} s spectral window (one undo step) — then paint on here.`);
+     this.autoApply=this.apply().then(()=>{this.autoApply=null;this.notice('Applied. The stroke continues in a new window.',2500)});
+    }
     return null;
    }
   }
   let a=A,b=B;
-  if(b-a>max){const c=clamp(Math.round(atFrame??(A+B)/2),A+max/2,B-max/2);a=Math.round(c-max/2);b=a+max}
+  if(b-a>max){
+   const c=clamp(Math.round(atFrame??(A+B)/2),A+max/2,B-max/2);
+   a=Math.max(A,Math.floor((c-max/2)/core.HOP)*core.HOP);
+   b=Math.min(B,a+max);
+  }
   if((b-a)/sr<MIN_SEC){this.notice('The audio is shorter than '+MIN_SEC*1000+' ms: nothing to paint.');return null}
   const lay=core.layout(a,b),C=Math.min(2,doc.channels.length),n=lay.frames*core.ROWS;
   const fields={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);fields.gain.push(g);fields.dy.push(new Float32Array(n));fields.dx.push(new Float32Array(n))}
@@ -3253,8 +3509,9 @@ class SpectralPaint{
   if(this.tool==='donor'&&!this.donorSlot){this.setTool('donorExtract');this.notice('No donor loaded yet — switched to DNA Extract. Trace a Lasso, drag a Box, or click From Mask.',3800);return true}
   const g=this.geometry(event.clientX,event.clientY);
   /* at least 1 s (and the brush / the stamp) of room around the stroke, so nothing thins out at a window edge */
+  const brushSpan=()=>Math.ceil(this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:this.size*g.framesPerPx);
   const margin=()=>{const sr=this.ed.doc.sampleRate,cl=this.tool==='clone'?(this.cloneMode==='heal'?this.size*2*g.framesPerPx:Math.abs(g.frame-(this.cloneOff?g.frame-this.cloneOff.frame:this.cloneSrc?.frame??g.frame))):0,st=this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:0;return Math.round(Math.max(sr,this.size*g.framesPerPx+sr*.5,st+sr*.5,cl+this.size*g.framesPerPx+sr*.25))};
-  const s=this.ensureSession(g.frame,margin());
+  const s=this.ensureSession(g.frame,margin(),brushSpan());
   if(!s){
    if(this.autoApply){
     /* the open window is being applied: keep the gesture, replay it in the new window as soon as that is ready */
@@ -3264,7 +3521,7 @@ class SpectralPaint{
     root.addEventListener('pointermove',keep,true);root.addEventListener('pointerup',rel,true);root.addEventListener('pointercancel',rel,true);
     this.autoApply.then(()=>{
      root.removeEventListener('pointermove',keep,true);root.removeEventListener('pointerup',rel,true);root.removeEventListener('pointercancel',rel,true);
-     const s2=this.ensureSession(this.geometry(first.clientX,first.clientY).frame,margin());if(!s2)return;
+     const s2=this.ensureSession(this.geometry(first.clientX,first.clientY).frame,margin(),brushSpan());if(!s2)return;
      this.startStroke(first,s2);for(const e of buf)this.strokeTo(e);
      if(released)this.finishStroke?.();
     });
@@ -3307,6 +3564,11 @@ class SpectralPaint{
   if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,frame:g.frame};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();return}
   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(dist/Math.max(2,this.size*.25)));
   const g1=this.geometry(e.clientX,e.clientY,st.lane,rect),dU=(g1.u-st.last.u)/steps,dF=(g1.frame-st.last.frame)/steps;
+  const s=this.session,doc=this.ed.doc;
+  if(s&&doc&&(s.a>0||s.b<doc.frames)){
+   const pad=this.size*g1.framesPerPx+P().N/2;
+   if((s.a>0&&g1.frame-pad<s.a)||(s.b<doc.frames&&g1.frame+pad>s.b))st.clippedEdge=true;
+  }
   for(let i=1;i<=steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
   st.last={x:e.clientX,y:e.clientY,u:g1.u,frame:g1.frame};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();
  }
@@ -3584,6 +3846,7 @@ class SpectralPaint{
   let uBytes=this.undoBytes(),pruned=0;
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0;pruned++}
   if(pruned)this.notice(`Many open strokes (${this.activeStrokeCount()}) — oldest undo snapshots trimmed; click Apply Spectral to bake cleanly.`,4200);
+  else if(st.clippedEdge)this.notice(`Reached the ${MAX_SEC} s spectral window edge — paint there again to auto-apply and continue seamlessly.`,3600);
   else if(this.activeStrokeCount()===SOFT_APPLY_STROKES)this.notice(`${SOFT_APPLY_STROKES} open spectral strokes — click Apply Spectral anytime to bake into 1 clean audio baseline.`,3800);
   this.flushVis();
   this.ed.setStatus(`Spectral stroke ${this.undoStack.length} · rendering audio to match visual…`);
@@ -3928,6 +4191,16 @@ class SpectralPaint{
    if(this.dirty&&!this.bypassPreview&&(s.a>0||s.b<doc.frames)){
     const rx0=clamp(x0,0,W),rx1=clamp(x1,0,W);
     if(rx1>rx0){ctx.save();ctx.fillStyle='rgba(103,232,249,.65)';ctx.fillRect(rx0,H-2*ky,rx1-rx0,2*ky);ctx.restore()}
+    const hx=this.hover?(this.hover.x-rect.left)*k:null,near=(this.size*2+24)*k;
+    const showL=s.a>0&&x0>=0&&x0<=W&&(this.stroke?.clippedEdge||(hx!=null&&Math.abs(hx-x0)<=near));
+    const showR=s.b<doc.frames&&x1>=0&&x1<=W&&(this.stroke?.clippedEdge||(hx!=null&&Math.abs(hx-x1)<=near));
+    if(showL||showR){
+     ctx.save();ctx.strokeStyle='rgba(103,232,249,.42)';ctx.lineWidth=1*k;ctx.setLineDash([4*k,4*k]);
+     ctx.beginPath();
+     if(showL){ctx.moveTo(x0,0);ctx.lineTo(x0,H)}
+     if(showR){ctx.moveTo(x1,0);ctx.lineTo(x1,H)}
+     ctx.stroke();ctx.restore();
+    }
    }
    /* Keep the purple selection mask / yellow caret / split markers visibly drawn on top of opaque liveImage pixels! */
    if(liveRect&&!this.isScratch()&&typeof ed.drawEditOverlay==='function'){
@@ -4052,10 +4325,14 @@ class SpectralPaint{
   if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k,rect);
   if(RHYTHM_TOOLS.has(this.tool)&&this.painting()&&this.rhythm.mode!=='off')this.drawRhythm(ctx,W,H,k);
   if(this.loupe&&this.hover){/* the region the loupe plays */
-   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y,null,rect),sr=doc.sampleRate,uh=u=>(g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*ky;
-   const bwOct=Math.log2((1+1/(2*lp.Q))/Math.max(.05,1-1/(2*lp.Q))),u0=core.hzToU(lp.hz,sr),du=bwOct*Math.LN2/Math.log(core.maxHz(sr)/core.MIN_HZ)/2;
-   const x0=X(lp.a),x1=X(lp.b),y0=uh(u0+du),y1=uh(u0-du);ctx.save();ctx.fillStyle='rgba(250,204,21,.10)';ctx.strokeStyle='rgba(250,204,21,.85)';ctx.lineWidth=1.2*k;ctx.setLineDash([3*k,3*k]);ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.strokeRect(x0,y0,x1-x0,y1-y0);
-   ctx.setLineDash([]);ctx.font=`600 ${9*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';ctx.fillText('listening',x0+2*k,y0-2*k);ctx.restore();
+   const lp=this.loupe,core=P(),f=this.fv(),g=this.geometry(this.hover.x,this.hover.y,null,rect),sr=doc.sampleRate,laneTop=g.lane*g.laneH*ky,laneBot=(g.lane+1)*g.laneH*ky;
+   const uh=u=>clamp((g.lane*g.laneH+(1-(u-f.lo)/(f.hi-f.lo))*g.laneH)*ky,laneTop,laneBot);
+   const full=(lp.oct||this.loupeOct)>=LOUPE_OCT_MAX-.05;
+   const y0=full?laneTop:uh(core.hzToU(lp.fHi||lp.hz,sr)),y1=full?laneBot:uh(core.hzToU(lp.fLo||lp.hz,sr));
+   const x0=X(lp.a),x1=X(lp.b);ctx.save();ctx.fillStyle='rgba(250,204,21,.10)';ctx.strokeStyle='rgba(250,204,21,.85)';ctx.lineWidth=1.2*k;ctx.setLineDash([3*k,3*k]);ctx.fillRect(x0,y0,x1-x0,Math.max(4*ky,y1-y0));ctx.strokeRect(x0,y0,x1-x0,Math.max(4*ky,y1-y0));
+   ctx.setLineDash([]);ctx.font=`600 ${9*k}px system-ui`;ctx.fillStyle='#fde68a';ctx.textBaseline='bottom';
+   const msLbl=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(1)+'s':this.loupeMs+'ms',octLbl=full?'Full':(lp.oct||this.loupeOct).toFixed(1)+' oct';
+   ctx.fillText(`listening · ${msLbl} · ${octLbl}`,x0+2*k,Math.max(laneTop+11*k,y0-2*k));ctx.restore();
   }
   const onResizeEdge=!this.isScratch()&&this.ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   if(this.hover&&this.painting()&&!onResizeEdge)this.drawCursor(ctx,rect,k,ky,W,H);
@@ -4074,13 +4351,13 @@ class SpectralPaint{
    /* the stamp's ghost: exactly the transform the sound gets (persistent warp + non-persistent scale/rotate/mirror) */
    const pl=this.stampPlace(g,this.hover.shift),st=this.stamp,x=this.stampXf,img=this.ghostImage(),soft=clamp(this.stampSoft,0,1),cw=pl.cw;
    const kx=core.HOP/g.framesPerPx*k,ksy=pl.uRow/g.uPerPx*ky,cy=yOfU(pl.u);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
    if(img){
     if(cw.identity)ctx.drawImage(img,-st.width/2,-st.height/2);
     else ctx.drawImage(img,cw.minX*st.width,cw.minY*st.height,(cw.maxX-cw.minX)*st.width,(cw.maxY-cw.minY)*st.height);
    }
    ctx.restore();
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);
    ctx.beginPath();
    if(cw.identity){
     ctx.rect(-st.width/2,-st.height/2,st.width,st.height);
@@ -4094,7 +4371,7 @@ class SpectralPaint{
    ctx.restore();
    ctx.strokeStyle=this.hover.alt?'rgba(244,63,94,.95)':(cw.identity?'rgba(255,255,255,.85)':'rgba(103,232,249,.92)');ctx.setLineDash([5*k,3*k]);ctx.stroke();
    if(soft>.01&&soft<.99){
-    ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx*x.fx,x.sy*x.fy);ctx.beginPath();
+    ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.beginPath();
     if(cw.identity){
      const iw=st.width*(1-soft),ih=st.height*(1-soft);
      ctx.rect(-iw/2,-ih/2,iw,ih);
@@ -4349,19 +4626,19 @@ class SpectralPaint{
   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
   this._partialDragging=false;this._pHover=null;this._tracksCache=null;
-  this.capture=null;this.extractLasso=null;this.loupeStop(.01);this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();this.closeStampPerspective();
+  this.capture=null;this.extractLasso=null;this.loupeStop(.01);this.closeLoupePopover();this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();this.closeStampPerspective();
   if(this.overlay)this.overlay.style.display='none';
   this.unwatchOverlayGeometry();
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.unmount();this.bindScratchCanvas(null);this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}
 function previewAsset(asset){for(const p of live){const a=p.displayAsset(asset);if(a!==asset)return a}return null}
 function needsRender(asset){const p=findForAsset(asset);return !!(p&&p.needsRender())}
 async function ensureRendered(asset){const p=findForAsset(asset);if(!p||!p.needsRender())return true;return p.ensureRendered()}
-root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,isStampWarpIdentity,stampToPcm,pcmToStamp,MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
+root.__XenSpectralPaint=Object.freeze({create:editor=>new SpectralPaint(editor),previewAsset,needsRender,ensureRendered,compileStampWarp,defaultStampWarp,mirrorStampWarpData,isStampWarpIdentity,buildLoupeLoopSamples,stampToPcm,pcmToStamp,MAX_SEC,TOOLS:Object.freeze(TOOLS.map(t=>t[0]))});
 })(typeof window!=='undefined'?window:globalThis);

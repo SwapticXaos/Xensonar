@@ -698,3 +698,235 @@ test('Audio Scratchpad supports full Spectral Paint editing, workspace session i
   sp.unmount();
 });
 
+test('Perspective & Warp header removes Persistent label, exposes H/V shape mirror icons, and separates shape vs. motif mirroring', () => {
+  const { sandbox } = loadSpectralRuntime();
+  const api = sandbox.__XenSpectralPaint;
+  const { defaultStampWarp, compileStampWarp, mirrorStampWarpData } = api;
+
+  /* 1) Mathematical exactness & involution of mirrorStampWarpData across all bend modes + skew + attractor */
+  for (const bendMode of ['arch', 'bulge', 'wave']) {
+    const w = Object.assign(defaultStampWarp(), {
+      A: { x: 0.08, y: 0.05 },
+      B: { x: 0.72, y: 0.22 },
+      C: { x: 0.02, y: 0.96 },
+      D: { x: 0.94, y: 0.84 },
+      bendH: 0.48,
+      bendV: -0.32,
+      bendSkew: 0.35,
+      bendMode,
+      attrX: 0.78,
+      attrY: 0.28,
+      attrPull: 0.6,
+    });
+    const cw = compileStampWarp(w);
+    const mh = mirrorStampWarpData(w, 'h');
+    const mv = mirrorStampWarpData(w, 'v');
+    const cwH = compileStampWarp(mh);
+    const cwV = compileStampWarp(mv);
+    const p1 = { x: 0, y: 0 };
+    const p2 = { x: 0, y: 0 };
+    for (const u of [0, 0.22, 0.5, 0.81, 1]) {
+      for (const v of [0, 0.27, 0.5, 0.76, 1]) {
+        cw.forward(u, v, p1);
+        cwH.forward(u, v, p2);
+        assert.ok(Math.abs(p2.x - (-p1.x)) < 1e-5 && Math.abs(p2.y - p1.y) < 1e-5,
+          `H-mirror (${bendMode}) mismatch at (${u},${v}): (${p1.x},${p1.y}) -> (${p2.x},${p2.y})`);
+        cwV.forward(u, v, p2);
+        assert.ok(Math.abs(p2.x - p1.x) < 1e-5 && Math.abs(p2.y - (-p1.y)) < 1e-5,
+          `V-mirror (${bendMode}) mismatch at (${u},${v}): (${p1.x},${p1.y}) -> (${p2.x},${p2.y})`);
+      }
+    }
+    /* Double mirror is exact involution (within IEEE-754 epsilon) */
+    const hh = mirrorStampWarpData(mh, 'h');
+    const vv = mirrorStampWarpData(mv, 'v');
+    for (const [label, res] of [['H', hh], ['V', vv]]) {
+      for (const k of ['A', 'B', 'C', 'D']) {
+        assert.ok(Math.abs(res[k].x - w[k].x) < 1e-12 && Math.abs(res[k].y - w[k].y) < 1e-12, `Double ${label}-mirror corner ${k} mismatch`);
+      }
+      assert.ok(Math.abs(res.bendH - w.bendH) < 1e-12 && Math.abs(res.bendV - w.bendV) < 1e-12);
+      assert.ok(Math.abs(res.bendSkew - w.bendSkew) < 1e-12 && res.bendMode === w.bendMode);
+      assert.ok(Math.abs(res.attrX - w.attrX) < 1e-12 && Math.abs(res.attrY - w.attrY) < 1e-12 && Math.abs(res.attrPull - w.attrPull) < 1e-12);
+    }
+  }
+
+  /* 2) Popover header has NO "Persistent" label and places H/V mirror buttons between title and Reset */
+  const sp = api.create(makeEditor());
+  sp.bar = sp.buildParams();
+  sp.toolsEl = sp.buildTools();
+  sp.setTool('stamp');
+  sp.toggleStampPerspective();
+  const pop = sp.stampPerspPopover;
+  assert.ok(pop, 'Perspective popover opens');
+  const head = pop.children[0];
+  assert.doesNotMatch(head.textContent, /Persistent/i, 'Popover header must NOT display "Persistent"');
+  const mhBtn = pop.querySelector('[data-xwe-persp-mirror="h"]');
+  const mvBtn = pop.querySelector('[data-xwe-persp-mirror="v"]');
+  const resetBtn = pop.querySelector('[data-xwe-persp-reset="true"]');
+  assert.ok(mhBtn && mvBtn && resetBtn, 'H mirror, V mirror, and Reset buttons must exist in header');
+  const actWrap = mhBtn.parentNode;
+  assert.equal(mvBtn.parentNode, actWrap, 'H and V shape-mirror buttons share the header actions row');
+  assert.equal(resetBtn.parentNode, actWrap, 'Reset shares the header actions row');
+  const idxH = actWrap.children.indexOf(mhBtn);
+  const idxV = actWrap.children.indexOf(mvBtn);
+  const idxR = actWrap.children.indexOf(resetBtn);
+  assert.ok(idxH >= 0 && idxV === idxH + 1 && idxR > idxV, 'H and V shape-mirror buttons sit right before Reset');
+
+  /* 3) Separate shape vs. motif mirroring:
+        Asymmetric right-leaning cutout quad (top-left clipped heavily at A=(0.45,0), B=(1,0), C=(0,1), D=(1,1))
+        + asymmetric motif (left half u<0.5 = 1.0, right half u>=0.5 = 0.05) */
+  const W = 40, H = 30;
+  const data = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      data[y * W + x] = x < W * 0.5 ? 1.0 : 0.05;
+    }
+  }
+  sp.stamp = { id: 'asym-stamp', name: 'Asym', width: W, height: H, data, grainData: new Float32Array(W * H).fill(0.8), ref: 1, uPerRow: 1 / 511, natU: 0.5 };
+  sp.stampPhase = 'stamping';
+  sp.stampXf = { sx: 1, sy: 1, rot: 0, fx: 1, fy: 1 };
+  sp.setStampWarp({
+    A: { x: 0.45, y: 0.0 }, B: { x: 1.0, y: 0.0 },
+    C: { x: 0.0, y: 1.0 }, D: { x: 1.0, y: 1.0 },
+    bendH: 0, bendV: 0, bendSkew: 0, bendMode: 'arch', attrPull: 0,
+  });
+
+  const out = { val: 0, grain: 0 };
+  /* Original: top-left (-0.42W, -0.42H) is clipped (0), top-right (+0.42W, -0.42H) is inside;
+     bottom-left (-0.30W, +0.35H) is bright (u<0.5), bottom-right (+0.30W, +0.35H) is dark (u>0.5). */
+  const pl0 = sp.stampPlace({ u: 0.5, frame: 1000 }, false);
+  assert.equal(sp.stampSample(-W * 0.42, -H * 0.42, pl0, out), 0, 'Original top-left is clipped');
+  assert.ok(sp.stampSample(W * 0.42, -H * 0.42, pl0, out) > 0, 'Original top-right is inside');
+  assert.ok(sp.stampSample(-W * 0.30, H * 0.35, pl0, out) > 0.7, 'Original motif is bright on left');
+  assert.ok(sp.stampSample(W * 0.30, H * 0.35, pl0, out) < 0.2, 'Original motif is dark on right');
+
+  /* Click Perspective H-mirror: BOTH silhouette AND motif mirror! */
+  mhBtn.click();
+  assert.equal(mhBtn.getAttribute('aria-pressed'), 'true', 'Shape H-mirror button reflects flipped quad orientation');
+  const plShapeFlip = sp.stampPlace({ u: 0.5, frame: 1000 }, false);
+  assert.ok(sp.stampSample(-W * 0.42, -H * 0.42, plShapeFlip, out) > 0, 'Mirrored shape top-left is now inside');
+  assert.equal(sp.stampSample(W * 0.42, -H * 0.42, plShapeFlip, out), 0, 'Mirrored shape top-right is now clipped');
+  assert.ok(sp.stampSample(-W * 0.30, H * 0.35, plShapeFlip, out) < 0.2, 'Mirrored shape also mirrored motif -> left is now dark');
+  assert.ok(sp.stampSample(W * 0.30, H * 0.35, plShapeFlip, out) > 0.7, 'Mirrored shape also mirrored motif -> right is now bright');
+
+  /* Now toggle existing Stamp toolbar motif-only H-mirror (stampXf.fx = -1):
+     Silhouette MUST stay mirrored, while motif flips BACK to bright-on-left! */
+  sp.stampXf.fx = -1;
+  const plMotifBack = sp.stampPlace({ u: 0.5, frame: 1000 }, false);
+  assert.ok(sp.stampSample(-W * 0.42, -H * 0.42, plMotifBack, out) > 0, 'Motif-only mirror keeps mirrored shape top-left inside');
+  assert.equal(sp.stampSample(W * 0.42, -H * 0.42, plMotifBack, out), 0, 'Motif-only mirror keeps mirrored shape top-right clipped');
+  assert.ok(sp.stampSample(-W * 0.30, H * 0.35, plMotifBack, out) > 0.7, 'Motif-only mirror flips motif back -> left is bright again');
+  assert.ok(sp.stampSample(W * 0.30, H * 0.35, plMotifBack, out) < 0.2, 'Motif-only mirror flips motif back -> right is dark again');
+
+  /* 4) Pressing R next to Q/E must NOT clear or switch stampPhase out of stamping */
+  const rRes = sp.stampKey({ key: 'r', preventDefault() {} });
+  assert.equal(rRes, false, 'Pressing r in Stamp mode must be ignored');
+  assert.equal(sp.stampPhase, 'stamping', 'Pressing r must NOT switch stampPhase to selecting');
+  assert.ok(sp.stamp, 'Pressing r must NOT clear active stamp');
+  const qRes = sp.stampKey({ key: 'q', preventDefault() {} });
+  assert.equal(qRes, true, 'Q still rotates stamp');
+  assert.ok(sp.stampXf.rot < 0, 'Q rotates stamp counter-clockwise');
+
+  sp.unmount();
+});
+
+test('Listening Loupe builds click-free overlap-add loops, exposes H/V size popover with persistence, and supports QWERTZ hotkeys', () => {
+  const storageMap = new Map();
+  const { sandbox } = loadSpectralRuntime(storageMap);
+  const api = sandbox.__XenSpectralPaint;
+  const { buildLoupeLoopSamples } = api;
+
+  /* 1) Seamless overlap-add loop continuity (no fade-to-zero dip or seam discontinuity!) */
+  const sr = 48000;
+  const src = new Float32Array(sr);
+  const freq = 200; // exact integer cycles per 100ms, arbitrary phase at arbitrary cut
+  for (let i = 0; i < sr; i++) src[i] = 0.8 * Math.sin(2 * Math.PI * freq * (i / sr) + 0.7);
+  const a = 12345, b = 12345 + Math.round(sr * 0.32); // 320 ms loop
+  const looped = buildLoupeLoopSamples(src, a, b, sr);
+  assert.equal(looped.length, b - a);
+  /* Wrap-around seam out[n-1] -> out[0] must continue smoothly without dropping to 0 */
+  const maxSlope = 0.8 * 2 * Math.PI * freq / sr;
+  const wrapJump = Math.abs(looped[0] - looped[looped.length - 1]);
+  assert.ok(wrapJump < maxSlope * 2.5, `Overlap-add wrap seam must be sample-continuous (got jump ${wrapJump}, maxSlope ${maxSlope})`);
+  assert.ok(Math.abs(looped[0]) > 0.1 || Math.abs(looped[10]) > 0.1, 'Loop start must NOT dip to silence');
+
+  /* Near file end fallback (folds pre-roll into tail seamlessly) */
+  const endLoop = buildLoupeLoopSamples(src, sr - Math.round(sr * 0.32), sr, sr);
+  const endWrapJump = Math.abs(endLoop[0] - endLoop[endLoop.length - 1]);
+  assert.ok(endWrapJump < maxSlope * 2.5, `End-of-file pre-roll overlap wrap seam must be sample-continuous (got ${endWrapJump})`);
+
+  /* 2) Click on Loupe symbol opens H/V size popover, activates Loupe, and persists horizontal & vertical size */
+  let createdFilters = [];
+  sandbox.AudioContext = class FakeAC {
+    constructor() { this.currentTime = 1; this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createBuffer(ch, len, r) { return { numberOfChannels: ch, length: len, duration: len / r, copyToChannel() {} }; }
+    createBiquadFilter() {
+      const f = { type: 'lowpass', frequency: { value: 0, setTargetAtTime() {} }, Q: { value: 1, setTargetAtTime() {} }, gain: { value: 0 }, connect() {}, disconnect() {} };
+      createdFilters.push(f);
+      return f;
+    }
+    createGain() {
+      return { context: this, gain: { value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {} }, connect() {}, disconnect() {} };
+    }
+    createBufferSource() { return { buffer: null, loop: false, connect() {}, disconnect() {}, start() {}, stop() {} }; }
+  };
+
+  const sp = api.create(makeEditor(sr));
+  sp.bar = sp.buildParams();
+  sp.toolsEl = sp.buildTools();
+  assert.equal(sp.tool, 'select', 'Starts on Mask tool');
+
+  /* Hovering over spectrum in Mask mode MUST track this.hover so H works immediately */
+  sp.onHover({ currentTarget: sp.ed.options.detailCanvas, clientX: 200, clientY: 160, shiftKey: false, altKey: false });
+  assert.ok(sp.hover && sp.hover.x === 200 && sp.hover.y === 160, 'onHover must track pointer in Mask mode');
+
+  /* Click Loupe icon -> turns Loupe ON and opens H/V size popover */
+  sp.loupeBtn.click();
+  assert.equal(sp.loupeOn, true, 'Clicking Loupe icon activates Listening Loupe');
+  assert.ok(sp.loupePopover, 'Clicking Loupe icon opens H/V size popover');
+  const msSlider = sp.loupePopover.querySelector('[data-xwe-loupe-slider="ms"]');
+  const octSlider = sp.loupePopover.querySelector('[data-xwe-loupe-slider="oct"]');
+  assert.ok(msSlider && octSlider, 'Loupe popover exposes Horizontal (ms) and Vertical (oct) sliders');
+
+  /* Butterworth filter bus uses critically damped Q = 0.7071 (zero high-Q ringing) */
+  assert.ok(sp.loupe && sp.loupe.filters.length === 5, 'Persistent 5-stage bus (center tracker + 2x HPF + 2x LPF)');
+  assert.ok(createdFilters.every(f => Math.abs(f.Q.value - 0.7071) < 1e-3), 'All loupe filters must stay critically damped at Q=0.7071');
+
+  /* Adjust Horizontal & Vertical sliders -> updates loupeMs / loupeOct and persists */
+  msSlider.value = '80';
+  msSlider.dispatchEvent({ type: 'input', target: msSlider });
+  octSlider.value = '25';
+  octSlider.dispatchEvent({ type: 'input', target: octSlider });
+  assert.ok(sp.loupeMs > 1000, `Horizontal slider must widen time window (got ${sp.loupeMs} ms)`);
+  assert.ok(sp.loupeOct < 0.5, `Vertical slider must narrow frequency band (got ${sp.loupeOct} oct)`);
+
+  /* New instance restores persisted loupeMs & loupeOct */
+  const sp2 = api.create(makeEditor(sr));
+  assert.equal(sp2.loupeMs, sp.loupeMs, 'Horizontal loupe size persists across reload');
+  assert.ok(Math.abs(sp2.loupeOct - sp.loupeOct) < 1e-4, 'Vertical loupe size persists across reload');
+
+  /* Clicking Loupe icon again while popover is open turns Loupe OFF and closes popover */
+  sp.loupeBtn.click();
+  assert.equal(sp.loupeOn, false);
+  assert.equal(sp.loupePopover, null);
+
+  /* 3) QWERTZ keyboard support: + / - resize brush without AltGr, and AltGr+\ toggles A/B bypass */
+  const prevSize = sp.size;
+  assert.equal(sp.handleKey({ key: '+', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} }), true);
+  assert.ok(sp.size > prevSize, '+ increases brush size for German QWERTZ keyboards');
+  assert.equal(sp.handleKey({ key: '-', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} }), true);
+  assert.equal(sp.size, prevSize, '- decreases brush size');
+
+  sp.session = { renderedVersion: 1 };
+  sp.undoStack.push({ id: 1, tool: 'brush' });
+  assert.equal(sp.dirty, true);
+  assert.equal(sp.bypassPreview, false);
+  assert.equal(sp.handleKey({ key: '\\', ctrlKey: true, altKey: true, metaKey: false, shiftKey: false, preventDefault() {} }), true, 'AltGr+ß (\\) works for A/B compare on QWERTZ');
+  assert.equal(sp.bypassPreview, true);
+
+  sp.unmount();
+  sp2.unmount();
+});
+
+
+

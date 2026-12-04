@@ -52,6 +52,7 @@ const setIconButtonContent=(el,iconKey,label,iconAfter=false)=>{
  if(!el)return;
  const icon=$('span',{class:'xwe-btn-icon','aria-hidden':'true'});
  icon.innerHTML=WAVE_UI_ICONS[iconKey]||'';
+ if(!label){el.replaceChildren(icon);return}
  const text=$('span',{class:'xwe-btn-label'},label);
  el.replaceChildren(...(iconAfter?[text,icon]:[icon,text]));
 };
@@ -127,17 +128,19 @@ class Editor{
  this.meterPointerDown=e=>{if(e.button!==0)return;if(this.meterCanvas)this.meterCanvas.dataset.xweDownX=String(e.clientX);const region=this.meterPointerRegion(e);if(!region)return;this.beginEditPointer(e,region,this.meterCanvas)};
  this.meterDoubleClick=e=>{if(e.button!==0||!this.meterPointerRegion(e))return;if(this.meterCanvas){this.meterCanvas.dataset.xweSuppressClick='1';root.setTimeout(()=>{if(this.meterCanvas?.dataset.xweSuppressClick==='1')delete this.meterCanvas.dataset.xweSuppressClick},300)}this.stopAudio();this.options.stopSourcePreview?.();this.toggleGoldenMove(e,true)};
  this.bindMeterCanvas(options.meterCanvas);
- options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
+ options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel, or portaled Spectral Paint popovers), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement,p=this.paint;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)||!!p?.toolsEl?.contains(e.target)||!!p?.bar?.contains(e.target)||!!p?.stampPerspPopover?.contains(e.target)||!!p?.donorPopover?.contains(e.target)||!!p?.loupePopover?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
  handleKey(e){/* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */const host=this.options.detailCanvas?.closest?.('[tabindex]');
   /* WAVE-KEYS-03 room separation: FORGE-SLEEP-01 removes this listener while the Forge is parked */if(!this.options.detailCanvas?.isConnected)return;
-  const editable=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!!e.target.isContentEditable,foreign=!this.dialog?.contains(e.target)&&!!e.target.closest?.('[role=menu],[role=listbox],[role=dialog]'),zone=!!this.pointerOwnsKeys&&!editable&&!foreign,nav=!!e.target.closest?.('header')&&!e.target.closest('[data-xen-forge-room]')&&!editable&&!foreign;/* FORGE-SLEEP-01: the room navigation owns no edit key. Coming back by a header button leaves the focus on it; for the awake editor that counts as focus nowhere (Backspace/Delete/Ctrl+X cut at once, as after any other way in) */
+  const p=this.paint,inPaintUI=!!(p?.toolsEl?.contains(e.target)||p?.bar?.contains(e.target)||p?.stampPerspPopover?.contains(e.target)||p?.donorPopover?.contains(e.target)||p?.loupePopover?.contains(e.target));
+  const editable=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!!e.target.isContentEditable,foreign=!this.dialog?.contains(e.target)&&!inPaintUI&&!!e.target.closest?.('[role=menu],[role=listbox],[role=dialog]'),zone=!!this.pointerOwnsKeys&&!editable&&!foreign,nav=!!e.target.closest?.('header')&&!e.target.closest('[data-xen-forge-room]')&&!editable&&!foreign;/* FORGE-SLEEP-01: the room navigation owns no edit key. Coming back by a header button leaves the focus on it; for the awake editor that counts as focus nowhere (Backspace/Delete/Ctrl+X cut at once, as after any other way in) */
   /* only the EDIT keys are taken when the focus is on the Forge panel or nowhere: Escape, Space and the arrows stay with whoever owns them (e.g. the Taktometer menu) */
   const editKey=['Delete','Backspace'].includes(e.key)||((e.ctrlKey||e.metaKey)&&['x','c','v','z','y'].includes(String(e.key).toLowerCase())),weak=(host&&e.target===host)||/^(BODY|HTML)$/.test(e.target.tagName)||zone||nav;/* WAVE-KEYS-02: in the import view the editor panel is not open (edits come from the right-click menu); the edit keys run the SAME runEdit as that menu there too (Delete/Backspace = Ripple Delete, Ctrl+X/C/V/Z/Y) while the waveform or its Forge panel has focus */
   if(!this.overlay){if(!this.doc||this.menu?.contains(e.target)||!(e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||(host&&e.target===host)||/^(BODY|HTML)$/.test(e.target.tagName)||zone||nav)||editable)return;
    const mod=e.ctrlKey||e.metaKey,k=String(e.key).toLowerCase();let type=null;
    if(!mod&&['Delete','Backspace'].includes(e.key))type='delete';else if(mod&&!e.shiftKey&&!e.altKey&&k==='x')type='cut';else if(mod&&!e.shiftKey&&!e.altKey&&k==='c')type='copy';else if(mod&&!e.shiftKey&&!e.altKey&&k==='v')type='insert';else if(mod&&k==='z')type=e.shiftKey?'redo':'undo';else if(mod&&k==='y')type='redo';
    if(type){e.preventDefault();e.stopImmediatePropagation();this.runEdit(type)}return}
-  if(!this.overlay||this.menu?.contains(e.target)||!(this.dialog?.contains(e.target)||e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||(weak&&editKey)))return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
+  const editorOwnsKey=this.dialog?.contains(e.target)||inPaintUI||e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||e.target===this.scratchCanvas||zone||(weak&&editKey);
+  if(!this.overlay||this.menu?.contains(e.target)||!editorOwnsKey)return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
   // Hotkeys only when editor or waveform owns focus; other XenSonar instruments keep their keyboard events.
   e.stopImmediatePropagation();
   if(input){
@@ -151,7 +154,7 @@ class Editor{
   if(this.paint?.handleKey(e))return;
   if(e.key==='Escape'){e.preventDefault();if(this.sendPopover){this.closeSendPopover();this.sendButton?.focus({preventScroll:true});return}if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
   if(mod){const key=e.key.toLowerCase();if(['z','y','c','x','v','a'].includes(key)){e.preventDefault();if(key==='z')this.runEdit(e.shiftKey?'redo':'undo');if(key==='y')this.runEdit('redo');if(key==='c')this.runEdit('copy');if(key==='x')this.runEdit('cut');if(key==='v'){if(e.shiftKey)this.openMixPane();else this.runEdit(e.altKey?'overwrite':'insert')}if(key==='a'){this.doc=core().setSelection(this.doc,0,this.doc.frames);this.applySelection();this.refresh(false)}}return}
-  if(e.code==='Space'){e.preventDefault();if(this.paint?.hasPreview())this.preview('document');else this.preview('chain');return}/* open spectral edits: Space always hears them */
+  if(e.code==='Space'){e.preventDefault();if(this.audioNode||this._previewPreparing){this.stopAudio();this.setStatus('Playback stopped.');return}if(this.loopPlaying){this.triggerLoopPlay();return}if(this.paint?.hasPreview())this.preview('document');else this.preview('chain');return}/* open spectral edits: Space always hears them */
   if(e.key==='z'||e.key==='Z'){e.preventDefault();this.snapZero();return}
   if(['Delete','Backspace'].includes(e.key)){e.preventDefault();this.runEdit('delete');return}
   if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();let f=this.doc.selection.start;if(e.key==='Home')f=0;else if(e.key==='End')f=this.doc.frames;else f=clamp(f+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?Math.round(this.doc.sampleRate*.01):1),0,this.doc.frames);this.doc=core().setSelection(this.doc,f,f);this.applySelection();this.refresh(false)}
@@ -337,14 +340,42 @@ class Editor{
   this.runEdit('copy');
   this.setStatus('Scratchpad selection copied · click the upper waveform and Insert or Mix Paste.');
  }
+ syncScratchCanvasSize(){
+  const canvas=this.scratchCanvas;
+  if(!canvas)return false;
+  const rect=canvas.getBoundingClientRect?.();
+  const rw=rect?.width||canvas.clientWidth||0,rh=rect?.height||canvas.clientHeight||0;
+  if(!(rw>=32&&rh>=32))return false;
+  const tw=Math.max(64,Math.round(rw)),th=Math.max(64,Math.round(rh));
+  if(canvas.width===tw&&canvas.height===th)return false;
+  canvas.width=tw;canvas.height=th;
+  return true;
+ }
  drawScratchpad(){
   const canvas=this.scratchCanvas;
   if(!canvas)return;
+  const resized=this.syncScratchCanvasSize();
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   ctx.fillStyle='#050a14';ctx.fillRect(0,0,w,h);
   const d=this.activeWorkspace==='scratch'?this.doc:this.scratchContext?.doc;
   this.scratchRoot?.setAttribute('data-has-audio',String(!!d));
-  if(!d){ctx.fillStyle='#9ca3bb';ctx.font='12px system-ui';ctx.fillText('Copy above → Paste here → edit → Copy → place above',12,43);return}
+  if(!d){
+   ctx.save?.();
+   ctx.fillStyle='#9ca3bb';ctx.font='12px system-ui';ctx.textBaseline='middle';
+   const full='Copy above → Paste here → edit → Copy → place above';
+   const fullW=typeof ctx.measureText==='function'?ctx.measureText(full).width:full.length*6.8;
+   if(fullW<=w-24){
+    ctx.textAlign='center';ctx.fillText(full,w/2,Math.min(h/2,Math.max(24,h*0.45)));
+   }else{
+    ctx.textAlign='center';const cy=Math.min(h/2,Math.max(28,h*0.45));
+    ctx.fillText('Copy above → Paste here',w/2,cy-8);
+    ctx.fillText('Edit → Copy → place above',w/2,cy+9);
+   }
+   ctx.restore?.();
+   if(this.scratchInfo)this.scratchInfo.textContent='Empty';
+   if(resized)this.paint?.requestDraw?.();
+   return;
+  }
   // Draw through the already shared stereo waveform renderer's canonical asset contract.
   // Using {channels:...} silently rendered MONO and no waveform.
   // W29/P6: cache the *asset identity*, not the changing selection/document wrapper.
@@ -368,6 +399,7 @@ class Editor{
    ctx.strokeStyle='#be9ffa';ctx.lineWidth=1.5;ctx.strokeRect(from+.5,top+.5,Math.max(1,to-from-1),Math.max(1,height-1));
   }
   this.scratchInfo&&(this.scratchInfo.textContent=`${(d.frames/d.sampleRate).toFixed(3)} s · ${d.channels.length===2?'Stereo':'Mono'} · ${d.frames} frames`);
+  if(resized)this.paint?.requestDraw?.();
  }
  onScratchPointerMove(event){
   if(this.activeWorkspace!=='scratch'||!this.doc){this.scratchCanvas.style.cursor='pointer';return}
@@ -1399,7 +1431,7 @@ class Editor{
    this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeSendPopover();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
-  this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
+  this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.scratchResizeObserver?.disconnect();this.scratchResizeObserver=null;if(this.scratchResizeFrame){root.cancelAnimationFrame?.(this.scratchResizeFrame);this.scratchResizeFrame=0}this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
   if(wasOpen)root.dispatchEvent(new CustomEvent('xensonar:wave-editor-visibility',{detail:{open:false}}));
   if(wasOpen){globalThis.__XenForgeRawGain?.setMode('volume');this.setEnabled(false);this.previousFocus?.focus?.({preventScroll:true})}
  }
@@ -1512,7 +1544,7 @@ class Editor{
  /* Row 2 left-to-right: Channels · View/Cursor/Snap · A/B & Fused WAV Download | Right dock: Preview FX (under Play) · Apply / Bake (under Loop) */
  const tool=$('div',{class:'xwe-toolbar'}),toolMain=$('div',{class:'xwe-toolbar-main'});
  this.channelModes=$('div',{class:'xwe-channel-modes',role:'group','aria-label':'Channel Selection'});
- for(const [value,label] of [['L','L'],['R','R'],['all','L+R']])this.channelModes.append(button(label,()=>this.setChannel(value),{'data-xwe-channel-mode':value,'aria-pressed':String(this.channel===value),title:value==='all'?'Edit Both Channels':`Channel ${value} bearbeiten`}));
+ for(const [value,label] of [['L','L'],['R','R'],['all','L+R']])this.channelModes.append(button(label,()=>this.setChannel(value),{'data-xwe-channel-mode':value,'aria-pressed':String(this.channel===value),title:value==='all'?'Edit Both Channels':`Edit Channel ${value}`}));
  if(this.doc.channels.length>1)toolMain.append(this.channelModes);
  const navGroup=$('div',{class:'xwe-tool-group xwe-tool-group-nav'});
  const snapZeroBtn=button('',()=>this.snapZero(),{class:'xwe-btn-snap-zero','data-xwe-snap-zero':'true',title:'Move the caret or both ends of the selection to the nearest zero crossing (within 5 ms): cuts, mutes and pastes then do not click · Z'});
@@ -1671,12 +1703,22 @@ class Editor{
   button('Fade In',()=>this.scratchAction('fadeIn'),{'aria-label':'Fade In',title:'Fade from silence · selected range, or entire pad'}),
   button('Fade Out',()=>this.scratchAction('fadeOut'),{'aria-label':'Fade Out',title:'Fade to silence · selected range, or entire pad'})
  );
- this.scratchCanvas=$('canvas',{width:850,height:220,'aria-label':'Scratchpad waveform & spectral canvas · use any Spectral Paint tool, left-click to select, right-click for editing and effects','data-xwe-scratch-wave':'true'});
+ this.scratchCanvas=$('canvas',{width:480,height:220,'aria-label':'Scratchpad waveform & spectral canvas · use any Spectral Paint tool, left-click to select, right-click for editing and effects','data-xwe-scratch-wave':'true'});
  canvasOwners.set(this.scratchCanvas,this);
  this.paint?.bindScratchCanvas?.(this.scratchCanvas);
  this.scratchCanvas.addEventListener('pointerdown',e=>this.beginScratchPointer(e),true);
  this.scratchCanvas.addEventListener('contextmenu',e=>this.contextMenu(e));
  this.scratchCanvas.addEventListener('pointermove',e=>this.onScratchPointerMove(e));
+ this.scratchResizeObserver?.disconnect();
+ this.scratchResizeObserver=null;
+ if(root.ResizeObserver){
+  const scheduleScratchResize=()=>{
+   if(this.scratchResizeFrame)return;
+   this.scratchResizeFrame=root.requestAnimationFrame?.(()=>{this.scratchResizeFrame=0;if(this.syncScratchCanvasSize())this.drawScratchpad()})||0;
+  };
+  this.scratchResizeObserver=new ResizeObserver(scheduleScratchResize);
+  this.scratchResizeObserver.observe(this.scratchCanvas);
+ }
  scratchWorkspace.append(scratchActions,this.scratchCanvas);
  this.syncScratchStampUI();
  fxHeader.append(scratchHeader);
@@ -2897,8 +2939,8 @@ class Editor{
  }
  playSelection(){if(this.audioNode||this._previewPreparing){this.stopAudio();this.setStatus('Playback stopped.');return}return this.preview('document')}
  playFromSec(sec){if(!this.doc||!this.overlay||!Number.isFinite(sec))return false;if(this.activeWorkspace==='scratch')this.changeWorkspace('project');const sr=this.doc.sampleRate||44100,total=this.doc.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));void this.preview('document',{from,to:total});return true}
- /* TAKT-SEEK: restart the running preview at another point (same mode, same end) */
- seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const from=clamp(Math.round(sec*t.sampleRate),0,Math.max(0,t.sourceFrames-1));void this.preview(t.mode,{from,to:t.endFrame});return true}
+ /* TAKT-SEEK: restart the running preview at another point; strictly bound to the purple mask when clicking inside it, or play to file end when clicking outside / with no mask */
+ seekToSec(sec){const t=this.transport;if(!this.audioNode||!t||!Number.isFinite(sec))return false;const sr=t.sampleRate||this.doc?.sampleRate||44100,total=t.sourceFrames||this.doc?.frames||0;if(total<=0)return false;const from=clamp(Math.round(sec*sr),0,Math.max(0,total-1));const sel=(this.activeWorkspace!=='scratch'&&this.doc?.selection&&this.doc.selection.end>this.doc.selection.start)?this.doc.selection:null;const insideMask=!!(sel&&from>=sel.start&&from<sel.end);const to=insideMask?((t.mode==='chain'&&t.endFrame>=sel.end)?Math.min(total,t.endFrame):Math.min(total,sel.end)):total;void this.preview(t.mode,{from,to});return true}
  /** Seamlessly hot-swaps running document playback at the current playhead when a spectral render finishes or A/B toggles. */
  refreshPlayingSpectralPreview(){
   const t=this.transport;
@@ -2985,7 +3027,7 @@ class Editor{
   }
   if(this.exportButton){
    const baseLabel=isFlac?'FLAC':'WAV';
-   const label=progressPct!=null?`${baseLabel} ${Math.round(progressPct)}%`:baseLabel;
+   const label=progressPct!=null?`${Math.round(progressPct)}%`:'';
    setIconButtonContent(this.exportButton,'download',label);
    this.exportButton.disabled=!!this._exportBusy||!this.doc?.frames;
    this.exportButton.dataset.format=isFlac?'flac':'wav';
