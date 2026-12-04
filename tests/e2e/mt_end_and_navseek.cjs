@@ -32,14 +32,14 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html'),dir=fs.mkdt
  await p.getByRole('button',{name:/Play from cursor/}).click();await p.waitForTimeout(900);
  const xIn=th.x+th.width*.6;await p.mouse.click(xIn,th.y+th.height/2);await p.waitForTimeout(700);
  const c1=await label();assert.notEqual(c1,c0,'a click inside the view window moved the play position: '+c1);assert(await playing(),'keeps playing');
- const ph1=await p.locator('.xmt .ph').evaluate(e=>parseFloat(e.style.left));
+ const ph1=await p.locator('.xmt .ph').evaluate(e=>(+((e.style.transform.match(/translate3d\(([-\d.]+)px/)||[])[1]??parseFloat(e.style.left))));
  // drag the window: no seek
  await p.mouse.move(th.x+th.width*.5,th.y+th.height/2);await p.mouse.down();await p.mouse.move(th.x+th.width*.5+60,th.y+th.height/2,{steps:6});await p.mouse.up();await p.waitForTimeout(500);
  assert.equal(await label(),c1,'dragging the window does not seek');
  await p.getByRole('button',{name:/^Stop|■/}).first().click().catch(()=>{});await p.waitForTimeout(400);
  // 3) MT-FOLLOW-01: zoomed in, the view turns the page with the playhead; Follow off: it stays
  const sc=p.locator('#xmt-tracks');await rail.focus();for(let i=0;i<10;i++){await p.keyboard.press('+');await p.waitForTimeout(60)}await p.keyboard.press('Home');await p.waitForTimeout(400);
- const geo=()=>sc.evaluate(el=>{const ph=document.querySelector('.xmt .ph');return {sl:el.scrollLeft,cw:el.clientWidth,phl:parseFloat(ph.style.left),vis:ph.style.display!=='none'}});
+ const geo=()=>sc.evaluate(el=>{const ph=document.querySelector('.xmt .ph');return {sl:el.scrollLeft,cw:el.clientWidth,phl:(+((ph.style.transform.match(/translate3d\(([-\d.]+)px/)||[])[1]??parseFloat(ph.style.left))),vis:ph.style.display!=='none'}});
  await p.locator('.xmt button',{hasText:'⏮'}).first().click();await p.getByRole('button',{name:/Play from cursor/}).click();
  let g=null,turned=false;for(let i=0;i<30&&!turned;i++){await p.waitForTimeout(300);g=await geo();turned=g.sl>0}
  assert(turned,'the view turned the page while playing: '+JSON.stringify(g));const inView=g.phl>=g.sl+240-2&&g.phl<=g.sl+g.cw+2;assert(inView,'the playhead is inside the view: '+JSON.stringify(g));

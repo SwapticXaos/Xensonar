@@ -17,3 +17,13 @@ opened. Saved data was not lost, but what you heard and edited there was the wro
 Test: `tests/e2e/room_boot_away.cjs`; long_bars_play_save is green again.
 Also: the Melodic Loop e2e tests picked `canvas.last()`, which is now the overview's new canvas;
 they address the note grid directly (7 tests green again).
+
+## Follow-up: remaining long-standing reds (CI-GREEN-02)
+- MT-PLAYHEAD-02 (`src/post-oct/032-xen-room-multitrack.js`): the AI Studio perf pass measures the
+  playhead height only when the track count changes; lanes that change height (automation, zoom)
+  left the line short. It is now also re-measured every 30 frames.
+- Tests followed the AI Studio changes (no behaviour change): Multitrack playhead moves via
+  `transform` (mt_end_and_navseek, multitrack_playhead_navseek); the meta drag ghost is English
+  ("COPY", meta_copy_root_follow); the grid layer caches its static lines offscreen, so the
+  edgeLines check compares real pixels (room5_grid_layer_equivalence); forge_playhead_smoothness
+  waits for the header instead of a fixed 1.8 s (red on the slower CI machine).

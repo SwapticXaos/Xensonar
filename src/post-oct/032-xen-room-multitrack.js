@@ -911,13 +911,13 @@ function XenMultitrackRoom(){
  const meterIdle=()=>{if(meterRef.current)meterRef.current.style.width='0';for(const el of trackMeters.current.values())el.style.width='0';meterFall.current.clear()};
  const meterShow=(el,key,v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);el.style.width=pos.toFixed(1)+'%';el.style.background=v>=1?'#ef4444':''};
  const resetPeak=()=>{peakHold.current=0;if(peakRef.current){peakRef.current.textContent='peak —';peakRef.current.classList.remove('clip')}};
- const startMeters=()=>{let lastTrackCount=-1,cachedScrollH=0,phShown=false;const loop=()=>{const b=engine.position();if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();return}
+ const startMeters=()=>{let lastTrackCount=-1,cachedScrollH=0,phShown=false,phFrames=0;const loop=()=>{const b=engine.position();if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();return}
   /* MT-END-01: without Loop the engine plans to infinity and played on silently after the last clip; the button stayed on Stop.
      Now it stops by itself once the song end plus 1.5 s of echo / reverb tail has passed and shows Play again (the cursor stays where
      playback started). Not while recording, and not when playback started behind the song end (metronome practice). */
   {const P0=projectRef.current,end=songEndRef.current,tail=1.5*(P0?.bpm||120)/60;if(P0&&!P0.loop.on&&!recRef.current&&end>0&&playFromRef.current<end&&b>=end+tail){stopPlayback();setStatus('End of the song · press Play to hear it again');return}}
   const sc=scrollRef.current,P0=projectRef.current,z=P0?.zoom||0;
-  if(phRef.current){const ph=phRef.current;if(!phShown){ph.style.display='block';phShown=true}const tc=P0?.tracks?.length??0;if(sc&&tc!==lastTrackCount){lastTrackCount=tc;cachedScrollH=sc.scrollHeight;const h=cachedScrollH+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}ph.style.transform=`translate3d(${240+b*z}px,0,0)`}
+  if(phRef.current){const ph=phRef.current;if(!phShown){ph.style.display='block';phShown=true}const tc=P0?.tracks?.length??0;/* MT-PLAYHEAD-02: lanes can change height without the track count changing (automation, zoom): re-measure every 30 frames too */if(sc&&(tc!==lastTrackCount||++phFrames>=30)){lastTrackCount=tc;phFrames=0;cachedScrollH=sc.scrollHeight;const h=cachedScrollH+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}ph.style.transform=`translate3d(${240+b*z}px,0,0)`}
   /* MT-FOLLOW-01: page-wise follow – when the playhead leaves the visible timeline (right edge, or left after a loop jump / seek) the view jumps so it stands near the left edge again; not while the navigator is dragged */
   {if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,sc.clientWidth-240);if(x>sc.scrollLeft+uw-6||x<sc.scrollLeft){sc.scrollLeft=Math.max(0,x-uw*.05);updateRail()}}}
   const lv=engine.level();if(meterRef.current)meterShow(meterRef.current,'#master',lv);

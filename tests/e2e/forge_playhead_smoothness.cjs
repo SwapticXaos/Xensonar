@@ -92,6 +92,12 @@ async function main() {
     });
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
     await new Promise(r => setTimeout(r, 1800));
+    // CI machines boot slower: wait for the header instead of trusting the fixed delay
+    for (let i = 0; i < 40; i++) {
+      const ok = await evalJS(`[...document.querySelectorAll('header button')].some(x => /MATERIAL FORGE/i.test(x.innerText))`).catch(() => false);
+      if (ok === true || ok?.result?.value === true) break;
+      await new Promise(r => setTimeout(r, 250));
+    }
 
     await evalJS(`(() => {
       const b = [...document.querySelectorAll('header button')].find(x => /MATERIAL FORGE/i.test(x.innerText));

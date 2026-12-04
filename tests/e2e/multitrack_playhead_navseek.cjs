@@ -20,7 +20,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const rail=p.locator('.rail.h');await rail.scrollIntoViewIfNeeded();const rb=await rail.boundingBox();
   await p.mouse.click(rb.x+rb.width*.75,rb.y+rb.height/2);await p.waitForTimeout(900);
   const c1=await label();const bar=Number((c1.match(/Cursor (\d+)\./)||[])[1]);assert(bar>=10,'the click at 75 % of the navigator moved the play position far to the right: '+c1);
-  const x1=await p.locator('.xmt .ph').evaluate(e=>parseFloat(e.style.left));await p.waitForTimeout(700);const x2=await p.locator('.xmt .ph').evaluate(e=>parseFloat(e.style.left));
+  const x1=await p.locator('.xmt .ph').evaluate(e=>(+((e.style.transform.match(/translate3d\(([-\d.]+)px/)||[])[1]??parseFloat(e.style.left))));await p.waitForTimeout(700);const x2=await p.locator('.xmt .ph').evaluate(e=>(+((e.style.transform.match(/translate3d\(([-\d.]+)px/)||[])[1]??parseFloat(e.style.left))));
   assert(x2>x1,'it keeps playing from there (playhead moves on): '+x1+' → '+x2);
   await p.getByRole('button',{name:/Stop/}).first().click();await p.waitForTimeout(400);
   // not playing: a click only scrolls the view (as before), the cursor stays

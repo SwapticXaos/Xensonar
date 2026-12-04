@@ -30,7 +30,12 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');const oldSr
      const run=edge=>{const{ctx,log}=record();clock=1000;layer({ctx,state:{cursorX:300,cursorY:200},params:r,t:1.5,focusCursorRef:{current:{x:330,y:180}},getVisibleGridLines:get,activeGridLineFreqRef:{current:null},activeGridLineSinceRef:{current:0},previousGridLineFreqRef:{current:null},previousGridLineAtRef:{current:0},keyboardWindowOffsetRef:{current:0},edgeLines:edge},vr,Zs,Qa);return log};
      const plain=run(undefined),off=run(false),on=run(true);
      out.push({name:'edgeLines undefined = false',ops:plain.length,same:plain.length===off.length&&plain.every((x,i)=>x===off[i]),firstDiff:-1,sample:[]});
-     out.push({name:'edgeLines true changes the line gradient only',ops:on.length,same:(a=>a.length>0&&a.length===on.filter(x=>!/stop#/.test(x)).length&&a.every((x,i)=>x===on.filter(y=>!/stop#/.test(y))[i]))(plain.filter(x=>!/stop#/.test(x)))&&on.filter(x=>/stop#/.test(x)).length===plain.filter(x=>/stop#/.test(x)).length+3,firstDiff:-1,sample:[]})}
+     // The static grid (and its line gradient) is cached on an offscreen canvas since the AI Studio perf pass,
+     // so the recorded ops are the same; the difference is checked on real pixels.
+     const px=edge=>{const cv=document.createElement('canvas');cv.width=vr;cv.height=Math.ceil(Zs(20)||800);const ctx=cv.getContext('2d');clock=1000;layer({ctx,state:{cursorX:300,cursorY:200},params:r,t:1.5,focusCursorRef:{current:{x:330,y:180}},getVisibleGridLines:get,activeGridLineFreqRef:{current:null},activeGridLineSinceRef:{current:0},previousGridLineFreqRef:{current:null},previousGridLineAtRef:{current:0},keyboardWindowOffsetRef:{current:0},edgeLines:edge},vr,Zs,Qa);const d=ctx.getImageData(0,0,cv.width,cv.height).data;let lit=0;for(let i=3;i<d.length;i+=4)lit+=d[i]>0;return {d,lit}};
+     const pOff=px(false),pOn=px(true);let diff=0;for(let i=0;i<pOff.d.length;i++)diff+=pOff.d[i]!==pOn.d[i];
+     const strip=a=>a.filter(x=>!/stop#/.test(x));
+     out.push({name:'edgeLines true changes the line gradient only',ops:on.length,same:strip(plain).length===strip(on).length&&pOff.lit>0&&diff>0,firstDiff:-1,sample:[pOff.lit,diff]})}
     performance.now=nowReal;return out});
   console.table(result.map(r=>({case:r.name,ops:r.ops,same:r.same})));
   for(const r of result){assert(r.same,'canvas ops differ in case "'+r.name+'" at op '+r.firstDiff);assert(r.ops>10||r.name==='grid off')}

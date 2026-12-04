@@ -55,7 +55,7 @@ const ready=p=>p.waitForFunction(()=>window.__xenProbe&&__xenProbe.bridge.availa
   const before=await state();const preRfl=new Set(before.items.filter(i=>i.kind==='rootFollow').map(i=>i.id));
   await drag(matTile,'.xen-meta-lane[data-xen-meta-column="rootFollow"] .xen-meta-lane-items',async m=>{
     assert.ok(!m.lanes.some(l=>/is-drop-invalid/.test(l.cls)),'Material -> Root Follow is a valid drop (copy)');
-    assert.match(m.ghost,/KOPIE/,'ghost announces a copy');
+    assert.match(m.ghost,/COPY/,'ghost announces a copy');
   });
   const pre=[...preRfl];
   await p.waitForFunction(pre=>__xenProbe.meta.snapshot().items.filter(i=>i.kind==='rootFollow'&&!pre.includes(i.id)).length>=1,pre,{timeout:15000});
