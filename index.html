@@ -90600,7 +90600,7 @@ const TOOLS=[
  ['donorExtract','','Extract Timbre · Shift+U — surgically isolate any spectral region (Freehand Lasso, Box, or Purple Mask) into clean raw timbre audio, auto-loaded into the Donor Brush and saveable to the Donor Library or Forge Carrier'],
  ['donor','u','Donor Brush · U — paints the timbre of a donor (extracted via Extract Timbre, Donor Library incl. Dual Donor hybrids, or active Forge Donor) into the existing sound · Fuse · Resonance · Texture · Morph · Replace · Motion · Alt takes it back'],
  ['timbre','c','Timbre Pen · C — draw new pitched notes & glides carrying a Donor or Stamp\'s overtone structure + breath/air noise layer (stationary timbre; use Donor Brush U to imprint time-varying timbre onto existing audio) · Shift: lock pitch · Alt: carve'],
- ['clone','q','Clone · Q — Alt-click sets the source; paint copies what is there, shifted in time AND frequency (aligned: the offset stays) · Heal: fills from right next to the brush (clicks, coughs, stray tones)'],
+ ['clone','q','Clone · Q — Alt-click sets the source, right-click clears it; paint copies what is there (Aligned / Per stroke / Pinned · Free / Time / Pitch · Replace / Layer · ♪ semitones) · Heal: fills from right next to the brush (clicks, coughs, stray tones)'],
  ['gradient','j','Gradient · J — drag from A to B: the effect of the chosen tool (FX, Donor, Boost, Eraser, Dodge …) rises along the drag, in time and / or frequency, in a corridor of ± Size; the curve is the tip profile · Shift: straight in time or in frequency · Alt: the effect falls instead'],
  ['fx','x','FX Brush · X — paints an effect of the offline chain (distortion, flanger, reverb …) exactly where you paint, as strongly as the tip says; adjust the effect afterwards and the painted region follows · Alt takes it back'],
  ['dodge','d','Dodge / Burn · D — brightens the loud parts where you paint · Alt darkens them'],
@@ -91210,6 +91210,12 @@ class SpectralPaint{
   this.phaseMode=['whisper','robot'].includes(saved?.phaseMode)?saved.phaseMode:'whisper';
   this.cloneMode=['clone','heal'].includes(saved?.cloneMode)?saved.cloneMode:'clone';
   this.cloneSrc=null;this.cloneOff=null;
+  /* CLONE-02: how the offset follows (aligned = kept across strokes, stroke = every stroke starts at the source again, pinned = always
+     reads around the source point), which axes it uses, whether the copy replaces or is layered on top, and semitone snapping */
+  this.cloneAlign=['aligned','stroke','pinned'].includes(saved?.cloneAlign)?saved.cloneAlign:'aligned';
+  this.cloneAxis=['free','time','pitch'].includes(saved?.cloneAxis)?saved.cloneAxis:'free';
+  this.cloneBlend=['replace','layer'].includes(saved?.cloneBlend)?saved.cloneBlend:'replace';
+  this.cloneSnap=typeof saved?.cloneSnap==='boolean'?saved.cloneSnap:false;
   this.penPressure=typeof saved?.penPressure==='boolean'?saved.penPressure:true;
   this.gradTool=typeof saved?.gradTool==='string'?saved.gradTool:'fx';
   const defRhy={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};
@@ -91648,14 +91654,22 @@ class SpectralPaint{
   }
   this.morphAxes=morphAxes;
   this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
-  this.cloneModes=seg([['clone','Clone','Clone: Alt-click a source, then paint — the content of the source (shifted by the same offset in time and frequency) appears under the brush'],['heal','Heal','Heal: fills the brush with what is right next to it in time (left of the brush; Alt: right) — for clicks, coughs and stray tones']],'cloneMode','data-xwe-clone-mode','Clone mode');
+  this.cloneModes=seg([['clone','Clone','Clone: Alt-click a source, then paint — the content of the source appears under the brush · Right-click: clear the source (and its offset)'],['heal','Heal','Heal: fills the brush with what is right next to it in time (left of the brush; Alt: right) — for clicks, coughs and stray tones']],'cloneMode','data-xwe-clone-mode','Clone mode');
+  /* CLONE-02 options (shown with Clone) */
+  this.cloneAlignSeg=seg([['aligned','Aligned','Aligned: the offset between source and brush is set by the first stroke and kept for every further stroke (continue a copy across several strokes) · Right-click clears it'],
+   ['stroke','Per stroke','Per stroke: every new stroke starts reading at the source point again (the offset is set anew at each stroke start)'],
+   ['pinned','Pinned','Pinned: the brush always copies the spot around the source point, wherever you paint — repeat one sound moment along a stroke']],'cloneAlign','data-xwe-clone-align','Clone alignment');
+  this.cloneAxisSeg=seg([['free','Free','Free: the copy is shifted in time and frequency'],['time','Time','Time only: copy from another moment at the SAME pitch (vertical offset ignored)'],['pitch','Pitch','Pitch only: copy from the SAME moment at another pitch (doubling, octaves; horizontal offset ignored)']],'cloneAxis','data-xwe-clone-axis','Clone axis');
+  this.cloneBlendSeg=seg([['replace','Replace','Replace: the copy crossfades in and the original under the brush fades out (soft brush edges blend cleanly)'],['layer','Layer','Layer: the copy is ADDED on top, the original stays (doubling, thickening) · Intensity = level of the copy']],'cloneBlend','data-xwe-clone-blend','Clone blend');
+  this.cloneSnapBtn=$('button',{type:'button','data-xwe-clone-snap':'true',title:'Semitones: the pitch offset snaps to whole semitones (octave = 12) — a clean musical transposition','aria-pressed':'false',onclick:()=>{this.cloneSnap=!this.cloneSnap;this.sync()}},'♪ Semitones');
   this.vowelSeg=seg(Object.keys(VOWELS).map(v=>[v,v,'Vowel '+v+': formants '+VOWELS[v].map(f=>f[0]).join(' / ')+' Hz']),'vowel','data-xwe-vowel','Vowel');
   this.stampGroup=this.buildStampGroup();
   this.gradSelect=$('select',{class:'xwe-paint-select','data-xwe-grad-tool':'true',title:'Which effect the gradient lays down (with that tool\'s current settings)'});
   for(const [v,l] of [['fx','FX Brush'],['donor','Donor'],['brush','Brush'],['eraser','Eraser'],['dodge','Dodge / Burn'],['blur','Blur / Sharpen'],['smear','Delay Smear'],['phase','Phase'],['width','Width'],['freeze','Freeze'],['threshold','Threshold'],['formant','Vowel']])this.gradSelect.append($('option',{value:v},l));
   this.gradSelect.addEventListener('change',()=>{this.gradTool=this.gradSelect.value;this.gradSelect.blur();if(this.gradTool==='fx')this.fillFxSelect();if(this.gradTool==='donor')this.loadDonorLib();this.sync()});
   this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.liveGridGroup=this.buildLiveGridGroup();this.fxGroup=this.buildFxGroup();this.extractGroup=this.buildExtractGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
-  ctx.append(this.cloneModes,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
+  this.cloneSnapBtn.classList.add('xwe-paint-seg');
+  ctx.append(this.cloneModes,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
    input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();this.requestDraw()});
@@ -93710,6 +93724,9 @@ class SpectralPaint{
   if(!this.painting())return false;
   if(this.capture||this.extractLasso){event.preventDefault();event.stopPropagation();this.capture=null;this.extractLasso=null;this.requestDraw();return true}
   if(this.tool==='donorExtract'&&this.lastExtractShape){event.preventDefault();event.stopPropagation();this.lastExtractShape=null;this.requestDraw();return true}
+  /* CLONE-02: right-click clears the clone source and its kept offset — Alt-click sets a new one */
+  if(this.tool==='clone'){event.preventDefault();event.stopPropagation();this.ed.closeMenu?.();const had=!!(this.cloneSrc||this.cloneOff);this.cloneSrc=null;this.cloneOff=null;
+   this.notice(had?'Clone source cleared — Alt-click a new place to copy from.':'No clone source set — Alt-click the place to copy from.',2600);this.requestDraw();return true}
   if(this.tool==='stamp'||this.tool==='timbre'){
    event.preventDefault();event.stopPropagation();this.ed.closeMenu?.();
    const had=!!this.stamp;
@@ -93919,13 +93936,13 @@ class SpectralPaint{
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';this.cloneModes.hidden=t!=='clone';this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl;this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract'].includes(t),intensity:!['select','partial','livegrid','donorExtract'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
    this.syncSliderStates();
-   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneBlend','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
    const morphToolBtn=this.toolsEl?.querySelector('[data-xwe-paint-tool="morph"]');
@@ -93979,7 +93996,7 @@ class SpectralPaint{
  }
  savePrefs(){
   try{
-   const raw=JSON.stringify({engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
+   const raw=JSON.stringify({cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneBlend:this.cloneBlend,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
    if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
   }catch{}
  }
@@ -94344,6 +94361,7 @@ class SpectralPaint{
  }
  fieldsFor(tool){
   if(tool==='morph')return this._spaceHeld&&!STAR_MODES.has(this.morphMode)&&this.morphMode!=='relax'?['lx','ly','lg','lv']:[];/* Space-Lift: the added layer + the vacated source */
+  if(tool==='clone')return ['lx','ly','lg','lv'];/* CLONE-02: the copy is a layer */
   if(tool==='brush')return this.brushMode==='paint'?['add','grain']:[];
   if(ADD_TOOLS.has(tool))return ['add','grain'];
   if(tool==='gradient')return this.fieldsFor(this.gradTool);
@@ -94619,7 +94637,7 @@ class SpectralPaint{
   const g=this.geometry(event.clientX,event.clientY,this.laneLock);
   /* at least 1 s (and the brush / the stamp) of room around the stroke, so nothing thins out at a window edge */
   const brushSpan=()=>Math.ceil(this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:this.size*g.framesPerPx);
-  const margin=()=>{const sr=this.ed.doc.sampleRate,cl=this.tool==='clone'?(this.cloneMode==='heal'?this.size*2*g.framesPerPx:Math.abs(g.frame-(this.cloneOff?g.frame-this.cloneOff.frame:this.cloneSrc?.frame??g.frame))):0,st=this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:0;return Math.round(Math.max(sr,this.size*g.framesPerPx+sr*.5,st+sr*.5,cl+this.size*g.framesPerPx+sr*.25))};
+  const margin=()=>{const sr=this.ed.doc.sampleRate,cl=this.tool==='clone'?(this.cloneMode==='heal'?this.size*2*g.framesPerPx:Math.max(Math.abs(this.cloneOffset(g,'hover',false)?.frame||0),this.cloneSrc?Math.abs(g.frame-this.cloneSrc.frame):0)):0,st=this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:0;return Math.round(Math.max(sr,this.size*g.framesPerPx+sr*.5,st+sr*.5,cl+this.size*g.framesPerPx+sr*.25))};
   const s=this.ensureSession(g.frame,margin(),brushSpan());
   if(!s){
    if(this.autoApply){
@@ -94639,6 +94657,21 @@ class SpectralPaint{
   }
   this.startStroke(event,s);return true;
  }
+ /** CLONE-02 · the clone offset (target − source; frames, log-axis u) for a brush position g. phase: 'hover' (preview), 'start' (a
+     stroke begins: Aligned fixes it once, Per stroke anew), 'dab' (Pinned: every imprint reads around the source point). Axis locks
+     drop the other component; ♪ snaps the pitch part to whole semitones. Heal: right next to the brush (Alt: the other side). */
+ cloneOffset(g,phase,alt){
+  const fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame,uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u;
+  if(this.cloneMode==='heal')return {frame:this.size*2*g.framesPerPx*(alt?-1:1),u:0};
+  const src=this.cloneSrc;if(!src)return null;
+  let off;
+  if(this.cloneAlign==='aligned'){if(this.cloneOff)off=this.cloneOff;else{off={frame:fEff-src.frame,u:uEff-src.u};if(phase==='start')this.cloneOff=off}}
+  else if(this.cloneAlign==='stroke'&&phase!=='hover'&&phase!=='start'&&this.stroke?.off0)off=this.stroke.off0;
+  else off={frame:fEff-src.frame,u:uEff-src.u};
+  let fr=this.cloneAxis==='pitch'?0:off.frame,du=this.cloneAxis==='time'?0:off.u;
+  if(this.cloneSnap&&du){const sr=this.ed.doc.sampleRate,semi=Math.log(2)/12/Math.log(P().maxHz(sr)/P().MIN_HZ);du=Math.round(du/semi)*semi}
+  return {frame:fr,u:du};
+ }
  /** begins a stroke at a pointer position (a real event or a replayed one) and follows the pointer until it is released */
  startStroke(event,s){
   if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
@@ -94650,10 +94683,7 @@ class SpectralPaint{
   this.stroke={id:event.pointerId,t0:performance.now(),tool,chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},
    last:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},lane:g.lane,alt:event.altKey,shift:event.shiftKey};
   if(tool==='donor'&&this.donorSlot){this.lastDonorCol=Math.round(this.brushAt(g).col);s.donorAnchor||(s.donorAnchor={});if(s.donorAnchor[this.donorSlot]==null)s.donorAnchor[this.donorSlot]=Math.round(this.brushAt(g).col)}/* the donor's time 0 sits where it is first painted */
-  if(tool==='clone'){/* aligned clone: the offset (target − source) is fixed by the first stroke after a source was set, and kept */
-   const uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
-   if(this.cloneMode==='clone'){if(!this.cloneOff&&this.cloneSrc)this.cloneOff={frame:fEff-this.cloneSrc.frame,u:uEff-this.cloneSrc.u};this.stroke.off=this.cloneOff}
-   else{const hop=this.size*2*g.framesPerPx;this.stroke.off={frame:event.altKey?-hop:hop,u:0}}}
+  if(tool==='clone'){this.stroke.off=this.cloneOffset(g,'start',event.altKey);this.stroke.off0=this.stroke.off}
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
   if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g);
@@ -94757,9 +94787,11 @@ class SpectralPaint{
   if(tool==='phase'){const d=this.phaseMode==='robot'?-1:1;return alt?(i,r,ch,b,w)=>{F.phase[ch][i]=b.phase[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.phase[ch][i]=clamp(b.phase[ch][r]+d*I*w,-1,1)}}
   if(tool==='donor'){if(!this.donorSlot)return null;const n='dn:'+this.donorSlot+':'+this.donorMode;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
   if(tool==='fx'){const n='fx:'+this.fxType;return alt?(i,r,ch,b,w)=>{F[n][ch][i]=(b[n]?.[ch]?.[r]||0)*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F[n][ch][i]=clamp((b[n]?.[ch]?.[r]||0)+I*w,0,1)}}
-  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const dx=clamp(off.frame/P().HOP,-400,400),du=clamp(off.u,-.5,.5);
-   /* the warp reads the content at (m − dx, u − dy): the source, shifted by the fixed offset */
-   return (i,r,ch,b,w)=>{F.dx[ch][i]=b.dx[ch][r]+(dx-b.dx[ch][r])*w;F.dy[ch][i]=b.dy[ch][r]+(du-b.dy[ch][r])*w}}
+  if(tool==='clone'){const off=this.stroke?.off;if(!off)return null;const M=this.session.lay.frames,dx=clamp(off.frame/P().HOP,-M,M),du=clamp(off.u,-1,1),layer=this.cloneMode==='clone'&&this.cloneBlend==='layer';
+   /* CLONE-02: the copy is an ADDED layer (lx / ly = where it reads, lg = its weight) — not a warp of the cell itself. Replace fades the
+      original out by the same weight (lv), so a soft brush edge CROSSFADES source and original; the old warp read the cell from a point
+      BETWEEN target and source there (smeared material). Layer keeps the original (doubling). A stronger earlier copy in a cell stays. */
+   return (i,r,ch,b,w)=>{const k=clamp(w*(layer?I:1),0,1);if(k<b.lg[ch][r])return;F.lg[ch][i]=k;F.lx[ch][i]=dx;F.ly[ch][i]=du;if(!layer)F.lv[ch][i]=Math.max(b.lv[ch][r],k)}}
   if(tool==='freeze')return alt?(i,r,ch,b,w)=>{F.freeze[ch][i]=b.freeze[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.freeze[ch][i]=clamp(b.freeze[ch][r]+I*w,0,1)};
   if(tool==='blur'||tool==='dodge'||tool==='threshold'||tool==='width'){const n=FIELD_OF[tool];return (i,r,ch,b,w)=>{F[n][ch][i]=clamp(b[n][ch][r]+sgn*I*w,-1,1)}}
   if(tool==='smear')return alt?(i,r,ch,b,w)=>{F.smear[ch][i]=b.smear[ch][r]*Math.max(0,1-I*w)}:(i,r,ch,b,w)=>{F.smear[ch][i]=clamp(b.smear[ch][r]+I*w,0,1)};
@@ -94816,6 +94848,7 @@ class SpectralPaint{
    this.cells(col-rc,col+rc,0,R-1,(c,r)=>{const t=this.tipKern(Math.abs(c-col)/rc);if(!t)return 0;let e=0;for(const [fr,lv] of fs){const d=(r-fr)/sig;e=Math.max(e,lv*Math.exp(-d*d))}return t*e},this.writer(tool,alt),true,this.tipFlow(tool));
    return;
   }
+  if(tool==='clone'&&this.cloneMode==='clone'&&this.cloneAlign==='pinned')st.off=this.cloneOffset(g,'dab',alt);/* Pinned: every imprint reads around the source point */
   const put=this.writer(tool,alt);if(!put)return;
   const tip=this.tipFn(g,col,row),flow=this.tipFlow(tool);
   if(tool==='noise'){const keep=this.tone;this.tone=0;this.cells(col-rc,col+rc,row-rr,row+rr,tip,put,true,flow);this.tone=keep;return}
@@ -95693,7 +95726,7 @@ class SpectralPaint{
   }
   if(tool==='clone'){const sr=doc.sampleRate,v=this.activeViewport(),span=Math.max(1,v.end-v.start),f=this.fv();let off=this.stroke?.off||this.cloneOff;
    const uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
-   if(!off&&this.cloneSrc&&this.cloneMode==='clone')off={frame:fEff-this.cloneSrc.frame,u:uEff-this.cloneSrc.u};if(this.cloneMode==='heal')off={frame:this.size*2*g.framesPerPx*(this.hover.alt?-1:1),u:0};
+   if(!this.stroke)off=this.cloneOffset(g,'hover',!!this.hover.alt);
    ctx.save();clipToLane(g.lane);
    ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
    if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*lanePixH;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.ellipse(sx,sy,r,ry,0,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*ky);ctx.lineTo(sx,sy+6*ky);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
