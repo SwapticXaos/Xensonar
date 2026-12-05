@@ -113,25 +113,77 @@ function makeSpectralPaintCore(cfg){
     if(R){spec[1].re[o+k]=(zi+wi)/2;spec[1].im[o+k]=-(zr-wr)/2}
    }
   }
-  return {N,HOP,K,ROWS,sampleRate,a,b,lay,channels:C,spec};
+  return {N,HOP,K,ROWS,sampleRate,a,b,lay,channels:C,spec,excerpt};
  }
  const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,lx:0,ly:0,lg:0,lv:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
  function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
  const wrap=x=>x-TAU*Math.round(x*INV_TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
+ /* MORPH-BASS-01: the phase warp at N 2048 has 23 Hz bins — bass partials (55 Hz and its harmonics) are not resolved, a morph smears
+    them into each other. Where a warp (dy / dx / lift) is painted, the part of the warp's change below BASS_FC is computed by a second
+    core at four times the window (8192, 5.9 Hz bins, same hop and field columns) and exchanged for the 2048 one:
+      out = render2048 with the low part of (warped − original) taken out  +  low part of (warp8192 − original8192)
+    Both corrections are DIFFERENCES to the original, so untouched cells stay bit-exact, and outside the 8192 range nothing changes. */
+ const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=12;
+ let _bassCore=null;
+ function bassCorrected(an,fields,opts){
+  const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
+  const warpNames=['dy','dx','ly','lx','lg'].filter(n=>fields[n]?.[0]);if(!warpNames.length)return null;
+  const act=(arr,m,def)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==def)return true;return false};
+  let m0=-1,m1=-1;for(let m=0;m<M;m++){if(taper(lay,m)<=0)continue;let on=false;for(const n of warpNames){for(const f of fields[n])if(f&&act(f,m,0)){on=true;break}if(on)break}if(on){if(m0<0)m0=m;m1=m}}
+  if(m0<0)return null;
+  if(!_bassCore)_bassCore=makeSpectralPaintCore({N:4*N,HOP});
+  const H8=_bassCore.N,shift6=(H8-N)/2/HOP;if(shift6!==Math.round(shift6))return null;
+  /* the 8192 range: the edited columns ± 2 windows, on the hop grid of the session, at most BASS_MAX_SEC (from the first edit) */
+  const cOf=m=>lay.first+m*HOP+N/2;
+  let a1=Math.max(an.a,an.a+HOP*Math.floor((cOf(m0)-2*H8-an.a)/HOP)),b1=Math.min(an.b,cOf(m1)+2*H8);
+  if(b1-a1>BASS_MAX_SEC*sr)b1=a1+Math.round(BASS_MAX_SEC*sr);if(b1-a1<2*H8)return null;
+  const key=a1+':'+b1;let an8=an._bass8&&an._bass8.key===key?an._bass8.an:null;
+  if(!an8){an8=_bassCore.analyze(an.excerpt,sr,a1,b1);an._bass8={key,an:an8}}
+  const lay8=an8.lay,M8=lay8.frames,colOf=m8=>m8+(a1-an.a)/HOP-shift6;
+  /* weight of the exchange per 2048 column = the 8192 core's own edge taper there (0 outside its range) */
+  const beta=new Float32Array(M);for(let m8=0;m8<M8;m8++){const m=colOf(m8);if(m>=0&&m<M)beta[m]=taper(lay8,m8)}
+  const names=['gain','dy','dx','lx','ly','lg','lv'].filter(n=>fields[n]?.[0]),f8={};
+  for(const n of names){f8[n]=fields[n].map(src=>{const d=new Float32Array(M8*ROWS);if(FIELD_DEFAULTS[n])d.fill(FIELD_DEFAULTS[n]);for(let m8=0;m8<M8;m8++){const m=colOf(m8);if(m>=0&&m<M)d.set(src.subarray(m*ROWS,(m+1)*ROWS),m8*ROWS)}return d})}
+  const lowW=(n,k)=>{const f=k*sr/n,lo=BASS_FC-BASS_W/2,hi=BASS_FC+BASS_W/2;return f<=lo?1:f>=hi?0:.5+.5*Math.cos(Math.PI*(f-lo)/(hi-lo))};
+  const kTop=n=>Math.min(n/2+1,Math.ceil((BASS_FC+BASS_W/2+150)*n/sr)+1);
+  const k2=kTop(N),H2=new Float64Array(k2);for(let k=0;k<k2;k++)H2[k]=lowW(N,k);
+  const k8=kTop(H8),Hb=new Float64Array(k8);for(let k=0;k<k8;k++)Hb[k]=lowW(H8,k);
+  const main=render(an,fields,{...opts,bass:false,_hp:{H:H2,beta,fc:BASS_FC}});
+  const RISE2=opts.onsetReset===false?null:frameRise(an),ratio=N/H8,mag2=(c,m,j)=>{const sp=an.spec[c],o=m*K+j;return Math.hypot(sp.re[o],sp.im[o])};
+  const resetRef={ok:(c,f8,j8)=>{if(!RISE2)return false;const m=colOf(f8),j=Math.round(j8*ratio);if(m<4||m>=M||j<1||j>=K-1)return false;return !!RISE2[m]&&mag2(c,m,j)>2*mag2(c,m-4,j)}};
+  const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,onsetReset:opts.onsetReset,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
+  const o=a1-an.a;let peak=0,nonFinite=main.nonFinite;
+  for(let c=0;c<C;c++){const y=main.channels[c],d=low.channels[c];for(let t=0;t<d.length;t++){const v=y[o+t]+d[t];if(Number.isFinite(v))y[o+t]=v;else nonFinite++}for(let t=0;t<y.length;t++){const av=Math.abs(y[t]);if(av>peak)peak=av}}
+  return {channels:main.channels,peak,nonFinite,bass:{a:a1,b:b1}};
+ }
+ /** frames whose high-weighted energy (L + R) rises by more than 6 dB against the frame 4 hops (one window) before: attacks (cached) */
+ function frameRise(an){
+  if(an._rise)return an._rise;const {lay,spec,channels:C}=an,M=lay.frames,E=new Float64Array(M);let mx=0;
+  for(let m=0;m<M;m++){const o=m*K;let e=0;for(let c=0;c<C;c++){const r=spec[c].re,i=spec[c].im;for(let k=1;k<K;k++)e+=(r[o+k]*r[o+k]+i[o+k]*i[o+k])*k}E[m]=e;if(e>mx)mx=e}
+  const R=new Uint8Array(M);for(let m=4;m<M;m++)R[m]=E[m]>4*E[m-4]&&E[m]>mx*1e-8?1:0;
+  return an._rise=R;
+ }
  function render(an,fields,opts={}){
+  if(opts.bass!==false&&!opts._diffBand&&opts.engine!=='painterly'&&N<4096&&an.excerpt){const r=bassCorrected(an,fields,opts);if(r)return r}
   const {lay,spec,channels:C,sampleRate:sr}=an,M=lay.frames,len=an.b-an.a,ax=axis(sr);
+  const HPX=opts._hp||null,DIFF=opts._diffBand||null,tauOf=opts._tauOf||null,RISE=opts.onsetReset===false?null:frameRise(an);
+  /* the bass core decides its attack resets with the main core's analysis (same frames, same criterion at the same frequency): both
+     paths of a partial in the crossover band then restart at the same moment and stay phase-coherent (no level dip where they overlap) */
+  const RREF=opts._resetRef||null;
+  /* the bass pass needs only its low bins (KL); source phases are cached up to PK, beyond that read directly */
+  const KL=DIFF?Math.min(K,DIFF.H.length+16):K,PK=DIFF?Math.min(K,4*KL):K;
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
-  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),
+  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
    argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
    if(S.haveNow===m)return;
    if(S.haveNow===m-1&&m>0){const t=S.argPrev;S.argPrev=S.argNow;S.argNow=t;S.havePrev=m-1}
-   else if(m>0&&S.havePrev!==m-1){const o=(m-1)*K;for(let k=0;k<K;k++)S.argPrev[k]=Math.atan2(s.im[o+k],s.re[o+k]);S.havePrev=m-1}
-   const o=m*K;for(let k=0;k<K;k++)S.argNow[k]=Math.atan2(s.im[o+k],s.re[o+k]);S.haveNow=m;
+   else if(m>0&&S.havePrev!==m-1){const o=(m-1)*K;for(let k=0;k<PK;k++)S.argPrev[k]=Math.atan2(s.im[o+k],s.re[o+k]);S.havePrev=m-1}
+   const o=m*K;for(let k=0;k<PK;k++)S.argNow[k]=Math.atan2(s.im[o+k],s.re[o+k]);S.haveNow=m;
   };
   const hasDx=!!fields.dx;
   /** shapes the frame's spectrum (S.yr / S.yi) of channel c with the optional fields; true when it changed anything */
@@ -747,20 +799,20 @@ function makeSpectralPaintCore(cfg){
     const gAct=tau>0&&(colActive(g,m,mask?0:1)||!!lv&&colActive(lv,m,0)),dyAct=tau>0&&colActive(dy,m,0),dxAct=tau>0&&!!dx&&colActive(dx,m,0);
     const geAt=k=>{const fr=axRowF[k],r0=axRow0[k],r1=axRow1[k],gv=g[fo+r0]*(1-fr)+g[fo+r1]*fr;if(mask)return gv*tau;let ge=1+(gv-1)*tau;if(lv)ge*=1-(lv[fo+r0]*(1-fr)+lv[fo+r1]*fr)*tau;return ge<0?0:ge};
     // phase / magnitude of any source frame (the current and previous one come from the per-frame cache)
-    const argAt=(f,j)=>f===m?S.argNow[j]:f===m-1?S.argPrev[j]:Math.atan2(s.im[f*K+j],s.re[f*K+j]);
+    const argAt=(f,j)=>j>=PK?Math.atan2(s.im[f*K+j],s.re[f*K+j]):f===m?S.argNow[j]:f===m-1?S.argPrev[j]:Math.atan2(s.im[f*K+j],s.re[f*K+j]);
     const magAt=(f,j)=>{const r=s.re[f*K+j],i=s.im[f*K+j];return Math.sqrt(r*r+i*i)};
     S.was.set(S.warped);S.warped.fill(0);
     let anyWarped=false;
     if(!dyAct&&!dxAct){
      const sRe=s.re,sIm=s.im,yr=S.yr,yi=S.yi;
      if(!gAct){
-      for(let k=0;k<K;k++){yr[k]=sRe[mo+k];yi[k]=sIm[mo+k]}
+      for(let k=0;k<KL;k++){yr[k]=sRe[mo+k];yi[k]=sIm[mo+k]}
      }else{
       fe=true;
-      for(let k=0;k<K;k++){const ge=geAt(k);yr[k]=sRe[mo+k]*ge;yi[k]=sIm[mo+k]*ge}
+      for(let k=0;k<KL;k++){const ge=geAt(k);yr[k]=sRe[mo+k]*ge;yi[k]=sIm[mo+k]*ge}
      }
     }else{
-     for(let k=0;k<K;k++){
+     for(let k=0;k<KL;k++){
       let ge=1,de=0,dt=0;
       if(tau>0){
        const r0=axRow0[k],r1=axRow1[k],fr=axRowF[k],omfr=1-fr;
@@ -784,9 +836,9 @@ function makeSpectralPaintCore(cfg){
     if(anyWarped){
     // peak-locked phase for the warped runs
     let k=0;
-    while(k<K){
+    while(k<KL){
      if(!S.warped[k]){k++;continue}
-     let e=k;while(e+1<K&&S.warped[e+1]&&Math.abs(S.dt[e+1]-S.dt[e])<1.5){
+     let e=k;while(e+1<KL&&S.warped[e+1]&&Math.abs(S.dt[e+1]-S.dt[e])<1.5){
       const jump=Math.abs(S.de[e+1]-S.de[e]);
       if(jump>.004&&((e>k&&Math.abs(S.de[e]-S.de[e-1])<.001)||(e+2<K&&Math.abs(S.de[e+2]-S.de[e+1])<.001)))break;
       e++;
@@ -808,7 +860,7 @@ function makeSpectralPaintCore(cfg){
      const prevPhase=q=>S.was[q]?S.ph[q]:(m>0?S.argPrev[q]:0);
      /* the output phase runs on with the SOURCE frequency (× frequency ratio), wherever the source frame is read: a phase-vocoder time warp */
      const advance=q=>m>0?wrap(prevPhase(q)+HOP*S.om[q]):(S.src[q]>=0?argAt(S.sf[q],S.src[q]):0);/* kept within ±π: cos/sin of ever-growing phases get slow */
-     if(!peaks.length){for(let q=k;q<=e;q++)S.ph[q]=advance(q)}
+     if(!peaks.length){for(let q=k;q<=e;q++){S.ph[q]=advance(q);S.rf[q]=S.om[q]*sr/TAU}}
      else{
       // region of a peak ends at the smallest magnitude before the next peak
       const bound=[];for(let i=0;i+1<peaks.length;i++){let lo=peaks[i];for(let t=peaks[i];t<=peaks[i+1];t++)if(S.mag[t]<S.mag[lo])lo=t;bound.push(lo)}
@@ -818,11 +870,21 @@ function makeSpectralPaintCore(cfg){
       for(const p of peaks){
        const bs=S.os[p]*N/TAU;
        if(S.src[p]>=0&&bs>0&&bs*ax.binHz>MIN_HZ){
+        /* MORPH-ROOT-01: first locally — the target bin kt next to the peak whose backward map reads exactly the source frequency
+           (ks(kt) = bs, ks linear between bins): robust where the field is steep (the ramp of an Expand / Pinch brush, where the global
+           fixed point below oscillates and gave the phase a frequency several bins away from the magnitude: the frames cancelled) */
+        let kt=-1;{let bd=1e9;for(let q=Math.max(k,p-3);q<Math.min(e,p+3);q++){const a0=S.ks[q]-bs,a1=S.ks[q+1]-bs;if(a0===0||a0*a1<0||a1===0){const t=a1===a0?q:q+a0/(a0-a1),d=Math.abs(t-p);if(d<bd&&d<=1.5){bd=d;kt=t}}}}
+        if(kt>0)S.om[p]=TAU*kt/N;
+        else{
         const us=Math.log(bs*ax.binHz/MIN_HZ)/ax.span;let ut=us+S.de[p];
         for(let it=0;it<24;it++){const kb=clamp(Math.exp(ut*ax.span)*MIN_HZ/ax.binHz,0,K-1.001),k0=kb|0,f=kb-k0,nu=us+S.de[k0]*(1-f)+S.de[k0+1]*f;if(Math.abs(nu-ut)<1e-7){ut=nu;break}ut=nu}
-        S.om[p]=TAU*Math.exp(ut*ax.span)*MIN_HZ/ax.binHz/N;
+        S.om[p]=TAU*Math.exp(ut*ax.span)*MIN_HZ/ax.binHz/N;}
        }
        S.ph[p]=advance(p);
+       /* MORPH-ONSET-01: a warped partial that an attack brings (the source frame's highs rise ≥ 6 dB against 4 hops before, the partial
+          itself ≥ 6 dB) starts from the SOURCE phase instead of the advanced one — the attack is copied as it is instead of being
+          smeared by the phase vocoder; a partial running through the attack (a bass under a kick) is not touched */
+       if(RISE&&S.src[p]>=0){const f=S.sf[p],j=S.src[p];if(RREF?RREF.ok(c,f,j):f>=4&&RISE[f]&&magAt(f,j)>2*magAt(f-4,j))S.ph[p]=argAt(f,j)}
       }
       /* Laroche–Dolson region shift: every bin of a peak's region takes magnitude AND phase relation from the source bin at the SAME
          offset from the source peak (in the peak's source frame). The window kernel of a partial keeps its shape (exact partial levels,
@@ -832,7 +894,7 @@ function makeSpectralPaintCore(cfg){
       let pi=0;
       for(let q=k;q<=e;q++){
        while(pi<bound.length&&q>bound[pi])pi++;
-       const p=peaks[pi],jp=S.src[p],fp=S.sf[p];
+       const p=peaks[pi],jp=S.src[p],fp=S.sf[p];S.rf[q]=S.om[p]*sr/TAU;/* the frequency of the partial this bin belongs to */
        if(jp<0){if(q!==p)S.ph[q]=advance(q);continue}
        /* the shape is copied 1:1 around the peak — exact for shifts, keeps transients (one broad source region) sharp — but only within
           the peak's SOURCE region (down to the valleys on either side). Where a spread opens a gap wider than that, the bin keeps its own
@@ -848,20 +910,20 @@ function makeSpectralPaintCore(cfg){
     }
     if(ipd&&c===1&&SS[0].lastM===m){
      // L+R: keep the original phase difference between the channels in the warped bins both channels share
-     const SL=SS[0],sl=spec[0],argL=(f,j)=>f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
-     for(let q=0;q<K;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
+     const SL=SS[0],sl=spec[0],argL=(f,j)=>j>=PK?Math.atan2(sl.im[f*K+j],sl.re[f*K+j]):f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
+     for(let q=0;q<KL;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
     }
-    for(let q=0;q<K;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
+    for(let q=0;q<KL;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
     }
     return fe;
   };
   /* a lift that has not moved yet sends lg (and lv) but no lx / ly (fields at their default are not sent): read them as zero */
   const hasLift=!!fields.lg?.[0],hasLv=!!fields.lv?.[0];
   if(hasLift)for(const n of ['lx','ly'])if(!fields[n]?.[0])fields[n]=Array.from({length:C},()=>new Float32Array(M*ROWS));
-  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
+  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
   const lst=hasLift?Array.from({length:C},mkState):null;
   for(let m=0;m<M;m++){
-   const tau=taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;
+   const tau=tauOf?Math.min(taper(lay,m),tauOf(m)):taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;
    for(let c=0;c<C;c++){
     const S=st[c];
     if(warpLayer(st,c,m,tau,fo,mo,fields.gain[c],fields.dy[c],hasDx?fields.dx[c]:null,hasLv?fields.lv[c]:null,false))frameEdited=true;
@@ -870,6 +932,15 @@ function makeSpectralPaintCore(cfg){
      warpLayer(lst,c,m,tau,fo,mo,fields.lg[c],fields.ly[c],fields.lx[c],null,true);
      const Lc=lst[c];for(let k=0;k<K;k++){S.yr[k]+=Lc.yr[k];S.yi[k]+=Lc.yi[k]}frameEdited=true;
     }
+    /* MORPH-BASS-01: the low part of the warp stage's change goes to the 8192 core (main pass: taken out here; low pass: only it) */
+    /* a warped bin goes WHOLE to one path, by the frequency of its partial (below fc: the 8192 core): the two cores' phases of the same
+       partial need not agree, so a partial is never split between them. Unwarped bins (gain only — linear, phase-exact in both) cross
+       over smoothly. */
+    /* The change is (new content Y) − (old content X): the NEW part of a warped bin goes whole to the path of its partial's frequency,
+       the OLD part (and every unwarped bin) crosses over smoothly by the bin's own frequency (linear, so both paths agree). */
+    const Lw=hasLift?lst[c]:null,band=(H,fc,k)=>{const B=S.warped[k]?S:Lw&&Lw.lastM===m&&Lw.warped[k]?Lw:null;return B?(B.rf[k]<fc?1:0):H[k]};
+    if(HPX&&HPX.beta[m]>0){const sp=spec[c],b=HPX.beta[m],H=HPX.H;for(let k=0;k<H.length;k++){const w=band(H,HPX.fc,k)*b,h=H[k]*b;if(!w&&!h)continue;S.yr[k]-=S.yr[k]*w-sp.re[mo+k]*h;S.yi[k]-=S.yi[k]*w-sp.im[mo+k]*h}}
+    if(DIFF){const sp=spec[c],H=DIFF.H;for(let k=0;k<K;k++){if(k>=H.length){S.yr[k]=0;S.yi[k]=0;continue}const w=band(H,DIFF.fc,k),h=H[k];S.yr[k]=S.yr[k]*w-sp.re[mo+k]*h;S.yi[k]=S.yi[k]*w-sp.im[mo+k]*h}S.yi[0]=0;continue}
     if(postShape(c,m,tau,fo))frameEdited=true;
     /* FX brushes: 'fx:<slot>' fields cross-fade cell by cell to the spectrum of a processed version of the same window (opts.wets[slot],
        analysed with the same layout) — the effect acts exactly where, and as strongly as, it was painted */
