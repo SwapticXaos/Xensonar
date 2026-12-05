@@ -10,6 +10,23 @@ Stand 2026-12-05.
   Felder mit dem Morph.
 - Die Reichweite in der Zeit war auf 400 Frames (ca. 4,3 s) begrenzt. Weiter entfernte Quellen wurden still abgeschnitten.
 
+## CLONE-MIX-01: Warp ist zurück (die ursprüngliche Klon-Klangweise)
+In der ersten Fassung von CLONE-02 wurde der ursprüngliche Klon durch Replace/Layer **ersetzt**. Das war falsch: Seine Wölbung am weichen
+Rand ist eine eigene, legitime Klangweise. Er ist jetzt wieder da, als Mischmodus **Warp**, und ist der **Standard**:
+- Die Zellen unter dem Pinsel lesen die Quelle über das Warp-Feld (`dx`/`dy`). Am weichen Rand gleitet der Lesepunkt zwischen Pinsel
+  und Quelle, die Kopie wölbt sich hinein.
+- Gegen den Stand vor CLONE-02 geprüft (beide Builds, derselbe Strich): **bitgenau identisch** (maximale Sample-Abweichung 0),
+  für Clone und Heal.
+- Warp gilt für Clone, Heal und das Lasso. Die neuen Optionen (Ausrichtung, Achse, ♪, Lasso) lassen sich damit kombinieren.
+- Einzige Erweiterung: Die Reichweite ist nicht mehr auf 400 Frames (ca. 4,3 s) begrenzt. Innerhalb davon ist der Klang unverändert.
+- Eigener Einstellungsschlüssel (`cloneMix`), damit ein kurzzeitig gespeichertes „Replace“ Warp nicht verdeckt.
+
+**Mischmodi:** Warp (Original, Standard) · Replace (Überblendung ohne Wölbung) · Layer (dazulegen).
+
+Ursprünglich ebenfalls als Problem notiert, beide behoben:
+- Die Reichweite war auf 400 Frames begrenzt.
+- Clone teilte sich die Felder mit dem Morph; Replace und Layer tun das nicht.
+
 ## Jetzt
 - **Rechtsklick** über dem Spektrum leert die Quelle und ihren gespeicherten Versatz. Alt-Klick setzt eine neue Quelle.
   Es öffnet sich kein Kontextmenü.
@@ -24,12 +41,13 @@ Stand 2026-12-05.
   - **Pitch:** Kopie aus **demselben Moment** auf anderer Tonhöhe (Dopplung, Oktaven).
 - **♪ Semitones:** Der Tonhöhenversatz rastet auf ganze Halbtöne ein (Oktave = 12).
 - **Mischen:**
+  - **Warp** (Standard, das Original): siehe oben, mit Wölbung am weichen Rand.
   - **Replace:** Die Kopie blendet ein, das Original unter dem Pinsel blendet mit demselben Gewicht aus. Weiche Ränder sind eine
     saubere Überblendung.
   - **Layer:** Die Kopie wird **dazugelegt**, das Original bleibt (Dopplung). Intensity = Pegel der Kopie.
 - **Technik:** Der Klon ist eine eigene Ebene (`lx`/`ly`/`lg`, bei Replace zusätzlich `lv`) und läuft durch denselben phasenkohärenten
   Warp wie der Space-Morph. Die Reichweite ist das ganze Rechenfenster (bis 20 s).
-- **Heal** ist unverändert (füllt von direkt neben dem Pinsel, Alt = andere Seite) und überblendet jetzt ebenfalls sauber.
+- **Heal** ist unverändert (füllt von direkt neben dem Pinsel, Alt = andere Seite). Mit Warp klingt es wie bisher, Replace ist als weitere Option dazugekommen.
 
 ## CLONE-LASSO-01: Lasso statt Pinselkreis
 - **Brush / Lasso** wählt die Form der Quelle.

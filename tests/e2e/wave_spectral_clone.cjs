@@ -36,6 +36,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   let best=0;for(let f=hz-6;f<=hz+6;f+=1){let re=0,im=0,w=0;for(let i=a;i<b;i++){const h=.5-.5*Math.cos(2*Math.PI*(i-a)/(b-a)),v=y[i]||0;re+=v*h*Math.cos(2*Math.PI*f*i/sr);im-=v*h*Math.sin(2*Math.PI*f*i/sr);w+=h}best=Math.max(best,2*Math.hypot(re,im)/w)}
   return +(20*Math.log10(Math.max(1e-9,best)/.25)).toFixed(1)},{t,hz});
  const results={};
+ /* 0 · WARP = the original clone, the default: no option touched; it writes the warp field (dx / dy), no layer — the sound is the one
+    from before CLONE-02 (verified bit-identical against that build: max sample difference 0, brush and Heal) */
+ results.warp={def:await p.locator('[data-xwe-clone-blend="warp"]').getAttribute('aria-pressed')};
+ await altClick(1.5,500);await stroke(3.9,4.1,500);await settle();
+ Object.assign(results.warp,{at4:await lvl(4.0,500),fields:await p.evaluate(()=>{const F=__E.paint.session.fields;return {dx:!!F.dx&&F.dx[0].some(v=>Math.abs(v)>1),lg:!!F.lg&&F.lg[0].some(v=>v>0)}})});
+ await undoAll();await p.mouse.click(X(3),await Y(500),{button:'right'});await p.waitForTimeout(200);
  /* 1 · Aligned + Replace + Time axis: copy the tone from 1.5 s to 4.0 s */
  await opt('data-xwe-clone-align','aligned');await opt('data-xwe-clone-axis','time');await opt('data-xwe-clone-blend','replace');
  await altClick(1.5,500);await stroke(3.9,4.1,500);await settle();
@@ -72,10 +78,14 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await opt('data-xwe-clone-axis','pitch');await opt('data-xwe-clone-blend','layer');await p.locator('[data-xwe-clone-snap]').click();
  {const x0=X(1.5),y0=await Y(500),y1=await Y(990);await p.mouse.move(x0,y0);await p.mouse.down();for(let i=1;i<=20;i++){await p.mouse.move(x0+3*i,y0+(y1-y0)*i/20);await p.waitForTimeout(20)}await p.mouse.up();await settle()}
  Object.assign(results.lasso,{oct15:await lvl(1.5,1000),orig15:await lvl(1.5,500),oct25:await lvl(2.5,1000)});
+ /* 8b · LASSO + Warp: the lasso's soft rim bulges in like the brush edge — the shape is copied through the warp field */
+ await undoAll();await opt('data-xwe-clone-axis','time');await opt('data-xwe-clone-blend','warp');await p.mouse.click(X(4.0),await Y(500));await settle();
+ Object.assign(results.lasso,{warp40:await lvl(4.0,500),warpOut:await lvl(4.6,500),warpFields:await p.evaluate(()=>{const F=__E.paint.session.fields;return !!F.dx&&F.dx[0].some(v=>Math.abs(v)>1)})});
  /* 9 · right-click clears the lasso */
  await p.mouse.click(X(3),await Y(500),{button:'right'});await p.waitForTimeout(200);results.lasso.cleared=await p.evaluate(()=>__E.paint.cloneLasso===null);
  console.log(JSON.stringify(results,null,1));
  const a=results;
+ assert.equal(a.warp.def,'true','Warp (the original clone) is the default');assert.ok(a.warp.fields.dx&&!a.warp.fields.lg,'Warp writes the warp field, no layer');assert.ok(Math.abs(a.warp.at4)<2,'Warp copies the tone ('+a.warp.at4+' dB)');
  assert.ok(Math.abs(a.aligned.at4)<2,'Aligned: the tone is copied to 4.0 s ('+a.aligned.at4+' dB)');
  assert.ok(a.aligned.hi4>-8.5&&a.aligned.hi4<-4.5,'the 3000 Hz tone under the copy stays (Replace only swaps in what the source has there: '+a.aligned.hi4+' dB, material −6.4 dB)');
  assert.ok(a.aligned.away<-40,'nothing elsewhere ('+a.aligned.away+' dB)');
@@ -94,6 +104,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.ok(Math.abs(Lz.src15)<1,'the source stays ('+Lz.src15+' dB)');
  assert.ok(Math.abs(Lz.oct15)<2.5&&Math.abs(Lz.orig15)<1,'Lasso + Pitch + ♪ + Layer: an octave above at the same time, the original stays ('+Lz.oct15+' / '+Lz.orig15+' dB)');
  assert.ok(Lz.oct25<-30,'the octave copy keeps the lasso shape in time (nothing at 2.5 s: '+Lz.oct25+' dB)');
+ assert.ok(Lz.warpFields&&Math.abs(Lz.warp40)<2&&Lz.warpOut<-30,'Lasso + Warp: copied through the warp field in the lasso shape ('+Lz.warp40+' / '+Lz.warpOut+' dB)');
  assert.ok(Lz.cleared,'right-click cleared the lasso');
- assert.deepEqual(errors,[]);console.log('PASS Clone: lasso shape, right-click clears, Aligned / Per stroke / Pinned, Time / Pitch, ♪, Replace / Layer — measured in the sound');await b.close();
+ assert.deepEqual(errors,[]);console.log('PASS Clone: Warp (original) default, lasso shape, right-click clears, Aligned / Per stroke / Pinned, Time / Pitch, ♪, Replace / Layer — measured in the sound');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
