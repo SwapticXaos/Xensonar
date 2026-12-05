@@ -88684,32 +88684,66 @@ function makeSpectralPaintCore(cfg){
   const main=render(an,fields,{...opts,bass:false,_hp:{H:H2,beta,fc:BASS_FC}});
   const RISE2=opts.onsetReset===false?null:frameRise(an),ratio=N/H8,mag2=(c,m,j)=>{const sp=an.spec[c],o=m*K+j;return Math.hypot(sp.re[o],sp.im[o])};
   const resetRef={ok:(c,f8,j8)=>{if(!RISE2)return false;const m=colOf(f8),j=Math.round(j8*ratio);if(m<4||m>=M||j<1||j>=K-1)return false;return !!RISE2[m]&&mag2(c,m,j)>2*mag2(c,m-4,j)}};
-  const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,onsetReset:opts.onsetReset,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
+  let rise8=null;if(RISE2){rise8=new Uint8Array(M8);for(let m8=0;m8<M8;m8++){const m=colOf(m8)+shift6;if(m>=0&&m<M)rise8[m8]=RISE2[m]}}
+  const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,onsetReset:opts.onsetReset,attackLock:opts.attackLock,exactTime:opts.exactTime,_rise:rise8,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
   const o=a1-an.a;let peak=0,nonFinite=main.nonFinite;
   for(let c=0;c<C;c++){const y=main.channels[c],d=low.channels[c];for(let t=0;t<d.length;t++){const v=y[o+t]+d[t];if(Number.isFinite(v))y[o+t]=v;else nonFinite++}for(let t=0;t<y.length;t++){const av=Math.abs(y[t]);if(av>peak)peak=av}}
   return {channels:main.channels,peak,nonFinite,bass:{a:a1,b:b1}};
  }
- /** frames whose high-weighted energy (L + R) rises by more than 6 dB against the frame 4 hops (one window) before: attacks (cached) */
+ /** frames whose high-weighted energy (L + R) rises steeply (attacks, cached) */
  function frameRise(an){
   if(an._rise)return an._rise;const {lay,spec,channels:C}=an,M=lay.frames,E=new Float64Array(M);let mx=0;
   for(let m=0;m<M;m++){const o=m*K;let e=0;for(let c=0;c<C;c++){const r=spec[c].re,i=spec[c].im;for(let k=1;k<K;k++)e+=(r[o+k]*r[o+k]+i[o+k]*i[o+k])*k}E[m]=e;if(e>mx)mx=e}
-  const R=new Uint8Array(M);for(let m=4;m<M;m++)R[m]=E[m]>4*E[m-4]&&E[m]>mx*1e-8?1:0;
+  /* an attack rises STEEPLY: ≥ 4 dB within one hop where it starts (a tremolo or a swell rises 6 dB per window, but not that fast);
+     the following frames count while the energy keeps rising and stays 6 dB over one window before */
+  const R=new Uint8Array(M);for(let m=4;m<M;m++){const up=E[m]>4*E[m-4]&&E[m]>mx*1e-8;R[m]=up&&(E[m]>2.5*E[m-1]||R[m-1]&&E[m]>=E[m-1])?1:0}
   return an._rise=R;
  }
  function render(an,fields,opts={}){
   if(opts.bass!==false&&!opts._diffBand&&opts.engine!=='painterly'&&N<4096&&an.excerpt){const r=bassCorrected(an,fields,opts);if(r)return r}
   const {lay,spec,channels:C,sampleRate:sr}=an,M=lay.frames,len=an.b-an.a,ax=axis(sr);
-  const HPX=opts._hp||null,DIFF=opts._diffBand||null,tauOf=opts._tauOf||null,RISE=opts.onsetReset===false?null:frameRise(an);
+  const HPX=opts._hp||null,DIFF=opts._diffBand||null,tauOf=opts._tauOf||null,RISE=opts.onsetReset===false?null:(opts._rise||frameRise(an));
   /* the bass core decides its attack resets with the main core's analysis (same frames, same criterion at the same frequency): both
      paths of a partial in the crossover band then restart at the same moment and stay phase-coherent (no level dip where they overlap) */
   const RREF=opts._resetRef||null;
   /* the bass pass needs only its low bins (KL); source phases are cached up to PK, beyond that read directly */
   const KL=DIFF?Math.min(K,DIFF.H.length+16):K,PK=DIFF?Math.min(K,4*KL):K;
+  /* MORPH-TIME-01: a time warp reads its source at the EXACT (fractional) position m − dx, quantised to HOP/8 — not at the nearest
+     frame. Such a position is analysed on demand (the window at pos and at pos − HOP, the pair the phase advance is measured over) and
+     kept as a "virtual frame" (id ≥ M; id − 1 is its partner at pos − HOP). A stretch no longer repeats / skips whole frames (no
+     stepping, no frame stutter), and the frequency of every bin comes from an exact HOP pair. */
+  const EXC=an.excerpt&&opts.exactTime!==false?an.excerpt:null,QS=HOP/8,cen0=lay.first+N/2,VK=PK;
+  const VMAX=EXC?Math.max(16,Math.min(1024,Math.floor(4e6/(VK*C))))&~1:0;
+  const VRE=[],VIM=[];if(VMAX)for(let c=0;c<C;c++){VRE.push(new Float32Array(VMAX*VK));VIM.push(new Float32Array(VMAX*VK))}
+  const vReal=new Int32Array(VMAX),vKey=new Float64Array(VMAX),vmap=new Map(),VBUD=8,vFrameKeys=[],HQ=HOP/QS;let vUsed=0,vLastKey=NaN,vLastId=-1,vNew=0;
+  const vAnalyse=(pos,v)=>{const ch=EXC.channels,L0=ch[0],R0=C>1?ch[1]:null,len0=L0.length,s0=pos-N/2-EXC.start;
+   for(let i=0;i<N;i++){const t=s0+i,ok=t>=0&&t<len0;re[i]=ok?L0[t]*win[i]:0;im[i]=ok&&R0?R0[t]*win[i]:0}
+   fft();const o=v*VK;
+   for(let k=0;k<VK;k++){const j=(N-k)&(N-1),zr=re[k],zi=im[k],wr=re[j],wi=im[j];VRE[0][o+k]=(zr+wr)/2;VIM[0][o+k]=(zi-wi)/2;if(R0){VRE[1][o+k]=(zi+wi)/2;VIM[1][o+k]=-(zr-wr)/2}}
+   vReal[v]=clamp(Math.round((pos-cen0)/HOP),0,M-1)};
+  /* the pair a bin's phase advance is measured over: a virtual frame whose position − HOP is analysed too (rate 1: a pure shift, an
+     attack lock) uses that exact pair; otherwise the grid pair around it gives the frequency (the magnitude / phase stay exact) */
+  const pairA=f=>{if(f<M)return f;const p=vmap.get(vKey[f-M]-HQ);return p!==undefined?f:vReal[f-M]};
+  const pairB=f=>{if(f<M)return f-1;const p=vmap.get(vKey[f-M]-HQ);return p!==undefined?M+p:vReal[f-M]-1};
+  /** source frame id for a source centre position: a real frame where pos sits on the grid, else a virtual one (or the nearest real) */
+  const srcFrame=pos=>{const fi=(pos-cen0)/HOP,ri=clamp(Math.round(fi),0,M-1);if(!VMAX||Math.abs(fi-Math.round(fi))*HOP<QS/2)return ri;
+   const key=Math.round(pos/QS);if(key===vLastKey)return vLastId;let v=vmap.get(key);
+   if(v===undefined){
+    /* budget: at most VBUD new positions per frame (a brush whose time shift differs in every row would otherwise cost hundreds of
+       FFTs per frame) — beyond it the nearest position already analysed in this frame, or the nearest grid frame, stands in */
+    if(vUsed+1>VMAX||vNew>=VBUD){let bk=NaN,bd=Math.abs(fi-Math.round(fi))*HOP/QS;for(const q of vFrameKeys){const d=Math.abs(q-key);if(d<bd){bd=d;bk=q}}return Number.isNaN(bk)?ri:M+vmap.get(bk)}
+    v=vUsed++;vNew++;vAnalyse(key*QS,v);vKey[v]=key;vmap.set(key,v)}
+   if(!vFrameKeys.includes(key))vFrameKeys.push(key);
+   vLastKey=key;vLastId=M+v;return M+v};
+  const realOf=f=>f<M?f:vReal[f-M];
+  /* MORPH-LOCK-01: while an attack passes through the window, a time-warped bin reads its source at rate 1 (NH frames: the attack is a
+     copy, not stretched into several flams); afterwards its position eases back onto the painted map (never backwards) */
+  const NH=N/HOP+1,LOCK=!!RISE&&opts.attackLock!==false;
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
   const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
-   argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
+   argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
    if(S.haveNow===m)return;
@@ -89331,8 +89365,9 @@ function makeSpectralPaintCore(cfg){
     const gAct=tau>0&&(colActive(g,m,mask?0:1)||!!lv&&colActive(lv,m,0)),dyAct=tau>0&&colActive(dy,m,0),dxAct=tau>0&&!!dx&&colActive(dx,m,0);
     const geAt=k=>{const fr=axRowF[k],r0=axRow0[k],r1=axRow1[k],gv=g[fo+r0]*(1-fr)+g[fo+r1]*fr;if(mask)return gv*tau;let ge=1+(gv-1)*tau;if(lv)ge*=1-(lv[fo+r0]*(1-fr)+lv[fo+r1]*fr)*tau;return ge<0?0:ge};
     // phase / magnitude of any source frame (the current and previous one come from the per-frame cache)
-    const argAt=(f,j)=>j>=PK?Math.atan2(s.im[f*K+j],s.re[f*K+j]):f===m?S.argNow[j]:f===m-1?S.argPrev[j]:Math.atan2(s.im[f*K+j],s.re[f*K+j]);
-    const magAt=(f,j)=>{const r=s.re[f*K+j],i=s.im[f*K+j];return Math.sqrt(r*r+i*i)};
+    const vr=VMAX?VRE[c]:null,vi=VMAX?VIM[c]:null;
+    const argAt=(f,j)=>f>=M?(j<VK?Math.atan2(vi[(f-M)*VK+j],vr[(f-M)*VK+j]):0):j>=PK?Math.atan2(s.im[f*K+j],s.re[f*K+j]):f===m?S.argNow[j]:f===m-1?S.argPrev[j]:Math.atan2(s.im[f*K+j],s.re[f*K+j]);
+    const magAt=(f,j)=>{if(f>=M){if(j>=VK)return 0;const o=(f-M)*VK+j;return Math.sqrt(vr[o]*vr[o]+vi[o]*vi[o])}const r=s.re[f*K+j],i=s.im[f*K+j];return Math.sqrt(r*r+i*i)};
     S.was.set(S.warped);S.warped.fill(0);
     let anyWarped=false;
     if(!dyAct&&!dxAct){
@@ -89354,14 +89389,23 @@ function makeSpectralPaintCore(cfg){
       S.de[k]=de;S.dt[k]=dt;S.ge[k]=ge;if(ge!==1)fe=true;
       if(Math.abs(de)<1e-6&&Math.abs(dt)<1e-3){S.yr[k]=s.re[mo+k]*ge;S.yi[k]=s.im[mo+k]*ge;continue}
       // backward warp: target (m, k) reads source frame m − dt and source frequency k·e^(−de·span)
-      const ks=k*Math.exp(-de*ax.span),sf=clamp(Math.round(m-dt),0,M-1);
+      const ks=k*Math.exp(-de*ax.span);let sf;
+      if(Math.abs(dt)<1e-3){sf=m;if(LOCK){S.lp[k]=cen0+m*HOP;S.off[k]=0;S.lk[k]=0}}
+      else{let ps=clamp(cen0+(m-dt)*HOP,cen0,cen0+(M-1)*HOP);
+       if(LOCK){if(!S.was[k]){S.off[k]=0;S.lk[k]=0}
+        else if(S.lk[k]>0){S.lk[k]--;const u=S.lp[k]+HOP;S.off[k]=u-ps;ps=u}
+        else{const u0=Math.max(S.lp[k],ps+S.off[k]),fi=clamp(Math.round((u0-cen0)/HOP),0,M-1);
+         if(RISE[fi]&&fi>S.rz[k]+NH){S.rz[k]=fi;S.lk[k]=NH-1;const u=S.lp[k]+HOP;S.off[k]=u-ps;ps=u}
+         else if(S.off[k]){ps=clamp(u0,cen0,cen0+(M-1)*HOP);S.off[k]*=.7;if(Math.abs(S.off[k])<QS/4)S.off[k]=0}}
+        S.lp[k]=ps}
+       sf=srcFrame(ps)}
       S.warped[k]=1;anyWarped=true;S.sf[k]=sf;S.ks[k]=ks;phases(S,s,m);fe=true;
       if(ks<1||ks>=K-2){S.mag[k]=0;S.om[k]=TAU*k/N;S.src[k]=-1;continue}
       const j0=ks|0,fr=ks-j0;
       S.mag[k]=(magAt(sf,j0)*(1-fr)+magAt(sf,j0+1)*fr)*ge;
       const j=Math.round(ks);
       let omega=TAU*j/N;
-      if(sf>0)omega+=wrap(argAt(sf,j)-argAt(sf-1,j)-HOP*TAU*j/N)/HOP;
+      {const fa=pairA(sf),fb=pairB(sf);if(fb>=0)omega+=wrap(argAt(fa,j)-argAt(fb,j)-HOP*TAU*j/N)/HOP}
       S.om[k]=omega*(k/ks);S.os[k]=omega;S.src[k]=j;
      }
     }
@@ -89386,7 +89430,7 @@ function makeSpectralPaintCore(cfg){
       const v=magAt(f,j);let top=v;
       for(let d=-6;d<=6;d++){const jj=j+d;if(jj<1||jj>=K-1||!d)continue;const w=magAt(f,jj);if(Math.abs(d)<=2&&w>v)return false;if(w>top)top=w}
       if(v<top*.1)return false;
-      if(j!==S.src[q]){S.src[q]=j;let om=TAU*j/N;if(f>0)om+=wrap(argAt(f,j)-argAt(f-1,j)-HOP*TAU*j/N)/HOP;S.os[q]=om;S.om[q]=om*(q/Math.max(1e-9,S.ks[q]))}
+      if(j!==S.src[q]){S.src[q]=j;let om=TAU*j/N;{const fa=pairA(f),fb=pairB(f);if(fb>=0)om+=wrap(argAt(fa,j)-argAt(fb,j)-HOP*TAU*j/N)/HOP}S.os[q]=om;S.om[q]=om*(q/Math.max(1e-9,S.ks[q]))}
       return true};
      for(let q=k;q<=e;q++){const l=q>k?S.mag[q-1]:-1,r=q<e?S.mag[q+1]:-1;if(S.mag[q]>0&&S.mag[q]>=l&&S.mag[q]>r&&realPeak(q))peaks.push(q)}
      const prevPhase=q=>S.was[q]?S.ph[q]:(m>0?S.argPrev[q]:0);
@@ -89416,7 +89460,7 @@ function makeSpectralPaintCore(cfg){
        /* MORPH-ONSET-01: a warped partial that an attack brings (the source frame's highs rise ≥ 6 dB against 4 hops before, the partial
           itself ≥ 6 dB) starts from the SOURCE phase instead of the advanced one — the attack is copied as it is instead of being
           smeared by the phase vocoder; a partial running through the attack (a bass under a kick) is not touched */
-       if(RISE&&S.src[p]>=0){const f=S.sf[p],j=S.src[p];if(RREF?RREF.ok(c,f,j):f>=4&&RISE[f]&&magAt(f,j)>2*magAt(f-4,j))S.ph[p]=argAt(f,j)}
+       if(RISE&&S.src[p]>=0){const f=S.sf[p],fr=realOf(f),j=S.src[p];if(RREF?RREF.ok(c,fr,j):fr>=4&&RISE[fr]&&magAt(fr,j)>2*magAt(fr-4,j))S.ph[p]=argAt(f,j)}
       }
       /* Laroche–Dolson region shift: every bin of a peak's region takes magnitude AND phase relation from the source bin at the SAME
          offset from the source peak (in the peak's source frame). The window kernel of a partial keeps its shape (exact partial levels,
@@ -89442,7 +89486,7 @@ function makeSpectralPaintCore(cfg){
     }
     if(ipd&&c===1&&SS[0].lastM===m){
      // L+R: keep the original phase difference between the channels in the warped bins both channels share
-     const SL=SS[0],sl=spec[0],argL=(f,j)=>j>=PK?Math.atan2(sl.im[f*K+j],sl.re[f*K+j]):f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
+     const SL=SS[0],sl=spec[0],argL=(f,j)=>f>=M?(j<VK?Math.atan2(VIM[0][(f-M)*VK+j],VRE[0][(f-M)*VK+j]):0):j>=PK?Math.atan2(sl.im[f*K+j],sl.re[f*K+j]):f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
      for(let q=0;q<KL;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
     }
     for(let q=0;q<KL;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
@@ -89452,10 +89496,13 @@ function makeSpectralPaintCore(cfg){
   /* a lift that has not moved yet sends lg (and lv) but no lx / ly (fields at their default are not sent): read them as zero */
   const hasLift=!!fields.lg?.[0],hasLv=!!fields.lv?.[0];
   if(hasLift)for(const n of ['lx','ly'])if(!fields[n]?.[0])fields[n]=Array.from({length:C},()=>new Float32Array(M*ROWS));
-  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
+  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   const lst=hasLift?Array.from({length:C},mkState):null;
   for(let m=0;m<M;m++){
    const tau=tauOf?Math.min(taper(lay,m),tauOf(m)):taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;
+   if(vUsed>VMAX-2*VBUD-2){/* compact: keep only the positions the previous frame used */const keep=vFrameKeys.filter(q=>vmap.has(q)),olds=keep.map(q=>vmap.get(q));vmap.clear();vUsed=0;
+    for(let i=0;i<keep.length;i++){const from=olds[i],to=vUsed++;if(from!==to)for(let c=0;c<C;c++){VRE[c].copyWithin(to*VK,from*VK,(from+1)*VK);VIM[c].copyWithin(to*VK,from*VK,(from+1)*VK)}vReal[to]=vReal[from];vKey[to]=keep[i];vmap.set(keep[i],to)}}
+   vLastKey=NaN;vNew=0;vFrameKeys.length=0;
    for(let c=0;c<C;c++){
     const S=st[c];
     if(warpLayer(st,c,m,tau,fo,mo,fields.gain[c],fields.dy[c],hasDx?fields.dx[c]:null,hasLv?fields.lv[c]:null,false))frameEdited=true;
