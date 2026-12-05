@@ -687,6 +687,9 @@ class SpectralPaint{
   this.cloneAxis=['free','time','pitch'].includes(saved?.cloneAxis)?saved.cloneAxis:'free';
   this.cloneBlend=['replace','layer'].includes(saved?.cloneBlend)?saved.cloneBlend:'replace';
   this.cloneSnap=typeof saved?.cloneSnap==='boolean'?saved.cloneSnap:false;
+  /* CLONE-LASSO-01: the source can be a traced shape instead of a point; the copy keeps that shape */
+  this.cloneShape=['brush','lasso'].includes(saved?.cloneShape)?saved.cloneShape:'brush';
+  this.cloneLasso=null;this.cloneTrace=null;
   this.penPressure=typeof saved?.penPressure==='boolean'?saved.penPressure:true;
   this.gradTool=typeof saved?.gradTool==='string'?saved.gradTool:'fx';
   const defRhy={mode:'off',step:'1/8',len:8,pattern:[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0],duty:.6,soft:.15,lfoSteps:4,shape:'sine',depth:1,follow:'onset'};
@@ -1127,6 +1130,7 @@ class SpectralPaint{
   this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
   this.cloneModes=seg([['clone','Clone','Clone: Alt-click a source, then paint — the content of the source appears under the brush · Right-click: clear the source (and its offset)'],['heal','Heal','Heal: fills the brush with what is right next to it in time (left of the brush; Alt: right) — for clicks, coughs and stray tones']],'cloneMode','data-xwe-clone-mode','Clone mode');
   /* CLONE-02 options (shown with Clone) */
+  this.cloneShapeSeg=seg([['brush','Brush','Brush: Alt-click a source point, then paint with the brush'],['lasso','Lasso','Lasso: trace around the structure to copy (Alt-drag: a new lasso), then click where the copy should go — it lands in exactly that shape (hold and drag to place it) · Hardness = soft edge · Right-click: clear']],'cloneShape','data-xwe-clone-shape','Clone source shape');
   this.cloneAlignSeg=seg([['aligned','Aligned','Aligned: the offset between source and brush is set by the first stroke and kept for every further stroke (continue a copy across several strokes) · Right-click clears it'],
    ['stroke','Per stroke','Per stroke: every new stroke starts reading at the source point again (the offset is set anew at each stroke start)'],
    ['pinned','Pinned','Pinned: the brush always copies the spot around the source point, wherever you paint — repeat one sound moment along a stroke']],'cloneAlign','data-xwe-clone-align','Clone alignment');
@@ -1140,7 +1144,7 @@ class SpectralPaint{
   this.gradSelect.addEventListener('change',()=>{this.gradTool=this.gradSelect.value;this.gradSelect.blur();if(this.gradTool==='fx')this.fillFxSelect();if(this.gradTool==='donor')this.loadDonorLib();this.sync()});
   this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.liveGridGroup=this.buildLiveGridGroup();this.fxGroup=this.buildFxGroup();this.extractGroup=this.buildExtractGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
   this.cloneSnapBtn.classList.add('xwe-paint-seg');
-  ctx.append(this.cloneModes,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
+  ctx.append(this.cloneModes,this.cloneShapeSeg,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
    input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();this.requestDraw()});
@@ -3196,8 +3200,8 @@ class SpectralPaint{
   if(this.capture||this.extractLasso){event.preventDefault();event.stopPropagation();this.capture=null;this.extractLasso=null;this.requestDraw();return true}
   if(this.tool==='donorExtract'&&this.lastExtractShape){event.preventDefault();event.stopPropagation();this.lastExtractShape=null;this.requestDraw();return true}
   /* CLONE-02: right-click clears the clone source and its kept offset — Alt-click sets a new one */
-  if(this.tool==='clone'){event.preventDefault();event.stopPropagation();this.ed.closeMenu?.();const had=!!(this.cloneSrc||this.cloneOff);this.cloneSrc=null;this.cloneOff=null;
-   this.notice(had?'Clone source cleared — Alt-click a new place to copy from.':'No clone source set — Alt-click the place to copy from.',2600);this.requestDraw();return true}
+  if(this.tool==='clone'){event.preventDefault();event.stopPropagation();this.ed.closeMenu?.();const lasso=this.cloneShape==='lasso',had=lasso?!!(this.cloneLasso||this.cloneTrace):!!(this.cloneSrc||this.cloneOff);this.cloneSrc=null;this.cloneOff=null;this.cloneLasso=null;this.cloneTrace=null;
+   this.notice(lasso?(had?'Clone lasso cleared — drag around the next structure to copy.':'No lasso yet — drag around the structure to copy.'):(had?'Clone source cleared — Alt-click a new place to copy from.':'No clone source set — Alt-click the place to copy from.'),2600);this.requestDraw();return true}
   if(this.tool==='stamp'||this.tool==='timbre'){
    event.preventDefault();event.stopPropagation();this.ed.closeMenu?.();
    const had=!!this.stamp;
@@ -3407,13 +3411,13 @@ class SpectralPaint{
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl;this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!cl;this.cloneShapeSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl||this.cloneShape==='lasso';this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract'].includes(t),intensity:!['select','partial','livegrid','donorExtract'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
    this.syncSliderStates();
-   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneBlend','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneBlend','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
    const morphToolBtn=this.toolsEl?.querySelector('[data-xwe-paint-tool="morph"]');
@@ -3467,7 +3471,7 @@ class SpectralPaint{
  }
  savePrefs(){
   try{
-   const raw=JSON.stringify({cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneBlend:this.cloneBlend,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
+   const raw=JSON.stringify({cloneShape:this.cloneShape,cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneBlend:this.cloneBlend,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
    if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
   }catch{}
  }
@@ -4098,8 +4102,9 @@ class SpectralPaint{
   if(this._spaceHeld)this._spaceUsed=true;
   this.loupeStop();
   if(this.tool==='partial'){this.partialDown(event);return true}
-  if(this.tool==='clone'&&this.cloneMode==='clone'&&event.altKey){const g=this.geometry(event.clientX,event.clientY,this.laneLock);this.cloneSrc={frame:g.frame,u:g.u,lane:g.lane};this.cloneOff=null;this.notice('Clone source set at '+(g.frame/this.ed.doc.sampleRate).toFixed(2)+' s · '+Math.round(P().uToHz(g.u,this.ed.doc.sampleRate))+' Hz — now paint where it should appear.',3000);return true}
-  if(this.tool==='clone'&&this.cloneMode==='clone'&&!this.cloneSrc){this.notice('Clone: Alt-click the place to copy from first.',2800);return true}
+  if(this.tool==='clone'&&this.cloneMode==='clone'&&this.cloneShape==='lasso'&&(event.altKey||!this.cloneLasso)){this.cloneLassoGesture(event);return true}
+  if(this.tool==='clone'&&this.cloneMode==='clone'&&this.cloneShape!=='lasso'&&event.altKey){const g=this.geometry(event.clientX,event.clientY,this.laneLock);this.cloneSrc={frame:g.frame,u:g.u,lane:g.lane};this.cloneOff=null;this.notice('Clone source set at '+(g.frame/this.ed.doc.sampleRate).toFixed(2)+' s · '+Math.round(P().uToHz(g.u,this.ed.doc.sampleRate))+' Hz — now paint where it should appear.',3000);return true}
+  if(this.tool==='clone'&&this.cloneMode==='clone'&&this.cloneShape!=='lasso'&&!this.cloneSrc){this.notice('Clone: Alt-click the place to copy from first.',2800);return true}
   if(this.tool==='donorExtract'){if(this.extractShape==='lasso')this.extractLassoGesture(event);else this.captureGesture(event);return true}
   if(this.tool==='stamp'&&this.stampPhase!=='selecting')this.syncStampFromPad();/* STAMP-PAD-01: the stamp follows its motif's Scratchpad edits */
   if(this.tool==='stamp'&&(this.stampPhase==='selecting'||!this.stamp)){this.captureGesture(event);return true}
@@ -4108,7 +4113,7 @@ class SpectralPaint{
   const g=this.geometry(event.clientX,event.clientY,this.laneLock);
   /* at least 1 s (and the brush / the stamp) of room around the stroke, so nothing thins out at a window edge */
   const brushSpan=()=>Math.ceil(this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:this.size*g.framesPerPx);
-  const margin=()=>{const sr=this.ed.doc.sampleRate,cl=this.tool==='clone'?(this.cloneMode==='heal'?this.size*2*g.framesPerPx:Math.max(Math.abs(this.cloneOffset(g,'hover',false)?.frame||0),this.cloneSrc?Math.abs(g.frame-this.cloneSrc.frame):0)):0,st=this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:0;return Math.round(Math.max(sr,this.size*g.framesPerPx+sr*.5,st+sr*.5,cl+this.size*g.framesPerPx+sr*.25))};
+  const margin=()=>{const sr=this.ed.doc.sampleRate,cl=this.tool==='clone'?(this.cloneMode==='clone'&&this.cloneShape==='lasso'&&this.cloneLasso?Math.max(Math.abs(g.frame-this.cloneLasso.f0),Math.abs(g.frame-this.cloneLasso.f1)):this.cloneMode==='heal'?this.size*2*g.framesPerPx:Math.max(Math.abs(this.cloneOffset(g,'hover',false)?.frame||0),this.cloneSrc?Math.abs(g.frame-this.cloneSrc.frame):0)):0,st=this.tool==='stamp'&&this.stamp?this.stampPlace(g,event.shiftKey).ex*P().HOP:0;return Math.round(Math.max(sr,this.size*g.framesPerPx+sr*.5,st+sr*.5,cl+this.size*g.framesPerPx+sr*.25))};
   const s=this.ensureSession(g.frame,margin(),brushSpan());
   if(!s){
    if(this.autoApply){
@@ -4128,15 +4133,79 @@ class SpectralPaint{
   }
   this.startStroke(event,s);return true;
  }
+ /** CLONE-LASSO-01 · trace the clone source: a freehand lasso around the structure (frame / u per point, on the lane where it starts) */
+ cloneLassoGesture(event){
+  const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
+  this.cloneTrace={lane:g0.lane,pts:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
+  const move=e=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
+   if(Math.hypot(e.clientX-last.x,e.clientY-last.y)<3)return;const g=this.geometry(e.clientX,e.clientY,this.cloneTrace.lane);pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
+   this.hover={...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
+  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();
+   root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);
+   const tr=this.cloneTrace;this.cloneTrace=null;
+   if(!tr||e.type!=='pointerup'){this.requestDraw();return}
+   const pts=tr.pts;let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2;
+   if(pts.length<4||area<120){this.notice('Lasso: trace around the structure to copy (a closed loop, not just a click).',2800);this.requestDraw();return}
+   /* centroid of the polygon (area-weighted), in frames / u */
+   let A=0,cf=0,cu=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],cr=a.frame*b.u-b.frame*a.u;A+=cr;cf+=(a.frame+b.frame)*cr;cu+=(a.u+b.u)*cr}
+   if(Math.abs(A)>1e-12){cf/=3*A;cu/=3*A}else{cf=pts.reduce((v,q)=>v+q.frame,0)/pts.length;cu=pts.reduce((v,q)=>v+q.u,0)/pts.length}
+   const fr=pts.map(q=>q.frame),us=pts.map(q=>q.u);
+   this.cloneLasso={lane:tr.lane,pts:pts.map(q=>({frame:q.frame,u:q.u})),cf,cu,f0:Math.min(...fr),f1:Math.max(...fr),u0:Math.min(...us),u1:Math.max(...us)};
+   const sr=this.ed.doc.sampleRate;
+   this.notice('Lasso set ('+((this.cloneLasso.f1-this.cloneLasso.f0)/sr).toFixed(2)+' s · '+Math.round(P().uToHz(this.cloneLasso.u0,sr))+'–'+Math.round(P().uToHz(this.cloneLasso.u1,sr))+' Hz) — click where the copy should go (hold and drag to place it) · Alt-drag: a new lasso · right-click: clear.',4200);
+   this.requestDraw()};
+  root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
+  this.requestDraw();
+ }
+ /** the lasso as weights over session cells (inside = 1, a soft rim of (1 − Hardness) × 18 px inside the outline, outside = 0) × the
+     background's gain there (an erased spot stays erased when it is copied) */
+ cloneLassoMask(L,g,chans){
+  const s=this.session,core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
+  const col=f=>(f-(s.lay.first+core.N/2))/HOP,pc=L.pts.map(q=>[col(q.frame),q.u*(R-1)]);
+  const c0=Math.max(0,Math.floor(Math.min(...pc.map(q=>q[0])))),c1=Math.min(M-1,Math.ceil(Math.max(...pc.map(q=>q[0])))),r0=Math.max(0,Math.floor(Math.min(...pc.map(q=>q[1])))),r1=Math.min(R-1,Math.ceil(Math.max(...pc.map(q=>q[1]))));
+  if(c0>c1||r0>r1)return null;
+  const sx=HOP/g.framesPerPx,sy=1/((R-1)*g.uPerPx),feather=2+(1-(this.profile==='hard'?1:this.hardness))*18,w=c1-c0+1,h=r1-r0+1,n=pc.length;
+  const P2=pc.map(q=>[q[0]*sx,q[1]*sy]),base=new Float32Array(w*h);
+  for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
+   const x=c*sx,y=r*sy;let inside=false,d2=Infinity;
+   for(let i=0,j=n-1;i<n;j=i++){const [xi,yi]=P2[i],[xj,yj]=P2[j];
+    if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;
+    const ex=xi-xj,ey=yi-yj,L2=ex*ex+ey*ey,t=L2>0?clamp(((x-xj)*ex+(y-yj)*ey)/L2,0,1):0,dx=xj+t*ex-x,dy=yj+t*ey-y,dd=dx*dx+dy*dy;if(dd<d2)d2=dd}
+   if(!inside)continue;const t=Math.min(1,Math.sqrt(d2)/feather);base[(c-c0)*h+(r-r0)]=t*t*(3-2*t)}
+  const mask=chans.map(ch=>{const m=new Float32Array(w*h);for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const i=(c-c0)*h+(r-r0);if(base[i])m[i]=base[i]*Math.max(0,F.gain[ch][c*R+r])}return m});
+  return {c0,r0,w,h,mask};
+ }
+ /** CLONE-LASSO-01 · place the lasso's content at the pointer (the lasso centre follows it; axis lock / ♪ / Replace / Layer as for the
+     brush clone). Every move rewrites the copy from the state before the stroke, so the copy can be dragged into place. */
+ cloneLassoDab(g){
+  const st=this.stroke,s=this.session,L=this.cloneLasso,Z=st.lasso;if(!s||!L||!Z)return;
+  const core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields,I=this.intensity,layer=this.cloneBlend==='layer';
+  const off=this.cloneOffset(g,'dab',false);if(!off)return;st.off=off;
+  const key=off.frame.toFixed(1)+'|'+off.u.toFixed(6);if(key===Z.key)return;Z.key=key;
+  if(!Z.mask){Z.mask=this.cloneLassoMask(L,g,st.chans);if(!Z.mask){this.notice('Clone lasso: the traced structure lies outside the compute window — trace it again near where you work.',3500);return}
+   const sr=this.ed.doc.sampleRate,colF=s.lay.first+core.N/2;if(L.f0<colF-HOP||L.f1>colF+(M-1)*HOP+HOP)this.notice('Clone lasso: part of the traced structure lies outside the '+MAX_SEC+' s compute window and is left out.',3500)}
+  const {c0,r0,w,h,mask}=Z.mask,dcol=clamp(off.frame/HOP,-M,M),drow=off.u*(R-1),du=clamp(off.u,-1,1);
+  const P0=Z.prev;
+  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F.lx[ch][o+r]=b.lx[ch][r];F.ly[ch][o+r]=b.ly[ch][r];F.lg[ch][o+r]=b.lg[ch][r];F.lv[ch][o+r]=b.lv[ch][r]}}
+  const t0=Math.max(0,Math.floor(c0+dcol)-1),t1=Math.min(M-1,Math.ceil(c0+w-1+dcol)+1),q0=Math.max(0,Math.floor(r0+drow)-1),q1=Math.min(R-1,Math.ceil(r0+h-1+drow)+1);
+  const samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
+  if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++)for(let r=q0;r<=q1;r++)for(let k=0;k<st.chans.length;k++){
+   const wv=samp(mask[k],c-dcol-c0,r-drow-r0);if(!(wv>1e-4))continue;
+   if(!st.base.has(c))this.saveCol(c);const ch=st.chans[k],b=st.base.get(c),i=c*R+r,kk=clamp(wv*(layer?I:1),0,1);if(kk<b.lg[ch][r])continue;
+   F.lg[ch][i]=kk;F.lx[ch][i]=dcol;F.ly[ch][i]=du;if(!layer)F.lv[ch][i]=Math.max(b.lv[ch][r],kk)}
+  const d0=P0?Math.min(P0.c0,t0):t0,d1=P0?Math.max(P0.c1,t1):t1,e0=P0?Math.min(P0.r0,q0):q0,e1=P0?Math.max(P0.r1,q1):q1;
+  Z.prev={c0:t0,c1:t1,r0:q0,r1:q1};this.liftDirty(d0,d1,e0,e1);
+ }
  /** CLONE-02 · the clone offset (target − source; frames, log-axis u) for a brush position g. phase: 'hover' (preview), 'start' (a
      stroke begins: Aligned fixes it once, Per stroke anew), 'dab' (Pinned: every imprint reads around the source point). Axis locks
      drop the other component; ♪ snaps the pitch part to whole semitones. Heal: right next to the brush (Alt: the other side). */
  cloneOffset(g,phase,alt){
   const fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame,uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u;
   if(this.cloneMode==='heal')return {frame:this.size*2*g.framesPerPx*(alt?-1:1),u:0};
-  const src=this.cloneSrc;if(!src)return null;
+  const src=this.cloneShape==='lasso'?(this.cloneLasso?{frame:this.cloneLasso.cf,u:this.cloneLasso.cu,lasso:true}:null):this.cloneSrc;if(!src)return null;
   let off;
-  if(this.cloneAlign==='aligned'){if(this.cloneOff)off=this.cloneOff;else{off={frame:fEff-src.frame,u:uEff-src.u};if(phase==='start')this.cloneOff=off}}
+  if(src.lasso)off={frame:fEff-src.frame,u:uEff-src.u};/* the lasso's centre follows the pointer */
+  else if(this.cloneAlign==='aligned'){if(this.cloneOff)off=this.cloneOff;else{off={frame:fEff-src.frame,u:uEff-src.u};if(phase==='start')this.cloneOff=off}}
   else if(this.cloneAlign==='stroke'&&phase!=='hover'&&phase!=='start'&&this.stroke?.off0)off=this.stroke.off0;
   else off={frame:fEff-src.frame,u:uEff-src.u};
   let fr=this.cloneAxis==='pitch'?0:off.frame,du=this.cloneAxis==='time'?0:off.u;
@@ -4154,7 +4223,7 @@ class SpectralPaint{
   this.stroke={id:event.pointerId,t0:performance.now(),tool,chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},
    last:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},lane:g.lane,alt:event.altKey,shift:event.shiftKey};
   if(tool==='donor'&&this.donorSlot){this.lastDonorCol=Math.round(this.brushAt(g).col);s.donorAnchor||(s.donorAnchor={});if(s.donorAnchor[this.donorSlot]==null)s.donorAnchor[this.donorSlot]=Math.round(this.brushAt(g).col)}/* the donor's time 0 sits where it is first painted */
-  if(tool==='clone'){this.stroke.off=this.cloneOffset(g,'start',event.altKey);this.stroke.off0=this.stroke.off}
+  if(tool==='clone'){this.stroke.off=this.cloneOffset(g,'start',event.altKey);this.stroke.off0=this.stroke.off;if(this.cloneMode==='clone'&&this.cloneShape==='lasso'&&this.cloneLasso)this.stroke.lasso={key:'',prev:null,mask:null}}
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
   if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g);
@@ -4275,6 +4344,7 @@ class SpectralPaint{
   const {col,row,rc,rr}=this.brushAt(g);
   const ellipse=(cc,rw,rcx,rrx,hard=inner,a=1)=>(c,r)=>a*kern(Math.hypot((c-cc)/rcx,(r-rw)/rrx),hard);
   if(tool==='morph'){st.g=g;return this.morphDab(col,row,rc,rr,inner,dU,dF)}
+  if(tool==='clone'&&st.lasso)return this.cloneLassoDab(g);
   if(tool==='harmonic'){
    /* fundamental at the pointer, overtones at their OWN pitches (n · f0), each a thin line the core turns into a clean phase-coherent sine */
    const sr=s.sr,uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,f0=core.uToHz(uEff,sr),ratio=1-.8*this.rolloff,rrh=2.4,rch=Math.max(1,rc*.6),put=this.writer(tool,alt,()=>.98);
@@ -5199,6 +5269,15 @@ class SpectralPaint{
    const uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fEff=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
    if(!this.stroke)off=this.cloneOffset(g,'hover',!!this.hover.alt);
    ctx.save();clipToLane(g.lane);
+   if(this.cloneMode==='clone'&&this.cloneShape==='lasso'){/* CLONE-LASSO-01: the traced shape at the source (dashed) and where it lands (solid) */
+    const X=fr=>(fr-v.start)/span*W,path=(pts,df,du)=>{ctx.beginPath();pts.forEach((q,i)=>{const x=X(q.frame+df),y=yOfU(q.u+du);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()};
+    ctx.font=`600 ${10*k}px system-ui`;ctx.textBaseline='bottom';
+    if(this.cloneTrace){ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([3*k,2*k]);path(this.cloneTrace.pts,0,0);ctx.stroke();ctx.setLineDash([])}
+    else if(this.cloneLasso){const Lz=this.cloneLasso;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);path(Lz.pts,0,0);ctx.stroke();ctx.restore();
+     if(off){ctx.save();path(Lz.pts,off.frame,off.u);ctx.fillStyle='rgba(103,232,249,.10)';ctx.fill();ctx.stroke();ctx.restore();
+      const semi=off.u*Math.log(P().maxHz(sr)/P().MIN_HZ)/Math.log(2)*12;ctx.fillStyle='#f8fafc';ctx.fillText('lasso copy · '+(off.frame>=0?'+':'')+(off.frame/sr).toFixed(2)+' s · '+(semi>=0?'+':'')+semi.toFixed(this.cloneSnap?0:1)+' st · '+this.cloneBlend,clamp(hx+8*k,6*k,Math.max(6*k,W-220*k)),clamp(hy-8*k,14*ky,H-4*ky))}}
+    else{ctx.fillStyle='#fbcfe8';ctx.fillText('Drag around the structure to copy (lasso)',clamp(hx+8*k,6*k,Math.max(6*k,W-220*k)),clamp(hy-6*k,14*ky,H-4*ky));ctx.beginPath();ctx.arc(hx,hy,3*k,0,TAU);ctx.stroke()}
+    ctx.restore();drawLaneLockGuide();ctx.restore();return}
    ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
    if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*lanePixH;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.ellipse(sx,sy,r,ry,0,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*ky);ctx.lineTo(sx,sy+6*ky);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
    ctx.restore();

@@ -59,6 +59,21 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  if(await p.locator('[data-xwe-clone-snap]').getAttribute('aria-pressed')!=='true')await p.locator('[data-xwe-clone-snap]').click();
  await altClick(1.5,500);await stroke(1.3,1.7,1010);await settle();
  results.octave={oct:await lvl(1.5,1000),orig:await lvl(1.5,500),off12:await p.evaluate(()=>{const P=__XenSpectralPaintCore,F=__E.paint.session.fields;let u=0;for(let i=0;i<F.lg[0].length;i++)if(F.lg[0][i]>.5){u=F.ly[0][i];break}return +(u*Math.log(P.maxHz(__E.doc.sampleRate)/P.MIN_HZ)/Math.log(2)*12).toFixed(3)})};
+ await undoAll();
+ /* 7 · LASSO: trace around the tone (1.2–1.8 s, ~420–600 Hz), click at 4.0 s → exactly that shape lands there (Time axis, Replace) */
+ await p.locator('[data-xwe-clone-snap]').click();await opt('data-xwe-clone-shape','lasso');await opt('data-xwe-clone-axis','time');await opt('data-xwe-clone-blend','replace');
+ const yA=await Y(420),yB=await Y(600);
+ {const cx=(X(1.2)+X(1.8))/2,cy=(yA+yB)/2,rx=(X(1.8)-X(1.2))/2,ry=Math.abs(yA-yB)/2;
+  await p.mouse.move(cx+rx,cy);await p.mouse.down();for(let i=1;i<=48;i++){const a=i/48*2*Math.PI;await p.mouse.move(cx+rx*Math.cos(a),cy+ry*Math.sin(a));await p.waitForTimeout(8)}await p.mouse.up();await p.waitForTimeout(300)}
+ results.lasso={set:await p.evaluate(()=>{const L=__E.paint.cloneLasso;return L?{t0:+(L.f0/__E.doc.sampleRate).toFixed(2),t1:+(L.f1/__E.doc.sampleRate).toFixed(2),n:L.pts.length}:null})};
+ await p.mouse.click(X(4.0),await Y(500));await settle();
+ Object.assign(results.lasso,{at40:await lvl(4.0,500),at38:await lvl(3.82,500),at42:await lvl(4.18,500),out34:await lvl(3.4,500),out46:await lvl(4.6,500),hi40:await lvl(4.0,3000),src15:await lvl(1.5,500)});
+ /* 8 · LASSO + Pitch + ♪ + Layer, placed by dragging: the same shape an octave up at the same time */
+ await opt('data-xwe-clone-axis','pitch');await opt('data-xwe-clone-blend','layer');await p.locator('[data-xwe-clone-snap]').click();
+ {const x0=X(1.5),y0=await Y(500),y1=await Y(990);await p.mouse.move(x0,y0);await p.mouse.down();for(let i=1;i<=20;i++){await p.mouse.move(x0+3*i,y0+(y1-y0)*i/20);await p.waitForTimeout(20)}await p.mouse.up();await settle()}
+ Object.assign(results.lasso,{oct15:await lvl(1.5,1000),orig15:await lvl(1.5,500),oct25:await lvl(2.5,1000)});
+ /* 9 · right-click clears the lasso */
+ await p.mouse.click(X(3),await Y(500),{button:'right'});await p.waitForTimeout(200);results.lasso.cleared=await p.evaluate(()=>__E.paint.cloneLasso===null);
  console.log(JSON.stringify(results,null,1));
  const a=results;
  assert.ok(Math.abs(a.aligned.at4)<2,'Aligned: the tone is copied to 4.0 s ('+a.aligned.at4+' dB)');
@@ -71,5 +86,14 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  for(const k of ['at38','at50','at54'])assert.ok(a.pinned[k]>-4,'Pinned: the tone all along the stroke ('+k+': '+a.pinned[k]+' dB)');
  assert.equal(a.octave.off12,12,'♪ snaps the pitch offset to exactly one octave');
  assert.ok(Math.abs(a.octave.oct)<2.5&&Math.abs(a.octave.orig)<1,'Layer: the octave is added, the original stays ('+a.octave.oct+' / '+a.octave.orig+' dB)');
- assert.deepEqual(errors,[]);console.log('PASS Clone: right-click clears, Aligned / Per stroke / Pinned, Time / Pitch, ♪, Replace / Layer — measured in the sound');await b.close();
+ const Lz=a.lasso;
+ assert.ok(Lz.set&&Lz.set.t0>1.1&&Lz.set.t1<1.9&&Lz.set.n>20,'the lasso was traced around the tone ('+JSON.stringify(Lz.set)+')');
+ for(const k of ['at40','at38','at42'])assert.ok(Lz[k]>-3,'Lasso copy: the tone lands at 4.0 s over the lasso width ('+k+': '+Lz[k]+' dB)');
+ for(const k of ['out34','out46'])assert.ok(Lz[k]<-30,'outside the lasso shape nothing is copied ('+k+': '+Lz[k]+' dB)');
+ assert.ok(Lz.hi40>-8.5&&Lz.hi40<-4.5,'the 3000 Hz tone outside the lasso stays where the copy lands ('+Lz.hi40+' dB)');
+ assert.ok(Math.abs(Lz.src15)<1,'the source stays ('+Lz.src15+' dB)');
+ assert.ok(Math.abs(Lz.oct15)<2.5&&Math.abs(Lz.orig15)<1,'Lasso + Pitch + ♪ + Layer: an octave above at the same time, the original stays ('+Lz.oct15+' / '+Lz.orig15+' dB)');
+ assert.ok(Lz.oct25<-30,'the octave copy keeps the lasso shape in time (nothing at 2.5 s: '+Lz.oct25+' dB)');
+ assert.ok(Lz.cleared,'right-click cleared the lasso');
+ assert.deepEqual(errors,[]);console.log('PASS Clone: lasso shape, right-click clears, Aligned / Per stroke / Pinned, Time / Pitch, ♪, Replace / Layer — measured in the sound');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});

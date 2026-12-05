@@ -31,6 +31,17 @@ Stand 2026-12-05.
   Warp wie der Space-Morph. Die Reichweite ist das ganze Rechenfenster (bis 20 s).
 - **Heal** ist unverändert (füllt von direkt neben dem Pinsel, Alt = andere Seite) und überblendet jetzt ebenfalls sauber.
 
+## CLONE-LASSO-01: Lasso statt Pinselkreis
+- **Brush / Lasso** wählt die Form der Quelle.
+- **Lasso:** Umfahre die Struktur, die du klonen willst. Ist noch kein Lasso da, genügt einfaches Ziehen. Ein neues Lasso legst du
+  mit **Alt + Ziehen** an.
+- **Klick** setzt die Kopie in genau dieser Form ein. Die Mitte des Lassos landet am Zeiger. **Halten und ziehen** schiebt die Kopie,
+  bis du loslässt (ein Undo-Schritt).
+- Vorschau: Das Quell-Lasso ist gestrichelt, die Zielform folgt dem Zeiger, mit Versatz in Sekunden und Halbtönen.
+- Achse (Time / Pitch), ♪ und Replace / Layer gelten wie beim Pinsel. Die **Härte** bestimmt den weichen Rand innerhalb des Lassos.
+  Außerhalb der Form wird nichts kopiert.
+- **Rechtsklick** löscht das Lasso.
+
 ## Gemessen (echter Browser, gerenderter Klang)
 Material: 500-Hz-Ton nur von 1,0 bis 2,0 s, 3000 Hz durchgehend.
 
@@ -44,6 +55,12 @@ Material: 500-Hz-Ton nur von 1,0 bis 2,0 s, 3000 Hz durchgehend.
 | Per stroke, Striche bei 4,0 s und 5,0 s | beide kopieren von der Quelle: 0,0 / 0,0 dB |
 | Pinned, langer Strich 3,4 → 5,6 s | Ton durchgehend: 0,0 dB bei 3,8 / 5,0 / 5,4 s |
 | Pitch + ♪ + Layer | Versatz genau 12 Halbtöne, die Oktave kommt mit −0,2 dB, das Original bleibt bei 0,0 dB |
+| Lasso um den Ton (1,2–1,8 s), Klick bei 4,0 s | Ton über die Lassobreite: 0,0 / −0,4 / −0,4 dB bei 4,0 / 3,82 / 4,18 s |
+| Lasso, außerhalb der Form | 3,4 und 4,6 s: −162 dB |
+| Lasso, 3000 Hz neben der Form | bleibt (−6,4 dB = Materialpegel) |
+| Lasso, Quelle | bleibt (0,0 dB) |
+| Lasso + Pitch + ♪ + Layer, gezogen | Oktave −0,2 dB, Original 0,0 dB, Form in der Zeit erhalten (bei 2,5 s nichts: −158 dB) |
+| Rechtsklick | Lasso gelöscht |
 
 ## Test
 - `tests/e2e/wave_spectral_clone.cjs`.
