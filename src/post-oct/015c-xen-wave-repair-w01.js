@@ -229,14 +229,16 @@ function createWaveRepair(){
       }
       detSrc=ahead;
     }
-    const shelf=data.map(()=>filt([1,0,0,0,0]));
-    let env=0,g=0,maxRed=0;
+    const shelf=data.map(()=>filt([1,0,0,0,0])),att16=Math.pow(att,16),rel16=Math.pow(rel,16),idCo=[1,0,0,0,0];
+    let env=0,g=0,maxRed=0,lastSc=idCo,lastG=0,lastF=-1;
     for(let i=0;i<n;i+=16){
       const frame=start+i,ff=ev.frequency(frame),end=Math.min(n,i+16);
       for(let j=i;j<end;j++){const lvl=detSrc[j];env=lvl>env?lvl+(env-lvl)*att:lvl+(env-lvl)*rel}
       const over=toDb(env)-ev.thresholdDb(frame),red=Math.min(ev.rangeDb(frame),Math.max(0,over*0.75));
-      g=red>g?red+(g-red)*Math.pow(att,16):red+(g-red)*Math.pow(rel,16);maxRed=Math.max(maxRed,g);
-      const sc=biq('highshelf',ff*0.85,0.8,-g,sr);
+      g=red>g?red+(g-red)*att16:red+(g-red)*rel16;maxRed=Math.max(maxRed,g);
+      let sc=lastSc;
+      if(g<=1e-4){sc=idCo;lastSc=idCo;lastG=0;lastF=ff}
+      else if(Math.abs(g-lastG)>1e-3||Math.abs(ff-lastF)>1||lastSc===idCo){sc=biq('highshelf',ff*0.85,0.8,-g,sr);lastSc=sc;lastG=g;lastF=ff}
       for(let c=0;c<C;c++){const sh=shelf[c];sh.co=sc;const ch=data[c];
         if(mode===2){for(let j=i;j<end;j++){const dry=ch[j];ch[j]=dry-tick(sh,dry)}}
         else{for(let j=i;j<end;j++)ch[j]=tick(sh,ch[j])}

@@ -29,7 +29,7 @@ function KQ(){let e='emilia-nodal-carrier';
  const prepared=__ForgeProjectSnapshot.prepare(input,get()),n=prepared.snapshot;
  // Fractalia persists before applying its recipe. A storage error therefore
  // leaves the current workspace and transport intact.
- if(n.fractaliaInstrument!=null)__Fractalia.loadProject(n.fractaliaInstrument);
+ if(n.fractaliaInstrument!=null||(typeof __xenLazyRuntime!=='undefined'&&__xenLazyRuntime.isLoaded('chunk','forge-fractalia')))__Fractalia.loadProject(n.fractaliaInstrument??null);
  __f333Stop();__Emilia.loadProject(n.emiliaInstrument??null);__ForgeVoices.loadProject(n.forgeVoices??null);
  const grid=get().spectralData;grid.restoreData(n.spectralSnapshot);
  grid.melodicCarrier=n.melodicCarrier??null;grid.carrierDetune=__forgeDetuneAmount(n.carrierDetune);

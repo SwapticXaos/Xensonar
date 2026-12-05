@@ -7,7 +7,7 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=6,MAX_STATES=24,STALE_MS=4500;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=12,MAX_STATES=24,STALE_MS=4500;
 /* SPEC-MEM-01: the per-state cache keeps only level bytes (and, for the newest states, the finished bitmap). A finished entry lets go of
    its PCM (chans/asset): before, 24 cached audio states each pinned a full-length copy of the song (L+R+mono+side) and two RGBA bitmaps,
    several GB on a long file, which crashed the tab. Budget = bytes of levels + bitmaps over all cached states; the newest states keep
@@ -244,25 +244,144 @@ function rowMap(laneH,sampleRate,vlo=0,vhi=1){
  return {lo,hi,frac,mode,maxHz,ratio,vlo,vhi};
 }
 const viewOf=fv=>{const lo=clamp(+fv?.lo||0,0,1),hi=clamp(fv?.hi==null?1:+fv.hi,0,1);return hi-lo>=.01?{lo,hi}:{lo:0,hi:1}};
-const keyOf=(range,width,height,count,fv)=>[Number(range.startSec||0).toFixed(6),Number(range.durationSec||0).toFixed(6),width,height,count,fv.lo.toFixed(5),fv.hi.toFixed(5)].join(':');
+const sampleRange=(range,sr)=>{const r=sr||48000;return {start:Math.max(0,Math.round(Number(range.startSec||0)*r)),span:Math.max(1,Math.round(Number(range.durationSec||0)*r))}};
+const keyOf=(range,width,height,count,fv,sr)=>{const r=sampleRange(range,sr);return [r.start,r.span,width,height,count,fv.lo.toFixed(5),fv.hi.toFixed(5)].join(':')};
+const isOverviewEntry=e=>e.start<=1&&e.frames>0&&e.span>=e.frames-2;
+/** Reuse already-computed spectrogram columns from overlapping cached views in `map`:
+    - Same scale & frequency view (pan / arrow-key / viewport slide): copy exact overlapping columns (`exact[x]=1`) so only the newly revealed edge strip computes at stride 1 in a single frame.
+    - Different time or frequency scale (zoom): copy nearest resampled columns as an instant non-blocky preview (`exact[x]=0`) while refining cleanly in place. */
+function reuseFromMap(map,e){
+ if(!map||!map.size)return;
+ const eEnd=e.start+e.span,eStep=e.span/e.width,tol=Math.max(.55*eStep,64);
+ const donors=[],sameFv=[],sameScale=[];
+ for(const pe of map.values()){
+  if(pe===e||!pe.done||pe.sr!==e.sr||nchOf(pe)!==e.nch||(pe.off||0)!==(e.off||0)||pe.height!==e.height||pe.laneH!==e.laneH)continue;
+  if((pe.frames||pe.chans?.[0]?.length||0)!==e.frames)continue;
+  if(pe.start>=eEnd||pe.start+pe.span<=e.start)continue;
+  donors.push(pe);
+  if(Math.abs(pe.map.vlo-e.map.vlo)<1e-5&&Math.abs(pe.map.vhi-e.map.vhi)<1e-5){
+   sameFv.push(pe);
+   if(Math.abs(pe.span/pe.width-eStep)/Math.max(1e-9,eStep)<.02)sameScale.push(pe);
+  }
+ }
+ if(!donors.length)return;
+ const w=e.width,h=e.height,dstLv=e.levels,dstEx=e.exact;
+ let hasPreview=false,bestFloor=null,bestFloorWeight=0;
+ if(sameScale.length){
+  sameScale.sort((a,b)=>(b.done-a.done)||((b.seen||0)-(a.seen||0)));
+  const previewFilled=new Uint8Array(w);
+  for(const pe of sameScale){
+   const pw=pe.width,pLv=pe.levels,pEx=pe.exact,pStep=pe.span/pw;
+   const x0=clamp(Math.floor((pe.start-e.start)/eStep)-1,0,w-1);
+   const x1=clamp(Math.ceil((pe.start+pe.span-e.start)/eStep)+1,0,w-1);
+   let copiedExact=0;
+   for(let x=x0;x<=x1;x++){
+    if(dstEx[x])continue;
+    const centre=e.start+(x+.5)*eStep,sx=Math.round((centre-pe.start)/pStep-.5);
+    if(sx<0||sx>=pw)continue;
+    if(pEx[sx]){
+     const peCentre=pe.start+(sx+.5)*pStep;
+     if(Math.abs(centre-peCentre)<=tol){
+      for(let y=0;y<h;y++)dstLv[y*w+x]=pLv[y*pw+sx];
+      dstEx[x]=1;e.done++;copiedExact++;
+      continue;
+     }
+    }
+    if(!previewFilled[x]){
+     for(let y=0;y<h;y++)dstLv[y*w+x]=pLv[y*pw+sx];
+     previewFilled[x]=1;hasPreview=true;
+    }
+   }
+   if(copiedExact>bestFloorWeight&&Number.isFinite(pe.lutFloor)){bestFloorWeight=copiedExact;bestFloor=pe.lutFloor}
+  }
+ }
+ if(e.done===0&&sameFv.length){
+  let best=null,bestScore=-1;
+  for(const pe of sameFv){
+   const ov=Math.min(eEnd,pe.start+pe.span)-Math.max(e.start,pe.start);
+   const score=(ov/e.span)*(pe.done/pe.width)/(1+Math.abs(Math.log((pe.span/pe.width)/Math.max(1e-9,eStep))));
+   if(score>bestScore){bestScore=score;best=pe}
+  }
+  if(best){
+   const pw=best.width,pLv=best.levels;
+   for(let x=0;x<w;x++){
+    const centre=e.start+(x+.5)*eStep,sx=Math.floor((centre-best.start)/best.span*pw);
+    if(sx<0||sx>=pw)continue;
+    for(let y=0;y<h;y++)dstLv[y*w+x]=pLv[y*pw+sx];
+    hasPreview=true;
+   }
+   if(bestFloor==null&&Number.isFinite(best.lutFloor))bestFloor=best.lutFloor;
+  }
+ }
+ if(e.done===0&&!hasPreview){
+  let best=null,bestScore=-1;
+  const eSpanV=e.map.vhi-e.map.vlo;
+  for(const pe of donors){
+   const ovV=Math.min(e.map.vhi,pe.map.vhi)-Math.max(e.map.vlo,pe.map.vlo);
+   if(ovV<=0)continue;
+   const ovT=Math.min(eEnd,pe.start+pe.span)-Math.max(e.start,pe.start);
+   const score=(ovT/e.span)*(ovV/Math.max(1e-6,eSpanV))*(pe.done/pe.width);
+   if(score>bestScore){bestScore=score;best=pe}
+  }
+  if(best){
+   const pw=best.width,pLv=best.levels,lh=e.laneH,nch=e.nch,bSpanV=Math.max(1e-6,best.map.vhi-best.map.vlo);
+   const rowSrc=new Int32Array(lh);
+   for(let y=0;y<lh;y++){
+    const u=e.map.vlo+eSpanV*(1-(y+.5)/lh),sy=Math.floor((1-(u-best.map.vlo)/bSpanV)*lh);
+    rowSrc[y]=(sy>=0&&sy<lh)?sy:-1;
+   }
+   for(let x=0;x<w;x++){
+    const centre=e.start+(x+.5)*eStep,sx=Math.floor((centre-best.start)/best.span*pw);
+    if(sx<0||sx>=pw)continue;
+    for(let c=0;c<nch;c++){
+     const base=c*lh;
+     for(let y=0;y<lh;y++){const sy=rowSrc[y];if(sy>=0)dstLv[(base+y)*w+x]=pLv[(base+sy)*pw+sx]}
+    }
+    hasPreview=true;
+   }
+   if(bestFloor==null&&Number.isFinite(best.lutFloor))bestFloor=best.lutFloor;
+  }
+ }
+ if(Number.isFinite(bestFloor))e.lutFloor=bestFloor;
+ const missing=w-e.done;
+ if(missing===0){e.complete=true;e.stride=1;e.version=1;releasePcm(e)}
+ else{
+  e.stride=missing<=120?1:missing<=400?4:(e.done>0||hasPreview)?8:16;
+  if(e.done>0||hasPreview)e.version=1;
+ }
+}
+function evictOneFromMap(map){
+ let victim=null,victimRank=-1;
+ for(const old of map.values()){
+  const ov=isOverviewEntry(old);
+  const rank=(!ov&&!old.complete)?3:(!ov?2:(!old.complete?1:0));
+  if(rank>victimRank||(rank===victimRank&&(!victim||(old.seen||0)<(victim.seen||0)))){victim=old;victimRank=rank}
+ }
+ if(victim){map.delete(victim.key);queue.delete(victim)}
+}
 function entryFor(asset,chans,range,width,height,fv){
  const map=mapFor(asset,true);
- const key=keyOf(range,width,height,chans.length,fv);
  const sr=asset.sampleRate||48000,frames=framesOf(asset,chans),off=offsetOf(asset);
+ const key=keyOf(range,width,height,chans.length,fv,sr);
  let e=map.get(key);
  if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||nchOf(e)!==chans.length||(e.off||0)!==off)){
   queue.delete(e);map.delete(key);e=null;
  }
+ const tNow=now();
  if(!e){
-  const laneH=Math.max(1,Math.floor(height/chans.length));
+  const laneH=Math.max(1,Math.floor(height/chans.length)),srng=sampleRange(range,sr);
   e={key,asset,chans,nch:chans.length,off,frames,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
-   map:rowMap(laneH,sr,fv.lo,fv.hi),start:Math.floor(range.startSec*sr),span:Math.max(1,range.durationSec*sr),version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:now(),lastWorked:0};
-  while(map.size>=MAX_ENTRIES){let oldest=null;for(const old of map.values())if(!oldest||old.seen<oldest.seen)oldest=old;map.delete(oldest.key);queue.delete(oldest)}
+   map:rowMap(laneH,sr,fv.lo,fv.hi),start:srng.start,span:srng.span,version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:tNow,lastWorked:0};
+  reuseFromMap(map,e);
+  for(const old of map.values()){
+   if(!old.complete&&old.width===width&&old.height===height&&tNow-(old.seen||0)>120)queue.delete(old);
+  }
+  while(map.size>=MAX_ENTRIES)evictOneFromMap(map);
   map.set(key,e);
  }else if(!e.complete){
   e.asset=asset;e.chans=chans;e.nch=chans.length;
  }
- e.seen=now();
+ e.seen=tNow;
  return e;
 }
 function fillLane(levels,width,laneH,m,top,x,pw){
@@ -313,8 +432,10 @@ function pump(){
     Only draw()/levels() refresh e.seen so abandoned zoom/scroll viewports expire cleanly after STALE_MS instead of burning FFT slices forever. */
  for(const e of queue){
   if(e.complete||!e.chans){queue.delete(e);continue}
-  if(t-(e.seen||0)>STALE_MS){queue.delete(e);continue}
-  if(!best||e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))best=e;
+  const age=t-(e.seen||0);
+  if(age>STALE_MS){queue.delete(e);continue}
+  const fresh=age<=350,bestFresh=best?(t-(best.seen||0)<=350):false;
+  if(!best||(fresh&&!bestFresh)||(fresh===bestFresh&&(e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))))best=e;
  }
  if(!best)return;
  const finished=work(best,t+SLICE_MS);
@@ -360,7 +481,7 @@ function render(e,profile,gainDb){
  const key=profile+'|'+gainDb.toFixed(2)+'|'+e.version+(e.complete?'|1':'|0');
  if(e.renderKey===key&&e.img)return e.img;
  const rawFloor=topDb(e)-RANGE_DB;
- const floor=(!e.complete&&e.lut&&Number.isFinite(e.lutFloor)&&Math.abs(rawFloor-e.lutFloor)<2)?e.lutFloor:rawFloor;
+ const floor=(!e.complete&&Number.isFinite(e.lutFloor)&&Math.abs(rawFloor-e.lutFloor)<4)?e.lutFloor:rawFloor;
  const lutKey=profile+'|'+gainDb.toFixed(2)+'|'+Math.round(floor*2);
  const lutChanged=e.lutKey!==lutKey||!e.lut;
  if(lutChanged){e.lut=buildLut(profile,gainDb,floor);e.lutKey=lutKey;e.lutFloor=floor}
@@ -423,7 +544,7 @@ function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onP
  grid(ctx,e,width);
  return true;
 }
-function progress(asset,range,width,height,channelCount,freqView=null){const e=mapFor(asset,false)?.get(keyOf(range,Math.round(width),Math.round(height),channelCount,viewOf(freqView)));return e?{done:e.done,total:e.width,complete:e.complete}:null}
+function progress(asset,range,width,height,channelCount,freqView=null){const e=mapFor(asset,false)?.get(keyOf(range,Math.round(width),Math.round(height),channelCount,viewOf(freqView),asset?.sampleRate||48000));return e?{done:e.done,total:e.width,complete:e.complete}:null}
 /** the level image of a view (computed in slices like draw) — the live morph image warps exactly these levels */
 function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
  if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
