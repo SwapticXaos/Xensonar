@@ -4364,7 +4364,24 @@ async function renderMaterialPCM(item,t,data){
     sourceGenerations[kind]++;
     if(kind==='material'){sourceGenerations.rootFollow++;sourceEpoch++;decodedSources.clear();}
     for(const key of prepared.keys())if(key.startsWith(kind+'|')||(kind==='material'&&key.startsWith('rootFollow|')))prepared.delete(key);
+    rewarmSoon();
   });
+ }
+ // FILL-ONSET-01: an invalidation must not leave the rack cold until the next
+ // hover: the assigned Fills of the active Session are rendered again at once
+ // (debounced, so a burst of library events costs one pass), and a press
+ // shortly after the change finds a ready variant instead of silence.
+ let rewarmTimer=null;
+ function rewarmSoon(){
+  clearTimeout(rewarmTimer);
+  rewarmTimer=setTimeout(()=>{
+   rewarmTimer=null;
+   try{
+    const current=__XenMetaSessions.snapshot(),id=current.activePalette?.id??current.loadedId??null;
+    const slots=__XenOneShotAssignments.read(id);
+    for(const item of [...(slots.drum||[]),...(slots.melodic||[])])void prepare(item).catch(()=>{});
+   }catch{}
+  },60);
  }
  // The native Sample Database has its own mutation event and generation owner.
  window.addEventListener('xensonar:melodic-sample-library-updated',e=>{
@@ -4372,6 +4389,7 @@ async function renderMaterialPCM(item,t,data){
   sourceEpoch++;sourceGenerations.instrumentSample++;
   for(const key of prepared.keys())if(key.startsWith('instrumentSample|'))prepared.delete(key);
   decodedSources.clear();
+  rewarmSoon();
  });
  const sourceKey=(item,clock)=>[item.kind,(item.kind==='instrumentRendered'||item.kind==='instrumentSample')?item.sourceProvenance?.presetId:item.id,clock.bpm,clock.beatsPerBar,Number(item.pitch??0),
   ...(item.kind==='instrumentSample'?[item.samplePlaybackLengthSec??'full',item.sourceProvenance?.assetDigest??'missing'] : []),
@@ -4591,7 +4609,9 @@ async function renderMaterialPCM(item,t,data){
   if(!Number.isFinite(audibleSeconds)||audibleSeconds<=0)
    throw Error('OneShot PCM has no audible duration.');
   const {ctx,destination}=previewPort??__XenOneShotLivePort.current();
-  const at=ctx.currentTime+.004,end=at+t.seconds,audibleEnd=at+audibleSeconds;
+  // FILL-ONSET-01: start at the context's current time, no added offset; the
+  // only delay left is the context's own output latency.
+  const at=ctx.currentTime,end=at+t.seconds,audibleEnd=at+audibleSeconds;
   // One shared EQ instance per assigned source and destination, not a DSP clone per triggered voice.
   const fillBus=previewPort?destination:__XenEQ.route(ctx,'oneShot',destination,item.kind+'|'+item.id);
   const output=mix(ctx,fillBus,at,item,audibleEnd),owner={done:false,nodes:[output.gain,output.pan],sources:[],
@@ -30755,12 +30775,21 @@ function __XenFillDock(){
   document.addEventListener('pointerdown',close,true);document.addEventListener('keydown',esc,true);
   return()=>{document.removeEventListener('pointerdown',close,true);document.removeEventListener('keydown',esc,true)};
  },[menu]);
- const trigger=async item=>{
-  try{
-   setMessage('Preparing / playing '+item.name+'…');
-   const outcome=await __XenOneShotAudio.trigger(item,id);
-   setMessage(outcome.message);
-  }catch(error){setMessage('Fill unavailable: '+String(error?.message||error))}
+ // FILL-ONSET-01: a Fill is a rhythm event. It fires on press (pointerdown),
+ // never on release; the audio call runs before any React state update.
+ const trigger=item=>{
+  let pending;
+  try{pending=__XenOneShotAudio.trigger(item,id)}
+  catch(error){setMessage('Fill unavailable: '+String(error?.message||error));return}
+  Promise.resolve(pending).then(outcome=>setMessage(outcome.message),
+   error=>setMessage('Fill unavailable: '+String(error?.message||error)));
+ };
+ // Hovering the rack re-checks every assigned variant at the CURRENT live
+ // clock (a tempo change makes new keys): cached rows return at once, cold
+ // ones render before the hand reaches the button.
+ const warmFills=()=>{
+  for(const row of [...(slots.drum||[]),...(slots.melodic||[])])
+   void __XenOneShotAudio.prepare(row).catch(()=>{});
  };
  const lane=(role,title)=>u.jsxs('div',{className:'xen-fill-live-lane',children:[
   u.jsx('strong',{children:title}),
@@ -30768,7 +30797,11 @@ function __XenFillDock(){
      style:{'--xen-fill-accent':item.fillFrame||'#31637a','--xen-fill-plate':item.fillPlate||'#123044'},
      title:item.name+' · left-click trigger · right-click settings',
     'aria-label':'Trigger '+item.name+' one-shot fill',
-    onClick:()=>trigger(item),
+    onPointerEnter:()=>void __XenOneShotAudio.prepare(item).catch(()=>{}),
+    onPointerDown:event=>{if(event.button!==0||event.ctrlKey)return;trigger(item)},
+    // Pointer presses already fired on pointerdown; only keyboard activation
+    // (Enter/Space, event.detail===0) triggers here.
+    onClick:event=>{if(event.detail===0)trigger(item)},
     onContextMenu:event=>{event.preventDefault();event.stopPropagation();
      const bound=event.currentTarget.getBoundingClientRect();
      setMenu({role,index:i,sourceId:item.id,top:Math.min(window.innerHeight-172,Math.max(8,bound.top)),left:Math.min(window.innerWidth-238,bound.right+6)});
@@ -30843,7 +30876,7 @@ function __XenFillDock(){
    ]}),
    osqrDragHandle,
    u.jsxs('div',{id:fillPanelId,className:'xen-fill-live-content',hidden:fillCollapsed,children:[
-    u.jsxs('div',{className:'xen-fill-live-grid',children:[lane('melodic','🎵 Melodic Fills'),lane('drum','🥁 Drum Fills')]}),
+    u.jsxs('div',{className:'xen-fill-live-grid',onPointerEnter:warmFills,children:[lane('melodic','🎵 Melodic Fills'),lane('drum','🥁 Drum Fills')]}),
     u.jsx('small',{role:'status',children:message||'Left-click: trigger fill · right-click: settings'})
    ]}),
    !fillCollapsed&&u.jsx('button',{ref:resizeHandleRef,type:'button',className:'xen-osqr-resize-handle',

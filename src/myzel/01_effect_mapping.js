@@ -703,12 +703,21 @@ function __XenFillDock(){
   document.addEventListener('pointerdown',close,true);document.addEventListener('keydown',esc,true);
   return()=>{document.removeEventListener('pointerdown',close,true);document.removeEventListener('keydown',esc,true)};
  },[menu]);
- const trigger=async item=>{
-  try{
-   setMessage('Preparing / playing '+item.name+'…');
-   const outcome=await __XenOneShotAudio.trigger(item,id);
-   setMessage(outcome.message);
-  }catch(error){setMessage('Fill unavailable: '+String(error?.message||error))}
+ // FILL-ONSET-01: a Fill is a rhythm event. It fires on press (pointerdown),
+ // never on release; the audio call runs before any React state update.
+ const trigger=item=>{
+  let pending;
+  try{pending=__XenOneShotAudio.trigger(item,id)}
+  catch(error){setMessage('Fill unavailable: '+String(error?.message||error));return}
+  Promise.resolve(pending).then(outcome=>setMessage(outcome.message),
+   error=>setMessage('Fill unavailable: '+String(error?.message||error)));
+ };
+ // Hovering the rack re-checks every assigned variant at the CURRENT live
+ // clock (a tempo change makes new keys): cached rows return at once, cold
+ // ones render before the hand reaches the button.
+ const warmFills=()=>{
+  for(const row of [...(slots.drum||[]),...(slots.melodic||[])])
+   void __XenOneShotAudio.prepare(row).catch(()=>{});
  };
  const lane=(role,title)=>u.jsxs('div',{className:'xen-fill-live-lane',children:[
   u.jsx('strong',{children:title}),
@@ -716,7 +725,11 @@ function __XenFillDock(){
      style:{'--xen-fill-accent':item.fillFrame||'#31637a','--xen-fill-plate':item.fillPlate||'#123044'},
      title:item.name+' · left-click trigger · right-click settings',
     'aria-label':'Trigger '+item.name+' one-shot fill',
-    onClick:()=>trigger(item),
+    onPointerEnter:()=>void __XenOneShotAudio.prepare(item).catch(()=>{}),
+    onPointerDown:event=>{if(event.button!==0||event.ctrlKey)return;trigger(item)},
+    // Pointer presses already fired on pointerdown; only keyboard activation
+    // (Enter/Space, event.detail===0) triggers here.
+    onClick:event=>{if(event.detail===0)trigger(item)},
     onContextMenu:event=>{event.preventDefault();event.stopPropagation();
      const bound=event.currentTarget.getBoundingClientRect();
      setMenu({role,index:i,sourceId:item.id,top:Math.min(window.innerHeight-172,Math.max(8,bound.top)),left:Math.min(window.innerWidth-238,bound.right+6)});
@@ -791,7 +804,7 @@ function __XenFillDock(){
    ]}),
    osqrDragHandle,
    u.jsxs('div',{id:fillPanelId,className:'xen-fill-live-content',hidden:fillCollapsed,children:[
-    u.jsxs('div',{className:'xen-fill-live-grid',children:[lane('melodic','🎵 Melodic Fills'),lane('drum','🥁 Drum Fills')]}),
+    u.jsxs('div',{className:'xen-fill-live-grid',onPointerEnter:warmFills,children:[lane('melodic','🎵 Melodic Fills'),lane('drum','🥁 Drum Fills')]}),
     u.jsx('small',{role:'status',children:message||'Left-click: trigger fill · right-click: settings'})
    ]}),
    !fillCollapsed&&u.jsx('button',{ref:resizeHandleRef,type:'button',className:'xen-osqr-resize-handle',

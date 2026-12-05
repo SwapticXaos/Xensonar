@@ -1264,7 +1264,24 @@ async function renderMaterialPCM(item,t,data){
     sourceGenerations[kind]++;
     if(kind==='material'){sourceGenerations.rootFollow++;sourceEpoch++;decodedSources.clear();}
     for(const key of prepared.keys())if(key.startsWith(kind+'|')||(kind==='material'&&key.startsWith('rootFollow|')))prepared.delete(key);
+    rewarmSoon();
   });
+ }
+ // FILL-ONSET-01: an invalidation must not leave the rack cold until the next
+ // hover: the assigned Fills of the active Session are rendered again at once
+ // (debounced, so a burst of library events costs one pass), and a press
+ // shortly after the change finds a ready variant instead of silence.
+ let rewarmTimer=null;
+ function rewarmSoon(){
+  clearTimeout(rewarmTimer);
+  rewarmTimer=setTimeout(()=>{
+   rewarmTimer=null;
+   try{
+    const current=__XenMetaSessions.snapshot(),id=current.activePalette?.id??current.loadedId??null;
+    const slots=__XenOneShotAssignments.read(id);
+    for(const item of [...(slots.drum||[]),...(slots.melodic||[])])void prepare(item).catch(()=>{});
+   }catch{}
+  },60);
  }
  // The native Sample Database has its own mutation event and generation owner.
  window.addEventListener('xensonar:melodic-sample-library-updated',e=>{
@@ -1272,6 +1289,7 @@ async function renderMaterialPCM(item,t,data){
   sourceEpoch++;sourceGenerations.instrumentSample++;
   for(const key of prepared.keys())if(key.startsWith('instrumentSample|'))prepared.delete(key);
   decodedSources.clear();
+  rewarmSoon();
  });
  const sourceKey=(item,clock)=>[item.kind,(item.kind==='instrumentRendered'||item.kind==='instrumentSample')?item.sourceProvenance?.presetId:item.id,clock.bpm,clock.beatsPerBar,Number(item.pitch??0),
   ...(item.kind==='instrumentSample'?[item.samplePlaybackLengthSec??'full',item.sourceProvenance?.assetDigest??'missing'] : []),
@@ -1491,7 +1509,9 @@ async function renderMaterialPCM(item,t,data){
   if(!Number.isFinite(audibleSeconds)||audibleSeconds<=0)
    throw Error('OneShot PCM has no audible duration.');
   const {ctx,destination}=previewPort??__XenOneShotLivePort.current();
-  const at=ctx.currentTime+.004,end=at+t.seconds,audibleEnd=at+audibleSeconds;
+  // FILL-ONSET-01: start at the context's current time, no added offset; the
+  // only delay left is the context's own output latency.
+  const at=ctx.currentTime,end=at+t.seconds,audibleEnd=at+audibleSeconds;
   // One shared EQ instance per assigned source and destination, not a DSP clone per triggered voice.
   const fillBus=previewPort?destination:__XenEQ.route(ctx,'oneShot',destination,item.kind+'|'+item.id);
   const output=mix(ctx,fillBus,at,item,audibleEnd),owner={done:false,nodes:[output.gain,output.pan],sources:[],
