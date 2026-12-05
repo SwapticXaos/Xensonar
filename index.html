@@ -90610,7 +90610,9 @@ const MORPHS=[['push','Push','Drag: the spectrum under the brush follows the poi
  ['expand','Expand','Hold: spreads the partials apart around the brush centre (upper ones up, lower ones down) · Alt = Pinch · with Space: the lifted patch grows as a whole over the frozen surrounding'],
  ['pinch','Pinch','Hold: pulls the partials together towards the brush centre · Alt = Expand'],
  ['shear','Shear','Hold: tilts the partials — later time goes up, earlier goes down (a glide) · Alt = the other way'],
- ['relax','Relax','Hold: lets the morph under the brush flow back to the original']];
+ ['relax','Relax','Hold: lets the morph under the brush flow back to the original'],
+ ['radial','Radial','Radial star — drag up from where you press: everything above that pitch moves up and everything below moves down, over the whole frequency axis (drag down: they close in) · drag right / left: more on the highs / on the lows · the brush width is the time span'],
+ ['tempo','Tempo','Tempo star — drag right / left from where you press: the band under the brush slows down / speeds up around that moment (time stretch of only those frequencies; the brush height picks the band, the effect fades out with it). Before and after, the band keeps its timing.']];
 /* vowel formants (Hz, relative level) — Peterson/Barney-like averages */
 const VOWELS={a:[[730,1],[1090,.75],[2440,.45]],e:[[530,1],[1840,.8],[2480,.5]],i:[[270,1],[2290,.7],[3010,.5]],o:[[570,1],[840,.8],[2410,.35]],u:[[300,1],[870,.6],[2240,.3]]};
 /* effects of the offline chain offered as FX brushes (English names; the chain's registry gives the parameters) */
@@ -90626,6 +90628,8 @@ const STAMP_MIN=.2,STAMP_MAX=4,ROT_STEP=Math.PI/32;
 const live=new Set();
 const chansOf=a=>a?.channelCount>1&&a.leftSamples&&a.rightSamples?[a.leftSamples,a.rightSamples]:[a?.monoSamples||a?.leftSamples].filter(Boolean);
 /** smooth brush profile: 1 inside the hard core, smoothstep to 0 at the rim (d = distance / radius) */
+/* MORPH-STAR-01: drag gestures with a pivot where the stroke starts (not built up by holding) */
+const STAR_MODES=new Set(['radial','tempo']);
 const kern=(d,inner)=>{if(d>=1)return 0;let w=d<=inner?1:(1-d)/(1-inner);return w*w*(3-2*w)};
 /* brush tip profiles: strength from the centre (t = 0, or the rim of the hard core) to the rim (t = 1) — how the effect sets in */
 const E45=Math.exp(-4.5);
@@ -91178,7 +91182,7 @@ class SpectralPaint{
   const saved=loadSpaintPrefs();
   this.ed=editor;this.tool='select';
   this.engine=typeof saved?.engine==='string'?saved.engine:'phase-warp';
-  this.morphMode=['push','expand','pinch','shear','swirl'].includes(saved?.morphMode)?saved.morphMode:'push';
+  this.morphMode=['push','expand','pinch','shear','swirl','relax','radial','tempo'].includes(saved?.morphMode)?saved.morphMode:'push';
   this.morphAxis=['free','vert','horiz'].includes(saved?.morphAxis)?saved.morphAxis:'free';
   this.morphCursor=loadMorphCursor();
   this.eraserMode=['attenuate','restore'].includes(saved?.eraserMode)?saved.eraserMode:'attenuate';
@@ -94325,7 +94329,7 @@ class SpectralPaint{
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
  }
  fieldsFor(tool){
-  if(tool==='morph')return this._spaceHeld&&this.morphMode!=='relax'?['lx','ly','lg','lv']:[];/* Space-Lift: the added layer + the vacated source */
+  if(tool==='morph')return this._spaceHeld&&!STAR_MODES.has(this.morphMode)&&this.morphMode!=='relax'?['lx','ly','lg','lv']:[];/* Space-Lift: the added layer + the vacated source */
   if(tool==='brush')return this.brushMode==='paint'?['add','grain']:[];
   if(ADD_TOOLS.has(tool))return ['add','grain'];
   if(tool==='gradient')return this.fieldsFor(this.gradTool);
@@ -94638,9 +94642,10 @@ class SpectralPaint{
    else{const hop=this.size*2*g.framesPerPx;this.stroke.off={frame:event.altKey?-hop:hop,u:0}}}
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
-  if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax')this.liftBegin(g,event.altKey);
+  if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g);
+  else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax')this.liftBegin(g,event.altKey);
   if(tool!=='line'&&tool!=='gradient')this.dab(g,0,0);
-  const timed=tool==='morph'&&this.morphMode!=='push'||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
+  const timed=tool==='morph'&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
    this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
@@ -94805,6 +94810,7 @@ class SpectralPaint{
  morphDab(col,row,rc,rr,inner,dU,dF){
   const st=this.stroke,F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
   if(st.lift)return this.liftDab(col,row,rc,rr);
+  if(st.star)return this.starDab(col,row);
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
   const sgn=alt&&mode==='shear'?-1:1;
   const ax=st.shift?'vert':(this.morphAxis||'free'),allowY=ax!=='horiz',allowX=ax!=='vert';
@@ -94832,6 +94838,46 @@ class SpectralPaint{
      instead of pushing or replacing it; the place it came from is vacated in the background (lv), unless Alt is held at the start (copy).
      Push carries the patch 1:1 with the pointer; Expand / Pinch scale it around its centre while held (frequency, or time on the time
      axis), Shear tilts it — always as a whole, over the frozen surrounding. */
+ /** MORPH-STAR-01 · Radial / Tempo star: the pivot is where the stroke starts; every pointer move rewrites the warp of the affected columns
+     from their state before the stroke (the drag sets the amount, it does not accumulate) */
+ starBegin(g){
+  const st=this.stroke,s=this.session;if(!st||!s)return;
+  const {col,row,rc,rr}=this.brushAt(g);st.star={mode:this.morphMode,col,row,rc:Math.max(1,rc),rr:Math.max(1,rr),inner:Math.min(.98,this.hardness),prev:null,key:''};
+  if(!this['_starHint_'+this.morphMode]){this['_starHint_'+this.morphMode]=true;
+   this.notice(this.morphMode==='radial'?'Radial star: drag up = highs up and lows down from this pitch (down = they close in) · sideways = more on the highs / the lows.':'Tempo star: drag right = the band under the brush slows down around here, left = it speeds up · before and after it keeps its timing.',4200)}
+ }
+ /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
+ starShape(S,dc,dr,R){
+  const I=this.intensity,M=this.session.lay.frames;
+  if(S.mode==='radial'){
+   /* spread factors above / below the pivot (log frequency): a drag of a quarter of the axis ≈ e-fold at full intensity */
+   const a=clamp(4*I*dr/(R-1),-1.2,1.2),bal=clamp(dc/(2*S.rc),-.9,.9),aU=a*(1+bal),aL=a*(1-bal),up=S.row/(R-1);
+   const kU=1-Math.exp(-aU),kL=1-Math.exp(-aL),c0=Math.max(0,Math.floor(S.col-S.rc)),c1=Math.min(M-1,Math.ceil(S.col+S.rc));
+   return {c0,c1,r0:0,r1:R-1,field:'dy',key:aU.toFixed(4)+'|'+aL.toFixed(4),
+    at:(c,r)=>{const wt=kern(Math.abs(c-S.col)/S.rc,S.inner);if(!wt)return 0;const u=r/(R-1);return wt*(u-up)*(u>up?kU:kL)}};
+  }
+  /* tempo: around the pivot the band runs at 1/s for W1 columns each side, then a compensating ramp brings it back onto its own time
+     at W = 2 brush radii — the time map stays monotone (no frame read twice backwards) and outside the window nothing changes */
+  const sF=Math.exp(clamp(1.1*I*dc/S.rc,-1.1,1.1)),W=2*S.rc,W1=sF>=1?W/2:sF*W/2,outer=(W-W1/sF)/(W-W1);
+  const T=d=>{const x=Math.abs(d),t=x<=W1?x/sF:W1/sF+(x-W1)*outer;return d<0?-t:t};
+  const c0=Math.max(0,Math.floor(S.col-W)),c1=Math.min(M-1,Math.ceil(S.col+W)),r0=Math.max(0,Math.floor(S.row-S.rr)),r1=Math.min(R-1,Math.ceil(S.row+S.rr));
+  return {c0,c1,r0,r1,field:'dx',key:sF.toFixed(4),
+   at:(c,r)=>{const wr=kern(Math.abs(r-S.row)/S.rr,S.inner);if(!wr)return 0;const d=c-S.col;if(Math.abs(d)>=W)return 0;return wr*(d-T(d))}};
+ }
+ starDab(col,row){
+  const st=this.stroke,S=st.star,s=this.session;if(!S||!s)return;
+  const R=P().ROWS,F=s.fields,dc=col-S.col,dr=row-S.row,sh=this.starShape(S,dc,dr,R);
+  if(sh.key===S.key)return;S.key=sh.key;
+  const P0=S.prev,lim=sh.field==='dy'?.5:400;
+  /* 1. the previous shape falls back to the state before the stroke */
+  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++)F[P0.field][ch][o+r]=b[P0.field][ch][r]}
+  /* 2. the new one on top of it */
+  for(let c=sh.c0;c<=sh.c1;c++){let any=false;for(let r=sh.r0;r<=sh.r1;r++){const v=sh.at(c,r);if(!v)continue;if(!any){any=true;if(!st.base.has(c))this.saveCol(c)}
+    const b=st.base.get(c),o=c*R;for(const ch of st.chans)F[sh.field][ch][o+r]=clamp(b[sh.field][ch][r]+v,-lim,lim)}}
+  const d0=P0?Math.min(P0.c0,sh.c0):sh.c0,d1=P0?Math.max(P0.c1,sh.c1):sh.c1,e0=P0?Math.min(P0.r0,sh.r0):sh.r0,e1=P0?Math.max(P0.r1,sh.r1):sh.r1;
+  S.prev={c0:sh.c0,c1:sh.c1,r0:sh.r0,r1:sh.r1,field:sh.field};
+  this.liftDirty(d0,d1,e0,e1);
+ }
  liftBegin(g,copy){
   const st=this.stroke,s=this.session;if(!st||!s)return;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc,rr}=this.brushAt(g),tip=this.tipFn(g,col,row);
@@ -95846,6 +95892,8 @@ class SpectralPaint{
      const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
      if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
      else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
+    }else if(m==='radial'){arrow(hx,hy-ay*.15,hx,hy-ay);arrow(hx,hy+ay*.15,hx,hy+ay);ctx.moveTo(hx-a*.5,hy);ctx.lineTo(hx+a*.5,hy)
+    }else if(m==='tempo'){arrow(hx+a*.15,hy,hx+a,hy);arrow(hx-a*.15,hy,hx-a,hy);ctx.moveTo(hx,hy-ay*.5);ctx.lineTo(hx,hy+ay*.5)
     }else if(m==='shear'){
      if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
      else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}

@@ -68,16 +68,42 @@ Stand 2026-12-05. Bezug: `docs/PLAN_STRETCH-MORPH-ROADMAP_2026-12-05.md` (Schich
   Die Phase lief dann mit einer Frequenz einige Bins neben dem Betrag, und bei feineren Fenstern löschten sich die Frames aus.
   Bei 2048 landet „Opposing Spread“ jetzt mit −0.2 dB statt −2.9 dB.
 
+- **MORPH-TIME-01:** Zeit-Warps (dx) lesen ihre Quelle an der **exakten** Bruchteil-Position m − dx, nicht mehr am nächsten ganzen
+  Frame. Die Position wird auf HOP/8 (1.3 ms) quantisiert, bei Bedarf analysiert (Cache, höchstens 8 neue Positionen pro Frame) und
+  als „virtueller Frame“ gelesen. Der Phasenvorschub kommt aus dem exakten HOP-Paar, wo es vorliegt (Rate 1: reine Verschiebung,
+  Anschlag-Lock), sonst aus dem Rasterpaar. Ein gedehntes Band wiederholt oder überspringt keine Frames mehr.
+  - Verschiebung um 0.5 bzw. 2.25 Hops: **exakt (−130 dB)**, vorher +4.8 dB (bis zu einem halben Hop daneben).
+  - Band > 1 kHz × 2 gedehnt: Rauheit der Tremolo-Hüllkurve **−44 dB** statt −33 dB, Hüllkurvenfehler −38 statt −35 dB.
+- **MORPH-LOCK-01:** Läuft ein Anschlag durchs Fenster, liest ein zeitgewarpter Bin seine Quelle mit Rate 1 (N/HOP + 1 Frames).
+  Danach gleitet er weich zurück auf die gemalte Karte (Abstand × 0.7 pro Frame, nie rückwärts).
+  Noise-Bursts in einem × 2 gedehnten Band: Pre-Echo **−34 dB** statt −9 dB, Kopiefehler −20 statt −11 dB.
+  Anschlag-Frames brauchen jetzt einen **steilen** Anstieg (≥ 4 dB in einem Hop), Tremolo und Schwellen zählen nicht.
+  Der Bass-Kern übernimmt die Anschläge des Hauptkerns, zeitlich so verschoben, dass sie vorne in sein langes Fenster eintreten.
+- **MORPH-STAR-01 · zwei neue Morph-Modi (Zieh-Gesten, Drehpunkt = Klickpunkt, der Zug setzt die Stärke, nichts baut sich auf):**
+  - **Radial:** Hochziehen schiebt alles über der Tonhöhe des Klickpunkts nach oben und alles darunter nach unten, über die
+    **ganze Frequenzachse** (Runterziehen: zusammen). Seitlich ziehen gewichtet Höhen bzw. Tiefen stärker (asymmetrisch).
+    Die Pinselbreite ist die Zeitspanne. Im Browser gemessen: 3000 Hz → ≈ 5.6 kHz und 400 Hz → ≈ 210 Hz, 1100 Hz am Drehpunkt ± 0.0 dB.
+  - **Tempo:** Rechts ziehen verlangsamt, links ziehen beschleunigt **nur das Band unter dem Pinsel**, um den Klickpunkt herum
+    (Faktor bis 3 bzw. ⅓ bei einem Pinselradius Zug). Die Pinselhöhe wählt das Band, der Faktor fällt mit dem Pinselprofil über der
+    Frequenz ab. Ab einem Pinselradius gleicht eine Rampe aus, bei zwei Radien läuft das Band wieder auf seiner eigenen Zeit
+    (monotone Zeitkarte, Gummituch). Im Browser gemessen: 4-kHz-Blips alle 100 ms → um den Drehpunkt alle ≈ 300 ms, weiter weg
+    samplegenau an der alten Stelle, der 220-Hz-Ton darunter unverändert (± 0.0 dB).
+
 ### Bekannte Grenzen
 - Post-Effekte (Blur, Gate, FX-Pinsel, Donor) wirken im Bassband auf den 2048-Anteil. Wo sie mit einem Warp überlappen,
   sehen sie den tiefen Teil des Warps nicht. Das ist selten und klanglich unkritisch.
-- Ein Bass-Anschlag unter einem Warp wird im 8192-Pfad über die Fensterlänge geglättet. Pre-Echo bei verschobenen Bursts:
-  −31 dB mit Bass-Pass, −34 dB ohne. Rate-1-Zonen wie in XS Hybrid gibt es im Morph nicht, weil das Feld frei gemalt ist.
+- Ein Bass-Anschlag unter einem Warp wird im 8192-Pfad über die Fensterlänge geglättet. Der Anschlag-Lock (MORPH-LOCK-01) ersetzt
+  im Morph die festen Rate-1-Zonen von XS Hybrid, weil das Feld frei gemalt ist. Er ist dynamisch pro Bin und deshalb etwas weniger
+  exakt (Kopiefehler −20 dB statt −41 dB).
+- Ein Pinsel, dessen Zeitverschiebung sich in jeder Zeile unterscheidet, kostet mehr: 20 s Stereo mit halber Achse und
+  Sägezahn-Karte brauchen 3.9 s statt 2.3 s. Ein Budget pro Frame begrenzt das.
 - Die 20-s-Fenstergrenze des Spektralmalens bleibt (gekacheltes Modell, siehe PATCH_MORPH-LIFT-01).
 
 ## Tests
 - `tests/xs_stretch.test.cjs` (10): Rate-1-Exaktheit, Bandweiche, Sinus, Pitch 3/2, Bass, Anschläge (samplegenau, < −80 dB),
   Bass unter Kicks, Stereo/Mono, keine Fehlerkennung bei schwebenden Tönen, Anker.
 - `tests/spectral_morph_bass_onset.test.cjs` (5): Bass-Auflösung im Morph, Exaktheit außerhalb, Anschlag-Kopie, keine Klicks, Expand-Rampe.
+- `tests/spectral_morph_time.test.cjs` (3): exakte Bruchteil-Verschiebung, glatt gedehntes Band, Anschläge im gedehnten Band.
+- `tests/e2e/wave_spectral_morph_star.cjs`: Radial- und Tempo-Stern mit echter Maus, gemessen am gerenderten Klang.
 - `tests/e2e/wave_xs_stretch.cjs`: echter Browser, XS gegen Granular am gerenderten Klang.
 - `tests/e2e/mtw03_wave_pitch_time.cjs` läuft unverändert grün (jetzt über XS Hybrid).
