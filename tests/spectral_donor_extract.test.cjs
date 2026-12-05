@@ -351,7 +351,10 @@ test('SpectralPaint pairs DNA Extract and DNA Brush, loads extracted PCM, saves 
   assert.ok(sp.donorSlot, 'Lasso extraction must auto-arm donorSlot for DNA Brush');
   const extracted = sp.donors.get(sp.donorSlot);
   assert.equal(extracted.kind, 'song');
-  assert.equal(extracted.band, null, 'Isolated PCM must not rely on a lossy metadata band filter');
+  assert.ok(extracted.band && Number.isFinite(extracted.band.lo) && Number.isFinite(extracted.band.hi),
+    'DNA-BAND-01 preserves narrow-band {lo, hi} bounds so Texture/Resonance do not pull down silent outside-band partials');
+  assert.ok(extracted.band.lo >= 650 && extracted.band.lo <= 850, `Expected band.lo near 750 Hz, got ${extracted.band.lo}`);
+  assert.ok(extracted.band.hi >= 1200 && extracted.band.hi <= 1500, `Expected band.hi near 1350 Hz, got ${extracted.band.hi}`);
   assert.equal(extracted.isolated, true);
   assert.equal(sp.lastExtractShape?.kind, 'lasso');
   const sepDb = 20 * Math.log10((toneEnergy(extracted.channels[0], sr, 1000) + 1e-12) / (toneEnergy(extracted.channels[0], sr, 220) + 1e-12));

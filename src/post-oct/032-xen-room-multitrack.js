@@ -1077,7 +1077,7 @@ function XenMultitrackRoom(){
  /* ---- keyboard ---- */
  const onKey=e=>{if(e.target.closest?.('input,select,textarea,.xmt-menu'))return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
-  if(e.key===' '){e.preventDefault();playing?stop():void play();return}
+  if(e.key===' '){e.preventDefault();if(e.repeat)return;playing?stop():void play();return}
   if(k==='l'&&!mod){setLoop({on:!project.loop.on});return}
   if(e.key==='Home'){setCursor(0);announce('Cursor to start');return}
   /* MT-END-02: End = cursor to the end of the song (the last clip end) */

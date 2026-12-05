@@ -11,9 +11,31 @@
    setTimeout(()=>taskObserver.disconnect(),12000);
  }}catch{}
  const mark=name=>{steps.push({name,ms:Math.round(performance.now()-start)})};
- let firstPaintDone=false,firstPaintAt=Infinity,lastColdFinishAt=-Infinity;
+ let firstPaintDone=false,firstPaintAt=Infinity,lastColdFinishAt=-Infinity,lastHoldReleaseAt=-Infinity;
  let coldPending=0,coldDone=0,coldCancelled=0;
- const afterPaint=new Set();
+ const afterPaint=new Set(),activeHolds=new Set();
+ // Bounded startup stage hold: keeps the boot mandala smoothly in place while heavy workspace
+ // restoration (e.g. reloading into Spectral Forge with persisted audio + open Wave Editor)
+ // finishes sequentially instead of firing a simultaneous memory/CPU thundering herd.
+ function hold(label='stage',maxMs=9000){
+   if(finished)return ()=>{};
+   const cap=Math.max(400,Math.min(12000,Number(maxMs)||9000));
+   const entry={label:String(label||'stage'),at:performance.now()};
+   let released=false,timer=null;
+   const release=()=>{
+     if(released)return;
+     released=true;
+     if(timer!=null){clearTimeout(timer);timer=null}
+     if(activeHolds.delete(entry)){
+       lastHoldReleaseAt=performance.now();
+       mark('hold-release:'+entry.label);
+     }
+   };
+   activeHolds.add(entry);
+   mark('hold-start:'+entry.label);
+   timer=setTimeout(()=>{timer=null;if(!released){mark('hold-timeout:'+entry.label);release()}},cap);
+   return release;
+ }
  // Ω1-A: lightweight admission gate for NON-CRITICAL cold tasks only.
  // No audio nodes, no scheduled notes, no queues, and no interference with
  // the existing direct path when the AudioContext is running.
@@ -61,6 +83,8 @@
      if(cancelled||complete)return;
      // Never prepare inactive/background tabs: restore immediately on focus.
      if(document.hidden){document.addEventListener('visibilitychange',onVisibility);return;}
+     // Never compete with active workspace restoration holds (e.g. Forge audio decode + Wave Editor mount).
+     if(activeHolds.size>0){wait(160);return;}
      // One quiet period after each completed task, even if its Promise settled
      // before the browser could run the next animation frame.
      const cooldown=performance.now()-lastColdFinishAt;
@@ -73,7 +97,7 @@
      const execute=deadline=>{
        idleId=timerId=null;
        if(cancelled||complete)return;
-       if(document.hidden){advance();return;}
+       if(document.hidden||activeHolds.size>0){advance();return;}
        const inputWait=liveGate.quietDelay();
        if(inputWait>0){wait(Math.max(35,inputWait));return;}
        if(deadline&&!deadline.didTimeout&&deadline.timeRemaining()<5){wait(60);return;}
@@ -93,9 +117,9 @@
      cancelled=true;clearScheduled();afterPaint.delete(advance);release(true);
    };
  }
- window.__XenBoot={mark,scheduleCold,
+ window.__XenBoot={mark,scheduleCold,hold,isHolding:()=>activeHolds.size>0,isBooting:()=>!finished,
    state:()=>({ready:finished,painted:firstPaintDone,steps:steps.slice(),longTaskCount,
-     lastLongTaskEndMs:Math.round(lastLongTaskEnd-start),coldPending,coldDone,coldCancelled,liveInputWaitMs:liveGate.quietDelay()}),whenReady:null};
+     lastLongTaskEndMs:Math.round(lastLongTaskEnd-start),coldPending,coldDone,coldCancelled,activeHolds:activeHolds.size,liveInputWaitMs:liveGate.quietDelay()}),whenReady:null};
  let resolveReady;window.__XenBoot.whenReady=new Promise(ok=>resolveReady=ok);
  const observer=new MutationObserver(()=>{
    const root=document.getElementById('root');
@@ -106,6 +130,14 @@
      for(const startCold of afterPaint)startCold();afterPaint.clear();
      const finishIfQuiet=()=>{
        if(finished)return;
+       // Retain the boot mandala while staged workspace restoration holds are active (hard-capped at 12 s).
+       if(activeHolds.size>0&&performance.now()-firstPaintAt<12000){
+         setTimeout(finishIfQuiet,90);return;
+       }
+       if(lastHoldReleaseAt>-Infinity){
+         const sinceHold=performance.now()-lastHoldReleaseAt;
+         if(sinceHold<320){setTimeout(finishIfQuiet,Math.max(50,335-sinceHold));return;}
+       }
        // Briefly retain the mandala while cold jobs are actively staging.
        // Bounded: an AudioContext awaiting user gesture can never trap UI.
        if(coldPending>0&&performance.now()-firstPaintAt<2400){
@@ -115,6 +147,7 @@
        if(since<480){setTimeout(finishIfQuiet,Math.max(65,495-since));return;}
        const splash=document.getElementById('xen-boot-mandala');
        if(!splash||!document.querySelector('#root main'))return;
+       if(activeHolds.size>0)mark('hold-fade-budget-reached');
        if(coldPending>0)mark('cold-fade-budget-reached');
        mark('startup-quiet');finished=true;resolveReady();
        splash.classList.add('xen-boot-leaving');

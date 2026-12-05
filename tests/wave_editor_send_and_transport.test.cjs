@@ -625,7 +625,7 @@ test('Morph tool restores vertical ns-resize cursor on bottom edge and advertise
   assert.match(spaintCode, /if\(this\.hover&&this\.painting\(\)&&!onResizeEdge\)this\.drawCursor/, 'overlay draw hides star reticle on bottom resize edge');
 });
 
-test('seekToSec stays strictly bounded inside purple mask, plays to file end outside mask, and Space toggles Play/Stop', async () => {
+test('seekToSec stays strictly bounded inside purple mask, plays to file end outside mask, Space never interrupts playback, and Enter toggles Play/Stop', async () => {
   /* Mask is 1.0s..3.0s (frames 1000..3000) inside a 12.0s (12000 frames) document */
   const h = loadWaveUiHarness({ maskStartSec: 1, maskDurSec: 2, totalSec: 12 });
   const ed = h.editor;
@@ -649,12 +649,15 @@ test('seekToSec stays strictly bounded inside purple mask, plays to file end out
   assert.equal(ed.transport.startFrame, 6000);
   assert.equal(ed.transport.endFrame, 12000, 'Seeking outside purple mask plays to end of file');
 
-  /* 4) Space key while playing MUST stop playback instead of restarting it */
-  assert.ok(ed.audioNode, 'audioNode active before Space stop');
+  /* 4) Space is exclusively Lane Lock and MUST NOT stop or restart active playback; Enter stops it cleanly */
+  assert.ok(ed.audioNode, 'audioNode active before Space/Enter check');
   const startsBefore = h.getAudioStarts();
   h.documentMock.dispatchDoc('keydown', { key: ' ', code: 'Space', target: ed.dialog });
-  assert.equal(ed.audioNode, null, 'Space stops active playback');
-  assert.equal(h.getAudioStarts(), startsBefore, 'Space does not restart audio when stopping');
+  assert.ok(ed.audioNode, 'Space leaves active playback untouched (Space is Lane Lock only)');
+  assert.equal(h.getAudioStarts(), startsBefore, 'Space does not restart audio');
+  h.documentMock.dispatchDoc('keydown', { key: 'Enter', code: 'Enter', target: ed.dialog });
+  assert.equal(ed.audioNode, null, 'Enter stops active playback');
+  assert.equal(h.getAudioStarts(), startsBefore, 'Enter does not restart audio when stopping');
 
   /* 5) Clear purple mask (caret only) and playFromSec(2.0) (as Taktometer click-to-play does) -> plays freely to file end */
   ed.doc = { ...ed.doc, selection: { start: 2000, end: 2000 } };

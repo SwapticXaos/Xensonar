@@ -253,18 +253,20 @@ const isOverviewEntry=e=>e.start<=1&&e.frames>0&&e.span>=e.frames-2;
 function reuseFromMap(map,e){
  if(!map||!map.size)return;
  const eEnd=e.start+e.span,eStep=e.span/e.width,tol=Math.max(.55*eStep,64);
- const donors=[],sameFv=[],sameScale=[];
+ const donors=[],allDonors=[],sameFv=[],sameScale=[];
  for(const pe of map.values()){
-  if(pe===e||!pe.done||pe.sr!==e.sr||nchOf(pe)!==e.nch||(pe.off||0)!==(e.off||0)||pe.height!==e.height||pe.laneH!==e.laneH)continue;
+  if(pe===e||!pe.done||pe.sr!==e.sr||nchOf(pe)!==e.nch||(pe.off||0)!==(e.off||0))continue;
   if((pe.frames||pe.chans?.[0]?.length||0)!==e.frames)continue;
   if(pe.start>=eEnd||pe.start+pe.span<=e.start)continue;
+  allDonors.push(pe);
+  if(pe.height!==e.height||pe.laneH!==e.laneH)continue;
   donors.push(pe);
   if(Math.abs(pe.map.vlo-e.map.vlo)<1e-5&&Math.abs(pe.map.vhi-e.map.vhi)<1e-5){
    sameFv.push(pe);
    if(Math.abs(pe.span/pe.width-eStep)/Math.max(1e-9,eStep)<.02)sameScale.push(pe);
   }
  }
- if(!donors.length)return;
+ if(!allDonors.length)return;
  const w=e.width,h=e.height,dstLv=e.levels,dstEx=e.exact;
  let hasPreview=false,bestFloor=null,bestFloorWeight=0;
  if(sameScale.length){
@@ -316,26 +318,28 @@ function reuseFromMap(map,e){
  if(e.done===0&&!hasPreview){
   let best=null,bestScore=-1;
   const eSpanV=e.map.vhi-e.map.vlo;
-  for(const pe of donors){
+  for(const pe of allDonors){
    const ovV=Math.min(e.map.vhi,pe.map.vhi)-Math.max(e.map.vlo,pe.map.vlo);
    if(ovV<=0)continue;
    const ovT=Math.min(eEnd,pe.start+pe.span)-Math.max(e.start,pe.start);
-   const score=(ovT/e.span)*(ovV/Math.max(1e-6,eSpanV))*(pe.done/pe.width);
+   const scaleBonus=1/(1+Math.abs(Math.log((pe.span/pe.width)/Math.max(1e-9,eStep))));
+   const heightBonus=pe.laneH>=e.laneH?1.08:Math.max(.5,pe.laneH/Math.max(1,e.laneH));
+   const score=(ovT/e.span)*(ovV/Math.max(1e-6,eSpanV))*(pe.done/pe.width)*scaleBonus*heightBonus;
    if(score>bestScore){bestScore=score;best=pe}
   }
   if(best){
-   const pw=best.width,pLv=best.levels,lh=e.laneH,nch=e.nch,bSpanV=Math.max(1e-6,best.map.vhi-best.map.vlo);
+   const pw=best.width,pLv=best.levels,lh=e.laneH,blh=best.laneH,nch=e.nch,bSpanV=Math.max(1e-6,best.map.vhi-best.map.vlo);
    const rowSrc=new Int32Array(lh);
    for(let y=0;y<lh;y++){
-    const u=e.map.vlo+eSpanV*(1-(y+.5)/lh),sy=Math.floor((1-(u-best.map.vlo)/bSpanV)*lh);
-    rowSrc[y]=(sy>=0&&sy<lh)?sy:-1;
+    const u=e.map.vlo+eSpanV*(1-(y+.5)/lh),sy=Math.floor((1-(u-best.map.vlo)/bSpanV)*blh);
+    rowSrc[y]=(sy>=0&&sy<blh)?sy:-1;
    }
    for(let x=0;x<w;x++){
     const centre=e.start+(x+.5)*eStep,sx=Math.floor((centre-best.start)/best.span*pw);
     if(sx<0||sx>=pw)continue;
     for(let c=0;c<nch;c++){
-     const base=c*lh;
-     for(let y=0;y<lh;y++){const sy=rowSrc[y];if(sy>=0)dstLv[(base+y)*w+x]=pLv[(base+sy)*pw+sx]}
+     const dstBase=c*lh,srcBase=c*blh;
+     for(let y=0;y<lh;y++){const sy=rowSrc[y];if(sy>=0)dstLv[(dstBase+y)*w+x]=pLv[(srcBase+sy)*pw+sx]}
     }
     hasPreview=true;
    }
@@ -438,13 +442,19 @@ function pump(){
   if(!best||(fresh&&!bestFresh)||(fresh===bestFresh&&(e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))))best=e;
  }
  if(!best)return;
- const finished=work(best,t+SLICE_MS);
+ const bootGentle=!!root.__XenBoot?.isBooting?.();
+ const finished=work(best,t+(bootGentle?4:SLICE_MS));
  const after=now();best.lastWorked=after;best.version++;
  if(finished)queue.delete(best);
  for(const notify of best.owners)try{notify()}catch{}
  if(queue.size&&!paused)schedule();
 }
-function schedule(){if(pumping||paused)return;pumping=true;if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0)}
+function schedule(){
+ if(pumping||paused)return;
+ pumping=true;
+ if(root.__XenBoot?.isBooting?.()){root.setTimeout(pump,16);return}
+ if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0);
+}
 function setPaused(on){
  const next=!!on;if(paused===next)return;paused=next;
  if(!paused&&queue.size){const t=now();for(const e of queue)e.seen=t;schedule()}
@@ -552,5 +562,5 @@ function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={
  if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

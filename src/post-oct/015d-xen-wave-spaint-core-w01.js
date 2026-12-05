@@ -187,7 +187,8 @@ function makeSpectralPaintCore(cfg){
   const DN_MODES=['fuse','res','tex','mor','rep','mot','pulse'];
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
   const dnPV={},dnEnvC=[],dnMag=new Float64Array(K),dnPaintW=new Float64Array(K),dnTmpEnv=new Float64Array(ROWS);
-  const dnSumRe=new Float64Array(K),dnSumIm=new Float64Array(K),dnSumEnv=new Float64Array(K),dnSumRepRe=new Float64Array(K),dnSumRepIm=new Float64Array(K);
+  const dnSumRe=new Float64Array(K),dnSumIm=new Float64Array(K),dnSumRepRe=new Float64Array(K),dnSumRepIm=new Float64Array(K);
+  const dnTexMag=new Float64Array(K),dnTexEnv=new Float64Array(ROWS),dnTexRe=new Float64Array(K),dnTexIm=new Float64Array(K),dnResG=new Float64Array(K);
   const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const dnMemo=new Map(),dnMemoPool=[];let dnMemoUsed=0,dnMemoFrame=-1;
   const axRow=ax.row,axRow0=ax.row0,axRow1=ax.row1,axRowF=ax.rowF,rowAt=k=>axRow[k];
@@ -382,10 +383,10 @@ function makeSpectralPaintCore(cfg){
     }
     if(sw<=0)continue;
     const recipe=cfg.shape==='recipe';
-    const needPV=hasFuse||hasRep||hasTex||hasMor,needRepSum=hasRep||hasTex,needMorSum=hasMor;
+    const needPV=hasFuse||hasRep||hasTex||hasMor,needRepSum=hasRep||hasTex||hasMor;
     const slotId=cfg.__id||(cfg.__id=Math.random());
     const PV=dnPV[slotId]||(dnPV[slotId]={});
-    const PCh=PV[c]||(PV[c]={voices:new Map(),nextVid:1,prevTrack:[],root:{peaks:[],lastM:-9,lastRef:0,sync0:false}});
+    const PCh=PV[c]||(PV[c]={voices:new Map(),nextVid:1,prevTrack:[],root:{peaks:[],lastM:-9,lastRef:0,sync0:false},motSmooth:null,motLastM:-9});
     /* Canonical Donor pitch references: explicit override > prepDonor pitch > neutral spectral anchor (NEVER silently 0) */
     const dF0=cfg.dF0||D.f0||null;
     const dF0s=cfg.dF0s||D.f0s||null;
@@ -469,9 +470,8 @@ function makeSpectralPaintCore(cfg){
     }
     if(hasFuse){dnSumRe.fill(0);dnSumIm.fill(0)}
     if(needRepSum){dnSumRepRe.fill(0);dnSumRepIm.fill(0)}
-    if(needMorSum)dnSumEnv.fill(0);
     if(hasPolyPV){
-     const gainLvl=Math.exp(lvl),repG=needRepSum?Math.exp(norm+lvl):0;
+     const gainLvl=Math.exp(lvl);
      for(const nv of activeVoices){
       const mp=mapForNote(nv.age,nv.nLen);
       const f2=mp.mix<.5?mp.fA:mp.fB;
@@ -495,14 +495,15 @@ function makeSpectralPaintCore(cfg){
       /* Fuse scale: obeys the Carrier voice's own frame-by-frame dynamics (clamped against silent donor noise blowup) */
       const fuseDenom=Math.max(dEnergy,donorRefEnergy*.04);
       const fuseScale=hasFuse?Math.min(16,Math.sqrt(nv.cEnergy/fuseDenom))*gainLvl:0;
-      if(hasFuse&&!needRepSum&&!needMorSum){
+      /* Raw PV-synthesized donor spectrum accumulated in dnSumRepRe/Im (each mode applies its own clean RMS/level matching) */
+      const voiceWt=activeVoices.length>1?Math.sqrt(nv.w):1;
+      if(hasFuse&&!needRepSum){
        for(let k=1;k<K-1;k++){const vr=vRe[k],vi=vIm[k];if(vr!==0||vi!==0){dnSumRe[k]+=vr*fuseScale;dnSumIm[k]+=vi*fuseScale}}
       }else{
        for(let k=1;k<K-1;k++){
         const vr=vRe[k],vi=vIm[k];if(vr===0&&vi===0)continue;
         if(hasFuse){dnSumRe[k]+=vr*fuseScale;dnSumIm[k]+=vi*fuseScale}
-        if(needRepSum){dnSumRepRe[k]+=vr*repG;dnSumRepIm[k]+=vi*repG}
-        if(needMorSum){const mg=Math.sqrt(vr*vr+vi*vi);if(mg>dnSumEnv[k])dnSumEnv[k]=mg}
+        if(needRepSum){dnSumRepRe[k]+=vr*voiceWt;dnSumRepIm[k]+=vi*voiceWt}
        }
       }
      }
@@ -510,7 +511,7 @@ function makeSpectralPaintCore(cfg){
      if(PCh.voices.size>16)for(const [id,vs] of PCh.voices)if(m-vs.lastM>4)PCh.voices.delete(id);
     }else if(hasRootPV){
      /* Keep Donor Root (Own pitch) OR percussive Hits with no pitched carrier voice */
-     const q=clamp(off,.125,8),gainLvl=Math.exp(lvl),repG=needRepSum?Math.exp(norm+lvl):0;
+     const q=clamp(off,.125,8),gainLvl=Math.exp(lvl);
      const vOut=synthMemoVoice(slotId,'root',D,baseMap,timed,q,recipe,PCh.root,c,m);
      const dEnergy=vOut.energy;
      if(dEnergy>1e-18){
@@ -528,8 +529,7 @@ function makeSpectralPaintCore(cfg){
       for(let k=1;k<K-1;k++){
        const vr=vRe[k],vi=vIm[k];
        if(hasFuse){dnSumRe[k]=vr*fuseScale;dnSumIm[k]=vi*fuseScale}
-       if(needRepSum){dnSumRepRe[k]=vr*repG;dnSumRepIm[k]=vi*repG}
-       if(needMorSum)dnSumEnv[k]=Math.sqrt(vr*vr+vi*vi);
+       if(needRepSum){dnSumRepRe[k]=vr;dnSumRepIm[k]=vi}
       }
      }
     }
@@ -539,14 +539,114 @@ function makeSpectralPaintCore(cfg){
      const pOut=synthMemoVoice(slotId,'pulse',D,baseMap,timed,clamp(off,.125,8),recipe,pSt,c,m);
      pulseRe=pOut.re;pulseIm=pOut.im;
     }
-    const repEnvNorm=hasTex?Math.exp(norm+lvl):0;
+    /* Synthesized pitch-shifted donor envelope for Texture (never divide shifted dm by unshifted envAtBase!) */
+    if(hasTex&&pvActive){
+     dnTexMag[0]=0;dnTexMag[K-1]=0;
+     for(let k=1;k<K-1;k++){const r=dnSumRepRe[k],i=dnSumRepIm[k];dnTexMag[k]=Math.sqrt(r*r+i*i)}
+     envRows(dnTexMag,ax,dnTexEnv);
+    }
+    const repG=hasRep?Math.exp(clamp(norm,-3.5,1.8)+lvl):0;
     for(let mi=0;mi<actModes.length;mi++){
      const md=actModes[mi][0],Ac=actModes[mi][1][c];
+     /* Texture: carrier spectral envelope filled with transposed donor's bounded fine structure, RMS-matched to carrier (zero clipping) */
+     if(md==='tex'){
+      if(!pvActive)continue;
+      let cE=0,tE=0;
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const dr=dnSumRepRe[k],di=dnSumRepIm[k],dm=dnTexMag[k];
+       const re=S.yr[k],im=S.yi[k];
+       cE+=s*(re*re+im*im);
+       if(dm<=1e-12){dnTexRe[k]=0;dnTexIm[k]=0;continue}
+       const dEnv=Math.exp(envAt(dnTexEnv,k));
+       const fine=dEnv>1e-12?clamp(dm/dEnv,0,2.0):0;
+       const tmRaw=Math.exp(envAt(envC,k))*fine;
+       tE+=s*tmRaw*tmRaw;
+       const invDm=tmRaw/dm;
+       dnTexRe[k]=dr*invDm;dnTexIm[k]=di*invDm;
+      }
+      const texNorm=(tE>1e-24&&cE>1e-24)?clamp(Math.sqrt(cE/tE),0,2.5)*Math.exp(lvl):0;
+      if(texNorm<=0)continue;
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const tr=dnTexRe[k]*texNorm,ti=dnTexIm[k]*texNorm;
+       S.yr[k]+=(tr-S.yr[k])*s;S.yi[k]+=(ti-S.yi[k])*s;
+      }
+      continue;
+     }
+     /* Morph: RMS-matched power-law magnitude morph + PV phase-coherent complex blend (eliminates random-phase buzz & norm clipping) */
+     if(md==='mor'){
+      if(!pvActive)continue;
+      let cE=0,dE=0;
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const re=S.yr[k],im=S.yi[k],dr=dnSumRepRe[k],di=dnSumRepIm[k];
+       cE+=s*(re*re+im*im);dE+=s*(dr*dr+di*di);
+      }
+      if(dE<=1e-24||cE<=1e-24)continue;
+      const morScale=Math.min(16,Math.sqrt(cE/Math.max(dE,donorRefEnergy*.04)))*Math.exp(lvl);
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const re=S.yr[k],im=S.yi[k],mc=Math.sqrt(re*re+im*im);
+       const dr=dnSumRepRe[k]*morScale,di=dnSumRepIm[k]*morScale,dm=Math.sqrt(dr*dr+di*di);
+       const oms=1-s;
+       const tm=Math.sqrt(oms*mc*mc+s*dm*dm);
+       if(tm<=1e-18){S.yr[k]=0;S.yi[k]=0;continue}
+       const mr=re*oms+dr*s,mi=im*oms+di*s,mm=Math.sqrt(mr*mr+mi*mi);
+       if(mm>1e-12){const sc=tm/mm;S.yr[k]=mr*sc;S.yi[k]=mi*sc}
+       else{const ang=dm*s>=mc*oms?Math.atan2(di,dr):Math.atan2(im,re);S.yr[k]=tm*Math.cos(ang);S.yi[k]=tm*Math.sin(ang)}
+      }
+      continue;
+     }
+     /* Motion: donor's band loudness contour relative to active 85th-percentile reference (no +18 dB blow-up, smooth band blend, temporal smoothing) */
+     if(md==='mot'){
+      let sm=PCh.motSmooth;
+      if(!sm||PCh.motLastM!==m-1){if(!sm)sm=PCh.motSmooth=new Float32Array(R);sm.fill(1)}
+      const refL=D.refLoud||D.avgLoud,refT=Number.isFinite(D.refTot)?D.refTot:D.avgTot,bWt=D.bandWeight;
+      const totNow=D.tot[baseMap.fA]*(1-baseMap.mix)+D.tot[baseMap.fB]*baseMap.mix;
+      const dlTot=totNow-refT,oA=baseMap.fA*R,oB=baseMap.fB*R,mB=baseMap.mix,mA=1-mB;
+      const cont=PCh.motLastM===m-1;
+      for(let r=0;r<R;r++){
+       const bw=bWt?bWt[r]:(D.bandOK[r]?1:0);
+       const bNow=D.loud[oA+r]*mA+D.loud[oB+r]*mB;
+       const dl=clamp(bw*(bNow-refL[r])+(1-bw)*dlTot,-2.4,.25);
+       const tgt=Math.exp(dl);
+       if(cont){const prev=sm[r],a=tgt>prev?.65:.40;sm[r]=prev+(tgt-prev)*a}
+       else sm[r]=tgt;
+      }
+      PCh.motLastM=m;
+      const lvlGain=Math.exp(lvl);
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const rf=axRowF[k],gRow=sm[axRow0[k]]*(1-rf)+sm[axRow1[k]]*rf;
+       const g=(1-s)+s*gRow*lvlGain;
+       S.yr[k]*=g;S.yi[k]*=g;
+      }
+      continue;
+     }
+     /* Resonance: carrier partials shaped by donor's spectral envelope with per-frame RMS headroom guard */
+     if(md==='res'){
+      let cE=0,rE=0;
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0){dnResG[k]=1;continue}
+       const re=S.yr[k],im=S.yi[k],e2=re*re+im*im;
+       const rg=Math.exp(s*clamp(envAtBase(k)-envAt(envC,k)+norm,-2.4,2.0));
+       dnResG[k]=rg;
+       cE+=s*e2;rE+=s*e2*rg*rg;
+      }
+      const headScale=(rE>cE*1.15&&rE>1e-24)?Math.sqrt((cE*1.15)/rE):1;
+      for(let k=1;k<K-1;k++){
+       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
+       const g=dnResG[k]*headScale*Math.exp(lvl*s);
+       S.yr[k]*=g;S.yi[k]*=g;
+      }
+      continue;
+     }
      for(let k=1;k<K-1;k++){
       const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
       const re=S.yr[k],im=S.yi[k];
       if(md==='rep'){
-       if(pvActive){S.yr[k]=re+(dnSumRepRe[k]-re)*s;S.yi[k]=im+(dnSumRepIm[k]-im)*s}
+       if(pvActive){S.yr[k]=re+(dnSumRepRe[k]*repG-re)*s;S.yi[k]=im+(dnSumRepIm[k]*repG-im)*s}
        continue;
       }
       const mc=Math.sqrt(re*re+im*im);
@@ -559,47 +659,24 @@ function makeSpectralPaintCore(cfg){
        else if(mm<=1e-12&&want>1e-12){const ang=w2>=w1?Math.atan2(di,dr):Math.atan2(im,re);mr=want*Math.cos(ang);mi=want*Math.sin(ang)}
        S.yr[k]=mr;S.yi[k]=mi;continue;
       }
-      if(md==='tex'){
-       if(!wantFollow&&!timed){
-        /* Average-timing broadband Texture (e.g. noise donor): carrier envelope filled with donor's fine structure & running donor phase */
-        const kk=Math.round(k/off);if(kk<1||kk>=K-1)continue;
-        const fv=D.avgMag[kk]/Math.exp(envAt(D.avgEnv,kk));if(fv<=0)continue;
-        const tm=Math.exp(envAt(envC,k)+lvl)*fv,fRun=m%F,dr=D.re[fRun*K+kk],di=D.im[fRun*K+kk],dm=Math.sqrt(dr*dr+di*di)||1;
-        S.yr[k]=re+(dr/dm*tm-re)*s;S.yi[k]=im+(di/dm*tm-im)*s;continue;
-       }
-       if(pvActive){
-        const dr=dnSumRepRe[k],di=dnSumRepIm[k],dm=Math.sqrt(dr*dr+di*di);if(dm<=1e-12)continue;
-        const dEnv=Math.exp(envAtBase(k))*repEnvNorm;
-        const tm=Math.exp(envAt(envC,k)+lvl)*(dm/Math.max(dEnv,1e-12));
-        S.yr[k]=re+(dr/dm*tm-re)*s;S.yi[k]=im+(di/dm*tm-im)*s;continue;
-       }
-       continue;
-      }
       const lc=Math.log(Math.max(mc,1e-12)),ph=Math.atan2(im,re);let nm=mc;
       if(md==='fuse'){
        /* Unpitched/percussive Carrier frame while Follow is ON: NEVER leak raw unshifted donor pitch; apply subtle formant body only */
        nm=Math.exp(lc+s*.5*clamp(envAtBase(k)-envAt(envC,k)+norm,-1.8,1.8));
       }
-      else if(md==='res')nm=Math.exp(lc+s*clamp(envAtBase(k)-envAt(envC,k)+norm,-2.77,2.77));
-      else if(md==='mor'){
-       if(!pvActive)continue;
-       const dm=dnSumEnv[k];
-       nm=Math.exp(lc+s*(Math.log(Math.max(dm,1e-12))+norm+lvl-lc));
-      }
-      else if(md==='mot'){const rp=Math.round(clamp(rowAt(k),0,R-1));const dl=D.bandOK[rp]?(D.loud[baseMap.fA*R+rp]*(1-baseMap.mix)+D.loud[baseMap.fB*R+rp]*baseMap.mix)-D.avgLoud[rp]:(D.tot[baseMap.fA]*(1-baseMap.mix)+D.tot[baseMap.fB]*baseMap.mix)-D.avgTot;nm=mc*Math.exp(s*clamp(dl,-2.07,2.07))}
       else if(md==='pulse'){
        /* Original pulsing fixed-pitch sample-imprint variant (kept as creative option):
           Donor stays at its own absolute root frequency (× off), pulsing inside the carrier's per-band loudness & rhythm envelope */
        const eC=envAt(envC,k),eD=envAtBase(k),xk=k/off;
        const hasHN=!!(D.harm&&D.noise),cFlux=cfg.flux&&m<cfg.flux.length?cfg.flux[m]:0;
        const hm=hasHN?magAtMap(D.harm,D.avgHarm,baseMap,xk):magAtMap(D.mag,D.avgMag,baseMap,xk);
-       const hFine=hm>0?hm/Math.exp(envAtBinMap(baseMap,xk)):0;
+       const hFine=hm>0?clamp(hm/Math.max(1e-12,Math.exp(envAtBinMap(baseMap,xk))),0,2.5):0;
        const bodyEnv=recipe?eC+lvl:eC+(eD-eC+norm)*s+lvl;
        const cFine=mc/Math.exp(eC),harmMix=s*.75;
        const harmTarget=Math.exp(bodyEnv)*(cFine*(1-harmMix)+Math.max(cFine*.18,hFine)*harmMix);
        let noiseTarget=0;
        if(hasHN){
-        const nMag=magAtMap(D.noise,D.avgNoise,baseMap,k),nFine=nMag/Math.exp(eD);
+        const nMag=magAtMap(D.noise,D.avgNoise,baseMap,k),nFine=clamp(nMag/Math.max(1e-12,Math.exp(eD)),0,2.5);
         noiseTarget=Math.exp(eC+lvl)*nFine*(1+.85*cFlux)*s;
        }
        const pr=pulseRe[k],pi=pulseIm[k],usePh=(pr*pr+pi*pi)>1e-24?Math.atan2(pi,pr):ph;
@@ -1032,9 +1109,27 @@ function makeSpectralPaintCore(cfg){
   const avgAngZp=new Float32Array(K);
   for(let k=0;k<K;k++)avgAngZp[k]=angZp[peakFrame*K+k];
   const avgPeaks=extractFramePeaks(avgMag,avgAngZp,ax.binHz,null,null);
-  /* bands where the donor has (almost) nothing follow its overall loudness instead (a narrow donor still lends its rhythm everywhere) */
-  let top=-1e9;for(let r=0;r<R;r++)top=Math.max(top,avgLoud[r]);const bandOK=new Uint8Array(R);for(let r=0;r<R;r++)bandOK[r]=avgLoud[r]>top-3.45?1:0;
-  return {F,re,im,mag,angZp,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,struct,sr};
+  /* Active 85th-percentile reference loudness (immune to silent gaps dragging down the mean & causing +18 dB Motion clipping) */
+  const actFrames=[];
+  for(let f=activeStart;f<=activeEnd;f++)if(rms[f]>=peakRms*.05)actFrames.push(f);
+  if(!actFrames.length)for(let f=activeStart;f<=activeEnd;f++)actFrames.push(f);
+  const pIdx=Math.floor((actFrames.length-1)*.85);
+  const totSorted=actFrames.map(f=>tot[f]).sort((a,b)=>a-b);
+  const refTot=totSorted.length?totSorted[pIdx]:avgTot;
+  const refLoud=new Float32Array(R),rowTmp=new Float64Array(actFrames.length);
+  for(let r=0;r<R;r++){
+   for(let i=0;i<actFrames.length;i++)rowTmp[i]=loud[actFrames[i]*R+r];
+   rowTmp.sort();refLoud[r]=actFrames.length?rowTmp[pIdx]:avgLoud[r];
+  }
+  /* Smooth band-activity weight (0..1) so Motion never suffers hard bandOK step discontinuities across adjacent bins */
+  let topRef=-1e9;for(let r=0;r<R;r++)if(refLoud[r]>topRef)topRef=refLoud[r];
+  const bandWeight=new Float32Array(R),bandOK=new Uint8Array(R);
+  for(let r=0;r<R;r++){
+   const u=clamp((refLoud[r]-(topRef-4.0))/1.8,0,1);
+   bandWeight[r]=u*u*(3-2*u);
+   bandOK[r]=refLoud[r]>topRef-3.45?1:0;
+  }
+  return {F,re,im,mag,angZp,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),refLoud,refTot,tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,bandWeight,struct,sr};
  }
  /** the CARRIER SKELETON (Transform-to-Carrier harmonic salience + GCD octave guard): from partial tracks (partials()), per frame up to
      maxNotes polyphonic voices — each with persistent voice ID (vid), continuous slope-predicted linking across counter-moving glissandos,

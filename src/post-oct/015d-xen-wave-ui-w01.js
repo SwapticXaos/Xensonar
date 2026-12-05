@@ -63,7 +63,7 @@ function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length
 function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span))),step=b-a>512?(b-a)>>8:1;for(let i=a;i<b;i+=step){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,result);return result}
 /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
 const VIEW_KEY='xensonar.waveEditor.view.v1';
-const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph',playMode:'play',exportFormat:'float32',exportScope:'full',editorOpen:false};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch';if(s.playMode==='loop')d.playMode='loop';if(['float32','pcm24','pcm16','flac24','flac16'].includes(s.exportFormat))d.exportFormat=s.exportFormat;if(s.exportScope==='crop')d.exportScope='crop';if(typeof s.editorOpen==='boolean')d.editorOpen=s.editorOpen}}catch{}return d})();
+const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,overviewScale:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph',playMode:'play',exportFormat:'float32',exportScope:'full',editorOpen:false};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(Number.isFinite(s.overviewScale)&&s.overviewScale>=0.3&&s.overviewScale<=1)d.overviewScale=clamp(Number(s.overviewScale),1/3,1);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch';if(s.playMode==='loop')d.playMode='loop';if(['float32','pcm24','pcm16','flac24','flac16'].includes(s.exportFormat))d.exportFormat=s.exportFormat;if(s.exportScope==='crop')d.exportScope='crop';if(typeof s.editorOpen==='boolean')d.editorOpen=s.editorOpen}}catch{}return d})();
 function saveViewPrefs(){try{root.localStorage?.setItem(VIEW_KEY,JSON.stringify(viewPrefs))}catch{}}
 // store the choice, update every editor's switch and repaint every open editor
 function applyViewPrefs(){saveViewPrefs();for(const e of liveEditors){e.syncViewUI();if(e.enabled){e.options.onViewChange?.();e.drawScratchpad()}}}
@@ -92,8 +92,11 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
   const selected=editor?.channel==='all'||editor?.channel===ch;
   if(spectral){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=3}
   ctx.fillStyle=isHover?'#ffffff':selected?(c?'#e5cfff':'#b5f0ff'):'#72809a';
-  ctx.font=`700 ${isHover?16:11}px system-ui`;
-  ctx.fillText(ch,24,lane*c+18);
+  const compact=lane<24;
+  const fontPx=compact?(isHover?Math.max(10,Math.round(lane*.68)):Math.max(8,Math.round(lane*.54))):(isHover?16:11);
+  const labelY=compact?lane*c+Math.max(fontPx,Math.round(lane*.76)):lane*c+18;
+  ctx.font=`700 ${fontPx}px system-ui`;
+  ctx.fillText(ch,24,labelY);
  }
  ctx.restore();return true;
 }
@@ -122,6 +125,7 @@ class Editor{
  this.hoverPointerLeave=e=>this.onWavePointerLeave(e);
  for(const canvas of [options.overviewCanvas,options.detailCanvas])if(canvas){canvasOwners.set(canvas,this);canvas.addEventListener('pointerdown',this.channelPointerDown,true);canvas.addEventListener('pointermove',this.hoverPointerMove,true);canvas.addEventListener('pointerleave',this.hoverPointerLeave,true)}
  this.attachLoopMaskResize();
+ this.attachOverviewResize();
  this.meterCanvas=null;
  this.meterPointerMove=e=>this.onMeterPointerMove(e);
  this.meterPointerLeave=e=>this.onMeterPointerLeave(e);
@@ -143,6 +147,12 @@ class Editor{
   /* ESC-MENU-01: with the pointer over the editor (zone) the editor takes every key; an open Taktometer menu still gets Escape first (it closes the menu, not the editor) */
   if(e.key==='Escape'&&!this.dialog?.contains(e.target)&&!inPaintUI&&document.querySelector('[data-xwe-meter-menu]'))return;
   if(!this.overlay||this.menu?.contains(e.target)||!editorOwnsKey)return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
+  const inOpenPopover=[this.sendPopover,this.mixPopover,p?.donorPopover,p?.stampPerspPopover,p?.loupePopover].some(el=>el?.contains?.(e.target));
+  /* When focus is on an interactive button/option inside an open popover (Send, Mix, Donor, Stamp Perspective, Loupe),
+     let Enter/Space activate that control natively instead of toggling transport or hijacking it. */
+  if(inOpenPopover&&!input&&(e.key==='Enter'||e.code==='Enter'||e.key===' '||e.code==='Space')){
+   if(/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)||e.target.closest?.('button,a,summary,[role="button"],[role="option"],[role="menuitem"]'))return;
+  }
   // Hotkeys only when editor or waveform owns focus; other XenSonar instruments keep their keyboard events.
   e.stopImmediatePropagation();
   if(input){
@@ -150,13 +160,21 @@ class Editor{
     if(mod&&['z','y'].includes(String(e.key).toLowerCase())){e.preventDefault();if(String(e.key).toLowerCase()==='z')this.runEdit(e.shiftKey?'redo':'undo');else this.runEdit('redo');return}
     this.handleRangeInputKey(e);return;
    }
-   if(e.key==='Escape'){e.preventDefault();if(this.sendPopover){this.closeSendPopover();this.sendButton?.focus({preventScroll:true});return}e.target.blur?.()}
+   if(e.key==='Escape'){e.preventDefault();if(this.sendPopover){this.closeSendPopover();this.sendButton?.focus({preventScroll:true});return}if(p?.donorPopover){p.closeDonorPopover();p.donorPickerBtn?.focus?.({preventScroll:true});return}if(p?.stampPerspPopover){p.closeStampPerspective();p.stampPerspBtn?.focus?.({preventScroll:true});return}if(p?.loupePopover){p.closeLoupePopover();return}e.target.blur?.()}
    return;
   }
+  if(e.key==='Escape'){
+   if(this.sendPopover){e.preventDefault();this.closeSendPopover();this.sendButton?.focus({preventScroll:true});return}
+   if(this.mixPopover){e.preventDefault();this.closeMixPane();return}
+   if(p?.donorPopover){e.preventDefault();p.closeDonorPopover();p.donorPickerBtn?.focus?.({preventScroll:true});return}
+   if(p?.stampPerspPopover){e.preventDefault();p.closeStampPerspective();p.stampPerspBtn?.focus?.({preventScroll:true});return}
+   if(p?.loupePopover){e.preventDefault();p.closeLoupePopover();return}
+  }
   if(this.paint?.handleKey(e))return;
-  if(e.key==='Escape'){e.preventDefault();if(this.sendPopover){this.closeSendPopover();this.sendButton?.focus({preventScroll:true});return}if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}if(this.mixPopover)this.closeMixPane();else this.close();return}
+  if(e.key==='Escape'){e.preventDefault();if(this.goldenMoveArmed&&!this.goldenGesture){this.goldenMoveArmed=false;this.syncGoldenMoveUI();this.options.onViewChange?.();this.setStatus('Golden Move cancelled.');return}this.close();return}
   if(mod){const key=e.key.toLowerCase();if(['z','y','c','x','v','a'].includes(key)){e.preventDefault();if(key==='z')this.runEdit(e.shiftKey?'redo':'undo');if(key==='y')this.runEdit('redo');if(key==='c')this.runEdit('copy');if(key==='x')this.runEdit('cut');if(key==='v'){if(e.shiftKey)this.openMixPane();else this.runEdit(e.altKey?'overwrite':'insert')}if(key==='a'){this.doc=core().setSelection(this.doc,0,this.doc.frames);this.applySelection();this.refresh(false)}}return}
-  if(e.code==='Space'){e.preventDefault();if(this.audioNode||this._previewPreparing){this.stopAudio();this.setStatus('Playback stopped.');return}if(this.loopPlaying){this.triggerLoopPlay();return}if(this.paint?.hasPreview())this.preview('document');else this.preview('chain');return}/* open spectral edits: Space always hears them */
+  if(e.code==='Space'||e.key===' '){e.preventDefault();return}/* Space is exclusively Hold-to-Lock lane/edge in Wave Editor — never playback */
+  if(e.code==='Enter'||e.key==='Enter'){e.preventDefault();if(e.repeat)return;this.togglePlayTransport();return}/* Enter toggles Play / Loop cleanly without key-repeat crackle */
   if(e.key==='z'||e.key==='Z'){e.preventDefault();this.snapZero();return}
   if(['Delete','Backspace'].includes(e.key)){e.preventDefault();this.runEdit('delete');return}
   if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();let f=this.doc.selection.start;if(e.key==='Home')f=0;else if(e.key==='End')f=this.doc.frames;else f=clamp(f+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?Math.round(this.doc.sampleRate*.01):1),0,this.doc.frames);this.doc=core().setSelection(this.doc,f,f);this.applySelection();this.refresh(false)}
@@ -722,11 +740,11 @@ class Editor{
  // The visible L/R letters painted by drawStereo are the sole channel controls.
  // Never create a duplicate toolbar control, square badge, or a second pointer overlay.
  waveformChannelHit(event){
-  if(!this.overlay||this.doc.channels.length!==2)return null;
+  if(!this.overlay||this.doc.channels.length!==2||this.paint?._spaceHeld)return null;
   const canvas=event.currentTarget,rect=canvas.getBoundingClientRect();
   if(!rect.width||!rect.height)return null;
-  const x=event.clientX-rect.left,y=event.clientY-rect.top,half=rect.height/2;
-  const ch=y<25?'L':y>=half&&y<half+25?'R':null;
+  const x=event.clientX-rect.left,y=event.clientY-rect.top,half=rect.height/2,band=Math.min(25,Math.max(12,half-1));
+  const ch=y<band?'L':y>=half&&y<half+band?'R':null;
   if(x<18||x>48||!ch)return null;
   // The blue viewport's left/right resize handles ALWAYS win over channel labels.
   if(canvas===this.options.overviewCanvas){
@@ -781,7 +799,7 @@ class Editor{
     if(c&&now-c.at<200)r=c.rect;
     else{r=canvas.getBoundingClientRect();this._detailRectCache={at:now,rect:r}}
    }
-   const near=String(e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
+   const near=String(!this.paint?._spaceHeld&&e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
    if(canvas.dataset.xweWorkspaceEdge!==near){
     canvas.dataset.xweWorkspaceEdge=near;
     this.paint?.syncMorphStarCursor?.();
@@ -789,7 +807,7 @@ class Editor{
    }
   };
   this.detailResizeDown=e=>{
-   if(e.button!==0)return;
+   if(e.button!==0||this.paint?._spaceHeld)return;
    const r=canvas.getBoundingClientRect();
    if(e.clientY<r.bottom-11||e.clientY>r.bottom+3)return;
    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
@@ -805,6 +823,8 @@ class Editor{
     pending=Math.round(clamp(initial+(y-top),124,900));
     canvas.style.height=pending+'px';
     this._detailRectCache=null;
+    this.loopClockGeo=null;
+    if(this.paint)this.paint._ovGeo=null;
     viewPrefs.detailHeight=pending;saveViewPrefs();
     // Reallocate the bitmap ONCE at pointer release. Doing this on every
     // pointermove cleared the waveform each time and caused visible flashes.
@@ -816,12 +836,107 @@ class Editor{
    };
    const move=ev=>{if(ev.pointerId===id)queueHeight(ev.clientY)};
    const up=ev=>{if(ev.pointerId!==id)return;finish(ev.clientY);clean()};
-   const cancel=()=>{if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}clean()};
+   const cancel=()=>{if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}this._detailRectCache=null;this.loopClockGeo=null;if(this.paint)this.paint._ovGeo=null;this.applySavedDetailHeight(true);clean()};
    const clean=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true)};
    root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);
   };
   canvas.addEventListener('pointermove',this.detailResizeMove,true);
   canvas.addEventListener('pointerdown',this.detailResizeDown,true);
+ }
+ overviewHeightBounds(canvas=this.options?.overviewCanvas){
+  const r=canvas?.getBoundingClientRect?.();
+  const baseW=canvas?.width||1200;
+  const defaultH=r&&r.width>10?Math.max(48,Math.round(r.width*(102/baseW))):102;
+  const minH=Math.max(24,Math.round(defaultH/3));
+  return {defaultH,minH,maxH:defaultH,rect:r};
+ }
+ applySavedOverviewHeight(redraw=false){
+  const canvas=this.options?.overviewCanvas;
+  if(!canvas)return;
+  const sc=viewPrefs.overviewScale;
+  const syncBitmap=()=>{
+   if(!canvas.isConnected)return;
+   const {defaultH,minH,maxH,rect:r}=this.overviewHeightBounds(canvas);
+   if(!(r&&r.width>10))return;
+   if(sc==null||sc>=0.995){
+    if(canvas.style.height)canvas.style.height='';
+    if(canvas.height!==102){canvas.height=102;this.options.onViewChange?.()}
+    else if(redraw)this.options.onViewChange?.();
+    return;
+   }
+   const pxCss=Math.round(clamp(defaultH*sc,minH,maxH));
+   if(canvas.style.height!==pxCss+'px')canvas.style.height=pxCss+'px';
+   const pixels=Math.max(32,Math.round(pxCss*canvas.width/Math.max(1,r.width)));
+   if(canvas.height!==pixels){canvas.height=pixels;this.options.onViewChange?.()}
+   else if(redraw)this.options.onViewChange?.();
+  };
+  syncBitmap();
+  if(!(canvas.getBoundingClientRect?.().width>10))root.requestAnimationFrame?.(syncBitmap);
+ }
+ attachOverviewResize(){
+  const canvas=this.options?.overviewCanvas;
+  if(!canvas)return;
+  canvas.dataset.xweOverviewResize='true';
+  this.applySavedOverviewHeight(false);
+  const edgeZone=r=>Math.min(10,Math.max(7,Math.round((r.height||34)*.28)));
+  const isNearEdge=(e,r)=>e.clientY>=r.bottom-edgeZone(r)&&e.clientY<=r.bottom+3;
+  this.overviewResizeMove=e=>{
+   const now=performance.now();
+   let r=this._overviewRectCache&&now-this._overviewRectCache.at<200?this._overviewRectCache.rect:null;
+   if(!r){r=canvas.getBoundingClientRect();this._overviewRectCache={at:now,rect:r}}
+   const near=String(isNearEdge(e,r));
+   if(canvas.dataset.xweOverviewEdge!==near)canvas.dataset.xweOverviewEdge=near;
+  };
+  this.overviewResizeDown=e=>{
+   if(e.button!==0)return;
+   const r=canvas.getBoundingClientRect();
+   if(!isNearEdge(e,r))return;
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   const {defaultH,minH,maxH}=this.overviewHeightBounds(canvas);
+   const initial=clamp(r.height,minH,maxH),top=e.clientY,id=e.pointerId;
+   let scheduled=0,pending=Math.round(initial);
+   const queueHeight=y=>{
+    pending=Math.round(clamp(initial+(y-top),minH,maxH));
+    if(scheduled)return;
+    scheduled=root.requestAnimationFrame(()=>{scheduled=0;canvas.style.height=pending+'px'});
+   };
+   const finish=y=>{
+    if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}
+    pending=Math.round(clamp(initial+(y-top),minH,maxH));
+    this._overviewRectCache=null;
+    const scale=clamp(pending/Math.max(1,defaultH),1/3,1);
+    if(scale>=0.99){
+     viewPrefs.overviewScale=null;
+     canvas.style.height='';
+     if(canvas.height!==102)canvas.height=102;
+    }else{
+     viewPrefs.overviewScale=Math.round(scale*1000)/1000;
+     canvas.style.height=pending+'px';
+     const pixels=Math.max(32,Math.round(pending*canvas.width/Math.max(1,r.width)));
+     if(canvas.height!==pixels)canvas.height=pixels;
+    }
+    saveViewPrefs();
+    this.options.onViewChange?.();
+    for(const other of liveEditors){if(other!==this)other.applySavedOverviewHeight(true)}
+   };
+   const move=ev=>{if(ev.pointerId===id)queueHeight(ev.clientY)};
+   const up=ev=>{if(ev.pointerId!==id)return;finish(ev.clientY);clean()};
+   const cancel=()=>{if(scheduled){root.cancelAnimationFrame(scheduled);scheduled=0}this._overviewRectCache=null;this.applySavedOverviewHeight(true);clean()};
+   const clean=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true)};
+   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);
+  };
+  this.overviewResizeDblClick=e=>{
+   const r=canvas.getBoundingClientRect();
+   if(!isNearEdge(e,r))return;
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   this._overviewRectCache=null;
+   viewPrefs.overviewScale=null;saveViewPrefs();
+   this.applySavedOverviewHeight(true);
+   for(const other of liveEditors){if(other!==this)other.applySavedOverviewHeight(true)}
+  };
+  canvas.addEventListener('pointermove',this.overviewResizeMove,true);
+  canvas.addEventListener('pointerdown',this.overviewResizeDown,true);
+  canvas.addEventListener('dblclick',this.overviewResizeDblClick,true);
  }
  onWavePointerMove(event){
   const canvas=event.currentTarget;
@@ -850,6 +965,9 @@ class Editor{
    canvas.dataset.xweWorkspaceEdge='false';
    this.paint?.syncMorphStarCursor?.();
    this.paint?.requestDraw?.();
+  }
+  if(canvas===this.options.overviewCanvas&&canvas.dataset.xweOverviewEdge==='true'){
+   canvas.dataset.xweOverviewEdge='false';
   }
   if(this.hoverChannelLabel?.canvas===canvas){this.hoverChannelLabel=null;this.options.onViewChange?.()}
  }
@@ -1111,27 +1229,46 @@ class Editor{
  cancelAutoOpen(){
   if(this.autoOpenFrame!=null){root.cancelAnimationFrame?.(this.autoOpenFrame);this.autoOpenFrame=null}
   if(this.autoOpenTimer!=null){root.clearTimeout?.(this.autoOpenTimer);this.autoOpenTimer=null}
+  if(this._autoOpenBootRelease){const rel=this._autoOpenBootRelease;this._autoOpenBootRelease=null;try{rel()}catch{}}
  }
  scheduleAutoOpen(){
   if(!viewPrefs.editorOpen||!forgeAwake||!this.doc||this.overlay||this.disposed)return;
   if(this.autoOpenFrame!=null||this.autoOpenTimer!=null)return;
+  const duringBoot=!!root.__XenBoot?.isBooting?.();
+  if(duringBoot&&!this._autoOpenBootRelease){
+   this._autoOpenBootRelease=root.__XenBoot.hold?.('wave-editor-auto-open',5000)||null;
+  }
+  const releaseBootHold=()=>{
+   const rel=this._autoOpenBootRelease;
+   if(!rel)return;
+   this._autoOpenBootRelease=null;
+   if(typeof root.requestAnimationFrame==='function'){
+    root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{root.setTimeout(()=>{try{rel()}catch{}},140)}));
+   }else{
+    root.setTimeout(()=>{try{rel()}catch{}},140);
+   }
+  };
   const run=()=>{
    this.autoOpenFrame=null;
    this.autoOpenTimer=root.setTimeout(()=>{
     this.autoOpenTimer=null;
-    if(!viewPrefs.editorOpen||!forgeAwake||!this.doc||this.overlay||this.disposed)return;
-    if(this.options.detailCanvas&&this.options.detailCanvas.isConnected===false)return;
+    if(!viewPrefs.editorOpen||!forgeAwake||!this.doc||this.overlay||this.disposed){releaseBootHold();return}
+    if(this.options.detailCanvas&&this.options.detailCanvas.isConnected===false){releaseBootHold();return}
     this.open({silent:true,persist:false});
-   },40);
+    releaseBootHold();
+   },duringBoot?140:40);
   };
-  if(typeof root.requestAnimationFrame==='function')this.autoOpenFrame=root.requestAnimationFrame(run);
-  else run();
+  if(typeof root.requestAnimationFrame==='function'){
+   this.autoOpenFrame=duringBoot
+    ?root.requestAnimationFrame(()=>{this.autoOpenFrame=root.requestAnimationFrame(run)})
+    :root.requestAnimationFrame(run);
+  }else run();
  }
  dispose(){this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
- this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);this.options.overviewCanvas?.removeEventListener('contextmenu',this.context);this.listenKeys(false)}
+ this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
- setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
+ setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.paint?.closeDonorPopover?.();this.paint?.closeStampPerspective?.();this.paint?.closeLoupePopover?.();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  async commitPendingSpectral(operation='Action'){
@@ -1685,7 +1822,7 @@ class Editor{
  edits.append(chromaticButton('analyze','Analyze Selection',()=>this.analyze()));this.analysisElement=$('div',{class:'xwe-analysis xwe-hidden'});edits.append(this.analysisElement);
  this.tonalButton=chromaticButton('analyze','Analyse Tempo · Root · Scale',()=>this.analyseTonal(),{'data-xwe-tonal-analysis':'true',title:'Tempo (BPM), root in Hz, tuning system (12-EDO, 19-EDO, just, Bohlen–Pierce …) and scale of the purple selection, each with an accuracy estimate. With no selection (caret only) the whole file; at most the first 2 minutes. Reads only: nothing is changed.'});this.tonalButton.setAttribute('data-xwe-chromatic-action','tonal-analysis');edits.append(this.tonalButton);this.tonalElement=$('div',{class:'xwe-tonal xwe-hidden','data-xwe-tonal-result':'true','aria-live':'polite'});edits.append(this.tonalElement);
  const shortcutHint=$('div',{class:'xwe-shortcuts-hint'});
- shortcutHint.innerHTML='<span><kbd>Click</kbd> Caret</span><span><kbd>Drag</kbd> Select</span><span><kbd>Ctrl+C/X/V</kbd> Edit</span><span><kbd>Z</kbd> Snap Zero</span><span><kbd>Space</kbd> Preview FX</span>';
+ shortcutHint.innerHTML='<span><kbd>Click</kbd> Caret</span><span><kbd>Drag</kbd> Select</span><span><kbd>Ctrl+C/X/V</kbd> Edit</span><span><kbd>Z</kbd> Snap Zero</span><span><kbd>Enter</kbd> Play / Loop</span><span><kbd>Space</kbd> Hold: Lane Lock</span>';
  edits.append(shortcutHint);body.append(edits);
  const fx=$('div',{class:'xwe-panel xwe-fx-layout','data-xwe-fx-focus':this.fxFocus});this.fxLayout=fx;
  const fxHeader=$('div',{class:'xwe-fx-header','data-xwe-fx-header':'true'});
