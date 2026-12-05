@@ -710,7 +710,9 @@ class SpectralPaint{
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   const isSpaceEvent=e=>e&&(e.code==='Space'||e.key===' ');
-  const isEditableTarget=t=>!t?false:(/INPUT|SELECT|TEXTAREA/.test(t.tagName)||!!t.isContentEditable);
+  /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
+     Size / Hard / Round …) is not one: there Space belongs to the editor (hold = Lock / Lift) and must never scroll the page. */
+  const isEditableTarget=t=>!t?false:(/SELECT|TEXTAREA/.test(t.tagName)||(t.tagName==='INPUT'&&!/^(range|checkbox|radio|button|submit|reset|color|file|image)$/i.test(t.type||''))||!!t.isContentEditable);
   const isPopoverTarget=t=>!!(t?.closest?.('.xwe-donor-popover,.xwe-stamp-persp-pop,.xwe-loupe-pop,.xwe-send-popover,.xwe-menu,.xwe-mix-popover,.xwe-meter-popup,[role="menu"],[role="dialog"],[role="listbox"]')||this.donorPopover?.contains?.(t)||this.stampPerspPopover?.contains?.(t)||this.loupePopover?.contains?.(t));
   const clearSpaceClickGuard=()=>{
    if(!this._spaceClickGuard)return;
@@ -781,7 +783,7 @@ class SpectralPaint{
    if(e.key==='Shift'&&this.hover&&!this.hover.shift){this.hover.shift=true;modChanged=true}
    if(e.key==='Alt'&&this.hover&&!this.hover.alt){this.hover.alt=true;modChanged=true}
    if(modChanged){if(this.tool==='partial')this.syncPartialHover();this.syncMorphStarCursor();this.requestDraw()}
-   if(isSpaceEvent(e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!isEditableTarget(e.target)){
+   if(isSpaceEvent(e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(!isEditableTarget(e.target)||(e.target.tagName==='SELECT'&&!!this.hover))){/* a select with the focus keeps Space only while the pointer is NOT over the spectrum */
     if(isPopoverTarget(e.target)&&(/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)||e.target.closest?.('button,a,summary,[role="button"],[role="option"],[role="menuitem"]')))return;
     if(this.handleSpaceDown(e)){e.stopImmediatePropagation();return}
     if(this.ed.overlay&&(this.ed.pointerOwnsKeys||this.ed.dialog?.contains(e.target)||this.toolsEl?.contains(e.target)||this.bar?.contains(e.target))){e.preventDefault();e.stopImmediatePropagation();return}

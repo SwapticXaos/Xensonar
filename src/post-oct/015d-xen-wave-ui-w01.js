@@ -155,6 +155,8 @@ class Editor{
   }
   // Hotkeys only when editor or waveform owns focus; other XenSonar instruments keep their keyboard events.
   e.stopImmediatePropagation();
+  /* SPACE-SCROLL-01: Space on a slider / checkbox / button input is the editor's Hold key, never a page scroll or a toggle */
+  if(input&&!isRangeField&&(e.code==='Space'||e.key===' ')&&e.target.tagName==='INPUT'&&/^(range|checkbox|radio|button|submit|reset|color|file|image)$/i.test(e.target.type||'')){e.preventDefault();return}
   if(input){
    if(isRangeField){
     if(mod&&['z','y'].includes(String(e.key).toLowerCase())){e.preventDefault();if(String(e.key).toLowerCase()==='z')this.runEdit(e.shiftKey?'redo':'undo');else this.runEdit('redo');return}
