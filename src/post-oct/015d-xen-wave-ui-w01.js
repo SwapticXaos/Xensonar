@@ -1814,8 +1814,10 @@ class Editor{
  this.noiseNotice=$('p',{class:'xwe-small','data-xwe-noise-notice':'true','aria-live':'polite'},this.noiseProfile?'Noise profile learned ('+fmt(this.noiseProfile.frames/this.noiseProfile.sampleRate,2)+' s).':'');edits.append(this.noiseNotice);
  edits.append($('div',{class:'xwe-subhead'},'Pitch & Time'));
  this.pitchInput=this.field(edits,'Pitch (ratio or cents)','text',this.pitchInput?.value||'0',{'data-xwe-pitch':'true',title:'Retune the selection (or the whole file) without changing its length. A frequency ratio (3/2, 7:4, 81/80) or cents (50, -1200, 386.3). Between ¼ and 4.'});
- this.timeInput=this.field(edits,'Length × (factor or ratio)','text',this.timeInput?.value||'1',{'data-xwe-time':'true',title:'Make the selection (or the whole file) longer or shorter without changing its pitch. 2 = twice as long, 0.5 = half, 3/2 = one and a half. Between ¼ and 4.'});
- this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the XenSonar pitch engine (the same one the Material Track and the Multitrack use). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
+ this.timeInput=this.field(edits,'Length × (factor or ratio)','text',this.timeInput?.value||'1',{'data-xwe-time':'true',title:'Make the selection (or the whole file) longer or shorter without changing its pitch. 2 = twice as long, 0.5 = half, 3/2 = one and a half. XS Hybrid: between ⅛ and 8; Granular: between ¼ and 4.'});
+ {const row=$('label',{class:'xwe-field'},'Pitch / Time engine');const prev=this.pitchEngine?.value||'xs';this.pitchEngine=$('select',{'aria-label':'Pitch / Time engine','data-xwe-pitch-engine':'true',title:'XS Hybrid: multi-resolution phase vocoder (long windows for the bass, short ones for the highs), attacks are found to the sample and kept as exact copies, stereo image and mono sum stay intact. Length ⅛–8, pitch ¼–4. Granular: the classic engine of the Material Track and the Multitrack (¼–4).'});
+ this.pitchEngine.append($('option',{value:'xs'},'XS Hybrid (bass + attacks)'),$('option',{value:'granular'},'Granular (classic)'));this.pitchEngine.value=prev;row.append(this.pitchEngine);edits.append(row)}
+ this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the chosen engine (XS Hybrid by default; Granular = the engine of the Material Track and the Multitrack). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
  /* KEY-GRID-01/02/03: Live Room Harmony Grid now lives directly in the Spectral Tools row & top context bar under the Wave (015d-xen-wave-spaint-w01.js) */
  this.pitchNotice=$('p',{class:'xwe-small','data-xwe-pitch-notice':'true','aria-live':'polite'},'');edits.append(this.pitchNotice);
  edits.append($('div',{class:'xwe-subhead'},'Analysis'));
@@ -3284,13 +3286,17 @@ class Editor{
   const p=parseInterval(this.pitchInput?.value,'pitch'),s=parseInterval(this.timeInput?.value,'time');
   if(!Number.isFinite(p)||!Number.isFinite(s)){this.setNotice('Pitch: a ratio (3/2, 7:4) or cents (50, -1200). Length: a factor (2, 0.5) or a ratio (3/2).');return}
   if(Math.abs(p-1)<1e-6&&Math.abs(s-1)<1e-6){this.setNotice('Pitch 0 cents and length × 1: nothing to do.');return}
-  if(s<.25||s>4||p<.25||p>4||p*s<.25||p*s>4){this.setNotice('Out of range: pitch and length each between ¼ and 4, and pitch × length between ¼ and 4 (two octaves of granular shift).');return}
-  if(!engine?.render){this.setNotice('The pitch engine is not available in this build.');return}
+  const useXS=(this.pitchEngine?.value||'xs')==='xs'&&!!root.__XenStretchAsync;
+  if(useXS){if(s<.125||s>8||p<.25||p>4){this.setNotice('Out of range (XS Hybrid): length between ⅛ and 8, pitch between ¼ and 4.');return}}
+  else if(s<.25||s>4||p<.25||p>4||p*s<.25||p*s>4){this.setNotice('Out of range: pitch and length each between ¼ and 4, and pitch × length between ¼ and 4 (two octaves of granular shift).');return}
+  if(!useXS&&!engine?.render){this.setNotice('The pitch engine is not available in this build.');return}
   const {range,whole}=this.measureRange(),a=range.start,b=range.end,L=b-a;if(L<Math.round(.05*sr)){this.setNotice('Select at least 50 ms for Pitch / Time.');return}
   const picked=this.channel==='all'||doc.channels.length<2?doc.channels.map((_,i)=>i):[this.channel==='R'?1:0];
   if(Math.abs(s-1)>=1e-6&&picked.length!==doc.channels.length){this.setNotice('A new length applies to both channels: choose L+R first.');return}
   const PAD=Math.round(.3*sr),total=L+2*PAD,most=Math.max(total,Math.round(total*s));
-  if(2*(2*most*picked.length*4)+1048576>48*1024*1024){const sec=Math.floor(47e6/(16*picked.length)/sr/Math.max(1,s)-.6);this.setNotice('Pitch / Time takes up to about '+sec+' s of '+(picked.length>1?'stereo':'one channel')+' at this length factor in one pass: select a shorter range.');return}
+  /* XS Hybrid keeps per channel the input, one band, the rest and the output (at length × pitch before the resampler) in memory */
+  if(useXS){const per=total*(3+Math.max(1,s*p)+Math.max(1,s));if(per*picked.length>2.4e8){const sec=Math.floor(2.4e8/picked.length/(3+Math.max(1,s*p)+Math.max(1,s))/sr-.6);this.setNotice('XS Hybrid takes up to about '+sec+' s of '+(picked.length>1?'stereo':'one channel')+' at these factors in one pass: select a shorter range.');return}}
+  else if(2*(2*most*picked.length*4)+1048576>48*1024*1024){const sec=Math.floor(47e6/(16*picked.length)/sr/Math.max(1,s)-.6);this.setNotice('Pitch / Time takes up to about '+sec+' s of '+(picked.length>1?'stereo':'one channel')+' at this length factor in one pass: select a shorter range.');return}
   const button=this.pitchButton;if(button)button.disabled=true;this.setNotice('Rendering pitch / time …');
   try{
    /* The engine renders cyclically and guards transients, so the piece gets a margin of 0.3 s on both sides that falls away afterwards: the real neighbouring audio, at the ends of
@@ -3300,10 +3306,15 @@ class Editor{
    const resample=async chs=>{const want=Math.max(1,Math.round(chs[0].length*s)),fake=Math.round(sr/s),Offline=root.OfflineAudioContext||root.webkitOfflineAudioContext;
     const bytes=core().encodeWav({channels:chs,sampleRate:fake,frames:chs[0].length},{format:'float32'}),buf=await new Offline(chs.length,1,sr).decodeAudioData(bytes);
     return chs.map((_,i)=>{const d=buf.getChannelData(Math.min(i,buf.numberOfChannels-1)),o=new Float32Array(want);o.set(d.subarray(0,Math.min(want,d.length)));return o})};
-   const shift=p*s;if(s>1+1e-6)data=await resample(data);
+   let attacks=-1;
+   if(useXS){/* XS-STRETCH-01: one pass for length and pitch; the selection borders are anchors of the time map, so they land exactly at
+      PAD × s and PAD × s + L × s (the margins are context only). Channels in pairs (the engine keeps a pair phase-coherent). */
+    const out=[];attacks=0;for(let i=0;i<data.length;i+=2){const r=await root.__XenStretchAsync(data.slice(i,i+2),sr,{time:s,pitch:p,anchors:[PAD,PAD+L]});out.push(...r.channels);attacks+=(r.onsets||[]).filter(o=>o.t>=PAD&&o.t<PAD+L).length}
+    data=out}
+   const shift=useXS?1:p*s;if(!useXS&&s>1+1e-6)data=await resample(data);
    if(Math.abs(shift-1)>=1e-6){let r;for(let attempt=0;;attempt++){try{r=await engine.render({loop:true,rate:sr,sourceRate:sr,frames:data[0].length,pitch:shift,channels:data.map(c=>c.slice())});break}catch(e){if(attempt<8&&/capacity busy/i.test(String(e?.message||e))){await new Promise(ok=>setTimeout(ok,600));continue}throw e}}
     try{data=r.channels.map(c=>c.slice())}finally{r.release?.()}}
-   if(s<1-1e-6)data=await resample(data);
+   if(!useXS&&s<1-1e-6)data=await resample(data);
    if(this.doc!==doc)throw Error('the audio changed while rendering; nothing was applied');
    const newLen=Math.max(1,Math.round(L*s)),off=Math.round(PAD*s),F=Math.min(Math.round(.005*sr),newLen>>2,L>>2);
    const channels=doc.channels.map((orig,c)=>{const k=picked.indexOf(c);if(k<0)return orig;const out=new Float32Array(doc.frames-L+newLen),part=data[k].subarray(off,off+newLen);out.set(orig.subarray(0,a));out.set(part,a);out.set(orig.subarray(b),a+newLen);
@@ -3312,7 +3323,8 @@ class Editor{
     return out});
    const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{start:a,end:a+newLen}},{label:'pitch / time'});
    const cents=1200*Math.log2(p),what=(Math.abs(p-1)>=1e-6?'pitch '+(cents>=0?'+':'')+fmt(cents,1)+' cents (× '+fmt(p,4)+')':'')+(Math.abs(p-1)>=1e-6&&Math.abs(s-1)>=1e-6?', ':'')+(Math.abs(s-1)>=1e-6?'length × '+fmt(s,4)+' ('+fmt(L/sr,2)+' → '+fmt(newLen/sr,2)+' s, pitch kept)':'');
-   await this.publish(edited,'Pitch / Time: '+what);this.setNotice((whole?'Whole file: ':'Selection: ')+what+'. Undo brings the original back.')}
+   const how=useXS?' — XS Hybrid'+(attacks>0?', '+attacks+' attack'+(attacks===1?'':'s')+' kept':''):' — Granular';
+   await this.publish(edited,'Pitch / Time: '+what+how);this.setNotice((whole?'Whole file: ':'Selection: ')+what+how+'. Undo brings the original back.')}
   catch(error){this.setNotice('Pitch / Time failed, nothing was changed: '+(error?.message||error))}
   finally{if(button)button.disabled=false}}
  /* a short visible line under the Pitch / Time controls (the editor status itself is for screen readers) */

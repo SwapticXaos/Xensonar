@@ -184,3 +184,4 @@ wave_repair.test.cjs
 wave_history_one_side.test.cjs
 wave_sliced_edit.test.cjs
 spectral_morph_lift.test.cjs
+xs_stretch.test.cjs

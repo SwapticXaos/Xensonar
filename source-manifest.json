@@ -912,7 +912,8 @@
       "oct28_section": null,
       "files": [
         "src/post-oct/015c-xen-wave-repair-w01.js",
-        "src/post-oct/015c-xen-wave-dsp-w01.js"
+        "src/post-oct/015c-xen-wave-dsp-w01.js",
+        "src/post-oct/015c-xen-stretch-w01.js"
       ]
     },
     {

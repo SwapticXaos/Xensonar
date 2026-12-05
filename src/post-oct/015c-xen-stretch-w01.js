@@ -116,7 +116,16 @@ function makeXenStretch(){
 
  /* ---------- the time map: knots (input → output), rate 1 in the attack zones ---------- */
  const ZONE={pre:.022,post:.035,fade:.004};
- function buildMap(L,factor,onsets,sr,{pre=ZONE.pre,post=ZONE.post}={}){
+ function buildMap(L,factor,onsets,sr,{pre=ZONE.pre,post=ZONE.post,anchors=null}={}){
+  /* anchors: input positions that must land exactly at position × factor (the borders of an edited selection inside its context
+     margins): the map is built per piece between anchors, the attack zones clipped to their piece */
+  const cuts=(anchors||[]).filter(v=>v>0&&v<L).sort((a,b)=>a-b);
+  if(cuts.length){const edges=[0,...cuts,L],knots=[],zones=[];
+   for(let i=0;i+1<edges.length;i++){const a=edges[i],b=edges[i+1];if(b<=a)continue;
+    const m=buildMap(b-a,factor,onsets.filter(o=>o.t>=a&&o.t<b).map(o=>({...o,t:o.t-a})),sr,{pre,post});
+    for(const [x,y] of m.knots){const k=[x+a,y+a*factor];if(!knots.length||k[0]>knots[knots.length-1][0])knots.push(k)}
+    for(const [za,zb] of m.zones)zones.push([za+a,zb+a])}
+   return {knots,zones}}
   const out=L*factor;
   if(Math.abs(factor-1)<1e-9||!onsets.length)return {knots:[[0,0],[L,out]],zones:[]};
   let zones=[];for(const o of onsets){const a=Math.max(0,o.t-pre*sr),b=Math.min(L,o.t+post*sr);if(b<=a)continue;
@@ -274,7 +283,7 @@ function makeXenStretch(){
   const q=time*pitch,outLen=Math.max(1,Math.round(L*time)),pvLen=Math.max(1,Math.round(L*q));
   if(Math.abs(q-1)<1e-12&&Math.abs(pitch-1)<1e-12)return {channels:xs.map(x=>Float32Array.from(x)),onsets:[],map:{knots:[[0,0],[L,L]],zones:[]}};
   const onsets=opts.transients===false?[]:(opts.onsets||detectOnsets(xs,sr,{sensitivity:opts.sensitivity||1}));
-  const map=buildMap(L,pvLen/L,onsets,sr,opts.zone||{}),Tinv=inverseMap(map.knots);
+  const map=buildMap(L,pvLen/L,onsets,sr,{...(opts.zone||{}),anchors:opts.anchors}),Tinv=inverseMap(map.knots);
   /* band split (exactly complementary) */
   const plan=opts.plan||bandPlan(sr),pv=xs.map(()=>new Float32Array(pvLen));
   /* bands one after another (memory: the rest, one band, the output): band i = lowpass(rest) at cross i, rest −= band; the last band is the rest */
@@ -296,12 +305,12 @@ root.__XenStretch=makeXenStretch();
 /** runs a stretch in a Worker (falls back to the main thread); resolves {channels:[Float32Array], onsets} */
 root.__XenStretchAsync=function(channels,sr,opts={}){
  const W=root.Worker,URLs=root.URL;
- if(!W||!URLs?.createObjectURL||!root.Blob){try{const r=root.__XenStretch.stretch(channels,sr,opts);return Promise.resolve({channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets})}catch(e){return Promise.reject(e)}}
- const src="'use strict';const XS=("+root.__XenStretchSource+")();self.onmessage=e=>{try{const {channels,sr,opts}=e.data,r=XS.stretch(channels,sr,opts),out=r.channels.map(c=>Float32Array.from(c));self.postMessage({ok:true,channels:out,onsets:r.onsets},out.map(c=>c.buffer))}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)})}};";
+ if(!W||!URLs?.createObjectURL||!root.Blob){try{const r=root.__XenStretch.stretch(channels,sr,opts);return Promise.resolve({channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets,map:r.map})}catch(e){return Promise.reject(e)}}
+ const src="'use strict';const XS=("+root.__XenStretchSource+")();self.onmessage=e=>{try{const {channels,sr,opts}=e.data,r=XS.stretch(channels,sr,opts),out=r.channels.map(c=>Float32Array.from(c));self.postMessage({ok:true,channels:out,onsets:r.onsets,map:r.map},out.map(c=>c.buffer))}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)})}};";
  return new Promise((resolve,reject)=>{
   const url=URLs.createObjectURL(new root.Blob([src],{type:'application/javascript'})),w=new W(url);
   const done=()=>{try{w.terminate()}catch{}try{URLs.revokeObjectURL(url)}catch{}};
-  w.onmessage=e=>{done();if(e.data?.ok)resolve({channels:e.data.channels,onsets:e.data.onsets});else reject(new Error(e.data?.error||'stretch failed'))};
+  w.onmessage=e=>{done();if(e.data?.ok)resolve({channels:e.data.channels,onsets:e.data.onsets,map:e.data.map});else reject(new Error(e.data?.error||'stretch failed'))};
   w.onerror=e=>{done();reject(new Error(e.message||'stretch worker failed'))};
   const copy=channels.map(c=>Float32Array.from(c));w.postMessage({channels:copy,sr,opts},copy.map(c=>c.buffer));
  });

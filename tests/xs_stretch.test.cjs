@@ -97,3 +97,10 @@ test('steady material has no attacks: two tones a fifth apart beat, a chord with
  assert.equal(X.detectOnsets([a],SR).length,0,'beating fifth');
  assert.equal(X.detectOnsets([b],SR).length,0,'chord with vibrato and swell');
 });
+
+test('anchors (the borders of an edited selection inside its context) land exactly at anchor × factor, attacks or not',()=>{
+ const L=SR*2,ons=[{t:SR*.5},{t:SR*.505},{t:SR*1.2}];
+ for(const f of [.5,1.7,3]){const m=X.buildMap(L,f,ons,SR,{anchors:[SR*.49,SR*1.21]}),fwd=fwdMap(m.knots,f);
+  for(const a of [0,SR*.49,SR*1.21,L])assert.ok(Math.abs(fwd(a)-a*f)<1e-6,'×'+f+' anchor '+a+' → '+fwd(a));
+  for(let i=1;i<m.knots.length;i++)assert.ok(m.knots[i][0]>m.knots[i-1][0]&&m.knots[i][1]>=m.knots[i-1][1],'monotone')}
+});
