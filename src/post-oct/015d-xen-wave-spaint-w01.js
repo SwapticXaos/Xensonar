@@ -90,7 +90,7 @@ const FIELD_OF={blur:'blur',dodge:'dodge',smear:'smear',threshold:'gate',phase:'
 const ENGINES=[['phase-warp','Precise','Phase-Warp: untouched cells stay exact; shifted partials keep their shape and coherent phase (Laroche/Dolson); transients stay sharp; L+R keeps the stereo phase'],
  ['painterly','Painterly','Painterly: the same shapes, but the phase is re-negotiated by Fast Griffin-Lim (warm start from Phase-Warp) — softer attacks, a smoother, floating texture. Slower to compute.']];
 const MORPHS=[['push','Push','Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Double-click here to change cursor style'],
- ['expand','Expand','Hold: spreads the partials apart around the brush centre (upper ones up, lower ones down) · Alt = Pinch · with Space: the lifted patch grows as a whole over the frozen surrounding'],
+ ['expand','Expand','Hold: spreads the partials apart around the brush centre (upper ones up, lower ones down) · Alt = Pinch · with Space: the grabbed part spreads elastically (anchored at the brush rim) over the frozen surrounding'],
  ['pinch','Pinch','Hold: pulls the partials together towards the brush centre · Alt = Expand'],
  ['shear','Shear','Hold: tilts the partials — later time goes up, earlier goes down (a glide) · Alt = the other way'],
  ['relax','Relax','Hold: lets the morph under the brush flow back to the original'],
@@ -1103,7 +1103,7 @@ class SpectralPaint{
   this.eraserModes=seg([['attenuate','Attenuate','Removes sound where you paint'],['restore','Restore','Paints the edit back to the original audio']],'eraserMode','data-xwe-eraser-mode','Eraser mode');
   this.morphModes=seg(MORPHS,'morphMode','data-xwe-morph-mode','Morph mode');
   const pushModeBtn=this.morphModes.querySelector('[data-xwe-morph-mode="push"]');
-  if(pushModeBtn){pushModeBtn.dataset.xweBaseTitle='Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Hold Space: Lift — only the inside of the brush moves and slides over the frozen surrounding (Alt at the start: copy)';pushModeBtn.addEventListener('dblclick',e=>{e.preventDefault();this.morphMode='push';this.morphAxis='free';this.cycleMorphCursor()})}
+  if(pushModeBtn){pushModeBtn.dataset.xweBaseTitle='Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Hold Space: elastic Lift — the part under the brush is pulled out like a rubber band (its ends stay attached) and passes OVER the other lines, which stay (Alt at the start: copy)';pushModeBtn.addEventListener('dblclick',e=>{e.preventDefault();this.morphMode='push';this.morphAxis='free';this.cycleMorphCursor()})}
   const morphAxes=$('div',{class:'xwe-paint-seg xwe-morph-axes',role:'group','aria-label':'Morph direction','data-xwe-morph-axes':'true'});
   const MORPH_AXIS_ITEMS=[
    ['free','Free (pitch & time)','Free morph (default): moves both frequency and time freely in all directions',svg('<path d="M9.45 8.7L9.45 4.5Q9.23 4.18 8.1 4.95Q9.32 3 10 0.5Q10.68 3 11.9 4.95Q10.77 4.18 10.55 4.5L10.55 8.7ZM11.3 9.45L15.5 9.45Q15.82 9.23 15.05 8.1Q17 9.32 19.5 10Q17 10.68 15.05 11.9Q15.82 10.77 15.5 10.55L11.3 10.55ZM10.55 11.3L10.55 15.5Q10.77 15.82 11.9 15.05Q10.68 17 10 19.5Q9.32 17 8.1 15.05Q9.23 15.82 9.45 15.5L9.45 11.3ZM8.7 10.55L4.5 10.55Q4.18 10.77 4.95 11.9Q3 10.68 0.5 10Q3 9.32 4.95 8.1Q4.18 9.23 4.5 9.45L8.7 9.45ZM10.53 8.83L12.83 6.54Q12.88 6.22 11.8 6.08Q13.66 5.6 15.44 4.56Q14.4 6.34 13.92 8.2Q13.78 7.12 13.46 7.17L11.17 9.47ZM11.17 10.53L13.46 12.83Q13.78 12.88 13.92 11.8Q14.4 13.66 15.44 15.44Q13.66 14.4 11.8 13.92Q12.88 13.78 12.83 13.46L10.53 11.17ZM9.47 11.17L7.17 13.46Q7.12 13.78 8.2 13.92Q6.34 14.4 4.56 15.44Q5.6 13.66 6.08 11.8Q6.22 12.88 6.54 12.83L8.83 10.53ZM8.83 9.47L6.54 7.17Q6.22 7.12 6.08 8.2Q5.6 6.34 4.56 4.56Q6.34 5.6 8.2 6.08Q7.12 6.22 7.17 6.54L9.47 8.83ZM10 7.8L12.2 10L10 12.2L7.8 10Z" fill="currentColor"/>',22)],
@@ -4363,19 +4363,23 @@ class SpectralPaint{
  }
  liftBegin(g,copy){
   const st=this.stroke,s=this.session;if(!st||!s)return;
-  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc,rr}=this.brushAt(g),tip=this.tipFn(g,col,row);
+  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc}=this.brushAt(g),rr=Math.max(.5,this.brushAt(g).rr*Math.max(.1,this.roundness));/* a flat tip (Roundness) grabs one line and still pulls it long */
   const c0=Math.max(0,Math.floor(col-rc)),c1=Math.min(M-1,Math.ceil(col+rc)),r0=Math.max(0,Math.floor(row-rr)),r1=Math.min(R-1,Math.ceil(row+rr));
   if(c0>c1||r0>r1)return;
   const w=c1-c0+1,h=r1-r0+1,mask=st.chans.map(()=>new Float32Array(w*h));
-  /* the patch's weight = brush tip × the background's own gain there (an erased spot stays erased when it is lifted) */
-  for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const t=tip(c,r);if(!(t>0))continue;st.chans.forEach((ch,k)=>{mask[k][(c-c0)*h+(r-r0)]=t*Math.max(0,F.gain[ch][c*R+r])})}
-  st.lift={col,row,c0,c1,r0,r1,w,h,mask,copy:!!copy,sx:1,sy:1,kx:0,ky:0,t:performance.now(),prev:null,key:''};
-  if(!copy){/* vacate the source in the background: lv = 1 − (1 − lv)(1 − tip) */
-   for(let c=c0;c<=c1;c++){let any=false;for(let r=r0;r<=r1&&!any;r++)if(tip(c,r)>0)any=true;if(!any)continue;if(!st.base.has(c))this.saveCol(c);
-    const b=st.base.get(c);for(let r=r0;r<=r1;r++){const t=tip(c,r);if(!(t>0))continue;for(const ch of st.chans)F.lv[ch][c*R+r]=1-(1-b.lv[ch][r])*(1-t)}}
+  /* MORPH-LIFT-02: the brush SELECTS in frequency (its profile across the rows picks the line(s) to grab, soft by Hardness) and takes
+     them out over its whole width in time — at full weight, so the line is moved as a whole (a rubber band) instead of splitting into a
+     part that stays and a part that moves. The elastic map is the identity at the rim in time, so the full-weight box has no seam.
+     The patch's weight = that × the background's own gain there (an erased spot stays erased when it is lifted). */
+  const sel=r=>this.tipKern(Math.abs(r-row)/Math.max(.5,rr));
+  for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const t=sel(r);if(!(t>0))continue;st.chans.forEach((ch,k)=>{mask[k][(c-c0)*h+(r-r0)]=t*Math.max(0,F.gain[ch][c*R+r])})}
+  st.lift={col,row,rc:Math.max(1,rc),rr:Math.max(.5,rr),c0,c1,r0,r1,w,h,mask,copy:!!copy,sx:1,sy:1,kx:0,ky:0,t:performance.now(),prev:null,key:''};
+  if(!copy){/* vacate the source in the background: lv = 1 − (1 − lv)(1 − sel) */
+   for(let c=c0;c<=c1;c++){if(!st.base.has(c))this.saveCol(c);
+    const b=st.base.get(c);for(let r=r0;r<=r1;r++){const t=sel(r);if(!(t>0))continue;for(const ch of st.chans)F.lv[ch][c*R+r]=1-(1-b.lv[ch][r])*(1-t)}}
    this.liftDirty(c0,c1,r0,r1);
   }
-  if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Lift: only the inside of the brush moves — it slides over the frozen surrounding'+(copy?' (Alt: copy, the original stays)':' · Alt at the start: copy')+'.',3800)}
+  if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Morph: the part under the brush is pulled out like a rubber band (its ends stay attached) and passes over everything else, which stays'+(copy?' (Alt: copy, the original stays)':' · Alt at the start: copy')+'.',3800)}
  }
  liftDirty(c0,c1,r0,r1){
   const s=this.session,st=this.stroke,b=st.box;
@@ -4393,25 +4397,35 @@ class SpectralPaint{
   else if(mode==='shear'){if(ax==='horiz')L.kx=clamp(L.kx+.9*I*dt*(rc/Math.max(.5,rr)),-3*rc/Math.max(.5,rr),3*rc/Math.max(.5,rr));else L.ky=clamp(L.ky+.9*I*dt*(rr/Math.max(.5,rc)),-3*rr/Math.max(.5,rc),3*rr/Math.max(.5,rc))}
   const dc=ax==='vert'?0:col-L.col,dr=ax==='horiz'?0:row-L.row;
   const key=[dc.toFixed(3),dr.toFixed(3),L.sx.toFixed(4),L.sy.toFixed(4),L.kx.toFixed(4),L.ky.toFixed(4)].join('|');if(key===L.key)return;L.key=key;
-  /* forward map (source → target) around the patch centre: t = centre + d + A·(s − centre), A = [[sx, kx], [ky, sy]] (columns, rows) */
-  const det=L.sx*L.sy-L.kx*L.ky;if(Math.abs(det)<1e-6)return;
-  const ia=L.sy/det,ib=-L.kx/det,ic=-L.ky/det,id=L.sx/det;
-  const fwd=(c,r)=>[L.col+dc+L.sx*(c-L.col)+L.kx*(r-L.row),L.row+dr+L.ky*(c-L.col)+L.sy*(r-L.row)];
-  const corners=[fwd(L.c0,L.r0),fwd(L.c1,L.r0),fwd(L.c0,L.r1),fwd(L.c1,L.r1)];
-  const t0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[0])))-1),t1=Math.min(M-1,Math.ceil(Math.max(...corners.map(p=>p[0])))+1);
-  const q0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[1])))-1),q1=Math.min(R-1,Math.ceil(Math.max(...corners.map(p=>p[1])))+1);
-  /* 1. the previous position of the patch falls back to the state before this stroke */
+  /* MORPH-LIFT-02 · ELASTIC: the lifted part is pulled out like a rubber band, not cut out and moved. Its ends stay attached at the rim
+     of the brush (there the layer lies exactly on the vacated source, so the line never breaks), at the grab it follows the pointer.
+     Frequency: every column moves as a whole by φ(column) · (drag + shear), scaled around the centre by 1 + (sy − 1)·φ — a partial
+     BENDS up to the pointer and back (a glide), and can be pulled across any other line, which stays where it is (the layer is added).
+     Time: per row a monotone rubber band anchored at the brush rim — the grab moves by the drag (up to 0.85 brush radii), a short core
+     around it keeps its tempo (× sx with Expand / Pinch on the time axis), the sides stretch / compress. Both steps have closed-form
+     inverses (frequency uses the TARGET column, time is piecewise linear), so the map never folds. */
+  const Rc=L.rc,a=L.col-Rc,bR=L.col+Rc,sx=L.sx,sy=L.sy;
+  const del=r=>clamp(dc+L.kx*(r-L.row),-.85*Rc,.85*Rc),ct0=L.col+del(L.row);
+  const knots=r=>{const d=del(r),h=Math.min(.4*Rc,.9*(Rc-Math.abs(d))/sx);return [[a,a],[L.col-h,L.col+d-sx*h],[L.col+h,L.col+d+sx*h],[bR,bR]]};
+  const tInv=(tc,r)=>{if(tc<=a||tc>=bR)return tc;const K=knots(r);for(let j=0;j<3;j++){const [s0,t0_]=K[j],[s1,t1_]=K[j+1];if(tc<=t1_)return s0+(tc-t0_)*(s1-s0)/Math.max(1e-9,t1_-t0_)}return tc};
+  /* the bend's curve IS the brush profile: Hardness = how long the pulled part stays flat at the top, the profile (smooth, linear, custom
+     curve …) = the shape of its flanks — from the grab out to the rim, on each side */
+  const phi=tc=>tc<=a||tc>=bR?0:this.tipKern(tc<ct0?(ct0-tc)/Math.max(1e-6,ct0-a):(tc-ct0)/Math.max(1e-6,bR-ct0));
+  const t0=Math.max(0,Math.floor(a)-1),t1=Math.min(M-1,Math.ceil(bR)+1);
+  let qa=Infinity,qb=-Infinity;for(const r of [L.r0,L.r1])for(const f of [0,1])for(const x of [a-ct0,bR-ct0]){const v=L.row+(r-L.row)*(1+(sy-1)*f)+f*(dr+L.ky*x);qa=Math.min(qa,v);qb=Math.max(qb,v)}
+  const q0=Math.max(0,Math.floor(qa)-1),q1=Math.min(R-1,Math.ceil(qb)+1);
+  /* 1. the previous shape of the layer falls back to the state before this stroke */
   const P0=L.prev;
   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F.lx[ch][o+r]=b.lx[ch][r];F.ly[ch][o+r]=b.ly[ch][r];F.lg[ch][o+r]=b.lg[ch][r]}}
-  /* 2. the patch at its new position: every target cell reads the mask where it came from (bilinear) */
+  /* 2. the layer in its new shape: every target cell reads the mask where it came from (bilinear) */
   const {c0,r0,w,h,mask}=L,samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;
    for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
   let wrote=false;
   if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++){
-   const u=c-L.col-dc;
+   const f=phi(c),S=1+(sy-1)*f,lift=f*(dr+L.ky*(c-ct0));
    for(let r=q0;r<=q1;r++){
-    const v=r-L.row-dr,cs=L.col+ia*u+ib*v,rs=L.row+ic*u+id*v;
-    if(cs<c0-1||cs>c0+w||rs<r0-1||rs>r0+h)continue;
+    const rs=L.row+(r-L.row-lift)/S;if(rs<r0-1||rs>r0+h)continue;
+    const cs=tInv(c,rs);if(cs<c0-1||cs>c0+w)continue;
     for(let k=0;k<st.chans.length;k++){
      const wv=samp(mask[k],cs-c0,rs-r0);if(!(wv>1e-4))continue;
      if(!st.base.has(c))this.saveCol(c);

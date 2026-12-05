@@ -210,7 +210,7 @@ function makeSpectralPaintCore(cfg){
   const ipd=!!opts.ipdLock&&C===2;
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
-  const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
+  const st=[];for(let c=0;c<C;c++)st.push({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),
    argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
@@ -935,19 +935,29 @@ function makeSpectralPaintCore(cfg){
          no lobe stretching), and the source's vertical phase relations survive (transients stay sharp). The exact frequency comes from
          the peak's phase advance. */
       const regions=new Map(),srcRegion=(p,j,f)=>{let r=regions.get(p);if(r)return r;let lo=j,hi=j;while(lo>1&&magAt(f,lo-1)<=magAt(f,lo))lo--;while(hi<K-2&&magAt(f,hi+1)<=magAt(f,hi))hi++;r=[lo,hi];regions.set(p,r);return r};
+      /* MORPH-SHIFT-01: the copied shape must be CENTRED on the frequency the partial runs at. The peak bin p is where the interpolated
+         (stretched) magnitude is largest — for a big upward shift of a partial between two bins that is up to ratio × its offset away
+         from the true target bin kt (400 → 1600 Hz at 44.1 kHz: 1.3 bins), so the lobe sat beside the frequency its phase ran at and the
+         partial lost level (−5.8 dB at × 4, −18 dB at × 6). The copy is re-anchored by a whole number of bins so that the source
+         partial's true centre bs lands within ½ bin of kt; the phase relations are taken against the source peak bin as before. */
+      const corr=peaks.map(p=>{if(S.src[p]<0)return 0;const kt=S.om[p]*N/TAU,bs=S.os[p]*N/TAU;if(!(kt>0&&bs>0))return 0;const c0=Math.round(p+bs-S.src[p]-kt);return Math.abs(c0)<=LOBE?c0:0});
+      const ph0=peaks.map(p=>S.ph[p]),jp0=peaks.map(p=>S.src[p]),fp0=peaks.map(p=>S.sf[p]);/* snapshots: the copy below rewrites src / sf of the peak bin itself */
       let pi=0;
       for(let q=k;q<=e;q++){
        while(pi<bound.length&&q>bound[pi])pi++;
-       const p=peaks[pi],jp=S.src[p],fp=S.sf[p];S.rf[q]=S.om[p]*sr/TAU;/* the frequency of the partial this bin belongs to */
+       const p=peaks[pi],jp=jp0[pi],fp=fp0[pi],cr=corr[pi];S.rf[q]=S.om[p]*sr/TAU;/* the frequency of the partial this bin belongs to */
        if(jp<0){if(q!==p)S.ph[q]=advance(q);continue}
        /* the shape is copied 1:1 around the peak — exact for shifts, keeps transients (one broad source region) sharp — but only within
           the peak's SOURCE region (down to the valleys on either side). Where a spread opens a gap wider than that, the bin keeps its own
           warped magnitude and phase advance instead of copying the NEIGHBOUR partial's lobe into the gap (ghost partials). */
-       const js=jp+(q-p);
+       const js=jp+(q-p)+cr;
        if(Math.abs(q-p)>LOBE){const rg=srcRegion(p,jp,fp);if(js<rg[0]||js>rg[1]){S.ph[q]=advance(q);continue}}
-       if(js<1||js>=K-1){S.mag[q]=0;S.ph[q]=S.ph[p];S.src[q]=-1;continue}
+       if(js<1||js>=K-1){S.mag[q]=0;S.ph[q]=ph0[pi];S.src[q]=-1;continue}
        S.mag[q]=magAt(fp,js)*S.ge[q];S.src[q]=js;S.sf[q]=fp;
-       if(q!==p)S.ph[q]=S.ph[p]+(argAt(fp,js)-argAt(fp,jp));
+       if(q!==p)S.ph[q]=ph0[pi]+(argAt(fp,js)-argAt(fp,jp));
+       /* the peak bin's S.ph stays the partial's REFERENCE phase (the next frame advances it); with a re-anchored copy its OUTPUT
+          phase is the relation of the copied bin — kept aside, else the reference would flip by ~π every frame */
+       else if(cr){S.ovm[q]=m;S.ovp[q]=ph0[pi]+(argAt(fp,js)-argAt(fp,jp))}
       }
      }
      k=e+1;
@@ -955,16 +965,16 @@ function makeSpectralPaintCore(cfg){
     if(ipd&&c===1&&SS[0].lastM===m){
      // L+R: keep the original phase difference between the channels in the warped bins both channels share
      const SL=SS[0],sl=spec[0],argL=(f,j)=>f>=M?(j<VK?Math.atan2(VIM[0][(f-M)*VK+j],VRE[0][(f-M)*VK+j]):0):j>=PK?Math.atan2(sl.im[f*K+j],sl.re[f*K+j]):f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
-     for(let q=0;q<KL;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
+     for(let q=0;q<KL;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);const d=argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]);S.ph[q]=SL.ph[q]+d;if(SL.ovm[q]===m){S.ovm[q]=m;S.ovp[q]=SL.ovp[q]+d}else S.ovm[q]=-9}
     }
-    for(let q=0;q<KL;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
+    for(let q=0;q<KL;q++)if(S.warped[q]){const ph=S.ovm[q]===m?S.ovp[q]:S.ph[q];S.yr[q]=S.mag[q]*Math.cos(ph);S.yi[q]=S.mag[q]*Math.sin(ph)}
     }
     return fe;
   };
   /* a lift that has not moved yet sends lg (and lv) but no lx / ly (fields at their default are not sent): read them as zero */
   const hasLift=!!fields.lg?.[0],hasLv=!!fields.lv?.[0];
   if(hasLift)for(const n of ['lx','ly'])if(!fields[n]?.[0])fields[n]=Array.from({length:C},()=>new Float32Array(M*ROWS));
-  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
+  const mkState=()=>({ovm:new Int32Array(K).fill(-9),ovp:new Float64Array(K),ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),rf:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2,lp:new Float64Array(K),off:new Float64Array(K),lk:new Int32Array(K),rz:new Int32Array(K).fill(-1e9)});
   const lst=hasLift?Array.from({length:C},mkState):null;
   for(let m=0;m<M;m++){
    const tau=tauOf?Math.min(taper(lay,m),tauOf(m)):taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;

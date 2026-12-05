@@ -1,5 +1,7 @@
 # PATCH MORPH-LIFT-01 · Space-Lift im Morph + WINDOW-VIEW-01
 
+> Abgelöst für den Space-Morph durch **MORPH-LIFT-02** (elastisch statt ausschneiden), siehe `PATCH_MORPH-LIFT-02.md`.
+
 Stand 2026-12-05.
 
 ## Space-Lift (Morph mit gehaltener Leertaste)
