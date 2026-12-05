@@ -115,7 +115,7 @@ function makeSpectralPaintCore(cfg){
   }
   return {N,HOP,K,ROWS,sampleRate,a,b,lay,channels:C,spec};
  }
- const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
+ const FIELD_DEFAULTS=Object.freeze({gain:1,dy:0,dx:0,lx:0,ly:0,lg:0,lv:0,add:0,grain:.5,blur:0,gate:0,smear:0,dodge:0,phase:0,width:0,freeze:0});
  function createFields(an,names=['gain','dy','dx']){const n=an.lay.frames*ROWS,out={};for(const name of names){out[name]=[];for(let c=0;c<an.channels;c++){const f=new Float32Array(n);if(FIELD_DEFAULTS[name])f.fill(FIELD_DEFAULTS[name]);out[name].push(f)}}return out}
  const wrap=x=>x-TAU*Math.round(x*INV_TAU);
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
@@ -125,7 +125,7 @@ function makeSpectralPaintCore(cfg){
   const acc=[];for(let c=0;c<C;c++)acc.push(new Float64Array(len));const wsum=new Float64Array(len);
   // per channel state of the warped bins (sf = source frame of the bin: time morph reads another frame)
   const st=[];for(let c=0;c<C;c++)st.push({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),
-   argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1});
+   argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
   // source phases of a whole frame, computed once per frame and channel when a warp needs them (the previous frame is kept)
   const phases=(S,s,m)=>{
    if(S.haveNow===m)return;
@@ -738,11 +738,14 @@ function makeSpectralPaintCore(cfg){
      Phase-Warp result (as in the Gemini variant) — consistency over precision: softer attacks, a smoother, floating texture. */
   const painterly=opts.engine==='painterly',edited=painterly?new Map():null;
   const axU=ax.u;
-  for(let m=0;m<M;m++){
-   const tau=taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;
-   for(let c=0;c<C;c++){
-    const s=spec[c],S=st[c],g=fields.gain[c],dy=fields.dy[c],dx=hasDx?fields.dx[c]:null;
-    const gAct=tau>0&&colActive(g,m,1),dyAct=tau>0&&colActive(dy,m,0),dxAct=tau>0&&!!dx&&colActive(dx,m,0);
+  /** one warped layer of a frame → S.yr / S.yi (true when it changed anything). The background layer reads gain (default 1, times
+      1 − lv: the place a Space-Lift vacated); a lift layer (mask) reads its weight lg (default 0) and its own backward displacement
+      (lx / ly) — the same Phase-Warp, so a lifted patch keeps its partial shapes and coherent phase wherever it is carried. */
+  const warpLayer=(SS,c,m,tau,fo,mo,g,dy,dx,lv,mask)=>{
+    const s=spec[c],S=SS[c];let fe=false;
+    if(S.lastM!==m-1)S.warped.fill(0);S.lastM=m;
+    const gAct=tau>0&&(colActive(g,m,mask?0:1)||!!lv&&colActive(lv,m,0)),dyAct=tau>0&&colActive(dy,m,0),dxAct=tau>0&&!!dx&&colActive(dx,m,0);
+    const geAt=k=>{const fr=axRowF[k],r0=axRow0[k],r1=axRow1[k],gv=g[fo+r0]*(1-fr)+g[fo+r1]*fr;if(mask)return gv*tau;let ge=1+(gv-1)*tau;if(lv)ge*=1-(lv[fo+r0]*(1-fr)+lv[fo+r1]*fr)*tau;return ge<0?0:ge};
     // phase / magnitude of any source frame (the current and previous one come from the per-frame cache)
     const argAt=(f,j)=>f===m?S.argNow[j]:f===m-1?S.argPrev[j]:Math.atan2(s.im[f*K+j],s.re[f*K+j]);
     const magAt=(f,j)=>{const r=s.re[f*K+j],i=s.im[f*K+j];return Math.sqrt(r*r+i*i)};
@@ -753,25 +756,22 @@ function makeSpectralPaintCore(cfg){
      if(!gAct){
       for(let k=0;k<K;k++){yr[k]=sRe[mo+k];yi[k]=sIm[mo+k]}
      }else{
-      frameEdited=true;
-      for(let k=0;k<K;k++){
-       const fr=axRowF[k],ge=1+((g[fo+axRow0[k]]*(1-fr)+g[fo+axRow1[k]]*fr)-1)*tau;
-       yr[k]=sRe[mo+k]*ge;yi[k]=sIm[mo+k]*ge;
-      }
+      fe=true;
+      for(let k=0;k<K;k++){const ge=geAt(k);yr[k]=sRe[mo+k]*ge;yi[k]=sIm[mo+k]*ge}
      }
     }else{
      for(let k=0;k<K;k++){
       let ge=1,de=0,dt=0;
       if(tau>0){
        const r0=axRow0[k],r1=axRow1[k],fr=axRowF[k],omfr=1-fr;
-       if(gAct)ge=1+((g[fo+r0]*omfr+g[fo+r1]*fr)-1)*tau;
+       if(gAct)ge=geAt(k);
        if(axU[k]>=0){if(dyAct)de=(dy[fo+r0]*omfr+dy[fo+r1]*fr)*tau;if(dxAct)dt=(dx[fo+r0]*omfr+dx[fo+r1]*fr)*tau}
       }
-      S.de[k]=de;S.dt[k]=dt;S.ge[k]=ge;if(ge!==1)frameEdited=true;
+      S.de[k]=de;S.dt[k]=dt;S.ge[k]=ge;if(ge!==1)fe=true;
       if(Math.abs(de)<1e-6&&Math.abs(dt)<1e-3){S.yr[k]=s.re[mo+k]*ge;S.yi[k]=s.im[mo+k]*ge;continue}
       // backward warp: target (m, k) reads source frame m − dt and source frequency k·e^(−de·span)
       const ks=k*Math.exp(-de*ax.span),sf=clamp(Math.round(m-dt),0,M-1);
-      S.warped[k]=1;anyWarped=true;S.sf[k]=sf;S.ks[k]=ks;phases(S,s,m);frameEdited=true;
+      S.warped[k]=1;anyWarped=true;S.sf[k]=sf;S.ks[k]=ks;phases(S,s,m);fe=true;
       if(ks<1||ks>=K-2){S.mag[k]=0;S.om[k]=TAU*k/N;S.src[k]=-1;continue}
       const j0=ks|0,fr=ks-j0;
       S.mag[k]=(magAt(sf,j0)*(1-fr)+magAt(sf,j0+1)*fr)*ge;
@@ -846,12 +846,29 @@ function makeSpectralPaintCore(cfg){
      }
      k=e+1;
     }
-    if(ipd&&c===1){
+    if(ipd&&c===1&&SS[0].lastM===m){
      // L+R: keep the original phase difference between the channels in the warped bins both channels share
-     const SL=st[0],sl=spec[0],argL=(f,j)=>f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
+     const SL=SS[0],sl=spec[0],argL=(f,j)=>f===m?SL.argNow[j]:f===m-1?SL.argPrev[j]:Math.atan2(sl.im[f*K+j],sl.re[f*K+j]);
      for(let q=0;q<K;q++)if(S.warped[q]&&SL.warped[q]&&Math.abs(S.de[q]-SL.de[q])<1e-7&&Math.abs(S.dt[q]-SL.dt[q])<1e-6&&S.src[q]>=0){if(SL.haveNow!==m)phases(SL,sl,m);S.ph[q]=SL.ph[q]+(argAt(S.sf[q],S.src[q])-argL(S.sf[q],S.src[q]))}
     }
     for(let q=0;q<K;q++)if(S.warped[q]){S.yr[q]=S.mag[q]*Math.cos(S.ph[q]);S.yi[q]=S.mag[q]*Math.sin(S.ph[q])}
+    }
+    return fe;
+  };
+  /* a lift that has not moved yet sends lg (and lv) but no lx / ly (fields at their default are not sent): read them as zero */
+  const hasLift=!!fields.lg?.[0],hasLv=!!fields.lv?.[0];
+  if(hasLift)for(const n of ['lx','ly'])if(!fields[n]?.[0])fields[n]=Array.from({length:C},()=>new Float32Array(M*ROWS));
+  const mkState=()=>({ph:new Float64Array(K),warped:new Uint8Array(K),was:new Uint8Array(K),mag:new Float64Array(K),om:new Float64Array(K),src:new Int32Array(K),sf:new Int32Array(K),yr:new Float64Array(K),yi:new Float64Array(K),de:new Float64Array(K),dt:new Float64Array(K),ge:new Float64Array(K),os:new Float64Array(K),ks:new Float64Array(K),argNow:new Float64Array(K),argPrev:new Float64Array(K),haveNow:-1,havePrev:-1,lastM:-2});
+  const lst=hasLift?Array.from({length:C},mkState):null;
+  for(let m=0;m<M;m++){
+   const tau=taper(lay,m),fo=m*ROWS,mo=m*K;let frameEdited=false;
+   for(let c=0;c<C;c++){
+    const S=st[c];
+    if(warpLayer(st,c,m,tau,fo,mo,fields.gain[c],fields.dy[c],hasDx?fields.dx[c]:null,hasLv?fields.lv[c]:null,false))frameEdited=true;
+    /* Space-Lift: the lifted patch is carried OVER the frozen background and added to it */
+    if(hasLift&&tau>0&&colActive(fields.lg[c],m,0)){
+     warpLayer(lst,c,m,tau,fo,mo,fields.lg[c],fields.ly[c],fields.lx[c],null,true);
+     const Lc=lst[c];for(let k=0;k<K;k++){S.yr[k]+=Lc.yr[k];S.yi[k]+=Lc.yi[k]}frameEdited=true;
     }
     if(postShape(c,m,tau,fo))frameEdited=true;
     /* FX brushes: 'fx:<slot>' fields cross-fade cell by cell to the spectrum of a processed version of the same window (opts.wets[slot],

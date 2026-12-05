@@ -90,7 +90,7 @@ const FIELD_OF={blur:'blur',dodge:'dodge',smear:'smear',threshold:'gate',phase:'
 const ENGINES=[['phase-warp','Precise','Phase-Warp: untouched cells stay exact; shifted partials keep their shape and coherent phase (Laroche/Dolson); transients stay sharp; L+R keeps the stereo phase'],
  ['painterly','Painterly','Painterly: the same shapes, but the phase is re-negotiated by Fast Griffin-Lim (warm start from Phase-Warp) — softer attacks, a smoother, floating texture. Slower to compute.']];
 const MORPHS=[['push','Push','Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Double-click here to change cursor style'],
- ['expand','Expand','Hold: spreads the partials apart around the brush centre (upper ones up, lower ones down) · Alt = Pinch'],
+ ['expand','Expand','Hold: spreads the partials apart around the brush centre (upper ones up, lower ones down) · Alt = Pinch · with Space: the lifted patch grows as a whole over the frozen surrounding'],
  ['pinch','Pinch','Hold: pulls the partials together towards the brush centre · Alt = Expand'],
  ['shear','Shear','Hold: tilts the partials — later time goes up, earlier goes down (a glide) · Alt = the other way'],
  ['relax','Relax','Hold: lets the morph under the brush flow back to the original']];
@@ -1099,7 +1099,7 @@ class SpectralPaint{
   this.eraserModes=seg([['attenuate','Attenuate','Removes sound where you paint'],['restore','Restore','Paints the edit back to the original audio']],'eraserMode','data-xwe-eraser-mode','Eraser mode');
   this.morphModes=seg(MORPHS,'morphMode','data-xwe-morph-mode','Morph mode');
   const pushModeBtn=this.morphModes.querySelector('[data-xwe-morph-mode="push"]');
-  if(pushModeBtn){pushModeBtn.dataset.xweBaseTitle='Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only)';pushModeBtn.addEventListener('dblclick',e=>{e.preventDefault();this.morphMode='push';this.morphAxis='free';this.cycleMorphCursor()})}
+  if(pushModeBtn){pushModeBtn.dataset.xweBaseTitle='Drag: the spectrum under the brush follows the pointer in time and frequency (Shift: frequency only) · Hold Space: Lift — only the inside of the brush moves and slides over the frozen surrounding (Alt at the start: copy)';pushModeBtn.addEventListener('dblclick',e=>{e.preventDefault();this.morphMode='push';this.morphAxis='free';this.cycleMorphCursor()})}
   const morphAxes=$('div',{class:'xwe-paint-seg xwe-morph-axes',role:'group','aria-label':'Morph direction','data-xwe-morph-axes':'true'});
   const MORPH_AXIS_ITEMS=[
    ['free','Free (pitch & time)','Free morph (default): moves both frequency and time freely in all directions',svg('<path d="M9.45 8.7L9.45 4.5Q9.23 4.18 8.1 4.95Q9.32 3 10 0.5Q10.68 3 11.9 4.95Q10.77 4.18 10.55 4.5L10.55 8.7ZM11.3 9.45L15.5 9.45Q15.82 9.23 15.05 8.1Q17 9.32 19.5 10Q17 10.68 15.05 11.9Q15.82 10.77 15.5 10.55L11.3 10.55ZM10.55 11.3L10.55 15.5Q10.77 15.82 11.9 15.05Q10.68 17 10 19.5Q9.32 17 8.1 15.05Q9.23 15.82 9.45 15.5L9.45 11.3ZM8.7 10.55L4.5 10.55Q4.18 10.77 4.95 11.9Q3 10.68 0.5 10Q3 9.32 4.95 8.1Q4.18 9.23 4.5 9.45L8.7 9.45ZM10.53 8.83L12.83 6.54Q12.88 6.22 11.8 6.08Q13.66 5.6 15.44 4.56Q14.4 6.34 13.92 8.2Q13.78 7.12 13.46 7.17L11.17 9.47ZM11.17 10.53L13.46 12.83Q13.78 12.88 13.92 11.8Q14.4 13.66 15.44 15.44Q13.66 14.4 11.8 13.92Q12.88 13.78 12.83 13.46L10.53 11.17ZM9.47 11.17L7.17 13.46Q7.12 13.78 8.2 13.92Q6.34 14.4 4.56 15.44Q5.6 13.66 6.08 11.8Q6.22 12.88 6.54 12.83L8.83 10.53ZM8.83 9.47L6.54 7.17Q6.22 7.12 6.08 8.2Q5.6 6.34 4.56 4.56Q6.34 5.6 8.2 6.08Q7.12 6.22 7.17 6.54L9.47 8.83ZM10 7.8L12.2 10L10 12.2L7.8 10Z" fill="currentColor"/>',22)],
@@ -3781,7 +3781,12 @@ class SpectralPaint{
   }
   let a=A,b=B;
   if(b-a>max){
-   const c=clamp(Math.round(atFrame??(A+B)/2),A+max/2,B-max/2);
+   /* WINDOW-VIEW-01: the window covers the whole visible part whenever that fits, so its edges lie off screen instead of cutting a
+      hard seam through the spectrum you are working on; only a view wider than the window falls back to centring on the brush */
+   let c=Math.round(atFrame??(A+B)/2);
+   const vs=Math.max(A,Math.round(view.start)),ve=Math.min(B,Math.round(view.end)),pad=Math.round(2*core.N+core.HOP*4);
+   if(ve-vs+2*pad<=max)c=clamp(c,ve+pad-max/2,vs-pad+max/2);else if(ve-vs<=max)c=Math.round((vs+ve)/2);
+   c=clamp(c,A+max/2,B-max/2);
    a=Math.max(A,Math.floor((c-max/2)/core.HOP)*core.HOP);
    b=Math.min(B,a+max);
   }
@@ -3803,6 +3808,7 @@ class SpectralPaint{
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
  }
  fieldsFor(tool){
+  if(tool==='morph')return this._spaceHeld&&this.morphMode!=='relax'?['lx','ly','lg','lv']:[];/* Space-Lift: the added layer + the vacated source */
   if(tool==='brush')return this.brushMode==='paint'?['add','grain']:[];
   if(ADD_TOOLS.has(tool))return ['add','grain'];
   if(tool==='gradient')return this.fieldsFor(this.gradTool);
@@ -4115,6 +4121,7 @@ class SpectralPaint{
    else{const hop=this.size*2*g.framesPerPx;this.stroke.off={frame:event.altKey?-hop:hop,u:0}}}
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
+  if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax')this.liftBegin(g,event.altKey);
   if(tool!=='line'&&tool!=='gradient')this.dab(g,0,0);
   const timed=tool==='morph'&&this.morphMode!=='push'||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
@@ -4280,6 +4287,7 @@ class SpectralPaint{
  }
  morphDab(col,row,rc,rr,inner,dU,dF){
   const st=this.stroke,F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
+  if(st.lift)return this.liftDab(col,row,rc,rr);
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
   const sgn=alt&&mode==='shear'?-1:1;
   const ax=st.shift?'vert':(this.morphAxis||'free'),allowY=ax!=='horiz',allowX=ax!=='vert';
@@ -4299,8 +4307,76 @@ class SpectralPaint{
     if(ax==='horiz'){const T=sgn*.6*I*((r-row)/Math.max(1,rr))*rc,cur=DX[i]-x0;DX[i]=clamp(x0+cur+.08*w*(T*w-cur),-400,400)}
     else{const T=sgn*.6*I*((c-col)/rc)*(rr/(R-1)),cur=DY[i]-y0;DY[i]=clamp(y0+cur+.08*w*(T*w-cur),-.5,.5)}
    }
-   else if(mode==='relax'){const k=1-Math.min(1,.12*I*w);if(allowY)DY[i]*=k;if(allowX)DX[i]*=k}
+   else if(mode==='relax'){const k=1-Math.min(1,.12*I*w);if(allowY)DY[i]*=k;if(allowX)DX[i]*=k;if(F.lg){F.lg[ch][i]*=k;F.lv[ch][i]*=k}}
   },false);
+ }
+ /** SPACE-LIFT (Morph with Space held): the inside of the brush is lifted off and carried, the outside stays frozen. The lifted patch is
+     an ADDED Phase-Warp layer (lx / ly = backward displacement, lg = its weight, in target cells) — it slides OVER the frozen spectrum
+     instead of pushing or replacing it; the place it came from is vacated in the background (lv), unless Alt is held at the start (copy).
+     Push carries the patch 1:1 with the pointer; Expand / Pinch scale it around its centre while held (frequency, or time on the time
+     axis), Shear tilts it — always as a whole, over the frozen surrounding. */
+ liftBegin(g,copy){
+  const st=this.stroke,s=this.session;if(!st||!s)return;
+  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc,rr}=this.brushAt(g),tip=this.tipFn(g,col,row);
+  const c0=Math.max(0,Math.floor(col-rc)),c1=Math.min(M-1,Math.ceil(col+rc)),r0=Math.max(0,Math.floor(row-rr)),r1=Math.min(R-1,Math.ceil(row+rr));
+  if(c0>c1||r0>r1)return;
+  const w=c1-c0+1,h=r1-r0+1,mask=st.chans.map(()=>new Float32Array(w*h));
+  /* the patch's weight = brush tip × the background's own gain there (an erased spot stays erased when it is lifted) */
+  for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const t=tip(c,r);if(!(t>0))continue;st.chans.forEach((ch,k)=>{mask[k][(c-c0)*h+(r-r0)]=t*Math.max(0,F.gain[ch][c*R+r])})}
+  st.lift={col,row,c0,c1,r0,r1,w,h,mask,copy:!!copy,sx:1,sy:1,kx:0,ky:0,t:performance.now(),prev:null,key:''};
+  if(!copy){/* vacate the source in the background: lv = 1 − (1 − lv)(1 − tip) */
+   for(let c=c0;c<=c1;c++){let any=false;for(let r=r0;r<=r1&&!any;r++)if(tip(c,r)>0)any=true;if(!any)continue;if(!st.base.has(c))this.saveCol(c);
+    const b=st.base.get(c);for(let r=r0;r<=r1;r++){const t=tip(c,r);if(!(t>0))continue;for(const ch of st.chans)F.lv[ch][c*R+r]=1-(1-b.lv[ch][r])*(1-t)}}
+   this.liftDirty(c0,c1,r0,r1);
+  }
+  if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Lift: only the inside of the brush moves — it slides over the frozen surrounding'+(copy?' (Alt: copy, the original stays)':' · Alt at the start: copy')+'.',3800)}
+ }
+ liftDirty(c0,c1,r0,r1){
+  const s=this.session,st=this.stroke,b=st.box;
+  b.c0=Math.min(b.c0,c0);b.c1=Math.max(b.c1,c1);b.r0=Math.min(b.r0,r0);b.r1=Math.max(b.r1,r1);
+  if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,c0);s.liveDirty.c1=Math.max(s.liveDirty.c1,c1)}else s.liveDirty={c0,c1};
+  const vd=s.visDirty;if(vd){vd.c0=Math.min(vd.c0,c0);vd.c1=Math.max(vd.c1,c1);vd.r0=Math.min(vd.r0,r0);vd.r1=Math.max(vd.r1,r1)}else s.visDirty={c0,c1,r0,r1};
+  s.version++;this.requestDraw();
+ }
+ liftDab(col,row,rc,rr){
+  const st=this.stroke,L=st.lift,s=this.session;if(!L||!s)return;
+  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,I=this.intensity,ax=st.shift?'vert':(this.morphAxis||'free'),mode=this.morphMode;
+  const now=performance.now(),dt=Math.min(.25,Math.max(0,(now-L.t)/1000));L.t=now;
+  /* held modes act on the patch as a whole, with the time that really passed */
+  if(mode==='expand'||mode==='pinch'){const f=Math.exp((mode==='expand'?1:-1)*1.1*I*dt);if(ax==='horiz')L.sx=clamp(L.sx*f,.25,4);else L.sy=clamp(L.sy*f,.25,4)}
+  else if(mode==='shear'){if(ax==='horiz')L.kx=clamp(L.kx+.9*I*dt*(rc/Math.max(.5,rr)),-3*rc/Math.max(.5,rr),3*rc/Math.max(.5,rr));else L.ky=clamp(L.ky+.9*I*dt*(rr/Math.max(.5,rc)),-3*rr/Math.max(.5,rc),3*rr/Math.max(.5,rc))}
+  const dc=ax==='vert'?0:col-L.col,dr=ax==='horiz'?0:row-L.row;
+  const key=[dc.toFixed(3),dr.toFixed(3),L.sx.toFixed(4),L.sy.toFixed(4),L.kx.toFixed(4),L.ky.toFixed(4)].join('|');if(key===L.key)return;L.key=key;
+  /* forward map (source → target) around the patch centre: t = centre + d + A·(s − centre), A = [[sx, kx], [ky, sy]] (columns, rows) */
+  const det=L.sx*L.sy-L.kx*L.ky;if(Math.abs(det)<1e-6)return;
+  const ia=L.sy/det,ib=-L.kx/det,ic=-L.ky/det,id=L.sx/det;
+  const fwd=(c,r)=>[L.col+dc+L.sx*(c-L.col)+L.kx*(r-L.row),L.row+dr+L.ky*(c-L.col)+L.sy*(r-L.row)];
+  const corners=[fwd(L.c0,L.r0),fwd(L.c1,L.r0),fwd(L.c0,L.r1),fwd(L.c1,L.r1)];
+  const t0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[0])))-1),t1=Math.min(M-1,Math.ceil(Math.max(...corners.map(p=>p[0])))+1);
+  const q0=Math.max(0,Math.floor(Math.min(...corners.map(p=>p[1])))-1),q1=Math.min(R-1,Math.ceil(Math.max(...corners.map(p=>p[1])))+1);
+  /* 1. the previous position of the patch falls back to the state before this stroke */
+  const P0=L.prev;
+  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F.lx[ch][o+r]=b.lx[ch][r];F.ly[ch][o+r]=b.ly[ch][r];F.lg[ch][o+r]=b.lg[ch][r]}}
+  /* 2. the patch at its new position: every target cell reads the mask where it came from (bilinear) */
+  const {c0,r0,w,h,mask}=L,samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;
+   for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
+  let wrote=false;
+  if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++){
+   const u=c-L.col-dc;
+   for(let r=q0;r<=q1;r++){
+    const v=r-L.row-dr,cs=L.col+ia*u+ib*v,rs=L.row+ic*u+id*v;
+    if(cs<c0-1||cs>c0+w||rs<r0-1||rs>r0+h)continue;
+    for(let k=0;k<st.chans.length;k++){
+     const wv=samp(mask[k],cs-c0,rs-r0);if(!(wv>1e-4))continue;
+     if(!st.base.has(c))this.saveCol(c);
+     const ch=st.chans[k],b=st.base.get(c),i=c*R+r;if(wv<b.lg[ch][r])continue;/* an earlier lift that is stronger here stays */
+     F.lg[ch][i]=wv;F.lx[ch][i]=clamp(c-cs,-400,400);F.ly[ch][i]=clamp((r-rs)/(R-1),-.5,.5);wrote=true;
+    }
+   }
+  }
+  const dc0=Math.min(t0,P0?P0.c0:t0),dc1=Math.max(t1,P0?P0.c1:t1),dr0=Math.min(q0,P0?P0.r0:q0),dr1=Math.max(q1,P0?P0.r1:q1);
+  L.prev={c0:t0,c1:t1,r0:q0,r1:q1};
+  if(wrote||P0)this.liftDirty(dc0,dc1,dr0,dr1);
  }
  /** Gradient: the chosen tool's effect rises from A to B (its curve = the tip profile read from the rim to the centre), in a corridor of
      ± Size around the drag (soft edges by Hardness). Geometry on SCREEN (like the tip), so the corridor looks and acts the same at any zoom. */
@@ -4557,12 +4633,13 @@ class SpectralPaint{
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const g=v.getContext('2d'),w=c1-c0+1,h=r1-r0+1,img=g.createImageData(w,h),px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
-   const FXS=Object.keys(F).filter(n=>n.startsWith('fx:')).map(n=>F[n][ch]),DNS=Object.keys(F).filter(n=>n.startsWith('dn:')).map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch];
+   const FXS=Object.keys(F).filter(n=>n.startsWith('fx:')).map(n=>F[n][ch]),DNS=Object.keys(F).filter(n=>n.startsWith('dn:')).map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LGF=F.lg?.[ch],LVF=F.lv?.[ch];
    for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
-    const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i],moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8);
+    const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i]*(LVF?1-LVF[i]:1),moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8),lifted=LGF?LGF[i]:0;
     let cr=0,cg=0,cb=0,a=0;
     let fxv=0,dnv=0;for(const A of FXS)if(A[i]>fxv)fxv=A[i];for(const A of DNS)if(A[i]>dnv)dnv=A[i];
-    if(moved>.02){cr=192;cg=132;cb=252;a=moved*.75}
+    if(lifted>.02){cr=103;cg=232;cb=249;a=Math.min(1,lifted)*.7}/* a lifted patch: cyan */
+    else if(moved>.02){cr=192;cg=132;cb=252;a=moved*.75}
     else if(fxv>1e-3){cr=251;cg=113;cb=60;a=fxv*.7}
     else if(dnv>1e-3){cr=244;cg=114;cb=208;a=dnv*.7}
     else if(AD&&AD[i]>1e-4){cr=255;cg=196;cb=92;a=Math.min(1,.35+AD[i])*.7}
@@ -4713,7 +4790,7 @@ class SpectralPaint{
   const dnNames=fieldNames.filter(n=>n.startsWith('dn:'));
   const laneFx=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return fxEntries.map(fx=>({A:F[fx.name][ch],lv:fx.we?.levels||null}))});
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
-  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0;
+  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0,hasLift=!!(F.lg&&F.lx&&F.ly),hasLv=!!F.lv;
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
    const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
@@ -4725,13 +4802,20 @@ class SpectralPaint{
      const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
      const dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
      const dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
-     const gain=1+(gVal-1)*tau,us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
+     const lvVal=hasLv?((F.lv[ch][a0]*omrf+F.lv[ch][a1]*rf)*omcf+(F.lv[ch][b0]*omrf+F.lv[ch][b1]*rf)*cf):0;
+     const gain=(1+(gVal-1)*tau)*(1-lvVal*tau),us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
      const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
      let level=0;
      if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
      if(tau>0&&level){
       if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
       if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
+     }
+     if(hasLift&&tau>0){/* Space-Lift: the carried patch is drawn OVER the frozen picture (levels add as power) */
+      const LG=F.lg[ch],lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
+      if(lgv>1e-3){const LX=F.lx[ch],LY=F.ly[ch],lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
+       const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
+       if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+40*Math.log10(lgv);if(l2>0)level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,l2/20))),1,255):clamp(Math.round(l2),1,255)}}}
      }
      if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*densY[y])+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
      let fxTint=0;
