@@ -228,3 +228,12 @@ start tests print it and upload a screenshot when the app does not report.
   faster: the remaining delay is the web audio engine itself (render quantum, the browser's own audio thread and output
   stream). Clearly lower latency needs the sound engines to run natively (C++, in JUCE's audio callback, 128-sample
   buffer: ≈ 3–6 ms plus the device). That is the next large step, one engine at a time.
+
+## 0.2.0: native sound engine (in testing)
+
+* **NATIVE-GRAPH-01.** *Native ▾* → "Sound engine (in testing)": **Web view** (as before, the default) or **Native**.
+  Native computes the page's Web Audio graph in the app (`native/graph`, modelled on Chromium's Blink implementation),
+  with AudioWorklets in JavaScriptCore, recording and microphone through the page. Every room's existing code runs
+  unchanged. Linux and macOS; Windows shows a note. Measured on Linux (ALSA → PulseAudio, 256 frames): web view 42 ms,
+  native 28 ms from note start to sound. Details, tests and limits: `docs/PLAN_NATIVE-GRAPH-01.md`.
+* First start without a saved device asks for the smallest buffer of at least 256 frames.
