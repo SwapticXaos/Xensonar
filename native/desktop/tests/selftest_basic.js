@@ -7,7 +7,8 @@ const r = { title: document.title, secure: window.isSecureContext, isolated: win
   midi: typeof navigator.requestMIDIAccess, handle: !!document.getElementById('xen-desktop-handle'),
   appMounted: !!document.querySelector('#root') && document.querySelector('#root').children.length > 0,
   downloadHidden: !document.querySelector('[data-xen-desktop-download-btn]'),
-  waitedMs: Math.round(performance.now() - t0) };
+  waitedMs: Math.round(performance.now() - t0), ua: navigator.userAgent, errors: window.__xenDesktopErrors || [],
+  rootHtml: (document.querySelector('#root')?.outerHTML || 'no #root').slice(0, 300) };
 r.info = await window.__XenDesktop.info();
 const access = await navigator.requestMIDIAccess();
 r.midiOutputs = [...access.outputs.values()].map(o => o.name);

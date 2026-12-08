@@ -6,6 +6,11 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
+  /* Page errors from the very start, for the self-test report (window.__xenDesktopErrors, at most 30). */
+  const errs = window.__xenDesktopErrors = [];
+  const note = (kind, e) => { if (errs.length < 30) errs.push(kind + ': ' + String(e && (e.stack || e.message) || e).slice(0, 600)); };
+  window.addEventListener('error', ev => note('error', ev.error || ev.message), true);
+  window.addEventListener('unhandledrejection', ev => note('rejection', ev.reason));
   const backend = () => window.__JUCE__ && window.__JUCE__.backend;
   let nextId = 1 << 24, hooked = false;
   const pending = new Map(), listeners = new Map();
