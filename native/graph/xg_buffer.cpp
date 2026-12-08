@@ -62,6 +62,7 @@ void AudioBufferSourceNode::start (double when, double offset, double duration, 
     {
         startTime = std::max (when, currentTime());
         state = State::Scheduled;
+        ctx.startedSource (this);
         return;
     }
     if (offset < 0 || (hasDur && duration < 0)) return;
@@ -72,6 +73,7 @@ void AudioBufferSourceNode::start (double when, double offset, double duration, 
     startTime = std::max (when, currentTime());
     if (buffer) clampGrainParameters();
     state = State::Scheduled;
+    ctx.startedSource (this);
 }
 
 void AudioBufferSourceNode::clampGrainParameters()

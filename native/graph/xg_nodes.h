@@ -111,6 +111,7 @@ private:
 class BiquadFilterNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     explicit BiquadFilterNode (Context& c);
     void process() override;
     void processParamsOnly() override;
@@ -141,6 +142,7 @@ private:
 class DelayNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     DelayNode (Context& c, double maxDelay);
     void process() override;
     void processParamsOnly() override;
@@ -192,6 +194,7 @@ private:
 class WaveShaperNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     explicit WaveShaperNode (Context& c);
     void process() override;
     bool setProp (const std::string& name, Value& v) override;
@@ -219,6 +222,7 @@ private:
 class DynamicsCompressorNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     explicit DynamicsCompressorNode (Context& c);
     void process() override;
     void processParamsOnly() override;
@@ -268,6 +272,7 @@ public:
 class AnalyserNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     explicit AnalyserNode (Context& c);
     void process() override;
     bool setProp (const std::string& name, Value& v) override;
@@ -287,6 +292,7 @@ private:
 class ConvolverNode : public Node
 {
 public:
+    bool requiresTailProcessing() const override { return true; }
     explicit ConvolverNode (Context& c);
     ~ConvolverNode() override;
     void process() override;

@@ -458,8 +458,8 @@
         re[i] = this._time[i] * (a0 - a1 * Math.cos(2 * Math.PI * x) + a2 * Math.cos(4 * Math.PI * x));
       }
       fft(re, im);
-      // Blink's FFTFrame output is twice the DFT (vDSP scaling); the magnitude scale is 1/n
-      const k = this._smooth, scale = 2 / n, mag = this._mag;
+      // magnitude scale 1/n on the plain DFT, measured against Chromium's getFloatFrequencyData (tools/native-ab)
+      const k = this._smooth, scale = 1 / n, mag = this._mag;
       for (let i = 0; i < n / 2; i++) {
         const m = i === 0 ? Math.abs(re[0]) * scale : Math.hypot(re[i], im[i]) * scale;
         const v = k * mag[i] + (1 - k) * m;

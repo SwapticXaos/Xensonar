@@ -21,6 +21,7 @@ void ScheduledSource::start (double when, double, double, bool)
     if (state != State::Unscheduled || ! (when >= 0)) return;
     startTime = std::max (when, currentTime());
     state = State::Scheduled;
+    ctx.startedSource (this);
 }
 
 void ScheduledSource::stop (double when)
@@ -33,6 +34,7 @@ void ScheduledSource::finish()
 {
     if (state == State::Finished) return;
     state = State::Finished;
+    ctx.finishedSource (this);
     ctx.emit ({ OutEvent::Kind::Ended, id, {} });
 }
 
@@ -90,7 +92,7 @@ void GainNode::process()
     Bus& out = outputs[0];
     const Bus& in = inputBus[0];
     out.setChannels (in.channels);
-    if (inputs[0].empty()) { out.zero(); return; }
+    if (! inputConnected (0)) { out.zero(); return; }
     if (gain->isAudioRate() && gain->hasSampleAccurateValues (frame(), sampleRate()))
     {
         float g[kQuantum];

@@ -132,6 +132,7 @@ if(UNIX AND NOT APPLE)
   set(CPACK_GENERATOR "DEB")   # the portable .tar.gz is assembled in CI (one folder, see packaging/linux/README.txt)
   set(CPACK_RESOURCE_FILE_LICENSE ${XEN_ROOT}/LICENSE.md)
   install(FILES ${XEN_ROOT}/LICENSE.md DESTINATION share/doc/xensonar COMPONENT app)
+  install(FILES ${XEN_ROOT}/native/graph/THIRD_PARTY_NOTICES.md DESTINATION share/doc/xensonar RENAME THIRD_PARTY_NOTICES_native_graph.md COMPONENT app)
   # Only our own files: JUCE's install rules (headers, juceaide) stay out of the package.
   set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};XenSonarDesktop;app;/")
   set(CPACK_STRIP_FILES ON)

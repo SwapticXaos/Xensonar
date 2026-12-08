@@ -382,7 +382,7 @@ void DelayNode::process()
         buffers = std::move (nb);
     }
     out.setChannels (nch);
-    const bool connected = ! inputs[0].empty();
+    const bool connected = inputConnected (0);
     const float sr = (float) sampleRate();
     const size_t len = length;
     if (delayTime->isAudioRate())
@@ -487,7 +487,7 @@ void StereoPannerNode::process()
 {
     Bus& out = outputs[0];
     out.setChannels (2);
-    if (inputs[0].empty()) { out.zero(); return; }
+    if (! inputConnected (0)) { out.zero(); return; }
     const Bus& in = inputBus[0];
     const bool mono = in.channels == 1;
     const float* sl = in.ch (0);
@@ -739,7 +739,7 @@ void WaveShaperNode::process()
         updateLatency();
     }
     out.setChannels (in.channels);
-    const bool connected = ! inputs[0].empty();
+    const bool connected = inputConnected (0);
     static const float zeros[kQuantum] = {};
     for (int c = 0; c < in.channels; ++c)
     {

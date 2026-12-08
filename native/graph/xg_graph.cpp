@@ -106,11 +106,17 @@ int Node::liveInputs() const
     return n;
 }
 
+bool Node::inputConnected (int i) const
+{
+    for (auto& c : inputs[(size_t) i]) if (! c.node->disabled) return true;
+    return false;
+}
+
 int Node::computedInputChannels (int i) const
 {
     if (countMode == CountMode::Explicit) return channelCount;
     int m = 1;
-    for (auto& c : inputs[(size_t) i]) m = std::max (m, c.node->outputs[(size_t) c.output].channels);
+    for (auto& c : inputs[(size_t) i]) if (! c.node->disabled) m = std::max (m, c.node->outputs[(size_t) c.output].channels);
     if (countMode == CountMode::ClampedMax) m = std::min (m, channelCount);
     return m;
 }
@@ -121,11 +127,11 @@ void Node::pullInputs (uint64_t q)
     {
         Bus& in = inputBus[i];
         // pull first: a source's channel count is only known after it rendered
-        for (auto& c : inputs[i]) c.node->pullOutput (c.output, q);
+        for (auto& c : inputs[i]) if (! c.node->disabled) c.node->pullOutput (c.output, q);
         in.setChannels (computedInputChannels ((int) i));
         in.zero();
         const bool speakers = interpretation == Interp::Speakers;
-        for (auto& c : inputs[i]) in.sumFrom (c.node->outputs[(size_t) c.output], speakers);
+        for (auto& c : inputs[i]) if (! c.node->disabled) in.sumFrom (c.node->outputs[(size_t) c.output], speakers);
     }
 }
 
@@ -229,6 +235,7 @@ bool Context::connect (int src, int output, int dst, int input)
     for (auto& c : list) if (c.node == s && c.output == output) return true;       // already connected
     list.push_back ({ s, output });
     s->outputFanout[(size_t) output]++;
+    makeConnection (d);
     return true;
 }
 
@@ -249,22 +256,23 @@ void Context::disconnect (int src, int output, int dst, int input)
 {
     Node* s = node (src);
     if (! s) return;
-    auto drop = [&] (std::vector<Connection>& list)
+    auto drop = [&] (std::vector<Connection>& list, Node* owner)
     {
         for (size_t k = list.size(); k-- > 0;)
             if (list[k].node == s && (output < 0 || list[k].output == output))
             {
                 s->outputFanout[(size_t) list[k].output]--;
                 list.erase (list.begin() + (std::ptrdiff_t) k);
+                if (owner) breakConnection (owner);
             }
     };
     for (auto& [id, n] : nodes)
     {
         if (dst >= 0 && id != dst) continue;
         for (size_t i = 0; i < n->inputs.size(); ++i)
-            if (input < 0 || (int) i == input) drop (n->inputs[i]);
+            if (input < 0 || (int) i == input) drop (n->inputs[i], n.get());
         if (dst < 0)                                            // disconnect() with no destination: params too
-            for (auto& [name, p] : n->params) drop (p->inputs);
+            for (auto& [name, p] : n->params) drop (p->inputs, nullptr);
     }
 }
 
@@ -294,7 +302,7 @@ void Context::detach (Node* n)
     {
         for (auto& list : other->inputs)
             for (size_t k = list.size(); k-- > 0;)
-                if (list[k].node == n) list.erase (list.begin() + (std::ptrdiff_t) k);
+                if (list[k].node == n) { list.erase (list.begin() + (std::ptrdiff_t) k); if (other.get() != n) breakConnection (other.get()); }
         for (auto& [name, p] : other->params)
             for (size_t k = p->inputs.size(); k-- > 0;)
                 if (p->inputs[k].node == n) p->inputs.erase (p->inputs.begin() + (std::ptrdiff_t) k);
@@ -304,7 +312,102 @@ void Context::detach (Node* n)
     for (auto& [name, p] : n->params)
         for (auto& c : p->inputs) c.node->outputFanout[(size_t) c.output]--;
     autoPull.erase (std::remove (autoPull.begin(), autoPull.end(), n), autoPull.end());
+    tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), n), tailNodes.end());
+    finishedSources.erase (std::remove (finishedSources.begin(), finishedSources.end(), n), finishedSources.end());
     sources.erase (std::remove (sources.begin(), sources.end(), n), sources.end());
+}
+
+// ------------------------------------------------------------------ enable / disable (Blink's AudioHandler)
+
+void Context::startedSource (Node* n) { makeConnection (n); }
+
+void Context::makeConnection (Node* n)
+{
+    n->connectionRefCount++;
+    // EnableOutputsIfNecessary
+    tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), n), tailNodes.end());
+    if (n->disabled && n->connectionRefCount > 0) enableOutputs (n);
+}
+
+void Context::breakConnection (Node* n)
+{
+    n->connectionRefCount--;
+    if (! n->connectionRefCount) disableOutputsIfNecessary (n);
+}
+
+void Context::disableOutputsIfNecessary (Node* n)
+{
+    if (n->connectionRefCount <= 1 && ! n->disabled && n != destination)
+    {
+        if (n->requiresTailProcessing())
+        {
+            if (std::find (tailNodes.begin(), tailNodes.end(), n) == tailNodes.end()) tailNodes.push_back (n);
+        }
+        else disableOutputs (n);
+    }
+}
+
+void Context::disableOutputs (Node* first)
+{
+    std::vector<Node*> work { first };
+    first->disabled = true;
+    while (! work.empty())
+    {
+        Node* n = work.back();
+        work.pop_back();
+        // every node that has an input connected from `n`
+        for (auto& [id, d] : nodes)
+        {
+            bool fed = false;
+            for (auto& list : d->inputs) for (auto& c : list) fed = fed || c.node == n;
+            if (! fed || d->disabled || d.get() == destination || d->connectionRefCount > 1) continue;
+            if (d->requiresTailProcessing())
+            {
+                if (std::find (tailNodes.begin(), tailNodes.end(), d.get()) == tailNodes.end()) tailNodes.push_back (d.get());
+            }
+            else { d->disabled = true; work.push_back (d.get()); }
+        }
+    }
+}
+
+void Context::enableOutputs (Node* first)
+{
+    std::vector<Node*> work { first };
+    first->disabled = false;
+    while (! work.empty())
+    {
+        Node* n = work.back();
+        work.pop_back();
+        for (auto& [id, d] : nodes)
+        {
+            bool fed = false;
+            for (auto& list : d->inputs) for (auto& c : list) fed = fed || c.node == n;
+            if (! fed) continue;
+            tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), d.get()), tailNodes.end());
+            if (d->disabled && d->connectionRefCount > 0) { d->disabled = false; work.push_back (d.get()); }
+        }
+    }
+}
+
+void Context::postRender()
+{
+    // BreakConnections: finished sources drop their "playing" reference
+    if (! finishedSources.empty())
+    {
+        auto done = finishedSources;
+        finishedSources.clear();
+        for (Node* n : done) breakConnection (n);
+    }
+    // UpdateTailProcessingHandlers: tail nodes whose tail has played out disable their outputs
+    for (size_t k = tailNodes.size(); k-- > 0;)
+    {
+        Node* n = tailNodes[k];
+        if (n->propagatesSilence())
+        {
+            tailNodes.erase (tailNodes.begin() + (std::ptrdiff_t) k);
+            disableOutputs (n);
+        }
+    }
 }
 
 void Context::collect()
@@ -340,6 +443,7 @@ void Context::render (float* const* out, int channels)
 {
     const Bus& b = destination->pullOutput (0, quantum);
     for (Node* n : autoPull) n->pullOutput (0, quantum);
+    postRender();
     for (int c = 0; c < channels; ++c)
     {
         if (c < b.channels && ! b.silent) std::memcpy (out[c], b.ch (c), sizeof (float) * kQuantum);

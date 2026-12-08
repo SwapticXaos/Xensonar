@@ -64,6 +64,7 @@ public:
     virtual bool propagatesSilence() const;                    // Blink: inputs silent and tail played out
     virtual void processParamsOnly() {}                        // keeps automation and param inputs running while silent
     virtual void handleStoppable() {}                          // sources: finish at stop time even when not pulled
+    virtual bool requiresTailProcessing() const { return false; }
     virtual bool isSource() const { return false; }
     virtual bool sourceFinished() const { return false; }      // a scheduled source that has played out
     virtual bool needsAutomaticPull() const { return false; }  // analysers, worklets: rendered even if unconnected
@@ -72,6 +73,12 @@ public:
     bool released = false;
     int liveInputs() const;
     double lastNonSilentTime = 0;
+
+    // Blink's enable/disable bookkeeping: a node whose inputs all went away (a finished source, a disconnect)
+    // disables its outputs; inputs ignore disabled outputs (channel counts, summing, IsConnected()).
+    int connectionRefCount = 0;
+    bool disabled = false;
+    bool inputConnected (int i) const;                         // any enabled connection
 
 protected:
     Context& ctx;
@@ -117,6 +124,8 @@ public:
     void disconnect (int src, int output, int dst, int input);           // -1 = all
     void disconnectParam (int src, int output, int dst, const std::string& param);
     void release (int id);
+    void startedSource (Node* n);                              // NotifySourceNodeStartedProcessing
+    void finishedSource (Node* n) { finishedSources.push_back (n); }
     template <typename F> void forEachNode (F&& f) { for (auto& [id, n] : nodes) f (*n); }
     void addBuffer (int id, std::shared_ptr<const BufferData> b) { buffers[id] = std::move (b); }
     std::shared_ptr<const BufferData> buffer (int id) const;
@@ -140,6 +149,13 @@ private:
     std::vector<Node*> autoPull;
     std::vector<Node*> sources;
     std::vector<int> deadScratch;
+    std::vector<Node*> finishedSources, tailNodes;
+    void makeConnection (Node* n);
+    void breakConnection (Node* n);
+    void disableOutputsIfNecessary (Node* n);
+    void disableOutputs (Node* n);
+    void enableOutputs (Node* n);
+    void postRender();
     void collect();                                            // removes released nodes that can no longer sound
     void detach (Node* n);
 };

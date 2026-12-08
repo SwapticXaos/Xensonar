@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+/* Renders every scene in Chromium's OfflineAudioContext and in the native graph (shim record transport ->
+   xg_render) and compares them sample by sample. Usage: node run_ab.js <xg_render> [workdir] [filter] */
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const XG = process.argv[2], WORK = process.argv[3] || fs.mkdtempSync('/tmp/xg-ab-'), FILTER = process.argv[4] || '';
+const HERE = __dirname, SHIM = path.join(HERE, '../../native/desktop/Resources/native_audio_shim.js');
+const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); });
+  await page.goto('about:blank');
+  await page.addScriptTag({ content: fs.readFileSync(SHIM, 'utf8') });
+  await page.addScriptTag({ content: fs.readFileSync(path.join(HERE, 'scenes.js'), 'utf8') });
+  const scenes = await page.evaluate(() => window.__abScenes.map((s) => [s[0], s[2] ?? null]));
+  let failed = 0;
+  const rows = [];
+  for (const [name, sceneGate] of scenes) {
+    const gate = sceneGate ?? GATE_DB;
+    if (FILTER && !name.includes(FILTER)) continue;
+    const res = await page.evaluate(async ({ name, SR, CH, SECONDS }) => {
+      const build = window.__abScenes.find((s) => s[0] === name)[1];
+      const len = SR * SECONDS;
+      const off = new OfflineAudioContext(CH, len, SR);
+      build(off);
+      const buf = await off.startRendering();
+      const ref = new Float32Array(len * CH);
+      for (let c = 0; c < CH; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) ref[i * CH + c] = d[i]; }
+      const shim = window.__xenNativeAudioShim, tr = shim.createRecordTransport();
+      const ctx = new shim.NativeAudioContext({ sampleRate: SR }, tr);
+      build(ctx);
+      ctx._flush();
+      const bytes = new Uint8Array(ref.buffer); let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return { ref: btoa(bin), log: JSON.stringify({ sampleRate: SR, channels: CH, length: len, commands: tr.log }) };
+    }, { name, SR, CH, SECONDS });
+    const refPath = path.join(WORK, name + '.ref.f32'), logPath = path.join(WORK, name + '.json'), outPath = path.join(WORK, name + '.xg.f32');
+    fs.writeFileSync(refPath, Buffer.from(res.ref, 'base64'));
+    fs.writeFileSync(logPath, res.log);
+    try { execFileSync(XG, [logPath, outPath], { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) { console.error(name, 'xg_render failed', e.stderr?.toString()); failed++; continue; }
+    const a = new Float32Array(fs.readFileSync(refPath).buffer.slice(0)), b = new Float32Array(fs.readFileSync(outPath).buffer.slice(0));
+    let max = 0, at = -1, peak = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - (b[i] ?? 0)); if (d > max) { max = d; at = i; } peak = Math.max(peak, Math.abs(a[i])); }
+    const db = max > 0 ? 20 * Math.log10(max) : -Infinity;
+    const ok = db < gate && b.length === a.length;
+    if (!ok) failed++;
+    rows.push(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(28)} diff ${db.toFixed(1).padStart(7)} dBFS  peak ${peak.toFixed(3)}  ${gate !== GATE_DB ? `(gate ${gate}) ` : ''}${ok ? '' : `at frame ${Math.floor(at / CH)} ch ${at % CH}: ref ${a[at]} xg ${b[at]}`}`);
+    console.log(rows[rows.length - 1]);
+  }
+  await browser.close();
+  console.log(`\n${rows.length - failed} passed, ${failed} failed (gate ${GATE_DB} dBFS) · files in ${WORK}`);
+  process.exit(failed ? 1 : 0);
+})();

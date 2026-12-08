@@ -238,6 +238,7 @@ ChannelMergerNode::ChannelMergerNode (Context& c, int n) : Node (c, n, 1)
     channelCount = 1;
     countMode = CountMode::Explicit;
     outputs[0].setChannels (n);
+    disabled = true;   // Blink: silent mono until something is connected
 }
 
 void ChannelMergerNode::process()
@@ -248,7 +249,7 @@ void ChannelMergerNode::process()
     for (int i = 0; i < o.channels; ++i)
     {
         const Bus& in = inputBus[(size_t) i];
-        if (! inputs[(size_t) i].empty() && ! in.silent) { std::copy_n (in.ch (0), kQuantum, o.ch (i)); any = true; }
+        if (inputConnected (i) && ! in.silent) { std::copy_n (in.ch (0), kQuantum, o.ch (i)); any = true; }
         else std::fill (o.ch (i), o.ch (i) + kQuantum, 0.0f);
     }
     o.silent = ! any;
@@ -491,6 +492,7 @@ ConvolverNode::ConvolverNode (Context& c) : Node (c, 1, 1)
     type = "convolver";
     channelCount = 2;
     countMode = CountMode::ClampedMax;
+    disabled = true;   // Blink: DisableOutputs() in the constructor
 }
 
 ConvolverNode::~ConvolverNode() = default;
