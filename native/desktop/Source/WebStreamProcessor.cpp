@@ -21,6 +21,8 @@ WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& i
             s.drift = 1.0;
             s.extraMs = 0.0;
             s.quietSeconds = 0.0;
+            s.lastPushHiRes = s.gapPeak = s.gapPeakAt = 0.0;
+            s.gapPeakMs.store (0.0);
             s.underruns = 0;
             s.overruns = 0;
             s.lastPushMs = now;
@@ -36,6 +38,17 @@ bool WebStreamProcessor::push (const juce::String& id, double sampleRate, const 
     if (s == nullptr)
         return false;
     s->sourceRate.store (sampleRate);
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes();
+        const double gap = s->lastPushHiRes > 0.0 ? t - s->lastPushHiRes : 0.0;
+        s->lastPushHiRes = t;
+        if (gap < 300.0)                                   // longer: a pause of the page, not jitter
+        {
+            if (gap >= s->gapPeak) { s->gapPeak = gap; s->gapPeakAt = t; }
+            else if (t - s->gapPeakAt > 10000.0) s->gapPeak = juce::jmax (gap, s->gapPeak - 0.001 * gap);
+            s->gapPeakMs.store (s->gapPeak);
+        }
+    }
     s->lastPushMs.store (juce::Time::currentTimeMillis());
     if (s->fifo.getFreeSpace() < frames)
     {
@@ -75,7 +88,8 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     s.quietSeconds += n / deviceRate;
     if (s.quietSeconds > 10.0 && s.extraMs > 0.0)
         s.extraMs = juce::jmax (0.0, s.extraMs - 1.0 * n / deviceRate);     // 1 ms less per second of clean playback
-    const double cushionMs = targetMs.load() + s.extraMs;
+    const double cushionMs = juce::jmin (250.0, juce::jmax (targetMs.load() + s.extraMs,
+                                                            s.gapPeakMs.load() + 1000.0 * n / deviceRate + 5.0));
     s.effectiveMs.store (cushionMs);
     const int target = juce::jmax (128, (int) (cushionMs * 0.001 * src));
     int fill = s.fifo.getNumReady();
@@ -163,6 +177,7 @@ juce::var WebStreamProcessor::getStats() const
             o->setProperty ("underruns", s.underruns.load());
             o->setProperty ("cushionMs", s.effectiveMs.load());
             o->setProperty ("overruns", s.overruns.load());
+            o->setProperty ("gapPeakMs", s.gapPeakMs.load());
             list.add (juce::var (o));
         }
     return list;

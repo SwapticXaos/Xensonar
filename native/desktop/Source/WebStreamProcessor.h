@@ -52,6 +52,11 @@ private:
         // adaptive cushion (audio thread only): +5 ms per underrun, back towards the set minimum after 10 s without one
         double extraMs = 0.0, quietSeconds = 0.0;
         std::atomic<double> effectiveMs { 0.0 };
+        // arrival gaps (message thread): the longest gap between two pushes, held 10 s, then 1 ms less per second.
+        // The page delivers in bursts (gaps of 40-90 ms seen on Linux); the cushion covers the gap from the start
+        // instead of learning it from audible underruns.
+        double lastPushHiRes = 0.0, gapPeak = 0.0, gapPeakAt = 0.0;
+        std::atomic<double> gapPeakMs { 0.0 };
         std::atomic<int> underruns { 0 }, overruns { 0 };
         std::atomic<juce::int64> lastPushMs { 0 };
         // XEN_DESKTOP_LATENCY_PROBE: wall-clock times of the first loud block after silence, arriving / leaving

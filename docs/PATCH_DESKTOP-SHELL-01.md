@@ -217,6 +217,13 @@ start tests print it and upload a screenshot when the app does not report.
 * **Proof of the fast output.** `xensonarsink` writes `~/.cache/XenSonar/gst/in-use.txt` when WebKit starts it; the
   menu *Native ▾* shows "Check: the web view plays through XenSonar's short-buffer output" only if that happened in this
   run, else a warning. So it is visible on each machine whether the 42 ms path is active.
+* **Rack route without crackles from the start.** The release runner showed one underrun after the cushion had
+  settled, twice. Measured: the page delivers its audio to the native side in bursts, with gaps of 40–90 ms (Linux,
+  WebKitGTK), while the cushion only grew by 5 ms per underrun, i.e. after audible dropouts. Now each stream measures
+  the longest gap between two deliveries (held 10 s, then 1 ms less per second; gaps over 300 ms count as pauses) and
+  the cushion is at least that gap plus one device block plus 5 ms, at most 250 ms. Container runs: 6 of 6 clean (before
+  3 of 5); the cushion there was 70–110 ms. This is the price of the rack route, which the direct route (42 ms) does not
+  pay; `rack.state()` shows `gapPeakMs` per stream.
 * **Latency, honestly.** With the short-buffer output the shell is as fast as Chromium (42 / 38 ms against 40 ms), not
   faster: the remaining delay is the web audio engine itself (render quantum, the browser's own audio thread and output
   stream). Clearly lower latency needs the sound engines to run natively (C++, in JUCE's audio callback, 128-sample
