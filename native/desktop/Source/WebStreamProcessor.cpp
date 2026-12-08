@@ -1,4 +1,5 @@
 #include "WebStreamProcessor.h"
+#include "Log.h"
 
 WebStreamProcessor::WebStreamProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
@@ -41,6 +42,14 @@ bool WebStreamProcessor::push (const juce::String& id, double sampleRate, const 
         s->overruns++;
         return true;                                       // the reader drops back to target; this block is lost
     }
+    if (probe)
+    {
+        float peak = 0; for (int i = 0; i < 2 * frames; ++i) peak = juce::jmax (peak, std::abs (x[i]));
+        const auto now = juce::Time::currentTimeMillis();
+        if (peak < 0.01f) { if (s->pushQuietSince == 0) s->pushQuietSince = now; }
+        else { if (s->pushQuietSince != 0 && now - s->pushQuietSince > 200) xenLog ("probe in " + juce::String (now) + " fill " + juce::String (1000.0 * s->fifo.getNumReady() / sampleRate, 1)); s->pushQuietSince = 0; }
+        if (auto o = s->outOnsetMs.exchange (0)) xenLog ("probe out " + juce::String (o));
+    }
     const auto w = s->fifo.write (frames);
     auto copy = [&] (int start, int size, int offset)
     {
@@ -75,6 +84,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     {
         if (fill < target) return;                          // wait for the cushion, stay silent
         s.primed = true;
+        s.fadeIn = (int) (deviceRate * 0.01);               // 10 ms
     }
     if (fill > target * 3)                                  // far behind (a long main-thread stall): jump back to target
     {
@@ -106,6 +116,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
             std::memcpy (dst + size1, s.ring.getReadPointer (ch, start2), sizeof (float) * (size_t) size2);
     }
     int used = 0;
+    const int fadeTotal = (int) (deviceRate * 0.01), fadeStart = s.fadeIn;
     for (int ch = 0; ch < 2; ++ch)
     {
         float tmp[2048];
@@ -114,12 +125,21 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
         {
             const int chunk = juce::jmin (2048, n - done);
             consumed += s.interp[ch].process (ratio, scratch.getReadPointer (ch) + consumed, tmp, chunk);
+            for (int i = 0; i < chunk && fadeStart - (done + i) > 0; ++i)
+                tmp[i] *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
             out.addFrom (ch, done, tmp, chunk);
             done += chunk;
         }
         used = consumed;
     }
     s.fifo.finishedRead (juce::jmin (used, need));
+    s.fadeIn = juce::jmax (0, s.fadeIn - n);
+    if (probe)
+    {
+        const auto now = juce::Time::currentTimeMillis();
+        if (out.getMagnitude (0, n) < 0.01f) { if (s.outQuietSince == 0) s.outQuietSince = now; }
+        else { if (s.outQuietSince != 0 && now - s.outQuietSince > 200) s.outOnsetMs.store (now); s.outQuietSince = 0; }
+    }
 }
 
 void WebStreamProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)

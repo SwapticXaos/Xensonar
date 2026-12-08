@@ -28,4 +28,5 @@ private:
     juce::String pageUrl;
     bool selfTest = false, selfTestStarted = false, ready = false, reloadedForBridge = false;
     juce::uint32 readyAt = 0, lastLogged = 0;
+    juce::Point<int> dragOrigin;   // window position when the page started a header drag
 };

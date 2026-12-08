@@ -1,5 +1,6 @@
 #include "Log.h"
 #include "ShellComponent.h"
+#include "WebAudioOutput.h"
 #include "BinaryData.h"
 #include <iostream>
 
@@ -70,6 +71,39 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withNativeIntegrationEnabled()
         .withUserScript (bridge)
         .withNativeFunction ("xenDesktopInfo", info)
+        /* DESKTOP-LAT-02: the web view's own output buffer (Linux); a change applies after a restart */
+        .withNativeFunction ("xenWebAudio", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (a.size() > 0 && (int) a[0] > 0)
+                    WebAudioOutput::saveBufferMs ((int) a[0]);
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("available", WebAudioOutput::isAvailable());
+                o->setProperty ("bufferMs", WebAudioOutput::bufferMs());
+                o->setProperty ("savedMs", WebAudioOutput::savedBufferMs());
+                o->setProperty ("steps", juce::Array<juce::var> { 10, 15, 30, 60 });
+                done (juce::var (o));
+            })
+        /* DESKTOP-WIN-01: window functions for the page's header (the window has no system title bar)
+           xenWindow ("state" | "minimise" | "fullscreen" | "close" | "dragStart" | "dragTo", dx, dy) */
+        .withNativeFunction ("xenWindow", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                auto* w = dynamic_cast<juce::DocumentWindow*> (getTopLevelComponent());
+                const auto what = a.size() > 0 ? a[0].toString() : juce::String ("state");
+                if (w != nullptr)
+                {
+                    if (what == "minimise")        w->setMinimised (true);
+                    else if (what == "fullscreen") w->setFullScreen (! w->isFullScreen());
+                    else if (what == "close")      juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
+                    else if (what == "dragStart")  dragOrigin = w->getPosition();
+                    else if (what == "dragTo" && a.size() >= 3 && ! w->isFullScreen())
+                        w->setTopLeftPosition (dragOrigin + juce::Point<int> ((int) a[1], (int) a[2]));
+                }
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("fullscreen", w != nullptr && w->isFullScreen());
+                done (juce::var (o));
+            })
+        .withNativeFunction ("xenRestart", [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            { done (true); juce::MessageManager::callAsync ([] { WebAudioOutput::restartApp(); }); })
         .withNativeFunction ("xenOpenRack", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { rack.setVisible (true); rack.toFront (true); done (true); })
         .withNativeFunction ("xenAudioSettings", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)

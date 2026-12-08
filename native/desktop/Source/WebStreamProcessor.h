@@ -48,11 +48,15 @@ private:
         juce::LagrangeInterpolator interp[2];
         double drift = 1.0;
         bool primed = false;
+        int fadeIn = 0;                                   // samples of fade-in left after (re)priming: no click
         // adaptive cushion (audio thread only): +5 ms per underrun, back towards the set minimum after 10 s without one
         double extraMs = 0.0, quietSeconds = 0.0;
         std::atomic<double> effectiveMs { 0.0 };
         std::atomic<int> underruns { 0 }, overruns { 0 };
         std::atomic<juce::int64> lastPushMs { 0 };
+        // XEN_DESKTOP_LATENCY_PROBE: wall-clock times of the first loud block after silence, arriving / leaving
+        juce::int64 pushQuietSince = 0, outQuietSince = 0;
+        std::atomic<juce::int64> outOnsetMs { 0 };
     };
 
     Stream* streamFor (const juce::String& id);
@@ -62,4 +66,5 @@ private:
     juce::AudioBuffer<float> scratch;
     double deviceRate = 48000.0;
     std::atomic<double> targetMs { 30.0 };
+    const bool probe = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LATENCY_PROBE", {}).isNotEmpty();
 };

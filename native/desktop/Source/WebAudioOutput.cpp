@@ -1,0 +1,96 @@
+#include "WebAudioOutput.h"
+#include "Log.h"
+
+#if JUCE_LINUX && XEN_HAVE_GST_SINK
+ #include "BinaryData.h"
+ #include <spawn.h>
+ extern char** environ;
+#endif
+
+namespace
+{
+    constexpr int steps[] = { 10, 15, 30, 60 };
+    constexpr int defaultMs = 15;
+    int active = 0;          // 0: not in use
+
+    juce::File settingFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar/webaudio-buffer.txt");
+    }
+
+    int snap (int ms)
+    {
+        int best = defaultMs;
+        for (int s : steps)
+            if (std::abs (s - ms) < std::abs (best - ms))
+                best = s;
+        return best;
+    }
+}
+
+int WebAudioOutput::savedBufferMs()
+{
+    const auto t = settingFile().loadFileAsString().trim();
+    return t.isEmpty() ? defaultMs : snap (t.getIntValue());
+}
+
+int WebAudioOutput::saveBufferMs (int ms)
+{
+    const int v = snap (ms);
+    settingFile().getParentDirectory().createDirectory();
+    settingFile().replaceWithText (juce::String (v));
+    return v;
+}
+
+bool WebAudioOutput::isAvailable() { return active > 0; }
+int  WebAudioOutput::bufferMs()    { return active; }
+
+void WebAudioOutput::prepare()
+{
+   #if JUCE_LINUX && XEN_HAVE_GST_SINK
+    // the cache folder is visible inside WebKit's sandbox (checked: the web process loads the plugin from there)
+    const auto xdg = juce::SystemStats::getEnvironmentVariable ("XDG_CACHE_HOME", {});
+    const auto cache = juce::File::isAbsolutePath (xdg) ? juce::File (xdg)
+                                                         : juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".cache");
+    const auto dir = cache.getChildFile ("XenSonar/gst");
+    const auto lib = dir.getChildFile ("libgstxensonarsink.so");
+    const juce::MemoryBlock want (BinaryData::libgstxensonarsink_so, (size_t) BinaryData::libgstxensonarsink_soSize);
+    juce::MemoryBlock have;
+    if (! (lib.loadFileAsData (have) && have == want))
+    {
+        dir.createDirectory();
+        const auto tmp = dir.getChildFile ("libgstxensonarsink.so.new");
+        if (! (tmp.replaceWithData (want.getData(), want.getSize()) && tmp.moveFileTo (lib)))
+        {
+            xenLog ("web audio: cannot write " + lib.getFullPathName() + ", the web view keeps the system sink");
+            return;
+        }
+    }
+    const auto old = juce::SystemStats::getEnvironmentVariable ("GST_PLUGIN_PATH", {});
+    setenv ("GST_PLUGIN_PATH", (dir.getFullPathName() + (old.isNotEmpty() ? ":" + old : juce::String())).toRawUTF8(), 1);
+
+    // an explicit XEN_WEBAUDIO_BUFFER_MS (tests, experiments) wins over the setting
+    auto env = juce::SystemStats::getEnvironmentVariable ("XEN_WEBAUDIO_BUFFER_MS", {});
+    active = env.isNotEmpty() ? juce::jlimit (5, 500, env.getIntValue()) : savedBufferMs();
+    setenv ("XEN_WEBAUDIO_BUFFER_MS", juce::String (active).toRawUTF8(), 1);
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_WEBAUDIO_PERIOD_MS", {}).isEmpty())
+        setenv ("XEN_WEBAUDIO_PERIOD_MS", juce::String (juce::jmax (2, active / 3)).toRawUTF8(), 1);
+    xenLog ("web audio: low-latency sink, buffer " + juce::String (active) + " ms");
+   #endif
+}
+
+void WebAudioOutput::restartApp()
+{
+   #if JUCE_LINUX && XEN_HAVE_GST_SINK
+    // a shell waits until this instance has quit (one instance at a time), then starts XenSonar again
+    const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
+    const auto pid = std::to_string ((long) getpid());
+    const char* argv[] = { "/bin/sh", "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$0\"",
+                           exe.c_str(), pid.c_str(), nullptr };
+    unsetenv ("XEN_WEBAUDIO_BUFFER_MS");   // set by prepare(): the new instance reads the saved setting again
+    unsetenv ("XEN_WEBAUDIO_PERIOD_MS");
+    pid_t child = 0;
+    if (posix_spawn (&child, "/bin/sh", nullptr, nullptr, const_cast<char* const*> (argv), environ) == 0)
+        juce::JUCEApplication::getInstance()->systemRequestedQuit();
+   #endif
+}

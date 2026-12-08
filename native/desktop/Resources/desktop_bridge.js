@@ -57,14 +57,12 @@
   const on = (kind, fn) => { if (!listeners.has(kind)) listeners.set(kind, new Set()); listeners.get(kind).add(fn); hook(); return () => listeners.get(kind).delete(fn); };
 
   /* ---------- audio route: web instrument ► native rack ---------- */
-  const ROUTE_KEY = 'xensonar.desktop.route-to-native.v1';
-  /* Default: on under Linux, off elsewhere. WebKitGTK plays Web Audio through a GStreamer sink with a fixed ~100 ms
-     buffer (plus the sound server's own), ~160 ms in all, which nothing outside WebKit can shrink; the route takes the
-     sound where it is computed and hands it to the native device instead (tap block + target buffer + device buffer).
-     WebView2 (Windows) and WKWebView (macOS) play with browser-like latency, so there the route stays an option.
-     A choice once made (the ROUTE button) is kept. */
-  const isLinux = /Linux|X11/.test(navigator.platform || navigator.userAgent || '') && !/Android/.test(navigator.userAgent || '');
-  let routeOn = (() => { try { const v = localStorage.getItem(ROUTE_KEY); return v === null ? isLinux : v === '1'; } catch (_) { return isLinux; } })();
+  /* Default: DIRECT everywhere (DESKTOP-LAT-02). Measured end to end on Linux, note to sound server: the route 89 ms,
+     DIRECT 92 ms with WebKitGTK's stock GStreamer sink, DIRECT 42 ms with the shell's low-latency sink (Chromium on the
+     same machine: 40 ms). The route is for playing the web instrument through native plug-ins / another device; it
+     adds the rack's cushion. A choice once made is kept (key v2: the Linux default of 0.1.1 is not carried over). */
+  const ROUTE_KEY = 'xensonar.desktop.route-to-native.v2';
+  let routeOn = (() => { try { return localStorage.getItem(ROUTE_KEY) === '1'; } catch (_) { return false; } })();
   const taps = new WeakMap(), allTaps = new Set();
   const nativeConnect = AudioNode.prototype.connect, nativeDisconnect = AudioNode.prototype.disconnect;
   const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
@@ -93,7 +91,8 @@
   }
   function applyRoute(t) {
     const live = routeOn && !!t.node;
-    t.pass.gain.setValueAtTime(live ? 0 : 1, t.ctx.currentTime);
+    const g = t.pass.gain, now = t.ctx.currentTime;   // a short ramp: switching does not click
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
     if (t.node) t.node.port.postMessage({ on: live });
   }
   // Only realtime contexts are tapped: an OfflineAudioContext renders a file and must reach its own destination.
@@ -159,25 +158,15 @@
       move: (uid, delta) => call('xenRackMove', uid, delta),
       editor: uid => call('xenRackEditor', uid),
       webLatencyMs: ms => call('xenWebLatency', ms)
-    })
+    }),
+    /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
+       applies after restart() */
+    webAudio: ms => call('xenWebAudio', ms || 0),
+    restart: () => call('xenRestart'),
+    /* window without system title bar: the page's header carries these (DESKTOP-WIN-01) */
+    window: (action, dx = 0, dy = 0) => call('xenWindow', action, dx, dy)
   });
 
-  /* ---------- a small NATIVE handle in the corner: opens the rack, switches the route ---------- */
-  const mount = () => {
-    if (document.getElementById('xen-desktop-handle')) return;
-    const box = document.createElement('div');
-    box.id = 'xen-desktop-handle';
-    box.style.cssText = 'position:fixed;right:60px;bottom:10px;z-index:2147483000;display:flex;gap:6px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em';
-    const btn = (label, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title;
-      b.style.cssText = 'padding:6px 9px;border-radius:5px;border:1px solid #31637a;background:#0d1d26;color:#cfe6ef;cursor:pointer;opacity:.82'; b.onclick = fn; box.appendChild(b); return b; };
-    btn('NATIVE RACK', 'Native rack: audio device, VST3 / AU / LV2 instruments and master inserts', () => window.__XenDesktop.openRack());
-    const route = btn('', '', () => { window.__XenDesktop.setRouteToNative(!routeOn); paint(); });
-    const paint = () => { route.textContent = routeOn ? 'ROUTE: RACK' : 'ROUTE: DIRECT';
-      route.title = routeOn ? 'The web instrument plays through the native rack (inserts, chosen device). Adds the rack buffer as latency.'
-                            : 'The web instrument plays directly (lowest latency). Native instruments play through the rack.';
-      route.style.borderColor = routeOn ? '#c48a31' : '#31637a'; };
-    paint();
-    document.body.appendChild(box);
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  /* The NATIVE RACK / ROUTE buttons moved into the page's header (desktop menu where the browser shows "Download App",
+     DESKTOP-WIN-01): in the corner they covered the instrument. */
 })();

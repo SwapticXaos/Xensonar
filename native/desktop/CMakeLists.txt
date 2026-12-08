@@ -3,7 +3,7 @@
 # Build:  cmake -S native/desktop -B build/desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build/desktop
 # JUCE:   fetched (tag below) unless -DXEN_JUCE_DIR=/path/to/JUCE is given.
 cmake_minimum_required(VERSION 3.22)
-project(XenSonarDesktop VERSION 0.1.1 LANGUAGES C CXX)
+project(XenSonarDesktop VERSION 0.1.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
@@ -47,7 +47,31 @@ target_sources(XenSonarDesktop PRIVATE
   Source/WebStreamProcessor.cpp
   Source/RackWindow.cpp
   Source/ShellComponent.cpp
-  Source/LinuxIntegration.cpp)
+  Source/LinuxIntegration.cpp
+  Source/WebAudioOutput.cpp)
+
+# Linux (DESKTOP-LAT-02): a small GStreamer plugin gives WebKitGTK's Web Audio a low-latency sink. It is compiled into
+# the binary and written to the user's cache at start (WebAudioOutput.cpp). Needs libgstreamer1.0-dev to build;
+# without it the shell builds as before and the web view keeps the system sink.
+set(XEN_EXTRA_BINARY_DATA "")
+set(XEN_HAVE_GST_SINK 0)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(XEN_GST IMPORTED_TARGET gstreamer-1.0)
+  if(XEN_GST_FOUND)
+    add_library(xensonarsink SHARED gst/xensonarsink.c)
+    target_link_libraries(xensonarsink PRIVATE PkgConfig::XEN_GST)
+    set_target_properties(xensonarsink PROPERTIES PREFIX "lib" OUTPUT_NAME "gstxensonarsink"
+                          LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/gst")
+    target_link_options(xensonarsink PRIVATE -s)
+    set(XEN_GST_SINK_FILE "${CMAKE_BINARY_DIR}/gst/libgstxensonarsink.so")
+    set_source_files_properties(${XEN_GST_SINK_FILE} PROPERTIES GENERATED TRUE)
+    set(XEN_EXTRA_BINARY_DATA ${XEN_GST_SINK_FILE})
+    set(XEN_HAVE_GST_SINK 1)
+  else()
+    message(WARNING "gstreamer-1.0 development files not found: building without the low-latency web audio sink")
+  endif()
+endif()
 
 # The web instrument and the desktop bridge script are compiled into the binary.
 juce_add_binary_data(XenSonarWeb SOURCES
@@ -55,10 +79,15 @@ juce_add_binary_data(XenSonarWeb SOURCES
   ${XEN_ROOT}/favicon.ico
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_bridge.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
-  ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js)
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js
+  ${XEN_EXTRA_BINARY_DATA})
+if(XEN_HAVE_GST_SINK)
+  add_dependencies(XenSonarWeb xensonarsink)
+endif()
 
 target_compile_definitions(XenSonarDesktop PRIVATE
   JUCE_WEB_BROWSER=1
+  XEN_HAVE_GST_SINK=${XEN_HAVE_GST_SINK}
   JUCE_USE_CURL=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:XenSonarDesktop,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:XenSonarDesktop,JUCE_VERSION>"

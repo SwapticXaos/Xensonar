@@ -145,16 +145,50 @@ start tests print it and upload a screenshot when the app does not report.
 
 ## Honest limits of this first step
 
-* The web engines still compute in the WebView. Latency depends on the route:
-  * Linux, ROUTE: DIRECT: WebKitGTK plays through its own GStreamer `pulsesink` (measured here: ≈103 ms buffer + ≈60 ms
-    sink ≈ 160 ms; WebKit offers no setting for it). That was "musically unusable" in the first user report.
-  * ROUTE: RACK (default on Linux since DESKTOP-LAT-01): the tap takes the audio at render time (256-frame blocks), past
-    WebKit's sink, into the native device. Cushion 30 ms by default, adaptive: +5 ms per underrun (max +150 ms), back down
-    by 1 ms per second after 10 s without one; the rack's latency slider (20–300 ms) sets the base. Plus the device's own
-    buffer (Audio settings). Windows / macOS keep DIRECT as default (not measured there yet; ROUTE: RACK is one click away).
-  * The real gain comes when engines move native.
+* The web engines still compute in the WebView. Latency (DESKTOP-LAT-02), measured end to end on Linux: a note started
+  in the page to the signal at the sound server (PulseAudio null sink, recorded from its monitor; median of 10 notes):
+
+  | path | ms |
+  |---|---|
+  | Chromium on the same machine (reference) | 40 |
+  | shell 0.1.1, DIRECT (WebKitGTK's stock GStreamer sink) | 92 |
+  | shell 0.1.1, ROUTE: RACK (tap → cushion → JUCE ALSA → sound server) | 89 |
+  | shell 0.1.2, DIRECT with `xensonarsink`, buffer 30 / 15 / 10 ms | 51 / 42 / 38 |
+
+  So the route never was faster (the user heard no difference: correct); the delay sat in WebKit's GStreamer sink.
+  `gst/xensonarsink.c` (LGPL, ~100 lines) registers a sink above the system ones, wrapping `pulsesink` (PipeWire and
+  PulseAudio; else `pipewiresink` / `alsasink`) with a small `buffer-time` / `latency-time`, and passes on the properties
+  a host sets (`ts-offset`, `sync`, `volume`, `mute`, `stream-properties`). It is compiled into the binary; at start
+  `WebAudioOutput::prepare()` writes it to `~/.cache/XenSonar/gst/` (visible inside WebKit's sandbox; checked) and puts
+  that folder on `GST_PLUGIN_PATH` before the web view exists. Nothing system-wide. Buffer: 10 / 15 / 30 / 60 ms,
+  default 15 (`~/.config/XenSonar/webaudio-buffer.txt`), chosen in the header menu *Native ▾ → Output buffer*, applied
+  after *Restart XenSonar now*. Crackles mean: one step larger. `XEN_WEBAUDIO_BUFFER_MS` overrides for tests.
+  `XEN_DESKTOP_LATENCY_PROBE=1` logs onset times of the route (arrival from the page / leaving to the device).
+* ROUTE: RACK is now off by default everywhere (key `…route-to-native.v2`): it is for native plug-ins on the web
+  instrument or another device and adds the rack cushion. Switching ramps the page side over 20 ms and the native side
+  fades in over 10 ms (it crackled before).
 * Native pop-ups (`<select>` lists) on Linux are drawn by GTK: `GTK_THEME=Adwaita:dark` (unless the user set one) and
   `color-scheme: dark` keep them light-on-dark.
 * Next steps, in order of benefit: Xensonar grid/keyboard → rack instruments over MIDI (with microtonal pitch: MPE /
   per-note pitch bend); native file storage (library outside the browser quota); CLAP; native ports of the heavy engines
   and the P0-N kernel from `reference/ts-400.2`.
+
+## Window, header menu, icon (DESKTOP-WIN-01, DL-05)
+
+* The main window has no system title bar (`setUsingNativeTitleBar (false)`, title bar height 0, 4 px resize border).
+  The page's header is the title bar: in the shell, `__XenWindowControls` (minimise, fullscreen, close) replace the page
+  fullscreen button at the end of the room row; that row wraps upwards (`wrap-reverse`), so when space runs out the
+  controls move to a line above instead of below. The whole header drags the window (`__xenHeaderDrag`): a press turns
+  into a drag only after 5 px, the header's buttons act on release as before, and the click that ends a drag is
+  swallowed; inputs, menus and dialogs never drag. Native side: `xenWindow (state | minimise | fullscreen | close |
+  dragStart | dragTo dx dy)`. Checked under Xvfb: the window follows the pointer exactly, room buttons still switch.
+* The shell's NATIVE RACK / ROUTE buttons left the bottom-right corner (they covered the instrument). In their place,
+  where the browser shows *Download App*: the menu **Native ▾** — native rack, audio device and buffer, plug-in scan,
+  where the web instrument plays (Direct / Through the native rack, as radio choices with one line of explanation each),
+  and on Linux the web view's output buffer with *Restart XenSonar now*.
+* Download panel: each file row has a square with a download symbol over its full height on the left; the text lines
+  stand to its right.
+* Icon: the XenSonar mandala (formerly only `favicon.ico`, a 341 px PNG with a purple square background) with the
+  purple outside the circles made transparent (inside the circles it stays). Used for the page (`favicon.ico`, now a
+  real ICO 16–256 px) and the desktop app (`Resources/icon.png`, 512 px, scaled up from the 341 px original; a larger
+  original would make the 256/512 px sizes sharper).

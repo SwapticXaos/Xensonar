@@ -6,6 +6,7 @@
 #include "RackWindow.h"
 #include "ShellComponent.h"
 #include "LinuxIntegration.h"
+#include "WebAudioOutput.h"
 
 class MainWindow : public juce::DocumentWindow
 {
@@ -13,9 +14,12 @@ public:
     MainWindow (AudioEngine& engine, RackWindow& rack, const juce::String& url)
         : DocumentWindow ("XenSonar", juce::Colours::black, allButtons)
     {
-        setUsingNativeTitleBar (true);
+        // DESKTOP-WIN-01: no system title bar. The page's own header is the title bar: it is the drag zone and carries
+        // minimise / fullscreen / close (window functions of ShellComponent); a thin border stays for resizing.
+        setUsingNativeTitleBar (false);
+        setTitleBarHeight (0);
         setContentOwned (new ShellComponent (engine, rack, url), false);
-        setResizable (true, true);
+        setResizable (true, false);
         setResizeLimits (900, 600, 10000, 10000);
         const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
         centreWithSize (juce::jmin (1600, area.getWidth() - 40), juce::jmin (1000, area.getHeight() - 40));
@@ -40,6 +44,7 @@ public:
         // chose explicitly (GTK_THEME already set) is kept.
         setenv ("GTK_THEME", "Adwaita:dark", 0);
        #endif
+        WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
         engine = std::make_unique<AudioEngine>();
         xenLog ("audio engine ready");
         server = std::make_unique<LocalServer> ([] (const juce::String& path) -> std::optional<LocalServer::File>
