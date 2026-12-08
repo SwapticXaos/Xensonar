@@ -25,3 +25,4 @@ XenSonar ist ein offlinefähiges, mikrotonales und rhythmisch freies Musikinstru
 - Gezielte Unit-Tests via `node --test tests/<datei>.test.cjs` (z. B. `spectral_paint_core.test.cjs`, `fx_brush_and_elastic_donor.test.cjs`, `donor_library_coupling.test.cjs`, `save_undo_mask_integrity.test.cjs`, `ux_playhead_donor_grid_automation.test.cjs`).
 - Vollständige Suiten: `./tools/run_tests.sh` und `./tools/run_e2e.sh`.
 - Referenz für den Alt-Kern: Read-only-Branch `reference/ts-400.2` + `docs/TS_ORIGIN_MAP.json`.
+  - **Bei Architektur-, Native-, Engine- oder Portierungsfragen immer zuerst diesen Read-only-Branch prüfen** (TypeScript-Quellbaum Sept. 2026, 1717 TS/TSX-Dateien; enthält u. a. den C11-Kernel `tools/realtime-p0/native-p0/genesis-kernel/`, den nativen Host P0-N mit PipeWire-Treiber und die WASM-Bridge `tools/browser-implant/`). Siehe `docs/PLAN_NATIVE-PATH-01_2026-12-07.md`.

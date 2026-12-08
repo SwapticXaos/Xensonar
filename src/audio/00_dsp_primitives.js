@@ -161,18 +161,85 @@
     return Object.freeze({ plan, fft, nextPowerOfTwo, fftMag, fftMagnitudesReal, hann });
   }
 
+  /* NATIVE-PATH-01: optional C++ FFT kernel (native/dsp/xen_fft.cpp -> wasm32 SIMD128, built and embedded by
+   * tools/native/build_fft_wasm.sh). Same contract as fft(re, im, inverse, normalize). Float32Array calls use the f32
+   * kernel, Float64Array calls the f64 kernel, so every caller keeps its precision class; any other type, size or a
+   * missing WebAssembly falls back to the JS FFT. Off unless enabled (?fft=wasm, localStorage or
+   * globalThis.__XEN_FFT_ENGINE): the JS FFT stays the reference. */
+  const __xenFftWasmBase64 = /*XEN-FFT-WASM-BEGIN sha256:d0a5a92f06956e972a53c65600e9a099207a6714f63db8118439b5acfb31dd27 bytes:3437*/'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aiIqKgIAIAKUOAIAIAlBhIiAgABqIClBBGoqAgAgApQ4AgAgCUGEiJCAAGogKkEEaioCACAClDgCACAGQQhqIQYgBUEIaiEFICZBCGohJiAoQX5qIigNAAsLC4gMCRl/AnwBewF8AXsBfwR7CH8DfEGAgAQgAG0hAwJAAkAgAEEBdSIEQQFODQBBgIjQgAAhBUGAiLCAACEGDAELQYCI0IEAIQdBgIiwgQAhCEGAiNCAACEJQYCIsIAAIQpBASELA0AgBEEBIARBAUsbIQwgC0EEdCENIAtB/v///wFxIQ4gC0EBcSIPIAtrIRAgCCIGIAtBA3QiEWohEiAHIgUgEWohEyAKIgggBCALbEEDdCIKaiEUIAkiByAKaiEVQQAhFiALQQJIIRcgCCEYIAchGSAGIRogBSEbA0AgFiALbCADbEEDdCIJQYCIgIEAaisDACIcmiAcIAEbIh39FCEeIAlBgIjwgABqKwMAIh/9FCEgQQAhIQJAIBcNAEEAIQlBACEKA0AgFCAJav0AAAAhIiAbIAlqIBkgCWr9AAAAIiMgFSAJav0AAAAiJP3wAf0LAAAgGiAJaiAiIBggCWr9AAAAIiX98AH9CwAAIBMgCWogHiAlICL98QEiIv3yASAgICMgJP3xASIj/fIB/fAB/QsAACASIAlqICAgIv3yASAeICP98gH98QH9CwAAIAlBEGohCSAKQQRqISYgCkECaiIhIQogJiALTA0ACwsCQCALICFMDQACQCALICFrIgpBAkkNACAORQ0AICFBA3QhCSAQICFqIScgISAKIA9raiEhIBMhCiASISYgGyEoIBohKSAVISogFCErIBkhLCAYIS0DQCArIAlq/QADACEiICggCWogLCAJav0AAwAiIyAqIAlq/QADACIk/fAB/QsDACApIAlqICIgLSAJav0AAwAiJf3wAf0LAwAgCiAJaiAlICL98QEiIiAe/fIBICAgIyAk/fEBIiP98gH98AH9CwMAICYgCWogIiAg/fIBIB4gI/3yAf3xAf0LAwAgCkEQaiEKICZBEGohJiAoQRBqISggKUEQaiEpICpBEGohKiArQRBqISsgLEEQaiEsIC1BEGohLSAnQQJqIicNAAsgD0UNAQsgIUEDdCEJIAsgIWshISAYIQogGSEmIBQhKCAVISkgGiEqIBshKyASISwgEyEtA0AgKCAJaisDACEcICsgCWogJiAJaisDACIuICkgCWorAwAiL6A5AwAgKiAJaiAcIAogCWorAwAiMKA5AwAgLSAJaiAwIByhIhwgHaIgHyAuIC+hIi6ioDkDACAsIAlqIBwgH6IgHSAuoqE5AwAgCkEIaiEKICZBCGohJiAoQQhqISggKUEIaiEpICpBCGohKiArQQhqISsgLEEIaiEsIC1BCGohLSAhQX9qIiENAAsLIBggEWohGCAZIBFqIRkgFCARaiEUIBUgEWohFSAaIA1qIRogGyANaiEbIBIgDWohEiATIA1qIRMgFkEBaiIWIAxHDQALIAtBAXQhCyAEQQJJISYgBiEKIAUhCSAEQQF2IQQgJkUNAAsLAkAgAEEBSA0AIAJEAAAAAAAA8D9iIAZBgIiwgABHckUNAEEAISYCQCAAQQpJDQBBgIjQgAAgBmtBEEkNACAFQYCIsIAAa0EQSQ0AQYCI0IAAQYCIsIAAa0EQSQ0AQYCIsIAAIAZrQRBJDQBBgIjQgAAgBWtBEEkNACAC/RQhHkEAIQkgAEF+cSImIQoDQCAJQYCIsIAAaiAGIAlq/QADACAe/fIB/QsEACAJQYCI0IAAaiAFIAlq/QADACAe/fIB/QsEACAJQRBqIQkgCkF+aiIKDQALICYgAEYNAQsgJiEJAkAgAEEBcUUNACAmQQN0IglBgIiwgABqIAYgCWorAwAgAqI5AwAgCUGAiNCAAGogBSAJaisDACACojkDACAmQQFyIQkLICYgAEF/akYNACAJQQN0IQogACAJayEoQQAhJgNAIAogJmoiCUGAiLCAAGogBiAKaiIpKwMAIAKiOQMAIAlBgIjQgABqIAUgCmoiKisDACACojkDACAJQYiIsIAAaiApQQhqKwMAIAKiOQMAIAlBiIjQgABqICpBCGorAwAgAqI5AwAgBkEQaiEGIAVBEGohBSAmQRBqISYgKEF+aiIoDQALCws='/*XEN-FFT-WASM-END*/;
+  function __xenCreateWasmFFT(b64, fallback){
+    try {
+      if (typeof WebAssembly === 'undefined' || !b64 || typeof atob !== 'function') return null;
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const X = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+      const MAX = X.xen_fft_maxn(), H = MAX >> 1, mem = X.memory.buffer;
+      const k32 = { re: new Float32Array(mem, X.xen_fft_f32_re(), MAX), im: new Float32Array(mem, X.xen_fft_f32_im(), MAX), run: X.xen_fft_f32 };
+      const k64 = { re: new Float64Array(mem, X.xen_fft_f64_re(), MAX), im: new Float64Array(mem, X.xen_fft_f64_im(), MAX), run: X.xen_fft_f64 };
+      const wr32 = new Float32Array(mem, X.xen_fft_f32_wr(), H), wi32 = new Float32Array(mem, X.xen_fft_f32_wi(), H);
+      const wr64 = new Float64Array(mem, X.xen_fft_f64_wr(), H), wi64 = new Float64Array(mem, X.xen_fft_f64_wi(), H);
+      for (let k = 0; k < H; k++){
+        const a = Math.PI * 2 * k / MAX, c = Math.cos(a), s = -Math.sin(a);
+        wr32[k] = wr64[k] = c; wi32[k] = wi64[k] = s;
+      }
+      const wasmFft = function fft(re, im, inverse = false, normalize = true){
+        const n = re.length;
+        const K = re instanceof Float64Array && im instanceof Float64Array ? k64
+          : re instanceof Float32Array && im instanceof Float32Array ? k32 : null;
+        if (!K || n < 4 || n > MAX || n !== im.length || (n & (n - 1)) !== 0) return fallback(re, im, inverse, normalize);
+        K.re.set(re); K.im.set(im);
+        K.run(n, inverse ? 1 : 0, inverse && normalize ? 1 / n : 1);
+        re.set(K.re.subarray(0, n)); im.set(K.im.subarray(0, n));
+      };
+      // Self-check against the JS FFT before use: a broken module never replaces the reference.
+      const r = new Float64Array(64), m = new Float64Array(64);
+      for (let i = 0; i < 64; i++){ r[i] = Math.sin(i * 0.7) + 0.3 * Math.cos(i * 2.1); m[i] = Math.sin(i * 0.13); }
+      const r2 = r.slice(), m2 = m.slice();
+      wasmFft(r, m, false); fallback(r2, m2, false);
+      for (let i = 0; i < 64; i++) if (!(Math.abs(r[i] - r2[i]) < 1e-9 && Math.abs(m[i] - m2[i]) < 1e-9)) return null;
+      return wasmFft;
+    } catch (_) { return null; }
+  }
+  function __xenFftEngineWanted(){
+    try {
+      if (typeof location !== 'undefined' && location.search){
+        const q = new URLSearchParams(location.search).get('fft');
+        if (q === 'wasm' || q === 'js') return q;
+      }
+    } catch (_) {}
+    try {
+      const v = typeof localStorage !== 'undefined' ? localStorage.getItem('xensonar.fft-engine.v1') : null;
+      if (v === 'wasm' || v === 'js') return v;
+    } catch (_) {}
+    return root.__XEN_FFT_ENGINE === 'wasm' ? 'wasm' : 'js';
+  }
+
   let cachedWorkerSource = null;
   const fftApi = __xenCreateFFT();
+  const wasmFft = __xenFftEngineWanted() === 'wasm' ? __xenCreateWasmFFT(__xenFftWasmBase64, fftApi.fft) : null;
+  const fftEngine = wasmFft ? 'wasm' : 'js';
   const __XenFFT = Object.freeze({
     plan: fftApi.plan,
-    fft: fftApi.fft,
+    fft: wasmFft || fftApi.fft,
+    engine: fftEngine,
+    /* A/B: a fresh wasm FFT (or null) beside the active one, and the JS reference. */
+    createWasmFFT(){ return __xenCreateWasmFFT(__xenFftWasmBase64, fftApi.fft); },
+    jsFFT: fftApi.fft,
+    /* Persists the choice; it applies after a reload (Workers are built from workerSource()). */
+    setEngine(name){
+      if (name !== 'wasm' && name !== 'js') throw new Error('FFT engine must be "wasm" or "js".');
+      try { localStorage.setItem('xensonar.fft-engine.v1', name); } catch (_) {}
+      return { engine: fftEngine, next: name, reload: name !== fftEngine };
+    },
     nextPowerOfTwo: fftApi.nextPowerOfTwo,
     fftMag: fftApi.fftMag,
     fftMagnitudesReal: fftApi.fftMagnitudesReal,
     hann: fftApi.hann,
     workerSource(){
       if (!cachedWorkerSource){
-        cachedWorkerSource = 'const __XenFFT=(()=>{const TAU=Math.PI*2;return (' + __xenCreateFFT.toString() + ')();})();if(typeof globalThis!=="undefined")globalThis.__XenFFT=__XenFFT;';
+        cachedWorkerSource = fftEngine === 'wasm'
+          ? 'const __XenFFT=(()=>{const TAU=Math.PI*2;const api=(' + __xenCreateFFT.toString() + ')();const w=(' + __xenCreateWasmFFT.toString() + ')(' + JSON.stringify(__xenFftWasmBase64) + ',api.fft);return w?Object.freeze({...api,fft:w,engine:"wasm"}):api;})();if(typeof globalThis!=="undefined")globalThis.__XenFFT=__XenFFT;'
+          : 'const __XenFFT=(()=>{const TAU=Math.PI*2;return (' + __xenCreateFFT.toString() + ')();})();if(typeof globalThis!=="undefined")globalThis.__XenFFT=__XenFFT;';
       }
       return cachedWorkerSource;
     }

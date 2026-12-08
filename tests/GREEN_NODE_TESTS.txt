@@ -188,3 +188,4 @@ xs_stretch.test.cjs
 spectral_morph_bass_onset.test.cjs
 spectral_morph_time.test.cjs
 spectral_morph_shift.test.cjs
+fft_wasm_ab.test.cjs

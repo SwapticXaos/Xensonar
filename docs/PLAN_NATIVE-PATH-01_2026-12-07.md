@@ -74,7 +74,7 @@ Effort is rough, in working days, for a port that sounds the same, with A/B test
 | Material Phase / Lane Shift worklets | `03_quick_menu__before_eq-core.js` | **live** | more headroom against dropouts; latency stays | 4–6 | 4 (needed for the native shell) |
 | EQ worklet | `src/quickrack/equalizer/eq-worklet.js` | live | small (already lean) | 2 | 5 |
 | Drum / Bass voices, Nodal Hold, Myzel-G, PsyLab, Wave worklet | `src/audio/*`, `src/nodal/*`, `034-xen-room-psylab.js` | live | headroom; mandatory for a native shell | 15–30 in total | later |
-| Entrophon (C11) | `src/audio/entrophon/*` | live | **already WASM**, but only as a binary with no source (patched via `tools/wasm/c11_krate_patch.py`) | for native: rebuild or decompile | risk |
+| Entrophon (C11) | `src/audio/entrophon/*` | live | **already WASM**. The C source of the September kernel (genesis-kernel) is in `reference/ts-400.2`; the October wave voice (record type 3) exists only as a binary (`tools/wasm/c11_krate_patch.py`) | native build of the September kernel available; rebuild the wave voice | medium |
 | Forge (Cecilia, Fractalia, Emilia) | `src/forge/*` | offline | 2× | 10+ | later |
 
 **Rule for every port:** the new path must be the same as the old JS path:
@@ -82,6 +82,60 @@ Effort is rough, in working days, for a port that sounds the same, with A/B test
 - the JS path stays as the fallback and the reference.
 
 **Precision trap:** some FFT users pass `Float64Array` (e.g. `fftMag`). A Float32 WASM FFT may only replace calls with `Float32Array`. For Float64 users a separate f64 variant is needed; otherwise the sound shifts subtly.
+
+## Findings from the read-only branch `reference/ts-400.2`
+
+> **Rule:** for architecture questions like this one, check the read-only branch first. It holds the September 2026 TypeScript source tree (2929 files, 1717 of them TS/TSX).
+
+There is already native groundwork in it (`git show origin/reference/ts-400.2:<path>`):
+
+- **`tools/realtime-p0/native-p0/genesis-kernel/`:** a C11 audio kernel (engine, commands, voices, Entrophon, granular program, assets, recorder) with 16 test programs (lifecycle, RT allocation, overload, concurrency, epochs, …). It is the source of the C11 WASM that still runs in Xensonar today.
+- **`tools/realtime-p0/native-p0/src/`, P0-N:** a native host.
+  - `p0_native_host.c` (117 KB);
+  - a device-driver seam (`p0_native_audio_driver.h`);
+  - a lock-free SPSC transport between UI and audio thread;
+  - a null driver;
+  - a **PipeWire driver** (`p0_native_pipewire_driver.c`, `xen_backend_pipewire.c`; `PW_STREAM_FLAG_RT_PROCESS`, XRun telemetry);
+  - native renderers for samples, Wave Starter and Root Follow material;
+  - TSAN, ASAN and UBSAN gates.
+
+  Status as of 331: the architecture is validated, but **never compiled or heard against a real device**. The PipeWire headers were missing in the build container.
+- **`tools/browser-implant/`:** a WASM bridge (`xen_wasm_bridge.c`, `xen_wasm_runtime.c`, libc shim headers) and `build-real-kernel-wasm.sh`. This is the build path *C kernel → freestanding WASM → embedded in the worklet*, the same principle as the C++ FFT here.
+
+What this means for the plan:
+
+1. Phases 2–3 do not start from zero. The audio-thread architecture (SPSC transport, driver seam, RT rules: no allocation, no locks, no JSON in the callback) already exists as C code with tests.
+2. Today's product is newer than that state. For example, the wave voice and all post-October rooms are not in it. The native host has to be reconciled with the current JS engines; it is not a drop-in.
+3. Shortest route to a **physical latency proof** on Linux: build P0-N with PipeWire headers, run it on a real device, and measure the round-trip latency. That decides with real numbers how much better than the browser it is on your system.
+
+## Status Phase 1, step 1 (done): C++ FFT in `__XenFFT`
+
+- Source: `native/dsp/xen_fft.cpp`, built and embedded by `tools/native/build_fft_wasm.sh`.
+  - 3.4 KB WASM, base64 between the `XEN-FFT-WASM` markers in `src/audio/00_dsp_primitives.js`;
+  - its sha256 is written into the marker.
+- Two kernels: f32 for `Float32Array`, f64 for `Float64Array`. Precision classes are kept; everything else falls back to JS.
+- Before use, the module checks itself against the JS FFT; if it fails, it is not used.
+- **Off by default.** It can be enabled in three ways:
+  - `?fft=wasm` in the URL;
+  - `__XenFFT.setEngine('wasm')`, which persists in `localStorage` and applies after a reload;
+  - `globalThis.__XEN_FFT_ENGINE = 'wasm'` (Node / tests).
+
+  Workers get the active engine through `__XenFFT.workerSource()`.
+- **A/B** (`tests/fft_wasm_ab.test.cjs`):
+  - against an exact DFT, wasm is as accurate as the JS FFT, both precisions, forward and inverse;
+  - sizes up to 65536 agree; the round trip and `normalize = false` behave the same;
+  - fallback works;
+  - the worker source runs standalone.
+  - Spectral Paint render: difference **−147 dB**, at most the last float32 bit of the output. That comes from the different operation order (Stockham radix-2 vs radix-4); it is not bit-identical.
+- Speed in the app context:
+
+  | Precision | N=2048 | Factor |
+  |---|---|---|
+  | f32 | 26 → 14 µs | 1.8× |
+  | f64 | 43 → 20 µs | 2.2× |
+
+  Spectral Paint render ≈ −11 %, as predicted. The real gain comes from porting `warpLayer` and the render loop (step 2).
+- Verified in the browser (Chromium): the main thread and a worker built from `workerSource()` run with `engine: 'wasm'`.
 
 ## What a native shell (JUCE 8) needs in addition
 
