@@ -183,6 +183,7 @@ void NativeAudioHost::timerCallback()
             {
                 case xg::OutEvent::Kind::Ended: o->setProperty ("type", "ended"); break;
                 case xg::OutEvent::Kind::Analyser: o->setProperty ("type", "analyser"); o->setProperty ("data", floatsToBase64 (e.data)); break;
+                case xg::OutEvent::Kind::Pcm: o->setProperty ("type", "pcm"); o->setProperty ("data", floatsToBase64 (e.data)); break;
                 case xg::OutEvent::Kind::Message: o->setProperty ("type", "message"); o->setProperty ("text", juce::String (e.text)); break;
             }
             events.add (juce::var (o));

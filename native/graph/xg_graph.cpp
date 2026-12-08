@@ -138,7 +138,13 @@ void Node::pullInputs (uint64_t q)
 
 const Bus& Node::pullOutput (int index, uint64_t q)
 {
-    if (renderedQuantum == q) return outputs[(size_t) index];  // also a cycle: last quantum's output (Blink)
+    renderOnce (q);
+    return outputs[(size_t) index];
+}
+
+void Node::renderOnce (uint64_t q)
+{
+    if (renderedQuantum == q) return;                          // also a cycle: last quantum's output (Blink)
     renderedQuantum = q;
     pullInputs (q);
     bool silentInputs = true;
@@ -154,7 +160,6 @@ const Bus& Node::pullOutput (int index, uint64_t q)
         process();
     }
     if (! silentInputs) lastNonSilentTime = (double) (frame() + kQuantum) / sampleRate();
-    return outputs[(size_t) index];
 }
 
 bool Node::propagatesSilence() const
@@ -449,7 +454,7 @@ void Context::collect()
 void Context::render (float* const* out, int channels)
 {
     const Bus& b = destination->pullOutput (0, quantum);
-    for (Node* n : autoPull) n->pullOutput (0, quantum);
+    for (Node* n : autoPull) n->renderOnce (quantum);
     postRender();
     for (int c = 0; c < channels; ++c)
     {

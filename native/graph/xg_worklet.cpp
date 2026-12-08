@@ -129,3 +129,84 @@ void WorkletNode::process()
     if (r <= 0) finish (r < 0, error);
 }
 }
+
+namespace xg
+{
+// ------------------------------------------------------------------ media streams
+
+StreamOutNode::StreamOutNode (Context& c) : Node (c, 1, 0), chunk ((size_t) kChunk * 2, 0.0f)
+{
+    type = "streamout";
+    channelCount = 2;
+    countMode = CountMode::Explicit;
+}
+
+bool StreamOutNode::setProp (const std::string& name, Value& v)
+{
+    if (name == "active") { active = v.truthy(); fill = 0; return true; }
+    return Node::setProp (name, v);
+}
+
+void StreamOutNode::process()
+{
+    if (! active) return;
+    const Bus& in = inputBus[0];
+    const float* l = in.ch (0);
+    const float* r = in.channels > 1 ? in.ch (1) : in.ch (0);
+    for (int i = 0; i < kQuantum; ++i)
+    {
+        chunk[(size_t) fill * 2] = in.silent ? 0.0f : l[i];
+        chunk[(size_t) fill * 2 + 1] = in.silent ? 0.0f : r[i];
+        if (++fill == kChunk)
+        {
+            OutEvent e { OutEvent::Kind::Pcm };
+            e.node = id;
+            e.data = chunk;
+            ctx.emit (std::move (e));
+            fill = 0;
+        }
+    }
+}
+
+StreamInNode::StreamInNode (Context& c) : Node (c, 0, 1), ring ((size_t) kRing * 2, 0.0f)
+{
+    type = "streamin";
+    outputs[0].setChannels (2);
+}
+
+void StreamInNode::push (const std::vector<float>& x)
+{
+    const size_t frames = x.size() / 2;
+    for (size_t i = 0; i < frames; ++i)
+    {
+        if (writePos - readPos >= (size_t) kRing) ++readPos;   // overrun: drop the oldest
+        const size_t w = (writePos % kRing) * 2;
+        ring[w] = x[i * 2];
+        ring[w + 1] = x[i * 2 + 1];
+        ++writePos;
+    }
+}
+
+void StreamInNode::process()
+{
+    Bus& out = outputs[0];
+    out.setChannels (2);
+    const size_t available = writePos - readPos;
+    if (! primed && available >= (size_t) kCushion) primed = true;
+    if (! primed || available < (size_t) kQuantum)
+    {
+        primed = primed && available > 0;
+        out.zero();
+        return;
+    }
+    float* l = out.ch (0);
+    float* r = out.ch (1);
+    for (int i = 0; i < kQuantum; ++i, ++readPos)
+    {
+        const size_t p = (readPos % kRing) * 2;
+        l[i] = ring[p];
+        r[i] = ring[p + 1];
+    }
+    out.silent = false;
+}
+}

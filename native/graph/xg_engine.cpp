@@ -2,6 +2,8 @@
 #include "xg_engine.h"
 #include "xg_script.h"
 #include <cstdlib>
+#include <cstring>
+#include <array>
 #include <limits>
 
 namespace xg
@@ -167,6 +169,8 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
     if (type == "merger") return std::make_unique<ChannelMergerNode> (ctx, std::clamp ((int) num ("numberOfInputs", 6), 1, kMaxChannels));
     if (type == "analyser") return std::make_unique<AnalyserNode> (ctx);
     if (type == "convolver") return std::make_unique<ConvolverNode> (ctx);
+    if (type == "streamout") return std::make_unique<StreamOutNode> (ctx);
+    if (type == "streamin") return std::make_unique<StreamInNode> (ctx);
     if (type == "worklet")
     {
         // the shim sends the whole AudioWorkletNode description as one JSON text in "spec"
@@ -202,7 +206,7 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
 struct Command
 {
     enum class Op { Create, Release, Connect, ConnectParam, Disconnect, DisconnectParam, Param, Prop, Start, Stop,
-                    Wave, Buffer, Analyse, Module, Port, Close } op;
+                    Wave, Buffer, Analyse, Module, Port, Pcm, Close } op;
     int a = -1, b = -1, c = -1, d = -1;
     double x = 0, y = 0, z = 0, w = 0;
     bool flag = false;
@@ -375,6 +379,29 @@ bool Engine::post (const std::string& text, std::string* error)
         else if (op == "analyse") { c.op = Command::Op::Analyse; c.a = j.intAt (1); }
         else if (op == "module") { c.op = Command::Op::Module; c.name = j.strAt (1); }
         else if (op == "port") { c.op = Command::Op::Port; c.a = j.intAt (1); c.name = j.strAt (2); }
+        else if (op == "pcm")
+        {
+            // base64 of interleaved stereo float32, decoded here (message thread)
+            c.op = Command::Op::Pcm;
+            c.a = j.intAt (1);
+            const std::string b = j.strAt (2);
+            static const auto table = [] { std::array<int, 256> t {}; t.fill (-1);
+                const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+                for (int i = 0; i < 64; ++i) t[(unsigned char) a[i]] = i;
+                return t; }();
+            std::vector<unsigned char> bytes;
+            bytes.reserve (b.size() * 3 / 4);
+            int acc = 0, bits = 0;
+            for (char ch : b)
+            {
+                const int v = table[(unsigned char) ch];
+                if (v < 0) continue;
+                acc = (acc << 6) | v; bits += 6;
+                if (bits >= 8) { bits -= 8; bytes.push_back ((unsigned char) ((acc >> bits) & 255)); }
+            }
+            c.value.floats.resize (bytes.size() / 4);
+            std::memcpy (c.value.floats.data(), bytes.data(), c.value.floats.size() * 4);
+        }
         else if (op == "close") c.op = Command::Op::Close;
         else continue;
         batch->commands.push_back (std::move (c));
@@ -435,6 +462,7 @@ void Engine::apply (Command& c)
             }
             break;
         }
+        case Op::Pcm: if (auto* s = dynamic_cast<StreamInNode*> (ctx.node (c.a))) s->push (c.value.floats); break;
         case Op::Port: if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); break;
         case Op::Close: break;
     }

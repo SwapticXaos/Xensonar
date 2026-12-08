@@ -697,6 +697,78 @@
     }
   }
 
+  // ------------------------------------------------------------------ media streams
+
+  /* The bridge between the native engine and real MediaStreams lives in one hidden web view context per native
+     context (made on first use, never connected to the speakers), with a small worklet that plays or captures PCM. */
+  const STREAM_WORKLET = `class XenNativePcmPlayer extends AudioWorkletProcessor{constructor(){super();this.q=[];this.off=0;this.fill=0;this.primed=false;
+      this.port.onmessage=e=>{this.q.push(e.data);this.fill+=e.data.length>>1}}
+    process(i,o){const L=o[0][0],R=o[0][1]||L;if(!this.primed){if(this.fill<4096)return true;this.primed=true}
+      for(let k=0;k<L.length;k++){const b=this.q[0];if(!b){this.primed=false;break}L[k]=b[this.off];R[k]=b[this.off+1];this.off+=2;this.fill--;
+        if(this.off>=b.length){this.q.shift();this.off=0}}return true}}
+    registerProcessor('xen-native-pcm-player',XenNativePcmPlayer);
+    class XenNativePcmCapture extends AudioWorkletProcessor{constructor(){super();this.n=1024;this.buf=new Float32Array(this.n*2);this.i=0}
+    process(inputs){const x=inputs[0];if(x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
+      if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(this.n*2);this.i=0}}}return true}}
+    registerProcessor('xen-native-pcm-capture',XenNativePcmCapture);`;
+  let streamWorkletUrl = null;
+  function bridgeContext(ctx) {
+    if (!ctx._bridge) {
+      const rc = new Real.AudioContext({ sampleRate: ctx.sampleRate, latencyHint: 'playback' });
+      streamWorkletUrl = streamWorkletUrl || URL.createObjectURL(new Blob([STREAM_WORKLET], { type: 'text/javascript' }));
+      // nodes reach the (muted) destination so every engine keeps pulling them
+      const mute = rc.createGain();
+      mute.gain.value = 0;
+      mute.connect(rc.destination);
+      ctx._bridge = { rc, mute, ready: rc.audioWorklet.addModule(streamWorkletUrl).then(() => rc) };
+      const wake = () => { if (rc.state !== 'running') rc.resume().catch(() => {}); };
+      wake();
+      ['pointerdown', 'keydown'].forEach((t) => root.addEventListener(t, wake, { capture: true }));
+    }
+    return ctx._bridge;
+  }
+
+  class NativeMediaStreamDestination extends NativeAudioNode {
+    constructor(ctx) {
+      super(ctx, 'streamout', 1, 0, {}, { count: 2, mode: 'explicit' });
+      this._stream = null; this._player = null;
+    }
+    get stream() {
+      if (!this._stream) {
+        const b = bridgeContext(this._ctx), dest = b.rc.createMediaStreamDestination();
+        this._stream = dest.stream;
+        b.ready.then((rc) => {
+          this._player = new Real.AudioWorkletNode(rc, 'xen-native-pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+          this._player.connect(dest);
+          this._player.connect(b.mute);
+          this._ctx._send(['prop', this._id, 'active', 1]);
+        }).catch((e) => console.warn('[xensonar native audio] MediaStream bridge unavailable', e));
+      }
+      return this._stream;
+    }
+    _onPcm(f32) { if (this._player) this._player.port.postMessage(f32, [f32.buffer]); }
+  }
+
+  class NativeMediaStreamSource extends NativeAudioNode {
+    constructor(ctx, stream) {
+      super(ctx, 'streamin', 0, 1, {}, { count: 2, mode: 'max' });
+      this._mediaStream = stream;
+      const b = bridgeContext(ctx);
+      b.ready.then((rc) => {
+        const src = rc.createMediaStreamSource(stream);
+        const cap = new Real.AudioWorkletNode(rc, 'xen-native-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
+        cap.connect(b.mute);
+        cap.port.onmessage = (e) => {
+          const u = new Uint8Array(e.data.buffer);
+          this._ctx._send(['pcm', this._id, b64(u)]);
+        };
+        src.connect(cap);
+        this._capture = { src, cap };
+      }).catch((e) => console.warn('[xensonar native audio] MediaStream bridge unavailable', e));
+    }
+    get mediaStream() { return this._mediaStream; }
+  }
+
   class NativeAudioContext extends EventTarget {
     constructor(options = {}, transport = null) {
       super();
@@ -760,6 +832,8 @@
       } else if (e.type === 'analyser') {
         const n = ref?.deref?.();
         n?._onSnapshot?.(e.data);
+      } else if (e.type === 'pcm') {
+        ref?.deref?.()?._onPcm?.(e.data);
       } else if (e.type === 'message') {
         let m;
         try { m = JSON.parse(e.text); } catch (_) { return; }
@@ -805,6 +879,7 @@
     close() {
       if (this._state === 'closed') return Promise.resolve();
       this._flush();
+      if (this._bridge) { this._bridge.rc.close().catch(() => {}); this._bridge = null; }
       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
     }
     getOutputTimestamp() { return { contextTime: this.currentTime, performanceTime: performance.now() }; }
@@ -831,8 +906,11 @@
       if (ok || err) p.then((b) => ok?.(b), (e) => err?.(e));
       return p;
     }
-    createMediaStreamDestination() { return this._transport.mediaStreamDestination ? this._track(this._transport.mediaStreamDestination(this)) : unsupported('createMediaStreamDestination'); }
-    createMediaStreamSource(s) { return this._transport.mediaStreamSource ? this._track(this._transport.mediaStreamSource(this, s)) : unsupported('createMediaStreamSource'); }
+    createMediaStreamDestination() { return this._track(new NativeMediaStreamDestination(this)); }
+    createMediaStreamSource(s) {
+      if (!s || typeof s.getAudioTracks !== 'function' || !s.getAudioTracks().length) throw new DOMException('MediaStream has no audio track', 'InvalidStateError');
+      return this._track(new NativeMediaStreamSource(this, s));
+    }
     createScriptProcessor() { return unsupported('createScriptProcessor'); }
   }
 

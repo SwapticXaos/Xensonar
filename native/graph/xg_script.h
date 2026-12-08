@@ -67,3 +67,42 @@ private:
     WorkletIO io;
 };
 }
+
+namespace xg
+{
+/* MediaStreamAudioDestinationNode: 1 input (stereo, explicit), no output. While `active` (the page uses its
+   .stream), the input goes to the page in chunks of kChunk frames (OutEvent Pcm, interleaved stereo), where a
+   web view context turns it into a real MediaStream. */
+class StreamOutNode : public Node
+{
+public:
+    static constexpr int kChunk = 2048;
+    explicit StreamOutNode (Context& c);
+    void process() override;
+    bool setProp (const std::string& name, Value& v) override;
+    bool needsAutomaticPull() const override { return true; }
+    bool propagatesSilence() const override { return false; }
+
+private:
+    bool active = false;
+    std::vector<float> chunk;
+    int fill = 0;
+};
+
+/* MediaStreamAudioSourceNode: no input, 1 stereo output fed with PCM from the page (["pcm", node, base64 float32
+   interleaved stereo]). Plays after a short cushion (kCushion frames), silence when it runs dry. */
+class StreamInNode : public Node
+{
+public:
+    static constexpr int kRing = 1 << 15, kCushion = 2048;
+    explicit StreamInNode (Context& c);
+    void process() override;
+    bool propagatesSilence() const override { return false; }
+    void push (const std::vector<float>& interleaved);         // audio thread (command)
+
+private:
+    std::vector<float> ring;                                   // interleaved stereo
+    size_t readPos = 0, writePos = 0;
+    bool primed = false;
+};
+}

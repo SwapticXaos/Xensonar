@@ -19,6 +19,7 @@
      ["analyse", node]                         ["close"]
      ["module", "code"]                        evaluated in the context's AudioWorkletGlobalScope (xg_script.h)
      ["port", node, "json"]                    a message to a worklet processor's port
+     ["pcm", node, "base64"]                   interleaved stereo float32 for a "streamin" node (MediaStreamSource)
      create type "worklet": options {"spec": "<JSON text>"}, see WorkletNode in xg_script.h               */
 #include "xg_nodes.h"
 #include <atomic>

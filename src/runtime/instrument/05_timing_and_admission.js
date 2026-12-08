@@ -596,7 +596,8 @@ function __XenDesktopMenu(){
   D.setNativeEngine?h("div",null,
    h("div",{style:sec},"Sound engine (in testing)"),
    choice("eng-web",!D.nativeEngine(),"Web view","Every room as in the browser.",()=>{if(D.nativeEngine())D.setNativeEngine(!1)}),
-   choice("eng-native",!!D.nativeEngine(),"Native","Sound computed by the app itself: earlier attack, plays through the native rack. The page reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)}),
+   D.nativeEngineAvailable?.()!==!1?choice("eng-native",!!D.nativeEngine(),"Native","Sound computed by the app itself: earlier attack, plays through the native rack. The page reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)})
+    :h("div",{style:{fontSize:11,color:"#9ca3af"}},"Native: not available on this system yet (needs JavaScriptCore for the AudioWorklets; Linux and macOS have it)."),
    D.nativeEngine()&&!D.nativeEngineActive?.()?h("div",{style:{fontSize:11,color:"#fbbf24"}},"Not active in this page yet: reload."):null):null,
   wa?.available?h("div",null,
    h("div",{style:sec},"Output buffer"),

@@ -7,9 +7,9 @@ on:
   push:
     branches-ignore: [gh-pages]
     tags: ['desktop-v*']
-    paths: ['native/desktop/**', 'index.html', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', 'index.html', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['native/desktop/**', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
     inputs:
       release:
@@ -51,6 +51,16 @@ jobs:
           XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
             timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_audio.txt
           grep -q '"pass": *true' selftest_linux_audio.txt
+          # NATIVE-GRAPH-01: the native sound engine (clock, worklets on JavaScriptCore, media streams)
+          XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_native.js XEN_DESKTOP_SELFTEST_DELAY=5000 \
+            timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_native.txt
+          grep -q '"pass": *true' selftest_linux_native.txt
+      - name: native engine A/B against Chromium (every node type, worklets)
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node tools/native-ab/run_ab.js build/graph/xg_render
+          node tools/native-ab/analyser_check.js
       - name: packages (.deb, .tar.gz)
         run: |
           (cd build && cpack -G DEB && mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb)

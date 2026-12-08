@@ -41,7 +41,7 @@
       b.addEventListener('xenNativeAudio', (events) => {
         const shim = window.__xenNativeAudioShim;
         if (!shim || !Array.isArray(events)) return;
-        for (const e of events) if (e.type === 'analyser' && typeof e.data === 'string') e.data = fromB64(e.data);
+        for (const e of events) if ((e.type === 'analyser' || e.type === 'pcm') && typeof e.data === 'string') e.data = fromB64(e.data);
         shim.dispatch(events);
       });
     }

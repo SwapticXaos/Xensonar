@@ -45,11 +45,30 @@ try {
   const st2 = await D.rack.state();
   r.workletPeak = Math.max(0, ...st2.nativeContexts.filter(c => c.ctx === ctx._cid).map(c => c.peak));
 } catch (e) { r.workletError = String(e && e.stack || e); }
+// media streams: native tone -> MediaStreamDestination -> real MediaStream -> native MediaStreamSource -> analyser
+try {
+  const o2 = ctx.createOscillator(), dest = ctx.createMediaStreamDestination();
+  o2.frequency.value = 440; o2.connect(dest); o2.start();
+  const stream = dest.stream;
+  r.streamTracks = stream.getAudioTracks().length;
+  const back = ctx.createMediaStreamSource(stream), an2 = ctx.createAnalyser();
+  back.connect(an2);
+  let t = 0;
+  r.streamRoundTripPeak = 0;
+  while (t < 6000 && r.streamRoundTripPeak < 0.5) {
+    await wait(250); t += 250;
+    const d0 = new Float32Array(an2.fftSize); an2.getFloatTimeDomainData(d0);
+    r.streamRoundTripPeak = +Math.max(...d0.map(Math.abs)).toFixed(3);
+  }
+  r.streamRoundTripMs = t;
+  o2.stop();
+} catch (e) { r.streamError = String(e && e.stack || e); }
 await ctx.close();
 r.errors = window.__xenDesktopErrors.slice(0, 5);
 r.pass = r.active && r.isNative && r.instanceofAudioContext && r.instanceofAudioNode && r.state === 'running'
   && r.clockRatio > 0.9 && r.clockRatio < 1.1 && r.contextPeak > 0.4 && r.outputPeak > 0.005 && r.analyserPeak > 0.3
   && r.bufferEndedAfterMs !== null && r.bufferEndedAfterMs >= 80
   && r.workletInstanceof && !!r.workletReply && r.workletReply.echo.hello === 'wörld' && r.workletReply.buf?.[1] === -2
-  && r.workletPeak > 0.4;
+  && r.workletPeak > 0.4
+  && r.streamTracks === 1 && r.streamRoundTripPeak > 0.5;
 __xenSelfTestReport(r);

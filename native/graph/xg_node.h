@@ -54,6 +54,7 @@ public:
     std::map<std::string, Param*> params;
 
     const Bus& pullOutput (int index, uint64_t quantum);
+    void renderOnce (uint64_t quantum);                        // Blink's ProcessIfNecessary
     virtual void process() = 0;                                // reads inputBus, writes outputs
     // `v` may be consumed (swapped): what is left in it is freed by the host off the audio thread
     virtual bool setProp (const std::string& name, Value& v);
@@ -99,7 +100,7 @@ protected:
 /* Events going back to JS. */
 struct OutEvent
 {
-    enum class Kind { Ended, Message, Analyser } kind;
+    enum class Kind { Ended, Message, Analyser, Pcm } kind;   // Pcm: interleaved stereo (stream destinations)
     int node = 0;
     std::string text;
     std::vector<float> data;

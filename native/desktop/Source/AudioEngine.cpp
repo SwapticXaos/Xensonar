@@ -49,6 +49,22 @@ AudioEngine::AudioEngine()
             xenLog ("audio device without input: " + (e.isNotEmpty() ? "error " + e : juce::String ("ok")));
         }
     }
+    // NATIVE-GRAPH-01: a first start asks for 256 frames (5.3 ms at 48 kHz) instead of the device's default (often 512 or
+    // more): sound computed natively reaches the speakers that much earlier. Audio settings change it; it is then kept.
+    if (deviceXml == nullptr)
+        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && d->getCurrentBufferSizeSamples() > 256)
+        {
+            auto setup = deviceManager.getAudioDeviceSetup();
+            const auto sizes = d->getAvailableBufferSizes();
+            int best = d->getCurrentBufferSizeSamples();
+            for (int b : sizes) if (b >= 256 && b < best) best = b;
+            if (best != setup.bufferSize)
+            {
+                setup.bufferSize = best;
+                const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+                xenLog ("audio device buffer " + juce::String (best) + (e.isNotEmpty() ? " error " + e : juce::String()));
+            }
+        }
     deviceManager.addChangeListener (this);
 
     auto web = std::make_unique<WebStreamProcessor>();

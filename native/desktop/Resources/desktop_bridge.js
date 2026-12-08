@@ -153,6 +153,8 @@
        shell's native engine, lower latency, plays through the rack). Applies on reload (setNativeEngine reloads). */
     nativeEngine: () => { try { return localStorage.getItem('xensonar.desktop.native-engine.v1') === '1'; } catch (_) { return false; } },
     nativeEngineActive: () => !!(window.__xenNativeAudioTransport && window.__xenNativeAudioShim),
+    /* the native engine needs AudioWorklets natively (JavaScriptCore: Linux, macOS); elsewhere the web view plays */
+    nativeEngineAvailable: () => !!(window.__xenNativeAudioInfo && window.__xenNativeAudioInfo.worklets),
     setNativeEngine(on_) {
       try { localStorage.setItem('xensonar.desktop.native-engine.v1', on_ ? '1' : '0'); } catch (_) {}
       setTimeout(() => location.reload(), 50);
