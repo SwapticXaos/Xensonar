@@ -6,6 +6,16 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
+  /* Dark form controls: the page is dark, but the web view draws <select> lists, scroll bars and pickers in the
+     system's light style unless told otherwise. Shell only; the browser version is unchanged. */
+  const darkControls = () => {
+    if (document.getElementById('xen-desktop-dark-controls')) return;
+    const st = document.createElement('style'); st.id = 'xen-desktop-dark-controls';
+    st.textContent = ':root{color-scheme:dark} select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}';
+    (document.head || document.documentElement).appendChild(st);
+  };
+  if (document.documentElement) darkControls(); else document.addEventListener('readystatechange', darkControls, { once: true });
+  document.addEventListener('DOMContentLoaded', darkControls, { once: true });
   /* Page errors from the very start, for the self-test report (window.__xenDesktopErrors, at most 30). */
   const errs = window.__xenDesktopErrors = [];
   const note = (kind, e) => { if (errs.length < 30) errs.push(kind + ': ' + String(e && (e.stack || e.message) || e).slice(0, 600)); };
@@ -48,10 +58,16 @@
 
   /* ---------- audio route: web instrument ► native rack ---------- */
   const ROUTE_KEY = 'xensonar.desktop.route-to-native.v1';
-  let routeOn = (() => { try { return localStorage.getItem(ROUTE_KEY) === '1'; } catch (_) { return false; } })();
+  /* Default: on under Linux, off elsewhere. WebKitGTK plays Web Audio through a GStreamer sink with a fixed ~100 ms
+     buffer (plus the sound server's own), ~160 ms in all, which nothing outside WebKit can shrink; the route takes the
+     sound where it is computed and hands it to the native device instead (tap block + target buffer + device buffer).
+     WebView2 (Windows) and WKWebView (macOS) play with browser-like latency, so there the route stays an option.
+     A choice once made (the ROUTE button) is kept. */
+  const isLinux = /Linux|X11/.test(navigator.platform || navigator.userAgent || '') && !/Android/.test(navigator.userAgent || '');
+  let routeOn = (() => { try { const v = localStorage.getItem(ROUTE_KEY); return v === null ? isLinux : v === '1'; } catch (_) { return isLinux; } })();
   const taps = new WeakMap(), allTaps = new Set();
   const nativeConnect = AudioNode.prototype.connect, nativeDisconnect = AudioNode.prototype.disconnect;
-  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=1024;this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
+  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
     this.port.onmessage=e=>{this.on=!!e.data.on;if(!this.on)this.i=0}}
     process(inputs,outputs){const x=inputs[0];if(this.on&&x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
       if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(this.n*2);this.i=0}}}return true}}
@@ -151,7 +167,7 @@
     if (document.getElementById('xen-desktop-handle')) return;
     const box = document.createElement('div');
     box.id = 'xen-desktop-handle';
-    box.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483000;display:flex;gap:6px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em';
+    box.style.cssText = 'position:fixed;right:60px;bottom:10px;z-index:2147483000;display:flex;gap:6px;font:600 11px/1 system-ui,sans-serif;letter-spacing:.06em';
     const btn = (label, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title;
       b.style.cssText = 'padding:6px 9px;border-radius:5px;border:1px solid #31637a;background:#0d1d26;color:#cfe6ef;cursor:pointer;opacity:.82'; b.onclick = fn; box.appendChild(b); return b; };
     btn('NATIVE RACK', 'Native rack: audio device, VST3 / AU / LV2 instruments and master inserts', () => window.__XenDesktop.openRack());

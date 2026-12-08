@@ -18,6 +18,8 @@ WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& i
             s.fifo.reset();
             s.primed = false;
             s.drift = 1.0;
+            s.extraMs = 0.0;
+            s.quietSeconds = 0.0;
             s.underruns = 0;
             s.overruns = 0;
             s.lastPushMs = now;
@@ -61,7 +63,12 @@ void WebStreamProcessor::prepareToPlay (double sampleRate, int maxBlock)
 void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n)
 {
     const double src = s.sourceRate.load();
-    const int target = juce::jmax (256, (int) (targetMs.load() * 0.001 * src));
+    s.quietSeconds += n / deviceRate;
+    if (s.quietSeconds > 10.0 && s.extraMs > 0.0)
+        s.extraMs = juce::jmax (0.0, s.extraMs - 1.0 * n / deviceRate);     // 1 ms less per second of clean playback
+    const double cushionMs = targetMs.load() + s.extraMs;
+    s.effectiveMs.store (cushionMs);
+    const int target = juce::jmax (128, (int) (cushionMs * 0.001 * src));
     int fill = s.fifo.getNumReady();
 
     if (! s.primed)
@@ -83,8 +90,10 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     const int need = (int) std::ceil (n * ratio) + 4;
     if (need > scratch.getNumSamples() || fill < need)
     {
-        s.primed = false;                                   // underrun: refill the cushion
+        s.primed = false;                                   // underrun: refill the cushion, and make it a bit larger
         s.underruns++;
+        s.extraMs = juce::jmin (150.0, s.extraMs + 5.0);
+        s.quietSeconds = 0.0;
         return;
     }
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
@@ -132,6 +141,7 @@ juce::var WebStreamProcessor::getStats() const
             o->setProperty ("sampleRate", s.sourceRate.load());
             o->setProperty ("fillMs", 1000.0 * s.fifo.getNumReady() / s.sourceRate.load());
             o->setProperty ("underruns", s.underruns.load());
+            o->setProperty ("cushionMs", s.effectiveMs.load());
             o->setProperty ("overruns", s.overruns.load());
             list.add (juce::var (o));
         }

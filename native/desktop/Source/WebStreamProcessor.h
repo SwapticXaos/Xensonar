@@ -48,6 +48,9 @@ private:
         juce::LagrangeInterpolator interp[2];
         double drift = 1.0;
         bool primed = false;
+        // adaptive cushion (audio thread only): +5 ms per underrun, back towards the set minimum after 10 s without one
+        double extraMs = 0.0, quietSeconds = 0.0;
+        std::atomic<double> effectiveMs { 0.0 };
         std::atomic<int> underruns { 0 }, overruns { 0 };
         std::atomic<juce::int64> lastPushMs { 0 };
     };
@@ -58,5 +61,5 @@ private:
     std::array<Stream, maxStreams> streams;
     juce::AudioBuffer<float> scratch;
     double deviceRate = 48000.0;
-    std::atomic<double> targetMs { 60.0 };
+    std::atomic<double> targetMs { 30.0 };
 };

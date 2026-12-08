@@ -72,6 +72,9 @@ target_compile_definitions(XenSonarDesktop PRIVATE
   JUCE_STRICT_REFCOUNTEDPOINTER=1
   JUCE_SILENCE_XCODE_15_LINKER_WARNING=1)
 
+# Source files are UTF-8 (non-ASCII literals go through CharPointer_UTF8).
+target_compile_options(XenSonarDesktop PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+
 target_link_libraries(XenSonarDesktop PRIVATE
   XenSonarWeb
   juce::juce_audio_utils

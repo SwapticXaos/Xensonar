@@ -33,6 +33,12 @@ public:
     void initialise (const juce::String&) override
     {
         xenLog ("start " + getApplicationVersion() + " on " + juce::SystemStats::getOperatingSystemName());
+       #if JUCE_LINUX
+        // Native pop-ups of the page (<select> lists) are drawn by GTK in the desktop's theme: a light theme put the app's
+        // light-grey option text on white. The web view runs in a child process that inherits this; a theme the user
+        // chose explicitly (GTK_THEME already set) is kept.
+        setenv ("GTK_THEME", "Adwaita:dark", 0);
+       #endif
         engine = std::make_unique<AudioEngine>();
         xenLog ("audio engine ready");
         server = std::make_unique<LocalServer> ([] (const juce::String& path) -> std::optional<LocalServer::File>
@@ -44,7 +50,7 @@ public:
         if (! server->start())
         {
             juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "XenSonar",
-                "XenSonar could not open its local port (127.0.0.1:47613–47617). Another program uses them, or XenSonar is already running.");
+                juce::String (juce::CharPointer_UTF8 ("XenSonar could not open its local port (127.0.0.1:47613–47617). Another program uses them, or XenSonar is already running.")));
             quit();
             return;
         }

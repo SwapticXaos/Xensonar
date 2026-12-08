@@ -66,13 +66,13 @@ public:
         g.fillAll (bg);
         g.setColour (text);
         g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
-        g.drawText ("XENSONAR · NATIVE RACK", 16, 10, getWidth() - 32, 22, juce::Justification::left);
+        g.drawText (juce::String (juce::CharPointer_UTF8 ("XENSONAR · NATIVE RACK")), 16, 10, getWidth() - 32, 22, juce::Justification::left);
         g.setFont (juce::FontOptions (13.0f));
         g.setColour (dim);
         g.drawText (status, 16, 34, getWidth() - 32, 18, juce::Justification::left);
         g.setColour (accent);
         g.drawText ("INSTRUMENTS  (played by MIDI inputs and the web UI)", 16, instrumentsY, getWidth() - 32, 18, juce::Justification::left);
-        g.drawText ("MASTER INSERTS  (web instrument + instruments ► … ► output)", 16, insertsY, getWidth() - 32, 18, juce::Justification::left);
+        g.drawText (juce::String (juce::CharPointer_UTF8 ("MASTER INSERTS  (web instrument + instruments ► … ► output)")), 16, insertsY, getWidth() - 32, 18, juce::Justification::left);
     }
 
     void resized() override
@@ -93,7 +93,7 @@ public:
 private:
     struct Row : juce::Component
     {
-        Row (Content& c, const AudioEngine::Slot& s) : owner (c), uid (s.uid), kind (s.kind), name (s.description.name + "  ·  " + s.description.pluginFormatName)
+        Row (Content& c, const AudioEngine::Slot& s) : owner (c), uid (s.uid), kind (s.kind), name (s.description.name + juce::String (juce::CharPointer_UTF8 ("  ·  ")) + s.description.pluginFormatName)
         {
             for (auto* b : { &edit, &bypass, &up, &down, &remove })
             {
@@ -141,7 +141,7 @@ private:
         juce::PopupMenu menu;
         if (types.isEmpty())
         {
-            menu.addItem (1, "No " + juce::String (kind == AudioEngine::SlotKind::instrument ? "instruments" : "effects") + " found: scan for plug-ins…");
+            menu.addItem (1, "No " + juce::String (kind == AudioEngine::SlotKind::instrument ? "instruments" : "effects") + juce::String (juce::CharPointer_UTF8 (" found: scan for plug-ins…")));
             menu.showMenuAsync ({}, [this] (int r) { if (r == 1) window.showPluginScanner(); });
             return;
         }
@@ -150,7 +150,7 @@ private:
         {
             const int index = juce::KnownPluginList::getIndexChosenByMenu (types, r);
             if (index < 0) return;
-            status = "Loading " + types[index].name + "…";
+            status = "Loading " + types[index].name + juce::String (juce::CharPointer_UTF8 ("…"));
             repaint();
             engine.addPlugin (kind, types[index], [this] (juce::String error) { status = error.isEmpty() ? juce::String ("Loaded.") : "Error: " + error; repaint(); });
         });
@@ -160,9 +160,9 @@ private:
     {
         auto d = engine.describe();
         juce::String s;
-        if (d["device"].toString().isEmpty()) s = "No audio device — open Audio settings.";
-        else s << d["deviceType"].toString() << " · " << d["device"].toString() << " · " << (int) (double) d["sampleRate"] << " Hz · "
-               << (int) d["bufferSize"] << " samples · output ≈ " << juce::String ((double) d["outputLatencyMs"], 1) << " ms";
+        if (d["device"].toString().isEmpty()) s = juce::String (juce::CharPointer_UTF8 ("No audio device — open Audio settings."));
+        else s << d["deviceType"].toString() << juce::String (juce::CharPointer_UTF8 (" · ")) << d["device"].toString() << juce::String (juce::CharPointer_UTF8 (" · ")) << (int) (double) d["sampleRate"] << juce::String (juce::CharPointer_UTF8 (" Hz · "))
+               << (int) d["bufferSize"] << juce::String (juce::CharPointer_UTF8 (" samples · output ≈ ")) << juce::String ((double) d["outputLatencyMs"], 1) << " ms";
         if (s != status && ! status.startsWith ("Loading") && ! status.startsWith ("Error")) { status = s; repaint(); }
     }
 
@@ -176,7 +176,7 @@ private:
     int instrumentsY = 0, insertsY = 0;
 };
 
-RackWindow::RackWindow (AudioEngine& e) : DocumentWindow ("XenSonar · Native Rack", bg, closeButton | minimiseButton), engine (e)
+RackWindow::RackWindow (AudioEngine& e) : DocumentWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Native Rack")), bg, closeButton | minimiseButton), engine (e)
 {
     setUsingNativeTitleBar (true);
     auto* content = new Content (*this, engine);
@@ -209,7 +209,7 @@ void RackWindow::showAudioSettings()
     selector->setSize (520, 440);
     juce::DialogWindow::LaunchOptions o;
     o.content.setOwned (selector);
-    o.dialogTitle = "XenSonar · Audio settings";
+    o.dialogTitle = juce::String (juce::CharPointer_UTF8 ("XenSonar · Audio settings"));
     o.dialogBackgroundColour = bg;
     o.useNativeTitleBar = true;
     o.resizable = true;
@@ -222,7 +222,7 @@ void RackWindow::showPluginScanner()
     {
         struct ScannerWindow : juce::DocumentWindow
         {
-            ScannerWindow (AudioEngine& e) : DocumentWindow ("XenSonar · Plug-ins", bg, closeButton)
+            ScannerWindow (AudioEngine& e) : DocumentWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Plug-ins")), bg, closeButton)
             {
                 setUsingNativeTitleBar (true);
                 auto* list = new juce::PluginListComponent (e.getFormatManager(), e.getKnownPlugins(), e.getDeadMansPedalFile(), &e.getSettings(), true);

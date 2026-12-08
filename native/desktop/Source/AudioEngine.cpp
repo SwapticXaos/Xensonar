@@ -265,7 +265,7 @@ void AudioEngine::restoreState()
 {
     auto root = juce::parseXML (dataDir.getChildFile ("rack.xml"));
     if (root == nullptr) return;
-    webStreams->setTargetLatencyMs (root->getDoubleAttribute ("webLatencyMs", 60.0));
+    webStreams->setTargetLatencyMs (root->getDoubleAttribute ("webLatencyMs", 30.0));
     // Load one after the other so the order of the rack is kept.
     struct Pending { SlotKind kind; juce::PluginDescription desc; bool bypassed; juce::String state; };
     auto queue = std::make_shared<std::vector<Pending>>();

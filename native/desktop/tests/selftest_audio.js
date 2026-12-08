@@ -12,7 +12,7 @@ r.addError = fx ? await D.rack.add('insert', fx.id) : 'no effect plug-in found';
 D.setRouteToNative(true);
 const ctx = new AudioContext(), osc = ctx.createOscillator(), g = ctx.createGain();
 g.gain.value = 0.3; osc.frequency.value = 330; osc.connect(g); g.connect(ctx.destination); osc.start();
-await wait(3000);
+await wait(6000);                       // the adaptive cushion settles first
 const s1 = await D.rack.state();
 await wait(2000);
 const s2 = await D.rack.state();
