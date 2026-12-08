@@ -78,7 +78,12 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withNativeFunction ("xenSelfTest", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
                 // XEN_DESKTOP_SELFTEST=1: the page reports what it can do, the shell prints it and quits (CI smoke test)
-                std::cout << "XEN-SELFTEST " << juce::JSON::toString (a.isEmpty() ? juce::var() : a[0], true).toStdString() << std::endl;
+                const auto report = juce::JSON::toString (a.isEmpty() ? juce::var() : a[0], true);
+                std::cout << "XEN-SELFTEST " << report.toStdString() << std::endl;
+                // Windows GUI apps have no console: XEN_DESKTOP_SELFTEST_OUT=<file> also writes the report there
+                const auto out = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_OUT", {});
+                if (out.isNotEmpty())
+                    juce::File (out).replaceWithText ("XEN-SELFTEST " + report + "\n");
                 done (true);
                 juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
             })

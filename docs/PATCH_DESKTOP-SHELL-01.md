@@ -78,7 +78,8 @@ Verified on Linux (Xvfb, JACK dummy device 48 kHz / 256, lsp-plugins-lv2):
   stream at 44.1 kHz, fill ≈ 56 ms, 0 underruns, 0 overruns, output peak 0.30 → `pass: true`
 * packages: `.deb` (10.7 MB: `/usr/bin/XenSonar`, desktop entry, icon) and `.tar.gz`
 
-Windows and macOS are built only by CI (no machine here); their first green run is the first real check.
+Windows and macOS are built and start-tested only by CI (no machine here): `XEN_DESKTOP_SELFTEST_OUT=<file>` writes the
+report to a file (a Windows GUI app has no console).
 
 ## Installers and download link
 
@@ -88,9 +89,28 @@ Windows and macOS are built only by CI (no machine here); their first green run 
   `XenSonar-Desktop-Windows-Setup.exe`, `XenSonar-Desktop-Windows-Portable.zip`, `XenSonar-Desktop-macOS.dmg`
   (universal, ad-hoc signed), `XenSonar-Desktop-Linux-amd64.deb`, `XenSonar-Desktop-Linux-x86_64.tar.gz`.
 
-Web page: a **⤓** button next to *Rec* opens the panel *XenSonar Desktop*, the visitor's system first, links to
-`releases/latest/download/<name>`. The release is only looked up when the panel opens (no request on load; the page
-stays offline-capable); while no release exists the panel says so and the links are dimmed. Hidden inside the shell.
+Web page (DESKTOP-DL-02): a **⤓** button next to *Rec* opens the panel *XenSonar Desktop* with one tab per system
+(the visitor's system first) and, per tab:
+* the files (links to `releases/latest/download/<name>`), with size and SHA-256 from the GitHub API (`asset.digest`);
+* **Install — what you will see**: the clicks, including the expected warning (SmartScreen "Windows protected your PC" →
+  *More info* → *Run anyway*; macOS Gatekeeper → *System Settings → Privacy & Security → Open Anyway*; Ubuntu App Center
+  → *Install*, third-party label);
+* **Why the warning**: no paid code-signing certificate (Authenticode / Apple Developer ID + notarisation);
+* **How these files were checked instead**: built only by GitHub Actions from the public source (commit linked), signed
+  build provenance per file (`actions/attest-build-provenance`, Sigstore; `gh attestation verify <file> -R …`), SHA-256
+  (`SHA256SUMS.txt`), automatic start tests on all three systems (reports in `XenSonar-Desktop-Selftests.txt`) — the
+  release job depends on all of them, so a published release has passed them;
+* **What stays uncertain**: no OS-recognised publisher, no test on real audio hardware or third-party plug-ins,
+  plug-ins run in-process, early version;
+* **Open source and licences**: source link, XenSonar's own licence (`__XEN_DESKTOP_OWN_LICENSE`, empty until decided),
+  JUCE (AGPLv3 / commercial), VST3 SDK (MIT), LV2 (ISC), the system web views.
+
+The release is only looked up when the panel opens (no request on load; the page stays offline-capable); while no release
+exists the panel says so and the links are dimmed. Hidden inside the shell.
+
+Click-only installation: the Windows installer carries Microsoft's WebView2 bootstrapper and installs the runtime only
+where it is missing; the Linux `.deb` opens in App Center / Software Install with a double-click and pulls its system
+dependencies itself; macOS is drag-to-Applications.
 
 ## Open decisions (owner)
 

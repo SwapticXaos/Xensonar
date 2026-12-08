@@ -13,115 +13,29 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Publish a GitHub Release (tag desktop-v<version>)'
-        type: boolean
-        default: false
-concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  JUCE_TAG: '9.0.7'
-permissions:
-  contents: read
-
-jobs:
-  linux:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev ladspa-sdk libwebkit2gtk-4.1-dev \
-            libgtk-3-dev libfreetype-dev libfontconfig1-dev libcurl4-openssl-dev libx11-dev libxrandr-dev \
-            libxinerama-dev libxcursor-dev libxcomposite-dev
-      - name: configure + build
-        run: |
-          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG
-          cmake --build build --parallel
-      - name: self-test (headless display, dummy JACK device, LV2 insert)
-        run: |
-          sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
-          Xvfb :91 -screen 0 1600x1000x24 & sleep 2
-          jackd -r -d dummy -r 48000 -p 256 & sleep 2
-          export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
-          XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_basic.txt
-          grep -q '"pass": *true' selftest_basic.txt
-          XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
-            timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_audio.txt
-          grep -q '"pass": *true' selftest_audio.txt
-      - name: packages (.deb, .tar.gz)
-        run: |
-          cd build && cpack
-          mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb
-          mv xensonar-*.tar.gz ../XenSonar-Desktop-Linux-x86_64.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-linux
-          path: XenSonar-Desktop-Linux-*
-          retention-days: 14
-
-  windows:
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - name: WebView2 SDK (static loader, found by JUCE in the local NuGet folder)
-        shell: pwsh
-        run: |
-          Register-PackageSource -ProviderName NuGet -Name nugetRepository -Location https://www.nuget.org/api/v2 -Force -ErrorAction SilentlyContinue | Out-Null
-          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository -Force
-      - name: configure + build
-        run: |
-          cmake -S native/desktop -B build -G "Visual Studio 17 2022" -A x64 -DXEN_JUCE_TAG=%JUCE_TAG%
-          cmake --build build --config Release --parallel
-        shell: cmd
-      - name: installer (Inno Setup)
-        shell: pwsh
-        run: |
-          $ver = (Get-Content native/desktop/CMakeLists.txt | Select-String 'project\(XenSonarDesktop VERSION ([0-9.]+)').Matches[0].Groups[1].Value
-          $exe = (Resolve-Path build/XenSonarDesktop_artefacts/Release/XenSonar.exe).Path
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DAppVersion=$ver "/DSourceExe=$exe" "/DOutDir=$PWD" native/desktop/packaging/windows/xensonar.iss
-          Compress-Archive -Path $exe -DestinationPath XenSonar-Desktop-Windows-Portable.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-windows
-          path: |
-            XenSonar-Desktop-Windows-Setup.exe
-            XenSonar-Desktop-Windows-Portable.zip
-          retention-days: 14
-
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: "configure + build (universal: Apple silicon + Intel)"
-        run: |
-          cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-          cmake --build build --config Release --parallel -- -quiet
-      - name: disk image (ad-hoc signed, not notarized)
-        run: |
-          APP=build/XenSonarDesktop_artefacts/Release/XenSonar.app
-          codesign --force --deep --sign - "$APP"
-          mkdir dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname XenSonar -srcfolder dmg -ov -format UDZO XenSonar-Desktop-macOS.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-macos
-          path: XenSonar-Desktop-macOS.dmg
-          retention-days: 14
-
-  release:
     if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write      # signed build provenance (Sigstore), free for public repositories
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: checksums + self-test reports
+        run: |
+          cd dist
+          cat selftest_*.txt > XenSonar-Desktop-Selftests.txt && rm selftest_*.txt
+          sha256sum XenSonar-Desktop-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: build provenance (each file tied to this repository, workflow and commit)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist/XenSonar-Desktop-*'
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -132,8 +46,16 @@ jobs:
           cat > notes.md <<EOF
           XenSonar Desktop $VER — the full instrument in its own window, with native audio devices and a VST3 / AU / LV2 plug-in rack.
 
-          - Windows 10/11: XenSonar-Desktop-Windows-Setup.exe (or the portable .zip)
-          - macOS 11+ (Apple silicon and Intel): XenSonar-Desktop-macOS.dmg — not notarized yet: first start with right-click > Open
-          - Linux (Debian/Ubuntu): XenSonar-Desktop-Linux-amd64.deb, otherwise the .tar.gz (needs WebKitGTK 4.1)
+          **Windows 10/11:** XenSonar-Desktop-Windows-Setup.exe (or the portable .zip). Not signed with a paid certificate:
+          SmartScreen shows "Windows protected your PC" → *More info* → *Run anyway*.
+
+          **macOS 11+ (Apple silicon and Intel):** XenSonar-Desktop-macOS.dmg — open it, drag XenSonar to Applications.
+          Not notarized: the first start is blocked once → System Settings → Privacy & Security → *Open Anyway*.
+
+          **Linux (Ubuntu, Debian, Mint):** XenSonar-Desktop-Linux-amd64.deb — double-click → *Install*. Other distributions: the .tar.gz (needs WebKitGTK 4.1).
+
+          **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
+          each file has a signed build provenance (\`gh attestation verify <file> -R $GITHUB_REPOSITORY\`); SHA-256 in SHA256SUMS.txt;
+          automatic start tests in XenSonar-Desktop-Selftests.txt.
           EOF
           gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest

@@ -446,37 +446,84 @@ const d=Ere(c),p=new ArrayBuffer(d.byteLength);new Uint8Array(p).set(d);const f=
 function __xenBrowserFullscreen(){try{if(document.fullscreenElement)return!1;if(window.matchMedia?.("(display-mode: fullscreen)").matches)return!0;
  const sc=window.screen,z=window.outerWidth/Math.max(1,window.innerWidth);
  return Math.abs(window.outerWidth-sc.width)<=2&&Math.abs(window.outerHeight-sc.height)<=2&&Math.abs(window.outerHeight-window.innerHeight*z)<=3}catch{return!1}}
-/* DESKTOP-SHELL-01: download of the desktop version (own window, native audio devices, VST3 / AU / LV2 rack).
+/* DESKTOP-SHELL-01 / DESKTOP-DL-02: download of the desktop version (own window, native audio devices, VST3 / AU / LV2 rack).
    Fixed asset names on the newest GitHub release (.github/workflows/desktop.yml). Hidden inside the desktop shell itself.
-   No request on load (the page works offline): the release is only looked up when the panel is opened. */
+   No request on load (the page works offline): the release is only looked up when the panel is opened.
+   Per system: what to click, which warning comes and why (no paid code-signing certificate), how the files were checked
+   instead (public build, signed build provenance, SHA-256, automatic start tests) and what stays uncertain. */
 const __XEN_DESKTOP_REPO="SwapticXaos/Xensonar";
-const __XEN_DESKTOP_ASSETS=[
- {os:"windows",label:"Windows 10/11",file:"XenSonar-Desktop-Windows-Setup.exe",note:"Installer"},
- {os:"windows",label:"Windows (portable)",file:"XenSonar-Desktop-Windows-Portable.zip",note:"No install, unzip and start"},
- {os:"mac",label:"macOS 11+",file:"XenSonar-Desktop-macOS.dmg",note:"Apple silicon + Intel. First start: right-click > Open"},
- {os:"linux",label:"Linux (Debian/Ubuntu)",file:"XenSonar-Desktop-Linux-amd64.deb",note:"Needs WebKitGTK 4.1"},
- {os:"linux",label:"Linux (other)",file:"XenSonar-Desktop-Linux-x86_64.tar.gz",note:"Needs WebKitGTK 4.1"}];
+/* XenSonar's own licence: set when the owner has chosen one (e.g. "AGPL-3.0"); until then the panel says so. */
+const __XEN_DESKTOP_OWN_LICENSE="";
+const __XEN_DESKTOP_OS={
+ windows:{tab:"Windows",files:[
+   {file:"XenSonar-Desktop-Windows-Setup.exe",label:"Windows 10 / 11 — Installer",main:!0},
+   {file:"XenSonar-Desktop-Windows-Portable.zip",label:"Portable (no installation: unzip, start XenSonar.exe)"}],
+  steps:["Click the installer in your downloads.",
+   "Windows shows “Windows protected your PC” (blue window, “Unknown publisher”). Click **More info**, then **Run anyway**.",
+   "**Next** → **Install**. If your PC lacks Microsoft’s WebView2 component (some Windows 10 PCs), the installer adds it by itself.",
+   "Start XenSonar from the Start menu or the desktop icon."],
+  why:"The installer is not signed with a paid code-signing certificate (Authenticode, a few hundred euros a year). Windows SmartScreen warns about every unsigned or new program; the warning is not a virus finding."},
+ mac:{tab:"macOS",files:[{file:"XenSonar-Desktop-macOS.dmg",label:"macOS 11 or newer — Apple silicon and Intel",main:!0}],
+  steps:["Open the downloaded .dmg and drag **XenSonar** onto **Applications**.",
+   "Start XenSonar once. macOS blocks it (“Apple could not verify … is free of malware”). Click **Done**.",
+   "Open **System Settings** → **Privacy & Security**, scroll down to “XenSonar was blocked” and click **Open Anyway**, confirm with your password or Touch ID.",
+   "Only the first start needs this. (macOS 14 and older: right-click XenSonar → Open → Open.)"],
+  why:"The app has no Apple Developer ID signature (99 $ a year) and is not notarised by Apple; it carries only an ad-hoc signature, which Apple silicon requires to run it at all. Gatekeeper therefore asks you once."},
+ linux:{tab:"Linux",files:[
+   {file:"XenSonar-Desktop-Linux-amd64.deb",label:"Ubuntu, Debian, Mint (64-bit) — installs with a double-click",main:!0},
+   {file:"XenSonar-Desktop-Linux-x86_64.tar.gz",label:"Other distributions (needs WebKitGTK 4.1)"}],
+  steps:["**Double-click** the .deb in your downloads. App Center (Ubuntu) or the software installer opens.",
+   "Click **Install** and enter your password. Missing system parts (WebKitGTK, sound libraries) are installed along with it.",
+   "If the file opens in the archive manager instead: right-click it → **Open With** → **App Center** (or Software Install).",
+   "XenSonar then appears among your applications. For JACK / PipeWire, choose it in XenSonar’s Audio settings."],
+  why:"The package does not come from the Ubuntu store, so App Center may label it as a third-party or potentially unsafe package. Linux packages are not signed with a paid certificate either; nothing else differs."}};
 function __xenDetectOs(){const s=(navigator.userAgentData?.platform||navigator.platform||navigator.userAgent||"").toLowerCase();
- return /win/.test(s)?"windows":/mac|iphone|ipad/.test(s)?"mac":/linux|x11/.test(s)?"linux":""}
+ return /win/.test(s)?"windows":/mac|iphone|ipad/.test(s)?"mac":/linux|x11/.test(s)?"linux":"windows"}
+const __xenH=(t,p,...c)=>(c.length>1?u.jsxs:u.jsx)(t,{...(p||{}),children:c.length>1?c:c[0]});
 function __XenDesktopDownloadButton(){
- const [open,setOpen]=P.useState(!1),[rel,setRel]=P.useState(null);
+ const [open,setOpen]=P.useState(!1),[rel,setRel]=P.useState(null),[os,setOs]=P.useState(__xenDetectOs),[more,setMore]=P.useState(!1);
  if(typeof window!=="undefined"&&window.__XenDesktop?.isDesktop)return null;
- const os=__xenDetectOs(),base="https://github.com/"+__XEN_DESKTOP_REPO+"/releases";
- const list=[...__XEN_DESKTOP_ASSETS].sort((a,b)=>(b.os===os)-(a.os===os));
+ const h=__xenH,repo="https://github.com/"+__XEN_DESKTOP_REPO,base=repo+"/releases";
  const toggle=()=>{setOpen(o=>!o);
-  if(!rel)fetch("https://api.github.com/repos/"+__XEN_DESKTOP_REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}})
-   .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>setRel({tag:j.tag_name,names:(j.assets||[]).map(a=>a.name)}))
+  if(!rel||rel.error==="offline")fetch("https://api.github.com/repos/"+__XEN_DESKTOP_REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}})
+   .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>setRel({tag:j.tag_name,url:j.html_url,date:(j.published_at||"").slice(0,10),commit:j.target_commitish||"",
+     assets:Object.fromEntries((j.assets||[]).map(a=>[a.name,{size:a.size,digest:(a.digest||"").replace(/^sha256:/,"")}]))}))
    .catch(e=>setRel({error:e===404?"none":"offline"}))};
- const has=f=>!rel||rel.error||rel.names.includes(f);
- const panel=open?u.jsxs("div",{role:"dialog","data-xen-desktop-download":"",style:{position:"fixed",top:64,left:12,zIndex:2147483646,width:340,background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"12px 14px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"},children:[
-  u.jsx("b",{style:{fontSize:13},children:"XenSonar Desktop"}),
-  u.jsx("div",{style:{color:"#a3a3a3",margin:"4px 0 8px"},children:"The full instrument in its own window: native audio devices (WASAPI, Core Audio, ALSA/JACK), a VST3 / AU / LV2 plug-in rack, hardware MIDI. Your browser version stays as it is."}),
-  rel?.error==="none"?u.jsx("div",{style:{color:"#fbbf24",marginBottom:8},children:"No desktop release has been published yet."}):rel?.tag?u.jsx("div",{style:{color:"#a3a3a3",marginBottom:6},children:"Version "+rel.tag.replace(/^desktop-v/,"")}):null,
-  ...list.map(a=>u.jsxs("a",{href:base+"/latest/download/"+a.file,"data-os":a.os,style:{display:"block",padding:"6px 8px",margin:"4px 0",borderRadius:6,border:"1px solid "+(a.os===os?"#a78bfa":"#374151"),background:a.os===os?"rgba(167,139,250,.12)":"transparent",color:"#e5e7eb",textDecoration:"none",opacity:has(a.file)?1:.45,pointerEvents:has(a.file)?"auto":"none"},children:[
-   u.jsx("span",{style:{fontWeight:600},children:"⤓ "+a.label}),u.jsx("span",{style:{display:"block",color:"#9ca3af",fontSize:11},children:a.note})]},a.file)),
-  u.jsxs("div",{style:{display:"flex",justifyContent:"space-between",marginTop:8},children:[
-   u.jsx("a",{href:base,target:"_blank",rel:"noopener",style:{color:"#93c5fd",textDecoration:"underline"},children:"All releases"}),
-   u.jsx("button",{type:"button",onClick:()=>setOpen(!1),style:{textDecoration:"underline"},children:"Close"})]})]}):null;
+ const d=__XEN_DESKTOP_OS[os],has=f=>!rel||rel.error||!!rel.assets[f];
+ const sec={margin:"10px 0 4px",fontWeight:700,color:"#c4b5fd",fontSize:11,letterSpacing:".08em",textTransform:"uppercase"};
+ const lnk={color:"#93c5fd",textDecoration:"underline"};
+ const fileRow=f=>{const a=rel?.assets?.[f.file];return h("a",{key:f.file,href:base+"/latest/download/"+f.file,"data-os":os,style:{display:"block",padding:"7px 9px",margin:"5px 0",borderRadius:6,border:"1px solid "+(f.main?"#a78bfa":"#374151"),background:f.main?"rgba(167,139,250,.14)":"transparent",color:"#e5e7eb",textDecoration:"none",opacity:has(f.file)?1:.45,pointerEvents:has(f.file)?"auto":"none"}},
+  h("span",{style:{fontWeight:600}},"⤓ "+f.label),
+  h("span",{style:{display:"block",color:"#9ca3af",fontSize:10.5,fontFamily:"ui-monospace,monospace",wordBreak:"break-all"}},f.file+(a?" · "+(a.size/1048576).toFixed(1)+" MB":""),a?.digest?h("span",{style:{display:"block"},title:"SHA-256 of this file as GitHub stores it"},"SHA-256 "+a.digest):null))};
+ const panel=open?h("div",{role:"dialog","aria-label":"XenSonar Desktop download","data-xen-desktop-download":"",style:{position:"fixed",top:64,left:12,zIndex:2147483646,width:440,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - 80px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"12px 14px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
+  h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline"}},h("b",{style:{fontSize:14}},"XenSonar Desktop"),
+   h("span",{style:{color:"#9ca3af"}},rel?.tag?"Version "+rel.tag.replace(/^desktop-v/,"")+(rel.date?" · "+rel.date:""):rel?.error==="offline"?"offline":rel?"":"…")),
+  h("div",{style:{color:"#a3a3a3",margin:"4px 0 8px"}},"The full instrument in its own window: native audio devices (WASAPI, Core Audio, ALSA / JACK), a VST3 / AU / LV2 plug-in rack, hardware MIDI. Everything is inside the download; after installing, one click starts it. The browser version stays as it is."),
+  rel?.error==="none"?h("div",{style:{color:"#fbbf24",marginBottom:8}},"No desktop release has been published yet."):null,
+  h("div",{role:"tablist",style:{display:"flex",gap:4,margin:"6px 0"}},...Object.entries(__XEN_DESKTOP_OS).map(([k,v])=>h("button",{key:k,type:"button",role:"tab","aria-selected":k===os,"data-xen-dl-tab":k,onClick:()=>setOs(k),style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(k===os?"#a78bfa":"#374151"),background:k===os?"rgba(167,139,250,.22)":"transparent",color:k===os?"#ede9fe":"#9ca3af",fontWeight:k===os?700:400}},v.tab))),
+  ...d.files.map(fileRow),
+  h("div",{style:sec},"Install — what you will see"),
+  h("ol",{style:{margin:0,paddingLeft:20,listStyle:"decimal"}},...d.steps.map((t,i)=>h("li",{key:i,style:{margin:"3px 0"}},...t.split("**").map((x,j)=>j%2?h("b",{key:j,style:{color:"#fff"}},x):x)))),
+  h("div",{style:{marginTop:6,padding:"6px 8px",borderLeft:"3px solid #fbbf24",background:"rgba(251,191,36,.07)",color:"#e5e7eb"}},h("b",null,"Why the warning: "),d.why),
+  h("div",{style:sec},"How these files were checked instead"),
+  h("ul",{style:{margin:0,paddingLeft:20,listStyle:"disc"}},
+   h("li",null,"Built only by GitHub’s build servers from the public source code",rel?.commit?h("span",null," (commit ",h("a",{href:repo+"/commit/"+rel.commit,target:"_blank",rel:"noopener",style:lnk},rel.commit.slice(0,7)),")"):null,"; no private computer touched the files."),
+   h("li",null,"Each file has a signed build provenance (GitHub attestation, Sigstore). It proves which repository, workflow and commit produced exactly this file. ",h("a",{href:repo+"/attestations",target:"_blank",rel:"noopener",style:lnk},"Attestations")),
+   h("li",null,"SHA-256 fingerprint of every file (shown above, and in SHA256SUMS.txt of the release)."),
+   h("li",null,"Automatic start test on all three systems before any release: the app starts and the instrument loads; on Linux in addition, sound from the page passes through a plug-in in the rack without a dropout. The reports are part of the release.")),
+  h("button",{type:"button",onClick:()=>setMore(m=>!m),style:{marginTop:6,color:"#93c5fd",textDecoration:"underline"}},more?"Less":"Verify it yourself (optional)"),
+  more?h("div",{style:{color:"#a3a3a3",marginTop:4}},"With the GitHub command line tool: ",h("code",{style:{color:"#e5e7eb",wordBreak:"break-all"}},"gh attestation verify <file> -R "+__XEN_DESKTOP_REPO),". Fingerprint only: Windows ",h("code",{style:{color:"#e5e7eb"}},"certutil -hashfile <file> SHA256"),", macOS / Linux ",h("code",{style:{color:"#e5e7eb"}},"shasum -a 256 <file>"),"."):null,
+  h("div",{style:sec},"What stays uncertain"),
+  h("ul",{style:{margin:0,paddingLeft:20,listStyle:"disc",color:"#d1d5db"}},
+   h("li",null,"No Microsoft or Apple signature: the system cannot name a verified publisher. The provenance above confirms the origin, but Windows and macOS do not read it."),
+   h("li",null,"Tested on build servers without real sound cards. Your audio interface, drivers and plug-ins have not been tested by us."),
+   h("li",null,"Third-party plug-ins run inside XenSonar: a plug-in that crashes can close the app."),
+   h("li",null,"Early version (0.x): settings and rack format may still change.")),
+  h("div",{style:sec},"Open source and licences"),
+  h("div",null,"Source code: ",h("a",{href:repo,target:"_blank",rel:"noopener",style:lnk},"github.com/"+__XEN_DESKTOP_REPO)," (public, everything in the download is built from it). XenSonar’s own licence: "+(__XEN_DESKTOP_OWN_LICENSE||"being finalised before the first release")+". Built with JUCE (AGPLv3 / commercial), Steinberg VST3 SDK (MIT), LV2 (ISC), and the system’s web view: Microsoft WebView2, Apple WebKit, WebKitGTK (LGPL)."),
+  h("div",{style:{display:"flex",justifyContent:"space-between",marginTop:10}},
+   h("a",{href:rel?.url||base,target:"_blank",rel:"noopener",style:lnk},"Release page"),
+   h("button",{type:"button",onClick:()=>setOpen(!1),style:{textDecoration:"underline"}},"Close"))):null;
  const btn=u.jsx("button",{type:"button",onClick:toggle,title:"Download XenSonar Desktop (native audio, VST3 / AU / LV2 plug-ins)","aria-expanded":open,"data-xen-desktop-download-btn":"",className:"h-[30px] rounded border border-violet-400/60 text-violet-200 hover:bg-violet-900/30",style:{flexShrink:0,width:30,minWidth:30,height:30,fontSize:15,lineHeight:1},children:"⤓"});
  return panel?u.jsxs(u.Fragment,{children:[btn,ao.createPortal(panel,document.body)]}):btn}
 const __xenFsKeyHint=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||"")?"Ctrl+Cmd+F (or the green window button)":"F11";
