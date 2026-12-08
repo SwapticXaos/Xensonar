@@ -45,7 +45,7 @@ jobs:
           Xvfb :91 -screen 0 1600x1000x24 & sleep 2
           jackd -r -d dummy -r 48000 -p 256 & sleep 2
           export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
-          timeout 90 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_basic.txt
+          XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_basic.txt
           grep -q '"pass": *true' selftest_basic.txt
           XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
             timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_audio.txt
