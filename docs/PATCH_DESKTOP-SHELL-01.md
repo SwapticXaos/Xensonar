@@ -89,7 +89,8 @@ report to a file (a Windows GUI app has no console).
   `XenSonar-Desktop-Windows-Setup.exe`, `XenSonar-Desktop-Windows-Portable.zip`, `XenSonar-Desktop-macOS.dmg`
   (universal, ad-hoc signed), `XenSonar-Desktop-Linux-amd64.deb`, `XenSonar-Desktop-Linux-x86_64.tar.gz`.
 
-Web page (DESKTOP-DL-02): a **⤓** button next to *Rec* opens the panel *XenSonar Desktop* with one tab per system
+Web page (DESKTOP-DL-02/03): the button **Download App** between *Package Station* and *Rec* (same lens style as
+Package Station, `[data-xen-header-download]`) opens the panel *XenSonar Desktop* with one tab per system
 (the visitor's system first) and, per tab:
 * the files (links to `releases/latest/download/<name>`), with size and SHA-256 from the GitHub API (`asset.digest`);
 * **Install — what you will see**: the clicks, including the expected warning (SmartScreen "Windows protected your PC" →
@@ -124,15 +125,13 @@ dependencies itself; macOS is drag-to-Applications.
 `XEN_DESKTOP_LOG=<file>` writes a progress log (start, server, served files, page state every 5 s, self-test); the CI
 start tests print it and upload a screenshot when the app does not report.
 
-## Open decisions (owner)
+## Decisions (owner, 2026-12-08)
 
-1. **JUCE licence.** JUCE is AGPLv3 or commercial. Publishing a binary means either releasing XenSonar under AGPLv3
-   (source open — it already is public, but has no licence) or a JUCE licence (Starter is free below a revenue limit;
-   check the current terms). No release before this is decided.
-2. **macOS signing.** Without an Apple Developer ID (yearly fee) and notarisation, macOS warns on first start
-   (right-click > Open). Windows: without a code-signing certificate SmartScreen warns ("More info > Run anyway").
-3. **ASIO** (Windows, lowest latency): needs the Steinberg ASIO SDK under its own licence; WASAPI for now.
-4. **CLAP** hosting: JUCE has none built in; later via the clap-juce-extensions / own host.
+1. **Licence: open source, GNU AGPL v3** (`LICENSE.md`, SPDX `AGPL-3.0-only`; JUCE under the same licence). The
+   Windows installer shows it, the `.deb` installs it to `/usr/share/doc/xensonar/`.
+2. **No paid signing** (Authenticode / Apple Developer ID): the download panel explains the warnings and how the files
+   were checked instead (build provenance, SHA-256, start tests).
+3. ASIO (Steinberg SDK licence) and CLAP hosting: later.
 
 ## Honest limits of this first step
 

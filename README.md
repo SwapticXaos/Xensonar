@@ -32,3 +32,8 @@ Zweig `reference/ts-400.2`: historischer TypeScript/React-Quellbaum (September),
 Zweig `reference/waypoints`: historische Runtimes 26.10.–W31 für die Herkunftsanalyse. Herkunftskarte: `docs/provenance/PROVENANCE.md`.
 
 Zweig `gpt-dub02`: parallele Echo-Linie DUB02 aus der GPT-Phase, zum Zusammenführen.
+
+## Lizenz
+
+XenSonar ist Open Source unter der **GNU Affero General Public License v3** (`LICENSE.md`, SPDX `AGPL-3.0-only`).
+Die Desktop-Version (`native/desktop/`) nutzt JUCE unter derselben Lizenz.

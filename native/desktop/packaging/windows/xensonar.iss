@@ -28,6 +28,7 @@ OutputBaseFilename=XenSonar-Desktop-Windows-Setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+LicenseFile=..\..\..\..\LICENSE.md
 UninstallDisplayIcon={app}\XenSonar.exe
 
 [Tasks]

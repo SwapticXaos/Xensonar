@@ -96,6 +96,8 @@ if(UNIX AND NOT APPLE)
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "libwebkit2gtk-4.1-0, libgtk-3-0, libasound2 | libasound2t64, libfreetype6, libfontconfig1")
   set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libjack-jackd2-0 | pipewire-jack")
   set(CPACK_GENERATOR "DEB;TGZ")
+  set(CPACK_RESOURCE_FILE_LICENSE ${XEN_ROOT}/LICENSE.md)
+  install(FILES ${XEN_ROOT}/LICENSE.md DESTINATION share/doc/xensonar COMPONENT app)
   # Only our own files: JUCE's install rules (headers, juceaide) stay out of the package.
   set(CPACK_INSTALL_CMAKE_PROJECTS "${CMAKE_BINARY_DIR};XenSonarDesktop;app;/")
   set(CPACK_STRIP_FILES ON)

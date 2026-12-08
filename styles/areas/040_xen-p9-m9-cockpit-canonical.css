@@ -331,6 +331,44 @@ html.xen-split-swapped .xen-quick-dock:is(.is-drag-moved,.is-dragging):not(.is-c
 @keyframes xenHeaderPackageBreathe{0%,100%{opacity:.90;filter:brightness(1)}55%{opacity:1;filter:brightness(1.16)}}
 @media(prefers-reduced-motion:reduce){[data-xen-header-package]::before{animation:none}}
 
+/* DESKTOP-DL-03: the desktop download sits between Package Station and Rec and wears the same lens button
+   (a copy of the rules above under its own attribute, so Package Station itself is untouched). */
+[data-xen-header-download]{
+ position:relative;isolation:isolate;min-height:30px;
+ padding:5px 13px 5px 25px;
+ border:1px solid #377b92;border-radius:999px;
+ color:#c8f4ff;
+ background:linear-gradient(155deg,#103748 0%,#08212e 43%,#03121b 100%);
+ box-shadow:inset 0 1px 0 #cbf7ff4b,inset 0 -2px 2px #000d,
+            0 0 0 1px #16495b68,0 2px 7px #0008;
+ text-shadow:0 0 4px #47beea48;
+ transition:background .14s,border-color .14s,box-shadow .14s,color .14s;
+}
+[data-xen-header-download]::before{
+ content:"";position:absolute;pointer-events:none;left:9px;top:50%;
+ width:9px;height:9px;box-sizing:border-box;border-radius:3px;
+ border:1px solid #defaffae;transform:translateY(-50%);
+ background:radial-gradient(circle at 40% 32%,#f0ffff 0%,#adefff 25%,#3ab7e7 64%,#145a7c 100%);
+ box-shadow:0 0 0 1px #001926,inset 0 1px 1px #fff8,0 0 6px #46d1f7a0;
+ animation:xenHeaderPackageBreathe 5.1s ease-in-out infinite;
+}
+[data-xen-header-download]::after{
+ content:"";position:absolute;pointer-events:none;top:2px;left:9px;right:11px;height:2px;
+ border-radius:3px;background:linear-gradient(90deg,transparent,#bfefff58 45%,transparent);
+}
+[data-xen-header-download]:hover,[data-xen-header-download][aria-expanded="true"]{
+ color:#e5faff;border-color:#76c8de;
+ background:linear-gradient(155deg,#165369,#0b2b3c 47%,#051822);
+ box-shadow:inset 0 1px 0 #e0fbff7b,inset 0 -2px 2px #010b12,
+            0 0 0 1px #29677b66,0 0 12px #3db6db45;
+}
+[data-xen-header-download]:hover::before,[data-xen-header-download][aria-expanded="true"]::before{
+ box-shadow:0 0 0 1px #001926,inset 0 1px 1px #fff8,0 0 10px #50d7ff;
+}
+[data-xen-header-download]:focus-visible{outline:2px solid #98ebff;outline-offset:2px}
+[data-xen-header-download]:active{filter:brightness(.88)}
+@media(prefers-reduced-motion:reduce){[data-xen-header-download]::before{animation:none}}
+
 
 /* Forge Naming Anker / isolated P2.8 UI patch.
    Optical echo of the PLAY legend; static off-white mint (no pink hover).

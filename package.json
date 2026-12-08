@@ -2,6 +2,7 @@
   "name": "xensonar",
   "version": "1.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "XenSonar — experimental, offline-capable microtonal browser instrument",
   "scripts": {
     "dev": "node tools/build.cjs && node server.js",
