@@ -8,7 +8,9 @@ const r = { title: document.title, secure: window.isSecureContext, isolated: win
   appMounted: !!document.querySelector('#root') && document.querySelector('#root').children.length > 0,
   downloadHidden: !document.querySelector('[data-xen-desktop-download-btn]'),
   waitedMs: Math.round(performance.now() - t0), ua: navigator.userAgent, errors: window.__xenDesktopErrors || [],
-  rootHtml: (document.querySelector('#root')?.outerHTML || 'no #root').slice(0, 300) };
+  rootHtml: (document.querySelector('#root')?.outerHTML || 'no #root').slice(0, 300),
+  doc: { readyState: document.readyState, htmlChars: document.documentElement.outerHTML.length, bodyChildren: document.body ? document.body.children.length : -1,
+    scripts: document.scripts.length, url: location.href, nav: JSON.stringify(performance.getEntriesByType('navigation')[0] || {}).slice(0, 400) } };
 r.info = await window.__XenDesktop.info();
 const access = await navigator.requestMIDIAccess();
 r.midiOutputs = [...access.outputs.values()].map(o => o.name);
