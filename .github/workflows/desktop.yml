@@ -184,7 +184,7 @@ jobs:
       - name: checksums + self-test reports
         run: |
           cd dist
-          cat selftest_*.txt > XenSonar-Desktop-Selftests.txt && rm selftest_*.txt
+          cat selftest_*.txt start_*.log > XenSonar-Desktop-Selftests.txt && rm -f selftest_*.txt start_*.log
           sha256sum XenSonar-Desktop-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: build provenance (each file tied to this repository, workflow and commit)
