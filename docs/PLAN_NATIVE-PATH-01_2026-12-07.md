@@ -160,3 +160,36 @@ What this means for the plan:
 - In a few hours, a framework plus ready-made plugins gets you a solid **plugin chain**. The professional DSP in it was written by others.
 - Xensonar is about 10.5 MB of its own source in 322 files, including 16 audio-worklet processors and its own spectral, morph, stretch and synthesis engines. No few-hour project replaces that.
 - What is right about the remark: for **latency and plugin integration**, a native shell is better than the browser. That is exactly what phases 3 and 4 address, without giving up the existing instrument.
+
+## Correction (8 Dec): scalar C++ gains little against V8 — the warpLayer port is not carried out
+
+Before porting `warpLayer`, I measured what C++ brings *without* SIMD. Code like `warpLayer`, full of branches and individual bin accesses, cannot be vectorised. Test: the same FFT, f64, N=2048, in the same harness (`tools/wasm-poc`, scalar build `-msimd128` off):
+
+| Variant | Factor against V8 JIT |
+|---|---|
+| C++ → WASM scalar | **1.27×** |
+| C++ → WASM SIMD | 1.37× (2.2× in the app wrapper with typed arrays) |
+
+V8 compiles typed-array loops so well that C++ only pulls clearly ahead where SIMD applies. The hot spots of the morph render are, by line profile:
+- the OLA loop (7.6 %);
+- cos / sin of the output phases (5.8 %);
+- atan2 of the source phases (5.2 %);
+- sqrt in `magAt` (5.4 %);
+- the branchy peak search.
+
+These are *not* SIMD-friendly loops, and the trig functions in WASM would need their own libm. So:
+
+- **Realistic gain of a full `warpLayer` / render port: ≈ 1.2–1.5×** instead of the 2–3× estimated above.
+- The output is not bit-identical: own trig functions and a different operation order.
+- Effort: 8–12 days.
+- **Every future morph fix would have to be made twice** (JS reference + C++).
+
+That ratio does not pay off. The step is therefore not carried out. Better levers for the Spectral Editor:
+1. **Algorithmic caching in JS, bit-identical:**
+   - magnitudes per source frame once instead of repeated `sqrt` in `magAt` / `realPeak` / `srcRegion`;
+   - `wsum` (Σw²) precomputed analytically instead of accumulated per frame.
+2. **Parallelism:**
+   - L and R in two workers when `ipdLock` is off;
+   - several jobs (preview / final render / analysis) side by side.
+3. **WASM only where SIMD applies:** FFT (done), sinc-80 granular renderer of the One-Shot Fills, EQ / filter banks.
+4. **Native (phases 3–4) for latency and plugins.** That is where native wins unconditionally. Next concrete step: build and measure P0-N from `reference/ts-400.2` with PipeWire on a real device.
