@@ -13,6 +13,8 @@ public:
 
 private:
     void timerCallback() override;
+    void onPageProbe (const juce::StringArray& tokens, const juce::String& raw);
+    void runSelfTest();
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     juce::WebBrowserComponent::Options makeOptions();
     juce::var midiPorts() const;
@@ -23,4 +25,7 @@ private:
     std::map<juce::String, std::unique_ptr<juce::MidiOutput>> outputs;
     std::map<const juce::MidiInput*, juce::String> inputIds;
     std::unique_ptr<juce::WebBrowserComponent> browser;
+    juce::String pageUrl;
+    bool selfTest = false, selfTestStarted = false, ready = false, reloadedForBridge = false;
+    juce::uint32 readyAt = 0, lastLogged = 0;
 };

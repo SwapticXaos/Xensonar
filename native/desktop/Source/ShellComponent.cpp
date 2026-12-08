@@ -17,23 +17,23 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
         if (browser) browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe());
     };
     xenLog ("web view created, loading " + url);
+    pageUrl = url;
     browser->goToURL (url);
-    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty())
-        startTimer (5000);   // timerCallback: page state into the log
-    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
-        juce::Timer::callAfterDelay (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue(), [self = juce::Component::SafePointer<ShellComponent> (this)]
-        {
-            if (self == nullptr) return;
-            xenLog ("self-test script starts");
-            // the test script: XEN_DESKTOP_SELFTEST_SCRIPT (a file) or the built-in basic probe; it ends with __xenSelfTestReport (result)
-            const auto file = juce::File (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}));
-            const auto body = file.existsAsFile() ? file.loadFileAsString()
-                                                  : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
-            self->browser->evaluateJavascript ("window.__xenSelfTestReport = r => window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [r], resultId: 999999 });\n"
-                                               "(async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ fatal: String(e && e.stack || e) }); } })();\n0;",
-                                               [] (juce::WebBrowserComponent::EvaluationResult r)
-                                               { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
-        });
+    selfTest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
+    startTimer (500);   // timerCallback: bridge watchdog, self-test start, progress log
+}
+
+void ShellComponent::runSelfTest()
+{
+    xenLog ("self-test script starts");
+    // the test script: XEN_DESKTOP_SELFTEST_SCRIPT (a file) or the built-in basic probe; it ends with __xenSelfTestReport (result)
+    const auto file = juce::File (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}));
+    const auto body = file.existsAsFile() ? file.loadFileAsString()
+                                          : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
+    browser->evaluateJavascript ("window.__xenSelfTestReport = r => window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [r], resultId: 999999 });\n"
+                                 "(async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ fatal: String(e && e.stack || e) }); } })();\n0;",
+                                 [] (juce::WebBrowserComponent::EvaluationResult r)
+                                 { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
 }
 
 ShellComponent::~ShellComponent()
@@ -180,14 +180,67 @@ void ShellComponent::handleIncomingMidiMessage (juce::MidiInput* source, const j
     });
 }
 
+/* Every 500 ms until the page is up with its bridge (then every 5 s, for the log only):
+   - WebView2 registers the scripts it injects at document start (JUCE's native integration and desktop_bridge.js)
+     asynchronously; the first navigation can run before that and the page then has neither window.__JUCE__ nor
+     window.__XenDesktop (seen on the Windows CI runner). A page that finished loading without them is loaded once more.
+   - The self-test (XEN_DESKTOP_SELFTEST) starts XEN_DESKTOP_SELFTEST_DELAY ms after the page and its bridge are ready. */
 void ShellComponent::timerCallback()
 {
-    browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.documentElement.outerHTML.length,"
+    // cheap on purpose: it runs while audio flows (no outerHTML: serialising the 10 MB page stalls it)
+    browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.body ? document.body.children.length : -1,"
                                  " !!window.__JUCE__, !!window.__XenDesktop, (document.querySelector('#root') || {children: []}).children.length,"
                                  " (window.__xenDesktopErrors || []).length].join(' ')",
-                                 [] (juce::WebBrowserComponent::EvaluationResult r)
+                                 [self = juce::Component::SafePointer<ShellComponent> (this)] (juce::WebBrowserComponent::EvaluationResult r)
                                  {
-                                     if (r.getError() != nullptr) xenLog ("page probe error: " + r.getError()->message);
-                                     else if (r.getResult() != nullptr) xenLog ("page: state scripts chars juce bridge rootChildren errors = " + r.getResult()->toString());
+                                     if (self == nullptr) return;
+                                     if (r.getError() != nullptr) { xenLog ("page probe error: " + r.getError()->message); return; }
+                                     if (r.getResult() == nullptr) return;
+                                     const auto state = r.getResult()->toString();
+                                     self->onPageProbe (juce::StringArray::fromTokens (state, " ", {}), state);
                                  });
+}
+
+void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String& raw)
+{
+    const auto now = juce::Time::getMillisecondCounter();
+    if (now - lastLogged >= 5000)
+    {
+        xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors = " + raw);
+        lastLogged = now;
+    }
+    if (t.size() < 7 || t[0] != "complete")
+        return;
+    const bool bridge = t[3] == "true" && t[4] == "true";
+    if (! bridge)
+    {
+        if (! reloadedForBridge)
+        {
+            reloadedForBridge = true;
+            xenLog ("page loaded without its bridge (web view not ready at the first navigation): loading it again");
+            browser->goToURL (pageUrl);
+        }
+        return;
+    }
+    if (! ready)
+    {
+        ready = true;
+        readyAt = now;
+        xenLog ("page and bridge ready");
+        stopTimer();
+        startTimer (selfTest ? 500 : 5000);
+    }
+    if (selfTest && ! selfTestStarted
+        && (int) (now - readyAt) >= juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue())
+    {
+        selfTestStarted = true;
+        runSelfTest();
+    }
+    if (! selfTest || selfTestStarted)
+    {
+        if (! juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty())
+            stopTimer();
+        else if (getTimerInterval() != 5000)
+            startTimer (5000);
+    }
 }
