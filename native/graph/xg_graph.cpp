@@ -1,5 +1,6 @@
 // Busses, channel mixing (Blink's AudioBus::SumFrom rules), pull rendering and the context.
 #include "xg_node.h"
+#include "xg_script.h"
 
 namespace xg
 {

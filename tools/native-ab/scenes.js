@@ -163,6 +163,42 @@
     ['analyser-pass', (ctx) => {
       const o = ctx.createOscillator(), a = ctx.createAnalyser(); o.connect(a); out(ctx, a); o.start(0);
     }],
+    // ---- AudioWorklets (native: JavaScriptCore in xg_render)
+    ['worklet-gain-arate', async (ctx) => {
+      await ctx.audioWorklet.addModule(mod(`class G extends AudioWorkletProcessor{static get parameterDescriptors(){return [{name:'gain',defaultValue:.5,minValue:0,maxValue:2,automationRate:'a-rate'}]}
+        process(inputs,outputs,p){const x=inputs[0],y=outputs[0],g=p.gain;for(let c=0;c<y.length;c++){const a=x[c]||x[0],b=y[c];if(!a)continue;
+          for(let i=0;i<b.length;i++)b[i]=a[i]*(g.length>1?g[i]:g[0])}return true}}registerProcessor('ab-gain',G)`));
+      const s = src(ctx, chirp(ctx, 1, 2)), w = new AudioWorkletNode(ctx, 'ab-gain');
+      w.parameters.get('gain').setValueAtTime(0.2, 0.1); w.parameters.get('gain').linearRampToValueAtTime(1.5, 0.6);
+      s.connect(w); out(ctx, w);
+    }],
+    ['worklet-synth-krate-time', async (ctx) => {
+      await ctx.audioWorklet.addModule(mod(`class S extends AudioWorkletProcessor{static get parameterDescriptors(){return [{name:'freq',defaultValue:220,minValue:20,maxValue:4000,automationRate:'k-rate'}]}
+        constructor(o){super();this.ph=0;this.mul=o.processorOptions.mul;this.table=o.processorOptions.table}
+        process(i,outputs,p){const o=outputs[0],f=p.freq[0];for(let k=0;k<o[0].length;k++){this.ph+=f/sampleRate;const v=Math.sin(2*Math.PI*this.ph)*this.mul*this.table[(currentFrame+k)%4];o[0][k]=v;o[1][k]=v*0.5}
+          return currentTime<0.75}}registerProcessor('ab-synth',S)`));
+      const w = new AudioWorkletNode(ctx, 'ab-synth', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
+        parameterData: { freq: 330 }, processorOptions: { mul: 0.4, table: new Float32Array([1, 0.9, 0.8, 0.95]) } });
+      w.parameters.get('freq').setValueAtTime(550, 0.3);
+      out(ctx, w);
+    }],
+    ['worklet-dynamic-channels', async (ctx) => {
+      await ctx.audioWorklet.addModule(mod(`class P extends AudioWorkletProcessor{process(inputs,outputs){const x=inputs[0],y=outputs[0];
+        for(let c=0;c<y.length;c++){if(x[c])y[c].set(x[c]);else y[c].fill(x.length?0:0.1)}return true}}registerProcessor('ab-pass',P)`));
+      const s = src(ctx, chirp(ctx, 0.5, 2)), w = new AudioWorkletNode(ctx, 'ab-pass'), g = ctx.createGain();
+      g.gain.value = 0.5; s.connect(w); w.connect(g); out(ctx, g);
+      const lone = new AudioWorkletNode(ctx, 'ab-pass'), g2 = ctx.createGain(); g2.gain.value = 0.3; lone.connect(g2); out(ctx, g2);
+    }],
+    ['worklet-wasm-module-option', async (ctx) => {
+      // f(x) = x * 0.5 as WebAssembly; the compiled module travels in processorOptions (Entrophon's path)
+      const bytes = new Uint8Array([0,97,115,109,1,0,0,0, 1,6,1,96,1,125,1,125, 3,2,1,0, 7,5,1,1,102,0,0, 10,12,1,10,0,32,0,67,0,0,0,63,148,11]);
+      const module = await WebAssembly.compile(bytes);
+      await ctx.audioWorklet.addModule(mod(`class Wm extends AudioWorkletProcessor{constructor(o){super();this.f=new WebAssembly.Instance(o.processorOptions.module).exports.f}
+        process(inputs,outputs){const x=inputs[0],y=outputs[0];for(let c=0;c<y.length;c++){if(!x[c])continue;for(let i=0;i<128;i++)y[c][i]=this.f(x[c][i])}return true}}registerProcessor('ab-wasm',Wm)`));
+      const s = src(ctx, chirp(ctx, 1, 2)), w = new AudioWorkletNode(ctx, 'ab-wasm', { processorOptions: { module } });
+      s.connect(w); out(ctx, w);
+    }],
   ];
+  function mod(code) { return URL.createObjectURL(new Blob([code], { type: 'text/javascript' })); }
   root.__abScenes = scenes;
 })(typeof window !== 'undefined' ? window : globalThis);

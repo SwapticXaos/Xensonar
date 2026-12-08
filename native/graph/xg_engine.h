@@ -16,7 +16,10 @@
      ["prop", node, "name", value]             ["start", node, when, offset|null, duration|null]   ["stop", node, when]
      ["wave", id, [real], [imag], disableNormalization]
      ["buffer", id, sampleRate, length, [[ch0], [ch1], ...]]   (or data via uploadBuffer)
-     ["analyse", node]                         ["close"]                                                         */
+     ["analyse", node]                         ["close"]
+     ["module", "code"]                        evaluated in the context's AudioWorkletGlobalScope (xg_script.h)
+     ["port", node, "json"]                    a message to a worklet processor's port
+     create type "worklet": options {"spec": "<JSON text>"}, see WorkletNode in xg_script.h               */
 #include "xg_nodes.h"
 #include <atomic>
 #include <mutex>

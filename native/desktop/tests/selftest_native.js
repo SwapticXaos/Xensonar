@@ -27,9 +27,29 @@ const ended = new Promise(res => { bs.onended = () => res(performance.now()); })
 const startedAt = performance.now(); bs.start();
 const endAt = await Promise.race([ended, wait(3000).then(() => -1)]);
 r.bufferEndedAfterMs = endAt < 0 ? null : Math.round(endAt - startedAt);
+// AudioWorklet in the native scope: a processor with a parameter, processorOptions, both port directions
+const code = `class T extends AudioWorkletProcessor{static get parameterDescriptors(){return [{name:'level',defaultValue:0.25}]}
+  constructor(o){super();this.k=o.processorOptions.k;this.n=0;this.port.onmessage=e=>{this.port.postMessage({echo:e.data,frame:currentFrame,sr:sampleRate,buf:new Float32Array([1.5,-2])})}}
+  process(i,o,p){const y=o[0];for(let c=0;c<y.length;c++)for(let k=0;k<128;k++)y[c][k]=p.level[0]*this.k*Math.sin(++this.n*0.05);return true}}
+  registerProcessor('selftest-tone',T)`;
+try {
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  const w = new AudioWorkletNode(ctx, 'selftest-tone', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { k: 2 } });
+  r.workletInstanceof = w instanceof AudioWorkletNode && w.parameters.get('level') instanceof AudioParam;
+  w.connect(ctx.destination);
+  const reply = new Promise(res => { w.port.onmessage = e => res(e.data); });
+  w.port.postMessage({ hello: 'wörld', n: [1, 2, 3] });
+  const got = await Promise.race([reply, wait(3000).then(() => null)]);
+  r.workletReply = got && { echo: got.echo, frame: got.frame > 0, sr: got.sr, buf: got.buf instanceof Float32Array ? Array.from(got.buf) : null };
+  await wait(400);
+  const st2 = await D.rack.state();
+  r.workletPeak = Math.max(0, ...st2.nativeContexts.filter(c => c.ctx === ctx._cid).map(c => c.peak));
+} catch (e) { r.workletError = String(e && e.stack || e); }
 await ctx.close();
 r.errors = window.__xenDesktopErrors.slice(0, 5);
 r.pass = r.active && r.isNative && r.instanceofAudioContext && r.instanceofAudioNode && r.state === 'running'
   && r.clockRatio > 0.9 && r.clockRatio < 1.1 && r.contextPeak > 0.4 && r.outputPeak > 0.005 && r.analyserPeak > 0.3
-  && r.bufferEndedAfterMs !== null && r.bufferEndedAfterMs >= 80;
+  && r.bufferEndedAfterMs !== null && r.bufferEndedAfterMs >= 80
+  && r.workletInstanceof && !!r.workletReply && r.workletReply.echo.hello === 'wörld' && r.workletReply.buf?.[1] === -2
+  && r.workletPeak > 0.4;
 __xenSelfTestReport(r);

@@ -5,6 +5,9 @@ NativeAudioHost::NativeAudioHost()
     : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true))
 {
     for (auto& t : table) t.store (nullptr);
+   #if XG_HAVE_JSC
+    xg::warmUpJavaScriptCore();   // JavaScriptCore initialises on this (main) thread, not on the audio thread
+   #endif
     startTimer (10);
 }
 

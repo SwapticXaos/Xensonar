@@ -528,6 +528,175 @@
     return h;
   }
 
+  // ------------------------------------------------------------------ worklet messages (same format as xg_jsc_prelude.js)
+
+  const TAG = '\u0001t';
+  const wasmBytes = new WeakMap();      // WebAssembly.Module -> bytes (recorded while the shim is installed)
+  function b64(u8) {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function unb64(t) {
+    const bin = atob(t), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  function enc(v) {
+    if (v === undefined) return { [TAG]: 'undefined' };
+    if (v === null || typeof v !== 'object') {
+      if (typeof v === 'number' && !Number.isFinite(v)) return { [TAG]: 'number', v: String(v) };
+      return typeof v === 'bigint' ? Number(v) : typeof v === 'function' ? null : v;
+    }
+    if (ArrayBuffer.isView(v)) return { [TAG]: v.constructor.name, b: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return { [TAG]: 'ArrayBuffer', b: b64(new Uint8Array(v)) };
+    if (typeof WebAssembly !== 'undefined' && v instanceof WebAssembly.Module) {
+      const bytes = wasmBytes.get(v);
+      if (!bytes) console.warn('[xensonar native audio] a WebAssembly.Module compiled before the native engine started cannot be sent to a worklet');
+      return bytes ? { [TAG]: 'WebAssembly.Module', b: b64(bytes) } : null;
+    }
+    if (Array.isArray(v)) return v.map(enc);
+    if (v instanceof Map) return { [TAG]: 'Map', e: [...v].map(([k, x]) => [enc(k), enc(x)]) };
+    if (v instanceof Set) return { [TAG]: 'Set', e: [...v].map(enc) };
+    if (v instanceof Date) return { [TAG]: 'Date', v: v.getTime() };
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = enc(v[k]);
+    return o;
+  }
+  function dec(v) {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(dec);
+    const t = v[TAG];
+    if (t !== undefined) {
+      if (t === 'undefined') return undefined;
+      if (t === 'number') return Number(v.v);
+      if (t === 'ArrayBuffer') return unb64(v.b).buffer;
+      if (t === 'WebAssembly.Module') { const bytes = unb64(v.b), m = new WebAssembly.Module(bytes); wasmBytes.set(m, bytes); return m; }
+      if (t === 'Map') return new Map(v.e.map(([k, x]) => [dec(k), dec(x)]));
+      if (t === 'Set') return new Set(v.e.map(dec));
+      if (t === 'Date') return new Date(v.v);
+      const C = root[t], u = unb64(v.b);
+      return C === DataView ? new DataView(u.buffer) : typeof C === 'function' ? new C(u.buffer) : u;
+    }
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = dec(v[k]);
+    return o;
+  }
+  function trackWebAssembly() {
+    const W = root.WebAssembly;
+    if (!W || W.__xenTracked) return;
+    const copy = (b) => ArrayBuffer.isView(b) ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength).slice() : new Uint8Array(b).slice();
+    const Module = W.Module, compile = W.compile, instantiate = W.instantiate;
+    const Tracked = function Module(bytes) { const m = new Module(bytes); wasmBytes.set(m, copy(bytes)); return m; };
+    Tracked.prototype = Module.prototype;
+    Object.setPrototypeOf(Tracked, Module);
+    W.Module = Tracked;
+    W.compile = (bytes) => compile.call(W, bytes).then((m) => { wasmBytes.set(m, copy(bytes)); return m; });
+    W.instantiate = (src, imports) => {
+      if (src instanceof Module) return instantiate.call(W, src, imports);
+      const bytes = copy(src);
+      return instantiate.call(W, src, imports).then((r) => { wasmBytes.set(r.module, bytes); return r; });
+    };
+    if (W.compileStreaming) W.compileStreaming = (r) => Promise.resolve(r).then((x) => x.arrayBuffer()).then((b) => W.compile(b));
+    if (W.instantiateStreaming) W.instantiateStreaming = (r, imp) => Promise.resolve(r).then((x) => x.arrayBuffer()).then((b) => W.instantiate(b, imp));
+    W.__xenTracked = true;
+  }
+
+  // ------------------------------------------------------------------ AudioWorklet
+
+  /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
+     read here as well (the node's AudioParams must exist as soon as it is constructed). */
+  class NativeAudioWorklet {
+    constructor(ctx) { this._ctx = ctx; this._processors = new Map(); this._loaded = new Map(); }
+    addModule(url) {
+      const ctx = this._ctx;
+      if (!ctx._worklets) return Promise.reject(new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError'));
+      const key = String(url);
+      if (this._loaded.has(key)) return this._loaded.get(key);
+      const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((code) => {
+        const found = new Map();
+        class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
+        try {
+          // eslint-disable-next-line no-new-func
+          new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentTime', 'currentFrame', code)(
+            (name, cls) => { found.set(name, (cls && cls.parameterDescriptors) || []); }, Base, ctx.sampleRate, 0, 0);
+        } catch (e) {
+          if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
+          dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
+        }
+        for (const [name, d] of found) this._processors.set(name, Array.from(d || []));
+        ctx._send(['module', code]);
+        ctx._flush();
+      });
+      this._loaded.set(key, p);
+      p.catch(() => this._loaded.delete(key));
+      return p;
+    }
+  }
+
+  class NativeMessagePort extends EventTarget {
+    constructor(node) { super(); this._node = node; this._onmessage = null; this.onmessageerror = null; }
+    get onmessage() { return this._onmessage; }
+    set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
+    postMessage(data) {
+      const n = this._node;
+      n._ctx._send(['port', n._id, JSON.stringify(enc(data))]);
+    }
+    start() {}
+    close() { this._closed = true; }
+    _deliver(data) {
+      if (this._closed) return;
+      const ev = new MessageEvent('message', { data });
+      try { this._onmessage?.call(this, ev); } catch (e) { setTimeout(() => { throw e; }); }
+      this.dispatchEvent(ev);
+    }
+  }
+
+  class NativeAudioWorkletNode extends NativeAudioNode {
+    constructor(ctx, name, options = {}) {
+      if (!(ctx instanceof NativeAudioContext)) throw new TypeError('AudioWorkletNode: not a native context');
+      const descriptors = ctx.audioWorklet._processors.get(name);
+      if (!descriptors) throw new DOMException(`AudioWorkletNode cannot be created: The node name '${name}' is not defined in AudioWorkletGlobalScope.`, 'InvalidStateError');
+      const o = options || {};
+      const nIn = o.numberOfInputs ?? 1, nOut = o.numberOfOutputs ?? 1;
+      if (nIn === 0 && nOut === 0) throw new DOMException('AudioWorkletNode: no inputs and no outputs', 'NotSupportedError');
+      const occ = o.outputChannelCount ? Array.from(o.outputChannelCount, (x) => x | 0) : null;
+      if (occ && occ.length !== nOut) throw new DOMException('outputChannelCount does not match numberOfOutputs', 'IndexSizeError');
+      const data = o.parameterData || {};
+      const params = descriptors.map((d) => [String(d.name), +(d.defaultValue ?? 0), +(d.minValue ?? -3.4028234663852886e38),
+        +(d.maxValue ?? 3.4028234663852886e38), d.automationRate === 'k-rate' ? 'k-rate' : 'a-rate']);
+      const forProcessor = { numberOfInputs: nIn, numberOfOutputs: nOut, parameterData: data, processorOptions: o.processorOptions };
+      if (occ) forProcessor.outputChannelCount = occ;
+      for (const k of ['channelCount', 'channelCountMode', 'channelInterpretation']) if (o[k] !== undefined) forProcessor[k] = o[k];
+      const spec = { name, numberOfInputs: nIn, numberOfOutputs: nOut, params, parameterData: data, processorOptions: JSON.stringify(enc(forProcessor)) };
+      if (occ) spec.outputChannelCount = occ;
+      super(ctx, 'worklet', nIn, nOut, { spec: JSON.stringify(spec) }, { count: o.channelCount ?? 2, mode: o.channelCountMode ?? 'max', interp: o.channelInterpretation ?? 'speakers' });
+      for (const k of ['channelCount', 'channelCountMode', 'channelInterpretation']) if (o[k] !== undefined) this[k] = o[k];
+      const map = new Map();
+      for (const [pn, def, min, max, rate] of params) {
+        const p = this._param(pn, def, min, max, rate);
+        if (data[pn] !== undefined) p._v = p._clamp(+data[pn]);
+        map.set(pn, p);
+      }
+      this.parameters = map;
+      this.port = new NativeMessagePort(this);
+      this._onprocessorerror = null;
+      ctx._active.add(this);           // a live processor keeps its node, as in the browser
+    }
+    get onprocessorerror() { return this._onprocessorerror; }
+    set onprocessorerror(f) { this._onprocessorerror = typeof f === 'function' ? f : null; }
+    _onMessage(m) {
+      if (m.k === 'm') this.port._deliver(dec(m.d));
+      else if (m.k === 'processorerror') {
+        console.error('[xensonar native audio] AudioWorkletProcessor error: ' + m.m);
+        const ev = new ErrorEvent('processorerror', { message: m.m });
+        try { this._onprocessorerror?.call(this, ev); } catch (e) { setTimeout(() => { throw e; }); }
+        this.dispatchEvent(ev);
+        this._ctx._active.delete(this);
+      } else if (m.k === 'done') this._ctx._active.delete(this);
+    }
+  }
+
   class NativeAudioContext extends EventTarget {
     constructor(options = {}, transport = null) {
       super();
@@ -543,13 +712,15 @@
       }) || {};
       this._sampleRate = info.sampleRate || options.sampleRate || 48000;
       this._baseLatency = info.baseLatency ?? 128 / this._sampleRate;
+      this._worklets = !!info.worklets;
+      this._active = new Set();
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
       this._state = 'suspended';
       this.onstatechange = null;
       this.destination = new NativeDestination(this, info.channels || 2);
       contexts.set(this._cid, this);
-      this.audioWorklet = { addModule: (url, o) => this._transport.addModule ? this._transport.addModule(this._cid, url, o) : Promise.reject(new Error('AudioWorklet not available in the native engine yet')) };
+      this.audioWorklet = new NativeAudioWorklet(this);
       this.listener = null;
       if (info.autoStart !== false) Promise.resolve().then(() => this.resume());
     }
@@ -589,6 +760,14 @@
       } else if (e.type === 'analyser') {
         const n = ref?.deref?.();
         n?._onSnapshot?.(e.data);
+      } else if (e.type === 'message') {
+        let m;
+        try { m = JSON.parse(e.text); } catch (_) { return; }
+        if (m.k === 'log') { (m.l >= 2 ? console.error : m.l === 1 ? console.warn : console.log)('[AudioWorklet] ' + m.m); return; }
+        if (m.k === 'moduleerror') { console.error('[xensonar native audio] AudioWorklet module failed: ' + m.m); return; }
+        const n = ref?.deref?.();
+        if (n && n._onMessage) n._onMessage(m);
+        else for (const w of this._active) if (w._id === e.node) { w._onMessage(m); break; }
       } else if (e.type === 'reduction') {
         const n = ref?.deref?.(); if (n) n._reduction = e.value;
       }
@@ -657,7 +836,11 @@
     createScriptProcessor() { return unsupported('createScriptProcessor'); }
   }
 
-  function unsupported(what) { throw new DOMException(what + ' is not available in the native engine yet', 'NotSupportedError'); }
+  function unsupported(what) {
+    const msg = what + ' is not available in the native engine yet';
+    try { console.warn('[xensonar native audio] ' + msg); } catch (_) {}
+    throw new DOMException(msg, 'NotSupportedError');
+  }
 
   // ------------------------------------------------------------------ record transport (A/B tests)
 
@@ -665,7 +848,7 @@
     const log = [];
     return {
       log,
-      open: (cid, o) => ({ sampleRate: o.sampleRate || 48000, autoStart: false }),
+      open: (cid, o) => ({ sampleRate: o.sampleRate || 48000, autoStart: false, worklets: true }),
       post: (cid, text) => { for (const c of JSON.parse(text)) log.push(c); },
       upload: (cid, id, sr, length, chans) => { log.push(['buffer', id, sr, length, chans.map((c) => floatArray(c))]); },
       close: () => {},
@@ -675,7 +858,8 @@
   // ------------------------------------------------------------------ install
 
   const shim = {
-    NativeAudioContext, NativeAudioNode, NativeAudioParam, NativeScheduledSource, createRecordTransport, contexts,
+    NativeAudioContext, NativeAudioNode, NativeAudioParam, NativeScheduledSource, NativeAudioWorkletNode, createRecordTransport, contexts,
+    encodeMessage: (v) => JSON.stringify(enc(v)), decodeMessage: (t) => dec(JSON.parse(t)), trackWebAssembly,
     Real,
     /* events from the shell: [{ctx, type:'clock'|'ended'|'analyser'|'reduction', ...}] */
     dispatch(events) {
@@ -701,16 +885,20 @@
       also(root.AudioScheduledSourceNode, NativeScheduledSource);
       also(root.BaseAudioContext, NativeAudioContext);
       also(Real.AudioContext, NativeAudioContext);
-      if (Real.AudioWorkletNode) {
-        root.AudioWorkletNode = function AudioWorkletNode(ctx, name, options) {
-          if (ctx instanceof NativeAudioContext) {
-            if (!ctx._transport.workletNode) unsupported('AudioWorkletNode');
-            return ctx._track(ctx._transport.workletNode(ctx, name, options || {}));
-          }
-          return new Real.AudioWorkletNode(ctx, name, options);
-        };
-        root.AudioWorkletNode.prototype = Real.AudioWorkletNode.prototype;
-      }
+      const W = function AudioWorkletNode(ctx, name, options) {
+        if (!new.target) throw new TypeError("Failed to construct 'AudioWorkletNode': Please use the 'new' operator");
+        if (ctx instanceof NativeAudioContext) return ctx._track(new NativeAudioWorkletNode(ctx, name, options || {}));
+        if (!Real.AudioWorkletNode) unsupported('AudioWorkletNode');
+        return new Real.AudioWorkletNode(ctx, name, options);
+      };
+      if (Real.AudioWorkletNode) W.prototype = Real.AudioWorkletNode.prototype;
+      root.AudioWorkletNode = W;
+      also(W, NativeAudioWorkletNode);
+      also(Real.AudioWorkletNode, NativeAudioWorkletNode);
+      // A worklet in the native engine cannot share memory with the page: the app takes its message-port path
+      // (as in a browser without cross-origin isolation) instead of the SharedArrayBuffer one.
+      try { Object.defineProperty(root, 'crossOriginIsolated', { get: () => false, configurable: true }); } catch {}
+      trackWebAssembly();
       return true;
     },
   };

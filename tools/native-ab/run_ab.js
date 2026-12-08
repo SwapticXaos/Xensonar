@@ -11,9 +11,20 @@ const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
   const browser = await chromium.launch();
   const page = await browser.newPage();
   page.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); });
-  await page.goto('about:blank');
+  // a secure context (AudioWorklet needs one): a blank page from a loopback server
+  const server = require('http').createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<!doctype html><title>ab</title>'); });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.addScriptTag({ content: fs.readFileSync(SHIM, 'utf8') });
   await page.addScriptTag({ content: fs.readFileSync(path.join(HERE, 'scenes.js'), 'utf8') });
+  // scenes use the plain API: AudioWorkletNode picks the shim's node for a shim context (install() does this in the app)
+  await page.evaluate(() => {
+    const RealW = window.AudioWorkletNode, shim = window.__xenNativeAudioShim;
+    shim.trackWebAssembly();
+    window.AudioWorkletNode = function AudioWorkletNode(ctx, name, o) {
+      return ctx instanceof shim.NativeAudioContext ? ctx._track(new shim.NativeAudioWorkletNode(ctx, name, o || {})) : new RealW(ctx, name, o);
+    };
+  });
   const scenes = await page.evaluate(() => window.__abScenes.map((s) => [s[0], s[2] ?? null]));
   let failed = 0;
   const rows = [];
@@ -24,13 +35,13 @@ const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
       const build = window.__abScenes.find((s) => s[0] === name)[1];
       const len = SR * SECONDS;
       const off = new OfflineAudioContext(CH, len, SR);
-      build(off);
+      await build(off);
       const buf = await off.startRendering();
       const ref = new Float32Array(len * CH);
       for (let c = 0; c < CH; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) ref[i * CH + c] = d[i]; }
       const shim = window.__xenNativeAudioShim, tr = shim.createRecordTransport();
       const ctx = new shim.NativeAudioContext({ sampleRate: SR }, tr);
-      build(ctx);
+      await build(ctx);
       ctx._flush();
       const bytes = new Uint8Array(ref.buffer); let bin = '';
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -50,6 +61,7 @@ const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
     console.log(rows[rows.length - 1]);
   }
   await browser.close();
+  server.close();
   console.log(`\n${rows.length - failed} passed, ${failed} failed (gate ${GATE_DB} dBFS) · files in ${WORK}`);
   process.exit(failed ? 1 : 0);
 })();

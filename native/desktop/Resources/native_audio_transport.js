@@ -65,7 +65,7 @@
     open(cid, o) {
       const sr = o.sampleRate || info.sampleRate || 48000;
       send({ t: 'open', c: cid, sr });
-      return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2 };
+      return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2, worklets: !!info.worklets };
     },
     // non-ASCII only occurs inside JSON strings; \uXXXX keeps it intact through the web view's ASCII message path
     post(cid, text) { send({ t: 'post', c: cid, j: text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) }); },

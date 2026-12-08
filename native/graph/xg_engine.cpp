@@ -1,5 +1,6 @@
 // Command layer: a small JSON reader, command building on the message thread, application on the audio thread.
 #include "xg_engine.h"
+#include "xg_script.h"
 #include <cstdlib>
 #include <limits>
 
@@ -166,6 +167,33 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
     if (type == "merger") return std::make_unique<ChannelMergerNode> (ctx, std::clamp ((int) num ("numberOfInputs", 6), 1, kMaxChannels));
     if (type == "analyser") return std::make_unique<AnalyserNode> (ctx);
     if (type == "convolver") return std::make_unique<ConvolverNode> (ctx);
+    if (type == "worklet")
+    {
+        // the shim sends the whole AudioWorkletNode description as one JSON text in "spec"
+        auto it = o.find ("spec");
+        if (it == o.end() || it->second.kind != Value::Kind::String) return nullptr;
+        const std::string& text = it->second.str;
+        Reader r { text.data(), text.data() + text.size() };
+        Json j = r.value();
+        if (! r.ok || j.t != Json::T::Obj) return nullptr;
+        auto field = [&] (const char* k) -> const Json* { for (auto& [key, v] : j.o) if (key == k) return &v; return nullptr; };
+        auto str = [&] (const char* k) { auto* v = field (k); return v && v->t == Json::T::Str ? v->s : std::string(); };
+        auto integer = [&] (const char* k, int d) { auto* v = field (k); return v ? v->i (d) : d; };
+        std::vector<int> outCount;
+        if (auto* oc = field ("outputChannelCount"); oc && oc->t == Json::T::Arr)
+            for (auto& x : oc->a) outCount.push_back (std::clamp (x.i (1), 1, kMaxChannels));
+        std::vector<WorkletNode::ParamSpec> specs;
+        if (auto* ps = field ("params"); ps && ps->t == Json::T::Arr)
+            for (auto& x : ps->a)
+                if (x.t == Json::T::Arr && x.a.size() >= 5)
+                    specs.push_back ({ x.strAt (0), (float) x.numAt (1, 0), (float) x.numAt (2, -3.4028235e38), (float) x.numAt (3, 3.4028235e38), x.strAt (4) != "k-rate" });
+        std::map<std::string, float> data;
+        if (auto* pd = field ("parameterData"); pd && pd->t == Json::T::Obj)
+            for (auto& [k, v] : pd->o) data[k] = (float) v.num (0);
+        return std::make_unique<WorkletNode> (ctx, str ("name"), std::clamp (integer ("numberOfInputs", 1), 0, 32),
+                                              std::clamp (integer ("numberOfOutputs", 1), 0, 32), std::move (outCount),
+                                              std::move (specs), std::move (data), str ("processorOptions"));
+    }
     return nullptr;
 }
 
@@ -174,7 +202,7 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
 struct Command
 {
     enum class Op { Create, Release, Connect, ConnectParam, Disconnect, DisconnectParam, Param, Prop, Start, Stop,
-                    Wave, Buffer, Analyse, Close } op;
+                    Wave, Buffer, Analyse, Module, Port, Close } op;
     int a = -1, b = -1, c = -1, d = -1;
     double x = 0, y = 0, z = 0, w = 0;
     bool flag = false;
@@ -345,6 +373,8 @@ bool Engine::post (const std::string& text, std::string* error)
             c.buffer = data;
         }
         else if (op == "analyse") { c.op = Command::Op::Analyse; c.a = j.intAt (1); }
+        else if (op == "module") { c.op = Command::Op::Module; c.name = j.strAt (1); }
+        else if (op == "port") { c.op = Command::Op::Port; c.a = j.intAt (1); c.name = j.strAt (2); }
         else if (op == "close") c.op = Command::Op::Close;
         else continue;
         batch->commands.push_back (std::move (c));
@@ -391,6 +421,21 @@ void Engine::apply (Command& c)
         case Op::Wave: ctx.addWave (c.a, c.wave); break;
         case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
         case Op::Analyse: if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a))) an->snapshotRequested = true; break;
+        case Op::Module:
+        {
+            ScriptHost* host = ctx.script();
+            std::string error = host ? std::string() : std::string ("AudioWorklet is not available in this build");
+            if (! host || ! host->evaluate (c.name, error))
+            {
+                OutEvent e { OutEvent::Kind::Message };
+                std::string m;
+                for (char ch : error) { if (ch == '"' || ch == '\\') m += '\\'; m += (ch == '\n' || ch == '\r') ? ' ' : ch; }
+                e.text = "{\"k\":\"moduleerror\",\"m\":\"" + m + "\"}";
+                ctx.emit (std::move (e));
+            }
+            break;
+        }
+        case Op::Port: if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); break;
         case Op::Close: break;
     }
 }
@@ -418,6 +463,7 @@ void Engine::renderQuantum (float* const* out, int ch)
 
 void Engine::applyPending()
 {
+    if (ctx.scriptHost) ctx.scriptHost->setTime (ctx.frame);   // port messages see this quantum's currentFrame
     // apply queued batches (between quanta), hand spent ones back
     for (size_t t = toTail.load (std::memory_order_relaxed); t != toHead.load (std::memory_order_acquire); )
     {

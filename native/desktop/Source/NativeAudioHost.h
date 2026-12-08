@@ -1,6 +1,9 @@
 #pragma once
 #include <JuceHeader.h>
 #include "xg_engine.h"
+#if XG_HAVE_JSC
+ #include "xg_jsc.h"
+#endif
 
 /* NATIVE-GRAPH-01: the page's AudioContexts rendered natively (native/graph), as one source in the shell's graph.
 
@@ -29,6 +32,7 @@ public:
     void closeAll();
 
     double getDeviceRate() const                  { return deviceRate.load(); }
+    static bool hasWorklets()                     { return XG_HAVE_JSC != 0; }
     juce::var getStats() const;
     std::function<void (const juce::var& events)> sendEvents;   // message thread: deliver to the page
 
@@ -54,7 +58,12 @@ public:
 private:
     struct Context
     {
-        explicit Context (double r) : engine (r, 2), rate (r) {}
+        explicit Context (double r) : engine (r, 2), rate (r)
+        {
+           #if XG_HAVE_JSC
+            engine.context().scriptFactory = xg::makeJavaScriptCoreHost;   // AudioWorklets (made on first use)
+           #endif
+        }
         xg::Engine engine;
         const double rate;
         juce::String session;

@@ -105,11 +105,18 @@ struct OutEvent
     std::vector<float> data;
 };
 
+class ScriptHost;
+
 class Context
 {
 public:
     explicit Context (double sampleRate, int destinationChannels = 2);
     ~Context();
+
+    // AudioWorkletGlobalScope: made on first use (audio thread) by the factory the host set; destroyed after every node
+    std::function<std::unique_ptr<ScriptHost> (Context&)> scriptFactory;
+    std::unique_ptr<ScriptHost> scriptHost;
+    ScriptHost* script();
 
     const double sampleRate;
     size_t frame = 0;                                          // first frame of the next quantum to render

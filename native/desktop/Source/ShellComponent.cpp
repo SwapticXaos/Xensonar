@@ -65,7 +65,8 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     // XEN_DESKTOP_NATIVE_ENGINE=1 turns it on without the menu (self-tests)
     const bool forceNative = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_NATIVE_ENGINE", {}) == "1";
     const auto nativeInfo = "window.__xenNativeAudioInfo = { sampleRate: " + juce::String (engine.getNativeAudio().getDeviceRate())
-                          + ", force: " + (forceNative ? "true" : "false") + " };\n";
+                          + ", force: " + (forceNative ? "true" : "false")
+                          + ", worklets: " + (NativeAudioHost::hasWorklets() ? "true" : "false") + " };\n";
     const auto transport = juce::String::fromUTF8 (BinaryData::native_audio_transport_js, BinaryData::native_audio_transport_jsSize);
     const auto shim = juce::String::fromUTF8 (BinaryData::native_audio_shim_js, BinaryData::native_audio_shim_jsSize);
     auto info = [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
