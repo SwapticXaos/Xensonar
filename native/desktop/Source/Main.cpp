@@ -5,6 +5,7 @@
 #include "LocalServer.h"
 #include "RackWindow.h"
 #include "ShellComponent.h"
+#include "LinuxIntegration.h"
 
 class MainWindow : public juce::DocumentWindow
 {
@@ -56,6 +57,8 @@ public:
         }
         rack = std::make_unique<RackWindow> (*engine);
         main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl());
+        // Linux portable folder: offer once to add XenSonar to the applications menu (no-op elsewhere)
+        juce::Timer::callAfterDelay (2500, [this] { if (main != nullptr) LinuxIntegration::offerIfUseful (main.get()); });
     }
 
     void shutdown() override

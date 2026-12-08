@@ -45,8 +45,8 @@ the browser. The desktop parts only appear inside the shell (`window.__XenDeskto
 ## Files
 
 `native/desktop/`
-* `CMakeLists.txt` — JUCE fetched (tag 9.0.7) or `-DXEN_JUCE_DIR`; CPack DEB + TGZ on Linux (only our own files).
-* `Source/Main.cpp` — app, single instance, windows. `LocalServer.*` — HTTP server. `AudioEngine.*` — devices, graph,
+* `CMakeLists.txt` — JUCE fetched (tag 9.0.7) or `-DXEN_JUCE_DIR`; CPack DEB on Linux (only our own files); the portable folder is assembled in CI.
+* `Source/Main.cpp` — app, single instance, windows. `LinuxIntegration.*` — Linux "add to applications" offer. `LocalServer.*` — HTTP server. `AudioEngine.*` — devices, graph,
   rack, scan, state. `WebStreamProcessor.*` — web audio streams. `RackWindow.*` — rack UI. `ShellComponent.*` — WebView,
   native functions, MIDI, self-test.
 * `Resources/desktop_bridge.js` — `window.__XenDesktop`, route tap, Web MIDI polyfill, handle (bottom right:
@@ -76,7 +76,8 @@ Verified on Linux (Xvfb, JACK dummy device 48 kHz / 256, lsp-plugins-lv2):
   "XenSonar Native Rack", download button hidden → `pass: true`
 * audio: 176 LV2 plug-ins found, "LSP Surge Filter Stereo" as insert, 330 Hz tone from the page through the route:
   stream at 44.1 kHz, fill ≈ 56 ms, 0 underruns, 0 overruns, output peak 0.30 → `pass: true`
-* packages: `.deb` (10.7 MB: `/usr/bin/XenSonar`, desktop entry, icon) and `.tar.gz`
+* packages: `.deb` (10.7 MB: `/usr/bin/XenSonar`, desktop entry, icon) and the portable `.tar.gz` (one folder
+  `XenSonar/`: `XenSonar`, `xensonar.png`, `LICENSE.md`, `README.txt`; assembled in CI)
 
 Windows and macOS are built and start-tested only by CI (no machine here): `XEN_DESKTOP_SELFTEST_OUT=<file>` writes the
 report to a file (a Windows GUI app has no console).
@@ -101,8 +102,11 @@ Package Station, `[data-xen-header-download]`) opens the panel *XenSonar Desktop
   build provenance per file (`actions/attest-build-provenance`, Sigstore; `gh attestation verify <file> -R …`), SHA-256
   (`SHA256SUMS.txt`), automatic start tests on all three systems (reports in `XenSonar-Desktop-Selftests.txt`) — the
   release job depends on all of them, so a published release has passed them;
-* **What stays uncertain**: no OS-recognised publisher, no test on real audio hardware or third-party plug-ins,
-  plug-ins run in-process, early version;
+* **What stays uncertain**: no OS-recognised publisher; the automatic start tests run on build servers without sound
+  cards, so they say nothing about the visitor's interface, drivers and plug-ins; plug-ins run in-process; early version;
+* **Who made it** (DESKTOP-DL-04): XenSonar itself is developed by its author by ear, coded together with several AI
+  language models; the desktop packaging (shell, installers, automatic start tests) was written with Claude (Anthropic).
+  The panel never speaks as "we/us" and never claims anything about listening tests it cannot know of;
 * **Open source and licences**: source link, XenSonar's own licence (`__XEN_DESKTOP_OWN_LICENSE`, empty until decided),
   JUCE (AGPLv3 / commercial), VST3 SDK (MIT), LV2 (ISC), the system web views.
 
@@ -110,8 +114,14 @@ The release is only looked up when the panel opens (no request on load; the page
 exists the panel says so and the links are dimmed. Hidden inside the shell.
 
 Click-only installation: the Windows installer carries Microsoft's WebView2 bootstrapper and installs the runtime only
-where it is missing; the Linux `.deb` opens in App Center / Software Install with a double-click and pulls its system
-dependencies itself; macOS is drag-to-Applications.
+where it is missing; macOS is drag-to-Applications. Linux (DESKTOP-LINUX-01): the main download is the portable folder:
+*Extract Here* → double-click `XenSonar`. On such a start XenSonar offers once (*Add* / *Not now* / *Never ask*) to add
+itself to the applications menu: copy to `~/.local/share/XenSonar/app/` (beside the web view's own storage in
+`~/.local/share/XenSonar`), icon there, entry `~/.local/share/applications/xensonar.desktop`; no root, no terminal. A newer
+download offers to update the copy (`version.txt`). Not offered from `/usr`, `/opt`, `/snap`, from the copy itself or in
+self-test mode; *Never ask* is kept in `~/.config/XenSonar/integration.txt`. The `.deb` stays as the system-wide option
+for package installers. (A user had extracted the `.deb` with the archive manager and started `usr/bin/XenSonar`: that
+works, but is no installation; the panel's former "double-click the .deb" step did not hold on that system.)
 
 ## Found by the start tests on the CI runners (fixed)
 
@@ -135,9 +145,16 @@ start tests print it and upload a screenshot when the app does not report.
 
 ## Honest limits of this first step
 
-* The web engines still compute in the WebView. **ROUTE: RACK adds latency** (the target buffer, 60 ms default,
-  adjustable 20–300 ms in the rack). The gain now is native plug-ins, native devices and MIDI; the latency gain comes when
-  engines move native.
+* The web engines still compute in the WebView. Latency depends on the route:
+  * Linux, ROUTE: DIRECT: WebKitGTK plays through its own GStreamer `pulsesink` (measured here: ≈103 ms buffer + ≈60 ms
+    sink ≈ 160 ms; WebKit offers no setting for it). That was "musically unusable" in the first user report.
+  * ROUTE: RACK (default on Linux since DESKTOP-LAT-01): the tap takes the audio at render time (256-frame blocks), past
+    WebKit's sink, into the native device. Cushion 30 ms by default, adaptive: +5 ms per underrun (max +150 ms), back down
+    by 1 ms per second after 10 s without one; the rack's latency slider (20–300 ms) sets the base. Plus the device's own
+    buffer (Audio settings). Windows / macOS keep DIRECT as default (not measured there yet; ROUTE: RACK is one click away).
+  * The real gain comes when engines move native.
+* Native pop-ups (`<select>` lists) on Linux are drawn by GTK: `GTK_THEME=Adwaita:dark` (unless the user set one) and
+  `color-scheme: dark` keep them light-on-dark.
 * Next steps, in order of benefit: Xensonar grid/keyboard → rack instruments over MIDI (with microtonal pitch: MPE /
   per-note pitch bend); native file storage (library outside the browser quota); CLAP; native ports of the heavy engines
   and the P0-N kernel from `reference/ts-400.2`.

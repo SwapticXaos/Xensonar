@@ -52,9 +52,15 @@ jobs:
           grep -q '"pass": *true' selftest_linux_audio.txt
       - name: packages (.deb, .tar.gz)
         run: |
-          cd build && cpack
-          mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb
-          mv xensonar-*.tar.gz ../XenSonar-Desktop-Linux-x86_64.tar.gz
+          (cd build && cpack -G DEB && mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb)
+          # portable: one folder, double-click XenSonar; on its first start it offers to add itself to the applications menu
+          mkdir -p portable/XenSonar
+          cp build/XenSonarDesktop_artefacts/Release/XenSonar portable/XenSonar/
+          strip portable/XenSonar/XenSonar
+          cp native/desktop/Resources/icon.png portable/XenSonar/xensonar.png
+          cp LICENSE.md native/desktop/packaging/linux/README.txt portable/XenSonar/
+          tar -C portable -czf XenSonar-Desktop-Linux-x86_64.tar.gz XenSonar
+          tar -tzvf XenSonar-Desktop-Linux-x86_64.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
@@ -199,7 +205,9 @@ jobs:
           **macOS 11+ (Apple silicon and Intel):** XenSonar-Desktop-macOS.dmg — open it, drag XenSonar to Applications.
           Not notarized: the first start is blocked once → System Settings → Privacy & Security → *Open Anyway*.
 
-          **Linux (Ubuntu, Debian, Mint):** XenSonar-Desktop-Linux-amd64.deb — double-click → *Install*. Other distributions: the .tar.gz (needs WebKitGTK 4.1).
+          **Linux (64-bit):** XenSonar-Desktop-Linux-x86_64.tar.gz — right-click → *Extract Here*, open the folder, double-click *XenSonar*.
+          On the first start it offers to add itself to your applications menu (no terminal, no password). Needs WebKitGTK 4.1.
+          For package installers (system-wide): XenSonar-Desktop-Linux-amd64.deb.
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;

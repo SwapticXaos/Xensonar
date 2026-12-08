@@ -3,7 +3,7 @@
 # Build:  cmake -S native/desktop -B build/desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build/desktop
 # JUCE:   fetched (tag below) unless -DXEN_JUCE_DIR=/path/to/JUCE is given.
 cmake_minimum_required(VERSION 3.22)
-project(XenSonarDesktop VERSION 0.1.0 LANGUAGES C CXX)
+project(XenSonarDesktop VERSION 0.1.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
@@ -46,13 +46,15 @@ target_sources(XenSonarDesktop PRIVATE
   Source/AudioEngine.cpp
   Source/WebStreamProcessor.cpp
   Source/RackWindow.cpp
-  Source/ShellComponent.cpp)
+  Source/ShellComponent.cpp
+  Source/LinuxIntegration.cpp)
 
 # The web instrument and the desktop bridge script are compiled into the binary.
 juce_add_binary_data(XenSonarWeb SOURCES
   ${XEN_ROOT}/index.html
   ${XEN_ROOT}/favicon.ico
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_bridge.js
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js)
 
 target_compile_definitions(XenSonarDesktop PRIVATE
@@ -98,7 +100,7 @@ if(UNIX AND NOT APPLE)
   set(CPACK_PACKAGE_CONTACT "XenSonar")
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "libwebkit2gtk-4.1-0, libgtk-3-0, libasound2 | libasound2t64, libfreetype6, libfontconfig1")
   set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libjack-jackd2-0 | pipewire-jack")
-  set(CPACK_GENERATOR "DEB;TGZ")
+  set(CPACK_GENERATOR "DEB")   # the portable .tar.gz is assembled in CI (one folder, see packaging/linux/README.txt)
   set(CPACK_RESOURCE_FILE_LICENSE ${XEN_ROOT}/LICENSE.md)
   install(FILES ${XEN_ROOT}/LICENSE.md DESTINATION share/doc/xensonar COMPONENT app)
   # Only our own files: JUCE's install rules (headers, juceaide) stay out of the package.

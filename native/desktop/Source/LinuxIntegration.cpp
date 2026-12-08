@@ -1,0 +1,126 @@
+#include "LinuxIntegration.h"
+#include "BinaryData.h"
+#include "Log.h"
+
+#if JUCE_LINUX
+namespace
+{
+    juce::File dataHome()
+    {
+        const auto xdg = juce::SystemStats::getEnvironmentVariable ("XDG_DATA_HOME", {});
+        if (juce::File::isAbsolutePath (xdg))
+            return juce::File (xdg);
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".local/share");
+    }
+
+    // ~/.local/share/XenSonar itself holds the web view's storage (localStorage, IndexedDB): the program goes beside it
+    juce::File appDir()       { return dataHome().getChildFile ("XenSonar/app"); }
+    juce::File installedExe() { return appDir().getChildFile ("XenSonar"); }
+    juce::File versionFile()  { return appDir().getChildFile ("version.txt"); }
+    juce::File menuEntry()    { return dataHome().getChildFile ("applications/xensonar.desktop"); }
+    juce::File choiceFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar/integration.txt");
+    }
+
+    juce::String version() { return juce::JUCEApplication::getInstance()->getApplicationVersion(); }
+
+    // desktop entry values: quote the path (spaces) and escape what the spec reserves inside quotes
+    juce::String quotedExec (const juce::File& f)
+    {
+        auto p = f.getFullPathName().replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
+        return "\"" + p.replace ("\\", "\\\\") + "\"";
+    }
+
+    bool install (juce::String& error)
+    {
+        const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+        if (! appDir().createDirectory())               { error = "cannot create " + appDir().getFullPathName(); return false; }
+        // copy next to it, then rename: replacing a binary in place fails while that copy runs
+        const auto tmp = appDir().getChildFile ("XenSonar.new");
+        if (! self.copyFileTo (tmp))                    { error = "cannot copy XenSonar to " + appDir().getFullPathName(); return false; }
+        tmp.setExecutePermission (true);
+        if (! tmp.moveFileTo (installedExe()))          { tmp.deleteFile(); error = "cannot replace " + installedExe().getFullPathName(); return false; }
+        const auto icon = appDir().getChildFile ("xensonar.png");
+        icon.replaceWithData (BinaryData::icon_png, (size_t) BinaryData::icon_pngSize);
+        versionFile().replaceWithText (version());
+
+        juce::String entry;
+        entry << "[Desktop Entry]\n"
+              << "Type=Application\n"
+              << "Name=XenSonar\n"
+              << "Comment=Microtonal instrument and spectral lab\n"
+              << "Exec=" << quotedExec (installedExe()) << "\n"
+              << "Icon=" << icon.getFullPathName() << "\n"
+              << "Categories=AudioVideo;Audio;Music;\n"
+              << "Terminal=false\n";
+        if (! menuEntry().getParentDirectory().createDirectory() || ! menuEntry().replaceWithText (entry))
+        {
+            error = "cannot write " + menuEntry().getFullPathName();
+            return false;
+        }
+        menuEntry().setExecutePermission (true);   // some file managers only launch entries marked executable
+        xenLog ("linux integration: installed " + version() + " to " + appDir().getFullPathName());
+        return true;
+    }
+}
+
+void LinuxIntegration::offerIfUseful (juce::Component* parent)
+{
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
+        return;
+    const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    const auto path = self.getFullPathName();
+    if (path.startsWith ("/usr/") || path.startsWith ("/opt/") || path.startsWith ("/snap/") || self == installedExe())
+        return;                                                // a system package, or already the menu copy
+    if (choiceFile().loadFileAsString().trim() == "never")
+        return;
+
+    const bool present = installedExe().existsAsFile() && menuEntry().existsAsFile();
+    if (present && versionFile().loadFileAsString().trim() == version())
+        return;                                                // same version is already in the menu
+
+    const auto title = present ? juce::String ("Update XenSonar in your applications?")
+                               : juce::String ("Add XenSonar to your applications?");
+    const auto text = present
+        ? "Your applications menu has XenSonar " + versionFile().loadFileAsString().trim() + ". Replace it with this version ("
+              + version() + ")? Your settings, rack and plug-ins stay."
+        : juce::String ("XenSonar then appears in your applications menu (search for \"XenSonar\") and starts with one click. "
+                        "It is copied into your home folder, so the downloaded folder can be deleted afterwards. "
+                        "No password, nothing outside your home folder.");
+
+    juce::Component::SafePointer<juce::Component> safeParent (parent);
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                      .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                      .withTitle (title)
+                                      .withMessage (text)
+                                      .withButton (present ? "Update" : "Add", 1)
+                                      .withButton ("Not now", 0)
+                                      .withButton ("Never ask", 2)
+                                      .withAssociatedComponent (parent),
+        [safeParent] (int result)
+        {
+            if (result == 2)
+            {
+                choiceFile().getParentDirectory().createDirectory();
+                choiceFile().replaceWithText ("never");
+                return;
+            }
+            if (result != 1)
+                return;
+            juce::String error;
+            const bool ok = install (error);
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                              .withIconType (ok ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon)
+                                              .withTitle ("XenSonar")
+                                              .withMessage (ok ? juce::String ("Done. XenSonar is now in your applications menu. "
+                                                                               "You can delete the downloaded folder.")
+                                                               : "That did not work: " + error + ". XenSonar keeps running from here.")
+                                              .withButton ("OK", 0)
+                                              .withAssociatedComponent (safeParent.getComponent()),
+                                          nullptr);
+        });
+}
+#else
+void LinuxIntegration::offerIfUseful (juce::Component*) {}
+#endif
