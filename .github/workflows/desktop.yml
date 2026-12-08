@@ -39,7 +39,7 @@ jobs:
         run: |
           cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG
           cmake --build build --parallel
-      - name: self-test (headless display, dummy JACK device, LV2 insert in the rack)
+      - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
           sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
           Xvfb :91 -screen 0 1600x1000x24 & sleep 2
@@ -94,7 +94,7 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: configure + build (universal: Apple silicon + Intel)
+      - name: "configure + build (universal: Apple silicon + Intel)"
         run: |
           cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
           cmake --build build --config Release --parallel -- -quiet
