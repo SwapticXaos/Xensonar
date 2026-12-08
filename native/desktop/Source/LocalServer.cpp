@@ -1,4 +1,5 @@
 #include "LocalServer.h"
+#include "Log.h"
 #include <iostream>
 
 #if JUCE_WINDOWS
@@ -23,6 +24,7 @@ bool LocalServer::start()
         if (listener.createListener (p, "127.0.0.1"))
         {
             port = p;
+            xenLog ("server listening on 127.0.0.1:" + juce::String (p));
             startThread();
             return true;
         }
@@ -147,7 +149,8 @@ void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
            << "Cross-Origin-Resource-Policy: same-origin\r\n"
            << "X-Content-Type-Options: nosniff\r\n"
            << "Connection: close\r\n\r\n";
-    if (sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8()) && method == "GET")
-        sendAll (*client, file->data, file->size);
+    const bool sent = sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8())
+                      && (method != "GET" || sendAll (*client, file->data, file->size));
+    xenLog ("served " + method + " " + path + " " + juce::String (file->size) + " bytes" + (sent ? "" : " FAILED"));
     finish (*client);
 }

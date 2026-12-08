@@ -1,4 +1,5 @@
 #include <JuceHeader.h>
+#include "Log.h"
 #include "BinaryData.h"
 #include "AudioEngine.h"
 #include "LocalServer.h"
@@ -31,7 +32,9 @@ public:
 
     void initialise (const juce::String&) override
     {
+        xenLog ("start " + getApplicationVersion() + " on " + juce::SystemStats::getOperatingSystemName());
         engine = std::make_unique<AudioEngine>();
+        xenLog ("audio engine ready");
         server = std::make_unique<LocalServer> ([] (const juce::String& path) -> std::optional<LocalServer::File>
         {
             if (path == "/index.html")  return LocalServer::File { BinaryData::index_html, BinaryData::index_htmlSize, "text/html; charset=utf-8" };

@@ -4,7 +4,7 @@
 #include "RackWindow.h"
 
 /* The web instrument in a WebView, plus the bridge to the native side (see Resources/desktop_bridge.js). */
-class ShellComponent : public juce::Component, private juce::MidiInputCallback
+class ShellComponent : public juce::Component, private juce::MidiInputCallback, private juce::Timer
 {
 public:
     ShellComponent (AudioEngine&, RackWindow&, const juce::String& url);
@@ -12,6 +12,7 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override;
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     juce::WebBrowserComponent::Options makeOptions();
     juce::var midiPorts() const;

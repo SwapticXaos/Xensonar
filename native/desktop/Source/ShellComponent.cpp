@@ -1,3 +1,4 @@
+#include "Log.h"
 #include "ShellComponent.h"
 #include "BinaryData.h"
 #include <iostream>
@@ -15,17 +16,23 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
         if (prev) prev();
         if (browser) browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe());
     };
+    xenLog ("web view created, loading " + url);
     browser->goToURL (url);
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty())
+        startTimer (5000);   // timerCallback: page state into the log
     if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
         juce::Timer::callAfterDelay (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue(), [self = juce::Component::SafePointer<ShellComponent> (this)]
         {
             if (self == nullptr) return;
+            xenLog ("self-test script starts");
             // the test script: XEN_DESKTOP_SELFTEST_SCRIPT (a file) or the built-in basic probe; it ends with __xenSelfTestReport (result)
             const auto file = juce::File (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}));
             const auto body = file.existsAsFile() ? file.loadFileAsString()
                                                   : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
             self->browser->evaluateJavascript ("window.__xenSelfTestReport = r => window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [r], resultId: 999999 });\n"
-                                               "(async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ fatal: String(e && e.stack || e) }); } })();");
+                                               "(async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ fatal: String(e && e.stack || e) }); } })();\n0;",
+                                               [] (juce::WebBrowserComponent::EvaluationResult r)
+                                               { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
         });
 }
 
@@ -79,6 +86,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             {
                 // XEN_DESKTOP_SELFTEST=1: the page reports what it can do, the shell prints it and quits (CI smoke test)
                 const auto report = juce::JSON::toString (a.isEmpty() ? juce::var() : a[0], true);
+                xenLog ("self-test report received");
                 std::cout << "XEN-SELFTEST " << report.toStdString() << std::endl;
                 // Windows GUI apps have no console: XEN_DESKTOP_SELFTEST_OUT=<file> also writes the report there
                 const auto out = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_OUT", {});
@@ -170,4 +178,16 @@ void ShellComponent::handleIncomingMidiMessage (juce::MidiInput* source, const j
         o->setProperty ("data", data);
         self->browser->emitEventIfBrowserIsVisible ("xenMidiIn", juce::var (o));
     });
+}
+
+void ShellComponent::timerCallback()
+{
+    browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.documentElement.outerHTML.length,"
+                                 " !!window.__JUCE__, !!window.__XenDesktop, (document.querySelector('#root') || {children: []}).children.length,"
+                                 " (window.__xenDesktopErrors || []).length].join(' ')",
+                                 [] (juce::WebBrowserComponent::EvaluationResult r)
+                                 {
+                                     if (r.getError() != nullptr) xenLog ("page probe error: " + r.getError()->message);
+                                     else if (r.getResult() != nullptr) xenLog ("page: state scripts chars juce bridge rootChildren errors = " + r.getResult()->toString());
+                                 });
 }

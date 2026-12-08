@@ -81,10 +81,26 @@ jobs:
         shell: pwsh
         run: |
           $env:XEN_DESKTOP_SELFTEST = '1'; $env:XEN_DESKTOP_SELFTEST_DELAY = '3000'; $env:XEN_DESKTOP_SELFTEST_OUT = "$PWD\selftest_windows.txt"
+          $env:XEN_DESKTOP_LOG = "$PWD\desktop_windows.log"
           $p = Start-Process -FilePath build/XenSonarDesktop_artefacts/Release/XenSonar.exe -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'no report within 180 s' }
+          $done = $p.WaitForExit(180000)
+          if (-not $done) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save("$PWD\screen_windows.png")
+            $p.Kill() }
+          if (Test-Path desktop_windows.log) { Get-Content desktop_windows.log }
+          if (-not $done) { throw 'no report within 180 s' }
           Get-Content selftest_windows.txt
           if (-not (Select-String -Path selftest_windows.txt -Pattern '"pass": *true' -Quiet)) { throw 'self-test failed' }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: diagnosis-windows
+          path: |
+            desktop_windows.log
+            screen_windows.png
+          retention-days: 7
       - name: installer (Inno Setup, with the WebView2 bootstrapper for PCs that lack the runtime)
         shell: pwsh
         run: |
@@ -113,10 +129,22 @@ jobs:
           cmake --build build --config Release --parallel -- -quiet
       - name: start test (the app starts, the page loads)
         run: |
-          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=3000 XEN_DESKTOP_SELFTEST_OUT=$PWD/selftest_macos.txt \
-            perl -e 'alarm 180; exec @ARGV' build/XenSonarDesktop_artefacts/Release/XenSonar.app/Contents/MacOS/XenSonar || true
+          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=3000 XEN_DESKTOP_SELFTEST_OUT=$PWD/selftest_macos.txt XEN_DESKTOP_LOG=$PWD/desktop_macos.log \
+            build/XenSonarDesktop_artefacts/Release/XenSonar.app/Contents/MacOS/XenSonar &
+          APP_PID=$!
+          for i in $(seq 180); do kill -0 $APP_PID 2>/dev/null || break; sleep 1; done
+          if kill -0 $APP_PID 2>/dev/null; then screencapture -x screen_macos.png || true; kill $APP_PID; fi
+          cat desktop_macos.log || true
           cat selftest_macos.txt
           grep -q '"pass": *true' selftest_macos.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: diagnosis-macos
+          path: |
+            desktop_macos.log
+            screen_macos.png
+          retention-days: 7
       - name: disk image (ad-hoc signed, not notarized)
         run: |
           APP=build/XenSonarDesktop_artefacts/Release/XenSonar.app
