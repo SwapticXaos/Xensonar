@@ -12,7 +12,16 @@ r.addError = fx ? await D.rack.add('insert', fx.id) : 'no effect plug-in found';
 D.setRouteToNative(true);
 const ctx = new AudioContext(), osc = ctx.createOscillator(), g = ctx.createGain();
 g.gain.value = 0.3; osc.frequency.value = 330; osc.connect(g); g.connect(ctx.destination); osc.start();
-await wait(6000);                       // the adaptive cushion settles first
+// The adaptive cushion grows by 5 ms per underrun until the bridge's jitter fits; wait until it has been quiet for 4 s
+// (at most 30 s), then require a clean 2 s window. On a busy shared CI runner this took 6 s or a little more.
+const t0 = Date.now(); let quietSince = Date.now(), lastU = -1;
+while (Date.now() - t0 < 30000) {
+  await wait(500);
+  const st = await D.rack.state(), u = st.streams[0] ? st.streams[0].underruns : -1;
+  if (u !== lastU) { lastU = u; quietSince = Date.now(); }
+  if (u >= 0 && Date.now() - quietSince >= 4000) break;
+}
+r.settleMs = Date.now() - t0;
 const s1 = await D.rack.state();
 await wait(2000);
 const s2 = await D.rack.state();
