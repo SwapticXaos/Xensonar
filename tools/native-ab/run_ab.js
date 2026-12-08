@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const XG = process.argv[2], WORK = process.argv[3] || fs.mkdtempSync('/tmp/xg-ab-'), FILTER = process.argv[4] || '';
 const HERE = __dirname, SHIM = path.join(HERE, '../../native/desktop/Resources/native_audio_shim.js');
-const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
+const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90, SCENE_TIMEOUT_MS = 60000;
 
 (async () => {
   const browser = await chromium.launch();
@@ -31,7 +31,10 @@ const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
   for (const [name, sceneGate] of scenes) {
     const gate = sceneGate ?? GATE_DB;
     if (FILTER && !name.includes(FILTER)) continue;
-    const res = await page.evaluate(async ({ name, SR, CH, SECONDS }) => {
+    console.log(`…  ${name}`);
+    // a scene that never resolves (a worklet module that does not load, a render that does not end) fails, not hangs
+    let timer;
+    const res = await Promise.race([new Promise((ok) => { timer = setTimeout(() => ok(null), SCENE_TIMEOUT_MS); }), page.evaluate(async ({ name, SR, CH, SECONDS }) => {
       const build = window.__abScenes.find((s) => s[0] === name)[1];
       const len = SR * SECONDS;
       const off = new OfflineAudioContext(CH, len, SR);
@@ -46,11 +49,13 @@ const SR = 48000, CH = 2, SECONDS = 1, GATE_DB = -90;
       const bytes = new Uint8Array(ref.buffer); let bin = '';
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       return { ref: btoa(bin), log: JSON.stringify({ sampleRate: SR, channels: CH, length: len, commands: tr.log }) };
-    }, { name, SR, CH, SECONDS });
+    }, { name, SR, CH, SECONDS })]);
+    clearTimeout(timer);
+    if (!res) { console.error(name, `Chromium did not finish within ${SCENE_TIMEOUT_MS / 1000} s`); failed++; rows.push(`FAIL  ${name.padEnd(28)} timeout`); continue; }
     const refPath = path.join(WORK, name + '.ref.f32'), logPath = path.join(WORK, name + '.json'), outPath = path.join(WORK, name + '.xg.f32');
     fs.writeFileSync(refPath, Buffer.from(res.ref, 'base64'));
     fs.writeFileSync(logPath, res.log);
-    try { execFileSync(XG, [logPath, outPath], { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) { console.error(name, 'xg_render failed', e.stderr?.toString()); failed++; continue; }
+    try { execFileSync(XG, [logPath, outPath], { stdio: ['ignore', 'ignore', 'pipe'], timeout: SCENE_TIMEOUT_MS }); } catch (e) { console.error(name, 'xg_render failed', e.stderr?.toString()); failed++; continue; }
     const a = new Float32Array(fs.readFileSync(refPath).buffer.slice(0)), b = new Float32Array(fs.readFileSync(outPath).buffer.slice(0));
     let max = 0, at = -1, peak = 0;
     for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - (b[i] ?? 0)); if (d > max) { max = d; at = i; } peak = Math.max(peak, Math.abs(a[i])); }

@@ -59,6 +59,7 @@ jobs:
             timeout 240 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_rooms.txt
           grep -q '"pass": *true' selftest_linux_rooms.txt
       - name: native engine A/B against Chromium (every node type, worklets)
+        timeout-minutes: 20
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
