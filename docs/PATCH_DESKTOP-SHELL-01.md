@@ -12,7 +12,7 @@ binary) in its own window and adds what a browser cannot do:
 | Own window, no browser UI | `WebBrowserComponent` (WebView2 / WKWebView / WebKitGTK) inside a JUCE `DocumentWindow` |
 | Native audio devices | `AudioDeviceManager`: WASAPI + DirectSound (Windows), Core Audio (macOS), ALSA + JACK (Linux); device and buffer chosen in *Audio settings*, saved |
 | Plug-in host | VST3 (all), AU (macOS), LV2 (Linux): scan, instrument slots, insert chain, editor windows, bypass, order, state saved with the plug-in's own data (`rack.xml`) |
-| Hardware MIDI | all inputs feed the instrument slots of the rack; the page also gets Web MIDI where the web engine has none (WKWebView, WebKitGTK) through a polyfill: native ports plus the virtual output **XenSonar Native Rack** |
+| Hardware MIDI | all inputs feed the instrument slots of the rack; the page gets Web MIDI from the native devices in every WebView (polyfill: native ports plus the virtual output **XenSonar Native Rack**). WebView2's own Web MIDI asks a permission nobody can answer in the shell and would compete for the devices (Windows opens a MIDI device in one process only); it stays reachable as `navigator.__xenWebMidi` |
 | Web audio → rack | optional (**ROUTE: RACK**, default off): what the page sends to its speakers goes through the insert chain instead |
 
 Nothing in the web instrument was removed or changed in sound. In the shell, with the route off, it plays exactly as in
@@ -111,6 +111,18 @@ exists the panel says so and the links are dimmed. Hidden inside the shell.
 Click-only installation: the Windows installer carries Microsoft's WebView2 bootstrapper and installs the runtime only
 where it is missing; the Linux `.deb` opens in App Center / Software Install with a double-click and pulls its system
 dependencies itself; macOS is drag-to-Applications.
+
+## Found by the start tests on the CI runners (fixed)
+
+| System | Symptom | Cause | Fix |
+|---|---|---|---|
+| Linux | page loaded, app never mounted | `StreamingSocket::write` sends once; a send interrupted by a signal (EINTR) ended the transfer: the 10 MB page arrived cut off | own send loop (EINTR / EAGAIN retried, no SIGPIPE), graceful close |
+| Windows | no `window.__JUCE__`, no bridge | WebView2 registers its document-start scripts asynchronously; the first navigation ran before | watchdog: a page that finished loading without its bridge is loaded once more |
+| Windows | self-test never reported | WebView2's `requestMIDIAccess` waits for a permission | Web MIDI always from the native devices |
+| all | test started before the page | fixed delay | self-test starts `XEN_DESKTOP_SELFTEST_DELAY` ms after page + bridge are ready; every step has a time limit |
+
+`XEN_DESKTOP_LOG=<file>` writes a progress log (start, server, served files, page state every 5 s, self-test); the CI
+start tests print it and upload a screenshot when the app does not report.
 
 ## Open decisions (owner)
 
