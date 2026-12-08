@@ -1,8 +1,8 @@
 /* XenSonar Desktop bridge — injected by the native shell at document start; never part of the web build.
    window.__XenDesktop: info / rack / audio settings / MIDI to the native rack, and the optional route of the web
    instrument's audio into the native rack (master inserts, device of choice).
-   Where the WebView has no Web MIDI (WebKit on macOS / Linux), navigator.requestMIDIAccess is provided by the native
-   MIDI devices, so the hardware-keyboard features keep working. */
+   navigator.requestMIDIAccess is provided by the native MIDI devices in every WebView (see the MIDI section), so the
+   hardware-keyboard features keep working. */
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
@@ -92,8 +92,13 @@
     return nativeDisconnect.call(this, dest, ...rest);
   };
 
-  /* ---------- Web MIDI from the native devices (only where the WebView has none) ---------- */
-  if (typeof navigator.requestMIDIAccess !== 'function') {
+  /* ---------- Web MIDI from the native devices, in every WebView ----------
+     WebKit (macOS, Linux) has no Web MIDI at all. WebView2 (Windows) has one, but it asks for a permission nobody can
+     answer in the shell (requestMIDIAccess never settles), and a Windows MIDI device opens in one process only: the
+     shell already holds them for the rack. So the page always gets the native devices plus the virtual output
+     "XenSonar Native Rack"; the WebView's own implementation stays reachable as navigator.__xenWebMidi. */
+  if (typeof navigator.requestMIDIAccess === 'function') navigator.__xenWebMidi = navigator.requestMIDIAccess.bind(navigator);
+  {
     class Port extends EventTarget {
       constructor(info, type) { super(); Object.assign(this, { id: info.id, name: info.name, manufacturer: '', version: '', type, state: 'connected', connection: 'open' }); this.onmidimessage = null; this.onstatechange = null; }
       open() { return Promise.resolve(this); } close() { return Promise.resolve(this); }
