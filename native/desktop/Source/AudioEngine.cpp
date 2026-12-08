@@ -1,0 +1,366 @@
+#include "AudioEngine.h"
+
+using Graph = juce::AudioProcessorGraph;
+
+AudioEngine::AudioEngine()
+{
+    dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
+    dataDir.createDirectory();
+    juce::PropertiesFile::Options po;
+    po.applicationName = "settings";
+    po.filenameSuffix = ".xml";
+    po.folderName = "XenSonar";
+    po.storageFormat = juce::PropertiesFile::storeAsXML;
+    settings = std::make_unique<juce::PropertiesFile> (dataDir.getChildFile ("settings.xml"), po);
+
+    juce::addDefaultFormatsToManager (formatManager);
+
+    if (auto xml = juce::parseXML (dataDir.getChildFile ("plugins.xml")))
+        knownPlugins.recreateFromXml (*xml);
+    knownPlugins.addChangeListener (this);
+
+    // Device: restore the user's choice, else the system default (stereo out, stereo in for recording).
+    auto deviceXml = juce::parseXML (dataDir.getChildFile ("audio-device.xml"));
+    deviceManager.initialise (2, 2, deviceXml.get(), true);
+    deviceManager.addChangeListener (this);
+
+    auto web = std::make_unique<WebStreamProcessor>();
+    webStreams = web.get();
+    webNode = graph.addNode (std::move (web))->nodeID;
+    midiInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::midiInputNode))->nodeID;
+    auto m = std::make_unique<MeterProcessor>();
+    meter = m.get();
+    meterNode = graph.addNode (std::move (m))->nodeID;
+    audioOutNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioOutputNode))->nodeID;
+
+    player.setProcessor (&graph);
+    deviceManager.addAudioCallback (&player);
+    for (auto& input : juce::MidiInput::getAvailableDevices())
+    {
+        deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
+        deviceManager.addMidiInputDeviceCallback (input.identifier, &player);
+    }
+
+    rebuildConnections();
+    restoreState();
+}
+
+AudioEngine::~AudioEngine()
+{
+    saveState();
+    knownPlugins.removeChangeListener (this);
+    deviceManager.removeChangeListener (this);
+    for (auto& input : juce::MidiInput::getAvailableDevices())
+        deviceManager.removeMidiInputDeviceCallback (input.identifier, &player);
+    deviceManager.removeAudioCallback (&player);
+    player.setProcessor (nullptr);
+    graph.clear();
+}
+
+void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
+{
+    if (source == &knownPlugins)
+    {
+        if (auto xml = knownPlugins.createXml())
+            xml->writeTo (dataDir.getChildFile ("plugins.xml"));
+    }
+    else if (source == &deviceManager)
+    {
+        if (auto xml = deviceManager.createStateXml())
+            xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
+    }
+}
+
+void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc, std::function<void (juce::String)> done)
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    const double rate = device != nullptr ? device->getCurrentSampleRate() : 48000.0;
+    const int block = device != nullptr ? device->getCurrentBufferSizeSamples() : 512;
+
+    formatManager.createPluginInstanceAsync (desc, rate, block,
+        [this, kind, desc, done] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
+        {
+            if (instance == nullptr)
+            {
+                if (done) done (error.isNotEmpty() ? error : juce::String ("Plug-in could not be loaded."));
+                return;
+            }
+            // Stereo where the plug-in allows it; the graph adapts to whatever layout remains.
+            instance->enableAllBuses();
+            auto node = graph.addNode (std::move (instance));
+            Slot slot;
+            slot.uid = nextUid++;
+            slot.kind = kind;
+            slot.node = node->nodeID;
+            slot.description = desc;
+            slots.push_back (slot);
+            rebuildConnections();
+            if (! restoring) saveState();
+            if (onRackChanged) onRackChanged();
+            if (done) done ({});
+        });
+}
+
+void AudioEngine::removeSlot (int uid)
+{
+    auto it = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
+    if (it == slots.end()) return;
+    graph.removeNode (it->node);
+    slots.erase (it);
+    rebuildConnections();
+    saveState();
+    if (onRackChanged) onRackChanged();
+}
+
+void AudioEngine::moveSlot (int uid, int delta)
+{
+    auto it = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
+    if (it == slots.end()) return;
+    const auto kind = it->kind;
+    auto index = (int) std::distance (slots.begin(), it);
+    int target = index;
+    // move among slots of the same kind only
+    for (int step = 0, i = index; step < std::abs (delta);)
+    {
+        i += delta > 0 ? 1 : -1;
+        if (i < 0 || i >= (int) slots.size()) break;
+        if (slots[(size_t) i].kind == kind) { target = i; ++step; }
+    }
+    if (target == index) return;
+    std::swap (slots[(size_t) index], slots[(size_t) target]);
+    rebuildConnections();
+    saveState();
+    if (onRackChanged) onRackChanged();
+}
+
+void AudioEngine::setBypassed (int uid, bool b)
+{
+    for (auto& s : slots)
+        if (s.uid == uid)
+        {
+            s.bypassed = b;
+            if (auto* n = graph.getNodeForId (s.node)) n->setBypassed (b);
+        }
+    saveState();
+    if (onRackChanged) onRackChanged();
+}
+
+juce::AudioProcessor* AudioEngine::getProcessor (int uid)
+{
+    for (auto& s : slots)
+        if (s.uid == uid)
+            if (auto* n = graph.getNodeForId (s.node))
+                return n->getProcessor();
+    return nullptr;
+}
+
+void AudioEngine::rebuildConnections()
+{
+    for (auto& c : graph.getConnections())
+        graph.removeConnection (c);
+
+    auto outs = [this] (Graph::NodeID id) { auto* n = graph.getNodeForId (id); return n ? n->getProcessor()->getTotalNumOutputChannels() : 0; };
+    auto ins  = [this] (Graph::NodeID id) { auto* n = graph.getNodeForId (id); return n ? n->getProcessor()->getTotalNumInputChannels() : 0; };
+    auto link = [&] (Graph::NodeID from, Graph::NodeID to)
+    {
+        const int a = outs (from), b = ins (to);
+        if (a == 0 || b == 0) return;
+        for (int ch = 0; ch < juce::jmax (2, b) && ch < b; ++ch)
+            graph.addConnection ({ { from, juce::jmin (ch, a - 1) }, { to, ch } });   // mono sources feed both sides
+    };
+
+    // sources: the web instrument and every instrument slot
+    std::vector<Graph::NodeID> sources { webNode };
+    std::vector<Graph::NodeID> inserts;
+    for (auto& s : slots)
+    {
+        if (s.kind == SlotKind::instrument)
+        {
+            sources.push_back (s.node);
+            graph.addConnection ({ { midiInNode, Graph::midiChannelIndex }, { s.node, Graph::midiChannelIndex } });
+        }
+        else
+            inserts.push_back (s.node);
+    }
+    // chain: sources ► insert 1 ► … ► output (the graph sums several connections into one input)
+    std::vector<Graph::NodeID> stage = sources;
+    for (auto& ins_ : inserts)
+    {
+        for (auto& src : stage) link (src, ins_);
+        stage = { ins_ };
+    }
+    for (auto& src : stage) link (src, meterNode);
+    link (meterNode, audioOutNode);
+
+    for (auto& s : slots)
+        if (auto* n = graph.getNodeForId (s.node)) n->setBypassed (s.bypassed);
+}
+
+void AudioEngine::sendMidi (const juce::String& type, int channel, int a, int b)
+{
+    channel = juce::jlimit (1, 16, channel);
+    juce::MidiMessage m;
+    if (type == "noteOn")          m = juce::MidiMessage::noteOn (channel, juce::jlimit (0, 127, a), (juce::uint8) juce::jlimit (1, 127, b));
+    else if (type == "noteOff")    m = juce::MidiMessage::noteOff (channel, juce::jlimit (0, 127, a), (juce::uint8) juce::jlimit (0, 127, b));
+    else if (type == "pitchBend")  m = juce::MidiMessage::pitchWheel (channel, juce::jlimit (0, 16383, a + 8192));
+    else if (type == "cc")         m = juce::MidiMessage::controllerEvent (channel, juce::jlimit (0, 127, a), juce::jlimit (0, 127, b));
+    else if (type == "allNotesOff") { for (int c = 1; c <= 16; ++c) player.getMidiMessageCollector().addMessageToQueue (juce::MidiMessage::allNotesOff (c).withTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001)); return; }
+    else return;
+    player.getMidiMessageCollector().addMessageToQueue (m.withTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001));
+}
+
+juce::var AudioEngine::describe() const
+{
+    auto* o = new juce::DynamicObject();
+    if (auto* d = deviceManager.getCurrentAudioDevice())
+    {
+        o->setProperty ("deviceType", d->getTypeName());
+        o->setProperty ("device", d->getName());
+        o->setProperty ("sampleRate", d->getCurrentSampleRate());
+        o->setProperty ("bufferSize", d->getCurrentBufferSizeSamples());
+        o->setProperty ("outputLatencyMs", 1000.0 * (d->getOutputLatencyInSamples() + d->getCurrentBufferSizeSamples()) / juce::jmax (1.0, d->getCurrentSampleRate()));
+    }
+    juce::Array<juce::var> list;
+    for (auto& s : slots)
+    {
+        auto* e = new juce::DynamicObject();
+        e->setProperty ("uid", s.uid);
+        e->setProperty ("kind", s.kind == SlotKind::instrument ? "instrument" : "insert");
+        e->setProperty ("name", s.description.name);
+        e->setProperty ("format", s.description.pluginFormatName);
+        e->setProperty ("bypassed", s.bypassed);
+        list.add (juce::var (e));
+    }
+    o->setProperty ("rack", list);
+    o->setProperty ("knownPlugins", knownPlugins.getNumTypes());
+    o->setProperty ("streams", webStreams->getStats());
+    o->setProperty ("webLatencyMs", webStreams->getTargetLatencyMs());
+    o->setProperty ("outputPeak", meter != nullptr ? meter->takePeak() : 0.0f);
+    o->setProperty ("scanning", scanner != nullptr);
+    return juce::var (o);
+}
+
+void AudioEngine::saveState()
+{
+    if (restoring) return;
+    juce::XmlElement root ("XENSONAR_RACK");
+    root.setAttribute ("webLatencyMs", webStreams->getTargetLatencyMs());
+    for (auto& s : slots)
+    {
+        auto* e = root.createNewChildElement ("SLOT");
+        e->setAttribute ("kind", s.kind == SlotKind::instrument ? "instrument" : "insert");
+        e->setAttribute ("bypassed", s.bypassed);
+        if (auto d = s.description.createXml()) e->addChildElement (d.release());
+        if (auto* n = graph.getNodeForId (s.node))
+        {
+            juce::MemoryBlock state;
+            n->getProcessor()->getStateInformation (state);
+            e->setAttribute ("state", state.toBase64Encoding());
+        }
+    }
+    root.writeTo (dataDir.getChildFile ("rack.xml"));
+}
+
+void AudioEngine::restoreState()
+{
+    auto root = juce::parseXML (dataDir.getChildFile ("rack.xml"));
+    if (root == nullptr) return;
+    webStreams->setTargetLatencyMs (root->getDoubleAttribute ("webLatencyMs", 60.0));
+    // Load one after the other so the order of the rack is kept.
+    struct Pending { SlotKind kind; juce::PluginDescription desc; bool bypassed; juce::String state; };
+    auto queue = std::make_shared<std::vector<Pending>>();
+    for (auto* e : root->getChildWithTagNameIterator ("SLOT"))
+    {
+        juce::PluginDescription d;
+        if (auto* x = e->getChildByName ("PLUGIN"); x != nullptr && d.loadFromXml (*x))
+            queue->push_back ({ e->getStringAttribute ("kind") == "instrument" ? SlotKind::instrument : SlotKind::insert, d,
+                                e->getBoolAttribute ("bypassed"), e->getStringAttribute ("state") });
+    }
+    restoring = true;
+    auto step = std::make_shared<std::function<void (size_t)>>();
+    *step = [this, queue, step] (size_t i)
+    {
+        if (i >= queue->size()) { restoring = false; if (onRackChanged) onRackChanged(); return; }
+        auto p = (*queue)[i];
+        addPlugin (p.kind, p.desc, [this, p, i, step] (juce::String error)
+        {
+            if (error.isEmpty() && ! slots.empty())
+            {
+                auto& s = slots.back();
+                juce::MemoryBlock state;
+                if (p.state.isNotEmpty() && state.fromBase64Encoding (p.state))
+                    if (auto* proc = getProcessor (s.uid)) proc->setStateInformation (state.getData(), (int) state.getSize());
+                s.bypassed = p.bypassed;
+                if (auto* n = graph.getNodeForId (s.node)) n->setBypassed (p.bypassed);
+            }
+            (*step) (i + 1);
+        });
+    };
+    (*step) (0);
+}
+
+struct AudioEngine::ScanJob : juce::Timer
+{
+    ScanJob (AudioEngine& e, juce::AudioPluginFormat& f, std::function<void (int)> d)
+        : engine (e), format (f), done (std::move (d)), before (e.knownPlugins.getNumTypes()),
+          scan (e.knownPlugins, f, f.getDefaultLocationsToSearch(), true, e.getDeadMansPedalFile(), false)
+    {
+        startTimer (1);
+    }
+    void timerCallback() override
+    {
+        juce::String name;
+        for (int i = 0; i < 4; ++i)
+            if (! scan.scanNextFile (true, name))
+            {
+                stopTimer();
+                const int found = engine.knownPlugins.getNumTypes() - before;
+                auto d = done;
+                auto& e = engine;
+                juce::MessageManager::callAsync ([&e, d, found] { e.scanner = nullptr; if (d) d (found); });
+                return;
+            }
+    }
+    AudioEngine& engine;
+    juce::AudioPluginFormat& format;
+    std::function<void (int)> done;
+    int before;
+    juce::PluginDirectoryScanner scan;
+};
+
+void AudioEngine::scanFormat (const juce::String& formatName, std::function<void (int)> done)
+{
+    if (scanner != nullptr) { if (done) done (-1); return; }
+    for (auto* f : formatManager.getFormats())
+        if (f->getName().equalsIgnoreCase (formatName))
+        {
+            scanner = std::make_unique<ScanJob> (*this, *f, std::move (done));
+            return;
+        }
+    if (done) done (-2);
+}
+
+juce::var AudioEngine::describePlugins() const
+{
+    juce::Array<juce::var> list;
+    for (auto& t : knownPlugins.getTypes())
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("id", t.createIdentifierString());
+        o->setProperty ("name", t.name);
+        o->setProperty ("vendor", t.manufacturerName);
+        o->setProperty ("format", t.pluginFormatName);
+        o->setProperty ("category", t.category);
+        o->setProperty ("instrument", t.isInstrument);
+        list.add (juce::var (o));
+    }
+    return list;
+}
+
+void AudioEngine::addPluginById (SlotKind kind, const juce::String& id, std::function<void (juce::String)> done)
+{
+    if (auto d = knownPlugins.getTypeForIdentifierString (id))
+        addPlugin (kind, *d, std::move (done));
+    else if (done)
+        done ("Unknown plug-in: " + id);
+}

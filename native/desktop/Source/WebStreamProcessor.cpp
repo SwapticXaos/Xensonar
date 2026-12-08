@@ -1,0 +1,139 @@
+#include "WebStreamProcessor.h"
+
+WebStreamProcessor::WebStreamProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
+
+WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& id)
+{
+    for (auto& s : streams)
+        if (s.active.load() && s.id == id)
+            return &s;
+    // A stream that has been silent for 10 s gives its slot to a new one (a closed preview context).
+    const auto now = juce::Time::currentTimeMillis();
+    for (auto& s : streams)
+        if (! s.active.load() || now - s.lastPushMs.load() > 10000)
+        {
+            s.active.store (false);
+            s.id = id;
+            s.fifo.reset();
+            s.primed = false;
+            s.drift = 1.0;
+            s.underruns = 0;
+            s.overruns = 0;
+            s.lastPushMs = now;
+            s.active.store (true);
+            return &s;
+        }
+    return nullptr;
+}
+
+bool WebStreamProcessor::push (const juce::String& id, double sampleRate, const float* x, int frames)
+{
+    auto* s = streamFor (id);
+    if (s == nullptr)
+        return false;
+    s->sourceRate.store (sampleRate);
+    s->lastPushMs.store (juce::Time::currentTimeMillis());
+    if (s->fifo.getFreeSpace() < frames)
+    {
+        s->overruns++;
+        return true;                                       // the reader drops back to target; this block is lost
+    }
+    const auto w = s->fifo.write (frames);
+    auto copy = [&] (int start, int size, int offset)
+    {
+        auto* l = s->ring.getWritePointer (0, start);
+        auto* r = s->ring.getWritePointer (1, start);
+        for (int i = 0; i < size; ++i) { l[i] = x[2 * (offset + i)]; r[i] = x[2 * (offset + i) + 1]; }
+    };
+    copy (w.startIndex1, w.blockSize1, 0);
+    copy (w.startIndex2, w.blockSize2, w.blockSize1);
+    return true;
+}
+
+void WebStreamProcessor::prepareToPlay (double sampleRate, int maxBlock)
+{
+    deviceRate = sampleRate;
+    scratch.setSize (2, maxBlock * 8 + 64, false, false, true);
+    for (auto& s : streams) { s.primed = false; s.interp[0].reset(); s.interp[1].reset(); }
+}
+
+void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n)
+{
+    const double src = s.sourceRate.load();
+    const int target = juce::jmax (256, (int) (targetMs.load() * 0.001 * src));
+    int fill = s.fifo.getNumReady();
+
+    if (! s.primed)
+    {
+        if (fill < target) return;                          // wait for the cushion, stay silent
+        s.primed = true;
+    }
+    if (fill > target * 3)                                  // far behind (a long main-thread stall): jump back to target
+    {
+        s.fifo.read (fill - target);
+        fill = target;
+        s.overruns++;
+    }
+    // steer the ratio: ±0.5 % at most, proportional to the fill error
+    const double err = (double) (fill - target) / (double) target;
+    s.drift += (juce::jlimit (0.995, 1.005, 1.0 + 0.01 * err) - s.drift) * 0.05;
+    const double ratio = src / deviceRate * s.drift;
+
+    const int need = (int) std::ceil (n * ratio) + 4;
+    if (need > scratch.getNumSamples() || fill < need)
+    {
+        s.primed = false;                                   // underrun: refill the cushion
+        s.underruns++;
+        return;
+    }
+    int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
+    s.fifo.prepareToRead (need, start1, size1, start2, size2);   // peek: nothing is consumed yet
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        auto* dst = scratch.getWritePointer (ch);
+        std::memcpy (dst, s.ring.getReadPointer (ch, start1), sizeof (float) * (size_t) size1);
+        if (size2 > 0)
+            std::memcpy (dst + size1, s.ring.getReadPointer (ch, start2), sizeof (float) * (size_t) size2);
+    }
+    int used = 0;
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        float tmp[2048];
+        int done = 0, consumed = 0;
+        while (done < n)
+        {
+            const int chunk = juce::jmin (2048, n - done);
+            consumed += s.interp[ch].process (ratio, scratch.getReadPointer (ch) + consumed, tmp, chunk);
+            out.addFrom (ch, done, tmp, chunk);
+            done += chunk;
+        }
+        used = consumed;
+    }
+    s.fifo.finishedRead (juce::jmin (used, need));
+}
+
+void WebStreamProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    buffer.clear();
+    for (auto& s : streams)
+        if (s.active.load())
+            render (s, buffer, buffer.getNumSamples());
+}
+
+juce::var WebStreamProcessor::getStats() const
+{
+    juce::Array<juce::var> list;
+    for (auto& s : streams)
+        if (s.active.load())
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("id", s.id);
+            o->setProperty ("sampleRate", s.sourceRate.load());
+            o->setProperty ("fillMs", 1000.0 * s.fifo.getNumReady() / s.sourceRate.load());
+            o->setProperty ("underruns", s.underruns.load());
+            o->setProperty ("overruns", s.overruns.load());
+            list.add (juce::var (o));
+        }
+    return list;
+}

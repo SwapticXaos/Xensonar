@@ -1,0 +1,25 @@
+#pragma once
+#include <JuceHeader.h>
+#include "AudioEngine.h"
+#include "RackWindow.h"
+
+/* The web instrument in a WebView, plus the bridge to the native side (see Resources/desktop_bridge.js). */
+class ShellComponent : public juce::Component, private juce::MidiInputCallback
+{
+public:
+    ShellComponent (AudioEngine&, RackWindow&, const juce::String& url);
+    ~ShellComponent() override;
+    void resized() override;
+
+private:
+    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
+    juce::WebBrowserComponent::Options makeOptions();
+    juce::var midiPorts() const;
+    void midiSend (const juce::String& id, const juce::Array<juce::var>& bytes);
+
+    AudioEngine& engine;
+    RackWindow& rack;
+    std::map<juce::String, std::unique_ptr<juce::MidiOutput>> outputs;
+    std::map<const juce::MidiInput*, juce::String> inputIds;
+    std::unique_ptr<juce::WebBrowserComponent> browser;
+};

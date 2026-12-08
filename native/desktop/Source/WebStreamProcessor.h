@@ -1,0 +1,62 @@
+#pragma once
+#include <JuceHeader.h>
+
+/* The web instrument's audio, arriving from the WebView (one stream per AudioContext), as a graph source.
+   The WebView keeps its own audio clock; each stream is resampled to the device rate with a slowly steered ratio that
+   holds its FIFO at the target fill (drift and jitter of the bridge are absorbed there, never by clicks or gaps). */
+class WebStreamProcessor : public juce::AudioProcessor
+{
+public:
+    static constexpr int maxStreams = 8;
+
+    WebStreamProcessor();
+
+    /* message thread: PCM from the bridge, interleaved stereo float32. Returns false when the stream table is full. */
+    bool push (const juce::String& streamId, double sampleRate, const float* interleaved, int frames);
+    void setTargetLatencyMs (double ms)            { targetMs.store (juce::jlimit (10.0, 500.0, ms)); }
+    double getTargetLatencyMs() const              { return targetMs.load(); }
+    juce::var getStats() const;                    // per stream: fill, underruns, rate
+
+    // AudioProcessor
+    const juce::String getName() const override    { return "XenSonar (web instrument)"; }
+    void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
+    void releaseResources() override {}
+    using AudioProcessor::processBlock;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    double getTailLengthSeconds() const override   { return 0; }
+    bool acceptsMidi() const override              { return false; }
+    bool producesMidi() const override             { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override                { return false; }
+    int getNumPrograms() override                  { return 1; }
+    int getCurrentProgram() override               { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    struct Stream
+    {
+        static constexpr int capacity = 1 << 17;          // ~2.7 s at 48 kHz
+        juce::String id;                                  // written before `active` is published
+        std::atomic<bool> active { false };
+        std::atomic<double> sourceRate { 48000.0 };
+        juce::AbstractFifo fifo { capacity };
+        juce::AudioBuffer<float> ring { 2, capacity };
+        juce::LagrangeInterpolator interp[2];
+        double drift = 1.0;
+        bool primed = false;
+        std::atomic<int> underruns { 0 }, overruns { 0 };
+        std::atomic<juce::int64> lastPushMs { 0 };
+    };
+
+    Stream* streamFor (const juce::String& id);
+    void render (Stream&, juce::AudioBuffer<float>& out, int numSamples);
+
+    std::array<Stream, maxStreams> streams;
+    juce::AudioBuffer<float> scratch;
+    double deviceRate = 48000.0;
+    std::atomic<double> targetMs { 60.0 };
+};

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=XenSonar
+Comment=Microtonal instrument and spectral lab
+Exec=XenSonar
+Icon=xensonar
+Categories=AudioVideo;Audio;Music;
+Terminal=false
