@@ -1,0 +1,148 @@
+#pragma once
+#include "xg_core.h"
+#include <functional>
+#include <memory>
+#include <map>
+#include <unordered_map>
+
+namespace xg
+{
+class Context;
+struct PeriodicWaveTables;
+
+/* A property value sent from JS: number, string, bool, or a float array (curves, PeriodicWave coefficients). */
+struct Value
+{
+    enum class Kind { Null, Number, String, Bool, Floats, Object } kind = Kind::Null;
+    double num = 0;
+    std::string str;
+    std::vector<float> floats;
+    std::shared_ptr<void> object;                              // prepared off the audio thread (convolver kernels)
+    static Value number (double v) { Value x; x.kind = Kind::Number; x.num = v; return x; }
+    static Value string (std::string s) { Value x; x.kind = Kind::String; x.str = std::move (s); return x; }
+    static Value boolean (bool b) { Value x; x.kind = Kind::Bool; x.num = b ? 1 : 0; return x; }
+    static Value array (std::vector<float> f) { Value x; x.kind = Kind::Floats; x.floats = std::move (f); return x; }
+    bool truthy() const { return kind == Kind::String ? ! str.empty() : num != 0; }
+};
+
+/* Shared sample data of an AudioBuffer (planar). Immutable once published to the audio thread. */
+struct BufferData
+{
+    double sampleRate = 48000;
+    size_t length = 0;
+    std::vector<std::vector<float>> channels;
+};
+
+class Node
+{
+public:
+    Node (Context& ctx, int numInputs, int numOutputs);
+    virtual ~Node() = default;
+
+    int id = 0;
+    std::string type;
+
+    int channelCount = 2;
+    CountMode countMode = CountMode::Max;
+    Interp interpretation = Interp::Speakers;
+
+    // graph
+    std::vector<std::vector<Connection>> inputs;               // per input: the outputs connected to it
+    std::vector<Bus> inputBus;
+    std::vector<Bus> outputs;
+    std::vector<int> outputFanout;                             // number of connections (nodes + params) per output
+    std::map<std::string, Param*> params;
+
+    const Bus& pullOutput (int index, uint64_t quantum);
+    virtual void process() = 0;                                // reads inputBus, writes outputs
+    // `v` may be consumed (swapped): what is left in it is freed by the host off the audio thread
+    virtual bool setProp (const std::string& name, Value& v);
+    virtual void start (double, double, double, bool) {}       // when, offset, duration (hasDuration)
+    virtual void stop (double) {}
+    virtual double tailTime() const { return 0; }
+    virtual double latencyTime() const { return 0; }
+    virtual bool propagatesSilence() const;                    // Blink: inputs silent and tail played out
+    virtual void processParamsOnly() {}                        // keeps automation and param inputs running while silent
+    virtual void handleStoppable() {}                          // sources: finish at stop time even when not pulled
+    virtual bool isSource() const { return false; }
+    virtual bool sourceFinished() const { return false; }      // a scheduled source that has played out
+    virtual bool needsAutomaticPull() const { return false; }  // analysers, worklets: rendered even if unconnected
+
+    // lifecycle: released by JS (garbage collected there); removed when it cannot sound any more
+    bool released = false;
+    int liveInputs() const;
+    double lastNonSilentTime = 0;
+
+protected:
+    Context& ctx;
+    Param& addParam (std::unique_ptr<Param> p);
+    int computedInputChannels (int input) const;
+    void pullInputs (uint64_t quantum);
+    bool inputSilent (int i) const { return inputBus[(size_t) i].silent; }
+    double sampleRate() const;
+    size_t frame() const;                                      // first frame of the current quantum
+    double currentTime() const;
+
+    uint64_t renderedQuantum = ~0ull;                          // set before the inputs are pulled: a cycle gets the
+                                                               // previous quantum's output, as in Blink
+    std::vector<std::unique_ptr<Param>> ownedParams;
+    friend class Context;
+};
+
+/* Events going back to JS. */
+struct OutEvent
+{
+    enum class Kind { Ended, Message, Analyser } kind;
+    int node = 0;
+    std::string text;
+    std::vector<float> data;
+};
+
+class Context
+{
+public:
+    explicit Context (double sampleRate, int destinationChannels = 2);
+    ~Context();
+
+    const double sampleRate;
+    size_t frame = 0;                                          // first frame of the next quantum to render
+    uint64_t quantum = 0;
+    double currentTime() const { return (double) frame / sampleRate; }
+
+    // graph edits (audio thread, between quanta)
+    void addNode (std::unique_ptr<Node> n);                    // id must be set
+    Node* node (int id) const;
+    bool connect (int src, int output, int dst, int input);
+    bool connectParam (int src, int output, int dst, const std::string& param);
+    void disconnect (int src, int output, int dst, int input);           // -1 = all
+    void disconnectParam (int src, int output, int dst, const std::string& param);
+    void release (int id);
+    template <typename F> void forEachNode (F&& f) { for (auto& [id, n] : nodes) f (*n); }
+    void addBuffer (int id, std::shared_ptr<const BufferData> b) { buffers[id] = std::move (b); }
+    std::shared_ptr<const BufferData> buffer (int id) const;
+    void addWave (int id, std::shared_ptr<const struct PeriodicWaveTables> w) { waves[id] = std::move (w); }
+    std::shared_ptr<const struct PeriodicWaveTables> wave (int id) const;
+
+    // render one quantum into `out` (destination channels, kQuantum frames each)
+    void render (float* const* out, int channels);
+
+    std::vector<OutEvent> events;                              // drained by the host after each render
+    std::vector<std::unique_ptr<Node>> garbage;                // removed nodes, freed by the host off the audio thread
+    Node* destination = nullptr;
+    std::function<void (const OutEvent&)> onEvent;             // optional: called instead of queueing
+
+    void emit (OutEvent e) { if (onEvent) onEvent (e); else events.push_back (std::move (e)); }
+
+private:
+    std::unordered_map<int, std::unique_ptr<Node>> nodes;
+    std::unordered_map<int, std::shared_ptr<const BufferData>> buffers;
+    std::unordered_map<int, std::shared_ptr<const struct PeriodicWaveTables>> waves;
+    std::vector<Node*> autoPull;
+    std::vector<Node*> sources;
+    std::vector<int> deadScratch;
+    void collect();                                            // removes released nodes that can no longer sound
+    void detach (Node* n);
+};
+
+std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::map<std::string, Value>& options);
+}

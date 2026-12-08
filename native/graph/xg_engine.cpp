@@ -1,0 +1,460 @@
+// Command layer: a small JSON reader, command building on the message thread, application on the audio thread.
+#include "xg_engine.h"
+#include <cstdlib>
+#include <limits>
+
+namespace xg
+{
+// ------------------------------------------------------------------ JSON
+
+namespace
+{
+struct Json
+{
+    enum class T { Null, Num, Str, Bool, Arr, Obj } t = T::Null;
+    double n = 0;
+    std::string s;
+    std::vector<Json> a;
+    std::vector<std::pair<std::string, Json>> o;
+
+    double num (double d = 0) const { return t == T::Num ? n : t == T::Bool ? n : d; }
+    int i (int d = -1) const { return t == T::Num ? (int) n : d; }
+    const Json* at (size_t k) const { return t == T::Arr && k < a.size() ? &a[k] : nullptr; }
+    double numAt (size_t k, double d = std::numeric_limits<double>::quiet_NaN()) const { auto* j = at (k); return j ? j->num (d) : d; }
+    int intAt (size_t k, int d = -1) const { auto* j = at (k); return j ? j->i (d) : d; }
+    std::string strAt (size_t k) const { auto* j = at (k); return j && j->t == T::Str ? j->s : std::string(); }
+};
+
+struct Reader
+{
+    const char* p;
+    const char* end;
+    bool ok = true;
+
+    void ws() { while (p < end && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) ++p; }
+    bool lit (const char* w) { size_t n = std::strlen (w); if ((size_t) (end - p) >= n && ! std::memcmp (p, w, n)) { p += n; return true; } return false; }
+
+    std::string str()
+    {
+        std::string r;
+        ++p;                                                   // opening quote
+        while (p < end && *p != '"')
+        {
+            if (*p == '\\' && p + 1 < end)
+            {
+                ++p;
+                switch (*p)
+                {
+                    case 'n': r += '\n'; break;
+                    case 't': r += '\t'; break;
+                    case 'r': r += '\r'; break;
+                    case 'b': r += '\b'; break;
+                    case 'f': r += '\f'; break;
+                    case 'u':
+                    {
+                        if (end - p < 5) { ok = false; return r; }
+                        unsigned cp = (unsigned) std::strtoul (std::string (p + 1, p + 5).c_str(), nullptr, 16);
+                        p += 4;
+                        if (cp < 0x80) r += (char) cp;
+                        else if (cp < 0x800) { r += (char) (0xC0 | (cp >> 6)); r += (char) (0x80 | (cp & 63)); }
+                        else { r += (char) (0xE0 | (cp >> 12)); r += (char) (0x80 | ((cp >> 6) & 63)); r += (char) (0x80 | (cp & 63)); }
+                        break;
+                    }
+                    default: r += *p;
+                }
+                ++p;
+            }
+            else r += *p++;
+        }
+        if (p < end) ++p; else ok = false;
+        return r;
+    }
+
+    Json value()
+    {
+        Json j;
+        ws();
+        if (p >= end) { ok = false; return j; }
+        const char c = *p;
+        if (c == '[')
+        {
+            j.t = Json::T::Arr;
+            ++p; ws();
+            if (p < end && *p == ']') { ++p; return j; }
+            while (ok)
+            {
+                j.a.push_back (value());
+                ws();
+                if (p < end && *p == ',') { ++p; continue; }
+                if (p < end && *p == ']') { ++p; break; }
+                ok = false;
+            }
+        }
+        else if (c == '{')
+        {
+            j.t = Json::T::Obj;
+            ++p; ws();
+            if (p < end && *p == '}') { ++p; return j; }
+            while (ok)
+            {
+                ws();
+                if (p >= end || *p != '"') { ok = false; break; }
+                std::string k = str();
+                ws();
+                if (p >= end || *p != ':') { ok = false; break; }
+                ++p;
+                j.o.emplace_back (std::move (k), value());
+                ws();
+                if (p < end && *p == ',') { ++p; continue; }
+                if (p < end && *p == '}') { ++p; break; }
+                ok = false;
+            }
+        }
+        else if (c == '"') { j.t = Json::T::Str; j.s = str(); }
+        else if (lit ("true")) { j.t = Json::T::Bool; j.n = 1; }
+        else if (lit ("false")) { j.t = Json::T::Bool; j.n = 0; }
+        else if (lit ("null")) j.t = Json::T::Null;
+        else
+        {
+            char* e = nullptr;
+            j.n = std::strtod (p, &e);
+            if (e == p) { ok = false; return j; }
+            j.t = Json::T::Num;
+            p = e;
+        }
+        return j;
+    }
+};
+
+std::vector<float> floats (const Json* j)
+{
+    std::vector<float> f;
+    if (! j || j->t != Json::T::Arr) return f;
+    f.reserve (j->a.size());
+    for (auto& x : j->a) f.push_back ((float) x.num (0));
+    return f;
+}
+
+Value toValue (const Json& j)
+{
+    switch (j.t)
+    {
+        case Json::T::Num: return Value::number (j.n);
+        case Json::T::Str: return Value::string (j.s);
+        case Json::T::Bool: return Value::boolean (j.n != 0);
+        case Json::T::Arr: return Value::array (floats (&j));
+        default: return {};
+    }
+}
+}
+
+// ------------------------------------------------------------------ node factory
+
+std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::map<std::string, Value>& o)
+{
+    auto num = [&] (const char* k, double d) { auto it = o.find (k); return it != o.end() && it->second.kind == Value::Kind::Number ? it->second.num : d; };
+    if (type == "gain") return std::make_unique<GainNode> (ctx);
+    if (type == "oscillator") return std::make_unique<OscillatorNode> (ctx);
+    if (type == "buffersource") return std::make_unique<AudioBufferSourceNode> (ctx);
+    if (type == "constant") return std::make_unique<ConstantSourceNode> (ctx);
+    if (type == "biquad") return std::make_unique<BiquadFilterNode> (ctx);
+    if (type == "delay") return std::make_unique<DelayNode> (ctx, std::clamp (num ("maxDelayTime", 1.0), 1e-6, 180.0));
+    if (type == "stereopanner") return std::make_unique<StereoPannerNode> (ctx);
+    if (type == "waveshaper") return std::make_unique<WaveShaperNode> (ctx);
+    if (type == "compressor") return std::make_unique<DynamicsCompressorNode> (ctx);
+    if (type == "splitter") return std::make_unique<ChannelSplitterNode> (ctx, std::clamp ((int) num ("numberOfOutputs", 6), 1, kMaxChannels));
+    if (type == "merger") return std::make_unique<ChannelMergerNode> (ctx, std::clamp ((int) num ("numberOfInputs", 6), 1, kMaxChannels));
+    if (type == "analyser") return std::make_unique<AnalyserNode> (ctx);
+    if (type == "convolver") return std::make_unique<ConvolverNode> (ctx);
+    return nullptr;
+}
+
+// ------------------------------------------------------------------ commands
+
+struct Command
+{
+    enum class Op { Create, Release, Connect, ConnectParam, Disconnect, DisconnectParam, Param, Prop, Start, Stop,
+                    Wave, Buffer, Analyse, Close } op;
+    int a = -1, b = -1, c = -1, d = -1;
+    double x = 0, y = 0, z = 0, w = 0;
+    bool flag = false;
+    std::string name, method;
+    Value value;
+    std::unique_ptr<Node> node;
+    std::shared_ptr<const PeriodicWaveTables> wave;
+    std::shared_ptr<const BufferData> buffer;
+};
+
+struct Engine::Batch
+{
+    std::vector<Command> commands;
+};
+
+Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
+{
+    ctx.garbage.reserve (4096);
+    ctx.events.reserve (1024);
+}
+
+Engine::~Engine()
+{
+    collect();
+    for (size_t i = toTail.load(); i != toHead.load(); i = (i + 1) % kRing) delete toAudio[i];
+}
+
+void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
+{
+    buffers[id] = data;
+    auto* b = new Batch;
+    Command c { Command::Op::Buffer };
+    c.a = id;
+    c.buffer = std::move (data);
+    b->commands.push_back (std::move (c));
+    const size_t h = toHead.load (std::memory_order_relaxed);
+    toAudio[h] = b;
+    toHead.store ((h + 1) % kRing, std::memory_order_release);
+}
+
+bool Engine::post (const std::string& text, std::string* error)
+{
+    Reader r { text.data(), text.data() + text.size() };
+    Json root = r.value();
+    if (! r.ok || root.t != Json::T::Arr) { if (error) *error = "bad json"; return false; }
+    auto batch = std::make_unique<Batch>();
+    batch->commands.reserve (root.a.size());
+    for (auto& j : root.a)
+    {
+        if (j.t != Json::T::Arr || j.a.empty() || j.a[0].t != Json::T::Str) continue;
+        const std::string& op = j.a[0].s;
+        Command c { Command::Op::Close };
+        if (op == "create")
+        {
+            c.op = Command::Op::Create;
+            c.a = j.intAt (1);
+            const std::string type = j.strAt (2);
+            std::map<std::string, Value> options;
+            if (auto* o = j.at (3); o && o->t == Json::T::Obj)
+                for (auto& [k, v] : o->o) options[k] = toValue (v);
+            c.node = createNode (ctx, type, options);
+            if (! c.node) { if (error) *error = "unknown node type " + type; continue; }
+            c.node->id = c.a;
+            types[c.a] = type;
+            // options that are plain properties (channelCount, type, curve, ...): applied right after creation
+            for (auto& [k, v] : options)
+            {
+                if (k == "maxDelayTime" || k == "numberOfInputs" || k == "numberOfOutputs") continue;
+                if (type == "convolver" && (k == "buffer" || k == "disableNormalization")) continue;
+                if (c.node->params.count (k)) { c.node->params[k]->setValue ((float) v.num); continue; }
+                c.node->setProp (k, v);
+            }
+            if (type == "convolver")
+            {
+                bool norm = true;
+                if (auto it = options.find ("disableNormalization"); it != options.end()) norm = ! it->second.truthy();
+                convolverNormalize[c.a] = norm;
+                if (auto it = options.find ("buffer"); it != options.end() && it->second.kind == Value::Kind::Number)
+                {
+                    auto bi = buffers.find ((int) it->second.num);
+                    Value v; v.kind = Value::Kind::Object;
+                    v.object = ConvolverNode::prepare (bi == buffers.end() ? nullptr : bi->second.get(), norm);
+                    c.node->setProp ("kernel", v);
+                }
+            }
+        }
+        else if (op == "release") { c.op = Command::Op::Release; c.a = j.intAt (1); types.erase (c.a); convolverNormalize.erase (c.a); }
+        else if (op == "connect") { c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
+        else if (op == "connectParam") { c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
+        else if (op == "disconnect") { c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
+        else if (op == "disconnectParam") { c.op = Command::Op::DisconnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4); }
+        else if (op == "param")
+        {
+            c.op = Command::Op::Param;
+            c.a = j.intAt (1);
+            c.name = j.strAt (2);
+            c.method = j.strAt (3);
+            if (c.method == "setValueCurve") { c.value = Value::array (floats (j.at (4))); c.x = j.numAt (5); c.y = j.numAt (6); }
+            else if (c.method == "rate") c.flag = j.strAt (4) != "k-rate";
+            else { c.x = j.numAt (4); c.y = j.numAt (5); c.z = j.numAt (6); c.w = j.numAt (7); }
+        }
+        else if (op == "prop")
+        {
+            c.op = Command::Op::Prop;
+            c.a = j.intAt (1);
+            c.name = j.strAt (2);
+            if (auto* v = j.at (3)) c.value = toValue (*v);
+            auto t = types.find (c.a);
+            if (t != types.end() && t->second == "convolver" && (c.name == "buffer" || c.name == "normalize"))
+            {
+                // the convolver kernel (FFTs of the response) is built here, never on the audio thread
+                if (c.name == "normalize") { convolverNormalize[c.a] = c.value.truthy(); continue; }
+                const bool norm = convolverNormalize.count (c.a) ? convolverNormalize[c.a] : true;
+                const BufferData* data = nullptr;
+                if (c.value.kind == Value::Kind::Number)
+                    if (auto bi = buffers.find ((int) c.value.num); bi != buffers.end()) data = bi->second.get();
+                c.name = "kernel";
+                c.value = Value();
+                c.value.kind = Value::Kind::Object;
+                c.value.object = ConvolverNode::prepare (data, norm);
+            }
+        }
+        else if (op == "start")
+        {
+            c.op = Command::Op::Start;
+            c.a = j.intAt (1);
+            c.x = j.numAt (2, 0);
+            c.y = j.numAt (3);                                 // NaN: no offset given
+            c.z = j.numAt (4);
+            c.flag = ! std::isnan (c.z);
+        }
+        else if (op == "stop") { c.op = Command::Op::Stop; c.a = j.intAt (1); c.x = j.numAt (2, 0); }
+        else if (op == "wave")
+        {
+            c.op = Command::Op::Wave;
+            c.a = j.intAt (1);
+            auto real = floats (j.at (2)), imag = floats (j.at (3));
+            const size_t n = std::max (real.size(), imag.size());
+            real.resize (n, 0.0f); imag.resize (n, 0.0f);
+            c.wave = PeriodicWaveTables::create ((float) ctx.sampleRate, real, imag, j.numAt (4, 0) != 0);
+        }
+        else if (op == "buffer")
+        {
+            c.op = Command::Op::Buffer;
+            c.a = j.intAt (1);
+            auto data = std::make_shared<BufferData>();
+            data->sampleRate = j.numAt (2, ctx.sampleRate);
+            data->length = (size_t) j.numAt (3, 0);
+            if (auto* chs = j.at (4); chs && chs->t == Json::T::Arr)
+                for (auto& ch : chs->a) { auto f = floats (&ch); f.resize (data->length, 0.0f); data->channels.push_back (std::move (f)); }
+            if (data->channels.empty()) data->channels.assign (1, std::vector<float> (data->length, 0.0f));
+            buffers[c.a] = data;
+            c.buffer = data;
+        }
+        else if (op == "analyse") { c.op = Command::Op::Analyse; c.a = j.intAt (1); }
+        else if (op == "close") c.op = Command::Op::Close;
+        else continue;
+        batch->commands.push_back (std::move (c));
+    }
+    const size_t h = toHead.load (std::memory_order_relaxed);
+    if ((h + 1) % kRing == toTail.load (std::memory_order_acquire)) { if (error) *error = "queue full"; return false; }
+    toAudio[h] = batch.release();
+    toHead.store ((h + 1) % kRing, std::memory_order_release);
+    return true;
+}
+
+void Engine::apply (Command& c)
+{
+    using Op = Command::Op;
+    const double now = ctx.currentTime();
+    switch (c.op)
+    {
+        case Op::Create: ctx.addNode (std::move (c.node)); break;
+        case Op::Release: ctx.release (c.a); break;
+        case Op::Connect: ctx.connect (c.a, c.c, c.b, c.d); break;
+        case Op::ConnectParam: ctx.connectParam (c.a, c.c, c.b, c.name); break;
+        case Op::Disconnect: ctx.disconnect (c.a, c.c, c.b, c.d); break;
+        case Op::DisconnectParam: ctx.disconnectParam (c.a, c.c, c.b, c.name); break;
+        case Op::Param:
+        {
+            Node* n = ctx.node (c.a);
+            if (! n) break;
+            auto it = n->params.find (c.name);
+            if (it == n->params.end()) break;
+            Param& p = *it->second;
+            const std::string& m = c.method;
+            // value setter: the intrinsic value, plus setValueAtTime(value, currentTime) as Blink does
+            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), c.y, now); }
+            else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, c.y, now);
+            else if (m == "linearRamp") p.linearRampToValueAtTime ((float) c.x, c.y, std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : c.w, now);
+            else if (m == "expRamp") p.exponentialRampToValueAtTime ((float) c.x, c.y, std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : c.w, now);
+            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, c.y, c.z, now);
+            else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), c.x, c.y, now);
+            else if (m == "cancel") p.cancelScheduledValues (c.x, now);
+            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (c.x, now);
+            else if (m == "rate") p.setAutomationRate (c.flag);
+            break;
+        }
+        case Op::Prop: if (Node* n = ctx.node (c.a)) n->setProp (c.name, c.value); break;
+        case Op::Start: if (Node* n = ctx.node (c.a)) n->start (c.x, c.y, c.z, c.flag); break;
+        case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (c.x); break;
+        case Op::Wave: ctx.addWave (c.a, c.wave); break;
+        case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
+        case Op::Analyse: if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a))) an->snapshotRequested = true; break;
+        case Op::Close: break;
+    }
+}
+
+void Engine::renderQuantum (float* const* out, int ch)
+{
+    // apply queued batches (between quanta), hand spent ones back
+    for (size_t t = toTail.load (std::memory_order_relaxed); t != toHead.load (std::memory_order_acquire); )
+    {
+        Batch* b = toAudio[t];
+        for (auto& c : b->commands) apply (c);
+        t = (t + 1) % kRing;
+        toTail.store (t, std::memory_order_release);
+        const size_t h = backHead.load (std::memory_order_relaxed);
+        fromAudio[h] = b;                                      // the back ring has room: it is drained as often
+        backHead.store ((h + 1) % kRing, std::memory_order_release);
+    }
+    ctx.render (out, ch);
+    for (auto& n : ctx.garbage)
+    {
+        const size_t h = deadHead.load (std::memory_order_relaxed);
+        if ((h + 1) % 4096 == deadTail.load (std::memory_order_acquire)) break;   // full: try again next quantum
+        dead[h] = n.release();
+        deadHead.store ((h + 1) % 4096, std::memory_order_release);
+    }
+    ctx.garbage.erase (std::remove (ctx.garbage.begin(), ctx.garbage.end(), nullptr), ctx.garbage.end());
+    rendered.fetch_add (kQuantum, std::memory_order_release);
+    if (! ctx.events.empty() && eventLock.try_lock())
+    {
+        for (auto& e : ctx.events) pendingEvents.push_back (std::move (e));
+        ctx.events.clear();
+        eventLock.unlock();
+    }
+}
+
+void Engine::render (float* const* out, int ch, int frames)
+{
+    int done = 0;
+    while (done < frames)
+    {
+        if (restPos == kQuantum)
+        {
+            float* ptrs[kMaxChannels];
+            for (int c = 0; c < ch; ++c) ptrs[c] = rest[c];
+            renderQuantum (ptrs, ch);
+            restPos = 0;
+        }
+        const int n = std::min (frames - done, kQuantum - restPos);
+        for (int c = 0; c < ch; ++c) std::memcpy (out[c] + done, rest[c] + restPos, sizeof (float) * (size_t) n);
+        restPos += n;
+        done += n;
+    }
+}
+
+std::vector<OutEvent> Engine::takeEvents()
+{
+    std::lock_guard<std::mutex> l (eventLock);
+    std::vector<OutEvent> e;
+    e.swap (pendingEvents);
+    pendingEvents.reserve (256);
+    return e;
+}
+
+void Engine::collect()
+{
+    for (size_t t = backTail.load (std::memory_order_relaxed); t != backHead.load (std::memory_order_acquire); )
+    {
+        delete fromAudio[t];
+        t = (t + 1) % kRing;
+        backTail.store (t, std::memory_order_release);
+    }
+    for (size_t t = deadTail.load (std::memory_order_relaxed); t != deadHead.load (std::memory_order_acquire); )
+    {
+        delete dead[t];
+        t = (t + 1) % 4096;
+        deadTail.store (t, std::memory_order_release);
+    }
+}
+}
