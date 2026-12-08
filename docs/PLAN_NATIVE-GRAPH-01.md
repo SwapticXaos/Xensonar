@@ -68,3 +68,47 @@ Porting each engine to C++ would duplicate ~100k lines and every later sound fix
 - Nothing is removed: the web view engine stays, the switch chooses; the browser version is untouched.
 - Every port is checked against Chromium output with the A/B harness before it is used live.
 - Sources taken from Chromium are named in `THIRD_PARTY_NOTICES.md` with their licence.
+
+## Status (8 Dec 2026)
+
+Steps 1–5 are done; step 6 (playing every room by ear) is with the owner.
+
+- **Graph:** every node type XenSonar uses, with Blink's pull/silence model (`renderOnce`, connection reference
+  counts, tail nodes, outputs disabled when silent; merger and convolver start disabled as in Blink).
+- **A/B:** `tools/native-ab/run_ab.js` renders 31 scenes in Chromium's `OfflineAudioContext` and in `xg_render`. All
+  are below −90 dBFS; the worklet scenes are bit-identical. `analyser_check.js` checks the analyser getters. Both run
+  in CI on Linux.
+- **Worklets:** JavaScriptCore on Linux (javascriptcoregtk-4.1) and macOS (system framework), one global scope per
+  context, Blink's AudioWorkletHandler rules (`process()` returning false or throwing ends the node, parameter arrays
+  of length 1 when constant, dynamic output channels). WebAssembly is compiled synchronously in the scope.
+- **Streams:** `MediaStreamDestination` (MediaRecorder) and `MediaStreamSource` (microphone) go through a hidden real
+  page context.
+- **Measured** (same setup as the table above, Linux, ALSA → PulseAudio, device buffer 256 frames, median of 10
+  notes started in JS): web view **42 ms**, native engine **28 ms**. PulseAudio itself reports 23 ms of that, so with
+  JACK, CoreAudio or a small Pulse buffer the native path is the device buffer plus ~5 ms.
+
+### Switching
+
+*Native ▾* → "Sound engine (in testing)": **Web view** / **Native**. The choice is stored
+(`localStorage xensonar.desktop.native-engine.v1`) and the page reloads. On Windows the entry only shows a note (no
+JS engine for worklets yet). `XEN_DESKTOP_NATIVE_ENGINE=1` forces it on for tests. It stays off by default until the
+owner has played the rooms.
+
+### Tests
+
+- `native/desktop/tests/selftest_native.js`: clock, tone level, analyser, `ended`, worklet port round trip
+  (umlauts, Float32Array), media-stream round trip.
+- `native/desktop/tests/selftest_rooms_native.js`: switches through the five rooms, Power on, plays keys, reports
+  page errors, console errors, refused features and the level per native context.
+- Both run headless on Linux in CI (Xvfb + `jackd -d dummy`).
+
+### Known limits
+
+- Microphone recordings with the native engine carry the bridge latency of the capture path (page → shell, about one
+  2048-frame chunk) on top of the device latency.
+- Worklet port messages are JSON with tagged binary data, not the full structured clone: typed arrays, ArrayBuffers,
+  NaN/Infinity and `undefined` survive; Maps, Sets, Dates and cyclic objects do not.
+- A few allocations remain on the audio thread (new node ids in a hash map, event vectors) when the page creates
+  nodes; steady-state rendering does not allocate.
+- macOS: if the app is later signed with the hardened runtime, JavaScriptCore's JIT needs the
+  `com.apple.security.cs.allow-jit` entitlement.

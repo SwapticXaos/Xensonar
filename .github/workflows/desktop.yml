@@ -55,6 +55,9 @@ jobs:
           XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_native.js XEN_DESKTOP_SELFTEST_DELAY=5000 \
             timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_native.txt
           grep -q '"pass": *true' selftest_linux_native.txt
+          XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_rooms_native.js XEN_DESKTOP_SELFTEST_DELAY=8000 \
+            timeout 240 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_rooms.txt
+          grep -q '"pass": *true' selftest_linux_rooms.txt
       - name: native engine A/B against Chromium (every node type, worklets)
         run: |
           npm install --no-save playwright
