@@ -13,6 +13,125 @@ on:
   workflow_dispatch:
     inputs:
       release:
+        description: 'Publish a GitHub Release (tag desktop-v<version>)'
+        type: boolean
+        default: false
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  JUCE_TAG: '9.0.7'
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev ladspa-sdk libwebkit2gtk-4.1-dev \
+            libgtk-3-dev libfreetype-dev libfontconfig1-dev libcurl4-openssl-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxcomposite-dev
+      - name: configure + build
+        run: |
+          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG
+          cmake --build build --parallel
+      - name: self-test (headless display, dummy JACK device, LV2 insert)
+        run: |
+          sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
+          Xvfb :91 -screen 0 1600x1000x24 & sleep 2
+          jackd -r -d dummy -r 48000 -p 256 & sleep 2
+          export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
+          XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux.txt
+          grep -q '"pass": *true' selftest_linux.txt
+          XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
+            timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_audio.txt
+          grep -q '"pass": *true' selftest_linux_audio.txt
+      - name: packages (.deb, .tar.gz)
+        run: |
+          cd build && cpack
+          mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb
+          mv xensonar-*.tar.gz ../XenSonar-Desktop-Linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            XenSonar-Desktop-Linux-*
+            selftest_linux*.txt
+          retention-days: 14
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: WebView2 SDK (static loader, found by JUCE in the local NuGet folder)
+        shell: pwsh
+        run: |
+          Register-PackageSource -ProviderName NuGet -Name nugetRepository -Location https://www.nuget.org/api/v2 -Force -ErrorAction SilentlyContinue | Out-Null
+          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository -Force
+      - name: configure + build
+        run: |
+          cmake -S native/desktop -B build -G "Visual Studio 17 2022" -A x64 -DXEN_JUCE_TAG=%JUCE_TAG%
+          cmake --build build --config Release --parallel
+        shell: cmd
+      - name: start test (the app starts, the page loads; report written to a file, a GUI app has no console)
+        shell: pwsh
+        run: |
+          $env:XEN_DESKTOP_SELFTEST = '1'; $env:XEN_DESKTOP_SELFTEST_DELAY = '3000'; $env:XEN_DESKTOP_SELFTEST_OUT = "$PWD\selftest_windows.txt"
+          $p = Start-Process -FilePath build/XenSonarDesktop_artefacts/Release/XenSonar.exe -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'no report within 180 s' }
+          Get-Content selftest_windows.txt
+          if (-not (Select-String -Path selftest_windows.txt -Pattern '"pass": *true' -Quiet)) { throw 'self-test failed' }
+      - name: installer (Inno Setup, with the WebView2 bootstrapper for PCs that lack the runtime)
+        shell: pwsh
+        run: |
+          $ver = (Get-Content native/desktop/CMakeLists.txt | Select-String 'project\(XenSonarDesktop VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $exe = (Resolve-Path build/XenSonarDesktop_artefacts/Release/XenSonar.exe).Path
+          Invoke-WebRequest -Uri https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile MicrosoftEdgeWebview2Setup.exe
+          $boot = (Resolve-Path MicrosoftEdgeWebview2Setup.exe).Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DAppVersion=$ver "/DSourceExe=$exe" "/DOutDir=$PWD" "/DWebView2Boot=$boot" native/desktop/packaging/windows/xensonar.iss
+          Compress-Archive -Path $exe -DestinationPath XenSonar-Desktop-Windows-Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            XenSonar-Desktop-Windows-Setup.exe
+            XenSonar-Desktop-Windows-Portable.zip
+            selftest_windows.txt
+          retention-days: 14
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "configure + build (universal: Apple silicon + Intel)"
+        run: |
+          cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build build --config Release --parallel -- -quiet
+      - name: start test (the app starts, the page loads)
+        run: |
+          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=3000 XEN_DESKTOP_SELFTEST_OUT=$PWD/selftest_macos.txt \
+            perl -e 'alarm 180; exec @ARGV' build/XenSonarDesktop_artefacts/Release/XenSonar.app/Contents/MacOS/XenSonar || true
+          cat selftest_macos.txt
+          grep -q '"pass": *true' selftest_macos.txt
+      - name: disk image (ad-hoc signed, not notarized)
+        run: |
+          APP=build/XenSonarDesktop_artefacts/Release/XenSonar.app
+          codesign --force --deep --sign - "$APP"
+          mkdir dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname XenSonar -srcfolder dmg -ov -format UDZO XenSonar-Desktop-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: |
+            XenSonar-Desktop-macOS.dmg
+            selftest_macos.txt
+          retention-days: 14
+
+  release:
     if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
@@ -55,7 +174,7 @@ on:
           **Linux (Ubuntu, Debian, Mint):** XenSonar-Desktop-Linux-amd64.deb — double-click → *Install*. Other distributions: the .tar.gz (needs WebKitGTK 4.1).
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
-          each file has a signed build provenance (\`gh attestation verify <file> -R $GITHUB_REPOSITORY\`); SHA-256 in SHA256SUMS.txt;
-          automatic start tests in XenSonar-Desktop-Selftests.txt.
+          each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;
+          automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt.
           EOF
           gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
