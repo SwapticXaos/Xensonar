@@ -25,6 +25,35 @@ namespace
 
     juce::String version() { return juce::JUCEApplication::getInstance()->getApplicationVersion(); }
 
+    juce::String iconHash()
+    {
+        juce::uint32 fnv = 2166136261u;                                   // FNV-1a over the icon's bytes
+        for (int i = 0; i < BinaryData::icon_pngSize; ++i)
+            fnv = (fnv ^ (juce::uint8) BinaryData::icon_png[i]) * 16777619u;
+        return juce::String::toHexString ((juce::int64) fnv);
+    }
+
+    // the icon as a file whose name carries a hash of its content: desktops cache icons by path, so a new picture
+    // under an old name kept showing the old one (DESKTOP-ICON-02); older icon files in that folder are removed
+    juce::File writeIcon (const juce::File& dir)
+    {
+        const auto icon = dir.getChildFile ("xensonar-" + iconHash() + ".png");
+        if (icon.existsAsFile() && icon.getSize() == BinaryData::icon_pngSize)
+            return icon;
+        dir.createDirectory();
+        for (const auto& old : dir.findChildFiles (juce::File::findFiles, false, "xensonar*.png"))
+            old.deleteFile();
+        icon.replaceWithData (BinaryData::icon_png, (size_t) BinaryData::icon_pngSize);
+        return icon;
+    }
+
+    void runQuietly (const juce::StringArray& args)
+    {
+        juce::ChildProcess p;
+        if (p.start (args, 0))
+            p.waitForProcessToFinish (3000);
+    }
+
     // desktop entry values: quote the path (spaces) and escape what the spec reserves inside quotes
     juce::String quotedExec (const juce::File& f)
     {
@@ -41,8 +70,7 @@ namespace
         if (! self.copyFileTo (tmp))                    { error = "cannot copy XenSonar to " + appDir().getFullPathName(); return false; }
         tmp.setExecutePermission (true);
         if (! tmp.moveFileTo (installedExe()))          { tmp.deleteFile(); error = "cannot replace " + installedExe().getFullPathName(); return false; }
-        const auto icon = appDir().getChildFile ("xensonar.png");
-        icon.replaceWithData (BinaryData::icon_png, (size_t) BinaryData::icon_pngSize);
+        const auto icon = writeIcon (appDir());
         versionFile().replaceWithText (version());
 
         juce::String entry;
@@ -53,6 +81,7 @@ namespace
               << "Exec=" << quotedExec (installedExe()) << "\n"
               << "Icon=" << icon.getFullPathName() << "\n"
               << "Categories=AudioVideo;Audio;Music;\n"
+              << "StartupWMClass=XenSonar\n"
               << "Terminal=false\n";
         if (! menuEntry().getParentDirectory().createDirectory() || ! menuEntry().replaceWithText (entry))
         {
@@ -63,6 +92,26 @@ namespace
         xenLog ("linux integration: installed " + version() + " to " + appDir().getFullPathName());
         return true;
     }
+}
+
+void LinuxIntegration::markFilesWithIcon()
+{
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
+        return;
+    const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    const auto path = self.getFullPathName();
+    if (path.startsWith ("/usr/") || path.startsWith ("/opt/") || path.startsWith ("/snap/"))
+        return;
+    const auto icon = writeIcon (dataHome().getChildFile ("XenSonar/icons"));
+    const auto uri = juce::URL (icon).toString (false);
+    // runs off the message thread: gio may take a moment on a slow session bus
+    juce::Thread::launch ([self, uri]
+    {
+        runQuietly ({ "gio", "set", "-t", "string", self.getFullPathName(), "metadata::custom-icon", uri });
+        const auto folder = self.getParentDirectory();
+        if (folder.getFileName().startsWithIgnoreCase ("XenSonar"))
+            runQuietly ({ "gio", "set", "-t", "string", folder.getFullPathName(), "metadata::custom-icon", uri });
+    });
 }
 
 void LinuxIntegration::offerIfUseful (juce::Component* parent)
@@ -123,4 +172,5 @@ void LinuxIntegration::offerIfUseful (juce::Component* parent)
 }
 #else
 void LinuxIntegration::offerIfUseful (juce::Component*) {}
+void LinuxIntegration::markFilesWithIcon() {}
 #endif

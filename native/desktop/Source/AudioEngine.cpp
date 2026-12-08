@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "Log.h"
 
 using Graph = juce::AudioProcessorGraph;
 
@@ -19,9 +20,35 @@ AudioEngine::AudioEngine()
         knownPlugins.recreateFromXml (*xml);
     knownPlugins.addChangeListener (this);
 
-    // Device: restore the user's choice, else the system default (stereo out, stereo in for recording).
+    // Device: restore the user's choice, else the system default output. No input is opened by default: nothing in the
+    // rack reads one (recording in the page uses the web view's own microphone access, only when asked), and an open
+    // input made the desktop show its microphone indicator the whole time (DESKTOP-MIC-01). Inputs chosen explicitly in
+    // Audio settings are kept; the inputs 0.1.0-0.1.2 opened by default are dropped once.
     auto deviceXml = juce::parseXML (dataDir.getChildFile ("audio-device.xml"));
-    deviceManager.initialise (2, 2, deviceXml.get(), true);
+    if (deviceXml != nullptr && ! settings->getBoolValue ("inputsMigratedV2", false))
+    {
+        deviceXml->removeAttribute ("audioInputDeviceName");
+        deviceXml->removeAttribute ("audioDeviceInChans");
+        deviceXml->writeTo (dataDir.getChildFile ("audio-device.xml"));
+    }
+    settings->setValue ("inputsMigratedV2", true);
+    // initialise() asks for 2 inputs as before: with 0, JUCE's ALSA path picked no output device ("no channels");
+    // the input is closed right after unless the user chose one
+    const auto initError = deviceManager.initialise (2, 2, deviceXml.get(), true);
+    xenLog ("audio device: " + (initError.isNotEmpty() ? "error " + initError
+                                : deviceManager.getCurrentAudioDevice() != nullptr ? deviceManager.getCurrentAudioDevice()->getName() : juce::String ("none")));
+    if (deviceXml == nullptr || ! deviceXml->hasAttribute ("audioInputDeviceName"))
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        if (setup.inputChannels.countNumberOfSetBits() > 0 || setup.inputDeviceName.isNotEmpty() || setup.useDefaultInputChannels)
+        {
+            setup.inputDeviceName = {};
+            setup.inputChannels.clear();
+            setup.useDefaultInputChannels = false;
+            const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+            xenLog ("audio device without input: " + (e.isNotEmpty() ? "error " + e : juce::String ("ok")));
+        }
+    }
     deviceManager.addChangeListener (this);
 
     auto web = std::make_unique<WebStreamProcessor>();

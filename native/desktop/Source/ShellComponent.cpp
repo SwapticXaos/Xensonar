@@ -80,6 +80,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                 o->setProperty ("available", WebAudioOutput::isAvailable());
                 o->setProperty ("bufferMs", WebAudioOutput::bufferMs());
                 o->setProperty ("savedMs", WebAudioOutput::savedBufferMs());
+                o->setProperty ("confirmedSink", WebAudioOutput::confirmedSink());
                 o->setProperty ("steps", juce::Array<juce::var> { 10, 15, 30, 60 });
                 done (juce::var (o));
             })
@@ -92,14 +93,21 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                 if (w != nullptr)
                 {
                     if (what == "minimise")        w->setMinimised (true);
-                    else if (what == "fullscreen") w->setFullScreen (! w->isFullScreen());
+                    else if (what == "fullscreen")
+                    {
+                        // DESKTOP-WIN-02: real fullscreen (kiosk mode: _NET_WM_STATE_FULLSCREEN on Linux, covers top bar and
+                        // dock) and back. setFullScreen() only maximised into the work area, and under a window manager its
+                        // state got lost, so the button could not leave it again.
+                        auto& desk = juce::Desktop::getInstance();
+                        desk.setKioskModeComponent (desk.getKioskModeComponent() == w ? nullptr : w, false);
+                    }
                     else if (what == "close")      juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
                     else if (what == "dragStart")  dragOrigin = w->getPosition();
-                    else if (what == "dragTo" && a.size() >= 3 && ! w->isFullScreen())
+                    else if (what == "dragTo" && a.size() >= 3 && juce::Desktop::getInstance().getKioskModeComponent() != w)
                         w->setTopLeftPosition (dragOrigin + juce::Point<int> ((int) a[1], (int) a[2]));
                 }
                 auto* o = new juce::DynamicObject();
-                o->setProperty ("fullscreen", w != nullptr && w->isFullScreen());
+                o->setProperty ("fullscreen", w != nullptr && juce::Desktop::getInstance().getKioskModeComponent() == w);
                 done (juce::var (o));
             })
         .withNativeFunction ("xenRestart", [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)

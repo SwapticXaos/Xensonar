@@ -12,6 +12,8 @@ namespace
     constexpr int steps[] = { 10, 15, 30, 60 };
     constexpr int defaultMs = 15;
     int active = 0;          // 0: not in use
+    juce::File gstDir;       // where the plugin lives; the web process writes in-use.txt there
+    juce::int64 startedAt = 0;
 
     juce::File settingFile()
     {
@@ -53,6 +55,9 @@ void WebAudioOutput::prepare()
     const auto cache = juce::File::isAbsolutePath (xdg) ? juce::File (xdg)
                                                          : juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".cache");
     const auto dir = cache.getChildFile ("XenSonar/gst");
+    gstDir = dir;
+    startedAt = juce::Time::currentTimeMillis() / 1000;
+    dir.getChildFile ("in-use.txt").deleteFile();
     const auto lib = dir.getChildFile ("libgstxensonarsink.so");
     const juce::MemoryBlock want (BinaryData::libgstxensonarsink_so, (size_t) BinaryData::libgstxensonarsink_soSize);
     juce::MemoryBlock have;
@@ -77,6 +82,17 @@ void WebAudioOutput::prepare()
         setenv ("XEN_WEBAUDIO_PERIOD_MS", juce::String (juce::jmax (2, active / 3)).toRawUTF8(), 1);
     xenLog ("web audio: low-latency sink, buffer " + juce::String (active) + " ms");
    #endif
+}
+
+juce::String WebAudioOutput::confirmedSink()
+{
+    if (active == 0)
+        return {};
+    const auto t = gstDir.getChildFile ("in-use.txt").loadFileAsString();
+    const auto time = t.fromFirstOccurrenceOf ("time=", false, false).getLargeIntValue();
+    if (time < startedAt - 1)
+        return {};
+    return t.fromFirstOccurrenceOf ("sink=", false, false).upToFirstOccurrenceOf (" ", false, false);
 }
 
 void WebAudioOutput::restartApp()

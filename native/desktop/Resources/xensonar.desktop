@@ -6,3 +6,4 @@ Exec=XenSonar
 Icon=xensonar
 Categories=AudioVideo;Audio;Music;
 Terminal=false
+StartupWMClass=XenSonar

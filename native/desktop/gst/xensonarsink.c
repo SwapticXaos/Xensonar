@@ -45,6 +45,15 @@ static void xen_sink_init (XenSink *self)
   GST_INFO_OBJECT (self, "using %s, buffer %" G_GINT64_FORMAT " ms, period %" G_GINT64_FORMAT " ms",
                    GST_OBJECT_NAME (gst_element_get_factory (self->inner)), buffer_ms, period_ms);
 
+  /* proof for the shell's menu that the web view really plays through this sink (written from the web process) */
+  gchar *dir = g_build_filename (g_get_user_cache_dir (), "XenSonar", "gst", NULL);
+  gchar *path = g_build_filename (dir, "in-use.txt", NULL);
+  gchar *text = g_strdup_printf ("sink=%s buffer=%" G_GINT64_FORMAT " period=%" G_GINT64_FORMAT " time=%" G_GINT64_FORMAT "\n",
+                                 GST_OBJECT_NAME (gst_element_get_factory (self->inner)), buffer_ms, period_ms,
+                                 g_get_real_time () / 1000000);
+  g_file_set_contents (path, text, -1, NULL);
+  g_free (text); g_free (path); g_free (dir);
+
   gst_bin_add (GST_BIN (self), self->inner);
   GstPad *target = gst_element_get_static_pad (self->inner, "sink");
   GstPad *ghost = gst_ghost_pad_new_from_template ("sink", target, gst_static_pad_template_get (&sink_template));

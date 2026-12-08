@@ -192,3 +192,32 @@ start tests print it and upload a screenshot when the app does not report.
   purple outside the circles made transparent (inside the circles it stays). Used for the page (`favicon.ico`, now a
   real ICO 16–256 px) and the desktop app (`Resources/icon.png`, 512 px, scaled up from the 341 px original; a larger
   original would make the 256/512 px sizes sharper).
+
+## 0.1.3: microphone, fullscreen, icons, proof of the fast output
+
+* **Microphone (DESKTOP-MIC-01).** 0.1.0–0.1.2 opened the system's default *input* together with the output, so the
+  desktop showed its microphone indicator for as long as XenSonar ran. Nothing read that input (the rack has no input
+  node; recording in the page uses the web view's own microphone access, only when asked), nothing was recorded or
+  sent. Now no input is opened: the device starts as before (JUCE's ALSA path finds no default output when asked for 0
+  inputs) and the input is closed right after. Inputs chosen in *Audio device and buffer* are kept; the inputs that
+  0.1.0–0.1.2 saved by default are removed from `audio-device.xml` once (`inputsMigratedV2`). Checked: no PulseAudio
+  source-output while the output plays, also on the second start with a 0.1.2 device file.
+* **Fullscreen.** The button now uses JUCE's kiosk mode (`Desktop::setKioskModeComponent`): real fullscreen in, and the
+  same button back to the resizable window (before, `setFullScreen` only maximised a frameless window and did not
+  come back). Dragging is off while fullscreen. Checked: state true → false.
+* **Dock and window icon.** JUCE's `DocumentWindow::setIcon` only paints JUCE's own title bar; the operating system
+  never got an icon. `IconWindow` hands the icon (256 px) to each window peer (`_NET_WM_ICON`, task bar icon on Windows);
+  checked with `XGetWindowProperty` on the main and rack window. The menu entry names `StartupWMClass=XenSonar`, and the
+  installed icon has a content hash in its name, so GNOME does not keep a cached old picture.
+* **Icon on the program file (Linux).** A Linux program file cannot carry its own icon. From its first start XenSonar
+  marks itself and its folder (if the folder's name starts with "XenSonar") with the icon through GNOME's file metadata
+  (`gio set … metadata::custom-icon`); Files (Nautilus) then shows the mandala instead of the generic program symbol.
+  Before the first start the generic symbol remains. Skipped for system packages (`/usr`, `/opt`, `/snap`).
+* **Header.** In the shell the header shows a grab hand (a closed hand while dragging); its buttons keep the pointer.
+* **Proof of the fast output.** `xensonarsink` writes `~/.cache/XenSonar/gst/in-use.txt` when WebKit starts it; the
+  menu *Native ▾* shows "Check: the web view plays through XenSonar's short-buffer output" only if that happened in this
+  run, else a warning. So it is visible on each machine whether the 42 ms path is active.
+* **Latency, honestly.** With the short-buffer output the shell is as fast as Chromium (42 / 38 ms against 40 ms), not
+  faster: the remaining delay is the web audio engine itself (render quantum, the browser's own audio thread and output
+  stream). Clearly lower latency needs the sound engines to run natively (C++, in JUCE's audio callback, 128-sample
+  buffer: ≈ 3–6 ms plus the device). That is the next large step, one engine at a time.

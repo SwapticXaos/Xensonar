@@ -1,13 +1,14 @@
 #include "RackWindow.h"
+#include "BinaryData.h"
 
 namespace
 {
 const juce::Colour bg (0xff0d1418), panel (0xff15212a), accent (0xff31a3c4), text (0xffd6e6ee), dim (0xff7f97a3);
 
-struct EditorWindow : juce::DocumentWindow
+struct EditorWindow : IconWindow
 {
     EditorWindow (const juce::String& name, juce::AudioProcessor& p)
-        : DocumentWindow (name, bg, closeButton | minimiseButton)
+        : IconWindow (name, bg, closeButton | minimiseButton)
     {
         setUsingNativeTitleBar (true);
         juce::AudioProcessorEditor* ed = p.hasEditor() ? p.createEditorIfNeeded() : nullptr;
@@ -176,9 +177,10 @@ private:
     int instrumentsY = 0, insertsY = 0;
 };
 
-RackWindow::RackWindow (AudioEngine& e) : DocumentWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Native Rack")), bg, closeButton | minimiseButton), engine (e)
+RackWindow::RackWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Native Rack")), bg, closeButton | minimiseButton), engine (e)
 {
     setUsingNativeTitleBar (true);
+    setIcon (icon());
     auto* content = new Content (*this, engine);
     setContentOwned (content, true);
     setResizable (true, false);
@@ -220,9 +222,9 @@ void RackWindow::showPluginScanner()
 {
     if (scannerWindow == nullptr)
     {
-        struct ScannerWindow : juce::DocumentWindow
+        struct ScannerWindow : IconWindow
         {
-            ScannerWindow (AudioEngine& e) : DocumentWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Plug-ins")), bg, closeButton)
+            ScannerWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Plug-ins")), bg, closeButton)
             {
                 setUsingNativeTitleBar (true);
                 auto* list = new juce::PluginListComponent (e.getFormatManager(), e.getKnownPlugins(), e.getDeadMansPedalFile(), &e.getSettings(), true);

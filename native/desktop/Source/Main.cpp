@@ -1,6 +1,7 @@
 #include <JuceHeader.h>
 #include "Log.h"
 #include "BinaryData.h"
+#include "IconWindow.h"
 #include "AudioEngine.h"
 #include "LocalServer.h"
 #include "RackWindow.h"
@@ -8,11 +9,11 @@
 #include "LinuxIntegration.h"
 #include "WebAudioOutput.h"
 
-class MainWindow : public juce::DocumentWindow
+class MainWindow : public IconWindow
 {
 public:
     MainWindow (AudioEngine& engine, RackWindow& rack, const juce::String& url)
-        : DocumentWindow ("XenSonar", juce::Colours::black, allButtons)
+        : IconWindow ("XenSonar", juce::Colours::black, allButtons)
     {
         // DESKTOP-WIN-01: no system title bar. The page's own header is the title bar: it is the drag zone and carries
         // minimise / fullscreen / close (window functions of ShellComponent); a thin border stays for resizing.
@@ -24,6 +25,11 @@ public:
         const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
         centreWithSize (juce::jmin (1600, area.getWidth() - 40), juce::jmin (1000, area.getHeight() - 40));
         setVisible (true);
+    }
+    ~MainWindow() override
+    {
+        if (juce::Desktop::getInstance().getKioskModeComponent() == this)
+            juce::Desktop::getInstance().setKioskModeComponent (nullptr, false);
     }
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 };
@@ -64,6 +70,7 @@ public:
         main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl());
         // Linux portable folder: offer once to add XenSonar to the applications menu (no-op elsewhere)
         juce::Timer::callAfterDelay (2500, [this] { if (main != nullptr) LinuxIntegration::offerIfUseful (main.get()); });
+        LinuxIntegration::markFilesWithIcon();   // Linux: the program file and its folder show XenSonar's icon
     }
 
     void shutdown() override

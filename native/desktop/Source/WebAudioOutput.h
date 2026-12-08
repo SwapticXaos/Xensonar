@@ -21,4 +21,5 @@ namespace WebAudioOutput
     int  savedBufferMs();           // applies at the next start
     int  saveBufferMs (int ms);     // returns the stored value (snapped to the offered steps)
     void restartApp();              // start a fresh XenSonar once this one has quit, then quit
+    juce::String confirmedSink();   // the sink the web view reported since this start ("" when none: system sink)
 }

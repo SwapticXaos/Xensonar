@@ -13,4 +13,10 @@
 namespace LinuxIntegration
 {
     void offerIfUseful (juce::Component* parent);
+
+    /* DESKTOP-ICON-03: Linux programs carry no icon of their own, so the file manager showed its generic
+       "application" gear for XenSonar. At every start the portable copy gives itself (and its folder) XenSonar's icon
+       through GNOME's file metadata (gio set … metadata::custom-icon); the icon file lives in
+       ~/.local/share/XenSonar/icons. Shown from the first start on; not for /usr, /opt or self-test runs. */
+    void markFilesWithIcon();
 }

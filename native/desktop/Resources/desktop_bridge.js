@@ -11,7 +11,9 @@
   const darkControls = () => {
     if (document.getElementById('xen-desktop-dark-controls')) return;
     const st = document.createElement('style'); st.id = 'xen-desktop-dark-controls';
-    st.textContent = ':root{color-scheme:dark} select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}';
+    // the header is the window's drag zone (open hand); its controls keep the pointer
+    st.textContent = ':root{color-scheme:dark} select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}'
+      + ' [data-xen-drag-zone] :is(button,a,select,input,label,[role=button]){cursor:pointer}';
     (document.head || document.documentElement).appendChild(st);
   };
   if (document.documentElement) darkControls(); else document.addEventListener('readystatechange', darkControls, { once: true });
