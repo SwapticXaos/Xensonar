@@ -21,6 +21,9 @@ else()
 endif()
 
 set(XEN_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+
+# NATIVE-GRAPH-01: the native Web Audio engine (JUCE-free, own folder; xg_render is its offline A/B renderer)
+add_subdirectory(${XEN_ROOT}/native/graph ${CMAKE_BINARY_DIR}/graph)
 file(READ ${XEN_ROOT}/package.json XEN_PKG)
 string(REGEX MATCH "\"version\"[ ]*:[ ]*\"([^\"]+)\"" _ ${XEN_PKG})
 set(XEN_WEB_VERSION ${CMAKE_MATCH_1})
@@ -45,6 +48,7 @@ target_sources(XenSonarDesktop PRIVATE
   Source/LocalServer.cpp
   Source/AudioEngine.cpp
   Source/WebStreamProcessor.cpp
+  Source/NativeAudioHost.cpp
   Source/RackWindow.cpp
   Source/ShellComponent.cpp
   Source/LinuxIntegration.cpp
@@ -78,6 +82,8 @@ juce_add_binary_data(XenSonarWeb SOURCES
   ${XEN_ROOT}/index.html
   ${XEN_ROOT}/favicon.ico
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_bridge.js
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/native_audio_shim.js
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/native_audio_transport.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js
   ${XEN_EXTRA_BINARY_DATA})
@@ -108,6 +114,7 @@ target_compile_options(XenSonarDesktop PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
 
 target_link_libraries(XenSonarDesktop PRIVATE
   XenSonarWeb
+  xg
   juce::juce_audio_utils
   juce::juce_audio_processors
   juce::juce_gui_extra

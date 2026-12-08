@@ -149,7 +149,7 @@ private:
     std::vector<Node*> autoPull;
     std::vector<Node*> sources;
     std::vector<int> deadScratch;
-    std::vector<Node*> finishedSources, tailNodes;
+    std::vector<Node*> finishedSources, tailNodes, work;
     void makeConnection (Node* n);
     void breakConnection (Node* n);
     void disableOutputsIfNecessary (Node* n);

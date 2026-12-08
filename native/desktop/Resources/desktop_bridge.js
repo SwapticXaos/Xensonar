@@ -149,6 +149,15 @@
       return routeOn;
     },
     onRackChanged: fn => on('rack', fn),
+    /* NATIVE-GRAPH-01: sound engine of the page's AudioContexts. 'web' (the web view, default) or 'native' (the
+       shell's native engine, lower latency, plays through the rack). Applies on reload (setNativeEngine reloads). */
+    nativeEngine: () => { try { return localStorage.getItem('xensonar.desktop.native-engine.v1') === '1'; } catch (_) { return false; } },
+    nativeEngineActive: () => !!(window.__xenNativeAudioTransport && window.__xenNativeAudioShim),
+    setNativeEngine(on_) {
+      try { localStorage.setItem('xensonar.desktop.native-engine.v1', on_ ? '1' : '0'); } catch (_) {}
+      setTimeout(() => location.reload(), 50);
+      return !!on_;
+    },
     /* rack control (for a web-side rack UI): state, plug-in list / scan, slots */
     rack: Object.freeze({
       state: () => call('xenRackState'),

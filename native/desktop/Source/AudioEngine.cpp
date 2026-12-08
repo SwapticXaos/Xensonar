@@ -54,6 +54,9 @@ AudioEngine::AudioEngine()
     auto web = std::make_unique<WebStreamProcessor>();
     webStreams = web.get();
     webNode = graph.addNode (std::move (web))->nodeID;
+    auto native = std::make_unique<NativeAudioHost>();
+    nativeAudio = native.get();
+    nativeNode = graph.addNode (std::move (native))->nodeID;
     midiInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::midiInputNode))->nodeID;
     auto m = std::make_unique<MeterProcessor>();
     meter = m.get();
@@ -197,7 +200,7 @@ void AudioEngine::rebuildConnections()
     };
 
     // sources: the web instrument and every instrument slot
-    std::vector<Graph::NodeID> sources { webNode };
+    std::vector<Graph::NodeID> sources { webNode, nativeNode };
     std::vector<Graph::NodeID> inserts;
     for (auto& s : slots)
     {
@@ -262,6 +265,7 @@ juce::var AudioEngine::describe() const
     o->setProperty ("knownPlugins", knownPlugins.getNumTypes());
     o->setProperty ("streams", webStreams->getStats());
     o->setProperty ("webLatencyMs", webStreams->getTargetLatencyMs());
+    o->setProperty ("nativeContexts", nativeAudio->getStats());
     o->setProperty ("outputPeak", meter != nullptr ? meter->takePeak() : 0.0f);
     o->setProperty ("scanning", scanner != nullptr);
     return juce::var (o);

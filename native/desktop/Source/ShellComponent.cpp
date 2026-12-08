@@ -12,6 +12,11 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
     addAndMakeVisible (*browser);
     for (auto& input : juce::MidiInput::getAvailableDevices())
         engine.getDeviceManager().addMidiInputDeviceCallback (input.identifier, this);
+    // NATIVE-GRAPH-01: events of the native engine (clock, ended, analyser data) to the page
+    engine.getNativeAudio().sendEvents = [this] (const juce::var& events)
+    {
+        if (browser) browser->emitEventIfBrowserIsVisible ("xenNativeAudio", events);
+    };
     engine.onRackChanged = [prev = engine.onRackChanged, this]
     {
         if (prev) prev();
@@ -39,6 +44,8 @@ void ShellComponent::runSelfTest()
 
 ShellComponent::~ShellComponent()
 {
+    engine.getNativeAudio().sendEvents = nullptr;
+    engine.getNativeAudio().closeAll();
     for (auto& input : juce::MidiInput::getAvailableDevices())
         engine.getDeviceManager().removeMidiInputDeviceCallback (input.identifier, this);
 }
@@ -53,6 +60,14 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     using Options = juce::WebBrowserComponent::Options;
     const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
     const auto bridge = juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
+    // NATIVE-GRAPH-01: the native sound engine. The transport installs itself only when the page chose it (Native
+    // menu); the device rate is handed over up front so contexts open without a round trip.
+    // XEN_DESKTOP_NATIVE_ENGINE=1 turns it on without the menu (self-tests)
+    const bool forceNative = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_NATIVE_ENGINE", {}) == "1";
+    const auto nativeInfo = "window.__xenNativeAudioInfo = { sampleRate: " + juce::String (engine.getNativeAudio().getDeviceRate())
+                          + ", force: " + (forceNative ? "true" : "false") + " };\n";
+    const auto transport = juce::String::fromUTF8 (BinaryData::native_audio_transport_js, BinaryData::native_audio_transport_jsSize);
+    const auto shim = juce::String::fromUTF8 (BinaryData::native_audio_shim_js, BinaryData::native_audio_shim_jsSize);
     auto info = [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
     {
         auto* o = new juce::DynamicObject();
@@ -70,6 +85,8 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withNativeIntegrationEnabled()
         .withUserScript (bridge)
+        .withUserScript (nativeInfo + transport)
+        .withUserScript (shim)
         .withNativeFunction ("xenDesktopInfo", info)
         /* DESKTOP-LAT-02: the web view's own output buffer (Linux); a change applies after a restart */
         .withNativeFunction ("xenWebAudio", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
@@ -160,6 +177,17 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { if (! a.isEmpty()) rack.openEditor ((int) a[0]); done (true); })
         .withNativeFunction ("xenWebLatency", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (! a.isEmpty()) { engine.getWebStreams().setTargetLatencyMs ((double) a[0]); engine.saveState(); } done (engine.getWebStreams().getTargetLatencyMs()); })
+        .withEventListener ("xenNativeAudio", [this] (const juce::var& p)
+        {
+            auto& host = engine.getNativeAudio();
+            const auto t = p["t"].toString(), s = p["s"].toString();
+            const int c = (int) p["c"];
+            if (t == "post")        host.post (s, c, p["j"].toString());
+            else if (t == "open")   host.open (s, c, (double) p["sr"]);
+            else if (t == "upload") { if (auto* ch = p["ch"].getArray()) host.upload (s, c, (int) p["id"], (double) p["sr"], (int) p["len"], *ch); }
+            else if (t == "run")    host.setRunning (s, c, (bool) p["on"]);
+            else if (t == "close")  host.close (s, c);
+        })
         .withEventListener ("xenPcm", [this] (const juce::var& p)
         {
             juce::MemoryOutputStream bytes;

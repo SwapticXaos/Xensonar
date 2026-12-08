@@ -200,6 +200,7 @@ Engine::~Engine()
 {
     collect();
     for (size_t i = toTail.load(); i != toHead.load(); i = (i + 1) % kRing) delete toAudio[i];
+    for (Batch* b : backlog) delete b;
 }
 
 void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
@@ -210,9 +211,23 @@ void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
     c.a = id;
     c.buffer = std::move (data);
     b->commands.push_back (std::move (c));
-    const size_t h = toHead.load (std::memory_order_relaxed);
-    toAudio[h] = b;
-    toHead.store ((h + 1) % kRing, std::memory_order_release);
+    enqueue (b);
+}
+
+void Engine::enqueue (Batch* b)
+{
+    // order is kept: once something waits in the backlog, everything after it waits there too
+    if (backlog.empty())
+    {
+        const size_t h = toHead.load (std::memory_order_relaxed);
+        if ((h + 1) % kRing != toTail.load (std::memory_order_acquire))
+        {
+            toAudio[h] = b;
+            toHead.store ((h + 1) % kRing, std::memory_order_release);
+            return;
+        }
+    }
+    backlog.push_back (b);
 }
 
 bool Engine::post (const std::string& text, std::string* error)
@@ -334,10 +349,7 @@ bool Engine::post (const std::string& text, std::string* error)
         else continue;
         batch->commands.push_back (std::move (c));
     }
-    const size_t h = toHead.load (std::memory_order_relaxed);
-    if ((h + 1) % kRing == toTail.load (std::memory_order_acquire)) { if (error) *error = "queue full"; return false; }
-    toAudio[h] = batch.release();
-    toHead.store ((h + 1) % kRing, std::memory_order_release);
+    enqueue (batch.release());
     return true;
 }
 
@@ -385,17 +397,7 @@ void Engine::apply (Command& c)
 
 void Engine::renderQuantum (float* const* out, int ch)
 {
-    // apply queued batches (between quanta), hand spent ones back
-    for (size_t t = toTail.load (std::memory_order_relaxed); t != toHead.load (std::memory_order_acquire); )
-    {
-        Batch* b = toAudio[t];
-        for (auto& c : b->commands) apply (c);
-        t = (t + 1) % kRing;
-        toTail.store (t, std::memory_order_release);
-        const size_t h = backHead.load (std::memory_order_relaxed);
-        fromAudio[h] = b;                                      // the back ring has room: it is drained as often
-        backHead.store ((h + 1) % kRing, std::memory_order_release);
-    }
+    applyPending();
     ctx.render (out, ch);
     for (auto& n : ctx.garbage)
     {
@@ -411,6 +413,22 @@ void Engine::renderQuantum (float* const* out, int ch)
         for (auto& e : ctx.events) pendingEvents.push_back (std::move (e));
         ctx.events.clear();
         eventLock.unlock();
+    }
+}
+
+void Engine::applyPending()
+{
+    // apply queued batches (between quanta), hand spent ones back
+    for (size_t t = toTail.load (std::memory_order_relaxed); t != toHead.load (std::memory_order_acquire); )
+    {
+        if ((backHead.load (std::memory_order_relaxed) + 1) % kRing == backTail.load (std::memory_order_acquire)) break;   // wait for collect()
+        Batch* b = toAudio[t];
+        for (auto& c : b->commands) apply (c);
+        t = (t + 1) % kRing;
+        toTail.store (t, std::memory_order_release);
+        const size_t h = backHead.load (std::memory_order_relaxed);
+        fromAudio[h] = b;                                      // the back ring has room: it is drained as often
+        backHead.store ((h + 1) % kRing, std::memory_order_release);
     }
 }
 
@@ -444,6 +462,12 @@ std::vector<OutEvent> Engine::takeEvents()
 
 void Engine::collect()
 {
+    if (! backlog.empty())
+    {
+        auto waiting = std::move (backlog);
+        backlog.clear();
+        for (Batch* b : waiting) enqueue (b);
+    }
     for (size_t t = backTail.load (std::memory_order_relaxed); t != backHead.load (std::memory_order_acquire); )
     {
         delete fromAudio[t];

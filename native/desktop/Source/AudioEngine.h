@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "WebStreamProcessor.h"
+#include "NativeAudioHost.h"
 
 /* Native audio of the desktop shell.
    Graph:  [web instrument streams] ─┐
@@ -61,6 +62,7 @@ public:
     juce::AudioPluginFormatManager& getFormatManager()      { return formatManager; }
     juce::KnownPluginList& getKnownPlugins()                { return knownPlugins; }
     WebStreamProcessor& getWebStreams()                     { return *webStreams; }
+    NativeAudioHost& getNativeAudio()                       { return *nativeAudio; }
     juce::File getDeadMansPedalFile() const                 { return dataDir.getChildFile ("plugin-scan-in-progress.txt"); }
     const std::vector<Slot>& getSlots() const               { return slots; }
 
@@ -99,9 +101,10 @@ private:
     juce::KnownPluginList knownPlugins;
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorPlayer player;
-    juce::AudioProcessorGraph::NodeID webNode, midiInNode, audioOutNode, meterNode;
+    juce::AudioProcessorGraph::NodeID webNode, nativeNode, midiInNode, audioOutNode, meterNode;
     MeterProcessor* meter = nullptr;
     WebStreamProcessor* webStreams = nullptr;
+    NativeAudioHost* nativeAudio = nullptr;
     std::vector<Slot> slots;
     int nextUid = 1;
     bool restoring = false;

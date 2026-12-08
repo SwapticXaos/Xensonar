@@ -1,0 +1,77 @@
+/* XenSonar Desktop — transport between the native audio shim (native_audio_shim.js) and the shell's native engine
+   (NativeAudioHost). Injected by the shell after desktop_bridge.js and before the shim; it only installs itself when
+   the sound engine "Native" is chosen in the Native menu (localStorage, applies on reload). Without it the shim does
+   nothing and every AudioContext stays the web view's own.
+
+   To the shell (JUCE event 'xenNativeAudio', in order):
+     {t:'open', s, c, sr}  {t:'post', s, c, j}  {t:'upload', s, c, id, sr, len, ch:[base64 float32]}
+     {t:'run', s, c, on}   {t:'close', s, c}
+   From the shell (JUCE event 'xenNativeAudio'): [{ctx, type:'clock'|'ended'|'analyser'|'message', ...}] */
+(() => {
+  'use strict';
+  const KEY = 'xensonar.desktop.native-engine.v1';
+  let on = false;
+  try { on = localStorage.getItem(KEY) === '1'; } catch (_) {}
+  if (window.__xenNativeAudioInfo && window.__xenNativeAudioInfo.force) on = true;
+  if (!on || window.__xenNativeAudioTransport) return;
+
+  const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const info = window.__xenNativeAudioInfo || { sampleRate: 48000 };
+  const queue = [];
+  let hooked = false, timer = 0;
+  const backend = () => window.__JUCE__ && window.__JUCE__.backend;
+
+  const b64 = (f32) => {
+    const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const fromB64 = (s) => {
+    const bin = atob(s), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Float32Array(u.buffer, 0, u.length >> 2);
+  };
+
+  function hook() {
+    const b = backend();
+    if (!b) return false;
+    if (!hooked) {
+      hooked = true;
+      b.addEventListener('xenNativeAudio', (events) => {
+        const shim = window.__xenNativeAudioShim;
+        if (!shim || !Array.isArray(events)) return;
+        for (const e of events) if (e.type === 'analyser' && typeof e.data === 'string') e.data = fromB64(e.data);
+        shim.dispatch(events);
+      });
+    }
+    return true;
+  }
+  function flush() {
+    timer = 0;
+    if (!hook()) { timer = setTimeout(flush, 20); return; }
+    const b = backend();
+    while (queue.length) b.emitEvent('xenNativeAudio', queue.shift());
+  }
+  function send(msg) {
+    msg.s = session;
+    if (!queue.length && hook()) { backend().emitEvent('xenNativeAudio', msg); return; }
+    queue.push(msg);
+    if (!timer) timer = setTimeout(flush, 0);
+  }
+
+  window.__xenNativeAudioTransport = {
+    session,
+    open(cid, o) {
+      const sr = o.sampleRate || info.sampleRate || 48000;
+      send({ t: 'open', c: cid, sr });
+      return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2 };
+    },
+    // non-ASCII only occurs inside JSON strings; \uXXXX keeps it intact through the web view's ASCII message path
+    post(cid, text) { send({ t: 'post', c: cid, j: text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) }); },
+    upload(cid, id, sr, len, chans) { send({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) }); },
+    resume(cid) { send({ t: 'run', c: cid, on: true }); },
+    suspend(cid) { send({ t: 'run', c: cid, on: false }); },
+    close(cid) { send({ t: 'close', c: cid }); },
+  };
+})();

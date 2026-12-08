@@ -40,6 +40,7 @@ public:
     // audio thread: any block size
     void render (float* const* out, int channels, int frames);
     void renderQuantum (float* const* out, int channels);      // exactly kQuantum frames
+    void applyPending();                                       // a suspended context: take commands, render nothing
 
     double sampleRate() const { return ctx.sampleRate; }
     uint64_t framesRendered() const { return rendered.load (std::memory_order_acquire); }
@@ -48,6 +49,8 @@ public:
 private:
     void apply (Command& c);
     struct Batch;
+    void enqueue (Batch* b);                                   // message thread: to the ring, or the backlog when full
+    std::vector<Batch*> backlog;                               // message thread, flushed by collect()
     Context ctx;
     const int channels;
 

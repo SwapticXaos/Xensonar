@@ -191,8 +191,12 @@ public:
 
 Context::Context (double sr, int destinationChannels) : sampleRate (sr)
 {
-    nodes.reserve (4096);
-    buffers.reserve (256);
+    // room up front: the audio thread inserts here when it applies commands
+    nodes.reserve (8192);
+    buffers.reserve (1024);
+    waves.reserve (256);
+    autoPull.reserve (1024); sources.reserve (4096); deadScratch.reserve (4096);
+    finishedSources.reserve (4096); tailNodes.reserve (4096); work.reserve (4096);
     auto d = std::make_unique<DestinationNode> (*this, destinationChannels);
     d->id = 0;
     destination = d.get();
@@ -349,7 +353,8 @@ void Context::disableOutputsIfNecessary (Node* n)
 
 void Context::disableOutputs (Node* first)
 {
-    std::vector<Node*> work { first };
+    work.clear();
+    work.push_back (first);
     first->disabled = true;
     while (! work.empty())
     {
@@ -372,7 +377,8 @@ void Context::disableOutputs (Node* first)
 
 void Context::enableOutputs (Node* first)
 {
-    std::vector<Node*> work { first };
+    work.clear();
+    work.push_back (first);
     first->disabled = false;
     while (! work.empty())
     {
@@ -394,9 +400,9 @@ void Context::postRender()
     // BreakConnections: finished sources drop their "playing" reference
     if (! finishedSources.empty())
     {
-        auto done = finishedSources;
+        // breakConnection never adds to finishedSources, so the list can be walked in place
+        for (size_t k = 0; k < finishedSources.size(); ++k) breakConnection (finishedSources[k]);
         finishedSources.clear();
-        for (Node* n : done) breakConnection (n);
     }
     // UpdateTailProcessingHandlers: tail nodes whose tail has played out disable their outputs
     for (size_t k = tailNodes.size(); k-- > 0;)
