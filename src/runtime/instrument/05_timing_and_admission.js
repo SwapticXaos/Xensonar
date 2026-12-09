@@ -469,13 +469,13 @@ const __XEN_DESKTOP_OS={
    "Open **System Settings** → **Privacy & Security**, scroll down to “XenSonar was blocked” and click **Open Anyway**, confirm with your password or Touch ID.",
    "Only the first start needs this. (macOS 14 and older: right-click XenSonar → Open → Open.)"],
   why:"The app has no Apple Developer ID signature (99 $ a year) and is not notarised by Apple; it carries only an ad-hoc signature, which Apple silicon requires to run it at all. Gatekeeper therefore asks you once."},
- linux:{tab:"Linux",files:[
-   {file:"XenSonar-Desktop-Linux-x86_64.tar.gz",label:"Linux 64-bit — a folder, start with a double-click",main:!0},
-   {file:"XenSonar-Desktop-Linux-amd64.deb",label:"Ubuntu / Debian package (system-wide, for package installers)"}],
-  steps:["Right-click the downloaded file → **Extract Here**. A folder **XenSonar** appears.",
-   "Open the folder and **double-click XenSonar**. No terminal needed. (If the file manager asks, choose **Run**.)",
-   "On the first start XenSonar asks **Add XenSonar to your applications?** → **Add**. It copies itself into your home folder (no password); from then on it is in your applications menu, and the downloaded folder can be deleted.",
-   "Sound: ALSA by default; JACK / PipeWire can be chosen in **Native Rack** → Audio settings."],
+  linux:{tab:"Linux",files:[
+   {file:"XenSonar-Desktop-Linux-x86_64.tar.gz",match:/^XenSonar-Desktop-.+-Linux-x86_64\.tar\.gz$/,label:"Linux 64-bit — portable folder + install.sh",main:!0},
+   {file:"XenSonar-Desktop-Linux-amd64.deb",match:/^XenSonar-Desktop-.+-Linux-amd64\.deb$/,label:"Ubuntu / Debian package (system-wide, for package installers)"}],
+  steps:["Right-click the downloaded file → **Extract Here**. A versioned folder **XenSonar-…** appears.",
+   "Open the folder, right-click **install.sh** → **Run as a Program** (or double-click **XenSonar**). It asks to install or replace your existing XenSonar and keeps all settings, projects and plug-ins.",
+   "After installing into your applications menu, the downloaded folder can be deleted. The active version + engine is shown directly in XenSonar’s header.",
+   "Sound: Native low-latency JUCE engine is enabled by default on Linux; ALSA / JACK / PipeWire can be chosen in **Native** → Audio device and buffer."],
   whyLabel:"Warnings on Linux: ",
   why:"The folder starts without a certificate prompt. The .deb is the alternative for package installers (App Center, Software Install, or apt): it installs system-wide and may be labelled as a third-party package; opening it in the archive manager only shows its contents and installs nothing. Needs WebKitGTK 4.1 (part of Ubuntu 22.04 and newer)."}};
 function __xenDetectOs(){const s=(navigator.userAgentData?.platform||navigator.platform||navigator.userAgent||"").toLowerCase();
@@ -491,18 +491,20 @@ function __XenDesktopDownloadButton(){
    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>setRel({tag:j.tag_name,url:j.html_url,date:(j.published_at||"").slice(0,10),commit:j.target_commitish||"",
      assets:Object.fromEntries((j.assets||[]).map(a=>[a.name,{size:a.size,digest:(a.digest||"").replace(/^sha256:/,"")}]))}))
    .catch(e=>setRel({error:e===404?"none":"offline"}))};
- const d=__XEN_DESKTOP_OS[os],has=f=>!rel||rel.error||!!rel.assets[f];
+ const d=__XEN_DESKTOP_OS[os];
+ const pickFile=f=>{if(rel?.assets&&f.match){const hit=Object.keys(rel.assets).find(n=>f.match.test(n));if(hit)return hit}return f.file};
+ const has=f=>!rel||rel.error||!!rel.assets[pickFile(f)];
  const sec={margin:"10px 0 4px",fontWeight:700,color:"#c4b5fd",fontSize:11,letterSpacing:".08em",textTransform:"uppercase"};
  const lnk={color:"#93c5fd",textDecoration:"underline"};
  /* DESKTOP-DL-05: a square on the left over the row's full height carries a clear download symbol; name, file, size and
     SHA-256 stand to its right (the hash's second line used to leave that space empty) */
  const dlIcon=main=>h("svg",{viewBox:"0 0 24 24",width:26,height:26,fill:"none",stroke:main?"#ede9fe":"#c4b5fd",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":"true"},
   h("path",{key:"a",d:"M12 3v12"}),h("path",{key:"b",d:"M7 10l5 5 5-5"}),h("path",{key:"c",d:"M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"}));
- const fileRow=f=>{const a=rel?.assets?.[f.file];return h("a",{key:f.file,href:base+"/latest/download/"+f.file,"data-os":os,"data-xen-dl-file":f.file,style:{display:"flex",alignItems:"stretch",gap:9,padding:"6px 9px 6px 6px",margin:"5px 0",borderRadius:6,border:"1px solid "+(f.main?"#a78bfa":"#374151"),background:f.main?"rgba(167,139,250,.14)":"transparent",color:"#e5e7eb",textDecoration:"none",opacity:has(f.file)?1:.45,pointerEvents:has(f.file)?"auto":"none"}},
+ const fileRow=f=>{const name=pickFile(f),a=rel?.assets?.[name];return h("a",{key:f.file,href:base+"/latest/download/"+name,"data-os":os,"data-xen-dl-file":name,style:{display:"flex",alignItems:"stretch",gap:9,padding:"6px 9px 6px 6px",margin:"5px 0",borderRadius:6,border:"1px solid "+(f.main?"#a78bfa":"#374151"),background:f.main?"rgba(167,139,250,.14)":"transparent",color:"#e5e7eb",textDecoration:"none",opacity:has(f)?1:.45,pointerEvents:has(f)?"auto":"none"}},
   h("span",{style:{flex:"0 0 auto",alignSelf:"stretch",aspectRatio:"1 / 1",minWidth:44,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:5,background:f.main?"rgba(167,139,250,.35)":"rgba(167,139,250,.12)",border:"1px solid "+(f.main?"#a78bfa":"#4b5563")}},dlIcon(f.main)),
   h("span",{style:{flex:"1 1 auto",minWidth:0}},
    h("span",{style:{display:"block",fontWeight:600}},f.label),
-   h("span",{style:{display:"block",color:"#9ca3af",fontSize:10.5,fontFamily:"ui-monospace,monospace",wordBreak:"break-all"}},f.file+(a?" · "+(a.size/1048576).toFixed(1)+" MB":""),a?.digest?h("span",{style:{display:"block"},title:"SHA-256 of this file as GitHub stores it"},"SHA-256 "+a.digest):null)))};
+   h("span",{style:{display:"block",color:"#9ca3af",fontSize:10.5,fontFamily:"ui-monospace,monospace",wordBreak:"break-all"}},name+(a?" · "+(a.size/1048576).toFixed(1)+" MB":""),a?.digest?h("span",{style:{display:"block"},title:"SHA-256 of this file as GitHub stores it"},"SHA-256 "+a.digest):null)))};
  const panel=open?h("div",{role:"dialog","aria-label":"XenSonar Desktop download","data-xen-desktop-download":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:440,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"12px 14px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
   h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline"}},h("b",{style:{fontSize:14}},"XenSonar Desktop"),
    h("span",{style:{color:"#9ca3af"}},rel?.tag?"Version "+rel.tag.replace(/^desktop-v/,"")+(rel.date?" · "+rel.date:""):rel?.error==="offline"?"offline":rel?"":"…")),
