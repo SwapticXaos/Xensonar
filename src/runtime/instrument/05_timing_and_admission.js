@@ -571,13 +571,13 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Leave fullscreen":"Fullscreen",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[at,setAt]=P.useState(null);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[at,setAt]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
  const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-352)),top:r.bottom+8});
-  setOpen(o=>!o);Promise.resolve(D.webAudio?.()).then(v=>v&&setWa(v)).catch(()=>{})};
+  setOpen(o=>!o);Promise.resolve(D.webAudio?.()).then(v=>v&&setWa(v)).catch(()=>{});Promise.resolve(D.rack?.state?.()).then(v=>v&&setNs(v)).catch(()=>{});Promise.resolve(D.drawing?.()).then(v=>v&&setDr(v)).catch(()=>{})};
  const h=__xenH,sec={margin:"10px 0 4px",fontWeight:700,color:"#c4b5fd",fontSize:11,letterSpacing:".08em",textTransform:"uppercase"};
  const item=(key,label,note,fn)=>h("button",{key,type:"button",role:"menuitem",onClick:()=>{setOpen(!1);fn()},style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,border:"1px solid #374151",margin:"4px 0",color:"#e5e7eb"}},
   h("span",{style:{fontWeight:600}},label),note?h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},note):null);
@@ -598,7 +598,22 @@ function __XenDesktopMenu(){
    choice("eng-web",!D.nativeEngine(),"Web view","Every room as in the browser.",()=>{if(D.nativeEngine())D.setNativeEngine(!1)}),
    D.nativeEngineAvailable?.()!==!1?choice("eng-native",!!D.nativeEngine(),"Native","Sound computed by the app itself: earlier attack, plays through the native rack. The page reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)})
     :h("div",{style:{fontSize:11,color:"#9ca3af"}},"Native: not available on this system yet (needs JavaScriptCore for the AudioWorklets; Linux and macOS have it)."),
-   D.nativeEngine()&&!D.nativeEngineActive?.()?h("div",{style:{fontSize:11,color:"#fbbf24"}},"Not active in this page yet: reload."):null):null,
+   D.nativeEngine()&&!D.nativeEngineActive?.()?h("div",{style:{fontSize:11,color:"#fbbf24"}},"Not active in this page yet: reload."):null,
+   D.nativeEngineActive?.()&&ns?h("div",{"data-xen-native-timing":"",style:{fontSize:11,color:"#9ca3af",marginTop:4}},
+    "Now: "+(ns.deviceType||"no device")+(ns.bufferSize?" · "+ns.bufferSize+" frames at "+Math.round(ns.sampleRate)+" Hz":"")
+    +(Number.isFinite(ns.outputLatencyMs)?" · output ≈ "+Math.round(ns.outputLatencyMs)+" ms":"")
+    +((ns.nativeContexts||[]).length?" · page → engine ≤ "+Math.round(Math.max(...ns.nativeContexts.map(c=>+c.lateMs||0)))+" ms":"")
+    +(ns.bufferRaisedFrom?" · raised from "+ns.bufferRaisedFrom+" frames (the device did not keep up)":"")):null):null,
+  /* DESKTOP-GFX-01 (Linux): the web view draws with the GPU or the CPU; applies after a restart */
+  dr?.available?h("div",{"data-xen-drawing":dr.gpu?"gpu":"cpu"},
+   h("div",{style:sec},"Drawing"),
+   ...[["auto","Automatic","GPU when this computer has one"+(dr.renderNode?" (found)":" (none found: CPU)")+"."],
+       ["gpu","GPU","Smooth particles and waves. If the page turns black or flickers, choose CPU."],
+       ["cpu","CPU","Every frame painted by the processor (as before 0.2.1): slower, works everywhere."]]
+    .map(([k,label,note])=>choice("draw-"+k,dr.saved===k,label,note,()=>{Promise.resolve(D.drawing(k)).then(v=>v&&setDr(v)).catch(()=>{})})),
+   h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"In use: "+(dr.gpu?"GPU":"CPU")+". A change applies after a restart."),
+   (dr.saved==="gpu"&&!dr.gpu)||(dr.saved==="cpu"&&dr.gpu)||(dr.saved==="auto"&&dr.gpu!==!!dr.renderNode)
+    ?h("button",{type:"button",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
   wa?.available?h("div",null,
    h("div",{style:sec},"Output buffer"),
    h("div",{style:{display:"flex",gap:4}},...(wa.steps||[10,15,30,60]).map(ms=>h("button",{key:ms,type:"button",onClick:()=>setB(ms),"aria-pressed":ms===wa.savedMs,style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(ms===wa.savedMs?"#a78bfa":"#374151"),background:ms===wa.savedMs?"rgba(167,139,250,.22)":"transparent",color:ms===wa.savedMs?"#ede9fe":"#9ca3af",fontWeight:ms===wa.savedMs?700:400}},ms+" ms"))),

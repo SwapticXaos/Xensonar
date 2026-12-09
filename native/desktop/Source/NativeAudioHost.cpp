@@ -1,5 +1,6 @@
 #include "NativeAudioHost.h"
 #include "Log.h"
+#include <chrono>
 
 NativeAudioHost::NativeAudioHost()
     : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true))
@@ -142,16 +143,26 @@ void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int
     for (int ch = 0; ch < out.getNumChannels(); ++ch) out.addFrom (ch, 0, tmp[juce::jmin (ch, 1)], n);
 }
 
+static double wallMs()
+{
+    return (double) std::chrono::duration_cast<std::chrono::microseconds> (
+        std::chrono::system_clock::now().time_since_epoch()).count() / 1000.0;
+}
+
 void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     buffer.clear();
     audioInside.store (true);
     const int total = buffer.getNumSamples();
+    deviceSamples.fetch_add (total, std::memory_order_relaxed);
+    const auto busyFrom = std::chrono::steady_clock::now();
     for (auto& t : table)
     {
         Context* c = t.load();
         if (c == nullptr) continue;
         if (! c->running.load()) { c->engine.applyPending(); continue; }   // suspended: time stands, commands apply
+        c->stampFrames.store ((juce::uint64) c->engine.framesRendered(), std::memory_order_relaxed);
+        c->stampWall.store (wallMs(), std::memory_order_relaxed);
         for (int done = 0; done < total;)
         {
             const int n = juce::jmin (total - done, scratch.getNumSamples());
@@ -161,6 +172,8 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
     audioInside.store (false);
+    busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
+                          std::memory_order_relaxed);
 }
 
 static juce::String floatsToBase64 (const std::vector<float>& f)
@@ -190,19 +203,37 @@ void NativeAudioHost::timerCallback()
         }
         const auto frames = (juce::uint64) c->engine.framesRendered();
         const bool running = c->running.load();
-        if (frames != c->sentFrames || running != c->sentRunning)
+        // the page extrapolates from the wall-clock stamp, so the clock only needs a fresh stamp a few times a
+        // second (each event is a script call into the web view, and ~100 a second cost the page frame rate)
+        const double nowMs = juce::Time::getMillisecondCounterHiRes();
+        if (running != c->sentRunning || (frames != c->sentFrames && nowMs - c->sentClockAt >= clockIntervalMs))
         {
+            c->sentClockAt = nowMs;
             c->sentFrames = frames;
             c->sentRunning = running;
             auto* o = new juce::DynamicObject();
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
-            o->setProperty ("frames", (juce::int64) frames);
+            o->setProperty ("frames", (juce::int64) c->stampFrames.load (std::memory_order_relaxed));
+            if (const double w = c->stampWall.load (std::memory_order_relaxed); w > 0) o->setProperty ("wall", w); // 0: no callback yet
             o->setProperty ("running", running);
             events.add (juce::var (o));
         }
     }
-    if (! events.isEmpty() && sendEvents) sendEvents (juce::var (events));
+    if (! events.isEmpty() && sendEvents)
+    {
+        const juce::var v (events);
+        eventCount += events.size();
+        eventBytes += (double) juce::JSON::toString (v, true).length();
+        sendEvents (v);
+    }
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    if (now - eventWindowStart >= 1000.0)
+    {
+        const double secs = eventWindowStart > 0 ? (now - eventWindowStart) / 1000.0 : 1.0;
+        eventBytesPerSec = eventBytes / secs; eventsPerSec = eventCount / secs;
+        eventBytes = eventCount = 0; eventWindowStart = now;
+    }
 }
 
 juce::var NativeAudioHost::getStats() const
@@ -216,7 +247,18 @@ juce::var NativeAudioHost::getStats() const
         o->setProperty ("running", c->running.load());
         o->setProperty ("seconds", (double) c->engine.framesRendered() / c->rate);
         o->setProperty ("peak", c->peak.exchange (0.0f));
+        o->setProperty ("lateMs", c->engine.takeMaxLateMs());     // worst batch lateness since the last call
+        o->setProperty ("shiftMs", c->engine.timeShiftMs());      // compensation now applied to page times
+        o->setProperty ("bridgeMs", c->engine.takeMaxBridgeMs()); // page -> engine post(), worst since last call
         list.add (juce::var (o));
     }
     return list;
+}
+
+juce::var NativeAudioHost::getEventStats() const
+{
+    auto* t = new juce::DynamicObject();
+    t->setProperty ("eventsPerSec", eventsPerSec);
+    t->setProperty ("eventBytesPerSec", eventBytesPerSec);
+    return juce::var (t);
 }

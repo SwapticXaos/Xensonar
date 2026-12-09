@@ -8,6 +8,7 @@
 #include "ShellComponent.h"
 #include "LinuxIntegration.h"
 #include "WebAudioOutput.h"
+#include "WebViewDrawing.h"
 
 class MainWindow : public IconWindow
 {
@@ -50,6 +51,7 @@ public:
         // chose explicitly (GTK_THEME already set) is kept.
         setenv ("GTK_THEME", "Adwaita:dark", 0);
        #endif
+        WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
         WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
         engine = std::make_unique<AudioEngine>();
         xenLog ("audio engine ready");
