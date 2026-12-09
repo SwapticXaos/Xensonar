@@ -206,7 +206,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
-    const bool toMemory   = (path == "/__xen_buffer");
+    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob");
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
@@ -251,7 +251,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
 
     auto consume = [&] (const char* bytes, size_t n) -> bool
     {
-        const size_t take = (size_t) juce::jmin<juce::int64> ((juce::int64) n, contentLength - received);
+        const size_t take = (size_t) std::min<juce::int64> ((juce::int64) n, contentLength - received);
         if (take == 0) return true;
         if (toTempFile)
         {
@@ -279,7 +279,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     {
         if (client.waitUntilReady (true, 10000) != 1)
             break;
-        const int want = (int) juce::jmin<juce::int64> (65536, contentLength - received);
+        const int want = (int) std::min<juce::int64> (65536, contentLength - received);
         const int n = client.read (chunk.getData(), want, false);
         if (n <= 0)
             break;

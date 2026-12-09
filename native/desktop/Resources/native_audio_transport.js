@@ -99,6 +99,25 @@
       }
       send({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) });
     },
+    uploadBlob(cid, bid, u8) {
+      const token = window.__xenDesktopToken || '';
+      if (!token || typeof XMLHttpRequest !== 'function' || queue.length) return false;
+      try {
+        const body = (u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength)
+          ? u8.buffer : u8.slice().buffer;
+        const xhr = new XMLHttpRequest();
+        const url = '/__xen_blob?s=' + encodeURIComponent(session)
+          + '&c=' + encodeURIComponent(String(cid))
+          + '&bid=' + encodeURIComponent(String(bid));
+        xhr.open('POST', url, false);
+        xhr.setRequestHeader('X-Xen-Token', token);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.send(body);
+        return xhr.status === 200;
+      } catch (_) {
+        return false;
+      }
+    },
     resume(cid) { send({ t: 'run', c: cid, on: true }); },
     suspend(cid) { send({ t: 'run', c: cid, on: false }); },
     close(cid) { send({ t: 'close', c: cid }); },

@@ -199,23 +199,29 @@
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  function ensureTapWorklet(t) {
+    if (t.node || t.loading || !t.ctx?.audioWorklet) return;
+    t.loading = true;
+    t.ctx.audioWorklet.addModule(tapUrl).then(() => {
+      const node = new AudioWorkletNode(t.ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
+      node.port.onmessage = e => { const b = backend(); if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) }); };
+      nativeConnect.call(t.input, node);
+      t.node = node;
+      applyRoute(t);
+    }).catch(err => { t.loading = false; console.warn('[xensonar-desktop] tap unavailable', err); });
+  }
   function tapFor(ctx) {
     let t = taps.get(ctx);
     if (t) return t;
     const input = ctx.createGain(), pass = ctx.createGain();
     nativeConnect.call(input, pass); nativeConnect.call(pass, ctx.destination);
-    t = { ctx, input, pass, node: null, id: 'ctx' + (++streamSeq) };
+    t = { ctx, input, pass, node: null, loading: false, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
-    ctx.audioWorklet.addModule(tapUrl).then(() => {
-      const node = new AudioWorkletNode(ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
-      node.port.onmessage = e => { const b = backend(); if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: ctx.sampleRate, data: b64(e.data) }); };
-      nativeConnect.call(input, node);
-      t.node = node;
-      applyRoute(t);
-    }).catch(err => console.warn('[xensonar-desktop] tap unavailable', err));
+    if (routeOn) ensureTapWorklet(t);
     return t;
   }
   function applyRoute(t) {
+    if (routeOn && !t.node) ensureTapWorklet(t);
     const live = routeOn && !!t.node;
     const g = t.pass.gain, now = t.ctx.currentTime;   // a short ramp: switching does not click
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
@@ -304,6 +310,8 @@
     /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
        applies after restart() */
     webAudio: ms => call('xenWebAudio', ms || 0),
+    /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
+    drawing: mode => call('xenDrawing', mode || ''),
     /* native JUCE audio device buffer size in frames (live switch, no restart; 0 = query) */
     nativeBuffer: (frames = 0) => call('xenNativeBuffer', frames || 0),
     restart: () => call('xenRestart'),

@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <map>
+#include <mutex>
 #include <unordered_map>
 
 namespace xg
@@ -144,6 +145,25 @@ public:
     void addWave (int id, std::shared_ptr<const struct PeriodicWaveTables> w) { waves[id] = std::move (w); }
     std::shared_ptr<const struct PeriodicWaveTables> wave (int id) const;
 
+    // Binary blobs staged off-thread (e.g. via /__xen_blob) and handed zero-copy to the AudioWorklet's JSC scope.
+    struct RawBlob { uint8_t* data = nullptr; size_t size = 0; };
+    void addBlob (int id, uint8_t* bytes, size_t size)
+    {
+        std::lock_guard<std::mutex> l (blobMutex);
+        auto it = blobs.find (id);
+        if (it != blobs.end()) delete[] it->second.data;
+        blobs[id] = { bytes, size };
+    }
+    RawBlob takeBlob (int id)
+    {
+        std::lock_guard<std::mutex> l (blobMutex);
+        auto it = blobs.find (id);
+        if (it == blobs.end()) return {};
+        RawBlob b = it->second;
+        blobs.erase (it);
+        return b;
+    }
+
     // render one quantum into `out` (destination channels, kQuantum frames each)
     void render (float* const* out, int channels);
 
@@ -158,6 +178,8 @@ private:
     std::unordered_map<int, std::unique_ptr<Node>> nodes;
     std::unordered_map<int, std::shared_ptr<const BufferData>> buffers;
     std::unordered_map<int, std::shared_ptr<const struct PeriodicWaveTables>> waves;
+    std::mutex blobMutex;
+    std::unordered_map<int, RawBlob> blobs;
     std::vector<Node*> autoPull;
     std::vector<Node*> sources;
     std::vector<int> deadScratch;

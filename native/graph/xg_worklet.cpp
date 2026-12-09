@@ -58,8 +58,12 @@ void WorkletNode::construct()
     }
     state = State::Running;
     ctx.startedSource (this);   // Blink: NotifySourceNodeStartedProcessing when the processor is set
-    for (auto& m : pendingMessages) host->message (processor, m);
-    pendingMessages.clear();
+    if (! pendingMessages.empty())
+    {
+        host->setTime (frame());
+        for (auto& m : pendingMessages) host->message (processor, m);
+        pendingMessages.clear();
+    }
 }
 
 void WorkletNode::finish (bool error, const std::string& message)
@@ -90,7 +94,11 @@ void WorkletNode::finish (bool error, const std::string& message)
 
 void WorkletNode::portMessage (std::string json)
 {
-    if (state == State::Running && processor) ctx.scriptHost->message (processor, json);
+    if (state == State::Running && processor)
+    {
+        ctx.scriptHost->setTime (frame());
+        ctx.scriptHost->message (processor, json);
+    }
     else if (state == State::Pending) pendingMessages.push_back (std::move (json));
 }
 

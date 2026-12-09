@@ -277,7 +277,7 @@ function nodalWorkletProcessorFactory(createKernel, register, Base, rate, frameN
               this.pcmHoldBytes+bytes>12000000){
               this.port.postMessage({type:'pcm-hold-error',pcmId:id,message:'Hold bank install rejected'});return;
             }
-            for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i])||(b&&!Number.isFinite(b[i]))){
+            if(!data.hostValidated)for(let i=0;i<a.length;i++)if(!Number.isFinite(a[i])||(b&&!Number.isFinite(b[i]))){
               this.port.postMessage({type:'pcm-hold-error',pcmId:id,message:'Hold PCM contains nonfinite sample'});return;
             }
             this.pcmHoldBank.set(id,{pcmId:id,planId:data.planId,left:a,right:b??null,bytes,renderIdentity:Object.freeze({...identity})});
@@ -984,7 +984,7 @@ function createNodalLiveRuntime({model, kernelFactory}) {
             setTimeout(holdPcmNext,0);
           }},2000);
           holdPcmBusy={installId:id,timer:installTimer,job,bytes};
-          try{node.port.postMessage({type:'pcm-hold-install',pcmId:id,planId:job.planId,renderIdentity:{frequency:job.frequency,velocity:job.velocity,gain:job.gain,seed:job.seed,durationSec:job.durationSec,held:true},left,right},
+          try{node.port.postMessage({type:'pcm-hold-install',pcmId:id,planId:job.planId,hostValidated:true,renderIdentity:{frequency:job.frequency,velocity:job.velocity,gain:job.gain,seed:job.seed,durationSec:job.durationSec,held:true},left,right},
             right?[left.buffer,right.buffer]:[left.buffer]);}
           catch{clearTimeout(installTimer);holdPcmBusy=null;holdPcmStats.errors++;setTimeout(holdPcmNext,0);}
         };

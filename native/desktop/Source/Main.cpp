@@ -414,6 +414,16 @@ public:
                 return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
             }
 
+            if (req.path == "/__xen_blob")
+            {
+                const auto session = params.getValue ("s", {});
+                const int cid = params.getValue ("c", "0").getIntValue();
+                const int blobId = params.getValue ("bid", "0").getIntValue();
+                if (! eng->getNativeAudio().uploadBlob (session, cid, blobId, req.body.getData(), req.body.getSize()))
+                    return { 409, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"context not ready\"}" };
+                return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
+            }
+
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
         });
 

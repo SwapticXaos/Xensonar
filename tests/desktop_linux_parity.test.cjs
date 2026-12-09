@@ -287,4 +287,88 @@ test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window
   assert.match(selftestJs, /window\('enterFullscreen'\)/);
   assert.match(selftestJs, /window\('leaveFullscreen'\)/);
   assert.match(selftestJs, /saveFile\('selftest\.wav'/);
+
+  // Linux WebKitGTK patches: GPU drawing (DESKTOP-GFX-01) + Web Audio autoplay (DESKTOP-AUTOPLAY-01)
+  const patchCmake = read('native/desktop/cmake/patch_juce_webview.cmake');
+  assert.match(patchCmake, /XEN_WEBVIEW_GPU/);
+  assert.match(patchCmake, /XEN_WEBVIEW_AUTOPLAY/);
+  assert.match(patchCmake, /webkit_settings_set_media_playback_requires_user_gesture/);
+  assert.match(patchCmake, /webkit_website_policies_new_with_policies/);
 });
+
+test('native worklet binary blob sideband: /__xen_blob offloads large port payloads and __xenTakeBlob restores TypedArrays zero-copy', () => {
+  const xhrRequests = [];
+  let xhrStatus = 200;
+  class FakeXHR {
+    open(method, url, asyncFlag) { this.method = method; this.url = url; this.async = asyncFlag; this.headers = {}; }
+    setRequestHeader(k, v) { this.headers[k] = v; }
+    send(body) { this.status = xhrStatus; xhrRequests.push({ method: this.method, url: this.url, async: this.async, headers: this.headers, bytes: new Uint8Array(body) }); }
+  }
+  const sandbox = {
+    Math, Date, Float32Array, Uint8Array, setTimeout, clearTimeout,
+    encodeURIComponent,
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    XMLHttpRequest: FakeXHR,
+    localStorage: { getItem: () => '1' },
+    __xenNativeAudioInfo: { sampleRate: 48000, force: true, worklets: true },
+    __xenDesktopToken: 'tok-blob',
+    __JUCE__: { backend: { addEventListener() {}, emitEvent() {} } }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_transport.js'), sandbox, { filename: 'native_audio_transport.js' });
+  const tr = sandbox.__xenNativeAudioTransport;
+  assert.equal(typeof tr.uploadBlob, 'function');
+
+  // Upload a 64KB Float32Array via /__xen_blob
+  const pcm = new Float32Array(16384);
+  pcm[0] = 0.25; pcm[16383] = -0.75;
+  const u8 = new Uint8Array(pcm.buffer);
+  assert.equal(tr.uploadBlob(1, 7, u8), true);
+  assert.equal(xhrRequests.length, 1);
+  assert.match(xhrRequests[0].url, /^\/__xen_blob\?.*c=1&bid=7$/);
+  assert.equal(xhrRequests[0].headers['X-Xen-Token'], 'tok-blob');
+  assert.equal(xhrRequests[0].bytes.byteLength, 65536);
+
+  // Verify xg_jsc_prelude decodes {ref: 7} via __xenTakeBlob into an identical Float32Array
+  const blobStore = new Map([[7, xhrRequests[0].bytes]]);
+  let delivered = null;
+  const jscBox = {
+    Float32Array, Float64Array, Uint8Array, Int32Array, ArrayBuffer, DataView, Map, Set, Date, JSON, Math, Object, Array, Number, String, Error, TypeError,
+    __xenState: new Float64Array([0, 48000]),
+    __xenPost() {},
+    __xenLog() {},
+    __xenTakeBlob: (id) => { const b = blobStore.get(id); blobStore.delete(id); return b || new Uint8Array(0); }
+  };
+  jscBox.globalThis = jscBox;
+  vm.runInNewContext(read('native/graph/xg_jsc_prelude.js'), jscBox, { filename: 'xg_jsc_prelude.js' });
+  assert.equal(jscBox.__xenTakeBlob, undefined, '__xenTakeBlob must be removed from global scope');
+  vm.runInNewContext(`
+    class P extends AudioWorkletProcessor {
+      constructor() { super(); this.port.onmessage = (e) => { globalThis.__got = e.data; }; }
+      process() { return true; }
+    }
+    registerProcessor('blob-test', P);
+  `, jscBox);
+  const proc = jscBox.__xenConstruct(1, 'blob-test', '{}');
+  jscBox.__xenMessage(proc, JSON.stringify({ type: 'pcm-hold-install', left: { '\u0001t': 'Float32Array', ref: 7 } }));
+  delivered = jscBox.__got;
+  assert.ok(delivered && delivered.left instanceof Float32Array);
+  assert.equal(delivered.left.length, 16384);
+  assert.equal(delivered.left[0], 0.25);
+  assert.equal(delivered.left[16383], -0.75);
+
+  // 409 fallback returns false so enc() falls back cleanly to Base64
+  xhrStatus = 409;
+  assert.equal(tr.uploadBlob(1, 8, u8), false);
+
+  // C++ zero-copy & Op::Stamp contracts
+  const jscCpp = read('native/graph/xg_jsc.cpp');
+  const engCpp = read('native/graph/xg_engine.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  assert.match(jscCpp, /nativeTakeBlob/);
+  assert.match(jscCpp, /JSObjectMakeTypedArrayWithBytesNoCopy[\s\S]*freeByteArray/);
+  assert.match(engCpp, /hasModule && c\.op == Command::Op::Stamp/);
+  assert.match(mainCpp, /req\.path == "\/__xen_blob"/);
+});
+

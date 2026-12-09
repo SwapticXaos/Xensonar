@@ -42,6 +42,7 @@ public:
     // message thread
     bool post (const std::string& json, std::string* error = nullptr);
     void uploadBuffer (int id, std::shared_ptr<BufferData> data);   // binary upload path (no JSON)
+    void uploadBlob (int id, const void* data, size_t size);        // binary blob sideband for worklet messages (thread-safe)
     void collect();                                            // frees spent commands and removed nodes
     std::vector<OutEvent> takeEvents();
 
