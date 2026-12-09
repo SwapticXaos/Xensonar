@@ -13,8 +13,8 @@
 class MainWindow : public IconWindow
 {
 public:
-    MainWindow (AudioEngine& engineRef, RackWindow& rack, const juce::String& url, const juce::String& serverToken)
-        : IconWindow ("XenSonar", juce::Colours::black, allButtons), engine (engineRef)
+    MainWindow (AudioEngine& engineRef, RackWindow& rack, const juce::String& url, const juce::String& serverToken, const juce::String& windowTitle)
+        : IconWindow (windowTitle, juce::Colours::black, allButtons), engine (engineRef)
     {
         // DESKTOP-WIN-01: no system title bar. The page's own header is the title bar: it is the drag zone and carries
         // minimise / fullscreen / close. A 6 px border stays outside the native WebView child so all 4 edges + corners
@@ -309,12 +309,17 @@ public:
         for (int i = 0; i < BinaryData::index_htmlSize; i += 64)
             pageHash = (pageHash ^ (juce::uint8) BinaryData::index_html[i]) * 16777619u;
         juce::String pageStamp = juce::String::toHexString ((juce::int64) pageHash);
+        juce::String windowTitle = "XenSonar " + getApplicationVersion();
        #ifdef XEN_BUILD_ID
         const juce::String buildTag (XEN_BUILD_ID);
         if (buildTag.isNotEmpty())
+        {
             pageStamp = buildTag + "-" + pageStamp;
+            if (buildTag != getApplicationVersion())
+                windowTitle << " (" << buildTag << ")";
+        }
        #endif
-        main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl() + "?v=" + pageStamp, server->getToken());
+        main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl() + "?v=" + pageStamp, server->getToken(), windowTitle);
 
         // Wire authenticated loopback POST routes (file exports via native Save dialog + large raw Float32 audio buffers)
         juce::Component::SafePointer<ShellComponent> shellPtr (main->getShell());
@@ -442,7 +447,14 @@ public:
     }
 
     void systemRequestedQuit() override { quit(); }
-    void anotherInstanceStarted (const juce::String&) override { if (main) main->toFront (true); }
+    void anotherInstanceStarted (const juce::String&) override
+    {
+        if (main != nullptr)
+        {
+            if (main->isMinimised()) main->setMinimised (false);
+            main->toFront (true);
+        }
+    }
 
 private:
     std::unique_ptr<AudioEngine> engine;

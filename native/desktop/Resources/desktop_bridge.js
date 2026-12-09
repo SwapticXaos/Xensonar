@@ -284,9 +284,19 @@
     onWindowState: fn => on('windowState', fn),
     saveFile: (name, data, extraHeaders) => saveFileNative(name, data, extraHeaders),
     openExternal: url => call('xenOpenExternal', String(url || '')),
-    /* NATIVE-GRAPH-01: sound engine of the page's AudioContexts. 'web' (the web view, default) or 'native' (the
-       shell's native engine, lower latency, plays through the rack). Applies on reload (setNativeEngine reloads). */
-    nativeEngine: () => { try { return localStorage.getItem('xensonar.desktop.native-engine.v1') === '1'; } catch (_) { return false; } },
+    /* NATIVE-GRAPH-01: sound engine of the page's AudioContexts. Defaults to 'native' on Linux (lower latency than
+       WebKitGTK / Chromium), 'web' elsewhere. Applies on reload (setNativeEngine reloads). */
+    nativeEngine: () => {
+      const info = window.__xenNativeAudioInfo || {};
+      if (info.forceOff) return false;
+      if (info.force) return true;
+      try {
+        const saved = localStorage.getItem('xensonar.desktop.native-engine.v1');
+        if (saved === '1') return true;
+        if (saved === '0') return false;
+      } catch (_) {}
+      return !!(info.defaultOn && info.worklets);
+    },
     nativeEngineActive: () => !!(window.__xenNativeAudioTransport && window.__xenNativeAudioShim),
     /* the native engine needs AudioWorklets natively (JavaScriptCore: Linux, macOS); elsewhere the web view plays */
     nativeEngineAvailable: () => !!(window.__xenNativeAudioInfo && window.__xenNativeAudioInfo.worklets),

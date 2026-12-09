@@ -115,19 +115,27 @@ namespace
         return "\"" + p.replace ("\\", "\\\\") + "\"";
     }
 
+    juce::File upgradedMarkerFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar/upgraded-from-portable.txt");
+    }
+
+    bool hasShadowingPortableEntry()
+    {
+        const auto entry = menuEntry();
+        if (! entry.existsAsFile())
+            return false;
+        return entry.loadFileAsString().contains (appDir().getFullPathName());
+    }
+
     // If a user previously added a portable copy (~/.local/share/applications/xensonar.desktop) and later installs
     // the system .deb (/usr/bin/XenSonar), XDG menus prefer the user-local entry and keep launching the old binary!
     // Remove only the shadowing launcher and ~/.local/share/XenSonar/app binary folder; user storage stays untouched.
     void removeShadowingPortableInstall()
     {
-        const auto entry = menuEntry();
-        if (! entry.existsAsFile())
+        if (! hasShadowingPortableEntry())
             return;
-        const auto text = entry.loadFileAsString();
-        const auto portablePath = appDir().getFullPathName();
-        if (! text.contains (portablePath))
-            return;
-        entry.deleteFile();
+        menuEntry().deleteFile();
         if (appDir().isDirectory())
             appDir().deleteRecursively();
         refreshDesktopMenuAsync();
@@ -196,49 +204,108 @@ void LinuxIntegration::offerIfUseful (juce::Component* parent)
         return;
     const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
     const auto path = self.getFullPathName();
+    const auto newLabel = displayVersion (version(), buildId());
+    juce::Component::SafePointer<juce::Component> safeParent (parent);
+
     if (path.startsWith ("/usr/") || path.startsWith ("/opt/") || path.startsWith ("/snap/"))
     {
-        removeShadowingPortableInstall();
-        return;                                                // system package (.deb) is now the active launcher
+        // System package (.deb): transparently inform if postinst replaced an older portable launcher.
+        const auto marker = upgradedMarkerFile();
+        if (marker.existsAsFile())
+        {
+            const auto raw = marker.loadFileAsString().trim();
+            marker.deleteFile();
+            const auto oldVer = raw.upToFirstOccurrenceOf ("|", false, false).trim();
+            const auto oldBld = raw.fromFirstOccurrenceOf ("|", false, false).trim();
+            const auto oldLabel = displayVersion (oldVer.isNotEmpty() ? oldVer : juce::String ("earlier portable"), oldBld);
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                              .withIconType (juce::MessageBoxIconType::InfoIcon)
+                                              .withTitle ("XenSonar updated")
+                                              .withMessage ("XenSonar " + newLabel + " (.deb) has replaced your earlier portable installation ("
+                                                            + oldLabel + ") in the applications menu. Your settings, projects and plug-ins were kept.")
+                                              .withButton ("OK", 0)
+                                              .withAssociatedComponent (parent),
+                                          nullptr);
+            return;
+        }
+        // If a shadowing portable launcher still exists (e.g. installed without SUDO_USER), ask explicitly instead of
+        // silently switching behind the user's back.
+        if (hasShadowingPortableEntry())
+        {
+            const auto oldVer = versionFile().loadFileAsString().trim();
+            const auto oldBuild = buildFile().loadFileAsString().trim();
+            const auto oldLabel = displayVersion (oldVer.isNotEmpty() ? oldVer : juce::String ("portable"), oldBuild);
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                              .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                              .withTitle ("Replace old portable XenSonar in menu?")
+                                              .withMessage ("Your applications menu still points to an older portable XenSonar (" + oldLabel
+                                                            + "), which overrides this installed package (" + newLabel
+                                                            + "). Replace the old menu launcher with this version? Your settings and projects stay.")
+                                              .withButton ("Replace (Recommended)", 1)
+                                              .withButton ("Keep old", 0)
+                                              .withAssociatedComponent (parent),
+                [safeParent, newLabel] (int result)
+                {
+                    if (result != 1)
+                        return;
+                    removeShadowingPortableInstall();
+                    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                                      .withIconType (juce::MessageBoxIconType::InfoIcon)
+                                                      .withTitle ("XenSonar")
+                                                      .withMessage ("Done. Your applications menu now starts XenSonar " + newLabel + ".")
+                                                      .withButton ("OK", 0)
+                                                      .withAssociatedComponent (safeParent.getComponent()),
+                                                  nullptr);
+                });
+        }
+        return;
     }
+
     if (self == installedExe())
         return;                                                // already running the menu-installed copy
-    if (choiceFile().loadFileAsString().trim() == "never")
-        return;
 
     const bool present = installedExe().existsAsFile() && menuEntry().existsAsFile();
     if (present && filesEqual (self, installedExe()))
         return;                                                // exact same binary is already installed in the menu
 
+    const auto choice = choiceFile().loadFileAsString().trim();
+    if (! present && choice == "never")
+        return;                                                // user declined initial install
+    if (present && choice == ("skip:" + buildId()))
+        return;                                                // user already declined replacing with this exact build
+
     const auto oldVer = versionFile().loadFileAsString().trim();
     const auto oldBuild = buildFile().loadFileAsString().trim();
     const auto oldLabel = displayVersion (oldVer.isNotEmpty() ? oldVer : juce::String ("installed"), oldBuild);
-    const auto newLabel = displayVersion (version(), buildId());
+    const bool debAlsoPresent = juce::File ("/usr/bin/XenSonar").existsAsFile();
 
-    const auto title = present ? juce::String ("Update XenSonar in your applications?")
+    const auto title = present ? juce::String ("Replace XenSonar in your applications?")
                                : juce::String ("Add XenSonar to your applications?");
-    const auto text = present
-        ? "Your applications menu has XenSonar " + oldLabel + ". Replace it with this build ("
-              + newLabel + ")? Your settings, rack and plug-ins stay."
-        : juce::String ("XenSonar then appears in your applications menu (search for \"XenSonar\") and starts with one click. "
+    juce::String text = present
+        ? "Your applications menu currently has XenSonar " + oldLabel + ".\nReplace it with this version ("
+              + newLabel + ")? Your settings, projects, rack and plug-ins stay."
+        : juce::String ("XenSonar (" + newLabel + ") will appear in your applications menu and start with one click. "
                         "It is copied into your home folder, so the downloaded folder can be deleted afterwards. "
                         "No password, nothing outside your home folder.");
+    if (debAlsoPresent)
+        text << "\n\nNote: a system .deb package is also installed at /usr/bin/XenSonar. "
+                "Installing here makes your menu launch this portable build instead.";
 
-    juce::Component::SafePointer<juce::Component> safeParent (parent);
+    const auto currentBuild = buildId();
     juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                       .withIconType (juce::MessageBoxIconType::QuestionIcon)
                                       .withTitle (title)
                                       .withMessage (text)
-                                      .withButton (present ? "Update" : "Add", 1)
+                                      .withButton (present ? "Replace" : "Add", 1)
                                       .withButton ("Not now", 0)
-                                      .withButton ("Never ask", 2)
+                                      .withButton (present ? "Skip this build" : "Never ask", 2)
                                       .withAssociatedComponent (parent),
-        [safeParent, present] (int result)
+        [safeParent, present, currentBuild] (int result)
         {
             if (result == 2)
             {
                 choiceFile().getParentDirectory().createDirectory();
-                choiceFile().replaceWithText ("never");
+                choiceFile().replaceWithText (present ? ("skip:" + currentBuild) : juce::String ("never"));
                 return;
             }
             if (result != 1)

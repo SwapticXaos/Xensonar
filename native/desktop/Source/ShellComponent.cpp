@@ -160,13 +160,22 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
     const auto tokenScript = "window.__xenDesktopToken = " + juce::JSON::toString (juce::var (serverToken)) + ";\n";
     const auto bridge = tokenScript + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
-    // NATIVE-GRAPH-01: the native sound engine. The transport installs itself only when the page chose it (Native
-    // menu); the device rate is handed over up front so contexts open without a round trip.
-    // XEN_DESKTOP_NATIVE_ENGINE=1 turns it on without the menu (self-tests)
-    const bool forceNative = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_NATIVE_ENGINE", {}) == "1";
+    // NATIVE-GRAPH-01: the native sound engine. On Linux (where WebKitGTK's GStreamer Web Audio adds 100-250 ms
+    // of worklet/sink latency) it defaults to ON so live play is lower latency than Chromium out of the box.
+    // XEN_DESKTOP_NATIVE_ENGINE=1 / =0 forces it on/off without the menu (self-tests).
+    const auto nativeEnv = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_NATIVE_ENGINE", {});
+    const bool forceNative = nativeEnv == "1";
+    const bool forceWeb = nativeEnv == "0";
+   #if JUCE_LINUX
+    const bool defaultNative = NativeAudioHost::hasWorklets();
+   #else
+    const bool defaultNative = false;
+   #endif
     const auto nativeInfo = "window.__xenNativeAudioInfo = { sampleRate: " + juce::String (engine.getNativeAudio().getDeviceRate())
                           + ", outputLatency: " + juce::String (engine.getOutputLatencySeconds(), 6)
                           + ", force: " + (forceNative ? "true" : "false")
+                          + ", forceOff: " + (forceWeb ? "true" : "false")
+                          + ", defaultOn: " + (defaultNative ? "true" : "false")
                           + ", worklets: " + (NativeAudioHost::hasWorklets() ? "true" : "false") + " };\n";
     const auto transport = juce::String::fromUTF8 (BinaryData::native_audio_transport_js, BinaryData::native_audio_transport_jsSize);
     const auto shim = juce::String::fromUTF8 (BinaryData::native_audio_shim_js, BinaryData::native_audio_shim_jsSize);

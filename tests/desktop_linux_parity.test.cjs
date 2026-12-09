@@ -372,3 +372,44 @@ test('native worklet binary blob sideband: /__xen_blob offloads large port paylo
   assert.match(mainCpp, /req\.path == "\/__xen_blob"/);
 });
 
+test('Linux default Native Engine, sanitized KeyboardEvent.timeStamp, visible build badge, and clean Ubuntu upgrade contracts', () => {
+  // 1. native_audio_transport respects defaultOn, explicit '0' opt-out, and forceOff
+  const runTransport = (info, saved) => {
+    const sandbox = {
+      Math, Date, Float32Array, Uint8Array, setTimeout, clearTimeout, encodeURIComponent,
+      btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+      atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+      localStorage: { getItem: () => saved },
+      __xenNativeAudioInfo: info,
+      __JUCE__: { backend: { addEventListener() {}, emitEvent() {} } }
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(read('native/desktop/Resources/native_audio_transport.js'), sandbox, { filename: 'native_audio_transport.js' });
+    return !!sandbox.__xenNativeAudioTransport;
+  };
+  assert.equal(runTransport({ sampleRate: 48000, worklets: true, defaultOn: true }, null), true, 'Linux defaultOn=true activates native engine out of the box');
+  assert.equal(runTransport({ sampleRate: 48000, worklets: true, defaultOn: true }, '0'), false, 'explicit saved "0" switches back to Web View');
+  assert.equal(runTransport({ sampleRate: 48000, worklets: true, defaultOn: true, forceOff: true }, null), false, 'XEN_DESKTOP_NATIVE_ENGINE=0 forces Web View');
+  assert.equal(runTransport({ sampleRate: 48000, worklets: false, defaultOn: true }, null), false, 'requires worklets:true');
+
+  // 2. Sanitized KeyboardEvent.timeStamp (prevents >20ms X11/WebKitGTK event lag from causing late-request drops)
+  const wsJs = read('src/rhythm/04_workspace_and_transport.js');
+  assert.match(wsJs, /requestedAtMs:\(\(\)=>\{const _n=performance\.now\(\),_ts=Number\(t\.timeStamp\);return Number\.isFinite\(_ts\)&&Math\.abs\(_n-_ts\)<=20\?_ts:_n\}\)\(\)/);
+
+  // 3. Always-visible build badge in header + versioned OS window title + versioned Linux CI filenames + postinst portable cleanup
+  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const postinst = read('native/desktop/packaging/linux/postinst');
+  const linuxInt = read('native/desktop/Source/LinuxIntegration.cpp');
+  const workflow = read('.github/workflows/desktop.yml');
+  assert.match(uiJs, /data-xen-desktop-build-badge/);
+  assert.match(mainCpp, /windowTitle << " \(" << buildTag << "\)"/);
+  assert.match(postinst, /XenSonar\/app\/XenSonar/);
+  assert.match(postinst, /upgraded-from-portable\.txt/);
+  assert.match(linuxInt, /Replace old portable XenSonar in menu\?/);
+  assert.match(linuxInt, /skip:" \+ currentBuild/);
+  assert.match(workflow, /XenSonar-Desktop-\$\{TAG\}-Linux-amd64\.deb/);
+  assert.match(workflow, /XenSonar-Desktop-\$\{TAG\}-Linux-x86_64\.tar\.gz/);
+});
+
+

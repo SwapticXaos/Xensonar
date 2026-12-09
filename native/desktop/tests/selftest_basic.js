@@ -45,8 +45,10 @@ try {
   } catch (e) {
     r.clipboard = { ok: false, error: String(e && e.message || e) };
   }
-  r.pass = r.secure && r.isolated && r.worklet === 'function' && r.desktop && r.handle && r.windowControls && r.downloadHidden && r.appMounted
-    && r.midiOutputs.includes('XenSonar Native Rack') && fsRoundTripOk && saveOk && clipboardOk;
+  r.nativeEngineActive = !!(window.__XenDesktop && window.__XenDesktop.nativeEngineActive && window.__XenDesktop.nativeEngineActive());
+  r.buildBadge = (document.querySelector('[data-xen-desktop-build-badge]')?.textContent || '').trim();
+  r.pass = r.secure && (r.isolated || r.nativeEngineActive) && r.worklet === 'function' && r.desktop && r.handle && r.windowControls && r.downloadHidden && r.appMounted
+    && r.midiOutputs.includes('XenSonar Native Rack') && fsRoundTripOk && saveOk && clipboardOk && r.buildBadge.length > 0;
 } catch (e) {
   r.fatal = String(e && e.message || e);
   r.pass = false;

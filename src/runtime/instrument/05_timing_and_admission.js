@@ -579,6 +579,7 @@ function __XenWindowControls(){
 function __XenDesktopMenu(){
  const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
+ P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{})},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
@@ -636,7 +637,11 @@ function __XenDesktopMenu(){
     :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."),
    wa.savedMs!==wa.bufferMs?h("button",{type:"button",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
   di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")):null):null;
- const btn=u.jsx("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop: native rack, audio device, output","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:"Native ▾"});
+ const shortBuild=di?.build&&di.build!==di.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
+ const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?" · Native":" · Web")):(nativeOn?"Native":"Web");
+ const btn=u.jsxs("div",{className:"flex items-center gap-1.5",style:{flexShrink:0},children:[
+  u.jsx("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+"): sound engine, native rack, audio device, output","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:"Native ▾"}),
+  u.jsx("span",{"data-xen-desktop-build-badge":"",title:"Running XenSonar Desktop "+badgeText,className:"hidden sm:inline-block rounded border border-neutral-800 bg-neutral-950/80 px-2 py-0.5 text-[10px] tracking-wide text-neutral-400 select-text",style:{flexShrink:0,lineHeight:1.35},children:badgeText})]});
  return panel?u.jsxs(u.Fragment,{children:[btn,ao.createPortal(panel,document.body)]}):btn}
 const __xenFsKeyHint=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||"")?"Ctrl+Cmd+F (or the green window button)":"F11";
 function __XenFullscreenButton(){
