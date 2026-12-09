@@ -3,7 +3,7 @@
 # Build:  cmake -S native/desktop -B build/desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build/desktop
 # JUCE:   fetched (tag below) unless -DXEN_JUCE_DIR=/path/to/JUCE is given.
 cmake_minimum_required(VERSION 3.22)
-project(XenSonarDesktop VERSION 0.2.2 LANGUAGES C CXX)
+project(XenSonarDesktop VERSION 0.2.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
@@ -26,6 +26,9 @@ else()
   FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG ${XEN_JUCE_TAG} GIT_SHALLOW TRUE
     PATCH_COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=<SOURCE_DIR> -P ${XEN_JUCE_PATCH})
   FetchContent_MakeAvailable(JUCE)
+  if(DEFINED juce_SOURCE_DIR)
+    execute_process(COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=${juce_SOURCE_DIR} -P ${XEN_JUCE_PATCH})
+  endif()
 endif()
 
 set(XEN_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)

@@ -64,8 +64,8 @@
     _prune() {
       const t = this._now(), ev = this._ev;
       let keep = 0;
-      for (let i = 0; i + 1 < ev.length && ev[i + 1].time <= t && ev[i + 1].type !== 'target'; i++) keep = i + 1;
-      if (keep > 0) { this._v = this._valueAt(ev[keep - 1].time); ev.splice(0, keep - 1); }
+      for (let i = 0; i + 1 < ev.length && ev[i + 1].time <= t; i++) keep = i + 1;
+      if (keep > 0) { this._v = this._valueAt(ev[keep].time); ev.splice(0, keep); }
     }
     _valueAt(t) {
       const ev = this._ev;

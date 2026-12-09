@@ -475,5 +475,34 @@ test('Linux EWMH fullscreen restore, clickable install.sh updater, and versioned
   }
 });
 
+test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 Gate GPU compositing, and Three Minor Worlds Melodic Loop starter presets', () => {
+  // 1. WebKitGTK GPU policy ALWAYS (1) + non-overlay scrollbars on Linux
+  const patchCmake = read('native/desktop/cmake/patch_juce_webview.cmake');
+  const drawingCpp = read('native/desktop/Source/WebViewDrawing.cpp');
+  const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
+  assert.match(patchCmake, /== \\"1\\" \? 1 : 2/, 'Linux GPU mode must use WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS (1)');
+  assert.match(drawingCpp, /setenv \("GTK_OVERLAY_SCROLLING", "0", 0\)/, 'Linux must disable auto-hiding GTK overlay scrollbars by default');
+  assert.match(bridgeJs, /::-webkit-scrollbar\{width:11px;height:11px;/, 'Linux desktop bridge must set explicit WebKitGTK scrollbar width/height');
+
+  // 2. Room 3 Gate GPU compositor promotion (translate3d + will-change + containment)
+  const nodalCss = read('styles/areas/026_nodal-sound-designer-style.css');
+  assert.match(nodalCss, /\.nd-gate-door\{[^}]*will-change:transform;contain:layout style paint;backface-visibility:hidden;transform:translate3d\(0,0,0\)/);
+  assert.match(nodalCss, /@keyframes nd-gate-left\{0%\{transform:translate3d\(0,0,0\)\}/);
+  assert.match(nodalCss, /@keyframes nd-gate-left-in\{from\{transform:translate3d\(-101%,0,0\)\}/);
+
+  // 3. "01 · Three Minor Worlds" starter Material + Root Follow presets (Browser + Desktop) + one-time migration
+  const metaBefore = read('src/mix/03_meta_menu__before_v2-session-store.js');
+  const dualDonor = read('src/05_dual_donor.js');
+  const v2Store = read('src/sessions/v2-session-store.js');
+  assert.match(metaBefore, /'xensonar-starter-random-demo-a-v1'/);
+  assert.match(metaBefore, /'xensonar-starter-31edo-jazz-v1'/);
+  assert.match(metaBefore, /'xensonar-starter-ji-baroque-v1'/);
+  assert.match(metaBefore, /31 EDO Mikrotonale Jazz-Komposition/);
+  assert.match(metaBefore, /Barocke Fuge \(Just Intonation\)/);
+  assert.match(dualDonor, /spec\.projectId/);
+  assert.match(v2Store, /function __xenUpgradeStarterDemosV2\(\)/);
+  assert.match(v2Store, /xensonar\.starter-demos\.v2/);
+});
+
 
 

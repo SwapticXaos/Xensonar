@@ -686,5 +686,36 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   }
 });
 
+test('NativeAudioParam._prune bounds continuous setTargetAtTime streams and preserves exponential decay values', async () => {
+  const env = createShimSandbox(1000);
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(1.0, 0.0);
+
+  // Simulate 500 continuous 60Hz mouse-wiggle setTargetAtTime updates over ~8.3 seconds
+  let t = 0.0;
+  for (let i = 0; i < 500; i++) {
+    t += 1 / 60;
+    env.setNow(1000 + t * 1000);
+    env.sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: Math.round(t * 48000), ageMs: 0, running: true }]);
+    gain.gain.setTargetAtTime(0.2 + 0.6 * ((i % 7) / 6), t, 0.015);
+  }
+  assert.ok(gain.gain._ev.length <= 65, `setTargetAtTime stream must prune cleanly instead of leaking unboundedly, got ${gain.gain._ev.length}`);
+  const val = gain.gain.value;
+  assert.ok(Number.isFinite(val) && val >= 0.15 && val <= 0.85, `pruned AudioParam value must remain accurate, got ${val}`);
+
+  // Verify C++ native worklet fast path (RFL + Drums) and silent-node Param pruning contracts
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const xgWorklet = read('native/graph/xg_worklet.cpp');
+  const xgParam = read('native/graph/xg_param.cpp');
+  assert.match(nativeWorklets, /name == "xensonar-raw-resident-v1"/);
+  assert.match(nativeWorklets, /name == "xen-drum-voices"/);
+  assert.match(nativeWorklets, /name == "xen-bass-voices"/);
+  assert.match(nativeWorklets, /name == "xensonar-eq-live-v2"/);
+  assert.match(xgWorklet, /createNativeWorkletProcessor/);
+  assert.match(xgParam, /effectiveInsertFrame/);
+});
+
 
 

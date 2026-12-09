@@ -1,6 +1,7 @@
 # DESKTOP-GFX-01 (Linux): JUCE sets the web view's hardware acceleration policy to NEVER, so WebKit paints every frame
-# of the page (canvas, particles, waves) on the CPU. This lets the shell choose at start: XEN_WEBVIEW_GPU=1 in the
-# environment (set by Main.cpp from the "Drawing" setting) asks for ON_DEMAND (0) instead.
+# of the page (canvas, particles, waves, Room 3 gate, scrolling) on the CPU. This lets the shell choose at start:
+# XEN_WEBVIEW_GPU=1 in the environment (set by Main.cpp from the "Drawing" setting) asks for ALWAYS (1) instead,
+# keeping 2D canvas, CSS transforms/masks, and page scrolling on the GPU compositor rather than falling back to CPU.
 # Run as a script: cmake -DJUCE_DIR=<juce checkout> -P patch_juce_webview.cmake (default: the current directory, as
 # FetchContent's PATCH_COMMAND runs it). Idempotent: a marker in the file.
 if(NOT JUCE_DIR)
@@ -13,18 +14,25 @@ endif()
 file(READ "${f}" src)
 set(changed FALSE)
 
-string(FIND "${src}" "XEN_WEBVIEW_GPU" done_gpu)
+set(gpu_patch_always "const int webkitHadwareAccelerationPolicyNeverFlag = SystemStats::getEnvironmentVariable (\"XEN_WEBVIEW_GPU\", {}) == \"1\" ? 1 : 2; // XenSonar DESKTOP-GFX-01")
+set(gpu_patch_ondemand "const int webkitHadwareAccelerationPolicyNeverFlag = SystemStats::getEnvironmentVariable (\"XEN_WEBVIEW_GPU\", {}) == \"1\" ? 0 : 2; // XenSonar DESKTOP-GFX-01")
+string(FIND "${src}" "${gpu_patch_always}" done_gpu)
 if(done_gpu EQUAL -1)
-  set(old_gpu "static constexpr int webkitHadwareAccelerationPolicyNeverFlag = 2;")
-  string(FIND "${src}" "${old_gpu}" at_gpu)
-  if(at_gpu EQUAL -1)
-    message(WARNING "XenSonar: JUCE web view source changed, GPU drawing patch not applied")
-  else()
-    string(REPLACE "${old_gpu}"
-      "const int webkitHadwareAccelerationPolicyNeverFlag = SystemStats::getEnvironmentVariable (\"XEN_WEBVIEW_GPU\", {}) == \"1\" ? 0 : 2; // XenSonar DESKTOP-GFX-01"
-      src "${src}")
+  string(FIND "${src}" "${gpu_patch_ondemand}" at_prev_gpu)
+  if(NOT at_prev_gpu EQUAL -1)
+    string(REPLACE "${gpu_patch_ondemand}" "${gpu_patch_always}" src "${src}")
     set(changed TRUE)
-    message(STATUS "XenSonar: JUCE web view may use GPU drawing (XEN_WEBVIEW_GPU)")
+    message(STATUS "XenSonar: upgraded JUCE web view GPU policy from ON_DEMAND (0) to ALWAYS (1)")
+  else()
+    set(old_gpu "static constexpr int webkitHadwareAccelerationPolicyNeverFlag = 2;")
+    string(FIND "${src}" "${old_gpu}" at_gpu)
+    if(at_gpu EQUAL -1)
+      message(WARNING "XenSonar: JUCE web view source changed, GPU drawing patch not applied")
+    else()
+      string(REPLACE "${old_gpu}" "${gpu_patch_always}" src "${src}")
+      set(changed TRUE)
+      message(STATUS "XenSonar: JUCE web view may use GPU drawing ALWAYS (XEN_WEBVIEW_GPU)")
+    endif()
   endif()
 endif()
 

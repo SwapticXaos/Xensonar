@@ -1,5 +1,6 @@
 // AudioWorkletNode: a port of Blink's AudioWorkletHandler (audio_worklet_handler.cc) on top of a ScriptHost.
 #include "xg_script.h"
+#include "xg_native_worklets.h"
 #include <limits>
 
 namespace xg
@@ -34,6 +35,7 @@ WorkletNode::WorkletNode (Context& c, std::string name, int numInputs, int numOu
 
 WorkletNode::~WorkletNode()
 {
+    nativeProc.reset();
     if (processor && ctx.scriptHost) ctx.scriptHost->destroy (processor);
 }
 
@@ -49,6 +51,19 @@ bool WorkletNode::propagatesSilence() const
 
 void WorkletNode::construct()
 {
+    if (auto np = createNativeWorkletProcessor (ctx, id, processorName, options))
+    {
+        nativeProc = std::move (np);
+        state = State::Running;
+        ctx.startedSource (this);
+        if (! pendingMessages.empty())
+        {
+            const uint64_t f = frame();
+            for (auto& m : pendingMessages) nativeProc->portMessage (m, f);
+            pendingMessages.clear();
+        }
+        return;
+    }
     ScriptHost* host = ctx.script();
     std::string error;
     processor = host ? host->construct (id, processorName, options, error) : nullptr;
@@ -89,13 +104,18 @@ void WorkletNode::finish (bool error, const std::string& message)
         ctx.emit (std::move (e));
     }
     if (wasRunning) ctx.finishedSource (this);
+    nativeProc.reset();
     if (processor && ctx.scriptHost) ctx.scriptHost->destroy (processor);
     processor = nullptr;
 }
 
 void WorkletNode::portMessage (std::string json)
 {
-    if (state == State::Running && processor)
+    if (state == State::Running && nativeProc)
+    {
+        nativeProc->portMessage (json, frame());
+    }
+    else if (state == State::Running && processor)
     {
         ctx.scriptHost->setTime (frame());
         ctx.scriptHost->message (processor, json);
@@ -132,9 +152,17 @@ void WorkletNode::process()
         for (size_t i = 1; i < (size_t) kQuantum && constant; ++i) constant = v[i] == v[0];
         io.params[k] = { &paramList[k].first, v, constant ? (size_t) 1 : (size_t) kQuantum };
     }
-    ctx.scriptHost->setTime (frame());
     std::string error;
-    const int r = ctx.scriptHost->process (processor, io, error);
+    int r = 1;
+    if (nativeProc)
+    {
+        r = nativeProc->process (io, frame());
+    }
+    else
+    {
+        ctx.scriptHost->setTime (frame());
+        r = ctx.scriptHost->process (processor, io, error);
+    }
     if (r < 0)
         for (auto& o : outputs) o.zero();
     if (r <= 0) finish (r < 0, error);
