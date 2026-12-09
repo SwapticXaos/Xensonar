@@ -18,6 +18,10 @@
      ["buffer", id, sampleRate, length, [[ch0], [ch1], ...]]   (or data via uploadBuffer)
      ["analyse", node]                         ["close"]
      ["module", "code"]                        evaluated in the context's AudioWorkletGlobalScope (xg_script.h)
+     ["stamp", frame, wallMs]                  first in a live batch: the frame the page saw as currentTime when it sent
+                                               the batch, and its wall clock (ms). The batch arrives later than that
+                                               (the bridge); its times are moved by the lateness (see timeShift), so a
+                                               note keeps its shape instead of starting after its own end.
      ["port", node, "json"]                    a message to a worklet processor's port
      ["pcm", node, "base64"]                   interleaved stereo float32 for a "streamin" node (MediaStreamSource)
      create type "worklet": options {"spec": "<JSON text>"}, see WorkletNode in xg_script.h               */
@@ -50,6 +54,12 @@ public:
     uint64_t framesRendered() const { return rendered.load (std::memory_order_acquire); }
     Context& context() { return ctx; }                         // offline use only
 
+    // bridge timing (live use): lateness of stamped batches when applied, the shift applied to their times, and the
+    // wall-clock delay from the page to post(). Max since the last read (exchange), shift as it is now.
+    double takeMaxLateMs() { return maxLateMs.exchange (0.0); }
+    double timeShiftMs() const { return timeShift.load (std::memory_order_relaxed) * 1000.0; }
+    double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
+
 private:
     void apply (Command& c);
     struct Batch;
@@ -79,5 +89,12 @@ private:
     float rest[kMaxChannels][kQuantum] {};
     int restPos = kQuantum;
     std::atomic<uint64_t> rendered { 0 };
+    // audio thread: lateness compensation. The shift follows a later batch at once and relaxes by kShiftRelax per
+    // second, so the commands of one note (key down, key up a few ms later) are moved by the same amount.
+    static constexpr double kShiftRelax = 0.05, kShiftMax = 0.35;
+    std::atomic<double> timeShift { 0.0 };
+    double lastStampTime = 0.0;
+    std::atomic<double> maxLateMs { 0.0 };
+    double maxBridgeMs = 0.0;                                  // message thread
 };
 }

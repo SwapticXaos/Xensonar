@@ -420,17 +420,43 @@
 
   /* AnalyserNode: the engine sends the last fftSize samples on request; the FFT, the Blackman window, smoothing
      and dB conversion follow Blink's RealtimeAnalyser and run here. Data is one display frame old at most. */
+  const fftScratch = new Map();
+  function getFftPlan(n) {
+    let p = fftScratch.get(n);
+    if (!p) {
+      const win = new Float64Array(n);
+      const a0 = 0.42, a1 = 0.5, a2 = 0.08;
+      for (let i = 0; i < n; i++) {
+        const x = i / n;
+        win[i] = a0 - a1 * Math.cos(2 * Math.PI * x) + a2 * Math.cos(4 * Math.PI * x);
+      }
+      p = { win, re: new Float64Array(n), im: new Float64Array(n) };
+      fftScratch.set(n, p);
+    }
+    return p;
+  }
+
   class NativeAnalyserNode extends NativeAudioNode {
     constructor(ctx, o = {}) {
       super(ctx, 'analyser', 1, 1, {}, { count: 2 });
       this._fft = 2048; this._smooth = 0.8; this._min = -100; this._max = -30;
       this._time = new Float32Array(32768); this._mag = new Float32Array(1024);
       this._lastAnalysis = -1; this._snapshot = 0;
+      this._pending = false; this._lastReqMs = -1e9;
       applyOptions(this, o);
       this._request();
     }
-    _request() { this._ctx._send(['analyse', this._id]); }
+    _request() {
+      const now = performance.now();
+      // Keep at most one analyser snapshot in flight per node (with 250 ms watchdog) and pace to display rate.
+      if (this._pending && (now - this._lastReqMs) < 250) return;
+      if ((now - this._lastReqMs) < 16) return;
+      this._pending = true;
+      this._lastReqMs = now;
+      this._ctx._send(['analyse', this._id]);
+    }
     _onSnapshot(data) {
+      this._pending = false;
       this._time.set(data.subarray(Math.max(0, data.length - this._fft)), 0);
       this._snapshot++;
     }
@@ -451,12 +477,9 @@
       this._request();
       if (this._lastAnalysis === this._snapshot) return;
       this._lastAnalysis = this._snapshot;
-      const n = this._fft, re = new Float64Array(n), im = new Float64Array(n);
-      const a0 = 0.42, a1 = 0.5, a2 = 0.08;
-      for (let i = 0; i < n; i++) {
-        const x = i / n;
-        re[i] = this._time[i] * (a0 - a1 * Math.cos(2 * Math.PI * x) + a2 * Math.cos(4 * Math.PI * x));
-      }
+      const n = this._fft, { win, re, im } = getFftPlan(n), time = this._time;
+      im.fill(0);
+      for (let i = 0; i < n; i++) re[i] = time[i] * win[i];
       fft(re, im);
       // magnitude scale 1/n on the plain DFT, measured against Chromium's getFloatFrequencyData (tools/native-ab)
       const k = this._smooth, scale = 1 / n, mag = this._mag;
@@ -769,6 +792,9 @@
     get mediaStream() { return this._mediaStream; }
   }
 
+  // wall clock in ms with sub-ms resolution, comparable with the shell's (both read the system clock)
+  const wallNow = () => performance.timeOrigin + performance.now();
+
   class NativeAudioContext extends EventTarget {
     constructor(options = {}, transport = null) {
       super();
@@ -787,7 +813,7 @@
       this._worklets = !!info.worklets;
       this._active = new Set();
       this._outputLatency = info.outputLatency ?? 0;
-      this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
+      this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false; this._clockWall = null; this._clockShown = 0;
       this._state = 'suspended';
       this.onstatechange = null;
       this.destination = new NativeDestination(this, info.channels || 2);
@@ -805,6 +831,9 @@
       this._flushPending = false;
       if (!this._queue.length) return;
       const q = this._queue; this._queue = [];
+      // live transport: the batch says which frame the page took as currentTime and when it left (see xg_engine.h
+      // "stamp"); the engine moves the batch's times by how late it arrives
+      if (this._transport.stamps) q.unshift(['stamp', this._clockFrame(), wallNow()]);
       this._transport.post(this._cid, JSON.stringify(q));
     }
     _bufferId(b) {
@@ -823,6 +852,7 @@
     _event(e) {
       if (e.type === 'clock') {
         this._clockFrames = e.frames; this._clockPerf = performance.now();
+        this._clockWall = typeof e.wall === 'number' ? e.wall : null; // wall clock (ms) at which the engine stood at `frames`
         this._clockRunning = e.running !== false;
         return;
       }
@@ -848,13 +878,22 @@
     }
     _track(node) { this._nodes.set(node._id, new WeakRef(node)); return node; }
     get sampleRate() { return this._sampleRate; }
-    get currentTime() {
+    // At most 400 ms past the last stamp (stamps come every 250 ms): if the device stalls, time stops there
+    // instead of running on. Never backwards: a stamp behind what the page was already told holds the time.
+    _clockFrame() {
       let f = this._clockFrames;
       if (this._clockRunning && this._state === 'running') {
-        const ahead = (performance.now() - this._clockPerf) * this._sampleRate / 1000;
-        f += Math.min(Math.max(0, ahead), this._sampleRate * 0.05);
-        f = Math.floor(f / 128) * 128;
+        let ms = performance.now() - this._clockPerf;
+        if (this._clockWall != null) { const w = wallNow() - this._clockWall; if (w > -5 && w < 1000) ms = w; }
+        f += Math.min(Math.max(0, ms), this._clockWall != null ? 400 : 50) * this._sampleRate / 1000;
       }
+      if (f < this._clockShown) return this._clockShown;
+      this._clockShown = f;
+      return f;
+    }
+    get currentTime() {
+      let f = this._clockFrame();
+      if (this._clockRunning && this._state === 'running') f = Math.floor(f / 128) * 128;
       return f / this._sampleRate;
     }
     get state() { return this._state; }

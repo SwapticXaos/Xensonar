@@ -1,6 +1,7 @@
 #include "Log.h"
 #include "ShellComponent.h"
 #include "WebAudioOutput.h"
+#include "WebViewDrawing.h"
 #include "BinaryData.h"
 #include <iostream>
 
@@ -130,6 +131,18 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             })
         .withNativeFunction ("xenRestart", [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { done (true); juce::MessageManager::callAsync ([] { WebAudioOutput::restartApp(); }); })
+        /* DESKTOP-GFX-01: Linux web view drawing mode ("auto" | "gpu" | "cpu"); applies after a restart */
+        .withNativeFunction ("xenDrawing", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (a.size() > 0 && a[0].toString().isNotEmpty())
+                    WebViewDrawing::save (a[0].toString());
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("available", WebViewDrawing::isAvailable());
+                o->setProperty ("saved", WebViewDrawing::saved());
+                o->setProperty ("gpu", WebViewDrawing::inUse());
+                o->setProperty ("renderNode", WebViewDrawing::hasRenderNode());
+                done (juce::var (o));
+            })
         .withNativeFunction ("xenOpenRack", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { rack.setVisible (true); rack.toFront (true); done (true); })
         .withNativeFunction ("xenAudioSettings", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)

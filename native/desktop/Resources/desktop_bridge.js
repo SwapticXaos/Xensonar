@@ -175,6 +175,8 @@
     /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
        applies after restart() */
     webAudio: ms => call('xenWebAudio', ms || 0),
+    /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
+    drawing: mode => call('xenDrawing', mode || ''),
     restart: () => call('xenRestart'),
     /* window without system title bar: the page's header carries these (DESKTOP-WIN-01) */
     window: (action, dx = 0, dy = 0) => call('xenWindow', action, dx, dy)

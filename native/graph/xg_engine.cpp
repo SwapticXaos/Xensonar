@@ -1,5 +1,6 @@
 // Command layer: a small JSON reader, command building on the message thread, application on the audio thread.
 #include "xg_engine.h"
+#include <chrono>
 #include "xg_script.h"
 #include <cstdlib>
 #include <cstring>
@@ -206,7 +207,7 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
 struct Command
 {
     enum class Op { Create, Release, Connect, ConnectParam, Disconnect, DisconnectParam, Param, Prop, Start, Stop,
-                    Wave, Buffer, Analyse, Module, Port, Pcm, Close } op;
+                    Wave, Buffer, Analyse, Module, Port, Pcm, Stamp, Close } op;
     int a = -1, b = -1, c = -1, d = -1;
     double x = 0, y = 0, z = 0, w = 0;
     bool flag = false;
@@ -402,7 +403,19 @@ bool Engine::post (const std::string& text, std::string* error)
             c.value.floats.resize (bytes.size() / 4);
             std::memcpy (c.value.floats.data(), bytes.data(), c.value.floats.size() * 4);
         }
-        else if (op == "close") c.op = Command::Op::Close;
+        else if (op == "stamp")
+    {
+        c.op = Command::Op::Stamp;
+        c.x = j.numAt (1, 0);
+        const double sent = j.numAt (2);
+        if (! std::isnan (sent))
+        {
+            const double nowMs = (double) std::chrono::duration_cast<std::chrono::microseconds> (
+                std::chrono::system_clock::now().time_since_epoch()).count() / 1000.0;
+            maxBridgeMs = std::max (maxBridgeMs, nowMs - sent);
+        }
+    }
+    else if (op == "close") c.op = Command::Op::Close;
         else continue;
         batch->commands.push_back (std::move (c));
     }
@@ -414,6 +427,8 @@ void Engine::apply (Command& c)
 {
     using Op = Command::Op;
     const double now = ctx.currentTime();
+    const double shift = timeShift.load (std::memory_order_relaxed);
+    auto at = [shift] (double t) { return std::isnan (t) ? t : t + shift; };   // a time the page gave
     switch (c.op)
     {
         case Op::Create: ctx.addNode (std::move (c.node)); break;
@@ -431,20 +446,20 @@ void Engine::apply (Command& c)
             Param& p = *it->second;
             const std::string& m = c.method;
             // value setter: the intrinsic value, plus setValueAtTime(value, currentTime) as Blink does
-            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), c.y, now); }
-            else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, c.y, now);
-            else if (m == "linearRamp") p.linearRampToValueAtTime ((float) c.x, c.y, std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : c.w, now);
-            else if (m == "expRamp") p.exponentialRampToValueAtTime ((float) c.x, c.y, std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : c.w, now);
-            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, c.y, c.z, now);
-            else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), c.x, c.y, now);
-            else if (m == "cancel") p.cancelScheduledValues (c.x, now);
-            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (c.x, now);
+            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), at (c.y), now); }
+            else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, at (c.y), now);
+            else if (m == "linearRamp") p.linearRampToValueAtTime ((float) c.x, at (c.y), std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : at (c.w), now);
+            else if (m == "expRamp") p.exponentialRampToValueAtTime ((float) c.x, at (c.y), std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : at (c.w), now);
+            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, at (c.y), c.z, now);
+            else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), at (c.x), c.y, now);
+            else if (m == "cancel") p.cancelScheduledValues (at (c.x), now);
+            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (at (c.x), now);
             else if (m == "rate") p.setAutomationRate (c.flag);
             break;
         }
         case Op::Prop: if (Node* n = ctx.node (c.a)) n->setProp (c.name, c.value); break;
-        case Op::Start: if (Node* n = ctx.node (c.a)) n->start (c.x, c.y, c.z, c.flag); break;
-        case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (c.x); break;
+        case Op::Start: if (Node* n = ctx.node (c.a)) n->start (at (c.x), c.y, c.z, c.flag); break;
+        case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (at (c.x)); break;
         case Op::Wave: ctx.addWave (c.a, c.wave); break;
         case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
         case Op::Analyse: if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a))) an->snapshotRequested = true; break;
@@ -464,6 +479,16 @@ void Engine::apply (Command& c)
         }
         case Op::Pcm: if (auto* s = dynamic_cast<StreamInNode*> (ctx.node (c.a))) s->push (c.value.floats); break;
         case Op::Port: if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); break;
+        case Op::Stamp:
+        {
+            const double late = now - c.x / ctx.sampleRate;    // > 0: the batch arrived after the time it was made for
+            double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
+            s = std::min (kShiftMax, std::max (s, late));
+            lastStampTime = now;
+            timeShift.store (s, std::memory_order_relaxed);
+            if (late * 1000.0 > maxLateMs.load (std::memory_order_relaxed)) maxLateMs.store (late * 1000.0, std::memory_order_relaxed);
+            break;
+        }
         case Op::Close: break;
     }
 }

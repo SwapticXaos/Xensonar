@@ -110,4 +110,8 @@ private:
     bool restoring = false;
     struct ScanJob;
     std::unique_ptr<ScanJob> scanner;
+    struct DeviceWatch;
+    std::unique_ptr<DeviceWatch> deviceWatch;
+    int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)
+    double deviceSpeed = 1.0;                                // device callbacks / real time, last window
 };

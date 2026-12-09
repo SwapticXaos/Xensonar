@@ -65,6 +65,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tools/native-ab/run_ab.js build/graph/xg_render
           node tools/native-ab/analyser_check.js
+          node tools/native-ab/late_check.js build/graph/xg_render
       - name: packages (.deb, .tar.gz)
         run: |
           (cd build && cpack -G DEB && mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb)

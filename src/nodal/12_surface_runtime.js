@@ -543,14 +543,20 @@ function createNodalSurfaceRuntime({library,live,model}) {
     const now=context.currentTime;
     /* KEY-ATTACK-01: the first hit of a key is only dropped after a real freeze (250 ms); later Hold pulses keep 24 ms */const firstHit=!(Number.isFinite(options.nodalHoldStartAtMs)&&Number.isFinite(options.nodalHoldGestureEpochMs)&&options.nodalHoldStartAtMs>options.nodalHoldGestureEpochMs+.5);
     if(Number.isFinite(options.requestedAtMs)&&typeof performance!=='undefined'&&performance.now()-options.requestedAtMs>(firstHit?250:24)){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'late-request',options.startSec,options.traceId);return null;}
-    const clock=options.nodalHoldClock;
+    let clock=options.nodalHoldClock;
     let start=Number.isFinite(options.startSec)?options.startSec:now+.008;
     if(clock&&Number.isFinite(clock.startSec)&&clock.intervalMs>=4){
       const period=clock.intervalMs/1000;
       const lag=now+.004-clock.startSec;
-      /* KEY-ATTACK-01: a FIRST hit that is only a little late (the main thread took longer than the 8 ms lead) plays NOW instead of on the next
-         Hold step (~1/24 bar later): the hit lands where it was played. Beyond half a step (max 60 ms), and for later pulses, as before. */
-      start=firstHit&&lag>0&&lag<=Math.min(period*.5,.06)?now+.004:clock.startSec+Math.max(0,Math.ceil(lag/period-1e-9))*period;
+      /* KEY-ATTACK-01: a FIRST hit that arrived after its 8 ms lead plays NOW and anchors the Hold grid here instead of
+         skipping to the next Hold step (~1/24 bar later, where a short key tap would be killed before sounding). Later
+         pulses keep strict grid snapping. */
+      if(firstHit&&lag>0){
+        start=now+.004;
+        clock={...clock,startSec:start};
+      }else{
+        start=clock.startSec+Math.max(0,Math.ceil(lag/period-1e-9))*period;
+      }
     }
     if(!Number.isFinite(start)||start<now-.008||start>now+2){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-start',start,options.traceId);return null;}
     const hz=options.frequency;if(!Number.isFinite(hz)||hz<5||hz>12000){if(typeof __XenAudioProbe!=='undefined'&&__XenAudioProbe.enabled)__XenAudioProbe.record('nodal-surface',lane,'invalid-frequency',start,options.traceId);return null;}
@@ -584,7 +590,7 @@ function createNodalSurfaceRuntime({library,live,model}) {
       if(Array.isArray(playable)&&playable.length)ready.player.warmHoldPitches?.(
         ready.instrument,playable,{anchor:hz,velocity:.8,gain,seed:ready.instrument.seed});
     }
-    const voice=ready.player.noteOn(ready.instrument,{frequency:hz,velocity:.8,gain,admissionLane:audioLane(lane),routeLane:routeLane(lane),mixLane:options.placementLane??lane,agentIndex:options.agentIndex,traceId:options.traceId,held:options.held===true||!!options.nodalHoldKeyId,
+    const voice=ready.player.noteOn(ready.instrument,{frequency:hz,velocity:.8,gain,admissionLane:audioLane(lane),routeLane:routeLane(lane),mixLane:options.placementLane??lane,agentIndex:options.agentIndex,traceId:options.traceId,held:options.held===true||!!options.nodalHoldKeyId,firstHit,
       durationSec:fixedDuration,seed:ready.instrument.seed,
       pcmG2:pcmEligible,pcmG2Mode:'auto',pcmG3Capture:pcmEligible,
       nodalHoldKeyId:options.nodalHoldKeyId,nodalHoldGestureEpochMs:options.nodalHoldGestureEpochMs,nodalHoldIntervalMs:options.nodalHoldIntervalMs,nodalHoldClock:clock,

@@ -62,6 +62,7 @@
 
   window.__xenNativeAudioTransport = {
     session,
+    stamps: true, // batches carry the page's clock (lateness compensation)
     open(cid, o) {
       const sr = o.sampleRate || info.sampleRate || 48000;
       send({ t: 'open', c: cid, sr });
