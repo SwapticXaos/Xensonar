@@ -502,6 +502,12 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(dualDonor, /spec\.projectId/);
   assert.match(v2Store, /function __xenUpgradeStarterDemosV2\(\)/);
   assert.match(v2Store, /xensonar\.starter-demos\.v2/);
+
+  // 4. Automated desktop release on main when VERSION in CMakeLists.txt is bumped
+  const workflow = read('.github/workflows/desktop.yml');
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /gh release view "\$TAG"/);
+  assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
 });
 
 
