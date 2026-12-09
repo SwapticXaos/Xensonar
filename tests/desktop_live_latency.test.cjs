@@ -289,8 +289,11 @@ test('C++ native audio engine contracts: 3ms clock + ageMs, burst guard, 128-fra
   assert.match(hostCpp, /burstClamps\.fetch_add/);
   assert.match(hostCpp, /overruns\.fetch_add/);
 
-  assert.match(audioCpp, /d->getCurrentBufferSizeSamples\(\) > 128/);
-  assert.match(audioCpp, /for \(int b : sizes\) if \(b >= 128 && b < best\) best = b;/);
+  assert.match(audioCpp, /constexpr int kPreferredBuffer = 256;/);
+  assert.match(audioCpp, /constexpr int kPreferredBuffer = 128;/);
+  assert.match(audioCpp, /bufferMigratedLinux256/);
+  assert.match(audioCpp, /bufferUserChosen/);
+  assert.match(audioCpp, /raiseForOverruns/);
   assert.match(audioCpp, /AudioEngine::getOutputLatencySeconds/);
   assert.match(audioCpp, /AudioEngine::setNativeBufferSize/);
   assert.match(audioCpp, /"nativeOverruns"/);
@@ -518,5 +521,170 @@ test('Browser-to-native migration invariants: zero-copy JSC buffers, idle FX sho
   assert.match(shellCpp, /lat->setProperty \("type", "latency"\)/);
   assert.match(liveVoice, /new wMe\(o\.port,this\.context\?\.__xenNative\?128:32\)/);
 });
+
+test('Native shim instanceof isolation: OfflineAudioContext and AudioNode subclasses are NOT poisoned by BaseAudioContext/AudioNode Symbol.hasInstance', () => {
+  // Simulate WebIDL inheritance: OfflineAudioContext extends BaseAudioContext; OscillatorNode extends AudioNode
+  class FakeBaseAudioContext {}
+  class FakeAudioContext extends FakeBaseAudioContext {}
+  class FakeOfflineAudioContext extends FakeBaseAudioContext {}
+  class FakeAudioNode {}
+  class FakeOscillatorNode extends FakeAudioNode {}
+  class FakeAudioScheduledSourceNode extends FakeAudioNode {}
+  class FakeAudioParam {}
+  class FakeAudioWorkletNode extends FakeAudioNode {}
+
+  const env = createShimSandbox(1000);
+  // Create a fresh sandbox WITH WebIDL base/subclass constructors so shim.install() patches them
+  const posted = [];
+  class FakeEventTarget {
+    constructor() { this._l = new Map(); }
+    addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, new Set()); this._l.get(t).add(fn); }
+    removeEventListener(t, fn) { this._l.get(t)?.delete(fn); }
+    dispatchEvent(ev) { for (const fn of this._l.get(ev.type) || []) fn(ev); return true; }
+  }
+  const sandbox = {
+    console, Math, Number, String, Array, Object, Map, Set, WeakMap, WeakRef, Promise,
+    Error, RangeError, TypeError, Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array,
+    ArrayBuffer, DataView, JSON, URL, Blob, DOMException, setTimeout, clearTimeout, queueMicrotask,
+    performance: { now: () => 1000 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    EventTarget: FakeEventTarget,
+    Event: class { constructor(t) { this.type = t; } },
+    MessageEvent: class { constructor(t, i) { this.type = t; this.data = i?.data; } },
+    BaseAudioContext: FakeBaseAudioContext,
+    AudioContext: FakeAudioContext,
+    OfflineAudioContext: FakeOfflineAudioContext,
+    AudioNode: FakeAudioNode,
+    OscillatorNode: FakeOscillatorNode,
+    AudioScheduledSourceNode: FakeAudioScheduledSourceNode,
+    AudioParam: FakeAudioParam,
+    AudioWorkletNode: FakeAudioWorkletNode,
+    __xenNativeAudioTransport: {
+      open: () => ({ sampleRate: 48000, baseLatency: 128 / 48000, outputLatency: 0.005, channels: 2, worklets: true, autoStart: false }),
+      post: (cid, json) => posted.push({ cid, json }),
+      upload() {}, resume() {}, suspend() {}, close() {}
+    },
+    addEventListener() {}, removeEventListener() {}
+  };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_shim.js'), sandbox, { filename: 'native_audio_shim.js' });
+
+  const ctx = new sandbox.AudioContext({ sampleRate: 48000 });
+  const off = new FakeOfflineAudioContext();
+  assert.equal(ctx instanceof FakeBaseAudioContext, true, 'NativeAudioContext must satisfy instanceof BaseAudioContext');
+  assert.equal(ctx instanceof FakeAudioContext, true, 'NativeAudioContext must satisfy instanceof Real.AudioContext');
+  assert.equal(ctx instanceof FakeOfflineAudioContext, false, 'NativeAudioContext MUST NOT match instanceof OfflineAudioContext (would disable xen-drum-voices & xen-bass-voices!)');
+  assert.equal(off instanceof FakeOfflineAudioContext, true);
+  assert.equal(off instanceof FakeBaseAudioContext, true);
+
+  const g = ctx.createGain();
+  assert.equal(g instanceof FakeAudioNode, true);
+  assert.equal(g instanceof FakeOscillatorNode, false, 'NativeGainNode must not match instanceof OscillatorNode');
+  assert.ok(env.sandbox);
+});
+
+test('NativeAudioWorklet: strips ES module exports (including real RawResidentProcessor), isolates module lexical scope, and coalesces RFL state port messages', async () => {
+  const env = createShimSandbox(1000);
+  // Extract the raw worklet source string from src/audio/rfl/01_resident_worklet.js
+  const rflFile = read('src/audio/rfl/01_resident_worklet.js');
+  const startIdx = rflFile.indexOf('String.raw`') + 'String.raw`'.length;
+  const endIdx = rflFile.lastIndexOf('`');
+  const rflWorkletCode = rflFile.slice(startIdx, endIdx);
+  assert.match(rflWorkletCode, /export\s*\{/, 'RawResidentProcessor worklet must contain ES export syntax under test');
+
+  const modules = new Map([
+    ['blob:rfl', rflWorkletCode],
+    ['blob:colliding-a', 'var w = class SharedClassA {}; registerProcessor("mod-a", class extends AudioWorkletProcessor { process(){ return true; } }); export default w;'],
+    ['blob:colliding-b', 'var w = function notAConstructor() {}; registerProcessor("mod-b", class extends AudioWorkletProcessor { process(){ return true; } });'],
+  ]);
+  env.sandbox.fetch = async (url) => ({ ok: modules.has(url), text: async () => modules.get(url) });
+
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.audioWorklet.addModule('blob:rfl');
+  assert.equal(ctx.audioWorklet._processors.has('xensonar-raw-resident-v1'), true, 'RawResidentProcessor must register despite ES export syntax');
+
+  await ctx.audioWorklet.addModule('blob:colliding-a');
+  await ctx.audioWorklet.addModule('blob:colliding-b');
+  assert.equal(ctx.audioWorklet._processors.has('mod-a'), true);
+  assert.equal(ctx.audioWorklet._processors.has('mod-b'), true);
+
+  // Verify every emitted ['module', code] is IIFE-isolated and evaluates cleanly together in a single classic-script global scope
+  const sentModules = env.posted.flatMap((p) => JSON.parse(p.json)).filter((c) => c[0] === 'module').map((c) => c[1]);
+  assert.equal(sentModules.length, 3);
+  const registered = new Map();
+  const sharedScope = {
+    AudioWorkletProcessor: class {},
+    sampleRate: 48000, currentFrame: 0, currentTime: 0,
+    registered,
+    registerProcessor(name, cls) { registered.set(name, cls); }
+  };
+  sharedScope.globalThis = sharedScope;
+  for (const code of sentModules) {
+    assert.match(code, /^\(function\(\)\{/, 'each module must be IIFE-isolated');
+    vm.runInNewContext(code, sharedScope);
+  }
+  assert.equal(sharedScope.registered.has('xensonar-raw-resident-v1'), true);
+  assert.equal(sharedScope.registered.has('mod-a'), true);
+  assert.equal(sharedScope.registered.has('mod-b'), true);
+
+  // Verify RFL state coalescing in NativeMessagePort.postMessage
+  env.posted.length = 0;
+  const node = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-raw-resident-v1', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  ctx._flush();
+  env.posted.length = 0;
+  for (let seq = 1; seq <= 5; seq++) {
+    node.port.postMessage({ type: 'state', sequence: seq, program: { rawTargetHz: 110 * seq } });
+  }
+  ctx._flush();
+  const portCmds = env.posted.flatMap((p) => JSON.parse(p.json)).filter((c) => c[0] === 'port');
+  assert.equal(portCmds.length, 1, '5 RFL state messages in the same flush must coalesce to 1');
+  assert.equal(JSON.parse(portCmds[0][2]).sequence, 5);
+});
+
+test('C++ engine protects future-scheduled musical beats from timeShift, coalesces RFL state on audio thread, and skips unused worklet outputs', () => {
+  const xgEngine = read('native/graph/xg_engine.cpp');
+  const xgEngineH = read('native/graph/xg_engine.h');
+  const xgNodeH = read('native/graph/xg_node.h');
+  const xgPrelude = read('native/graph/xg_jsc_prelude.js');
+  const xgJsc = read('native/graph/xg_jsc.cpp');
+  const xgWorklet = read('native/graph/xg_worklet.cpp');
+  const rflLegacy = read('src/audio/03_rfl_transport_legacy.js');
+
+  assert.match(xgNodeH, /double liveShift = 0\.0;/);
+  assert.match(xgEngineH, /kShiftRelax = 0\.25, kShiftMax = 0\.15;/);
+  assert.match(xgEngine, /isFutureScheduled/);
+  assert.match(xgEngine, /aheadOfAudio && aheadOfStamp/);
+  assert.match(xgEngine, /"\\"type\\":\\"state\\""/);
+  assert.match(xgPrelude, /text\.indexOf\('\\\\u0001t'\) === -1/);
+  assert.match(xgWorklet, /io\.outUsed\[i\] = outputFanout\[i\] > 0 \? 1 : 0;/);
+  assert.match(xgJsc, /if \(i < io\.outUsed\.size\(\) && ! io\.outUsed\[i\]\)/);
+  assert.match(rflLegacy, /Math\.max\(O\.startLeadMs,t\._cid\?45:0\)\/1e3/);
+
+  // If xg_render binary is present, verify empirically that a future-scheduled beat is NOT shifted by a late batch
+  const xgRender = path.join(ROOT, 'build/desktop/graph/xg_render');
+  if (fs.existsSync(xgRender)) {
+    const os = require('node:os');
+    const { execFileSync } = require('node:child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xg-future-'));
+    // Batch arrives at frame 9600 (0.200s) with stamp=4800 (0.100s -> 100ms late), scheduling a beat at 0.500s (frame 24000)
+    const scene = {
+      sampleRate: 48000, channels: 1, length: 36000,
+      batches: [
+        [0, [['create', 1, 'oscillator', {}], ['connect', 1, 0, 0, 0]]],
+        [9600, [['stamp', 4800], ['start', 1, 0.5], ['stop', 1, 0.52]]]
+      ]
+    };
+    const i = path.join(dir, 's.json'), o = path.join(dir, 's.f32');
+    fs.writeFileSync(i, JSON.stringify(scene));
+    execFileSync(xgRender, [i, o], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 30000 });
+    const samples = new Float32Array(fs.readFileSync(o).buffer.slice(0));
+    let firstNz = -1;
+    for (let k = 0; k < samples.length; k++) if (Math.abs(samples[k]) > 1e-6) { firstNz = k; break; }
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.ok(firstNz >= 24000 && firstNz < 24010, `future beat at 0.500s must play at frame ~24000 without timeShift drift, got frame ${firstNz}`);
+  }
+});
+
 
 

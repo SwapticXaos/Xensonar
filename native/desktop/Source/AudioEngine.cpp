@@ -19,21 +19,26 @@ struct AudioEngine::DeviceWatch : juce::Timer
     {
         auto* d = engine.deviceManager.getCurrentAudioDevice();
         const juce::int64 samples = engine.nativeAudio->getDeviceSamples(), busy = engine.nativeAudio->getBusyMicros();
+        const uint64_t overruns = engine.nativeAudio->getOverruns();
         const double now = juce::Time::getMillisecondCounterHiRes();
         if (d == nullptr || ! d->isPlaying() || lastMs <= 0 || now - lastMs > 2000 || settleUntil > now)
         {
-            lastMs = now; lastSamples = samples; lastBusy = busy; slow = 0;
+            lastMs = now; lastSamples = samples; lastBusy = busy; lastOverruns = overruns; slow = 0; overrunTicks = 0;
             return;
         }
         const double expected = (now - lastMs) / 1000.0 * d->getCurrentSampleRate();
         const double speed = expected > 0 ? (double) (samples - lastSamples) / expected : 1.0;
         const double busyShare = (double) (busy - lastBusy) / 1000.0 / juce::jmax (1.0, now - lastMs);
+        const uint64_t overrunDelta = overruns >= lastOverruns ? overruns - lastOverruns : 0;
         engine.deviceSpeed = speed;
-        lastMs = now; lastSamples = samples; lastBusy = busy;
+        lastMs = now; lastSamples = samples; lastBusy = busy; lastOverruns = overruns;
         slow = speed < 0.85 && busyShare < 0.25 && ! engine.nativeAudio->isInCallback() ? slow + 1 : 0;
-        if (slow < 6) return;
-        slow = 0;
         const int current = d->getCurrentBufferSizeSamples();
+        overrunTicks = (overrunDelta >= 6 && current < 512) ? overrunTicks + 1 : 0;
+        const bool raiseForOverruns = overrunTicks >= 3;
+        if (slow < 6 && ! raiseForOverruns) return;
+        slow = 0;
+        overrunTicks = 0;
         int next = 0;
         for (int b : d->getAvailableBufferSizes())
             if (b >= current * 1.4 && (next == 0 || b < next)) next = b;
@@ -41,15 +46,20 @@ struct AudioEngine::DeviceWatch : juce::Timer
         auto setup = engine.deviceManager.getAudioDeviceSetup();
         setup.bufferSize = next;
         const auto err = engine.deviceManager.setAudioDeviceSetup (setup, true);
-        xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time with " + juce::String (current)
-                + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
+        if (raiseForOverruns)
+            xenLog ("audio callback overruns (" + juce::String ((juce::int64) overrunDelta) + "/500ms) with " + juce::String (current)
+                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
+        else
+            xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time with " + juce::String (current)
+                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
         if (engine.bufferRaisedFrom == 0) engine.bufferRaisedFrom = current;
         settleUntil = now + 5000;
     }
     AudioEngine& engine;
     double lastMs = 0, settleUntil = 0;
     juce::int64 lastSamples = 0, lastBusy = 0;
-    int slow = 0;
+    uint64_t lastOverruns = 0;
+    int slow = 0, overrunTicks = 0;
 };
 
 AudioEngine::AudioEngine()
@@ -98,29 +108,48 @@ AudioEngine::AudioEngine()
             xenLog ("audio device without input: " + (e.isNotEmpty() ? "error " + e : juce::String ("ok")));
         }
     }
-    // NATIVE-GRAPH-01: ask for 128 frames (2.67 ms at 48 kHz) when the device supports it, else smallest >= 128,
-    // both on a fresh install and as a one-time migration from legacy 0.1.x audio-device.xml defaults (>= 512 frames).
-    // Any explicit choice in Audio settings or the Native buffer selector sets bufferMigratedV1 and is always kept.
+    // NATIVE-GRAPH-01: choose a low-latency default buffer with real-time headroom for resident JSC AudioWorklets
+    // (256 frames = 5.33 ms at 48 kHz on Linux for ALSA/PipeWire stability; 128 frames = 2.67 ms on macOS/Windows).
+    // Any explicit choice in Audio settings or the Native buffer selector sets bufferUserChosen and is always kept.
+   #if JUCE_LINUX
+    constexpr int kPreferredBuffer = 256;
     const bool migrateLegacyBuffer = (deviceXml == nullptr) || ! settings->getBoolValue ("bufferMigratedV1", false);
-    if (migrateLegacyBuffer)
+    const bool migrateLinuxHeadroom = ! settings->getBoolValue ("bufferMigratedLinux256", false)
+                                      && ! settings->getBoolValue ("bufferUserChosen", false);
+   #else
+    constexpr int kPreferredBuffer = 128;
+    const bool migrateLegacyBuffer = (deviceXml == nullptr) || ! settings->getBoolValue ("bufferMigratedV1", false);
+    const bool migrateLinuxHeadroom = false;
+   #endif
+    if (migrateLegacyBuffer || migrateLinuxHeadroom)
     {
-        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && d->getCurrentBufferSizeSamples() > 128)
+        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr)
         {
-            auto setup = deviceManager.getAudioDeviceSetup();
-            const auto sizes = d->getAvailableBufferSizes();
-            int best = d->getCurrentBufferSizeSamples();
-            for (int b : sizes) if (b >= 128 && b < best) best = b;
-            if (best != setup.bufferSize)
+            const int cur = d->getCurrentBufferSizeSamples();
+            const bool shouldChange = (migrateLegacyBuffer && cur > kPreferredBuffer)
+                                      || (migrateLinuxHeadroom && cur < kPreferredBuffer);
+            if (shouldChange)
             {
-                setup.bufferSize = best;
-                const auto e = deviceManager.setAudioDeviceSetup (setup, true);
-                xenLog ("audio device buffer " + juce::String (best) + (e.isNotEmpty() ? " error " + e : juce::String()));
-                if (e.isEmpty())
-                    if (auto xml = deviceManager.createStateXml())
-                        xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
+                auto setup = deviceManager.getAudioDeviceSetup();
+                const auto sizes = d->getAvailableBufferSizes();
+                int best = cur;
+                for (int b : sizes)
+                    if (b >= kPreferredBuffer && (best < kPreferredBuffer || b < best)) best = b;
+                if (best != setup.bufferSize && best >= kPreferredBuffer)
+                {
+                    setup.bufferSize = best;
+                    const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+                    xenLog ("audio device buffer " + juce::String (best) + (e.isNotEmpty() ? " error " + e : juce::String()));
+                    if (e.isEmpty())
+                        if (auto xml = deviceManager.createStateXml())
+                            xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
+                }
             }
         }
         settings->setValue ("bufferMigratedV1", true);
+       #if JUCE_LINUX
+        settings->setValue ("bufferMigratedLinux256", true);
+       #endif
         settings->saveIfNeeded();
     }
     deviceManager.addChangeListener (this);
@@ -386,6 +415,8 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
             xenLog ("native audio buffer -> " + juce::String (chosen) + (error.isNotEmpty() ? " error: " + error : juce::String (" ok")));
             if (error.isEmpty()) bufferRaisedFrom = 0;
             settings->setValue ("bufferMigratedV1", true);
+            settings->setValue ("bufferMigratedLinux256", true);
+            settings->setValue ("bufferUserChosen", true);
             settings->saveIfNeeded();
         }
     }

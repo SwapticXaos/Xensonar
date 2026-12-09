@@ -633,6 +633,18 @@
 
   // ------------------------------------------------------------------ AudioWorklet
 
+  /* AudioWorklet modules in Chromium are ES modules (and may end with `export { ... };`), whereas both the local
+     parameterDescriptor preview (`new Function`) and JSC's `JSEvaluateScript` parse classic scripts. Strip top-level
+     ES export syntax cleanly so ES-module worklets (such as RawResidentProcessor) load identically to Chromium. */
+  function stripWorkletExports(code) {
+    const src = String(code);
+    if (!/(^|[;\n\r])\s*export\b/.test(src)) return src;
+    return src
+      .replace(/(^|[;\n\r])\s*export\s*\{[^}]*\}\s*;?/g, '$1')
+      .replace(/(^|[;\n\r])\s*export\s+default\s+/g, '$1')
+      .replace(/(^|[;\n\r])\s*export\s+(?=(?:async\s+)?(?:function|class|const|let|var)\b)/g, '$1');
+  }
+
   /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
      read here as well (the node's AudioParams must exist as soon as it is constructed). */
   class NativeAudioWorklet {
@@ -642,7 +654,8 @@
       if (!ctx._worklets) return Promise.reject(new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError'));
       const key = String(url);
       if (this._loaded.has(key)) return this._loaded.get(key);
-      const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((code) => {
+      const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((rawCode) => {
+        const code = stripWorkletExports(rawCode);
         const found = new Map();
         class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
         try {
@@ -654,7 +667,9 @@
           dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
         }
         for (const [name, d] of found) this._processors.set(name, Array.from(d || []));
-        ctx._send(['module', code]);
+        // Isolate each module in its own lexical scope (matching ES module isolation in Chromium)
+        // so minified top-level bindings across different worklets never overwrite each other in JSC.
+        ctx._send(['module', '(function(){\n' + code + '\n})();']);
         ctx._flush();
       });
       this._loaded.set(key, p);
@@ -668,8 +683,18 @@
     get onmessage() { return this._onmessage; }
     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
     postMessage(data) {
-      const n = this._node;
-      n._ctx._send(['port', n._id, JSON.stringify(enc(data, n._ctx))]);
+      const n = this._node, ctx = n._ctx;
+      const text = JSON.stringify(enc(data, ctx));
+      // Coalesce superseded resident RFL state updates queued within the same microtask flush
+      if (data && data.type === 'state' && typeof data.sequence === 'number' && data.program) {
+        const idx = ctx._pendingPortState.get(n._id);
+        if (idx !== undefined && ctx._queue[idx] && ctx._queue[idx][0] === 'port' && ctx._queue[idx][1] === n._id) {
+          ctx._queue[idx][2] = text;
+          return;
+        }
+        ctx._pendingPortState.set(n._id, ctx._queue.length);
+      }
+      ctx._send(['port', n._id, text]);
     }
     start() {}
     close() { this._closed = true; }
@@ -811,6 +836,7 @@
       this._nextId = 1;
       this._nextBlobId = 1;
       this._queue = []; this._flushPending = false;
+      this._pendingPortState = new Map();
       this._live = new Set();
       this._nodes = new Map();          // id -> WeakRef(node) for events
       const info = this._transport.open(this._cid, {
@@ -841,6 +867,7 @@
       this._flushPending = false;
       if (!this._queue.length) return;
       const q = this._queue; this._queue = [];
+      this._pendingPortState.clear();
       // live transport: batch carries page clock + wall time so xg_engine shifts late batches instead of dropping notes
       // skip stamping while suspended, before the first clock, or on one-time module compile batches
       if (this._transport.stamps && this._state === 'running' && this._clockFrames > 0
@@ -1029,11 +1056,17 @@
       NativeCtor.prototype = NativeAudioContext.prototype;
       root.AudioContext = NativeCtor;
       root.webkitAudioContext = NativeCtor;
-      // instanceof checks against the web view classes also accept native objects
+      // instanceof checks against the web view classes also accept native objects, without poisoning subclasses
+      // (e.g. OfflineAudioContext inherits from BaseAudioContext and must NOT match a live NativeAudioContext).
       const also = (Ctor, Native) => {
         if (!Ctor) return;
         const orig = Function.prototype[Symbol.hasInstance];
-        try { Object.defineProperty(Ctor, Symbol.hasInstance, { value(o) { return o instanceof Native || orig.call(this, o); }, configurable: true }); } catch {}
+        try {
+          Object.defineProperty(Ctor, Symbol.hasInstance, {
+            value(o) { return (this === Ctor && o instanceof Native) || orig.call(this, o); },
+            configurable: true,
+          });
+        } catch {}
       };
       also(root.AudioNode, NativeAudioNode);
       also(root.AudioParam, NativeAudioParam);

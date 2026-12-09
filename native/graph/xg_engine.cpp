@@ -465,7 +465,23 @@ void Engine::apply (Command& c)
     using Op = Command::Op;
     const double now = ctx.currentTime();
     const double shift = timeShift.load (std::memory_order_relaxed);
-    auto at = [shift] (double t) { return std::isnan (t) ? t : t + shift; };   // a time the page gave
+    auto isFutureScheduled = [now, this] (double t) -> bool
+    {
+        if (std::isnan (t)) return false;
+        // Lookahead-scheduled musical events (drums, bass, RFL, sequencer) arrive with timestamps still ahead of
+        // both the audio clock and the batch's creation time. Never shift them onto a delayed grid.
+        const bool aheadOfAudio = t >= now + 0.015;
+        const bool aheadOfStamp = batchStampTime <= 0.0 || t > batchStampTime + 0.060;
+        return aheadOfAudio && aheadOfStamp;
+    };
+    auto atFor = [&] (Node* n, double t) -> double
+    {
+        if (std::isnan (t)) return t;
+        if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return t + n->liveShift;
+        if (shift <= 0.0 || isFutureScheduled (t)) return t;
+        if (n) { n->liveShift = shift; n->liveShiftBatch = batchSeq; }
+        return t + shift;
+    };
     switch (c.op)
     {
         case Op::Create: ctx.addNode (std::move (c.node)); break;
@@ -483,20 +499,20 @@ void Engine::apply (Command& c)
             Param& p = *it->second;
             const std::string& m = c.method;
             // value setter: the intrinsic value, plus setValueAtTime(value, currentTime) as Blink does
-            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), at (c.y), now); }
-            else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, at (c.y), now);
-            else if (m == "linearRamp") p.linearRampToValueAtTime ((float) c.x, at (c.y), std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : at (c.w), now);
-            else if (m == "expRamp") p.exponentialRampToValueAtTime ((float) c.x, at (c.y), std::isnan (c.z) ? p.value() : (float) c.z, std::isnan (c.w) ? now : at (c.w), now);
-            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, at (c.y), c.z, now);
-            else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), at (c.x), c.y, now);
-            else if (m == "cancel") p.cancelScheduledValues (at (c.x), now);
-            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (at (c.x), now);
+            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), atFor (n, c.y), now); }
+            else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, atFor (n, c.y), now);
+            else if (m == "linearRamp") { const double t0 = std::isnan (c.w) ? now : atFor (n, c.w); p.linearRampToValueAtTime ((float) c.x, atFor (n, c.y), std::isnan (c.z) ? p.value() : (float) c.z, t0, now); }
+            else if (m == "expRamp") { const double t0 = std::isnan (c.w) ? now : atFor (n, c.w); p.exponentialRampToValueAtTime ((float) c.x, atFor (n, c.y), std::isnan (c.z) ? p.value() : (float) c.z, t0, now); }
+            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, atFor (n, c.y), c.z, now);
+            else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), atFor (n, c.x), c.y, now);
+            else if (m == "cancel") p.cancelScheduledValues (atFor (n, c.x), now);
+            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (atFor (n, c.x), now);
             else if (m == "rate") p.setAutomationRate (c.flag);
             break;
         }
         case Op::Prop: if (Node* n = ctx.node (c.a)) n->setProp (c.name, c.value); break;
-        case Op::Start: if (Node* n = ctx.node (c.a)) n->start (at (c.x), c.y, c.z, c.flag); break;
-        case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (at (c.x)); break;
+        case Op::Start: if (Node* n = ctx.node (c.a)) n->start (atFor (n, c.x), c.y, c.z, c.flag); break;
+        case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (atFor (n, c.x)); break;
         case Op::Wave: ctx.addWave (c.a, c.wave); break;
         case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
         case Op::Analyse: if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a))) an->snapshotRequested = true; break;
@@ -515,11 +531,12 @@ void Engine::apply (Command& c)
             break;
         }
         case Op::Pcm: if (auto* s = dynamic_cast<StreamInNode*> (ctx.node (c.a))) s->push (c.value.floats); break;
-        case Op::Port: if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); break;
+        case Op::Port: if (! c.name.empty()) { if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); } break;
         case Op::Stamp:
         {
             if (c.x <= 0.0) break;   // page has not received its first clock stamp yet; never poison timeShift at boot
-            const double late = now - c.x / ctx.sampleRate;    // > 0: the batch arrived after the time it was made for
+            batchStampTime = c.x / ctx.sampleRate;
+            const double late = now - batchStampTime;          // > 0: the batch arrived after the time it was made for
             double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
             s = std::min (kShiftMax, std::max (s, late));
             lastStampTime = now;
@@ -555,11 +572,47 @@ void Engine::renderQuantum (float* const* out, int ch)
 void Engine::applyPending()
 {
     if (ctx.scriptHost) ctx.scriptHost->setTime (ctx.frame);   // port messages see this quantum's currentFrame
+    const size_t startTail = toTail.load (std::memory_order_relaxed);
+    const size_t endHead = toHead.load (std::memory_order_acquire);
+    if (startTail == endHead) return;
+    // Coalesce superseded resident RFL state port messages queued across multiple batches before this quantum
+    // so JSC only parses the latest cursor state on the audio thread.
+    if (((startTail + 1) % kRing) != endHead)
+    {
+        struct LatestState { int nodeId; Command* cmd; };
+        LatestState seen[8] {};
+        size_t seenCount = 0;
+        for (size_t s = startTail; s != endHead; s = (s + 1) % kRing)
+        {
+            Batch* b = toAudio[s];
+            for (auto& c : b->commands)
+            {
+                if (c.op != Command::Op::Port || c.name.find ("\"type\":\"state\"") == std::string::npos
+                    || c.name.find ("\"program\":") == std::string::npos)
+                    continue;
+                bool found = false;
+                for (size_t i = 0; i < seenCount; ++i)
+                {
+                    if (seen[i].nodeId == c.a)
+                    {
+                        seen[i].cmd->name.clear();
+                        seen[i].cmd = &c;
+                        found = true;
+                        break;
+                    }
+                }
+                if (! found && seenCount < 8)
+                    seen[seenCount++] = { c.a, &c };
+            }
+        }
+    }
     // apply queued batches (between quanta), hand spent ones back
-    for (size_t t = toTail.load (std::memory_order_relaxed); t != toHead.load (std::memory_order_acquire); )
+    for (size_t t = startTail; t != endHead; )
     {
         if ((backHead.load (std::memory_order_relaxed) + 1) % kRing == backTail.load (std::memory_order_acquire)) break;   // wait for collect()
         Batch* b = toAudio[t];
+        ++batchSeq;
+        batchStampTime = -1.0;
         bool hasModule = false;
         for (const auto& c : b->commands) if (c.op == Command::Op::Module) { hasModule = true; break; }
         for (auto& c : b->commands)
