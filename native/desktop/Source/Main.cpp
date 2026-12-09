@@ -9,6 +9,7 @@
 #include "LinuxIntegration.h"
 #include "WebAudioOutput.h"
 #include "WebViewDrawing.h"
+#include "LinuxWindowState.h"
 
 class MainWindow : public IconWindow
 {
@@ -78,7 +79,11 @@ public:
 
     bool isFullscreenMode() const
     {
-        return fullscreenActive || juce::Desktop::getInstance().getKioskModeComponent() == this;
+        if (fullscreenActive || juce::Desktop::getInstance().getKioskModeComponent() == this)
+            return true;
+        if (auto* peer = getPeer())
+            return LinuxWindowState::isFullscreen (peer->getNativeHandle());
+        return false;
     }
 
     void setFullscreenMode (bool wantFullscreen)
@@ -89,6 +94,8 @@ public:
             transitioningFullscreen = true;
             fullscreenActive = true;
             juce::Desktop::getInstance().setKioskModeComponent (this, false);
+            if (auto* peer = getPeer())
+                LinuxWindowState::setFullscreen (peer->getNativeHandle(), true);
             resized();
             repaint();
             transitioningFullscreen = false;
@@ -96,9 +103,10 @@ public:
             return;
         }
 
-        // DESKTOP-WIN-03: leaving fullscreen on Linux X11 / Mutter / KWin / XWayland.
-        // Removing _NET_WM_STATE_FULLSCREEN is asynchronous in the WM: a synchronous setBounds() can be ignored
-        // until the WM drops the fullscreen state, and an undecorated window sized to the display can be auto-re-fullscreened.
+        // DESKTOP-WIN-03: leaving fullscreen on Linux X11 / GNOME Mutter / KWin / XWayland.
+        // JUCE 9's XWindowSystem::setBounds() clears peer->fullScreen before checking whether to remove
+        // _NET_WM_STATE_FULLSCREEN, so the EWMH remove message is never sent and Mutter ignores XMoveResizeWindow.
+        // Send _NET_WM_STATE REMOVE directly via X11 and verify/force actual X11 geometry after the WM settles.
         const auto restore = sanitizeWindowedBounds (normalBounds);
         normalBounds = restore;
         transitioningFullscreen = true;
@@ -114,46 +122,38 @@ public:
 
         setResizable (true, false);
         setResizeLimits (900, 600, 10000, 10000);
+        if (auto* peer = getPeer())
+            LinuxWindowState::setFullscreen (peer->getNativeHandle(), false);
         setBounds (restore);
+        applyNativeWindowedBounds (restore, false);
         resized();
         repaint();
         toFront (true);
         transitioningFullscreen = false;
         notifyShellWindowState();
 
-        // Re-assert restored windowed bounds & resizability after the X11 WM finishes clearing _NET_WM_STATE_FULLSCREEN.
+        // Re-assert _NET_WM_STATE removal & server-side X11 geometry after the WM finishes un-fullscreening.
         juce::Component::SafePointer<MainWindow> self (this);
-        juce::Timer::callAfterDelay (60, [self, restore]
+        for (const int delayMs : { 60, 180, 360 })
         {
-            if (self == nullptr || self->fullscreenActive) return;
-            auto& d = juce::Desktop::getInstance();
-            if (d.getKioskModeComponent() == self.getComponent())
-                d.setKioskModeComponent (nullptr, false);
-            if (self->isFullScreen())
-                self->setFullScreen (false);
-            self->setResizable (true, false);
-            self->setResizeLimits (900, 600, 10000, 10000);
-            if (self->getBounds() != restore)
-                self->setBounds (restore);
-            self->resized();
-            self->repaint();
-            self->notifyShellWindowState();
-        });
-        juce::Timer::callAfterDelay (200, [self, restore]
-        {
-            if (self == nullptr || self->fullscreenActive) return;
-            if (self->isFullScreen() || self->isCoveringFullDisplay (self->getBounds()))
+            juce::Timer::callAfterDelay (delayMs, [self, restore]
             {
+                if (self == nullptr || self->fullscreenActive) return;
+                auto& d = juce::Desktop::getInstance();
+                if (d.getKioskModeComponent() == self.getComponent())
+                    d.setKioskModeComponent (nullptr, false);
                 if (self->isFullScreen())
                     self->setFullScreen (false);
                 self->setResizable (true, false);
                 self->setResizeLimits (900, 600, 10000, 10000);
-                self->setBounds (restore);
+                self->applyNativeWindowedBounds (restore, true);
+                if (self->getBounds() != restore)
+                    self->setBounds (restore);
                 self->resized();
                 self->repaint();
                 self->notifyShellWindowState();
-            }
-        });
+            });
+        }
     }
 
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
@@ -221,9 +221,38 @@ private:
         return computeDefaultBounds();
     }
 
+    void applyNativeWindowedBounds (const juce::Rectangle<int>& logicalRestore, bool onlyIfStale)
+    {
+        auto* peer = getPeer();
+        if (peer == nullptr)
+            return;
+        auto* handle = peer->getNativeHandle();
+        if (handle == nullptr)
+            return;
+        if (LinuxWindowState::isFullscreen (handle))
+            LinuxWindowState::setFullscreen (handle, false);
+
+        const float scale = static_cast<float> (peer->getPlatformScaleFactor());
+        const auto phys = (logicalRestore.toFloat() * scale).toNearestInt();
+        if (onlyIfStale)
+        {
+            int ax = 0, ay = 0, aw = 0, ah = 0;
+            if (LinuxWindowState::getActualBounds (handle, ax, ay, aw, ah))
+            {
+                const bool matches = std::abs (aw - phys.getWidth()) <= 4
+                                  && std::abs (ah - phys.getHeight()) <= 4
+                                  && std::abs (ax - phys.getX()) <= 8
+                                  && std::abs (ay - phys.getY()) <= 8;
+                if (matches)
+                    return;
+            }
+        }
+        LinuxWindowState::forceMoveResize (handle, phys.getX(), phys.getY(), phys.getWidth(), phys.getHeight());
+    }
+
     void captureNormalBoundsIfWindowed()
     {
-        if (fullscreenActive || transitioningFullscreen || isMinimised() || ! isVisible())
+        if (fullscreenActive || transitioningFullscreen || isMinimised() || ! isVisible() || isFullscreenMode())
             return;
         const auto b = getBounds();
         if (b.getWidth() >= 640 && b.getHeight() >= 480 && ! isCoveringFullDisplay (b))

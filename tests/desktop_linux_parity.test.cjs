@@ -261,8 +261,8 @@ test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window
   assert.match(mainCpp, /fullscreenActive \? juce::BorderSize<int> \(0\) : juce::BorderSize<int> \(6\)/);
   assert.match(mainCpp, /setKioskModeComponent \(nullptr, false\)/);
   assert.match(mainCpp, /setFullScreen \(false\)/);
-  assert.match(mainCpp, /Timer::callAfterDelay \(60,/);
-  assert.match(mainCpp, /Timer::callAfterDelay \(200,/);
+  assert.match(mainCpp, /for \(const int delayMs : \{ 60, 180, 360 \}\)/);
+  assert.match(mainCpp, /Timer::callAfterDelay \(delayMs,/);
   assert.match(mainCpp, /windowW/);
 
   // Authenticated POST endpoints + cross-mount file copy
@@ -411,5 +411,69 @@ test('Linux default Native Engine, sanitized KeyboardEvent.timeStamp, visible bu
   assert.match(workflow, /XenSonar-Desktop-\$\{TAG\}-Linux-amd64\.deb/);
   assert.match(workflow, /XenSonar-Desktop-\$\{TAG\}-Linux-x86_64\.tar\.gz/);
 });
+
+test('Linux EWMH fullscreen restore, clickable install.sh updater, and versioned download names', () => {
+  const { execFileSync } = require('node:child_process');
+  const os = require('node:os');
+
+  // 1. Direct X11 EWMH fullscreen & geometry helper contracts (fixes JUCE 9 dead-code bug on GNOME Mutter)
+  const lwsCpp = read('native/desktop/Source/LinuxWindowState.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const cmake = read('native/desktop/CMakeLists.txt');
+  assert.match(lwsCpp, /_NET_WM_STATE_FULLSCREEN/);
+  assert.match(lwsCpp, /_NET_WM_STATE_MAXIMIZED_HORZ/);
+  assert.match(lwsCpp, /XMoveResizeWindow/);
+  assert.match(lwsCpp, /XGetGeometry/);
+  assert.match(mainCpp, /LinuxWindowState::setFullscreen\s*\(/);
+  assert.match(mainCpp, /LinuxWindowState::isFullscreen\s*\(/);
+  assert.match(mainCpp, /applyNativeWindowedBounds\s*\(/);
+  assert.match(cmake, /Source\/LinuxWindowState\.cpp/);
+
+  // 2. Versioned Actions artifact, versioned folder inside .tar.gz, and Download modal asset matcher
+  const workflow = read('.github/workflows/desktop.yml');
+  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  assert.match(workflow, /name:\s*desktop-linux-\$\{\{\s*steps\.pkg\.outputs\.tag\s*\}\}/);
+  assert.match(workflow, /FOLDER="XenSonar-\$\{TAG\}"/);
+  assert.match(workflow, /install\.sh/);
+  assert.match(workflow, /VERSION\.txt/);
+  assert.match(uiJs, /match:\/\^XenSonar-Desktop-\.\+-Linux-x86_64\\\.tar\\\.gz\$\//);
+  assert.match(uiJs, /match:\/\^XenSonar-Desktop-\.\+-Linux-amd64\\\.deb\$\//);
+  assert.match(uiJs, /const pickFile=/);
+
+  // 3. install.sh syntax check + real isolated HOME install & update smoke test
+  const installSh = path.join(ROOT, 'native/desktop/packaging/linux/install.sh');
+  const st = fs.statSync(installSh);
+  assert.ok((st.mode & 0o111) !== 0, 'install.sh must be executable');
+  execFileSync('bash', ['-n', installSh], { stdio: 'pipe' });
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-install-test-'));
+  try {
+    const pkgDir = path.join(tmpRoot, 'XenSonar-0.2.1-20261209.1000');
+    const fakeHome = path.join(tmpRoot, 'home');
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.mkdirSync(fakeHome, { recursive: true });
+    fs.copyFileSync(installSh, path.join(pkgDir, 'install.sh'));
+    fs.chmodSync(path.join(pkgDir, 'install.sh'), 0o755);
+    fs.writeFileSync(path.join(pkgDir, 'XenSonar'), '#!/bin/sh\necho ok\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(pkgDir, 'xensonar.png'), 'PNGDATA');
+    fs.writeFileSync(path.join(pkgDir, 'VERSION.txt'), 'VERSION=0.2.1\nBUILD_ID=20261209.1000\n');
+
+    execFileSync('bash', [path.join(pkgDir, 'install.sh'), '--yes', '--no-launch'], {
+      env: { PATH: process.env.PATH, HOME: fakeHome, XDG_DATA_HOME: path.join(fakeHome, '.local/share'), XDG_CONFIG_HOME: path.join(fakeHome, '.config') },
+      stdio: 'pipe'
+    });
+    const appDir = path.join(fakeHome, '.local/share/XenSonar/app');
+    const desktopFile = path.join(fakeHome, '.local/share/applications/xensonar.desktop');
+    assert.ok(fs.existsSync(path.join(appDir, 'XenSonar')), 'install.sh installs XenSonar binary');
+    assert.equal(fs.readFileSync(path.join(appDir, 'version.txt'), 'utf8').trim(), '0.2.1');
+    assert.equal(fs.readFileSync(path.join(appDir, 'build.txt'), 'utf8').trim(), '20261209.1000');
+    const entry = fs.readFileSync(desktopFile, 'utf8');
+    assert.match(entry, /Exec=".*XenSonar\/app\/XenSonar"/);
+    assert.match(entry, /StartupWMClass=XenSonar/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
 
 
