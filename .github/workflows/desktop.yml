@@ -1,7 +1,8 @@
 # XenSonar Desktop: native shell (native/desktop, JUCE) for Linux, Windows and macOS.
-# - Push / PR touching the desktop code or index.html: build only (artifacts kept 14 days).
-# - Tag desktop-v*  or manual run with "release: true": the three installers are attached to a GitHub Release
-#   under fixed names, so https://github.com/<repo>/releases/latest/download/<name> always points at the newest.
+# - Push to main with a new VERSION in native/desktop/CMakeLists.txt (tag desktop-v<version> not yet published):
+#   automatically builds, self-tests, attests, and publishes the GitHub Release!
+# - Push to main without a VERSION bump / PR touching desktop code or index.html: build + self-test only (artifacts kept 14 days).
+# - Tag desktop-v* or manual run (workflow_dispatch, release defaults to true): publishes or updates the GitHub Release.
 name: desktop
 on:
   push:
@@ -15,10 +16,10 @@ on:
       release:
         description: 'Publish a GitHub Release (tag desktop-v<version>)'
         type: boolean
-        default: false
+        default: true
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 env:
   JUCE_TAG: '9.0.7'
 permissions:
@@ -195,7 +196,10 @@ jobs:
           retention-days: 14
 
   release:
-    if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+    if: >-
+      github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/desktop-v')
+      || (github.event_name == 'workflow_dispatch' && inputs.release)
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     permissions:
@@ -204,11 +208,34 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v4
+      - name: check if release tag needs publishing
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in desktop-v*) ;; *) TAG="desktop-v${VER}" ;; esac
+          EXISTS=false
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            EXISTS=true
+          fi
+          SHOULD_PUBLISH=true
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$EXISTS" = "true" ]; then
+            echo "Release ${TAG} already exists on GitHub; skipping automatic publish on main push (bump VERSION in native/desktop/CMakeLists.txt to publish a new release)."
+            SHOULD_PUBLISH=false
+          fi
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.rel.outputs.should_publish == 'true'
         with:
           path: dist
           merge-multiple: true
       - name: checksums + self-test reports
+        if: steps.rel.outputs.should_publish == 'true'
         run: |
           cd dist
           cat selftest_*.txt start_*.log > XenSonar-Desktop-Selftests.txt && rm -f selftest_*.txt start_*.log
@@ -218,16 +245,18 @@ jobs:
           sha256sum XenSonar-Desktop-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: build provenance (each file tied to this repository, workflow and commit)
+        if: steps.rel.outputs.should_publish == 'true'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: 'dist/XenSonar-Desktop-*'
       - name: publish
+        if: steps.rel.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
-          TAG=${GITHUB_REF_NAME}
-          case "$TAG" in desktop-v*) ;; *) TAG=desktop-v$VER ;; esac
+          VER="${{ steps.rel.outputs.ver }}"
+          TAG="${{ steps.rel.outputs.tag }}"
+          EXISTS="${{ steps.rel.outputs.exists }}"
           LINUX_TAR=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-x86_64.tar.gz 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-x86_64.tar.gz")
           LINUX_DEB=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-amd64.deb 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-amd64.deb")
           cat > notes.md <<EOF
@@ -247,4 +276,9 @@ jobs:
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;
           automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt.
           EOF
-          gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          if [ "$EXISTS" = "true" ]; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          fi
