@@ -142,9 +142,10 @@ public:
                 }
             }
         }
-        for (auto& ptrs : p.outPtrs)
-            for (float* ptr : ptrs)
-                if (ptr) std::memset (ptr, 0, sizeof (float) * kQuantum);
+        for (size_t i = 0; i < p.outPtrs.size(); ++i)
+            if (i >= io.outUsed.size() || io.outUsed[i])
+                for (float* ptr : p.outPtrs[i])
+                    if (ptr) std::memset (ptr, 0, sizeof (float) * kQuantum);
         if (p.paramArrays.size() != io.params.size())
         {
             for (auto& pa : p.paramArrays) { JSValueUnprotect (ctx, pa.full); JSValueUnprotect (ctx, pa.single); JSStringRelease (pa.name); }
@@ -193,6 +194,11 @@ public:
         if (ex) { error = describe (ctx, ex); return -1; }
         for (size_t i = 0; i < io.outputs.size(); ++i)
         {
+            if (i < io.outUsed.size() && ! io.outUsed[i])
+            {
+                io.outputs[i]->silent = true;
+                continue;
+            }
             uint32_t nonZero = 0;
             const auto& ptrs = p.outPtrs[i];
             for (size_t c = 0; c < ptrs.size(); ++c)

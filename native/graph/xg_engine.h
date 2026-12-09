@@ -90,11 +90,13 @@ private:
     float rest[kMaxChannels][kQuantum] {};
     int restPos = kQuantum;
     std::atomic<uint64_t> rendered { 0 };
-    // audio thread: lateness compensation. The shift follows a later batch at once and relaxes by kShiftRelax per
-    // second, so the commands of one note (key down, key up a few ms later) are moved by the same amount.
-    static constexpr double kShiftRelax = 0.05, kShiftMax = 0.35;
+    // audio thread: lateness compensation for immediate/live commands only (future-scheduled musical events are
+    // never shifted). Relaxes promptly after a hiccup so live keyboard notes never stay artificially delayed.
+    static constexpr double kShiftRelax = 0.25, kShiftMax = 0.15;
     std::atomic<double> timeShift { 0.0 };
     double lastStampTime = 0.0;
+    double batchStampTime = -1.0;
+    uint64_t batchSeq = 0;
     std::atomic<double> maxLateMs { 0.0 };
     double maxBridgeMs = 0.0;                                  // message thread
 };

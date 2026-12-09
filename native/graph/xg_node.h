@@ -79,6 +79,8 @@ public:
     bool released = false;
     int liveInputs() const;
     double lastNonSilentTime = 0;
+    double liveShift = 0.0;                                    // lateness shift applied to a live note in liveShiftBatch
+    uint64_t liveShiftBatch = 0;
 
     // Blink's enable/disable bookkeeping: a node whose inputs all went away (a finished source, a disconnect)
     // disables its outputs; inputs ignore disabled outputs (channel counts, summing, IsConnected()).

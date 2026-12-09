@@ -17,6 +17,7 @@ struct WorkletIO
     struct ParamValues { const std::string* name; const float* values; size_t count; };   // count 1 or kQuantum
     std::vector<const Bus*> inputs;          // nullptr: input not connected (the processor sees [])
     std::vector<Bus*> outputs;
+    std::vector<uint8_t> outUsed;            // 1: output has downstream fanout, 0: unconnected
     std::vector<ParamValues> params;
 };
 

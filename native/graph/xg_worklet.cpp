@@ -27,6 +27,7 @@ WorkletNode::WorkletNode (Context& c, std::string name, int numInputs, int numOu
     }
     io.inputs.resize ((size_t) numInputs);
     io.outputs.resize ((size_t) numOutputs);
+    io.outUsed.resize ((size_t) numOutputs, 1);
     io.params.resize (paramList.size());
     pendingMessages.reserve (8);
 }
@@ -116,6 +117,7 @@ void WorkletNode::process()
     {
         outputs[i].silent = true;
         io.outputs[i] = &outputs[i];
+        io.outUsed[i] = outputFanout[i] > 0 ? 1 : 0;
     }
     for (size_t k = 0; k < paramList.size(); ++k)
     {

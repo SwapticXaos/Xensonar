@@ -126,7 +126,7 @@
       if (this._closed) return;
       const ev = { type: 'message', data, target: this, currentTarget: this, ports: [], origin: '', lastEventId: '' };
       if (typeof this.onmessage === 'function') this.onmessage.call(this, ev);
-      for (const fn of this._l.slice()) typeof fn === 'function' ? fn.call(this, ev) : fn.handleEvent(ev);
+      if (this._l.length) for (const fn of this._l.slice()) typeof fn === 'function' ? fn.call(this, ev) : fn.handleEvent(ev);
     }
   }
   let nextPort = null;
@@ -152,7 +152,10 @@
       return p;
     } finally { nextPort = null; }
   };
-  g.__xenMessage = function (p, text) { p.port._deliver(dec(JSON.parse(text))); };
+  g.__xenMessage = function (p, text) {
+    const raw = JSON.parse(text);
+    p.port._deliver(text.indexOf('\\u0001t') === -1 && text.indexOf(TAG) === -1 ? raw : dec(raw));
+  };
 
   const fmt = (args) => args.map((a) => {
     if (typeof a === 'string') return a;
