@@ -34,7 +34,9 @@
     if (!j || typeof j.postMessage !== 'function' || j.postMessage.__xenAscii) return;
     const post = j.postMessage;
     const wrapped = function (message) {
-      return post.call(this, typeof message === 'string' ? message.replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) : message);
+      return post.call(this, typeof message === 'string' && /[^\x00-\x7f]/.test(message)
+        ? message.replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+        : message);
     };
     wrapped.__xenAscii = true;
     j.postMessage = wrapped;
@@ -47,6 +49,7 @@
     b.addEventListener('__juce__complete', p => { const r = pending.get(p.promiseId); if (r) { pending.delete(p.promiseId); r(p.result); } });
     b.addEventListener('xenMidiIn', p => { for (const fn of listeners.get('midi') || []) fn(p); });
     b.addEventListener('xenRack', p => { for (const fn of listeners.get('rack') || []) fn(p); });
+    b.addEventListener('xenWindowState', p => { for (const fn of listeners.get('windowState') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -57,6 +60,127 @@
     backend().emitEvent('__juce__invoke', { name, params, resultId: id });
   });
   const on = (kind, fn) => { if (!listeners.has(kind)) listeners.set(kind, new Set()); listeners.get(kind).add(fn); hook(); return () => listeners.get(kind).delete(fn); };
+
+  /* ---------- native file save, <a download>, and showSaveFilePicker ---------- */
+  /* WebKitGTK inside JUCE does not wire WebKit's download-started signal, so <a download href="blob:..."> would
+     silently do nothing. Streaming the Blob over loopback POST /__xen_save with the per-session token opens the
+     OS native Save dialog (GTK / XDG Portal on Linux) without Base64 overhead or size limits. */
+  const saveFileNative = async (name, data, extraHeaders = {}) => {
+    const token = window.__xenDesktopToken || '';
+    if (!token) return { ok: false, error: 'missing desktop token' };
+    const blob = data instanceof Blob ? data : new Blob([data == null ? '' : data]);
+    const resp = await fetch('/__xen_save?name=' + encodeURIComponent(String(name || 'xensonar-export')), {
+      method: 'POST',
+      headers: Object.assign({ 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' }, extraHeaders),
+      body: blob
+    });
+    try { return await resp.json(); } catch (_) { return { ok: resp.ok }; }
+  };
+  const triggerBlobDownload = (href, suggestedName) => {
+    if (!href || (!href.startsWith('blob:') && !href.startsWith('data:'))) return false;
+    fetch(href).then(r => r.blob()).then(b => saveFileNative(suggestedName || 'xensonar-export', b))
+      .catch(err => console.warn('[xensonar-desktop] download save failed', err));
+    return true;
+  };
+  if (typeof HTMLAnchorElement !== 'undefined' && HTMLAnchorElement.prototype && typeof HTMLAnchorElement.prototype.click === 'function') {
+    const nativeAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this && this.hasAttribute && this.hasAttribute('download')) {
+        const href = this.getAttribute('href') || this.href || '';
+        if (triggerBlobDownload(href, this.getAttribute('download') || 'xensonar-export')) return;
+      }
+      return nativeAnchorClick.apply(this, arguments);
+    };
+  }
+  const isExternalHttpUrl = (raw) => {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      const u = new URL(raw, location.href);
+      if ((u.protocol === 'http:' || u.protocol === 'https:') && u.origin !== location.origin) return u.href;
+    } catch (_) {}
+    return null;
+  };
+  document.addEventListener('click', (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || a.href || '';
+    if (a.hasAttribute('download') && (href.startsWith('blob:') || href.startsWith('data:'))) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      triggerBlobDownload(href, a.getAttribute('download') || 'xensonar-export');
+      return;
+    }
+    const ext = isExternalHttpUrl(href);
+    if (ext && (a.target === '_blank' || ext !== location.href)) {
+      ev.preventDefault();
+      call('xenOpenExternal', ext);
+    }
+  }, true);
+  if (typeof window.open === 'function') {
+    const nativeOpen = window.open.bind(window);
+    window.open = function (url) {
+      const ext = isExternalHttpUrl(String(url || ''));
+      if (ext) { call('xenOpenExternal', ext); return null; }
+      return nativeOpen.apply(window, arguments);
+    };
+  }
+  if (typeof window.showSaveFilePicker !== 'function') {
+    window.showSaveFilePicker = async function (opts = {}) {
+      let writtenBlob = null;
+      const handle = {
+        kind: 'file',
+        name: (opts && opts.suggestedName) || 'xensonar-export',
+        async createWritable() {
+          const chunks = [];
+          return {
+            async write(data) {
+              if (data && typeof data === 'object' && data.type === 'write' && 'data' in data) chunks.push(data.data);
+              else if (data != null) chunks.push(data);
+            },
+            async close() {
+              writtenBlob = new Blob(chunks);
+              const res = await saveFileNative(handle.name, writtenBlob);
+              if (!res || res.cancelled) throw new DOMException('The user aborted a request.', 'AbortError');
+              if (!res.ok) throw new Error(res.error || 'Could not save file');
+              if (res.name) handle.name = res.name;
+            },
+            async abort() { chunks.length = 0; writtenBlob = null; }
+          };
+        },
+        async getFile() {
+          return new File([writtenBlob || new Blob([])], handle.name);
+        }
+      };
+      return handle;
+    };
+  }
+
+  /* ---------- native clipboard parity ---------- */
+  {
+    const webClip = navigator.clipboard;
+    const desktopClipboard = {
+      async writeText(text) {
+        const s = String(text == null ? '' : text);
+        await call('xenClipboardWrite', s);
+        if (webClip && typeof webClip.writeText === 'function') {
+          try { await webClip.writeText(s); } catch (_) {}
+        }
+      },
+      async readText() {
+        const nativeText = await call('xenClipboardRead');
+        if (typeof nativeText === 'string') return nativeText;
+        if (webClip && typeof webClip.readText === 'function') return webClip.readText();
+        return '';
+      }
+    };
+    try {
+      Object.defineProperty(navigator, 'clipboard', { value: desktopClipboard, configurable: true });
+    } catch (_) {
+      if (webClip) {
+        try { webClip.writeText = desktopClipboard.writeText; webClip.readText = desktopClipboard.readText; } catch (__) {}
+      }
+    }
+  }
 
   /* ---------- audio route: web instrument ► native rack ---------- */
   /* Default: DIRECT everywhere (DESKTOP-LAT-02). Measured end to end on Linux, note to sound server: the route 89 ms,
@@ -97,9 +221,11 @@
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
     if (t.node) t.node.port.postMessage({ on: live });
   }
-  // Only realtime contexts are tapped: an OfflineAudioContext renders a file and must reach its own destination.
+  // Only realtime contexts are tapped: an OfflineAudioContext renders a file and must reach its own destination,
+  // and the hidden MediaStream bridge context of native_audio_shim must stay silent and untapped.
   const tappable = (dest, ctx) => dest && typeof AudioDestinationNode !== 'undefined' && dest instanceof AudioDestinationNode
-    && dest.context === ctx && !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext);
+    && dest.context === ctx && !ctx.__xenSkipDesktopTap
+    && !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext);
   AudioNode.prototype.connect = function (dest, ...rest) {
     if (tappable(dest, this.context)) { nativeConnect.call(this, tapFor(this.context).input, ...rest); return dest; }
     return nativeConnect.call(this, dest, ...rest);
@@ -149,6 +275,9 @@
       return routeOn;
     },
     onRackChanged: fn => on('rack', fn),
+    onWindowState: fn => on('windowState', fn),
+    saveFile: (name, data, extraHeaders) => saveFileNative(name, data, extraHeaders),
+    openExternal: url => call('xenOpenExternal', String(url || '')),
     /* NATIVE-GRAPH-01: sound engine of the page's AudioContexts. 'web' (the web view, default) or 'native' (the
        shell's native engine, lower latency, plays through the rack). Applies on reload (setNativeEngine reloads). */
     nativeEngine: () => { try { return localStorage.getItem('xensonar.desktop.native-engine.v1') === '1'; } catch (_) { return false; } },
@@ -175,8 +304,8 @@
     /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
        applies after restart() */
     webAudio: ms => call('xenWebAudio', ms || 0),
-    /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
-    drawing: mode => call('xenDrawing', mode || ''),
+    /* native JUCE audio device buffer size in frames (live switch, no restart; 0 = query) */
+    nativeBuffer: (frames = 0) => call('xenNativeBuffer', frames || 0),
     restart: () => call('xenRestart'),
     /* window without system title bar: the page's header carries these (DESKTOP-WIN-01) */
     window: (action, dx = 0, dy = 0) => call('xenWindow', action, dx, dy)

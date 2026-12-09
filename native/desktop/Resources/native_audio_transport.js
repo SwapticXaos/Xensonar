@@ -69,8 +69,36 @@
       return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2, worklets: !!info.worklets };
     },
     // non-ASCII only occurs inside JSON strings; \uXXXX keeps it intact through the web view's ASCII message path
-    post(cid, text) { send({ t: 'post', c: cid, j: text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) }); },
-    upload(cid, id, sr, len, chans) { send({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) }); },
+    post(cid, text) {
+      const j = /[^\x00-\x7f]/.test(text)
+        ? text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+        : text;
+      send({ t: 'post', c: cid, j });
+    },
+    upload(cid, id, sr, len, chans) {
+      const totalFloats = len * chans.length;
+      const token = window.__xenDesktopToken || '';
+      // Large audio buffers (songs, Wave Editor clips, stems) bypass Base64 JSON IPC via raw planar Float32 POST.
+      if (totalFloats > 65536 && token && typeof XMLHttpRequest === 'function' && !queue.length) {
+        try {
+          const packed = new Float32Array(totalFloats);
+          for (let i = 0; i < chans.length; i++) packed.set(chans[i], i * len);
+          const xhr = new XMLHttpRequest();
+          const url = '/__xen_buffer?s=' + encodeURIComponent(session)
+            + '&c=' + encodeURIComponent(String(cid))
+            + '&id=' + encodeURIComponent(String(id))
+            + '&sr=' + encodeURIComponent(String(sr))
+            + '&len=' + encodeURIComponent(String(len))
+            + '&ch=' + encodeURIComponent(String(chans.length));
+          xhr.open('POST', url, false);
+          xhr.setRequestHeader('X-Xen-Token', token);
+          xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+          xhr.send(packed.buffer);
+          if (xhr.status === 200) return;
+        } catch (_) {}
+      }
+      send({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) });
+    },
     resume(cid) { send({ t: 'run', c: cid, on: true }); },
     suspend(cid) { send({ t: 'run', c: cid, on: false }); },
     close(cid) { send({ t: 'close', c: cid }); },

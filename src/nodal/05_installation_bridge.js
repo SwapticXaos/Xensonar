@@ -169,7 +169,7 @@ function createNodalInstallationBackend({model, dsp, library, live}) {
       if (!player) return null;
       // Preview events are not sequencer events: give the Worklet one render quantum
       // and message-delivery headroom. Nothing is queued or replayed after a miss.
-      return player.noteOn(instrument ?? preparedInstrument, note, startSec ?? (playerContext.currentTime + .06));
+      return player.noteOn(instrument ?? preparedInstrument, note, startSec ?? (playerContext.currentTime + (playerContext?.__xenNative ? .008 : .06)));
     }
     function restore(instrument) {
       const normalized = model.normalize(instrument);

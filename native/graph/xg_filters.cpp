@@ -26,6 +26,7 @@ BiquadFilterNode::BiquadFilterNode (Context& c) : Node (c, 1, 1)
     // gain's upper bound: 40·log10(FLT_MAX)
     gain = &addParam (std::make_unique<Param> ("gain", 0.0f, -3.4028235e38f, 1541.27f, true));
     detune = &addParam (std::make_unique<Param> ("detune", 0.0f, -153600.0f, 153600.0f, true));
+    state.reserve (2);
     state.resize (1);
     for (int i = 0; i < kQuantum; ++i) { cf.b0[i] = 1; cf.b1[i] = cf.b2[i] = cf.a1[i] = cf.a2[i] = 0; }
 }
@@ -314,6 +315,16 @@ void BiquadFilterNode::process()
             tail = std::clamp (tailFrame (0, kMaxTailTime * sr) / sr, 0.0, kMaxTailTime);
         }
     }
+    if (in.silent)
+    {
+        bool stateZero = true;
+        for (int ch = 0; ch < in.channels; ++ch)
+        {
+            const auto& s = state[(size_t) ch];
+            if (s.x1 != 0.0 || s.x2 != 0.0 || s.y1 != 0.0 || s.y2 != 0.0) { stateZero = false; break; }
+        }
+        if (stateZero) { out.zero(); return; }
+    }
     for (int ch = 0; ch < in.channels; ++ch)
     {
         const float* src = in.ch (ch);
@@ -352,7 +363,10 @@ DelayNode::DelayNode (Context& c, double maxDelayTime) : Node (c, 1, 1), maxDela
     // BufferLengthForDelay: one quantum + TimeToSampleFrame(max, sr, round up)
     double f = std::round (maxDelayTime * c.sampleRate * 1024.0) / 1024.0;
     length = (size_t) kQuantum + (size_t) std::ceil (f);
-    buffers.assign (1, std::vector<float> (length, 0.0f));
+    // Pre-allocate stereo pool on the message thread so mono->stereo never allocates ~1 MB on the audio thread
+    buffers.assign (2, std::vector<float> (length, 0.0f));
+    activeChannels = 1;
+    silentFrames = length;
 }
 
 void DelayNode::processParamsOnly()
@@ -365,21 +379,35 @@ void DelayNode::process()
     const Bus& in = inputBus[0];
     Bus& out = outputs[0];
     const int nch = in.channels;
-    if ((int) buffers.size() != nch)
+    if (in.silent && silentFrames >= length && activeChannels == nch)
+    {
+        delayTime->sampleAccurateValues (times, frame(), sampleRate(), ctx.quantum);
+        writeIndex = (writeIndex + (size_t) kQuantum) % length;
+        out.setChannels (nch);
+        out.zero();
+        return;
+    }
+    if (in.silent) silentFrames = std::min (length, silentFrames + (size_t) kQuantum);
+    else silentFrames = 0;
+    if (activeChannels != nch)
     {
         // channel count changed: the history is carried over, mixed like a bus (Blink's CheckNumberOfChannelsForInput)
-        std::vector<std::vector<float>> nb ((size_t) nch, std::vector<float> (length, 0.0f));
+        const int oldCh = activeChannels;
+        if ((int) buffers.size() < nch)
+            buffers.resize ((size_t) nch, std::vector<float> (length, 0.0f));
         Bus a, b;
-        a.setChannels ((int) buffers.size()); b.setChannels (nch);
+        a.setChannels (oldCh); b.setChannels (nch);
         for (size_t off = 0; off < length; off += kQuantum)
         {
             const size_t n = std::min ((size_t) kQuantum, length - off);
-            for (int c = 0; c < a.channels; ++c) { std::fill (a.ch (c), a.ch (c) + kQuantum, 0.0f); std::copy_n (buffers[(size_t) c].data() + off, n, a.ch (c)); }
+            for (int c = 0; c < oldCh; ++c) { std::fill (a.ch (c), a.ch (c) + kQuantum, 0.0f); std::copy_n (buffers[(size_t) c].data() + off, n, a.ch (c)); }
             a.silent = false;
             b.copyFrom (a, interpretation == Interp::Speakers);
-            for (int c = 0; c < nch; ++c) std::copy_n (b.ch (c), n, nb[(size_t) c].data() + off);
+            for (int c = 0; c < nch; ++c) std::copy_n (b.ch (c), n, buffers[(size_t) c].data() + off);
         }
-        buffers = std::move (nb);
+        for (int c = nch; c < oldCh; ++c)
+            std::fill (buffers[(size_t) c].begin(), buffers[(size_t) c].end(), 0.0f);
+        activeChannels = nch;
     }
     out.setChannels (nch);
     const bool connected = inputConnected (0);
@@ -545,48 +573,82 @@ void StereoPannerNode::process()
 
 namespace
 {
-// causal FIR with history (Blink's DirectConvolver / SimpleFFTConvolver: both a plain linear convolution)
-void fir (const std::vector<float>& k, std::vector<float>& history, const float* in, float* out, size_t n)
+// causal FIR with pre-sized history and pre-reversed kernel for zero-alloc SIMD-friendly convolution
+void fir (const float* kr, size_t K, std::vector<float>& history, const float* in, float* out, size_t n)
 {
-    const size_t K = k.size(), H = K - 1;
-    history.resize (H + n);
-    std::copy_n (in, n, history.data() + H);
+    const size_t H = K - 1;
+    if (history.size() < H + n) history.resize (H + n, 0.0f);
+    float* const hist = history.data();
+    std::copy_n (in, n, hist + H);
     for (size_t i = 0; i < n; ++i)
     {
+        const float* const h = hist + i;
         float sum = 0;
-        for (size_t j = 0; j < K; ++j) sum += history[i + j] * k[K - 1 - j];
+        for (size_t j = 0; j < K; ++j) sum += h[j] * kr[j];
         out[i] = sum;
     }
-    std::copy (history.begin() + (std::ptrdiff_t) n, history.begin() + (std::ptrdiff_t) (n + H), history.begin());
+    std::copy_n (hist + n, H, hist);
 }
 
 constexpr double kTwoPi = 2 * std::numbers::pi;
+
+const std::vector<float>& upKernelRev()
+{
+    static const std::vector<float> kr = [] {
+        const int n = 128, half = n / 2;
+        std::vector<float> v ((size_t) n);
+        const double alpha = 0.16, a0 = 0.5 * (1.0 - alpha), a1 = 0.5, a2 = 0.5 * alpha, sub = -0.5;
+        for (int i = 0; i < n; ++i)
+        {
+            const double s = std::numbers::pi * (i - half - sub);
+            const double sinc = ! s ? 1.0 : std::sin (s) / s;
+            const double x = (i - sub) / n;
+            const double window = a0 - a1 * std::cos (kTwoPi * x) + a2 * std::cos (kTwoPi * 2.0 * x);
+            v[(size_t) (n - 1 - i)] = (float) (sinc * window);
+        }
+        return v;
+    }();
+    return kr;
+}
+
+const std::vector<float>& downKernelRev()
+{
+    static const std::vector<float> kr = [] {
+        const int n = 256, half = n / 2, K = n / 2;
+        std::vector<float> v ((size_t) K);
+        const double alpha = 0.16, a0 = 0.5 * (1.0 - alpha), a1 = 0.5, a2 = 0.5 * alpha, scale = 0.5;
+        for (int i = 1; i < n; i += 2)
+        {
+            const double s = scale * std::numbers::pi * (i - half);
+            double sinc = ! s ? 1.0 : std::sin (s) / s;
+            sinc *= scale;
+            const double x = (double) i / n;
+            const double window = a0 - a1 * std::cos (kTwoPi * x) + a2 * std::cos (kTwoPi * 2.0 * x);
+            v[(size_t) (K - 1 - (i - 1) / 2)] = (float) (sinc * window);
+        }
+        return v;
+    }();
+    return kr;
+}
 }
 
 UpSampler::UpSampler (unsigned blockSize)
 {
-    const int n = 128, half = n / 2;
-    kernel.resize ((size_t) n);
-    const double alpha = 0.16, a0 = 0.5 * (1.0 - alpha), a1 = 0.5, a2 = 0.5 * alpha, sub = -0.5;
-    for (int i = 0; i < n; ++i)
-    {
-        const double s = std::numbers::pi * (i - half - sub);
-        const double sinc = ! s ? 1.0 : std::sin (s) / s;
-        const double x = (i - sub) / n;
-        const double window = a0 - a1 * std::cos (kTwoPi * x) + a2 * std::cos (kTwoPi * 2.0 * x);
-        kernel[(size_t) i] = (float) (sinc * window);
-    }
-    input.assign ((size_t) half + blockSize, 0.0f);
+    const auto& kr = upKernelRev();
+    kernelRev = kr.data();
+    kernelLen = kr.size();
+    const size_t half = kernelLen / 2;
+    input.assign (half + blockSize, 0.0f);
     odd.assign (blockSize, 0.0f);
-    history.assign (kernel.size() - 1, 0.0f);
+    history.assign (kernelLen - 1 + blockSize, 0.0f);
 }
 
 void UpSampler::process (const float* src, float* dst, size_t frames)
 {
-    const size_t half = kernel.size() / 2;
+    const size_t half = kernelLen / 2;
     std::copy_n (src, frames, input.data() + half);
     for (size_t i = 0; i < frames; ++i) dst[i * 2] = input[i];
-    fir (kernel, history, src, odd.data(), frames);
+    fir (kernelRev, kernelLen, history, src, odd.data(), frames);
     for (size_t i = 0; i < frames; ++i) dst[i * 2 + 1] = odd[i];
     std::copy_n (input.data() + frames, half, input.data());
 }
@@ -594,27 +656,18 @@ void UpSampler::process (const float* src, float* dst, size_t frames)
 void UpSampler::reset()
 {
     std::fill (history.begin(), history.end(), 0.0f);
-    history.resize (kernel.size() - 1);
     std::fill (input.begin(), input.end(), 0.0f);
 }
 
 DownSampler::DownSampler (unsigned blockSize)
 {
-    const int n = 256, half = n / 2;
-    kernel.resize ((size_t) n / 2);
-    const double alpha = 0.16, a0 = 0.5 * (1.0 - alpha), a1 = 0.5, a2 = 0.5 * alpha, scale = 0.5;
-    for (int i = 1; i < n; i += 2)
-    {
-        const double s = scale * std::numbers::pi * (i - half);
-        double sinc = ! s ? 1.0 : std::sin (s) / s;
-        sinc *= scale;
-        const double x = (double) i / n;
-        const double window = a0 - a1 * std::cos (kTwoPi * x) + a2 * std::cos (kTwoPi * 2.0 * x);
-        kernel[(size_t) (i - 1) / 2] = (float) (sinc * window);
-    }
-    input.assign ((size_t) half + blockSize, 0.0f);
+    const auto& kr = downKernelRev();
+    kernelRev = kr.data();
+    kernelLen = kr.size();
+    const size_t half = 128;
+    input.assign (half + blockSize, 0.0f);
     odd.assign (blockSize / 2, 0.0f);
-    history.assign (kernel.size() - 1, 0.0f);
+    history.assign (kernelLen - 1 + blockSize / 2, 0.0f);
 }
 
 void DownSampler::process (const float* src, float* dst, size_t srcFrames)
@@ -622,7 +675,7 @@ void DownSampler::process (const float* src, float* dst, size_t srcFrames)
     const size_t half = 128, dstFrames = srcFrames / 2;
     std::copy_n (src, srcFrames, input.data() + half);
     for (size_t i = 0; i < dstFrames; ++i) odd[i] = input[half - 1 + i * 2];
-    fir (kernel, history, odd.data(), dst, dstFrames);
+    fir (kernelRev, kernelLen, history, odd.data(), dst, dstFrames);
     for (size_t i = 0; i < dstFrames; ++i) dst[i] += 0.5f * input[i * 2];
     std::copy_n (input.data() + srcFrames, half, input.data());
 }
@@ -630,7 +683,6 @@ void DownSampler::process (const float* src, float* dst, size_t srcFrames)
 void DownSampler::reset()
 {
     std::fill (history.begin(), history.end(), 0.0f);
-    history.resize (kernel.size() - 1);
     std::fill (input.begin(), input.end(), 0.0f);
 }
 
@@ -647,10 +699,31 @@ void WaveShaperNode::Kernel::init()
     down2 = std::make_unique<DownSampler> (kQuantum * 4);
 }
 
+void WaveShaperNode::Kernel::reset()
+{
+    if (! up) return;
+    up->reset(); down->reset(); up2->reset(); down2->reset();
+}
+
+void WaveShaperNode::prewarmKernels()
+{
+    (void) upKernelRev();
+    (void) downKernelRev();
+}
+
+std::shared_ptr<WaveShaperNode::PreparedKernels> WaveShaperNode::prepareOversample (int channels)
+{
+    auto p = std::make_shared<PreparedKernels>();
+    p->kernels.resize ((size_t) std::max (2, channels));
+    for (auto& k : p->kernels) k.init();
+    return p;
+}
+
 WaveShaperNode::WaveShaperNode (Context& c) : Node (c, 1, 1)
 {
     type = "waveshaper";
-    kernels.resize (1);
+    kernels.resize (2);
+    activeChannels = 1;
 }
 
 void WaveShaperNode::updateLatency()
@@ -683,16 +756,23 @@ bool WaveShaperNode::setProp (const std::string& name, Value& v)
             }
             tail = o == 0 ? 0 : std::numeric_limits<double>::infinity();
         }
+        if (tail != 0.0) silentQuanta = 0;
         return true;
     }
     if (name == "oversample")
     {
         oversample = v.str == "4x" ? 4 : v.str == "2x" ? 2 : 1;
+        if (oversample != 1 && v.object && (kernels.empty() || ! kernels[0].ready()))
+        {
+            auto prepared = std::static_pointer_cast<PreparedKernels> (v.object);
+            if (prepared && ! prepared->kernels.empty())
+                kernels.swap (prepared->kernels);              // old uninitialized vector leaves with the command
+        }
         for (auto& k : kernels)
         {
             if (oversample == 1)
             {
-                if (k.ready()) { k.up->reset(); k.down->reset(); k.up2->reset(); k.down2->reset(); }
+                k.reset();
             }
             else
             {
@@ -700,6 +780,7 @@ bool WaveShaperNode::setProp (const std::string& name, Value& v)
                 if (oversample == 2) { k.up2->reset(); k.down2->reset(); }
             }
         }
+        silentQuanta = 8;
         updateLatency();
         return true;
     }
@@ -731,15 +812,39 @@ void WaveShaperNode::process()
 {
     const Bus& in = inputBus[0];
     Bus& out = outputs[0];
-    if ((int) kernels.size() != in.channels)
+    if (activeChannels != in.channels)
     {
-        kernels.clear();
-        kernels.resize ((size_t) in.channels);
-        if (oversample != 1) for (auto& k : kernels) k.init();
+        if ((int) kernels.size() < in.channels)
+            kernels.resize ((size_t) in.channels);
+        for (int c = 0; c < in.channels; ++c)
+        {
+            if (oversample != 1)
+            {
+                kernels[(size_t) c].init();
+                kernels[(size_t) c].reset();
+            }
+            else
+            {
+                kernels[(size_t) c].reset();
+            }
+        }
+        activeChannels = in.channels;
+        silentQuanta = 8;
         updateLatency();
     }
     out.setChannels (in.channels);
     const bool connected = inputConnected (0);
+    const bool inputSilent = ! connected || in.silent;
+    if (inputSilent && tail == 0.0)
+    {
+        const int flushQuanta = oversample == 1 ? 0 : 4;
+        if (silentQuanta >= flushQuanta) { out.zero(); return; }
+        ++silentQuanta;
+    }
+    else
+    {
+        silentQuanta = 0;
+    }
     static const float zeros[kQuantum] = {};
     for (int c = 0; c < in.channels; ++c)
     {

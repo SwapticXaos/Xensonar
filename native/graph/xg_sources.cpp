@@ -232,6 +232,12 @@ std::shared_ptr<const PeriodicWaveTables> PeriodicWaveTables::basic (float sr, i
     return w;
 }
 
+void PeriodicWaveTables::prewarm (float sr)
+{
+    for (int shape = 0; shape < 4; ++shape)
+        (void) basic (sr, shape);
+}
+
 void PeriodicWaveTables::waveData (float f, const float*& lower, const float*& higher, float& factor) const
 {
     f = std::fabs (f);
@@ -331,6 +337,11 @@ bool OscillatorNode::setProp (const std::string& name, Value& v)
 {
     if (name == "type")
     {
+        if (v.object)
+        {
+            wave = std::static_pointer_cast<const PeriodicWaveTables> (v.object);
+            return true;
+        }
         const int shape = v.str == "square" ? 1 : v.str == "sawtooth" ? 2 : v.str == "triangle" ? 3 : v.str == "sine" ? 0 : -1;
         if (shape >= 0) wave = PeriodicWaveTables::basic ((float) sampleRate(), shape);
         return true;

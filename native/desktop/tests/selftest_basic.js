@@ -21,7 +21,32 @@ try {
   await step('worklet module', c.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor("x",class extends AudioWorkletProcessor{process(){return true}})'], { type: 'text/javascript' }))));
   r.workletModule = 'ok';
   await step('audio context close', c.close(), 5000);
-  r.pass = r.secure && r.isolated && r.worklet === 'function' && r.desktop && r.handle && r.windowControls && r.downloadHidden && r.appMounted && r.midiOutputs.includes('XenSonar Native Rack');
+  // Fullscreen -> resizable window round-trip (DESKTOP-WIN-03)
+  const st0 = await step('window state', window.__XenDesktop.window('state'));
+  const stFs = await step('enter fullscreen', window.__XenDesktop.window('enterFullscreen'));
+  await new Promise(res => setTimeout(res, 120));
+  const stRestored = await step('leave fullscreen', window.__XenDesktop.window('leaveFullscreen'));
+  await new Promise(res => setTimeout(res, 260));
+  const stAfter = await step('window state after restore', window.__XenDesktop.window('state'));
+  r.windowRoundTrip = { initial: st0, fullscreen: stFs, immediate: stRestored, settled: stAfter };
+  const fsRoundTripOk = !!(stFs && stFs.fullscreen === true && stAfter && stAfter.fullscreen === false && stAfter.resizable === true && stAfter.width >= 640 && stAfter.height >= 480);
+  // Native export endpoint + showSaveFilePicker parity
+  r.savePicker = typeof window.showSaveFilePicker === 'function';
+  const payload = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]);
+  r.nativeSave = await step('native save endpoint', window.__XenDesktop.saveFile('selftest.wav', payload, { 'X-Xen-Selftest': '1' }));
+  const saveOk = !!(r.savePicker && r.nativeSave && r.nativeSave.ok === true && r.nativeSave.bytes === payload.byteLength);
+  // Native clipboard round-trip (headless Xvfb without clipboard manager may return empty on read, so require no throw)
+  let clipboardOk = false;
+  try {
+    await step('clipboard write', navigator.clipboard.writeText('xensonar-selftest'), 5000);
+    const clip = await step('clipboard read', navigator.clipboard.readText(), 5000);
+    r.clipboard = { ok: true, value: clip };
+    clipboardOk = typeof clip === 'string';
+  } catch (e) {
+    r.clipboard = { ok: false, error: String(e && e.message || e) };
+  }
+  r.pass = r.secure && r.isolated && r.worklet === 'function' && r.desktop && r.handle && r.windowControls && r.downloadHidden && r.appMounted
+    && r.midiOutputs.includes('XenSonar Native Rack') && fsRoundTripOk && saveOk && clipboardOk;
 } catch (e) {
   r.fatal = String(e && e.message || e);
   r.pass = false;

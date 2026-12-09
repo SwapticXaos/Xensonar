@@ -37,7 +37,8 @@ jobs:
             libxinerama-dev libxcursor-dev libxcomposite-dev libgstreamer1.0-dev
       - name: configure + build
         run: |
-          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG
+          BUILD_ID="$(date -u +%Y%m%d.%H%M).r${{ github.run_number }}.${GITHUB_SHA::7}"
+          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID"
           cmake --build build --parallel
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
@@ -68,6 +69,7 @@ jobs:
           node tools/native-ab/late_check.js build/graph/xg_render
       - name: packages (.deb, .tar.gz)
         run: |
+          chmod 0755 native/desktop/packaging/linux/postinst
           (cd build && cpack -G DEB && mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb)
           # portable: one folder, double-click XenSonar; on its first start it offers to add itself to the applications menu
           mkdir -p portable/XenSonar

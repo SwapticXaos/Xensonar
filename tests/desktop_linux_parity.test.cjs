@@ -1,0 +1,290 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+function runDesktopBridgeSandbox(opts = {}) {
+  const invoked = [];
+  const emitted = [];
+  const backendListeners = new Map();
+  const docListeners = [];
+  const fetchCalls = [];
+  let clipboardStore = '';
+
+  class FakeEventTarget {
+    constructor() { this._l = new Map(); }
+    addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, new Set()); this._l.get(t).add(fn); }
+    removeEventListener(t, fn) { this._l.get(t)?.delete(fn); }
+    dispatchEvent(ev) { for (const fn of this._l.get(ev.type) || []) fn(ev); return true; }
+  }
+  class FakeAudioDestinationNode { constructor(ctx) { this.context = ctx; } }
+  const nativeConnectCalls = [];
+  class FakeAudioNode {
+    constructor(ctx) { this.context = ctx; }
+    connect(dest) { nativeConnectCalls.push({ src: this, dest }); return dest; }
+    disconnect(dest) { return dest; }
+  }
+  class FakeAnchor {
+    constructor(attrs = {}) { this._attrs = { ...attrs }; this.href = attrs.href || ''; this.target = attrs.target || ''; }
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); }
+    getAttribute(k) { return this._attrs[k] ?? null; }
+    click() { this._nativeClicked = true; }
+  }
+
+  const backend = {
+    addEventListener(ev, fn) {
+      if (!backendListeners.has(ev)) backendListeners.set(ev, new Set());
+      backendListeners.get(ev).add(fn);
+    },
+    emitEvent(ev, payload) {
+      emitted.push({ ev, payload });
+      if (ev === '__juce__invoke') {
+        invoked.push(payload);
+        let result = true;
+        if (payload.name === 'xenClipboardWrite') { clipboardStore = String(payload.params[0] ?? ''); result = true; }
+        else if (payload.name === 'xenClipboardRead') { result = clipboardStore; }
+        else if (payload.name === 'xenOpenExternal') { result = true; }
+        else if (payload.name === 'xenWindow') { result = { fullscreen: payload.params[0] === 'enterFullscreen', resizable: payload.params[0] !== 'enterFullscreen' }; }
+        else if (payload.name === 'xenMidiPorts') { result = { inputs: [], outputs: [{ id: 'xen-native-rack', name: 'XenSonar Native Rack' }] }; }
+        for (const fn of backendListeners.get('__juce__complete') || []) {
+          fn({ promiseId: payload.resultId, result });
+        }
+      }
+    }
+  };
+
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    Blob,
+    File,
+    DOMException,
+    Uint8Array,
+    Float32Array,
+    EventTarget: FakeEventTarget,
+    Event: class FakeEvent { constructor(type) { this.type = type; } },
+    AudioNode: FakeAudioNode,
+    AudioDestinationNode: FakeAudioDestinationNode,
+    HTMLAnchorElement: FakeAnchor,
+    location: { href: 'http://127.0.0.1:47613/', origin: 'http://127.0.0.1:47613', reload() {} },
+    localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, String(v)); } },
+    performance: { now: () => 0 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    navigator: {},
+    document: {
+      documentElement: { appendChild() {} },
+      head: { appendChild() {} },
+      getElementById: () => null,
+      createElement: () => ({ style: {} }),
+      addEventListener(t, fn, cap) { docListeners.push({ t, fn, cap }); }
+    },
+    fetch: async (url, init = {}) => {
+      fetchCalls.push({ url, init });
+      if (String(url).startsWith('blob:')) {
+        return { ok: true, blob: async () => new Blob([new Uint8Array([1, 2, 3, 4])]) };
+      }
+      if (opts.cancelSave) {
+        return { ok: true, json: async () => ({ ok: false, cancelled: true, name: '' }) };
+      }
+      const nameParam = new URL(url, 'http://127.0.0.1:47613').searchParams.get('name') || 'out.bin';
+      const bytes = init.body ? (await init.body.arrayBuffer()).byteLength : 0;
+      return { ok: true, json: async () => ({ ok: true, cancelled: false, name: 'saved-' + nameParam, bytes }) };
+    },
+    __xenDesktopToken: 'deadbeef0123456789abcdef01234567',
+    __JUCE__: { backend, postMessage: (m) => m },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  sandbox.window = sandbox;
+  sandbox.URL.createObjectURL = () => 'blob:http://127.0.0.1:47613/tap-id';
+  sandbox.open = () => 'native-open-used';
+
+  const code = read('native/desktop/Resources/desktop_bridge.js');
+  vm.runInNewContext(code, sandbox, { filename: 'desktop_bridge.js' });
+
+  return { sandbox, invoked, emitted, backendListeners, docListeners, fetchCalls, nativeConnectCalls, FakeAnchor, FakeAudioNode, FakeAudioDestinationNode };
+}
+
+test('desktop_bridge: windowState event, clipboard parity, external links, and <a download> native save', async () => {
+  const env = runDesktopBridgeSandbox();
+  const D = env.sandbox.__XenDesktop;
+  assert.equal(D.isDesktop, true);
+
+  // 1. Live window state sync
+  const states = [];
+  const off = D.onWindowState((s) => states.push(s));
+  for (const fn of env.backendListeners.get('xenWindowState') || []) {
+    fn({ fullscreen: false, resizable: true, width: 1400, height: 900 });
+  }
+  assert.equal(states.length, 1);
+  assert.equal(states[0].fullscreen, false);
+  assert.equal(states[0].resizable, true);
+  off();
+
+  // 2. Native clipboard round-trip
+  await env.sandbox.navigator.clipboard.writeText('XenSonar-19EDO');
+  const readBack = await env.sandbox.navigator.clipboard.readText();
+  assert.equal(readBack, 'XenSonar-19EDO');
+
+  // 3. <a download="take.wav" href="blob:..."> streams to /__xen_save with X-Xen-Token
+  const a = new env.FakeAnchor({ download: 'take.wav', href: 'blob:http://127.0.0.1:47613/abc' });
+  a.click();
+  await new Promise((r) => setTimeout(r, 20));
+  const saveCall = env.fetchCalls.find((c) => String(c.url).startsWith('/__xen_save?name=take.wav'));
+  assert.ok(saveCall, 'expected POST /__xen_save for blob download');
+  assert.equal(saveCall.init.method, 'POST');
+  assert.equal(saveCall.init.headers['X-Xen-Token'], env.sandbox.__xenDesktopToken);
+  assert.notEqual(a._nativeClicked, true, 'native anchor click should be intercepted for blob download');
+
+  // 4. External links & window.open route to xenOpenExternal
+  const clickListener = env.docListeners.find((l) => l.t === 'click');
+  assert.ok(clickListener);
+  let prevented = false;
+  const extAnchor = new env.FakeAnchor({ href: 'https://github.com/example/xensonar', target: '_blank' });
+  extAnchor.closest = () => extAnchor;
+  clickListener.fn({ target: extAnchor, preventDefault() { prevented = true; }, stopPropagation() {} });
+  assert.equal(prevented, true);
+  assert.ok(env.invoked.some((i) => i.name === 'xenOpenExternal' && i.params[0] === 'https://github.com/example/xensonar'));
+
+  const openRes = env.sandbox.open('https://example.org/docs');
+  assert.equal(openRes, null);
+  assert.ok(env.invoked.some((i) => i.name === 'xenOpenExternal' && i.params[0] === 'https://example.org/docs'));
+});
+
+test('desktop_bridge: showSaveFilePicker polyfill supports Package Station write + getFile verification and AbortError on cancel', async () => {
+  const env = runDesktopBridgeSandbox();
+  assert.equal(typeof env.sandbox.showSaveFilePicker, 'function');
+
+  const handle = await env.sandbox.showSaveFilePicker({ suggestedName: 'studio.xenpack' });
+  const w = await handle.createWritable();
+  await w.write(new Uint8Array([10, 20, 30]));
+  await w.write({ type: 'write', data: new Uint8Array([40, 50]) });
+  await w.close();
+  assert.equal(handle.name, 'saved-studio.xenpack');
+  const file = await handle.getFile();
+  assert.equal(file.name, 'saved-studio.xenpack');
+  const buf = new Uint8Array(await file.arrayBuffer());
+  assert.deepEqual([...buf], [10, 20, 30, 40, 50]);
+
+  const cancelEnv = runDesktopBridgeSandbox({ cancelSave: true });
+  const h2 = await cancelEnv.sandbox.showSaveFilePicker({ suggestedName: 'cancel.xenpack' });
+  const w2 = await h2.createWritable();
+  await w2.write(new Uint8Array([1, 2]));
+  await assert.rejects(() => w2.close(), (err) => err && err.name === 'AbortError');
+});
+
+test('desktop_bridge: skips xen-desktop-tap for hidden __xenSkipDesktopTap bridge contexts', () => {
+  const env = runDesktopBridgeSandbox();
+  const skipCtx = {
+    __xenSkipDesktopTap: true,
+    sampleRate: 48000,
+    currentTime: 0,
+    createGain() { throw new Error('should not tap hidden bridge context'); },
+    audioWorklet: { addModule() { throw new Error('should not load tap worklet'); } }
+  };
+  const dest = new env.FakeAudioDestinationNode(skipCtx);
+  skipCtx.destination = dest;
+  const node = new env.FakeAudioNode(skipCtx);
+  node.connect(dest);
+  assert.equal(env.nativeConnectCalls.length, 1);
+  assert.equal(env.nativeConnectCalls[0].dest, dest);
+});
+
+test('native_audio_transport: uses raw binary POST /__xen_buffer for large buffers and falls back to IPC on 409', () => {
+  const emitted = [];
+  const xhrRequests = [];
+  let xhrStatus = 200;
+
+  class FakeXHR {
+    open(method, url, asyncFlag) { this.method = method; this.url = url; this.async = asyncFlag; this.headers = {}; }
+    setRequestHeader(k, v) { this.headers[k] = v; }
+    send(body) { this.status = xhrStatus; xhrRequests.push({ method: this.method, url: this.url, async: this.async, headers: this.headers, byteLength: body.byteLength }); }
+  }
+
+  const sandbox = {
+    Math, Date, Float32Array, Uint8Array, setTimeout, clearTimeout,
+    encodeURIComponent,
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    XMLHttpRequest: FakeXHR,
+    localStorage: { getItem: () => '1' },
+    __xenNativeAudioInfo: { sampleRate: 48000, force: true, worklets: true },
+    __xenDesktopToken: 'tok123',
+    __JUCE__: { backend: { addEventListener() {}, emitEvent(ev, msg) { emitted.push({ ev, msg }); } } }
+  };
+  sandbox.window = sandbox;
+
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_transport.js'), sandbox, { filename: 'native_audio_transport.js' });
+  const tr = sandbox.__xenNativeAudioTransport;
+  assert.ok(tr);
+
+  // Small buffer -> Base64 IPC
+  tr.upload(1, 10, 48000, 1024, [new Float32Array(1024), new Float32Array(1024)]);
+  assert.equal(xhrRequests.length, 0);
+  assert.equal(emitted.filter((e) => e.msg.t === 'upload').length, 1);
+
+  // Large stereo buffer (100000 frames = 200000 floats > 65536) -> binary POST /__xen_buffer
+  const bigL = new Float32Array(100000);
+  const bigR = new Float32Array(100000);
+  tr.upload(1, 11, 48000, 100000, [bigL, bigR]);
+  assert.equal(xhrRequests.length, 1);
+  assert.equal(xhrRequests[0].method, 'POST');
+  assert.equal(xhrRequests[0].async, false);
+  assert.equal(xhrRequests[0].headers['X-Xen-Token'], 'tok123');
+  assert.equal(xhrRequests[0].byteLength, 200000 * 4);
+  assert.match(xhrRequests[0].url, /^\/__xen_buffer\?.*len=100000&ch=2/);
+
+  // 409 fallback -> falls back cleanly to IPC upload
+  xhrStatus = 409;
+  tr.upload(1, 12, 48000, 100000, [bigL, bigR]);
+  assert.equal(xhrRequests.length, 2);
+  assert.equal(emitted.filter((e) => e.msg.t === 'upload').length, 2);
+});
+
+test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window restore and cleanup', () => {
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const serverCpp = read('native/desktop/Source/LocalServer.cpp');
+  const shimJs = read('native/desktop/Resources/native_audio_shim.js');
+  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const selftestJs = read('native/desktop/tests/selftest_basic.js');
+
+  // Fullscreen -> resizable window (Linux X11 / Mutter / KWin)
+  assert.match(mainCpp, /getBorderThickness\(\) const override/);
+  assert.match(mainCpp, /fullscreenActive \? juce::BorderSize<int> \(0\) : juce::BorderSize<int> \(6\)/);
+  assert.match(mainCpp, /setKioskModeComponent \(nullptr, false\)/);
+  assert.match(mainCpp, /setFullScreen \(false\)/);
+  assert.match(mainCpp, /Timer::callAfterDelay \(60,/);
+  assert.match(mainCpp, /Timer::callAfterDelay \(200,/);
+  assert.match(mainCpp, /windowW/);
+
+  // Authenticated POST endpoints + cross-mount file copy
+  assert.match(serverCpp, /x-xen-token/);
+  assert.match(serverCpp, /\/__xen_save/);
+  assert.match(serverCpp, /\/__xen_buffer/);
+  assert.match(shellCpp, /tempFile\.copyFileTo \(target\)/);
+  assert.match(shellCpp, /xenOpenExternal/);
+  assert.match(shellCpp, /xenClipboardWrite/);
+  assert.match(shellCpp, /xenWindowState/);
+
+  // Hidden bridge context tap skip + listener cleanup
+  assert.match(shimJs, /rc\.__xenSkipDesktopTap = true/);
+  assert.match(shimJs, /removeEventListener\(t, this\._bridge\.wake/);
+
+  // Header controls: F11 + dblclick + live state sync
+  assert.match(uiJs, /D\.onWindowState\?\.\(apply\)/);
+  assert.match(uiJs, /ev\.key==="F11"/);
+  assert.match(uiJs, /addEventListener\("dblclick",dbl\)/);
+
+  // CI self-test verifies fullscreen round-trip & native save
+  assert.match(selftestJs, /window\('enterFullscreen'\)/);
+  assert.match(selftestJs, /window\('leaveFullscreen'\)/);
+  assert.match(selftestJs, /saveFile\('selftest\.wav'/);
+});

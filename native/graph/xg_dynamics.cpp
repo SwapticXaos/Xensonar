@@ -127,6 +127,23 @@ void DynamicsCompressorNode::process()
     const Bus& in = inputBus[0];
     Bus& out = outputs[0];
     out.setChannels (2);
+    if (in.silent)
+    {
+        if (silentFrames > (size_t) kMaxPreDelay && detectorAverage >= 0.999999f
+            && compressorGain >= 0.999999f && std::fabs (meteringGain) <= 1e-4f)
+        {
+            preDelayRead = (preDelayRead + kQuantum) & kPreDelayMask;
+            preDelayWrite = (preDelayWrite + kQuantum) & kPreDelayMask;
+            reduction = 0.0f;
+            out.zero();
+            return;
+        }
+        silentFrames = std::min ((size_t) kMaxPreDelay + 1024, silentFrames + (size_t) kQuantum);
+    }
+    else
+    {
+        silentFrames = 0;
+    }
     const float sr = (float) srD;
     const float k = updateStaticCurve (dbT, dbK, r);
     const float linearPostGain = std::pow (1 / saturate (1, k), 0.6f);
@@ -309,28 +326,32 @@ namespace
 struct Fft
 {
     unsigned n = 0;
-    std::vector<std::complex<float>> tw;
+    std::vector<std::complex<float>> tw, twInv;
     std::vector<unsigned> rev;
-    explicit Fft (unsigned size) : n (size), tw (size / 2), rev (size)
+    explicit Fft (unsigned size) : n (size), tw (size / 2), twInv (size / 2), rev (size)
     {
         for (unsigned i = 0; i < n / 2; ++i)
+        {
             tw[i] = std::polar (1.0f, (float) (-2.0 * std::numbers::pi * i / n));
+            twInv[i] = std::conj (tw[i]);
+        }
         unsigned bits = 0; while ((1u << bits) < n) ++bits;
         for (unsigned i = 0; i < n; ++i) { unsigned r = 0; for (unsigned b = 0; b < bits; ++b) if (i & (1u << b)) r |= 1u << (bits - 1 - b); rev[i] = r; }
     }
     void run (std::complex<float>* x, bool inverse) const
     {
         for (unsigned i = 0; i < n; ++i) if (i < rev[i]) std::swap (x[i], x[rev[i]]);
+        const std::complex<float>* const twPtr = inverse ? twInv.data() : tw.data();
         for (unsigned len = 2; len <= n; len <<= 1)
         {
+            const unsigned half = len >> 1;
             const unsigned step = n / len;
             for (unsigned i = 0; i < n; i += len)
-                for (unsigned j = 0; j < len / 2; ++j)
+                for (unsigned j = 0; j < half; ++j)
                 {
-                    auto w = tw[j * step];
-                    if (inverse) w = std::conj (w);
-                    const auto u = x[i + j], v = x[i + j + len / 2] * w;
-                    x[i + j] = u + v; x[i + j + len / 2] = u - v;
+                    const auto w = twPtr[j * step];
+                    const auto u = x[i + j], v = x[i + j + half] * w;
+                    x[i + j] = u + v; x[i + j + half] = u - v;
                 }
         }
     }
@@ -406,7 +427,8 @@ struct ConvolverNode::Engine
         std::vector<float> prevInput, curInput;                // overlap-save input (block each)
         std::vector<float> out;                                // tail: computed block being read out
         size_t fill = 0;                                       // tail: samples collected in curInput
-        std::vector<std::complex<float>> acc, tmp;
+        size_t nextTailP = 1;                                  // tail: next amortized FDL partition (1..P-1)
+        std::vector<std::complex<float>> acc, nextAcc, tmp;
     };
     std::vector<std::vector<LevelState>> conv;                 // per convolver, per level
 
@@ -424,6 +446,7 @@ struct ConvolverNode::Engine
                 s.curInput.assign (L.block, 0.0f);
                 s.out.assign (L.block, 0.0f);
                 s.acc.resize (L.block * 2);
+                s.nextAcc.assign (L.block * 2, std::complex<float> {});
                 s.tmp.resize (L.block * 2);
                 conv[(size_t) i].push_back (std::move (s));
             }
@@ -434,17 +457,40 @@ struct ConvolverNode::Engine
     static void block (const Level& L, LevelState& s, const Fft& fft, float* out)
     {
         const unsigned B = L.block;
-        s.head = (s.head + s.fdl.size() - 1) % s.fdl.size();
+        const size_t N = s.fdl.size();
+        s.head = (s.head + N - 1) % N;
         auto& X = s.fdl[s.head];
         for (unsigned i = 0; i < B; ++i) { X[i] = s.prevInput[i]; X[B + i] = s.curInput[i]; }
         fft.run (X.data(), false);
         std::fill (s.acc.begin(), s.acc.end(), std::complex<float> {});
         for (size_t p = 0; p < L.parts.size(); ++p)
         {
-            const auto& Xp = s.fdl[(s.head + p) % s.fdl.size()];
+            const auto& Xp = s.fdl[(s.head + p) % N];
             const auto& H = L.parts[p];
             for (unsigned i = 0; i < 2 * B; ++i) s.acc[i] += Xp[i] * H[i];
         }
+        fft.run (s.acc.data(), true);
+        const float inv = 1.0f / (float) (2 * B);
+        for (unsigned i = 0; i < B; ++i) out[i] = s.acc[B + i].real() * inv;
+        s.prevInput.swap (s.curInput);
+    }
+
+    // amortized tail completion: partitions p=1..P-1 were already accumulated into s.nextAcc across the 16 quanta
+    static void finishTailBlock (const Level& L, LevelState& s, const Fft& fft, float* out)
+    {
+        const unsigned B = L.block;
+        const size_t N = s.fdl.size();
+        s.head = (s.head + N - 1) % N;
+        auto& X = s.fdl[s.head];
+        for (unsigned i = 0; i < B; ++i) { X[i] = s.prevInput[i]; X[B + i] = s.curInput[i]; }
+        fft.run (X.data(), false);
+        const auto& H0 = L.parts[0];
+        for (unsigned i = 0; i < 2 * B; ++i)
+        {
+            s.acc[i] = X[i] * H0[i] + s.nextAcc[i];
+            s.nextAcc[i] = {};
+        }
+        s.nextTailP = 1;
         fft.run (s.acc.data(), true);
         const float inv = 1.0f / (float) (2 * B);
         for (unsigned i = 0; i < B; ++i) out[i] = s.acc[B + i].real() * inv;
@@ -468,9 +514,27 @@ struct ConvolverNode::Engine
             for (int i = 0; i < kQuantum; ++i) out[i] += s.out[s.fill + (size_t) i];
             std::copy_n (in, kQuantum, s.curInput.data() + s.fill);
             s.fill += kQuantum;
+            // Amortize tail FDL partition multiply-adds (p = 1..P-1) evenly across the 16 quanta before FFT trigger.
+            // Because head_next = (head + N - 1) % N, (head_next + p) % N == (head + p - 1) % N for all p >= 1.
+            const size_t P = L.parts.size();
+            if (P > 1)
+            {
+                const size_t N = s.fdl.size();
+                const size_t quantaPerBlock = L.block / (size_t) kQuantum;
+                const size_t quantaDone = s.fill / (size_t) kQuantum;
+                const size_t targetP = 1 + ((P - 1) * quantaDone) / quantaPerBlock;
+                const unsigned M = 2 * L.block;
+                for (; s.nextTailP < targetP; ++s.nextTailP)
+                {
+                    const size_t p = s.nextTailP;
+                    const auto& Xp = s.fdl[(s.head + p - 1) % N];
+                    const auto& H = L.parts[p];
+                    for (unsigned i = 0; i < M; ++i) s.nextAcc[i] += Xp[i] * H[i];
+                }
+            }
             if (s.fill == L.block)
             {
-                block (L, s, *k.fftTail, s.out.data());
+                finishTailBlock (L, s, *k.fftTail, s.out.data());
                 s.fill = 0;
             }
         }
@@ -506,6 +570,7 @@ bool ConvolverNode::setProp (const std::string& name, Value& v)
         auto* p = static_cast<Prepared*> (v.object.get());
         std::swap (p->kernel, kernel);                         // the old kernel and state leave with the command
         std::swap (p->engine, engine);
+        silentFrames = 1ull << 30;                             // fresh engine has all-zero FDL and overlap buffers
         return true;
     }
     return Node::setProp (name, v);
@@ -519,6 +584,16 @@ void ConvolverNode::process()
     const int outCh = std::clamp (std::max (in.channels, respCh), 1, 2);
     out.setChannels (outCh);
     if (! kernel || ! engine) { out.zero(); return; }
+    const size_t tailFlush = kernel->length + 4096;
+    if (in.silent)
+    {
+        if (silentFrames >= tailFlush) { out.zero(); return; }
+        silentFrames += (size_t) kQuantum;
+    }
+    else
+    {
+        silentFrames = 0;
+    }
     const int nin = in.channels;
     float tmpL[kQuantum], tmpR[kQuantum];
     if (nin == 2 && (respCh == 1 || respCh == 2) && outCh == 2)

@@ -7,7 +7,8 @@
 
 static const juce::String nativeRackPortId = "xen-native-rack";
 
-ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::String& url) : engine (e), rack (r)
+ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::String& url, const juce::String& token, WindowHost host)
+    : engine (e), rack (r), serverToken (token), windowHost (std::move (host))
 {
     browser = std::make_unique<juce::WebBrowserComponent> (makeOptions());
     addAndMakeVisible (*browser);
@@ -21,7 +22,18 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
     engine.onRackChanged = [prev = engine.onRackChanged, this]
     {
         if (prev) prev();
-        if (browser) browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe());
+        if (browser)
+        {
+            browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe());
+            auto* lat = new juce::DynamicObject();
+            const double sr = juce::jmax (1.0, engine.getNativeAudio().getDeviceRate());
+            lat->setProperty ("type", "latency");
+            lat->setProperty ("baseLatency", 128.0 / sr);
+            lat->setProperty ("outputLatency", engine.getOutputLatencySeconds());
+            juce::Array<juce::var> ev;
+            ev.add (juce::var (lat));
+            browser->emitEventIfBrowserIsVisible ("xenNativeAudio", juce::var (ev));
+        }
     };
     xenLog ("web view created, loading " + url);
     pageUrl = url;
@@ -45,6 +57,10 @@ void ShellComponent::runSelfTest()
 
 ShellComponent::~ShellComponent()
 {
+    for (auto& pending : activeSaves)
+        if (pending && pending->cancel)
+            pending->cancel (false, true, {}, "window closing");
+    activeSaves.clear();
     engine.getNativeAudio().sendEvents = nullptr;
     engine.getNativeAudio().closeAll();
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -56,16 +72,100 @@ void ShellComponent::resized()
     browser->setBounds (getLocalBounds());
 }
 
+juce::var ShellComponent::buildWindowState() const
+{
+    const bool fs = windowHost.isFullscreen ? windowHost.isFullscreen() : false;
+    const auto bounds = windowHost.getWindowBounds ? windowHost.getWindowBounds() : getScreenBounds();
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("fullscreen", fs);
+    o->setProperty ("resizable", ! fs);
+    o->setProperty ("x", bounds.getX());
+    o->setProperty ("y", bounds.getY());
+    o->setProperty ("width", bounds.getWidth());
+    o->setProperty ("height", bounds.getHeight());
+    return juce::var (o);
+}
+
+void ShellComponent::notifyWindowState()
+{
+    if (browser != nullptr)
+        browser->emitEventIfBrowserIsVisible ("xenWindowState", buildWindowState());
+}
+
+static juce::String sanitizeFileName (const juce::String& raw)
+{
+    auto name = raw.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false).trim();
+    name = name.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-+ ()[]");
+    while (name.startsWithChar ('.'))
+        name = name.substring (1);
+    if (name.isEmpty())
+        name = "xensonar-export";
+    return name;
+}
+
+void ShellComponent::saveUploadedFile (const juce::File& tempFile, const juce::String& suggestedName, bool selftestMode, SaveCallback done)
+{
+    const auto safeName = sanitizeFileName (suggestedName);
+    if (selftestMode && selfTest)
+    {
+        if (done) done (tempFile.existsAsFile(), false, safeName, tempFile.existsAsFile() ? juce::String() : juce::String ("missing temp file"));
+        return;
+    }
+
+    auto savedDirPath = engine.getSettings().getValue ("lastSaveDir");
+    juce::File initialDir = savedDirPath.isNotEmpty() ? juce::File (savedDirPath) : juce::File();
+    if (! initialDir.isDirectory())
+    {
+        const auto downloads = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
+        initialDir = downloads.isDirectory() ? downloads : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    }
+    const auto rawExt = safeName.containsChar ('.') ? safeName.fromLastOccurrenceOf (".", true, false) : juce::String();
+    const auto ext = rawExt.length() > 1 ? ("*" + rawExt) : juce::String ("*");
+    auto entry = std::make_shared<PendingSave>();
+    entry->chooser = std::make_shared<juce::FileChooser> ("Save file", initialDir.getChildFile (safeName), ext, true);
+    entry->cancel = done;
+    activeSaves.push_back (entry);
+
+    juce::Component::SafePointer<ShellComponent> self (this);
+    entry->chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                 | juce::FileBrowserComponent::canSelectFiles
+                                 | juce::FileBrowserComponent::warnAboutOverwriting,
+                                 [self, entry, tempFile] (const juce::FileChooser& fc)
+    {
+        auto cb = std::move (entry->cancel);
+        entry->cancel = nullptr;
+        if (self != nullptr)
+            self->activeSaves.erase (std::remove (self->activeSaves.begin(), self->activeSaves.end(), entry), self->activeSaves.end());
+
+        const auto target = fc.getResult();
+        if (target == juce::File())
+        {
+            if (cb) cb (false, true, {}, {});
+            return;
+        }
+        // copyFileTo works across Linux mount points (e.g. /tmp tmpfs -> $HOME ext4) where rename() fails with EXDEV
+        const bool copied = tempFile.copyFileTo (target);
+        if (copied && self != nullptr)
+        {
+            self->engine.getSettings().setValue ("lastSaveDir", target.getParentDirectory().getFullPathName());
+            self->engine.getSettings().saveIfNeeded();
+        }
+        if (cb) cb (copied, false, target.getFileName(), copied ? juce::String() : juce::String ("Could not write file"));
+    });
+}
+
 juce::WebBrowserComponent::Options ShellComponent::makeOptions()
 {
     using Options = juce::WebBrowserComponent::Options;
     const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
-    const auto bridge = juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
+    const auto tokenScript = "window.__xenDesktopToken = " + juce::JSON::toString (juce::var (serverToken)) + ";\n";
+    const auto bridge = tokenScript + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
     // NATIVE-GRAPH-01: the native sound engine. The transport installs itself only when the page chose it (Native
     // menu); the device rate is handed over up front so contexts open without a round trip.
     // XEN_DESKTOP_NATIVE_ENGINE=1 turns it on without the menu (self-tests)
     const bool forceNative = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_NATIVE_ENGINE", {}) == "1";
     const auto nativeInfo = "window.__xenNativeAudioInfo = { sampleRate: " + juce::String (engine.getNativeAudio().getDeviceRate())
+                          + ", outputLatency: " + juce::String (engine.getOutputLatencySeconds(), 6)
                           + ", force: " + (forceNative ? "true" : "false")
                           + ", worklets: " + (NativeAudioHost::hasWorklets() ? "true" : "false") + " };\n";
     const auto transport = juce::String::fromUTF8 (BinaryData::native_audio_transport_js, BinaryData::native_audio_transport_jsSize);
@@ -74,6 +174,11 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     {
         auto* o = new juce::DynamicObject();
         o->setProperty ("app", JUCE_APPLICATION_VERSION_STRING);
+       #ifdef XEN_BUILD_ID
+        o->setProperty ("build", XEN_BUILD_ID);
+       #else
+        o->setProperty ("build", JUCE_APPLICATION_VERSION_STRING);
+       #endif
         o->setProperty ("web", XEN_WEB_VERSION);
         o->setProperty ("os", juce::SystemStats::getOperatingSystemName());
         o->setProperty ("engine", engine.describe());
@@ -90,6 +195,11 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withUserScript (nativeInfo + transport)
         .withUserScript (shim)
         .withNativeFunction ("xenDesktopInfo", info)
+        /* LIVE-LAT-01: query or live-switch the native JUCE audio device buffer size (frames) without restart */
+        .withNativeFunction ("xenNativeBuffer", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                done (engine.setNativeBufferSize (a.isEmpty() ? 0 : (int) a[0]));
+            })
         /* DESKTOP-LAT-02: the web view's own output buffer (Linux); a change applies after a restart */
         .withNativeFunction ("xenWebAudio", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
@@ -104,30 +214,59 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                 done (juce::var (o));
             })
         /* DESKTOP-WIN-01: window functions for the page's header (the window has no system title bar)
-           xenWindow ("state" | "minimise" | "fullscreen" | "close" | "dragStart" | "dragTo", dx, dy) */
+           xenWindow ("state" | "minimise" | "fullscreen" | "enterFullscreen" | "leaveFullscreen" | "close" | "dragStart" | "dragTo", dx, dy) */
         .withNativeFunction ("xenWindow", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
                 auto* w = dynamic_cast<juce::DocumentWindow*> (getTopLevelComponent());
                 const auto what = a.size() > 0 ? a[0].toString() : juce::String ("state");
                 if (w != nullptr)
                 {
-                    if (what == "minimise")        w->setMinimised (true);
-                    else if (what == "fullscreen")
+                    const bool isFs = windowHost.isFullscreen ? windowHost.isFullscreen()
+                                                              : (juce::Desktop::getInstance().getKioskModeComponent() == w);
+                    if (what == "minimise")
                     {
-                        // DESKTOP-WIN-02: real fullscreen (kiosk mode: _NET_WM_STATE_FULLSCREEN on Linux, covers top bar and
-                        // dock) and back. setFullScreen() only maximised into the work area, and under a window manager its
-                        // state got lost, so the button could not leave it again.
-                        auto& desk = juce::Desktop::getInstance();
-                        desk.setKioskModeComponent (desk.getKioskModeComponent() == w ? nullptr : w, false);
+                        w->setMinimised (true);
                     }
-                    else if (what == "close")      juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
-                    else if (what == "dragStart")  dragOrigin = w->getPosition();
-                    else if (what == "dragTo" && a.size() >= 3 && juce::Desktop::getInstance().getKioskModeComponent() != w)
+                    else if (what == "fullscreen" || what == "enterFullscreen" || what == "leaveFullscreen")
+                    {
+                        const bool wantFs = (what == "enterFullscreen") ? true : (what == "leaveFullscreen" ? false : ! isFs);
+                        if (windowHost.setFullscreen)
+                            windowHost.setFullscreen (wantFs);
+                        else
+                            juce::Desktop::getInstance().setKioskModeComponent (wantFs ? w : nullptr, false);
+                    }
+                    else if (what == "close")
+                    {
+                        juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
+                    }
+                    else if (what == "dragStart" && ! isFs)
+                    {
+                        dragOrigin = w->getPosition();
+                    }
+                    else if (what == "dragTo" && a.size() >= 3 && ! isFs)
+                    {
                         w->setTopLeftPosition (dragOrigin + juce::Point<int> ((int) a[1], (int) a[2]));
+                    }
                 }
-                auto* o = new juce::DynamicObject();
-                o->setProperty ("fullscreen", w != nullptr && juce::Desktop::getInstance().getKioskModeComponent() == w);
-                done (juce::var (o));
+                done (buildWindowState());
+            })
+        .withNativeFunction ("xenOpenExternal", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                const auto url = a.size() > 0 ? a[0].toString().trim() : juce::String();
+                if (url.startsWithIgnoreCase ("https://") || url.startsWithIgnoreCase ("http://"))
+                    done (juce::URL (url).launchInDefaultBrowser());
+                else
+                    done (false);
+            })
+        .withNativeFunction ("xenClipboardWrite", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (a.size() > 0)
+                    juce::SystemClipboard::copyTextToClipboard (a[0].toString());
+                done (true);
+            })
+        .withNativeFunction ("xenClipboardRead", [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                done (juce::SystemClipboard::getTextFromClipboard());
             })
         .withNativeFunction ("xenRestart", [] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { done (true); juce::MessageManager::callAsync ([] { WebAudioOutput::restartApp(); }); })

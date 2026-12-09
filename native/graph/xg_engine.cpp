@@ -42,6 +42,16 @@ struct Reader
     {
         std::string r;
         ++p;                                                   // opening quote
+        const char* start = p;
+        while (p < end && *p != '"' && *p != '\\') ++p;
+        if (p < end && *p == '"')
+        {
+            r.assign (start, (size_t) (p - start));
+            ++p;
+            return r;
+        }
+        r.reserve ((size_t) (p - start) + 64);
+        r.append (start, (size_t) (p - start));
         while (p < end && *p != '"')
         {
             if (*p == '\\' && p + 1 < end)
@@ -57,7 +67,8 @@ struct Reader
                     case 'u':
                     {
                         if (end - p < 5) { ok = false; return r; }
-                        unsigned cp = (unsigned) std::strtoul (std::string (p + 1, p + 5).c_str(), nullptr, 16);
+                        char hex[5] = { p[1], p[2], p[3], p[4], '\0' };
+                        unsigned cp = (unsigned) std::strtoul (hex, nullptr, 16);
                         p += 4;
                         if (cp < 0x80) r += (char) cp;
                         else if (cp < 0x800) { r += (char) (0xC0 | (cp >> 6)); r += (char) (0x80 | (cp & 63)); }
@@ -68,7 +79,12 @@ struct Reader
                 }
                 ++p;
             }
-            else r += *p++;
+            else
+            {
+                const char* span = p;
+                while (p < end && *p != '"' && *p != '\\') ++p;
+                r.append (span, (size_t) (p - span));
+            }
         }
         if (p < end) ++p; else ok = false;
         return r;
@@ -227,6 +243,8 @@ Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
 {
     ctx.garbage.reserve (4096);
     ctx.events.reserve (1024);
+    PeriodicWaveTables::prewarm ((float) sr);
+    WaveShaperNode::prewarmKernels();
 }
 
 Engine::~Engine()
@@ -343,6 +361,18 @@ bool Engine::post (const std::string& text, std::string* error)
                 c.value = Value();
                 c.value.kind = Value::Kind::Object;
                 c.value.object = ConvolverNode::prepare (data, norm);
+            }
+            else if (t != types.end() && t->second == "oscillator" && c.name == "type" && c.value.kind == Value::Kind::String)
+            {
+                // resolve built-in PeriodicWaveTables here so OscillatorNode::setProp never locks a mutex on the audio thread
+                const int shape = c.value.str == "square" ? 1 : c.value.str == "sawtooth" ? 2 : c.value.str == "triangle" ? 3 : c.value.str == "sine" ? 0 : -1;
+                if (shape >= 0)
+                    c.value.object = std::const_pointer_cast<PeriodicWaveTables> (PeriodicWaveTables::basic ((float) ctx.sampleRate, shape));
+            }
+            else if (t != types.end() && t->second == "waveshaper" && c.name == "oversample" && (c.value.str == "2x" || c.value.str == "4x"))
+            {
+                // pre-allocate stereo oversampling FIR buffers off the audio thread
+                c.value.object = WaveShaperNode::prepareOversample (2);
             }
         }
         else if (op == "start")

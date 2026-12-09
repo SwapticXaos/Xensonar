@@ -13,27 +13,263 @@
 class MainWindow : public IconWindow
 {
 public:
-    MainWindow (AudioEngine& engine, RackWindow& rack, const juce::String& url)
-        : IconWindow ("XenSonar", juce::Colours::black, allButtons)
+    MainWindow (AudioEngine& engineRef, RackWindow& rack, const juce::String& url, const juce::String& serverToken)
+        : IconWindow ("XenSonar", juce::Colours::black, allButtons), engine (engineRef)
     {
         // DESKTOP-WIN-01: no system title bar. The page's own header is the title bar: it is the drag zone and carries
-        // minimise / fullscreen / close (window functions of ShellComponent); a thin border stays for resizing.
+        // minimise / fullscreen / close. A 6 px border stays outside the native WebView child so all 4 edges + corners
+        // remain unobstructed and resizable on Linux X11 / Wayland (XWayland).
         setUsingNativeTitleBar (false);
         setTitleBarHeight (0);
-        setContentOwned (new ShellComponent (engine, rack, url), false);
+
+        ShellComponent::WindowHost host;
+        host.setFullscreen = [this] (bool want) { setFullscreenMode (want); };
+        host.isFullscreen = [this] { return isFullscreenMode(); };
+        host.getWindowBounds = [this] { return getBounds(); };
+
+        auto* content = new ShellComponent (engine, rack, url, serverToken, std::move (host));
+        shell = content;
+        setContentOwned (content, false);
         setResizable (true, false);
         setResizeLimits (900, 600, 10000, 10000);
-        const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
-        centreWithSize (juce::jmin (1600, area.getWidth() - 40), juce::jmin (1000, area.getHeight() - 40));
+
+        normalBounds = loadSavedBounds();
+        setBounds (normalBounds);
         setVisible (true);
     }
+
     ~MainWindow() override
     {
+        saveWindowBounds();
         if (juce::Desktop::getInstance().getKioskModeComponent() == this)
             juce::Desktop::getInstance().setKioskModeComponent (nullptr, false);
     }
+
+    ShellComponent* getShell() const noexcept { return shell.getComponent(); }
+
+    juce::BorderSize<int> getBorderThickness() const override
+    {
+        // 0 px in fullscreen (edge-to-edge), 6 px when windowed so JUCE's ResizableBorderComponent
+        // sits cleanly outside the Linux X11 WebKitGTK child window and stays easy to grab.
+        return fullscreenActive ? juce::BorderSize<int> (0) : juce::BorderSize<int> (6);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        IconWindow::paint (g);
+        if (! fullscreenActive)
+        {
+            g.setColour (juce::Colour (0xff2b3545));
+            g.drawRect (getLocalBounds(), 1);
+        }
+    }
+
+    void moved() override
+    {
+        IconWindow::moved();
+        captureNormalBoundsIfWindowed();
+    }
+
+    void resized() override
+    {
+        IconWindow::resized();
+        captureNormalBoundsIfWindowed();
+    }
+
+    bool isFullscreenMode() const
+    {
+        return fullscreenActive || juce::Desktop::getInstance().getKioskModeComponent() == this;
+    }
+
+    void setFullscreenMode (bool wantFullscreen)
+    {
+        if (wantFullscreen)
+        {
+            captureNormalBoundsIfWindowed();
+            transitioningFullscreen = true;
+            fullscreenActive = true;
+            juce::Desktop::getInstance().setKioskModeComponent (this, false);
+            resized();
+            repaint();
+            transitioningFullscreen = false;
+            notifyShellWindowState();
+            return;
+        }
+
+        // DESKTOP-WIN-03: leaving fullscreen on Linux X11 / Mutter / KWin / XWayland.
+        // Removing _NET_WM_STATE_FULLSCREEN is asynchronous in the WM: a synchronous setBounds() can be ignored
+        // until the WM drops the fullscreen state, and an undecorated window sized to the display can be auto-re-fullscreened.
+        const auto restore = sanitizeWindowedBounds (normalBounds);
+        normalBounds = restore;
+        transitioningFullscreen = true;
+        fullscreenActive = false;
+
+        auto& desk = juce::Desktop::getInstance();
+        if (desk.getKioskModeComponent() == this)
+            desk.setKioskModeComponent (nullptr, false);
+        if (isFullScreen())
+            setFullScreen (false);
+        if (isMinimised())
+            setMinimised (false);
+
+        setResizable (true, false);
+        setResizeLimits (900, 600, 10000, 10000);
+        setBounds (restore);
+        resized();
+        repaint();
+        toFront (true);
+        transitioningFullscreen = false;
+        notifyShellWindowState();
+
+        // Re-assert restored windowed bounds & resizability after the X11 WM finishes clearing _NET_WM_STATE_FULLSCREEN.
+        juce::Component::SafePointer<MainWindow> self (this);
+        juce::Timer::callAfterDelay (60, [self, restore]
+        {
+            if (self == nullptr || self->fullscreenActive) return;
+            auto& d = juce::Desktop::getInstance();
+            if (d.getKioskModeComponent() == self.getComponent())
+                d.setKioskModeComponent (nullptr, false);
+            if (self->isFullScreen())
+                self->setFullScreen (false);
+            self->setResizable (true, false);
+            self->setResizeLimits (900, 600, 10000, 10000);
+            if (self->getBounds() != restore)
+                self->setBounds (restore);
+            self->resized();
+            self->repaint();
+            self->notifyShellWindowState();
+        });
+        juce::Timer::callAfterDelay (200, [self, restore]
+        {
+            if (self == nullptr || self->fullscreenActive) return;
+            if (self->isFullScreen() || self->isCoveringFullDisplay (self->getBounds()))
+            {
+                if (self->isFullScreen())
+                    self->setFullScreen (false);
+                self->setResizable (true, false);
+                self->setResizeLimits (900, 600, 10000, 10000);
+                self->setBounds (restore);
+                self->resized();
+                self->repaint();
+                self->notifyShellWindowState();
+            }
+        });
+    }
+
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+private:
+    static juce::Rectangle<int> getDisplayAreaFor (juce::Point<int> pt, bool total)
+    {
+        const auto& displays = juce::Desktop::getInstance().getDisplays();
+        if (const auto* d = displays.getDisplayForPoint (pt))
+            return total ? d->totalArea : d->userArea;
+        if (const auto* p = displays.getPrimaryDisplay())
+            return total ? p->totalArea : p->userArea;
+        return { 0, 0, 1280, 800 };
+    }
+
+    static bool isCoveringFullDisplay (const juce::Rectangle<int>& b)
+    {
+        const auto total = getDisplayAreaFor (b.getCentre(), true);
+        return b.getWidth() >= total.getWidth() - 16 && b.getHeight() >= total.getHeight() - 16;
+    }
+
+    static juce::Rectangle<int> computeDefaultBounds()
+    {
+        const auto area = getDisplayAreaFor ({ 0, 0 }, false);
+        const int maxW = juce::jmax (640, area.getWidth() - 60);
+        const int maxH = juce::jmax (480, area.getHeight() - 60);
+        const int w = juce::jmin (1560, maxW);
+        const int h = juce::jmin (960, maxH);
+        return juce::Rectangle<int> (w, h).withCentre (area.getCentre());
+    }
+
+    static juce::Rectangle<int> sanitizeWindowedBounds (juce::Rectangle<int> b)
+    {
+        if (b.isEmpty() || b.getWidth() < 400 || b.getHeight() < 300)
+            return computeDefaultBounds();
+        const auto area = getDisplayAreaFor (b.getCentre(), false);
+        const int maxW = juce::jmax (640, area.getWidth() - 40);
+        const int maxH = juce::jmax (480, area.getHeight() - 40);
+        const int minW = juce::jmin (900, maxW);
+        const int minH = juce::jmin (600, maxH);
+        int w = juce::jlimit (minW, maxW, b.getWidth());
+        int h = juce::jlimit (minH, maxH, b.getHeight());
+        if (isCoveringFullDisplay ({ b.getX(), b.getY(), w, h }))
+        {
+            w = juce::jmin (w, maxW);
+            h = juce::jmin (h, maxH);
+        }
+        const auto safeArea = area.reduced (12);
+        int x = juce::jlimit (safeArea.getX(), juce::jmax (safeArea.getX(), safeArea.getRight() - w), b.getX());
+        int y = juce::jlimit (safeArea.getY(), juce::jmax (safeArea.getY(), safeArea.getBottom() - h), b.getY());
+        return { x, y, w, h };
+    }
+
+    juce::Rectangle<int> loadSavedBounds() const
+    {
+        auto& s = engine.getSettings();
+        const int w = s.getIntValue ("windowW", 0);
+        const int h = s.getIntValue ("windowH", 0);
+        if (w >= 640 && h >= 480)
+        {
+            const int x = s.getIntValue ("windowX", 40);
+            const int y = s.getIntValue ("windowY", 40);
+            return sanitizeWindowedBounds ({ x, y, w, h });
+        }
+        return computeDefaultBounds();
+    }
+
+    void captureNormalBoundsIfWindowed()
+    {
+        if (fullscreenActive || transitioningFullscreen || isMinimised() || ! isVisible())
+            return;
+        const auto b = getBounds();
+        if (b.getWidth() >= 640 && b.getHeight() >= 480 && ! isCoveringFullDisplay (b))
+            normalBounds = b;
+    }
+
+    void saveWindowBounds()
+    {
+        captureNormalBoundsIfWindowed();
+        if (normalBounds.getWidth() >= 640 && normalBounds.getHeight() >= 480)
+        {
+            auto& s = engine.getSettings();
+            s.setValue ("windowX", normalBounds.getX());
+            s.setValue ("windowY", normalBounds.getY());
+            s.setValue ("windowW", normalBounds.getWidth());
+            s.setValue ("windowH", normalBounds.getHeight());
+            s.saveIfNeeded();
+        }
+    }
+
+    void notifyShellWindowState()
+    {
+        if (shell != nullptr)
+            shell->notifyWindowState();
+    }
+
+    AudioEngine& engine;
+    juce::Component::SafePointer<ShellComponent> shell;
+    juce::Rectangle<int> normalBounds;
+    bool fullscreenActive = false;
+    bool transitioningFullscreen = false;
 };
+
+static juce::StringPairArray parseQuery (const juce::String& query)
+{
+    juce::StringPairArray out;
+    for (const auto& part : juce::StringArray::fromTokens (query, "&", {}))
+    {
+        if (part.isEmpty()) continue;
+        const int eq = part.indexOfChar ('=');
+        if (eq > 0)
+            out.set (juce::URL::removeEscapeChars (part.substring (0, eq)),
+                     juce::URL::removeEscapeChars (part.substring (eq + 1)));
+    }
+    return out;
+}
 
 class XenSonarApplication : public juce::JUCEApplication
 {
@@ -69,7 +305,118 @@ public:
             return;
         }
         rack = std::make_unique<RackWindow> (*engine);
-        main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl());
+        juce::uint32 pageHash = 2166136261u;
+        for (int i = 0; i < BinaryData::index_htmlSize; i += 64)
+            pageHash = (pageHash ^ (juce::uint8) BinaryData::index_html[i]) * 16777619u;
+        juce::String pageStamp = juce::String::toHexString ((juce::int64) pageHash);
+       #ifdef XEN_BUILD_ID
+        const juce::String buildTag (XEN_BUILD_ID);
+        if (buildTag.isNotEmpty())
+            pageStamp = buildTag + "-" + pageStamp;
+       #endif
+        main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl() + "?v=" + pageStamp, server->getToken());
+
+        // Wire authenticated loopback POST routes (file exports via native Save dialog + large raw Float32 audio buffers)
+        juce::Component::SafePointer<ShellComponent> shellPtr (main->getShell());
+        auto* srv = server.get();
+        auto* eng = engine.get();
+        server->setPostHandler ([shellPtr, srv, eng] (const LocalServer::PostRequest& req) -> LocalServer::PostResponse
+        {
+            const auto params = parseQuery (req.query);
+            if (req.path == "/__xen_save")
+            {
+                struct SaveOutcome
+                {
+                    juce::WaitableEvent done;
+                    bool ok = false;
+                    bool cancelled = false;
+                    juce::String name;
+                    juce::String error;
+                };
+                auto outcome = std::make_shared<SaveOutcome>();
+                const auto suggested = params.getValue ("name", "xensonar-export");
+                const bool selftestMode = req.headers.getValue ("x-xen-selftest", {}) == "1";
+                const juce::int64 byteCount = req.tempFile.getSize();
+                const auto tempFile = req.tempFile;
+
+                juce::MessageManager::callAsync ([shellPtr, outcome, tempFile, suggested, selftestMode]
+                {
+                    if (shellPtr == nullptr)
+                    {
+                        outcome->cancelled = true;
+                        outcome->error = "window unavailable";
+                        outcome->done.signal();
+                        return;
+                    }
+                    shellPtr->saveUploadedFile (tempFile, suggested, selftestMode,
+                        [outcome] (bool ok, bool cancelled, const juce::String& savedName, const juce::String& err)
+                        {
+                            outcome->ok = ok;
+                            outcome->cancelled = cancelled;
+                            outcome->name = savedName;
+                            outcome->error = err;
+                            outcome->done.signal();
+                        });
+                });
+
+                while (! outcome->done.wait (100))
+                {
+                    if (srv->isShuttingDown())
+                    {
+                        outcome->cancelled = true;
+                        break;
+                    }
+                }
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("ok", outcome->ok);
+                o->setProperty ("cancelled", outcome->cancelled);
+                o->setProperty ("name", outcome->name);
+                o->setProperty ("bytes", byteCount);
+                if (selftestMode) o->setProperty ("selftest", true);
+                if (outcome->error.isNotEmpty()) o->setProperty ("error", outcome->error);
+                return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+            }
+
+            if (req.path == "/__xen_buffer")
+            {
+                const auto session = params.getValue ("s", {});
+                const int cid = params.getValue ("c", "0").getIntValue();
+                const int bufferId = params.getValue ("id", "0").getIntValue();
+                const double sr = params.getValue ("sr", "48000").getDoubleValue();
+                const int len = params.getValue ("len", "0").getIntValue();
+                const int numCh = params.getValue ("ch", "1").getIntValue();
+                auto bodyOwned = std::make_shared<juce::MemoryBlock> (req.body);
+
+                struct UploadOutcome
+                {
+                    juce::WaitableEvent done;
+                    bool ok = false;
+                };
+                auto outcome = std::make_shared<UploadOutcome>();
+                juce::MessageManager::callAsync ([shellPtr, eng, outcome, session, cid, bufferId, sr, len, numCh, bodyOwned]
+                {
+                    if (shellPtr != nullptr)
+                    {
+                        const size_t totalFloats = bodyOwned->getSize() / sizeof (float);
+                        const auto* rawFloats = static_cast<const float*> (bodyOwned->getData());
+                        outcome->ok = eng->getNativeAudio().uploadRaw (session, cid, bufferId, sr, len, numCh, rawFloats, totalFloats);
+                    }
+                    outcome->done.signal();
+                });
+
+                while (! outcome->done.wait (100))
+                {
+                    if (srv->isShuttingDown())
+                        break;
+                }
+                if (! outcome->ok)
+                    return { 409, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"context not ready\"}" };
+                return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
+            }
+
+            return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
+        });
+
         // Linux portable folder: offer once to add XenSonar to the applications menu (no-op elsewhere)
         juce::Timer::callAfterDelay (2500, [this] { if (main != nullptr) LinuxIntegration::offerIfUseful (main.get()); });
         LinuxIntegration::markFilesWithIcon();   // Linux: the program file and its folder show XenSonar's icon
@@ -77,6 +424,7 @@ public:
 
     void shutdown() override
     {
+        if (server) server->setPostHandler (nullptr);
         main = nullptr;
         rack = nullptr;
         server = nullptr;

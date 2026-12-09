@@ -58,6 +58,7 @@ struct PeriodicWaveTables
     static std::shared_ptr<PeriodicWaveTables> create (float sampleRate, const std::vector<float>& real,
                                                        const std::vector<float>& imag, bool disableNormalization);
     static std::shared_ptr<const PeriodicWaveTables> basic (float sampleRate, int shape);
+    static void prewarm (float sampleRate);
     void waveData (float fundamental, const float*& lower, const float*& higher, float& factor) const;
     void waveData4 (const float* fundamental, const float** lower, const float** higher, float* factor) const;
 };
@@ -152,8 +153,10 @@ public:
 private:
     double maxDelay;
     size_t length;
-    std::vector<std::vector<float>> buffers;                   // per channel
+    int activeChannels = 1;
+    std::vector<std::vector<float>> buffers;                   // pre-allocated stereo pool, grows if >2 channels
     size_t writeIndex = 0;
+    size_t silentFrames = 0;
     float times[kQuantum];
 };
 
@@ -173,10 +176,12 @@ public:
     explicit UpSampler (unsigned blockSize);
     void process (const float* src, float* dst, size_t frames);
     void reset();
-    size_t latencyFrames() const { return kernel.size() / 2; }
+    size_t latencyFrames() const { return kernelLen / 2; }
 
 private:
-    std::vector<float> kernel, history, input, odd;
+    const float* kernelRev = nullptr;
+    size_t kernelLen = 0;
+    std::vector<float> history, input, odd;
 };
 
 class DownSampler
@@ -185,10 +190,12 @@ public:
     explicit DownSampler (unsigned blockSize);
     void process (const float* src, float* dst, size_t srcFrames);
     void reset();
-    size_t latencyFrames() const { return kernel.size() / 2; }
+    size_t latencyFrames() const { return kernelLen / 2; }
 
 private:
-    std::vector<float> kernel, history, input, odd;
+    const float* kernelRev = nullptr;
+    size_t kernelLen = 0;
+    std::vector<float> history, input, odd;
 };
 
 class WaveShaperNode : public Node
@@ -201,20 +208,27 @@ public:
     double tailTime() const override { return tail; }
     double latencyTime() const override { return latency; }
 
-private:
-    void curveValues (float* dst, const float* src, size_t n);
-    void updateLatency();
     struct Kernel
     {
         std::unique_ptr<UpSampler> up, up2;
         std::unique_ptr<DownSampler> down, down2;
         std::vector<float> t1, t2;
         void init();
+        void reset();
         bool ready() const { return (bool) up; }
     };
+    struct PreparedKernels { std::vector<Kernel> kernels; };
+    static std::shared_ptr<PreparedKernels> prepareOversample (int channels = 2);
+    static void prewarmKernels();
+
+private:
+    void curveValues (float* dst, const float* src, size_t n);
+    void updateLatency();
     std::vector<Kernel> kernels;
+    int activeChannels = 1;
     std::vector<float> curve;
     int oversample = 1;                                        // 1, 2, 4
+    int silentQuanta = 8;
     double tail = 0, latency = 0;
     float vi[512], idx[512], v1[512], v2[512], fr[512];
 };
@@ -248,6 +262,7 @@ private:
     float detectorAverage = 0, compressorGain = 1, meteringGain = 1, dbMaxAttackCompressionDiff = -1;
     unsigned lastPreDelayFrames = kDefaultPreDelay;
     int preDelayRead = 0, preDelayWrite = kDefaultPreDelay;
+    size_t silentFrames = 0;
     float preDelay[2][kMaxPreDelay] {};
 };
 
@@ -308,5 +323,6 @@ public:
 private:
     std::shared_ptr<const Kernel> kernel;
     std::unique_ptr<Engine> engine;
+    size_t silentFrames = 1ull << 30;
 };
 }

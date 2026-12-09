@@ -13,20 +13,48 @@ public:
     struct File { const char* data; int size; juce::String mime; };
     using Lookup = std::function<std::optional<File> (const juce::String& path)>;
 
+    struct PostRequest
+    {
+        juce::String path;
+        juce::String query;
+        juce::StringPairArray headers;
+        juce::File tempFile;       // populated for /__xen_save (streamed directly to disk)
+        juce::MemoryBlock body;    // populated for /__xen_buffer (raw Float32 channels)
+    };
+
+    struct PostResponse
+    {
+        int status = 200;
+        juce::String contentType = "application/json; charset=utf-8";
+        juce::String body;
+    };
+
+    using PostHandler = std::function<PostResponse (const PostRequest&)>;
+
     explicit LocalServer (Lookup lookup);
     ~LocalServer() override;
 
     bool start();                       // false: no port of the list could be bound
-    int getPort() const noexcept        { return port; }
-    juce::String getRootUrl() const     { return "http://127.0.0.1:" + juce::String (port) + "/"; }
+    void setPostHandler (PostHandler h);
+    int getPort() const noexcept                { return port; }
+    const juce::String& getToken() const noexcept { return token; }
+    bool isShuttingDown() const noexcept        { return shuttingDown.load(); }
+    juce::String getRootUrl() const             { return "http://127.0.0.1:" + juce::String (port) + "/"; }
 
     static constexpr int preferredPorts[] = { 47613, 47614, 47615, 47616, 47617 };
 
 private:
     void run() override;
     void handle (std::unique_ptr<juce::StreamingSocket> client);
+    void handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
+                     const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize);
 
     Lookup lookup;
+    juce::CriticalSection handlerLock;
+    PostHandler postHandler;
+    juce::String token;
     juce::StreamingSocket listener;
+    juce::ThreadPool workers { 4 };
+    std::atomic<bool> shuttingDown { false };
     int port = 0;
 };

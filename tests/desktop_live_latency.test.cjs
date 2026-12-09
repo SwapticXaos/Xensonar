@@ -1,0 +1,522 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+function createShimSandbox(initialNow = 1000) {
+  let perfNow = initialNow;
+  const posted = [];
+  class FakeEventTarget {
+    constructor() { this._l = new Map(); }
+    addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, new Set()); this._l.get(t).add(fn); }
+    removeEventListener(t, fn) { this._l.get(t)?.delete(fn); }
+    dispatchEvent(ev) { for (const fn of this._l.get(ev.type) || []) fn(ev); return true; }
+  }
+  const transport = {
+    open(cid, opts) {
+      return { sampleRate: opts.sampleRate || 48000, baseLatency: 128 / 48000, outputLatency: 0.005333, channels: 2, worklets: true, autoStart: false };
+    },
+    post(cid, json) { posted.push({ cid, json }); },
+    upload() {},
+    resume() {},
+    suspend() {},
+    close() {}
+  };
+  const sandbox = {
+    console,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    WeakRef,
+    Promise,
+    Error,
+    RangeError,
+    TypeError,
+    Uint8Array,
+    Int32Array,
+    Uint32Array,
+    Float32Array,
+    Float64Array,
+    ArrayBuffer,
+    DataView,
+    JSON,
+    URL,
+    Blob,
+    DOMException,
+    AudioBuffer: class FakeAudioBuffer {
+      constructor({ numberOfChannels = 1, length = 1, sampleRate = 48000 } = {}) {
+        this.numberOfChannels = numberOfChannels;
+        this.length = length;
+        this.sampleRate = sampleRate;
+        this.duration = length / sampleRate;
+        this._ch = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+      }
+      getChannelData(c) { return this._ch[c]; }
+    },
+    EventTarget: FakeEventTarget,
+    Event: class FakeEvent { constructor(type) { this.type = type; } },
+    MessageEvent: class FakeMessageEvent { constructor(type, init) { this.type = type; this.data = init?.data; } },
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
+    performance: { now: () => perfNow },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    __xenNativeAudioTransport: transport,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_shim.js'), sandbox, { filename: 'native_audio_shim.js' });
+  return {
+    sandbox,
+    posted,
+    setNow(ms) { perfNow = ms; },
+    advance(ms) { perfNow += ms; }
+  };
+}
+
+test('NativeAudioContext: marks __xenNative, anchors clock with ageMs, caps extrapolation at 20ms, and enforces monotonic currentTime', async () => {
+  const env = createShimSandbox(1000);
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  assert.equal(ctx.__xenNative, true);
+  assert.ok(Math.abs(ctx.outputLatency - 0.005333) < 1e-6);
+
+  await ctx.resume();
+  assert.equal(ctx.state, 'running');
+
+  // Clock arrives at t=1000ms with frames=4800 (0.100s) and ageMs=5.0 (audio callback ran 5ms ago -> +240 frames)
+  env.sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 4800, ageMs: 5.0, running: true }]);
+  const t0 = ctx.currentTime;
+  // 4800 + 240 = 5040 -> quantized down to 128-frame boundary: Math.floor(5040/128)*128 = 4992 -> 0.104s
+  assert.equal(Math.round(t0 * 48000), 4992);
+
+  // Advance 100ms with no clock tick: forward extrapolation must cap at 20ms (960 frames)
+  env.advance(100);
+  const tCapped = ctx.currentTime;
+  assert.equal(Math.round(tCapped * 48000), Math.floor((4800 + 960) / 128) * 128);
+
+  // Subsequent clock arrives slightly behind extrapolated frame (e.g. frames=5120, ageMs=0):
+  // currentTime must NOT step backwards (monotonic clamp prevents C11/Entrophon TargetPast drops)
+  env.sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 5120, ageMs: 0, running: true }]);
+  const tAfter = ctx.currentTime;
+  assert.ok(tAfter >= tCapped, `expected monotonic currentTime (${tAfter} >= ${tCapped})`);
+
+  await ctx.close();
+});
+
+test('MMe capability check: disables sabFastPath on NativeAudioContext even when crossOriginIsolated is non-configurable true', () => {
+  const src = read('src/audio/05_live_voice_runtime.js');
+  const m = src.match(/function MMe\(e\)\{[\s\S]*?sabFastPath:[^}]+\}\}/);
+  assert.ok(m, 'could not locate MMe() in src/audio/05_live_voice_runtime.js');
+
+  class FakeNativeAudioContext {}
+  const ctxSandbox = {
+    SharedArrayBuffer,
+    AudioWorkletNode: function AudioWorkletNode() {},
+    WebAssembly,
+    __xenNativeAudioShim: { NativeAudioContext: FakeNativeAudioContext }
+  };
+  Object.defineProperty(ctxSandbox, 'crossOriginIsolated', { value: true, configurable: false });
+  ctxSandbox.globalThis = ctxSandbox;
+
+  vm.runInNewContext(m[0] + '; globalThis.__MMe = MMe;', ctxSandbox);
+
+  const browserCtx = { audioWorklet: {} };
+  const nativeTagged = { audioWorklet: {}, __xenNative: true };
+  const nativeInstance = Object.assign(new FakeNativeAudioContext(), { audioWorklet: {} });
+
+  assert.equal(ctxSandbox.__MMe(browserCtx).sabFastPath, true, 'Browser AudioContext keeps SAB fast path');
+  assert.equal(ctxSandbox.__MMe(nativeTagged).sabFastPath, false, 'Tagged NativeAudioContext must never use SAB fast path');
+  assert.equal(ctxSandbox.__MMe(nativeInstance).sabFastPath, false, 'NativeAudioContext instance must never use SAB fast path');
+});
+
+test('Live Room trigger leads: Native Engine tightens Classic/Entrophon/WaveStarter/Nodal leads without changing Browser Web Audio', () => {
+  // 1. Classic __c11LeadForDemand
+  const recSrc = read('src/audio/03_recorder.js');
+  const c11Match = recSrc.match(/function __c11LeadForDemand\([\s\S]*?\n\}/);
+  assert.ok(c11Match, 'could not locate __c11LeadForDemand');
+
+  const box = { BW: 20, Math, __XenDesktop: { nativeEngineActive: () => false } };
+  box.globalThis = box;
+  vm.runInNewContext(c11Match[0] + '; globalThis.__fn = __c11LeadForDemand;', box);
+
+  // Browser Web Audio preserved verbatim
+  assert.equal(box.__fn(false, 1, 0), 20);
+  assert.equal(box.__fn(true, 1, 0), 12);
+  assert.equal(box.__fn(true, 2, 0), 14);
+  assert.equal(box.__fn(true, 4, 0), 16);
+
+  // Native Engine active: both mouse/pointer (false) and keyboard (true) get low-latency leads
+  box.__XenDesktop.nativeEngineActive = () => true;
+  assert.equal(box.__fn(false, 1, 0), 6);
+  assert.equal(box.__fn(true, 1, 0), 6);
+  assert.equal(box.__fn(false, 3, 0), 7);
+  assert.equal(box.__fn(false, 6, 0), 9);
+  assert.equal(box.__fn(true, 1, 30), 14);
+
+  // 2. Entrophon __entLeadFrames
+  const appSrc = read('src/01_app_runtime.js');
+  const entMatch = appSrc.match(/function __entLeadFrames\(ctx\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(entMatch, 'could not locate __entLeadFrames');
+  const entBox = { Math };
+  vm.runInNewContext(entMatch[0] + '; this.__ent = __entLeadFrames;', entBox);
+  assert.equal(entBox.__ent({ sampleRate: 48000 }), 256);
+  assert.equal(entBox.__ent({ sampleRate: 48000, __xenNative: true }), 192);
+
+  // 3. Wave Starter & Nodal native lead branches
+  assert.match(appSrc, /ctx\?\.__xenNative \? 0\.0027 : K3/);
+  const nodalSurf = read('src/nodal/12_surface_runtime.js');
+  assert.match(nodalSurf, /context\?\.__xenNative \? 0\.003 : 0\.008/);
+  assert.match(nodalSurf, /context\?\.__xenNative \? 0\.0027 : 0\.004/);
+  const nodalBridge = read('src/nodal/05_installation_bridge.js');
+  assert.match(nodalBridge, /playerContext\?\.__xenNative \? \.008 : \.06/);
+});
+
+test('xg_jsc_prelude: native __xenB64/__xenUnb64 hooks are captured, deleted from global, and match JS fallback bit-for-bit', () => {
+  const prelude = read('native/graph/xg_jsc_prelude.js');
+  const bytes = new Uint8Array([0, 1, 2, 127, 128, 254, 255, 42, 99, 17, 200]);
+
+  function runPrelude(withNativeHooks) {
+    let encCalls = 0, decCalls = 0;
+    const posted = [];
+    const box = {
+      Uint8Array, Uint32Array, Float32Array, Float64Array, Int16Array, Int32Array, Int8Array, Uint16Array, Uint8ClampedArray,
+      ArrayBuffer, DataView, Map, WeakMap, Set, Math, JSON, Object, Array, Number, String, Error, TypeError,
+      __xenState: new Float64Array([0, 48000]),
+      __xenPost(id, text) { posted.push({ id, text }); },
+      __xenLog() {}
+    };
+    if (withNativeHooks) {
+      box.__xenB64 = (u8) => { encCalls++; return Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength).toString('base64'); };
+      box.__xenUnb64 = (str) => { decCalls++; return new Uint8Array(Buffer.from(str, 'base64')); };
+    }
+    box.globalThis = box;
+    vm.runInNewContext(prelude, box, { filename: 'xg_jsc_prelude.js' });
+
+    let received = null;
+    class EchoProc extends box.AudioWorkletProcessor {
+      constructor() { super(); this.port.onmessage = (ev) => { received = ev.data; }; }
+    }
+    box.registerProcessor('echo-test', EchoProc);
+    const proc = box.__xenConstruct(7, 'echo-test', '{}');
+    proc.port.postMessage({ payload: new box.Uint8Array(bytes) });
+    assert.equal(posted.length, 1);
+    box.__xenMessage(proc, posted[0].text);
+    return { box, text: posted[0].text, received, encCalls, decCalls };
+  }
+
+  const jsRes = runPrelude(false);
+  const natRes = runPrelude(true);
+
+  assert.equal(natRes.box.__xenB64, undefined, 'native hook should be removed from global after capture');
+  assert.equal(natRes.box.__xenUnb64, undefined, 'native hook should be removed from global after capture');
+  assert.equal(natRes.text, jsRes.text, 'native and JS Base64 JSON encoding must match bit-for-bit');
+  assert.deepEqual([...jsRes.received.payload], [...bytes]);
+  assert.deepEqual([...natRes.received.payload], [...bytes]);
+  assert.equal(natRes.encCalls, 1);
+  assert.equal(natRes.decCalls, 1);
+});
+
+test('IPC fast-path ASCII escaping & nativeBuffer bridge work cleanly', async () => {
+  const sent = [];
+  const invoked = [];
+  const listeners = new Map();
+  const sandbox = {
+    Math, Date, Float32Array, Uint8Array, setTimeout, clearTimeout, encodeURIComponent,
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    localStorage: { getItem: () => '1' },
+    __xenNativeAudioInfo: { sampleRate: 48000, outputLatency: 0.005333, force: true, worklets: true },
+    __JUCE__: {
+      backend: {
+        addEventListener(ev, fn) { listeners.set(ev, fn); },
+        emitEvent(ev, msg) { sent.push({ ev, msg }); }
+      }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_transport.js'), sandbox);
+
+  const tr = sandbox.__xenNativeAudioTransport;
+  const openInfo = tr.open(1, { sampleRate: 48000 });
+  assert.equal(openInfo.outputLatency, 0.005333);
+
+  tr.post(1, '[["param",1,"gain",0.5]]');
+  tr.post(1, '[["msg",1,"Klang — Übung"]]');
+  const posts = sent.filter((s) => s.msg.t === 'post');
+  assert.equal(posts[0].msg.j, '[["param",1,"gain",0.5]]');
+  assert.equal(posts[1].msg.j, '[["msg",1,"Klang \\u2014 \\u00dcbung"]]');
+
+  // Verify desktop_bridge nativeBuffer wiring
+  const bridgeSrc = read('native/desktop/Resources/desktop_bridge.js');
+  assert.match(bridgeSrc, /nativeBuffer:\s*\(frames = 0\) => call\('xenNativeBuffer', frames \|\| 0\)/);
+  assert.match(bridgeSrc, /\/\[\^\\x00-\\x7f\]\/\.test\(message\)/);
+  assert.equal(invoked.length, 0);
+});
+
+test('C++ native audio engine contracts: 3ms clock + ageMs, burst guard, 128-frame first-run preference, live buffer switch, native JSC b64 & cached processFn', () => {
+  const xgJsc = read('native/graph/xg_jsc.cpp');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const selfTest = read('native/desktop/tests/selftest_rooms_native.js');
+
+  assert.match(xgJsc, /nativeUnb64/);
+  assert.match(xgJsc, /nativeB64/);
+  assert.match(xgJsc, /__xenUnb64/);
+  assert.match(xgJsc, /__xenB64/);
+  assert.match(xgJsc, /p->processFn/);
+  assert.match(xgJsc, /lengthName/);
+
+  assert.match(hostCpp, /startTimer \(3\)/);
+  assert.match(hostCpp, /lastAudioTimeMs/);
+  assert.match(hostCpp, /o->setProperty \("ageMs"/);
+  assert.match(hostCpp, /std::isfinite \(v\)/);
+  assert.match(hostCpp, /burstClamps\.fetch_add/);
+  assert.match(hostCpp, /overruns\.fetch_add/);
+
+  assert.match(audioCpp, /d->getCurrentBufferSizeSamples\(\) > 128/);
+  assert.match(audioCpp, /for \(int b : sizes\) if \(b >= 128 && b < best\) best = b;/);
+  assert.match(audioCpp, /AudioEngine::getOutputLatencySeconds/);
+  assert.match(audioCpp, /AudioEngine::setNativeBufferSize/);
+  assert.match(audioCpp, /"nativeOverruns"/);
+  assert.match(audioCpp, /"nativeBurstClamps"/);
+
+  assert.match(shellCpp, /outputLatency:/);
+  assert.match(shellCpp, /"xenNativeBuffer"/);
+
+  assert.match(uiJs, /"Native buffer"/);
+  assert.match(uiJs, /D\.nativeBuffer\?\.\(/);
+  assert.match(selfTest, /r\.nativeBurstClamps === 0/);
+});
+
+test('Deep real-time audit: O(1) graph adjacency, compact Bus, worklet silence propagation, zero-alloc filters, pre-warmed oscillator & JSC host', () => {
+  const xgCore = read('native/graph/xg_core.h');
+  const xgNode = read('native/graph/xg_node.h');
+  const xgGraph = read('native/graph/xg_graph.cpp');
+  const xgWorklet = read('native/graph/xg_worklet.cpp');
+  const xgJsc = read('native/graph/xg_jsc.cpp');
+  const xgSources = read('native/graph/xg_sources.cpp');
+  const xgFilters = read('native/graph/xg_filters.cpp');
+  const xgEngine = read('native/graph/xg_engine.cpp');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+
+  // 1. Compact stereo-default Bus
+  assert.match(xgCore, /kDefaultCapChannels = 2/);
+  assert.match(xgCore, /if \(channels > capChannels\)/);
+
+  // 2. O(1) outgoing adjacency lists (zero full-map scans in enable/disable/disconnect/detach)
+  assert.match(xgNode, /std::vector<OutNodeEdge> outNodes/);
+  assert.match(xgNode, /std::vector<OutParamEdge> outParams/);
+  assert.match(xgGraph, /addOutNode \(s, d\)/);
+  assert.match(xgGraph, /addOutParam \(s, d, it->second\)/);
+  const disableBlock = xgGraph.slice(xgGraph.indexOf('void Context::disableOutputs (Node* first)'), xgGraph.indexOf('void Context::enableOutputs (Node* first)'));
+  const enableBlock = xgGraph.slice(xgGraph.indexOf('void Context::enableOutputs (Node* first)'), xgGraph.indexOf('void Context::postRender()'));
+  const detachBlock = xgGraph.slice(xgGraph.indexOf('void Context::detach (Node* n)'), xgGraph.indexOf('void Context::startedSource'));
+  assert.doesNotMatch(disableBlock, /for \(auto& \[id, d\] : nodes\)/);
+  assert.doesNotMatch(enableBlock, /for \(auto& \[id, d\] : nodes\)/);
+  assert.doesNotMatch(detachBlock, /for \(auto& \[id, other\] : nodes\)/);
+
+  // 3. Worklet silence propagation + pinned statePtr + zero-copy pre-bound TypedArray pointers
+  assert.match(xgWorklet, /outputs\[i\]\.silent = true;/);
+  assert.match(xgJsc, /statePtr = p;/);
+  assert.match(xgJsc, /if \(frame == lastFrame\) return;/);
+  assert.match(xgJsc, /JSObjectMakeTypedArrayWithBytesNoCopy/);
+  assert.match(xgJsc, /io\.outputs\[i\]->silent = \(nonZero == 0\);/);
+
+  // 4. Pre-warmed oscillator tables + message-thread type & waveshaper oversample preparation
+  assert.match(xgSources, /void PeriodicWaveTables::prewarm/);
+  assert.match(xgSources, /if \(v\.object\)/);
+  assert.match(xgEngine, /PeriodicWaveTables::prewarm/);
+  assert.match(xgEngine, /WaveShaperNode::prewarmKernels/);
+  assert.match(xgEngine, /WaveShaperNode::prepareOversample \(2\)/);
+  assert.match(xgFilters, /const std::vector<float>& upKernelRev\(\)/);
+  assert.match(xgFilters, /const std::vector<float>& downKernelRev\(\)/);
+  assert.match(xgFilters, /buffers\.assign \(2, std::vector<float> \(length, 0\.0f\)\)/);
+  assert.match(xgFilters, /state\.reserve \(2\)/);
+
+  // 5. Message-thread JSC ScriptHost initialization
+  assert.match(hostCpp, /if \(hasWorklets\(\)\)\s+c->engine\.context\(\)\.script\(\);/);
+});
+
+test('Convolver amortized tail FDL math matches unamortized convolution across partition counts (P = 1, 2, 16, 71)', () => {
+  const dynCpp = read('native/graph/xg_dynamics.cpp');
+  assert.match(dynCpp, /twInv\[i\] = std::conj \(tw\[i\]\);/);
+  assert.match(dynCpp, /finishTailBlock/);
+  assert.match(dynCpp, /s\.nextTailP < targetP/);
+
+  // Numerical equivalence simulation for tail FDL index arithmetic
+  for (const P of [1, 2, 16, 71]) {
+    const N = P;
+    const quantaPerBlock = 16;
+    const fdlRef = Array.from({ length: N }, (_, i) => (i + 1) * 0.13);
+    const fdlAmort = fdlRef.slice();
+    const H = Array.from({ length: P }, (_, p) => Math.sin(p * 0.7 + 0.3));
+
+    let headRef = 0, headAmort = 0;
+    for (let blk = 0; blk < 20; blk++) {
+      const incoming = Math.cos(blk * 1.17 + 0.5);
+
+      // Reference: all partitions at quantum 16
+      headRef = (headRef + N - 1) % N;
+      fdlRef[headRef] = incoming;
+      let sumRef = 0;
+      for (let p = 0; p < P; p++) sumRef += fdlRef[(headRef + p) % N] * H[p];
+
+      // Amortized: partitions p=1..P-1 accumulated across quanta 1..16 before head decrements
+      let nextAcc = 0, nextTailP = 1;
+      for (let q = 1; q <= quantaPerBlock; q++) {
+        if (P > 1) {
+          const targetP = 1 + Math.floor(((P - 1) * q) / quantaPerBlock);
+          for (; nextTailP < targetP; nextTailP++) {
+            const p = nextTailP;
+            nextAcc += fdlAmort[(headAmort + p - 1) % N] * H[p];
+          }
+        }
+      }
+      assert.equal(nextTailP, P, `P=${P}: all tail partitions must be processed by quantum 16`);
+      headAmort = (headAmort + N - 1) % N;
+      fdlAmort[headAmort] = incoming;
+      const sumAmort = fdlAmort[headAmort] * H[0] + nextAcc;
+
+      assert.ok(Math.abs(sumRef - sumAmort) < 1e-12, `P=${P} blk=${blk}: ${sumRef} vs ${sumAmort}`);
+    }
+  }
+});
+
+test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode avoids redundant same-tick buffer hashing', () => {
+  const env = createShimSandbox(1000);
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  const out = new Float32Array(128);
+
+  const snap = new Float32Array(256);
+  for (let i = 0; i < 256; i++) snap[i] = Math.sin((2 * Math.PI * 8 * i) / 256);
+  analyser._onSnapshot(snap);
+  analyser.getFloatFrequencyData(out);
+  const re1 = analyser._re, im1 = analyser._im, win1 = analyser._win;
+  assert.ok(re1 && im1 && win1 && win1.length === 256);
+
+  analyser._onSnapshot(snap);
+  analyser.getFloatFrequencyData(out);
+  assert.strictEqual(analyser._re, re1, 'FFT real buffer must be reused across frames');
+  assert.strictEqual(analyser._im, im1, 'FFT imag buffer must be reused across frames');
+  assert.strictEqual(analyser._win, win1, 'Blackman window must be reused across frames');
+
+  // NativeBufferSourceNode same-tick start should skip duplicate _bufferId scan
+  const buf = ctx.createBuffer(2, 512, 48000);
+  let calls = 0;
+  const origBufferId = ctx._bufferId.bind(ctx);
+  ctx._bufferId = (b) => { calls++; return origBufferId(b); };
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  assert.equal(calls, 1);
+  src.start(0);
+  assert.equal(calls, 1, 'same-tick start() must not re-hash buffer');
+
+  // If time advances (>= 1ms), _beforeStart re-checks for mutated samples
+  const src2 = ctx.createBufferSource();
+  src2.buffer = buf;
+  assert.equal(calls, 2);
+  env.advance(5);
+  src2.start(0);
+  assert.equal(calls, 3, 'delayed start() must still re-check mutated buffer');
+});
+
+test('Linux clean-upgrade contracts: monotonic DEB version, executable postinst, binary diff portable updater, shadow cleanup, and cache-busted page URL', () => {
+  const cmake = read('native/desktop/CMakeLists.txt');
+  const workflow = read('.github/workflows/desktop.yml');
+  const linuxCpp = read('native/desktop/Source/LinuxIntegration.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const postinstPath = path.join(ROOT, 'native/desktop/packaging/linux/postinst');
+  const postinst = fs.readFileSync(postinstPath, 'utf8');
+
+  assert.match(cmake, /set\(CPACK_PACKAGE_VERSION "\$\{PROJECT_VERSION\}\+\$\{XEN_BUILD_ID\}"\)/);
+  assert.match(cmake, /CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA.*packaging\/linux\/postinst/);
+  assert.match(cmake, /XEN_BUILD_ID="\$\{XEN_BUILD_ID\}"/);
+  assert.match(workflow, /-DXEN_BUILD_ID="\$BUILD_ID"/);
+  assert.match(workflow, /chmod 0755 native\/desktop\/packaging\/linux\/postinst/);
+  assert.match(postinst, /update-desktop-database/);
+  assert.match(postinst, /gtk-update-icon-cache/);
+  assert.ok((fs.statSync(postinstPath).mode & 0o111) !== 0, 'postinst must be executable');
+
+  assert.match(linuxCpp, /bool filesEqual \(const juce::File& a, const juce::File& b\)/);
+  assert.match(linuxCpp, /if \(present && filesEqual \(self, installedExe\(\)\)\)/);
+  assert.match(linuxCpp, /removeShadowingPortableInstall\(\)/);
+  assert.match(linuxCpp, /update-desktop-database/);
+  assert.match(linuxCpp, /buildFile\(\)\.replaceWithText \(buildId\(\)\)/);
+
+  assert.match(mainCpp, /server->getRootUrl\(\) \+ "\?v=" \+ pageStamp/);
+  assert.match(shellCpp, /o->setProperty \("build", XEN_BUILD_ID\)/);
+});
+
+test('Native shim runtime: live latency broadcast updates contexts, getOutputTimestamp subtracts outputLatency, and Analyser deduplicates in-flight requests', () => {
+  const env = createShimSandbox(2000);
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  ctx._setState('running');
+  env.sandbox.__xenNativeAudioShim.dispatch([
+    { ctx: ctx._cid, type: 'clock', frames: 4800, running: true, ageMs: 0 },
+    { type: 'latency', baseLatency: 128 / 48000, outputLatency: 0.008 },
+  ]);
+  assert.ok(Math.abs(ctx.outputLatency - 0.008) < 1e-9);
+  const ts = ctx.getOutputTimestamp();
+  assert.ok(Math.abs(ts.contextTime - (0.1 - 0.008)) < 1e-6, `expected 0.092, got ${ts.contextTime}`);
+
+  // Analyser deduplicates multiple reads within the same frame before a snapshot returns
+  const an = ctx.createAnalyser();
+  ctx._flush();
+  const countAnalyse = () => env.posted.reduce((s, p) => s + JSON.parse(p.json).filter((c) => c[0] === 'analyse').length, 0);
+  const c0 = countAnalyse();
+  const td = new Float32Array(256);
+  const fd = new Float32Array(256);
+  an.getFloatTimeDomainData(td);
+  an.getFloatFrequencyData(fd);
+  an.getByteTimeDomainData(new Uint8Array(256));
+  ctx._flush();
+  assert.equal(countAnalyse(), c0, 'in-flight analyser request must not be duplicated within the same frame');
+
+  // Once a snapshot arrives, the next read requests a fresh snapshot
+  an._onSnapshot(new Float32Array(2048));
+  an.getFloatTimeDomainData(td);
+  ctx._flush();
+  assert.equal(countAnalyse(), c0 + 1, 'next read after snapshot arrival must request a new snapshot');
+});
+
+test('Browser-to-native migration invariants: zero-copy JSC buffers, idle FX short-circuit, suspended context isolation, legacy buffer migration, and 128-slot native C11 pool', () => {
+  const jscCpp = read('native/graph/xg_jsc.cpp');
+  const filtersCpp = read('native/graph/xg_filters.cpp');
+  const dynamicsCpp = read('native/graph/xg_dynamics.cpp');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const liveVoice = read('src/audio/05_live_voice_runtime.js');
+
+  assert.match(jscCpp, /JSObjectMakeTypedArrayWithBytesNoCopy/);
+  assert.match(jscCpp, /std::vector<std::vector<float\*>> inPtrs, outPtrs/);
+  assert.match(filtersCpp, /if \(in\.silent && silentFrames >= length && activeChannels == nch\)/);
+  assert.match(filtersCpp, /if \(inputSilent && tail == 0\.0\)/);
+  assert.match(dynamicsCpp, /if \(silentFrames >= tailFlush\) \{ out\.zero\(\); return; \}/);
+  assert.match(dynamicsCpp, /if \(silentFrames > \(size_t\) kMaxPreDelay && detectorAverage >= 0\.999999f/);
+  assert.match(hostCpp, /if \(! anyActive\)[\s\S]*c->engine\.applyPending\(\)/);
+  assert.match(audioCpp, /bufferMigratedV1/);
+  assert.match(shellCpp, /lat->setProperty \("type", "latency"\)/);
+  assert.match(liveVoice, /new wMe\(o\.port,this\.context\?\.__xenNative\?128:32\)/);
+});
+
+

@@ -12,15 +12,15 @@ endif()
 
 set(XEN_JUCE_TAG "9.0.7" CACHE STRING "JUCE release tag")
 set(XEN_JUCE_DIR "" CACHE PATH "Local JUCE checkout (optional)")
-# DESKTOP-GFX-01: cmake/patch_juce_webview.cmake lets the Linux web view draw with the GPU (see there)
-set(XEN_JUCE_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_juce_webview.cmake)
+set(XEN_BUILD_ID "" CACHE STRING "Monotonic build identifier for clean upgrades")
+if(NOT XEN_BUILD_ID)
+  string(TIMESTAMP XEN_BUILD_ID "%Y%m%d.%H%M" UTC)
+endif()
 if(XEN_JUCE_DIR)
-  execute_process(COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=${XEN_JUCE_DIR} -P ${XEN_JUCE_PATCH})
   add_subdirectory(${XEN_JUCE_DIR} ${CMAKE_BINARY_DIR}/JUCE)
 else()
   include(FetchContent)
-  FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG ${XEN_JUCE_TAG} GIT_SHALLOW TRUE
-    PATCH_COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=<SOURCE_DIR> -P ${XEN_JUCE_PATCH})
+  FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG ${XEN_JUCE_TAG} GIT_SHALLOW TRUE)
   FetchContent_MakeAvailable(JUCE)
 endif()
 
@@ -56,8 +56,7 @@ target_sources(XenSonarDesktop PRIVATE
   Source/RackWindow.cpp
   Source/ShellComponent.cpp
   Source/LinuxIntegration.cpp
-  Source/WebAudioOutput.cpp
-  Source/WebViewDrawing.cpp)
+  Source/WebAudioOutput.cpp)
 
 # Linux (DESKTOP-LAT-02): a small GStreamer plugin gives WebKitGTK's Web Audio a low-latency sink. It is compiled into
 # the binary and written to the user's cache at start (WebAudioOutput.cpp). Needs libgstreamer1.0-dev to build;
@@ -102,6 +101,7 @@ target_compile_definitions(XenSonarDesktop PRIVATE
   JUCE_USE_CURL=0
   JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:XenSonarDesktop,JUCE_PRODUCT_NAME>"
   JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:XenSonarDesktop,JUCE_VERSION>"
+  XEN_BUILD_ID="${XEN_BUILD_ID}"
   XEN_WEB_VERSION="${XEN_WEB_VERSION}"
   JUCE_PLUGINHOST_VST3=1
   JUCE_PLUGINHOST_LV2=$<IF:$<PLATFORM_ID:Linux>,1,0>
@@ -136,11 +136,14 @@ if(UNIX AND NOT APPLE)
   install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Resources/xensonar.desktop DESTINATION share/applications COMPONENT app)
   install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png DESTINATION share/icons/hicolor/512x512/apps RENAME xensonar.png COMPONENT app)
   set(CPACK_PACKAGE_NAME "xensonar")
+  set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}+${XEN_BUILD_ID}")
+  set(CPACK_DEBIAN_PACKAGE_VERSION "${CPACK_PACKAGE_VERSION}")
   set(CPACK_PACKAGE_VENDOR "XenSonar")
   set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "XenSonar — microtonal instrument and spectral lab (desktop shell with VST3 / LV2 host)")
   set(CPACK_PACKAGE_CONTACT "XenSonar")
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "libwebkit2gtk-4.1-0, libgtk-3-0, libasound2 | libasound2t64, libfreetype6, libfontconfig1")
   set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libjack-jackd2-0 | pipewire-jack")
+  set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/postinst")
   set(CPACK_GENERATOR "DEB")   # the portable .tar.gz is assembled in CI (one folder, see packaging/linux/README.txt)
   set(CPACK_RESOURCE_FILE_LICENSE ${XEN_ROOT}/LICENSE.md)
   install(FILES ${XEN_ROOT}/LICENSE.md DESTINATION share/doc/xensonar COMPONENT app)

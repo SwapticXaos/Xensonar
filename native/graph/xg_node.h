@@ -47,10 +47,14 @@ public:
     Interp interpretation = Interp::Speakers;
 
     // graph
+    struct OutNodeEdge  { Node* node; int count; };
+    struct OutParamEdge { Node* node; Param* param; int count; };
     std::vector<std::vector<Connection>> inputs;               // per input: the outputs connected to it
     std::vector<Bus> inputBus;
     std::vector<Bus> outputs;
     std::vector<int> outputFanout;                             // number of connections (nodes + params) per output
+    std::vector<OutNodeEdge> outNodes;                         // downstream node edges (O(out-degree) enable/disable/disconnect)
+    std::vector<OutParamEdge> outParams;                       // downstream param edges (O(out-degree) disconnect/detach)
     std::map<std::string, Param*> params;
 
     const Bus& pullOutput (int index, uint64_t quantum);

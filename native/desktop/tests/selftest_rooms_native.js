@@ -26,8 +26,13 @@ for (const room of ROOMS) {
   await wait(300);
   const st = await D.rack.state();
   r.rooms[room] = { found, power: pw, pageErrors: window.__xenDesktopErrors.length - errs0, consoleErrors: r.consoleErrors.length - ce0,
+    overruns: st.nativeOverruns || 0, burstClamps: st.nativeBurstClamps || 0,
     contexts: (st.nativeContexts || []).map(c => ({ ctx: c.ctx, sr: c.sampleRate, run: c.running, peak: +(+c.peak).toFixed(3) })) };
 }
+const finalState = await D.rack.state();
+r.nativeBuffer = D.nativeBuffer ? await D.nativeBuffer(0) : null;
+r.nativeOverruns = finalState.nativeOverruns || 0;
+r.nativeBurstClamps = finalState.nativeBurstClamps || 0;
 r.pageErrors = window.__xenDesktopErrors.slice(0, 15);
-r.pass = r.active && r.pageErrors.length === 0 && Object.values(r.rooms).every(x => x.found);
+r.pass = r.active && r.pageErrors.length === 0 && r.nativeBurstClamps === 0 && Object.values(r.rooms).every(x => x.found);
 __xenSelfTestReport(r);

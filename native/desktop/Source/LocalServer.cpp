@@ -9,13 +9,34 @@
  #include <cerrno>
 #endif
 
-LocalServer::LocalServer (Lookup l) : juce::Thread ("XenSonar local server"), lookup (std::move (l)) {}
+static juce::String makeSessionToken()
+{
+    auto& rng = juce::Random::getSystemRandom();
+    juce::String t;
+    for (int i = 0; i < 4; ++i)
+        t << juce::String::toHexString ((juce::uint32) rng.nextInt()).paddedLeft ('0', 8);
+    return t;
+}
+
+LocalServer::LocalServer (Lookup l)
+    : juce::Thread ("XenSonar local server"), lookup (std::move (l)), token (makeSessionToken())
+{
+}
 
 LocalServer::~LocalServer()
 {
+    shuttingDown.store (true);
+    setPostHandler (nullptr);
     signalThreadShouldExit();
     listener.close();
     stopThread (2000);
+    workers.removeAllJobs (true, 3000);
+}
+
+void LocalServer::setPostHandler (PostHandler h)
+{
+    const juce::ScopedLock sl (handlerLock);
+    postHandler = std::move (h);
 }
 
 bool LocalServer::start()
@@ -38,8 +59,12 @@ void LocalServer::run()
         std::unique_ptr<juce::StreamingSocket> client (listener.waitForNextConnection());
         if (client == nullptr)
             continue;
-        // Requests are tiny and few (one page plus favicon); serve them on this thread.
-        handle (std::move (client));
+        auto* rawClient = client.release();
+        workers.addJob ([this, rawClient]
+        {
+            std::unique_ptr<juce::StreamingSocket> owned (rawClient);
+            handle (std::move (owned));
+        });
     }
 }
 
@@ -108,10 +133,196 @@ static void finish (juce::StreamingSocket& s)
             break;
 }
 
+static juce::String statusText (int status)
+{
+    switch (status)
+    {
+        case 200: return "OK";
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 413: return "Payload Too Large";
+        case 500: return "Internal Server Error";
+        case 503: return "Service Unavailable";
+        default:  return "Error";
+    }
+}
+
+static void sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body)
+{
+    const auto utf8Len = (int) body.getNumBytesAsUTF8();
+    juce::String header;
+    header << "HTTP/1.1 " << status << " " << statusText (status) << "\r\n"
+           << "Content-Type: " << mime << "\r\n"
+           << "Content-Length: " << utf8Len << "\r\n"
+           << "Cache-Control: no-store\r\n"
+           << "Cross-Origin-Resource-Policy: same-origin\r\n"
+           << "X-Content-Type-Options: nosniff\r\n"
+           << "Connection: close\r\n\r\n";
+    sendAll (client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8());
+    if (utf8Len > 0)
+        sendAll (client, body.toRawUTF8(), utf8Len);
+    finish (client);
+}
+
+static size_t findHeaderEnd (const char* data, size_t size)
+{
+    if (size < 4) return size;
+    for (size_t i = 0; i + 3 < size; ++i)
+        if (data[i] == '\r' && data[i + 1] == '\n' && data[i + 2] == '\r' && data[i + 3] == '\n')
+            return i + 4;
+    return size;
+}
+
+static juce::StringPairArray parseHeaders (const juce::String& headerBlock)
+{
+    juce::StringPairArray out;
+    juce::StringArray lines;
+    lines.addLines (headerBlock);
+    for (int i = 1; i < lines.size(); ++i)
+    {
+        const auto& line = lines[i];
+        const int colon = line.indexOfChar (':');
+        if (colon > 0)
+            out.set (line.substring (0, colon).trim().toLowerCase(), line.substring (colon + 1).trim());
+    }
+    return out;
+}
+
+void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
+                              const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize)
+{
+    if (headers.getValue ("x-xen-token", {}) != token)
+    {
+        sendResponse (client, 403, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"forbidden\"}");
+        return;
+    }
+
+    const auto lenStr = headers.getValue ("content-length", {});
+    if (lenStr.isEmpty() || ! lenStr.containsOnly ("0123456789"))
+    {
+        sendResponse (client, 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"missing content-length\"}");
+        return;
+    }
+    const juce::int64 contentLength = lenStr.getLargeIntValue();
+    const bool toTempFile = (path == "/__xen_save");
+    const bool toMemory   = (path == "/__xen_buffer");
+    if (! toTempFile && ! toMemory)
+    {
+        sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
+        return;
+    }
+    const juce::int64 maxBytes = toTempFile ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024);
+    if (contentLength < 0 || contentLength > maxBytes)
+    {
+        sendResponse (client, 413, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"payload too large\"}");
+        return;
+    }
+
+    if (headers.getValue ("expect", {}).equalsIgnoreCase ("100-continue"))
+    {
+        const char cont[] = "HTTP/1.1 100 Continue\r\n\r\n";
+        sendAll (client, cont, (int) sizeof (cont) - 1);
+    }
+
+    PostRequest req;
+    req.path = path;
+    req.query = query;
+    req.headers = headers;
+
+    juce::int64 received = 0;
+    std::unique_ptr<juce::FileOutputStream> fileOut;
+    if (toTempFile)
+    {
+        req.tempFile = juce::File::createTempFile (".xensave");
+        fileOut = req.tempFile.createOutputStream();
+        if (fileOut == nullptr || ! fileOut->openedOk())
+        {
+            req.tempFile.deleteFile();
+            sendResponse (client, 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"temp file failed\"}");
+            return;
+        }
+    }
+    else
+    {
+        req.body.ensureSize ((size_t) contentLength, false);
+        req.body.setSize (0, false);
+    }
+
+    auto consume = [&] (const char* bytes, size_t n) -> bool
+    {
+        const size_t take = (size_t) juce::jmin<juce::int64> ((juce::int64) n, contentLength - received);
+        if (take == 0) return true;
+        if (toTempFile)
+        {
+            if (! fileOut->write (bytes, take))
+                return false;
+        }
+        else
+        {
+            req.body.append (bytes, take);
+        }
+        received += (juce::int64) take;
+        return true;
+    };
+
+    if (initialBodySize > 0 && ! consume (initialBody, initialBodySize))
+    {
+        fileOut = nullptr;
+        if (toTempFile) req.tempFile.deleteFile();
+        sendResponse (client, 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"write failed\"}");
+        return;
+    }
+
+    juce::HeapBlock<char> chunk (65536);
+    while (received < contentLength && ! shuttingDown.load())
+    {
+        if (client.waitUntilReady (true, 10000) != 1)
+            break;
+        const int want = (int) juce::jmin<juce::int64> (65536, contentLength - received);
+        const int n = client.read (chunk.getData(), want, false);
+        if (n <= 0)
+            break;
+        if (! consume (chunk.getData(), (size_t) n))
+            break;
+    }
+
+    if (fileOut != nullptr)
+    {
+        fileOut->flush();
+        fileOut = nullptr;
+    }
+
+    if (received < contentLength)
+    {
+        if (toTempFile) req.tempFile.deleteFile();
+        sendResponse (client, 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"incomplete body\"}");
+        return;
+    }
+
+    PostHandler handler;
+    {
+        const juce::ScopedLock sl (handlerLock);
+        handler = postHandler;
+    }
+    if (! handler)
+    {
+        if (toTempFile) req.tempFile.deleteFile();
+        sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unavailable\"}");
+        return;
+    }
+
+    const auto resp = handler (req);
+    if (toTempFile && req.tempFile.existsAsFile())
+        req.tempFile.deleteFile();
+    sendResponse (client, resp.status, resp.contentType, resp.body);
+}
+
 void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
 {
     juce::MemoryBlock request;
     char buffer[4096];
+    size_t headerEnd = 0;
     while (request.getSize() < 65536)
     {
         if (client->waitUntilReady (true, 2000) != 1)
@@ -120,14 +331,35 @@ void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
         if (n <= 0)
             return;
         request.append (buffer, (size_t) n);
-        if (request.toString().contains ("\r\n\r\n"))
+        const auto* raw = static_cast<const char*> (request.getData());
+        const size_t pos = findHeaderEnd (raw, request.getSize());
+        if (pos < request.getSize() || (request.getSize() >= 4 && pos == request.getSize()
+            && std::memcmp (raw + request.getSize() - 4, "\r\n\r\n", 4) == 0))
+        {
+            headerEnd = pos;
             break;
+        }
+    }
+    if (headerEnd == 0)
+        return;
+
+    const juce::String headerBlock = juce::String::fromUTF8 (static_cast<const char*> (request.getData()), (int) headerEnd);
+    const auto head = headerBlock.upToFirstOccurrenceOf ("\r\n", false, false);
+    const auto method = head.upToFirstOccurrenceOf (" ", false, false);
+    const auto target = head.fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false)
+                            .upToFirstOccurrenceOf ("#", false, false);
+    auto path = target.upToFirstOccurrenceOf ("?", false, false);
+    const auto query = target.containsChar ('?') ? target.fromFirstOccurrenceOf ("?", false, false) : juce::String();
+
+    if (method == "POST")
+    {
+        const auto headers = parseHeaders (headerBlock);
+        const auto* bodyStart = static_cast<const char*> (request.getData()) + headerEnd;
+        const size_t bodySize = request.getSize() - headerEnd;
+        handlePost (*client, path, query, headers, bodyStart, bodySize);
+        return;
     }
 
-    const auto head = request.toString().upToFirstOccurrenceOf ("\r\n", false, false);
-    const auto method = head.upToFirstOccurrenceOf (" ", false, false);
-    auto path = head.fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false)
-                    .upToFirstOccurrenceOf ("?", false, false).upToFirstOccurrenceOf ("#", false, false);
     if (path.isEmpty() || path == "/")
         path = "/index.html";
 

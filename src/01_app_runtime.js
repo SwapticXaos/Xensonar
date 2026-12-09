@@ -791,7 +791,7 @@ function __wave39PlayTone(e, shape, intended) {
   if(!Jp(ctx,intended,.02))return false;
   const type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform];
   if(type===undefined)return false;
-  const start=Math.max(intended,ctx.currentTime+K3);
+  const start=Math.max(intended,ctx.currentTime+(ctx?.__xenNative ? 0.0027 : K3));
   const reservation=__wave39Reserve(ctx,start,gradient?24:4,e.holdSession);
   if(!reservation)return false;
   let ticket,released=false;
@@ -939,8 +939,8 @@ function __entWasAdmitted(result) {
   return result === true || result?.admitted === true;
 }
 function __entLeadFrames(ctx) {
-  // Same 5.333 ms as F3.27 at 48 kHz; no extra attack latency or catch-up queue.
-  return Math.max(1, Math.round(ctx.sampleRate * (256 / 48000)));
+  // Browser keeps 5.333 ms (256/48000); native audio host syncs at 3 ms with age-anchored clock, so 192/48000 (4.0 ms) lands on the immediate next quantum.
+  return Math.max(1, Math.round(ctx.sampleRate * ((ctx?.__xenNative ? 192 : 256) / 48000)));
 }
 function __entTargetFrame(ctx, intendedStart) {
   return Math.round(intendedStart * ctx.sampleRate) + __entLeadFrames(ctx);

@@ -4,7 +4,9 @@
 (function (g) {
   'use strict';
   const state = g.__xenState, post = g.__xenPost, log = g.__xenLog;
-  delete g.__xenState; delete g.__xenPost; delete g.__xenLog;
+  const nativeUnb64 = typeof g.__xenUnb64 === 'function' ? g.__xenUnb64 : null;
+  const nativeB64 = typeof g.__xenB64 === 'function' ? g.__xenB64 : null;
+  delete g.__xenState; delete g.__xenPost; delete g.__xenLog; delete g.__xenUnb64; delete g.__xenB64;
   Object.defineProperty(g, 'currentFrame', { get: () => state[0], configurable: true });
   Object.defineProperty(g, 'currentTime', { get: () => state[0] / state[1], configurable: true });
   Object.defineProperty(g, 'sampleRate', { value: state[1], configurable: true });
@@ -16,6 +18,7 @@
   const D = new Uint8Array(128);
   for (let i = 0; i < 64; i++) D[A.charCodeAt(i)] = i;
   function b64(u8) {
+    if (nativeB64) return nativeB64(u8);
     const parts = [];
     let s = '', i = 0;
     const n = u8.length;
@@ -32,6 +35,7 @@
     return parts.join('');
   }
   function unb64(s) {
+    if (nativeUnb64) return nativeUnb64(s);
     let n = s.length;
     while (n > 0 && s.charCodeAt(n - 1) === 61) n--;
     const out = new Uint8Array((n * 3) >> 2);

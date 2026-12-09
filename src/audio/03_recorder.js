@@ -607,6 +607,10 @@ const X=Q=>{e8(Q,W)};/* STEMS-05: the Rec / Enough! button also drives the stem 
 // Mono remains as direct as P3B3; multitone programs have bounded headroom to
 // encode/submit a larger plan without forcing a 20ms lead on cheap presets.
 function __c11LeadForDemand(keyboardDirect, toneCount, inputAgeMs){
+  if(globalThis.__XenDesktop?.nativeEngineActive?.()){
+    const base=toneCount<=1?6:toneCount<=3?7:9;
+    return Math.min(14,Math.max(base,Math.max(0,inputAgeMs)+4));
+  }
   if(!keyboardDirect)return BW;
   const base=toneCount===1?12:toneCount===2?14:toneCount<=5&&toneCount>=3?16:BW;
   return Math.min(BW,Math.max(base,Math.max(0,inputAgeMs)+8));

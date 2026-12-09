@@ -78,6 +78,8 @@ public:
     juce::PropertiesFile& getSettings()                     { return *settings; }
 
     juce::var describe() const;                              // devices, rack and stream state for the web UI
+    juce::var setNativeBufferSize (int frames);              // switch hardware audio buffer live (0 = query)
+    double getOutputLatencySeconds() const;
     std::function<void()> onRackChanged;                     // message thread
 
     void saveState();

@@ -22,15 +22,25 @@ constexpr int kMaxChannels = 32;
    number in use. `silent` is a hint (all zeros), as Chromium's AudioBus::IsSilent. */
 struct Bus
 {
+    static constexpr int kDefaultCapChannels = 2;
     int channels = 1;
+    int capChannels = kDefaultCapChannels;
     bool silent = true;
-    std::vector<float> data;                                   // kMaxChannels * kQuantum, allocated once
+    std::vector<float> data;                                   // starts at stereo (1 KB), grows up to kMaxChannels
 
-    Bus() : data ((size_t) kMaxChannels * kQuantum, 0.0f) {}
+    Bus() : data ((size_t) kDefaultCapChannels * kQuantum, 0.0f) {}
     float* ch (int c)             { return data.data() + (size_t) c * kQuantum; }
     const float* ch (int c) const { return data.data() + (size_t) c * kQuantum; }
     void zero()                   { std::fill (data.begin(), data.begin() + (size_t) channels * kQuantum, 0.0f); silent = true; }
-    void setChannels (int n)      { channels = std::clamp (n, 1, kMaxChannels); }
+    void setChannels (int n)
+    {
+        channels = std::clamp (n, 1, kMaxChannels);
+        if (channels > capChannels)
+        {
+            capChannels = channels;
+            data.resize ((size_t) capChannels * kQuantum, 0.0f);
+        }
+    }
     void copyFrom (const Bus& src, bool speakers);             // mixes when channel counts differ
     void sumFrom (const Bus& src, bool speakers);
 };

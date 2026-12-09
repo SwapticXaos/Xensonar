@@ -237,6 +237,53 @@ std::shared_ptr<const PeriodicWaveTables> Context::wave (int id) const
     return it == waves.end() ? nullptr : it->second;
 }
 
+namespace
+{
+void addOutNode (Node* src, Node* dst)
+{
+    for (auto& e : src->outNodes)
+        if (e.node == dst) { e.count++; return; }
+    src->outNodes.push_back ({ dst, 1 });
+}
+
+void removeOutNode (Node* src, Node* dst, int n = 1)
+{
+    for (size_t i = 0; i < src->outNodes.size(); ++i)
+        if (src->outNodes[i].node == dst)
+        {
+            src->outNodes[i].count -= n;
+            if (src->outNodes[i].count <= 0)
+            {
+                src->outNodes[i] = src->outNodes.back();
+                src->outNodes.pop_back();
+            }
+            return;
+        }
+}
+
+void addOutParam (Node* src, Node* dst, Param* p)
+{
+    for (auto& e : src->outParams)
+        if (e.node == dst && e.param == p) { e.count++; return; }
+    src->outParams.push_back ({ dst, p, 1 });
+}
+
+void removeOutParam (Node* src, Node* dst, Param* p, int n = 1)
+{
+    for (size_t i = 0; i < src->outParams.size(); ++i)
+        if (src->outParams[i].node == dst && src->outParams[i].param == p)
+        {
+            src->outParams[i].count -= n;
+            if (src->outParams[i].count <= 0)
+            {
+                src->outParams[i] = src->outParams.back();
+                src->outParams.pop_back();
+            }
+            return;
+        }
+}
+}
+
 bool Context::connect (int src, int output, int dst, int input)
 {
     Node* s = node (src); Node* d = node (dst);
@@ -245,6 +292,7 @@ bool Context::connect (int src, int output, int dst, int input)
     for (auto& c : list) if (c.node == s && c.output == output) return true;       // already connected
     list.push_back ({ s, output });
     s->outputFanout[(size_t) output]++;
+    addOutNode (s, d);
     makeConnection (d);
     return true;
 }
@@ -259,6 +307,7 @@ bool Context::connectParam (int src, int output, int dst, const std::string& nam
     for (auto& c : list) if (c.node == s && c.output == output) return true;
     list.push_back ({ s, output });
     s->outputFanout[(size_t) output]++;
+    addOutParam (s, d, it->second);
     return true;
 }
 
@@ -266,23 +315,51 @@ void Context::disconnect (int src, int output, int dst, int input)
 {
     Node* s = node (src);
     if (! s) return;
-    auto drop = [&] (std::vector<Connection>& list, Node* owner)
+    auto dropFromNode = [&] (Node* target)
     {
-        for (size_t k = list.size(); k-- > 0;)
-            if (list[k].node == s && (output < 0 || list[k].output == output))
-            {
-                s->outputFanout[(size_t) list[k].output]--;
-                list.erase (list.begin() + (std::ptrdiff_t) k);
-                if (owner) breakConnection (owner);
-            }
+        int removed = 0;
+        for (size_t i = 0; i < target->inputs.size(); ++i)
+        {
+            if (input >= 0 && (int) i != input) continue;
+            auto& list = target->inputs[i];
+            for (size_t k = list.size(); k-- > 0;)
+                if (list[k].node == s && (output < 0 || list[k].output == output))
+                {
+                    s->outputFanout[(size_t) list[k].output]--;
+                    list.erase (list.begin() + (std::ptrdiff_t) k);
+                    removed++;
+                }
+        }
+        if (removed > 0)
+        {
+            removeOutNode (s, target, removed);
+            for (int r = 0; r < removed; ++r) breakConnection (target);
+        }
     };
-    for (auto& [id, n] : nodes)
+    if (dst >= 0)
     {
-        if (dst >= 0 && id != dst) continue;
-        for (size_t i = 0; i < n->inputs.size(); ++i)
-            if (input < 0 || (int) i == input) drop (n->inputs[i], n.get());
-        if (dst < 0)                                            // disconnect() with no destination: params too
-            for (auto& [name, p] : n->params) drop (p->inputs, nullptr);
+        if (Node* target = node (dst)) dropFromNode (target);
+        return;
+    }
+    // disconnect() with no destination: drop matching edges across all outgoing nodes and params
+    for (size_t idx = s->outNodes.size(); idx-- > 0;)
+    {
+        Node* target = s->outNodes[idx].node;
+        dropFromNode (target);
+    }
+    for (size_t idx = s->outParams.size(); idx-- > 0;)
+    {
+        Node* owner = s->outParams[idx].node;
+        Param* p = s->outParams[idx].param;
+        int removed = 0;
+        for (size_t k = p->inputs.size(); k-- > 0;)
+            if (p->inputs[k].node == s && (output < 0 || p->inputs[k].output == output))
+            {
+                s->outputFanout[(size_t) p->inputs[k].output]--;
+                p->inputs.erase (p->inputs.begin() + (std::ptrdiff_t) k);
+                removed++;
+            }
+        if (removed > 0) removeOutParam (s, owner, p, removed);
     }
 }
 
@@ -293,12 +370,15 @@ void Context::disconnectParam (int src, int output, int dst, const std::string& 
     auto it = d->params.find (name);
     if (it == d->params.end()) return;
     auto& list = it->second->inputs;
+    int removed = 0;
     for (size_t k = list.size(); k-- > 0;)
         if (list[k].node == s && (output < 0 || list[k].output == output))
         {
             s->outputFanout[(size_t) list[k].output]--;
             list.erase (list.begin() + (std::ptrdiff_t) k);
+            removed++;
         }
+    if (removed > 0) removeOutParam (s, d, it->second, removed);
 }
 
 void Context::release (int id)
@@ -308,19 +388,43 @@ void Context::release (int id)
 
 void Context::detach (Node* n)
 {
-    for (auto& [id, other] : nodes)
+    // Remove outgoing node edges (O(out-degree))
+    while (! n->outNodes.empty())
     {
+        Node* other = n->outNodes.back().node;
+        n->outNodes.pop_back();
+        int removed = 0;
         for (auto& list : other->inputs)
             for (size_t k = list.size(); k-- > 0;)
-                if (list[k].node == n) { list.erase (list.begin() + (std::ptrdiff_t) k); if (other.get() != n) breakConnection (other.get()); }
-        for (auto& [name, p] : other->params)
-            for (size_t k = p->inputs.size(); k-- > 0;)
-                if (p->inputs[k].node == n) p->inputs.erase (p->inputs.begin() + (std::ptrdiff_t) k);
+                if (list[k].node == n)
+                {
+                    list.erase (list.begin() + (std::ptrdiff_t) k);
+                    removed++;
+                }
+        if (other != n)
+            for (int r = 0; r < removed; ++r) breakConnection (other);
     }
+    // Remove outgoing param edges (O(out-degree))
+    while (! n->outParams.empty())
+    {
+        Param* p = n->outParams.back().param;
+        n->outParams.pop_back();
+        for (size_t k = p->inputs.size(); k-- > 0;)
+            if (p->inputs[k].node == n) p->inputs.erase (p->inputs.begin() + (std::ptrdiff_t) k);
+    }
+    // Remove incoming edges from upstream nodes' fanout and adjacency lists (O(in-degree))
     for (auto& list : n->inputs)
-        for (auto& c : list) c.node->outputFanout[(size_t) c.output]--;
+        for (auto& c : list)
+        {
+            c.node->outputFanout[(size_t) c.output]--;
+            removeOutNode (c.node, n, 1);
+        }
     for (auto& [name, p] : n->params)
-        for (auto& c : p->inputs) c.node->outputFanout[(size_t) c.output]--;
+        for (auto& c : p->inputs)
+        {
+            c.node->outputFanout[(size_t) c.output]--;
+            removeOutParam (c.node, n, p, 1);
+        }
     autoPull.erase (std::remove (autoPull.begin(), autoPull.end(), n), autoPull.end());
     tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), n), tailNodes.end());
     finishedSources.erase (std::remove (finishedSources.begin(), finishedSources.end(), n), finishedSources.end());
@@ -366,17 +470,15 @@ void Context::disableOutputs (Node* first)
     {
         Node* n = work.back();
         work.pop_back();
-        // every node that has an input connected from `n`
-        for (auto& [id, d] : nodes)
+        for (const auto& edge : n->outNodes)
         {
-            bool fed = false;
-            for (auto& list : d->inputs) for (auto& c : list) fed = fed || c.node == n;
-            if (! fed || d->disabled || d.get() == destination || d->connectionRefCount > 1) continue;
+            Node* d = edge.node;
+            if (d->disabled || d == destination || d->connectionRefCount > 1) continue;
             if (d->requiresTailProcessing())
             {
-                if (std::find (tailNodes.begin(), tailNodes.end(), d.get()) == tailNodes.end()) tailNodes.push_back (d.get());
+                if (std::find (tailNodes.begin(), tailNodes.end(), d) == tailNodes.end()) tailNodes.push_back (d);
             }
-            else { d->disabled = true; work.push_back (d.get()); }
+            else { d->disabled = true; work.push_back (d); }
         }
     }
 }
@@ -390,13 +492,11 @@ void Context::enableOutputs (Node* first)
     {
         Node* n = work.back();
         work.pop_back();
-        for (auto& [id, d] : nodes)
+        for (const auto& edge : n->outNodes)
         {
-            bool fed = false;
-            for (auto& list : d->inputs) for (auto& c : list) fed = fed || c.node == n;
-            if (! fed) continue;
-            tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), d.get()), tailNodes.end());
-            if (d->disabled && d->connectionRefCount > 0) { d->disabled = false; work.push_back (d.get()); }
+            Node* d = edge.node;
+            tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), d), tailNodes.end());
+            if (d->disabled && d->connectionRefCount > 0) { d->disabled = false; work.push_back (d); }
         }
     }
 }

@@ -106,8 +106,7 @@ void WorkletNode::process()
     for (size_t i = 0; i < io.inputs.size(); ++i) io.inputs[i] = inputConnected ((int) i) ? &inputBus[i] : nullptr;
     for (size_t i = 0; i < io.outputs.size(); ++i)
     {
-        outputs[i].zero();
-        outputs[i].silent = false;
+        outputs[i].silent = true;
         io.outputs[i] = &outputs[i];
     }
     for (size_t k = 0; k < paramList.size(); ++k)
@@ -126,6 +125,8 @@ void WorkletNode::process()
     ctx.scriptHost->setTime (frame());
     std::string error;
     const int r = ctx.scriptHost->process (processor, io, error);
+    if (r < 0)
+        for (auto& o : outputs) o.zero();
     if (r <= 0) finish (r < 0, error);
 }
 }

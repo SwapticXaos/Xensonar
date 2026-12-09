@@ -10,8 +10,7 @@
    The page's shim (Resources/native_audio_shim.js) turns every AudioContext call into JSON command batches; the
    transport (Resources/native_audio_transport.js) sends them here. One xg::Engine per page context, created at the
    rate the page asked for (or the device rate) and resampled to the device when the two differ.
-   Back to the page, every ~10 ms when there is something: `ended` events, analyser snapshots, port messages; the clock
-   of each context (engine frame + wall-clock time of that frame) every 250 ms.
+   Back to the page, every ~10 ms: the clock of each context, `ended` events and analyser snapshots.
 
    Threads: open / post / upload / close and the timer run on the message thread; processBlock on the audio thread.
    The audio thread sees the contexts through a fixed table of atomic pointers; a context is deleted only after the
@@ -20,7 +19,6 @@ class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
     static constexpr int maxContexts = 32;
-    static constexpr double clockIntervalMs = 250;
 
     NativeAudioHost();
     ~NativeAudioHost() override;
@@ -29,17 +27,17 @@ public:
     juce::var open (const juce::String& session, int cid, double sampleRate);
     void post (const juce::String& session, int cid, const juce::String& json);
     void upload (const juce::String& session, int cid, int bufferId, double sampleRate, int length, const juce::Array<juce::var>& channelsBase64);
+    bool uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats);
     void setRunning (const juce::String& session, int cid, bool running);
     void close (const juce::String& session, int cid);
     void closeAll();
 
     double getDeviceRate() const                  { return deviceRate.load(); }
-    juce::int64 getDeviceSamples() const          { return deviceSamples.load (std::memory_order_relaxed); } // every callback, contexts or not
-    juce::int64 getBusyMicros() const             { return busyMicros.load (std::memory_order_relaxed); }    // time spent rendering
-    bool isInCallback() const                     { return audioInside.load(); }                             // one long callback counts as busy
     static bool hasWorklets()                     { return XG_HAVE_JSC != 0; }
+    juce::uint64 getBurstClamps() const           { return burstClamps.load (std::memory_order_relaxed); }
+    juce::uint64 getOverruns() const              { return overruns.load (std::memory_order_relaxed); }
+    double takeMaxBlockMs()                       { return maxBlockMs.exchange (0.0, std::memory_order_relaxed); }
     juce::var getStats() const;
-    juce::var getEventStats() const;              // what the timer sends to the page (per second)
     std::function<void (const juce::var& events)> sendEvents;   // message thread: deliver to the page
 
     // AudioProcessor
@@ -83,12 +81,8 @@ private:
         // message thread: what the page was told last
         juce::uint64 sentFrames = ~(juce::uint64) 0;
         bool sentRunning = false;
-        double sentClockAt = 0;
+        std::atomic<double> lastAudioTimeMs { 0.0 };
         std::atomic<float> peak { 0.0f };                    // since the last getStats()
-        // audio thread, at the start of each callback: the engine's frame and the wall clock (ms) at that moment.
-        // The page extrapolates its currentTime from this pair, independent of how long the clock event travels.
-        std::atomic<juce::uint64> stampFrames { 0 };
-        std::atomic<double> stampWall { 0.0 };
     };
 
     Context* find (const juce::String& session, int cid);
@@ -101,9 +95,8 @@ private:
     juce::String currentSession;
     std::atomic<bool> audioInside { false };
     std::atomic<double> deviceRate { 48000.0 };
-    std::atomic<juce::int64> deviceSamples { 0 }, busyMicros { 0 };
+    std::atomic<juce::uint64> burstClamps { 0 };
+    std::atomic<juce::uint64> overruns { 0 };
+    std::atomic<double> maxBlockMs { 0.0 };
     juce::AudioBuffer<float> scratch;
-    // message thread: what the timer sent to the page, for getEventStats()
-    double eventBytes = 0, eventCount = 0, eventWindowStart = 0;
-    double eventBytesPerSec = 0, eventsPerSec = 0;
 };
