@@ -19,6 +19,7 @@ class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
     static constexpr int maxContexts = 32;
+    static constexpr double clockIntervalMs = 150;
 
     NativeAudioHost();
     ~NativeAudioHost() override;
@@ -28,16 +29,21 @@ public:
     void post (const juce::String& session, int cid, const juce::String& json);
     void upload (const juce::String& session, int cid, int bufferId, double sampleRate, int length, const juce::Array<juce::var>& channelsBase64);
     bool uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats);
+    bool uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size);
     void setRunning (const juce::String& session, int cid, bool running);
     void close (const juce::String& session, int cid);
     void closeAll();
 
     double getDeviceRate() const                  { return deviceRate.load(); }
+    juce::int64 getDeviceSamples() const          { return deviceSamples.load (std::memory_order_relaxed); }
+    juce::int64 getBusyMicros() const             { return busyMicros.load (std::memory_order_relaxed); }
+    bool isInCallback() const                     { return audioInside.load(); }
     static bool hasWorklets()                     { return XG_HAVE_JSC != 0; }
     juce::uint64 getBurstClamps() const           { return burstClamps.load (std::memory_order_relaxed); }
     juce::uint64 getOverruns() const              { return overruns.load (std::memory_order_relaxed); }
     double takeMaxBlockMs()                       { return maxBlockMs.exchange (0.0, std::memory_order_relaxed); }
     juce::var getStats() const;
+    juce::var getEventStats() const;
     std::function<void (const juce::var& events)> sendEvents;   // message thread: deliver to the page
 
     // AudioProcessor
@@ -81,8 +87,12 @@ private:
         // message thread: what the page was told last
         juce::uint64 sentFrames = ~(juce::uint64) 0;
         bool sentRunning = false;
+        double sentClockAt = 0;
         std::atomic<double> lastAudioTimeMs { 0.0 };
         std::atomic<float> peak { 0.0f };                    // since the last getStats()
+        // audio thread, at the start of each callback: engine frame + system wall clock (ms)
+        std::atomic<juce::uint64> stampFrames { 0 };
+        std::atomic<double> stampWall { 0.0 };
     };
 
     Context* find (const juce::String& session, int cid);
@@ -91,12 +101,16 @@ private:
     void renderInto (Context&, juce::AudioBuffer<float>& out, int numSamples);
 
     std::array<std::atomic<Context*>, maxContexts> table {};   // audio thread reads
+    mutable std::mutex ownedMutex;                             // guards owned vector against /__xen_blob HTTP thread
     std::vector<std::unique_ptr<Context>> owned;               // message thread
     juce::String currentSession;
     std::atomic<bool> audioInside { false };
     std::atomic<double> deviceRate { 48000.0 };
+    std::atomic<juce::int64> deviceSamples { 0 }, busyMicros { 0 };
     std::atomic<juce::uint64> burstClamps { 0 };
     std::atomic<juce::uint64> overruns { 0 };
     std::atomic<double> maxBlockMs { 0.0 };
     juce::AudioBuffer<float> scratch;
+    double eventBytes = 0, eventCount = 0, eventWindowStart = 0;
+    double eventBytesPerSec = 0, eventsPerSec = 0;
 };

@@ -69,10 +69,12 @@ public:
         hooks[1] = { this, 1 };
         hooks[2] = { this, 2 };
         hooks[3] = { this, 3 };
+        hooks[4] = { this, 4 };
         JSObjectSetProperty (ctx, global, Str ("__xenPost"), JSObjectMake (ctx, hookClass, &hooks[0]), kJSPropertyAttributeNone, nullptr);
         JSObjectSetProperty (ctx, global, Str ("__xenLog"), JSObjectMake (ctx, hookClass, &hooks[1]), kJSPropertyAttributeNone, nullptr);
         JSObjectSetProperty (ctx, global, Str ("__xenUnb64"), JSObjectMake (ctx, hookClass, &hooks[2]), kJSPropertyAttributeNone, nullptr);
         JSObjectSetProperty (ctx, global, Str ("__xenB64"), JSObjectMake (ctx, hookClass, &hooks[3]), kJSPropertyAttributeNone, nullptr);
+        JSObjectSetProperty (ctx, global, Str ("__xenTakeBlob"), JSObjectMake (ctx, hookClass, &hooks[4]), kJSPropertyAttributeNone, nullptr);
         std::string error;
         if (! evaluate (kPrelude, error)) emitLog (2, "prelude: " + error);
         constructFn = function ("__xenConstruct");
@@ -415,12 +417,36 @@ private:
         return rv;
     }
 
+    static void freeByteArray (void* p, void*) { delete[] static_cast<uint8_t*> (p); }
+
+    static JSValueRef nativeTakeBlob (JscHost* host, JSContextRef c, JSValueRef arg)
+    {
+        if (! host || ! arg) return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
+        const int id = (int) JSValueToNumber (c, arg, nullptr);
+        auto b = host->graph.takeBlob (id);
+        if (! b.data || b.size == 0)
+        {
+            delete[] b.data;
+            return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
+        }
+        JSValueRef ex = nullptr;
+        JSObjectRef arr = JSObjectMakeTypedArrayWithBytesNoCopy (c, kJSTypedArrayTypeUint8Array, b.data, b.size,
+                                                                 &JscHost::freeByteArray, nullptr, &ex);
+        if (ex || ! arr)
+        {
+            delete[] b.data;
+            return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
+        }
+        return arr;
+    }
+
     static JSValueRef hook (JSContextRef c, JSObjectRef fn, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
     {
         auto* h = static_cast<Hook*> (JSObjectGetPrivate (fn));
         if (! h) return JSValueMakeUndefined (c);
         if (h->kind == 2) return argc >= 1 ? nativeUnb64 (c, argv[0]) : JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
         if (h->kind == 3) return argc >= 1 ? nativeB64 (c, argv[0]) : JSValueMakeString (c, Str (""));
+        if (h->kind == 4) return argc >= 1 ? nativeTakeBlob (h->host, c, argv[0]) : JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
         if (argc < 2) return JSValueMakeUndefined (c);
         if (h->kind == 0)
         {
@@ -441,7 +467,7 @@ private:
     double* statePtr = nullptr;
     uint64_t lastFrame = ~0ull;
     JSStringRef processName = nullptr, lengthName = nullptr;
-    Hook hooks[4];
+    Hook hooks[5];
 };
 }
 

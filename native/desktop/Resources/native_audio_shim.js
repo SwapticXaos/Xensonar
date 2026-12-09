@@ -564,25 +564,32 @@
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return u;
   }
-  function enc(v) {
+  function encBytes(tag, u8, blobCtx) {
+    if (u8.byteLength >= 4096 && blobCtx && blobCtx._transport && typeof blobCtx._transport.uploadBlob === 'function') {
+      const bid = blobCtx._nextBlobId++;
+      if (blobCtx._transport.uploadBlob(blobCtx._cid, bid, u8)) return { [TAG]: tag, ref: bid };
+    }
+    return { [TAG]: tag, b: b64(u8) };
+  }
+  function enc(v, blobCtx) {
     if (v === undefined) return { [TAG]: 'undefined' };
     if (v === null || typeof v !== 'object') {
       if (typeof v === 'number' && !Number.isFinite(v)) return { [TAG]: 'number', v: String(v) };
       return typeof v === 'bigint' ? Number(v) : typeof v === 'function' ? null : v;
     }
-    if (ArrayBuffer.isView(v)) return { [TAG]: v.constructor.name, b: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
-    if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return { [TAG]: 'ArrayBuffer', b: b64(new Uint8Array(v)) };
+    if (ArrayBuffer.isView(v)) return encBytes(v.constructor.name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength), blobCtx);
+    if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return encBytes('ArrayBuffer', new Uint8Array(v), blobCtx);
     if (typeof WebAssembly !== 'undefined' && v instanceof WebAssembly.Module) {
       const bytes = wasmBytes.get(v);
       if (!bytes) console.warn('[xensonar native audio] a WebAssembly.Module compiled before the native engine started cannot be sent to a worklet');
-      return bytes ? { [TAG]: 'WebAssembly.Module', b: b64(bytes) } : null;
+      return bytes ? encBytes('WebAssembly.Module', bytes, blobCtx) : null;
     }
-    if (Array.isArray(v)) return v.map(enc);
-    if (v instanceof Map) return { [TAG]: 'Map', e: [...v].map(([k, x]) => [enc(k), enc(x)]) };
-    if (v instanceof Set) return { [TAG]: 'Set', e: [...v].map(enc) };
+    if (Array.isArray(v)) return v.map((x) => enc(x, blobCtx));
+    if (v instanceof Map) return { [TAG]: 'Map', e: [...v].map(([k, x]) => [enc(k, blobCtx), enc(x, blobCtx)]) };
+    if (v instanceof Set) return { [TAG]: 'Set', e: [...v].map((x) => enc(x, blobCtx)) };
     if (v instanceof Date) return { [TAG]: 'Date', v: v.getTime() };
     const o = {};
-    for (const k of Object.keys(v)) o[k] = enc(v[k]);
+    for (const k of Object.keys(v)) o[k] = enc(v[k], blobCtx);
     return o;
   }
   function dec(v) {
@@ -662,7 +669,7 @@
     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
     postMessage(data) {
       const n = this._node;
-      n._ctx._send(['port', n._id, JSON.stringify(enc(data))]);
+      n._ctx._send(['port', n._id, JSON.stringify(enc(data, n._ctx))]);
     }
     start() {}
     close() { this._closed = true; }
@@ -690,7 +697,7 @@
       const forProcessor = { numberOfInputs: nIn, numberOfOutputs: nOut, parameterData: data, processorOptions: o.processorOptions };
       if (occ) forProcessor.outputChannelCount = occ;
       for (const k of ['channelCount', 'channelCountMode', 'channelInterpretation']) if (o[k] !== undefined) forProcessor[k] = o[k];
-      const spec = { name, numberOfInputs: nIn, numberOfOutputs: nOut, params, parameterData: data, processorOptions: JSON.stringify(enc(forProcessor)) };
+      const spec = { name, numberOfInputs: nIn, numberOfOutputs: nOut, params, parameterData: data, processorOptions: JSON.stringify(enc(forProcessor, ctx)) };
       if (occ) spec.outputChannelCount = occ;
       super(ctx, 'worklet', nIn, nOut, { spec: JSON.stringify(spec) }, { count: o.channelCount ?? 2, mode: o.channelCountMode ?? 'max', interp: o.channelInterpretation ?? 'speakers' });
       for (const k of ['channelCount', 'channelCountMode', 'channelInterpretation']) if (o[k] !== undefined) this[k] = o[k];
@@ -792,6 +799,9 @@
     get mediaStream() { return this._mediaStream; }
   }
 
+  // wall clock in ms with sub-ms resolution, comparable with the shell's (both read the system clock)
+  const wallNow = () => (performance.timeOrigin || 0) + performance.now();
+
   class NativeAudioContext extends EventTarget {
     constructor(options = {}, transport = null) {
       super();
@@ -799,6 +809,7 @@
       if (!this._transport) throw new Error('native audio transport missing');
       this._cid = nextContextId++;
       this._nextId = 1;
+      this._nextBlobId = 1;
       this._queue = []; this._flushPending = false;
       this._live = new Set();
       this._nodes = new Map();          // id -> WeakRef(node) for events
@@ -812,7 +823,7 @@
       this.__xenNative = true;
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
-      this._lastTimeFrame = 0;
+      this._clockWall = null; this._lastTimeFrame = 0;
       this._state = 'suspended';
       this.onstatechange = null;
       this.destination = new NativeDestination(this, info.channels || 2);
@@ -830,6 +841,12 @@
       this._flushPending = false;
       if (!this._queue.length) return;
       const q = this._queue; this._queue = [];
+      // live transport: batch carries page clock + wall time so xg_engine shifts late batches instead of dropping notes
+      // skip stamping while suspended, before the first clock, or on one-time module compile batches
+      if (this._transport.stamps && this._state === 'running' && this._clockFrames > 0
+          && !q.some((c) => c[0] === 'module')) {
+        q.unshift(['stamp', this._clockFrame(), wallNow()]);
+      }
       this._transport.post(this._cid, JSON.stringify(q));
     }
     _bufferId(b) {
@@ -850,6 +867,7 @@
         const age = Number.isFinite(e.ageMs) ? Math.min(25, Math.max(0, e.ageMs)) : 0;
         this._clockFrames = e.frames;
         this._clockPerf = performance.now() - age;
+        this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
         this._clockRunning = e.running !== false;
         if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
         return;
@@ -876,11 +894,23 @@
     }
     _track(node) { this._nodes.set(node._id, new WeakRef(node)); return node; }
     get sampleRate() { return this._sampleRate; }
-    get currentTime() {
+    _clockFrame() {
       let f = this._clockFrames;
       if (this._clockRunning && this._state === 'running') {
-        const ahead = (performance.now() - this._clockPerf) * this._sampleRate / 1000;
-        f += Math.min(Math.max(0, ahead), this._sampleRate * 0.02);
+        let ms = performance.now() - this._clockPerf;
+        let capMs = 20;
+        if (this._clockWall != null && typeof performance.timeOrigin === 'number') {
+          const w = wallNow() - this._clockWall;
+          if (w > -5 && w < 1000) { ms = w; capMs = 400; }
+        }
+        f += Math.min(Math.max(0, ms), capMs) * this._sampleRate / 1000;
+        if (f < this._lastTimeFrame) f = this._lastTimeFrame;
+      }
+      return f;
+    }
+    get currentTime() {
+      let f = this._clockFrame();
+      if (this._clockRunning && this._state === 'running') {
         f = Math.floor(f / 128) * 128;
         if (f < this._lastTimeFrame) f = this._lastTimeFrame;
         else this._lastTimeFrame = f;

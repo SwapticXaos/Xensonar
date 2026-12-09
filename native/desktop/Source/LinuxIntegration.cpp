@@ -60,7 +60,7 @@ namespace
         juce::int64 remaining = size;
         while (remaining > 0)
         {
-            const int want = (int) juce::jmin<juce::int64> (kBuf, remaining);
+            const int want = (int) std::min<juce::int64> (kBuf, remaining);
             const int gotA = inA->read (bufA.getData(), want);
             const int gotB = inB->read (bufB.getData(), want);
             if (gotA != want || gotB != want || std::memcmp (bufA.getData(), bufB.getData(), (size_t) want) != 0)

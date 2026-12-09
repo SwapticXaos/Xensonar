@@ -6,7 +6,8 @@
   const state = g.__xenState, post = g.__xenPost, log = g.__xenLog;
   const nativeUnb64 = typeof g.__xenUnb64 === 'function' ? g.__xenUnb64 : null;
   const nativeB64 = typeof g.__xenB64 === 'function' ? g.__xenB64 : null;
-  delete g.__xenState; delete g.__xenPost; delete g.__xenLog; delete g.__xenUnb64; delete g.__xenB64;
+  const nativeTakeBlob = typeof g.__xenTakeBlob === 'function' ? g.__xenTakeBlob : null;
+  delete g.__xenState; delete g.__xenPost; delete g.__xenLog; delete g.__xenUnb64; delete g.__xenB64; delete g.__xenTakeBlob;
   Object.defineProperty(g, 'currentFrame', { get: () => state[0], configurable: true });
   Object.defineProperty(g, 'currentTime', { get: () => state[0] / state[1], configurable: true });
   Object.defineProperty(g, 'sampleRate', { value: state[1], configurable: true });
@@ -52,6 +53,9 @@
     }
     return out;
   }
+  function getBytes(v) {
+    return (v.ref != null && nativeTakeBlob) ? nativeTakeBlob(v.ref) : unb64(v.b);
+  }
   const wasmBytes = new WeakMap();
   function enc(v) {
     if (v === undefined) return { [TAG]: 'undefined' };
@@ -80,13 +84,13 @@
     if (t !== undefined) {
       if (t === 'undefined') return undefined;
       if (t === 'number') return Number(v.v);
-      if (t === 'ArrayBuffer') return unb64(v.b).buffer;
-      if (t === 'WebAssembly.Module') { const bytes = unb64(v.b), m = new WebAssembly.Module(bytes); wasmBytes.set(m, bytes); return m; }
+      if (t === 'ArrayBuffer') return getBytes(v).buffer;
+      if (t === 'WebAssembly.Module') { const bytes = getBytes(v), m = new WebAssembly.Module(bytes); wasmBytes.set(m, bytes); return m; }
       if (t === 'Map') return new Map(v.e.map(([k, x]) => [dec(k), dec(x)]));
       if (t === 'Set') return new Set(v.e.map(dec));
       if (t === 'Date') return new Date(v.v);
       const C = g[t];
-      const u = unb64(v.b);
+      const u = getBytes(v);
       return C === DataView ? new DataView(u.buffer) : typeof C === 'function' ? new C(u.buffer) : u;
     }
     const o = {};

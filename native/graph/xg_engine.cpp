@@ -265,6 +265,13 @@ void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
     enqueue (b);
 }
 
+void Engine::uploadBlob (int id, const void* data, size_t size)
+{
+    auto* copy = size > 0 ? new uint8_t[size] : nullptr;
+    if (copy && data) std::memcpy (copy, data, size);
+    ctx.addBlob (id, copy, size);
+}
+
 void Engine::enqueue (Batch* b)
 {
     // order is kept: once something waits in the backlog, everything after it waits there too
@@ -511,6 +518,7 @@ void Engine::apply (Command& c)
         case Op::Port: if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); break;
         case Op::Stamp:
         {
+            if (c.x <= 0.0) break;   // page has not received its first clock stamp yet; never poison timeShift at boot
             const double late = now - c.x / ctx.sampleRate;    // > 0: the batch arrived after the time it was made for
             double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
             s = std::min (kShiftMax, std::max (s, late));
@@ -552,7 +560,13 @@ void Engine::applyPending()
     {
         if ((backHead.load (std::memory_order_relaxed) + 1) % kRing == backTail.load (std::memory_order_acquire)) break;   // wait for collect()
         Batch* b = toAudio[t];
-        for (auto& c : b->commands) apply (c);
+        bool hasModule = false;
+        for (const auto& c : b->commands) if (c.op == Command::Op::Module) { hasModule = true; break; }
+        for (auto& c : b->commands)
+        {
+            if (hasModule && c.op == Command::Op::Stamp) continue;
+            apply (c);
+        }
         t = (t + 1) % kRing;
         toTail.store (t, std::memory_order_release);
         const size_t h = backHead.load (std::memory_order_relaxed);

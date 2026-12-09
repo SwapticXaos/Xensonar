@@ -209,7 +209,12 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
     nodes[0] = std::move (d);
 }
 
-Context::~Context() = default;
+Context::~Context()
+{
+    std::lock_guard<std::mutex> l (blobMutex);
+    for (auto& [id, b] : blobs) delete[] b.data;
+    blobs.clear();
+}
 
 void Context::addNode (std::unique_ptr<Node> n)
 {

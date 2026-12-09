@@ -16,11 +16,15 @@ set(XEN_BUILD_ID "" CACHE STRING "Monotonic build identifier for clean upgrades"
 if(NOT XEN_BUILD_ID)
   string(TIMESTAMP XEN_BUILD_ID "%Y%m%d.%H%M" UTC)
 endif()
+# DESKTOP-GFX-01: cmake/patch_juce_webview.cmake lets the Linux web view draw with the GPU (see there)
+set(XEN_JUCE_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch_juce_webview.cmake)
 if(XEN_JUCE_DIR)
+  execute_process(COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=${XEN_JUCE_DIR} -P ${XEN_JUCE_PATCH})
   add_subdirectory(${XEN_JUCE_DIR} ${CMAKE_BINARY_DIR}/JUCE)
 else()
   include(FetchContent)
-  FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG ${XEN_JUCE_TAG} GIT_SHALLOW TRUE)
+  FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG ${XEN_JUCE_TAG} GIT_SHALLOW TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -DJUCE_DIR=<SOURCE_DIR> -P ${XEN_JUCE_PATCH})
   FetchContent_MakeAvailable(JUCE)
 endif()
 
@@ -56,7 +60,8 @@ target_sources(XenSonarDesktop PRIVATE
   Source/RackWindow.cpp
   Source/ShellComponent.cpp
   Source/LinuxIntegration.cpp
-  Source/WebAudioOutput.cpp)
+  Source/WebAudioOutput.cpp
+  Source/WebViewDrawing.cpp)
 
 # Linux (DESKTOP-LAT-02): a small GStreamer plugin gives WebKitGTK's Web Audio a low-latency sink. It is compiled into
 # the binary and written to the user's cache at start (WebAudioOutput.cpp). Needs libgstreamer1.0-dev to build;
