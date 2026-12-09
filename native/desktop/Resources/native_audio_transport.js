@@ -10,13 +10,18 @@
 (() => {
   'use strict';
   const KEY = 'xensonar.desktop.native-engine.v1';
-  let on = false;
-  try { on = localStorage.getItem(KEY) === '1'; } catch (_) {}
-  if (window.__xenNativeAudioInfo && window.__xenNativeAudioInfo.force) on = true;
+  const info = window.__xenNativeAudioInfo || { sampleRate: 48000 };
+  let on = !!(info.defaultOn && info.worklets);
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved === '1') on = true;
+    else if (saved === '0') on = false;
+  } catch (_) {}
+  if (info.force) on = true;
+  if (info.forceOff) on = false;
   if (!on || window.__xenNativeAudioTransport) return;
 
   const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const info = window.__xenNativeAudioInfo || { sampleRate: 48000 };
   const queue = [];
   let hooked = false, timer = 0;
   const backend = () => window.__JUCE__ && window.__JUCE__.backend;

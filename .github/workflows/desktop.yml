@@ -49,7 +49,7 @@ jobs:
           XEN_DESKTOP_LOG=start_linux.log XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux.txt
           grep -q '"pass": *true' selftest_linux.txt
           grep 'web audio: low-latency sink' start_linux.log   # the GStreamer sink was written and put on the plugin path
-          XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
+          XEN_DESKTOP_NATIVE_ENGINE=0 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
             timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_audio.txt
           grep -q '"pass": *true' selftest_linux_audio.txt
           # NATIVE-GRAPH-01: the native sound engine (clock, worklets on JavaScriptCore, media streams)
@@ -70,20 +70,24 @@ jobs:
       - name: packages (.deb, .tar.gz)
         run: |
           chmod 0755 native/desktop/packaging/linux/postinst
-          (cd build && cpack -G DEB && mv xensonar-*.deb ../XenSonar-Desktop-Linux-amd64.deb)
+          VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
+          BUILD_ID="$(sed -n 's/.*XEN_BUILD_ID:STRING=\(.*\)/\1/p' build/CMakeCache.txt)"
+          TAG="${VER}-${BUILD_ID}"
+          (cd build && cpack -G DEB && mv xensonar-*.deb "../XenSonar-Desktop-${TAG}-Linux-amd64.deb")
           # portable: one folder, double-click XenSonar; on its first start it offers to add itself to the applications menu
           mkdir -p portable/XenSonar
           cp build/XenSonarDesktop_artefacts/Release/XenSonar portable/XenSonar/
           strip portable/XenSonar/XenSonar
           cp native/desktop/Resources/icon.png portable/XenSonar/xensonar.png
           cp LICENSE.md native/desktop/packaging/linux/README.txt portable/XenSonar/
-          tar -C portable -czf XenSonar-Desktop-Linux-x86_64.tar.gz XenSonar
-          tar -tzvf XenSonar-Desktop-Linux-x86_64.tar.gz
+          tar -C portable -czf "XenSonar-Desktop-${TAG}-Linux-x86_64.tar.gz" XenSonar
+          ls -lh XenSonar-Desktop-*
+          tar -tzvf "XenSonar-Desktop-${TAG}-Linux-x86_64.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
           path: |
-            XenSonar-Desktop-Linux-*
+            XenSonar-Desktop-*
             selftest_linux*.txt
             start_linux.log
           retention-days: 14
@@ -202,6 +206,9 @@ jobs:
         run: |
           cd dist
           cat selftest_*.txt start_*.log > XenSonar-Desktop-Selftests.txt && rm -f selftest_*.txt start_*.log
+          # Keep stable latest/download aliases alongside the versioned Linux filenames
+          for f in XenSonar-Desktop-*-Linux-amd64.deb; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-amd64.deb; done
+          for f in XenSonar-Desktop-*-Linux-x86_64.tar.gz; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-x86_64.tar.gz; done
           sha256sum XenSonar-Desktop-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: build provenance (each file tied to this repository, workflow and commit)

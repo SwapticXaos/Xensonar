@@ -6,4 +6,34 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 fi
+
+# If the installing user previously added a portable copy to ~/.local/share/applications/xensonar.desktop,
+# GNOME/Ubuntu keeps launching that old portable binary instead of /usr/bin/XenSonar.
+# Remove only the shadowing launcher and binary folder (never touch user storage in ~/.local/share/XenSonar)
+# and record a marker so XenSonar transparently confirms the upgrade on next launch.
+TARGET_USER=""
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+  TARGET_USER="$SUDO_USER"
+elif [ -n "${PKEXEC_UID:-}" ] && [ "$PKEXEC_UID" != "0" ]; then
+  TARGET_USER="$(getent passwd "$PKEXEC_UID" 2>/dev/null | cut -d: -f1 || true)"
+fi
+if [ -n "$TARGET_USER" ]; then
+  TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
+  if [ -n "$TARGET_HOME" ] && [ -d "$TARGET_HOME" ]; then
+    LOCAL_ENTRY="$TARGET_HOME/.local/share/applications/xensonar.desktop"
+    LOCAL_APP="$TARGET_HOME/.local/share/XenSonar/app"
+    if [ -f "$LOCAL_ENTRY" ] && grep -q "XenSonar/app/XenSonar" "$LOCAL_ENTRY" 2>/dev/null; then
+      OLD_VER="$(cat "$LOCAL_APP/version.txt" 2>/dev/null || true)"
+      OLD_BLD="$(cat "$LOCAL_APP/build.txt" 2>/dev/null || true)"
+      rm -f "$LOCAL_ENTRY"
+      rm -rf "$LOCAL_APP"
+      if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q "$TARGET_HOME/.local/share/applications" || true
+      fi
+      mkdir -p "$TARGET_HOME/.config/XenSonar"
+      printf '%s|%s\n' "$OLD_VER" "$OLD_BLD" > "$TARGET_HOME/.config/XenSonar/upgraded-from-portable.txt"
+      chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/XenSonar" 2>/dev/null || true
+    fi
+  fi
+fi
 exit 0
