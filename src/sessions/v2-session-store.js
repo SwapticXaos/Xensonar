@@ -777,6 +777,62 @@ function __createXenMetaSessionStore(storage,quick){
   try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][factory-sounds-v2] Marker unavailable:',error)}
   return changed;
  }
+ /* STARTER-DEMOS-V2 (once): replace legacy Random Demo Pattern B/C starter tiles in "01 · Three Minor Worlds"
+    with 31 EDO Mikrotonale Jazz-Komposition and Barocke Fuge (Just Intonation). Marker: xensonar.starter-demos.v2. */
+ function __xenUpgradeStarterDemosV2(){
+  const marker='xensonar.starter-demos.v2';
+  try{if(storage.getItem(marker)==='ready')return false}catch{}
+  const factory=__xenStarterPresetRecords().primary;
+  const legacyMap=new Map([
+   ['xensonar-starter-random-demo-b-v1',__XenStarterDemoSpecs[1]],
+   ['xensonar-starter-random-demo-c-v1',__XenStarterDemoSpecs[2]]
+  ]);
+  const isLegacyItem=item=>(item?.kind==='material'||item?.kind==='rootFollow')&&legacyMap.has(item.id);
+  const remapItems=(items,colors)=>{
+   if(!Array.isArray(items)||!items.some(isLegacyItem))return null;
+   const nextColors=colors?{...colors}:null;
+   const nextItems=items.map(item=>{
+    if(!isLegacyItem(item))return item;
+    const spec=legacyMap.get(item.id),next={...item,id:spec.id,name:spec.name};
+    if(nextColors){
+     const oldKey=__xenMetaColorKey(item),newKey=__xenMetaColorKey(next);
+     const col=nextColors[oldKey]??factory.colors?.[newKey];
+     if(col)nextColors[newKey]={...col};
+     delete nextColors[oldKey];
+    }
+    return next;
+   });
+   return {items:nextItems,colors:nextColors};
+  };
+  const currentRecord={id:state.loadedId,name:state.name,items:state.items};
+  const hasLegacy=[...state.saved,state.activePalette,...(!state.dirty?[currentRecord]:[])].some(row=>
+   __xenStarterKnownRecord(row)&&Array.isArray(row.items)&&row.items.some(isLegacyItem));
+  let changed=false;
+  if(hasLegacy){
+   changed=!!update(n=>{
+    const patchRow=row=>{
+     if(!__xenStarterKnownRecord(row))return;
+     const mapped=remapItems(row.items,row.colors);
+     if(mapped){row.items=mapped.items;if(mapped.colors)row.colors=mapped.colors;}
+    };
+    for(const row of n.saved)patchRow(row);
+    if(n.activePalette)patchRow(n.activePalette);
+    if(!n.dirty&&__xenStarterKnownRecord({id:n.loadedId,name:n.name})){
+     const mapped=remapItems(n.items,n.colors);
+     if(mapped){n.items=mapped.items;if(mapped.colors)n.colors=mapped.colors;}
+    }
+   });
+   if(!changed)return false;
+  }
+  const active=state.activePalette,qBefore=quick.getItems();
+  if((!active?.id||__xenStarterKnownRecord(active))&&qBefore.some(isLegacyItem)){
+   const mapped=remapItems(qBefore,null);
+   if(mapped){quick.replaceItems(mapped.items);changed=true;}
+  }
+  if(changed){try{storage.setItem(__XenStarterPendingKey,'pending')}catch{}}
+  try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][starter-demos-v2] Marker unavailable:',error)}
+  return changed;
+ }
  function activeSongSources(source){
   const row=source.saved.find(row=>row.id===source.activePalette?.id);
   if(row?.songPerformance?.sources)return clone(row.songPerformance.sources);
@@ -1362,7 +1418,7 @@ function __createXenMetaSessionStore(storage,quick){
   upgradeStarterFactorySounds:()=>{
    if(dormant||!ensureHydrated())return false;
    const marker='xensonar.starter-factory-sounds.v1';
-   if(storage.getItem(marker)==='ready')return __xenUpgradeStarterSoundsV2();
+   if(storage.getItem(marker)==='ready'){const u2=__xenUpgradeStarterSoundsV2();return __xenUpgradeStarterDemosV2()||u2;}
    const factory=__xenStarterPresetRecords().primary;
    const isPristine=row=>row?.id===factory.id&&row.name===factory.name&&!row.legacyOrigin&&
      row.songPerformance==null&&row.roomSettings==null&&Array.isArray(row.items)&&
@@ -1381,7 +1437,8 @@ function __createXenMetaSessionStore(storage,quick){
     }))return false;
    }
    try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][factory-sounds] Marker unavailable:',error)}
-   return __xenUpgradeStarterSoundsV2()||hasOld;
+   const u2=__xenUpgradeStarterSoundsV2();
+   return __xenUpgradeStarterDemosV2()||u2||hasOld;
   },
   /* Installer is private in intent, but uses exactly the same validation and
      transaction boundary as manually saved sessions. It never starts playback. */

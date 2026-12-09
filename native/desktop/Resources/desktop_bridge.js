@@ -11,9 +11,21 @@
   const darkControls = () => {
     if (document.getElementById('xen-desktop-dark-controls')) return;
     const st = document.createElement('style'); st.id = 'xen-desktop-dark-controls';
+    const isLinux = /Linux/i.test((navigator && (navigator.platform || navigator.userAgent)) || '');
+    // WebKitGTK turns scrollbars zero-width/invisible during scroll when ::-webkit-scrollbar-thumb/track are styled
+    // without an explicit ::-webkit-scrollbar width/height. Give Linux desktop persistent, clearly visible scrollbars.
+    const linuxScrollbars = isLinux
+      ? ' :where(html,body,html *)::-webkit-scrollbar{width:11px;height:11px;background-color:#050608}'
+        + ' :where(html,body,html *)::-webkit-scrollbar-track{background-color:#050608}'
+        + ' :where(html,body,html *)::-webkit-scrollbar-thumb{background-color:#3b6b6f;border:2px solid #050608;border-radius:999px;min-height:28px;min-width:28px}'
+        + ' :where(html,body,html *)::-webkit-scrollbar-thumb:hover,:where(html,body,html *)::-webkit-scrollbar-thumb:active{background-color:#569b9b}'
+        + ' :where(html,body,html *)::-webkit-scrollbar-corner{background-color:#050608}'
+        + ' .f351-dialog .f351-side-dock::-webkit-scrollbar{width:0;height:0}'
+      : '';
     // the header is the window's drag zone (open hand); its controls keep the pointer
     st.textContent = ':root{color-scheme:dark} select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}'
-      + ' [data-xen-drag-zone] :is(button,a,select,input,label,[role=button]){cursor:pointer}';
+      + ' [data-xen-drag-zone] :is(button,a,select,input,label,[role=button]){cursor:pointer}'
+      + linuxScrollbars;
     (document.head || document.documentElement).appendChild(st);
   };
   if (document.documentElement) darkControls(); else document.addEventListener('readystatechange', darkControls, { once: true });

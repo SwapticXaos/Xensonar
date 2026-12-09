@@ -4,7 +4,7 @@
 /* DESKTOP-GFX-01: GPU vs CPU drawing for the embedded web view on Linux.
 
    JUCE hardcodes WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER (2) on Linux; cmake/patch_juce_webview.cmake patches JUCE
-   to choose ON_DEMAND (0) when XEN_WEBVIEW_GPU=1 is in the environment, and NEVER (2) otherwise.
+   to choose ALWAYS (1) when XEN_WEBVIEW_GPU=1 is in the environment, and NEVER (2) otherwise.
 
    The user chooses "auto" (default), "gpu", or "cpu" in the Native menu (~/.config/XenSonar/webview-drawing.txt);
    apply() resolves that once before any web view exists and exports XEN_WEBVIEW_GPU for the WebKit child process.

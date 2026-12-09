@@ -88,13 +88,14 @@ function __xenStarterIsDirectSynth(id){
 async function __xenStarterRenderDemo(){
  await u0e();
  if(!__XenQuick.adapters.has('material')||!__XenQuick.adapters.has('rootFollow'))throw Error('Open the Main Room to prepare starter materials.');
- const project=z7(4)[0].project,patterns=['patternA','patternB','patternC'],outputs=[];
- for(let i=0;i<patterns.length;i++){
-  const id=__XenStarterDemoIds[i],letter='ABC'[i],name='Random Demo · Pattern '+letter;
-  const loop=__xenStarterDemoComposer(project,patterns[i]);
+ const builtins=z7(4),outputs=[];
+ for(let i=0;i<__XenStarterDemoSpecs.length;i++){
+  const spec=__XenStarterDemoSpecs[i],id=spec.id,name=spec.name;
+  const choice=builtins.find(item=>item.id===spec.projectId)||builtins[0];
+  const loop=__xenStarterDemoComposer(choice.project,spec.pattern||'patternA');
   const config=L9e({loopComposer:loop});
   if(config?.sourceKind!=='synth'||config?.renderMode!=='direct'||!config.synthPattern?.notes?.length){
-   throw Error('Starter Pattern '+letter+' is not eligible for direct Melodic Loop synthesis.');
+   throw Error('Starter preset '+name+' is not eligible for direct Melodic Loop synthesis.');
   }
   let entry=bs().entries.find(item=>item.id===id);
   // Existing legacy audio remains available to Material Track. Migration only rebinds RFL.

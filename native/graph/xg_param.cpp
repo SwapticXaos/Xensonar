@@ -48,6 +48,12 @@ std::unique_ptr<ParamEvent> makeEvent (ParamEvent::Type type, float value, doubl
     e->type = type; e->value = value; e->time = time;
     return e;
 }
+size_t effectiveInsertFrame (size_t currentFrame, double now, double sampleRate)
+{
+    if (sampleRate > 0.0 && now > 0.0 && std::isfinite (now))
+        return std::max (currentFrame, (size_t) std::llround (now * sampleRate));
+    return currentFrame;
+}
 }
 
 double discreteTimeConstant (double timeConstant, double sampleRate) { return 1 - std::exp (-1 / (sampleRate * timeConstant)); }
@@ -66,7 +72,8 @@ std::unique_ptr<ParamEvent> ParamEvent::clone() const
 void Param::setValueAtTime (float v, double t, double now)
 {
     if (! (t >= 0)) return;
-    insertEvent (makeEvent (ParamEvent::Type::SetValue, v, std::max (t, now)), currentFrame, sampleRateForInsert);
+    insertEvent (makeEvent (ParamEvent::Type::SetValue, v, std::max (t, now)),
+                 effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
 
 void Param::linearRampToValueAtTime (float v, double t, float initial, double callTime, double now)
@@ -74,7 +81,7 @@ void Param::linearRampToValueAtTime (float v, double t, float initial, double ca
     if (! (t >= 0)) return;
     auto e = makeEvent (ParamEvent::Type::LinearRamp, v, std::max (t, now));
     e->initialValue = initial; e->callTime = callTime;
-    insertEvent (std::move (e), currentFrame, sampleRateForInsert);
+    insertEvent (std::move (e), effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
 
 void Param::exponentialRampToValueAtTime (float v, double t, float initial, double callTime, double now)
@@ -82,20 +89,21 @@ void Param::exponentialRampToValueAtTime (float v, double t, float initial, doub
     if (! (t >= 0) || v == 0) return;                          // Blink throws for 0 (and denormals)
     auto e = makeEvent (ParamEvent::Type::ExponentialRamp, v, std::max (t, now));
     e->initialValue = initial; e->callTime = callTime;
-    insertEvent (std::move (e), currentFrame, sampleRateForInsert);
+    insertEvent (std::move (e), effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
 
 void Param::setTargetAtTime (float target, double t, double timeConstant, double now)
 {
     if (! (t >= 0) || ! (timeConstant >= 0)) return;
     t = std::max (t, now);
+    const size_t frame = effectiveInsertFrame (currentFrame, now, sampleRateForInsert);
     if (timeConstant == 0)
-        insertEvent (makeEvent (ParamEvent::Type::SetValue, target, t), currentFrame, sampleRateForInsert);
+        insertEvent (makeEvent (ParamEvent::Type::SetValue, target, t), frame, sampleRateForInsert);
     else
     {
         auto e = makeEvent (ParamEvent::Type::SetTarget, target, t);
         e->timeConstant = timeConstant;
-        insertEvent (std::move (e), currentFrame, sampleRateForInsert);
+        insertEvent (std::move (e), frame, sampleRateForInsert);
     }
 }
 
@@ -103,14 +111,15 @@ void Param::setValueCurveAtTime (std::vector<float> curve, double t, double dura
 {
     if (! (t >= 0) || ! (duration > 0) || curve.size() < 2) return;
     t = std::max (t, now);
+    const size_t frame = effectiveInsertFrame (currentFrame, now, sampleRateForInsert);
     auto e = makeEvent (ParamEvent::Type::SetValueCurve, 0, t);
     e->duration = duration;
     e->curvePointsPerSecond = (double) (curve.size() - 1) / duration;
     e->curveEndValue = curve.back();
     const float endValue = curve.back();
     e->curve = std::move (curve);
-    if (! insertEvent (std::move (e), currentFrame, sampleRateForInsert)) return;
-    insertEvent (makeEvent (ParamEvent::Type::SetValueCurveEnd, endValue, t + duration), currentFrame, sampleRateForInsert);
+    if (! insertEvent (std::move (e), frame, sampleRateForInsert)) return;
+    insertEvent (makeEvent (ParamEvent::Type::SetValueCurveEnd, endValue, t + duration), frame, sampleRateForInsert);
 }
 
 bool Param::insertEvent (std::unique_ptr<ParamEvent> event, size_t frame, double sampleRate)

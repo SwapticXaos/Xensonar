@@ -138,7 +138,7 @@ async function run(){
   assert.equal(await page.evaluate(()=>location.protocol),'file:');
   assert.equal(await page.evaluate(()=>localStorage instanceof Storage),true);
   await page.evaluate(async()=>{if(!await window.__songP1().seed())throw Error('Real starter PCM preparation did not complete');});
-  const materials=await page.evaluate(()=>window.__songP1().materials().filter(e=>e.id.startsWith('xensonar-starter-random-demo-')&&e.blob instanceof Blob&&e.blob.size>44).map(e=>({kind:'material',id:e.id,name:e.name})));
+  const materials=await page.evaluate(()=>window.__songP1().materials().filter(e=>e.id.startsWith('xensonar-starter-')&&e.blob instanceof Blob&&e.blob.size>44).map(e=>({kind:'material',id:e.id,name:e.name})));
   assert.equal(materials.length,3,'three real durable starter PCM assets');
   await page.waitForFunction(ids=>ids.every(id=>window.__songP1().quick.adapters.get('material').entries.some(e=>e.id===id)),materials.map(e=>e.id));
   await page.evaluate(materials=>{

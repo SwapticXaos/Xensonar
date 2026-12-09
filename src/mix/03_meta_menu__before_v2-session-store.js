@@ -232,11 +232,20 @@ const __XenMainRoomSessionBridge=(()=>{
 const __XenStarterPrimaryId='built-in-starter-minor-worlds-v1';
 const __XenStarterSecondaryId='built-in-starter-alternate-views-v1';
 const __XenStarterPendingKey='xensonar.starter-demo-pending.v1';
-const __XenStarterDemoIds=Object.freeze(['a','b','c'].map(letter=>'xensonar-starter-random-demo-'+letter+'-v1'));
+const __XenStarterDemoIds=Object.freeze([
+ 'xensonar-starter-random-demo-a-v1',
+ 'xensonar-starter-31edo-jazz-v1',
+ 'xensonar-starter-ji-baroque-v1'
+]);
+const __XenStarterDemoSpecs=Object.freeze([
+ Object.freeze({id:__XenStarterDemoIds[0],name:'Random Demo · Pattern A',projectId:'builtin-random-demo-preset',pattern:'patternA'}),
+ Object.freeze({id:__XenStarterDemoIds[1],name:'31 EDO Mikrotonale Jazz-Komposition',projectId:'builtin-31edo-microtonal-jazz',pattern:'patternA'}),
+ Object.freeze({id:__XenStarterDemoIds[2],name:'Barocke Fuge (Just Intonation)',projectId:'builtin-ji-baroque-fugue',pattern:'patternA'})
+]);
 function __xenStarterDemoReferences(){
- return __XenStarterDemoIds.flatMap((id,i)=>[
-  {kind:'material',id,name:'Random Demo · Pattern '+ 'ABC'[i]},
-  {kind:'rootFollow',id,name:'Random Demo · Pattern '+ 'ABC'[i]}]);
+ return __XenStarterDemoSpecs.flatMap(({id,name})=>[
+  {kind:'material',id,name},
+  {kind:'rootFollow',id,name}]);
 }
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */

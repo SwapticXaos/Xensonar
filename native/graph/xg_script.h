@@ -35,6 +35,8 @@ public:
     virtual void setTime (uint64_t frame) = 0;   // currentFrame / currentTime of the next quantum
 };
 
+class NativeWorkletProcessor;
+
 /* AudioWorkletNode. Options (create command): name, numberOfInputs, numberOfOutputs, outputChannelCount [..],
    params [[name, default, min, max, "a-rate"|"k-rate"], ...], parameterData {name: value}, processorOptions (JSON
    text, tagged as above). Follows Blink's AudioWorkletHandler: the processor counts as a started source while it is
@@ -63,6 +65,7 @@ private:
     std::vector<std::pair<std::string, Param*>> paramList;
     std::vector<std::vector<float>> paramValues;
     std::vector<std::string> pendingMessages;
+    std::unique_ptr<NativeWorkletProcessor> nativeProc;
     void* processor = nullptr;
     enum class State { Pending, Running, Finished } state = State::Pending;
     WorkletIO io;
