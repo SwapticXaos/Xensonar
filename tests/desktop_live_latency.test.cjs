@@ -779,8 +779,9 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   const nativeWorkletsH = read('native/graph/xg_native_worklets.h');
   const rackJs = read('src/rhythm/02_bass_and_rack.js');
 
-  // 1. 15ms clock cadence (inside 20ms shim fallback cap) + outgoing analyser coalescing + stats
-  assert.match(hostH, /clockIntervalMs = 15\.0/);
+  // 1. 32ms PLL-fed standalone clock cadence + 12ms low-priority return-IPC coalescing + outgoing analyser dedup + stats
+  assert.match(hostH, /clockIntervalMs = 32\.0/);
+  assert.match(hostH, /lowPriorityBatchMs = 12\.0/);
   assert.match(hostCpp, /Bouncer on return IPC: keep only the latest Analyser snapshot per node/);
   assert.match(hostCpp, /"droppedControlBatches"/);
 
@@ -1346,5 +1347,180 @@ test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janito
   assert.match(hostCpp, /o->setProperty \("pressure",/);
   assert.match(ownSrc, /drosselnWalzeBedOnly\(\)\{if\(this\.disposed\)return;let t=-1;for\(const n of this\.cylinders\)\{if\(!n\.inUse\)continue;/);
 });
+
+test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33ms analyser pacing, native worklet skip, 2D canvas GPU, room prewarm & zero-layout playheads', async () => {
+  // 1. Smooth PLL clock eliminates ±5ms PipeWire/ALSA stamp jitter & WebKitGTK 1ms coarsening stutter
+  let fakeNow = 1000.0;
+  const posted = [];
+  const shimSrc = read('native/desktop/Resources/native_audio_shim.js');
+  const sandbox = {
+    console,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    WeakRef,
+    FinalizationRegistry,
+    Float32Array,
+    Float64Array,
+    Uint8Array,
+    Uint16Array,
+    Uint32Array,
+    Int16Array,
+    Int32Array,
+    ArrayBuffer,
+    DataView,
+    Promise,
+    Error,
+    TypeError,
+    RangeError,
+    JSON,
+    Date,
+    isFinite,
+    isNaN,
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { timeOrigin: 1700000000000, now: () => fakeNow },
+    URL: {
+      createObjectURL: (blob) => `blob:test/${blob.__id || 1}`,
+      revokeObjectURL: () => {},
+    },
+    Blob: class FakeBlob {
+      constructor(parts) { this._text = parts.join(''); this.__id = Math.random(); }
+      async text() { return this._text; }
+    },
+    fetch: async () => ({ text: async () => '' }),
+    DOMException: class FakeDOMException extends Error { constructor(m, n) { super(m); this.name = n; } },
+    EventTarget: globalThis.EventTarget,
+    Event: globalThis.Event,
+    MessageChannel: globalThis.MessageChannel,
+    addEventListener() {},
+    removeEventListener() {},
+    __xenNativeAudioTransport: {
+      stamps: true,
+      open(cid, opts) { return { sampleRate: opts.sampleRate || 48000, baseLatency: 128 / 48000, outputLatency: 0.005333, channels: 2, worklets: true, autoStart: false }; },
+      post(cid, json) { posted.push({ cid, cmds: JSON.parse(json) }); },
+      upload() {},
+      resume() {},
+      suspend() {},
+      close() {},
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  vm.runInNewContext(shimSrc, sandbox, { filename: 'native_audio_shim.js' });
+
+  const ctx = new sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  // First clock snap establishes anchor at t=1000ms -> 48000 frames (1.000s)
+  sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 48000, wall: 1700000000000 + fakeNow, ageMs: 0, running: true }]);
+  assert.equal(ctx.currentTime, 1.0);
+
+  // Advance wall clock in 16.667ms rAF steps while injecting noisy ±5ms jittery 32ms clock stamps
+  const smoothDeltas = [];
+  let prevCur = ctx.currentTime;
+  let prevTs = ctx.getOutputTimestamp().contextTime;
+  for (let frame = 1; frame <= 30; frame++) {
+    fakeNow += 16.6667;
+    if (frame % 2 === 0) {
+      const trueFrames = Math.round(48000 + (fakeNow - 1000.0) * 48);
+      const jitterFrames = (frame % 4 === 0 ? 240 : -240); // ±5ms PipeWire jitter!
+      sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: trueFrames + jitterFrames, wall: 1700000000000 + fakeNow, ageMs: 0, running: true }]);
+    }
+    const cur = ctx.currentTime;
+    const ts = ctx.getOutputTimestamp();
+    assert.ok(cur >= prevCur, `PLL currentTime must stay monotonic (${cur} >= ${prevCur})`);
+    assert.ok(ts.contextTime >= prevTs, `PLL getOutputTimestamp().contextTime must stay monotonic (${ts.contextTime} >= ${prevTs})`);
+    // getOutputTimestamp().contextTime is unquantized smooth PLL time; currentTime is 128-frame quantized within 1 quantum
+    const diffSec = Math.abs((ts.contextTime + ctx.outputLatency) - cur);
+    assert.ok(diffSec <= (128 / 48000) + 1e-6,
+      `currentTime (${cur}) and getOutputTimestamp+outputLatency (${ts.contextTime + ctx.outputLatency}) should agree within 1 quantum, diff=${diffSec}`);
+    smoothDeltas.push((ts.contextTime - prevTs) * 1000);
+    prevCur = cur;
+    prevTs = ts.contextTime;
+  }
+  const minDelta = Math.min(...smoothDeltas);
+  const maxDelta = Math.max(...smoothDeltas);
+  assert.ok(minDelta > 15.0 && maxDelta < 18.5,
+    `PLL rAF frame steps should stay silky-smooth (~16.67ms) despite ±5ms stamp jitter, got [${minDelta.toFixed(2)}, ${maxDelta.toFixed(2)}]ms`);
+
+  // 2. NativeAnalyserNode._request() paces live requests to >= 33ms (~30 Hz) even after snapshot arrives
+  posted.length = 0;
+  const analyser = ctx.createAnalyser();
+  ctx._flush();
+  const reqCount1 = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'analyse').length;
+  assert.equal(reqCount1, 1, 'initial analyser creation sends first snapshot request');
+  // Snapshot returns immediately so _reqPending clears, testing the 33ms cadence gate itself
+  analyser._onSnapshot(new Float32Array(analyser.fftSize));
+  const buf = new Float32Array(analyser.fftSize);
+  // Calling again 16ms later should be throttled (no duplicate IPC)
+  fakeNow += 16;
+  posted.length = 0;
+  analyser.getFloatTimeDomainData(buf);
+  ctx._flush();
+  const reqCount2 = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'analyse').length;
+  assert.equal(reqCount2, 0, 'analyser read within 33ms live pacing window must not spam IPC');
+  // Calling after >= 33ms sends fresh request
+  fakeNow += 20;
+  posted.length = 0;
+  analyser.getFloatTimeDomainData(buf);
+  ctx._flush();
+  const reqCount3 = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'analyse').length;
+  assert.equal(reqCount3, 1, 'analyser read after 33ms window sends next request');
+
+  // 3. NativeAudioWorklet.addModule skips redundant ['module', code] IPC when all processors are native C++
+  posted.length = 0;
+  const nativeProcCode = `
+    class P extends AudioWorkletProcessor { process() { return true; } }
+    registerProcessor('xen-psylab-v1', P);
+  `;
+  sandbox.fetch = async () => ({ ok: true, text: async () => nativeProcCode });
+  await ctx.audioWorklet.addModule('blob:native-psylab');
+  ctx._flush();
+  const nativeModCmds = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'module');
+  assert.equal(nativeModCmds.length, 0, 'native C++ worklet processor must NOT send redundant [module, code] IPC to JSC');
+
+  // Custom non-native JS worklet STILL sends ['module', code] IPC
+  posted.length = 0;
+  const jsProcCode = `
+    class CustomP extends AudioWorkletProcessor { process() { return true; } }
+    registerProcessor('custom-js-proc-v1', CustomP);
+  `;
+  sandbox.fetch = async () => ({ ok: true, text: async () => jsProcCode });
+  await ctx.audioWorklet.addModule('blob:custom-js');
+  ctx._flush();
+  const jsModCmds = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'module');
+  assert.equal(jsModCmds.length, 1, 'non-native JS worklet processor must still ship [module, code] IPC');
+
+  await ctx.close();
+
+  // 4. WebKitGTK 2D canvas GPU acceleration + Desktop idle/hover room pre-warming + zero-layout/zero-rerender playheads
+  const cmakePatch = read('native/desktop/cmake/patch_juce_webview.cmake');
+  const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
+  const bassEditorJs = read('src/runtime/instrument/12_rhythm_and_bass_editor.js');
+  const djStageJs = read('src/ui/07_dj_mix_stage.js');
+  const canonicalJs = read('src/rooms/canonical.js');
+
+  assert.match(cmakePatch, /webkit_settings_set_enable_2d_canvas_acceleration/);
+  assert.match(cmakePatch, /webkit_settings_set_enable_webgl/);
+  assert.match(bridgeJs, /DESKTOP-PREWARM-01/);
+  assert.match(bridgeJs, /__xenNativeAudioPressure/);
+  assert.match(bridgeJs, /pointerenter/);
+  assert.match(bassEditorJs, /translate3d\(/);
+  assert.match(bassEditorJs, /domListsRef/);
+  assert.match(djStageJs, /scaleX\(/);
+  assert.match(djStageJs, /translate3d\(/);
+  assert.match(canonicalJs, /__xenPlayheadGeo/);
+  assert.match(canonicalJs, /clipPreviewBus:__phBus/);
+});
+
 
 

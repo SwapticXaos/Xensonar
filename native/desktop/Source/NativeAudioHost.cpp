@@ -303,7 +303,7 @@ static juce::String floatsToBase64 (const std::vector<float>& f)
 
 void NativeAudioHost::timerCallback()
 {
-    juce::Array<juce::var> events;
+    juce::Array<juce::var> urgentEvents;
     const double nowMs = juce::Time::getMillisecondCounterHiRes();
     for (auto& c : owned)
     {
@@ -323,20 +323,37 @@ void NativeAudioHost::timerCallback()
             auto* o = new juce::DynamicObject();
             o->setProperty ("ctx", c->cid);
             o->setProperty ("node", e.node);
+            bool urgent = false;
             switch (e.kind)
             {
                 case xg::OutEvent::Kind::Ended: o->setProperty ("type", "ended"); break;
-                case xg::OutEvent::Kind::Analyser: o->setProperty ("type", "analyser"); o->setProperty ("data", floatsToBase64 (e.data)); break;
-                case xg::OutEvent::Kind::Pcm: o->setProperty ("type", "pcm"); o->setProperty ("data", floatsToBase64 (e.data)); break;
-                case xg::OutEvent::Kind::Message: o->setProperty ("type", "message"); o->setProperty ("text", juce::String (e.text)); break;
+                case xg::OutEvent::Kind::Analyser:
+                    o->setProperty ("type", "analyser");
+                    o->setProperty ("data", floatsToBase64 (e.data));
+                    // Replace any older queued analyser snapshot for the same (ctx, node)
+                    for (int di = deferredLowPri.size(); di-- > 0;)
+                    {
+                        const auto& d = deferredLowPri[di];
+                        if (d["type"].toString() == "analyser" && (int) d["ctx"] == c->cid && (int) d["node"] == e.node)
+                            deferredLowPri.remove (di);
+                    }
+                    break;
+                case xg::OutEvent::Kind::Pcm: o->setProperty ("type", "pcm"); o->setProperty ("data", floatsToBase64 (e.data)); urgent = true; break;
+                case xg::OutEvent::Kind::Message: o->setProperty ("type", "message"); o->setProperty ("text", juce::String (e.text)); urgent = true; break;
             }
-            events.add (juce::var (o));
+            if (urgent) urgentEvents.add (juce::var (o));
+            else deferredLowPri.add (juce::var (o));
         }
         const auto frames = (juce::uint64) c->engine.framesRendered();
         const bool running = c->running.load();
-        // Fast 3 ms timer ships ended/message/analyser immediately; clock events carry wall-clock stamps + ageMs
-        // paced at clockIntervalMs (15 ms, inside the shim's 20 ms fallback cap) without idle IPC spam.
-        if (running != c->sentRunning || (frames != c->sentFrames && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs)))
+        const bool stateChanged = (running != c->sentRunning);
+        const bool clockDue = (frames != c->sentFrames && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
+        const bool piggybackDue = (! urgentEvents.isEmpty() || (! deferredLowPri.isEmpty() && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
+                                  && frames != c->sentFrames && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
+        // Urgent worklet messages/PCM ship immediately on the 3 ms timer; Ended/Analyser coalesce at 12 ms
+        // and standalone clock ticks pace at 32 ms (smoothed by the shim's PLL) to keep WebKitGTK's
+        // evaluateJavascript IPC rate low so 60/120 Hz requestAnimationFrame playheads never stutter.
+        if (stateChanged || clockDue || piggybackDue)
         {
             c->sentClockAt = nowMs;
             c->sentFrames = frames;
@@ -356,13 +373,23 @@ void NativeAudioHost::timerCallback()
             o->setProperty ("ageMs", ageMs);
             if (pressure > 0.0f) o->setProperty ("pressure", std::round (pressure * 1000.0f) / 1000.0f);
             else o->setProperty ("pressure", 0.0);
-            events.add (juce::var (o));
+            urgentEvents.add (juce::var (o));
         }
     }
-    if (! events.isEmpty() && sendEvents)
+    const bool flushLowPri = ! deferredLowPri.isEmpty()
+                             && (! urgentEvents.isEmpty() || lastLowPriFlushMs <= 0.0
+                                 || (nowMs - lastLowPriFlushMs >= lowPriorityBatchMs)
+                                 || deferredLowPri.size() >= 64);
+    if (flushLowPri)
     {
-        const juce::var v (events);
-        eventCount += events.size();
+        for (auto& ev : deferredLowPri) urgentEvents.add (ev);
+        deferredLowPri.clearQuick();
+        lastLowPriFlushMs = nowMs;
+    }
+    if (! urgentEvents.isEmpty() && sendEvents)
+    {
+        const juce::var v (urgentEvents);
+        eventCount += urgentEvents.size();
         sendEvents (v);
     }
     if (nowMs - eventWindowStart >= 1000.0)

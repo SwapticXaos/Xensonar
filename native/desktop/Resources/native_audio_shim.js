@@ -451,6 +451,8 @@
     _request() {
       const now = performance.now();
       if (this._reqPending && now - this._reqAt < 50) return;
+      // Live visual meters/analysers run smoothly at ~30 Hz; pacing avoids 60 Hz x 11 KB Base64 IPC storms across rooms.
+      if (this._ctx._transport.stamps && this._reqAt > 0 && now - this._reqAt < 33) return;
       this._reqPending = true;
       this._reqAt = now;
       this._ctx._send(['analyse', this._id]);
@@ -657,6 +659,22 @@
       .replace(/(^|[;\n\r])\s*export\s+(?=(?:async\s+)?(?:function|class|const|let|var)\b)/g, '$1');
   }
 
+  // Processors implemented natively in C++ (native/graph/xg_native_worklets.cpp): when a worklet module registers
+  // ONLY native processors on the live transport, skip sending the JS source over IPC and evaluating it in JSC on
+  // the audio thread — eliminates room-boot JSC compile stalls with zero behavior change.
+  const NATIVE_WORKLET_PROCESSORS = new Set([
+    'xensonar-raw-resident-v1',
+    'xen-drum-voices',
+    'xen-bass-voices',
+    'xensonar-eq-live-v2',
+    'xensonar-particle-resident-v1',
+    'xen-nodal-hold-pcm-nh01',
+    'xen-lane-time-pitch-v1',
+    'xen-material-phase-v1',
+    'xensonar-myzel-g',
+    'xen-psylab-v1',
+  ]);
+
   /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
      read here as well (the node's AudioParams must exist as soon as it is constructed). */
   class NativeAudioWorklet {
@@ -678,7 +696,12 @@
           if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
           dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
         }
-        for (const [name, d] of found) this._processors.set(name, Array.from(d || []));
+        let allNative = found.size > 0;
+        for (const [name, d] of found) {
+          this._processors.set(name, Array.from(d || []));
+          if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
+        }
+        if (ctx._transport.stamps && allNative) return;
         // Isolate each module in its own lexical scope (matching ES module isolation in Chromium)
         // so minified top-level bindings across different worklets never overwrite each other in JSC.
         ctx._send(['module', '(function(){\n' + code + '\n})();']);
@@ -979,6 +1002,7 @@
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
       this._clockWall = null; this._lastTimeFrame = 0;
+      this._pllFrame = 0; this._pllPerf = this._clockPerf; this._pllValid = false;
       this._state = 'suspended';
       this.onstatechange = null;
       this.destination = new NativeDestination(this, info.channels || 2);
@@ -1083,12 +1107,42 @@
     }
     _event(e) {
       if (e.type === 'clock') {
+        const perfNow = performance.now();
         const age = Number.isFinite(e.ageMs) ? Math.min(25, Math.max(0, e.ageMs)) : 0;
+        const wasRunning = this._clockRunning;
         this._clockFrames = e.frames;
-        this._clockPerf = performance.now() - age;
+        this._clockPerf = perfNow - age;
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
         this._clockRunning = e.running !== false;
-        if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+        // Phase-locked loop (PLL) anchor: smoothly tracks the native audio clock across 32ms IPC ticks without
+        // snapping or stalling against WebKitGTK's 1ms performance.now() quantization or PipeWire/ALSA block jitter.
+        let elapsedMs = age;
+        if (this._clockWall != null && typeof performance.timeOrigin === 'number') {
+          const w = wallNow() - this._clockWall;
+          if (w > -15 && w < 1000) elapsedMs = Math.max(0, w);
+        }
+        const measuredNow = e.frames + elapsedMs * this._sampleRate / 1000;
+        if (!this._clockRunning) {
+          this._pllFrame = e.frames;
+          this._pllPerf = perfNow;
+          this._pllValid = true;
+          if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+        } else if (!this._pllValid || !wasRunning) {
+          this._pllFrame = measuredNow;
+          this._pllPerf = perfNow;
+          this._pllValid = true;
+          if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+        } else {
+          const predictedNow = this._pllFrame + Math.max(0, perfNow - this._pllPerf) * this._sampleRate / 1000;
+          const err = measuredNow - predictedNow;
+          if (Math.abs(err) > this._sampleRate * 0.04) {
+            this._pllFrame = measuredNow;
+            if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+          } else {
+            this._pllFrame = predictedNow + err * 0.14;
+          }
+          this._pllPerf = perfNow;
+        }
         if (typeof e.pressure === 'number' && Number.isFinite(e.pressure)) {
           root.__xenNativeAudioPressure = this._clockRunning ? Math.max(0, Math.min(1, e.pressure)) : 0;
         } else if (!this._clockRunning) {
@@ -1122,13 +1176,15 @@
     _clockFrame() {
       let f = this._clockFrames;
       if (this._clockRunning && this._state === 'running') {
-        let ms = performance.now() - this._clockPerf;
-        let capMs = 20;
-        if (this._clockWall != null && typeof performance.timeOrigin === 'number') {
-          const w = wallNow() - this._clockWall;
-          if (w > -5 && w < 1000) { ms = w; capMs = 400; }
+        const perfNow = performance.now();
+        const capMs = (this._clockWall != null && typeof performance.timeOrigin === 'number') ? 400 : 20;
+        const maxFrame = this._clockFrames + capMs * this._sampleRate / 1000;
+        if (this._pllValid) {
+          f = Math.min(maxFrame, this._pllFrame + Math.max(0, perfNow - this._pllPerf) * this._sampleRate / 1000);
+        } else {
+          const ms = Math.min(Math.max(0, perfNow - this._clockPerf), capMs);
+          f += ms * this._sampleRate / 1000;
         }
-        f += Math.min(Math.max(0, ms), capMs) * this._sampleRate / 1000;
         if (f < this._lastTimeFrame) f = this._lastTimeFrame;
       }
       return f;
@@ -1172,7 +1228,8 @@
       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
     }
     getOutputTimestamp() {
-      return { contextTime: Math.max(0, this.currentTime - (this._outputLatency || 0)), performanceTime: performance.now() };
+      const smoothSec = this._clockFrame() / this._sampleRate;
+      return { contextTime: Math.max(0, smoothSec - (this._outputLatency || 0)), performanceTime: performance.now() };
     }
 
     createGain() { return this._track(new NativeGainNode(this)); }

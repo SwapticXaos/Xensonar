@@ -404,6 +404,89 @@
     window: (action, dx = 0, dy = 0) => call('xenWindow', action, dx, dy)
   });
 
+  /* DESKTOP-PREWARM-01: On Desktop (where index.html is already in RAM, and WebKitGTK/JSC direct-evals lazy rooms
+     3-5x slower than Chromium V8), gently pre-warm deferred rooms & chunks in topological dependency order during
+     idle slices and on room-button hover/focus so switching rooms is instantaneous instead of freezing 0.5-2s.
+     Browser builds never load desktop_bridge.js, so browser cold-boot contracts remain 100% untouched. */
+  {
+    const prewarmQueue = [
+      ['chunk', 'forge-hearing-ui'],
+      ['room',  'canonical'],
+      ['chunk', 'wave-editor-dsp'],
+      ['chunk', 'wave-editor-ui'],
+      ['room',  'multitrack'],
+      ['chunk', 'forge-engines'],
+      ['room',  'lab'],
+      ['room',  'nodal'],
+      ['room',  'psylab'],
+      ['room',  'xenpolar'],
+      ['chunk', 'wave-spaint'],
+      ['chunk', 'forge-fractalia'],
+      ['chunk', 'forge-stamps'],
+    ];
+    let prewarmIdx = 0;
+    let prewarmScheduled = false;
+    const warmOne = (kind, key) => {
+      const loader = window.__XenLazyLoader;
+      if (!loader || typeof loader.isLoaded !== 'function') return false;
+      if (loader.isLoaded(kind, key)) return false;
+      try {
+        if (kind === 'room') loader.loadRoom(key);
+        else if (kind === 'chunk') loader.loadChunk(key);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+    const scheduleNext = (delayMs) => {
+      if (prewarmScheduled || prewarmIdx >= prewarmQueue.length) return;
+      prewarmScheduled = true;
+      setTimeout(() => {
+        prewarmScheduled = false;
+        // Skip during automated self-tests or while audio thread is under load or window is hidden
+        if (window.__xenSelfTestReport || document.hidden || (window.__xenNativeAudioPressure || 0) > 0.25) {
+          scheduleNext(1000);
+          return;
+        }
+        const run = () => {
+          while (prewarmIdx < prewarmQueue.length) {
+            const [kind, key] = prewarmQueue[prewarmIdx++];
+            if (warmOne(kind, key)) break;
+          }
+          if (prewarmIdx < prewarmQueue.length) scheduleNext(420);
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(run, { timeout: 600 });
+        } else {
+          run();
+        }
+      }, delayMs);
+    };
+    // Hover / focus prefetch on room switch buttons: warm target room ~150-300ms before click completes
+    const roomByLabel = (el) => {
+      if (!el || typeof el.closest !== 'function') return null;
+      const btn = el.closest('button,[role="tab"],[role="button"]');
+      if (!btn) return null;
+      const raw = ((btn.getAttribute('data-room') || btn.getAttribute('aria-label') || btn.textContent || '')).toLowerCase();
+      if (/melodic|canonical|loop/.test(raw) && !/root\s*follow|material/.test(raw)) return 'canonical';
+      if (/spectral|forge|lab/.test(raw)) return 'lab';
+      if (/multitrack/.test(raw)) return 'multitrack';
+      if (/psylab|psychedelic/.test(raw)) return 'psylab';
+      if (/nodal|topology|installation/.test(raw)) return 'nodal';
+      if (/variante|xenpolar/.test(raw)) return 'xenpolar';
+      return null;
+    };
+    const onHoverPrefetch = (ev) => {
+      if (window.__xenSelfTestReport) return;
+      const room = roomByLabel(ev.target);
+      if (room) warmOne('room', room);
+    };
+    document.addEventListener('pointerenter', onHoverPrefetch, true);
+    document.addEventListener('focusin', onHoverPrefetch, true);
+    window.addEventListener('load', () => scheduleNext(1800), { once: true });
+    if (document.readyState === 'complete') scheduleNext(1800);
+  }
+
   /* The NATIVE RACK / ROUTE buttons moved into the page's header (desktop menu where the browser shows "Download App",
      DESKTOP-WIN-01): in the corner they covered the instrument. */
 })();

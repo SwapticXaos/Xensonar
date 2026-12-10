@@ -19,7 +19,8 @@ class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
     static constexpr int maxContexts = 32;
-    static constexpr double clockIntervalMs = 15.0;
+    static constexpr double clockIntervalMs = 32.0;
+    static constexpr double lowPriorityBatchMs = 12.0;
 
     NativeAudioHost();
     ~NativeAudioHost() override;
@@ -112,6 +113,8 @@ private:
     std::atomic<double> maxBlockMs { 0.0 };
     std::atomic<float> rtLoad { 0.0f };                        // smoothed processBlock elapsed/budget ratio for beat-protection governor
     juce::AudioBuffer<float> scratch;
+    juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs
+    double lastLowPriFlushMs = 0.0;
     double eventBytes = 0, eventCount = 0, eventWindowStart = 0;
     double eventBytesPerSec = 0, eventsPerSec = 0;
 };

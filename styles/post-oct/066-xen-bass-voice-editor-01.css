@@ -40,7 +40,7 @@
 .xen-bass-lane-tabs button[aria-pressed="true"]{border-color:rgba(253,230,138,.85);background:rgba(112,26,117,.78);color:#fef08a}
 .xen-bass-lane-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:10px;color:rgba(245,208,254,.7)}
 .xen-bass-marquee{position:absolute;pointer-events:none;z-index:6;border:1px solid rgba(103,232,249,.85);background:rgba(34,211,238,.16);border-radius:2px}
-.xen-bass-playhead{position:absolute;top:0;bottom:0;width:1.5px;pointer-events:none;z-index:3;opacity:.48;background:linear-gradient(180deg,rgba(253,224,71,.9),rgba(34,211,238,.45));box-shadow:0 0 6px rgba(253,224,71,.35)}
+.xen-bass-playhead{position:absolute;top:0;bottom:0;left:0;width:1.5px;pointer-events:none;z-index:3;opacity:.48;will-change:transform;background:linear-gradient(180deg,rgba(253,224,71,.9),rgba(34,211,238,.45));box-shadow:0 0 6px rgba(253,224,71,.35)}
 .xen-bass-live-dot{width:7px;height:7px;border-radius:999px;flex:none;background:rgba(100,116,139,.45);border:1px solid rgba(148,163,184,.35);transition:background 120ms ease,box-shadow 120ms ease}
 .xen-bass-live-dot[data-active="true"]{background:#67e8f9;border-color:#ecfeff;box-shadow:0 0 8px rgba(103,232,249,.9),0 0 16px rgba(34,211,238,.5)}
 .xen-bass-ruler-tick{position:absolute;top:2px;pointer-events:none;font-size:8px;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:rgba(165,243,252,.42);z-index:1}
