@@ -10,6 +10,7 @@
 #include "WebAudioOutput.h"
 #include "WebViewDrawing.h"
 #include "LinuxWindowState.h"
+#include "xg_stretch.h"
 
 class MainWindow : public IconWindow, private juce::Timer
 {
@@ -517,6 +518,63 @@ public:
                 if (! eng->getNativeAudio().uploadBlob (session, cid, blobId, req.body.getData(), req.body.getSize()))
                     return { 409, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"context not ready\"}" };
                 return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
+            }
+
+            if (req.path == "/__xen_dsp_stretch")
+            {
+                const double sr    = params.getValue ("sr", "48000").getDoubleValue();
+                const int    numCh = juce::jlimit (1, 2, params.getValue ("ch", "1").getIntValue());
+                const int    len   = params.getValue ("len", "0").getIntValue();
+                const double time  = params.getValue ("time", "1").getDoubleValue();
+                const double pitch = params.getValue ("pitch", "1").getDoubleValue();
+                const bool   stn   = params.getValue ("stn", "1") != "0";
+                const bool   formant = params.getValue ("formant", "0") == "1";
+                const bool   transients = params.getValue ("transients", "1") != "0";
+
+                const size_t expectedBytes = (size_t) numCh * (size_t) std::max (0, len) * sizeof (float);
+                if (len <= 0 || sr <= 0.0 || time < 0.125 || time > 8.0 || pitch < 0.25 || pitch > 4.0
+                    || req.body.getSize() < expectedBytes)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid stretch params\"}" };
+
+                std::vector<std::vector<float>> inCh ((size_t) numCh, std::vector<float> ((size_t) len));
+                const auto* src = static_cast<const float*> (req.body.getData());
+                for (int c = 0; c < numCh; ++c)
+                    std::memcpy (inCh[(size_t) c].data(), src + (size_t) c * (size_t) len, (size_t) len * sizeof (float));
+
+                xg::StretchOptions sOpts;
+                sOpts.time = time;
+                sOpts.pitch = pitch;
+                sOpts.stn = stn;
+                sOpts.formant = formant;
+                sOpts.transients = transients;
+                const auto anchorsStr = params.getValue ("anchors", {});
+                if (anchorsStr.isNotEmpty())
+                {
+                    juce::StringArray parts;
+                    parts.addTokens (anchorsStr, ",", {});
+                    for (const auto& tok : parts)
+                        if (tok.isNotEmpty()) sOpts.anchors.push_back (tok.getIntValue());
+                }
+
+                const auto stretched = xg::stretchHybrid (inCh, sr, sOpts);
+                if (stretched.channels.empty() || stretched.channels[0].empty())
+                    return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"stretch returned empty\"}" };
+
+                const size_t outLen = stretched.channels[0].size();
+                const size_t outBytes = stretched.channels.size() * outLen * sizeof (float);
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.setSize (outBytes, false);
+                auto* dst = static_cast<float*> (resp.binaryBody.getData());
+                for (size_t c = 0; c < stretched.channels.size(); ++c)
+                    std::memcpy (dst + c * outLen, stretched.channels[c].data(), outLen * sizeof (float));
+
+                juce::StringArray onsList;
+                for (int t : stretched.onsets) onsList.add (juce::String (t));
+                resp.extraHeaders.set ("x-xen-onsets", onsList.joinIntoString (","));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
             }
 
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };

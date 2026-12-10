@@ -4,7 +4,7 @@ project (XenSonarGraph LANGUAGES CXX)
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_library (xg STATIC xg_param.cpp xg_graph.cpp xg_sources.cpp xg_filters.cpp xg_buffer.cpp xg_dynamics.cpp xg_engine.cpp xg_worklet.cpp xg_native_worklets.cpp xg_native_myzel.cpp xg_native_psylab.cpp)
+add_library (xg STATIC xg_param.cpp xg_graph.cpp xg_sources.cpp xg_filters.cpp xg_buffer.cpp xg_dynamics.cpp xg_engine.cpp xg_worklet.cpp xg_native_worklets.cpp xg_native_myzel.cpp xg_native_psylab.cpp xg_stretch.cpp)
 target_include_directories (xg SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # no -ffast-math: the A/B tests compare against Chromium sample by sample
 if (NOT MSVC)

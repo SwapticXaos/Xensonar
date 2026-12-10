@@ -148,20 +148,36 @@ static juce::String statusText (int status)
     }
 }
 
-static void sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body)
+static void sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body,
+                          const juce::MemoryBlock* binaryBody = nullptr, const juce::StringPairArray* extraHeaders = nullptr)
 {
-    const auto utf8Len = (int) body.getNumBytesAsUTF8();
+    const bool isBin = (binaryBody != nullptr && binaryBody->getSize() > 0);
+    const size_t bodyLen = isBin ? binaryBody->getSize() : body.getNumBytesAsUTF8();
     juce::String header;
     header << "HTTP/1.1 " << status << " " << statusText (status) << "\r\n"
            << "Content-Type: " << mime << "\r\n"
-           << "Content-Length: " << utf8Len << "\r\n"
+           << "Content-Length: " << (juce::int64) bodyLen << "\r\n"
            << "Cache-Control: no-store\r\n"
            << "Cross-Origin-Resource-Policy: same-origin\r\n"
-           << "X-Content-Type-Options: nosniff\r\n"
-           << "Connection: close\r\n\r\n";
+           << "X-Content-Type-Options: nosniff\r\n";
+    if (extraHeaders != nullptr)
+    {
+        for (const auto& k : extraHeaders->getAllKeys())
+            header << k << ": " << extraHeaders->getValue (k, {}) << "\r\n";
+    }
+    header << "Connection: close\r\n\r\n";
     sendAll (client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8());
-    if (utf8Len > 0)
-        sendAll (client, body.toRawUTF8(), utf8Len);
+    if (bodyLen > 0)
+    {
+        const char* ptr = isBin ? static_cast<const char*> (binaryBody->getData()) : body.toRawUTF8();
+        size_t sent = 0;
+        while (sent < bodyLen)
+        {
+            const int chunk = (int) std::min<size_t> (bodyLen - sent, 1 << 20);
+            if (! sendAll (client, ptr + sent, chunk)) break;
+            sent += (size_t) chunk;
+        }
+    }
     finish (client);
 }
 
@@ -206,7 +222,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
-    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob");
+    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch");
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
@@ -315,7 +331,9 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     const auto resp = handler (req);
     if (toTempFile && req.tempFile.existsAsFile())
         req.tempFile.deleteFile();
-    sendResponse (client, resp.status, resp.contentType, resp.body);
+    sendResponse (client, resp.status, resp.contentType, resp.body,
+                  resp.binaryBody.getSize() > 0 ? &resp.binaryBody : nullptr,
+                  resp.extraHeaders.size() > 0 ? &resp.extraHeaders : nullptr);
 }
 
 void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
