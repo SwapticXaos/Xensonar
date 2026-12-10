@@ -235,32 +235,12 @@ struct Command
     std::shared_ptr<const PeriodicWaveTables> wave;
     std::shared_ptr<const BufferData> buffer;
     std::shared_ptr<const JVal> parsedPort;
-    uint8_t* blobData = nullptr;
-    size_t blobSize = 0;
+    std::shared_ptr<Context::BlobStorage> blob;
 
     Command (Op o) : op (o) {}
-    ~Command() { delete[] blobData; }
-    Command (Command&& o) noexcept
-        : op (o.op), a (o.a), b (o.b), c (o.c), d (o.d), x (o.x), y (o.y), z (o.z), w (o.w),
-          flag (o.flag), skipped (o.skipped), name (std::move (o.name)), method (std::move (o.method)),
-          value (std::move (o.value)), node (std::move (o.node)), wave (std::move (o.wave)),
-          buffer (std::move (o.buffer)), parsedPort (std::move (o.parsedPort)),
-          blobData (o.blobData), blobSize (o.blobSize)
-    { o.blobData = nullptr; o.blobSize = 0; }
-    Command& operator= (Command&& o) noexcept
-    {
-        if (this != &o)
-        {
-            delete[] blobData;
-            op = o.op; a = o.a; b = o.b; c = o.c; d = o.d; x = o.x; y = o.y; z = o.z; w = o.w;
-            flag = o.flag; skipped = o.skipped; name = std::move (o.name); method = std::move (o.method);
-            value = std::move (o.value); node = std::move (o.node); wave = std::move (o.wave);
-            buffer = std::move (o.buffer); parsedPort = std::move (o.parsedPort);
-            blobData = o.blobData; blobSize = o.blobSize;
-            o.blobData = nullptr; o.blobSize = 0;
-        }
-        return *this;
-    }
+    ~Command() = default;
+    Command (Command&&) noexcept = default;
+    Command& operator= (Command&&) noexcept = default;
     Command (const Command&) = delete;
     Command& operator= (const Command&) = delete;
 };
@@ -288,7 +268,6 @@ Engine::~Engine()
     for (Batch* b : backlog) delete b;
     {
         std::lock_guard<std::mutex> l (stagedBlobMutex);
-        for (auto& sb : stagedBlobs) delete[] sb.data;
         stagedBlobs.clear();
     }
 }
@@ -308,10 +287,10 @@ void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
 
 void Engine::uploadBlob (int id, const void* data, size_t size)
 {
-    auto* copy = size > 0 ? new uint8_t[size] : nullptr;
-    if (copy && data) std::memcpy (copy, data, size);
+    auto blob = Context::BlobStorage::allocate (size);
+    if (size > 0 && data) std::memcpy (blob->data(), data, size);
     std::lock_guard<std::mutex> l (stagedBlobMutex);
-    stagedBlobs.push_back ({ id, copy, size });
+    stagedBlobs.push_back ({ id, std::move (blob) });
 }
 
 void Engine::enqueue (Batch* b)
@@ -361,8 +340,7 @@ bool Engine::post (const std::string& text, std::string* error)
     {
         Command bc { Command::Op::Blob };
         bc.a = sb.id;
-        bc.blobData = sb.data;
-        bc.blobSize = sb.size;
+        bc.blob = std::move (sb.blob);
         batch->droppable = false;
         batch->commands.push_back (std::move (bc));
     }
@@ -633,7 +611,7 @@ void Engine::apply (Command& c)
         case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (atFor (n, c.x)); break;
         case Op::Wave: ctx.addWave (c.a, c.wave); break;
         case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
-        case Op::Blob: ctx.addBlobAudioThread (c.a, c.blobData, c.blobSize); c.blobData = nullptr; c.blobSize = 0; break;
+        case Op::Blob: ctx.addBlobAudioThread (c.a, std::move (c.blob)); break;
         case Op::Analyse:
             if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a)))
             {
@@ -690,6 +668,24 @@ void Engine::renderQuantum (float* const* out, int ch)
         deadHead.store ((h + 1) % 4096, std::memory_order_release);
     }
     ctx.garbage.erase (std::remove (ctx.garbage.begin(), ctx.garbage.end(), nullptr), ctx.garbage.end());
+    if (! ctx.retired.empty())
+    {
+        size_t rh = retiredHead.load (std::memory_order_relaxed);
+        const size_t rt = retiredTail.load (std::memory_order_acquire);
+        size_t moved = 0;
+        for (auto& obj : ctx.retired)
+        {
+            if ((rh + 1) % 4096 == rt) break;
+            retiredRing[rh] = std::move (obj);
+            rh = (rh + 1) % 4096;
+            ++moved;
+        }
+        if (moved > 0)
+        {
+            retiredHead.store (rh, std::memory_order_release);
+            ctx.retired.erase (ctx.retired.begin(), ctx.retired.begin() + (std::ptrdiff_t) moved);
+        }
+    }
     rendered.fetch_add (kQuantum, std::memory_order_release);
     if (! ctx.events.empty() && eventLock.try_lock())
     {
@@ -869,6 +865,12 @@ void Engine::collect()
         delete dead[t];
         t = (t + 1) % 4096;
         deadTail.store (t, std::memory_order_release);
+    }
+    for (size_t t = retiredTail.load (std::memory_order_relaxed); t != retiredHead.load (std::memory_order_acquire); )
+    {
+        retiredRing[t].reset();
+        t = (t + 1) % 4096;
+        retiredTail.store (t, std::memory_order_release);
     }
 }
 }

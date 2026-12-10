@@ -147,33 +147,50 @@ public:
     void addWave (int id, std::shared_ptr<const struct PeriodicWaveTables> w) { waves[id] = std::move (w); }
     std::shared_ptr<const struct PeriodicWaveTables> wave (int id) const;
 
-    // Binary blobs staged off-thread (e.g. via /__xen_blob) and handed zero-copy to the AudioWorklet's JSC scope.
-    struct RawBlob { uint8_t* data = nullptr; size_t size = 0; };
-    void addBlobAudioThread (int id, uint8_t* bytes, size_t size)
+    // 8-byte-aligned binary blobs staged off-thread (via /__xen_blob) and handed zero-copy to native C++ or JSC worklets.
+    struct BlobStorage
+    {
+        std::unique_ptr<double[]> words;
+        size_t size = 0;
+        uint8_t* data() noexcept { return reinterpret_cast<uint8_t*> (words.get()); }
+        const uint8_t* data() const noexcept { return reinterpret_cast<const uint8_t*> (words.get()); }
+        static std::shared_ptr<BlobStorage> allocate (size_t bytes)
+        {
+            auto b = std::make_shared<BlobStorage>();
+            b->size = bytes;
+            if (bytes > 0) b->words = std::make_unique<double[]> ((bytes + sizeof (double) - 1) / sizeof (double));
+            return b;
+        }
+    };
+    struct RawBlob
+    {
+        std::shared_ptr<BlobStorage> storage;
+        uint8_t* data() const noexcept { return storage ? storage->data() : nullptr; }
+        size_t size() const noexcept { return storage ? storage->size : 0; }
+    };
+    void addBlobAudioThread (int id, std::shared_ptr<BlobStorage> blob)
     {
         auto it = audioBlobs.find (id);
-        if (it != audioBlobs.end()) delete[] it->second.data;
-        audioBlobs[id] = { bytes, size };
+        if (it != audioBlobs.end() && it->second.storage) retire (std::move (it->second.storage));
+        audioBlobs[id] = { std::move (blob) };
     }
-    void addBlob (int id, uint8_t* bytes, size_t size)
+    void addBlob (int id, std::shared_ptr<BlobStorage> blob)
     {
         std::lock_guard<std::mutex> l (blobMutex);
-        auto it = blobs.find (id);
-        if (it != blobs.end()) delete[] it->second.data;
-        blobs[id] = { bytes, size };
+        blobs[id] = { std::move (blob) };
     }
     RawBlob takeBlob (int id)
     {
         if (auto it = audioBlobs.find (id); it != audioBlobs.end())
         {
-            RawBlob b = it->second;
+            RawBlob b = std::move (it->second);
             audioBlobs.erase (it);
             return b;
         }
         std::lock_guard<std::mutex> l (blobMutex);
         auto it = blobs.find (id);
         if (it == blobs.end()) return {};
-        RawBlob b = it->second;
+        RawBlob b = std::move (it->second);
         blobs.erase (it);
         return b;
     }
@@ -183,8 +200,11 @@ public:
 
     std::vector<OutEvent> events;                              // drained by the host after each render
     std::vector<std::unique_ptr<Node>> garbage;                // removed nodes, freed by the host off the audio thread
+    std::vector<std::shared_ptr<void>> retired;                // large buffers / finished native worklets freed off the audio thread
+    void retire (std::shared_ptr<void> p) { if (p) retired.push_back (std::move (p)); }
     Node* destination = nullptr;
     std::function<void (const OutEvent&)> onEvent;             // optional: called instead of queueing
+    std::shared_ptr<void> materialPhaseBank;                   // per-context LRU PCM bank for xen-material-phase-v1
 
     void emit (OutEvent e) { if (onEvent) onEvent (e); else events.push_back (std::move (e)); }
 

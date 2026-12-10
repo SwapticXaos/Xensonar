@@ -123,6 +123,24 @@
         return false;
       }
     },
+    uploadBlobAsync(cid, bid, u8) {
+      const token = window.__xenDesktopToken || '';
+      if (!token || typeof fetch !== 'function') return Promise.resolve(false);
+      try {
+        const body = (u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength)
+          ? u8.buffer : u8.slice().buffer;
+        const url = '/__xen_blob?s=' + encodeURIComponent(session)
+          + '&c=' + encodeURIComponent(String(cid))
+          + '&bid=' + encodeURIComponent(String(bid));
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' },
+          body,
+        }).then((r) => !!(r && r.status === 200)).catch(() => false);
+      } catch (_) {
+        return Promise.resolve(false);
+      }
+    },
     resume(cid) { send({ t: 'run', c: cid, on: true }); },
     suspend(cid) { send({ t: 'run', c: cid, on: false }); },
     close(cid) { send({ t: 'close', c: cid }); },

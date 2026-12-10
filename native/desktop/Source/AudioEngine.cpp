@@ -34,8 +34,8 @@ struct AudioEngine::DeviceWatch : juce::Timer
         lastMs = now; lastSamples = samples; lastBusy = busy; lastOverruns = overruns;
         slow = speed < 0.85 && busyShare < 0.25 && ! engine.nativeAudio->isInCallback() ? slow + 1 : 0;
         const int current = d->getCurrentBufferSizeSamples();
-        overrunTicks = (overrunDelta >= 6 && current < 512) ? overrunTicks + 1 : 0;
-        const bool raiseForOverruns = overrunTicks >= 3;
+        overrunTicks = (overrunDelta >= 2 && current < 512) ? overrunTicks + 1 : 0;
+        const bool raiseForOverruns = overrunTicks >= 3 || (overrunDelta >= 6 && overrunTicks >= 2);
         if (slow < 6 && ! raiseForOverruns) return;
         slow = 0;
         overrunTicks = 0;

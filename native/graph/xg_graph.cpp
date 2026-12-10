@@ -204,6 +204,7 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
     buffers.reserve (1024);
     waves.reserve (256);
     audioBlobs.reserve (64);
+    retired.reserve (1024);
     autoPull.reserve (1024); sources.reserve (4096); deadScratch.reserve (4096); releasedIds.reserve (4096);
     finishedSources.reserve (4096); tailNodes.reserve (4096); work.reserve (4096);
     auto d = std::make_unique<DestinationNode> (*this, destinationChannels);
@@ -214,10 +215,8 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
 
 Context::~Context()
 {
-    for (auto& [id, b] : audioBlobs) delete[] b.data;
     audioBlobs.clear();
     std::lock_guard<std::mutex> l (blobMutex);
-    for (auto& [id, b] : blobs) delete[] b.data;
     blobs.clear();
 }
 

@@ -423,24 +423,27 @@ private:
         return rv;
     }
 
-    static void freeByteArray (void* p, void*) { delete[] static_cast<uint8_t*> (p); }
+    static void freeByteArray (void*, void* ctxPtr)
+    {
+        delete static_cast<std::shared_ptr<Context::BlobStorage>*> (ctxPtr);
+    }
 
     static JSValueRef nativeTakeBlob (JscHost* host, JSContextRef c, JSValueRef arg)
     {
         if (! host || ! arg) return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
         const int id = (int) JSValueToNumber (c, arg, nullptr);
         auto b = host->graph.takeBlob (id);
-        if (! b.data || b.size == 0)
-        {
-            delete[] b.data;
+        if (! b.storage || ! b.data() || b.size() == 0)
             return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
-        }
+        void* ptr = b.data();
+        const size_t sz = b.size();
+        auto* holder = new std::shared_ptr<Context::BlobStorage> (std::move (b.storage));
         JSValueRef ex = nullptr;
-        JSObjectRef arr = JSObjectMakeTypedArrayWithBytesNoCopy (c, kJSTypedArrayTypeUint8Array, b.data, b.size,
-                                                                 &JscHost::freeByteArray, nullptr, &ex);
+        JSObjectRef arr = JSObjectMakeTypedArrayWithBytesNoCopy (c, kJSTypedArrayTypeUint8Array, ptr, sz,
+                                                                 &JscHost::freeByteArray, holder, &ex);
         if (ex || ! arr)
         {
-            delete[] b.data;
+            delete holder;
             return JSObjectMakeTypedArray (c, kJSTypedArrayTypeUint8Array, 0, nullptr);
         }
         return arr;

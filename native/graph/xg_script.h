@@ -67,7 +67,7 @@ private:
     std::vector<std::pair<std::string, Param*>> paramList;
     std::vector<std::vector<float>> paramValues;
     std::vector<PendingMessage> pendingMessages;
-    std::unique_ptr<NativeWorkletProcessor> nativeProc;
+    std::shared_ptr<NativeWorkletProcessor> nativeProc;
     void* processor = nullptr;
     enum class State { Pending, Running, Finished } state = State::Pending;
     WorkletIO io;

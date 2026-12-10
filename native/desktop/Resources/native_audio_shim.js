@@ -567,32 +567,41 @@
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return u;
   }
-  function encBytes(tag, u8, blobCtx) {
-    if (u8.byteLength >= 4096 && blobCtx && blobCtx._transport && typeof blobCtx._transport.uploadBlob === 'function') {
-      const bid = blobCtx._nextBlobId++;
-      if (blobCtx._transport.uploadBlob(blobCtx._cid, bid, u8)) return { [TAG]: tag, ref: bid };
+  function encBytes(tag, u8, blobCtx, asyncUploads) {
+    if (u8.byteLength >= 4096 && blobCtx && blobCtx._transport) {
+      if (asyncUploads && typeof blobCtx._transport.uploadBlobAsync === 'function') {
+        const bid = blobCtx._nextBlobId++;
+        const copy = u8.slice();
+        const slot = { [TAG]: tag, ref: bid };
+        asyncUploads.push({ bid, u8: copy, slot });
+        return slot;
+      }
+      if (typeof blobCtx._transport.uploadBlob === 'function') {
+        const bid = blobCtx._nextBlobId++;
+        if (blobCtx._transport.uploadBlob(blobCtx._cid, bid, u8)) return { [TAG]: tag, ref: bid };
+      }
     }
     return { [TAG]: tag, b: b64(u8) };
   }
-  function enc(v, blobCtx) {
+  function enc(v, blobCtx, asyncUploads) {
     if (v === undefined) return { [TAG]: 'undefined' };
     if (v === null || typeof v !== 'object') {
       if (typeof v === 'number' && !Number.isFinite(v)) return { [TAG]: 'number', v: String(v) };
       return typeof v === 'bigint' ? Number(v) : typeof v === 'function' ? null : v;
     }
-    if (ArrayBuffer.isView(v)) return encBytes(v.constructor.name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength), blobCtx);
-    if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return encBytes('ArrayBuffer', new Uint8Array(v), blobCtx);
+    if (ArrayBuffer.isView(v)) return encBytes(v.constructor.name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength), blobCtx, asyncUploads);
+    if (v instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && v instanceof SharedArrayBuffer)) return encBytes('ArrayBuffer', new Uint8Array(v), blobCtx, asyncUploads);
     if (typeof WebAssembly !== 'undefined' && v instanceof WebAssembly.Module) {
       const bytes = wasmBytes.get(v);
       if (!bytes) console.warn('[xensonar native audio] a WebAssembly.Module compiled before the native engine started cannot be sent to a worklet');
-      return bytes ? encBytes('WebAssembly.Module', bytes, blobCtx) : null;
+      return bytes ? encBytes('WebAssembly.Module', bytes, blobCtx, asyncUploads) : null;
     }
-    if (Array.isArray(v)) return v.map((x) => enc(x, blobCtx));
-    if (v instanceof Map) return { [TAG]: 'Map', e: [...v].map(([k, x]) => [enc(k, blobCtx), enc(x, blobCtx)]) };
-    if (v instanceof Set) return { [TAG]: 'Set', e: [...v].map((x) => enc(x, blobCtx)) };
+    if (Array.isArray(v)) return v.map((x) => enc(x, blobCtx, asyncUploads));
+    if (v instanceof Map) return { [TAG]: 'Map', e: [...v].map(([k, x]) => [enc(k, blobCtx, asyncUploads), enc(x, blobCtx, asyncUploads)]) };
+    if (v instanceof Set) return { [TAG]: 'Set', e: [...v].map((x) => enc(x, blobCtx, asyncUploads)) };
     if (v instanceof Date) return { [TAG]: 'Date', v: v.getTime() };
     const o = {};
-    for (const k of Object.keys(v)) o[k] = enc(v[k], blobCtx);
+    for (const k of Object.keys(v)) o[k] = enc(v[k], blobCtx, asyncUploads);
     return o;
   }
   function dec(v) {
@@ -682,11 +691,47 @@
   }
 
   class NativeMessagePort extends EventTarget {
-    constructor(node) { super(); this._node = node; this._onmessage = null; this.onmessageerror = null; }
+    constructor(node) {
+      super();
+      this._node = node;
+      this._onmessage = null;
+      this.onmessageerror = null;
+      this._holdUploadInFlight = false;
+      this._holdPending = null;
+      this._asyncPortInFlight = false;
+      this._asyncPortQueue = [];
+    }
     get onmessage() { return this._onmessage; }
     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
-    postMessage(data) {
+    _sendHoldTimbreAsync(data) {
       const n = this._node, ctx = n._ctx;
+      if (this._closed || ctx._state === 'closed') return;
+      const uploads = [];
+      const encoded = enc(data, ctx, uploads);
+      if (!uploads.length) {
+        ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+        return;
+      }
+      this._holdUploadInFlight = true;
+      Promise.all(uploads.map((u) => Promise.resolve(ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8)).then((ok) => {
+        if (!ok) { delete u.slot.ref; u.slot.b = b64(u.u8); }
+      }, () => {
+        delete u.slot.ref; u.slot.b = b64(u.u8);
+      }))).then(() => {
+        this._holdUploadInFlight = false;
+        if (!this._closed && ctx._state !== 'closed') {
+          ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+        }
+        const next = this._holdPending;
+        if (next && !this._closed && ctx._state !== 'closed') {
+          this._holdPending = null;
+          this._sendHoldTimbreAsync(next);
+        }
+      });
+    }
+    _sendPortSync(data) {
+      const n = this._node, ctx = n._ctx;
+      if (this._closed || ctx._state === 'closed') return;
       const text = JSON.stringify(enc(data, ctx));
       // Coalesce superseded resident RFL state updates queued within the same flush window
       const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
@@ -700,8 +745,79 @@
       }
       ctx._send(['port', n._id, text], isRflState);
     }
+    _drainAsyncPortQueue() {
+      const ctx = this._node._ctx;
+      while (!this._asyncPortInFlight && this._asyncPortQueue.length) {
+        const next = this._asyncPortQueue.shift();
+        if (this._closed || ctx._state === 'closed') { this._asyncPortQueue.length = 0; return; }
+        if (next && next.type === 'load' && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
+          this._sendLoadAsync(next);
+          return;
+        }
+        this._sendPortSync(next);
+      }
+    }
+    _sendLoadAsync(data) {
+      const n = this._node, ctx = n._ctx;
+      if (this._closed || ctx._state === 'closed') return;
+      const uploads = [];
+      const encoded = enc(data, ctx, uploads);
+      if (!uploads.length) {
+        ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+        this._drainAsyncPortQueue();
+        return;
+      }
+      this._asyncPortInFlight = true;
+      Promise.all(uploads.map((u) => Promise.resolve(ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8)).then((ok) => {
+        if (!ok) { delete u.slot.ref; u.slot.b = b64(u.u8); }
+      }, () => {
+        delete u.slot.ref; u.slot.b = b64(u.u8);
+      }))).then(() => {
+        this._asyncPortInFlight = false;
+        if (!this._closed && ctx._state !== 'closed') {
+          ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+          this._drainAsyncPortQueue();
+        }
+      });
+    }
+    postMessage(data) {
+      const n = this._node, ctx = n._ctx;
+      // Non-blocking async upload + latest-wins bouncer for HOLD_TIMBRE PCM swaps so horizontal
+      // drag modulation never stalls WebKitGTK's UI thread with synchronous XMLHttpRequest.
+      if (data && data.type === 'HOLD_TIMBRE' && data.tap && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
+        if (this._holdUploadInFlight) {
+          this._holdPending = data;
+          return;
+        }
+        this._sendHoldTimbreAsync(data);
+        return;
+      }
+      if (data && (data.type === 'HOLD_STOP' || data.type === 'HOLD_START' || data.type === 'HOLD_CLEAR' || data.type === 'dispose')) {
+        this._holdPending = null;
+      }
+      // Preserve strict FIFO ordering if a large async 'load' upload is already in flight on this port.
+      if (this._asyncPortInFlight) {
+        const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
+        if (isRflState && this._asyncPortQueue.length) {
+          const last = this._asyncPortQueue[this._asyncPortQueue.length - 1];
+          if (last && last.type === 'state' && typeof last.sequence === 'number' && last.program) {
+            this._asyncPortQueue[this._asyncPortQueue.length - 1] = data;
+            return;
+          }
+        }
+        this._asyncPortQueue.push(data);
+        return;
+      }
+      // Non-blocking async upload for large PCM/CutMap 'load' payloads (RFL 32-42 MB, Material Phase 16 MB, Particle)
+      // so sample switches never block WebKitGTK's UI thread with synchronous XMLHttpRequest.
+      if (data && data.type === 'load' && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
+        this._sendLoadAsync(data);
+        return;
+      }
+      this._sendPortSync(data);
+    }
     start() {}
-    close() { this._closed = true; }
+    close() { this._closed = true; this._holdPending = null; this._asyncPortQueue.length = 0; }
     _deliver(data) {
       if (this._closed) return;
       const ev = new MessageEvent('message', { data });

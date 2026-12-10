@@ -78,7 +78,7 @@ private:
     std::unordered_map<int, size_t> analyserFftSize;           // node id -> fftSize for off-audio-thread snapshot reserve
 
     // HTTP -> message-thread blob staging so the audio thread never locks blobMutex during live playback
-    struct StagedBlob { int id = 0; uint8_t* data = nullptr; size_t size = 0; };
+    struct StagedBlob { int id = 0; std::shared_ptr<Context::BlobStorage> blob; };
     std::mutex stagedBlobMutex;
     std::vector<StagedBlob> stagedBlobs;
 
@@ -91,6 +91,8 @@ private:
 
     Node* dead[4096] {};                                       // removed nodes, deleted in collect()
     std::atomic<size_t> deadHead { 0 }, deadTail { 0 };
+    std::shared_ptr<void> retiredRing[4096];                   // retired large buffers / finished native worklets, freed in collect()
+    std::atomic<size_t> retiredHead { 0 }, retiredTail { 0 };
 
     std::mutex eventLock;                                      // taken briefly by both threads (try-lock on audio)
     std::vector<OutEvent> pendingEvents;

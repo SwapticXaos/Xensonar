@@ -165,6 +165,114 @@ std::vector<uint8_t> decodeBase64 (const std::string& s)
     return out;
 }
 
+bool decodeBase64Exact (const std::string& s, uint8_t* dst, size_t expectedBytes)
+{
+    static const auto table = [] {
+        std::array<int8_t, 256> t {};
+        t.fill (-1);
+        const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = 0; i < 64; ++i) t[(unsigned char) a[i]] = (int8_t) i;
+        return t;
+    }();
+    size_t pos = 0;
+    int val = 0, bits = -8;
+    for (unsigned char c : s)
+    {
+        const int8_t d = table[c];
+        if (d < 0) continue;
+        val = (val << 6) + d;
+        bits += 6;
+        if (bits >= 0)
+        {
+            if (pos >= expectedBytes) return false;
+            dst[pos++] = (uint8_t) ((val >> bits) & 0xff);
+            bits -= 8;
+        }
+    }
+    return pos == expectedBytes;
+}
+
+std::string encodeBase64 (const uint8_t* data, size_t len)
+{
+    static constexpr char kEnc[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.resize (((len + 2) / 3) * 4);
+    size_t i = 0, o = 0;
+    for (; i + 2 < len; i += 3)
+    {
+        const uint32_t v = ((uint32_t) data[i] << 16) | ((uint32_t) data[i + 1] << 8) | (uint32_t) data[i + 2];
+        out[o++] = kEnc[(v >> 18) & 63];
+        out[o++] = kEnc[(v >> 12) & 63];
+        out[o++] = kEnc[(v >> 6) & 63];
+        out[o++] = kEnc[v & 63];
+    }
+    if (i < len)
+    {
+        const bool two = i + 1 < len;
+        const uint32_t v = ((uint32_t) data[i] << 16) | (two ? ((uint32_t) data[i + 1] << 8) : 0u);
+        out[o++] = kEnc[(v >> 18) & 63];
+        out[o++] = kEnc[(v >> 12) & 63];
+        out[o++] = two ? kEnc[(v >> 6) & 63] : '=';
+        out[o++] = '=';
+    }
+    return out;
+}
+
+// Zero-copy aligned typed-array view backed by Context::BlobStorage (allocated off the audio thread,
+// retired back to Engine::collect() off the audio thread so multi-MB loads/stops never malloc/memcpy/free in RT audio).
+template <typename Elem>
+struct BlobArray
+{
+    std::shared_ptr<Context::BlobStorage> owner;
+    const Elem* ptr = nullptr;
+    size_t count = 0;
+
+    const Elem* data() const noexcept { return ptr; }
+    size_t size() const noexcept { return count; }
+    bool empty() const noexcept { return count == 0; }
+    const Elem& operator[] (size_t i) const noexcept { return ptr[i]; }
+    void retireTo (Context& ctx)
+    {
+        if (owner) ctx.retire (std::move (owner));
+        ptr = nullptr;
+        count = 0;
+    }
+};
+
+// Decode a tagged binary field zero-copy into BlobArray<Elem> when staged via /__xen_blob (or base64 fallback).
+template <typename Elem>
+bool decodeTaggedBlobArray (Context& ctx, const JVal* v, const char* expectedTag, BlobArray<Elem>& out)
+{
+    if (! v || ! v->isObj()) return false;
+    const JVal* tag = v->field ("\x01t");
+    if (! tag || ! tag->isStr() || tag->s != expectedTag) return false;
+    if (const JVal* ref = v->field ("ref"); ref && ref->isNum())
+    {
+        auto b = ctx.takeBlob ((int) ref->n);
+        if (! b.storage || (b.size() % sizeof (Elem)) != 0)
+        {
+            if (b.storage) ctx.retire (std::move (b.storage));
+            return false;
+        }
+        out.owner = std::move (b.storage);
+        out.ptr = out.owner->size > 0 ? reinterpret_cast<const Elem*> (out.owner->data()) : nullptr;
+        out.count = out.owner->size / sizeof (Elem);
+        return true;
+    }
+    if (const JVal* b64 = v->field ("b"); b64 && b64->isStr())
+    {
+        auto bytes = decodeBase64 (b64->s);
+        if ((bytes.size() % sizeof (Elem)) != 0) return false;
+        auto storage = Context::BlobStorage::allocate (bytes.size());
+        if (! bytes.empty()) std::memcpy (storage->data(), bytes.data(), bytes.size());
+        out.owner = std::move (storage);
+        out.ptr = out.owner->size > 0 ? reinterpret_cast<const Elem*> (out.owner->data()) : nullptr;
+        out.count = out.owner->size / sizeof (Elem);
+        return true;
+    }
+    return false;
+}
+
 // Decode a tagged binary field ({"\u0001t":"Float32Array","ref":N} or {"\u0001t":"Float32Array","b":"..."})
 template <typename Elem>
 bool decodeTaggedArray (Context& ctx, const JVal* v, const char* expectedTag, std::vector<Elem>& out)
@@ -175,14 +283,14 @@ bool decodeTaggedArray (Context& ctx, const JVal* v, const char* expectedTag, st
     if (const JVal* ref = v->field ("ref"); ref && ref->isNum())
     {
         auto b = ctx.takeBlob ((int) ref->n);
-        if (! b.data || (b.size % sizeof (Elem)) != 0)
+        if (! b.storage || (b.size() % sizeof (Elem)) != 0)
         {
-            delete[] b.data;
+            if (b.storage) ctx.retire (std::move (b.storage));
             return false;
         }
-        out.resize (b.size / sizeof (Elem));
-        if (b.size > 0) std::memcpy (out.data(), b.data, b.size);
-        delete[] b.data;
+        out.resize (b.size() / sizeof (Elem));
+        if (b.size() > 0) std::memcpy (out.data(), b.data(), b.size());
+        ctx.retire (std::move (b.storage));
         return true;
     }
     if (const JVal* b64 = v->field ("b"); b64 && b64->isStr())
@@ -214,14 +322,6 @@ std::string fmtNum (double v)
     char buf[48];
     std::snprintf (buf, sizeof (buf), "%.17g", v);
     return buf;
-}
-
-void emitWorkletMsg (Context& ctx, int nodeId, const std::string& payloadJson)
-{
-    OutEvent e { OutEvent::Kind::Message };
-    e.node = nodeId;
-    e.text = "{\"k\":\"m\",\"d\":" + payloadJson + "}";
-    ctx.emit (std::move (e));
 }
 
 // ==================================================================
@@ -292,21 +392,31 @@ public:
             if (! chArr || ! chArr->isArr() || chArr->a.size() < 1 || chArr->a.size() > 2
                 || ! std::isfinite (sr) || sr < 8000.0 || sr > 192000.0)
                 return;
-            std::vector<float> ch0, ch1;
-            if (! decodeTaggedArray (ctx, &chArr->a[0], "Float32Array", ch0)) return;
-            if (ch0.size() < 2 || ch0.size() > kMaxPcmFrames) return;
+            BlobArray<float> ch0, ch1;
+            if (! decodeTaggedBlobArray (ctx, &chArr->a[0], "Float32Array", ch0)) return;
+            if (ch0.size() < 2 || ch0.size() > kMaxPcmFrames) { ch0.retireTo (ctx); return; }
             const size_t nCh = chArr->a.size();
             if (nCh == 2)
             {
-                if (! decodeTaggedArray (ctx, &chArr->a[1], "Float32Array", ch1) || ch1.size() != ch0.size())
+                if (! decodeTaggedBlobArray (ctx, &chArr->a[1], "Float32Array", ch1) || ch1.size() != ch0.size())
+                {
+                    ch0.retireTo (ctx);
+                    ch1.retireTo (ctx);
                     return;
+                }
             }
             CutMap cm;
             bool hasMap = false;
             const JVal* mapVal = r.field ("map");
             if (mapVal && ! mapVal->isNull())
             {
-                if (! parseCutMap (mapVal, sr, ch0.size(), (int) sourceId, cm)) return;
+                if (! parseCutMap (mapVal, sr, ch0.size(), (int) sourceId, cm))
+                {
+                    ch0.retireTo (ctx);
+                    ch1.retireTo (ctx);
+                    cm.retireTo (ctx);
+                    return;
+                }
                 hasMap = true;
             }
             coreLoad (std::move (ch0), std::move (ch1), nCh == 2, sr, hasMap ? &cm : nullptr);
@@ -410,9 +520,20 @@ private:
         double sr = 48000.0, duration = 0.0;
         size_t n = 0;
         int hop = 58;
-        std::vector<double> base;
-        std::vector<uint8_t> cross;
-        std::vector<float> amp, slope, energy, peak;
+        BlobArray<double> base;
+        BlobArray<uint8_t> cross;
+        BlobArray<float> amp, slope, energy, peak;
+        void retireTo (Context& c)
+        {
+            base.retireTo (c);
+            cross.retireTo (c);
+            amp.retireTo (c);
+            slope.retireTo (c);
+            energy.retireTo (c);
+            peak.retireTo (c);
+            n = 0;
+            duration = 0.0;
+        }
     };
 
     struct Warp
@@ -482,12 +603,12 @@ private:
         out.n = frames;
         out.duration = (double) frames / sr;
         out.hop = expectedHop;
-        if (! decodeTaggedArray (ctx, m->field ("base"), "Float64Array", out.base) || out.base.size() != frames) return false;
-        if (! decodeTaggedArray (ctx, m->field ("cross"), "Uint8Array", out.cross) || out.cross.size() != frames) return false;
-        if (! decodeTaggedArray (ctx, m->field ("amp"), "Float32Array", out.amp) || out.amp.size() != o) return false;
-        if (! decodeTaggedArray (ctx, m->field ("slope"), "Float32Array", out.slope) || out.slope.size() != o) return false;
-        if (! decodeTaggedArray (ctx, m->field ("energy"), "Float32Array", out.energy) || out.energy.size() != o) return false;
-        if (! decodeTaggedArray (ctx, m->field ("peak"), "Float32Array", out.peak) || out.peak.size() != o) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("base"), "Float64Array", out.base) || out.base.size() != frames) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("cross"), "Uint8Array", out.cross) || out.cross.size() != frames) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("amp"), "Float32Array", out.amp) || out.amp.size() != o) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("slope"), "Float32Array", out.slope) || out.slope.size() != o) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("energy"), "Float32Array", out.energy) || out.energy.size() != o) return false;
+        if (! decodeTaggedBlobArray (ctx, m->field ("peak"), "Float32Array", out.peak) || out.peak.size() != o) return false;
         return true;
     }
 
@@ -613,25 +734,26 @@ private:
         return clampD ((double) x / cm.sr, loSec, hiSec);
     }
 
-    void coreLoad (std::vector<float> ch0, std::vector<float> ch1, bool isStereo, double sr, CutMap* cm)
+    void coreLoad (BlobArray<float> ch0, BlobArray<float> ch1, bool isStereo, double sr, CutMap* cm)
     {
         coreStop();
         left = std::move (ch0);
-        right = isStereo ? std::move (ch1) : std::vector<float>();
+        if (isStereo) right = std::move (ch1);
+        else ch1.retireTo (ctx);
         stereo = isStereo;
         sourceSampleRate = sr;
         if (cm) { cutMap = std::move (*cm); hasCutMap = true; }
         if (stereo && ! left.empty() && right.size() == left.size())
         {
-            auto peak = [] (const std::vector<float>& c) {
+            auto peak = [] (const BlobArray<float>& c) {
                 const size_t len = c.size(), step = std::max<size_t> (1, len / 65536);
                 float m = 0.0f;
                 for (size_t k = 0; k < len; k += step) { const float a = std::fabs (c[k]); if (a > m) m = a; }
                 return m;
             };
             const float pl = peak (left), pr = peak (right);
-            if (pr < 1e-5f && pl > 1e-4f) { right.clear(); stereo = false; }
-            else if (pl < 1e-5f && pr > 1e-4f) { left = std::move (right); right.clear(); stereo = false; }
+            if (pr < 1e-5f && pl > 1e-4f) { right.retireTo (ctx); stereo = false; }
+            else if (pl < 1e-5f && pr > 1e-4f) { left.retireTo (ctx); left = std::move (right); stereo = false; }
         }
     }
 
@@ -667,12 +789,12 @@ private:
     {
         generating = false;
         poolCount = 0;
-        left.clear();
-        right.clear();
+        left.retireTo (ctx);
+        right.retireTo (ctx);
         stereo = false;
         hasProgram = false;
         hasCutMap = false;
-        cutMap = {};
+        cutMap.retireTo (ctx);
     }
 
     void expirePool (double nowSec)
@@ -908,7 +1030,7 @@ private:
     bool hasLastFrame = false;
     uint64_t lastFrame = 0, lastLength = 0;
 
-    std::vector<float> left, right;
+    BlobArray<float> left, right;
     bool stereo = false;
     double sourceSampleRate = 48000.0;
     CutMap cutMap;
@@ -2208,14 +2330,2406 @@ private:
     Plan pending;
     Stats stats;
 };
+
+// ==================================================================
+// 5. NativeParticleResidentProcessor ("xensonar-particle-resident-v1")
+//    Bit-exact native C++ port of ParticleResidentProcessor (Classic / Klaviatur 64-voice synth).
+//    Zero JavaScriptCore, zero GC pauses, zero audio-thread heap allocations on arm/cut/render.
+// ==================================================================
+
+class NativeParticleResidentProcessor final : public NativeWorkletProcessor
+{
+public:
+    static constexpr size_t kBankLen = 782718;
+    static constexpr int kMaxVoices = 64;
+    static constexpr int kMaxFilterCost = 96;
+    static constexpr size_t kRecordDoubles = 40;
+    static constexpr size_t kRecordBytes = kRecordDoubles * sizeof (double);
+    static constexpr double kMaxSafeInt = 9007199254740991.0;
+
+    enum Rec
+    {
+        kVersion = 0, kId = 1, kRoutes = 2, kStart = 3, kPeakAt = 4, kReleaseAt = 5, kStop = 6,
+        kFloor = 7, kPeak = 8, kAttackSlope = 9, kMode = 10, kDecayFactor = 11, kFloorAt = 12,
+        kDecaySeed = 13, kPhaseStep = 14, kTable = 15, kFilters = 16, kCost = 17, kSentFrame = 18,
+        kCoefficients = 20
+    };
+
+    NativeParticleResidentProcessor (Context& c, int nid, const std::string& optionsJson)
+        : ctx (c), nodeId (nid), sampleRate (c.sampleRate),
+          cutFadeLength (std::max (96, (int) std::llround (c.sampleRate * 0.004)))
+    {
+        JVal root;
+        if (parseJson (optionsJson, root))
+        {
+            if (const JVal* po = root.field ("processorOptions"); po && po->isObj())
+            {
+                if (const JVal* sv = po->field ("session"))
+                {
+                    if (sv->isNum()) { sessionKind = SessionKind::Num; sessionNum = sv->n; }
+                    else if (sv->isStr()) { sessionKind = SessionKind::Str; sessionStr = sv->s; }
+                }
+            }
+        }
+    }
+
+    void portMessage (const std::string& json, uint64_t frame) override
+    {
+        JVal msg;
+        if (! parseJson (json, msg) || ! msg.isObj()) return;
+        portMessageParsed (msg, frame);
+    }
+
+    void portMessageParsed (const JVal& msg, uint64_t frame) override
+    {
+        if (stopped || ! sessionMatches (msg.field ("session"))) return;
+        const std::string* type = msg.strFieldPtr ("type");
+        if (! type) return;
+
+        if (*type == "stop")
+        {
+            stopped = true;
+            ready = false;
+            stopCore ("stop");
+            emitTagged ("{\"type\":\"released\"");
+            return;
+        }
+        if (*type == "load")
+        {
+            if (! ready)
+            {
+                std::vector<float> loaded;
+                if (decodeTaggedArray<float> (ctx, msg.field ("bank"), "Float32Array", loaded) && loaded.size() == kBankLen)
+                {
+                    bank = std::move (loaded);
+                    ready = true;
+                    emitTagged ("{\"type\":\"ready\"");
+                }
+            }
+            return;
+        }
+        if (*type == "cut")
+        {
+            const JVal* idv = msg.field ("id");
+            if (ready && idv && idv->isNum() && isSafeInt (idv->n) && idv->n > 0.0)
+                cutVoice (idv->n);
+            return;
+        }
+        if (*type == "arm")
+        {
+            const JVal* recVal = msg.field ("record");
+            if (! recVal || ! recVal->isObj()) return;
+            const JVal* tag = recVal->field ("\x01t");
+            if (! tag || ! tag->isStr() || tag->s != "ArrayBuffer") return;
+
+            double rec[kRecordDoubles] {};
+            const std::string* b64Echo = nullptr;
+            std::string b64Generated;
+
+            if (const JVal* b64 = recVal->field ("b"); b64 && b64->isStr())
+            {
+                if (! decodeBase64Exact (b64->s, reinterpret_cast<uint8_t*> (rec), kRecordBytes)) return;
+                b64Echo = &b64->s;
+            }
+            else if (const JVal* ref = recVal->field ("ref"); ref && ref->isNum())
+            {
+                auto blob = ctx.takeBlob ((int) ref->n);
+                if (! blob.storage || blob.size() != kRecordBytes) { if (blob.storage) ctx.retire (std::move (blob.storage)); return; }
+                std::memcpy (rec, blob.data(), kRecordBytes);
+                ctx.retire (std::move (blob.storage));
+                b64Generated = encodeBase64 (reinterpret_cast<const uint8_t*> (rec), kRecordBytes);
+                b64Echo = &b64Generated;
+            }
+            else
+            {
+                return;
+            }
+
+            const double id = rec[kId];
+            const char* reason = ready ? armVoice (rec, frame) : "not-ready";
+            emitConsumed (id, reason, *b64Echo);
+        }
+    }
+
+    int process (WorkletIO& io, uint64_t frame) override
+    {
+        if (stopped) return 0;
+        for (size_t i = 0; i < io.outputs.size(); ++i)
+            io.outputs[i]->zero();
+
+        if (hasExpected && frame != expectedContextFrame)
+        {
+            const int64_t diff = (int64_t) frame - (int64_t) expectedContextFrame;
+            if (activeCount > 0 && std::llabs (diff) > (int64_t) std::ceil (sampleRate * 0.05))
+                resetVoices ("clock-reset");
+        }
+        expectedContextFrame = frame + (uint64_t) kQuantum;
+        hasExpected = true;
+
+        const uint64_t a = renderFrame;
+        renderFrame += (uint64_t) kQuantum;
+
+        if (bank.empty() || ! fault.empty() || activeCount == 0)
+        {
+            if (! fault.empty() && ! faultSent)
+            {
+                faultSent = true;
+                ready = false;
+                emitFault (fault);
+            }
+            return 1;
+        }
+
+        const float* c = bank.data();
+        for (int l = 0; l < kMaxVoices; ++l)
+        {
+            if (! active[l]) continue;
+            double* r = records[l].data();
+            double* m = states[l].data();
+            const int64_t L = std::max<int64_t> (0, (int64_t) std::ceil (r[kStart]) - (int64_t) a);
+            const int64_t C = std::min<int64_t> (kQuantum, (int64_t) std::ceil (r[kStop]) - (int64_t) a);
+            if (C <= 0) { finishVoice (l, "ended"); continue; }
+            if (L >= C) continue;
+
+            double P = phases[l];
+            double dec = decay[l];
+            const int S = (int) r[kTable];
+            const double x = r[kPhaseStep];
+            const int O = (int) r[kFilters];
+            const double peakAt = r[kPeakAt];
+            const double releaseAt = r[kReleaseAt];
+            const double startF = r[kStart];
+            const double floorV = r[kFloor];
+            const double peakV = r[kPeak];
+            const double attackSlope = r[kAttackSlope];
+            const double mode = r[kMode];
+            const double decayFactor = r[kDecayFactor];
+            const double floorAt = r[kFloorAt];
+
+            bool nonFinite = false;
+            for (int p = (int) L; p < (int) C; ++p)
+            {
+                const double E = (double) (a + (uint64_t) p);
+                const double h = P * 2048.0;
+                const int I = (int) h;
+                const double N = h - (double) I;
+                double A = (double) c[S + I] + ((double) c[S + I + 1] - (double) c[S + I]) * N;
+                P += x;
+                if (P >= 1.0) P -= 1.0;
+
+                for (int u = 0; u < O; ++u)
+                {
+                    const int f = kCoefficients + u * 5;
+                    const int R = u * 2;
+                    const double M = r[f] * A + m[R];
+                    m[R] = r[f + 1] * A - r[f + 3] * M + m[R + 1];
+                    m[R + 1] = r[f + 2] * A - r[f + 4] * M;
+                    A = (double) static_cast<float> (M); // exact Math.fround(M)
+                }
+
+                double y;
+                if (E < peakAt)
+                {
+                    y = floorV + (E - startF) * attackSlope;
+                }
+                else if (E < releaseAt)
+                {
+                    y = peakV;
+                }
+                else
+                {
+                    decaying[l] = 1;
+                    y = (mode == 2.0 && E >= floorAt) ? floorV : dec;
+                    dec = (mode == 1.0) ? (floorV + (dec - floorV) * decayFactor) : (dec * decayFactor);
+                }
+                A *= y;
+
+                if (cutActive[l])
+                {
+                    if (cutRemaining[l] > 0)
+                    {
+                        A *= (double) cutRemaining[l] / (double) cutFadeLength;
+                        cutRemaining[l]--;
+                    }
+                    else
+                    {
+                        A = 0.0;
+                    }
+                }
+
+                if (! std::isfinite (A))
+                {
+                    nonFinite = true;
+                    break;
+                }
+                scratch[p] = static_cast<float> (A);
+            }
+
+            if (nonFinite)
+            {
+                fault = "nonfinite-render";
+                stopCore ("fault");
+                for (size_t i = 0; i < io.outputs.size(); ++i)
+                    io.outputs[i]->zero();
+                break;
+            }
+
+            phases[l] = P;
+            decay[l] = dec;
+
+            uint32_t v = (uint32_t) r[kRoutes];
+            size_t k = 0;
+            while (v)
+            {
+                if ((v & 1u) && k < io.outputs.size() && (k >= io.outUsed.size() || io.outUsed[k]))
+                {
+                    Bus* out = io.outputs[k];
+                    out->silent = false;
+                    for (int ch = 0; ch < out->channels; ++ch)
+                    {
+                        float* dst = out->ch (ch);
+                        for (int p = (int) L; p < (int) C; ++p)
+                            dst[p] += scratch[p];
+                    }
+                }
+                v >>= 1u;
+                ++k;
+            }
+
+            if (cutActive[l] && cutRemaining[l] == 0)
+                finishVoice (l, "key-up-cut");
+            else if ((double) (a + (uint64_t) kQuantum) >= std::ceil (r[kStop]))
+                finishVoice (l, "ended");
+        }
+
+        if (! fault.empty() && ! faultSent)
+        {
+            faultSent = true;
+            ready = false;
+            emitFault (fault);
+        }
+        return 1;
+    }
+
+private:
+    enum class SessionKind { None, Num, Str };
+
+    static bool isSafeInt (double v)
+    {
+        return std::isfinite (v) && std::floor (v) == v && std::fabs (v) <= kMaxSafeInt;
+    }
+
+    static bool isInt (double v)
+    {
+        return std::isfinite (v) && std::floor (v) == v;
+    }
+
+    static bool validateRecord (const double* t)
+    {
+        if (t[kVersion] != 1.0) return false;
+        for (size_t s = 0; s < kRecordDoubles; ++s)
+            if (! std::isfinite (t[s])) return false;
+        return isSafeInt (t[kId]) && t[kId] > 0.0
+            && isInt (t[kRoutes]) && t[kRoutes] > 0.0 && t[kRoutes] < 65536.0
+            && t[kStart] >= 0.0 && t[kPeakAt] > t[kStart] && t[kReleaseAt] >= t[kPeakAt]
+            && t[kStop] > t[kReleaseAt] && (t[kStop] - t[kStart]) <= 192000.0 * 5.0
+            && t[kFloor] > 0.0 && t[kFloor] <= t[kPeak] && t[kPeak] <= 4.0
+            && (t[kMode] == 1.0 || t[kMode] == 2.0)
+            && t[kDecayFactor] > 0.0 && t[kDecayFactor] <= 1.0
+            && t[kFloorAt] >= t[kReleaseAt] && t[kFloorAt] <= t[kStop]
+            && t[kPhaseStep] > 0.0 && t[kPhaseStep] < 0.5
+            && isInt (t[kTable]) && t[kTable] >= 0.0 && (((int64_t) t[kTable]) % 2049 == 0)
+            && t[kTable] + 2049.0 <= (double) kBankLen
+            && isInt (t[kFilters]) && t[kFilters] >= 1.0 && t[kFilters] <= 3.0
+            && t[kCost] == t[kFilters];
+    }
+
+    bool sessionMatches (const JVal* sv) const
+    {
+        if (sessionKind == SessionKind::None) return ! sv || sv->t == JVal::T::Null;
+        if (sessionKind == SessionKind::Num) return sv && sv->isNum() && sv->n == sessionNum;
+        return sv && sv->isStr() && sv->s == sessionStr;
+    }
+
+    std::string sessionSuffix() const
+    {
+        if (sessionKind == SessionKind::Num) return ",\"session\":" + fmtNum (sessionNum) + "}";
+        if (sessionKind == SessionKind::Str) return ",\"session\":\"" + jsonEscape (sessionStr) + "\"}";
+        return "}";
+    }
+
+    void emitTagged (const std::string& prefix)
+    {
+        emitWorkletMsg (ctx, nodeId, prefix + sessionSuffix());
+    }
+
+    void emitEnded (double id, const char* reason)
+    {
+        emitTagged ("{\"type\":\"ended\",\"id\":" + fmtNum (id) + ",\"reason\":\"" + reason + "\"");
+    }
+
+    void emitFault (const std::string& reason)
+    {
+        emitTagged ("{\"type\":\"fault\",\"reason\":\"" + jsonEscape (reason) + "\"");
+    }
+
+    void emitConsumed (double id, const char* reason, const std::string& b64Record)
+    {
+        std::string payload;
+        payload.reserve (b64Record.size() + 160);
+        payload += "{\"type\":\"consumed\",\"id\":";
+        payload += fmtNum (id);
+        payload += ",\"reason\":";
+        if (reason == nullptr) payload += "null";
+        else { payload += '"'; payload += reason; payload += '"'; }
+        payload += ",\"record\":{\"\\u0001t\":\"ArrayBuffer\",\"b\":\"";
+        payload += b64Record;
+        payload += "\"}";
+        payload += sessionSuffix();
+        emitWorkletMsg (ctx, nodeId, payload);
+    }
+
+    const char* armVoice (const double* s, uint64_t frame)
+    {
+        if (bank.empty() || ! fault.empty()) return "not-ready";
+        if (! validateRecord (s) || (s[kStop] - s[kStart]) > sampleRate * 5.0) return "record";
+        if (s[kId] <= lastCommand) return "duplicate";
+        lastCommand = s[kId];
+        if (std::ceil (s[kStart]) < (double) frame) return "late-attack";
+        if (activeCount >= kMaxVoices || filterCost + (int) s[kCost] > kMaxFilterCost) return "pool-full";
+        for (int o = 0; o < kMaxVoices; ++o)
+        {
+            if (! active[o])
+            {
+                double* a = records[o].data();
+                std::memcpy (a, s, kRecordBytes);
+                const double c = (double) renderFrame - (double) frame;
+                a[kStart] += c;
+                a[kPeakAt] += c;
+                a[kReleaseAt] += c;
+                a[kStop] += c;
+                a[kFloorAt] += c;
+                states[o].fill (0.0);
+                phases[o] = 0.0;
+                decaying[o] = 0;
+                decay[o] = a[kDecaySeed];
+                cutActive[o] = 0;
+                cutRemaining[o] = 0;
+                active[o] = 1;
+                activeCount++;
+                filterCost += (int) a[kCost];
+                return nullptr;
+            }
+        }
+        return "pool-full";
+    }
+
+    void finishVoice (int s, const char* reason)
+    {
+        if (! active[s]) return;
+        active[s] = 0;
+        cutActive[s] = 0;
+        cutRemaining[s] = 0;
+        activeCount--;
+        filterCost -= (int) records[s][kCost];
+        emitEnded (records[s][kId], reason);
+    }
+
+    void cutVoice (double id)
+    {
+        for (int n = 0; n < kMaxVoices; ++n)
+        {
+            if (active[n] && records[n][kId] == id)
+            {
+                if (cutActive[n]) break;
+                if (records[n][kStart] > (double) renderFrame)
+                {
+                    finishVoice (n, "key-up-cut");
+                    break;
+                }
+                cutActive[n] = 1;
+                cutRemaining[n] = (uint16_t) cutFadeLength;
+                break;
+            }
+        }
+    }
+
+    void resetVoices (const char* reason)
+    {
+        for (int n = 0; n < kMaxVoices; ++n)
+            finishVoice (n, reason);
+    }
+
+    void stopCore (const char* reason)
+    {
+        resetVoices (reason);
+        bank.clear();
+    }
+
+    Context& ctx;
+    int nodeId = 0;
+    double sampleRate = 48000.0;
+    int cutFadeLength = 192;
+    SessionKind sessionKind = SessionKind::None;
+    double sessionNum = 0.0;
+    std::string sessionStr;
+
+    std::vector<float> bank;
+    std::array<std::array<double, kRecordDoubles>, kMaxVoices> records {};
+    std::array<std::array<double, 6>, kMaxVoices> states {};
+    std::array<double, kMaxVoices> phases {};
+    std::array<double, kMaxVoices> decay {};
+    std::array<uint8_t, kMaxVoices> decaying {};
+    std::array<uint8_t, kMaxVoices> active {};
+    std::array<uint8_t, kMaxVoices> cutActive {};
+    std::array<uint16_t, kMaxVoices> cutRemaining {};
+    std::array<float, 512> scratch {};
+
+    int activeCount = 0;
+    int filterCost = 0;
+    double lastCommand = 0.0;
+    uint64_t renderFrame = 0;
+    uint64_t expectedContextFrame = 0;
+    bool hasExpected = false;
+    bool stopped = false;
+    bool ready = false;
+    bool faultSent = false;
+    std::string fault;
+};
+
+// ==================================================================
+// 6. NativeNodalHoldProcessor ("xen-nodal-hold-pcm-nh01")
+//    Bit-exact native C++ port of XenNodalHoldPCMProcessor (Nodal Hold PCM reader).
+//    Zero JavaScriptCore, zero GC pauses, zero audio-thread allocations during live triggers/releases.
+// ==================================================================
+
+class NativeNodalHoldProcessor final : public NativeWorkletProcessor
+{
+public:
+    static constexpr size_t kMaxTemplateBytes = 16u * 1024u * 1024u;
+    static constexpr size_t kMaxTemplates = 8;
+    static constexpr size_t kMaxVoices = 8;
+    static constexpr double kMaxSafeInt = 9007199254740991.0;
+
+    NativeNodalHoldProcessor (Context& c, int nid, const std::string&)
+        : ctx (c), nodeId (nid), sr (c.sampleRate)
+    {
+        templates.reserve (kMaxTemplates + 1);
+        voices.reserve (kMaxVoices + 1);
+        queue.reserve (32);
+    }
+
+    void portMessage (const std::string& json, uint64_t frame) override
+    {
+        JVal msg;
+        if (! parseJson (json, msg) || ! msg.isObj()) return;
+        portMessageParsed (msg, frame);
+    }
+
+    void portMessageParsed (const JVal& msg, uint64_t frame) override
+    {
+        const std::string* type = msg.strFieldPtr ("type");
+        if (! type) return;
+
+        if (*type == "template")
+        {
+            const std::string* id = msg.strFieldPtr ("id");
+            const double framesD = msg.numField ("frames", -1.0);
+            if (! id || id->size() > 256 || ! std::isfinite (framesD) || framesD <= 0.0 || framesD > sr * 16.0) return;
+            const size_t frames = (size_t) framesD;
+            if ((double) frames != framesD) return;
+            const size_t bytes = frames * 8u;
+            if (bytes > kMaxTemplateBytes) return;
+
+            auto tpl = std::make_shared<Template>();
+            if (! decodeTaggedArray<float> (ctx, msg.field ("left"), "Float32Array", tpl->left) || tpl->left.size() != frames) return;
+            if (! decodeTaggedArray<float> (ctx, msg.field ("right"), "Float32Array", tpl->right) || tpl->right.size() != frames) return;
+            tpl->id = *id;
+            tpl->frames = frames;
+            tpl->bytes = bytes;
+
+            for (size_t i = 0; i < templates.size(); ++i)
+            {
+                if (templates[i]->id == *id)
+                {
+                    totalBytes -= templates[i]->bytes;
+                    templates.erase (templates.begin() + (std::ptrdiff_t) i);
+                    break;
+                }
+            }
+            while ((totalBytes + bytes > kMaxTemplateBytes || templates.size() >= kMaxTemplates) && ! templates.empty())
+            {
+                const std::string evictedId = templates.front()->id;
+                totalBytes -= templates.front()->bytes;
+                templates.erase (templates.begin());
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"template-evicted\",\"id\":\"" + jsonEscape (evictedId) + "\"}");
+            }
+            templates.push_back (std::move (tpl));
+            totalBytes += bytes;
+            emitWorkletMsg (ctx, nodeId, "{\"type\":\"template-ready\",\"id\":\"" + jsonEscape (*id) + "\"}");
+            return;
+        }
+
+        if (*type == "trigger")
+        {
+            const std::string* key = msg.strFieldPtr ("key");
+            const std::string* id = msg.strFieldPtr ("id");
+            const JVal* fv = msg.field ("frame");
+            const double interval = msg.numField ("interval", -1.0);
+            if (! key || key->size() > 128 || ! fv || ! fv->isNum() || ! isSafeInt (fv->n)
+                || ! std::isfinite (interval) || interval < 64.0 || interval > sr * 16.0)
+                return;
+            if (! id || ! findTemplate (*id))
+            {
+                counts.missing++;
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"no-template\",\"id\":\"" + jsonEscape (id ? *id : std::string()) + "\"}");
+                return;
+            }
+            if (! hasVoice (*key) && ! queueHasKey (*key) && voices.size() + queue.size() >= kMaxVoices)
+            {
+                counts.missed++;
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"voice-limit\",\"key\":\"" + jsonEscape (*key) + "\"}");
+                return;
+            }
+            Event ev;
+            ev.isRelease = false;
+            ev.key = *key;
+            ev.id = *id;
+            ev.frame = (int64_t) fv->n;
+            ev.interval = interval;
+            insertQueued (std::move (ev));
+            return;
+        }
+
+        if (*type == "release")
+        {
+            const std::string* key = msg.strFieldPtr ("key");
+            const JVal* fv = msg.field ("frame");
+            if (! key || ! fv || ! fv->isNum() || ! isSafeInt (fv->n)) return;
+            const int64_t relFrame = (int64_t) fv->n;
+            queue.erase (std::remove_if (queue.begin(), queue.end(), [&] (const Event& x) {
+                return ! x.isRelease && x.key == *key && x.frame >= relFrame;
+            }), queue.end());
+            const double rfRaw = msg.numField ("releaseFrames", 0.0);
+            const double rfUse = (std::isfinite (rfRaw) && rfRaw != 0.0) ? rfRaw : sr * 0.2;
+            Event ev;
+            ev.isRelease = true;
+            ev.key = *key;
+            ev.frame = relFrame;
+            ev.releaseFrames = std::max<int64_t> (64, std::min<int64_t> ((int64_t) std::llround (sr * 3.0), (int64_t) std::llround (rfUse)));
+            insertQueued (std::move (ev));
+            return;
+        }
+
+        if (*type == "release-all")
+        {
+            queue.erase (std::remove_if (queue.begin(), queue.end(), [] (const Event& x) {
+                return ! x.isRelease;
+            }), queue.end());
+            const double fRaw = msg.numField ("frame", 0.0);
+            const int64_t relFrame = std::max<int64_t> ((int64_t) frame, (std::isfinite (fRaw) && fRaw != 0.0) ? (int64_t) std::llround (fRaw) : (int64_t) frame);
+            const double rfRaw = msg.numField ("releaseFrames", 0.0);
+            const double rfUse = (std::isfinite (rfRaw) && rfRaw != 0.0) ? rfRaw : sr * 0.2;
+            const int64_t relLen = std::max<int64_t> (64, std::min<int64_t> ((int64_t) std::llround (sr * 3.0), (int64_t) std::llround (rfUse)));
+            for (const auto& v : voices)
+            {
+                Event ev;
+                ev.isRelease = true;
+                ev.key = v.key;
+                ev.frame = relFrame;
+                ev.releaseFrames = relLen;
+                insertQueued (std::move (ev));
+            }
+            return;
+        }
+
+        if (*type == "stop")
+        {
+            if (const std::string* key = msg.strFieldPtr ("key"))
+            {
+                voices.erase (std::remove_if (voices.begin(), voices.end(), [&] (const Voice& v) { return v.key == *key; }), voices.end());
+                queue.erase (std::remove_if (queue.begin(), queue.end(), [&] (const Event& x) { return x.key == *key; }), queue.end());
+            }
+            else
+            {
+                voices.clear();
+                queue.clear();
+            }
+            return;
+        }
+
+        if (*type == "stats")
+        {
+            emitWorkletMsg (ctx, nodeId,
+                std::string ("{\"type\":\"stats\",\"counts\":{")
+                + "\"triggers\":" + std::to_string (counts.triggers)
+                + ",\"retired\":" + std::to_string (counts.retired)
+                + ",\"missed\":" + std::to_string (counts.missed)
+                + ",\"missing\":" + std::to_string (counts.missing)
+                + ",\"peakReaders\":" + std::to_string (counts.peakReaders)
+                + ",\"mutedSampleFrames\":" + std::to_string (counts.mutedSampleFrames)
+                + ",\"late\":" + std::to_string (counts.late)
+                + ",\"expired\":" + std::to_string (counts.expired)
+                + ",\"released\":" + std::to_string (counts.released)
+                + "},\"voices\":" + std::to_string (voices.size())
+                + ",\"templates\":" + std::to_string (templates.size())
+                + ",\"bytes\":" + std::to_string (totalBytes) + "}");
+        }
+    }
+
+    int process (WorkletIO& io, uint64_t frame) override
+    {
+        if (io.outputs.empty()) return 1;
+        Bus* kb = io.outputs[0];
+        Bus* wv = io.outputs.size() > 1 ? io.outputs[1] : nullptr;
+        if (! kb || kb->channels < 1) return 1;
+
+        const int64_t base = ! hasClock ? (int64_t) frame : std::max<int64_t> ((int64_t) frame, clockFrame + clockLength);
+        clockFrame = base;
+        clockLength = kQuantum;
+        hasClock = true;
+
+        if (voices.empty() && queue.empty())
+        {
+            kb->zero();
+            if (wv) wv->zero();
+            counts.mutedSampleFrames += (uint64_t) kQuantum;
+            return 1;
+        }
+
+        float* left = kb->ch (0);
+        float* right = kb->channels > 1 ? kb->ch (1) : nullptr;
+        float* wLeft = (wv && wv->channels > 0) ? wv->ch (0) : nullptr;
+        float* wRight = (wv && wv->channels > 1) ? wv->ch (1) : nullptr;
+        bool kbNonZero = false, wvNonZero = false;
+
+        for (int i = 0; i < kQuantum; ++i)
+        {
+            const int64_t at = base + i;
+            if (! queue.empty() && queue[0].frame <= at)
+                advance (at);
+
+            double l = 0.0, r = 0.0, wl = 0.0, wr = 0.0;
+            for (size_t vi = 0; vi < voices.size();)
+            {
+                Voice& v = voices[vi];
+                if (v.pos >= v.tpl->frames)
+                {
+                    voices.erase (voices.begin() + (std::ptrdiff_t) vi);
+                    counts.retired++;
+                    continue;
+                }
+                double gain = 1.0;
+                if (v.hasRelease)
+                {
+                    const int64_t age = at - v.releaseFrame;
+                    if (age >= v.releaseLength)
+                    {
+                        voices.erase (voices.begin() + (std::ptrdiff_t) vi);
+                        counts.retired++;
+                        continue;
+                    }
+                    const double u = std::max (0.0, 1.0 - (double) age / (double) v.releaseLength);
+                    gain = v.releaseLevel * u * u;
+                }
+                else
+                {
+                    const int64_t leftFrames = v.gateFrame - at;
+                    if (leftFrames <= 0)
+                    {
+                        voices.erase (voices.begin() + (std::ptrdiff_t) vi);
+                        counts.retired++;
+                        continue;
+                    }
+                    if (leftFrames < v.fade)
+                        gain = std::max (0.0, (double) leftFrames / (double) v.fade);
+                }
+                const double a = (double) v.tpl->left[v.pos] * gain;
+                const double b = (double) v.tpl->right[v.pos] * gain;
+                v.pos++;
+                if (v.isWave) { wl += a; wr += b; }
+                else { l += a; r += b; }
+                ++vi;
+            }
+
+            left[i] = (float) l;
+            if (right) right[i] = (float) r;
+            if (wLeft) wLeft[i] = (float) wl;
+            if (wRight) wRight[i] = (float) wr;
+            if (l != 0.0 || r != 0.0) kbNonZero = true;
+            if (wl != 0.0 || wr != 0.0) wvNonZero = true;
+            if (l == 0.0 && r == 0.0 && wl == 0.0 && wr == 0.0)
+                counts.mutedSampleFrames++;
+        }
+
+        kb->silent = ! kbNonZero;
+        if (wv) wv->silent = ! wvNonZero;
+        return 1;
+    }
+
+private:
+    struct Template
+    {
+        std::string id;
+        std::vector<float> left;
+        std::vector<float> right;
+        size_t frames = 0;
+        size_t bytes = 0;
+    };
+    struct Voice
+    {
+        std::string key;
+        bool isWave = false;
+        std::shared_ptr<const Template> tpl;
+        size_t pos = 0;
+        int64_t gateFrame = 0;
+        int64_t fade = 32;
+        bool hasRelease = false;
+        int64_t releaseFrame = 0;
+        int64_t releaseLength = 0;
+        double releaseLevel = 1.0;
+    };
+    struct Event
+    {
+        bool isRelease = false;
+        std::string key;
+        std::string id;
+        int64_t frame = 0;
+        double interval = 0.0;
+        int64_t releaseFrames = 0;
+    };
+    struct Counts
+    {
+        uint64_t triggers = 0, retired = 0, missed = 0, missing = 0, peakReaders = 0;
+        uint64_t mutedSampleFrames = 0, late = 0, expired = 0, released = 0;
+    };
+
+    static bool isSafeInt (double v)
+    {
+        return std::isfinite (v) && std::floor (v) == v && std::fabs (v) <= kMaxSafeInt;
+    }
+
+    std::shared_ptr<const Template> findTemplate (const std::string& id) const
+    {
+        for (const auto& t : templates)
+            if (t->id == id) return t;
+        return nullptr;
+    }
+
+    bool hasVoice (const std::string& key) const
+    {
+        for (const auto& v : voices)
+            if (v.key == key) return true;
+        return false;
+    }
+
+    bool queueHasKey (const std::string& key) const
+    {
+        for (const auto& x : queue)
+            if (x.key == key) return true;
+        return false;
+    }
+
+    void insertQueued (Event ev)
+    {
+        auto it = queue.begin();
+        while (it != queue.end() && it->frame <= ev.frame) ++it;
+        queue.insert (it, std::move (ev));
+    }
+
+    void advance (int64_t frame)
+    {
+        while (! queue.empty() && queue.front().frame <= frame)
+        {
+            Event ev = std::move (queue.front());
+            queue.erase (queue.begin());
+            if (ev.isRelease)
+            {
+                for (auto& v : voices)
+                {
+                    if (v.key == ev.key && ! v.hasRelease)
+                    {
+                        const double age = (double) std::max<int64_t> (0, frame - ev.frame);
+                        const double u = age >= (double) ev.releaseFrames ? 0.0 : (1.0 - age / (double) ev.releaseFrames);
+                        const double releaseGain = u * u;
+                        const double atKeyUp = std::clamp ((double) (v.gateFrame - ev.frame) / (double) v.fade, 0.0, 1.0);
+                        const double atDelivery = std::clamp ((double) (v.gateFrame - frame) / (double) v.fade, 0.0, 1.0);
+                        v.hasRelease = true;
+                        v.releaseFrame = ev.frame;
+                        v.releaseLength = ev.releaseFrames;
+                        v.releaseLevel = releaseGain > 0.0 ? std::min (atKeyUp, atDelivery / releaseGain) : 0.0;
+                        counts.released++;
+                        break;
+                    }
+                }
+                continue;
+            }
+            auto tpl = findTemplate (ev.id);
+            if (! tpl) { counts.missing++; continue; }
+            const int64_t gateFrame = ev.frame + (int64_t) std::llround (ev.interval);
+            const int64_t lateFrames = frame - ev.frame;
+            if ((double) lateFrames >= ev.interval || lateFrames >= (int64_t) tpl->frames)
+            {
+                counts.expired++;
+                continue;
+            }
+            const int64_t fade = std::min<int64_t> ((int64_t) std::floor (ev.interval / 3.0),
+                                                    std::max<int64_t> (32, (int64_t) std::llround (sr * 0.006)));
+            Voice nv;
+            nv.key = ev.key;
+            nv.isWave = ev.key.rfind ("wave:", 0) == 0;
+            nv.tpl = std::move (tpl);
+            nv.pos = (size_t) std::max<int64_t> (0, lateFrames);
+            nv.gateFrame = gateFrame;
+            nv.fade = std::max<int64_t> (1, fade);
+            bool replaced = false;
+            for (auto& v : voices)
+            {
+                if (v.key == nv.key)
+                {
+                    v = std::move (nv);
+                    counts.retired++;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (! replaced) voices.push_back (std::move (nv));
+            counts.triggers++;
+            if (lateFrames > 0) counts.late++;
+            if (voices.size() > counts.peakReaders) counts.peakReaders = voices.size();
+        }
+    }
+
+    Context& ctx;
+    int nodeId = 0;
+    double sr = 48000.0;
+    std::vector<std::shared_ptr<const Template>> templates;
+    std::vector<Voice> voices;
+    std::vector<Event> queue;
+    size_t totalBytes = 0;
+    bool hasClock = false;
+    int64_t clockFrame = 0;
+    int64_t clockLength = 0;
+    Counts counts;
+};
+
+// ==================================================================
+// 7. NativeLaneShiftProcessor ("xen-lane-time-pitch-v1")
+// ==================================================================
+// Bit-faithful native C++ port of XenLaneShift (src/mix/03_quick_menu__before_eq-core.js).
+
+const std::array<float, 4097>& pitchHannTable()
+{
+    static const std::array<float, 4097> table = [] {
+        std::array<float, 4097> t {};
+        for (int j = 0; j <= 4096; ++j)
+            t[(size_t) j] = (float) (0.5 - 0.5 * std::cos (2.0 * kPi * (double) j / 4096.0));
+        return t;
+    }();
+    return table;
+}
+
+class NativeLaneShiftProcessor final : public NativeWorkletProcessor
+{
+public:
+    static constexpr int kSize = 32768;
+    static constexpr int kMask = kSize - 1;
+
+    NativeLaneShiftProcessor (Context& c, int nid, const std::string& optionsJson)
+        : ctx (c), nodeId (nid), sr (c.sampleRate)
+    {
+        buffers[0].assign (kSize, 0.0f);
+        buffers[1].assign (kSize, 0.0f);
+        span = std::max (128.0, std::min (4096.0, std::floor (sr * 0.055)));
+        base = span * 0.62 + 4.0;
+        warmFrames = std::ceil (base + span * 0.5) + 2.0;
+
+        JVal root;
+        if (parseJson (optionsJson, root))
+        {
+            const JVal* po = root.field ("processorOptions");
+            if (po && po->isObj())
+            {
+                if (const JVal* mw = po->field ("materialWarmup"); mw && mw->isBool() && mw->boolean())
+                    materialWarmup = true;
+                const double saf = po->numField ("startAtFrame", 0.0);
+                if (std::isfinite (saf)) startAtFrame = saf;
+            }
+        }
+    }
+
+    void portMessage (const std::string& json, uint64_t frame) override
+    {
+        JVal m;
+        if (! parseJson (json, m) || ! m.isObj()) return;
+        portMessageParsed (m, frame);
+    }
+
+    void portMessageParsed (const JVal& m, uint64_t /*frame*/) override
+    {
+        if (m.strFieldEq ("type", "xen-rfl-pitch-probe"))
+        {
+            const JVal* en = m.field ("enabled");
+            probeEnabled = (en && en->isBool() && en->boolean());
+            probeHave[0] = false;
+            probeHave[1] = false;
+            probeNextReportFrame = 0;
+            probeReset();
+            return;
+        }
+        if (const JVal* cv = m.field ("cents"); cv && cv->isNum() && std::isfinite (cv->n))
+        {
+            const double next = std::max (-1200.0, std::min (1200.0, cv->n));
+            if (next != cents)
+            {
+                cents = next;
+                targetRatio = std::pow (2.0, next / 1200.0);
+            }
+        }
+    }
+
+    int process (WorkletIO& io, uint64_t frame) override
+    {
+        if (io.outputs.empty() || ! io.outputs[0] || io.outputs[0]->channels <= 0)
+            return 1;
+        Bus* outBus = io.outputs[0];
+        const Bus* inBus = (! io.inputs.empty()) ? io.inputs[0] : nullptr;
+        const int outCh = outBus->channels;
+        constexpr int n = kQuantum;
+        const double ratio = targetRatio;
+        const bool warming = materialWarmup && filled < warmFrames;
+
+        auto inChannel = [inBus] (int ch) -> const float* {
+            if (! inBus || inBus->silent || inBus->channels <= 0) return nullptr;
+            if (ch < inBus->channels) return inBus->ch (ch);
+            if (inBus->channels == 1) return inBus->ch (0);
+            return nullptr;
+        };
+
+        if (warming || (std::fabs (cents) < 0.05 && wet < 0.0001 && std::fabs (smoothed - 1.0) < 0.0002))
+        {
+            bool anyNonZero = false;
+            if (! probeEnabled)
+            {
+                const int w = write;
+                const int first = std::min (n, kSize - w);
+                for (int ch = 0; ch < outCh; ++ch)
+                {
+                    const float* inp = inChannel (ch);
+                    float* o = outBus->ch (ch);
+                    if (! inp)
+                    {
+                        std::memset (o, 0, sizeof (float) * n);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < n; ++i)
+                        {
+                            float v = inp[i];
+                            if (std::isnan (v)) v = 0.0f;
+                            o[i] = v;
+                            if (v != 0.0f) anyNonZero = true;
+                        }
+                    }
+                }
+                if (anyNonZero)
+                {
+                    quietFrames = 0;
+                    for (int ch = 0; ch < outCh; ++ch)
+                    {
+                        const float* o = outBus->ch (ch);
+                        float* buf = buffers[ch == 0 ? 0 : 1].data();
+                        std::memcpy (buf + w, o, sizeof (float) * (size_t) first);
+                        if (first < n)
+                            std::memcpy (buf, o + first, sizeof (float) * (size_t) (n - first));
+                    }
+                }
+                else if (quietFrames < kSize)
+                {
+                    for (int ch = 0; ch < outCh; ++ch)
+                    {
+                        float* buf = buffers[ch == 0 ? 0 : 1].data();
+                        std::memset (buf + w, 0, sizeof (float) * (size_t) first);
+                        if (first < n)
+                            std::memset (buf, 0, sizeof (float) * (size_t) (n - first));
+                    }
+                    quietFrames = std::min (kSize, quietFrames + n);
+                }
+                write = (w + n) & kMask;
+            }
+            else
+            {
+                quietFrames = 0;
+                for (int i = 0; i < n; ++i)
+                {
+                    for (int ch = 0; ch < outCh; ++ch)
+                    {
+                        const float* inp = inChannel (ch);
+                        float dry = inp ? inp[i] : 0.0f;
+                        if (std::isnan (dry)) dry = 0.0f;
+                        outBus->ch (ch)[i] = dry;
+                        if (dry != 0.0f) anyNonZero = true;
+                        probeSample (ch, (double) dry, (double) dry, frame + (uint64_t) i);
+                        buffers[ch == 0 ? 0 : 1][(size_t) write] = dry;
+                    }
+                    write = (write + 1) & kMask;
+                }
+            }
+            filled = std::min ((double) kSize,
+                               filled + std::max (0.0, (double) n - std::max (0.0, startAtFrame - (double) frame)));
+            probeFlush (frame, n);
+            outBus->silent = ! anyNonZero;
+            return 1;
+        }
+
+        const auto& hann = pitchHannTable();
+        const double wanted = std::fabs (cents) > 0.05 ? 1.0 : 0.0;
+        bool anyNonZero = false;
+        for (int i = 0; i < n; ++i)
+        {
+            smoothed += (ratio - smoothed) * 0.0017;
+            const double delta = smoothed - 1.0;
+            phase += delta / span;
+            if (phase < 0.0) phase += 1.0;
+            if (phase >= 1.0) phase -= 1.0;
+            const double phase0 = phase;
+            const double phase1 = std::fmod (phase0 + 0.5, 1.0);
+            const double d0 = base - (phase0 - 0.5) * span;
+            const double d1 = base - (phase1 - 0.5) * span;
+            const double u = phase0 * 4096.0;
+            const int k = std::clamp ((int) u, 0, 4095);
+            const double blend = u - (double) k;
+            const double h0 = (double) hann[(size_t) k];
+            const double h1 = (double) hann[(size_t) (k + 1)];
+            const double w0 = h0 + (h1 - h0) * blend;
+            const double w1 = 1.0 - w0;
+            wet += (wanted - wet) * 0.0024;
+            int i0 = 0, i1 = 0;
+            double f0 = 0.0, f1 = 0.0;
+            if (wet > 0.0001)
+            {
+                const double p0 = (double) write - d0;
+                const double p1 = (double) write - d1;
+                const double fl0 = std::floor (p0);
+                const double fl1 = std::floor (p1);
+                i0 = (int) fl0;
+                f0 = p0 - fl0;
+                i1 = (int) fl1;
+                f1 = p1 - fl1;
+            }
+            for (int ch = 0; ch < outCh; ++ch)
+            {
+                const float* inp = inChannel (ch);
+                float dryF = inp ? inp[i] : 0.0f;
+                if (std::isnan (dryF)) dryF = 0.0f;
+                const double dry = (double) dryF;
+                float* buf = buffers[ch == 0 ? 0 : 1].data();
+                buf[write] = dryF;
+                double shifted = dry;
+                if (wet > 0.0001)
+                {
+                    const double a0 = (double) buf[i0 & kMask];
+                    const double a1 = (double) buf[i1 & kMask];
+                    shifted = (a0 + ((double) buf[(i0 + 1) & kMask] - a0) * f0) * w0
+                            + (a1 + ((double) buf[(i1 + 1) & kMask] - a1) * f1) * w1;
+                }
+                const float outF = (float) (dry * (1.0 - wet) + shifted * wet);
+                outBus->ch (ch)[i] = outF;
+                if (outF != 0.0f) anyNonZero = true;
+                if (probeEnabled) probeSample (ch, dry, (double) outF, frame + (uint64_t) i);
+            }
+            write = (write + 1) & kMask;
+        }
+        quietFrames = 0;
+        filled = std::min ((double) kSize, filled + (double) n);
+        probeFlush (frame, n);
+        outBus->silent = ! anyNonZero;
+        return 1;
+    }
+
+private:
+    void probeReset()
+    {
+        probePeakIn = 0.0;
+        probePeakOut = 0.0;
+        probeStepIn = 0.0;
+        probeStepOut = 0.0;
+        hasProbeStepInFrame = false;
+        hasProbeStepOutFrame = false;
+        probeStepInFrame = 0;
+        probeStepOutFrame = 0;
+        probeCandidateIn = 0;
+        probeCandidateOut = 0;
+        probeClipsIn = 0;
+        probeClipsOut = 0;
+        probeFrames = 0;
+    }
+
+    void probeSample (int channel, double input, double output, uint64_t f)
+    {
+        const int ch = channel < 1 ? 0 : 1;
+        const double ai = std::fabs (input);
+        const double ao = std::fabs (output);
+        if (ai > probePeakIn) probePeakIn = ai;
+        if (ao > probePeakOut) probePeakOut = ao;
+        if (ai >= 0.995) probeClipsIn++;
+        if (ao >= 0.995) probeClipsOut++;
+        if (probeHave[ch])
+        {
+            const double di = std::fabs (input - (double) probeLastInput[ch]);
+            const double doo = std::fabs (output - (double) probeLastOutput[ch]);
+            if (di > probeStepIn) { probeStepIn = di; probeStepInFrame = f; hasProbeStepInFrame = true; }
+            if (doo > probeStepOut) { probeStepOut = doo; probeStepOutFrame = f; hasProbeStepOutFrame = true; }
+            if (di >= probeThreshold) probeCandidateIn++;
+            if (doo >= probeThreshold) probeCandidateOut++;
+        }
+        probeLastInput[ch] = (float) input;
+        probeLastOutput[ch] = (float) output;
+        probeHave[ch] = true;
+    }
+
+    void probeFlush (uint64_t frame, int n)
+    {
+        if (! probeEnabled) return;
+        probeFrames += (uint64_t) n;
+        const uint64_t step = (uint64_t) std::max<int64_t> (128, (int64_t) std::llround (sr * 0.25));
+        if (probeNextReportFrame == 0) probeNextReportFrame = frame + step;
+        if (frame + (uint64_t) n < probeNextReportFrame) return;
+        std::string msg = "{\"type\":\"xen-rfl-pitch-probe-report\",\"atAudioSec\":" + fmtNum ((double) (frame + (uint64_t) n) / sr)
+            + ",\"frameStart\":" + std::to_string (frame)
+            + ",\"frameEnd\":" + std::to_string (frame + (uint64_t) n)
+            + ",\"framesMeasured\":" + std::to_string (probeFrames)
+            + ",\"cents\":" + fmtNum (cents)
+            + ",\"inputPeak\":" + fmtNum (probePeakIn)
+            + ",\"outputPeak\":" + fmtNum (probePeakOut)
+            + ",\"inputMaxStep\":" + fmtNum (probeStepIn)
+            + ",\"outputMaxStep\":" + fmtNum (probeStepOut)
+            + ",\"inputMaxStepAudioSec\":" + (hasProbeStepInFrame ? fmtNum ((double) probeStepInFrame / sr) : std::string ("null"))
+            + ",\"outputMaxStepAudioSec\":" + (hasProbeStepOutFrame ? fmtNum ((double) probeStepOutFrame / sr) : std::string ("null"))
+            + ",\"inputJumpCandidates\":" + std::to_string (probeCandidateIn)
+            + ",\"outputJumpCandidates\":" + std::to_string (probeCandidateOut)
+            + ",\"inputNearFullScaleSamples\":" + std::to_string (probeClipsIn)
+            + ",\"outputNearFullScaleSamples\":" + std::to_string (probeClipsOut)
+            + ",\"threshold\":" + fmtNum (probeThreshold)
+            + ",\"wet\":" + fmtNum (wet)
+            + ",\"ratio\":" + fmtNum (smoothed) + "}";
+        emitWorkletMsg (ctx, nodeId, msg);
+        probeNextReportFrame = frame + (uint64_t) n + step;
+        probeReset();
+    }
+
+    Context& ctx;
+    int nodeId = 0;
+    double sr = 48000.0;
+    bool materialWarmup = false;
+    double startAtFrame = 0.0;
+    std::vector<float> buffers[2];
+    int write = 0;
+    double filled = 0.0;
+    int quietFrames = kSize;
+    double phase = 0.0;
+    double cents = 0.0;
+    double targetRatio = 1.0;
+    double smoothed = 1.0;
+    double wet = 0.0;
+    double span = 2640.0;
+    double base = 1640.8;
+    double warmFrames = 2963.0;
+
+    bool probeEnabled = false;
+    bool probeHave[2] = { false, false };
+    float probeLastInput[2] = { 0.0f, 0.0f };
+    float probeLastOutput[2] = { 0.0f, 0.0f };
+    double probePeakIn = 0.0, probePeakOut = 0.0;
+    double probeStepIn = 0.0, probeStepOut = 0.0;
+    bool hasProbeStepInFrame = false, hasProbeStepOutFrame = false;
+    uint64_t probeStepInFrame = 0, probeStepOutFrame = 0;
+    uint64_t probeCandidateIn = 0, probeCandidateOut = 0;
+    uint64_t probeClipsIn = 0, probeClipsOut = 0;
+    uint64_t probeNextReportFrame = 0;
+    uint64_t probeFrames = 0;
+    double probeThreshold = 0.32;
+};
+
+// ==================================================================
+// 8. NativeMaterialPhaseProcessor ("xen-material-phase-v1")
+// ==================================================================
+// Bit-faithful native C++ port of XenMaterialPhase (src/mix/03_quick_menu__before_eq-core.js),
+// including XenPhaseMotion (C2 Bernstein quintic splines), XenHardPhaseMotion, XenVinylScratchMotion,
+// xenPhaseWarpRate, context-scoped LRU PCM bank, granular Hann alignment, loop roll, and crop/seam fades.
+
+const std::array<float, 1025>& phaseHannTable()
+{
+    static const std::array<float, 1025> table = [] {
+        std::array<float, 1025> t {};
+        for (int i = 0; i <= 1024; ++i)
+            t[(size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * kPi * (double) i / 1024.0));
+        return t;
+    }();
+    return table;
+}
+
+struct MaterialPhaseBankRow
+{
+    std::string id;
+    double sampleRate = 48000.0;
+    std::vector<BlobArray<float>> channels;
+    size_t length = 0;
+    size_t nch = 0;
+    size_t bytes = 0;
+};
+
+struct MaterialPhaseBankCache
+{
+    static constexpr size_t kLimit = 16u * 1024u * 1024u;
+    static constexpr size_t kMaxEntries = 2u;
+
+    std::vector<std::shared_ptr<const MaterialPhaseBankRow>> rows;
+    size_t totalBytes = 0;
+
+    std::shared_ptr<const MaterialPhaseBankRow> find (const std::string& id, double sr, size_t length, size_t nch)
+    {
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            const auto& r = rows[i];
+            if (r->id == id && r->sampleRate == sr && r->length == length && r->nch == nch)
+            {
+                auto hit = r;
+                rows.erase (rows.begin() + (std::ptrdiff_t) i);
+                rows.push_back (hit);
+                return hit;
+            }
+        }
+        return nullptr;
+    }
+
+    void store (Context& ctx, const std::shared_ptr<const MaterialPhaseBankRow>& row)
+    {
+        if (! row || row->id.empty() || row->channels.empty() || row->bytes > kLimit)
+            return;
+        for (size_t i = 0; i < rows.size(); ++i)
+        {
+            if (rows[i]->id == row->id)
+            {
+                totalBytes -= rows[i]->bytes;
+                ctx.retire (std::const_pointer_cast<MaterialPhaseBankRow> (rows[i]));
+                rows.erase (rows.begin() + (std::ptrdiff_t) i);
+                break;
+            }
+        }
+        rows.push_back (row);
+        totalBytes += row->bytes;
+        while (rows.size() > kMaxEntries || totalBytes > kLimit)
+        {
+            totalBytes -= rows.front()->bytes;
+            ctx.retire (std::const_pointer_cast<MaterialPhaseBankRow> (rows.front()));
+            rows.erase (rows.begin());
+        }
+    }
+};
+
+class NativeMaterialPhaseProcessor final : public NativeWorkletProcessor
+{
+public:
+    NativeMaterialPhaseProcessor (Context& c, int nid, const std::string& /*optionsJson*/)
+        : ctx (c), nodeId (nid), sr (c.sampleRate)
+    {
+        frameSpan = std::max (512, std::min (8192, (int) std::llround (sr * 0.048)));
+        wetCoefficient = 1.0 - std::exp (-1.0 / (sr * 0.012));
+        dragFadeFrames = std::max (1, (int) std::llround (sr * 0.004));
+        fadeLen = dragFadeFrames;
+        jumpFadeFrames = std::max (1, (int) std::llround (sr * 0.012));
+        rollFadeFrames = std::max (1, (int) std::llround (sr * 0.003));
+        seamLen = std::max (16, (int) std::llround (sr * 0.008));
+        motion.reset (MotionKind::Soft, 0.0);
+    }
+
+    void portMessage (const std::string& json, uint64_t frame) override
+    {
+        JVal m;
+        if (! parseJson (json, m) || ! m.isObj()) return;
+        portMessageParsed (m, frame);
+    }
+
+    void portMessageParsed (const JVal& m, uint64_t frame) override
+    {
+        const std::string* typePtr = m.strFieldPtr ("type");
+        if (! typePtr) return;
+        const std::string& type = *typePtr;
+
+        if (type == "bank-probe" && ! bank)
+        {
+            const std::string bankId = m.strField ("bankId");
+            const double bsr = m.numField ("sampleRate", 0.0);
+            const double blen = m.numField ("length", -1.0);
+            const double bnch = m.numField ("nch", -1.0);
+            auto& cache = getBankCache();
+            std::shared_ptr<const MaterialPhaseBankRow> hit;
+            if (! bankId.empty() && blen >= 0.0 && bnch >= 0.0)
+                hit = cache.find (bankId, bsr, (size_t) blen, (size_t) bnch);
+            if (hit)
+            {
+                bank = std::move (hit);
+                sourceRate = bank->sampleRate;
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"ready\",\"cacheHit\":true}");
+            }
+            else
+            {
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"bank-miss\"}");
+            }
+            return;
+        }
+
+        if (type == "load" && ! bank)
+        {
+            const JVal* chArr = m.field ("channels");
+            if (! chArr || ! chArr->isArr() || chArr->a.empty()) return;
+            auto row = std::make_shared<MaterialPhaseBankRow>();
+            row->id = m.strField ("bankId");
+            row->sampleRate = m.numField ("sampleRate", sr);
+            row->channels.resize (chArr->a.size());
+            size_t totalBytes = 0;
+            for (size_t i = 0; i < chArr->a.size(); ++i)
+            {
+                if (! decodeTaggedBlobArray<float> (ctx, &chArr->a[i], "Float32Array", row->channels[i]))
+                {
+                    ctx.retire (std::move (row));
+                    return;
+                }
+                totalBytes += row->channels[i].size() * sizeof (float);
+            }
+            if (row->channels[0].empty()) { ctx.retire (std::move (row)); return; }
+            row->nch = row->channels.size();
+            row->length = row->channels[0].size();
+            row->bytes = totalBytes;
+            sourceRate = row->sampleRate;
+            bank = row;
+            if (! row->id.empty())
+                getBankCache().store (ctx, row);
+            emitWorkletMsg (ctx, nodeId, "{\"type\":\"ready\",\"cacheHit\":false}");
+            return;
+        }
+
+        if (type == "tempo-warp")
+        {
+            const JVal* w = m.field ("warp");
+            if (w && w->isObj())
+            {
+                TempoWarp nw;
+                nw.key = w->numField ("key", 1.0);
+                nw.base = w->numField ("base", nw.key);
+                if (const JVal* segs = w->field ("segs"); segs && segs->isArr())
+                {
+                    nw.segs.reserve (segs->a.size());
+                    for (const auto& sv : segs->a)
+                    {
+                        if (! sv.isObj()) continue;
+                        nw.segs.push_back ({
+                            sv.numField ("t0", 0.0),
+                            sv.numField ("t1", 0.0),
+                            sv.numField ("f", nw.base),
+                            sv.numField ("to", nw.base),
+                            sv.numField ("k", 0.0)
+                        });
+                    }
+                }
+                warp = std::move (nw);
+                hasWarp = true;
+            }
+            else
+            {
+                hasWarp = false;
+                warp.segs.clear();
+            }
+            return;
+        }
+
+        if (type == "start" && bank)
+        {
+            const double loopStart = m.numField ("loopStart", 0.0);
+            const double loopEnd = m.numField ("loopEnd", 0.0);
+            const double offset = m.numField ("offset", 0.0);
+            cropStart = loopStart * sourceRate;
+            cropEnd = std::min ((double) bank->length, loopEnd * sourceRate);
+            setNatural (m.numField ("naturalStart"), m.numField ("naturalEnd"));
+            position = offset * sourceRate;
+            lastRaw = position;
+            baseRate = m.numField ("baseRate", 1.0);
+            bpm = m.numField ("bpm", 108.0);
+            const double atk = m.numField ("attack", 0.0);
+            configure (m.strField ("mode"), m.strField ("feel"), true, std::isfinite (atk) ? atk : 0.0);
+            startFrame = std::ceil (m.numField ("when", 0.0) * sr);
+            head0 = head1 = position;
+            started = true;
+            reportPending = true;
+            return;
+        }
+
+        if (type == "crop" && bank)
+        {
+            const double ls = m.numField ("loopStart");
+            const double le = m.numField ("loopEnd");
+            const double off = m.numField ("offset");
+            if (std::isfinite (ls) && std::isfinite (le) && std::isfinite (off))
+            {
+                const double w = m.numField ("when");
+                pendingCrop.start = ls * sourceRate;
+                pendingCrop.end = le * sourceRate;
+                pendingCrop.naturalStart = m.numField ("naturalStart");
+                pendingCrop.naturalEnd = m.numField ("naturalEnd");
+                pendingCrop.target = off * sourceRate;
+                pendingCrop.frame = std::ceil ((std::isfinite (w) ? w : 0.0) * sr);
+                hasPendingCrop = true;
+            }
+            return;
+        }
+
+        if (type == "gesture-begin" && m.strFieldEq ("interaction", "drag") && mode == Mode::Vinyl && feel == Feel::Hard)
+        {
+            motion.beginDrag ((double) frame / sr);
+            reportPending = true;
+            return;
+        }
+
+        if (type == "roll-begin" && bank && started)
+        {
+            const double lenBeats = m.numField ("lenBeats");
+            if (std::isfinite (lenBeats) && lenBeats > 0.0)
+            {
+                const double spb = (60.0 / bpm) * baseRate * sourceRate;
+                const double now = (double) frame / sr;
+                const double wRate = hasWarp ? warpRate (now) : 1.0;
+                const double atVal = m.numField ("at");
+                const double lag = std::max (0.0, now - (std::isfinite (atVal) ? atVal : now)) * baseRate * sourceRate * wRate;
+                const double len = std::max (64.0, lenBeats * spb);
+                const double span = cropEnd - cropStart;
+                if (len < span)
+                {
+                    const double bbRaw = m.numField ("backBeats", 0.0);
+                    const double bb = std::isfinite (bbRaw) ? std::max (0.0, bbRaw) : 0.0;
+                    const double back = std::fmod (std::fmod (bb * spb + lag, len) + len, len);
+                    const double prevSlip = hasRoll ? roll.slip : position;
+                    roll.start = wrap (position - back);
+                    roll.len = len;
+                    roll.phase = back;
+                    roll.slip = prevSlip;
+                    hasRoll = true;
+                    reportPending = true;
+                }
+            }
+            return;
+        }
+
+        if (type == "roll-end" && hasRoll)
+        {
+            const double slip = roll.slip;
+            hasRoll = false;
+            dragFadeFrom = position;
+            dragFadeLeft = fadeLen = rollFadeFrames;
+            position = slip;
+            head0 = head1 = position;
+            grainPhase = 0;
+            reportPending = true;
+            return;
+        }
+
+        if (type == "target")
+        {
+            const double atk = m.numField ("attack");
+            if (! std::isfinite (atk)) return;
+            const std::string interaction = m.strField ("interaction");
+            if (interaction == "jump")
+            {
+                const double target = -std::max (-64.0, std::min (64.0, atk));
+                const double delta = target - motion.phase;
+                motion.phase = motion.target = target;
+                motion.rate = 1.0;
+                motion.velocity = 0.0;
+                motion.acceleration = 0.0;
+                motion.active = false;
+                motion.dragging = false;
+                motion.clicking = false;
+                motion.hasCurve = false;
+                motion.dirty = false;
+                if (delta != 0.0 && bank && started)
+                {
+                    const double previousPosition = position;
+                    const double shift = delta * (60.0 / bpm) * baseRate * sourceRate;
+                    position = wrap (position + shift);
+                    if (hasRoll)
+                    {
+                        roll.slip = wrap (roll.slip + shift);
+                        roll.start = wrap (roll.start + shift);
+                    }
+                    dragFadeFrom = previousPosition;
+                    dragFadeLeft = fadeLen = jumpFadeFrames;
+                    head0 = head1 = position;
+                    grainPhase = 0;
+                    wet = 0.0;
+                }
+                reportPending = true;
+                return;
+            }
+
+            const double before = motion.phase;
+            const double tVal = m.numField ("time");
+            const double timeSec = std::isfinite (tVal) ? tVal : ((double) frame / sr);
+            motion.targetAttack (atk, timeSec, interaction);
+            if (feel == Feel::Hard && mode == Mode::Granular && interaction == "drag")
+            {
+                const double delta = motion.phase - before;
+                if (delta != 0.0 && bank)
+                {
+                    const double previousPosition = position;
+                    position = wrap (position + delta * (60.0 / bpm) * baseRate * sourceRate);
+                    dragFadeFrom = previousPosition;
+                    dragFadeLeft = fadeLen = dragFadeFrames;
+                    head0 = head1 = position;
+                    grainPhase = 0;
+                }
+                reportPending = true;
+            }
+            return;
+        }
+
+        if (type == "gesture-end" && m.strFieldEq ("interaction", "drag") && feel == Feel::Hard)
+        {
+            if (mode == Mode::Vinyl)
+            {
+                motion.endDrag();
+            }
+            else
+            {
+                motion.dragging = false;
+                motion.active = false;
+                motion.rate = 1.0;
+            }
+            reportPending = true;
+            if (const JVal* tok = m.field ("token"); tok != nullptr && ! isUndefinedTag (tok))
+            {
+                std::string tokJson = "null";
+                if (tok->isNum()) tokJson = fmtNum (tok->n);
+                else if (tok->isStr()) tokJson = "\"" + jsonEscape (tok->s) + "\"";
+                else if (tok->isBool()) tokJson = tok->boolean() ? "true" : "false";
+                emitWorkletMsg (ctx, nodeId, "{\"type\":\"gesture-settled\",\"token\":" + tokJson + ",\"attack\":" + fmtNum (-motion.phase) + "}");
+            }
+            return;
+        }
+
+        if (type == "mode")
+        {
+            configure (m.strField ("mode"), m.strField ("feel"), false, 0.0);
+            reportPending = true;
+            return;
+        }
+
+        if (type == "stop")
+        {
+            const double w = m.numField ("when");
+            const double whenSec = std::isfinite (w) ? w : ((double) frame / sr);
+            stopFrame = std::ceil (std::max (0.0, whenSec) * sr);
+            return;
+        }
+    }
+
+    int process (WorkletIO& io, uint64_t frame) override
+    {
+        if (io.outputs.empty() || ! io.outputs[0] || io.outputs[0]->channels <= 0)
+            return ended ? 0 : 1;
+        Bus* outBus = io.outputs[0];
+        const int outCh = outBus->channels;
+        constexpr int frames = kQuantum;
+        const double curF = (double) frame;
+
+        if (ended || ! started || ! bank || curF < startFrame || curF + (double) frames > stopFrame)
+            for (int ch = 0; ch < outCh; ++ch)
+                std::memset (outBus->ch (ch), 0, sizeof (float) * frames);
+
+        if (ended) { outBus->silent = true; return 0; }
+        if (curF >= stopFrame)
+        {
+            ended = true;
+            emitWorkletMsg (ctx, nodeId, "{\"type\":\"ended\"}");
+            outBus->silent = true;
+            return 0;
+        }
+        if (! started || ! bank) { outBus->silent = true; return 1; }
+
+        const double baseStep = baseRate * sourceRate / sr * (hasWarp ? warpRate (curF / sr) : 1.0);
+        const double dt = 1.0 / sr;
+        const bool cropDue = hasPendingCrop && pendingCrop.frame < curF + (double) frames;
+        bool anyNonZero = false;
+
+        if (! cropDue && seamLeft == 0 && ! (seamOn && position + (double) frames * baseStep >= cropEnd)
+            && ! hasRoll && (! motion.active || (mode == Mode::Granular && feel == Feel::Hard && motion.dragging))
+            && motion.rate == 1.0 && wet == 0.0 && dragFadeLeft == 0)
+        {
+            const auto& channels = bank->channels;
+            const auto& left = channels[0];
+            const auto& right = channels[std::min<size_t> (1, channels.size() - 1)];
+            const size_t maxIdx = left.size() - 1;
+            const int64_t cropStartFloor = (int64_t) std::floor (cropStart);
+            const bool hasRenderedFrames = std::max (curF, startFrame) < std::min (curF + (double) frames, stopFrame);
+            if (hasRenderedFrames)
+            {
+                lastActive = motion.active;
+                motionAcceleration = (feel == Feel::Soft) ? motion.acceleration : 0.0;
+            }
+            double pos = position;
+            const bool wholeFrames = isInt (cropEnd) && isInt (cropStart) && isInt (pos) && isInt (baseStep)
+                && std::fabs (baseStep) <= 4294967296.0 && cropStart >= 0.0 && cropEnd <= 4294967296.0
+                && pos >= cropStart && pos < cropEnd;
+            for (int i = 0; i < frames; ++i)
+            {
+                const double f = curF + (double) i;
+                if (f >= stopFrame)
+                {
+                    if (hasRenderedFrames) { position = pos; head0 = head1 = pos; grainPhase = 0; }
+                    ended = true;
+                    emitWorkletMsg (ctx, nodeId, "{\"type\":\"ended\"}");
+                    outBus->silent = ! anyNonZero;
+                    return 0;
+                }
+                if (f < startFrame) continue;
+                const double p = wholeFrames ? pos : wrap (pos);
+                const int64_t index = (int64_t) std::floor (p);
+                const double fraction = p - (double) index;
+                const int64_t next = ((double) (index + 1) < cropEnd) ? (index + 1) : cropStartFloor;
+                const size_t ui = (size_t) std::clamp<int64_t> (index, 0, (int64_t) maxIdx);
+                const size_t un = (size_t) std::clamp<int64_t> (next, 0, (int64_t) maxIdx);
+                const float v0 = (float) ((double) left[ui] + ((double) left[un] - (double) left[ui]) * fraction);
+                outBus->ch (0)[i] = v0;
+                if (v0 != 0.0f) anyNonZero = true;
+                if (outCh > 1)
+                {
+                    const float v1 = (float) ((double) right[ui] + ((double) right[un] - (double) right[ui]) * fraction);
+                    outBus->ch (1)[i] = v1;
+                    if (v1 != 0.0f) anyNonZero = true;
+                }
+                for (int ch = 2; ch < outCh; ++ch)
+                {
+                    const auto& buf = channels[std::min<size_t> ((size_t) ch, channels.size() - 1)];
+                    const float vc = (float) ((double) buf[ui] + ((double) buf[un] - (double) buf[ui]) * fraction);
+                    outBus->ch (ch)[i] = vc;
+                    if (vc != 0.0f) anyNonZero = true;
+                }
+                const double raw = pos + baseStep;
+                lastRaw = raw;
+                pos = wrap (raw);
+            }
+            if (hasRenderedFrames) { position = pos; head0 = head1 = pos; grainPhase = 0; }
+        }
+        else
+        {
+            const auto& hann = phaseHannTable();
+            for (int i = 0; i < frames; ++i)
+            {
+                const double f = curF + (double) i;
+                if (f >= stopFrame)
+                {
+                    ended = true;
+                    emitWorkletMsg (ctx, nodeId, "{\"type\":\"ended\"}");
+                    outBus->silent = ! anyNonZero;
+                    return 0;
+                }
+                if (hasPendingCrop && f >= pendingCrop.frame)
+                    applyCrop (f > startFrame);
+                if (f < startFrame) continue;
+                const double previousRate = motion.rate;
+                const double rate = motion.step (dt, bpm, f / sr);
+                const bool active = motion.active;
+                motionAcceleration = (feel == Feel::Soft) ? motion.acceleration : (rate - previousRate) / dt;
+                if (active && ! lastActive && wet < 0.0001)
+                {
+                    head0 = head1 = position;
+                    grainPhase = 0;
+                }
+                lastActive = active;
+                const double wanted = (mode == Mode::Granular && active && ! motion.dragging) ? 1.0 : 0.0;
+                wet += (wanted - wet) * wetCoefficient;
+                if (wet < 0.00001 && wanted == 0.0) wet = 0.0;
+
+                if (wet == 0.0 && dragFadeLeft == 0 && seamLeft == 0)
+                {
+                    loc (position, 0);
+                    for (int ch = 0; ch < outCh; ++ch)
+                    {
+                        const float v = (float) at (ch, 0);
+                        outBus->ch (ch)[i] = v;
+                        if (v != 0.0f) anyNonZero = true;
+                    }
+                    advance (baseStep * rate);
+                    head0 = head1 = position;
+                    grainPhase = 0;
+                    continue;
+                }
+
+                const double phase = (double) grainPhase / (double) frameSpan;
+                const double wi = phase * 1024.0;
+                const int widx = std::clamp ((int) std::floor (wi), 0, 1023);
+                const double wfrac = wi - (double) widx;
+                const double h0 = (double) hann[(size_t) widx];
+                const double h1 = (double) hann[(size_t) (widx + 1)];
+                const double w0 = h0 + (h1 - h0) * wfrac;
+
+                loc (position, 0);
+                if (wet != 0.0) { loc (head0, 1); loc (head1, 2); }
+                if (dragFadeLeft > 0) loc (dragFadeFrom, 3);
+
+                for (int ch = 0; ch < outCh; ++ch)
+                {
+                    const double dry = at (ch, 0);
+                    double output = (wet == 0.0) ? dry
+                        : dry * (1.0 - wet) + (at (ch, 1) * w0 + at (ch, 2) * (1.0 - w0)) * wet;
+                    if (dragFadeLeft > 0)
+                    {
+                        const double fade = 1.0 - (double) dragFadeLeft / (double) fadeLen;
+                        output = at (ch, 3) * (1.0 - fade) + output * fade;
+                    }
+                    if (seamLeft > 0)
+                    {
+                        const double u = (1.0 - (double) seamLeft / (double) seamLen) * 1.5707963267948966;
+                        output = natural (ch, seamFrom) * std::cos (u) + output * std::sin (u);
+                    }
+                    const float outF = (float) output;
+                    outBus->ch (ch)[i] = outF;
+                    if (outF != 0.0f) anyNonZero = true;
+                }
+                if (dragFadeLeft > 0) { dragFadeFrom = wrap (dragFadeFrom + baseStep); dragFadeLeft--; }
+                if (seamLeft > 0) { seamFrom += baseStep * rate; seamLeft--; }
+                advance (baseStep * rate);
+                if (wet > 0.0)
+                {
+                    head0 = wrap (head0 + baseStep);
+                    head1 = wrap (head1 + baseStep);
+                    grainPhase++;
+                    if (grainPhase == (frameSpan / 2))
+                        head1 = align (position, head0, baseStep);
+                    if (grainPhase >= frameSpan)
+                    {
+                        grainPhase = 0;
+                        head0 = align (position, head1, baseStep);
+                    }
+                }
+                else
+                {
+                    head0 = head1 = position;
+                    grainPhase = 0;
+                }
+            }
+        }
+
+        const double reportFrame = curF + (double) frames;
+        if (reportFrame > startFrame
+            && (((reportPending || motion.active) && reportFrame >= nextReportFrame)
+                || (! motion.active && reportedActive)))
+        {
+            emitMotionReport (reportFrame);
+            nextReportFrame = reportFrame + std::ceil (sr / 30.0);
+            reportedActive = motion.active;
+            reportPending = false;
+        }
+        outBus->silent = ! anyNonZero;
+        return 1;
+    }
+
+private:
+    enum class Mode { Granular, Vinyl };
+    enum class Feel { Soft, Hard };
+    enum class MotionKind { Soft, Hard, Vinyl };
+
+    struct WarpSeg { double t0 = 0.0, t1 = 0.0, f = 1.0, to = 1.0, k = 0.0; };
+    struct TempoWarp { double key = 1.0, base = 1.0; std::vector<WarpSeg> segs; };
+
+    struct PendingCrop
+    {
+        double start = 0.0, end = 0.0, naturalStart = std::numeric_limits<double>::quiet_NaN();
+        double naturalEnd = std::numeric_limits<double>::quiet_NaN();
+        double target = 0.0, frame = 0.0;
+    };
+
+    struct RollState { double start = 0.0, len = 0.0, phase = 0.0, slip = 0.0; };
+
+    struct SoftCurve
+    {
+        double duration = 0.0, elapsed = 0.0;
+        double c0 = 0.0, c1 = 0.0, c2 = 0.0, c3 = 0.0, c4 = 0.0, c5 = 0.0;
+        double beat = 60.0 / 108.0, end = 0.0;
+        bool isBrake = false;
+    };
+
+    struct MotionState
+    {
+        MotionKind kind = MotionKind::Soft;
+        double phase = 0.0, target = 0.0, rate = 1.0, velocity = 0.0, acceleration = 0.0;
+        double lastGesture = -1.0, lastTime = 0.0;
+        bool active = false, dragging = false, clicking = false;
+        bool dirty = false, hasCurve = false;
+        double beat = 60.0 / 108.0;
+        double lastBpm = std::numeric_limits<double>::quiet_NaN();
+        SoftCurve curve;
+
+        static double sgn (double x) { return x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0); }
+
+        void reset (MotionKind k, double attack)
+        {
+            kind = k;
+            phase = -attack;
+            target = -attack;
+            rate = 1.0;
+            velocity = 0.0;
+            acceleration = 0.0;
+            lastGesture = -1.0;
+            lastTime = 0.0;
+            active = false;
+            dragging = false;
+            clicking = false;
+            dirty = false;
+            hasCurve = false;
+            beat = 60.0 / 108.0;
+            lastBpm = std::numeric_limits<double>::quiet_NaN();
+        }
+
+        void beginDrag (double time)
+        {
+            dragging = true;
+            clicking = false;
+            active = true;
+            target = phase;
+            rate = 1.0;
+            velocity = 0.0;
+            lastGesture = time;
+        }
+
+        void endDrag()
+        {
+            dragging = false;
+            clicking = false;
+            active = false;
+            target = phase;
+            rate = 1.0;
+            velocity = 0.0;
+        }
+
+        void targetAttack (double attack, double time, const std::string& interaction)
+        {
+            if (kind == MotionKind::Soft)
+            {
+                const double t = (interaction == "restore") ? -attack : -std::max (-64.0, std::min (64.0, attack));
+                if (t == target) return;
+                target = t;
+                active = true;
+                dirty = true;
+                return;
+            }
+            if (kind == MotionKind::Vinyl && interaction == "drag")
+            {
+                dragging = true;
+                clicking = false;
+                active = true;
+                target = -std::max (-64.0, std::min (64.0, attack));
+                lastGesture = time;
+                return;
+            }
+            const double t = (interaction == "restore") ? -attack : -std::max (-64.0, std::min (64.0, attack));
+            if (interaction == "drag")
+            {
+                dragging = true;
+                clicking = false;
+                phase = target = t;
+                rate = 1.0;
+                velocity = 0.0;
+                active = true;
+                lastGesture = time;
+                return;
+            }
+            if (interaction == "click")
+            {
+                dragging = false;
+                clicking = true;
+                target = t;
+                active = std::fabs (target - phase) > 1e-9;
+                lastGesture = time;
+                return;
+            }
+            dragging = false;
+            clicking = false;
+            if (t == target) return;
+            const double dtG = (lastGesture < 0.0) ? 0.08 : std::max (0.012, std::min (0.5, time - lastGesture));
+            velocity = std::max (-16.0, std::min (16.0, (t - target) / dtG));
+            target = t;
+            lastGesture = time;
+            active = true;
+        }
+
+        static bool within (double a, double b, double c, double d, double e, int depth = 0)
+        {
+            const double lo = std::min ({ a, b, c, d, e });
+            const double hi = std::max ({ a, b, c, d, e });
+            if (lo >= -0.5 - 1e-12 && hi <= 1.0 + 1e-12) return true;
+            if (a < -0.5 - 1e-12 || a > 1.0 + 1e-12 || e < -0.5 - 1e-12 || e > 1.0 + 1e-12 || depth == 5) return false;
+            const double ab = (a + b) / 2.0, bc = (b + c) / 2.0, cd = (c + d) / 2.0, de = (d + e) / 2.0;
+            const double abc = (ab + bc) / 2.0, bcd = (bc + cd) / 2.0, cde = (cd + de) / 2.0;
+            const double abcd = (abc + bcd) / 2.0, bcde = (bcd + cde) / 2.0, mid = (abcd + bcde) / 2.0;
+            return within (a, ab, abc, abcd, mid, depth + 1) && within (mid, bcde, cde, de, e, depth + 1);
+        }
+
+        void install (double duration, double c1, double c2, double c3, double c4, double c5, double end, bool isBrake)
+        {
+            curve = { duration, 0.0, phase, c1, c2, c3, c4, c5, beat, end, isBrake };
+            hasCurve = true;
+            dirty = false;
+        }
+
+        void plan()
+        {
+            const double D = target - phase;
+            const double v = velocity;
+            const double a = acceleration;
+            const double bt = beat;
+            double T = 0.18 + 2.1 * std::fabs (D) * bt / (D < 0.0 ? 0.46 : 0.92);
+            for (int attempt = 0; attempt < 10; ++attempt, T *= 1.18)
+            {
+                const double b0 = v, b1 = v + a * T / 4.0, b2 = 5.0 * D * bt / T - 2.0 * v - a * T / 4.0;
+                const double a0 = a, a1 = 4.0 * (b2 - b1) / T, a2 = -4.0 * b2 / T;
+                const bool accelOK = std::max ({ std::fabs (a0), std::fabs (a1), std::fabs (a2) }) <= 12.0;
+                const bool jerkOK = std::max ({ std::fabs (3.0 * (a1 - a0) / T), std::fabs (3.0 * (a2 - a1) / T), std::fabs (3.0 * a2 / T) }) <= 500.0;
+                if (accelOK && jerkOK && within (b0, b1, b2, 0.0, 0.0))
+                {
+                    const double vt = v * T / bt, at = a * T * T / bt;
+                    install (T, vt, at / 2.0, 10.0 * D - 6.0 * vt - 1.5 * at, -15.0 * D + 8.0 * vt + 1.5 * at, 6.0 * D - 3.0 * vt - 0.5 * at, target, false);
+                    return;
+                }
+            }
+            if (hasCurve && curve.isBrake) { dirty = false; return; }
+            T = 0.26;
+            for (int attempt = 0; attempt < 24; ++attempt, T *= 0.7)
+            {
+                const double b1 = v + a * T / 3.0;
+                if (within (v, (v + 3.0 * b1) / 4.0, b1 / 2.0, 0.0, 0.0)) break;
+            }
+            const double vt = v * T / bt, at = a * T * T / bt, end = phase + vt / 2.0 + at / 12.0;
+            install (T, vt, at / 2.0, -vt - 2.0 * at / 3.0, vt / 2.0 + at / 4.0, 0.0, end, true);
+        }
+
+        double stepHard (double dt, double bpmVal, double time)
+        {
+            if (! active) return 1.0;
+            if (dragging) { rate = 1.0; return 1.0; }
+            const double bt = 60.0 / std::max (40.0, std::min (240.0, bpmVal));
+            if (clicking)
+            {
+                const double remain = target - phase;
+                if (std::fabs (remain) < 1e-12) { phase = target; active = clicking = false; rate = 1.0; return 1.0; }
+                const double signedSpeed = remain > 0.0 ? 0.5 : -0.5;
+                const double delta = sgn (remain) * std::min (std::fabs (remain), std::fabs (signedSpeed) * dt / bt);
+                phase += delta;
+                rate = 1.0 + delta * bt / dt;
+                if (std::fabs (target - phase) < 1e-12) { phase = target; active = clicking = false; }
+                lastTime = time;
+                return rate;
+            }
+            const double error = (target - phase) * bt;
+            const double speed = std::min (1.0, std::fabs (velocity) / 8.0);
+            const double accel = 8.0 + speed * 12.0;
+            const double feed = velocity * bt * 0.22 * std::exp (-std::max (0.0, time - lastGesture) / 0.07);
+            const double brake = std::sqrt (std::max (0.0, 2.0 * accel * std::fabs (error)));
+            double desired = std::max (-brake, std::min (brake, error * 10.0 + feed));
+            desired = std::max (-0.5, std::min (1.0, desired));
+            const double delta = std::max (-accel * dt, std::min (accel * dt, 1.0 + desired - rate));
+            rate += delta;
+            const double movement = (rate - 1.0) * dt / bt;
+            if (sgn (movement) == sgn (target - phase) && std::fabs (movement) >= std::fabs (target - phase))
+            {
+                phase = target;
+                rate = 1.0;
+                active = false;
+            }
+            else
+            {
+                phase += movement;
+                if (std::fabs (target - phase) < 1e-7 && std::fabs (rate - 1.0) < 1e-4)
+                {
+                    phase = target;
+                    rate = 1.0;
+                    active = false;
+                }
+            }
+            lastTime = time;
+            return rate;
+        }
+
+        double step (double dt, double bpmVal, double time)
+        {
+            if (kind == MotionKind::Soft)
+            {
+                if (! active) return 1.0;
+                if (lastBpm != bpmVal)
+                {
+                    const double bt = 60.0 / std::max (40.0, std::min (240.0, bpmVal));
+                    lastBpm = bpmVal;
+                    if (bt != beat) { beat = bt; dirty = true; }
+                }
+                const double bt = beat;
+                if (dirty || ! hasCurve) plan();
+                const double previous = phase;
+                curve.elapsed = std::min (curve.duration, curve.elapsed + dt);
+                const double u = curve.elapsed / curve.duration;
+                phase = curve.c0 + u * (curve.c1 + u * (curve.c2 + u * (curve.c3 + u * (curve.c4 + u * curve.c5))));
+                velocity = bt / curve.duration * (curve.c1 + u * (2.0 * curve.c2 + u * (3.0 * curve.c3 + u * (4.0 * curve.c4 + 5.0 * u * curve.c5))));
+                acceleration = bt / (curve.duration * curve.duration) * (2.0 * curve.c2 + u * (6.0 * curve.c3 + u * (12.0 * curve.c4 + 20.0 * u * curve.c5)));
+                if (curve.elapsed == curve.duration)
+                {
+                    phase = curve.end;
+                    velocity = acceleration = 0.0;
+                    if (curve.isBrake) { hasCurve = false; plan(); }
+                    else { active = false; hasCurve = false; }
+                }
+                const double outputRate = 1.0 + (phase - previous) * bt / dt;
+                rate = active ? outputRate : 1.0;
+                return outputRate;
+            }
+            if (kind == MotionKind::Vinyl && dragging)
+            {
+                const double bt = 60.0 / std::max (40.0, std::min (240.0, bpmVal));
+                const double error = target - phase;
+                if (std::fabs (error) < 1e-10) { phase = target; rate = 1.0; return 1.0; }
+                const double desired = 1.0 + std::max (-4.0, std::min (4.0, error * bt / 0.008));
+                const double nextRate = rate + std::max (-1500.0 * dt, std::min (1500.0 * dt, desired - rate));
+                double movement = (rate + nextRate - 2.0) * 0.5 * dt / bt;
+                const bool arrived = std::fabs (movement) >= std::fabs (error) && sgn (movement) == sgn (error);
+                if (arrived) movement = error;
+                phase += movement;
+                const double actualRate = 1.0 + movement * bt / dt;
+                rate = arrived ? 1.0 : nextRate;
+                lastTime = time;
+                return actualRate;
+            }
+            return stepHard (dt, bpmVal, time);
+        }
+    };
+
+    static bool isInt (double v) { return std::isfinite (v) && std::floor (v) == v; }
+    static bool isUndefinedTag (const JVal* v) { return v && v->isObj() && v->strFieldEq ("\x01t", "undefined"); }
+
+    MaterialPhaseBankCache& getBankCache()
+    {
+        if (! ctx.materialPhaseBank)
+            ctx.materialPhaseBank = std::make_shared<MaterialPhaseBankCache>();
+        return *static_cast<MaterialPhaseBankCache*> (ctx.materialPhaseBank.get());
+    }
+
+    double warpRate (double t) const
+    {
+        for (int j = (int) warp.segs.size() - 1; j >= 0; --j)
+        {
+            const auto& s = warp.segs[(size_t) j];
+            if (t >= s.t0)
+                return (t >= s.t1 ? s.to : (s.k == 0.0 ? s.f : s.f * std::exp (s.k * (t - s.t0) / 60.0))) / warp.key;
+        }
+        return warp.base / warp.key;
+    }
+
+    void configure (const std::string& mStr, const std::string& fStr, bool hasInitAtk, double initAtk)
+    {
+        const Mode nextMode = (mStr == "vinyl") ? Mode::Vinyl : Mode::Granular;
+        const Feel nextFeel = (fStr == "hard") ? Feel::Hard : Feel::Soft;
+        const MotionKind nextKind = (nextFeel == Feel::Soft) ? MotionKind::Soft
+                                  : (nextMode == Mode::Vinyl ? MotionKind::Vinyl : MotionKind::Hard);
+        if (hasInitAtk || motion.kind != nextKind)
+        {
+            const double prevPhase = motion.phase;
+            const double prevTarget = motion.target;
+            const double prevRate = motion.rate;
+            const bool prevActive = motion.active;
+            motion.reset (nextKind, hasInitAtk ? initAtk : 0.0);
+            if (! hasInitAtk)
+            {
+                motion.phase = prevPhase;
+                motion.target = prevTarget;
+                motion.rate = prevRate;
+                motion.active = prevActive || std::fabs (prevRate - 1.0) > 1e-9;
+                if (nextFeel == Feel::Soft)
+                {
+                    motion.velocity = prevRate - 1.0;
+                    motion.acceleration = 0.0;
+                    motion.dirty = motion.active;
+                }
+            }
+            dragFadeLeft = 0;
+        }
+        mode = nextMode;
+        feel = nextFeel;
+    }
+
+    void setNatural (double a, double b)
+    {
+        const double len = (double) bank->length;
+        natStart = std::isfinite (a) ? std::max (0.0, a * sourceRate) : cropStart;
+        natEnd = std::isfinite (b) ? std::min (len, b * sourceRate) : cropEnd;
+        if (! (natEnd > natStart)) { natStart = cropStart; natEnd = cropEnd; }
+        seamOn = std::fabs (cropStart - natStart) > 0.5 || std::fabs (cropEnd - natEnd) > 0.5;
+    }
+
+    double natural (int channel, double pos) const
+    {
+        double p = pos;
+        const double span = natEnd - natStart;
+        if (p >= natEnd || p < natStart)
+            p = natStart + std::fmod (std::fmod (p - natStart, span) + span, span);
+        const int64_t i = (int64_t) std::floor (p);
+        const double f = p - (double) i;
+        const auto& buf = bank->channels[std::min<size_t> ((size_t) channel, bank->channels.size() - 1)];
+        const int64_t maxI = (int64_t) buf.size() - 1;
+        const int64_t j = ((double) (i + 1) < natEnd) ? (i + 1) : (int64_t) std::floor (natStart);
+        const size_t ui = (size_t) std::clamp<int64_t> (i, 0, maxI);
+        const size_t uj = (size_t) std::clamp<int64_t> (j, 0, maxI);
+        return (double) buf[ui] + ((double) buf[uj] - (double) buf[ui]) * f;
+    }
+
+    void applyCrop (bool live)
+    {
+        const PendingCrop c = pendingCrop;
+        hasPendingCrop = false;
+        const double len = (double) bank->length;
+        const double s1 = std::max (0.0, std::min (len - 1.0, c.start));
+        const double e1 = std::max (s1 + 1.0, std::min (len, c.end));
+        const double x = position, raw = lastRaw;
+        cropStart = s1;
+        cropEnd = e1;
+        setNatural (c.naturalStart, c.naturalEnd);
+        const double t = wrap (c.target);
+        auto near = [s1, e1] (double a, double b) {
+            const double span = e1 - s1;
+            const double d = std::fmod (std::fabs (a - b), span);
+            return std::min (d, span - d) <= 2.0;
+        };
+        double p = t;
+        if (raw >= s1 && raw < e1 && near (raw, t)) p = raw;
+        else if (x >= s1 && x < e1 && near (x, t)) p = x;
+        if (hasRoll) hasRoll = false;
+        if (live && std::fabs (p - x) > 0.5) { seamFrom = x; seamLeft = seamLen; }
+        position = p;
+        lastRaw = p;
+        head0 = head1 = p;
+        grainPhase = 0;
+        reportPending = true;
+    }
+
+    double wrap (double pos) const
+    {
+        const double span = cropEnd - cropStart;
+        return cropStart + std::fmod (std::fmod (pos - cropStart, span) + span, span);
+    }
+
+    void advance (double step)
+    {
+        if (! hasRoll)
+        {
+            const double raw = position + step;
+            lastRaw = raw;
+            if (seamOn && step > 0.0 && raw >= cropEnd && seamLeft == 0)
+            {
+                seamFrom = raw;
+                seamLeft = seamLen;
+            }
+            position = wrap (raw);
+            return;
+        }
+        roll.slip = wrap (roll.slip + step);
+        roll.phase += step;
+        if (roll.phase >= roll.len)
+        {
+            roll.phase -= roll.len;
+            dragFadeFrom = wrap (position + step);
+            dragFadeLeft = fadeLen = rollFadeFrames;
+        }
+        else if (roll.phase < 0.0)
+        {
+            roll.phase += roll.len;
+        }
+        position = wrap (roll.start + roll.phase);
+    }
+
+    double readAlign0 (double pos) const
+    {
+        const double start = cropStart, span = cropEnd - start, t = pos - start;
+        double p;
+        if (t >= 0.0 && t < span)
+        {
+            const double y = t + span;
+            p = start + (y >= span + span ? 0.0 : y - span);
+        }
+        else
+        {
+            p = wrap (pos);
+        }
+        const int64_t i = (int64_t) std::floor (p);
+        const double f = p - (double) i;
+        const auto& buf = bank->channels[0];
+        const int64_t maxI = (int64_t) buf.size() - 1;
+        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (start);
+        const size_t ui = (size_t) std::clamp<int64_t> (i, 0, maxI);
+        const size_t uj = (size_t) std::clamp<int64_t> (j, 0, maxI);
+        return (double) buf[ui] + ((double) buf[uj] - (double) buf[ui]) * f;
+    }
+
+    void loc (double pos, int k)
+    {
+        const double p = wrap (pos);
+        const int64_t i = (int64_t) std::floor (p);
+        const int64_t maxI = (int64_t) bank->length - 1;
+        li[k] = (int) std::clamp<int64_t> (i, 0, maxI);
+        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (cropStart);
+        lj[k] = (int) std::clamp<int64_t> (j, 0, maxI);
+        lf[k] = p - (double) i;
+    }
+
+    double at (int channel, int k) const
+    {
+        const auto& buf = bank->channels[std::min<size_t> ((size_t) channel, bank->channels.size() - 1)];
+        const int i = li[k];
+        return (double) buf[(size_t) i] + ((double) buf[(size_t) lj[k]] - (double) buf[(size_t) i]) * lf[k];
+    }
+
+    double align (double desired, double reference, double step)
+    {
+        const double stride = std::max (1.0, (double) std::llround (sourceRate / 6000.0));
+        const double radius = sourceRate * 0.008;
+        const double ref = reference, center = desired;
+        double best = center, bestScore = -2.0, energy = 0.0;
+        for (int i = 0; i < 32; ++i)
+        {
+            const double x = readAlign0 (ref + (double) i * stride * step);
+            alignReference[(size_t) i] = x;
+            energy += x * x;
+        }
+        if (energy < 1e-9) return center;
+        const double radDenom = std::max (1.0, radius);
+        for (double shift = -radius; shift <= radius; shift += stride)
+        {
+            double dot = 0.0, power = 0.0;
+            for (int i = 0; i < 32; ++i)
+            {
+                const double x = readAlign0 (center + shift + (double) i * stride * step);
+                const double y = alignReference[(size_t) i];
+                dot += x * y;
+                power += x * x;
+            }
+            const double score = dot / std::sqrt (std::max (1e-20, energy * power)) - 0.006 * std::fabs (shift) / radDenom;
+            if (score > bestScore) { bestScore = score; best = center + shift; }
+        }
+        return best;
+    }
+
+    void emitMotionReport (double reportFrame)
+    {
+        std::string curveJson = "null";
+        if (feel == Feel::Soft && motion.hasCurve)
+        {
+            const auto& c = motion.curve;
+            curveJson = "{\"duration\":" + fmtNum (c.duration)
+                + ",\"elapsed\":" + fmtNum (c.elapsed)
+                + ",\"c0\":" + fmtNum (c.c0)
+                + ",\"c1\":" + fmtNum (c.c1)
+                + ",\"c2\":" + fmtNum (c.c2)
+                + ",\"c3\":" + fmtNum (c.c3)
+                + ",\"c4\":" + fmtNum (c.c4)
+                + ",\"c5\":" + fmtNum (c.c5)
+                + ",\"beat\":" + fmtNum (c.beat)
+                + ",\"end\":" + fmtNum (c.end)
+                + ",\"stage\":\"" + std::string (c.isBrake ? "brake" : "travel") + "\"}";
+        }
+        std::string msg = "{\"type\":\"motion\",\"phase\":" + fmtNum (motion.phase)
+            + ",\"target\":" + fmtNum (motion.target)
+            + ",\"rate\":" + fmtNum (motion.rate)
+            + ",\"acceleration\":" + fmtNum (motionAcceleration)
+            + ",\"active\":" + std::string (motion.active ? "true" : "false")
+            + ",\"mode\":\"" + std::string (mode == Mode::Vinyl ? "vinyl" : "granular")
+            + "\",\"feel\":\"" + std::string (feel == Feel::Hard ? "hard" : "soft")
+            + "\",\"curve\":" + curveJson
+            + ",\"audioTime\":" + fmtNum (reportFrame / sr) + "}";
+        emitWorkletMsg (ctx, nodeId, msg);
+    }
+
+    Context& ctx;
+    int nodeId = 0;
+    double sr = 48000.0;
+    std::shared_ptr<const MaterialPhaseBankRow> bank;
+    double sourceRate = 48000.0;
+    bool started = false;
+    bool ended = false;
+    double stopFrame = std::numeric_limits<double>::infinity();
+    double startFrame = std::numeric_limits<double>::infinity();
+    MotionState motion;
+    Mode mode = Mode::Granular;
+    Feel feel = Feel::Soft;
+    double motionAcceleration = 0.0;
+    double wet = 0.0;
+    double head0 = 0.0;
+    double head1 = 0.0;
+    int grainPhase = 0;
+    int frameSpan = 2304;
+    double position = 0.0;
+    double baseRate = 1.0;
+    double bpm = 108.0;
+    double cropStart = 0.0;
+    double cropEnd = 0.0;
+    bool lastActive = false;
+    double nextReportFrame = 0.0;
+    bool reportedActive = false;
+    bool reportPending = false;
+    double wetCoefficient = 0.0;
+    int dragFadeFrames = 192;
+    int dragFadeLeft = 0;
+    int fadeLen = 192;
+    int jumpFadeFrames = 576;
+    bool hasRoll = false;
+    RollState roll;
+    int rollFadeFrames = 144;
+    double dragFadeFrom = 0.0;
+    std::array<double, 32> alignReference {};
+    double natStart = 0.0;
+    double natEnd = 0.0;
+    bool seamOn = false;
+    double seamFrom = 0.0;
+    int seamLeft = 0;
+    int seamLen = 384;
+    double lastRaw = 0.0;
+    bool hasPendingCrop = false;
+    PendingCrop pendingCrop;
+    bool hasWarp = false;
+    TempoWarp warp;
+    int li[4] = { 0, 0, 0, 0 };
+    int lj[4] = { 0, 0, 0, 0 };
+    double lf[4] = { 0.0, 0.0, 0.0, 0.0 };
+};
 } // namespace
+
+bool parseWorkletJsonVal (const std::string& text, JVal& out) { return parseJson (text, out); }
+std::string workletJsonEscape (const std::string& s) { return jsonEscape (s); }
+std::string workletFmtNum (double v) { return fmtNum (v); }
+
+void emitWorkletMsg (Context& ctx, int nodeId, const std::string& payloadJson)
+{
+    OutEvent e { OutEvent::Kind::Message };
+    e.node = nodeId;
+    e.text = "{\"k\":\"m\",\"d\":" + payloadJson + "}";
+    ctx.emit (std::move (e));
+}
 
 bool isNativeWorkletName (const std::string& name)
 {
     return name == "xensonar-raw-resident-v1"
         || name == "xen-drum-voices"
         || name == "xen-bass-voices"
-        || name == "xensonar-eq-live-v2";
+        || name == "xensonar-eq-live-v2"
+        || name == "xensonar-particle-resident-v1"
+        || name == "xen-nodal-hold-pcm-nh01"
+        || name == "xen-lane-time-pitch-v1"
+        || name == "xen-material-phase-v1"
+        || name == "xensonar-myzel-g"
+        || name == "xen-psylab-v1";
 }
 
 std::shared_ptr<const JVal> parseWorkletJson (const std::string& json)
@@ -2236,6 +4750,18 @@ std::unique_ptr<NativeWorkletProcessor> createNativeWorkletProcessor (
         return std::make_unique<NativeBassVoicesProcessor> (ctx, nodeId, optionsJson);
     if (name == "xensonar-eq-live-v2")
         return std::make_unique<NativeEqLiveProcessor> (ctx, nodeId, optionsJson);
+    if (name == "xensonar-particle-resident-v1")
+        return std::make_unique<NativeParticleResidentProcessor> (ctx, nodeId, optionsJson);
+    if (name == "xen-nodal-hold-pcm-nh01")
+        return std::make_unique<NativeNodalHoldProcessor> (ctx, nodeId, optionsJson);
+    if (name == "xen-lane-time-pitch-v1")
+        return std::make_unique<NativeLaneShiftProcessor> (ctx, nodeId, optionsJson);
+    if (name == "xen-material-phase-v1")
+        return std::make_unique<NativeMaterialPhaseProcessor> (ctx, nodeId, optionsJson);
+    if (name == "xensonar-myzel-g")
+        return createMyzelGProcessor (ctx, nodeId, optionsJson);
+    if (name == "xen-psylab-v1")
+        return createPsyLabProcessor (ctx, nodeId, optionsJson);
     return nullptr;
 }
 } // namespace xg

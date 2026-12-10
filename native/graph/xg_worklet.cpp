@@ -108,7 +108,7 @@ void WorkletNode::finish (bool error, const std::string& message)
         ctx.emit (std::move (e));
     }
     if (wasRunning) ctx.finishedSource (this);
-    nativeProc.reset();
+    if (nativeProc) ctx.retire (std::move (nativeProc));
     if (processor && ctx.scriptHost) ctx.scriptHost->destroy (processor);
     processor = nullptr;
 }

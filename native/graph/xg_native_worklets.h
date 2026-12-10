@@ -64,6 +64,10 @@ struct JVal
 
 bool isNativeWorkletName (const std::string& name);
 std::shared_ptr<const JVal> parseWorkletJson (const std::string& json);
+bool parseWorkletJsonVal (const std::string& text, JVal& out);
+std::string workletJsonEscape (const std::string& s);
+std::string workletFmtNum (double v);
+void emitWorkletMsg (Context& ctx, int nodeId, const std::string& payloadJson);
 
 class NativeWorkletProcessor
 {
@@ -74,6 +78,12 @@ public:
     // 1: keep alive, 0: processor finished cleanly, -1: fatal error
     virtual int process (WorkletIO& io, uint64_t frame) = 0;
 };
+
+std::unique_ptr<NativeWorkletProcessor> createMyzelGProcessor (
+    Context& ctx, int nodeId, const std::string& optionsJson);
+
+std::unique_ptr<NativeWorkletProcessor> createPsyLabProcessor (
+    Context& ctx, int nodeId, const std::string& optionsJson);
 
 std::unique_ptr<NativeWorkletProcessor> createNativeWorkletProcessor (
     Context& ctx, int nodeId, const std::string& name, const std::string& optionsJson);

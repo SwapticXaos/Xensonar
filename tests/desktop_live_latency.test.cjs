@@ -818,6 +818,239 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   assert.match(rackJs, /t\.currentTarget\.style\.cursor!==nextCursor/);
 });
 
+test('Round 1 native worklets (Particle & Nodal Hold) and Linux overrun watch contracts + consumed ArrayBuffer wire decode', async () => {
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
 
+  // 1. Both worklets registered in isNativeWorkletName & createNativeWorkletProcessor
+  assert.match(nativeWorklets, /class NativeParticleResidentProcessor final : public NativeWorkletProcessor/);
+  assert.match(nativeWorklets, /class NativeNodalHoldProcessor final : public NativeWorkletProcessor/);
+  assert.match(nativeWorklets, /name == "xensonar-particle-resident-v1"/);
+  assert.match(nativeWorklets, /name == "xen-nodal-hold-pcm-nh01"/);
+  assert.match(nativeWorklets, /decodeBase64Exact/);
+  assert.match(nativeWorklets, /static_cast<float> \(M\); \/\/ exact Math\.fround\(M\)/);
 
+  // 2. Tightened Linux DeviceWatch overrun threshold catches repeated mild crackle (>=2 overruns/500ms)
+  assert.match(audioCpp, /overrunTicks = \(overrunDelta >= 2 && current < 512\) \? overrunTicks \+ 1 : 0;/);
+  assert.match(audioCpp, /overrunTicks >= 3 \|\| \(overrunDelta >= 6 && overrunTicks >= 2\)/);
 
+  // 3. Verify NativeParticleResidentProcessor's emitted consumed payload decodes to a 320-byte ArrayBuffer in native_audio_shim.js
+  const env = createShimSandbox(1000);
+  env.sandbox.fetch = async () => ({ ok: true, text: async () => 'registerProcessor("xensonar-particle-resident-v1", class extends AudioWorkletProcessor { process(){ return true; } });' });
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.audioWorklet.addModule('blob:particle');
+  const node = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-particle-resident-v1', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { session: 7 } });
+  let got = null;
+  node.port.onmessage = (ev) => { got = ev.data; };
+
+  const rec = new Float64Array(40);
+  rec[0] = 1; rec[1] = 123;
+  const b64Rec = Buffer.from(rec.buffer).toString('base64');
+  const wireText = `{"k":"m","d":{"type":"consumed","id":123,"reason":null,"record":{"\\u0001t":"ArrayBuffer","b":"${b64Rec}"},"session":7}}`;
+  env.sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, node: node._id, type: 'message', text: wireText }]);
+
+  assert.ok(got && got.type === 'consumed' && got.id === 123 && got.reason === null && got.session === 7);
+  assert.equal(got.record.byteLength, 320, 'decoded consumed record must be a 320-byte ArrayBuffer');
+  assert.equal(new Float64Array(got.record)[1], 123);
+  await ctx.close();
+});
+
+test('Round 2 native worklets (Lane Shift & Material Phase) and non-blocking HOLD_TIMBRE async blob upload + latest-wins bouncer', async () => {
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const nodeH = read('native/graph/xg_node.h');
+  const transportJs = read('native/desktop/Resources/native_audio_transport.js');
+
+  // 1. Material Track worklets registered in C++ with per-Context RAII LRU bank
+  assert.match(nativeWorklets, /class NativeLaneShiftProcessor final : public NativeWorkletProcessor/);
+  assert.match(nativeWorklets, /class NativeMaterialPhaseProcessor final : public NativeWorkletProcessor/);
+  assert.match(nativeWorklets, /name == "xen-lane-time-pitch-v1"/);
+  assert.match(nativeWorklets, /name == "xen-material-phase-v1"/);
+  assert.match(nodeH, /std::shared_ptr<void> materialPhaseBank;/);
+  assert.match(transportJs, /uploadBlobAsync\(cid, bid, u8\)/);
+
+  // 2. Runtime verification: HOLD_TIMBRE uses uploadBlobAsync (0 sync XHR), drops superseded
+  // intermediate revisions while in flight, orders blob-before-port, clears pending on HOLD_STOP,
+  // and falls back to inline base64 if uploadBlobAsync fails.
+  const env = createShimSandbox(1000);
+  let syncBlobCalls = 0;
+  const asyncQueue = [];
+  env.sandbox.__xenNativeAudioTransport.uploadBlob = () => { syncBlobCalls++; return true; };
+  env.sandbox.__xenNativeAudioTransport.uploadBlobAsync = (cid, bid, u8) => new Promise((resolve) => {
+    asyncQueue.push({ cid, bid, len: u8.byteLength, resolve });
+  });
+  env.sandbox.fetch = async () => ({
+    ok: true,
+    text: async () => 'registerProcessor("xensonar-c11-host", class extends AudioWorkletProcessor { process(){ return true; } });',
+  });
+
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.audioWorklet.addModule('blob:c11');
+  const node = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-c11-host', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  ctx._flush();
+  env.posted.length = 0;
+
+  const mkHoldTimbre = (rev) => ({
+    type: 'HOLD_TIMBRE',
+    id: 1,
+    epoch: 1,
+    revision: rev,
+    xNorm: rev * 0.1,
+    tap: { len: 2048, ch: [{ idx: 0, buf: new Float32Array(2048) }] }, // 8192 bytes >= 4096 threshold
+  });
+
+  // Fire 3 rapid HOLD_TIMBRE swaps while rev 1 is still uploading
+  node.port.postMessage(mkHoldTimbre(1));
+  node.port.postMessage(mkHoldTimbre(2));
+  node.port.postMessage(mkHoldTimbre(3));
+
+  assert.equal(syncBlobCalls, 0, 'HOLD_TIMBRE must never invoke synchronous uploadBlob');
+  assert.equal(asyncQueue.length, 1, 'only rev 1 should be uploading while in flight; rev 2 & 3 wait in single latest-wins slot');
+  ctx._flush();
+  assert.equal(env.posted.length, 0, 'port message must NOT be posted before async blob upload completes');
+
+  // Complete rev 1 upload -> rev 1 posts with ref, and rev 3 (skipping dropped rev 2!) immediately starts uploading
+  asyncQueue[0].resolve(true);
+  await new Promise((r) => setTimeout(r, 0));
+  ctx._flush();
+  const postedRevs = () => env.posted.flatMap((p) => JSON.parse(p.json)
+    .filter((c) => c[0] === 'port')
+    .map((c) => JSON.parse(c[2])));
+  let msgs = postedRevs();
+  assert.equal(msgs.length, 1);
+  assert.equal(msgs[0].revision, 1);
+  assert.equal(typeof msgs[0].tap.ch[0].buf.ref, 'number', 'successful async upload must use blob ref');
+  assert.equal(asyncQueue.length, 2, 'rev 3 must start uploading right after rev 1 finishes (rev 2 dropped)');
+
+  // Queue rev 4 then send HOLD_STOP -> rev 4 must be cleared and never uploaded
+  node.port.postMessage(mkHoldTimbre(4));
+  node.port.postMessage({ type: 'HOLD_STOP', id: 1, epoch: 1 });
+
+  // Simulate upload failure on rev 3 -> must fall back cleanly to inline base64
+  asyncQueue[1].resolve(false);
+  await new Promise((r) => setTimeout(r, 0));
+  ctx._flush();
+  assert.equal(asyncQueue.length, 2, 'HOLD_STOP must clear queued rev 4 so it never uploads');
+  msgs = postedRevs();
+  const rev3 = msgs.find((m) => m.type === 'HOLD_TIMBRE' && m.revision === 3);
+  assert.ok(rev3, 'rev 3 must still be delivered via base64 fallback on async upload failure');
+  assert.equal(rev3.tap.ch[0].buf.ref, undefined);
+  assert.equal(typeof rev3.tap.ch[0].buf.b, 'string');
+  assert.equal(msgs.some((m) => m.type === 'HOLD_TIMBRE' && (m.revision === 2 || m.revision === 4)), false, 'superseded rev 2 and cancelled rev 4 must never be sent');
+
+  await ctx.close();
+});
+
+test('Round 3 zero-copy RFL/MaterialPhase blobs, off-audio-thread retirement, Myzel G2 native C++ worklet, and per-port FIFO async load upload', async () => {
+  const nodeH = read('native/graph/xg_node.h');
+  const scriptH = read('native/graph/xg_script.h');
+  const workletCpp = read('native/graph/xg_worklet.cpp');
+  const engineH = read('native/graph/xg_engine.h');
+  const engineCpp = read('native/graph/xg_engine.cpp');
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const myzelCpp = read('native/graph/xg_native_myzel.cpp');
+  const graphCmake = read('native/graph/CMakeLists.txt');
+
+  // 1. 8-byte-aligned BlobStorage + lock-free SPSC off-audio-thread retirement
+  assert.match(nodeH, /struct BlobStorage/);
+  assert.match(nodeH, /std::vector<std::shared_ptr<void>> retired;/);
+  assert.match(scriptH, /std::shared_ptr<NativeWorkletProcessor> nativeProc;/);
+  assert.match(workletCpp, /if \(nativeProc\) ctx\.retire \(std::move \(nativeProc\)\);/);
+  assert.match(engineH, /std::shared_ptr<void> retiredRing\[4096\];/);
+  assert.match(engineCpp, /retiredRing\[t\]\.reset\(\);/);
+
+  // 2. Zero-copy BlobArray ownership in RFL & Material Phase + Myzel G2 native C++ registration
+  assert.match(nativeWorklets, /struct BlobArray/);
+  assert.match(nativeWorklets, /decodeTaggedBlobArray/);
+  assert.match(nativeWorklets, /left\.retireTo \(ctx\);/);
+  assert.match(nativeWorklets, /cutMap\.retireTo \(ctx\);/);
+  assert.match(nativeWorklets, /name == "xensonar-myzel-g"/);
+  assert.match(nativeWorklets, /createMyzelGProcessor \(ctx, nodeId, optionsJson\)/);
+  assert.match(myzelCpp, /class NativeMyzelGProcessor final : public NativeWorkletProcessor/);
+  assert.match(myzelCpp, /\\"type\\":\\"myzel-ready\\",\\"version\\":\\"G2\\"/);
+  assert.match(myzelCpp, /\\"type\\":\\"myzel-audible\\"/);
+  assert.match(graphCmake, /xg_native_myzel\.cpp/);
+
+  // 3. Runtime verification: large RFL 'load' uses uploadBlobAsync (0 sync XHR), queues follow-up
+  // messages on the same port in strict FIFO order (coalescing superseded RFL state updates),
+  // and falls back to base64 if an async blob upload fails.
+  const env = createShimSandbox(1000);
+  let syncBlobCalls = 0;
+  const asyncQueue = [];
+  env.sandbox.__xenNativeAudioTransport.uploadBlob = () => { syncBlobCalls++; return true; };
+  env.sandbox.__xenNativeAudioTransport.uploadBlobAsync = (cid, bid, u8) => new Promise((resolve) => {
+    asyncQueue.push({ cid, bid, len: u8.byteLength, resolve });
+  });
+  env.sandbox.fetch = async () => ({
+    ok: true,
+    text: async () => 'registerProcessor("xensonar-raw-resident-v1", class extends AudioWorkletProcessor { process(){ return true; } });',
+  });
+
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.audioWorklet.addModule('blob:rfl');
+  const node = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-raw-resident-v1', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  ctx._flush();
+  env.posted.length = 0;
+
+  // Submit large stereo PCM load (2 x 8192 bytes >= 4096 threshold) + follow-up arm + 2 RFL states
+  node.port.postMessage({
+    type: 'load',
+    session: 1,
+    sampleRate: 48000,
+    channels: [new Float32Array(2048), new Float32Array(2048)],
+  });
+  node.port.postMessage({ type: 'arm', session: 1, firstWindowSec: 0.05, sequence: 1 });
+  node.port.postMessage({ type: 'state', session: 1, sequence: 2, program: { rawTargetHz: 220 } });
+  node.port.postMessage({ type: 'state', session: 1, sequence: 3, program: { rawTargetHz: 330 } });
+
+  assert.equal(syncBlobCalls, 0, 'large RFL load must never invoke synchronous uploadBlob');
+  assert.equal(asyncQueue.length, 2, 'stereo load must stage both channels via uploadBlobAsync');
+  ctx._flush();
+  assert.equal(env.posted.length, 0, 'follow-up arm/state messages must wait in FIFO order behind in-flight load');
+
+  // Resolve ch0 ok, ch1 fail (base64 fallback) -> load + arm + coalesced state(seq=3) delivered in exact FIFO order
+  asyncQueue[0].resolve(true);
+  asyncQueue[1].resolve(false);
+  await new Promise((r) => setTimeout(r, 0));
+  ctx._flush();
+
+  const portMsgs = env.posted.flatMap((p) => JSON.parse(p.json)
+    .filter((c) => c[0] === 'port')
+    .map((c) => JSON.parse(c[2])));
+
+  assert.equal(portMsgs.length, 3, 'load, arm, and coalesced latest state must arrive in order');
+  assert.equal(portMsgs[0].type, 'load');
+  assert.equal(typeof portMsgs[0].channels[0].ref, 'number', 'ch0 succeeded via async blob ref');
+  assert.equal(typeof portMsgs[0].channels[1].b, 'string', 'ch1 fell back to inline base64 on failure');
+  assert.equal(portMsgs[1].type, 'arm');
+  assert.equal(portMsgs[2].type, 'state');
+  assert.equal(portMsgs[2].sequence, 3, 'superseded state seq=2 must be coalesced while load was in flight');
+
+  await ctx.close();
+});
+
+test('Round 4: xen-psylab-v1 (PsyLab synth & FX) runs in native C++ with full protocol and mode parity', () => {
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const nativeWorkletsH = read('native/graph/xg_native_worklets.h');
+  const psylabCpp = read('native/graph/xg_native_psylab.cpp');
+  const graphCmake = read('native/graph/CMakeLists.txt');
+
+  assert.match(nativeWorkletsH, /createPsyLabProcessor/);
+  assert.match(nativeWorklets, /name == "xen-psylab-v1"/);
+  assert.match(nativeWorklets, /createPsyLabProcessor\s*\(ctx,\s*nodeId,\s*optionsJson\)/);
+  assert.match(graphCmake, /xg_native_psylab\.cpp/);
+
+  // Verify core DSP tables, 56 parameters, all 3 operating modes (live synth, fxIn, script bounce), and full MessagePort protocol
+  assert.match(psylabCpp, /kNPar = 56/);
+  assert.match(psylabCpp, /kNV = 6/);
+  assert.match(psylabCpp, /field\s*\("fxIn"\)/);
+  assert.match(psylabCpp, /field\s*\("script"\)/);
+  assert.match(psylabCpp, /t == "p"/);
+  assert.match(psylabCpp, /t == "all"/);
+  assert.match(psylabCpp, /t == "on"/);
+  assert.match(psylabCpp, /t == "off"/);
+  assert.match(psylabCpp, /t == "bend"/);
+  assert.match(psylabCpp, /t == "alloff"/);
+  assert.match(psylabCpp, /t == "res"/);
+  assert.match(psylabCpp, /t == "dispose"/);
+  assert.match(psylabCpp, /u \^= u << 13/);
+});
