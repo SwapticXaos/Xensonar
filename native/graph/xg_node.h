@@ -149,6 +149,12 @@ public:
 
     // Binary blobs staged off-thread (e.g. via /__xen_blob) and handed zero-copy to the AudioWorklet's JSC scope.
     struct RawBlob { uint8_t* data = nullptr; size_t size = 0; };
+    void addBlobAudioThread (int id, uint8_t* bytes, size_t size)
+    {
+        auto it = audioBlobs.find (id);
+        if (it != audioBlobs.end()) delete[] it->second.data;
+        audioBlobs[id] = { bytes, size };
+    }
     void addBlob (int id, uint8_t* bytes, size_t size)
     {
         std::lock_guard<std::mutex> l (blobMutex);
@@ -158,6 +164,12 @@ public:
     }
     RawBlob takeBlob (int id)
     {
+        if (auto it = audioBlobs.find (id); it != audioBlobs.end())
+        {
+            RawBlob b = it->second;
+            audioBlobs.erase (it);
+            return b;
+        }
         std::lock_guard<std::mutex> l (blobMutex);
         auto it = blobs.find (id);
         if (it == blobs.end()) return {};
@@ -180,11 +192,14 @@ private:
     std::unordered_map<int, std::unique_ptr<Node>> nodes;
     std::unordered_map<int, std::shared_ptr<const BufferData>> buffers;
     std::unordered_map<int, std::shared_ptr<const struct PeriodicWaveTables>> waves;
+    std::unordered_map<int, RawBlob> audioBlobs;               // lock-free audio-thread blob table (delivered via Batch)
     std::mutex blobMutex;
     std::unordered_map<int, RawBlob> blobs;
     std::vector<Node*> autoPull;
     std::vector<Node*> sources;
     std::vector<int> deadScratch;
+    std::vector<int> releasedIds;                              // explicit released-node queue for bounded O(1) incremental GC
+    size_t releaseCursor = 0;
     std::vector<Node*> finishedSources, tailNodes, work;
     void makeConnection (Node* n);
     void breakConnection (Node* n);
@@ -192,7 +207,7 @@ private:
     void disableOutputs (Node* n);
     void enableOutputs (Node* n);
     void postRender();
-    void collect();                                            // removes released nodes that can no longer sound
+    void collect();                                            // removes released nodes that can no longer sound (bounded per quantum)
     void detach (Node* n);
 };
 

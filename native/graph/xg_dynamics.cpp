@@ -303,9 +303,12 @@ void AnalyserNode::process()
     if (snapshotRequested)
     {
         snapshotRequested = false;
-        OutEvent e { OutEvent::Kind::Analyser, id, {}, {} };
-        snapshot (e.data, fftSize);
-        ctx.emit (std::move (e));
+        if (ctx.events.size() < 64)
+        {
+            OutEvent e { OutEvent::Kind::Analyser, id, {}, std::move (pendingSnapshotBuf) };
+            snapshot (e.data, fftSize);
+            ctx.emit (std::move (e));
+        }
     }
 }
 

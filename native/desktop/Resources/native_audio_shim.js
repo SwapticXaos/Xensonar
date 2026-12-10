@@ -151,7 +151,10 @@
   // ------------------------------------------------------------------ nodes
 
   const registry = typeof FinalizationRegistry === 'function'
-    ? new FinalizationRegistry(({ ctx, id }) => { if (ctx.state !== 'closed') ctx._send(['release', id]); })
+    ? new FinalizationRegistry(({ ctx, id }) => {
+        ctx._nodes?.delete(id);
+        if (ctx.state !== 'closed') ctx._send(['release', id]);
+      })
     : null;
 
   class NativeAudioNode extends EventTarget {
@@ -685,8 +688,9 @@
     postMessage(data) {
       const n = this._node, ctx = n._ctx;
       const text = JSON.stringify(enc(data, ctx));
-      // Coalesce superseded resident RFL state updates queued within the same microtask flush
-      if (data && data.type === 'state' && typeof data.sequence === 'number' && data.program) {
+      // Coalesce superseded resident RFL state updates queued within the same flush window
+      const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
+      if (isRflState) {
         const idx = ctx._pendingPortState.get(n._id);
         if (idx !== undefined && ctx._queue[idx] && ctx._queue[idx][0] === 'port' && ctx._queue[idx][1] === n._id) {
           ctx._queue[idx][2] = text;
@@ -694,7 +698,7 @@
         }
         ctx._pendingPortState.set(n._id, ctx._queue.length);
       }
-      ctx._send(['port', n._id, text]);
+      ctx._send(['port', n._id, text], isRflState);
     }
     start() {}
     close() { this._closed = true; }
@@ -835,8 +839,9 @@
       this._cid = nextContextId++;
       this._nextId = 1;
       this._nextBlobId = 1;
-      this._queue = []; this._flushPending = false;
+      this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
       this._pendingPortState = new Map();
+      this._pendingParam = new Map();
       this._live = new Set();
       this._nodes = new Map();          // id -> WeakRef(node) for events
       const info = this._transport.open(this._cid, {
@@ -858,16 +863,54 @@
       this.listener = null;
       if (info.autoStart !== false) Promise.resolve().then(() => this.resume());
     }
-    _send(cmd) {
-      if (cmd[0] === 'create' && cmd[2] === 'destination') return;
+    _send(cmd, coalescible = false) {
+      const op = cmd[0];
+      if (op === 'create' && cmd[2] === 'destination') return;
+      let isContinuous = coalescible;
+      if (op === 'param') {
+        const key = cmd[1] + '\0' + cmd[2];
+        const method = cmd[3];
+        if (method === 'setTarget' || method === 'set') {
+          isContinuous = true;
+          const idx = this._pendingParam.get(key);
+          if (idx !== undefined && this._queue[idx] && this._queue[idx][0] === 'param'
+              && this._queue[idx][1] === cmd[1] && this._queue[idx][2] === cmd[2]) {
+            this._queue[idx] = cmd;
+            return;
+          }
+          this._pendingParam.set(key, this._queue.length);
+        } else {
+          // Ramps, curves, cancels, setValueAtTime establish timeline breakpoints: never coalesce past them.
+          this._pendingParam.delete(key);
+        }
+      } else if (op === 'analyse' || op === 'release') {
+        isContinuous = true;
+      }
       this._queue.push(cmd);
-      if (!this._flushPending) { this._flushPending = true; queueMicrotask(() => this._flush()); }
+      // Live bouncer coalescing: continuous mouse/modulation traffic coalesces over 6ms instead of
+      // flooding WebKitGTK IPC at raw 250-1000Hz pointer rates. Any immediate/note command cancels the
+      // coalesce timer and flushes on the next microtask with 0ms added latency.
+      if (this._transport.stamps && isContinuous && !this._flushPending) {
+        if (!this._coalesceTimer) {
+          this._coalesceTimer = setTimeout(() => { this._coalesceTimer = 0; this._flush(); }, 6);
+        }
+        return;
+      }
+      if (this._coalesceTimer) { clearTimeout(this._coalesceTimer); this._coalesceTimer = 0; }
+      if (!this._flushPending) {
+        this._flushPending = true;
+        const gen = ++this._flushGen;
+        queueMicrotask(() => { if (this._flushPending && this._flushGen === gen) this._flush(); });
+      }
     }
     _flush() {
+      if (this._coalesceTimer) { clearTimeout(this._coalesceTimer); this._coalesceTimer = 0; }
       this._flushPending = false;
+      this._flushGen++;
       if (!this._queue.length) return;
       const q = this._queue; this._queue = [];
       this._pendingPortState.clear();
+      this._pendingParam.clear();
       // live transport: batch carries page clock + wall time so xg_engine shifts late batches instead of dropping notes
       // skip stamping while suspended, before the first clock, or on one-time module compile batches
       if (this._transport.stamps && this._state === 'running' && this._clockFrames > 0

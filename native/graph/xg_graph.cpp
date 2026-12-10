@@ -83,9 +83,11 @@ void Bus::copyFrom (const Bus& s, bool speakers)
 Node::Node (Context& c, int numInputs, int numOutputs) : ctx (c)
 {
     inputs.resize ((size_t) numInputs);
+    for (auto& in : inputs) in.reserve (4);
     inputBus.resize ((size_t) numInputs);
     outputs.resize ((size_t) numOutputs);
     outputFanout.assign ((size_t) numOutputs, 0);
+    outNodes.reserve (4);
     for (auto& b : outputs) b.setChannels (1);
 }
 
@@ -201,7 +203,8 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
     nodes.reserve (8192);
     buffers.reserve (1024);
     waves.reserve (256);
-    autoPull.reserve (1024); sources.reserve (4096); deadScratch.reserve (4096);
+    audioBlobs.reserve (64);
+    autoPull.reserve (1024); sources.reserve (4096); deadScratch.reserve (4096); releasedIds.reserve (4096);
     finishedSources.reserve (4096); tailNodes.reserve (4096); work.reserve (4096);
     auto d = std::make_unique<DestinationNode> (*this, destinationChannels);
     d->id = 0;
@@ -211,6 +214,8 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
 
 Context::~Context()
 {
+    for (auto& [id, b] : audioBlobs) delete[] b.data;
+    audioBlobs.clear();
     std::lock_guard<std::mutex> l (blobMutex);
     for (auto& [id, b] : blobs) delete[] b.data;
     blobs.clear();
@@ -388,7 +393,12 @@ void Context::disconnectParam (int src, int output, int dst, const std::string& 
 
 void Context::release (int id)
 {
-    if (Node* n = node (id)) n->released = true;
+    if (id == 0) return;
+    if (Node* n = node (id); n && ! n->released)
+    {
+        n->released = true;
+        releasedIds.push_back (id);
+    }
 }
 
 void Context::detach (Node* n)
@@ -529,30 +539,45 @@ void Context::postRender()
 
 void Context::collect()
 {
-    // every 8 quanta: removal is not time critical, the scan touches every node
-    if ((quantum & 7) != 0) return;
-    std::vector<int>& dead = deadScratch;
-    dead.clear();
-    for (auto& [id, n] : nodes)
+    // Bounded incremental GC: inspect only explicitly released nodes, detaching at most 16 per quantum
+    // so JS FinalizationRegistry waves of hundreds of transient nodes never cause a single-quantum audio spike.
+    if (releasedIds.empty()) return;
+    static constexpr size_t kMaxInspectPerQuantum = 64;
+    static constexpr size_t kMaxDetachPerQuantum = 16;
+    if (releaseCursor >= releasedIds.size()) releaseCursor = 0;
+    size_t inspected = 0, detached = 0;
+    while (! releasedIds.empty() && inspected < kMaxInspectPerQuantum && detached < kMaxDetachPerQuantum)
     {
-        if (! n->released || id == 0) continue;
+        if (releaseCursor >= releasedIds.size()) releaseCursor = 0;
+        const int id = releasedIds[releaseCursor];
+        ++inspected;
+        auto it = nodes.find (id);
+        if (it == nodes.end() || id == 0)
+        {
+            releasedIds[releaseCursor] = releasedIds.back();
+            releasedIds.pop_back();
+            continue;
+        }
+        Node* n = it->second.get();
         bool fanout = false;
         for (int f : n->outputFanout) fanout = fanout || f > 0;
         bool remove;
         if (! fanout && ! n->needsAutomaticPull()) remove = true;                    // nothing can hear it
         else if (n->isSource()) remove = n->sourceFinished();
+        else remove = n->liveInputs() == 0 && n->propagatesSilence();
+        if (remove)
+        {
+            detach (n);
+            garbage.push_back (std::move (it->second));
+            nodes.erase (it);
+            releasedIds[releaseCursor] = releasedIds.back();
+            releasedIds.pop_back();
+            ++detached;
+        }
         else
         {
-            remove = n->liveInputs() == 0 && n->propagatesSilence();
+            ++releaseCursor;
         }
-        if (remove) dead.push_back (id);
-    }
-    for (int id : dead)
-    {
-        auto it = nodes.find (id);
-        detach (it->second.get());
-        garbage.push_back (std::move (it->second));
-        nodes.erase (it);
     }
 }
 

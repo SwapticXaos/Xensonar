@@ -42,12 +42,6 @@ float valueCurveAtTime (double t, double t1, double duration, const std::vector<
     return (float) std::lerp ((double) curve[k], (double) curve[k + 1], idx - (double) k);
 }
 
-std::unique_ptr<ParamEvent> makeEvent (ParamEvent::Type type, float value, double time)
-{
-    auto e = std::make_unique<ParamEvent>();
-    e->type = type; e->value = value; e->time = time;
-    return e;
-}
 size_t effectiveInsertFrame (size_t currentFrame, double now, double sampleRate)
 {
     if (sampleRate > 0.0 && now > 0.0 && std::isfinite (now))
@@ -67,19 +61,55 @@ std::unique_ptr<ParamEvent> ParamEvent::clone() const
     return e;
 }
 
+std::unique_ptr<ParamEvent> Param::acquireEvent (ParamEvent::Type type, float value, double time)
+{
+    std::unique_ptr<ParamEvent> e;
+    if (! freeEvents.empty())
+    {
+        e = std::move (freeEvents.back());
+        freeEvents.pop_back();
+        e->initialValue = 0;
+        e->callTime = 0;
+        e->timeConstant = 0;
+        e->duration = 0;
+        e->curve.clear();
+        e->curvePointsPerSecond = 0;
+        e->curveEndValue = 0;
+        e->saved.reset();
+        e->hasDefaultCancelledValue = false;
+        e->isNew = true;
+    }
+    else
+    {
+        e = std::make_unique<ParamEvent>();
+    }
+    e->type = type;
+    e->value = value;
+    e->time = time;
+    return e;
+}
+
+void Param::recycleEvent (std::unique_ptr<ParamEvent> e)
+{
+    if (! e) return;
+    if (e->saved) recycleEvent (std::move (e->saved));
+    if (freeEvents.size() < 16 && e->curve.capacity() == 0)
+        freeEvents.push_back (std::move (e));
+}
+
 // ---------------------------------------------------------------- inserting events
 
 void Param::setValueAtTime (float v, double t, double now)
 {
     if (! (t >= 0)) return;
-    insertEvent (makeEvent (ParamEvent::Type::SetValue, v, std::max (t, now)),
+    insertEvent (acquireEvent (ParamEvent::Type::SetValue, v, std::max (t, now)),
                  effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
 
 void Param::linearRampToValueAtTime (float v, double t, float initial, double callTime, double now)
 {
     if (! (t >= 0)) return;
-    auto e = makeEvent (ParamEvent::Type::LinearRamp, v, std::max (t, now));
+    auto e = acquireEvent (ParamEvent::Type::LinearRamp, v, std::max (t, now));
     e->initialValue = initial; e->callTime = callTime;
     insertEvent (std::move (e), effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
@@ -87,7 +117,7 @@ void Param::linearRampToValueAtTime (float v, double t, float initial, double ca
 void Param::exponentialRampToValueAtTime (float v, double t, float initial, double callTime, double now)
 {
     if (! (t >= 0) || v == 0) return;                          // Blink throws for 0 (and denormals)
-    auto e = makeEvent (ParamEvent::Type::ExponentialRamp, v, std::max (t, now));
+    auto e = acquireEvent (ParamEvent::Type::ExponentialRamp, v, std::max (t, now));
     e->initialValue = initial; e->callTime = callTime;
     insertEvent (std::move (e), effectiveInsertFrame (currentFrame, now, sampleRateForInsert), sampleRateForInsert);
 }
@@ -96,12 +126,21 @@ void Param::setTargetAtTime (float target, double t, double timeConstant, double
 {
     if (! (t >= 0) || ! (timeConstant >= 0)) return;
     t = std::max (t, now);
+    // Exact same-timestamp SetTarget immediately supersedes the trailing SetTarget with zero intervening frames.
+    if (timeConstant > 0.0 && ! events.empty()
+        && events.back()->type == ParamEvent::Type::SetTarget && events.back()->time == t)
+    {
+        events.back()->value = target;
+        events.back()->timeConstant = timeConstant;
+        events.back()->isNew = true;
+        return;
+    }
     const size_t frame = effectiveInsertFrame (currentFrame, now, sampleRateForInsert);
     if (timeConstant == 0)
-        insertEvent (makeEvent (ParamEvent::Type::SetValue, target, t), frame, sampleRateForInsert);
+        insertEvent (acquireEvent (ParamEvent::Type::SetValue, target, t), frame, sampleRateForInsert);
     else
     {
-        auto e = makeEvent (ParamEvent::Type::SetTarget, target, t);
+        auto e = acquireEvent (ParamEvent::Type::SetTarget, target, t);
         e->timeConstant = timeConstant;
         insertEvent (std::move (e), frame, sampleRateForInsert);
     }
@@ -112,14 +151,14 @@ void Param::setValueCurveAtTime (std::vector<float> curve, double t, double dura
     if (! (t >= 0) || ! (duration > 0) || curve.size() < 2) return;
     t = std::max (t, now);
     const size_t frame = effectiveInsertFrame (currentFrame, now, sampleRateForInsert);
-    auto e = makeEvent (ParamEvent::Type::SetValueCurve, 0, t);
+    auto e = acquireEvent (ParamEvent::Type::SetValueCurve, 0, t);
     e->duration = duration;
     e->curvePointsPerSecond = (double) (curve.size() - 1) / duration;
     e->curveEndValue = curve.back();
     const float endValue = curve.back();
     e->curve = std::move (curve);
     if (! insertEvent (std::move (e), frame, sampleRateForInsert)) return;
-    insertEvent (makeEvent (ParamEvent::Type::SetValueCurveEnd, endValue, t + duration), frame, sampleRateForInsert);
+    insertEvent (acquireEvent (ParamEvent::Type::SetValueCurveEnd, endValue, t + duration), frame, sampleRateForInsert);
 }
 
 bool Param::insertEvent (std::unique_ptr<ParamEvent> event, size_t frame, double sampleRate)
@@ -137,7 +176,7 @@ bool Param::insertEvent (std::unique_ptr<ParamEvent> event, size_t frame, double
         if (skipped > 0) removeOldEvents (skipped);
     }
     if (events.empty() && (event->type == ParamEvent::Type::LinearRamp || event->type == ParamEvent::Type::ExponentialRamp))
-        events.insert (events.begin(), makeEvent (ParamEvent::Type::SetValue, event->initialValue, (double) frame / sampleRate));
+        events.insert (events.begin(), acquireEvent (ParamEvent::Type::SetValue, event->initialValue, (double) frame / sampleRate));
     if (events.empty())
     {
         events.push_back (std::move (event));
@@ -172,13 +211,13 @@ bool Param::insertEvent (std::unique_ptr<ParamEvent> event, size_t frame, double
                 if (e.type == T::SetValueCurve)
                     return event->time < e.time + e.duration && e.time < endTime;
                 return e.time > event->time && e.time < endTime;
-            })) return false;
+            })) { recycleEvent (std::move (event)); return false; }
     }
     else if (event->type != T::SetValueCurveEnd && event->type != T::CancelValues)
     {
         if (! overlapScan ([&] (const ParamEvent& e)
             { return e.type == T::SetValueCurve && event->time >= e.time && event->time < e.time + e.duration; }))
-            return false;
+            { recycleEvent (std::move (event)); return false; }
     }
     events.insert (events.begin() + (std::ptrdiff_t) idx, std::move (event));
     return true;
@@ -231,7 +270,7 @@ void Param::cancelAndHoldAtTime (double t, double now)
                 saved->time = resolved ? cancelled->time : source->time;
                 saved->hasDefaultCancelledValue = false;
                 saved->saved.reset();
-                newEvent = makeEvent (T::CancelValues, 0, t);
+                newEvent = acquireEvent (T::CancelValues, 0, t);
                 newEvent->saved = std::move (saved);
             }
             break;
@@ -240,7 +279,7 @@ void Param::cancelAndHoldAtTime (double t, double now)
             if (cancelled->time < t)
             {
                 ++cancelledIndex;
-                newEvent = makeEvent (T::CancelValues, 0, t);
+                newEvent = acquireEvent (T::CancelValues, 0, t);
             }
             break;
         case T::SetValueCurve:
@@ -255,7 +294,7 @@ void Param::cancelAndHoldAtTime (double t, double now)
                     newEvent = cancelled->clone();
                     newEvent->duration = newDuration;
                     newEvent->curveEndValue = endValue;
-                    newSetValue = makeEvent (T::SetValue, endValue, cancelled->time + newDuration);
+                    newSetValue = acquireEvent (T::SetValue, endValue, cancelled->time + newDuration);
                 }
             }
             break;
@@ -271,12 +310,23 @@ void Param::cancelAndHoldAtTime (double t, double now)
     }
 }
 
-void Param::removeCancelledEvents (size_t first) { events.erase (events.begin() + (std::ptrdiff_t) first, events.end()); }
+void Param::removeCancelledEvents (size_t first)
+{
+    for (size_t i = first; i < events.size(); ++i)
+        recycleEvent (std::move (events[i]));
+    events.erase (events.begin() + (std::ptrdiff_t) first, events.end());
+}
 
 void Param::removeOldEvents (size_t count)
 {
     const size_t n = events.size();
-    if (n > 1) events.erase (events.begin(), events.begin() + (std::ptrdiff_t) std::min (count, n - 1));
+    if (n > 1)
+    {
+        const size_t k = std::min (count, n - 1);
+        for (size_t i = 0; i < k; ++i)
+            recycleEvent (std::move (events[i]));
+        events.erase (events.begin(), events.begin() + (std::ptrdiff_t) k);
+    }
 }
 
 // ---------------------------------------------------------------- rendering
@@ -381,8 +431,10 @@ void Param::valuesForFrameRangeImpl (size_t startFrame, size_t endFrame, float d
                 const double dtc = discreteTimeConstant (event->timeConstant, controlRate);
                 value += (float) ((event->value - value) * dtc);
             }
-            events[i] = makeEvent (T::SetValue, value, startTime);
-            events[i]->isNew = false;
+            auto replacement = acquireEvent (T::SetValue, value, startTime);
+            replacement->isNew = false;
+            recycleEvent (std::move (events[i]));
+            events[i] = std::move (replacement);
             event = events[i].get();
         }
 

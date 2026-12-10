@@ -59,7 +59,11 @@ void WorkletNode::construct()
         if (! pendingMessages.empty())
         {
             const uint64_t f = frame();
-            for (auto& m : pendingMessages) nativeProc->portMessage (m, f);
+            for (auto& m : pendingMessages)
+            {
+                if (m.parsed) nativeProc->portMessageParsed (*m.parsed, f);
+                else nativeProc->portMessage (m.json, f);
+            }
             pendingMessages.clear();
         }
         return;
@@ -77,7 +81,7 @@ void WorkletNode::construct()
     if (! pendingMessages.empty())
     {
         host->setTime (frame());
-        for (auto& m : pendingMessages) host->message (processor, m);
+        for (auto& m : pendingMessages) host->message (processor, m.json);
         pendingMessages.clear();
     }
 }
@@ -109,18 +113,22 @@ void WorkletNode::finish (bool error, const std::string& message)
     processor = nullptr;
 }
 
-void WorkletNode::portMessage (std::string json)
+void WorkletNode::portMessage (const std::string& json, const std::shared_ptr<const JVal>& parsed)
 {
     if (state == State::Running && nativeProc)
     {
-        nativeProc->portMessage (json, frame());
+        if (parsed) nativeProc->portMessageParsed (*parsed, frame());
+        else nativeProc->portMessage (json, frame());
     }
     else if (state == State::Running && processor)
     {
         ctx.scriptHost->setTime (frame());
         ctx.scriptHost->message (processor, json);
     }
-    else if (state == State::Pending) pendingMessages.push_back (std::move (json));
+    else if (state == State::Pending)
+    {
+        pendingMessages.push_back ({ json, parsed });
+    }
 }
 
 void WorkletNode::process()

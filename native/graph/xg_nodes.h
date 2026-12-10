@@ -295,6 +295,7 @@ public:
     bool propagatesSilence() const override { return false; }
     void snapshot (std::vector<float>& out, size_t n) const;   // the last n samples
     bool snapshotRequested = false;
+    std::vector<float> pendingSnapshotBuf;                     // pre-allocated on message thread by Op::Analyse
     static constexpr size_t kInputSize = 32768 * 2;
 
 private:

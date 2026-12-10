@@ -292,8 +292,18 @@ void NativeAudioHost::timerCallback()
     for (auto& c : owned)
     {
         c->engine.collect();
-        for (auto& e : c->engine.takeEvents())
+        auto rawEvents = c->engine.takeEvents();
+        // Bouncer on return IPC: keep only the latest Analyser snapshot per node in each tick.
+        for (size_t i = rawEvents.size(); i-- > 0;)
         {
+            if (rawEvents[i].kind != xg::OutEvent::Kind::Analyser) continue;
+            for (size_t j = 0; j < i; ++j)
+                if (rawEvents[j].kind == xg::OutEvent::Kind::Analyser && rawEvents[j].node == rawEvents[i].node)
+                    rawEvents[j].data.clear();
+        }
+        for (auto& e : rawEvents)
+        {
+            if (e.kind == xg::OutEvent::Kind::Analyser && e.data.empty()) continue;
             auto* o = new juce::DynamicObject();
             o->setProperty ("ctx", c->cid);
             o->setProperty ("node", e.node);
@@ -309,7 +319,7 @@ void NativeAudioHost::timerCallback()
         const auto frames = (juce::uint64) c->engine.framesRendered();
         const bool running = c->running.load();
         // Fast 3 ms timer ships ended/message/analyser immediately; clock events carry wall-clock stamps + ageMs
-        // and are paced (20 Hz) so idle playback doesn't flood WebKitGTK with 333 IPC calls/sec.
+        // paced at clockIntervalMs (15 ms, inside the shim's 20 ms fallback cap) without idle IPC spam.
         if (running != c->sentRunning || (frames != c->sentFrames && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs)))
         {
             c->sentClockAt = nowMs;
@@ -357,6 +367,7 @@ juce::var NativeAudioHost::getStats() const
         o->setProperty ("lateMs", c->engine.takeMaxLateMs());
         o->setProperty ("shiftMs", c->engine.timeShiftMs());
         o->setProperty ("bridgeMs", c->engine.takeMaxBridgeMs());
+        o->setProperty ("droppedControlBatches", (juce::int64) c->engine.droppedControlBatches());
         list.add (juce::var (o));
     }
     return list;

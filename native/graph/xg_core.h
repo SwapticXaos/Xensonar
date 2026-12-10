@@ -78,7 +78,11 @@ class Param
 public:
     Param (std::string name, float defaultValue, float minValue, float maxValue, bool audioRate, bool rateFixed = false)
         : name (std::move (name)), defaultValue (defaultValue), minValue (minValue), maxValue (maxValue),
-          intrinsic (defaultValue), audioRate (audioRate), rateFixed (rateFixed) { events.reserve (32); }
+          intrinsic (defaultValue), audioRate (audioRate), rateFixed (rateFixed)
+    {
+        events.reserve (32);
+        freeEvents.reserve (16);
+    }
 
     const std::string name;
     const float defaultValue, minValue, maxValue;
@@ -109,6 +113,8 @@ public:
     std::vector<Connection> inputs;                            // node outputs connected to this param
 
 private:
+    std::unique_ptr<ParamEvent> acquireEvent (ParamEvent::Type type, float value, double time);
+    void recycleEvent (std::unique_ptr<ParamEvent> e);
     bool insertEvent (std::unique_ptr<ParamEvent> e, size_t currentFrame, double sampleRate);
     bool isEventCurrent (const ParamEvent* e, const ParamEvent* next, size_t currentFrame, double sampleRate) const;
     void removeOldEvents (size_t count);
@@ -121,6 +127,7 @@ private:
                                   double sampleRate, double controlRate);
 
     std::vector<std::unique_ptr<ParamEvent>> events;
+    std::vector<std::unique_ptr<ParamEvent>> freeEvents;       // recycled ParamEvents (zero steady-state audio-thread alloc/free)
     float intrinsic;
     bool audioRate, rateFixed;
     size_t currentFrame = 0;                                   // frame of the quantum being rendered (for inserts)

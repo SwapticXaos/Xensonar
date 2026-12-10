@@ -3,7 +3,7 @@
 # Build:  cmake -S native/desktop -B build/desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build/desktop
 # JUCE:   fetched (tag below) unless -DXEN_JUCE_DIR=/path/to/JUCE is given.
 cmake_minimum_required(VERSION 3.22)
-project(XenSonarDesktop VERSION 0.2.3 LANGUAGES C CXX)
+project(XenSonarDesktop VERSION 0.2.4 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)

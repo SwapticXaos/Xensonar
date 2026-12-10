@@ -60,11 +60,12 @@ public:
     double takeMaxLateMs() { return maxLateMs.exchange (0.0); }
     double timeShiftMs() const { return timeShift.load (std::memory_order_relaxed) * 1000.0; }
     double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
+    uint64_t droppedControlBatches() const { return droppedDroppable.load (std::memory_order_relaxed); }
 
 private:
     void apply (Command& c);
     struct Batch;
-    void enqueue (Batch* b);                                   // message thread: to the ring, or the backlog when full
+    void enqueue (Batch* b);                                   // message thread: to the ring, or bouncer-drop/backlog when full
     std::vector<Batch*> backlog;                               // message thread, flushed by collect()
     Context ctx;
     const int channels;
@@ -73,9 +74,17 @@ private:
     std::map<int, std::string> types;                          // node id -> type (for props that need preparing)
     std::map<int, bool> convolverNormalize;
     std::map<int, std::shared_ptr<BufferData>> buffers;
+    std::unordered_map<int, bool> nativeWorklets;              // node id -> true if backed by NativeWorkletProcessor
+    std::unordered_map<int, size_t> analyserFftSize;           // node id -> fftSize for off-audio-thread snapshot reserve
+
+    // HTTP -> message-thread blob staging so the audio thread never locks blobMutex during live playback
+    struct StagedBlob { int id = 0; uint8_t* data = nullptr; size_t size = 0; };
+    std::mutex stagedBlobMutex;
+    std::vector<StagedBlob> stagedBlobs;
 
     // SPSC rings of batch pointers: to the audio thread and back
     static constexpr size_t kRing = 1024;
+    static constexpr size_t kLiveDroppableHighWater = 12;      // bouncer ceiling for continuous-control stamped batches
     Batch* toAudio[kRing] {};
     Batch* fromAudio[kRing] {};
     std::atomic<size_t> toHead { 0 }, toTail { 0 }, backHead { 0 }, backTail { 0 };
@@ -96,8 +105,10 @@ private:
     std::atomic<double> timeShift { 0.0 };
     double lastStampTime = 0.0;
     double batchStampTime = -1.0;
+    bool currentBatchDroppable = false;
     uint64_t batchSeq = 0;
     std::atomic<double> maxLateMs { 0.0 };
+    std::atomic<uint64_t> droppedDroppable { 0 };
     double maxBridgeMs = 0.0;                                  // message thread
 };
 }

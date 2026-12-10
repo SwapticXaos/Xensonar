@@ -24,41 +24,6 @@ constexpr double kPi = 3.14159265358979323846;
 
 // ------------------------------------------------------------------ compact JSON + tagged binary reader
 
-struct JVal
-{
-    enum class T { Null, Num, Str, Bool, Arr, Obj } t = T::Null;
-    double n = 0.0;
-    std::string s;
-    std::vector<JVal> a;
-    std::vector<std::pair<std::string, JVal>> o;
-
-    bool isNull() const { return t == T::Null; }
-    bool isNum() const { return t == T::Num; }
-    bool isStr() const { return t == T::Str; }
-    bool isBool() const { return t == T::Bool; }
-    bool isArr() const { return t == T::Arr; }
-    bool isObj() const { return t == T::Obj; }
-    double num (double d = 0.0) const { return t == T::Num ? n : t == T::Bool ? n : d; }
-    bool boolean (bool d = false) const { return t == T::Bool ? (n != 0.0) : t == T::Num ? (n != 0.0) : d; }
-    const JVal* field (const char* key) const
-    {
-        if (t != T::Obj) return nullptr;
-        for (const auto& [k, v] : o)
-            if (k == key) return &v;
-        return nullptr;
-    }
-    double numField (const char* key, double d = std::numeric_limits<double>::quiet_NaN()) const
-    {
-        const JVal* v = field (key);
-        return v && (v->t == T::Num || v->t == T::Bool) ? v->n : d;
-    }
-    std::string strField (const char* key) const
-    {
-        const JVal* v = field (key);
-        return v && v->t == T::Str ? v->s : std::string();
-    }
-};
-
 struct JReader
 {
     const char* p;
@@ -299,11 +264,19 @@ public:
         if (stopped) return;
         JVal r;
         if (! parseJson (json, r) || ! r.isObj()) return;
-        if (r.numField ("session") != session || r.strField ("asset") != asset
+        portMessageParsed (r, frame);
+    }
+
+    void portMessageParsed (const JVal& r, uint64_t frame) override
+    {
+        if (stopped || ! r.isObj()) return;
+        if (r.numField ("session") != session || ! r.strFieldEq ("asset", asset)
             || r.numField ("token") != token || r.numField ("sourceId") != sourceId)
             return;
 
-        const std::string type = r.strField ("type");
+        const std::string* typePtr = r.strFieldPtr ("type");
+        if (! typePtr) return;
+        const std::string& type = *typePtr;
         if (type == "stop")
         {
             stopped = true;
@@ -972,12 +945,20 @@ public:
         voices.reserve (64);
     }
 
-    void portMessage (const std::string& json, uint64_t) override
+    void portMessage (const std::string& json, uint64_t frame) override
     {
         if (dead) return;
         JVal m;
         if (! parseJson (json, m) || ! m.isObj()) return;
-        const std::string t = m.strField ("t");
+        portMessageParsed (m, frame);
+    }
+
+    void portMessageParsed (const JVal& m, uint64_t) override
+    {
+        if (dead || ! m.isObj()) return;
+        const std::string* tPtr = m.strFieldPtr ("t");
+        if (! tPtr) return;
+        const std::string& t = *tPtr;
         if (t == "hit")
             handleHit (m);
         else if (t == "buf")
@@ -1305,11 +1286,19 @@ public:
         voices.reserve (32);
     }
 
-    void portMessage (const std::string& json, uint64_t) override
+    void portMessage (const std::string& json, uint64_t frame) override
     {
         JVal m;
         if (! parseJson (json, m) || ! m.isObj()) return;
-        const std::string t = m.strField ("t");
+        portMessageParsed (m, frame);
+    }
+
+    void portMessageParsed (const JVal& m, uint64_t) override
+    {
+        if (! m.isObj()) return;
+        const std::string* tPtr = m.strFieldPtr ("t");
+        if (! tPtr) return;
+        const std::string& t = *tPtr;
         if (t == "tables")
         {
             const JVal* tabs = m.field ("tables");
@@ -1777,7 +1766,15 @@ public:
     {
         JVal m;
         if (! parseJson (json, m) || ! m.isObj()) return;
-        const std::string kind = m.strField ("kind");
+        portMessageParsed (m, frame);
+    }
+
+    void portMessageParsed (const JVal& m, uint64_t frame) override
+    {
+        if (! m.isObj()) return;
+        const std::string* kindPtr = m.strFieldPtr ("kind");
+        if (! kindPtr) return;
+        const std::string& kind = *kindPtr;
         if (kind == "dispose")
         {
             dead = true;
@@ -2212,6 +2209,21 @@ private:
     Stats stats;
 };
 } // namespace
+
+bool isNativeWorkletName (const std::string& name)
+{
+    return name == "xensonar-raw-resident-v1"
+        || name == "xen-drum-voices"
+        || name == "xen-bass-voices"
+        || name == "xensonar-eq-live-v2";
+}
+
+std::shared_ptr<const JVal> parseWorkletJson (const std::string& json)
+{
+    auto v = std::make_shared<JVal>();
+    if (! parseJson (json, *v) || ! v->isObj()) return nullptr;
+    return v;
+}
 
 std::unique_ptr<NativeWorkletProcessor> createNativeWorkletProcessor (
     Context& ctx, int nodeId, const std::string& name, const std::string& optionsJson)

@@ -36,6 +36,7 @@ public:
 };
 
 class NativeWorkletProcessor;
+struct JVal;
 
 /* AudioWorkletNode. Options (create command): name, numberOfInputs, numberOfOutputs, outputChannelCount [..],
    params [[name, default, min, max, "a-rate"|"k-rate"], ...], parameterData {name: value}, processorOptions (JSON
@@ -55,16 +56,17 @@ public:
     bool requiresTailProcessing() const override { return true; }
     double tailTime() const override;
     bool propagatesSilence() const override;
-    void portMessage (std::string json);     // audio thread (command)
+    void portMessage (const std::string& json, const std::shared_ptr<const JVal>& parsed = {});     // audio thread (command)
 
 private:
+    struct PendingMessage { std::string json; std::shared_ptr<const JVal> parsed; };
     void construct();
     void finish (bool error, const std::string& message);
     const std::string processorName, options;
     const bool dynamicChannels;
     std::vector<std::pair<std::string, Param*>> paramList;
     std::vector<std::vector<float>> paramValues;
-    std::vector<std::string> pendingMessages;
+    std::vector<PendingMessage> pendingMessages;
     std::unique_ptr<NativeWorkletProcessor> nativeProc;
     void* processor = nullptr;
     enum class State { Pending, Running, Finished } state = State::Pending;

@@ -2,6 +2,7 @@
 #include "xg_engine.h"
 #include <chrono>
 #include "xg_script.h"
+#include "xg_native_worklets.h"
 #include <cstdlib>
 #include <cstring>
 #include <array>
@@ -223,26 +224,59 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
 struct Command
 {
     enum class Op { Create, Release, Connect, ConnectParam, Disconnect, DisconnectParam, Param, Prop, Start, Stop,
-                    Wave, Buffer, Analyse, Module, Port, Pcm, Stamp, Close } op;
+                    Wave, Buffer, Blob, Analyse, Module, Port, Pcm, Stamp, Close } op;
     int a = -1, b = -1, c = -1, d = -1;
     double x = 0, y = 0, z = 0, w = 0;
     bool flag = false;
+    bool skipped = false;
     std::string name, method;
     Value value;
     std::unique_ptr<Node> node;
     std::shared_ptr<const PeriodicWaveTables> wave;
     std::shared_ptr<const BufferData> buffer;
+    std::shared_ptr<const JVal> parsedPort;
+    uint8_t* blobData = nullptr;
+    size_t blobSize = 0;
+
+    Command (Op o) : op (o) {}
+    ~Command() { delete[] blobData; }
+    Command (Command&& o) noexcept
+        : op (o.op), a (o.a), b (o.b), c (o.c), d (o.d), x (o.x), y (o.y), z (o.z), w (o.w),
+          flag (o.flag), skipped (o.skipped), name (std::move (o.name)), method (std::move (o.method)),
+          value (std::move (o.value)), node (std::move (o.node)), wave (std::move (o.wave)),
+          buffer (std::move (o.buffer)), parsedPort (std::move (o.parsedPort)),
+          blobData (o.blobData), blobSize (o.blobSize)
+    { o.blobData = nullptr; o.blobSize = 0; }
+    Command& operator= (Command&& o) noexcept
+    {
+        if (this != &o)
+        {
+            delete[] blobData;
+            op = o.op; a = o.a; b = o.b; c = o.c; d = o.d; x = o.x; y = o.y; z = o.z; w = o.w;
+            flag = o.flag; skipped = o.skipped; name = std::move (o.name); method = std::move (o.method);
+            value = std::move (o.value); node = std::move (o.node); wave = std::move (o.wave);
+            buffer = std::move (o.buffer); parsedPort = std::move (o.parsedPort);
+            blobData = o.blobData; blobSize = o.blobSize;
+            o.blobData = nullptr; o.blobSize = 0;
+        }
+        return *this;
+    }
+    Command (const Command&) = delete;
+    Command& operator= (const Command&) = delete;
 };
 
 struct Engine::Batch
 {
     std::vector<Command> commands;
+    bool hasStamp = false;
+    bool droppable = true;                                     // true iff batch carries only continuous control / analyse / RFL state
 };
 
 Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
 {
     ctx.garbage.reserve (4096);
     ctx.events.reserve (1024);
+    pendingEvents.reserve (256);
     PeriodicWaveTables::prewarm ((float) sr);
     WaveShaperNode::prewarmKernels();
 }
@@ -252,12 +286,19 @@ Engine::~Engine()
     collect();
     for (size_t i = toTail.load(); i != toHead.load(); i = (i + 1) % kRing) delete toAudio[i];
     for (Batch* b : backlog) delete b;
+    {
+        std::lock_guard<std::mutex> l (stagedBlobMutex);
+        for (auto& sb : stagedBlobs) delete[] sb.data;
+        stagedBlobs.clear();
+    }
 }
 
 void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
 {
+    collect();
     buffers[id] = data;
     auto* b = new Batch;
+    b->droppable = false;
     Command c { Command::Op::Buffer };
     c.a = id;
     c.buffer = std::move (data);
@@ -269,16 +310,28 @@ void Engine::uploadBlob (int id, const void* data, size_t size)
 {
     auto* copy = size > 0 ? new uint8_t[size] : nullptr;
     if (copy && data) std::memcpy (copy, data, size);
-    ctx.addBlob (id, copy, size);
+    std::lock_guard<std::mutex> l (stagedBlobMutex);
+    stagedBlobs.push_back ({ id, copy, size });
 }
 
 void Engine::enqueue (Batch* b)
 {
+    // Bouncer ("Türsteher") policy: under live queue pressure, immediately reject and discard
+    // continuous-control batches (mouse-move setTarget/set, RFL state, analyser polls) instead of
+    // letting them pile up into backlog and stall the audio thread. Structural/note batches are lossless.
+    const size_t h = toHead.load (std::memory_order_relaxed);
+    const size_t t = toTail.load (std::memory_order_acquire);
+    const size_t queued = (h + kRing - t) % kRing;
+    if (b->hasStamp && b->droppable && (! backlog.empty() || queued >= kLiveDroppableHighWater))
+    {
+        delete b;
+        droppedDroppable.fetch_add (1, std::memory_order_relaxed);
+        return;
+    }
     // order is kept: once something waits in the backlog, everything after it waits there too
     if (backlog.empty())
     {
-        const size_t h = toHead.load (std::memory_order_relaxed);
-        if ((h + 1) % kRing != toTail.load (std::memory_order_acquire))
+        if ((h + 1) % kRing != t)
         {
             toAudio[h] = b;
             toHead.store ((h + 1) % kRing, std::memory_order_release);
@@ -290,11 +343,29 @@ void Engine::enqueue (Batch* b)
 
 bool Engine::post (const std::string& text, std::string* error)
 {
+    // Eagerly reclaim spent batches & dead nodes on every post so heavy WebKitGTK mousemove IPC
+    // can never starve fromAudio/dead rings when JUCE timers lag behind.
+    collect();
     Reader r { text.data(), text.data() + text.size() };
     Json root = r.value();
     if (! r.ok || root.t != Json::T::Arr) { if (error) *error = "bad json"; return false; }
     auto batch = std::make_unique<Batch>();
-    batch->commands.reserve (root.a.size());
+    // Drain any HTTP-uploaded binary blobs into this batch so the audio thread receives them lock-free.
+    std::vector<StagedBlob> incomingBlobs;
+    {
+        std::lock_guard<std::mutex> l (stagedBlobMutex);
+        if (! stagedBlobs.empty()) incomingBlobs.swap (stagedBlobs);
+    }
+    batch->commands.reserve (root.a.size() + incomingBlobs.size());
+    for (auto& sb : incomingBlobs)
+    {
+        Command bc { Command::Op::Blob };
+        bc.a = sb.id;
+        bc.blobData = sb.data;
+        bc.blobSize = sb.size;
+        batch->droppable = false;
+        batch->commands.push_back (std::move (bc));
+    }
     for (auto& j : root.a)
     {
         if (j.t != Json::T::Arr || j.a.empty() || j.a[0].t != Json::T::Str) continue;
@@ -302,6 +373,7 @@ bool Engine::post (const std::string& text, std::string* error)
         Command c { Command::Op::Close };
         if (op == "create")
         {
+            batch->droppable = false;
             c.op = Command::Op::Create;
             c.a = j.intAt (1);
             const std::string type = j.strAt (2);
@@ -312,6 +384,24 @@ bool Engine::post (const std::string& text, std::string* error)
             if (! c.node) { if (error) *error = "unknown node type " + type; continue; }
             c.node->id = c.a;
             types[c.a] = type;
+            if (type == "worklet")
+            {
+                if (auto it = options.find ("spec"); it != options.end() && it->second.kind == Value::Kind::String)
+                {
+                    if (auto sp = parseWorkletJson (it->second.str))
+                    {
+                        if (const std::string* wn = sp->strFieldPtr ("name"); wn && isNativeWorkletName (*wn))
+                            nativeWorklets[c.a] = true;
+                    }
+                }
+            }
+            else if (type == "analyser")
+            {
+                size_t fft = 2048;
+                if (auto it = options.find ("fftSize"); it != options.end() && it->second.kind == Value::Kind::Number)
+                    fft = (size_t) std::clamp (it->second.num, 32.0, 32768.0);
+                analyserFftSize[c.a] = fft;
+            }
             // options that are plain properties (channelCount, type, curve, ...): applied right after creation
             for (auto& [k, v] : options)
             {
@@ -334,23 +424,25 @@ bool Engine::post (const std::string& text, std::string* error)
                 }
             }
         }
-        else if (op == "release") { c.op = Command::Op::Release; c.a = j.intAt (1); types.erase (c.a); convolverNormalize.erase (c.a); }
-        else if (op == "connect") { c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
-        else if (op == "connectParam") { c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
-        else if (op == "disconnect") { c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
-        else if (op == "disconnectParam") { c.op = Command::Op::DisconnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4); }
+        else if (op == "release") { batch->droppable = false; c.op = Command::Op::Release; c.a = j.intAt (1); types.erase (c.a); convolverNormalize.erase (c.a); nativeWorklets.erase (c.a); analyserFftSize.erase (c.a); }
+        else if (op == "connect") { batch->droppable = false; c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
+        else if (op == "connectParam") { batch->droppable = false; c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
+        else if (op == "disconnect") { batch->droppable = false; c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
+        else if (op == "disconnectParam") { batch->droppable = false; c.op = Command::Op::DisconnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4); }
         else if (op == "param")
         {
             c.op = Command::Op::Param;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
             c.method = j.strAt (3);
+            if (c.method != "set" && c.method != "setTarget") batch->droppable = false;
             if (c.method == "setValueCurve") { c.value = Value::array (floats (j.at (4))); c.x = j.numAt (5); c.y = j.numAt (6); }
             else if (c.method == "rate") c.flag = j.strAt (4) != "k-rate";
             else { c.x = j.numAt (4); c.y = j.numAt (5); c.z = j.numAt (6); c.w = j.numAt (7); }
         }
         else if (op == "prop")
         {
+            batch->droppable = false;
             c.op = Command::Op::Prop;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
@@ -381,9 +473,14 @@ bool Engine::post (const std::string& text, std::string* error)
                 // pre-allocate stereo oversampling FIR buffers off the audio thread
                 c.value.object = WaveShaperNode::prepareOversample (2);
             }
+            else if (t != types.end() && t->second == "analyser" && c.name == "fftSize" && c.value.kind == Value::Kind::Number)
+            {
+                analyserFftSize[c.a] = (size_t) std::clamp (c.value.num, 32.0, 32768.0);
+            }
         }
         else if (op == "start")
         {
+            batch->droppable = false;
             c.op = Command::Op::Start;
             c.a = j.intAt (1);
             c.x = j.numAt (2, 0);
@@ -391,9 +488,10 @@ bool Engine::post (const std::string& text, std::string* error)
             c.z = j.numAt (4);
             c.flag = ! std::isnan (c.z);
         }
-        else if (op == "stop") { c.op = Command::Op::Stop; c.a = j.intAt (1); c.x = j.numAt (2, 0); }
+        else if (op == "stop") { batch->droppable = false; c.op = Command::Op::Stop; c.a = j.intAt (1); c.x = j.numAt (2, 0); }
         else if (op == "wave")
         {
+            batch->droppable = false;
             c.op = Command::Op::Wave;
             c.a = j.intAt (1);
             auto real = floats (j.at (2)), imag = floats (j.at (3));
@@ -403,6 +501,7 @@ bool Engine::post (const std::string& text, std::string* error)
         }
         else if (op == "buffer")
         {
+            batch->droppable = false;
             c.op = Command::Op::Buffer;
             c.a = j.intAt (1);
             auto data = std::make_shared<BufferData>();
@@ -414,11 +513,29 @@ bool Engine::post (const std::string& text, std::string* error)
             buffers[c.a] = data;
             c.buffer = data;
         }
-        else if (op == "analyse") { c.op = Command::Op::Analyse; c.a = j.intAt (1); }
-        else if (op == "module") { c.op = Command::Op::Module; c.name = j.strAt (1); }
-        else if (op == "port") { c.op = Command::Op::Port; c.a = j.intAt (1); c.name = j.strAt (2); }
+        else if (op == "analyse")
+        {
+            c.op = Command::Op::Analyse;
+            c.a = j.intAt (1);
+            auto it = analyserFftSize.find (c.a);
+            c.value.floats.reserve (it != analyserFftSize.end() ? it->second : (size_t) 2048);
+        }
+        else if (op == "module") { batch->droppable = false; c.op = Command::Op::Module; c.name = j.strAt (1); }
+        else if (op == "port")
+        {
+            c.op = Command::Op::Port;
+            c.a = j.intAt (1);
+            c.name = j.strAt (2);
+            const bool isRflState = c.name.find ("\"type\":\"state\"") != std::string::npos
+                                 && c.name.find ("\"program\":") != std::string::npos;
+            if (! isRflState) batch->droppable = false;
+            // Pre-parse JSON off the audio thread for C++ native worklets (zero audio-thread heap allocs).
+            if (nativeWorklets.find (c.a) != nativeWorklets.end())
+                c.parsedPort = parseWorkletJson (c.name);
+        }
         else if (op == "pcm")
         {
+            batch->droppable = false;
             // base64 of interleaved stereo float32, decoded here (message thread)
             c.op = Command::Op::Pcm;
             c.a = j.intAt (1);
@@ -441,18 +558,19 @@ bool Engine::post (const std::string& text, std::string* error)
             std::memcpy (c.value.floats.data(), bytes.data(), c.value.floats.size() * 4);
         }
         else if (op == "stamp")
-    {
-        c.op = Command::Op::Stamp;
-        c.x = j.numAt (1, 0);
-        const double sent = j.numAt (2);
-        if (! std::isnan (sent))
         {
-            const double nowMs = (double) std::chrono::duration_cast<std::chrono::microseconds> (
-                std::chrono::system_clock::now().time_since_epoch()).count() / 1000.0;
-            maxBridgeMs = std::max (maxBridgeMs, nowMs - sent);
+            batch->hasStamp = true;
+            c.op = Command::Op::Stamp;
+            c.x = j.numAt (1, 0);
+            const double sent = j.numAt (2);
+            if (! std::isnan (sent))
+            {
+                const double nowMs = (double) std::chrono::duration_cast<std::chrono::microseconds> (
+                    std::chrono::system_clock::now().time_since_epoch()).count() / 1000.0;
+                maxBridgeMs = std::max (maxBridgeMs, nowMs - sent);
+            }
         }
-    }
-    else if (op == "close") c.op = Command::Op::Close;
+        else if (op == "close") { batch->droppable = false; c.op = Command::Op::Close; }
         else continue;
         batch->commands.push_back (std::move (c));
     }
@@ -499,11 +617,11 @@ void Engine::apply (Command& c)
             Param& p = *it->second;
             const std::string& m = c.method;
             // value setter: the intrinsic value, plus setValueAtTime(value, currentTime) as Blink does
-            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), atFor (n, c.y), now); }
+            if (m == "set") { p.setValue ((float) c.x); if (! std::isnan (c.y)) p.setValueAtTime (p.value(), currentBatchDroppable ? std::max (c.y, now) : atFor (n, c.y), now); }
             else if (m == "setValueAtTime") p.setValueAtTime ((float) c.x, atFor (n, c.y), now);
             else if (m == "linearRamp") { const double t0 = std::isnan (c.w) ? now : atFor (n, c.w); p.linearRampToValueAtTime ((float) c.x, atFor (n, c.y), std::isnan (c.z) ? p.value() : (float) c.z, t0, now); }
             else if (m == "expRamp") { const double t0 = std::isnan (c.w) ? now : atFor (n, c.w); p.exponentialRampToValueAtTime ((float) c.x, atFor (n, c.y), std::isnan (c.z) ? p.value() : (float) c.z, t0, now); }
-            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, atFor (n, c.y), c.z, now);
+            else if (m == "setTarget") p.setTargetAtTime ((float) c.x, currentBatchDroppable ? std::max (c.y, now) : atFor (n, c.y), c.z, now);
             else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), atFor (n, c.x), c.y, now);
             else if (m == "cancel") p.cancelScheduledValues (atFor (n, c.x), now);
             else if (m == "cancelAndHold") p.cancelAndHoldAtTime (atFor (n, c.x), now);
@@ -515,7 +633,15 @@ void Engine::apply (Command& c)
         case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (atFor (n, c.x)); break;
         case Op::Wave: ctx.addWave (c.a, c.wave); break;
         case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
-        case Op::Analyse: if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a))) an->snapshotRequested = true; break;
+        case Op::Blob: ctx.addBlobAudioThread (c.a, c.blobData, c.blobSize); c.blobData = nullptr; c.blobSize = 0; break;
+        case Op::Analyse:
+            if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a)))
+            {
+                if (c.value.floats.capacity() > 0)
+                    an->pendingSnapshotBuf.swap (c.value.floats);
+                an->snapshotRequested = true;
+            }
+            break;
         case Op::Module:
         {
             ScriptHost* host = ctx.script();
@@ -531,17 +657,21 @@ void Engine::apply (Command& c)
             break;
         }
         case Op::Pcm: if (auto* s = dynamic_cast<StreamInNode*> (ctx.node (c.a))) s->push (c.value.floats); break;
-        case Op::Port: if (! c.name.empty()) { if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (std::move (c.name)); } break;
+        case Op::Port: if (! c.name.empty()) { if (auto* w = dynamic_cast<WorkletNode*> (ctx.node (c.a))) w->portMessage (c.name, c.parsedPort); } break;
         case Op::Stamp:
         {
             if (c.x <= 0.0) break;   // page has not received its first clock stamp yet; never poison timeShift at boot
             batchStampTime = c.x / ctx.sampleRate;
             const double late = now - batchStampTime;          // > 0: the batch arrived after the time it was made for
             double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
-            s = std::min (kShiftMax, std::max (s, late));
+            // Only note/structural batches raise timeShift; continuous mouse-move sweeps relax it instead of
+            // locking the engine into a permanent timeShift delay spiral.
+            if (! currentBatchDroppable)
+                s = std::min (kShiftMax, std::max (s, late));
             lastStampTime = now;
             timeShift.store (s, std::memory_order_relaxed);
-            if (late * 1000.0 > maxLateMs.load (std::memory_order_relaxed)) maxLateMs.store (late * 1000.0, std::memory_order_relaxed);
+            if (! currentBatchDroppable && late * 1000.0 > maxLateMs.load (std::memory_order_relaxed))
+                maxLateMs.store (late * 1000.0, std::memory_order_relaxed);
             break;
         }
         case Op::Close: break;
@@ -563,7 +693,38 @@ void Engine::renderQuantum (float* const* out, int ch)
     rendered.fetch_add (kQuantum, std::memory_order_release);
     if (! ctx.events.empty() && eventLock.try_lock())
     {
-        for (auto& e : ctx.events) pendingEvents.push_back (std::move (e));
+        for (auto& e : ctx.events)
+        {
+            if (e.kind == OutEvent::Kind::Analyser)
+            {
+                bool merged = false;
+                for (auto& pe : pendingEvents)
+                {
+                    if (pe.kind == OutEvent::Kind::Analyser && pe.node == e.node)
+                    {
+                        if (pe.data.size() == e.data.size())
+                            std::memcpy (pe.data.data(), e.data.data(), sizeof (float) * e.data.size());
+                        else
+                            pe.data.swap (e.data);
+                        merged = true;
+                        break;
+                    }
+                }
+                if (! merged && pendingEvents.size() < 64)
+                {
+                    pendingEvents.push_back (std::move (e));
+                }
+                else if (! e.data.empty())
+                {
+                    if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (e.node)); an && an->pendingSnapshotBuf.empty())
+                        an->pendingSnapshotBuf.swap (e.data);
+                }
+            }
+            else if (pendingEvents.size() < 256)
+            {
+                pendingEvents.push_back (std::move (e));
+            }
+        }
         ctx.events.clear();
         eventLock.unlock();
     }
@@ -575,34 +736,64 @@ void Engine::applyPending()
     const size_t startTail = toTail.load (std::memory_order_relaxed);
     const size_t endHead = toHead.load (std::memory_order_acquire);
     if (startTail == endHead) return;
-    // Coalesce superseded resident RFL state port messages queued across multiple batches before this quantum
-    // so JSC only parses the latest cursor state on the audio thread.
+    // Coalesce superseded resident RFL state port messages and continuous param updates queued across
+    // multiple batches before this quantum so the audio thread only applies the latest cursor state.
     if (((startTail + 1) % kRing) != endHead)
     {
         struct LatestState { int nodeId; Command* cmd; };
+        struct LatestParam { int nodeId; const std::string* param; Command* cmd; };
         LatestState seen[8] {};
         size_t seenCount = 0;
+        LatestParam seenParams[64] {};
+        size_t seenParamCount = 0;
         for (size_t s = startTail; s != endHead; s = (s + 1) % kRing)
         {
             Batch* b = toAudio[s];
             for (auto& c : b->commands)
             {
-                if (c.op != Command::Op::Port || c.name.find ("\"type\":\"state\"") == std::string::npos
-                    || c.name.find ("\"program\":") == std::string::npos)
-                    continue;
-                bool found = false;
-                for (size_t i = 0; i < seenCount; ++i)
+                if (c.op == Command::Op::Port
+                    && c.name.find ("\"type\":\"state\"") != std::string::npos
+                    && c.name.find ("\"program\":") != std::string::npos)
                 {
-                    if (seen[i].nodeId == c.a)
+                    bool found = false;
+                    for (size_t i = 0; i < seenCount; ++i)
                     {
-                        seen[i].cmd->name.clear();
-                        seen[i].cmd = &c;
-                        found = true;
-                        break;
+                        if (seen[i].nodeId == c.a)
+                        {
+                            seen[i].cmd->skipped = true;
+                            seen[i].cmd = &c;
+                            found = true;
+                            break;
+                        }
                     }
+                    if (! found && seenCount < 8)
+                        seen[seenCount++] = { c.a, &c };
                 }
-                if (! found && seenCount < 8)
-                    seen[seenCount++] = { c.a, &c };
+                else if (c.op == Command::Op::Param)
+                {
+                    const bool isContinuous = b->droppable && (c.method == "setTarget" || c.method == "set");
+                    bool found = false;
+                    for (size_t i = 0; i < seenParamCount; ++i)
+                    {
+                        if (seenParams[i].nodeId == c.a && *seenParams[i].param == c.name)
+                        {
+                            if (isContinuous && seenParams[i].cmd != nullptr)
+                            {
+                                seenParams[i].cmd->skipped = true;
+                                seenParams[i].cmd = &c;
+                            }
+                            else
+                            {
+                                // Non-continuous ramp/curve/cancel breaks coalescing for this param
+                                seenParams[i].cmd = nullptr;
+                            }
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (! found && isContinuous && seenParamCount < 64)
+                        seenParams[seenParamCount++] = { c.a, &c.name, &c };
+                }
             }
         }
     }
@@ -613,13 +804,16 @@ void Engine::applyPending()
         Batch* b = toAudio[t];
         ++batchSeq;
         batchStampTime = -1.0;
+        currentBatchDroppable = b->droppable;
         bool hasModule = false;
         for (const auto& c : b->commands) if (c.op == Command::Op::Module) { hasModule = true; break; }
         for (auto& c : b->commands)
         {
+            if (c.skipped) continue;
             if (hasModule && c.op == Command::Op::Stamp) continue;
             apply (c);
         }
+        currentBatchDroppable = false;
         t = (t + 1) % kRing;
         toTail.store (t, std::memory_order_release);
         const size_t h = backHead.load (std::memory_order_relaxed);

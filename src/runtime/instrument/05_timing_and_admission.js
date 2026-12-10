@@ -483,14 +483,14 @@ function __xenDetectOs(){const s=(navigator.userAgentData?.platform||navigator.p
 const __xenH=(t,p,...c)=>(c.length>1?u.jsxs:u.jsx)(t,{...(p||{}),children:c.length>1?c:c[0]});
 function __XenDesktopDownloadButton(){
  const [open,setOpen]=P.useState(!1),[rel,setRel]=P.useState(null),[os,setOs]=P.useState(__xenDetectOs),[more,setMore]=P.useState(!1),[at,setAt]=P.useState(null);
- const btnRef=P.useRef(null);
+ const btnRef=P.useRef(null),fetchedAtRef=P.useRef(0);
  if(typeof window!=="undefined"&&window.__XenDesktop?.isDesktop)return u.jsx(__XenDesktopMenu,{});
  const h=__xenH,repo="https://github.com/"+__XEN_DESKTOP_REPO,base=repo+"/releases";
- const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-452)),top:r.bottom+8});setOpen(o=>!o);
-  if(!rel||rel.error==="offline")fetch("https://api.github.com/repos/"+__XEN_DESKTOP_REPO+"/releases/latest",{headers:{Accept:"application/vnd.github+json"}})
+ const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-452)),top:r.bottom+8});const next=!open;setOpen(next);
+  if(next&&(!rel||rel.error==="offline"||Date.now()-fetchedAtRef.current>15000)){fetchedAtRef.current=Date.now();fetch("https://api.github.com/repos/"+__XEN_DESKTOP_REPO+"/releases/latest",{cache:"no-store",headers:{Accept:"application/vnd.github+json"}})
    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>setRel({tag:j.tag_name,url:j.html_url,date:(j.published_at||"").slice(0,10),commit:j.target_commitish||"",
      assets:Object.fromEntries((j.assets||[]).map(a=>[a.name,{size:a.size,digest:(a.digest||"").replace(/^sha256:/,"")}]))}))
-   .catch(e=>setRel({error:e===404?"none":"offline"}))};
+   .catch(e=>setRel(prev=>prev&&!prev.error?prev:{error:e===404?"none":"offline"}))}};
  const d=__XEN_DESKTOP_OS[os];
  const pickFile=f=>{if(rel?.assets&&f.match){const hit=Object.keys(rel.assets).find(n=>f.match.test(n));if(hit)return hit}return f.file};
  const has=f=>!rel||rel.error||!!rel.assets[pickFile(f)];

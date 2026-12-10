@@ -19,7 +19,7 @@ class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
     static constexpr int maxContexts = 32;
-    static constexpr double clockIntervalMs = 150;
+    static constexpr double clockIntervalMs = 15.0;
 
     NativeAudioHost();
     ~NativeAudioHost() override;

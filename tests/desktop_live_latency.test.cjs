@@ -717,5 +717,107 @@ test('NativeAudioParam._prune bounds continuous setTargetAtTime streams and pres
   assert.match(xgParam, /effectiveInsertFrame/);
 });
 
+test('Mouse-drag bouncer in shim: coalesces continuous set/setTarget params, flushes notes immediately, and cleans _nodes WeakRef entries', async () => {
+  const env = createShimSandbox(1000);
+  env.sandbox.__xenNativeAudioTransport.stamps = true;
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  const g1 = ctx.createGain();
+  const g2 = ctx.createGain();
+  ctx._flush();
+  env.posted.length = 0;
+
+  // 20 rapid continuous setTargetAtTime updates on g1.gain should coalesce to 1 command in the queue
+  for (let i = 1; i <= 20; i++) {
+    g1.gain.setTargetAtTime(i * 0.04, 0.1 + i * 0.001, 0.015);
+  }
+  assert.equal(ctx._queue.filter((c) => c[0] === 'param').length, 1, 'repeated continuous setTarget updates must coalesce in _queue');
+  assert.ok(Math.abs(ctx._queue.find((c) => c[0] === 'param')[4] - 0.8) < 1e-6);
+
+  // An intervening linearRampToValueAtTime is a timeline breakpoint: must NOT be overwritten by a later setTarget
+  g1.gain.linearRampToValueAtTime(0.2, 0.25);
+  g1.gain.setTargetAtTime(0.5, 0.3, 0.015);
+  const g1Params = ctx._queue.filter((c) => c[0] === 'param' && c[1] === g1._id);
+  assert.equal(g1Params.length, 3, 'continuous param before/after a ramp breakpoint must remain distinct');
+  assert.equal(g1Params[1][3], 'linearRamp');
+
+  // Pure continuous updates in live mode use the 6ms coalescing timer (not yet posted synchronously)
+  ctx._flush();
+  env.posted.length = 0;
+  g2.gain.setTargetAtTime(0.3, 0.4, 0.015);
+  await Promise.resolve();
+  assert.equal(env.posted.length, 0, 'pure continuous control batch should wait for 6ms coalescing window');
+
+  // As soon as a structural/note command arrives (createOscillator + start), it cancels the coalesce timer and flushes on microtask
+  const osc = ctx.createOscillator();
+  osc.start(0.41);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(env.posted.length, 1, 'note/structural command must flush immediately on microtask without waiting 6ms');
+  const cmds = JSON.parse(env.posted[0].json);
+  assert.ok(cmds.some((c) => c[0] === 'start'), 'flushed batch must contain the note start');
+  assert.ok(cmds.some((c) => c[0] === 'param' && c[1] === g2._id), 'pending continuous param must piggyback on the note flush');
+
+  // Verify _nodes WeakRef cleanup contract inside FinalizationRegistry callback
+  const shimSrc = read('native/desktop/Resources/native_audio_shim.js');
+  assert.match(shimSrc, /ctx\._nodes\?\.delete\(id\)/);
+  await ctx.close();
+});
+
+test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water mark, freelist ParamEvents, incremental GC, off-audio JSON parse, lock-free blobs, zero-alloc analyser & cursor guard', () => {
+  const hostH = read('native/desktop/Source/NativeAudioHost.h');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const engineH = read('native/graph/xg_engine.h');
+  const engineCpp = read('native/graph/xg_engine.cpp');
+  const coreH = read('native/graph/xg_core.h');
+  const paramCpp = read('native/graph/xg_param.cpp');
+  const nodeH = read('native/graph/xg_node.h');
+  const graphCpp = read('native/graph/xg_graph.cpp');
+  const nodesH = read('native/graph/xg_nodes.h');
+  const dynCpp = read('native/graph/xg_dynamics.cpp');
+  const workletCpp = read('native/graph/xg_worklet.cpp');
+  const nativeWorkletsH = read('native/graph/xg_native_worklets.h');
+  const rackJs = read('src/rhythm/02_bass_and_rack.js');
+
+  // 1. 15ms clock cadence (inside 20ms shim fallback cap) + outgoing analyser coalescing + stats
+  assert.match(hostH, /clockIntervalMs = 15\.0/);
+  assert.match(hostCpp, /Bouncer on return IPC: keep only the latest Analyser snapshot per node/);
+  assert.match(hostCpp, /"droppedControlBatches"/);
+
+  // 2. Engine bouncer, eager collect(), cross-batch param coalescing, non-escalating droppable Stamp, and pendingEvents analyser coalescing
+  assert.match(engineH, /kLiveDroppableHighWater = 12/);
+  assert.match(engineH, /droppedControlBatches\(\)/);
+  assert.match(engineCpp, /b->hasStamp && b->droppable && \(! backlog\.empty\(\) \|\| queued >= kLiveDroppableHighWater\)/);
+  assert.match(engineCpp, /if \(! currentBatchDroppable\)\s*s = std::min \(kShiftMax/);
+  assert.match(engineCpp, /LatestParam seenParams\[64\]/);
+  assert.match(engineCpp, /pe\.kind == OutEvent::Kind::Analyser && pe\.node == e\.node/);
+
+  // 3. Zero-alloc ParamEvent freelist + in-place setTarget update
+  assert.match(coreH, /freeEvents/);
+  assert.match(paramCpp, /acquireEvent/);
+  assert.match(paramCpp, /recycleEvent/);
+
+  // 4. Bounded incremental Context::collect() + lock-free audioBlobs handoff
+  assert.match(nodeH, /releasedIds/);
+  assert.match(nodeH, /audioBlobs/);
+  assert.match(graphCpp, /kMaxInspectPerQuantum = 64/);
+  assert.match(graphCpp, /kMaxDetachPerQuantum = 16/);
+  assert.match(engineCpp, /addBlobAudioThread/);
+
+  // 5. Off-audio-thread JSON pre-parsing & const-ref ownership (prevents audio-thread JVal destruction)
+  assert.match(nativeWorkletsH, /parseWorkletJson/);
+  assert.match(nativeWorkletsH, /portMessageParsed/);
+  assert.match(workletCpp, /void WorkletNode::portMessage \(const std::string& json, const std::shared_ptr<const JVal>& parsed\)/);
+
+  // 6. Zero-alloc AnalyserNode snapshot buffer + bouncer cap
+  assert.match(nodesH, /pendingSnapshotBuf/);
+  assert.match(dynCpp, /ctx\.events\.size\(\) < 64/);
+
+  // 7. UI mousemove hot-path guard on rack canvas
+  assert.match(rackJs, /n>=0&&n<30&&__XenGridHandles\.near\(e\.getVisibleGridLines\(\)/);
+  assert.match(rackJs, /t\.currentTarget\.style\.cursor!==nextCursor/);
+});
+
+
 
 
