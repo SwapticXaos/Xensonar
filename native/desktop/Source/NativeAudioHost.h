@@ -110,6 +110,7 @@ private:
     std::atomic<juce::uint64> burstClamps { 0 };
     std::atomic<juce::uint64> overruns { 0 };
     std::atomic<double> maxBlockMs { 0.0 };
+    std::atomic<float> rtLoad { 0.0f };                        // smoothed processBlock elapsed/budget ratio for beat-protection governor
     juce::AudioBuffer<float> scratch;
     double eventBytes = 0, eventCount = 0, eventWindowStart = 0;
     double eventBytesPerSec = 0, eventsPerSec = 0;

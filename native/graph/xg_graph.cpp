@@ -223,7 +223,11 @@ Context::~Context()
 void Context::addNode (std::unique_ptr<Node> n)
 {
     if (n->needsAutomaticPull()) autoPull.push_back (n.get());
-    if (n->isSource()) sources.push_back (n.get());
+    if (n->isSource())
+    {
+        n->sourceIndex = sources.size();
+        sources.push_back (n.get());
+    }
     const int id = n->id;
     nodes[id] = std::move (n);
 }
@@ -442,7 +446,26 @@ void Context::detach (Node* n)
     autoPull.erase (std::remove (autoPull.begin(), autoPull.end(), n), autoPull.end());
     tailNodes.erase (std::remove (tailNodes.begin(), tailNodes.end(), n), tailNodes.end());
     finishedSources.erase (std::remove (finishedSources.begin(), finishedSources.end(), n), finishedSources.end());
-    sources.erase (std::remove (sources.begin(), sources.end(), n), sources.end());
+    removeSource (n);
+}
+
+void Context::removeSource (Node* n)
+{
+    if (n->sourceIndex >= sources.size() || sources[n->sourceIndex] != n) return;
+    const size_t idx = n->sourceIndex;
+    Node* last = sources.back();
+    sources[idx] = last;
+    last->sourceIndex = idx;
+    sources.pop_back();
+    n->sourceIndex = ~(size_t) 0;
+}
+
+bool Context::hasEnabledUpstream (const Node* n)
+{
+    for (const auto& list : n->inputs)
+        for (const auto& c : list)
+            if (! c.node->disabled) return true;
+    return false;
 }
 
 // ------------------------------------------------------------------ enable / disable (Blink's AudioHandler)
@@ -460,19 +483,27 @@ void Context::makeConnection (Node* n)
 void Context::breakConnection (Node* n)
 {
     n->connectionRefCount--;
-    if (! n->connectionRefCount) disableOutputsIfNecessary (n);
+    if (! n->connectionRefCount
+        || (! n->isSource() && ! n->needsAutomaticPull() && ! n->inputs.empty() && ! hasEnabledUpstream (n)))
+        disableOutputsIfNecessary (n);
 }
 
 void Context::disableOutputsIfNecessary (Node* n)
 {
-    if (n->connectionRefCount <= 1 && ! n->disabled && n != destination)
+    if (n == destination || n->disabled) return;
+    if (n->isSource() || n->needsAutomaticPull())
     {
-        if (n->requiresTailProcessing())
-        {
-            if (std::find (tailNodes.begin(), tailNodes.end(), n) == tailNodes.end()) tailNodes.push_back (n);
-        }
-        else disableOutputs (n);
+        if (n->connectionRefCount > 0) return;
     }
+    else if (hasEnabledUpstream (n))
+    {
+        return;
+    }
+    if (n->requiresTailProcessing())
+    {
+        if (std::find (tailNodes.begin(), tailNodes.end(), n) == tailNodes.end()) tailNodes.push_back (n);
+    }
+    else disableOutputs (n);
 }
 
 void Context::disableOutputs (Node* first)
@@ -487,7 +518,8 @@ void Context::disableOutputs (Node* first)
         for (const auto& edge : n->outNodes)
         {
             Node* d = edge.node;
-            if (d->disabled || d == destination || d->connectionRefCount > 1) continue;
+            if (d->disabled || d == destination || d->isSource() || d->needsAutomaticPull() || d->inputs.empty()) continue;
+            if (hasEnabledUpstream (d)) continue;
             if (d->requiresTailProcessing())
             {
                 if (std::find (tailNodes.begin(), tailNodes.end(), d) == tailNodes.end()) tailNodes.push_back (d);
@@ -517,11 +549,17 @@ void Context::enableOutputs (Node* first)
 
 void Context::postRender()
 {
-    // BreakConnections: finished sources drop their "playing" reference
+    // BreakConnections: finished sources drop their "playing" reference and leave ctx.sources immediately
+    // (a finished one-shot ScheduledSource can never play again, so handleStoppable() no longer scans it).
     if (! finishedSources.empty())
     {
         // breakConnection never adds to finishedSources, so the list can be walked in place
-        for (size_t k = 0; k < finishedSources.size(); ++k) breakConnection (finishedSources[k]);
+        for (size_t k = 0; k < finishedSources.size(); ++k)
+        {
+            Node* s = finishedSources[k];
+            if (s->isSource() && s->sourceFinished()) removeSource (s);
+            breakConnection (s);
+        }
         finishedSources.clear();
     }
     // UpdateTailProcessingHandlers: tail nodes whose tail has played out disable their outputs

@@ -223,14 +223,14 @@
       this._started = true;
       this._beforeStart?.();
       this._ctx._send(['start', this._id, Math.max(0, num(when) ?? 0), offset === undefined ? null : num(offset), duration === undefined ? null : num(duration)]);
-      this._ctx._live.add(this);              // keep the JS object (and its onended) alive while it plays
+      this._ctx._live.set(this._id, this);    // keep the JS object (and its onended) alive while it plays
     }
     stop(when = 0) {
       if (!this._started) throw new DOMException('cannot call stop without calling start first', 'InvalidStateError');
       this._ctx._send(['stop', this._id, Math.max(0, num(when) ?? 0)]);
     }
     _ended() {
-      this._ctx._live.delete(this);
+      this._ctx._live.delete(this._id);
       const ev = new Event('ended');
       try { this._onended?.call(this, ev); } catch (e) { setTimeout(() => { throw e; }); }
       this.dispatchEvent(ev);
@@ -965,7 +965,8 @@
       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
       this._pendingPortState = new Map();
       this._pendingParam = new Map();
-      this._live = new Set();
+      this._pendingCancelHold = new Map();
+      this._live = new Map();
       this._nodes = new Map();          // id -> WeakRef(node) for events
       const info = this._transport.open(this._cid, {
         sampleRate: options.sampleRate || 0, latencyHint: options.latencyHint || 'interactive', channels: 2,
@@ -1003,9 +1004,29 @@
             return;
           }
           this._pendingParam.set(key, this._queue.length);
+        } else if (method === 'cancelAndHold' && this._transport.stamps && cmd[4] <= this.currentTime + 0.015) {
+          // Live EQ/Pan/RFL retune pattern: cancelAndHoldAtTime(now) + setTargetAtTime(v, now, tc).
+          // Coalesce repeated live pairs within the 6ms bouncer so pointermove knob/RFL drags never flood IPC.
+          isContinuous = true;
+          const cIdx = this._pendingCancelHold.get(key);
+          const pIdx = this._pendingParam.get(key);
+          if (cIdx !== undefined && this._queue[cIdx] && this._queue[cIdx][0] === 'param'
+              && this._queue[cIdx][1] === cmd[1] && this._queue[cIdx][2] === cmd[2]
+              && this._queue[cIdx][3] === 'cancelAndHold') {
+            this._queue[cIdx] = cmd;
+            if (pIdx !== undefined && pIdx > cIdx) {
+              this._queue[pIdx] = null;
+              this._queueHasNulls = true;
+              this._pendingParam.delete(key);
+            }
+            return;
+          }
+          this._pendingCancelHold.set(key, this._queue.length);
+          this._pendingParam.delete(key);
         } else {
           // Ramps, curves, cancels, setValueAtTime establish timeline breakpoints: never coalesce past them.
           this._pendingParam.delete(key);
+          this._pendingCancelHold.delete(key);
         }
       } else if (op === 'analyse' || op === 'release') {
         isContinuous = true;
@@ -1032,9 +1053,13 @@
       this._flushPending = false;
       this._flushGen++;
       if (!this._queue.length) return;
-      const q = this._queue; this._queue = [];
+      const raw = this._queue; this._queue = [];
+      const q = this._queueHasNulls ? raw.filter(Boolean) : raw;
+      this._queueHasNulls = false;
       this._pendingPortState.clear();
       this._pendingParam.clear();
+      this._pendingCancelHold.clear();
+      if (!q.length) return;
       // live transport: batch carries page clock + wall time so xg_engine shifts late batches instead of dropping notes
       // skip stamping while suspended, before the first clock, or on one-time module compile batches
       if (this._transport.stamps && this._state === 'running' && this._clockFrames > 0
@@ -1064,11 +1089,17 @@
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
         this._clockRunning = e.running !== false;
         if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+        if (typeof e.pressure === 'number' && Number.isFinite(e.pressure)) {
+          root.__xenNativeAudioPressure = this._clockRunning ? Math.max(0, Math.min(1, e.pressure)) : 0;
+        } else if (!this._clockRunning) {
+          root.__xenNativeAudioPressure = 0;
+        }
         return;
       }
       const ref = this._nodes.get(e.node);
       if (e.type === 'ended') {
-        for (const n of this._live) if (n._id === e.node) { n._ended(); break; }
+        const n = this._live.get(e.node);
+        if (n) n._ended();
       } else if (e.type === 'analyser') {
         const n = ref?.deref?.();
         n?._onSnapshot?.(e.data);
@@ -1240,6 +1271,25 @@
       also(root.AudioScheduledSourceNode, NativeScheduledSource);
       also(root.BaseAudioContext, NativeAudioContext);
       also(Real.AudioContext, NativeAudioContext);
+      // Concrete Web Audio node classes: critical for RFL janitor (Dbe: instanceof GainNode / StereoPannerNode /
+      // BiquadFilterNode) and destination guard (xrg-guard: instanceof GainNode).
+      also(root.AudioDestinationNode, NativeDestination);
+      also(root.GainNode, NativeGainNode);
+      also(root.OscillatorNode, NativeOscillatorNode);
+      also(root.ConstantSourceNode, NativeConstantSourceNode);
+      also(root.AudioBufferSourceNode, NativeBufferSourceNode);
+      also(root.BiquadFilterNode, NativeBiquadFilterNode);
+      also(root.DelayNode, NativeDelayNode);
+      also(root.StereoPannerNode, NativeStereoPannerNode);
+      also(root.WaveShaperNode, NativeWaveShaperNode);
+      also(root.DynamicsCompressorNode, NativeDynamicsCompressorNode);
+      also(root.ChannelSplitterNode, NativeChannelSplitterNode);
+      also(root.ChannelMergerNode, NativeChannelMergerNode);
+      also(root.AnalyserNode, NativeAnalyserNode);
+      also(root.ConvolverNode, NativeConvolverNode);
+      also(root.MediaStreamAudioDestinationNode, NativeMediaStreamDestination);
+      also(root.MediaStreamAudioSourceNode, NativeMediaStreamSource);
+      also(root.PeriodicWave, NativePeriodicWave);
       const W = function AudioWorkletNode(ctx, name, options) {
         if (!new.target) throw new TypeError("Failed to construct 'AudioWorkletNode': Please use the 'new' operator");
         if (ctx instanceof NativeAudioContext) return ctx._track(new NativeAudioWorkletNode(ctx, name, options || {}));

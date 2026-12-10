@@ -86,6 +86,7 @@ public:
     // disables its outputs; inputs ignore disabled outputs (channel counts, summing, IsConnected()).
     int connectionRefCount = 0;
     bool disabled = false;
+    size_t sourceIndex = ~(size_t) 0;                          // O(1) swap-and-pop index in Context::sources
     bool inputConnected (int i) const;                         // any enabled connection
 
 protected:
@@ -237,6 +238,8 @@ private:
     std::vector<Node*> finishedSources, tailNodes, work;
     void makeConnection (Node* n);
     void breakConnection (Node* n);
+    static bool hasEnabledUpstream (const Node* n);
+    void removeSource (Node* n);
     void disableOutputsIfNecessary (Node* n);
     void disableOutputs (Node* n);
     void enableOutputs (Node* n);
