@@ -525,8 +525,10 @@ private:
 
     inline double fastSin (double phase) const
     {
-        const double p = (phase - std::floor (phase)) * (double) kTableSize;
-        const int i = (int) std::floor (p);
+        double frac = phase - std::floor (phase);
+        if (! (frac >= 0.0 && frac < 1.0)) frac = 0.0;
+        const double p = frac * (double) kTableSize;
+        const int i = (int) p;
         return sine[(size_t) i] + (sine[(size_t) (i + 1)] - sine[(size_t) i]) * (p - (double) i);
     }
 

@@ -138,8 +138,9 @@ const PsyTables& psyTables()
 
 inline double wrap01 (double x)
 {
-    x -= (double) static_cast<int32_t> (x);
-    if (x < 0.0) x += 1.0;
+    if (! std::isfinite (x)) return 0.0;
+    x -= std::floor (x);
+    if (x >= 1.0 || x < 0.0) x = 0.0;
     return x;
 }
 
@@ -252,7 +253,7 @@ public:
                     if (! item.isObj()) continue;
                     const double f = toJsNum (item.field ("f"));
                     const JVal* m = item.field ("m");
-                    if (m && m->isObj())
+                    if (std::isfinite (f) && m && m->isObj())
                         script.push_back (ScriptEvent { f, *m });
                 }
                 std::stable_sort (script.begin(), script.end(),

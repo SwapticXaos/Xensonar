@@ -2398,12 +2398,19 @@ public:
         {
             if (! ready)
             {
-                std::vector<float> loaded;
-                if (decodeTaggedArray<float> (ctx, msg.field ("bank"), "Float32Array", loaded) && loaded.size() == kBankLen)
+                BlobArray<float> loaded;
+                if (decodeTaggedBlobArray<float> (ctx, msg.field ("bank"), "Float32Array", loaded))
                 {
-                    bank = std::move (loaded);
-                    ready = true;
-                    emitTagged ("{\"type\":\"ready\"");
+                    if (loaded.size() == kBankLen)
+                    {
+                        bank = std::move (loaded);
+                        ready = true;
+                        emitTagged ("{\"type\":\"ready\"");
+                    }
+                    else
+                    {
+                        loaded.retireTo (ctx);
+                    }
                 }
             }
             return;
@@ -2763,7 +2770,7 @@ private:
     void stopCore (const char* reason)
     {
         resetVoices (reason);
-        bank.clear();
+        bank.retireTo (ctx);
     }
 
     Context& ctx;
@@ -2774,7 +2781,7 @@ private:
     double sessionNum = 0.0;
     std::string sessionStr;
 
-    std::vector<float> bank;
+    BlobArray<float> bank;
     std::array<std::array<double, kRecordDoubles>, kMaxVoices> records {};
     std::array<std::array<double, 6>, kMaxVoices> states {};
     std::array<double, kMaxVoices> phases {};
@@ -2842,8 +2849,16 @@ public:
             if (bytes > kMaxTemplateBytes) return;
 
             auto tpl = std::make_shared<Template>();
-            if (! decodeTaggedArray<float> (ctx, msg.field ("left"), "Float32Array", tpl->left) || tpl->left.size() != frames) return;
-            if (! decodeTaggedArray<float> (ctx, msg.field ("right"), "Float32Array", tpl->right) || tpl->right.size() != frames) return;
+            if (! decodeTaggedBlobArray<float> (ctx, msg.field ("left"), "Float32Array", tpl->left) || tpl->left.size() != frames)
+            {
+                ctx.retire (std::move (tpl));
+                return;
+            }
+            if (! decodeTaggedBlobArray<float> (ctx, msg.field ("right"), "Float32Array", tpl->right) || tpl->right.size() != frames)
+            {
+                ctx.retire (std::move (tpl));
+                return;
+            }
             tpl->id = *id;
             tpl->frames = frames;
             tpl->bytes = bytes;
@@ -2853,6 +2868,7 @@ public:
                 if (templates[i]->id == *id)
                 {
                     totalBytes -= templates[i]->bytes;
+                    retireTemplate (std::move (templates[i]));
                     templates.erase (templates.begin() + (std::ptrdiff_t) i);
                     break;
                 }
@@ -2861,6 +2877,7 @@ public:
             {
                 const std::string evictedId = templates.front()->id;
                 totalBytes -= templates.front()->bytes;
+                retireTemplate (std::move (templates.front()));
                 templates.erase (templates.begin());
                 emitWorkletMsg (ctx, nodeId, "{\"type\":\"template-evicted\",\"id\":\"" + jsonEscape (evictedId) + "\"}");
             }
@@ -2947,11 +2964,14 @@ public:
         {
             if (const std::string* key = msg.strFieldPtr ("key"))
             {
+                for (auto& v : voices)
+                    if (v.key == *key) retireTemplate (std::move (v.tpl));
                 voices.erase (std::remove_if (voices.begin(), voices.end(), [&] (const Voice& v) { return v.key == *key; }), voices.end());
                 queue.erase (std::remove_if (queue.begin(), queue.end(), [&] (const Event& x) { return x.key == *key; }), queue.end());
             }
             else
             {
+                for (auto& v : voices) retireTemplate (std::move (v.tpl));
                 voices.clear();
                 queue.clear();
             }
@@ -3015,6 +3035,7 @@ public:
                 Voice& v = voices[vi];
                 if (v.pos >= v.tpl->frames)
                 {
+                    retireTemplate (std::move (v.tpl));
                     voices.erase (voices.begin() + (std::ptrdiff_t) vi);
                     counts.retired++;
                     continue;
@@ -3025,6 +3046,7 @@ public:
                     const int64_t age = at - v.releaseFrame;
                     if (age >= v.releaseLength)
                     {
+                        retireTemplate (std::move (v.tpl));
                         voices.erase (voices.begin() + (std::ptrdiff_t) vi);
                         counts.retired++;
                         continue;
@@ -3037,6 +3059,7 @@ public:
                     const int64_t leftFrames = v.gateFrame - at;
                     if (leftFrames <= 0)
                     {
+                        retireTemplate (std::move (v.tpl));
                         voices.erase (voices.begin() + (std::ptrdiff_t) vi);
                         counts.retired++;
                         continue;
@@ -3071,8 +3094,8 @@ private:
     struct Template
     {
         std::string id;
-        std::vector<float> left;
-        std::vector<float> right;
+        BlobArray<float> left;
+        BlobArray<float> right;
         size_t frames = 0;
         size_t bytes = 0;
     };
@@ -3103,6 +3126,11 @@ private:
         uint64_t triggers = 0, retired = 0, missed = 0, missing = 0, peakReaders = 0;
         uint64_t mutedSampleFrames = 0, late = 0, expired = 0, released = 0;
     };
+
+    void retireTemplate (std::shared_ptr<const Template> p)
+    {
+        if (p) ctx.retire (std::const_pointer_cast<Template> (std::move (p)));
+    }
 
     static bool isSafeInt (double v)
     {
@@ -3187,6 +3215,7 @@ private:
             {
                 if (v.key == nv.key)
                 {
+                    retireTemplate (std::move (v.tpl));
                     v = std::move (nv);
                     counts.retired++;
                     replaced = true;
@@ -3692,6 +3721,11 @@ public:
             for (size_t i = 0; i < chArr->a.size(); ++i)
             {
                 if (! decodeTaggedBlobArray<float> (ctx, &chArr->a[i], "Float32Array", row->channels[i]))
+                {
+                    ctx.retire (std::move (row));
+                    return;
+                }
+                if (i > 0 && row->channels[i].size() != row->channels[0].size())
                 {
                     ctx.retire (std::move (row));
                     return;
@@ -4475,13 +4509,16 @@ private:
     {
         double p = pos;
         const double span = natEnd - natStart;
-        if (p >= natEnd || p < natStart)
+        if (! (span > 0.0) || ! std::isfinite (p))
+            p = std::isfinite (natStart) ? natStart : 0.0;
+        else if (p >= natEnd || p < natStart)
             p = natStart + std::fmod (std::fmod (p - natStart, span) + span, span);
+        if (! std::isfinite (p)) p = 0.0;
         const int64_t i = (int64_t) std::floor (p);
         const double f = p - (double) i;
         const auto& buf = bank->channels[std::min<size_t> ((size_t) channel, bank->channels.size() - 1)];
         const int64_t maxI = (int64_t) buf.size() - 1;
-        const int64_t j = ((double) (i + 1) < natEnd) ? (i + 1) : (int64_t) std::floor (natStart);
+        const int64_t j = ((double) (i + 1) < natEnd) ? (i + 1) : (int64_t) std::floor (std::isfinite (natStart) ? natStart : 0.0);
         const size_t ui = (size_t) std::clamp<int64_t> (i, 0, maxI);
         const size_t uj = (size_t) std::clamp<int64_t> (j, 0, maxI);
         return (double) buf[ui] + ((double) buf[uj] - (double) buf[ui]) * f;
@@ -4519,7 +4556,10 @@ private:
     double wrap (double pos) const
     {
         const double span = cropEnd - cropStart;
-        return cropStart + std::fmod (std::fmod (pos - cropStart, span) + span, span);
+        if (! (span > 0.0) || ! std::isfinite (pos))
+            return std::isfinite (cropStart) ? cropStart : 0.0;
+        const double p = cropStart + std::fmod (std::fmod (pos - cropStart, span) + span, span);
+        return std::isfinite (p) ? p : (std::isfinite (cropStart) ? cropStart : 0.0);
     }
 
     void advance (double step)
@@ -4555,7 +4595,7 @@ private:
     {
         const double start = cropStart, span = cropEnd - start, t = pos - start;
         double p;
-        if (t >= 0.0 && t < span)
+        if (span > 0.0 && t >= 0.0 && t < span)
         {
             const double y = t + span;
             p = start + (y >= span + span ? 0.0 : y - span);
@@ -4564,11 +4604,12 @@ private:
         {
             p = wrap (pos);
         }
+        if (! std::isfinite (p)) p = 0.0;
         const int64_t i = (int64_t) std::floor (p);
         const double f = p - (double) i;
         const auto& buf = bank->channels[0];
         const int64_t maxI = (int64_t) buf.size() - 1;
-        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (start);
+        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (std::isfinite (start) ? start : 0.0);
         const size_t ui = (size_t) std::clamp<int64_t> (i, 0, maxI);
         const size_t uj = (size_t) std::clamp<int64_t> (j, 0, maxI);
         return (double) buf[ui] + ((double) buf[uj] - (double) buf[ui]) * f;
@@ -4576,11 +4617,12 @@ private:
 
     void loc (double pos, int k)
     {
-        const double p = wrap (pos);
+        double p = wrap (pos);
+        if (! std::isfinite (p)) p = 0.0;
         const int64_t i = (int64_t) std::floor (p);
         const int64_t maxI = (int64_t) bank->length - 1;
         li[k] = (int) std::clamp<int64_t> (i, 0, maxI);
-        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (cropStart);
+        const int64_t j = ((double) (i + 1) < cropEnd) ? (i + 1) : (int64_t) std::floor (std::isfinite (cropStart) ? cropStart : 0.0);
         lj[k] = (int) std::clamp<int64_t> (j, 0, maxI);
         lf[k] = p - (double) i;
     }

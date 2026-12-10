@@ -171,7 +171,21 @@ public:
     void addBlobAudioThread (int id, std::shared_ptr<BlobStorage> blob)
     {
         auto it = audioBlobs.find (id);
-        if (it != audioBlobs.end() && it->second.storage) retire (std::move (it->second.storage));
+        if (it != audioBlobs.end())
+        {
+            if (it->second.storage) retire (std::move (it->second.storage));
+            it->second.storage = std::move (blob);
+            return;
+        }
+        // Bound orphan blobs (e.g. cancelled async HOLD_TIMBRE/load uploads) and retire off the RT heap.
+        while (audioBlobs.size() >= 64)
+        {
+            auto oldest = audioBlobs.begin();
+            for (auto cur = audioBlobs.begin(); cur != audioBlobs.end(); ++cur)
+                if (cur->first < oldest->first) oldest = cur;
+            if (oldest->second.storage) retire (std::move (oldest->second.storage));
+            audioBlobs.erase (oldest);
+        }
         audioBlobs[id] = { std::move (blob) };
     }
     void addBlob (int id, std::shared_ptr<BlobStorage> blob)

@@ -921,21 +921,32 @@ test('Round 2 native worklets (Lane Shift & Material Phase) and non-blocking HOL
   assert.equal(typeof msgs[0].tap.ch[0].buf.ref, 'number', 'successful async upload must use blob ref');
   assert.equal(asyncQueue.length, 2, 'rev 3 must start uploading right after rev 1 finishes (rev 2 dropped)');
 
-  // Queue rev 4 then send HOLD_STOP -> rev 4 must be cleared and never uploaded
-  node.port.postMessage(mkHoldTimbre(4));
-  node.port.postMessage({ type: 'HOLD_STOP', id: 1, epoch: 1 });
-
-  // Simulate upload failure on rev 3 -> must fall back cleanly to inline base64
+  // Simulate upload failure on rev 3 while still active -> must fall back cleanly to inline base64
   asyncQueue[1].resolve(false);
   await new Promise((r) => setTimeout(r, 0));
   ctx._flush();
-  assert.equal(asyncQueue.length, 2, 'HOLD_STOP must clear queued rev 4 so it never uploads');
   msgs = postedRevs();
   const rev3 = msgs.find((m) => m.type === 'HOLD_TIMBRE' && m.revision === 3);
-  assert.ok(rev3, 'rev 3 must still be delivered via base64 fallback on async upload failure');
+  assert.ok(rev3, 'rev 3 must be delivered via base64 fallback on async upload failure');
   assert.equal(rev3.tap.ch[0].buf.ref, undefined);
   assert.equal(typeof rev3.tap.ch[0].buf.b, 'string');
-  assert.equal(msgs.some((m) => m.type === 'HOLD_TIMBRE' && (m.revision === 2 || m.revision === 4)), false, 'superseded rev 2 and cancelled rev 4 must never be sent');
+
+  // Start rev 4 (in flight) and queue rev 5, then send HOLD_STOP -> BOTH in-flight rev 4 and queued rev 5 must be suppressed
+  node.port.postMessage(mkHoldTimbre(4));
+  node.port.postMessage(mkHoldTimbre(5));
+  assert.equal(asyncQueue.length, 3, 'rev 4 should start uploading while rev 5 waits in pending slot');
+  node.port.postMessage({ type: 'HOLD_STOP', id: 1, epoch: 1 });
+
+  asyncQueue[2].resolve(true);
+  await new Promise((r) => setTimeout(r, 0));
+  ctx._flush();
+  assert.equal(asyncQueue.length, 3, 'HOLD_STOP must clear queued rev 5 so it never uploads');
+  msgs = postedRevs();
+  assert.equal(
+    msgs.some((m) => m.type === 'HOLD_TIMBRE' && (m.revision === 2 || m.revision === 4 || m.revision === 5)),
+    false,
+    'superseded rev 2, in-flight stale rev 4, and cancelled rev 5 must never be delivered after HOLD_STOP'
+  );
 
   await ctx.close();
 });
@@ -1054,3 +1065,71 @@ test('Round 4: xen-psylab-v1 (PsyLab synth & FX) runs in native C++ with full pr
   assert.match(psylabCpp, /t == "dispose"/);
   assert.match(psylabCpp, /u \^= u << 13/);
 });
+
+test('Review hardening: param set/setTarget preservation, RFL port barrier, zero-copy Particle/NodalHold, orphan blob cap, and DSP UB/OOB guards', async () => {
+  const env = createShimSandbox(1000);
+  env.sandbox.__xenNativeAudioTransport.stamps = true;
+  env.sandbox.fetch = async () => ({
+    ok: true,
+    text: async () => 'registerProcessor("xensonar-raw-resident-v1", class extends AudioWorkletProcessor { process(){ return true; } });',
+  });
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  await ctx.audioWorklet.addModule('blob:rfl');
+  const gain = ctx.createGain();
+  const node = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-raw-resident-v1', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  ctx._flush();
+  env.posted.length = 0;
+
+  // 1. param.value = 0 followed by setTargetAtTime(1, ...) MUST keep BOTH commands (classic attack/reset envelope)
+  gain.gain.value = 0;
+  gain.gain.setTargetAtTime(1, 0.1, 0.02);
+  gain.gain.setTargetAtTime(0.8, 0.12, 0.02); // same-method setTarget still coalesces
+  gain.gain.value = 0.5;                      // different method after setTarget also preserved
+  gain.gain.value = 0.6;                      // same-method set still coalesces
+  const paramCmds = ctx._queue.filter((c) => c[0] === 'param' && c[1] === gain._id);
+  assert.deepEqual(
+    Array.from(paramCmds, (c) => `${c[3]}:${c[4]}`),
+    ['set:0', 'setTarget:0.8', 'set:0.6'],
+    'param coalescer must only overwrite identical methods (set with set, setTarget with setTarget)'
+  );
+
+  // 2. Non-RFL port message must act as an ordering barrier for RFL state coalescing
+  ctx._flush();
+  env.posted.length = 0;
+  node.port.postMessage({ type: 'state', sequence: 1, program: { rawTargetHz: 110 } });
+  node.port.postMessage({ type: 'state', sequence: 2, program: { rawTargetHz: 220 } });
+  node.port.postMessage({ type: 'reset' });
+  node.port.postMessage({ type: 'state', sequence: 3, program: { rawTargetHz: 330 } });
+  node.port.postMessage({ type: 'state', sequence: 4, program: { rawTargetHz: 440 } });
+  ctx._flush();
+  const portMsgs = env.posted.flatMap((p) => JSON.parse(p.json))
+    .filter((c) => c[0] === 'port')
+    .map((c) => JSON.parse(c[2]));
+  assert.deepEqual(
+    portMsgs.map((m) => (m.type === 'state' ? `state:${m.sequence}` : m.type)),
+    ['state:2', 'reset', 'state:4'],
+    'non-state port message must prevent later RFL state from reordering before it'
+  );
+  await ctx.close();
+
+  // 3. C++ engine & native worklet hardening contracts
+  const engineCpp = read('native/graph/xg_engine.cpp');
+  const nodeH = read('native/graph/xg_node.h');
+  const nativeWorklets = read('native/graph/xg_native_worklets.cpp');
+  const myzelCpp = read('native/graph/xg_native_myzel.cpp');
+  const psylabCpp = read('native/graph/xg_native_psylab.cpp');
+
+  assert.match(engineCpp, /seenParams\[i\]\.cmd->method == c\.method/);
+  assert.match(engineCpp, /else if \(pendingEvents\.size\(\) < 4096\)/);
+  assert.match(engineCpp, /ctx\.events\.resize \(keep\)/);
+  assert.match(nodeH, /while \(audioBlobs\.size\(\) >= 64\)/);
+  assert.match(nativeWorklets, /BlobArray<float> bank;/);
+  assert.match(nativeWorklets, /bank\.retireTo \(ctx\);/);
+  assert.match(nativeWorklets, /void retireTemplate \(std::shared_ptr<const Template> p\)/);
+  assert.match(nativeWorklets, /row->channels\[i\]\.size\(\) != row->channels\[0\]\.size\(\)/);
+  assert.match(myzelCpp, /if \(! \(frac >= 0\.0 && frac < 1\.0\)\) frac = 0\.0;/);
+  assert.match(psylabCpp, /if \(! std::isfinite \(x\)\) return 0\.0;\s*x -= std::floor \(x\);/);
+  assert.match(psylabCpp, /if \(std::isfinite \(f\) && m && m->isObj\(\)\)/);
+});
+
