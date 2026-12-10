@@ -1840,17 +1840,36 @@ const __XenDjStage = (() => {
             root.querySelector('[data-xen-rail-fill="' + esc + '"]'),
             domKey.startsWith('bus:') ? null : root.querySelector('[data-xen-nudge-jog="' + esc + '"]')
           ];
-          entry = { root, els, at: now, missing: els.slice(0, 5).some(el => !el) || (!domKey.startsWith('bus:') && !els[5]), last: '' };
+          const [ruler, fill, needle, railCursor, railFill] = els;
+          if (fill) { fill.style.width = '100%'; fill.style.transformOrigin = '0 50%'; fill.style.willChange = 'transform'; }
+          if (railFill) { railFill.style.width = '100%'; railFill.style.transformOrigin = '0 50%'; railFill.style.willChange = 'transform'; }
+          if (needle) { needle.style.left = '0'; needle.style.willChange = 'transform'; }
+          if (railCursor) { railCursor.style.left = '0'; railCursor.style.willChange = 'transform'; }
+          entry = {
+            root, els, at: now,
+            missing: els.slice(0, 5).some(el => !el) || (!domKey.startsWith('bus:') && !els[5]),
+            last: '',
+            rulerW: ruler ? ruler.clientWidth : 0,
+            railW: railCursor && railCursor.parentElement ? railCursor.parentElement.clientWidth : 0,
+            measuredAt: now
+          };
           domCache.set(domKey, entry);
+        } else if (now - entry.measuredAt > 500) {
+          const [ruler, , , railCursor] = entry.els;
+          entry.rulerW = ruler ? ruler.clientWidth : 0;
+          entry.railW = railCursor && railCursor.parentElement ? railCursor.parentElement.clientWidth : 0;
+          entry.measuredAt = now;
         }
         return entry;
       };
+      const invalidateWidths = () => { for (const entry of domCache.values()) entry.measuredAt = 0; };
+      window.addEventListener('resize', invalidateWidths, { passive: true });
       const paintDom = (root, domKey, snap, now) => {
         const entry = lookup(root, domKey, now);
         const [ruler, fill, needle, railCursor, railFill] = entry.els;
         const playing = snap.state === 'playing';
-        const pct = playing ? (snap.progress01 * 100).toFixed(2) + '%' : '0%';
-        const sig = snap.state + '|' + pct;
+        const prog = playing ? Math.max(0, Math.min(1, snap.progress01)) : 0;
+        const sig = snap.state + '|' + Math.round(prog * 2000) + '|' + entry.rulerW + '|' + entry.railW;
         if (entry.last === sig) return;
         entry.last = sig;
         if (ruler) {
@@ -1858,11 +1877,16 @@ const __XenDjStage = (() => {
           ruler.classList.toggle('is-armed', snap.state === 'armed');
           ruler.classList.toggle('is-idle', snap.state === 'idle');
         }
-        if (fill) fill.style.width = pct;
-        if (needle) needle.style.left = pct;
-        if (railFill) railFill.style.width = pct;
+        const scaleX = 'scaleX(' + prog.toFixed(4) + ')';
+        if (fill) fill.style.transform = scaleX;
+        if (needle) {
+          if (entry.rulerW > 0) needle.style.transform = 'translate3d(' + (prog * entry.rulerW).toFixed(2) + 'px,0,0)';
+          else needle.style.left = (prog * 100).toFixed(2) + '%';
+        }
+        if (railFill) railFill.style.transform = scaleX;
         if (railCursor) {
-          railCursor.style.left = pct;
+          if (entry.railW > 0) railCursor.style.transform = 'translate3d(' + (prog * entry.railW).toFixed(2) + 'px,0,0)';
+          else railCursor.style.left = (prog * 100).toFixed(2) + '%';
           railCursor.style.opacity = playing ? '1' : '0';
         }
       };
@@ -1889,7 +1913,7 @@ const __XenDjStage = (() => {
         raf = requestAnimationFrame(applyPhaseDom);
       };
       raf = requestAnimationFrame(applyPhaseDom);
-      return () => { cancelAnimationFrame(raf); domCache.clear(); };
+      return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', invalidateWidths); domCache.clear(); };
     }, [dj.expanded, visibleDecks.join('|'), visibleBuses.join('|'), dj.monitorMode]);
 
     if (!dj.expanded) return null;

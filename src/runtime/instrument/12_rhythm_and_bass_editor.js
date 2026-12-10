@@ -66,92 +66,121 @@ function cce({clip:e,editable:t=!1,selectedEventId:n="",selectedEventIds:selIds=
   if(n&&!out.size)out.add(n);
   return out;
  },[selIds,n]);
- P.useEffect(()=>{
-  const clearVisuals=()=>{
-   const phEl=playheadRef.current;
-   if(phEl){phEl.style.display="none";phEl.dataset.active="false"}
-   const dot=liveDotRef.current;
-   if(dot)dot.dataset.active="false";
+  const widthRef=P.useRef(0),domListsRef=P.useRef({blocks:[],bars:[]});
+  const refreshBassPlayheadDom=P.useCallback(()=>{
    const cv=d.current;
-   if(cv){
-    const activeNodes=cv.querySelectorAll('[data-playing="true"]');
-    for(const node of activeNodes)node.dataset.playing="false";
+   if(!cv){domListsRef.current={blocks:[],bars:[]};widthRef.current=0;return}
+   widthRef.current=cv.clientWidth||cv.getBoundingClientRect().width||0;
+   const blocks=[],bars=[];
+   for(const blk of cv.querySelectorAll('[data-bass-event-block]')){
+    blocks.push({el:blk,start:Number(blk.dataset.bassStart),end:Number(blk.dataset.bassEnd),id:blk.dataset.bassId||''});
    }
-  };
-  if(!liveActive&&!previewActive){clearVisuals();return}
-  let raf=0;
-  const tick=()=>{
-   const cv=d.current,phEl=playheadRef.current,dot=liveDotRef.current;
-   const ph=globalThis.__XenBassPlayhead;
-   const totalSteps=Math.max(1,e.stepCount||16);
-   const total16=Math.max(1,(e.bars||ph?.bars||1)*16);
-   let posSteps=null,pct=null;
-   if(ph&&ph.source==='preview'&&Number.isFinite(ph.perfStartMs)){
-    const stepSec=60/Math.max(40,ph.bpm||120)/4;
-    const elapsedSec=(performance.now()-ph.perfStartMs)/1000;
-    const loopSec=Math.max(.05,ph.loopSec||total16*stepSec);
-    if(elapsedSec>=0&&elapsedSec<=loopSec+.2){
-     const frac=(elapsedSec%loopSec)/loopSec;
-     pct=frac*100;
-     posSteps=frac*totalSteps;
-    }
-   }else if(liveActive){
-    const nowPerf=performance.now();
-    const freshLive=ph&&ph.source==='live'&&ph.ctx&&ph.ctx.state==='running'&&Number.isFinite(ph.time)&&(!Number.isFinite(ph.updatedAt)||(nowPerf-ph.updatedAt)<3500);
-    if(freshLive){
-     const bpm=Math.max(40,ph.bpm||120);
-     const stepSec=60/bpm/4;
-     const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
-     const elapsed=(ph.ctx.currentTime-(ph.time+attSec))/stepSec;
-     /* Scheduler pre-fills 6..25 steps ahead (lookahead + pressure protection + ATT), so elapsed is routinely negative. */
-     if(elapsed>=-64&&elapsed<=total16+64){
-      const pos16=((ph.step+elapsed)%total16+total16)%total16;
-      const frac=pos16/total16;
-      pct=frac*100;
+   for(const bar of cv.querySelectorAll('[data-bass-velocity-bar]')){
+    bars.push({el:bar,id:bar.dataset.bassVelocityBar||''});
+   }
+   domListsRef.current={blocks,bars};
+  },[]);
+  P.useEffect(()=>{
+   refreshBassPlayheadDom();
+   const cv=d.current;
+   if(!cv)return;
+   const onResize=()=>{widthRef.current=cv.clientWidth||cv.getBoundingClientRect().width||0};
+   let ro=null;
+   if(typeof ResizeObserver==='function'){ro=new ResizeObserver(onResize);ro.observe(cv)}
+   window.addEventListener('resize',onResize,{passive:true});
+   return()=>{ro?.disconnect();window.removeEventListener('resize',onResize)};
+  },[refreshBassPlayheadDom,e.events,laneMode]);
+  P.useEffect(()=>{
+   const clearVisuals=()=>{
+    const phEl=playheadRef.current;
+    if(phEl){phEl.style.display="none";phEl.dataset.active="false"}
+    const dot=liveDotRef.current;
+    if(dot)dot.dataset.active="false";
+    for(const b of domListsRef.current.blocks)if(b.el.dataset.playing==="true")b.el.dataset.playing="false";
+    for(const b of domListsRef.current.bars)if(b.el.dataset.playing==="true")b.el.dataset.playing="false";
+   };
+   if(!liveActive&&!previewActive){clearVisuals();return}
+   refreshBassPlayheadDom();
+   let raf=0;
+   const playingIds=new Set();
+   const tick=()=>{
+    const phEl=playheadRef.current,dot=liveDotRef.current;
+    const ph=globalThis.__XenBassPlayhead;
+    const totalSteps=Math.max(1,e.stepCount||16);
+    const total16=Math.max(1,(e.bars||ph?.bars||1)*16);
+    let posSteps=null,frac=null;
+    if(ph&&ph.source==='preview'&&Number.isFinite(ph.perfStartMs)){
+     const stepSec=60/Math.max(40,ph.bpm||120)/4;
+     const elapsedSec=(performance.now()-ph.perfStartMs)/1000;
+     const loopSec=Math.max(.05,ph.loopSec||total16*stepSec);
+     if(elapsedSec>=0&&elapsedSec<=loopSec+.2){
+      frac=(elapsedSec%loopSec)/loopSec;
       posSteps=frac*totalSteps;
      }
-    }else if(typeof __mlSharedDrumMachine!=='undefined'&&__mlSharedDrumMachine.mainPowerOn&&typeof __f53ActiveLiveDrumMachine!=='undefined'&&__f53ActiveLiveDrumMachine?.__visualClock?.state==='running'){
-     /* Same read-only live-room clock witness used by the Drum Machine (LIVE-GUARD-01). */
-     const ctx=__f53ActiveLiveDrumMachine.__visualClock;
-     const bpm=Math.max(40,Number(__mlSharedDrumMachine.snapshot?.bpm)||120);
-     const stepSec=60/bpm/4;
-     const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
-     const absStep=(ctx.currentTime-GPe-attSec)/stepSec;
-     if(Number.isFinite(absStep)&&absStep>=-1){
-      const pos16=((absStep%total16)+total16)%total16;
-      const frac=pos16/total16;
-      pct=frac*100;
-      posSteps=frac*totalSteps;
+    }else if(liveActive){
+     const nowPerf=performance.now();
+     const freshLive=ph&&ph.source==='live'&&ph.ctx&&ph.ctx.state==='running'&&Number.isFinite(ph.time)&&(!Number.isFinite(ph.updatedAt)||(nowPerf-ph.updatedAt)<3500);
+     if(freshLive){
+      const bpm=Math.max(40,ph.bpm||120);
+      const stepSec=60/bpm/4;
+      const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
+      const elapsed=(ph.ctx.currentTime-(ph.time+attSec))/stepSec;
+      /* Scheduler pre-fills 6..25 steps ahead (lookahead + pressure protection + ATT), so elapsed is routinely negative. */
+      if(elapsed>=-64&&elapsed<=total16+64){
+       const pos16=((ph.step+elapsed)%total16+total16)%total16;
+       frac=pos16/total16;
+       posSteps=frac*totalSteps;
+      }
+     }else if(typeof __mlSharedDrumMachine!=='undefined'&&__mlSharedDrumMachine.mainPowerOn&&typeof __f53ActiveLiveDrumMachine!=='undefined'&&__f53ActiveLiveDrumMachine?.__visualClock?.state==='running'){
+      /* Same read-only live-room clock witness used by the Drum Machine (LIVE-GUARD-01). */
+      const ctx=__f53ActiveLiveDrumMachine.__visualClock;
+      const bpm=Math.max(40,Number(__mlSharedDrumMachine.snapshot?.bpm)||120);
+      const stepSec=60/bpm/4;
+      const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
+      const absStep=(ctx.currentTime-GPe-attSec)/stepSec;
+      if(Number.isFinite(absStep)&&absStep>=-1){
+       const pos16=((absStep%total16)+total16)%total16;
+       frac=pos16/total16;
+       posSteps=frac*totalSteps;
+      }
      }
     }
-   }
-   if(posSteps!==null&&pct!==null){
-    if(phEl){phEl.style.display="block";phEl.style.left=`${pct}%`;phEl.dataset.active="true"}
-    if(dot&&dot.dataset.active!=="true")dot.dataset.active="true";
-    if(cv){
-     const playingIds=new Set();
-     const blocks=cv.querySelectorAll('[data-bass-event-block]');
-     for(const blk of blocks){
-      const st=Number(blk.dataset.bassStart),en=Number(blk.dataset.bassEnd);
-      const hit=Number.isFinite(st)&&Number.isFinite(en)&&((posSteps>=st&&posSteps<en)||(en>totalSteps&&posSteps<(en-totalSteps)));
-      const next=hit?"true":"false";
-      if(blk.dataset.playing!==next)blk.dataset.playing=next;
-      if(hit&&blk.dataset.bassId)playingIds.add(blk.dataset.bassId);
+    if(posSteps!==null&&frac!==null){
+     if(phEl){
+      if(phEl.style.display!=="block")phEl.style.display="block";
+      if(phEl.dataset.active!=="true")phEl.dataset.active="true";
+      const w=widthRef.current||(d.current?(widthRef.current=d.current.clientWidth||0):0);
+      if(w>0){
+       phEl.style.transform=`translate3d(${(frac*w).toFixed(2)}px,0,0)`;
+      }else{
+       phEl.style.left=`${(frac*100).toFixed(3)}%`;
+      }
      }
-     const bars=cv.querySelectorAll('[data-bass-velocity-bar]');
-     for(const bar of bars){
-      const next=playingIds.has(bar.dataset.bassVelocityBar)?"true":"false";
-      if(bar.dataset.playing!==next)bar.dataset.playing=next;
+     if(dot&&dot.dataset.active!=="true")dot.dataset.active="true";
+     const {blocks,bars}=domListsRef.current;
+     if(blocks.length||bars.length){
+      playingIds.clear();
+      for(let i=0;i<blocks.length;i++){
+       const blk=blocks[i];
+       const hit=Number.isFinite(blk.start)&&Number.isFinite(blk.end)&&((posSteps>=blk.start&&posSteps<blk.end)||(blk.end>totalSteps&&posSteps<(blk.end-totalSteps)));
+       const next=hit?"true":"false";
+       if(blk.el.dataset.playing!==next)blk.el.dataset.playing=next;
+       if(hit&&blk.id)playingIds.add(blk.id);
+      }
+      for(let i=0;i<bars.length;i++){
+       const bar=bars[i];
+       const next=playingIds.has(bar.id)?"true":"false";
+       if(bar.el.dataset.playing!==next)bar.el.dataset.playing=next;
+      }
      }
+    }else{
+     clearVisuals();
     }
-   }else{
-    clearVisuals();
-   }
+    raf=requestAnimationFrame(tick);
+   };
    raf=requestAnimationFrame(tick);
-  };
-  raf=requestAnimationFrame(tick);
-  return()=>{cancelAnimationFrame(raf);clearVisuals()};
- },[liveActive,previewActive,e.bars,e.stepCount]);
+   return()=>{cancelAnimationFrame(raf);clearVisuals()};
+  },[liveActive,previewActive,e.bars,e.stepCount,refreshBassPlayheadDom]);
  const __LANE=44/* BASS-UI-01: velocity / automation lane (px) */,A=e.events.map(_=>_.ratioFromRoot*Math.pow(2,_.octave)).filter(_=>Number.isFinite(_)&&_>0),M=Math.min(.5,...A.length?A:[1]),v=Math.max(2,...A.length?A:[1]),w=Math.log2(Math.max(.0625,M*.82)),R=Math.log2(Math.max(.125,v*1.18)),k=Math.max(.2,R-w),I=[.25,.5,1,16/15,9/8,6/5,5/4,4/3,3/2,7/4,2,3,4].filter(_=>_>=M*.74&&_<=v*1.34),__labC=[null],__lab=()=>__labC[0]??=(()=>{const keep=[];for(const q of [1,2,.5,1.5,4/3,1.25,1.2,1.75,1.125,16/15,3,4,.25]){if(!I.includes(q))continue;const pq=E(q);if(keep.every(z=>Math.abs(E(z)-pq)>=6))keep.push(q)}return new Set(keep)})(),__frac=q=>({1:"Root",2:"2/1",.5:"1/2",1.5:"3/2",1.25:"5/4",1.2:"6/5",1.75:"7/4",1.125:"9/8",3:"3/1",4:"4/1",.25:"1/4"})[q]??(Math.abs(q-4/3)<1e-9?"4/3":Math.abs(q-16/15)<1e-9?"16/15":q.toFixed(3)),E=_=>100-(Math.log2(Math.max(.0625,_))-w)/k*100,F=_=>{const G=d.current?.getBoundingClientRect();if(!G)return 1;const j=Math.max(1,G.height-__LANE),W=1-Math.max(0,Math.min(j,_-G.top))/j;return Math.pow(2,w+W*k)},L=_=>{const G=d.current?.getBoundingClientRect();return G?Math.max(0,Math.min(G.width,_-G.left))/Math.max(1,G.width)*e.stepCount:0},B=_=>Math.max(0,Math.min(e.stepCount-.1,Math.round((L(_)-.5)*4)/4));
  const laneRead=ev=>{
   if(laneMode==="accent")return Math.max(.05,Math.min(1,(Number.isFinite(ev.accent)?ev.accent:.72)/1.5));
