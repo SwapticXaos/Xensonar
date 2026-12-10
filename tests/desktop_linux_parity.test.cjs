@@ -481,8 +481,8 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   const drawingCpp = read('native/desktop/Source/WebViewDrawing.cpp');
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
   assert.match(patchCmake, /== \\"1\\" \? 1 : 2/, 'Linux GPU mode must use WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS (1)');
-  assert.match(drawingCpp, /setenv \("GTK_OVERLAY_SCROLLING", "0", 0\)/, 'Linux must disable auto-hiding GTK overlay scrollbars by default');
-  assert.match(bridgeJs, /::-webkit-scrollbar\{width:11px;height:11px;/, 'Linux desktop bridge must set explicit WebKitGTK scrollbar width/height');
+  assert.match(drawingCpp, /setenv \("GTK_OVERLAY_SCROLLING", "0", 1\)/, 'Linux must force-disable auto-hiding GTK overlay scrollbars (overwrite=1)');
+  assert.match(bridgeJs, /::-webkit-scrollbar\{width:11px !important;height:11px !important;/, 'Linux desktop bridge must set explicit high-priority WebKitGTK scrollbar width/height');
 
   // 2. Room 3 Gate GPU compositor promotion (translate3d + will-change + containment)
   const nodalCss = read('styles/areas/026_nodal-sound-designer-style.css');
@@ -509,6 +509,143 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(workflow, /gh release view "\$TAG"/);
   assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
 });
+
+test('Desktop shell polish: persistent Linux scrollbars during scroll, smooth 60Hz X11/WebKitGTK resize, studio chrome, and native hygiene', async () => {
+  // 1. Static C++ & CMake shell contracts
+  const patchCmake = read('native/desktop/cmake/patch_juce_webview.cmake');
+  const lwsH = read('native/desktop/Source/LinuxWindowState.h');
+  const lwsCpp = read('native/desktop/Source/LinuxWindowState.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const shellH = read('native/desktop/Source/ShellComponent.h');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const gaugeJs = read('src/ui/04_header_scrollbar_gauge_sb2.js');
+  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+
+  assert.match(patchCmake, /XEN_WEBVIEW_SHELL_POLISH/);
+  assert.match(patchCmake, /gtk-overlay-scrolling/);
+  assert.match(patchCmake, /webkit_settings_set_enable_smooth_scrolling/);
+  assert.match(patchCmake, /webkit_web_view_set_background_color/);
+
+  assert.match(lwsH, /configureSmoothResize/);
+  assert.match(lwsCpp, /struct SharedDisplay/);
+  assert.match(lwsCpp, /NorthWestGravity/);
+  assert.match(lwsCpp, /CWBitGravity/);
+  assert.match(lwsCpp, /CWBackPixel/);
+
+  assert.match(mainCpp, /setOpaque \(true\)/);
+  assert.match(mainCpp, /configureSmoothNativeSurface\s*\(/);
+  assert.match(mainCpp, /activeWindowStatusChanged\s*\(/);
+  assert.match(mainCpp, /scheduleWindowBoundsSettle\s*\(/);
+  // captureNormalBoundsIfWindowed must NOT call LinuxWindowState::isFullscreen / isFullscreenMode on every resize pixel
+  const capFn = mainCpp.match(/void captureNormalBoundsIfWindowed\(\)[\s\S]*?\n    \}/);
+  assert.ok(capFn, 'captureNormalBoundsIfWindowed() must exist in Main.cpp');
+  assert.doesNotMatch(capFn[0], /isFullscreenMode|LinuxWindowState::isFullscreen/, 'captureNormalBoundsIfWindowed must stay local and never do sync X11 round-trips per pixel');
+
+  assert.match(shellH, /struct ResizePacer/);
+  assert.match(shellCpp, /resizePacer\.startTimer \(16\)/);
+  assert.match(shellCpp, /setOpaque \(true\)/);
+  assert.match(shellCpp, /userArea/);
+  assert.match(shellCpp, /"focused"/);
+
+  assert.match(gaugeJs, /requestAnimationFrame/);
+  assert.match(uiJs, /lostpointercapture/);
+  assert.match(uiJs, /userSelect="none"/);
+
+  // 2. Runtime sandbox verification of desktop_bridge.js on Linux
+  const headChildren = [];
+  const winListeners = [];
+  const docListeners = [];
+  const classes = new Set();
+  const fakeHead = {
+    appendChild(el) {
+      const i = headChildren.indexOf(el);
+      if (i !== -1) headChildren.splice(i, 1);
+      headChildren.push(el);
+      el.parentNode = fakeHead;
+      return el;
+    },
+    get lastElementChild() { return headChildren[headChildren.length - 1] || null; }
+  };
+  const sandbox = {
+    console, setTimeout, clearTimeout, URL, Blob, File, DOMException, Uint8Array, Float32Array,
+    EventTarget: class { addEventListener() {} removeEventListener() {} dispatchEvent() { return true; } },
+    Event: class { constructor(t) { this.type = t; } },
+    AudioNode: class { connect(d) { return d; } disconnect(d) { return d; } },
+    AudioDestinationNode: class {},
+    location: { href: 'http://127.0.0.1:47613/', origin: 'http://127.0.0.1:47613', reload() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => 0 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    navigator: { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15' },
+    getSelection: () => '',
+    document: {
+      documentElement: {
+        classList: {
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          contains: (c) => classes.has(c)
+        },
+        appendChild: (el) => fakeHead.appendChild(el)
+      },
+      head: fakeHead,
+      getElementById: (id) => headChildren.find((c) => c.id === id) || null,
+      createElement: (tag) => ({ tag, id: '', textContent: '', style: {} }),
+      addEventListener(t, fn, cap) { docListeners.push({ t, fn, cap }); }
+    },
+    __xenDesktopToken: 'tok',
+    __JUCE__: { backend: { addEventListener() {}, emitEvent() {} }, postMessage: (m) => m },
+    addEventListener(t, fn, cap) { winListeners.push({ t, fn, cap }); },
+    removeEventListener() {}
+  };
+  sandbox.window = sandbox;
+  sandbox.URL.createObjectURL = () => 'blob:http://127.0.0.1:47613/tap';
+
+  vm.runInNewContext(read('native/desktop/Resources/desktop_bridge.js'), sandbox, { filename: 'desktop_bridge.js' });
+
+  const styleEl = headChildren.find((c) => c.id === 'xen-desktop-dark-controls');
+  assert.ok(styleEl, 'Linux desktop bridge must inject xen-desktop-dark-controls style');
+  assert.match(styleEl.textContent, /scrollbar-color:auto !important;scrollbar-width:auto !important/);
+  assert.match(styleEl.textContent, /display:block !important;visibility:visible !important;opacity:1 !important/);
+  assert.match(styleEl.textContent, /::-webkit-scrollbar-button\{display:none !important/);
+
+  // Simulate app stylesheet appended after document_start; DOMContentLoaded must re-pin desktop overrides LAST
+  const appStyle = { id: 'xen-scrollbars-v3-unified', parentNode: null };
+  fakeHead.appendChild(appStyle);
+  assert.equal(fakeHead.lastElementChild, appStyle);
+  const dcl = docListeners.find((l) => l.t === 'DOMContentLoaded');
+  assert.ok(dcl);
+  dcl.fn();
+  assert.equal(fakeHead.lastElementChild, styleEl, 'desktop scrollbar override must stay last in <head> after DOMContentLoaded');
+
+  // Resize class dampening lifecycle
+  const onResize = winListeners.find((l) => l.t === 'resize');
+  assert.ok(onResize);
+  onResize.fn();
+  assert.equal(classes.has('xen-desktop-resizing'), true);
+  await new Promise((r) => setTimeout(r, 180));
+  assert.equal(classes.has('xen-desktop-resizing'), false);
+
+  // Desktop hygiene: contextmenu suppressed on chrome, preserved on inputs; drop/dragover prevented; mouse back/fwd prevented
+  const ctxMenu = docListeners.find((l) => l.t === 'contextmenu');
+  assert.ok(ctxMenu);
+  let blockedChrome = false;
+  ctxMenu.fn({ defaultPrevented: false, target: { closest: () => null }, preventDefault() { blockedChrome = true; } });
+  assert.equal(blockedChrome, true);
+  let blockedInput = false;
+  ctxMenu.fn({ defaultPrevented: false, target: { closest: (sel) => (sel.includes('input') ? {} : null) }, preventDefault() { blockedInput = true; } });
+  assert.equal(blockedInput, false);
+
+  const dropHandler = winListeners.find((l) => l.t === 'drop');
+  let dropPrevented = false;
+  dropHandler.fn({ defaultPrevented: false, preventDefault() { dropPrevented = true; } });
+  assert.equal(dropPrevented, true);
+
+  const mouseUpHandler = winListeners.find((l) => l.t === 'mouseup');
+  let backPrevented = false;
+  mouseUpHandler.fn({ button: 3, preventDefault() { backPrevented = true; } });
+  assert.equal(backPrevented, true);
+});
+
 
 
 

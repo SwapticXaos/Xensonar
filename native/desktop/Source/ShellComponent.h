@@ -12,10 +12,12 @@ public:
         std::function<void (bool)> setFullscreen;
         std::function<bool()> isFullscreen;
         std::function<juce::Rectangle<int>()> getWindowBounds;
+        std::function<bool()> isActive;
     };
 
     ShellComponent (AudioEngine&, RackWindow&, const juce::String& url, const juce::String& serverToken, WindowHost host);
     ~ShellComponent() override;
+    void paint (juce::Graphics&) override;
     void resized() override;
     void notifyWindowState();
 
@@ -26,11 +28,23 @@ private:
     void timerCallback() override;
     void onPageProbe (const juce::StringArray& tokens, const juce::String& raw);
     void runSelfTest();
+    void applyBrowserBoundsNow();
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     juce::WebBrowserComponent::Options makeOptions();
     juce::var buildWindowState() const;
     juce::var midiPorts() const;
     void midiSend (const juce::String& id, const juce::Array<juce::var>& bytes);
+
+    struct ResizePacer : juce::Timer
+    {
+        explicit ResizePacer (ShellComponent& o) : owner (o) {}
+        void timerCallback() override
+        {
+            stopTimer();
+            owner.applyBrowserBoundsNow();
+        }
+        ShellComponent& owner;
+    };
 
     AudioEngine& engine;
     RackWindow& rack;
@@ -48,5 +62,7 @@ private:
     juce::String pageUrl;
     bool selfTest = false, selfTestStarted = false, ready = false, reloadedForBridge = false;
     juce::uint32 readyAt = 0, lastLogged = 0;
+    juce::uint32 lastBrowserResizeMs = 0;
+    ResizePacer resizePacer { *this };
     juce::Point<int> dragOrigin;   // window position when the page started a header drag
 };

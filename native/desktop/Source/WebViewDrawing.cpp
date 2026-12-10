@@ -74,8 +74,9 @@ bool WebViewDrawing::hasRenderNode() { return renderNodeFound; }
 void WebViewDrawing::apply()
 {
    #if JUCE_LINUX
-    // Keep Linux GTK / WebKitGTK scrollbars persistent and visible while scrolling instead of Ubuntu's auto-hiding overlay mode.
-    setenv ("GTK_OVERLAY_SCROLLING", "0", 0);
+    // DESKTOP-SCROLL-01: Force GTK / WebKitGTK non-overlay scrollbars (overwrite=1 so desktop sessions that export
+    // GTK_OVERLAY_SCROLLING=1 cannot hide scrollbars while scrolling).
+    setenv ("GTK_OVERLAY_SCROLLING", "0", 1);
     renderNodeFound = detectRenderNode();
     const auto env = juce::SystemStats::getEnvironmentVariable ("XEN_WEBVIEW_GPU", {}).trim();
     const auto mode = saved();

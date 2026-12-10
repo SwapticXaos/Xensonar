@@ -16,6 +16,13 @@
       previous=width;
     }
   }
+  var resizeRaf=0;
+  function scheduleMeasure() {
+    if (resizeRaf) return;
+    resizeRaf=(typeof requestAnimationFrame==='function')
+      ? requestAnimationFrame(function(){ resizeRaf=0; measureNativeScrollbar(); })
+      : setTimeout(function(){ resizeRaf=0; measureNativeScrollbar(); }, 16);
+  }
   measureNativeScrollbar();
-  window.addEventListener('resize',measureNativeScrollbar,{passive:true});
+  window.addEventListener('resize',scheduleMeasure,{passive:true});
 })();

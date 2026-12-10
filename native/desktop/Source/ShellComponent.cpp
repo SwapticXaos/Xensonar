@@ -10,6 +10,7 @@ static const juce::String nativeRackPortId = "xen-native-rack";
 ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::String& url, const juce::String& token, WindowHost host)
     : engine (e), rack (r), serverToken (token), windowHost (std::move (host))
 {
+    setOpaque (true);
     browser = std::make_unique<juce::WebBrowserComponent> (makeOptions());
     addAndMakeVisible (*browser);
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -57,6 +58,7 @@ void ShellComponent::runSelfTest()
 
 ShellComponent::~ShellComponent()
 {
+    resizePacer.stopTimer();
     for (auto& pending : activeSaves)
         if (pending && pending->cancel)
             pending->cancel (false, true, {}, "window closing");
@@ -67,18 +69,48 @@ ShellComponent::~ShellComponent()
         engine.getDeviceManager().removeMidiInputDeviceCallback (input.identifier, this);
 }
 
+void ShellComponent::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff050608));
+}
+
+void ShellComponent::applyBrowserBoundsNow()
+{
+    if (browser == nullptr)
+        return;
+    const auto target = getLocalBounds();
+    if (browser->getBounds() != target)
+        browser->setBounds (target);
+    lastBrowserResizeMs = juce::Time::getMillisecondCounter();
+}
+
 void ShellComponent::resized()
 {
-    browser->setBounds (getLocalBounds());
+    if (browser == nullptr)
+        return;
+    // Frame-pace WebKitGTK/WebView backing-store reallocations to ~60 Hz during high-rate mouse drags
+    // while applying the very first resize (and discrete fullscreen/maximize snaps) immediately.
+    const auto now = juce::Time::getMillisecondCounter();
+    if (browser->getBounds().isEmpty() || (now - lastBrowserResizeMs) >= 16u)
+    {
+        resizePacer.stopTimer();
+        applyBrowserBoundsNow();
+    }
+    else if (! resizePacer.isTimerRunning())
+    {
+        resizePacer.startTimer (16);
+    }
 }
 
 juce::var ShellComponent::buildWindowState() const
 {
     const bool fs = windowHost.isFullscreen ? windowHost.isFullscreen() : false;
+    const bool active = windowHost.isActive ? windowHost.isActive() : true;
     const auto bounds = windowHost.getWindowBounds ? windowHost.getWindowBounds() : getScreenBounds();
     auto* o = new juce::DynamicObject();
     o->setProperty ("fullscreen", fs);
     o->setProperty ("resizable", ! fs);
+    o->setProperty ("focused", active);
     o->setProperty ("x", bounds.getX());
     o->setProperty ("y", bounds.getY());
     o->setProperty ("width", bounds.getWidth());
@@ -197,7 +229,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withBackend (Options::Backend::webview2)
         .withWinWebView2Options (Options::WinWebView2{}.withUserDataFolder (dataDir.getChildFile ("WebView2"))
                                                       .withStatusBarDisabled()
-                                                      .withBackgroundColour (juce::Colours::black))
+                                                      .withBackgroundColour (juce::Colour (0xff050608)))
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withNativeIntegrationEnabled()
         .withUserScript (bridge)
@@ -254,7 +286,17 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                     }
                     else if (what == "dragTo" && a.size() >= 3 && ! isFs)
                     {
-                        w->setTopLeftPosition (dragOrigin + juce::Point<int> ((int) a[1], (int) a[2]));
+                        auto target = dragOrigin + juce::Point<int> ((int) a[1], (int) a[2]);
+                        const auto& displays = juce::Desktop::getInstance().getDisplays();
+                        if (const auto* disp = displays.getDisplayForPoint (target + juce::Point<int> (w->getWidth() / 2, 24)))
+                        {
+                            const auto area = disp->userArea;
+                            const int keepVisibleX = juce::jmin (180, w->getWidth());
+                            target.x = juce::jlimit (area.getX() - w->getWidth() + keepVisibleX, area.getRight() - keepVisibleX, target.x);
+                            target.y = juce::jlimit (area.getY(), juce::jmax (area.getY(), area.getBottom() - 48), target.y);
+                        }
+                        if (w->getPosition() != target)
+                            w->setTopLeftPosition (target);
                     }
                 }
                 done (buildWindowState());

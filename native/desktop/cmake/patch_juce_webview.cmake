@@ -36,25 +36,27 @@ if(done_gpu EQUAL -1)
   endif()
 endif()
 
-# DESKTOP-AUTOPLAY-01 (Linux): XenSonar is a standalone desktop instrument, not an untrusted ad page.
-# WebKitGTK's default autoplay gate blocks AudioContext.resume() without a browser gesture, which can
-# stall Power / MIDI / hotkey audio startup in Web View mode. Allow Web Audio autoplay on this WebView.
-string(FIND "${src}" "XEN_WEBVIEW_AUTOPLAY" done_ap)
+# DESKTOP-AUTOPLAY-01 & DESKTOP-SHELL-01 (Linux): XenSonar is a standalone desktop instrument, not an untrusted ad page.
+# - Allow Web Audio autoplay on this WebView (avoids Power / MIDI / hotkey stalls in Web View mode).
+# - Disable GTK3 overlay scrollbars on GtkSettings so scrollbars stay visible before, during and after scrolling.
+# - Enable smooth scrolling and set the WebKitWebView background to XenSonar's dark obsidian (#050608) so startup and
+#   window resizing never flash white.
+string(FIND "${src}" "XEN_WEBVIEW_SHELL_POLISH" done_ap)
 if(done_ap EQUAL -1)
   set(old_decl "JUCE_DECLARE_SINGLETON_SINGLETHREADED_MINIMAL_INLINE (WebKitSymbols)")
   set(old_new "auto* webviewWidget = WebKitSymbols::getInstance()->juce_webkit_web_view_new_with_settings (settings);")
   string(FIND "${src}" "${old_decl}" at_decl)
   string(FIND "${src}" "${old_new}" at_new)
   if(at_decl EQUAL -1 OR at_new EQUAL -1)
-    message(WARNING "XenSonar: JUCE web view source changed, autoplay patch not applied")
+    message(WARNING "XenSonar: JUCE web view source changed, autoplay/shell polish patch not applied")
   else()
-    set(helper "GtkWidget* xenCreateWebViewAllowAutoplay (WebKitSettings* settings) // XEN_WEBVIEW_AUTOPLAY\n    {\n        using SetGestureFn = void (*) (WebKitSettings*, int);\n        if (auto* fn = reinterpret_cast<SetGestureFn> (webkitLib.getFunction (\"webkit_settings_set_media_playback_requires_user_gesture\")))\n            fn (settings, 0);\n        using GetTypeFn = unsigned long (*) ();\n        using PoliciesNewFn = void* (*) (const char*, ...);\n        using ObjNewFn = void* (*) (unsigned long, const char*, ...);\n        auto* getType = reinterpret_cast<GetTypeFn> (webkitLib.getFunction (\"webkit_web_view_get_type\"));\n        auto* makePol = reinterpret_cast<PoliciesNewFn> (webkitLib.getFunction (\"webkit_website_policies_new_with_policies\"));\n        auto* objNew  = reinterpret_cast<ObjNewFn> (gtkLib.getFunction (\"g_object_new\"));\n        if (getType && makePol && objNew)\n        {\n            if (auto* pol = makePol (\"autoplay\", 0, nullptr))\n            {\n                auto* w = static_cast<GtkWidget*> (objNew (getType(), \"settings\", settings, \"website-policies\", pol, nullptr));\n                juce_g_object_unref (pol);\n                if (w != nullptr) return w;\n            }\n        }\n        return juce_webkit_web_view_new_with_settings (settings);\n    }\n\n    JUCE_DECLARE_SINGLETON_SINGLETHREADED_MINIMAL_INLINE (WebKitSymbols)")
+    set(helper "GtkWidget* xenCreateWebViewAllowAutoplay (WebKitSettings* settings) // XEN_WEBVIEW_AUTOPLAY XEN_WEBVIEW_SHELL_POLISH\n    {\n        using SetBoolFn = void (*) (WebKitSettings*, int);\n        if (auto* fn = reinterpret_cast<SetBoolFn> (webkitLib.getFunction (\"webkit_settings_set_media_playback_requires_user_gesture\")))\n            fn (settings, 0);\n        if (auto* fn = reinterpret_cast<SetBoolFn> (webkitLib.getFunction (\"webkit_settings_set_enable_smooth_scrolling\")))\n            fn (settings, 1);\n        using GtkSettingsDefaultFn = void* (*) ();\n        using GObjectSetFn = void (*) (void*, const char*, ...);\n        auto* getGtkSettings = reinterpret_cast<GtkSettingsDefaultFn> (gtkLib.getFunction (\"gtk_settings_get_default\"));\n        auto* gObjSet        = reinterpret_cast<GObjectSetFn> (gtkLib.getFunction (\"g_object_set\"));\n        if (getGtkSettings && gObjSet)\n        {\n            if (auto* gs = getGtkSettings())\n                gObjSet (gs, \"gtk-overlay-scrolling\", 0, nullptr);\n        }\n        GtkWidget* w = nullptr;\n        using GetTypeFn = unsigned long (*) ();\n        using PoliciesNewFn = void* (*) (const char*, ...);\n        using ObjNewFn = void* (*) (unsigned long, const char*, ...);\n        auto* getType = reinterpret_cast<GetTypeFn> (webkitLib.getFunction (\"webkit_web_view_get_type\"));\n        auto* makePol = reinterpret_cast<PoliciesNewFn> (webkitLib.getFunction (\"webkit_website_policies_new_with_policies\"));\n        auto* objNew  = reinterpret_cast<ObjNewFn> (gtkLib.getFunction (\"g_object_new\"));\n        if (getType && makePol && objNew)\n        {\n            if (auto* pol = makePol (\"autoplay\", 0, nullptr))\n            {\n                w = static_cast<GtkWidget*> (objNew (getType(), \"settings\", settings, \"website-policies\", pol, nullptr));\n                juce_g_object_unref (pol);\n            }\n        }\n        if (w == nullptr)\n            w = juce_webkit_web_view_new_with_settings (settings);\n        if (w != nullptr)\n        {\n            struct XenGdkRgba { double red, green, blue, alpha; };\n            using SetBgFn = void (*) (void*, const XenGdkRgba*);\n            if (auto* setBg = reinterpret_cast<SetBgFn> (webkitLib.getFunction (\"webkit_web_view_set_background_color\")))\n            {\n                const XenGdkRgba darkBg { 5.0 / 255.0, 6.0 / 255.0, 8.0 / 255.0, 1.0 };\n                setBg (w, &darkBg);\n            }\n        }\n        return w;\n    }\n\n    JUCE_DECLARE_SINGLETON_SINGLETHREADED_MINIMAL_INLINE (WebKitSymbols)")
     string(REPLACE "${old_decl}" "${helper}" src "${src}")
     string(REPLACE "${old_new}"
-      "auto* webviewWidget = WebKitSymbols::getInstance()->xenCreateWebViewAllowAutoplay (settings); // XEN_WEBVIEW_AUTOPLAY"
+      "auto* webviewWidget = WebKitSymbols::getInstance()->xenCreateWebViewAllowAutoplay (settings); // XEN_WEBVIEW_AUTOPLAY XEN_WEBVIEW_SHELL_POLISH"
       src "${src}")
     set(changed TRUE)
-    message(STATUS "XenSonar: JUCE web view allows Web Audio autoplay (DESKTOP-AUTOPLAY-01)")
+    message(STATUS "XenSonar: JUCE web view allows autoplay + dark bg + non-overlay scrollbars (DESKTOP-AUTOPLAY-01 / DESKTOP-SHELL-01)")
   endif()
 endif()
 

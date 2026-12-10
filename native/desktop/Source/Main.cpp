@@ -11,22 +11,26 @@
 #include "WebViewDrawing.h"
 #include "LinuxWindowState.h"
 
-class MainWindow : public IconWindow
+class MainWindow : public IconWindow, private juce::Timer
 {
 public:
+    static constexpr juce::uint32 kShellBgArgb = 0xff050608u;
+
     MainWindow (AudioEngine& engineRef, RackWindow& rack, const juce::String& url, const juce::String& serverToken, const juce::String& windowTitle)
-        : IconWindow (windowTitle, juce::Colours::black, allButtons), engine (engineRef)
+        : IconWindow (windowTitle, juce::Colour (kShellBgArgb), allButtons), engine (engineRef)
     {
         // DESKTOP-WIN-01: no system title bar. The page's own header is the title bar: it is the drag zone and carries
         // minimise / fullscreen / close. A 6 px border stays outside the native WebView child so all 4 edges + corners
         // remain unobstructed and resizable on Linux X11 / Wayland (XWayland).
         setUsingNativeTitleBar (false);
         setTitleBarHeight (0);
+        setOpaque (true);
 
         ShellComponent::WindowHost host;
         host.setFullscreen = [this] (bool want) { setFullscreenMode (want); };
         host.isFullscreen = [this] { return isFullscreenMode(); };
         host.getWindowBounds = [this] { return getBounds(); };
+        host.isActive = [this] { return isActiveWindow(); };
 
         auto* content = new ShellComponent (engine, rack, url, serverToken, std::move (host));
         shell = content;
@@ -37,16 +41,31 @@ public:
         normalBounds = loadSavedBounds();
         setBounds (normalBounds);
         setVisible (true);
+        configureSmoothNativeSurface();
     }
 
     ~MainWindow() override
     {
+        stopTimer();
         saveWindowBounds();
         if (juce::Desktop::getInstance().getKioskModeComponent() == this)
             juce::Desktop::getInstance().setKioskModeComponent (nullptr, false);
     }
 
     ShellComponent* getShell() const noexcept { return shell.getComponent(); }
+
+    void parentHierarchyChanged() override
+    {
+        IconWindow::parentHierarchyChanged();
+        configureSmoothNativeSurface();
+    }
+
+    void activeWindowStatusChanged() override
+    {
+        IconWindow::activeWindowStatusChanged();
+        repaint();
+        notifyShellWindowState();
+    }
 
     juce::BorderSize<int> getBorderThickness() const override
     {
@@ -57,11 +76,25 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        IconWindow::paint (g);
+        g.fillAll (juce::Colour (kShellBgArgb));
         if (! fullscreenActive)
         {
-            g.setColour (juce::Colour (0xff2b3545));
-            g.drawRect (getLocalBounds(), 1);
+            const auto b = getLocalBounds();
+            const bool active = isActiveWindow();
+            // Subtle inner rail framing the WebView + crisp focus-reactive outer hairline
+            g.setColour (juce::Colour (0xff101720));
+            g.drawRect (b.reduced (5), 1);
+            g.setColour (juce::Colour (active ? 0xff32465a : 0xff1c2530));
+            g.drawRect (b, 1);
+
+            // Refined bottom corner resize-grip ticks inside the 6 px frame margin
+            g.setColour (juce::Colour (active ? 0xff496680 : 0xff273443));
+            const int r = b.getRight();
+            const int bt = b.getBottom();
+            g.fillRect (r - 12, bt - 3, 9, 1);
+            g.fillRect (r - 3, bt - 12, 1, 9);
+            g.fillRect (3, bt - 3, 9, 1);
+            g.fillRect (2, bt - 12, 1, 9);
         }
     }
 
@@ -69,12 +102,14 @@ public:
     {
         IconWindow::moved();
         captureNormalBoundsIfWindowed();
+        scheduleWindowBoundsSettle();
     }
 
     void resized() override
     {
         IconWindow::resized();
         captureNormalBoundsIfWindowed();
+        scheduleWindowBoundsSettle();
     }
 
     bool isFullscreenMode() const
@@ -126,6 +161,7 @@ public:
             LinuxWindowState::setFullscreen (peer->getNativeHandle(), false);
         setBounds (restore);
         applyNativeWindowedBounds (restore, false);
+        configureSmoothNativeSurface();
         resized();
         repaint();
         toFront (true);
@@ -159,6 +195,28 @@ public:
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 
 private:
+    void timerCallback() override
+    {
+        stopTimer();
+        saveWindowBounds();
+        notifyShellWindowState();
+    }
+
+    void scheduleWindowBoundsSettle()
+    {
+        if (! transitioningFullscreen && isVisible())
+            startTimer (450);
+    }
+
+    void configureSmoothNativeSurface()
+    {
+        if (auto* peer = getPeer())
+        {
+            if (auto* handle = peer->getNativeHandle())
+                LinuxWindowState::configureSmoothResize (handle, kShellBgArgb & 0x00ffffffu);
+        }
+    }
+
     static juce::Rectangle<int> getDisplayAreaFor (juce::Point<int> pt, bool total)
     {
         const auto& displays = juce::Desktop::getInstance().getDisplays();
@@ -252,7 +310,10 @@ private:
 
     void captureNormalBoundsIfWindowed()
     {
-        if (fullscreenActive || transitioningFullscreen || isMinimised() || ! isVisible() || isFullscreenMode())
+        // Fast local-state check ONLY: never perform X11 round-trips inside live moved()/resized() callbacks!
+        if (fullscreenActive || transitioningFullscreen || isMinimised() || ! isVisible() || isFullScreen())
+            return;
+        if (juce::Desktop::getInstance().getKioskModeComponent() == this)
             return;
         const auto b = getBounds();
         if (b.getWidth() >= 640 && b.getHeight() >= 480 && ! isCoveringFullDisplay (b))

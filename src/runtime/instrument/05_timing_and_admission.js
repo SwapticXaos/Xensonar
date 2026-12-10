@@ -550,18 +550,20 @@ const __xenIsDesktop=()=>typeof window!=="undefined"&&!!window.__XenDesktop?.isD
 function __xenHeaderDrag(el){
  const D=__xenIsDesktop()?window.__XenDesktop:null;
  if(!el||!D?.window)return()=>{};
- let st=null,last=null,raf=0,swallow=!1;
+ let st=null,last=null,raf=0,swallow=!1,prevUserSelect="";
  const skip=t=>t?.closest?.("input,select,textarea,[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]");
  const skipDbl=t=>t?.closest?.("button,a,input,select,textarea,label,[role=button],[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]");
+ const finish=()=>{if(raf){cancelAnimationFrame(raf);raf=0}if(st&&st.moving){if(last)D.window("dragTo",last[0],last[1]);el.style.cursor="grab";document.documentElement.style.userSelect=prevUserSelect;prevUserSelect=""}st=null;last=null;setTimeout(()=>{swallow=!1},0)};
  const down=ev=>{if(ev.button!==0||skip(ev.target))return;st={x:ev.screenX,y:ev.screenY,id:ev.pointerId,moving:!1}};
  const move=ev=>{if(!st||ev.pointerId!==st.id)return;const dx=Math.round(ev.screenX-st.x),dy=Math.round(ev.screenY-st.y);
-  if(!st.moving){if(Math.hypot(dx,dy)<5)return;st.moving=!0;swallow=!0;el.style.cursor="grabbing";try{el.setPointerCapture(ev.pointerId)}catch{}D.window("dragStart")}
+  if(!st.moving){if(Math.hypot(dx,dy)<5)return;st.moving=!0;swallow=!0;prevUserSelect=document.documentElement.style.userSelect||"";document.documentElement.style.userSelect="none";el.style.cursor="grabbing";try{el.setPointerCapture(ev.pointerId)}catch{}D.window("dragStart")}
   last=[dx,dy];if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(last)D.window("dragTo",last[0],last[1])})};
- const up=ev=>{if(!st||ev.pointerId!==st.id)return;if(st.moving&&last)D.window("dragTo",last[0],last[1]);if(st.moving)el.style.cursor="grab";st=null;last=null;setTimeout(()=>{swallow=!1},0)};
+ const up=ev=>{if(!st||ev.pointerId!==st.id)return;finish()};
+ const lost=()=>{if(st&&st.moving)finish()};
  const click=ev=>{if(swallow){ev.stopPropagation();ev.preventDefault();swallow=!1}};
  const dbl=ev=>{if(ev.button!==0||skipDbl(ev.target))return;ev.preventDefault();D.window("fullscreen")};
- el.addEventListener("pointerdown",down);window.addEventListener("pointermove",move);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up);el.addEventListener("click",click,!0);el.addEventListener("dblclick",dbl);
- return()=>{el.removeEventListener("pointerdown",down);window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);el.removeEventListener("click",click,!0);el.removeEventListener("dblclick",dbl)}}
+ el.addEventListener("pointerdown",down);window.addEventListener("pointermove",move);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up);el.addEventListener("lostpointercapture",lost);el.addEventListener("click",click,!0);el.addEventListener("dblclick",dbl);
+ return()=>{if(st&&st.moving)finish();el.removeEventListener("pointerdown",down);window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);el.removeEventListener("lostpointercapture",lost);el.removeEventListener("click",click,!0);el.removeEventListener("dblclick",dbl)}}
 function __XenWindowControls(){
  const D=window.__XenDesktop,[fs,setFs]=P.useState(!1);
  const apply=r=>{if(r&&typeof r.fullscreen==="boolean")setFs(r.fullscreen)};

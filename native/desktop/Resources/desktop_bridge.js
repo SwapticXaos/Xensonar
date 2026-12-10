@@ -6,30 +6,93 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
-  /* Dark form controls: the page is dark, but the web view draws <select> lists, scroll bars and pickers in the
-     system's light style unless told otherwise. Shell only; the browser version is unchanged. */
+  /* Dark form controls, persistent scrollbars, and native desktop shell polish (shell only; browser version unchanged). */
   const darkControls = () => {
-    if (document.getElementById('xen-desktop-dark-controls')) return;
-    const st = document.createElement('style'); st.id = 'xen-desktop-dark-controls';
     const isLinux = /Linux/i.test((navigator && (navigator.platform || navigator.userAgent)) || '');
-    // WebKitGTK turns scrollbars zero-width/invisible during scroll when ::-webkit-scrollbar-thumb/track are styled
-    // without an explicit ::-webkit-scrollbar width/height. Give Linux desktop persistent, clearly visible scrollbars.
+    const mountTarget = document.head || document.documentElement;
+    if (!mountTarget) return;
+    let st = document.getElementById('xen-desktop-dark-controls');
+    if (st) {
+      // Keep this desktop override stylesheet LAST in <head> so page styles (e.g. scrollbar-color !important)
+      // never override Linux WebKitGTK scrollbar visibility.
+      if (document.head && st.parentNode !== document.head) {
+        document.head.appendChild(st);
+      } else if (document.head && document.head.lastElementChild !== st) {
+        document.head.appendChild(st);
+      }
+      return;
+    }
+    st = document.createElement('style'); st.id = 'xen-desktop-dark-controls';
+    // DESKTOP-SCROLL-01: Per W3C CSS Scrollbars Level 1, WebKitGTK 2.44+ ignores ::-webkit-scrollbar* whenever
+    // scrollbar-color or scrollbar-width is non-auto, falling back to GTK overlay scrollbars that vanish while
+    // scrolling. Resetting scrollbar-color/scrollbar-width to auto forces classic non-overlay RenderScrollbar with
+    // explicit track/thumb geometry that remains crisp and visible before, during, and after scrolling.
     const linuxScrollbars = isLinux
-      ? ' :where(html,body,html *)::-webkit-scrollbar{width:11px;height:11px;background-color:#050608}'
-        + ' :where(html,body,html *)::-webkit-scrollbar-track{background-color:#050608}'
-        + ' :where(html,body,html *)::-webkit-scrollbar-thumb{background-color:#3b6b6f;border:2px solid #050608;border-radius:999px;min-height:28px;min-width:28px}'
-        + ' :where(html,body,html *)::-webkit-scrollbar-thumb:hover,:where(html,body,html *)::-webkit-scrollbar-thumb:active{background-color:#569b9b}'
-        + ' :where(html,body,html *)::-webkit-scrollbar-corner{background-color:#050608}'
-        + ' .f351-dialog .f351-side-dock::-webkit-scrollbar{width:0;height:0}'
+      ? ' html,body,html *{scrollbar-color:auto !important;scrollbar-width:auto !important}'
+        + ' html::-webkit-scrollbar,body::-webkit-scrollbar,html *::-webkit-scrollbar{width:11px !important;height:11px !important;display:block !important;visibility:visible !important;opacity:1 !important;background-color:#070a0f !important}'
+        + ' html::-webkit-scrollbar-track,body::-webkit-scrollbar-track,html *::-webkit-scrollbar-track{background-color:#070a0f !important;box-shadow:inset 1px 0 0 rgba(148,163,184,0.08) !important}'
+        + ' html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb,html *::-webkit-scrollbar-thumb{background-color:#3f7178 !important;border:2px solid #070a0f !important;border-radius:999px !important;min-height:36px !important;min-width:36px !important;visibility:visible !important;opacity:1 !important}'
+        + ' html::-webkit-scrollbar-thumb:hover,body::-webkit-scrollbar-thumb:hover,html *::-webkit-scrollbar-thumb:hover{background-color:#569ca4 !important}'
+        + ' html::-webkit-scrollbar-thumb:active,body::-webkit-scrollbar-thumb:active,html *::-webkit-scrollbar-thumb:active{background-color:#72bfc8 !important}'
+        + ' html::-webkit-scrollbar-corner,body::-webkit-scrollbar-corner,html *::-webkit-scrollbar-corner{background-color:#070a0f !important}'
+        + ' html::-webkit-scrollbar-button,body::-webkit-scrollbar-button,html *::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}'
+        + ' .xen-lane-controls::-webkit-scrollbar,.xen-stamp-gallery-grid::-webkit-scrollbar,.xen-eq-flyout::-webkit-scrollbar,.xen-meta-library-list::-webkit-scrollbar,.xen-package-selection-panel::-webkit-scrollbar,.xen-archive-inventory::-webkit-scrollbar,.f35634-region-list::-webkit-scrollbar,.xwe-scratch-actions::-webkit-scrollbar{width:9px !important;height:9px !important}'
+        + ' .f351-dialog .f351-side-dock::-webkit-scrollbar,.xmt .tracks::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}'
       : '';
-    // the header is the window's drag zone (open hand); its controls keep the pointer
-    st.textContent = ':root{color-scheme:dark} select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}'
+    // Dark canvas base prevents white startup/resize flashes; resizing class suspends CSS transitions for crisp frame-locked drags.
+    st.textContent = ':root{color-scheme:dark;background-color:#050608}'
+      + ' html,body{background-color:#050608;overscroll-behavior:none}'
+      + ' select option,select optgroup{background-color:#0b0f14;color:#e5e7eb}'
       + ' [data-xen-drag-zone] :is(button,a,select,input,label,[role=button]){cursor:pointer}'
+      + ' html.xen-desktop-resizing,html.xen-desktop-resizing *{transition:none !important;scroll-behavior:auto !important}'
       + linuxScrollbars;
-    (document.head || document.documentElement).appendChild(st);
+    mountTarget.appendChild(st);
   };
   if (document.documentElement) darkControls(); else document.addEventListener('readystatechange', darkControls, { once: true });
   document.addEventListener('DOMContentLoaded', darkControls, { once: true });
+  window.addEventListener('load', darkControls, { once: true });
+
+  /* DESKTOP-SHELL-02: Smooth visual resizing — temporarily disable CSS transitions while the window border is dragged
+     so panels snap crisply to new bounds without sluggish rubber-band lag or compositor re-raster storms. */
+  {
+    let resizeTimer = 0;
+    const onResize = () => {
+      const root = document.documentElement;
+      if (root && root.classList && !root.classList.contains('xen-desktop-resizing')) {
+        root.classList.add('xen-desktop-resizing');
+      }
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = 0;
+        const r = document.documentElement;
+        if (r && r.classList) r.classList.remove('xen-desktop-resizing');
+      }, 140);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+  }
+
+  /* DESKTOP-SHELL-03: Native desktop hygiene — suppress browser-only context menu on non-editable UI chrome
+     (keep native menu in text inputs and when text is selected), block accidental drag-drop navigation away from the app,
+     and ignore browser mouse Back/Forward buttons (3/4). */
+  document.addEventListener('contextmenu', (ev) => {
+    if (ev.defaultPrevented) return;
+    const t = ev.target;
+    if (t && t.closest && t.closest('input,textarea,[contenteditable="true"],[contenteditable=""]')) return;
+    try {
+      const sel = window.getSelection && window.getSelection();
+      if (sel && String(sel).trim().length > 0) return;
+    } catch (_) {}
+    ev.preventDefault();
+  });
+  window.addEventListener('dragover', (ev) => {
+    if (!ev.defaultPrevented) ev.preventDefault();
+  });
+  window.addEventListener('drop', (ev) => {
+    if (!ev.defaultPrevented) ev.preventDefault();
+  });
+  window.addEventListener('mouseup', (ev) => {
+    if (ev && (ev.button === 3 || ev.button === 4)) ev.preventDefault();
+  }, true);
   /* Page errors from the very start, for the self-test report (window.__xenDesktopErrors, at most 30). */
   const errs = window.__xenDesktopErrors = [];
   const note = (kind, e) => { if (errs.length < 30) errs.push(kind + ': ' + String(e && (e.stack || e.message) || e).slice(0, 600)); };

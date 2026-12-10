@@ -19,4 +19,8 @@ namespace LinuxWindowState
 
     // Queries the real server-side X11 window position (root-relative) and size.
     bool getActualBounds (void* nativeWindowHandle, int& x, int& y, int& width, int& height);
+
+    // Sets X11 NorthWestGravity and a matching dark window background pixel so enlarging the window
+    // keeps existing pixels anchored top-left and never flashes white/uninitialized strips before repaint.
+    bool configureSmoothResize (void* nativeWindowHandle, unsigned int rgbHex);
 }
