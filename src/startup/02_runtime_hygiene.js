@@ -106,6 +106,117 @@ const __xenRoomBus=typeof __XenTs_roomBus!=='undefined'
  ?__XenTs_roomBus.createRoomBus({onError:(error,topic)=>{try{console.error('[xensonar][room-bus]',topic,error)}catch{}}})
  :null;
 
+/* VISUAL-CLOCK-01: VSync-locked visual playhead clock for Wave Editor, Forge Loop, Multitrack, and Melodic Loop.
+   Linux WebKitGTK rAF timestamps are integer-ms quantized with +-4..7ms callback jitter (e.g. 12, 23, 14, 20ms)
+   even while the monitor scans out at a steady 60/75/120/144 Hz. Quantizing single-frame callback jitter to the
+   estimated VSync period while gently phase-locking to unquantized audio time (getOutputTimestamp) eliminates
+   frame-to-frame playhead velocity judder and cold-resume snaps. Also exposes isBusy() so Desktop pre-warming yields. */
+const __xenVisualClock=(()=>{
+ let sharedPeriod=1/60;
+ let lastBusyMs=0;
+ const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+ function audioNow(ctx){
+  if(!ctx)return 0;
+  const raw=Number.isFinite(ctx.currentTime)?ctx.currentTime:0;
+  if(typeof ctx.getOutputTimestamp==='function'){
+   try{
+    const ts=ctx.getOutputTimestamp();
+    if(ts&&Number.isFinite(ts.contextTime)&&ts.contextTime>0){
+     const lat=Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?ctx.outputLatency:0;
+     const est=ts.contextTime+lat;
+     if(Math.abs(est-raw)<0.05)return est;
+    }
+   }catch{}
+  }
+  return raw;
+ }
+ function touch(){lastBusyMs=nowMs()}
+ function isBusy(){return lastBusyMs>0&&(nowMs()-lastBusyMs)<1200}
+ function snapPx(px){
+  if(!Number.isFinite(px))return 0;
+  const dpr=typeof window!=='undefined'&&Number.isFinite(window.devicePixelRatio)&&window.devicePixelRatio>0?window.devicePixelRatio:1;
+  return Math.round(px*dpr)/dpr;
+ }
+ function create(ctx,startAudioTime){
+  const p=nowMs()*0.001;
+  const curA=audioNow(ctx);
+  const startA=Number.isFinite(startAudioTime)?startAudioTime:curA;
+  const lead=Math.max(0,startA-curA);
+  const isNative=!!(ctx&&ctx.__xenNative);
+  return {
+   startPerf:p+lead,
+   lastPerf:p,
+   smoothClock:0,
+   framePeriod:sharedPeriod,
+   initAudio:curA,
+   initPerf:p,
+   audioAnchored:!isNative||(curA>0.02&&ctx.state==='running')
+  };
+ }
+ function step(st,ctx,startAudioTime,rafMs){
+  touch();
+  const perfNow=(Number.isFinite(rafMs)?rafMs:nowMs())*0.001;
+  const rawA=audioNow(ctx);
+  const ctxElapsed=Math.max(0,rawA-startAudioTime);
+  if(!ctx||ctx.state!=='running'){
+   st.lastPerf=perfNow;
+   st.smoothClock=ctxElapsed;
+   return ctxElapsed;
+  }
+  if(!Number.isFinite(st.startPerf)){
+   st.startPerf=perfNow;st.lastPerf=perfNow;st.smoothClock=ctxElapsed;
+  }
+  if(perfNow<st.startPerf){
+   st.lastPerf=perfNow;st.smoothClock=0;return 0;
+  }
+  // Cold/resumed native context guard: wait briefly for the first real audio quantum instead of racing ahead during upload.
+  if(!st.audioAnchored){
+   if(ctxElapsed>0||rawA>st.initAudio+1e-4){
+    st.audioAnchored=true;
+    st.smoothClock=ctxElapsed;
+    st.lastPerf=perfNow;
+    return ctxElapsed;
+   }
+   if(perfNow-st.startPerf<0.35){
+    st.lastPerf=perfNow;
+    st.smoothClock=0;
+    return 0;
+   }
+   st.audioAnchored=true;
+  }
+  const prev=Math.max(st.startPerf,st.lastPerf);
+  const rawDt=Math.max(0,Math.min(0.12,perfNow-prev));
+  st.lastPerf=perfNow;
+  let T=st.framePeriod||sharedPeriod||1/60;
+  if(rawDt>=0.004&&rawDt<=0.034){
+   if(Math.abs(rawDt-T)<T*0.55)T=T*0.96+rawDt*0.04;
+   else if(rawDt<T*0.6)T=T*0.75+rawDt*0.25;
+   st.framePeriod=T;
+   sharedPeriod=T;
+  }
+  let stepDt;
+  if(rawDt<=0.001)stepDt=0;
+  else if(rawDt>=T*0.45&&rawDt<=T*1.55)stepDt=T;
+  else if(rawDt>T*1.55&&rawDt<=0.085)stepDt=Math.round(rawDt/T)*T;
+  else stepDt=rawDt;
+  const predicted=st.smoothClock+stepDt;
+  const err=ctxElapsed-predicted;
+  let next;
+  if(Math.abs(err)>0.22){
+   next=ctxElapsed;
+  }else{
+   const maxCorr=stepDt*0.035;
+   const corr=Math.max(-maxCorr,Math.min(maxCorr,err*0.12));
+   next=Math.max(0,predicted+corr);
+   if(next<st.smoothClock)next=st.smoothClock;
+  }
+  st.smoothClock=next;
+  return next;
+ }
+ return Object.freeze({audioNow,create,step,snapPx,touch,isBusy,getPeriod:()=>sharedPeriod});
+})();
+
 globalThis.__XenStorageAlerts=__xenStorageAlerts;
 globalThis.__XenRoomBus=__xenRoomBus;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus});
+globalThis.__XenVisualClock=__xenVisualClock;
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock});

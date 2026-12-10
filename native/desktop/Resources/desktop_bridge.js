@@ -426,6 +426,10 @@
     ];
     let prewarmIdx = 0;
     let prewarmScheduled = false;
+    let lastUserInputMs = 0;
+    const markInput = () => { lastUserInputMs = performance.now(); };
+    document.addEventListener('pointerdown', markInput, { capture: true, passive: true });
+    document.addEventListener('keydown', markInput, { capture: true, passive: true });
     const warmOne = (kind, key) => {
       const loader = window.__XenLazyLoader;
       if (!loader || typeof loader.isLoaded !== 'function') return false;
@@ -438,25 +442,36 @@
         return false;
       }
     };
+    const isPlaybackOrInputBusy = () => {
+      if (window.__xenSelfTestReport || document.hidden) return true;
+      if ((window.__xenNativeAudioPressure || 0) > 0.15) return true;
+      if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return true;
+      if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < 1400) return true;
+      return false;
+    };
     const scheduleNext = (delayMs) => {
       if (prewarmScheduled || prewarmIdx >= prewarmQueue.length) return;
       prewarmScheduled = true;
       setTimeout(() => {
         prewarmScheduled = false;
-        // Skip during automated self-tests or while audio thread is under load or window is hidden
-        if (window.__xenSelfTestReport || document.hidden || (window.__xenNativeAudioPressure || 0) > 0.25) {
-          scheduleNext(1000);
+        // Skip during automated self-tests, active playback/playheads, user gestures, or audio load
+        if (isPlaybackOrInputBusy()) {
+          scheduleNext(1200);
           return;
         }
         const run = () => {
+          if (isPlaybackOrInputBusy()) {
+            scheduleNext(1200);
+            return;
+          }
           while (prewarmIdx < prewarmQueue.length) {
             const [kind, key] = prewarmQueue[prewarmIdx++];
             if (warmOne(kind, key)) break;
           }
-          if (prewarmIdx < prewarmQueue.length) scheduleNext(420);
+          if (prewarmIdx < prewarmQueue.length) scheduleNext(650);
         };
         if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(run, { timeout: 600 });
+          window.requestIdleCallback(run, { timeout: 800 });
         } else {
           run();
         }
@@ -478,6 +493,7 @@
     };
     const onHoverPrefetch = (ev) => {
       if (window.__xenSelfTestReport) return;
+      if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return;
       const room = roomByLabel(ev.target);
       if (room) warmOne('room', room);
     };

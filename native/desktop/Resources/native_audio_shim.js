@@ -1117,9 +1117,9 @@
         // Phase-locked loop (PLL) anchor: smoothly tracks the native audio clock across 32ms IPC ticks without
         // snapping or stalling against WebKitGTK's 1ms performance.now() quantization or PipeWire/ALSA block jitter.
         let elapsedMs = age;
-        if (this._clockWall != null && typeof performance.timeOrigin === 'number') {
+        if (wasRunning && this._clockWall != null && typeof performance.timeOrigin === 'number') {
           const w = wallNow() - this._clockWall;
-          if (w > -15 && w < 1000) elapsedMs = Math.max(0, w);
+          if (w > -15 && w < 250) elapsedMs = Math.max(0, w);
         }
         const measuredNow = e.frames + elapsedMs * this._sampleRate / 1000;
         if (!this._clockRunning) {
@@ -1127,11 +1127,13 @@
           this._pllPerf = perfNow;
           this._pllValid = true;
           if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+          if (e.frames > (this._lastSmoothFrame || 0)) this._lastSmoothFrame = e.frames;
         } else if (!this._pllValid || !wasRunning) {
           this._pllFrame = measuredNow;
           this._pllPerf = perfNow;
           this._pllValid = true;
           if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+          if (measuredNow > (this._lastSmoothFrame || 0)) this._lastSmoothFrame = measuredNow;
         } else {
           const predictedNow = this._pllFrame + Math.max(0, perfNow - this._pllPerf) * this._sampleRate / 1000;
           const err = measuredNow - predictedNow;
@@ -1215,6 +1217,9 @@
     }
     suspend() {
       if (this._state === 'closed') return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      this._pllValid = false;
+      this._clockRunning = false;
+      this._clockWall = null;
       return Promise.resolve(this._transport.suspend?.(this._cid)).then(() => this._setState('suspended'));
     }
     close() {
@@ -1228,7 +1233,12 @@
       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
     }
     getOutputTimestamp() {
-      const smoothSec = this._clockFrame() / this._sampleRate;
+      let f = this._clockFrame();
+      if (this._clockRunning && this._state === 'running') {
+        if (f < (this._lastSmoothFrame || 0)) f = this._lastSmoothFrame;
+        else this._lastSmoothFrame = f;
+      }
+      const smoothSec = f / this._sampleRate;
       return { contextTime: Math.max(0, smoothSec - (this._outputLatency || 0)), performanceTime: performance.now() };
     }
 
