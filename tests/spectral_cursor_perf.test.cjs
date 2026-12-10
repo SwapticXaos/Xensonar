@@ -71,12 +71,19 @@ function makeNode(tag, counters) {
     getContext() {
       if (!ctx2d) {
         let shadowBlurVal = 0;
+        let gcoVal = 'source-over';
         const grad = { addColorStop() {} };
         ctx2d = {
           get shadowBlur() { return shadowBlurVal; },
           set shadowBlur(v) {
             shadowBlurVal = v;
             if (v > 0) counters.shadowBlurNonZero++;
+          },
+          get globalCompositeOperation() { return gcoVal; },
+          set globalCompositeOperation(v) {
+            gcoVal = v;
+            if (!counters.blendOps.has(node)) counters.blendOps.set(node, []);
+            counters.blendOps.get(node).push(v);
           },
           shadowColor: '',
           strokeStyle: '',
@@ -96,11 +103,11 @@ function makeNode(tag, counters) {
           moveTo() {},
           lineTo() {},
           quadraticCurveTo() {},
-          arc() {},
+          arc() { counters.arcs.set(node, (counters.arcs.get(node) || 0) + 1); },
           ellipse() {},
           rect() {},
           roundRect() {},
-          clip() {},
+          clip() { counters.clips.set(node, (counters.clips.get(node) || 0) + 1); },
           translate() {},
           scale() {},
           rotate() {},
@@ -113,7 +120,10 @@ function makeNode(tag, counters) {
           measureText(t) { return { width: String(t || '').length * 6 }; },
           createRadialGradient() { return grad; },
           createLinearGradient() { return grad; },
-          drawImage() {},
+          drawImage(src) {
+            counters.drawImages.set(node, (counters.drawImages.get(node) || 0) + 1);
+            if (src) counters.drawImageSources.set(src, (counters.drawImageSources.get(src) || 0) + 1);
+          },
           getImageData() {
             counters.getImageDataCalls++;
             return { data: new Uint8ClampedArray(16) };
@@ -127,7 +137,7 @@ function makeNode(tag, counters) {
   return node;
 }
 
-function loadSpaintHarness() {
+function loadSpaintHarness(canvasDims = { width: 1200, height: 248 }) {
   const counters = {
     rectReads: 0,
     shadowBlurNonZero: 0,
@@ -135,6 +145,11 @@ function loadSpaintHarness() {
     putImageDataCalls: 0,
     clears: new Map(),
     strokes: new Map(),
+    arcs: new Map(),
+    clips: new Map(),
+    drawImages: new Map(),
+    drawImageSources: new Map(),
+    blendOps: new Map(),
   };
 
   let fakeNow = 1000;
@@ -201,8 +216,8 @@ function loadSpaintHarness() {
     return { left: 100, top: 50, right: 900, bottom: 450, width: 800, height: 400 };
   };
   const detailCanvas = makeNode('canvas', counters);
-  detailCanvas.width = 1600;
-  detailCanvas.height = 800;
+  detailCanvas.width = canvasDims.width;
+  detailCanvas.height = canvasDims.height;
   detailCanvas.clientWidth = 800;
   detailCanvas.clientHeight = 400;
   parent.append(detailCanvas);
@@ -250,8 +265,10 @@ function loadSpaintHarness() {
   };
 }
 
-test('SPAINT-CURSOR-02: Morph Chaos Star hover uses cached GPU sprite with 0 getImageData, 0 shadowBlur, 0 overlay redraws, and 0 per-move reflows', () => {
-  const h = loadSpaintHarness();
+test('SPAINT-CURSOR-02: Morph Chaos Star preserves authentic 1:1 circular aspect ratio and single-read live GPU lens for Complement & Negative with 0 getImageData and 0 shadowBlur', () => {
+  // Deliberately anisotropic spectrogram buffer (1200x248 displayed at 800x400: k=1.5, ky=0.62)
+  // to verify the 1:1 CSS sprite NEVER squashes the Chaos Star or brush circle vertically.
+  const h = loadSpaintHarness({ width: 1200, height: 248 });
   const { sp, detailCanvas, counters } = h;
   sp.tool = 'morph';
   sp.morphMode = 'push';
@@ -259,17 +276,40 @@ test('SPAINT-CURSOR-02: Morph Chaos Star hover uses cached GPU sprite with 0 get
   sp.morphCursor = 'complement';
   sp.size = 36;
 
-  // First hover warms geometry cache & renders sprite ONCE
+  // First hover warms geometry cache, renders outer brush ring ONCE, and composites live Complement lens
   sp.onHover({ currentTarget: detailCanvas, clientX: 250, clientY: 140, shiftKey: false, altKey: false });
   assert.ok(sp.spriteEl, 'GPU cursor sprite canvas created');
+  assert.ok(sp._spriteBaseEl, 'Cached outer brush ring base canvas created for live-lens mode');
+  assert.ok(sp._starLensCanvas, 'Tiny reusable GPU lens scratch canvas created');
+  assert.ok(sp._starPatchCanvas, 'Tiny single-read GPU patch canvas created for Complement mode');
   assert.equal(sp.spriteClip.style.display, 'block', 'sprite clip shown');
   assert.equal(sp.mirrorClip.style.display, 'block', 'stereo L+R mirror clip shown');
   assert.equal(sp.hzBadgeEl.style.display, 'block', 'floating Hz badge shown');
   assert.equal(detailCanvas.dataset.xweMorphStarCursor, 'true', 'OS cursor hidden while Chaos Star is active');
-  assert.equal(sp.spriteEl.style.mixBlendMode, '', 'default complement mode uses standard GPU compositing (no backdrop readback)');
+  assert.equal(sp.spriteEl.style.mixBlendMode, '', 'sprite never relies on isolated CSS mix-blend-mode');
 
-  const spriteStrokesAfterWarmup = counters.strokes.get(sp.spriteEl) || 0;
-  assert.ok(spriteStrokesAfterWarmup > 0, 'Chaos Star sprite drawn on initial warm-up');
+  // Single-read invariant: detailCanvas is read ONLY ONCE per Complement lens composite (not twice!)
+  assert.equal(counters.drawImageSources.get(detailCanvas), 1, 'Complement lens reads large detailCanvas only ONCE per frame via local _starPatchCanvas');
+
+  // 1:1 circular sprite & Chaos Star geometry (no yRatio pancake squashing!)
+  assert.equal(sp.spriteEl.width, sp.spriteEl.height, 'sprite backing buffer is square 1:1');
+  assert.equal(sp.spriteEl.style.width, sp.spriteEl.style.height, 'sprite CSS dimensions are square 1:1');
+  assert.equal(sp._spriteInfo.srx, sp._spriteInfo.sry, 'Chaos Star radii are 1:1 circular (not squashed by ky/k)');
+  assert.equal(counters.arcs.get(sp.spriteEl) || 0, 0, 'Chaos Star silhouette has no artificial bullseye center dot');
+
+  // Verify live Complement lens uses GPU difference + luminosity compositing clipped to traceChaosStar
+  const compOps = counters.blendOps.get(sp._starLensCanvas) || [];
+  assert.ok(compOps.includes('difference'), 'Complement lens performs GPU 180-deg hue inversion');
+  assert.ok(compOps.includes('luminosity'), 'Complement lens preserves exact original luminance via GPU luminosity blend');
+  assert.ok((counters.clips.get(sp.spriteEl) || 0) >= 1, 'Complement lens clipped strictly to Chaos Star path');
+
+  const baseStrokesAfterWarmup = counters.strokes.get(sp._spriteBaseEl) || 0;
+  const spriteClearsAfterWarmup = counters.clears.get(sp.spriteEl) || 0;
+  assert.ok(baseStrokesAfterWarmup > 0, 'Outer brush ring drawn onto cached base canvas on initial warm-up');
+
+  // Identical-position no-op pointermove must NOT schedule redundant lens composite
+  sp.onHover({ currentTarget: detailCanvas, clientX: 250, clientY: 140, shiftKey: false, altKey: false });
+  assert.equal(h.pendingRafCount(), 0, 'Identical-coordinate hover skips redundant rAF lens composite');
 
   // Reset counters & spy on draw()
   let overlayDrawCalls = 0;
@@ -277,13 +317,14 @@ test('SPAINT-CURSOR-02: Morph Chaos Star hover uses cached GPU sprite with 0 get
   sp.draw = (...args) => { overlayDrawCalls++; return origDraw(...args); };
   const rectsBefore = counters.rectReads;
 
-  // Simulate 200 rapid pointer moves across both L and R stereo lanes
+  // Simulate 200 rapid pointer moves across both L and R stereo lanes in live Complement lens mode
   for (let i = 0; i < 200; i++) {
     h.advanceNow(4); // 250 Hz mouse input (total 800 ms < 2000 ms cache TTL)
     const x = 150 + (i * 3.1) % 700;
     const y = 70 + (i * 1.9) % 360;
     sp.onHover({ currentTarget: detailCanvas, clientX: x, clientY: y, shiftKey: false, altKey: false });
   }
+  assert.equal(counters.clears.get(sp.spriteEl), spriteClearsAfterWarmup, '200 rapid moves coalesce lens refreshes into rAF (0 synchronous redraws)');
   h.flushRaf();
 
   assert.equal(overlayDrawCalls, 0, '200 hover moves must trigger 0 full-overlay draw() calls');
@@ -291,7 +332,9 @@ test('SPAINT-CURSOR-02: Morph Chaos Star hover uses cached GPU sprite with 0 get
   assert.equal(counters.getImageDataCalls, 0, 'Morph Chaos Star must NEVER call getImageData() GPU readback');
   assert.equal(counters.putImageDataCalls, 0, 'Morph Chaos Star must NEVER call putImageData()');
   assert.equal(counters.shadowBlurNonZero, 0, 'Cursor rendering must NEVER trigger WebKitGTK shadowBlur Gaussian passes');
-  assert.equal(counters.strokes.get(sp.spriteEl), spriteStrokesAfterWarmup, 'Chaos Star sprite canvas must NOT redraw on mouse movement');
+  assert.equal(counters.strokes.get(sp._spriteBaseEl), baseStrokesAfterWarmup, 'Outer brush ring base canvas never redraws on mouse movement');
+  assert.equal(counters.clears.get(sp.spriteEl), spriteClearsAfterWarmup + 1, '200 rapid moves coalesce into exactly 1 tiny GPU lens blit per frame');
+  assert.equal(counters.drawImageSources.get(detailCanvas), 2, '200 rapid moves read detailCanvas only ONCE total during the coalesced rAF');
   assert.match(sp.spriteEl.style.transform, /^translate3d\(-?\d+\.\dpx,-?\d+\.\dpx,0\)$/, 'Sprite moves synchronously via GPU translate3d()');
   assert.match(sp.mirrorSpriteEl.style.transform, /^translate3d\(-?\d+\.\dpx,-?\d+\.\dpx,0\)$/, 'Mirror ring moves synchronously via GPU translate3d()');
   assert.match(sp.hzBadgeEl.style.transform, /^translate3d\(-?\d+\.\dpx,-?\d+\.\dpx,0\)$/, 'Hz readout moves synchronously via GPU translate3d()');
@@ -305,57 +348,150 @@ test('SPAINT-CURSOR-02: Morph Chaos Star hover uses cached GPU sprite with 0 get
   assert.equal(sp.spriteClip.style.top, '200px', 'Lane R clip anchored at top=200px');
   assert.equal(sp.mirrorClip.style.top, '0px', 'Mirror clip anchored at Lane L top=0px');
 
-  // Negative mode enables GPU compositor difference blend without getImageData
-  sp.morphCursor = 'negative';
+  // Verify all 5 double-click Chaos Star modes cycle in exact order
+  const visited = [sp.morphCursor];
+  for (let i = 0; i < 5; i++) {
+    sp.cycleMorphCursor();
+    visited.push(sp.morphCursor);
+  }
+  assert.deepEqual(visited, ['complement', 'transparent', 'same', 'negative', 'off', 'complement'], 'Double-click cycles all 5 Chaos Star modes cleanly');
+
+  // Verify Negative mode renders true GPU pixel inversion inside the clipped star WITHOUT broken CSS mixBlendMode
+  sp.setMorphCursor('negative');
+  counters.blendOps.set(sp._starLensCanvas, []);
   sp.onHover({ currentTarget: detailCanvas, clientX: 410, clientY: 130, shiftKey: false, altKey: false });
-  assert.equal(sp.spriteEl.style.mixBlendMode, 'difference', 'Negative mode uses GPU compositor difference blend');
-  assert.equal(counters.getImageDataCalls, 0, 'Negative mode also performs 0 getImageData calls');
+  h.flushRaf();
+  assert.equal(sp.spriteEl.style.mixBlendMode, '', 'Negative mode never uses broken isolated CSS mix-blend-mode');
+  const negOps = counters.blendOps.get(sp._starLensCanvas) || [];
+  assert.ok(negOps.includes('difference'), 'Negative mode performs true GPU pixel inversion inside Chaos Star lens');
+  assert.ok(!negOps.includes('luminosity'), 'Negative mode keeps light & dark truly inverted (no luminosity restore)');
+  assert.equal(counters.getImageDataCalls, 0, 'Negative mode performs 0 getImageData calls');
+
+  // Verify static cached modes (transparent & same) do 0 sprite redraws across 200 hover moves
+  for (const mode of ['transparent', 'same']) {
+    sp.setMorphCursor(mode);
+    sp.onHover({ currentTarget: detailCanvas, clientX: 300, clientY: 150, shiftKey: false, altKey: false });
+    const strokesBefore = counters.strokes.get(sp.spriteEl) || 0;
+    for (let i = 0; i < 200; i++) {
+      h.advanceNow(4);
+      sp.onHover({ currentTarget: detailCanvas, clientX: 200 + i, clientY: 120 + (i % 100), shiftKey: false, altKey: false });
+    }
+    h.flushRaf();
+    assert.equal(counters.strokes.get(sp.spriteEl), strokesBefore, `Static mode "${mode}" performs 0 sprite redraws across 200 hover moves`);
+  }
+
+  // Verify Off mode restores OS cursor while keeping brush ring active
+  sp.setMorphCursor('off');
+  assert.equal(detailCanvas.dataset.xweMorphStarCursor, undefined, 'Off mode restores OS cursor');
+  sp.setMorphCursor('complement');
+  assert.equal(detailCanvas.dataset.xweMorphStarCursor, 'true', 'Returning to Complement hides OS cursor again');
 
   // Space-Hold lane lock shows lightweight DOM guide without full overlay redraw
+  overlayDrawCalls = 0;
   sp.handleSpaceDown({ code: 'Space', key: ' ', repeat: false, preventDefault() {} });
   assert.equal(sp.laneLockEl.style.display, 'block', 'Space lane-lock DOM guide shown');
   assert.equal(sp.laneLockBadgeEl.textContent, 'L LOCK · Space');
   assert.equal(overlayDrawCalls, 0, 'Space lane-lock press must not redraw static overlay');
 });
 
-test('SPAINT-CURSOR-02: Complex dynamic tools use separate cursorOverlay (never heavy overlay) with 0 shadowBlur and clean teardown', () => {
-  const h = loadSpaintHarness();
+test('SPAINT-CURSOR-PARITY: All 23 Spectral View tools (fast-sprite + dynamic + Morph sub-modes) achieve 0 overlay redraws, 0 reflows, 0 getImageData, 0 shadowBlur, and 0-frame first-hover latency', () => {
+  const h = loadSpaintHarness({ width: 1200, height: 248 });
   const { sp, detailCanvas, counters } = h;
-  sp.tool = 'harmonic';
-  sp.size = 24;
+  sp.size = 28;
+
+  // Warm geometry cache once
+  sp.tool = 'brush';
+  sp.onHover({ currentTarget: detailCanvas, clientX: 220, clientY: 140, shiftKey: false, altKey: false });
+  h.flushRaf();
 
   let overlayDrawCalls = 0;
   const origDraw = sp.draw.bind(sp);
   sp.draw = (...args) => { overlayDrawCalls++; return origDraw(...args); };
 
-  sp.onHover({ currentTarget: detailCanvas, clientX: 300, clientY: 160, shiftKey: false, altKey: false });
-  h.flushRaf();
+  const fastTools = ['morph', 'brush', 'noise', 'donor', 'fx', 'dodge', 'blur', 'smear', 'threshold', 'phase', 'width', 'freeze', 'eraser', 'spray', 'line', 'gradient'];
+  const dynamicTools = ['harmonic', 'formant', 'stamp', 'timbre', 'clone', 'partial', 'donorExtract'];
 
-  assert.equal(overlayDrawCalls, 0, 'Dynamic tool hover must not redraw heavy static overlay');
-  assert.ok(sp.cursorOverlay && sp.cursorOverlay.style.display === 'block', 'Dynamic tool draws onto separate cursorOverlay');
-  assert.equal(counters.shadowBlurNonZero, 0, 'Dynamic cursor overlay uses 0 shadowBlur');
+  // Test all 16 fast-sprite tools (including all Morph sub-modes)
+  for (const tool of fastTools) {
+    sp.tool = tool;
+    if (tool === 'morph') {
+      sp.morphMode = 'push';
+      sp.morphAxis = 'free';
+      sp.morphCursor = 'transparent';
+    }
+    const rectsBefore = counters.rectReads;
+    sp.onHover({ currentTarget: detailCanvas, clientX: 260, clientY: 160, shiftKey: false, altKey: false });
+    assert.equal(sp.spriteClip.style.display, 'block', `${tool}: GPU sprite shown immediately on first hover`);
+    assert.equal(sp.spriteEl.width, sp.spriteEl.height, `${tool}: 1:1 circular sprite backing buffer`);
+    assert.equal(sp.spriteEl.style.width, sp.spriteEl.style.height, `${tool}: 1:1 circular sprite CSS dimensions`);
 
-  // Switching back to morph hides cursorOverlay and activates GPU sprite
+    const strokesBefore = counters.strokes.get(sp.spriteEl) || 0;
+    for (let i = 0; i < 60; i++) {
+      h.advanceNow(4);
+      sp.onHover({ currentTarget: detailCanvas, clientX: 180 + i * 5, clientY: 100 + (i % 240), shiftKey: false, altKey: false });
+    }
+    h.flushRaf();
+    assert.equal(counters.strokes.get(sp.spriteEl), strokesBefore, `${tool}: 0 sprite redraws during 60 rapid hover moves`);
+    assert.equal(counters.rectReads - rectsBefore, 0, `${tool}: 0 layout reflows during hover`);
+  }
+
+  // Test all 7 Morph sub-modes + Shift vertical lock
   sp.tool = 'morph';
-  sp.onHover({ currentTarget: detailCanvas, clientX: 320, clientY: 170, shiftKey: false, altKey: false });
-  assert.equal(sp.cursorOverlay.style.display, 'none', 'cursorOverlay hidden when switching to fast GPU sprite tool');
-  assert.equal(sp.spriteClip.style.display, 'block', 'GPU sprite shown for morph');
+  for (const mode of ['push', 'expand', 'pinch', 'shear', 'relax', 'radial', 'tempo']) {
+    sp.morphMode = mode;
+    sp.morphAxis = 'free';
+    sp.onHover({ currentTarget: detailCanvas, clientX: 300, clientY: 180, shiftKey: false, altKey: false });
+    assert.equal(sp.spriteClip.style.display, 'block', `morph/${mode}: sprite visible`);
+    if (mode === 'push') {
+      sp.onHover({ currentTarget: detailCanvas, clientX: 310, clientY: 185, shiftKey: true, altKey: false });
+      assert.equal(detailCanvas.dataset.xweMorphStarCursor, undefined, 'morph/push + Shift restores OS cursor for vertical axis');
+    }
+  }
 
-  // Leave hides all cursor elements cleanly
+  // Test all 7 dynamic cursorOverlay tools: immediate first-hover draw (0-frame pop-in lag), rAF-coalesced moves, 0 heavy overlay draws
+  for (const tool of dynamicTools) {
+    sp.tool = tool;
+    sp.hideCursorLayer();
+    const rectsBefore = counters.rectReads;
+    sp.onHover({ currentTarget: detailCanvas, clientX: 280, clientY: 150, shiftKey: false, altKey: false });
+    assert.equal(sp.cursorOverlay.style.display, 'block', `${tool}: dynamic cursorOverlay shown immediately on first hover (0-frame delay)`);
+
+    const clearsAfterFirst = counters.clears.get(sp.cursorOverlay) || 0;
+    for (let i = 0; i < 60; i++) {
+      h.advanceNow(4);
+      sp.onHover({ currentTarget: detailCanvas, clientX: 200 + i * 4, clientY: 90 + (i % 250), shiftKey: false, altKey: false });
+    }
+    assert.equal(counters.clears.get(sp.cursorOverlay), clearsAfterFirst, `${tool}: 60 rapid moves coalesce into rAF`);
+    h.flushRaf();
+    assert.equal(counters.clears.get(sp.cursorOverlay), clearsAfterFirst + 1, `${tool}: 60 rapid moves draw cursorOverlay at most ONCE per frame`);
+    assert.equal(counters.rectReads - rectsBefore, 0, `${tool}: 0 layout reflows during hover`);
+  }
+
+  assert.equal(overlayDrawCalls, 0, 'Hovering across all 23 tools triggers 0 heavy overlay draw() calls');
+  assert.equal(counters.getImageDataCalls, 0, 'Hovering across all 23 tools triggers 0 getImageData() stalls');
+  assert.equal(counters.putImageDataCalls, 0, 'Hovering across all 23 tools triggers 0 putImageData() calls');
+  assert.equal(counters.shadowBlurNonZero, 0, 'Hovering across all 23 tools triggers 0 WebKitGTK shadowBlur passes');
+
+  // Clean teardown
   sp.onLeave({ currentTarget: detailCanvas });
   assert.equal(sp.spriteClip.style.display, 'none');
-  assert.equal(sp.mirrorClip.style.display, 'none');
-  assert.equal(sp.hzBadgeEl.style.display, 'none');
-
-  // Dispose removes all cursor DOM nodes
+  assert.equal(sp.cursorOverlay.style.display, 'none');
   sp.dispose();
   assert.equal(sp.spriteClip, null);
   assert.equal(sp.cursorOverlay, null);
   assert.equal(sp.hzBadgeEl, null);
   assert.equal(sp.laneLockEl, null);
+  assert.equal(sp._spriteBaseEl, null);
+  assert.equal(sp._starLensCanvas, null);
+  assert.equal(sp._starPatchCanvas, null);
+  assert.equal(sp._lensState, null);
 });
 
-test('SPAINT-CURSOR-02: CSS z-index stack keeps cursor layers above paint overlay and below freq-scroll & playhead', () => {
+test('SPAINT-CURSOR-PARITY: Desktop bridge yields background prewarmer during pointermove & wheel, and CSS promotes all cursor layers to GPU', () => {
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
+  assert.match(bridgeSrc, /addEventListener\(\s*'pointermove'\s*,\s*markMove/, 'Desktop prewarmer yields during active pointermove cursor motion');
+  assert.match(bridgeSrc, /addEventListener\(\s*'wheel'\s*,\s*markMove/, 'Desktop prewarmer yields during wheel zoom/scroll');
+
   const css = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');
   const zOf = sel => {
     const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[^}]*z-index:(\\d+)').exec(css);
@@ -371,4 +507,9 @@ test('SPAINT-CURSOR-02: CSS z-index stack keeps cursor layers above paint overla
   assert.ok(zClip > zOv && zClip < zScroll, `cursorClip (${zClip}) between overlay (${zOv}) and scroll (${zScroll})`);
   assert.ok(zHz > zOv && zHz < zScroll, `cursorHz (${zHz}) between overlay (${zOv}) and scroll (${zScroll})`);
   assert.ok(zPlay > zClip && zPlay > zScroll, `playhead (${zPlay}) stays above all spectral cursor layers`);
+
+  assert.match(css, /\.xwe-paint-cursor-overlay\{[^}]*contain:layout style[^}]*transform:translateZ\(0\)[^}]*backface-visibility:hidden/,
+    'cursorOverlay is promoted to its own GPU compositor layer for WebKitGTK parity');
+  assert.match(css, /\.xwe-paint-cursor-sprite\{[^}]*will-change:transform[^}]*backface-visibility:hidden/,
+    'cursor sprite uses GPU-promoted transform layer');
 });

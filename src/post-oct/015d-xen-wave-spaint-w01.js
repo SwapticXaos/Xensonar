@@ -724,7 +724,7 @@ class SpectralPaint{
   this._tracksCache=null;this._pHover=null;this._partialDragging=false;this._pSliderTimer=0;this._pDragCommitTimer=0;this._noticeTimer=0;
   this.arrowHold={};
   this.laneLock=null;this._spaceHeld=false;this._spaceDownAt=0;this._spaceUsed=false;this._lastPtr=null;
-  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._edgeMask=0;this._spriteKey='';this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._hzTxt='';this._laneLockKey='';this._laneLockTxt='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._lensFrame=0;this._lensState=null;this._lensDrawnKey='';this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._edgeMask=0;this._spriteKey='';this._spriteInfo=null;this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._hzTxt='';this._laneLockKey='';this._laneLockTxt='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   const isSpaceEvent=e=>e&&(e.code==='Space'||e.key===' ');
   /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
@@ -1206,9 +1206,10 @@ class SpectralPaint{
   this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.liveGridGroup=this.buildLiveGridGroup();this.fxGroup=this.buildFxGroup();this.extractGroup=this.buildExtractGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
   this.cloneSnapBtn.classList.add('xwe-paint-seg');
   ctx.append(this.cloneModes,this.cloneShapeSeg,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.morphCrossSeg,this.starSpaceSeg,this.morphQualSeg,this.phaseModes,this.vowelSeg,this.stampGroup);
+  const cursorOnlyParams=new Set(['size','hardness','roundness','angle','flow']);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
-   input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();this.requestDraw()});
+   input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();if(cursorOnlyParams.has(key)&&!this.stroke&&this.usesFastSprite()){if(this.hover)this.updateCursorImmediate(null,true)}else this.requestDraw()});
    wrap.append($('span',{class:'xwe-paint-label'},label),input,out);return wrap};
   const pct=v=>Math.round(v*100)+' %';
   const params=$('div',{class:'xwe-paint-params'});
@@ -3823,8 +3824,9 @@ class SpectralPaint{
   const entry=MORPH_CURSOR_MODES.find(m=>m[0]===mode)||MORPH_CURSOR_MODES[0];
   this.morphCursor=entry[0];
   try{root.localStorage?.setItem(MORPH_CURSOR_KEY,entry[0])}catch{}
-  for(const inst of live){if(inst!==this){inst.morphCursor=entry[0];inst.sync()}}
+  for(const inst of live){if(inst!==this){inst.morphCursor=entry[0];inst.sync();if(inst.hover)inst.updateCursorImmediate(null,true)}}
   this.sync();
+  if(this.hover)this.updateCursorImmediate(null,true);
   if(announce)this.notice(`Star cursor: ${entry[1]} — ${entry[2]}`,2600);
  }
  cycleMorphCursor(){
@@ -4155,7 +4157,7 @@ class SpectralPaint{
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
  geometry(clientX,clientY,lockLane=null,cachedRect=null){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas(),g0=this._ovGeo;
-  const rect=cachedRect||(g0&&g0.canvas===canvas&&g0.rect?.width>0&&performance.now()-g0.at<2000?g0.rect:canvas.getBoundingClientRect());
+  const rect=cachedRect||(g0&&g0.canvas===canvas&&g0.rect?.width>0&&performance.now()-g0.at<15000?g0.rect:canvas.getBoundingClientRect());
   const view=this.activeViewport(),span=Math.max(1,view.end-view.start),f=this.fv();
   const stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height,y=clientY-rect.top,lane=lockLane??(stereo&&y>=laneH?1:0);
   const uRaw=f.lo+(f.hi-f.lo)*(1-(y-lane*laneH)/laneH),u=clamp(uRaw,0,1),xNorm=(clientX-rect.left)/rect.width,frameRaw=view.start+xNorm*span,frame=view.start+clamp(xNorm,0,1)*span;
@@ -5032,7 +5034,7 @@ class SpectralPaint{
   const canvas=this.targetCanvas(),parent=canvas?.parentElement;
   if(!canvas)return null;
   const now=performance.now(),g0=this._ovGeo;
-  if(!force&&g0&&g0.canvas===canvas&&g0.parent===parent&&g0.rect?.width>0&&g0.rect?.height>0&&now-g0.at<2000){
+  if(!force&&g0&&g0.canvas===canvas&&g0.parent===parent&&g0.rect?.width>0&&g0.rect?.height>0&&now-g0.at<15000){
    return g0;
   }
   if(parent)this.watchOverlayGeometry(canvas,parent);
@@ -5410,10 +5412,12 @@ class SpectralPaint{
    const msLbl=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(1)+'s':this.loupeMs+'ms',octLbl=full?'Full':(lp.oct||this.loupeOct).toFixed(1)+' oct';
    ctx.fillText(`listening · ${msLbl} · ${octLbl}`,x0+2*k,Math.max(laneTop+11*k,y0-2*k));ctx.restore();
   }
-  this.updateCursorImmediate(geo);
+  this.updateCursorImmediate(geo,true);
  }
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
  hideFastSprites(){
+  if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+  this._lensState=null;this._lensDrawnKey='';
   if(this.spriteClip&&this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
   if(this.mirrorClip&&this.mirrorClip.style.display!=='none')this.mirrorClip.style.display='none';
   if(this.hzBadgeEl&&this.hzBadgeEl.style.display!=='none')this.hzBadgeEl.style.display='none';
@@ -5494,92 +5498,165 @@ class SpectralPaint{
   }
   ctx.moveTo(hx,hy-.22*sry);ctx.lineTo(hx+.22*srx,hy);ctx.lineTo(hx,hy+.22*sry);ctx.lineTo(hx-.22*srx,hy);ctx.closePath();
  }
- /* SPAINT-CURSOR-02: zero getImageData GPU-readback stalls, zero shadowBlur Gaussian passes.
-    Complement/Same/Transparent render once into the cached GPU sprite with crisp 2-pass dark halo + bright core + center pip;
-    Negative uses pure white fill with GPU compositor mix-blend-mode:difference for true 0 ms pixel inversion. */
- drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof){
+ /* Pure GPU-to-GPU live lens for Morph Chaos Star ('complement' & 'negative'):
+    blits only the tiny star-sized patch from the spectrogram (+ live warp overlay when active)
+    and applies W3C canvas blend modes ('difference' + 'luminosity') directly on GPU —
+    ZERO getImageData() stalls, ZERO shadowBlur, ZERO stacking-context mix-blend-mode breakage. */
+ drawChaosStarLens(ctx,hx,hy,srx,sry,cm,lensSrc){
+  const srcCanvas=lensSrc?.canvas,rect=lensSrc?.rect;
+  if(!srcCanvas||!rect||!(srcCanvas.width>0&&srcCanvas.height>0&&rect.width>0&&rect.height>0))return false;
+  const lw=Math.max(4,Math.ceil(srx*2)),lh=Math.max(4,Math.ceil(sry*2));
+  let lens=this._starLensCanvas;
+  if(!lens)lens=this._starLensCanvas=document.createElement('canvas');
+  if(lens.width!==lw||lens.height!==lh){lens.width=lw;lens.height=lh}
+  const lctx=lens.getContext('2d');if(!lctx)return false;
+  const cw=srcCanvas.width,ch=srcCanvas.height;
+  const sk=cw/rect.width,sky=ch/rect.height;
+  const dprX=lensSrc.dprX||lensSrc.dpr||1,dprY=lensSrc.dprY||lensSrc.dpr||1;
+  const halfCssX=srx/dprX,halfCssY=sry/dprY;
+  const sx0=(lensSrc.cx-halfCssX)*sk,sy0=(lensSrc.cy-halfCssY)*sky;
+  const sw0=(halfCssX*2)*sk,sh0=(halfCssY*2)*sky;
+  if(!(sw0>1e-3&&sh0>1e-3))return false;
+  const x0=clamp(sx0,0,cw),y0=clamp(sy0,0,ch);
+  const x1=clamp(sx0+sw0,0,cw),y1=clamp(sy0+sh0,0,ch);
+  const sw=x1-x0,sh=y1-y0;
+  const dx=((x0-sx0)/sw0)*lw,dy=((y0-sy0)/sh0)*lh;
+  const dw=(sw/sw0)*lw,dh=(sh/sh0)*lh;
+  const liveOv=lensSrc.overlay&&lensSrc.overlay.style?.display==='block'&&lensSrc.overlay.width===cw&&lensSrc.overlay.height===ch?lensSrc.overlay:null;
+  if(cm==='complement'){
+   /* Single-read GPU patch: copy srcCanvas (+ liveOv) ONCE into tiny local _starPatchCanvas,
+      so WebKitGTK never reads the large spectrogram canvas twice per frame. */
+   let patch=this._starPatchCanvas;
+   if(!patch)patch=this._starPatchCanvas=document.createElement('canvas');
+   if(patch.width!==lw||patch.height!==lh){patch.width=lw;patch.height=lh}
+   const pctx=patch.getContext('2d');if(!pctx)return false;
+   pctx.save();
+   pctx.globalCompositeOperation='source-over';
+   pctx.fillStyle='#050a14';
+   pctx.fillRect(0,0,lw,lh);
+   if(sw>0&&sh>0&&dw>0&&dh>0){
+    pctx.drawImage(srcCanvas,x0,y0,sw,sh,dx,dy,dw,dh);
+    if(liveOv)pctx.drawImage(liveOv,x0,y0,sw,sh,dx,dy,dw,dh);
+   }
+   pctx.restore();
+   lctx.save();
+   lctx.globalCompositeOperation='source-over';
+   lctx.drawImage(patch,0,0);
+   lctx.globalCompositeOperation='difference';
+   lctx.fillStyle='#ffffff';
+   lctx.fillRect(0,0,lw,lh);
+   /* Restore exact original spectrogram luminance from tiny local patch: light stays light, dark stays dark */
+   lctx.globalCompositeOperation='luminosity';
+   lctx.drawImage(patch,0,0);
+   lctx.globalCompositeOperation='source-over';
+   lctx.restore();
+  }else{
+   lctx.save();
+   lctx.globalCompositeOperation='source-over';
+   lctx.fillStyle='#050a14';
+   lctx.fillRect(0,0,lw,lh);
+   if(sw>0&&sh>0&&dw>0&&dh>0){
+    lctx.drawImage(srcCanvas,x0,y0,sw,sh,dx,dy,dw,dh);
+    if(liveOv)lctx.drawImage(liveOv,x0,y0,sw,sh,dx,dy,dw,dh);
+   }
+   /* Exact 180° RGB inversion: true photographic negative */
+   lctx.globalCompositeOperation='difference';
+   lctx.fillStyle='#ffffff';
+   lctx.fillRect(0,0,lw,lh);
+   lctx.globalCompositeOperation='source-over';
+   lctx.restore();
+  }
+  ctx.save();
+  this.traceChaosStar(ctx,hx,hy,srx,sry);
+  ctx.clip();
+  ctx.drawImage(lens,hx-srx,hy-sry,srx*2,sry*2);
+  ctx.restore();
+  return true;
+ }
+ drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,lensSrc=null){
   const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
   const [cr,cg,cb]=compRgb(pr,pg,pb);
-  const lw=Math.min(1.3*k,Math.max(.85*k,srx*.07));
+  const lw=Math.min(1.15*k,Math.max(.75*k,srx*.045));
   ctx.save();
-  if(cm==='negative'){
-   this.traceChaosStar(ctx,hx,hy,srx,sry);
-   ctx.fillStyle='rgba(255,255,255,.92)';ctx.fill();
-   ctx.lineJoin='miter';ctx.miterLimit=6;ctx.lineWidth=lw;ctx.strokeStyle='#ffffff';ctx.stroke();
-   ctx.restore();return;
-  }
-  if(cm==='complement'){
-   this.traceChaosStar(ctx,hx,hy,srx,sry);
-   const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
-   gRad.addColorStop(0,`rgba(${cr},${cg},${cb},.34)`);
-   gRad.addColorStop(1,`rgba(${cr},${cg},${cb},.14)`);
-   ctx.fillStyle=gRad;ctx.fill();
+  if(cm==='complement'||cm==='negative'){
+   const drewLens=lensSrc?this.drawChaosStarLens(ctx,hx,hy,srx,sry,cm,lensSrc):false;
+   if(!drewLens){
+    this.traceChaosStar(ctx,hx,hy,srx,sry);
+    ctx.fillStyle=cm==='negative'?'rgba(255,255,255,.18)':`rgba(${cr},${cg},${cb},.22)`;
+    ctx.fill();
+   }
   }else if(cm==='same'){
    this.traceChaosStar(ctx,hx,hy,srx,sry);
    const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
-   gRad.addColorStop(0,`rgba(${hr},${hg},${hb},.24)`);
-   gRad.addColorStop(1,`rgba(${pr},${pg},${pb},.38)`);
+   gRad.addColorStop(0,`rgba(${hr},${hg},${hb},.20)`);
+   gRad.addColorStop(1,`rgba(${pr},${pg},${pb},.30)`);
    ctx.fillStyle=gRad;ctx.fill();
   }
+  /* Delicate crisp Chaos Star silhouette (preserves fine barbed rays & center diamond without chunky borders or center dots) */
   this.traceChaosStar(ctx,hx,hy,srx,sry);
   ctx.lineJoin='miter';ctx.miterLimit=6;
-  ctx.lineWidth=lw*2.35;ctx.strokeStyle='rgba(2,6,23,.86)';ctx.stroke();
+  ctx.lineWidth=lw+.65*k;ctx.strokeStyle='rgba(2,6,23,.40)';ctx.stroke();
   ctx.lineWidth=lw;
-  ctx.strokeStyle=cm==='complement'?`rgba(${cr},${cg},${cb},.96)`:cm==='same'?`rgba(${hr},${hg},${hb},.96)`:'rgba(244,250,255,.92)';
+  ctx.strokeStyle=cm==='complement'?`rgba(${cr},${cg},${cb},.88)`:cm==='same'?`rgba(${hr},${hg},${hb},.90)`:cm==='negative'?'rgba(255,255,255,.72)':'rgba(255,255,255,.90)';
   ctx.stroke();
-  /* pinpoint center dot so 1:1 targeting stays unmistakable with OS cursor hidden */
-  ctx.fillStyle='rgba(2,6,23,.9)';ctx.beginPath();ctx.arc(hx,hy,Math.max(1.6*k,lw*1.4),0,TAU);ctx.fill();
-  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(hx,hy,Math.max(.9*k,lw*.7),0,TAU);ctx.fill();
   ctx.restore();
  }
  renderCursorSprite(tool,k,ky){
-  const dpr=Math.min(2,Math.max(1,Math.round(k*4)/4));
-  const yRatio=ky/Math.max(1e-6,k);
+  const dpr=Math.min(2,Math.max(1,Math.round((root.devicePixelRatio||k||1)*4)/4));
   const sz=Math.max(4,this.size||16);
   const isTip=TIP_TOOLS.has(tool),air=isTip&&this.flow<1;
   const m=tool==='morph'?this.morphMode:'',ax=tool==='morph'?(this.hover?.shift?'vert':(this.morphAxis||'free')):'';
   const cm=tool==='morph'&&m==='push'&&ax==='free'?(this.morphCursor||'complement'):'';
+  const isLens=cm==='complement'||cm==='negative';
   const prof=cm?root.__XenWaveUIW01?.spectralProfile?.()||'turquoise':'';
   const tipKey=isTip?`${this.hardness.toFixed(3)}|${this.profile}|${this.profile==='custom'?this.curve.map(v=>v.toFixed(2)).join(','):''}|${this.roundness.toFixed(3)}|${this.angle}|${air?1:0}`:(this.hardness<.95&&tool!=='spray'?this.hardness.toFixed(3):'1');
-  const key=`${tool}|${sz}|${dpr}|${yRatio.toFixed(3)}|${tipKey}|${m}|${ax}|${cm}|${prof}`;
-  const pad=Math.ceil(sz*Math.max(1,yRatio)+(air?7:4))+4;
-  if(this._spriteKey===key&&this._spritePad===pad)return pad;
-  this._spriteKey=key;this._spritePad=pad;
+  const key=`${tool}|${sz}|${dpr}|${tipKey}|${m}|${ax}|${cm}|${prof}`;
+  const pad=Math.ceil(sz+(air?7:4))+4;
+  if(this._spriteKey===key&&this._spriteInfo&&this._spriteInfo.pad===pad)return {...this._spriteInfo,rebuilt:false};
+  this._spriteKey=key;
   const cssSize=pad*2,bw=Math.max(8,Math.ceil(cssSize*dpr)),bh=bw;
   const el=this.spriteEl;
   if(el.width!==bw||el.height!==bh){el.width=bw;el.height=bh}
   const cssPx=cssSize+'px';
   if(el.style.width!==cssPx)el.style.width=cssPx;
   if(el.style.height!==cssPx)el.style.height=cssPx;
-  const wantBlend=cm==='negative'?'difference':'';
-  if(el.style.mixBlendMode!==wantBlend)el.style.mixBlendMode=wantBlend;
-  const ctx=el.getContext('2d');if(!ctx)return pad;
+  if(el.style.mixBlendMode!=='')el.style.mixBlendMode='';
+  /* For live-lens Chaos Star modes ('complement'/'negative'), cache the outer brush ring on a tiny
+     offscreen base canvas so each lens update only copies the ring + blits the tiny star patch. */
+  let targetEl=el;
+  if(isLens){
+   if(!this._spriteBaseEl)this._spriteBaseEl=document.createElement('canvas');
+   if(this._spriteBaseEl.width!==bw||this._spriteBaseEl.height!==bh){this._spriteBaseEl.width=bw;this._spriteBaseEl.height=bh}
+   targetEl=this._spriteBaseEl;
+  }
+  const ctx=targetEl.getContext('2d');
+  const hx=bw/2,hy=bh/2,r=sz*dpr,ry=r;
+  const srx=Math.min(r*.74,Math.max(r*.52,36*dpr)),sry=srx;
+  const info={pad,dpr,bw,bh,hx,hy,srx,sry,isLens,cm,prof};
+  this._spriteInfo=info;
+  if(!ctx)return {...info,rebuilt:true};
   ctx.clearRect(0,0,bw,bh);
-  const hx=bw/2,hy=bh/2,r=sz*dpr,ry=sz*dpr*yRatio;
   const strokeDual=(lw,col)=>{
-   if(cm!=='negative'){ctx.strokeStyle='rgba(2,6,23,.82)';ctx.lineWidth=lw+1.8*dpr;ctx.stroke()}
+   ctx.strokeStyle='rgba(2,6,23,.46)';ctx.lineWidth=lw+.85*dpr;ctx.stroke();
    ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
   };
   ctx.save();
   if(isTip){
-   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
-   if(cm!=='negative'){
-    const gr=ctx.createRadialGradient(0,0,0,0,0,r);
-    for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
-    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
-   }
+   ctx.save();ctx.translate(hx,hy);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
+   const gr=ctx.createRadialGradient(0,0,0,0,0,r);
+   for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
+   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
    ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();
-   strokeDual(1.3*dpr,cm==='negative'?'rgba(255,255,255,.9)':'rgba(255,255,255,.92)');
-   if(air){ctx.setLineDash([2*dpr,4*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*dpr,ry+4*dpr,0,0,TAU);strokeDual(1.2*dpr,'rgba(255,255,255,.85)');ctx.setLineDash([])}
+   strokeDual(1.2*dpr,'rgba(255,255,255,.90)');
+   if(air){ctx.setLineDash([2*dpr,4*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*dpr,ry+4*dpr,0,0,TAU);strokeDual(1.15*dpr,'rgba(255,255,255,.85)');ctx.setLineDash([])}
   }else{
-   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);strokeDual(1.3*dpr,'rgba(255,255,255,.92)');
-   if(this.hardness<.95&&tool!=='spray'){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([3*dpr,3*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);strokeDual(1.2*dpr,'rgba(255,255,255,.9)');ctx.restore()}
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);strokeDual(1.2*dpr,'rgba(255,255,255,.90)');
+   if(this.hardness<.95&&tool!=='spray'){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([3*dpr,3*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);strokeDual(1.1*dpr,'rgba(255,255,255,.88)');ctx.restore()}
   }
   if(tool==='morph'){
    const a=r*.5,ay=ry*.5,t=4*dpr,inward=m==='pinch',arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
    if(m==='push'&&ax==='free'){
-    if(cm&&cm!=='off'){
-     const srx=Math.min(r*.74,Math.max(r*.52,36*dpr)),sry=srx*(ry/Math.max(1e-6,r));
+    if(cm&&cm!=='off'&&!isLens){
      this.drawChaosStarTo(ctx,hx,hy,srx,sry,dpr,cm,prof);
     }
    }else{
@@ -5597,18 +5674,31 @@ class SpectralPaint{
      if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
      else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
     }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
-    strokeDual(1.3*dpr,'rgba(255,255,255,.92)');
+    strokeDual(1.2*dpr,'rgba(255,255,255,.90)');
    }
   }
   ctx.restore();
-  return pad;
+  return {...info,rebuilt:true};
+ }
+ compositeChaosStarLens(){
+  const st=this._lensState;
+  if(!st||!this.spriteEl||!this._spriteBaseEl)return;
+  const {info,canvas,overlay,cx,cy,rect}=st;
+  const ctx=this.spriteEl.getContext('2d');if(!ctx)return;
+  ctx.clearRect(0,0,info.bw,info.bh);
+  ctx.drawImage(this._spriteBaseEl,0,0);
+  this.drawChaosStarTo(ctx,info.hx,info.hy,info.srx,info.sry,info.dpr,info.cm,info.prof,{canvas,overlay,cx,cy,rect,dpr:info.dpr});
+ }
+ requestLensComposite(){
+  if(typeof root.requestAnimationFrame!=='function'){this.compositeChaosStarLens();return}
+  if(this._lensFrame)return;
+  this._lensFrame=root.requestAnimationFrame(()=>{this._lensFrame=0;this.compositeChaosStarLens()});
  }
  renderMirrorSprite(tool,k,ky){
-  const dpr=Math.min(2,Math.max(1,Math.round(k*4)/4));
-  const yRatio=ky/Math.max(1e-6,k);
+  const dpr=Math.min(2,Math.max(1,Math.round((root.devicePixelRatio||k||1)*4)/4));
   const sz=Math.max(4,this.size||16),isTip=TIP_TOOLS.has(tool);
-  const key=`${isTip?1:0}|${sz}|${dpr}|${yRatio.toFixed(3)}|${isTip?this.roundness.toFixed(3)+'|'+this.angle:''}`;
-  const pad=Math.ceil(sz*Math.max(1,yRatio)+4)+4;
+  const key=`${isTip?1:0}|${sz}|${dpr}|${isTip?this.roundness.toFixed(3)+'|'+this.angle:''}`;
+  const pad=Math.ceil(sz+4)+4;
   if(this._mirrorKey===key&&this._mirrorPad===pad)return pad;
   this._mirrorKey=key;this._mirrorPad=pad;
   const cssSize=pad*2,bw=Math.max(8,Math.ceil(cssSize*dpr));
@@ -5619,12 +5709,12 @@ class SpectralPaint{
   if(el.style.height!==cssPx)el.style.height=cssPx;
   const ctx=el.getContext('2d');if(!ctx)return pad;
   ctx.clearRect(0,0,bw,bw);
-  const hx=bw/2,hy=bw/2,r=sz*dpr,ry=sz*dpr*yRatio;
+  const hx=bw/2,hy=bw/2,r=sz*dpr,ry=r;
   ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.translate(hx,hy);
-  if(isTip){ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU)}
+  if(isTip){ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU)}
   else{ctx.beginPath();ctx.ellipse(0,0,r,ry,0,0,TAU)}
   ctx.restore();
-  ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*dpr;ctx.stroke();ctx.restore();
+  ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.90)';ctx.lineWidth=1.2*dpr;ctx.stroke();ctx.restore();
   return pad;
  }
  updateLaneLockGuide(geo,doc,cx,cy){
@@ -5677,7 +5767,7 @@ class SpectralPaint{
  /* SPAINT-CURSOR-02: synchronous GPU-composited cursor move on pointermove.
     Fast sprite tools (Morph Chaos Star, Brush, Eraser, Dodge, Blur, FX, Donor, ...) move via a single translate3d() —
     ZERO overlay redraws, ZERO getImageData GPU stalls, ZERO shadowBlur, ZERO layout reflows! */
- updateCursorImmediate(geoHint=null){
+ updateCursorImmediate(geoHint=null,forceLens=false){
   const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
   const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
   const show=!!(this.hover&&this.painting()&&!onResizeEdge&&this.spectral()&&ed.overlay&&doc&&canvas);
@@ -5691,13 +5781,19 @@ class SpectralPaint{
   const tool=this.tool;
   if(!this.usesFastSprite(tool)){
    this.hideFastSprites();
-   this.requestCursorDraw();
+   if(!this.cursorOverlay||this.cursorOverlay.style.display!=='block'){
+    if(this._curFrame){root.cancelAnimationFrame?.(this._curFrame);this._curFrame=0}
+    this.drawCursorOverlay(geo);
+   }else{
+    this.requestCursorDraw();
+   }
    return;
   }
   this.hideCursorOverlay();
   this.ensureSpriteLayers(parent);
+  const wasHidden=this.spriteClip.style.display!=='block';
   const k=canvas.width/Math.max(1,rect.width),ky=canvas.height/Math.max(1,rect.height);
-  const pad=this.renderCursorSprite(tool,k,ky);
+  const info=this.renderCursorSprite(tool,k,ky),pad=info.pad;
   const stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const lane=activeLane??(stereo&&cy>=laneH?1:0);
@@ -5710,9 +5806,24 @@ class SpectralPaint{
    this.spriteClip.style.width=rect.width+'px';
    this.spriteClip.style.height=laneH+'px';
   }
-  if(this.spriteClip.style.display!=='block')this.spriteClip.style.display='block';
+  if(wasHidden)this.spriteClip.style.display='block';
   const relY=cy-lane*laneH;
   this.spriteEl.style.transform=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
+  if(info.isLens){
+   const lensKey=`${this._spriteKey}|${Math.round(cx*2)}|${Math.round(cy*2)}`;
+   this._lensState={info,canvas,overlay:this.overlay,cx,cy,rect,key:lensKey};
+   if(forceLens||wasHidden||info.rebuilt){
+    if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+    this._lensDrawnKey=lensKey;
+    this.compositeChaosStarLens();
+   }else if(this._lensDrawnKey!==lensKey){
+    this._lensDrawnKey=lensKey;
+    this.requestLensComposite();
+   }
+  }else{
+   if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+   this._lensState=null;this._lensDrawnKey='';
+  }
   if(stereo&&ed.channel==='all'){
    this.ensureMirrorLayers(parent);
    const mPad=this.renderMirrorSprite(tool,k,ky);
@@ -5983,7 +6094,7 @@ class SpectralPaint{
     if(cm!=='off'){
      const srx=Math.min(r*.74,Math.max(r*.52,36*k)),sry=srx*(ry/Math.max(1e-6,r));
      const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise';
-     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof);
+     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof,{canvas:this.targetCanvas(),overlay:this.overlay,cx:this.hover.x-rect.left,cy:this.hover.y-rect.top,rect,dprX:k,dprY:ky});
     }
    }else{
     ctx.beginPath();
@@ -6035,7 +6146,7 @@ class SpectralPaint{
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

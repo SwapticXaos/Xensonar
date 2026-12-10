@@ -2150,8 +2150,8 @@ body.xwe-song-part-dragging{cursor:grabbing!important;user-select:none!important
 .xwe-paint-bar .xwe-paint-apply:hover:not(:disabled){background:#0e7490;border-color:#67e8f9}
 .xwe-paint-bar[data-suggest-apply="true"] .xwe-paint-apply:not(:disabled){background:#854d0e;border-color:#fbbf24;color:#fef9c3;box-shadow:0 0 10px rgba(251,191,36,.35)}
 .xwe-head .xwe-head-actions .xwe-btn-play[data-rendering="true"]{background:rgba(14,116,144,.42);border-color:#22d3ee;color:#cffafe}
-.xwe-paint-overlay{position:absolute;margin:0!important;pointer-events:none;z-index:21;display:none}
-.xwe-paint-cursor-overlay{position:absolute;margin:0!important;pointer-events:none;z-index:22;display:none}
+.xwe-paint-overlay{position:absolute;margin:0!important;pointer-events:none;z-index:21;display:none;contain:layout style}
+.xwe-paint-cursor-overlay{position:absolute;margin:0!important;pointer-events:none;z-index:22;display:none;contain:layout style;transform:translateZ(0);backface-visibility:hidden}
 .xwe-paint-cursor-clip{position:absolute;margin:0!important;pointer-events:none;overflow:hidden;z-index:23;display:none;contain:layout style}
 .xwe-paint-cursor-sprite{position:absolute;left:0;top:0;margin:0!important;pointer-events:none;display:block;will-change:transform;backface-visibility:hidden}
 .xwe-paint-lane-lock{position:absolute;margin:0!important;pointer-events:none;z-index:23;display:none;box-sizing:border-box;border-top:1.5px dashed rgba(103,232,249,.95);border-bottom:1.5px dashed rgba(103,232,249,.95);contain:layout style}

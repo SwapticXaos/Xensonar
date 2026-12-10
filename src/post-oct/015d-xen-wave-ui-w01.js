@@ -795,7 +795,7 @@ class Editor{
   this.applySavedDetailHeight(false);
   this.detailResizeMove=e=>{
    const g=this.paint?._ovGeo,now=performance.now();
-   let r=g&&g.canvas===canvas&&g.rect?.width&&now-g.at<2000?g.rect:null;
+   let r=g&&g.canvas===canvas&&g.rect?.width&&now-g.at<15000?g.rect:null;
    if(!r){
     const c=this._detailRectCache;
     if(c&&now-c.at<1000)r=c.rect;

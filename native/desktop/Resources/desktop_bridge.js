@@ -428,8 +428,14 @@
     let prewarmScheduled = false;
     let lastUserInputMs = 0;
     const markInput = () => { lastUserInputMs = performance.now(); };
+    const markMove = () => {
+      const now = performance.now();
+      if (now - lastUserInputMs > 120) lastUserInputMs = now;
+    };
     document.addEventListener('pointerdown', markInput, { capture: true, passive: true });
     document.addEventListener('keydown', markInput, { capture: true, passive: true });
+    document.addEventListener('pointermove', markMove, { capture: true, passive: true });
+    document.addEventListener('wheel', markMove, { capture: true, passive: true });
     const warmOne = (kind, key) => {
       const loader = window.__XenLazyLoader;
       if (!loader || typeof loader.isLoaded !== 'function') return false;
