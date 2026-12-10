@@ -468,10 +468,10 @@ class Engine{
   for(const v of [...this.voices])if(changed.has(v.clipId)){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.006);v.src.stop(now+.05)}catch{}this.voices.delete(v)}
   for(const k of [...this.keys])if(changed.has(k.slice(k.indexOf('|')+1)))this.keys.delete(k);
   this.schedule();return false}
- position(){if(!this.playing||!this.ctx)return null;const now=this.ctx.currentTime,spb=this.spb();for(const s of this.segs){const end=Number.isFinite(s.b)?s.t+(s.b-s.a)*spb:Infinity;if(now>=s.t&&now<end)return s.a+(now-s.t)/spb}
+ position(rafMs){if(!this.playing||!this.ctx)return null;const vc=globalThis.__XenVisualClock;let now;if(Number.isFinite(rafMs)&&vc){const s0=this.segs[0];if(!this._vclk||this._vclkSeg!==s0){this._vclkSeg=s0;this._vclk=s0?vc.create(this.ctx,s0.t):null}now=s0&&this._vclk?(s0.t+vc.step(this._vclk,this.ctx,s0.t,rafMs)):vc.audioNow(this.ctx)}else{now=vc?vc.audioNow(this.ctx):this.ctx.currentTime}const spb=this.spb();for(const s of this.segs){const end=Number.isFinite(s.b)?s.t+(s.b-s.a)*spb:Infinity;if(now>=s.t&&now<end)return s.a+(now-s.t)/spb}
   const s=this.segs[0];return s?Math.max(s.a,s.a+(now-s.t)/spb):null}
  level(){return this.peakOf(this.meter)}
- stop(){this.playing=false;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
+ stop(){this.playing=false;this._vclk=null;this._vclkSeg=null;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
   if(ctx){const now=ctx.currentTime;for(const v of this.voices){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.008);v.src.stop(now+.06)}catch{}}}this.voices.clear();
   const chains=[...this.chains.values()],master=this.master,meter=this.meter,rev=this.rev,mg=this.metroGain,strip=this.strip,spi=this.spi,psyb=this.psyb;this.metroGain=null;this.strip=null;this.spi=null;this.psyb=null;this.chains.clear();this.master=null;this.meter=null;this.rev=null;
   setTimeout(()=>{for(const c of chains){try{c.input.disconnect();c.output.disconnect()}catch{}this.untap(c.tap);try{c.fx?.dispose()}catch{}try{c.eq?.dispose?.()}catch{}}try{mg?.disconnect()}catch{}try{rev?.input.disconnect();rev?.conv.disconnect()}catch{}try{master?.disconnect()}catch{}try{strip?.dispose()}catch{}try{spi?.dispose()}catch{}try{psyb?.dispose()}catch{}this.untap(meter)},120);this.keys.clear();this.segs=[]}
@@ -605,16 +605,16 @@ const CSS=`.xmt{color:#e7e5e4;font:13px/1.35 system-ui,sans-serif;max-width:1500
 .xmt .trk.mini .clip .sp{top:0}.xmt .trk.mini .clip .sp .spp,.xmt .trk.mini .clip .sp .sps{font-size:0}
 .xmt .clip[aria-selected=true]{outline:2px solid #fde68a;z-index:2}.xmt .clip.muted{opacity:.45}.xmt .clip.bad{--c:#ef4444!important}
 .xmt .clip .rep{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(253,230,138,.5);pointer-events:none}
-.xmt .ph{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fbbf24;pointer-events:none;z-index:5;display:none;will-change:transform}
+.xmt .ph{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fbbf24;pointer-events:none;z-index:5;display:none;will-change:transform;backface-visibility:hidden}
 .xmt .mk{position:absolute;top:0;height:28px;width:0;padding:0;border:0;border-left:2px solid #f472b6;background:transparent;cursor:pointer;z-index:2;color:#f9a8d4;font-size:10px;text-align:left}.xmt .mk span{position:absolute;bottom:0;left:2px;white-space:nowrap;background:rgba(17,17,19,.8);padding:0 3px;border-radius:0 3px 3px 0;max-width:110px;overflow:hidden;text-overflow:ellipsis}.xmt .mk::before{content:'';position:absolute;top:0;left:0;border:5px solid transparent;border-top-color:#f472b6;border-left-color:#f472b6}
 .xmt .trk.frozen .lane{opacity:.42;filter:saturate(.3)}.xmt .trk.frozen .clip{pointer-events:none}
 .xmt .band{position:fixed;border:1px solid #fde68a;background:rgba(253,230,138,.12);pointer-events:none;z-index:50}
 .xmt .cur{position:absolute;top:0;bottom:0;width:1px;background:#38bdf8;pointer-events:none;z-index:1}
-.xmt .meter{position:relative;width:132px;height:8px;background:#1c1917;border-radius:4px;overflow:hidden}.xmt .meter i,.xmt .tm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15 70%,#ef4444);background-size:132px 100%}
+.xmt .meter{position:relative;width:132px;height:8px;background:#1c1917;border-radius:4px;overflow:hidden;contain:strict}.xmt .meter i,.xmt .tm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#facc15 70%,#ef4444);background-size:132px 100%}
 .xmt .meter::after{content:'';position:absolute;top:0;bottom:0;left:90.9%;width:1px;background:#a8a29e}
 .xmt .meter.in{width:90px;outline:1px solid #3f3f46}.xmt .meter.in.over{outline:2px solid #ef4444}
 .xmt .pk{min-width:92px;padding:2px 6px;font-variant-numeric:tabular-nums;color:#a8a29e;text-align:left}/* MT-PEAK-01: the over-level state is also called .clip, like the audio clips (.xmt .clip is absolutely positioned): reset it, else the chip becomes a red block over the transport */.xmt .pk.clip{position:static;inset:auto;display:inline-block;color:#fff;background:#b91c1c;border-color:#b91c1c}
-.xmt .hdr .tm{position:absolute;left:3px;right:0;top:0;height:3px;background:#17171a;overflow:hidden;pointer-events:none}.xmt .hdr .tm i{background-size:240px 100%}
+.xmt .hdr .tm{position:absolute;left:3px;right:0;top:0;height:3px;background:#17171a;overflow:hidden;pointer-events:none;contain:strict}.xmt .hdr .tm i{background-size:240px 100%}
 .xmt .hdr label{gap:3px}.xmt .hdr .row+.row label{flex:1 1 0;min-width:0}.xmt .hdr .row+.row label:last-child{flex:0 0 auto}.xmt .hdr .row input[type=number]{width:46px!important;padding:3px 4px}
 .xmt table{border-collapse:collapse;width:100%}.xmt td,.xmt th{border-bottom:1px solid #26262b;padding:3px 6px;text-align:left}
 .xmt .muted{color:#78716c}.xmt .warn{color:#fbbf24}.xmt .err{color:#f87171}.xmt .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -679,7 +679,7 @@ function XenMultitrackRoom(){
  const toggleCountIn=()=>{const v=!countIn;setCountIn(v);try{localStorage.setItem('xensonar.mt.countin',v?'1':'0')}catch{}announce(v?'Count-in on':'Count-in off')};
  const inGroup=id=>group.length>1&&group.includes(id);const selIds=()=>group.length>1?group.filter(id=>findClip(id)):(sel?[sel]:[]);
  const [exportFormat,setExportFormat]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfmt');return ['pcm16','pcm24','float32'].includes(v)?v:'pcm16'}catch{return 'pcm16'}}),[exportFinish,setExportFinish]=P.useState(()=>{try{const v=localStorage.getItem('xensonar.mt.exportfinish');return ['','lufs-14','lufs-16','lufs-23'].includes(v)?v:''}catch{return ''}}),[busy,setBusy]=P.useState(false);
- const rootRef=P.useRef(null),keyRef=P.useRef(null),hist=P.useRef({past:[],future:[]}),saveTimer=P.useRef(null),phRef=P.useRef(null),meterRef=P.useRef(null),rafRef=P.useRef(0),drag=P.useRef(null),projectRef=P.useRef(null),libRef=P.useRef(new Map());
+ const rootRef=P.useRef(null),keyRef=P.useRef(null),hist=P.useRef({past:[],future:[]}),saveTimer=P.useRef(null),phRef=P.useRef(null),meterRef=P.useRef(null),rafRef=P.useRef(0),meterCleanupRef=P.useRef(null),drag=P.useRef(null),projectRef=P.useRef(null),libRef=P.useRef(new Map());
  projectRef.current=project;
  const scrollRef=P.useRef(null),railRef=P.useRef(null),thumbRef=P.useRef(null),hrailRef=P.useRef(null),hthumbRef=P.useRef(null),rulerRef=P.useRef(null),totalRef=P.useRef(64),songEndRef=P.useRef(0),playFromRef=P.useRef(0),railDrag=P.useRef(null),pendingScroll=P.useRef(null),consumeRef=P.useRef(null),importRef=P.useRef(null),inboxWaiting=P.useRef(false);
  /* One overview bar per axis (Melodic Loop model, shared __xenViewportRail math): the bar IS the scrollbar
@@ -701,7 +701,7 @@ function XenMultitrackRoom(){
   const off=typeof mV==='function'?mV(()=>{setLibRev(v=>v+1);if(inboxWaiting.current){inboxWaiting.current=false;consumeRef.current?.()}}):null;const onAudio=()=>setAudioRev(v=>v+1);audioListeners.add(onAudio);
   const keys=e=>{const t=e.target;if(t!==document.body&&!rootRef.current?.contains(t))return;keyRef.current?.(e)};document.addEventListener('keydown',keys);
   const inbox=()=>consumeRef.current?.();window.addEventListener('xensonar:multitrack-inbox',inbox);const resize=()=>updateRail();window.addEventListener('resize',resize);
-  return()=>{live=false;off?.();audioListeners.delete(onAudio);releaseDecoded();document.removeEventListener('keydown',keys);window.removeEventListener('xensonar:multitrack-inbox',inbox);window.removeEventListener('resize',resize);engine.stop();recFinishRef.current?.(true);/* a running recording is kept: it arrives on a new track the next time the room opens */cancelAnimationFrame(rafRef.current);clearTimeout(saveTimer.current);const p=projectRef.current;if(p)saveProject(p).catch(()=>{})}},[]);
+  return()=>{live=false;off?.();audioListeners.delete(onAudio);releaseDecoded();document.removeEventListener('keydown',keys);window.removeEventListener('xensonar:multitrack-inbox',inbox);window.removeEventListener('resize',resize);engine.stop();recFinishRef.current?.(true);/* a running recording is kept: it arrives on a new track the next time the room opens */cancelAnimationFrame(rafRef.current);meterCleanupRef.current?.();clearTimeout(saveTimer.current);const p=projectRef.current;if(p)saveProject(p).catch(()=>{})}},[]);
  const lib=P.useMemo(()=>materials(),[libRev]);const libMap=P.useMemo(()=>new Map(lib.map(e=>[e.id,e])),[lib]);libRef.current=libMap;
  P.useEffect(()=>{if(!pick&&lib[0])setPick(lib[0].id)},[lib,pick]);
  // Cold preparation: decode what the arrangement uses (once per material) for waveforms and instant play.
@@ -908,29 +908,42 @@ function XenMultitrackRoom(){
  const setLoop=patch=>commit({...project,loop:{...project.loop,...patch}},patch.on===undefined?'Loop '+fmtPos(patch.start??project.loop.start,bpb)+' – '+fmtPos(patch.end??project.loop.end,bpb):(patch.on?'Loop on':'Loop off'));
  /* MTW-02 meters: dB scale (-60 … +6 dBFS), instant rise and a slow fall, peak hold in dB for the master with a clip mark. Direct DOM writes from one rAF loop while playing: no React per frame. */
  const meterPos=v=>v>0?clamp((20*Math.log10(v)+60)/66,0,1)*100:0;
- const meterIdle=()=>{if(meterRef.current)meterRef.current.style.width='0';for(const el of trackMeters.current.values())el.style.width='0';meterFall.current.clear()};
- const meterShow=(el,key,v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);el.style.width=pos.toFixed(1)+'%';el.style.background=v>=1?'#ef4444':''};
+ const meterIdle=()=>{if(meterRef.current){meterRef.current.style.width='0';meterRef.current.__w=''}for(const el of trackMeters.current.values()){el.style.width='0';el.__w=''}meterFall.current.clear()};
+ const meterShow=(el,key,v)=>{const fall=meterFall.current,pos=Math.max(meterPos(v),(fall.get(key)||0)-1.6);fall.set(key,pos);const w=pos.toFixed(1)+'%';if(el.__w!==w){el.__w=w;el.style.width=w}const bg=v>=1?'#ef4444':'';if(el.__bg!==bg){el.__bg=bg;el.style.background=bg}};
  const resetPeak=()=>{peakHold.current=0;if(peakRef.current){peakRef.current.textContent='peak —';peakRef.current.classList.remove('clip')}};
- const startMeters=()=>{let lastTrackCount=-1,cachedScrollH=0,phShown=false,phFrames=0;const loop=()=>{const b=engine.position();if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();return}
+ const startMeters=()=>{meterCleanupRef.current?.();meterCleanupRef.current=null;
+  let lastTrackCount=-1,cachedScrollH=0,cachedClientW=0,cachedScrollL=0,phShown=false,lastPx=NaN,meterSkip=0,geoDirty=true;
+  const sc0=scrollRef.current;
+  const onScroll=()=>{if(scrollRef.current)cachedScrollL=scrollRef.current.scrollLeft};
+  const onResize=()=>{geoDirty=true};
+  const ro=sc0&&typeof ResizeObserver==='function'?new ResizeObserver(onResize):null;
+  if(sc0){cachedScrollL=sc0.scrollLeft;cachedClientW=sc0.clientWidth;cachedScrollH=sc0.scrollHeight;sc0.addEventListener('scroll',onScroll,{passive:true});ro?.observe(sc0)}
+  const cleanup=()=>{if(sc0)sc0.removeEventListener('scroll',onScroll);ro?.disconnect();if(meterCleanupRef.current===cleanup)meterCleanupRef.current=null};
+  meterCleanupRef.current=cleanup;
+  const loop=(rafTs)=>{const b=engine.position(rafTs);if(b===null){if(phRef.current&&phShown){phRef.current.style.display='none';phShown=false}meterIdle();cleanup();return}
   /* MT-END-01: without Loop the engine plans to infinity and played on silently after the last clip; the button stayed on Stop.
      Now it stops by itself once the song end plus 1.5 s of echo / reverb tail has passed and shows Play again (the cursor stays where
      playback started). Not while recording, and not when playback started behind the song end (metronome practice). */
   {const P0=projectRef.current,end=songEndRef.current,tail=1.5*(P0?.bpm||120)/60;if(P0&&!P0.loop.on&&!recRef.current&&end>0&&playFromRef.current<end&&b>=end+tail){stopPlayback();setStatus('End of the song · press Play to hear it again');return}}
-  const sc=scrollRef.current,P0=projectRef.current,z=P0?.zoom||0;
-  if(phRef.current){const ph=phRef.current;if(!phShown){ph.style.display='block';phShown=true}const tc=P0?.tracks?.length??0;/* MT-PLAYHEAD-02: lanes can change height without the track count changing (automation, zoom): re-measure every 30 frames too */if(sc&&(tc!==lastTrackCount||++phFrames>=30)){lastTrackCount=tc;phFrames=0;cachedScrollH=sc.scrollHeight;const h=cachedScrollH+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}ph.style.transform=`translate3d(${240+b*z}px,0,0)`}
+  const sc=scrollRef.current,P0=projectRef.current,z=P0?.zoom||0,vc=globalThis.__XenVisualClock,snap=vc?vc.snapPx:(v=>v);
+  const tc=P0?.tracks?.length??0;
+  if(sc&&(geoDirty||tc!==lastTrackCount)){geoDirty=false;lastTrackCount=tc;cachedClientW=sc.clientWidth;cachedScrollH=sc.scrollHeight;cachedScrollL=sc.scrollLeft}
+  if(phRef.current){const ph=phRef.current;if(!phShown){ph.style.display='block';phShown=true}if(cachedScrollH>0){const h=cachedScrollH+'px';if(ph.style.height!==h){ph.style.height=h;ph.style.bottom='auto'}}const px=snap(240+b*z);if(px!==lastPx){lastPx=px;ph.style.transform=`translate3d(${px}px,0,0)`}}
   /* MT-FOLLOW-01: page-wise follow – when the playhead leaves the visible timeline (right edge, or left after a loop jump / seek) the view jumps so it stands near the left edge again; not while the navigator is dragged */
-  {if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,sc.clientWidth-240);if(x>sc.scrollLeft+uw-6||x<sc.scrollLeft){sc.scrollLeft=Math.max(0,x-uw*.05);updateRail()}}}
-  const lv=engine.level();if(meterRef.current)meterShow(meterRef.current,'#master',lv);
-  if(lv>peakHold.current+1e-9){peakHold.current=lv;const el=peakRef.current;if(el){el.textContent='peak '+(20*Math.log10(lv)).toFixed(1)+' dB';el.classList.toggle('clip',lv>=1)}}
-  for(const [id,el] of trackMeters.current)meterShow(el,id,engine.trackLevel(id));
-  const rt=recRef.current?.h?.tap;if(rt&&inMeterRef.current){const v=engine.peakOf(rt);meterShow(inMeterRef.current,'#input',v);if(v>=.999&&inMeterRef.current.parentNode)inMeterRef.current.parentNode.classList.add('over')}
+  {if(followRef.current&&sc&&z>0&&!railDrag.current){const x=b*z,uw=Math.max(40,(cachedClientW||sc.clientWidth)-240);if(x>cachedScrollL+uw-6||x<cachedScrollL){const nextL=Math.max(0,x-uw*.05);sc.scrollLeft=nextL;cachedScrollL=nextL;updateRail()}}}
+  if((meterSkip++&1)===0){
+   const lv=engine.level();if(meterRef.current)meterShow(meterRef.current,'#master',lv);
+   if(lv>peakHold.current+1e-9){peakHold.current=lv;const el=peakRef.current;if(el){el.textContent='peak '+(20*Math.log10(lv)).toFixed(1)+' dB';el.classList.toggle('clip',lv>=1)}}
+   for(const [id,el] of trackMeters.current)meterShow(el,id,engine.trackLevel(id));
+   const rt=recRef.current?.h?.tap;if(rt&&inMeterRef.current){const v=engine.peakOf(rt);meterShow(inMeterRef.current,'#input',v);if(v>=.999&&inMeterRef.current.parentNode)inMeterRef.current.parentNode.classList.add('over')}
+  }
   rafRef.current=requestAnimationFrame(loop)};
   cancelAnimationFrame(rafRef.current);resetPeak();rafRef.current=requestAnimationFrame(loop)};
  async function play(from=cursor,p=projectRef.current){try{setStatus('Preparing audio …');playFromRef.current=from;await engine.play(p,from,libRef.current);setPlaying(true);startMeters();
    const bad=[];for(const t of p.tracks)for(const c of t.clips){const e=libRef.current.get(c.materialId),a=e?audio.get(e.id):null;if(!e||a?.status==='error')bad.push(c)}
    setStatus(bad.length?bad.length+' clip(s) cannot sound (missing or undecodable material; see the red clips).':'');announce('Playing from '+fmtPos(from,bpb))}
   catch(e){setStatus('Playback failed: '+(e?.message||e));setPlaying(false)}}
- const stopPlayback=()=>{const b=engine.position();engine.stop();setPlaying(false);cancelAnimationFrame(rafRef.current);if(phRef.current)phRef.current.style.display='none';meterIdle();announce('Stopped'+(b!==null?' at '+fmtPos(b,bpb):''))};
+ const stopPlayback=()=>{const b=engine.position();engine.stop();setPlaying(false);cancelAnimationFrame(rafRef.current);meterCleanupRef.current?.();if(phRef.current)phRef.current.style.display='none';meterIdle();announce('Stopped'+(b!==null?' at '+fmtPos(b,bpb):''))};
 
  /* ROOM4-14 recording */
  const defaultLatency=()=>{const c=__xenMultitrackBridge.current&&engine.ctx;return c?Math.round(((c.baseLatency||0)+(c.outputLatency||0))*1000):0};

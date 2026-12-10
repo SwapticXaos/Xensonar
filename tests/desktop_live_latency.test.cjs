@@ -1522,5 +1522,135 @@ test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33m
   assert.match(canonicalJs, /clipPreviewBus:__phBus/);
 });
 
+test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushes WebKitGTK 12..23ms rAF jitter, stale-wall resume fix, zero-filter/zero-layout layers & prewarm yield', async () => {
+  // 1. Verify __XenVisualClock crushes real measured Ubuntu 24.04 WebKitGTK 4.1 rAF jitter (12..23ms -> ~16.67ms)
+  const hygieneSrc = read('src/startup/02_runtime_hygiene.js');
+  const vcStart = hygieneSrc.indexOf('const __xenVisualClock=');
+  const vcEnd = hygieneSrc.indexOf('globalThis.__XenStorageAlerts=', vcStart);
+  assert.ok(vcStart > 0 && vcEnd > vcStart, '__xenVisualClock must be defined in 02_runtime_hygiene.js');
+
+  let fakeNowMs = 1000;
+  const vcBox = {
+    Math, Number, Object, Date,
+    performance: { now: () => fakeNowMs },
+    window: { devicePixelRatio: 2 },
+  };
+  vcBox.globalThis = vcBox;
+  vm.runInNewContext(hygieneSrc.slice(vcStart, vcEnd) + '\nglobalThis.__VC = __xenVisualClock;', vcBox);
+  const VC = vcBox.__VC;
+
+  // Real measured WebKitGTK 4.1 frame deltas from wk_probe.c (12..23ms callback jitter!)
+  const wkDeltas = [16, 15, 17, 15, 18, 17, 17, 16, 17, 16, 17, 16, 18, 16, 15, 19, 17, 16, 20, 14, 23, 12, 16, 15, 17, 18, 16];
+  let trueAudioSec = 1.0;
+  const mockCtx = {
+    state: 'running',
+    outputLatency: 0.005,
+    get currentTime() { return Math.floor(trueAudioSec * 48000 / 128) * 128 / 48000; },
+    getOutputTimestamp() { return { contextTime: Math.max(0, trueAudioSec - this.outputLatency), performanceTime: fakeNowMs }; }
+  };
+  const st = VC.create(mockCtx, 1.0);
+  const stepMs = [];
+  let prevVis = VC.step(st, mockCtx, 1.0, fakeNowMs);
+  for (const d of wkDeltas) {
+    fakeNowMs += d;
+    trueAudioSec += d / 1000;
+    const vis = VC.step(st, mockCtx, 1.0, fakeNowMs);
+    stepMs.push((vis - prevVis) * 1000);
+    assert.ok(vis >= prevVis, 'visual playhead must never step backwards');
+    prevVis = vis;
+  }
+  const minStep = Math.min(...stepMs);
+  const maxStep = Math.max(...stepMs);
+  assert.ok(minStep >= 15.8 && maxStep <= 17.6,
+    `VSync clock must crush 12..23ms WebKitGTK rAF jitter into steady ~16.67ms steps, got [${minStep.toFixed(2)}, ${maxStep.toFixed(2)}]ms`);
+  assert.ok(Math.abs(prevVis - (trueAudioSec - 1.0)) < 0.025,
+    `VSync clock must remain tightly phase-locked to audio, drift=${(prevVis - (trueAudioSec - 1.0)).toFixed(4)}s`);
+  assert.equal(VC.isBusy(), true, '__XenVisualClock.isBusy() must report active playback for DESKTOP-PREWARM-01 yield');
+  assert.equal(VC.snapPx(143.284), 143.5, 'snapPx must snap to DPR=2 half-pixels');
+
+  // 2. Cold/resumed native AudioContext guard: holds cleanly at 0 during upload stall instead of racing ahead & snapping back
+  let coldAudioSec = 0;
+  const coldCtx = {
+    __xenNative: true,
+    state: 'running',
+    get currentTime() { return coldAudioSec; },
+    getOutputTimestamp() { return { contextTime: coldAudioSec, performanceTime: fakeNowMs }; }
+  };
+  const coldSt = VC.create(coldCtx, 0.025);
+  fakeNowMs += 80; // 80ms upload stall before first audio block renders
+  assert.equal(VC.step(coldSt, coldCtx, 0.025, fakeNowMs), 0, 'cold native context must hold at 0 until audio actually starts');
+  coldAudioSec = 0.030; // audio starts!
+  fakeNowMs += 16;
+  const startedVis = VC.step(coldSt, coldCtx, 0.025, fakeNowMs);
+  assert.ok(Math.abs(startedVis - 0.005) < 1e-4, `once native audio ticks, playhead locks cleanly at ${startedVis}`);
+
+  // 3. Stale pre-suspend wall clock must NEVER jump currentTime forward or freeze on resume
+  let shimNow = 2000;
+  const timeOrigin = 1700000000000;
+  const shimBox = {
+    console, Math, Number, String, Array, Object, Map, Set, WeakMap, WeakRef, FinalizationRegistry,
+    Float32Array, Float64Array, Uint8Array, Uint16Array, Uint32Array, Int16Array, Int32Array, ArrayBuffer, DataView,
+    Promise, Error, TypeError, RangeError, JSON, Date, isFinite, isNaN, setTimeout, clearTimeout, queueMicrotask,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { timeOrigin, now: () => shimNow },
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} },
+    Blob: class FakeBlob { constructor(p) { this._t = p.join(''); } async text() { return this._t; } },
+    DOMException: class FakeDOMException extends Error { constructor(m, n) { super(m); this.name = n; } },
+    EventTarget: globalThis.EventTarget, Event: globalThis.Event, MessageChannel: globalThis.MessageChannel,
+    addEventListener() {}, removeEventListener() {},
+    __xenNativeAudioTransport: {
+      stamps: true,
+      open(cid, opts) { return { sampleRate: opts.sampleRate || 48000, baseLatency: 128 / 48000, outputLatency: 0.005, channels: 2, worklets: true, autoStart: false }; },
+      post() {}, upload() {}, resume() {}, suspend() {}, close() {}
+    }
+  };
+  shimBox.window = shimBox; shimBox.globalThis = shimBox; shimBox.self = shimBox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_shim.js'), shimBox, { filename: 'native_audio_shim.js' });
+  const ctx = new shimBox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  const stopWall = timeOrigin + shimNow;
+  shimBox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 48000, wall: stopWall, ageMs: 0, running: true }]);
+  assert.equal(ctx.currentTime, 1.0);
+  // Suspend for 800ms (like Wave Editor's 1.2s auto-suspend), then resume!
+  await ctx.suspend();
+  shimNow += 800;
+  await ctx.resume();
+  // Even if a stale pre-suspend wall timestamp arrives on resume, currentTime MUST NOT jump to 1.8s!
+  shimBox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 48000, wall: stopWall, ageMs: 0, running: true }]);
+  assert.ok(ctx.currentTime < 1.05, `resumed context must never catapult forward on stale wall clock, got ${ctx.currentTime}`);
+  // Next live audio block advances cleanly instead of freezing
+  shimNow += 16;
+  shimBox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 48768, wall: timeOrigin + shimNow, ageMs: 0, running: true }]);
+  assert.ok(ctx.currentTime >= 1.01, `live clock must advance cleanly immediately after resume, got ${ctx.currentTime}`);
+  await ctx.close();
+
+  // 4. App-wide v0.2.9 fluidity contracts
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const waveCss = read('styles/post-oct/071-xen-wave-editor-w01-css.css');
+  const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const compUi = read('src/forge/editor/07_composition_and_preview_ui.js');
+  const labJs = read('src/rooms/lab.js');
+  const mtJs = read('src/post-oct/032-xen-room-multitrack.js');
+  const psyJs = read('src/post-oct/034-xen-room-psylab.js');
+  const stemsJs = read('src/forge_and_melodic/04_render_cache_and_stems.js');
+  const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
+
+  assert.match(hostCpp, /c->running\.exchange \(r\) != r/);
+  assert.match(hostCpp, /freshWall = running && sw > 0\.0 && \(wallMs\(\) - sw\) < 250\.0/);
+  assert.doesNotMatch(waveCss, /\.xwe-playhead::before\{[^}]*drop-shadow/);
+  assert.match(waveCss, /\.xwe-playhead-time\{[^}]*min-width:54px/);
+  assert.match(waveUi, /__XenVisualClock/);
+  assert.match(waveUi, /firstChild\.nodeValue=label/);
+  assert.match(compUi, /this\._vclk=vc&&this\.ctx\?vc\.create/);
+  assert.match(labJs, /if\(F&&typeof F\.getContext==="function"\)M\.drawImage\(F,0,0\)/);
+  assert.match(mtJs, /\.xmt \.meter\{[^}]*contain:strict/);
+  assert.match(mtJs, /const b=engine\.position\(rafTs\)/);
+  assert.match(psyJs, /cachedW=canvas\.clientWidth\|\|PAD_W/);
+  assert.match(stemsJs, /function xz\(e\)\{const vc=globalThis\.__XenVisualClock;return vc\?vc\.audioNow\(e\):e\.currentTime\}/);
+  assert.match(bridgeJs, /isPlaybackOrInputBusy/);
+});
+
+
 
 

@@ -179,11 +179,11 @@ canvas[data-xwe-hover-hit="resize-left"],canvas[data-xwe-hover-hit="resize-right
 .xwe-head .xwe-status.xwe-p5-warning{position:fixed!important;left:50%!important;top:14px!important;transform:translateX(-50%)!important;z-index:2147483000!important;width:max-content!important;max-width:min(620px,calc(100vw - 28px))!important;height:auto!important;overflow:visible!important;clip-path:none!important;white-space:normal!important;pointer-events:none!important;display:block!important;padding:9px 14px!important;border:1px solid #f6ca76!important;border-radius:8px!important;background:#302017f5!important;color:#ffeac5!important;box-shadow:0 8px 28px #000b!important;font:600 12px/1.45 system-ui,sans-serif!important;text-align:center!important}
 /* Playheads are positioned over existing Forge wave canvases, never drawn into new waveform canvases. */
 .xwe-playhead-owner{position:relative}
-.xwe-playhead{position:absolute;left:0;top:0;margin:0!important;pointer-events:none;z-index:30;width:2px;background:#59f8e6;box-shadow:0 0 7px #59f8e6aa,1px 0 1px #001;display:none;will-change:transform}
-.xwe-playhead-time{position:absolute;top:-22px;left:0;margin:0!important;transform:translateX(-50%);z-index:31;padding:1px 6px;border-radius:3px;background:#020617f2;border:1px solid #59f8e699;color:#bffcf4;font:600 11px/14px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;contain:layout style}
-.xwe-playhead-time.xwe-loop-clock{left:0;top:0;border-color:#22c55e99;color:#bbf7d0;will-change:transform}
-.xwe-loop-clock::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:var(--xwe-ph,0);margin-left:-1px;background:#22c55ecc;box-shadow:0 0 6px #22c55e88}
-.xwe-playhead::before{content:"";position:absolute;top:-1px;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #59f8e6;filter:drop-shadow(0 1px 3px #001)}
+.xwe-playhead{position:absolute;left:0;top:0;margin:0!important;pointer-events:none;z-index:30;width:2px;background:#59f8e6;box-shadow:0 0 6px #59f8e699;display:none;will-change:transform;backface-visibility:hidden}
+.xwe-playhead-time{position:absolute;top:-22px;left:0;margin:0!important;transform:translate3d(-50%,0,0);z-index:31;min-width:54px;box-sizing:border-box;text-align:center;padding:1px 6px;border-radius:3px;background:#020617f2;border:1px solid #59f8e699;color:#bffcf4;font:600 11px/14px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums;contain:layout style paint;backface-visibility:hidden}
+.xwe-playhead-time.xwe-loop-clock{left:0;top:0;border-color:#22c55e99;color:#bbf7d0;will-change:transform;contain:layout style}
+.xwe-loop-clock::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:var(--xwe-ph,0);margin-left:-1px;background:#22c55ecc;box-shadow:0 0 5px #22c55e80}
+.xwe-playhead::before{content:"";position:absolute;top:-1px;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #59f8e6}
 @media(max-width:1050px){.xwe-head{flex-wrap:wrap}.xwe-head .xwe-header-workflow{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:wrap}.xwe-head-actions{margin-left:auto}}
 
 /* W30 P7: viewport-only fine navigation. Compact four controls next to A · Original. */

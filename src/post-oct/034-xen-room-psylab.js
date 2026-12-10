@@ -867,13 +867,13 @@ function XenPsyLabRoom(){
 
  /* drawing: the Live Room's grid layer (lines, green snapped line, blue triangles, cursor, ball) plus a scope figure behind it.
     Runs only while this room is mounted and the tab is visible. */
- P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=canvas.getContext('2d');let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1;const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
+ P.useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const g=canvas.getContext('2d');let raf=0,bufL=null,bufR=null,spec=null,last=performance.now(),sg=scopeRef.current?scopeRef.current.getContext('2d'):null,scopeBlank=true,scale=1,cachedW=canvas.clientWidth||PAD_W,lastReadout='';const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{const cw=canvas.clientWidth;if(cw>0)cachedW=cw}):null;ro?.observe(canvas);const mandala={el:scopeRef.current,petal:new Float32Array(128),loud:.3,hue:0,level:MANDALA_LEVELS.length-2,tick:0,dt:16.7,changed:0,upAt:0,holdUp:0};
   const trk={s:{current:null},l:{current:0},c:{current:null},d:{current:0}},winRef={current:0},layer={ctx:g,state:ball.current,params:null,t:0,focusCursorRef:focus,getVisibleGridLines:()=>__NodalBallGrid.rows(),
    activeGridLineFreqRef:trk.s,activeGridLineSinceRef:trk.l,previousGridLineFreqRef:trk.c,previousGridLineAtRef:trk.d,keyboardWindowOffsetRef:winRef};
   const draw=now=>{raf=requestAnimationFrame(draw);if(document.hidden)return;const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
    const p=liveGridParams(),geo=padGeometry(live.current.orient,live.current.flip,live.current.log);
    // backing store: 1, 1.25 or 1.5 times the pad's own 1100 x 580 units, following the displayed size and the screen density (large view, high-density screens stay crisp)
-   const want=Math.max(1,Math.min(1.5,Math.round((canvas.clientWidth||PAD_W)*Math.min(2,window.devicePixelRatio||1)/PAD_W*4)/4)),bw=Math.round(PAD_W*want),bh=Math.round(PAD_H*want);
+   const want=Math.max(1,Math.min(1.5,Math.round((cachedW||PAD_W)*Math.min(2,window.devicePixelRatio||1)/PAD_W*4)/4)),bw=Math.round(PAD_W*want),bh=Math.round(PAD_H*want);
    if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;if(scopeRef.current){scopeRef.current.width=bw;scopeRef.current.height=bh;scopeBlank=true}scale=want}
    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,bw,bh);
    // mandala: its own canvas BEHIND the pad, full resolution, redrawn every frame while something sounds (fading trails), then left alone
@@ -898,8 +898,8 @@ function XenPsyLabRoom(){
    __xenPaintActiveNotes(g,geo,notesHz.current.values(),b.cursorY);
    g.restore();
    // frequency label next to the ball
-   if(f.inside&&readoutRef.current&&!held.current.size)readoutRef.current.textContent=fmtReadout(tg.freq*Math.pow(2,live.current.oct))};
-  raf=requestAnimationFrame(draw);return()=>cancelAnimationFrame(raf)},[engine]);
+   if(f.inside&&readoutRef.current&&!held.current.size){const txt=fmtReadout(tg.freq*Math.pow(2,live.current.oct));if(txt!==lastReadout){lastReadout=txt;readoutRef.current.textContent=txt}}};
+  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);ro?.disconnect()}},[engine]);
 
  const touched=P.useCallback(()=>{persist()},[persist]);
  const pushUndo=P.useCallback(params=>{undoRef.current.push(params.slice());if(undoRef.current.length>24)undoRef.current.shift();setUndoCount(undoRef.current.length)},[]);

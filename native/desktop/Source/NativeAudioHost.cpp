@@ -126,7 +126,14 @@ bool NativeAudioHost::uploadBlob (const juce::String& session, int cid, int blob
 
 void NativeAudioHost::setRunning (const juce::String& session, int cid, bool r)
 {
-    if (auto* c = find (session, cid)) c->running.store (r);
+    if (auto* c = find (session, cid))
+    {
+        if (c->running.exchange (r) != r)
+        {
+            c->stampWall.store (0.0, std::memory_order_relaxed);
+            c->lastAudioTimeMs.store (0.0, std::memory_order_release);
+        }
+    }
 }
 
 void NativeAudioHost::close (const juce::String& session, int cid)
@@ -362,13 +369,14 @@ void NativeAudioHost::timerCallback()
             const double ageMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
             const auto sf = c->stampFrames.load (std::memory_order_relaxed);
             const double sw = c->stampWall.load (std::memory_order_relaxed);
+            const bool freshWall = running && sw > 0.0 && (wallMs() - sw) < 250.0;
             const float load = running ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
             const float pressure = load > 0.55f ? juce::jlimit (0.0f, 1.0f, (load - 0.55f) / 0.37f) : 0.0f;
             auto* o = new juce::DynamicObject();
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
-            o->setProperty ("frames", (juce::int64) (sw > 0 ? sf : frames));
-            if (sw > 0) o->setProperty ("wall", sw);
+            o->setProperty ("frames", (juce::int64) (freshWall ? sf : frames));
+            if (freshWall) o->setProperty ("wall", sw);
             o->setProperty ("running", running);
             o->setProperty ("ageMs", ageMs);
             if (pressure > 0.0f) o->setProperty ("pressure", std::round (pressure * 1000.0f) / 1000.0f);

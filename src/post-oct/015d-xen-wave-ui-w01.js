@@ -2751,8 +2751,8 @@ class Editor{
    const parent=canvas.parentElement;
    if(!parent.classList.contains('xwe-playhead-owner'))parent.classList.add('xwe-playhead-owner');
    const el=$('div',{class:'xwe-playhead','data-active':'false','aria-hidden':'true'});
-   const time=canvas===this.options.detailCanvas?$('span',{class:'xwe-playhead-time'}):null;if(time)el.append(time);
-   parent.append(el);this.playheadElements.push({canvas,parent,el,time});
+   const time=canvas===this.options.detailCanvas?$('span',{class:'xwe-playhead-time'}):null;if(time){if(typeof document.createTextNode==='function')time.append(document.createTextNode(''));el.append(time)}
+   parent.append(el);this.playheadElements.push({canvas,parent,el,time,lastLabel:''});
   }
   this.attachPlayheadGeoObserver(canvases);
  }
@@ -2766,23 +2766,29 @@ class Editor{
  updatePlayheads(rafMs){
   const t=this.transport;
   if(!t||!this.audioNode||!this.overlay)return;
-  const ctx=this.audioContext,ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
-  const perfNow=(Number.isFinite(rafMs)?rafMs:performance.now())*.001;
-  let clock=ctxElapsed;
-  if(ctx.state==='running'){
-   if(!Number.isFinite(t.startPerf)){t.startPerf=perfNow;t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
-   if(perfNow<t.startPerf){t.lastPerf=perfNow;t.smoothClock=0;clock=0}
-   else{
-    const prev=Math.max(t.startPerf,t.lastPerf),dt=Math.max(0,Math.min(.1,perfNow-prev));
-    t.lastPerf=perfNow;
-    let next=t.smoothClock+dt*(t.rate||1);
-    const err=ctxElapsed-next;
-    if(Math.abs(err)>.25){next=ctxElapsed;t.rate=1}
-    else if(Math.abs(err)>.045){t.rate=Math.max(.94,Math.min(1.06,1+err*.4))}
-    else{t.rate=1}
-    t.smoothClock=next;clock=next;
-   }
-  }else{t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
+  const ctx=this.audioContext,vc=globalThis.__XenVisualClock;
+  let clock;
+  if(vc&&t.vclk){
+   clock=vc.step(t.vclk,ctx,t.startAudioTime,rafMs);
+  }else{
+   const ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
+   const perfNow=(Number.isFinite(rafMs)?rafMs:performance.now())*.001;
+   clock=ctxElapsed;
+   if(ctx.state==='running'){
+    if(!Number.isFinite(t.startPerf)){t.startPerf=perfNow;t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
+    if(perfNow<t.startPerf){t.lastPerf=perfNow;t.smoothClock=0;clock=0}
+    else{
+     const prev=Math.max(t.startPerf,t.lastPerf),dt=Math.max(0,Math.min(.1,perfNow-prev));
+     t.lastPerf=perfNow;
+     let next=t.smoothClock+dt*(t.rate||1);
+     const err=ctxElapsed-next;
+     if(Math.abs(err)>.25){next=ctxElapsed;t.rate=1}
+     else if(Math.abs(err)>.045){t.rate=Math.max(.94,Math.min(1.06,1+err*.4))}
+     else{t.rate=1}
+     t.smoothClock=next;clock=next;
+    }
+   }else{t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
+  }
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;
   if(!owner)return;
@@ -2794,6 +2800,7 @@ class Editor{
     entry.geo={dx:c.left-p.left+(parent.scrollLeft||0),dy:c.top-p.top+(parent.scrollTop||0),w:c.width,h:c.height};
    }
   }
+  const snap=vc?vc.snapPx:(v=>v);
   for(const entry of entries){
    const {canvas,el,time}=entry,g=entry.geo;
    if(!g||!g.w||!g.h)continue;
@@ -2809,20 +2816,25 @@ class Editor{
    const visible=ratio>=0&&ratio<=1;
    if(entry.lastVisible!==visible){entry.lastVisible=visible;el.dataset.active=String(visible);el.style.display=visible?'block':'none'}
    if(visible){
-    const px=g.dx+g.w*Math.max(0,Math.min(1,ratio)),py=g.dy;
-    el.style.transform=`translate3d(${px}px,${py}px,0)`;
+    const px=snap(g.dx+g.w*Math.max(0,Math.min(1,ratio))),py=snap(g.dy);
+    if(entry.lastPx!==px||entry.lastPy!==py){entry.lastPx=px;entry.lastPy=py;el.style.transform=`translate3d(${px}px,${py}px,0)`}
     if(entry.lastH!==g.h){entry.lastH=g.h;el.style.height=g.h+'px'}
-    if(time){const label=clockLabel(at/t.sampleRate);if(time.textContent!==label)time.textContent=label}
+    if(time){
+     const label=clockLabel(at/t.sampleRate);
+     if(entry.lastLabel!==label){entry.lastLabel=label;if(time.firstChild&&time.firstChild.nodeType===3)time.firstChild.nodeValue=label;else time.textContent=label}
+    }
    }
   }
   this.transportRaf=root.requestAnimationFrame(ts=>this.updatePlayheads(ts));
  }
  startPlayhead(mode,range,sr,frames,startAt){
   this.ensurePlayheads();
-  for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null}
+  for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null;entry.lastPx=NaN;entry.lastPy=NaN;entry.lastLabel=''}
+  const vc=globalThis.__XenVisualClock;
   const startAudioTime=Number.isFinite(startAt)?startAt:this.audioContext.currentTime;
   const perfNow=performance.now()*.001,lead=Math.max(0,startAudioTime-this.audioContext.currentTime);
-  this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,startPerf:perfNow+lead,lastPerf:perfNow,smoothClock:0,rate:1};
+  const vclk=vc?vc.create(this.audioContext,startAudioTime):null;
+  this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,startPerf:perfNow+lead,lastPerf:perfNow,smoothClock:0,rate:1,vclk};
   this.syncPlayButtonUI();
   this.updatePlayheads(perfNow*1000);
  }
@@ -2835,14 +2847,17 @@ class Editor{
   if(sec==null||!Number.isFinite(sec)||!canvas?.parentElement||!doc?.viewport){if(el&&el.isConnected&&el.style.visibility!=='hidden')el.style.visibility='hidden';return}
   const parent=canvas.parentElement,view=doc.viewport,ratio=(sec*doc.sampleRate-view.start)/Math.max(1,view.end-view.start);
   if(ratio<0||ratio>1){if(el&&el.style.visibility!=='hidden')el.style.visibility='hidden';return}
-  if(!el||!el.isConnected){el=this.loopClockEl=$('span',{class:'xwe-playhead-time xwe-loop-clock','aria-hidden':'true'});parent.classList.add('xwe-playhead-owner');parent.append(el);this.loopClockGeo=null;this.attachPlayheadGeoObserver([this.options.overviewCanvas,canvas])}
+  if(!el||!el.isConnected){el=this.loopClockEl=$('span',{class:'xwe-playhead-time xwe-loop-clock','aria-hidden':'true'});if(typeof document.createTextNode==='function')el.append(document.createTextNode(''));parent.classList.add('xwe-playhead-owner');parent.append(el);this.loopClockGeo=null;this.attachPlayheadGeoObserver([this.options.overviewCanvas,canvas])}
   /* SEEK-JANK-02: zero layout reads (no getBoundingClientRect/clientWidth/scrollLeft) inside the 60/120 Hz rAF hotpath; geometry is measured once and invalidated by ResizeObserver/resize. */
   let g=this.loopClockGeo;
   if(!g||!g.w||!g.h||g.parent!==parent){const c=canvas.getBoundingClientRect(),pr=parent.getBoundingClientRect();g=this.loopClockGeo={parent,dx:c.left-pr.left+(parent.scrollLeft||0),dy:c.top-pr.top+(parent.scrollTop||0),w:c.width,h:c.height}}
-  const tx=g.dx+g.w*ratio,ty=g.dy-22;
+  const vc=globalThis.__XenVisualClock,snap=vc?vc.snapPx:(v=>v);
+  const tx=snap(g.dx+g.w*ratio),ty=snap(g.dy-22);
   if(el.style.display!=='block')el.style.display='block';if(el.style.visibility!=='visible')el.style.visibility='visible';
-  const label=clockLabel(sec);if(el.textContent!==label)el.textContent=label;
-  el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`;if(g.h>0&&el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
+  const label=clockLabel(sec);
+  if(el.__lastLabel!==label){el.__lastLabel=label;if(el.firstChild&&el.firstChild.nodeType===3)el.firstChild.nodeValue=label;else el.textContent=label}
+  if(el.__tx!==tx||el.__ty!==ty){el.__tx=tx;el.__ty=ty;el.style.transform=`translate3d(${tx}px,${ty}px,0) translateX(-50%)`}
+  if(g.h>0&&el.__ph!==g.h){el.__ph=g.h;el.style.setProperty('--xwe-ph',(g.h+8)+'px')}/* per ELEMENT: a re-created label must get the playhead-line height too (the green line vanished otherwise) */
  }
  syncPlayButtonUI(){
   const btn=this.playButton;
