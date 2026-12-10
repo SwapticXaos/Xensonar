@@ -148,7 +148,8 @@ function makeXenStretch(){
  }
 
  /* ---------- phase vocoder of one band (all channels together) ---------- */
- function stretchBand(xs,N,Hs,Tinv,outLen,onsets,segment=true,zone={pre:0,post:0}){
+ const hashRad=(j,k)=>{let h=(Math.imul(j+1,374761393)+Math.imul(k+1,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296*TAU-Math.PI};
+ function stretchBand(xs,N,Hs,Tinv,outLen,onsets,segment=true,zone={pre:0,post:0},stn=true){
   const C=xs.length,L=xs[0].length,K=N/2+1;
   const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(TAU*i/N);
   const acc=xs.map(()=>new Float32Array(outLen)),wsum=new Float32Array(outLen);
@@ -168,7 +169,7 @@ function makeXenStretch(){
      cancels against the neighbour band only where both run identically, i.e. inside the rate-1 zone): the right-side cut sits LEAD
      before the attack, so a frame outside the zone sees none of it (else the long bass windows smear it into an audible pre-echo) */
   const LEAD=Math.max(0,Math.min(Math.round(zone.lead||0),Math.round((zone.pre||0)-(zone.fade||0)/2)));
-  let cutLo=-1e9,cutHi=1e9;const FADE=Math.max(16,Math.min(N/8,Math.round(zone.fade||192))),g=new Float64Array(N);
+  let cutLo=-1e9,cutHi=1e9;const FADE=Math.max(16,Math.min(N/8,Math.round(zone.fade||192)));
   const segW=i=>{let v=1;if(i<cutLo+FADE/2){const u=(i-(cutLo-FADE/2))/FADE;v=u<=0?0:.5-.5*Math.cos(Math.PI*u)}if(i>cutHi-FADE/2){const u=((cutHi+FADE/2)-i)/FADE;v*=u<=0?0:.5-.5*Math.cos(Math.PI*u)}return v};
   const cutNow=()=>cutLo>-1e8||cutHi<1e8;
   const analyse=(S,pos)=>{
@@ -189,6 +190,10 @@ function makeXenStretch(){
   };
   /* Dc[k]: the offset (output phase − input phase) bin k carried in the previous frame = the offset of its peak's region */
   const Dc=new Float64Array(K),D=new Float64Array(K),rise=new Uint8Array(K),peakOf=new Int32Array(K),peaks=new Int32Array(K);
+  /* XS-STRETCH-02 (STN): prefix sum for O(K) per-bin tonality vs broadband-noise separation in mid/high bands (N <= 2048).
+     Tonal peaks keep full Laroche-Dolson Identity Phase Locking; aperiodic/noise/reverb bins get smooth IPD-preserving stochastic
+     phase decorrelation proportional to stretch deviance, eliminating metallic vocoder phasiness while keeping rate-1 bit-exact. */
+  const useStn=!!stn&&N<=2048,pref=useStn?new Float64Array(K+1):null;
   let first=true,onIdx=0;const onT=onsets.map(o=>o.t);
   const firstC=-N/2,frames=Math.ceil((outLen+N)/Hs)+1;
   for(let j=0;j<frames;j++){
@@ -203,6 +208,7 @@ function makeXenStretch(){
       (so a rate-1 stretch — every attack zone — reproduces the input exactly, even across a change of the segment cut). Elsewhere the
       frame at a − Hs is analysed with the same window (the same segment cut, at the same input times) as the frame at a. */
    const rate1=!first&&Pv.at===a-Hs;
+   const stretchDev=(!first&&!rate1)?clamp(Math.abs((a-Pv.at)/Hs-1)*1.5,0,1):0;
    if(!rate1&&!first){const lo0=cutLo,hi0=cutHi;cutLo=lo0>-1e8?lo0+Hs:lo0;cutHi=hi0<1e8?hi0+Hs:hi0;analyse(B,a-Hs);cutLo=lo0;cutHi=hi0}
    const cut=cutNow();
    analyse(A,a);
@@ -227,17 +233,29 @@ function makeXenStretch(){
     let k=0;for(let i=0;i<np;i++){let end=K-1;if(i+1<np){const p=peaks[i],q=peaks[i+1];end=p;for(let t=p;t<=q;t++)if(M[t]<M[end])end=t}for(;k<=end;k++)peakOf[k]=peaks[i]}}
    /* the regions the attack brings start from the input phase */
    if(reset!=null)for(let k=0;k<K;k++)rise[k]=Rp.fp[k]>4*Rq.fp[k]+1e-24?1:0;
+   const doStn=useStn&&stretchDev>1e-3&&reset===null&&top>1e-24;
+   if(doStn){pref[0]=0;for(let k=0;k<K;k++)pref[k+1]=pref[k]+M[k]}
    /* synthesis: every channel's bin rotated by its region's offset (its own phase difference to the reference is kept as it is) */
-   let lastP=-1,cs=1,sn=0;
+   let lastP=-1,cs=1,sn=0,baseD=0;
    const lR=A.cr[0],lI=A.ci[0],rR=C>1?A.cr[1]:null,rI=C>1?A.ci[1]:null;
    for(let k=0;k<K;k++){
     const p=peakOf[k];
-    if(p!==lastP){lastP=p;const d=reset!=null&&rise[p]?0:wrap(D[p]);cs=Math.cos(d);sn=Math.sin(d);Dc[p]=d}
+    if(p!==lastP){lastP=p;baseD=reset!=null&&rise[p]?0:wrap(D[p]);cs=Math.cos(baseD);sn=Math.sin(baseD);Dc[p]=baseD}
     Dc[k]=Dc[p];
+    let cRot=cs,sRot=sn;
+    if(doStn&&k>1&&k<K-2){
+     const kLo=k>6?k-6:1,kHi=k<K-7?k+6:K-2,cnt=kHi-kLo+1;
+     const meanP=(pref[kHi+1]-pref[kLo])/cnt;
+     let maxP=0;for(let u=kLo;u<=kHi;u++)if(M[u]>maxP)maxP=M[u];
+     /* Broadband noise over 13 bins has crest max/mean ≈ 2.5..4.0; any tonal Hann lobe has crest > 5.5 */
+     const tonal=clamp((maxP/(meanP+1e-30)-3.6)/2.0,0,1);
+     const nMix=(1-tonal)*stretchDev;
+     if(nMix>.02){const d=baseD+nMix*hashRad(j,k);cRot=Math.cos(d);sRot=Math.sin(d)}
+    }
     /* DC and Nyquist of a real signal are real: a rotated one keeps only its real part (else, packed as L + i·R, its imaginary part
        would leak from one channel into the other) */
-    const edge=k===0||k===N/2,lr=lR[k],li=lI[k],yl_r=lr*cs-li*sn,yl_i=edge?0:lr*sn+li*cs;
-    let yr_r=0,yr_i=0;if(rR){const rr=rR[k],ri=rI[k];yr_r=rr*cs-ri*sn;yr_i=edge?0:rr*sn+ri*cs}
+    const edge=k===0||k===N/2,lr=lR[k],li=lI[k],yl_r=lr*cRot-li*sRot,yl_i=edge?0:lr*sRot+li*cRot;
+    let yr_r=0,yr_i=0;if(rR){const rr=rR[k],ri=rI[k];yr_r=rr*cRot-ri*sRot;yr_i=edge?0:rr*sRot+ri*cRot}
     /* Z = YL + i·YR packed; inverse via conj(fft(conj Z)) */
     re[k]=yl_r-yr_i;im[k]=-(yl_i+yr_r);
     if(k>0&&k<N/2){re[N-k]=yl_r+yr_i;im[N-k]=-(yr_r-yl_i)}
@@ -247,6 +265,78 @@ function makeXenStretch(){
    if(cut)for(let i=i0;i<i1;i++){const t=s0+i,ww=w[i]*segW(i);a0[t]+=re[i]*invN*ww;if(a1)a1[t]+=-im[i]*invN*ww;wsum[t]+=ww*ww}
    else for(let i=i0;i<i1;i++){const t=s0+i,ww=w[i];a0[t]+=re[i]*invN*ww;if(a1)a1[t]+=-im[i]*invN*ww;wsum[t]+=ww*ww}
    const t=Pv;Pv=A;A=t;/* the frame at a becomes the previous one */
+  }
+  for(const a of acc)for(let t=0;t<outLen;t++)a[t]=wsum[t]>1e-9?a[t]/wsum[t]:0;
+  return acc;
+ }
+
+ /* ---------- XS-STRETCH-02: Formant Preservation (stereo-linked log-envelope transfer) ---------- */
+ function preserveFormants(shifted,orig,sr,time){
+  const C=shifted.length,outLen=shifted[0].length,inLen=orig[0].length;
+  const N=pow2(Math.round(2048*sr/48000)),H=N>>2,K=(N>>1)+1,R=256,minHz=60,maxHz=Math.min(16000,sr*.46);
+  const span=Math.log(maxHz/minHz),binHz=sr/N,envW=Math.max(2,Math.round((R-1)*(Math.LN2/5)/span));
+  const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(TAU*i/N);
+  const row0=new Int32Array(K),row1=new Int32Array(K),rowF=new Float64Array(K),rowIdx=new Int32Array(K);
+  const rk0=new Int32Array(R),rkf=new Float64Array(R),bandW=new Float64Array(K);
+  for(let k=0;k<K;k++){
+   const hz=k*binHz,u=hz>=minHz?Math.log(hz/minHz)/span:-1,rp=clamp(u,0,1)*(R-1),r0=rp|0;
+   rowIdx[k]=Math.round(rp);row0[k]=r0;row1[k]=r0<R-1?r0+1:r0;rowF[k]=rp-r0;
+   /* smooth taper at sub-bass (< 80 Hz) and upper air (> 14 kHz) */
+   const lo=clamp((hz-60)/35,0,1),hi=clamp((maxHz-hz)/(maxHz*.12),0,1);
+   bandW[k]=lo*hi;
+  }
+  for(let r=0;r<R;r++){const kf=minHz*Math.exp(r/(R-1)*span)/binHz,k0=Math.floor(kf);rk0[r]=k0;rkf[r]=kf-k0}
+  const raw=new Float64Array(R),tmp=new Float64Array(R),cs=new Float64Array(R+1),dq=new Int32Array(R);
+  const envOf=(mag,out)=>{
+   raw.fill(-1e9);
+   for(let k=1;k<K-1;k++){if(k*binHz<minHz||k*binHz>maxHz)continue;const r=rowIdx[k],v=mag[k];if(v>raw[r])raw[r]=v}
+   for(let r=0;r<R;r++){const k0=rk0[r];if(k0>=1&&k0<K-1){const v=mag[k0]*(1-rkf[r])+mag[k0+1]*rkf[r];if(v>raw[r])raw[r]=v}raw[r]=Math.log(raw[r]>1e-9?raw[r]:1e-9)}
+   let hd=0,tl=0;
+   for(let j=0;j<=envW&&j<R;j++){const v=raw[j];while(tl>hd&&raw[dq[tl-1]]<=v)tl--;dq[tl++]=j}
+   for(let r=0;r<R;r++){const add=r+envW;if(add>envW&&add<R){const v=raw[add];while(tl>hd&&raw[dq[tl-1]]<=v)tl--;dq[tl++]=add}if(dq[hd]<r-envW)hd++;tmp[r]=raw[dq[hd]]}
+   cs[0]=0;for(let r=0;r<R;r++)cs[r+1]=cs[r]+tmp[r];
+   for(let r=0;r<R;r++){const lo=r>envW?r-envW:0,hi=r+envW<R-1?r+envW:R-1;out[r]=(cs[hi+1]-cs[lo])/(hi-lo+1)}
+  };
+  const re=new Float64Array(N),im=new Float64Array(N),magS=new Float64Array(K),magO=new Float64Array(K);
+  const envS=new Float64Array(R),envO=new Float64Array(R),lR=new Float64Array(K),lI=new Float64Array(K),rR=new Float64Array(K),rI=new Float64Array(K);
+  const acc=shifted.map(()=>new Float32Array(outLen)),wsum=new Float32Array(outLen);
+  const frames=Math.ceil((outLen+N)/H)+1,firstC=-N/2,invN=1/N;
+  for(let f=0;f<frames;f++){
+   const c=firstC+f*H,s0=c-N/2;
+   /* 1. Analyze original at aligned time c / time */
+   const co=Math.round(c/Math.max(1e-6,time)),so=co-N/2;
+   re.fill(0);im.fill(0);
+   const o0=Math.max(0,-so),o1=Math.min(N,inLen-so);
+   for(let i=o0;i<o1;i++){const t=so+i;re[i]=orig[0][t]*w[i];if(C>1)im[i]=orig[1][t]*w[i]}
+   fft(re,im,N);
+   let eO=0;
+   for(let k=0;k<K;k++){const j=(N-k)&(N-1),zr=re[k],zi=im[k],vr=re[j],vi=im[j];const lr=(zr+vr)*.5,li=(zi-vi)*.5;let p=lr*lr+li*li;if(C>1){const rr=(zi+vi)*.5,ri=-(zr-vr)*.5;p=.5*(p+rr*rr+ri*ri)}magO[k]=Math.sqrt(p);eO+=p}
+   /* 2. Analyze shifted */
+   re.fill(0);im.fill(0);
+   const i0=Math.max(0,-s0),i1=Math.min(N,outLen-s0);
+   for(let i=i0;i<i1;i++){const t=s0+i;re[i]=shifted[0][t]*w[i];if(C>1)im[i]=shifted[1][t]*w[i]}
+   fft(re,im,N);
+   let eS=0;
+   for(let k=0;k<K;k++){const j=(N-k)&(N-1),zr=re[k],zi=im[k],vr=re[j],vi=im[j];lR[k]=(zr+vr)*.5;lI[k]=(zi-vi)*.5;let p=lR[k]*lR[k]+lI[k]*lI[k];if(C>1){rR[k]=(zi+vi)*.5;rI[k]=-(zr-vr)*.5;p=.5*(p+rR[k]*rR[k]+rI[k]*rI[k])}magS[k]=Math.sqrt(p);eS+=p}
+   if(eO>1e-14&&eS>1e-14){
+    envOf(magO,envO);envOf(magS,envS);
+    let eAfter=0;
+    for(let k=1;k<K-1;k++){
+     const fr=rowF[k],eo=envO[row0[k]]*(1-fr)+envO[row1[k]]*fr,es=envS[row0[k]]*(1-fr)+envS[row1[k]]*fr;
+     const g=Math.exp(clamp((eo-es)*.92,-2.07,2.07)*bandW[k]);
+     lR[k]*=g;lI[k]*=g;if(C>1){rR[k]*=g;rI[k]*=g}
+     eAfter+=magS[k]*magS[k]*g*g;
+    }
+    const rmsNorm=eAfter>1e-14?clamp(Math.sqrt(eS/eAfter),.35,2.5):1;
+    for(let k=1;k<K-1;k++){lR[k]*=rmsNorm;lI[k]*=rmsNorm;if(C>1){rR[k]*=rmsNorm;rI[k]*=rmsNorm}}
+   }
+   for(let k=0;k<K;k++){
+    const lr=lR[k],li=k===0||k===N/2?0:lI[k],rr=C>1?rR[k]:0,ri=C>1&&k>0&&k<N/2?rI[k]:0;
+    re[k]=lr-ri;im[k]=-(li+rr);
+    if(k>0&&k<N/2){re[N-k]=lr+ri;im[N-k]=-(rr-li)}
+   }
+   fft(re,im,N);
+   for(let i=i0;i<i1;i++){const t=s0+i,ww=w[i];acc[0][t]+=re[i]*invN*ww;if(C>1)acc[1][t]+=-im[i]*invN*ww;wsum[t]+=ww*ww}
   }
   for(const a of acc)for(let t=0;t<outLen;t++)a[t]=wsum[t]>1e-9?a[t]/wsum[t]:0;
   return acc;
@@ -275,7 +365,8 @@ function makeXenStretch(){
  }
 
  /** channels: [Float32Array] (1 or 2), sr; opts.time = length factor, opts.pitch = frequency ratio, opts.transients (default true),
-     opts.onsets (precomputed, optional) → {channels:[Float64Array], onsets, map} */
+     opts.stn (default true: 3-layer tonal/noise/transient hybrid), opts.formant (default false: preserve vocal/instrument formants),
+     opts.onsets (precomputed, optional) → {channels:[Float32Array], onsets, map} */
  /** how far (samples) a zero-phase kernel rings ahead of an impulse before its energy falls below −60 dB */
  function ringExtent(h){let tot=0;for(const v of h)tot+=v*v;const m=(h.length-1)>>1;let acc=0;for(let d=m;d>=0;d--){acc+=h[m-d]**2+(d?h[m+d]**2:0);if(acc>tot*1e-6)return d}return 0}
  function stretch(channels,sr,opts={}){
@@ -286,6 +377,7 @@ function makeXenStretch(){
   const map=buildMap(L,pvLen/L,onsets,sr,{...(opts.zone||{}),anchors:opts.anchors}),Tinv=inverseMap(map.knots);
   /* band split (exactly complementary) */
   const plan=opts.plan||bandPlan(sr),pv=xs.map(()=>new Float32Array(pvLen));
+  const useStn=opts.stn!==false;
   /* bands one after another (memory: the rest, one band, the output): band i = lowpass(rest) at cross i, rest −= band; the last band is the rest */
   const kernels=plan.cross.map(c=>lowpassKernel(c.fc,sr,c.trans)),rest=xs.map(x=>Float32Array.from(x));
   plan.bands.forEach((b,bi)=>{
@@ -294,23 +386,45 @@ function makeXenStretch(){
    else band=rest;
    const zp=opts.zone||{},lead=Math.max(bi>0?ringExtent(kernels[bi-1]):0,bi<kernels.length?ringExtent(kernels[bi]):0);
    const zone={pre:(zp.pre??ZONE.pre)*sr,post:(zp.post??ZONE.post)*sr,fade:(zp.fade??ZONE.fade)*sr,lead};
-   const y=stretchBand(band,b.N,b.hop||b.N/4,Tinv,pvLen,onsets,opts.segment!==false,zone);for(let c=0;c<C;c++){const o=pv[c],v=y[c];for(let t=0;t<pvLen;t++)o[t]+=v[t]}});
-  const out=Math.abs(pitch-1)<1e-12?pv:pv.map(p=>resample(p,pvLen/outLen,outLen));
+   const y=stretchBand(band,b.N,b.hop||b.N/4,Tinv,pvLen,onsets,opts.segment!==false,zone,useStn);for(let c=0;c<C;c++){const o=pv[c],v=y[c];for(let t=0;t<pvLen;t++)o[t]+=v[t]}});
+  let out=Math.abs(pitch-1)<1e-12?pv:pv.map(p=>resample(p,pvLen/outLen,outLen));
+  if(opts.formant&&Math.abs(pitch-1)>1e-6)out=preserveFormants(out,xs,sr,time);
   return {channels:out,onsets,map};
  }
- return {version:'XS-1',stretch,detectOnsets,buildMap,inverseMap,stretchBand,resample,lowpassKernel,convolveZeroPhase,bandPlan,fft};
+ return {version:'XS-2',stretch,detectOnsets,buildMap,inverseMap,stretchBand,preserveFormants,resample,lowpassKernel,convolveZeroPhase,bandPlan,fft};
 }
 root.__XenStretchSource=makeXenStretch.toString();
 root.__XenStretch=makeXenStretch();
-/** runs a stretch in a Worker (falls back to the main thread); resolves {channels:[Float32Array], onsets} */
-root.__XenStretchAsync=function(channels,sr,opts={}){
+/** runs a stretch in Native Desktop C++ (when available) or a Web Worker (falls back to the main thread); resolves {channels:[Float32Array], onsets, engine} */
+root.__XenStretchAsync=async function(channels,sr,opts={}){
+ /* Native Desktop C++20 multi-core fast path (LocalServer /__xen_dsp_stretch) */
+ const desk=root.__XenDesktop;
+ if(!opts.forceJS&&desk?.token&&typeof root.fetch==='function'&&!opts.plan){
+  try{
+   const C=Math.min(2,channels.length),L=channels[0].length;
+   const payload=new Float32Array(C*L);for(let c=0;c<C;c++)payload.set(channels[c].subarray(0,L),c*L);
+   const qs=new URLSearchParams({sr:String(sr),ch:String(C),len:String(L),time:String(Number(opts.time)||1),pitch:String(Number(opts.pitch)||1),
+    stn:opts.stn===false?'0':'1',formant:opts.formant?'1':'0',transients:opts.transients===false?'0':'1'});
+   if(Array.isArray(opts.anchors)&&opts.anchors.length)qs.set('anchors',opts.anchors.map(a=>Math.round(a)).join(','));
+   const res=await root.fetch('/__xen_dsp_stretch?'+qs.toString(),{method:'POST',headers:{'x-xen-token':desk.token,'content-type':'application/octet-stream'},body:payload.buffer});
+   if(res.ok){
+    const buf=await res.arrayBuffer(),outF=new Float32Array(buf),outLen=Math.floor(outF.length/C);
+    if(outLen>0&&outLen*C===outF.length){
+     const outCh=[];for(let c=0;c<C;c++)outCh.push(outF.slice(c*outLen,(c+1)*outLen));
+     const onsHdr=res.headers.get('x-xen-onsets')||'';
+     const onsets=onsHdr?onsHdr.split(',').filter(Boolean).map(t=>({t:Number(t)||0,strength:1})):[];
+     return {channels:outCh,onsets,engine:'native-cpp'};
+    }
+   }
+  }catch(_nativeFallback){}
+ }
  const W=root.Worker,URLs=root.URL;
- if(!W||!URLs?.createObjectURL||!root.Blob){try{const r=root.__XenStretch.stretch(channels,sr,opts);return Promise.resolve({channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets,map:r.map})}catch(e){return Promise.reject(e)}}
+ if(!W||!URLs?.createObjectURL||!root.Blob){try{const r=root.__XenStretch.stretch(channels,sr,opts);return {channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets,map:r.map,engine:'js'}}catch(e){throw e}}
  const src="'use strict';const XS=("+root.__XenStretchSource+")();self.onmessage=e=>{try{const {channels,sr,opts}=e.data,r=XS.stretch(channels,sr,opts),out=r.channels.map(c=>Float32Array.from(c));self.postMessage({ok:true,channels:out,onsets:r.onsets,map:r.map},out.map(c=>c.buffer))}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)})}};";
  return new Promise((resolve,reject)=>{
   const url=URLs.createObjectURL(new root.Blob([src],{type:'application/javascript'})),w=new W(url);
   const done=()=>{try{w.terminate()}catch{}try{URLs.revokeObjectURL(url)}catch{}};
-  w.onmessage=e=>{done();if(e.data?.ok)resolve({channels:e.data.channels,onsets:e.data.onsets,map:e.data.map});else reject(new Error(e.data?.error||'stretch failed'))};
+  w.onmessage=e=>{done();if(e.data?.ok)resolve({channels:e.data.channels,onsets:e.data.onsets,map:e.data.map,engine:'js-worker'});else reject(new Error(e.data?.error||'stretch failed'))};
   w.onerror=e=>{done();reject(new Error(e.message||'stretch worker failed'))};
   const copy=channels.map(c=>Float32Array.from(c));w.postMessage({channels:copy,sr,opts},copy.map(c=>c.buffer));
  });

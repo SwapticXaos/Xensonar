@@ -1817,9 +1817,10 @@ class Editor{
  edits.append($('div',{class:'xwe-subhead'},'Pitch & Time'));
  this.pitchInput=this.field(edits,'Pitch (ratio or cents)','text',this.pitchInput?.value||'0',{'data-xwe-pitch':'true',title:'Retune the selection (or the whole file) without changing its length. A frequency ratio (3/2, 7:4, 81/80) or cents (50, -1200, 386.3). Between ¼ and 4.'});
  this.timeInput=this.field(edits,'Length × (factor or ratio)','text',this.timeInput?.value||'1',{'data-xwe-time':'true',title:'Make the selection (or the whole file) longer or shorter without changing its pitch. 2 = twice as long, 0.5 = half, 3/2 = one and a half. XS Hybrid: between ⅛ and 8; Granular: between ¼ and 4.'});
- {const row=$('label',{class:'xwe-field'},'Pitch / Time engine');const prev=this.pitchEngine?.value||'xs';this.pitchEngine=$('select',{'aria-label':'Pitch / Time engine','data-xwe-pitch-engine':'true',title:'XS Hybrid: multi-resolution phase vocoder (long windows for the bass, short ones for the highs), attacks are found to the sample and kept as exact copies, stereo image and mono sum stay intact. Length ⅛–8, pitch ¼–4. Granular: the classic engine of the Material Track and the Multitrack (¼–4).'});
- this.pitchEngine.append($('option',{value:'xs'},'XS Hybrid (bass + attacks)'),$('option',{value:'granular'},'Granular (classic)'));this.pitchEngine.value=prev;row.append(this.pitchEngine);edits.append(row)}
- this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the chosen engine (XS Hybrid by default; Granular = the engine of the Material Track and the Multitrack). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
+ {const row=$('label',{class:'xwe-field'},'Pitch / Time engine');const prev=this.pitchEngine?.value||'xs';this.pitchEngine=$('select',{'aria-label':'Pitch / Time engine','data-xwe-pitch-engine':'true',title:'XS Hybrid (XS-2): 4-band multi-resolution STN (tonal + noise + transient) phase vocoder, sample-accurate attacks, stereo IPD preserved. Length ⅛–8, pitch ¼–4. Granular: classic engine (¼–4).'});
+ this.pitchEngine.append($('option',{value:'xs'},'XS-2 Hybrid (STN + attacks)'),$('option',{value:'granular'},'Granular (classic)'));this.pitchEngine.value=prev;row.append(this.pitchEngine);edits.append(row)}
+ {const row=$('label',{class:'xwe-check',title:'Preserve vocal & instrument formants when shifting pitch (XS-2 Hybrid only): prevents chipmunk / monster timbre.'});const prev=!!this.pitchFormant?.checked;this.pitchFormant=$('input',{type:'checkbox','data-xwe-pitch-formant':'true'});this.pitchFormant.checked=prev;row.append(this.pitchFormant,' Formant Lock (preserve timbre)');edits.append(row)}
+ this.pitchButton=chromaticButton('reverse','Apply Pitch / Time',()=>this.pitchTime(),{title:'Render with the chosen engine (XS-2 Hybrid by default; Granular = classic engine). One undoable edit.'});this.pitchButton.setAttribute('data-xwe-chromatic-action','pitchtime');edits.append(this.pitchButton);
  /* KEY-GRID-01/02/03: Live Room Harmony Grid now lives directly in the Spectral Tools row & top context bar under the Wave (015d-xen-wave-spaint-w01.js) */
  this.pitchNotice=$('p',{class:'xwe-small','data-xwe-pitch-notice':'true','aria-live':'polite'},'');edits.append(this.pitchNotice);
  edits.append($('div',{class:'xwe-subhead'},'Analysis'));
@@ -3323,10 +3324,10 @@ class Editor{
    const resample=async chs=>{const want=Math.max(1,Math.round(chs[0].length*s)),fake=Math.round(sr/s),Offline=root.OfflineAudioContext||root.webkitOfflineAudioContext;
     const bytes=core().encodeWav({channels:chs,sampleRate:fake,frames:chs[0].length},{format:'float32'}),buf=await new Offline(chs.length,1,sr).decodeAudioData(bytes);
     return chs.map((_,i)=>{const d=buf.getChannelData(Math.min(i,buf.numberOfChannels-1)),o=new Float32Array(want);o.set(d.subarray(0,Math.min(want,d.length)));return o})};
-   let attacks=-1;
-   if(useXS){/* XS-STRETCH-01: one pass for length and pitch; the selection borders are anchors of the time map, so they land exactly at
-      PAD × s and PAD × s + L × s (the margins are context only). Channels in pairs (the engine keeps a pair phase-coherent). */
-    const out=[];attacks=0;for(let i=0;i<data.length;i+=2){const r=await root.__XenStretchAsync(data.slice(i,i+2),sr,{time:s,pitch:p,anchors:[PAD,PAD+L]});out.push(...r.channels);attacks+=(r.onsets||[]).filter(o=>o.t>=PAD&&o.t<PAD+L).length}
+   let attacks=-1,xsBackend='';
+   const useFormant=!!this.pitchFormant?.checked;
+   if(useXS){/* XS-STRETCH-02: one pass for length and pitch (STN + optional Formant Lock, Native C++ accelerated on Desktop). */
+    const out=[];attacks=0;for(let i=0;i<data.length;i+=2){const r=await root.__XenStretchAsync(data.slice(i,i+2),sr,{time:s,pitch:p,anchors:[PAD,PAD+L],formant:useFormant});out.push(...r.channels);attacks+=(r.onsets||[]).filter(o=>o.t>=PAD&&o.t<PAD+L).length;if(r.engine==='native-cpp')xsBackend=' Native C++'}
     data=out}
    const shift=useXS?1:p*s;if(!useXS&&s>1+1e-6)data=await resample(data);
    if(Math.abs(shift-1)>=1e-6){let r;for(let attempt=0;;attempt++){try{r=await engine.render({loop:true,rate:sr,sourceRate:sr,frames:data[0].length,pitch:shift,channels:data.map(c=>c.slice())});break}catch(e){if(attempt<8&&/capacity busy/i.test(String(e?.message||e))){await new Promise(ok=>setTimeout(ok,600));continue}throw e}}
@@ -3340,7 +3341,7 @@ class Editor{
     return out});
    const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{start:a,end:a+newLen}},{label:'pitch / time'});
    const cents=1200*Math.log2(p),what=(Math.abs(p-1)>=1e-6?'pitch '+(cents>=0?'+':'')+fmt(cents,1)+' cents (× '+fmt(p,4)+')':'')+(Math.abs(p-1)>=1e-6&&Math.abs(s-1)>=1e-6?', ':'')+(Math.abs(s-1)>=1e-6?'length × '+fmt(s,4)+' ('+fmt(L/sr,2)+' → '+fmt(newLen/sr,2)+' s, pitch kept)':'');
-   const how=useXS?' — XS Hybrid'+(attacks>0?', '+attacks+' attack'+(attacks===1?'':'s')+' kept':''):' — Granular';
+   const how=useXS?' — XS-2 Hybrid'+xsBackend+(useFormant&&Math.abs(p-1)>=1e-6?', formant locked':'')+(attacks>0?', '+attacks+' attack'+(attacks===1?'':'s')+' kept':''):' — Granular';
    await this.publish(edited,'Pitch / Time: '+what+how);this.setNotice((whole?'Whole file: ':'Selection: ')+what+how+'. Undo brings the original back.')}
   catch(error){this.setNotice('Pitch / Time failed, nothing was changed: '+(error?.message||error))}
   finally{if(button)button.disabled=false}}
