@@ -272,8 +272,24 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         double prev = maxBlockMs.load (std::memory_order_relaxed);
         while (elapsedMs > prev && ! maxBlockMs.compare_exchange_weak (prev, elapsedMs, std::memory_order_relaxed)) {}
         const double budgetMs = 1000.0 * (double) total / juce::jmax (1.0, deviceRate.load (std::memory_order_relaxed));
+        const float ratio = (float) juce::jlimit (0.0, 2.0, elapsedMs / juce::jmax (0.5, budgetMs));
+        float cur = rtLoad.load (std::memory_order_relaxed);
         if (elapsedMs > budgetMs * 1.05)
+        {
             overruns.fetch_add (1, std::memory_order_relaxed);
+            cur = juce::jmax (cur, 0.96f);
+        }
+        else if (ratio > cur)
+            cur = cur * 0.65f + ratio * 0.35f;
+        else
+            cur = cur * 0.985f + ratio * 0.015f;
+        rtLoad.store (cur, std::memory_order_relaxed);
+    }
+    else
+    {
+        const float cur = rtLoad.load (std::memory_order_relaxed);
+        if (cur > 0.001f) rtLoad.store (cur * 0.92f, std::memory_order_relaxed);
+        else if (cur != 0.0f) rtLoad.store (0.0f, std::memory_order_relaxed);
     }
     audioInside.store (false);
     busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
@@ -329,6 +345,8 @@ void NativeAudioHost::timerCallback()
             const double ageMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
             const auto sf = c->stampFrames.load (std::memory_order_relaxed);
             const double sw = c->stampWall.load (std::memory_order_relaxed);
+            const float load = running ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
+            const float pressure = load > 0.55f ? juce::jlimit (0.0f, 1.0f, (load - 0.55f) / 0.37f) : 0.0f;
             auto* o = new juce::DynamicObject();
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
@@ -336,6 +354,8 @@ void NativeAudioHost::timerCallback()
             if (sw > 0) o->setProperty ("wall", sw);
             o->setProperty ("running", running);
             o->setProperty ("ageMs", ageMs);
+            if (pressure > 0.0f) o->setProperty ("pressure", std::round (pressure * 1000.0f) / 1000.0f);
+            else o->setProperty ("pressure", 0.0);
             events.add (juce::var (o));
         }
     }

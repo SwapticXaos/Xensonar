@@ -1133,3 +1133,218 @@ test('Review hardening: param set/setTarget preservation, RFL port barrier, zero
   assert.match(psylabCpp, /if \(std::isfinite \(f\) && m && m->isObj\(\)\)/);
 });
 
+test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janitor cleanup, cancelAndHold coalescing, and native RT beat-protection pressure', async () => {
+  // 1. Concrete Web Audio class constructors in a webview-like environment
+  class AudioNode {}
+  class AudioParam {}
+  class AudioScheduledSourceNode extends AudioNode {}
+  class AudioDestinationNode extends AudioNode {}
+  class GainNode extends AudioNode {}
+  class OscillatorNode extends AudioScheduledSourceNode {}
+  class ConstantSourceNode extends AudioScheduledSourceNode {}
+  class AudioBufferSourceNode extends AudioScheduledSourceNode {}
+  class BiquadFilterNode extends AudioNode {}
+  class DelayNode extends AudioNode {}
+  class StereoPannerNode extends AudioNode {}
+  class WaveShaperNode extends AudioNode {}
+  class DynamicsCompressorNode extends AudioNode {}
+  class ChannelSplitterNode extends AudioNode {}
+  class ChannelMergerNode extends AudioNode {}
+  class AnalyserNode extends AudioNode {}
+  class ConvolverNode extends AudioNode {}
+  class MediaStreamAudioDestinationNode extends AudioNode {}
+  class MediaStreamAudioSourceNode extends AudioNode {}
+  class PeriodicWave {}
+  class BaseAudioContext {}
+  class OfflineAudioContext extends BaseAudioContext {}
+  class BrowserAudioContext extends BaseAudioContext {}
+
+  const posted = [];
+  let perfNow = 1000;
+  class FakeEventTarget {
+    constructor() { this._l = new Map(); }
+    addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, new Set()); this._l.get(t).add(fn); }
+    removeEventListener(t, fn) { this._l.get(t)?.delete(fn); }
+    dispatchEvent(ev) { for (const fn of this._l.get(ev.type) || []) fn(ev); return true; }
+  }
+  const transport = {
+    stamps: true,
+    open(cid, opts) { return { sampleRate: opts.sampleRate || 48000, baseLatency: 128 / 48000, outputLatency: 0.005333, channels: 2, worklets: true, autoStart: false }; },
+    post(cid, json) { posted.push({ cid, cmds: JSON.parse(json) }); },
+    upload() {}, resume() {}, suspend() {}, close() {}
+  };
+  const sandbox = {
+    console, Math, Number, String, Array, Object, Map, Set, WeakMap, WeakRef, Promise, Error, RangeError, TypeError,
+    Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView, JSON, URL, Blob, DOMException,
+    AudioNode, AudioParam, AudioScheduledSourceNode, AudioDestinationNode, GainNode, OscillatorNode, ConstantSourceNode,
+    AudioBufferSourceNode, BiquadFilterNode, DelayNode, StereoPannerNode, WaveShaperNode, DynamicsCompressorNode,
+    ChannelSplitterNode, ChannelMergerNode, AnalyserNode, ConvolverNode, MediaStreamAudioDestinationNode,
+    MediaStreamAudioSourceNode, PeriodicWave, BaseAudioContext, OfflineAudioContext, AudioContext: BrowserAudioContext,
+    EventTarget: FakeEventTarget,
+    Event: class FakeEvent { constructor(type) { this.type = type; } },
+    MessageEvent: class FakeMessageEvent { constructor(type, init) { this.type = type; this.data = init?.data; } },
+    setTimeout, clearTimeout, queueMicrotask,
+    performance: { now: () => perfNow },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    __xenNativeAudioTransport: transport,
+    addEventListener() {}, removeEventListener() {}
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_shim.js'), sandbox, { filename: 'native_audio_shim.js' });
+
+  const ctx = new sandbox.AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 48000, ageMs: 0, running: true, pressure: 0 }]);
+
+  // Verify instanceof for ALL concrete Web Audio node subclasses (no cross-class poisoning)
+  const g = ctx.createGain();
+  const pan = ctx.createStereoPanner();
+  const flt = ctx.createBiquadFilter();
+  const osc = ctx.createOscillator();
+  const bufSrc = ctx.createBufferSource();
+  const cSrc = ctx.createConstantSource();
+  const dly = ctx.createDelay();
+  const ws = ctx.createWaveShaper();
+  const comp = ctx.createDynamicsCompressor();
+  const split = ctx.createChannelSplitter(2);
+  const merge = ctx.createChannelMerger(2);
+  const an = ctx.createAnalyser();
+  const conv = ctx.createConvolver();
+  const pw = ctx.createPeriodicWave(new Float32Array([0, 1]), new Float32Array([0, 0]));
+
+  assert.equal(ctx instanceof sandbox.BaseAudioContext, true);
+  assert.equal(ctx instanceof sandbox.OfflineAudioContext, false);
+  assert.equal(ctx.destination instanceof sandbox.AudioDestinationNode, true);
+  assert.equal(g instanceof sandbox.GainNode, true);
+  assert.equal(g instanceof sandbox.BiquadFilterNode, false);
+  assert.equal(pan instanceof sandbox.StereoPannerNode, true);
+  assert.equal(flt instanceof sandbox.BiquadFilterNode, true);
+  assert.equal(osc instanceof sandbox.OscillatorNode, true);
+  assert.equal(osc instanceof sandbox.AudioScheduledSourceNode, true);
+  assert.equal(bufSrc instanceof sandbox.AudioBufferSourceNode, true);
+  assert.equal(bufSrc instanceof sandbox.AudioScheduledSourceNode, true);
+  assert.equal(cSrc instanceof sandbox.ConstantSourceNode, true);
+  assert.equal(dly instanceof sandbox.DelayNode, true);
+  assert.equal(ws instanceof sandbox.WaveShaperNode, true);
+  assert.equal(comp instanceof sandbox.DynamicsCompressorNode, true);
+  assert.equal(split instanceof sandbox.ChannelSplitterNode, true);
+  assert.equal(merge instanceof sandbox.ChannelMergerNode, true);
+  assert.equal(an instanceof sandbox.AnalyserNode, true);
+  assert.equal(conv instanceof sandbox.ConvolverNode, true);
+  assert.equal(pw instanceof sandbox.PeriodicWave, true);
+
+  // 2. Simulate 30 seconds of stationary Melodic Loop RFL notes through the REAL Dbe() + __f49RegisterRFLNode() janitor
+  const ownSrc = read('src/audio/01_voice_and_rfl_ownership.js');
+  const rflSrc = read('src/audio/02_rfl_worklet.js');
+  const regFn = ownSrc.slice(ownSrc.indexOf('function __f49RegisterRFLNode'), ownSrc.indexOf('function __f49ReleaseJanitorRecord'));
+  const relIdx = ownSrc.indexOf('function __f49ReleaseJanitorRecord');
+  const relFn = ownSrc.slice(relIdx, ownSrc.indexOf('\n}', relIdx) + 2);
+  const dbeStart = rflSrc.indexOf('function nL(');
+  const dbeEnd = rflSrc.indexOf('function Nbe(', dbeStart);
+  const dbeBlock = rflSrc.slice(dbeStart, dbeEnd);
+
+  // Intercept setTimeout inside the janitor so we can advance virtual time deterministically over 30s
+  const timers = [];
+  sandbox.window.setTimeout = (fn) => { const id = timers.length + 1; timers.push({ id, fn, cleared: false }); return id; };
+  sandbox.window.clearTimeout = (id) => { const t = timers.find((x) => x.id === id); if (t) t.cleared = true; };
+  vm.runInNewContext(regFn + '\n' + relFn + '\n' + dbeBlock + '\nglobalThis.__Dbe = Dbe;', sandbox);
+
+  const refs = { activeNodesRef: { current: new Set() } };
+  const rflBus = ctx.createGain();
+  ctx._flush();
+  posted.length = 0;
+
+  let totalAuxCreated = 0;
+  for (let step = 0; step < 300; step++) {
+    const tSec = 1.0 + step * 0.1; // 10 notes/sec for 30 full seconds (300 notes, 1,800 auxiliary nodes!)
+    perfNow = 1000 + step * 100;
+    sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: Math.round(tSec * 48000), ageMs: 0, running: true, pressure: 0 }]);
+
+    const envA = ctx.createGain();
+    const envM = ctx.createGain();
+    const panN = ctx.createStereoPanner();
+    const fltN = ctx.createBiquadFilter();
+    const oscG1 = ctx.createGain();
+    const oscG2 = ctx.createGain();
+    envA.connect(fltN); fltN.connect(envM); envM.connect(panN); panN.connect(rflBus);
+    oscG1.connect(envA); oscG2.connect(envA);
+    for (const node of [envA, envM, panN, fltN, oscG1, oscG2]) {
+      sandbox.__Dbe({ refs, node, cleanupDelayMs: 300 });
+      totalAuxCreated++;
+    }
+    // Fire janitor sweeps every ~200ms just like window.setTimeout(..., 220)
+    if (step % 2 === 1) {
+      const pending = timers.splice(0, timers.length);
+      for (const t of pending) if (!t.cleared) t.fn();
+    }
+  }
+  ctx._flush();
+  const disconnects = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'disconnect').length;
+  assert.equal(totalAuxCreated, 1800);
+  assert.ok(refs.activeNodesRef.current.size <= 36, `activeNodesRef leaked zombie nodes over 30s: ${refs.activeNodesRef.current.size}`);
+  assert.ok(disconnects >= 1750, `expected janitor to disconnect finished RFL nodes (got ${disconnects})`);
+
+  // 3. Coalescing of rapid live EQ/Pan/RFL cancelAndHold + setTarget knob drags within the 6ms bouncer window
+  ctx._flush();
+  posted.length = 0;
+  const knobGain = ctx.createGain();
+  ctx._flush();
+  posted.length = 0;
+  const nowSec = ctx.currentTime;
+  for (let i = 0; i < 40; i++) {
+    knobGain.gain.cancelAndHoldAtTime(nowSec + i * 0.0001);
+    knobGain.gain.setTargetAtTime(0.1 + i * 0.02, nowSec + i * 0.0001, 0.02);
+  }
+  ctx._flush();
+  const knobCmds = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'param' && c[1] === knobGain._id);
+  assert.equal(knobCmds.length, 2, `expected 40 live cancelAndHold+setTarget pairs to coalesce to 2 cmds, got ${knobCmds.length}`);
+  assert.equal(knobCmds[0][3], 'cancelAndHold');
+  assert.equal(knobCmds[1][3], 'setTarget');
+  assert.ok(Math.abs(knobCmds[1][4] - (0.1 + 39 * 0.02)) < 1e-6);
+
+  // Standalone cancelAndHold cancels superseded setTarget in the same pending batch
+  posted.length = 0;
+  knobGain.gain.cancelAndHoldAtTime(nowSec);
+  knobGain.gain.setTargetAtTime(0.77, nowSec, 0.02);
+  knobGain.gain.cancelAndHoldAtTime(nowSec + 0.001);
+  ctx._flush();
+  const soloCmds = posted.flatMap((p) => p.cmds).filter((c) => c[0] === 'param' && c[1] === knobGain._id);
+  assert.equal(soloCmds.length, 1, 'standalone cancelAndHold must drop superseded setTarget in same batch');
+  assert.equal(soloCmds[0][3], 'cancelAndHold');
+
+  // 4. Native RT callback pressure feeds directly into O0() pressureBias so RFL sheds load before Drums/Bass/Material Track
+  sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 1500000, ageMs: 0, running: true, pressure: 0.85 }]);
+  assert.equal(sandbox.__xenNativeAudioPressure, 0.85);
+  const stateSrc = read('src/runtime/01_instrument_state.js');
+  const o0Start = stateSrc.indexOf('function O0(');
+  const o0End = stateSrc.indexOf('function gY(', o0Start);
+  const o0Box = { Math, Number, __xenNativeAudioPressure: sandbox.__xenNativeAudioPressure };
+  o0Box.globalThis = o0Box;
+  vm.runInNewContext(stateSrc.slice(o0Start, o0End) + '; globalThis.__O0 = O0;', o0Box);
+  const quietSnap = {
+    rootFollowMaterialGrainsPerSecond: 0, rootFollowSampleGrainsPerSecond: 0, residentElasticGrainsPerSecond: 0,
+    scheduledToneOscillatorsPerSecond: 0, noiseAccentBuffersPerSecond: 0, voiceDeferredPerSecond: 0,
+    voiceRejectedPerSecond: 0, asyncSampleLateStartsPerSecond: 0, dominantSource: 'quiet'
+  };
+  const pressured = o0Box.__O0(quietSnap);
+  assert.equal(pressured.pressureBias, 0.85, 'native RT audio pressure must elevate O0 pressureBias for RFL load-shedding');
+  assert.equal(pressured.nativeAudioPressure, 0.85);
+  sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 1500000, ageMs: 0, running: false, pressure: 0.85 }]);
+  assert.equal(sandbox.__xenNativeAudioPressure, 0, 'stopping native audio resets native pressure to 0');
+
+  await ctx.close();
+
+  // 5. C++ graph & host hardening contracts
+  const graphCpp = read('native/graph/xg_graph.cpp');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  assert.match(graphCpp, /if \(s->isSource\(\) && s->sourceFinished\(\)\) removeSource \(s\);/);
+  assert.match(graphCpp, /bool Context::hasEnabledUpstream \(const Node\* n\)/);
+  assert.match(hostCpp, /rtLoad\.store \(cur, std::memory_order_relaxed\);/);
+  assert.match(hostCpp, /o->setProperty \("pressure",/);
+  assert.match(ownSrc, /drosselnWalzeBedOnly\(\)\{if\(this\.disposed\)return;let t=-1;for\(const n of this\.cylinders\)\{if\(!n\.inUse\)continue;/);
+});
+
+
