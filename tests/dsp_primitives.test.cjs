@@ -239,3 +239,198 @@ test('__XenAudioDecode: retries decodeAudioData on ID3-stripped MP3 and falls ba
     if (prevChunk === undefined) delete globalThis.EncodedAudioChunk; else globalThis.EncodedAudioChunk = prevChunk;
   }
 });
+
+function buildFlacHeader({ sampleRate = 48000, channels = 2, bitsPerSample = 24, totalFrames = 360 * 48000, id3Size = 0 } = {}) {
+  const parts = [];
+  if (id3Size > 0) {
+    const id3 = new Uint8Array(10 + id3Size);
+    id3[0] = 0x49; id3[1] = 0x44; id3[2] = 0x33; id3[3] = 3;
+    id3[6] = (id3Size >>> 21) & 0x7f;
+    id3[7] = (id3Size >>> 14) & 0x7f;
+    id3[8] = (id3Size >>> 7) & 0x7f;
+    id3[9] = id3Size & 0x7f;
+    parts.push(id3);
+  }
+  const flac = new Uint8Array(42);
+  flac.set([0x66, 0x4c, 0x61, 0x43], 0); // 'fLaC'
+  flac[4] = 0x80; // last block, type 0 (STREAMINFO)
+  flac[5] = 0; flac[6] = 0; flac[7] = 34; // block length 34
+  flac[18] = (sampleRate >>> 12) & 0xff;
+  flac[19] = (sampleRate >>> 4) & 0xff;
+  const bpsMinus1 = bitsPerSample - 1;
+  flac[20] = ((sampleRate & 0x0f) << 4) | (((channels - 1) & 7) << 1) | ((bpsMinus1 >>> 4) & 1);
+  flac[21] = ((bpsMinus1 & 0x0f) << 4) | Math.floor(totalFrames / 0x100000000) & 0x0f;
+  const lo = totalFrames >>> 0;
+  flac[22] = (lo >>> 24) & 0xff;
+  flac[23] = (lo >>> 16) & 0xff;
+  flac[24] = (lo >>> 8) & 0xff;
+  flac[25] = lo & 0xff;
+  parts.push(flac);
+  const total = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const part of parts) { out.set(part, p); p += part.length; }
+  return out;
+}
+
+function buildWavHeader({ sampleRate = 48000, channels = 2, bitsPerSample = 16, dataBytes = 0, rf64 = false } = {}) {
+  const blockAlign = channels * (bitsPerSample / 8);
+  const hasDs64 = rf64;
+  const buf = new Uint8Array(hasDs64 ? 44 + 36 : 44);
+  const dv = new DataView(buf.buffer);
+  const putStr = (off, s) => { for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i); };
+  putStr(0, rf64 ? 'RF64' : 'RIFF');
+  dv.setUint32(4, rf64 ? 0xffffffff : Math.min(0xffffffff, 36 + dataBytes), true);
+  putStr(8, 'WAVE');
+  let at = 12;
+  if (hasDs64) {
+    putStr(at, 'ds64');
+    dv.setUint32(at + 4, 28, true);
+    // riffSize (8B) at at+8, dataSize (8B) at at+16
+    dv.setUint32(at + 16, dataBytes >>> 0, true);
+    dv.setUint32(at + 20, Math.floor(dataBytes / 0x100000000) >>> 0, true);
+    at += 36;
+  }
+  putStr(at, 'fmt ');
+  dv.setUint32(at + 4, 16, true);
+  dv.setUint16(at + 8, 1, true); // PCM
+  dv.setUint16(at + 10, channels, true);
+  dv.setUint32(at + 12, sampleRate, true);
+  dv.setUint32(at + 16, sampleRate * blockAlign, true);
+  dv.setUint16(at + 20, blockAlign, true);
+  dv.setUint16(at + 22, bitsPerSample, true);
+  at += 24;
+  putStr(at, 'data');
+  dv.setUint32(at + 4, rf64 ? 0xffffffff : Math.min(0xffffffff, dataBytes), true);
+  return buf;
+}
+
+function buildAiffHeader({ sampleRate = 48000, channels = 2, bitsPerSample = 24, totalFrames = 360 * 48000 } = {}) {
+  const buf = new Uint8Array(38);
+  const dv = new DataView(buf.buffer);
+  const putStr = (off, s) => { for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i); };
+  putStr(0, 'FORM');
+  dv.setUint32(4, 30, false);
+  putStr(8, 'AIFF');
+  putStr(12, 'COMM');
+  dv.setUint32(16, 18, false);
+  dv.setUint16(20, channels, false);
+  dv.setUint32(22, totalFrames >>> 0, false);
+  dv.setUint16(26, bitsPerSample, false);
+  // Encode sampleRate as 80-bit IEEE 754 extended float (positive integer rate)
+  const exp = Math.floor(Math.log2(sampleRate));
+  const biasedExp = 16383 + exp;
+  const norm = sampleRate * Math.pow(2, 63 - exp);
+  const hi = Math.floor(norm / 0x100000000) >>> 0;
+  const lo = (norm - hi * 0x100000000) >>> 0;
+  buf[28] = (biasedExp >>> 8) & 0x7f;
+  buf[29] = biasedExp & 0xff;
+  dv.setUint32(30, hi, false);
+  dv.setUint32(34, lo, false);
+  return buf;
+}
+
+test('__XenAudioDecode.preflightBytes: never falsely rejects 6-min lossless or artwork-heavy files as 32+ min', async () => {
+  const budget = __XenAudioDecode.decodeBudgetBytes();
+
+  // 1. 6-minute 24-bit/48kHz stereo FLAC (~80 MB file) — previously estimated as 33.3 min mono and refused!
+  const flac6m = buildFlacHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 24, totalFrames: 360 * 48000 });
+  const preFlac6m = __XenAudioDecode.preflightBytes(80 * 1024 * 1024, flac6m, 'song.flac', 'audio/flac');
+  assert.ok(preFlac6m, 'expected exact FLAC preflight');
+  assert.ok(Math.abs(preFlac6m.seconds - 360) < 0.01, `expected 360s, got ${preFlac6m.seconds}`);
+  assert.strictEqual(preFlac6m.channels, 2);
+  assert.ok(preFlac6m.bytes < budget, `6-min stereo FLAC (${preFlac6m.bytes} B) must fit inside budget (${budget} B)`);
+
+  // 2. 6-minute 96kHz hi-res stereo FLAC (~120 MB) with leading ID3v2 tag
+  const flac96k = buildFlacHeader({ sampleRate: 96000, channels: 2, bitsPerSample: 24, totalFrames: 360 * 96000, id3Size: 512 });
+  const preFlac96k = __XenAudioDecode.preflightBytes(120 * 1024 * 1024, flac96k, 'hires.flac', 'audio/flac');
+  assert.ok(preFlac96k && Math.abs(preFlac96k.seconds - 360) < 0.01);
+  assert.ok(preFlac96k.bytes < budget);
+
+  // 3. 17-minute 48kHz stereo FLAC — genuinely over budget, must be refused BEFORE decoding
+  const flac17m = buildFlacHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 24, totalFrames: 1020 * 48000 });
+  const preFlac17m = __XenAudioDecode.preflightBytes(220 * 1024 * 1024, flac17m, 'long.flac', 'audio/flac');
+  assert.ok(preFlac17m && preFlac17m.bytes > budget, '17-min stereo FLAC should exceed budget');
+  assert.ok(Math.abs(preFlac17m.seconds - 1020) < 0.01);
+
+  // 4. 17-minute 48kHz stereo WAV — matches audio_memory_budget e2e contract (refused before decode)
+  const wav17mData = 1020 * 48000 * 4;
+  const wav17m = buildWavHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 16, dataBytes: wav17mData });
+  const preWav17m = __XenAudioDecode.preflightBytes(44 + wav17mData, wav17m, 'long.wav', 'audio/wav');
+  assert.ok(preWav17m && preWav17m.bytes > budget);
+  assert.ok(Math.abs(preWav17m.seconds - 1020) < 0.01);
+
+  // 5. 6-minute 24-bit/48kHz stereo RF64 WAV (~103 MB)
+  const rf64Data = 360 * 48000 * 6;
+  const rf64 = buildWavHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 24, dataBytes: rf64Data, rf64: true });
+  const preRf64 = __XenAudioDecode.preflightBytes(80 + rf64Data, rf64, 'song.wav', 'audio/wav');
+  assert.ok(preRf64 && Math.abs(preRf64.seconds - 360) < 0.01);
+  assert.ok(preRf64.bytes < budget);
+
+  // 6. 6-minute 24-bit/48kHz stereo AIFF (~103 MB)
+  const aiff6m = buildAiffHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 24, totalFrames: 360 * 48000 });
+  const preAiff6m = __XenAudioDecode.preflightBytes(104 * 1024 * 1024, aiff6m, 'song.aiff', 'audio/aiff');
+  assert.ok(preAiff6m && Math.abs(preAiff6m.seconds - 360) < 0.01);
+  assert.strictEqual(preAiff6m.channels, 2);
+  assert.ok(preAiff6m.bytes < budget);
+
+  // 7. 6-minute Ogg FLAC (~80 MB)
+  const oggFlac = new Uint8Array(28 + 9 + 42);
+  oggFlac.set([0x4f, 0x67, 0x67, 0x53], 0); // 'OggS'
+  oggFlac[26] = 1; // 1 segment
+  oggFlac[28] = 0x7f;
+  oggFlac.set([0x46, 0x4c, 0x41, 0x43], 29); // 'FLAC'
+  oggFlac.set(flac6m, 28 + 9);
+  const preOggFlac = __XenAudioDecode.preflightBytes(80 * 1024 * 1024, oggFlac, 'song.oga', 'audio/ogg');
+  assert.ok(preOggFlac && Math.abs(preOggFlac.seconds - 360) < 0.01);
+  assert.ok(preOggFlac.bytes < budget);
+
+  // 8. 6-minute M4A/ALAC (~85 MB) — returns null in preflight so post-decode checkDecoded() decides accurately
+  const m4a = new Uint8Array(32);
+  m4a.set([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20], 0); // ftypM4A
+  assert.strictEqual(__XenAudioDecode.preflightBytes(85 * 1024 * 1024, m4a, 'song.m4a', 'audio/mp4'), null);
+
+  // 9. 6-minute MP3 with huge 80 MB embedded ID3v2 cover art (~94 MB total) — artwork excluded from duration
+  const hugeId3 = new Uint8Array(64);
+  const artBytes = 80 * 1024 * 1024;
+  hugeId3[0] = 0x49; hugeId3[1] = 0x44; hugeId3[2] = 0x33; hugeId3[3] = 3;
+  hugeId3[6] = (artBytes >>> 21) & 0x7f;
+  hugeId3[7] = (artBytes >>> 14) & 0x7f;
+  hugeId3[8] = (artBytes >>> 7) & 0x7f;
+  hugeId3[9] = artBytes & 0x7f;
+  const preMp3Art = __XenAudioDecode.preflightBytes(artBytes + 14.4 * 1024 * 1024, hugeId3, 'cover.mp3', 'audio/mpeg');
+  assert.ok(preMp3Art && preMp3Art.seconds < 400 && preMp3Art.bytes < budget,
+    `MP3 with 80MB cover art must not be refused (got ${preMp3Art && preMp3Art.seconds}s)`);
+
+  // 10. Genuine 35-minute 320 kbps MP3 (~84 MB of audio frames) — refused BEFORE decoding
+  const mp3Head = buildSyntheticMp3({ withId3v2: true, frameCount: 3 });
+  const preMp3Long = __XenAudioDecode.preflightBytes(84 * 1024 * 1024, mp3Head, 'mix.mp3', 'audio/mpeg');
+  assert.ok(preMp3Long && preMp3Long.bytes > budget, '35-min 320kbps MP3 should be caught in preflight');
+
+  // 11. Repeated decode() calls on the same 6-minute song never accumulate or fail on later uploads
+  let decodeCalls = 0;
+  const fakeCtx = {
+    async decodeAudioData() {
+      decodeCalls++;
+      return { length: 360 * 44100, sampleRate: 44100, numberOfChannels: 2, duration: 360, getChannelData: () => new Float32Array(1) };
+    }
+  };
+  for (let i = 0; i < 6; i++) {
+    const res = await __XenAudioDecode.decode(flac6m, { ctx: fakeCtx, name: 'song.flac', type: 'audio/flac' });
+    assert.strictEqual(res.duration, 360);
+  }
+  assert.strictEqual(decodeCalls, 6);
+
+  // 12. Oversized FLAC rejected BEFORE decodeAudioData is ever invoked
+  let rejectedDecodeCalls = 0;
+  const fakeBlob = new Blob([flac17m], { type: 'audio/flac' });
+  const fakeOversizedCtx = {
+    async decodeAudioData() { rejectedDecodeCalls++; throw new Error('should not be called'); }
+  };
+  await assert.rejects(
+    __XenAudioDecode.decode(fakeBlob, { ctx: fakeOversizedCtx, name: 'long.flac', type: 'audio/flac' }),
+    err => err && err.code === 'XEN_AUDIO_TOO_LONG' && /17\.0 min stereo/.test(err.message)
+  );
+  assert.strictEqual(rejectedDecodeCalls, 0);
+});
+

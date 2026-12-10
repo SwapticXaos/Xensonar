@@ -30,6 +30,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build index.html from sources
+        run: |
+          npm ci --prefix tools/slim
+          node tools/build.cjs
       - name: build dependencies
         run: |
           sudo apt-get update
@@ -60,6 +67,14 @@ jobs:
           XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_rooms_native.js XEN_DESKTOP_SELFTEST_DELAY=8000 \
             timeout 240 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_rooms.txt
           grep -q '"pass": *true' selftest_linux_rooms.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: diagnosis-linux
+          path: |
+            selftest_linux*.txt
+            start_linux.log
+          retention-days: 7
       - name: native engine A/B against Chromium (every node type, worklets)
         timeout-minutes: 20
         run: |
@@ -103,6 +118,14 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build index.html from sources
+        shell: pwsh
+        run: |
+          npm ci --prefix tools/slim
+          node tools/build.cjs
       - name: WebView2 SDK (static loader, found by JUCE in the local NuGet folder)
         shell: pwsh
         run: |
@@ -159,6 +182,13 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: build index.html from sources
+        run: |
+          npm ci --prefix tools/slim
+          node tools/build.cjs
       - name: "configure + build (universal: Apple silicon + Intel)"
         run: |
           cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"

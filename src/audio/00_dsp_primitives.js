@@ -697,26 +697,156 @@
     e.code = 'XEN_AUDIO_TOO_LONG';
     return e;
   }
-  /* A lower bound of the decoded size BEFORE decoding (nothing allocated yet): WAV from its header, compressed audio from the file size
-     at 320 kbit/s (the highest common rate: never longer than the real file, so a file is never refused by mistake). */
-  function preflightBytes(bytesLength, head){
+  /* A lower bound of the decoded size BEFORE decoding (nothing allocated yet):
+     - WAV / RF64, FLAC, Ogg FLAC, AIFF / AIFC from their exact container headers.
+     - Confirmed lossy Ogg Vorbis / Opus (at 512 kbit/s upper bound) and confirmed MP3 (at the layer's true max bitrate,
+       excluding leading ID3v2 tags / embedded cover art).
+     - Any other container (e.g. M4A/ALAC, CAF, Wave64, WebM, unknown) returns null and is checked after decoding by
+       checkDecoded() so lossless or artwork-heavy files are never falsely refused by a lossy bitrate guess. */
+  function readId3v2Offset(head, totalBytes){
+    let at = 0;
+    while (at + 10 <= head.length && head[at] === 0x49 && head[at + 1] === 0x44 && head[at + 2] === 0x33){
+      if (head[at + 3] === 0xff || head[at + 4] === 0xff) break;
+      if ((head[at + 6] | head[at + 7] | head[at + 8] | head[at + 9]) & 0x80) break;
+      const flags = head[at + 5];
+      const size = ((head[at + 6] & 0x7f) << 21) |
+                   ((head[at + 7] & 0x7f) << 14) |
+                   ((head[at + 8] & 0x7f) << 7) |
+                   (head[at + 9] & 0x7f);
+      const next = at + 10 + size + ((flags & 0x10) ? 10 : 0);
+      if (next <= at || next >= totalBytes) break;
+      at = next;
+    }
+    return at;
+  }
+  function parseFlacStreaminfo(head, offset){
+    if (offset < 0 || offset + 42 > head.length) return null;
+    if (head[offset] !== 0x66 || head[offset + 1] !== 0x4c || head[offset + 2] !== 0x61 || head[offset + 3] !== 0x43) return null;
+    if ((head[offset + 4] & 0x7f) !== 0) return null;
+    const blockLen = (head[offset + 5] << 16) | (head[offset + 6] << 8) | head[offset + 7];
+    if (blockLen < 34) return null;
+    const rate = (head[offset + 18] << 12) | (head[offset + 19] << 4) | (head[offset + 20] >> 4);
+    const channels = ((head[offset + 20] >> 1) & 7) + 1;
+    const frames = ((head[offset + 21] & 0x0f) * 0x100000000) +
+                   head[offset + 22] * 0x1000000 +
+                   head[offset + 23] * 0x10000 +
+                   head[offset + 24] * 0x100 +
+                   head[offset + 25];
+    if (!rate || !channels || !frames) return null;
+    const seconds = frames / rate;
+    return {seconds, channels, bytes: seconds * 44100 * Math.min(2, channels) * 4};
+  }
+  function preflightBytes(bytesLength, head, name, type){
+    if (!head || !head.length || !Number.isFinite(bytesLength) || bytesLength <= 0) return null;
     const ascii = (a, n) => String.fromCharCode(...head.subarray(a, a + n));
-    if (head.length >= 44 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE'){
-      const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
-      let at = 12, channels = 0, rate = 0, bits = 0;
+    const v = new DataView(head.buffer, head.byteOffset, head.byteLength);
+
+    // 1. WAV (RIFF/WAVE) and RF64 (RF64/WAVE)
+    if (head.length >= 44 && (ascii(0, 4) === 'RIFF' || ascii(0, 4) === 'RF64') && ascii(8, 4) === 'WAVE'){
+      let at = 12, fmtTag = 0, channels = 0, rate = 0, blockAlign = 0, bits = 0, ds64DataSize = 0;
       while (at + 8 <= head.length){
         const id = ascii(at, 4), size = v.getUint32(at + 4, true);
-        if (id === 'fmt ' && at + 24 <= head.length){ channels = v.getUint16(at + 10, true); rate = v.getUint32(at + 12, true); bits = v.getUint16(at + 22, true); }
-        if (id === 'data' && channels && rate && bits){
-          const frames = Math.min(size, bytesLength - at - 8) / (channels * bits / 8);
-          return {seconds: frames / rate, channels, bytes: frames / rate * 44100 * Math.min(2, channels) * 4};
+        if (id === 'ds64' && at + 24 <= head.length){
+          ds64DataSize = v.getUint32(at + 16, true) + v.getUint32(at + 20, true) * 0x100000000;
+        } else if (id === 'fmt ' && at + 24 <= head.length){
+          fmtTag = v.getUint16(at + 8, true);
+          channels = v.getUint16(at + 10, true);
+          rate = v.getUint32(at + 12, true);
+          blockAlign = v.getUint16(at + 20, true);
+          bits = v.getUint16(at + 22, true);
+        } else if (id === 'data' && channels && rate){
+          if (fmtTag !== 1 && fmtTag !== 3 && fmtTag !== 0xfffe) return null;
+          const bytesPerFrame = blockAlign || (channels * bits / 8);
+          if (!bytesPerFrame) return null;
+          const rawDataSize = (size === 0xffffffff && ds64DataSize > 0) ? ds64DataSize : size;
+          const avail = Math.max(0, bytesLength - at - 8);
+          const dataBytes = rawDataSize > 0 ? Math.min(rawDataSize, avail) : avail;
+          const frames = dataBytes / bytesPerFrame;
+          const seconds = frames / rate;
+          return {seconds, channels, bytes: seconds * 44100 * Math.min(2, channels) * 4};
         }
-        at += 8 + size + (size & 1);
+        const step = 8 + size + (size & 1);
+        if (step <= 8 || at + step <= at) break;
+        at += step;
       }
       return null;
     }
-    const seconds = bytesLength * 8 / 320000;
-    return {seconds, channels: 1, bytes: seconds * 44100 * 4};
+
+    // 2. AIFF / AIFC (FORM/AIFF or FORM/AIFC)
+    if (head.length >= 38 && ascii(0, 4) === 'FORM' && (ascii(8, 4) === 'AIFF' || ascii(8, 4) === 'AIFC')){
+      let at = 12;
+      while (at + 8 <= head.length){
+        const id = ascii(at, 4), size = v.getUint32(at + 4, false);
+        if (id === 'COMM' && at + 26 <= head.length){
+          const channels = v.getUint16(at + 8, false);
+          const frames = v.getUint32(at + 10, false);
+          const exp = ((head[at + 16] & 0x7f) << 8) | head[at + 17];
+          const hi = v.getUint32(at + 18, false);
+          const lo = v.getUint32(at + 22, false);
+          const rate = (exp === 0 || exp === 0x7fff) ? 0 : (hi * 0x100000000 + lo) * Math.pow(2, exp - 16383 - 63);
+          if (channels > 0 && frames > 0 && rate > 0 && Number.isFinite(rate)){
+            const seconds = frames / rate;
+            return {seconds, channels, bytes: seconds * 44100 * Math.min(2, channels) * 4};
+          }
+          return null;
+        }
+        const step = 8 + size + (size & 1);
+        if (step <= 8 || at + step <= at) break;
+        at += step;
+      }
+      return null;
+    }
+
+    // 3. Ogg container (Ogg FLAC, Ogg Vorbis, Opus)
+    if (head.length >= 36 && ascii(0, 4) === 'OggS'){
+      const payloadAt = 27 + head[26];
+      if (payloadAt + 13 <= head.length && head[payloadAt] === 0x7f && ascii(payloadAt + 1, 4) === 'FLAC'){
+        return parseFlacStreaminfo(head, payloadAt + 9);
+      }
+      if (payloadAt + 8 <= head.length && (ascii(payloadAt, 8) === 'OpusHead' || (head[payloadAt] === 0x01 && ascii(payloadAt + 1, 6) === 'vorbis'))){
+        const seconds = bytesLength * 8 / 512000;
+        return {seconds, channels: 1, bytes: seconds * 44100 * 4};
+      }
+      return null;
+    }
+
+    // 4. Skip leading ID3v2 tags (present on MP3 and sometimes FLAC; artwork must not count as audio duration).
+    const id3Offset = readId3v2Offset(head, bytesLength);
+
+    // 5. Native FLAC (at byte 0 or immediately after an ID3v2 tag)
+    if (id3Offset + 4 <= head.length && ascii(id3Offset, 4) === 'fLaC'){
+      return parseFlacStreaminfo(head, id3Offset);
+    }
+
+    // 6. Confirmed MP3 only (verified consecutive MPEG frame sync, or huge ID3v2 tag on an explicit MP3 file).
+    if (id3Offset < head.length){
+      const scanLimit = Math.min(head.length - 4, id3Offset + 16384);
+      for (let i = id3Offset; i <= scanLimit; i++){
+        const h1 = parseMpegFrameHeader(head, i);
+        if (!h1) continue;
+        const nextPos = h1.offset + h1.frameLength;
+        let confirmed = nextPos === bytesLength;
+        if (!confirmed && nextPos + 4 <= head.length){
+          const h2 = parseMpegFrameHeader(head, nextPos);
+          if (h2 && h2.version === h1.version && h2.layer === h1.layer && h2.sampleRate === h1.sampleRate){
+            confirmed = true;
+          }
+        }
+        if (confirmed){
+          const maxBps = h1.layer === 3 ? 448000 : (h1.layer === 2 ? 384000 : 320000);
+          const audioBytes = Math.max(0, bytesLength - h1.offset);
+          const seconds = audioBytes * 8 / maxBps;
+          return {seconds, channels: 1, bytes: seconds * 44100 * 4};
+        }
+      }
+    } else if (/\.mp3$/i.test(name || '') || /mpeg|mp3/i.test(type || '')){
+      const audioBytes = Math.max(0, bytesLength - id3Offset);
+      const seconds = audioBytes * 8 / 320000;
+      return {seconds, channels: 1, bytes: seconds * 44100 * 4};
+    }
+
+    // 7. Unknown or potentially lossless container (M4A/ALAC, CAF, Wave64, WebM, etc.) -> verify exact size after decoding.
+    return null;
   }
   function checkDecoded(buffer){
     if (buffer && buffer.length * buffer.numberOfChannels * 4 > decodeBudgetBytes())
@@ -724,12 +854,16 @@
     return buffer;
   }
   async function decodeAudio(input, options){
+    const opts = options || {};
+    const isBlob = typeof Blob !== 'undefined' && input instanceof Blob;
+    const name = opts.name || (isBlob && typeof input.name === 'string' ? input.name : '');
+    const type = opts.type || (isBlob && typeof input.type === 'string' ? input.type : '');
     const head = await (async () => { try {
-      if (typeof Blob !== 'undefined' && input instanceof Blob) return {n: input.size, head: new Uint8Array(await input.slice(0, 65536).arrayBuffer())};
+      if (isBlob) return {n: input.size, head: new Uint8Array(await input.slice(0, 65536).arrayBuffer())};
       if (input instanceof ArrayBuffer) return {n: input.byteLength, head: new Uint8Array(input, 0, Math.min(65536, input.byteLength))};
       if (ArrayBuffer.isView(input)) return {n: input.byteLength, head: new Uint8Array(input.buffer, input.byteOffset, Math.min(65536, input.byteLength))};
     } catch {} return null; })();
-    const pre = head ? preflightBytes(head.n, head.head) : null;
+    const pre = head ? preflightBytes(head.n, head.head, name, type) : null;
     if (pre && pre.bytes > decodeBudgetBytes()) throw tooLong(pre.seconds, pre.channels, pre.bytes);
     return checkDecoded(await decodeAudioUnchecked(input, options));
   }
@@ -799,6 +933,8 @@
 
   const __XenAudioDecode = Object.freeze({
     decode: decodeAudio,
+    preflightBytes,
+    decodeBudgetBytes,
     stripMp3Metadata,
     parseMpegFrameHeader,
     parseMpegFrames,

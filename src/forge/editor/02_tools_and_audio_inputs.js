@@ -64,15 +64,25 @@ async function Cg(file, onProgress) {
   // A compressed file's byte length is not its decoded PCM footprint.
   // FLAC STREAMINFO (when present) gives an exact frame count before full decoding.
   if (/\.flac$/i.test(file.name) || /flac/i.test(file.type || '')) {
-    const header = new Uint8Array(await file.slice(0, 42).arrayBuffer());
-    if (header.length >= 42 && String.fromCharCode(...header.slice(0,4)) === 'fLaC' &&
-        (header[4] & 0x7f) === 0 &&
-        (((header[5]<<16)|(header[6]<<8)|header[7]) >= 34)) {
-      const channels = ((header[20] >> 1) & 7) + 1;
-      const frames = ((header[21] & 15) * 0x100000000) +
-        header[22] * 0x1000000 + (header[23] << 16) + (header[24] << 8) + header[25];
-      // Defensive ceiling, based on decoded frames and estimated peak copies rather than FLAC file size.
-      if (frames > 0 && frames * 4 * (channels + 4) > 768 * 1024 * 1024) {
+    const header = new Uint8Array(await file.slice(0, Math.min(65536, file.size || 65536)).arrayBuffer());
+    let off = 0;
+    while (off + 10 <= header.length && header[off] === 0x49 && header[off + 1] === 0x44 && header[off + 2] === 0x33) {
+      if ((header[off + 6] | header[off + 7] | header[off + 8] | header[off + 9]) & 0x80) break;
+      const sz = ((header[off + 6] & 0x7f) << 21) | ((header[off + 7] & 0x7f) << 14) | ((header[off + 8] & 0x7f) << 7) | (header[off + 9] & 0x7f);
+      const next = off + 10 + sz + ((header[off + 5] & 0x10) ? 10 : 0);
+      if (next <= off || next >= header.length) break;
+      off = next;
+    }
+    if (off + 42 <= header.length && String.fromCharCode(...header.subarray(off, off + 4)) === 'fLaC' &&
+        (header[off + 4] & 0x7f) === 0 &&
+        (((header[off + 5]<<16)|(header[off + 6]<<8)|header[off + 7]) >= 34)) {
+      const sampleRate = (header[off + 18] << 12) | (header[off + 19] << 4) | (header[off + 20] >> 4);
+      const channels = ((header[off + 20] >> 1) & 7) + 1;
+      const frames = ((header[off + 21] & 15) * 0x100000000) +
+        header[off + 22] * 0x1000000 + header[off + 23] * 0x10000 + header[off + 24] * 0x100 + header[off + 25];
+      // Web Audio decodes into AudioContext sample rate (~48 kHz), and STAB-02 keeps peak copies to channels + 2.
+      const decodedFrames = sampleRate > 48000 ? frames * (48000 / sampleRate) : frames;
+      if (decodedFrames > 0 && decodedFrames * 4 * (channels + 2) > 768 * 1024 * 1024) {
         throw new Error("This FLAC file may require too much decoded memory. Prepare a shorter excerpt before importing.");
       }
     }
