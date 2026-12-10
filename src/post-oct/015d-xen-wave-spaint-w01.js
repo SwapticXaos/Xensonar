@@ -667,6 +667,10 @@ class SpectralPaint{
   this.engine=typeof saved?.engine==='string'?saved.engine:'phase-warp';
   this.morphMode=['push','expand','pinch','shear','swirl','relax','radial','tempo'].includes(saved?.morphMode)?saved.morphMode:'push';
   this.morphAxis=['free','vert','horiz'].includes(saved?.morphAxis)?saved.morphAxis:'free';
+  this.morphCrossMode=['penetrate','pin','fuse'].includes(saved?.morphCrossMode)?saved.morphCrossMode:'penetrate';
+  this.starSpaceMode=['xsplit','band'].includes(saved?.starSpaceMode)?saved.starSpaceMode:'xsplit';
+  this.morphFormant=!!saved?.morphFormant;
+  this.morphStn=saved?.morphStn!==false;
   this.morphCursor=loadMorphCursor();
   this.eraserMode=['attenuate','restore'].includes(saved?.eraserMode)?saved.eraserMode:'attenuate';
   this.brushMode=['paint','boost'].includes(saved?.brushMode)?saved.brushMode:'paint';
@@ -1129,6 +1133,22 @@ class SpectralPaint{
    b.innerHTML=ic;morphAxes.append(b);
   }
   this.morphAxes=morphAxes;
+  const reRenderOpt=()=>{this.sync();if(this.session&&this.dirty)this.scheduleRender(0)};
+  this.morphCrossSeg=$('div',{class:'xwe-paint-seg',role:'group','aria-label':'Space cross mode','data-xwe-morph-cross-group':'true'});
+  for(const [id,text,title] of [
+   ['penetrate','Space: Pass','Space-Hold Cross: Pass — lifted layers glide freely over & through each other (up to 4 independent crossing layers)'],
+   ['pin','Space: Pin','Space-Hold Cross: Pin — hold Space and paint protected anchor zones that resist morph warps (Alt: erase pin)'],
+   ['fuse','Space: Fuse','Space-Hold Cross: Fuse — crossing layers exchange spectral formants right where they intersect']
+  ])this.morphCrossSeg.append($('button',{type:'button','data-xwe-morph-cross':id,title,'aria-pressed':'false',onclick:()=>{this.morphCrossMode=id;reRenderOpt()}},text));
+  this.starSpaceSeg=$('div',{class:'xwe-paint-seg',role:'group','aria-label':'Star Space mode','data-xwe-star-space-group':'true'});
+  for(const [id,text,title] of [
+   ['xsplit','Star+Space: X-Split','Chaos-Stern + Space: splits at the click pitch into two independent layers (highs & lows) that can cross straight through each other'],
+   ['band','Star+Space: Band','Chaos-Stern + Space: lifts only the frequency band under the brush onto a floating layer while the rest stays untouched']
+  ])this.starSpaceSeg.append($('button',{type:'button','data-xwe-star-space':id,title,'aria-pressed':'false',onclick:()=>{this.starSpaceMode=id;this.sync()}},text));
+  this.morphQualSeg=$('div',{class:'xwe-paint-seg',role:'group','aria-label':'Morph quality options','data-xwe-morph-qual-group':'true'});
+  this.morphFormantBtn=$('button',{type:'button','data-xwe-morph-formant':'true',title:'Formant Lock: preserve vocal / instrument body formants when morphing pitch vertically','aria-pressed':'false',onclick:()=>{this.morphFormant=!this.morphFormant;reRenderOpt()}},'Formant');
+  this.morphStnBtn=$('button',{type:'button','data-xwe-morph-stn':'true',title:'STN Hybrid (Tonal / Noise / Transient): eliminates metallic vocoder ringing on cymbals, breath & reverb during time-stretching','aria-pressed':'true',onclick:()=>{this.morphStn=!this.morphStn;reRenderOpt()}},'STN');
+  this.morphQualSeg.append(this.morphFormantBtn,this.morphStnBtn);
   this.phaseModes=seg([['whisper','Whisper','Scatters the phase every frame: the same colour without a steady pitch'],['robot','Robot','Pulls the phase straight every frame: a buzzing, metallic voice at the hop rate']],'phaseMode','data-xwe-phase-mode','Phase mode');
   this.cloneModes=seg([['clone','Clone','Clone: Alt-click a source, then paint — the content of the source appears under the brush · Right-click: clear the source (and its offset)'],['heal','Heal','Heal: fills the brush with what is right next to it in time (left of the brush; Alt: right) — for clicks, coughs and stray tones']],'cloneMode','data-xwe-clone-mode','Clone mode');
   /* CLONE-02 options (shown with Clone) */
@@ -1146,7 +1166,7 @@ class SpectralPaint{
   this.gradSelect.addEventListener('change',()=>{this.gradTool=this.gradSelect.value;this.gradSelect.blur();if(this.gradTool==='fx')this.fillFxSelect();if(this.gradTool==='donor')this.loadDonorLib();this.sync()});
   this.tipGroup=this.buildTipGroup();this.partialGroup=this.buildPartialGroup();this.liveGridGroup=this.buildLiveGridGroup();this.fxGroup=this.buildFxGroup();this.extractGroup=this.buildExtractGroup();this.donorGroup=this.buildDonorGroup();this.rhythmGroup=this.buildRhythmGroup();
   this.cloneSnapBtn.classList.add('xwe-paint-seg');
-  ctx.append(this.cloneModes,this.cloneShapeSeg,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.phaseModes,this.vowelSeg,this.stampGroup);
+  ctx.append(this.cloneModes,this.cloneShapeSeg,this.cloneAlignSeg,this.cloneAxisSeg,this.cloneBlendSeg,this.cloneSnapBtn,this.gradSelect,this.extractGroup,this.donorGroup,this.fxGroup,this.partialGroup,this.liveGridGroup,this.brushModes,this.eraserModes,this.morphModes,this.morphAxes,this.morphCrossSeg,this.starSpaceSeg,this.morphQualSeg,this.phaseModes,this.vowelSeg,this.stampGroup);
   const slider=(label,key,min,max,scale,fmt,title)=>{const wrap=$('label',{class:'xwe-paint-slider',title,'data-xwe-paint-slider':key}),input=$('input',{type:'range',min,max,step:1,'data-xwe-paint-param':key}),out=$('span',{class:'xwe-paint-value'});
    input.value=String(Math.round(this[key]*scale));out.textContent=fmt(this[key]);
    input.addEventListener('input',()=>{this[key]=Number(input.value)/scale;out.textContent=fmt(this[key]);if(key==='roundness')this.syncSliderStates();this.savePrefs();this.requestDraw()});
@@ -3413,13 +3433,13 @@ class SpectralPaint{
    bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!ct;this.cloneShapeSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl||this.cloneShape==='lasso';this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';if(this.morphCrossSeg)this.morphCrossSeg.hidden=t!=='morph';if(this.starSpaceSeg)this.starSpaceSeg.hidden=t!=='morph'||!STAR_MODES.has(this.morphMode);if(this.morphQualSeg)this.morphQualSeg.hidden=t!=='morph';if(this.morphFormantBtn)this.morphFormantBtn.setAttribute('aria-pressed',String(!!this.morphFormant));if(this.morphStnBtn)this.morphStnBtn.setAttribute('aria-pressed',String(!!this.morphStn));{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!ct;this.cloneShapeSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl||this.cloneShape==='lasso';this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract'].includes(t),intensity:!['select','partial','livegrid','donorExtract'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
    for(const [k,el] of Object.entries(this.sliders))el.hidden=!show[k];
    this.syncSliderStates();
-   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.vowelSeg,'vowel','xweVowel']])
+   for(const [seg,key,attr] of [[this.cloneModes,'cloneMode','xweCloneMode'],[this.cloneShapeSeg,'cloneShape','xweCloneShape'],[this.cloneAlignSeg,'cloneAlign','xweCloneAlign'],[this.cloneAxisSeg,'cloneAxis','xweCloneAxis'],[this.cloneBlendSeg,'cloneMix','xweCloneBlend'],[this.phaseModes,'phaseMode','xwePhaseMode'],[this.brushModes,'brushMode','xweBrushMode'],[this.eraserModes,'eraserMode','xweEraserMode'],[this.morphModes,'morphMode','xweMorphMode'],[this.morphAxes,'morphAxis','xweMorphAxis'],[this.morphCrossSeg,'morphCrossMode','xweMorphCross'],[this.starSpaceSeg,'starSpaceMode','xweStarSpace'],[this.vowelSeg,'vowel','xweVowel']])
     seg?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===this[key])));
    const cm=MORPH_CURSOR_MODES.find(m=>m[0]===this.morphCursor)||MORPH_CURSOR_MODES[0];
    const morphToolBtn=this.toolsEl?.querySelector('[data-xwe-paint-tool="morph"]');
@@ -3473,7 +3493,7 @@ class SpectralPaint{
  }
  savePrefs(){
   try{
-   const raw=JSON.stringify({cloneShape:this.cloneShape,cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneMix:this.cloneMix,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
+   const raw=JSON.stringify({cloneShape:this.cloneShape,cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneMix:this.cloneMix,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,morphCrossMode:this.morphCrossMode,starSpaceMode:this.starSpaceMode,morphFormant:this.morphFormant,morphStn:this.morphStn,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
    if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
   }catch{}
  }
@@ -3837,7 +3857,12 @@ class SpectralPaint{
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
  }
  fieldsFor(tool){
-  if(tool==='morph')return this._spaceHeld&&!STAR_MODES.has(this.morphMode)&&this.morphMode!=='relax'?['lx','ly','lg','lv']:[];/* Space-Lift: the added layer + the vacated source */
+  if(tool==='morph'){
+   if(!this._spaceHeld)return [];
+   if(this.morphCrossMode==='pin')return ['pin'];
+   if(this.morphMode==='relax')return [];
+   return ['lx','ly','lg','lv'];
+  }
   if(tool==='clone')return this.cloneMix==='warp'?[]:['lx','ly','lg','lv'];/* Warp writes dx / dy (always there); Replace / Layer: the copy is a layer */
   if(tool==='brush')return this.brushMode==='paint'?['add','grain']:[];
   if(ADD_TOOLS.has(tool))return ['add','grain'];
@@ -3910,7 +3935,7 @@ class SpectralPaint{
     "else if(d.kind==='render'){const an=sessions.get(d.id);if(!an)throw new Error('spectral session not analysed');const dn={};let wantSkel=false;for(const k in (d.donorCfg||{}))if(d.donorCfg[k]&&d.donorCfg[k].needSkel){wantSkel=true;break;}"+
     "if(wantSkel&&!an._skel){if(!an._tracks)an._tracks=P.partials(an);an._skel=P.skeleton(an._tracks,an.lay.frames);self.postMessage({kind:'skel',id:d.id,tracks:an._tracks,skel:an._skel});}"+
     "for(const k in (d.donorCfg||{}))if(an.donors&&an.donors[k]){const c=Object.assign({},d.donorCfg[k],{data:an.donors[k]});if(c.needSkel&&an._skel){const sk=an._skel;if(c.follow!==false)c.skel={f0:sk.f0,w:sk.w,vAmp:sk.vAmp,vid:sk.vid,age:sk.age,noteLen:sk.noteLen,maxNotes:sk.maxNotes};c.flux=sk.flux||null;if((c.timing==='elastic'||c.timing==='notes')&&sk.notes)c.onsets=sk.onsets;}dn[k]=c;}"+
-    "const out=P.render(an,d.fields,{ipdLock:d.ipdLock,engine:d.engine,wets:an.wets||{},donors:dn});"+
+    "const out=P.render(an,d.fields,{ipdLock:d.ipdLock,engine:d.engine,stn:d.stn,formantLock:d.formantLock,crossMode:d.crossMode,wets:an.wets||{},donors:dn});"+
     "self.postMessage({kind:'result',id:d.id,job:d.job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite},out.channels.map(c=>c.buffer));}}"+
     "catch(err){self.postMessage({kind:'error',id:d.id,job:d.job,message:String(err&&err.message||err)});}};";
    this._workerHandle=this.spawnCoreWorker(body);
@@ -3954,7 +3979,7 @@ class SpectralPaint{
   s.workRev=++this._workRevSeq;
   return set.ch;
  }
- stackSig(){const pr=this.session?.paramRev||0;return this.engine+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
+ stackSig(){const pr=this.session?.paramRev||0,mOpt=(this.morphStn?'S':'')+(this.morphFormant?'F':'')+(this.morphCrossMode==='fuse'?'X':'');return this.engine+(mOpt?'|m'+mOpt:'')+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
  /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
  restoreCachedRender(){
   const s=this.session;if(!s||!s.renderCache||!this.dirty)return false;
@@ -3999,7 +4024,7 @@ class SpectralPaint{
   const waiting=this._queuedResolvers.length?this._queuedResolvers.splice(0):null;
   this.renderQueued=false;
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
-  const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine;
+  const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
@@ -4008,8 +4033,8 @@ class SpectralPaint{
   const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
-  if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
-  else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,fields,{ipdLock,engine,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+  if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,stn,formantLock,crossMode,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
+  else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,fields,{ipdLock,engine,stn,formantLock,crossMode,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
   this.sync();return p;
  }
  onWorker(d){
@@ -4231,10 +4256,11 @@ class SpectralPaint{
   if(tool==='clone'){this.stroke.off=this.cloneOffset(g,'start',event.altKey);this.stroke.off0=this.stroke.off;if(this.cloneMode==='clone'&&this.cloneShape==='lasso'&&this.cloneLasso)this.stroke.lasso={key:'',prev:null,mask:null}}
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
-  if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g);
+  if(tool==='morph'&&this._spaceHeld&&this.morphCrossMode==='pin'){this.ensureFields(['pin']);this.stroke.pinPaint=true}
+  else if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g,this._spaceHeld,event.altKey);
   else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax')this.liftBegin(g,event.altKey);
   if(tool!=='line'&&tool!=='gradient')this.dab(g,0,0);
-  const timed=tool==='morph'&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
+  const timed=tool==='morph'&&!this.stroke.pinPaint&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
    this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
@@ -4406,6 +4432,13 @@ class SpectralPaint{
  }
  morphDab(col,row,rc,rr,inner,dU,dF){
   const st=this.stroke,F=this.session.fields,R=P().ROWS,HOP=P().HOP,I=this.intensity,alt=st.alt;
+  if(st.pinPaint){
+   this.cells(col-rc,col+rc,row-rr,row+rr,this.tipFn(st.g,col,row),(i,r,ch,base,w)=>{
+    const PF=F.pin[ch];
+    PF[i]=alt?Math.max(0,PF[i]*(1-w*I)):Math.min(1,Math.max(PF[i],w*I));
+   },false);
+   return;
+  }
   if(st.lift)return this.liftDab(col,row,rc,rr);
   if(st.star)return this.starDab(col,row);
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
@@ -4427,21 +4460,66 @@ class SpectralPaint{
     if(ax==='horiz'){const T=sgn*.6*I*((r-row)/Math.max(1,rr))*rc,cur=DX[i]-x0;DX[i]=clamp(x0+cur+.08*w*(T*w-cur),-400,400)}
     else{const T=sgn*.6*I*((c-col)/rc)*(rr/(R-1)),cur=DY[i]-y0;DY[i]=clamp(y0+cur+.08*w*(T*w-cur),-.5,.5)}
    }
-   else if(mode==='relax'){const k=1-Math.min(1,.12*I*w);if(allowY)DY[i]*=k;if(allowX)DX[i]*=k;if(F.lg){F.lg[ch][i]*=k;F.lv[ch][i]*=k}}
+   else if(mode==='relax'){const k=1-Math.min(1,.12*I*w);if(allowY)DY[i]*=k;if(allowX)DX[i]*=k;for(const [,,lgN] of P().LIFT_SLOTS)if(F[lgN])F[lgN][ch][i]*=k;if(F.lv)F.lv[ch][i]*=k;if(F.pin)F.pin[ch][i]*=k}
   },false);
+ }
+ /** Picks an unoccupied lift layer slot (0..3) over [c0..c1, r0..r1] so crossing Space-Lift strokes never overwrite each other. */
+ pickLiftSlot(c0,c1,r0,r1,excludeIdx=-1){
+  const s=this.session,core=P(),R=core.ROWS,F=s.fields,slots=core.LIFT_SLOTS,chans=this.stroke?.chans||[0];
+  let bestIdx=-1,bestPeak=Infinity;
+  for(let si=0;si<slots.length;si++){
+   if(si===excludeIdx)continue;
+   const lgArr=F[slots[si][2]];
+   if(!lgArr){bestIdx=si;bestPeak=0;break}
+   let peak=0;
+   const stepC=Math.max(1,Math.floor((c1-c0)/24)),stepR=Math.max(1,Math.floor((r1-r0)/24));
+   for(let c=c0;c<=c1&&peak<.02;c+=stepC)for(let r=r0;r<=r1&&peak<.02;r+=stepR)for(const ch of chans){const v=lgArr[ch][c*R+r];if(v>peak)peak=v}
+   if(peak<.02){bestIdx=si;bestPeak=peak;break}
+   if(peak<bestPeak){bestPeak=peak;bestIdx=si}
+  }
+  const chosen=bestIdx>=0?bestIdx:(excludeIdx===0?1:0);
+  const slot=slots[chosen];
+  this.ensureFields([...slot,'lv']);
+  return {idx:chosen,lx:slot[0],ly:slot[1],lg:slot[2]};
  }
  /** SPACE-LIFT (Morph with Space held): the inside of the brush is lifted off and carried, the outside stays frozen. The lifted patch is
      an ADDED Phase-Warp layer (lx / ly = backward displacement, lg = its weight, in target cells) — it slides OVER the frozen spectrum
      instead of pushing or replacing it; the place it came from is vacated in the background (lv), unless Alt is held at the start (copy).
-     Push carries the patch 1:1 with the pointer; Expand / Pinch scale it around its centre while held (frequency, or time on the time
-     axis), Shear tilts it — always as a whole, over the frozen surrounding. */
- /** MORPH-STAR-01 · Radial / Tempo star: the pivot is where the stroke starts; every pointer move rewrites the warp of the affected columns
-     from their state before the stroke (the drag sets the amount, it does not accumulate) */
- starBegin(g){
+     Multiple crossing strokes automatically use independent slots (0..3) so lifted bands pass cleanly over and through each other. */
+ /** MORPH-STAR-01/02 · Radial / Tempo star: normal drag warps the continuous field; holding Space engages either X-Split (2 independent
+     crossing layers above & below the click pitch) or Band-Lift (only the brush band floats over the untouched background). */
+ starBegin(g,spaceHeld=false,copy=false){
   const st=this.stroke,s=this.session;if(!st||!s)return;
-  const {col,row,rc,rr}=this.brushAt(g);st.star={mode:this.morphMode,col,row,rc:Math.max(1,rc),rr:Math.max(1,rr),inner:Math.min(.98,this.hardness),prev:null,key:''};
-  if(!this['_starHint_'+this.morphMode]){this['_starHint_'+this.morphMode]=true;
-   this.notice(this.morphMode==='radial'?'Radial star: drag up = highs up and lows down from this pitch (down = they close in) · sideways = more on the highs / the lows.':'Tempo star: drag right = the band under the brush slows down around here, left = it speeds up · before and after it keeps its timing.',4200)}
+  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc,rr}=this.brushAt(g);
+  const rc1=Math.max(1,rc),rr1=Math.max(1,rr),inner=Math.min(.98,this.hardness);
+  if(!spaceHeld){
+   st.star={mode:this.morphMode,space:false,col,row,rc:rc1,rr:rr1,inner,prev:null,key:''};
+   if(!this['_starHint_'+this.morphMode]){this['_starHint_'+this.morphMode]=true;
+    this.notice(this.morphMode==='radial'?'Radial star: drag up = highs up and lows down from this pitch (down = they close in) · Hold Space: cross-layer X-Split / Band Lift.':'Tempo star: drag right = the band under the brush slows down around here, left = it speeds up · Hold Space: cross-layer X-Split / Band Lift.',4200)}
+   return;
+  }
+  const sMode=this.starSpaceMode||'xsplit',W=this.morphMode==='tempo'?2*rc1:rc1;
+  const c0=Math.max(0,Math.floor(col-W)),c1=Math.min(M-1,Math.ceil(col+W));
+  const r0=sMode==='xsplit'?0:Math.max(0,Math.floor(row-rr1)),r1=sMode==='xsplit'?R-1:Math.min(R-1,Math.ceil(row+rr1));
+  const slotA=this.pickLiftSlot(c0,c1,r0,r1,-1);
+  const slotB=sMode==='xsplit'?this.pickLiftSlot(c0,c1,r0,r1,slotA.idx):null;
+  /* Vacate lifted region from background (weighted by column/band mask so edges stay seamlessly attached) unless Alt = copy */
+  if(!copy){
+   const vacSel=(c,r)=>{
+    if(sMode==='xsplit')return this.morphMode==='tempo'?1:kern(Math.abs(c-col)/rc1,inner);
+    const wr=this.tipKern(Math.abs(r-row)/rr1);
+    return this.morphMode==='tempo'?wr:wr*kern(Math.abs(c-col)/rc1,inner);
+   };
+   for(let c=c0;c<=c1;c++){
+    if(!st.base.has(c))this.saveCol(c);
+    const b=st.base.get(c);
+    for(let r=r0;r<=r1;r++){const t=vacSel(c,r);if(!(t>1e-4))continue;for(const ch of st.chans)F.lv[ch][c*R+r]=1-(1-b.lv[ch][r])*(1-t)}
+   }
+   this.liftDirty(c0,c1,r0,r1);
+  }
+  st.star={mode:this.morphMode,space:true,spaceMode:sMode,copy:!!copy,col,row,rc:rc1,rr:rr1,inner,c0,c1,r0,r1,slotA,slotB,prev:null,key:''};
+  if(!this._starSpaceHinted){this._starSpaceHinted=true;
+   this.notice(sMode==='xsplit'?'Chaos-Stern + Space (X-Split): highs & lows split into 2 independent layers — drag down to cross them right through each other!':'Chaos-Stern + Space (Band): only the band under the brush floats & morphs over the untouched background.',4200)}
  }
  /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
  starShape(S,dc,dr,R){
@@ -4463,7 +4541,80 @@ class SpectralPaint{
  }
  starDab(col,row){
   const st=this.stroke,S=st.star,s=this.session;if(!S||!s)return;
-  const R=P().ROWS,F=s.fields,dc=col-S.col,dr=row-S.row,sh=this.starShape(S,dc,dr,R);
+  const R=P().ROWS,M=s.lay.frames,F=s.fields,dc=col-S.col,dr=row-S.row,I=this.intensity;
+  if(S.space){
+   /* Space-Hold Chaos-Stern: writes into independent crossing lift layer(s) */
+   const key=dc.toFixed(2)+'|'+dr.toFixed(2);if(key===S.key)return;S.key=key;
+   const slots=S.slotB?[S.slotA,S.slotB]:[S.slotA];
+   const P0=S.prev;
+   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const sl of slots)for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
+   const smooth=(x,a,b)=>{const u=clamp((x-a)/Math.max(1e-6,b-a),0,1);return u*u*(3-2*u)};
+   const c0=S.c0,c1=S.c1;let r0=0,r1=R-1;
+   if(S.mode==='radial'){
+    const a=clamp(2.4*I*dr/(R-1),-.45,.45),bal=clamp(dc/(2*S.rc),-.9,.9);
+    const shU=a*(1+bal),shL=-a*(1-bal);
+    if(S.spaceMode==='xsplit'&&S.slotB){
+     /* Upper half (slotA) & Lower half (slotB) cross straight through each other when dragged down (a < 0)! */
+     for(let c=c0;c<=c1;c++){
+      const wt=kern(Math.abs(c-S.col)/S.rc,S.inner);if(!(wt>1e-4))continue;
+      if(!st.base.has(c))this.saveCol(c);
+      const b=st.base.get(c),o=c*R,dyU=clamp(wt*shU,-.5,.5),dyL=clamp(wt*shL,-.5,.5);
+      for(let r=0;r<R;r++){
+       const rsU=r-dyU*(R-1),wU=wt*smooth(rsU,S.row-6,S.row+6);
+       if(wU>1e-4&&rsU>=0&&rsU<R)for(const ch of st.chans){const wv=wU*Math.max(0,b.gain[ch][Math.round(rsU)]);if(wv>=b[S.slotA.lg][ch][r]){F[S.slotA.lg][ch][o+r]=wv;F[S.slotA.ly][ch][o+r]=dyU;F[S.slotA.lx][ch][o+r]=0}}
+       const rsL=r-dyL*(R-1),wL=wt*(1-smooth(rsL,S.row-6,S.row+6));
+       if(wL>1e-4&&rsL>=0&&rsL<R)for(const ch of st.chans){const wv=wL*Math.max(0,b.gain[ch][Math.round(rsL)]);if(wv>=b[S.slotB.lg][ch][r]){F[S.slotB.lg][ch][o+r]=wv;F[S.slotB.ly][ch][o+r]=dyL;F[S.slotB.lx][ch][o+r]=0}}
+      }
+     }
+    }else{
+     /* Band-Lift Radial: lifts only the brush band into slotA and shifts/spreads it over the untouched background */
+     const sh=clamp(2.2*I*dr/(R-1),-.45,.45);
+     for(let c=c0;c<=c1;c++){
+      const wt=kern(Math.abs(c-S.col)/S.rc,S.inner);if(!(wt>1e-4))continue;
+      if(!st.base.has(c))this.saveCol(c);
+      const b=st.base.get(c),o=c*R,dy=clamp(wt*sh,-.5,.5);
+      for(let r=0;r<R;r++){
+       const rs=r-dy*(R-1);if(rs<S.r0-1||rs>S.r1+1)continue;
+       const wB=wt*this.tipKern(Math.abs(rs-S.row)/S.rr);if(!(wB>1e-4))continue;
+       const rIdx=clamp(Math.round(rs),0,R-1);
+       for(const ch of st.chans){const wv=wB*Math.max(0,b.gain[ch][rIdx]);if(wv>=b[S.slotA.lg][ch][r]){F[S.slotA.lg][ch][o+r]=wv;F[S.slotA.ly][ch][o+r]=dy;F[S.slotA.lx][ch][o+r]=0}}
+      }
+     }
+    }
+   }else{
+    /* Tempo Star + Space: monotone time map on lifted layer(s) — X-Split runs counter-tempo highs vs lows, Band stretches only the lifted band */
+    const sF=Math.exp(clamp(1.1*I*dc/S.rc,-1.1,1.1)),W=2*S.rc;
+    const mkT=sf=>{const W1=sf>=1?W/2:sf*W/2,outer=(W-W1/sf)/Math.max(1e-6,W-W1);return d=>{const x=Math.abs(d),t=x<=W1?x/sf:W1/sf+(x-W1)*outer;return d<0?-t:t}};
+    const TU=mkT(sF),TL=mkT(1/sF);
+    if(S.spaceMode==='xsplit'&&S.slotB){
+     for(let c=c0;c<=c1;c++){
+      const d=c-S.col;if(Math.abs(d)>=W)continue;
+      if(!st.base.has(c))this.saveCol(c);
+      const b=st.base.get(c),o=c*R,dxU=clamp(d-TU(d),-400,400),dxL=clamp(d-TL(d),-400,400);
+      for(let r=0;r<R;r++){
+       const wU=smooth(r,S.row-6,S.row+6),wL=1-wU;
+       if(wU>1e-4)for(const ch of st.chans){const wv=wU*Math.max(0,b.gain[ch][r]);if(wv>=b[S.slotA.lg][ch][r]){F[S.slotA.lg][ch][o+r]=wv;F[S.slotA.lx][ch][o+r]=dxU;F[S.slotA.ly][ch][o+r]=0}}
+       if(wL>1e-4)for(const ch of st.chans){const wv=wL*Math.max(0,b.gain[ch][r]);if(wv>=b[S.slotB.lg][ch][r]){F[S.slotB.lg][ch][o+r]=wv;F[S.slotB.lx][ch][o+r]=dxL;F[S.slotB.ly][ch][o+r]=0}}
+      }
+     }
+    }else{
+     r0=S.r0;r1=S.r1;
+     for(let c=c0;c<=c1;c++){
+      const d=c-S.col;if(Math.abs(d)>=W)continue;
+      if(!st.base.has(c))this.saveCol(c);
+      const b=st.base.get(c),o=c*R,dxB=clamp(d-TU(d),-400,400);
+      for(let r=r0;r<=r1;r++){
+       const wB=this.tipKern(Math.abs(r-S.row)/S.rr);if(!(wB>1e-4))continue;
+       for(const ch of st.chans){const wv=wB*Math.max(0,b.gain[ch][r]);if(wv>=b[S.slotA.lg][ch][r]){F[S.slotA.lg][ch][o+r]=wv;F[S.slotA.lx][ch][o+r]=dxB;F[S.slotA.ly][ch][o+r]=0}}
+      }
+     }
+    }
+   }
+   S.prev={c0,c1,r0,r1};
+   this.liftDirty(c0,c1,r0,r1);
+   return;
+  }
+  const sh=this.starShape(S,dc,dr,R);
   if(sh.key===S.key)return;S.key=sh.key;
   const P0=S.prev,lim=sh.field==='dy'?.5:400;
   /* 1. the previous shape falls back to the state before the stroke */
@@ -4480,6 +4631,7 @@ class SpectralPaint{
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc}=this.brushAt(g),rr=Math.max(.5,this.brushAt(g).rr*Math.max(.1,this.roundness));/* a flat tip (Roundness) grabs one line and still pulls it long */
   const c0=Math.max(0,Math.floor(col-rc)),c1=Math.min(M-1,Math.ceil(col+rc)),r0=Math.max(0,Math.floor(row-rr)),r1=Math.min(R-1,Math.ceil(row+rr));
   if(c0>c1||r0>r1)return;
+  const slot=this.pickLiftSlot(c0,c1,r0,r1,-1);
   const w=c1-c0+1,h=r1-r0+1,mask=st.chans.map(()=>new Float32Array(w*h));
   /* MORPH-LIFT-02: the brush SELECTS in frequency (its profile across the rows picks the line(s) to grab, soft by Hardness) and takes
      them out over its whole width in time — at full weight, so the line is moved as a whole (a rubber band) instead of splitting into a
@@ -4487,13 +4639,13 @@ class SpectralPaint{
      The patch's weight = that × the background's own gain there (an erased spot stays erased when it is lifted). */
   const sel=r=>this.tipKern(Math.abs(r-row)/Math.max(.5,rr));
   for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const t=sel(r);if(!(t>0))continue;st.chans.forEach((ch,k)=>{mask[k][(c-c0)*h+(r-r0)]=t*Math.max(0,F.gain[ch][c*R+r])})}
-  st.lift={col,row,rc:Math.max(1,rc),rr:Math.max(.5,rr),c0,c1,r0,r1,w,h,mask,copy:!!copy,sx:1,sy:1,kx:0,ky:0,t:performance.now(),prev:null,key:''};
+  st.lift={col,row,rc:Math.max(1,rc),rr:Math.max(.5,rr),c0,c1,r0,r1,w,h,mask,slot,copy:!!copy,sx:1,sy:1,kx:0,ky:0,t:performance.now(),prev:null,key:''};
   if(!copy){/* vacate the source in the background: lv = 1 − (1 − lv)(1 − sel) */
    for(let c=c0;c<=c1;c++){if(!st.base.has(c))this.saveCol(c);
     const b=st.base.get(c);for(let r=r0;r<=r1;r++){const t=sel(r);if(!(t>0))continue;for(const ch of st.chans)F.lv[ch][c*R+r]=1-(1-b.lv[ch][r])*(1-t)}}
    this.liftDirty(c0,c1,r0,r1);
   }
-  if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Morph: the part under the brush is pulled out like a rubber band (its ends stay attached) and passes over everything else, which stays'+(copy?' (Alt: copy, the original stays)':' · Alt at the start: copy')+'.',3800)}
+  if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Morph (Layer '+(slot.idx+1)+'): pulled out like a rubber band over everything else — overlapping Space strokes cross cleanly on separate layers'+(copy?' (Alt: copy)':' · Alt: copy')+'.',3800)}
  }
  liftDirty(c0,c1,r0,r1){
   const s=this.session,st=this.stroke,b=st.box;
@@ -4505,6 +4657,7 @@ class SpectralPaint{
  liftDab(col,row,rc,rr){
   const st=this.stroke,L=st.lift,s=this.session;if(!L||!s)return;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,I=this.intensity,ax=st.shift?'vert':(this.morphAxis||'free'),mode=this.morphMode;
+  const sl=L.slot||{lx:'lx',ly:'ly',lg:'lg'};
   const now=performance.now(),dt=Math.min(.25,Math.max(0,(now-L.t)/1000));L.t=now;
   /* held modes act on the patch as a whole, with the time that really passed */
   if(mode==='expand'||mode==='pinch'){const f=Math.exp((mode==='expand'?1:-1)*1.1*I*dt);if(ax==='horiz')L.sx=clamp(L.sx*f,.25,4);else L.sy=clamp(L.sy*f,.25,4)}
@@ -4512,12 +4665,7 @@ class SpectralPaint{
   const dc=ax==='vert'?0:col-L.col,dr=ax==='horiz'?0:row-L.row;
   const key=[dc.toFixed(3),dr.toFixed(3),L.sx.toFixed(4),L.sy.toFixed(4),L.kx.toFixed(4),L.ky.toFixed(4)].join('|');if(key===L.key)return;L.key=key;
   /* MORPH-LIFT-02 · ELASTIC: the lifted part is pulled out like a rubber band, not cut out and moved. Its ends stay attached at the rim
-     of the brush (there the layer lies exactly on the vacated source, so the line never breaks), at the grab it follows the pointer.
-     Frequency: every column moves as a whole by φ(column) · (drag + shear), scaled around the centre by 1 + (sy − 1)·φ — a partial
-     BENDS up to the pointer and back (a glide), and can be pulled across any other line, which stays where it is (the layer is added).
-     Time: per row a monotone rubber band anchored at the brush rim — the grab moves by the drag (up to 0.85 brush radii), a short core
-     around it keeps its tempo (× sx with Expand / Pinch on the time axis), the sides stretch / compress. Both steps have closed-form
-     inverses (frequency uses the TARGET column, time is piecewise linear), so the map never folds. */
+     of the brush (there the layer lies exactly on the vacated source, so the line never breaks), at the grab it follows the pointer. */
   const Rc=L.rc,a=L.col-Rc,bR=L.col+Rc,sx=L.sx,sy=L.sy;
   const del=r=>clamp(dc+L.kx*(r-L.row),-.85*Rc,.85*Rc),ct0=L.col+del(L.row);
   const knots=r=>{const d=del(r),h=Math.min(.4*Rc,.9*(Rc-Math.abs(d))/sx);return [[a,a],[L.col-h,L.col+d-sx*h],[L.col+h,L.col+d+sx*h],[bR,bR]]};
@@ -4530,7 +4678,7 @@ class SpectralPaint{
   const q0=Math.max(0,Math.floor(qa)-1),q1=Math.min(R-1,Math.ceil(qb)+1);
   /* 1. the previous shape of the layer falls back to the state before this stroke */
   const P0=L.prev;
-  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F.lx[ch][o+r]=b.lx[ch][r];F.ly[ch][o+r]=b.ly[ch][r];F.lg[ch][o+r]=b.lg[ch][r]}}
+  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
   /* 2. the layer in its new shape: every target cell reads the mask where it came from (bilinear) */
   const {c0,r0,w,h,mask}=L,samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;
    for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
@@ -4543,8 +4691,8 @@ class SpectralPaint{
     for(let k=0;k<st.chans.length;k++){
      const wv=samp(mask[k],cs-c0,rs-r0);if(!(wv>1e-4))continue;
      if(!st.base.has(c))this.saveCol(c);
-     const ch=st.chans[k],b=st.base.get(c),i=c*R+r;if(wv<b.lg[ch][r])continue;/* an earlier lift that is stronger here stays */
-     F.lg[ch][i]=wv;F.lx[ch][i]=clamp(c-cs,-400,400);F.ly[ch][i]=clamp((r-rs)/(R-1),-.5,.5);wrote=true;
+     const ch=st.chans[k],b=st.base.get(c),i=c*R+r;if(wv<b[sl.lg][ch][r])continue;
+     F[sl.lg][ch][i]=wv;F[sl.lx][ch][i]=clamp(c-cs,-400,400);F[sl.ly][ch][i]=clamp((r-rs)/(R-1),-.5,.5);wrote=true;
     }
    }
   }
@@ -4807,12 +4955,17 @@ class SpectralPaint{
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const g=v.getContext('2d'),w=c1-c0+1,h=r1-r0+1,img=g.createImageData(w,h),px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
-   const FXS=Object.keys(F).filter(n=>n.startsWith('fx:')).map(n=>F[n][ch]),DNS=Object.keys(F).filter(n=>n.startsWith('dn:')).map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LGF=F.lg?.[ch],LVF=F.lv?.[ch];
+   const FXS=Object.keys(F).filter(n=>n.startsWith('fx:')).map(n=>F[n][ch]),DNS=Object.keys(F).filter(n=>n.startsWith('dn:')).map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
+   const LIFT_COLS=[[103,232,249],[244,114,182],[251,191,36],[52,211,153]];
+   const LGS=P().LIFT_SLOTS.map(([,,lgN],si)=>F[lgN]?.[ch]?[F[lgN][ch],LIFT_COLS[si]]:null).filter(Boolean);
    for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
-    const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i]*(LVF?1-LVF[i]:1),moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8),lifted=LGF?LGF[i]:0;
+    const i=c*R+r,o=((r1-r)*w+(c-c0))*4,gain=G[i]*(LVF?1-LVF[i]:1),moved=Math.min(1,Math.abs(D[i])*R/20+Math.abs(X[i])/8);
+    let lifted=0,lc=LIFT_COLS[0];for(let li=0;li<LGS.length;li++){const lv=LGS[li][0][i];if(lv>lifted){lifted=lv;lc=LGS[li][1]}}
+    const pinned=PINF?PINF[i]:0;
     let cr=0,cg=0,cb=0,a=0;
     let fxv=0,dnv=0;for(const A of FXS)if(A[i]>fxv)fxv=A[i];for(const A of DNS)if(A[i]>dnv)dnv=A[i];
-    if(lifted>.02){cr=103;cg=232;cb=249;a=Math.min(1,lifted)*.7}/* a lifted patch: cyan */
+    if(lifted>.02){cr=lc[0];cg=lc[1];cb=lc[2];a=Math.min(1,lifted)*.7}/* crossing lift layers: cyan / magenta / amber / emerald */
+    else if(pinned>.02){cr=99;cg=102;cb=241;a=Math.min(1,pinned)*.55}/* pinned protection shield: indigo */
     else if(moved>.02){cr=192;cg=132;cb=252;a=moved*.75}
     else if(fxv>1e-3){cr=251;cg=113;cb=60;a=fxv*.7}
     else if(dnv>1e-3){cr=244;cg=114;cb=208;a=dnv*.7}
@@ -4964,18 +5117,20 @@ class SpectralPaint{
   const dnNames=fieldNames.filter(n=>n.startsWith('dn:'));
   const laneFx=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return fxEntries.map(fx=>({A:F[fx.name][ch],lv:fx.we?.levels||null}))});
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
-  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0,hasLift=!!(F.lg&&F.lx&&F.ly),hasLv=!!F.lv;
+  const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0,hasLv=!!F.lv,hasPin=!!F.pin;
+  const liftSlots=core.LIFT_SLOTS.filter(([lxN,lyN,lgN])=>F[lgN]&&F[lxN]&&F[lyN]);
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
    const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
    for(let ln=0;ln<lanes;ln++){
-    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
+    const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,PF=hasPin?F.pin[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
     const lnBase=ln*laneH;
     for(let y=0;y<laneH;y++){
      const r0=r0Y[y],r1=r1Y[y],rf=rfY[y],omrf=omrfY[y],a0=a+r0,a1=a+r1,b0=b+r0,b1=b+r1;
      const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
-     const dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
-     const dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
+     let dyVal=(DY[a0]*omrf+DY[a1]*rf)*omcf+(DY[b0]*omrf+DY[b1]*rf)*cf;
+     let dxVal=(DX[a0]*omrf+DX[a1]*rf)*omcf+(DX[b0]*omrf+DX[b1]*rf)*cf;
+     if(PF&&tau>0){const pv=clamp(((PF[a0]*omrf+PF[a1]*rf)*omcf+(PF[b0]*omrf+PF[b1]*rf)*cf)*tau,0,1);if(pv>0){const keep=1-pv;dyVal*=keep;dxVal*=keep}}
      const lvVal=hasLv?((F.lv[ch][a0]*omrf+F.lv[ch][a1]*rf)*omcf+(F.lv[ch][b0]*omrf+F.lv[ch][b1]*rf)*cf):0;
      const gain=(1+(gVal-1)*tau)*(1-lvVal*tau),us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
      const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
@@ -4985,11 +5140,13 @@ class SpectralPaint{
       if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
       if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
      }
-     if(hasLift&&tau>0){/* Space-Lift: the carried patch is drawn OVER the frozen picture (levels add as power) */
-      const LG=F.lg[ch],lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
-      if(lgv>1e-3){const LX=F.lx[ch],LY=F.ly[ch],lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
-       const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
-       if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+40*Math.log10(lgv);if(l2>0)level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,l2/20))),1,255):clamp(Math.round(l2),1,255)}}}
+     if(liftSlots.length&&tau>0){/* Space-Lift & Cross-Morph: all active carried layers add as power over the background */
+      for(let li=0;li<liftSlots.length;li++){
+       const [lxN,lyN,lgN]=liftSlots[li],LG=F[lgN][ch],lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
+       if(lgv>1e-3){const LX=F[lxN][ch],LY=F[lyN][ch],lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
+        const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
+        if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+40*Math.log10(lgv);if(l2>0)level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,l2/20))),1,255):clamp(Math.round(l2),1,255)}}}
+      }
      }
      if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*densY[y])+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
      let fxTint=0;

@@ -27,6 +27,8 @@ public:
         int status = 200;
         juce::String contentType = "application/json; charset=utf-8";
         juce::String body;
+        juce::MemoryBlock binaryBody;
+        juce::StringPairArray extraHeaders;
     };
 
     using PostHandler = std::function<PostResponse (const PostRequest&)>;
