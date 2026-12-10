@@ -689,8 +689,10 @@ void Engine::renderQuantum (float* const* out, int ch)
     rendered.fetch_add (kQuantum, std::memory_order_release);
     if (! ctx.events.empty() && eventLock.try_lock())
     {
-        for (auto& e : ctx.events)
+        size_t keep = 0;
+        for (size_t ei = 0; ei < ctx.events.size(); ++ei)
         {
+            auto& e = ctx.events[ei];
             if (e.kind == OutEvent::Kind::Analyser)
             {
                 bool merged = false;
@@ -716,12 +718,18 @@ void Engine::renderQuantum (float* const* out, int ch)
                         an->pendingSnapshotBuf.swap (e.data);
                 }
             }
-            else if (pendingEvents.size() < 256)
+            else if (pendingEvents.size() < 4096)
             {
                 pendingEvents.push_back (std::move (e));
             }
+            else
+            {
+                // Retain undelivered protocol-critical Message/Ended/Error events for the next drain.
+                if (keep != ei) ctx.events[keep] = std::move (e);
+                ++keep;
+            }
         }
-        ctx.events.clear();
+        ctx.events.resize (keep);
         eventLock.unlock();
     }
 }
@@ -747,22 +755,30 @@ void Engine::applyPending()
             Batch* b = toAudio[s];
             for (auto& c : b->commands)
             {
-                if (c.op == Command::Op::Port
-                    && c.name.find ("\"type\":\"state\"") != std::string::npos
-                    && c.name.find ("\"program\":") != std::string::npos)
+                if (c.op == Command::Op::Port)
                 {
+                    const bool isRflState = c.name.find ("\"type\":\"state\"") != std::string::npos
+                                         && c.name.find ("\"program\":") != std::string::npos;
                     bool found = false;
                     for (size_t i = 0; i < seenCount; ++i)
                     {
                         if (seen[i].nodeId == c.a)
                         {
-                            seen[i].cmd->skipped = true;
-                            seen[i].cmd = &c;
+                            if (isRflState)
+                            {
+                                if (seen[i].cmd != nullptr) seen[i].cmd->skipped = true;
+                                seen[i].cmd = &c;
+                            }
+                            else
+                            {
+                                // Non-state port message acts as an ordering barrier for this node.
+                                seen[i].cmd = nullptr;
+                            }
                             found = true;
                             break;
                         }
                     }
-                    if (! found && seenCount < 8)
+                    if (! found && isRflState && seenCount < 8)
                         seen[seenCount++] = { c.a, &c };
                 }
                 else if (c.op == Command::Op::Param)
@@ -773,9 +789,12 @@ void Engine::applyPending()
                     {
                         if (seenParams[i].nodeId == c.a && *seenParams[i].param == c.name)
                         {
-                            if (isContinuous && seenParams[i].cmd != nullptr)
+                            if (isContinuous)
                             {
-                                seenParams[i].cmd->skipped = true;
+                                // Only coalesce identical methods: set (intrinsic) and setTarget (timeline event)
+                                // have distinct Web Audio semantics (e.g. gain.value = 0; gain.setTargetAtTime(...)).
+                                if (seenParams[i].cmd != nullptr && seenParams[i].cmd->method == c.method)
+                                    seenParams[i].cmd->skipped = true;
                                 seenParams[i].cmd = &c;
                             }
                             else

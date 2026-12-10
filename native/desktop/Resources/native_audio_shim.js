@@ -698,6 +698,7 @@
       this.onmessageerror = null;
       this._holdUploadInFlight = false;
       this._holdPending = null;
+      this._holdGen = 0;
       this._asyncPortInFlight = false;
       this._asyncPortQueue = [];
     }
@@ -706,6 +707,7 @@
     _sendHoldTimbreAsync(data) {
       const n = this._node, ctx = n._ctx;
       if (this._closed || ctx._state === 'closed') return;
+      const gen = this._holdGen;
       const uploads = [];
       const encoded = enc(data, ctx, uploads);
       if (!uploads.length) {
@@ -719,6 +721,7 @@
         delete u.slot.ref; u.slot.b = b64(u.u8);
       }))).then(() => {
         this._holdUploadInFlight = false;
+        if (gen !== this._holdGen) return;
         if (!this._closed && ctx._state !== 'closed') {
           ctx._send(['port', n._id, JSON.stringify(encoded)], false);
         }
@@ -742,6 +745,9 @@
           return;
         }
         ctx._pendingPortState.set(n._id, ctx._queue.length);
+      } else {
+        // Non-state messages act as an ordering barrier for this port's queued RFL state.
+        ctx._pendingPortState.delete(n._id);
       }
       ctx._send(['port', n._id, text], isRflState);
     }
@@ -793,6 +799,7 @@
         return;
       }
       if (data && (data.type === 'HOLD_STOP' || data.type === 'HOLD_START' || data.type === 'HOLD_CLEAR' || data.type === 'dispose')) {
+        this._holdGen++;
         this._holdPending = null;
       }
       // Preserve strict FIFO ordering if a large async 'load' upload is already in flight on this port.
@@ -817,7 +824,7 @@
       this._sendPortSync(data);
     }
     start() {}
-    close() { this._closed = true; this._holdPending = null; this._asyncPortQueue.length = 0; }
+    close() { this._closed = true; this._holdGen++; this._holdPending = null; this._asyncPortQueue.length = 0; }
     _deliver(data) {
       if (this._closed) return;
       const ev = new MessageEvent('message', { data });
@@ -990,7 +997,8 @@
           isContinuous = true;
           const idx = this._pendingParam.get(key);
           if (idx !== undefined && this._queue[idx] && this._queue[idx][0] === 'param'
-              && this._queue[idx][1] === cmd[1] && this._queue[idx][2] === cmd[2]) {
+              && this._queue[idx][1] === cmd[1] && this._queue[idx][2] === cmd[2]
+              && this._queue[idx][3] === method) {
             this._queue[idx] = cmd;
             return;
           }
