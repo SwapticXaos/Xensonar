@@ -130,6 +130,8 @@ const PROFILE_FN=Object.fromEntries(PROFILES.filter(p=>p[2]).map(p=>[p[0],p[2]])
 const TIP_TOOLS=new Set(['clone','donor','fx','brush','noise','dodge','blur','smear','threshold','phase','width','freeze','eraser','morph']),TIME_TIP_TOOLS=new Set(['formant','timbre']);
 /* below 100 % flow the strength builds up while painting over the same place or holding still (airbrush) */
 const AIR_TOOLS=new Set(['donor','fx','brush','noise','dodge','blur','smear','threshold','phase','width','freeze','eraser','formant','timbre']);
+/* SPAINT-CURSOR-02: tools with a local reticle footprint rendered once into a tiny cached GPU sprite and moved synchronously via translate3d() on pointermove */
+const FAST_SPRITE_TOOLS=new Set(['morph','brush','noise','donor','fx','dodge','blur','smear','threshold','phase','width','freeze','eraser','spray','line','gradient']);
 /** true when two immutable Wave Editor document wrappers share the exact same underlying PCM audio (selection/viewport edits create a new wrapper without changing PCM) */
 function sameAudioDoc(a,b){
  if(a===b)return true;
@@ -722,7 +724,7 @@ class SpectralPaint{
   this._tracksCache=null;this._pHover=null;this._partialDragging=false;this._pSliderTimer=0;this._pDragCommitTimer=0;this._noticeTimer=0;
   this.arrowHold={};
   this.laneLock=null;this._spaceHeld=false;this._spaceDownAt=0;this._spaceUsed=false;this._lastPtr=null;
-  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._edgeMask=0;this._spriteKey='';this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._hzTxt='';this._laneLockKey='';this._laneLockTxt='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   const isSpaceEvent=e=>e&&(e.code==='Space'||e.key===' ');
   /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
@@ -740,7 +742,7 @@ class SpectralPaint{
   this.onWinPtrMove=e=>{
    this._lastPtr={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};
    if(this._spaceHeld&&this.canOverhangPaint()&&this.spectral()&&this.ed.overlay&&this.ed.doc?.channels?.length){
-    const tc=this.targetCanvas(),r=tc?.getBoundingClientRect?.();
+    const geo=this.cachedGeo(),r=geo?.rect;
     if(r&&r.width>0&&r.height>0){
      const stereo=this.ed.doc.channels.length===2;
      const insideRect=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
@@ -756,10 +758,10 @@ class SpectralPaint{
       }
       this.setSpaceOverhangCursor(!insideRect&&inOverhang);
       this.syncMorphStarCursor();
-      this.requestDraw();
+      this.updateCursorImmediate(geo);
      }else if(!this.stroke){
       this.setSpaceOverhangCursor(false);
-      if(this.hover){this.hover=null;this.syncMorphStarCursor();this.requestDraw()}
+      if(this.hover){this.hover=null;this.syncMorphStarCursor();this.hideCursorLayer()}
      }
     }
    }
@@ -789,15 +791,52 @@ class SpectralPaint{
    root.addEventListener?.('pointercancel',guard.upFn,true);
    this.pointerDown(e);
   };
-  this.onHover=e=>{const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;this._lastPtr={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!this.spectral()||!this.ed.overlay)return;this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(this._spaceHeld&&this.ed.doc?.channels?.length&&tc){const r=tc.getBoundingClientRect(),stereo=this.ed.doc.channels.length===2;if(r.height>0){const nat=stereo&&((e.clientY-r.top)>=r.height/2)?1:0;if(this.laneLock==null){this.laneLock=nat;this._spaceUsed=true}else if(nat!==this.laneLock)this._spaceUsed=true}this.setSpaceOverhangCursor(false)}if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.requestDraw();return}}if(!this.painting())return;if(this.tool==='partial'){this.ensurePartialsReady();this.syncPartialHover()}this.syncMorphStarCursor();this.requestDraw()};
-  this.onLeave=e=>{const tc=this.targetCanvas();if(e?.currentTarget&&tc&&e.currentTarget!==tc)return;this.loupeStop();if(this._spaceHeld&&this.canOverhangPaint())return;if(this.hover||this._pHover){this.hover=null;this._pHover=null;this.syncPartialCursor();this.syncMorphStarCursor();this.requestDraw()}};
+  this.onHover=e=>{
+   const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;
+   this._lastPtr={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};
+   if(!this.spectral()||!this.ed.overlay)return;
+   this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};
+   const geo=this.cachedGeo(),r=geo?.rect;
+   if(this._spaceHeld&&this.ed.doc?.channels?.length&&r&&r.height>0){
+    const stereo=this.ed.doc.channels.length===2,nat=stereo&&((e.clientY-r.top)>=r.height/2)?1:0;
+    if(this.laneLock==null){this.laneLock=nat;this._spaceUsed=true}else if(nat!==this.laneLock)this._spaceUsed=true;
+    this.setSpaceOverhangCursor(false);
+   }
+   if(this.loupeOn){this.loupeMove(e.clientX,e.clientY);if(!this.painting()){this.requestDraw();return}}
+   if(!this.painting())return;
+   let needOverlay=false;
+   if(this.tool==='partial'){
+    this.ensurePartialsReady();
+    const prev=this._pHover;this.syncPartialHover(r);
+    if(this._pHover?.id!==prev?.id||this._pHover?.alt!==prev?.alt||this._pHover?.shift!==prev?.shift||!!this._pHover!==!!prev)needOverlay=true;
+   }
+   if(this.dirty&&!this.bypassPreview&&this.session&&this.ed.doc&&(this.session.a>0||this.session.b<this.ed.doc.frames)&&r&&r.width>0){
+    const s=this.session,view=this.activeViewport(),span=Math.max(1,view.end-view.start);
+    const x0=(s.a-view.start)/span*r.width,x1=(s.b-view.start)/span*r.width,hx=e.clientX-r.left,near=this.size*2+24;
+    const m=(s.a>0&&x0>=0&&x0<=r.width&&Math.abs(hx-x0)<=near?1:0)|(s.b<this.ed.doc.frames&&x1>=0&&x1<=r.width&&Math.abs(hx-x1)<=near?2:0);
+    if(m!==this._edgeMask)needOverlay=true;
+   }
+   this.syncMorphStarCursor();
+   this.updateCursorImmediate(geo);
+   if(needOverlay)this.requestDraw();
+  };
+  this.onLeave=e=>{
+   const tc=this.targetCanvas();if(e?.currentTarget&&tc&&e.currentTarget!==tc)return;
+   this.loupeStop();if(this._spaceHeld&&this.canOverhangPaint())return;
+   if(this.hover||this._pHover){
+    const hadPartial=!!this._pHover,hadEdge=!!this._edgeMask;
+    this.hover=null;this._pHover=null;this.syncPartialCursor();this.syncMorphStarCursor();
+    this.hideCursorLayer();
+    if(hadPartial||hadEdge)this.requestDraw();
+   }
+  };
   this.onWheel=e=>{const tc=this.targetCanvas();if(e.currentTarget&&tc&&e.currentTarget!==tc)return;this.wheel(e)};
-  this.onKeyUp=e=>{delete this.arrowHold[e.key];if(isSpaceEvent(e)){if(this._spaceHeld){e.preventDefault();e.stopImmediatePropagation();this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);const tc=this.targetCanvas(),r=tc?.getBoundingClientRect?.();if(!this.stroke&&this.hover&&r&&(this.hover.x<r.left||this.hover.x>r.right||this.hover.y<r.top||this.hover.y>r.bottom)){this.hover=null;this.syncMorphStarCursor()}this.requestDraw();return}if(this.ed.overlay&&!isEditableTarget(e.target)){e.preventDefault();e.stopImmediatePropagation();return}}let modChanged=false;if(e.key==='Shift'&&this.hover&&this.hover.shift){this.hover.shift=false;modChanged=true}if(e.key==='Alt'&&this.hover&&this.hover.alt){this.hover.alt=false;modChanged=true}if(modChanged){if(this.tool==='partial')this.syncPartialHover();this.syncMorphStarCursor();this.requestDraw()}};
+  this.onKeyUp=e=>{delete this.arrowHold[e.key];if(isSpaceEvent(e)){if(this._spaceHeld){e.preventDefault();e.stopImmediatePropagation();this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);const r=this.cachedGeo()?.rect;if(!this.stroke&&this.hover&&r&&(this.hover.x<r.left||this.hover.x>r.right||this.hover.y<r.top||this.hover.y>r.bottom)){this.hover=null;this.syncMorphStarCursor();this.hideCursorLayer()}else{this.syncMorphStarCursor();this.updateCursorImmediate()}if(this.stroke)this.requestDraw();return}if(this.ed.overlay&&!isEditableTarget(e.target)){e.preventDefault();e.stopImmediatePropagation();return}}let modChanged=false;if(e.key==='Shift'&&this.hover&&this.hover.shift){this.hover.shift=false;modChanged=true}if(e.key==='Alt'&&this.hover&&this.hover.alt){this.hover.alt=false;modChanged=true}if(modChanged){if(this.tool==='partial'){this.syncPartialHover();this.requestDraw()}this.syncMorphStarCursor();this.updateCursorImmediate();if(this.stroke)this.requestDraw()}};
   this.onKeyDown=e=>{
    let modChanged=false;
    if(e.key==='Shift'&&this.hover&&!this.hover.shift){this.hover.shift=true;modChanged=true}
    if(e.key==='Alt'&&this.hover&&!this.hover.alt){this.hover.alt=true;modChanged=true}
-   if(modChanged){if(this.tool==='partial')this.syncPartialHover();this.syncMorphStarCursor();this.requestDraw()}
+   if(modChanged){if(this.tool==='partial'){this.syncPartialHover();this.requestDraw()}this.syncMorphStarCursor();this.updateCursorImmediate();if(this.stroke)this.requestDraw()}
    if(isSpaceEvent(e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(!isEditableTarget(e.target)||(e.target.tagName==='SELECT'&&!!this.hover))){/* a select with the focus keeps Space only while the pointer is NOT over the spectrum */
     if(isPopoverTarget(e.target)&&(/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)||e.target.closest?.('button,a,summary,[role="button"],[role="option"],[role="menuitem"]')))return;
     if(this.handleSpaceDown(e)){e.stopImmediatePropagation();return}
@@ -806,7 +845,7 @@ class SpectralPaint{
    /* H (loupe) also works while the focus is still on a button of the spectral tools — as long as the pointer is over the spectrum */
    if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&this.hover&&!isEditableTarget(e.target)){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
    this.stampKeyScope(e)};
-  this.onWindowBlur=()=>{this.arrowHold={};const hadLock=this._spaceHeld||this.laneLock!=null;this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);clearSpaceClickGuard();if(this.hover&&(this.hover.shift||this.hover.alt)){this.hover.shift=false;this.hover.alt=false;if(this.tool==='partial')this.syncPartialHover();this.syncMorphStarCursor();this.requestDraw()}else if(hadLock)this.requestDraw()};
+  this.onWindowBlur=()=>{this.arrowHold={};const hadLock=this._spaceHeld||this.laneLock!=null;this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);clearSpaceClickGuard();if(this.hover&&(this.hover.shift||this.hover.alt)){this.hover.shift=false;this.hover.alt=false;if(this.tool==='partial'){this.syncPartialHover();this.requestDraw()}this.syncMorphStarCursor();this.updateCursorImmediate()}else if(hadLock)this.updateCursorImmediate()};
   this.onDonorLibChanged=()=>{this.loadDonorLib()};
   this.onDonorLibState=e=>{this.donorLibOpen=!!e?.detail?.open;this.donorLibBtn?.setAttribute('aria-pressed',String(this.donorLibOpen))};
   root.addEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);
@@ -874,11 +913,11 @@ class SpectralPaint{
   if(e.repeat)return true;
   const stereo=this.ed.doc.channels.length===2;
   let lane=null,inOverhangOutside=false;
-  const tc=this.targetCanvas(),r=tc?.getBoundingClientRect?.();
+  const geo=this.cachedGeo(),r=geo?.rect;
   if(this.stroke){
    lane=this.stroke.lane;
   }else if(this.hover){
-   lane=stereo?this.geometry(this.hover.x,this.hover.y).lane:0;
+   lane=stereo?this.geometry(this.hover.x,this.hover.y,null,r).lane:0;
    if(r&&r.width>0&&r.height>0)inOverhangOutside=this.hover.x<r.left||this.hover.x>r.right||this.hover.y<r.top||this.hover.y>r.bottom;
   }else if(this._lastPtr&&r&&r.width>0&&r.height>0){
    if(this.isInLaneOverhang(this._lastPtr.x,this._lastPtr.y,r)){
@@ -894,7 +933,7 @@ class SpectralPaint{
   if(this.ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true')this.ed.options.detailCanvas.dataset.xweWorkspaceEdge='false';
   this.setSpaceOverhangCursor(inOverhangOutside);
   this.syncMorphStarCursor();
-  this.requestDraw();
+  this.updateCursorImmediate(geo);
   return true;
  }
  bindScratchCanvas(canvas){
@@ -3893,6 +3932,7 @@ class SpectralPaint{
  }
  clearOverlay(){
   if(this.overlay){try{const ctx=this.overlay.getContext('2d');if(ctx)ctx.clearRect(0,0,this.overlay.width,this.overlay.height)}catch{}}
+  this.hideCursorLayer();
   this.requestDraw();
  }
  discard(message){
@@ -4114,7 +4154,9 @@ class SpectralPaint{
  /* ---------- geometry ---------- */
  /** pointer → session coordinates in the visible frequency window; a stroke keeps the lane it started in */
  geometry(clientX,clientY,lockLane=null,cachedRect=null){
-  const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas(),rect=cachedRect||canvas.getBoundingClientRect(),view=this.activeViewport(),span=Math.max(1,view.end-view.start),f=this.fv();
+  const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas(),g0=this._ovGeo;
+  const rect=cachedRect||(g0&&g0.canvas===canvas&&g0.rect?.width>0&&performance.now()-g0.at<2000?g0.rect:canvas.getBoundingClientRect());
+  const view=this.activeViewport(),span=Math.max(1,view.end-view.start),f=this.fv();
   const stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height,y=clientY-rect.top,lane=lockLane??(stereo&&y>=laneH?1:0);
   const uRaw=f.lo+(f.hi-f.lo)*(1-(y-lane*laneH)/laneH),u=clamp(uRaw,0,1),xNorm=(clientX-rect.left)/rect.width,frameRaw=view.start+xNorm*span,frame=view.start+clamp(xNorm,0,1)*span;
   return {rect,laneH,lane,u,uRaw,laneLocked:lockLane!=null,frame,frameRaw,framesPerPx:span/rect.width,uPerPx:(f.hi-f.lo)/laneH,stereo};
@@ -4126,6 +4168,7 @@ class SpectralPaint{
   /* while a painting tool is chosen the whole spectrum belongs to the brush: the purple mask is moved / resized on the Taktometer (or with the Mask tool, V).
      Offline Effect Chain stages no longer block Spectral Paint — they feed the FX Brush directly and are preserved cleanly on Apply Spectral. */
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+  this._ovGeo=null;
   if(this._spaceHeld)this._spaceUsed=true;
   this.loupeStop();
   if(this.tool==='partial'){this.partialDown(event);return true}
@@ -4273,8 +4316,8 @@ class SpectralPaint{
  }
  strokeTo(e){
   const st=this.stroke;if(!st)return;
-  const rect=this.targetCanvas()?.getBoundingClientRect?.()||null;
-  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();return}
+  const geo=this.cachedGeo(),rect=geo?.rect||this.targetCanvas()?.getBoundingClientRect?.()||null;
+  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.updateCursorImmediate(geo);this.requestDraw();return}
   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(dist/Math.max(2,this.size*.25)));
   const g1=this.geometry(e.clientX,e.clientY,st.lane,rect),dU=(g1.uRaw-st.last.uRaw)/steps,dF=((g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame))/steps;
   const s=this.session,doc=this.ed.doc;
@@ -4283,7 +4326,7 @@ class SpectralPaint{
    if((s.a>0&&g1.frame-pad<s.a)||(s.b<doc.frames&&g1.frame+pad>s.b))st.clippedEdge=true;
   }
   for(let i=1;i<=steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
-  st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.requestDraw();
+  st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.updateCursorImmediate(geo);this.requestDraw();
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
  penInput(e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
@@ -4985,36 +5028,45 @@ class SpectralPaint{
   }
   this.requestDraw();
  }
+ cachedGeo(force=false){
+  const canvas=this.targetCanvas(),parent=canvas?.parentElement;
+  if(!canvas)return null;
+  const now=performance.now(),g0=this._ovGeo;
+  if(!force&&g0&&g0.canvas===canvas&&g0.parent===parent&&g0.rect?.width>0&&g0.rect?.height>0&&now-g0.at<2000){
+   return g0;
+  }
+  if(parent)this.watchOverlayGeometry(canvas,parent);
+  const c=canvas.getBoundingClientRect();
+  if(!(c&&c.width>0&&c.height>0))return null;
+  const p=parent?.getBoundingClientRect?.();
+  const sl=parent?.scrollLeft||0,st=parent?.scrollTop||0;
+  const ovLeft=p?(c.left-p.left+sl):0,ovTop=p?(c.top-p.top+st):0;
+  const g={at:now,canvas,parent,cw:canvas.clientWidth,ch:canvas.clientHeight,sl,st,rect:c,ovLeft,ovTop};
+  if(parent)this._ovGeo=g;
+  return g;
+ }
  ensureOverlay(){
   const canvas=this.targetCanvas(),parent=canvas?.parentElement;if(!parent)return null;
   let el=this.overlay;
   if(!el||!el.isConnected||el.parentElement!==parent){
    if(!el)el=this.overlay=$('canvas',{class:'xwe-paint-overlay','aria-hidden':'true','data-xwe-paint-overlay':'true'});
-   parent.classList.add('xwe-playhead-owner');
+   parent.classList?.add('xwe-playhead-owner');
    parent.append(el);
    this._ovGeo=null;
   }
   if(el.width!==canvas.width||el.height!==canvas.height){el.width=canvas.width;el.height=canvas.height;this._ovGeo=null}
-  this.watchOverlayGeometry(canvas,parent);
-  const now=performance.now(),g0=this._ovGeo;
-  let g=g0;
-  /* SPAINT-PERF-02: no layout reads on the fast path (clientWidth / scrollLeft forced a reflow on EVERY painted frame): resize and scroll
-     invalidate the cached geometry; a 250 ms re-measure still catches pure position shifts of the panel */
-  if(!g||!g.rect.width||!g.rect.height||now-g.at>250||g.parent!==parent){
-   const c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
-   const l=(c.left-p.left+parent.scrollLeft)+'px',t=(c.top-p.top+parent.scrollTop)+'px',w=c.width+'px',h=c.height+'px';
-   if(el.style.left!==l)el.style.left=l;
-   if(el.style.top!==t)el.style.top=t;
-   if(el.style.width!==w)el.style.width=w;
-   if(el.style.height!==h)el.style.height=h;
-   g=this._ovGeo={at:now,cw:canvas.clientWidth,ch:canvas.clientHeight,parent,sl:parent.scrollLeft,st:parent.scrollTop,rect:c};
-  }
-  return {el,rect:g.rect};
+  const g=this.cachedGeo();if(!g)return null;
+  const l=g.ovLeft+'px',t=g.ovTop+'px',w=g.rect.width+'px',h=g.rect.height+'px';
+  if(el.style.left!==l)el.style.left=l;
+  if(el.style.top!==t)el.style.top=t;
+  if(el.style.width!==w)el.style.width=w;
+  if(el.style.height!==h)el.style.height=h;
+  return {el,rect:g.rect,geo:g};
  }
  watchOverlayGeometry(canvas,parent){
   if(this._ovWatch?.canvas===canvas&&this._ovWatch.parent===parent)return;
   this.unwatchOverlayGeometry();
-  const inval=()=>{this._ovGeo=null},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
+  const inval=()=>{this._ovGeo=null;this._spriteClipKey='';this._mirrorClipKey='';this._laneLockKey=''},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
   try{ro?.observe(canvas);ro?.observe(parent)}catch{}
   root.addEventListener?.('scroll',inval,{passive:true,capture:true});root.addEventListener?.('resize',inval,{passive:true});
   this._ovWatch={canvas,parent,dispose:()=>{try{ro?.disconnect()}catch{}root.removeEventListener?.('scroll',inval,{capture:true});root.removeEventListener?.('resize',inval)}};
@@ -5029,7 +5081,7 @@ class SpectralPaint{
   let bar=this.scroll;
   if(!bar||!bar.isConnected){
    bar=this.scroll=$('div',{class:'xwe-freq-scroll','data-xwe-freq-scroll':'true',role:'scrollbar','aria-orientation':'vertical','aria-label':'Frequency window',title:'Frequency window: drag to move it up or down · click above / below to page · wheel moves it'});
-   this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList.add('xwe-playhead-owner');parent.append(bar);
+   this.thumb=$('div',{class:'xwe-freq-thumb'});bar.append(this.thumb);parent.classList?.add('xwe-playhead-owner');parent.append(bar);
    bar.addEventListener('pointerdown',e=>this.scrollDown(e));
    bar.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();const v=this.fv(),step=(v.hi-v.lo)*.12*-Math.sign(e.deltaY||e.deltaX);this.setFreqView(v.lo+step,v.hi+step)},{passive:false});
    this._scrollKey='';
@@ -5174,12 +5226,23 @@ class SpectralPaint{
   this.warp={key,baseKey,canvas:cv,x0,x1,H:rh};return this.warp;
  }
  draw(){
-  const ed=this.ed,doc=ed.doc,show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>performance.now());
-  if(!show){if(this.overlay&&this.overlay.style.display!=='none')this.overlay.style.display='none';this.syncScroll(null);return}
-  const o=this.ensureOverlay();if(!o)return;const {el,rect}=o;if(el.style.display!=='block')el.style.display='block';
+  const ed=this.ed,doc=ed.doc,now=performance.now(),show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>now);
+  if(!show){if(this.overlay&&this.overlay.style.display!=='none')this.overlay.style.display='none';this._edgeMask=0;this.hideCursorLayer();this.syncScroll(null);return}
+  const s=this.session,isRendering=this.dirty&&!this.bypassPreview&&this.needsRender();
+  const hasStatic=!!(s||this.noticeUntil>now||isRendering||(this.dirty&&this.bypassPreview)||this.capture||(this.extractLasso&&this.extractLasso.points.length>1)||(this.tool==='donorExtract'&&this.painting()&&this.lastExtractShape)||this.stroke?.tool==='gradient'||this.stroke?.tool==='line'||(this.tool==='partial'&&this.painting())||(RHYTHM_TOOLS.has(this.tool)&&this.painting()&&this.rhythm.mode!=='off')||(this.loupe&&this.hover));
+  if(!hasStatic){
+   if(this.overlay&&this.overlay.style.display!=='none')this.overlay.style.display='none';
+   this._edgeMask=0;
+   const g=this.cachedGeo();
+   this.syncScroll(g?.rect||null);
+   this.updateCursorImmediate(g);
+   return;
+  }
+  const o=this.ensureOverlay();if(!o)return;const {el,rect,geo}=o;if(el.style.display!=='block')el.style.display='block';
   const ctx=el.getContext('2d'),W=el.width,H=el.height,k=W/Math.max(1,rect.width),ky=H/Math.max(1,rect.height),view=this.activeViewport(),span=Math.max(1,view.end-view.start),X=f=>(f-view.start)/span*W;
   ctx.clearRect(0,0,W,H);
-  const s=this.session,stereo=doc.channels.length===2,laneH=stereo?H/2:H;
+  this._edgeMask=0;
+  const stereo=doc.channels.length===2,laneH=stereo?H/2:H;
   if(s){
    if(sameAudioDoc(s.doc,doc))s.doc=doc;
    const core=P(),x0=X(s.a),x1=X(s.b),live=this.liveNeeded();
@@ -5203,6 +5266,7 @@ class SpectralPaint{
     const hx=this.hover?(this.hover.x-rect.left)*k:null,near=(this.size*2+24)*k;
     const showL=s.a>0&&x0>=0&&x0<=W&&(this.stroke?.clippedEdge||(hx!=null&&Math.abs(hx-x0)<=near));
     const showR=s.b<doc.frames&&x1>=0&&x1<=W&&(this.stroke?.clippedEdge||(hx!=null&&Math.abs(hx-x1)<=near));
+    this._edgeMask=(showL?1:0)|(showR?2:0);
     if(showL||showR){
      ctx.save();ctx.strokeStyle='rgba(103,232,249,.42)';ctx.lineWidth=1*k;ctx.setLineDash([4*k,4*k]);
      ctx.beginPath();
@@ -5223,14 +5287,13 @@ class SpectralPaint{
    }
   }
   this.syncScroll(rect);
-  if(this.noticeUntil>performance.now()){
+  if(this.noticeUntil>now){
    ctx.save();ctx.font=`600 ${11*k}px system-ui`;const tw=ctx.measureText(this.noticeText).width,px=10*k,py=6*k,x=48*k,y=H-(11*k+py*2)-8*k;/* bottom left: the brush works mostly higher up */
    ctx.fillStyle='rgba(2,6,23,.88)';ctx.strokeStyle='rgba(103,232,249,.8)';ctx.lineWidth=1*k;ctx.beginPath();ctx.roundRect?.(x,y,tw+px*2,11*k+py*2,5*k);ctx.fill();ctx.stroke();
    ctx.fillStyle='#e0f7ff';ctx.textBaseline='top';ctx.fillText(this.noticeText,x+px,y+py);ctx.restore();
   }
-  const isRendering=this.dirty&&!this.bypassPreview&&this.needsRender();
   if(isRendering){
-   const t=(performance.now()%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*ky,W*.3,2*ky);
+   const t=(now%1100)/1100;ctx.fillStyle='rgba(103,232,249,.9)';ctx.fillRect(t*W*1.3-W*.3,H-2*ky,W*.3,2*ky);
    ctx.save();ctx.font=`600 ${10*k}px system-ui`;
    const label='Rendering audio…',padX=8*k,padY=4*k,dotR=3*k,tw=ctx.measureText(label).width,bw=tw+padX*2+dotR*2+6*k,bh=12*k+padY*2;
    const bx=Math.max(8*k,W-bw-10*k),by=8*ky;
@@ -5327,8 +5390,12 @@ class SpectralPaint{
   }
   if(this.stroke?.tool==='line'){/* the line under construction, clipped truthfully to the active stereo lane */
    const st=this.stroke,ax=(st.start.x-rect.left)*k,ay=(st.start.y-rect.top)*ky,bx=(st.last.x-rect.left)*k,by=st.shift?ay:(st.last.y-rect.top)*ky;
-   ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}ctx.strokeStyle=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';ctx.lineWidth=2*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
-   ctx.fillStyle=ctx.strokeStyle;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
+   const col=st.alt?'rgba(244,63,94,.95)':'rgba(255,214,130,.95)';
+   ctx.save();if(stereo){ctx.beginPath();ctx.rect(0,st.lane*laneH,W,laneH);ctx.clip()}
+   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+   ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=4*k;ctx.stroke();
+   ctx.strokeStyle=col;ctx.lineWidth=2*k;ctx.stroke();
+   ctx.fillStyle=col;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.arc(x,y,3*k,0,TAU);ctx.fill()}ctx.restore();
   }
   if(this.tool==='partial'&&this.painting()){if(this.hover&&!this._partialDragging)this.syncPartialHover(rect);this.drawTracks(ctx,W,H,k)}
   if(this.tool==='donor'&&this.painting()&&this.session&&this.donors.get(this.donorSlot)?.follow!==false)this.drawVoices(ctx,W,H,k,rect);
@@ -5343,27 +5410,356 @@ class SpectralPaint{
    const msLbl=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(1)+'s':this.loupeMs+'ms',octLbl=full?'Full':(lp.oct||this.loupeOct).toFixed(1)+' oct';
    ctx.fillText(`listening · ${msLbl} · ${octLbl}`,x0+2*k,Math.max(laneTop+11*k,y0-2*k));ctx.restore();
   }
-  const onResizeEdge=!this.isScratch()&&this.ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
-  if(this.hover&&this.painting()&&!onResizeEdge)this.drawCursor(ctx,rect,k,ky,W,H);
+  this.updateCursorImmediate(geo);
  }
- drawCursor(ctx,rect,k,ky,W,H){
+ usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
+ hideFastSprites(){
+  if(this.spriteClip&&this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
+  if(this.mirrorClip&&this.mirrorClip.style.display!=='none')this.mirrorClip.style.display='none';
+  if(this.hzBadgeEl&&this.hzBadgeEl.style.display!=='none')this.hzBadgeEl.style.display='none';
+ }
+ hideCursorOverlay(){
+  if(this._curFrame){root.cancelAnimationFrame?.(this._curFrame);this._curFrame=0}
+  if(this.cursorOverlay&&this.cursorOverlay.style.display!=='none'){
+   this.cursorOverlay.style.display='none';
+   try{const c=this.cursorOverlay.getContext('2d');if(c)c.clearRect(0,0,this.cursorOverlay.width,this.cursorOverlay.height)}catch{}
+  }
+ }
+ hideLaneLock(){
+  if(this.laneLockEl&&this.laneLockEl.style.display!=='none')this.laneLockEl.style.display='none';
+ }
+ hideCursorLayer(){
+  this.hideFastSprites();
+  this.hideCursorOverlay();
+  this.hideLaneLock();
+ }
+ ensureSpriteLayers(parent){
+  if(!this.spriteClip){
+   this.spriteClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-cursor-clip':'true'});
+   this.spriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-cursor-sprite':'true'});
+   this.spriteClip.append(this.spriteEl);
+  }
+  if(!this.spriteClip.isConnected||this.spriteClip.parentElement!==parent){
+   parent.classList?.add('xwe-playhead-owner');
+   parent.append(this.spriteClip);
+   this._spriteClipKey='';
+  }
+  if(!this.hzBadgeEl)this.hzBadgeEl=$('div',{class:'xwe-paint-cursor-hz','aria-hidden':'true','data-xwe-paint-cursor-hz':'true'});
+  if(!this.hzBadgeEl.isConnected||this.hzBadgeEl.parentElement!==parent)parent.append(this.hzBadgeEl);
+ }
+ ensureMirrorLayers(parent){
+  if(!this.mirrorClip){
+   this.mirrorClip=$('div',{class:'xwe-paint-cursor-clip','aria-hidden':'true','data-xwe-paint-mirror-clip':'true'});
+   this.mirrorSpriteEl=$('canvas',{class:'xwe-paint-cursor-sprite','aria-hidden':'true','data-xwe-paint-mirror-sprite':'true'});
+   this.mirrorClip.append(this.mirrorSpriteEl);
+  }
+  if(!this.mirrorClip.isConnected||this.mirrorClip.parentElement!==parent){
+   parent.classList?.add('xwe-playhead-owner');
+   parent.append(this.mirrorClip);
+   this._mirrorClipKey='';
+  }
+ }
+ ensureCursorOverlay(geo){
+  const canvas=geo.canvas,parent=geo.parent;if(!parent)return null;
+  let el=this.cursorOverlay;
+  if(!el||!el.isConnected||el.parentElement!==parent){
+   if(!el)el=this.cursorOverlay=$('canvas',{class:'xwe-paint-cursor-overlay','aria-hidden':'true','data-xwe-paint-cursor-overlay':'true'});
+   parent.classList?.add('xwe-playhead-owner');
+   parent.append(el);
+  }
+  if(el.width!==canvas.width||el.height!==canvas.height){el.width=canvas.width;el.height=canvas.height}
+  const l=geo.ovLeft+'px',t=geo.ovTop+'px',w=geo.rect.width+'px',h=geo.rect.height+'px';
+  if(el.style.left!==l)el.style.left=l;
+  if(el.style.top!==t)el.style.top=t;
+  if(el.style.width!==w)el.style.width=w;
+  if(el.style.height!==h)el.style.height=h;
+  return el;
+ }
+ traceChaosStar(ctx,hx,hy,srx,sry){
+  const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
+   const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
+   const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
+   ctx.moveTo(X(base,-sw),Y(base,-sw));ctx.lineTo(X(neck,-sw),Y(neck,-sw));
+   ctx.quadraticCurveTo(X(ucR,-ucW),Y(ucR,-ucW),X(bR,-bW),Y(bR,-bW));
+   ctx.quadraticCurveTo(X(tcR,-tcW),Y(tcR,-tcW),X(tip,0),Y(tip,0));
+   ctx.quadraticCurveTo(X(tcR,tcW),Y(tcR,tcW),X(bR,bW),Y(bR,bW));
+   ctx.quadraticCurveTo(X(ucR,ucW),Y(ucR,ucW),X(neck,sw),Y(neck,sw));
+   ctx.lineTo(X(base,sw),Y(base,sw));ctx.closePath();
+  };
+  ctx.beginPath();
+  for(let i=0;i<4;i++){
+   const ca=i*Math.PI/2,da=ca+Math.PI/4;
+   starRay(ca,1,.58,.53,.20,.052,.14,.74,.072);
+   starRay(da,.81,.47,.425,.158,.044,.13,.60,.055);
+  }
+  ctx.moveTo(hx,hy-.22*sry);ctx.lineTo(hx+.22*srx,hy);ctx.lineTo(hx,hy+.22*sry);ctx.lineTo(hx-.22*srx,hy);ctx.closePath();
+ }
+ /* SPAINT-CURSOR-02: zero getImageData GPU-readback stalls, zero shadowBlur Gaussian passes.
+    Complement/Same/Transparent render once into the cached GPU sprite with crisp 2-pass dark halo + bright core + center pip;
+    Negative uses pure white fill with GPU compositor mix-blend-mode:difference for true 0 ms pixel inversion. */
+ drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof){
+  const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
+  const [cr,cg,cb]=compRgb(pr,pg,pb);
+  const lw=Math.min(1.3*k,Math.max(.85*k,srx*.07));
+  ctx.save();
+  if(cm==='negative'){
+   this.traceChaosStar(ctx,hx,hy,srx,sry);
+   ctx.fillStyle='rgba(255,255,255,.92)';ctx.fill();
+   ctx.lineJoin='miter';ctx.miterLimit=6;ctx.lineWidth=lw;ctx.strokeStyle='#ffffff';ctx.stroke();
+   ctx.restore();return;
+  }
+  if(cm==='complement'){
+   this.traceChaosStar(ctx,hx,hy,srx,sry);
+   const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
+   gRad.addColorStop(0,`rgba(${cr},${cg},${cb},.34)`);
+   gRad.addColorStop(1,`rgba(${cr},${cg},${cb},.14)`);
+   ctx.fillStyle=gRad;ctx.fill();
+  }else if(cm==='same'){
+   this.traceChaosStar(ctx,hx,hy,srx,sry);
+   const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
+   gRad.addColorStop(0,`rgba(${hr},${hg},${hb},.24)`);
+   gRad.addColorStop(1,`rgba(${pr},${pg},${pb},.38)`);
+   ctx.fillStyle=gRad;ctx.fill();
+  }
+  this.traceChaosStar(ctx,hx,hy,srx,sry);
+  ctx.lineJoin='miter';ctx.miterLimit=6;
+  ctx.lineWidth=lw*2.35;ctx.strokeStyle='rgba(2,6,23,.86)';ctx.stroke();
+  ctx.lineWidth=lw;
+  ctx.strokeStyle=cm==='complement'?`rgba(${cr},${cg},${cb},.96)`:cm==='same'?`rgba(${hr},${hg},${hb},.96)`:'rgba(244,250,255,.92)';
+  ctx.stroke();
+  /* pinpoint center dot so 1:1 targeting stays unmistakable with OS cursor hidden */
+  ctx.fillStyle='rgba(2,6,23,.9)';ctx.beginPath();ctx.arc(hx,hy,Math.max(1.6*k,lw*1.4),0,TAU);ctx.fill();
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(hx,hy,Math.max(.9*k,lw*.7),0,TAU);ctx.fill();
+  ctx.restore();
+ }
+ renderCursorSprite(tool,k,ky){
+  const dpr=Math.min(2,Math.max(1,Math.round(k*4)/4));
+  const yRatio=ky/Math.max(1e-6,k);
+  const sz=Math.max(4,this.size||16);
+  const isTip=TIP_TOOLS.has(tool),air=isTip&&this.flow<1;
+  const m=tool==='morph'?this.morphMode:'',ax=tool==='morph'?(this.hover?.shift?'vert':(this.morphAxis||'free')):'';
+  const cm=tool==='morph'&&m==='push'&&ax==='free'?(this.morphCursor||'complement'):'';
+  const prof=cm?root.__XenWaveUIW01?.spectralProfile?.()||'turquoise':'';
+  const tipKey=isTip?`${this.hardness.toFixed(3)}|${this.profile}|${this.profile==='custom'?this.curve.map(v=>v.toFixed(2)).join(','):''}|${this.roundness.toFixed(3)}|${this.angle}|${air?1:0}`:(this.hardness<.95&&tool!=='spray'?this.hardness.toFixed(3):'1');
+  const key=`${tool}|${sz}|${dpr}|${yRatio.toFixed(3)}|${tipKey}|${m}|${ax}|${cm}|${prof}`;
+  const pad=Math.ceil(sz*Math.max(1,yRatio)+(air?7:4))+4;
+  if(this._spriteKey===key&&this._spritePad===pad)return pad;
+  this._spriteKey=key;this._spritePad=pad;
+  const cssSize=pad*2,bw=Math.max(8,Math.ceil(cssSize*dpr)),bh=bw;
+  const el=this.spriteEl;
+  if(el.width!==bw||el.height!==bh){el.width=bw;el.height=bh}
+  const cssPx=cssSize+'px';
+  if(el.style.width!==cssPx)el.style.width=cssPx;
+  if(el.style.height!==cssPx)el.style.height=cssPx;
+  const wantBlend=cm==='negative'?'difference':'';
+  if(el.style.mixBlendMode!==wantBlend)el.style.mixBlendMode=wantBlend;
+  const ctx=el.getContext('2d');if(!ctx)return pad;
+  ctx.clearRect(0,0,bw,bh);
+  const hx=bw/2,hy=bh/2,r=sz*dpr,ry=sz*dpr*yRatio;
+  const strokeDual=(lw,col)=>{
+   if(cm!=='negative'){ctx.strokeStyle='rgba(2,6,23,.82)';ctx.lineWidth=lw+1.8*dpr;ctx.stroke()}
+   ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.stroke();
+  };
+  ctx.save();
+  if(isTip){
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
+   if(cm!=='negative'){
+    const gr=ctx.createRadialGradient(0,0,0,0,0,r);
+    for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+   }
+   ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();
+   strokeDual(1.3*dpr,cm==='negative'?'rgba(255,255,255,.9)':'rgba(255,255,255,.92)');
+   if(air){ctx.setLineDash([2*dpr,4*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*dpr,ry+4*dpr,0,0,TAU);strokeDual(1.2*dpr,'rgba(255,255,255,.85)');ctx.setLineDash([])}
+  }else{
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);strokeDual(1.3*dpr,'rgba(255,255,255,.92)');
+   if(this.hardness<.95&&tool!=='spray'){ctx.save();ctx.globalAlpha=.45;ctx.setLineDash([3*dpr,3*dpr]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);strokeDual(1.2*dpr,'rgba(255,255,255,.9)');ctx.restore()}
+  }
+  if(tool==='morph'){
+   const a=r*.5,ay=ry*.5,t=4*dpr,inward=m==='pinch',arrow=(x1,y1,x2,y2)=>{ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);const ang=Math.atan2(y2-y1,x2-x1);ctx.lineTo(x2-t*Math.cos(ang-.5),y2-t*Math.sin(ang-.5));ctx.moveTo(x2,y2);ctx.lineTo(x2-t*Math.cos(ang+.5),y2-t*Math.sin(ang+.5))};
+   if(m==='push'&&ax==='free'){
+    if(cm&&cm!=='off'){
+     const srx=Math.min(r*.74,Math.max(r*.52,36*dpr)),sry=srx*(ry/Math.max(1e-6,r));
+     this.drawChaosStarTo(ctx,hx,hy,srx,sry,dpr,cm,prof);
+    }
+   }else{
+    ctx.beginPath();
+    if(m==='push'){
+     if(ax!=='horiz'){arrow(hx,hy,hx,hy-ay);arrow(hx,hy,hx,hy+ay)}
+     if(ax!=='vert'){arrow(hx,hy,hx+a,hy);arrow(hx,hy,hx-a,hy)}
+    }else if(m==='expand'||m==='pinch'){
+     const s1=inward?a:a*.3,s2=inward?a*.3:a,sy1=inward?ay:ay*.3,sy2=inward?ay*.3:ay;
+     if(ax==='horiz'){arrow(hx-s1,hy,hx-s2,hy);arrow(hx+s1,hy,hx+s2,hy)}
+     else{arrow(hx,hy-sy1,hx,hy-sy2);arrow(hx,hy+sy1,hx,hy+sy2)}
+    }else if(m==='radial'){arrow(hx,hy-ay*.15,hx,hy-ay);arrow(hx,hy+ay*.15,hx,hy+ay);ctx.moveTo(hx-a*.5,hy);ctx.lineTo(hx+a*.5,hy)
+    }else if(m==='tempo'){arrow(hx+a*.15,hy,hx+a,hy);arrow(hx-a*.15,hy,hx-a,hy);ctx.moveTo(hx,hy-ay*.5);ctx.lineTo(hx,hy+ay*.5)
+    }else if(m==='shear'){
+     if(ax==='horiz'){arrow(hx-a*.4,hy-ay,hx+a*.4,hy+ay)}
+     else{arrow(hx-a,hy+ay*.4,hx+a,hy-ay*.4)}
+    }else{ctx.ellipse(hx,hy,a*.45,ay*.45,0,0,Math.PI*1.6)}
+    strokeDual(1.3*dpr,'rgba(255,255,255,.92)');
+   }
+  }
+  ctx.restore();
+  return pad;
+ }
+ renderMirrorSprite(tool,k,ky){
+  const dpr=Math.min(2,Math.max(1,Math.round(k*4)/4));
+  const yRatio=ky/Math.max(1e-6,k);
+  const sz=Math.max(4,this.size||16),isTip=TIP_TOOLS.has(tool);
+  const key=`${isTip?1:0}|${sz}|${dpr}|${yRatio.toFixed(3)}|${isTip?this.roundness.toFixed(3)+'|'+this.angle:''}`;
+  const pad=Math.ceil(sz*Math.max(1,yRatio)+4)+4;
+  if(this._mirrorKey===key&&this._mirrorPad===pad)return pad;
+  this._mirrorKey=key;this._mirrorPad=pad;
+  const cssSize=pad*2,bw=Math.max(8,Math.ceil(cssSize*dpr));
+  const el=this.mirrorSpriteEl;
+  if(el.width!==bw||el.height!==bw){el.width=bw;el.height=bw}
+  const cssPx=cssSize+'px';
+  if(el.style.width!==cssPx)el.style.width=cssPx;
+  if(el.style.height!==cssPx)el.style.height=cssPx;
+  const ctx=el.getContext('2d');if(!ctx)return pad;
+  ctx.clearRect(0,0,bw,bw);
+  const hx=bw/2,hy=bw/2,r=sz*dpr,ry=sz*dpr*yRatio;
+  ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.translate(hx,hy);
+  if(isTip){ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU)}
+  else{ctx.beginPath();ctx.ellipse(0,0,r,ry,0,0,TAU)}
+  ctx.restore();
+  ctx.save();ctx.globalAlpha=.38;ctx.setLineDash([4*dpr,3*dpr]);ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*dpr;ctx.stroke();ctx.restore();
+  return pad;
+ }
+ updateLaneLockGuide(geo,doc,cx,cy){
+  if(!this._spaceHeld||this.laneLock==null){this.hideLaneLock();return}
+  const parent=geo.parent,rect=geo.rect,stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
+  const ln=stereo?clamp(this.laneLock,0,1):0,topY=ln*laneH,botY=topY+laneH;
+  if(!this.laneLockEl){
+   this.laneLockEl=$('div',{class:'xwe-paint-lane-lock','aria-hidden':'true','data-xwe-paint-lane-lock':'true'});
+   this.laneLockBadgeEl=$('span',{class:'xwe-paint-lane-lock-badge'});
+   this.laneLockEl.append(this.laneLockBadgeEl);
+  }
+  if(!this.laneLockEl.isConnected||this.laneLockEl.parentElement!==parent){
+   parent.classList?.add('xwe-playhead-owner');parent.append(this.laneLockEl);this._laneLockKey='';
+  }
+  const lKey=`${geo.ovLeft.toFixed(1)}|${(geo.ovTop+topY).toFixed(1)}|${rect.width.toFixed(1)}|${laneH.toFixed(1)}`;
+  if(this._laneLockKey!==lKey){
+   this._laneLockKey=lKey;
+   this.laneLockEl.style.left=geo.ovLeft+'px';
+   this.laneLockEl.style.top=(geo.ovTop+topY)+'px';
+   this.laneLockEl.style.width=rect.width+'px';
+   this.laneLockEl.style.height=laneH+'px';
+  }
+  if(this.laneLockEl.style.display!=='block')this.laneLockEl.style.display='block';
+  const lbl=stereo?`${ln===0?'L':'R'} LOCK · Space`:'EDGE LOCK · Space';
+  if(this._laneLockTxt!==lbl){this._laneLockTxt=lbl;this.laneLockBadgeEl.textContent=lbl}
+  const bw=Math.max(88,lbl.length*6.4+14),bh=18;
+  const nearTop=Math.abs(cy-topY)<=Math.abs(cy-botY);
+  const bx=clamp(cx-bw/2,6,Math.max(6,rect.width-bw-6)),by=nearTop?4:Math.max(4,laneH-bh-4);
+  this.laneLockBadgeEl.style.transform=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+ }
+ requestCursorDraw(){
+  if(typeof root.requestAnimationFrame!=='function'){this.drawCursorOverlay();return}
+  if(this._curFrame)return;
+  this._curFrame=root.requestAnimationFrame(()=>{this._curFrame=0;this.drawCursorOverlay()});
+ }
+ drawCursorOverlay(geoHint=null){
+  const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
+  const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
+  if(!this.hover||!this.painting()||onResizeEdge||!this.spectral()||!ed.overlay||!doc||!canvas){this.hideCursorOverlay();return}
+  if(this.usesFastSprite(this.tool)){this.hideCursorOverlay();return}
+  const geo=geoHint&&geoHint.canvas===canvas&&geoHint.rect?.width>0?geoHint:this.cachedGeo();
+  if(!geo||!geo.parent||!(geo.rect?.width>0&&geo.rect?.height>0)){this.hideCursorOverlay();return}
+  const el=this.ensureCursorOverlay(geo);if(!el)return;
+  if(el.style.display!=='block')el.style.display='block';
+  const ctx=el.getContext('2d');if(!ctx)return;
+  const W=el.width,H=el.height,k=W/Math.max(1,geo.rect.width),ky=H/Math.max(1,geo.rect.height);
+  ctx.clearRect(0,0,W,H);
+  this.drawCursor(ctx,geo.rect,k,ky,W,H,true);
+ }
+ /* SPAINT-CURSOR-02: synchronous GPU-composited cursor move on pointermove.
+    Fast sprite tools (Morph Chaos Star, Brush, Eraser, Dodge, Blur, FX, Donor, ...) move via a single translate3d() —
+    ZERO overlay redraws, ZERO getImageData GPU stalls, ZERO shadowBlur, ZERO layout reflows! */
+ updateCursorImmediate(geoHint=null){
+  const ed=this.ed,doc=ed.doc,canvas=this.targetCanvas();
+  const onResizeEdge=!this.isScratch()&&ed.options.detailCanvas?.dataset?.xweWorkspaceEdge==='true'&&!this.stroke;
+  const show=!!(this.hover&&this.painting()&&!onResizeEdge&&this.spectral()&&ed.overlay&&doc&&canvas);
+  if(!show){this.hideCursorLayer();return}
+  const geo=geoHint&&geoHint.canvas===canvas&&geoHint.rect?.width>0?geoHint:this.cachedGeo();
+  if(!geo||!geo.parent||!(geo.rect?.width>0&&geo.rect?.height>0)){this.hideCursorLayer();return}
+  const rect=geo.rect,parent=geo.parent,cx=this.hover.x-rect.left,cy=this.hover.y-rect.top;
+  const ext=this.toolExtentPx(rect),exW=Math.max(this.size,ext.rx),exH=Math.max(this.size,ext.ry);
+  if(cx<-exW||cx>rect.width+exW||cy<-exH||cy>rect.height+exH){this.hideCursorLayer();return}
+  this.updateLaneLockGuide(geo,doc,cx,cy);
+  const tool=this.tool;
+  if(!this.usesFastSprite(tool)){
+   this.hideFastSprites();
+   this.requestCursorDraw();
+   return;
+  }
+  this.hideCursorOverlay();
+  this.ensureSpriteLayers(parent);
+  const k=canvas.width/Math.max(1,rect.width),ky=canvas.height/Math.max(1,rect.height);
+  const pad=this.renderCursorSprite(tool,k,ky);
+  const stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
+  const activeLane=this.stroke?this.stroke.lane:this.laneLock;
+  const lane=activeLane??(stereo&&cy>=laneH?1:0);
+  const clipTop=geo.ovTop+lane*laneH;
+  const cKey=`${geo.ovLeft.toFixed(1)}|${clipTop.toFixed(1)}|${rect.width.toFixed(1)}|${laneH.toFixed(1)}`;
+  if(this._spriteClipKey!==cKey){
+   this._spriteClipKey=cKey;
+   this.spriteClip.style.left=geo.ovLeft+'px';
+   this.spriteClip.style.top=clipTop+'px';
+   this.spriteClip.style.width=rect.width+'px';
+   this.spriteClip.style.height=laneH+'px';
+  }
+  if(this.spriteClip.style.display!=='block')this.spriteClip.style.display='block';
+  const relY=cy-lane*laneH;
+  this.spriteEl.style.transform=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
+  if(stereo&&ed.channel==='all'){
+   this.ensureMirrorLayers(parent);
+   const mPad=this.renderMirrorSprite(tool,k,ky);
+   const mirLane=1-lane,mirTop=geo.ovTop+mirLane*laneH;
+   const mKey=`${geo.ovLeft.toFixed(1)}|${mirTop.toFixed(1)}|${rect.width.toFixed(1)}|${laneH.toFixed(1)}`;
+   if(this._mirrorClipKey!==mKey){
+    this._mirrorClipKey=mKey;
+    this.mirrorClip.style.left=geo.ovLeft+'px';
+    this.mirrorClip.style.top=mirTop+'px';
+    this.mirrorClip.style.width=rect.width+'px';
+    this.mirrorClip.style.height=laneH+'px';
+   }
+   if(this.mirrorClip.style.display!=='block')this.mirrorClip.style.display='block';
+   this.mirrorSpriteEl.style.transform=`translate3d(${(cx-mPad).toFixed(1)}px,${(relY-mPad).toFixed(1)}px,0)`;
+  }else if(this.mirrorClip&&this.mirrorClip.style.display!=='none'){
+   this.mirrorClip.style.display='none';
+  }
+  const core=P(),f=this.fv();
+  if(core){
+   const u=clamp(f.lo+(f.hi-f.lo)*(1-relY/Math.max(1,laneH)),0,1),hz=core.uToHz(u,doc.sampleRate);
+   const hzTxt=hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
+   if(this._hzTxt!==hzTxt){this._hzTxt=hzTxt;this.hzBadgeEl.textContent=hzTxt}
+   const bx=geo.ovLeft+clamp(cx+this.size+4,6,Math.max(6,rect.width-56));
+   const by=geo.ovTop+clamp(cy-14,2,Math.max(2,rect.height-16));
+   if(this.hzBadgeEl.style.display!=='block')this.hzBadgeEl.style.display='block';
+   this.hzBadgeEl.style.transform=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+  }
+ }
+ drawCursor(ctx,rect,k,ky,W,H,skipLaneLock=false){
   const doc=this.ed.doc,hx=(this.hover.x-rect.left)*k,hy=(this.hover.y-rect.top)*ky,r=this.size*k,ry=this.size*ky,tool=this.tool,core=P();
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const g=this.geometry(this.hover.x,this.hover.y,activeLane,rect),R=core.ROWS;
   const ext=this.toolExtentPx(rect),exW=Math.max(r,ext.rx*k),exH=Math.max(ry,ext.ry*ky);
   if(hx<-exW||hx>W+exW||hy<-exH||hy>H+exH)return;
-  ctx.save();ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.3*k;ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=3*k;
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;
   const laneTop=(g.lane*g.laneH)*ky,lanePixH=g.laneH*ky,yOfU=u=>laneTop+(1-(u-this.fv().lo)/(this.fv().hi-this.fv().lo))*lanePixH;
   const clipToLane=lane=>{if(!g.stereo)return;ctx.beginPath();ctx.rect(0,(lane*g.laneH)*ky,W,lanePixH);ctx.clip()};
   const drawLaneLockGuide=()=>{
-   if(!this._spaceHeld||this.laneLock==null)return;
+   if(skipLaneLock||!this._spaceHeld||this.laneLock==null)return;
    const ln=g.stereo?clamp(this.laneLock,0,1):0,topY=ln*lanePixH,botY=topY+lanePixH;
    const yTopDraw=Math.max(1*ky,topY),yBotDraw=Math.min(H-1*ky,botY);
-   ctx.save();ctx.shadowBlur=6*k;ctx.shadowColor='rgba(34,211,238,.85)';
-   ctx.strokeStyle='rgba(103,232,249,.95)';ctx.lineWidth=1.8*k;ctx.setLineDash([6*k,4*k]);
-   ctx.beginPath();ctx.moveTo(0,yTopDraw);ctx.lineTo(W,yTopDraw);ctx.moveTo(0,yBotDraw);ctx.lineTo(W,yBotDraw);ctx.stroke();ctx.setLineDash([]);
+   ctx.save();
+   ctx.strokeStyle='rgba(2,6,23,.8)';ctx.lineWidth=3.4*k;ctx.setLineDash([6*k,4*k]);
+   ctx.beginPath();ctx.moveTo(0,yTopDraw);ctx.lineTo(W,yTopDraw);ctx.moveTo(0,yBotDraw);ctx.lineTo(W,yBotDraw);ctx.stroke();
+   ctx.strokeStyle='rgba(103,232,249,.95)';ctx.lineWidth=1.8*k;ctx.stroke();ctx.setLineDash([]);
    const lbl=g.stereo?`${ln===0?'L':'R'} LOCK · Space`:'EDGE LOCK · Space';
-   ctx.shadowBlur=0;ctx.font=`700 ${10*k}px system-ui`;
+   ctx.font=`700 ${10*k}px system-ui`;
    const tw=ctx.measureText(lbl).width,bw=tw+12*k,bh=16*k;
    const nearTop=Math.abs(hy-topY)<=Math.abs(hy-botY);
    const bx=clamp(hx-bw/2,6*k,W-bw-6*k),by=nearTop?clamp(topY+4*k,4*k,H-bh-4*k):clamp(botY-bh-4*k,4*k,H-bh-4*k);
@@ -5393,7 +5789,7 @@ class SpectralPaint{
     }
    };
    ctx.save();clipToLane(g.lane);
-   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=this.hover.alt?.55:.8;ctx.shadowBlur=0;
+   ctx.save();ctx.translate(hx,cy);ctx.scale(kx,ksy);ctx.rotate(x.rot);ctx.scale(x.sx,x.sy);ctx.globalAlpha=this.hover.alt?.55:.8;
    if(img){
     if(cw.identity)ctx.drawImage(img,-st.width/2,-st.height/2);
     else ctx.drawImage(img,cw.minX*st.width,cw.minY*st.height,(cw.maxX-cw.minX)*st.width,(cw.maxY-cw.minY)*st.height);
@@ -5444,7 +5840,7 @@ class SpectralPaint{
       const semi=off.u*Math.log(P().maxHz(sr)/P().MIN_HZ)/Math.log(2)*12;ctx.fillStyle='#f8fafc';ctx.fillText('lasso copy · '+(off.frame>=0?'+':'')+(off.frame/sr).toFixed(2)+' s · '+(semi>=0?'+':'')+semi.toFixed(this.cloneSnap?0:1)+' st · '+this.cloneMix,clamp(hx+8*k,6*k,Math.max(6*k,W-220*k)),clamp(hy-8*k,14*ky,H-4*ky))}}
     else{ctx.fillStyle='#fbcfe8';ctx.fillText('Drag around the structure to copy (lasso)',clamp(hx+8*k,6*k,Math.max(6*k,W-220*k)),clamp(hy-6*k,14*ky,H-4*ky));ctx.beginPath();ctx.arc(hx,hy,3*k,0,TAU);ctx.stroke()}
     ctx.restore();drawLaneLockGuide();ctx.restore();return}
-   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.strokeStyle='rgba(2,6,23,.8)';ctx.lineWidth=3*k;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;ctx.stroke();
    if(off){const sx=hx-off.frame/span*W,sy=hy+off.u/(f.hi-f.lo)*lanePixH;ctx.save();ctx.strokeStyle='rgba(249,168,212,.95)';ctx.setLineDash([4*k,3*k]);ctx.beginPath();ctx.ellipse(sx,sy,r,ry,0,0,TAU);ctx.moveTo(sx-6*k,sy);ctx.lineTo(sx+6*k,sy);ctx.moveTo(sx,sy-6*ky);ctx.lineTo(sx,sy+6*ky);ctx.stroke();ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(hx,hy);ctx.stroke();ctx.restore()}
    ctx.restore();
    if(!off){ctx.font=`600 ${10*k}px system-ui`;ctx.fillStyle='#fbcfe8';ctx.textBaseline='bottom';ctx.fillText('Alt-click: set the source',clamp(hx+8*k,6*k,Math.max(6*k,W-140*k)),clamp(hy-6*k,14*ky,H-4*ky))}
@@ -5453,7 +5849,7 @@ class SpectralPaint{
    const hov=this._partialDragging?null:this._pHover;
    const fmtHz=hz=>hz>=1000?(hz/1000).toFixed(2)+' kHz':hz.toFixed(1)+' Hz';
    const drawBadge=(text,bx,by,accent,border)=>{
-    ctx.save();ctx.shadowBlur=0;ctx.font=`600 ${10*k}px system-ui`;
+    ctx.save();ctx.font=`600 ${10*k}px system-ui`;
     const padX=6*k,padY=3.5*k,tw=ctx.measureText(text).width,bw=tw+padX*2,bh=13*k+padY*2;
     let rx=bx+10*k,ry=by-bh-6*k;
     if(rx+bw>W-6*k)rx=Math.max(6*k,bx-bw-10*k);
@@ -5523,7 +5919,7 @@ class SpectralPaint{
    if(isLasso){ctx.setLineDash([2.5*k,2*k]);ctx.beginPath();ctx.ellipse(hx,hy,5.5*k,4.2*ky,-0.35,0,TAU);ctx.stroke();ctx.setLineDash([])}
    else{ctx.strokeRect(hx-4.5*k,hy-4.5*ky,9*k,9*ky)}
    const label=`${isLasso?'Trace lasso to extract timbre':'Drag box to extract timbre'} · ${hzTxt}`;
-   ctx.save();ctx.shadowBlur=0;ctx.font=`600 ${10*k}px system-ui`;
+   ctx.save();ctx.font=`600 ${10*k}px system-ui`;
    const padX=6*k,padY=3*k,tw=ctx.measureText(label).width,bw=tw+padX*2,bh=13*k+padY*2;
    let bx=hx+11*k,by=hy-bh-6*k;if(bx+bw>W-6*k)bx=Math.max(6*k,hx-bw-11*k);if(by<4*k)by=hy+11*k;
    ctx.fillStyle='rgba(7,12,24,.90)';ctx.strokeStyle='rgba(244,114,208,.75)';ctx.lineWidth=1*k;
@@ -5540,8 +5936,9 @@ class SpectralPaint{
    const yRatio=ky/Math.max(1e-6,k);
    ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));
    const gr=ctx.createRadialGradient(0,0,0,0,0,r);for(let i=0;i<=16;i++){const d=i/16;gr.addColorStop(d,`rgba(186,230,253,${(.28*this.tipKern(Math.min(.999,d))).toFixed(3)})`)}
-   ctx.shadowBlur=0;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.restore();
-   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();ctx.stroke();
+   ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.restore();
+   ctx.save();ctx.translate(hx,hy);ctx.scale(1,yRatio);ctx.rotate(this.angle*Math.PI/180);ctx.scale(1,Math.max(.02,this.roundness));ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.restore();
+   ctx.strokeStyle='rgba(2,6,23,.8)';ctx.lineWidth=3*k;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;ctx.stroke();
    if(this.flow<1){ctx.setLineDash([2*k,4*k]);ctx.beginPath();ctx.ellipse(hx,hy,r+4*k,ry+4*ky,0,0,TAU);ctx.stroke();ctx.setLineDash([])}/* airbrush */
   }else if(tool==='timbre'){
    const src=this.timbreSource();
@@ -5551,7 +5948,7 @@ class SpectralPaint{
    const f=this.fv(),uEff=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,uStart=this.stroke?(g.laneLocked&&Number.isFinite(this.stroke.start.uRaw)?this.stroke.start.uRaw:this.stroke.start.u):uEff,u0=this.hover.shift&&this.stroke?uStart:uEff;
    if(src.breathProf){
     const bp=src.breathProf,bh=bp.length,step=Math.max(1,Math.floor(bh/40));
-    ctx.save();ctx.shadowBlur=0;ctx.strokeStyle='rgba(103,232,249,.65)';
+    ctx.save();ctx.strokeStyle='rgba(103,232,249,.65)';
     for(let idx=0;idx<bh;idx+=step){
      const bv=bp[idx];if(bv<.025)continue;
      const u=u0+(src.refY-idx)*src.uRow;if(u<f.lo||u>f.hi)continue;
@@ -5564,7 +5961,7 @@ class SpectralPaint{
    for(const [off,v] of src.peaks){const u=u0+off*src.uRow;if(u<f.lo||u>f.hi)continue;const y=yOfU(u);ctx.globalAlpha=.3+.7*v;ctx.lineWidth=(1+1.5*v)*k;ctx.beginPath();ctx.moveTo(hx-r,y);ctx.lineTo(hx+r,y);ctx.stroke()}
    ctx.globalAlpha=.9;ctx.lineWidth=1.3*k;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(hx-r,hy);ctx.lineTo(hx-r,hy-6*ky);ctx.moveTo(hx+r,hy);ctx.lineTo(hx+r,hy-6*ky);ctx.stroke();
   }else{
-   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.stroke();
+   ctx.beginPath();ctx.ellipse(hx,hy,r,ry,0,0,TAU);ctx.strokeStyle='rgba(2,6,23,.8)';ctx.lineWidth=3*k;ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1.3*k;ctx.stroke();
    if(this.hardness<.95&&!['harmonic','spray','formant'].includes(tool)){ctx.globalAlpha=.45;ctx.setLineDash([3*k,3*k]);ctx.beginPath();ctx.ellipse(hx,hy,r*Math.max(.05,this.hardness),ry*Math.max(.05,this.hardness),0,0,TAU);ctx.stroke()}
   }
   ctx.setLineDash([]);ctx.globalAlpha=.9;
@@ -5585,80 +5982,8 @@ class SpectralPaint{
     const cm=this.morphCursor||'complement';
     if(cm!=='off'){
      const srx=Math.min(r*.74,Math.max(r*.52,36*k)),sry=srx*(ry/Math.max(1e-6,r));
-     const starRay=(ang,tip,neck,bR,bW,sw,base,tcR,tcW)=>{
-      const c=Math.cos(ang),s=Math.sin(ang),ucR=neck+(tip-neck)*.08,ucW=sw*1.4;
-      const X=(x,y)=>hx+(x*c-y*s)*srx,Y=(x,y)=>hy+(x*s+y*c)*sry;
-      ctx.moveTo(X(base,-sw),Y(base,-sw));ctx.lineTo(X(neck,-sw),Y(neck,-sw));
-      ctx.quadraticCurveTo(X(ucR,-ucW),Y(ucR,-ucW),X(bR,-bW),Y(bR,-bW));
-      ctx.quadraticCurveTo(X(tcR,-tcW),Y(tcR,-tcW),X(tip,0),Y(tip,0));
-      ctx.quadraticCurveTo(X(tcR,tcW),Y(tcR,tcW),X(bR,bW),Y(bR,bW));
-      ctx.quadraticCurveTo(X(ucR,ucW),Y(ucR,ucW),X(neck,sw),Y(neck,sw));
-      ctx.lineTo(X(base,sw),Y(base,sw));ctx.closePath();
-     };
-     const traceStar=()=>{
-      ctx.beginPath();
-      for(let i=0;i<4;i++){
-       const ca=i*Math.PI/2,da=ca+Math.PI/4;
-       starRay(ca,1,.58,.53,.20,.052,.14,.74,.072);
-       starRay(da,.81,.47,.425,.158,.044,.13,.60,.055);
-      }
-      ctx.moveTo(hx,hy-.22*sry);ctx.lineTo(hx+.22*srx,hy);ctx.lineTo(hx,hy+.22*sry);ctx.lineTo(hx-.22*srx,hy);ctx.closePath();
-     };
      const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise';
-     const [pr,pg,pb]=spectralStopRgb(prof,.72),[hr,hg,hb]=spectralStopRgb(prof,.88);
-     const [cr,cg,cb]=compRgb(pr,pg,pb);
-     ctx.save();
-     if(cm==='complement'||cm==='negative'){
-      const baseCanvas=this.targetCanvas();
-      const pad=Math.ceil(2*k),bx=Math.max(0,Math.floor(hx-srx-pad)),by=Math.max(0,Math.floor(hy-sry-pad));
-      const bx2=Math.min(W,Math.ceil(hx+srx+pad)),by2=Math.min(H,Math.ceil(hy+sry+pad)),bw=bx2-bx,bh=by2-by;
-      if(bw>0&&bh>0&&baseCanvas&&baseCanvas.width>0&&baseCanvas.height>0){
-       try{
-        let lens=this._starLens;
-        if(!lens){lens=this._starLens=document.createElement('canvas');this._starLensCtx=lens.getContext('2d',{willReadFrequently:true})}
-        if(lens.width<bw||lens.height<bh){lens.width=Math.max(lens.width,bw);lens.height=Math.max(lens.height,bh)}
-        const lctx=this._starLensCtx||lens.getContext('2d',{willReadFrequently:true});
-        lctx.clearRect(0,0,bw,bh);
-        lctx.drawImage(baseCanvas,bx,by,bw,bh,0,0,bw,bh);
-        if(this.liveNeeded()&&this.warp?.canvas){
-         const w=this.warp,wx0=Math.max(bx,w.x0),wx1=Math.min(bx2,w.x1),wy1=Math.min(by2,w.H);
-         if(wx1>wx0&&wy1>by)lctx.drawImage(w.canvas,wx0-w.x0,by,wx1-wx0,wy1-by,wx0-bx,0,wx1-wx0,wy1-by);
-        }
-        const img=lctx.getImageData(0,0,bw,bh),d=img.data;
-        if(cm==='complement'){
-         for(let i=0;i<d.length;i+=4){
-          const r0=d[i],g0=d[i+1],b0=d[i+2];
-          const mx=r0>g0?(r0>b0?r0:b0):(g0>b0?g0:b0),mn=r0<g0?(r0<b0?r0:b0):(g0<b0?g0:b0),s=mx+mn;
-          const r1=s-r0,g1=s-g0,b1=s-b0,dy=(.2126*r0+.7152*g0+.0722*b0)-(.2126*r1+.7152*g1+.0722*b1);
-          const nr=r1+dy,ng=g1+dy,nb=b1+dy;
-          d[i]=nr<0?0:(nr>255?255:(nr+.5)|0);
-          d[i+1]=ng<0?0:(ng>255?255:(ng+.5)|0);
-          d[i+2]=nb<0?0:(nb>255?255:(nb+.5)|0);
-         }
-        }else{
-         for(let i=0;i<d.length;i+=4){d[i]=255-d[i];d[i+1]=255-d[i+1];d[i+2]=255-d[i+2]}
-        }
-        lctx.putImageData(img,0,0);
-        ctx.save();traceStar();ctx.clip();ctx.shadowBlur=0;
-        ctx.drawImage(lens,0,0,bw,bh,bx,by,bw,bh);
-        ctx.restore();
-       }catch{}
-      }
-     }else if(cm==='same'){
-      ctx.save();traceStar();ctx.shadowBlur=0;
-      const gRad=ctx.createRadialGradient(hx,hy,0,hx,hy,Math.max(srx,sry));
-      gRad.addColorStop(0,`rgba(${hr},${hg},${hb},.20)`);
-      gRad.addColorStop(1,`rgba(${pr},${pg},${pb},.36)`);
-      ctx.fillStyle=gRad;ctx.fill();
-      ctx.restore();
-     }
-     traceStar();
-     ctx.lineJoin='miter';ctx.miterLimit=6;
-     ctx.lineWidth=Math.min(1.25*k,Math.max(.75*k,srx*.07));
-     ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=2.5*k;
-     ctx.strokeStyle=cm==='complement'?`rgba(${cr},${cg},${cb},.86)`:cm==='same'?`rgba(${hr},${hg},${hb},.92)`:cm==='negative'?'rgba(255,255,255,.5)':'rgba(244,250,255,.86)';
-     ctx.stroke();
-     ctx.restore();
+     this.drawChaosStarTo(ctx,hx,hy,srx,sry,k,cm,prof);
     }
    }else{
     ctx.beginPath();
@@ -5704,12 +6029,13 @@ class SpectralPaint{
   this._partialDragging=false;this._pHover=null;this._tracksCache=null;
   this.capture=null;this.extractLasso=null;this.loupeStop(.01);this.closeLoupePopover();this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();this.closeStampPerspective();
   if(this.overlay)this.overlay.style.display='none';
+  this.hideCursorLayer();
   this.unwatchOverlayGeometry();
   this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

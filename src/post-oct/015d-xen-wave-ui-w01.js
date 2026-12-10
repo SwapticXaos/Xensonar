@@ -795,17 +795,18 @@ class Editor{
   this.applySavedDetailHeight(false);
   this.detailResizeMove=e=>{
    const g=this.paint?._ovGeo,now=performance.now();
-   let r=g&&g.rect?.width&&now-g.at<250?g.rect:null;
+   let r=g&&g.canvas===canvas&&g.rect?.width&&now-g.at<2000?g.rect:null;
    if(!r){
     const c=this._detailRectCache;
-    if(c&&now-c.at<200)r=c.rect;
+    if(c&&now-c.at<1000)r=c.rect;
     else{r=canvas.getBoundingClientRect();this._detailRectCache={at:now,rect:r}}
    }
    const near=String(!this.paint?._spaceHeld&&e.clientY>=r.bottom-11&&e.clientY<=r.bottom+3);
    if(canvas.dataset.xweWorkspaceEdge!==near){
     canvas.dataset.xweWorkspaceEdge=near;
     this.paint?.syncMorphStarCursor?.();
-    this.paint?.requestDraw?.();
+    if(this.paint?.updateCursorImmediate)this.paint.updateCursorImmediate();
+    else this.paint?.requestDraw?.();
    }
   };
   this.detailResizeDown=e=>{
@@ -966,7 +967,8 @@ class Editor{
   if(canvas===this.options.detailCanvas&&canvas.dataset.xweWorkspaceEdge==='true'){
    canvas.dataset.xweWorkspaceEdge='false';
    this.paint?.syncMorphStarCursor?.();
-   this.paint?.requestDraw?.();
+   if(this.paint?.updateCursorImmediate)this.paint.updateCursorImmediate();
+   else this.paint?.requestDraw?.();
   }
   if(canvas===this.options.overviewCanvas&&canvas.dataset.xweOverviewEdge==='true'){
    canvas.dataset.xweOverviewEdge='false';

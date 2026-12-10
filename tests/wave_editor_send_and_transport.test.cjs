@@ -622,7 +622,7 @@ test('Morph tool restores vertical ns-resize cursor on bottom edge and advertise
   const spaintCode = fs.readFileSync(path.join(process.cwd(), 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
   assert.match(spaintCode, /Double-click here to change cursor style/, 'Morph/Move tooltips include Double-click here to change cursor style');
   assert.match(spaintCode, /const onResizeEdge=canvas\.dataset\.xweWorkspaceEdge==='true'&&!this\.stroke;/, 'syncMorphStarCursor yields when hovering bottom resize edge');
-  assert.match(spaintCode, /if\(this\.hover&&this\.painting\(\)&&!onResizeEdge\)this\.drawCursor/, 'overlay draw hides star reticle on bottom resize edge');
+  assert.match(spaintCode, /const show=!!\(this\.hover&&this\.painting\(\)&&!onResizeEdge&&this\.spectral\(\)&&ed\.overlay&&doc&&canvas\);/, 'GPU cursor layer hides star reticle on bottom resize edge');
 });
 
 test('seekToSec stays strictly bounded inside purple mask, plays to file end outside mask, Space never interrupts playback, and Enter toggles Play/Stop', async () => {
