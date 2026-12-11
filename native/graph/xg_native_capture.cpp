@@ -9,6 +9,7 @@
 #include "xg_native_worklets.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -206,7 +207,7 @@ private:
     {
         if (position <= 0) return;
         if (position < kFramesPerChunk)
-            std::fill (block.begin() + (ptrdiff_t) position * 2, block.end(), 0.0f);
+            std::fill (block.begin() + static_cast<std::ptrdiff_t> (position) * 2, block.end(), 0.0f);
 
         std::string payload;
         payload.reserve ((size_t) kFramesPerChunk * 11 + 512);
@@ -419,7 +420,7 @@ private:
         {
             auto& blk = blocks[(size_t) s];
             if (pos < kFramesPerChunk)
-                std::fill (blk.begin() + (ptrdiff_t) pos * 2, blk.end(), 0.0f);
+                std::fill (blk.begin() + static_cast<std::ptrdiff_t> (pos) * 2, blk.end(), 0.0f);
             std::string payload;
             payload.reserve ((size_t) kFramesPerChunk * 11 + 128);
             payload += "{\"kind\":\"chunk\",\"stem\":";

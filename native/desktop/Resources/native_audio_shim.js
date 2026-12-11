@@ -1270,8 +1270,11 @@
     decodeAudioData(data, ok, err) {
       const targetSr = this._sampleRate;
       const webFallback = (buf) => {
+        const ab = ArrayBuffer.isView(buf)
+          ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+          : buf;
         const off = new Real.OfflineAudioContext(1, 1, targetSr);
-        return off.decodeAudioData(buf);
+        return off.decodeAudioData(ab);
       };
       const resampleCubic = (src, srcSr, dstSr) => {
         const srcLen = src.length;
@@ -1297,9 +1300,8 @@
       const desk = root.__XenDesktop;
       let p;
       if (desk && desk.isDesktop && typeof desk.decodeAudio === 'function' && data && data.byteLength >= 12) {
-        const fallbackCopy = data instanceof ArrayBuffer
-          ? data.slice(0)
-          : (ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : null);
+        // fetch() does not detach ArrayBuffers, so keep data uncloned on the native fast path to avoid doubling
+        // peak RAM on multi-hundred-MB WAV/FLAC imports; only normalize views if webFallback runs.
         p = Promise.resolve().then(() => desk.decodeAudio(data)).then((decRes) => {
           if (decRes && Array.isArray(decRes.channels) && decRes.channels.length >= 1 && decRes.frames > 0 && decRes.sampleRate > 0) {
             const numCh = decRes.channels.length;
@@ -1312,8 +1314,8 @@
             }
             return abuf;
           }
-          return webFallback(fallbackCopy || data);
-        }, () => webFallback(fallbackCopy || data));
+          return webFallback(data);
+        }, () => webFallback(data));
       } else {
         p = webFallback(data);
       }

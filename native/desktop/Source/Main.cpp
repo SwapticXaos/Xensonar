@@ -1,4 +1,8 @@
 #include <JuceHeader.h>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <vector>
 #include "Log.h"
 #include "BinaryData.h"
 #include "IconWindow.h"
@@ -535,7 +539,7 @@ public:
                 const bool   formant = params.getValue ("formant", "0") == "1";
                 const bool   transients = params.getValue ("transients", "1") != "0";
 
-                const size_t expectedBytes = (size_t) numCh * (size_t) std::max (0, len) * sizeof (float);
+                const size_t expectedBytes = (size_t) numCh * (size_t) juce::jmax (0, len) * sizeof (float);
                 if (len <= 0 || sr <= 0.0 || time < 0.125 || time > 8.0 || pitch < 0.25 || pitch > 4.0
                     || req.body.getSize() < expectedBytes)
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid stretch params\"}" };
@@ -738,7 +742,7 @@ public:
                 const bool strict = params.getValue ("strict", "0") == "1";
                 const int level = juce::jlimit (0, 8, params.getValue ("level", "5").getIntValue());
 
-                const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) std::max<juce::int64> (0, len) * sizeof (float);
+                const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) juce::jmax<juce::int64> (0, len) * sizeof (float);
                 if (len < 16 || sr < 8000.0 || sr > 384000.0 || req.body.getSize() < expectedBytes)
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid flac encode params\"}" };
 
@@ -757,19 +761,18 @@ public:
 
                 juce::FlacAudioFormat flac;
                 LocalServer::PostResponse resp;
-                auto* memOut = new juce::MemoryOutputStream (resp.binaryBody, false);
-                juce::StringPairArray meta;
-                std::unique_ptr<juce::AudioFormatWriter> writer (
-                    flac.createWriterFor (memOut, sr, (unsigned int) numCh, bits, meta, level));
+                std::unique_ptr<juce::OutputStream> memOut = std::make_unique<juce::MemoryOutputStream> (resp.binaryBody, false);
+                const auto writerOpts = juce::AudioFormatWriterOptions{}
+                    .withSampleRate (sr)
+                    .withNumChannels (numCh)
+                    .withBitsPerSample (bits)
+                    .withQualityOptionIndex (level);
+                auto writer = flac.createWriterFor (memOut, writerOpts);
                 if (writer == nullptr)
-                {
-                    delete memOut;
                     return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native libFLAC writer unavailable\"}" };
-                }
 
                 constexpr int kChunk = 65536;
-                std::vector<float> bufL ((size_t) kChunk);
-                std::vector<float> bufR ((size_t) kChunk);
+                juce::AudioBuffer<float> tmp (numCh, kChunk);
                 juce::int64 pos = 0;
                 while (pos < len)
                 {
@@ -781,18 +784,19 @@ public:
                     const int n = (int) juce::jmin<juce::int64> (kChunk, len - pos);
                     const float* sL = src + (size_t) pos;
                     const float* sR = (numCh > 1) ? (src + (size_t) len + (size_t) pos) : nullptr;
+                    auto* dstL = tmp.getWritePointer (0);
+                    auto* dstR = (numCh > 1) ? tmp.getWritePointer (1) : nullptr;
                     for (int i = 0; i < n; ++i)
                     {
                         const float a = sL[i];
-                        bufL[(size_t) i] = std::isfinite (a) ? juce::jlimit (-1.0f, 1.0f, a) : 0.0f;
-                        if (sR != nullptr)
+                        dstL[i] = std::isfinite (a) ? juce::jlimit (-1.0f, 1.0f, a) : 0.0f;
+                        if (dstR != nullptr)
                         {
                             const float b = sR[i];
-                            bufR[(size_t) i] = std::isfinite (b) ? juce::jlimit (-1.0f, 1.0f, b) : 0.0f;
+                            dstR[i] = std::isfinite (b) ? juce::jlimit (-1.0f, 1.0f, b) : 0.0f;
                         }
                     }
-                    const float* ptrs[2] = { bufL.data(), numCh > 1 ? bufR.data() : nullptr };
-                    if (! writer->writeFromFloatArrays (ptrs, numCh, n))
+                    if (! writer->writeFromAudioSampleBuffer (tmp, 0, n))
                     {
                         writer.reset();
                         return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native libFLAC write failed\"}" };
@@ -820,7 +824,7 @@ public:
 
                 juce::AudioFormatManager afm;
                 afm.registerBasicFormats();
-                auto memStream = std::make_unique<juce::MemoryInputStream> (req.body.getData(), req.body.getSize(), false);
+                std::unique_ptr<juce::InputStream> memStream = std::make_unique<juce::MemoryInputStream> (req.body.getData(), req.body.getSize(), false);
                 std::unique_ptr<juce::AudioFormatReader> reader (afm.createReaderFor (std::move (memStream)));
                 if (reader == nullptr)
                     return { 415, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unsupported native decode format\"}" };

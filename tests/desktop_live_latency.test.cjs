@@ -2056,5 +2056,71 @@ test('NativeAudioContext runtime: decodeAudioData uses native decodeAudio with c
   assert.equal(env.posted.length, beforePosts, 'recycle messages to native C++ capture worklets must not serialize over IPC');
 });
 
+test('Desktop CI JUCE 9.0.7 compliance, socket headers, zero-clone native decode, and stem recorder snapshot stability', async () => {
+  const mainCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/Main.cpp'), 'utf8');
+  const cmakeTxt = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/CMakeLists.txt'), 'utf8');
+  const localSrvCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/LocalServer.cpp'), 'utf8');
+  const capCpp = fs.readFileSync(path.join(__dirname, '..', 'native/graph/xg_native_capture.cpp'), 'utf8');
+  const shimJs = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Resources/native_audio_shim.js'), 'utf8');
+  const stemRecJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/036-xen-stem-recorder.js'), 'utf8');
+
+  // 1. JUCE 9.0.7 AudioFormatWriterOptions API (legacy 6-arg createWriterFor was removed in JUCE 9)
+  assert.match(mainCpp, /std::unique_ptr<juce::OutputStream>\s+memOut\s*=\s*std::make_unique<juce::MemoryOutputStream>/);
+  assert.match(mainCpp, /juce::AudioFormatWriterOptions\{\}/);
+  assert.match(mainCpp, /\.withSampleRate\s*\(sr\)/);
+  assert.match(mainCpp, /\.withNumChannels\s*\(numCh\)/);
+  assert.match(mainCpp, /\.withBitsPerSample\s*\(bits\)/);
+  assert.match(mainCpp, /\.withQualityOptionIndex\s*\(level\)/);
+  assert.match(mainCpp, /flac\.createWriterFor\s*\(memOut,\s*writerOpts\)/);
+  assert.match(mainCpp, /writer->writeFromAudioSampleBuffer\s*\(tmp,\s*0,\s*n\)/);
+  assert.doesNotMatch(mainCpp, /flac\.createWriterFor\s*\([^)]*,[^)]*,[^)]*,/);
+  assert.match(mainCpp, /std::unique_ptr<juce::InputStream>\s+memStream\s*=\s*std::make_unique<juce::MemoryInputStream>/);
+  assert.match(cmakeTxt, /JUCE_USE_FLAC=1/);
+  assert.match(cmakeTxt, /JUCE_USE_OGGVORBIS=1/);
+
+  // 2. Cross-platform headers for IPPROTO_TCP and std::ptrdiff_t
+  assert.match(localSrvCpp, /#include <winsock2\.h>/);
+  assert.match(localSrvCpp, /#include <netinet\/in\.h>/);
+  assert.match(capCpp, /#include <cstddef>/);
+  assert.doesNotMatch(capCpp, /\(ptrdiff_t\)/);
+
+  // 3. Zero eager ArrayBuffer clone before native decodeAudio (avoids 2x peak RAM on large Desktop files)
+  assert.doesNotMatch(shimJs, /const fallbackCopy = data instanceof ArrayBuffer/);
+
+  // 4. Stem recorder snapshot() returns a referentially stable object (prevents React #185 useSyncExternalStore loop)
+  const sandbox = {
+    window: null,
+    console,
+    Math,
+    Date,
+    setTimeout,
+    clearTimeout,
+    URL,
+    Blob,
+    Float32Array,
+    Uint8Array,
+    Int16Array,
+    DataView,
+    ArrayBuffer,
+    Promise,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(stemRecJs, sandbox, { filename: '036-xen-stem-recorder.js' });
+  const api = sandbox.__XenStemRecorder;
+  assert.ok(api && typeof api.snapshot === 'function');
+  const sBrowser1 = api.snapshot();
+  const sBrowser2 = api.snapshot();
+  assert.strictEqual(sBrowser1, sBrowser2, 'Browser stem recorder snapshot must be referentially stable');
+  assert.equal(sBrowser1.maxMs, 300 * 1000);
+
+  sandbox.__XenDesktop = { isDesktop: true };
+  const sDesk1 = api.snapshot();
+  const sDesk2 = api.snapshot();
+  assert.strictEqual(sDesk1, sDesk2, 'Desktop stem recorder snapshot must be referentially stable');
+  assert.equal(sDesk1.maxMs, 1800 * 1000);
+});
+
 
 
