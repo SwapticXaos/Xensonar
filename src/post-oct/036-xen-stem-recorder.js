@@ -279,7 +279,7 @@ const __XenStemRecorder=(()=>{
     emit({phase:'idle',ms:0,message:'',stems:[]});
   }
   function reset(){if(!session)emit({phase:'idle',ms:0,message:'',stems:[]})}
-  const api={roles:ROLES,parts:PARTS,describe,followTake,hasKept,sendKept,get maxSeconds(){return maxSecondsNow()},configure,start,stop:()=>finish(),cancel,reset,snapshot:()=>({...state,maxMs:maxSecondsNow()*1000}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},
+  const api={roles:ROLES,parts:PARTS,describe,followTake,hasKept,sendKept,get maxSeconds(){return maxSecondsNow()},configure,start,stop:()=>finish(),cancel,reset,snapshot:()=>{/* must stay referentially stable for useSyncExternalStore (a fresh object per call = React #185 loop) */const maxMs=maxSecondsNow()*1000;if(state.maxMs!==maxMs)state={...state,maxMs};return state},subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},
    /* test access (read-only views of the finished session; the archives of a kept session are readable through __xenLongMasterPCM) */
    __session:()=>session,__lastKept:()=>lastKept};
   try{globalThis.__XenStemRecorder=api}catch{}
