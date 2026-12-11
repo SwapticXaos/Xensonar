@@ -93,6 +93,49 @@
   window.addEventListener('mouseup', (ev) => {
     if (ev && (ev.button === 3 || ev.button === 4)) ev.preventDefault();
   }, true);
+
+  /* DESKTOP-SHELL-04: Browser-parity UI zoom (Ctrl+ / Ctrl- / Ctrl+0, persisted) and accidental-reload guard
+     (blocks plain Ctrl+R / F5 so a studio session is never wiped by mistake; Ctrl+Shift+R still reloads). */
+  const ZOOM_KEY = 'xensonar.desktop.zoom.v1';
+  let currentZoom = (() => {
+    try {
+      const z = parseFloat(localStorage.getItem(ZOOM_KEY) || '1');
+      return Number.isFinite(z) && z >= 0.75 && z <= 1.5 ? z : 1;
+    } catch (_) { return 1; }
+  })();
+  const applyZoom = (z) => {
+    const clamped = Math.round(Math.max(0.75, Math.min(1.5, Number(z) || 1)) * 20) / 20;
+    currentZoom = clamped;
+    try { localStorage.setItem(ZOOM_KEY, String(clamped)); } catch (_) {}
+    if (document.documentElement) {
+      document.documentElement.style.zoom = clamped === 1 ? '' : String(clamped);
+    }
+    return clamped;
+  };
+  if (currentZoom !== 1) {
+    if (document.documentElement) applyZoom(currentZoom);
+    else document.addEventListener('DOMContentLoaded', () => applyZoom(currentZoom), { once: true });
+  }
+  window.addEventListener('keydown', (ev) => {
+    if (!ev) return;
+    const mod = ev.ctrlKey || ev.metaKey;
+    if ((ev.key === 'F5' && !ev.shiftKey) || (mod && !ev.altKey && !ev.shiftKey && (ev.key === 'r' || ev.key === 'R'))) {
+      ev.preventDefault();
+      return;
+    }
+    if (mod && !ev.altKey) {
+      if (ev.key === '+' || ev.key === '=' || ev.code === 'NumpadAdd') {
+        ev.preventDefault();
+        applyZoom(currentZoom + 0.05);
+      } else if (ev.key === '-' || ev.key === '_' || ev.code === 'NumpadSubtract') {
+        ev.preventDefault();
+        applyZoom(currentZoom - 0.05);
+      } else if (ev.key === '0' || ev.code === 'Numpad0') {
+        ev.preventDefault();
+        applyZoom(1);
+      }
+    }
+  }, true);
   /* Page errors from the very start, for the self-test report (window.__xenDesktopErrors, at most 30). */
   const errs = window.__xenDesktopErrors = [];
   const note = (kind, e) => { if (errs.length < 30) errs.push(kind + ': ' + String(e && (e.stack || e.message) || e).slice(0, 600)); };
@@ -150,6 +193,43 @@
       body: blob
     });
     try { return await resp.json(); } catch (_) { return { ok: resp.ok }; }
+  };
+
+  /* Native C++ multi-threaded audio file decoder (WAV/RF64/FLAC/AIFF/Ogg via JUCE AudioFormatManager):
+     bypasses WebKitGTK's GStreamer pipeline and decodes lossless studio files directly into planar Float32. */
+  const decodeAudioNative = async (input, name = '') => {
+    const token = window.__xenDesktopToken || '';
+    if (!token || typeof fetch !== 'function') return null;
+    let body = input;
+    if (ArrayBuffer.isView(input)) {
+      body = (input.byteOffset === 0 && input.byteLength === input.buffer.byteLength)
+        ? input.buffer : input.slice().buffer;
+    }
+    const qs = name ? ('?name=' + encodeURIComponent(String(name))) : '';
+    const resp = await fetch('/__xen_decode' + qs, {
+      method: 'POST',
+      headers: { 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' },
+      body
+    });
+    if (!resp.ok) return null;
+    const sr = Number(resp.headers.get('x-xen-sample-rate')) || 0;
+    const numCh = Number(resp.headers.get('x-xen-channels')) || 0;
+    const frames = Number(resp.headers.get('x-xen-frames')) || 0;
+    if (!sr || numCh < 1 || numCh > 2 || frames <= 0) return null;
+    const ab = await resp.arrayBuffer();
+    const f32 = new Float32Array(ab);
+    if (f32.length < numCh * frames) return null;
+    const channels = [];
+    for (let c = 0; c < numCh; c++) {
+      channels.push(f32.subarray(c * frames, (c + 1) * frames));
+    }
+    return {
+      channels,
+      sampleRate: sr,
+      frames,
+      format: resp.headers.get('x-xen-format') || '',
+      engine: resp.headers.get('x-xen-engine') || 'native-cpp'
+    };
   };
   const triggerBlobDownload = (href, suggestedName) => {
     if (!href || (!href.startsWith('blob:') && !href.startsWith('data:'))) return false;
@@ -342,10 +422,18 @@
 
   window.__XenDesktop = Object.freeze({
     isDesktop: true,
+    token: window.__xenDesktopToken || '',
     info: () => call('xenDesktopInfo'),
     openRack: () => call('xenOpenRack'),
     audioSettings: () => call('xenAudioSettings'),
     scanPlugins: () => call('xenScanPlugins'),
+    /* PRO-AUDIO-01 / 02: live JACK / ALSA / WASAPI / CoreAudio backend switching + external/JACK rack input monitor */
+    audioBackends: (switchTo = '') => call('xenAudioBackends', switchTo || ''),
+    inputMonitor: (enable) => typeof enable === 'boolean' ? call('xenInputMonitor', enable) : call('xenInputMonitor'),
+    /* Native C++ multi-threaded lossless/audio decoder (WAV/RF64/FLAC/AIFF/Ogg) */
+    decodeAudio: (input, name) => decodeAudioNative(input, name),
+    /* Browser-parity persisted UI zoom (0.75 .. 1.5) */
+    zoom: (val) => val == null ? currentZoom : applyZoom(val),
     /* MIDI into the native rack's instrument slots: type noteOn / noteOff / pitchBend / cc / allNotesOff */
     midi: (type, channel, a = 0, b = 0) => call('xenRackMidi', type, channel, a, b),
     routeToNative: () => routeOn,

@@ -399,14 +399,15 @@ root.__XenStretch=makeXenStretch();
 root.__XenStretchAsync=async function(channels,sr,opts={}){
  /* Native Desktop C++20 multi-core fast path (LocalServer /__xen_dsp_stretch) */
  const desk=root.__XenDesktop;
- if(!opts.forceJS&&desk?.token&&typeof root.fetch==='function'&&!opts.plan){
+ const deskToken=(desk&&desk.token)||root.__xenDesktopToken||'';
+ if(!opts.forceJS&&desk?.isDesktop&&deskToken&&typeof root.fetch==='function'&&!opts.plan){
   try{
    const C=Math.min(2,channels.length),L=channels[0].length;
    const payload=new Float32Array(C*L);for(let c=0;c<C;c++)payload.set(channels[c].subarray(0,L),c*L);
    const qs=new URLSearchParams({sr:String(sr),ch:String(C),len:String(L),time:String(Number(opts.time)||1),pitch:String(Number(opts.pitch)||1),
     stn:opts.stn===false?'0':'1',formant:opts.formant?'1':'0',transients:opts.transients===false?'0':'1'});
    if(Array.isArray(opts.anchors)&&opts.anchors.length)qs.set('anchors',opts.anchors.map(a=>Math.round(a)).join(','));
-   const res=await root.fetch('/__xen_dsp_stretch?'+qs.toString(),{method:'POST',headers:{'x-xen-token':desk.token,'content-type':'application/octet-stream'},body:payload.buffer});
+   const res=await root.fetch('/__xen_dsp_stretch?'+qs.toString(),{method:'POST',headers:{'x-xen-token':deskToken,'content-type':'application/octet-stream'},body:payload.buffer});
    if(res.ok){
     const buf=await res.arrayBuffer(),outF=new Float32Array(buf),outLen=Math.floor(outF.length/C);
     if(outLen>0&&outLen*C===outF.length){

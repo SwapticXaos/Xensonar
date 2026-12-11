@@ -553,11 +553,17 @@ function __xenHeaderDrag(el){
  let st=null,last=null,raf=0,swallow=!1,prevUserSelect="";
  const skip=t=>t?.closest?.("input,select,textarea,[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]");
  const skipDbl=t=>t?.closest?.("button,a,input,select,textarea,label,[role=button],[contenteditable=true],[data-xen-no-drag],[role=dialog],[role=menu]");
- const finish=()=>{if(raf){cancelAnimationFrame(raf);raf=0}if(st&&st.moving){if(last)D.window("dragTo",last[0],last[1]);el.style.cursor="grab";document.documentElement.style.userSelect=prevUserSelect;prevUserSelect=""}st=null;last=null;setTimeout(()=>{swallow=!1},0)};
- const down=ev=>{if(ev.button!==0||skip(ev.target))return;st={x:ev.screenX,y:ev.screenY,id:ev.pointerId,moving:!1}};
- const move=ev=>{if(!st||ev.pointerId!==st.id)return;const dx=Math.round(ev.screenX-st.x),dy=Math.round(ev.screenY-st.y);
-  if(!st.moving){if(Math.hypot(dx,dy)<5)return;st.moving=!0;swallow=!0;prevUserSelect=document.documentElement.style.userSelect||"";document.documentElement.style.userSelect="none";el.style.cursor="grabbing";try{el.setPointerCapture(ev.pointerId)}catch{}D.window("dragStart")}
-  last=[dx,dy];if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(last)D.window("dragTo",last[0],last[1])})};
+ const finish=()=>{if(raf){cancelAnimationFrame(raf);raf=0}if(st&&st.moving){if(!st.nativeMove&&last)D.window("dragTo",last[0],last[1]);el.style.cursor="grab";document.documentElement.style.userSelect=prevUserSelect;prevUserSelect=""}st=null;last=null;setTimeout(()=>{swallow=!1},0)};
+ const down=ev=>{if(ev.button!==0||skip(ev.target))return;st={x:ev.screenX,y:ev.screenY,id:ev.pointerId,moving:!1,nativeMove:!1}};
+ const move=ev=>{if(!st||ev.pointerId!==st.id)return;if(st.nativeMove)return;const dx=Math.round(ev.screenX-st.x),dy=Math.round(ev.screenY-st.y);
+  if(!st.moving){if(Math.hypot(dx,dy)<5)return;st.moving=!0;swallow=!0;prevUserSelect=document.documentElement.style.userSelect||"";document.documentElement.style.userSelect="none";el.style.cursor="grabbing";
+   const curSt=st;
+   Promise.resolve(D.window("nativeMove",Math.round(ev.screenX),Math.round(ev.screenY))).then(r=>{
+    if(r&&r.nativeMove){if(st===curSt){curSt.nativeMove=!0;finish()}return}
+    if(st===curSt){try{el.setPointerCapture(ev.pointerId)}catch{}D.window("dragStart")}
+   }).catch(()=>{if(st===curSt){try{el.setPointerCapture(ev.pointerId)}catch{}D.window("dragStart")}});
+   return}
+  last=[dx,dy];if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(last&&st&&!st.nativeMove)D.window("dragTo",last[0],last[1])})};
  const up=ev=>{if(!st||ev.pointerId!==st.id)return;finish()};
  const lost=()=>{if(st&&st.moving)finish()};
  const click=ev=>{if(swallow){ev.stopPropagation();ev.preventDefault();swallow=!1}};
@@ -581,14 +587,22 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Restore resizable window (F11)":"Fullscreen (F11)",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
  P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{})},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
- const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-352)),top:r.bottom+8});
-  setOpen(o=>!o);Promise.resolve(D.webAudio?.()).then(v=>v&&setWa(v)).catch(()=>{});Promise.resolve(D.nativeBuffer?.()).then(v=>v&&setNb(v)).catch(()=>{});Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});Promise.resolve(D.rack?.state?.()).then(v=>v&&setNs(v)).catch(()=>{});Promise.resolve(D.drawing?.()).then(v=>v&&setDr(v)).catch(()=>{})};
+ const refreshStatus=()=>{
+  Promise.resolve(D.webAudio?.()).then(v=>v&&setWa(v)).catch(()=>{});
+  Promise.resolve(D.nativeBuffer?.()).then(v=>v&&setNb(v)).catch(()=>{});
+  Promise.resolve(D.audioBackends?.()).then(v=>v&&setBk(v)).catch(()=>{});
+  Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});
+  Promise.resolve(D.rack?.state?.()).then(v=>v&&setNs(v)).catch(()=>{});
+  Promise.resolve(D.drawing?.()).then(v=>v&&setDr(v)).catch(()=>{});
+ };
+ const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-362)),top:r.bottom+8});
+  setOpen(o=>!o);refreshStatus()};
  const h=__xenH,sec={margin:"10px 0 4px",fontWeight:700,color:"#c4b5fd",fontSize:11,letterSpacing:".08em",textTransform:"uppercase"};
  const item=(key,label,note,fn)=>h("button",{key,type:"button",role:"menuitem",onClick:()=>{setOpen(!1);fn()},style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,border:"1px solid #374151",margin:"4px 0",color:"#e5e7eb"}},
   h("span",{style:{fontWeight:600}},label),note?h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},note):null);
@@ -597,31 +611,46 @@ function __XenDesktopMenu(){
  const setR=v=>{setRoute(!!D.setRouteToNative(v))};
  const setB=ms=>{Promise.resolve(D.webAudio(ms)).then(v=>v&&setWa(v)).catch(()=>{})};
  const setNB=frames=>{Promise.resolve(D.nativeBuffer?.(frames)).then(v=>v&&setNb(v)).catch(()=>{})};
+ const setBackend=name=>{Promise.resolve(D.audioBackends?.(name)).then(v=>{if(v)setBk(v);Promise.resolve(D.nativeBuffer?.()).then(b=>b&&setNb(b)).catch(()=>{})}).catch(()=>{})};
+ const toggleInputMon=()=>{Promise.resolve(D.inputMonitor?.(!bk?.inputMonitor)).then(v=>v&&setBk(v)).catch(()=>{})};
  const nativeOn=!!D.nativeEngineActive?.();
  const nbAvail=Array.isArray(nb?.availableSizes)?nb.availableSizes:[];
- const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:340,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
-  h("div",{style:sec},"Native"),
-  item("rack","Native rack","VST3 / AU / LV2 instruments and master inserts",()=>D.openRack()),
-  item("audio","Audio device and buffer","Output device, sample rate, buffer size",()=>D.audioSettings()),
-  item("scan","Scan for plug-ins","",()=>D.scanPlugins()),
-  h("div",{style:sec},"The web instrument plays"),
-  choice("direct",!route,"Direct","Lowest latency. Native rack instruments still play through the rack.",()=>setR(!1)),
-  choice("rack",route,"Through the native rack","For native plug-ins on the web instrument or another device. Adds the rack buffer (latency slider in the rack).",()=>setR(!0)),
+ const rackSlots=Array.isArray(ns?.rack)?ns.rack.length:0;
+ const knownCount=Number(ns?.knownPlugins)||0;
+ const backendsList=Array.isArray(bk?.backends)?bk.backends:[];
+ const rtLoadPct=Number.isFinite(nb?.rtLoadPct)?nb.rtLoadPct:(Number.isFinite(bk?.rtLoadPct)?bk.rtLoadPct:null);
+ const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:350,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
+  h("div",{style:sec},"Native Rack & Plug-ins"),
+  item("rack","Native rack"+(rackSlots?" ("+rackSlots+" active)":""),"VST3 / AU / LV2 instruments and master inserts"+(knownCount?" · "+knownCount+" scanned":""),()=>D.openRack()),
+  item("audio","Audio device and channels","Hardware device, sample rate, I/O channels",()=>D.audioSettings()),
+  item("scan","Scan for VST3 / LV2 / AU plug-ins","",()=>D.scanPlugins()),
+  backendsList.length?h("div",{"data-xen-audio-backends":""},
+   h("div",{style:sec},"Audio driver (Pro Audio)"),
+   h("div",{style:{display:"flex",flexWrap:"wrap",gap:4}},...backendsList.map(b=>h("button",{key:b.name,type:"button",onClick:()=>setBackend(b.name),"aria-pressed":!!b.active,title:b.available?(b.name+" ("+b.outputs+" out / "+b.inputs+" in)"):(b.name+" not running"),style:{flex:"1 1 auto",minWidth:72,padding:"5px 6px",borderRadius:6,border:"1px solid "+(b.active?"#22d3ee":b.available?"#374151":"#1f2937"),background:b.active?"rgba(34,211,238,.16)":"transparent",color:b.active?"#cffafe":b.available?"#d1d5db":"#6b7280",fontWeight:b.active?700:400}},b.name+(b.active?" ●":"")))),
+   bk?.activeType&&/jack/i.test(bk.activeType)
+    ?h("div",{style:{color:"#67e8f9",fontSize:11,marginTop:4}},"JACK active: XenSonar ports are live for QjackCtl, Carla, Ardour, Helvum & Bitwig.")
+    :h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Switch live between native drivers (e.g. JACK / PipeWire-JACK for Linux Pro Audio)."),
+   bk?.error?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},bk.error):null,
+   D.inputMonitor?choice("in-mon",!!bk?.inputMonitor,"External / JACK input → Native rack","Route hardware or JACK stereo input directly through your VST3 / LV2 / AU master inserts.",toggleInputMon):null):null,
+  !nativeOn?h("div",null,
+   h("div",{style:sec},"The web instrument plays"),
+   choice("direct",!route,"Direct","Lowest latency. Native rack instruments still play through the rack.",()=>setR(!1)),
+   choice("rack",route,"Through the native rack","For native plug-ins on the web instrument or another device. Adds the rack buffer (latency slider in the rack).",()=>setR(!0))):null,
   D.setNativeEngine?h("div",null,
    h("div",{style:sec},"Sound engine"),
    choice("eng-web",!D.nativeEngine(),"Web view","Every room as in the browser.",()=>{if(D.nativeEngine())D.setNativeEngine(!1)}),
-   D.nativeEngineAvailable?.()!==!1?choice("eng-native",!!D.nativeEngine(),"Native (low latency)","Direct JUCE audio engine: immediate live attack, zero browser audio jitter, plays through the native rack. Reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)})
+   D.nativeEngineAvailable?.()!==!1?choice("eng-native",!!D.nativeEngine(),"Native C++ engine (low latency)","Direct JUCE audio graph + VST3 / LV2 / AU rack + native C++ stretch & file decoder. Reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)})
     :h("div",{style:{fontSize:11,color:"#9ca3af"}},"Native: not available on this system yet (needs JavaScriptCore for the AudioWorklets; Linux and macOS have it)."),
    D.nativeEngine()&&!nativeOn?h("div",{style:{fontSize:11,color:"#fbbf24"}},"Not active in this page yet: reload."):null):null,
   nativeOn&&nb?.bufferSize?h("div",{"data-xen-native-buffer":""},
    h("div",{style:sec},"Native buffer"),
    h("div",{style:{display:"flex",gap:4}},...[64,128,256,512].map(f=>{const active=nb.bufferSize===f,exact=!nbAvail.length||nbAvail.includes(f);return h("button",{key:f,type:"button",onClick:()=>setNB(f),"aria-pressed":active,title:exact?f+" frames":f+" frames (uses nearest device step)",style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(active?"#a78bfa":"#374151"),background:active?"rgba(167,139,250,.22)":"transparent",color:active?"#ede9fe":exact?"#d1d5db":"#6b7280",fontWeight:active?700:400}},String(f))})),
-   h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Active: "+nb.bufferSize+" frames · "+(Number.isFinite(nb.outputLatencyMs)?nb.outputLatencyMs.toFixed(1):"–")+" ms · "+Math.round((nb.sampleRate||48000)/100)/10+" kHz"+(nb.deviceType?" ("+nb.deviceType+")":"")+". Applies immediately."),
+   h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Active: "+nb.bufferSize+" frames · "+(Number.isFinite(nb.outputLatencyMs)?nb.outputLatencyMs.toFixed(1):"–")+" ms · "+Math.round((nb.sampleRate||48000)/100)/10+" kHz"+(nb.deviceType?" ("+nb.deviceType+")":"")+(rtLoadPct!==null?" · DSP "+rtLoadPct.toFixed(0)+"%":"")+". Applies immediately."),
    ns&&((ns.nativeContexts||[]).length||ns.bufferRaisedFrom)?h("div",{"data-xen-native-timing":"",style:{fontSize:11,color:"#9ca3af",marginTop:3}},
     ((ns.nativeContexts||[]).length?"Bridge page → engine ≤ "+Math.round(Math.max(...ns.nativeContexts.map(c=>+c.lateMs||0)))+" ms":"")
     +(ns.bufferRaisedFrom?((ns.nativeContexts||[]).length?" · ":"")+"raised from "+ns.bufferRaisedFrom+" frames (the device did not keep up)":"")):null,
    nb.error?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},nb.error):null,
-   nb.xruns>0?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:4}},"Audio overruns detected ("+nb.xruns+"): try one buffer step larger or PipeWire/JACK in Audio device and buffer."):null):null,
+   nb.xruns>0?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:4}},"Audio overruns detected ("+nb.xruns+"): try one buffer step larger or PipeWire/JACK in Audio driver above."):null):null,
   /* DESKTOP-GFX-01 (Linux): the web view draws with the GPU or the CPU; applies after a restart */
   dr?.available?h("div",{"data-xen-drawing":dr.gpu?"gpu":"cpu"},
    h("div",{style:sec},"Drawing"),
@@ -640,11 +669,12 @@ function __XenDesktopMenu(){
     ?"Check: the web view plays through XenSonar's short-buffer output ("+wa.confirmedSink+")."
     :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."),
    wa.savedMs!==wa.bufferMs?h("button",{type:"button",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
-  di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")):null):null;
+  di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")+(di.engine?.deviceType?" · "+di.engine.deviceType:"")):null):null;
  const shortBuild=di?.build&&di.build!==di.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
- const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?" · Native":" · Web")):(nativeOn?"Native":"Web");
+ const drvTag=bk?.activeType||di?.engine?.deviceType||"";
+ const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?(" · "+(drvTag||"Native")):" · Web")):(nativeOn?"Native":"Web");
  const btn=u.jsxs("div",{className:"flex items-center gap-1.5",style:{flexShrink:0},children:[
-  u.jsx("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+"): sound engine, native rack, audio device, output","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:"Native ▾"}),
+  u.jsx("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+"): JACK/ALSA/WASAPI/CoreAudio, VST3/LV2/AU rack, native engine","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:"Native ▾"}),
   u.jsx("span",{"data-xen-desktop-build-badge":"",title:"Running XenSonar Desktop "+badgeText,className:"hidden sm:inline-block rounded border border-neutral-800 bg-neutral-950/80 px-2 py-0.5 text-[10px] tracking-wide text-neutral-400 select-text",style:{flexShrink:0,lineHeight:1.35},children:badgeText})]});
  return panel?u.jsxs(u.Fragment,{children:[btn,ao.createPortal(panel,document.body)]}):btn}
 const __xenFsKeyHint=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||"")?"Ctrl+Cmd+F (or the green window button)":"F11";

@@ -41,6 +41,45 @@ public:
     void setStateInformation (const void*, int) override {}
 };
 
+/* Optional pass-through for external hardware / JACK stereo audio input into the native VST3 / LV2 / AU insert chain.
+   Off by default (DESKTOP-MIC-01); when enabled, routes live audio inputs directly through master inserts. */
+class InputMonitorProcessor : public juce::AudioProcessor
+{
+public:
+    InputMonitorProcessor() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo(), true)
+                                                               .withOutput ("Out", juce::AudioChannelSet::stereo(), true)) {}
+    std::atomic<bool> enabled { false };
+    std::atomic<float> gain { 1.0f };
+    const juce::String getName() const override            { return "External Input"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    using AudioProcessor::processBlock;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+    {
+        juce::ScopedNoDenormals noDenormals;
+        if (! enabled.load (std::memory_order_relaxed))
+        {
+            b.clear();
+            return;
+        }
+        const float g = gain.load (std::memory_order_relaxed);
+        if (std::abs (g - 1.0f) > 1e-4f)
+            b.applyGain (g);
+    }
+    double getTailLengthSeconds() const override           { return 0; }
+    bool acceptsMidi() const override                      { return false; }
+    bool producesMidi() const override                     { return false; }
+    juce::AudioProcessorEditor* createEditor() override    { return nullptr; }
+    bool hasEditor() const override                        { return false; }
+    int getNumPrograms() override                          { return 1; }
+    int getCurrentProgram() override                       { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override       { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
 class AudioEngine : private juce::ChangeListener
 {
 public:
@@ -78,6 +117,10 @@ public:
     juce::PropertiesFile& getSettings()                     { return *settings; }
 
     juce::var describe() const;                              // devices, rack and stream state for the web UI
+    juce::var describeBackends();                            // available native audio backends (JACK, ALSA, WASAPI, CoreAudio)
+    juce::var setAudioBackend (const juce::String& typeName);// switch native audio driver live (e.g. ALSA <-> JACK)
+    juce::var setInputMonitor (bool enable);                 // route external / JACK stereo input through the native rack
+    bool isInputMonitorEnabled() const                       { return inputMonitorEnabled; }
     juce::var setNativeBufferSize (int frames);              // switch hardware audio buffer live (0 = query)
     double getOutputLatencySeconds() const;
     std::function<void()> onRackChanged;                     // message thread
@@ -103,10 +146,12 @@ private:
     juce::KnownPluginList knownPlugins;
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorPlayer player;
-    juce::AudioProcessorGraph::NodeID webNode, nativeNode, midiInNode, audioOutNode, meterNode;
+    juce::AudioProcessorGraph::NodeID webNode, nativeNode, audioInNode, inputMonitorNode, midiInNode, audioOutNode, meterNode;
     MeterProcessor* meter = nullptr;
+    InputMonitorProcessor* inputMonitor = nullptr;
     WebStreamProcessor* webStreams = nullptr;
     NativeAudioHost* nativeAudio = nullptr;
+    bool inputMonitorEnabled = false;
     std::vector<Slot> slots;
     int nextUid = 1;
     bool restoring = false;

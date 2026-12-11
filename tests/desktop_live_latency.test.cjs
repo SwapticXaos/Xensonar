@@ -1651,6 +1651,190 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   assert.match(bridgeJs, /isPlaybackOrInputBusy/);
 });
 
+test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix, C++ audio decoder, TCP_NODELAY/8 workers, ScopedNoDenormals, JACK driver switcher + rack input, nativeMove & shell polish', async () => {
+  // 1. Verify desktop_bridge.js exposes token, audioBackends, inputMonitor, decodeAudio, zoom,
+  //    and blocks accidental plain Ctrl+R / F5 reloads while allowing Ctrl+Shift+R.
+  const bridgeSrc = read('native/desktop/Resources/desktop_bridge.js');
+  const keyListeners = [];
+  const storageMap = new Map();
+  const docElStyle = {};
+  const nativeCalls = [];
+  const fakeWin = {
+    location: { origin: 'http://127.0.0.1:41234' },
+    __xenDesktopToken: 'tok-pro-audio-99',
+    __JUCE__: {
+      backend: {
+        emitEvent() {},
+        addEventListener() {},
+      },
+    },
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+    },
+    addEventListener(type, fn) {
+      if (type === 'keydown') keyListeners.push(fn);
+    },
+    removeEventListener() {},
+    document: {
+      documentElement: { style: docElStyle, appendChild() {}, classList: { add() {}, remove() {} } },
+      head: { appendChild() {}, lastElementChild: null },
+      getElementById: () => null,
+      createElement: () => ({ id: '', textContent: '', style: {} }),
+      addEventListener() {},
+      querySelectorAll: () => [],
+    },
+    navigator: { maxTouchPoints: 0, platform: 'Linux x86_64', userAgent: 'Linux' },
+    EventTarget: globalThis.EventTarget,
+    Event: globalThis.Event,
+    Blob: globalThis.Blob,
+    AudioNode: class AudioNode { connect() {} disconnect() {} },
+    AudioDestinationNode: class AudioDestinationNode {},
+    performance: { now: () => 1000 },
+    Math, Number, String, Array, Object, Map, Set, WeakMap, Promise, Error, Uint8Array, Float32Array, DataView, ArrayBuffer, JSON,
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
+    fetch: async (url, init) => {
+      nativeCalls.push({ url, headers: init?.headers, len: init?.body?.byteLength });
+      // Return planar stereo 4-frame Float32 payload (32 bytes)
+      const f32 = new Float32Array([0.1, 0.2, 0.3, 0.4, -0.1, -0.2, -0.3, -0.4]);
+      const hdrs = new Map([
+        ['x-xen-sample-rate', '48000'],
+        ['x-xen-channels', '2'],
+        ['x-xen-frames', '4'],
+        ['x-xen-format', 'FLAC'],
+      ]);
+      return {
+        ok: true,
+        headers: { get: (k) => hdrs.get(String(k).toLowerCase()) || null },
+        arrayBuffer: async () => f32.buffer.slice(0),
+      };
+    },
+    setTimeout, clearTimeout,
+  };
+  fakeWin.window = fakeWin;
+  fakeWin.globalThis = fakeWin;
+  fakeWin.self = fakeWin;
+  vm.runInNewContext(bridgeSrc, fakeWin, { filename: 'desktop_bridge.js' });
 
+  const D = fakeWin.__XenDesktop;
+  assert.ok(D && D.isDesktop === true, 'bridge must publish window.__XenDesktop');
+  assert.equal(D.token, 'tok-pro-audio-99', 'bridge must expose token on __XenDesktop so native C++ stretch/decode routes activate');
+  assert.equal(typeof D.audioBackends, 'function');
+  assert.equal(typeof D.inputMonitor, 'function');
+  assert.equal(typeof D.decodeAudio, 'function');
+  assert.equal(typeof D.zoom, 'function');
 
+  // Verify decodeAudio posts raw bytes with token + filename and unpacks planar Float32 planes
+  const decoded = await D.decodeAudio(new Uint8Array([0x66, 0x4c, 0x61, 0x43]), 'take.flac');
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].url, '/__xen_decode?name=take.flac');
+  assert.equal(nativeCalls[0].headers['X-Xen-Token'], 'tok-pro-audio-99');
+  assert.equal(nativeCalls[0].headers['Content-Type'], 'application/octet-stream');
+  assert.equal(decoded.channels.length, 2);
+  assert.equal(decoded.frames, 4);
+  assert.equal(decoded.sampleRate, 48000);
+  assert.equal(decoded.format, 'FLAC');
+  assert.ok(Math.abs(decoded.channels[0][2] - 0.3) < 1e-6);
+  assert.ok(Math.abs(decoded.channels[1][3] - (-0.4)) < 1e-6);
 
+  // Verify accidental Ctrl+R / F5 reload guard blocks plain reload, allows Ctrl+Shift+R, and Ctrl+= zooms
+  assert.ok(keyListeners.length >= 1, 'bridge must register keyboard guard listener');
+  const fireKey = (ev) => {
+    let prevented = false;
+    const e = { preventDefault() { prevented = true; }, stopPropagation() {}, ...ev };
+    for (const fn of keyListeners) fn(e);
+    return prevented;
+  };
+  assert.equal(fireKey({ key: 'r', ctrlKey: true, shiftKey: false, altKey: false }), true, 'plain Ctrl+R must be blocked in Desktop shell');
+  assert.equal(fireKey({ key: 'F5', ctrlKey: false, shiftKey: false, altKey: false }), true, 'plain F5 must be blocked in Desktop shell');
+  assert.equal(fireKey({ key: 'r', ctrlKey: true, shiftKey: true, altKey: false }), false, 'Ctrl+Shift+R hard reload must remain allowed');
+  assert.equal(fireKey({ key: '=', ctrlKey: true, shiftKey: false, altKey: false }), true, 'Ctrl+= must trigger UI zoom');
+  assert.equal(docElStyle.zoom, '1.05');
+  assert.equal(storageMap.get('xensonar.desktop.zoom.v1'), '1.05');
+  assert.equal(fireKey({ key: '0', ctrlKey: true, shiftKey: false, altKey: false }), true, 'Ctrl+0 must reset UI zoom');
+  assert.equal(docElStyle.zoom, '');
+  assert.equal(D.zoom(), 1);
+
+  // 2. Verify native C++20 time-stretcher token fix in 015c-xen-stretch-w01.js (actually hits /__xen_dsp_stretch!)
+  const stretchSrc = read('src/post-oct/015c-xen-stretch-w01.js');
+  assert.match(stretchSrc, /const deskToken=\(desk&&desk\.token\)\|\|root\.__xenDesktopToken\|\|'';/);
+  assert.match(stretchSrc, /desk\?\.isDesktop&&deskToken/);
+  const stretchCalls = [];
+  const stretchBox = {
+    Math, Number, String, Array, Object, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Promise, Error, URLSearchParams,
+    __XenDesktop: { isDesktop: true, token: 'tok-stretch-1' },
+    fetch: async (url, init) => {
+      stretchCalls.push({ url, token: init?.headers?.['x-xen-token'], bytes: init?.body?.byteLength });
+      const out = new Float32Array([0.5, 0.25, -0.5, -0.25]);
+      return { ok: true, headers: { get: () => '0.01,0.02' }, arrayBuffer: async () => out.buffer.slice(0) };
+    },
+  };
+  stretchBox.globalThis = stretchBox;
+  vm.runInNewContext(stretchSrc, stretchBox, { filename: '015c-xen-stretch-w01.js' });
+  const stretchRes = await stretchBox.__XenStretchAsync([new Float32Array([0.1, 0.2]), new Float32Array([0.3, 0.4])], 48000, { time: 1.5, pitch: 1 });
+  assert.equal(stretchCalls.length, 1, '__XenStretchAsync must invoke native /__xen_dsp_stretch when Desktop token is present');
+  assert.match(stretchCalls[0].url, /^\/__xen_dsp_stretch\?/);
+  assert.equal(stretchCalls[0].token, 'tok-stretch-1');
+  assert.equal(stretchRes.engine, 'native-cpp');
+  assert.equal(stretchRes.channels.length, 2);
+  assert.equal(stretchRes.onsets.length, 2);
+
+  // 3. Verify C++ Pro-Audio & Desktop Shell contracts
+  const localSrvH = read('native/desktop/Source/LocalServer.h');
+  const localSrvCpp = read('native/desktop/Source/LocalServer.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const hostH = read('native/desktop/Source/NativeAudioHost.h');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const streamCpp = read('native/desktop/Source/WebStreamProcessor.cpp');
+  const audioH = read('native/desktop/Source/AudioEngine.h');
+  const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
+  const linuxWinH = read('native/desktop/Source/LinuxWindowState.h');
+  const linuxWinCpp = read('native/desktop/Source/LinuxWindowState.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const webviewPatch = read('native/desktop/cmake/patch_juce_webview.cmake');
+  const timingJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const cmakeLists = read('native/desktop/CMakeLists.txt');
+
+  // LocalServer: 8 workers, TCP_NODELAY, /__xen_decode
+  assert.match(localSrvH, /juce::ThreadPool workers \{ 8 \};/);
+  assert.match(localSrvCpp, /TCP_NODELAY/);
+  assert.match(localSrvCpp, /path == "\/__xen_decode"/);
+
+  // Main.cpp: native C++ juce::AudioFormatManager decoder endpoint
+  assert.match(mainCpp, /req\.path == "\/__xen_decode"/);
+  assert.match(mainCpp, /juce::AudioFormatManager/);
+  assert.match(mainCpp, /x-xen-engine", "native-cpp"/);
+
+  // RT Audio stability: ScopedNoDenormals + RT load telemetry
+  assert.match(hostH, /float getRtLoad\(\) const/);
+  assert.match(hostCpp, /juce::ScopedNoDenormals noDenormals;/);
+  assert.match(streamCpp, /juce::ScopedNoDenormals noDenormals;/);
+
+  // Pro-Audio JACK/ALSA/WASAPI/CoreAudio backend switcher + external/JACK rack input monitor (OFF by default)
+  assert.match(audioH, /class InputMonitorProcessor : public juce::AudioProcessor/);
+  assert.match(audioH, /juce::var describeBackends\(\)/);
+  assert.match(audioH, /juce::var setAudioBackend \(const juce::String& typeName\)/);
+  assert.match(audioH, /juce::var setInputMonitor \(bool enable\)/);
+  assert.match(audioCpp, /AudioGraphIOProcessor::audioInputNode/);
+  assert.match(audioCpp, /deviceManager\.setCurrentAudioDeviceType \(target->getTypeName\(\), true\)/);
+  assert.match(audioCpp, /"rtLoadPct"/);
+  assert.match(audioCpp, /"inputMonitor"/);
+
+  // Linux compositor-native _NET_WM_MOVERESIZE + 120Hz GPU resize pacing + WebKitGTK swipe/cache polish
+  assert.match(linuxWinH, /bool beginNativeMove \(void\* nativeWindowHandle, int rootX, int rootY\)/);
+  assert.match(linuxWinCpp, /_NET_WM_MOVERESIZE/);
+  assert.match(linuxWinCpp, /XUngrabPointer/);
+  assert.match(shellCpp, /withNativeIntegrationEnabled/);
+  assert.match(shellCpp, /xenAudioBackends/);
+  assert.match(shellCpp, /xenInputMonitor/);
+  assert.match(shellCpp, /what == "nativeMove"/);
+  assert.match(shellCpp, /paceMs = WebViewDrawing::inUse\(\) \? 8u : 16u/);
+  assert.match(webviewPatch, /XEN_WEBVIEW_PRO_POLISH/);
+  assert.match(webviewPatch, /webkit_settings_set_enable_back_forward_navigation_gestures/);
+
+  // Desktop UI menu + native compositor drag wiring + bumped version
+  assert.match(timingJs, /D\.window\("nativeMove"/);
+  assert.match(timingJs, /D\.audioBackends\?\.\(/);
+  assert.match(timingJs, /D\.inputMonitor\?\.\(/);
+  assert.match(cmakeLists, /project\(XenSonarDesktop VERSION 0\.2\.12/);
+});

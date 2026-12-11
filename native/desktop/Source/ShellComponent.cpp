@@ -2,6 +2,7 @@
 #include "ShellComponent.h"
 #include "WebAudioOutput.h"
 #include "WebViewDrawing.h"
+#include "LinuxWindowState.h"
 #include "BinaryData.h"
 #include <iostream>
 
@@ -88,17 +89,18 @@ void ShellComponent::resized()
 {
     if (browser == nullptr)
         return;
-    // Frame-pace WebKitGTK/WebView backing-store reallocations to ~60 Hz during high-rate mouse drags
-    // while applying the very first resize (and discrete fullscreen/maximize snaps) immediately.
+    // Frame-pace WebKitGTK/WebView backing-store reallocations to ~120 Hz on GPU (8 ms) or ~60 Hz on CPU (16 ms)
+    // during high-rate mouse drags while applying the very first resize and discrete snaps immediately.
+    const juce::uint32 paceMs = WebViewDrawing::inUse() ? 8u : 16u;
     const auto now = juce::Time::getMillisecondCounter();
-    if (browser->getBounds().isEmpty() || (now - lastBrowserResizeMs) >= 16u)
+    if (browser->getBounds().isEmpty() || (now - lastBrowserResizeMs) >= paceMs)
     {
         resizePacer.stopTimer();
         applyBrowserBoundsNow();
     }
     else if (! resizePacer.isTimerRunning())
     {
-        resizePacer.startTimer (16);
+        resizePacer.startTimer ((int) paceMs);
     }
 }
 
@@ -241,6 +243,17 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             {
                 done (engine.setNativeBufferSize (a.isEmpty() ? 0 : (int) a[0]));
             })
+        /* PRO-AUDIO-01: enumerate and live-switch native audio backends (JACK, ALSA, WASAPI, CoreAudio) */
+        .withNativeFunction ("xenAudioBackends", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                const auto want = a.size() > 0 ? a[0].toString().trim() : juce::String();
+                done (want.isNotEmpty() ? engine.setAudioBackend (want) : engine.describeBackends());
+            })
+        /* PRO-AUDIO-02: route external hardware / JACK stereo input through the native VST3/LV2/AU master insert rack */
+        .withNativeFunction ("xenInputMonitor", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                done (a.size() > 0 ? engine.setInputMonitor ((bool) a[0]) : engine.describeBackends());
+            })
         /* DESKTOP-LAT-02: the web view's own output buffer (Linux); a change applies after a restart */
         .withNativeFunction ("xenWebAudio", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
@@ -279,6 +292,23 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                     else if (what == "close")
                     {
                         juce::MessageManager::callAsync ([] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
+                    }
+                    else if (what == "nativeMove" && ! isFs)
+                    {
+                        bool started = false;
+                        if (auto* peer = w->getPeer())
+                        {
+                            const float scale = static_cast<float> (peer->getPlatformScaleFactor());
+                            const auto mousePos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition();
+                            const int rx = a.size() >= 3 ? (int) std::round ((double) a[1] * scale) : (int) std::round (mousePos.x * scale);
+                            const int ry = a.size() >= 3 ? (int) std::round ((double) a[2] * scale) : (int) std::round (mousePos.y * scale);
+                            started = LinuxWindowState::beginNativeMove (peer->getNativeHandle(), rx, ry);
+                        }
+                        auto state = buildWindowState();
+                        if (auto* obj = state.getDynamicObject())
+                            obj->setProperty ("nativeMove", started);
+                        done (state);
+                        return;
                     }
                     else if (what == "dragStart" && ! isFs)
                     {

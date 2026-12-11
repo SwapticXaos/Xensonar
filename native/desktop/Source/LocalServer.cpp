@@ -6,6 +6,7 @@
  #include <winsock2.h>
 #else
  #include <sys/socket.h>
+ #include <netinet/tcp.h>
  #include <cerrno>
 #endif
 
@@ -59,6 +60,15 @@ void LocalServer::run()
         std::unique_ptr<juce::StreamingSocket> client (listener.waitForNextConnection());
         if (client == nullptr)
             continue;
+        {
+            const auto h = client->getRawSocketHandle();
+            int one = 1;
+           #if JUCE_WINDOWS
+            ::setsockopt ((SOCKET) h, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*> (&one), sizeof (one));
+           #else
+            ::setsockopt (h, IPPROTO_TCP, TCP_NODELAY, &one, sizeof (one));
+           #endif
+        }
         auto* rawClient = client.release();
         workers.addJob ([this, rawClient]
         {
@@ -141,7 +151,9 @@ static juce::String statusText (int status)
         case 400: return "Bad Request";
         case 403: return "Forbidden";
         case 404: return "Not Found";
+        case 409: return "Conflict";
         case 413: return "Payload Too Large";
+        case 415: return "Unsupported Media Type";
         case 500: return "Internal Server Error";
         case 503: return "Service Unavailable";
         default:  return "Error";
@@ -222,13 +234,13 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
-    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch");
+    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch" || path == "/__xen_decode");
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
         return;
     }
-    const juce::int64 maxBytes = toTempFile ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024);
+    const juce::int64 maxBytes = (toTempFile || path == "/__xen_decode") ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024);
     if (contentLength < 0 || contentLength > maxBytes)
     {
         sendResponse (client, 413, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"payload too large\"}");

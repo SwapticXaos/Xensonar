@@ -577,6 +577,59 @@ public:
                 return resp;
             }
 
+            if (req.path == "/__xen_decode")
+            {
+                if (req.body.getSize() < 12)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"empty audio payload\"}" };
+
+                juce::AudioFormatManager afm;
+                afm.registerBasicFormats();
+                auto memStream = std::make_unique<juce::MemoryInputStream> (req.body.getData(), req.body.getSize(), false);
+                std::unique_ptr<juce::AudioFormatReader> reader (afm.createReaderFor (std::move (memStream)));
+                if (reader == nullptr)
+                    return { 415, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unsupported native decode format\"}" };
+
+                const int numCh = (int) reader->numChannels;
+                const double sr = reader->sampleRate;
+                const juce::int64 totalFrames = reader->lengthInSamples;
+                if (numCh < 1 || numCh > 2 || sr <= 0.0 || totalFrames <= 0)
+                    return { 415, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unsupported channel layout or empty stream\"}" };
+
+                constexpr juce::uint64 kMaxDecodedBytes = 1024ULL * 1024ULL * 1024ULL;
+                const juce::uint64 outBytes = (juce::uint64) numCh * (juce::uint64) totalFrames * sizeof (float);
+                if (outBytes > kMaxDecodedBytes)
+                    return { 413, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"decoded audio exceeds 1024 MB desktop budget\"}" };
+
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.setSize ((size_t) outBytes, false);
+                auto* dst = static_cast<float*> (resp.binaryBody.getData());
+
+                constexpr int kChunk = 262144;
+                juce::AudioBuffer<float> tmp (numCh, kChunk);
+                juce::int64 pos = 0;
+                while (pos < totalFrames)
+                {
+                    if (srv->isShuttingDown())
+                        return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                    const int toRead = (int) juce::jmin<juce::int64> (kChunk, totalFrames - pos);
+                    if (! reader->read (&tmp, 0, toRead, pos, true, numCh > 1))
+                        return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native decode read failed\"}" };
+                    for (int c = 0; c < numCh; ++c)
+                        std::memcpy (dst + (size_t) c * (size_t) totalFrames + (size_t) pos,
+                                     tmp.getReadPointer (c), (size_t) toRead * sizeof (float));
+                    pos += toRead;
+                }
+
+                resp.extraHeaders.set ("x-xen-sample-rate", juce::String (sr, 2));
+                resp.extraHeaders.set ("x-xen-channels", juce::String (numCh));
+                resp.extraHeaders.set ("x-xen-frames", juce::String (totalFrames));
+                resp.extraHeaders.set ("x-xen-format", reader->getFormatName());
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
         });
 

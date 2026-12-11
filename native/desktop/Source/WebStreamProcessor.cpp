@@ -158,6 +158,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
 
 void WebStreamProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
+    juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     for (auto& s : streams)
         if (s.active.load())

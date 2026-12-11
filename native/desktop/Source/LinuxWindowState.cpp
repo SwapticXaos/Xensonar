@@ -27,6 +27,7 @@ namespace
         Status (*getWindowAttributes) (Display*, Window, XWindowAttributes*) = nullptr;
         Status (*allocColor) (Display*, Colormap, XColor*) = nullptr;
         int (*changeWindowAttributes) (Display*, Window, unsigned long, XSetWindowAttributes*) = nullptr;
+        int (*ungrabPointer) (Display*, Time) = nullptr;
 
         X11Api()
         {
@@ -50,6 +51,7 @@ namespace
             load (getWindowAttributes,    "XGetWindowAttributes");
             load (allocColor,             "XAllocColor");
             load (changeWindowAttributes, "XChangeWindowAttributes");
+            load (ungrabPointer,          "XUngrabPointer");
         }
 
         template <typename Fn>
@@ -81,6 +83,7 @@ namespace
         Atom fullscreen = None;
         Atom maxH = None;
         Atom maxV = None;
+        Atom wmMoveResize = None;
 
         Display* ensure()
         {
@@ -91,10 +94,11 @@ namespace
             dpy = x11().openDisplay (nullptr);
             if (dpy != nullptr)
             {
-                wmState    = x11().internAtom (dpy, "_NET_WM_STATE", False);
-                fullscreen = x11().internAtom (dpy, "_NET_WM_STATE_FULLSCREEN", False);
-                maxH       = x11().internAtom (dpy, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
-                maxV       = x11().internAtom (dpy, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+                wmState      = x11().internAtom (dpy, "_NET_WM_STATE", False);
+                fullscreen   = x11().internAtom (dpy, "_NET_WM_STATE_FULLSCREEN", False);
+                maxH         = x11().internAtom (dpy, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+                maxV         = x11().internAtom (dpy, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+                wmMoveResize = x11().internAtom (dpy, "_NET_WM_MOVERESIZE", False);
             }
             return dpy;
         }
@@ -291,6 +295,38 @@ namespace LinuxWindowState
             x11().sync (dpy, False);
         return true;
     }
+
+    bool beginNativeMove (void* nativeWindowHandle, int rootX, int rootY)
+    {
+        const Window win = toWindow (nativeWindowHandle);
+        if (win == 0)
+            return false;
+        auto& sd = sharedDisplay();
+        Display* dpy = sd.ensure();
+        if (dpy == nullptr || sd.wmMoveResize == None)
+            return false;
+        if (x11().ungrabPointer != nullptr)
+            x11().ungrabPointer (dpy, CurrentTime);
+
+        const Window root = x11().defaultRootWindow (dpy);
+        XEvent ev;
+        std::memset (&ev, 0, sizeof (ev));
+        ev.xclient.type = ClientMessage;
+        ev.xclient.window = win;
+        ev.xclient.message_type = sd.wmMoveResize;
+        ev.xclient.format = 32;
+        ev.xclient.data.l[0] = static_cast<long> (rootX);
+        ev.xclient.data.l[1] = static_cast<long> (rootY);
+        ev.xclient.data.l[2] = 8; // _NET_WM_MOVERESIZE_MOVE
+        ev.xclient.data.l[3] = 1; // Button1
+        ev.xclient.data.l[4] = 1; // source indication: normal application
+        x11().sendEvent (dpy, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+        if (x11().flush != nullptr)
+            x11().flush (dpy);
+        else
+            x11().sync (dpy, False);
+        return true;
+    }
 }
 #else
 namespace LinuxWindowState
@@ -300,5 +336,6 @@ namespace LinuxWindowState
     bool forceMoveResize (void*, int, int, int, int) { return false; }
     bool getActualBounds (void*, int&, int&, int&, int&) { return false; }
     bool configureSmoothResize (void*, unsigned int) { return false; }
+    bool beginNativeMove (void*, int, int) { return false; }
 }
 #endif

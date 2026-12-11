@@ -239,6 +239,7 @@ static double wallMs()
 
 void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
+    juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     audioInside.store (true);
     const double t0 = juce::Time::getMillisecondCounterHiRes();

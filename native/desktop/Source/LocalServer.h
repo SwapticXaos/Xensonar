@@ -56,7 +56,7 @@ private:
     PostHandler postHandler;
     juce::String token;
     juce::StreamingSocket listener;
-    juce::ThreadPool workers { 4 };
+    juce::ThreadPool workers { 8 };
     std::atomic<bool> shuttingDown { false };
     int port = 0;
 };

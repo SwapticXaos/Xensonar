@@ -434,3 +434,59 @@ test('__XenAudioDecode.preflightBytes: never falsely rejects 6-min lossless or a
   assert.strictEqual(rejectedDecodeCalls, 0);
 });
 
+test('__XenAudioDecode: Desktop unlocks 1024 MiB RAM budget and routes WAV/FLAC/AIFF/OGG through native C++ decoder with fallback', async () => {
+  const prevDesk = globalThis.__XenDesktop;
+  try {
+    // Browser budget remains 320 MiB
+    delete globalThis.__XenDesktop;
+    assert.strictEqual(__XenAudioDecode.decodeBudgetBytes(), 320 * 1024 * 1024);
+
+    // Desktop unlocks 1024 MiB budget (~45 min stereo @ 48 kHz)
+    let nativeCalls = 0;
+    let browserDecodeCalls = 0;
+    const fakeBuf = (ch, n, sr) => {
+      const planes = Array.from({ length: ch }, () => new Float32Array(n));
+      return { length: n, sampleRate: sr, numberOfChannels: ch, duration: n / sr, getChannelData: c => planes[c] };
+    };
+    const fakeCtx = {
+      async decodeAudioData() {
+        browserDecodeCalls++;
+        return fakeBuf(2, 48000, 48000);
+      },
+      createBuffer: (ch, n, sr) => fakeBuf(ch, n, sr),
+    };
+
+    const flac17m = buildFlacHeader({ sampleRate: 48000, channels: 2, bitsPerSample: 24, totalFrames: 1020 * 48000 });
+    globalThis.__XenDesktop = {
+      isDesktop: true,
+      async decodeAudio() {
+        nativeCalls++;
+        const L = new Float32Array(1024).fill(0.42);
+        const R = new Float32Array(1024).fill(-0.42);
+        return { channels: [L, R], frames: 1024, sampleRate: 48000, format: 'FLAC' };
+      },
+    };
+    assert.strictEqual(__XenAudioDecode.decodeBudgetBytes(), 1024 * 1024 * 1024);
+    const pre17m = __XenAudioDecode.preflightBytes(220 * 1024 * 1024, flac17m, 'long.flac', 'audio/flac');
+    assert.ok(pre17m && pre17m.bytes < __XenAudioDecode.decodeBudgetBytes(), '17-min stereo FLAC fits comfortably inside 1024 MiB Desktop budget');
+
+    // Stage 0 native C++ decode fast path handles FLAC without touching WebView decodeAudioData
+    const nativeRes = await __XenAudioDecode.decode(flac17m, { ctx: fakeCtx, name: 'long.flac', type: 'audio/flac' });
+    assert.strictEqual(nativeCalls, 1);
+    assert.strictEqual(browserDecodeCalls, 0);
+    assert.strictEqual(nativeRes.length, 1024);
+    assert.ok(Math.abs(nativeRes.getChannelData(0)[0] - 0.42) < 1e-6);
+
+    // If native decoder returns null (e.g. codec not handled), falls back cleanly to ctx.decodeAudioData
+    globalThis.__XenDesktop.decodeAudio = async () => { nativeCalls++; return null; };
+    const fallbackRes = await __XenAudioDecode.decode(flac17m, { ctx: fakeCtx, name: 'long.flac', type: 'audio/flac' });
+    assert.strictEqual(nativeCalls, 2);
+    assert.strictEqual(browserDecodeCalls, 1);
+    assert.strictEqual(fallbackRes.length, 48000);
+  } finally {
+    if (prevDesk === undefined) delete globalThis.__XenDesktop;
+    else globalThis.__XenDesktop = prevDesk;
+  }
+});
+
+

@@ -685,6 +685,8 @@
      refused with a clear message instead of taking the tab down. 40 MiB decoded per GB of device memory (navigator.deviceMemory,
      reported up to 8; unknown -> 8): 320 MiB = about 14 min stereo / 28 min mono at 48 kHz. */
   function decodeBudgetBytes(){
+    // Native Desktop is not constrained by a browser tab's memory ceiling: allow up to 1024 MiB (~45 min stereo / 90 min mono).
+    if (globalThis.__XenDesktop?.isDesktop) return 1024 * 1024 * 1024;
     const gb = Number(globalThis.navigator?.deviceMemory);
     return Math.max(128, (Number.isFinite(gb) && gb > 0 ? Math.min(8, gb) : 8) * 40) * 1024 * 1024;
   }
@@ -881,6 +883,48 @@
       throw new Error('Unsupported audio input.');
     };
 
+    const desk = globalThis.__XenDesktop;
+    const prefersNativeDecode = !!(desk && desk.isDesktop && typeof desk.decodeAudio === 'function'
+      && (/\.(wav|wave|flac|aif|aiff|aifc|ogg|oga)$/i.test(name) || /(wav|flac|aiff|ogg)/i.test(type)));
+
+    const tryNativeDesktopDecode = async (payload) => {
+      if (!desk || !desk.isDesktop || typeof desk.decodeAudio !== 'function') return null;
+      try {
+        const res = await desk.decodeAudio(payload, name);
+        if (res && res.channels && res.channels.length && res.frames > 0 && res.sampleRate > 0){
+          const numCh = res.channels.length;
+          const len = res.frames;
+          const sr = res.sampleRate;
+          if (typeof AudioBuffer === 'function'){
+            try {
+              const ab = new AudioBuffer({ numberOfChannels: numCh, length: len, sampleRate: sr });
+              for (let c = 0; c < numCh; c++) ab.copyToChannel(res.channels[c], c);
+              return ab;
+            } catch {}
+          }
+          if (ctx && typeof ctx.createBuffer === 'function'){
+            const ab = ctx.createBuffer(numCh, len, sr);
+            for (let c = 0; c < numCh; c++) ab.getChannelData(c).set(res.channels[c]);
+            return ab;
+          }
+          return {
+            numberOfChannels: numCh,
+            length: len,
+            sampleRate: sr,
+            duration: len / sr,
+            getChannelData: (c) => res.channels[c]
+          };
+        }
+      } catch {}
+      return null;
+    };
+
+    // Stage 0 (Desktop only): native C++ multi-threaded decoder for WAV/RF64/FLAC/AIFF/OGG (zero GStreamer overhead).
+    if (prefersNativeDecode){
+      const nativeDecoded = await tryNativeDesktopDecode(input);
+      if (nativeDecoded) return nativeDecoded;
+    }
+
     let firstError = null;
     let backupBytes = null;
     // Stage 1: zero-copy happy path (no extra buffer copy when Blob can be re-read on error).
@@ -895,6 +939,12 @@
       return await tryDecodeBuffer(ab, ctx, !ctx);
     } catch (err){
       firstError = err;
+    }
+
+    // Stage 1b (Desktop fallback): if WebView decodeAudioData failed on an untagged lossless/OGG file, try C++ decoder.
+    if (!prefersNativeDecode && desk && desk.isDesktop && typeof desk.decodeAudio === 'function'){
+      const nativeFallback = await tryNativeDesktopDecode(backupBytes || input);
+      if (nativeFallback) return nativeFallback;
     }
 
     // Stage 2: re-read bytes once for resilient fallback decoding.

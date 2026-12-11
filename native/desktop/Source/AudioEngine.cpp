@@ -161,6 +161,10 @@ AudioEngine::AudioEngine()
     nativeAudio = native.get();
     deviceWatch = std::make_unique<DeviceWatch> (*this);
     nativeNode = graph.addNode (std::move (native))->nodeID;
+    audioInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioInputNode))->nodeID;
+    auto inMon = std::make_unique<InputMonitorProcessor>();
+    inputMonitor = inMon.get();
+    inputMonitorNode = graph.addNode (std::move (inMon))->nodeID;
     midiInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::midiInputNode))->nodeID;
     auto m = std::make_unique<MeterProcessor>();
     meter = m.get();
@@ -306,8 +310,13 @@ void AudioEngine::rebuildConnections()
             graph.addConnection ({ { from, juce::jmin (ch, a - 1) }, { to, ch } });   // mono sources feed both sides
     };
 
-    // sources: the web instrument and every instrument slot
+    // sources: the web instrument, native engine, optional external/JACK input monitor, and every instrument slot
     std::vector<Graph::NodeID> sources { webNode, nativeNode };
+    if (inputMonitorEnabled && inputMonitor != nullptr)
+    {
+        link (audioInNode, inputMonitorNode);
+        sources.push_back (inputMonitorNode);
+    }
     std::vector<Graph::NodeID> inserts;
     for (auto& s : slots)
     {
@@ -378,9 +387,159 @@ juce::var AudioEngine::describe() const
     if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
     o->setProperty ("nativeOverruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("nativeBurstClamps", (juce::int64) nativeAudio->getBurstClamps());
+    o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
+    o->setProperty ("inputMonitor", inputMonitorEnabled);
     o->setProperty ("outputPeak", meter != nullptr ? meter->takePeak() : 0.0f);
     o->setProperty ("scanning", scanner != nullptr);
     return juce::var (o);
+}
+
+juce::var AudioEngine::describeBackends()
+{
+    auto* o = new juce::DynamicObject();
+    const auto activeType = deviceManager.getCurrentAudioDeviceType();
+    o->setProperty ("activeType", activeType);
+    o->setProperty ("inputMonitor", inputMonitorEnabled);
+    o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
+    if (auto* d = deviceManager.getCurrentAudioDevice())
+    {
+        o->setProperty ("deviceType", d->getTypeName());
+        o->setProperty ("device", d->getName());
+        o->setProperty ("sampleRate", d->getCurrentSampleRate());
+        o->setProperty ("bufferSize", d->getCurrentBufferSizeSamples());
+        o->setProperty ("outputLatencyMs", 1000.0 * (d->getOutputLatencyInSamples() + d->getCurrentBufferSizeSamples()) / juce::jmax (1.0, d->getCurrentSampleRate()));
+        o->setProperty ("activeInputs", d->getActiveInputChannels().countNumberOfSetBits());
+        o->setProperty ("activeOutputs", d->getActiveOutputChannels().countNumberOfSetBits());
+    }
+    juce::Array<juce::var> list;
+    for (auto* t : deviceManager.getAvailableDeviceTypes())
+    {
+        if (t == nullptr) continue;
+        t->scanForDevices();
+        const auto outs = t->getDeviceNames (false);
+        const auto ins  = t->getDeviceNames (true);
+        auto* e = new juce::DynamicObject();
+        e->setProperty ("name", t->getTypeName());
+        e->setProperty ("available", ! outs.isEmpty());
+        e->setProperty ("active", t->getTypeName().equalsIgnoreCase (activeType));
+        e->setProperty ("outputs", outs.size());
+        e->setProperty ("inputs", ins.size());
+        list.add (juce::var (e));
+    }
+    o->setProperty ("backends", list);
+    return juce::var (o);
+}
+
+juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
+{
+    juce::String error;
+    if (typeName.isNotEmpty())
+    {
+        juce::AudioIODeviceType* target = nullptr;
+        for (auto* t : deviceManager.getAvailableDeviceTypes())
+        {
+            if (t != nullptr && t->getTypeName().equalsIgnoreCase (typeName))
+            {
+                target = t;
+                break;
+            }
+        }
+        if (target == nullptr)
+        {
+            error = "Audio backend not available on this system: " + typeName;
+        }
+        else
+        {
+            target->scanForDevices();
+            if (target->getDeviceNames (false).isEmpty())
+            {
+                error = target->getTypeName().equalsIgnoreCase ("JACK")
+                    ? "JACK server is not running (start JACK or PipeWire-JACK first)."
+                    : ("No output devices found for " + target->getTypeName() + ".");
+            }
+            else if (! deviceManager.getCurrentAudioDeviceType().equalsIgnoreCase (target->getTypeName()))
+            {
+                deviceManager.setCurrentAudioDeviceType (target->getTypeName(), true);
+                auto setup = deviceManager.getAudioDeviceSetup();
+                if (! inputMonitorEnabled)
+                {
+                    setup.inputDeviceName = {};
+                    setup.inputChannels.clear();
+                    setup.useDefaultInputChannels = false;
+                }
+                else
+                {
+                    setup.useDefaultInputChannels = true;
+                    setup.inputChannels.setRange (0, 2, true);
+                }
+                const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+                xenLog ("audio backend -> " + target->getTypeName() + (e.isNotEmpty() ? " error: " + e : juce::String (" ok")));
+                if (e.isNotEmpty())
+                    error = e;
+                else
+                {
+                    bufferRaisedFrom = 0;
+                    if (auto xml = deviceManager.createStateXml())
+                        xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
+                }
+            }
+        }
+    }
+    auto res = describeBackends();
+    if (error.isNotEmpty())
+        if (auto* obj = res.getDynamicObject())
+            obj->setProperty ("error", error);
+    return res;
+}
+
+juce::var AudioEngine::setInputMonitor (bool enable)
+{
+    juce::String error;
+    auto setup = deviceManager.getAudioDeviceSetup();
+    if (enable)
+    {
+        if (auto* curType = deviceManager.getCurrentDeviceTypeObject())
+        {
+            curType->scanForDevices();
+            const auto ins = curType->getDeviceNames (true);
+            if (ins.isEmpty())
+                error = "No audio input device available on " + curType->getTypeName() + ".";
+            else
+            {
+                if (setup.inputDeviceName.isEmpty())
+                {
+                    const int defIdx = curType->getDefaultDeviceIndex (true);
+                    setup.inputDeviceName = (defIdx >= 0 && defIdx < ins.size()) ? ins[defIdx] : ins[0];
+                }
+                setup.useDefaultInputChannels = false;
+                setup.inputChannels.clear();
+                setup.inputChannels.setRange (0, 2, true);
+                error = deviceManager.setAudioDeviceSetup (setup, true);
+            }
+        }
+    }
+    else
+    {
+        setup.inputDeviceName = {};
+        setup.inputChannels.clear();
+        setup.useDefaultInputChannels = false;
+        error = deviceManager.setAudioDeviceSetup (setup, true);
+    }
+
+    if (error.isEmpty())
+    {
+        inputMonitorEnabled = enable;
+        if (inputMonitor != nullptr)
+            inputMonitor->enabled.store (enable, std::memory_order_relaxed);
+        rebuildConnections();
+        xenLog ("external / JACK rack input monitor -> " + juce::String (enable ? "ON" : "OFF"));
+        if (onRackChanged) onRackChanged();
+    }
+    auto res = describeBackends();
+    if (error.isNotEmpty())
+        if (auto* obj = res.getDynamicObject())
+            obj->setProperty ("error", error);
+    return res;
 }
 
 double AudioEngine::getOutputLatencySeconds() const
@@ -435,6 +594,7 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
     o->setProperty ("xruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("burstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("maxBlockMs", nativeAudio->takeMaxBlockMs());
+    o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
     if (error.isNotEmpty()) o->setProperty ("error", error);
     return juce::var (o);
 }

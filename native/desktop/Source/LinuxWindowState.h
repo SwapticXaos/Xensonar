@@ -23,4 +23,8 @@ namespace LinuxWindowState
     // Sets X11 NorthWestGravity and a matching dark window background pixel so enlarging the window
     // keeps existing pixels anchored top-left and never flashes white/uninitialized strips before repaint.
     bool configureSmoothResize (void* nativeWindowHandle, unsigned int rgbHex);
+
+    // Hands window dragging directly to the X11 / Wayland (XWayland) compositor via EWMH _NET_WM_MOVERESIZE
+    // so dragging runs at full native display refresh rate (60/120/144+ Hz) with native OS edge-snapping.
+    bool beginNativeMove (void* nativeWindowHandle, int rootX, int rootY);
 }
