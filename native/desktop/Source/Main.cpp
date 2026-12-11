@@ -742,7 +742,7 @@ public:
                 const bool strict = params.getValue ("strict", "0") == "1";
                 const int level = juce::jlimit (0, 8, params.getValue ("level", "5").getIntValue());
 
-                const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) juce::jmax<juce::int64> (0, len) * sizeof (float);
+                const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) std::max<juce::int64> (0, len) * sizeof (float);
                 if (len < 16 || sr < 8000.0 || sr > 384000.0 || req.body.getSize() < expectedBytes)
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid flac encode params\"}" };
 
@@ -781,7 +781,7 @@ public:
                         writer.reset();
                         return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                     }
-                    const int n = (int) juce::jmin<juce::int64> (kChunk, len - pos);
+                    const int n = (int) std::min<juce::int64> ((juce::int64) kChunk, len - pos);
                     const float* sL = src + (size_t) pos;
                     const float* sR = (numCh > 1) ? (src + (size_t) len + (size_t) pos) : nullptr;
                     auto* dstL = tmp.getWritePointer (0);
@@ -853,7 +853,7 @@ public:
                 {
                     if (srv->isShuttingDown())
                         return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
-                    const int toRead = (int) juce::jmin<juce::int64> (kChunk, totalFrames - pos);
+                    const int toRead = (int) std::min<juce::int64> ((juce::int64) kChunk, totalFrames - pos);
                     if (! reader->read (&tmp, 0, toRead, pos, true, numCh > 1))
                         return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native decode read failed\"}" };
                     for (int c = 0; c < numCh; ++c)

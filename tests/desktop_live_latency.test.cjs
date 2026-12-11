@@ -2074,6 +2074,8 @@ test('Desktop CI JUCE 9.0.7 compliance, socket headers, zero-clone native decode
   assert.match(mainCpp, /flac\.createWriterFor\s*\(memOut,\s*writerOpts\)/);
   assert.match(mainCpp, /writer->writeFromAudioSampleBuffer\s*\(tmp,\s*0,\s*n\)/);
   assert.doesNotMatch(mainCpp, /flac\.createWriterFor\s*\([^)]*,[^)]*,[^)]*,/);
+  assert.doesNotMatch(mainCpp, /juce::j(min|max)\s*<\s*juce::int64\s*>/,
+    'juce::jmin/jmax<juce::int64> triggers juce::dsp::SIMDRegister<long long> incomplete-type compile error on Linux x86_64 GCC; use std::min/std::max');
   assert.match(mainCpp, /std::unique_ptr<juce::InputStream>\s+memStream\s*=\s*std::make_unique<juce::MemoryInputStream>/);
   assert.match(cmakeTxt, /JUCE_USE_FLAC=1/);
   assert.match(cmakeTxt, /JUCE_USE_OGGVORBIS=1/);
