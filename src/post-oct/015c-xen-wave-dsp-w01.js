@@ -60,6 +60,7 @@
       psyLabFx:Object.assign(effect('Psy Lab FX · patch chain','Room Devices',{patch:Object.assign(p('Psy Lab patch','',0,127,0),{automateAllowed:false,step:1,optionsFrom:'psylabPatches'}),crystalOn:Object.assign(p('Crystal pitches','',0,1,0),{automateAllowed:false,step:1,options:['Live Room grid','Fixed 220 Hz']}),wet:wet(1)},'The effect chain of a Psy Lab patch on this audio: filter, crystal resonators, frequency shifter, spiral echo, space cloud, chaos and drive – the same engine as the Psy Lab room (your own patches included).'),{engine:'graph'}),
       spiralFx:Object.assign(effect('Spiral · Multitrack bus','Room Devices',{drive:Object.assign(p('Fold','',0,1,.42),{automateAllowed:false}),color:Object.assign(p('Color','',0,1,.55),{automateAllowed:false}),motion:Object.assign(p('Motion','',0,1,.58),{automateAllowed:false}),feedback:Object.assign(p('Regen','',0,.9,.34),{automateAllowed:false}),wet:wet(.4)},'The Psychedelic Spiral send bus of the Multitrack on this audio: wavefolder, circling phasers, crossed stereo echo.'),{engine:'graph'}),
       masterStripFx:Object.assign(effect('Master Strip · Glue Tape Air Limit','Room Devices',{glue:Object.assign(p('Glue','',0,1,.35),{automateAllowed:false}),tape:Object.assign(p('Tape','',0,1,0),{automateAllowed:false}),air:Object.assign(p('Air','dB',-6,9,0),{automateAllowed:false}),ceil:Object.assign(p('Limit ceiling','dB',-12,-.1,-1),{automateAllowed:false}),wet:wet(1)},'The master strip of the Multitrack on this audio: bus compressor, tape saturation, air shelf and a soft limiter that never passes the ceiling.'),{engine:'graph'}),
+      vstPlugin:Object.assign(effect('VST3 / LV2 / AU Plug-in','VST3 / LV2 / AU Plug-ins',{wet:wet(1),outputDb:p('Output','dB',-24,12,0,0),tailSec:Object.assign(p('Tail (0 = Auto)','s',0,30,0,0),{automateAllowed:false,step:0.1})},'Native desktop VST3, LV2 or AudioUnit effect rendered offline with latency compensation, tail capture, and automatable Wet Mix and Output Gain.'),{engine:'graph',desktopOnly:true}),
     };
   }
 
@@ -1105,26 +1106,44 @@
         return renderNodeGraph(chs,sr,(ctx,src,dest)=>{const dry=ctx.createGain(),wet=ctx.createGain();dry.gain.value=1-v.wet;wet.gain.value=v.wet;src.connect(dry);dry.connect(dest);const bus=m.buildSpiralBus(ctx,v,wet);src.connect(bus.input);wet.connect(dest)})}},
     masterStripFx:{tail:()=>.05,
       run(chs,sr,v){const m=lazyRoom('multitrack')?.NodeFx;if(!m)throw new Error('The Multitrack devices are not available.');
-        return renderNodeGraph(chs,sr,(ctx,src,dest)=>{const st=m.buildMasterStrip(ctx,{...v,on:true});src.connect(st.input);st.output.connect(dest)})}}});
+        return renderNodeGraph(chs,sr,(ctx,src,dest)=>{const st=m.buildMasterStrip(ctx,{...v,on:true});src.connect(st.input);st.output.connect(dest)})}},
+    vstPlugin:{customTail:true,tail:v=>v.tailSec>0?v.tailSec:4,
+      async run(chs,sr,v,node,ctx){const wp=global.__XenDesktop?.wavePlugin;if(!wp?.renderOffline)throw new Error('VST3 / LV2 / AU plug-ins are available in the XenSonar Desktop app.');
+        if(!node?.pluginId)return chs.map(c=>new Float32Array(c));
+        const tailSec=ctx?.tailMode==='truncate'?0:(v.tailSec>0?v.tailSec:-1);
+        const res=await wp.renderOffline({pluginId:node.pluginId,stageKey:node.vstStageKey||'',stateB64:node.vstStateB64||'',channels:chs,sampleRate:sr,tailSec,signal:ctx?.signal});
+        return res.channels}}});
   function graphOptions(type,key){const g=GRAPH[type];if(g?.options?.[key])try{return g.options[key]()}catch{return []}const d=registry[type]?.params?.[key];return d?.options||null}
   /* FX-NET-04: the Mix of a room device follows its automation lane: the device renders fully wet, the Wave Editor mixes per sample (one place for all devices) */
   function laneEval(node,key,def){const lane=node.automation?.[key],d=registry[node.type]?.params?.[key],lo=d?.min??0,hi=d?.max??1,c=x=>Math.max(lo,Math.min(hi,x));
     const pts=Array.isArray(lane?.points)?lane.points.filter(q=>Number.isFinite(q?.frame)&&Number.isFinite(q?.value)).slice().sort((a,b)=>a.frame-b.frame):[];if(!pts.length)return null;
     const hold=lane.interpolation==='hold';let k=0;return f=>{if(f<=pts[0].frame)return c(pts[0].value);if(k>0&&pts[k].frame>f)k=0;while(k+1<pts.length&&pts[k+1].frame<=f)k++;const a=pts[k],b=pts[k+1];if(!b||hold)return c(a.value);return c(a.value+(b.value-a.value)*(f-a.frame)/Math.max(1,b.frame-a.frame))}}
   function graphParams(node){const spec=registry[node.type],v={};for(const k of Object.keys(spec.params)){const d=spec.params[k],raw=node.params?.[k];v[k]=Math.max(d.min,Math.min(d.max,Number.isFinite(raw)?raw:d.default))}return v}
-  async function runGraphNode(channels,node,request){
-    const v=graphParams(node),frames=channels[0].length,range=node.targetRange||request.range,start=Math.max(0,Math.min(range.start,frames)),end=Math.max(start,Math.min(range.end,frames)),length=end-start;
+  async function runGraphNode(channels,node,request,options){
+    const g=GRAPH[node.type],v=graphParams(node),frames=channels[0].length,range=node.targetRange||request.range,start=Math.max(0,Math.min(range.start,frames)),end=Math.max(start,Math.min(range.end,frames)),length=end-start;
     const wetAt=laneEval(node,'wet');
-    if(!length||node.enabled===false||node.bypass===true||(!wetAt&&v.wet!==undefined&&v.wet<=0))return {channels,report:{id:node.id,type:node.type,neutral:true}};
+    if(!length||node.enabled===false||node.bypass===true||(!wetAt&&v.wet!==undefined&&v.wet<=0)||(node.type==='vstPlugin'&&!node.pluginId))return {channels,report:{id:node.id,type:node.type,neutral:true}};
     const idx=channels.length===2&&node.channels==='L'?[0]:channels.length===2&&node.channels==='R'?[1]:channels.map((_,i)=>i);
     const maxTailSec=global.__XenDesktop?.isDesktop?60:20;
-    const mode=request.tailMode||'truncate',tail=mode==='truncate'?0:Math.ceil(Math.min(maxTailSec,GRAPH[node.type].tail(v))*request.sampleRate),size=length+tail;
-    const input=idx.map(c=>{const a=new Float32Array(size);a.set(channels[c].subarray(start,end));return a});
-    const full=await GRAPH[node.type].run(input,request.sampleRate,{...v,wet:1}),out=full.map((ch,k)=>{const x=input[k],y=new Float32Array(size);for(let i=0;i<size;i++){const w=wetAt?wetAt(start+i):(v.wet??1);y[i]=x[i]*(1-w)+ch[i]*w}return y});
+    const mode=request.tailMode||'truncate';
+    let tail=0,size=length,out;
+    if(g.customTail){
+      const drySlice=idx.map(c=>channels[c].subarray(start,end));
+      const full=await g.run(drySlice,request.sampleRate,{...v,wet:1},node,{tailMode:mode,maxTailSec,signal:options?.signal});
+      const outDbAt=laneEval(node,'outputDb'),constGain=Math.pow(10,(v.outputDb||0)/20);
+      size=mode==='truncate'?length:Math.max(length,Math.min(length+Math.ceil(maxTailSec*request.sampleRate),full[0]?.length||length));
+      tail=Math.max(0,size-length);
+      out=idx.map((_,k)=>{const dry=drySlice[k],wetCh=full[k]||full[0],y=new Float32Array(size);for(let i=0;i<size;i++){const w=wetAt?wetAt(start+i):(v.wet??1),og=outDbAt?Math.pow(10,outDbAt(start+i)/20):constGain,dVal=i<length?dry[i]:0,wVal=(wetCh&&i<wetCh.length&&Number.isFinite(wetCh[i]))?wetCh[i]*og:0;y[i]=dVal*(1-w)+wVal*w}return y});
+    }else{
+      tail=mode==='truncate'?0:Math.ceil(Math.min(maxTailSec,g.tail(v))*request.sampleRate);size=length+tail;
+      const input=idx.map(c=>{const a=new Float32Array(size);a.set(channels[c].subarray(start,end));return a});
+      const full=await g.run(input,request.sampleRate,{...v,wet:1},node,{tailMode:mode,maxTailSec,signal:options?.signal});
+      out=full.map((ch,k)=>{const x=input[k],y=new Float32Array(size);for(let i=0;i<size;i++){const w=wetAt?wetAt(start+i):(v.wet??1);y[i]=x[i]*(1-w)+ch[i]*w}return y});
+    }
     if(tail){const fade=Math.min(tail,Math.ceil(request.sampleRate*.02));for(const ch of out)for(let i=0;i<fade;i++)ch[size-fade+i]*=(fade-1-i)/Math.max(1,fade-1)}
     const resultFrames=mode==='extend'?Math.max(frames,start+size):frames;let next=channels.map(c=>{const a=new Float32Array(resultFrames);a.set(c);return a});
     for(let k=0;k<idx.length;k++){const t=next[idx[k]],o=out[k];for(let i=0;i<length;i++)t[start+i]=Number.isFinite(o[i])?o[i]:0;for(let i=length;i<size&&start+i<t.length;i++)if(Number.isFinite(o[i]))t[start+i]+=o[i]}
-    return {channels:next,report:{id:node.id,type:node.type,start,end,tailFrames:tail,engine:'graph'}}}
+    return {channels:next,report:{id:node.id,type:node.type,start,end,tailFrames:tail,engine:node.type==='vstPlugin'?'native-vst':'graph'}}}
   /* the public render: worker nodes in runs, graph nodes in between; a final worker pass (also with no nodes) measures peaks and clips as before */
   /* FX-NET-03: a Tuning Resonator on the Live Room grid gets the grid's open degrees (Hz) with its node; the worker never reads the grid itself */
   const withGrid=node=>node?.type==='tuningResonator'&&Math.round(Number(node.params?.set))===5?{...node,gridHz:(lazyRoom('psylab')?.gridHz?.()||[])}:node;
@@ -1133,7 +1152,7 @@
     let channels=request.channels.map(c=>new Float32Array(c)),run=[];const effects=[],base=request.jobId===undefined?'w01-g'+(++serial):request.jobId;let step=0;
     const flush=async(last)=>{if(!run.length&&!last)return;const r=await renderWorker({...request,jobId:base+'-'+(step++),channels,nodes:run},options);run=[];channels=r.channels;effects.push(...(r.metrics?.effects||[]));return r};
     for(const node of nodes){if(registry[node?.type]?.engine!=='graph'){run.push(node);continue}
-      await flush(false);if(options.signal?.aborted)throw abortError();const g=await runGraphNode(channels,node,request);channels=g.channels;effects.push(g.report);
+      await flush(false);if(options.signal?.aborted)throw abortError();const g=await runGraphNode(channels,node,request,options);channels=g.channels;effects.push(g.report);
       try{options.onProgress?.({jobId:base,documentId:request.documentId,revision:request.revision,progress:Math.min(.95,effects.length/nodes.length)})}catch{}}
     const r=await flush(true);r.metrics={...r.metrics,effects};r.jobId=base;return r}
   function renderWorker(request,options) {
@@ -1186,6 +1205,6 @@
   function cancel(jobId){const job=jobs.get(jobId);if(job){job.cancel();return true;}return false;}
   function cancelDocument(documentId){for(const job of Array.from(jobs.values()))if(job.documentId===documentId)job.cancel();}
   function dispose(){for(const job of Array.from(jobs.values()))job.cancel();if(workerURL){if(typeof global.__XenWorker?.revokeUrl==='function')global.__XenWorker.revokeUrl(workerURL);else global.URL.revokeObjectURL(workerURL);workerURL=null;}}
-  global.__XenWaveDSPW01=Object.freeze({version:'W01.1',registry,getRegistry:()=>registry,render:renderStaged,graphOptions,cancel,cancelDocument,dispose,capabilities:Object.freeze({worker:true,stereo:true,automation:true,tailModes:['truncate','overlay','extend'],pitchShift:false,timeStretch:false,/* the effect CHAIN has neither; the editor's Pitch / Time edit (MTW-03) uses the shared offline pitch engine */noiseReduction:!!global.__XenWaveRepairDSP,declip:!!global.__XenWaveRepairDSP,declick:!!global.__XenWaveRepairDSP,dehum:!!global.__XenWaveRepairDSP}),repair:global.__XenWaveRepairDSP||null});
+  global.__XenWaveDSPW01=Object.freeze({version:'W01.1',registry,getRegistry:()=>registry,render:renderStaged,graphOptions,cancel,cancelDocument,dispose,capabilities:Object.freeze({worker:true,stereo:true,automation:true,tailModes:['truncate','overlay','extend'],pitchShift:false,timeStretch:false,/* the effect CHAIN has neither; the editor's Pitch / Time edit (MTW-03) uses the shared offline pitch engine */noiseReduction:!!global.__XenWaveRepairDSP,declip:!!global.__XenWaveRepairDSP,declick:!!global.__XenWaveRepairDSP,dehum:!!global.__XenWaveRepairDSP,vstPlugin:!!global.__XenDesktop?.wavePlugin}),repair:global.__XenWaveRepairDSP||null});
 })(typeof window!=='undefined'?window:globalThis);
 globalThis.__XenWaveDSPW01;

@@ -37,6 +37,10 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
             browser->emitEventIfBrowserIsVisible ("xenNativeAudio", juce::var (ev));
         }
     };
+    engine.onWavePluginChanged = [this] (const juce::var& payload)
+    {
+        if (browser) browser->emitEventIfBrowserIsVisible ("xenWavePluginChanged", payload);
+    };
     xenLog ("web view created, loading " + url);
     pageUrl = url;
     browser->goToURL (url);
@@ -64,6 +68,9 @@ ShellComponent::~ShellComponent()
         if (pending && pending->cancel)
             pending->cancel (false, true, {}, "window closing");
     activeSaves.clear();
+    engine.onWavePluginChanged = nullptr;
+    rack.closeWaveEditor ("*");
+    engine.closeWavePluginSession ("*");
     engine.getNativeAudio().sendEvents = nullptr;
     engine.getNativeAudio().closeAll();
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -409,6 +416,30 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { if (a.size() >= 2) engine.moveSlot ((int) a[0], (int) a[1]); done (true); })
         .withNativeFunction ("xenRackEditor", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (! a.isEmpty()) rack.openEditor ((int) a[0]); done (true); })
+        .withNativeFunction ("xenWavePluginOpen", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                const auto stageKey = a.size() > 0 ? a[0].toString() : juce::String();
+                const auto pluginId = a.size() > 1 ? a[1].toString() : juce::String();
+                const auto stateB64 = a.size() > 2 ? a[2].toString() : juce::String();
+                if (! engine.hasWavePluginSession (stageKey, pluginId))
+                    rack.closeWaveEditor (stageKey);
+                auto res = engine.openWavePluginSession (stageKey, pluginId, stateB64);
+                if ((bool) res["ok"])
+                    rack.openWaveEditor (stageKey);
+                done (res);
+            })
+        .withNativeFunction ("xenWavePluginState", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                const auto stageKey = a.size() > 0 ? a[0].toString() : juce::String();
+                done (engine.getWavePluginSessionState (stageKey));
+            })
+        .withNativeFunction ("xenWavePluginClose", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                const auto stageKey = a.size() > 0 ? a[0].toString() : juce::String ("*");
+                rack.closeWaveEditor (stageKey);
+                engine.closeWavePluginSession (stageKey);
+                done (true);
+            })
         .withNativeFunction ("xenWebLatency", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (! a.isEmpty()) { engine.getWebStreams().setTargetLatencyMs ((double) a[0]); engine.saveState(); } done (engine.getWebStreams().getTargetLatencyMs()); })
         .withEventListener ("xenNativeAudio", [this] (const juce::var& p)

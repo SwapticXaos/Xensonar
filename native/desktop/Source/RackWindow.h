@@ -15,10 +15,13 @@ public:
     void showPluginScanner();
     void openEditor (int uid);
     void closeEditorsOfMissingSlots();
+    void openWaveEditor (const juce::String& stageKey);
+    void closeWaveEditor (const juce::String& stageKey);
 
 private:
     class Content;
     AudioEngine& engine;
     std::map<int, std::unique_ptr<juce::DocumentWindow>> editors;
+    std::map<juce::String, std::unique_ptr<juce::DocumentWindow>> waveEditors;
     std::unique_ptr<juce::DocumentWindow> scannerWindow;
 };

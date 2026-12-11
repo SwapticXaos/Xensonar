@@ -2124,5 +2124,222 @@ test('Desktop CI JUCE 9.0.7 compliance, socket headers, zero-clone native decode
   assert.equal(sDesk1.maxMs, 1800 * 1000);
 });
 
+test('Wave Editor Desktop VST3/LV2/AU native session, offline render, browser isolation, and Spectral Paint integration', async () => {
+  const audioH = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/AudioEngine.h'), 'utf8');
+  const audioCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/AudioEngine.cpp'), 'utf8');
+  const rackH = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/RackWindow.h'), 'utf8');
+  const rackCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/RackWindow.cpp'), 'utf8');
+  const shellCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/ShellComponent.cpp'), 'utf8');
+  const localSrvCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/LocalServer.cpp'), 'utf8');
+  const mainCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/Main.cpp'), 'utf8');
+  const bridgeJs = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
+  const dspJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015c-xen-wave-dsp-w01.js'), 'utf8');
+  const uiJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const spaintJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+
+  // 1. Native C++ contracts & safety invariants
+  assert.match(audioH, /struct WavePluginRenderResult/);
+  assert.match(audioH, /openWavePluginSession\s*\(/);
+  assert.match(audioH, /hasWavePluginSession\s*\(/);
+  assert.match(audioH, /renderWavePluginOffline\s*\(/);
+  assert.match(audioCpp, /setNonRealtime\s*\(true\)/);
+  assert.match(audioCpp, /getLatencySamples\s*\(\)/);
+  assert.match(audioCpp, /getTailLengthSeconds\s*\(\)/);
+  assert.doesNotMatch(audioCpp, /juce::j(min|max)\s*<\s*juce::int64\s*>/);
+  assert.match(rackH, /openWaveEditor\s*\(/);
+  assert.match(rackH, /closeWaveEditor\s*\(/);
+  assert.match(rackCpp, /notifyWavePluginWindowClosed\s*\(stageKey\)/);
+
+  // Editor window must always be closed BEFORE replacing or destroying its AudioProcessor session
+  assert.match(shellCpp, /xenWavePluginOpen/);
+  assert.match(shellCpp, /if\s*\(!\s*engine\.hasWavePluginSession\s*\(stageKey,\s*pluginId\)\)\s*rack\.closeWaveEditor\s*\(stageKey\)/);
+  assert.match(shellCpp, /xenWavePluginClose[\s\S]*rack\.closeWaveEditor\s*\(stageKey\)[\s\S]*engine\.closeWavePluginSession\s*\(stageKey\)/);
+  assert.match(shellCpp, /emitEventIfBrowserIsVisible\s*\("xenWavePluginChanged"/);
+
+  // LocalServer & Main.cpp binary offline VST render endpoint
+  assert.match(localSrvCpp, /path == "\/__xen_vst_render"/);
+  assert.match(mainCpp, /"\/__xen_vst_render"/);
+  assert.match(mainCpp, /renderWavePluginOffline\s*\(/);
+  assert.match(mainCpp, /x-xen-engine",\s*"native-vst"/);
+
+  // Desktop bridge wavePlugin surface
+  assert.match(bridgeJs, /xenWavePluginChanged/);
+  assert.match(bridgeJs, /wavePlugin:\s*Object\.freeze\(\{/);
+  assert.match(bridgeJs, /\/__xen_vst_render/);
+
+  // 2. UI & Spectral Paint browser-isolation + integration contracts
+  assert.match(uiJs, /const hasVst=!!root\.__XenDesktop\?\.wavePlugin;[\s\S]*?!e\.desktopOnly\|\|hasVst/);
+  assert.match(uiJs, /'data-xwe-add-vst':'true'/);
+  assert.match(uiJs, /VST3 \/ LV2 \/ AU Plug-ins/);
+  assert.match(uiJs, /Open Plugin UI/);
+  assert.match(uiJs, /wavePlugin\?\.onChanged/);
+  assert.match(spaintJs, /node\.type==='vstPlugin'/);
+  assert.match(spaintJs, /pid:n\.pluginId/);
+
+  // 3. Runtime DSP execution test: Browser isolation vs Desktop native render + Wet automation + Tail modes
+  const makeDspSandbox = (desktopBridge) => {
+    class MockWorker {
+      constructor() {
+        this.onmessage = null;
+        this.onerror = null;
+      }
+      postMessage(msg) {
+        const chs = msg.channels.map((c) => new Float32Array(c));
+        queueMicrotask(() => {
+          if (this.onmessage) {
+            this.onmessage({
+              data: {
+                kind: 'result',
+                result: {
+                  channels: chs,
+                  sampleRate: msg.sampleRate,
+                  frames: chs[0].length,
+                  metrics: { effects: [] },
+                },
+              },
+            });
+          }
+        });
+      }
+      terminate() {}
+    }
+    const sb = {
+      window: null,
+      console,
+      Math,
+      Date,
+      Float32Array,
+      Int32Array,
+      Uint8Array,
+      Uint32Array,
+      ArrayBuffer,
+      DataView,
+      Promise,
+      Set,
+      Map,
+      Error,
+      TypeError,
+      RangeError,
+      DOMException,
+      URL: { createObjectURL: () => 'blob:mock-w01', revokeObjectURL: () => {} },
+      Blob,
+      Worker: MockWorker,
+      setTimeout,
+      clearTimeout,
+      __XenDesktop: desktopBridge,
+    };
+    sb.window = sb;
+    sb.globalThis = sb;
+    vm.createContext(sb);
+    vm.runInContext(dspJs, sb, { filename: '015c-xen-wave-dsp-w01.js' });
+    return sb.__XenWaveDSPW01;
+  };
+
+  // Browser environment: capability must be false and effect marked desktopOnly
+  const browserDsp = makeDspSandbox(undefined);
+  assert.equal(browserDsp.capabilities.vstPlugin, false);
+  assert.equal(browserDsp.registry.vstPlugin.desktopOnly, true);
+
+  // Desktop environment: capability true, executes native renderOffline with wet mix, outputDb, and extend/truncate tail
+  const nativeCalls = [];
+  const desktopDsp = makeDspSandbox({
+    isDesktop: true,
+    wavePlugin: {
+      async renderOffline(opts) {
+        nativeCalls.push(opts);
+        const inLen = opts.channels[0].length;
+        const tailFrames = 16;
+        const outLen = inLen + tailFrames;
+        const out = opts.channels.map((ch) => {
+          const dst = new Float32Array(outLen);
+          for (let i = 0; i < inLen; i++) dst[i] = ch[i] * 2.0; // mock +6 dB plugin
+          for (let i = inLen; i < outLen; i++) dst[i] = 0.25;  // mock reverb tail
+          return dst;
+        });
+        return {
+          channels: out,
+          frames: outLen,
+          tailFrames,
+          latencySamples: 64,
+          plugin: 'MockReverb (VST3)',
+          engine: 'native-vst',
+        };
+      },
+    },
+  });
+  assert.equal(desktopDsp.capabilities.vstPlugin, true);
+
+  const srcL = new Float32Array(32).fill(0.2);
+  const srcR = new Float32Array(32).fill(-0.1);
+
+  // Case A: unset pluginId => neutral pass-through, no native call
+  const passRes = await desktopDsp.render({
+    channels: [srcL, srcR],
+    sampleRate: 48000,
+    range: { start: 0, end: 32 },
+    tailMode: 'extend',
+    nodes: [{ id: 's0', type: 'vstPlugin', enabled: true, params: { wet: 1, outputDb: 0, tailSec: 0 } }],
+  });
+  assert.equal(nativeCalls.length, 0);
+  assert.equal(passRes.channels[0].length, 32);
+  assert.ok(Math.abs(passRes.channels[0][5] - 0.2) < 1e-6);
+
+  // Case B: active VST3 plugin with 50% wet, +0 dB, extend tail
+  const extRes = await desktopDsp.render({
+    channels: [srcL, srcR],
+    sampleRate: 48000,
+    range: { start: 0, end: 32 },
+    tailMode: 'extend',
+    nodes: [{
+      id: 's1',
+      type: 'vstPlugin',
+      enabled: true,
+      pluginId: 'mock-reverb-vst3',
+      pluginName: 'MockReverb',
+      pluginFormat: 'VST3',
+      vstStageKey: 'stage-key-1',
+      vstStateB64: 'AAAA',
+      params: { wet: 0.5, outputDb: 0, tailSec: 1.5 },
+    }],
+  });
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].pluginId, 'mock-reverb-vst3');
+  assert.equal(nativeCalls[0].stageKey, 'stage-key-1');
+  assert.equal(nativeCalls[0].tailSec, 1.5);
+  assert.equal(extRes.channels[0].length, 48, 'extend tailMode should preserve 16-sample native tail');
+  // dry=0.2, wet=0.4 at 50% wet => 0.3
+  assert.ok(Math.abs(extRes.channels[0][10] - 0.3) < 1e-5, `expected ~0.3, got ${extRes.channels[0][10]}`);
+  // tail region at wet=0.5 should be non-zero (0.25 * 0.5 * fade)
+  assert.ok(extRes.channels[0][35] > 0.01, `expected audible tail in extend mode, got ${extRes.channels[0][35]}`);
+
+  // Case C: truncate tailMode with wet automation lane (0 -> 1)
+  const truncRes = await desktopDsp.render({
+    channels: [srcL, srcR],
+    sampleRate: 48000,
+    range: { start: 0, end: 32 },
+    tailMode: 'truncate',
+    nodes: [{
+      id: 's2',
+      type: 'vstPlugin',
+      enabled: true,
+      pluginId: 'mock-reverb-vst3',
+      vstStageKey: 'stage-key-2',
+      params: { wet: 1, outputDb: 0, tailSec: 0 },
+      automation: {
+        wet: {
+          points: [
+            { frame: 0, value: 0 },
+            { frame: 31, value: 1 },
+          ],
+        },
+      },
+    }],
+  });
+  assert.equal(truncRes.channels[0].length, 32, 'truncate tailMode must keep original length');
+  // frame 0 => wet=0 => dry 0.2; frame 31 => wet=1 => wet 0.4
+  assert.ok(Math.abs(truncRes.channels[0][0] - 0.2) < 1e-4, `expected dry 0.2 at start, got ${truncRes.channels[0][0]}`);
+  assert.ok(Math.abs(truncRes.channels[0][31] - 0.4) < 1e-4, `expected full wet 0.4 at end, got ${truncRes.channels[0][31]}`);
+});
+
 
 

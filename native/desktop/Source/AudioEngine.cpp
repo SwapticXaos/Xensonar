@@ -1,5 +1,8 @@
 #include "AudioEngine.h"
 #include "Log.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 
 using Graph = juce::AudioProcessorGraph;
 
@@ -186,6 +189,8 @@ AudioEngine::AudioEngine()
 AudioEngine::~AudioEngine()
 {
     deviceWatch = nullptr;
+    onWavePluginChanged = nullptr;
+    wavePluginSessions.clear();
     saveState();
     knownPlugins.removeChangeListener (this);
     deviceManager.removeChangeListener (this);
@@ -202,6 +207,7 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
     {
         if (auto xml = knownPlugins.createXml())
             xml->writeTo (dataDir.getChildFile ("plugins.xml"));
+        if (onRackChanged) onRackChanged();
     }
     else if (source == &deviceManager)
     {
@@ -722,4 +728,429 @@ void AudioEngine::addPluginById (SlotKind kind, const juce::String& id, std::fun
         addPlugin (kind, *d, std::move (done));
     else if (done)
         done ("Unknown plug-in: " + id);
+}
+
+/* ---------- Wave Editor offline VST3 / LV2 / AU plugin sessions & offline rendering ---------- */
+struct AudioEngine::WavePluginSession : juce::AudioProcessorListener, juce::AsyncUpdater, juce::Timer
+{
+    WavePluginSession (AudioEngine& e, const juce::String& key, const juce::PluginDescription& desc,
+                       std::unique_ptr<juce::AudioPluginInstance> inst)
+        : engine (e), stageKey (key), description (desc), instance (std::move (inst))
+    {
+        if (instance != nullptr)
+            instance->addListener (this);
+    }
+
+    ~WavePluginSession() override
+    {
+        cancelPendingUpdate();
+        stopTimer();
+        if (instance != nullptr)
+        {
+            instance->removeListener (this);
+            instance->releaseResources();
+        }
+    }
+
+    juce::String captureStateBase64()
+    {
+        if (instance == nullptr) return {};
+        juce::MemoryBlock mb;
+        instance->getStateInformation (mb);
+        return mb.getSize() > 0 ? mb.toBase64Encoding() : juce::String();
+    }
+
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override
+    {
+        if (! suppressNotifications)
+            triggerAsyncUpdate();
+    }
+
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override
+    {
+        if (! suppressNotifications)
+            triggerAsyncUpdate();
+    }
+
+    void handleAsyncUpdate() override
+    {
+        startTimer (140);
+    }
+
+    void timerCallback() override
+    {
+        stopTimer();
+        emitChanged (false);
+    }
+
+    void emitChanged (bool windowClosed)
+    {
+        ++stateVersion;
+        if (! engine.onWavePluginChanged) return;
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("stageKey", stageKey);
+        o->setProperty ("pluginId", description.createIdentifierString());
+        o->setProperty ("name", description.name);
+        o->setProperty ("format", description.pluginFormatName);
+        o->setProperty ("stateVersion", stateVersion);
+        o->setProperty ("stateB64", captureStateBase64());
+        if (windowClosed) o->setProperty ("closed", true);
+        engine.onWavePluginChanged (juce::var (o));
+    }
+
+    AudioEngine& engine;
+    juce::String stageKey;
+    juce::PluginDescription description;
+    std::unique_ptr<juce::AudioPluginInstance> instance;
+    int stateVersion = 1;
+    bool suppressNotifications = false;
+};
+
+juce::var AudioEngine::openWavePluginSession (const juce::String& stageKey, const juce::String& pluginId, const juce::String& stateB64)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("stageKey", stageKey);
+    if (stageKey.isEmpty() || pluginId.isEmpty())
+    {
+        o->setProperty ("ok", false);
+        o->setProperty ("error", "Missing stage key or plug-in ID.");
+        return juce::var (o);
+    }
+
+    auto descOpt = knownPlugins.getTypeForIdentifierString (pluginId);
+    if (! descOpt)
+    {
+        o->setProperty ("ok", false);
+        o->setProperty ("error", "Plug-in not found in scanned list. Run Plug-in Scan first.");
+        return juce::var (o);
+    }
+    const auto desc = *descOpt;
+
+    auto it = wavePluginSessions.find (stageKey);
+    const bool reuse = (it != wavePluginSessions.end()
+                        && it->second != nullptr
+                        && it->second->instance != nullptr
+                        && it->second->description.createIdentifierString() == pluginId);
+    if (! reuse)
+    {
+        wavePluginSessions.erase (stageKey);
+        auto* dev = deviceManager.getCurrentAudioDevice();
+        const double sr = (dev != nullptr && dev->getCurrentSampleRate() > 0.0) ? dev->getCurrentSampleRate() : 48000.0;
+        const int block = 512;
+        juce::String err;
+        auto inst = formatManager.createPluginInstance (desc, sr, block, err);
+        if (inst == nullptr)
+        {
+            o->setProperty ("ok", false);
+            o->setProperty ("error", err.isNotEmpty() ? err : juce::String ("Could not instantiate plug-in."));
+            return juce::var (o);
+        }
+        inst->enableAllBuses();
+        inst->prepareToPlay (sr, block);
+        auto session = std::make_unique<WavePluginSession> (*this, stageKey, desc, std::move (inst));
+        if (stateB64.isNotEmpty())
+        {
+            juce::MemoryBlock mb;
+            if (mb.fromBase64Encoding (stateB64) && mb.getSize() > 0)
+            {
+                session->suppressNotifications = true;
+                session->instance->setStateInformation (mb.getData(), (int) mb.getSize());
+                session->suppressNotifications = false;
+            }
+        }
+        wavePluginSessions[stageKey] = std::move (session);
+        it = wavePluginSessions.find (stageKey);
+    }
+
+    auto& sess = *it->second;
+    o->setProperty ("ok", true);
+    o->setProperty ("pluginId", desc.createIdentifierString());
+    o->setProperty ("name", desc.name);
+    o->setProperty ("vendor", desc.manufacturerName);
+    o->setProperty ("format", desc.pluginFormatName);
+    o->setProperty ("stateVersion", sess.stateVersion);
+    o->setProperty ("stateB64", sess.captureStateBase64());
+    return juce::var (o);
+}
+
+bool AudioEngine::hasWavePluginSession (const juce::String& stageKey, const juce::String& pluginId) const
+{
+    auto it = wavePluginSessions.find (stageKey);
+    return it != wavePluginSessions.end()
+        && it->second != nullptr
+        && it->second->instance != nullptr
+        && it->second->description.createIdentifierString() == pluginId;
+}
+
+juce::var AudioEngine::getWavePluginSessionState (const juce::String& stageKey)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("stageKey", stageKey);
+    auto it = wavePluginSessions.find (stageKey);
+    if (it == wavePluginSessions.end() || it->second == nullptr || it->second->instance == nullptr)
+    {
+        o->setProperty ("ok", true);
+        o->setProperty ("open", false);
+        return juce::var (o);
+    }
+    o->setProperty ("ok", true);
+    o->setProperty ("open", true);
+    o->setProperty ("stateVersion", it->second->stateVersion);
+    o->setProperty ("stateB64", it->second->captureStateBase64());
+    return juce::var (o);
+}
+
+void AudioEngine::closeWavePluginSession (const juce::String& stageKey)
+{
+    if (stageKey.isEmpty() || stageKey == "*")
+    {
+        wavePluginSessions.clear();
+        return;
+    }
+    wavePluginSessions.erase (stageKey);
+}
+
+juce::AudioProcessor* AudioEngine::getWavePluginProcessor (const juce::String& stageKey)
+{
+    auto it = wavePluginSessions.find (stageKey);
+    if (it != wavePluginSessions.end() && it->second != nullptr)
+        return it->second->instance.get();
+    return nullptr;
+}
+
+juce::String AudioEngine::getWavePluginTitle (const juce::String& stageKey) const
+{
+    auto it = wavePluginSessions.find (stageKey);
+    if (it != wavePluginSessions.end() && it->second != nullptr)
+        return it->second->description.name + juce::String (juce::CharPointer_UTF8 (" · ")) + it->second->description.pluginFormatName + " (Wave Editor)";
+    return "Wave Editor Plug-in";
+}
+
+void AudioEngine::notifyWavePluginWindowClosed (const juce::String& stageKey)
+{
+    auto it = wavePluginSessions.find (stageKey);
+    if (it != wavePluginSessions.end() && it->second != nullptr)
+        it->second->emitChanged (true);
+}
+
+AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
+    const juce::String& pluginId,
+    const juce::String& stageKey,
+    const juce::String& stateB64,
+    const std::vector<std::vector<float>>& inputChannels,
+    double sampleRate,
+    double requestedTailSec,
+    std::function<bool()> shouldCancel)
+{
+    WavePluginRenderResult res;
+    if (inputChannels.empty() || inputChannels[0].empty() || sampleRate < 8000.0 || sampleRate > 384000.0)
+    {
+        res.error = "Invalid input audio for offline plug-in render.";
+        return res;
+    }
+
+    constexpr int kBlock = 1024;
+    const int numCh = (int) std::min<size_t> (2, inputChannels.size());
+    const int inLen = (int) inputChannels[0].size();
+
+    struct PrepOutcome
+    {
+        juce::WaitableEvent done;
+        std::unique_ptr<juce::AudioPluginInstance> instance;
+        juce::String pluginName;
+        juce::String error;
+        int latencySamples = 0;
+        double pluginTailSec = 0.0;
+    };
+    auto prep = std::make_shared<PrepOutcome>();
+
+    juce::MessageManager::callAsync ([this, prep, pluginId, stageKey, stateB64, sampleRate]
+    {
+        juce::PluginDescription desc;
+        bool found = false;
+        juce::MemoryBlock stateBlock;
+
+        if (stageKey.isNotEmpty())
+        {
+            auto it = wavePluginSessions.find (stageKey);
+            if (it != wavePluginSessions.end() && it->second != nullptr && it->second->instance != nullptr)
+            {
+                const auto sessId = it->second->description.createIdentifierString();
+                if (pluginId.isEmpty() || pluginId == sessId)
+                {
+                    desc = it->second->description;
+                    found = true;
+                    it->second->instance->getStateInformation (stateBlock);
+                }
+            }
+        }
+        if (! found && pluginId.isNotEmpty())
+        {
+            if (auto d = knownPlugins.getTypeForIdentifierString (pluginId))
+            {
+                desc = *d;
+                found = true;
+            }
+        }
+        if (! found)
+        {
+            prep->error = "Plug-in not found. Please scan VST3 / LV2 / AU plug-ins first.";
+            prep->done.signal();
+            return;
+        }
+        if (stateBlock.getSize() == 0 && stateB64.isNotEmpty())
+            stateBlock.fromBase64Encoding (stateB64);
+
+        juce::String err;
+        auto inst = formatManager.createPluginInstance (desc, sampleRate, kBlock, err);
+        if (inst == nullptr)
+        {
+            prep->error = err.isNotEmpty() ? err : juce::String ("Failed to create offline plug-in instance.");
+            prep->done.signal();
+            return;
+        }
+
+        inst->setNonRealtime (true);
+        inst->enableAllBuses();
+        if (stateBlock.getSize() > 0)
+            inst->setStateInformation (stateBlock.getData(), (int) stateBlock.getSize());
+        inst->prepareToPlay (sampleRate, kBlock);
+
+        prep->pluginName = desc.name;
+        prep->latencySamples = std::max (0, inst->getLatencySamples());
+        prep->pluginTailSec = inst->getTailLengthSeconds();
+        prep->instance = std::move (inst);
+        prep->done.signal();
+    });
+
+    while (! prep->done.wait (50))
+    {
+        if (shouldCancel && shouldCancel())
+            break;
+    }
+
+    // Ensure any created instance is ALWAYS destroyed on the JUCE Message Thread.
+    auto destroyInstanceOnMessageThread = [] (std::unique_ptr<juce::AudioPluginInstance> inst)
+    {
+        if (inst == nullptr) return;
+        auto holder = std::make_shared<std::unique_ptr<juce::AudioPluginInstance>> (std::move (inst));
+        auto cleaned = std::make_shared<juce::WaitableEvent>();
+        juce::MessageManager::callAsync ([holder, cleaned]
+        {
+            if (*holder != nullptr)
+            {
+                (*holder)->releaseResources();
+                holder->reset();
+            }
+            cleaned->signal();
+        });
+        cleaned->wait (5000);
+    };
+
+    if (shouldCancel && shouldCancel())
+    {
+        destroyInstanceOnMessageThread (std::move (prep->instance));
+        res.error = "cancelled";
+        return res;
+    }
+    if (prep->instance == nullptr)
+    {
+        res.error = prep->error.isNotEmpty() ? prep->error : juce::String ("Plug-in preparation failed.");
+        return res;
+    }
+
+    auto inst = std::move (prep->instance);
+    double tailSec = 0.0;
+    if (requestedTailSec > 0.0)
+        tailSec = std::min (60.0, requestedTailSec);
+    else if (requestedTailSec < 0.0)
+    {
+        if (std::isfinite (prep->pluginTailSec) && prep->pluginTailSec > 0.0)
+            tailSec = std::min (30.0, prep->pluginTailSec);
+        else if (std::isinf (prep->pluginTailSec))
+            tailSec = 4.0;
+    }
+
+    const int tailFrames = (int) std::ceil (tailSec * sampleRate);
+    const int latency = std::min (prep->latencySamples, (int) (sampleRate * 4.0));
+    const int outLen = inLen + tailFrames;
+    const int totalRun = outLen + latency;
+
+    const int inBusCh = inst->getTotalNumInputChannels();
+    const int outBusCh = inst->getTotalNumOutputChannels();
+    const int busCh = std::max (2, std::max (inBusCh, outBusCh));
+
+    res.channels.assign ((size_t) numCh, std::vector<float> ((size_t) outLen, 0.0f));
+    juce::AudioBuffer<float> blockBuf (busCh, kBlock);
+    juce::MidiBuffer midi;
+
+    bool aborted = false;
+    for (int pos = 0; pos < totalRun; pos += kBlock)
+    {
+        if (shouldCancel && shouldCancel())
+        {
+            aborted = true;
+            break;
+        }
+        const int n = std::min (kBlock, totalRun - pos);
+        blockBuf.clear (0, n);
+        if (pos < inLen)
+        {
+            const int copyN = std::min (n, inLen - pos);
+            if (numCh == 1)
+            {
+                std::memcpy (blockBuf.getWritePointer (0), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
+                if (busCh >= 2)
+                    std::memcpy (blockBuf.getWritePointer (1), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
+            }
+            else
+            {
+                std::memcpy (blockBuf.getWritePointer (0), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
+                std::memcpy (blockBuf.getWritePointer (1), inputChannels[1].data() + pos, (size_t) copyN * sizeof (float));
+            }
+        }
+
+        {
+            juce::ScopedNoDenormals noDenormals;
+            midi.clear();
+            juce::AudioBuffer<float> sub (blockBuf.getArrayOfWritePointers(), busCh, n);
+            inst->processBlock (sub, midi);
+        }
+
+        const float* out0 = blockBuf.getReadPointer (0);
+        const float* out1 = (outBusCh >= 2 && busCh >= 2) ? blockBuf.getReadPointer (1) : out0;
+        for (int i = 0; i < n; ++i)
+        {
+            const int outIdx = pos + i - latency;
+            if (outIdx < 0 || outIdx >= outLen) continue;
+            if (numCh == 1)
+            {
+                const float v = (outBusCh >= 2 && busCh >= 2) ? (0.5f * (out0[i] + out1[i])) : out0[i];
+                res.channels[0][(size_t) outIdx] = std::isfinite (v) ? v : 0.0f;
+            }
+            else
+            {
+                const float l = out0[i];
+                const float r = out1[i];
+                res.channels[0][(size_t) outIdx] = std::isfinite (l) ? l : 0.0f;
+                res.channels[1][(size_t) outIdx] = std::isfinite (r) ? r : 0.0f;
+            }
+        }
+    }
+
+    destroyInstanceOnMessageThread (std::move (inst));
+
+    if (aborted)
+    {
+        res.channels.clear();
+        res.error = "cancelled";
+        return res;
+    }
+
+    res.ok = true;
+    res.pluginName = prep->pluginName;
+    res.outFrames = outLen;
+    res.latencySamples = latency;
+    res.tailFrames = tailFrames;
+    return res;
 }

@@ -870,6 +870,75 @@ public:
                 return resp;
             }
 
+            if (req.path == "/__xen_vst_render")
+            {
+                const size_t totalBytes = req.body.getSize();
+                if (totalBytes < 8)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid vst render payload\"}" };
+
+                const auto* raw = static_cast<const uint8_t*> (req.body.getData());
+                uint32_t metaLen = 0;
+                std::memcpy (&metaLen, raw, sizeof (uint32_t));
+                const size_t pcmOffset = (4u + (size_t) metaLen + 3u) & ~size_t (3u);
+                if (metaLen == 0 || metaLen > 16u * 1024u * 1024u || pcmOffset > totalBytes)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"malformed vst render header\"}" };
+
+                const auto metaJson = juce::String::fromUTF8 (reinterpret_cast<const char*> (raw + 4), (int) metaLen);
+                const auto meta = juce::JSON::parse (metaJson);
+                if (! meta.isObject())
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid vst render metadata\"}" };
+
+                const auto pluginId = meta["pluginId"].toString();
+                const auto stageKey = meta["stageKey"].toString();
+                const auto stateB64 = meta["stateB64"].toString();
+                const double sr = (double) meta["sr"];
+                const int numCh = juce::jlimit (1, 2, (int) meta["ch"]);
+                const int len = (int) meta["len"];
+                const double tailSec = meta.hasProperty ("tailSec") ? (double) meta["tailSec"] : -1.0;
+
+                const size_t expectedPcmBytes = (size_t) numCh * (size_t) std::max (0, len) * sizeof (float);
+                if (len <= 0 || sr < 8000.0 || sr > 384000.0 || (totalBytes - pcmOffset) < expectedPcmBytes)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid vst render pcm dimensions\"}" };
+
+                std::vector<std::vector<float>> inCh ((size_t) numCh, std::vector<float> ((size_t) len));
+                const auto* src = reinterpret_cast<const float*> (raw + pcmOffset);
+                for (int c = 0; c < numCh; ++c)
+                    std::memcpy (inCh[(size_t) c].data(), src + (size_t) c * (size_t) len, (size_t) len * sizeof (float));
+
+                const auto rendered = eng->renderWavePluginOffline (
+                    pluginId, stageKey, stateB64, inCh, sr, tailSec,
+                    [srv] { return srv->isShuttingDown(); });
+
+                if (! rendered.ok)
+                {
+                    if (rendered.error == "cancelled")
+                        return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", rendered.error.isNotEmpty() ? rendered.error : juce::String ("VST offline render failed"));
+                    return { 500, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                const size_t outCh = rendered.channels.size();
+                const size_t outLen = rendered.channels.empty() ? 0 : rendered.channels[0].size();
+                const size_t outBytes = outCh * outLen * sizeof (float);
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.setSize (outBytes, false);
+                auto* dst = static_cast<float*> (resp.binaryBody.getData());
+                for (size_t c = 0; c < outCh; ++c)
+                    std::memcpy (dst + c * outLen, rendered.channels[c].data(), outLen * sizeof (float));
+
+                resp.extraHeaders.set ("x-xen-frames", juce::String ((juce::int64) outLen));
+                resp.extraHeaders.set ("x-xen-channels", juce::String ((int) outCh));
+                resp.extraHeaders.set ("x-xen-latency", juce::String (rendered.latencySamples));
+                resp.extraHeaders.set ("x-xen-tail-frames", juce::String (rendered.tailFrames));
+                resp.extraHeaders.set ("x-xen-plugin", rendered.pluginName.retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-+()[]"));
+                resp.extraHeaders.set ("x-xen-engine", "native-vst");
+                return resp;
+            }
+
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
         });
 

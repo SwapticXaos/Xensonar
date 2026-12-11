@@ -134,6 +134,34 @@ public:
     juce::var describePlugins() const;                       // the known plug-ins (id = createIdentifierString)
     void addPluginById (SlotKind, const juce::String& id, std::function<void (juce::String error)> done);
 
+    /* Wave Editor offline VST3 / LV2 / AU plugin sessions (native editor GUI + non-realtime offline render). */
+    struct WavePluginRenderResult
+    {
+        bool ok = false;
+        juce::String error;
+        juce::String pluginName;
+        int outFrames = 0;
+        int latencySamples = 0;
+        int tailFrames = 0;
+        std::vector<std::vector<float>> channels;
+    };
+
+    juce::var openWavePluginSession (const juce::String& stageKey, const juce::String& pluginId, const juce::String& stateB64);
+    bool hasWavePluginSession (const juce::String& stageKey, const juce::String& pluginId) const;
+    juce::var getWavePluginSessionState (const juce::String& stageKey);
+    void closeWavePluginSession (const juce::String& stageKey);
+    juce::AudioProcessor* getWavePluginProcessor (const juce::String& stageKey);
+    juce::String getWavePluginTitle (const juce::String& stageKey) const;
+    void notifyWavePluginWindowClosed (const juce::String& stageKey);
+    WavePluginRenderResult renderWavePluginOffline (const juce::String& pluginId,
+                                                    const juce::String& stageKey,
+                                                    const juce::String& stateB64,
+                                                    const std::vector<std::vector<float>>& inputChannels,
+                                                    double sampleRate,
+                                                    double requestedTailSec,
+                                                    std::function<bool()> shouldCancel);
+    std::function<void (const juce::var&)> onWavePluginChanged;   // message thread
+
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void rebuildConnections();
@@ -159,6 +187,8 @@ private:
     std::unique_ptr<ScanJob> scanner;
     struct DeviceWatch;
     std::unique_ptr<DeviceWatch> deviceWatch;
+    struct WavePluginSession;
+    std::map<juce::String, std::unique_ptr<WavePluginSession>> wavePluginSessions;
     int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)
     double deviceSpeed = 1.0;                                // device callbacks / real time, last window
 };

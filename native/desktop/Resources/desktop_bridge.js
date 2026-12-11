@@ -168,6 +168,7 @@
     b.addEventListener('xenMidiIn', p => { for (const fn of listeners.get('midi') || []) fn(p); });
     b.addEventListener('xenRack', p => { for (const fn of listeners.get('rack') || []) fn(p); });
     b.addEventListener('xenWindowState', p => { for (const fn of listeners.get('windowState') || []) fn(p); });
+    b.addEventListener('xenWavePluginChanged', p => { for (const fn of listeners.get('wavePlugin') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -229,6 +230,69 @@
       frames,
       format: resp.headers.get('x-xen-format') || '',
       engine: resp.headers.get('x-xen-engine') || 'native-cpp'
+    };
+  };
+
+  /* Native C++ offline VST3 / LV2 / AU audio processor for the Wave Editor Effect Chain & Spectral FX-Brush.
+     Request framing: [uint32 LE metaLen][UTF-8 JSON metadata][0..3 pad bytes to 4-byte align][planar Float32 PCM]. */
+  const renderWavePluginNative = async (opts = {}) => {
+    const token = window.__xenDesktopToken || '';
+    if (!token || typeof fetch !== 'function') throw new Error('Desktop VST bridge unavailable.');
+    const chs = Array.isArray(opts.channels) ? opts.channels : [];
+    const numCh = Math.min(2, chs.length);
+    if (numCh < 1 || !chs[0] || !chs[0].length) throw new Error('Empty audio input for VST render.');
+    const len = chs[0].length;
+    const sr = Number(opts.sampleRate) || 48000;
+    const metaObj = {
+      pluginId: String(opts.pluginId || ''),
+      stageKey: String(opts.stageKey || ''),
+      stateB64: String(opts.stateB64 || ''),
+      sr,
+      ch: numCh,
+      len,
+      tailSec: opts.tailSec == null ? -1 : Number(opts.tailSec)
+    };
+    const metaBytes = new TextEncoder().encode(JSON.stringify(metaObj));
+    const pcmOffset = (4 + metaBytes.length + 3) & ~3;
+    const pcmBytes = numCh * len * 4;
+    const payload = new ArrayBuffer(pcmOffset + pcmBytes);
+    new DataView(payload).setUint32(0, metaBytes.length, true);
+    new Uint8Array(payload, 4, metaBytes.length).set(metaBytes);
+    const pcmView = new Float32Array(payload, pcmOffset, numCh * len);
+    for (let c = 0; c < numCh; c++) {
+      pcmView.set(chs[c], c * len);
+    }
+    const resp = await fetch('/__xen_vst_render', {
+      method: 'POST',
+      headers: { 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' },
+      body: payload,
+      signal: opts.signal
+    });
+    if (!resp.ok) {
+      let msg = 'Native VST render failed (' + resp.status + ')';
+      try {
+        const j = await resp.json();
+        if (j && j.error) msg = String(j.error);
+      } catch (_) {}
+      throw new Error(msg);
+    }
+    const outCh = Number(resp.headers.get('x-xen-channels')) || numCh;
+    const outFrames = Number(resp.headers.get('x-xen-frames')) || 0;
+    if (outFrames <= 0 || outCh < 1 || outCh > 2) throw new Error('Native VST render returned empty audio.');
+    const ab = await resp.arrayBuffer();
+    const f32 = new Float32Array(ab);
+    if (f32.length < outCh * outFrames) throw new Error('Native VST render truncated PCM.');
+    const outChannels = [];
+    for (let c = 0; c < outCh; c++) {
+      outChannels.push(new Float32Array(f32.subarray(c * outFrames, (c + 1) * outFrames)));
+    }
+    return {
+      channels: outChannels,
+      frames: outFrames,
+      latencySamples: Number(resp.headers.get('x-xen-latency')) || 0,
+      tailFrames: Number(resp.headers.get('x-xen-tail-frames')) || 0,
+      pluginName: resp.headers.get('x-xen-plugin') || '',
+      engine: resp.headers.get('x-xen-engine') || 'native-vst'
     };
   };
   const triggerBlobDownload = (href, suggestedName) => {
@@ -479,6 +543,20 @@
       move: (uid, delta) => call('xenRackMove', uid, delta),
       editor: uid => call('xenRackEditor', uid),
       webLatencyMs: ms => call('xenWebLatency', ms)
+    }),
+    /* Wave Editor offline VST3 / LV2 / AU effect plug-ins (native editor GUI + non-realtime latency-compensated bake) */
+    wavePlugin: Object.freeze({
+      list: async () => {
+        const raw = (await call('xenPluginList')) || [];
+        return (Array.isArray(raw) ? raw : [])
+          .filter(p => p && !p.instrument && p.id)
+          .sort((a, b) => String(a.vendor || '').localeCompare(String(b.vendor || '')) || String(a.name || '').localeCompare(String(b.name || '')));
+      },
+      openEditor: (stageKey, pluginId, stateB64 = '') => call('xenWavePluginOpen', String(stageKey || ''), String(pluginId || ''), String(stateB64 || '')),
+      getState: stageKey => call('xenWavePluginState', String(stageKey || '')),
+      close: (stageKey = '*') => call('xenWavePluginClose', String(stageKey || '*')),
+      onChanged: fn => on('wavePlugin', fn),
+      renderOffline: opts => renderWavePluginNative(opts)
     }),
     /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
        applies after restart() */

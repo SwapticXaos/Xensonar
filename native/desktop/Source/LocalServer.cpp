@@ -235,13 +235,13 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
-    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_encode_flac" || path == "/__xen_decode");
+    const bool toMemory   = (path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_encode_flac" || path == "/__xen_decode" || path == "/__xen_vst_render");
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
         return;
     }
-    const juce::int64 maxBytes = (toTempFile || path == "/__xen_decode" || path == "/__xen_encode_flac" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram") ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024);
+    const juce::int64 maxBytes = (toTempFile || path == "/__xen_decode" || path == "/__xen_encode_flac" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_vst_render") ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024);
     if (contentLength < 0 || contentLength > maxBytes)
     {
         sendResponse (client, 413, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"payload too large\"}");

@@ -1366,6 +1366,7 @@ class SpectralPaint{
  fxStageLabel(node){
   if(!node)return '';
   if(node.type==='liveRoomEQ')return 'Live-Room EQ · Offline';
+  if(node.type==='vstPlugin')return node.pluginName?(node.pluginName+(node.pluginFormat?' · '+node.pluginFormat:'')):'VST3 / LV2 / AU Plug-in';
   const def=this.fxDef(node.type);
   return def?.label||FX_BRUSHES.find(f=>f[0]===node.type)?.[1]||node.type;
  }
@@ -1388,7 +1389,8 @@ class SpectralPaint{
   const eqBridge=root.__XenWaveOfflineEQ;
   return JSON.stringify({bp:!!ed?.bypass,n:rawList.map(n=>({
    id:n.id,type:n.type,en:n.enabled!==false,bp:n.bypass===true,p:n.params||{},a:n.automation||{},
-   eq:n.type==='liveRoomEQ'&&eqBridge?eqBridge.get(n.eqSourceKey):null
+   eq:n.type==='liveRoomEQ'&&eqBridge?eqBridge.get(n.eqSourceKey):null,
+   vst:n.type==='vstPlugin'?{pid:n.pluginId||'',rev:n.vstStateRev||0,len:n.vstStateB64?n.vstStateB64.length:0}:null
   }))});
  }
  hasActiveOfflineChain(){
@@ -5579,7 +5581,61 @@ class SpectralPaint{
   this.updateCursorImmediate(geo,true);
  }
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
+ clearHwCursor(extraCanvas=null){
+  const clearEl=el=>{
+   const st=el&&el.style;if(!st)return;
+   if(typeof st.removeProperty==='function')st.removeProperty('cursor');
+   else st.cursor='';
+  };
+  if(this._hwCursorTarget){clearEl(this._hwCursorTarget);this._hwCursorTarget=null;this._hwCursorKey=''}
+  if(extraCanvas&&extraCanvas!==this._hwCursorTarget)clearEl(extraCanvas);
+ }
+ applyHwCursor(canvas,cssVal,key){
+  if(!canvas||!cssVal)return;
+  if(this._hwCursorTarget&&this._hwCursorTarget!==canvas)this.clearHwCursor();
+  if(this._hwCursorTarget===canvas&&this._hwCursorKey===key)return;
+  const st=canvas.style;if(!st)return;
+  if(typeof st.setProperty==='function')st.setProperty('cursor',cssVal,'important');
+  else st.cursor=cssVal;
+  this._hwCursorTarget=canvas;
+  this._hwCursorKey=key;
+ }
+ buildHwCursorCss(info,tool){
+  if(!info||info.isLens||!this.spriteEl)return '';
+  const cssSize=info.pad*2;
+  if(!(cssSize>=8&&cssSize<=124))return '';
+  const isStar=tool==='morph'&&info.cm&&info.cm!=='off';
+  const cacheKey=`${this._spriteKey}|${isStar?1:0}`;
+  if(!this._hwCursorCache)this._hwCursorCache=new Map();
+  if(this._hwCursorCache.has(cacheKey))return this._hwCursorCache.get(cacheKey);
+  try{
+   let cv=this._hwCursorCanvas;
+   if(!cv)cv=this._hwCursorCanvas=document.createElement('canvas');
+   if(typeof cv.toDataURL!=='function')return '';
+   if(cv.width!==cssSize||cv.height!==cssSize){cv.width=cssSize;cv.height=cssSize}
+   const ctx=cv.getContext('2d');if(!ctx)return '';
+   ctx.clearRect(0,0,cssSize,cssSize);
+   ctx.imageSmoothingEnabled=true;
+   ctx.drawImage(this.spriteEl,0,0,this.spriteEl.width,this.spriteEl.height,0,0,cssSize,cssSize);
+   if(!isStar){
+    /* Preserve crisp pinpoint center cross since hardware cursor replaces OS crosshair */
+    const c=info.pad;
+    ctx.save();
+    ctx.beginPath();ctx.moveTo(c-4,c);ctx.lineTo(c+4,c);ctx.moveTo(c,c-4);ctx.lineTo(c,c+4);
+    ctx.strokeStyle='rgba(2,6,23,.65)';ctx.lineWidth=2.2;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=1;ctx.stroke();
+    ctx.restore();
+   }
+   const url=cv.toDataURL('image/png');
+   if(!url||!url.startsWith('data:image/png'))return '';
+   const css=`url("${url}") ${info.pad} ${info.pad}, ${isStar?'none':'crosshair'}`;
+   if(this._hwCursorCache.size>=64){const first=this._hwCursorCache.keys().next().value;this._hwCursorCache.delete(first)}
+   this._hwCursorCache.set(cacheKey,css);
+   return css;
+  }catch{return ''}
+ }
  hideFastSprites(){
+  this.clearHwCursor();
   if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
   this._lensState=null;this._lensDrawnKey='';
   if(this.spriteClip&&this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
@@ -5961,32 +6017,42 @@ class SpectralPaint{
   const stereo=doc.channels.length===2,laneH=stereo?rect.height/2:rect.height;
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const lane=activeLane??(stereo&&cy>=laneH?1:0);
-  const clipTop=geo.ovTop+lane*laneH;
-  const cKey=`${geo.ovLeft.toFixed(1)}|${clipTop.toFixed(1)}|${rect.width.toFixed(1)}|${laneH.toFixed(1)}`;
-  if(this._spriteClipKey!==cKey){
-   this._spriteClipKey=cKey;
-   this.spriteClip.style.left=geo.ovLeft+'px';
-   this.spriteClip.style.top=clipTop+'px';
-   this.spriteClip.style.width=rect.width+'px';
-   this.spriteClip.style.height=laneH+'px';
-  }
-  if(wasHidden)this.spriteClip.style.display='block';
   const relY=cy-lane*laneH;
-  this.spriteEl.style.transform=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
-  if(info.isLens){
-   const lensKey=`${this._spriteKey}|${Math.round(cx*2)}|${Math.round(cy*2)}`;
-   this._lensState={info,canvas,overlay:this.overlay,cx,cy,rect,key:lensKey};
-   if(forceLens||wasHidden||info.rebuilt){
-    if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
-    this._lensDrawnKey=lensKey;
-    this.compositeChaosStarLens();
-   }else if(this._lensDrawnKey!==lensKey){
-    this._lensDrawnKey=lensKey;
-    this.requestLensComposite();
-   }
-  }else{
+  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!info.isLens&&pad*2<=124?this.buildHwCursorCss(info,tool):'';
+  if(hwCss){
+   /* Desktop 0.0 ms native OS hardware cursor plane: completely bypasses WebKitGTK multi-process compositor lag */
+   this.applyHwCursor(canvas,hwCss,this._spriteKey);
+   if(this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
    if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
    this._lensState=null;this._lensDrawnKey='';
+  }else{
+   if(this._hwCursorTarget)this.clearHwCursor();
+   const clipTop=geo.ovTop+lane*laneH;
+   const cKey=`${geo.ovLeft.toFixed(1)}|${clipTop.toFixed(1)}|${rect.width.toFixed(1)}|${laneH.toFixed(1)}`;
+   if(this._spriteClipKey!==cKey){
+    this._spriteClipKey=cKey;
+    this.spriteClip.style.left=geo.ovLeft+'px';
+    this.spriteClip.style.top=clipTop+'px';
+    this.spriteClip.style.width=rect.width+'px';
+    this.spriteClip.style.height=laneH+'px';
+   }
+   if(wasHidden)this.spriteClip.style.display='block';
+   this.spriteEl.style.transform=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
+   if(info.isLens){
+    const lensKey=`${this._spriteKey}|${Math.round(cx*2)}|${Math.round(cy*2)}`;
+    this._lensState={info,canvas,overlay:this.overlay,cx,cy,rect,key:lensKey};
+    if(forceLens||wasHidden||info.rebuilt){
+     if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+     this._lensDrawnKey=lensKey;
+     this.compositeChaosStarLens();
+    }else if(this._lensDrawnKey!==lensKey){
+     this._lensDrawnKey=lensKey;
+     this.requestLensComposite();
+    }
+   }else{
+    if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+    this._lensState=null;this._lensDrawnKey='';
+   }
   }
   if(stereo&&ed.channel==='all'){
    this.ensureMirrorLayers(parent);
@@ -6310,7 +6376,7 @@ class SpectralPaint{
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.clearHwCursor(this.ed?.options?.detailCanvas);this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

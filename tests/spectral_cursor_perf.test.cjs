@@ -513,3 +513,170 @@ test('SPAINT-CURSOR-PARITY: Desktop bridge yields background prewarmer during po
   assert.match(css, /\.xwe-paint-cursor-sprite\{[^}]*will-change:transform[^}]*backface-visibility:hidden/,
     'cursor sprite uses GPU-promoted transform layer');
 });
+
+test('SPAINT-CURSOR-DESKTOP-HW: Desktop shell promotes static Spectral Paint tools (<=124px) to 0ms OS hardware cursor while preserving GPU sprite for live-lens Chaos Star & oversized brushes', () => {
+  const h = loadSpaintHarness({ width: 1200, height: 248 });
+  const { sp, ctx, detailCanvas } = h;
+  ctx.__XenDesktop = { isDesktop: true };
+  // Enable PNG data URL generation on mock canvases created by document.createElement
+  const origCreate = ctx.document.createElement;
+  let toDataUrlCalls = 0;
+  ctx.document.createElement = tag => {
+    const node = origCreate(tag);
+    if (String(tag).toLowerCase() === 'canvas') {
+      node.toDataURL = type => {
+        toDataUrlCalls++;
+        return `data:${type || 'image/png'};base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB`;
+      };
+    }
+    return node;
+  };
+  // Track setProperty / removeProperty on detailCanvas.style
+  let setPropCount = 0;
+  detailCanvas.style.setProperty = (k, v) => { detailCanvas.style[k] = v; setPropCount++; };
+  detailCanvas.style.removeProperty = k => { delete detailCanvas.style[k]; };
+
+  // 1. Static tool (brush, size=24 => pad=32 => 64px <= 124px): promotes to native OS hardware cursor
+  sp.tool = 'brush';
+  sp.size = 24;
+  sp.onHover({ currentTarget: detailCanvas, clientX: 300, clientY: 160, shiftKey: false, altKey: false });
+  assert.match(detailCanvas.style.cursor || '', /^url\("data:image\/png;base64,[^"]+"\) \d+ \d+, crosshair$/, 'Desktop Brush promotes to native OS hardware cursor');
+  assert.equal(sp.spriteClip.style.display, 'none', 'Redundant DOM spriteClip hidden when OS hardware cursor is active');
+  assert.equal(sp.mirrorClip.style.display, 'block', 'Stereo mirror ring stays active alongside hardware cursor');
+  assert.equal(sp.hzBadgeEl.style.display, 'block', 'Floating Hz badge stays active alongside hardware cursor');
+
+  // 100 rapid mouse moves must hit hardware-cursor cache (0 extra toDataURL, 0 style mutations)
+  const urlsAfterFirst = toDataUrlCalls;
+  const setsAfterFirst = setPropCount;
+  for (let i = 0; i < 100; i++) {
+    h.advanceNow(4);
+    sp.onHover({ currentTarget: detailCanvas, clientX: 200 + i * 3, clientY: 120 + (i % 150), shiftKey: false, altKey: false });
+  }
+  assert.equal(toDataUrlCalls, urlsAfterFirst, '100 hover moves encode 0 extra hardware-cursor PNGs');
+  assert.equal(setPropCount, setsAfterFirst, '100 hover moves perform 0 redundant cursor style mutations');
+
+  // 2. Static Morph Chaos Star ('transparent' / 'same'): promotes to native OS hardware cursor with ', none' fallback
+  sp.tool = 'morph';
+  sp.morphMode = 'push';
+  sp.morphAxis = 'free';
+  sp.morphCursor = 'transparent';
+  sp.size = 32;
+  sp.onHover({ currentTarget: detailCanvas, clientX: 320, clientY: 170, shiftKey: false, altKey: false });
+  assert.match(detailCanvas.style.cursor || '', /^url\("data:image\/png;base64,[^"]+"\) \d+ \d+, none$/, 'Desktop static Chaos Star promotes to native OS hardware cursor');
+  assert.equal(sp.spriteClip.style.display, 'none', 'Static Chaos Star hides duplicate GPU sprite on Desktop');
+
+  // 3. Live-lens Morph Chaos Star ('complement'): MUST fall back to GPU sprite and clear inline hardware cursor
+  sp.setMorphCursor('complement');
+  sp.onHover({ currentTarget: detailCanvas, clientX: 330, clientY: 175, shiftKey: false, altKey: false });
+  assert.equal(detailCanvas.style.cursor, undefined, 'Live-lens Complement clears inline hardware cursor');
+  assert.equal(sp.spriteClip.style.display, 'block', 'Live-lens Complement uses GPU sprite');
+
+  // 4. Oversized static brush (size=80 => pad*2 > 124px): MUST fall back to GPU sprite cleanly
+  sp.tool = 'brush';
+  sp.size = 80;
+  sp.onHover({ currentTarget: detailCanvas, clientX: 340, clientY: 180, shiftKey: false, altKey: false });
+  assert.equal(detailCanvas.style.cursor, undefined, 'Oversized brush (>124px) clears hardware cursor');
+  assert.equal(sp.spriteClip.style.display, 'block', 'Oversized brush (>124px) falls back to GPU sprite');
+
+  // 5. Back to small brush, then leave/dispose cleanly removes inline cursor
+  sp.size = 20;
+  sp.onHover({ currentTarget: detailCanvas, clientX: 350, clientY: 185, shiftKey: false, altKey: false });
+  assert.match(detailCanvas.style.cursor || '', /^url\("data:image\/png;base64,/);
+  sp.onLeave({ currentTarget: detailCanvas });
+  assert.equal(detailCanvas.style.cursor, undefined, 'onLeave clears inline hardware cursor');
+  sp.dispose();
+  assert.equal(sp._hwCursorCache, null, 'dispose releases hardware cursor cache');
+});
+
+test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball eliminates +1-frame rAF lag, 638k-px gradient redraws, layout reflows, and runs on GPU-composited layer', () => {
+  const bodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
+  const rackSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/02_bass_and_rack.js'), 'utf8');
+
+  // 1. W2e flushes __flushResonancePointerMotion(o) BEFORE reading o.current inside rAF loop Y()
+  const w2eIdx = bodiesSrc.indexOf('function W2e(');
+  assert.ok(w2eIdx > 0, 'W2e exists');
+  const w2eEnd = bodiesSrc.indexOf('function q2e(', w2eIdx);
+  const w2eSnippet = bodiesSrc.slice(w2eIdx, w2eEnd);
+  const flushPos = w2eSnippet.indexOf('__flushResonancePointerMotion(o)');
+  const readPos = w2eSnippet.indexOf('const X=o.current');
+  assert.ok(flushPos > 0 && readPos > flushPos, 'W2e flushes pending pointer motion BEFORE reading state in rAF (0 extra-frame lag)');
+  assert.match(w2eSnippet, /desynchronized:\s*!0|desynchronized:\s*true/, 'W2e requests low-latency desynchronized 2D context');
+
+  // 2. C2e renders cursor radial gradient into tiny 160x88 offscreen cache instead of full canvas resolution
+  const c2eIdx = bodiesSrc.indexOf('function C2e(');
+  assert.ok(c2eIdx > 0, 'C2e exists');
+  const c2eSnippet = bodiesSrc.slice(c2eIdx, c2eIdx + 1100);
+  assert.match(c2eSnippet, /gw=160,gh=88/, 'C2e uses 160x88 offscreen cache for smooth cursor radial gradient (45x fewer pixels)');
+
+  // 3. __xenDrawMainGridLayer delegates ball to __xenSyncGpuBall when mounted (no double ball)
+  assert.match(bodiesSrc, /t\.canvas&&typeof t\.canvas\.__xenSyncGpuBall==="function"/, 'Grid renderer syncs GPU-composited Wellenstarter-Ball and skips duplicate 2D arc');
+
+  // 4. Live Room rack caches bounding rects (0 reflows on pointermove) and mounts GPU-composited ball synchronously in mousemove
+  assert.match(rackSrc, /function __xenGetCachedRect\(/, 'Live Room caches getBoundingClientRect across mouse moves');
+  assert.match(rackSrc, /data-xen-wave-starter-ball":\s*"true"/, 'Live Room mounts GPU-composited Wellenstarter-Ball DOM layer');
+  assert.match(rackSrc, /__xenSyncGpuBall=/, 'Live Room attaches synchronous __xenSyncGpuBall updater on canvas');
+  assert.match(rackSrc, /syncBall\(t\.currentTarget,n,r\)/, 'Live Room updates GPU ball synchronously inside onCanvasMouseMove');
+});
+
+test('SPECTRAL-FORGE-CURSOR-PARITY: Spectral Forge promotes tool cursors to 0ms OS hardware cursor (<=124px), GPU sprite (>124px), 0 shadowBlur, 0 hover React re-renders, and 0 hover overlay redraws', () => {
+  const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+
+  // Extract __xenForgeDrawCursorShape and __xenForgeResolveCursor to exercise them in a mock DOM VM
+  const startIdx = labSrc.indexOf('const __xenForgeHwCursorCache=new Map');
+  const endIdx = labSrc.indexOf('function N5e(');
+  assert.ok(startIdx > 0 && endIdx > startIdx, 'Spectral Forge cursor helper block exists before N5e');
+  const helperCode = labSrc.slice(startIdx, endIdx);
+
+  let pngEncodes = 0;
+  const mockSandbox = {
+    Math, Map, Set, Array, Object, Number, String,
+    kB: () => [120, 200, 255],
+    document: {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          clearRect() {}, save() {}, restore() {}, beginPath() {}, arc() {}, ellipse() {},
+          moveTo() {}, lineTo() {}, stroke() {}, fill() {}, setLineDash() {},
+          strokeStyle: '', fillStyle: '', lineWidth: 1,
+        }),
+        toDataURL: () => { pngEncodes++; return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB'; },
+      }),
+    },
+  };
+  const vctx = vm.createContext(mockSandbox);
+  vm.runInContext(helperCode + '\nthis.__resolve = __xenForgeResolveCursor;', vctx);
+
+  // Small brush -> native OS hardware cursor
+  const hwBrush = vctx.__resolve({ brushSize: 20, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: false, grainSize: 0.5 });
+  assert.equal(hwBrush.mode, 'hw', 'Brush size 20 promotes to 0ms native OS hardware cursor');
+  assert.match(hwBrush.css, /^url\("data:image\/png;base64,[^"]+"\) \d+ \d+, crosshair$/);
+  // Cached second call performs 0 extra PNG encodes
+  const encodesAfterFirst = pngEncodes;
+  const hwBrushCached = vctx.__resolve({ brushSize: 20, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: false, grainSize: 0.5 });
+  assert.equal(hwBrushCached, hwBrush, 'Identical tool cursor spec hits LRU cache');
+  assert.equal(pngEncodes, encodesAfterFirst, 'Cached cursor performs 0 PNG re-encodes');
+
+  // Erase & grain modes also promote to native hardware cursor
+  assert.equal(vctx.__resolve({ brushSize: 24, zoomX: 1, zoomY: 1, eraseMode: true, hideEllipse: false, showGrain: false }).mode, 'hw', 'Eraser size 24 promotes to native hardware cursor');
+  assert.equal(vctx.__resolve({ brushSize: 18, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: true, grainSize: 0.4 }).mode, 'hw', 'Grain brush promotes to native hardware cursor');
+
+  // Huge brush (>124px full diameter) falls back cleanly to GPU sprite
+  const bigBrush = vctx.__resolve({ brushSize: 60, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: false });
+  assert.equal(bigBrush.mode, 'sprite', 'Oversized brush (size 60 => >124px with ticks) falls back cleanly to GPU sprite');
+  assert.equal(bigBrush.css, 'none');
+
+  // Verify N5e has 0 shadowBlur and uses cached stamp canvas
+  const n5eEnd = labSrc.indexOf('function O5e(');
+  const n5eSrc = labSrc.slice(endIdx, n5eEnd);
+  assert.ok(!n5eSrc.includes('shadowBlur'), 'Spectral Forge overlay N5e contains 0 WebKitGTK-stalling shadowBlur calls');
+  assert.ok(n5eSrc.includes('__xenForgeGetStampCanvas'), 'Spectral Forge stamp preview uses cached offscreen canvas');
+  assert.ok(n5eSrc.includes('skipCursor:SC'), 'Spectral Forge overlay supports skipCursor when hardware/GPU cursor handles tool reticle');
+
+  // Verify O5e hoverBus direct DOM update, t4e move predicate, and r4e cached rect + GPU sprite
+  assert.ok(labSrc.includes('hoverBus:'), 'O5e supports zero-rerender hoverBus DOM readout');
+  assert.ok(labSrc.includes('shouldRedrawOnMove'), 't4e skips full overlay redraws on plain hover mousemove');
+  assert.ok(labSrc.includes('data-forge-cursor-sprite":"true"'), 'r4e mounts GPU-composited cursor sprite for oversized brushes');
+  assert.ok(labSrc.includes('rectCacheRef'), 'r4e caches bounding client rect for 0 hover layout reflows');
+});
+

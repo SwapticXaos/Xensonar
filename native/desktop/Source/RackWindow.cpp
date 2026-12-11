@@ -7,8 +7,8 @@ const juce::Colour bg (0xff0d1418), panel (0xff15212a), accent (0xff31a3c4), tex
 
 struct EditorWindow : IconWindow
 {
-    EditorWindow (const juce::String& name, juce::AudioProcessor& p)
-        : IconWindow (name, bg, closeButton | minimiseButton)
+    EditorWindow (const juce::String& name, juce::AudioProcessor& p, std::function<void()> onCloseCb = {})
+        : IconWindow (name, bg, closeButton | minimiseButton), onClose (std::move (onCloseCb))
     {
         setUsingNativeTitleBar (true);
         juce::AudioProcessorEditor* ed = p.hasEditor() ? p.createEditorIfNeeded() : nullptr;
@@ -18,7 +18,12 @@ struct EditorWindow : IconWindow
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
     }
-    void closeButtonPressed() override { setVisible (false); }
+    void closeButtonPressed() override
+    {
+        setVisible (false);
+        if (onClose) onClose();
+    }
+    std::function<void()> onClose;
 };
 }
 
@@ -203,6 +208,36 @@ void RackWindow::openEditor (int uid)
     if (auto it = editors.find (uid); it != editors.end()) { it->second->setVisible (true); it->second->toFront (true); return; }
     if (auto* p = engine.getProcessor (uid))
         editors[uid] = std::make_unique<EditorWindow> (p->getName(), *p);
+}
+
+void RackWindow::openWaveEditor (const juce::String& stageKey)
+{
+    if (auto it = waveEditors.find (stageKey); it != waveEditors.end())
+    {
+        if (engine.getWavePluginProcessor (stageKey) != nullptr)
+        {
+            it->second->setVisible (true);
+            it->second->toFront (true);
+            return;
+        }
+        waveEditors.erase (it);
+    }
+    if (auto* p = engine.getWavePluginProcessor (stageKey))
+    {
+        waveEditors[stageKey] = std::make_unique<EditorWindow> (
+            engine.getWavePluginTitle (stageKey), *p,
+            [this, stageKey] { engine.notifyWavePluginWindowClosed (stageKey); });
+    }
+}
+
+void RackWindow::closeWaveEditor (const juce::String& stageKey)
+{
+    if (stageKey.isEmpty() || stageKey == "*")
+    {
+        waveEditors.clear();
+        return;
+    }
+    waveEditors.erase (stageKey);
 }
 
 void RackWindow::showAudioSettings()

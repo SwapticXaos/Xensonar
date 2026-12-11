@@ -101,7 +101,7 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  ctx.restore();return true;
 }
 function registry(){const r=dsp()?.getRegistry?.()||dsp()?.registry||[];return Array.isArray(r)?r:Object.entries(r).map(([type,v])=>({type,...v}))}
-function selectableEffects(){return registry().filter(e=>e.type!=='fadeIn'&&e.type!=='fadeOut')}
+function selectableEffects(){const hasVst=!!root.__XenDesktop?.wavePlugin;return registry().filter(e=>e.type!=='fadeIn'&&e.type!=='fadeOut'&&(!e.desktopOnly||hasVst))}
 function definitions(effect){const p=effect?.params||effect?.parameters||{};return Array.isArray(p)?p.map(x=>[x.key||x.id,x]):Object.entries(p).map(([key,value])=>[key,typeof value==='object'?value:{default:value}])}
 const ENGLISH_EFFECT_TEXT=Object.freeze({
  'Effekte':'Effects','Lautstärke & Dynamik':'Gain & Dynamics','Delay & Raum':'Delay & Space','Verzerrung & Amp':'Distortion & Amp','Stereo & Kanäle':'Stereo & Channels',
@@ -132,7 +132,7 @@ class Editor{
  this.meterPointerDown=e=>{if(e.button!==0)return;if(this.meterCanvas)this.meterCanvas.dataset.xweDownX=String(e.clientX);const region=this.meterPointerRegion(e);if(!region)return;this.beginEditPointer(e,region,this.meterCanvas)};
  this.meterDoubleClick=e=>{if(e.button!==0||!this.meterPointerRegion(e))return;if(this.meterCanvas){this.meterCanvas.dataset.xweSuppressClick='1';root.setTimeout(()=>{if(this.meterCanvas?.dataset.xweSuppressClick==='1')delete this.meterCanvas.dataset.xweSuppressClick},300)}this.stopAudio();this.options.stopSourcePreview?.();this.toggleGoldenMove(e,true)};
  this.bindMeterCanvas(options.meterCanvas);
- options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel, or portaled Spectral Paint popovers), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement,p=this.paint;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)||!!p?.toolsEl?.contains(e.target)||!!p?.bar?.contains(e.target)||!!p?.stampPerspPopover?.contains(e.target)||!!p?.donorPopover?.contains(e.target)||!!p?.loupePopover?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()})}
+ options.detailCanvas.addEventListener('pointerdown',this.editPointerDown,true);options.detailCanvas.addEventListener('dblclick',this.goldenDoubleClick,true);this.key=e=>this.handleKey(e);/* WAVE-KEYS-03: the edit keys belong to the editor when the LAST pointer press was inside its audio box (waveforms, Loop Mask, Taktometer, 'Wave Editor' button, editor panel, or portaled Spectral Paint popovers), even if the focus stayed on a button there */this.keyZone=e=>{const g=this.options.detailCanvas?.closest?.('[data-material-intake-gateway]')||this.options.detailCanvas?.parentElement,p=this.paint;this.pointerOwnsKeys=!!(g&&g.contains(e.target))||!!this.dialog?.contains(e.target)||!!p?.toolsEl?.contains(e.target)||!!p?.bar?.contains(e.target)||!!p?.stampPerspPopover?.contains(e.target)||!!p?.donorPopover?.contains(e.target)||!!p?.loupePopover?.contains(e.target)};this.listenKeys(forgeAwake);this.eqLastConfigs=new Map();this.eqUnsubscribe=root.__XenWaveOfflineEQ?.subscribe(()=>{let changed=false;for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;const cfg=root.__XenWaveOfflineEQ.get(n.eqSourceKey);if(this.eqLastConfigs.get(n.eqSourceKey)!==cfg){this.eqLastConfigs.set(n.eqSourceKey,cfg);changed=true}}if(changed)this.invalidate()});this.vstPlugins=[];this.vstPluginsLoaded=false;this.vstUnsubscribe=root.__XenDesktop?.wavePlugin?.onChanged?.(ev=>{if(!ev||!ev.stageKey)return;const node=this.nodes.find(n=>n.type==='vstPlugin'&&n.vstStageKey===ev.stageKey);if(!node)return;if(typeof ev.stateB64==='string')node.vstStateB64=ev.stateB64;node.vstStateRev=Number(ev.stateVersion)||((node.vstStateRev||0)+1);this.invalidate();if(ev.closed)this.setStatus((node.pluginName||'Plug-in')+' state saved · Preview FX or Apply / Bake.')});this.vstRackUnsubscribe=root.__XenDesktop?.onRackChanged?.(()=>{void this.refreshVstPlugins(true)});if(root.__XenDesktop?.wavePlugin)void this.refreshVstPlugins(false)}
  handleKey(e){/* WAVE-KEYS-01: a mouse click on the waveform or the Taktometer leaves the focus on the focusable Forge panel that hosts the canvases (not on the canvas), so Delete/Backspace/Space/arrows were ignored until a button was clicked; that host counts as the editor's own focus */const host=this.options.detailCanvas?.closest?.('[tabindex]');
   /* WAVE-KEYS-03 room separation: FORGE-SLEEP-01 removes this listener while the Forge is parked */if(!this.options.detailCanvas?.isConnected)return;
   const p=this.paint,inPaintUI=!!(p?.toolsEl?.contains(e.target)||p?.bar?.contains(e.target)||p?.stampPerspPopover?.contains(e.target)||p?.donorPopover?.contains(e.target)||p?.loupePopover?.contains(e.target));
@@ -1268,7 +1268,7 @@ class Editor{
     :root.requestAnimationFrame(run);
   }else run();
  }
- dispose(){this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ dispose(){this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.vstUnsubscribe?.();this.vstRackUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
@@ -1574,7 +1574,7 @@ class Editor{
   document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('[aria-checked="true"]')?.focus()||menu.querySelector('button')?.focus();
  }
  closeMenu(){this.menu?.remove();this.menu=null;if(this.menuOutside)document.removeEventListener('pointerdown',this.menuOutside,true);if(this.menuKey)document.removeEventListener('keydown',this.menuKey,true)}
- menuPage(page){this.closeMenu();const menu=$('div',{class:'xwe-menu',role:'menu','aria-label':'Wave Editor Context Menu'});this.menu=menu;const row=(label,action)=>menu.append(button(label,()=>{this.closeMenu();action()},{role:'menuitem'}));if(page!=='root')row('‹ Back',()=>this.menuPage('root'));menu.append($('div',{class:'xwe-menu-title'},page==='root'?'Wave Editor · Selection':page));if(page==='root'){row('Open Editor & Effect Chain',()=>this.open());row('Edit ›',()=>this.menuPage('Edit'));for(const c of [...new Set(selectableEffects().map(category))])if(c!=='Stereo & Channels')row(c+' ›',()=>this.menuPage(c));row('Stereo & Channels ›',()=>this.menuPage('Stereo & Channels'));row('Analyze · Peaks / RMS / Loudness',()=>{this.open();this.analyze()});row('Export Audio (WAV / FLAC)',()=>{this.open();void this.downloadWav()})}else if(page==='Edit'){for(const key of ['undo','redo','copy','cut','insert','overwrite','mix','delete','trim','split','insertSilence','silence','reverse','invert','normalize','dcRemove','fadeIn','fadeOut','trimSilence','stripSilence'])row(this.operationLabel(key),()=>{if(key==='insertSilence'){this.open();this.runEdit('insertSilence')}else if(key==='mix'){this.open();this.openMixPane()}else this.runEdit(key)});row('Envelope',()=>this.openVolumeEnvelope())}else if(page==='Stereo & Channels'){row('Both Channels Linked',()=>{this.open();this.setChannel('all')});row('Edit L Only',()=>{this.open();this.setChannel('L')});if(this.doc.channels.length>1)row('Edit R Only',()=>{this.open();this.setChannel('R')});row('Convert to Mono',()=>this.runEdit('toMono'));row('Convert to Stereo',()=>this.runEdit('toStereo'));if(this.doc.channels.length>1)row('Swap L ↔ R',()=>this.runEdit('swapChannels'));for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)})}else for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)});document.body.append(menu);const box=menu.getBoundingClientRect();menu.style.left=clamp(this.menuX,8,Math.max(8,innerWidth-box.width-8))+'px';menu.style.top=clamp(this.menuY,8,Math.max(8,innerHeight-box.height-8))+'px';this.menuOutside=e=>{if(!menu.contains(e.target))this.closeMenu()};this.menuKey=e=>{const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();this.closeMenu();this.contextTarget?.focus?.()}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}if(e.key==='ArrowLeft'&&page!=='root'){e.preventDefault();this.menuPage('root')}};document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('button')?.focus()}
+ menuPage(page){this.closeMenu();const menu=$('div',{class:'xwe-menu',role:'menu','aria-label':'Wave Editor Context Menu'});this.menu=menu;const row=(label,action)=>menu.append(button(label,()=>{this.closeMenu();action()},{role:'menuitem'}));if(page!=='root')row('‹ Back',()=>this.menuPage('root'));menu.append($('div',{class:'xwe-menu-title'},page==='root'?'Wave Editor · Selection':page));if(page==='root'){if(root.__XenDesktop?.wavePlugin&&!this.vstPluginsLoaded)void this.refreshVstPlugins(false);row('Open Editor & Effect Chain',()=>this.open());row('Edit ›',()=>this.menuPage('Edit'));for(const c of [...new Set(selectableEffects().map(category))])if(c!=='Stereo & Channels')row(c+' ›',()=>this.menuPage(c));row('Stereo & Channels ›',()=>this.menuPage('Stereo & Channels'));row('Analyze · Peaks / RMS / Loudness',()=>{this.open();this.analyze()});row('Export Audio (WAV / FLAC)',()=>{this.open();void this.downloadWav()})}else if(page==='Edit'){for(const key of ['undo','redo','copy','cut','insert','overwrite','mix','delete','trim','split','insertSilence','silence','reverse','invert','normalize','dcRemove','fadeIn','fadeOut','trimSilence','stripSilence'])row(this.operationLabel(key),()=>{if(key==='insertSilence'){this.open();this.runEdit('insertSilence')}else if(key==='mix'){this.open();this.openMixPane()}else this.runEdit(key)});row('Envelope',()=>this.openVolumeEnvelope())}else if(page==='VST3 / LV2 / AU Plug-ins'){if(this.vstPlugins?.length){for(const p of this.vstPlugins)row(p.name+(p.format?' · '+p.format:'')+(p.vendor?' ('+p.vendor+')':''),()=>{this.open();this.addVstPlugin(p)})}else row('No effect plug-ins scanned yet — Add empty stage',()=>{this.open();this.addVstPlugin()});row('Scan for VST3 / LV2 / AU Plug-ins…',()=>{root.__XenDesktop?.scanPlugins?.()})}else if(page==='Stereo & Channels'){row('Both Channels Linked',()=>{this.open();this.setChannel('all')});row('Edit L Only',()=>{this.open();this.setChannel('L')});if(this.doc.channels.length>1)row('Edit R Only',()=>{this.open();this.setChannel('R')});row('Convert to Mono',()=>this.runEdit('toMono'));row('Convert to Stereo',()=>this.runEdit('toStereo'));if(this.doc.channels.length>1)row('Swap L ↔ R',()=>this.runEdit('swapChannels'));for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)})}else for(const effect of selectableEffects().filter(x=>category(x)===page))row(displayEffect(effect),()=>{this.open();this.addNode(effect.type)});document.body.append(menu);const box=menu.getBoundingClientRect();menu.style.left=clamp(this.menuX,8,Math.max(8,innerWidth-box.width-8))+'px';menu.style.top=clamp(this.menuY,8,Math.max(8,innerHeight-box.height-8))+'px';this.menuOutside=e=>{if(!menu.contains(e.target))this.closeMenu()};this.menuKey=e=>{const items=[...menu.querySelectorAll('button')],index=items.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();this.closeMenu();this.contextTarget?.focus?.()}if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}if(e.key==='ArrowLeft'&&page!=='root'){e.preventDefault();this.menuPage('root')}};document.addEventListener('pointerdown',this.menuOutside,true);document.addEventListener('keydown',this.menuKey,true);menu.querySelector('button')?.focus()}
  open({silent=false,persist=true}={}){
   if(!this.doc)return;
   this.cancelAutoOpen();
@@ -1837,7 +1837,7 @@ class Editor{
  // W21: native per-effect Morph button is the sole focus control.
  this.morphFocusButton=null;
  fx.append(fxHeader);
- const fxControls=$('div',{class:'xwe-fx-controls'});const add=$('div',{class:'xwe-toolbar xwe-fx-add-bar',style:'padding:0 0 9px;border:0'});this.fxSelect=$('select',{'aria-label':'Add effect'});for(const effect of selectableEffects())this.fxSelect.append($('option',{value:effect.type},displayEffect(effect)));add.append(this.fxSelect,button('+ Effect',()=>this.addNode(this.fxSelect.value),{class:'xwe-btn-add-fx'}),button('Live-Room EQ · Offline',()=>this.addOfflineEQ(),{class:'xwe-btn-eq','aria-label':'Live-Room EQ · Offline',title:'Process offline PCM with the existing Live-Room EQ'}));this.bypassInput=$('input',{type:'checkbox',onchange:()=>{this.bypass=this.bypassInput.checked;this.invalidate()}});const bypass=$('label',{class:'xwe-bypass-toggle'},'Bypass Chain ');bypass.append(this.bypassInput);add.append(bypass);fxControls.append(add);this.chainElement=$('div',{class:'xwe-chain'});fxControls.append(this.chainElement);this.parametersElement=$('div',{class:'xwe-parameters'});fxControls.append(this.parametersElement);const laneHead=$('div',{class:'xwe-lane-head'});this.laneHead=laneHead;
+ const fxControls=$('div',{class:'xwe-fx-controls'});const add=$('div',{class:'xwe-toolbar xwe-fx-add-bar',style:'padding:0 0 9px;border:0'});this.fxSelect=$('select',{'aria-label':'Add effect'});for(const effect of selectableEffects())this.fxSelect.append($('option',{value:effect.type},displayEffect(effect)));add.append(this.fxSelect,button('+ Effect',()=>this.addNode(this.fxSelect.value),{class:'xwe-btn-add-fx'}),button('Live-Room EQ · Offline',()=>this.addOfflineEQ(),{class:'xwe-btn-eq','aria-label':'Live-Room EQ · Offline',title:'Process offline PCM with the existing Live-Room EQ'}));if(root.__XenDesktop?.wavePlugin)add.append(button('+ VST3 / LV2 / AU',()=>this.addVstPlugin(),{class:'xwe-btn-eq xwe-btn-vst','data-xwe-add-vst':'true','aria-label':'Add native VST3 / LV2 / AU plug-in',title:'Add a native VST3, LV2 or AudioUnit effect plug-in to the Offline Effect Chain (also works with Spectral FX-Brush)'}));this.bypassInput=$('input',{type:'checkbox',onchange:()=>{this.bypass=this.bypassInput.checked;this.invalidate()}});const bypass=$('label',{class:'xwe-bypass-toggle'},'Bypass Chain ');bypass.append(this.bypassInput);add.append(bypass);fxControls.append(add);this.chainElement=$('div',{class:'xwe-chain'});fxControls.append(this.chainElement);this.parametersElement=$('div',{class:'xwe-parameters'});fxControls.append(this.parametersElement);const laneHead=$('div',{class:'xwe-lane-head'});this.laneHead=laneHead;
  this.laneSelect=$('select',{'aria-label':'Automation Parameter',onchange:()=>{this.activeParam=this.laneSelect.value;this.syncParamLaneHighlights();this.requestMorphRefresh()}});
  this.interpolation=$('select',{'aria-label':'Interpolation',onchange:()=>{const lane=this.activeLane();if(lane){lane.interpolation=this.interpolation.value;this.invalidate();this.requestMorphRefresh()}}});
  this.interpolation.append($('option',{value:'linear'},'Linear'),$('option',{value:'hold'},'Steps'));
@@ -2456,7 +2456,51 @@ class Editor{
   if(!Number.isFinite(sv)||!Number.isFinite(ev)){this.syncRangeInputs();return false}
   return this.commitRangeSelection(Math.round(sv),Math.round(ev),pushUndo,true);
  }
- addNode(type){this.ensureScratchSelection();this.ensureEffectSelection();const effect=registry().find(x=>x.type===type);if(!effect)return;const params=Object.fromEntries(definitions(effect).map(([k,m])=>[k,m.default??m.defaultValue??0]));const node={id:'fx-'+(++serial),type,enabled:true,params,automation:{},targetRange:this.range(),channels:this.target(),version:1};if(type==='denoise'&&this.noiseProfile){node.noiseProfile=this.noiseProfile;node.params.profile=1}this.nodes.push(node);this.activeNode=node.id;this.activeParam=null;this.eqVisible=false;this.invalidate();this.refresh();this.setStatus(displayEffect(effect)+' added to FX chain · follows visible selection and channel.')}
+ addNode(type){if(type==='vstPlugin'){this.addVstPlugin();return}this.ensureScratchSelection();this.ensureEffectSelection();const effect=registry().find(x=>x.type===type);if(!effect)return;const params=Object.fromEntries(definitions(effect).map(([k,m])=>[k,m.default??m.defaultValue??0]));const node={id:'fx-'+(++serial),type,enabled:true,params,automation:{},targetRange:this.range(),channels:this.target(),version:1};if(type==='denoise'&&this.noiseProfile){node.noiseProfile=this.noiseProfile;node.params.profile=1}this.nodes.push(node);this.activeNode=node.id;this.activeParam=null;this.eqVisible=false;this.invalidate();this.refresh();this.setStatus(displayEffect(effect)+' added to FX chain · follows visible selection and channel.')}
+ async refreshVstPlugins(redraw=false){
+  const wp=root.__XenDesktop?.wavePlugin;if(!wp?.list)return [];
+  try{
+   const list=await wp.list();
+   this.vstPlugins=Array.isArray(list)?list:[];
+   this.vstPluginsLoaded=true;
+   if(redraw&&!this.disposed&&this.overlay&&this.currentNode()?.type==='vstPlugin')this.drawParameters();
+   return this.vstPlugins;
+  }catch{return this.vstPlugins||[]}
+ }
+ addVstPlugin(plugin=null){
+  if(!root.__XenDesktop?.wavePlugin){this.setStatus('VST3 / LV2 / AU plug-ins are available in the XenSonar Desktop app.');return}
+  this.ensureScratchSelection();this.ensureEffectSelection();
+  const effect=registry().find(x=>x.type==='vstPlugin');if(!effect)return;
+  const params=Object.fromEntries(definitions(effect).map(([k,m])=>[k,m.default??m.defaultValue??0]));
+  const id='vst-'+(++serial),stageKey='waveVst:'+(this.doc?.id||'doc')+':'+id;
+  const picked=plugin||this.vstPlugins?.[0]||null;
+  const node={id,type:'vstPlugin',enabled:true,vstStageKey:stageKey,pluginId:picked?.id||'',pluginName:picked?.name||'',pluginVendor:picked?.vendor||'',pluginFormat:picked?.format||'',vstStateB64:'',vstStateRev:1,params,automation:{},targetRange:this.range(),channels:this.target(),version:1};
+  this.nodes.push(node);this.activeNode=id;this.activeParam=null;this.eqVisible=false;
+  this.invalidate();this.refresh();
+  if(!this.vstPluginsLoaded){
+   void this.refreshVstPlugins(false).then(list=>{
+    if(this.disposed||!this.nodes.includes(node))return;
+    if(!node.pluginId&&list.length){
+     const p=list[0];node.pluginId=p.id;node.pluginName=p.name;node.pluginVendor=p.vendor||'';node.pluginFormat=p.format||'';
+     this.invalidate();if(this.overlay)this.refresh();
+    }else if(this.overlay&&this.currentNode()===node)this.drawParameters();
+   });
+  }
+  this.setStatus(picked?(picked.name+' ('+(picked.format||'Plug-in')+') added · Open Plugin UI, Preview FX, or Apply / Bake.'):'VST3 / LV2 / AU stage added · pick a plug-in or run Scan Plug-ins.');
+ }
+ async openVstEditor(node){
+  const wp=root.__XenDesktop?.wavePlugin;
+  if(!wp?.openEditor||!node)return;
+  if(!node.pluginId){this.setStatus('Select a VST3 / LV2 / AU plug-in first (or click Scan Plug-ins).');return}
+  this.setStatus('Opening '+(node.pluginName||'plug-in')+' UI…');
+  try{
+   const res=await wp.openEditor(node.vstStageKey,node.pluginId,node.vstStateB64||'');
+   if(!res||!res.ok){this.setStatus('Plug-in UI error: '+(res?.error||'could not open plug-in'));return}
+   if(typeof res.stateB64==='string'&&res.stateB64)node.vstStateB64=res.stateB64;
+   if(res.stateVersion)node.vstStateRev=Number(res.stateVersion);
+   this.setStatus((res.name||node.pluginName||'Plug-in')+' UI open · tweak parameters, then Preview FX or Apply / Bake.');
+  }catch(err){this.setStatus('Plug-in UI error: '+(err?.message||err))}
+ }
  addOfflineEQ(){this.ensureScratchSelection();this.ensureEffectSelection();
   const id='eq-'+(++serial),key='waveOffline:'+this.doc.id+':'+id;
   const node={id,type:'liveRoomEQ',enabled:true,eqSourceKey:key,targetRange:this.range(),channels:this.target(),params:{},automation:{},version:1};
@@ -2494,7 +2538,7 @@ class Editor{
    return expanded;
   });
  }
- releaseOfflineEQState(){for(const n of this.nodes){if(n.type!=='liveRoomEQ')continue;this.eqLastConfigs?.delete(n.eqSourceKey);root.__XenWaveOfflineEQ?.drop(n.eqSourceKey)}this.eqVisible=false}
+ releaseOfflineEQState(){for(const n of this.nodes){if(n.type==='liveRoomEQ'){this.eqLastConfigs?.delete(n.eqSourceKey);root.__XenWaveOfflineEQ?.drop(n.eqSourceKey)}else if(n.type==='vstPlugin'&&n.vstStageKey){void root.__XenDesktop?.wavePlugin?.close?.(n.vstStageKey)}}this.eqVisible=false}
  currentNode(){return this.nodes.find(x=>x.id===this.activeNode)}
  invalidate(){this.lastResult=null;this.lastResultScope=null;this.abort('choice');this.paint?.onChainChanged?.()}
  // A PCM revision alone does not identify a rendered selection. Keep the
@@ -2508,7 +2552,13 @@ class Editor{
  scopeMatches(scope){if(!scope||!this.doc)return false;const now=this.renderScope();return Object.keys(now).every(key=>Object.is(now[key],scope[key]))}
  cachedRender(){return this.lastResult&&this.scopeMatches(this.lastResultScope)?this.lastResult:null}
  openVolumeEnvelope(){this.open();this.ensureScratchSelection();this.addNode('gain');this.activeParam='gainDb';this.refresh()}
- drawChain(){this.retainExpandedScratchHeight();this.chainElement.replaceChildren();if(!this.nodes.length){this.chainElement.append($('div',{class:'xwe-small'},'No active effect stages. '+(this.activeWorkspace==='scratch'?'Scratchpad unchanged.':'Project unchanged.')));return}for(const [index,node] of this.nodes.entries()){const effect=registry().find(x=>x.type===node.type)||{label:node.type==='liveRoomEQ'?'Live-Room EQ · Offline':node.type},slot=$('div',{class:'xwe-node','data-active':String(node.id===this.activeNode)}),enabled=$('input',{type:'checkbox','aria-label':displayEffect(effect)+' enabled',onchange:()=>{node.enabled=enabled.checked;this.invalidate()}});enabled.checked=node.enabled;slot.append(enabled,button(displayEffect(effect),()=>{this.activeNode=node.id;this.activeParam=null;this.eqVisible=node.type==='liveRoomEQ';this.invalidate();this.refresh()}),button('‹',()=>{if(index){[this.nodes[index-1],this.nodes[index]]=[node,this.nodes[index-1]];this.invalidate();this.refresh() }},{title:'Move effect earlier'}),button('›',()=>{if(index<this.nodes.length-1){[this.nodes[index+1],this.nodes[index]]=[node,this.nodes[index+1]];this.invalidate();this.refresh()}},{title:'Move effect later'}),button('×',()=>{this.nodes.splice(index,1);if(node.type==='liveRoomEQ'){this.eqLastConfigs?.delete(node.eqSourceKey);root.__XenWaveOfflineEQ?.drop(node.eqSourceKey)}this.activeNode=this.nodes[Math.max(0,index-1)]?.id;this.eqVisible=this.currentNode()?.type==='liveRoomEQ';this.invalidate();this.refresh()},{title:'Remove effect'}));this.chainElement.append(slot)}}
+ nodeDisplayLabel(node){
+  if(node.type==='liveRoomEQ')return 'Live-Room EQ · Offline';
+  if(node.type==='vstPlugin')return node.pluginName?(node.pluginName+(node.pluginFormat?' · '+node.pluginFormat:'')):'VST3 / LV2 / AU Plug-in';
+  const effect=registry().find(x=>x.type===node.type)||{label:node.type};
+  return displayEffect(effect);
+ }
+ drawChain(){this.retainExpandedScratchHeight();this.chainElement.replaceChildren();if(!this.nodes.length){this.chainElement.append($('div',{class:'xwe-small'},'No active effect stages. '+(this.activeWorkspace==='scratch'?'Scratchpad unchanged.':'Project unchanged.')));return}for(const [index,node] of this.nodes.entries()){const label=this.nodeDisplayLabel(node),slot=$('div',{class:'xwe-node','data-active':String(node.id===this.activeNode)}),enabled=$('input',{type:'checkbox','aria-label':label+' enabled',onchange:()=>{node.enabled=enabled.checked;this.invalidate()}});enabled.checked=node.enabled;slot.append(enabled,button(label,()=>{this.activeNode=node.id;this.activeParam=null;this.eqVisible=node.type==='liveRoomEQ';this.invalidate();this.refresh()}),button('‹',()=>{if(index){[this.nodes[index-1],this.nodes[index]]=[node,this.nodes[index-1]];this.invalidate();this.refresh() }},{title:'Move effect earlier'}),button('›',()=>{if(index<this.nodes.length-1){[this.nodes[index+1],this.nodes[index]]=[node,this.nodes[index+1]];this.invalidate();this.refresh()}},{title:'Move effect later'}),button('×',()=>{this.nodes.splice(index,1);if(node.type==='liveRoomEQ'){this.eqLastConfigs?.delete(node.eqSourceKey);root.__XenWaveOfflineEQ?.drop(node.eqSourceKey)}else if(node.type==='vstPlugin'&&node.vstStageKey){void root.__XenDesktop?.wavePlugin?.close?.(node.vstStageKey)}this.activeNode=this.nodes[Math.max(0,index-1)]?.id;this.eqVisible=this.currentNode()?.type==='liveRoomEQ';this.invalidate();this.refresh()},{title:'Remove effect'}));this.chainElement.append(slot)}}
  drawParameters(){
   this.parametersElement.replaceChildren();
   this.laneSelect.replaceChildren();
@@ -2518,6 +2568,44 @@ class Editor{
   if(node.type==='liveRoomEQ'){
    this.curveHint.textContent='Original XenSonar Live-Room EQ · Offline. Paint in the EQ panel, then Preview FX or Apply / Bake.';
    return;
+  }
+  if(node.type==='vstPlugin'){
+   const row=$('div',{class:'xwe-field xwe-param-full','data-xwe-vst-row':'true'});
+   const sel=$('select',{'aria-label':'VST3 / LV2 / AU Plug-in','data-xwe-vst-select':'true'});
+   const list=this.vstPlugins||[];
+   if(!list.length){
+    sel.append($('option',{value:''},this.vstPluginsLoaded?'No effect plug-ins found — click Scan Plug-ins':'Loading scanned plug-ins…'));
+    if(!this.vstPluginsLoaded)void this.refreshVstPlugins(true);
+   }else{
+    sel.append($('option',{value:''},'— Choose VST3 / LV2 / AU effect ('+list.length+') —'));
+    for(const p of list){
+     const txt=p.name+(p.vendor?' · '+p.vendor:'')+(p.format?' ['+p.format+']':'');
+     sel.append($('option',{value:p.id},txt));
+    }
+    if(node.pluginId&&!list.some(p=>p.id===node.pluginId)){
+     sel.append($('option',{value:node.pluginId},(node.pluginName||node.pluginId)+' (not scanned)'));
+    }
+   }
+   sel.value=node.pluginId||'';
+   sel.addEventListener('change',()=>{
+    const prevKey=node.vstStageKey;
+    const picked=list.find(p=>p.id===sel.value)||null;
+    if(prevKey)void root.__XenDesktop?.wavePlugin?.close?.(prevKey);
+    node.pluginId=picked?.id||'';
+    node.pluginName=picked?.name||'';
+    node.pluginVendor=picked?.vendor||'';
+    node.pluginFormat=picked?.format||'';
+    node.vstStateB64='';
+    node.vstStateRev=(node.vstStateRev||0)+1;
+    this.invalidate();this.refresh();
+    if(picked)this.setStatus(picked.name+' selected · click Open Plugin UI, Preview FX, or Apply / Bake.');
+   });
+   const openBtn=button('Open Plugin UI',()=>void this.openVstEditor(node),{class:'xwe-primary','data-xwe-vst-open':'true',title:'Open the plug-in’s native VST3 / LV2 / AU window to tweak parameters'});
+   openBtn.disabled=!node.pluginId;
+   const scanBtn=button('Scan Plug-ins…',()=>{root.__XenDesktop?.scanPlugins?.()},{'data-xwe-vst-scan':'true',title:'Scan system folders for VST3, LV2 and AudioUnit plug-ins'});
+   const refreshBtn=button('↻',()=>{void this.refreshVstPlugins(true)},{title:'Refresh scanned plug-in list'});
+   row.append(sel,openBtn,scanBtn,refreshBtn);
+   this.parametersElement.append(row);
   }
   const effect=registry().find(x=>x.type===node.type);
   const defs=definitions(effect);
@@ -3407,7 +3495,7 @@ class Editor{
  async readProject(file){if(!file)return;if(this.warnUnappliedFx('Load Project'))return;if(!await this.commitPendingSpectral('Load Project'))return;try{const next=core().decodeProject(await file.arrayBuffer());await this.publish(next,'Project file loaded')}catch(error){this.setStatus(error.message)}}
  savePreset(){if(this.nodes.some(n=>n.type==='liveRoomEQ')){this.setStatus('Live-Room EQ: Apply / Bake before saving the chain preset. Offline curves must not be silently omitted.');return}const preset={version:'xen-wave-chain-w01',sampleRate:this.doc.sampleRate,origin:this.doc.selection.start,nodes:this.nodes};this.download(new Blob([JSON.stringify(preset,null,2)],{type:'application/json'}),'XenSonar_W01_Effect Chain.json');this.setStatus('Effect chain saved with absolute automation frames.')}
  loadPreset(){this.presetInput.click()}
- async readPreset(file){if(!file)return;if(this.warnUnappliedFx('Load Chain Preset'))return;if(!await this.commitPendingSpectral('Load Chain Preset'))return;try{const p=JSON.parse(await file.text());if(p.version!=='xen-wave-chain-w01'||!Array.isArray(p.nodes))throw Error('Not a W01 effect-chain preset.');const rate=this.doc.sampleRate/(p.sampleRate||this.doc.sampleRate),offset=this.doc.selection.start-(p.origin||0)*rate,allowed=new Set(registry().map(x=>x.type));this.releaseOfflineEQState();this.nodes=p.nodes.filter(n=>allowed.has(n.type)).map(n=>({...n,id:'fx-'+(++serial),targetRange:{start:clamp(Math.round(n.targetRange.start*rate+offset),0,this.doc.frames-1),end:clamp(Math.round(n.targetRange.end*rate+offset),1,this.doc.frames)},automation:Object.fromEntries(Object.entries(n.automation||{}).map(([key,lane])=>[key,{...lane,points:lane.points.map(q=>({...q,frame:Math.round(q.frame*rate+offset)}))}]))}));this.activeNode=this.nodes[0]?.id;this.invalidate();this.refresh();this.setStatus('Chain preset aligned to the current selection.')}catch(error){this.setStatus(error.message)}}
+ async readPreset(file){if(!file)return;if(this.warnUnappliedFx('Load Chain Preset'))return;if(!await this.commitPendingSpectral('Load Chain Preset'))return;try{const p=JSON.parse(await file.text());if(p.version!=='xen-wave-chain-w01'||!Array.isArray(p.nodes))throw Error('Not a W01 effect-chain preset.');const rate=this.doc.sampleRate/(p.sampleRate||this.doc.sampleRate),offset=this.doc.selection.start-(p.origin||0)*rate,allowed=new Set(selectableEffects().map(x=>x.type));this.releaseOfflineEQState();this.nodes=p.nodes.filter(n=>allowed.has(n.type)).map(n=>{const id=(n.type==='vstPlugin'?'vst-':'fx-')+(++serial);return {...n,id,...(n.type==='vstPlugin'?{vstStageKey:'waveVst:'+this.doc.id+':'+id,vstStateRev:1}:{}),targetRange:{start:clamp(Math.round(n.targetRange.start*rate+offset),0,this.doc.frames-1),end:clamp(Math.round(n.targetRange.end*rate+offset),1,this.doc.frames)},automation:Object.fromEntries(Object.entries(n.automation||{}).map(([key,lane])=>[key,{...lane,points:lane.points.map(q=>({...q,frame:Math.round(q.frame*rate+offset)}))}]))}});this.activeNode=this.nodes[0]?.id;this.invalidate();this.refresh();this.setStatus('Chain preset aligned to the current selection.')}catch(error){this.setStatus(error.message)}}
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
