@@ -7,10 +7,12 @@ exports.prepareDonorHybrid = prepareDonorHybrid;
 const realSpectrum_1 = require("../audio/realSpectrum");
 const donorSourceWindows_1 = require("./donorSourceWindows");
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 function measureSpectralLocation(samples, sampleRate, start, end) {
-const span = Math.max(1, end - start), frameSize = Math.min(4096, Math.max(512, 2 ** Math.floor(Math.log2(Math.min(span, 4096)))));
+const hiRes = isDesktopHiRes(), maxFft = hiRes ? 8192 : 4096, maxPos = hiRes ? 15 : 7;
+const span = Math.max(1, end - start), frameSize = Math.min(maxFft, Math.max(512, 2 ** Math.floor(Math.log2(Math.min(span, maxFft)))));
 const energy = [];
-const positions = Math.max(1, Math.min(7, Math.floor(span / Math.max(1, frameSize / 2))));
+const positions = Math.max(1, Math.min(maxPos, Math.floor(span / Math.max(1, frameSize / 2))));
 let total = 0, weightedLog = 0;
 for (let frame = 0; frame < positions; frame++) {
 const center = start + (frame + .5) / positions * span, from = Math.max(start, Math.min(end - frameSize, Math.round(center - frameSize / 2)));
@@ -77,7 +79,9 @@ const lo = Math.max(0, a - 1), hi = Math.min(marks.length - 1, a + 2);
 return model.sampleRate * (hi - lo) / Math.max(1, marks[hi] - marks[lo]);
 }
 async function prepareDonorHybrid(samples, sampleRate, body, modalAmount, modalReferenceHz = 220) {
-if (samples.length < 128 || samples.length > sampleRate * 8)
+const hiRes = isDesktopHiRes();
+const maxDurSec = hiRes ? 30 : 8;
+if (samples.length < 128 || samples.length > sampleRate * maxDurSec)
 return undefined;
 const pcm = new Float32Array(samples.length);
 let mean = 0;
@@ -89,7 +93,7 @@ for (let i = 0; i < pcm.length; i++) {
 pcm[i] = (Number.isFinite(samples[i]) ? samples[i] : 0) - mean;
 prefix[i + 1] = prefix[i] + pcm[i] * pcm[i];
 }
-const levelHop = Math.max(1, Math.round(sampleRate * .005));
+const levelHop = Math.max(1, Math.round(sampleRate * (hiRes ? .0025 : .005)));
 const radius = Math.max(Math.round(sampleRate * .012), Math.round(sampleRate * 2 / Math.max(35, body.referenceHz)));
 const levels = new Float32Array(Math.ceil(pcm.length / levelHop) + 1);
 let maximum = 0;

@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const OPERATION_TYPES=Object.freeze(['cut','delete','rippleDelete','trim','crop','silence','clear','reverse','invert','normalize','gain','amplify','fadeIn','fadeOut','dcRemove','insertSilence','insert','pasteInsert','overwrite','pasteOverwrite','replace','pasteReplace','mix','mixPaste','moveMix','moveInsert','toMono','mono','toStereo','stereo','swapChannels','split','trimSilence','stripSilence']);
-  const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024;
+  const VERSION = 1, DEFAULT_HISTORY_BYTES = 64 * 1024 * 1024, MAX_AUTO_HISTORY_BYTES = 512 * 1024 * 1024, DESKTOP_MAX_AUTO_HISTORY_BYTES = 1536 * 1024 * 1024;
   const MAX_FRAMES = 0x1fffffff;
   const finite = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -73,13 +73,16 @@
     const docBytes = channels.reduce((s, c) => s + c.byteLength, 0);
     /* STAB-01: the automatic undo budget also follows the device's memory (navigator.deviceMemory, GB, reported up to 8):
        64 MiB per GB, never above 512 MiB and never below the 64 MiB default. A 2 GB device no longer reserves 512 MiB for undo. */
-    const deviceGb = Number(root.navigator?.deviceMemory), autoCap = Number.isFinite(deviceGb) && deviceGb > 0 ? Math.max(DEFAULT_HISTORY_BYTES, Math.min(MAX_AUTO_HISTORY_BYTES, deviceGb * 64 * 1024 * 1024)) : MAX_AUTO_HISTORY_BYTES;
-    const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(autoCap, docBytes * 4));
+    const isDesk = !!root.__XenDesktop?.isDesktop;
+    const maxAutoBytes = isDesk ? DESKTOP_MAX_AUTO_HISTORY_BYTES : MAX_AUTO_HISTORY_BYTES;
+    const defaultMaxSteps = isDesk ? 128 : 64;
+    const deviceGb = Number(root.navigator?.deviceMemory), autoCap = isDesk ? maxAutoBytes : (Number.isFinite(deviceGb) && deviceGb > 0 ? Math.max(DEFAULT_HISTORY_BYTES, Math.min(maxAutoBytes, deviceGb * 64 * 1024 * 1024)) : maxAutoBytes);
+    const defaultMaxHistoryBytes = Math.max(DEFAULT_HISTORY_BYTES, Math.min(autoCap, docBytes * (isDesk ? 8 : 4)));
     const doc = {
       id:uid(), revision:0, sampleRate:sr, channels, frames:channels[0].length,
       original:{channels:channels.slice(),sampleRate:sr},
       selection:{start:0,end:channels[0].length}, viewport:{start:0,end:channels[0].length}, markers:[],
-      history:{past:[],future:[],bytes:0,maxBytes:Math.max(0,finite(options.maxHistoryBytes,defaultMaxHistoryBytes)),maxSteps:Math.max(1,Math.round(finite(options.maxHistorySteps,64))),dropped:0},
+      history:{past:[],future:[],bytes:0,maxBytes:Math.max(0,finite(options.maxHistoryBytes,defaultMaxHistoryBytes)),maxSteps:Math.max(1,Math.round(finite(options.maxHistorySteps,defaultMaxSteps))),dropped:0},
       label:wrapper?.label || source.label || source.fileName || 'Audio', lastOperation:null
     };
     if (meta?.version === VERSION) {

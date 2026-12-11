@@ -18,13 +18,14 @@ if (safeHi < safeLo)
 throw new Error("Donor window does not contain the complete spectral projection.");
 return { size, step, margin, lo, hi, safeLo, safeHi };
 }
+const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 function spectralFilmSize(model, runs, sampleRate) {
 const step = model.sampleRate / sampleRate, margin = step > 1.02 ? Math.min(256, Math.ceil(8 / (.96 / step))) : 1;
 const span = Math.min(...runs.map(r => r.sourceEnd - r.sourceStart));
 const capacity = Math.floor((span - margin * 2 - 3) / step);
 if (capacity < 32)
 throw new Error("Donor window too short for a coherent spectral projection.");
-return Math.min(4096, 2 ** Math.floor(Math.log2(capacity)));
+return Math.min(isDesktopHiRes() ? 8192 : 4096, 2 ** Math.floor(Math.log2(capacity)));
 }
 function filmSample(model, geometry, position, kernel = null) {
 if (geometry.step <= 1.02) {
@@ -135,8 +136,9 @@ re[(j + size / 2) % size] = sample(model, geometry, sourceCenter + (j - size / 2
 return { re, im };
 }
 function measureFilmEvidence(model, geometry, sampleRate) {
+const hiRes = isDesktopHiRes();
 const size = geometry.size, bins = size / 2 + 1, power = new Float64Array(bins);
-const count = geometry.safeHi - geometry.safeLo > model.sampleRate * .002 ? 5 : 1;
+const count = geometry.safeHi - geometry.safeLo > model.sampleRate * .002 ? (hiRes ? 11 : 5) : 1;
 for (let f = 0; f < count; f++) {
 const center = geometry.safeLo + (geometry.safeHi - geometry.safeLo) * (f + .5) / count;
 const { re, im } = readSpectralFilm(model, geometry, center);
@@ -160,7 +162,7 @@ const hz = k * sampleRate / size;
 if (hz >= 35 && hz <= sampleRate * .46)
 variance += power[k] * Math.log(hz / centroidHz) ** 2;
 }
-const envelope = new Float64Array(128), maxHz = sampleRate * .46;
+const envelope = new Float64Array(hiRes ? 256 : 128), maxHz = sampleRate * .46;
 for (let b = 0; b < envelope.length; b++) {
 const hz = 35 * (maxHz / 35) ** (b / (envelope.length - 1)), radius = Math.max(model.referenceHz * .7, hz * .12);
 const lo = Math.max(1, Math.floor((hz - radius) * size / sampleRate)), hi = Math.min(bins - 2, Math.ceil((hz + radius) * size / sampleRate));

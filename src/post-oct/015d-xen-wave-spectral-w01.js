@@ -7,12 +7,16 @@
 (function(root){'use strict';
 if(root.__XenWaveSpectral)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,MAX_ENTRIES=12,MAX_STATES=24,STALE_MS=4500;
+const N=4096,LOG2N=12,MIN_HZ=30,RANGE_DB=78,GAMMA=1.2,SLICE_MS=7,STALE_MS=4500;
+const isDesktop=()=>!!(root.__XenDesktop?.isDesktop);
+const maxEntriesNow=()=>isDesktop()?24:12;
+const maxStatesNow=()=>isDesktop()?48:24;
 /* SPEC-MEM-01: the per-state cache keeps only level bytes (and, for the newest states, the finished bitmap). A finished entry lets go of
    its PCM (chans/asset): before, 24 cached audio states each pinned a full-length copy of the song (L+R+mono+side) and two RGBA bitmaps,
    several GB on a long file, which crashed the tab. Budget = bytes of levels + bitmaps over all cached states; the newest states keep
    their bitmaps (0 ms Undo/Redo), older ones keep levels only (one LUT pass ≈ 2–5 ms when they come back). */
-const STATE_BUDGET_BYTES=160*1024*1024,KEEP_BITMAP_STATES=3;
+const stateBudgetBytesNow=()=>(isDesktop()?512:160)*1024*1024;
+const keepBitmapStatesNow=()=>isDesktop()?10:3;
 /* ---------- colour profiles ---------- */
 const SPECTRAL_PROFILES=Object.freeze({
  turquoise:{label:'Turquoise',stops:[[0,'#020617'],[.22,'#03202e'],[.45,'#0e5f74'],[.66,'#14b8c8'],[.84,'#67e8f9'],[1,'#f0fdff']]},
@@ -110,23 +114,23 @@ function dropBitmap(e){e.img=null;e.imgCtx=null;e.imgData=null;e.imgPx=null;e.re
 function releasePcm(e){if(e&&e.complete){e.nch=nchOf(e);e.chans=null;e.asset=null}}
 function evictState(key){
  const oldMap=stateCache.get(key);
- if(oldMap)for(const oldEntry of oldMap.values())queue.delete(oldEntry);
+ if(oldMap)for(const oldEntry of oldMap.values()){oldEntry.nativeCancelled=true;queue.delete(oldEntry)}
  stateCache.delete(key);
 }
 let trimPending=false,newestKey=null;
 /* newest states last: older ones lose their bitmaps, then (over budget) whole states go, oldest first; the newest state always stays */
 function trimStates(){
  trimPending=false;
- const keys=[...stateCache.keys()],n=keys.length;let total=0;
+ const keys=[...stateCache.keys()],n=keys.length,keepBm=keepBitmapStatesNow(),budget=stateBudgetBytesNow();let total=0;
  for(let i=0;i<n;i++){
   const m=stateCache.get(keys[i]);
   for(const e of m.values()){
-   if(i<n-KEEP_BITMAP_STATES&&e.img&&!queue.has(e))dropBitmap(e);
+   if(i<n-keepBm&&e.img&&!queue.has(e))dropBitmap(e);
    else if(e.complete&&e.imgData&&e.renderKey)e.imgData=e.imgPx=null;
    total+=entryBytes(e);
   }
  }
- for(let i=0;i<n-1&&total>STATE_BUDGET_BYTES;i++){
+ for(let i=0;i<n-1&&total>budget;i++){
   const m=stateCache.get(keys[i]);let bytes=0;for(const e of m.values())bytes+=entryBytes(e);
   evictState(keys[i]);total-=bytes;
  }
@@ -134,7 +138,8 @@ function trimStates(){
 function scheduleTrim(){if(trimPending)return;trimPending=true;(root.queueMicrotask||(f=>Promise.resolve().then(f)))(trimStates)}
 function touchStateMap(sk,map){
  if(stateCache.has(sk)){if(newestKey!==sk){stateCache.delete(sk);stateCache.set(sk,map);newestKey=sk;scheduleTrim()}return map}
- while(stateCache.size>=MAX_STATES)evictState(stateCache.keys().next().value);
+ const maxSt=maxStatesNow();
+ while(stateCache.size>=maxSt)evictState(stateCache.keys().next().value);
  stateCache.set(sk,map);newestKey=sk;scheduleTrim();return map;
 }
 function mapFor(asset,create=false){
@@ -224,8 +229,8 @@ function hasState(asset){const m=mapFor(asset,false);return !!(m&&m.size)}
 function retire(chans){
  const list=(chans||[]).filter(Boolean);if(!list.length)return 0;
  const uses=e=>!!e.chans&&e.chans.some(c=>list.includes(c));let n=0;
- for(const [sk,m] of stateCache)for(const [k,e] of m){if(!uses(e))continue;if(e.complete)releasePcm(e);else{queue.delete(e);m.delete(k);n++}}
- for(const e of queue)if(uses(e)){queue.delete(e);n++}
+ for(const [sk,m] of stateCache)for(const [k,e] of m){if(!uses(e))continue;if(e.complete)releasePcm(e);else{e.nativeCancelled=true;queue.delete(e);m.delete(k);n++}}
+ for(const e of queue)if(uses(e)){e.nativeCancelled=true;queue.delete(e);n++}
  return n;
 }
 /** diagnostics: what the cache holds right now */
@@ -361,7 +366,99 @@ function evictOneFromMap(map){
   const rank=(!ov&&!old.complete)?3:(!ov?2:(!old.complete?1:0));
   if(rank>victimRank||(rank===victimRank&&(!victim||(old.seen||0)<(victim.seen||0)))){victim=old;victimRank=rank}
  }
- if(victim){map.delete(victim.key);queue.delete(victim)}
+ if(victim){victim.nativeCancelled=true;map.delete(victim.key);queue.delete(victim)}
+}
+let nativeInFlightCount=0;
+function buildNativeSpecPayload(e){
+ const chans=e.chans,nch=Math.min(2,chans?.length||0);
+ if(!nch||!chans[0]?.length)return null;
+ const w=e.width,h=e.height,laneH=e.laneH,half=N>>1,off=e.off||0,chanLen=chans[0].length;
+ const c0=Math.round(e.start+.5/w*e.span)-off;
+ const c1=Math.round(e.start+(w-.5)/w*e.span)-off;
+ const sliceLo=clamp(c0-half,0,chanLen);
+ const sliceHi=clamp(c1+half,sliceLo,chanLen);
+ const sliceLen=sliceHi-sliceLo;
+ const packedLen=w*N;
+ const usePacked=sliceLen>packedLen;
+ const pcmLen=usePacked?packedLen:sliceLen;
+ const flags=usePacked?1:0;
+ const headerBytes=64;
+ const buf=new ArrayBuffer(headerBytes+nch*pcmLen*4);
+ const u8=new Uint8Array(buf);
+ u8[0]=0x58;u8[1]=0x53;u8[2]=0x50;u8[3]=0x43;// "XSPC"
+ const dv=new DataView(buf);
+ dv.setUint32(4,1,true);
+ dv.setUint32(8,flags,true);
+ dv.setUint32(12,nch,true);
+ dv.setUint32(16,N,true);
+ dv.setFloat64(20,e.sr||48000,true);
+ dv.setInt32(28,usePacked?0:(sliceLo+off),true);
+ dv.setInt32(32,pcmLen,true);
+ dv.setInt32(36,e.start|0,true);
+ dv.setInt32(40,e.span|0,true);
+ dv.setUint32(44,w>>>0,true);
+ dv.setUint32(48,h>>>0,true);
+ dv.setUint32(52,laneH>>>0,true);
+ dv.setFloat32(56,e.map.vlo,true);
+ dv.setFloat32(60,e.map.vhi,true);
+ const f32=new Float32Array(buf,headerBytes);
+ if(usePacked){
+  for(let c=0;c<nch;c++){
+   const src=chans[c],sLen=src.length,cBase=c*pcmLen;
+   for(let x=0;x<w;x++){
+    const centre=Math.round(e.start+(x+.5)/w*e.span)-off;
+    const s0=centre-half,dstBase=cBase+x*N;
+    const iStart=Math.max(0,-s0),iEnd=Math.min(N,sLen-s0);
+    if(iEnd>iStart)f32.set(src.subarray(s0+iStart,s0+iEnd),dstBase+iStart);
+   }
+  }
+ }else if(pcmLen>0){
+  for(let c=0;c<nch;c++){
+   const src=chans[c],avail=Math.min(pcmLen,Math.max(0,src.length-sliceLo));
+   if(avail>0)f32.set(src.subarray(sliceLo,sliceLo+avail),c*pcmLen);
+  }
+ }
+ return buf;
+}
+function tryLaunchNativeSpectrogram(e){
+ if(!isDesktop()||typeof root.fetch!=='function')return false;
+ if(e.complete||e.nativeInFlight||e.nativeFailed||e.nativeCancelled||!e.chans||e.chans.length>2)return false;
+ if((e.width-e.done)<48)return false;
+ const payload=buildNativeSpecPayload(e);
+ if(!payload)return false;
+ e.nativeInFlight=true;
+ nativeInFlightCount++;
+ queue.delete(e);
+ const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
+ const hdrs={'Content-Type':'application/octet-stream'};
+ if(tok)hdrs['X-Xen-Token']=tok;
+ root.fetch('/__xen_dsp_spectrogram',{method:'POST',headers:hdrs,body:payload}).then(resp=>{
+  if(!resp||!resp.ok)throw Error('native spectrogram http '+(resp?resp.status:0));
+  return resp.arrayBuffer();
+ }).then(ab=>{
+  e.nativeInFlight=false;
+  nativeInFlightCount=Math.max(0,nativeInFlightCount-1);
+  if(e.nativeCancelled||e.complete)return;
+  const bytes=new Uint8Array(ab);
+  if(bytes.length!==e.levels.length)throw Error('native spectrogram size mismatch');
+  e.levels.set(bytes);
+  e.exact.fill(1);
+  e.done=e.width;
+  e.stride=1;
+  e.complete=true;
+  e.dirtyMin=0;
+  e.dirtyMax=e.width-1;
+  e.version++;
+  e.lastWorked=now();
+  releasePcm(e);
+  for(const notify of e.owners)try{notify()}catch{}
+ }).catch(()=>{
+  e.nativeInFlight=false;
+  nativeInFlightCount=Math.max(0,nativeInFlightCount-1);
+  e.nativeFailed=true;
+  if(!e.nativeCancelled&&!e.complete&&e.chans){queue.add(e);schedule()}
+ });
+ return true;
 }
 function entryFor(asset,chans,range,width,height,fv){
  const map=mapFor(asset,true);
@@ -369,7 +466,7 @@ function entryFor(asset,chans,range,width,height,fv){
  const key=keyOf(range,width,height,chans.length,fv,sr);
  let e=map.get(key);
  if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||nchOf(e)!==chans.length||(e.off||0)!==off)){
-  queue.delete(e);map.delete(key);e=null;
+  e.nativeCancelled=true;queue.delete(e);map.delete(key);e=null;
  }
  const tNow=now();
  if(!e){
@@ -380,7 +477,8 @@ function entryFor(asset,chans,range,width,height,fv){
   for(const old of map.values()){
    if(!old.complete&&old.width===width&&old.height===height&&tNow-(old.seen||0)>120)queue.delete(old);
   }
-  while(map.size>=MAX_ENTRIES)evictOneFromMap(map);
+  const maxEnt=maxEntriesNow();
+  while(map.size>=maxEnt)evictOneFromMap(map);
   map.set(key,e);
  }else if(!e.complete){
   e.asset=asset;e.chans=chans;e.nch=chans.length;
@@ -548,7 +646,7 @@ function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onP
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
  if(onProgress)e.owners.add(onProgress);
- if(!e.complete){queue.add(e);schedule()}
+ if(!e.complete&&!e.nativeInFlight){if(!tryLaunchNativeSpectrogram(e)){queue.add(e);schedule()}}
  const gainDb=gain>0?20*Math.log10(gain):-120;
  ctx.drawImage(render(e,SPECTRAL_PROFILES[profile]?profile:'turquoise',gainDb),0,0,width,height);
  grid(ctx,e,width);
@@ -559,8 +657,8 @@ function progress(asset,range,width,height,channelCount,freqView=null){const e=m
 function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
  if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
- if(onProgress)e.owners.add(onProgress);if(!e.complete){queue.add(e);schedule()}
+ if(onProgress)e.owners.add(onProgress);if(!e.complete&&!e.nativeInFlight){if(!tryLaunchNativeSpectrogram(e)){queue.add(e);schedule()}}
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeInFlightCount>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

@@ -7,10 +7,12 @@ const a = values.filter(Number.isFinite).sort((x, y) => x - y);
 return a.length ? a[Math.floor(a.length / 2)] : 0;
 };
 const robustTolerance = (values, center, floor) => Math.max(floor, 4.5 * median(values.map(x => Math.abs(x - center))));
+const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 function envelopeDistance(a, b) {
 const x = a.formantEnvelope, y = b.formantEnvelope;
+const stride = isDesktopHiRes() ? 1 : 3;
 let dot = 0, xx = 0, yy = 0;
-for (let i = 0; i < Math.min(x.length, y.length); i += 3) {
+for (let i = 0; i < Math.min(x.length, y.length); i += stride) {
 dot += x[i] * y[i];
 xx += x[i] ** 2;
 yy += y[i] ** 2;
@@ -30,7 +32,8 @@ median(onsetFrames.map(f => f.pitchConfidence)) >= .6 &&
 median(onsetFrames.map(f => f.aperiodicity)) <= air + Math.max(.06, airTolerance));
 let representative = pool[0];
 let best = Infinity;
-for (const candidate of pool.filter((_, i) => i % Math.max(1, Math.ceil(pool.length / 48)) === 0)) {
+const hiRes = isDesktopHiRes();
+for (const candidate of pool.filter((_, i) => i % Math.max(1, Math.ceil(pool.length / (hiRes ? 96 : 48))) === 0)) {
 let cost = 0;
 for (const other of pool)
 cost += Math.min(1, envelopeDistance(candidate.frame, other.frame)) +
@@ -67,7 +70,7 @@ aperiodicity: median(frames.map(x => x.frame.aperiodicity)),
 level: median(frames.map(x => levelAt(x.frame.timeSec * sampleRate))), });
 }
 windows.sort((a, b) => b.endSample - b.startSample - (a.endSample - a.startSample));
-const chosen = windows.slice(0, 12).sort((a, b) => a.startSample - b.startSample);
+const chosen = windows.slice(0, hiRes ? 24 : 12).sort((a, b) => a.startSample - b.startSample);
 chosen.forEach((w, i) => { w.id = i; });
 const fallback = chosen.length === 0;
 if (fallback)

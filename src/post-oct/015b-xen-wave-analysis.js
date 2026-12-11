@@ -283,9 +283,11 @@ function __xenAnalysisWorkerMain(){
 }
 /* At most 2 minutes go to one worker (the caller cuts them); samples are mono Float32Array and are transferred, never kept. */
 const __XEN_AUDIO_ANALYSIS_MAX_SEC=120;
+const __XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC=1800;
+const __xenAudioAnalysisMaxSec=()=>globalThis.__XenDesktop?.isDesktop?__XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC:__XEN_AUDIO_ANALYSIS_MAX_SEC;
 function __xenAudioAnalysisRun(samples,sampleRate,{signal,onProgress=()=>{}}={}){
   const code=[__xenAnalysisToolsFactory.toString(),__audioCarrierAnalysisFactory.toString(),__audioAnalysisFactory.toString(),'('+__xenAnalysisWorkerMain.toString()+')();'].join('\n');
   return __xenRunBlobWorker({code,payload:{samples,sampleRate},transfer:[samples.buffer],signal,onProgress,timeoutMs:240000,timeoutMessage:'The analysis is taking too long. Please select a shorter range.',errorMessage:'Audio analysis failed.'});
 }
 globalThis.__audioCarrierAnalysisFactory=__audioCarrierAnalysisFactory;
-Object.freeze({MAX_SEC:__XEN_AUDIO_ANALYSIS_MAX_SEC,run:__xenAudioAnalysisRun,time:__analysisTime,text:__analysisText,carrierAnalysisFactory:__audioCarrierAnalysisFactory});
+Object.freeze({get MAX_SEC(){return __xenAudioAnalysisMaxSec()},run:__xenAudioAnalysisRun,time:__analysisTime,text:__analysisText,carrierAnalysisFactory:__audioCarrierAnalysisFactory});

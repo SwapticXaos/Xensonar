@@ -69,7 +69,7 @@
     const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
     const db = value => Math.pow(10,value/20);
     const TAU = Math.PI*2;
-    const MAX_TAIL_SECONDS = 20;
+    const MAX_TAIL_SECONDS = globalThis.__xenDesktopHiRes ? 60 : 20;
     let sampleRate = 48000;
     const repair = globalThis.__XenWaveRepairDSP && typeof globalThis.__XenWaveRepairDSP.factory === 'function' ? globalThis.__XenWaveRepairDSP.factory() : null;
     function fail(message) { throw new Error(message); }
@@ -1117,7 +1117,8 @@
     const wetAt=laneEval(node,'wet');
     if(!length||node.enabled===false||node.bypass===true||(!wetAt&&v.wet!==undefined&&v.wet<=0))return {channels,report:{id:node.id,type:node.type,neutral:true}};
     const idx=channels.length===2&&node.channels==='L'?[0]:channels.length===2&&node.channels==='R'?[1]:channels.map((_,i)=>i);
-    const mode=request.tailMode||'truncate',tail=mode==='truncate'?0:Math.ceil(Math.min(20,GRAPH[node.type].tail(v))*request.sampleRate),size=length+tail;
+    const maxTailSec=global.__XenDesktop?.isDesktop?60:20;
+    const mode=request.tailMode||'truncate',tail=mode==='truncate'?0:Math.ceil(Math.min(maxTailSec,GRAPH[node.type].tail(v))*request.sampleRate),size=length+tail;
     const input=idx.map(c=>{const a=new Float32Array(size);a.set(channels[c].subarray(start,end));return a});
     const full=await GRAPH[node.type].run(input,request.sampleRate,{...v,wet:1}),out=full.map((ch,k)=>{const x=input[k],y=new Float32Array(size);for(let i=0;i<size;i++){const w=wetAt?wetAt(start+i):(v.wet??1);y[i]=x[i]*(1-w)+ch[i]*w}return y});
     if(tail){const fade=Math.min(tail,Math.ceil(request.sampleRate*.02));for(const ch of out)for(let i=0;i<fade;i++)ch[size-fade+i]*=(fade-1-i)/Math.max(1,fade-1)}
@@ -1145,7 +1146,8 @@
         if(!Array.isArray(request.channels)||request.channels.length<1||request.channels.length>2) throw new TypeError('W01 benötigt ein oder zwei PCM-Kanäle.');
         const frames=request.channels[0].length;
         request.channels.forEach(channel=>{if(!(channel instanceof Float32Array)||channel.length!==frames) throw new TypeError('PCM-Kanäle müssen gleich lange Float32Arrays sein.');});
-        if(frames*request.channels.length*4>512*1024*1024) throw new RangeError('Projekt überschreitet das W01-Renderlimit von 512 MiB PCM.');
+        const maxPcmMiB=global.__XenDesktop?.isDesktop?1024:512;
+        if(frames*request.channels.length*4>maxPcmMiB*1024*1024) throw new RangeError('Projekt überschreitet das W01-Renderlimit von '+maxPcmMiB+' MiB PCM.');
         validateRange(request.range,frames);
         if(!Array.isArray(request.nodes)) throw new TypeError('Effektkette muss ein Array sein.');
         if(!['truncate','overlay','extend'].includes(request.tailMode||'truncate')) throw new TypeError('Unbekannter Tail-Modus.');
@@ -1156,7 +1158,8 @@
       } catch(error) {reject(error);return;}
       if(jobs.has(job.jobId)) jobs.get(job.jobId).cancel('Gleichnamiger Renderauftrag ersetzt.');
       if(!workerURL) {
-        const fftPrelude=(typeof global.__XenFFT?.workerSource==='function'?global.__XenFFT.workerSource()+'\n':'')+(typeof global.__XenWaveRepairDSP?.workerSource==='function'?global.__XenWaveRepairDSP.workerSource()+'\n':'');
+        const desktopPrelude=global.__XenDesktop?.isDesktop?'globalThis.__xenDesktopHiRes=true;\n':'';
+        const fftPrelude=desktopPrelude+(typeof global.__XenFFT?.workerSource==='function'?global.__XenFFT.workerSource()+'\n':'')+(typeof global.__XenWaveRepairDSP?.workerSource==='function'?global.__XenWaveRepairDSP.workerSource()+'\n':'');
         const source="'use strict';"+fftPrelude+"const registry=("+makeRegistry.toString()+")();const engine=("+workerEngine.toString()+")(registry);self.onmessage=function(event){try{const result=engine.execute(event.data,function(progress){self.postMessage({kind:'progress',progress:progress});});self.postMessage({kind:'result',result:result},result.channels.map(function(c){return c.buffer;}));}catch(error){self.postMessage({kind:'error',name:error.name,message:error.message,stack:error.stack});}};";
         workerURL=global.URL.createObjectURL(new Blob([source],{type:'application/javascript'}));
         global.__XenWorker?.trackUrl?.(workerURL);

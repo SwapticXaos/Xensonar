@@ -673,6 +673,9 @@
     'xen-material-phase-v1',
     'xensonar-myzel-g',
     'xen-psylab-v1',
+    'xensonar-master-pcm-v2',
+    'xensonar-stems-pcm-v1',
+    'xen-mt-capture',
   ]);
 
   /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
@@ -681,7 +684,6 @@
     constructor(ctx) { this._ctx = ctx; this._processors = new Map(); this._loaded = new Map(); }
     addModule(url) {
       const ctx = this._ctx;
-      if (!ctx._worklets) return Promise.reject(new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError'));
       const key = String(url);
       if (this._loaded.has(key)) return this._loaded.get(key);
       const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((rawCode) => {
@@ -698,10 +700,15 @@
         }
         let allNative = found.size > 0;
         for (const [name, d] of found) {
-          this._processors.set(name, Array.from(d || []));
           if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
         }
-        if (ctx._transport.stamps && allNative) return;
+        if (!ctx._worklets && !allNative) {
+          throw new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError');
+        }
+        for (const [name, d] of found) {
+          this._processors.set(name, Array.from(d || []));
+        }
+        if ((ctx._transport.stamps || !ctx._worklets) && allNative) return;
         // Isolate each module in its own lexical scope (matching ES module isolation in Chromium)
         // so minified top-level bindings across different worklets never overwrite each other in JSC.
         ctx._send(['module', '(function(){\n' + code + '\n})();']);
@@ -811,6 +818,8 @@
     }
     postMessage(data) {
       const n = this._node, ctx = n._ctx;
+      // Native C++ capture worklets own preallocated buffers and never need JS transfer blocks recycled over IPC.
+      if (data && data.kind === 'recycle' && NATIVE_WORKLET_PROCESSORS.has(n._workletName)) return;
       // Non-blocking async upload + latest-wins bouncer for HOLD_TIMBRE PCM swaps so horizontal
       // drag modulation never stalls WebKitGTK's UI thread with synchronous XMLHttpRequest.
       if (data && data.type === 'HOLD_TIMBRE' && data.tap && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
@@ -875,6 +884,7 @@
       const spec = { name, numberOfInputs: nIn, numberOfOutputs: nOut, params, parameterData: data, processorOptions: JSON.stringify(enc(forProcessor, ctx)) };
       if (occ) spec.outputChannelCount = occ;
       super(ctx, 'worklet', nIn, nOut, { spec: JSON.stringify(spec) }, { count: o.channelCount ?? 2, mode: o.channelCountMode ?? 'max', interp: o.channelInterpretation ?? 'speakers' });
+      this._workletName = name;
       for (const k of ['channelCount', 'channelCountMode', 'channelInterpretation']) if (o[k] !== undefined) this[k] = o[k];
       const map = new Map();
       for (const [pn, def, min, max, rate] of params) {
@@ -1258,9 +1268,55 @@
     createPeriodicWave(real, imag, o = {}) { return new NativePeriodicWave(this, real, imag, o.disableNormalization); }
     createBuffer(ch, len, sr) { return new AudioBuffer({ numberOfChannels: ch, length: len, sampleRate: sr }); }
     decodeAudioData(data, ok, err) {
-      // decoded (and resampled to this context's rate) in the web view, like any AudioBuffer
-      const off = new Real.OfflineAudioContext(1, 1, this._sampleRate);
-      const p = off.decodeAudioData(data);
+      const targetSr = this._sampleRate;
+      const webFallback = (buf) => {
+        const off = new Real.OfflineAudioContext(1, 1, targetSr);
+        return off.decodeAudioData(buf);
+      };
+      const resampleCubic = (src, srcSr, dstSr) => {
+        const srcLen = src.length;
+        const dstLen = Math.max(1, Math.round((srcLen * dstSr) / srcSr));
+        const out = new Float32Array(dstLen);
+        const ratio = srcSr / dstSr;
+        const last = srcLen - 1;
+        for (let i = 0; i < dstLen; i++) {
+          const pos = i * ratio;
+          const idx = Math.floor(pos);
+          const t = pos - idx;
+          const s0 = src[idx > 0 ? idx - 1 : 0];
+          const s1 = src[idx <= last ? idx : last];
+          const s2 = src[idx + 1 <= last ? idx + 1 : last];
+          const s3 = src[idx + 2 <= last ? idx + 2 : last];
+          const a0 = -0.5 * s0 + 1.5 * s1 - 1.5 * s2 + 0.5 * s3;
+          const a1 = s0 - 2.5 * s1 + 2.0 * s2 - 0.5 * s3;
+          const a2 = -0.5 * s0 + 0.5 * s2;
+          out[i] = ((a0 * t + a1) * t + a2) * t + s1;
+        }
+        return out;
+      };
+      const desk = root.__XenDesktop;
+      let p;
+      if (desk && desk.isDesktop && typeof desk.decodeAudio === 'function' && data && data.byteLength >= 12) {
+        const fallbackCopy = data instanceof ArrayBuffer
+          ? data.slice(0)
+          : (ArrayBuffer.isView(data) ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : null);
+        p = Promise.resolve().then(() => desk.decodeAudio(data)).then((decRes) => {
+          if (decRes && Array.isArray(decRes.channels) && decRes.channels.length >= 1 && decRes.frames > 0 && decRes.sampleRate > 0) {
+            const numCh = decRes.channels.length;
+            const sameRate = Math.abs(decRes.sampleRate - targetSr) < 0.5;
+            const outLen = sameRate ? decRes.frames : Math.max(1, Math.round((decRes.frames * targetSr) / decRes.sampleRate));
+            const abuf = this.createBuffer(numCh, outLen, targetSr);
+            for (let c = 0; c < numCh; c++) {
+              const ch = decRes.channels[c];
+              abuf.getChannelData(c).set(sameRate ? ch : resampleCubic(ch, decRes.sampleRate, targetSr));
+            }
+            return abuf;
+          }
+          return webFallback(fallbackCopy || data);
+        }, () => webFallback(fallbackCopy || data));
+      } else {
+        p = webFallback(data);
+      }
       if (ok || err) p.then((b) => ok?.(b), (e) => err?.(e));
       return p;
     }

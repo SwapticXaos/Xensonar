@@ -1054,10 +1054,10 @@ var __F350Donor=(()=>{
  const check=o=>{if(o?.isCancelled?.())throw new DOMException('Donor-Berechnung abgebrochen.','AbortError');};
  const cache=new WeakMap();
  const fft=(re,im,inverse=false)=>globalThis.__XenFFT.fft(re,im,inverse);
- function pitch(samples,sr,center){
+ function pitch(samples,sr,center,hiRes=false){
   // A low-pass decimated autocorrelation, with the first strong local maximum
   // preferred over its octave/subharmonic. A noisy source can stay unpitched.
-  const stride=Math.max(1,Math.floor(sr/10000)),rate=sr/stride,n=Math.round(rate*.055),a=new Float64Array(n);
+  const stride=Math.max(1,Math.floor(sr/(hiRes?20000:10000))),rate=sr/stride,n=Math.round(rate*.055),a=new Float64Array(n);
   const start=Math.round(center-n*stride/2);let mean=0;
   for(let i=0;i<n;i++){let v=0,count=0;for(let j=0;j<stride;j++){const at=start+i*stride+j;if(at>=0&&at<samples.length){v+=samples[at];count++;}}a[i]=count?v/count:0;mean+=a[i];}mean/=n;
   for(let i=0;i<n;i++)a[i]-=mean;
@@ -1072,23 +1072,26 @@ var __F350Donor=(()=>{
  }
  async function prepare(samples,sr,options={}){
   check(options);
-  if(!(sr>=8000&&sr<=192000)||samples.length<128||samples.length>sr*8.01)throw Error("Donor grains require a selection between 128 samples and 8 seconds.");
+  const hiRes=!!(typeof globalThis!=='undefined'&&globalThis.__XenDesktop?.isDesktop);
+  const maxDur=hiRes?30.01:8.01;
+  if(!(sr>=8000&&sr<=192000)||samples.length<128||samples.length>sr*maxDur)throw Error(`Donor grains require a selection between 128 samples and ${hiRes?30:8} seconds.`);
   const pcm=new Float32Array(samples.length),prefix=new Float64Array(samples.length+1);let mean=0;
   for(let i=0;i<samples.length;i++)mean+=Number.isFinite(samples[i])?samples[i]:0;mean/=samples.length;
   for(let i=0;i<pcm.length;i++){pcm[i]=(Number.isFinite(samples[i])?samples[i]:0)-mean;prefix[i+1]=prefix[i]+pcm[i]*pcm[i];}
-  const hop=Math.max(1,Math.round(sr*.020)),radius=Math.max(64,Math.round(sr*.025)),nodes=[];
-  const fftSize=2**Math.ceil(Math.log2(Math.min(4096,Math.max(512,sr*.045))));
+  const hop=Math.max(1,Math.round(sr*(hiRes?.010:.020))),radius=Math.max(64,Math.round(sr*.025)),nodes=[];
+  const fftSize=2**Math.ceil(Math.log2(Math.min(hiRes?8192:4096,Math.max(512,sr*(hiRes?.09:.045)))));
+  const envBands=hiRes?64:32,maxPeaks=hiRes?24:12;
   const re=new Float64Array(fftSize),im=new Float64Array(fftSize);let maxRms=0;
   for(let c=0;c<pcm.length;c+=hop){
    check(options);const a=Math.max(0,c-radius),b=Math.min(pcm.length,c+radius),rms=Math.sqrt((prefix[b]-prefix[a])/Math.max(1,b-a));maxRms=Math.max(maxRms,rms);
-   const p=pitch(pcm,sr,c);re.fill(0);im.fill(0);
+   const p=pitch(pcm,sr,c,hiRes);re.fill(0);im.fill(0);
    for(let j=0;j<fftSize;j++)re[j]=(pcm[c+j-Math.floor(fftSize/2)]??0)*(.5-.5*Math.cos(2*Math.PI*j/(fftSize-1)));fft(re,im);
-   const env=new Array(32).fill(0),peaks=[];let energy=0,logPower=0,centroid=0;
-   for(let k=1;k<fftSize/2;k++){const hz=k*sr/fftSize,power=re[k]*re[k]+im[k]*im[k];energy+=power;logPower+=Math.log(power+1e-24);centroid+=power*hz;const band=clamp(Math.floor(Math.log(Math.max(40,hz)/40)/Math.log(sr*.48/40)*32),0,31);env[band]+=power;if(k>1&&k<fftSize/2-1&&power>re[k-1]**2+im[k-1]**2&&power>=re[k+1]**2+im[k+1]**2)peaks.push({hz,amplitude:Math.sqrt(power)});}
+   const env=new Array(envBands).fill(0),peaks=[];let energy=0,logPower=0,centroid=0;
+   for(let k=1;k<fftSize/2;k++){const hz=k*sr/fftSize,power=re[k]*re[k]+im[k]*im[k];energy+=power;logPower+=Math.log(power+1e-24);centroid+=power*hz;const band=clamp(Math.floor(Math.log(Math.max(40,hz)/40)/Math.log(sr*.48/40)*envBands),0,envBands-1);env[band]+=power;if(k>1&&k<fftSize/2-1&&power>re[k-1]**2+im[k-1]**2&&power>=re[k+1]**2+im[k+1]**2)peaks.push({hz,amplitude:Math.sqrt(power)});}
    const flatness=Math.exp(logPower/Math.max(1,fftSize/2-1))/Math.max(1e-24,energy/(fftSize/2-1));
-   const sum=env.reduce((s,x)=>s+x,0);for(let j=0;j<32;j++)env[j]=Math.sqrt(env[j]/Math.max(1e-24,sum));
+   const sum=env.reduce((s,x)=>s+x,0);for(let j=0;j<envBands;j++)env[j]=Math.sqrt(env[j]/Math.max(1e-24,sum));
    peaks.sort((a,b)=>b.amplitude-a.amplitude);
-   nodes.push({id:nodes.length,center:c,timeSec:c/sr,rms,f0Hz:p.hz,pitchConfidence:p.confidence,aperiodicity:p.hz?clamp(1-p.confidence+Math.sqrt(flatness)*.4,0,1):1,centroidHz:centroid/Math.max(1e-24,energy),formantEnvelope:env,harmonicAmplitudes:[],spectralPeaks:peaks.slice(0,12),role:'sustain',attackStart:null,attackEnd:null});
+   nodes.push({id:nodes.length,center:c,timeSec:c/sr,rms,f0Hz:p.hz,pitchConfidence:p.confidence,aperiodicity:p.hz?clamp(1-p.confidence+Math.sqrt(flatness)*.4,0,1):1,centroidHz:centroid/Math.max(1e-24,energy),formantEnvelope:env,harmonicAmplitudes:[],spectralPeaks:peaks.slice(0,maxPeaks),role:'sustain',attackStart:null,attackEnd:null});
    if(nodes.length%6===0){options.onProgress?.(.8*c/pcm.length);await yieldTask();}
   }
   if(maxRms<1e-7)throw Error("The donor selection contains no usable audio signal.");

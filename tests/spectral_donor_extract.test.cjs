@@ -382,3 +382,146 @@ test('02_donor_routing_and_hearing.js exposes activate() and notifies Donor Libr
   assert.match(src, /async activate\s*\(/, '__XenDonorAccess must expose async activate() for direct Forge Carrier Donor loading');
   assert.match(src, /setSpectralEmbodimentSourceAsset/, 'activate() must update the Forge spectral embodiment source asset');
 });
+
+test('Desktop Hi-Res Extract Timbre: prepDonor harmonic-comb f0, 30s Desktop cap, XEXT v1 encoding, and /__xen_dsp_extract async upgrade awaited by save/activate', async () => {
+  /* 1. Verify prepDonor highRes harmonic-comb f0 refinement vs standard browser mode */
+  const sbBrowser = loadSpectralRuntime();
+  const core = sbBrowser.__XenSpectralPaintCore;
+  const sr = 48000;
+  const frames = Math.round(sr * 0.5);
+  const sig = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    const t = i / sr;
+    sig[i] =
+      0.35 * Math.sin(2 * Math.PI * 220 * t) +
+      0.28 * Math.sin(2 * Math.PI * 440 * t) +
+      0.22 * Math.sin(2 * Math.PI * 660 * t) +
+      0.16 * Math.sin(2 * Math.PI * 880 * t) +
+      0.12 * Math.sin(2 * Math.PI * 1100 * t);
+  }
+  const stdDonor = core.prepDonor({ start: 0, channels: [sig] }, sr, null, { highRes: false });
+  const hiDonor = core.prepDonor({ start: 0, channels: [sig] }, sr, null, { highRes: true });
+  assert.equal(stdDonor.hiRes, false);
+  assert.equal(hiDonor.hiRes, true);
+  assert.ok(Math.abs(hiDonor.refHz - 220) < 0.35, `Expected Hi-Res harmonic-comb refHz near 220 Hz, got ${hiDonor.refHz}`);
+
+  /* 2. Verify Desktop SpectralPaint 30s cap, XEXT v1 payload encoding, and awaited /__xen_dsp_extract upgrade */
+  const savedCalls = [];
+  const activatedCalls = [];
+  const donorAccess = {
+    list: () => [],
+    active: () => null,
+    load: async () => null,
+    subscribe: () => () => {},
+    save: async (name, payload) => { savedCalls.push({ name, payload }); return { id: 'lib-hi', label: name }; },
+    activate: async (name, payload) => { activatedCalls.push({ name, payload }); return { id: 'forge-hi', label: name }; },
+  };
+  const sbDesk = loadSpectralRuntime(donorAccess);
+  sbDesk.ArrayBuffer = ArrayBuffer;
+  sbDesk.DataView = DataView;
+  sbDesk.__XenDesktop = { isDesktop: true, token: 'tok-xext-42' };
+
+  const fetchCalls = [];
+  let releaseNative = null;
+  const nativeGate = new Promise(resolve => { releaseNative = resolve; });
+  const expectedFrames = Math.round(sr * 0.4);
+  const upgradedPcm = new Float32Array(expectedFrames);
+  upgradedPcm.fill(0.42);
+  sbDesk.fetch = async (url, init) => {
+    fetchCalls.push({ url, headers: init?.headers || {}, body: init?.body });
+    await nativeGate;
+    const hdrs = new Map([
+      ['x-xen-engine', 'native-cpp'],
+      ['x-xen-channels', '1'],
+      ['x-xen-frames', String(expectedFrames)],
+      ['x-xen-empty', '0'],
+    ]);
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: k => hdrs.get(String(k).toLowerCase()) || null },
+      arrayBuffer: async () => upgradedPcm.buffer.slice(0),
+    };
+  };
+
+  const detailCanvas = makeElement('canvas');
+  const overlay = makeElement('div');
+  const editor = {
+    overlay,
+    doc: {
+      id: 'doc-hi',
+      revision: 1,
+      sampleRate: sr,
+      frames,
+      channels: [sig],
+      viewport: { start: 0, end: frames },
+      selection: { start: Math.round(sr * 0.05), end: Math.round(sr * 0.45) },
+    },
+    channel: 'all',
+    freqView: { lo: 0, hi: 1 },
+    activeWorkspace: 'main',
+    options: { detailCanvas, onViewChange() {} },
+    setStatus() {},
+    canUndoDocument: () => false,
+  };
+
+  const spBrowser = sbBrowser.__XenSpectralPaint.create(editor);
+  assert.equal(spBrowser.donorMaxSec(), 12, 'Browser donor max duration must remain 12 s');
+
+  const sp = sbDesk.__XenSpectralPaint.create(editor);
+  assert.equal(sp.donorMaxSec(), 30, 'Desktop donor max duration must expand to 30 s');
+  sp.bar = sp.buildParams();
+  sp.toolsEl = sp.buildTools();
+  sp.setTool('donorExtract');
+
+  const deskCore = sbDesk.__XenSpectralPaintCore;
+  const lasso = {
+    lane: 0,
+    points: [
+      { frame: Math.round(sr * 0.05), u: deskCore.hzToU(180, sr) },
+      { frame: Math.round(sr * 0.45), u: deskCore.hzToU(180, sr) },
+      { frame: Math.round(sr * 0.45), u: deskCore.hzToU(1300, sr) },
+      { frame: Math.round(sr * 0.05), u: deskCore.hzToU(1300, sr) },
+    ],
+  };
+
+  /* Synchronous capture returns true immediately while launching native /__xen_dsp_extract upgrade */
+  assert.equal(sp.captureDonorLasso(lasso), true);
+  assert.equal(fetchCalls.length, 1, 'Desktop captureDonorLasso must POST to /__xen_dsp_extract');
+  assert.equal(fetchCalls[0].url, '/__xen_dsp_extract');
+  assert.equal(fetchCalls[0].headers['x-xen-token'], 'tok-xext-42');
+
+  /* Verify XEXT v1 little-endian binary header */
+  const ab = fetchCalls[0].body;
+  assert.ok(ab instanceof ArrayBuffer && ab.byteLength > 56);
+  const u8 = new Uint8Array(ab);
+  const dv = new DataView(ab);
+  assert.equal(String.fromCharCode(u8[0], u8[1], u8[2], u8[3]), 'XEXT');
+  assert.equal(dv.getUint32(4, true), 1, 'XEXT version must be 1');
+  const flags = dv.getUint32(8, true);
+  assert.ok((flags & 8) !== 0, 'XEXT flags must set bit3 (threeBand 8192/4096/512)');
+  assert.ok((flags & 4) !== 0, 'XEXT flags must set bit2 (lasso)');
+  assert.equal(dv.getUint32(12, true), 1, 'channel count');
+  assert.equal(dv.getFloat64(16, true), sr, 'sample rate');
+  assert.equal(dv.getUint32(52, true), 4, 'lasso vertex count');
+
+  /* saveDonorToLibrary must await the in-flight native 3-band upgrade before saving */
+  sp.extractNameInput.value = 'Desktop Hi-Res Bell';
+  const savePromise = sp.saveDonorToLibrary();
+  await Promise.resolve();
+  assert.equal(savedCalls.length, 0, 'saveDonorToLibrary must wait for in-flight native 3-band PCM');
+
+  releaseNative();
+  await savePromise;
+
+  const d = sp.donors.get(sp.donorSlot);
+  assert.equal(d.hiRes, true);
+  assert.equal(d.nativeEngine, 'cpp20-3band');
+  assert.equal(savedCalls.length, 1);
+  assert.ok(Math.abs(savedCalls[0].payload.channels[0][100] - 0.42) < 1e-6, 'Saved Donor Library PCM must be the upgraded native 3-band PCM');
+
+  await sp.activateDonorInForge();
+  assert.equal(activatedCalls.length, 1);
+  assert.ok(Math.abs(activatedCalls[0].payload.channels[0][100] - 0.42) < 1e-6, 'Forge Carrier Donor PCM must be the upgraded native 3-band PCM');
+});
+

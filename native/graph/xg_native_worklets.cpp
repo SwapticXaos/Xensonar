@@ -4771,7 +4771,10 @@ bool isNativeWorkletName (const std::string& name)
         || name == "xen-lane-time-pitch-v1"
         || name == "xen-material-phase-v1"
         || name == "xensonar-myzel-g"
-        || name == "xen-psylab-v1";
+        || name == "xen-psylab-v1"
+        || name == "xensonar-master-pcm-v2"
+        || name == "xensonar-stems-pcm-v1"
+        || name == "xen-mt-capture";
 }
 
 std::shared_ptr<const JVal> parseWorkletJson (const std::string& json)
@@ -4804,6 +4807,12 @@ std::unique_ptr<NativeWorkletProcessor> createNativeWorkletProcessor (
         return createMyzelGProcessor (ctx, nodeId, optionsJson);
     if (name == "xen-psylab-v1")
         return createPsyLabProcessor (ctx, nodeId, optionsJson);
+    if (name == "xensonar-master-pcm-v2")
+        return createMasterPcmCaptureProcessor (ctx, nodeId, optionsJson);
+    if (name == "xensonar-stems-pcm-v1")
+        return createStemsCaptureProcessor (ctx, nodeId, optionsJson);
+    if (name == "xen-mt-capture")
+        return createMultitrackCaptureProcessor (ctx, nodeId, optionsJson);
     return nullptr;
 }
 } // namespace xg

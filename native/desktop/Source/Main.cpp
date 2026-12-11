@@ -11,6 +11,10 @@
 #include "WebViewDrawing.h"
 #include "LinuxWindowState.h"
 #include "xg_stretch.h"
+#include "xg_morph.h"
+#include "xg_extract.h"
+#include "xg_timbre.h"
+#include "xg_spectrogram.h"
 
 class MainWindow : public IconWindow, private juce::Timer
 {
@@ -574,6 +578,238 @@ public:
                 for (int t : stretched.onsets) onsList.add (juce::String (t));
                 resp.extraHeaders.set ("x-xen-onsets", onsList.joinIntoString (","));
                 resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
+            if (req.path == "/__xen_dsp_morph")
+            {
+                xg::MorphRequest mreq;
+                std::string parseErr;
+                if (! xg::parseMorphPayload (req.body.getData(), req.body.getSize(), mreq, parseErr))
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (parseErr));
+                    return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                const auto morphed = xg::renderMorph2D (mreq, [srv] { return srv->isShuttingDown(); });
+                if (morphed.cancelled)
+                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                if (morphed.channels.empty() || morphed.channels[0].empty())
+                    return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"morph returned empty\"}" };
+
+                const size_t outLen = morphed.channels[0].size();
+                const size_t outCh = morphed.channels.size();
+                const size_t outBytes = outCh * outLen * sizeof (float);
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.setSize (outBytes, false);
+                auto* dst = static_cast<float*> (resp.binaryBody.getData());
+                for (size_t c = 0; c < outCh; ++c)
+                    std::memcpy (dst + c * outLen, morphed.channels[c].data(), outLen * sizeof (float));
+
+                resp.extraHeaders.set ("x-xen-peak", juce::String (morphed.peak, 6));
+                resp.extraHeaders.set ("x-xen-nonfinite", juce::String (morphed.nonFinite));
+                resp.extraHeaders.set ("x-xen-frames", juce::String ((juce::int64) outLen));
+                resp.extraHeaders.set ("x-xen-channels", juce::String ((int) outCh));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
+            if (req.path == "/__xen_dsp_extract")
+            {
+                xg::ExtractRequest ereq;
+                std::string parseErr;
+                if (! xg::parseExtractPayload (req.body.getData(), req.body.getSize(), ereq, parseErr))
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (parseErr));
+                    return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                const auto extracted = xg::extractRegion3Band (ereq, [srv] { return srv->isShuttingDown(); });
+                if (extracted.cancelled)
+                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                if (extracted.empty || extracted.channels.empty() || extracted.channels[0].empty())
+                {
+                    LocalServer::PostResponse resp;
+                    resp.status = 200;
+                    resp.contentType = "application/octet-stream";
+                    resp.extraHeaders.set ("x-xen-empty", "1");
+                    resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                    return resp;
+                }
+
+                const size_t outLen = extracted.channels[0].size();
+                const size_t outCh = extracted.channels.size();
+                const size_t outBytes = outCh * outLen * sizeof (float);
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.setSize (outBytes, false);
+                auto* dst = static_cast<float*> (resp.binaryBody.getData());
+                for (size_t c = 0; c < outCh; ++c)
+                    std::memcpy (dst + c * outLen, extracted.channels[c].data(), outLen * sizeof (float));
+
+                resp.extraHeaders.set ("x-xen-empty", "0");
+                resp.extraHeaders.set ("x-xen-peak", juce::String (extracted.peak, 6));
+                resp.extraHeaders.set ("x-xen-gain", juce::String (extracted.gain, 6));
+                resp.extraHeaders.set ("x-xen-frames", juce::String ((juce::int64) outLen));
+                resp.extraHeaders.set ("x-xen-channels", juce::String ((int) outCh));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
+            if (req.path == "/__xen_dsp_timbre")
+            {
+                xg::TimbreRequest treq;
+                std::string parseErr;
+                if (! xg::parseTimbrePayload (req.body.getData(), req.body.getSize(), treq, parseErr))
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (parseErr));
+                    return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                const auto analyzed = xg::analyzeDonorBodyNative (treq, [srv] { return srv->isShuttingDown(); });
+                if (analyzed.cancelled)
+                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                if (! analyzed.ok)
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (analyzed.error.empty() ? "timbre analysis failed" : analyzed.error));
+                    return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/json; charset=utf-8";
+                resp.binaryBody.append (analyzed.json.data(), analyzed.json.size());
+                resp.extraHeaders.set ("x-xen-frames", juce::String (analyzed.frameCount));
+                resp.extraHeaders.set ("x-xen-refhz", juce::String (analyzed.referenceHz, 4));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
+            if (req.path == "/__xen_dsp_spectrogram")
+            {
+                xg::SpectrogramRequest sreq;
+                std::string parseErr;
+                if (! xg::parseSpectrogramPayload (req.body.getData(), req.body.getSize(), sreq, parseErr))
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (parseErr));
+                    return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                const auto spec = xg::computeSpectrogramNative (sreq, [srv] { return srv->isShuttingDown(); });
+                if (spec.cancelled)
+                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                if (! spec.ok || spec.levels.empty())
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("ok", false);
+                    o->setProperty ("error", juce::String (spec.error.empty() ? "spectrogram compute failed" : spec.error));
+                    return { 500, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+                }
+
+                LocalServer::PostResponse resp;
+                resp.status = 200;
+                resp.contentType = "application/octet-stream";
+                resp.binaryBody.append (spec.levels.data(), spec.levels.size());
+                resp.extraHeaders.set ("x-xen-width", juce::String ((int) sreq.width));
+                resp.extraHeaders.set ("x-xen-height", juce::String ((int) sreq.height));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp");
+                return resp;
+            }
+
+            if (req.path == "/__xen_encode_flac")
+            {
+                const double sr = params.getValue ("sr", "48000").getDoubleValue();
+                const int numCh = juce::jlimit (1, 2, params.getValue ("ch", "2").getIntValue());
+                const juce::int64 len = params.getValue ("len", "0").getLargeIntValue();
+                const int bits = (params.getValue ("bits", "16").getIntValue() == 24) ? 24 : 16;
+                const bool strict = params.getValue ("strict", "0") == "1";
+                const int level = juce::jlimit (0, 8, params.getValue ("level", "5").getIntValue());
+
+                const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) std::max<juce::int64> (0, len) * sizeof (float);
+                if (len < 16 || sr < 8000.0 || sr > 384000.0 || req.body.getSize() < expectedBytes)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid flac encode params\"}" };
+
+                const auto* src = static_cast<const float*> (req.body.getData());
+                if (strict)
+                {
+                    const size_t totalSamples = (size_t) numCh * (size_t) len;
+                    for (size_t i = 0; i < totalSamples; ++i)
+                    {
+                        const float v = src[i];
+                        if (! std::isfinite (v) || v < -1.0f || v > 1.0f)
+                            return { 400, "application/json; charset=utf-8",
+                                     "{\"ok\":false,\"error\":\"FLAC PCM level outside [-1,1] or nonfinite: export refused to avoid silent clipping.\"}" };
+                    }
+                }
+
+                juce::FlacAudioFormat flac;
+                LocalServer::PostResponse resp;
+                auto* memOut = new juce::MemoryOutputStream (resp.binaryBody, false);
+                juce::StringPairArray meta;
+                std::unique_ptr<juce::AudioFormatWriter> writer (
+                    flac.createWriterFor (memOut, sr, (unsigned int) numCh, bits, meta, level));
+                if (writer == nullptr)
+                {
+                    delete memOut;
+                    return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native libFLAC writer unavailable\"}" };
+                }
+
+                constexpr int kChunk = 65536;
+                std::vector<float> bufL ((size_t) kChunk);
+                std::vector<float> bufR ((size_t) kChunk);
+                juce::int64 pos = 0;
+                while (pos < len)
+                {
+                    if (srv->isShuttingDown())
+                    {
+                        writer.reset();
+                        return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                    }
+                    const int n = (int) juce::jmin<juce::int64> (kChunk, len - pos);
+                    const float* sL = src + (size_t) pos;
+                    const float* sR = (numCh > 1) ? (src + (size_t) len + (size_t) pos) : nullptr;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float a = sL[i];
+                        bufL[(size_t) i] = std::isfinite (a) ? juce::jlimit (-1.0f, 1.0f, a) : 0.0f;
+                        if (sR != nullptr)
+                        {
+                            const float b = sR[i];
+                            bufR[(size_t) i] = std::isfinite (b) ? juce::jlimit (-1.0f, 1.0f, b) : 0.0f;
+                        }
+                    }
+                    const float* ptrs[2] = { bufL.data(), numCh > 1 ? bufR.data() : nullptr };
+                    if (! writer->writeFromFloatArrays (ptrs, numCh, n))
+                    {
+                        writer.reset();
+                        return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native libFLAC write failed\"}" };
+                    }
+                    pos += n;
+                }
+                writer->flush();
+                writer.reset();
+
+                if (resp.binaryBody.getSize() < 42)
+                    return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"native libFLAC produced empty output\"}" };
+
+                resp.status = 200;
+                resp.contentType = "audio/flac";
+                resp.extraHeaders.set ("x-xen-bits", juce::String (bits));
+                resp.extraHeaders.set ("x-xen-frames", juce::String (len));
+                resp.extraHeaders.set ("x-xen-engine", "native-cpp-libflac");
                 return resp;
             }
 

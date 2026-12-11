@@ -5,35 +5,40 @@ exports.measureDonorSpectralPeaks = measureDonorSpectralPeaks;
 exports.refineDonorFundamental = refineDonorFundamental;
 exports.donorResidualSpectrum = donorResidualSpectrum;
 const realSpectrum_1 = require("../audio/realSpectrum");
+const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 function measureDonorSpectralPeaks(windowed, sampleRate) {
+const hiRes = isDesktopHiRes();
 let size = 1;
 while (size < windowed.length)
 size *= 2;
-size = Math.min(65536, size * 4);
+size = Math.min(hiRes ? 131072 : 65536, size * (hiRes ? 8 : 4));
 const padded = new Float32Array(size);
 padded.set(windowed);
 const spectrum = (0, realSpectrum_1.fftMagnitudesReal)(padded);
 const binHz = sampleRate / size;
 const peaks = [];
 let maximum = 0;
+const maxHz = hiRes ? Math.min(20000, sampleRate * .47) : Math.min(16000, sampleRate * .46);
 for (let k = 2; k < spectrum.length - 2; k++) {
 if (spectrum[k] <= spectrum[k - 1] || spectrum[k] < spectrum[k + 1])
 continue;
 const a = Math.log(spectrum[k - 1] + 1e-20), b = Math.log(spectrum[k] + 1e-20), c = Math.log(spectrum[k + 1] + 1e-20);
 const delta = Math.max(-.5, Math.min(.5, .5 * (a - c) / (a - 2 * b + c || 1)));
 const hz = (k + delta) * binHz;
-if (hz < 35 || hz > Math.min(16000, sampleRate * .46))
+if (hz < 35 || hz > maxHz)
 continue;
 maximum = Math.max(maximum, spectrum[k]);
 peaks.push({ hz, amplitude: spectrum[k] });
 }
 const separated = [];
-const separationHz = sampleRate / windowed.length * .8;
-for (const peak of peaks.filter(p => p.amplitude >= maximum * .035).sort((a, b) => b.amplitude - a.amplitude)) {
+const separationHz = sampleRate / windowed.length * (hiRes ? .65 : .8);
+const maxPeaks = hiRes ? 96 : 40;
+const minRelAmp = hiRes ? .02 : .035;
+for (const peak of peaks.filter(p => p.amplitude >= maximum * minRelAmp).sort((a, b) => b.amplitude - a.amplitude)) {
 if (separated.some(p => Math.abs(p.hz - peak.hz) < separationHz))
 continue;
 separated.push(peak);
-if (separated.length >= 40)
+if (separated.length >= maxPeaks)
 break;
 }
 const scale = separated[0]?.amplitude || 1;
@@ -42,10 +47,11 @@ return separated.map(p => ({ hz: p.hz, amplitude: p.amplitude / scale }));
 function refineDonorFundamental(coarseHz, peaks, resolutionHz) {
 if (!(coarseHz > 0) || !peaks.length)
 return coarseHz;
+const maxH = isDesktopHiRes() ? 256 : 128;
 const candidates = [coarseHz];
 for (const peak of peaks) {
 const low = Math.max(1, Math.ceil(peak.hz / (coarseHz * 1.03)));
-const high = Math.min(128, Math.floor(peak.hz / (coarseHz * .97)));
+const high = Math.min(maxH, Math.floor(peak.hz / (coarseHz * .97)));
 for (let h = low; h <= high; h++)
 candidates.push(peak.hz / h);
 }
@@ -53,7 +59,7 @@ const score = (f0) => {
 let sum = 0, weight = 0;
 for (const peak of peaks) {
 const h = Math.round(peak.hz / f0);
-if (h < 1 || h > 128)
+if (h < 1 || h > maxH)
 continue;
 const tolerance = Math.max(1.2, resolutionHz * .08, peak.hz * .001);
 const error = (peak.hz - h * f0) / tolerance;
@@ -73,7 +79,7 @@ bestScore = fit;
 }
 return best;
 }
-function donorResidualSpectrum(spectrum, sampleRate, count = 96) {
+function donorResidualSpectrum(spectrum, sampleRate, count = isDesktopHiRes() ? 192 : 96) {
 const power = new Float64Array(count), bins = new Float64Array(count);
 const maxHz = sampleRate * .48, binHz = sampleRate / ((spectrum.length - 1) * 2);
 for (let k = 1; k < spectrum.length; k++) {

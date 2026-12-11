@@ -181,3 +181,61 @@ test('MORPH-FORMANT-01 & MORPH-HIGH-01: formantLock keeps morph formant envelope
   for (let i = 0; i < yHi.length; i++) err = Math.max(err, Math.abs(yHi[i] - x[a + i]));
   assert.ok(db(err) < -100, 'untouched highBand exact: ' + db(err).toFixed(1) + ' dB');
 });
+
+test('MORPH-FORMANT-01 diagonal Chaos-Stern Time+Pitch warp preserves source-frame formant envelope into silent region', () => {
+  const n = Math.round(SR * 1.4), a = Math.round(SR * 0.1), b = Math.round(SR * 1.3);
+  const x = new Float32Array(n);
+  // Vowel/formant tone ONLY in [0.20s, 0.50s], silent everywhere else
+  for (let i = Math.round(SR * 0.20); i < Math.round(SR * 0.50); i++) {
+    for (let h = 1; h <= 18; h++) {
+      const f = 160 * h;
+      const form = 0.06 + 1.0 * Math.exp(-Math.pow(Math.log2(f / 1150) / 0.26, 2));
+      x[i] += 0.03 * form * Math.sin(2 * Math.PI * f * i / SR + h);
+    }
+  }
+  const an = P.analyze({ start: 0, channels: [x] }, SR, a, b);
+  const f = P.createFields(an, ['gain', 'dy', 'dx']);
+  const R = P.ROWS, HOP = 512;
+  const duFifth = P.hzToU(240, SR) - P.hzToU(160, SR);
+  const dtFrames = (0.45 * SR) / HOP; // pull audio from 0.45s earlier into [0.65s, 0.95s]
+  const m0 = Math.max(0, Math.floor((0.65 * SR - an.lay.first - 1024) / HOP));
+  const m1 = Math.min(an.lay.frames - 1, Math.ceil((0.95 * SR - an.lay.first - 1024) / HOP));
+  for (let m = m0; m <= m1; m++) {
+    f.dx[0].fill(dtFrames, m * R, (m + 1) * R);
+    f.dy[0].fill(duFifth, m * R, (m + 1) * R);
+  }
+  const yNo = P.render(an, f, { formantLock: false, highBand: true }).channels[0];
+  const yFm = P.render(an, f, { formantLock: true, highBand: true }).channels[0];
+  const s0 = Math.round(SR * 0.70) - a, s1 = Math.round(SR * 0.90) - a;
+  const rNo = db(bandRMS(yNo, 950, 1350, s0, s1) / bandRMS(yNo, 1550, 1950, s0, s1));
+  const rFm = db(bandRMS(yFm, 950, 1350, s0, s1) / bandRMS(yFm, 1550, 1950, s0, s1));
+  assert.ok(rFm > rNo + 4, `Diagonal time+pitch formantLock keeps source 1.15 kHz formant (no=${rNo.toFixed(1)} dB, fm=${rFm.toFixed(1)} dB)`);
+});
+
+test('MORPH 3-Band (8192 Bass + 2048 Mid + 512 High) simultaneous warp + edge-taper pin protection stays finite and exact', () => {
+  const n = Math.round(SR * 1.2), a = 4096, b = n - 4096;
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, dt = t - 0.35;
+    x[i] = 0.25 * Math.sin(2 * Math.PI * 60 * t)
+         + 0.45 * Math.exp(-(dt * dt) / (2 * 0.004 * 0.004)) * Math.sin(2 * Math.PI * 6500 * t);
+  }
+  const an = P.analyze({ start: 0, channels: [x] }, SR, a, b);
+  const f = P.createFields(an, ['gain', 'dy', 'dx', 'pin']);
+  const R = P.ROWS, M = an.lay.frames;
+  const du3 = P.hzToU(60 * Math.pow(2, 3 / 12), SR) - P.hzToU(60, SR);
+  const dtFr = (0.10 * SR) / 512;
+  for (let m = 0; m < M; m++) {
+    f.dy[0].fill(du3, m * R, (m + 1) * R);
+    f.dx[0].fill(dtFr, m * R, (m + 1) * R);
+    if (m < Math.floor(M / 4)) f.pin[0].fill(1, m * R, (m + 1) * R);
+  }
+  const out = P.render(an, f, { bass: true, highBand: true, stn: true, onsetReset: true });
+  assert.equal(out.nonFinite, 0);
+  assert.ok(out.peak > 0.1 && out.peak < 2.0, '3-band peak bounded: ' + out.peak.toFixed(3));
+  // Pinned region (including near edge taper!) must stay bit-exact (< -100 dB)
+  let pinErr = 0;
+  for (let i = 2048; i < 4096; i++) pinErr = Math.max(pinErr, Math.abs(out.channels[0][i] - x[a + i]));
+  assert.ok(db(pinErr) < -100, '3-band pinned region exact: ' + db(pinErr).toFixed(1) + ' dB');
+});
+

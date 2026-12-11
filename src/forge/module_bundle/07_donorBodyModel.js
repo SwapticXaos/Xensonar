@@ -10,12 +10,75 @@ const PARTIAL_COUNT = 128;
 const NOISE_BANDS = 8;
 const FORMANT_BANDS = 96;
 const FORMANT_MIN_HZ = 70;
+const isDesktopHiRes = () => !!(typeof globalThis !== 'undefined' && globalThis.__XenDesktop?.isDesktop);
 const finite = (value) => Number.isFinite(value) ? value : 0;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, finite(value)));
 const yieldTask = () => new Promise(resolve => setTimeout(resolve, 0));
 function donorProjectionFingerprint(model) {
 const sample = (values) => (values ?? []).map(value => finite(value).toFixed(6)).join(',');
 return `${sample(model.partials)}|${sample(model.attackPartials)}|${sample(model.spectralEnvelope)}|${finite(model.noiseAmount).toFixed(6)}|${finite(model.modalAmount ?? 0).toFixed(6)}`;
+}
+async function tryAnalyzeDonorBodyNative(channels, sampleRate, start, length, hiRes) {
+if (!hiRes || typeof globalThis === 'undefined' || !globalThis.__XenDesktop?.isDesktop || typeof globalThis.fetch !== 'function')
+return null;
+if (globalThis.__xenNativeTimbreDisabled)
+return null;
+const C = Math.min(2, channels.length);
+if (!C || length < 128)
+return null;
+const headerBytes = 32;
+const pcmBytes = C * length * 4;
+const buf = new ArrayBuffer(headerBytes + pcmBytes);
+const dv = new DataView(buf), u8 = new Uint8Array(buf);
+u8[0] = 0x58; u8[1] = 0x54; u8[2] = 0x4D; u8[3] = 0x42; // "XTMB"
+dv.setUint32(4, 1, true);
+dv.setUint32(8, hiRes ? 1 : 0, true);
+dv.setUint32(12, C, true);
+dv.setFloat64(16, sampleRate, true);
+dv.setInt32(24, 0, true);
+dv.setInt32(28, length, true);
+let off = headerBytes;
+for (let c = 0; c < C; c++) {
+const ch = channels[c];
+const dst = new Float32Array(buf, off, length);
+const end = Math.min(ch.length, start + length);
+if (end > start)
+dst.set(ch.subarray(start, end));
+off += length * 4;
+}
+const tok = String(globalThis.__XenDesktop?.token || globalThis.__xenDesktopToken || '');
+try {
+const resp = await globalThis.fetch('/__xen_dsp_timbre', {
+method: 'POST',
+headers: { 'Content-Type': 'application/octet-stream', 'x-xen-token': tok },
+body: buf,
+});
+if (!resp.ok) {
+if (resp.status === 404)
+globalThis.__xenNativeTimbreDisabled = true;
+return null;
+}
+const model = await resp.json();
+if (!model || model.version !== 'donor-body-v3' || !Array.isArray(model.frames) || !model.frames.length)
+return null;
+const srcIdx = Math.max(0, Math.min(channels.length - 1, model.sourceChannelIndex || 0));
+const source = channels[srcIdx];
+const selStart = start + Math.max(0, model.selectedStartSample || 0);
+const selLen = Math.max(128, Math.min(source.length - selStart, model.selectedLengthSamples || length));
+const onsetEvidence = __F347OnsetEvidence(source, sampleRate, selStart, selLen);
+const attackEndSec = onsetEvidence.kind === 'transient' ? onsetEvidence.endSec : 0;
+const attackEndIndex = Math.min(model.frames.length - 1, Math.max(0, Math.ceil(attackEndSec / Math.max(1e-4, model.frameHopSec || 0.006))));
+const stableCandidates = model.frames.map((frame, index) => ({ frame, index })).filter(({ frame, index }) => index >= attackEndIndex && frame.f0Hz > 0 && frame.relativeLevel >= 0.55);
+const sustainStartIndex = stableCandidates[0]?.index ?? attackEndIndex;
+const sustainEndIndex = stableCandidates[stableCandidates.length - 1]?.index ?? model.frames.length - 1;
+model.onsetEvidence = onsetEvidence;
+model.attackEndSec = attackEndSec;
+model.sustainStartSec = model.frames[sustainStartIndex]?.timeSec ?? 0;
+model.sustainEndSec = model.frames[sustainEndIndex]?.timeSec ?? selLen / sampleRate;
+return model;
+} catch {
+return null;
+}
 }
 function selectEvent(samples, sampleRate, start, length) {
 const block = Math.max(32, Math.round(sampleRate * 0.01));
@@ -66,8 +129,8 @@ if (!chosen)
 throw new Error("The donor selection contains no continuous sound body.");
 return { start: start + chosen.start, length: chosen.end - chosen.start, count: events.length };
 }
-function buildPitchDecoupledFormantEnvelope(harmonicAmplitudes, f0Hz, maxHz) {
-const output = new Array(FORMANT_BANDS).fill(0);
+function buildPitchDecoupledFormantEnvelope(harmonicAmplitudes, f0Hz, maxHz, bandCount = FORMANT_BANDS) {
+const output = new Array(bandCount).fill(0);
 if (!(f0Hz > 0) || !(maxHz > FORMANT_MIN_HZ))
 return output;
 const floor = Math.max(1e-9, Math.max(...harmonicAmplitudes) * 0.012);
@@ -79,8 +142,8 @@ const b = Math.max(floor, harmonicAmplitudes[Math.min(harmonicAmplitudes.length 
 return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * mix);
 };
 let maximum = 0;
-for (let band = 0; band < FORMANT_BANDS; band++) {
-const centerHz = FORMANT_MIN_HZ * (maxHz / FORMANT_MIN_HZ) ** ((band + 0.5) / FORMANT_BANDS);
+for (let band = 0; band < bandCount; band++) {
+const centerHz = FORMANT_MIN_HZ * (maxHz / FORMANT_MIN_HZ) ** ((band + 0.5) / bandCount);
 const value = envelopeAt(centerHz) * 0.6 + envelopeAt(centerHz - f0Hz * 0.2) * 0.2 + envelopeAt(centerHz + f0Hz * 0.2) * 0.2;
 output[band] = value;
 maximum = Math.max(maximum, value);
@@ -102,6 +165,15 @@ count++;
 return count && sum > 1e-20 ? Math.exp(log / count) / (sum / count) : 1;
 }
 async function analyzeDonorBodyV3(channels, sampleRate, start, length) {
+const hiRes = isDesktopHiRes();
+const nativeModel = await tryAnalyzeDonorBodyNative(channels, sampleRate, start, length, hiRes);
+if (nativeModel)
+return nativeModel;
+const partialCount = hiRes ? 256 : PARTIAL_COUNT;
+const noiseBandCount = hiRes ? 16 : NOISE_BANDS;
+const formantBandCount = hiRes ? 192 : FORMANT_BANDS;
+const residualBandCount = hiRes ? 192 : 96;
+const pulseBinCount = hiRes ? 32 : 16;
 let sourceChannelIndex = 0, sourceEnergy = -1;
 for (let channelIndex = 0; channelIndex < Math.min(2, channels.length); channelIndex++) {
 let energy = 0;
@@ -122,13 +194,13 @@ for (let i = selected.start; i < selected.start + selected.length; i++)
 selectedPower += finite(source[i]) ** 2;
 const sourceRms = Math.sqrt(selectedPower / Math.max(1, selected.length));
 const pitchWindowSize = Math.min(selected.length, Math.max(256, Math.round(sampleRate * 0.05)));
-const desiredHop = Math.max(1, Math.round(sampleRate * 0.0125));
-const frameCount = Math.max(1, Math.min(160, Math.ceil(selected.length / desiredHop) + 1));
+const desiredHop = Math.max(1, Math.round(sampleRate * (hiRes ? 0.008 : 0.0125)));
+const frameCount = Math.max(1, Math.min(hiRes ? 320 : 160, Math.ceil(selected.length / desiredHop) + 1));
 const hop = frameCount > 1 ? (selected.length - 1) / (frameCount - 1) : 0;
 const frames = [];
-const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(10000, sampleRate * 0.45));
+const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(hiRes ? 16000 : 10000, sampleRate * (hiRes ? 0.46 : 0.45)));
 let maximumLevel = 0, unexplained = 0, totalPower = 0, alignedPower = 0;
-const pulsePower = new Float64Array(16), pulseCount = new Float64Array(16);
+const pulsePower = new Float64Array(pulseBinCount), pulseCount = new Float64Array(pulseBinCount);
 for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
 const center = selected.start + Math.round(frameIndex * hop);
 const pitchOffset = clamp(center - Math.floor(pitchWindowSize / 2), selected.start, selected.start + selected.length - pitchWindowSize);
@@ -173,12 +245,12 @@ const pitch = refinedPitch.hz > 0 ? refinedPitch : coarsePitch;
 const windowed = Float32Array.from(window, (value, i) => value * windowValues[i]);
 const spectralPeaks = (0, donorSpectralEvidence_1.measureDonorSpectralPeaks)(windowed, sampleRate);
 const f0 = (0, donorSpectralEvidence_1.refineDonorFundamental)(pitch.hz > 0 ? pitch.hz : 0, spectralPeaks, sampleRate / windowSize);
-const amplitudes = new Array(PARTIAL_COUNT).fill(0);
-const phases = new Array(PARTIAL_COUNT).fill(0);
+const amplitudes = new Array(partialCount).fill(0);
+const phases = new Array(partialCount).fill(0);
 const residual = window.slice();
 let explainedPower = 0, fundamentalPhase = 0;
 if (f0 > 0) {
-for (let harmonic = 1; harmonic <= PARTIAL_COUNT && harmonic * f0 < sampleRate * 0.47; harmonic++) {
+for (let harmonic = 1; harmonic <= partialCount && harmonic * f0 < sampleRate * 0.47; harmonic++) {
 let sine = 0, cosine = 0;
 const omega = 2 * Math.PI * f0 * harmonic / sampleRate;
 const stepCosine = Math.cos(omega), stepSine = Math.sin(omega);
@@ -239,16 +311,16 @@ const aperiodicity = f0 > 0
 ? Math.min(residualRatio, clamp((1 - pitch.confidence) * 0.7 + Math.sqrt(flatness) * 0.7, 0, 1))
 : 1;
 unexplained += residualRatio * power;
-const noiseBands = new Array(NOISE_BANDS).fill(0);
+const noiseBands = new Array(noiseBandCount).fill(0);
 for (let bin = 1; bin < residualSpectrum.length; bin++) {
 const hz = bin * sampleRate / ((residualSpectrum.length - 1) * 2);
-const band = Math.max(0, Math.min(NOISE_BANDS - 1, Math.floor(Math.log(Math.max(40, hz) / 40) / Math.log(sampleRate / 80) * NOISE_BANDS)));
+const band = Math.max(0, Math.min(noiseBandCount - 1, Math.floor(Math.log(Math.max(40, hz) / 40) / Math.log(sampleRate / 80) * noiseBandCount)));
 noiseBands[band] += residualSpectrum[bin] * residualSpectrum[bin];
 }
 if (f0 > 0 && pitch.confidence >= .8 && aperiodicity > .015)
 for (let i = 0; i < windowSize; i++) {
 const phase = ((f0 * i / sampleRate + fundamentalPhase / (2 * Math.PI)) % 1 + 1) % 1;
-const bin = Math.min(15, Math.floor(phase * 16));
+const bin = Math.min(pulseBinCount - 1, Math.floor(phase * pulseBinCount));
 const weight = windowValues[i];
 pulsePower[bin] += residual[i] ** 2 * weight;
 pulseCount[bin] += weight;
@@ -265,8 +337,8 @@ harmonicAmplitudes: normalizedHarmonics,
 harmonicPhases: phases,
 aperiodicity,
 noiseBands: noiseBands.map(value => Math.sqrt(value) / noiseNorm),
-formantEnvelope: buildPitchDecoupledFormantEnvelope(normalizedHarmonics, f0, formantMaxHz),
-residualSpectrum: (0, donorSpectralEvidence_1.donorResidualSpectrum)(residualSpectrum, sampleRate),
+formantEnvelope: buildPitchDecoupledFormantEnvelope(normalizedHarmonics, f0, formantMaxHz, formantBandCount),
+residualSpectrum: (0, donorSpectralEvidence_1.donorResidualSpectrum)(residualSpectrum, sampleRate, residualBandCount),
 spectralPeaks,
 });
 if (frameIndex % 4 === 3)
@@ -303,9 +375,10 @@ referenceHz, attackEndSec, onsetEvidence,
 sustainStartSec: frames[sustainStartIndex]?.timeSec ?? 0,
 sustainEndSec: frames[sustainEndIndex]?.timeSec ?? selected.length / sampleRate,
 voicedFrameRatio: voiced.length / frames.length, detectedEventCount: selected.count, sourceChannelIndex, sourceRms,
-unexplainedEnergyRatio, formantMinHz: FORMANT_MIN_HZ, formantMaxHz, formantBandCount: FORMANT_BANDS,
+unexplainedEnergyRatio, formantMinHz: FORMANT_MIN_HZ, formantMaxHz, formantBandCount,
 meanPitchConfidence, voiceIdentityConfidence, meanHarmonicAlignment: alignedPower / Math.max(1e-12, totalPower), frames,
-analysisRevision: 'donor-f347-observed-entry', partialCapacity: PARTIAL_COUNT, residualPulse, registerPolicy: 'resonance',
+analysisRevision: hiRes ? 'donor-f347-observed-entry-hires' : 'donor-f347-observed-entry', partialCapacity: partialCount, residualPulse, registerPolicy: 'resonance',
+hiResDesktop: hiRes,
 };
 }
 },

@@ -85,6 +85,15 @@ std::unique_ptr<NativeWorkletProcessor> createMyzelGProcessor (
 std::unique_ptr<NativeWorkletProcessor> createPsyLabProcessor (
     Context& ctx, int nodeId, const std::string& optionsJson);
 
+std::unique_ptr<NativeWorkletProcessor> createMasterPcmCaptureProcessor (
+    Context& ctx, int nodeId, const std::string& optionsJson);
+
+std::unique_ptr<NativeWorkletProcessor> createStemsCaptureProcessor (
+    Context& ctx, int nodeId, const std::string& optionsJson);
+
+std::unique_ptr<NativeWorkletProcessor> createMultitrackCaptureProcessor (
+    Context& ctx, int nodeId, const std::string& optionsJson);
+
 std::unique_ptr<NativeWorkletProcessor> createNativeWorkletProcessor (
     Context& ctx, int nodeId, const std::string& name, const std::string& optionsJson);
 }

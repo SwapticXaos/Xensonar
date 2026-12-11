@@ -78,7 +78,9 @@ const __XenStemRecorder=(()=>{
     {id:'drone',name:'Drone',hint:'The drone layer'},
     {id:'rhythm',name:'Rhythm',hint:'Drums, loops and root-follow impulses'},
     {id:'space',name:'Space',hint:'Echo and space returns'}]);
-  const MAX_SECONDS=300,listeners=new Set(),moduleByContext=new WeakMap();
+  const BROWSER_MAX_SECONDS=300,DESKTOP_MAX_SECONDS=1800;
+  const maxSecondsNow=()=>globalThis.__XenDesktop?.isDesktop?DESKTOP_MAX_SECONDS:BROWSER_MAX_SECONDS;
+  const listeners=new Set(),moduleByContext=new WeakMap();
   /* STEMS-02: which stems are recorded and where they are tapped (kept for the session; not saved with songs) */
   /* STEMS-03: 'instruments' mode splits the Instruments / Space buses into Particles / Waves / Keyboard (the per-kind Loop-Rec gain nodes that already exist in the live path) and the remainder */
   const PARTS=Object.freeze([
@@ -95,7 +97,7 @@ const __XenStemRecorder=(()=>{
     if(w===k)return 'Wave Starter and Keyboard both use '+w+': one track.';
     return 'Wave Starter: '+w+' · Keyboard: '+k+': separate tracks.'}
   let setup={mode:'roles',roles:ROLES.map(r=>r.id),parts:PARTS.map(p=>p.id),tap:'after-eq',withTake:false};
-  let state={phase:'idle',ms:0,message:'',stems:[],maxMs:MAX_SECONDS*1000,setup};
+  let state={phase:'idle',ms:0,message:'',stems:[],maxMs:maxSecondsNow()*1000,setup};
   let session=null,timer=0,lastKept=null;
   const emit=patch=>{state={...state,...patch};for(const fn of listeners)try{fn(state)}catch{}};
   function configure(patch={}){
@@ -159,8 +161,10 @@ const __XenStemRecorder=(()=>{
       try{await __xenLongMasterPCM.purgeStems(0)}catch{}
       await ready(ctx);
       for(const t of taps)sinks.push(await __xenLongMasterPCM.create(ctx.sampleRate,{kind:'stem',stem:t.id}));
+      const maxSec=maxSecondsNow();
+      emit({maxMs:maxSec*1000});
       node=new AudioWorkletNode(ctx,'xensonar-stems-pcm-v1',{numberOfInputs:taps.length,numberOfOutputs:0,channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers',
-        processorOptions:{stems:taps.length,maxFrames:Math.round(MAX_SECONDS*ctx.sampleRate)}});
+        processorOptions:{stems:taps.length,maxFrames:Math.round(maxSec*ctx.sampleRate)}});
     }catch(error){for(const s of sinks)await s.discard().catch(()=>{});try{node?.disconnect()}catch{}emit({phase:'error',message:String(error?.message||error)});throw error}
     const s=session={ctx,node,taps,sinks,connected,peaks:null,done:null,startedAt:0,bpm:null,name:String(options.name||'').trim()||'xensonar-stems',silent:[],error:null,sent:[],finishing:null,keep:!!options.keep,forTake:!!options.forTake};
     try{const live=Number(__XenMainRoomSessionBridge.liveClock().bpm);s.bpm=live>0?live:null}catch{}
@@ -275,7 +279,7 @@ const __XenStemRecorder=(()=>{
     emit({phase:'idle',ms:0,message:'',stems:[]});
   }
   function reset(){if(!session)emit({phase:'idle',ms:0,message:'',stems:[]})}
-  const api={roles:ROLES,parts:PARTS,describe,followTake,hasKept,sendKept,maxSeconds:MAX_SECONDS,configure,start,stop:()=>finish(),cancel,reset,snapshot:()=>state,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},
+  const api={roles:ROLES,parts:PARTS,describe,followTake,hasKept,sendKept,get maxSeconds(){return maxSecondsNow()},configure,start,stop:()=>finish(),cancel,reset,snapshot:()=>({...state,maxMs:maxSecondsNow()*1000}),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},
    /* test access (read-only views of the finished session; the archives of a kept session are readable through __xenLongMasterPCM) */
    __session:()=>session,__lastKept:()=>lastKept};
   try{globalThis.__XenStemRecorder=api}catch{}

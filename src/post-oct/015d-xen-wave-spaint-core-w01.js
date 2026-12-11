@@ -126,7 +126,7 @@ function makeSpectralPaintCore(cfg){
     core at four times the window (8192, 5.9 Hz bins, same hop and field columns) and exchanged for the 2048 one:
       out = render2048 with the low part of (warped − original) taken out  +  low part of (warp8192 − original8192)
     Both corrections are DIFFERENCES to the original, so untouched cells stay bit-exact, and outside the 8192 range nothing changes. */
- const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=12;
+ const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=30;
  let _bassCore=null;
  function bassCorrected(an,fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
@@ -163,7 +163,7 @@ function makeSpectralPaintCore(cfg){
  /* MORPH-HIGH-01: crisp 512-window high-frequency differential pass (4x finer time resolution: 10.6 ms vs 43 ms at 48 kHz)
     when a time warp (dx / lx / lx1..3) is active above 3.2 kHz. Mirrors MORPH-BASS-01 so high transients in 2D spectral
     time-stretching stay sharp without pre-echo while untouched cells remain bit-exact. */
- const HIGH_FC=4500,HIGH_W=2000,HIGH_MAX_SEC=12;
+ const HIGH_FC=4500,HIGH_W=2000,HIGH_MAX_SEC=30;
  let _highCore=null;
  function highCorrected(an,fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
@@ -238,7 +238,7 @@ function makeSpectralPaintCore(cfg){
   const EXC=an.excerpt&&opts.exactTime!==false?an.excerpt:null,QS=HOP/8,cen0=lay.first+N/2,VK=PK;
   const VMAX=EXC?Math.max(16,Math.min(1024,Math.floor(4e6/(VK*C))))&~1:0;
   const VRE=[],VIM=[];if(VMAX)for(let c=0;c<C;c++){VRE.push(new Float32Array(VMAX*VK));VIM.push(new Float32Array(VMAX*VK))}
-  const vReal=new Int32Array(VMAX),vKey=new Float64Array(VMAX),vmap=new Map(),VBUD=8,vFrameKeys=[],HQ=HOP/QS;let vUsed=0,vLastKey=NaN,vLastId=-1,vNew=0;
+  const vReal=new Int32Array(VMAX),vKey=new Float64Array(VMAX),vmap=new Map(),VBUD=16,vFrameKeys=[],HQ=HOP/QS;let vUsed=0,vLastKey=NaN,vLastId=-1,vNew=0;
   const vAnalyse=(pos,v)=>{const ch=EXC.channels,L0=ch[0],R0=C>1?ch[1]:null,len0=L0.length,s0=pos-N/2-EXC.start;
    for(let i=0;i<N;i++){const t=s0+i,ok=t>=0&&t<len0;re[i]=ok?L0[t]*win[i]:0;im[i]=ok&&R0?R0[t]*win[i]:0}
    fft();const o=v*VK;
@@ -918,7 +918,7 @@ function makeSpectralPaintCore(cfg){
        if(axU[k]>=0){
         if(dyAct)de=(dy[fo+r0]*omfr+dy[fo+r1]*fr)*tau;
         if(dxAct)dt=(dx[fo+r0]*omfr+dx[fo+r1]*fr)*tau;
-        if(pinAct){const pv=clamp((pinF[fo+r0]*omfr+pinF[fo+r1]*fr)*tau,0,1);if(pv>0){const keep=1-pv;de*=keep;dt*=keep}}
+        if(pinAct){const pv=clamp(pinF[fo+r0]*omfr+pinF[fo+r1]*fr,0,1);if(pv>0){const keep=1-pv;de*=keep;dt*=keep}}
        }
       }
       S.de[k]=de;S.dt[k]=dt;S.ge[k]=ge;if(ge!==1)fe=true;
@@ -1031,13 +1031,29 @@ function makeSpectralPaintCore(cfg){
      }
      k=e+1;
     }
-    /* MORPH-FORMANT-01: preserve source vocal/instrument spectral formant envelope when vertically pitch-warping */
+    /* MORPH-FORMANT-01: preserve source vocal/instrument spectral formant envelope when pitch-warping — including
+       diagonal Chaos-Stern morphs (simultaneous time + pitch warp) by reading each bin's TRUE source frame sf. */
     if(useFormant&&anyPitchWarp){
-     for(let j=0;j<K;j++)fmMag[j]=magAt(m,j);
-     envRows(fmMag,ax,fmEnv);
+     let fmCache=null,haveSelf=false;
+     const envFor=sf=>{
+      if(sf===m){
+       if(!haveSelf){for(let j=0;j<K;j++)fmMag[j]=magAt(m,j);envRows(fmMag,ax,fmEnv);haveSelf=true}
+       return fmEnv;
+      }
+      if(!fmCache)fmCache=new Map();
+      let e=fmCache.get(sf);
+      if(!e){
+       for(let j=0;j<K;j++)fmMag[j]=magAt(sf,j);
+       e=new Float64Array(ROWS);
+       envRows(fmMag,ax,e);
+       fmCache.set(sf,e);
+      }
+      return e;
+     };
      for(let q=1;q<KL-1;q++){
       if(!S.warped[q]||Math.abs(S.de[q])<1e-4||S.src[q]<1||S.src[q]>=K-1)continue;
-      const eSrc=envAt(fmEnv,S.src[q]),eDst=envAt(fmEnv,q);
+      const eF=envFor(S.sf[q]);
+      const eSrc=envAt(eF,S.src[q]),eDst=envAt(eF,q);
       S.mag[q]*=Math.exp(clamp((eDst-eSrc)*.9,-1.85,1.85));
      }
     }
@@ -1285,7 +1301,8 @@ function makeSpectralPaintCore(cfg){
  /** a donor for the Donor brush, analysed once at the session rate: per frame the mono spectrum (complex sum of its channels), its envelope
      rows, peak-locked PV peak table, per-frame pitch/confidence + canonical spectral anchor (refHz > 0), and
      band loudness rows; plus the time-averaged timbre (timing "Average") */
- function prepDonor(excerpt,sr,band=null){
+ function prepDonor(excerpt,sr,band=null,opts=null){
+  const hiRes=!!opts?.highRes;
   const len=excerpt.channels[0].length,an=analyze(excerpt,sr,excerpt.start,excerpt.start+len),ax=axis(sr),C=an.channels;
   /* a captured band (lo / hi Hz): only that part of the donor counts, soft edges of 1/6 octave */
   const bw=band?new Float64Array(K):null;if(bw){const e=Math.LN2/6;for(let k=0;k<K;k++){const hz=Math.max(1,k*ax.binHz),d=Math.max(Math.log(band.lo/hz),Math.log(hz/band.hi));bw[k]=d<=0?1:d>=e?0:.5+.5*Math.cos(Math.PI*d/e)}}
@@ -1322,9 +1339,30 @@ function makeSpectralPaintCore(cfg){
   for(let f=0;f<F;f++){
    const fo=f*K;
    peaks[f]=extractFramePeaks(mag,angZp,ax.binHz,f>0?angZp:null,f+1<F?angZp:null,fo,fo,fo-K,fo+K);
+   if(hiRes&&f0[f]>0&&peaks[f].length>=2){
+    /* Desktop Hi-Res: harmonic-comb f0 refinement against instant-frequency peak tracks (±3% search, sub-cent accuracy) */
+    const coarse=f0[f],pks=peaks[f];
+    let bestF=coarse,bestS=-1;
+    const cands=[coarse];
+    for(let i=0;i<Math.min(18,pks.length);i++){
+     const hz=pks[i].hz,loH=Math.max(1,Math.ceil(hz/(coarse*1.03))),hiH=Math.min(32,Math.floor(hz/(coarse*.97)));
+     for(let h=loH;h<=hiH;h++)cands.push(hz/h);
+    }
+    for(let ci=0;ci<cands.length;ci++){
+     const cf=cands[ci];let sSum=0,wSum=0;
+     for(let i=0;i<Math.min(24,pks.length);i++){
+      const hz=pks[i].hz,h=Math.round(hz/cf);if(h<1||h>32)continue;
+      const tol=Math.max(1.0,ax.binHz*.12,hz*.0015),err=(hz-h*cf)/tol,w=Math.sqrt(mag[fo+pks[i].b]+1e-12);
+      sSum+=w*Math.exp(-.5*err*err);wSum+=w;
+     }
+     const sc=wSum>1e-12?sSum/wSum:0;
+     if(sc>bestS){bestS=sc;bestF=cf}
+    }
+    f0[f]=bestF;
+   }
   }
   /* Harmonic vs. Aperiodic/Breath/Transient separation per frame & bin — O(1) sliding time sum + O(1) frequency prefix sum (10x faster, identical result) */
-  const tWin=Math.min(2,F-1),tRun=new Float64Array(K),fPref=new Float64Array(K+1);
+  const tWin=Math.min(hiRes?4:2,F-1),tRun=new Float64Array(K),fPref=new Float64Array(K+1);
   for(let j=0;j<=tWin&&j<F;j++){const jo=j*K;for(let k=1;k<K-1;k++)tRun[k]+=mag[jo+k]}
   for(let f=0;f<F;f++){
    if(f>0){
@@ -1409,7 +1447,7 @@ function makeSpectralPaintCore(cfg){
    bandWeight[r]=u*u*(3-2*u);
    bandOK[r]=refLoud[r]>topRef-3.45?1:0;
   }
-  return {F,re,im,mag,angZp,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),refLoud,refTot,tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,bandWeight,struct,sr};
+  return {F,re,im,mag,angZp,harm,noise,env,loud,avgMag:Float32Array.from(avgMag),avgAngZp,avgHarm:Float32Array.from(avgHarm),avgNoise:Float32Array.from(avgNoise),avgEnv:Float32Array.from(avgEnv),avgLoud:Float32Array.from(avgLoud),refLoud,refTot,tot,avgTot,rms,activeRms,f0,f0s,pitchConf,refHz,tonal,peaks,avgPeaks,bandOK,bandWeight,struct,sr,hiRes};
  }
  /** the CARRIER SKELETON (Transform-to-Carrier harmonic salience + GCD octave guard): from partial tracks (partials()), per frame up to
      maxNotes polyphonic voices — each with persistent voice ID (vid), continuous slope-predicted linking across counter-moving glissandos,

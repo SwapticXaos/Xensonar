@@ -1006,7 +1006,7 @@ class SpectralPaint{
    const defs=core.FIELD_DEFAULTS,fields={};
    const neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
    for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
-   const out=core.render(an,fields,{ipdLock:s.C===2,engine:this.engine,wets,donors:{}});
+   const out=core.render(an,fields,{ipdLock:s.C===2,engine:this.engine,stn:this.morphStn,formantLock:this.morphFormant,crossMode:this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand:this.engine!=='painterly',wets,donors:{}});
    if(!out?.channels?.length)return false;
    this.commitRender(s,out.channels,this.stackSig(),s.version);
    return true;
@@ -1991,6 +1991,8 @@ class SpectralPaint{
   let audio=null,name='';
   const direct=this.donors.get(key);
   if(direct?.channels?.length){
+   if(direct._hiResPromise){try{await direct._hiResPromise}catch{}}
+   if(this.donorPreviewToken!==token)return false;
    const chans=this.donorChainSig()?await this.ensureDonorChainAudio(direct,direct.sr):direct.channels;
    audio={channels:chans||direct.channels,sr:direct.sr};name=direct.name;
   }
@@ -2086,12 +2088,13 @@ class SpectralPaint{
   if(this._donorAccessUnsub||!root.__XenDonorAccess?.subscribe)return;
   this._donorAccessUnsub=root.__XenDonorAccess.subscribe(()=>{this.loadDonorLib(true)});
  }
+ donorMaxSec(){return root.__XenDesktop?.isDesktop?30:12}
  sliceDonorAudio(asset,startSec,durationSec){
   const sr=Number(asset?.sampleRate)||0;
   const chans=asset?.channelCount>1&&asset.leftSamples&&asset.rightSamples?[asset.leftSamples,asset.rightSamples]:[asset?.monoSamples||asset?.leftSamples].filter(Boolean);
   if(!chans.length||!sr)return null;
   const st=Math.max(0,Math.floor((Number(startSec)||0)*sr)),dur=Number(durationSec)>0?Number(durationSec):chans[0].length/sr;
-  const len=Math.min(chans[0].length-st,Math.round(Math.min(dur,12)*sr));
+  const len=Math.min(chans[0].length-st,Math.round(Math.min(dur,this.donorMaxSec())*sr));
   if(len<16)return null;
   return {channels:chans.map(c=>c.slice(st,st+len)),sr,dur:len/sr};
  }
@@ -2191,36 +2194,110 @@ class SpectralPaint{
    this.donorSlot=slot;this.stampPhase='stamping';this.syncDonor();this.notice(`Donor “${e.name||id}” (${sliced.dur.toFixed(1)} s) · Elastic Fusion ready.`,3000);
   }catch(err){if(this._donorSelectTok===tok){this.notice('Donor could not be loaded: '+(err?.message||err),4000);this.syncDonor()}}
  }
+ /** Encodes little-endian XEXT v1 binary payload for Desktop C++20 multi-core 3-band spectral isolation. */
+ encodeNativeExtractPayload(excerpt,sr,a,b,region,opts={}){
+  const chans=excerpt?.channels||[],C=Math.min(2,chans.length),exLen=chans[0]?.length||0;
+  if(!C||!exLen)return null;
+  const isLasso=region?.kind==='lasso'&&Array.isArray(region.points)&&region.points.length>=3;
+  const pts=isLasso?region.points:[];
+  const headerBytes=56,pcmBytes=C*exLen*4,ptBytes=pts.length*8;
+  const buf=new ArrayBuffer(headerBytes+pcmBytes+ptBytes);
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  u8[0]=0x58;u8[1]=0x45;u8[2]=0x58;u8[3]=0x54; /* "XEXT" */
+  dv.setUint32(4,1,true);
+  let flags=8; /* bit3: threeBand (8192/4096/512) */
+  if(opts.mono!==false)flags|=1;
+  if(opts.normalize===true)flags|=2;
+  if(isLasso)flags|=4;
+  dv.setUint32(8,flags,true);
+  dv.setUint32(12,C,true);
+  dv.setFloat64(16,sr,true);
+  dv.setInt32(24,Math.round(excerpt.start||0),true);
+  dv.setInt32(28,exLen,true);
+  dv.setInt32(32,Math.round(a),true);
+  dv.setInt32(36,Math.round(b),true);
+  dv.setFloat32(40,clamp(Number(opts.soft??.25),0,1),true);
+  dv.setFloat32(44,clamp(Number(region?.u0??0),0,1),true);
+  dv.setFloat32(48,clamp(Number(region?.u1??1),0,1),true);
+  dv.setUint32(52,pts.length,true);
+  let off=headerBytes;
+  for(let c=0;c<C;c++){
+   const f32=new Float32Array(buf,off,exLen);
+   f32.set(chans[c]);
+   off+=exLen*4;
+  }
+  for(let i=0;i<pts.length;i++){
+   dv.setFloat32(off,Number(pts[i].frame)||0,true);
+   dv.setFloat32(off+4,clamp(Number(pts[i].u)||0,0,1),true);
+   off+=8;
+  }
+  return buf;
+ }
+ /** Desktop-only: asynchronously upgrades an extracted donor slot via C++20 3-band 8192/4096/512 isolation.
+     Downstream preview/save/activate/render callers await d._hiResPromise so they always get the 3-band PCM. */
+ upgradeDonorExtractNative(slot,excerpt,sr,a,b,region,opts={}){
+  if(!root.__XenDesktop?.isDesktop||typeof root.fetch!=='function'||this._nativeExtractFailed)return null;
+  const d=this.donors.get(slot);if(!d)return null;
+  let payload=null;
+  try{payload=this.encodeNativeExtractPayload(excerpt,sr,a,b,region,opts)}catch{return null}
+  if(!payload)return null;
+  const tok=String(root.__XenDesktop?.token||root.__xenDesktopToken||'');
+  const p=root.fetch('/__xen_dsp_extract',{method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload}).then(async resp=>{
+   if(!resp.ok){
+    if(resp.status===404)this._nativeExtractFailed=true;
+    return false;
+   }
+   if(resp.headers.get('x-xen-empty')==='1')return false;
+   const ab=await resp.arrayBuffer();
+   const outLen=Number(resp.headers.get('x-xen-frames'))||(b-a);
+   const outCh=Math.max(1,Math.min(2,Number(resp.headers.get('x-xen-channels'))||(opts.mono!==false?1:excerpt.channels.length)));
+   if(ab.byteLength<outCh*outLen*4)return false;
+   const channels=[];
+   for(let c=0;c<outCh;c++)channels.push(new Float32Array(ab,c*outLen*4,outLen).slice());
+   const cur=this.donors.get(slot);
+   if(!cur||cur!==d)return false;
+   cur.channels=channels;cur.cache=null;cur._chainCache=null;cur._chainJob=null;cur.hiRes=true;cur.nativeEngine='cpp20-3band';
+   if(this.session?.donorSent&&this.session.donorSent[slot]){
+    delete this.session.donorSent[slot];
+    if(Object.keys(this.session.fields||{}).some(k=>k.startsWith('dn:'+slot+':')))this.scheduleRender(0);
+   }
+   return true;
+  }).catch(()=>false).finally(()=>{if(d._hiResPromise===p)d._hiResPromise=null});
+  d._hiResPromise=p;
+  return p;
+ }
  /** Surgical Box capture: isolates the drawn time × frequency rectangle into clean, phase-coherent raw PCM audio
      (so preview, Donor Brush, Donor Library, and Forge Carrier Donor all receive the exact isolated timbre). */
  captureDonor(c){
   const ed=this.ed,doc=ed.doc,core=P(),sr=doc.sampleRate,a=this.geometry(c.x0,c.y0,c.lane),b=this.geometry(c.x1,c.y1,c.lane);
-  const f0=clamp(Math.round(Math.min(a.frame,b.frame)),0,doc.frames),f1=clamp(Math.min(Math.round(Math.max(a.frame,b.frame)),f0+sr*12),f0,doc.frames);
+  const maxS=this.donorMaxSec();
+  const f0=clamp(Math.round(Math.min(a.frame,b.frame)),0,doc.frames),f1=clamp(Math.min(Math.round(Math.max(a.frame,b.frame)),f0+sr*maxS),f0,doc.frames);
   const u0=clamp(Math.min(a.u,b.u),0,1),u1=clamp(Math.max(a.u,b.u),0,1);
   if(f1-f0<Math.max(core.HOP*4,Math.round(sr*.06))){
    this.notice('Extract Timbre: drag a wider Box (at least ~0.06 s), or click From Mask.',2800);return false;
   }
   const src=this.previewChannels()||doc.channels,lo=core.uToHz(u0,sr),hi=core.uToHz(u1,sr),full=u1-u0>.97;
-  let channels;
+  let channels,nativeExcerpt=null;
   if(full){
    channels=src.slice(0,2).map(ch=>ch.slice(f0,f1));
    const fade=Math.min(Math.floor(channels[0].length/4),Math.max(16,Math.round(sr*.006)));
    for(const ch of channels)for(let i=0;i<fade;i++){const g=.5-.5*Math.cos(Math.PI*i/fade);ch[i]*=g;ch[ch.length-1-i]*=g}
    if(this.extractMono&&channels.length>1){const m=new Float32Array(channels[0].length);for(let i=0;i<m.length;i++)m[i]=.5*(channels[0][i]+channels[1][i]);channels=[m]}
   }else{
-   const pad=core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
-   const excerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
-   const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'rect',u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:false}/* DNA-BAND-01: keep the song's level (Resonance responds to it) */);
+   const pad=root.__XenDesktop?.isDesktop?8192:core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
+   nativeExcerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
+   const res=core.extractRegion(nativeExcerpt,sr,f0,f1,{kind:'rect',u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:false}/* DNA-BAND-01: keep the song's level (Resonance responds to it) */);
    if(res.empty||!res.channels){this.notice('The selected box is silent — drag over a visible sound in the spectrum.',3000);return false}
    channels=res.channels;
   }
   const n=[...this.donors.values()].filter(d=>d.kind==='song').length+1,fmt=v=>v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+'',slot=this.slotId('song_'+n+'_'+Date.now());
   const dur=(f1-f0)/sr,name=`Box ${n} · ${dur.toFixed(2)}s${full?'':' · '+fmt(lo)+'–'+fmt(hi)+' Hz'}`;
   /* DNA-BAND-01: the captured band also limits what Resonance/Texture evaluate; without it the donor's gaps between its partials pull the carrier's own partials down */this.donors.set(slot,{slot,name,kind:'song',channels,sr,band:full?null:{lo,hi},isolated:!full,shapeKind:'rect',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+  if(!full&&nativeExcerpt)this.upgradeDonorExtractNative(slot,nativeExcerpt,sr,f0,f1,{kind:'rect',u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:false});
   this.donorSlot=slot;this.stampPhase='stamping';
   this.lastExtractShape={kind:'rect',f0,f1,u0,u1,lane:c.lane??0,name};
   this.syncExtract();this.syncDonor();this.requestDraw();
-  this.notice(`Extracted “${name}” (${channels.length>1?'Stereo':'Mono'}) · loaded into Donor Brush — click ▶ to hear, Paint →, Save to Library, or Use in Forge.`,4200);
+  this.notice(`Extracted “${name}” (${channels.length>1?'Stereo':'Mono'}${!full&&root.__XenDesktop?.isDesktop?' · Hi-Res 3-Band':''}) · loaded into Donor Brush — click ▶ to hear, Paint →, Save to Library, or Use in Forge.`,4200);
   return true;
  }
  /** Surgical Freehand Lasso capture: rasterizes the arbitrary time-frequency polygon with smooth feathering
@@ -2233,13 +2310,14 @@ class SpectralPaint{
    if(p.frame<f0)f0=p.frame;if(p.frame>f1)f1=p.frame;
    if(p.u<u0)u0=p.u;if(p.u>u1)u1=p.u;
   }
+  const maxS=this.donorMaxSec();
   f0=clamp(Math.floor(f0),0,doc.frames);
-  f1=clamp(Math.min(Math.ceil(f1),f0+sr*12),f0,doc.frames);
+  f1=clamp(Math.min(Math.ceil(f1),f0+sr*maxS),f0,doc.frames);
   u0=clamp(u0,0,1);u1=clamp(u1,0,1);
   if(f1-f0<Math.max(core.HOP*4,Math.round(sr*.06))){
    this.notice('Extract Timbre Lasso: outline a slightly wider time span (at least ~0.06 s).',2800);return false;
   }
-  const src=this.previewChannels()||doc.channels,pad=core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
+  const src=this.previewChannels()||doc.channels,pad=root.__XenDesktop?.isDesktop?8192:core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
   const excerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
   const res=core.extractRegion(excerpt,sr,f0,f1,{kind:'lasso',points:lasso.points},{soft:this.extractSoft,mono:this.extractMono,normalize:false}/* DNA-BAND-01: keep the song's level (Resonance responds to it) */);
   if(res.empty||!res.channels){this.notice('The circled region is silent — trace around a visible sound in the spectrum.',3000);return false}
@@ -2247,19 +2325,20 @@ class SpectralPaint{
   const n=[...this.donors.values()].filter(d=>d.kind==='song').length+1,fmt=v=>v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+'',slot=this.slotId('song_'+n+'_'+Date.now());
   const name=`Lasso ${n} · ${dur.toFixed(2)}s · ${fmt(lo)}–${fmt(hi)} Hz`;
   this.donors.set(slot,{slot,name,kind:'song',channels:res.channels,sr,band:u1-u0>.97?null:{lo,hi},isolated:true,shapeKind:'lasso',hzRange:{lo,hi},timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
+  this.upgradeDonorExtractNative(slot,excerpt,sr,f0,f1,{kind:'lasso',points:lasso.points,u0,u1},{soft:this.extractSoft,mono:this.extractMono,normalize:false});
   this.donorSlot=slot;this.stampPhase='stamping';
   this.lastExtractShape={kind:'lasso',points:lasso.points.map(p=>({frame:p.frame,u:p.u})),f0,f1,u0,u1,lane:lasso.lane??0,name};
   this.syncExtract();this.syncDonor();this.requestDraw();
-  this.notice(`Extracted “${name}” (${res.channels.length>1?'Stereo':'Mono'}) · loaded into Donor Brush — click ▶ to hear, Paint →, Save to Library, or Use in Forge.`,4200);
+  this.notice(`Extracted “${name}” (${res.channels.length>1?'Stereo':'Mono'}${root.__XenDesktop?.isDesktop?' · Hi-Res 3-Band':''}) · loaded into Donor Brush — click ▶ to hear, Paint →, Save to Library, or Use in Forge.`,4200);
   return true;
  }
- /** One-click capture of the current purple Loop Mask selection (up to 12 s) directly as a Donor */
+ /** One-click capture of the current purple Loop Mask selection (up to 12 s Browser / 30 s Desktop) directly as a Donor */
  captureDonorFromMask(){
   const ed=this.ed,doc=ed.doc,core=P();if(!doc?.frames)return false;
-  const sr=doc.sampleRate,sel=doc.selection||{start:0,end:0};
+  const sr=doc.sampleRate,sel=doc.selection||{start:0,end:0},maxS=this.donorMaxSec();
   let f0=Math.max(0,Math.round(sel.start||0)),f1=Math.min(doc.frames,Math.round(sel.end||0));
-  if(f1-f0<core.N*2){f0=0;f1=Math.min(doc.frames,Math.round(sr*12))}
-  else if(f1-f0>sr*12){f1=f0+Math.round(sr*12)}
+  if(f1-f0<core.N*2){f0=0;f1=Math.min(doc.frames,Math.round(sr*maxS))}
+  else if(f1-f0>sr*maxS){f1=f0+Math.round(sr*maxS)}
   if(f1-f0<core.N*2){this.notice('Selection too short to capture as a donor (need at least ~0.1 s).',2800);return false}
   const src=this.previewChannels()||doc.channels;
   let channels=src.slice(0,2).map(ch=>ch.slice(f0,f1));
@@ -2290,7 +2369,7 @@ class SpectralPaint{
   if(d._chainJob?.sr===sr&&d._chainJob?.sig===sig)return d._chainJob.p;
   const dsp=root.__XenWaveDSPW01,core=P();
   if(!dsp?.render||!core)return Promise.resolve(base);
-  const maxLen=Math.round(12*sr),minLen=core.N*2;
+  const maxLen=Math.round(this.donorMaxSec()*sr),minLen=core.N*2;
   const chans=base.map(c=>{
    const src=c.length>maxLen?c.subarray(0,maxLen):c;
    return src.length>=minLen?Float32Array.from(src):Float32Array.from({length:minLen},(_,i)=>src[i%src.length]||0);
@@ -2310,19 +2389,20 @@ class SpectralPaint{
   d._chainJob={sr,sig,p};
   return p;
  }
- /** Ensures all painted donors have their Offline-Chain-processed PCM ready before renderNow() sends them to the worker */
+ /** Ensures all painted donors have their native 3-band isolation + Offline-Chain-processed PCM ready before renderNow() sends them to the worker */
  donorsReady(){
   const s=this.session,sig=this.donorChainSig();
-  if(!s||!sig)return null;
+  if(!s)return null;
   const slots=new Set();
   for(const n of Object.keys(s.fields))if(n.startsWith('dn:'))slots.add(n.split(':')[1]);
-  const need=[];
+  const waitHiRes=[],needChain=[];
   for(const slot of slots){
-   const d=this.donors.get(slot);
-   if(d&&!(d._chainCache?.sr===s.sr&&d._chainCache?.sig===sig))need.push(d);
+   const d=this.donors.get(slot);if(!d)continue;
+   if(d._hiResPromise)waitHiRes.push(d._hiResPromise);
+   if(sig&&!(d._chainCache?.sr===s.sr&&d._chainCache?.sig===sig))needChain.push(d);
   }
-  if(!need.length)return null;
-  return Promise.all(need.map(d=>this.ensureDonorChainAudio(d,s.sr))).then(()=>true);
+  if(!waitHiRes.length&&!needChain.length)return null;
+  return Promise.all(waitHiRes).then(()=>needChain.length?Promise.all(needChain.map(d=>this.ensureDonorChainAudio(d,s.sr))):true).then(()=>true);
  }
  /** the donors painted in this session go to the worker once per session window (prepDonor analyses them at the session rate) */
  sendDonorSlot(s,slot){
@@ -2330,14 +2410,14 @@ class SpectralPaint{
   const sig=this.donorChainSig(),sentKey=sig||'__dry__';
   s.donorSent||(s.donorSent={});if(s.donorSent[slot]===sentKey)return;
   const d=this.donors.get(slot),core=P();if(!d||!core)return;
-  const maxLen=Math.round(12*s.sr),minLen=core.N*2;
+  const maxLen=Math.round(this.donorMaxSec()*s.sr),minLen=core.N*2,highRes=!!root.__XenDesktop?.isDesktop;
   const srcChans=(sig&&d._chainCache?.sr===s.sr&&d._chainCache?.sig===sig)?d._chainCache.ch:this.donorAt(d,s.sr);
   const ex={start:0,channels:srcChans.map(c=>{
    const src=c.length>maxLen?c.subarray(0,maxLen):c;
    return src.length>=minLen?src:Float32Array.from({length:minLen},(_,i)=>src[i%src.length]||0);
   })};
-  if(this.worker)this.worker.postMessage({kind:'donor',id:s.id,slot,excerpt:ex,sampleRate:s.sr,band:d.band});
-  else{s.analysis.donors=s.analysis.donors||{};s.analysis.donors[slot]=core.prepDonor(ex,s.sr,d.band)}
+  if(this.worker)this.worker.postMessage({kind:'donor',id:s.id,slot,excerpt:ex,sampleRate:s.sr,band:d.band,highRes});
+  else{s.analysis.donors=s.analysis.donors||{};s.analysis.donors[slot]=core.prepDonor(ex,s.sr,d.band,{highRes})}
   s.donorSent[slot]=sentKey;
  }
  sendDonors(s){
@@ -2410,6 +2490,7 @@ class SpectralPaint{
   d.name=cleanName;
   this.extractBusy=true;this.syncExtract();this.syncDonor();
   try{
+   if(d._hiResPromise){try{await d._hiResPromise}catch{}}
    this.ed.setStatus('Saving the isolated timbre to the Donor Library…');
    await acc.save(cleanName,{channels:d.channels,sampleRate:d.sr,label:cleanName});
    this.notice('Saved to Donor Library: “'+cleanName+'” — available in Donor Brush, Donor Library, Dual Donor Assembly, and Forge.',3800);
@@ -2427,6 +2508,7 @@ class SpectralPaint{
   if(d.kind==='song')d.name=cleanName;
   this.extractBusy=true;this._activatingOwnDonor=true;this.syncExtract();this.syncDonor();
   try{
+   if(d._hiResPromise){try{await d._hiResPromise}catch{}}
    this.ed.setStatus(`Analyzing “${cleanName}” for Forge Carrier Donor…`);
    const ok=await acc.activate(cleanName,{channels:d.channels,sampleRate:d.sr,label:cleanName});
    if(ok)this.notice(`Forge Donor activated: “${cleanName}” — ready for Carrier figures and Donor Workshop.`,3800);
@@ -3972,12 +4054,12 @@ class SpectralPaint{
    const body="const sessions=new Map();"+
     "self.onmessage=function(e){const d=e.data;try{if(d.kind==='init'){sessions.clear();sessions.set(d.id,P.analyze(d.excerpt,d.sampleRate,d.a,d.b));}"+
     "else if(d.kind==='skel'){const an=sessions.get(d.id);if(an){if(!an._tracks)an._tracks=P.partials(an);if(!an._skel)an._skel=P.skeleton(an._tracks,an.lay.frames);self.postMessage({kind:'skel',id:d.id,tracks:an._tracks,skel:an._skel});}}"+
-    "else if(d.kind==='donor'){const an=sessions.get(d.id);if(an){an.donors=an.donors||{};an.donors[d.slot]=P.prepDonor(d.excerpt,d.sampleRate,d.band);}}"+
+    "else if(d.kind==='donor'){const an=sessions.get(d.id);if(an){an.donors=an.donors||{};an.donors[d.slot]=P.prepDonor(d.excerpt,d.sampleRate,d.band,d.highRes?{highRes:true}:null);}}"+
     "else if(d.kind==='wet'){const an=sessions.get(d.id);if(an){an.wets=an.wets||{};an.wets[d.slot]=P.analyze(d.excerpt,d.sampleRate,d.a,d.b);}}"+
     "else if(d.kind==='render'){const an=sessions.get(d.id);if(!an)throw new Error('spectral session not analysed');const dn={};let wantSkel=false;for(const k in (d.donorCfg||{}))if(d.donorCfg[k]&&d.donorCfg[k].needSkel){wantSkel=true;break;}"+
     "if(wantSkel&&!an._skel){if(!an._tracks)an._tracks=P.partials(an);an._skel=P.skeleton(an._tracks,an.lay.frames);self.postMessage({kind:'skel',id:d.id,tracks:an._tracks,skel:an._skel});}"+
     "for(const k in (d.donorCfg||{}))if(an.donors&&an.donors[k]){const c=Object.assign({},d.donorCfg[k],{data:an.donors[k]});if(c.needSkel&&an._skel){const sk=an._skel;if(c.follow!==false)c.skel={f0:sk.f0,w:sk.w,vAmp:sk.vAmp,vid:sk.vid,age:sk.age,noteLen:sk.noteLen,maxNotes:sk.maxNotes};c.flux=sk.flux||null;if((c.timing==='elastic'||c.timing==='notes')&&sk.notes)c.onsets=sk.onsets;}dn[k]=c;}"+
-    "const out=P.render(an,d.fields,{ipdLock:d.ipdLock,engine:d.engine,stn:d.stn,formantLock:d.formantLock,crossMode:d.crossMode,wets:an.wets||{},donors:dn});"+
+    "const out=P.render(an,d.fields,{ipdLock:d.ipdLock,engine:d.engine,stn:d.stn,formantLock:d.formantLock,crossMode:d.crossMode,highBand:d.highBand!==false,wets:an.wets||{},donors:dn});"+
     "self.postMessage({kind:'result',id:d.id,job:d.job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite},out.channels.map(c=>c.buffer));}}"+
     "catch(err){self.postMessage({kind:'error',id:d.id,job:d.job,message:String(err&&err.message||err)});}};";
    this._workerHandle=this.spawnCoreWorker(body);
@@ -4051,14 +4133,67 @@ class SpectralPaint{
   const rs=this._queuedResolvers;this._queuedResolvers=[];
   this.renderNow().then(ok=>{for(const r of rs)try{r(ok)}catch{}});
  }
- /** starts a render of the current fields (single-flight in the worker: never piles up stale 28 MB jobs); resolves when THIS state's result is in */
+ canUseNativeMorph(s,fields,engine,donorCfg){
+  const desk=root.__XenDesktop;
+  if(!desk?.isDesktop||this._nativeMorphFailed||typeof root.fetch!=='function')return false;
+  const tok=String(desk.token||root.__xenDesktopToken||'');
+  if(!tok||engine!=='phase-warp')return false;
+  if(!s||s.C<1||s.C>2||!s.excerpt?.channels||s.excerpt.channels.length<s.C||!(s.lay?.frames>0))return false;
+  if(donorCfg&&Object.keys(donorCfg).length)return false;
+  const NATIVE_IDS={gain:0,dy:1,dx:2,lx:3,ly:4,lg:5,lx1:6,ly1:7,lg1:8,lx2:9,ly2:10,lg2:11,lx3:12,ly3:13,lg3:14,lv:15,pin:16};
+  for(const k of Object.keys(fields))if(!(k in NATIVE_IDS))return false;
+  return true;
+ }
+ encodeNativeMorphPayload(s,fields,opts){
+  const NATIVE_IDS={gain:0,dy:1,dx:2,lx:3,ly:4,lg:5,lx1:6,ly1:7,lg1:8,lx2:9,ly2:10,lg2:11,lx3:12,ly3:13,lg3:14,lv:15,pin:16};
+  const defs=P().FIELD_DEFAULTS;
+  const active=[];
+  for(const [name,arr] of Object.entries(fields)){
+   const id=NATIVE_IDS[name];if(id==null||!arr||arr.length<s.C)continue;
+   const d=defs[name]||0;let any=false;
+   for(let c=0;c<s.C&&!any;c++){const f=arr[c];for(let i=0;i<f.length;i++)if(f[i]!==d){any=true;break}}
+   if(any)active.push([id,arr]);
+  }
+  const C=s.C,exLen=s.excerpt.channels[0].length|0,frames=s.lay.frames>>>0,perChFloats=frames*512;
+  const totalBytes=48+C*exLen*4+active.length*(4+C*perChFloats*4);
+  const buf=new ArrayBuffer(totalBytes),dv=new DataView(buf),u8=new Uint8Array(buf);
+  u8[0]=0x58;u8[1]=0x4d;u8[2]=0x52;u8[3]=0x50; /* "XMRP" */
+  let flags=0;
+  if(opts.ipdLock)flags|=1;
+  if(opts.stn)flags|=2;
+  if(opts.formantLock)flags|=4;
+  if(opts.crossMode==='fuse')flags|=8;
+  if(opts.bass!==false)flags|=16;
+  if(opts.highBand!==false)flags|=32;
+  if(opts.onsetReset!==false)flags|=64;
+  if(opts.attackLock!==false)flags|=128;
+  if(opts.exactTime!==false)flags|=256;
+  dv.setUint32(4,1,true);
+  dv.setUint32(8,flags>>>0,true);
+  dv.setUint32(12,C>>>0,true);
+  dv.setFloat64(16,s.sr,true);
+  dv.setInt32(24,Math.round(s.excerpt.start||0),true);
+  dv.setInt32(28,exLen,true);
+  dv.setInt32(32,s.a|0,true);
+  dv.setInt32(36,s.b|0,true);
+  dv.setUint32(40,frames,true);
+  dv.setUint32(44,active.length>>>0,true);
+  let off=48;
+  for(let c=0;c<C;c++){new Float32Array(buf,off,exLen).set(s.excerpt.channels[c].subarray(0,exLen));off+=exLen*4}
+  for(const [id,arr] of active){
+   dv.setUint32(off,id>>>0,true);off+=4;
+   for(let c=0;c<C;c++){new Float32Array(buf,off,perChFloats).set(arr[c].subarray(0,perChFloats));off+=perChFloats*4}
+  }
+  return buf;
+ }
+ /** starts a render of the current fields (single-flight: never piles up stale 28 MB jobs); resolves when THIS state's result is in */
  renderNow(){
   const s=this.session;if(!s)return Promise.resolve(false);
   const waitWet=this.wetsReady(),waitDn=this.donorsReady();
   if(waitWet||waitDn)return Promise.all([waitWet||true,waitDn||true]).then(rs=>rs.every(Boolean)&&this.session===s?this.renderNow():false);
   const sig=this.stackSig();
-  /* Single-flight coalescing: if the worker is already computing an earlier job, coalesce all newer edits into ONE follow-up render once it returns (0 MB extra copies, zero OOM pile-up). */
-  if(this.worker&&this.workerBusy){
+  /* Single-flight coalescing: if a worker or native C++20 morph job is already computing an earlier job, coalesce all newer edits into ONE follow-up render once it returns (0 MB extra copies, zero OOM pile-up). */
+  if(this.workerBusy){
    if(this.pending&&this.pending.session===s&&this.pending.version===s.version&&this.pending.sig===sig&&!this.renderQueued)return this.pending.promise;
    this.renderQueued=true;this.sync();
    return new Promise(resolve=>{this._queuedResolvers.push(resolve)});
@@ -4066,7 +4201,7 @@ class SpectralPaint{
   const waiting=this._queuedResolvers.length?this._queuedResolvers.splice(0):null;
   this.renderQueued=false;
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
-  const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate';
+  const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
@@ -4075,8 +4210,37 @@ class SpectralPaint{
   const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
-  if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,stn,formantLock,crossMode,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
-  else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,fields,{ipdLock,engine,stn,formantLock,crossMode,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+  const runJsFallback=()=>{
+   if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
+   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,fields,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+  };
+  if(this.canUseNativeMorph(s,fields,engine,donorCfg)){
+   this.workerBusy=true;
+   const tok=String(root.__XenDesktop?.token||root.__xenDesktopToken||'');
+   let payload=null;
+   try{payload=this.encodeNativeMorphPayload(s,fields,{ipdLock,stn,formantLock,crossMode,bass:true,highBand,onsetReset:true,attackLock:true,exactTime:true})}catch{}
+   if(payload){
+    root.fetch('/__xen_dsp_morph',{method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload}).then(async resp=>{
+     if(!resp.ok){
+      if(resp.status===404)this._nativeMorphFailed=true;
+      throw new Error('HTTP '+resp.status);
+     }
+     const ab=await resp.arrayBuffer(),outLen=s.b-s.a,expectBytes=s.C*outLen*4;
+     if(ab.byteLength<expectBytes)throw new Error('short native morph response');
+     const channels=[];
+     for(let c=0;c<s.C;c++)channels.push(new Float32Array(ab,c*outLen*4,outLen).slice());
+     const peak=Number(resp.headers.get('x-xen-peak'))||0,nonFinite=Number(resp.headers.get('x-xen-nonfinite'))||0;
+     this.onWorker({kind:'result',id:s.id,job,channels,peak,nonFinite});
+    }).catch(()=>{
+     if(!this.pending||this.pending.job!==job){this.onWorker({kind:'error',id:s.id,job,message:'superseded'});return}
+     this.workerBusy=false;
+     runJsFallback();
+    });
+    this.sync();return p;
+   }
+   this.workerBusy=false;
+  }
+  runJsFallback();
   this.sync();return p;
  }
  onWorker(d){

@@ -1838,3 +1838,223 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   assert.match(timingJs, /D\.inputMonitor\?\.\(/);
   assert.match(cmakeLists, /project\(XenSonarDesktop VERSION 0\.2\.12/);
 });
+
+test('Chaos-Stern 2D Morph multi-core C++20 engine: xg_morph.h/.cpp, /__xen_dsp_morph endpoint, 3-band highBand Precise mode, and Desktop dispatch with JS fallback', () => {
+  const morphH = read('native/graph/xg_morph.h');
+  const morphCpp = read('native/graph/xg_morph.cpp');
+  const graphCmake = read('native/graph/CMakeLists.txt');
+  const localSrvCpp = read('native/desktop/Source/LocalServer.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const spaintJs = read('src/post-oct/015d-xen-wave-spaint-w01.js');
+  const spaintCoreJs = read('src/post-oct/015d-xen-wave-spaint-core-w01.js');
+
+  assert.match(morphH, /bool parseMorphPayload/);
+  assert.match(morphH, /MorphResult renderMorph2D/);
+  assert.match(morphCpp, /std::async \(std::launch::async/);
+  assert.match(morphCpp, /kBassFc\s*=\s*400\.0/);
+  assert.match(morphCpp, /kHighFc\s*=\s*4500\.0/);
+  assert.match(graphCmake, /xg_morph\.cpp/);
+  assert.match(localSrvCpp, /path == "\/__xen_dsp_morph"/);
+  assert.match(mainCpp, /#include "xg_morph\.h"/);
+  assert.match(mainCpp, /req\.path == "\/__xen_dsp_morph"/);
+  assert.match(mainCpp, /xg::renderMorph2D/);
+  assert.match(spaintJs, /canUseNativeMorph\(/);
+  assert.match(spaintJs, /encodeNativeMorphPayload\(/);
+  assert.match(spaintJs, /root\.fetch\('\/__xen_dsp_morph'/);
+  assert.match(spaintJs, /highBand:d\.highBand!==false/);
+  assert.match(spaintJs, /runJsFallback\(\)/);
+  assert.match(spaintCoreJs, /BASS_MAX_SEC=30/);
+  assert.match(spaintCoreJs, /HIGH_MAX_SEC=30/);
+  assert.match(spaintCoreJs, /VBUD=16/);
+});
+
+test('Desktop Hi-Res Extract Timbre contracts: C++20 xg_extract/xg_timbre, /__xen_dsp_extract & /__xen_dsp_timbre endpoints, Wave Editor & Forge dynamic Hi-Res pipelines', () => {
+  const extractH = read('native/graph/xg_extract.h');
+  const extractCpp = read('native/graph/xg_extract.cpp');
+  const timbreH = read('native/graph/xg_timbre.h');
+  const timbreCpp = read('native/graph/xg_timbre.cpp');
+  const graphCmake = read('native/graph/CMakeLists.txt');
+  const localSrvCpp = read('native/desktop/Source/LocalServer.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const forgeState = read('src/app/forge/05_forge_state_and_analysis.js');
+  const forgeAudio = read('src/app/forge/06_donor_audio_and_audition.js');
+  const bodyMod = read('src/forge/module_bundle/07_donorBodyModel.js');
+  const evidenceMod = read('src/forge/module_bundle/10_donorSpectralEvidence.js');
+  const hybridMod = read('src/forge/module_bundle/06_donorHybridModel.js');
+  const windowsMod = read('src/forge/module_bundle/11_donorSourceWindows.js');
+  const filmMod = read('src/forge/module_bundle/18_donorSpectralFilm.js');
+  const appRuntime = read('src/01_app_runtime.js');
+
+  // 1. C++20 multi-core 3-band spectral isolator (xg_extract) & Hi-Res Donor Timbre analyzer (xg_timbre)
+  assert.match(extractH, /bool parseExtractPayload/);
+  assert.match(extractH, /ExtractResult extractRegion3Band/);
+  assert.match(extractCpp, /std::async\s*\(std::launch::async/);
+  assert.match(extractCpp, /8192/);
+  assert.match(extractCpp, /4096/);
+  assert.match(extractCpp, /512/);
+
+  assert.match(timbreH, /bool parseTimbrePayload/);
+  assert.match(timbreH, /TimbreResult analyzeDonorBodyNative/);
+  assert.match(timbreCpp, /std::async\s*\(std::launch::async/);
+  assert.match(timbreCpp, /donor-body-v3/);
+  assert.match(timbreCpp, /131072/);
+
+  assert.match(graphCmake, /xg_extract\.cpp/);
+  assert.match(graphCmake, /xg_timbre\.cpp/);
+
+  // 2. LocalServer & Main.cpp native endpoints
+  assert.match(localSrvCpp, /path == "\/__xen_dsp_extract"/);
+  assert.match(localSrvCpp, /path == "\/__xen_dsp_timbre"/);
+  assert.match(mainCpp, /#include "xg_extract\.h"/);
+  assert.match(mainCpp, /#include "xg_timbre\.h"/);
+  assert.match(mainCpp, /req\.path == "\/__xen_dsp_extract"/);
+  assert.match(mainCpp, /req\.path == "\/__xen_dsp_timbre"/);
+  assert.match(mainCpp, /xg::extractRegion3Band/);
+  assert.match(mainCpp, /xg::analyzeDonorBodyNative/);
+
+  // 3. Forge live + bundled Hi-Res donor analysis & dynamic-capacity synthesis
+  assert.match(forgeState, /__xenTryNativeTimbre/);
+  assert.match(forgeState, /\/__xen_dsp_timbre/);
+  assert.match(forgeState, /131072/);
+  assert.match(forgeAudio, /hiResDesktop:hiDesk/);
+  assert.match(forgeAudio, /32768/);
+  assert.match(forgeAudio, /hires/);
+  assert.match(bodyMod, /\/__xen_dsp_timbre/);
+  assert.match(evidenceMod, /131072/);
+  assert.match(hybridMod, /const maxDurSec = hiRes \? 30 : 8;/);
+  assert.match(windowsMod, /const stride = isDesktopHiRes\(\) \? 1 : 3;/);
+  assert.match(filmMod, /isDesktopHiRes\(\) \? 8192 : 4096/);
+  assert.match(appRuntime, /const maxDur=hiRes\?30\.01:8\.01;/);
+});
+
+test('Desktop-vs-Browser engine parity & breakthrough contracts: 3 C++20 capture worklets, multi-core spectrogram, native libFLAC, Hi-Res repair, and lifted Desktop budgets', () => {
+  const capCpp = read('native/graph/xg_native_capture.cpp');
+  const nwCpp = read('native/graph/xg_native_worklets.cpp');
+  const specH = read('native/graph/xg_spectrogram.h');
+  const specCpp = read('native/graph/xg_spectrogram.cpp');
+  const graphCmake = read('native/graph/CMakeLists.txt');
+  const localSrvCpp = read('native/desktop/Source/LocalServer.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const shimJs = read('native/desktop/Resources/native_audio_shim.js');
+  const spectralJs = read('src/post-oct/015d-xen-wave-spectral-w01.js');
+  const flacJs = read('src/audio/03_flac_encoder.js');
+  const repairJs = read('src/post-oct/015c-xen-wave-repair-w01.js');
+  const waveModJs = read('src/post-oct/015-xen-wave-editor-w01-modules.js');
+  const waveAnaJs = read('src/post-oct/015b-xen-wave-analysis.js');
+  const waveDspJs = read('src/post-oct/015c-xen-wave-dsp-w01.js');
+  const stemRecJs = read('src/post-oct/036-xen-stem-recorder.js');
+
+  // 1. Native C++20 capture worklets (zero JSC / zero GC, works on Windows too)
+  assert.match(capCpp, /class NativeMasterPcmCaptureProcessor/);
+  assert.match(capCpp, /class NativeStemsCaptureProcessor/);
+  assert.match(capCpp, /class NativeMultitrackCaptureProcessor/);
+  assert.match(nwCpp, /name == "xensonar-master-pcm-v2"/);
+  assert.match(nwCpp, /name == "xensonar-stems-pcm-v1"/);
+  assert.match(nwCpp, /name == "xen-mt-capture"/);
+  assert.match(shimJs, /'xensonar-master-pcm-v2'/);
+  assert.match(shimJs, /'xensonar-stems-pcm-v1'/);
+  assert.match(shimJs, /'xen-mt-capture'/);
+  assert.match(shimJs, /if \(!ctx\._worklets && !allNative\)/);
+  assert.match(shimJs, /data\.kind === 'recycle' && NATIVE_WORKLET_PROCESSORS\.has/);
+
+  // 2. Multi-core C++20 spectrogram engine & Desktop expanded cache budgets
+  assert.match(specH, /bool parseSpectrogramPayload/);
+  assert.match(specH, /SpectrogramResult computeSpectrogramNative/);
+  assert.match(specCpp, /std::async\s*\(std::launch::async/);
+  assert.match(graphCmake, /xg_native_capture\.cpp/);
+  assert.match(graphCmake, /xg_spectrogram\.cpp/);
+  assert.match(localSrvCpp, /path == "\/__xen_dsp_spectrogram"/);
+  assert.match(mainCpp, /#include "xg_spectrogram\.h"/);
+  assert.match(mainCpp, /req\.path == "\/__xen_dsp_spectrogram"/);
+  assert.match(spectralJs, /\/__xen_dsp_spectrogram/);
+  assert.match(spectralJs, /isDesktop\(\)\?512:160/);
+  assert.match(spectralJs, /isDesktop\(\)\?10:3/);
+
+  // 3. Native libFLAC export & native decodeAudioData fast path
+  assert.match(localSrvCpp, /path == "\/__xen_encode_flac"/);
+  assert.match(mainCpp, /req\.path == "\/__xen_encode_flac"/);
+  assert.match(mainCpp, /juce::FlacAudioFormat/);
+  assert.match(flacJs, /__xenTryNativeFlacEncode/);
+  assert.match(flacJs, /\/__xen_encode_flac\?/);
+  assert.match(shimJs, /desk\.decodeAudio\(data\)/);
+  assert.match(shimJs, /resampleCubic/);
+
+  // 4. Desktop Hi-Res Repair DSP & lifted Browser caps
+  assert.match(repairJs, /isDesktopHiRes=\(\)=>!!\(globalThis\.__xenDesktopHiRes\|\|globalThis\.__XenDesktop\?\.isDesktop\)/);
+  assert.match(repairJs, /sr>=88200\?8192:4096/);
+  assert.match(repairJs, /const autoCap=isDesktopHiRes\(\)\?1800:600/);
+  assert.match(repairJs, /stereoLinked:true/);
+  assert.match(waveModJs, /DESKTOP_MAX_AUTO_HISTORY_BYTES = 1536 \* 1024 \* 1024/);
+  assert.match(waveModJs, /defaultMaxSteps = isDesk \? 128 : 64/);
+  assert.match(waveAnaJs, /__XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC=1800/);
+  assert.match(waveDspJs, /globalThis\.__xenDesktopHiRes \? 60 : 20/);
+  assert.match(waveDspJs, /maxPcmMiB=global\.__XenDesktop\?\.isDesktop\?1024:512/);
+  assert.match(stemRecJs, /DESKTOP_MAX_SECONDS=1800/);
+});
+
+test('NativeAudioContext runtime: decodeAudioData uses native decodeAudio with cubic resampling and falls back cleanly on null; capture recycle messages drop zero-IPC', async () => {
+  const env = createShimSandbox(1000);
+  let nativeCalls = 0, webFallbackCalls = 0;
+  const FakeAudioBuffer = class {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      this.numberOfChannels = numberOfChannels;
+      this.length = length;
+      this.sampleRate = sampleRate;
+      this.duration = length / sampleRate;
+      this._ch = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+    }
+    getChannelData(c) { return this._ch[c]; }
+  };
+  env.sandbox.AudioBuffer = FakeAudioBuffer;
+  env.sandbox.__xenNativeAudioShim.Real.OfflineAudioContext = class {
+    constructor(ch, len, sr) { this.sampleRate = sr; }
+    decodeAudioData(ab) {
+      webFallbackCalls++;
+      const b = new FakeAudioBuffer({ numberOfChannels: 1, length: 64, sampleRate: this.sampleRate });
+      b.getChannelData(0)[0] = ab.byteLength;
+      return Promise.resolve(b);
+    }
+  };
+  env.sandbox.__XenDesktop = {
+    isDesktop: true,
+    async decodeAudio(ab) {
+      nativeCalls++;
+      const tag = new Uint8Array(ab)[0];
+      if (tag === 0xff) return null; // force fallback
+      // Return a 24 kHz 2-ch ramp -> must resample to 48 kHz (2x length)
+      const L = new Float32Array(100), R = new Float32Array(100);
+      for (let i = 0; i < 100; i++) { L[i] = i / 100; R[i] = -i / 100; }
+      return { channels: [L, R], sampleRate: 24000, frames: 100, format: 'FLAC', engine: 'native-cpp' };
+    }
+  };
+
+  const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+  const rawFlac = new Uint8Array(32); rawFlac[0] = 0x66;
+  const decoded = await ctx.decodeAudioData(rawFlac.buffer);
+  assert.equal(nativeCalls, 1);
+  assert.equal(webFallbackCalls, 0);
+  assert.equal(decoded.sampleRate, 48000);
+  assert.equal(decoded.numberOfChannels, 2);
+  assert.equal(decoded.length, 200);
+  assert.ok(Math.abs(decoded.getChannelData(0)[100] - 0.5) < 0.02);
+  assert.ok(Math.abs(decoded.getChannelData(1)[100] + 0.5) < 0.02);
+
+  // Unsupported format returns null from native -> clean fallback with intact copied bytes
+  const rawExotic = new Uint8Array(40); rawExotic[0] = 0xff;
+  const fallbackBuf = await ctx.decodeAudioData(rawExotic.buffer);
+  assert.equal(nativeCalls, 2);
+  assert.equal(webFallbackCalls, 1);
+  assert.equal(fallbackBuf.getChannelData(0)[0], 40);
+
+  // Native capture worklet drops recycle messages over IPC without posting or uploading blobs
+  ctx.audioWorklet._processors.set('xensonar-master-pcm-v2', []);
+  const capNode = new env.sandbox.AudioWorkletNode(ctx, 'xensonar-master-pcm-v2', { numberOfInputs: 1, numberOfOutputs: 1 });
+  ctx._flush();
+  const beforePosts = env.posted.length;
+  capNode.port.postMessage({ kind: 'recycle', data: new ArrayBuffer(8192 * 8) });
+  ctx._flush();
+  assert.equal(env.posted.length, beforePosts, 'recycle messages to native C++ capture worklets must not serialize over IPC');
+});
+
+
+

@@ -203,53 +203,104 @@ function f319FlacWorkerEntry() {
   };
 }
 
+async function __xenTryNativeFlacEncode(left, right, sampleRate, bitsPerSample, strictLevels, acousticPlan, onProgress) {
+  if (!globalThis.__XenDesktop?.isDesktop || typeof globalThis.fetch !== 'function') return null;
+  const tok = globalThis.__xenDesktopToken || globalThis.__XenDesktop?.token || '';
+  const frames = left.length;
+  const sr = Math.round(sampleRate);
+  if (!Number.isInteger(sr) || sr < 8000 || sr > 384000 || frames < 16) return null;
+  if (frames * 8 > 500 * 1024 * 1024) return null; // stay under 512 MiB POST cap
+  const payload = new ArrayBuffer(frames * 8);
+  const dstL = new Float32Array(payload, 0, frames);
+  const dstR = new Float32Array(payload, frames * 4, frames);
+  dstL.set(left);
+  dstR.set(right);
+  if (acousticPlan?.stamps?.length && typeof f319AcousticStampBlock === 'function') {
+    for (let off = 0; off < frames; off += 65536) {
+      const n = Math.min(65536, frames - off);
+      f319AcousticStampBlock(dstL.subarray(off, off + n), dstR.subarray(off, off + n), off, acousticPlan.stamps);
+    }
+  }
+  if (onProgress) try { onProgress(0.15); } catch {}
+  const qs = `sr=${encodeURIComponent(sr)}&ch=2&len=${encodeURIComponent(frames)}&bits=${bitsPerSample===24?24:16}&strict=${strictLevels?1:0}&level=5`;
+  const hdrs = { 'Content-Type': 'application/octet-stream' };
+  if (tok) hdrs['X-Xen-Token'] = tok;
+  let resp;
+  try {
+    resp = await globalThis.fetch('/__xen_encode_flac?' + qs, { method: 'POST', headers: hdrs, body: payload });
+  } catch {
+    return null;
+  }
+  if (!resp) return null;
+  if (resp.status === 400) {
+    let errMsg = '';
+    try { const j = await resp.json(); errMsg = String(j?.error || ''); } catch {}
+    if (/FLAC PCM level/i.test(errMsg)) throw new Error(errMsg);
+    return null;
+  }
+  if (!resp.ok) return null;
+  const ab = await resp.arrayBuffer();
+  if (!ab || ab.byteLength < 42) return null;
+  const magic = new Uint8Array(ab, 0, 4);
+  if (magic[0] !== 102 || magic[1] !== 76 || magic[2] !== 97 || magic[3] !== 67) return null;
+  if (onProgress) try { onProgress(1); } catch {}
+  return new Blob([ab], { type: 'audio/flac' });
+}
+
 function f319RecorderFlacEncode(buffer, range, onProgress, acousticPlan=null, bitsPerSample=16, strictLevels=(bitsPerSample===24)) {
   if(!buffer) return Promise.reject(new Error('No recording available.'));
   const {left,right}=typeof TW==='function'?TW(buffer,range):{left:buffer.getChannelData(0),right:buffer.numberOfChannels>1?buffer.getChannelData(1):buffer.getChannelData(0)};
   if(left.length!==right.length||left.length<16) return Promise.reject(new Error("FLAC requires at least 16 samples."));
-  let worker, workerURL, disposeWorker=null;
-  try {
-    const code='('+f319FlacWorkerEntry.toString()+')()';
-    if(typeof globalThis.__XenWorker?.spawn==='function'){
-      const spawned=globalThis.__XenWorker.spawn(code);
-      worker=spawned.worker;workerURL=spawned.url;disposeWorker=spawned.dispose;
-    }else{
-      workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-      worker=new Worker(workerURL);
-    }
-  } catch(error){if(disposeWorker)disposeWorker();else if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
-  return new Promise((resolve,reject)=>{
-    const chunks=[];
-    let closed=false, receivedBytes=0;
-    function finish(error,blob){
-      if(closed)return;
-      closed=true;
-      if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
-      if(error)reject(error);else resolve(blob);
-    }
-    worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));
-    worker.onmessage=event=>{
-      if(closed)return;
-      const m=event.data;
-      try {
-        if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Leerer FLAC-Audioblock.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
-        else if(m.type==='need'){
-          const a=new Float32Array(left.subarray(m.offset,m.offset+m.frames));
-          const b=new Float32Array(right.subarray(m.offset,m.offset+m.frames));
-          if(acousticPlan?.stamps?.length)f319AcousticStampBlock(a,b,m.offset,acousticPlan.stamps);
-          worker.postMessage({type:'pcm',offset:m.offset,left:a,right:b},[a.buffer,b.buffer]);
-          if(onProgress)onProgress((m.offset+m.frames)/left.length);
-        } else if(m.type==='done'){
-          if(m.frames!==left.length||m.bytes!==receivedBytes||!(m.header instanceof ArrayBuffer)||m.header.byteLength<42)throw Error("FLAC output incomplete.");
-          const magic=new Uint8Array(m.header,0,4);
-          if(magic[0]!==102||magic[1]!==76||magic[2]!==97||magic[3]!==67)throw Error("Invalid FLAC file header.");
-          finish(null,new Blob([m.header,...chunks],{type:'audio/flac'}));
-        }
-        else if(m.type==='error')finish(new Error(m.message||'FLAC-Encoderfehler'));
-      }catch(error){finish(error);}
-    };
-    worker.postMessage({type:'init',sampleRate:Math.round(buffer.sampleRate),frames:left.length,bitsPerSample,strictLevels:!!strictLevels});
-  });
+  const runJsWorker = () => {
+    let worker, workerURL, disposeWorker=null;
+    try {
+      const code='('+f319FlacWorkerEntry.toString()+')()';
+      if(typeof globalThis.__XenWorker?.spawn==='function'){
+        const spawned=globalThis.__XenWorker.spawn(code);
+        worker=spawned.worker;workerURL=spawned.url;disposeWorker=spawned.dispose;
+      }else{
+        workerURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+        worker=new Worker(workerURL);
+      }
+    } catch(error){if(disposeWorker)disposeWorker();else if(workerURL) URL.revokeObjectURL(workerURL);return Promise.reject(error);}
+    return new Promise((resolve,reject)=>{
+      const chunks=[];
+      let closed=false, receivedBytes=0;
+      function finish(error,blob){
+        if(closed)return;
+        closed=true;
+        if(disposeWorker)disposeWorker();else{worker.terminate();URL.revokeObjectURL(workerURL);}
+        if(error)reject(error);else resolve(blob);
+      }
+      worker.onerror=error=>finish(new Error(error.message||'FLAC-Worker fehlgeschlagen.'));
+      worker.onmessage=event=>{
+        if(closed)return;
+        const m=event.data;
+        try {
+          if(m.type==='encoded'){if(!(m.data instanceof ArrayBuffer)||!m.data.byteLength)throw Error('Leerer FLAC-Audioblock.');chunks.push(m.data);receivedBytes+=m.data.byteLength;}
+          else if(m.type==='need'){
+            const a=new Float32Array(left.subarray(m.offset,m.offset+m.frames));
+            const b=new Float32Array(right.subarray(m.offset,m.offset+m.frames));
+            if(acousticPlan?.stamps?.length)f319AcousticStampBlock(a,b,m.offset,acousticPlan.stamps);
+            worker.postMessage({type:'pcm',offset:m.offset,left:a,right:b},[a.buffer,b.buffer]);
+            if(onProgress)onProgress((m.offset+m.frames)/left.length);
+          } else if(m.type==='done'){
+            if(m.frames!==left.length||m.bytes!==receivedBytes||!(m.header instanceof ArrayBuffer)||m.header.byteLength<42)throw Error("FLAC output incomplete.");
+            const magic=new Uint8Array(m.header,0,4);
+            if(magic[0]!==102||magic[1]!==76||magic[2]!==97||magic[3]!==67)throw Error("Invalid FLAC file header.");
+            finish(null,new Blob([m.header,...chunks],{type:'audio/flac'}));
+          }
+          else if(m.type==='error')finish(new Error(m.message||'FLAC-Encoderfehler'));
+        }catch(error){finish(error);}
+      };
+      worker.postMessage({type:'init',sampleRate:Math.round(buffer.sampleRate),frames:left.length,bitsPerSample,strictLevels:!!strictLevels});
+    });
+  };
+  if (globalThis.__XenDesktop?.isDesktop && typeof globalThis.fetch === 'function') {
+    return __xenTryNativeFlacEncode(left, right, buffer.sampleRate, bitsPerSample, strictLevels, acousticPlan, onProgress)
+      .then(blob => blob || runJsWorker());
+  }
+  return runJsWorker();
 }
 if(typeof globalThis!=='undefined'){
   globalThis.__XenFlacEncode=Object.freeze({

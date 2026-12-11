@@ -12,6 +12,7 @@ function createWaveRepair(){
   const clamp=(v,a,b)=>v<a?a:v>b?b:v;
   const db=v=>Math.pow(10,v/20);
   const toDb=v=>20*Math.log10(Math.max(v,1e-12));
+  const isDesktopHiRes=()=>!!(globalThis.__xenDesktopHiRes||globalThis.__XenDesktop?.isDesktop);
   function fftApi(){const f=globalThis.__XenFFT;if(!f||typeof f.fft!=='function')throw new Error('FFT engine is not available.');return f}
   /* RBJ biquad, transposed direct form II. Returns [b0,b1,b2,a1,a2]. */
   function biq(type,f,q,gainDb,sr){
@@ -56,7 +57,7 @@ function createWaveRepair(){
   function localPeak(y,a,b,span){let m=0;for(let i=Math.max(0,a-span);i<Math.min(y.length,b+span);i++)if(i<a||i>=b)m=Math.max(m,Math.abs(y[i]));return m}
   /* ---- De-Click / De-Crackle ---- */
   function detectClicks(src,L,sr,sensitivity,maxLen){
-    const P=sr>=88000?40:24,block=4096,K=11-7.5*clamp(sensitivity,0,1),marks=[];
+    const P=isDesktopHiRes()?(sr>=88000?48:32):(sr>=88000?40:24),block=4096,K=11-7.5*clamp(sensitivity,0,1),marks=[];
     for(let bs=0;bs<L;bs+=block){const be=Math.min(L,bs+block);const a=lpc(src,[[Math.max(0,bs-512),Math.min(L,be+512)]],P);if(!a)continue;
       const from=Math.max(P,bs),n=be-from;if(n<=8)continue;const e=new Float64Array(n);
       for(let i=0;i<n;i++){const t=from+i;let s=src[t];for(let j=1;j<=P;j++)s+=a[j]*src[t-j];e[i]=s}
@@ -102,12 +103,13 @@ function createWaveRepair(){
     return {runs,level:+level.toFixed(4)};
   }
   /* ---- Spectral noise reduction (decision-directed Wiener gain, learned or automatic noise profile) ---- */
-  const STFT=sr=>sr>=88200?4096:2048;
+  const STFT=sr=>isDesktopHiRes()?(sr>=88200?8192:4096):(sr>=88200?4096:2048);
   function sqrtHann(N){const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=Math.sqrt(0.5-0.5*Math.cos(TAU*i/N));return w}
   function frameMag(fft,get,p,N,win,re,im){for(let i=0;i<N;i++){re[i]=get(p+i)*win[i];im[i]=0}fft.fft(re,im,false,true)}
   function profileFor(get,from,to,N,mode){/* mode 'mean' (learned from noise) or 'auto' (quiet moments: 20th percentile, Rayleigh-corrected) */
     const fft=fftApi(),hop=N/2,half=N/2,win=sqrtHann(N),re=new Float64Array(N),im=new Float64Array(N);
-    const count=Math.max(1,Math.floor((to-from-N)/hop)+1),take=Math.min(count,mode==='auto'?600:4000),step=count/take;
+    const autoCap=isDesktopHiRes()?1800:600;
+    const count=Math.max(1,Math.floor((to-from-N)/hop)+1),take=Math.min(count,mode==='auto'?autoCap:4000),step=count/take;
     const rows=mode==='auto'?[]:null,sum=new Float64Array(half+1);
     for(let t=0;t<take;t++){const p=from+Math.floor(t*step)*hop;frameMag(fft,get,p,N,win,re,im);
       const mag=new Float64Array(half+1);for(let k=0;k<=half;k++)mag[k]=Math.hypot(re[k],im[k]);
@@ -133,6 +135,47 @@ function createWaveRepair(){
     if(Math.round(node.params.profile)===1&&!learned)throw new Error('Noise Reduction: no learned noise profile yet. Select pure noise and press “Learn Noise Profile”, or set Noise profile to Auto.');
     const smooth=clamp(node.params.smoothing,0,1),beta=0.9+0.085*smooth,spread=Math.round(smooth*3);
     let reducedDb=0;
+    const hiResStereo=isDesktopHiRes()&&data.length===2&&data[0].length===data[1].length;
+    if(hiResStereo){
+      const L=data[0].length,c0=ctx.indices[0],c1=ctx.indices[1];
+      const get0=i=>i>=0&&i<L?data[0][i]:ctx.read(c0,start+i);
+      const get1=i=>i>=0&&i<L?data[1][i]:ctx.read(c1,start+i);
+      const prof0=learned?resizeProfile(node.noiseProfile.mags[0],N):profileFor(get0,0,Math.max(N,L),N,'auto');
+      const prof1=learned?resizeProfile(node.noiseProfile.mags[Math.min(1,node.noiseProfile.mags.length-1)],N):profileFor(get1,0,Math.max(N,L),N,'auto');
+      const acc0=new Float64Array(L),acc1=new Float64Array(L),wsum=new Float64Array(L);
+      const re0=new Float64Array(N),im0=new Float64Array(N),re1=new Float64Array(N),im1=new Float64Array(N);
+      const prevA=new Float64Array(half+1),G=new Float64Array(half+1),Gs=new Float64Array(half+1);
+      let first=true;
+      for(let p=-(N-hop);p<L;p+=hop){
+        frameMag(fft,get0,p,N,win,re0,im0);
+        frameMag(fft,get1,p,N,win,re1,im1);
+        const frame=start+clamp(p+half,0,Math.max(0,L-1)),floor=db(-ev.reductionDb(frame)),alpha=db(ev.sensitivityDb(frame));
+        for(let b=0;b<=half;b++){
+          const pw0=re0[b]*re0[b]+im0[b]*im0[b],nz0=Math.max(1e-20,(alpha*prof0[b])**2);
+          const pw1=re1[b]*re1[b]+im1[b]*im1[b],nz1=Math.max(1e-20,(alpha*prof1[b])**2);
+          const gamma=Math.max(pw0/nz0,pw1/nz1);
+          const ml=Math.max(gamma-1,0),xi=first?ml:beta*prevA[b]+(1-beta)*ml;
+          G[b]=xi/(1+xi);prevA[b]=G[b]*G[b]*gamma;
+        }
+        first=false;
+        for(let b=0;b<=half;b++){let s=0,n=0;for(let d=-spread;d<=spread;d++){const j=b+d;if(j>=0&&j<=half){s+=G[j];n++}}Gs[b]=Math.max(floor,s/n)}
+        for(let b=0;b<=half;b++){
+          const g=Gs[b];
+          re0[b]*=g;im0[b]*=g;re1[b]*=g;im1[b]*=g;
+          if(b>0&&b<half){re0[N-b]*=g;im0[N-b]*=g;re1[N-b]*=g;im1[N-b]*=g}
+        }
+        fft.fft(re0,im0,true,true);
+        fft.fft(re1,im1,true,true);
+        for(let i=0;i<N;i++){const t=p+i;if(t<0||t>=L)continue;const wi=win[i];acc0[t]+=re0[i]*wi;acc1[t]+=re1[i]*wi;wsum[t]+=wi*wi}
+      }
+      for(let k=0;k<2;k++){
+        const ch=data[k],acc=k===0?acc0:acc1;let inE=0,outE=0;
+        for(let i=0;i<L;i++){const clean=wsum[i]>1e-9?acc[i]/wsum[i]:ch[i];inE+=ch[i]*ch[i];outE+=clean*clean;ch[i]=listen?ch[i]-clean:clean}
+        reducedDb=Math.max(reducedDb,inE>0?10*Math.log10(inE/Math.max(outE,1e-20)):0);
+      }
+      edgeBlend(data,ctx,start,Math.round(sr*0.006));
+      return {profile:learned?'learned':'auto',fft:N,stereoLinked:true,energyRemovedDb:+reducedDb.toFixed(2)};
+    }
     data.forEach((ch,k)=>{const c=ctx.indices[k],L=ch.length;
       const get=i=>i>=0&&i<L?ch[i]:ctx.read(c,start+i);
       const prof=learned?resizeProfile(node.noiseProfile.mags[Math.min(k,node.noiseProfile.mags.length-1)],N):profileFor(get,0,Math.max(N,L),N,'auto');
