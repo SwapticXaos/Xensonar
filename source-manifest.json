@@ -211,6 +211,7 @@
         "src/mix/06_custom_instruments.js",
         "src/instruments/00_diagnostics.js",
         "src/mix/01_pan.js",
+        "src/mix/01b_synth_registry.js",
         "src/mix/02_performance_catalog.js",
         "src/nodal/01_instrument_model.js",
         "src/nodal/02_synthesis_kernel.js",

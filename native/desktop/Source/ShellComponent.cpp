@@ -378,6 +378,32 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { rack.showPluginScanner(); done (true); })
         .withNativeFunction ("xenRackMidi", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (a.size() >= 2) engine.sendMidi (a[0].toString(), (int) a[1], a.size() > 2 ? (int) a[2] : 0, a.size() > 3 ? (int) a[3] : 0); done (true); })
+        /* MOD-SYNTH-01 / MPE-01: per-slot polyphonic microtonal MPE for live VST3/LV2/AU instruments */
+        .withNativeFunction ("xenRackMpe", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (! a.isEmpty())
+                {
+                    const auto action = a[0].toString();
+                    const int slotUid = a.size() > 1 ? (int) a[1] : 0;
+                    if (action == "noteOn" && a.size() >= 5)
+                        engine.mpeNoteOn (slotUid, a[2].toString(), (double) a[3], (float) (double) a[4], a.size() > 5 ? (int) a[5] : 48);
+                    else if (action == "bend" && a.size() >= 4)
+                        engine.mpeNoteBend (slotUid, a[2].toString(), (double) a[3]);
+                    else if (action == "timbre" && a.size() >= 4)
+                        engine.mpeNoteTimbre (slotUid, a[2].toString(), (float) (double) a[3]);
+                    else if (action == "pressure" && a.size() >= 4)
+                        engine.mpeNotePressure (slotUid, a[2].toString(), (float) (double) a[3]);
+                    else if (action == "expression" && a.size() >= 3)
+                        engine.mpeExpression (slotUid, (float) (double) a[2]);
+                    else if (action == "noteOff" && a.size() >= 3)
+                        engine.mpeNoteOff (slotUid, a[2].toString());
+                    else if (action == "allNotesOff")
+                        engine.mpeAllNotesOff (slotUid);
+                    else if (action == "setBendRange" && a.size() >= 3)
+                        engine.mpeSetBendRange (slotUid, (int) a[2]);
+                }
+                done (true);
+            })
         .withNativeFunction ("xenMidiPorts", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { done (midiPorts()); })
         .withNativeFunction ("xenMidiSend", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)

@@ -231,6 +231,17 @@ function __XenHoldDetailEditor({lane,slots,referenceBars,muteSteps,pitches,volum
     const loaded=await bw(preset.slice(7),ctx);if(token!==preview.current.token)return;
     if(loaded?.buffer){preview.current.nodes.push(scheduleSample(ctx,loaded,hz,now,dur,1));setPreviewMessage(label+' · selected sample');}
     else{preview.current.nodes.push(scheduleOsc(ctx,hz,now,dur,1));setPreviewMessage(label+' · warm reference (sample unavailable)')}
+   }else if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset)){
+    __XenSynthRegistry.warm(outLane,preset);
+    const keyId='hpm-prev';
+    const ok=__XenSynthRegistry.trigger({lane:outLane,keyId,id:preset,hz,velocity:.72,gateMs:dur*1000,isPreview:true});
+    if(ok){
+     preview.current.nodes.push({stop:()=>__XenSynthRegistry.stop(outLane,keyId,{fast:true})});
+     setPreviewMessage(label+' · selected '+__XenSynthRegistry.familyOf(preset)+' sound');
+    }else{
+     preview.current.nodes.push(scheduleOsc(ctx,hz,now,dur,1));
+     setPreviewMessage(label+' · warm reference (synth unavailable)');
+    }
    }else{preview.current.nodes.push(scheduleOsc(ctx,hz,now,dur,1));setPreviewMessage(label+' · warm reference (not factory synth timbre)')}
    preview.current.timer=setTimeout(()=>{if(token===preview.current.token)setPreviewPlaying(false)},900);
   }catch(e){if(token===preview.current.token){setPreviewPlaying(false);setPreviewMessage('Preview unavailable: '+(e?.message||e))}}
@@ -242,12 +253,32 @@ function __XenHoldDetailEditor({lane,slots,referenceBars,muteSteps,pitches,volum
    const root=otherRootHz>0?otherRootHz:rootHz;
    const clock=__XenMainRoomSessionBridge.liveClock(),events=__xenHPM03PreviewPatternEvents({...pat,bpm:clock.bpm,beatsPerBar:clock.beatsPerBar});
    const preset=source();let loaded=null;
+   const isDirect=typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset);
    if(preset.startsWith('sample:'))loaded=await bw(preset.slice(7),ctx);
+   else if(isDirect)__XenSynthRegistry.warm(outLane,preset);
    if(token!==preview.current.token)return;
    const start=ctx.currentTime+.06,cycle=pat.referenceBars*clock.beatsPerBar*60/clock.bpm;
-   for(const step of events){const hz=root*Math.pow(2,step.pitchCents/1200),when=start+step.atSec;
-    preview.current.nodes.push(loaded?.buffer?scheduleSample(ctx,loaded,hz,when,step.durationSec,step.gain):scheduleOsc(ctx,hz,when,step.durationSec,step.gain));}
-   setPreviewMessage(events.length+' active attacks · '+(loaded?.buffer?'selected sample':'warm reference')+' · '+clock.bpm+' BPM');
+   if(isDirect){
+    const keyId='hpm-pat';
+    const timers=[];
+    for(const step of events){
+     const hz=root*Math.pow(2,step.pitchCents/1200);
+     const delayMs=Math.max(0,Math.round(step.atSec*1000+40));
+     const gateMs=Math.max(45,Math.min(1800,Math.round(step.durationSec*1000)));
+     const vel=Math.max(.08,Math.min(1,.72*(Number.isFinite(step.gain)?step.gain:1)));
+     const tid=setTimeout(()=>{
+      if(token!==preview.current.token)return;
+      __XenSynthRegistry.trigger({lane:outLane,keyId,id:preset,hz,velocity:vel,gateMs,isPreview:true});
+     },delayMs);
+     timers.push(tid);
+    }
+    preview.current.nodes.push({stop:()=>{for(const tid of timers)clearTimeout(tid);__XenSynthRegistry.stop(outLane,keyId,{fast:true})}});
+    setPreviewMessage(events.length+' active attacks · selected '+__XenSynthRegistry.familyOf(preset)+' · '+clock.bpm+' BPM');
+   }else{
+    for(const step of events){const hz=root*Math.pow(2,step.pitchCents/1200),when=start+step.atSec;
+     preview.current.nodes.push(loaded?.buffer?scheduleSample(ctx,loaded,hz,when,step.durationSec,step.gain):scheduleOsc(ctx,hz,when,step.durationSec,step.gain));}
+    setPreviewMessage(events.length+' active attacks · '+(loaded?.buffer?'selected sample':'warm reference')+' · '+clock.bpm+' BPM');
+   }
    preview.current.timer=setTimeout(()=>{if(token===preview.current.token){setPreviewPlaying(false);setPreviewMessage('Pattern preview finished.')}},Math.min(60000,(cycle+.2)*1000));
   }catch(e){if(token===preview.current.token){setPreviewPlaying(false);setPreviewMessage('Pattern preview unavailable: '+(e?.message||e))}}
  };

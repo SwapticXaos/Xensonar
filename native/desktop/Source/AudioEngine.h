@@ -1,5 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
+#include <map>
+#include <mutex>
 #include "WebStreamProcessor.h"
 #include "NativeAudioHost.h"
 
@@ -80,6 +82,74 @@ public:
     void setStateInformation (const void*, int) override {}
 };
 
+/* Per-slot MIDI pass-through + lock-free injector (MOD-SYNTH-01 / MPE-01).
+   Passes hardware MIDI from midiInNode through while allowing independent MPE / MIDI dispatch
+   to each VST3 / LV2 / AU instrument slot by slot UID. */
+class SlotMidiInjector : public juce::AudioProcessor
+{
+public:
+    SlotMidiInjector() : AudioProcessor (BusesProperties()) {}
+    const juce::String getName() const override            { return "Slot MIDI"; }
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override
+    {
+        currentBlockSize = juce::jmax (1, samplesPerBlock);
+        {
+            std::lock_guard<std::mutex> lock (stampMutex);
+            lastStampSec = 0.0;
+        }
+        collector.reset (sampleRate > 0.0 ? sampleRate : 48000.0);
+    }
+    void releaseResources() override
+    {
+        {
+            std::lock_guard<std::mutex> lock (stampMutex);
+            lastStampSec = 0.0;
+        }
+        collector.reset (48000.0);
+    }
+    using AudioProcessor::processBlock;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& midi) override
+    {
+        const int n = b.getNumSamples() > 0 ? b.getNumSamples() : currentBlockSize;
+        juce::MidiBuffer injected;
+        collector.removeNextBlockOfMessages (injected, n);
+        if (! injected.isEmpty())
+            midi.addEvents (injected, 0, n, 0);
+    }
+    void enqueue (const juce::MidiMessage& m)
+    {
+        // Strictly monotonic timestamps guarantee exact FIFO delivery order
+        // (RPN -> RPN Null -> CC74/Pressure reset -> PitchWheel -> NoteOn -> NoteOff)
+        // even when bursts arrive within the same microsecond.
+        double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        {
+            std::lock_guard<std::mutex> lock (stampMutex);
+            if (stamp <= lastStampSec)
+                stamp = lastStampSec + 1.0e-6;
+            lastStampSec = stamp;
+        }
+        collector.addMessageToQueue (juce::MidiMessage (m).withTimeStamp (stamp));
+    }
+    double getTailLengthSeconds() const override           { return 0; }
+    bool acceptsMidi() const override                      { return true; }
+    bool producesMidi() const override                     { return true; }
+    juce::AudioProcessorEditor* createEditor() override    { return nullptr; }
+    bool hasEditor() const override                        { return false; }
+    int getNumPrograms() override                          { return 1; }
+    int getCurrentProgram() override                       { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override       { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    juce::MidiMessageCollector collector;
+    std::mutex stampMutex;
+    double lastStampSec = 0.0;
+    int currentBlockSize = 512;
+};
+
 class AudioEngine : private juce::ChangeListener
 {
 public:
@@ -90,6 +160,8 @@ public:
         int uid = 0;
         SlotKind kind = SlotKind::insert;
         juce::AudioProcessorGraph::NodeID node;
+        juce::AudioProcessorGraph::NodeID midiInjectorNode;
+        SlotMidiInjector* midiInjector = nullptr;
         juce::PluginDescription description;
         bool bypassed = false;
     };
@@ -114,6 +186,17 @@ public:
     /* MIDI from the web UI: type noteOn / noteOff / pitchBend (value −8192…8191) / cc / allNotesOff, channel 1…16 */
     void sendMidi (const juce::String& type, int channel, int a, int b);
     void sendRawMidi (const juce::MidiMessage& m)  { player.getMidiMessageCollector().addMessageToQueue (juce::MidiMessage (m).withTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001)); }
+    /* Per-slot MIDI & Polyphonic Microtonal MPE (channels 2..16 with exact 14-bit pitch-bend per voice) */
+    bool hasInstrumentSlot (int slotUid) const;
+    void sendMidiToSlot (int slotUid, const juce::MidiMessage& m);
+    void mpeSetBendRange (int slotUid, int semitones);
+    void mpeNoteOn (int slotUid, const juce::String& voiceKey, double freqHz, float velocity, int bendRangeSemitones = 48);
+    void mpeNoteBend (int slotUid, const juce::String& voiceKey, double freqHz);
+    void mpeNoteTimbre (int slotUid, const juce::String& voiceKey, float timbre01);
+    void mpeNotePressure (int slotUid, const juce::String& voiceKey, float pressure01);
+    void mpeExpression (int slotUid, float expr01);
+    void mpeNoteOff (int slotUid, const juce::String& voiceKey);
+    void mpeAllNotesOff (int slotUid = 0);
     juce::PropertiesFile& getSettings()                     { return *settings; }
 
     juce::var describe() const;                              // devices, rack and stream state for the web UI
@@ -187,8 +270,27 @@ private:
     std::unique_ptr<ScanJob> scanner;
     struct DeviceWatch;
     std::unique_ptr<DeviceWatch> deviceWatch;
+    struct MpeVoice
+    {
+        int channel = 2;
+        int midiNote = 60;
+        int bendRange = 48;
+        uint64_t seq = 0;
+    };
+    struct MpeSlotState
+    {
+        int bendRange = 48;
+        bool zoneConfigured = false;
+        int nextChannelCursor = 0;
+        uint64_t nextSeq = 1;
+        std::map<juce::String, MpeVoice> voices;
+    };
+    void sendMpeZoneConfigLocked (int slotUid, MpeSlotState& st);
+
     struct WavePluginSession;
     std::map<juce::String, std::unique_ptr<WavePluginSession>> wavePluginSessions;
+    std::mutex mpeMutex;
+    std::map<int, MpeSlotState> mpeSlots;
     int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)
     double deviceSpeed = 1.0;                                // device callbacks / real time, last window
 };

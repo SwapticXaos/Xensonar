@@ -117,7 +117,8 @@ function __XenPresetPopover({id,label,groups,value,onChange,disabled=false,theme
  const anchorRef=P.useRef(null),popoverRef=P.useRef(null),searchRef=P.useRef(null);
  const [pos,setPos]=P.useState({left:8,top:8,width:220,maxHeight:360});
  const rows=__xenPrefixFilterGroups(groups,query);
- const selection=groups.flatMap(g=>g.entries).find(e=>e.value===value);
+ const canonicalValue=typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.canonicalId?__XenSynthRegistry.canonicalId(value):value;
+ const selection=groups.flatMap(g=>g.entries).find(e=>e.value===value||e.value===canonicalValue);
  const close=()=>{setOpen(false);setQuery('')};
  const locate=()=>{
   const rect=anchorRef.current?.getBoundingClientRect();if(!rect)return;
@@ -151,7 +152,7 @@ function __XenPresetPopover({id,label,groups,value,onChange,disabled=false,theme
     rows.map(group=>u.jsxs('div',{className:'xen-preset-pop-group',children:[
      u.jsx('div',{className:'xen-preset-pop-group-title',children:group.label}),
      ...group.entries.map(item=>u.jsx('button',{type:'button',role:'option',className:'xen-preset-pop-option',
-      'aria-selected':item.value===value,title:item.label,onClick:()=>pick(item),onKeyDown:e=>{e.stopPropagation();if(e.key==='Escape'){close();anchorRef.current?.focus({preventScroll:true})}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const nodes=[...popoverRef.current.querySelectorAll('[role="option"]')];const i=nodes.indexOf(e.currentTarget),n=nodes[i+(e.key==='ArrowDown'?1:-1)];n?.focus({preventScroll:true})}},children:item.label},item.value))
+      'aria-selected':item.value===value||item.value===canonicalValue,title:item.label,onClick:()=>pick(item),onKeyDown:e=>{e.stopPropagation();if(e.key==='Escape'){close();anchorRef.current?.focus({preventScroll:true})}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const nodes=[...popoverRef.current.querySelectorAll('[role="option"]')];const i=nodes.indexOf(e.currentTarget),n=nodes[i+(e.key==='ArrowDown'?1:-1)];n?.focus({preventScroll:true})}},children:item.label},item.value))
     ]},group.label)):u.jsx('div',{className:'xen-preset-pop-no-match',children:'No matches'})})
   ]}),document.body)
  ]});
@@ -177,13 +178,14 @@ function __PerformanceSoundLane({lane,title,selection,entries,includeCurrent=fal
   const applied=__XenEQ.applyPattern(__XenTroodleFactoryEQId,key);
   if(applied?.ok)__XenEQ.set(key,{enabled:true});
  },[lane,selection]);
- const panReady=__XenPerformanceCatalog.canPan(lane,selection),groups=__XenPerformanceCatalog.groups(entries,includeCurrent,history[lane]);
+ const panReady=__XenPerformanceCatalog.canPan(lane,selection),groups=__XenPerformanceCatalog.groups(entries,includeCurrent,history[lane],lane);
+ const isDesktopVst=typeof window!=='undefined'&&!!window.__XenDesktop?.isDesktop&&typeof selection==='string'&&selection.startsWith('vst:');
  return u.jsxs('section',{className:'xen-performance-lane','data-xen-lane-id':'instrument:'+lane,'aria-label':title,children:[
-  u.jsxs('div',{className:'xen-source-heading',children:[u.jsx('label',{htmlFor:id,className:'xen-performance-title',children:title}),u.jsx(__XenEQDock,{sourceKey:__XenEQ.keyFor(lane,'instrument'),owner:title,rowId:'instrument:'+lane,open:eqOpen,onToggle:()=>setEqOpen(v=>!v),onClose:()=>setEqOpen(false),placement:'instrument'}),onEnabled&&u.jsx('input',{type:'checkbox',checked:enabled,'aria-label':title+' enabled',onChange:event=>onEnabled(event.currentTarget.checked)}),u.jsx(__SourceOctave,{lane,title})]}),
+  u.jsxs('div',{className:'xen-source-heading',children:[u.jsx('label',{htmlFor:id,className:'xen-performance-title',children:title}),isDesktopVst&&u.jsx('button',{type:'button',className:'xen-eq-btn',title:'Open native VST3 / LV2 / AU plug-in editor','aria-label':title+' plug-in editor',onClick:()=>void __XenSynthRegistry?.vst?.openEditor?.(selection),children:'UI'}),u.jsx(__XenEQDock,{sourceKey:__XenEQ.keyFor(lane,'instrument'),owner:title,rowId:'instrument:'+lane,open:eqOpen,onToggle:()=>setEqOpen(v=>!v),onClose:()=>setEqOpen(false),placement:'instrument'}),onEnabled&&u.jsx('input',{type:'checkbox',checked:enabled,'aria-label':title+' enabled',onChange:event=>onEnabled(event.currentTarget.checked)}),u.jsx(__SourceOctave,{lane,title})]}),
   u.jsx(__XenPresetPopover,{id,label:title+' sound',groups,value:selection,onChange:choose}),
   u.jsxs('label',{className:'xen-performance-level',children:[u.jsxs('span',{children:['Volume',u.jsx('output',{children:Math.round(volume/maxVolume*100)+'%'})]}),u.jsx(__XenRange,{type:'range',min:0,max:maxVolume,step:.005,value:volume,'aria-label':title+' volume',onChange:e=>onVolume(Number(e.target.value))})]}),
   u.jsx(__PerformancePan,{kind:lane,label:title,disabled:!panReady}),
-  !panReady&&u.jsx('small',{className:'xen-performance-pan-note',children:'Pan: Nodal / samples'+(lane==='particle'?' / classic':'')}),
+  !panReady&&u.jsx('small',{className:'xen-performance-pan-note',children:'Pan: '+(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.panHint?__XenSynthRegistry.panHint(lane):('Nodal / Samples'+(lane==='particle'?' / Classic':'')))}),
   null]});
 }
 /* Session instrument selection: the archived Session owns the sound identity.
@@ -340,9 +342,9 @@ const __XenSessionInstrumentView=(()=>{
    catalogs={particle:p,wave:w};previewers=next;revision++;for(const fn of listeners)fn();return true;
  }
  const empty=(reason='Not saved in this Session')=>Object.freeze({id:null,name:'—',reason});
- function nameFrom(id,entries,includeCurrent=false){
+ function nameFrom(id,entries,includeCurrent=false,lane=null){
   if(!id)return '—';
-  const rows=__XenPerformanceCatalog.groups(entries,includeCurrent,[]);
+  const rows=__XenPerformanceCatalog.groups(entries,includeCurrent,[],lane);
   const match=rows.flatMap(row=>row.entries).find(row=>row.value===id);
   return match?String(match.label):String(id); // unresolved user-owned sound: never invent one
  }
@@ -366,7 +368,7 @@ const __XenSessionInstrumentView=(()=>{
   }:{};
   for(const role of roles){
    const value=typeof ids[role]==='string'&&ids[role]?ids[role]:null;
-   result[role]=value?Object.freeze({id:value,name:nameFrom(value,role==='particle'?catalogs.particle:catalogs.wave,role!=='particle'),reason:null}):empty();
+   result[role]=value?Object.freeze({id:value,name:nameFrom(value,role==='particle'?catalogs.particle:catalogs.wave,role!=='particle',role),reason:null}):empty();
   }
   return Object.freeze(result);
  }
@@ -407,7 +409,7 @@ const __XenSessionInstrumentView=(()=>{
  }
  function groups(role){
   const pool=role==='particle'?catalogs.particle:catalogs.wave;
-  return __XenPerformanceCatalog.groups(pool,role!=='particle',__XenPerformanceCatalog.snapshot()[role]||[]);
+  return __XenPerformanceCatalog.groups(pool,role!=='particle',__XenPerformanceCatalog.snapshot()[role]||[],role);
  }
  function options(role){return groups(role).flatMap(g=>g.entries.map(row=>({id:String(row.value),name:String(row.label),group:g.label}))).filter(item=>item.id);}
 

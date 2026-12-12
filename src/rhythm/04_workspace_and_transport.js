@@ -220,7 +220,7 @@ function Zke(e){
  const swellHeld=P.useRef(!1),dampHeld=P.useRef(!1),expression=P.useRef(0);
  const mode=P.useRef('pedal'),comboConsumed=P.useRef(!1);
  const octave=P.useRef(!1),sustain=P.useRef(!1),enter=P.useRef(!1);
- const setSustain=P.useCallback(held=>{const was=sustain.current;sustain.current=held;/* PSY-SUS-01 */typeof __XenPsyLab!=='undefined'&&__XenPsyLab.sustain(held);n(v=>v.sustain===held?v:{...v,sustain:held});return was},[]);
+ const setSustain=P.useCallback(held=>{const was=sustain.current;sustain.current=held;/* PSY-SUS-01 / MOD-SYNTH-01 */if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.sustain(held);else typeof __XenPsyLab!=='undefined'&&__XenPsyLab.sustain(held);n(v=>v.sustain===held?v:{...v,sustain:held});return was},[]);
  const updateExpressionHold=P.useCallback((which,held)=>{
   const ref=which==='swell'?swellHeld:dampHeld;
   const changed=ref.current!==held;ref.current=held;
@@ -240,7 +240,7 @@ function Zke(e){
  const setOctave=P.useCallback(held=>{__XenHoldInterval.press(held)},[]);
  const setEnter=P.useCallback(held=>{enter.current=held},[]);
  P.useEffect(()=>{globalThis.__XenLiveHolds={snapshot:()=>({octave:octave.current,sustain:sustain.current,swell:swellHeld.current,damp:dampHeld.current})}},[]);
- const reset=P.useCallback(()=>{swellHeld.current=!1;dampHeld.current=!1;comboConsumed.current=!1;expression.current=0;octave.current=!1;__XenHoldInterval.clear();sustain.current=!1;typeof __XenPsyLab!=='undefined'&&__XenPsyLab.sustain(false);enter.current=!1;n({octave:!1,sustain:!1,swell:!1,damp:!1,expressionMode:mode.current})},[]);
+ const reset=P.useCallback(()=>{swellHeld.current=!1;dampHeld.current=!1;comboConsumed.current=!1;expression.current=0;octave.current=!1;__XenHoldInterval.clear();sustain.current=!1;if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.sustain(false);else typeof __XenPsyLab!=='undefined'&&__XenPsyLab.sustain(false);enter.current=!1;n({octave:!1,sustain:!1,swell:!1,damp:!1,expressionMode:mode.current})},[]);
  P.useEffect(()=>{
   if(!e){swellHeld.current=!1;dampHeld.current=!1;comboConsumed.current=!1;expression.current=0;return}
   // The physical chord does not produce a volume gesture, and a latched knob
@@ -308,8 +308,9 @@ function Zke(e){
   // the focused element changed before keyup.
   const released={key:entry.key,code:entry.code,target:event.target,
    preventDefault:()=>event.preventDefault?.()};
-  /* ROOM5-10: a held Psy Lab keyboard note ends with its key; with the last key up nothing may keep sounding */
-  __XenPsyLab.stop("keyboard",id);if(owner.keys.size===0)__XenPsyLab.allOff("keyboard");
+  /* ROOM5-10 / MOD-SYNTH-01: a held direct synth keyboard note (Psy Lab, VST3 MPE, custom) ends with its key; with the last key up nothing may keep sounding */
+  if(typeof __XenSynthRegistry!=='undefined'){__XenSynthRegistry.stop("keyboard",id);if(owner.keys.size===0)__XenSynthRegistry.allOff("keyboard");}
+  else{__XenPsyLab.stop("keyboard",id);if(owner.keys.size===0)__XenPsyLab.allOff("keyboard");}
   try{current.actions.releaseWaveStarterHoldGestureForKey?.(released)}
   finally{if(entry.control)vPe({event:released,arrowState:current.arrowStateRef.current,
    holdActions:holdActions(),owned:true})}
@@ -319,7 +320,8 @@ function Zke(e){
   const owner=ownership.current;
   for(const entry of [...owner.keys.values()])releaseOwned({key:entry.key,code:entry.code});
   const arrows=latest.current.arrowStateRef.current;
-  arrows.left=false;arrows.right=false;arrows.up=false;arrows.down=false;__XenPsyLab.allOff("keyboard");
+  arrows.left=false;arrows.right=false;arrows.up=false;arrows.down=false;
+  if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.allOff("keyboard");else __XenPsyLab.allOff("keyboard");
  };
  P.useEffect(()=>{
   const owner=ownership.current;owner.enabled=e.resonanceInputActive;
@@ -349,7 +351,7 @@ P.useEffect(()=>{if(!e.resonanceInputActive){__xenKeyboardFoundationDetach.resum
    latest.current.actions.runEnterWaveGesture(options);
  };
  n===null?(n={event:i,managedLoopMaterial:e.managedLoopMaterial,params:e.paramsRef.current,arrowState:e.arrowStateRef.current,cursorY:e.nexusRefs.current.cursorY,keyboardMirrorActive:e.keyboardMirrorRef.current,keyboardWindowOffset:e.keyboardWindowOffsetRef.current,pitchLaneState:e.pitchLaneStateRef.current,exportedDrumConfigs:e.exportedDrumConfigs,recentLoopHotkeyEntries:e.recentLoopHotkeyEntries,recentRootFollowHotkeyEntries:e.recentRootFollowHotkeyEntries,rootFollowLoopActive:e.rootFollowLoopActive===!0},r={runtime:n,actions:t}):(n.event=i,n.params=e.paramsRef.current,n.arrowState=e.arrowStateRef.current,n.cursorY=e.nexusRefs.current.cursorY,n.keyboardMirrorActive=e.keyboardMirrorRef.current,n.keyboardWindowOffset=e.keyboardWindowOffsetRef.current,n.pitchLaneState=e.pitchLaneStateRef.current );
- if(i.key==="ArrowUp"||i.key==="ArrowDown")__XenPsyLab.arrowKey();__xenPsyLabKeyCtx.code=id;let result;try{result=APe(r)}finally{__xenPsyLabKeyCtx.code=null}
+ if(i.key==="ArrowUp"||i.key==="ArrowDown"){if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.arrowKey();else __XenPsyLab.arrowKey();}__xenPsyLabKeyCtx.code=id;let result;try{result=APe(r)}finally{__xenPsyLabKeyCtx.code=null}
  if(result.handled&&!previous)owner.keys.set(id,{token,key:i.key,code:i.code,
   control:['arrow-keydown','momentary-hold-keydown','enter-wave-hotkey'].includes(result.route)});
  },o=i=>{releaseOwned(i)};return window.addEventListener("keydown",a),window.addEventListener("keyup",o),()=>{window.removeEventListener("keydown",a),window.removeEventListener("keyup",o);__xenKeyboardFoundationDetach.resume()}},[e.resonanceInputActive,e.audioCtx,e.myzelEnabled,e.managedLoopMaterial,e.exportedDrumConfigs,e.recentLoopHotkeyEntries,e.recentRootFollowHotkeyEntries,e.rootFollowLoopActive])}const wPe=["kick","snare","hatClosed","hatOpen","clap","perc"];function RPe(e,t){const n=Math.max(1,e.bars||1);return{presetSource:e.presetSource,globalKit:e.drumKit,bars:n,segmentsPerBar:e.segmentsPerBar,segmentMarkers:e.segmentMarkers,stepCount:e.stepCount,laneOrder:e.laneOrder?.length?e.laneOrder:[...wPe],laneSteps:e.laneSteps,laneKitOverrides:e.laneKitOverrides,laneSettings:e.laneSettings??t,stepPrograms:e.stepPrograms}}function CPe(e=jT){const t=new WeakMap;let n=0,r=0;return{resolve:(i,s)=>{const l=t.get(i);if(l&&l.laneSettings===s)return n+=1,l.program;r+=1;const c=e(RPe(i,s));return t.set(i,{laneSettings:s,program:c}),c},stats:()=>({hits:n,misses:r})}}const kPe=CPe(),Rp=(e,t,n)=>Math.min(n,Math.max(t,e));function PPe(e){const t=OT({laneId:e.laneId,laneSettings:e.laneSettings});return{...e.drumStyle,edge:e.laneId==="hatClosed"||e.laneId==="hatOpen"?Math.max(e.drumStyle.edge,.58):e.drumStyle.edge,air:e.laneId==="hatOpen"||e.laneId==="clap"?Math.max(e.drumStyle.air,.54):e.drumStyle.air,snap:(e.value??0)>=.95?Math.max(e.drumStyle.snap,.68):e.drumStyle.snap,softness:e.laneId==="kick"?Math.min(e.drumStyle.softness,.42):e.drumStyle.softness,pan:t.pan,decayScale:t.decay*(e.drumStyle.decayScale??1),chokeGroup:t.chokeGroup}}function IPe(e){
@@ -667,8 +669,12 @@ function lEe(e,t,n,r){const a=[...t??Array.from({length:e},()=>0)];return a[n]=_
     try{await __XenNodalSurfaces.preview('wave',e.selectionId,{frequency:220,gain:Math.max(e.waveSoundRuntimeRef.current.volume,.22),isCurrent:token.isCurrent},context)}catch(error){console.warn('Nodal wave preview unavailable',error)}
     return;
   }
-  const source=$w(e.selectionId);
-  if(source.kind==='sample'&&(!await bw(source.sampleId,context)||!token.isCurrent()))return;
+  if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(e.selectionId)){
+    __XenSynthRegistry.warm('wave',e.selectionId);
+  }else{
+    const source=$w(e.selectionId);
+    if(source.kind==='sample'&&(!await bw(source.sampleId,context)||!token.isCurrent()))return;
+  }
   // Wave preview provides a one-shot override. Never temporarily edit live
   // preset, enabled flag, overtone parameters, or ongoing arp queues.
   e.playWaveStartSound(220,false,{waveStarterPresetOverride:e.selectionId,waveStarterPreview:true,waveStarterPreviewDurationSec:e.previewDurationSec});
@@ -681,8 +687,12 @@ async function vEe(e){
     try{await __XenNodalSurfaces.preview('particle',e.selectionId,{frequency:330,gain:.16,isCurrent:token.isCurrent},context)}catch(error){console.warn('Nodal particle preview unavailable',error)}
     return;
   }
-  const source=BT(e.selectionId);
-  if(source.kind==='sample'&&(!await bw(source.sampleId,context)||!token.isCurrent()))return;
+  if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(e.selectionId)){
+    __XenSynthRegistry.warm('particle',e.selectionId);
+  }else{
+    const source=BT(e.selectionId);
+    if(source.kind==='sample'&&(!await bw(source.sampleId,context)||!token.isCurrent()))return;
+  }
   const gain=Math.min(.24,Math.max(.08,Math.max(e.nexusParamsRef.current.particleVolume,.12)));
   e.playNexusAgentTone(330,gain,void 0,void 0,e.selectionId,{x:e.gameWidth*.5,y:e.gameHeight*.45},'preview',void 0,{previewDurationSec:e.previewDurationSec});
 }

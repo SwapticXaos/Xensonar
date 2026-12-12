@@ -225,7 +225,7 @@ void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc,
     const int block = device != nullptr ? device->getCurrentBufferSizeSamples() : 512;
 
     formatManager.createPluginInstanceAsync (desc, rate, block,
-        [this, kind, desc, done] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
+        [this, kind, desc, done, rate, block] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
         {
             if (instance == nullptr)
             {
@@ -239,6 +239,13 @@ void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc,
             slot.uid = nextUid++;
             slot.kind = kind;
             slot.node = node->nodeID;
+            if (kind == SlotKind::instrument)
+            {
+                auto inj = std::make_unique<SlotMidiInjector>();
+                inj->prepareToPlay (rate > 0.0 ? rate : 48000.0, block > 0 ? block : 512);
+                slot.midiInjector = inj.get();
+                slot.midiInjectorNode = graph.addNode (std::move (inj))->nodeID;
+            }
             slot.description = desc;
             slots.push_back (slot);
             rebuildConnections();
@@ -252,6 +259,16 @@ void AudioEngine::removeSlot (int uid)
 {
     auto it = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
     if (it == slots.end()) return;
+    if (it->kind == SlotKind::instrument)
+    {
+        mpeAllNotesOff (uid);
+        {
+            std::lock_guard<std::mutex> lock (mpeMutex);
+            mpeSlots.erase (uid);
+        }
+        if (it->midiInjector != nullptr)
+            graph.removeNode (it->midiInjectorNode);
+    }
     graph.removeNode (it->node);
     slots.erase (it);
     rebuildConnections();
@@ -329,7 +346,15 @@ void AudioEngine::rebuildConnections()
         if (s.kind == SlotKind::instrument)
         {
             sources.push_back (s.node);
-            graph.addConnection ({ { midiInNode, Graph::midiChannelIndex }, { s.node, Graph::midiChannelIndex } });
+            if (s.midiInjector != nullptr)
+            {
+                graph.addConnection ({ { midiInNode, Graph::midiChannelIndex }, { s.midiInjectorNode, Graph::midiChannelIndex } });
+                graph.addConnection ({ { s.midiInjectorNode, Graph::midiChannelIndex }, { s.node, Graph::midiChannelIndex } });
+            }
+            else
+            {
+                graph.addConnection ({ { midiInNode, Graph::midiChannelIndex }, { s.node, Graph::midiChannelIndex } });
+            }
         }
         else
             inserts.push_back (s.node);
@@ -361,6 +386,249 @@ void AudioEngine::sendMidi (const juce::String& type, int channel, int a, int b)
     player.getMidiMessageCollector().addMessageToQueue (m.withTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001));
 }
 
+bool AudioEngine::hasInstrumentSlot (int slotUid) const
+{
+    if (slotUid <= 0) return false;
+    for (const auto& s : slots)
+        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+            return true;
+    return false;
+}
+
+void AudioEngine::sendMidiToSlot (int slotUid, const juce::MidiMessage& m)
+{
+    if (slotUid <= 0)
+    {
+        sendRawMidi (m);
+        return;
+    }
+    for (auto& s : slots)
+    {
+        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+        {
+            s.midiInjector->enqueue (m);
+            return;
+        }
+    }
+}
+
+namespace
+{
+void xenFreqToMpe (double freqHz, int bendRangeSemitones, int& outNote, int& outBend14)
+{
+    const double safeHz = (std::isfinite (freqHz) && freqHz > 0.0) ? freqHz : 440.0;
+    const int range = juce::jlimit (1, 96, bendRangeSemitones);
+    const double midiFloat = 69.0 + 12.0 * std::log2 (safeHz / 440.0);
+    outNote = juce::jlimit (0, 127, (int) std::llround (midiFloat));
+    const double semiOffset = midiFloat - (double) outNote;
+    const double norm = juce::jlimit (-1.0, 1.0, semiOffset / (double) range);
+    outBend14 = juce::jlimit (0, 16383, (int) std::llround (8192.0 + norm * 8191.0));
+}
+}
+
+void AudioEngine::sendMpeZoneConfigLocked (int slotUid, MpeSlotState& st)
+{
+    auto sendRpnNull = [this, slotUid] (int ch)
+    {
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 101, 127));
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 100, 127));
+    };
+
+    // Lower Zone MCM on Master Channel 1: RPN (0, 6) = 15 member channels (channels 2..16), terminated with RPN Null
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 101, 0));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 100, 6));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 6, 15));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 38, 0));
+    sendRpnNull (1);
+
+    // Master Channel 1 pitch-bend sensitivity RPN (0, 0) = 2 semitones (MPE 1.0 default) + RPN Null
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 101, 0));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 100, 0));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 6, 2));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 38, 0));
+    sendRpnNull (1);
+
+    // Pitch-bend sensitivity RPN (0, 0) = st.bendRange semitones on every member channel (2..16) + RPN Null
+    const int range = juce::jlimit (1, 96, st.bendRange);
+    for (int ch = 2; ch <= 16; ++ch)
+    {
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 101, 0));
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 100, 0));
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 6, range));
+        sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (ch, 38, 0));
+        sendRpnNull (ch);
+    }
+    st.zoneConfigured = true;
+}
+
+void AudioEngine::mpeSetBendRange (int slotUid, int semitones)
+{
+    if (! hasInstrumentSlot (slotUid)) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto& st = mpeSlots[slotUid];
+    st.bendRange = juce::jlimit (1, 96, semitones);
+    sendMpeZoneConfigLocked (slotUid, st);
+}
+
+void AudioEngine::mpeNoteOn (int slotUid, const juce::String& voiceKey, double freqHz, float velocity, int bendRangeSemitones)
+{
+    if (! std::isfinite (freqHz) || freqHz <= 0.0 || voiceKey.isEmpty() || ! hasInstrumentSlot (slotUid)) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto& st = mpeSlots[slotUid];
+    const int reqRange = juce::jlimit (1, 96, bendRangeSemitones > 0 ? bendRangeSemitones : st.bendRange);
+    if (! st.zoneConfigured || st.bendRange != reqRange)
+    {
+        st.bendRange = reqRange;
+        sendMpeZoneConfigLocked (slotUid, st);
+    }
+
+    // Retrigger same voiceKey cleanly
+    if (auto prev = st.voices.find (voiceKey); prev != st.voices.end())
+    {
+        sendMidiToSlot (slotUid, juce::MidiMessage::noteOff (prev->second.channel, prev->second.midiNote, (juce::uint8) 0));
+        st.voices.erase (prev);
+    }
+
+    // Allocate a free MPE member channel (2..16) round-robin, or steal the oldest voice if all 15 are occupied
+    bool used[17] {};
+    for (const auto& kv : st.voices)
+        if (kv.second.channel >= 2 && kv.second.channel <= 16) used[kv.second.channel] = true;
+
+    int chosenChannel = 0;
+    for (int i = 0; i < 15; ++i)
+    {
+        const int cand = 2 + ((st.nextChannelCursor + i) % 15);
+        if (! used[cand])
+        {
+            chosenChannel = cand;
+            st.nextChannelCursor = (cand - 2 + 1) % 15;
+            break;
+        }
+    }
+    if (chosenChannel == 0)
+    {
+        auto oldest = st.voices.end();
+        for (auto it = st.voices.begin(); it != st.voices.end(); ++it)
+            if (oldest == st.voices.end() || it->second.seq < oldest->second.seq)
+                oldest = it;
+        if (oldest != st.voices.end())
+        {
+            chosenChannel = oldest->second.channel;
+            sendMidiToSlot (slotUid, juce::MidiMessage::noteOff (oldest->second.channel, oldest->second.midiNote, (juce::uint8) 0));
+            st.voices.erase (oldest);
+        }
+        else
+        {
+            chosenChannel = 2;
+        }
+    }
+
+    int midiNote = 60, bend14 = 8192;
+    xenFreqToMpe (freqHz, st.bendRange, midiNote, bend14);
+    const auto velByte = (juce::uint8) juce::jlimit (1, 127, (int) std::llround (juce::jlimit (0.0f, 1.0f, velocity) * 127.0f));
+
+    // Reset per-channel MPE modulation (CC74 neutral center + zero pressure) and set Pitch Bend
+    // BEFORE noteOn so reused channels never bleed stale timbre/pressure and fast-attack synths start dead-on pitch.
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (chosenChannel, 74, 64));
+    sendMidiToSlot (slotUid, juce::MidiMessage::channelPressureChange (chosenChannel, 0));
+    sendMidiToSlot (slotUid, juce::MidiMessage::pitchWheel (chosenChannel, bend14));
+    sendMidiToSlot (slotUid, juce::MidiMessage::noteOn (chosenChannel, midiNote, velByte));
+
+    MpeVoice v;
+    v.channel = chosenChannel;
+    v.midiNote = midiNote;
+    v.bendRange = st.bendRange;
+    v.seq = st.nextSeq++;
+    st.voices[voiceKey] = v;
+}
+
+void AudioEngine::mpeNoteBend (int slotUid, const juce::String& voiceKey, double freqHz)
+{
+    if (! std::isfinite (freqHz) || freqHz <= 0.0 || voiceKey.isEmpty() || ! hasInstrumentSlot (slotUid)) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto sit = mpeSlots.find (slotUid);
+    if (sit == mpeSlots.end()) return;
+    auto vit = sit->second.voices.find (voiceKey);
+    if (vit == sit->second.voices.end()) return;
+
+    const double midiFloat = 69.0 + 12.0 * std::log2 (freqHz / 440.0);
+    const double semiOffset = midiFloat - (double) vit->second.midiNote;
+    const double norm = juce::jlimit (-1.0, 1.0, semiOffset / (double) juce::jmax (1, vit->second.bendRange));
+    const int bend14 = juce::jlimit (0, 16383, (int) std::llround (8192.0 + norm * 8191.0));
+    sendMidiToSlot (slotUid, juce::MidiMessage::pitchWheel (vit->second.channel, bend14));
+}
+
+void AudioEngine::mpeNoteTimbre (int slotUid, const juce::String& voiceKey, float timbre01)
+{
+    if (! std::isfinite (timbre01) || voiceKey.isEmpty() || ! hasInstrumentSlot (slotUid)) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto sit = mpeSlots.find (slotUid);
+    if (sit == mpeSlots.end()) return;
+    auto vit = sit->second.voices.find (voiceKey);
+    if (vit == sit->second.voices.end()) return;
+
+    const int ccVal = juce::jlimit (0, 127, (int) std::llround (juce::jlimit (0.0f, 1.0f, timbre01) * 127.0f));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (vit->second.channel, 74, ccVal));
+}
+
+void AudioEngine::mpeNotePressure (int slotUid, const juce::String& voiceKey, float pressure01)
+{
+    if (! std::isfinite (pressure01) || voiceKey.isEmpty() || ! hasInstrumentSlot (slotUid)) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto sit = mpeSlots.find (slotUid);
+    if (sit == mpeSlots.end()) return;
+    auto vit = sit->second.voices.find (voiceKey);
+    if (vit == sit->second.voices.end()) return;
+
+    const int pVal = juce::jlimit (0, 127, (int) std::llround (juce::jlimit (0.0f, 1.0f, pressure01) * 127.0f));
+    sendMidiToSlot (slotUid, juce::MidiMessage::channelPressureChange (vit->second.channel, pVal));
+}
+
+void AudioEngine::mpeExpression (int slotUid, float expr01)
+{
+    if (! std::isfinite (expr01) || ! hasInstrumentSlot (slotUid)) return;
+    const int ccVal = juce::jlimit (0, 127, (int) std::llround (juce::jlimit (0.0f, 1.0f, expr01) * 127.0f));
+    sendMidiToSlot (slotUid, juce::MidiMessage::controllerEvent (1, 11, ccVal));
+}
+
+void AudioEngine::mpeNoteOff (int slotUid, const juce::String& voiceKey)
+{
+    if (voiceKey.isEmpty()) return;
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto sit = mpeSlots.find (slotUid);
+    if (sit == mpeSlots.end()) return;
+    auto vit = sit->second.voices.find (voiceKey);
+    if (vit == sit->second.voices.end()) return;
+
+    sendMidiToSlot (slotUid, juce::MidiMessage::noteOff (vit->second.channel, vit->second.midiNote, (juce::uint8) 0));
+    sit->second.voices.erase (vit);
+}
+
+void AudioEngine::mpeAllNotesOff (int slotUid)
+{
+    std::lock_guard<std::mutex> lock (mpeMutex);
+    auto silenceSlot = [this] (int uid, MpeSlotState& st)
+    {
+        for (const auto& kv : st.voices)
+            sendMidiToSlot (uid, juce::MidiMessage::noteOff (kv.second.channel, kv.second.midiNote, (juce::uint8) 0));
+        st.voices.clear();
+        for (int ch = 1; ch <= 16; ++ch)
+            sendMidiToSlot (uid, juce::MidiMessage::allNotesOff (ch));
+    };
+    if (slotUid > 0)
+    {
+        if (auto it = mpeSlots.find (slotUid); it != mpeSlots.end())
+            silenceSlot (slotUid, it->second);
+        else
+            for (int ch = 1; ch <= 16; ++ch) sendMidiToSlot (slotUid, juce::MidiMessage::allNotesOff (ch));
+        return;
+    }
+    for (auto& kv : mpeSlots)
+        silenceSlot (kv.first, kv.second);
+    for (int ch = 1; ch <= 16; ++ch)
+        sendRawMidi (juce::MidiMessage::allNotesOff (ch));
+}
+
 juce::var AudioEngine::describe() const
 {
     auto* o = new juce::DynamicObject();
@@ -378,6 +646,7 @@ juce::var AudioEngine::describe() const
         auto* e = new juce::DynamicObject();
         e->setProperty ("uid", s.uid);
         e->setProperty ("kind", s.kind == SlotKind::instrument ? "instrument" : "insert");
+        e->setProperty ("pluginId", s.description.createIdentifierString());
         e->setProperty ("name", s.description.name);
         e->setProperty ("format", s.description.pluginFormatName);
         e->setProperty ("bypassed", s.bypassed);
@@ -956,6 +1225,7 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
     struct PrepOutcome
     {
         juce::WaitableEvent done;
+        std::atomic<bool> cancelled { false };
         std::unique_ptr<juce::AudioPluginInstance> instance;
         juce::String pluginName;
         juce::String error;
@@ -966,6 +1236,11 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
 
     juce::MessageManager::callAsync ([this, prep, pluginId, stageKey, stateB64, sampleRate]
     {
+        if (prep->cancelled.load (std::memory_order_acquire))
+        {
+            prep->done.signal();
+            return;
+        }
         juce::PluginDescription desc;
         bool found = false;
         juce::MemoryBlock stateBlock;
@@ -1010,11 +1285,27 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
             return;
         }
 
+        if (prep->cancelled.load (std::memory_order_acquire))
+        {
+            inst.reset();
+            prep->done.signal();
+            return;
+        }
+
         inst->setNonRealtime (true);
         inst->enableAllBuses();
         if (stateBlock.getSize() > 0)
             inst->setStateInformation (stateBlock.getData(), (int) stateBlock.getSize());
         inst->prepareToPlay (sampleRate, kBlock);
+        inst->reset();
+
+        if (prep->cancelled.load (std::memory_order_acquire))
+        {
+            inst->releaseResources();
+            inst.reset();
+            prep->done.signal();
+            return;
+        }
 
         prep->pluginName = desc.name;
         prep->latencySamples = std::max (0, inst->getLatencySamples());
@@ -1026,7 +1317,12 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
     while (! prep->done.wait (50))
     {
         if (shouldCancel && shouldCancel())
+        {
+            prep->cancelled.store (true, std::memory_order_release);
+            // Wait for the message thread lambda to observe cancellation and finish cleanly (no data race on prep->instance)
+            prep->done.wait (5000);
             break;
+        }
     }
 
     // Ensure any created instance is ALWAYS destroyed on the JUCE Message Thread.
@@ -1047,9 +1343,10 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
         cleaned->wait (5000);
     };
 
-    if (shouldCancel && shouldCancel())
+    if (prep->cancelled.load (std::memory_order_acquire) || (shouldCancel && shouldCancel()))
     {
-        destroyInstanceOnMessageThread (std::move (prep->instance));
+        if (prep->done.wait (0))
+            destroyInstanceOnMessageThread (std::move (prep->instance));
         res.error = "cancelled";
         return res;
     }

@@ -34,18 +34,22 @@ const __XenPsyLab=(()=>{
  const law=(on,mode,u)=>{if(!on)return 0;u=Number.isFinite(u)?Math.max(0,Math.min(1,u)):0;switch(mode){case'sitar_rise':case'psy_rise':case'wire_to_psy':return u;case'psy_to_wire':return 1-u;case'center_shine':return 1-Math.abs(2*u-1);case'edge_tension':return Math.abs(2*u-1);default:return 0}};
  /* menus are rebuilt on many renders: storage is read at most once per second */
  function entries(){const now=Date.now();if(cache.length&&now-readAt<1000)return cache;readAt=now;let s=null;try{s=localStorage.getItem(KEY)}catch{}
-  if(s!==raw||!cache.length){raw=s;cache=FACTORY_NAMES.map(n=>({value:PREFIX+'factory:'+n,label:n,hint:'Psy Lab · factory · Live: EQ & Loop-Rec active, no Hold patterns',originLabel:'Psy Lab'}));
-   try{const d=s?JSON.parse(s):null;if(d?.format==='xensonar.psylab'&&Array.isArray(d.user))for(const q of d.user.slice(0,500))if(q&&typeof q.id==='string'&&typeof q.name==='string'&&q.id)cache.push({value:PREFIX+q.id,label:String(q.name).slice(0,60),hint:'Psy Lab · saved · Live: EQ & Loop-Rec active, no Hold patterns',originLabel:'Psy Lab'})}catch{}}
+  if(s!==raw||!cache.length){raw=s;cache=FACTORY_NAMES.map(n=>({value:PREFIX+'factory:'+n,label:n,hint:'Psy Lab · factory · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
+   try{const d=s?JSON.parse(s):null;if(d?.format==='xensonar.psylab'&&Array.isArray(d.user))for(const q of d.user.slice(0,500))if(q&&typeof q.id==='string'&&typeof q.name==='string'&&q.id)cache.push({value:PREFIX+q.id,label:String(q.name).slice(0,60),hint:'Psy Lab · saved · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'})}catch{}}
   return cache}
  /* LIVE-LANE-01: no watcher for the stems any more: a Psy Lab lane engine enters the lane input of the Live Room like every synth; stems and Loop-Rec see it there */
  let loaded=null;const host=(create=true)=>{if(loaded||!create)return loaded;try{loaded=__xenLoadDeferred('psylab').LiveHost}catch(e){loaded=null}return loaded};
- return Object.freeze({PREFIX,isId,entries,host,FACTORY_NAMES,
+ const chopTimers=new Map();
+ const clearChop=k=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
+ const pointerCleanups=new Map();
+ const clearPointerCleanup=k=>{const fn=pointerCleanups.get(k);if(fn){pointerCleanups.delete(k);try{fn()}catch{}}};
+ const api=Object.freeze({PREFIX,isId,entries,host,FACTORY_NAMES,
   /* the first Psy Lab note must not wait for the module: load and create the lane's engine as soon as the sound is chosen */
   warm(lane,id){const h=host();if(h&&isId(id))h.prepare(lane,id)},
   /* ROOM5-12: glissando. The shell registers the cursor of the Live Room (frequency of the cursor, arrow keys held); a held Psy Lab note then glides with the cursor:
      Wave Starter note (left mouse held) = the cursor's pitch (drag, or arrow keys); Keyboard notes = their key pitch x the arrow-key glide (a pitch wheel driven by Up / Down).
      The loop runs only while such a note exists (WARM: one requestAnimationFrame per frame, nothing per audio block). */
-  bindCursor(api){cursor=api},cursorHz(){return cursor?cursor.hz():0},
+  bindCursor(c){cursor=c},cursorHz(){return cursor?cursor.hz():0},
   arrowKey(){arrowAt=performance.now()},
   glide(lane,keyId,baseHz,mode){
    if(!followers.size){octPos=cursor?.octave?.()===true?Math.log2(__xenHoldF()):0;prevHz=cursor?cursor.hz():0;arrowAt=-1e9}/* PSY-OCT-01: Backspace already held = the note starts an octave up */
@@ -54,41 +58,142 @@ const __XenPsyLab=(()=>{
   unglide(lane,keyId){followers.delete(lane+':'+keyId);if(!followers.size)wheel=1},
   law,
   sustain,
-  start(lane,keyId,id,hz,vel,macro){const h=host();deferred.delete(lane+':'+keyId);if(h&&lane==='keyboard'){exprLast=exprGain();h.gain(lane,exprLast,true)}return !!h&&h.start(lane,keyId,id,followers.size?hz*Math.pow(2,octPos):cursor?.octave?.()===true?hz*__xenHoldF():hz,vel,macro)},
-  stop(lane,keyId){const key=lane+':'+keyId;followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId)},
-  allOff(lane){for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
+  start(lane,keyId,id,hz,vel,macro){const h=host();const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);if(h&&lane==='keyboard'){exprLast=exprGain();h.gain(lane,exprLast,true)}return !!h&&h.start(lane,keyId,id,lane==='particle'?hz:followers.size?hz*Math.pow(2,octPos):cursor?.octave?.()===true?hz*__xenHoldF():hz,vel,macro)},
+  chopGate(lane,keyId,id,hz,vel,gateMs,macro,opts){
+   const h=host();if(!h)return false;
+   const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);
+   const isPreview=opts?.isPreview===true;
+   if(lane==='keyboard'&&!isPreview){exprLast=exprGain();h.gain(lane,exprLast,true)}
+   const playHz=(lane!=='particle'&&!isPreview&&cursor?.octave?.()===true)?hz*__xenHoldF():hz;
+   const ms=Math.max(35,Math.min(2500,Number.isFinite(gateMs)?gateMs:180));
+   if(typeof h.chopGate==='function')return h.chopGate(lane,keyId,id,playHz,vel,ms,macro);
+   const ok=h.start(lane,keyId,id,playHz,vel,macro);
+   if(ok)chopTimers.set(k,setTimeout(()=>{chopTimers.delete(k);h.stop(lane,keyId,true)},ms));
+   return ok;
+  },
+  stop(lane,keyId,fast){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true)},
+  allOff(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&lane!=='particle'&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
   /* a lane that leaves Psy Lab gives its engine back (the chunk is not loaded just to do that) */
-  drop(lane){for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);host(false)?.drop(lane)},
+  drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);host(false)?.drop(lane)},
   /* Power off: every Psy Lab voice and tail stops at once */
-  panic(){followers.clear();deferred.clear();wheel=1;host(false)?.panic()}});
+  panic(){for(const k of[...chopTimers.keys()])clearChop(k);for(const k of[...pointerCleanups.keys()])clearPointerCleanup(k);followers.clear();deferred.clear();wheel=1;host(false)?.panic()}});
+ /* MOD-SYNTH-01: Register Psy Lab into the unified SynthRegistry (Wave Starter, Keyboard, Particles, Thunder/Hold Gate-Chop) */
+ if(typeof __XenSynthRegistry!=='undefined'){
+  let pSeq=0;
+  __XenSynthRegistry.register({
+   id:'psylab',label:'Psy Lab',order:40,prefix:PREFIX,builtin:true,directDispatch:true,
+   capabilities:{envelope:'sustained',pitchMode:'hz',targets:['wave','keyboard','particle'],supportsHoldPattern:true,supportsGlide:true,supportsPan:false,maxParticleVoices:6},
+   entries,
+   warm:(lane,id)=>api.warm(lane,id),
+   trigger(req){
+    const lane=req.lane||'wave',hz=Number(req.hz),vel=req.velocity==null?.8:req.velocity,macro=req.macro,isPreview=req.isPreview===true;
+    if(!Number.isFinite(hz)||hz<=0)return false;
+    if(isPreview){
+     const kid=req.keyId||'prev';
+     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:520;
+     return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro,{isPreview:true});
+    }
+    if(lane==='particle'){
+     const kid=req.keyId||('p'+(++pSeq));
+     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:220;
+     return api.chopGate('particle',kid,req.id,hz,vel,gateMs,macro);
+    }
+    if(req.isHoldPulse||Number.isFinite(req.gateMs)){
+     const kid=req.keyId||('h'+(++pSeq));
+     const gateMs=Number.isFinite(req.gateMs)?req.gateMs:Math.max(40,Math.min((req.holdIntervalMs||240)*0.72,420));
+     return api.chopGate(lane,kid,req.id,hz,vel,gateMs,macro);
+    }
+    if(lane==='keyboard'){
+     const kid=req.keyId||('hz'+Math.round(hz*100));
+     const ok=api.start('keyboard',kid,req.id,hz,vel,macro);
+     if(ok)api.glide('keyboard',kid,hz,'wheel');
+     return ok;
+    }
+    if(req.pointer){
+     const kid=req.keyId||'mouse';
+     const ok=api.start('wave',kid,req.id,hz,vel,macro);
+     if(ok){
+      api.glide('wave',kid,hz,'cursor');
+      if(typeof window!=='undefined'){
+       const pk='wave:'+kid;
+       clearPointerCleanup(pk);
+       const detach=()=>{window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end)};
+       const end=()=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid)};
+       pointerCleanups.set(pk,detach);
+       window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
+      }
+     }
+     return ok;
+    }
+    const kid=req.keyId||('w'+(++pSeq));
+    return api.chopGate('wave',kid,req.id,hz,vel,600,macro);
+   },
+   bend:(lane,keyId,hz)=>host(false)?.bend(lane,keyId,hz),
+   macro:(lane,v)=>host(false)?.macro(lane,v),
+   sustain:on=>api.sustain(on),
+   stop:(lane,keyId,opts)=>api.stop(lane,keyId,opts?.fast===true),
+   allOff:lane=>api.allOff(lane),
+   drop:lane=>api.drop(lane),
+   panic:()=>api.panic(),
+   bindCursor:c=>api.bindCursor(c),
+   arrowKey:()=>api.arrowKey()
+  });
+ }
+ return api;
 })();
 /* Performance shortcuts read the canonical catalog. History stores IDs only. */
 const __XenPerformanceCatalog=(()=>{
  const key='xensonar-performance-recent-sounds-v1',lanes=['particle','wave','keyboard'],listeners=new Set();
  const valid=id=>typeof id==='string'&&id.length>0&&id.length<240;
  function read(){let saved;try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}return Object.freeze(Object.fromEntries(lanes.map(lane=>[lane,Object.freeze([...new Set(Array.isArray(saved?.[lane])?saved[lane].filter(valid):[])].slice(0,7))])))}
- let state=read();
- function publish(next){if(lanes.every(lane=>next[lane].join('\0')===state[lane].join('\0')))return;state=next;for(const fn of listeners)fn()}
+ let state=read(),regRev=0;
+ function notifyAll(){for(const fn of listeners)try{fn()}catch{}}
+ function publish(next){if(lanes.every(lane=>next[lane].join('\0')===state[lane].join('\0')))return;state=next;notifyAll()}
  function remember(lane,id){if(!lanes.includes(lane)||!valid(id)||state[lane][0]===id)return;publish(Object.freeze({...state,[lane]:Object.freeze([id,...state[lane].filter(x=>x!==id)].slice(0,7))}));try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
  window.addEventListener('storage',event=>{if(event.key===key||event.key===null)publish(read())});
- function groups(entries=[],includeCurrent=false,latest=[]){
+ if(typeof __XenSynthRegistry!=='undefined'){
+  __XenSynthRegistry.subscribe(()=>{regRev++;state=Object.freeze({...state,__regRev:regRev});notifyAll()});
+ }
+ function groups(entries=[],includeCurrent=false,latest=[],lane=null){
+  const effectiveLane=lane||(includeCurrent?'wave':'particle');
   const catalog=new Map();for(const item of entries)if(valid(item?.value)&&!catalog.has(item.value))catalog.set(item.value,item);
   if(includeCurrent&&!catalog.has('entrophon'))catalog.set('entrophon',{value:'entrophon',label:'Current Sound'});
-  /* wave / keyboard lanes (includeCurrent) only: the particle lane has no Psy Lab voice */
-  if(includeCurrent)for(const item of __XenPsyLab.entries())if(!catalog.has(item.value))catalog.set(item.value,item);
-  const family=item=>item.groupId==='samples'||item.value.startsWith('sample:')?'Samples':item.value.startsWith('nodal:')?'Nodal':item.value.startsWith('psylab:')?'Psy Lab':item.value==='entrophon'||item.value.startsWith('entrophon:')?'Entrophon':'Classic';
+  /* MOD-SYNTH-01: pull dynamic entries from all registered providers targeting this lane (Psy Lab, Desktop VST3/LV2/AU, custom synths) */
+  if(typeof __XenSynthRegistry!=='undefined'){
+   for(const item of __XenSynthRegistry.entriesFor(effectiveLane))if(valid(item?.value)&&!catalog.has(item.value))catalog.set(item.value,item);
+  }else if(includeCurrent){
+   for(const item of __XenPsyLab.entries())if(!catalog.has(item.value))catalog.set(item.value,item);
+  }
+  const family=item=>typeof __XenSynthRegistry!=='undefined'
+   ?__XenSynthRegistry.familyOf(item.value,item)
+   :(item.groupId==='samples'||item.value.startsWith('sample:')?'Samples':item.value.startsWith('nodal:')?'Nodal':item.value.startsWith('psylab:')?'Psy Lab':item.value==='entrophon'||item.value.startsWith('entrophon:')?'Entrophon':'Classic');
   const result=[],recent=[...new Set(latest)].map(id=>catalog.get(id)).filter(Boolean).slice(0,7);
   if(recent.length)result.push({label:'Latest',entries:recent});
-  for(const label of ['Classic','Nodal','Entrophon','Psy Lab','Samples']){const list=[...catalog.values()].filter(x=>family(x)===label).sort((a,b)=>String(a.label).localeCompare(String(b.label)));if(list.length||label==='Nodal')result.push({label,entries:list})}return result;
+  const ordered=typeof __XenSynthRegistry!=='undefined'
+   ?__XenSynthRegistry.listProviders().map(p=>({label:p.label,always:p.alwaysShowGroup===true}))
+   :['Classic','Nodal','Entrophon','Psy Lab','Samples'].map(label=>({label,always:label==='Nodal'}));
+  const seenLabels=new Set();
+  for(const {label,always} of ordered){
+   if(seenLabels.has(label))continue;seenLabels.add(label);
+   const list=[...catalog.values()].filter(x=>family(x)===label).sort((a,b)=>String(a.label).localeCompare(String(b.label)));
+   if(list.length||always)result.push({label,entries:list});
+  }
+  return result;
  }
  // C11 Entrophon and Wave main outputs currently aggregate voices. Do not
  // route that whole mix to the last triggering particle's private panner.
- function canPan(lane,id){if(typeof id!=='string'||id==='entrophon'||id.startsWith('entrophon:')||id.startsWith('psylab:'))return false;return id.startsWith('nodal:')||id.startsWith('sample:')||lane==='particle'}
+ function canPan(lane,id){
+  if(typeof __XenSynthRegistry!=='undefined')return __XenSynthRegistry.canPan(lane,id);
+  if(typeof id!=='string'||id==='entrophon'||id.startsWith('entrophon:')||id.startsWith('psylab:'))return false;
+  return id.startsWith('nodal:')||id.startsWith('sample:')||lane==='particle';
+ }
  return {key,snapshot:()=>state,subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),remember,groups,canPan};
 })();
 
 function __PerformancePan({kind,label,disabled=false}){
  const saved=P.useSyncExternalStore(__XenPan.subscribe,__XenPan.snapshot,__XenPan.snapshot),value=saved[kind]??0;
+ const panLane=String(kind||'').startsWith('particle')?'particle':kind;
+ const panHint=typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.panHint?__XenSynthRegistry.panHint(panLane):(panLane==='particle'?'Nodal / Samples / Classic':'Nodal / Samples');
  return u.jsxs('label',{className:'xen-performance-pan',children:[u.jsxs('span',{children:[label+' Pan',u.jsx('output',{children:disabled?'—':value===0?'C':(value<0?'L ':'R ')+Math.round(Math.abs(value)*100)})]}),
- u.jsx(__XenRange,{type:'range',min:-1,max:1,step:.01,value,disabled,'aria-label':label+' Pan',title:disabled?'Pan is available for Nodal, samples and classic particles.': 'Double-click to centre',onChange:e=>__XenPan.set(kind,Number(e.target.value)),onDoubleClick:()=>!disabled&&__XenPan.set(kind,0)})]});
+ u.jsx(__XenRange,{type:'range',min:-1,max:1,step:.01,value,disabled,'aria-label':label+' Pan',title:disabled?('Pan is available for '+panHint+'.'):'Double-click to centre',onChange:e=>__XenPan.set(kind,Number(e.target.value)),onDoubleClick:()=>!disabled&&__XenPan.set(kind,0)})]});
 }

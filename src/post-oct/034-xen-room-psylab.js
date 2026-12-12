@@ -410,7 +410,7 @@ class PsyEngine{
    /* PSY-EQ-01 / LIVE-LANE-01: a Live Room lane (Wave Starter / Keyboard) enters through the lane input of the Live Room like every other synth: the SAME instrument EQ
       of that lane (key keyFor(kind,'instrument'), own device for this synth family) and the Loop-Rec tap. Before, Psy Lab went straight to the master and Loop-Rec
       never heard it. Room V (no lane) stays direct: it is not live playing in the Live Room. */
-   let laneIn=null,eqKind=null;if(this.lane){const kind=this.lane==='keyboard'?'keyboard':'wave';try{laneIn=__XenLiveLane.input(ctx,kind,bridge.getMasterInput(ctx),'psylab');eqKind=kind}catch{laneIn=null}}
+   let laneIn=null,eqKind=null;if(this.lane){const kind=this.lane==='keyboard'?'keyboard':this.lane==='particle'?'particle':'wave';try{laneIn=__XenLiveLane.input(ctx,kind,bridge.getMasterInput(ctx),'psylab');eqKind=kind}catch{laneIn=null}}
    out.connect(laneIn||bridge.getMasterInput(ctx));this.laneIn=laneIn;this.eqKind=eqKind;
    // The picture (scope + spectrum) needs two analysers; a host that shows no picture (options.visual=false) creates none of them.
    let split=null,anL=null,anR=null;
@@ -491,7 +491,7 @@ function saveStore(state){try{localStorage.setItem(STORE_KEY,JSON.stringify({for
    No analysers, no mandala, no metronome: nothing is drawn in the Live Room. Sound ids are "psylab:<patch id>" (same pattern as "sample:" / "nodal:").
    The engine is created on the first note of a lane, not before; reading the patch list costs one localStorage read. */
 const LiveHost=(()=>{
- const engines=new Map(),active=new Map(),PREFIX='psylab:';
+ const engines=new Map(),active=new Map(),chopTimers=new Map(),PREFIX='psylab:',MAX_PARTICLE_VOICES=6;
  let unsubGrid=null;
  const currentRes=()=>{try{return gridResonators(liveGridParams(),0)}catch{return [220]}};
  const syncGridRes=()=>{const hz=currentRes();for(const r of engines.values())r.engine.setRes(hz)};
@@ -500,7 +500,7 @@ const LiveHost=(()=>{
  const patches=()=>{const st=loadStore();return FACTORY.concat(st?st.user:[])};
  const isId=v=>typeof v==='string'&&v.startsWith(PREFIX);
  const find=id=>{const pid=isId(id)?id.slice(PREFIX.length):id;return patches().find(q=>q.id===pid)||null};
- const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ & Loop-Rec active, no Hold patterns',originLabel:'Psy Lab'}));
+ const entries=()=>patches().map(q=>({value:PREFIX+q.id,label:q.name,hint:'Psy Lab'+(q.grid?' · '+q.grid:'')+' · Live: EQ, Loop-Rec, Particles & Hold Gate-Chop',originLabel:'Psy Lab'}));
  /* HOT path rule: a note-on never reads storage. The patch of a lane is looked up when the sound id changes (or on prepare(), i.e. when it is chosen / restored). */
  function engineFor(lane,id,reload){let rec=engines.get(lane);if(rec&&rec.id===id&&!reload)return rec.engine;const pt=find(id);if(!pt)return null;
   if(!rec){rec={engine:new PsyEngine({visual:false}),id:null};rec.engine.lane=lane;engines.set(lane,rec);ensureGridSub()}
@@ -509,24 +509,40 @@ const LiveHost=(()=>{
     and every Live note sounded until the voices were stolen. Each live note now gets its own number; the string key only lives here. */
  let serial=0;
  const voice=(lane,keyId)=>lane+':'+keyId;
- function silence(lane){for(const[k,v]of active)if(!lane||k.startsWith(lane+':')){v.e.noteOff(v.n);active.delete(k)}}
+ const clearChop=k=>{const t=chopTimers.get(k);if(t){clearTimeout(t);chopTimers.delete(k)}};
+ function enforceParticleCap(){
+  const p=[];for(const[k,v]of active)if(k.startsWith('particle:'))p.push([k,v]);
+  if(p.length<MAX_PARTICLE_VOICES)return;
+  p.sort((a,b)=>a[1].n-b[1].n);
+  while(p.length>=MAX_PARTICLE_VOICES){const oldest=p.shift();if(oldest){clearChop(oldest[0]);oldest[1].e.noteOff(oldest[1].n,true);active.delete(oldest[0])}}
+ }
+ function silence(lane){for(const[k,v]of active)if(!lane||k.startsWith(lane+':')){clearChop(k);v.e.noteOff(v.n);active.delete(k)}}
  function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane);releaseGridSub()}}
+ function startVoice(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(lane==='particle')enforceParticleCap();if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId);clearChop(k);const old=active.get(k);if(old)old.e.noteOff(old.n,true);
+  const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true}
+ function stopVoice(lane,keyId,fast){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast);active.delete(k)}}
  return{isId,find,entries,factoryNames:()=>FACTORY.map(q=>q.name),
   prepare(lane,id){const e=engineFor(lane,id,true);if(e)e.ensure().catch(()=>{});return !!e},
   /* PSY-X: the Live Room's X gradient drives the pad regulator of Room IV (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room IV's single pad */
   macro(lane,v){const r=engines.get(lane);if(r&&Number.isFinite(v)&&r.engine.params[37]!==v)r.engine.setParam(37,v)},
-  start(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId),old=active.get(k);if(old)old.e.noteOff(old.n);
-   const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true},
+  start:startVoice,
+  /* MOD-SYNTH-01: rhythmic gate-chopping for Thunder Mode / Hold-Pattern-Plan & Particles on sustained Psy Lab patches */
+  chopGate(lane,keyId,id,hz,vel,gateMs,macro){
+   if(!startVoice(lane,keyId,id,hz,vel,macro))return false;
+   const k=voice(lane,keyId),ms=Math.max(35,Math.min(2500,Number.isFinite(gateMs)?gateMs:180));
+   chopTimers.set(k,setTimeout(()=>{chopTimers.delete(k);stopVoice(lane,keyId,true)},ms));
+   return true;
+  },
   bend(lane,keyId,hz){const v=active.get(voice(lane,keyId));if(v)v.e.bend(v.n,hz)},
-  stop(lane,keyId,fast){const k=voice(lane,keyId),v=active.get(k);if(v){v.e.noteOff(v.n,fast);active.delete(k)}},
+  stop:stopVoice,
   /* PSY-EXPR-01: B / Left Alt (keyboard expression) = the output gain of the lane; set before the engine exists = applied when it is created */
   gain(lane,g,now){const r=engines.get(lane);if(r)r.engine.setLaneGain(g,now)},
   has(lane,keyId){return active.has(voice(lane,keyId))},
   keys(lane){const o=[];for(const k of active.keys())if(!lane||k.startsWith(lane+':'))o.push(k);return o},
   allOff:silence,drop,
   /* Power off / leaving: no tails at all. Each engine fades its output in ~40 ms and is rebuilt on the next note (prepare() on a restored sound). */
-  panic(){for(const lane of[...engines.keys()])drop(lane)},
-  dispose(){for(const lane of[...engines.keys()])drop(lane);active.clear()},
+  panic(){for(const k of[...chopTimers.keys()])clearChop(k);for(const lane of[...engines.keys()])drop(lane)},
+  dispose(){for(const k of[...chopTimers.keys()])clearChop(k);for(const lane of[...engines.keys()])drop(lane);active.clear()},
   status(){return{lanes:[...engines.keys()],active:active.size,visual:[...engines.values()].map(r=>r.engine.visual),gains:Object.fromEntries([...engines].map(([l,r])=>[l,r.engine.laneGain??1])),eq:Object.fromEntries([...engines].map(([l,r])=>[l,r.engine.eqKind||null]))}}}})();
 
 /* ---------- metronome: for the player only ---------- */

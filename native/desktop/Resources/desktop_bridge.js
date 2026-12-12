@@ -240,8 +240,10 @@
     if (!token || typeof fetch !== 'function') throw new Error('Desktop VST bridge unavailable.');
     const chs = Array.isArray(opts.channels) ? opts.channels : [];
     const numCh = Math.min(2, chs.length);
-    if (numCh < 1 || !chs[0] || !chs[0].length) throw new Error('Empty audio input for VST render.');
-    const len = chs[0].length;
+    if (numCh < 1 || !chs[0] || !chs[0].length || (numCh === 2 && (!chs[1] || !chs[1].length))) {
+      throw new Error('Empty audio input for VST render.');
+    }
+    const len = numCh === 2 ? Math.min(chs[0].length, chs[1].length) : chs[0].length;
     const sr = Number(opts.sampleRate) || 48000;
     const metaObj = {
       pluginId: String(opts.pluginId || ''),
@@ -260,7 +262,7 @@
     new Uint8Array(payload, 4, metaBytes.length).set(metaBytes);
     const pcmView = new Float32Array(payload, pcmOffset, numCh * len);
     for (let c = 0; c < numCh; c++) {
-      pcmView.set(chs[c], c * len);
+      pcmView.set(chs[c].length === len ? chs[c] : chs[c].subarray(0, len), c * len);
     }
     const resp = await fetch('/__xen_vst_render', {
       method: 'POST',
@@ -500,6 +502,32 @@
     zoom: (val) => val == null ? currentZoom : applyZoom(val),
     /* MIDI into the native rack's instrument slots: type noteOn / noteOff / pitchBend / cc / allNotesOff */
     midi: (type, channel, a = 0, b = 0) => call('xenRackMidi', type, channel, a, b),
+    /* Polyphonic microtonal MPE per instrument slot (exact Hz -> MIDI + 14-bit pitch-bend on member channels 2..16) */
+    mpe: Object.freeze({
+      noteOn: (slotUid, voiceKey, freqHz, velocity = 0.8, bendRange = 48) => {
+        const f = Number(freqHz), v = Number(velocity);
+        return call('xenRackMpe', 'noteOn', slotUid | 0, String(voiceKey || ''), Number.isFinite(f) ? f : 0, Number.isFinite(v) ? v : 0.8, (bendRange | 0) || 48);
+      },
+      bend: (slotUid, voiceKey, freqHz) => {
+        const f = Number(freqHz);
+        return call('xenRackMpe', 'bend', slotUid | 0, String(voiceKey || ''), Number.isFinite(f) ? f : 0);
+      },
+      timbre: (slotUid, voiceKey, value01) => {
+        const v = Number(value01);
+        return call('xenRackMpe', 'timbre', slotUid | 0, String(voiceKey || ''), Number.isFinite(v) ? v : 0.5);
+      },
+      pressure: (slotUid, voiceKey, value01) => {
+        const v = Number(value01);
+        return call('xenRackMpe', 'pressure', slotUid | 0, String(voiceKey || ''), Number.isFinite(v) ? v : 0);
+      },
+      expression: (slotUid, value01) => {
+        const v = Number(value01);
+        return call('xenRackMpe', 'expression', slotUid | 0, Number.isFinite(v) ? v : 1);
+      },
+      noteOff: (slotUid, voiceKey) => call('xenRackMpe', 'noteOff', slotUid | 0, String(voiceKey || '')),
+      allNotesOff: (slotUid = 0) => call('xenRackMpe', 'allNotesOff', slotUid | 0),
+      setBendRange: (slotUid, semitones = 48) => call('xenRackMpe', 'setBendRange', slotUid | 0, (semitones | 0) || 48)
+    }),
     routeToNative: () => routeOn,
     setRouteToNative(on_) {
       routeOn = !!on_;

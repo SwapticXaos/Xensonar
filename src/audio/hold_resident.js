@@ -33,6 +33,7 @@ const __XenHoldResident=(()=>{
   stop(s);s.unsupported=true;}
  function clear(){__XenNodalSurfaces.stopHoldClocks?.();failed.clear();for(const s of [...sessions.values()])stop(s)}
  function session(key,gesture,ctx,pattern,preset,hz,pitchState,gradientState,slotVolumes,slotMicrotiming){
+  if(typeof __XenSynthRegistry!=='undefined'&&__XenSynthRegistry.isDirectProvider(preset)){stop(sessions.get(key));return null;}
   const vols=__xenHoldVolumeVector(slotVolumes,pattern.length),micros=__xenHoldMicroVector(slotMicrotiming,pattern.length);
   __XenNodalSurfaces.syncHoldClock?.(key.startsWith('klaviatur:')?'keyboard':'wave',gesture,pattern,preset,ctx,hz,pitchState,vols,micros);
   // Slot volumes and microtiming are part of the clock (as in Nodal); only Nodal's own dynamics need no C11 plan.
