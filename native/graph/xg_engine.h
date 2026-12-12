@@ -7,11 +7,11 @@
    on the message thread, so the audio thread never frees memory it did not allocate.
 
    Protocol (each command a JSON array, a batch an array of commands):
-     ["create", id, type, {options}]           ["release", id]
+     ["create", id, type, {options}]           ["release", id]  (node, buffer or wave)
      ["connect", src, dst, out, in]            ["connectParam", src, dst, "param", out]
      ["disconnect", src, dst|-1, out|-1, in|-1]   ["disconnectParam", src, dst, "param", out|-1]
      ["param", node, "name", method, ...args]  methods: set v | setValueAtTime v t | linearRamp v t initial callTime |
-                                               expRamp v t initial callTime | setTarget v t tc | setValueCurve [..] t d |
+                                               expRamp v t initial callTime | setTarget v t tc [scheduled] | setValueCurve [..] t d |
                                                cancel t | cancelAndHold t | rate "a-rate"|"k-rate"
      ["prop", node, "name", value]             ["start", node, when, offset|null, duration|null]   ["stop", node, when]
      ["wave", id, [real], [imag], disableNormalization]

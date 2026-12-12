@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-function createShimSandbox(initialNow = 1000) {
+function createShimSandbox(initialNow = 1000, overrides = {}) {
   let perfNow = initialNow;
   const posted = [];
   class FakeEventTarget {
@@ -76,6 +76,7 @@ function createShimSandbox(initialNow = 1000) {
     addEventListener() {},
     removeEventListener() {}
   };
+  Object.assign(sandbox, overrides);
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
@@ -717,6 +718,119 @@ test('NativeAudioParam._prune bounds continuous setTargetAtTime streams and pres
   assert.match(xgParam, /effectiveInsertFrame/);
 });
 
+test('Native buffer and wave IDs release once per context, even after buffer updates', async () => {
+  const calls = [];
+  let finalize;
+  const env = createShimSandbox(1000, {
+    FinalizationRegistry: class {
+      constructor(fn) { finalize = fn; }
+      register(target, held) { calls.push({ target, held }); }
+    }
+  });
+  const a = new env.sandbox.AudioContext(), b = new env.sandbox.AudioContext();
+  const buffer = a.createBuffer(1, 128, 48000);
+  const wave = a.createPeriodicWave([0, 0], [0, 1]);
+  const id = a._bufferId(buffer);
+  buffer.getChannelData(0)[0] = 1;
+  assert.equal(a._bufferId(buffer), id);
+  b._bufferId(buffer);
+  const resources = calls.filter(c => c.target === buffer || c.target === wave);
+  assert.equal(resources.length, 3);
+  assert.ok(resources.every(c => !('ctx' in c.held)), 'finalizer must not retain a closed context');
+  await b.close();
+  env.posted.length = 0;
+  for (const c of resources) finalize(c.held);
+  a._flush();
+  b._flush();
+  assert.deepEqual(env.posted.map(c => [c.cid, JSON.parse(c.json)]), [[a._cid, [['release', wave._id], ['release', id]]]]);
+  await a.close();
+});
+
+test('Ending multitrack input releases the capture bridge, even before worklet initialization', async () => {
+  class FakeInput {
+    connect() {}
+    disconnect() { this.detached = true; }
+  }
+  class BridgeContext {
+    state = 'running';
+    audioWorklet = { addModule: async () => {} };
+    createGain() { return { gain: {}, connect() {} }; }
+    createMediaStreamSource() { return new FakeInput(); }
+    async close() { this.state = 'closed'; }
+  }
+  class Capture extends FakeInput {
+    port = { postMessage: value => { this.last = value; } };
+  }
+  const env = createShimSandbox(1000, { AudioContext: BridgeContext, AudioWorkletNode: Capture });
+  const ctx = new env.sandbox.AudioContext();
+  const track = { readyState: 'live' };
+  const stream = { getAudioTracks: () => [track] };
+  const input = ctx.createMediaStreamSource(stream);
+  await ctx._bridge.ready;
+  const { src, cap } = input._capture;
+  input.disconnect();
+  assert.ok(ctx._active.has(input), 'live track may reconnect');
+  const pending = ctx.createMediaStreamSource(stream);
+  // finish() calls MediaStreamTrack.stop(), which does not emit an ended event.
+  track.readyState = 'ended';
+  input.disconnect();
+  pending.disconnect();
+  await ctx._bridge.ready;
+  assert.equal(ctx._active.size, 0);
+  assert.ok(!pending._capture, 'late module resolution must not reactivate stopped capture');
+  assert.equal(cap.port.onmessage, null);
+  assert.equal(cap.last, 'stop');
+  assert.ok(src.detached && cap.detached);
+  await ctx.close();
+});
+
+test('PCM bridge discards only unread frames on overrun and re-primes on time', () => {
+  const src = read('native/desktop/Resources/native_audio_shim.js');
+  const processors = {};
+  vm.runInNewContext(src.match(/const STREAM_WORKLET = `([\s\S]*?)`;/)[1], {
+    AudioWorkletProcessor: class { constructor() { this.port = {}; } },
+    registerProcessor: (name, ctor) => { processors[name] = ctor; }
+  });
+  const player = new processors['xen-native-pcm-player']();
+  const push = value => player.port.onmessage({ data: new Float32Array(2 * 2048).fill(value) });
+  const out = [[new Float32Array(128), new Float32Array(128)]];
+  const render = () => { out[0].forEach(ch => ch.fill(0)); player.process([], out); };
+  for (let i = 1; i <= 16; ++i) push(i);
+  render(); // 128 frames already consumed from chunk 1
+  push(17); // drop the remainder of chunk 1
+  assert.equal(player.fill, 32768);
+  render();
+  assert.equal(out[0][0][0], 2);
+  for (let i = 1; i <= 256; ++i) render(); // drain and underrun
+  assert.equal(player.fill, 0);
+  push(18);
+  push(19);
+  render();
+  assert.equal(out[0][0][0], 18, '4096 queued frames should resume playback');
+});
+
+test('Future setTarget events survive batching and are protected against IPC delay', async () => {
+  for (const stamps of [false, true]) {
+    const env = createShimSandbox();
+    env.sandbox.__xenNativeAudioTransport.stamps = stamps;
+    const ctx = new env.sandbox.AudioContext();
+    await ctx.resume();
+    const gain = ctx.createGain().gain;
+    ctx._flush();
+    env.posted.length = 0;
+    gain.setTargetAtTime(0.6, 0.001, 0.01);
+    gain.setTargetAtTime(1, 0.025, 0.01);
+    gain.setTargetAtTime(0, 0.5, 0.1);
+    gain.setTargetAtTime(0.4, 0, 0.01);
+    await Promise.resolve();
+    const events = env.posted.flatMap(p => JSON.parse(p.json)).filter(c => c[3] === 'setTarget');
+    assert.deepEqual(events.map(c => [c[4], c[5], c[7]]), [
+      [0.6, 0.001, true], [1, 0.025, true], [0, 0.5, true], [0.4, 0, stamps ? undefined : true]
+    ]);
+    await ctx.close();
+  }
+});
+
 test('Mouse-drag bouncer in shim: coalesces continuous set/setTarget params, flushes notes immediately, and cleans _nodes WeakRef entries', async () => {
   const env = createShimSandbox(1000);
   env.sandbox.__xenNativeAudioTransport.stamps = true;
@@ -729,7 +843,7 @@ test('Mouse-drag bouncer in shim: coalesces continuous set/setTarget params, flu
 
   // 20 rapid continuous setTargetAtTime updates on g1.gain should coalesce to 1 command in the queue
   for (let i = 1; i <= 20; i++) {
-    g1.gain.setTargetAtTime(i * 0.04, 0.1 + i * 0.001, 0.015);
+    g1.gain.setTargetAtTime(i * 0.04, ctx.currentTime, 0.015);
   }
   assert.equal(ctx._queue.filter((c) => c[0] === 'param').length, 1, 'repeated continuous setTarget updates must coalesce in _queue');
   assert.ok(Math.abs(ctx._queue.find((c) => c[0] === 'param')[4] - 0.8) < 1e-6);
@@ -744,7 +858,7 @@ test('Mouse-drag bouncer in shim: coalesces continuous set/setTarget params, flu
   // Pure continuous updates in live mode use the 6ms coalescing timer (not yet posted synchronously)
   ctx._flush();
   env.posted.length = 0;
-  g2.gain.setTargetAtTime(0.3, 0.4, 0.015);
+  g2.gain.setTargetAtTime(0.3, ctx.currentTime, 0.015);
   await Promise.resolve();
   assert.equal(env.posted.length, 0, 'pure continuous control batch should wait for 6ms coalescing window');
 
@@ -1085,14 +1199,14 @@ test('Review hardening: param set/setTarget preservation, RFL port barrier, zero
   // 1. param.value = 0 followed by setTargetAtTime(1, ...) MUST keep BOTH commands (classic attack/reset envelope)
   gain.gain.value = 0;
   gain.gain.setTargetAtTime(1, 0.1, 0.02);
-  gain.gain.setTargetAtTime(0.8, 0.12, 0.02); // same-method setTarget still coalesces
+  gain.gain.setTargetAtTime(0.8, 0.12, 0.02); // distinct scheduled target
   gain.gain.value = 0.5;                      // different method after setTarget also preserved
   gain.gain.value = 0.6;                      // same-method set still coalesces
   const paramCmds = ctx._queue.filter((c) => c[0] === 'param' && c[1] === gain._id);
   assert.deepEqual(
     Array.from(paramCmds, (c) => `${c[3]}:${c[4]}`),
-    ['set:0', 'setTarget:0.8', 'set:0.6'],
-    'param coalescer must only overwrite identical methods (set with set, setTarget with setTarget)'
+    ['set:0', 'setTarget:1', 'setTarget:0.8', 'set:0.6'],
+    'param coalescer must preserve scheduled events and only overwrite live controls'
   );
 
   // 2. Non-RFL port message must act as an ordering barrier for RFL state coalescing
@@ -1659,13 +1773,21 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   const storageMap = new Map();
   const docElStyle = {};
   const nativeCalls = [];
+  const juceListeners = new Map();
   const fakeWin = {
     location: { origin: 'http://127.0.0.1:41234' },
     __xenDesktopToken: 'tok-pro-audio-99',
     __JUCE__: {
       backend: {
-        emitEvent() {},
-        addEventListener() {},
+        emitEvent(event, request) {
+          if (event === '__juce__invoke' && request.name === 'xenMidiPorts') {
+            juceListeners.get('__juce__complete')({
+              promiseId: request.resultId,
+              result: { inputs: [{ id: 'midi-1', name: 'Keys' }], outputs: [] }
+            });
+          }
+        },
+        addEventListener(name, fn) { juceListeners.set(name, fn); },
       },
     },
     localStorage: {
@@ -1723,6 +1845,18 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   assert.equal(typeof D.inputMonitor, 'function');
   assert.equal(typeof D.decodeAudio, 'function');
   assert.equal(typeof D.zoom, 'function');
+
+  // Use real DOM-compatible Event semantics. timeStamp and target are read-only.
+  const midi = await fakeWin.navigator.requestMIDIAccess();
+  const input = midi.inputs.get('midi-1');
+  const received = [];
+  input.onmidimessage = e => received.push(e);
+  input.addEventListener('midimessage', e => received.push(e));
+  juceListeners.get('xenMidiIn')({ id: 'midi-1', data: [144, 60, 127] });
+  assert.equal(received.length, 2);
+  assert.equal(received[0], received[1]);
+  assert.deepEqual(Array.from(received[0].data), [144, 60, 127]);
+  assert.ok(Number.isFinite(received[0].timeStamp));
 
   // Verify decodeAudio posts raw bytes with token + filename and unpacks planar Float32 planes
   const decoded = await D.decodeAudio(new Uint8Array([0x66, 0x4c, 0x61, 0x43]), 'take.flac');
@@ -1836,7 +1970,10 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   assert.match(timingJs, /D\.window\("nativeMove"/);
   assert.match(timingJs, /D\.audioBackends\?\.\(/);
   assert.match(timingJs, /D\.inputMonitor\?\.\(/);
-  assert.match(cmakeLists, /project\(XenSonarDesktop VERSION 0\.2\.12/);
+  const version = cmakeLists.match(/project\(XenSonarDesktop VERSION (\d+)\.(\d+)\.(\d+)/);
+  assert.ok(version, 'desktop version must be declared');
+  const [, major, minor, patch] = version.map(Number);
+  assert.ok(major > 0 || minor > 2 || (minor === 2 && patch >= 12), 'pro-audio features require desktop >= 0.2.12');
 });
 
 test('Chaos-Stern 2D Morph multi-core C++20 engine: xg_morph.h/.cpp, /__xen_dsp_morph endpoint, 3-band highBand Precise mode, and Desktop dispatch with JS fallback', () => {

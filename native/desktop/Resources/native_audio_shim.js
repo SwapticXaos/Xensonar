@@ -151,7 +151,10 @@
   // ------------------------------------------------------------------ nodes
 
   const registry = typeof FinalizationRegistry === 'function'
-    ? new FinalizationRegistry(({ ctx, id }) => {
+    ? new FinalizationRegistry(({ cid, id }) => {
+        // Holding ctx here would keep its destination and all active nodes alive after close().
+        const ctx = contexts.get(cid);
+        if (!ctx) return;
         ctx._nodes?.delete(id);
         if (ctx.state !== 'closed') ctx._send(['release', id]);
       })
@@ -167,7 +170,7 @@
       this._channelInterpretation = ch.interp ?? 'speakers';
       this._params = {};
       ctx._send(['create', this._id, type, opts]);
-      if (registry) registry.register(this, { ctx, id: this._id });
+      if (registry) registry.register(this, { cid: ctx._cid, id: this._id });
     }
     _param(name, def, min, max, rate = 'a-rate', fixed = false) {
       const p = new NativeAudioParam(this, name, def, min, max, rate, fixed);
@@ -538,6 +541,7 @@
   class NativePeriodicWave {
     constructor(ctx, real, imag, disableNormalization) {
       this._id = ctx._nextId++;
+      registry?.register(this, { cid: ctx._cid, id: this._id });
       ctx._send(['wave', this._id, floatArray(real), floatArray(imag), !!disableNormalization]);
     }
   }
@@ -917,13 +921,14 @@
      context (made on first use, never connected to the speakers), with a small worklet that plays or captures PCM. */
   const STREAM_WORKLET = `class XenNativePcmPlayer extends AudioWorkletProcessor{constructor(){super();this.q=[];this.off=0;this.fill=0;this.primed=false;
       this.port.onmessage=e=>{this.q.push(e.data);this.fill+=e.data.length>>1;
-        while(this.fill>32768&&this.q.length>1){const d=this.q.shift();this.fill-=d.length>>1;this.off=0}}}
+        while(this.fill>32768&&this.q.length>1){const d=this.q.shift();this.fill-=(d.length-this.off)>>1;this.off=0}}}
     process(i,o){const L=o[0][0],R=o[0][1]||L;if(!this.primed){if(this.fill<4096)return true;this.primed=true}
       for(let k=0;k<L.length;k++){const b=this.q[0];if(!b){this.primed=false;break}L[k]=b[this.off];R[k]=b[this.off+1];this.off+=2;this.fill--;
         if(this.off>=b.length){this.q.shift();this.off=0}}return true}}
     registerProcessor('xen-native-pcm-player',XenNativePcmPlayer);
-    class XenNativePcmCapture extends AudioWorkletProcessor{constructor(){super();this.n=1024;this.buf=new Float32Array(this.n*2);this.i=0}
-    process(inputs){const x=inputs[0];if(x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
+    class XenNativePcmCapture extends AudioWorkletProcessor{constructor(){super();this.n=1024;this.buf=new Float32Array(this.n*2);this.i=0;
+      this.port.onmessage=e=>{if(e.data==='stop')this.stopped=true}}
+    process(inputs){if(this.stopped)return false;const x=inputs[0];if(x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
       if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(this.n*2);this.i=0}}}return true}}
     registerProcessor('xen-native-pcm-capture',XenNativePcmCapture);`;
   let streamWorkletUrl = null;
@@ -968,12 +973,14 @@
         this._stream = dest.stream;
         this._ctx._active.add(this);
         b.ready.then((rc) => {
+          if (this._ctx._bridge !== b) return;
           this._player = new Real.AudioWorkletNode(rc, 'xen-native-pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
           this._player.connect(dest);
           this._player.connect(b.mute);
           b.wake(true);
           this._ctx._send(['prop', this._id, 'active', 1]);
         }).catch((e) => {
+          this._ctx._active.delete(this);
           this._bridgeError = String(e && e.message || e);
           console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
         });
@@ -993,13 +1000,15 @@
       super(ctx, 'streamin', 0, 1, {}, { count: 2, mode: 'max' });
       this._mediaStream = stream;
       this._pcmInChunks = 0; this._bridgeError = null;
-      ctx._active.add(this);
       const b = bridgeContext(ctx);
+      ctx._active.add(this);
       b.ready.then((rc) => {
+        if (ctx._bridge !== b || !ctx._active.has(this)) return;
         const src = rc.createMediaStreamSource(stream);
         const cap = new Real.AudioWorkletNode(rc, 'xen-native-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
         cap.connect(b.mute);
         cap.port.onmessage = (e) => {
+          if (ctx._bridge !== b || !ctx._active.has(this)) return;
           this._pcmInChunks++;
           const u = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
           this._ctx._send(['pcm', this._id, b64(u)]);
@@ -1008,9 +1017,26 @@
         this._capture = { src, cap };
         b.wake(true);
       }).catch((e) => {
+        ctx._active.delete(this);
         this._bridgeError = String(e && e.message || e);
         console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
       });
+    }
+    disconnect(...args) {
+      super.disconnect(...args);
+      // Multitrack finish() stops the tracks before disconnecting. A manual track.stop()
+      // does not fire 'ended'. Release the muted worklet graph and its permanent PCM feed.
+      if (this._mediaStream.getAudioTracks().every(t => t.readyState === 'ended')) this._stopCapture();
+    }
+    _stopCapture() {
+      this._ctx._active.delete(this);
+      if (!this._capture) return;
+      const { src, cap } = this._capture;
+      this._capture = null;
+      cap.port.onmessage = null;
+      cap.port.postMessage('stop');
+      src.disconnect();
+      cap.disconnect();
     }
     get mediaStream() { return this._mediaStream; }
   }
@@ -1059,7 +1085,13 @@
       if (op === 'param') {
         const key = cmd[1] + '\0' + cmd[2];
         const method = cmd[3];
-        if (method === 'setTarget' || method === 'set') {
+        // A scheduled target is a timeline breakpoint, even if the command reaches C++ late.
+        // Only a matching live cancelAndHold pair may use the 15 ms drag window below.
+        if (method === 'setTarget') {
+          const hold = this._queue[this._pendingCancelHold.get(key)];
+          if (!this._transport.stamps || (cmd[5] > this.currentTime && hold?.[4] !== cmd[5])) cmd[7] = true;
+        }
+        if ((method === 'setTarget' && !cmd[7]) || method === 'set') {
           isContinuous = true;
           const idx = this._pendingParam.get(key);
           if (idx !== undefined && this._queue[idx] && this._queue[idx][0] === 'param'
@@ -1139,7 +1171,11 @@
       const sig = bufferSignature(b);
       let e = m[this._cid];
       if (e && e.sig === sig) return e.id;
-      if (!e) { e = { id: this._nextId++, sig }; m[this._cid] = e; } else e.sig = sig;
+      if (!e) {
+        e = { id: this._nextId++, sig };
+        m[this._cid] = e;
+        registry?.register(b, { cid: this._cid, id: e.id });
+      } else e.sig = sig;
       const chans = [];
       for (let c = 0; c < b.numberOfChannels; c++) chans.push(b.getChannelData(c));
       this._flush();                                    // the upload must not overtake earlier commands
@@ -1267,10 +1303,14 @@
       if (this._state === 'closed') return Promise.resolve();
       this._flush();
       if (this._bridge) {
+        for (const n of this._active) n._stopCapture?.();
         if (this._bridge.wake) ['pointerdown', 'keydown'].forEach((t) => root.removeEventListener(t, this._bridge.wake, { capture: true }));
         this._bridge.rc.close().catch(() => {});
         this._bridge = null;
       }
+      this._active.clear();
+      this._live.clear();
+      this._nodes.clear();
       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
     }
     getOutputTimestamp() {

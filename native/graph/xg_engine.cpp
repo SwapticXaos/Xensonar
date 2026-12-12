@@ -55,9 +55,9 @@ struct Reader
         r.append (start, (size_t) (p - start));
         while (p < end && *p != '"')
         {
-            if (*p == '\\' && p + 1 < end)
+            if (*p == '\\')
             {
-                ++p;
+                if (++p == end) { ok = false; return r; }
                 switch (*p)
                 {
                     case 'n': r += '\n'; break;
@@ -344,6 +344,7 @@ bool Engine::post (const std::string& text, std::string* error)
         batch->droppable = false;
         batch->commands.push_back (std::move (bc));
     }
+    double stampTime = -1.0;  // stamps precede commands in live batches
     for (auto& j : root.a)
     {
         if (j.t != Json::T::Arr || j.a.empty() || j.a[0].t != Json::T::Str) continue;
@@ -402,7 +403,20 @@ bool Engine::post (const std::string& text, std::string* error)
                 }
             }
         }
-        else if (op == "release") { batch->droppable = false; c.op = Command::Op::Release; c.a = j.intAt (1); types.erase (c.a); convolverNormalize.erase (c.a); nativeWorklets.erase (c.a); analyserFftSize.erase (c.a); }
+        else if (op == "release")
+        {
+            batch->droppable = false;
+            c.op = Command::Op::Release;
+            c.a = j.intAt (1);
+            if (types.erase (c.a) == 0)
+            {
+                buffers.erase (c.a);
+                c.value.object = std::make_shared<Context::ReleasedResource>();
+            }
+            convolverNormalize.erase (c.a);
+            nativeWorklets.erase (c.a);
+            analyserFftSize.erase (c.a);
+        }
         else if (op == "connect") { batch->droppable = false; c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
         else if (op == "connectParam") { batch->droppable = false; c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
         else if (op == "disconnect") { batch->droppable = false; c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
@@ -413,7 +427,12 @@ bool Engine::post (const std::string& text, std::string* error)
             c.a = j.intAt (1);
             c.name = j.strAt (2);
             c.method = j.strAt (3);
-            if (c.method != "set" && c.method != "setTarget") batch->droppable = false;
+            // Preserve offline automation and scheduled targets, even when two batches arrive
+            // in the same quantum. The shim marks lookahead at the call site; by flush time a
+            // scheduled target can already be within the 15 ms live window. Older logs have no flag.
+            const bool liveTarget = c.method == "setTarget" && stampTime >= 0.0
+                                 && j.numAt (7, 0) == 0 && j.numAt (5) <= stampTime + 0.015;
+            if (c.method != "set" && ! liveTarget) batch->droppable = false;
             if (c.method == "setValueCurve") { c.value = Value::array (floats (j.at (4))); c.x = j.numAt (5); c.y = j.numAt (6); }
             else if (c.method == "rate") c.flag = j.strAt (4) != "k-rate";
             else { c.x = j.numAt (4); c.y = j.numAt (5); c.z = j.numAt (6); c.w = j.numAt (7); }
@@ -540,6 +559,7 @@ bool Engine::post (const std::string& text, std::string* error)
             batch->hasStamp = true;
             c.op = Command::Op::Stamp;
             c.x = j.numAt (1, 0);
+            stampTime = c.x / ctx.sampleRate;
             const double sent = j.numAt (2);
             if (! std::isnan (sent))
             {
@@ -581,7 +601,10 @@ void Engine::apply (Command& c)
     switch (c.op)
     {
         case Op::Create: ctx.addNode (std::move (c.node)); break;
-        case Op::Release: ctx.release (c.a); break;
+        case Op::Release:
+            if (c.value.object) ctx.releaseResource (c.a, *static_cast<Context::ReleasedResource*> (c.value.object.get()));
+            else ctx.release (c.a);
+            break;
         case Op::Connect: ctx.connect (c.a, c.c, c.b, c.d); break;
         case Op::ConnectParam: ctx.connectParam (c.a, c.c, c.b, c.name); break;
         case Op::Disconnect: ctx.disconnect (c.a, c.c, c.b, c.d); break;
@@ -609,8 +632,8 @@ void Engine::apply (Command& c)
         case Op::Prop: if (Node* n = ctx.node (c.a)) n->setProp (c.name, c.value); break;
         case Op::Start: if (Node* n = ctx.node (c.a)) n->start (atFor (n, c.x), c.y, c.z, c.flag); break;
         case Op::Stop: if (Node* n = ctx.node (c.a)) n->stop (atFor (n, c.x)); break;
-        case Op::Wave: ctx.addWave (c.a, c.wave); break;
-        case Op::Buffer: ctx.addBuffer (c.a, c.buffer); break;
+        case Op::Wave: ctx.swapWave (c.a, c.wave); break;
+        case Op::Buffer: ctx.swapBuffer (c.a, c.buffer); break;
         case Op::Blob: ctx.addBlobAudioThread (c.a, std::move (c.blob)); break;
         case Op::Analyse:
             if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (c.a)))
@@ -839,14 +862,20 @@ void Engine::applyPending()
 
 void Engine::render (float* const* out, int ch, int frames)
 {
+    if (frames <= 0) return;
+    // Keep the entire configured output in the partial quantum even when a host only
+    // consumes a subset of channels on the first read. Never index past rest[].
+    const int count = std::clamp (channels, 1, kMaxChannels);
+    for (int c = count; c < ch; ++c) std::fill_n (out[c], frames, 0.0f);
+    ch = std::min (ch, count);
     int done = 0;
     while (done < frames)
     {
         if (restPos == kQuantum)
         {
-            float* ptrs[kMaxChannels];
-            for (int c = 0; c < ch; ++c) ptrs[c] = rest[c];
-            renderQuantum (ptrs, ch);
+            float* ptrs[kMaxChannels] {};
+            for (int c = 0; c < count; ++c) ptrs[c] = rest[c];
+            renderQuantum (ptrs, count);
             restPos = 0;
         }
         const int n = std::min (frames - done, kQuantum - restPos);

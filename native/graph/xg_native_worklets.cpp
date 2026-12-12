@@ -44,9 +44,9 @@ struct JReader
         r.append (start, (size_t) (p - start));
         while (p < end && *p != '"')
         {
-            if (*p == '\\' && p + 1 < end)
+            if (*p == '\\')
             {
-                ++p;
+                if (++p == end) { ok = false; return r; }
                 switch (*p)
                 {
                     case 'n': r += '\n'; break;

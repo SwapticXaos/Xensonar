@@ -1,6 +1,6 @@
 'use strict';
 // ROOM5-10: Psy Lab rubric of the Live Room sound menus. The eager list of factory names must equal the chunk's FACTORY patches (the menu is built without
-// loading the chunk); the rubric sits between Entrophon and Samples; only the Wave Starter / Keyboard lanes get it; a Psy Lab lane never runs Hold patterns.
+// loading the chunk); the rubric sits between Entrophon and Samples; MOD-SYNTH-01 enables particles and gated Hold pulses too.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');
 const store={};
@@ -9,6 +9,7 @@ const mk=()=>{const box={console,Math,JSON,Object,Array,Number,String,Float32Arr
 const chunkBox=mk();const Chunk=vm.runInContext(read('src/post-oct/034-xen-room-psylab.js'),chunkBox);
 // eager catalog (the file also defines React components; only the two owners at the top are used here)
 const box=mk();box.__xenLoadDeferred=kind=>{assert.equal(kind,'psylab');box.__loads=(box.__loads||0)+1;return Chunk};
+vm.runInContext(read('src/mix/01b_synth_registry.js'),box);
 vm.runInContext(read('src/mix/02_performance_catalog.js')+';globalThis.__out={psy:__XenPsyLab,cat:__XenPerformanceCatalog}',box);
 const {psy,cat}=box.__out;
 assert.deepEqual(Array.from(psy.FACTORY_NAMES),Array.from(Chunk.LiveHost.factoryNames()),'eager factory names = chunk FACTORY patches');
@@ -23,13 +24,17 @@ const entries=[{value:'tape_halo',label:'Tape'},{value:'nodal:x',label:'N'},{val
 const labels=cat.groups(entries,true,[]).map(g=>g.label);
 assert.deepEqual(Array.from(labels),['Classic','Nodal','Entrophon','Psy Lab','Samples'],'Psy Lab below Entrophon, above Samples');
 const psyGroup=cat.groups(entries,true,[]).find(g=>g.label==='Psy Lab');assert(psyGroup.entries.length>=9&&psyGroup.entries.every(e=>e.value.startsWith('psylab:')));
-assert(!cat.groups(entries,false,[]).some(g=>g.label==='Psy Lab'),'the particle lane has no Psy Lab rubric');
+assert(cat.groups(entries,false,[]).some(g=>g.label==='Psy Lab'),'Psy Lab supports the particle lane');
 assert.equal(cat.canPan('wave','psylab:factory:Liquid Bell'),false);
-// Hold gate: a Psy Lab lane is never "Thunder on"; the other lane is untouched
-const html=read('src/audio/05_live_voice_runtime.js');const i=html.indexOf('const __xenPsyLabLane='),j=html.indexOf('\n',html.indexOf('function __xenThunderLane('));
-const g=vm.runInContext(html.slice(i,j)+';({lane:__xenThunderLane,psy:__xenPsyLabLane})',vm.createContext({}));
-const p1={thunderModeEnabled:true,thunderKeyboardEnabled:true,waveStarterHoldSoundPreset:'psylab:factory:Liquid Bell',keyboardHoldSoundPreset:'entrophon'};
-assert.equal(g.lane(p1,'wellenstart'),false);assert.equal(g.lane(p1,'klaviatur'),true);
-const p2={thunderModeEnabled:true,waveStarterHoldSoundPreset:'tape_halo',keyboardHoldSoundPreset:'psylab:user:abc'};
-assert.equal(g.lane(p2,'wellenstart'),true);assert.equal(g.lane(p2,'klaviatur'),false);
+// Hold gating uses the actual registered provider capabilities for each lane.
+const html=read('src/audio/05_live_voice_runtime.js');
+const start=html.indexOf('function __xenThunderLane(');
+const end=html.indexOf('\n}',start);
+assert(start>=0&&end>start);
+const lane=vm.runInContext(html.slice(start,end+2)+';__xenThunderLane',box);
+vm.runInContext("__XenSynthRegistry.register({id:'nohold',prefix:'nohold:',capabilities:{supportsHoldPattern:false}})",box);
+const p1={thunderModeEnabled:true,thunderKeyboardEnabled:true,waveStarterHoldSoundPreset:'psylab:factory:Liquid Bell',keyboardHoldSoundPreset:'nohold:test'};
+assert.equal(lane(p1,'wellenstart'),true);assert.equal(lane(p1,'klaviatur'),false);
+const p2={thunderModeEnabled:true,waveStarterHoldSoundPreset:'nohold:test',keyboardHoldSoundPreset:'psylab:user:abc'};
+assert.equal(lane(p2,'wellenstart'),false);assert.equal(lane(p2,'klaviatur'),true);
 console.log('PASS ROOM5-10 Psy Lab catalog (names in sync, rubric order, lanes, Hold gate)');

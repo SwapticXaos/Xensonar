@@ -510,7 +510,7 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
 });
 
-test('Desktop shell polish: persistent Linux scrollbars during scroll, smooth 60Hz X11/WebKitGTK resize, studio chrome, and native hygiene', async () => {
+test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive X11/WebKitGTK resize, studio chrome, and native hygiene', async () => {
   // 1. Static C++ & CMake shell contracts
   const patchCmake = read('native/desktop/cmake/patch_juce_webview.cmake');
   const lwsH = read('native/desktop/Source/LinuxWindowState.h');
@@ -542,7 +542,8 @@ test('Desktop shell polish: persistent Linux scrollbars during scroll, smooth 60
   assert.doesNotMatch(capFn[0], /isFullscreenMode|LinuxWindowState::isFullscreen/, 'captureNormalBoundsIfWindowed must stay local and never do sync X11 round-trips per pixel');
 
   assert.match(shellH, /struct ResizePacer/);
-  assert.match(shellCpp, /resizePacer\.startTimer \(16\)/);
+  assert.match(shellCpp, /paceMs = WebViewDrawing::inUse\(\) \? 8u : 16u/);
+  assert.match(shellCpp, /resizePacer\.startTimer \(\(int\) paceMs\)/);
   assert.match(shellCpp, /setOpaque \(true\)/);
   assert.match(shellCpp, /userArea/);
   assert.match(shellCpp, /"focused"/);

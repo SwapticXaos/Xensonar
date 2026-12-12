@@ -18,10 +18,12 @@ function donorProjectionFingerprint(model) {
 const sample = (values) => (values ?? []).map(value => finite(value).toFixed(6)).join(',');
 return `${sample(model.partials)}|${sample(model.attackPartials)}|${sample(model.spectralEnvelope)}|${finite(model.noiseAmount).toFixed(6)}|${finite(model.modalAmount ?? 0).toFixed(6)}`;
 }
+// Cache an unavailable desktop endpoint in this module, without mutating shared window state.
+let nativeTimbreUnavailable = false;
 async function tryAnalyzeDonorBodyNative(channels, sampleRate, start, length, hiRes) {
 if (!hiRes || typeof globalThis === 'undefined' || !globalThis.__XenDesktop?.isDesktop || typeof globalThis.fetch !== 'function')
 return null;
-if (globalThis.__xenNativeTimbreDisabled)
+if (nativeTimbreUnavailable)
 return null;
 const C = Math.min(2, channels.length);
 if (!C || length < 128)
@@ -55,7 +57,7 @@ body: buf,
 });
 if (!resp.ok) {
 if (resp.status === 404)
-globalThis.__xenNativeTimbreDisabled = true;
+nativeTimbreUnavailable = true;
 return null;
 }
 const model = await resp.json();

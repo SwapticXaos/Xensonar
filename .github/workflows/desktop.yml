@@ -46,8 +46,9 @@ jobs:
       - name: configure + build
         run: |
           BUILD_ID="$(date -u +%Y%m%d.%H%M).r${{ github.run_number }}.${GITHUB_SHA::7}"
-          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID"
+          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID"
           cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
           sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
@@ -64,6 +65,11 @@ jobs:
           XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_native.js XEN_DESKTOP_SELFTEST_DELAY=5000 \
             timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_native.txt
           grep -q '"pass": *true' selftest_linux_native.txt
+          for probe in cursor dsp; do
+            XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT="native/desktop/tests/selftest_${probe}.js" XEN_DESKTOP_SELFTEST_DELAY=8000 \
+              timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee "selftest_linux_${probe}.txt"
+            grep -q '"pass": *true' "selftest_linux_${probe}.txt"
+          done
           XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_rooms_native.js XEN_DESKTOP_SELFTEST_DELAY=8000 \
             timeout 240 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_rooms.txt
           grep -q '"pass": *true' selftest_linux_rooms.txt

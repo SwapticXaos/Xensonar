@@ -14,19 +14,21 @@ WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& i
     for (auto& s : streams)
         if (! s.active.load() || now - s.lastPushMs.load() > 10000)
         {
-            s.active.store (false);
+            // The audio thread may already have seen active. Never reset a FIFO
+            // under its reader. Skip a busy slot rather than waiting on audio.
+            if (s.readingOrRecycling.test_and_set (std::memory_order_acquire)) continue;
             s.id = id;
             s.fifo.reset();
-            s.primed = false;
-            s.drift = 1.0;
-            s.extraMs = 0.0;
-            s.quietSeconds = 0.0;
+            s.resetReader = true;
+            s.pushQuietSince = 0;
+            s.outOnsetMs.store (0);
             s.lastPushHiRes = s.gapPeak = s.gapPeakAt = 0.0;
             s.gapPeakMs.store (0.0);
             s.underruns = 0;
             s.overruns = 0;
             s.lastPushMs = now;
             s.active.store (true);
+            s.readingOrRecycling.clear (std::memory_order_release);
             return &s;
         }
     return nullptr;
@@ -34,6 +36,8 @@ WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& i
 
 bool WebStreamProcessor::push (const juce::String& id, double sampleRate, const float* x, int frames)
 {
+    if (! (sampleRate >= 3000.0 && sampleRate <= 768000.0) || frames <= 0 || x == nullptr)
+        return false;
     auto* s = streamFor (id);
     if (s == nullptr)
         return false;
@@ -84,6 +88,15 @@ void WebStreamProcessor::prepareToPlay (double sampleRate, int maxBlock)
 
 void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n)
 {
+    if (s.resetReader)
+    {
+        s.resetReader = false;
+        s.primed = false;
+        s.drift = 1.0;
+        s.extraMs = s.quietSeconds = 0.0;
+        s.outQuietSince = 0;
+        for (auto& channel : s.interp) channel.reset();
+    }
     const double src = s.sourceRate.load();
     s.quietSeconds += n / deviceRate;
     if (s.quietSeconds > 10.0 && s.extraMs > 0.0)
@@ -161,8 +174,11 @@ void WebStreamProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     for (auto& s : streams)
-        if (s.active.load())
+        if (s.active.load() && ! s.readingOrRecycling.test_and_set (std::memory_order_acquire))
+        {
             render (s, buffer, buffer.getNumSamples());
+            s.readingOrRecycling.clear (std::memory_order_release);
+        }
 }
 
 juce::var WebStreamProcessor::getStats() const

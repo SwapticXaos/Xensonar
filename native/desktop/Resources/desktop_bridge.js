@@ -479,7 +479,7 @@
       const list = (await call('xenMidiPorts')) || { inputs: [], outputs: [] };
       const inputs = new Map(list.inputs.map(p => [p.id, new Input(p, 'input')]));
       const outputs = new Map(list.outputs.map(p => [p.id, new Output(p, 'output')]));
-      on('midi', m => { const port = inputs.get(m.id); if (!port) return; const ev = new Event('midimessage'); ev.data = new Uint8Array(m.data); ev.timeStamp = performance.now();
+      on('midi', m => { const port = inputs.get(m.id); if (!port) return; const ev = new Event('midimessage'); ev.data = new Uint8Array(m.data);
         if (typeof port.onmidimessage === 'function') port.onmidimessage(ev); port.dispatchEvent(ev); });
       const access = new EventTarget(); Object.assign(access, { inputs, outputs, sysexEnabled: true, onstatechange: null });
       return access;

@@ -148,6 +148,11 @@ void NativeAudioHost::closeAll()
 
 void NativeAudioHost::remove (Context* c)
 {
+    // A reloaded page can reuse both context and node IDs before the next
+    // low-priority flush. Never deliver an old ended/analyser event to it.
+    for (int i = deferredLowPri.size(); i-- > 0;)
+        if ((int) deferredLowPri[i]["ctx"] == c->cid)
+            deferredLowPri.remove (i);
     for (auto& t : table)
         if (t.load() == c) t.store (nullptr);
     // the audio thread either saw the null above or is still inside the callback: wait until it left
@@ -177,26 +182,7 @@ void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int
 {
     const double ratio = c.rate / deviceRate.load();
     float* tmp[2] = { scratch.getWritePointer (0), scratch.getWritePointer (1) };
-    if (std::abs (ratio - 1.0) < 1e-9)
-    {
-        c.engine.render (tmp, 2, n);
-    }
-    else
-    {
-        // engine frames needed for n device frames, plus the interpolator's look-ahead margin
-        const int need = (int) std::ceil (n * ratio) + 4;
-        while (c.inCount < need && c.inCount + xg::kQuantum <= Context::inCapacity)
-        {
-            float* dst[2] = { c.in[0] + c.inCount, c.in[1] + c.inCount };
-            c.engine.renderQuantum (dst, 2);
-            c.inCount += xg::kQuantum;
-        }
-        int used = 0;
-        for (int ch = 0; ch < 2; ++ch) used = c.interp[ch].process (ratio, c.in[ch], tmp[ch], n);
-        used = juce::jlimit (0, c.inCount, used);
-        c.inCount -= used;
-        for (int ch = 0; ch < 2; ++ch) std::memmove (c.in[ch], c.in[ch] + used, sizeof (float) * (size_t) c.inCount);
-    }
+    c.resampler.render (c.engine, ratio, tmp, n);
     // Transparent zero-latency burst & NaN guard: bit-for-bit untouched up to +3.5 dBFS (1.5),
     // scrubs non-finite samples and soft-limits runaway spikes below 2.0 so no burst hits speakers.
     juce::uint64 clamped = 0;

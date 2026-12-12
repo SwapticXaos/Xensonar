@@ -723,6 +723,7 @@ test('UX 13: Morph axis 3-button group sits after Relax before brush tip graphs 
       dataset: {},
       style: {},
       className: '',
+      classList: { add() {}, remove() {}, toggle() {} },
       innerHTML: '',
       hidden: false,
       value: '',
@@ -857,6 +858,7 @@ test('UX 14: Stable Spectral Paint layout (Angle/Hard/Tone/Donor selects disable
       dataset: {},
       style: {},
       className: '',
+      classList: { add() {}, remove() {}, toggle() {} },
       innerHTML: '',
       hidden: false,
       disabled: false,
@@ -1175,25 +1177,26 @@ test('UX 16: Instant Undo/Redo preserves audioStateId, spectrogram FFT cache (li
   sp.sync = () => {};
   sp.ed.draw = () => {};
 
+  // Include STN Hybrid, now enabled by default, in the cached stroke signature.
   const dummyFields = { gain: [new Float32Array(8).fill(1)], dy: [new Float32Array(8)] };
   const preview1 = [pcm0.slice()];
   const preview2 = [pcm0.map(v => v * 0.5)];
   sp.session = {
     id: 1, a: 0, b: sr, sr, C: 1, doc: { channels: [pcm0] }, fields: dummyFields, version: 2, renderedVersion: 2,
-    asset: { monoSamples: preview2[0], sampleRate: sr, channelCount: 1, __specStateKey: 'sp:1:phase-warp|1,2' },
+    asset: { monoSamples: preview2[0], sampleRate: sr, channelCount: 1, __specStateKey: 'sp:1:phase-warp|mS|1,2' },
     baseAsset: asset0,
     renderCache: new Map([
-      ['phase-warp|1', { preview: preview1, stateKey: 'sp:1:phase-warp|1' }],
-      ['phase-warp|1,2', { preview: preview2, stateKey: 'sp:1:phase-warp|1,2' }],
+      ['phase-warp|mS|1', { preview: preview1, stateKey: 'sp:1:phase-warp|mS|1' }],
+      ['phase-warp|mS|1,2', { preview: preview2, stateKey: 'sp:1:phase-warp|mS|1,2' }],
     ]),
   };
   sp.undoStack = [{ id: 1 }, { id: 2 }];
   sp.redoStack = [];
   // Undo from stack [1,2] -> [1] and Redo back -> [1,2]: both hit renderCache in 0 ms with zero worker recomputes!
   assert.equal(sp.undo(), true, 'SpectralPaint undo succeeded');
-  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|1', 'Undo restored cached preview stateKey directly');
+  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|mS|1', 'Undo restored cached preview stateKey directly');
   assert.equal(sp.redo(), true, 'SpectralPaint redo succeeded');
-  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|1,2', 'Redo restored cached preview stateKey directly');
+  assert.equal(sp.session.asset.__specStateKey, 'sp:1:phase-warp|mS|1,2', 'Redo restored cached preview stateKey directly');
   assert.equal(renderCalls, 0, 'Undo/Redo with cached renders triggered zero worker recomputes');
 });
 
@@ -1421,7 +1424,9 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
     },
   });
   const win = {
-    performance: { now: () => (fakeNow += 6) },
+    // Simulate multiple columns per 7 ms slice at 60 Hz. The unrefreshed overview
+    // must finish past the old 1.5 s cutoff but before intentional expiry at 4.5 s.
+    performance: { now: () => (fakeNow += 3) },
     setTimeout(fn) { timers.push(fn); return timers.length; },
     clearTimeout() {},
   };
@@ -1453,7 +1458,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   let guard = 0;
   while (timers.length && guard++ < 500) {
     const fn = timers.shift();
-    fakeNow += 30;
+    fakeNow += 16;
     fn();
     if (guard % 2 === 0) Spec.draw(outCtx, stereoAsset, [left, right], rangeZoom, 64, 64, 1);
   }
@@ -2599,7 +2604,7 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
   assert.ok(nceBody.includes('if(!r||!n){f.clearRect(0,0,e,t);') && nceBody.includes('return}let b=0,g=!0;'), 'Nce returns early without scheduling rAF when inactive');
 
   // 6) Multitrack playhead animates via GPU translate3d without per-frame style.left + scrollHeight thrash
-  assert.ok(mtSrc.includes('will-change:transform') && mtSrc.includes('ph.style.transform=`translate3d(${240+b*z}px,0,0)`') && !mtSrc.includes('ph.style.left='), 'Multitrack playhead uses GPU translate3d');
+  assert.ok(mtSrc.includes('will-change:transform') && mtSrc.includes('const px=snap(240+b*z)') && mtSrc.includes('ph.style.transform=`translate3d(${px}px,0,0)`') && !mtSrc.includes('ph.style.left='), 'Multitrack playhead uses GPU translate3d');
 });
 
 

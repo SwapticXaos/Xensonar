@@ -42,6 +42,9 @@ private:
         static constexpr int capacity = 1 << 17;          // ~2.7 s at 48 kHz
         juce::String id;                                  // written before `active` is published
         std::atomic<bool> active { false };
+        // Claim only while reading or recycling a slot, never while pushing normal PCM.
+        std::atomic_flag readingOrRecycling = ATOMIC_FLAG_INIT;
+        bool resetReader = true;
         std::atomic<double> sourceRate { 48000.0 };
         juce::AbstractFifo fifo { capacity };
         juce::AudioBuffer<float> ring { 2, capacity };

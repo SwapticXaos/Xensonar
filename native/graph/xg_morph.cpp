@@ -35,7 +35,10 @@ inline double wrapRad (double x) noexcept { return x - kTau * std::round (x * kI
 
 inline double hashU (int m, int k, int c) noexcept
 {
-    uint32_t h = static_cast<uint32_t> (m * 73856093) ^ static_cast<uint32_t> (k * 19349663) ^ static_cast<uint32_t> (c * 83492791);
+    // Match the JS hash's modulo-2^32 arithmetic, including the STN seed c = 31.
+    uint32_t h = static_cast<uint32_t> (m) * 73856093u
+               ^ static_cast<uint32_t> (k) * 19349663u
+               ^ static_cast<uint32_t> (c) * 83492791u;
     h = (h ^ (h >> 15)) * 2246822507u;
     h = (h ^ (h >> 13)) * 3266489909u;
     return static_cast<double> (h ^ (h >> 16)) / 4294967296.0;
@@ -1791,7 +1794,10 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
     {
         const Layout lay8 = makeLayout (aBass, bBass, N8, HOP);
         const int M8 = lay8.frames;
-        auto colOf8 = [=] (int m8) noexcept -> int { return m8 + (aBass - req.a) / HOP - shift6; };
+        // These maps are copied into asynchronous passes. Capture only grid offsets,
+        // never the entire request (PCM and fields) or the full STFT analysis.
+        const int colOffset = (aBass - req.a) / HOP - shift6;
+        auto colOf8 = [colOffset] (int m8) noexcept -> int { return m8 + colOffset; };
 
         const int k2 = std::min (N / 2 + 1, static_cast<int> (std::ceil ((kBassFc + kBassW * 0.5 + 150.0) * static_cast<double> (N) / sr)) + 1);
         mainPP.hp.active = true;
@@ -1880,10 +1886,10 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
         const Layout lay5 = makeLayout (aHigh, bHigh, N5, H5);
         const int M5 = lay5.frames;
         const double scale = static_cast<double> (HOP) / static_cast<double> (H5);
-        auto mfOf = [=] (int m5) noexcept -> double
+        auto mfOf = [highFirst = lay5.first, mainFirst = an2.lay.first] (int m5) noexcept -> double
         {
-            return (static_cast<double> (lay5.first + m5 * H5) + static_cast<double> (N5) * 0.5
-                    - (static_cast<double> (an2.lay.first) + static_cast<double> (N) * 0.5)) / static_cast<double> (HOP);
+            return (static_cast<double> (highFirst + m5 * H5) + static_cast<double> (N5) * 0.5
+                    - (static_cast<double> (mainFirst) + static_cast<double> (N) * 0.5)) / static_cast<double> (HOP);
         };
 
         mainPP.lp.active = true;

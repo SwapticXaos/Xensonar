@@ -1,6 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include "xg_engine.h"
+#include "NativeResampler.h"
 #if XG_HAVE_JSC
  #include "xg_jsc.h"
 #endif
@@ -82,10 +83,7 @@ private:
         int cid = 0;
         std::atomic<bool> running { false };
         // audio thread: resampling to the device rate
-        static constexpr int inCapacity = 8192;
-        float in[2][inCapacity] {};
-        int inCount = 0;
-        juce::WindowedSincInterpolator interp[2];
+        NativeResampler resampler;
         // message thread: what the page was told last
         juce::uint64 sentFrames = ~(juce::uint64) 0;
         bool sentRunning = false;

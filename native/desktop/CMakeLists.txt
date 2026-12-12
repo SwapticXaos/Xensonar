@@ -33,6 +33,15 @@ endif()
 
 set(XEN_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
+option(BUILD_TESTING "Build native shell and audio graph tests" OFF)
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(xen_native_resampler_test tests/native_resampler.cpp)
+  target_compile_definitions(xen_native_resampler_test PRIVATE JUCE_USE_CURL=0)
+  target_link_libraries(xen_native_resampler_test PRIVATE juce::juce_audio_basics)
+  add_test(NAME xen_native_resampler_test COMMAND xen_native_resampler_test)
+endif()
+
 # NATIVE-GRAPH-01: the native Web Audio engine (JUCE-free, own folder; xg_render is its offline A/B renderer)
 add_subdirectory(${XEN_ROOT}/native/graph ${CMAKE_BINARY_DIR}/graph)
 file(READ ${XEN_ROOT}/package.json XEN_PKG)

@@ -24,8 +24,9 @@ assert.match(main,/const bassGridTuningHandle=e\.nexusActive&&n>=e\.gameWidth-30
 assert.match(main,/__XenBassGrid\.visualRows\(\)\.some\(/,'right tuning hover uses same visible degree rows as dragging');
 assert.match(main,/gridTuningHandle\|\|bassGridTuningHandle/,'left tuning affordance retained and right added');
 assert.match(main,/'ns-resize'/,'native vertical double-arrow for tuning');
-const cursorExpr = main.match(/const bassGridTuningHandle=([^;]+);t\.currentTarget\.style\.cursor=/)?.[1];
+const cursorExpr = main.match(/const bassGridTuningHandle=([^;]+);/)?.[1];
 assert.ok(cursorExpr,'actual main-room cursor condition found');
+assert.match(main,/const nextCursor=\(gridTuningHandle\|\|bassGridTuningHandle[^;]+\?'ns-resize':'';if\(t\.currentTarget\.style\.cursor!==nextCursor\)t\.currentTarget\.style\.cursor=nextCursor/,'only update the DOM when the tuning cursor changes');
 const actualCursorCondition = Function('e','n','r','__XenBassGrid',`return (${cursorExpr});`);
 const liveBassGrid = {visualRows:()=>[{freq:440,degree:7}]};
 const activeMain = {nexusActive:true,gameWidth:640,yFromFreq:hz=>hz/4};

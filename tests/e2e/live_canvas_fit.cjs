@@ -13,9 +13,21 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   let p=await open(1,1440);let i=await info(p);
   assert(i.w<1100&&i.w>=Math.floor(i.cssW)-1&&i.w<=Math.ceil(i.cssW)+1,'DPR 1: backing width follows the shown width: '+i.w+' vs '+i.cssW);
   assert(Math.abs(i.h/i.w-580/1100)<.004,'aspect ratio kept: '+i.h+'/'+i.w);
-  // the frame is drawn through a transform that maps the logical space onto the backing store
-  const tr=await p.evaluate(()=>new Promise(ok=>{const c=document.querySelector('canvas[data-xen-play-area]'),g=c.getContext('2d'),o=g.fillRect.bind(g);let got=null;g.fillRect=function(x,y,w,h){if(!got&&w===1100&&h===580){const m=g.getTransform();got=[m.a,m.d,m.e,m.f,c.width,c.height]}return o(x,y,w,h)};setTimeout(()=>{g.fillRect=o;ok(got)},400)}));
-  assert(tr&&Math.abs(tr[0]-tr[4]/1100)<1e-6&&Math.abs(tr[1]-tr[5]/580)<1e-6&&tr[2]===0&&tr[3]===0,'the background fill (1100×580 logical) is drawn through the fit transform: '+JSON.stringify(tr));
+  // The main grid may be blitted from a cache at identity. Check the fit transform
+  // used by the live drawing pass, independent of how the grid background is painted.
+  const tr=await p.evaluate(()=>new Promise(resolve=>{
+    const canvas=document.querySelector('canvas[data-xen-play-area]');
+    const ctx=canvas.getContext('2d'), original=ctx.setTransform;
+    const finish=value=>{clearTimeout(timer);ctx.setTransform=original;resolve(value)};
+    const timer=setTimeout(()=>finish(null),3000);
+    ctx.setTransform=function(a,b,c,d,e,f){
+      const result=original.apply(this,arguments);
+      if(Math.abs(a-canvas.width/1100)<1e-6&&Math.abs(d-canvas.height/580)<1e-6&&b===0&&c===0&&e===0&&f===0)
+        finish([a,d,canvas.width,canvas.height]);
+      return result;
+    };
+  }));
+  assert(tr,'the live canvas uses the expected logical-to-backing-store transform');
   // pixels are really drawn (not blank)
   const lit=await p.evaluate(()=>{const c=document.querySelector('canvas[data-xen-play-area]'),g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let k=0;k<d.length;k+=4*37)if(d[k]+d[k+1]+d[k+2]>60)n++;return n});assert(lit>50,'the canvas shows the grid and text: '+lit);
   // a resize is followed

@@ -143,10 +143,24 @@ public:
     void startedSource (Node* n);                              // NotifySourceNodeStartedProcessing
     void finishedSource (Node* n) { finishedSources.push_back (n); }
     template <typename F> void forEachNode (F&& f) { for (auto& [id, n] : nodes) f (*n); }
-    void addBuffer (int id, std::shared_ptr<const BufferData> b) { buffers[id] = std::move (b); }
+    // Swap displaced payloads back into the command for destruction by Engine::collect().
+    void swapBuffer (int id, std::shared_ptr<const BufferData>& b) { buffers[id].swap (b); }
     std::shared_ptr<const BufferData> buffer (int id) const;
-    void addWave (int id, std::shared_ptr<const struct PeriodicWaveTables> w) { waves[id] = std::move (w); }
+    void swapWave (int id, std::shared_ptr<const struct PeriodicWaveTables>& w) { waves[id].swap (w); }
     std::shared_ptr<const struct PeriodicWaveTables> wave (int id) const;
+
+    // The shim assigns a common ID space to nodes, buffers and waves. Extracting the
+    // map entry also defers freeing its storage. Sources keep their own shared references.
+    struct ReleasedResource
+    {
+        std::unordered_map<int, std::shared_ptr<const BufferData>>::node_type buffer;
+        std::unordered_map<int, std::shared_ptr<const struct PeriodicWaveTables>>::node_type wave;
+    };
+    void releaseResource (int id, ReleasedResource& removed)
+    {
+        removed.buffer = buffers.extract (id);
+        removed.wave = waves.extract (id);
+    }
 
     // 8-byte-aligned binary blobs staged off-thread (via /__xen_blob) and handed zero-copy to native C++ or JSC worklets.
     struct BlobStorage

@@ -6018,9 +6018,13 @@ class SpectralPaint{
   const activeLane=this.stroke?this.stroke.lane:this.laneLock;
   const lane=activeLane??(stereo&&cy>=laneH?1:0);
   const relY=cy-lane*laneH;
-  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!info.isLens&&pad*2<=124?this.buildHwCursorCss(info,tool):'';
+  // A canvas CSS cursor disappears in the Space overhang area and cannot
+  // clip to a locked channel. Use the same clipped sprite as the browser.
+  const needsClip=cx<0||cx>=rect.width||cy<0||cy>=rect.height||
+   (activeLane!=null&&(relY<pad||relY+pad>laneH));
+  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=124?this.buildHwCursorCss(info,tool):'';
   if(hwCss){
-   /* Desktop 0.0 ms native OS hardware cursor plane: completely bypasses WebKitGTK multi-process compositor lag */
+   /* Use the desktop's CSS cursor path where possible. Actual latency depends on the compositor. */
    this.applyHwCursor(canvas,hwCss,this._spriteKey);
    if(this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
    if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}

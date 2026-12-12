@@ -394,7 +394,7 @@ test('SPAINT-CURSOR-02: Morph Chaos Star preserves authentic 1:1 circular aspect
   assert.equal(overlayDrawCalls, 0, 'Space lane-lock press must not redraw static overlay');
 });
 
-test('SPAINT-CURSOR-PARITY: All 23 Spectral View tools (fast-sprite + dynamic + Morph sub-modes) achieve 0 overlay redraws, 0 reflows, 0 getImageData, 0 shadowBlur, and 0-frame first-hover latency', () => {
+test('SPAINT-CURSOR-PARITY: Spectral View tools set up the first hover synchronously and avoid full overlay redraws', () => {
   const h = loadSpaintHarness({ width: 1200, height: 248 });
   const { sp, detailCanvas, counters } = h;
   sp.size = 28;
@@ -487,7 +487,7 @@ test('SPAINT-CURSOR-PARITY: All 23 Spectral View tools (fast-sprite + dynamic + 
   assert.equal(sp._lensState, null);
 });
 
-test('SPAINT-CURSOR-PARITY: Desktop bridge yields background prewarmer during pointermove & wheel, and CSS promotes all cursor layers to GPU', () => {
+test('SPAINT-CURSOR-PARITY: Desktop bridge yields background prewarmer during pointermove & wheel, and CSS hints at cursor layer compositing', () => {
   const bridgeSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
   assert.match(bridgeSrc, /addEventListener\(\s*'pointermove'\s*,\s*markMove/, 'Desktop prewarmer yields during active pointermove cursor motion');
   assert.match(bridgeSrc, /addEventListener\(\s*'wheel'\s*,\s*markMove/, 'Desktop prewarmer yields during wheel zoom/scroll');
@@ -514,7 +514,7 @@ test('SPAINT-CURSOR-PARITY: Desktop bridge yields background prewarmer during po
     'cursor sprite uses GPU-promoted transform layer');
 });
 
-test('SPAINT-CURSOR-DESKTOP-HW: Desktop shell promotes static Spectral Paint tools (<=124px) to 0ms OS hardware cursor while preserving GPU sprite for live-lens Chaos Star & oversized brushes', () => {
+test('SPAINT-CURSOR-DESKTOP-HW: Desktop requests CSS cursors for small static brushes and uses sprites for lenses, overhangs and large brushes', () => {
   const h = loadSpaintHarness({ width: 1200, height: 248 });
   const { sp, ctx, detailCanvas } = h;
   ctx.__XenDesktop = { isDesktop: true };
@@ -555,6 +555,23 @@ test('SPAINT-CURSOR-DESKTOP-HW: Desktop shell promotes static Spectral Paint too
   assert.equal(toDataUrlCalls, urlsAfterFirst, '100 hover moves encode 0 extra hardware-cursor PNGs');
   assert.equal(setPropCount, setsAfterFirst, '100 hover moves perform 0 redundant cursor style mutations');
 
+  // Space allows brush centres outside the canvas. A CSS cursor on the
+  // canvas cannot show the footprint there or clip it to the locked lane.
+  sp.onHover({ currentTarget: detailCanvas, clientX: 300, clientY: 160 });
+  sp.handleSpaceDown({ code: 'Space', key: ' ', repeat: false, preventDefault() {} });
+  sp.onWinPtrMove({ clientX: 96, clientY: 160 });
+  assert.equal(detailCanvas.style.cursor, undefined);
+  assert.equal(sp.spriteClip.style.display, 'block', 'overhang shows the brush crescent');
+  assert.equal(sp.spriteClip.style.top, '0px');
+  sp.onWinPtrMove({ clientX: 300, clientY: 252 });
+  assert.equal(sp.spriteClip.style.display, 'block', 'locked brush clips to the original lane');
+  assert.equal(sp.spriteClip.style.top, '0px');
+  sp.onWinPtrMove({ clientX: 300, clientY: 160 });
+  sp.onKeyUp({code:'Space', key:' ', preventDefault(){}, stopImmediatePropagation(){}});
+  assert.equal(sp.spriteClip.style.display, 'none');
+  assert.match(detailCanvas.style.cursor, /^url\(/);
+  assert.equal(toDataUrlCalls, urlsAfterFirst, 'lane lock reuses the cached cursor');
+
   // 2. Static Morph Chaos Star ('transparent' / 'same'): promotes to native OS hardware cursor with ', none' fallback
   sp.tool = 'morph';
   sp.morphMode = 'push';
@@ -588,7 +605,7 @@ test('SPAINT-CURSOR-DESKTOP-HW: Desktop shell promotes static Spectral Paint too
   assert.equal(sp._hwCursorCache, null, 'dispose releases hardware cursor cache');
 });
 
-test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball eliminates +1-frame rAF lag, 638k-px gradient redraws, layout reflows, and runs on GPU-composited layer', () => {
+test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read and mousemove invokes the DOM updater', () => {
   const bodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
   const rackSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/02_bass_and_rack.js'), 'utf8');
 
@@ -618,7 +635,7 @@ test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball eliminates +1-frame rAF lag, 638
   assert.match(rackSrc, /syncBall\(t\.currentTarget,n,r\)/, 'Live Room updates GPU ball synchronously inside onCanvasMouseMove');
 });
 
-test('SPECTRAL-FORGE-CURSOR-PARITY: Spectral Forge promotes tool cursors to 0ms OS hardware cursor (<=124px), GPU sprite (>124px), 0 shadowBlur, 0 hover React re-renders, and 0 hover overlay redraws', () => {
+test('SPECTRAL-FORGE-CURSOR-PARITY: Forge requests cached CSS cursors for small brushes and sprites for large brushes', () => {
   const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
 
   // Extract __xenForgeDrawCursorShape and __xenForgeResolveCursor to exercise them in a mock DOM VM
@@ -649,7 +666,7 @@ test('SPECTRAL-FORGE-CURSOR-PARITY: Spectral Forge promotes tool cursors to 0ms 
 
   // Small brush -> native OS hardware cursor
   const hwBrush = vctx.__resolve({ brushSize: 20, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: false, grainSize: 0.5 });
-  assert.equal(hwBrush.mode, 'hw', 'Brush size 20 promotes to 0ms native OS hardware cursor');
+  assert.equal(hwBrush.mode, 'hw', 'Brush size 20 requests an image cursor');
   assert.match(hwBrush.css, /^url\("data:image\/png;base64,[^"]+"\) \d+ \d+, crosshair$/);
   // Cached second call performs 0 extra PNG encodes
   const encodesAfterFirst = pngEncodes;
@@ -680,3 +697,35 @@ test('SPECTRAL-FORGE-CURSOR-PARITY: Spectral Forge promotes tool cursors to 0ms 
   assert.ok(labSrc.includes('rectCacheRef'), 'r4e caches bounding client rect for 0 hover layout reflows');
 });
 
+
+test('Forge cursor raster stays bounded at high zoom without moving the brush centre', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const helpers = source.slice(source.indexOf('const __xenForgeHwCursorCache'), source.indexOf('function N5e('));
+  const {resolve, raster, mount} = vm.runInNewContext(helpers + '\n({resolve:__xenForgeResolveCursor,raster:__xenForgeSpriteRaster,mount:__xenForgeMountSprite})', {window:{devicePixelRatio:2}});
+  const large = resolve({brushSize:80, zoomX:20, zoomY:1});
+  assert.equal(large.mode, 'sprite');
+  assert.equal(large.size, 3247);
+  for (const [width, height] of [[640, 320], [1600, 900], [3840, 2160]]) {
+    const box = raster(large, width, height, 2);
+    assert.ok(box.bw * box.bh <= 2048 * 2048);
+    assert.ok(box.w >= Math.min(width * 2 + 1, large.size));
+    assert.ok(box.h >= Math.min(height * 2 + 1, large.size));
+    // The ellipse is drawn in CSS units. Cropping must not shift the hotspot.
+    assert.equal(-large.half + box.left + box.w / 2, 0.5);
+    assert.equal(-large.half + box.top + box.h / 2, 0.5);
+    assert.equal(large.rx, 1600);
+    assert.equal(large.ry, 80);
+  }
+  const sprite = {style:{}, parentElement:{clientWidth:640,clientHeight:320}, getContext:()=>null};
+  mount(sprite, large, {sx:203,sy:103});
+  assert.equal(sprite.width, 2048);
+  assert.equal(sprite.height, 1025);
+  assert.equal(sprite.style.transform, 'translate3d(-1420.0px,-1520.0px,0)');
+  assert.equal(parseFloat(sprite.style.left) + parseFloat(sprite.style.width)/2 - 1420, 203.5);
+  assert.equal(parseFloat(sprite.style.top) + parseFloat(sprite.style.height)/2 - 1520, 103.5);
+  const ordinary = resolve({brushSize:60, zoomX:1, zoomY:1});
+  const normal = raster(ordinary, 640, 320, 2);
+  assert.equal(normal.bw, ordinary.size * 2);
+  assert.equal(normal.bh, ordinary.size * 2);
+  assert.equal(normal.left + normal.top, 0);
+});

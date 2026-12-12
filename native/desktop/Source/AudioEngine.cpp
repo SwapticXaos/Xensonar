@@ -912,11 +912,13 @@ void AudioEngine::restoreState()
     }
     restoring = true;
     auto step = std::make_shared<std::function<void (size_t)>>();
-    *step = [this, queue, step] (size_t i)
+    // Only the pending plug-in callback owns the next step. A strong
+    // self-capture would retain all encoded presets after the last callback.
+    *step = [this, queue, weakStep = std::weak_ptr (step)] (size_t i)
     {
         if (i >= queue->size()) { restoring = false; if (onRackChanged) onRackChanged(); return; }
         auto p = (*queue)[i];
-        addPlugin (p.kind, p.desc, [this, p, i, step] (juce::String error)
+        addPlugin (p.kind, p.desc, [this, p, i, next = weakStep.lock()] (juce::String error)
         {
             if (error.isEmpty() && ! slots.empty())
             {
@@ -927,7 +929,7 @@ void AudioEngine::restoreState()
                 s.bypassed = p.bypassed;
                 if (auto* n = graph.getNodeForId (s.node)) n->setBypassed (p.bypassed);
             }
-            (*step) (i + 1);
+            (*next) (i + 1);
         });
     };
     (*step) (0);
@@ -1224,7 +1226,9 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
 
     struct PrepOutcome
     {
-        juce::WaitableEvent done;
+        // The cancellation path checks completion again after wait(). Keep
+        // the signal set so a prepared instance is disposed on the UI thread.
+        juce::WaitableEvent done { true };
         std::atomic<bool> cancelled { false };
         std::unique_ptr<juce::AudioPluginInstance> instance;
         juce::String pluginName;
