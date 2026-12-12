@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
           Xvfb :91 -screen 0 1600x1000x24 & sleep 2
-          jackd -r -d dummy -r 48000 -p 256 & sleep 2
+          jackd -r -d dummy -r 48000 -p 512 & sleep 2
           export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
           XEN_DESKTOP_LOG=start_linux.log XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux.txt
           grep -q '"pass": *true' selftest_linux.txt

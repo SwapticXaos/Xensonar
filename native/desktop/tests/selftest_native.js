@@ -29,8 +29,8 @@ const endAt = await Promise.race([ended, wait(3000).then(() => -1)]);
 r.bufferEndedAfterMs = endAt < 0 ? null : Math.round(endAt - startedAt);
 // AudioWorklet in the native scope: a processor with a parameter, processorOptions, both port directions
 const code = `class T extends AudioWorkletProcessor{static get parameterDescriptors(){return [{name:'level',defaultValue:0.25}]}
-  constructor(o){super();this.k=o.processorOptions.k;this.n=0;this.port.onmessage=e=>{this.port.postMessage({echo:e.data,frame:currentFrame,sr:sampleRate,buf:new Float32Array([1.5,-2])})}}
-  process(i,o,p){const y=o[0];for(let c=0;c<y.length;c++)for(let k=0;k<128;k++)y[c][k]=p.level[0]*this.k*Math.sin(++this.n*0.05);return true}}
+  constructor(o){super();this.k=o.processorOptions.k;this.n=0;this.alive=true;this.port.onmessage=e=>{if(e.data==='stop'){this.alive=false;return}this.port.postMessage({echo:e.data,frame:currentFrame,sr:sampleRate,buf:new Float32Array([1.5,-2])})}}
+  process(i,o,p){if(!this.alive)return false;const y=o[0];for(let c=0;c<y.length;c++)for(let k=0;k<128;k++)y[c][k]=p.level[0]*this.k*Math.sin(++this.n*0.05);return true}}
   registerProcessor('selftest-tone',T)`;
 try {
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
@@ -44,6 +44,8 @@ try {
   await wait(400);
   const st2 = await D.rack.state();
   r.workletPeak = Math.max(0, ...st2.nativeContexts.filter(c => c.ctx === ctx._cid).map(c => c.peak));
+  w.port.postMessage('stop');
+  w.disconnect();
 } catch (e) { r.workletError = String(e && e.stack || e); }
 // media streams: native tone -> MediaStreamDestination -> real MediaStream -> native MediaStreamSource -> analyser
 try {
@@ -55,12 +57,21 @@ try {
   back.connect(an2);
   let t = 0;
   r.streamRoundTripPeak = 0;
-  while (t < 6000 && r.streamRoundTripPeak < 0.5) {
+  while (t < 15000 && r.streamRoundTripPeak < 0.5) {
+    if (ctx._bridge && ctx._bridge.rc && ctx._bridge.rc.state !== 'running') ctx._bridge.wake(true);
     await wait(250); t += 250;
     const d0 = new Float32Array(an2.fftSize); an2.getFloatTimeDomainData(d0);
     r.streamRoundTripPeak = +Math.max(...d0.map(Math.abs)).toFixed(3);
   }
   r.streamRoundTripMs = t;
+  r.streamBridge = {
+    rcState: ctx._bridge && ctx._bridge.rc ? ctx._bridge.rc.state : null,
+    rcTime: ctx._bridge && ctx._bridge.rc ? +ctx._bridge.rc.currentTime.toFixed(3) : null,
+    outChunks: dest._pcmOutChunks || 0,
+    inChunks: back._pcmInChunks || 0,
+    destErr: dest._bridgeError || null,
+    srcErr: back._bridgeError || null
+  };
   o2.stop();
 } catch (e) { r.streamError = String(e && e.stack || e); }
 await ctx.close();

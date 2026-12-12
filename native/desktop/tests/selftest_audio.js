@@ -43,6 +43,9 @@ osc.stop(); D.setRouteToNative(false);
 r.device = s2.device; r.sampleRate = s2.sampleRate; r.bufferSize = s2.bufferSize;
 r.rack = s2.rack.map(x => x.name);
 r.stream = s2.streams[0] || null;
+for (const slot of (s2.rack || [])) {
+  if (slot && slot.uid != null) await D.rack.remove(slot.uid);
+}
 r.underrunsDuring2s = underrunsDuring2s;
 r.outputPeak = outputPeak;
 r.pass = !!r.device && !r.addError && r.rack.length === 1 && !!r.stream && r.underrunsDuring2s === 0 && r.outputPeak > 0.05;

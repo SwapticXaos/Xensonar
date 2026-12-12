@@ -916,7 +916,8 @@
   /* The bridge between the native engine and real MediaStreams lives in one hidden web view context per native
      context (made on first use, never connected to the speakers), with a small worklet that plays or captures PCM. */
   const STREAM_WORKLET = `class XenNativePcmPlayer extends AudioWorkletProcessor{constructor(){super();this.q=[];this.off=0;this.fill=0;this.primed=false;
-      this.port.onmessage=e=>{this.q.push(e.data);this.fill+=e.data.length>>1}}
+      this.port.onmessage=e=>{this.q.push(e.data);this.fill+=e.data.length>>1;
+        while(this.fill>32768&&this.q.length>1){const d=this.q.shift();this.fill-=d.length>>1;this.off=0}}}
     process(i,o){const L=o[0][0],R=o[0][1]||L;if(!this.primed){if(this.fill<4096)return true;this.primed=true}
       for(let k=0;k<L.length;k++){const b=this.q[0];if(!b){this.primed=false;break}L[k]=b[this.off];R[k]=b[this.off+1];this.off+=2;this.fill--;
         if(this.off>=b.length){this.q.shift();this.off=0}}return true}}
@@ -935,9 +936,20 @@
       const mute = rc.createGain();
       mute.gain.value = 0;
       mute.connect(rc.destination);
-      const wake = () => { if (rc.state !== 'running') rc.resume().catch(() => {}); };
-      ctx._bridge = { rc, mute, wake, ready: rc.audioWorklet.addModule(streamWorkletUrl).then(() => rc) };
-      wake();
+      let lastWakeAt = 0;
+      const wake = (force = false) => {
+        if (rc.state === 'closed') return;
+        const now = performance.now();
+        if (!force && now - lastWakeAt < 250) return;
+        lastWakeAt = now;
+        if (rc.state !== 'running') rc.resume().catch(() => {});
+      };
+      const ready = rc.audioWorklet.addModule(streamWorkletUrl).then(() => {
+        wake(true);
+        return rc;
+      });
+      ctx._bridge = { rc, mute, wake, ready };
+      wake(true);
       ['pointerdown', 'keydown'].forEach((t) => root.addEventListener(t, wake, { capture: true }));
     }
     return ctx._bridge;
@@ -946,40 +958,59 @@
   class NativeMediaStreamDestination extends NativeAudioNode {
     constructor(ctx) {
       super(ctx, 'streamout', 1, 0, {}, { count: 2, mode: 'explicit' });
-      this._stream = null; this._player = null;
+      this._stream = null; this._dest = null; this._player = null;
+      this._pcmOutChunks = 0; this._bridgeError = null;
     }
     get stream() {
       if (!this._stream) {
         const b = bridgeContext(this._ctx), dest = b.rc.createMediaStreamDestination();
+        this._dest = dest;
         this._stream = dest.stream;
+        this._ctx._active.add(this);
         b.ready.then((rc) => {
           this._player = new Real.AudioWorkletNode(rc, 'xen-native-pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
           this._player.connect(dest);
           this._player.connect(b.mute);
+          b.wake(true);
           this._ctx._send(['prop', this._id, 'active', 1]);
-        }).catch((e) => console.warn('[xensonar native audio] MediaStream bridge unavailable', e));
+        }).catch((e) => {
+          this._bridgeError = String(e && e.message || e);
+          console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
+        });
       }
       return this._stream;
     }
-    _onPcm(f32) { if (this._player) this._player.port.postMessage(f32, [f32.buffer]); }
+    _onPcm(f32) {
+      this._pcmOutChunks++;
+      const b = this._ctx._bridge;
+      if (b && b.rc && b.rc.state !== 'running') b.wake();
+      if (this._player) this._player.port.postMessage(f32, [f32.buffer]);
+    }
   }
 
   class NativeMediaStreamSource extends NativeAudioNode {
     constructor(ctx, stream) {
       super(ctx, 'streamin', 0, 1, {}, { count: 2, mode: 'max' });
       this._mediaStream = stream;
+      this._pcmInChunks = 0; this._bridgeError = null;
+      ctx._active.add(this);
       const b = bridgeContext(ctx);
       b.ready.then((rc) => {
         const src = rc.createMediaStreamSource(stream);
         const cap = new Real.AudioWorkletNode(rc, 'xen-native-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
         cap.connect(b.mute);
         cap.port.onmessage = (e) => {
-          const u = new Uint8Array(e.data.buffer);
+          this._pcmInChunks++;
+          const u = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
           this._ctx._send(['pcm', this._id, b64(u)]);
         };
         src.connect(cap);
         this._capture = { src, cap };
-      }).catch((e) => console.warn('[xensonar native audio] MediaStream bridge unavailable', e));
+        b.wake(true);
+      }).catch((e) => {
+        this._bridgeError = String(e && e.message || e);
+        console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
+      });
     }
     get mediaStream() { return this._mediaStream; }
   }

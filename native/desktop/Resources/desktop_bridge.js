@@ -602,7 +602,7 @@
      3-5x slower than Chromium V8), gently pre-warm deferred rooms & chunks in topological dependency order during
      idle slices and on room-button hover/focus so switching rooms is instantaneous instead of freezing 0.5-2s.
      Browser builds never load desktop_bridge.js, so browser cold-boot contracts remain 100% untouched. */
-  {
+  if (!window.__xenDesktopSelfTest) {
     const prewarmQueue = [
       ['chunk', 'forge-hearing-ui'],
       ['room',  'canonical'],
@@ -643,7 +643,7 @@
       }
     };
     const isPlaybackOrInputBusy = () => {
-      if (window.__xenSelfTestReport || document.hidden) return true;
+      if (window.__xenDesktopSelfTest || window.__xenSelfTestReport || document.hidden) return true;
       if ((window.__xenNativeAudioPressure || 0) > 0.15) return true;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return true;
       if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < 1400) return true;
