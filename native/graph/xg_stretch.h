@@ -6,6 +6,7 @@
 // multi-core band execution.
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace xg
@@ -26,10 +27,13 @@ struct StretchResult
 {
     std::vector<std::vector<float>> channels;
     std::vector<int> onsets;
+    bool cancelled = false;
 };
 
+// shouldCancel may be queried concurrently by the four band workers.
 StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannels,
                              double sampleRate,
-                             const StretchOptions& opts = {});
+                             const StretchOptions& opts = {},
+                             const std::function<bool()>& shouldCancel = {});
 
 } // namespace xg

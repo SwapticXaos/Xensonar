@@ -36,4 +36,5 @@ function stats(values) {
 }
 __xenSelfTestReport({pass:drift.every(x => x < 1) && after.every(x => x < 1),
   n:duration.length, dispatchMs:stats(duration), nextRafMs:stats(nextFrame),
-  immediateErrorPx:stats(drift), rafErrorPx:stats(after), desktop:!!window.__XenDesktop});
+  immediateErrorPx:stats(drift), rafErrorPx:stats(after),
+  viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio}, desktop:!!window.__XenDesktop});

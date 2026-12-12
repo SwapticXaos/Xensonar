@@ -10,11 +10,13 @@
 #include "../xg_timbre.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cmath>
 #include <iostream>
 #include <numbers>
 #include <random>
+#include <thread>
 
 namespace
 {
@@ -90,6 +92,24 @@ void stretch()
     }
     const double hz = cycles * 48000.0 / (16384 - 4096);
     assert (std::abs (hz - 660) < 10);
+
+    const auto cancelledBeforeStart = xg::stretchHybrid ({src}, 48000, opts, [] { return true; });
+    assert (cancelledBeforeStart.cancelled && cancelledBeforeStart.channels.empty());
+    std::atomic<int> checks { 0 };
+    const auto cancelledDuringAnalysis = xg::stretchHybrid ({src}, 48000, opts, [&]
+    {
+        return ++checks >= 8;
+    });
+    assert (checks.load() >= 8 && cancelledDuringAnalysis.cancelled && cancelledDuringAnalysis.channels.empty());
+
+    const auto caller = std::this_thread::get_id();
+    std::atomic<bool> workerReached { false };
+    const auto cancelledInWorker = xg::stretchHybrid ({src}, 48000, opts, [&]
+    {
+        if (std::this_thread::get_id() != caller) workerReached = true;
+        return workerReached.load();
+    });
+    assert (workerReached && cancelledInWorker.cancelled && cancelledInWorker.channels.empty());
 }
 
 void extract()

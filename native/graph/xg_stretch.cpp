@@ -14,6 +14,13 @@ namespace xg
 namespace
 {
 
+struct StretchCancelled {};
+
+void checkCancellation (const std::function<bool()>& shouldCancel)
+{
+    if (shouldCancel && shouldCancel()) throw StretchCancelled {};
+}
+
 constexpr double kPi  = 3.14159265358979323846;
 constexpr double kTau = 2.0 * kPi;
 
@@ -134,7 +141,8 @@ std::vector<double> lowpassKernel (double fc, double sr, double transHz)
     return h;
 }
 
-std::vector<float> convolveZeroPhase (const std::vector<float>& x, const std::vector<double>& h)
+std::vector<float> convolveZeroPhase (const std::vector<float>& x, const std::vector<double>& h,
+                                     const std::function<bool()>& shouldCancel)
 {
     const int L = static_cast<int> (x.size());
     const int taps = static_cast<int> (h.size());
@@ -151,6 +159,7 @@ std::vector<float> convolveZeroPhase (const std::vector<float>& x, const std::ve
     const double invN = 1.0 / static_cast<double> (n);
     for (int s = 0; s < L; s += B)
     {
+        checkCancellation (shouldCancel);
         std::fill (re.begin(), re.end(), 0.0);
         std::fill (im.begin(), im.end(), 0.0);
         const int e = std::min (L, s + B);
@@ -187,7 +196,8 @@ int ringExtent (const std::vector<double>& h)
     return 0;
 }
 
-std::vector<int> detectOnsets (const std::vector<std::vector<float>>& chs, double sr, double sensitivity)
+std::vector<int> detectOnsets (const std::vector<std::vector<float>>& chs, double sr, double sensitivity,
+                               const std::function<bool()>& shouldCancel)
 {
     const int L = static_cast<int> (chs[0].size());
     const int C = static_cast<int> (chs.size());
@@ -206,6 +216,7 @@ std::vector<int> detectOnsets (const std::vector<std::vector<float>>& chs, doubl
     const double invC = 1.0 / static_cast<double> (C);
     for (int m = 0; m < M; ++m)
     {
+        checkCancellation (shouldCancel);
         const int s0 = m * H - N / 2;
         std::fill (re.begin(), re.end(), 0.0);
         std::fill (im.begin(), im.end(), 0.0);
@@ -446,7 +457,7 @@ std::vector<std::vector<float>> stretchBand (const std::vector<std::vector<float
                                              const std::vector<int>& onsets,
                                              double zonePre, double zonePost,
                                              double zoneFade, double zoneLead,
-                                             bool stn)
+                                             bool stn, const std::function<bool()>& shouldCancel)
 {
     const int C = static_cast<int> (xs.size());
     const int L = static_cast<int> (xs[0].size());
@@ -543,6 +554,7 @@ std::vector<std::vector<float>> stretchBand (const std::vector<std::vector<float
 
     for (int j = 0; j < frames; ++j)
     {
+        checkCancellation (shouldCancel);
         const int c = firstC + j * Hs;
         const int a = static_cast<int> (std::round (evalInverseMap (knots, c)));
         cutLo = -1e9;
@@ -710,7 +722,8 @@ std::vector<std::vector<float>> stretchBand (const std::vector<std::vector<float
     return out;
 }
 
-std::vector<float> resampleSinc (const std::vector<float>& x, double step, int outLen)
+std::vector<float> resampleSinc (const std::vector<float>& x, double step, int outLen,
+                                 const std::function<bool()>& shouldCancel)
 {
     const double cut = std::min (1.0, 1.0 / step) * 0.97;
     const int half = static_cast<int> (std::ceil (32.0 / cut));
@@ -734,6 +747,7 @@ std::vector<float> resampleSinc (const std::vector<float>& x, double step, int o
     std::vector<float> y (outLen, 0.0f);
     for (int n = 0; n < outLen; ++n)
     {
+        if ((n % 1024) == 0) checkCancellation (shouldCancel);
         const double pos = n * step;
         const int i = static_cast<int> (std::floor (pos));
         const double fr = pos - i;
@@ -757,7 +771,8 @@ std::vector<float> resampleSinc (const std::vector<float>& x, double step, int o
 
 std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<float>>& shifted,
                                                   const std::vector<std::vector<float>>& orig,
-                                                  double sr, double time)
+                                                  double sr, double time,
+                                                  const std::function<bool()>& shouldCancel)
 {
     const int C = static_cast<int> (shifted.size());
     const int outLen = static_cast<int> (shifted[0].size());
@@ -854,6 +869,7 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
 
     for (int f = 0; f < frames; ++f)
     {
+        checkCancellation (shouldCancel);
         const int c = firstC + f * H;
         const int s0 = c - N / 2;
         const int co = static_cast<int> (std::round (c / std::max (1e-6, time)));
@@ -966,8 +982,11 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
 
 StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannels,
                              double sampleRate,
-                             const StretchOptions& opts)
+                             const StretchOptions& opts,
+                             const std::function<bool()>& shouldCancel)
+try
 {
+    checkCancellation (shouldCancel);
     StretchResult res;
     if (inputChannels.empty() || inputChannels[0].empty() || sampleRate <= 0.0)
         return res;
@@ -994,7 +1013,7 @@ StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannel
     constexpr double kZoneFade = 0.004;
 
     if (opts.transients)
-        res.onsets = detectOnsets (xs, sampleRate, opts.sensitivity);
+        res.onsets = detectOnsets (xs, sampleRate, opts.sensitivity, shouldCancel);
 
     const auto knots = buildMap (L, static_cast<double> (pvLen) / static_cast<double> (L),
                                  res.onsets, sampleRate, kZonePre, kZonePost, opts.anchors);
@@ -1022,12 +1041,13 @@ StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannel
     auto rest = xs;
     for (int bi = 0; bi < 4; ++bi)
     {
+        checkCancellation (shouldCancel);
         if (bi < 3)
         {
             bands[bi].resize (C);
             for (int c = 0; c < C; ++c)
             {
-                bands[bi][c] = convolveZeroPhase (rest[c], kernels[bi]);
+                bands[bi][c] = convolveZeroPhase (rest[c], kernels[bi], shouldCancel);
                 for (int i = 0; i < L; ++i) rest[c][i] -= bands[bi][c][i];
             }
         }
@@ -1047,13 +1067,14 @@ StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannel
             {
                 return stretchBand (bands[bi], bandN[bi], bandN[bi] / 4, knots, pvLen,
                                     res.onsets, kZonePre * sampleRate, kZonePost * sampleRate,
-                                    kZoneFade * sampleRate, static_cast<double> (leadExt[bi]), opts.stn);
+                                    kZoneFade * sampleRate, static_cast<double> (leadExt[bi]), opts.stn, shouldCancel);
             }));
     }
 
     std::vector<std::vector<float>> pv (C, std::vector<float> (pvLen, 0.0f));
     for (int bi = 0; bi < 4; ++bi)
     {
+        checkCancellation (shouldCancel);
         const auto y = futs[bi].get();
         for (int c = 0; c < C; ++c)
             for (int t = 0; t < pvLen; ++t)
@@ -1069,13 +1090,20 @@ StretchResult stretchHybrid (const std::vector<std::vector<float>>& inputChannel
     {
         out.resize (C);
         const double step = static_cast<double> (pvLen) / static_cast<double> (outLen);
-        for (int c = 0; c < C; ++c) out[c] = resampleSinc (pv[c], step, outLen);
+        for (int c = 0; c < C; ++c) out[c] = resampleSinc (pv[c], step, outLen, shouldCancel);
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)
-        out = preserveFormants (out, xs, sampleRate, time);
+        out = preserveFormants (out, xs, sampleRate, time, shouldCancel);
 
+    checkCancellation (shouldCancel);
     res.channels = std::move (out);
+    return res;
+}
+catch (const StretchCancelled&)
+{
+    StretchResult res;
+    res.cancelled = true;
     return res;
 }
 

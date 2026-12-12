@@ -564,7 +564,9 @@ public:
                         if (tok.isNotEmpty()) sOpts.anchors.push_back (tok.getIntValue());
                 }
 
-                const auto stretched = xg::stretchHybrid (inCh, sr, sOpts);
+                const auto stretched = xg::stretchHybrid (inCh, sr, sOpts, [srv] { return srv->isShuttingDown(); });
+                if (stretched.cancelled)
+                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (stretched.channels.empty() || stretched.channels[0].empty())
                     return { 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"stretch returned empty\"}" };
 

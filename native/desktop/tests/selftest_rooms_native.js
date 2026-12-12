@@ -32,6 +32,7 @@ for (const room of ROOMS) {
 const finalState = await D.rack.state();
 r.nativeBuffer = D.nativeBuffer ? await D.nativeBuffer(0) : null;
 r.nativeOverruns = finalState.nativeOverruns || 0;
+r.nativeTiming = finalState.nativeTiming || null;
 r.nativeBurstClamps = finalState.nativeBurstClamps || 0;
 r.pageErrors = window.__xenDesktopErrors.slice(0, 15);
 r.pass = r.active && r.pageErrors.length === 0 && r.nativeBurstClamps === 0 && Object.values(r.rooms).every(x => x.found);

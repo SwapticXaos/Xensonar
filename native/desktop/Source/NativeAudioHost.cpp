@@ -2,9 +2,38 @@
 #include "Log.h"
 #include <chrono>
 #include <cmath>
+#if JUCE_LINUX
+ #include <time.h>
+#endif
+
+namespace
+{
+    double threadCpuMs() noexcept
+    {
+       #if JUCE_LINUX
+        struct timespec time {};
+        if (clock_gettime (CLOCK_THREAD_CPUTIME_ID, &time) == 0)
+            return static_cast<double> (time.tv_sec) * 1000.0 + static_cast<double> (time.tv_nsec) * 1.0e-6;
+       #endif
+        return -1.0;
+    }
+
+    void updateMaximum (std::atomic<double>& maximum, double value) noexcept
+    {
+        auto prev = maximum.load (std::memory_order_relaxed);
+        while (value > prev && ! maximum.compare_exchange_weak (prev, value, std::memory_order_relaxed)) {}
+    }
+}
 
 NativeAudioHost::NativeAudioHost()
-    : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true))
+    : AudioProcessor (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true)),
+      measureThreadCpu (
+       #if JUCE_LINUX
+        juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_MEASURE_THREAD_CPU", {}) == "1"
+       #else
+        false
+       #endif
+      )
 {
     for (auto& t : table) t.store (nullptr);
    #if XG_HAVE_JSC
@@ -228,6 +257,7 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
     audioInside.store (true);
+    const double cpuFrom = measureThreadCpu ? threadCpuMs() : -1.0;
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     const auto busyFrom = std::chrono::steady_clock::now();
     const int total = buffer.getNumSamples();
@@ -263,9 +293,23 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (anyActive && total > 0)
     {
         const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
-        double prev = maxBlockMs.load (std::memory_order_relaxed);
-        while (elapsedMs > prev && ! maxBlockMs.compare_exchange_weak (prev, elapsedMs, std::memory_order_relaxed)) {}
+        updateMaximum (maxBlockMs, elapsedMs);
         const double budgetMs = 1000.0 * (double) total / juce::jmax (1.0, deviceRate.load (std::memory_order_relaxed));
+        if (cpuFrom >= 0.0)
+        {
+            const double cpuEnd = threadCpuMs();
+            if (cpuEnd >= cpuFrom)
+            {
+                const double cpuMs = cpuEnd - cpuFrom;
+                measuredBlocks.fetch_add (1, std::memory_order_relaxed);
+                updateMaximum (maxThreadCpuMs, cpuMs);
+                updateMaximum (maxBlockOffCpuMs, juce::jmax (0.0, elapsedMs - cpuMs));
+                if (cpuMs > budgetMs * 1.05)
+                    cpuOverruns.fetch_add (1, std::memory_order_relaxed);
+                else if (elapsedMs > budgetMs * 1.05)
+                    wallOnlyOverruns.fetch_add (1, std::memory_order_relaxed);
+            }
+        }
         const float ratio = (float) juce::jlimit (0.0, 2.0, elapsedMs / juce::jmax (0.5, budgetMs));
         float cur = rtLoad.load (std::memory_order_relaxed);
         if (elapsedMs > budgetMs * 1.05)
@@ -288,6 +332,19 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     audioInside.store (false);
     busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
                           std::memory_order_relaxed);
+}
+
+juce::var NativeAudioHost::getTimingStats() const
+{
+    if (! measureThreadCpu)
+        return {};
+    auto* out = new juce::DynamicObject();
+    out->setProperty ("measuredBlocks", (juce::int64) measuredBlocks.load (std::memory_order_relaxed));
+    out->setProperty ("cpuOverruns", (juce::int64) cpuOverruns.load (std::memory_order_relaxed));
+    out->setProperty ("wallOnlyOverruns", (juce::int64) wallOnlyOverruns.load (std::memory_order_relaxed));
+    out->setProperty ("maxThreadCpuMs", maxThreadCpuMs.load (std::memory_order_relaxed));
+    out->setProperty ("maxBlockOffCpuMs", maxBlockOffCpuMs.load (std::memory_order_relaxed));
+    return juce::var (out);
 }
 
 static juce::String floatsToBase64 (const std::vector<float>& f)

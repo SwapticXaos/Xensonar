@@ -47,6 +47,7 @@ public:
     float getRtLoad() const                       { return rtLoad.load (std::memory_order_relaxed); }
     juce::var getStats() const;
     juce::var getEventStats() const;
+    juce::var getTimingStats() const;
     std::function<void (const juce::var& events)> sendEvents;   // message thread: deliver to the page
 
     // AudioProcessor
@@ -110,6 +111,9 @@ private:
     std::atomic<juce::uint64> burstClamps { 0 };
     std::atomic<juce::uint64> overruns { 0 };
     std::atomic<double> maxBlockMs { 0.0 };
+    const bool measureThreadCpu;
+    std::atomic<juce::uint64> measuredBlocks { 0 }, cpuOverruns { 0 }, wallOnlyOverruns { 0 };
+    std::atomic<double> maxThreadCpuMs { 0.0 }, maxBlockOffCpuMs { 0.0 };
     std::atomic<float> rtLoad { 0.0f };                        // smoothed processBlock elapsed/budget ratio for beat-protection governor
     juce::AudioBuffer<float> scratch;
     juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs

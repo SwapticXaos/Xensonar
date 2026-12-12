@@ -658,6 +658,8 @@ juce::var AudioEngine::describe() const
     o->setProperty ("webLatencyMs", webStreams->getTargetLatencyMs());
     o->setProperty ("nativeContexts", nativeAudio->getStats());
     o->setProperty ("nativeEvents", nativeAudio->getEventStats());
+    if (const auto timing = nativeAudio->getTimingStats(); timing.isObject())
+        o->setProperty ("nativeTiming", timing);
     o->setProperty ("deviceSpeed", deviceSpeed);
     if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
     o->setProperty ("nativeOverruns", (juce::int64) nativeAudio->getOverruns());
