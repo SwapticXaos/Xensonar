@@ -729,3 +729,113 @@ test('Forge cursor raster stays bounded at high zoom without moving the brush ce
   assert.equal(normal.bh, ordinary.size * 2);
   assert.equal(normal.left + normal.top, 0);
 });
+
+test('Forge drag preserves every brush sample while avoiding duplicate unlinked region reseeds', () => {
+  const lab = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const start = lab.indexOf('const Ze=s.current;if(Ze){', lab.indexOf('function r4e('));
+  const end = lab.indexOf('s.current=Oe}', start);
+  assert.ok(start > 0 && end > start);
+  const drag = new Function('R', 'Qe', 'M', 'ee', 's', 'Oe', 'at', 'qe',
+    'const Q={analysisCache:{}},e="forge3",I={brushSize:10};' + lab.slice(start, end) + 's.current=Oe');
+  for (const tool of ['morph', 'sourceTrace']) {
+    for (const linked of [false, true]) {
+      const samples = [], metadata = [], sync = [], dirty = [];
+      const data = {
+        applyMorph(x,y) { samples.push([x,y]); },
+        applySourceTrace(x,y) { samples.push([x,y]); },
+      };
+      const field = {
+        applyMorph(data,x,y) { samples.push([x,y]); },
+        applySourceTraceMetadata(data,source,x,y) { metadata.push([x,y]); },
+      };
+      const state = {current:{x:10,y:30}};
+      for (const x of [16,22]) {
+        drag(tool, linked, data, field, state, {x,y:30},
+             (x,y,r,mode='reseed')=>sync.push([x,y,r,mode]), change=>dirty.push(change));
+      }
+      assert.deepEqual(samples, tool==='morph' ? [[16,30],[22,30]] :
+        [[10,30],[13,30],[16,30],[16,30],[19,30],[22,30]]);
+      assert.deepEqual(metadata, tool==='sourceTrace' && linked ? samples : []);
+      assert.equal(dirty.length, 2);
+      const modes = !linked ? ['reseed'] : tool==='sourceTrace' ? ['reseed','preserve'] : ['preserve'];
+      assert.deepEqual(sync, [16,22].flatMap(x=>modes.map(mode=>[x,30,10,mode])));
+    }
+  }
+});
+
+test('Paint strokes reuse endpoint geometry, undo columns and stereo tint storage', () => {
+  const {sp, ctx, editor} = loadSpaintHarness();
+  const {ROWS} = ctx.__XenSpectralPaintCore;
+  const pair = () => [new Float32Array(2*ROWS), new Float32Array(2*ROWS)];
+  const fields = {gain: pair(), dx: pair(), dy: pair()};
+  fields.gain.forEach(a => a.fill(1));
+  sp.session = {a:0, b:editor.doc.frames, C:2, lay:{frames:2}, fields, version:0, vis:[]};
+  let reads = 0;
+  class Weights extends Map { get(c) { reads++; return super.get(c); } }
+  sp.stroke = {id:-1, base:new Map(), weight:new Weights(), chans:[0,1], box:{c0:2,c1:-1,r0:ROWS,r1:-1},
+    lane:0, last:{x:120,y:80,uRaw:.85,frameRaw:2400}};
+  const paint = flow => sp.cells(0,1,0,15,c=>c===0?.5:0,(i,r,ch,base,w)=>{
+    fields.gain[ch][i] = base.gain[ch][r] + (ch ? -w : w);
+  },true,flow);
+  assert.equal(paint(1), true);
+  assert.equal(paint(1), false, 'overlapping dabs keep the strongest weight');
+  assert.equal(paint(.5), true);
+  assert.equal(reads, 3, 'one weight lookup per touched column per pass');
+  assert.equal(sp.stroke.base.size, 1, 'untouched column omitted');
+  assert.deepEqual(fields.gain.map(a=>a[15]), [1.75,.25]);
+
+  let allocations = 0;
+  const tints = [];
+  sp.session.vis = [0,1].map(() => ({getContext:()=>({
+    createImageData(w,h) { allocations++; return {data:new Uint8ClampedArray(4*w*h)}; },
+    putImageData(img) { tints.push([...img.data.slice(0,3)]); },
+  })}));
+  sp.flushVis();
+  assert.equal(allocations, 1);
+  assert.deepEqual(tints, [[255,226,150],[244,63,94]], 'channel tints stay independent');
+
+  const geometry = sp.geometry.bind(sp), dabs = [];
+  let calls = 0;
+  sp.geometry = (...args) => { calls++; return geometry(...args); };
+  sp.dab = g => dabs.push(g);
+  sp.updateCursorImmediate = () => {};
+  sp.size = 8;
+  sp.strokeTo({clientX:126,clientY:80});
+  assert.equal(calls, 3);
+  assert.equal(dabs.length, 3);
+  assert.equal(dabs.at(-1).frameRaw, sp.stroke.last.frameRaw);
+});
+
+test('Live preview skips offscreen uploads and preserves stereo lift through incremental redraw', () => {
+  const {sp, ctx, editor, counters} = loadSpaintHarness();
+  const core = ctx.__XenSpectralPaintCore, doc = editor.doc;
+  const lay = core.layout(0,doc.frames);
+  const fields = {};
+  for (const n of ['gain','dx','dy','lx','ly','lg']) {
+    fields[n] = [0,1].map(()=>new Float32Array(core.ROWS*lay.frames).fill(n==='gain'?1:0));
+  }
+  fields.lg[0].fill(1);
+  doc.viewport = {start:24000,end:48000};
+  const W=64,H=16;
+  const image = {key:'base',version:1,laneH:H/2,levels:new Uint8Array(W*H).fill(100)};
+  ctx.ImageData = class { constructor(width,height){Object.assign(this,{width,height,data:new Uint8ClampedArray(4*width*height)});} };
+  ctx.__XenWaveSpectral = {levels:()=>image,lutFor:()=>Uint32Array.from({length:256},(_,i)=>i)};
+  const [leftSamples,rightSamples] = doc.channels;
+  sp.session = {a:0,b:doc.frames,C:2,lay,fields,version:1,baseAsset:{channelCount:2,leftSamples,rightSamples}};
+  sp.liveImage(W,H);
+  assert.ok(sp.warpPx[0] > sp.warpPx[W*H/2], 'only left channel has lift');
+  sp.session.liveDirty = {c0:0,c1:1};
+  sp.session.version++;
+  sp.liveImage(W,H);
+  assert.equal(counters.putImageDataCalls,1);
+  const c=Math.round((36000-lay.first-core.N/2)/core.HOP);
+  fields.lg[0].fill(0,c*core.ROWS,(c+1)*core.ROWS);
+  sp.session.liveDirty = {c0:c,c1:c};
+  sp.session.version++;
+  sp.liveImage(W,H);
+  assert.equal(counters.putImageDataCalls,2);
+  const incremental = sp.warpPx.slice();
+  sp.warp = null;
+  sp.liveImage(W,H);
+  assert.deepEqual(sp.warpPx,incremental);
+});

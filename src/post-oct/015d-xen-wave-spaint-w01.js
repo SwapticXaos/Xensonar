@@ -4493,7 +4493,8 @@ class SpectralPaint{
    const pad=this.size*g1.framesPerPx+P().N/2;
    if((s.a>0&&g1.frame-pad<s.a)||(s.b<doc.frames&&g1.frame+pad>s.b))st.clippedEdge=true;
   }
-  for(let i=1;i<=steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
+  for(let i=1;i<steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
+  this.dab(g1,dU,dF);
   st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.updateCursorImmediate(geo);this.requestDraw();
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
@@ -4527,12 +4528,18 @@ class SpectralPaint{
   c0=Math.max(0,Math.floor(c0));c1=Math.min(M-1,Math.ceil(c1));r0=Math.max(rLo,Math.floor(r0));r1=Math.min(rHi,Math.ceil(r1));if(c0>c1||r0>r1)return false;
   let hit=false,hr0=R,hr1=-1,hc0=M,hc1=-1;const rm=st.id>=0&&st.tool&&RHYTHM_TOOLS.has(st.tool)?this.rhythmCols():null,pr=st.id>=0?(st.pressure??1):1;/* only real brush strokes, not programmatic ones (Alt-capture cut, partial edits) */
   for(let c=c0;c<=c1;c++){
+   // Look up undo and flow data once per touched column. Empty columns never allocate.
+   let base,wc;
    for(let r=r0;r<=r1;r++){
     let w=weight(c,r);if(!(w>0))continue;if(rm){w*=rm[c];if(!(w>0))continue}if(pr!==1)w*=pr;
-    if(!st.base.has(c))this.saveCol(c);
+    if(!base){
+     base=st.base.get(c);
+     if(!base){this.saveCol(c);base=st.base.get(c)}
+     if(keepMax)wc=st.weight.get(c);
+    }
     let ww=w;
-    if(keepMax){const wc=st.weight.get(c);if(flow<1){ww=Math.min(1,wc[r]+w*flow);if(ww<=wc[r]+1e-6)continue}else if(w<=wc[r])continue;wc[r]=ww}
-    const base=st.base.get(c),i=c*R+r;
+    if(keepMax){if(flow<1){ww=Math.min(1,wc[r]+w*flow);if(ww<=wc[r]+1e-6)continue}else if(w<=wc[r])continue;wc[r]=ww}
+    const i=c*R+r;
     for(const ch of st.chans)apply(i,r,ch,base,ww,c);
     hit=true;if(r<hr0)hr0=r;if(r>hr1)hr1=r;if(c<hc0)hc0=c;if(c>hc1)hc1=c;
    }
@@ -5163,10 +5170,16 @@ class SpectralPaint{
  }
  updateVis(c0,c1,r0,r1){
   const s=this.session;if(!s)return;const R=P().ROWS,M=s.lay.frames,F=s.fields;
+  // putImageData copies synchronously. All RGBA bytes are overwritten for each channel.
+  const w=c1-c0+1,h=r1-r0+1,names=Object.keys(F);
+  const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
+  let img;
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
-   const g=v.getContext('2d'),w=c1-c0+1,h=r1-r0+1,img=g.createImageData(w,h),px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
-   const FXS=Object.keys(F).filter(n=>n.startsWith('fx:')).map(n=>F[n][ch]),DNS=Object.keys(F).filter(n=>n.startsWith('dn:')).map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
+   const g=v.getContext('2d');
+   if(!img)img=g.createImageData(w,h);
+   const px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
+   const FXS=fxNames.map(n=>F[n][ch]),DNS=dnNames.map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
    const LIFT_COLS=[[103,232,249],[244,114,182],[251,191,36],[52,211,153]];
    const LGS=P().LIFT_SLOTS.map(([,,lgN],si)=>F[lgN]?.[ch]?[F[lgN][ch],LIFT_COLS[si]]:null).filter(Boolean);
    for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){
@@ -5319,6 +5332,8 @@ class SpectralPaint{
    ux1=Math.min(x1,Math.ceil((fHi-v.start)/span*W)+2);
   }
   s.liveDirty=null;
+  // A stroke outside this viewport leaves every visible pixel unchanged.
+  if(canIncr&&ux1<=ux0){this.warp.key=key;return this.warp}
   /* Precompute per-y row mapping & painted-energy density once per (laneH, f.lo, f.hi, sr) — zero per-pixel closures or log/pow recomputes */
   const yKey=`${laneH}|${f.lo}|${f.hi}|${sr}`;
   let yt=this._warpYT;
@@ -5339,12 +5354,16 @@ class SpectralPaint{
   const laneDn=Array.from({length:lanes},(_,ln)=>{const ch=Math.min(ln,s.C-1);return dnNames.map(n=>F[n][ch])});
   const hasAdd=!!F.add,hasDodge=!!F.dodge,hasGate=!!F.gate,hasFx=fxEntries.length>0,hasDn=dnNames.length>0,hasLv=!!F.lv,hasPin=!!F.pin;
   const liftSlots=core.LIFT_SLOTS.filter(([lxN,lyN,lgN])=>F[lgN]&&F[lxN]&&F[lyN]);
+  const laneLift=liftSlots.length?Array.from({length:lanes},(_,ln)=>{
+   const ch=Math.min(ln,s.C-1);
+   return liftSlots.map(([lx,ly,lg])=>({x:F[lx][ch],y:F[ly][ch],gain:F[lg][ch]}));
+  }):null;
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
    const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
    for(let ln=0;ln<lanes;ln++){
     const ch=Math.min(ln,s.C-1),G=F.gain[ch],DY=F.dy[ch],DX=F.dx[ch],AD=hasAdd?F.add[ch]:null,DG=hasDodge?F.dodge[ch]:null,GT=hasGate?F.gate[ch]:null,PF=hasPin?F.pin[ch]:null,FXS=laneFx[ln],DNS=laneDn[ln];
-    const lnBase=ln*laneH;
+    const lnBase=ln*laneH,lifts=laneLift?.[ln];
     for(let y=0;y<laneH;y++){
      const r0=r0Y[y],r1=r1Y[y],rf=rfY[y],omrf=omrfY[y],a0=a+r0,a1=a+r1,b0=b+r0,b1=b+r1;
      const gVal=(G[a0]*omrf+G[a1]*rf)*omcf+(G[b0]*omrf+G[b1]*rf)*cf;
@@ -5360,10 +5379,10 @@ class SpectralPaint{
       if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
       if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
      }
-     if(liftSlots.length&&tau>0){/* Space-Lift & Cross-Morph: all active carried layers add as power over the background */
-      for(let li=0;li<liftSlots.length;li++){
-       const [lxN,lyN,lgN]=liftSlots[li],LG=F[lgN][ch],lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
-       if(lgv>1e-3){const LX=F[lxN][ch],LY=F[lyN][ch],lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
+     if(lifts&&tau>0){/* Space-Lift & Cross-Morph: all active carried layers add as power over the background */
+      for(let li=0;li<lifts.length;li++){
+       const lift=lifts[li],LG=lift.gain,lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
+       if(lgv>1e-3){const LX=lift.x,LY=lift.y,lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
         const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
         if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+40*Math.log10(lgv);if(l2>0)level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,l2/20))),1,255):clamp(Math.round(l2),1,255)}}}
       }

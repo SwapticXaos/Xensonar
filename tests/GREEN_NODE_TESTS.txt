@@ -191,3 +191,4 @@ spectral_morph_shift.test.cjs
 fft_wasm_ab.test.cjs
 xs2_cross_morph.test.cjs
 spectral_cursor_perf.test.cjs
+spectral_native_queue.test.cjs

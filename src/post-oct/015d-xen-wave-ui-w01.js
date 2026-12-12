@@ -247,7 +247,7 @@ class Editor{
   this.syncScratchStampUI();
   this.paint?.restoreWorkspaceState?.(next.paintState||null);
   if(which==='project'&&this.paint?.tool==='stamp')this.paint.syncStampFromPad?.();/* STAMP-PAD-01: the stamp follows its motif's Scratchpad edits */
-  if(this.overlay){this.refresh();this.drawScratchpad()}
+  if(this.overlay)this.refresh()
   this.options.onViewChange?.();this.setStatus(which==='scratch'?(this.scratchStampMeta?'Scratchpad active (Stamp motif · unwarped) · use any Spectral Paint tool or Offline FX, then click Pad → Stamp.':'Scratchpad active · Spectral Paint & Offline FX work locally here until copied or sent to Stamp.'):'Project active · use Insert, Mix Paste, or Stamp to place your edited Scratchpad audio.');
   return true;
  }
@@ -435,6 +435,7 @@ class Editor{
   if(!this.changeWorkspace('scratch'))return;
   if(this.paint?.pointerDown?.(event))return;
   event.preventDefault();event.stopPropagation();
+  this.cancelEditGesture?.();
   const canvas=this.scratchCanvas,rect=canvas.getBoundingClientRect();if(!rect.width)return;
   const full={start:0,end:this.doc.frames},at=e=>Math.round(clamp((e.clientX-rect.left)/rect.width,0,1)*this.doc.frames);
   const mode=this.selectionPointerRegion(event,canvas,this.doc,this.maskVertical,full);
@@ -444,7 +445,9 @@ class Editor{
   }
   const origin=at(event),prior={...this.doc.selection},vertical={...this.maskVertical},priorChannel=this.channel,id=event.pointerId;
   this.invalidate();
-  const redraw=()=>{this.refresh(false);this.drawScratchpad()};
+  // Keep selection state synchronous. refresh() already paints the entire scratch canvas.
+  let frame=null;
+  const redraw=()=>{frame=null;this.refresh(false)};
   const move=e=>{
    if(e.pointerId!==id)return;e.stopPropagation();
    if(mode==='move'){
@@ -453,11 +456,15 @@ class Editor{
    }else if(mode==='resize-left')this.doc=core().setSelection(this.doc,at(e),prior.end);
    else if(mode==='resize-right')this.doc=core().setSelection(this.doc,prior.start,at(e));
    else this.doc=core().setSelection(this.doc,origin,at(e));
-   redraw();
+   if(frame===null)frame=root.requestAnimationFrame(redraw);
   };
-  const clear=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',finish,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true)};
-  const finish=e=>{if(e?.pointerId!=null&&e.pointerId!==id)return;move(e);clear()};
+  const clear=()=>{
+   if(frame!==null){root.cancelAnimationFrame(frame);frame=null}
+   this.cancelEditGesture=null;
+   root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',finish,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true)};
+  const finish=e=>{if(e?.pointerId!=null&&e.pointerId!==id)return;move(e);clear();redraw()};
   const cancel=e=>{if(e?.pointerId!=null&&e.pointerId!==id)return;clear();this.doc=core().setSelection(this.doc,prior.start,prior.end);this.maskVertical=vertical;if(this.channel!==priorChannel)this.setChannel(priorChannel,true);redraw()};
+  this.cancelEditGesture=cancel;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',finish,true);root.addEventListener('pointercancel',cancel,true);root.addEventListener('blur',cancel,true);
  }
  setChannel(channel,preserveMask=false){
@@ -708,7 +715,7 @@ class Editor{
     const [a,b]=gesture.mode==='resize-left'?[at(e),gesture.prior.end]:gesture.mode==='resize-right'?[gesture.prior.start,at(e)]:[gesture.start,at(e)];
     const [ss,se]=(rangeHook&&hostSel(at(e)))||snapSel(a,b);this.doc=core().setSelection(this.doc,ss,se);
    }
-   this.refresh(false);this.options.onViewChange?.();
+   this.refresh(false,false);this.options.onViewChange?.(); // project mask never changes scratch PCM or selection
    /* COUNT-STEADY-01: when the snap just changed the Taktometer count (meta patch sent synchronously by the host's snap), the mask must
       reach the host in the SAME task – one render shows new count + new length. Before, the mask followed one frame later and the
       Taktometer painted the new count over the old length: the bar numbers jittered while dragging (the import view sends both at once). */
@@ -1910,7 +1917,7 @@ class Editor{
   this.roundTripLabel=$('span',{class:'xwe-roundtrip-label','data-xwe-roundtrip-label':'true',style:'margin-right:auto;align-self:center;font-size:12px;opacity:.85'});handoffActions.append(this.roundTripLabel,this.roundTripButton);fx.style.position='relative';fx.append(presets,handoffActions);this.refreshRoundTripButton();body.append(fx);dialog.append(body);
 }
  field(parent,label,type,value,attrs={}){const row=$('label',{class:'xwe-field'},label),input=$('input',{type,'aria-label':label,...attrs});if(type==='checkbox')input.checked=value;else input.value=value;row.append(input);parent.append(row);return input}
- refresh(rebuild=true){if(!this.overlay)return;this.drawScratchpad();
+ refresh(rebuild=true,redrawScratch=true){if(!this.overlay)return;if(redrawScratch)this.drawScratchpad();
   if(this.channelConvertButton){const mono=this.doc?.channels?.length===1;this.channelConvertButton.textContent=mono?'Mono':'Stereo';this.channelConvertButton.disabled=!mono;this.channelConvertButton.setAttribute('aria-label',mono?'Convert Mono to Stereo':'Stereo source');this.channelConvertButton.title=mono?'Click to convert Mono to Stereo (copy channel; preserve amplitude; Undo supported)':'Already stereo (two original or edited channels)';}
  this.channelModes?.querySelectorAll('[data-xwe-channel-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweChannelMode===this.channel)));if(this.undoApplyButton)this.undoApplyButton.disabled=!this.canUndoDocument();if(this.redoButton)this.redoButton.disabled=!(this.paint?.redoStack?.length||this.doc?.history?.future?.length);this.syncRangeInputs(false);if(rebuild){this.drawChain();this.drawParameters();this.requestMorphRefresh()}this.syncMixPaneTarget();this.syncSendPopover();this.syncExportUI?.();this.setStatus(this.status);this.scheduleFxLayout();this.paint?.requestDraw?.()}
  applySelection(){
@@ -2828,7 +2835,8 @@ class Editor{
    if(c.parentElement&&ro&&!observed.has(c.parentElement)){try{ro.observe(c.parentElement);observed.add(c.parentElement)}catch{}}
   }
   root.addEventListener?.('resize',inv,{passive:true});
-  this._phGeoCleanup=()=>{ro?.disconnect();root.removeEventListener?.('resize',inv);this._phGeoCleanup=null};
+  this._phObserved=observed;
+  this._phGeoCleanup=()=>{this._phObserved=null;ro?.disconnect();root.removeEventListener?.('resize',inv);this._phGeoCleanup=null};
  }
  detachPlayheadGeoObserver(){this._phGeoCleanup?.()}
  ensurePlayheads(){
@@ -2886,7 +2894,8 @@ class Editor{
   const entries=this.playheadElements||[];
   /* Measure geometry ONLY on start or resize (zero forced layout reads during 60/120 Hz playback!) */
   for(const entry of entries){
-   if(!entry.geo||!entry.geo.w||!entry.geo.h){
+   // Hidden canvases stay zero-sized until ResizeObserver invalidates the cache.
+   if(!entry.geo||((!entry.geo.w||!entry.geo.h)&&!this._phObserved?.has(entry.canvas))){
     const {canvas,parent}=entry,c=canvas.getBoundingClientRect(),p=parent.getBoundingClientRect();
     entry.geo={dx:c.left-p.left+(parent.scrollLeft||0),dy:c.top-p.top+(parent.scrollTop||0),w:c.width,h:c.height};
    }
@@ -2894,7 +2903,10 @@ class Editor{
   const snap=vc?vc.snapPx:(v=>v);
   for(const entry of entries){
    const {canvas,el,time}=entry,g=entry.geo;
-   if(!g||!g.w||!g.h)continue;
+   if(!g||!g.w||!g.h){
+    if(entry.lastVisible){entry.lastVisible=false;el.dataset.active='false';el.style.display='none'}
+    continue;
+   }
    // Upper wave is the entire source; lower wave is the currently zoomed viewport.
    const overview=canvas===this.options.overviewCanvas;
    const scratch=canvas===this.scratchCanvas;

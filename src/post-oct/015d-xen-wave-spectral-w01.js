@@ -368,7 +368,11 @@ function evictOneFromMap(map){
  }
  if(victim){victim.nativeCancelled=true;map.delete(victim.key);queue.delete(victim)}
 }
-let nativeInFlightCount=0;
+// Each native request can use eight workers and copy many MiB of PCM. Allow
+// overview + detail to run together. Keep the rest in the existing view queue
+// (no payload allocation yet), so stale/evicted views can drop out cheaply.
+// Track identities, not flags copied by adoptState() into an unrelated entry.
+const nativeActive=new Set(),MAX_NATIVE_REQUESTS=2;
 function buildNativeSpecPayload(e){
  const chans=e.chans,nch=Math.min(2,chans?.length||0);
  if(!nch||!chans[0]?.length)return null;
@@ -420,26 +424,22 @@ function buildNativeSpecPayload(e){
  }
  return buf;
 }
-function tryLaunchNativeSpectrogram(e){
- if(!isDesktop()||typeof root.fetch!=='function')return false;
- if(e.complete||e.nativeInFlight||e.nativeFailed||e.nativeCancelled||!e.chans||e.chans.length>2)return false;
- if((e.width-e.done)<48)return false;
- const payload=buildNativeSpecPayload(e);
- if(!payload)return false;
- e.nativeInFlight=true;
- nativeInFlightCount++;
+function wantsNative(e){
+ return isDesktop()&&typeof root.fetch==='function'&&!e.nativeFailed&&!e.nativeCancelled&&e.chans.length<=2&&e.width-e.done>=48;
+}
+async function runNative(e){
+ nativeActive.add(e);
  queue.delete(e);
- const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
- const hdrs={'Content-Type':'application/octet-stream'};
- if(tok)hdrs['X-Xen-Token']=tok;
- root.fetch('/__xen_dsp_spectrogram',{method:'POST',headers:hdrs,body:payload}).then(resp=>{
+ try{
+  const payload=buildNativeSpecPayload(e);
+  if(!payload)throw Error('missing spectrogram PCM');
+  const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
+  const hdrs={'Content-Type':'application/octet-stream'};
+  if(tok)hdrs['X-Xen-Token']=tok;
+  const resp=await root.fetch('/__xen_dsp_spectrogram',{method:'POST',headers:hdrs,body:payload});
   if(!resp||!resp.ok)throw Error('native spectrogram http '+(resp?resp.status:0));
-  return resp.arrayBuffer();
- }).then(ab=>{
-  e.nativeInFlight=false;
-  nativeInFlightCount=Math.max(0,nativeInFlightCount-1);
+  const bytes=new Uint8Array(await resp.arrayBuffer());
   if(e.nativeCancelled||e.complete)return;
-  const bytes=new Uint8Array(ab);
   if(bytes.length!==e.levels.length)throw Error('native spectrogram size mismatch');
   e.levels.set(bytes);
   e.exact.fill(1);
@@ -452,13 +452,19 @@ function tryLaunchNativeSpectrogram(e){
   e.lastWorked=now();
   releasePcm(e);
   for(const notify of e.owners)try{notify()}catch{}
- }).catch(()=>{
-  e.nativeInFlight=false;
-  nativeInFlightCount=Math.max(0,nativeInFlightCount-1);
+ }catch{
   e.nativeFailed=true;
-  if(!e.nativeCancelled&&!e.complete&&e.chans){queue.add(e);schedule()}
- });
- return true;
+  if(!e.nativeCancelled&&!e.complete&&e.chans)queue.add(e);
+ }finally{
+  nativeActive.delete(e);
+  if(queue.size)schedule();
+ }
+}
+function requestWork(e){
+ if(e.complete||nativeActive.has(e))return;
+ if(!paused&&wantsNative(e)&&nativeActive.size<MAX_NATIVE_REQUESTS){runNative(e);return}
+ queue.add(e);
+ schedule();
 }
 function entryFor(asset,chans,range,width,height,fv){
  const map=mapFor(asset,true);
@@ -529,15 +535,25 @@ function work(e,deadline){
 function pump(){
  pumping=false;
  if(paused)return;
- const t=now();let best=null;
+ const t=now();let best=null,nativeNext=null;
  /* Fair coarse-first + round-robin scheduler: both overview and detail finish their coarse pass quickly and refine smoothly together.
     Only draw()/levels() refresh e.seen so abandoned zoom/scroll viewports expire cleanly after STALE_MS instead of burning FFT slices forever. */
  for(const e of queue){
   if(e.complete||!e.chans){queue.delete(e);continue}
   const age=t-(e.seen||0);
   if(age>STALE_MS){queue.delete(e);continue}
+  if(wantsNative(e)){
+   if(!nativeNext||e.seen>=nativeNext.seen)nativeNext=e;
+   continue;
+  }
   const fresh=age<=350,bestFresh=best?(t-(best.seen||0)<=350):false;
   if(!best||(fresh&&!bestFresh)||(fresh===bestFresh&&(e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))))best=e;
+ }
+ // Prefer the latest viewport after a pan. No polling when all slots are
+ // occupied: the completion handler wakes the queue, including JS fallbacks.
+ if(nativeNext&&nativeActive.size<MAX_NATIVE_REQUESTS){
+  runNative(nativeNext);
+  if(queue.size&&nativeActive.size<MAX_NATIVE_REQUESTS)schedule();
  }
  if(!best)return;
  const bootGentle=!!root.__XenBoot?.isBooting?.();
@@ -560,6 +576,7 @@ function setPaused(on){
 function removeOwner(fn){
  if(!fn)return;
  for(const e of queue)e.owners?.delete(fn);
+ for(const e of nativeActive)e.owners?.delete(fn);
  for(const m of stateCache.values())for(const e of m.values())e.owners?.delete(fn);
 }
 /* ---------- painting ---------- */
@@ -646,7 +663,7 @@ function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onP
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
  if(onProgress)e.owners.add(onProgress);
- if(!e.complete&&!e.nativeInFlight){if(!tryLaunchNativeSpectrogram(e)){queue.add(e);schedule()}}
+ requestWork(e);
  const gainDb=gain>0?20*Math.log10(gain):-120;
  ctx.drawImage(render(e,SPECTRAL_PROFILES[profile]?profile:'turquoise',gainDb),0,0,width,height);
  grid(ctx,e,width);
@@ -657,8 +674,8 @@ function progress(asset,range,width,height,channelCount,freqView=null){const e=m
 function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
  if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
- if(onProgress)e.owners.add(onProgress);if(!e.complete&&!e.nativeInFlight){if(!tryLaunchNativeSpectrogram(e)){queue.add(e);schedule()}}
+ if(onProgress)e.owners.add(onProgress);requestWork(e);
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeInFlightCount>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeActive.size>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

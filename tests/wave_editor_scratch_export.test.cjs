@@ -45,6 +45,7 @@ function loadFullWaveHarness({ totalSec = 2.0, maskStartSec = 0.25, maskDurSec =
       this.width = 600;
       this.height = 120;
     }
+    get options() { return this.children.flatMap(c => c.tagName === 'OPTGROUP' ? c.children : [c]); }
     set textContent(v) { this._text = String(v ?? ''); }
     get textContent() {
       if (this._text) return this._text;
@@ -381,7 +382,7 @@ function loadFullWaveHarness({ totalSec = 2.0, maskStartSec = 0.25, maskDurSec =
   const editor = sandbox.__XenWaveUIW01.getEditor(detailCanvas);
   editor.open();
 
-  return { sandbox, editor, downloads, blobRegistry, sr, frames };
+  return { sandbox, editor, downloads, blobRegistry, sr, frames, winListeners };
 }
 
 test('Scratchpad Stereo Paste remains Stereo even after a Mono Stamp was loaded & unblocked by Stamp FX/strokes', async () => {
@@ -617,3 +618,59 @@ test('Spectral Paint ensureSession auto-applies instead of clipping a brush into
   assert.equal(applyCalls, 1, 'In-flight autoApply must not be double-invoked');
 });
 
+
+test('Scratch drag draws once per frame and releases pending work on finish or workspace change', async () => {
+  const { sandbox, editor, winListeners } = loadFullWaveHarness();
+  await editor.runEdit('copy');
+  await editor.pasteToScratchpad();
+  const frames = editor.doc.frames;
+  const pending = new Map();
+  let next = 0, draws = 0;
+  sandbox.requestAnimationFrame = fn => { pending.set(++next, fn); return next; };
+  sandbox.cancelAnimationFrame = id => pending.delete(id);
+  const event = x => ({ button: 0, pointerId: 7, clientX: x, clientY: 50, preventDefault() {}, stopPropagation() {} });
+  const fire = (type, x) => { for (const fn of [...winListeners.get(type)]) fn(event(x)); };
+  const tick = () => { const tasks = [...pending.values()]; pending.clear(); for (const fn of tasks) fn(0); };
+  editor.scratchCanvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+  editor.selectionPointerRegion = () => 'select';
+  editor.drawScratchpad = () => ++draws;
+  editor.beginScratchPointer(event(10));
+  draws = 0;
+  for (let x = 11; x <= 80; ++x) fire('pointermove', x);
+  assert.equal(editor.doc.selection.end, Math.round(frames * .8));
+  assert.equal(draws, 0);
+  tick();
+  assert.equal(draws, 1);
+  fire('pointermove', 85);
+  fire('pointerup', 90);
+  assert.equal(editor.doc.selection.end, Math.round(frames * .9));
+  tick();
+  assert.equal(draws, 2);
+  editor.beginScratchPointer(event(20));
+  fire('pointermove', 50);
+  editor.changeWorkspace('project');
+  const project = editor.doc;
+  fire('pointermove', 60);
+  tick();
+  assert.equal(editor.doc, project);
+  assert.equal(editor.scratchContext.doc.selection.end, Math.round(frames * .9));
+});
+
+test('Playhead caches hidden canvas geometry until ResizeObserver invalidation', () => {
+  const { sandbox, editor } = loadFullWaveHarness();
+  let invalidate, reads = 0, width = 0;
+  sandbox.ResizeObserver = class { constructor(cb) { invalidate = cb; } observe() {} disconnect() {} };
+  const canvas = editor.options.detailCanvas;
+  canvas.getBoundingClientRect = () => { ++reads; return { left: 0, top: 0, width, height: 100 }; };
+  editor.audioContext = { currentTime: 0, state: 'running' };
+  editor.audioNode = {};
+  editor.startPlayhead('document', { start: 0, end: 100 }, 48000, 100, 0);
+  const first = reads;
+  for (let n = 0; n < 60; ++n) editor.updatePlayheads(n);
+  assert.equal(reads, first);
+  width = 300;
+  invalidate();
+  editor.updatePlayheads(61);
+  assert.equal(reads, first + 1);
+  assert.equal(editor.playheadElements.find(e => e.canvas === canvas).geo.w, 300);
+});
