@@ -27,6 +27,7 @@ if (status === '0' && report?.pass === true) {
     exit: Number(status),
     problem: problem ?? report?.fatal ?? report?.error ?? (report?.pass === true ? 'app did not exit cleanly' : 'pass was not true'),
     checks: report?.checks,
+    clockRatio: report?.clockRatio,
     appMounted: report?.appMounted,
     errors: report?.errors,
     shellProgress,

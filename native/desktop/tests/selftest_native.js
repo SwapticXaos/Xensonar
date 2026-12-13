@@ -5,7 +5,9 @@ const D = window.__XenDesktop, wait = ms => new Promise(r => setTimeout(r, ms));
 const r = { active: D.nativeEngineActive() };
 const ctx = new AudioContext();
 r.isNative = !!ctx._cid; r.instanceofAudioContext = ctx instanceof AudioContext; r.sampleRate = ctx.sampleRate;
-await wait(300);
+const clockDeadline = performance.now() + 5000;
+while (!(ctx._clockRunning && ctx._clockFrames > 0) && performance.now() < clockDeadline) await wait(25);
+r.clockReady = !!(ctx._clockRunning && ctx._clockFrames > 0);
 r.state = ctx.state;
 const osc = ctx.createOscillator(), g = ctx.createGain(), an = ctx.createAnalyser();
 r.instanceofAudioNode = osc instanceof AudioNode && g.gain instanceof AudioParam && osc instanceof AudioScheduledSourceNode;
@@ -76,10 +78,13 @@ try {
 } catch (e) { r.streamError = String(e && e.stack || e); }
 await ctx.close();
 r.errors = window.__xenDesktopErrors.slice(0, 5);
-r.pass = r.active && r.isNative && r.instanceofAudioContext && r.instanceofAudioNode && r.state === 'running'
-  && r.clockRatio > 0.9 && r.clockRatio < 1.1 && r.contextPeak > 0.4 && r.outputPeak > 0.005 && r.analyserPeak > 0.3
-  && r.bufferEndedAfterMs !== null && r.bufferEndedAfterMs >= 80
-  && r.workletInstanceof && !!r.workletReply && r.workletReply.echo.hello === 'wörld' && r.workletReply.buf?.[1] === -2
-  && r.workletPeak > 0.4
-  && r.streamTracks === 1 && r.streamRoundTripPeak > 0.5;
+r.checks = {
+  nativeContext: r.active && r.isNative && r.instanceofAudioContext && r.instanceofAudioNode && r.state === 'running',
+  clock: r.clockReady && r.clockRatio > 0.9 && r.clockRatio < 1.1,
+  signal: r.contextPeak > 0.4 && r.outputPeak > 0.005 && r.analyserPeak > 0.3,
+  bufferEnded: r.bufferEndedAfterMs !== null && r.bufferEndedAfterMs >= 80,
+  worklet: !!(r.workletInstanceof && r.workletReply?.echo?.hello === 'wörld' && r.workletReply.buf?.[1] === -2 && r.workletPeak > 0.4),
+  stream: r.streamTracks === 1 && r.streamRoundTripPeak > 0.5,
+};
+r.pass = Object.values(r.checks).every(Boolean);
 __xenSelfTestReport(r);
