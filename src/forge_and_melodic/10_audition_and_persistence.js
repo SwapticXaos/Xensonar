@@ -114,10 +114,17 @@ function __f333CachedPreviewReady(state){
   __f333ReadyMemo={inputs,key,buffer,ready};return ready;
  }catch{return false}
 }
+const __f333StopListeners=new Set();
+function __f333OnStop(fn){
+  if(typeof fn!=='function')return()=>{};
+  __f333StopListeners.add(fn);
+  return()=>{__f333StopListeners.delete(fn)};
+}
 function __f333Stop() {
   const forgeLoaded=!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','forge-engines');
   if(forgeLoaded)__XenStampFigureAudition.stopAll();
   ++__f333Epoch;
+  if(__f333StopListeners.size){for(const fn of [...__f333StopListeners]){try{fn()}catch{}}}
   if(forgeLoaded&&typeof __PureDieter!=='undefined')__PureDieter.cancel();
   if(forgeLoaded&&typeof __F352Runtime!=='undefined'&&__F352Runtime)__F352Runtime.stop();
   xt.stop();

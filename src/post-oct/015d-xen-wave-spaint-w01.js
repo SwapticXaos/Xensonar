@@ -728,7 +728,7 @@ class SpectralPaint{
   this._tracksCache=null;this._pHover=null;this._partialDragging=false;this._pSliderTimer=0;this._pDragCommitTimer=0;this._noticeTimer=0;
   this.arrowHold={};
   this.laneLock=null;this._spaceHeld=false;this._spaceDownAt=0;this._spaceUsed=false;this._lastPtr=null;
-  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._lensFrame=0;this._lensState=null;this._lensDrawnKey='';this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._edgeMask=0;this._spriteKey='';this._spriteInfo=null;this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._hzTxt='';this._laneLockKey='';this._laneLockTxt='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
+  this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._lensFrame=0;this._lensState=null;this._lensDrawnKey='';this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._edgeMask=0;this._spriteKey='';this._spriteInfo=null;this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._spriteTf='';this._mirrorTf='';this._hzTxt='';this._hzTf='';this._hzFrame=0;this._hzPending=null;this._hzCtxKey='';this._laneLockKey='';this._laneLockTxt='';this._laneLockTf='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   const isSpaceEvent=e=>e&&(e.code==='Space'||e.key===' ');
   /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
@@ -5269,7 +5269,7 @@ class SpectralPaint{
  watchOverlayGeometry(canvas,parent){
   if(this._ovWatch?.canvas===canvas&&this._ovWatch.parent===parent)return;
   this.unwatchOverlayGeometry();
-  const inval=()=>{this._ovGeo=null;this._spriteClipKey='';this._mirrorClipKey='';this._laneLockKey=''},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
+  const inval=()=>{this._ovGeo=null;this._spriteClipKey='';this._mirrorClipKey='';this._laneLockKey='';this._spriteTf='';this._mirrorTf='';this._laneLockTf='';this.cancelPendingHz()},RO=root.ResizeObserver,ro=RO?new RO(inval):null;
   try{ro?.observe(canvas);ro?.observe(parent)}catch{}
   root.addEventListener?.('scroll',inval,{passive:true,capture:true});root.addEventListener?.('resize',inval,{passive:true});
   this._ovWatch={canvas,parent,dispose:()=>{try{ro?.disconnect()}catch{}root.removeEventListener?.('scroll',inval,{capture:true});root.removeEventListener?.('resize',inval)}};
@@ -5675,10 +5675,23 @@ class SpectralPaint{
    return css;
   }catch{return ''}
  }
+ cancelPendingHz(){
+  if(this._hzFrame){root.cancelAnimationFrame?.(this._hzFrame);this._hzFrame=0}
+  this._hzPending=null;this._hzTf='';this._hzCtxKey='';
+ }
+ flushPendingHz(){
+  const p=this._hzPending;this._hzPending=null;
+  if(!p||!this.hzBadgeEl)return;
+  if(this._hzTxt!==p.txt){this._hzTxt=p.txt;this.hzBadgeEl.textContent=p.txt}
+  if(this.hzBadgeEl.style.display!=='block')this.hzBadgeEl.style.display='block';
+  if(this._hzTf!==p.tf){this._hzTf=p.tf;this.hzBadgeEl.style.transform=p.tf}
+ }
  hideFastSprites(){
   this.clearHwCursor();
+  this.cancelPendingHz();
   if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
   this._lensState=null;this._lensDrawnKey='';
+  this._spriteTf='';this._mirrorTf='';
   if(this.spriteClip&&this.spriteClip.style.display!=='none')this.spriteClip.style.display='none';
   if(this.mirrorClip&&this.mirrorClip.style.display!=='none')this.mirrorClip.style.display='none';
   if(this.hzBadgeEl&&this.hzBadgeEl.style.display!=='none')this.hzBadgeEl.style.display='none';
@@ -5691,6 +5704,7 @@ class SpectralPaint{
   }
  }
  hideLaneLock(){
+  this._laneLockTf='';
   if(this.laneLockEl&&this.laneLockEl.style.display!=='none')this.laneLockEl.style.display='none';
  }
  hideCursorLayer(){
@@ -6004,7 +6018,8 @@ class SpectralPaint{
   const bw=Math.max(88,lbl.length*6.4+14),bh=18;
   const nearTop=Math.abs(cy-topY)<=Math.abs(cy-botY);
   const bx=clamp(cx-bw/2,6,Math.max(6,rect.width-bw-6)),by=nearTop?4:Math.max(4,laneH-bh-4);
-  this.laneLockBadgeEl.style.transform=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+  const lt=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+  if(this._laneLockTf!==lt){this._laneLockTf=lt;this.laneLockBadgeEl.style.transform=lt}
  }
  requestCursorDraw(){
   if(typeof root.requestAnimationFrame!=='function'){this.drawCursorOverlay();return}
@@ -6082,7 +6097,8 @@ class SpectralPaint{
     this.spriteClip.style.height=laneH+'px';
    }
    if(wasHidden)this.spriteClip.style.display='block';
-   this.spriteEl.style.transform=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
+   const sTf=`translate3d(${(cx-pad).toFixed(1)}px,${(relY-pad).toFixed(1)}px,0)`;
+   if(this._spriteTf!==sTf){this._spriteTf=sTf;this.spriteEl.style.transform=sTf}
    if(info.isLens){
     const lensKey=`${this._spriteKey}|${Math.round(cx*2)}|${Math.round(cy*2)}`;
     this._lensState={info,canvas,overlay:this.overlay,cx,cy,rect,key:lensKey};
@@ -6112,19 +6128,32 @@ class SpectralPaint{
     this.mirrorClip.style.height=laneH+'px';
    }
    if(this.mirrorClip.style.display!=='block')this.mirrorClip.style.display='block';
-   this.mirrorSpriteEl.style.transform=`translate3d(${(cx-mPad).toFixed(1)}px,${(relY-mPad).toFixed(1)}px,0)`;
+   const mTf=`translate3d(${(cx-mPad).toFixed(1)}px,${(relY-mPad).toFixed(1)}px,0)`;
+   if(this._mirrorTf!==mTf){this._mirrorTf=mTf;this.mirrorSpriteEl.style.transform=mTf}
   }else if(this.mirrorClip&&this.mirrorClip.style.display!=='none'){
    this.mirrorClip.style.display='none';
+   this._mirrorTf='';
   }
   const core=P(),f=this.fv();
   if(core){
    const u=clamp(f.lo+(f.hi-f.lo)*(1-relY/Math.max(1,laneH)),0,1),hz=core.uToHz(u,doc.sampleRate);
    const hzTxt=hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz';
-   if(this._hzTxt!==hzTxt){this._hzTxt=hzTxt;this.hzBadgeEl.textContent=hzTxt}
    const bx=geo.ovLeft+clamp(cx+this.size+4,6,Math.max(6,rect.width-56));
    const by=geo.ovTop+clamp(cy-14,2,Math.max(2,rect.height-16));
-   if(this.hzBadgeEl.style.display!=='block')this.hzBadgeEl.style.display='block';
-   this.hzBadgeEl.style.transform=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+   const hzTf=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0)`;
+   const hzCtxKey=`${tool}|${lane}|${f.lo}|${f.hi}|${this.size}`;
+   const needImmediate=this.hzBadgeEl.style.display!=='block'||this._hzCtxKey!==hzCtxKey||typeof root.requestAnimationFrame!=='function';
+   this._hzCtxKey=hzCtxKey;
+   if(needImmediate){
+    if(this._hzFrame){root.cancelAnimationFrame?.(this._hzFrame);this._hzFrame=0}
+    this._hzPending={txt:hzTxt,tf:hzTf};
+    this.flushPendingHz();
+   }else if(this._hzTxt!==hzTxt||this._hzTf!==hzTf){
+    this._hzPending={txt:hzTxt,tf:hzTf};
+    if(!this._hzFrame){
+     this._hzFrame=root.requestAnimationFrame(()=>{this._hzFrame=0;this.flushPendingHz()});
+    }
+   }
   }
  }
  drawCursor(ctx,rect,k,ky,W,H,skipLaneLock=false){
@@ -6421,7 +6450,7 @@ class SpectralPaint{
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.clearHwCursor(this.ed?.options?.detailCanvas);this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.cancelPendingHz();this.clearHwCursor(this.ed?.options?.detailCanvas);this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

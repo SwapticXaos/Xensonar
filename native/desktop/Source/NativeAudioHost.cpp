@@ -33,6 +33,11 @@ NativeAudioHost::NativeAudioHost()
        #else
         false
        #endif
+      ),
+      eventTelemetry (
+        juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_MEASURE_EVENT_BYTES", {}) == "1"
+        || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_MEASURE_THREAD_CPU", {}) == "1"
+        || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
       )
 {
     for (auto& t : table) t.store (nullptr);
@@ -441,15 +446,14 @@ void NativeAudioHost::timerCallback()
     if (! urgentEvents.isEmpty() && sendEvents)
     {
         const juce::var v (urgentEvents);
-        eventCount += urgentEvents.size();
+        // P07: Measure payload JSON UTF-8 bytes before WebView wrapping once per sent batch in diagnostics mode only.
+        const size_t payloadUtf8Bytes = eventTelemetry.isBytesMeasured()
+            ? juce::JSON::toString (v, true).getNumBytesAsUTF8()
+            : 0;
+        eventTelemetry.recordBatch ((size_t) urgentEvents.size(), payloadUtf8Bytes);
         sendEvents (v);
     }
-    if (nowMs - eventWindowStart >= 1000.0)
-    {
-        const double secs = eventWindowStart > 0 ? (nowMs - eventWindowStart) / 1000.0 : 1.0;
-        eventBytesPerSec = eventBytes / secs; eventsPerSec = eventCount / secs;
-        eventBytes = eventCount = 0; eventWindowStart = nowMs;
-    }
+    eventTelemetry.rolloverIfDue (nowMs);
 }
 
 juce::var NativeAudioHost::getStats() const
@@ -475,7 +479,11 @@ juce::var NativeAudioHost::getStats() const
 juce::var NativeAudioHost::getEventStats() const
 {
     auto* t = new juce::DynamicObject();
-    t->setProperty ("eventsPerSec", eventsPerSec);
-    t->setProperty ("eventBytesPerSec", eventBytesPerSec);
+    t->setProperty ("eventsPerSec", eventTelemetry.getEventsPerSec());
+    t->setProperty ("eventBytesMeasured", eventTelemetry.isBytesMeasured());
+    if (const auto bytesPerSec = eventTelemetry.getEventBytesPerSec(); bytesPerSec.has_value())
+        t->setProperty ("eventBytesPerSec", *bytesPerSec);
+    else
+        t->setProperty ("eventBytesPerSec", juce::var());
     return juce::var (t);
 }

@@ -2,6 +2,7 @@
 #include <JuceHeader.h>
 #include "xg_engine.h"
 #include "NativeResampler.h"
+#include "EventTelemetry.h"
 #if XG_HAVE_JSC
  #include "xg_jsc.h"
 #endif
@@ -118,6 +119,5 @@ private:
     juce::AudioBuffer<float> scratch;
     juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs
     double lastLowPriFlushMs = 0.0;
-    double eventBytes = 0, eventCount = 0, eventWindowStart = 0;
-    double eventBytesPerSec = 0, eventsPerSec = 0;
+    xen::EventThroughputTracker eventTelemetry;
 };

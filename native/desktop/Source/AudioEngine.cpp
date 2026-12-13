@@ -188,7 +188,12 @@ AudioEngine::AudioEngine()
 
 AudioEngine::~AudioEngine()
 {
+    aliveToken->store (false, std::memory_order_release);
+    ++restoreGeneration;
+    offlineShutdownCoordinator.beginShutdown();
+    offlinePluginOwner.releaseAllOnOwnerThread();
     deviceWatch = nullptr;
+    scanner = nullptr;
     onWavePluginChanged = nullptr;
     wavePluginSessions.clear();
     saveState();
@@ -220,23 +225,35 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
 
 void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc, std::function<void (juce::String)> done)
 {
+    addPluginInternal (kind, desc, [done = std::move (done)] (int, juce::String error)
+    {
+        if (done) done (std::move (error));
+    });
+}
+
+void AudioEngine::addPluginInternal (SlotKind kind, const juce::PluginDescription& desc, std::function<void (int, juce::String)> done)
+{
     auto* device = deviceManager.getCurrentAudioDevice();
     const double rate = device != nullptr ? device->getCurrentSampleRate() : 48000.0;
     const int block = device != nullptr ? device->getCurrentBufferSizeSamples() : 512;
+    auto alive = aliveToken;
 
     formatManager.createPluginInstanceAsync (desc, rate, block,
-        [this, kind, desc, done, rate, block] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
+        [this, alive, kind, desc, done = std::move (done), rate, block] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error)
         {
+            if (! alive->load (std::memory_order_acquire))
+                return;
             if (instance == nullptr)
             {
-                if (done) done (error.isNotEmpty() ? error : juce::String ("Plug-in could not be loaded."));
+                if (done) done (0, error.isNotEmpty() ? error : juce::String ("Plug-in could not be loaded."));
                 return;
             }
             // Stereo where the plug-in allows it; the graph adapts to whatever layout remains.
             instance->enableAllBuses();
             auto node = graph.addNode (std::move (instance));
             Slot slot;
-            slot.uid = nextUid++;
+            const int createdUid = nextUid++;
+            slot.uid = createdUid;
             slot.kind = kind;
             slot.node = node->nodeID;
             if (kind == SlotKind::instrument)
@@ -251,7 +268,8 @@ void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc,
             rebuildConnections();
             if (! restoring) saveState();
             if (onRackChanged) onRackChanged();
-            if (done) done ({});
+            // P05a: pass stable createdUid because onRackChanged() may reentrantly insert or remove slots.
+            if (done) done (createdUid, {});
         });
 }
 
@@ -913,25 +931,36 @@ void AudioEngine::restoreState()
                                 e->getBoolAttribute ("bypassed"), e->getStringAttribute ("state") });
     }
     restoring = true;
+    const uint64_t gen = ++restoreGeneration;
+    auto alive = aliveToken;
     auto step = std::make_shared<std::function<void (size_t)>>();
     // Only the pending plug-in callback owns the next step. A strong
     // self-capture would retain all encoded presets after the last callback.
-    *step = [this, queue, weakStep = std::weak_ptr (step)] (size_t i)
+    *step = [this, alive, gen, queue, weakStep = std::weak_ptr (step)] (size_t i)
     {
+        if (! alive->load (std::memory_order_acquire) || restoreGeneration != gen)
+            return;
         if (i >= queue->size()) { restoring = false; if (onRackChanged) onRackChanged(); return; }
         auto p = (*queue)[i];
-        addPlugin (p.kind, p.desc, [this, p, i, next = weakStep.lock()] (juce::String error)
+        addPluginInternal (p.kind, p.desc, [this, alive, gen, p, i, next = weakStep.lock()] (int slotUid, juce::String error)
         {
-            if (error.isEmpty() && ! slots.empty())
+            if (! alive->load (std::memory_order_acquire) || restoreGeneration != gen)
+                return;
+            if (error.isEmpty() && slotUid > 0)
             {
-                auto& s = slots.back();
-                juce::MemoryBlock state;
-                if (p.state.isNotEmpty() && state.fromBase64Encoding (p.state))
-                    if (auto* proc = getProcessor (s.uid)) proc->setStateInformation (state.getData(), (int) state.getSize());
-                s.bypassed = p.bypassed;
-                if (auto* n = graph.getNodeForId (s.node)) n->setBypassed (p.bypassed);
+                auto it = xen::findSlotByUid (slots, slotUid);
+                if (it != slots.end())
+                {
+                    juce::MemoryBlock state;
+                    if (p.state.isNotEmpty() && state.fromBase64Encoding (p.state))
+                        if (auto* proc = getProcessor (it->uid))
+                            proc->setStateInformation (state.getData(), (int) state.getSize());
+                    it->bypassed = p.bypassed;
+                    if (auto* n = graph.getNodeForId (it->node))
+                        n->setBypassed (p.bypassed);
+                }
             }
-            (*next) (i + 1);
+            if (next) (*next) (i + 1);
         });
     };
     (*step) (0);
@@ -955,7 +984,14 @@ struct AudioEngine::ScanJob : juce::Timer
                 const int found = engine.knownPlugins.getNumTypes() - before;
                 auto d = done;
                 auto& e = engine;
-                juce::MessageManager::callAsync ([&e, d, found] { e.scanner = nullptr; if (d) d (found); });
+                auto alive = engine.aliveToken;
+                juce::MessageManager::callAsync ([&e, alive, d, found]
+                {
+                    if (! alive->load (std::memory_order_acquire))
+                        return;
+                    e.scanner = nullptr;
+                    if (d) d (found);
+                });
                 return;
             }
     }
@@ -1206,6 +1242,97 @@ void AudioEngine::notifyWavePluginWindowClosed (const juce::String& stageKey)
         it->second->emitChanged (true);
 }
 
+static xen::BusLayoutPlan negotiateJuceOfflineBusLayout (juce::AudioPluginInstance& inst, int inputCh)
+{
+    xen::BusLayoutPlan plan;
+    const auto baseLayout = inst.getBusesLayout();
+    const bool hasMainIn = ! baseLayout.inputBuses.isEmpty();
+    const bool hasMainOut = ! baseLayout.outputBuses.isEmpty();
+
+    if (! hasMainIn || ! hasMainOut)
+    {
+        plan.error = "Unsupported plug-in bus layout: missing main input or output bus.";
+        return plan;
+    }
+
+    auto makeSet = [] (int ch)
+    {
+        return ch == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo();
+    };
+
+    bool applied = false;
+    for (const bool disableAux : { true, false })
+    {
+        for (const auto& [candIn, candOut] : xen::preferredMainBusLayouts (inputCh))
+        {
+            auto layout = baseLayout;
+            layout.inputBuses.getReference (0) = makeSet (candIn);
+            layout.outputBuses.getReference (0) = makeSet (candOut);
+            if (disableAux)
+            {
+                for (int b = 1; b < layout.inputBuses.size(); ++b)
+                    layout.inputBuses.getReference (b) = juce::AudioChannelSet::disabled();
+                for (int b = 1; b < layout.outputBuses.size(); ++b)
+                    layout.outputBuses.getReference (b) = juce::AudioChannelSet::disabled();
+            }
+            if (inst.checkBusesLayoutSupported (layout) && inst.setBusesLayout (layout))
+            {
+                applied = true;
+                break;
+            }
+        }
+        if (applied)
+            break;
+    }
+
+    const auto* mainInBus = inst.getBus (true, 0);
+    const auto* mainOutBus = inst.getBus (false, 0);
+    const int mainInCh = (mainInBus != nullptr && mainInBus->isEnabled()) ? mainInBus->getNumberOfChannels() : 0;
+    const int mainOutCh = (mainOutBus != nullptr && mainOutBus->isEnabled()) ? mainOutBus->getNumberOfChannels() : 0;
+
+    if (mainInCh < 1 || mainInCh > 2 || mainOutCh < 1 || mainOutCh > 2)
+    {
+        plan.error = "Unsupported plug-in bus layout (" + std::to_string (mainInCh) + "->" + std::to_string (mainOutCh) + ").";
+        return plan;
+    }
+
+    const int totalIn = inst.getTotalNumInputChannels();
+    const int totalOut = inst.getTotalNumOutputChannels();
+    const int totalBufCh = std::max (totalIn, totalOut);
+    if (totalBufCh < std::max (mainInCh, mainOutCh))
+    {
+        plan.error = "Invalid plug-in channel mapping for negotiated main bus.";
+        return plan;
+    }
+
+    for (int c = 0; c < mainInCh; ++c)
+    {
+        const int idx = inst.getChannelIndexInProcessBlockBuffer (true, 0, c);
+        if (idx < 0 || idx >= totalBufCh)
+        {
+            plan.error = "Main input channel index out of range.";
+            return plan;
+        }
+        plan.mainInOffset[(size_t) c] = idx;
+    }
+    for (int c = 0; c < mainOutCh; ++c)
+    {
+        const int idx = inst.getChannelIndexInProcessBlockBuffer (false, 0, c);
+        if (idx < 0 || idx >= totalBufCh)
+        {
+            plan.error = "Main output channel index out of range.";
+            return plan;
+        }
+        plan.mainOutOffset[(size_t) c] = idx;
+    }
+
+    plan.valid = true;
+    plan.mainInCh = mainInCh;
+    plan.mainOutCh = mainOutCh;
+    plan.totalBufCh = totalBufCh;
+    return plan;
+}
+
 AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
     const juce::String& pluginId,
     const juce::String& stageKey,
@@ -1216,244 +1343,196 @@ AudioEngine::WavePluginRenderResult AudioEngine::renderWavePluginOffline (
     std::function<bool()> shouldCancel)
 {
     WavePluginRenderResult res;
-    if (inputChannels.empty() || inputChannels[0].empty() || sampleRate < 8000.0 || sampleRate > 384000.0)
+    if (inputChannels.empty() || inputChannels.size() > 2 || inputChannels[0].empty()
+        || ! std::isfinite (sampleRate) || sampleRate < 8000.0 || sampleRate > 384000.0)
     {
         res.error = "Invalid input audio for offline plug-in render.";
         return res;
     }
+    if (inputChannels.size() == 2 && inputChannels[1].size() != inputChannels[0].size())
+    {
+        res.error = "Mismatched channel lengths for offline plug-in render.";
+        return res;
+    }
 
     constexpr int kBlock = 1024;
-    const int numCh = (int) std::min<size_t> (2, inputChannels.size());
-    const int inLen = (int) inputChannels[0].size();
+    const int numCh = (int) inputChannels.size();
 
-    struct PrepOutcome
+    struct PrepMeta
     {
-        // The cancellation path checks completion again after wait(). Keep
-        // the signal set so a prepared instance is disposed on the UI thread.
-        juce::WaitableEvent done { true };
-        std::atomic<bool> cancelled { false };
-        std::unique_ptr<juce::AudioPluginInstance> instance;
         juce::String pluginName;
-        juce::String error;
         int latencySamples = 0;
         double pluginTailSec = 0.0;
+        xen::BusLayoutPlan busPlan;
     };
-    auto prep = std::make_shared<PrepOutcome>();
 
-    juce::MessageManager::callAsync ([this, prep, pluginId, stageKey, stateB64, sampleRate]
+    auto dispatchToMessageThread = [] (std::function<void()> fn) -> bool
     {
-        if (prep->cancelled.load (std::memory_order_acquire))
-        {
-            prep->done.signal();
-            return;
-        }
-        juce::PluginDescription desc;
-        bool found = false;
-        juce::MemoryBlock stateBlock;
+        if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm == nullptr || mm->hasStopMessageBeenSent())
+            return false;
+        return juce::MessageManager::callAsync (std::move (fn));
+    };
 
-        if (stageKey.isNotEmpty())
+    auto alive = aliveToken;
+    std::string lifecycleError;
+    const bool ok = xen::runOfflinePluginLifecycle<juce::AudioPluginInstance, PrepMeta> (
+        offlineShutdownCoordinator,
+        dispatchToMessageThread,
+        offlinePluginOwner,
+        // Phase 1 (Message Thread): create, negotiate main bus layout, load state, prepareToPlay.
+        [this, alive, pluginId, stageKey, stateB64, sampleRate, numCh] (
+            std::unique_ptr<juce::AudioPluginInstance>& outInstance,
+            PrepMeta& meta,
+            std::string& errOut,
+            bool& preparedOut,
+            const std::function<bool()>& isCancelled) -> bool
         {
-            auto it = wavePluginSessions.find (stageKey);
-            if (it != wavePluginSessions.end() && it->second != nullptr && it->second->instance != nullptr)
+            if (! alive->load (std::memory_order_acquire) || isCancelled())
             {
-                const auto sessId = it->second->description.createIdentifierString();
-                if (pluginId.isEmpty() || pluginId == sessId)
+                errOut = "cancelled";
+                return false;
+            }
+
+            juce::PluginDescription desc;
+            bool found = false;
+            juce::MemoryBlock stateBlock;
+
+            if (stageKey.isNotEmpty())
+            {
+                auto it = wavePluginSessions.find (stageKey);
+                if (it != wavePluginSessions.end() && it->second != nullptr && it->second->instance != nullptr)
                 {
-                    desc = it->second->description;
-                    found = true;
-                    it->second->instance->getStateInformation (stateBlock);
+                    const auto sessId = it->second->description.createIdentifierString();
+                    if (pluginId.isEmpty() || pluginId == sessId)
+                    {
+                        desc = it->second->description;
+                        found = true;
+                        it->second->instance->getStateInformation (stateBlock);
+                    }
                 }
             }
-        }
-        if (! found && pluginId.isNotEmpty())
-        {
-            if (auto d = knownPlugins.getTypeForIdentifierString (pluginId))
+            if (! found && pluginId.isNotEmpty())
             {
-                desc = *d;
-                found = true;
+                if (auto d = knownPlugins.getTypeForIdentifierString (pluginId))
+                {
+                    desc = *d;
+                    found = true;
+                }
             }
-        }
-        if (! found)
-        {
-            prep->error = "Plug-in not found. Please scan VST3 / LV2 / AU plug-ins first.";
-            prep->done.signal();
-            return;
-        }
-        if (stateBlock.getSize() == 0 && stateB64.isNotEmpty())
-            stateBlock.fromBase64Encoding (stateB64);
-
-        juce::String err;
-        auto inst = formatManager.createPluginInstance (desc, sampleRate, kBlock, err);
-        if (inst == nullptr)
-        {
-            prep->error = err.isNotEmpty() ? err : juce::String ("Failed to create offline plug-in instance.");
-            prep->done.signal();
-            return;
-        }
-
-        if (prep->cancelled.load (std::memory_order_acquire))
-        {
-            inst.reset();
-            prep->done.signal();
-            return;
-        }
-
-        inst->setNonRealtime (true);
-        inst->enableAllBuses();
-        if (stateBlock.getSize() > 0)
-            inst->setStateInformation (stateBlock.getData(), (int) stateBlock.getSize());
-        inst->prepareToPlay (sampleRate, kBlock);
-        inst->reset();
-
-        if (prep->cancelled.load (std::memory_order_acquire))
-        {
-            inst->releaseResources();
-            inst.reset();
-            prep->done.signal();
-            return;
-        }
-
-        prep->pluginName = desc.name;
-        prep->latencySamples = std::max (0, inst->getLatencySamples());
-        prep->pluginTailSec = inst->getTailLengthSeconds();
-        prep->instance = std::move (inst);
-        prep->done.signal();
-    });
-
-    while (! prep->done.wait (50))
-    {
-        if (shouldCancel && shouldCancel())
-        {
-            prep->cancelled.store (true, std::memory_order_release);
-            // Wait for the message thread lambda to observe cancellation and finish cleanly (no data race on prep->instance)
-            prep->done.wait (5000);
-            break;
-        }
-    }
-
-    // Ensure any created instance is ALWAYS destroyed on the JUCE Message Thread.
-    auto destroyInstanceOnMessageThread = [] (std::unique_ptr<juce::AudioPluginInstance> inst)
-    {
-        if (inst == nullptr) return;
-        auto holder = std::make_shared<std::unique_ptr<juce::AudioPluginInstance>> (std::move (inst));
-        auto cleaned = std::make_shared<juce::WaitableEvent>();
-        juce::MessageManager::callAsync ([holder, cleaned]
-        {
-            if (*holder != nullptr)
+            if (! found)
             {
-                (*holder)->releaseResources();
-                holder->reset();
+                errOut = "Plug-in not found. Please scan VST3 / LV2 / AU plug-ins first.";
+                return false;
             }
-            cleaned->signal();
-        });
-        cleaned->wait (5000);
-    };
+            if (stateBlock.getSize() == 0 && stateB64.isNotEmpty())
+                stateBlock.fromBase64Encoding (stateB64);
 
-    if (prep->cancelled.load (std::memory_order_acquire) || (shouldCancel && shouldCancel()))
-    {
-        if (prep->done.wait (0))
-            destroyInstanceOnMessageThread (std::move (prep->instance));
-        res.error = "cancelled";
-        return res;
-    }
-    if (prep->instance == nullptr)
-    {
-        res.error = prep->error.isNotEmpty() ? prep->error : juce::String ("Plug-in preparation failed.");
-        return res;
-    }
-
-    auto inst = std::move (prep->instance);
-    double tailSec = 0.0;
-    if (requestedTailSec > 0.0)
-        tailSec = std::min (60.0, requestedTailSec);
-    else if (requestedTailSec < 0.0)
-    {
-        if (std::isfinite (prep->pluginTailSec) && prep->pluginTailSec > 0.0)
-            tailSec = std::min (30.0, prep->pluginTailSec);
-        else if (std::isinf (prep->pluginTailSec))
-            tailSec = 4.0;
-    }
-
-    const int tailFrames = (int) std::ceil (tailSec * sampleRate);
-    const int latency = std::min (prep->latencySamples, (int) (sampleRate * 4.0));
-    const int outLen = inLen + tailFrames;
-    const int totalRun = outLen + latency;
-
-    const int inBusCh = inst->getTotalNumInputChannels();
-    const int outBusCh = inst->getTotalNumOutputChannels();
-    const int busCh = std::max (2, std::max (inBusCh, outBusCh));
-
-    res.channels.assign ((size_t) numCh, std::vector<float> ((size_t) outLen, 0.0f));
-    juce::AudioBuffer<float> blockBuf (busCh, kBlock);
-    juce::MidiBuffer midi;
-
-    bool aborted = false;
-    for (int pos = 0; pos < totalRun; pos += kBlock)
-    {
-        if (shouldCancel && shouldCancel())
-        {
-            aborted = true;
-            break;
-        }
-        const int n = std::min (kBlock, totalRun - pos);
-        blockBuf.clear (0, n);
-        if (pos < inLen)
-        {
-            const int copyN = std::min (n, inLen - pos);
-            if (numCh == 1)
+            juce::String err;
+            auto inst = formatManager.createPluginInstance (desc, sampleRate, kBlock, err);
+            if (inst == nullptr)
             {
-                std::memcpy (blockBuf.getWritePointer (0), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
-                if (busCh >= 2)
-                    std::memcpy (blockBuf.getWritePointer (1), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
+                errOut = err.isNotEmpty() ? err.toStdString() : std::string ("Failed to create offline plug-in instance.");
+                return false;
             }
-            else
-            {
-                std::memcpy (blockBuf.getWritePointer (0), inputChannels[0].data() + pos, (size_t) copyN * sizeof (float));
-                std::memcpy (blockBuf.getWritePointer (1), inputChannels[1].data() + pos, (size_t) copyN * sizeof (float));
-            }
-        }
 
+            if (isCancelled())
+            {
+                inst.reset();
+                errOut = "cancelled";
+                return false;
+            }
+
+            inst->setNonRealtime (true);
+            auto busPlan = negotiateJuceOfflineBusLayout (*inst, numCh);
+            if (! busPlan.valid)
+            {
+                inst.reset();
+                errOut = busPlan.error;
+                return false;
+            }
+
+            if (stateBlock.getSize() > 0)
+                inst->setStateInformation (stateBlock.getData(), (int) stateBlock.getSize());
+
+            inst->prepareToPlay (sampleRate, kBlock);
+            inst->reset();
+            preparedOut = true;
+
+            if (isCancelled())
+            {
+                inst->releaseResources();
+                inst.reset();
+                preparedOut = false;
+                errOut = "cancelled";
+                return false;
+            }
+
+            meta.pluginName = desc.name;
+            meta.latencySamples = std::max (0, inst->getLatencySamples());
+            meta.pluginTailSec = inst->getTailLengthSeconds();
+            meta.busPlan = std::move (busPlan);
+            outInstance = std::move (inst);
+            return true;
+        },
+        // Phase 2 (DSP worker thread): exclusively borrow prepared instance for offline block render.
+        [&res, &inputChannels, sampleRate, requestedTailSec, &shouldCancel] (
+            juce::AudioPluginInstance& inst,
+            const PrepMeta& meta,
+            std::string& errOut) -> bool
         {
-            juce::ScopedNoDenormals noDenormals;
-            midi.clear();
-            juce::AudioBuffer<float> sub (blockBuf.getArrayOfWritePointers(), busCh, n);
-            inst->processBlock (sub, midi);
-        }
-
-        const float* out0 = blockBuf.getReadPointer (0);
-        const float* out1 = (outBusCh >= 2 && busCh >= 2) ? blockBuf.getReadPointer (1) : out0;
-        for (int i = 0; i < n; ++i)
-        {
-            const int outIdx = pos + i - latency;
-            if (outIdx < 0 || outIdx >= outLen) continue;
-            if (numCh == 1)
+            const auto geom = xen::computeOfflineRenderGeometry (
+                inputChannels.size(), inputChannels[0].size(), sampleRate,
+                requestedTailSec, meta.pluginTailSec, (int64_t) meta.latencySamples);
+            if (! geom.ok)
             {
-                const float v = (outBusCh >= 2 && busCh >= 2) ? (0.5f * (out0[i] + out1[i])) : out0[i];
-                res.channels[0][(size_t) outIdx] = std::isfinite (v) ? v : 0.0f;
+                errOut = geom.error;
+                return false;
             }
-            else
+
+            res.channels.assign ((size_t) geom.numCh, std::vector<float> ((size_t) geom.outLen, 0.0f));
+            juce::AudioBuffer<float> blockBuf (meta.busPlan.totalBufCh, kBlock);
+            juce::MidiBuffer midi;
+
+            for (int64_t pos = 0; pos < geom.totalRun; pos += kBlock)
             {
-                const float l = out0[i];
-                const float r = out1[i];
-                res.channels[0][(size_t) outIdx] = std::isfinite (l) ? l : 0.0f;
-                res.channels[1][(size_t) outIdx] = std::isfinite (r) ? r : 0.0f;
+                if (shouldCancel && shouldCancel())
+                {
+                    res.channels.clear();
+                    errOut = "cancelled";
+                    return false;
+                }
+                const int n = (int) std::min<int64_t> ((int64_t) kBlock, geom.totalRun - pos);
+                xen::prepareOfflineBlockInput (
+                    blockBuf.getArrayOfWritePointers(), meta.busPlan.totalBufCh, n,
+                    meta.busPlan, inputChannels, pos, geom.inLen);
+
+                {
+                    juce::ScopedNoDenormals noDenormals;
+                    midi.clear();
+                    juce::AudioBuffer<float> sub (blockBuf.getArrayOfWritePointers(), meta.busPlan.totalBufCh, n);
+                    inst.processBlock (sub, midi);
+                }
+
+                xen::extractOfflineBlockOutput (
+                    blockBuf.getArrayOfReadPointers(), n,
+                    meta.busPlan, res.channels, pos, geom.latency, geom.outLen);
             }
-        }
-    }
 
-    destroyInstanceOnMessageThread (std::move (inst));
+            res.ok = true;
+            res.pluginName = meta.pluginName;
+            res.outFrames = (int) geom.outLen;
+            res.latencySamples = (int) geom.latency;
+            res.tailFrames = (int) geom.tailFrames;
+            return true;
+        },
+        shouldCancel,
+        lifecycleError);
 
-    if (aborted)
+    if (! ok)
     {
+        res.ok = false;
         res.channels.clear();
-        res.error = "cancelled";
-        return res;
+        res.error = lifecycleError.empty() ? juce::String ("Plug-in offline render failed.") : juce::String (lifecycleError);
     }
-
-    res.ok = true;
-    res.pluginName = prep->pluginName;
-    res.outFrames = outLen;
-    res.latencySamples = latency;
-    res.tailFrames = tailFrames;
     return res;
 }

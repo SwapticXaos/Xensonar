@@ -195,3 +195,8 @@ spectral_native_queue.test.cjs
 forge_dirty_raster.test.cjs
 desktop_linux_parity.test.cjs
 desktop_live_latency.test.cjs
+native_automation_target_ramp.test.cjs
+native_port_order.test.cjs
+native_resample_antialias.test.cjs
+forge_snapshot_plan.test.cjs
+desktop_bridge_p10.test.cjs

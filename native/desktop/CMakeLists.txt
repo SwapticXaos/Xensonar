@@ -40,6 +40,18 @@ if(BUILD_TESTING)
   target_compile_definitions(xen_native_resampler_test PRIVATE JUCE_USE_CURL=0)
   target_link_libraries(xen_native_resampler_test PRIVATE juce::juce_audio_basics)
   add_test(NAME xen_native_resampler_test COMMAND xen_native_resampler_test)
+
+  find_package(Threads REQUIRED)
+  add_executable(xen_server_lifetime_test tests/server_lifetime.cpp)
+  target_link_libraries(xen_server_lifetime_test PRIVATE Threads::Threads)
+  add_test(NAME xen_server_lifetime_test COMMAND xen_server_lifetime_test)
+
+  add_executable(xen_plugin_lifetime_test tests/plugin_lifetime.cpp)
+  target_link_libraries(xen_plugin_lifetime_test PRIVATE Threads::Threads)
+  add_test(NAME xen_plugin_lifetime_test COMMAND xen_plugin_lifetime_test)
+
+  add_executable(xen_event_telemetry_test tests/event_telemetry.cpp)
+  add_test(NAME xen_event_telemetry_test COMMAND xen_event_telemetry_test)
 endif()
 
 # NATIVE-GRAPH-01: the native Web Audio engine (JUCE-free, own folder; xg_render is its offline A/B renderer)

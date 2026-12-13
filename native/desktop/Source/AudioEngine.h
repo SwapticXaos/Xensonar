@@ -4,6 +4,7 @@
 #include <mutex>
 #include "WebStreamProcessor.h"
 #include "NativeAudioHost.h"
+#include "PluginLifecycleHelpers.h"
 
 /* Native audio of the desktop shell.
    Graph:  [web instrument streams] ─┐
@@ -246,6 +247,7 @@ public:
     std::function<void (const juce::var&)> onWavePluginChanged;   // message thread
 
 private:
+    void addPluginInternal (SlotKind, const juce::PluginDescription&, std::function<void (int slotUid, juce::String error)> done);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void rebuildConnections();
     void restoreState();
@@ -289,6 +291,10 @@ private:
 
     struct WavePluginSession;
     std::map<juce::String, std::unique_ptr<WavePluginSession>> wavePluginSessions;
+    std::shared_ptr<std::atomic<bool>> aliveToken { std::make_shared<std::atomic<bool>> (true) };
+    uint64_t restoreGeneration = 0;
+    xen::ShutdownCoordinator offlineShutdownCoordinator;
+    xen::OfflinePluginOwner<juce::AudioPluginInstance> offlinePluginOwner;
     std::mutex mpeMutex;
     std::map<int, MpeSlotState> mpeSlots;
     int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)

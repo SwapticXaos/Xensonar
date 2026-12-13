@@ -1,5 +1,6 @@
 #pragma once
 #include <JuceHeader.h>
+#include "ServerRequestState.h"
 
 /* Serves the embedded web instrument on http://127.0.0.1:<port>/.
    Why not the WebView's custom scheme: a custom scheme (juce://) is not a secure context on Linux / macOS, and the
@@ -31,16 +32,19 @@ public:
         juce::StringPairArray extraHeaders;
     };
 
-    using PostHandler = std::function<PostResponse (const PostRequest&)>;
+    using PostHandler = std::function<PostResponse (PostRequest&&)>;
 
     explicit LocalServer (Lookup lookup);
     ~LocalServer() override;
 
     bool start();                       // false: no port of the list could be bound
+    bool beginShutdown (int acceptTimeoutMs = 2000, int workerTimeoutMs = 3000);
     void setPostHandler (PostHandler h);
     int getPort() const noexcept                { return port; }
     const juce::String& getToken() const noexcept { return token; }
-    bool isShuttingDown() const noexcept        { return shuttingDown.load(); }
+    bool isShuttingDown() const noexcept        { return shuttingDown.load (std::memory_order_acquire); }
+    std::shared_ptr<xen::ShutdownCoordinator> getShutdownCoordinator() const noexcept { return shutdownCoordinator; }
+    xen::ShutdownCoordinator::LifetimeToken getLifetimeToken() const noexcept { return shutdownCoordinator->lifetimeToken(); }
     juce::String getRootUrl() const             { return "http://127.0.0.1:" + juce::String (port) + "/"; }
 
     static constexpr int preferredPorts[] = { 47613, 47614, 47615, 47616, 47617 };
@@ -51,12 +55,15 @@ private:
     void handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
                      const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize);
 
+    // Destruction order (reverse of declaration): workers -> listener -> handler/lookup -> shutdown flags/coordinator.
+    std::shared_ptr<xen::ShutdownCoordinator> shutdownCoordinator { std::make_shared<xen::ShutdownCoordinator>() };
+    std::atomic<bool> shuttingDown { false };
+    std::atomic<bool> shutdownCompleted { false };
     Lookup lookup;
     juce::CriticalSection handlerLock;
     PostHandler postHandler;
     juce::String token;
+    int port = 0;
     juce::StreamingSocket listener;
     juce::ThreadPool workers { 8 };
-    std::atomic<bool> shuttingDown { false };
-    int port = 0;
 };

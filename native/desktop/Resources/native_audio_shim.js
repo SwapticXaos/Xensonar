@@ -61,36 +61,57 @@
       if (i > 0 && ev[i - 1].time === e.time && ev[i - 1].type === e.type) ev[i - 1] = e; else ev.splice(i, 0, e);
       if (ev.length > 64) this._prune();
     }
+    _evalTarget(e, pv, atTime) {
+      if (e.tc <= 0) return e.value;
+      const dt = Math.max(0, atTime - e.time);
+      return e.value + (pv - e.value) * Math.exp(-dt / e.tc);
+    }
     _prune() {
       const t = this._now(), ev = this._ev;
       let keep = 0;
       for (let i = 0; i + 1 < ev.length && ev[i + 1].time <= t; i++) keep = i + 1;
-      if (keep > 0) { this._v = this._valueAt(ev[keep].time); ev.splice(0, keep); }
+      if (keep > 0) {
+        this._v = this._valueAt(ev[keep].time, keep);
+        ev.splice(0, keep);
+      }
     }
-    _valueAt(t) {
+    _valueAt(t, limit = this._ev.length) {
       const ev = this._ev;
       let v = this._v, pt = 0, pv = v;
-      for (let i = 0; i < ev.length; i++) {
-        const e = ev[i], next = ev[i + 1];
+      for (let i = 0; i < limit; i++) {
+        const e = ev[i], next = i + 1 < limit ? ev[i + 1] : null;
         if (e.type === 'set') {
-          if (e.time > t) return v;
+          if (e.time > t) return this._clamp(v);
           v = pv = e.value; pt = e.time;
         } else if (e.type === 'lin' || e.type === 'exp') {
-          const t0 = i === 0 ? e.callTime : pt, v0 = i === 0 ? e.initial : pv;
+          const t0 = i === 0 ? e.callTime : pt;
+          const v0 = i === 0 ? e.initial : pv;
           if (e.time <= t) { v = pv = e.value; pt = e.time; continue; }
-          if (t < t0) return v;
-          const f = (t - t0) / Math.max(1e-12, e.time - t0);
+          if (t < t0) return this._clamp(v);
+          const span = e.time - t0;
+          if (span <= 0) return this._clamp(e.value);
+          const f = (t - t0) / span;
           if (e.type === 'lin') return this._clamp(v0 + (e.value - v0) * f);
           if (v0 === 0 || v0 * e.value <= 0) return this._clamp(v0);
           return this._clamp(v0 * Math.pow(e.value / v0, f));
         } else if (e.type === 'target') {
-          if (e.time > t) return v;
+          if (e.time > t) return this._clamp(v);
+          if (next && (next.type === 'lin' || next.type === 'exp')) {
+            // Explicit ramp start time and reached value at setTargetAtTime -> ramp transition
+            // (matches Web Audio spec and native/graph/xg_param.cpp ProcessSetTargetFollowedByRamp).
+            const rampStart = Math.min(next.time, Math.max(e.time, next.callTime));
+            if (t < rampStart) return this._clamp(this._evalTarget(e, pv, t));
+            const reached = this._evalTarget(e, pv, rampStart);
+            v = pv = reached;
+            pt = rampStart;
+            continue;
+          }
           const end = next ? Math.min(t, next.time) : t;
-          v = e.value + (pv - e.value) * Math.exp(-(end - e.time) / Math.max(1e-9, e.tc));
+          v = this._evalTarget(e, pv, end);
           if (!next || next.time > t) return this._clamp(v);
           pv = v; pt = next.time;
         } else if (e.type === 'curve') {
-          if (e.time > t) return v;
+          if (e.time > t) return this._clamp(v);
           const c = e.curve, n = c.length;
           if (t >= e.time + e.duration) { v = pv = c[n - 1]; pt = e.time + e.duration; continue; }
           const x = (t - e.time) / e.duration * (n - 1), k = Math.floor(x);
@@ -141,8 +162,47 @@
     cancelAndHoldAtTime(t) {
       this._check(t);
       const held = this._valueAt(t);
-      this._ev = this._ev.filter((e) => e.time < t);
-      this._insert({ type: 'set', time: t, value: held });
+      let activeRamp = null;
+      const ev = this._ev;
+      for (let i = 0; i < ev.length; i++) {
+        const e = ev[i];
+        if (e.time >= t) {
+          if (e.type === 'lin' || e.type === 'exp') {
+            const prev = i > 0 ? ev[i - 1] : null;
+            let t0 = e.callTime;
+            if (prev) {
+              if (prev.type === 'target') t0 = Math.min(e.time, Math.max(prev.time, e.callTime));
+              else if (prev.type === 'curve') t0 = prev.time + prev.duration;
+              else t0 = prev.time;
+            }
+            if (t > t0) activeRamp = { type: e.type, time: t, value: held, callTime: e.callTime, initial: e.initial };
+          }
+          break;
+        }
+      }
+      const kept = [];
+      for (let i = 0; i < ev.length; i++) {
+        const e = ev[i];
+        if (e.time >= t) break;
+        if (e.type === 'curve' && e.time + e.duration > t) {
+          const newDur = t - e.time;
+          const n = e.curve.length;
+          const samples = Math.max(2, Math.ceil((newDur / e.duration) * (n - 1)) + 1);
+          const cut = new Float32Array(samples);
+          for (let k = 0; k < samples - 1; k++) {
+            const frac = (k / (samples - 1)) * (newDur / e.duration) * (n - 1);
+            const idx = Math.floor(frac);
+            cut[k] = idx + 1 < n ? e.curve[idx] + (e.curve[idx + 1] - e.curve[idx]) * (frac - idx) : e.curve[n - 1];
+          }
+          cut[samples - 1] = held;
+          kept.push({ type: 'curve', time: e.time, duration: newDur, curve: cut, value: held });
+        } else {
+          kept.push(e);
+        }
+      }
+      this._ev = kept;
+      if (activeRamp) this._insert(activeRamp);
+      else this._insert({ type: 'set', time: t, value: held });
       this._cmd('cancelAndHold', t); return this;
     }
     _check(t) { if (!(typeof t === 'number' && t >= 0 && isFinite(t))) throw new RangeError('time must be a finite non-negative number'); }
@@ -738,41 +798,28 @@
       this._node = node;
       this._onmessage = null;
       this.onmessageerror = null;
-      this._holdActive = null;
-      this._holdPending = new Map();
-      this._asyncPortInFlight = false;
-      this._asyncPortQueue = [];
+      // Unified monotonic port queue (P06b): guarantees strict FIFO ordering across async 'load',
+      // control messages, RFL state updates, and async 'HOLD_TIMBRE' blob uploads while preserving
+      // P01b per-gesture coalescing and cancellation semantics.
+      this._nextSeq = 1;
+      this._inFlight = null;
+      this._queue = [];
     }
     get onmessage() { return this._onmessage; }
     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
     _cancelTimbre(id) {
       const all = id == null;
-      if (this._holdActive && (all || this._holdActive.id === id)) this._holdActive.cancelled = true;
-      if (all) this._holdPending.clear();
-      else this._holdPending.delete(id);
-    }
-    async _pumpTimbre() {
-      const n = this._node, ctx = n._ctx;
-      if (this._holdActive || this._closed || ctx._state === 'closed') return;
-      while (this._holdPending.size && !this._closed && ctx._state !== 'closed') {
-        const [id, data] = this._holdPending.entries().next().value;
-        this._holdPending.delete(id);
-        const job = this._holdActive = { id, epoch: data.epoch, cancelled: false };
-        try {
-          const uploads = [];
-          const encoded = enc(data, ctx, uploads);
-          if (uploads.length) await Promise.all(uploads.map(async u => {
-            let ok = false;
-            try { ok = await ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8); }
-            catch (_) { /* inline fallback below */ }
-            if (!ok && !job.cancelled) { delete u.slot.ref; u.slot.b = b64(u.u8); }
-          }));
-          if (!job.cancelled && !this._closed && ctx._state !== 'closed')
-            ctx._send(['port', n._id, JSON.stringify(encoded)], false);
-        } finally {
-          this._holdActive = null;
-        }
+      if (this._inFlight && this._inFlight.kind === 'timbre' && (all || this._inFlight.id === id)) {
+        this._inFlight.cancelled = true;
       }
+      if (!this._queue.length) return;
+      let w = 0;
+      for (let i = 0; i < this._queue.length; i++) {
+        const entry = this._queue[i];
+        if (entry.kind === 'timbre' && (all || entry.id === id)) continue;
+        this._queue[w++] = entry;
+      }
+      this._queue.length = w;
     }
     _sendPortSync(data) {
       const n = this._node, ctx = n._ctx;
@@ -793,81 +840,123 @@
       }
       ctx._send(['port', n._id, text], isRflState);
     }
-    _drainAsyncPortQueue() {
-      const ctx = this._node._ctx;
-      while (!this._asyncPortInFlight && this._asyncPortQueue.length) {
-        const next = this._asyncPortQueue.shift();
-        if (this._closed || ctx._state === 'closed') { this._asyncPortQueue.length = 0; return; }
-        if (next && next.type === 'load' && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
-          this._sendLoadAsync(next);
-          return;
-        }
-        this._sendPortSync(next);
-      }
-    }
-    _sendLoadAsync(data) {
+    _startAsyncEntry(entry) {
       const n = this._node, ctx = n._ctx;
       if (this._closed || ctx._state === 'closed') return;
       const uploads = [];
-      const encoded = enc(data, ctx, uploads);
+      const encoded = enc(entry.data, ctx, uploads);
       if (!uploads.length) {
+        ctx._pendingPortState.delete(n._id);
         ctx._send(['port', n._id, JSON.stringify(encoded)], false);
-        this._drainAsyncPortQueue();
         return;
       }
-      this._asyncPortInFlight = true;
+      const job = this._inFlight = {
+        seq: entry.seq,
+        kind: entry.kind,
+        id: entry.id,
+        epoch: entry.epoch,
+        cancelled: false,
+      };
       Promise.all(uploads.map((u) => Promise.resolve(ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8)).then((ok) => {
-        if (!ok) { delete u.slot.ref; u.slot.b = b64(u.u8); }
+        if (!ok && !job.cancelled && !this._closed && ctx._state !== 'closed') {
+          delete u.slot.ref; u.slot.b = b64(u.u8);
+        }
       }, () => {
-        delete u.slot.ref; u.slot.b = b64(u.u8);
+        if (!job.cancelled && !this._closed && ctx._state !== 'closed') {
+          delete u.slot.ref; u.slot.b = b64(u.u8);
+        }
       }))).then(() => {
-        this._asyncPortInFlight = false;
-        if (!this._closed && ctx._state !== 'closed') {
+        if (this._inFlight === job) this._inFlight = null;
+        if (!job.cancelled && !this._closed && ctx._state !== 'closed') {
+          ctx._pendingPortState.delete(n._id);
           ctx._send(['port', n._id, JSON.stringify(encoded)], false);
-          this._drainAsyncPortQueue();
+        }
+        if (!this._closed && ctx._state !== 'closed') {
+          this._drainQueue();
         }
       });
     }
+    _drainQueue() {
+      const ctx = this._node._ctx;
+      while (!this._inFlight && this._queue.length) {
+        if (this._closed || ctx._state === 'closed') { this._queue.length = 0; return; }
+        const entry = this._queue.shift();
+        if (entry.kind === 'sync') {
+          this._sendPortSync(entry.data);
+        } else {
+          this._startAsyncEntry(entry);
+        }
+      }
+    }
     postMessage(data) {
       const n = this._node, ctx = n._ctx;
+      if (this._closed || ctx._state === 'closed') return;
       // Native C++ capture worklets own preallocated buffers and never need JS transfer blocks recycled over IPC.
       if (data && data.kind === 'recycle' && NATIVE_WORKLET_PROCESSORS.has(n._workletName)) return;
-      // Non-blocking async upload + latest-wins bouncer for HOLD_TIMBRE PCM swaps so horizontal
-      // drag modulation never stalls WebKitGTK's UI thread with synchronous XMLHttpRequest.
-      if (data && data.type === 'HOLD_TIMBRE' && data.tap && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
-        if (this._closed || ctx._state === 'closed') return;
-        if (this._holdActive?.id === data.id && this._holdActive?.epoch !== data.epoch)
-          this._cancelTimbre(data.id);
-        // Replacing a pending revision keeps its place among the other gestures.
-        this._holdPending.set(data.id, data);
-        this._pumpTimbre();
-        return;
-      }
-      if (data?.type === 'HOLD_STOP' || data?.type === 'HOLD_START') this._cancelTimbre(data.id);
-      if (data?.type === 'HOLD_CLEAR' || data?.type === 'dispose') this._cancelTimbre();
-      // Preserve strict FIFO ordering if a large async 'load' upload is already in flight on this port.
-      if (this._asyncPortInFlight) {
-        const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
-        if (isRflState && this._asyncPortQueue.length) {
-          const last = this._asyncPortQueue[this._asyncPortQueue.length - 1];
-          if (last && last.type === 'state' && typeof last.sequence === 'number' && last.program) {
-            this._asyncPortQueue[this._asyncPortQueue.length - 1] = data;
-            return;
+
+      const hasAsyncBlob = !!(ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function');
+      const isHoldTimbre = !!(data && data.type === 'HOLD_TIMBRE' && data.tap && hasAsyncBlob);
+      const isAsyncLoad = !!(data && data.type === 'load' && hasAsyncBlob);
+
+      // Non-blocking async upload + latest-wins coalescing for HOLD_TIMBRE PCM swaps within the
+      // unified port order (never overtakes an in-flight 'load' or intervening control message).
+      if (isHoldTimbre) {
+        if (this._inFlight && this._inFlight.kind === 'timbre'
+            && this._inFlight.id === data.id && this._inFlight.epoch !== data.epoch) {
+          this._inFlight.cancelled = true;
+        }
+        // Coalesce only replaceable pending timbres of the same gesture id and epoch with no
+        // intervening control/load barrier (other gestures' timbres keep independent slots).
+        for (let i = this._queue.length - 1; i >= 0; i--) {
+          const q = this._queue[i];
+          if (q.kind !== 'timbre') break;
+          if (q.id === data.id) {
+            if (q.epoch === data.epoch) {
+              q.data = data;
+              this._drainQueue();
+              return;
+            }
+            break;
           }
         }
-        this._asyncPortQueue.push(data);
+        this._queue.push({ seq: this._nextSeq++, kind: 'timbre', id: data.id, epoch: data.epoch, data });
+        this._drainQueue();
         return;
       }
-      // Non-blocking async upload for large PCM/CutMap 'load' payloads (RFL 32-42 MB, Material Phase 16 MB, Particle)
-      // so sample switches never block WebKitGTK's UI thread with synchronous XMLHttpRequest.
-      if (data && data.type === 'load' && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
-        this._sendLoadAsync(data);
+
+      if (data?.type === 'HOLD_STOP' || data?.type === 'HOLD_START') this._cancelTimbre(data.id);
+      if (data?.type === 'HOLD_CLEAR' || data?.type === 'CLEAR' || data?.type === 'dispose') this._cancelTimbre();
+
+      if (isAsyncLoad) {
+        this._queue.push({ seq: this._nextSeq++, kind: 'load', id: null, epoch: null, data });
+        this._drainQueue();
         return;
       }
-      this._sendPortSync(data);
+
+      // Preserve RFL state coalescing while waiting behind an in-flight async upload.
+      const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
+      if (this._inFlight && isRflState && this._queue.length) {
+        const last = this._queue[this._queue.length - 1];
+        if (last.kind === 'sync' && last.data && last.data.type === 'state'
+            && typeof last.data.sequence === 'number' && last.data.program) {
+          last.data = data;
+          return;
+        }
+      }
+
+      if (!this._inFlight && !this._queue.length) {
+        this._sendPortSync(data);
+        return;
+      }
+      this._queue.push({ seq: this._nextSeq++, kind: 'sync', id: null, epoch: null, data });
+      this._drainQueue();
     }
     start() {}
-    close() { this._closed = true; this._cancelTimbre(); this._asyncPortQueue.length = 0; }
+    close() {
+      this._closed = true;
+      if (this._inFlight) this._inFlight.cancelled = true;
+      this._queue.length = 0;
+    }
     _deliver(data) {
       if (this._closed) return;
       const ev = new MessageEvent('message', { data });
@@ -940,7 +1029,7 @@
     registerProcessor('xen-native-pcm-capture',XenNativePcmCapture);`;
   let streamWorkletUrl = null;
   function bridgeContext(ctx) {
-    if (!ctx._bridge) {
+    if (!ctx._bridge || ctx._bridge.closed) {
       const rc = new Real.AudioContext({ sampleRate: ctx.sampleRate, latencyHint: 'playback' });
       rc.__xenSkipDesktopTap = true;
       streamWorkletUrl = streamWorkletUrl || URL.createObjectURL(new Blob([STREAM_WORKLET], { type: 'text/javascript' }));
@@ -960,11 +1049,33 @@
         wake(true);
         return rc;
       });
-      ctx._bridge = { rc, mute, wake, ready };
+      ctx._bridge = { rc, mute, wake, ready, closed: false };
       wake(true);
       ['pointerdown', 'keydown'].forEach((t) => root.addEventListener(t, wake, { capture: true }));
     }
     return ctx._bridge;
+  }
+
+  function hasActiveBridgeNodes(ctx) {
+    for (const n of ctx._active) {
+      if (n instanceof NativeMediaStreamDestination || n instanceof NativeMediaStreamSource) return true;
+    }
+    return false;
+  }
+  function teardownBridge(ctx, clearRef = false) {
+    const b = ctx._bridge;
+    if (!b) return;
+    if (clearRef) ctx._bridge = null;
+    if (b.closed) return;
+    b.closed = true;
+    if (b.wake) {
+      ['pointerdown', 'keydown'].forEach((t) => root.removeEventListener(t, b.wake, { capture: true }));
+    }
+    try { b.mute?.disconnect?.(); } catch (_) {}
+    try { b.rc?.close?.().catch(() => {}); } catch (_) {}
+  }
+  function releaseBridgeIfIdle(ctx) {
+    if (ctx._bridge && !ctx._bridge.closed && !hasActiveBridgeNodes(ctx)) teardownBridge(ctx, false);
   }
 
   class NativeMediaStreamDestination extends NativeAudioNode {
@@ -972,34 +1083,93 @@
       super(ctx, 'streamout', 1, 0, {}, { count: 2, mode: 'explicit' });
       this._stream = null; this._dest = null; this._player = null;
       this._pcmOutChunks = 0; this._bridgeError = null;
+      this._disposed = false; this._activeSent = false; this._trackCleanups = [];
     }
     get stream() {
-      if (!this._stream) {
+      if (!this._stream && !this._disposed && this._ctx._state !== 'closed' && !this._ctx._closing) {
         const b = bridgeContext(this._ctx), dest = b.rc.createMediaStreamDestination();
         this._dest = dest;
         this._stream = dest.stream;
         this._ctx._active.add(this);
+        const tracks = typeof this._stream?.getAudioTracks === 'function' ? this._stream.getAudioTracks() : [];
+        const stoppedTracks = new Set();
+        const checkAllEnded = () => {
+          const current = typeof this._stream?.getAudioTracks === 'function' ? this._stream.getAudioTracks() : tracks;
+          if (!current.length || current.every(t => t.readyState === 'ended' || stoppedTracks.has(t))) {
+            this._teardown();
+          }
+        };
+        for (const track of tracks) {
+          if (!track) continue;
+          const onEnded = () => { stoppedTracks.add(track); checkAllEnded(); };
+          if (typeof track.addEventListener === 'function') {
+            track.addEventListener('ended', onEnded);
+            this._trackCleanups.push(() => track.removeEventListener('ended', onEnded));
+          }
+          if (typeof track.stop === 'function' && !track.__xenStopWrapped) {
+            const origStop = track.stop.bind(track);
+            const wrappedStop = () => {
+              const res = origStop();
+              stoppedTracks.add(track);
+              checkAllEnded();
+              return res;
+            };
+            track.__xenStopWrapped = true;
+            track.stop = wrappedStop;
+            this._trackCleanups.push(() => {
+              if (track.stop === wrappedStop) track.stop = origStop;
+              delete track.__xenStopWrapped;
+            });
+          }
+        }
         b.ready.then((rc) => {
-          if (this._ctx._bridge !== b) return;
+          if (this._disposed || b.closed || this._ctx._state === 'closed' || this._ctx._closing || this._ctx._bridge !== b || !this._ctx._active.has(this)) return;
           this._player = new Real.AudioWorkletNode(rc, 'xen-native-pcm-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
           this._player.connect(dest);
           this._player.connect(b.mute);
           b.wake(true);
+          this._activeSent = true;
           this._ctx._send(['prop', this._id, 'active', 1]);
         }).catch((e) => {
           this._ctx._active.delete(this);
           this._bridgeError = String(e && e.message || e);
+          releaseBridgeIfIdle(this._ctx);
           console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
         });
       }
       return this._stream;
     }
     _onPcm(f32) {
+      if (this._disposed || !this._player) return;
       this._pcmOutChunks++;
       const b = this._ctx._bridge;
       if (b && b.rc && b.rc.state !== 'running') b.wake();
       if (this._player) this._player.port.postMessage(f32, [f32.buffer]);
     }
+    _teardown() {
+      if (this._disposed) return;
+      this._disposed = true;
+      this._ctx._active.delete(this);
+      for (const cleanup of this._trackCleanups) {
+        try { cleanup(); } catch (_) {}
+      }
+      this._trackCleanups.length = 0;
+      if (this._activeSent && this._ctx._state !== 'closed' && !this._ctx._closing) {
+        this._activeSent = false;
+        this._ctx._send(['prop', this._id, 'active', 0]);
+      }
+      if (this._player) {
+        const p = this._player;
+        this._player = null;
+        try { p.port.onmessage = null; } catch (_) {}
+        try { p.port.close?.(); } catch (_) {}
+        try { p.disconnect(); } catch (_) {}
+      }
+      this._dest = null;
+      releaseBridgeIfIdle(this._ctx);
+    }
+    dispose() { this._teardown(); }
+    close() { this._teardown(); }
   }
 
   class NativeMediaStreamSource extends NativeAudioNode {
@@ -1010,12 +1180,12 @@
       const b = bridgeContext(ctx);
       ctx._active.add(this);
       b.ready.then((rc) => {
-        if (ctx._bridge !== b || !ctx._active.has(this)) return;
+        if (b.closed || ctx._bridge !== b || !ctx._active.has(this)) return;
         const src = rc.createMediaStreamSource(stream);
         const cap = new Real.AudioWorkletNode(rc, 'xen-native-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
         cap.connect(b.mute);
         cap.port.onmessage = (e) => {
-          if (ctx._bridge !== b || !ctx._active.has(this)) return;
+          if (b.closed || ctx._bridge !== b || !ctx._active.has(this)) return;
           this._pcmInChunks++;
           const u = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
           this._ctx._send(['pcm', this._id, b64(u)]);
@@ -1026,6 +1196,7 @@
       }).catch((e) => {
         ctx._active.delete(this);
         this._bridgeError = String(e && e.message || e);
+        releaseBridgeIfIdle(ctx);
         console.warn('[xensonar native audio] MediaStream bridge unavailable', e);
       });
     }
@@ -1037,13 +1208,16 @@
     }
     _stopCapture() {
       this._ctx._active.delete(this);
-      if (!this._capture) return;
-      const { src, cap } = this._capture;
-      this._capture = null;
-      cap.port.onmessage = null;
-      cap.port.postMessage('stop');
-      src.disconnect();
-      cap.disconnect();
+      if (this._capture) {
+        const { src, cap } = this._capture;
+        this._capture = null;
+        try { cap.port.onmessage = null; } catch (_) {}
+        try { cap.port.postMessage('stop'); } catch (_) {}
+        try { cap.port.close?.(); } catch (_) {}
+        try { src.disconnect(); } catch (_) {}
+        try { cap.disconnect(); } catch (_) {}
+      }
+      releaseBridgeIfIdle(this._ctx);
     }
     get mediaStream() { return this._mediaStream; }
   }
@@ -1063,6 +1237,7 @@
       this._comparisonCopies = new Map();
       this._comparisonBytes = 0;
       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
+      this._closing = false; this._closePromise = null;
       this._pendingPortState = new Map();
       this._pendingParam = new Map();
       this._pendingCancelHold = new Map();
@@ -1089,6 +1264,7 @@
       if (info.autoStart !== false) Promise.resolve().then(() => this.resume());
     }
     _send(cmd, coalescible = false) {
+      if (this._closing || this._state === 'closed') return;
       const op = cmd[0];
       if (op === 'create' && cmd[2] === 'destination') return;
       let isContinuous = coalescible;
@@ -1312,31 +1488,45 @@
       this.dispatchEvent(ev);
     }
     resume() {
-      if (this._state === 'closed') return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
       return Promise.resolve(this._transport.resume?.(this._cid)).then(() => this._setState('running'));
     }
     suspend() {
-      if (this._state === 'closed') return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
       this._pllValid = false;
       this._clockRunning = false;
       this._clockWall = null;
       return Promise.resolve(this._transport.suspend?.(this._cid)).then(() => this._setState('suspended'));
     }
     close() {
-      if (this._state === 'closed') return Promise.resolve();
-      this._flush();
-      if (this._bridge) {
-        for (const n of this._active) n._stopCapture?.();
-        if (this._bridge.wake) ['pointerdown', 'keydown'].forEach((t) => root.removeEventListener(t, this._bridge.wake, { capture: true }));
-        this._bridge.rc.close().catch(() => {});
-        this._bridge = null;
+      if (this._closePromise) return this._closePromise;
+      if (this._state === 'closed') {
+        this._closePromise = Promise.resolve();
+        return this._closePromise;
       }
+      this._closing = true;
+      if (this._coalesceTimer) { clearTimeout(this._coalesceTimer); this._coalesceTimer = 0; }
+      this._flush();
+      for (const n of [...this._active]) {
+        try { n._teardown?.(); } catch (_) {}
+        try { n._stopCapture?.(); } catch (_) {}
+        const port = n && (n.port || n._port);
+        if (port) {
+          try { port.onmessage = null; } catch (_) {}
+          try { port.close?.(); } catch (_) {}
+        }
+      }
+      teardownBridge(this, true);
       this._active.clear();
       this._live.clear();
       this._nodes.clear();
       this._comparisonCopies.clear();
       this._comparisonBytes = 0;
-      return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
+      this._closePromise = Promise.resolve(this._transport.close(this._cid)).then(() => {
+        contexts.delete(this._cid);
+        this._setState('closed');
+      });
+      return this._closePromise;
     }
     getOutputTimestamp() {
       let f = this._clockFrame();
@@ -1402,6 +1592,80 @@
         const off = new Real.OfflineAudioContext(1, 1, targetSr);
         return off.decodeAudioData(ab);
       };
+      const besselI0 = (x) => {
+        let sum = 1, term = 1;
+        const halfX = x * 0.5;
+        for (let k = 1; k <= 20; k++) {
+          term *= (halfX / k);
+          const t2 = term * term;
+          sum += t2;
+          if (t2 < sum * 1e-12) break;
+        }
+        return sum;
+      };
+      // P06c: Bounded, DC-normalized Kaiser-windowed sinc polyphase low-pass resampler for downsampling
+      // (prevents ultrasonic aliasing on 96/192 kHz -> 44.1/48 kHz studio imports; >= 60 dB alias attenuation).
+      const resampleDownsampleSinc = (src, srcSr, dstSr) => {
+        const srcLen = src.length;
+        const dstLen = Math.max(1, Math.round((srcLen * dstSr) / srcSr));
+        const out = new Float32Array(dstLen);
+        if (srcLen === 0) return out;
+        const ratio = srcSr / dstSr;
+        const cutoff = 0.45 / ratio;
+        const beta = 8.5;
+        const invI0Beta = 1 / besselI0(beta);
+        const halfWidth = Math.min(192, Math.max(16, Math.ceil(16 * ratio)));
+        const taps = halfWidth * 2;
+        const PHASES = 128;
+        const table = new Float32Array((PHASES + 1) * taps);
+        const twoPiFc = 2 * Math.PI * cutoff;
+        for (let p = 0; p <= PHASES; p++) {
+          const frac = p / PHASES;
+          const base = p * taps;
+          let sum = 0;
+          for (let k = 0; k < taps; k++) {
+            const dx = (k - halfWidth + 1) - frac;
+            const u = dx / halfWidth;
+            let w = 0;
+            if (Math.abs(u) < 1) {
+              const sinc = Math.abs(dx) < 1e-12 ? (2 * cutoff) : (Math.sin(twoPiFc * dx) / (Math.PI * dx));
+              w = sinc * besselI0(beta * Math.sqrt(Math.max(0, 1 - u * u))) * invI0Beta;
+            }
+            table[base + k] = w;
+            sum += w;
+          }
+          const invSum = sum !== 0 ? (1 / sum) : 1;
+          for (let k = 0; k < taps; k++) table[base + k] *= invSum;
+        }
+        const last = srcLen - 1;
+        for (let i = 0; i < dstLen; i++) {
+          const pos = i * ratio;
+          const idx = Math.floor(pos);
+          const frac = pos - idx;
+          const pScaled = frac * PHASES;
+          const p0 = Math.floor(pScaled);
+          const pf = pScaled - p0;
+          const b0 = p0 * taps;
+          const b1 = (p0 + 1) * taps;
+          const start = idx - halfWidth + 1;
+          let acc = 0;
+          if (start >= 0 && start + taps - 1 <= last) {
+            for (let k = 0; k < taps; k++) {
+              const w = table[b0 + k] + pf * (table[b1 + k] - table[b0 + k]);
+              acc += src[start + k] * w;
+            }
+          } else {
+            for (let k = 0; k < taps; k++) {
+              const si = start + k;
+              const clamped = si < 0 ? 0 : (si > last ? last : si);
+              const w = table[b0 + k] + pf * (table[b1 + k] - table[b0 + k]);
+              acc += src[clamped] * w;
+            }
+          }
+          out[i] = acc;
+        }
+        return out;
+      };
       const resampleCubic = (src, srcSr, dstSr) => {
         const srcLen = src.length;
         const dstLen = Math.max(1, Math.round((srcLen * dstSr) / srcSr));
@@ -1423,6 +1687,9 @@
         }
         return out;
       };
+      const resampleChannel = (src, srcSr, dstSr) => (srcSr > dstSr
+        ? resampleDownsampleSinc(src, srcSr, dstSr)
+        : resampleCubic(src, srcSr, dstSr));
       const desk = root.__XenDesktop;
       let p;
       if (desk && desk.isDesktop && typeof desk.decodeAudio === 'function' && data && data.byteLength >= 12) {
@@ -1436,7 +1703,7 @@
             const abuf = this.createBuffer(numCh, outLen, targetSr);
             for (let c = 0; c < numCh; c++) {
               const ch = decRes.channels[c];
-              abuf.getChannelData(c).set(sameRate ? ch : resampleCubic(ch, decRes.sampleRate, targetSr));
+              abuf.getChannelData(c).set(sameRate ? ch : resampleChannel(ch, decRes.sampleRate, targetSr));
             }
             return abuf;
           }

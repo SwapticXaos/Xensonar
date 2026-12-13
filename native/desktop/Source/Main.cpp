@@ -422,62 +422,74 @@ public:
 
         // Wire authenticated loopback POST routes (file exports via native Save dialog + large raw Float32 audio buffers)
         juce::Component::SafePointer<ShellComponent> shellPtr (main->getShell());
-        auto* srv = server.get();
+        auto coord = server->getShutdownCoordinator();
         auto* eng = engine.get();
-        server->setPostHandler ([shellPtr, srv, eng] (const LocalServer::PostRequest& req) -> LocalServer::PostResponse
+        auto dispatchToMessageThread = [] (std::function<void()> fn) -> bool
+        {
+            if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm == nullptr || mm->hasStopMessageBeenSent())
+                return false;
+            return juce::MessageManager::callAsync (std::move (fn));
+        };
+        server->setPostHandler ([shellPtr, coord, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
         {
             const auto params = parseQuery (req.query);
             if (req.path == "/__xen_save")
             {
                 struct SaveOutcome
                 {
-                    juce::WaitableEvent done;
                     bool ok = false;
                     bool cancelled = false;
                     juce::String name;
                     juce::String error;
                 };
-                auto outcome = std::make_shared<SaveOutcome>();
+                auto reqState = std::make_shared<xen::RequestState<SaveOutcome>>();
                 const auto suggested = params.getValue ("name", "xensonar-export");
                 const bool selftestMode = req.headers.getValue ("x-xen-selftest", {}) == "1";
                 const juce::int64 byteCount = req.tempFile.getSize();
                 const auto tempFile = req.tempFile;
 
-                juce::MessageManager::callAsync ([shellPtr, outcome, tempFile, suggested, selftestMode]
-                {
-                    if (shellPtr == nullptr)
+                const auto status = xen::dispatchAndWait (
+                    *coord, dispatchToMessageThread, reqState,
+                    [shellPtr, tempFile, suggested, selftestMode] (const std::shared_ptr<xen::RequestState<SaveOutcome>>& state,
+                                                                   const xen::ShutdownCoordinator::LifetimeToken& token)
                     {
-                        outcome->cancelled = true;
-                        outcome->error = "window unavailable";
-                        outcome->done.signal();
-                        return;
-                    }
-                    shellPtr->saveUploadedFile (tempFile, suggested, selftestMode,
-                        [outcome] (bool ok, bool cancelled, const juce::String& savedName, const juce::String& err)
+                        if (! token->load (std::memory_order_acquire) || shellPtr == nullptr)
                         {
-                            outcome->ok = ok;
-                            outcome->cancelled = cancelled;
-                            outcome->name = savedName;
-                            outcome->error = err;
-                            outcome->done.signal();
-                        });
-                });
+                            state->tryComplete ({ false, true, {}, "window unavailable" });
+                            return;
+                        }
+                        shellPtr->saveUploadedFile (tempFile, suggested, selftestMode,
+                            [state, token] (bool ok, bool cancelled, const juce::String& savedName, const juce::String& err)
+                            {
+                                if (! token->load (std::memory_order_acquire))
+                                {
+                                    state->tryCancel();
+                                    return;
+                                }
+                                state->tryComplete ({ ok, cancelled, savedName, err });
+                            });
+                    });
 
-                while (! outcome->done.wait (100))
+                SaveOutcome result;
+                if (status == xen::RequestStatus::completed)
                 {
-                    if (srv->isShuttingDown())
-                    {
-                        outcome->cancelled = true;
-                        break;
-                    }
+                    if (auto taken = reqState->takeResult())
+                        result = std::move (*taken);
                 }
+                else
+                {
+                    result.ok = false;
+                    result.cancelled = true;
+                    result.error = "shutting down";
+                }
+
                 auto* o = new juce::DynamicObject();
-                o->setProperty ("ok", outcome->ok);
-                o->setProperty ("cancelled", outcome->cancelled);
-                o->setProperty ("name", outcome->name);
+                o->setProperty ("ok", result.ok);
+                o->setProperty ("cancelled", result.cancelled);
+                o->setProperty ("name", result.name);
                 o->setProperty ("bytes", byteCount);
                 if (selftestMode) o->setProperty ("selftest", true);
-                if (outcome->error.isNotEmpty()) o->setProperty ("error", outcome->error);
+                if (result.error.isNotEmpty()) o->setProperty ("error", result.error);
                 return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
             }
 
@@ -489,31 +501,28 @@ public:
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
                 const int len = params.getValue ("len", "0").getIntValue();
                 const int numCh = params.getValue ("ch", "1").getIntValue();
-                auto bodyOwned = std::make_shared<juce::MemoryBlock> (req.body);
+                // Move payload directly into a shared immutable block (no extra full-buffer copy);
+                // SPSC upload still runs exclusively on the JUCE Message Thread.
+                auto bodyOwned = std::make_shared<const juce::MemoryBlock> (std::move (req.body));
 
-                struct UploadOutcome
-                {
-                    juce::WaitableEvent done;
-                    bool ok = false;
-                };
-                auto outcome = std::make_shared<UploadOutcome>();
-                juce::MessageManager::callAsync ([shellPtr, eng, outcome, session, cid, bufferId, sr, len, numCh, bodyOwned]
-                {
-                    if (shellPtr != nullptr)
+                auto reqState = std::make_shared<xen::RequestState<bool>>();
+                const auto status = xen::dispatchAndWait (
+                    *coord, dispatchToMessageThread, reqState,
+                    [shellPtr, eng, session, cid, bufferId, sr, len, numCh, bodyOwned] (const std::shared_ptr<xen::RequestState<bool>>& state,
+                                                                                        const xen::ShutdownCoordinator::LifetimeToken& token)
                     {
-                        const size_t totalFloats = bodyOwned->getSize() / sizeof (float);
-                        const auto* rawFloats = static_cast<const float*> (bodyOwned->getData());
-                        outcome->ok = eng->getNativeAudio().uploadRaw (session, cid, bufferId, sr, len, numCh, rawFloats, totalFloats);
-                    }
-                    outcome->done.signal();
-                });
+                        bool ok = false;
+                        if (token->load (std::memory_order_acquire) && shellPtr != nullptr)
+                        {
+                            const size_t totalFloats = bodyOwned->getSize() / sizeof (float);
+                            const auto* rawFloats = static_cast<const float*> (bodyOwned->getData());
+                            ok = eng->getNativeAudio().uploadRaw (session, cid, bufferId, sr, len, numCh, rawFloats, totalFloats);
+                        }
+                        state->tryComplete (ok);
+                    });
 
-                while (! outcome->done.wait (100))
-                {
-                    if (srv->isShuttingDown())
-                        break;
-                }
-                if (! outcome->ok)
+                const bool ok = (status == xen::RequestStatus::completed) && reqState->takeResult().value_or (false);
+                if (! ok)
                     return { 409, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"context not ready\"}" };
                 return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
             }
@@ -566,7 +575,7 @@ public:
                         if (tok.isNotEmpty()) sOpts.anchors.push_back (tok.getIntValue());
                 }
 
-                const auto stretched = xg::stretchHybrid (inCh, sr, sOpts, [srv] { return srv->isShuttingDown(); });
+                const auto stretched = xg::stretchHybrid (inCh, sr, sOpts, [coord] { return coord->isShuttingDown(); });
                 if (stretched.cancelled)
                     return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (stretched.channels.empty() || stretched.channels[0].empty())
@@ -601,7 +610,7 @@ public:
                     return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
                 }
 
-                const auto morphed = xg::renderMorph2D (mreq, [srv] { return srv->isShuttingDown(); });
+                const auto morphed = xg::renderMorph2D (mreq, [coord] { return coord->isShuttingDown(); });
                 if (morphed.cancelled)
                     return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (morphed.channels.empty() || morphed.channels[0].empty())
@@ -638,7 +647,7 @@ public:
                     return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
                 }
 
-                const auto extracted = xg::extractRegion3Band (ereq, [srv] { return srv->isShuttingDown(); });
+                const auto extracted = xg::extractRegion3Band (ereq, [coord] { return coord->isShuttingDown(); });
                 if (extracted.cancelled)
                     return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (extracted.empty || extracted.channels.empty() || extracted.channels[0].empty())
@@ -683,7 +692,7 @@ public:
                     return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
                 }
 
-                const auto analyzed = xg::analyzeDonorBodyNative (treq, [srv] { return srv->isShuttingDown(); });
+                const auto analyzed = xg::analyzeDonorBodyNative (treq, [coord] { return coord->isShuttingDown(); });
                 if (analyzed.cancelled)
                     return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (! analyzed.ok)
@@ -716,7 +725,7 @@ public:
                     return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
                 }
 
-                const auto spec = xg::computeSpectrogramNative (sreq, [srv] { return srv->isShuttingDown(); });
+                const auto spec = xg::computeSpectrogramNative (sreq, [coord] { return coord->isShuttingDown(); });
                 if (spec.cancelled)
                     return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                 if (! spec.ok || spec.levels.empty())
@@ -780,7 +789,7 @@ public:
                 juce::int64 pos = 0;
                 while (pos < len)
                 {
-                    if (srv->isShuttingDown())
+                    if (coord->isShuttingDown())
                     {
                         writer.reset();
                         return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
@@ -855,7 +864,7 @@ public:
                 juce::int64 pos = 0;
                 while (pos < totalFrames)
                 {
-                    if (srv->isShuttingDown())
+                    if (coord->isShuttingDown())
                         return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
                     const int toRead = (int) std::min<juce::int64> ((juce::int64) kChunk, totalFrames - pos);
                     if (! reader->read (&tmp, 0, toRead, pos, true, numCh > 1))
@@ -911,7 +920,7 @@ public:
 
                 const auto rendered = eng->renderWavePluginOffline (
                     pluginId, stageKey, stateB64, inCh, sr, tailSec,
-                    [srv] { return srv->isShuttingDown(); });
+                    [coord] { return coord->isShuttingDown(); });
 
                 if (! rendered.ok)
                 {
@@ -953,7 +962,11 @@ public:
 
     void shutdown() override
     {
-        if (server) server->setPostHandler (nullptr);
+        // P04 two-phase shutdown: Phase 1 blocks new requests, cancels/wakes all waitables,
+        // closes listener, and drains workers while the message loop and UI are still alive.
+        if (server)
+            server->beginShutdown();
+        // Phase 2 destroys UI, rack, server, and engine in strict dependency order.
         main = nullptr;
         rack = nullptr;
         server = nullptr;

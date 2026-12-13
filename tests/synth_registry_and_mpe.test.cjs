@@ -544,7 +544,8 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   assert.match(audioCpp, /channelPressureChange \(vit->second\.channel, pVal\)/);
   assert.match(audioCpp, /controllerEvent \(1, 11, ccVal\)/);
   assert.match(audioCpp, /e->setProperty \("pluginId", s\.description\.createIdentifierString\(\)\)/);
-  assert.match(audioCpp, /std::atomic<bool> cancelled \{ false \}/);
+  assert.match(audioCpp, /xen::runOfflinePluginLifecycle/);
+  assert.match(audioCpp, /negotiateJuceOfflineBusLayout/);
   assert.match(audioCpp, /inst->reset\(\);/);
 
   assert.match(shellCpp, /withNativeFunction\s*\(\s*"xenRackMpe"/);

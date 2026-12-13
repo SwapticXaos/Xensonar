@@ -297,9 +297,28 @@
       engine: resp.headers.get('x-xen-engine') || 'native-vst'
     };
   };
+  const blobUrlRegistry = new Map();
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof URL.revokeObjectURL === 'function') {
+    const nativeCreateObjectURL = URL.createObjectURL.bind(URL);
+    const nativeRevokeObjectURL = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = function (obj) {
+      const url = nativeCreateObjectURL(obj);
+      if (typeof url === 'string' && url.startsWith('blob:') && obj && (typeof Blob === 'undefined' || obj instanceof Blob || typeof obj.arrayBuffer === 'function')) {
+        blobUrlRegistry.set(url, obj);
+      }
+      return url;
+    };
+    URL.revokeObjectURL = function (url) {
+      blobUrlRegistry.delete(url);
+      return nativeRevokeObjectURL(url);
+    };
+  }
   const triggerBlobDownload = (href, suggestedName) => {
     if (!href || (!href.startsWith('blob:') && !href.startsWith('data:'))) return false;
-    fetch(href).then(r => r.blob()).then(b => saveFileNative(suggestedName || 'xensonar-export', b))
+    const capturedBlob = href.startsWith('blob:') ? blobUrlRegistry.get(href) : null;
+    const name = suggestedName || 'xensonar-export';
+    const blobPromise = capturedBlob ? Promise.resolve(capturedBlob) : fetch(href).then(r => r.blob());
+    blobPromise.then(b => saveFileNative(name, b))
       .catch(err => console.warn('[xensonar-desktop] download save failed', err));
     return true;
   };
@@ -420,41 +439,96 @@
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  function releaseTap(ctx) {
+    if (!ctx) return;
+    const t = taps.get(ctx);
+    if (!t) return;
+    t.closed = true;
+    taps.delete(ctx);
+    allTaps.delete(t);
+    if (t.onStateChange && typeof ctx.removeEventListener === 'function') {
+      try { ctx.removeEventListener('statechange', t.onStateChange); } catch (_) {}
+      t.onStateChange = null;
+    }
+    if (t.node) {
+      const node = t.node;
+      t.node = null;
+      try { node.port.postMessage({ on: false }); } catch (_) {}
+      try { node.port.onmessage = null; } catch (_) {}
+      try { node.port.close?.(); } catch (_) {}
+      try { nativeDisconnect.call(node); } catch (_) {}
+    }
+    try { nativeDisconnect.call(t.input); } catch (_) {}
+    try { nativeDisconnect.call(t.pass); } catch (_) {}
+  }
   function ensureTapWorklet(t) {
-    if (t.node || t.loading || !t.ctx?.audioWorklet) return;
+    if (!t || t.closed || t.ctx?.state === 'closed' || t.node || t.loading || !t.ctx?.audioWorklet) return;
     t.loading = true;
     t.ctx.audioWorklet.addModule(tapUrl).then(() => {
+      if (t.closed || t.ctx?.state === 'closed' || taps.get(t.ctx) !== t) {
+        t.loading = false;
+        return;
+      }
       const node = new AudioWorkletNode(t.ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
-      node.port.onmessage = e => { const b = backend(); if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) }); };
+      node.port.onmessage = e => {
+        if (t.closed || t.ctx?.state === 'closed') return;
+        const b = backend();
+        if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) });
+      };
       nativeConnect.call(t.input, node);
       t.node = node;
       applyRoute(t);
     }).catch(err => { t.loading = false; console.warn('[xensonar-desktop] tap unavailable', err); });
   }
   function tapFor(ctx) {
+    if (!ctx || ctx.state === 'closed') return null;
     let t = taps.get(ctx);
     if (t) return t;
     const input = ctx.createGain(), pass = ctx.createGain();
     nativeConnect.call(input, pass); nativeConnect.call(pass, ctx.destination);
-    t = { ctx, input, pass, node: null, loading: false, id: 'ctx' + (++streamSeq) };
+    const onStateChange = () => { if (ctx.state === 'closed') releaseTap(ctx); };
+    if (typeof ctx.addEventListener === 'function') {
+      try { ctx.addEventListener('statechange', onStateChange); } catch (_) {}
+    }
+    t = { ctx, input, pass, node: null, loading: false, closed: false, onStateChange, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
     if (routeOn) ensureTapWorklet(t);
     return t;
   }
   function applyRoute(t) {
+    if (!t || t.closed || t.ctx?.state === 'closed') {
+      releaseTap(t?.ctx);
+      return;
+    }
     if (routeOn && !t.node) ensureTapWorklet(t);
     const live = routeOn && !!t.node;
     const g = t.pass.gain, now = t.ctx.currentTime;   // a short ramp: switching does not click
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
     if (t.node) t.node.port.postMessage({ on: live });
   }
+  const wrapContextClose = (Ctor) => {
+    if (typeof Ctor === 'function' && Ctor.prototype && typeof Ctor.prototype.close === 'function' && !Ctor.prototype.close.__xenTapWrapped) {
+      const nativeClose = Ctor.prototype.close;
+      const wrappedClose = function () {
+        releaseTap(this);
+        return nativeClose.apply(this, arguments);
+      };
+      wrappedClose.__xenTapWrapped = true;
+      Ctor.prototype.close = wrappedClose;
+    }
+  };
+  if (typeof AudioContext !== 'undefined') wrapContextClose(AudioContext);
+  if (typeof webkitAudioContext !== 'undefined') wrapContextClose(webkitAudioContext);
   // Only realtime contexts are tapped: an OfflineAudioContext renders a file and must reach its own destination,
   // and the hidden MediaStream bridge context of native_audio_shim must stay silent and untapped.
   const tappable = (dest, ctx) => dest && typeof AudioDestinationNode !== 'undefined' && dest instanceof AudioDestinationNode
     && dest.context === ctx && !ctx.__xenSkipDesktopTap
     && !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext);
   AudioNode.prototype.connect = function (dest, ...rest) {
-    if (tappable(dest, this.context)) { nativeConnect.call(this, tapFor(this.context).input, ...rest); return dest; }
+    if (tappable(dest, this.context)) {
+      const t = tapFor(this.context);
+      if (t) { nativeConnect.call(this, t.input, ...rest); return dest; }
+    }
     return nativeConnect.call(this, dest, ...rest);
   };
   AudioNode.prototype.disconnect = function (dest, ...rest) {
@@ -471,17 +545,45 @@
   {
     class Port extends EventTarget {
       constructor(info, type) { super(); Object.assign(this, { id: info.id, name: info.name, manufacturer: '', version: '', type, state: 'connected', connection: 'open' }); this.onmidimessage = null; this.onstatechange = null; }
-      open() { return Promise.resolve(this); } close() { return Promise.resolve(this); }
+      open() { this.connection = 'open'; return Promise.resolve(this); }
+      close() { this.connection = 'closed'; return Promise.resolve(this); }
     }
     class Input extends Port {}
-    class Output extends Port { send(data) { call('xenMidiSend', this.id, Array.from(data)); } clear() {} }
+    class Output extends Port { send(data) { if (this.connection === 'closed') return; call('xenMidiSend', this.id, Array.from(data)); } clear() {} }
+    const midiClients = new Set();
+    const midiCleanupRegistry = typeof FinalizationRegistry === 'function'
+      ? new FinalizationRegistry(ref => { midiClients.delete(ref); })
+      : null;
+    let midiSubscribed = false;
+    const ensureMidiSubscription = () => {
+      if (midiSubscribed) return;
+      midiSubscribed = true;
+      on('midi', m => {
+        for (const ref of [...midiClients]) {
+          const entry = typeof ref.deref === 'function' ? ref.deref() : ref;
+          if (!entry) { midiClients.delete(ref); continue; }
+          const port = entry.inputs.get(m.id);
+          if (!port || port.connection === 'closed') continue;
+          const ev = new Event('midimessage');
+          ev.data = new Uint8Array(m.data);
+          if (typeof port.onmidimessage === 'function') port.onmidimessage(ev);
+          port.dispatchEvent(ev);
+        }
+      });
+    };
     navigator.requestMIDIAccess = async function () {
+      ensureMidiSubscription();
       const list = (await call('xenMidiPorts')) || { inputs: [], outputs: [] };
       const inputs = new Map(list.inputs.map(p => [p.id, new Input(p, 'input')]));
       const outputs = new Map(list.outputs.map(p => [p.id, new Output(p, 'output')]));
-      on('midi', m => { const port = inputs.get(m.id); if (!port) return; const ev = new Event('midimessage'); ev.data = new Uint8Array(m.data);
-        if (typeof port.onmidimessage === 'function') port.onmidimessage(ev); port.dispatchEvent(ev); });
-      const access = new EventTarget(); Object.assign(access, { inputs, outputs, sysexEnabled: true, onstatechange: null });
+      const access = new EventTarget();
+      const record = { inputs };
+      for (const port of inputs.values()) port.__xenMidiRecord = record;
+      access.__xenMidiRecord = record;
+      const ref = typeof WeakRef === 'function' ? new WeakRef(record) : record;
+      midiClients.add(ref);
+      if (midiCleanupRegistry) midiCleanupRegistry.register(record, ref);
+      Object.assign(access, { inputs, outputs, sysexEnabled: true, onstatechange: null });
       return access;
     };
   }
@@ -532,7 +634,7 @@
     setRouteToNative(on_) {
       routeOn = !!on_;
       try { localStorage.setItem(ROUTE_KEY, routeOn ? '1' : '0'); } catch (_) {}
-      for (const t of allTaps) applyRoute(t);
+      for (const t of [...allTaps]) applyRoute(t);
       return routeOn;
     },
     onRackChanged: fn => on('rack', fn),
@@ -630,13 +732,40 @@
     document.addEventListener('keydown', markInput, { capture: true, passive: true });
     document.addEventListener('pointermove', markMove, { capture: true, passive: true });
     document.addEventListener('wheel', markMove, { capture: true, passive: true });
+    let inputTrackersAttached = true;
+    const detachInputTrackers = () => {
+      if (!inputTrackersAttached) return;
+      inputTrackersAttached = false;
+      document.removeEventListener('pointerdown', markInput, true);
+      document.removeEventListener('keydown', markInput, true);
+      document.removeEventListener('pointermove', markMove, true);
+      document.removeEventListener('wheel', markMove, true);
+    };
+    const prefetchRooms = ['canonical', 'lab', 'multitrack', 'psylab', 'xenpolar', 'nodal'];
+    let hoverPrefetchAttached = true;
+    const detachHoverPrefetch = () => {
+      if (!hoverPrefetchAttached) return;
+      hoverPrefetchAttached = false;
+      document.removeEventListener('pointerenter', onHoverPrefetch, true);
+      document.removeEventListener('focusin', onHoverPrefetch, true);
+    };
+    const maybeDetachHoverPrefetch = () => {
+      if (!hoverPrefetchAttached) return;
+      const loader = window.__XenLazyLoader;
+      if (!loader || typeof loader.isLoaded !== 'function') return;
+      if (prefetchRooms.every(r => loader.isLoaded('room', r))) detachHoverPrefetch();
+    };
     const warmOne = (kind, key) => {
       const loader = window.__XenLazyLoader;
       if (!loader || typeof loader.isLoaded !== 'function') return false;
-      if (loader.isLoaded(kind, key)) return false;
+      if (loader.isLoaded(kind, key)) {
+        maybeDetachHoverPrefetch();
+        return false;
+      }
       try {
         if (kind === 'room') loader.loadRoom(key);
         else if (kind === 'chunk') loader.loadChunk(key);
+        maybeDetachHoverPrefetch();
         return true;
       } catch (_) {
         return false;
@@ -650,7 +779,12 @@
       return false;
     };
     const scheduleNext = (delayMs) => {
-      if (prewarmScheduled || prewarmIdx >= prewarmQueue.length) return;
+      if (prewarmIdx >= prewarmQueue.length) {
+        detachInputTrackers();
+        maybeDetachHoverPrefetch();
+        return;
+      }
+      if (prewarmScheduled) return;
       prewarmScheduled = true;
       setTimeout(() => {
         prewarmScheduled = false;
@@ -669,6 +803,10 @@
             if (warmOne(kind, key)) break;
           }
           if (prewarmIdx < prewarmQueue.length) scheduleNext(650);
+          else {
+            detachInputTrackers();
+            maybeDetachHoverPrefetch();
+          }
         };
         if (typeof window.requestIdleCallback === 'function') {
           window.requestIdleCallback(run, { timeout: 800 });
@@ -684,9 +822,9 @@
       if (!btn) return null;
       const raw = ((btn.getAttribute('data-room') || btn.getAttribute('aria-label') || btn.textContent || '')).toLowerCase();
       if (/melodic|canonical|loop/.test(raw) && !/root\s*follow|material/.test(raw)) return 'canonical';
-      if (/spectral|forge|lab/.test(raw)) return 'lab';
-      if (/multitrack/.test(raw)) return 'multitrack';
       if (/psylab|psychedelic/.test(raw)) return 'psylab';
+      if (/spectral|forge|\blab\b/.test(raw)) return 'lab';
+      if (/multitrack/.test(raw)) return 'multitrack';
       if (/nodal|topology|installation/.test(raw)) return 'nodal';
       if (/variante|xenpolar/.test(raw)) return 'xenpolar';
       return null;
@@ -696,9 +834,11 @@
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return;
       const room = roomByLabel(ev.target);
       if (room) warmOne('room', room);
+      else maybeDetachHoverPrefetch();
     };
     document.addEventListener('pointerenter', onHoverPrefetch, true);
     document.addEventListener('focusin', onHoverPrefetch, true);
+    maybeDetachHoverPrefetch();
     window.addEventListener('load', () => scheduleNext(1800), { once: true });
     if (document.readyState === 'complete') scheduleNext(1800);
   }

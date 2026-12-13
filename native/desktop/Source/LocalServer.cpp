@@ -27,12 +27,32 @@ LocalServer::LocalServer (Lookup l)
 
 LocalServer::~LocalServer()
 {
-    shuttingDown.store (true);
+    beginShutdown (2000, 3000);
+}
+
+bool LocalServer::beginShutdown (int acceptTimeoutMs, int workerTimeoutMs)
+{
+    // Idempotent Phase-1 shutdown: block new requests, cancel/wake all waitables,
+    // close listener socket, stop accept thread, and drain worker pool without
+    // requiring any UI/message-thread callback to execute.
+    shuttingDown.store (true, std::memory_order_release);
     setPostHandler (nullptr);
+    if (shutdownCoordinator)
+        shutdownCoordinator->beginShutdown();
     signalThreadShouldExit();
     listener.close();
-    stopThread (2000);
-    workers.removeAllJobs (true, 3000);
+
+    if (shutdownCompleted.exchange (true, std::memory_order_acq_rel))
+        return true;
+
+    const bool listenerStopped = stopThread (acceptTimeoutMs);
+    const bool workersDrained = workers.removeAllJobs (true, workerTimeoutMs);
+    if (! listenerStopped || ! workersDrained)
+    {
+        xenLog ("server shutdown incomplete: listenerStopped=" + juce::String (listenerStopped ? "1" : "0")
+                + " workersDrained=" + juce::String (workersDrained ? "1" : "0"));
+    }
+    return listenerStopped && workersDrained;
 }
 
 void LocalServer::setPostHandler (PostHandler h)
@@ -43,6 +63,8 @@ void LocalServer::setPostHandler (PostHandler h)
 
 bool LocalServer::start()
 {
+    if (shuttingDown.load (std::memory_order_acquire))
+        return false;
     for (auto p : preferredPorts)
         if (listener.createListener (p, "127.0.0.1"))
         {
@@ -56,11 +78,16 @@ bool LocalServer::start()
 
 void LocalServer::run()
 {
-    while (! threadShouldExit())
+    while (! threadShouldExit() && ! shuttingDown.load (std::memory_order_acquire))
     {
         std::unique_ptr<juce::StreamingSocket> client (listener.waitForNextConnection());
         if (client == nullptr)
             continue;
+        if (threadShouldExit() || shuttingDown.load (std::memory_order_acquire))
+        {
+            client->close();
+            break;
+        }
         {
             const auto h = client->getRawSocketHandle();
             int one = 1;
@@ -74,7 +101,8 @@ void LocalServer::run()
         workers.addJob ([this, rawClient]
         {
             std::unique_ptr<juce::StreamingSocket> owned (rawClient);
-            handle (std::move (owned));
+            if (! shuttingDown.load (std::memory_order_acquire))
+                handle (std::move (owned));
         });
     }
 }
@@ -221,6 +249,12 @@ static juce::StringPairArray parseHeaders (const juce::String& headerBlock)
 void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
                               const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize)
 {
+    if (shuttingDown.load (std::memory_order_acquire))
+    {
+        sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}");
+        return;
+    }
+
     if (headers.getValue ("x-xen-token", {}) != token)
     {
         sendResponse (client, 403, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"forbidden\"}");
@@ -304,10 +338,19 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
 
     juce::HeapBlock<char> chunk (65536);
-    while (received < contentLength && ! shuttingDown.load())
+    int idleSlices = 0;
+    while (received < contentLength && ! shuttingDown.load (std::memory_order_acquire))
     {
-        if (client.waitUntilReady (true, 10000) != 1)
+        const int ready = client.waitUntilReady (true, 100);
+        if (ready == 0)
+        {
+            if (++idleSlices >= 100) // 10 s idle timeout while staying responsive to shutdown every 100 ms
+                break;
+            continue;
+        }
+        if (ready < 0)
             break;
+        idleSlices = 0;
         const int want = (int) std::min<juce::int64> (65536, contentLength - received);
         const int n = client.read (chunk.getData(), want, false);
         if (n <= 0)
@@ -322,6 +365,13 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         fileOut = nullptr;
     }
 
+    if (shuttingDown.load (std::memory_order_acquire))
+    {
+        if (toTempFile && req.tempFile.existsAsFile()) req.tempFile.deleteFile();
+        sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}");
+        return;
+    }
+
     if (received < contentLength)
     {
         if (toTempFile) req.tempFile.deleteFile();
@@ -334,16 +384,17 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         const juce::ScopedLock sl (handlerLock);
         handler = postHandler;
     }
-    if (! handler)
+    if (! handler || shuttingDown.load (std::memory_order_acquire))
     {
         if (toTempFile) req.tempFile.deleteFile();
         sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unavailable\"}");
         return;
     }
 
-    const auto resp = handler (req);
-    if (toTempFile && req.tempFile.existsAsFile())
-        req.tempFile.deleteFile();
+    const juce::File tempFileToClean = req.tempFile;
+    const auto resp = handler (std::move (req));
+    if (toTempFile && tempFileToClean.existsAsFile())
+        tempFileToClean.deleteFile();
     sendResponse (client, resp.status, resp.contentType, resp.body,
                   resp.binaryBody.getSize() > 0 ? &resp.binaryBody : nullptr,
                   resp.extraHeaders.size() > 0 ? &resp.extraHeaders : nullptr);
@@ -354,10 +405,19 @@ void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
     juce::MemoryBlock request;
     char buffer[4096];
     size_t headerEnd = 0;
-    while (request.getSize() < 65536)
+    int idleSlices = 0;
+    while (request.getSize() < 65536 && ! shuttingDown.load (std::memory_order_acquire))
     {
-        if (client->waitUntilReady (true, 2000) != 1)
+        const int ready = client->waitUntilReady (true, 100);
+        if (ready == 0)
+        {
+            if (++idleSlices >= 20) // 2 s header timeout while staying responsive to shutdown every 100 ms
+                return;
+            continue;
+        }
+        if (ready < 0)
             return;
+        idleSlices = 0;
         const int n = client->read (buffer, (int) sizeof (buffer), false);
         if (n <= 0)
             return;
@@ -371,7 +431,7 @@ void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
             break;
         }
     }
-    if (headerEnd == 0)
+    if (headerEnd == 0 || shuttingDown.load (std::memory_order_acquire))
         return;
 
     const juce::String headerBlock = juce::String::fromUTF8 (static_cast<const char*> (request.getData()), (int) headerEnd);

@@ -944,3 +944,78 @@ test('Forge pointer previews reuse guides and carrier overlays until their input
   scope.N5e(idle);
   assert.equal(draws(canvas), 64, 'the last moving preview is cleared once on returning to idle');
 });
+
+test('P08d: cursor skips identical transforms, coalesces Hz badge writes into 1 rAF per frame, and invalidates on leave/lane/zoom/tool/dispose', () => {
+  const h = loadSpaintHarness({ width: 1200, height: 248 });
+  const { sp, detailCanvas, editor } = h;
+  sp.tool = 'brush';
+  sp.size = 24;
+
+  // Initial hover mounts sprite, mirror, and Hz badge synchronously (0-frame pop-in)
+  sp.onHover({ currentTarget: detailCanvas, clientX: 250, clientY: 120, shiftKey: false, altKey: false });
+  assert.equal(sp.hzBadgeEl.style.display, 'block');
+  assert.equal(sp.mirrorClip.style.display, 'block');
+
+  // Instrument transform writes on spriteEl, mirrorSpriteEl, and hzBadgeEl
+  let spriteWrites = 0, mirrorWrites = 0, hzWrites = 0;
+  const wrapTransform = (styleObj, onWrite) => {
+    let val = styleObj.transform || '';
+    Object.defineProperty(styleObj, 'transform', {
+      configurable: true,
+      get: () => val,
+      set: v => { val = v; onWrite(); },
+    });
+  };
+  wrapTransform(sp.spriteEl.style, () => { spriteWrites++; });
+  wrapTransform(sp.mirrorSpriteEl.style, () => { mirrorWrites++; });
+  wrapTransform(sp.hzBadgeEl.style, () => { hzWrites++; });
+
+  // 1) Identical position writes 0 transforms and schedules 0 rAFs
+  sp.onHover({ currentTarget: detailCanvas, clientX: 250, clientY: 120, shiftKey: false, altKey: false });
+  assert.equal(spriteWrites, 0, 'identical coordinate skips sprite transform write');
+  assert.equal(mirrorWrites, 0, 'identical coordinate skips mirror transform write');
+  assert.equal(hzWrites, 0, 'identical coordinate skips Hz transform write');
+  assert.equal(h.pendingRafCount(), 0, 'identical coordinate schedules 0 rAFs');
+
+  // 2) 50 rapid moves on same lane: primary + mirror move synchronously, Hz coalesces into 1 rAF
+  for (let i = 1; i <= 50; i++) {
+    h.advanceNow(2);
+    sp.onHover({ currentTarget: detailCanvas, clientX: 250 + i * 2, clientY: 120 + (i % 40), shiftKey: false, altKey: false });
+  }
+  assert.equal(spriteWrites, 50, 'primary cursor stays synchronous');
+  assert.equal(mirrorWrites, 50, 'stereo mirror stays synchronous (0 extra-frame lag)');
+  assert.equal(hzWrites, 0, 'secondary Hz badge coalesces intermediate writes before rAF');
+  assert.equal(h.pendingRafCount(), 1, 'exactly 1 pending Hz rAF');
+  h.flushRaf();
+  assert.equal(hzWrites, 1, 'Hz badge flushes latest state once on rAF');
+
+  // 3) Pending Hz update invalidated cleanly on leave (never resurfaces after hide)
+  sp.onHover({ currentTarget: detailCanvas, clientX: 310, clientY: 140, shiftKey: false, altKey: false });
+  assert.equal(h.pendingRafCount(), 1);
+  sp.onLeave({ currentTarget: detailCanvas });
+  assert.equal(h.pendingRafCount(), 0, 'onLeave cancels pending Hz rAF');
+  assert.equal(sp.hzBadgeEl.style.display, 'none');
+  h.flushRaf();
+  assert.equal(sp.hzBadgeEl.style.display, 'none', 'flushing rAF after leave never re-shows Hz badge');
+
+  // 4) Lane switch, vertical zoom, and tool change flush immediately without stale pending state
+  sp.onHover({ currentTarget: detailCanvas, clientX: 320, clientY: 120, shiftKey: false, altKey: false });
+  hzWrites = 0;
+  sp.onHover({ currentTarget: detailCanvas, clientX: 320, clientY: 320, shiftKey: false, altKey: false }); // switch to Lane R
+  assert.equal(hzWrites, 1, 'lane switch updates Hz immediately');
+  const hzBeforeZoom = sp.hzBadgeEl.textContent;
+  editor.freqView = { lo: 0.2, hi: 0.8 };
+  sp.onHover({ currentTarget: detailCanvas, clientX: 320, clientY: 320, shiftKey: false, altKey: false }); // zoom change
+  assert.notEqual(sp.hzBadgeEl.textContent, hzBeforeZoom, 'zoom change updates Hz text immediately');
+  assert.equal(h.pendingRafCount(), 0, 'zoom change does not defer Hz update to rAF');
+  sp.tool = 'eraser';
+  sp.onHover({ currentTarget: detailCanvas, clientX: 325, clientY: 325, shiftKey: false, altKey: false }); // tool change
+  assert.equal(hzWrites, 2, 'tool change updates Hz immediately');
+
+  // 5) Dispose cancels pending Hz rAF cleanly
+  sp.onHover({ currentTarget: detailCanvas, clientX: 330, clientY: 330, shiftKey: false, altKey: false });
+  assert.equal(h.pendingRafCount(), 1);
+  sp.dispose();
+  assert.equal(h.pendingRafCount(), 0, 'dispose cancels pending Hz rAF');
+});
+

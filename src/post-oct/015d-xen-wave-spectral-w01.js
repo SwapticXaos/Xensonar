@@ -100,6 +100,7 @@ function spectrumPair(left,right,centre){
 const cache=new WeakMap();
 const stateCache=new Map();
 const assetStateKeys=new WeakMap();
+const ownerEntries=new WeakMap();
 const queue=new Set();let pumping=false,paused=false;
 const now=()=>root.performance?.now?.()??Date.now();
 const stateKeyOf=asset=>(typeof asset?.__specStateKey==='string'&&asset.__specStateKey)||assetStateKeys.get(asset)||null;
@@ -112,9 +113,16 @@ const entryBytes=e=>(e.levels?.length||0)+(e.img?e.width*e.height*4:0)+(e.imgDat
 function dropBitmap(e){e.img=null;e.imgCtx=null;e.imgData=null;e.imgPx=null;e.renderKey='';e.lutKey='';e.lut=null;e.dirtyMin=0;e.dirtyMax=e.width-1}
 /* a finished entry no longer needs the PCM it was computed from */
 function releasePcm(e){if(e&&e.complete){e.nch=nchOf(e);e.chans=null;e.asset=null}}
+function registerOwner(e,fn){
+ if(!e||!fn)return;
+ e.owners.add(fn);
+ let refs=ownerEntries.get(fn);
+ if(!refs){refs=new Set();ownerEntries.set(fn,refs)}
+ refs.add(typeof WeakRef==='function'?new WeakRef(e):e);
+}
 function evictState(key){
  const oldMap=stateCache.get(key);
- if(oldMap)for(const oldEntry of oldMap.values()){oldEntry.nativeCancelled=true;queue.delete(oldEntry)}
+ if(oldMap)for(const oldEntry of oldMap.values())cancelEntry(oldEntry);
  stateCache.delete(key);
 }
 let trimPending=false,newestKey=null;
@@ -181,7 +189,15 @@ function adoptState(fromAsset,toAsset){
   if(dstMap.has(key))continue;
   const peFrames=pe.frames||pe.chans?.[0]?.length||0;
   if(nchOf(pe)!==nextChans.length||pe.sr!==sr||peFrames!==nextFrames)continue;
-  const clone={...pe,asset:toAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,levels:pe.levels.slice(),exact:pe.exact.slice(),owners:new Set(),seen:now(),lastWorked:0,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1};
+  const clone={
+   key:pe.key,asset:toAsset,chans:nextChans,nch:nextChans.length,off:0,frames:nextFrames,sr:pe.sr,
+   width:pe.width,height:pe.height,laneH:pe.laneH,levels:pe.levels.slice(),exact:pe.exact.slice(),
+   stride:pe.stride,next:pe.next,done:pe.done,complete:!!pe.complete,map:pe.map,start:pe.start,span:pe.span,
+   version:pe.version||0,lutFloor:pe.lutFloor,renderKey:pe.complete?pe.renderKey:'',
+   img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:pe.width-1,
+   owners:new Set(),seen:now(),lastWorked:0,
+   nativeFailed:false,nativeCancelled:false,nativeGen:0
+  };
   /* Reuse the finished rendered bitmap canvas directly when complete so frame 0 drawImage is 0 ms */
   if(pe.complete&&pe.img&&typeof document!=='undefined'){
    const cv=document.createElement('canvas');cv.width=pe.img.width;cv.height=pe.img.height;
@@ -228,13 +244,22 @@ function hasState(asset){const m=mapFor(asset,false);return !!(m&&m.size)}
     half-done levels would mix two audio states), finished ones simply let go of the reference */
 function retire(chans){
  const list=(chans||[]).filter(Boolean);if(!list.length)return 0;
- const uses=e=>!!e.chans&&e.chans.some(c=>list.includes(c));let n=0;
- for(const [sk,m] of stateCache)for(const [k,e] of m){if(!uses(e))continue;if(e.complete)releasePcm(e);else{e.nativeCancelled=true;queue.delete(e);m.delete(k);n++}}
- for(const e of queue)if(uses(e)){e.nativeCancelled=true;queue.delete(e);n++}
- return n;
+ const uses=e=>!!e&&!!e.chans&&e.chans.some(c=>list.includes(c));
+ const retired=new Set();
+ const dropUnfinished=(e,m,k)=>{
+  if(m&&k!==undefined)m.delete(k);
+  else if(e?.asset){const cm=cache.get(e.asset);if(cm&&cm.get(e.key)===e)cm.delete(e.key)}
+  cancelEntry(e);
+  releasePcm(e);
+  retired.add(e);
+ };
+ for(const [,m] of stateCache)for(const [k,e] of m){if(!uses(e))continue;if(e.complete)releasePcm(e);else dropUnfinished(e,m,k)}
+ for(const e of [...queue])if(uses(e)){if(e.complete){releasePcm(e);queue.delete(e)}else dropUnfinished(e)}
+ for(const req of [...nativeActive])if(!req.aborted&&uses(req.entry)){if(req.entry.complete)releasePcm(req.entry);else dropUnfinished(req.entry)}
+ return retired.size;
 }
 /** diagnostics: what the cache holds right now */
-function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size}}
+function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size,nativeActive:nativeActive.size,nativeInFlight:nativeActive.size}}
 // row → bin mapping for one lane (top row = highest frequency)
 /* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
 function rowMap(laneH,sampleRate,vlo=0,vhi=1){
@@ -366,13 +391,36 @@ function evictOneFromMap(map){
   const rank=(!ov&&!old.complete)?3:(!ov?2:(!old.complete?1:0));
   if(rank>victimRank||(rank===victimRank&&(!victim||(old.seen||0)<(victim.seen||0)))){victim=old;victimRank=rank}
  }
- if(victim){victim.nativeCancelled=true;map.delete(victim.key);queue.delete(victim)}
+ if(victim){map.delete(victim.key);cancelEntry(victim)}
 }
 // Each native request can use eight workers and copy many MiB of PCM. Allow
 // overview + detail to run together. Keep the rest in the existing view queue
 // (no payload allocation yet), so stale/evicted views can drop out cheaply.
-// Track identities, not flags copied by adoptState() into an unrelated entry.
-const nativeActive=new Set(),MAX_NATIVE_REQUESTS=2;
+// Track per-request handles with AbortController + generation guards so late
+// responses or aborts never leak slots or trigger unwanted JS fallback restarts.
+const nativeActive=new Set(),nativeInFlightByEntry=new WeakMap(),MAX_NATIVE_REQUESTS=2;
+let nextNativeGen=1;
+function cancelEntry(e){
+ if(!e)return;
+ e.nativeCancelled=true;
+ e.nativeGen=(e.nativeGen||0)+1;
+ queue.delete(e);
+ const req=nativeInFlightByEntry.get(e);
+ if(req&&!req.aborted){
+  req.aborted=true;
+  try{req.controller?.abort()}catch{}
+ }
+}
+function estimateNativePayloadBytes(e){
+ const chans=e.chans,nch=Math.min(2,chans?.length||0);
+ if(!nch||!chans[0]?.length)return 0;
+ const w=e.width,half=N>>1,off=e.off||0,chanLen=chans[0].length;
+ const c0=Math.round(e.start+.5/w*e.span)-off;
+ const c1=Math.round(e.start+(w-.5)/w*e.span)-off;
+ const sliceLo=clamp(c0-half,0,chanLen),sliceHi=clamp(c1+half,sliceLo,chanLen);
+ const pcmLen=Math.min(sliceHi-sliceLo,w*N);
+ return 64+nch*pcmLen*4;
+}
 function buildNativeSpecPayload(e){
  const chans=e.chans,nch=Math.min(2,chans?.length||0);
  if(!nch||!chans[0]?.length)return null;
@@ -425,10 +473,29 @@ function buildNativeSpecPayload(e){
  return buf;
 }
 function wantsNative(e){
- return isDesktop()&&typeof root.fetch==='function'&&!e.nativeFailed&&!e.nativeCancelled&&e.chans.length<=2&&e.width-e.done>=48;
+ if(!isDesktop()||typeof root.fetch!=='function'||e.nativeFailed||e.nativeCancelled||!e.chans||e.chans.length>2)return false;
+ const missing=e.width-e.done;
+ if(missing<48)return false;
+ if(e.done===0)return true;
+ // P08b: When most columns are already exact (e.g. small pan/edit strip), compare bounded JS
+ // continuation against full-width native IPC + PCM copy + queue depth and only use native when beneficial.
+ const nch=e.chans.length,missingRatio=missing/Math.max(1,e.width);
+ if(missingRatio<0.20&&missing<160)return false;
+ const payloadBytes=estimateNativePayloadBytes(e);
+ const jsCostMs=missing*(nch===2?0.16:0.12);
+ const nativeCostMs=1.8+payloadBytes/(600*1024)+e.width*(nch===2?0.025:0.018)+nativeActive.size*2.5;
+ return jsCostMs>nativeCostMs*1.15;
 }
 async function runNative(e){
- nativeActive.add(e);
+ const existing=nativeInFlightByEntry.get(e);
+ if(existing&&nativeActive.has(existing)&&!existing.aborted)return;
+ const gen=++nextNativeGen;
+ e.nativeGen=gen;
+ const AC=typeof root.AbortController==='function'?root.AbortController:(typeof AbortController==='function'?AbortController:null);
+ const controller=AC?new AC():null;
+ const req={entry:e,gen,controller,aborted:false};
+ nativeActive.add(req);
+ nativeInFlightByEntry.set(e,req);
  queue.delete(e);
  try{
   const payload=buildNativeSpecPayload(e);
@@ -436,12 +503,24 @@ async function runNative(e){
   const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
   const hdrs={'Content-Type':'application/octet-stream'};
   if(tok)hdrs['X-Xen-Token']=tok;
-  const resp=await root.fetch('/__xen_dsp_spectrogram',{method:'POST',headers:hdrs,body:payload});
+  const fetchOpts={method:'POST',headers:hdrs,body:payload};
+  if(controller)fetchOpts.signal=controller.signal;
+  const resp=await root.fetch('/__xen_dsp_spectrogram',fetchOpts);
+  if(req.aborted||e.nativeCancelled||e.nativeGen!==gen||e.complete)return;
   if(!resp||!resp.ok)throw Error('native spectrogram http '+(resp?resp.status:0));
   const bytes=new Uint8Array(await resp.arrayBuffer());
-  if(e.nativeCancelled||e.complete)return;
+  if(req.aborted||e.nativeCancelled||e.nativeGen!==gen||e.complete)return;
   if(bytes.length!==e.levels.length)throw Error('native spectrogram size mismatch');
-  e.levels.set(bytes);
+  if(e.done===0){
+   e.levels.set(bytes);
+  }else{
+   // Never overwrite already-exact columns; fill only missing columns.
+   const w=e.width,h=e.height,dst=e.levels,ex=e.exact;
+   for(let x=0;x<w;x++){
+    if(ex[x])continue;
+    for(let y=0;y<h;y++)dst[y*w+x]=bytes[y*w+x];
+   }
+  }
   e.exact.fill(1);
   e.done=e.width;
   e.stride=1;
@@ -452,16 +531,19 @@ async function runNative(e){
   e.lastWorked=now();
   releasePcm(e);
   for(const notify of e.owners)try{notify()}catch{}
- }catch{
+ }catch(err){
+  if(req.aborted||e.nativeCancelled||e.nativeGen!==gen||err?.name==='AbortError')return;
   e.nativeFailed=true;
   if(!e.nativeCancelled&&!e.complete&&e.chans)queue.add(e);
  }finally{
-  nativeActive.delete(e);
-  if(queue.size)schedule();
+  nativeActive.delete(req);
+  if(nativeInFlightByEntry.get(e)===req)nativeInFlightByEntry.delete(e);
+  if(queue.size&&!paused)schedule();
  }
 }
 function requestWork(e){
- if(e.complete||nativeActive.has(e))return;
+ const cur=nativeInFlightByEntry.get(e);
+ if(e.complete||e.nativeCancelled||(cur&&nativeActive.has(cur)&&!cur.aborted))return;
  if(!paused&&wantsNative(e)&&nativeActive.size<MAX_NATIVE_REQUESTS){runNative(e);return}
  queue.add(e);
  schedule();
@@ -472,13 +554,13 @@ function entryFor(asset,chans,range,width,height,fv){
  const key=keyOf(range,width,height,chans.length,fv,sr);
  let e=map.get(key);
  if(e&&((e.frames||e.chans?.[0]?.length||0)!==frames||e.sr!==sr||nchOf(e)!==chans.length||(e.off||0)!==off)){
-  e.nativeCancelled=true;queue.delete(e);map.delete(key);e=null;
+  map.delete(key);cancelEntry(e);e=null;
  }
  const tNow=now();
  if(!e){
   const laneH=Math.max(1,Math.floor(height/chans.length)),srng=sampleRange(range,sr);
   e={key,asset,chans,nch:chans.length,off,frames,sr,width,height,laneH,levels:new Uint8Array(width*height),exact:new Uint8Array(width),stride:16,next:0,done:0,complete:false,
-   map:rowMap(laneH,sr,fv.lo,fv.hi),start:srng.start,span:srng.span,version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:tNow,lastWorked:0};
+   map:rowMap(laneH,sr,fv.lo,fv.hi),start:srng.start,span:srng.span,version:0,renderKey:'',img:null,imgCtx:null,imgData:null,imgPx:null,lutKey:'',lut:null,dirtyMin:0,dirtyMax:width-1,owners:new Set(),seen:tNow,lastWorked:0,nativeFailed:false,nativeCancelled:false,nativeGen:0};
   reuseFromMap(map,e);
   for(const old of map.values()){
    if(!old.complete&&old.width===width&&old.height===height&&tNow-(old.seen||0)>120)queue.delete(old);
@@ -576,8 +658,16 @@ function setPaused(on){
 }
 function removeOwner(fn){
  if(!fn)return;
+ const refs=ownerEntries.get(fn);
+ if(refs){
+  for(const r of refs){
+   const e=typeof WeakRef==='function'&&r instanceof WeakRef?r.deref():r;
+   e?.owners?.delete(fn);
+  }
+  ownerEntries.delete(fn);
+ }
  for(const e of queue)e.owners?.delete(fn);
- for(const e of nativeActive)e.owners?.delete(fn);
+ for(const req of nativeActive)req.entry?.owners?.delete(fn);
  for(const m of stateCache.values())for(const e of m.values())e.owners?.delete(fn);
 }
 /* ---------- painting ---------- */
@@ -663,7 +753,7 @@ function grid(ctx,e,width){
 function draw(ctx,asset,chans,range,width,height,gain=1,{profile='turquoise',onProgress=null,freqView=null}={}){
  if(typeof document==='undefined'||!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return false;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
- if(onProgress)e.owners.add(onProgress);
+ if(onProgress)registerOwner(e,onProgress);
  requestWork(e);
  const gainDb=gain>0?20*Math.log10(gain):-120;
  ctx.drawImage(render(e,SPECTRAL_PROFILES[profile]?profile:'turquoise',gainDb),0,0,width,height);
@@ -675,7 +765,7 @@ function progress(asset,range,width,height,channelCount,freqView=null){const e=m
 function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={}){
  if(!asset||!chans?.length||!chans[0]?.length||!(width>0)||!(height>0)||!(range?.durationSec>0))return null;
  const e=entryFor(asset,chans,range,Math.round(width),Math.round(height),viewOf(freqView));
- if(onProgress)e.owners.add(onProgress);requestWork(e);
+ if(onProgress)registerOwner(e,onProgress);requestWork(e);
  return e;
 }
 root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeActive.size>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
