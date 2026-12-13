@@ -463,7 +463,7 @@ function __xenDirectSynthNote(keyboard,hz,sound,volume,shape,opts){
  const isEnterCode=!keyboard&&!isPreview&&!__xenDirectSynthKeyCtx.pointer&&(__xenDirectSynthKeyCtx.code==="Enter"||__xenDirectSynthKeyCtx.code==="NumpadEnter");
  const keyId=opts?.holdKeyId||(isPreview?"prev":keyboard?(__xenDirectSynthKeyCtx.code||"hz"+Math.round(hz*100)):(__xenDirectSynthKeyCtx.pointer&&!isHoldPulse?"mouse":isEnterCode?"Enter":"w"+(++__xenDirectSynthKeyCtx.seq)));
  const gateMs=Number.isFinite(opts?.gateMs)?opts.gateMs:(isPreview?520:isHoldPulse?Math.max(40,Math.min((opts.holdIntervalMs||240)*0.72,420)):undefined);
- if(typeof __XenSynthRegistry!=="undefined"&&__XenSynthRegistry.isDirectProvider(sound)){
+ if(typeof __XenSynthRegistry!=="undefined"&&__XenSynthRegistry.isDirectProvider(sound,lane)){
   return __XenSynthRegistry.trigger({lane,keyId,id:sound,hz,velocity:vel,macro,pointer:!keyboard&&!isPreview&&!isHoldPulse&&__xenDirectSynthKeyCtx.pointer,isPreview,isHoldPulse,holdIntervalMs:opts?.holdIntervalMs,gateMs,shape,opts});
  }
  if(keyboard){const ok=__XenPsyLab.start("keyboard",keyId,sound,hz,vel,macro);if(ok)__XenPsyLab.glide("keyboard",keyId,hz,"wheel");return ok}

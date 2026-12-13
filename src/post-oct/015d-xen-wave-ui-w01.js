@@ -169,6 +169,12 @@ class Editor{
   const editable=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!!e.target.isContentEditable,foreign=!this.dialog?.contains(e.target)&&!inPaintUI&&!!e.target.closest?.('[role=menu],[role=listbox],[role=dialog]'),zone=!!this.pointerOwnsKeys&&!editable&&!foreign,nav=!!e.target.closest?.('header')&&!e.target.closest('[data-xen-forge-room]')&&!editable&&!foreign;/* FORGE-SLEEP-01: the room navigation owns no edit key. Coming back by a header button leaves the focus on it; for the awake editor that counts as focus nowhere (Backspace/Delete/Ctrl+X cut at once, as after any other way in) */
   /* only the EDIT keys are taken when the focus is on the Forge panel or nowhere: Escape, Space and the arrows stay with whoever owns them (e.g. the Taktometer menu) */
   const editKey=['Delete','Backspace'].includes(e.key)||((e.ctrlKey||e.metaKey)&&['x','c','v','z','y'].includes(String(e.key).toLowerCase())),weak=(host&&e.target===host)||/^(BODY|HTML)$/.test(e.target.tagName)||zone||nav;/* WAVE-KEYS-02: in the import view the editor panel is not open (edits come from the right-click menu); the edit keys run the SAME runEdit as that menu there too (Delete/Backspace = Ripple Delete, Ctrl+X/C/V/Z/Y) while the waveform or its Forge panel has focus */
+  const __arb=root.__XenRuntimeHygiene?.focusArbitrator;
+  const __act=(e.code==='Space'||e.key===' ')?'space':((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='z'?(e.shiftKey?'redo':'undo'):((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='y'?'redo':null));
+  if(__arb&&__act){
+   const __t=__arb.resolveTarget({action:__act,inTextInputOrDialog:editable||foreign,activeEditorId:this.overlay?'wave-editor':null,visibleRoomId:'forge'});
+   if(__t.tier==='pointer-gesture'&&__t.ownerId&&__t.ownerId!=='wave-editor-edit')return;
+  }
   if(!this.overlay){if(!this.doc||this.menu?.contains(e.target)||!(e.target===this.options.detailCanvas||e.target===this.options.overviewCanvas||(host&&e.target===host)||/^(BODY|HTML)$/.test(e.target.tagName)||zone||nav)||editable)return;
    const mod=e.ctrlKey||e.metaKey,k=String(e.key).toLowerCase();let type=null;
    if(!mod&&['Delete','Backspace'].includes(e.key))type='delete';else if(mod&&!e.shiftKey&&!e.altKey&&k==='x')type='cut';else if(mod&&!e.shiftKey&&!e.altKey&&k==='c')type='copy';else if(mod&&!e.shiftKey&&!e.altKey&&k==='v')type='insert';else if(mod&&k==='z')type=e.shiftKey?'redo':'undo';else if(mod&&k==='y')type='redo';
@@ -709,6 +715,7 @@ class Editor{
   // the mask centre above 3/8 = L, 3/8..5/8 = L+R, below 5/8 = R (starting from its own lane).
   const retarget=golden&&this.goldenMoveMode==='mix'&&stereo&&this.channel!=='all'&&this.goldenGesture;
   this.selectionGestureActive=true;
+  root.__XenRuntimeHygiene?.focusArbitrator?.acquirePointer?.('wave-editor-edit',gesture.pointerId);
   let maskUndoPushed=false;
   const ensureMaskUndo=()=>{if(maskUndoPushed)return;maskUndoPushed=true;this.options.onMaskGestureStart?.()};/* UNDO-MASK-01: push lazily when the mask actually changes (never on a bare Taktometer click-to-play) */
   if(golden)ensureMaskUndo();
@@ -774,7 +781,7 @@ class Editor{
     });
    }
   };
-  const clear=()=>{cancelFrame();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false};
+  const clear=()=>{cancelFrame();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false;root.__XenRuntimeHygiene?.focusArbitrator?.releasePointer?.('wave-editor-edit')};
   const up=e=>{if(e.pointerId!==gesture.pointerId)return;e.stopPropagation();const redrawPending=liveFrame!==null;clear();
    if((gesture.active||gesture.golden)&&surfaceCanvas&&surfaceCanvas!==this.options.detailCanvas){
     surfaceCanvas.dataset.xweSuppressClick='1';

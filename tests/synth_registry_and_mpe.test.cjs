@@ -574,4 +574,56 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   assert.match(effectMapping, /__XenSynthRegistry\.canonicalId/);
   assert.match(effectMapping, /__XenSynthRegistry\?\.vst\?\.openEditor/);
   assert.match(waveUi, /async savePreset\(\).*wp\.getState\(n\.vstStageKey\)/);
+  assert.match(liveVoice, /__XenSynthRegistry\.isDirectProvider\(sound,lane\)/);
+  assert.match(roomShell, /__XenSynthRegistry\.isDirectProvider\(__directSound,__directLane\)/);
+  assert.match(roomShell, /__XenSynthRegistry\.setClassicDirectPilot\(/);
 });
+
+test('A02: Classic Direct Pilot supports shadow mode, single-lane direct dispatch, PitchSpec, idempotent stop/panic, and rollback', () => {
+  const { sandbox } = loadRegistrySandbox();
+  const reg = sandbox.__XenSynthRegistry;
+  assert.equal(reg.isDirectProvider('tape_halo', 'keyboard'), false);
+  assert.equal(reg.getClassicDirectPilotStats().enabled, false);
+
+  const calls = [];
+  const stops = [];
+  reg.setClassicDirectPilot({
+    enabled: true,
+    shadow: true,
+    lane: 'keyboard',
+    dispatch: (req) => {
+      calls.push(req);
+      return () => stops.push(req.keyId);
+    },
+    resetStats: true
+  });
+  assert.equal(reg.isDirectProvider('tape_halo', 'keyboard'), false, 'shadow mode must not claim direct dispatch');
+  assert.equal(reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyA', hz: 385 }), false);
+  assert.equal(calls.length, 0, 'shadow mode never double-plays');
+  assert.equal(reg.getClassicDirectPilotStats().stats.shadowChecks, 1);
+
+  reg.setClassicDirectPilot({ enabled: true, shadow: false, lane: 'keyboard', resetStats: true });
+  assert.equal(reg.isDirectProvider('tape_halo', 'keyboard'), true);
+  assert.equal(reg.isDirectProvider('tape_halo', 'wave'), false, 'wave lane stays untouched during keyboard pilot');
+  assert.equal(reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyA', hz: 385, isHoldPulse: true }), true);
+  assert.equal(reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyA', hz: 440 }), true);
+  assert.deepEqual(stops, ['KeyA'], 'retriggering same key prevents overlapping duplicate voices');
+  reg.bend('keyboard', 'KeyA', 442, 'tape_halo');
+  reg.sustain(true);
+  reg.sustain(false);
+  reg.stop('keyboard', 'KeyA');
+  reg.stop('keyboard', 'KeyA');
+  assert.equal(reg.getClassicDirectPilotStats().activeVoices, 0);
+  reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyS', hz: 523.25 });
+  reg.allOff('keyboard');
+  assert.equal(reg.getClassicDirectPilotStats().activeVoices, 0);
+  reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyD', hz: 659.25 });
+  reg.panic();
+  reg.panic();
+  assert.equal(reg.getClassicDirectPilotStats().activeVoices, 0);
+
+  reg.setClassicDirectPilot({ enabled: false, shadow: false, dispatch: null });
+  assert.equal(reg.isDirectProvider('tape_halo', 'keyboard'), false);
+  assert.equal(reg.trigger({ id: 'tape_halo', lane: 'keyboard', keyId: 'KeyF', hz: 440 }), false);
+});
+

@@ -547,6 +547,23 @@ async function run() {
     assert.equal(posted.result.levels.length, 24 * 128);
   });
 
+  await test('A03/A05/A06 wiring: Wave UI FocusArbitrator, isolated CSS @layer pilot (0 !important), and opt-in Spectral WASM hook', () => {
+    const waveUi = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+    assert.ok(waveUi.includes('focusArbitrator') && waveUi.includes('.resolveTarget('), 'Wave UI handleKey must consult FocusArbitrator');
+    assert.ok(waveUi.includes("acquirePointer?.('wave-editor-edit'"), 'Wave UI edit pointer drag must acquire pointer ownership');
+    assert.ok(waveUi.includes("releasePointer?.('wave-editor-edit'"), 'Wave UI cleanup must release pointer ownership');
+
+    const waveCss = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');
+    const layerMatch = waveCss.match(/\/\* A05-CSS-LAYER-PILOT-BEGIN[^*]*\*\/([\s\S]*?)\/\* A05-CSS-LAYER-PILOT-END \*\//);
+    assert.ok(layerMatch, 'A05 reversible CSS @layer pilot block must be present');
+    assert.ok(layerMatch[1].includes('@layer xwe-pilot-loupe'), 'A05 pilot must declare @layer xwe-pilot-loupe');
+    assert.ok(!layerMatch[1].includes('!important'), 'A05 @layer pilot must contain zero !important overrides');
+
+    const waveSpec = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-spectral-w01.js'), 'utf8');
+    assert.ok(waveSpec.includes('function runWasmPilot(e)'), 'A06 opt-in WASM spectrogram hook must exist');
+    assert.ok(waveSpec.includes('__XenSpectralWasmPilot'), 'A06 hook must check opt-in __XenSpectralWasmPilot guard');
+  });
+
   console.log(`\nPASS: ${passed} A01–A06 architecture pilot checks passed.`);
 }
 

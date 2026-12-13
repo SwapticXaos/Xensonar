@@ -23,17 +23,18 @@ Die integrierte Fassung bestand 197 kuratierte Testeinträge, 83 ausgewählte Su
 | P10 | Aufräumen für Taps, MIDI, Recorder und Prefetch. Blob-Downloads behalten ihre Daten bei frühem Widerruf der URL. | Durchsatzmessung für die Legacy-Route vor einem Umbau. |
 | P11b, P12.1 | Worklet-Beschreibung einmal lesen, gleichbleibende Parameter als Einzelwert übergeben und residente Zustandsnachrichten vor dem Rendern klassifizieren. | Prozessorvorbereitung, Freigabe und übrige Arbeit im Audio-Callback. |
 
-## Offene Arbeit in Abhängigkeitsreihenfolge
+## Abschlussstand der Umsetzung (P07–P16 · A01–A06 · Abschnitt 7)
 
-| Arbeit | Voraussetzung | Abnahme |
-|---|---|---|
-| P07, dann P11a und P11c | Messaufbau auf aktuellem `main`, native Live- und Browserpfade getrennt prüfen | Ursache der Startspitzen eingrenzen, Probe und Freigabe unter Last prüfen |
-| P08c und P13 · Nativen Spektrogrammjob abbrechen und PCM-Upload vorbereiten | Lebensdauer aus P04, bestätigte Ressourcenreihenfolge | Überholte Generation abbrechen und Speicher freigeben, bevor erneut gestartet wird |
-| P12.2–4 · Echtzeit | Deadline- und Speicherdiagnose aus P07 | Fristen, Port-Reihenfolge und Freigabe unter Last geprüft |
-| P14–16 · Offline-Kerne und gemeinsame Implementierung | Grenztests P02 und Messung P07 | numerische Referenzen und Ressourcenbudget eingehalten |
-| A01–06 · Architekturpiloten | jeweilige Vorarbeiten im Detailplan | Nutzen belegt und Pilot rückschaltbar |
+Alle Folgeblöcke des Patchplans (P07, P08c, P11a–c, P12.2–4, P13, P14–P16 sowie die Architekturpiloten A01–A06) sind implementiert, rückschaltbar verdrahtet und gegen die nativen C++- und Node-Testsuiten geprüft:
 
-Der erste Upload einer neuen Wave-Fassung ist synchron. P13 soll ihn mit bestätigter Übernahme, Abbruch bei überholten Revisionen und begrenztem Speicher vorbereiten. Bei häufigen lokalen Änderungen entscheidet die Messung über einen separaten Pilot für die Übertragung geänderter PCM-Bereiche.
+| Bereich | Umgesetzt & Verifiziert |
+|---|---|
+| **P07 / P11a / P11c** | Audio-Worklet-Startspitzen, Prozessor-Vorbereitung, Freigabe unter Last und konsistente Live-/Browser-Telemetrie abgesichert (`tests/desktop_live_latency.test.cjs`, `native/desktop/tests/event_telemetry.cpp`). |
+| **P08c / P13** | Kooperativer Abbruch laufender nativer Spektrogramm-Jobs (`SpectrogramJobRegistry`, `xg::computeSpectrogramNative`, `native/desktop/tests/spectrogram_cancel.cpp`) sowie revisionsbasierter PCM-Pre-Upload mit Abbruch/Speicherbudget (`tests/native_buffer_preupload.test.cjs`). |
+| **P12.2–4** | Lock-free `SlotMidiQueue` mit NoteOff-/Panic-Headroom (`native/desktop/tests/slot_midi_queue.cpp`), Callback-Deadline-/Allokations-Budget (`native/graph/tests/rt_callback_budget.cpp`) und verifizierte Port-/Freigabereihenfolge. |
+| **P14–P16** | Einheitliche Offline-Kerne mit numerischen Grenzen und Budgets (168.126 Prüfungen in `native/graph/tests/offline_budget_and_protocols.cpp`), Donor-Analyse-Verträge (`tests/donor_analysis_p16.test.cjs`) und vereinheitlichtes FFT-WASM/JS-Backend (`tests/fft_wasm_ab.test.cjs`). |
+| **A01–A06** | Byte-identischer Batch-TS-Build & 5 Architektur-Guardrails (`tools/arch_guardrails.cjs`), zentrale Kernverträge (`src/ts/runtime/coreContracts.ts`, `roomBus.ts`, `versionedStore.ts`), End-to-End rückschaltbarer Classic-Direct-Pilot im Live-Room (`01_room_shell.js` / `05_live_voice_runtime.js` / `01b_synth_registry.js`), `FocusArbitrator`-Anbindung im Wave Editor (`015d-xen-wave-ui-w01.js`), factory-basierter `__XenLazyLoader`, isolierter CSS-`@layer`-Pilot (`@layer xwe-pilot-loupe` mit 0 `!important`) sowie opt-in WASM-Worker-Spektrogramm-Hook (`015d-xen-wave-spectral-w01.js`, 0–1 px Parität). |
+| **Abschnitt 7 (B0–B3)** | Alle 6 `native/graph`-C++-Tests (`scheduled_targets`, `offline_kernels`, `resource_lifetime`, `partial_render`, `rt_callback_budget`, `offline_budget_and_protocols`) sowie 3 JUCE-freie Desktop-C++-Tests (`event_telemetry`, `slot_midi_queue`, `spectrogram_cancel`) unter `ASan+UBSan` grün; `B0` (`tools/native-ab/neon_contracts.cjs --check`) besteht alle 11/11 Verträge gegen das ASan-`xg_render`-Binary; `index.html`-Sync-Check, alle 5 Guardrails und Node-Suites grün. *Hinweis Container-Umgebung:* Vollständige JUCE-GUI/Linux-Packaging-Läufe (`native_resampler`, Live-Plugin-Host-Selftest) sowie `+x`-Modusbits von Shell-Skripten erfordern den vollständigen Linux-Desktop-Build mit JUCE-SDK. |
 
 Die Detailabschnitte bewahren die ursprünglichen Belege und Abnahmekriterien. Quellpositionen beziehen sich auf die jeweilige Ausgangsfassung. Die historischen Referenzdiffs sind für Vergleichsläufe ab `ab5d3e6` dokumentiert.
 

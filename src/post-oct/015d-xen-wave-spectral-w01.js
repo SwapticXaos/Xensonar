@@ -558,10 +558,42 @@ async function runNative(e){
   if(queue.size&&!paused)schedule();
  }
 }
+function runWasmPilot(e){
+ const pilot=root.__XenSpectralWasmPilot;
+ if(!pilot||!pilot.isEnabled?.()||typeof pilot.renderXspcV1!=='function')return false;
+ if(e.complete||e.nativeCancelled||!e.chans||e.chans.length>2)return false;
+ const payload=buildNativeSpecPayload(e);
+ if(!payload)return false;
+ const res=pilot.renderXspcV1(payload,{engine:'auto',isCancelled:()=>!!(e.nativeCancelled||e.complete)});
+ if(!res||!res.ok||!res.levels||res.levels.length!==e.levels.length)return false;
+ if(e.done===0){
+  e.levels.set(res.levels);
+ }else{
+  const w=e.width,h=e.height,dst=e.levels,ex=e.exact;
+  for(let x=0;x<w;x++){
+   if(ex[x])continue;
+   for(let y=0;y<h;y++)dst[y*w+x]=res.levels[y*w+x];
+  }
+ }
+ e.exact.fill(1);
+ e.done=e.width;
+ e.stride=1;
+ e.complete=true;
+ e.dirtyMin=0;
+ e.dirtyMax=e.width-1;
+ e.version++;
+ e.lastWorked=now();
+ releasePcm(e);
+ for(const notify of e.owners)try{notify()}catch{}
+ return true;
+}
 function requestWork(e){
  const cur=nativeInFlightByEntry.get(e);
  if(e.complete||e.nativeCancelled||(cur&&nativeActive.has(cur)&&!cur.aborted))return;
  if(!paused&&wantsNative(e)&&nativeActive.size<MAX_NATIVE_REQUESTS){runNative(e);return}
+ if(!paused&&!isDesktop()&&root.__XenSpectralWasmPilot?.isEnabled?.()&&e.width-e.done>=48){
+  if(runWasmPilot(e))return;
+ }
  queue.add(e);
  schedule();
 }
