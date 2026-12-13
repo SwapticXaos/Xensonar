@@ -52,34 +52,33 @@ jobs:
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
           sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
+          set -o pipefail
           Xvfb :91 -screen 0 1600x1000x24 & sleep 2
           jackd -r -d dummy -r 48000 -p 512 & sleep 2
           export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
-          XEN_DESKTOP_LOG=start_linux.log XEN_DESKTOP_SELFTEST_DELAY=3000 timeout 180 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux.txt
-          grep -q '"pass": *true' selftest_linux.txt
-          grep 'web audio: low-latency sink' start_linux.log   # the GStreamer sink was written and put on the plugin path
-          XEN_DESKTOP_NATIVE_ENGINE=0 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_audio.js XEN_DESKTOP_SELFTEST_DELAY=20000 \
-            timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_audio.txt
-          grep -q '"pass": *true' selftest_linux_audio.txt
-          # NATIVE-GRAPH-01: the native sound engine (clock, worklets on JavaScriptCore, media streams)
-          XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_native.js XEN_DESKTOP_SELFTEST_DELAY=5000 \
-            timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_native.txt
-          grep -q '"pass": *true' selftest_linux_native.txt
+          app=build/XenSonarDesktop_artefacts/Release/XenSonar
+          run_probe() {
+            local name=$1 script=$2 delay=$3 limit=$4 engine=$5 status=0
+            XEN_DESKTOP_LOG="start_linux_${name}.log" XEN_DESKTOP_SELFTEST_DELAY="$delay" \
+              XEN_DESKTOP_SELFTEST_SCRIPT="$script" XEN_DESKTOP_NATIVE_ENGINE="$engine" \
+              timeout "$limit" "$app" 2>&1 | tee "selftest_linux_${name}.txt" || status=$?
+            node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status"
+          }
+          run_probe basic "" 3000 180 ""
+          grep 'web audio: low-latency sink' start_linux_basic.log
+          run_probe audio native/desktop/tests/selftest_audio.js 20000 150 0
+          run_probe native native/desktop/tests/selftest_native.js 5000 150 1
           for probe in cursor dsp; do
-            XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT="native/desktop/tests/selftest_${probe}.js" XEN_DESKTOP_SELFTEST_DELAY=8000 \
-              timeout 150 build/XenSonarDesktop_artefacts/Release/XenSonar | tee "selftest_linux_${probe}.txt"
-            grep -q '"pass": *true' "selftest_linux_${probe}.txt"
+            run_probe "$probe" "native/desktop/tests/selftest_${probe}.js" 8000 150 1
           done
-          XEN_DESKTOP_NATIVE_ENGINE=1 XEN_DESKTOP_SELFTEST_SCRIPT=native/desktop/tests/selftest_rooms_native.js XEN_DESKTOP_SELFTEST_DELAY=8000 \
-            timeout 240 build/XenSonarDesktop_artefacts/Release/XenSonar | tee selftest_linux_rooms.txt
-          grep -q '"pass": *true' selftest_linux_rooms.txt
+          run_probe rooms native/desktop/tests/selftest_rooms_native.js 8000 240 1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: diagnosis-linux
           path: |
             selftest_linux*.txt
-            start_linux.log
+            start_linux*.log
           retention-days: 7
       - name: native engine A/B against Chromium (every node type, worklets)
         timeout-minutes: 20
@@ -117,7 +116,7 @@ jobs:
           path: |
             XenSonar-Desktop-*
             selftest_linux*.txt
-            start_linux.log
+            start_linux*.log
           retention-days: 14
 
   windows:
@@ -205,16 +204,25 @@ jobs:
             build/XenSonarDesktop_artefacts/Release/XenSonar.app/Contents/MacOS/XenSonar &
           APP_PID=$!
           for i in $(seq 180); do kill -0 $APP_PID 2>/dev/null || break; sleep 1; done
-          if kill -0 $APP_PID 2>/dev/null; then screencapture -x screen_macos.png || true; kill $APP_PID; fi
+          status=0
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            screencapture -x screen_macos.png || true
+            kill "$APP_PID" || true
+            status=124
+            wait "$APP_PID" || true
+          else
+            wait "$APP_PID" || status=$?
+          fi
           cat desktop_macos.log || true
-          cat selftest_macos.txt
-          grep -q '"pass": *true' selftest_macos.txt
+          cat selftest_macos.txt || true
+          node tools/check_desktop_selftest.cjs macos/basic selftest_macos.txt "$status"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: diagnosis-macos
           path: |
             desktop_macos.log
+            selftest_macos.txt
             screen_macos.png
           retention-days: 7
       - name: disk image (ad-hoc signed, not notarized)
