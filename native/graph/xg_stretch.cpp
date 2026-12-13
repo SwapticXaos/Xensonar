@@ -1,9 +1,10 @@
 #include "xg_stretch.h"
+#include "xg_fft.h"
+#include "xg_offline_pool.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <future>
 #include <limits>
 #include <numeric>
 #include <utility>
@@ -34,64 +35,7 @@ int nextPow2 (int x) noexcept
     return n;
 }
 
-struct FftPlan
-{
-    int n = 0;
-    std::vector<int> rev;
-    std::vector<double> cosT, sinT;
-
-    explicit FftPlan (int size) : n (size), rev (size), cosT (size / 2), sinT (size / 2)
-    {
-        int bits = 0;
-        while ((1 << bits) < n) ++bits;
-        for (int i = 0; i < n; ++i)
-        {
-            int r = 0;
-            for (int b = 0; b < bits; ++b)
-                r |= ((i >> b) & 1) << (bits - 1 - b);
-            rev[i] = r;
-        }
-        for (int i = 0; i < n / 2; ++i)
-        {
-            const double ang = kTau * static_cast<double> (i) / static_cast<double> (n);
-            cosT[i] = std::cos (ang);
-            sinT[i] = -std::sin (ang);
-        }
-    }
-
-    void run (double* re, double* im) const noexcept
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const int j = rev[i];
-            if (j > i)
-            {
-                std::swap (re[i], re[j]);
-                std::swap (im[i], im[j]);
-            }
-        }
-        for (int size = 2; size <= n; size <<= 1)
-        {
-            const int half = size >> 1;
-            const int step = n / size;
-            for (int s = 0; s < n; s += size)
-            {
-                for (int j = 0, k = 0; j < half; ++j, k += step)
-                {
-                    const int a = s + j;
-                    const int b = a + half;
-                    const double wr = cosT[k], wi = sinT[k];
-                    const double xr = re[b] * wr - im[b] * wi;
-                    const double xi = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - xr;
-                    im[b] = im[a] - xi;
-                    re[a] += xr;
-                    im[a] += xi;
-                }
-            }
-        }
-    }
-};
+// P15.2: Uses shared immutable xg::FftPlan from xg_fft.h.
 
 double besselI0 (double x) noexcept
 {
@@ -141,21 +85,47 @@ std::vector<double> lowpassKernel (double fc, double sr, double transHz)
     return h;
 }
 
-std::vector<float> convolveZeroPhase (const std::vector<float>& x, const std::vector<double>& h,
+// P14b: Per-job immutable FFT of a crossover lowpass kernel (computed once per band, shared across channels).
+struct KernelFft
+{
+    int taps = 0;
+    int center = 0;
+    int block = 0;
+    int n = 0;
+    FftPlan plan;
+    std::vector<double> Hr;
+    std::vector<double> Hi;
+};
+
+KernelFft prepareKernelFft (const std::vector<double>& h)
+{
+    KernelFft k;
+    k.taps = static_cast<int> (h.size());
+    k.center = (k.taps - 1) / 2;
+    k.block = std::max (4096, nextPow2 (k.taps));
+    k.n = nextPow2 (k.block + k.taps - 1);
+    k.plan = FftPlan (k.n);
+    k.Hr.assign (static_cast<size_t> (k.n), 0.0);
+    k.Hi.assign (static_cast<size_t> (k.n), 0.0);
+    for (int i = 0; i < k.taps; ++i) k.Hr[static_cast<size_t> (i)] = h[static_cast<size_t> (i)];
+    k.plan.run (k.Hr.data(), k.Hi.data());
+    return k;
+}
+
+std::vector<float> convolveZeroPhase (const std::vector<float>& x, const KernelFft& kfft,
                                      const std::function<bool()>& shouldCancel)
 {
     const int L = static_cast<int> (x.size());
-    const int taps = static_cast<int> (h.size());
-    const int c = (taps - 1) / 2;
-    const int B = std::max (4096, nextPow2 (taps));
-    const int n = nextPow2 (B + taps - 1);
-    const FftPlan plan (n);
-    std::vector<double> Hr (n, 0.0), Hi (n, 0.0);
-    for (int i = 0; i < taps; ++i) Hr[i] = h[i];
-    plan.run (Hr.data(), Hi.data());
+    const int taps = kfft.taps;
+    const int c = kfft.center;
+    const int B = kfft.block;
+    const int n = kfft.n;
+    const auto& plan = kfft.plan;
+    const auto& Hr = kfft.Hr;
+    const auto& Hi = kfft.Hi;
 
-    std::vector<double> out (L + taps, 0.0);
-    std::vector<double> re (n), im (n);
+    std::vector<double> out (static_cast<size_t> (L + taps), 0.0);
+    std::vector<double> re (static_cast<size_t> (n)), im (static_cast<size_t> (n));
     const double invN = 1.0 / static_cast<double> (n);
     for (int s = 0; s < L; s += B)
     {
@@ -163,22 +133,24 @@ std::vector<float> convolveZeroPhase (const std::vector<float>& x, const std::ve
         std::fill (re.begin(), re.end(), 0.0);
         std::fill (im.begin(), im.end(), 0.0);
         const int e = std::min (L, s + B);
-        for (int i = s; i < e; ++i) re[i - s] = static_cast<double> (x[i]);
+        for (int i = s; i < e; ++i) re[static_cast<size_t> (i - s)] = static_cast<double> (x[static_cast<size_t> (i)]);
         plan.run (re.data(), im.data());
         for (int k = 0; k < n; ++k)
         {
-            const double r = re[k] * Hr[k] - im[k] * Hi[k];
-            const double ii = re[k] * Hi[k] + im[k] * Hr[k];
-            re[k] = r;
-            im[k] = -ii;
+            const double r = re[static_cast<size_t> (k)] * Hr[static_cast<size_t> (k)]
+                           - im[static_cast<size_t> (k)] * Hi[static_cast<size_t> (k)];
+            const double ii = re[static_cast<size_t> (k)] * Hi[static_cast<size_t> (k)]
+                            + im[static_cast<size_t> (k)] * Hr[static_cast<size_t> (k)];
+            re[static_cast<size_t> (k)] = r;
+            im[static_cast<size_t> (k)] = -ii;
         }
         plan.run (re.data(), im.data());
         const int lim = std::min (n, e - s + taps - 1);
         for (int i = 0; i < lim && s + i < static_cast<int> (out.size()); ++i)
-            out[s + i] += re[i] * invN;
+            out[static_cast<size_t> (s + i)] += re[static_cast<size_t> (i)] * invN;
     }
-    std::vector<float> y (L);
-    for (int i = 0; i < L; ++i) y[i] = static_cast<float> (out[i + c]);
+    std::vector<float> y (static_cast<size_t> (L));
+    for (int i = 0; i < L; ++i) y[static_cast<size_t> (i)] = static_cast<float> (out[static_cast<size_t> (i + c)]);
     return y;
 }
 
@@ -300,11 +272,35 @@ std::vector<int> detectOnsets (const std::vector<std::vector<float>>& chs, doubl
         return v;
     };
     auto dd = [&] (int t) -> double { return mono (t) - mono (t - 1); };
+
+    // P14c: Precompute prefix sums of dd(i)^2 over [0, L] so every blockE(t, n) query is O(1).
+    std::vector<double> dd2Pref;
+    if (! out.empty())
+    {
+        dd2Pref.resize (static_cast<size_t> (L + 2), 0.0);
+        double prevMono = 0.0;
+        double acc = 0.0;
+        for (int i = 0; i < L; ++i)
+        {
+            double mVal = 0.0;
+            for (int c = 0; c < C; ++c) mVal += chs[c][i];
+            const double d = mVal - prevMono;
+            acc += d * d;
+            dd2Pref[static_cast<size_t> (i + 1)] = acc;
+            prevMono = mVal;
+        }
+        // i == L: mono(L) == 0, so dd(L) = -mono(L - 1)
+        acc += prevMono * prevMono;
+        dd2Pref[static_cast<size_t> (L + 1)] = acc;
+    }
     auto blockE = [&] (int t, int n) -> double
     {
-        double e = 0.0;
-        for (int i = t; i < t + n; ++i) { const double v = dd (i); e += v * v; }
-        return e;
+        if (dd2Pref.empty() || n <= 0) return 0.0;
+        const int a = std::clamp (t, 0, L + 1);
+        const int b = std::clamp (t + n, 0, L + 1);
+        if (b <= a) return 0.0;
+        const double diff = dd2Pref[static_cast<size_t> (b)] - dd2Pref[static_cast<size_t> (a)];
+        return diff > 0.0 ? diff : 0.0;
     };
     auto steepest = [&] (int lo, int hi, int step, int len, int back) -> int
     {
@@ -722,29 +718,49 @@ std::vector<std::vector<float>> stretchBand (const std::vector<std::vector<float
     return out;
 }
 
-std::vector<float> resampleSinc (const std::vector<float>& x, double step, int outLen,
-                                 const std::function<bool()>& shouldCancel)
+// P14b: Per-job immutable polyphase Kaiser-Bessel sinc table (computed once per step, shared across channels).
+struct SincTable
 {
+    static constexpr int kPhases = 512;
+    int half = 0;
+    int span = 0;
+    std::vector<double> tab;
+};
+
+SincTable prepareSincTable (double step)
+{
+    SincTable st;
     const double cut = std::min (1.0, 1.0 / step) * 0.97;
-    const int half = static_cast<int> (std::ceil (32.0 / cut));
-    constexpr int PH = 512;
+    st.half = static_cast<int> (std::ceil (32.0 / cut));
+    constexpr int PH = SincTable::kPhases;
     constexpr double beta = 9.0;
-    const int span = 2 * half + 1;
+    st.span = 2 * st.half + 1;
     const double i0Beta = besselI0 (beta);
-    std::vector<double> tab (span * (PH + 1));
+    st.tab.resize (static_cast<size_t> (st.span) * static_cast<size_t> (PH + 1));
     for (int ph = 0; ph <= PH; ++ph)
     {
-        for (int k = -half; k <= half; ++k)
+        for (int k = -st.half; k <= st.half; ++k)
         {
             const double d = static_cast<double> (k) - static_cast<double> (ph) / PH;
-            const double u = d / (half + 1);
+            const double u = d / (st.half + 1);
             const double win = std::abs (u) >= 1.0 ? 0.0 : besselI0 (beta * std::sqrt (1.0 - u * u)) / i0Beta;
             const double s = (d == 0.0) ? cut : std::sin (kPi * cut * d) / (kPi * d);
-            tab[ph * span + k + half] = s * win;
+            st.tab[static_cast<size_t> (ph * st.span + k + st.half)] = s * win;
         }
     }
+    return st;
+}
+
+std::vector<float> resampleSinc (const std::vector<float>& x, double step, int outLen,
+                                 const SincTable& st,
+                                 const std::function<bool()>& shouldCancel)
+{
+    constexpr int PH = SincTable::kPhases;
+    const int half = st.half;
+    const int span = st.span;
+    const auto& tab = st.tab;
     const int L = static_cast<int> (x.size());
-    std::vector<float> y (outLen, 0.0f);
+    std::vector<float> y (static_cast<size_t> (outLen), 0.0f);
     for (int n = 0; n < outLen; ++n)
     {
         if ((n % 1024) == 0) checkCancellation (shouldCancel);
@@ -762,9 +778,10 @@ std::vector<float> resampleSinc (const std::vector<float>& x, double step, int o
             const int t = i - k;
             if (t < 0 || t >= L) continue;
             const int idx = -k + half;
-            v += x[t] * (tab[o0 + idx] * (1.0 - pf) + tab[o1 + idx] * pf);
+            v += x[static_cast<size_t> (t)]
+               * (tab[static_cast<size_t> (o0 + idx)] * (1.0 - pf) + tab[static_cast<size_t> (o1 + idx)] * pf);
         }
-        y[n] = static_cast<float> (v);
+        y[static_cast<size_t> (n)] = static_cast<float> (v);
     }
     return y;
 }
@@ -1050,7 +1067,7 @@ try
         leadExt[bi] = std::max (prevR, nextR);
     }
 
-    // Exact complementary 4-band split
+    // Exact complementary 4-band split (per-band immutable KernelFft reused across channels)
     std::vector<std::vector<std::vector<float>>> bands (4);
     auto rest = xs;
     for (int bi = 0; bi < 4; ++bi)
@@ -1058,10 +1075,11 @@ try
         checkCancellation (shouldCancel);
         if (bi < 3)
         {
+            const KernelFft kfft = prepareKernelFft (kernels[bi]);
             bands[bi].resize (C);
             for (int c = 0; c < C; ++c)
             {
-                bands[bi][c] = convolveZeroPhase (rest[c], kernels[bi], shouldCancel);
+                bands[bi][c] = convolveZeroPhase (rest[c], kfft, shouldCancel);
                 for (int i = 0; i < L; ++i) rest[c][i] -= bands[bi][c][i];
             }
         }
@@ -1071,25 +1089,25 @@ try
         }
     }
 
-    // Multi-core parallel stretching across all 4 bands!
-    std::vector<std::future<std::vector<std::vector<float>>>> futs;
-    futs.reserve (4);
-    for (int bi = 0; bi < 4; ++bi)
-    {
-        futs.push_back (std::async (std::launch::async,
-            [&, bi] ()
-            {
-                return stretchBand (bands[bi], bandN[bi], bandN[bi] / 4, knots, pvLen,
-                                    res.onsets, kZonePre * sampleRate, kZonePost * sampleRate,
-                                    kZoneFade * sampleRate, static_cast<double> (leadExt[bi]), opts.stn, shouldCancel);
-            }));
-    }
+    // P14a: Parallel stretching across all 4 bands via shared process-wide OfflinePool.
+    std::vector<std::vector<std::vector<float>>> bandOut (4);
+    OfflinePool::global().parallelFor (
+        4, OfflinePriority::Export,
+        [&] (int bi)
+        {
+            bandOut[static_cast<size_t> (bi)] = stretchBand (
+                bands[bi], bandN[bi], bandN[bi] / 4, knots, pvLen,
+                res.onsets, kZonePre * sampleRate, kZonePost * sampleRate,
+                kZoneFade * sampleRate, static_cast<double> (leadExt[bi]), opts.stn, shouldCancel);
+        },
+        shouldCancel);
 
+    // Deterministic band summation in fixed 0..3 order.
     std::vector<std::vector<float>> pv (C, std::vector<float> (pvLen, 0.0f));
     for (int bi = 0; bi < 4; ++bi)
     {
         checkCancellation (shouldCancel);
-        const auto y = futs[bi].get();
+        const auto& y = bandOut[static_cast<size_t> (bi)];
         for (int c = 0; c < C; ++c)
             for (int t = 0; t < pvLen; ++t)
                 pv[c][t] += y[c][t];
@@ -1104,7 +1122,8 @@ try
     {
         out.resize (C);
         const double step = static_cast<double> (pvLen) / static_cast<double> (outLen);
-        for (int c = 0; c < C; ++c) out[c] = resampleSinc (pv[c], step, outLen, shouldCancel);
+        const SincTable stab = prepareSincTable (step);
+        for (int c = 0; c < C; ++c) out[c] = resampleSinc (pv[c], step, outLen, stab, shouldCancel);
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)

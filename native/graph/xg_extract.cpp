@@ -1,12 +1,12 @@
 #include "xg_extract.h"
+#include "xg_fft.h"
+#include "xg_offline_pool.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
-#include <future>
 #include <limits>
-#include <thread>
 
 namespace xg
 {
@@ -66,87 +66,19 @@ inline double readF64LE (const uint8_t* p)
     return v;
 }
 
-// Self-contained radix-2 iterative Cooley-Tukey FFT (float64 precision, thread-local reusable).
-struct FftPlan
+// P15.2: Uses shared immutable xg::FftPlan + periodic Hann window from xg_fft.h.
+inline void ifftComplex (const FftPlan& plan, double* re, double* im) noexcept
 {
-    int N = 0;
-    int log2N = 0;
-    std::vector<int>    bitrev;
-    std::vector<double> cosT;
-    std::vector<double> sinT;
-    std::vector<double> win;
-
-    explicit FftPlan (int n) : N (n)
+    const int N = plan.n;
+    for (int i = 0; i < N; ++i) im[i] = -im[i];
+    plan.forward (re, im);
+    const double invN = 1.0 / (double) N;
+    for (int i = 0; i < N; ++i)
     {
-        log2N = 0;
-        for (int t = n; t > 1; t >>= 1) ++log2N;
-        bitrev.resize ((size_t) N);
-        for (int i = 0; i < N; ++i)
-        {
-            int r = 0;
-            for (int b = 0; b < log2N; ++b)
-                r |= ((i >> b) & 1) << (log2N - 1 - b);
-            bitrev[(size_t) i] = r;
-        }
-        cosT.resize ((size_t) (N / 2));
-        sinT.resize ((size_t) (N / 2));
-        for (int i = 0; i < N / 2; ++i)
-        {
-            const double ang = -kTau * (double) i / (double) N;
-            cosT[(size_t) i] = std::cos (ang);
-            sinT[(size_t) i] = std::sin (ang);
-        }
-        win.resize ((size_t) N);
-        for (int i = 0; i < N; ++i)
-            win[(size_t) i] = 0.5 - 0.5 * std::cos (kTau * (double) i / (double) N);
+        re[i] *= invN;
+        im[i] = -im[i] * invN;
     }
-
-    void fft (double* re, double* im) const
-    {
-        for (int i = 0; i < N; ++i)
-        {
-            const int j = bitrev[(size_t) i];
-            if (j > i)
-            {
-                std::swap (re[i], re[j]);
-                std::swap (im[i], im[j]);
-            }
-        }
-        for (int len = 2; len <= N; len <<= 1)
-        {
-            const int half = len >> 1;
-            const int step = N / len;
-            for (int i = 0; i < N; i += len)
-            {
-                for (int j = 0; j < half; ++j)
-                {
-                    const double wr = cosT[(size_t) (j * step)];
-                    const double wi = sinT[(size_t) (j * step)];
-                    const int u = i + j;
-                    const int v = u + half;
-                    const double tr = re[v] * wr - im[v] * wi;
-                    const double ti = re[v] * wi + im[v] * wr;
-                    re[v] = re[u] - tr;
-                    im[v] = im[u] - ti;
-                    re[u] += tr;
-                    im[u] += ti;
-                }
-            }
-        }
-    }
-
-    void ifft (double* re, double* im) const
-    {
-        for (int i = 0; i < N; ++i) im[i] = -im[i];
-        fft (re, im);
-        const double invN = 1.0 / (double) N;
-        for (int i = 0; i < N; ++i)
-        {
-            re[i] *= invN;
-            im[i] = -im[i] * invN;
-        }
-    }
-};
+}
 
 struct MaskGrid
 {
@@ -368,6 +300,7 @@ BandOutput processBand (const ExtractRequest& req, const MaskGrid& mask,
     std::vector<double> wsum ((size_t) len, 0.0);
 
     const FftPlan plan (N);
+    const std::vector<double> win = makeHannPeriodic (N);
     const int K = N / 2 + 1;
     const double sr = req.sampleRate;
     const double topHz = maxHzForSr (sr);
@@ -423,7 +356,7 @@ BandOutput processBand (const ExtractRequest& req, const MaskGrid& mask,
         for (int i = 0; i < N; ++i)
         {
             const int idx = frameStart + i - exStart;
-            const double w = plan.win[(size_t) i];
+            const double w = win[(size_t) i];
             if (idx >= 0 && idx < exLen)
             {
                 re[(size_t) i] = (double) ex0[idx] * w;
@@ -436,7 +369,7 @@ BandOutput processBand (const ExtractRequest& req, const MaskGrid& mask,
             }
         }
 
-        plan.fft (re.data(), im.data());
+        plan.forward (re.data(), im.data());
 
         // Unpack L and R spectra & multiply by band crossover * bilinear supersampled mask
         {
@@ -504,7 +437,7 @@ BandOutput processBand (const ExtractRequest& req, const MaskGrid& mask,
             im[(size_t) nk] = -li + rr;
         }
 
-        plan.ifft (re.data(), im.data());
+        ifftComplex (plan, re.data(), im.data());
 
         // Overlap-add into [0, len)
         const int start = frameStart - req.a;
@@ -515,7 +448,7 @@ BandOutput processBand (const ExtractRequest& req, const MaskGrid& mask,
         for (int i = iLo; i < iHi; ++i)
         {
             const int t = start + i;
-            const double w = plan.win[(size_t) i];
+            const double w = win[(size_t) i];
             a0[t] += re[(size_t) i] * w;
             if (a1) a1[t] += im[(size_t) i] * w;
             wsum[(size_t) t] += w * w;
@@ -662,9 +595,16 @@ ExtractResult extractRegion3Band (const ExtractRequest& req, const std::function
 
     if (req.opts.threeBand)
     {
-        // Launch all 3 multi-resolution bands concurrently across CPU cores.
-        auto fBass = std::async (std::launch::async, [&] { return processBand (req, mask, 8192, 1024, BandKind::Bass, shouldCancel); });
-        auto fHigh = std::async (std::launch::async, [&] { return processBand (req, mask,  512,  128, BandKind::High, shouldCancel); });
+        // P14a: Dispatch multi-resolution bands through the shared process-wide OfflinePool.
+        auto& pool = OfflinePool::global();
+        auto fBass = pool.submitSubtask<BandOutput> (
+            OfflinePriority::Export,
+            [&] { return processBand (req, mask, 8192, 1024, BandKind::Bass, shouldCancel); },
+            shouldCancel);
+        auto fHigh = pool.submitSubtask<BandOutput> (
+            OfflinePriority::Export,
+            [&] { return processBand (req, mask,  512,  128, BandKind::High, shouldCancel); },
+            shouldCancel);
         BandOutput mid  = processBand (req, mask, 4096, 512, BandKind::Mid, shouldCancel);
         BandOutput bass = fBass.get();
         BandOutput high = fHigh.get();

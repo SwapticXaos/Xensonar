@@ -1,12 +1,12 @@
 #include "xg_morph.h"
+#include "xg_fft.h"
+#include "xg_offline_pool.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <future>
 #include <limits>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -61,66 +61,7 @@ inline double hzToU (double hz, double sr) noexcept
     return std::log (hz / kMinHz) / std::log (maxHzFor (sr) / kMinHz);
 }
 
-struct FftPlan
-{
-    int n = 0;
-    std::vector<int> rev;
-    std::vector<double> cosT, sinT;
-
-    explicit FftPlan (int size) : n (size), rev (static_cast<size_t> (size)),
-                                  cosT (static_cast<size_t> (size / 2)), sinT (static_cast<size_t> (size / 2))
-    {
-        int bits = 0;
-        while ((1 << bits) < n) ++bits;
-        for (int i = 0; i < n; ++i)
-        {
-            int r = 0;
-            for (int b = 0; b < bits; ++b)
-                r |= ((i >> b) & 1) << (bits - 1 - b);
-            rev[static_cast<size_t> (i)] = r;
-        }
-        for (int i = 0; i < n / 2; ++i)
-        {
-            const double ang = kTau * static_cast<double> (i) / static_cast<double> (n);
-            cosT[static_cast<size_t> (i)] = std::cos (ang);
-            sinT[static_cast<size_t> (i)] = -std::sin (ang);
-        }
-    }
-
-    void run (double* re, double* im) const noexcept
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const int j = rev[static_cast<size_t> (i)];
-            if (j > i)
-            {
-                std::swap (re[i], re[j]);
-                std::swap (im[i], im[j]);
-            }
-        }
-        for (int size = 2; size <= n; size <<= 1)
-        {
-            const int half = size >> 1;
-            const int step = n / size;
-            for (int s = 0; s < n; s += size)
-            {
-                for (int j = 0, k = 0; j < half; ++j, k += step)
-                {
-                    const int a = s + j;
-                    const int b = a + half;
-                    const double wr = cosT[static_cast<size_t> (k)];
-                    const double wi = sinT[static_cast<size_t> (k)];
-                    const double xr = re[b] * wr - im[b] * wi;
-                    const double xi = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - xr;
-                    im[b] = im[a] - xi;
-                    re[a] += xr;
-                    im[a] += xi;
-                }
-            }
-        }
-    }
-};
+// P15.2: Uses shared immutable xg::FftPlan from xg_fft.h.
 
 struct Axis
 {
@@ -284,27 +225,19 @@ Analysis analyzeParallel (const std::vector<std::vector<float>>& excerpt, int ex
         }
     };
 
-    const unsigned hw = std::max (1u, std::min (8u, std::thread::hardware_concurrency()));
-    const int threads = (M >= 48 && hw > 1) ? static_cast<int> (std::min<unsigned> (hw, static_cast<unsigned> (M / 24))) : 1;
-    if (threads <= 1)
-    {
-        runChunk (0, M);
-    }
-    else
-    {
-        std::vector<std::future<void>> futs;
-        futs.reserve (static_cast<size_t> (threads - 1));
-        const int step = (M + threads - 1) / threads;
-        for (int t = 1; t < threads; ++t)
-        {
-            const int s = t * step;
-            const int e = std::min (M, s + step);
-            if (s < e)
-                futs.push_back (std::async (std::launch::async, runChunk, s, e));
-        }
-        runChunk (0, std::min (M, step));
-        for (auto& f : futs) f.get();
-    }
+    const size_t poolLimit = OfflinePool::global().concurrencyLimit();
+    const int threads = (M >= 48 && poolLimit > 1)
+        ? static_cast<int> (std::min<size_t> (poolLimit, static_cast<size_t> (M / 24)))
+        : 1;
+    const int step = (M + threads - 1) / threads;
+    const int numChunks = (M + step - 1) / step;
+    OfflinePool::global().parallelFor (numChunks, OfflinePriority::Export,
+                                       [&] (int t)
+                                       {
+                                           const int s = t * step;
+                                           const int e = std::min (M, s + step);
+                                           if (s < e) runChunk (s, e);
+                                       });
     return an;
 }
 
@@ -674,6 +607,16 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
     std::vector<double> fuseLyMag (crossFuse ? static_cast<size_t> (K) : 0, 0.0);
     std::array<double, kRows> fuseBgEnv{}, fuseLyEnv{};
 
+    // P14b: Reusable per-pass scratch buffers hoisted out of warpLayer frame loop.
+    std::vector<int> scratchPeaks;
+    scratchPeaks.reserve (64);
+    std::vector<int> scratchBound;
+    scratchBound.reserve (64);
+    std::vector<int> scratchCorr, scratchJp0, scratchFp0;
+    std::vector<double> scratchPh0;
+    std::unordered_map<int, std::pair<int, int>> scratchRegions;
+    std::unordered_map<int, std::array<double, kRows>> scratchFmCache;
+
     auto envAt = [&] (const double* rows, int k) noexcept -> double
     {
         const double f = ax.rowF[static_cast<size_t> (k)];
@@ -921,13 +864,20 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
 
         if (anyWarped)
         {
-            std::vector<int> peaks;
-            peaks.reserve (64);
-            std::vector<int> bound;
-            bound.reserve (64);
-            std::vector<int> corr, jp0, fp0;
-            std::vector<double> ph0;
-            std::unordered_map<int, std::pair<int, int>> regions;
+            auto& peaks = scratchPeaks;
+            auto& bound = scratchBound;
+            auto& corr = scratchCorr;
+            auto& jp0 = scratchJp0;
+            auto& fp0 = scratchFp0;
+            auto& ph0 = scratchPh0;
+            auto& regions = scratchRegions;
+            peaks.clear();
+            bound.clear();
+            corr.clear();
+            jp0.clear();
+            fp0.clear();
+            ph0.clear();
+            regions.clear();
 
             int k = 0;
             while (k < KL)
@@ -1167,7 +1117,8 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
             if (useFormant && anyPitchWarp)
             {
                 bool haveSelf = false;
-                std::unordered_map<int, std::array<double, kRows>> fmCache;
+                auto& fmCache = scratchFmCache;
+                fmCache.clear();
                 auto envFor = [&] (int sf) -> const double*
                 {
                     if (sf == m)
@@ -1799,7 +1750,8 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
     mainPP.externalRise = req.opts.onsetReset ? &rise2 : nullptr;
     mainPP.shouldCancel = shouldCancel;
 
-    std::future<MorphResult> bassFuture;
+    auto& pool = OfflinePool::global();
+    OfflinePool::Subtask<MorphResult> bassFuture;
     if (doBass)
     {
         const Layout lay8 = makeLayout (aBass, bBass, N8, HOP);
@@ -1821,7 +1773,7 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
             if (m >= 0 && m < M) mainPP.hp.beta[static_cast<size_t> (m)] = static_cast<float> (taperOf (lay8, m8));
         }
 
-        bassFuture = std::async (std::launch::async, [&, aBass, bBass, lay8, M8, colOf8] () -> MorphResult
+        bassFuture = pool.submitSubtask<MorphResult> (OfflinePriority::Export, [&, aBass, bBass, lay8, M8, colOf8] () -> MorphResult
         {
             const Analysis an8 = analyzeParallel (req.excerpt, req.excerptStart, sr, aBass, bBass, N8, HOP);
             FieldTable f8;
@@ -1887,10 +1839,10 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
             };
             bp.shouldCancel = shouldCancel;
             return renderCorePass (an8, f8, bp);
-        });
+        }, shouldCancel);
     }
 
-    std::future<MorphResult> highFuture;
+    OfflinePool::Subtask<MorphResult> highFuture;
     if (doHigh)
     {
         const Layout lay5 = makeLayout (aHigh, bHigh, N5, H5);
@@ -1914,7 +1866,7 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
             if (m5 >= 0 && m5 < M5) mainPP.lp.beta[static_cast<size_t> (m)] = static_cast<float> (taperOf (lay5, m5));
         }
 
-        highFuture = std::async (std::launch::async, [&, aHigh, bHigh, M5, scale, mfOf] () -> MorphResult
+        highFuture = pool.submitSubtask<MorphResult> (OfflinePriority::Export, [&, aHigh, bHigh, M5, scale, mfOf] () -> MorphResult
         {
             const Analysis an5 = analyzeParallel (req.excerpt, req.excerptStart, sr, aHigh, bHigh, N5, H5);
             FieldTable f5;
@@ -1973,7 +1925,7 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
             };
             hp.shouldCancel = shouldCancel;
             return renderCorePass (an5, f5, hp);
-        });
+        }, shouldCancel);
     }
 
     // 5. Execute main 2048 pass concurrently with Bass & High threads

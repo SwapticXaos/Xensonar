@@ -1,5 +1,6 @@
 // Command layer: a small JSON reader, command building on the message thread, application on the audio thread.
 #include "xg_engine.h"
+#include "xg_json.h"
 #include <chrono>
 #include "xg_script.h"
 #include "xg_native_worklets.h"
@@ -36,122 +37,7 @@ struct Json
     }
 };
 
-struct Reader
-{
-    const char* p;
-    const char* end;
-    bool ok = true;
-
-    void ws() { while (p < end && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) ++p; }
-    bool lit (const char* w) { size_t n = std::strlen (w); if ((size_t) (end - p) >= n && ! std::memcmp (p, w, n)) { p += n; return true; } return false; }
-
-    std::string str()
-    {
-        std::string r;
-        ++p;                                                   // opening quote
-        const char* start = p;
-        while (p < end && *p != '"' && *p != '\\') ++p;
-        if (p < end && *p == '"')
-        {
-            r.assign (start, (size_t) (p - start));
-            ++p;
-            return r;
-        }
-        r.reserve ((size_t) (p - start) + 64);
-        r.append (start, (size_t) (p - start));
-        while (p < end && *p != '"')
-        {
-            if (*p == '\\')
-            {
-                if (++p == end) { ok = false; return r; }
-                switch (*p)
-                {
-                    case 'n': r += '\n'; break;
-                    case 't': r += '\t'; break;
-                    case 'r': r += '\r'; break;
-                    case 'b': r += '\b'; break;
-                    case 'f': r += '\f'; break;
-                    case 'u':
-                    {
-                        if (end - p < 5) { ok = false; return r; }
-                        char hex[5] = { p[1], p[2], p[3], p[4], '\0' };
-                        unsigned cp = (unsigned) std::strtoul (hex, nullptr, 16);
-                        p += 4;
-                        if (cp < 0x80) r += (char) cp;
-                        else if (cp < 0x800) { r += (char) (0xC0 | (cp >> 6)); r += (char) (0x80 | (cp & 63)); }
-                        else { r += (char) (0xE0 | (cp >> 12)); r += (char) (0x80 | ((cp >> 6) & 63)); r += (char) (0x80 | (cp & 63)); }
-                        break;
-                    }
-                    default: r += *p;
-                }
-                ++p;
-            }
-            else
-            {
-                const char* span = p;
-                while (p < end && *p != '"' && *p != '\\') ++p;
-                r.append (span, (size_t) (p - span));
-            }
-        }
-        if (p < end) ++p; else ok = false;
-        return r;
-    }
-
-    Json value()
-    {
-        Json j;
-        ws();
-        if (p >= end) { ok = false; return j; }
-        const char c = *p;
-        if (c == '[')
-        {
-            j.t = Json::T::Arr;
-            ++p; ws();
-            if (p < end && *p == ']') { ++p; return j; }
-            while (ok)
-            {
-                j.a.push_back (value());
-                ws();
-                if (p < end && *p == ',') { ++p; continue; }
-                if (p < end && *p == ']') { ++p; break; }
-                ok = false;
-            }
-        }
-        else if (c == '{')
-        {
-            j.t = Json::T::Obj;
-            ++p; ws();
-            if (p < end && *p == '}') { ++p; return j; }
-            while (ok)
-            {
-                ws();
-                if (p >= end || *p != '"') { ok = false; break; }
-                std::string k = str();
-                ws();
-                if (p >= end || *p != ':') { ok = false; break; }
-                ++p;
-                j.o.emplace_back (std::move (k), value());
-                ws();
-                if (p < end && *p == ',') { ++p; continue; }
-                if (p < end && *p == '}') { ++p; break; }
-                ok = false;
-            }
-        }
-        else if (c == '"') { j.t = Json::T::Str; j.s = str(); }
-        else if (lit ("true")) { j.t = Json::T::Bool; j.n = 1; }
-        else if (lit ("false")) { j.t = Json::T::Bool; j.n = 0; }
-        else if (lit ("null")) j.t = Json::T::Null;
-        else
-        {
-            char* e = nullptr;
-            j.n = std::strtod (p, &e);
-            if (e == p) { ok = false; return j; }
-            j.t = Json::T::Num;
-            p = e;
-        }
-        return j;
-    }
-};
+// P15.1: JSON parsing delegates to shared xg::json::parse in xg_json.h.
 
 std::vector<float> floats (const Json* j)
 {
@@ -201,9 +87,8 @@ std::unique_ptr<Node> createNode (Context& ctx, const std::string& type, std::ma
         auto it = o.find ("spec");
         if (it == o.end() || it->second.kind != Value::Kind::String) return nullptr;
         const std::string& text = it->second.str;
-        Reader r { text.data(), text.data() + text.size() };
-        Json j = r.value();
-        if (! r.ok || j.t != Json::T::Obj) return nullptr;
+        Json j;
+        if (! xg::json::parse (text, j) || j.t != Json::T::Obj) return nullptr;
         auto field = [&] (const char* k) -> const Json* { for (auto& [key, v] : j.o) if (key == k) return &v; return nullptr; };
         auto str = [&] (const char* k) { auto* v = field (k); return v && v->t == Json::T::Str ? v->s : std::string(); };
         auto integer = [&] (const char* k, int d) { auto* v = field (k); return v ? v->i (d) : d; };
@@ -332,9 +217,8 @@ bool Engine::post (const std::string& text, std::string* error)
     // Eagerly reclaim spent batches & dead nodes on every post so heavy WebKitGTK mousemove IPC
     // can never starve fromAudio/dead rings when JUCE timers lag behind.
     collect();
-    Reader r { text.data(), text.data() + text.size() };
-    Json root = r.value();
-    if (! r.ok || root.t != Json::T::Arr) { if (error) *error = "bad json"; return false; }
+    Json root;
+    if (! xg::json::parse (text, root) || root.t != Json::T::Arr) { if (error) *error = "bad json"; return false; }
     auto batch = std::make_unique<Batch>();
     // Drain any HTTP-uploaded binary blobs into this batch. Blobs referenced as $f32blob curves
     // are consumed directly here on the message thread (zero RT allocation, immediate release);
@@ -599,22 +483,10 @@ bool Engine::post (const std::string& text, std::string* error)
             c.op = Command::Op::Pcm;
             c.a = j.intAt (1);
             const std::string b = j.strAt (2);
-            static const auto table = [] { std::array<int, 256> t {}; t.fill (-1);
-                const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-                for (int i = 0; i < 64; ++i) t[(unsigned char) a[i]] = i;
-                return t; }();
-            std::vector<unsigned char> bytes;
-            bytes.reserve (b.size() * 3 / 4);
-            int acc = 0, bits = 0;
-            for (char ch : b)
-            {
-                const int v = table[(unsigned char) ch];
-                if (v < 0) continue;
-                acc = (acc << 6) | v; bits += 6;
-                if (bits >= 8) { bits -= 8; bytes.push_back ((unsigned char) ((acc >> bits) & 255)); }
-            }
+            const auto bytes = xg::json::decodeBase64 (b);
             c.value.floats.resize (bytes.size() / 4);
-            std::memcpy (c.value.floats.data(), bytes.data(), c.value.floats.size() * 4);
+            if (! c.value.floats.empty())
+                std::memcpy (c.value.floats.data(), bytes.data(), c.value.floats.size() * 4);
         }
         else if (op == "stamp")
         {

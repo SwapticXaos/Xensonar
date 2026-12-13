@@ -6,6 +6,7 @@
 // produce the exact same DSP math as src/audio/rfl/01_resident_worklet.js and src/audio/07b_live_voice_host.js,
 // without touching JavaScriptCore or triggering GC pauses on the real-time audio thread.
 #include "xg_native_worklets.h"
+#include "xg_json.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,174 +23,20 @@ namespace
 {
 constexpr double kPi = 3.14159265358979323846;
 
-// ------------------------------------------------------------------ compact JSON + tagged binary reader
-
-struct JReader
-{
-    const char* p;
-    const char* end;
-    bool ok = true;
-
-    void ws() { while (p < end && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) ++p; }
-    bool lit (const char* w) { size_t n = std::strlen (w); if ((size_t) (end - p) >= n && ! std::memcmp (p, w, n)) { p += n; return true; } return false; }
-
-    std::string str()
-    {
-        std::string r;
-        ++p;
-        const char* start = p;
-        while (p < end && *p != '"' && *p != '\\') ++p;
-        if (p < end && *p == '"') { r.assign (start, (size_t) (p - start)); ++p; return r; }
-        r.reserve ((size_t) (p - start) + 32);
-        r.append (start, (size_t) (p - start));
-        while (p < end && *p != '"')
-        {
-            if (*p == '\\')
-            {
-                if (++p == end) { ok = false; return r; }
-                switch (*p)
-                {
-                    case 'n': r += '\n'; break;
-                    case 't': r += '\t'; break;
-                    case 'r': r += '\r'; break;
-                    case 'b': r += '\b'; break;
-                    case 'f': r += '\f'; break;
-                    case 'u':
-                    {
-                        if (end - p < 5) { ok = false; return r; }
-                        char hex[5] = { p[1], p[2], p[3], p[4], '\0' };
-                        unsigned cp = (unsigned) std::strtoul (hex, nullptr, 16);
-                        p += 4;
-                        if (cp < 0x80) r += (char) cp;
-                        else if (cp < 0x800) { r += (char) (0xC0 | (cp >> 6)); r += (char) (0x80 | (cp & 63)); }
-                        else { r += (char) (0xE0 | (cp >> 12)); r += (char) (0x80 | ((cp >> 6) & 63)); r += (char) (0x80 | (cp & 63)); }
-                        break;
-                    }
-                    default: r += *p;
-                }
-                ++p;
-            }
-            else
-            {
-                const char* span = p;
-                while (p < end && *p != '"' && *p != '\\') ++p;
-                r.append (span, (size_t) (p - span));
-            }
-        }
-        if (p < end) ++p; else ok = false;
-        return r;
-    }
-
-    JVal value()
-    {
-        JVal j;
-        ws();
-        if (p >= end) { ok = false; return j; }
-        const char c = *p;
-        if (c == '[')
-        {
-            j.t = JVal::T::Arr;
-            ++p; ws();
-            if (p < end && *p == ']') { ++p; return j; }
-            while (ok)
-            {
-                j.a.push_back (value());
-                ws();
-                if (p < end && *p == ',') { ++p; continue; }
-                if (p < end && *p == ']') { ++p; break; }
-                ok = false;
-            }
-        }
-        else if (c == '{')
-        {
-            j.t = JVal::T::Obj;
-            ++p; ws();
-            if (p < end && *p == '}') { ++p; return j; }
-            while (ok)
-            {
-                ws();
-                if (p >= end || *p != '"') { ok = false; break; }
-                std::string k = str();
-                ws();
-                if (p >= end || *p != ':') { ok = false; break; }
-                ++p;
-                j.o.emplace_back (std::move (k), value());
-                ws();
-                if (p < end && *p == ',') { ++p; continue; }
-                if (p < end && *p == '}') { ++p; break; }
-                ok = false;
-            }
-        }
-        else if (c == '"') { j.t = JVal::T::Str; j.s = str(); }
-        else if (lit ("true")) { j.t = JVal::T::Bool; j.n = 1.0; }
-        else if (lit ("false")) { j.t = JVal::T::Bool; j.n = 0.0; }
-        else if (lit ("null")) { j.t = JVal::T::Null; }
-        else
-        {
-            char* e = nullptr;
-            j.n = std::strtod (p, &e);
-            if (e == p) ok = false;
-            else { j.t = JVal::T::Num; p = e; }
-        }
-        return j;
-    }
-};
-
+// P15.1: Shared JSON parser & strictly separated Base64 decoders from xg_json.h.
 bool parseJson (const std::string& text, JVal& out)
 {
-    JReader r { text.data(), text.data() + text.size() };
-    out = r.value();
-    return r.ok;
+    return xg::json::parse (text, out);
 }
 
 std::vector<uint8_t> decodeBase64 (const std::string& s)
 {
-    static const auto table = [] {
-        std::array<int8_t, 256> t {};
-        t.fill (-1);
-        const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; ++i) t[(unsigned char) a[i]] = (int8_t) i;
-        return t;
-    }();
-    std::vector<uint8_t> out;
-    out.reserve (s.size() * 3 / 4);
-    int val = 0, bits = -8;
-    for (unsigned char c : s)
-    {
-        const int8_t d = table[c];
-        if (d < 0) continue;
-        val = (val << 6) + d;
-        bits += 6;
-        if (bits >= 0) { out.push_back ((uint8_t) ((val >> bits) & 0xff)); bits -= 8; }
-    }
-    return out;
+    return xg::json::decodeBase64 (s);
 }
 
 bool decodeBase64Exact (const std::string& s, uint8_t* dst, size_t expectedBytes)
 {
-    static const auto table = [] {
-        std::array<int8_t, 256> t {};
-        t.fill (-1);
-        const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; ++i) t[(unsigned char) a[i]] = (int8_t) i;
-        return t;
-    }();
-    size_t pos = 0;
-    int val = 0, bits = -8;
-    for (unsigned char c : s)
-    {
-        const int8_t d = table[c];
-        if (d < 0) continue;
-        val = (val << 6) + d;
-        bits += 6;
-        if (bits >= 0)
-        {
-            if (pos >= expectedBytes) return false;
-            dst[pos++] = (uint8_t) ((val >> bits) & 0xff);
-            bits -= 8;
-        }
-    }
-    return pos == expectedBytes;
+    return xg::json::decodeBase64Exact (s, dst, expectedBytes);
 }
 
 std::string encodeBase64 (const uint8_t* data, size_t len)

@@ -202,13 +202,16 @@ const hop = frameCount > 1 ? (selected.length - 1) / (frameCount - 1) : 0;
 const frames = [];
 const formantMaxHz = Math.max(FORMANT_MIN_HZ * 2, Math.min(hiRes ? 16000 : 10000, sampleRate * (hiRes ? 0.46 : 0.45)));
 let maximumLevel = 0, unexplained = 0, totalPower = 0, alignedPower = 0;
+let cachedHannSize = 0, cachedHannValues = null, cachedHannSum = 0;
 const pulsePower = new Float64Array(pulseBinCount), pulseCount = new Float64Array(pulseBinCount);
 for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
 const center = selected.start + Math.round(frameIndex * hop);
 const pitchOffset = clamp(center - Math.floor(pitchWindowSize / 2), selected.start, selected.start + selected.length - pitchWindowSize);
 const pitchWindow = source.subarray(pitchOffset, pitchOffset + pitchWindowSize);
 let coarsePitch = (0, donorPitch_1.estimateDonorFundamental)(pitchWindow, sampleRate);
+let coarseFromFiltered = false;
 if (!(coarsePitch.hz > 0)) {
+coarseFromFiltered = true;
 const filtered = new Float32Array(pitchWindow.length);
 const pole = 1 - Math.exp(-2 * Math.PI * 1500 / sampleRate);
 let a = 0, b = 0;
@@ -223,28 +226,41 @@ const windowSize = Math.min(selected.length, Math.max(128, Math.round(sampleRate
 (coarsePitch.hz > 0 ? clamp(5 / coarsePitch.hz, 0.018, 0.09) : 0.035))));
 const offset = clamp(center - Math.floor(windowSize / 2), selected.start, selected.start + selected.length - windowSize);
 const window = new Float32Array(windowSize);
-const windowValues = new Float64Array(windowSize);
-let windowSum = 0;
+if (windowSize !== cachedHannSize) {
+cachedHannValues = new Float64Array(windowSize);
+let sum = 0;
+const invDenom = 1 / Math.max(1, windowSize - 1);
 for (let i = 0; i < windowSize; i++) {
-windowValues[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.max(1, windowSize - 1));
-windowSum += windowValues[i];
+const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i * invDenom);
+cachedHannValues[i] = w;
+sum += w;
 }
+cachedHannSize = windowSize;
+cachedHannSum = sum;
+}
+const windowValues = cachedHannValues;
+const windowSum = cachedHannSum;
 let mean = 0;
 for (let i = 0; i < windowSize; i++)
 mean += finite(source[offset + i]);
 mean /= windowSize;
 let power = 0;
+const weighted64 = new Float64Array(windowSize);
 for (let i = 0; i < windowSize; i++) {
 const value = finite(source[offset + i]) - mean;
 window[i] = value;
 power += value * value;
+weighted64[i] = window[i] * windowValues[i];
 }
 const level = Math.sqrt(power / windowSize);
 maximumLevel = Math.max(maximumLevel, level);
 totalPower += power;
-const refinedPitch = (0, donorPitch_1.estimateDonorFundamental)(window, sampleRate);
+const samePitchWin = !coarseFromFiltered && coarsePitch.hz > 0 && windowSize === pitchWindowSize && offset === pitchOffset;
+const refinedPitch = samePitchWin ? coarsePitch : (0, donorPitch_1.estimateDonorFundamental)(window, sampleRate);
 const pitch = refinedPitch.hz > 0 ? refinedPitch : coarsePitch;
-const windowed = Float32Array.from(window, (value, i) => value * windowValues[i]);
+const windowed = new Float32Array(windowSize);
+for (let i = 0; i < windowSize; i++)
+windowed[i] = weighted64[i];
 const spectralPeaks = (0, donorSpectralEvidence_1.measureDonorSpectralPeaks)(windowed, sampleRate);
 const f0 = (0, donorSpectralEvidence_1.refineDonorFundamental)(pitch.hz > 0 ? pitch.hz : 0, spectralPeaks, sampleRate / windowSize);
 const amplitudes = new Array(partialCount).fill(0);
@@ -258,7 +274,7 @@ const omega = 2 * Math.PI * f0 * harmonic / sampleRate;
 const stepCosine = Math.cos(omega), stepSine = Math.sin(omega);
 let oscillatorCosine = 1, oscillatorSine = 0;
 for (let i = 0; i < windowSize; i++) {
-const weighted = window[i] * windowValues[i];
+const weighted = weighted64[i];
 sine += weighted * oscillatorSine;
 cosine += weighted * oscillatorCosine;
 const nextCosine = oscillatorCosine * stepCosine - oscillatorSine * stepSine;

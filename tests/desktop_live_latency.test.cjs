@@ -2014,7 +2014,8 @@ test('Chaos-Stern 2D Morph multi-core C++20 engine: xg_morph.h/.cpp, /__xen_dsp_
 
   assert.match(morphH, /bool parseMorphPayload/);
   assert.match(morphH, /MorphResult renderMorph2D/);
-  assert.match(morphCpp, /std::async \(std::launch::async/);
+  assert.match(morphCpp, /OfflinePool::global\(\)/);
+  assert.doesNotMatch(morphCpp, /std::async\s*\(/);
   assert.match(morphCpp, /kBassFc\s*=\s*400\.0/);
   assert.match(morphCpp, /kHighFc\s*=\s*4500\.0/);
   assert.match(graphCmake, /xg_morph\.cpp/);
@@ -2052,14 +2053,16 @@ test('Desktop Hi-Res Extract Timbre contracts: C++20 xg_extract/xg_timbre, /__xe
   // 1. C++20 multi-core 3-band spectral isolator (xg_extract) & Hi-Res Donor Timbre analyzer (xg_timbre)
   assert.match(extractH, /bool parseExtractPayload/);
   assert.match(extractH, /ExtractResult extractRegion3Band/);
-  assert.match(extractCpp, /std::async\s*\(std::launch::async/);
+  assert.match(extractCpp, /OfflinePool::global\(\)/);
+  assert.doesNotMatch(extractCpp, /std::async\s*\(/);
   assert.match(extractCpp, /8192/);
   assert.match(extractCpp, /4096/);
   assert.match(extractCpp, /512/);
 
   assert.match(timbreH, /bool parseTimbrePayload/);
   assert.match(timbreH, /TimbreResult analyzeDonorBodyNative/);
-  assert.match(timbreCpp, /std::async\s*\(std::launch::async/);
+  assert.match(timbreCpp, /OfflinePool::global\(\)/);
+  assert.doesNotMatch(timbreCpp, /std::async\s*\(/);
   assert.match(timbreCpp, /donor-body-v3/);
   assert.match(timbreCpp, /131072/);
 
@@ -2124,7 +2127,8 @@ test('Desktop-vs-Browser engine parity & breakthrough contracts: 3 C++20 capture
   // 2. Multi-core C++20 spectrogram engine & Desktop expanded cache budgets
   assert.match(specH, /bool parseSpectrogramPayload/);
   assert.match(specH, /SpectrogramResult computeSpectrogramNative/);
-  assert.match(specCpp, /std::async\s*\(std::launch::async/);
+  assert.match(specCpp, /OfflinePool::global\(\)/);
+  assert.doesNotMatch(specCpp, /std::async\s*\(/);
   assert.match(graphCmake, /xg_native_capture\.cpp/);
   assert.match(graphCmake, /xg_spectrogram\.cpp/);
   assert.match(localSrvCpp, /path == "\/__xen_dsp_spectrogram"/);

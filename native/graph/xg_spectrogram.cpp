@@ -1,10 +1,10 @@
 #include "xg_spectrogram.h"
+#include "xg_fft.h"
+#include "xg_offline_pool.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
-#include <future>
-#include <thread>
 
 namespace xg
 {
@@ -26,75 +26,7 @@ bool isPowerOfTwo (int n)
     return n > 0 && (n & (n - 1)) == 0;
 }
 
-struct FftPlan
-{
-    int n = 4096;
-    int log2n = 12;
-    std::vector<uint16_t> rev;
-    std::vector<double> cosT;
-    std::vector<double> sinT;
-    std::vector<double> hann;
-
-    explicit FftPlan (int size) : n (size)
-    {
-        log2n = 0;
-        for (int t = n; t > 1; t >>= 1) ++log2n;
-        rev.resize ((size_t) n);
-        for (int i = 0; i < n; ++i)
-        {
-            uint16_t r = 0;
-            for (int b = 0; b < log2n; ++b)
-                r |= (uint16_t) (((i >> b) & 1) << (log2n - 1 - b));
-            rev[(size_t) i] = r;
-        }
-        const int half = n >> 1;
-        cosT.resize ((size_t) half);
-        sinT.resize ((size_t) half);
-        for (int i = 0; i < half; ++i)
-        {
-            const double ang = -2.0 * kPi * (double) i / (double) n;
-            cosT[(size_t) i] = std::cos (ang);
-            sinT[(size_t) i] = std::sin (ang);
-        }
-        hann.resize ((size_t) n);
-        for (int i = 0; i < n; ++i)
-            hann[(size_t) i] = 0.5 - 0.5 * std::cos (2.0 * kPi * (double) i / (double) (n - 1));
-    }
-
-    void forward (double* re, double* im) const noexcept
-    {
-        for (int i = 0; i < n; ++i)
-        {
-            const int j = (int) rev[(size_t) i];
-            if (j > i)
-            {
-                std::swap (re[i], re[j]);
-                std::swap (im[i], im[j]);
-            }
-        }
-        for (int size = 2; size <= n; size <<= 1)
-        {
-            const int half = size >> 1;
-            const int step = n / size;
-            for (int s = 0; s < n; s += size)
-            {
-                for (int k = 0; k < half; ++k)
-                {
-                    const double c = cosT[(size_t) (k * step)];
-                    const double sn = sinT[(size_t) (k * step)];
-                    const int a = s + k;
-                    const int b = a + half;
-                    const double tr = re[b] * c - im[b] * sn;
-                    const double ti = re[b] * sn + im[b] * c;
-                    re[b] = re[a] - tr;
-                    im[b] = im[a] - ti;
-                    re[a] += tr;
-                    im[a] += ti;
-                }
-            }
-        }
-    }
-};
+// P15.2: Uses shared xg::FftPlan and xg::makeHannSymmetric from xg_fft.h.
 
 struct RowMap
 {
@@ -307,6 +239,7 @@ SpectrogramResult computeSpectrogramNative (
     res.levels.assign ((size_t) W * (size_t) H, 0);
 
     const FftPlan plan (N);
+    const std::vector<double> hann = makeHannSymmetric (N);
     const RowMap rmap = buildRowMap (laneH, N, req.sampleRate, (double) req.vlo, (double) req.vhi);
     const double quarter = (double) N * 0.25;
     const double norm = 1.0 / (quarter * quarter);
@@ -316,8 +249,8 @@ SpectrogramResult computeSpectrogramNative (
     const float* ch1 = (stereo && req.pcm.size() > 1) ? req.pcm[1].data() : nullptr;
     const int pcmLen = req.pcmLen;
 
-    const unsigned hw = std::max (1u, std::thread::hardware_concurrency());
-    const int numWorkers = std::min ({ (int) hw, 8, std::max (1, W / 64) });
+    const int poolLimit = static_cast<int> (OfflinePool::global().concurrencyLimit());
+    const int numWorkers = std::min ({ poolLimit, 8, std::max (1, W / 64) });
     std::atomic<bool> cancelled { false };
 
     auto worker = [&] (int xBegin, int xEnd) {
@@ -325,7 +258,7 @@ SpectrogramResult computeSpectrogramNative (
         std::vector<double> im ((size_t) N, 0.0);
         std::vector<float> pwL ((size_t) (half + 1), 0.0f);
         std::vector<float> pwR ((size_t) (half + 1), 0.0f);
-        const double* w = plan.hann.data();
+        const double* w = hann.data();
 
         for (int x = xBegin; x < xEnd; ++x)
         {
@@ -409,24 +342,26 @@ SpectrogramResult computeSpectrogramNative (
         }
     };
 
-    if (numWorkers <= 1)
+    const int chunk = (W + numWorkers - 1) / numWorkers;
+    const int numChunks = (W + chunk - 1) / chunk;
+    auto checkCancel = [&] () -> bool
     {
-        worker (0, W);
-    }
-    else
-    {
-        std::vector<std::future<void>> futs;
-        futs.reserve ((size_t) numWorkers);
-        const int chunk = (W + numWorkers - 1) / numWorkers;
-        for (int t = 0; t < numWorkers; ++t)
+        if (cancelled.load (std::memory_order_relaxed)) return true;
+        if (isCancelled && isCancelled())
         {
-            const int x0 = t * chunk;
-            const int x1 = std::min (W, x0 + chunk);
-            if (x0 >= x1) break;
-            futs.push_back (std::async (std::launch::async, worker, x0, x1));
+            cancelled.store (true, std::memory_order_relaxed);
+            return true;
         }
-        for (auto& f : futs) f.get();
-    }
+        return false;
+    };
+    OfflinePool::global().parallelFor (numChunks, OfflinePriority::Preview,
+                                       [&] (int t)
+                                       {
+                                           const int x0 = t * chunk;
+                                           const int x1 = std::min (W, x0 + chunk);
+                                           if (x0 < x1) worker (x0, x1);
+                                       },
+                                       checkCancel);
 
     if (cancelled.load (std::memory_order_relaxed))
     {

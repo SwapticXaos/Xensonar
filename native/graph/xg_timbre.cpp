@@ -1,13 +1,13 @@
 #include "xg_timbre.h"
+#include "xg_fft.h"
+#include "xg_offline_pool.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <future>
 #include <limits>
-#include <thread>
 #include <utility>
 
 namespace xg
@@ -27,83 +27,38 @@ inline uint32_t readU32LE (const uint8_t* p) { uint32_t v = 0; std::memcpy (&v, 
 inline int32_t  readI32LE (const uint8_t* p) { int32_t  v = 0; std::memcpy (&v, p, 4); return v; }
 inline double   readF64LE (const uint8_t* p) { double   v = 0; std::memcpy (&v, p, 8); return v; }
 
-// Lightweight radix-2 real-input FFT returning magnitude spectrum [0 .. N/2]
+// P15.2: Thin real-input magnitude wrapper over shared immutable xg::FftPlan.
 struct RealFft
 {
-    int N = 0;
-    int log2N = 0;
-    std::vector<int>    bitrev;
-    std::vector<double> cosT;
-    std::vector<double> sinT;
+    FftPlan plan;
     std::vector<double> re;
     std::vector<double> im;
 
     void prepare (int n)
     {
-        if (N == n) return;
-        N = n;
-        log2N = 0;
-        for (int t = n; t > 1; t >>= 1) ++log2N;
-        bitrev.resize ((size_t) N);
-        for (int i = 0; i < N; ++i)
-        {
-            int r = 0;
-            for (int b = 0; b < log2N; ++b)
-                r |= ((i >> b) & 1) << (log2N - 1 - b);
-            bitrev[(size_t) i] = r;
-        }
-        cosT.resize ((size_t) (N / 2));
-        sinT.resize ((size_t) (N / 2));
-        for (int i = 0; i < N / 2; ++i)
-        {
-            const double ang = -kTau * (double) i / (double) N;
-            cosT[(size_t) i] = std::cos (ang);
-            sinT[(size_t) i] = std::sin (ang);
-        }
-        re.resize ((size_t) N);
-        im.resize ((size_t) N);
+        if (plan.n == n) return;
+        plan = FftPlan (n);
+        re.resize ((size_t) n);
+        im.resize ((size_t) n);
     }
 
     // Computes magnitude spectrum of real signal `x[0..len)` zero-padded to power-of-2 `fftSize`.
     void magnitudes (const double* x, int len, int fftSize, std::vector<double>& magOut)
     {
         prepare (fftSize);
+        const int N = plan.n;
         const int copyN = std::min (len, N);
         for (int i = 0; i < copyN; ++i)
         {
-            const int j = bitrev[(size_t) i];
-            re[(size_t) j] = x[i];
-            im[(size_t) j] = 0.0;
+            re[(size_t) i] = x[i];
+            im[(size_t) i] = 0.0;
         }
         for (int i = copyN; i < N; ++i)
         {
-            const int j = bitrev[(size_t) i];
-            re[(size_t) j] = 0.0;
-            im[(size_t) j] = 0.0;
+            re[(size_t) i] = 0.0;
+            im[(size_t) i] = 0.0;
         }
-
-        for (int stage = 2; stage <= N; stage <<= 1)
-        {
-            const int half = stage >> 1;
-            const int step = N / stage;
-            for (int i = 0; i < N; i += stage)
-            {
-                for (int j = 0; j < half; ++j)
-                {
-                    const double wr = cosT[(size_t) (j * step)];
-                    const double wi = sinT[(size_t) (j * step)];
-                    const int u = i + j;
-                    const int v = u + half;
-                    const double tr = re[(size_t) v] * wr - im[(size_t) v] * wi;
-                    const double ti = re[(size_t) v] * wi + im[(size_t) v] * wr;
-                    re[(size_t) v] = re[(size_t) u] - tr;
-                    im[(size_t) v] = im[(size_t) u] - ti;
-                    re[(size_t) u] += tr;
-                    im[(size_t) u] += ti;
-                }
-            }
-        }
-
+        plan.forward (re.data(), im.data());
         const int K = N / 2 + 1;
         magOut.resize ((size_t) K);
         for (int k = 0; k < K; ++k)
@@ -674,8 +629,8 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
     std::vector<AnalyzedFrame> frames ((size_t) frameCount);
     std::atomic<bool> cancelled { false };
 
-    const unsigned hw = std::thread::hardware_concurrency();
-    const int numWorkers = std::max (1, std::min ({ (int) (hw ? hw : 4), 8, frameCount }));
+    const int poolLimit = static_cast<int> (OfflinePool::global().concurrencyLimit());
+    const int numWorkers = std::max (1, std::min ({ poolLimit, 8, frameCount }));
 
     auto workerFn = [&] (int fBegin, int fEnd)
     {
@@ -684,6 +639,8 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
         std::vector<double> filtered ((size_t) pitchWindowSize);
         std::vector<double> winBuf;
         std::vector<double> winVals;
+        int cachedWinSize = 0;
+        double cachedWinSum = 0.0;
         std::vector<double> windowed;
         std::vector<double> residual;
         std::vector<double> windowedRes;
@@ -708,8 +665,10 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
                 pitchWin[(size_t) i] = finiteD ((double) source[pitchOffset + i]);
 
             PitchEst coarsePitch = estimateFundamental (pitchWin.data(), pitchWindowSize, sr, req.hiRes);
+            bool coarseFromFiltered = false;
             if (! (coarsePitch.hz > 0.0))
             {
+                coarseFromFiltered = true;
                 double a = 0.0, b = 0.0;
                 for (int i = 0; i < pitchWindowSize; ++i)
                 {
@@ -725,19 +684,26 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
             const int offset = clampI (center - windowSize / 2, selected.start, selected.start + selected.length - windowSize);
 
             winBuf.resize ((size_t) windowSize);
-            winVals.resize ((size_t) windowSize);
             windowed.resize ((size_t) windowSize);
             residual.resize ((size_t) windowSize);
             windowedRes.resize ((size_t) windowSize);
 
-            double windowSum = 0.0;
-            const double invDenom = 1.0 / (double) std::max (1, windowSize - 1);
-            for (int i = 0; i < windowSize; ++i)
+            // P16: Reuse cached Hann window & sum when consecutive frames share windowSize.
+            if (windowSize != cachedWinSize)
             {
-                const double w = 0.5 - 0.5 * std::cos (kTau * (double) i * invDenom);
-                winVals[(size_t) i] = w;
-                windowSum += w;
+                winVals.resize ((size_t) windowSize);
+                double sum = 0.0;
+                const double invDenom = 1.0 / (double) std::max (1, windowSize - 1);
+                for (int i = 0; i < windowSize; ++i)
+                {
+                    const double w = 0.5 - 0.5 * std::cos (kTau * (double) i * invDenom);
+                    winVals[(size_t) i] = w;
+                    sum += w;
+                }
+                cachedWinSize = windowSize;
+                cachedWinSum = sum;
             }
+            const double windowSum = cachedWinSum;
 
             double mean = 0.0;
             for (int i = 0; i < windowSize; ++i)
@@ -755,7 +721,11 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
             }
 
             const double level = std::sqrt (power / (double) windowSize);
-            const PitchEst refinedPitch = estimateFundamental (winBuf.data(), windowSize, sr, req.hiRes);
+            // P16: Reuse coarsePitch directly when autocorrelation window is identical to pitchWin.
+            const bool samePitchWin = (! coarseFromFiltered && coarsePitch.hz > 0.0
+                                       && windowSize == pitchWindowSize && offset == pitchOffset);
+            const PitchEst refinedPitch = samePitchWin ? coarsePitch
+                                                       : estimateFundamental (winBuf.data(), windowSize, sr, req.hiRes);
             const PitchEst pitch = refinedPitch.hz > 0.0 ? refinedPitch : coarsePitch;
 
             auto spectralPeaks = measureSpectralPeaks (windowed.data(), windowSize, sr, req.hiRes, fft);
@@ -903,25 +873,26 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
         }
     };
 
-    if (numWorkers <= 1)
+    const int chunk = (frameCount + numWorkers - 1) / numWorkers;
+    const int numChunks = (frameCount + chunk - 1) / chunk;
+    auto checkCancel = [&] () -> bool
     {
-        workerFn (0, frameCount);
-    }
-    else
-    {
-        std::vector<std::future<void>> futs;
-        futs.reserve ((size_t) (numWorkers - 1));
-        const int chunk = (frameCount + numWorkers - 1) / numWorkers;
-        for (int w = 1; w < numWorkers; ++w)
+        if (cancelled.load (std::memory_order_relaxed)) return true;
+        if (shouldCancel && shouldCancel())
         {
-            const int b = w * chunk;
-            const int e = std::min (frameCount, b + chunk);
-            if (b < e)
-                futs.push_back (std::async (std::launch::async, workerFn, b, e));
+            cancelled.store (true, std::memory_order_relaxed);
+            return true;
         }
-        workerFn (0, std::min (frameCount, chunk));
-        for (auto& f : futs) f.get();
-    }
+        return false;
+    };
+    OfflinePool::global().parallelFor (numChunks, OfflinePriority::Export,
+                                       [&] (int w)
+                                       {
+                                           const int b = w * chunk;
+                                           const int e = std::min (frameCount, b + chunk);
+                                           if (b < e) workerFn (b, e);
+                                       },
+                                       checkCancel);
 
     if (cancelled.load (std::memory_order_relaxed))
     {
