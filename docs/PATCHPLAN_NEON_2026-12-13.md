@@ -38,6 +38,13 @@ Alle Folgeblöcke des Patchplans (P07, P08c, P11a–c, P12.2–4, P13, P14–P16
 
 Die Detailabschnitte bewahren die ursprünglichen Belege und Abnahmekriterien. Quellpositionen beziehen sich auf die jeweilige Ausgangsfassung. Die historischen Referenzdiffs sind für Vergleichsläufe ab `ab5d3e6` dokumentiert.
 
+## Review der Folgeintegration ab `1b74e6a`
+
+1. **Desktop-Abnahme.** Die fehlgeschlagenen GitHub-Läufe kamen bis zu den Shell-Selbsttests. Der Linux-Test für WebAudio und LV2 erreichte das Prozesszeitlimit vor dem Bericht. Die Headless-Tests starten die App mit einem expliziten D-Bus-Sitzungsbus. Die Shell wartet vor jeder Probe auf das tatsächlich geladene App-Dokument. Ein fehlgeschlagener Test meldet Prüfphase, Prozessstatus und den letzten Fortschritt der Shell. Maßgeblich für die Plattformabnahme sind der vollständige Linux-Job und der Starttest auf macOS.
+2. **Pitch und AudioContext.** Der Nodal-Test prüft weiterhin die bisherige Klangparität und separat die unveränderlichen Pitch-Metadaten. Der gemeinsame `PitchSpec` verwendet `authority`. Der strikte TypeScript-Check läuft in CI. Das AudioContext-Inventar beobachtet externes Schließen und bestätigt angeforderte Schließvorgänge nach Abschluss. Live-Kontexte bleiben ihrem Eigentümer zugeordnet.
+3. **P13 vor einer Standardfreigabe.** Das vorhandene Budget zählt laufende Transfers. Wartende Aufträge besitzen bereits kopierte PCM-Snapshots. Vor der Speicherreservierung wartende und laufende Bytes gemeinsam begrenzen, unveränderliche Revisionen bevorzugen und Auftragsende mit Abbruch oder Wiederholung testen. Abnahme mit langsamem Server und einer Serie großer Revisionen, einschließlich ungefüllter Queue nach Kontextende und einer definierten Fehlerbehandlung abhängiger Befehle.
+4. **B4 für Wave Editor und Spectral Forge.** Unter Audio- und GUI-Last Mausereignis, sichtbare Cursor-Reaktion, lange Frames und Audiopufferüberläufe zusammen aufzeichnen. Der synthetische Cursor-Test und die Klangparität decken funktionale Fehler ab. Die Messung des Zeigerabstands und der Pinselreaktion auf realer Linux-Hardware bleibt ein eigener Abnahmeschritt.
+
 **Leseschlüssel** — N1 bezeichnet den technischen Audit, N2 die quantitative Bestandsaufnahme und N3 das Architekturmodell. Die Zahlen hinter N1–N3 sind Zeilen der jeweiligen eingefügten Texte. Quellpfade sind relativ zum Repository. `G/` steht für `native/graph/`, `D/` für `native/desktop/Source/`, `R/` für `native/desktop/Resources/`, `W/` für den Dateipräfix `src/post-oct/015d-xen-wave-`. Neue Dateien sind als Vorschlag gekennzeichnet.
 
 - **Reproduziert** bedeutet ausgeführter Test oder isolierter Lauf der Originalfunktion.

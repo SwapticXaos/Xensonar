@@ -3,12 +3,29 @@
 // the stream arrives without underruns and the output meter shows the tone.
 const D = window.__XenDesktop, wait = ms => new Promise(r => setTimeout(r, ms));
 const r = { format: window.__xenSelfTestFormat || 'LV2' };
-r.found = await D.rack.scan(r.format);
-const plugins = await D.rack.plugins();
+const stage = name => { window.__xenSelfTestStage = name; };
+const rackCall = async (name, request, ms = 5000) => {
+  stage(name);
+  let deadline;
+  try {
+    return await Promise.race([request(), new Promise((_, reject) => {
+      deadline = setTimeout(() => reject(new Error('rack call timed out: ' + name)), ms);
+    })]);
+  } finally {
+    clearTimeout(deadline);
+  }
+};
+r.found = await rackCall('scan-' + r.format, () => D.rack.scan(r.format), 25000);
+const plugins = await rackCall('list-plugins', () => D.rack.plugins());
 r.known = plugins.length;
 const fx = plugins.find(p => !p.instrument && /gain|compressor|eq|filter|delay|limiter/i.test(p.name)) || plugins.find(p => !p.instrument);
 r.effect = fx && fx.name;
-r.addError = fx ? await D.rack.add('insert', fx.id) : 'no effect plug-in found';
+r.addError = fx ? await rackCall('add-insert', () => D.rack.add('insert', fx.id), 10000) : 'no effect plug-in found';
+if (r.addError) {
+  __xenSelfTestReport({ ...r, pass: false, error: r.addError });
+  return;
+}
+stage('start-web-audio');
 D.setRouteToNative(true);
 const ctx = new AudioContext(), osc = ctx.createOscillator(), g = ctx.createGain();
 g.gain.value = 0.3; osc.frequency.value = 330; osc.connect(g); g.connect(ctx.destination); osc.start();
@@ -20,7 +37,7 @@ const settle = async (quietMs, maxMs) => {
   const start = Date.now(); let quietSince = Date.now(), lastU = -1;
   while (Date.now() - start < maxMs) {
     await wait(500);
-    const st = await D.rack.state(), u = st.streams[0] ? st.streams[0].underruns : -1;
+    const st = await rackCall('observe-stream', () => D.rack.state()), u = st.streams[0] ? st.streams[0].underruns : -1;
     if (u !== lastU) { lastU = u; quietSince = Date.now(); }
     if (u >= 0 && Date.now() - quietSince >= quietMs) break;
   }
@@ -31,9 +48,9 @@ let s1 = null, s2 = null, underrunsDuring2s = null, outputPeak = 0;
 r.attempts = [];
 for (let attempt = 1; attempt <= 3; attempt++) {
   if (attempt > 1) await settle(3000, 15000);
-  s1 = await D.rack.state();
+  s1 = await rackCall('before-clean-window', () => D.rack.state());
   await wait(2000);
-  s2 = await D.rack.state();
+  s2 = await rackCall('after-clean-window', () => D.rack.state());
   underrunsDuring2s = s2.streams[0] && s1.streams[0] ? s2.streams[0].underruns - s1.streams[0].underruns : null;
   outputPeak = Math.max(s1.outputPeak || 0, s2.outputPeak || 0);
   r.attempts.push({ attempt, underrunsDuring2s, outputPeak, cushionMs: s2.streams[0] ? s2.streams[0].cushionMs : null });
@@ -44,7 +61,7 @@ r.device = s2.device; r.sampleRate = s2.sampleRate; r.bufferSize = s2.bufferSize
 r.rack = s2.rack.map(x => x.name);
 r.stream = s2.streams[0] || null;
 for (const slot of (s2.rack || [])) {
-  if (slot && slot.uid != null) await D.rack.remove(slot.uid);
+  if (slot && slot.uid != null) await rackCall('remove-insert', () => D.rack.remove(slot.uid));
 }
 r.underrunsDuring2s = underrunsDuring2s;
 r.outputPeak = outputPeak;

@@ -550,9 +550,11 @@ void ShellComponent::handleIncomingMidiMessage (juce::MidiInput* source, const j
 void ShellComponent::timerCallback()
 {
     // cheap on purpose: it runs while audio flows (no outerHTML: serialising the 10 MB page stalls it)
+    const auto expectedUrl = juce::JSON::toString (juce::var (pageUrl), true);
     browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.body ? document.body.children.length : -1,"
                                  " !!window.__JUCE__, !!window.__XenDesktop, (document.querySelector('#root') || {children: []}).children.length,"
-                                 " (window.__xenDesktopErrors || []).length].join(' ')",
+                                 " (window.__xenDesktopErrors || []).length, location.href.split('#')[0] === " + expectedUrl +
+                                 ", window.__xenDesktopSelfTest ? window.__xenSelfTestStage || '-' : '-'].join(' ')",
                                  [self = juce::Component::SafePointer<ShellComponent> (this)] (juce::WebBrowserComponent::EvaluationResult r)
                                  {
                                      if (self == nullptr) return;
@@ -568,10 +570,11 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
     const auto now = juce::Time::getMillisecondCounter();
     if (now - lastLogged >= 5000)
     {
-        xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors = " + raw);
+        xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors appUrl selfTestStage = " + raw);
         lastLogged = now;
     }
-    if (t.size() < 7 || t[0] != "complete")
+    // User scripts can already be installed on about:blank. Only the app document can start a probe.
+    if (t.size() < 8 || t[0] != "complete" || t[7] != "true")
         return;
     const bool bridge = t[3] == "true" && t[4] == "true";
     if (! bridge)

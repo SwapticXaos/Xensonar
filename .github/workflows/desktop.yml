@@ -51,7 +51,7 @@ jobs:
           ctest --test-dir build --output-on-failure
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
-          sudo apt-get install -y xvfb jackd2 lsp-plugins-lv2
+          sudo apt-get install -y xvfb dbus-daemon jackd2 lsp-plugins-lv2
           set -o pipefail
           Xvfb :91 -screen 0 1600x1000x24 & sleep 2
           jackd -r -d dummy -r 48000 -p 512 & sleep 2
@@ -61,8 +61,8 @@ jobs:
             local name=$1 script=$2 delay=$3 limit=$4 engine=$5 status=0
             XEN_DESKTOP_LOG="start_linux_${name}.log" XEN_DESKTOP_SELFTEST_DELAY="$delay" \
               XEN_DESKTOP_SELFTEST_SCRIPT="$script" XEN_DESKTOP_NATIVE_ENGINE="$engine" \
-              timeout "$limit" "$app" 2>&1 | tee "selftest_linux_${name}.txt" || status=$?
-            node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status"
+              timeout "$limit" dbus-run-session -- "$app" 2>&1 | tee "selftest_linux_${name}.txt" || status=$?
+            node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status" "start_linux_${name}.log"
           }
           run_probe basic "" 3000 180 ""
           grep 'web audio: low-latency sink' start_linux_basic.log
@@ -215,7 +215,7 @@ jobs:
           fi
           cat desktop_macos.log || true
           cat selftest_macos.txt || true
-          node tools/check_desktop_selftest.cjs macos/basic selftest_macos.txt "$status"
+          node tools/check_desktop_selftest.cjs macos/basic selftest_macos.txt "$status" desktop_macos.log
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
