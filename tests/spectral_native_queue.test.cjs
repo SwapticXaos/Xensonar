@@ -7,34 +7,45 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function desktop() {
-  const calls = [], frames = [];
+  const calls = [], cancels = [], frames = [];
   let now = 100;
   const sandbox = {
     __XenDesktop: { isDesktop: true },
     AbortController,
     performance: { now: () => now },
     requestAnimationFrame: fn => frames.push(fn),
-    fetch: (url, opts) => new Promise((resolve, reject) => {
-      const header = new DataView(opts.body);
-      const entry = {
-        start: header.getInt32(36, true),
-        width: header.getUint32(44, true),
-        signal: opts.signal || null,
-        aborted: false,
-        async reply(bytes = header.getUint32(44, true) * header.getUint32(48, true), fill = 17) {
-          resolve({ ok: true, arrayBuffer: () => new Uint8Array(bytes).fill(fill).buffer });
-          await new Promise(done => setImmediate(done));
-        },
-        async fail(err = new Error('network down')) {
-          reject(err);
-          await new Promise(done => setImmediate(done));
-        },
-      };
-      if (opts.signal) {
-        opts.signal.addEventListener('abort', () => { entry.aborted = true; });
+    fetch: (url, opts) => {
+      if (String(url).startsWith('/__xen_dsp_cancel')) {
+        cancels.push({
+          url: String(url),
+          session: opts?.headers?.['X-Xen-Session'] || '',
+          jobId: opts?.headers?.['X-Xen-Job-Id'] || '',
+        });
+        return Promise.resolve({ ok: true, json: async () => ({ ok: true, matched: true }) });
       }
-      calls.push(entry);
-    }),
+      return new Promise((resolve, reject) => {
+        const header = new DataView(opts.body);
+        const entry = {
+          start: header.getInt32(36, true),
+          width: header.getUint32(44, true),
+          headers: opts.headers || {},
+          signal: opts.signal || null,
+          aborted: false,
+          async reply(bytes = header.getUint32(44, true) * header.getUint32(48, true), fill = 17) {
+            resolve({ ok: true, arrayBuffer: () => new Uint8Array(bytes).fill(fill).buffer });
+            await new Promise(done => setImmediate(done));
+          },
+          async fail(err = new Error('network down')) {
+            reject(err);
+            await new Promise(done => setImmediate(done));
+          },
+        };
+        if (opts.signal) {
+          opts.signal.addEventListener('abort', () => { entry.aborted = true; });
+        }
+        calls.push(entry);
+      });
+    },
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/post-oct/015d-xen-wave-spectral-w01.js'), 'utf8'), sandbox);
   const spec = sandbox.__XenWaveSpectral;
@@ -42,7 +53,7 @@ function desktop() {
   function view(start, source = asset, width = 64, height = 8, durationSec = 0.1, opts = {}) {
     return spec.levels(source, [source.monoSamples], { startSec: start / 48000, durationSec }, width, height, opts);
   }
-  return { calls, spec, asset, view, step: () => frames.shift()?.(), frames, advance: ms => { now += ms; } };
+  return { calls, cancels, spec, asset, view, step: () => frames.shift()?.(), frames, advance: ms => { now += ms; } };
 }
 
 test('Desktop spectrogram bounds pan requests and prefers the newest viewport', async () => {
@@ -150,13 +161,16 @@ test('P08b: small missing strip (60 of 1200 cols) finishes in JS without full na
   assert.deepEqual(Array.from(partial.levels), Array.from(base.levels), 'final image matches fresh full JS build bit-for-bit');
 });
 
-test('P08c: idempotent abort fires AbortController, ignores late response, and never restarts JS fallback or pumps while paused', async () => {
-  const { calls, spec, view, frames, step } = desktop();
+test('P08c: idempotent abort fires AbortController, notifies /__xen_dsp_cancel, ignores late response, and never restarts JS fallback or pumps while paused', async () => {
+  const { calls, cancels, spec, view, frames, step } = desktop();
   const pooled = new Float32Array(48000);
   const asset = { sampleRate: 48000, monoSamples: pooled };
   const entry = view(0, asset);
   assert.equal(calls.length, 1);
   assert.equal(spec.stats().nativeInFlight, 1);
+  assert.equal(spec.stats().nativeRunning, 1);
+  assert.ok(calls[0].headers['X-Xen-Session'], 'session header attached');
+  assert.ok(calls[0].headers['X-Xen-Job-Id'], 'job-id header attached');
 
   // Pause, then retire twice (idempotent) while native request is still in-flight
   spec.setPaused(true);
@@ -165,6 +179,9 @@ test('P08c: idempotent abort fires AbortController, ignores late response, and n
   assert.equal(r1, 1);
   assert.equal(r2, 0, 'second retire is an idempotent no-op');
   assert.equal(calls[0].aborted, true, 'AbortController signal fired on retire');
+  assert.equal(cancels.length, 1, 'server cancel sent once for aborted job');
+  assert.equal(cancels[0].session, calls[0].headers['X-Xen-Session'], 'cancel carries matching session');
+  assert.equal(cancels[0].jobId, calls[0].headers['X-Xen-Job-Id'], 'cancel carries matching job-id');
   assert.equal(frames.length, 0, 'cancel during pause schedules no frames');
 
   // Late response arrives after retire -> must be ignored and must not mark complete or re-queue
@@ -173,6 +190,7 @@ test('P08c: idempotent abort fires AbortController, ignores late response, and n
   assert.equal(entry.levels.every(x => x === 0), true, 'aborted entry levels untouched by late response');
   assert.equal(entry.nativeFailed, false, 'intentional abort does not set nativeFailed');
   assert.equal(spec.stats().nativeInFlight, 0, 'finally releases exact request handle');
+  assert.equal(spec.stats().nativeRunning, 0, 'nativeRunning drops to 0 after request finishes');
   assert.equal(spec.stats().queued, 0, 'intentional abort never restarts JS fallback');
   assert.equal(frames.length, 0, 'still paused: no frames scheduled');
 
@@ -183,6 +201,7 @@ test('P08c: idempotent abort fires AbortController, ignores late response, and n
   const entry2 = view(0, asset2);
   assert.equal(calls.length, 2);
   spec.retire([pooled2]);
+  assert.equal(cancels.length, 2, 'second job cancel notified to server');
   const abortErr = new Error('aborted');
   abortErr.name = 'AbortError';
   await calls[1].fail(abortErr);
@@ -190,4 +209,5 @@ test('P08c: idempotent abort fires AbortController, ignores late response, and n
   assert.equal(entry2.complete, false);
   assert.equal(entry2.nativeFailed, false);
   assert.equal(spec.isBusy(), false);
+  assert.equal(spec.stats().nativeRunning, 0);
 });

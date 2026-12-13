@@ -53,6 +53,15 @@ if(BUILD_TESTING)
 
   add_executable(xen_event_telemetry_test tests/event_telemetry.cpp)
   add_test(NAME xen_event_telemetry_test COMMAND xen_event_telemetry_test)
+
+  add_executable(xen_spectrogram_cancel_test tests/spectrogram_cancel.cpp ${XEN_ROOT}/native/graph/xg_spectrogram.cpp)
+  target_include_directories(xen_spectrogram_cancel_test PRIVATE ${XEN_ROOT}/native/graph)
+  target_link_libraries(xen_spectrogram_cancel_test PRIVATE Threads::Threads)
+  add_test(NAME xen_spectrogram_cancel_test COMMAND xen_spectrogram_cancel_test)
+
+  add_executable(xen_slot_midi_queue_test tests/slot_midi_queue.cpp)
+  target_link_libraries(xen_slot_midi_queue_test PRIVATE Threads::Threads)
+  add_test(NAME xen_slot_midi_queue_test COMMAND xen_slot_midi_queue_test)
 endif()
 
 # NATIVE-GRAPH-01: the native Web Audio engine (JUCE-free, own folder; xg_render is its offline A/B renderer)

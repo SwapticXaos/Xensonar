@@ -928,9 +928,9 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   assert.match(paramCpp, /acquireEvent/);
   assert.match(paramCpp, /recycleEvent/);
 
-  // 4. Bounded incremental Context::collect() + lock-free audioBlobs handoff
+  // 4. Bounded incremental Context::collect() + lock-free zero-alloc fixed audioBlobSlots handoff (P12.4)
   assert.match(nodeH, /releasedIds/);
-  assert.match(nodeH, /audioBlobs/);
+  assert.match(nodeH, /audioBlobSlots/);
   assert.match(graphCpp, /kMaxInspectPerQuantum = 64/);
   assert.match(graphCpp, /kMaxDetachPerQuantum = 16/);
   assert.match(engineCpp, /addBlobAudioThread/);
@@ -1254,7 +1254,8 @@ test('Review hardening: param set/setTarget preservation, RFL port barrier, zero
   assert.match(engineCpp, /seenParams\[i\]\.cmd->method == c\.method/);
   assert.match(engineCpp, /else if \(pendingEvents\.size\(\) < 4096\)/);
   assert.match(engineCpp, /ctx\.events\.resize \(keep\)/);
-  assert.match(nodeH, /while \(audioBlobs\.size\(\) >= 64\)/);
+  assert.match(nodeH, /kMaxAudioBlobs = 64/);
+  assert.match(nodeH, /audioBlobSlots\[oldestIdx\]\.blob\.storage/);
   assert.match(nativeWorklets, /BlobArray<float> bank;/);
   assert.match(nativeWorklets, /bank\.retireTo \(ctx\);/);
   assert.match(nativeWorklets, /void retireTemplate \(std::shared_ptr<const Template> p\)/);

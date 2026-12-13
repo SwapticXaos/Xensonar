@@ -394,7 +394,12 @@ void NativeAudioHost::timerCallback()
                             deferredLowPri.remove (di);
                     }
                     break;
-                case xg::OutEvent::Kind::Pcm: o->setProperty ("type", "pcm"); o->setProperty ("data", floatsToBase64 (e.data)); urgent = true; break;
+                case xg::OutEvent::Kind::Pcm:
+                    o->setProperty ("type", "pcm");
+                    o->setProperty ("data", floatsToBase64 (e.data));
+                    c->engine.recyclePcm (std::move (e.data));
+                    urgent = true;
+                    break;
                 case xg::OutEvent::Kind::Message: o->setProperty ("type", "message"); o->setProperty ("text", juce::String (e.text)); urgent = true; break;
             }
             if (urgent) urgentEvents.add (juce::var (o));

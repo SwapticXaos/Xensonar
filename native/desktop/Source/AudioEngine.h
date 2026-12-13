@@ -5,6 +5,7 @@
 #include "WebStreamProcessor.h"
 #include "NativeAudioHost.h"
 #include "PluginLifecycleHelpers.h"
+#include "SlotMidiQueue.h"
 
 /* Native audio of the desktop shell.
    Graph:  [web instrument streams] ─┐
@@ -89,48 +90,42 @@ public:
 class SlotMidiInjector : public juce::AudioProcessor
 {
 public:
-    SlotMidiInjector() : AudioProcessor (BusesProperties()) {}
+    SlotMidiInjector() : AudioProcessor (BusesProperties())
+    {
+        injected.ensureSize (4096);
+    }
     const juce::String getName() const override            { return "Slot MIDI"; }
     void prepareToPlay (double sampleRate, int samplesPerBlock) override
     {
         currentBlockSize = juce::jmax (1, samplesPerBlock);
-        {
-            std::lock_guard<std::mutex> lock (stampMutex);
-            lastStampSec = 0.0;
-        }
-        collector.reset (sampleRate > 0.0 ? sampleRate : 48000.0);
+        injected.ensureSize (4096);
+        injected.clear();
+        queue.reset (sampleRate > 0.0 ? sampleRate : 48000.0);
     }
     void releaseResources() override
     {
-        {
-            std::lock_guard<std::mutex> lock (stampMutex);
-            lastStampSec = 0.0;
-        }
-        collector.reset (48000.0);
+        injected.clear();
+        queue.reset (48000.0);
     }
     using AudioProcessor::processBlock;
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& midi) override
     {
         const int n = b.getNumSamples() > 0 ? b.getNumSamples() : currentBlockSize;
-        juce::MidiBuffer injected;
-        collector.removeNextBlockOfMessages (injected, n);
-        if (! injected.isEmpty())
+        injected.clear();
+        const double nowSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        const size_t drained = queue.drain (n, nowSec, [this] (const xen::SlotMidiQueue::Event& ev, int offset) {
+            injected.addEvent (ev.bytes, (int) ev.size, offset);
+        });
+        if (drained > 0)
             midi.addEvents (injected, 0, n, 0);
     }
     void enqueue (const juce::MidiMessage& m)
     {
-        // Strictly monotonic timestamps guarantee exact FIFO delivery order
-        // (RPN -> RPN Null -> CC74/Pressure reset -> PitchWheel -> NoteOn -> NoteOff)
-        // even when bursts arrive within the same microsecond.
-        double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
-        {
-            std::lock_guard<std::mutex> lock (stampMutex);
-            if (stamp <= lastStampSec)
-                stamp = lastStampSec + 1.0e-6;
-            lastStampSec = stamp;
-        }
-        collector.addMessageToQueue (juce::MidiMessage (m).withTimeStamp (stamp));
+        const double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        queue.push (m.getRawData(), (size_t) m.getRawDataSize(), stamp);
     }
+    uint64_t droppedMessages() const noexcept { return queue.droppedCount(); }
+    double lastStampSec() const { return queue.lastStamp(); }
     double getTailLengthSeconds() const override           { return 0; }
     bool acceptsMidi() const override                      { return true; }
     bool producesMidi() const override                     { return true; }
@@ -145,9 +140,8 @@ public:
     void setStateInformation (const void*, int) override {}
 
 private:
-    juce::MidiMessageCollector collector;
-    std::mutex stampMutex;
-    double lastStampSec = 0.0;
+    xen::SlotMidiQueue queue;
+    juce::MidiBuffer injected;
     int currentBlockSize = 512;
 };
 

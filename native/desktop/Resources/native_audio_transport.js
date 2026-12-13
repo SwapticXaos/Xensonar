@@ -3,13 +3,14 @@
    the sound engine "Native" is chosen in the Native menu (localStorage, applies on reload). Without it the shim does
    nothing and every AudioContext stays the web view's own.
 
-   To the shell (JUCE event 'xenNativeAudio', in order):
+   To the shell (JUCE event 'xenNativeAudio', strictly ordered per context):
      {t:'open', s, c, sr}  {t:'post', s, c, j}  {t:'upload', s, c, id, sr, len, ch:[base64 float32]}
      {t:'run', s, c, on}   {t:'close', s, c}
    From the shell (JUCE event 'xenNativeAudio'): [{ctx, type:'clock'|'ended'|'analyser'|'message', ...}] */
 (() => {
   'use strict';
   const KEY = 'xensonar.desktop.native-engine.v1';
+  const ASYNC_PCM_KEY = 'xensonar.desktop.async-large-pcm.v1';
   const info = window.__xenNativeAudioInfo || { sampleRate: 48000 };
   let on = !!(info.defaultOn && info.worklets);
   try {
@@ -21,9 +22,36 @@
   if (info.forceOff) on = false;
   if (!on || window.__xenNativeAudioTransport) return;
 
+  let asyncLargePcm = !!info.asyncLargePcm;
+  try {
+    const savedAsync = localStorage.getItem(ASYNC_PCM_KEY);
+    if (savedAsync === '1') asyncLargePcm = true;
+    else if (savedAsync === '0') asyncLargePcm = false;
+  } catch (_) {}
+
+  const asyncPcmMinFloats = info.asyncPcmMinFloats > 0 ? info.asyncPcmMinFloats : 65536;
+  const maxInFlightUploads = info.maxInFlightUploads > 0 ? info.maxInFlightUploads : 2;
+  const maxInFlightBytes = info.maxInFlightBytes > 0 ? info.maxInFlightBytes : (64 * 1024 * 1024);
+  const asyncUploadFallback = info.asyncUploadFallback !== false;
+  const asyncUploadRetries = Number.isInteger(info.asyncUploadRetries) && info.asyncUploadRetries >= 0
+    ? info.asyncUploadRetries : 1;
+
   const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const queue = [];
-  let hooked = false, timer = 0;
+  const contexts = new Map();       // cid -> { cid, seq, closed, queue, inFlight, resources }
+  const waitingContexts = [];       // FIFO of cid waiting for backend hook or async upload budget
+  let hooked = false, hookTimer = 0;
+  let activeAsyncUploads = 0, activeAsyncBytes = 0;
+
+  const stats = {
+    completedUploads: 0,
+    failedUploads: 0,
+    retries: 0,
+    fallbacks: 0,
+    discardedOnClose: 0,
+    discardedOnError: 0,
+    binaryBlobs: 0,
+  };
+
   const backend = () => window.__JUCE__ && window.__JUCE__.backend;
 
   const b64 = (f32) => {
@@ -52,17 +80,235 @@
     }
     return true;
   }
-  function flush() {
-    timer = 0;
-    if (!hook()) { timer = setTimeout(flush, 20); return; }
-    const b = backend();
-    while (queue.length) b.emitEvent('xenNativeAudio', queue.shift());
+
+  function getContext(cid, createIfMissing) {
+    let ctx = contexts.get(cid);
+    if (!ctx && createIfMissing) {
+      ctx = { cid, seq: 0, closed: false, queue: [], inFlight: null, resources: new Map() };
+      contexts.set(cid, ctx);
+    }
+    return ctx;
   }
-  function send(msg) {
+
+  function scheduleWaiting(cid) {
+    if (!waitingContexts.includes(cid)) waitingContexts.push(cid);
+  }
+
+  function scheduleHookPoll() {
+    if (!hookTimer) {
+      hookTimer = setTimeout(() => {
+        hookTimer = 0;
+        if (!hook()) { scheduleHookPoll(); return; }
+        drainWaiting();
+      }, 20);
+    }
+  }
+
+  function emitNow(msg) {
     msg.s = session;
-    if (!queue.length && hook()) { backend().emitEvent('xenNativeAudio', msg); return; }
-    queue.push(msg);
-    if (!timer) timer = setTimeout(flush, 0);
+    backend().emitEvent('xenNativeAudio', msg);
+  }
+
+  function uploadBufferUrl(cid, id, sr, len, numChans) {
+    return '/__xen_buffer?s=' + encodeURIComponent(session)
+      + '&c=' + encodeURIComponent(String(cid))
+      + '&id=' + encodeURIComponent(String(id))
+      + '&sr=' + encodeURIComponent(String(sr))
+      + '&len=' + encodeURIComponent(String(len))
+      + '&ch=' + encodeURIComponent(String(numChans));
+  }
+
+  function syncUploadBuffer(cid, id, sr, len, chans) {
+    const totalFloats = len * chans.length;
+    const token = window.__xenDesktopToken || '';
+    // Large audio buffers (songs, Wave Editor clips, stems) bypass Base64 JSON IPC via raw planar Float32 POST.
+    if (totalFloats > 65536 && token && typeof XMLHttpRequest === 'function') {
+      try {
+        const packed = new Float32Array(totalFloats);
+        for (let i = 0; i < chans.length; i++) packed.set(chans[i], i * len);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', uploadBufferUrl(cid, id, sr, len, chans.length), false);
+        xhr.setRequestHeader('X-Xen-Token', token);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.send(packed.buffer);
+        if (xhr.status === 200) return true;
+      } catch (_) {}
+    }
+    emitNow({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) });
+    return true;
+  }
+
+  function releaseUploadBudget(op) {
+    if (op.budgetHeld) {
+      op.budgetHeld = false;
+      activeAsyncUploads = Math.max(0, activeAsyncUploads - 1);
+      activeAsyncBytes = Math.max(0, activeAsyncBytes - op.byteLength);
+    }
+  }
+
+  function canAcquireBudget(byteLength) {
+    if (activeAsyncUploads >= maxInFlightUploads) return false;
+    if (activeAsyncUploads > 0 && (activeAsyncBytes + byteLength) > maxInFlightBytes) return false;
+    return true;
+  }
+
+  function markResource(ctx, id, version, state, ready) {
+    const cur = ctx.resources.get(id);
+    if (!cur || cur.version === version) {
+      ctx.resources.set(id, { version, ready, state });
+    }
+  }
+
+  function discardDependentsUntilClose(ctx) {
+    let discarded = 0;
+    const kept = [];
+    let sawClose = false;
+    for (const item of ctx.queue) {
+      if (item.kind === 'close') {
+        sawClose = true;
+        kept.push(item);
+      } else if (sawClose) {
+        kept.push(item);
+      } else {
+        discarded++;
+      }
+    }
+    ctx.queue = kept;
+    stats.discardedOnError += discarded;
+  }
+
+  function startAsyncUpload(ctx, op) {
+    if (ctx.closed || op.applied) return;
+    if (!canAcquireBudget(op.byteLength)) {
+      scheduleWaiting(ctx.cid);
+      return;
+    }
+    const token = window.__xenDesktopToken || '';
+    ctx.inFlight = op;
+    op.budgetHeld = true;
+    activeAsyncUploads++;
+    activeAsyncBytes += op.byteLength;
+    markResource(ctx, op.id, op.version, 'uploading', false);
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    op.controller = controller;
+    const attemptId = ++op.attemptSeq;
+
+    const url = uploadBufferUrl(ctx.cid, op.id, op.sr, op.len, op.numChans);
+    let p;
+    try {
+      p = fetch(url, {
+        method: 'POST',
+        headers: { 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' },
+        body: op.packed.buffer,
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch (err) {
+      p = Promise.reject(err);
+    }
+
+    Promise.resolve(p).then((res) => !!(res && res.status === 200), () => false).then((ok) => {
+      // Ignore stale / already-applied / closed-context completions so nothing double-applies.
+      if (op.applied || op.attemptSeq !== attemptId) return;
+      releaseUploadBudget(op);
+      if (ctx.closed || ctx.inFlight !== op) {
+        drainWaiting();
+        return;
+      }
+      if (ok) {
+        op.applied = true;
+        ctx.inFlight = null;
+        stats.completedUploads++;
+        markResource(ctx, op.id, op.version, 'ready', true);
+        drainContext(ctx);
+        drainWaiting();
+        return;
+      }
+      if (op.retriesLeft > 0) {
+        op.retriesLeft--;
+        stats.retries++;
+        ctx.inFlight = null;
+        // Put back at head of this context's FIFO queue so nothing overtakes the retry.
+        ctx.queue.unshift(op);
+        drainContext(ctx);
+        drainWaiting();
+        return;
+      }
+      stats.failedUploads++;
+      if (asyncUploadFallback) {
+        op.applied = true;
+        ctx.inFlight = null;
+        const chans = [];
+        for (let i = 0; i < op.numChans; i++) {
+          chans.push(op.packed.subarray(i * op.len, (i + 1) * op.len));
+        }
+        emitNow({ t: 'upload', c: ctx.cid, id: op.id, sr: op.sr, len: op.len, ch: chans.map(b64) });
+        stats.fallbacks++;
+        markResource(ctx, op.id, op.version, 'ready', true);
+        drainContext(ctx);
+        drainWaiting();
+        return;
+      }
+      op.applied = true;
+      ctx.inFlight = null;
+      markResource(ctx, op.id, op.version, 'failed', false);
+      discardDependentsUntilClose(ctx);
+      if (typeof info.onUploadError === 'function') {
+        try { info.onUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq }); } catch (_) {}
+      }
+      drainContext(ctx);
+      drainWaiting();
+    });
+  }
+
+  function drainContext(ctx) {
+    if (!ctx) return;
+    if (!hook()) {
+      scheduleWaiting(ctx.cid);
+      scheduleHookPoll();
+      return;
+    }
+    while (!ctx.inFlight && ctx.queue.length > 0) {
+      const head = ctx.queue[0];
+      if (head.kind === 'asyncUpload') {
+        if (ctx.closed) {
+          ctx.queue.shift();
+          stats.discardedOnClose++;
+          continue;
+        }
+        if (!canAcquireBudget(head.byteLength)) {
+          scheduleWaiting(ctx.cid);
+          return;
+        }
+        ctx.queue.shift();
+        startAsyncUpload(ctx, head);
+        return;
+      }
+      ctx.queue.shift();
+      if (head.kind === 'msg') {
+        if (ctx.closed) { stats.discardedOnClose++; continue; }
+        emitNow(head.msg);
+      } else if (head.kind === 'syncUpload') {
+        if (ctx.closed) { stats.discardedOnClose++; continue; }
+        syncUploadBuffer(ctx.cid, head.id, head.sr, head.len, head.chans);
+        stats.completedUploads++;
+        markResource(ctx, head.id, head.version, 'ready', true);
+      } else if (head.kind === 'close') {
+        emitNow(head.msg);
+        contexts.delete(ctx.cid);
+        return;
+      }
+    }
+  }
+
+  function drainWaiting() {
+    if (!hook()) return;
+    let guard = waitingContexts.length;
+    while (waitingContexts.length > 0 && guard-- > 0) {
+      const cid = waitingContexts.shift();
+      const ctx = contexts.get(cid);
+      if (ctx) drainContext(ctx);
+    }
   }
 
   window.__xenNativeAudioTransport = {
@@ -70,43 +316,71 @@
     stamps: true, // batches carry the page's clock (lateness compensation)
     open(cid, o) {
       const sr = o.sampleRate || info.sampleRate || 48000;
-      send({ t: 'open', c: cid, sr });
+      const ctx = { cid, seq: 0, closed: false, queue: [], inFlight: null, resources: new Map() };
+      contexts.set(cid, ctx);
+      ctx.queue.push({ kind: 'msg', seq: ++ctx.seq, msg: { t: 'open', c: cid, sr } });
+      drainContext(ctx);
       return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2, worklets: !!info.worklets };
     },
     // non-ASCII only occurs inside JSON strings; \uXXXX keeps it intact through the web view's ASCII message path
     post(cid, text) {
+      const ctx = getContext(cid, true);
+      if (ctx.closed) return;
       const j = /[^\x00-\x7f]/.test(text)
         ? text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
         : text;
-      send({ t: 'post', c: cid, j });
+      ctx.queue.push({ kind: 'msg', seq: ++ctx.seq, msg: { t: 'post', c: cid, j } });
+      drainContext(ctx);
     },
     upload(cid, id, sr, len, chans) {
+      const ctx = getContext(cid, true);
+      if (ctx.closed) return;
+      const prev = ctx.resources.get(id);
+      const version = (prev ? prev.version : 0) + 1;
+      ctx.resources.set(id, { version, ready: false, state: 'queued' });
       const totalFloats = len * chans.length;
+      const byteLength = totalFloats * 4;
       const token = window.__xenDesktopToken || '';
-      // Large audio buffers (songs, Wave Editor clips, stems) bypass Base64 JSON IPC via raw planar Float32 POST.
-      if (totalFloats > 65536 && token && typeof XMLHttpRequest === 'function' && !queue.length) {
-        try {
-          const packed = new Float32Array(totalFloats);
-          for (let i = 0; i < chans.length; i++) packed.set(chans[i], i * len);
-          const xhr = new XMLHttpRequest();
-          const url = '/__xen_buffer?s=' + encodeURIComponent(session)
-            + '&c=' + encodeURIComponent(String(cid))
-            + '&id=' + encodeURIComponent(String(id))
-            + '&sr=' + encodeURIComponent(String(sr))
-            + '&len=' + encodeURIComponent(String(len))
-            + '&ch=' + encodeURIComponent(String(chans.length));
-          xhr.open('POST', url, false);
-          xhr.setRequestHeader('X-Xen-Token', token);
-          xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-          xhr.send(packed.buffer);
-          if (xhr.status === 200) return;
-        } catch (_) {}
+      const useAsync = asyncLargePcm && totalFloats >= asyncPcmMinFloats && !!token && typeof fetch === 'function';
+      if (useAsync) {
+        // Capture an immutable planar Float32 snapshot synchronously before returning to caller.
+        const packed = new Float32Array(totalFloats);
+        for (let i = 0; i < chans.length; i++) packed.set(chans[i], i * len);
+        ctx.queue.push({
+          kind: 'asyncUpload',
+          seq: ++ctx.seq,
+          id,
+          version,
+          sr,
+          len,
+          numChans: chans.length,
+          packed,
+          byteLength,
+          retriesLeft: asyncUploadRetries,
+          attemptSeq: 0,
+          applied: false,
+          budgetHeld: false,
+          controller: null,
+        });
+        drainContext(ctx);
+        return;
       }
-      send({ t: 'upload', c: cid, id, sr, len, ch: chans.map(b64) });
+      if (!ctx.inFlight && ctx.queue.length === 0 && hook()) {
+        syncUploadBuffer(cid, id, sr, len, chans);
+        stats.completedUploads++;
+        markResource(ctx, id, version, 'ready', true);
+        return;
+      }
+      const snap = chans.map((c) => new Float32Array(c));
+      ctx.queue.push({ kind: 'syncUpload', seq: ++ctx.seq, id, version, sr, len, chans: snap });
+      drainContext(ctx);
     },
     uploadBlob(cid, bid, u8) {
+      const ctx = contexts.get(cid);
+      // Never overtake queued/in-flight per-context commands; caller falls back cleanly to ordered inline JSON.
+      if (ctx && (ctx.closed || ctx.inFlight || ctx.queue.length > 0)) return false;
       const token = window.__xenDesktopToken || '';
-      if (!token || typeof XMLHttpRequest !== 'function' || queue.length) return false;
+      if (!token || typeof XMLHttpRequest !== 'function' || !hook()) return false;
       try {
         const body = (u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength)
           ? u8.buffer : u8.slice().buffer;
@@ -118,12 +392,15 @@
         xhr.setRequestHeader('X-Xen-Token', token);
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
         xhr.send(body);
-        return xhr.status === 200;
+        if (xhr.status === 200) { stats.binaryBlobs++; return true; }
+        return false;
       } catch (_) {
         return false;
       }
     },
     uploadBlobAsync(cid, bid, u8) {
+      const ctx = contexts.get(cid);
+      if (ctx && ctx.closed) return Promise.resolve(false);
       const token = window.__xenDesktopToken || '';
       if (!token || typeof fetch !== 'function') return Promise.resolve(false);
       try {
@@ -141,8 +418,62 @@
         return Promise.resolve(false);
       }
     },
-    resume(cid) { send({ t: 'run', c: cid, on: true }); },
-    suspend(cid) { send({ t: 'run', c: cid, on: false }); },
-    close(cid) { send({ t: 'close', c: cid }); },
+    resume(cid) {
+      const ctx = getContext(cid, true);
+      if (ctx.closed) return;
+      ctx.queue.push({ kind: 'msg', seq: ++ctx.seq, msg: { t: 'run', c: cid, on: true } });
+      drainContext(ctx);
+    },
+    suspend(cid) {
+      const ctx = getContext(cid, true);
+      if (ctx.closed) return;
+      ctx.queue.push({ kind: 'msg', seq: ++ctx.seq, msg: { t: 'run', c: cid, on: false } });
+      drainContext(ctx);
+    },
+    close(cid) {
+      const ctx = getContext(cid, true);
+      if (ctx.closed) return;
+      ctx.closed = true;
+      if (ctx.inFlight) {
+        const inflight = ctx.inFlight;
+        ctx.inFlight = null;
+        releaseUploadBudget(inflight);
+        try { if (inflight.controller) inflight.controller.abort(); } catch (_) {}
+        markResource(ctx, inflight.id, inflight.version, 'aborted', false);
+      }
+      if (ctx.queue.length > 0) {
+        for (const item of ctx.queue) {
+          if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
+            markResource(ctx, item.id, item.version, 'aborted', false);
+          }
+        }
+        stats.discardedOnClose += ctx.queue.length;
+        ctx.queue.length = 0;
+      }
+      ctx.queue.push({ kind: 'close', seq: ++ctx.seq, msg: { t: 'close', c: cid } });
+      drainContext(ctx);
+      drainWaiting();
+    },
+    stats() {
+      let queued = 0;
+      for (const ctx of contexts.values()) queued += ctx.queue.length;
+      return {
+        session,
+        asyncLargePcm,
+        maxInFlightUploads,
+        maxInFlightBytes,
+        inFlightUploads: activeAsyncUploads,
+        inFlightBytes: activeAsyncBytes,
+        queued,
+        ...stats,
+      };
+    },
+    getContextState(cid) {
+      const ctx = contexts.get(cid);
+      if (!ctx) return null;
+      const resources = {};
+      for (const [id, r] of ctx.resources.entries()) resources[id] = { ...r };
+      return { cid: ctx.cid, seq: ctx.seq, closed: ctx.closed, queued: ctx.queue.length, hasInFlight: !!ctx.inFlight, resources };
+    },
   };
 })();

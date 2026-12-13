@@ -45,6 +45,7 @@ public:
     void uploadBlob (int id, const void* data, size_t size);        // binary blob sideband for worklet messages (thread-safe)
     void collect();                                            // frees spent commands and removed nodes
     std::vector<OutEvent> takeEvents();
+    void recyclePcm (std::vector<float>&& buf) noexcept { ctx.recyclePcmChunk (std::move (buf)); }
 
     // audio thread: any block size
     void render (float* const* out, int channels, int frames);
@@ -61,6 +62,7 @@ public:
     double timeShiftMs() const { return timeShift.load (std::memory_order_relaxed) * 1000.0; }
     double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
     uint64_t droppedControlBatches() const { return droppedDroppable.load (std::memory_order_relaxed); }
+    uint64_t droppedPcmChunks() const { return ctx.pcmDroppedChunks.load (std::memory_order_relaxed); }
 
 private:
     void apply (Command& c);

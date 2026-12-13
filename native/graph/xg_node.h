@@ -1,5 +1,7 @@
 #pragma once
 #include "xg_core.h"
+#include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <map>
@@ -183,25 +185,45 @@ public:
         uint8_t* data() const noexcept { return storage ? storage->data() : nullptr; }
         size_t size() const noexcept { return storage ? storage->size : 0; }
     };
+    static constexpr size_t kMaxAudioBlobs = 64;
+    static constexpr size_t kPcmPoolSlots = 32;                // power of 2: fixed pre-allocated PCM chunks for StreamOutNode
+
     void addBlobAudioThread (int id, std::shared_ptr<BlobStorage> blob)
     {
-        auto it = audioBlobs.find (id);
-        if (it != audioBlobs.end())
+        size_t freeIdx = kMaxAudioBlobs;
+        size_t oldestIdx = 0;
+        for (size_t i = 0; i < kMaxAudioBlobs; ++i)
         {
-            if (it->second.storage) retire (std::move (it->second.storage));
-            it->second.storage = std::move (blob);
-            return;
+            if (audioBlobSlots[i].used)
+            {
+                if (audioBlobSlots[i].id == id)
+                {
+                    if (audioBlobSlots[i].blob.storage) retire (std::move (audioBlobSlots[i].blob.storage));
+                    audioBlobSlots[i].blob.storage = std::move (blob);
+                    return;
+                }
+                if (! audioBlobSlots[oldestIdx].used || audioBlobSlots[i].id < audioBlobSlots[oldestIdx].id)
+                    oldestIdx = i;
+            }
+            else if (freeIdx == kMaxAudioBlobs)
+            {
+                freeIdx = i;
+            }
         }
-        // Bound orphan blobs (e.g. cancelled async HOLD_TIMBRE/load uploads) and retire off the RT heap.
-        while (audioBlobs.size() >= 64)
+        if (freeIdx == kMaxAudioBlobs)
         {
-            auto oldest = audioBlobs.begin();
-            for (auto cur = audioBlobs.begin(); cur != audioBlobs.end(); ++cur)
-                if (cur->first < oldest->first) oldest = cur;
-            if (oldest->second.storage) retire (std::move (oldest->second.storage));
-            audioBlobs.erase (oldest);
+            // Evict oldest orphan blob ID off the RT heap via retirement ring.
+            if (audioBlobSlots[oldestIdx].blob.storage) retire (std::move (audioBlobSlots[oldestIdx].blob.storage));
+            audioBlobSlots[oldestIdx].used = false;
+            audioBlobSlots[oldestIdx].id = 0;
+            if (audioBlobCount > 0) --audioBlobCount;
+            ++blobEvictions;
+            freeIdx = oldestIdx;
         }
-        audioBlobs[id] = { std::move (blob) };
+        audioBlobSlots[freeIdx].id = id;
+        audioBlobSlots[freeIdx].used = true;
+        audioBlobSlots[freeIdx].blob = { std::move (blob) };
+        ++audioBlobCount;
     }
     void addBlob (int id, std::shared_ptr<BlobStorage> blob)
     {
@@ -210,11 +232,16 @@ public:
     }
     RawBlob takeBlob (int id)
     {
-        if (auto it = audioBlobs.find (id); it != audioBlobs.end())
+        for (size_t i = 0; i < kMaxAudioBlobs; ++i)
         {
-            RawBlob b = std::move (it->second);
-            audioBlobs.erase (it);
-            return b;
+            if (audioBlobSlots[i].used && audioBlobSlots[i].id == id)
+            {
+                RawBlob b = std::move (audioBlobSlots[i].blob);
+                audioBlobSlots[i].used = false;
+                audioBlobSlots[i].id = 0;
+                if (audioBlobCount > 0) --audioBlobCount;
+                return b;
+            }
         }
         std::lock_guard<std::mutex> l (blobMutex);
         auto it = blobs.find (id);
@@ -222,6 +249,60 @@ public:
         RawBlob b = std::move (it->second);
         blobs.erase (it);
         return b;
+    }
+
+    // Message-thread setup: pre-allocate fixed PCM chunk buffers for StreamOutNode so process() never allocates.
+    void initPcmPool (size_t floatsPerChunk)
+    {
+        if (pcmPoolInitialized || floatsPerChunk == 0) return;
+        pcmChunkFloats = floatsPerChunk;
+        pcmFreeList.reserve (kPcmPoolSlots);
+        for (size_t i = 0; i < kPcmPoolSlots - 1; ++i)
+            pcmFreeList.emplace_back (floatsPerChunk, 0.0f);
+        pcmPoolInitialized = true;
+    }
+
+    // Audio thread: lock-free acquire of a recycled PCM buffer (returns false on consumer backpressure).
+    bool acquirePcmChunk (std::vector<float>& outBuf) noexcept
+    {
+        if (pcmFreeList.empty())
+            drainReturnedPcmChunks();
+        if (pcmFreeList.empty())
+            return false;
+        outBuf.swap (pcmFreeList.back());
+        pcmFreeList.pop_back();
+        return true;
+    }
+
+    // Audio thread: return an unsent/dropped PCM buffer directly to the audio-thread free list (zero free).
+    void returnPcmChunkAudioThread (std::vector<float>&& buf) noexcept
+    {
+        if (buf.size() == pcmChunkFloats && pcmFreeList.size() < kPcmPoolSlots)
+            pcmFreeList.push_back (std::move (buf));
+    }
+
+    // Message/consumer thread: lock-free SPSC return of a consumed PCM buffer back to the audio thread.
+    void recyclePcmChunk (std::vector<float>&& buf) noexcept
+    {
+        if (! pcmPoolInitialized || buf.size() != pcmChunkFloats) return;
+        const size_t h = pcmRetHead.load (std::memory_order_relaxed);
+        const size_t next = (h + 1) & (kPcmPoolSlots - 1);
+        if (next == pcmRetTail.load (std::memory_order_acquire))
+            return; // ring full; caller drops vector on consumer thread
+        pcmRetRing[h] = std::move (buf);
+        pcmRetHead.store (next, std::memory_order_release);
+    }
+
+    void drainReturnedPcmChunks() noexcept
+    {
+        size_t t = pcmRetTail.load (std::memory_order_relaxed);
+        const size_t h = pcmRetHead.load (std::memory_order_acquire);
+        while (t != h && pcmFreeList.size() < kPcmPoolSlots)
+        {
+            pcmFreeList.push_back (std::move (pcmRetRing[t]));
+            t = (t + 1) & (kPcmPoolSlots - 1);
+        }
+        pcmRetTail.store (t, std::memory_order_release);
     }
 
     // render one quantum into `out` (destination channels, kQuantum frames each)
@@ -234,16 +315,25 @@ public:
     Node* destination = nullptr;
     std::function<void (const OutEvent&)> onEvent;             // optional: called instead of queueing
     std::shared_ptr<void> materialPhaseBank;                   // per-context LRU PCM bank for xen-material-phase-v1
+    std::atomic<uint64_t> pcmDroppedChunks { 0 };
+    uint64_t blobEvictions = 0;
 
     void emit (OutEvent e) { if (onEvent) onEvent (e); else events.push_back (std::move (e)); }
 
 private:
+    struct BlobSlot { int id = 0; bool used = false; RawBlob blob; };
     std::unordered_map<int, std::unique_ptr<Node>> nodes;
     std::unordered_map<int, std::shared_ptr<const BufferData>> buffers;
     std::unordered_map<int, std::shared_ptr<const struct PeriodicWaveTables>> waves;
-    std::unordered_map<int, RawBlob> audioBlobs;               // lock-free audio-thread blob table (delivered via Batch)
+    std::array<BlobSlot, kMaxAudioBlobs> audioBlobSlots {};    // fixed zero-alloc audio-thread blob table (P12.4)
+    size_t audioBlobCount = 0;
     std::mutex blobMutex;
     std::unordered_map<int, RawBlob> blobs;
+    bool pcmPoolInitialized = false;
+    size_t pcmChunkFloats = 0;
+    std::vector<std::vector<float>> pcmFreeList;
+    std::array<std::vector<float>, kPcmPoolSlots> pcmRetRing;
+    std::atomic<size_t> pcmRetHead { 0 }, pcmRetTail { 0 };
     std::vector<Node*> autoPull;
     std::vector<Node*> sources;
     std::vector<int> deadScratch;

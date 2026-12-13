@@ -36,7 +36,11 @@ WorkletNode::WorkletNode (Context& c, std::string name, int numInputs, int numOu
 WorkletNode::~WorkletNode()
 {
     nativeProc.reset();
-    if (processor && ctx.scriptHost) ctx.scriptHost->destroy (processor);
+    if (processor && ctx.scriptHost)
+    {
+        ctx.scriptHost->destroy (processor);
+        processor = nullptr;
+    }
 }
 
 double WorkletNode::tailTime() const
@@ -88,8 +92,10 @@ void WorkletNode::construct()
 
 void WorkletNode::finish (bool error, const std::string& message)
 {
+    if (state == State::Finished) return;
     const bool wasRunning = state == State::Running;
     state = State::Finished;
+    pendingMessages.clear();
     if (error)
     {
         OutEvent e { OutEvent::Kind::Message };
@@ -189,6 +195,7 @@ StreamOutNode::StreamOutNode (Context& c) : Node (c, 1, 0), chunk ((size_t) kChu
     type = "streamout";
     channelCount = 2;
     countMode = CountMode::Explicit;
+    c.initPcmPool ((size_t) kChunk * 2);
 }
 
 bool StreamOutNode::setProp (const std::string& name, Value& v)
@@ -209,10 +216,26 @@ void StreamOutNode::process()
         chunk[(size_t) fill * 2 + 1] = in.silent ? 0.0f : r[i];
         if (++fill == kChunk)
         {
-            OutEvent e { OutEvent::Kind::Pcm };
-            e.node = id;
-            e.data = chunk;
-            ctx.emit (std::move (e));
+            std::vector<float> nextChunk;
+            if (ctx.acquirePcmChunk (nextChunk))
+            {
+                OutEvent e { OutEvent::Kind::Pcm };
+                e.node = id;
+                e.data.swap (chunk);
+                chunk.swap (nextChunk);
+                ctx.emit (std::move (e));
+            }
+            else
+            {
+                const uint64_t dropped = ctx.pcmDroppedChunks.fetch_add (1, std::memory_order_relaxed) + 1;
+                if (dropped == 1 || (dropped & 15) == 0)
+                {
+                    OutEvent err { OutEvent::Kind::Message };
+                    err.node = id;
+                    err.text = "{\"k\":\"pcmoverflow\",\"dropped\":" + std::to_string (dropped) + "}";
+                    ctx.emit (std::move (err));
+                }
+            }
             fill = 0;
         }
     }

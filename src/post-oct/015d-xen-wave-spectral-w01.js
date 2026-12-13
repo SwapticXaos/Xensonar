@@ -259,7 +259,7 @@ function retire(chans){
  return retired.size;
 }
 /** diagnostics: what the cache holds right now */
-function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size,nativeActive:nativeActive.size,nativeInFlight:nativeActive.size}}
+function stats(){let entries=0,bytes=0,pcmPinned=0;for(const m of stateCache.values())for(const e of m.values()){entries++;bytes+=entryBytes(e);if(e.chans)pcmPinned++}return {states:stateCache.size,entries,bytes,pcmPinned,queued:queue.size,nativeActive:nativeActive.size,nativeInFlight:nativeActive.size,nativeRunning:nativeServerRunning}}
 // row → bin mapping for one lane (top row = highest frequency)
 /* vlo … vhi = the visible part of the log axis (vertical zoom; 0 … 1 = 30 Hz … maxHz) */
 function rowMap(laneH,sampleRate,vlo=0,vhi=1){
@@ -399,7 +399,18 @@ function evictOneFromMap(map){
 // Track per-request handles with AbortController + generation guards so late
 // responses or aborts never leak slots or trigger unwanted JS fallback restarts.
 const nativeActive=new Set(),nativeInFlightByEntry=new WeakMap(),MAX_NATIVE_REQUESTS=2;
-let nextNativeGen=1;
+let nextNativeGen=1,nativeServerRunning=0;
+const nativeSpecSession='spec-'+Math.random().toString(36).slice(2)+'-'+Date.now().toString(36);
+function currentNativeSession(){return (root.__xenNativeAudioTransport&&root.__xenNativeAudioTransport.session)||root.__XenDesktop?.session||nativeSpecSession}
+function notifyServerCancel(req){
+ if(!req||!req.jobId||req.cancelSent||typeof root.fetch!=='function')return;
+ req.cancelSent=true;
+ const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
+ const hdrs={'Content-Type':'application/octet-stream','X-Xen-Session':req.session,'X-Xen-Job-Id':req.jobId};
+ if(tok)hdrs['X-Xen-Token']=tok;
+ const qs='?s='+encodeURIComponent(req.session)+'&job='+encodeURIComponent(req.jobId);
+ try{Promise.resolve(root.fetch('/__xen_dsp_cancel'+qs,{method:'POST',headers:hdrs,body:''})).catch(()=>{})}catch{}
+}
 function cancelEntry(e){
  if(!e)return;
  e.nativeCancelled=true;
@@ -408,6 +419,7 @@ function cancelEntry(e){
  const req=nativeInFlightByEntry.get(e);
  if(req&&!req.aborted){
   req.aborted=true;
+  notifyServerCancel(req);
   try{req.controller?.abort()}catch{}
  }
 }
@@ -493,18 +505,22 @@ async function runNative(e){
  e.nativeGen=gen;
  const AC=typeof root.AbortController==='function'?root.AbortController:(typeof AbortController==='function'?AbortController:null);
  const controller=AC?new AC():null;
- const req={entry:e,gen,controller,aborted:false};
+ const session=currentNativeSession(),jobId='spec-'+gen;
+ const req={entry:e,gen,session,jobId,controller,aborted:false,cancelSent:false};
  nativeActive.add(req);
  nativeInFlightByEntry.set(e,req);
  queue.delete(e);
+ let serverDispatched=false;
  try{
   const payload=buildNativeSpecPayload(e);
   if(!payload)throw Error('missing spectrogram PCM');
   const tok=(root.__xenDesktopToken||root.__XenDesktop?.token)||'';
-  const hdrs={'Content-Type':'application/octet-stream'};
+  const hdrs={'Content-Type':'application/octet-stream','X-Xen-Session':session,'X-Xen-Job-Id':jobId};
   if(tok)hdrs['X-Xen-Token']=tok;
   const fetchOpts={method:'POST',headers:hdrs,body:payload};
   if(controller)fetchOpts.signal=controller.signal;
+  nativeServerRunning++;
+  serverDispatched=true;
   const resp=await root.fetch('/__xen_dsp_spectrogram',fetchOpts);
   if(req.aborted||e.nativeCancelled||e.nativeGen!==gen||e.complete)return;
   if(!resp||!resp.ok)throw Error('native spectrogram http '+(resp?resp.status:0));
@@ -536,6 +552,7 @@ async function runNative(e){
   e.nativeFailed=true;
   if(!e.nativeCancelled&&!e.complete&&e.chans)queue.add(e);
  }finally{
+  if(serverDispatched&&nativeServerRunning>0)nativeServerRunning--;
   nativeActive.delete(req);
   if(nativeInFlightByEntry.get(e)===req)nativeInFlightByEntry.delete(e);
   if(queue.size&&!paused)schedule();

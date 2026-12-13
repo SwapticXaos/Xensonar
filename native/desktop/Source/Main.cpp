@@ -19,6 +19,7 @@
 #include "xg_extract.h"
 #include "xg_timbre.h"
 #include "xg_spectrogram.h"
+#include "SpectrogramJobRegistry.h"
 
 class MainWindow : public IconWindow, private juce::Timer
 {
@@ -423,6 +424,8 @@ public:
         // Wire authenticated loopback POST routes (file exports via native Save dialog + large raw Float32 audio buffers)
         juce::Component::SafePointer<ShellComponent> shellPtr (main->getShell());
         auto coord = server->getShutdownCoordinator();
+        auto specJobs = std::make_shared<xen::SpectrogramJobRegistry>();
+        spectrogramJobs = specJobs;
         auto* eng = engine.get();
         auto dispatchToMessageThread = [] (std::function<void()> fn) -> bool
         {
@@ -430,7 +433,7 @@ public:
                 return false;
             return juce::MessageManager::callAsync (std::move (fn));
         };
-        server->setPostHandler ([shellPtr, coord, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
+        server->setPostHandler ([shellPtr, coord, specJobs, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
         {
             const auto params = parseQuery (req.query);
             if (req.path == "/__xen_save")
@@ -713,6 +716,24 @@ public:
                 return resp;
             }
 
+            if (req.path == "/__xen_dsp_cancel")
+            {
+                const auto session = req.headers.getValue ("x-xen-session", params.getValue ("s", "default")).toStdString();
+                const auto jobId = req.headers.getValue ("x-xen-job-id", params.getValue ("job", {})).toStdString();
+                bool matched = false;
+                if (jobId == "*")
+                    matched = specJobs->cancelSession (session) > 0;
+                else if (! jobId.empty())
+                    matched = specJobs->cancel (session, jobId);
+
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("ok", true);
+                o->setProperty ("matched", matched);
+                o->setProperty ("active", (int) specJobs->activeCount());
+                o->setProperty ("cancelledTotal", (juce::int64) specJobs->cancelledCount());
+                return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
+            }
+
             if (req.path == "/__xen_dsp_spectrogram")
             {
                 xg::SpectrogramRequest sreq;
@@ -725,9 +746,19 @@ public:
                     return { 400, "application/json; charset=utf-8", juce::JSON::toString (juce::var (o)) };
                 }
 
-                const auto spec = xg::computeSpectrogramNative (sreq, [coord] { return coord->isShuttingDown(); });
+                const auto session = req.headers.getValue ("x-xen-session", params.getValue ("s", "default")).toStdString();
+                const auto jobId = req.headers.getValue ("x-xen-job-id", params.getValue ("job", {})).toStdString();
+                auto job = specJobs->begin (session, jobId);
+                auto jobTok = job.token;
+                const auto spec = xg::computeSpectrogramNative (sreq, [coord, jobTok] {
+                    return coord->isShuttingDown() || (jobTok && jobTok->load (std::memory_order_acquire));
+                });
                 if (spec.cancelled)
-                    return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                {
+                    if (coord->isShuttingDown())
+                        return { 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}" };
+                    return { 499, "application/json; charset=utf-8", "{\"ok\":false,\"cancelled\":true,\"error\":\"cancelled\"}" };
+                }
                 if (! spec.ok || spec.levels.empty())
                 {
                     auto* o = new juce::DynamicObject();
@@ -963,18 +994,23 @@ public:
     void shutdown() override
     {
         // Keep dependencies alive even when JUCE exits without a normal quit request.
+        if (spectrogramJobs)
+            spectrogramJobs->cancelAll();
         if (server)
             server->beginShutdown (-1, -1);
         main = nullptr;
         rack = nullptr;
         server = nullptr;
         engine = nullptr;
+        spectrogramJobs.reset();
     }
 
     void systemRequestedQuit() override
     {
         if (quitRetryScheduled)
             return;
+        if (spectrogramJobs)
+            spectrogramJobs->cancelAll();
         // First close admission and cancel requests. Keep pumping UI messages
         // while any worker is still returning or releasing its plug-in.
         if (! server || server->beginShutdown (10, 0))
@@ -1003,6 +1039,7 @@ public:
 
 private:
     bool quitRetryScheduled = false;
+    std::shared_ptr<xen::SpectrogramJobRegistry> spectrogramJobs;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;
     std::unique_ptr<RackWindow> rack;

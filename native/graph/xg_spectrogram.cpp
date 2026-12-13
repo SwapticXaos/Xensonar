@@ -299,6 +299,11 @@ SpectrogramResult computeSpectrogramNative (
     const bool stereo = req.channels == 2;
     const bool packed = (req.flags & 1u) != 0;
 
+    if (isCancelled && isCancelled())
+    {
+        res.cancelled = true;
+        return res;
+    }
     res.levels.assign ((size_t) W * (size_t) H, 0);
 
     const FftPlan plan (N);
@@ -324,7 +329,7 @@ SpectrogramResult computeSpectrogramNative (
 
         for (int x = xBegin; x < xEnd; ++x)
         {
-            if (((x - xBegin) & 31) == 0 && isCancelled && isCancelled())
+            if (((x - xBegin) & 7) == 0 && isCancelled && isCancelled())
             {
                 cancelled.store (true, std::memory_order_relaxed);
                 return;

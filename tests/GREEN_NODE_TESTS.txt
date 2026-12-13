@@ -200,3 +200,5 @@ native_port_order.test.cjs
 native_resample_antialias.test.cjs
 forge_snapshot_plan.test.cjs
 desktop_bridge_p10.test.cjs
+worklet_probe_p11a.test.cjs
+native_transport_order.test.cjs

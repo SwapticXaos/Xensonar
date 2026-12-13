@@ -151,7 +151,7 @@
       if (!(d > 0)) throw new RangeError('setValueCurveAtTime: duration must be > 0');
       const c = Float32Array.from(curve);
       this._insert({ type: 'curve', time: t, duration: d, curve: c, value: c[c.length - 1] });
-      this._cmd('setValueCurve', floatArray(c), t, d); return this;
+      this._cmd('setValueCurve', this._node.context._encodeFloat32Curve(c), t, d); return this;
     }
     cancelScheduledValues(t) {
       this._check(t);
@@ -441,7 +441,7 @@
     get curve() { return this._curve; }
     set curve(c) {
       this._curve = c ? Float32Array.from(c) : null;
-      this._ctx._send(['prop', this._id, 'curve', c ? floatArray(this._curve) : []]);
+      this._ctx._send(['prop', this._id, 'curve', c ? this._ctx._encodeFloat32Curve(this._curve) : []]);
     }
     get oversample() { return this._oversample; }
     set oversample(v) { if (!['none', '2x', '4x'].includes(v)) return; this._oversample = v; this._ctx._send(['prop', this._id, 'oversample', v]); }
@@ -1350,6 +1350,18 @@
         q.unshift(['stamp', this._clockFrame(), wallNow()]);
       }
       this._transport.post(this._cid, JSON.stringify(q));
+    }
+    _encodeFloat32Curve(f32) {
+      // Curves >= 256 floats (1 KiB) bypass JSON float serialization via binary Float32 blob sideband
+      // when the active transport provides synchronous uploadBlob (offline recorder / A/B transports stay JSON).
+      if (f32 && f32.length >= 256 && this._transport && typeof this._transport.uploadBlob === 'function') {
+        const bid = this._nextBlobId++;
+        const u8 = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength);
+        if (this._transport.uploadBlob(this._cid, bid, u8)) {
+          return { $f32blob: bid, byteOffset: 0, length: f32.length };
+        }
+      }
+      return floatArray(f32);
     }
     _forgetCopy(id) {
       const copy = this._comparisonCopies.get(id);

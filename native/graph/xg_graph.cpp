@@ -203,8 +203,8 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
     nodes.reserve (8192);
     buffers.reserve (1024);
     waves.reserve (256);
-    audioBlobs.reserve (64);
     retired.reserve (1024);
+    events.reserve (128);
     autoPull.reserve (1024); sources.reserve (4096); deadScratch.reserve (4096); releasedIds.reserve (4096);
     finishedSources.reserve (4096); tailNodes.reserve (4096); work.reserve (4096);
     auto d = std::make_unique<DestinationNode> (*this, destinationChannels);
@@ -215,9 +215,22 @@ Context::Context (double sr, int destinationChannels) : sampleRate (sr)
 
 Context::~Context()
 {
-    audioBlobs.clear();
-    std::lock_guard<std::mutex> l (blobMutex);
-    blobs.clear();
+    // Destroy all nodes (including overflow garbage) while scriptHost is still alive.
+    nodes.clear();
+    garbage.clear();
+    retired.clear();
+    for (auto& slot : audioBlobSlots)
+    {
+        slot.used = false;
+        slot.id = 0;
+        slot.blob.storage.reset();
+    }
+    audioBlobCount = 0;
+    {
+        std::lock_guard<std::mutex> l (blobMutex);
+        blobs.clear();
+    }
+    scriptHost.reset();
 }
 
 void Context::addNode (std::unique_ptr<Node> n)

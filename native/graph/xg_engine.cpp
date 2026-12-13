@@ -28,6 +28,12 @@ struct Json
     double numAt (size_t k, double d = std::numeric_limits<double>::quiet_NaN()) const { auto* j = at (k); return j ? j->num (d) : d; }
     int intAt (size_t k, int d = -1) const { auto* j = at (k); return j ? j->i (d) : d; }
     std::string strAt (size_t k) const { auto* j = at (k); return j && j->t == T::Str ? j->s : std::string(); }
+    const Json* get (const char* k) const
+    {
+        if (t != T::Obj || ! k) return nullptr;
+        for (const auto& kv : o) if (kv.first == k) return &kv.second;
+        return nullptr;
+    }
 };
 
 struct Reader
@@ -330,21 +336,57 @@ bool Engine::post (const std::string& text, std::string* error)
     Json root = r.value();
     if (! r.ok || root.t != Json::T::Arr) { if (error) *error = "bad json"; return false; }
     auto batch = std::make_unique<Batch>();
-    // Drain any HTTP-uploaded binary blobs into this batch so the audio thread receives them lock-free.
+    // Drain any HTTP-uploaded binary blobs into this batch. Blobs referenced as $f32blob curves
+    // are consumed directly here on the message thread (zero RT allocation, immediate release);
+    // remaining blobs are forwarded lock-free to the audio thread before batch commands.
     std::vector<StagedBlob> incomingBlobs;
     {
         std::lock_guard<std::mutex> l (stagedBlobMutex);
         if (! stagedBlobs.empty()) incomingBlobs.swap (stagedBlobs);
     }
-    batch->commands.reserve (root.a.size() + incomingBlobs.size());
-    for (auto& sb : incomingBlobs)
+    auto consumeFloat32Blob = [&] (const Json* node, std::vector<float>& out) -> bool
     {
-        Command bc { Command::Op::Blob };
-        bc.a = sb.id;
-        bc.blob = std::move (sb.blob);
-        batch->droppable = false;
-        batch->commands.push_back (std::move (bc));
-    }
+        if (! node || node->t != Json::T::Obj) return false;
+        const Json* bidNode = node->get ("$f32blob");
+        if (! bidNode || bidNode->t != Json::T::Num) return false;
+        const int bid = (int) bidNode->n;
+        const Json* offNode = node->get ("byteOffset");
+        const Json* lenNode = node->get ("length");
+        const double rawOff = offNode ? offNode->num (0) : 0.0;
+        if (! std::isfinite (rawOff) || rawOff < 0.0) { out.clear(); return true; }
+        const size_t byteOffset = (size_t) rawOff;
+        if ((byteOffset & 3u) != 0) { out.clear(); return true; }
+        for (auto& sb : incomingBlobs)
+        {
+            if (sb.id == bid && sb.blob)
+            {
+                auto storage = std::move (sb.blob);            // consume & free on message thread
+                if (byteOffset <= storage->size)
+                {
+                    const size_t avail = (storage->size - byteOffset) / sizeof (float);
+                    size_t count = avail;
+                    if (lenNode && lenNode->t == Json::T::Num)
+                    {
+                        const double rawLen = lenNode->n;
+                        count = (std::isfinite (rawLen) && rawLen >= 0.0)
+                            ? std::min (avail, (size_t) rawLen) : (size_t) 0;
+                    }
+                    out.resize (count);
+                    if (count > 0)
+                        std::memcpy (out.data(), storage->data() + byteOffset, count * sizeof (float));
+                }
+                else
+                {
+                    out.clear();
+                }
+                return true;
+            }
+        }
+        out.clear();
+        return true;
+    };
+    std::vector<Command> parsedCommands;
+    parsedCommands.reserve (root.a.size());
     double stampTime = -1.0;  // stamps precede commands in live batches
     for (auto& j : root.a)
     {
@@ -359,7 +401,16 @@ bool Engine::post (const std::string& text, std::string* error)
             const std::string type = j.strAt (2);
             std::map<std::string, Value> options;
             if (auto* o = j.at (3); o && o->t == Json::T::Obj)
-                for (auto& [k, v] : o->o) options[k] = toValue (v);
+            {
+                for (auto& [k, v] : o->o)
+                {
+                    std::vector<float> curveBuf;
+                    if (k == "curve" && consumeFloat32Blob (&v, curveBuf))
+                        options[k] = Value::array (std::move (curveBuf));
+                    else
+                        options[k] = toValue (v);
+                }
+            }
             c.node = createNode (ctx, type, options);
             if (! c.node) { if (error) *error = "unknown node type " + type; continue; }
             c.node->id = c.a;
@@ -429,7 +480,15 @@ bool Engine::post (const std::string& text, std::string* error)
             const bool liveTarget = c.method == "setTarget" && stampTime >= 0.0
                                  && j.numAt (7, 0) == 0 && j.numAt (5) <= stampTime + 0.015;
             if (c.method != "set" && ! liveTarget) batch->droppable = false;
-            if (c.method == "setValueCurve") { c.value = Value::array (floats (j.at (4))); c.x = j.numAt (5); c.y = j.numAt (6); }
+            if (c.method == "setValueCurve")
+            {
+                std::vector<float> curveBuf;
+                if (consumeFloat32Blob (j.at (4), curveBuf))
+                    c.value = Value::array (std::move (curveBuf));
+                else
+                    c.value = Value::array (floats (j.at (4)));
+                c.x = j.numAt (5); c.y = j.numAt (6);
+            }
             else if (c.method == "rate") c.flag = j.strAt (4) != "k-rate";
             else { c.x = j.numAt (4); c.y = j.numAt (5); c.z = j.numAt (6); c.w = j.numAt (7); }
         }
@@ -439,7 +498,14 @@ bool Engine::post (const std::string& text, std::string* error)
             c.op = Command::Op::Prop;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
-            if (auto* v = j.at (3)) c.value = toValue (*v);
+            if (auto* v = j.at (3))
+            {
+                std::vector<float> curveBuf;
+                if (c.name == "curve" && consumeFloat32Blob (v, curveBuf))
+                    c.value = Value::array (std::move (curveBuf));
+                else
+                    c.value = toValue (*v);
+            }
             auto t = types.find (c.a);
             if (t != types.end() && t->second == "convolver" && (c.name == "buffer" || c.name == "normalize"))
             {
@@ -566,8 +632,20 @@ bool Engine::post (const std::string& text, std::string* error)
         }
         else if (op == "close") { batch->droppable = false; c.op = Command::Op::Close; }
         else continue;
-        batch->commands.push_back (std::move (c));
+        parsedCommands.push_back (std::move (c));
     }
+    batch->commands.reserve (parsedCommands.size() + incomingBlobs.size());
+    for (auto& sb : incomingBlobs)
+    {
+        if (! sb.blob) continue;
+        Command bc { Command::Op::Blob };
+        bc.a = sb.id;
+        bc.blob = std::move (sb.blob);
+        batch->droppable = false;
+        batch->commands.push_back (std::move (bc));
+    }
+    for (auto& cmd : parsedCommands)
+        batch->commands.push_back (std::move (cmd));
     enqueue (batch.release());
     return true;
 }
@@ -708,6 +786,10 @@ void Engine::renderQuantum (float* const* out, int ch)
     rendered.fetch_add (kQuantum, std::memory_order_release);
     if (! ctx.events.empty() && eventLock.try_lock())
     {
+        static constexpr size_t kMaxPendingPcm = 24;
+        size_t pendingPcm = 0;
+        for (const auto& pe : pendingEvents)
+            if (pe.kind == OutEvent::Kind::Pcm) ++pendingPcm;
         size_t keep = 0;
         for (size_t ei = 0; ei < ctx.events.size(); ++ei)
         {
@@ -735,6 +817,26 @@ void Engine::renderQuantum (float* const* out, int ch)
                 {
                     if (auto* an = dynamic_cast<AnalyserNode*> (ctx.node (e.node)); an && an->pendingSnapshotBuf.empty())
                         an->pendingSnapshotBuf.swap (e.data);
+                }
+            }
+            else if (e.kind == OutEvent::Kind::Pcm)
+            {
+                if (pendingPcm < kMaxPendingPcm && pendingEvents.size() < 4096)
+                {
+                    pendingEvents.push_back (std::move (e));
+                    ++pendingPcm;
+                }
+                else
+                {
+                    ctx.returnPcmChunkAudioThread (std::move (e.data));
+                    const uint64_t dropped = ctx.pcmDroppedChunks.fetch_add (1, std::memory_order_relaxed) + 1;
+                    if ((dropped == 1 || (dropped & 15) == 0) && pendingEvents.size() < 4096)
+                    {
+                        OutEvent err { OutEvent::Kind::Message };
+                        err.node = e.node;
+                        err.text = "{\"k\":\"pcmoverflow\",\"dropped\":" + std::to_string (dropped) + "}";
+                        pendingEvents.push_back (std::move (err));
+                    }
                 }
             }
             else if (pendingEvents.size() < 4096)
