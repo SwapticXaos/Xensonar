@@ -32,6 +32,10 @@
   const asyncPcmMinFloats = info.asyncPcmMinFloats > 0 ? info.asyncPcmMinFloats : 65536;
   const maxInFlightUploads = info.maxInFlightUploads > 0 ? info.maxInFlightUploads : 2;
   const maxInFlightBytes = info.maxInFlightBytes > 0 ? info.maxInFlightBytes : (64 * 1024 * 1024);
+  const maxBufferedPcmUploads = Number.isSafeInteger(info.maxBufferedPcmUploads) && info.maxBufferedPcmUploads > 0
+    ? info.maxBufferedPcmUploads : 16;
+  const maxBufferedPcmBytes = Number.isSafeInteger(info.maxBufferedPcmBytes) && info.maxBufferedPcmBytes > 0
+    ? info.maxBufferedPcmBytes : (128 * 1024 * 1024);
   const asyncUploadFallback = info.asyncUploadFallback !== false;
   const asyncUploadRetries = Number.isInteger(info.asyncUploadRetries) && info.asyncUploadRetries >= 0
     ? info.asyncUploadRetries : 1;
@@ -41,6 +45,7 @@
   const waitingContexts = [];       // FIFO of cid waiting for backend hook or async upload budget
   let hooked = false, hookTimer = 0;
   let activeAsyncUploads = 0, activeAsyncBytes = 0;
+  let bufferedPcmUploads = 0, bufferedPcmBytes = 0;
 
   const stats = {
     completedUploads: 0,
@@ -49,6 +54,7 @@
     fallbacks: 0,
     discardedOnClose: 0,
     discardedOnError: 0,
+    rejectedPcmUploads: 0,
     binaryBlobs: 0,
   };
 
@@ -152,6 +158,15 @@
     return true;
   }
 
+  function releasePcmSnapshot(op) {
+    if (op.snapshotBytes == null) return;
+    bufferedPcmUploads--;
+    bufferedPcmBytes -= op.snapshotBytes;
+    op.snapshotBytes = null;
+    if (op.kind === 'asyncUpload') op.packed = null;
+    else op.chans = null;
+  }
+
   function markResource(ctx, id, version, state, ready) {
     const cur = ctx.resources.get(id);
     if (!cur || cur.version === version) {
@@ -170,6 +185,10 @@
       } else if (sawClose) {
         kept.push(item);
       } else {
+        if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
+          releasePcmSnapshot(item);
+          markResource(ctx, item.id, item.version, 'aborted', false);
+        }
         discarded++;
       }
     }
@@ -218,6 +237,7 @@
       if (ok) {
         op.applied = true;
         ctx.inFlight = null;
+        releasePcmSnapshot(op);
         stats.completedUploads++;
         markResource(ctx, op.id, op.version, 'ready', true);
         drainContext(ctx);
@@ -235,26 +255,29 @@
         return;
       }
       stats.failedUploads++;
+      let fallbackSent = false;
       if (asyncUploadFallback) {
-        op.applied = true;
-        ctx.inFlight = null;
         const chans = [];
         for (let i = 0; i < op.numChans; i++) {
           chans.push(op.packed.subarray(i * op.len, (i + 1) * op.len));
         }
-        emitNow({ t: 'upload', c: ctx.cid, id: op.id, sr: op.sr, len: op.len, ch: chans.map(b64) });
-        stats.fallbacks++;
-        markResource(ctx, op.id, op.version, 'ready', true);
-        drainContext(ctx);
-        drainWaiting();
-        return;
+        try {
+          emitNow({ t: 'upload', c: ctx.cid, id: op.id, sr: op.sr, len: op.len, ch: chans.map(b64) });
+          fallbackSent = true;
+        } catch (_) {}
       }
       op.applied = true;
       ctx.inFlight = null;
-      markResource(ctx, op.id, op.version, 'failed', false);
-      discardDependentsUntilClose(ctx);
-      if (typeof info.onUploadError === 'function') {
-        try { info.onUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq }); } catch (_) {}
+      releasePcmSnapshot(op);
+      if (fallbackSent) {
+        stats.fallbacks++;
+        markResource(ctx, op.id, op.version, 'ready', true);
+      } else {
+        markResource(ctx, op.id, op.version, 'failed', false);
+        discardDependentsUntilClose(ctx);
+        if (typeof info.onUploadError === 'function') {
+          try { info.onUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq }); } catch (_) {}
+        }
       }
       drainContext(ctx);
       drainWaiting();
@@ -273,6 +296,7 @@
       if (head.kind === 'asyncUpload') {
         if (ctx.closed) {
           ctx.queue.shift();
+          releasePcmSnapshot(head);
           stats.discardedOnClose++;
           continue;
         }
@@ -289,8 +313,16 @@
         if (ctx.closed) { stats.discardedOnClose++; continue; }
         emitNow(head.msg);
       } else if (head.kind === 'syncUpload') {
-        if (ctx.closed) { stats.discardedOnClose++; continue; }
-        syncUploadBuffer(ctx.cid, head.id, head.sr, head.len, head.chans);
+        if (ctx.closed) {
+          releasePcmSnapshot(head);
+          stats.discardedOnClose++;
+          continue;
+        }
+        try {
+          syncUploadBuffer(ctx.cid, head.id, head.sr, head.len, head.chans);
+        } finally {
+          releasePcmSnapshot(head);
+        }
         stats.completedUploads++;
         markResource(ctx, head.id, head.version, 'ready', true);
       } else if (head.kind === 'close') {
@@ -337,22 +369,30 @@
       if (ctx.closed) return;
       const prev = ctx.resources.get(id);
       const version = (prev ? prev.version : 0) + 1;
-      ctx.resources.set(id, { version, ready: false, state: 'queued' });
       const totalFloats = len * chans.length;
       const byteLength = totalFloats * 4;
       const token = window.__xenDesktopToken || '';
-      const useAsync = asyncLargePcm && totalFloats >= asyncPcmMinFloats && !!token && typeof fetch === 'function';
+      const useAsync = asyncLargePcm && byteLength <= maxBufferedPcmBytes && totalFloats >= asyncPcmMinFloats
+        && !!token && typeof fetch === 'function';
+      if (!useAsync && !ctx.inFlight && ctx.queue.length === 0 && hook()) {
+        syncUploadBuffer(cid, id, sr, len, chans);
+        stats.completedUploads++;
+        ctx.resources.set(id, { version, ready: true, state: 'ready' });
+        return;
+      }
+
+      // Check admission before copying PCM or publishing the new resource version.
+      if (asyncLargePcm && (bufferedPcmUploads >= maxBufferedPcmUploads || bufferedPcmBytes + byteLength > maxBufferedPcmBytes)) {
+        stats.rejectedPcmUploads++;
+        throw new RangeError('Native PCM upload queue is full');
+      }
+      const op = { id, version, sr, len, snapshotBytes: asyncLargePcm ? byteLength : null };
       if (useAsync) {
         // Capture an immutable planar Float32 snapshot synchronously before returning to caller.
         const packed = new Float32Array(totalFloats);
         for (let i = 0; i < chans.length; i++) packed.set(chans[i], i * len);
-        ctx.queue.push({
+        Object.assign(op, {
           kind: 'asyncUpload',
-          seq: ++ctx.seq,
-          id,
-          version,
-          sr,
-          len,
           numChans: chans.length,
           packed,
           byteLength,
@@ -362,17 +402,17 @@
           budgetHeld: false,
           controller: null,
         });
-        drainContext(ctx);
-        return;
+      } else {
+        op.kind = 'syncUpload';
+        op.chans = chans.map((c) => new Float32Array(c));
       }
-      if (!ctx.inFlight && ctx.queue.length === 0 && hook()) {
-        syncUploadBuffer(cid, id, sr, len, chans);
-        stats.completedUploads++;
-        markResource(ctx, id, version, 'ready', true);
-        return;
+      if (op.snapshotBytes != null) {
+        bufferedPcmUploads++;
+        bufferedPcmBytes += op.snapshotBytes;
       }
-      const snap = chans.map((c) => new Float32Array(c));
-      ctx.queue.push({ kind: 'syncUpload', seq: ++ctx.seq, id, version, sr, len, chans: snap });
+      op.seq = ++ctx.seq;
+      ctx.resources.set(id, { version, ready: false, state: 'queued' });
+      ctx.queue.push(op);
       drainContext(ctx);
     },
     uploadBlob(cid, bid, u8) {
@@ -439,11 +479,13 @@
         ctx.inFlight = null;
         releaseUploadBudget(inflight);
         try { if (inflight.controller) inflight.controller.abort(); } catch (_) {}
+        releasePcmSnapshot(inflight);
         markResource(ctx, inflight.id, inflight.version, 'aborted', false);
       }
       if (ctx.queue.length > 0) {
         for (const item of ctx.queue) {
           if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
+            releasePcmSnapshot(item);
             markResource(ctx, item.id, item.version, 'aborted', false);
           }
         }
@@ -464,6 +506,10 @@
         maxInFlightBytes,
         inFlightUploads: activeAsyncUploads,
         inFlightBytes: activeAsyncBytes,
+        maxBufferedPcmUploads,
+        maxBufferedPcmBytes,
+        bufferedPcmUploads,
+        bufferedPcmBytes,
         queued,
         ...stats,
       };

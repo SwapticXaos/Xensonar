@@ -487,8 +487,9 @@
     get buffer() { return this._buffer; }
     set buffer(b) {
       if (b && b.sampleRate !== this._ctx.sampleRate) throw new DOMException('buffer sample rate does not match the context', 'NotSupportedError');
+      const bufferId = b ? this._ctx._bufferId(b) : null;
       this._buffer = b || null;
-      this._ctx._send(['prop', this._id, 'buffer', b ? this._ctx._bufferId(b) : null]);
+      this._ctx._send(['prop', this._id, 'buffer', bufferId]);
     }
   }
 

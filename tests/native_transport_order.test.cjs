@@ -136,6 +136,29 @@ function loadTransportHarness(opts = {}) {
   };
 }
 
+function installNativeShim(h) {
+  Object.assign(h.sandbox, {
+    queueMicrotask,
+    performance: { now: () => 0, timeOrigin: 0 },
+    DOMException: globalThis.DOMException,
+    Event: globalThis.Event,
+    EventTarget: globalThis.EventTarget,
+    AudioBuffer: class AudioBuffer {
+      constructor({ numberOfChannels = 1, length = 1, sampleRate = 48000 }) {
+        this.numberOfChannels = numberOfChannels;
+        this.length = length;
+        this.sampleRate = sampleRate;
+        this._ch = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+      }
+      getChannelData(i) { return this._ch[i]; }
+    },
+    AudioContext: function FakeNativeAC() {},
+    __xenNativeAudioAutoInstall: true,
+  });
+  vm.runInNewContext(SHIM_SRC, h.sandbox, { filename: 'native_audio_shim.js' });
+  return h.sandbox;
+}
+
 test('P13: slow opt-in async PCM upload holds dependent start/stop/run until confirmed and preserves immutable snapshot', async () => {
   const h = loadTransportHarness({
     info: { asyncLargePcm: true, asyncPcmMinFloats: 16 },
@@ -204,6 +227,7 @@ test('P13: failed async upload retries once without double-apply and falls back 
 
   assert.equal(h.fetchCalls.length, 2, 'retry dispatched once');
   assert.equal(t.stats().retries, 1);
+  assert.equal(t.stats().bufferedPcmBytes, 64, 'retry reuses the same reservation');
   assert.deepEqual(h.emitted.map((e) => e.msg.t), ['open'], 'dependent post still blocked during retry');
 
   // Second attempt rejects -> falls back to legacy JSON upload once, then flushes dependent post.
@@ -213,6 +237,7 @@ test('P13: failed async upload retries once without double-apply and falls back 
   assert.deepEqual(h.emitted.map((e) => e.msg.t), ['open', 'upload', 'post']);
   assert.equal(t.stats().failedUploads, 1);
   assert.equal(t.stats().fallbacks, 1);
+  assert.equal(t.stats().bufferedPcmBytes, 0);
   assert.equal(t.getContextState(1).resources[200].ready, true);
 
   // Stale extra resolve cannot double-apply or re-emit anything.
@@ -273,6 +298,95 @@ test('P13: out-of-order upload versions, global job/byte limits, and close() abo
   assert.deepEqual(ctx2Events, ['open'], 'dependent start discarded after unrecovered upload failure');
 });
 
+test('P13: buffered bytes include PCM waiting behind a slow upload', async () => {
+  const h = loadTransportHarness({
+    info: { asyncLargePcm: true, asyncPcmMinFloats: 16, maxBufferedPcmBytes: 96 },
+  });
+  const t = h.transport;
+  t.open(1, {});
+  t.upload(1, 60, 48000, 16, [new Float32Array(16)]);
+  const queuedSamples = new Float32Array(8).fill(0.75);
+  t.upload(1, 61, 48000, 8, [queuedSamples]);
+  queuedSamples.fill(0);
+
+  assert.equal(t.stats().bufferedPcmBytes, 96);
+  assert.equal(t.stats().inFlightBytes, 64);
+  assert.throws(() => t.upload(1, 61, 48000, 8, [queuedSamples]), /PCM upload queue is full/);
+  assert.equal(t.getContextState(1).resources[61].version, 1, 'rejection preserves the admitted revision');
+  assert.equal(t.stats().bufferedPcmBytes, 96);
+  assert.equal(t.stats().rejectedPcmUploads, 1);
+
+  h.fetchCalls[0].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+  const queuedUpload = h.emitted.find(({ msg }) => msg.t === 'upload' && msg.id === 61);
+  assert.ok(queuedUpload, 'small upload stays behind the older async upload');
+  const snapshot = Buffer.from(queuedUpload.msg.ch[0], 'base64');
+  assert.equal(snapshot.readFloatLE(0), 0.75);
+  assert.equal(t.stats().bufferedPcmBytes, 0);
+  t.upload(1, 61, 48000, 8, [queuedSamples]);
+  assert.equal(t.getContextState(1).resources[61].version, 2, 'caller may retry after capacity returns');
+});
+
+test('P13: admission counts operations and releases them on failure and close', async () => {
+  const h = loadTransportHarness({
+    info: { asyncLargePcm: true, asyncPcmMinFloats: 1, maxBufferedPcmUploads: 2,
+      asyncUploadFallback: false, asyncUploadRetries: 0 },
+  });
+  const t = h.transport;
+  t.open(1, {});
+  t.open(2, {});
+  const channels = [new Float32Array(16)];
+  t.upload(1, 60, 48000, 16, channels);
+  t.upload(1, 61, 48000, 16, channels);
+  assert.throws(() => t.upload(2, 62, 48000, 16, channels), /PCM upload queue is full/);
+  assert.equal(t.stats().bufferedPcmUploads, 2);
+
+  h.fetchCalls[0].deferred.resolve({ status: 500 });
+  await flushMicrotasks();
+  assert.equal(t.getContextState(1).resources[61].state, 'aborted');
+  assert.equal(t.stats().bufferedPcmBytes, 0);
+  assert.equal(h.fetchCalls.length, 1, 'an operation discarded as dependent cannot begin later');
+
+  t.upload(2, 62, 48000, 16, channels);
+  t.upload(2, 63, 48000, 16, channels);
+  t.close(2);
+  await flushMicrotasks();
+  assert.equal(h.fetchCalls[1].aborted, true);
+  assert.equal(t.stats().bufferedPcmBytes, 0);
+  assert.equal(t.stats().bufferedPcmUploads, 0);
+  assert.equal(t.stats().inFlightBytes, 0);
+  assert.equal(t.getContextState(2), null);
+});
+
+test('P13: a rejected buffer assignment or start can be retried', async () => {
+  const h = loadTransportHarness({
+    info: { asyncLargePcm: true, asyncPcmMinFloats: 1, maxBufferedPcmUploads: 1 },
+  });
+  const { AudioContext } = installNativeShim(h);
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  const convolver = ctx.createConvolver();
+  const source = ctx.createBufferSource();
+  const audio = ctx.createBuffer(1, 16, 48000);
+  source.buffer = audio;
+
+  h.transport.open(20, {});
+  h.transport.upload(20, 1, 48000, 16, [new Float32Array(16)]);
+  assert.throws(() => { convolver.buffer = audio; }, /PCM upload queue is full/);
+  assert.equal(convolver.buffer, null);
+  assert.throws(() => source.start(), /PCM upload queue is full/);
+
+  h.fetchCalls[0].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+  convolver.buffer = audio;
+  source.start();
+  assert.equal(convolver.buffer, audio);
+  assert.equal(h.fetchCalls.length, 2, 'both nodes share the admitted audio revision');
+  h.fetchCalls[1].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+  const commands = h.emitted.filter(({ msg }) => msg.t === 'post').flatMap(({ msg }) => JSON.parse(msg.j));
+  assert.equal(commands.filter(cmd => cmd[0] === 'start').length, 1);
+});
+
 test('P13: default mode keeps existing sync XHR / legacy JSON path and binary Float32 curves fall back cleanly when offline', async () => {
   // 1. Default transport (asyncLargePcm off) uses sync XHR for >65536 floats without invoking fetch.
   const h = loadTransportHarness({});
@@ -284,25 +398,7 @@ test('P13: default mode keeps existing sync XHR / legacy JSON path and binary Fl
   assert.equal(h.xhrCalls[0].async, false);
 
   // 2. Shim + transport binary Float32 curve transfer for >=256 floats vs inline JSON for <256 floats.
-  const shimSandbox = Object.assign(h.sandbox, {
-    queueMicrotask,
-    performance: { now: () => 0, timeOrigin: 0 },
-    DOMException: globalThis.DOMException || Error,
-    Event: globalThis.Event || class Event { constructor(type) { this.type = type; } },
-    EventTarget: globalThis.EventTarget || class EventTarget { addEventListener() {} removeEventListener() {} dispatchEvent() {} },
-    AudioBuffer: class AudioBuffer {
-      constructor({ numberOfChannels = 1, length = 1, sampleRate = 48000 }) {
-        this.numberOfChannels = numberOfChannels;
-        this.length = length;
-        this.sampleRate = sampleRate;
-        this._ch = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
-      }
-      getChannelData(i) { return this._ch[i]; }
-    },
-    AudioContext: function FakeNativeAC() {},
-    __xenNativeAudioAutoInstall: true,
-  });
-  vm.runInNewContext(SHIM_SRC, shimSandbox, { filename: 'native_audio_shim.js' });
+  const shimSandbox = installNativeShim(h);
 
   const ctx = new shimSandbox.AudioContext({ sampleRate: 48000 });
   const gain = ctx.createGain();
