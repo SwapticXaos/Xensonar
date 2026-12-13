@@ -4,6 +4,12 @@
 const D = window.__XenDesktop, wait = ms => new Promise(r => setTimeout(r, ms));
 const r = { format: window.__xenSelfTestFormat || 'LV2' };
 const stage = name => { window.__xenSelfTestStage = name; };
+stage('wait-for-app');
+const mountDeadline = performance.now() + 30000;
+while (!document.querySelector('#root')?.children.length) {
+  if (performance.now() >= mountDeadline) throw new Error('app did not mount before the WebAudio probe');
+  await wait(100);
+}
 const rackCall = async (name, request, ms = 5000) => {
   stage(name);
   let deadline;

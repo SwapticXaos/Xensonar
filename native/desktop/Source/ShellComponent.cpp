@@ -587,25 +587,25 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
         }
         return;
     }
-    if (! ready)
+    if (ready)
+        return;
+    ready = true;
+    xenLog ("page and bridge ready");
+    stopTimer();
+    const bool logProgress = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty();
+    if (selfTest)
     {
-        ready = true;
-        readyAt = now;
-        xenLog ("page and bridge ready");
-        stopTimer();
-        startTimer (selfTest ? 500 : 5000);
+        const auto delay = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue();
+        // Once the document has answered, schedule the test independently of progress observations.
+        juce::Timer::callAfterDelay (juce::jmax (1, delay), [self = juce::Component::SafePointer<ShellComponent> (this), logProgress]
+        {
+            if (self == nullptr)
+                return;
+            self->runSelfTest();
+            if (logProgress)
+                self->startTimer (5000);
+        });
     }
-    if (selfTest && ! selfTestStarted
-        && (int) (now - readyAt) >= juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue())
-    {
-        selfTestStarted = true;
-        runSelfTest();
-    }
-    if (! selfTest || selfTestStarted)
-    {
-        if (! juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty())
-            stopTimer();
-        else if (getTimerInterval() != 5000)
-            startTimer (5000);
-    }
+    else if (logProgress)
+        startTimer (5000);
 }

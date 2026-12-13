@@ -60,8 +60,8 @@ private:
     };
     std::vector<std::shared_ptr<PendingSave>> activeSaves;
     juce::String pageUrl;
-    bool selfTest = false, selfTestStarted = false, ready = false, reloadedForBridge = false;
-    juce::uint32 readyAt = 0, lastLogged = 0;
+    bool selfTest = false, ready = false, reloadedForBridge = false;
+    juce::uint32 lastLogged = 0;
     juce::uint32 lastBrowserResizeMs = 0;
     ResizePacer resizePacer { *this };
     juce::Point<int> dragOrigin;   // window position when the page started a header drag
