@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG // Keep test checks and their setup active in Release builds.
+#endif
 #include "../Source/ServerRequestState.h"
 #include <atomic>
 #include <cassert>
