@@ -8,19 +8,34 @@ Die erste Runde umfasst P00, P01, P01b, P01c, P02 und P03. Der Test-Runner brich
 
 Die integrierte Fassung bestand 197 kuratierte Testeinträge, 83 ausgewählte Subtests, 11 Vertragsproben, fünf CTests und den ASan-/UBSan-Lauf der Offline-Kerne. In der neu gebauten Linux-App nutzten acht Starts einer vorbereiteten 16-MiB-Fassung einen bestätigten Binär-Upload. Shell-Tests für natives Stretching und WebAudio mit LV2 bestanden. Details und Reproduktion stehen in [Große Audiopuffer bei der Wave-Wiedergabe](WAVE_PCM_ENTSCHEIDUNG.md).
 
+## Review der zweiten Runde
+
+`6eb5c81` ergänzt P04 bis P10. Im Release-Build entfernte `NDEBUG` sowohl die Prüfungen als auch Dispatcher-Aufrufe in `assert(...)`. Der Server-Test rief danach eine leere `std::function` auf. `1503744` hält die Prüfungen aller drei neuen CTest-Ziele auch im Release-Modus aktiv.
+
+| Paket | Umgesetzt | Offen |
+|---|---|---|
+| P04 | Gemeinsamer Abbruchzustand, widerrufbare Save-/Upload-Aufrufe und Übergabe des vorhandenen Payload-Besitzes. Die Nacharbeit auf dieser Basis lässt den Message-Loop beim Beenden laufen, bis die Worker beendet sind. Wartende Socket-Antworten brechen beim Shutdown ab. | Audit für Fremd-Plug-ins, die während eines Aufrufs dauerhaft blockieren. |
+| P05 | Stabile Slot-IDs und Wiederherstellungsgeneration, exklusive Offline-Instanzleihe, Kanalzuordnung und Größenprüfung. | Verhalten weiterer realer Plug-ins und Layouts unter Abbruch. |
+| P06 | Zielwert vor Rampen im Shim, Port-Reihenfolge bei Uploads und Tiefpass beim Herunterrechnen. | Referenzvergleich für weitere Kontexte und Transportfälle. |
+| P07 | Optionale UTF-8-Durchsatzmessung für Events. | Korrelation pro Block und Gestenmessung unter Audio- und GUI-Last. |
+| P08 | Zustandsübernahme, Kostenschätzung für Restspalten, Browser-Abbruch und verspätete Ergebnisse sowie weniger Arbeit für den Zeiger. | C++-Job gezielt abbrechen. Der native Spektrogramm-Kern prüft bisher nur den Server-Shutdown. |
+| P09 | Doppelte Snapshot-Arbeit reduziert, Forge-Vorschau und Abbruch überarbeitet. | Messung langer Frames und Vergleich der verbleibenden Viewport-Kosten. |
+| P10 | Aufräumen für Taps, MIDI, Recorder und Prefetch. Blob-Downloads behalten ihre Daten bei frühem Widerruf der URL. | Durchsatzmessung für die Legacy-Route vor einem Umbau. |
+| P11b, P12.1 | Worklet-Beschreibung einmal lesen, gleichbleibende Parameter als Einzelwert übergeben und residente Zustandsnachrichten vor dem Rendern klassifizieren. | Prozessorvorbereitung, Freigabe und übrige Arbeit im Audio-Callback. |
+
 ## Offene Arbeit in Abhängigkeitsreihenfolge
 
 | Arbeit | Voraussetzung | Abnahme |
 |---|---|---|
-| P04–06 · Server- und Plug-in-Lebensdauer, Automation, Port-Reihenfolge | P04 vor P05, bestehende Hold-Korrektur beim Port-Umbau erhalten | Abbruch, Schließen und verspätete Ergebnisse getestet |
-| P07–10 · Messpunkte, Wave, Forge, Bridge | P07 vor Optimierung, P04 vor Serverabbruch | identische Bearbeitung, kontrollierte Warteschlangen, mehrere vergleichbare Läufe |
-| P11–13 · Echtzeit, Worklets, Binärtransport | Ergebnisse aus P04, P06 und P07 | Fristen, Reihenfolge und Freigabe unter Last geprüft |
+| P07, dann P11a und P11c | Messaufbau auf aktuellem `main`, native Live- und Browserpfade getrennt prüfen | Ursache der Startspitzen eingrenzen, Probe und Freigabe unter Last prüfen |
+| P08c und P13 · Nativen Spektrogrammjob abbrechen und PCM-Upload vorbereiten | Lebensdauer aus P04, bestätigte Ressourcenreihenfolge | Überholte Generation abbrechen und Speicher freigeben, bevor erneut gestartet wird |
+| P12.2–4 · Echtzeit | Deadline- und Speicherdiagnose aus P07 | Fristen, Port-Reihenfolge und Freigabe unter Last geprüft |
 | P14–16 · Offline-Kerne und gemeinsame Implementierung | Grenztests P02 und Messung P07 | numerische Referenzen und Ressourcenbudget eingehalten |
 | A01–06 · Architekturpiloten | jeweilige Vorarbeiten im Detailplan | Nutzen belegt und Pilot rückschaltbar |
 
-**Offener Teil der Wave-Vorschau.** Der erste Upload einer neuen Fassung ist synchron. P13 soll ihn mit bestätigter Übernahme, Abbruch bei überholten Revisionen und begrenztem Speicher vorbereiten. P07 kann die Ausgangsmessung parallel zu P04 erheben. Bei häufigen lokalen Änderungen entscheidet die Messung über einen späteren Pilot, der nur geänderte PCM-Bereiche überträgt.
+Der erste Upload einer neuen Wave-Fassung ist synchron. P13 soll ihn mit bestätigter Übernahme, Abbruch bei überholten Revisionen und begrenztem Speicher vorbereiten. Bei häufigen lokalen Änderungen entscheidet die Messung über einen separaten Pilot für die Übertragung geänderter PCM-Bereiche.
 
-Bei der Weiterarbeit die Funktionen und vorhandenen Tests im aktuellen Stand prüfen. Die historischen Referenzdiffs sind für Vergleichsläufe ab `ab5d3e6` dokumentiert. Schnittstellen, Sessions, Standalone-Datei und JS-Rückfallschicht bei jedem Paket erhalten.
+Die Detailabschnitte bewahren die ursprünglichen Belege und Abnahmekriterien. Quellpositionen beziehen sich auf die jeweilige Ausgangsfassung. Die historischen Referenzdiffs sind für Vergleichsläufe ab `ab5d3e6` dokumentiert.
 
 **Leseschlüssel** — N1 bezeichnet den technischen Audit, N2 die quantitative Bestandsaufnahme und N3 das Architekturmodell. Die Zahlen hinter N1–N3 sind Zeilen der jeweiligen eingefügten Texte. Quellpfade sind relativ zum Repository. `G/` steht für `native/graph/`, `D/` für `native/desktop/Source/`, `R/` für `native/desktop/Resources/`, `W/` für den Dateipräfix `src/post-oct/015d-xen-wave-`. Neue Dateien sind als Vorschlag gekennzeichnet.
 

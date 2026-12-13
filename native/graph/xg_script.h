@@ -51,6 +51,7 @@ public:
     WorkletNode (Context& c, std::string name, int numInputs, int numOutputs, std::vector<int> outputChannelCount,
                  std::vector<ParamSpec> params, std::map<std::string, float> parameterData, std::string processorOptions);
     ~WorkletNode() override;
+    const std::string& getProcessorName() const noexcept { return processorName; }
     void process() override;
     bool needsAutomaticPull() const override { return true; }
     bool requiresTailProcessing() const override { return true; }

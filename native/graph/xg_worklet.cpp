@@ -151,14 +151,17 @@ void WorkletNode::process()
     {
         Param& p = *paramList[k].second;
         float* v = paramValues[k].data();
-        if (p.hasSampleAccurateValues (frame(), sampleRate()) && p.isAudioRate())
+        size_t count = 1;
+        if (p.isAudioRate() && p.hasSampleAccurateValues (frame(), sampleRate()))
+        {
             p.sampleAccurateValues (v, frame(), sampleRate(), ctx.quantum);
+            // Blink passes one element when all samples in the quantum agree.
+            for (size_t i = 1; i < (size_t) kQuantum; ++i)
+                if (v[i] != v[0]) { count = kQuantum; break; }
+        }
         else
-            std::fill (v, v + kQuantum, p.finalValue (frame(), sampleRate(), ctx.quantum));
-        // a value that stays the same over the quantum is handed over as one number (Blink: array of length 1)
-        bool constant = true;
-        for (size_t i = 1; i < (size_t) kQuantum && constant; ++i) constant = v[i] == v[0];
-        io.params[k] = { &paramList[k].first, v, constant ? (size_t) 1 : (size_t) kQuantum };
+            v[0] = p.finalValue (frame(), sampleRate(), ctx.quantum);
+        io.params[k] = { &paramList[k].first, v, count };
     }
     std::string error;
     int r = 1;

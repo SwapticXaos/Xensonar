@@ -229,6 +229,7 @@ struct Command
     double x = 0, y = 0, z = 0, w = 0;
     bool flag = false;
     bool skipped = false;
+    bool isResidentState = false;
     std::string name, method;
     Value value;
     std::unique_ptr<Node> node;
@@ -365,14 +366,9 @@ bool Engine::post (const std::string& text, std::string* error)
             types[c.a] = type;
             if (type == "worklet")
             {
-                if (auto it = options.find ("spec"); it != options.end() && it->second.kind == Value::Kind::String)
-                {
-                    if (auto sp = parseWorkletJson (it->second.str))
-                    {
-                        if (const std::string* wn = sp->strFieldPtr ("name"); wn && isNativeWorkletName (*wn))
-                            nativeWorklets[c.a] = true;
-                    }
-                }
+                const auto& node = static_cast<const WorkletNode&> (*c.node);
+                if (isNativeWorkletName (node.getProcessorName()))
+                    nativeWorklets[c.a] = true;
             }
             else if (type == "analyser")
             {
@@ -523,9 +519,9 @@ bool Engine::post (const std::string& text, std::string* error)
             c.op = Command::Op::Port;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
-            const bool isRflState = c.name.find ("\"type\":\"state\"") != std::string::npos
+            c.isResidentState = c.name.find ("\"type\":\"state\"") != std::string::npos
                                  && c.name.find ("\"program\":") != std::string::npos;
-            if (! isRflState) batch->droppable = false;
+            if (! c.isResidentState) batch->droppable = false;
             // Pre-parse JSON off the audio thread for C++ native worklets (zero audio-thread heap allocs).
             if (nativeWorklets.find (c.a) != nativeWorklets.end())
                 c.parsedPort = parseWorkletJson (c.name);
@@ -780,14 +776,12 @@ void Engine::applyPending()
             {
                 if (c.op == Command::Op::Port)
                 {
-                    const bool isRflState = c.name.find ("\"type\":\"state\"") != std::string::npos
-                                         && c.name.find ("\"program\":") != std::string::npos;
                     bool found = false;
                     for (size_t i = 0; i < seenCount; ++i)
                     {
                         if (seen[i].nodeId == c.a)
                         {
-                            if (isRflState)
+                            if (c.isResidentState)
                             {
                                 if (seen[i].cmd != nullptr) seen[i].cmd->skipped = true;
                                 seen[i].cmd = &c;
@@ -801,7 +795,7 @@ void Engine::applyPending()
                             break;
                         }
                     }
-                    if (! found && isRflState && seenCount < 8)
+                    if (! found && c.isResidentState && seenCount < 8)
                         seen[seenCount++] = { c.a, &c };
                 }
                 else if (c.op == Command::Op::Param)

@@ -33,10 +33,77 @@ bool checkEnvelope (const char* first, const char* second, bool pressure = false
     }
     return true;
 }
+struct WorkletProbeState
+{
+    std::vector<std::string> messages;
+    std::vector<std::vector<float>> params;
+    std::string name;
+};
+
+class WorkletProbe final : public xg::ScriptHost
+{
+public:
+    explicit WorkletProbe (WorkletProbeState& state) : result (state) {}
+
+    bool evaluate (const std::string&, std::string&) override { return true; }
+    void* construct (int, const std::string& name, const std::string&, std::string&) override
+    {
+        result.name = name;
+        return this;
+    }
+
+    int process (void*, xg::WorkletIO& io, std::string&) override
+    {
+        result.params.clear();
+        for (const auto& param : io.params)
+            result.params.emplace_back (param.values, param.values + param.count);
+        return 1;
+    }
+
+    void message (void*, const std::string& json) override { result.messages.push_back (json); }
+    void destroy (void*) override {}
+    void setTime (uint64_t) override {}
+
+private:
+    WorkletProbeState& result;
+};
+
+bool checkWorkletCommands()
+{
+    WorkletProbeState probe;
+    xg::Engine engine (48000, 1);
+    engine.context().scriptFactory = [&] (xg::Context&) { return std::make_unique<WorkletProbe> (probe); };
+    if (! engine.post (R"([["create",1,"worklet",{"spec":"{\"name\":\"probe\",\"numberOfInputs\":0,\"numberOfOutputs\":1,\"params\":[[\"a\",0.5,0,1,\"a-rate\"],[\"k\",0.25,0,1,\"k-rate\"]]}"}],["connect",1,0,0,0]])"))
+        return false;
+
+    float samples[xg::kQuantum] {};
+    float* out[] = { samples };
+    engine.renderQuantum (out, 1);
+    if (probe.name != "probe" || probe.params != std::vector<std::vector<float>> { { 0.5f }, { 0.25f } })
+        return false;
+
+    if (! engine.post (R"([["port",1,"{\"type\":\"state\",\"program\":1}"]])")
+        || ! engine.post (R"([["port",1,"{\"type\":\"state\",\"program\":2}"]])")
+        || ! engine.post (R"([["port",1,"{\"type\":\"reset\"}"]])")
+        || ! engine.post (R"([["port",1,"{\"type\":\"state\",\"program\":3}"]])")
+        || ! engine.post (R"([["port",1,"{\"type\":\"state\",\"program\":4}"]])")
+        || ! engine.post (R"([["param",1,"a","linearRamp",1,0.008,0.5,0.0026666666666666666],
+                                ["param",1,"k","linearRamp",1,0.008,0.25,0.0026666666666666666]])"))
+        return false;
+
+    // Render a partial host block. The worklet must still see one whole quantum.
+    engine.render (out, 1, 7);
+    return probe.messages == std::vector<std::string> {
+               R"({"type":"state","program":2})", R"({"type":"reset"})", R"({"type":"state","program":4})" }
+        && probe.params.size() == 2 && probe.params[0].size() == xg::kQuantum
+        && probe.params[0].front() < probe.params[0].back() && probe.params[1].size() == 1;
+}
+
 }
 
 int main()
 {
+    if (! checkWorkletCommands()) { std::puts ("worklet parameter shape or port order changed"); return 1; }
     const char* attack = R"([["stamp",128],["param",1,"offset","setTarget",1,0.02,0.001]])";
     const char* release = R"([["stamp",128],["param",1,"offset","setTarget",0,0.04,0.001]])";
     if (! checkEnvelope (attack, release)) { std::puts ("scheduled targets collapsed"); return 1; }
