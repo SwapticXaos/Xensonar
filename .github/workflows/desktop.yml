@@ -51,19 +51,31 @@ jobs:
           ctest --test-dir build --output-on-failure
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
-          sudo apt-get install -y xvfb dbus-daemon jackd2 lsp-plugins-lv2
+          sudo apt-get install -y xvfb xauth dbus-daemon jackd2 lsp-plugins-lv2
           set -o pipefail
-          Xvfb :91 -screen 0 1600x1000x24 & sleep 2
-          jackd -r -d dummy -r 48000 -p 512 & sleep 2
-          export DISPLAY=:91 XEN_DESKTOP_SELFTEST=1
+          export XEN_DESKTOP_SELFTEST=1
           app=build/XenSonarDesktop_artefacts/Release/XenSonar
-          run_probe() {
+          run_probe() (
             local name=$1 script=$2 delay=$3 limit=$4 engine=$5 status=0
+            local profile jack_pid
+            profile=$(mktemp -d)
+            export XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache" XDG_DATA_HOME="$profile/data"
+            mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+            export JACK_DEFAULT_SERVER="xensonar-ci-$name-$$"
+            jackd -r -n "$JACK_DEFAULT_SERVER" -d dummy -r 48000 -p 512 >"jack_linux_${name}.log" 2>&1 &
+            jack_pid=$!
+            trap 'kill "$jack_pid" 2>/dev/null || true; wait "$jack_pid" 2>/dev/null || true; rm -rf "$profile"' EXIT
+            sleep 2
+            if ! kill -0 "$jack_pid" 2>/dev/null; then
+              echo "::error::Desktop self-test linux/$name could not start JACK"
+              return 1
+            fi
             XEN_DESKTOP_LOG="start_linux_${name}.log" XEN_DESKTOP_SELFTEST_DELAY="$delay" \
               XEN_DESKTOP_SELFTEST_SCRIPT="$script" XEN_DESKTOP_NATIVE_ENGINE="$engine" \
-              timeout "$limit" dbus-run-session -- "$app" 2>&1 | tee "selftest_linux_${name}.txt" || status=$?
+              timeout "$limit" xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- "$app" \
+              2>&1 | tee "selftest_linux_${name}.txt" || status=$?
             node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status" "start_linux_${name}.log"
-          }
+          )
           run_probe basic "" 3000 180 ""
           grep 'web audio: low-latency sink' start_linux_basic.log
           run_probe audio native/desktop/tests/selftest_audio.js 3000 150 0
@@ -79,6 +91,7 @@ jobs:
           path: |
             selftest_linux*.txt
             start_linux*.log
+            jack_linux*.log
           retention-days: 7
       - name: native engine A/B against Chromium (every node type, worklets)
         timeout-minutes: 20
