@@ -588,6 +588,7 @@ async function run() {
     );
     assert.ok(jiNode.pitchSpec, 'configureScaleResident must populate pitchSpec');
     assert.equal(jiNode.pitchSpec.scaleId, 'ji');
+    assert.equal(jiNode.pitchSpec.authority, 'ratio');
     assert.equal(jiNode.pitchSpec.rootHz, 432);
     assert.ok(Math.abs(jiNode.pitchSpec.hz - 756) < 1e-9);
 
@@ -601,6 +602,7 @@ async function run() {
       'chromatic',
       13
     );
+    assert.equal(bpNode.pitchSpec.authority, 'ratio');
     assert.equal(bpNode.pitchSpec.periodRatio, 3);
     assert.equal(bpNode.pitchSpec.stepsPerPeriod, 13);
     assert.ok(Math.abs(bpNode.pitchSpec.hz - 261.625565 * 3) < 1e-6);
@@ -660,7 +662,7 @@ async function run() {
     assert.ok(Math.abs(mpeBp.centsError) < 0.6, 'Bohlen-Pierce MPE output quantization error < 0.6 cents');
   });
 
-  await test('A03.4: AudioContextRegistry tracks owner/rate/sink, prevents preview from closing Live Room, and supports safe lease release', () => {
+  await test('A03.4: AudioContextRegistry tracks owner/rate/sink, prevents preview from closing Live Room, and supports safe lease release', async () => {
     const contractsCtx = loadTsModule('src/ts/runtime/coreContracts.ts');
     let fakeNow = 1000;
     const reg = contractsCtx.__XenTs_coreContracts.createAudioContextRegistry(() => fakeNow);
@@ -678,24 +680,33 @@ async function run() {
     // Preview borrows live context via explicit lease
     const lease = reg.acquireLease(liveCtx, 'wave-editor-preview');
     assert.equal(reg.canClose(liveCtx, 'wave-editor-preview'), false);
-    const blocked = reg.safeClose(liveCtx, 'wave-editor-preview');
+    const blocked = await reg.safeClose(liveCtx, 'wave-editor-preview');
     assert.equal(blocked.closed, false, 'closing a preview must never close or silence Live Room');
+    assert.equal((await reg.safeClose(liveCtx)).closed, false, 'anonymous close cannot stop Live Room');
     assert.equal(liveClosed, 0);
 
     // Independent preview context closes cleanly once all leases are released
     reg.register(previewCtx, { owner: 'wave-editor-preview', kind: 'preview' });
     const pLease = reg.acquireLease(previewCtx, 'donor-audition');
-    assert.equal(reg.safeClose(previewCtx, 'wave-editor-preview').closed, false, 'active donor lease blocks preview close');
+    assert.equal((await reg.safeClose(previewCtx, 'wave-editor-preview')).closed, false, 'active donor lease blocks preview close');
     assert.equal(pLease.release(), true);
     assert.equal(pLease.release(), false, 'release is idempotent');
     fakeNow = 2500;
-    assert.equal(reg.safeClose(previewCtx, 'wave-editor-preview').closed, true);
+    assert.equal((await reg.safeClose(previewCtx, 'wave-editor-preview')).closed, true);
     assert.equal(previewClosed, 1);
 
     const snap = reg.snapshot();
     assert.equal(snap.activeCount, 1);
     assert.equal(snap.entries.find(e => e.owner === 'wave-editor-preview').durationMs, 1500);
     lease.release();
+
+    const external = Object.assign(new EventTarget(), {state:'running', close: () => Promise.reject(new Error('device busy'))});
+    reg.register(external, {owner:'external-preview', kind:'preview'});
+    assert.equal((await reg.safeClose(external, 'external-preview')).closed, false);
+    assert.equal(reg.snapshot().activeCount, 2, 'rejected close must leave the context active');
+    external.state = 'closed';
+    external.dispatchEvent(new Event('statechange'));
+    assert.equal(reg.snapshot().activeCount, 1, 'direct close is observed by the inventory');
   });
 
   await test('A04.3: Offline recipe reproducibility proves bit-exact deterministic kernel and freezes stateful VST plugins', () => {

@@ -13,6 +13,8 @@ jobs:
           node-version: 22
       - name: build and analysis tools (esbuild, acorn, eslint-scope, typescript)
         run: npm ci --prefix tools/slim
+      - name: TypeScript contracts
+        run: tools/slim/node_modules/.bin/tsc --noEmit -p src/ts/tsconfig.json
       - name: regression tests (GREEN_NODE_TESTS.txt, no browser)
         run: ./tools/run_tests.sh
   index-html-sync:

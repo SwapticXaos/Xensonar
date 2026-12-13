@@ -188,7 +188,16 @@ test('TS-MOD-03: node sync, retune, and non-overlapping custom placement (500 ra
     same(LR.Soe(nodesL, width, height), MR.findCustomResidentPlacement(nodesM, width, height), 'placement #' + i);
     LR.boe(nodesL, baseFreq, sys, mode);
     boundMR.retuneNodes(nodesM, baseFreq, sys, mode);
-    same(nodesL, nodesM, 'retune #' + i);
+    const legacyShape = ({pitchSpec, ...node}) => {
+      assert.ok(Object.isFrozen(pitchSpec), 'pitch metadata is immutable');
+      assert.equal(pitchSpec.hz, node.freq, 'metadata describes the same sounding frequency');
+      assert.equal(pitchSpec.rootHz, baseFreq);
+      assert.equal(pitchSpec.scaleId, sys);
+      assert.equal(pitchSpec.periodRatio, sys === 'bp' ? 3 : 2);
+      assert.equal(pitchSpec.authority, node.isCustomResident ? 'hz' : (sys === 'ji' || sys === 'bp' ? 'ratio' : 'cents'));
+      return node;
+    };
+    same(nodesL, nodesM.map(legacyShape), 'retune #' + i);
 
     const hz = pickEdge();
     const createdL = LR.voe({ nodes: nodesL, baseFreq, width, height, system: sys, mode, frequencyHz: hz });
@@ -196,7 +205,7 @@ test('TS-MOD-03: node sync, retune, and non-overlapping custom placement (500 ra
     // Normalize non-deterministic residentId for parity comparison
     assert.match(createdM.residentId, /^resident-[a-z0-9]+-[a-z0-9]+$/);
     createdL.residentId = createdM.residentId = 'norm';
-    same(createdL, createdM, 'createCustom #' + i);
-    same(nodesL, nodesM, 'nodes after createCustom #' + i);
+    same(createdL, legacyShape(createdM), 'createCustom #' + i);
+    same(nodesL, nodesM.map(legacyShape), 'nodes after createCustom #' + i);
   }
 });

@@ -22,18 +22,9 @@ export interface ResidentScaleStep {
   readonly cents: number;
 }
 
-export interface ResidentPitchSpec {
-  readonly hz: number;
-  readonly authoritative: 'hz' | 'ratio' | 'cents' | 'step';
-  readonly rootHz: number;
-  readonly ratio?: number;
-  readonly cents?: number;
-  readonly scaleId?: string;
-  readonly step?: number;
-  readonly periodRatio?: number;
-  readonly stepsPerPeriod?: number;
-  readonly refHz?: number;
-}
+import type { PitchInput, PitchSpec } from '../runtime/coreContracts';
+
+export type ResidentPitchSpec = PitchSpec;
 
 export interface ResidentNode {
   x: number;
@@ -192,46 +183,30 @@ export function buildResidentPitchSpec(input: {
   const periodRatio = input.system === 'bp' ? 3 : 2;
   const tuningCents = Number.isFinite(input.tuningCents ?? 0) ? (input.tuningCents ?? 0) : 0;
   const detune = Math.pow(2, tuningCents / 1200);
-  const contracts = (globalThis as { __XenContracts?: { createPitchSpec?: (p: Record<string, unknown>) => ResidentPitchSpec } }).__XenContracts;
-  if (!input.step) {
-    const hz = clampResidentFreq(input.freq ?? rootHz);
-    const ratio = hz / Math.max(1e-6, rootHz);
-    const raw: Record<string, unknown> = {
-      hz,
-      authoritative: 'hz',
-      rootHz,
-      ratio,
-      cents: 1200 * Math.log2(Math.max(1e-9, ratio)),
-      scaleId: input.system,
-      periodRatio,
-    };
-    if (Number.isFinite(input.refHz) && (input.refHz as number) > 0) raw.refHz = input.refHz;
-    if (contracts && typeof contracts.createPitchSpec === 'function') {
-      try { return contracts.createPitchSpec(raw); } catch { /* fallback below */ }
-    }
-    return Object.freeze(raw as unknown as ResidentPitchSpec);
-  }
-  const effectiveRatio = input.step.ratio * detune;
-  const hz = Math.max(20, rootHz * effectiveRatio);
-  const totalCents = input.step.cents + tuningCents;
-  const raw: Record<string, unknown> = {
-    hz,
-    authoritative: input.system === 'ji' || input.system === 'bp' ? 'ratio' : 'cents',
-    rootHz,
-    ratio: effectiveRatio,
-    cents: totalCents,
+  const step = input.step;
+  // Match the multiplication order and lower limit of configureScaleResident.
+  const unboundedHz = step ? rootHz * step.ratio * detune : clampResidentFreq(input.freq ?? rootHz);
+  const hz = Math.max(20, unboundedHz);
+  const isScaled = !!step && unboundedHz === hz;
+  const authority = isScaled ? (input.system === 'ji' || input.system === 'bp' ? 'ratio' : 'cents') : 'hz';
+  const raw: PitchSpec = {
+    hz, authority, rootHz,
+    refHz: Number.isFinite(input.refHz) && input.refHz! > 0 ? input.refHz! : 440,
+    ratio: isScaled ? step.ratio * detune : hz / rootHz,
+    cents: isScaled ? step.cents + tuningCents : 1200 * Math.log2(hz / rootHz),
     scaleId: input.system,
-    step: input.step.systemStep,
+    step: step?.systemStep ?? null,
     periodRatio,
+    stepsPerPeriod: Number.isFinite(input.stepsPerPeriod) && input.stepsPerPeriod! > 0 ? input.stepsPerPeriod! : 12,
   };
-  if (Number.isFinite(input.stepsPerPeriod) && (input.stepsPerPeriod as number) > 0) {
-    raw.stepsPerPeriod = input.stepsPerPeriod;
+  const contracts = (globalThis as {
+    __XenContracts?: { createPitchSpec?: (p: PitchInput) => PitchSpec };
+  }).__XenContracts;
+  if (typeof contracts?.createPitchSpec === 'function') {
+    // Keep the sounding Hz exactly as it was before the metadata was added.
+    return Object.freeze({ ...contracts.createPitchSpec(raw), hz });
   }
-  if (Number.isFinite(input.refHz) && (input.refHz as number) > 0) raw.refHz = input.refHz;
-  if (contracts && typeof contracts.createPitchSpec === 'function') {
-    try { return contracts.createPitchSpec(raw); } catch { /* fallback below */ }
-  }
-  return Object.freeze(raw as unknown as ResidentPitchSpec);
+  return Object.freeze(raw);
 }
 
 export function configureCustomResident<T extends ResidentNode>(

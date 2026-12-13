@@ -377,7 +377,7 @@ export function createVoiceLifecycleLedger(): VoiceLifecycleLedger {
     return true;
   };
 
-  return Object.freeze({
+  return Object.freeze<VoiceLifecycleLedger>({
     accept(entry) {
       const k = `${entry.lane}:${entry.keyId}`;
       if (active.has(k)) stopOne(k);
@@ -570,7 +570,7 @@ export interface FocusArbitrator {
 export function createFocusArbitrator(): FocusArbitrator {
   let pointerOwner: { readonly ownerId: string; readonly pointerId: number } | null = null;
 
-  return Object.freeze({
+  return Object.freeze<FocusArbitrator>({
     acquirePointer(ownerId, pointerId) {
       if (!ownerId || typeof ownerId !== 'string') return false;
       if (pointerOwner && pointerOwner.ownerId !== ownerId) return false;
@@ -636,7 +636,7 @@ export interface AudioContextRegistry {
   register(ctx: object, input: AudioContextRegistrationInput): AudioContextDiagnosticEntry;
   acquireLease(ctx: object, leaseOwner: string): AudioContextLease;
   canClose(ctx: object, requester?: string): boolean;
-  safeClose(ctx: object, requester?: string): { readonly closed: boolean; readonly remainingLeases: readonly string[] };
+  safeClose(ctx: object, requester?: string): Promise<{ readonly closed: boolean; readonly remainingLeases: readonly string[] }>;
   snapshot(): { readonly activeCount: number; readonly entries: readonly AudioContextDiagnosticEntry[] };
 }
 
@@ -650,6 +650,7 @@ export function createAudioContextRegistry(nowFn?: () => number): AudioContextRe
     sinkId: string;
     createdAtMs: number;
     closedAtMs: number | null;
+    closing: boolean;
     leases: Map<string, string>;
   }
   const byCtx = new WeakMap<object, RecordState>();
@@ -672,62 +673,68 @@ export function createAudioContextRegistry(nowFn?: () => number): AudioContextRe
     });
   }
 
-  function ensureRecord(ctx: object, fallbackOwner: string): RecordState {
-    let rec = byCtx.get(ctx);
-    if (!rec) {
-      const c = ctx as { sampleRate?: number; sinkId?: string };
-      rec = {
-        id: `actx-${nextId++}`,
-        owner: fallbackOwner,
-        kind: 'preview',
-        sampleRate: Number.isFinite(c?.sampleRate) && (c.sampleRate as number) > 0 ? (c.sampleRate as number) : 48000,
-        sinkId: typeof c?.sinkId === 'string' && c.sinkId ? c.sinkId : 'default',
-        createdAtMs: now(),
-        closedAtMs: null,
-        leases: new Map(),
-      };
-      byCtx.set(ctx, rec);
-      ring.push(rec);
-      if (ring.length > 64) ring.shift();
-    }
+  type ObservableContext = {
+    state?: string;
+    sampleRate?: number;
+    sinkId?: string;
+    close?: () => void | Promise<void>;
+    addEventListener?: (name: string, callback: () => void) => void;
+    removeEventListener?: (name: string, callback: () => void) => void;
+  };
+
+  function ensureRecord(ctx: object, fallbackOwner: string, kind: AudioContextKind): RecordState {
+    const existing = byCtx.get(ctx);
+    if (existing) return existing;
+    const c = ctx as ObservableContext;
+    const rec: RecordState = {
+      id: `actx-${nextId++}`,
+      owner: fallbackOwner,
+      kind,
+      sampleRate: typeof c.sampleRate === 'number' && Number.isFinite(c.sampleRate) && c.sampleRate > 0 ? c.sampleRate : 48000,
+      sinkId: typeof c.sinkId === 'string' && c.sinkId ? c.sinkId : 'default',
+      createdAtMs: now(),
+      closedAtMs: null,
+      closing: false,
+      leases: new Map(),
+    };
+    byCtx.set(ctx, rec);
+    ring.push(rec);
+    if (ring.length > 64) ring.shift();
+    const onStateChange = () => {
+      if (c.state === 'closed') {
+        rec.closedAtMs ??= now();
+        rec.leases.clear();
+        c.removeEventListener?.('statechange', onStateChange);
+      }
+    };
+    if (c.state === 'closed') onStateChange();
+    else c.addEventListener?.('statechange', onStateChange);
     return rec;
   }
 
-  return Object.freeze({
+  function canClose(rec: RecordState | undefined, requester?: string): boolean {
+    if (!rec || rec.closedAtMs !== null || rec.closing) return false;
+    if (rec.kind === 'live' && requester !== rec.owner) return false;
+    return Array.from(rec.leases.values()).every(holder => holder === requester);
+  }
+
+  return Object.freeze<AudioContextRegistry>({
     register(ctx, input) {
-      const existing = byCtx.get(ctx);
-      if (existing) {
-        if (input.kind === 'live') existing.kind = 'live';
-        if (Number.isFinite(input.sampleRate) && (input.sampleRate as number) > 0) {
-          existing.sampleRate = input.sampleRate as number;
-        }
-        if (typeof input.sinkId === 'string' && input.sinkId) existing.sinkId = input.sinkId;
-        return toDiag(existing);
+      const rec = ensureRecord(ctx, String(input.owner || 'unknown'), input.kind);
+      if (input.kind === 'live' && rec.kind !== 'live') {
+        rec.owner = String(input.owner || 'unknown');
+        rec.kind = 'live';
       }
-      const c = ctx as { sampleRate?: number; sinkId?: string };
-      const rec: RecordState = {
-        id: `actx-${nextId++}`,
-        owner: String(input.owner || 'unknown'),
-        kind: input.kind || 'preview',
-        sampleRate: Number.isFinite(input.sampleRate ?? c?.sampleRate) && ((input.sampleRate ?? c?.sampleRate) as number) > 0
-          ? ((input.sampleRate ?? c?.sampleRate) as number)
-          : 48000,
-        sinkId: typeof (input.sinkId ?? c?.sinkId) === 'string' && (input.sinkId ?? c?.sinkId)
-          ? String(input.sinkId ?? c?.sinkId)
-          : 'default',
-        createdAtMs: now(),
-        closedAtMs: null,
-        leases: new Map(),
-      };
-      byCtx.set(ctx, rec);
-      ring.push(rec);
-      if (ring.length > 64) ring.shift();
+      if (typeof input.sampleRate === 'number' && Number.isFinite(input.sampleRate) && input.sampleRate > 0)
+        rec.sampleRate = input.sampleRate;
+      if (typeof input.sinkId === 'string' && input.sinkId) rec.sinkId = input.sinkId;
       return toDiag(rec);
     },
     acquireLease(ctx, leaseOwner) {
-      const rec = ensureRecord(ctx, leaseOwner || 'preview');
+      const rec = ensureRecord(ctx, leaseOwner || 'preview', 'preview');
       const leaseId = `lease-${nextLease++}`;
       const owner = String(leaseOwner || 'preview');
+      if (rec.closedAtMs !== null || rec.closing) throw new Error('Audio context is closing or closed.');
       rec.leases.set(leaseId, owner);
       let released = false;
       return Object.freeze({
@@ -741,33 +748,26 @@ export function createAudioContextRegistry(nowFn?: () => number): AudioContextRe
       });
     },
     canClose(ctx, requester) {
-      const rec = byCtx.get(ctx);
-      if (!rec || rec.closedAtMs !== null) return false;
-      if (rec.kind === 'live' && requester && requester !== rec.owner) return false;
-      for (const holder of rec.leases.values()) {
-        if (!requester || holder !== requester) return false;
-      }
-      return true;
+      return canClose(byCtx.get(ctx), requester);
     },
-    safeClose(ctx, requester) {
+    async safeClose(ctx, requester) {
       const rec = byCtx.get(ctx);
-      if (!rec) {
-        try { (ctx as { close?: () => void }).close?.(); } catch { /* ignore */ }
-        return Object.freeze({ closed: true, remainingLeases: Object.freeze([]) });
+      const c = ctx as ObservableContext;
+      const result = (closed: boolean) => Object.freeze({
+        closed, remainingLeases: Object.freeze(Array.from(rec?.leases.values() ?? [])),
+      });
+      if (!rec || !canClose(rec, requester) || typeof c.close !== 'function') return result(false);
+      rec.closing = true;
+      try {
+        await c.close();
+        rec.closedAtMs ??= now();
+        rec.leases.clear();
+        return result(true);
+      } catch {
+        return result(false);
+      } finally {
+        rec.closing = false;
       }
-      if (requester) {
-        for (const [lid, holder] of Array.from(rec.leases.entries())) {
-          if (holder === requester) rec.leases.delete(lid);
-        }
-      }
-      const remaining = Array.from(rec.leases.values());
-      const liveProtected = rec.kind === 'live' && !!requester && requester !== rec.owner;
-      if (rec.closedAtMs !== null || liveProtected || remaining.length > 0) {
-        return Object.freeze({ closed: false, remainingLeases: Object.freeze(remaining) });
-      }
-      rec.closedAtMs = now();
-      try { (ctx as { close?: () => void }).close?.(); } catch { /* ignore */ }
-      return Object.freeze({ closed: true, remainingLeases: Object.freeze([]) });
     },
     snapshot() {
       const entries = ring.map(toDiag);
