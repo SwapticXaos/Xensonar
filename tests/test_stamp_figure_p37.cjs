@@ -14,6 +14,12 @@ const sandbox={console,Float32Array,Float64Array,Uint32Array,Uint8Array,Math,Obj
  Vt:{getSnapshot:()=>({selected:false}),subscribe},__F341Workbench:{getConfig:()=>({}),fingerprint:()=>'',subscribe},__F352Session:{export:()=>({}),subscribe},__F3564Master:{subscribe,getSnapshot:()=>({volume:100})},__f3565PitchSemis:()=>0,__f3565PitchRatio:()=>1,__f3564SafeGain:()=>1,__f333AudiblePCM:()=>true,__f333Route:()=> 'hearing',Ti:JSON.stringify,Zp:(bars,bpm,bpb)=>bars*bpb*60/bpm,
  __forgeDetuneRenderGrid:g=>g,mo:()=>({}),G4e:e=>e.valueSource,W4e:e=>e.sourceSelection,H4e:()=>'',ZS:()=>({}),QQ:()=>'',Rg:e=>e,oi:e=>e,NM:()=>({}),$U:()=>'',z4e:6,y_e:6,LR:x=>x,JU:()=>220,DR:()=>({rootFollowBuild:{summary:{eligible:true,baseHz:220}}}),AK:x=>x,
  vK:async args=>({buffer:await render('polytrace-'+args.timbre,args)}),DB:async args=>({buffer:await render('spectral',args)}),BR:async args=>({buffer:await render('hx',args)}),__f3565PitchGrid:g=>g,fractaliaDonorSnapshot:()=>({key:'none'})};
+const fractaliaLoadListeners=new Set();
+sandbox.__Fractalia.subscribe=fn=>subscribe(()=>fn());
+sandbox.__xenLazyRuntime={onLoad(kind,key,fn){
+ assert.equal(kind,'chunk');assert.equal(key,'forge-fractalia');
+ fractaliaLoadListeners.add(fn);return ()=>fractaliaLoadListeners.delete(fn);
+}};
 vm.createContext(sandbox);
 let code=declaration(gridFile,'ph','class')+'\nconst _M=512,zM=2048;\n';
 for(const n of ['N4e','O4e','_4e','TR','j4e','IB'])code+=declaration(inputFile,n)+'\n';
@@ -29,6 +35,10 @@ const original=crypto.createHash('sha256').update(preset.stamp.data).digest('hex
  const req=api.requestFor(preset,state).request,reconstructed=TR(req.snapshot);assert.equal(reconstructed.width,128);assert.equal(reconstructed.height,128);assert.equal(reconstructed.data.length,16384);assert.deepEqual(Array.from(reconstructed.grainData),Array.from(mini.grainData));
  const legacy=TR({spectralSnapshot:new Float32Array(2048*512*2)});assert.equal(legacy.width,2048);assert.equal(legacy.height,512);
  const player=api.create(),mainDrawing=state.spectralData,mainSource=state.sourceAsset;
+ assert.equal(fractaliaLoadListeners.size,1);
+ const beforeFractaliaLoad=listeners.size;
+ for(const fn of fractaliaLoadListeners)fn({__Fractalia:sandbox.__Fractalia});
+ assert.equal(listeners.size,beforeFractaliaLoad+1);
  const machines={'raw-darkpsy-oscillator':'raw-private','harmonic-xplore-direct-carrier':'hx','spektral-synthese-body':'spectral','branch-a-line-traffic':'polytrace-fm','branch-b573-synth-window':'polytrace-acid','branch-c-interval-body':'polytrace-vocal','emilia-nodal-carrier':'emilia','fractalia-self-carrier':'fractalia'};
  for(const [machine,type]of Object.entries(machines)){
   state={...state,carrierIntegralSelection:{...state.carrierIntegralSelection,machineId:machine}};for(const fn of [...listeners])fn();
@@ -54,7 +64,7 @@ const original=crypto.createHash('sha256').update(preset.stamp.data).digest('hex
  const beforeDonor=events.filter(x=>x==='stop').length;donor={...donor,model:{renderMethod:'other'}};
  for(const fn of [...listeners])fn();assert(events.filter(x=>x==='stop').length>beforeDonor,'donor model invalidates cached playback');
  assert(await player.play(preset));assert.equal(donorRenders,2,'changed model gets a new cache key');
- assert.equal(mainCancelled,0);assert(privateCancelled>0);player.dispose();assert.equal(listeners.size,0);assert.equal(player.diagnostics().cacheBytes,0);assert.equal(crypto.createHash('sha256').update(preset.stamp.data).digest('hex'),original);
+ assert.equal(mainCancelled,0);assert(privateCancelled>0);player.dispose();assert.equal(listeners.size,0);assert.equal(fractaliaLoadListeners.size,0);assert.equal(player.diagnostics().cacheBytes,0);assert.equal(crypto.createHash('sha256').update(preset.stamp.data).digest('hex'),original);
  const polyEnv={LB:()=>({}),__forgePolytraceCooperative:async args=>({buffer:args.spectralData}),
   FE:()=>{throw Error('transient must not build full cache key')},nv:()=>{throw Error('transient full cache')},rv:()=>{throw Error('transient lineage')}};
  vm.createContext(polyEnv);vm.runInContext(declaration(routeFile,'vK'),polyEnv);

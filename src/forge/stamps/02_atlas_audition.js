@@ -58,8 +58,13 @@ const __XenStampFigureAudition=(()=>{
    gain?.disconnect();gain=null;notify('idle');}
   function clear(){stop();cache.clear();cacheBytes=0;}
   function update(){if(inputs&&!equal(inputs,controls(pe.getState())))stop();}
-  const release=[pe.subscribe(update),__Emilia.subscribe(update),__Fractalia.subscribe(update),
+  const release=[pe.subscribe(update),__Emilia.subscribe(update),
    __F3564Master.subscribe(()=>{update();if(gain&&source)gain.gain.setTargetAtTime(__f3564SafeGain(source.buffer,__F3564Master.getSnapshot().volume),xt.getContext().currentTime,.008);})];
+  let unsubscribeFractalia;
+  const removeFractaliaLoadListener = __xenLazyRuntime.onLoad('chunk', 'forge-fractalia', chunk => {
+   unsubscribeFractalia = chunk.__Fractalia.subscribe(update);
+  });
+  release.push(() => { removeFractaliaLoadListener(); unsubscribeFractalia?.(); });
   const donorInputs=()=>[Vt.getSnapshot().source,Vt.getSnapshot().model,Vt.getSnapshot().selected,
    __F341Workbench.fingerprint(__F341Workbench.getConfig()),Ti(__F352Session.export())];
   const donorChanged=()=>{if(capturedDonor&&!equal(capturedDonor,donorInputs()))stop();};
