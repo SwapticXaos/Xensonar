@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <juce_core/juce_core.h>
 #include "ServerRequestState.h"
 
 /* Serves the embedded web instrument on http://127.0.0.1:<port>/.
@@ -38,6 +38,7 @@ public:
     ~LocalServer() override;
 
     bool start();                       // false: no port of the list could be bound
+    // Called on the application thread. False means dependencies must stay alive and draining can be retried.
     bool beginShutdown (int acceptTimeoutMs = 2000, int workerTimeoutMs = 3000);
     void setPostHandler (PostHandler h);
     int getPort() const noexcept                { return port; }
@@ -51,14 +52,18 @@ public:
 
 private:
     void run() override;
-    void handle (std::unique_ptr<juce::StreamingSocket> client);
+    void handle (std::shared_ptr<juce::StreamingSocket> client);
+    bool sendAll (juce::StreamingSocket&, const void*, int);
+    void finish (juce::StreamingSocket&);
+    void sendResponse (juce::StreamingSocket&, int, const juce::String&, const juce::String&,
+                       const juce::MemoryBlock* = nullptr, const juce::StringPairArray* = nullptr);
     void handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
                      const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize);
 
     // Destruction order (reverse of declaration): workers -> listener -> handler/lookup -> shutdown flags/coordinator.
     std::shared_ptr<xen::ShutdownCoordinator> shutdownCoordinator { std::make_shared<xen::ShutdownCoordinator>() };
     std::atomic<bool> shuttingDown { false };
-    std::atomic<bool> shutdownCompleted { false };
+    bool shutdownCompleted = false; // application thread only
     Lookup lookup;
     juce::CriticalSection handlerLock;
     PostHandler postHandler;

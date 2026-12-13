@@ -42,8 +42,9 @@ if(BUILD_TESTING)
   add_test(NAME xen_native_resampler_test COMMAND xen_native_resampler_test)
 
   find_package(Threads REQUIRED)
-  add_executable(xen_server_lifetime_test tests/server_lifetime.cpp)
-  target_link_libraries(xen_server_lifetime_test PRIVATE Threads::Threads)
+  add_executable(xen_server_lifetime_test tests/server_lifetime.cpp Source/LocalServer.cpp)
+  target_compile_definitions(xen_server_lifetime_test PRIVATE JUCE_USE_CURL=0)
+  target_link_libraries(xen_server_lifetime_test PRIVATE Threads::Threads juce::juce_core)
   add_test(NAME xen_server_lifetime_test COMMAND xen_server_lifetime_test)
 
   add_executable(xen_plugin_lifetime_test tests/plugin_lifetime.cpp)

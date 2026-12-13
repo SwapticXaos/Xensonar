@@ -27,32 +27,31 @@ LocalServer::LocalServer (Lookup l)
 
 LocalServer::~LocalServer()
 {
-    beginShutdown (2000, 3000);
+    beginShutdown (-1, -1);
 }
 
 bool LocalServer::beginShutdown (int acceptTimeoutMs, int workerTimeoutMs)
 {
-    // Idempotent Phase-1 shutdown: block new requests, cancel/wake all waitables,
-    // close listener socket, stop accept thread, and drain worker pool without
-    // requiring any UI/message-thread callback to execute.
-    shuttingDown.store (true, std::memory_order_release);
-    setPostHandler (nullptr);
-    if (shutdownCoordinator)
-        shutdownCoordinator->beginShutdown();
-    signalThreadShouldExit();
-    listener.close();
-
-    if (shutdownCompleted.exchange (true, std::memory_order_acq_rel))
+    if (shutdownCompleted)
         return true;
 
-    const bool listenerStopped = stopThread (acceptTimeoutMs);
-    const bool workersDrained = workers.removeAllJobs (true, workerTimeoutMs);
-    if (! listenerStopped || ! workersDrained)
+    if (! shuttingDown.exchange (true, std::memory_order_acq_rel))
     {
-        xenLog ("server shutdown incomplete: listenerStopped=" + juce::String (listenerStopped ? "1" : "0")
-                + " workersDrained=" + juce::String (workersDrained ? "1" : "0"));
+        setPostHandler (nullptr);
+        shutdownCoordinator->beginShutdown();
+        signalThreadShouldExit();
+        listener.close();
     }
-    return listenerStopped && workersDrained;
+
+    // A timed stopThread() may forcibly kill the accept thread. Wait for its
+    // normal return before draining the pool, since it is the job producer.
+    if (acceptTimeoutMs < 0)
+        waitForThreadToExit();
+    else if (! waitForThreadToExit (acceptTimeoutMs))
+        return false;
+
+    shutdownCompleted = workers.removeAllJobs (true, workerTimeoutMs);
+    return shutdownCompleted;
 }
 
 void LocalServer::setPostHandler (PostHandler h)
@@ -97,12 +96,12 @@ void LocalServer::run()
             ::setsockopt (h, IPPROTO_TCP, TCP_NODELAY, &one, sizeof (one));
            #endif
         }
-        auto* rawClient = client.release();
-        workers.addJob ([this, rawClient]
+        // A job cancelled before it starts must still release its connection.
+        std::shared_ptr<juce::StreamingSocket> owned (std::move (client));
+        workers.addJob ([this, owned = std::move (owned)]
         {
-            std::unique_ptr<juce::StreamingSocket> owned (rawClient);
-            if (! shuttingDown.load (std::memory_order_acquire))
-                handle (std::move (owned));
+            if (! isShuttingDown())
+                handle (owned);
         });
     }
 }
@@ -111,7 +110,7 @@ void LocalServer::run()
    SIGCHLD) or a full buffer (EAGAIN) returned an error and the 10 MB page arrived cut off (seen on the CI runner:
    readyState complete, half the scripts, the app never mounted). This loop retries those cases, never raises SIGPIPE
    when the WebView drops a connection, and gives up only on a real error. */
-static bool sendAll (juce::StreamingSocket& s, const void* data, int size)
+bool LocalServer::sendAll (juce::StreamingSocket& s, const void* data, int size)
 {
     auto* p = static_cast<const char*> (data);
     const auto h = s.getRawSocketHandle();
@@ -120,7 +119,7 @@ static bool sendAll (juce::StreamingSocket& s, const void* data, int size)
     ::setsockopt (h, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof (one));
    #endif
     int stalls = 0;
-    while (size > 0)
+    while (size > 0 && ! isShuttingDown())
     {
         const int chunk = juce::jmin (size, 1 << 20);
        #if JUCE_WINDOWS
@@ -129,9 +128,9 @@ static bool sendAll (juce::StreamingSocket& s, const void* data, int size)
         const bool interrupted = n < 0 && WSAGetLastError() == WSAEINTR;
        #else
         #ifdef MSG_NOSIGNAL
-        const int n = (int) ::send (h, p, (size_t) chunk, MSG_NOSIGNAL);
+        const int n = (int) ::send (h, p, (size_t) chunk, MSG_DONTWAIT | MSG_NOSIGNAL);
         #else
-        const int n = (int) ::send (h, p, (size_t) chunk, 0);
+        const int n = (int) ::send (h, p, (size_t) chunk, MSG_DONTWAIT);
         #endif
         const bool retry = n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
         const bool interrupted = n < 0 && errno == EINTR;
@@ -153,12 +152,12 @@ static bool sendAll (juce::StreamingSocket& s, const void* data, int size)
         std::cerr << "XEN-SERVER send failed, " << size << " bytes left" << std::endl;
         return false;
     }
-    return true;
+    return size == 0;
 }
 
 /* Close gracefully: end our side, then read until the client closes (or 2 s), so the close never turns into a reset
    that could discard data still on its way. */
-static void finish (juce::StreamingSocket& s)
+void LocalServer::finish (juce::StreamingSocket& s)
 {
     const auto h = s.getRawSocketHandle();
    #if JUCE_WINDOWS
@@ -167,7 +166,7 @@ static void finish (juce::StreamingSocket& s)
     ::shutdown (h, SHUT_WR);
    #endif
     char sink[4096];
-    for (int i = 0; i < 20 && s.waitUntilReady (true, 100) == 1; ++i)
+    for (int i = 0; i < 20 && ! isShuttingDown() && s.waitUntilReady (true, 100) == 1; ++i)
         if (s.read (sink, (int) sizeof (sink), false) <= 0)
             break;
 }
@@ -189,8 +188,8 @@ static juce::String statusText (int status)
     }
 }
 
-static void sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body,
-                          const juce::MemoryBlock* binaryBody = nullptr, const juce::StringPairArray* extraHeaders = nullptr)
+void LocalServer::sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body,
+                          const juce::MemoryBlock* binaryBody, const juce::StringPairArray* extraHeaders)
 {
     const bool isBin = (binaryBody != nullptr && binaryBody->getSize() > 0);
     const size_t bodyLen = isBin ? binaryBody->getSize() : body.getNumBytesAsUTF8();
@@ -207,7 +206,8 @@ static void sendResponse (juce::StreamingSocket& client, int status, const juce:
             header << k << ": " << extraHeaders->getValue (k, {}) << "\r\n";
     }
     header << "Connection: close\r\n\r\n";
-    sendAll (client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8());
+    if (! sendAll (client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8()))
+        return;
     if (bodyLen > 0)
     {
         const char* ptr = isBin ? static_cast<const char*> (binaryBody->getData()) : body.toRawUTF8();
@@ -400,7 +400,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
                   resp.extraHeaders.size() > 0 ? &resp.extraHeaders : nullptr);
 }
 
-void LocalServer::handle (std::unique_ptr<juce::StreamingSocket> client)
+void LocalServer::handle (std::shared_ptr<juce::StreamingSocket> client)
 {
     juce::MemoryBlock request;
     char buffer[4096];

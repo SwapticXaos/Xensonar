@@ -962,18 +962,36 @@ public:
 
     void shutdown() override
     {
-        // P04 two-phase shutdown: Phase 1 blocks new requests, cancels/wakes all waitables,
-        // closes listener, and drains workers while the message loop and UI are still alive.
+        // Keep dependencies alive even when JUCE exits without a normal quit request.
         if (server)
-            server->beginShutdown();
-        // Phase 2 destroys UI, rack, server, and engine in strict dependency order.
+            server->beginShutdown (-1, -1);
         main = nullptr;
         rack = nullptr;
         server = nullptr;
         engine = nullptr;
     }
 
-    void systemRequestedQuit() override { quit(); }
+    void systemRequestedQuit() override
+    {
+        if (quitRetryScheduled)
+            return;
+        // First close admission and cancel requests. Keep pumping UI messages
+        // while any worker is still returning or releasing its plug-in.
+        if (! server || server->beginShutdown (10, 0))
+        {
+            quit();
+            return;
+        }
+        quitRetryScheduled = true;
+        juce::Timer::callAfterDelay (100, [this]
+        {
+            if (juce::JUCEApplication::getInstance() == this)
+            {
+                quitRetryScheduled = false;
+                systemRequestedQuit();
+            }
+        });
+    }
     void anotherInstanceStarted (const juce::String&) override
     {
         if (main != nullptr)
@@ -984,6 +1002,7 @@ public:
     }
 
 private:
+    bool quitRetryScheduled = false;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;
     std::unique_ptr<RackWindow> rack;

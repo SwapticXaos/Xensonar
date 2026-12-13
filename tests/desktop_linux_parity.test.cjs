@@ -274,9 +274,9 @@ test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window
   assert.match(shellCpp, /xenClipboardWrite/);
   assert.match(shellCpp, /xenWindowState/);
 
-  // Hidden bridge context tap skip + listener cleanup
+  // The recorder lifecycle test in desktop_bridge_p10.test.cjs checks the
+  // actual removal of both wake listeners.
   assert.match(shimJs, /rc\.__xenSkipDesktopTap = true/);
-  assert.match(shimJs, /removeEventListener\(t, this\._bridge\.wake/);
 
   // Header controls: F11 + dblclick + live state sync
   assert.match(uiJs, /D\.onWindowState\?\.\(apply\)/);

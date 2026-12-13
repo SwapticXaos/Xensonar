@@ -1,5 +1,5 @@
 #pragma once
-#include <JuceHeader.h>
+#include <juce_core/juce_core.h>
 
 /* XEN_DESKTOP_LOG=<file>: a plain progress log (start, server, page, self-test) for machines where nobody can look at the
    window, e.g. the CI runners. Off when the variable is not set. */

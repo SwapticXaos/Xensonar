@@ -1,7 +1,7 @@
 #ifdef NDEBUG
 #undef NDEBUG // Keep test checks and their setup active in Release builds.
 #endif
-#include "../Source/ServerRequestState.h"
+#include "../Source/LocalServer.h"
 #include <atomic>
 #include <cassert>
 #include <chrono>
@@ -366,6 +366,52 @@ static void test100DeterministicStartCancelCycles()
     }
 }
 
+static void testServerRetriesUntilWorkerFinishes()
+{
+    juce::WaitableEvent handlerEntered, finishHandler;
+    LocalServer server ([] (const juce::String&) -> std::optional<LocalServer::File> { return {}; });
+    server.setPostHandler ([&] (LocalServer::PostRequest&&)
+    {
+        handlerEntered.signal();
+        finishHandler.wait();
+        return LocalServer::PostResponse { 200, "text/plain", "done" };
+    });
+    assert (server.start());
+
+    juce::StreamingSocket client;
+    assert (client.connect ("127.0.0.1", server.getPort(), 2000));
+    const auto request = "POST /__xen_buffer HTTP/1.1\r\nContent-Length: 0\r\nX-Xen-Token: "
+                         + server.getToken() + "\r\n\r\n";
+    assert (client.write (request.toRawUTF8(), (int) request.getNumBytesAsUTF8()) == (int) request.getNumBytesAsUTF8());
+    assert (handlerEntered.wait (2000));
+
+    const bool drainedFirst = server.beginShutdown (2000, 0);
+    const bool drainedSecond = server.beginShutdown (2000, 0);
+    finishHandler.signal();
+    assert (! drainedFirst && ! drainedSecond);
+    assert (server.beginShutdown (2000, 2000));
+    assert (server.beginShutdown (2000, 0));
+}
+
+static void testServerStopsSendingToSlowClient()
+{
+    // A real response larger than the socket can buffer, while the client
+    // remains connected and leaves its receive buffer full.
+    const std::string body (32 * 1024 * 1024, 'x');
+    LocalServer server ([&] (const juce::String&) -> std::optional<LocalServer::File>
+    {
+        return LocalServer::File { body.data(), (int) body.size(), "application/octet-stream" };
+    });
+    assert (server.start());
+
+    juce::StreamingSocket client;
+    assert (client.connect ("127.0.0.1", server.getPort(), 2000));
+    constexpr char request[] = "GET /index.html HTTP/1.1\r\n\r\n";
+    assert (client.write (request, (int) sizeof (request) - 1) == (int) sizeof (request) - 1);
+    assert (client.waitUntilReady (true, 2000) == 1);
+    assert (server.beginShutdown (2000, 2000));
+}
+
 } // namespace
 
 int main()
@@ -377,6 +423,8 @@ int main()
     testSessionSwitchAndZeroCopyUpload();
     testDoubleShutdown();
     test100DeterministicStartCancelCycles();
+    testServerRetriesUntilWorkerFinishes();
+    testServerStopsSendingToSlowClient();
     std::cout << "server_lifetime: all P04 tests passed\n";
     return 0;
 }
