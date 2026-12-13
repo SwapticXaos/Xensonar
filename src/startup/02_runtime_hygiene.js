@@ -257,11 +257,15 @@ const __xenVisualClock=(()=>{
 const __xenFocusArbitrator=typeof __XenTs_coreContracts!=='undefined'&&typeof __XenTs_coreContracts.createFocusArbitrator==='function'
  ?__XenTs_coreContracts.createFocusArbitrator()
  :null;
+const __xenAudioContextRegistry=typeof __XenTs_coreContracts!=='undefined'&&typeof __XenTs_coreContracts.createAudioContextRegistry==='function'
+ ?__XenTs_coreContracts.createAudioContextRegistry()
+ :null;
 const __xenCoreContracts=typeof __XenTs_coreContracts!=='undefined'
  ?Object.freeze({
    ...__XenTs_coreContracts,
    createVersionedStore:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.createVersionedStore:null,
-   focusArbitrator:__xenFocusArbitrator
+   focusArbitrator:__xenFocusArbitrator,
+   audioContextRegistry:__xenAudioContextRegistry
   })
  :null;
 
@@ -269,5 +273,5 @@ globalThis.__XenStorageAlerts=__xenStorageAlerts;
 globalThis.__XenRoomBus=__xenRoomBus;
 globalThis.__XenVisualClock=__xenVisualClock;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator});
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
 

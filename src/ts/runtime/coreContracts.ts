@@ -600,3 +600,268 @@ export function createFocusArbitrator(): FocusArbitrator {
     },
   });
 }
+
+// ============================================================================
+// A03 AudioContext Inventory & Preview Lease Registry
+// ============================================================================
+
+export type AudioContextKind = 'live' | 'preview' | 'offline' | 'mediastream';
+
+export interface AudioContextRegistrationInput {
+  readonly owner: string;
+  readonly kind: AudioContextKind;
+  readonly sampleRate?: number;
+  readonly sinkId?: string;
+}
+
+export interface AudioContextDiagnosticEntry {
+  readonly id: string;
+  readonly owner: string;
+  readonly kind: AudioContextKind;
+  readonly sampleRate: number;
+  readonly sinkId: string;
+  readonly createdAtMs: number;
+  readonly durationMs: number;
+  readonly closed: boolean;
+  readonly leases: readonly string[];
+}
+
+export interface AudioContextLease {
+  readonly leaseId: string;
+  readonly owner: string;
+  release(): boolean;
+}
+
+export interface AudioContextRegistry {
+  register(ctx: object, input: AudioContextRegistrationInput): AudioContextDiagnosticEntry;
+  acquireLease(ctx: object, leaseOwner: string): AudioContextLease;
+  canClose(ctx: object, requester?: string): boolean;
+  safeClose(ctx: object, requester?: string): { readonly closed: boolean; readonly remainingLeases: readonly string[] };
+  snapshot(): { readonly activeCount: number; readonly entries: readonly AudioContextDiagnosticEntry[] };
+}
+
+export function createAudioContextRegistry(nowFn?: () => number): AudioContextRegistry {
+  const now = typeof nowFn === 'function' ? nowFn : () => Date.now();
+  interface RecordState {
+    id: string;
+    owner: string;
+    kind: AudioContextKind;
+    sampleRate: number;
+    sinkId: string;
+    createdAtMs: number;
+    closedAtMs: number | null;
+    leases: Map<string, string>;
+  }
+  const byCtx = new WeakMap<object, RecordState>();
+  const ring: RecordState[] = [];
+  let nextId = 1;
+  let nextLease = 1;
+
+  function toDiag(rec: RecordState): AudioContextDiagnosticEntry {
+    const end = rec.closedAtMs ?? now();
+    return Object.freeze({
+      id: rec.id,
+      owner: rec.owner,
+      kind: rec.kind,
+      sampleRate: rec.sampleRate,
+      sinkId: rec.sinkId,
+      createdAtMs: rec.createdAtMs,
+      durationMs: Math.max(0, end - rec.createdAtMs),
+      closed: rec.closedAtMs !== null,
+      leases: Object.freeze(Array.from(rec.leases.values())),
+    });
+  }
+
+  function ensureRecord(ctx: object, fallbackOwner: string): RecordState {
+    let rec = byCtx.get(ctx);
+    if (!rec) {
+      const c = ctx as { sampleRate?: number; sinkId?: string };
+      rec = {
+        id: `actx-${nextId++}`,
+        owner: fallbackOwner,
+        kind: 'preview',
+        sampleRate: Number.isFinite(c?.sampleRate) && (c.sampleRate as number) > 0 ? (c.sampleRate as number) : 48000,
+        sinkId: typeof c?.sinkId === 'string' && c.sinkId ? c.sinkId : 'default',
+        createdAtMs: now(),
+        closedAtMs: null,
+        leases: new Map(),
+      };
+      byCtx.set(ctx, rec);
+      ring.push(rec);
+      if (ring.length > 64) ring.shift();
+    }
+    return rec;
+  }
+
+  return Object.freeze({
+    register(ctx, input) {
+      const existing = byCtx.get(ctx);
+      if (existing) {
+        if (input.kind === 'live') existing.kind = 'live';
+        if (Number.isFinite(input.sampleRate) && (input.sampleRate as number) > 0) {
+          existing.sampleRate = input.sampleRate as number;
+        }
+        if (typeof input.sinkId === 'string' && input.sinkId) existing.sinkId = input.sinkId;
+        return toDiag(existing);
+      }
+      const c = ctx as { sampleRate?: number; sinkId?: string };
+      const rec: RecordState = {
+        id: `actx-${nextId++}`,
+        owner: String(input.owner || 'unknown'),
+        kind: input.kind || 'preview',
+        sampleRate: Number.isFinite(input.sampleRate ?? c?.sampleRate) && ((input.sampleRate ?? c?.sampleRate) as number) > 0
+          ? ((input.sampleRate ?? c?.sampleRate) as number)
+          : 48000,
+        sinkId: typeof (input.sinkId ?? c?.sinkId) === 'string' && (input.sinkId ?? c?.sinkId)
+          ? String(input.sinkId ?? c?.sinkId)
+          : 'default',
+        createdAtMs: now(),
+        closedAtMs: null,
+        leases: new Map(),
+      };
+      byCtx.set(ctx, rec);
+      ring.push(rec);
+      if (ring.length > 64) ring.shift();
+      return toDiag(rec);
+    },
+    acquireLease(ctx, leaseOwner) {
+      const rec = ensureRecord(ctx, leaseOwner || 'preview');
+      const leaseId = `lease-${nextLease++}`;
+      const owner = String(leaseOwner || 'preview');
+      rec.leases.set(leaseId, owner);
+      let released = false;
+      return Object.freeze({
+        leaseId,
+        owner,
+        release() {
+          if (released) return false;
+          released = true;
+          return rec.leases.delete(leaseId);
+        },
+      });
+    },
+    canClose(ctx, requester) {
+      const rec = byCtx.get(ctx);
+      if (!rec || rec.closedAtMs !== null) return false;
+      if (rec.kind === 'live' && requester && requester !== rec.owner) return false;
+      for (const holder of rec.leases.values()) {
+        if (!requester || holder !== requester) return false;
+      }
+      return true;
+    },
+    safeClose(ctx, requester) {
+      const rec = byCtx.get(ctx);
+      if (!rec) {
+        try { (ctx as { close?: () => void }).close?.(); } catch { /* ignore */ }
+        return Object.freeze({ closed: true, remainingLeases: Object.freeze([]) });
+      }
+      if (requester) {
+        for (const [lid, holder] of Array.from(rec.leases.entries())) {
+          if (holder === requester) rec.leases.delete(lid);
+        }
+      }
+      const remaining = Array.from(rec.leases.values());
+      const liveProtected = rec.kind === 'live' && !!requester && requester !== rec.owner;
+      if (rec.closedAtMs !== null || liveProtected || remaining.length > 0) {
+        return Object.freeze({ closed: false, remainingLeases: Object.freeze(remaining) });
+      }
+      rec.closedAtMs = now();
+      try { (ctx as { close?: () => void }).close?.(); } catch { /* ignore */ }
+      return Object.freeze({ closed: true, remainingLeases: Object.freeze([]) });
+    },
+    snapshot() {
+      const entries = ring.map(toDiag);
+      const activeCount = entries.filter((e) => !e.closed).length;
+      return Object.freeze({ activeCount, entries: Object.freeze(entries) });
+    },
+  });
+}
+
+// ============================================================================
+// A04 Deterministic Offline Recipe Reproducibility Verifier
+// ============================================================================
+
+export interface OfflineRecipeVerification {
+  readonly ok: boolean;
+  readonly kind: 'deterministic-recipe' | 'frozen-audio';
+  readonly reason: string | null;
+  readonly maxAbsDiff: number;
+  readonly channelCount: number;
+  readonly frames: number;
+  readonly recipeKey: string;
+}
+
+export function verifyOfflineRecipeReproducibility(
+  recipe: OfflineOperatorRecipe,
+  renderFn: (r: OfflineOperatorRecipe) => readonly Float32Array[],
+  tolerance = 0,
+): OfflineRecipeVerification {
+  const recipeKey = `${recipe.operator}@${recipe.kernelVersion}:${recipe.inputMaterialId}#${recipe.inputRevision}:seed=${recipe.seed}:${JSON.stringify(recipe.params)}`;
+  if (recipe.kind !== 'deterministic-recipe') {
+    return Object.freeze({
+      ok: false,
+      kind: 'frozen-audio',
+      reason: 'stateful-or-non-deterministic',
+      maxAbsDiff: Infinity,
+      channelCount: 0,
+      frames: 0,
+      recipeKey,
+    });
+  }
+  const passA = renderFn(recipe);
+  const passB = renderFn(recipe);
+  if (!Array.isArray(passA) || !Array.isArray(passB) || passA.length === 0 || passA.length !== passB.length) {
+    return Object.freeze({
+      ok: false,
+      kind: 'deterministic-recipe',
+      reason: 'channel-count-mismatch',
+      maxAbsDiff: Infinity,
+      channelCount: passA?.length ?? 0,
+      frames: 0,
+      recipeKey,
+    });
+  }
+  const frames = passA[0]?.length ?? 0;
+  let maxAbsDiff = 0;
+  for (let ch = 0; ch < passA.length; ch++) {
+    const a = passA[ch];
+    const b = passB[ch];
+    if (!a || !b || a.length !== frames || b.length !== frames) {
+      return Object.freeze({
+        ok: false,
+        kind: 'deterministic-recipe',
+        reason: 'frame-length-mismatch',
+        maxAbsDiff: Infinity,
+        channelCount: passA.length,
+        frames,
+        recipeKey,
+      });
+    }
+    for (let i = 0; i < frames; i++) {
+      const d = Math.abs(a[i] - b[i]);
+      if (!Number.isFinite(d)) {
+        return Object.freeze({
+          ok: false,
+          kind: 'deterministic-recipe',
+          reason: 'non-finite-sample',
+          maxAbsDiff: Infinity,
+          channelCount: passA.length,
+          frames,
+          recipeKey,
+        });
+      }
+      if (d > maxAbsDiff) maxAbsDiff = d;
+    }
+  }
+  const ok = maxAbsDiff <= Math.max(0, tolerance);
+  return Object.freeze({
+    ok,
+    kind: 'deterministic-recipe',
+    reason: ok ? null : 'drift-exceeds-tolerance',
+    maxAbsDiff,
+    channelCount: passA.length,
+    frames,
+    recipeKey,
+  });
+}
+

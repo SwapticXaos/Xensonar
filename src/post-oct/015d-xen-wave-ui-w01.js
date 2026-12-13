@@ -2999,6 +2999,8 @@ class Editor{
   for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null;entry.lastPx=NaN;entry.lastPy=NaN;entry.lastLabel=''}
   const vc=globalThis.__XenVisualClock;
   const startAudioTime=Number.isFinite(startAt)?startAt:this.audioContext.currentTime;
+  if(vc&&this.transport?.vclk)vc.invalidateAnchor?.(this.transport.vclk,this.audioContext,startAudioTime);
+  try{root.__XenRuntimeHygiene?.audioContextRegistry?.register?.(this.audioContext,{owner:'wave-editor-preview',kind:'preview',sampleRate:this.audioContext?.sampleRate,sinkId:this.audioContext?.sinkId||'default'})}catch{}
   const perfNow=performance.now()*.001,lead=Math.max(0,startAudioTime-this.audioContext.currentTime);
   const vclk=vc?vc.create(this.audioContext,startAudioTime):null;
   this.transport={mode,startAudioTime,startFrame:range.start,endFrame:range.end,sampleRate:sr,sourceFrames:frames,startPerf:perfNow+lead,lastPerf:perfNow,smoothClock:0,rate:1,vclk};

@@ -274,6 +274,7 @@ function Fee(e){const t=async()=>{
           e.setAudioCtx(owner.current);return owner.current;
         }
         e.ensureFinalMixBus(ctx);
+        try{globalThis.__XenRuntimeHygiene?.audioContextRegistry?.register?.(ctx,{owner:'live-room',kind:'live',sampleRate:ctx.sampleRate,sinkId:ctx.sinkId||'default'})}catch{}
         owner.current=ctx;e.setAudioCtx(ctx);
         return ctx;
       }catch(error){

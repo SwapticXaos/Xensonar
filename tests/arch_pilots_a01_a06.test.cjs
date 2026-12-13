@@ -660,6 +660,124 @@ async function run() {
     assert.ok(Math.abs(mpeBp.centsError) < 0.6, 'Bohlen-Pierce MPE output quantization error < 0.6 cents');
   });
 
+  await test('A03.4: AudioContextRegistry tracks owner/rate/sink, prevents preview from closing Live Room, and supports safe lease release', () => {
+    const contractsCtx = loadTsModule('src/ts/runtime/coreContracts.ts');
+    let fakeNow = 1000;
+    const reg = contractsCtx.__XenTs_coreContracts.createAudioContextRegistry(() => fakeNow);
+
+    let liveClosed = 0;
+    let previewClosed = 0;
+    const liveCtx = { sampleRate: 48000, sinkId: 'alsa-hw0', close: () => { liveClosed++; } };
+    const previewCtx = { sampleRate: 44100, sinkId: 'default', close: () => { previewClosed++; } };
+
+    const dLive = reg.register(liveCtx, { owner: 'live-room', kind: 'live' });
+    assert.equal(dLive.owner, 'live-room');
+    assert.equal(dLive.sampleRate, 48000);
+    assert.equal(dLive.sinkId, 'alsa-hw0');
+
+    // Preview borrows live context via explicit lease
+    const lease = reg.acquireLease(liveCtx, 'wave-editor-preview');
+    assert.equal(reg.canClose(liveCtx, 'wave-editor-preview'), false);
+    const blocked = reg.safeClose(liveCtx, 'wave-editor-preview');
+    assert.equal(blocked.closed, false, 'closing a preview must never close or silence Live Room');
+    assert.equal(liveClosed, 0);
+
+    // Independent preview context closes cleanly once all leases are released
+    reg.register(previewCtx, { owner: 'wave-editor-preview', kind: 'preview' });
+    const pLease = reg.acquireLease(previewCtx, 'donor-audition');
+    assert.equal(reg.safeClose(previewCtx, 'wave-editor-preview').closed, false, 'active donor lease blocks preview close');
+    assert.equal(pLease.release(), true);
+    assert.equal(pLease.release(), false, 'release is idempotent');
+    fakeNow = 2500;
+    assert.equal(reg.safeClose(previewCtx, 'wave-editor-preview').closed, true);
+    assert.equal(previewClosed, 1);
+
+    const snap = reg.snapshot();
+    assert.equal(snap.activeCount, 1);
+    assert.equal(snap.entries.find(e => e.owner === 'wave-editor-preview').durationMs, 1500);
+    lease.release();
+  });
+
+  await test('A04.3: Offline recipe reproducibility proves bit-exact deterministic kernel and freezes stateful VST plugins', () => {
+    const contractsCtx = loadTsModule('src/ts/runtime/coreContracts.ts');
+    const c = contractsCtx.__XenTs_coreContracts;
+
+    const srcL = new Float32Array(256);
+    for (let i = 0; i < 256; i++) srcL[i] = Math.sin((2 * Math.PI * 440 * i) / 48000);
+
+    const detRecipe = c.createOfflineRecipe({
+      operator: 'stretch-hybrid-v1',
+      kernelVersion: '1.0',
+      inputMaterialId: 'mat-42',
+      inputRevision: 3,
+      params: { ratio: 1.25, gain: 0.75, fadeInSamples: 16 },
+      seed: 0
+    });
+    const resDet = c.verifyOfflineRecipeReproducibility(detRecipe, (r) => {
+      const out = new Float32Array(srcL.length);
+      for (let i = 0; i < srcL.length; i++) {
+        const env = i < r.params.fadeInSamples ? i / r.params.fadeInSamples : 1;
+        out[i] = srcL[i] * r.params.gain * env;
+      }
+      return [out];
+    }, 0);
+    assert.equal(resDet.ok, true);
+    assert.equal(resDet.kind, 'deterministic-recipe');
+    assert.equal(resDet.maxAbsDiff, 0);
+    assert.equal(resDet.frames, 256);
+
+    const vstRecipe = c.createOfflineRecipe({
+      operator: 'vst3:valhalla',
+      kernelVersion: '1.0',
+      inputMaterialId: 'mat-42',
+      inputRevision: 3,
+      params: { decay: 4.2 },
+      statefulPlugin: true,
+      frozenOutputHash: 'sha256:deadbeef'
+    });
+    const resVst = c.verifyOfflineRecipeReproducibility(vstRecipe, () => [srcL]);
+    assert.equal(resVst.ok, false);
+    assert.equal(resVst.kind, 'frozen-audio');
+    assert.equal(resVst.reason, 'stateful-or-non-deterministic');
+
+    const unknownRecipe = c.createOfflineRecipe({
+      operator: 'external-unknown-fx',
+      kernelVersion: '1.0',
+      inputMaterialId: 'mat-42',
+      inputRevision: 3,
+      params: {}
+    });
+    assert.equal(unknownRecipe.kind, 'frozen-audio', 'unlisted operators default safely to frozen-audio');
+  });
+
+  await test('A05.2: Real function island __xenHoldPatternMemoryFactory loads via factory mode without eval and preserves all patterns', () => {
+    const dispatchSrc = fs.readFileSync(path.join(ROOT, 'src/startup/00_room_and_function_dispatch.js'), 'utf8');
+    const factorySrc = fs.readFileSync(path.join(ROOT, 'src/factories/xenHoldPatternMemoryFactory.js'), 'utf8');
+
+    const sandbox = vm.createContext({
+      console, Math, Number, String, Object, Array, Map, Set, Date, Error, TypeError, JSON, Promise,
+      performance: { now: () => 10 },
+      document: { getElementById: () => null }
+    });
+    sandbox.globalThis = sandbox;
+    sandbox.window = sandbox;
+    vm.runInContext(dispatchSrc, sandbox, { filename: '00_room_and_function_dispatch.js' });
+
+    // Compile island directly as a standalone factory (proving zero hidden module-scope free variables!)
+    const compiledFactory = vm.runInContext('(' + factorySrc + '\n)', sandbox, { filename: 'xenHoldPatternMemoryFactory.js' });
+    assert.equal(typeof compiledFactory, 'function');
+
+    const loader = sandbox.__XenLazyLoader;
+    loader.registerFactory('function', '__xenHoldPatternMemoryFactory', () => compiledFactory);
+    const fn = loader.loadFunction('__xenHoldPatternMemoryFactory');
+    const api = fn();
+    assert.equal(api.version, 'HPM01');
+    const kbPatterns = api.factory('keyboard');
+    assert.ok(kbPatterns.length >= 35, 'all factory shred patterns preserved');
+    assert.equal(loader.report().functions.__xenHoldPatternMemoryFactory.mode, 'factory');
+    assert.equal(loader.loadFunction('__xenHoldPatternMemoryFactory'), fn, 'cached identically on repeat load');
+  });
+
   console.log(`\nPASS: ${passed} A01–A06 architecture pilot checks passed.`);
 }
 
