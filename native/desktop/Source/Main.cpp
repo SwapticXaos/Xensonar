@@ -540,7 +540,9 @@ public:
                 const bool   transients = params.getValue ("transients", "1") != "0";
 
                 const size_t expectedBytes = (size_t) numCh * (size_t) juce::jmax (0, len) * sizeof (float);
-                if (len <= 0 || sr <= 0.0 || time < 0.125 || time > 8.0 || pitch < 0.25 || pitch > 4.0
+                if (len <= 0 || ! std::isfinite (sr) || sr < 8000.0 || sr > 384000.0
+                    || ! std::isfinite (time) || time < 0.125 || time > 8.0
+                    || ! std::isfinite (pitch) || pitch < 0.25 || pitch > 4.0
                     || req.body.getSize() < expectedBytes)
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid stretch params\"}" };
 

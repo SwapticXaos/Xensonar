@@ -156,6 +156,7 @@
         const ctx = contexts.get(cid);
         if (!ctx) return;
         ctx._nodes?.delete(id);
+        ctx._forgetCopy(id);
         if (ctx.state !== 'closed') ctx._send(['release', id]);
       })
     : null;
@@ -223,8 +224,8 @@
     set onended(f) { this._onended = typeof f === 'function' ? f : null; }
     start(when = 0, offset, duration) {
       if (this._started) throw new DOMException('cannot call start more than once', 'InvalidStateError');
-      this._started = true;
       this._beforeStart?.();
+      this._started = true;
       this._ctx._send(['start', this._id, Math.max(0, num(when) ?? 0), offset === undefined ? null : num(offset), duration === undefined ? null : num(duration)]);
       this._ctx._live.set(this._id, this);    // keep the JS object (and its onended) alive while it plays
     }
@@ -274,18 +275,22 @@
       super(ctx, 'buffersource', 0, 1, {});
       this.playbackRate = this._param('playbackRate', 1, -FLT, FLT, 'k-rate', true);
       this.detune = this._param('detune', 0, -FLT, FLT, 'k-rate', true);
-      this._buffer = null; this._bufSetAt = -1; this._loop = false; this._loopStart = 0; this._loopEnd = 0;
+      this._buffer = null; this._loop = false; this._loopStart = 0; this._loopEnd = 0;
       applyOptions(this, o);
     }
     get buffer() { return this._buffer; }
     set buffer(b) {
       if (b && this._buffer) throw new DOMException('buffer already set', 'InvalidStateError');
+      // Capture samples at start(), or immediately on a late assignment.
+      // Pending sources keep the JS object so edits through existing views are visible.
+      if (this._started) this._bindBuffer(b);
       this._buffer = b || null;
-      this._bufSetAt = performance.now();
+    }
+    _bindBuffer(b) {
       this._ctx._send(['prop', this._id, 'buffer', b ? this._ctx._bufferId(b) : null]);
     }
     _beforeStart() {
-      if (this._buffer && performance.now() - this._bufSetAt >= 1) this._ctx._bufferId(this._buffer);   // re-sends if mutated after set
+      if (this._buffer) this._bindBuffer(this._buffer);
     }
     get loop() { return this._loop; }
     set loop(v) { this._loop = !!v; this._ctx._send(['prop', this._id, 'loop', !!v]); }
@@ -548,15 +553,18 @@
 
   // ------------------------------------------------------------------ context
 
-  const bufferIds = new WeakMap();       // AudioBuffer -> { [ctxId]: { id, sig } }
-  function bufferSignature(b) {
-    // cheap change detection: length, channels and 64 sampled values per channel
-    let h = b.length * 31 + b.numberOfChannels;
-    for (let c = 0; c < b.numberOfChannels; c++) {
-      const d = b.getChannelData(c), step = Math.max(1, Math.floor(d.length / 64));
-      for (let i = 0; i < d.length; i += step) h = (h * 33 + Math.round(d[i] * 1e6)) | 0;
+  // Keep the native ID stable. The graph binds the shared data object, not the map slot.
+  // Eviction forgets the comparison copy only. An unknown version requires a fresh upload.
+  const snapshotBudget = 32 * 1024 * 1024;
+  function sameWords(old, channels) {
+    if (!old || old.length !== channels.length) return false;
+    for (let c = 0; c < channels.length; ++c) {
+      const data = channels[c], before = old[c];
+      if (before.length !== data.length) return false;
+      const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
+      for (let i = 0; i < words.length; ++i) if (words[i] !== before[i]) return false;
     }
-    return h;
+    return true;
   }
 
   // ------------------------------------------------------------------ worklet messages (same format as xg_jsc_prelude.js)
@@ -730,41 +738,41 @@
       this._node = node;
       this._onmessage = null;
       this.onmessageerror = null;
-      this._holdUploadInFlight = false;
-      this._holdPending = null;
-      this._holdGen = 0;
+      this._holdActive = null;
+      this._holdPending = new Map();
       this._asyncPortInFlight = false;
       this._asyncPortQueue = [];
     }
     get onmessage() { return this._onmessage; }
     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
-    _sendHoldTimbreAsync(data) {
+    _cancelTimbre(id) {
+      const all = id == null;
+      if (this._holdActive && (all || this._holdActive.id === id)) this._holdActive.cancelled = true;
+      if (all) this._holdPending.clear();
+      else this._holdPending.delete(id);
+    }
+    async _pumpTimbre() {
       const n = this._node, ctx = n._ctx;
-      if (this._closed || ctx._state === 'closed') return;
-      const gen = this._holdGen;
-      const uploads = [];
-      const encoded = enc(data, ctx, uploads);
-      if (!uploads.length) {
-        ctx._send(['port', n._id, JSON.stringify(encoded)], false);
-        return;
+      if (this._holdActive || this._closed || ctx._state === 'closed') return;
+      while (this._holdPending.size && !this._closed && ctx._state !== 'closed') {
+        const [id, data] = this._holdPending.entries().next().value;
+        this._holdPending.delete(id);
+        const job = this._holdActive = { id, epoch: data.epoch, cancelled: false };
+        try {
+          const uploads = [];
+          const encoded = enc(data, ctx, uploads);
+          if (uploads.length) await Promise.all(uploads.map(async u => {
+            let ok = false;
+            try { ok = await ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8); }
+            catch (_) { /* inline fallback below */ }
+            if (!ok && !job.cancelled) { delete u.slot.ref; u.slot.b = b64(u.u8); }
+          }));
+          if (!job.cancelled && !this._closed && ctx._state !== 'closed')
+            ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+        } finally {
+          this._holdActive = null;
+        }
       }
-      this._holdUploadInFlight = true;
-      Promise.all(uploads.map((u) => Promise.resolve(ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8)).then((ok) => {
-        if (!ok) { delete u.slot.ref; u.slot.b = b64(u.u8); }
-      }, () => {
-        delete u.slot.ref; u.slot.b = b64(u.u8);
-      }))).then(() => {
-        this._holdUploadInFlight = false;
-        if (gen !== this._holdGen) return;
-        if (!this._closed && ctx._state !== 'closed') {
-          ctx._send(['port', n._id, JSON.stringify(encoded)], false);
-        }
-        const next = this._holdPending;
-        if (next && !this._closed && ctx._state !== 'closed') {
-          this._holdPending = null;
-          this._sendHoldTimbreAsync(next);
-        }
-      });
     }
     _sendPortSync(data) {
       const n = this._node, ctx = n._ctx;
@@ -827,17 +835,16 @@
       // Non-blocking async upload + latest-wins bouncer for HOLD_TIMBRE PCM swaps so horizontal
       // drag modulation never stalls WebKitGTK's UI thread with synchronous XMLHttpRequest.
       if (data && data.type === 'HOLD_TIMBRE' && data.tap && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
-        if (this._holdUploadInFlight) {
-          this._holdPending = data;
-          return;
-        }
-        this._sendHoldTimbreAsync(data);
+        if (this._closed || ctx._state === 'closed') return;
+        if (this._holdActive?.id === data.id && this._holdActive?.epoch !== data.epoch)
+          this._cancelTimbre(data.id);
+        // Replacing a pending revision keeps its place among the other gestures.
+        this._holdPending.set(data.id, data);
+        this._pumpTimbre();
         return;
       }
-      if (data && (data.type === 'HOLD_STOP' || data.type === 'HOLD_START' || data.type === 'HOLD_CLEAR' || data.type === 'dispose')) {
-        this._holdGen++;
-        this._holdPending = null;
-      }
+      if (data?.type === 'HOLD_STOP' || data?.type === 'HOLD_START') this._cancelTimbre(data.id);
+      if (data?.type === 'HOLD_CLEAR' || data?.type === 'dispose') this._cancelTimbre();
       // Preserve strict FIFO ordering if a large async 'load' upload is already in flight on this port.
       if (this._asyncPortInFlight) {
         const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
@@ -860,7 +867,7 @@
       this._sendPortSync(data);
     }
     start() {}
-    close() { this._closed = true; this._holdGen++; this._holdPending = null; this._asyncPortQueue.length = 0; }
+    close() { this._closed = true; this._cancelTimbre(); this._asyncPortQueue.length = 0; }
     _deliver(data) {
       if (this._closed) return;
       const ev = new MessageEvent('message', { data });
@@ -1052,6 +1059,9 @@
       this._cid = nextContextId++;
       this._nextId = 1;
       this._nextBlobId = 1;
+      this._bufferEntries = new WeakMap();
+      this._comparisonCopies = new Map();
+      this._comparisonBytes = 0;
       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
       this._pendingPortState = new Map();
       this._pendingParam = new Map();
@@ -1165,21 +1175,34 @@
       }
       this._transport.post(this._cid, JSON.stringify(q));
     }
+    _forgetCopy(id) {
+      const copy = this._comparisonCopies.get(id);
+      if (copy) {
+        this._comparisonBytes -= copy.bytes;
+        this._comparisonCopies.delete(id);
+      }
+    }
     _bufferId(b) {
-      let m = bufferIds.get(b);
-      if (!m) { m = {}; bufferIds.set(b, m); }
-      const sig = bufferSignature(b);
-      let e = m[this._cid];
-      if (e && e.sig === sig) return e.id;
+      let e = this._bufferEntries.get(b);
       if (!e) {
-        e = { id: this._nextId++, sig };
-        m[this._cid] = e;
+        e = { id: this._nextId++ };
+        this._bufferEntries.set(b, e);
         registry?.register(b, { cid: this._cid, id: e.id });
-      } else e.sig = sig;
-      const chans = [];
-      for (let c = 0; c < b.numberOfChannels; c++) chans.push(b.getChannelData(c));
-      this._flush();                                    // the upload must not overtake earlier commands
+      }
+      const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+      const prev = this._comparisonCopies.get(e.id);
+      if (sameWords(prev?.words, chans)) return e.id;
+      this._forgetCopy(e.id);
+      const bytes = b.length * b.numberOfChannels * 4;
+      this._flush();
       this._transport.upload(this._cid, e.id, b.sampleRate, b.length, chans);
+      if (bytes <= snapshotBudget) {
+        while (this._comparisonBytes + bytes > snapshotBudget)
+          this._forgetCopy(this._comparisonCopies.keys().next().value);
+        const words = chans.map(d => new Uint32Array(d.buffer, d.byteOffset, d.length).slice());
+        this._comparisonCopies.set(e.id, { bytes, words });
+        this._comparisonBytes += bytes;
+      }
       return e.id;
     }
     _event(e) {
@@ -1311,6 +1334,8 @@
       this._active.clear();
       this._live.clear();
       this._nodes.clear();
+      this._comparisonCopies.clear();
+      this._comparisonBytes = 0;
       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
     }
     getOutputTimestamp() {
@@ -1326,6 +1351,36 @@
     createGain() { return this._track(new NativeGainNode(this)); }
     createOscillator() { return this._track(new NativeOscillatorNode(this)); }
     createConstantSource() { return this._track(new NativeConstantSourceNode(this)); }
+    // Private Wave Editor API. The transport synchronously acquires the PCM.
+    // Every version has its own ID so an earlier bind cannot resolve to a later upload.
+    _prepareWavePreview(channels, sampleRate) {
+      if (this.state === 'closed') throw new DOMException('context is closed', 'InvalidStateError');
+      const length = channels[0]?.length;
+      if (!length || channels.length > 2 || !Number.isFinite(sampleRate) || sampleRate <= 0 ||
+          channels.some(c => !(c instanceof Float32Array) || c.length !== length))
+        throw new TypeError('Invalid Wave preview');
+      const id = this._nextId++;
+      this._flush();
+      this._transport.upload(this._cid, id, sampleRate, length, channels);
+      let released = false;
+      const preview = {
+        duration: length / sampleRate,
+        createSource: () => {
+          if (released || this.state === 'closed') throw new DOMException('Preview expired', 'InvalidStateError');
+          const source = this.createBufferSource();
+          this._send(['prop', source._id, 'buffer', id]);
+          return source;
+        },
+        dispose: () => {
+          if (released) return;
+          released = true;
+          registry?.unregister(preview);
+          if (this.state !== 'closed') this._send(['release', id]);
+        },
+      };
+      registry?.register(preview, { cid: this._cid, id }, preview);
+      return preview;
+    }
     createBufferSource() { return this._track(new NativeBufferSourceNode(this)); }
     createBiquadFilter() { return this._track(new NativeBiquadFilterNode(this)); }
     createDelay(max = 1) { return this._track(new NativeDelayNode(this, { maxDelayTime: max })); }

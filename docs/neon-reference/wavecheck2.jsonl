@@ -1,0 +1,7 @@
+{"mib":4,"count":2,"native":false,"uploadMiB":4,"snapshotMiB":4,"firstMs":62.537,"warmMedianMs":1.7724}
+{"mib":4,"count":2,"native":true,"uploadMiB":4,"snapshotMiB":0,"firstMs":23.491,"warmMedianMs":0.0298}
+{"mib":36,"count":2,"native":false,"uploadMiB":288,"snapshotMiB":0,"firstMs":153.301,"warmMedianMs":38.5479}
+{"mib":36,"count":2,"native":true,"uploadMiB":36,"snapshotMiB":0,"firstMs":40.394,"warmMedianMs":0.0089}
+{"mib":96,"count":2,"native":false,"uploadMiB":768,"snapshotMiB":0,"firstMs":175.43,"warmMedianMs":274.0765}
+{"mib":96,"count":2,"native":true,"uploadMiB":96,"snapshotMiB":0,"firstMs":104.907,"warmMedianMs":0.0122}
+{"right":[0.25,0.25,0.5,0.75],"uploads":3,"releases":3}

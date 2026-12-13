@@ -14,6 +14,12 @@ public:
     template <typename Engine>
     void render (Engine& engine, double ratio, float* const* output, int frames)
     {
+        if (frames <= 0) return;
+        if (! std::isfinite (ratio) || ratio <= 0.0 || ratio >= capacity - 2)
+        {
+            for (int ch = 0; ch < 2; ++ch) std::fill_n (output[ch], frames, 0.0f);
+            return;
+        }
         if (std::abs (ratio - 1.0) < 1e-9)
         {
             // Device switched to the context rate. Drain prefetched samples
@@ -52,9 +58,17 @@ public:
                 engine.render (dst, 2, need - available);
                 available = need;
             }
-            int used = 0;
-            for (int ch = 0; ch < 2; ++ch)
-                used = interp[ch].process (ratio, input[ch], output[ch] + done, count, available, 0);
+            const int used = interp[0].process (ratio, input[0], output[0] + done, count, available, 0);
+            const int right = interp[1].process (ratio, input[1], output[1] + done, count, available, 0);
+            if (used < 0 || used > available || right != used)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    std::fill_n (output[ch] + done, frames - done, 0.0f);
+                for (auto& channel : interp) channel.reset();
+                available = 0;
+                previousRatio = 1.0;
+                return;
+            }
             consume (used);
             previousRatio = ratio;
             done += count;

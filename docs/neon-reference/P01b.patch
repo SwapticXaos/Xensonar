@@ -1,0 +1,108 @@
+--- a/native/desktop/Resources/native_audio_shim.js
++++ b/native/desktop/Resources/native_audio_shim.js
+@@ -738,41 +738,41 @@
+       this._node = node;
+       this._onmessage = null;
+       this.onmessageerror = null;
+-      this._holdUploadInFlight = false;
+-      this._holdPending = null;
+-      this._holdGen = 0;
++      this._holdActive = null;
++      this._holdPending = new Map();
+       this._asyncPortInFlight = false;
+       this._asyncPortQueue = [];
+     }
+     get onmessage() { return this._onmessage; }
+     set onmessage(f) { this._onmessage = typeof f === 'function' ? f : null; }
+-    _sendHoldTimbreAsync(data) {
++    _cancelTimbre(id) {
++      const all = id == null;
++      if (this._holdActive && (all || this._holdActive.id === id)) this._holdActive.cancelled = true;
++      if (all) this._holdPending.clear();
++      else this._holdPending.delete(id);
++    }
++    async _pumpTimbre() {
+       const n = this._node, ctx = n._ctx;
+-      if (this._closed || ctx._state === 'closed') return;
+-      const gen = this._holdGen;
+-      const uploads = [];
+-      const encoded = enc(data, ctx, uploads);
+-      if (!uploads.length) {
+-        ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+-        return;
+-      }
+-      this._holdUploadInFlight = true;
+-      Promise.all(uploads.map((u) => Promise.resolve(ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8)).then((ok) => {
+-        if (!ok) { delete u.slot.ref; u.slot.b = b64(u.u8); }
+-      }, () => {
+-        delete u.slot.ref; u.slot.b = b64(u.u8);
+-      }))).then(() => {
+-        this._holdUploadInFlight = false;
+-        if (gen !== this._holdGen) return;
+-        if (!this._closed && ctx._state !== 'closed') {
+-          ctx._send(['port', n._id, JSON.stringify(encoded)], false);
+-        }
+-        const next = this._holdPending;
+-        if (next && !this._closed && ctx._state !== 'closed') {
+-          this._holdPending = null;
+-          this._sendHoldTimbreAsync(next);
+-        }
+-      });
++      if (this._holdActive || this._closed || ctx._state === 'closed') return;
++      while (this._holdPending.size && !this._closed && ctx._state !== 'closed') {
++        const [id, data] = this._holdPending.entries().next().value;
++        this._holdPending.delete(id);
++        const job = this._holdActive = { id, epoch: data.epoch, cancelled: false };
++        try {
++          const uploads = [];
++          const encoded = enc(data, ctx, uploads);
++          if (uploads.length) await Promise.all(uploads.map(async u => {
++            let ok = false;
++            try { ok = await ctx._transport.uploadBlobAsync(ctx._cid, u.bid, u.u8); }
++            catch (_) { /* inline fallback below */ }
++            if (!ok && !job.cancelled) { delete u.slot.ref; u.slot.b = b64(u.u8); }
++          }));
++          if (!job.cancelled && !this._closed && ctx._state !== 'closed')
++            ctx._send(['port', n._id, JSON.stringify(encoded)], false);
++        } finally {
++          this._holdActive = null;
++        }
++      }
+     }
+     _sendPortSync(data) {
+       const n = this._node, ctx = n._ctx;
+@@ -835,17 +835,16 @@
+       // Non-blocking async upload + latest-wins bouncer for HOLD_TIMBRE PCM swaps so horizontal
+       // drag modulation never stalls WebKitGTK's UI thread with synchronous XMLHttpRequest.
+       if (data && data.type === 'HOLD_TIMBRE' && data.tap && ctx._transport && typeof ctx._transport.uploadBlobAsync === 'function') {
+-        if (this._holdUploadInFlight) {
+-          this._holdPending = data;
+-          return;
+-        }
+-        this._sendHoldTimbreAsync(data);
++        if (this._closed || ctx._state === 'closed') return;
++        if (this._holdActive?.id === data.id && this._holdActive?.epoch !== data.epoch)
++          this._cancelTimbre(data.id);
++        // Replacing a pending revision keeps its place among the other gestures.
++        this._holdPending.set(data.id, data);
++        this._pumpTimbre();
+         return;
+       }
+-      if (data && (data.type === 'HOLD_STOP' || data.type === 'HOLD_START' || data.type === 'HOLD_CLEAR' || data.type === 'dispose')) {
+-        this._holdGen++;
+-        this._holdPending = null;
+-      }
++      if (data?.type === 'HOLD_STOP' || data?.type === 'HOLD_START') this._cancelTimbre(data.id);
++      if (data?.type === 'HOLD_CLEAR' || data?.type === 'dispose') this._cancelTimbre();
+       // Preserve strict FIFO ordering if a large async 'load' upload is already in flight on this port.
+       if (this._asyncPortInFlight) {
+         const isRflState = !!(data && data.type === 'state' && typeof data.sequence === 'number' && data.program);
+@@ -868,7 +867,7 @@
+       this._sendPortSync(data);
+     }
+     start() {}
+-    close() { this._closed = true; this._holdGen++; this._holdPending = null; this._asyncPortQueue.length = 0; }
++    close() { this._closed = true; this._cancelTimbre(); this._asyncPortQueue.length = 0; }
+     _deliver(data) {
+       if (this._closed) return;
+       const ev = new MessageEvent('message', { data });

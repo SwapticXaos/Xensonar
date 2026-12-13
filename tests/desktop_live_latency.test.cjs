@@ -402,7 +402,7 @@ test('Convolver amortized tail FDL math matches unamortized convolution across p
   }
 });
 
-test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode avoids redundant same-tick buffer hashing', () => {
+test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode captures samples once at start', () => {
   const env = createShimSandbox(1000);
   const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
   const analyser = ctx.createAnalyser();
@@ -422,24 +422,40 @@ test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode av
   assert.strictEqual(analyser._im, im1, 'FFT imag buffer must be reused across frames');
   assert.strictEqual(analyser._win, win1, 'Blackman window must be reused across frames');
 
-  // NativeBufferSourceNode same-tick start should skip duplicate _bufferId scan
-  const buf = ctx.createBuffer(2, 512, 48000);
-  let calls = 0;
-  const origBufferId = ctx._bufferId.bind(ctx);
-  ctx._bufferId = (b) => { calls++; return origBufferId(b); };
+  const uploads = [];
+  ctx._transport.upload = (cid, id, sr, length, channels) => uploads.push(channels.map(ch => ch.slice()));
+  const buf = ctx.createBuffer(2, 4096, 48000);
+  const right = buf.getChannelData(1);
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  assert.equal(calls, 1);
+  right[1] = 0.75;
   src.start(0);
-  assert.equal(calls, 1, 'same-tick start() must not re-hash buffer');
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0][1][1], 0.75, 'same-tick edits must be visible at start');
 
-  // If time advances (>= 1ms), _beforeStart re-checks for mutated samples
   const src2 = ctx.createBufferSource();
   src2.buffer = buf;
-  assert.equal(calls, 2);
   env.advance(5);
   src2.start(0);
-  assert.equal(calls, 3, 'delayed start() must still re-check mutated buffer');
+  assert.equal(uploads.length, 1, 'unchanged content should not be reuploaded');
+  const src3 = ctx.createBufferSource();
+  src3.buffer = buf;
+  right[4095] = 1e-8;
+  src3.start(0);
+  assert.equal(uploads.length, 2);
+  assert.equal(uploads[1][1][4095], Math.fround(1e-8));
+  assert.equal(uploads[0][1][4095], 0);
+
+  const late = ctx.createBufferSource();
+  late.start(1);
+  late.buffer = buf;
+  ctx._flush();
+  const commands = env.posted.flatMap(p => JSON.parse(p.json));
+  for (const source of [src, src2, src3, late]) {
+    const relevant = commands.filter(c => c[1] === source._id &&
+      (c[0] === 'start' || (c[0] === 'prop' && c[2] === 'buffer')));
+    assert.deepEqual(relevant.map(c => c[0]), source === late ? ['start', 'prop'] : ['prop', 'start']);
+  }
 });
 
 test('Linux clean-upgrade contracts: monotonic DEB version, executable postinst, binary diff portable updater, shadow cleanup, and cache-busted page URL', () => {
@@ -1757,7 +1773,17 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   assert.match(waveUi, /__XenVisualClock/);
   assert.match(waveUi, /firstChild\.nodeValue=label/);
   assert.match(compUi, /this\._vclk=vc&&this\.ctx\?vc\.create/);
-  assert.match(labJs, /if\(F&&typeof F\.getContext==="function"\)M\.drawImage\(F,0,0\)/);
+  // Exercise the real compositing branch with and without an offscreen canvas.
+  const overview = labJs.slice(labJs.indexOf('function e4e('), labJs.indexOf('const __liveState=', labJs.indexOf('function e4e(')));
+  assert.match(overview, /__forgeOverviewRaster\(/);
+  const marker = 'A.__fullOverview=cache;';
+  assert.ok(overview.includes(marker));
+  const paint = vm.runInNewContext('(M,cache)=>{' + overview.slice(overview.indexOf(marker) + marker.length) + '}');
+  const calls = [], canvas = {}, pixels = {};
+  const target = { drawImage: (...args) => calls.push(['canvas', ...args]), putImageData: (...args) => calls.push(['pixels', ...args]) };
+  paint(target, {canvas, pixels});
+  paint(target, {canvas: null, pixels});
+  assert.deepEqual(calls, [['canvas', canvas, 0, 0], ['pixels', pixels, 0, 0]]);
   assert.match(mtJs, /\.xmt \.meter\{[^}]*contain:strict/);
   assert.match(mtJs, /const b=engine\.position\(rafTs\)/);
   assert.match(psyJs, /cachedW=canvas\.clientWidth\|\|PAD_W/);

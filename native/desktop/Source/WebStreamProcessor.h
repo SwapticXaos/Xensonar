@@ -49,7 +49,7 @@ private:
         juce::AbstractFifo fifo { capacity };
         juce::AudioBuffer<float> ring { 2, capacity };
         juce::LagrangeInterpolator interp[2];
-        double drift = 1.0;
+        double drift = 1.0, previousRatio = 1.0;
         bool primed = false;
         int fadeIn = 0;                                   // samples of fade-in left after (re)priming: no click
         // adaptive cushion (audio thread only): +5 ms per underrun, back towards the set minimum after 10 s without one

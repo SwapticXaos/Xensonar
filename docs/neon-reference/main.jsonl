@@ -1,0 +1,11 @@
+{"name":"different-source-control","actual":[0,0.75],"expected":[0,0.75],"pass":true,"uploads":2,"order":["buffer","bind","start","buffer","bind","start"]}
+{"name":"different-source-unsampled","actual":[0,0],"expected":[0,0.75],"pass":false,"uploads":1,"order":["buffer","bind","start","bind","start"]}
+{"name":"same-source-immediate","actual":[0],"expected":[0.75],"pass":false,"uploads":1,"order":["buffer","bind","start"]}
+{"name":"same-source-delayed","actual":[0],"expected":[0.75],"pass":false,"uploads":2,"order":["buffer","bind","buffer","start"]}
+{"name":"stop-own","actual":[],"expected":[],"pass":true,"sequence":["HOLD_STOP/1"]}
+{"name":"stop-other","actual":[],"expected":["1/1"],"pass":false,"sequence":["HOLD_STOP/2"]}
+{"name":"next-gesture","actual":[],"expected":["2/1"],"pass":false,"sequence":["HOLD_STOP/1","HOLD_PLAN/2","HOLD_COMMIT/2"]}
+{"name":"independent-gestures","actual":["1/1","3/1"],"expected":["1/1","2/1","3/1"],"pass":false,"sequence":["HOLD_TIMBRE/1","HOLD_TIMBRE/3"]}
+{"name":"closed","actual":[],"expected":[],"pass":true,"sequence":[]}
+{"name":"pan-128","actual":0,"expected":0,"pass":true,"reused":63,"pixels":2048}
+{"name":"pan-32","actual":822,"expected":0,"pass":false,"reused":64,"pixels":2048}

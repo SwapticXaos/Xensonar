@@ -173,6 +173,14 @@ struct Layout
     int a = 0, b = 0, first = 0, frames = 0, inFirst = 0, inLast = 0;
 };
 
+bool validMorphRange (int a, int b, int excerptStart) noexcept
+{
+    constexpr int64_t padding = 32768; // Covers both supplemental STFT bands and their end windows.
+    constexpr int64_t min = INT32_MIN + padding, max = INT32_MAX - padding;
+    return a >= min && b <= max && b > a && (int64_t) b - a <= 48000 * 600
+        && (int64_t) a - excerptStart >= min && (int64_t) b - excerptStart <= max;
+}
+
 Layout makeLayout (int a, int b, int N, int HOP) noexcept
 {
     Layout l;
@@ -1601,7 +1609,7 @@ bool parseMorphPayload (const void* data, size_t size, MorphRequest& out, std::s
     if (channels < 1u || channels > 2u) { errorOut = "unsupported channel count"; return false; }
     if (! std::isfinite (sampleRate) || sampleRate < 8000.0 || sampleRate > 384000.0) { errorOut = "invalid sampleRate"; return false; }
     if (exLen <= 0 || exLen > 48000 * 600) { errorOut = "invalid excerpt length"; return false; }
-    if (b <= a || (b - a) > 48000 * 600) { errorOut = "invalid session range"; return false; }
+    if (! validMorphRange (a, b, exStart)) { errorOut = "invalid session range"; return false; }
     const Layout expectLay = makeLayout (a, b, 2048, 512);
     if (frames != static_cast<uint32_t> (expectLay.frames)) { errorOut = "frame count mismatch"; return false; }
     if (fieldCount > kMorphFieldCount) { errorOut = "too many morph fields"; return false; }
@@ -1668,14 +1676,16 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
     constexpr int HOP = 512;
     const int C = std::min (2, std::max (1, req.channels));
     const double sr = req.sampleRate;
-    const int len = std::max (0, req.b - req.a);
-    if (len <= 0 || req.excerpt.empty() || req.excerpt[0].empty())
+    if (! validMorphRange (req.a, req.b, req.excerptStart)
+        || ! std::isfinite (sr) || sr < 8000.0 || sr > 384000.0
+        || req.excerpt.empty() || req.excerpt[0].empty())
     {
         MorphResult empty;
         empty.channels.assign (static_cast<size_t> (C), {});
         return empty;
     }
 
+    const int len = req.b - req.a;
     // 1. Multi-core parallel 2048 STFT analysis + onset curve
     const Analysis an2 = analyzeParallel (req.excerpt, req.excerptStart, sr, req.a, req.b, N, HOP);
     const int M = an2.lay.frames;

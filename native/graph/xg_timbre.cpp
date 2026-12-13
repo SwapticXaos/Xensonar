@@ -605,10 +605,21 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
 {
     TimbreResult res;
     if (req.channels < 1 || req.channels > 2 || req.excerpt.size() < (size_t) req.channels
-        || req.sampleRate < 8000.0 || req.length < 128)
+        || ! std::isfinite (req.sampleRate) || req.sampleRate < 8000.0 || req.sampleRate > 384000.0
+        || req.start < 0 || req.length < 128 || req.length > 60 * 384000
+        || req.start > INT32_MAX - req.length)
     {
         res.error = "Donor selection is too short.";
         return res;
+    }
+
+    for (int c = 0; c < req.channels; ++c)
+    {
+        if (req.excerpt[(size_t) c].size() < (size_t) req.start + (size_t) req.length)
+        {
+            res.error = "Donor selection exceeds the source.";
+            return res;
+        }
     }
 
     const int partialCount  = req.hiRes ? 256 : 128;
@@ -629,7 +640,7 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
     {
         double e = 0.0;
         const auto& ch = req.excerpt[(size_t) c];
-        const int endIdx = std::min ((int) ch.size(), req.start + req.length);
+        const int endIdx = req.start + req.length;
         for (int i = req.start; i < endIdx; ++i)
         {
             const double v = finiteD ((double) ch[(size_t) i]);

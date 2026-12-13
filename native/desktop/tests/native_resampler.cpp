@@ -1,6 +1,7 @@
 // Configure the desktop with -DBUILD_TESTING=ON, then run CTest.
 #include "../Source/NativeResampler.h"
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace
@@ -51,6 +52,15 @@ int main()
                     if (actual.getSample (ch, i) != expected.getSample (ch, i))
                         throw std::runtime_error ("resampler discontinuity");
         }
+    }
+    for (double invalid : { 0.0, -1.0, std::numeric_limits<double>::infinity(),
+                             std::numeric_limits<double>::quiet_NaN(), 1.e20 })
+    {
+        juce::AudioBuffer<float> out (2, 128);
+        const int position = source.position;
+        resampler.render (source, invalid, out.getArrayOfWritePointers(), 128);
+        if (source.position != position || out.getMagnitude (0, 128) != 0.0f)
+            throw std::runtime_error ("invalid ratio advanced the source or produced audio");
     }
     std::cout << "Native resampler matches unchunked JUCE, 48 stereo blocks\n";
 }

@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <thread>
@@ -137,10 +138,50 @@ void timbre()
     assert (out.ok && out.frameCount > 1 && !out.json.empty());
     assert (std::abs (out.referenceHz - 440) < 10);
 }
+void invalidRequests()
+{
+    xg::SpectrogramRequest spec;
+    spec.channels = 2;
+    spec.fftSize = 1024;
+    spec.width = 8;
+    spec.height = 9;
+    spec.laneH = 4;
+    spec.pcm = {{}, {}};
+    assert (xg::computeSpectrogramNative (spec).ok);
+    spec.laneH = 0x80000001u;
+    assert (! xg::computeSpectrogramNative (spec).ok);
+    spec.laneH = 4;
+    spec.pcmLen = 1;
+    assert (! xg::computeSpectrogramNative (spec).ok);
+
+    xg::MorphRequest morph;
+    morph.a = std::numeric_limits<int>::min();
+    morph.b = std::numeric_limits<int>::max();
+    morph.excerpt = { tone (128) };
+    assert (xg::renderMorph2D (morph).channels[0].empty());
+
+    xg::StretchOptions opts;
+    opts.sensitivity = 0;
+    assert (xg::stretchHybrid ({ tone (128) }, 48000, opts).channels.empty());
+    opts.sensitivity = 1;
+    assert (xg::stretchHybrid ({ tone (128), tone (127) }, 48000, opts).channels.empty());
+    opts.time = std::numeric_limits<double>::quiet_NaN();
+    assert (xg::stretchHybrid ({ tone (128) }, 48000, opts).channels.empty());
+
+    xg::TimbreRequest donor;
+    donor.channels = 2;
+    donor.length = 128;
+    donor.excerpt = { tone (256), tone (127) };
+    assert (! xg::analyzeDonorBodyNative (donor).ok);
+    donor.start = -1;
+    assert (! xg::analyzeDonorBodyNative (donor).ok);
+}
+
 }
 
 int main()
 {
+    invalidRequests();
     morphNoise();
     spectrogram();
     stretch();

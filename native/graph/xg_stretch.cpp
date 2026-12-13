@@ -988,19 +988,33 @@ try
 {
     checkCancellation (shouldCancel);
     StretchResult res;
-    if (inputChannels.empty() || inputChannels[0].empty() || sampleRate <= 0.0)
+    if (inputChannels.empty() || inputChannels.front().empty()
+        || ! std::isfinite (sampleRate) || sampleRate < 8000.0 || sampleRate > 384000.0
+        || ! std::isfinite (opts.time) || opts.time < 0.125 || opts.time > 8.0
+        || ! std::isfinite (opts.pitch) || opts.pitch < 0.25 || opts.pitch > 4.0
+        || (opts.transients && (! std::isfinite (opts.sensitivity) || opts.sensitivity <= 0.0)))
         return res;
 
-    const int C = std::min<int> (2, static_cast<int> (inputChannels.size()));
-    const int L = static_cast<int> (inputChannels[0].size());
-    std::vector<std::vector<float>> xs (C);
-    for (int c = 0; c < C; ++c) xs[c] = inputChannels[c];
+    const size_t channels = std::min (size_t { 2 }, inputChannels.size());
+    const size_t frames = inputChannels.front().size();
+    // Bound the Float32 cost of each planar PCM buffer before copying or allocating it.
+    constexpr size_t maxPcmBytes = 256 * 1024 * 1024;
+    const size_t maxFrames = maxPcmBytes / (channels * sizeof (float));
+    if (frames > maxFrames || (channels == 2 && inputChannels[1].size() != frames))
+        return res;
 
-    const double time = opts.time > 0.0 ? opts.time : 1.0;
-    const double pitch = opts.pitch > 0.0 ? opts.pitch : 1.0;
-    const double q = time * pitch;
-    const int outLen = std::max (1, static_cast<int> (std::round (L * time)));
-    const int pvLen  = std::max (1, static_cast<int> (std::round (L * q)));
+    const double pitch = opts.pitch;
+    const double q = opts.time * pitch;
+    const double target = std::round (frames * opts.time);
+    const double intermediate = std::round (frames * q);
+    if (target > maxFrames || intermediate > maxFrames)
+        return res;
+
+    const int C = static_cast<int> (channels);
+    const int L = static_cast<int> (frames);
+    const int outLen = std::max (1, static_cast<int> (target));
+    const int pvLen = std::max (1, static_cast<int> (intermediate));
+    std::vector<std::vector<float>> xs (inputChannels.begin(), inputChannels.begin() + C);
 
     if (std::abs (q - 1.0) < 1e-12 && std::abs (pitch - 1.0) < 1e-12)
     {
@@ -1094,7 +1108,7 @@ try
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)
-        out = preserveFormants (out, xs, sampleRate, time, shouldCancel);
+        out = preserveFormants (out, xs, sampleRate, opts.time, shouldCancel);
 
     checkCancellation (shouldCancel);
     res.channels = std::move (out);

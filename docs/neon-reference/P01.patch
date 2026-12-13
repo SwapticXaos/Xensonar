@@ -1,0 +1,202 @@
+--- a/native/desktop/Resources/native_audio_shim.js
++++ b/native/desktop/Resources/native_audio_shim.js
+@@ -156,6 +156,7 @@
+         const ctx = contexts.get(cid);
+         if (!ctx) return;
+         ctx._nodes?.delete(id);
++        ctx._forgetCopy(id);
+         if (ctx.state !== 'closed') ctx._send(['release', id]);
+       })
+     : null;
+@@ -223,8 +224,8 @@
+     set onended(f) { this._onended = typeof f === 'function' ? f : null; }
+     start(when = 0, offset, duration) {
+       if (this._started) throw new DOMException('cannot call start more than once', 'InvalidStateError');
++      this._beforeStart?.();
+       this._started = true;
+-      this._beforeStart?.();
+       this._ctx._send(['start', this._id, Math.max(0, num(when) ?? 0), offset === undefined ? null : num(offset), duration === undefined ? null : num(duration)]);
+       this._ctx._live.set(this._id, this);    // keep the JS object (and its onended) alive while it plays
+     }
+@@ -274,18 +275,22 @@
+       super(ctx, 'buffersource', 0, 1, {});
+       this.playbackRate = this._param('playbackRate', 1, -FLT, FLT, 'k-rate', true);
+       this.detune = this._param('detune', 0, -FLT, FLT, 'k-rate', true);
+-      this._buffer = null; this._bufSetAt = -1; this._loop = false; this._loopStart = 0; this._loopEnd = 0;
++      this._buffer = null; this._loop = false; this._loopStart = 0; this._loopEnd = 0;
+       applyOptions(this, o);
+     }
+     get buffer() { return this._buffer; }
+     set buffer(b) {
+       if (b && this._buffer) throw new DOMException('buffer already set', 'InvalidStateError');
++      // Capture samples at start(), or immediately on a late assignment.
++      // Pending sources keep the JS object so edits through existing views are visible.
++      if (this._started) this._bindBuffer(b);
+       this._buffer = b || null;
+-      this._bufSetAt = performance.now();
++    }
++    _bindBuffer(b) {
+       this._ctx._send(['prop', this._id, 'buffer', b ? this._ctx._bufferId(b) : null]);
+     }
+     _beforeStart() {
+-      if (this._buffer && performance.now() - this._bufSetAt >= 1) this._ctx._bufferId(this._buffer);   // re-sends if mutated after set
++      if (this._buffer) this._bindBuffer(this._buffer);
+     }
+     get loop() { return this._loop; }
+     set loop(v) { this._loop = !!v; this._ctx._send(['prop', this._id, 'loop', !!v]); }
+@@ -548,15 +553,18 @@
+
+   // ------------------------------------------------------------------ context
+
+-  const bufferIds = new WeakMap();       // AudioBuffer -> { [ctxId]: { id, sig } }
+-  function bufferSignature(b) {
+-    // cheap change detection: length, channels and 64 sampled values per channel
+-    let h = b.length * 31 + b.numberOfChannels;
+-    for (let c = 0; c < b.numberOfChannels; c++) {
+-      const d = b.getChannelData(c), step = Math.max(1, Math.floor(d.length / 64));
+-      for (let i = 0; i < d.length; i += step) h = (h * 33 + Math.round(d[i] * 1e6)) | 0;
+-    }
+-    return h;
++  // Keep the native ID stable. The graph binds the shared data object, not the map slot.
++  // Eviction forgets the comparison copy only. An unknown version requires a fresh upload.
++  const snapshotBudget = 32 * 1024 * 1024;
++  function sameWords(old, channels) {
++    if (!old || old.length !== channels.length) return false;
++    for (let c = 0; c < channels.length; ++c) {
++      const data = channels[c], before = old[c];
++      if (before.length !== data.length) return false;
++      const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
++      for (let i = 0; i < words.length; ++i) if (words[i] !== before[i]) return false;
++    }
++    return true;
+   }
+
+   // ------------------------------------------------------------------ worklet messages (same format as xg_jsc_prelude.js)
+@@ -1052,6 +1060,9 @@
+       this._cid = nextContextId++;
+       this._nextId = 1;
+       this._nextBlobId = 1;
++      this._bufferEntries = new WeakMap();
++      this._comparisonCopies = new Map();
++      this._comparisonBytes = 0;
+       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
+       this._pendingPortState = new Map();
+       this._pendingParam = new Map();
+@@ -1165,21 +1176,34 @@
+       }
+       this._transport.post(this._cid, JSON.stringify(q));
+     }
++    _forgetCopy(id) {
++      const copy = this._comparisonCopies.get(id);
++      if (copy) {
++        this._comparisonBytes -= copy.bytes;
++        this._comparisonCopies.delete(id);
++      }
++    }
+     _bufferId(b) {
+-      let m = bufferIds.get(b);
+-      if (!m) { m = {}; bufferIds.set(b, m); }
+-      const sig = bufferSignature(b);
+-      let e = m[this._cid];
+-      if (e && e.sig === sig) return e.id;
++      let e = this._bufferEntries.get(b);
+       if (!e) {
+-        e = { id: this._nextId++, sig };
+-        m[this._cid] = e;
++        e = { id: this._nextId++ };
++        this._bufferEntries.set(b, e);
+         registry?.register(b, { cid: this._cid, id: e.id });
+-      } else e.sig = sig;
+-      const chans = [];
+-      for (let c = 0; c < b.numberOfChannels; c++) chans.push(b.getChannelData(c));
+-      this._flush();                                    // the upload must not overtake earlier commands
++      }
++      const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
++      const prev = this._comparisonCopies.get(e.id);
++      if (sameWords(prev?.words, chans)) return e.id;
++      this._forgetCopy(e.id);
++      const bytes = b.length * b.numberOfChannels * 4;
++      this._flush();
+       this._transport.upload(this._cid, e.id, b.sampleRate, b.length, chans);
++      if (bytes <= snapshotBudget) {
++        while (this._comparisonBytes + bytes > snapshotBudget)
++          this._forgetCopy(this._comparisonCopies.keys().next().value);
++        const words = chans.map(d => new Uint32Array(d.buffer, d.byteOffset, d.length).slice());
++        this._comparisonCopies.set(e.id, { bytes, words });
++        this._comparisonBytes += bytes;
++      }
+       return e.id;
+     }
+     _event(e) {
+@@ -1311,6 +1335,8 @@
+       this._active.clear();
+       this._live.clear();
+       this._nodes.clear();
++      this._comparisonCopies.clear();
++      this._comparisonBytes = 0;
+       return Promise.resolve(this._transport.close(this._cid)).then(() => { contexts.delete(this._cid); this._setState('closed'); });
+     }
+     getOutputTimestamp() {
+--- a/tests/desktop_live_latency.test.cjs
++++ b/tests/desktop_live_latency.test.cjs
+@@ -402,7 +402,7 @@
+   }
+ });
+
+-test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode avoids redundant same-tick buffer hashing', () => {
++test('NativeAnalyserNode caches FFT/window buffers and NativeBufferSourceNode captures samples once at start', () => {
+   const env = createShimSandbox(1000);
+   const ctx = new env.sandbox.AudioContext({ sampleRate: 48000 });
+   const analyser = ctx.createAnalyser();
+@@ -422,24 +422,40 @@
+   assert.strictEqual(analyser._im, im1, 'FFT imag buffer must be reused across frames');
+   assert.strictEqual(analyser._win, win1, 'Blackman window must be reused across frames');
+
+-  // NativeBufferSourceNode same-tick start should skip duplicate _bufferId scan
+-  const buf = ctx.createBuffer(2, 512, 48000);
+-  let calls = 0;
+-  const origBufferId = ctx._bufferId.bind(ctx);
+-  ctx._bufferId = (b) => { calls++; return origBufferId(b); };
++  const uploads = [];
++  ctx._transport.upload = (cid, id, sr, length, channels) => uploads.push(channels.map(ch => ch.slice()));
++  const buf = ctx.createBuffer(2, 4096, 48000);
++  const right = buf.getChannelData(1);
+   const src = ctx.createBufferSource();
+   src.buffer = buf;
+-  assert.equal(calls, 1);
++  right[1] = 0.75;
+   src.start(0);
+-  assert.equal(calls, 1, 'same-tick start() must not re-hash buffer');
+-
+-  // If time advances (>= 1ms), _beforeStart re-checks for mutated samples
++  assert.equal(uploads.length, 1);
++  assert.equal(uploads[0][1][1], 0.75, 'same-tick edits must be visible at start');
++
+   const src2 = ctx.createBufferSource();
+   src2.buffer = buf;
+-  assert.equal(calls, 2);
+   env.advance(5);
+   src2.start(0);
+-  assert.equal(calls, 3, 'delayed start() must still re-check mutated buffer');
++  assert.equal(uploads.length, 1, 'unchanged content should not be reuploaded');
++  const src3 = ctx.createBufferSource();
++  src3.buffer = buf;
++  right[4095] = 1e-8;
++  src3.start(0);
++  assert.equal(uploads.length, 2);
++  assert.equal(uploads[1][1][4095], Math.fround(1e-8));
++  assert.equal(uploads[0][1][4095], 0);
++
++  const late = ctx.createBufferSource();
++  late.start(1);
++  late.buffer = buf;
++  ctx._flush();
++  const commands = env.posted.flatMap(p => JSON.parse(p.json));
++  for (const source of [src, src2, src3, late]) {
++    const relevant = commands.filter(c => c[1] === source._id &&
++      (c[0] === 'start' || (c[0] === 'prop' && c[2] === 'buffer')));
++    assert.deepEqual(relevant.map(c => c[0]), source === late ? ['start', 'prop'] : ['prop', 'start']);
++  }
+ });
+
+ test('Linux clean-upgrade contracts: monotonic DEB version, executable postinst, binary diff portable updater, shadow cleanup, and cache-busted page URL', () => {

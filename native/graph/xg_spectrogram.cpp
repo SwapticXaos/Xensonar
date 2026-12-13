@@ -219,7 +219,7 @@ bool parseSpectrogramPayload (const void* data, size_t size, SpectrogramRequest&
         error = "invalid sampleRate";
         return false;
     }
-    if (width < 1 || width > 8192 || height < 1 || height > 4096 || laneH < 1 || laneH * channels > height)
+    if (width < 1 || width > 8192 || height < 1 || height > 4096 || laneH < 1 || laneH > height / channels)
     {
         error = "invalid spectrogram dimensions";
         return false;
@@ -274,7 +274,18 @@ SpectrogramResult computeSpectrogramNative (
     const std::function<bool()>& isCancelled)
 {
     SpectrogramResult res;
-    if (req.channels < 1 || req.channels > 2 || req.width < 1 || req.height < 1 || req.laneH < 1)
+    if (req.channels < 1 || req.channels > 2
+        || req.width < 1 || req.width > 8192 || req.height < 1 || req.height > 4096
+        || req.laneH < 1 || req.laneH > req.height / req.channels
+        || req.fftSize < 1024 || req.fftSize > 8192 || ! isPowerOfTwo (req.fftSize)
+        || ! std::isfinite (req.sampleRate) || req.sampleRate < 8000 || req.sampleRate > 384000
+        || ! std::isfinite (req.vlo) || ! std::isfinite (req.vhi)
+        || req.vlo < 0 || req.vhi > 1 || req.vlo >= req.vhi
+        || req.span < 1 || req.pcmLen < 0
+        || ((req.flags & 1u) != 0 && (uint64_t) req.pcmLen != (uint64_t) req.width * req.fftSize)
+        || req.pcm.size() < (size_t) req.channels
+        || std::any_of (req.pcm.begin(), req.pcm.begin() + req.channels, [&] (const auto& channel)
+                       { return channel.size() < (size_t) req.pcmLen; }))
     {
         res.error = "invalid spectrogram request";
         return res;
@@ -320,7 +331,7 @@ SpectrogramResult computeSpectrogramNative (
             }
             if (cancelled.load (std::memory_order_relaxed)) return;
 
-            int s0 = 0;
+            int64_t s0 = 0;
             if (packed)
             {
                 s0 = x * N;
@@ -328,14 +339,14 @@ SpectrogramResult computeSpectrogramNative (
             else
             {
                 const int64_t centre = (int64_t) std::llround ((double) req.start + ((double) x + 0.5) / (double) W * (double) req.span);
-                s0 = (int) (centre - half - (int64_t) req.pcmOffset);
+                s0 = centre - half - (int64_t) req.pcmOffset;
             }
 
             if (stereo)
             {
                 for (int i = 0; i < N; ++i)
                 {
-                    const int j = s0 + i;
+                    const int64_t j = s0 + i;
                     const double wi = w[i];
                     if (j >= 0 && j < pcmLen)
                     {
@@ -373,7 +384,7 @@ SpectrogramResult computeSpectrogramNative (
             {
                 for (int i = 0; i < N; ++i)
                 {
-                    const int j = s0 + i;
+                    const int64_t j = s0 + i;
                     if (j >= 0 && j < pcmLen)
                     {
                         const float lv = ch0 ? ch0[j] : 0.0f;

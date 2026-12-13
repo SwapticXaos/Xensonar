@@ -1,0 +1,21 @@
+--- a/tests/desktop_live_latency.test.cjs
++++ b/tests/desktop_live_latency.test.cjs
+@@ -1757,7 +1757,17 @@
+   assert.match(waveUi, /__XenVisualClock/);
+   assert.match(waveUi, /firstChild\.nodeValue=label/);
+   assert.match(compUi, /this\._vclk=vc&&this\.ctx\?vc\.create/);
+-  assert.match(labJs, /if\(F&&typeof F\.getContext==="function"\)M\.drawImage\(F,0,0\)/);
++  // Exercise the real compositing branch with and without an offscreen canvas.
++  const overview = labJs.slice(labJs.indexOf('function e4e('), labJs.indexOf('const __liveState=', labJs.indexOf('function e4e(')));
++  assert.match(overview, /__forgeOverviewRaster\(/);
++  const marker = 'A.__fullOverview=cache;';
++  assert.ok(overview.includes(marker));
++  const paint = vm.runInNewContext('(M,cache)=>{' + overview.slice(overview.indexOf(marker) + marker.length) + '}');
++  const calls = [], canvas = {}, pixels = {};
++  const target = { drawImage: (...args) => calls.push(['canvas', ...args]), putImageData: (...args) => calls.push(['pixels', ...args]) };
++  paint(target, {canvas, pixels});
++  paint(target, {canvas: null, pixels});
++  assert.deepEqual(calls, [['canvas', canvas, 0, 0], ['pixels', pixels, 0, 0]]);
+   assert.match(mtJs, /\.xmt \.meter\{[^}]*contain:strict/);
+   assert.match(mtJs, /const b=engine\.position\(rafTs\)/);
+   assert.match(psyJs, /cachedW=canvas\.clientWidth\|\|PAD_W/);

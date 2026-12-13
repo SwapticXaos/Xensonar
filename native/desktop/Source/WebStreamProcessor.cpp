@@ -83,7 +83,12 @@ void WebStreamProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
     deviceRate = sampleRate;
     scratch.setSize (2, maxBlock * 8 + 64, false, false, true);
-    for (auto& s : streams) { s.primed = false; s.interp[0].reset(); s.interp[1].reset(); }
+    for (auto& s : streams)
+    {
+        s.primed = false;
+        s.previousRatio = 1.0;
+        for (auto& channel : s.interp) channel.reset();
+    }
 }
 
 void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n)
@@ -92,12 +97,13 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     {
         s.resetReader = false;
         s.primed = false;
-        s.drift = 1.0;
+        s.drift = s.previousRatio = 1.0;
         s.extraMs = s.quietSeconds = 0.0;
         s.outQuietSince = 0;
         for (auto& channel : s.interp) channel.reset();
     }
     const double src = s.sourceRate.load();
+    if (n <= 0 || ! std::isfinite (src) || src <= 0.0 || ! std::isfinite (deviceRate) || deviceRate <= 0.0) return;
     s.quietSeconds += n / deviceRate;
     if (s.quietSeconds > 10.0 && s.extraMs > 0.0)
         s.extraMs = juce::jmax (0.0, s.extraMs - 1.0 * n / deviceRate);     // 1 ms less per second of clean playback
@@ -124,8 +130,8 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     s.drift += (juce::jlimit (0.995, 1.005, 1.0 + 0.01 * err) - s.drift) * 0.05;
     const double ratio = src / deviceRate * s.drift;
 
-    const int need = (int) std::ceil (n * ratio) + 4;
-    if (need > scratch.getNumSamples() || fill < need)
+    const double required = std::ceil (n * ratio + std::max (0.0, s.previousRatio - ratio)) + 4;
+    if (! std::isfinite (required) || required > scratch.getNumSamples() || required > fill)
     {
         s.primed = false;                                   // underrun: refill the cushion, and make it a bit larger
         s.underruns++;
@@ -133,6 +139,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
         s.quietSeconds = 0.0;
         return;
     }
+    const int need = static_cast<int> (required);
     int start1 = 0, size1 = 0, start2 = 0, size2 = 0;
     s.fifo.prepareToRead (need, start1, size1, start2, size2);   // peek: nothing is consumed yet
     for (int ch = 0; ch < 2; ++ch)
@@ -143,23 +150,38 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
             std::memcpy (dst + size1, s.ring.getReadPointer (ch, start2), sizeof (float) * (size_t) size2);
     }
     int used = 0;
+    const int available = size1 + size2;
     const int fadeTotal = (int) (deviceRate * 0.01), fadeStart = s.fadeIn;
-    for (int ch = 0; ch < 2; ++ch)
+    for (int done = 0; done < n;)
     {
-        float tmp[2048];
-        int done = 0, consumed = 0;
-        while (done < n)
+        const int chunk = juce::jmin (2048, n - done);
+        const int remaining = available - used;
+        if (remaining <= 0)
         {
-            const int chunk = juce::jmin (2048, n - done);
-            consumed += s.interp[ch].process (ratio, scratch.getReadPointer (ch) + consumed, tmp, chunk);
-            for (int i = 0; i < chunk && fadeStart - (done + i) > 0; ++i)
-                tmp[i] *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
-            out.addFrom (ch, done, tmp, chunk);
-            done += chunk;
+            s.resetReader = true;
+            s.underruns++;
+            break;
         }
-        used = consumed;
+        float tmp[2][2048];
+        const int left = s.interp[0].process (ratio, scratch.getReadPointer (0) + used, tmp[0], chunk, remaining, 0);
+        const int right = s.interp[1].process (ratio, scratch.getReadPointer (1) + used, tmp[1], chunk, remaining, 0);
+        if (left != right || left < 0 || left > remaining)
+        {
+            s.resetReader = true;
+            s.underruns++;
+            break;
+        }
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            for (int i = 0; i < chunk && fadeStart - (done + i) > 0; ++i)
+                tmp[ch][i] *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
+            out.addFrom (ch, done, tmp[ch], chunk);
+        }
+        used += left;
+        done += chunk;
     }
-    s.fifo.finishedRead (juce::jmin (used, need));
+    s.fifo.finishedRead (used);
+    s.previousRatio = ratio;
     s.fadeIn = juce::jmax (0, s.fadeIn - n);
     if (probe)
     {
