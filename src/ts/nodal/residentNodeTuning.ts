@@ -22,6 +22,19 @@ export interface ResidentScaleStep {
   readonly cents: number;
 }
 
+export interface ResidentPitchSpec {
+  readonly hz: number;
+  readonly authoritative: 'hz' | 'ratio' | 'cents' | 'step';
+  readonly rootHz: number;
+  readonly ratio?: number;
+  readonly cents?: number;
+  readonly scaleId?: string;
+  readonly step?: number;
+  readonly periodRatio?: number;
+  readonly stepsPerPeriod?: number;
+  readonly refHz?: number;
+}
+
 export interface ResidentNode {
   x: number;
   y: number;
@@ -36,6 +49,7 @@ export interface ResidentNode {
   residentStepIndex?: number;
   residentMuted?: boolean;
   isCustomResident?: boolean;
+  pitchSpec?: ResidentPitchSpec;
 }
 
 export interface ResidentPlacement {
@@ -165,6 +179,61 @@ export function ensureResidentId<T extends Pick<ResidentNode, 'residentId'>>(
   return node;
 }
 
+export function buildResidentPitchSpec(input: {
+  baseFreq: number;
+  system: string;
+  step?: ResidentScaleStep;
+  freq?: number;
+  tuningCents?: number;
+  stepsPerPeriod?: number;
+  refHz?: number;
+}): ResidentPitchSpec {
+  const rootHz = Number.isFinite(input.baseFreq) && input.baseFreq > 0 ? input.baseFreq : 440;
+  const periodRatio = input.system === 'bp' ? 3 : 2;
+  const tuningCents = Number.isFinite(input.tuningCents ?? 0) ? (input.tuningCents ?? 0) : 0;
+  const detune = Math.pow(2, tuningCents / 1200);
+  const contracts = (globalThis as { __XenContracts?: { createPitchSpec?: (p: Record<string, unknown>) => ResidentPitchSpec } }).__XenContracts;
+  if (!input.step) {
+    const hz = clampResidentFreq(input.freq ?? rootHz);
+    const ratio = hz / Math.max(1e-6, rootHz);
+    const raw: Record<string, unknown> = {
+      hz,
+      authoritative: 'hz',
+      rootHz,
+      ratio,
+      cents: 1200 * Math.log2(Math.max(1e-9, ratio)),
+      scaleId: input.system,
+      periodRatio,
+    };
+    if (Number.isFinite(input.refHz) && (input.refHz as number) > 0) raw.refHz = input.refHz;
+    if (contracts && typeof contracts.createPitchSpec === 'function') {
+      try { return contracts.createPitchSpec(raw); } catch { /* fallback below */ }
+    }
+    return Object.freeze(raw as unknown as ResidentPitchSpec);
+  }
+  const effectiveRatio = input.step.ratio * detune;
+  const hz = Math.max(20, rootHz * effectiveRatio);
+  const totalCents = input.step.cents + tuningCents;
+  const raw: Record<string, unknown> = {
+    hz,
+    authoritative: input.system === 'ji' || input.system === 'bp' ? 'ratio' : 'cents',
+    rootHz,
+    ratio: effectiveRatio,
+    cents: totalCents,
+    scaleId: input.system,
+    step: input.step.systemStep,
+    periodRatio,
+  };
+  if (Number.isFinite(input.stepsPerPeriod) && (input.stepsPerPeriod as number) > 0) {
+    raw.stepsPerPeriod = input.stepsPerPeriod;
+  }
+  if (Number.isFinite(input.refHz) && (input.refHz as number) > 0) raw.refHz = input.refHz;
+  if (contracts && typeof contracts.createPitchSpec === 'function') {
+    try { return contracts.createPitchSpec(raw); } catch { /* fallback below */ }
+  }
+  return Object.freeze(raw as unknown as ResidentPitchSpec);
+}
+
 export function configureCustomResident<T extends ResidentNode>(
   node: T,
   baseFreq: number,
@@ -181,6 +250,7 @@ export function configureCustomResident<T extends ResidentNode>(
   node.residentStepIndex = undefined;
   node.residentMuted = false;
   node.tuningCents = 0;
+  node.pitchSpec = buildResidentPitchSpec({ baseFreq, system, freq: node.freq });
   return node;
 }
 
@@ -190,6 +260,7 @@ export function configureScaleResident<T extends ResidentNode>(
   baseFreq: number,
   system: string,
   mode: string,
+  stepsPerPeriod?: number,
 ): T {
   ensureResidentId(node);
   node.isCustomResident = false;
@@ -200,6 +271,13 @@ export function configureScaleResident<T extends ResidentNode>(
   node.residentStepIndex = step.systemStep;
   const detune = Math.pow(2, (node.tuningCents ?? 0) / 1200);
   node.freq = Math.max(20, baseFreq * step.ratio * detune);
+  node.pitchSpec = buildResidentPitchSpec({
+    baseFreq,
+    system,
+    step,
+    tuningCents: node.tuningCents ?? 0,
+    stepsPerPeriod,
+  });
   return node;
 }
 
@@ -241,7 +319,7 @@ export function retuneResidentNodes<T extends ResidentNode>(
       return;
     }
     const slot = scaleIndex % steps.length;
-    configureScaleResident(node, steps[slot], baseFreq, system, mode);
+    configureScaleResident(node, steps[slot], baseFreq, system, mode, steps.length);
     scaleIndex += 1;
   });
   return syncResidentMutes(nodes, baseFreq, system, mode, deps);
@@ -311,6 +389,7 @@ export function bindResidentTuningRuntime(deps: ResidentTuningDeps) {
     buildScaleSteps: (system: string) => buildResidentScaleSteps(system, deps),
     buildActiveMask: (system: string, mode: string, count: number) =>
       buildResidentActiveMask(system, mode, count, deps),
+    buildPitchSpec: buildResidentPitchSpec,
     syncMutes: <T extends ResidentNode>(nodes: T[], baseFreq: number, system: string, mode: string) =>
       syncResidentMutes(nodes, baseFreq, system, mode, deps),
     retuneNodes: <T extends ResidentNode>(nodes: T[], baseFreq: number, system: string, mode: string) =>

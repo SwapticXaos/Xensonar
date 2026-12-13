@@ -781,7 +781,7 @@ class Editor{
     });
    }
   };
-  const clear=()=>{cancelFrame();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false;root.__XenRuntimeHygiene?.focusArbitrator?.releasePointer?.('wave-editor-edit')};
+  const clear=()=>{cancelFrame();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('lostpointercapture',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false;root.__XenRuntimeHygiene?.focusArbitrator?.releasePointer?.('wave-editor-edit')};
   const up=e=>{if(e.pointerId!==gesture.pointerId)return;e.stopPropagation();const redrawPending=liveFrame!==null;clear();
    if((gesture.active||gesture.golden)&&surfaceCanvas&&surfaceCanvas!==this.options.detailCanvas){
     surfaceCanvas.dataset.xweSuppressClick='1';
@@ -806,7 +806,7 @@ class Editor{
   };
   const cancel=e=>{if(e?.pointerId!=null&&e.pointerId!==gesture.pointerId)return;clear();if(snapHook)try{this.options.snapMaskCancel?.(snapDrag)}catch{}this.goldenGesture=null;this.goldenSnapshot=null;this.doc=core().setSelection(this.doc,gesture.prior.start,gesture.prior.end);this.maskVertical=gesture.vertical;if(this.channel!==gesture.priorChannel)this.setChannel(gesture.priorChannel,true);this.refresh(false);this.options.onViewChange?.()};
   this.cancelEditGesture=cancel;
-  root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);root.addEventListener('blur',cancel,true);
+  root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);root.addEventListener('lostpointercapture',cancel,true);root.addEventListener('blur',cancel,true);
  }
 
  // The visible L/R letters painted by drawStereo are the sole channel controls.

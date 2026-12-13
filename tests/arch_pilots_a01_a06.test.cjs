@@ -552,6 +552,10 @@ async function run() {
     assert.ok(waveUi.includes('focusArbitrator') && waveUi.includes('.resolveTarget('), 'Wave UI handleKey must consult FocusArbitrator');
     assert.ok(waveUi.includes("acquirePointer?.('wave-editor-edit'"), 'Wave UI edit pointer drag must acquire pointer ownership');
     assert.ok(waveUi.includes("releasePointer?.('wave-editor-edit'"), 'Wave UI cleanup must release pointer ownership');
+    assert.ok(waveUi.includes("addEventListener('lostpointercapture',cancel,true)"), 'Wave UI must release pointer on lostpointercapture');
+
+    const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+    assert.ok(labSrc.includes('focusArbitrator') && labSrc.includes("visibleRoomId:'forge'"), 'Spectral Forge FWe keydown must consult FocusArbitrator');
 
     const waveCss = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');
     const layerMatch = waveCss.match(/\/\* A05-CSS-LAYER-PILOT-BEGIN[^*]*\*\/([\s\S]*?)\/\* A05-CSS-LAYER-PILOT-END \*\//);
@@ -562,6 +566,98 @@ async function run() {
     const waveSpec = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-spectral-w01.js'), 'utf8');
     assert.ok(waveSpec.includes('function runWasmPilot(e)'), 'A06 opt-in WASM spectrogram hook must exist');
     assert.ok(waveSpec.includes('__XenSpectralWasmPilot'), 'A06 hook must check opt-in __XenSpectralWasmPilot guard');
+  });
+
+  await test('A02.4: PitchSpec roundtrip residentNodeTuning.ts -> 03_nodal_direct.js -> __XenSynthRegistry.hzToMpe (A4=432, JI 7/4, Bohlen-Pierce)', () => {
+    const contractsCtx = loadTsModule('src/ts/runtime/coreContracts.ts');
+    const contracts = contractsCtx.__XenTs_coreContracts;
+    const nodalCtx = loadTsModule('src/ts/nodal/residentNodeTuning.ts', {
+      __XenContracts: contracts
+    });
+    const tuning = nodalCtx.__XenTs_residentNodeTuning;
+
+    // 1) A4 = 432 Hz, Just Intonation 7/4 harmonic seventh -> 756 Hz
+    const jiNode = { x: 100, y: 100, freq: 432, label: '', ratio: 1 };
+    tuning.configureScaleResident(
+      jiNode,
+      { ratio: 7 / 4, label: '7/4', step: 10, systemStep: 10, cents: 1200 * Math.log2(7 / 4) },
+      432,
+      'ji',
+      'chromatic',
+      12
+    );
+    assert.ok(jiNode.pitchSpec, 'configureScaleResident must populate pitchSpec');
+    assert.equal(jiNode.pitchSpec.scaleId, 'ji');
+    assert.equal(jiNode.pitchSpec.rootHz, 432);
+    assert.ok(Math.abs(jiNode.pitchSpec.hz - 756) < 1e-9);
+
+    // 2) Bohlen-Pierce tritave (periodRatio=3, 13 steps/tritave, step 13 = 3x baseFreq)
+    const bpNode = { x: 120, y: 120, freq: 261.625565, label: '', ratio: 1 };
+    tuning.configureScaleResident(
+      bpNode,
+      { ratio: 3, label: '13', step: 13, systemStep: 13, cents: 1200 * Math.log2(3) },
+      261.625565,
+      'bp',
+      'chromatic',
+      13
+    );
+    assert.equal(bpNode.pitchSpec.periodRatio, 3);
+    assert.equal(bpNode.pitchSpec.stepsPerPeriod, 13);
+    assert.ok(Math.abs(bpNode.pitchSpec.hz - 261.625565 * 3) < 1e-6);
+
+    // 3) Pass pitchSpec through real 03_nodal_direct.js -> __xenRflNodalNote and __XenSynthRegistry.hzToMpe
+    const nodalDirectSrc = fs.readFileSync(path.join(ROOT, 'src/audio/rfl/03_nodal_direct.js'), 'utf8');
+    const regSrc = fs.readFileSync(path.join(ROOT, 'src/mix/01b_synth_registry.js'), 'utf8');
+    const playedOpts = [];
+    const fakeInstrument = { id: 'nodal:glass', articulation: {} };
+    const fakePlayer = {
+      isPrepared: () => true,
+      noteOn: (_inst, opts) => { playedOpts.push(opts); return { started: Promise.resolve(), setFrequency: () => true }; },
+      dispose: () => {},
+      snapshot: () => ({ rejectReasons: {}, activeVoices: 1, readyPlans: 1 })
+    };
+    const sandbox = vm.createContext({
+      console, Math, Number, String, Object, Array, Map, Set, WeakMap, Promise, Date, Error, TypeError,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      __XenContracts: contracts,
+      __XenNodalModel: { normalize: (x) => x },
+      __XenNodalLive: { createPlayer: () => Promise.resolve(fakePlayer) },
+      nodalLivePlanCosts: () => ({ attack: 1, tail: 0.5 })
+    });
+    sandbox.globalThis = sandbox;
+    sandbox.window = sandbox;
+    vm.runInContext(regSrc + '\nglobalThis.__REG = __XenSynthRegistry;', sandbox, { filename: '01b_synth_registry.js' });
+    vm.runInContext(nodalDirectSrc + '\nglobalThis.__rflNote = __xenRflNodalNote; globalThis.__rflPlayer = __xenRflNodalPlayer;', sandbox, { filename: '03_nodal_direct.js' });
+
+    const refs = { activeNodesRef: { current: new Set() } };
+    const bus = {};
+    const fakeCtx = {
+      currentTime: 0.1,
+      createStereoPanner: () => ({ channelCount: 1, channelCountMode: 'explicit', pan: { value: 0 }, connect() {}, disconnect() {} })
+    };
+    const slot = sandbox.__rflPlayer(fakeCtx, refs, bus, 0);
+    slot.player = fakePlayer;
+    assert.equal(sandbox.__rflNote({
+      presetId: 'nodal:glass',
+      nodalInstruments: { 'nodal:glass': fakeInstrument },
+      ctx: fakeCtx,
+      refs,
+      destination: bus,
+      trackPan: 0,
+      targetFrequency: 440,
+      pitchSpec: jiNode.pitchSpec,
+      noteStart: 0.2,
+      noteDuration: 0.5,
+      baseFrequency: 432
+    }), true);
+    assert.equal(playedOpts.length, 1);
+    assert.ok(Math.abs(playedOpts[0].frequency - 756) < 1e-9, '03_nodal_direct must honor exact PitchSpec Hz (756 Hz)');
+
+    const mpeJi = sandbox.__REG.hzToMpe(jiNode.pitchSpec, 48);
+    const mpeBp = sandbox.__REG.hzToMpe(bpNode.pitchSpec, 48);
+    assert.ok(Math.abs(mpeJi.centsError) < 0.6, 'JI 7/4 MPE output quantization error < 0.6 cents');
+    assert.ok(Math.abs(mpeBp.centsError) < 0.6, 'Bohlen-Pierce MPE output quantization error < 0.6 cents');
   });
 
   console.log(`\nPASS: ${passed} A01–A06 architecture pilot checks passed.`);
