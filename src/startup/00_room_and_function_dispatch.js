@@ -7,6 +7,7 @@ function __xenEvalInModule(__xenLdSource){
 }
 const __xenLazyRuntime=(()=>{
  const rooms=Object.create(null),chunks=Object.create(null),fns=Object.create(null);
+ const factories={room:Object.create(null),chunk:Object.create(null),fn:Object.create(null)};
  const meta={room:Object.create(null),chunk:Object.create(null),fn:Object.create(null)};
  const active=new Set();
  const loadListeners=new Map();
@@ -25,11 +26,49 @@ const __xenLazyRuntime=(()=>{
   return deps;
  }
 
+ function resolveDepList(deps){
+  const resolved=Object.create(null);
+  for(const dep of deps){
+   if(dep.startsWith('room:'))resolved[dep]=loadRoom(dep.slice(5));
+   else if(dep.startsWith('fn:'))resolved[dep]=loadFunction(dep.slice(3));
+   else resolved[dep]=loadChunk(dep);
+  }
+  return resolved;
+ }
+
+ function registerFactory(kind,key,factory,deps=[]){
+  const norm=kind==='function'?'fn':kind;
+  if(!factories[norm])throw Error('Invalid deferred XenSonar kind: '+kind);
+  if(typeof key!=='string'||!validKey.test(key))throw Error('Invalid deferred XenSonar '+norm+': '+key);
+  if(typeof factory!=='function')throw Error('Deferred XenSonar factory must be a function: '+norm+':'+key);
+  const cleanDeps=Array.isArray(deps)?deps.map(s=>String(s).trim()).filter(Boolean):[];
+  factories[norm][key]={factory,deps:cleanDeps};
+  return ()=>{delete factories[norm][key]};
+ }
+
  function loadKind(kind,key,prefix,cache,wrapExpr){
   if(Object.hasOwn(cache,key))return cache[key];
   if(typeof key!=='string'||!validKey.test(key))throw Error('Invalid deferred XenSonar '+kind+': '+key);
   const tag=kind+':'+key;
   if(active.has(tag))throw Error('Cyclic deferred XenSonar dependency: '+tag);
+  const reg=factories[kind]&&Object.hasOwn(factories[kind],key)?factories[kind][key]:null;
+  if(reg){
+   active.add(tag);
+   try{
+    const depMap=resolveDepList(reg.deps);
+    const t0=now();
+    const exportsObj=reg.factory(depMap);
+    const loadMs=Math.max(0,+(now()-t0).toFixed(2));
+    if(wrapExpr&&typeof exportsObj!=='function')throw Error('Invalid XenSonar function island '+key);
+    cache[key]=exportsObj;
+    meta[kind][key]={loaded:true,bytes:0,loadMs,deps:reg.deps,mode:'factory'};
+    const set=loadListeners.get(tag);
+    if(set){loadListeners.delete(tag);for(const fn of set)try{fn(exportsObj)}catch{}}
+    return exportsObj;
+   }finally{
+    active.delete(tag);
+   }
+  }
   const el=document.getElementById(prefix+key);
   if(!el)throw Error('Missing offline XenSonar '+kind+': '+key);
   active.add(tag);
@@ -42,7 +81,7 @@ const __xenLazyRuntime=(()=>{
    const loadMs=Math.max(0,+(now()-t0).toFixed(2));
    if(wrapExpr&&typeof exportsObj!=='function')throw Error('Invalid XenSonar function island '+key);
    cache[key]=exportsObj;
-   meta[kind][key]={loaded:true,bytes,loadMs,deps};
+   meta[kind][key]={loaded:true,bytes,loadMs,deps,mode:'eval'};
    el.textContent='';
    const set=loadListeners.get(tag);
    if(set){loadListeners.delete(tag);for(const fn of set)try{fn(exportsObj)}catch{}}
@@ -90,7 +129,7 @@ const __xenLazyRuntime=(()=>{
      :{loaded:false,bytes:(el.textContent||'').length,loadMs:null,deps:(el.getAttribute('data-xen-deps')||'').split(',').map(s=>s.trim()).filter(Boolean)};
    }
   }
-  for(const key of Object.keys(cache))if(!Object.hasOwn(out,key))out[key]={loaded:true,bytes:metaMap[key]?.bytes??0,loadMs:metaMap[key]?.loadMs??0,deps:metaMap[key]?.deps??[]};
+  for(const key of Object.keys(cache))if(!Object.hasOwn(out,key))out[key]={loaded:true,bytes:metaMap[key]?.bytes??0,loadMs:metaMap[key]?.loadMs??0,deps:metaMap[key]?.deps??[],mode:metaMap[key]?.mode||'eval'};
   return out;
  }
 
@@ -143,7 +182,7 @@ const __xenLazyRuntime=(()=>{
  loadRoom.status=roomStatus;
  loadChunk.status=chunkStatus;
  loadFunction.status=fnStatus;
- return Object.freeze({loadRoom,loadChunk,loadFunction,isLoaded,onLoad,roomStatus,chunkStatus,fnStatus,report,lazyObject});
+ return Object.freeze({loadRoom,loadChunk,loadFunction,registerFactory,isLoaded,onLoad,roomStatus,chunkStatus,fnStatus,report,lazyObject});
 })();
 const __xenLoadDeferred=__xenLazyRuntime.loadRoom;
 const __xenLoadChunk=__xenLazyRuntime.loadChunk;
@@ -154,6 +193,7 @@ window.__XenLazyLoader=Object.freeze({
  loadRoom:__xenLoadDeferred,
  loadChunk:__xenLoadChunk,
  loadFunction:__xenGetDeferredFn,
+ registerFactory:__xenLazyRuntime.registerFactory,
  isLoaded:__xenLazyRuntime.isLoaded,
  onLoad:__xenLazyRuntime.onLoad,
  status:()=>({rooms:__xenLazyRuntime.roomStatus(),chunks:__xenLazyRuntime.chunkStatus(),functions:__xenLazyRuntime.fnStatus()}),

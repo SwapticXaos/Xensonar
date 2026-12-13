@@ -437,11 +437,17 @@ class Editor{
   // Revision AND channel references guard against a revised source (including
   // reloaded sources with reused document IDs). Only one Scratchpad asset is held.
   const prior=this.scratchPeakAsset;
-  const samePCM=prior&&prior.revision===d.revision&&prior.frames===d.frames&&
-   prior.sampleRate===d.sampleRate&&prior.left===d.channels[0]&&prior.right===(d.channels[1]||null);
+  const __mc=globalThis.__XenContracts;
+  const nextDesc=__mc&&typeof __mc.createMaterialDescriptor==='function'
+   ?__mc.createMaterialDescriptor({id:d.id||'scratch',revision:d.revision,sampleRate:d.sampleRate,frames:d.frames,channels:d.channels})
+   :null;
+  const samePCM=nextDesc&&prior?.descriptor&&typeof __mc.isSameMaterialRevision==='function'
+   ?__mc.isSameMaterialRevision(prior.descriptor,nextDesc)
+   :(prior&&prior.revision===d.revision&&prior.frames===d.frames&&
+     prior.sampleRate===d.sampleRate&&prior.left===d.channels[0]&&prior.right===(d.channels[1]||null));
   if(!samePCM){
    const asset={channelCount:d.channels.length,leftSamples:d.channels[0],rightSamples:d.channels[1],monoSamples:d.channels[0],sampleRate:d.sampleRate};
-   this.scratchPeakAsset={revision:d.revision,frames:d.frames,sampleRate:d.sampleRate,left:d.channels[0],right:d.channels[1]||null,asset};
+   this.scratchPeakAsset={revision:d.revision,frames:d.frames,sampleRate:d.sampleRate,left:d.channels[0],right:d.channels[1]||null,descriptor:nextDesc,asset};
   }
   drawStereo(ctx,this.scratchPeakAsset.asset,{startSec:0,durationSec:d.frames/Math.max(1,d.sampleRate)},w,h,1,this);
   const range=d.selection,from=Math.max(0,Math.min(w,range.start/Math.max(1,d.frames)*w)),to=Math.max(0,Math.min(w,range.end/Math.max(1,d.frames)*w));

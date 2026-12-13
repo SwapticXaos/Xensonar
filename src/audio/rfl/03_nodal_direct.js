@@ -74,7 +74,11 @@ function __xenRflNodalNote(e){
  if(!player||!player.isPrepared(instrument)){__xenRflNodalStats.unprepared++;if(p.ready&&!p.preparing?.has(instrument)){(p.preparing||(p.preparing=new Set())).add(instrument);p.ready.then(x=>x?.prepare(instrument)).catch(()=>{})}return true}
  const velocity=Math.max(0,Math.min(1,e.velocity??.8)),trackVolume=Math.max(0,Math.min(1,e.trackVolume??.8));
  // Same level contract as the Melodic Loop's own Nodal playback (nodalMelodicNoteOptions): gain = track volume * .7.
- const options={frequency:Math.max(5,Math.min(12000,e.targetFrequency)),velocity,gain:trackVolume*.7,
+ const __contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
+ const __rawHz=__contracts&&typeof __contracts.pitchToHz==='function'&&(e.pitchSpec||typeof e.targetFrequency==='object')
+  ?__contracts.pitchToHz(e.pitchSpec||e.targetFrequency)
+  :e.targetFrequency;
+ const options={frequency:Math.max(5,Math.min(12000,__rawHz)),velocity,gain:trackVolume*.7,
   durationSec:Math.max(.02,Math.min(30,e.noteDuration)),confirmStart:true};
  if(e.fadeInSec>0)options.attackSec=Math.max(.003,Math.min(2,e.fadeInSec));
  if(e.fadeOutSec>0)options.releaseSec=Math.max(.006,Math.min(3,e.fadeOutSec));

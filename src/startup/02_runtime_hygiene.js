@@ -137,13 +137,25 @@ const __xenVisualClock=(()=>{
   const dpr=typeof window!=='undefined'&&Number.isFinite(window.devicePixelRatio)&&window.devicePixelRatio>0?window.devicePixelRatio:1;
   return Math.round(px*dpr)/dpr;
  }
+ const ctxIds=new WeakMap();
+ let nextCtxId=1;
+ function contextIdOf(ctx){
+  if(!ctx||typeof ctx!=='object')return 'none';
+  let id=ctxIds.get(ctx);
+  if(!id){id='ctx-'+(nextCtxId++);ctxIds.set(ctx,id)}
+  return id;
+ }
  function create(ctx,startAudioTime){
   const p=nowMs()*0.001;
   const curA=audioNow(ctx);
   const startA=Number.isFinite(startAudioTime)?startAudioTime:curA;
   const lead=Math.max(0,startA-curA);
   const isNative=!!(ctx&&ctx.__xenNative);
+  const sr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:48000;
   return {
+   contextId:contextIdOf(ctx),
+   epoch:1,
+   sampleRate:sr,
    startPerf:p+lead,
    lastPerf:p,
    smoothClock:0,
@@ -153,14 +165,40 @@ const __xenVisualClock=(()=>{
    audioAnchored:!isNative||(curA>0.02&&ctx.state==='running')
   };
  }
+ function invalidateAnchor(st,ctx,nextStartAudioTime){
+  if(!st)return;
+  const p=nowMs()*0.001;
+  const curA=audioNow(ctx);
+  const startA=Number.isFinite(nextStartAudioTime)?nextStartAudioTime:curA;
+  st.contextId=contextIdOf(ctx);
+  st.epoch=(st.epoch||1)+1;
+  st.sampleRate=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:(st.sampleRate||48000);
+  st.startPerf=p+Math.max(0,startA-curA);
+  st.lastPerf=p;
+  st.initAudio=curA;
+  st.initPerf=p;
+  st.smoothClock=Math.max(0,curA-startA);
+  st.audioAnchored=!!(ctx&&ctx.state==='running');
+ }
  function step(st,ctx,startAudioTime,rafMs){
   touch();
   const perfNow=(Number.isFinite(rafMs)?rafMs:nowMs())*0.001;
   const rawA=audioNow(ctx);
   const ctxElapsed=Math.max(0,rawA-startAudioTime);
+  const curCtxId=contextIdOf(ctx);
+  const curSr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:0;
+  if(st.contextId&&curCtxId!==st.contextId){
+   invalidateAnchor(st,ctx,startAudioTime);
+   return st.smoothClock;
+  }
+  if(curSr>0&&st.sampleRate&&curSr!==st.sampleRate){
+   invalidateAnchor(st,ctx,startAudioTime);
+   return st.smoothClock;
+  }
   if(!ctx||ctx.state!=='running'){
    st.lastPerf=perfNow;
    st.smoothClock=ctxElapsed;
+   st.audioAnchored=false;
    return ctxElapsed;
   }
   if(!Number.isFinite(st.startPerf)){
@@ -213,10 +251,23 @@ const __xenVisualClock=(()=>{
   st.smoothClock=next;
   return next;
  }
- return Object.freeze({audioNow,create,step,snapPx,touch,isBusy,getPeriod:()=>sharedPeriod});
+ return Object.freeze({audioNow,create,step,invalidateAnchor,snapPx,touch,isBusy,getPeriod:()=>sharedPeriod});
 })();
+
+const __xenFocusArbitrator=typeof __XenTs_coreContracts!=='undefined'&&typeof __XenTs_coreContracts.createFocusArbitrator==='function'
+ ?__XenTs_coreContracts.createFocusArbitrator()
+ :null;
+const __xenCoreContracts=typeof __XenTs_coreContracts!=='undefined'
+ ?Object.freeze({
+   ...__XenTs_coreContracts,
+   createVersionedStore:typeof __XenTs_versionedStore!=='undefined'?__XenTs_versionedStore.createVersionedStore:null,
+   focusArbitrator:__xenFocusArbitrator
+  })
+ :null;
 
 globalThis.__XenStorageAlerts=__xenStorageAlerts;
 globalThis.__XenRoomBus=__xenRoomBus;
 globalThis.__XenVisualClock=__xenVisualClock;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock});
+if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator});
+

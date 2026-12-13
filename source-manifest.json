@@ -183,6 +183,8 @@
       "files": [
         "src/startup/00_room_and_function_dispatch.js",
         "src/ts/runtime/roomBus.ts",
+        "src/ts/runtime/coreContracts.ts",
+        "src/ts/runtime/versionedStore.ts",
         "src/startup/02_runtime_hygiene.js",
         "src/package_station/02_export_selection.js",
         "src/package_station/00_lazy_boot.js",
@@ -922,6 +924,7 @@
       "oct28_section": null,
       "files": [
         "src/post-oct/015d-xen-wave-spectral-w01.js",
+        "src/post-oct/015d-xen-wave-spectral-wasm-pilot.js",
         "src/post-oct/015d-xen-wave-ui-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
       ]

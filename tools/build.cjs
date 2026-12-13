@@ -22,7 +22,16 @@ function compileTsModule(filePath) {
   });
 }
 
-function readSectionFiles(files) {
+function compileTsBatch(filePaths) {
+  if (!filePaths.length) return Object.create(null);
+  const raw = execFileSync(process.execPath, [path.join(__dirname, 'ts_module.cjs'), '--batch', ...filePaths], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return JSON.parse(raw);
+}
+
+function readSectionFiles(files, tsCache = null) {
   return files
     .map((rel) => {
       const abs = path.join(ROOT, rel);
@@ -30,6 +39,9 @@ function readSectionFiles(files) {
         throw new Error(`Missing source file in source-manifest.json: ${rel}`);
       }
       if (rel.endsWith('.ts')) {
+        if (tsCache && Object.prototype.hasOwnProperty.call(tsCache, abs)) {
+          return tsCache[abs];
+        }
         return compileTsModule(abs);
       }
       return fs.readFileSync(abs, 'utf8');
@@ -64,6 +76,7 @@ function buildHtml(options = {}) {
   const includeProbe = Boolean(options.probe);
   const plain = Boolean(options.plain);
   const check = Boolean(options.check);
+  const useBatchTs = options.batchTs !== false;
 
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const templatePath = path.join(ROOT, manifest.template || 'src/index.template.html');
@@ -78,6 +91,27 @@ function buildHtml(options = {}) {
     }
   }
 
+  let tsCache = null;
+  if (useBatchTs) {
+    const tsFiles = [];
+    const seenTs = new Set();
+    for (const section of manifest.sources) {
+      if (section.diag && !includeDiag) continue;
+      for (const rel of (secMap.get(section.id) || section.files)) {
+        if (!rel.endsWith('.ts')) continue;
+        const abs = path.join(ROOT, rel);
+        if (!fs.existsSync(abs)) {
+          throw new Error(`Missing source file in source-manifest.json: ${rel}`);
+        }
+        if (!seenTs.has(abs)) {
+          seenTs.add(abs);
+          tsFiles.push(abs);
+        }
+      }
+    }
+    tsCache = compileTsBatch(tsFiles);
+  }
+
   for (const section of manifest.sources) {
     const marker = `${SEP}XEN-SECTION:${section.id}${SEP}`;
     if (!html.includes(marker)) {
@@ -87,7 +121,7 @@ function buildHtml(options = {}) {
       html = stripDiagScriptElement(html, marker);
       continue;
     }
-    const content = readSectionFiles(secMap.get(section.id) || section.files);
+    const content = readSectionFiles(secMap.get(section.id) || section.files, tsCache);
     html = html.replace(marker, () => content);
   }
 

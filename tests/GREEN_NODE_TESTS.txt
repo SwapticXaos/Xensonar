@@ -203,3 +203,4 @@ desktop_bridge_p10.test.cjs
 worklet_probe_p11a.test.cjs
 native_transport_order.test.cjs
 donor_analysis_p16.test.cjs
+arch_pilots_a01_a06.test.cjs

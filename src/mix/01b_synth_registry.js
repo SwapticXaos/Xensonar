@@ -14,10 +14,15 @@ const __XenSynthRegistry=(()=>{
  const notify=()=>{revision++;for(const fn of listeners){try{fn()}catch{}}};
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
- /* Exact Hz -> MIDI note + 14-bit MPE pitch-bend conversion.
+ /* Exact Hz or PitchSpec -> MIDI note + 14-bit MPE pitch-bend conversion.
     Works for any tuning system (JI, 19/22/31-EDO, Bohlen-Pierce, custom ratios). */
  function hzToMpe(hz,bendRangeSemitones=48){
-  const f=Number.isFinite(hz)&&hz>0?hz:440;
+  const contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
+  if(contracts&&typeof contracts.pitchToMpe==='function'){
+   return contracts.pitchToMpe(hz,bendRangeSemitones);
+  }
+  const rawHz=(hz&&typeof hz==='object'&&Number.isFinite(hz.hz))?hz.hz:hz;
+  const f=Number.isFinite(rawHz)&&rawHz>0?rawHz:440;
   const range=Math.max(1,Math.min(96,Number.isFinite(bendRangeSemitones)?bendRangeSemitones:48));
   const midiFloat=69+12*Math.log2(f/440);
   const note=clamp(Math.round(midiFloat),0,127);
@@ -28,6 +33,47 @@ const __XenSynthRegistry=(()=>{
   const actualSemitones=note+(bendSigned/8191)*range;
   const centsError=(actualSemitones-midiFloat)*100;
   return {note,bend14,bendSigned,semitoneOffset,range,centsError};
+ }
+
+ /* A02: Reversible Classic Direct Dispatch Pilot (default off).
+    Allows shadow verification or single-lane direct dispatch through __XenSynthRegistry
+    with strict single-voice-per-trigger ledger and idempotent stop/allOff/panic. */
+ const classicDirectPilot={
+  enabled:false,
+  shadow:false,
+  lane:'keyboard',
+  dispatch:null,
+  activeVoices:new Map(),
+  stats:{directTriggers:0,shadowChecks:0,shadowMismatches:0,stops:0,allOffs:0,panics:0,doubleTriggerPrevented:0}
+ };
+ function normalizeLane(lane){
+  return lane==='klaviatur'?'keyboard':lane==='wellenstart'?'wave':(lane||'wave');
+ }
+ function setClassicDirectPilot(cfg){
+  if(!cfg||typeof cfg!=='object')return getClassicDirectPilotStats();
+  if(typeof cfg.enabled==='boolean')classicDirectPilot.enabled=cfg.enabled;
+  if(typeof cfg.shadow==='boolean')classicDirectPilot.shadow=cfg.shadow;
+  if(typeof cfg.lane==='string'&&cfg.lane.trim())classicDirectPilot.lane=normalizeLane(cfg.lane.trim());
+  if(cfg.dispatch===null||typeof cfg.dispatch==='function')classicDirectPilot.dispatch=cfg.dispatch;
+  if(cfg.resetStats){
+   classicDirectPilot.stats={directTriggers:0,shadowChecks:0,shadowMismatches:0,stops:0,allOffs:0,panics:0,doubleTriggerPrevented:0};
+   classicDirectPilot.activeVoices.clear();
+  }
+  if(!classicDirectPilot.enabled){
+   for(const stopFn of classicDirectPilot.activeVoices.values()){try{if(typeof stopFn==='function')stopFn()}catch{}}
+   classicDirectPilot.activeVoices.clear();
+  }
+  notify();
+  return getClassicDirectPilotStats();
+ }
+ function getClassicDirectPilotStats(){
+  return Object.freeze({
+   enabled:classicDirectPilot.enabled,
+   shadow:classicDirectPilot.shadow,
+   lane:classicDirectPilot.lane,
+   activeVoices:classicDirectPilot.activeVoices.size,
+   stats:Object.freeze({...classicDirectPilot.stats})
+  });
  }
 
  function normalizeProvider(spec){
@@ -137,9 +183,13 @@ const __XenSynthRegistry=(()=>{
   return p?p.capabilities.supportsHoldPattern!==false:true;
  }
 
- function isDirectProvider(soundId){
+ function isDirectProvider(soundId,lane){
   const p=resolve(soundId);
-  return !!(p&&p.directDispatch&&typeof p.trigger==='function');
+  if(p&&p.directDispatch&&typeof p.trigger==='function')return true;
+  if(p&&p.id==='classic'&&classicDirectPilot.enabled&&!classicDirectPilot.shadow&&typeof classicDirectPilot.dispatch==='function'){
+   if(!lane||normalizeLane(lane)===classicDirectPilot.lane)return true;
+  }
+  return false;
  }
 
  function canPan(lane,soundId){
@@ -195,6 +245,35 @@ const __XenSynthRegistry=(()=>{
  function trigger(req){
   if(!req||typeof req.id!=='string')return false;
   const p=resolve(req.id);
+  if(p&&p.id==='classic'){
+   const lane=normalizeLane(req.lane||'wave');
+   const contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
+   const resolvedHz=(contracts&&typeof contracts.pitchToHz==='function'&&req.pitchSpec)
+    ?contracts.pitchToHz(req.pitchSpec)
+    :(Number.isFinite(req.hz)&&req.hz>0?req.hz:440);
+   if(classicDirectPilot.shadow&&lane===classicDirectPilot.lane){
+    classicDirectPilot.stats.shadowChecks++;
+    if(!(Number.isFinite(resolvedHz)&&resolvedHz>0))classicDirectPilot.stats.shadowMismatches++;
+    return false;
+   }
+   if(classicDirectPilot.enabled&&!classicDirectPilot.shadow&&lane===classicDirectPilot.lane&&typeof classicDirectPilot.dispatch==='function'){
+    const voiceKey=lane+':'+String(req.keyId??req.id);
+    if(classicDirectPilot.activeVoices.has(voiceKey)){
+     const prevStop=classicDirectPilot.activeVoices.get(voiceKey);
+     classicDirectPilot.activeVoices.delete(voiceKey);
+     classicDirectPilot.stats.doubleTriggerPrevented++;
+     try{if(typeof prevStop==='function')prevStop()}catch{}
+    }
+    try{
+     const handle=classicDirectPilot.dispatch({...req,lane,hz:resolvedHz});
+     if(handle===false)return false;
+     const stopFn=typeof handle==='function'?handle:(handle&&typeof handle.stop==='function'?()=>handle.stop():null);
+     classicDirectPilot.activeVoices.set(voiceKey,stopFn);
+     classicDirectPilot.stats.directTriggers++;
+     return true;
+    }catch{return false}
+   }
+  }
   if(!p||!p.trigger)return false;
   try{return !!p.trigger(req)}catch{return false}
  }
@@ -214,14 +293,34 @@ const __XenSynthRegistry=(()=>{
  }
 
  function stop(lane,keyId,opts){
+  const norm=normalizeLane(lane||'wave');
+  const voiceKey=norm+':'+String(keyId??'');
+  if(classicDirectPilot.activeVoices.has(voiceKey)){
+   const stopFn=classicDirectPilot.activeVoices.get(voiceKey);
+   classicDirectPilot.activeVoices.delete(voiceKey);
+   classicDirectPilot.stats.stops++;
+   try{if(typeof stopFn==='function')stopFn(opts)}catch{}
+  }
   for(const p of providers.values()){if(p.stop){try{p.stop(lane,keyId,opts)}catch{}}}
  }
 
  function allOff(lane){
+  const norm=lane?normalizeLane(lane):null;
+  for(const [voiceKey,stopFn] of [...classicDirectPilot.activeVoices.entries()]){
+   if(norm&&!voiceKey.startsWith(norm+':'))continue;
+   classicDirectPilot.activeVoices.delete(voiceKey);
+   try{if(typeof stopFn==='function')stopFn()}catch{}
+  }
+  if(classicDirectPilot.enabled||classicDirectPilot.shadow)classicDirectPilot.stats.allOffs++;
   for(const p of providers.values()){if(p.allOff){try{p.allOff(lane)}catch{}}}
  }
 
  function panic(){
+  for(const stopFn of classicDirectPilot.activeVoices.values()){
+   try{if(typeof stopFn==='function')stopFn()}catch{}
+  }
+  classicDirectPilot.activeVoices.clear();
+  if(classicDirectPilot.enabled||classicDirectPilot.shadow)classicDirectPilot.stats.panics++;
   for(const p of providers.values()){if(p.panic){try{p.panic()}catch{}}}
  }
 
@@ -778,6 +877,8 @@ const __XenSynthRegistry=(()=>{
   panic,
   bindCursor,
   arrowKey,
+  setClassicDirectPilot,
+  getClassicDirectPilotStats,
   vst:__XenVstProvider,
   snapshot:()=>revision,
   subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn))

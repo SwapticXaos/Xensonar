@@ -70,21 +70,40 @@ function __xenBassVoiceResolve(params){
 }
 const __xenBassUserVoicesKey='xensonar.bass.userVoices.v1';
 const __xenBassUserVoicesChanged='xensonar:bass-user-voices-changed';
-function __xenBassUserVoicesLoad(){
- let payload=null;
- try{payload=JSON.parse(window.localStorage.getItem(__xenBassUserVoicesKey)||'null')}catch{}
- const voices=Array.isArray(payload?.voices)?payload.voices:[];
+function __xenBassUserVoicesNormalizePayload(payload){
+ if(!payload||typeof payload!=='object'||!Array.isArray(payload.voices))return null;
  const seen=new Set();
- return voices.slice(0,80).flatMap(raw=>{
+ return payload.voices.slice(0,80).flatMap(raw=>{
   if(typeof raw?.id!=='string'||!/^bassvoice:[a-zA-Z0-9-]+$/.test(raw.id)||raw.id.length>95||seen.has(raw.id))return [];
   const recipe=__xenBassVoiceRecipeClean(raw.recipe),name=typeof raw.name==='string'?raw.name.trim().slice(0,60):'';
   if(!recipe||!name)return [];
   seen.add(raw.id);return [{id:raw.id,name,recipe}];
  });
 }
+const __xenBassUserVoicesStore=typeof __XenTs_versionedStore!=='undefined'&&typeof __XenTs_versionedStore.createVersionedStore==='function'
+ ?__XenTs_versionedStore.createVersionedStore({
+   owner:'v2-session-store:bassUserVoices',
+   key:__xenBassUserVoicesKey,
+   version:1,
+   fallback:()=>[],
+   validate:__xenBassUserVoicesNormalizePayload,
+   serialize:voices=>({version:1,voices:voices.slice(0,80)})
+  })
+ :null;
+function __xenBassUserVoicesLoad(){
+ if(__xenBassUserVoicesStore)return __xenBassUserVoicesStore.read();
+ let payload=null;
+ try{payload=JSON.parse(window.localStorage.getItem(__xenBassUserVoicesKey)||'null')}catch{}
+ return __xenBassUserVoicesNormalizePayload(payload)||[];
+}
 function __xenBassUserVoicesWrite(voices){
  const clean=voices.slice(0,80);
- window.localStorage.setItem(__xenBassUserVoicesKey,JSON.stringify({version:1,voices:clean}));
+ if(__xenBassUserVoicesStore){
+  const res=__xenBassUserVoicesStore.write(clean);
+  if(!res.ok)throw Error(res.error||'Failed to save bass voices.');
+ }else{
+  window.localStorage.setItem(__xenBassUserVoicesKey,JSON.stringify({version:1,voices:clean}));
+ }
  window.dispatchEvent(new Event(__xenBassUserVoicesChanged));
  return clean;
 }
