@@ -656,6 +656,60 @@ test('Scratch drag draws once per frame and releases pending work on finish or w
   assert.equal(editor.scratchContext.doc.selection.end, Math.round(frames * .9));
 });
 
+test('Project drag batches redraws while publishing meter-count changes synchronously', () => {
+  const { sandbox, editor, winListeners } = loadFullWaveHarness();
+  const canvas = editor.options.detailCanvas;
+  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+  const pending = new Map(), draws = [], published = [];
+  let next = 0, finished = 0, count = 2;
+  sandbox.requestAnimationFrame = fn => { pending.set(++next, fn); return next; };
+  sandbox.cancelAnimationFrame = id => pending.delete(id);
+  const event = x => ({
+    button: 0, pointerId: 7, clientX: x, clientY: 50,
+    preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
+  });
+  const fire = (type, x) => {
+    for (const fn of [...(winListeners.get(type) ?? [])]) fn(event(x));
+  };
+  const tick = () => {
+    const callbacks = [...pending.values()];
+    pending.clear();
+    for (const fn of callbacks) fn(0);
+  };
+  editor.invalidate = () => {};
+  editor.refresh = () => draws.push(editor.doc.selection.end);
+  editor.applySelection = () => published.push(editor.doc.selection.end);
+  editor.options.onMaskGestureEnd = () => ++finished;
+  editor.options.maskRange = (sec, drag) => {
+    drag.state.countKey = count;
+    return { startSec: drag.anchorTime, durationSec: sec - drag.anchorTime };
+  };
+
+  editor.beginEditPointer(event(10), 'select', canvas);
+  fire('pointermove', 20);
+  assert.deepEqual(published, [editor.doc.selection.end]);
+  for (let x = 21; x <= 80; ++x) fire('pointermove', x);
+  const latest = editor.doc.selection.end;
+  assert.equal(draws.length, 1);
+  assert.equal(pending.size, 1);
+  tick();
+  assert.equal(draws.length, 2);
+  assert.equal(published.at(-1), latest);
+
+  fire('pointermove', 82);
+  ++count;
+  fire('pointermove', 85);
+  assert.equal(pending.size, 0);
+  assert.equal(published.at(-1), editor.doc.selection.end);
+  fire('pointermove', 87);
+  const final = editor.doc.selection.end;
+  fire('pointerup', 87);
+  assert.equal(draws.at(-1), final);
+  assert.equal(published.at(-1), final);
+  assert.equal(finished, 1);
+  assert.equal(pending.size, 0);
+});
+
 test('Playhead caches hidden canvas geometry until ResizeObserver invalidation', () => {
   const { sandbox, editor } = loadFullWaveHarness();
   let invalidate, reads = 0, width = 0;

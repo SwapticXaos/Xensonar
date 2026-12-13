@@ -677,7 +677,7 @@ class Editor{
   const ensureMaskUndo=()=>{if(maskUndoPushed)return;maskUndoPushed=true;this.options.onMaskGestureStart?.()};/* UNDO-MASK-01: push lazily when the mask actually changes (never on a bare Taktometer click-to-play) */
   if(golden)ensureMaskUndo();
   /* BAR-METER-LIVE: the Taktometer (and the donor selection) follow the mask WHILE it is dragged, once per frame, as in the import view; before, they jumped at release. A Golden Move keeps its own commit at release. */
-  let liveFrame=0,lastCountKey=null;
+  let liveFrame=null,lastCountKey;
   /* SNAP-ALL-01: the purple mask snaps here exactly as in the closed (import) view: the host's snapMask (Bar / Beat / Segment / Off of the
      song-parts strip, Taktometer count) is the one owner. */
   /* GOLDEN-SNAP-01: a Golden Move also lands on the snap (its target start); it keeps its length and never counts the Taktometer. */
@@ -694,7 +694,15 @@ class Editor{
    if(!r||!(r.durationSec>0))return [lo,hi];
    const s0=clamp(Math.round(r.startSec*rate),0,this.doc.frames),e0=clamp(Math.round((r.startSec+r.durationSec)*rate),0,this.doc.frames);
    return e0>s0?[s0,e0]:[lo,hi]};
-  const live=()=>{if(golden||liveFrame)return;liveFrame=root.requestAnimationFrame(()=>{liveFrame=0;if(gesture.active)this.applySelection()})};
+  const cancelFrame=()=>{
+   if(liveFrame!==null)root.cancelAnimationFrame(liveFrame);
+   liveFrame=null;
+  };
+  const drawLiveSelection=()=>{
+   this.refresh(false,false);
+   if(golden)this.options.onViewChange?.();
+   else this.applySelection();
+  };
   const move=e=>{
    if(e.pointerId!==gesture.pointerId)return;
    e.stopPropagation();
@@ -715,15 +723,23 @@ class Editor{
     const [a,b]=gesture.mode==='resize-left'?[at(e),gesture.prior.end]:gesture.mode==='resize-right'?[gesture.prior.start,at(e)]:[gesture.start,at(e)];
     const [ss,se]=(rangeHook&&hostSel(at(e)))||snapSel(a,b);this.doc=core().setSelection(this.doc,ss,se);
    }
-   this.refresh(false,false);this.options.onViewChange?.(); // project mask never changes scratch PCM or selection
    /* COUNT-STEADY-01: when the snap just changed the Taktometer count (meta patch sent synchronously by the host's snap), the mask must
       reach the host in the SAME task – one render shows new count + new length. Before, the mask followed one frame later and the
       Taktometer painted the new count over the old length: the bar numbers jittered while dragging (the import view sends both at once). */
    const key=snapDrag.state?.countKey;
-   if(!golden&&key!==lastCountKey){lastCountKey=key;if(liveFrame){root.cancelAnimationFrame(liveFrame);liveFrame=0}this.applySelection()}else live();
+   if(!golden&&key!==lastCountKey){
+    lastCountKey=key;
+    cancelFrame();
+    drawLiveSelection();
+   }else if(liveFrame===null){
+    liveFrame=root.requestAnimationFrame(()=>{
+     liveFrame=null;
+     drawLiveSelection();
+    });
+   }
   };
-  const clear=()=>{if(liveFrame){root.cancelAnimationFrame(liveFrame);liveFrame=0}root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false};
-  const up=e=>{if(e.pointerId!==gesture.pointerId)return;e.stopPropagation();clear();
+  const clear=()=>{cancelFrame();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',cancel,true);root.removeEventListener('blur',cancel,true);this.cancelEditGesture=null;this.selectionGestureActive=false};
+  const up=e=>{if(e.pointerId!==gesture.pointerId)return;e.stopPropagation();const redrawPending=liveFrame!==null;clear();
    if((gesture.active||gesture.golden)&&surfaceCanvas&&surfaceCanvas!==this.options.detailCanvas){
     surfaceCanvas.dataset.xweSuppressClick='1';
     root.setTimeout(()=>{if(surfaceCanvas.dataset.xweSuppressClick==='1')delete surfaceCanvas.dataset.xweSuppressClick},300);
@@ -739,7 +755,11 @@ class Editor{
     if(gesture.active&&moved)void this.applyGoldenMove(gesture.prior,destination,gesture.priorChannel,dest,gMode);
     return;
    }
-   if(gesture.active){this.applySelection();try{this.options.onMaskGestureEnd?.(snapDrag.mode)}catch{}}else if(gesture.mode==='select'){ensureMaskUndo();this.setCursor(gesture.start)}else if(!surfaceCanvas||surfaceCanvas===this.options.detailCanvas){this.refresh(false);this.options.onViewChange?.()}
+   if(gesture.active){
+    if(redrawPending)this.refresh(false,false);
+    this.applySelection();
+    try{this.options.onMaskGestureEnd?.(snapDrag.mode)}catch{}
+   }else if(gesture.mode==='select'){ensureMaskUndo();this.setCursor(gesture.start)}else if(!surfaceCanvas||surfaceCanvas===this.options.detailCanvas){this.refresh(false);this.options.onViewChange?.()}
   };
   const cancel=e=>{if(e?.pointerId!=null&&e.pointerId!==gesture.pointerId)return;clear();if(snapHook)try{this.options.snapMaskCancel?.(snapDrag)}catch{}this.goldenGesture=null;this.goldenSnapshot=null;this.doc=core().setSelection(this.doc,gesture.prior.start,gesture.prior.end);this.maskVertical=gesture.vertical;if(this.channel!==gesture.priorChannel)this.setChannel(gesture.priorChannel,true);this.refresh(false);this.options.onViewChange?.()};
   this.cancelEditGesture=cancel;

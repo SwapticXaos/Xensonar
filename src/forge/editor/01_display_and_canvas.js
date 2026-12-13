@@ -10,16 +10,95 @@ function __f449ReleaseForgeDisplayCache(){
 function __forgeDisplayCanvas(width,height){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas;
 }
+// Only brush paths with proven extents register a rectangle. Missing revisions
+// (undo, project changes, unbounded tools) force consumers to rebuild.
+const __forgeBrushDisplayRegions = new WeakMap();
+const __forgeDisplayHistoryLength = 32;
+function __forgeRememberBrushDisplayRegion(grid, version, dirty){
+  let history=__forgeBrushDisplayRegions.get(grid);
+  if(!history){
+    history=new Map();
+    __forgeBrushDisplayRegions.set(grid,history);
+  }
+  if(history.size>=__forgeDisplayHistoryLength)history.delete(history.keys().next().value);
+  const x0=dirty.x0??dirty.x-dirty.radius,x1=dirty.x1??dirty.x+dirty.radius;
+  const y0=dirty.y0??dirty.y-dirty.radius,y1=dirty.y1??dirty.y+dirty.radius;
+  // Exclusive right and bottom edges. Ceiling includes rounded spray samples.
+  if([x0,x1,y0,y1].every(Number.isFinite)){
+    history.set(version,{left:Math.floor(x0),top:Math.floor(y0),right:Math.ceil(x1)+1,bottom:Math.ceil(y1)+1});
+  }
+}
+function __forgeBrushDisplayRegion(grid, from, to){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||to<=from||to-from>__forgeDisplayHistoryLength)return null;
+  const history=__forgeBrushDisplayRegions.get(grid);
+  if(!history)return null;
+  let left=grid.width,top=grid.height,right=0,bottom=0;
+  for(let version=from+1;version<=to;version++){
+    const region=history.get(version);
+    if(!region)return null;
+    left=Math.min(left,region.left);top=Math.min(top,region.top);
+    right=Math.max(right,region.right);bottom=Math.max(bottom,region.bottom);
+  }
+  const cap=(value,limit)=>Math.max(0,Math.min(limit,value));
+  return {left:cap(left,grid.width),top:cap(top,grid.height),right:cap(right,grid.width),bottom:cap(bottom,grid.height)};
+}
+function __forgeOverviewRaster(ctx,cache,grid,version,lut,grains,width,height){
+  const sameInputs=cache&&cache.grid===grid&&cache.lut===lut&&cache.grains===grains&&cache.width===width&&cache.height===height;
+  if(sameInputs&&cache.version===version)return cache;
+  const region=sameInputs?__forgeBrushDisplayRegion(grid,cache.version,version):null;
+  const image=region?cache.pixels:ctx.createImageData(width,height);
+  const sx=grid.width/width,sy=grid.height/height;
+  // Include neighboring pixels whose pooling rectangles overlap the edit.
+  const left=region?Math.max(0,Math.floor(region.left/sx)-1):0;
+  const top=region?Math.max(0,Math.floor(region.top/sy)-1):0;
+  const right=region?Math.min(width,Math.ceil(region.right/sx)+1):width;
+  const bottom=region?Math.min(height,Math.ceil(region.bottom/sy)+1):height;
+  const rgba=image.data;
+  for(let y=top;y<bottom;y++){
+    const firstY=Math.floor(y*sy),endY=Math.min(grid.height,Math.ceil((y+1)*sy));
+    for(let x=left;x<right;x++){
+      const firstX=Math.floor(x*sx),endX=Math.min(grid.width,Math.ceil((x+1)*sx));
+      let level=0,grain=0;
+      for(let gy=firstY;gy<endY;gy++)for(let gx=firstX;gx<endX;gx++){
+        const sample=grid.get(gx,gy);
+        if(sample>level){level=sample;if(grains)grain=grid.getGrain(gx,gy);}
+      }
+      const color=Math.round(Math.max(0,Math.min(1,level))*255)*3;
+      const pixel=(y*width+x)*4;
+      if(grains&&level>.01){
+        const [r,g,b]=kB(grain);
+        rgba[pixel]=Math.round(lut[color]*.64+r*.36);
+        rgba[pixel+1]=Math.round(lut[color+1]*.64+g*.36);
+        rgba[pixel+2]=Math.round(lut[color+2]*.64+b*.36);
+      }else{
+        rgba[pixel]=lut[color];rgba[pixel+1]=lut[color+1];rgba[pixel+2]=lut[color+2];
+      }
+      rgba[pixel+3]=255;
+    }
+  }
+  const canvas=cache?.canvas??__forgeDisplayCanvas(width,height);
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  const raster=canvas.getContext('2d');
+  if(region)raster?.putImageData(image,0,0,left,top,right-left,bottom-top);
+  else raster?.putImageData(image,0,0);
+  return {grid,version,lut,grains,width,height,pixels:image,canvas:raster?canvas:null};
+}
+
 function __forgeDisplayLayers(args){
   const data=args.spectralData,width=data.width,height=data.height;
-  const keys=[data,args.renderVersion,args.colorLut,args.showGrain,args.variant,args.forge3Lens,args.forge3Field,args.activeVisibilityMask,args.traceVisibilityMask,args.showTraceLayer,width,height];
+  const usesLens=args.variant==='forge3'&&args.forge3Lens!=='hear';
+  const keys=[data,args.colorLut,args.showGrain,args.variant,args.forge3Lens,width,height];
+  if(usesLens)keys.push(args.forge3Field,args.activeVisibilityMask,args.traceVisibilityMask,args.showTraceLayer);
   let layer=__forgeDisplayRasterCache.get(args.canvas);
-  const stable=Number.isFinite(args.renderVersion)&&layer&&keys.every((key,i)=>Object.is(key,layer.keys[i]));
-  if(!stable){
+  const sameInputs=layer&&keys.length===layer.keys.length&&keys.every((key,i)=>Object.is(key,layer.keys[i]));
+  const version=args.renderVersion;
+  if(!sameInputs||!Number.isFinite(version)||version!==layer.version){
+    const region=sameInputs&&!usesLens?__forgeBrushDisplayRegion(data,layer.version,version):null;
     const raster=layer?.raster??__forgeDisplayCanvas(width,height);
     if(raster.width!==width)raster.width=width;if(raster.height!==height)raster.height=height;
-    __F33NativeFrame({...args,canvas:raster,viewPort:{offsetX:0,offsetY:0,zoomX:1,zoomY:1}});
-    layer={keys,raster,protection:null,columnMask:null};__forgeDisplayRasterCache.set(args.canvas,layer);
+    __F33NativeFrame({...args,canvas:raster,viewPort:{offsetX:0,offsetY:0,zoomX:1,zoomY:1}},region);
+    layer={keys,version,raster,protection:null,columnMask:null};__forgeDisplayRasterCache.set(args.canvas,layer);
   }
   return layer;
 }

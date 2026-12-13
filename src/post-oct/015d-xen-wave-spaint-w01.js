@@ -126,6 +126,10 @@ const PROFILES=[
  ['ring','Ring',t=>Math.pow(Math.sin(Math.PI*t),.8),'Ring: strongest half-way out, weak in the centre and at the rim (hardness widens the hole)'],
  ['custom','Curve',null,'Your own curve: drag the six points (centre left, rim right)']];
 const PROFILE_FN=Object.fromEntries(PROFILES.filter(p=>p[2]).map(p=>[p[0],p[2]]));
+function customTipWeight(t,curve){
+ const x=t*(curve.length-1),i=Math.min(curve.length-2,Math.floor(x)),f=x-i;
+ return curve[i]*(1-f)+curve[i+1]*f;
+}
 /* tools with a round tip (shape, angle, flow apply); time-only tips: the tip profile acts along time */
 const TIP_TOOLS=new Set(['clone','donor','fx','brush','noise','dodge','blur','smear','threshold','phase','width','freeze','eraser','morph']),TIME_TIP_TOOLS=new Set(['formant','timbre']);
 /* below 100 % flow the strength builds up while painting over the same place or holding still (airbrush) */
@@ -4505,17 +4509,35 @@ class SpectralPaint{
   const s=this.session,core=P(),R=core.ROWS,uPos=g.laneLocked&&Number.isFinite(g.uRaw)?g.uRaw:g.u,fPos=g.laneLocked&&Number.isFinite(g.frameRaw)?g.frameRaw:g.frame;
   return {col:(fPos-(s.lay.first+core.N/2))/core.HOP,row:uPos*(R-1),rc:Math.max(.5,this.size*g.framesPerPx/core.HOP),rr:Math.max(.5,this.size*g.uPerPx*(R-1))};
  }
- /** strength of the tip at distance d (0 centre … 1 rim): the hard core (hardness) is full strength, then the chosen profile */
+ /** Strength at distance d: full hard core, then the chosen profile. */
  tipKern(d){
-  if(d>=1)return 0;const inner=this.profile==='hard'?0:Math.min(.98,this.hardness),t=d<=inner?0:(d-inner)/(1-inner);
-  if(this.profile==='custom'){const c=this.curve,x=t*(c.length-1),i=Math.min(c.length-2,Math.floor(x)),f=x-i;return clamp(c[i]*(1-f)+c[i+1]*f,0,1)}
+  if(d>=1)return 0;
+  const inner=this.profile==='hard'?0:Math.min(.98,this.hardness),t=d<=inner?0:(d-inner)/(1-inner);
+  if(this.profile==='custom')return clamp(customTipWeight(t,this.curve),0,1);
   return clamp((PROFILE_FN[this.profile]||PROFILE_FN.smooth)(t),0,1);
  }
- /** the brush tip as a weight over session cells: an ellipse of radius Size × Size·roundness, turned by the angle — on SCREEN, so the
-     tip looks and acts the same at every zoom; a turned flat tip follows a glide */
+ /** The tip measures distance in screen coordinates so the same shape works at any zoom. */
  tipFn(g,col,row){
-  const core=P(),R=core.ROWS,pxC=core.HOP/g.framesPerPx,pxR=1/((R-1)*g.uPerPx),a=(this.stroke?.tilt??this.angle)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),rx=this.size,ry=Math.max(1,this.size*this.roundness);
-  return (c,r)=>{const x=(c-col)*pxC,y=-(r-row)*pxR,u=x*ca+y*sa,v=-x*sa+y*ca;return this.tipKern(Math.hypot(u/rx,v/ry))};
+  const core=P(),pxC=core.HOP/g.framesPerPx,pxR=1/((core.ROWS-1)*g.uPerPx);
+  const angle=(this.stroke?.tilt??this.angle)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+  const rx=this.size,ry=Math.max(1,this.size*this.roundness);
+  const hard=this.profile==='hard',inner=hard?0:Math.min(.98,this.hardness),fade=1-inner;
+  const curve=this.curve;
+  const profile=this.profile==='custom'?t=>customTipWeight(t,curve):PROFILE_FN[this.profile]||PROFILE_FN.smooth;
+  const centre=clamp(profile(0),0,1);
+  // A margin around each threshold keeps Math.hypot's rounding at the rim and core boundary.
+  const roundingMargin=8*Number.EPSILON;
+  const coreLimit=(hard?1:inner*inner)-roundingMargin,outerLimit=1+roundingMargin;
+  return (c,r)=>{
+   const x=(c-col)*pxC,y=-(r-row)*pxR;
+   const u=(x*cos+y*sin)/rx,v=(-x*sin+y*cos)/ry;
+   const distanceSquared=u*u+v*v;
+   if(distanceSquared>outerLimit)return 0;
+   if(distanceSquared<coreLimit)return centre;
+   const distance=Math.hypot(u,v);
+   if(distance>=1)return 0;
+   return clamp(profile(distance<=inner?0:(distance-inner)/fade),0,1);
+  };
  }
  tipFlow(tool){return AIR_TOOLS.has(tool)?Math.min(1,this.flow*(this.flowScale||1)):1}
  saveCol(c){const s=this.session,st=this.stroke,R=P().ROWS,o=c*R,v={};for(const n of Object.keys(s.fields))v[n]=s.fields[n].map(f=>f.slice(o,o+R));st.base.set(c,v);st.weight.set(c,new Float32Array(R))}

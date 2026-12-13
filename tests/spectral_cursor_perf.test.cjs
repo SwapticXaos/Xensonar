@@ -839,3 +839,108 @@ test('Live preview skips offscreen uploads and preserves stereo lift through inc
   sp.liveImage(W,H);
   assert.deepEqual(sp.warpPx,incremental);
 });
+
+test('Brush tip thresholds preserve every profile, including rotated and pen-tilted tips', () => {
+  const {sp, ctx} = loadSpaintHarness();
+  const {ROWS, HOP} = ctx.__XenSpectralPaintCore;
+  const geometry = {framesPerPx: 1300, uPerPx: 0.0031};
+  const profiles = ['hard', 'smooth', 'dome', 'linear', 'bell', 'spike', 'ring', 'custom'];
+  sp.curve = [.63, .22, .71, .05, .3, .11];
+  sp.size = 46;
+  for (const profile of profiles) {
+    sp.profile = profile;
+    for (const [hardness, roundness, angle, tilt] of [
+      [0, 1, 0, null], [.55, .4, 38, null], [1, .1, 14, -63], [.5, 1, 0, null],
+    ]) {
+      Object.assign(sp, {hardness, roundness, angle, stroke: {tilt}});
+      const col = 26.125, row = 247.75;
+      const weight = sp.tipFn(geometry,col,row);
+      const pxC = HOP/geometry.framesPerPx, pxR = 1/((ROWS-1)*geometry.uPerPx);
+      const theta = (tilt??angle)*Math.PI/180, cos = Math.cos(theta), sin = Math.sin(theta);
+      function check(c,r) {
+        const x = (c-col)*pxC, y = -(r-row)*pxR;
+        const u = (x*cos+y*sin)/sp.size, v = (-x*sin+y*cos)/Math.max(1,sp.size*roundness);
+        assert.equal(weight(c,r), sp.tipKern(Math.hypot(u,v)));
+      }
+      for (let c=-128; c<=180; c+=3) for (let r=170; r<=320; r+=2) check(c,r);
+      if (angle===0) {
+        for (const scale of [hardness,1]) for (const eps of [-1e-13,0,1e-13]) {
+          check(col+(scale+eps)*sp.size/pxC,row);
+        }
+      }
+    }
+  }
+});
+
+test('Forge pointer previews reuse guides and carrier overlays until their inputs change', () => {
+  const source = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const start = source.indexOf('const __xenForgeStaticOverlayKeys');
+  const end = source.indexOf('function O5e(', start);
+  assert.ok(start >= 0 && end > start);
+  const scope = vm.createContext({
+    WU: hz => hz / 200,
+    T5e: () => 'purple',
+    L5e: () => 'purple',
+    B5e: () => 'blue',
+    __xenForgeLinePreviewCells: (x0, y0, x1, y1, size, visit) => visit(x1, y1),
+  });
+  vm.runInContext(source.slice(start, end), scope);
+  function recordedCanvas() {
+    const calls = [];
+    const gradient = { addColorStop() {} };
+    const ctx = new Proxy({}, {
+      get(target, name) {
+        if (name in target) return target[name];
+        return (...args) => {
+          calls.push([name, ...args]);
+          if (name === 'measureText') return { width: 36 };
+          if (name === 'createLinearGradient') return gradient;
+        };
+      },
+    });
+    return { width: 128, height: 96, calls, getContext: () => ctx };
+  }
+  const canvas = recordedCanvas(), staticCanvas = recordedCanvas();
+  const anchors = [
+    { id: 1, timeIndex: 24, centerBin: 36, energy: .5, bandwidthBins: 3, regime: 'tonal' },
+    { id: 2, timeIndex: 48, centerBin: 54, energy: .4, bandwidthBins: 2, regime: 'tonal' },
+  ];
+  const args = {
+    canvas, staticCanvas,
+    viewPort: { offsetX: 0, offsetY: 0, zoomX: 1, zoomY: 1 },
+    spectralData: { width: 128, height: 96 },
+    activeTool: 'line', lineStart: { x: 16, y: 20 },
+    toolSettings: { brushSize: 4 }, skipCursor: true,
+    screenToDataFromScreen: (x, y) => ({ x, y }),
+    guideLayout: { safeBars: 4, barWidthData: 32, guideMarkers: [.25, .75] },
+    showCarrierDonorV2Overlay: true, showCarrierDonorV2ContinuityOverlay: true,
+    showCarrierDonorV2BindingOverlay: true,
+    carrierDonorV2Skeleton: { anchorsByTime: [anchors] },
+    carrierDonorV2ContinuityGraph: { links: [{ fromAnchorId: 1, toAnchorId: 2, continuityScore: .5 }] },
+    carrierAnchorMap: new Map(anchors.map(anchor => [anchor.id, anchor])),
+    carrierBindingMap: new Map([[1, { confidence: .8 }]]),
+    v2OverlayWarning: 'Stale analysis',
+    showPlayheadMarker: true,
+  };
+  const draws = layer => layer.calls.filter(([name]) => name === 'clearRect').length;
+  for (let i = 0; i < 60; i++) {
+    scope.N5e({ ...args, mousePos: { sx: 32 + i, sy: 50 }, playheadPosition: i / 60 });
+  }
+  assert.equal(draws(staticCanvas), 1);
+  assert.equal(draws(canvas), 60);
+  assert.equal(canvas.calls.filter(([name]) => name === 'rect').length, 60);
+  assert.ok(staticCanvas.calls.some(([name, text]) => name === 'fillText' && text === args.v2OverlayWarning));
+  assert.equal(staticCanvas.calls.filter(([name]) => name === 'arc').length, 3);
+
+  scope.N5e({ ...args, guideDragMarkerIndex: 1, playheadPosition: .5 });
+  scope.N5e({ ...args, viewPort: { ...args.viewPort, offsetX: 12 }, playheadPosition: .5 });
+  canvas.width = 160;
+  scope.N5e({ ...args, playheadPosition: .5 });
+  assert.equal(draws(staticCanvas), 4, 'guide highlight, viewport and size each invalidate the static layer');
+  assert.equal(staticCanvas.width, 160);
+
+  const idle = { ...args, lineStart: null, showPlayheadMarker: false };
+  scope.N5e(idle);
+  scope.N5e(idle);
+  assert.equal(draws(canvas), 64, 'the last moving preview is cleared once on returning to idle');
+});

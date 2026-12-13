@@ -123,7 +123,7 @@ async function main() {
       if (!carrier || !rect || rect.width <= 100) throw new Error('Carrier canvas not ready');
       await new Promise(r => setTimeout(r, 300));
       const container = carrier.parentElement;
-      const canvases = [...container.querySelectorAll('canvas')];
+      const canvases = [...container.querySelectorAll('canvas:not([data-forge-cursor-sprite])')];
       const overlay = canvases[canvases.length - 1];
       rect = hitDiv.getBoundingClientRect();
 

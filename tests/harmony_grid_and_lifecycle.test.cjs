@@ -2576,19 +2576,21 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
   assert.ok(t4eLine.includes('pe.subscribe(()=>{const st=pe.getState()'), 't4e uses 0-arg pe.subscribe for paused Navigator seek redraws');
 
   // 2) r4e & C6e MUST NOT subscribe directly to 60 FPS playheadPosition (prevents full React tree re-renders during playback)
-  const r4eLine = labSrc.split('\n').find(l => l.startsWith('function r4e('));
-  assert.ok(r4eLine, 'r4e exists in src/rooms/lab.js');
-  assert.ok(!/=\s*pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(r4eLine), 'r4e must not subscribe to pe.playheadPosition');
-  assert.ok(r4eLine.includes('playheadPosition:__st.playheadPosition'), 'r4e overlay callback reads live playheadPosition from pe.getState()');
+  const r4eStart = labSrc.indexOf('function r4e(');
+  assert.ok(r4eStart >= 0, 'r4e exists in src/rooms/lab.js');
+  const r4eBody = labSrc.slice(r4eStart, labSrc.indexOf('\nfunction ', r4eStart + 1));
+  assert.ok(!/=\s*pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(r4eBody), 'r4e must not subscribe to pe.playheadPosition');
+  assert.ok(r4eBody.includes('playheadPosition:__st.playheadPosition'), 'r4e overlay callback reads live playheadPosition from pe.getState()');
   const c6eIdx = compSrc.indexOf('const C6e = P.forwardRef(');
   const c6eBody = compSrc.slice(c6eIdx, c6eIdx + 1200);
   assert.ok(!/pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(c6eBody), 'C6e must not subscribe to pe.playheadPosition (isolated in __ForgeLegacyPlayheadTime)');
   assert.ok(compSrc.includes('function __ForgeLegacyPlayheadTime('), 'legacy playhead time readout isolated in leaf component');
 
   // 3) e4e Navigator & Dual Donor Workbench ResizeObservers MUST be mount-only ([]) — zero ResizeObserver churn during playback
-  const e4eLine = labSrc.split('\n').find(l => l.startsWith('function e4e('));
-  assert.ok(e4eLine, 'e4e exists in src/rooms/lab.js');
-  assert.ok(e4eLine.includes('sizeRef=P.useRef({w:0,h:0})') && e4eLine.includes('observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[])'), 'e4e caches container size and mounts ResizeObserver once ([])');
+  const e4eStart = labSrc.indexOf('function e4e(');
+  assert.ok(e4eStart >= 0, 'e4e exists in src/rooms/lab.js');
+  const e4eBody = labSrc.slice(e4eStart, labSrc.indexOf('\nfunction ', e4eStart + 1));
+  assert.ok(e4eBody.includes('sizeRef=P.useRef({w:0,h:0})') && e4eBody.includes('observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[])'), 'e4e caches container size and mounts ResizeObserver once ([])');
   const dualSpecIdx = labSrc.indexOf('function __F35634Spectrum(');
   const dualSpecEnd = labSrc.indexOf('function __F35635NumericMark(', dualSpecIdx);
   const dualSpecBody = labSrc.slice(dualSpecIdx, dualSpecEnd);
