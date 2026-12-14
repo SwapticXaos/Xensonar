@@ -27,13 +27,19 @@ const samples = 30;
 const movesPerFrame = 4;
 const moves = (warmup + samples) * movesPerFrame;
 function dispatch(type, index, active) {
-  target.dispatchEvent(new MouseEvent(type, {
+  const init = {
     bubbles: true,
     cancelable: true,
     buttons: active ? 1 : 0,
     clientX: bounds.left + bounds.width * (.2 + .6 * index / moves),
     clientY: bounds.top + bounds.height * (.5 + .18 * Math.sin(index / 10))
+  };
+  // Match a browser mouse gesture: the quiet-window tracker receives PointerEvents,
+  // and the drawing surface consumes the corresponding compatibility MouseEvents.
+  target.dispatchEvent(new PointerEvent(type.replace('mouse', 'pointer'), {
+    ...init, pointerType: 'mouse', pointerId: 1, isPrimary: true,
   }));
+  target.dispatchEvent(new MouseEvent(type, init));
 }
 
 function stats(values) {

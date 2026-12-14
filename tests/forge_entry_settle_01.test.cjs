@@ -1,10 +1,49 @@
 // FORGE-ENTRY-SETTLE-01: static regression guards on the built index.html.
-const test=require('node:test'),assert=require('node:assert'),fs=require('fs');
+const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('node:vm');
 const html=fs.readFileSync(require('fs').existsSync(__dirname+'/../dist/XenSonar_PLAIN.html')?__dirname+'/../dist/XenSonar_PLAIN.html':__dirname+'/../index.html','utf8') /* MIN-01: source text = uncompacted build */;
 test('automatic Forge preview waits for an entry settle window',()=>{
   assert.ok(html.includes('const __FORGE_ENTRY_SETTLE_MS=2500;'));
   assert.ok(html.includes('s6e(__forgeVisible)'));
   assert.ok(/__settle>0\}/.test(html));
+});
+test('Forge preview remains queued during a held stroke and settles after the last edit',()=>{
+  const source=fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js','utf8');
+  const hooks=source.slice(source.indexOf('function i6e('),source.indexOf('async function l6e('));
+  const observers=new Map();
+  let now=0, revision=0, onEdit, cleanup;
+  const quiet=vm.runInNewContext(hooks+'\ns6e().getQuietWindowState',{
+    performance:{now:()=>now},
+    window:{
+      addEventListener:(name,fn)=>observers.set(name,fn),
+      removeEventListener:name=>observers.delete(name),
+    },
+    pe:{getState:()=>({renderVersion:revision}),subscribe:fn=>{onEdit=fn;return()=>{onEdit=null}}},
+    P:{useRef:current=>({current}),useEffect:fn=>{cleanup=fn()},useCallback:fn=>fn},
+  });
+  assert.equal(quiet('basis-hearing').blocked,true);
+  now=3000;
+  observers.get('pointerdown')({pointerId:1});
+  now=4000;
+  assert.equal(quiet('basis-hearing').blocked,true);
+  observers.get('pointercancel')({pointerId:1});
+  observers.get('mousemove')({buttons:1});
+  now=5000;
+  assert.equal(quiet('basis-hearing').pointerDown,true);
+  observers.get('mouseup')({buttons:0});
+  now=5400;
+  revision++;
+  onEdit();
+  now=5919;
+  assert.equal(quiet('basis-hearing').blocked,true);
+  now=5920;
+  assert.equal(quiet('basis-hearing').blocked,false);
+  observers.get('pointerdown')({pointerId:1,pointerType:'mouse'});
+  observers.get('mousedown')({buttons:1});
+  observers.get('pointermove')({pointerId:1,pointerType:'mouse',buttons:0});
+  assert.equal(quiet('basis-hearing').pointerDown,false);
+  cleanup();
+  assert.equal(observers.size,0);
+  assert.equal(onEdit,null);
 });
 test('lab chunk is entered after a paint, not synchronously in the click',()=>{
   assert.ok(html.includes('z4=P.lazy(()=>new Promise(__r=>window.requestAnimationFrame(()=>window.setTimeout(__r,80)))'));

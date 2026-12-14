@@ -15,36 +15,47 @@ const { width, height } = grid;
 if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 2 || !(durationSec > 0))
 throw new Error("Invalid carrier canvas.");
 const values = new Float32Array(width * height), regions = [];
+const amplitudes = new Float32Array(height), suffixMax = new Float32Array(height);
+const frequencies = Float64Array.from({ length: height }, (_, bin) => (0, exports.supportBinHz)(bin, height));
+const logFrequencies = frequencies.map(hz => Math.log(hz));
 for (let x = 0; x < width; x++) {
-const column = grid.getColumn(x);
-for (let y = 0; y < height; y++)
-values[y * width + x] = finiteAmplitude(column[y] ?? 0);
+const column = grid.getColumn(x, amplitudes);
+for (let y = 0; y < height; y++) {
+const value = finiteAmplitude(column[y] ?? 0);
+amplitudes[y] = value;
+values[y * width + x] = value;
+}
 const spans = [];
 for (let y = 0; y < height;) {
-if (!(values[y * width + x] > 0)) {
+if (!(amplitudes[y] > 0)) {
 y++;
 continue;
 }
 const first = y;
-while (y + 1 < height && values[(y + 1) * width + x] > 0)
+while (y + 1 < height && amplitudes[y + 1] > 0)
 y++;
 spans.push([first, y++]);
 }
 const separated = [];
 for (const [first, last] of spans) {
-let from = first;
-for (let y = first + 2; y <= last - 2; y++) {
-const v = values[y * width + x];
-if (v > values[(y - 1) * width + x] || v >= values[(y + 1) * width + x])
+if (last - first < 4) {
+separated.push([first, last]);
 continue;
-let left = 0, right = 0;
-for (let j = from; j < y; j++)
-left = Math.max(left, values[j * width + x]);
-for (let j = y + 1; j <= last; j++)
-right = Math.max(right, values[j * width + x]);
-if (v < Math.min(left, right) * .55) {
+}
+suffixMax[last] = amplitudes[last];
+for (let y = last - 1; y > first; y--)
+suffixMax[y] = Math.max(amplitudes[y], suffixMax[y + 1]);
+let from = first;
+let left = amplitudes[first];
+for (let y = first + 2; y <= last - 2; y++) {
+const v = amplitudes[y], previous = amplitudes[y - 1];
+if (y > from) left = Math.max(left, previous);
+if (v > previous || v >= amplitudes[y + 1])
+continue;
+if (v < Math.min(left, suffixMax[y + 1]) * .55) {
 separated.push([from, y]);
 from = y + 1;
+left = 0;
 }
 }
 separated.push([from, last]);
@@ -52,15 +63,15 @@ separated.push([from, last]);
 regions[x] = separated.map(([firstBin, lastBin]) => {
 let sum = 0, logSum = 0, peak = 0;
 for (let y = firstBin; y <= lastBin; y++) {
-const a = values[y * width + x], e = a * a;
+const a = amplitudes[y], e = a * a;
 sum += e;
-logSum += e * Math.log((0, exports.supportBinHz)(y, height));
+logSum += e * logFrequencies[y];
 peak = Math.max(peak, a);
 }
 const centerHz = Math.exp(logSum / Math.max(1e-30, sum));
 let variance = 0;
 for (let y = firstBin; y <= lastBin; y++)
-variance += values[y * width + x] ** 2 * Math.log((0, exports.supportBinHz)(y, height) / centerHz) ** 2;
+variance += amplitudes[y] ** 2 * Math.log(frequencies[y] / centerHz) ** 2;
 const logSigma = Math.sqrt(variance / Math.max(1e-30, sum));
 return { firstBin, lastBin, centerHz, lowHz: (0, exports.supportBinHz)(lastBin + .5, height),
 highHz: (0, exports.supportBinHz)(firstBin - .5, height), logSigma, peak,
