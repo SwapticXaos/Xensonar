@@ -39,9 +39,11 @@ function __createF352PlaybackRuntime({pipeline,identity,capture,pe,Vt,xt,__F352W
  function detach(){if(!subscriptions)return;const owned=subscriptions;subscriptions=null;for(const release of owned)release();stop();}
  function attach(){
   checkLive();if(subscriptions)return detach;
-  let stamp=identity(),selected=Vt.getSnapshot().selected;
+  let selected=Vt.getSnapshot().selected,stamp=selected?identity():null;
   const update=()=>{
-   const next=identity(),selection=Vt.getSnapshot().selected;
+   const selection=Vt.getSnapshot().selected;
+   if(!selection&&!selected)return;
+   const next=selection?identity():null;
    if(next===stamp&&selection===selected)return;stamp=next;selected=selection;
    // Extraction owns its generation; publishing its source must not cancel its loader.
    invalidate();if(['rendering','playing'].includes(Vt.getSnapshot().phase))Vt.stop();
