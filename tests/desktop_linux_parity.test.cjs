@@ -812,7 +812,7 @@ test('Linux desktop update/startup hardening: shared .update.lock, off-thread in
   assert.deepEqual(loaded, [['room', 'lab']], 'hover prefetch resumes once boot mandala settles');
 });
 
-test('desktop CI self-test runner defers IPC out of evaluateJavascript, paces LV2 scan, and avoids macOS/Linux hangs', async () => {
+test('desktop CI self-tests start from the document script and pace LV2 scans', async () => {
   const shellH = read('native/desktop/Source/ShellComponent.h');
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
   const mainCpp = read('native/desktop/Source/Main.cpp');
@@ -821,11 +821,13 @@ test('desktop CI self-test runner defers IPC out of evaluateJavascript, paces LV
   const audioJs = read('native/desktop/tests/selftest_audio.js');
   const workflow = read('.github/workflows/desktop.yml');
 
-  // 1. ShellComponent: deferred setTimeout launch, relative path resolution, native stage & probe-stall diagnostics
+  // 1. ShellComponent: document script registration, relative paths and native diagnostics
   assert.match(shellH, /probeInFlight = false/);
   assert.match(shellH, /lastSelfTestStage/);
   assert.match(shellCpp, /File::getCurrentWorkingDirectory\(\)\.getChildFile \(scriptEnv\)/);
-  assert.match(shellCpp, /setTimeout\(\(\) => \{ \(async \(\) => \{ try \{/);
+  assert.match(shellCpp, /withUserScript \(bridge \+ \(selfTest \? makeSelfTestScript\(\)/);
+  const launcher = shellCpp.slice(shellCpp.indexOf('juce::String ShellComponent::makeSelfTestScript'), shellCpp.indexOf('ShellComponent::~ShellComponent'));
+  assert.doesNotMatch(launcher, /evaluateJavascript/);
   assert.match(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
   assert.match(shellCpp, /xenLog \("self-test stage: " \+ lastSelfTestStage\)/);
   assert.match(shellCpp, /if \(probeInFlight\)[\s\S]*?page probe stalled/);
@@ -842,11 +844,11 @@ test('desktop CI self-test runner defers IPC out of evaluateJavascript, paces LV
   assert.match(audioCpp, /if \(! duplicate \|\| skippedThisTick >= 64\)\s*return;/);
   assert.match(audioCpp, /xenLog \("plugin scan done: " \+ formatName/);
 
-  // 4. Both self-test scripts compile cleanly inside ShellComponent::runSelfTest()'s wrapper and call __xenSelfTestStageLog
+  // 4. Both probes parse as the async callback passed to the document runner.
   for (const [name, src] of [['selftest_basic.js', basicJs], ['selftest_audio.js', audioJs]]) {
     assert.match(src, /__xenSelfTestStageLog/, `${name} must forward stage transitions natively`);
-    const wrapped = `setTimeout(() => { (async () => { try {\n${src}\n} catch (e) {} })(); }, 0);\n0;`;
-    assert.doesNotThrow(() => new vm.Script(wrapped, { filename: name }), `${name} must parse inside runSelfTest wrapper`);
+    const wrapped = `startDesktopSelfTest('http://127.0.0.1/', 3000, async () => {\n${src}\n});`;
+    assert.doesNotThrow(() => new vm.Script(wrapped, { filename: name }));
   }
   assert.match(basicJs, /audioContextCloseWarning/, 'headless macOS AudioContext.close() timeout must not abort basic self-test');
   assert.match(audioJs, /stage\('report'\)/, 'selftest_audio.js must report final stage');
@@ -944,6 +946,42 @@ test('desktop CI self-test runner defers IPC out of evaluateJavascript, paces LV
 
   // 7. desktop.yml prints start_linux_<name>.log tail immediately on Linux probe failure
   assert.match(workflow, /tail -n 40 "start_linux_\$\{name\}\.log"/);
+});
+
+test('desktop self-test can run without a native page evaluation and waits for the mounted bridge', async () => {
+  const runner = read('native/desktop/Resources/desktop_selftest_runner.js');
+  const timers = [];
+  const messages = [];
+  const url = 'http://127.0.0.1:47613/?v=build';
+  const root = { children: [] };
+  const document = { readyState: 'loading', querySelector: () => root };
+  const window = {};
+  const location = { href: 'about:blank' };
+  const sandbox = { document, window, location, url, setTimeout: (callback, delay) => timers.push({ callback, delay }) };
+  window.top = window;
+  vm.createContext(sandbox);
+  vm.runInContext(runner, sandbox);
+  const launch = () => vm.runInContext('startDesktopSelfTest(url, 3000, async () => { throw Error("probe error"); })', sandbox);
+  launch();
+  assert.equal(timers.length, 0, 'about:blank must not start a probe');
+  location.href = url + '#room';
+  launch();
+  assert.equal(timers[0].delay, 100);
+  document.readyState = 'complete';
+  root.children.push({});
+  timers.shift().callback();
+  assert.equal(timers[0].delay, 100, 'mount alone is not enough');
+  window.__JUCE__ = { backend: { emitEvent: (event, payload) => messages.push([event, payload]) } };
+  window.__XenDesktop = {};
+  timers.shift().callback();
+  assert.equal(messages[0][1].params[0], 'app-mounted');
+  assert.equal(timers[0].delay, 3000);
+  await timers.shift().callback();
+  assert.equal(messages[1][1].params[0], 'started');
+  assert.equal(messages[2][1].name, 'xenSelfTest');
+  assert.equal(messages[2][1].params[0].pass, false);
+  assert.match(messages[2][1].params[0].fatal, /probe error/);
+  assert.equal(timers.length, 0);
 });
 
 

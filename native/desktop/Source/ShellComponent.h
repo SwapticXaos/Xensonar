@@ -29,7 +29,7 @@ private:
     void timerCallback() override;
     void onPageProbe (const juce::StringArray& tokens, const juce::String& raw);
     void fireBootSettled();
-    void runSelfTest();
+    juce::String makeSelfTestScript() const;
     void applyBrowserBoundsNow();
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     juce::WebBrowserComponent::Options makeOptions();
