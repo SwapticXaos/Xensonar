@@ -65,6 +65,7 @@ function __f333AudibleSource(source){
 // assets, but not Forge-owned PCM previews and measured donor analyses.
 function __f449ReleaseForgeDerivedCaches(){
  if(__f333HearingCache.size){__f333HearingCache.clear();__f333CacheReadyNotify();}
+ for(const job of __f447HearingJobs.values()){try{job.abortController?.abort()}catch{}}
  __f447HearingJobs.clear();
  if((!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','forge-engines'))&&typeof __F353AnalysisCache!=='undefined')__F353AnalysisCache.clear();
  if(typeof __f449ReleaseForgeDisplayCache==='function')__f449ReleaseForgeDisplayCache();
@@ -322,7 +323,9 @@ async function __f333RenderHearing(request) {
     finally{if(listener)job.listeners.delete(listener);}
   };
   if(existing?.epoch===epoch)return listen(existing);
-  const job={epoch,progress:0,listeners:new Set(),promise:null};
+  const abortController=typeof AbortController==='function'?new AbortController():null;
+  const unsubStop=abortController?__f333OnStop(()=>{try{abortController.abort()}catch{}}):null;
+  const job={epoch,progress:0,listeners:new Set(),promise:null,abortController};
   const report=value=>{
     if(epoch!==(typeof __f333Epoch==='number'?__f333Epoch:0)||!Number.isFinite(value))return;
     const next=Math.max(job.progress,Math.min(.99,Math.max(0,value)));
@@ -336,12 +339,12 @@ async function __f333RenderHearing(request) {
   job.promise=Promise.resolve().then(async()=>{
   check();
   // Reconstruct the raster only for a cache miss that owns the render.
-  const buffer=await __f333SynthesizeHearing(request,context,{check,preparedDonorKey});
+  const buffer=await __f333SynthesizeHearing(request,context,{check,signal:abortController?.signal,preparedDonorKey});
   check();
   __f433RememberHearing(key,buffer);
   job.progress=1;for(const listener of job.listeners)publish(listener,1,job);
   return {buffer,cacheKey:key,cacheHit:false,context};
-  });
+  }).finally(()=>{try{unsubStop?.()}catch{}});
   try{return await listen(job)}finally{if(__f447HearingJobs.get(key)===job)__f447HearingJobs.delete(key)}
 }
 

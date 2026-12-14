@@ -64,24 +64,33 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert.ok(fv.hi-fv.lo<.5&&fv.label,'Alt + wheel zooms the frequency axis ('+JSON.stringify(fv)+')');
  await p.waitForTimeout(2500);await shot('paint_zoomed');
  await p.locator('[data-xwe-freq-zoom] button[aria-label^="Whole frequency"]').click();assert.deepEqual(await p.evaluate(()=>__E.freqView),{lo:0,hi:1},'Full resets the frequency axis');
- // --- live morph: the picture during / right after the stroke vs the rendered sound's spectrum
+ // --- live morph: fixed harmonic PCM source + revision-coupled live picture vs rendered spectrum
+ await p.evaluate(async()=>{const e=__E,C=__XenWaveCoreW01,sr=e.doc.sampleRate,n=Math.round(sr*4.5);
+  const mk=()=>{const x=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr;x[i]=.22*Math.sin(2*Math.PI*400*t)+.24*Math.sin(2*Math.PI*600*t)+.22*Math.sin(2*Math.PI*1100*t)+.20*Math.sin(2*Math.PI*3000*t)}return x};
+  const d=C.commitRender(e.doc,{documentId:e.doc.id,revision:e.doc.revision,channels:[mk(),mk()],sampleRate:sr,selection:{start:Math.floor(n*.25),end:Math.floor(n*.6)}},{label:'fixed morph fixture'});
+  await e.publish(d,'test: fixed harmonic partials');e.setChannel('all');e.setEditorViewport(0,e.doc.frames);e.applySelection?.();e.options.onViewChange?.()});
  await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="morph"]').click();
  await p.evaluate(()=>{__E.paint.morphMode='push';__E.paint.intensity=1;__E.paint.size=70;__E.paint.hardness=.4;__E.paint.sync()});
- await p.waitForTimeout(2500);g=await geo();
+ await p.waitForFunction(()=>{const e=__E,d=e.doc,v=d.viewport,sr=d.sampleRate,c=__C,a=e.committedAsset||e.source?.sourceAsset;if(!a||!c)return false;
+  const pr=__XenWaveSpectral?.progress(a,{startSec:v.start/sr,durationSec:(v.end-v.start)/sr},c.width,c.height,d.channels.length,e.freqView||{lo:0,hi:1});return !!pr?.complete},null,{timeout:30000});
+ g=await geo();
  const lum=()=>p.evaluate(({x0,x1})=>{const c=__C,r=c.getBoundingClientRect(),k=c.width/r.width,a=Math.round((x0-r.left+40)*k),b=Math.round((x1-r.left-40)*k),h=Math.floor(c.height/2);
   const read=cv=>{const d=cv.getContext('2d').getImageData(a,4,b-a,h-8).data,o=new Float32Array(d.length/4);for(let i=0;i<o.length;i++)o[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];return o};
   const comp=document.createElement('canvas');comp.width=c.width;comp.height=c.height;const ctx=comp.getContext('2d');ctx.drawImage(c,0,0);const ov=document.querySelector('[data-xwe-paint-overlay]');if(ov&&ov.style.display!=='none')ctx.drawImage(ov,0,0);return Array.from(read(comp))},g);
  const orig=await lum();
- const cx=(g.x0+g.x1)/2,cy=g.top+g.h*.3;await p.mouse.move(cx,cy);await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(cx+i,cy-i*2.5);await p.waitForTimeout(16)}
- await p.waitForTimeout(120);const liveMid=await p.evaluate(()=>__E.paint.liveNeeded()&&!!__E.paint.warp);await shot('paint_live_mid');
- await p.mouse.up();await p.waitForTimeout(60);
+ const cx=(g.x0+g.x1)/2,cy=g.yL;await p.mouse.move(cx,cy);await p.mouse.down();for(let i=1;i<=10;i++){await p.mouse.move(cx+i,cy-i*2.5);await p.waitForTimeout(16)}
+ await p.waitForFunction(()=>{const st=__E.paint.livePreviewState?.();return !!(st?.active&&st?.synced)},null,{timeout:10000});
+ const liveStateMid=await p.evaluate(()=>__E.paint.livePreviewState());
+ const liveMid=!!(liveStateMid.active&&liveStateMid.synced);await shot('paint_live_mid');
+ const strokeRev=liveStateMid.version;
  const live=await lum();
- await ready();await p.waitForTimeout(400);
+ await p.mouse.up();
+ await p.waitForFunction(rev=>__E.paint.session?.rendered&&__E.paint.session?.renderedVersion>=rev&&!__E.paint.pending&&!__E.paint.renderTimer&&!__E.paint.liveNeeded(),strokeRev,{timeout:30000});
  const rendered=await lum();await shot('paint_live_rendered');
  const corr=(x,y)=>{let mx=0,my=0;for(let i=0;i<x.length;i++){mx+=x[i];my+=y[i]}mx/=x.length;my/=y.length;let sxy=0,sx=0,sy=0;for(let i=0;i<x.length;i++){const a=x[i]-mx,b=y[i]-my;sxy+=a*b;sx+=a*a;sy+=b*b}return sxy/Math.sqrt(sx*sy)};
  const cLive=corr(live,rendered),cOrig=corr(orig,rendered);
- console.log(`live picture vs rendered spectrum r=${cLive.toFixed(3)} · original vs rendered r=${cOrig.toFixed(3)}`);
- assert.ok(liveMid,'during the drag the live picture is shown');
+ console.log(`live picture vs rendered spectrum (rev ${strokeRev}) r=${cLive.toFixed(3)} · original vs rendered r=${cOrig.toFixed(3)}`);
+ assert.ok(liveMid,'during the drag the live picture is shown and coupled to the stroke revision');
  assert.ok(cLive>.75&&cLive>cOrig+.1,'the live picture already shows the result (r '+cLive.toFixed(3)+' vs original '+cOrig.toFixed(3)+')');
  // --- expand while held: symmetric spreading around the brush centre
  await p.evaluate(()=>{__E.paint.morphMode='expand';__E.paint.sync()});

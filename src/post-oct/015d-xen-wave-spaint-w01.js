@@ -5317,6 +5317,23 @@ class SpectralPaint{
   const pr=SPEC()?.progress(s.asset,{startSec:v.start/sr,durationSec:(v.end-v.start)/sr},c.width,c.height,chansOf(s.asset).length,this.fv());
   return !pr?.complete;/* until the spectrum of the rendered sound is fully computed */
  }
+ /** revision-coupled state of the live morph/paint overlay so callers and tests can separate preview mismatch from sampling races */
+ livePreviewState(){
+  const s=this.session,w=this.warp;
+  const active=this.liveNeeded();
+  const synced=!!(s&&w&&w.sessionId===s.id&&w.version===s.version&&w.baseComplete);
+  return {
+   active,
+   sessionId:s?s.id:null,
+   version:s?s.version:null,
+   renderedVersion:s?s.renderedVersion:null,
+   warpSessionId:w?w.sessionId:null,
+   warpVersion:w?w.version:null,
+   baseVersion:w?w.baseVersion:null,
+   baseComplete:!!w?.baseComplete,
+   synced
+  };
+ }
  /** the live picture: the original's level image, warped with the same fields the sound gets (gain / dy / dx), plus painted energy,
      dodge / burn and threshold — coloured with the same table */
  liveImage(W,H){
@@ -5332,9 +5349,10 @@ class SpectralPaint{
    return {name:n,slot,we};
   });
   const wetSig=fxEntries.map(x=>x.slot+':'+(x.we?.version||0)).join(',');
-  const baseKey=e.version+'|'+wetSig+'|'+W+'x'+H+'|'+v.start+'-'+v.end+'|'+f.lo+'-'+f.hi+'|'+prof+'|'+gainDb.toFixed(2);
-  const key=s.version+'|'+baseKey;
-  if(this.warp?.key===key)return this.warp;
+  const baseComplete=!!e.complete;
+  const baseKey=e.version+'|'+(baseComplete?1:0)+'|'+wetSig+'|'+W+'x'+H+'|'+v.start+'-'+v.end+'|'+f.lo+'-'+f.hi+'|'+prof+'|'+gainDb.toFixed(2);
+  const key=s.id+'|'+s.version+'|'+baseKey;
+  if(this.warp?.key===key){this.warp.renderedVersion=s.renderedVersion;return this.warp}
   const lutKey=e.key+'|'+e.version+'|'+prof+'|'+gainDb.toFixed(2);
   let lut;
   if(this._warpLut?.key===lutKey)lut=this._warpLut.lut;
@@ -5346,7 +5364,7 @@ class SpectralPaint{
   if(freshBuf){this.warpImg=new ImageData(rw,rh);this.warpPx=new Uint32Array(this.warpImg.data.buffer)}
   const img=this.warpImg,px=this.warpPx,fw=f.hi-f.lo,invFw=1/Math.max(1e-9,fw),invSpanW=W/span,bg=lut[0];
   /* Incremental dirty-column strip during brush strokes: only recompute columns touched since last frame (<1 ms vs 35 ms full redraw). */
-  const canIncr=!freshBuf&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
+  const canIncr=!freshBuf&&this.warp?.sessionId===s.id&&this.warp?.baseKey===baseKey&&this.warp.x0===x0&&this.warp.x1===x1&&this.warp.H===rh&&!!s.liveDirty;
   let ux0=x0,ux1=x1;
   if(canIncr){
    const d=s.liveDirty,fLo=lay.first+core.N/2+(d.c0-1)*HOP,fHi=lay.first+core.N/2+(d.c1+2)*HOP;
@@ -5355,7 +5373,7 @@ class SpectralPaint{
   }
   s.liveDirty=null;
   // A stroke outside this viewport leaves every visible pixel unchanged.
-  if(canIncr&&ux1<=ux0){this.warp.key=key;return this.warp}
+  if(canIncr&&ux1<=ux0){this.warp.key=key;this.warp.version=s.version;this.warp.renderedVersion=s.renderedVersion;this.warp.baseVersion=e.version;this.warp.baseComplete=baseComplete;return this.warp}
   /* Precompute per-y row mapping & painted-energy density once per (laneH, f.lo, f.hi, sr) — zero per-pixel closures or log/pow recomputes */
   const yKey=`${laneH}|${f.lo}|${f.hi}|${sr}`;
   let yt=this._warpYT;
@@ -5432,7 +5450,7 @@ class SpectralPaint{
   if(cv.width!==rw||cv.height!==rh){cv.width=rw;cv.height=rh;cv.getContext('2d').putImageData(img,0,0)}
   else if(canIncr&&ux1>ux0)cv.getContext('2d').putImageData(img,0,0,ux0-x0,0,ux1-ux0,rh);
   else cv.getContext('2d').putImageData(img,0,0);
-  this.warp={key,baseKey,canvas:cv,x0,x1,H:rh};return this.warp;
+  this.warp={key,baseKey,canvas:cv,x0,x1,H:rh,sessionId:s.id,version:s.version,renderedVersion:s.renderedVersion,baseVersion:e.version,baseComplete};return this.warp;
  }
  draw(){
   const ed=this.ed,doc=ed.doc,now=performance.now(),show=this.spectral()&&!!ed.overlay&&!!doc&&(this.painting()||this.dirty||!!this.loupe||this.noticeUntil>now);

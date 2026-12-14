@@ -192,15 +192,75 @@ const __Emilia = (() => {
     for(let i=0;i<frames;i++){if(!Number.isFinite(left[i])||!Number.isFinite(right[i]))throw Error('Invalid Emilia output');const fade=i<edge?i/edge:i>=frames-edge?(frames-1-i)/edge:1;left[i]=protect(left[i])*fade;right[i]=protect(right[i])*fade;}
     cancelled();return{left,right,sampleRate,voices,engine:ENGINE};
   }
-  async function renderCarrier({grid,durationSec,previewPitchRatio=1,instrument:input=snapshot(),onProgress,signal}){
+  let carrierWorker=null,lastTimings=null;
+  const lastRenderTimings=()=>lastTimings?{...lastTimings}:null;
+  function snapshotGrid(grid){
+    const width=grid.width,height=grid.height,len=width*height;
+    let data;
+    if(grid.data instanceof Float32Array&&grid.data.length>=len)data=grid.data.slice(0,len);
+    else{
+      data=new Float32Array(len);
+      const col=new Float32Array(height);
+      for(let x=0;x<width;x++){
+        const src=grid.getColumn(x,col);
+        for(let y=0;y<height;y++)data[y*width+x]=src?.[y]??0;
+      }
+    }
+    return {width,height,data};
+  }
+  function gridFromSnapshot(snap,melodicCarrier){
+    const {width,height,data}=snap;
+    return {width,height,data,melodicCarrier:melodicCarrier??null,getColumn(x,out=new Float32Array(height)){
+      if(x<0||x>=width)return out.fill(0);
+      for(let y=0;y<height;y++)out[y]=data[y*width+x];
+      return out;
+    }};
+  }
+  async function renderCarrier({grid,durationSec,previewPitchRatio=1,instrument:input=snapshot(),onProgress,signal,forceDirect=false}){
     if(!grid||!(grid.width>0&&grid.height>1)||!Number.isFinite(previewPitchRatio)||previewPitchRatio<=0)throw Error('Invalid Emilia carrier');
+    const recipe=normalized(input);
+    if(recipe.model.nodes.every(n=>n.muted))throw Error('Unmute at least one Emilia node before playing.');
     const epoch=revision,transportEpoch=typeof __f333Epoch==='number'?__f333Epoch:null;
-    const tracks=carrierTracks(grid,durationSec,previewPitchRatio);
-    if(!tracks.length)throw Error('Draw a Carrier figure before playing Emilia.');
-    if(normalized(input).model.nodes.every(n=>n.muted))throw Error('Unmute at least one Emilia node before playing.');
-    const ctx=xt.getContext();
-    const result=await renderPCM({tracks,durationSec,instrument:input,sampleRate:ctx.sampleRate,onProgress,signal,isCancelled:()=>revision!==epoch||(transportEpoch!==null&&__f333Epoch!==transportEpoch)});
-    const buffer=ctx.createBuffer(2,result.left.length,ctx.sampleRate);buffer.copyToChannel(result.left,0);buffer.copyToChannel(result.right,1);return buffer;
+    const isCancelled=()=>revision!==epoch||(transportEpoch!==null&&__f333Epoch!==transportEpoch);
+    if(signal?.aborted||isCancelled())throw new DOMException('Emilia render cancelled','AbortError');
+    const melodicDoc=typeof __f333ReadCarrier==='function'?__f333ReadCarrier(grid):null;
+    const frozen=snapshotGrid(grid);
+    const ctx=xt.getContext(),sampleRate=ctx.sampleRate;
+    const now=typeof performance!=='undefined'&&typeof performance.now==='function'?()=>performance.now():()=>Date.now();
+    const runDirect=async(opts={})=>{
+      const frozenGrid=gridFromSnapshot(frozen,grid.melodicCarrier);
+      const t0=now();
+      const tracks=carrierTracks(frozenGrid,durationSec,previewPitchRatio);
+      const carrierTracksMs=now()-t0;
+      if(!tracks.length)throw Error('Draw a Carrier figure before playing Emilia.');
+      const t1=now();
+      const result=await renderPCM({tracks,durationSec,instrument:recipe,sampleRate,onProgress:opts.onProgress??onProgress,signal:opts.signal??signal,isCancelled:opts.isCancelled??isCancelled});
+      const renderPcmMs=now()-t1;
+      lastTimings={mode:'direct',carrierTracksMs,renderPcmMs,totalMs:carrierTracksMs+renderPcmMs,frames:result.left.length,tracks:tracks.length,sampleRate};
+      return result;
+    };
+    const canWorker=!forceDirect&&typeof Worker==='function'&&typeof __F35640OfflineJob!=='undefined'&&typeof createEmiliaCarrierWorker==='function'&&typeof __ForgeF33?.carrierSupportWorkerSource==='function'&&typeof createNodalSynthesisKernel==='function';
+    let result;
+    if(canWorker){
+      if(!carrierWorker)carrierWorker=createEmiliaCarrierWorker({
+        kernelFactory:createNodalSynthesisKernel,
+        supportSource:()=>__ForgeF33.carrierSupportWorkerSource(),
+        paintedTracks:__paintedCarrierTracks,
+        audibleHz:__carrierAudibleHz,
+        curve,carrierTracks,renderPCM,recipeTrim,engine:ENGINE,offlineJob:__F35640OfflineJob
+      });
+      const plan=compileEmiliaNetworkColor(recipe.model,recipe.character);
+      const job=carrierWorker.render({
+        gridSnapshot:frozen,melodicDoc,durationSec,previewPitchRatio,instrument:recipe,plan,sampleRate,
+        onProgress,signal,isCancelled,fallback:(_reason,guarded)=>runDirect(guarded)
+      });
+      result=await job.promise;
+      if(result.timings)lastTimings=result.timings;
+    }else{
+      result=await runDirect();
+    }
+    if(signal?.aborted||isCancelled())throw new DOMException('Emilia render cancelled','AbortError');
+    const buffer=ctx.createBuffer(2,result.left.length,sampleRate);buffer.copyToChannel(result.left,0);buffer.copyToChannel(result.right,1);return buffer;
   }
   function schedulePreview(input=snapshot(),delay=150){
     const state=preview;if(!state)return;
@@ -257,5 +317,5 @@ const __Emilia = (() => {
       onState?.('loading');schedulePreview(snapshot(),0);
     }catch(error){if(epoch!==previewEpoch)return;stopPreview();onState?.('error',error);}
   }
-  return Object.freeze({MACHINE,ENGINE,MAX_NODES,DEFAULT_CHARACTER,snapshot,subscribe,semanticKey,normalized,set,setCharacter,loadProject,starter,moveNode,editNode,createNode,removeNode,changeRole,renderPCM,renderCarrier,carrierTracks,startPreview,stopPreview,schedulePreview});
+  return Object.freeze({MACHINE,ENGINE,MAX_NODES,DEFAULT_CHARACTER,snapshot,subscribe,semanticKey,normalized,set,setCharacter,loadProject,starter,moveNode,editNode,createNode,removeNode,changeRole,renderPCM,renderCarrier,carrierTracks,lastRenderTimings,startPreview,stopPreview,schedulePreview});
 })();
