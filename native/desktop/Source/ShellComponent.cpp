@@ -50,15 +50,33 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
 
 void ShellComponent::runSelfTest()
 {
-    xenLog ("self-test script starts");
     // the test script: XEN_DESKTOP_SELFTEST_SCRIPT (a file) or the built-in basic probe; it ends with __xenSelfTestReport (result)
-    const auto file = juce::File (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}));
-    const auto body = file.existsAsFile() ? file.loadFileAsString()
-                                          : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
-    browser->evaluateJavascript ("window.__xenSelfTestReport = r => window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [r], resultId: 999999 });\n"
-                                 "(async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ fatal: String(e && e.stack || e) }); } })();\n0;",
-                                 [] (juce::WebBrowserComponent::EvaluationResult r)
-                                 { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
+    const auto scriptEnv = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}).trim();
+    const auto file = scriptEnv.isEmpty() ? juce::File()
+                                          : (juce::File::isAbsolutePath (scriptEnv)
+                                                 ? juce::File (scriptEnv)
+                                                 : juce::File::getCurrentWorkingDirectory().getChildFile (scriptEnv));
+    const bool fromFile = file.existsAsFile();
+    const auto body = fromFile ? file.loadFileAsString()
+                               : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
+    xenLog ("self-test script starts (" + (fromFile ? file.getFileName() : juce::String ("builtin:selftest_basic.js"))
+            + ", " + juce::String ((int) body.getNumBytesAsUTF8()) + " bytes)");
+    // Defer the async entry by one macrotask so evaluateJavascript finishes cleanly before any native IPC,
+    // AudioContext creation, or LV2 scan runs (prevents WebKitGTK / WKWebView IPC contention during eval).
+    browser->evaluateJavascript (
+        "window.__xenSelfTestStageLog = s => { try {"
+        " window.__xenSelfTestStage = String(s || '-');"
+        " if (window.__JUCE__ && window.__JUCE__.backend)"
+        "   window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTestStage', params: [window.__xenSelfTestStage], resultId: 999998 });"
+        "} catch (_) {} };\n"
+        "window.__xenSelfTestReport = r => {"
+        " let safe = r;"
+        " try { safe = JSON.parse(JSON.stringify(r)); } catch (_) { safe = { pass: false, fatal: 'report serialization failed' }; }"
+        " window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [safe], resultId: 999999 });"
+        "};\n"
+        "setTimeout(() => { (async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ pass: false, fatal: String(e && e.stack || e) }); } })(); }, 0);\n0;",
+        [] (juce::WebBrowserComponent::EvaluationResult r)
+        { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
 }
 
 ShellComponent::~ShellComponent()
@@ -292,10 +310,14 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                     else if (what == "fullscreen" || what == "enterFullscreen" || what == "leaveFullscreen")
                     {
                         const bool wantFs = (what == "enterFullscreen") ? true : (what == "leaveFullscreen" ? false : ! isFs);
+                        if (selfTest)
+                            xenLog ("self-test window: " + what + " -> " + (wantFs ? "fullscreen" : "windowed"));
                         if (windowHost.setFullscreen)
                             windowHost.setFullscreen (wantFs);
                         else
                             juce::Desktop::getInstance().setKioskModeComponent (wantFs ? w : nullptr, false);
+                        if (selfTest)
+                            xenLog ("self-test window done: " + what);
                     }
                     else if (what == "close")
                     {
@@ -409,6 +431,17 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { done (midiPorts()); })
         .withNativeFunction ("xenMidiSend", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (a.size() >= 2 && a[1].isArray()) midiSend (a[0].toString(), *a[1].getArray()); done (true); })
+        .withNativeFunction ("xenSelfTestStage", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+            {
+                if (! a.isEmpty())
+                {
+                    lastSelfTestStage = a[0].toString().trim();
+                    if (lastSelfTestStage.isEmpty())
+                        lastSelfTestStage = "-";
+                    xenLog ("self-test stage: " + lastSelfTestStage);
+                }
+                done (true);
+            })
         .withNativeFunction ("xenSelfTest", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
                 // XEN_DESKTOP_SELFTEST=1: the page reports what it can do, the shell prints it and quits (CI smoke test)
@@ -428,12 +461,32 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
         .withNativeFunction ("xenPluginList", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { done (engine.describePlugins()); })
         .withNativeFunction ("xenPluginScan", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
-            { engine.scanFormat (a.isEmpty() ? juce::String ("VST3") : a[0].toString(), [done] (int found) { done (found); }); })
+            {
+                const auto fmt = a.isEmpty() ? juce::String ("VST3") : a[0].toString();
+                const bool logScan = selfTest;
+                if (logScan)
+                    xenLog ("self-test plugin scan: " + fmt);
+                engine.scanFormat (fmt, [done, fmt, logScan] (int found)
+                {
+                    if (logScan)
+                        xenLog ("self-test plugin scan done: " + fmt + " found=" + juce::String (found));
+                    done (found);
+                });
+            })
         .withNativeFunction ("xenRackAdd", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
                 if (a.size() < 2) { done ("kind and plug-in id required"); return; }
+                const auto id = a[1].toString();
+                const bool logAdd = selfTest;
+                if (logAdd)
+                    xenLog ("self-test rack add: " + id);
                 engine.addPluginById (a[0].toString() == "instrument" ? AudioEngine::SlotKind::instrument : AudioEngine::SlotKind::insert,
-                                      a[1].toString(), [done] (juce::String error) { done (error); });
+                                      id, [done, logAdd] (juce::String error)
+                                      {
+                                          if (logAdd)
+                                              xenLog ("self-test rack add done: " + (error.isEmpty() ? juce::String ("ok") : error));
+                                          done (error);
+                                      });
             })
         .withNativeFunction ("xenRackRemove", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (! a.isEmpty()) engine.removeSlot ((int) a[0]); done (true); })
@@ -576,6 +629,16 @@ void ShellComponent::fireBootSettled()
 
 void ShellComponent::timerCallback()
 {
+    const auto now = juce::Time::getMillisecondCounter();
+    if (probeInFlight)
+    {
+        if (selfTest || (now - probeStartedMs) >= 5000u)
+            xenLog ("page probe stalled (" + juce::String ((juce::int64) (now - probeStartedMs))
+                    + " ms, stage=" + lastSelfTestStage + ")");
+        return;
+    }
+    probeInFlight = true;
+    probeStartedMs = now;
     // cheap on purpose: it runs while audio flows (no outerHTML: serialising the 10 MB page stalls it)
     const auto expectedUrl = juce::JSON::toString (juce::var (pageUrl), true);
     browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.body ? document.body.children.length : -1,"
@@ -586,6 +649,7 @@ void ShellComponent::timerCallback()
                                  [self = juce::Component::SafePointer<ShellComponent> (this)] (juce::WebBrowserComponent::EvaluationResult r)
                                  {
                                      if (self == nullptr) return;
+                                     self->probeInFlight = false;
                                      if (r.getError() != nullptr) { xenLog ("page probe error: " + r.getError()->message); return; }
                                      if (r.getResult() == nullptr) return;
                                      const auto state = r.getResult()->toString();
@@ -596,10 +660,14 @@ void ShellComponent::timerCallback()
 void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String& raw)
 {
     const auto now = juce::Time::getMillisecondCounter();
-    if (now - lastLogged >= 5000)
+    const auto stageToken = t.size() >= 9 ? t[8] : juce::String ("-");
+    if (stageToken != "-")
+        lastSelfTestStage = stageToken;
+    if (now - lastLogged >= 5000 || (selfTest && stageToken != lastLoggedStage))
     {
         xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors appUrl selfTestStage boot = " + raw);
         lastLogged = now;
+        lastLoggedStage = stageToken;
     }
     // User scripts can already be installed on about:blank. Only the app document can start a probe.
     if (t.size() < 8 || t[0] != "complete" || t[7] != "true")

@@ -165,7 +165,12 @@ public:
         if (isMinimised())
             setMinimised (false);
 
+       #if JUCE_LINUX
         setResizable (true, false);
+       #else
+        if (! isResizable())
+            setResizable (true, false);
+       #endif
         setResizeLimits (900, 600, 10000, 10000);
         if (auto* peer = getPeer())
             LinuxWindowState::setFullscreen (peer->getNativeHandle(), false);
@@ -178,7 +183,9 @@ public:
         transitioningFullscreen = false;
         notifyShellWindowState();
 
+       #if JUCE_LINUX
         // Re-assert _NET_WM_STATE removal & server-side X11 geometry after the WM finishes un-fullscreening.
+        // Scoped to Linux X11/EWMH so macOS AppKit/WKWebView never experiences delayed setResizable/NSWindow churn.
         juce::Component::SafePointer<MainWindow> self (this);
         for (const int delayMs : { 60, 180, 360 })
         {
@@ -200,6 +207,7 @@ public:
                 self->notifyShellWindowState();
             });
         }
+       #endif
     }
 
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
@@ -386,6 +394,10 @@ public:
         // light-grey option text on white. The web view runs in a child process that inherits this; a theme the user
         // chose explicitly (GTK_THEME already set) is kept.
         setenv ("GTK_THEME", "Adwaita:dark", 0);
+        // Headless CI runs WebKitGTK inside a fresh dbus-run-session with dummy JACK and no PulseAudio daemon;
+        // prevent libpulse autospawn from stalling GStreamer audio sink probing during self-tests.
+        if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
+            setenv ("PULSE_AUTOSPAWN", "0", 0);
        #endif
         WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
         WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)

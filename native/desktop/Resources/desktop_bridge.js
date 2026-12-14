@@ -403,7 +403,7 @@
         const s = String(text == null ? '' : text);
         await call('xenClipboardWrite', s);
         if (webClip && typeof webClip.writeText === 'function') {
-          try { await webClip.writeText(s); } catch (_) {}
+          try { Promise.resolve(webClip.writeText(s)).catch(() => {}); } catch (_) {}
         }
       },
       async readText() {

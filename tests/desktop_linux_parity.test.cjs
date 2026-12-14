@@ -807,6 +807,141 @@ test('Linux desktop update/startup hardening: shared .update.lock, off-thread in
   assert.deepEqual(loaded, [['room', 'lab']], 'hover prefetch resumes once boot mandala settles');
 });
 
+test('desktop CI self-test runner defers IPC out of evaluateJavascript, paces LV2 scan, and avoids macOS/Linux hangs', async () => {
+  const shellH = read('native/desktop/Source/ShellComponent.h');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
+  const basicJs = read('native/desktop/tests/selftest_basic.js');
+  const audioJs = read('native/desktop/tests/selftest_audio.js');
+  const workflow = read('.github/workflows/desktop.yml');
+
+  // 1. ShellComponent: deferred setTimeout launch, relative path resolution, native stage & probe-stall diagnostics
+  assert.match(shellH, /probeInFlight = false/);
+  assert.match(shellH, /lastSelfTestStage/);
+  assert.match(shellCpp, /File::getCurrentWorkingDirectory\(\)\.getChildFile \(scriptEnv\)/);
+  assert.match(shellCpp, /setTimeout\(\(\) => \{ \(async \(\) => \{ try \{/);
+  assert.match(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
+  assert.match(shellCpp, /xenLog \("self-test stage: " \+ lastSelfTestStage\)/);
+  assert.match(shellCpp, /if \(probeInFlight\)[\s\S]*?page probe stalled/);
+  assert.match(shellCpp, /self-test plugin scan: /);
+  assert.match(shellCpp, /self-test window: /);
+
+  // 2. Main.cpp: Linux EWMH fullscreen timers guarded to JUCE_LINUX; PULSE_AUTOSPAWN=0 in Linux self-test mode
+  assert.match(mainCpp, /#if JUCE_LINUX[\s\S]*?for \(const int delayMs : \{ 60, 180, 360 \}\)[\s\S]*?#endif/);
+  assert.match(mainCpp, /XEN_DESKTOP_SELFTEST[\s\S]*?setenv \("PULSE_AUTOSPAWN", "0", 0\)/);
+
+  // 3. AudioEngine.cpp: ScanJob paces at 15 ms, yields after 1 bundle load, and logs start/done
+  assert.match(audioCpp, /xenLog \("plugin scan start: " \+ formatName\)/);
+  assert.match(audioCpp, /startTimer \(15\)/);
+  assert.match(audioCpp, /if \(! duplicate \|\| skippedThisTick >= 64\)\s*return;/);
+  assert.match(audioCpp, /xenLog \("plugin scan done: " \+ formatName/);
+
+  // 4. Both self-test scripts compile cleanly inside ShellComponent::runSelfTest()'s wrapper and call __xenSelfTestStageLog
+  for (const [name, src] of [['selftest_basic.js', basicJs], ['selftest_audio.js', audioJs]]) {
+    assert.match(src, /__xenSelfTestStageLog/, `${name} must forward stage transitions natively`);
+    const wrapped = `setTimeout(() => { (async () => { try {\n${src}\n} catch (e) {} })(); }, 0);\n0;`;
+    assert.doesNotThrow(() => new vm.Script(wrapped, { filename: name }), `${name} must parse inside runSelfTest wrapper`);
+  }
+  assert.match(basicJs, /audioContextCloseWarning/, 'headless macOS AudioContext.close() timeout must not abort basic self-test');
+  assert.match(audioJs, /stage\('report'\)/, 'selftest_audio.js must report final stage');
+
+  // 5. desktop_bridge.js: navigator.clipboard.writeText must resolve after native xenClipboardWrite even if webClip.writeText hangs
+  let clipWritten = null;
+  let completeListener = null;
+  const clipSandbox = {
+    console, setTimeout, clearTimeout, URL, Blob, File, DOMException, Uint8Array, Float32Array, Promise,
+    EventTarget: class { addEventListener() {} removeEventListener() {} dispatchEvent() { return true; } },
+    Event: class { constructor(t) { this.type = t; } },
+    AudioNode: class { connect(d) { return d; } disconnect(d) { return d; } },
+    AudioDestinationNode: class {},
+    location: { href: 'http://127.0.0.1:47613/', origin: 'http://127.0.0.1:47613', reload() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => 1000 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    navigator: {
+      platform: 'MacIntel',
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15',
+      clipboard: {
+        writeText: () => new Promise(() => {}), // simulates WKWebView hanging without user gesture
+        readText: () => Promise.resolve('fallback'),
+      },
+    },
+    getSelection: () => '',
+    document: {
+      readyState: 'complete',
+      hidden: false,
+      documentElement: { appendChild() {}, style: {}, classList: { add() {}, remove() {}, contains: () => false } },
+      head: { appendChild() {}, lastElementChild: null },
+      getElementById: () => null,
+      createElement: () => ({ style: {} }),
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    __xenDesktopToken: 'tok',
+    __xenDesktopSelfTest: true,
+    __JUCE__: {
+      backend: {
+        addEventListener(name, fn) { if (name === '__juce__complete') completeListener = fn; },
+        emitEvent(ev, payload) {
+          if (ev === '__juce__invoke' && payload.name === 'xenClipboardWrite') {
+            clipWritten = payload.params[0];
+            setTimeout(() => completeListener && completeListener({ promiseId: payload.resultId, result: true }), 0);
+          }
+        },
+      },
+      postMessage: (m) => m,
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  clipSandbox.window = clipSandbox;
+  clipSandbox.URL.createObjectURL = () => 'blob:http://127.0.0.1:47613/tap';
+  vm.runInNewContext(read('native/desktop/Resources/desktop_bridge.js'), clipSandbox, { filename: 'desktop_bridge.js' });
+
+  await Promise.race([
+    clipSandbox.navigator.clipboard.writeText('macos-selftest'),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('clipboard.writeText hung on webClip')), 500)),
+  ]);
+  assert.equal(clipWritten, 'macos-selftest');
+
+  // 6. check_desktop_selftest.cjs extracts self-test stage, plugin scan, and page probe stalled lines
+  const os = require('node:os');
+  const { execFileSync } = require('node:child_process');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-selftest-check-'));
+  try {
+    const reportPath = path.join(tmpDir, 'report.txt');
+    const logPath = path.join(tmpDir, 'shell.log');
+    fs.writeFileSync(reportPath, 'no report line here\n');
+    fs.writeFileSync(logPath, [
+      '100 ms  start 0.1.3 on Linux',
+      '200 ms  audio engine ready',
+      '300 ms  page and bridge ready',
+      '3300 ms  self-test script starts (selftest_audio.js, 4200 bytes)',
+      '3320 ms  self-test script evaluated',
+      '3330 ms  self-test stage: scan-LV2',
+      '3340 ms  plugin scan start: LV2',
+      '8340 ms  page probe stalled (5000 ms, stage=scan-LV2)',
+    ].join('\n') + '\n');
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'tools/check_desktop_selftest.cjs'), 'linux/audio', reportPath, '124', logPath], { encoding: 'utf8', stdio: 'pipe' });
+      assert.fail('expected check_desktop_selftest.cjs to exit non-zero on timeout');
+    } catch (err) {
+      stderr = String(err.stderr || '');
+    }
+    assert.match(stderr, /self-test stage: scan-LV2/);
+    assert.match(stderr, /plugin scan start: LV2/);
+    assert.match(stderr, /page probe stalled \(5000 ms, stage=scan-LV2\)/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 7. desktop.yml prints start_linux_<name>.log tail immediately on Linux probe failure
+  assert.match(workflow, /tail -n 40 "start_linux_\$\{name\}\.log"/);
+});
+
+
 
 
 

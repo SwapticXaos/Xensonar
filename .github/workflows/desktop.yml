@@ -74,7 +74,11 @@ jobs:
               XEN_DESKTOP_SELFTEST_SCRIPT="$script" XEN_DESKTOP_NATIVE_ENGINE="$engine" \
               timeout "$limit" xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- "$app" \
               2>&1 | tee "selftest_linux_${name}.txt" || status=$?
-            node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status" "start_linux_${name}.log"
+            if ! node tools/check_desktop_selftest.cjs "linux/$name" "selftest_linux_${name}.txt" "$status" "start_linux_${name}.log"; then
+              echo "--- tail start_linux_${name}.log ---"
+              tail -n 40 "start_linux_${name}.log" 2>/dev/null || true
+              return 1
+            fi
           )
           run_probe basic "" 3000 180 ""
           grep 'web audio: low-latency sink' start_linux_basic.log

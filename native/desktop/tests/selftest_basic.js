@@ -1,7 +1,10 @@
 // Basic probe (XEN_DESKTOP_SELFTEST=1): what the page can do inside the shell.
 // Waits for the app to mount (up to 120 s: CI machines render in software and are slow), then probes.
 const t0 = performance.now();
-const stage = name => { window.__xenSelfTestStage = name; };
+const stage = name => {
+  window.__xenSelfTestStage = name;
+  if (typeof window.__xenSelfTestStageLog === 'function') window.__xenSelfTestStageLog(name);
+};
 // every awaited step has a time limit, so a hang is reported with its step instead of no report at all
 const step = async (name, run, ms = 20000) => {
   stage(name);
@@ -32,13 +35,18 @@ try {
   try { await step('worklet-module', () => c.audioWorklet.addModule(worklet)); }
   finally { URL.revokeObjectURL(worklet); }
   r.workletModule = 'ok';
-  await step('audio-context-close', () => c.close(), 5000);
+  try {
+    await step('audio-context-close', () => c.close(), 5000);
+  } catch (closeErr) {
+    // Headless macOS runners without CoreAudio hardware can stall AudioContext.close() after addModule succeeded.
+    r.audioContextCloseWarning = String(closeErr && closeErr.message || closeErr);
+  }
   // Fullscreen -> resizable window round-trip (DESKTOP-WIN-03)
   const st0 = await step('window-state', () => window.__XenDesktop.window('state'));
   const stFs = await step('enter-fullscreen', () => window.__XenDesktop.window('enterFullscreen'));
-  await new Promise(res => setTimeout(res, 120));
+  await new Promise(res => setTimeout(res, 200));
   const stRestored = await step('leave-fullscreen', () => window.__XenDesktop.window('leaveFullscreen'));
-  await new Promise(res => setTimeout(res, 260));
+  await new Promise(res => setTimeout(res, 420));
   const stAfter = await step('window-state-restored', () => window.__XenDesktop.window('state'));
   r.windowRoundTrip = { initial: st0, fullscreen: stFs, immediate: stRestored, settled: stAfter };
   const fsRoundTripOk = !!(stFs && stFs.fullscreen === true && stAfter && stAfter.fullscreen === false && stAfter.resizable === true && stAfter.width >= 640 && stAfter.height >= 480);

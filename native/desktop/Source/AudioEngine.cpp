@@ -970,23 +970,39 @@ void AudioEngine::restoreState()
 struct AudioEngine::ScanJob : juce::Timer
 {
     ScanJob (AudioEngine& e, juce::AudioPluginFormat& f, std::function<void (int)> d)
-        : engine (e), scanBundles (f.getName().equalsIgnoreCase ("LV2")), done (std::move (d)), before (e.knownPlugins.getNumTypes()),
+        : engine (e), formatName (f.getName()), scanBundles (f.getName().equalsIgnoreCase ("LV2")), done (std::move (d)),
+          before (e.knownPlugins.getNumTypes()),
           scan (e.knownPlugins, f, f.getDefaultLocationsToSearch(), true, e.getDeadMansPedalFile(), false)
     {
-        startTimer (1);
+        xenLog ("plugin scan start: " + formatName);
+        // Give GTK/WebKitGTK and UI timers 15 ms breathing room between plugin bundle loads.
+        startTimer (15);
     }
     void timerCallback() override
     {
         juce::String name;
-        for (int i = 0; i < 4; ++i)
+        int skippedThisTick = 0;
+        for (;;)
         {
             // LV2 discovers a bundle path for each plug-in, but scanning that path loads the whole bundle.
             const auto bundle = scanBundles ? scan.getNextPluginFileThatWillBeScanned() : juce::String();
             const bool duplicate = bundle.isNotEmpty() && ! scannedBundles.insert (bundle).second;
-            if (! (duplicate ? scan.skipNextFile() : scan.scanNextFile (true, name)))
+            const bool more = duplicate ? scan.skipNextFile() : scan.scanNextFile (true, name);
+            if (duplicate)
+            {
+                ++skippedCount;
+                ++skippedThisTick;
+            }
+            else
+            {
+                ++scannedCount;
+            }
+            if (! more)
             {
                 stopTimer();
                 const int found = engine.knownPlugins.getNumTypes() - before;
+                xenLog ("plugin scan done: " + formatName + " found=" + juce::String (found)
+                        + " scanned=" + juce::String (scannedCount) + " skipped=" + juce::String (skippedCount));
                 auto d = done;
                 auto& e = engine;
                 auto alive = engine.aliveToken;
@@ -999,10 +1015,16 @@ struct AudioEngine::ScanJob : juce::Timer
                 });
                 return;
             }
+            // Yield back to the message loop after 1 actual bundle load (or 64 fast duplicate skips).
+            if (! duplicate || skippedThisTick >= 64)
+                return;
         }
     }
     AudioEngine& engine;
+    const juce::String formatName;
     const bool scanBundles;
+    int scannedCount = 0;
+    int skippedCount = 0;
     std::set<juce::String> scannedBundles;
     std::function<void (int)> done;
     int before;

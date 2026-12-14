@@ -20,8 +20,8 @@ if (status === '0' && report?.pass === true) {
   let shellProgress;
   if (logPath && fs.existsSync(logPath)) {
     const progress = fs.readFileSync(logPath, 'utf8').trim().split(/\r?\n/);
-    shellProgress = progress.filter(line => /\bms {2}(?:start |audio device:|audio engine ready|page(?: and bridge ready| probe error:|:)|self-test )/.test(line))
-      .slice(-4).map(line => line.slice(0, 180));
+    shellProgress = progress.filter(line => /\bms {2}(?:start |audio device:|audio engine ready|plugin scan |page(?: and bridge ready| probe (?:error:|stalled)|:)|self-test )/.test(line))
+      .slice(-12).map(line => line.slice(0, 180));
   }
   const details = {
     exit: Number(status),
