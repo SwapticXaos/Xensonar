@@ -488,11 +488,13 @@ function __XenDesktopDownloadButton(){
  const h=__xenH,repo="https://github.com/"+__XEN_DESKTOP_REPO,base=repo+"/releases";
  const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-452)),top:r.bottom+8});const next=!open;setOpen(next);
   if(next&&(!rel||rel.error==="offline"||Date.now()-fetchedAtRef.current>15000)){fetchedAtRef.current=Date.now();fetch("https://api.github.com/repos/"+__XEN_DESKTOP_REPO+"/releases/latest",{cache:"no-store",headers:{Accept:"application/vnd.github+json"}})
-   .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>setRel({tag:j.tag_name,url:j.html_url,date:(j.published_at||"").slice(0,10),commit:j.target_commitish||"",
-     assets:Object.fromEntries((j.assets||[]).map(a=>[a.name,{size:a.size,digest:(a.digest||"").replace(/^sha256:/,"")}]))}))
+   .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{const list=Array.isArray(j.assets)?j.assets:[];
+     const latestAssetTs=list.reduce((best,a)=>a?.updated_at&&a.updated_at>best?a.updated_at:best,j.published_at||"");
+     setRel({tag:j.tag_name,url:j.html_url,date:(latestAssetTs||j.published_at||"").slice(0,10),commit:j.target_commitish||"",
+      assets:Object.fromEntries(list.map(a=>[a.name,{size:a.size,updatedAt:a.updated_at||"",digest:(a.digest||"").replace(/^sha256:/,"")}]))})})
    .catch(e=>setRel(prev=>prev&&!prev.error?prev:{error:e===404?"none":"offline"}))}};
  const d=__XEN_DESKTOP_OS[os];
- const pickFile=f=>{if(rel?.assets&&f.match){const hit=Object.keys(rel.assets).find(n=>f.match.test(n));if(hit)return hit}return f.file};
+ const pickFile=f=>{if(rel?.assets&&f.match){const hits=Object.keys(rel.assets).filter(n=>f.match.test(n));if(hits.length){hits.sort((a,b)=>((rel.assets[b]?.updatedAt||"").localeCompare(rel.assets[a]?.updatedAt||""))||b.localeCompare(a));return hits[0]}}return f.file};
  const has=f=>!rel||rel.error||!!rel.assets[pickFile(f)];
  const sec={margin:"10px 0 4px",fontWeight:700,color:"#c4b5fd",fontSize:11,letterSpacing:".08em",textTransform:"uppercase"};
  const lnk={color:"#93c5fd",textDecoration:"underline"};

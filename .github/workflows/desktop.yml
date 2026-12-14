@@ -1,7 +1,7 @@
 # XenSonar Desktop: native shell (native/desktop, JUCE) for Linux, Windows and macOS.
-# - Push to main with a new VERSION in native/desktop/CMakeLists.txt (tag desktop-v<version> not yet published):
-#   automatically builds, self-tests, attests, and publishes the GitHub Release!
-# - Push to main without a VERSION bump / PR touching desktop code or index.html: build + self-test only (artifacts kept 14 days).
+# - Push to main touching desktop code or index.html: automatically builds, self-tests, attests, and publishes or updates
+#   the GitHub Release desktop-v<version> (pruning superseded versioned Linux builds so Download App always serves the newest one).
+# - Pull requests touching desktop code or index.html: build + self-test only (artifacts kept 14 days).
 # - Tag desktop-v* or manual run (workflow_dispatch, release defaults to true): publishes or updates the GitHub Release.
 name: desktop
 on:
@@ -282,10 +282,6 @@ jobs:
             EXISTS=true
           fi
           SHOULD_PUBLISH=true
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$EXISTS" = "true" ]; then
-            echo "Release ${TAG} already exists on GitHub; skipping automatic publish on main push (bump VERSION in native/desktop/CMakeLists.txt to publish a new release)."
-            SHOULD_PUBLISH=false
-          fi
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
@@ -338,6 +334,14 @@ jobs:
           automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt.
           EOF
           if [ "$EXISTS" = "true" ]; then
+            # Remove superseded versioned Linux builds so Download App and release page only expose the current build
+            OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -E '^XenSonar-Desktop-[0-9].*-Linux-(amd64\.deb|x86_64\.tar\.gz)$' || true)
+            for old in $OLD_ASSETS; do
+              if [ ! -f "dist/$old" ]; then
+                gh release delete-asset "$TAG" "$old" --yes || true
+              fi
+            done
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
           else

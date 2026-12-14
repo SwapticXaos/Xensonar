@@ -503,11 +503,16 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(v2Store, /function __xenUpgradeStarterDemosV2\(\)/);
   assert.match(v2Store, /xensonar\.starter-demos\.v2/);
 
-  // 4. Automated desktop release on main when VERSION in CMakeLists.txt is bumped
+  // 4. Automated desktop release on every green main push + stale asset cleanup + newest-asset Download App picker
   const workflow = read('.github/workflows/desktop.yml');
+  const timingUi = read('src/runtime/instrument/05_timing_and_admission.js');
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /gh release view "\$TAG"/);
   assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
+  assert.doesNotMatch(workflow, /SHOULD_PUBLISH=false/, 'green main pushes must auto-update the desktop release instead of silently skipping publish');
+  assert.match(workflow, /gh release delete-asset "\$TAG"/, 'updating an existing release must prune superseded versioned Linux assets');
+  assert.match(timingUi, /updatedAt:a\.updated_at\|\|""/);
+  assert.match(timingUi, /hits\.sort\(\(a,b\)=>/, 'Download App must select the newest matching release asset rather than the first/oldest');
 });
 
 test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive X11/WebKitGTK resize, studio chrome, and native hygiene', async () => {
