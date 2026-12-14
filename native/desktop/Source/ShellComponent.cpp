@@ -547,6 +547,33 @@ void ShellComponent::handleIncomingMidiMessage (juce::MidiInput* source, const j
      asynchronously; the first navigation can run before that and the page then has neither window.__JUCE__ nor
      window.__XenDesktop (seen on the Windows CI runner). A page that finished loading without them is loaded once more.
    - The self-test (XEN_DESKTOP_SELFTEST) starts XEN_DESKTOP_SELFTEST_DELAY ms after the page and its bridge are ready. */
+void ShellComponent::setOnBootSettled (std::function<void()> cb)
+{
+    onBootSettled = std::move (cb);
+    if (bootSettled && onBootSettled)
+    {
+        auto fn = std::move (onBootSettled);
+        juce::MessageManager::callAsync (std::move (fn));
+    }
+}
+
+void ShellComponent::fireBootSettled()
+{
+    if (bootSettled)
+        return;
+    bootSettled = true;
+    xenLog ("boot mandala settled");
+    if (onBootSettled)
+    {
+        auto fn = std::move (onBootSettled);
+        juce::Timer::callAfterDelay (600, [self = juce::Component::SafePointer<ShellComponent> (this), fn = std::move (fn)] () mutable
+        {
+            if (self != nullptr && fn)
+                fn();
+        });
+    }
+}
+
 void ShellComponent::timerCallback()
 {
     // cheap on purpose: it runs while audio flows (no outerHTML: serialising the 10 MB page stalls it)
@@ -554,7 +581,8 @@ void ShellComponent::timerCallback()
     browser->evaluateJavascript ("[document.readyState, document.scripts.length, document.body ? document.body.children.length : -1,"
                                  " !!window.__JUCE__, !!window.__XenDesktop, (document.querySelector('#root') || {children: []}).children.length,"
                                  " (window.__xenDesktopErrors || []).length, location.href.split('#')[0] === " + expectedUrl +
-                                 ", window.__xenDesktopSelfTest ? window.__xenSelfTestStage || '-' : '-'].join(' ')",
+                                 ", window.__xenDesktopSelfTest ? window.__xenSelfTestStage || '-' : '-',"
+                                 " (window.__XenBoot && typeof window.__XenBoot.isBooting === 'function' && window.__XenBoot.isBooting()) ? 'booting' : 'settled'].join(' ')",
                                  [self = juce::Component::SafePointer<ShellComponent> (this)] (juce::WebBrowserComponent::EvaluationResult r)
                                  {
                                      if (self == nullptr) return;
@@ -570,7 +598,7 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
     const auto now = juce::Time::getMillisecondCounter();
     if (now - lastLogged >= 5000)
     {
-        xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors appUrl selfTestStage = " + raw);
+        xenLog ("page: state scripts bodyChildren juce bridge rootChildren errors appUrl selfTestStage boot = " + raw);
         lastLogged = now;
     }
     // User scripts can already be installed on about:blank. Only the app document can start a probe.
@@ -587,26 +615,48 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
         }
         return;
     }
+    const bool mandalaBooting = (t.size() >= 10 && t[9] == "booting");
     // Load completion and bridge injection can precede React mounting the controls the probe drives.
-    if (ready || (selfTest && t[5].getIntValue() <= 0))
-        return;
-    ready = true;
-    xenLog ("page and bridge ready");
-    stopTimer();
-    const bool logProgress = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty();
-    if (selfTest)
+    if (! ready)
     {
-        const auto delay = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue();
-        // Once the app is mounted, schedule the test independently of progress observations.
-        juce::Timer::callAfterDelay (juce::jmax (1, delay), [self = juce::Component::SafePointer<ShellComponent> (this), logProgress]
+        if (selfTest && t[5].getIntValue() <= 0)
+            return;
+        ready = true;
+        readyAtMs = now;
+        xenLog ("page and bridge ready");
+        const bool logProgress = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty();
+        if (selfTest)
         {
-            if (self == nullptr)
-                return;
-            self->runSelfTest();
+            stopTimer();
+            const auto delay = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue();
+            // Once the app is mounted, schedule the test independently of progress observations.
+            juce::Timer::callAfterDelay (juce::jmax (1, delay), [self = juce::Component::SafePointer<ShellComponent> (this), logProgress]
+            {
+                if (self == nullptr)
+                    return;
+                self->runSelfTest();
+                if (logProgress)
+                    self->startTimer (5000);
+            });
+            return;
+        }
+        if (! mandalaBooting)
+        {
+            fireBootSettled();
+            stopTimer();
             if (logProgress)
-                self->startTimer (5000);
-        });
+                startTimer (5000);
+        }
+        return;
     }
-    else if (logProgress)
-        startTimer (5000);
+    if (! selfTest && ! bootSettled)
+    {
+        if (! mandalaBooting || (now - readyAtMs) >= 15000u)
+        {
+            fireBootSettled();
+            stopTimer();
+            if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_LOG", {}).isNotEmpty())
+                startTimer (5000);
+        }
+    }
 }

@@ -98,11 +98,21 @@ juce::String WebAudioOutput::confirmedSink()
 void WebAudioOutput::restartApp()
 {
    #if JUCE_LINUX && XEN_HAVE_GST_SINK
-    // a shell waits until this instance has quit (one instance at a time), then starts XenSonar again
+    // a shell waits until this instance has quit (one instance at a time) and any active update finishes, then starts XenSonar again
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
     const auto pid = std::to_string ((long) getpid());
-    const char* argv[] = { "/bin/sh", "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$0\"",
-                           exe.c_str(), pid.c_str(), nullptr };
+    const auto xdg = juce::SystemStats::getEnvironmentVariable ("XDG_DATA_HOME", {});
+    const auto data = juce::File::isAbsolutePath (xdg) ? juce::File (xdg)
+                                                       : juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".local/share");
+    const auto lockPath = data.getChildFile ("XenSonar/.update.lock").getFullPathName().toStdString();
+    const char* argv[] = {
+        "/bin/sh", "-c",
+        "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; "
+        "sleep 0.35; "
+        "if command -v flock >/dev/null 2>&1 && [ -f \"$2\" ]; then flock -w 20 \"$2\" true 2>/dev/null || true; fi; "
+        "exec \"$0\"",
+        exe.c_str(), pid.c_str(), lockPath.c_str(), nullptr
+    };
     unsetenv ("XEN_WEBAUDIO_BUFFER_MS");   // set by prepare(): the new instance reads the saved setting again
     unsetenv ("XEN_WEBAUDIO_PERIOD_MS");
     pid_t child = 0;

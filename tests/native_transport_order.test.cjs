@@ -445,3 +445,108 @@ test('P13: default mode keeps existing sync XHR / legacy JSON path and binary Fl
   assert.equal(Array.isArray(offProp[3]), true, 'offline recorder keeps inline JSON format');
   assert.equal(offProp[3].length, 512);
 });
+
+test('P13: published Wave preview releases native and transport resources in FIFO order on dispose', async () => {
+  const h = loadTransportHarness({
+    info: { asyncLargePcm: true, asyncPcmMinFloats: 16, asyncUploadFallback: false, asyncUploadRetries: 0 },
+  });
+  const { AudioContext } = installNativeShim(h);
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  const ch = [new Float32Array(16).fill(0.5)];
+
+  const preview = ctx._prepareWavePreview(ch, 48000);
+  assert.equal(h.transport.stats().trackedResources, 1);
+  const src = preview.createSource();
+  src.start(0);
+  ctx._flush();
+
+  // Dispose while async upload is still in flight: release command & resource cleanup stay queued in FIFO order behind start.
+  preview.dispose();
+  assert.equal(preview.released, true);
+  assert.throws(() => preview.createSource(), /Preview expired/);
+  assert.equal(h.fetchCalls.length, 1);
+
+  h.fetchCalls[0].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+
+  const commands = h.emitted.filter(({ msg }) => msg.t === 'post').flatMap(({ msg }) => JSON.parse(msg.j));
+  const propIdx = commands.findIndex((c) => c[0] === 'prop' && c[2] === 'buffer' && c[3] === preview.id);
+  const startIdx = commands.findIndex((c) => c[0] === 'start');
+  const releaseIdx = commands.findIndex((c) => c[0] === 'release' && c[1] === preview.id);
+  assert.ok(propIdx >= 0 && startIdx > propIdx && releaseIdx > startIdx,
+    'release must arrive strictly after buffer bind and start so active voice keeps its shared_ptr');
+  assert.equal(h.transport.stats().trackedResources, 0, 'transport resource map must not leak after dispose');
+  assert.equal(h.transport.stats().releasedResources, 1);
+});
+
+test('P13: late async upload failure invalidates Wave preview, invokes onError, clears AudioBuffer comparison copy, and allows clean retry', async () => {
+  const h = loadTransportHarness({
+    info: { asyncLargePcm: true, asyncPcmMinFloats: 16, asyncUploadFallback: false, asyncUploadRetries: 0 },
+  });
+  const { AudioContext } = installNativeShim(h);
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  const ch = [new Float32Array(16).fill(0.35)];
+
+  // 1. Wave preview late async failure -> onError fires, preview marked failed/released, cache can retry cleanly.
+  const previewErrors = [];
+  const preview1 = ctx._prepareWavePreview(ch, 48000, {
+    onError: (err) => previewErrors.push(err),
+  });
+  const src1 = preview1.createSource();
+  src1.start(0);
+  ctx._flush();
+
+  assert.equal(h.fetchCalls.length, 1);
+  h.fetchCalls[0].deferred.resolve({ status: 500 });
+  await flushMicrotasks();
+
+  assert.equal(previewErrors.length, 1, 'late async upload failure must notify Wave preview onError');
+  assert.equal(previewErrors[0].id, preview1.id);
+  assert.equal(previewErrors[0].previewFailed, true);
+  assert.equal(preview1.failed, true);
+  assert.equal(preview1.released, true);
+  assert.throws(() => preview1.createSource(), /Preview upload failed/);
+  assert.equal(h.transport.stats().trackedResources, 0, 'failed preview resource cleaned up from transport');
+
+  // Retrying preparation with the exact same PCM allocates a fresh revision and succeeds.
+  const preview2 = ctx._prepareWavePreview(ch, 48000);
+  assert.notEqual(preview2.id, preview1.id);
+  const src2 = preview2.createSource();
+  src2.start(0);
+  ctx._flush();
+  assert.equal(h.fetchCalls.length, 2);
+  h.fetchCalls[1].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+  assert.equal(preview2.failed, false);
+  preview2.dispose();
+  assert.equal(h.transport.stats().trackedResources, 0);
+
+  // 2. Ordinary AudioBuffer late async failure clears comparison copy so a retry re-uploads the same unmodified buffer.
+  const buf = ctx.createBuffer(1, 16, 48000);
+  buf.getChannelData(0).fill(0.6);
+  const bs1 = ctx.createBufferSource();
+  bs1.buffer = buf;
+  bs1.start(0);
+  ctx._flush();
+  assert.equal(h.fetchCalls.length, 3);
+  h.fetchCalls[2].deferred.resolve({ status: 503 });
+  await flushMicrotasks();
+
+  // Without mutating buf, starting a second BufferSource must trigger a fresh upload rather than hitting a stale comparison copy!
+  const bs2 = ctx.createBufferSource();
+  bs2.buffer = buf;
+  bs2.start(0);
+  ctx._flush();
+  assert.equal(h.fetchCalls.length, 4, 'failed AudioBuffer upload must clear comparison copy so retry re-uploads');
+  h.fetchCalls[3].deferred.resolve({ status: 200 });
+  await flushMicrotasks();
+
+  // 3. Wave Editor UI contract: late upload error invalidates preview cache & stops playhead; lifecycle releases published preview.
+  const waveUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-ui-w01.js'), 'utf8');
+  assert.match(waveUiSrc, /function handleWavePreviewUploadError/);
+  assert.match(waveUiSrc, /onError:\s*\(\)\s*=>\s*handleWavePreviewUploadError/);
+  assert.match(waveUiSrc, /Native preview upload failed/);
+  const releaseCalls = waveUiSrc.match(/releaseWavePreview\(this\)/g) || [];
+  assert.ok(releaseCalls.length >= 6, 'Wave Editor must release published preview on commit, workspace switch, sleep, close, source change, and dispose');
+});
+

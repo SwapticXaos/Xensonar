@@ -43,6 +43,7 @@
   const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const contexts = new Map();       // cid -> { cid, seq, closed, queue, inFlight, resources }
   const waitingContexts = [];       // FIFO of cid waiting for backend hook or async upload budget
+  const uploadErrorListeners = new Set();
   let hooked = false, hookTimer = 0;
   let activeAsyncUploads = 0, activeAsyncBytes = 0;
   let bufferedPcmUploads = 0, bufferedPcmBytes = 0;
@@ -55,8 +56,18 @@
     discardedOnClose: 0,
     discardedOnError: 0,
     rejectedPcmUploads: 0,
+    releasedResources: 0,
     binaryBlobs: 0,
   };
+
+  function notifyUploadError(payload) {
+    if (typeof info.onUploadError === 'function') {
+      try { info.onUploadError(payload); } catch (_) {}
+    }
+    for (const fn of [...uploadErrorListeners]) {
+      try { fn(payload); } catch (_) {}
+    }
+  }
 
   const backend = () => window.__JUCE__ && window.__JUCE__.backend;
 
@@ -174,8 +185,13 @@
     }
   }
 
+  function releaseTrackedResource(ctx, id) {
+    if (ctx.resources.delete(id)) stats.releasedResources++;
+  }
+
   function discardDependentsUntilClose(ctx) {
     let discarded = 0;
+    const abortedIds = [];
     const kept = [];
     let sawClose = false;
     for (const item of ctx.queue) {
@@ -184,16 +200,20 @@
         kept.push(item);
       } else if (sawClose) {
         kept.push(item);
+      } else if (item.kind === 'releaseResource') {
+        releaseTrackedResource(ctx, item.id);
       } else {
         if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
           releasePcmSnapshot(item);
           markResource(ctx, item.id, item.version, 'aborted', false);
+          abortedIds.push({ id: item.id, version: item.version });
         }
         discarded++;
       }
     }
     ctx.queue = kept;
     stats.discardedOnError += discarded;
+    return abortedIds;
   }
 
   function startAsyncUpload(ctx, op) {
@@ -274,10 +294,8 @@
         markResource(ctx, op.id, op.version, 'ready', true);
       } else {
         markResource(ctx, op.id, op.version, 'failed', false);
-        discardDependentsUntilClose(ctx);
-        if (typeof info.onUploadError === 'function') {
-          try { info.onUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq }); } catch (_) {}
-        }
+        const abortedIds = discardDependentsUntilClose(ctx);
+        notifyUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq, abortedIds });
       }
       drainContext(ctx);
       drainWaiting();
@@ -325,8 +343,11 @@
         }
         stats.completedUploads++;
         markResource(ctx, head.id, head.version, 'ready', true);
+      } else if (head.kind === 'releaseResource') {
+        releaseTrackedResource(ctx, head.id);
       } else if (head.kind === 'close') {
         emitNow(head.msg);
+        ctx.resources.clear();
         contexts.delete(ctx.cid);
         return;
       }
@@ -496,9 +517,28 @@
       drainContext(ctx);
       drainWaiting();
     },
+    releaseResource(cid, id) {
+      const ctx = contexts.get(cid);
+      if (!ctx || ctx.closed) return;
+      if (!ctx.inFlight && ctx.queue.length === 0) {
+        releaseTrackedResource(ctx, id);
+        return;
+      }
+      ctx.queue.push({ kind: 'releaseResource', seq: ++ctx.seq, id });
+      drainContext(ctx);
+    },
+    onUploadError(fn) {
+      if (typeof fn !== 'function') return () => {};
+      uploadErrorListeners.add(fn);
+      return () => { uploadErrorListeners.delete(fn); };
+    },
     stats() {
       let queued = 0;
-      for (const ctx of contexts.values()) queued += ctx.queue.length;
+      let trackedResources = 0;
+      for (const ctx of contexts.values()) {
+        queued += ctx.queue.length;
+        trackedResources += ctx.resources.size;
+      }
       return {
         session,
         asyncLargePcm,
@@ -511,6 +551,7 @@
         bufferedPcmUploads,
         bufferedPcmBytes,
         queued,
+        trackedResources,
         ...stats,
       };
     },

@@ -23,8 +23,10 @@ fi
 
 DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
-APP_DIR="${DATA_HOME}/XenSonar/app"
+XEN_DATA_DIR="${DATA_HOME}/XenSonar"
+APP_DIR="${XEN_DATA_DIR}/app"
 DST_BIN="${APP_DIR}/XenSonar"
+LOCK_FILE="${XEN_DATA_DIR}/.update.lock"
 DESKTOP_DIR="${DATA_HOME}/applications"
 DESKTOP_FILE="${DESKTOP_DIR}/xensonar.desktop"
 
@@ -59,6 +61,31 @@ if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&
   USE_GUI=1
 fi
 
+# Prevent two concurrent installs/updates (or an in-app update + install.sh) from colliding.
+mkdir -p "${XEN_DATA_DIR}"
+LOCK_HELD=0
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"${LOCK_FILE}"
+  if ! flock -n 9; then
+    BUSY_MSG="Another XenSonar installation or update is already in progress. Please wait until it finishes."
+    if [ "${AUTO_YES}" -eq 0 ] && [ "${USE_GUI}" -eq 1 ]; then
+      zenity --warning --title="XenSonar update already running" --text="${BUSY_MSG}" --width=420 2>/dev/null || true
+    else
+      echo "${BUSY_MSG}" >&2
+    fi
+    exit 1
+  fi
+  LOCK_HELD=1
+fi
+
+TMP_BIN=""
+TMP_DESKTOP=""
+cleanup_tmp() {
+  [ -n "${TMP_BIN}" ] && rm -f "${TMP_BIN}" 2>/dev/null || true
+  [ -n "${TMP_DESKTOP}" ] && rm -f "${TMP_DESKTOP}" 2>/dev/null || true
+}
+trap cleanup_tmp EXIT
+
 if [ "${HAS_EXISTING}" -eq 1 ]; then
   TITLE="Update XenSonar in your applications?"
   MSG="Installed version: ${OLD_LABEL}"$'\n'"New version:       ${NEW_LABEL}"$'\n\n'"Replace your installed XenSonar with ${NEW_LABEL}?"$'\n'"Your settings, projects, rack and plug-ins will be kept.${DEB_NOTE}"
@@ -83,19 +110,29 @@ if [ "${AUTO_YES}" -eq 0 ]; then
   fi
 fi
 
-# Close any running XenSonar instance cleanly so the newly installed build actually starts.
-if pgrep -x XenSonar >/dev/null 2>&1; then
+# Close any running XenSonar instance cleanly and wait for it to finish releasing audio/WebKit handles
+# before launching the updated build, so two instances never collide during startup.
+STILL_RUNNING=0
+if command -v pgrep >/dev/null 2>&1 && pgrep -x XenSonar >/dev/null 2>&1; then
   pkill -TERM -x XenSonar >/dev/null 2>&1 || true
-  for _ in 1 2 3 4 5 6; do
+  for _ in $(seq 1 30); do
     pgrep -x XenSonar >/dev/null 2>&1 || break
-    sleep 0.4
+    sleep 0.5
   done
+  if pgrep -x XenSonar >/dev/null 2>&1; then
+    STILL_RUNNING=1
+  else
+    # Brief settle beat for WebKitGTK child processes, loopback socket, and PipeWire/ALSA handles.
+    sleep 0.4
+  fi
 fi
 
 mkdir -p "${APP_DIR}" "${DESKTOP_DIR}"
-cp -f "${SRC_BIN}" "${APP_DIR}/XenSonar.new"
-chmod 0755 "${APP_DIR}/XenSonar.new"
-mv -f "${APP_DIR}/XenSonar.new" "${DST_BIN}"
+TMP_BIN="${APP_DIR}/XenSonar.new.$$"
+cp -f "${SRC_BIN}" "${TMP_BIN}"
+chmod 0755 "${TMP_BIN}"
+mv -f "${TMP_BIN}" "${DST_BIN}"
+TMP_BIN=""
 
 ICON_PATH="${APP_DIR}/xensonar.png"
 if [ -f "${SRC_ICON}" ]; then
@@ -109,7 +146,8 @@ printf '%s\n' "${NEW_VER}" > "${APP_DIR}/version.txt"
 printf '%s\n' "${NEW_BUILD:-${NEW_VER}}" > "${APP_DIR}/build.txt"
 rm -f "${CONFIG_HOME}/XenSonar/integration.txt"
 
-cat > "${DESKTOP_FILE}" <<EOF
+TMP_DESKTOP="${DESKTOP_FILE}.new.$$"
+cat > "${TMP_DESKTOP}" <<EOF
 [Desktop Entry]
 Type=Application
 Name=XenSonar
@@ -120,14 +158,25 @@ Categories=AudioVideo;Audio;Music;
 StartupWMClass=XenSonar
 Terminal=false
 EOF
-chmod 0755 "${DESKTOP_FILE}"
+chmod 0755 "${TMP_DESKTOP}"
+mv -f "${TMP_DESKTOP}" "${DESKTOP_FILE}"
+TMP_DESKTOP=""
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q "${DESKTOP_DIR}" >/dev/null 2>&1 || true
 fi
 
+# Release the update lock before spawning XenSonar so the child never inherits the lock FD.
+if [ "${LOCK_HELD}" -eq 1 ]; then
+  flock -u 9 2>/dev/null || true
+  exec 9>&-
+  LOCK_HELD=0
+fi
+
 DONE_MSG="XenSonar ${NEW_LABEL} is now installed in your applications menu."$'\n'"You can safely delete this downloaded folder."
-if [ "${NO_LAUNCH}" -eq 0 ]; then
+if [ "${STILL_RUNNING}" -eq 1 ]; then
+  DONE_MSG="XenSonar ${NEW_LABEL} has been installed, but an earlier XenSonar instance is still closing."$'\n'"Please close it first and then start XenSonar from your applications menu."
+elif [ "${NO_LAUNCH}" -eq 0 ]; then
   nohup "${DST_BIN}" >/dev/null 2>&1 &
   disown || true
 fi

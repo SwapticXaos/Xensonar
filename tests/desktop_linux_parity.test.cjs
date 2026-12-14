@@ -647,6 +647,166 @@ test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive 
   assert.equal(backPrevented, true);
 });
 
+test('Linux desktop update/startup hardening: shared .update.lock, off-thread integration, mandala-gated prewarm & install.sh lock exclusivity', async () => {
+  const { execFileSync, spawn } = require('node:child_process');
+  const os = require('node:os');
+
+  // 1. C++ contracts: off-thread LinuxIntegration + shared .update.lock + ShellComponent boot-mandala gate + restart lock wait
+  const linuxInt = read('native/desktop/Source/LinuxIntegration.cpp');
+  const shellH = read('native/desktop/Source/ShellComponent.h');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const webAudioOut = read('native/desktop/Source/WebAudioOutput.cpp');
+  const installShSrc = read('native/desktop/packaging/linux/install.sh');
+
+  assert.match(linuxInt, /struct ScopedUpdateLock/);
+  assert.match(linuxInt, /\.update\.lock/);
+  assert.match(linuxInt, /O_CLOEXEC/);
+  assert.match(linuxInt, /::flock \(fd, LOCK_EX \| LOCK_NB\)/);
+  assert.match(linuxInt, /updateFlowActive\.exchange/);
+  assert.match(linuxInt, /XenSonar\.new\./);
+  assert.match(shellH, /setOnBootSettled/);
+  assert.match(shellCpp, /window\.__XenBoot\.isBooting\(\)/);
+  assert.match(shellCpp, /fireBootSettled\(\)/);
+  assert.match(mainCpp, /setOnBootSettled\s*\(triggerLinuxIntegration\)/);
+  assert.doesNotMatch(mainCpp, /callAfterDelay\s*\(\s*2500\s*,[\s\S]*offerIfUseful/, 'must not fire LinuxIntegration blindly at 2.5s mid-mandala');
+  assert.match(webAudioOut, /\.update\.lock/);
+  assert.match(installShSrc, /LOCK_FILE="\$\{XEN_DATA_DIR\}\/\.update\.lock"/);
+  assert.match(installShSrc, /flock -n 9/);
+  assert.match(installShSrc, /STILL_RUNNING=1/);
+  assert.match(installShSrc, /exec 9>&-/);
+
+  // 2. Runtime install.sh lock exclusivity test (when .update.lock is held, concurrent install.sh fails cleanly without touching files)
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-lock-test-'));
+  try {
+    const pkgDir = path.join(tmpRoot, 'XenSonar-0.2.2-test');
+    const fakeHome = path.join(tmpRoot, 'home');
+    const dataDir = path.join(fakeHome, '.local/share/XenSonar');
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.mkdirSync(dataDir, { recursive: true });
+    const installSh = path.join(ROOT, 'native/desktop/packaging/linux/install.sh');
+    fs.copyFileSync(installSh, path.join(pkgDir, 'install.sh'));
+    fs.chmodSync(path.join(pkgDir, 'install.sh'), 0o755);
+    fs.writeFileSync(path.join(pkgDir, 'XenSonar'), '#!/bin/sh\necho v2\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(pkgDir, 'xensonar.png'), 'PNGDATA2');
+    fs.writeFileSync(path.join(pkgDir, 'VERSION.txt'), 'VERSION=0.2.2\nBUILD_ID=test-lock\n');
+
+    const lockFile = path.join(dataDir, '.update.lock');
+    const env = {
+      PATH: process.env.PATH,
+      HOME: fakeHome,
+      XDG_DATA_HOME: path.join(fakeHome, '.local/share'),
+      XDG_CONFIG_HOME: path.join(fakeHome, '.config'),
+    };
+
+    // Hold lock in a short-lived flock subprocess if flock is available
+    let hasFlock = false;
+    try { execFileSync('sh', ['-c', 'command -v flock >/dev/null 2>&1']); hasFlock = true; } catch (_) {}
+    if (hasFlock) {
+      const holder = spawn('flock', ['-x', lockFile, 'sh', '-c', 'echo READY; sleep 8'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      try {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('flock holder did not start')), 3000);
+          holder.stdout.on('data', (chunk) => {
+            if (String(chunk).includes('READY')) { clearTimeout(timer); resolve(); }
+          });
+          holder.on('error', (err) => { clearTimeout(timer); reject(err); });
+        });
+
+        let failedWhileLocked = false;
+        let errOut = '';
+        try {
+          execFileSync('bash', [path.join(pkgDir, 'install.sh'), '--yes', '--no-launch'], { env, stdio: 'pipe' });
+        } catch (err) {
+          failedWhileLocked = true;
+          errOut = String(err.stderr || err.message || '');
+        }
+        assert.equal(failedWhileLocked, true, 'concurrent install.sh must refuse to run while .update.lock is held');
+        assert.match(errOut, /already in progress/i);
+        assert.equal(fs.existsSync(path.join(dataDir, 'app/XenSonar')), false, 'locked run must not partially write app binary');
+      } finally {
+        holder.kill('SIGTERM');
+        await new Promise((r) => holder.once('close', r));
+      }
+    }
+
+    // After lock release, install.sh succeeds cleanly and leaves no staging temp files
+    execFileSync('bash', [path.join(pkgDir, 'install.sh'), '--yes', '--no-launch'], { env, stdio: 'pipe' });
+    assert.ok(fs.existsSync(path.join(dataDir, 'app/XenSonar')));
+    const leftovers = fs.readdirSync(path.join(dataDir, 'app')).filter((n) => n.includes('.new.'));
+    assert.deepEqual(leftovers, [], 'no temporary XenSonar.new.* staging files left behind');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+
+  // 3. Runtime desktop_bridge.js DESKTOP-PREWARM-01 mandala gate: never prewarm or hover-prefetch while __XenBoot is booting
+  let booting = true;
+  let resolveReady;
+  const whenReady = new Promise((res) => { resolveReady = res; });
+  const loaded = [];
+  const docListeners = [];
+  const winListeners = [];
+  const sandbox = {
+    console, setTimeout, clearTimeout, URL, Blob, File, DOMException, Uint8Array, Float32Array, Promise,
+    EventTarget: class { addEventListener() {} removeEventListener() {} dispatchEvent() { return true; } },
+    Event: class { constructor(t) { this.type = t; } },
+    AudioNode: class { connect(d) { return d; } disconnect(d) { return d; } },
+    AudioDestinationNode: class {},
+    location: { href: 'http://127.0.0.1:47613/', origin: 'http://127.0.0.1:47613', reload() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => 5000 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    navigator: { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15' },
+    getSelection: () => '',
+    document: {
+      readyState: 'complete',
+      hidden: false,
+      documentElement: { appendChild() {}, style: {}, classList: { add() {}, remove() {}, contains: () => false } },
+      head: { appendChild() {}, lastElementChild: null },
+      getElementById: () => null,
+      createElement: () => ({ style: {} }),
+      addEventListener(t, fn, cap) { docListeners.push({ t, fn, cap }); },
+      removeEventListener() {},
+    },
+    __XenBoot: {
+      isBooting: () => booting,
+      isHolding: () => false,
+      whenReady,
+    },
+    __XenLazyLoader: {
+      isLoaded: () => false,
+      loadRoom: (k) => { loaded.push(['room', k]); },
+      loadChunk: (k) => { loaded.push(['chunk', k]); },
+    },
+    __xenDesktopToken: 'tok',
+    __JUCE__: { backend: { addEventListener() {}, emitEvent() {} }, postMessage: (m) => m },
+    addEventListener(t, fn, cap) { winListeners.push({ t, fn, cap }); },
+    removeEventListener() {},
+  };
+  sandbox.window = sandbox;
+  sandbox.URL.createObjectURL = () => 'blob:http://127.0.0.1:47613/tap';
+
+  vm.runInNewContext(read('native/desktop/Resources/desktop_bridge.js'), sandbox, { filename: 'desktop_bridge.js' });
+
+  // Hovering a room tab while the mandala is still booting must NOT trigger synchronous room eval
+  const hoverListener = docListeners.find((l) => l.t === 'pointerenter');
+  assert.ok(hoverListener);
+  const fakeBtn = {
+    closest: () => fakeBtn,
+    getAttribute: (k) => (k === 'data-room' ? 'lab' : null),
+    textContent: 'Spectral Forge',
+  };
+  hoverListener.fn({ target: fakeBtn });
+  assert.deepEqual(loaded, [], 'hover prefetch must stay paused while boot mandala is active');
+
+  // Once the loading mandala settles, hover prefetch is immediately allowed
+  booting = false;
+  resolveReady();
+  await Promise.resolve();
+  hoverListener.fn({ target: fakeBtn });
+  assert.deepEqual(loaded, [['room', 'lab']], 'hover prefetch resumes once boot mandala settles');
+});
+
 
 
 

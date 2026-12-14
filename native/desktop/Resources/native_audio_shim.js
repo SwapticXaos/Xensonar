@@ -217,7 +217,11 @@
         if (!ctx) return;
         ctx._nodes?.delete(id);
         ctx._forgetCopy(id);
-        if (ctx.state !== 'closed') ctx._send(['release', id]);
+        ctx._wavePreviews?.delete(id);
+        if (ctx.state !== 'closed') {
+          ctx._send(['release', id]);
+          ctx._transport?.releaseResource?.(cid, id);
+        }
       })
     : null;
 
@@ -1244,6 +1248,10 @@
       this._pendingCancelHold = new Map();
       this._live = new Map();
       this._nodes = new Map();          // id -> WeakRef(node) for events
+      this._wavePreviews = new Map();   // id -> { id, released, failed, onError, preview }
+      this._unsubUploadError = typeof this._transport.onUploadError === 'function'
+        ? this._transport.onUploadError((err) => this._onUploadError(err))
+        : null;
       const info = this._transport.open(this._cid, {
         sampleRate: options.sampleRate || 0, latencyHint: options.latencyHint || 'interactive', channels: 2,
       }) || {};
@@ -1263,6 +1271,30 @@
       this.audioWorklet = new NativeAudioWorklet(this);
       this.listener = null;
       if (info.autoStart !== false) Promise.resolve().then(() => this.resume());
+    }
+    _onUploadError(err) {
+      if (!err || err.cid !== this._cid) return;
+      const affected = [err.id];
+      if (Array.isArray(err.abortedIds)) {
+        for (const item of err.abortedIds) {
+          const aid = (item && typeof item === 'object') ? item.id : item;
+          if (aid != null && !affected.includes(aid)) affected.push(aid);
+        }
+      }
+      for (const id of affected) {
+        this._forgetCopy(id);
+        const entry = this._wavePreviews.get(id);
+        if (entry) {
+          this._wavePreviews.delete(id);
+          entry.failed = true;
+          entry.released = true;
+          try { registry?.unregister(entry.preview); } catch (_) {}
+          this._transport.releaseResource?.(this._cid, id);
+          if (typeof entry.onError === 'function') {
+            try { entry.onError({ ...err, id, previewFailed: true }); } catch (_) {}
+          }
+        }
+      }
     }
     _send(cmd, coalescible = false) {
       if (this._closing || this._state === 'closed') return;
@@ -1533,6 +1565,15 @@
       this._active.clear();
       this._live.clear();
       this._nodes.clear();
+      if (this._unsubUploadError) {
+        try { this._unsubUploadError(); } catch (_) {}
+        this._unsubUploadError = null;
+      }
+      for (const entry of this._wavePreviews.values()) {
+        entry.released = true;
+        try { registry?.unregister(entry.preview); } catch (_) {}
+      }
+      this._wavePreviews.clear();
       this._comparisonCopies.clear();
       this._comparisonBytes = 0;
       this._closePromise = Promise.resolve(this._transport.close(this._cid)).then(() => {
@@ -1556,8 +1597,8 @@
     createConstantSource() { return this._track(new NativeConstantSourceNode(this)); }
     // Private Wave Editor API. The transport synchronously acquires the PCM.
     // Every version has its own ID so an earlier bind cannot resolve to a later upload.
-    _prepareWavePreview(channels, sampleRate) {
-      if (this.state === 'closed') throw new DOMException('context is closed', 'InvalidStateError');
+    _prepareWavePreview(channels, sampleRate, opts = null) {
+      if (this.state === 'closed' || this._closing) throw new DOMException('context is closed', 'InvalidStateError');
       const length = channels[0]?.length;
       if (!length || channels.length > 2 || !Number.isFinite(sampleRate) || sampleRate <= 0 ||
           channels.some(c => !(c instanceof Float32Array) || c.length !== length))
@@ -1565,22 +1606,39 @@
       const id = this._nextId++;
       this._flush();
       this._transport.upload(this._cid, id, sampleRate, length, channels);
-      let released = false;
+      const entry = {
+        id,
+        released: false,
+        failed: false,
+        onError: opts && typeof opts.onError === 'function' ? opts.onError : null,
+        preview: null,
+      };
       const preview = {
+        id,
         duration: length / sampleRate,
+        get failed() { return entry.failed; },
+        get released() { return entry.released; },
         createSource: () => {
-          if (released || this.state === 'closed') throw new DOMException('Preview expired', 'InvalidStateError');
+          if (entry.failed) throw new DOMException('Preview upload failed', 'InvalidStateError');
+          if (entry.released || this.state === 'closed' || this._closing) throw new DOMException('Preview expired', 'InvalidStateError');
           const source = this.createBufferSource();
           this._send(['prop', source._id, 'buffer', id]);
           return source;
         },
         dispose: () => {
-          if (released) return;
-          released = true;
-          registry?.unregister(preview);
-          if (this.state !== 'closed') this._send(['release', id]);
+          if (entry.released) return;
+          entry.released = true;
+          this._wavePreviews.delete(id);
+          try { registry?.unregister(preview); } catch (_) {}
+          if (this.state !== 'closed' && !this._closing) {
+            this._send(['release', id]);
+            this._flush();
+            this._transport.releaseResource?.(this._cid, id);
+          }
         },
       };
+      entry.preview = preview;
+      this._wavePreviews.set(id, entry);
       registry?.register(preview, { cid: this._cid, id }, preview);
       return preview;
     }

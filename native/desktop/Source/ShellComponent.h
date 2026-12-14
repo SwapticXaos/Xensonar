@@ -20,6 +20,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void notifyWindowState();
+    void setOnBootSettled (std::function<void()> cb);
 
     using SaveCallback = std::function<void (bool ok, bool cancelled, const juce::String& savedName, const juce::String& error)>;
     void saveUploadedFile (const juce::File& tempFile, const juce::String& suggestedName, bool selftestMode, SaveCallback done);
@@ -27,6 +28,7 @@ public:
 private:
     void timerCallback() override;
     void onPageProbe (const juce::StringArray& tokens, const juce::String& raw);
+    void fireBootSettled();
     void runSelfTest();
     void applyBrowserBoundsNow();
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
@@ -60,7 +62,9 @@ private:
     };
     std::vector<std::shared_ptr<PendingSave>> activeSaves;
     juce::String pageUrl;
-    bool selfTest = false, ready = false, reloadedForBridge = false;
+    std::function<void()> onBootSettled;
+    bool selfTest = false, ready = false, reloadedForBridge = false, bootSettled = false;
+    juce::uint32 readyAtMs = 0;
     juce::uint32 lastLogged = 0;
     juce::uint32 lastBrowserResizeMs = 0;
     ResizePacer resizePacer { *this };

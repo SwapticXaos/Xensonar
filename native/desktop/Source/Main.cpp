@@ -986,9 +986,23 @@ public:
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
         });
 
-        // Linux portable folder: offer once to add XenSonar to the applications menu (no-op elsewhere)
-        juce::Timer::callAfterDelay (2500, [this] { if (main != nullptr) LinuxIntegration::offerIfUseful (main.get()); });
-        LinuxIntegration::markFilesWithIcon();   // Linux: the program file and its folder show XenSonar's icon
+        // Linux portable folder: run integration/update check & icon tagging only after the loading mandala settles
+        // so startup audio/WebView/workspace restoration never collides with update I/O or dialogs.
+        auto triggerLinuxIntegration = [this]
+        {
+            if (linuxIntegrationTriggered || main == nullptr)
+                return;
+            linuxIntegrationTriggered = true;
+            LinuxIntegration::offerIfUseful (main.get());
+            LinuxIntegration::markFilesWithIcon();   // Linux: the program file and its folder show XenSonar's icon
+        };
+        if (auto* s = main->getShell())
+            s->setOnBootSettled (triggerLinuxIntegration);
+        juce::Timer::callAfterDelay (18000, [this, triggerLinuxIntegration]
+        {
+            if (juce::JUCEApplication::getInstance() == this)
+                triggerLinuxIntegration();
+        });
     }
 
     void shutdown() override
@@ -1039,6 +1053,7 @@ public:
 
 private:
     bool quitRetryScheduled = false;
+    bool linuxIntegrationTriggered = false;
     std::shared_ptr<xen::SpectrogramJobRegistry> spectrogramJobs;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;

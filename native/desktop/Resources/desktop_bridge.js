@@ -771,8 +771,13 @@
         return false;
       }
     };
+    const isBootActive = () => !!(window.__XenBoot && (
+      (typeof window.__XenBoot.isBooting === 'function' && window.__XenBoot.isBooting())
+      || (typeof window.__XenBoot.isHolding === 'function' && window.__XenBoot.isHolding())
+    ));
     const isPlaybackOrInputBusy = () => {
       if (window.__xenDesktopSelfTest || window.__xenSelfTestReport || document.hidden) return true;
+      if (isBootActive()) return true;
       if ((window.__xenNativeAudioPressure || 0) > 0.15) return true;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return true;
       if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < 1400) return true;
@@ -788,7 +793,7 @@
       prewarmScheduled = true;
       setTimeout(() => {
         prewarmScheduled = false;
-        // Skip during automated self-tests, active playback/playheads, user gestures, or audio load
+        // Skip during automated self-tests, active boot mandala/restoration, playback/playheads, user gestures, or audio load
         if (isPlaybackOrInputBusy()) {
           scheduleNext(1200);
           return;
@@ -802,7 +807,7 @@
             const [kind, key] = prewarmQueue[prewarmIdx++];
             if (warmOne(kind, key)) break;
           }
-          if (prewarmIdx < prewarmQueue.length) scheduleNext(650);
+          if (prewarmIdx < prewarmQueue.length) scheduleNext(850);
           else {
             detachInputTrackers();
             maybeDetachHoverPrefetch();
@@ -830,7 +835,7 @@
       return null;
     };
     const onHoverPrefetch = (ev) => {
-      if (window.__xenSelfTestReport) return;
+      if (window.__xenSelfTestReport || isBootActive()) return;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return;
       const room = roomByLabel(ev.target);
       if (room) warmOne('room', room);
@@ -839,8 +844,19 @@
     document.addEventListener('pointerenter', onHoverPrefetch, true);
     document.addEventListener('focusin', onHoverPrefetch, true);
     maybeDetachHoverPrefetch();
-    window.addEventListener('load', () => scheduleNext(1800), { once: true });
-    if (document.readyState === 'complete') scheduleNext(1800);
+    let prewarmStarted = false;
+    const startPrewarmAfterBoot = () => {
+      if (prewarmStarted) return;
+      prewarmStarted = true;
+      const readyPromise = window.__XenBoot && window.__XenBoot.whenReady;
+      if (readyPromise && typeof readyPromise.then === 'function') {
+        readyPromise.then(() => scheduleNext(1800), () => scheduleNext(1800));
+      } else {
+        scheduleNext(1800);
+      }
+    };
+    window.addEventListener('load', startPrewarmAfterBoot, { once: true });
+    if (document.readyState === 'complete') startPrewarmAfterBoot();
   }
 
   /* The NATIVE RACK / ROUTE buttons moved into the page's header (desktop menu where the browser shows "Download App",

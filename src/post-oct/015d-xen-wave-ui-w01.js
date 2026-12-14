@@ -12,7 +12,21 @@ const sliceYield=(()=>{let ch=null;const waits=[];return()=>new Promise(resolve=
 function releaseWavePreview(editor) {
   const cached = editor._previewBufCache;
   editor._previewBufCache = null;
+  if (cached && editor._activePreviewBuffer === cached.buffer) editor._activePreviewBuffer = null;
   if (cached?.native) cached.buffer.dispose();
+}
+
+function handleWavePreviewUploadError(editor, failedBuf) {
+  if (!editor) return;
+  if (editor._previewBufCache?.buffer === failedBuf) {
+    editor._previewBufCache = null;
+  }
+  if (editor._activePreviewBuffer === failedBuf && (editor.audioNode || editor._previewPreparing)) {
+    editor._activePreviewBuffer = null;
+    editor.stopAudio({ keepContext: true });
+    editor.syncPlayButtonUI?.();
+    editor.setStatus?.('Native preview upload failed — press Play to retry.');
+  }
 }
 
 function wavePreviewSource(editor, cs, sr, previewRev, mode) {
@@ -23,9 +37,16 @@ function wavePreviewSource(editor, cs, sr, previewRev, mode) {
   let bc = editor._previewBufCache;
   if (!(bc && bc.ctx === ctx && bc.sr === sr && bc.ch === cs.length && bc.c0 === c0 && bc.c1 === c1
       && bc.len === c0.length && bc.previewRev===previewRev && bc.mode === mode
-      && bc.state === state && bc.revision === revision && bc.session === session)) {
+      && bc.state === state && bc.revision === revision && bc.session === session
+      && !(bc.native && (bc.buffer?.failed || bc.buffer?.released)))) {
     const native = ctx.__xenNative && typeof ctx._prepareWavePreview === 'function' && cs.length <= 2;
-    const buffer = native ? ctx._prepareWavePreview(cs, sr) : ctx.createBuffer(cs.length, c0.length, sr);
+    let preparedRef = null;
+    const buffer = native
+      ? ctx._prepareWavePreview(cs, sr, {
+          onError: () => handleWavePreviewUploadError(editor, preparedRef),
+        })
+      : ctx.createBuffer(cs.length, c0.length, sr);
+    preparedRef = buffer;
     if (!native) cs.forEach((channel, index) => buffer.copyToChannel(channel, index));
     releaseWavePreview(editor);
     bc = editor._previewBufCache = {
@@ -264,7 +285,7 @@ class Editor{
  changeWorkspace(which){
   if(which===this.activeWorkspace){this.drawScratchpad();return true}
   if(which==='scratch'&&!this.scratchContext){this.setStatus('Copy audio in the project and choose Paste to Scratchpad first — or click Stamp → Pad.');return false}
-  this.abort('choice');this.stopAudio();this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.closeMixPane();
+  this.abort('choice');this.stopAudio();releaseWavePreview(this);this.cancelEditGesture?.();this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.closeMixPane();
   const savedPaint=this.paint?.saveWorkspaceState?.()||null;
   const outSnap={...this.workspaceSnapshot(),paintState:savedPaint};
   if(this.activeWorkspace==='project')this.projectContext=outSnap;
@@ -304,7 +325,7 @@ class Editor{
   this.scratchPeakAsset=null;
   if(this.activeWorkspace==='scratch'){
    if(!preservedPriorAudio)this.paint?.discard?.(null);
-   this.abort('choice');this.stopAudio();
+   this.abort('choice');this.stopAudio();releaseWavePreview(this);
    if(!preservedPriorAudio)this.releaseOfflineEQState?.();
    this.doc=doc;this.nodes=[];this.activeNode=null;this.channel='all';this.maskVertical={top:0,bottom:1};this.bypass=false;this.lastResult=null;this.activeParam=null;this.curveHistory=null;
    this.scratchStampMeta=stampMeta||null;
@@ -1343,7 +1364,7 @@ class Editor{
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
- setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.paint?.closeDonorPopover?.();this.paint?.closeStampPerspective?.();this.paint?.closeLoupePopover?.();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio()}
+ setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.paint?.closeDonorPopover?.();this.paint?.closeStampPerspective?.();this.paint?.closeLoupePopover?.();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio();releaseWavePreview(this)}
  setStatus(text){this.clearP5Warning();this.status=text;if(this.statusElement)this.statusElement.textContent=text}
  clearP5Warning(){if(this.p5WarningTimer!=null){root.clearTimeout(this.p5WarningTimer);this.p5WarningTimer=null}this.statusElement?.classList.remove('xwe-p5-warning')}
  async commitPendingSpectral(operation='Action'){
@@ -1459,7 +1480,7 @@ class Editor{
   }
   if(this.activeWorkspace==='scratch'){
    this.retainExpandedScratchHeight();
-   this.abort();this.doc=next;this.lastResult=null;
+   this.abort();this.stopAudio();releaseWavePreview(this);this.doc=next;this.lastResult=null;
    if(!preserveChain){this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;}
    this.scratchContext={...this.workspaceSnapshot(),paintState:null};
    this.paint?.docChanged?.();
@@ -1468,7 +1489,7 @@ class Editor{
   }
   const prevDoc=this.doc,prevAsset=(this.committedAsset&&this.committedAsset===this.source?.sourceAsset)?this.committedAsset:(this.source?.sourceAsset||null);
   if(prevAsset&&prevDoc?.audioStateId)spectralApi()?.linkState?.(prevAsset,prevDoc.audioStateId);
-  this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.abort();this.stopAudio();root.__XenWaveGoldenFx?.stop();this.doc=next;
+  this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.abort();this.stopAudio();releaseWavePreview(this);root.__XenWaveGoldenFx?.stop();this.doc=next;
   if(next.channels.length===1&&this.channel==='R')this.channel='all';
   this.lastResult=null;
   if(!preserveChain){this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;}
@@ -1676,7 +1697,7 @@ class Editor{
   this.cancelAutoOpen();
   if(persist&&viewPrefs.editorOpen){viewPrefs.editorOpen=false;saveViewPrefs()}
   if(globalThis.__XenMultitrackRoundTrip?.bound(this)){globalThis.__XenMultitrackRoundTrip.cancel('Wave Editor closed without applying the linked Multitrack edit.');window.dispatchEvent(new CustomEvent('xensonar:multitrack:roundtrip-navigate',{detail:{room:'MULTITRACK'}}));}
-   this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();this.cancelEditGesture?.();this.closeSendPopover();this.closeMixPane();
+   this.goldenMoveArmed=false;this.goldenGesture=null;this.goldenSnapshot=null;root.__XenWaveGoldenFx?.stop();this.hideGoldenInsertEdge();this.stopBluePan();this.stopRangeStep();this.clearP5Warning();this.abort();this.tonalAbort?.abort();this.stopAudio();releaseWavePreview(this);this.cancelEditGesture?.();this.closeSendPopover();this.closeMixPane();
   const wasOpen=!!this.overlay;
   if(this.activeWorkspace==='scratch')this.changeWorkspace('project');
   this.paint?.unmount();this.toolbarObserver?.disconnect();this.toolbarObserver=null;this.scratchResizeObserver?.disconnect();this.scratchResizeObserver=null;if(this.scratchResizeFrame){root.cancelAnimationFrame?.(this.scratchResizeFrame);this.scratchResizeFrame=0}this.overlay?.remove();this.overlay=null;this.dialog=null;this.goldenMoveGroup=null;this.viewGroup=null;this.viewProfileSelect=null;this.rangeControls=null;this.rangeGroup=null;this.rangeIcon=null;this.rangeUnitToggle=null;this.rangeEndUnitToggle=null;this.rangeExpandGroup=null;for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas,this.meterCanvas])if(canvas)delete canvas.dataset.xweHoverHit;this.hoverChannelLabel=null;
@@ -3007,7 +3028,7 @@ class Editor{
   this.syncPlayButtonUI();
   this.updatePlayheads(perfNow*1000);
  }
- stopAudio(opts={}){this._previewPreparing=false;const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,oldStopGain=this.audioStopGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{old.onended=null}catch{}const canFade=oldStopGain&&ctx&&ctx.state==='running'&&typeof oldStopGain.gain?.setValueAtTime==='function'&&typeof oldStopGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.008;oldStopGain.gain.setValueAtTime(1,t0);oldStopGain.gain.linearRampToValueAtTime(0,t0+.012);old.stop(t0+.018);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}},80)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
+ stopAudio(opts={}){this._previewPreparing=false;this._activePreviewBuffer=null;const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,oldStopGain=this.audioStopGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{old.onended=null}catch{}const canFade=oldStopGain&&ctx&&ctx.state==='running'&&typeof oldStopGain.gain?.setValueAtTime==='function'&&typeof oldStopGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.008;oldStopGain.gain.setValueAtTime(1,t0);oldStopGain.gain.linearRampToValueAtTime(0,t0+.012);old.stop(t0+.018);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}},80)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -3352,7 +3373,7 @@ class Editor{
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
    }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const AC=root.AudioContext||root.webkitAudioContext;const wasCold=!this.audioContext||this.audioContext.state!=='running';this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0];
    const {node,buffer}=wavePreviewSource(this,cs,sr,previewRev,mode);
-   const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.008,t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
+   const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.008,t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this._activePreviewBuffer=buffer;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this._activePreviewBuffer=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this._activePreviewBuffer=null;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
