@@ -128,6 +128,7 @@ juce_add_binary_data(XenSonarWeb SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_bridge.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/native_audio_shim.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/native_audio_transport.js
+  ${CMAKE_CURRENT_SOURCE_DIR}/Resources/desktop_selftest_runner.js
   ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
   ${CMAKE_CURRENT_SOURCE_DIR}/tests/selftest_basic.js
   ${XEN_EXTRA_BINARY_DATA})

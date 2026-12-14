@@ -13,6 +13,7 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
 {
     setOpaque (true);
     selfTest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
+    pageUrl = url;
     browser = std::make_unique<juce::WebBrowserComponent> (makeOptions());
     addAndMakeVisible (*browser);
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -43,12 +44,16 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
         if (browser) browser->emitEventIfBrowserIsVisible ("xenWavePluginChanged", payload);
     };
     xenLog ("web view created, loading " + url);
-    pageUrl = url;
     browser->goToURL (url);
-    startTimer (500);   // timerCallback: bridge watchdog, self-test start, progress log
+   #if JUCE_WINDOWS
+    startTimer (500); // Recover the first navigation if WebView2 has not installed its document scripts yet.
+   #else
+    if (! selfTest)
+        startTimer (500); // Tests announce progress via the bridge without WebKit evaluation requests.
+   #endif
 }
 
-void ShellComponent::runSelfTest()
+juce::String ShellComponent::makeSelfTestScript() const
 {
     // the test script: XEN_DESKTOP_SELFTEST_SCRIPT (a file) or the built-in basic probe; it ends with __xenSelfTestReport (result)
     const auto scriptEnv = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_SCRIPT", {}).trim();
@@ -59,24 +64,12 @@ void ShellComponent::runSelfTest()
     const bool fromFile = file.existsAsFile();
     const auto body = fromFile ? file.loadFileAsString()
                                : juce::String::fromUTF8 (BinaryData::selftest_basic_js, BinaryData::selftest_basic_jsSize);
-    xenLog ("self-test script starts (" + (fromFile ? file.getFileName() : juce::String ("builtin:selftest_basic.js"))
+    xenLog ("self-test script registered (" + (fromFile ? file.getFileName() : juce::String ("builtin:selftest_basic.js"))
             + ", " + juce::String ((int) body.getNumBytesAsUTF8()) + " bytes)");
-    // Defer the async entry by one macrotask so evaluateJavascript finishes cleanly before any native IPC,
-    // AudioContext creation, or LV2 scan runs (prevents WebKitGTK / WKWebView IPC contention during eval).
-    browser->evaluateJavascript (
-        "window.__xenSelfTestStageLog = s => { try {"
-        " window.__xenSelfTestStage = String(s || '-');"
-        " if (window.__JUCE__ && window.__JUCE__.backend)"
-        "   window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTestStage', params: [window.__xenSelfTestStage], resultId: 999998 });"
-        "} catch (_) {} };\n"
-        "window.__xenSelfTestReport = r => {"
-        " let safe = r;"
-        " try { safe = JSON.parse(JSON.stringify(r)); } catch (_) { safe = { pass: false, fatal: 'report serialization failed' }; }"
-        " window.__JUCE__.backend.emitEvent('__juce__invoke', { name: 'xenSelfTest', params: [safe], resultId: 999999 });"
-        "};\n"
-        "setTimeout(() => { (async () => { try {\n" + body + "\n} catch (e) { window.__xenSelfTestReport({ pass: false, fatal: String(e && e.stack || e) }); } })(); }, 0);\n0;",
-        [] (juce::WebBrowserComponent::EvaluationResult r)
-        { xenLog (r.getError() != nullptr ? "self-test script error: " + r.getError()->message : "self-test script evaluated"); });
+    const auto delay = juce::jmax (1, juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue());
+    const auto runner = juce::String::fromUTF8 (BinaryData::desktop_selftest_runner_js, BinaryData::desktop_selftest_runner_jsSize);
+    return "\n;(() => {\n" + runner + "\nstartDesktopSelfTest (" + juce::JSON::toString (juce::var (pageUrl), true)
+           + ", " + juce::String (delay) + ", async () => {\n" + body + "\n});\n})();\n";
 }
 
 ShellComponent::~ShellComponent()
@@ -260,7 +253,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                                                       .withBackgroundColour (juce::Colour (0xff050608)))
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withNativeIntegrationEnabled()
-        .withUserScript (bridge)
+        .withUserScript (bridge + (selfTest ? makeSelfTestScript() : juce::String()))
         .withUserScript (nativeInfo + transport)
         .withUserScript (shim)
         .withNativeFunction ("xenDesktopInfo", info)
@@ -599,7 +592,7 @@ void ShellComponent::handleIncomingMidiMessage (juce::MidiInput* source, const j
    - WebView2 registers the scripts it injects at document start (JUCE's native integration and desktop_bridge.js)
      asynchronously; the first navigation can run before that and the page then has neither window.__JUCE__ nor
      window.__XenDesktop (seen on the Windows CI runner). A page that finished loading without them is loaded once more.
-   - The self-test (XEN_DESKTOP_SELFTEST) starts XEN_DESKTOP_SELFTEST_DELAY ms after the page and its bridge are ready. */
+   - The document script launches self-tests after mount. The Windows watchdog still handles bridge installation. */
 void ShellComponent::setOnBootSettled (std::function<void()> cb)
 {
     onBootSettled = std::move (cb);
@@ -696,16 +689,6 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
         if (selfTest)
         {
             stopTimer();
-            const auto delay = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue();
-            // Once the app is mounted, schedule the test independently of progress observations.
-            juce::Timer::callAfterDelay (juce::jmax (1, delay), [self = juce::Component::SafePointer<ShellComponent> (this), logProgress]
-            {
-                if (self == nullptr)
-                    return;
-                self->runSelfTest();
-                if (logProgress)
-                    self->startTimer (5000);
-            });
             return;
         }
         if (! mandalaBooting)
