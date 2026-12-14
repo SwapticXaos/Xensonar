@@ -247,6 +247,129 @@ function __xenStarterDemoReferences(){
   {kind:'material',id,name},
   {kind:'rootFollow',id,name}]);
 }
+const __XenStarterDemoLegacyMap=Object.freeze({
+ 'xensonar-starter-random-demo-b-v1':__XenStarterDemoSpecs[1],
+ 'xensonar-starter-random-demo-c-v1':__XenStarterDemoSpecs[2]
+});
+function __xenStarterDemoLegacySpec(id){
+ return typeof id==='string'&&Object.prototype.hasOwnProperty.call(__XenStarterDemoLegacyMap,id)?__XenStarterDemoLegacyMap[id]:null;
+}
+function __xenStarterDemoIsLegacyItem(item){
+ return (item?.kind==='material'||item?.kind==='rootFollow')&&!!__xenStarterDemoLegacySpec(item.id);
+}
+function __xenHasLegacyStarterDemos(row){
+ if(!row||typeof row!=='object')return false;
+ if(Array.isArray(row.items)&&row.items.some(__xenStarterDemoIsLegacyItem))return true;
+ if(Array.isArray(row.songPerformance?.entries)&&row.songPerformance.entries.some(__xenStarterDemoIsLegacyItem))return true;
+ if(Array.isArray(row.loopBarEdits)&&row.loopBarEdits.some(e=>!!__xenStarterDemoLegacySpec(e?.id)))return true;
+ const ui=row.roomSettings?.nParamsUI;
+ if(ui&&(__xenStarterDemoLegacySpec(ui.materialLoopId)||__xenStarterDemoLegacySpec(ui.rootFollowLoopId)))return true;
+ if(row.oneShotFills){
+  for(const role of ['melodic','drum'])if(Array.isArray(row.oneShotFills[role])&&row.oneShotFills[role].some(__xenStarterDemoIsLegacyItem))return true;
+ }
+ return false;
+}
+function __xenRemapLegacyStarterDemoItems(items,colors,fallbackColors){
+ if(!Array.isArray(items)||!items.some(__xenStarterDemoIsLegacyItem))return null;
+ const nextColors=colors?{...colors}:null;
+ const existingKeys=new Set(items.filter(item=>!__xenStarterDemoIsLegacyItem(item)).map(item=>__xenGridKey(item)));
+ const seenKeys=new Set();
+ const nextItems=[];
+ for(const item of items){
+  if(!__xenStarterDemoIsLegacyItem(item)){
+   const key=__xenGridKey(item);
+   if(!seenKeys.has(key)){seenKeys.add(key);nextItems.push(item);}
+   continue;
+  }
+  const spec=__xenStarterDemoLegacySpec(item.id);
+  const next={...item,id:spec.id,name:spec.name};
+  const oldKey=__xenMetaColorKey(item),newKey=__xenMetaColorKey(next);
+  if(nextColors){
+   if(!Object.prototype.hasOwnProperty.call(nextColors,newKey)){
+    const col=nextColors[oldKey]??fallbackColors?.[newKey];
+    if(col)nextColors[newKey]={...col};
+   }
+   delete nextColors[oldKey];
+  }
+  const nextGridKey=__xenGridKey(next);
+  if(!existingKeys.has(nextGridKey)&&!seenKeys.has(nextGridKey)){
+   seenKeys.add(nextGridKey);nextItems.push(next);
+  }
+ }
+ return {items:nextItems,colors:nextColors};
+}
+function __xenRemapLegacyStarterDemoRow(row,fallbackColors){
+ if(!__xenHasLegacyStarterDemos(row))return {row,changed:false};
+ const next=JSON.parse(JSON.stringify(row));
+ let changed=false;
+ const mapped=__xenRemapLegacyStarterDemoItems(next.items,next.colors,fallbackColors);
+ if(mapped){
+  next.items=mapped.items;
+  if(mapped.colors)next.colors=mapped.colors;
+  changed=true;
+ }
+ if(Array.isArray(next.songPerformance?.entries)&&next.songPerformance.entries.some(__xenStarterDemoIsLegacyItem)){
+  const keepKeys=new Set(next.songPerformance.entries.filter(e=>!__xenStarterDemoIsLegacyItem(e)).map(e=>e.kind+'\0'+e.id));
+  const seen=new Set();
+  const entries=[];
+  for(const entry of next.songPerformance.entries){
+   if(!__xenStarterDemoIsLegacyItem(entry)){
+    const key=entry.kind+'\0'+entry.id;
+    if(!seen.has(key)){seen.add(key);entries.push(entry);}
+    continue;
+   }
+   const spec=__xenStarterDemoLegacySpec(entry.id);
+   const key=entry.kind+'\0'+spec.id;
+   if(!keepKeys.has(key)&&!seen.has(key)){seen.add(key);entries.push({...entry,id:spec.id});}
+  }
+  next.songPerformance={...next.songPerformance,entries};
+  changed=true;
+ }
+ if(Array.isArray(next.loopBarEdits)&&next.loopBarEdits.some(e=>!!__xenStarterDemoLegacySpec(e?.id))){
+  const keepIds=new Set(next.loopBarEdits.filter(e=>!__xenStarterDemoLegacySpec(e?.id)).map(e=>e.id));
+  const seen=new Set();
+  const edits=[];
+  for(const edit of next.loopBarEdits){
+   const spec=__xenStarterDemoLegacySpec(edit?.id);
+   if(!spec){
+    if(!seen.has(edit.id)){seen.add(edit.id);edits.push(edit);}
+    continue;
+   }
+   if(!keepIds.has(spec.id)&&!seen.has(spec.id)){seen.add(spec.id);edits.push({...edit,id:spec.id});}
+  }
+  next.loopBarEdits=edits;
+  changed=true;
+ }
+ const ui=next.roomSettings?.nParamsUI;
+ if(ui){
+  const matSpec=__xenStarterDemoLegacySpec(ui.materialLoopId);
+  if(matSpec){ui.materialLoopId=matSpec.id;changed=true;}
+  const rflSpec=__xenStarterDemoLegacySpec(ui.rootFollowLoopId);
+  if(rflSpec){ui.rootFollowLoopId=rflSpec.id;changed=true;}
+ }
+ if(next.oneShotFills){
+  for(const role of ['melodic','drum']){
+   const list=next.oneShotFills[role];
+   if(!Array.isArray(list)||!list.some(__xenStarterDemoIsLegacyItem))continue;
+   const keepKeys=new Set(list.filter(e=>!__xenStarterDemoIsLegacyItem(e)).map(e=>e.kind+'\0'+e.id));
+   const seen=new Set();
+   const remapped=[];
+   for(const slot of list){
+    if(!__xenStarterDemoIsLegacyItem(slot)){
+     const key=slot.kind+'\0'+slot.id;
+     if(!seen.has(key)){seen.add(key);remapped.push(slot);}
+     continue;
+    }
+    const spec=__xenStarterDemoLegacySpec(slot.id);
+    const key=slot.kind+'\0'+spec.id;
+    if(!keepKeys.has(key)&&!seen.has(key)){seen.add(key);remapped.push({...slot,id:spec.id,name:spec.name});}
+   }
+   next.oneShotFills[role]=remapped;
+   changed=true;
+  }
+ }
+ return {row:next,changed};
+}
 /* One demand seam for starter PCM. Metadata installs independently; the late
    renderer attaches after module initialization and never runs on cold boot. */
 const __XenStarterMaterial=(()=>{

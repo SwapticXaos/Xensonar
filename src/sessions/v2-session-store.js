@@ -796,61 +796,105 @@ function __createXenMetaSessionStore(storage,quick){
   try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][factory-sounds-v2] Marker unavailable:',error)}
   return changed;
  }
- /* STARTER-DEMOS-V2 (once): replace legacy Random Demo Pattern B/C starter tiles in "01 · Three Minor Worlds"
-    with 31 EDO Mikrotonale Jazz-Komposition and Barocke Fuge (Just Intonation). Marker: xensonar.starter-demos.v2. */
+ /* STARTER-DEMOS-V2/V3: replace legacy Random Demo Pattern B/C starter tiles in "01 · Three Minor Worlds"
+    with 31 EDO Mikrotonale Jazz-Komposition and Barocke Fuge (Just Intonation) across V2 archive,
+    Working Session (xensonar.working-session.v1), Fast Boot seed, and Quickrack.
+    Markers: xensonar.starter-demos.v2 (legacy), xensonar.starter-demos.v3 (full live+working sync). */
+ const isStarterDemoEligibleRow=row=>!!(row&&!row.legacyOrigin&&(row.id===null||__xenStarterKnownRecord(row)));
+ function syncStarterDemosLive(){
+  if(readFailure||workingError)return false;
+  const factory=__xenStarterPresetRecords().primary;
+  let changed=false;
+  if(workingRow&&isStarterDemoEligibleRow(workingRow)&&__xenHasLegacyStarterDemos(workingRow)){
+   const res=__xenRemapLegacyStarterDemoRow(workingRow,factory.colors);
+   if(res.changed){
+    const next=res.row;
+    next.items=__xenMetaValidateItems(next.items);
+    next.colors=__xenMetaValidateColors(next.items,next.colors);
+    next.loopBarEdits=__xenLoopBarEditsSafe(next.loopBarEdits,next.items);
+    next.songPerformance=__xenSongPerformanceSafe(__xenSongPerformancePrune(next.songPerformance,next.items),next.items);
+    writeWorking(next);
+    changed=true;
+   }
+  }
+  if(bootSeed?.activePalette&&isStarterDemoEligibleRow(bootSeed.activePalette)&&__xenHasLegacyStarterDemos(bootSeed.activePalette)){
+   const res=__xenRemapLegacyStarterDemoRow(bootSeed.activePalette,factory.colors);
+   if(res.changed){
+    const next=res.row;
+    next.items=__xenMetaValidateItems(next.items);
+    next.colors=__xenMetaValidateColors(next.items,next.colors);
+    next.loopBarEdits=__xenLoopBarEditsSafe(next.loopBarEdits,next.items);
+    bootSeed.activePalette=next;
+    try{storage.setItem(BOOTKEY,JSON.stringify(bootSeed))}catch(error){console.warn('[xensonar][starter-demos-v3] Boot seed update skipped:',error)}
+    changed=true;
+   }
+  }
+  if(dormant&&state.activePalette&&isStarterDemoEligibleRow(state.activePalette)&&__xenHasLegacyStarterDemos(state.activePalette)){
+   const res=__xenRemapLegacyStarterDemoRow(state.activePalette,factory.colors);
+   if(res.changed){
+    const next=res.row;
+    next.items=__xenMetaValidateItems(next.items);
+    next.colors=__xenMetaValidateColors(next.items,next.colors);
+    next.loopBarEdits=__xenLoopBarEditsSafe(next.loopBarEdits,next.items);
+    state={...state,activePalette:next};
+    changed=true;
+   }
+  }
+  const active=state.activePalette;
+  const quickEligible=(!active?.id||__xenStarterKnownRecord(active))&&(!workingRow?.id||__xenStarterKnownRecord(workingRow));
+  if(quickEligible){
+   const qBefore=quick.getItems();
+   const mapped=__xenRemapLegacyStarterDemoItems(qBefore,null,null);
+   if(mapped){quick.replaceItems(mapped.items);changed=true;}
+  }
+  if(changed){
+   try{storage.setItem(__XenStarterPendingKey,'pending')}catch{}
+   emit();
+  }
+  return changed;
+ }
  function __xenUpgradeStarterDemosV2(){
   const marker='xensonar.starter-demos.v2';
-  try{if(storage.getItem(marker)==='ready')return false}catch{}
+  const syncMarker='xensonar.starter-demos.v3';
+  let liveChanged=false;
+  try{liveChanged=syncStarterDemosLive()}catch(error){console.warn('[xensonar][starter-demos-v3] Live sync skipped:',error)}
   const factory=__xenStarterPresetRecords().primary;
-  const legacyMap=new Map([
-   ['xensonar-starter-random-demo-b-v1',__XenStarterDemoSpecs[1]],
-   ['xensonar-starter-random-demo-c-v1',__XenStarterDemoSpecs[2]]
-  ]);
-  const isLegacyItem=item=>(item?.kind==='material'||item?.kind==='rootFollow')&&legacyMap.has(item.id);
-  const remapItems=(items,colors)=>{
-   if(!Array.isArray(items)||!items.some(isLegacyItem))return null;
-   const nextColors=colors?{...colors}:null;
-   const nextItems=items.map(item=>{
-    if(!isLegacyItem(item))return item;
-    const spec=legacyMap.get(item.id),next={...item,id:spec.id,name:spec.name};
-    if(nextColors){
-     const oldKey=__xenMetaColorKey(item),newKey=__xenMetaColorKey(next);
-     const col=nextColors[oldKey]??factory.colors?.[newKey];
-     if(col)nextColors[newKey]={...col};
-     delete nextColors[oldKey];
-    }
-    return next;
-   });
-   return {items:nextItems,colors:nextColors};
-  };
-  const currentRecord={id:state.loadedId,name:state.name,items:state.items};
-  const hasLegacy=[...state.saved,state.activePalette,...(!state.dirty?[currentRecord]:[])].some(row=>
-   __xenStarterKnownRecord(row)&&Array.isArray(row.items)&&row.items.some(isLegacyItem));
+  const currentRecord={id:state.loadedId,name:state.name,items:state.items,colors:state.colors,songPerformance:state.songPerformance,loopBarEdits:state.loopBarEdits,roomSettings:state.roomSettings};
+  const hasLegacy=state.saved.some(row=>__xenStarterKnownRecord(row)&&__xenHasLegacyStarterDemos(row))||
+   (isStarterDemoEligibleRow(state.activePalette)&&__xenHasLegacyStarterDemos(state.activePalette))||
+   (!state.dirty&&__xenStarterKnownRecord(currentRecord)&&__xenHasLegacyStarterDemos(currentRecord));
+  let v2Ready=false,v3Ready=false;
+  try{v2Ready=storage.getItem(marker)==='ready';v3Ready=storage.getItem(syncMarker)==='ready';}catch{}
+  if(v2Ready&&v3Ready&&!hasLegacy)return liveChanged;
   let changed=false;
   if(hasLegacy){
    changed=!!update(n=>{
-    const patchRow=row=>{
-     if(!__xenStarterKnownRecord(row))return;
-     const mapped=remapItems(row.items,row.colors);
-     if(mapped){row.items=mapped.items;if(mapped.colors)row.colors=mapped.colors;}
+    const patchRow=(row,allowUntitled=false)=>{
+     if(!(allowUntitled?isStarterDemoEligibleRow(row):__xenStarterKnownRecord(row)))return;
+     const res=__xenRemapLegacyStarterDemoRow(row,factory.colors);
+     if(res.changed)Object.assign(row,res.row);
     };
-    for(const row of n.saved)patchRow(row);
-    if(n.activePalette)patchRow(n.activePalette);
+    for(const row of n.saved)patchRow(row,false);
+    if(n.activePalette)patchRow(n.activePalette,true);
     if(!n.dirty&&__xenStarterKnownRecord({id:n.loadedId,name:n.name})){
-     const mapped=remapItems(n.items,n.colors);
-     if(mapped){n.items=mapped.items;if(mapped.colors)n.colors=mapped.colors;}
+     const draft={id:n.loadedId,name:n.name,items:n.items,colors:n.colors,songPerformance:n.songPerformance,loopBarEdits:n.loopBarEdits,roomSettings:n.roomSettings};
+     const res=__xenRemapLegacyStarterDemoRow(draft,factory.colors);
+     if(res.changed){
+      n.items=res.row.items;n.colors=res.row.colors;
+      n.songPerformance=res.row.songPerformance;
+      n.loopBarEdits=res.row.loopBarEdits;
+      n.roomSettings=res.row.roomSettings;
+     }
     }
    });
-   if(!changed)return false;
+   if(!changed)return liveChanged;
   }
-  const active=state.activePalette,qBefore=quick.getItems();
-  if((!active?.id||__xenStarterKnownRecord(active))&&qBefore.some(isLegacyItem)){
-   const mapped=remapItems(qBefore,null);
-   if(mapped){quick.replaceItems(mapped.items);changed=true;}
+  if(changed){
+   try{liveChanged=syncStarterDemosLive()||liveChanged}catch(error){console.warn('[xensonar][starter-demos-v3] Post-commit live sync skipped:',error)}
   }
-  if(changed){try{storage.setItem(__XenStarterPendingKey,'pending')}catch{}}
-  try{storage.setItem(marker,'ready')}catch(error){console.warn('[xensonar][starter-demos-v2] Marker unavailable:',error)}
-  return changed;
+  if(changed||liveChanged){try{storage.setItem(__XenStarterPendingKey,'pending')}catch{}}
+  try{storage.setItem(marker,'ready');storage.setItem(syncMarker,'ready')}catch(error){console.warn('[xensonar][starter-demos-v2] Marker unavailable:',error)}
+  return changed||liveChanged;
  }
  function activeSongSources(source){
   const row=source.saved.find(row=>row.id===source.activePalette?.id);
@@ -1422,6 +1466,7 @@ function __createXenMetaSessionStore(storage,quick){
   restoreBootSources:()=>{
    if(bootSourcesRestored)return false;
    bootSourcesRestored=true;
+   try{syncStarterDemosLive()}catch(error){console.warn('[xensonar][starter-demos-v3] Pre-restore sync skipped:',error)}
    if(workingRow)return engage(workingRow,false,{boot:true});
    // New compact seeds contain only the small instrument configuration. Older
    // seeds resolve the active saved record once through the existing decoder.
@@ -1430,6 +1475,7 @@ function __createXenMetaSessionStore(storage,quick){
    const sources=(cached?bootSeed.songSources:activeSongSources(state))??(typeof __xenStarterSourceSettings==='function'?__xenStarterSourceSettings():null);
    return sources?__XenMainRoomSessionBridge.applySongSources(sources):false;
   },
+  syncStarterDemosLive,
   isDormant:()=>dormant,ensureHydrated,fastBootEnabled,enableFastBoot,disableFastBoot,
   inspectLibraryReferences,deleteReferencedLibraryEntry,registerLibraryReferenceCodec,
   /* P7: one-time factory snapshot upgrade. No changing selected live source;

@@ -140,16 +140,9 @@ const __XenStarterProfilesRepaired=(()=>{
  }
 })();
 const __XenStarterDemosQuickUpdated=(()=>{
- try{
-  if(localStorage.getItem('xensonar.starter-demos.v2')==='ready')return false;
-  const active=__XenMetaSessions.snapshot().activePalette,quick=__XenQuick.getItems();
-  if(active?.id&&!__xenStarterKnownRecord(active))return false;
-  const legacy=new Map([['xensonar-starter-random-demo-b-v1',__XenStarterDemoSpecs[1]],['xensonar-starter-random-demo-c-v1',__XenStarterDemoSpecs[2]]]);
-  if(!quick.some(e=>(e.kind==='material'||e.kind==='rootFollow')&&legacy.has(e.id)))return false;
-  __XenQuick.replaceItems(quick.map(e=>(e.kind==='material'||e.kind==='rootFollow')&&legacy.has(e.id)?{...e,id:legacy.get(e.id).id,name:legacy.get(e.id).name}:e));
-  try{localStorage.setItem(__XenStarterPendingKey,'pending')}catch{}
-  return true;
- }catch(error){console.warn('[xensonar][starter-demos] Quickrack migration skipped:',error);return false}
+ try{return __XenMetaSessions.syncStarterDemosLive()}catch(error){
+  console.warn('[xensonar][starter-demos] Live/Quickrack migration skipped:',error);return false
+ }
 })();
 /* TechDebt01: obsolete repairStarterTitle startup call removed; no such store method exists. */
 const __XenStarterInstalled=(()=>{
