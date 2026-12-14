@@ -587,7 +587,8 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
         }
         return;
     }
-    if (ready)
+    // Load completion and bridge injection can precede React mounting the controls the probe drives.
+    if (ready || (selfTest && t[5].getIntValue() <= 0))
         return;
     ready = true;
     xenLog ("page and bridge ready");
@@ -596,7 +597,7 @@ void ShellComponent::onPageProbe (const juce::StringArray& t, const juce::String
     if (selfTest)
     {
         const auto delay = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DELAY", "15000").getIntValue();
-        // Once the document has answered, schedule the test independently of progress observations.
+        // Once the app is mounted, schedule the test independently of progress observations.
         juce::Timer::callAfterDelay (juce::jmax (1, delay), [self = juce::Component::SafePointer<ShellComponent> (this), logProgress]
         {
             if (self == nullptr)

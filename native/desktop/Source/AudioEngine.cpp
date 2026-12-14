@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 using Graph = juce::AudioProcessorGraph;
 
@@ -969,7 +970,7 @@ void AudioEngine::restoreState()
 struct AudioEngine::ScanJob : juce::Timer
 {
     ScanJob (AudioEngine& e, juce::AudioPluginFormat& f, std::function<void (int)> d)
-        : engine (e), format (f), done (std::move (d)), before (e.knownPlugins.getNumTypes()),
+        : engine (e), scanBundles (f.getName().equalsIgnoreCase ("LV2")), done (std::move (d)), before (e.knownPlugins.getNumTypes()),
           scan (e.knownPlugins, f, f.getDefaultLocationsToSearch(), true, e.getDeadMansPedalFile(), false)
     {
         startTimer (1);
@@ -978,7 +979,11 @@ struct AudioEngine::ScanJob : juce::Timer
     {
         juce::String name;
         for (int i = 0; i < 4; ++i)
-            if (! scan.scanNextFile (true, name))
+        {
+            // LV2 discovers a bundle path for each plug-in, but scanning that path loads the whole bundle.
+            const auto bundle = scanBundles ? scan.getNextPluginFileThatWillBeScanned() : juce::String();
+            const bool duplicate = bundle.isNotEmpty() && ! scannedBundles.insert (bundle).second;
+            if (! (duplicate ? scan.skipNextFile() : scan.scanNextFile (true, name)))
             {
                 stopTimer();
                 const int found = engine.knownPlugins.getNumTypes() - before;
@@ -994,9 +999,11 @@ struct AudioEngine::ScanJob : juce::Timer
                 });
                 return;
             }
+        }
     }
     AudioEngine& engine;
-    juce::AudioPluginFormat& format;
+    const bool scanBundles;
+    std::set<juce::String> scannedBundles;
     std::function<void (int)> done;
     int before;
     juce::PluginDirectoryScanner scan;

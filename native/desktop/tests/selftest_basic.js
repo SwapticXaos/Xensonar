@@ -1,8 +1,18 @@
 // Basic probe (XEN_DESKTOP_SELFTEST=1): what the page can do inside the shell.
 // Waits for the app to mount (up to 120 s: CI machines render in software and are slow), then probes.
 const t0 = performance.now();
+const stage = name => { window.__xenSelfTestStage = name; };
 // every awaited step has a time limit, so a hang is reported with its step instead of no report at all
-const step = (name, p, ms = 20000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('step timed out: ' + name)), ms))]);
+const step = async (name, run, ms = 20000) => {
+  stage(name);
+  let deadline;
+  try {
+    return await Promise.race([run(), new Promise((_, no) => {
+      deadline = setTimeout(() => no(new Error('step timed out: ' + name)), ms);
+    })]);
+  } finally { clearTimeout(deadline); }
+};
+stage('wait-for-app');
 for (let i = 0; i < 240 && !(document.querySelector('#root')?.children.length > 0); i++) await new Promise(res => setTimeout(res, 500));
 const r = { title: document.title, secure: window.isSecureContext, isolated: window.crossOriginIsolated,
   worklet: typeof AudioWorkletNode, sab: typeof SharedArrayBuffer, desktop: !!window.__XenDesktop,
@@ -11,35 +21,37 @@ const r = { title: document.title, secure: window.isSecureContext, isolated: win
   downloadHidden: !document.querySelector('[data-xen-desktop-download-btn]'),
   waitedMs: Math.round(performance.now() - t0), ua: navigator.userAgent, errors: window.__xenDesktopErrors || [],
   rootHtml: (document.querySelector('#root')?.outerHTML || 'no #root').slice(0, 300),
-  doc: { readyState: document.readyState, htmlChars: document.documentElement.outerHTML.length, bodyChildren: document.body ? document.body.children.length : -1,
+  doc: { readyState: document.readyState, bodyChildren: document.body ? document.body.children.length : -1,
     scripts: document.scripts.length, url: location.href, nav: JSON.stringify(performance.getEntriesByType('navigation')[0] || {}).slice(0, 400) } };
 try {
-  r.info = await step('desktop info', window.__XenDesktop.info());
-  const access = await step('MIDI access', navigator.requestMIDIAccess());
+  r.info = await step('desktop-info', () => window.__XenDesktop.info());
+  const access = await step('midi-access', () => navigator.requestMIDIAccess());
   r.midiOutputs = [...access.outputs.values()].map(o => o.name);
   const c = new AudioContext();
-  await step('worklet module', c.audioWorklet.addModule(URL.createObjectURL(new Blob(['registerProcessor("x",class extends AudioWorkletProcessor{process(){return true}})'], { type: 'text/javascript' }))));
+  const worklet = URL.createObjectURL(new Blob(['registerProcessor("x",class extends AudioWorkletProcessor{process(){return true}})'], { type: 'text/javascript' }));
+  try { await step('worklet-module', () => c.audioWorklet.addModule(worklet)); }
+  finally { URL.revokeObjectURL(worklet); }
   r.workletModule = 'ok';
-  await step('audio context close', c.close(), 5000);
+  await step('audio-context-close', () => c.close(), 5000);
   // Fullscreen -> resizable window round-trip (DESKTOP-WIN-03)
-  const st0 = await step('window state', window.__XenDesktop.window('state'));
-  const stFs = await step('enter fullscreen', window.__XenDesktop.window('enterFullscreen'));
+  const st0 = await step('window-state', () => window.__XenDesktop.window('state'));
+  const stFs = await step('enter-fullscreen', () => window.__XenDesktop.window('enterFullscreen'));
   await new Promise(res => setTimeout(res, 120));
-  const stRestored = await step('leave fullscreen', window.__XenDesktop.window('leaveFullscreen'));
+  const stRestored = await step('leave-fullscreen', () => window.__XenDesktop.window('leaveFullscreen'));
   await new Promise(res => setTimeout(res, 260));
-  const stAfter = await step('window state after restore', window.__XenDesktop.window('state'));
+  const stAfter = await step('window-state-restored', () => window.__XenDesktop.window('state'));
   r.windowRoundTrip = { initial: st0, fullscreen: stFs, immediate: stRestored, settled: stAfter };
   const fsRoundTripOk = !!(stFs && stFs.fullscreen === true && stAfter && stAfter.fullscreen === false && stAfter.resizable === true && stAfter.width >= 640 && stAfter.height >= 480);
   // Native export endpoint + showSaveFilePicker parity
   r.savePicker = typeof window.showSaveFilePicker === 'function';
   const payload = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]);
-  r.nativeSave = await step('native save endpoint', window.__XenDesktop.saveFile('selftest.wav', payload, { 'X-Xen-Selftest': '1' }));
+  r.nativeSave = await step('native-save', () => window.__XenDesktop.saveFile('selftest.wav', payload, { 'X-Xen-Selftest': '1' }));
   const saveOk = !!(r.savePicker && r.nativeSave && r.nativeSave.ok === true && r.nativeSave.bytes === payload.byteLength);
   // Native clipboard round-trip (headless Xvfb without clipboard manager may return empty on read, so require no throw)
   let clipboardOk = false;
   try {
-    await step('clipboard write', navigator.clipboard.writeText('xensonar-selftest'), 5000);
-    const clip = await step('clipboard read', navigator.clipboard.readText(), 5000);
+    await step('clipboard-write', () => navigator.clipboard.writeText('xensonar-selftest'), 5000);
+    const clip = await step('clipboard-read', () => navigator.clipboard.readText(), 5000);
     r.clipboard = { ok: true, value: clip };
     clipboardOk = typeof clip === 'string';
   } catch (e) {
@@ -53,4 +65,5 @@ try {
   r.fatal = String(e && e.message || e);
   r.pass = false;
 }
+stage('report');
 __xenSelfTestReport(r);
