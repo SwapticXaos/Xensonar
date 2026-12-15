@@ -58,5 +58,34 @@ class DiagnosticRunnerTests(unittest.TestCase):
         self.assertFalse(diagnose.experiment_gate([control_failure, result("B")], "sink"))
 
 
+    def test_first_note_gate_requires_real_comparable_observations(self):
+        def row(arm, passed=True, exit_code=0):
+            def note(proc):
+                return {"processor": proc, "portMs": 1.0, "observedSignalMs": 40.0, "peak": .2}
+            return {"arm": arm, "probe_pass": passed, "exit": exit_code,
+                    "rank_confirmed": True, "policy": {"confirmed": True}, "setup_error": None,
+                    "first_note": {"pass": True, "mode": "blob" if arm == "A" else "data",
+                                   "errors": [], "nodalReady": {"elapsedMs": 12, "powerClicked": True},
+                                   "psyReadyMs": 20,
+                                   "notes": {"nodal": [note("xensonar-nodal-instrument-v1") for _ in range(4)],
+                                             "psy": [note("xen-psylab-v1") for _ in range(4)]},
+                                   "media": {"observedRoundTripMs": 500, "tracks": 1, "peak": 1,
+                                             "outChunks": 5, "inChunks": 6}}}
+        a, b = row("A"), row("B")
+        self.assertTrue(diagnose.experiment_gate([a, b], "first-note"))
+        b["first_note"]["notes"]["psy"] = []
+        self.assertFalse(diagnose.experiment_gate([a, b], "first-note"))
+        b = row("B")
+        b["first_note"]["mode"] = "blob"
+        self.assertFalse(diagnose.experiment_gate([a, b], "first-note"))
+        b = row("B")
+        self.assertFalse(diagnose.experiment_gate([row("A", False, 1), b], "first-note"))
+        self.assertFalse(diagnose.experiment_gate([row("A", False, 124), b], "first-note"))
+        self.assertTrue(diagnose.experiment_gate([row("A"), row("A"), row("A"), row("A", False, 124), b], "first-note"))
+        summary = diagnose.first_note_summary([a, b])
+        self.assertEqual(summary[0]["nodal_first_portMs_median"], 1.0)
+        self.assertEqual(summary[1]["psy_warm_observedSignalMs_median"], 40.0)
+
+
 if __name__ == "__main__":
     unittest.main()

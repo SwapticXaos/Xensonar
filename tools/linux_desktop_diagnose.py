@@ -4,6 +4,8 @@ No release, no successful retry substitution, no audio/DSP settings changed.
 """
 import argparse
 import json
+import math
+import statistics
 import os
 from pathlib import Path
 import re
@@ -138,12 +140,78 @@ def observe_worklet_policy(log, expected):
     return {"expected": expected, "installed": installed, **counts, "confirmed": confirmed}
 
 
+def first_note_valid(result):
+    report = result.get("first_note")
+    if not isinstance(report, dict) or report.get("pass") is not True:
+        return False
+    if report.get("mode") != ("blob" if result["arm"] == "A" else "data"):
+        return False
+    if report.get("errors") != []:
+        return False
+    def number(x):
+        return type(x) in (int, float) and math.isfinite(x) and x >= 0
+    notes = report.get("notes", {})
+    if not isinstance(notes, dict):
+        return False
+    for instrument, allowed in (
+        ("nodal", {"xensonar-nodal-instrument-v1", "xen-nodal-hold-pcm-nh01"}),
+        ("psy", {"xen-psylab-v1"}),
+    ):
+        seq = notes.get(instrument)
+        if not isinstance(seq, list) or len(seq) != 4:
+            return False
+        for n in seq:
+            if not isinstance(n, dict) or n.get("processor") not in allowed:
+                return False
+            if not all(number(n.get(k)) for k in ("portMs", "observedSignalMs", "peak")):
+                return False
+            if n["peak"] <= 0 or n["observedSignalMs"] < n["portMs"]:
+                return False
+    media = report.get("media")
+    ready = report.get("nodalReady")
+    return (isinstance(ready, dict) and number(ready.get("elapsedMs")) and
+            number(report.get("psyReadyMs")) and isinstance(media, dict) and
+            number(media.get("observedRoundTripMs")) and media.get("tracks") == 1 and
+            number(media.get("peak")) and media["peak"] > .5 and
+            all(number(media.get(k)) and media[k] > 0 for k in ("outChunks", "inChunks")))
+
+
+def first_note_summary(results):
+    rows = []
+    for arm in ("A", "B"):
+        reports = [r["first_note"] for r in results if r["arm"] == arm and
+                   r["probe_pass"] and first_note_valid(r)]
+        row = {"arm": arm, "valid_reports": len(reports)}
+        if reports:
+            row["nodal_ready_ms_median"] = statistics.median(x["nodalReady"]["elapsedMs"] for x in reports)
+            row["nodal_power_clicked_count"] = sum(x["nodalReady"].get("powerClicked") is True for x in reports)
+            row["psy_selection_to_node_ms_median"] = statistics.median(x["psyReadyMs"] for x in reports)
+            row["media_observed_round_trip_ms_median"] = statistics.median(x["media"]["observedRoundTripMs"] for x in reports)
+            for instrument in ("nodal", "psy"):
+                for field in ("portMs", "observedSignalMs"):
+                    row[f"{instrument}_first_{field}_median"] = statistics.median(
+                        x["notes"][instrument][0][field] for x in reports)
+                    row[f"{instrument}_warm_{field}_median"] = statistics.median(
+                        n[field] for x in reports for n in x["notes"][instrument][1:])
+        rows.append(row)
+    return rows
+
+
 def experiment_gate(results, experiment):
     if not results or any(r["setup_error"] or not r["rank_confirmed"] or not r["policy"]["confirmed"] for r in results):
         return False
     # In the intentionally vulnerable control, failures are observations, not
     # candidates for a retry. The workaround arm must still pass every probe.
-    if experiment in ("worklet-url", "first-note"):
+    if experiment == "first-note":
+        a = [r for r in results if r["arm"] == "A"]
+        b = [r for r in results if r["arm"] == "B"]
+        # A functional failure is not an expected deadlock. Require enough
+        # complete controls for comparison; preserve confirmed control timeouts.
+        return (bool(a) and bool(b) and
+                all(first_note_valid(r) if r["probe_pass"] else r["exit"] == 124 for r in a) and
+                sum(r["probe_pass"] and first_note_valid(r) for r in a) >= min(3, len(a)) and
+                all(r["probe_pass"] and first_note_valid(r) for r in b))
+    if experiment == "worklet-url":
         return all(r["probe_pass"] for r in results if r["arm"] == "B") and any(r["arm"] == "B" for r in results)
     return all(r["probe_pass"] for r in results)
 
@@ -294,6 +362,9 @@ def main():
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
     if args.experiment == "first-note":
+        note_summary = first_note_summary(results)
+        (out / "first-note-summary.json").write_text(json.dumps(note_summary, indent=2) + "\n")
+        print(json.dumps(note_summary, indent=2), flush=True)
         print("First-note reports are raw observations: port submission and observed analyser signal, not exact PCM or hardware latency.")
     if args.experiment == "worklet-url":
         if not any(r["arm"] == "A" and r["exit"] == 124 and r["policy"]["confirmed"] for r in results):
