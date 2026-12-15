@@ -30,6 +30,46 @@ def read_trace(file):
         by_node[int(row["node"])].append(row)
     return by_node
 
+def score_coverage(comp):
+    phase=comp["phase"]
+    windows=comp["windows"]
+    if not windows: return {"valid":False,"reason":"no scheduler windows"}
+    anchor=phase["anchor"]
+    bpm=phase["bpm"]
+    duration=phase["duration"]
+    if not (duration>0 and bpm>0) or any(
+        abs(w["anchor"]-anchor)>1e-6 or abs(w["bpm"]-bpm)>1e-6 for w in windows
+    ): return {"valid":False,"reason":"variable anchor or tempo"}
+    pattern=comp["config"]["synthPattern"]
+    beat=duration/(pattern["bars"]*pattern["beatsPerBar"])
+    # Discard both boundary regions (longer than the 120ms planner horizon).
+    begin=min(w["now"] for w in windows)+.2
+    end=max(w["now"] for w in windows)-.2
+    if end<=begin:return {"valid":False,"reason":"empty interior"}
+    tracks={t["id"]:t for t in pattern["tracks"]}
+    active=set(pattern["activeTrackIds"])
+    expected=[]
+    for cycle in range(max(0,math.floor((begin-anchor)/duration)),max(0,math.floor((end-anchor)/duration))+1):
+        for n in pattern["notes"]:
+            tr=tracks.get(n["trackId"])
+            if not tr or tr["id"] not in active or not tr["enabled"] or n["velocity"]<=0 or tr["volume"]<=0 or n["gate"]<=0:continue
+            at=anchor+cycle*duration+max(0,n["startBeat"])*beat
+            if begin<=at<=end:expected.append((n["id"],at))
+    tol=1/phase["sampleRate"]+1e-8
+    observed=[e for e in comp["events"] if begin<=e["noteStart"]<=end]
+    # One-to-one matching of score occurrence and actual note call.
+    matches=set();missing=[];duplicates=[];no_start=[]
+    for ident,at in expected:
+        hits=[i for i,e in enumerate(observed) if e["noteId"]==ident and abs(e["noteStart"]-at)<=tol]
+        if not hits:missing.append({"noteId":ident,"at":at})
+        elif len(hits)>1:duplicates.append({"noteId":ident,"at":at,"count":len(hits)})
+        if hits and not any(observed[i]["starts"] for i in hits):no_start.append({"noteId":ident,"at":at})
+        matches.update(hits)
+    return {"valid":True,"expected":len(expected),"observed":len(observed),
+            "missing":missing,"duplicates":duplicates,"noSourceStart":no_start,
+            "unexpected":[{"noteId":e["noteId"],"at":e["noteStart"]} for i,e in enumerate(observed) if i not in matches]}
+
+
 def analyze(comp, traces=None):
     phase=comp["phase"]
     sr=phase["sampleRate"]
@@ -68,6 +108,7 @@ def analyze(comp, traces=None):
     timeline=sorted((f/sr,min(v)) for f,v in groups.items())
     interval_errors=[((b[1]-a[1])-(b[0]-a[0]))*1000 for a,b in zip(timeline,timeline[1:])]
     return {"name":comp["name"],"id":comp["id"],"sampleRate":sr,"bpm":phase["bpm"],"events":len(events),
+            "scoreCoverage":score_coverage(comp) if "config" in comp else None,
             "schedulerWindows":len(comp["windows"]),"eventsWithoutSourceStart":unobserved,
             "sourceStarts":sum(len(e["starts"]) for e in events),
             "plannerToFirstRequestedMs":metrics(plan_offsets),
