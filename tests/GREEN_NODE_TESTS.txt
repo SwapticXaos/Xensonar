@@ -209,3 +209,4 @@ arch_pilots_a01_a06.test.cjs
 forge_emilia_carrier_worker.test.cjs
 wave_spectral_paint_live_rev.test.cjs
 starter_demos_sync.test.cjs
+desktop_selftest_native_signal.test.cjs

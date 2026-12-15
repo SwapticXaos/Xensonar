@@ -30,11 +30,41 @@ if (status === '0' && report?.pass === true) {
       ? matched
       : [...matched.slice(0, 6), `... (${matched.length - 14} omitted) ...`, ...matched.slice(-8)];
   }
+  const signalWindow = report?.signalWindow ? {
+    classification: report.signalWindow.classification,
+    durationMs: report.signalWindow.durationMs,
+    totalDeltaSeconds: report.signalWindow.totalDeltaSeconds,
+    totalDeltaFrames: report.signalWindow.totalDeltaFrames,
+    directPassCount: report.signalWindow.directPassCount,
+    competingReadCount: report.signalWindow.competingReadCount,
+    dropoutCount: report.signalWindow.dropoutCount,
+    stalledCount: report.signalWindow.stalledCount,
+    lowLevelCount: report.signalWindow.lowLevelCount,
+    analyserFresh: report.signalWindow.analyserFresh,
+    analyserWaitMs: report.signalWindow.analyserWaitMs,
+    analyserSnapshotDelta: report.signalWindow.analyserSnapshotDelta,
+    timeline: Array.isArray(report.signalWindow.samples)
+      ? report.signalWindow.samples.map(s => [
+        s.atMs,
+        s.contextPeak,
+        s.outputPeak,
+        s.deltaSeconds,
+        s.status,
+        ...(s.confirm ? [[s.confirm.afterMs, s.confirm.contextPeak, s.confirm.outputPeak, s.confirm.deltaSeconds]] : []),
+      ])
+      : undefined,
+  } : undefined;
   const details = {
     exit: Number(status),
     problem: problem ?? report?.fatal ?? report?.error ?? (report?.pass === true ? 'app did not exit cleanly' : 'pass was not true'),
     checks: report?.checks,
     clockRatio: report?.clockRatio,
+    peakFirst: report?.peakFirst,
+    contextPeak: report?.contextPeak,
+    outputPeak: report?.outputPeak,
+    analyserPeak: report?.analyserPeak,
+    workletPeak: report?.workletPeak,
+    signalWindow,
     appMounted: report?.appMounted,
     errors: report?.errors,
     webviewEvents,
