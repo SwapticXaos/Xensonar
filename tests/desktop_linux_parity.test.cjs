@@ -1128,3 +1128,80 @@ test('native self-test diagnostics require explicit opt-in and a token, without 
   assert.match(shell, /self-test diagnostic AUDIO deviceSamples=/);
   assert.match(shell, /selfTestHeartbeat\.reset\(\)/);
 });
+
+test('Linux WebKit worklet URL boundary converts only actual AudioWorklet blob loads; keeps original code, receiver and options', async () => {
+  const script = read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  const source = 'class P extends AudioWorkletProcessor { process(){return true;} } // ä 🎵\nregisterProcessor("probe", P);';
+  for (const mode of ['data', 'blob', null]) {
+    const calls = [], fetched = [], traces = [];
+    class Worklet {
+      addModule(url, options) { calls.push({ owner: this, url, options }); return Promise.resolve('loaded'); }
+    }
+    class AudioWorklet extends Worklet {}
+    const original = Worklet.prototype.addModule;
+    const url = 'http://127.0.0.1:47613/?v=build';
+    const window = { AudioWorklet, location:{href:url}, __xenDesktopToken:'test-token', __xenSelfTestDiagnostics:true,
+      __xenDesktopWorkletUrlPolicyConfig:mode ? {mode,url} : undefined,
+      fetch:(url,opts) => {
+        if (url === '/__xen_selftest_trace') { traces.push(opts.headers['X-Xen-Diagnostic']); return Promise.resolve({ok:true}); }
+        fetched.push(url);
+        return Promise.resolve({ok:true,text:async()=>source});
+      }
+    };
+    window.top=window;
+    vm.runInNewContext(script,{window,console});
+    vm.runInNewContext(script,{window,console}); // idempotent
+    const aw = new AudioWorklet(), other = new Worklet(), opts = {credentials:'omit'};
+    assert.equal(await aw.addModule('blob:http://127.0.0.1:47613/worklet', opts), 'loaded');
+    assert.equal(calls[0].owner, aw);
+    assert.equal(calls[0].options, opts);
+    if (mode === 'data') {
+      assert.match(calls[0].url, /^data:application\/javascript/);
+      assert.equal(decodeURIComponent(calls[0].url.split(',')[1]),source);
+      assert.equal(fetched.length,1);
+      assert.ok(traces.some(t=>t.endsWith(':load-data')));
+      assert.ok(!traces.some(t=>t.endsWith(':load-blob')));
+    } else {
+      assert.match(calls[0].url,/^blob:/);
+      assert.equal(fetched.length,0);
+    }
+    await aw.addModule('data:text/javascript,abc',opts);
+    await aw.addModule('/module.js',opts);
+    await other.addModule('blob:unrelated',opts);
+    assert.equal(calls[1].url,'data:text/javascript,abc');
+    assert.equal(calls[2].url,'/module.js');
+    assert.equal(calls[3].url,'blob:unrelated');
+    assert.equal(Worklet.prototype.addModule, original);
+    assert.equal(traces.filter(t=>t.includes('installed')).length, mode ? 1 : 0);
+  }
+});
+
+test('WebKit data policy rejects read or module failures without reentering the unsafe blob loader', async () => {
+  const script = read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  for (const failRead of [true,false]) {
+    const urls=[];
+    class AudioWorklet { addModule(url) { urls.push(url); return Promise.reject(Error('module rejected')); } }
+    const url='http://127.0.0.1:47613/';
+    const window={AudioWorklet,location:{href:url},__xenDesktopWorkletUrlPolicyConfig:{mode:'data',url},
+      fetch:async()=>({ok:!failRead,text:async()=>'x'})};
+    window.top=window;
+    vm.runInNewContext(script,{window,console});
+    await assert.rejects(new AudioWorklet().addModule('blob:source'), failRead ? /could not be read/ : /module rejected/);
+    assert.equal(urls.length,failRead?0:1);
+    assert.ok(urls.every(u=>u.startsWith('data:')));
+  }
+});
+
+test('WebKit URL policy does not install in an unexpected document or iframe', () => {
+  const script=read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  for (const iframe of [true,false]) {
+    class AudioWorklet { addModule() {} }
+    const original=AudioWorklet.prototype.addModule;
+    const url='http://127.0.0.1:47613/';
+    const window={AudioWorklet,location:{href:iframe?url:'https://example.org/'},
+      __xenDesktopWorkletUrlPolicyConfig:{mode:'data',url}};
+    window.top=iframe?{}:window;
+    vm.runInNewContext(script,{window,console});
+    assert.equal(AudioWorklet.prototype.addModule,original);
+  }
+});

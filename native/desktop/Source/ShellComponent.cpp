@@ -261,7 +261,18 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     const auto tokenScript = "window.__xenDesktopToken = " + juce::JSON::toString (juce::var (serverToken)) + ";\n"
                            + (selfTest ? juce::String ("window.__xenDesktopSelfTest = true;\n") : juce::String())
                            + (selfTestDiagnosticsEnabled() ? juce::String ("window.__xenSelfTestDiagnostics = true;\n") : juce::String());
-    const auto bridge = tokenScript + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
+    juce::String workletPolicy;
+   #if JUCE_LINUX
+    // Default to the safe scheme on Linux WebKitGTK. The original blob
+    // strategy can only be selected for an explicitly enabled self-test.
+    const auto workletMode = selfTest && juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_WORKLET_URL", {}) == "blob"
+                             ? juce::String ("blob") : juce::String ("data");
+    workletPolicy = "window.__xenDesktopWorkletUrlPolicyConfig = { mode: "
+        + juce::JSON::toString (juce::var (workletMode), true)
+        + ", url: " + juce::JSON::toString (juce::var (pageUrl), true) + " };\n"
+        + juce::String::fromUTF8 (BinaryData::desktop_worklet_url_policy_js, BinaryData::desktop_worklet_url_policy_jsSize);
+   #endif
+    const auto bridge = tokenScript + workletPolicy + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
     // NATIVE-GRAPH-01: the native sound engine. On Linux (where WebKitGTK's GStreamer Web Audio adds 100-250 ms
     // of worklet/sink latency) it defaults to ON so live play is lower latency than Chromium out of the box.
     // XEN_DESKTOP_NATIVE_ENGINE=1 / =0 forces it on/off without the menu (self-tests).
