@@ -1,0 +1,61 @@
+name: RFL exactly-once bundle and focused regression
+on:
+  push:
+    branches: ['fix/rfl-exactly-once']
+permissions:
+  contents: read
+jobs:
+  rebuild:
+    if: github.ref == 'refs/heads/fix/rfl-exactly-once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned build dependencies
+        run: npm ci --prefix tools/slim
+      - name: Reproduce failure on frozen old source
+        run: |
+          cp src/audio/03_rfl_transport_legacy.js /tmp/rfl-exactly-once-new.js
+          git show b1002b67d63a40e25518f2f5d97e9f2c4946a443:src/audio/03_rfl_transport_legacy.js > src/audio/03_rfl_transport_legacy.js
+          set +e
+          node --test tests/rfl_exactly_once.test.cjs > /tmp/rfl-before.log 2>&1
+          status=$?
+          set -e
+          cp /tmp/rfl-exactly-once-new.js src/audio/03_rfl_transport_legacy.js
+          cat /tmp/rfl-before.log
+          test "$status" -eq 1
+          grep -q '^# fail 5$' /tmp/rfl-before.log
+          grep -q '^# pass 1$' /tmp/rfl-before.log
+      - name: Rebuild delivery bundle with repository build tool
+        run: |
+          node tools/build.cjs
+          node tools/build.cjs --check
+          node --test tests/rfl_exactly_once.test.cjs tests/live_tempo_map.test.cjs tests/rfl_melodic_route.test.cjs tests/rfl_pitch_identity.test.cjs
+      - name: Verify the exact intended bundle change only
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess
+          old = subprocess.check_output(['git','show','b1002b67d63a40e25518f2f5d97e9f2c4946a443:index.html'])
+          new = pathlib.Path('index.html').read_bytes()
+          needle = b'R<i-5e-4||R>=s+5e-4'
+          assert old.count(needle) == 1
+          assert new == old.replace(needle,b'R<i||R>=s'), 'unexpected build difference'
+          PY
+      - name: Commit only rebuilt bundle, remove temporary workflow
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/fix/rfl-exactly-once | cut -f1)" = "$GITHUB_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git rm .github/workflows/rfl-exactly-once-rebuild.yml
+          git diff --cached --stat
+          git commit -m "build(rfl): regenerate delivery bundle and remove one-shot rebuild workflow"
+          git push origin HEAD:refs/heads/fix/rfl-exactly-once
