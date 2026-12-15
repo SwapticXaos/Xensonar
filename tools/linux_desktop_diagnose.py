@@ -143,7 +143,7 @@ def experiment_gate(results, experiment):
         return False
     # In the intentionally vulnerable control, failures are observations, not
     # candidates for a retry. The workaround arm must still pass every probe.
-    if experiment == "worklet-url":
+    if experiment in ("worklet-url", "first-note"):
         return all(r["probe_pass"] for r in results if r["arm"] == "B") and any(r["arm"] == "B" for r in results)
     return all(r["probe_pass"] for r in results)
 
@@ -177,8 +177,11 @@ def run_trial(app, out, number, arm, limit, experiment="sink"):
         env["GST_PLUGIN_FEATURE_RANK"] = "xensonarsink:0"
     # Freeze original worklet policy in both arms of the old sink experiment.
     # In the new experiment the sink is unchanged and only URL mode changes.
-    expected_mode = "data" if experiment == "worklet-url" and arm == "B" else "blob"
+    expected_mode = "data" if experiment in ("worklet-url", "first-note") and arm == "B" else "blob"
     env["XEN_DESKTOP_SELFTEST_WORKLET_URL"] = expected_mode
+    if experiment == "first-note":
+        env["XEN_DESKTOP_NATIVE_ENGINE"] = "1"
+        env["XEN_DESKTOP_SELFTEST_SCRIPT"] = str(Path("native/desktop/tests/selftest_first_note.js").resolve())
     (trial / "dots").mkdir()
     status, elapsed, setup_error = 125, 0.0, None
     jack = process = None
@@ -240,7 +243,16 @@ def run_trial(app, out, number, arm, limit, experiment="sink"):
     shutil.rmtree(profile, ignore_errors=True)
     start_log = trial / "start.log"
     policy = observe_worklet_policy(start_log.read_text(errors="replace") if start_log.exists() else "", expected_mode)
+    metrics = None
+    if experiment == "first-note":
+        for line in (trial / "selftest.txt").read_text(errors="replace").splitlines():
+            if line.startswith("XEN-SELFTEST "):
+                try:
+                    metrics = json.loads(line[len("XEN-SELFTEST "):])
+                except ValueError:
+                    pass
     return {"trial": number, "arm": arm, "experiment": experiment, "exit": status,
+            "first_note": metrics,
             "elapsed_s": round(elapsed, 2), "probe_pass": checker == 0,
             "rank": rank, "rank_confirmed": arm_rank_matches(arm, rank, experiment),
             "sink_constructed": (trial / "sink-construction.txt").exists(),
@@ -251,7 +263,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path("linux-desktop-diagnosis"))
-    parser.add_argument("--experiment", choices=("sink", "worklet-url"), default="sink")
+    parser.add_argument("--experiment", choices=("sink", "worklet-url", "first-note"), default="sink")
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--limit", type=int, default=150)
     args = parser.parse_args()
@@ -281,6 +293,8 @@ def main():
                         "confirmed_timeouts": sum(r["exit"] == 124 and r["policy"]["confirmed"] for r in subset)})
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
+    if args.experiment == "first-note":
+        print("First-note reports are raw observations: port submission and observed analyser signal, not exact PCM or hardware latency.")
     if args.experiment == "worklet-url":
         if not any(r["arm"] == "A" and r["exit"] == 124 and r["policy"]["confirmed"] for r in results):
             print("No confirmed control timeout: comparison remains inconclusive, regardless of candidate success.")

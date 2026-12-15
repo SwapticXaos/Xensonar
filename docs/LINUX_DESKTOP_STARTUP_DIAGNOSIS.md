@@ -70,3 +70,49 @@ the candidate arm, not intentional negative-control failures. A run with
 no confirmed control timeout cannot demonstrate removal of the deadlock.
 The prior sink experiment remains available via --experiment sink
 (with blob strategy fixed in both arms). No release or merge.
+
+## Merge preflight (separate branch)
+
+Run 49527016200 on 5d1b93e completed 40 trials: 11/20 confirmed Blob
+timeouts, 0/20 Data timeouts; all ranks 756 and all policies confirmed.
+Desktop #146 passed Linux/Windows/macOS, all six Linux probes, CTest
+12/12 and native/Chromium comparison 31/31. Unit scripts 212/0 and Firefox
+passed. Chromium E2E did not run: apt installation failed with HTTP 403
+from Microsoft's Ubuntu 26.04 feed. Pin only the E2E runner to 24.04;
+do not change thresholds or suppress existing browser failures.
+
+Audit: the policy intercepts the real AudioWorklet prototype before the
+desktop shim installs its own JSC worklet implementation. It therefore
+covers the actual WebKit path even through the desktop tap and hidden
+MediaStream bridge. NativeAudioWorklet, transport order, attack handling,
+DSP, browser index and normal Web Workers are unchanged. Generated
+modules are self-contained; arbitrary relative imports in blob modules
+are not supported and same-content URLs can share module identity after
+conversion. Keep this limitation explicit; no broad browser polyfill.
+The source-read step changes cold-load timing; A/B confirms the workaround
+but does not by itself prove physical first-note latency unchanged.
+
+The independent first-note preflight uses one binary with five fresh
+native-engine launches per mode. It exercises the real factory troodle
+keyboard and Glass Kalimba keyboard selection, records first/warm key
+submission and a fresh quiet-to-signal analyser observation on the
+target processor, and exercises a new native -> WebKit MediaStream ->
+native round trip. Measurements include analyser polling/IPC and test
+observer overhead; they are not first PCM or speaker latency. No new
+production instrumentation; no timing threshold invented. Review raw
+metrics and failures; no automatic release or merge. Cold factory
+preparation can have happened before the selftest body starts, so
+powerClicked and readiness measurements are retained rather than
+calling every first note a cold module load.
+
+PR #57: all six changed files have identical Git blob SHAs in main at
+3ec2601 and in the diagnostic candidate. Its content is already integrated.
+PR #56: native_audio_shim.js remains untouched by this branch; stale
+updater assertion already fixed on main. Keep the early handoff experiment
+isolated and rebase against the eventual accepted main, with its own
+latency acceptance tests.
+
+Known confound in the original A/B: plugin inventory may persist outside
+the fresh XDG paths. One successful trial selected a different LV2 effect;
+all 11 deadlocks occurred before plugin scanning. Do not use the test
+for strict amplitude comparisons across different plugins.
