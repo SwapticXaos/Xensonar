@@ -1,0 +1,56 @@
+name: Rebuild isolated repair index
+on:
+  push:
+    branches: [ci/rebuild-repair-index-2026-12-15]
+    paths: [.github/workflows/rebuild-repair-index.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'SwapticXaos/Xensonar' && github.ref == 'refs/heads/ci/rebuild-repair-index-2026-12-15'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fa3ce72adbaf02330f9b8eb9d0413a5cfb6199ee
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/slim
+      - run: python3 tools/build.py
+      - run: python3 tools/build.py --check
+      - run: node --test tests/forge_emilia_carrier_worker.test.cjs tests/harmony_grid_and_lifecycle.test.cjs tests/desktop_live_latency.test.cjs tests/slim_undefined_names.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repair-index
+          path: index.html
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.repository == 'SwapticXaos/Xensonar' && github.ref == 'refs/heads/ci/rebuild-repair-index-2026-12-15'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fa3ce72adbaf02330f9b8eb9d0413a5cfb6199ee
+      - uses: actions/download-artifact@v4
+        with:
+          name: repair-index
+          path: .
+      - name: Commit only generated index to isolated repair branch
+        env:
+          EXPECTED: fa3ce72adbaf02330f9b8eb9d0413a5cfb6199ee
+          TARGET: fix/ci-stale-contracts-2026-12-14
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test "$(git ls-remote origin "refs/heads/$TARGET" | cut -f1)" = "$EXPECTED"
+          test "$(git diff --name-only)" = "index.html"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "build: regenerate index for isolated Forge repair"
+          git push origin "HEAD:refs/heads/$TARGET"
