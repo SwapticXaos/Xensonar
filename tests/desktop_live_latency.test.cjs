@@ -673,25 +673,31 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   assert.match(xgNodeH, /double liveShift = 0\.0;/);
   assert.match(xgEngineH, /kShiftRelax = 0\.25, kShiftMax = 0\.15;/);
   assert.match(xgEngine, /isFutureScheduled/);
-  assert.match(xgEngine, /aheadOfAudio && aheadOfStamp/);
+  assert.match(xgEngine, /return batchStampTime <= 0\.0 \|\| t >= now;/);
+  assert.match(xgEngine, /const double overdue = std::min \(kShiftMax, now - t\);/);
+  assert.match(xgEngine, /p\.cancelScheduledValues \(atFor \(n, c\.x, false\), now\)/);
   assert.match(xgEngine, /"\\"type\\":\\"state\\""/);
   assert.match(xgPrelude, /text\.indexOf\('\\\\u0001t'\) === -1/);
   assert.match(xgWorklet, /io\.outUsed\[i\] = outputFanout\[i\] > 0 \? 1 : 0;/);
   assert.match(xgJsc, /if \(i < io\.outUsed\.size\(\) && ! io\.outUsed\[i\]\)/);
   assert.match(rflLegacy, /Math\.max\(O\.startLeadMs,t\._cid\?45:0\)\/1e3/);
+  assert.match(rflLegacy, /E\.current\.nextSliceStart=H\?Math\.max\(G\.currentTime\+\.018,Q\):rs/);
 
-  // If xg_render binary is present, verify empirically that a future-scheduled beat is NOT shifted by a late batch
+  // If xg_render binary is present, verify empirically that lookahead RFL notes (including <60ms ahead of stamp
+  // and <15ms ahead of audio) keep exact sample timing without lagging behind neighboring notes
   const xgRender = path.join(ROOT, 'build/desktop/graph/xg_render');
   if (fs.existsSync(xgRender)) {
     const os = require('node:os');
     const { execFileSync } = require('node:child_process');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xg-future-'));
-    // Batch arrives at frame 9600 (0.200s) with stamp=4800 (0.100s -> 100ms late), scheduling a beat at 0.500s (frame 24000)
+    // Batch 1 at 0.200s (stamp=0.100s -> 100ms late) raises timeShift; Batch 2 at 0.290s (stamp=0.200s -> 90ms late)
+    // schedules Note 1 at 0.300s (only 10ms ahead of audio) and Note 2 at 0.500s. Neither may drift.
     const scene = {
       sampleRate: 48000, channels: 1, length: 36000,
       batches: [
-        [0, [['create', 1, 'oscillator', {}], ['connect', 1, 0, 0, 0]]],
-        [9600, [['stamp', 4800], ['start', 1, 0.5], ['stop', 1, 0.52]]]
+        [0, [['create', 1, 'oscillator', {}], ['connect', 1, 0, 0, 0], ['create', 2, 'oscillator', {}], ['connect', 2, 0, 0, 0]]],
+        [9600, [['stamp', 4800], ['create', 99, 'gain', {}]]],
+        [13920, [['stamp', 9600], ['start', 2, 0.3], ['stop', 2, 0.31], ['start', 1, 0.5], ['stop', 1, 0.52]]]
       ]
     };
     const i = path.join(dir, 's.json'), o = path.join(dir, 's.f32');
@@ -700,8 +706,11 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
     const samples = new Float32Array(fs.readFileSync(o).buffer.slice(0));
     let firstNz = -1;
     for (let k = 0; k < samples.length; k++) if (Math.abs(samples[k]) > 1e-6) { firstNz = k; break; }
+    let secondNz = -1;
+    for (let k = 20000; k < samples.length; k++) if (Math.abs(samples[k]) > 1e-6) { secondNz = k; break; }
     fs.rmSync(dir, { recursive: true, force: true });
-    assert.ok(firstNz >= 24000 && firstNz < 24010, `future beat at 0.500s must play at frame ~24000 without timeShift drift, got frame ${firstNz}`);
+    assert.ok(firstNz >= 14400 && firstNz < 14410, `near-future RFL note at 0.300s must play at frame ~14400 without timeShift lag, got frame ${firstNz}`);
+    assert.ok(secondNz >= 24000 && secondNz < 24010, `future beat at 0.500s must play at frame ~24000 without timeShift drift, got frame ${secondNz}`);
   }
 });
 

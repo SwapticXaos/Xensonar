@@ -526,23 +526,28 @@ void Engine::apply (Command& c)
 {
     using Op = Command::Op;
     const double now = ctx.currentTime();
-    const double shift = timeShift.load (std::memory_order_relaxed);
     auto isFutureScheduled = [now, this] (double t) -> bool
     {
         if (std::isnan (t)) return false;
-        // Lookahead-scheduled musical events (drums, bass, RFL, sequencer) arrive with timestamps still ahead of
-        // both the audio clock and the batch's creation time. Never shift them onto a delayed grid.
-        const bool aheadOfAudio = t >= now + 0.015;
-        const bool aheadOfStamp = batchStampTime <= 0.0 || t > batchStampTime + 0.060;
-        return aheadOfAudio && aheadOfStamp;
+        // Any timestamp at or ahead of the audio clock (or from an unstamped/offline batch) will still
+        // trigger on its exact sample frame without truncation. Never shift on-time lookahead musical
+        // events (RFL, drums, bass, sequencer) onto a delayed grid.
+        return batchStampTime <= 0.0 || t >= now;
     };
-    auto atFor = [&] (Node* n, double t) -> double
+    auto atFor = [&] (Node* n, double t, bool allowAssign = true) -> double
     {
         if (std::isnan (t)) return t;
         if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return t + n->liveShift;
-        if (shift <= 0.0 || isFutureScheduled (t)) return t;
-        if (n) { n->liveShift = shift; n->liveShiftBatch = batchSeq; }
-        return t + shift;
+        if (isFutureScheduled (t)) return t;
+        // Rescue only genuinely overdue events created near this batch's stamp (not Web Audio
+        // "immediate from 0" idioms like start(0) or cancelScheduledValues(0)). Shift only by the
+        // event's actual overshoot (now - t) so a slightly-late note starts right at `now` with its
+        // envelope intact instead of being thrown forward by a stale global timeShift.
+        if (! allowAssign || t < batchStampTime - 0.015) return t;
+        const double overdue = std::min (kShiftMax, now - t);
+        if (overdue <= 0.0) return t;
+        if (n) { n->liveShift = overdue; n->liveShiftBatch = batchSeq; }
+        return t + overdue;
     };
     switch (c.op)
     {
@@ -570,8 +575,8 @@ void Engine::apply (Command& c)
             else if (m == "expRamp") { const double t0 = std::isnan (c.w) ? now : atFor (n, c.w); p.exponentialRampToValueAtTime ((float) c.x, atFor (n, c.y), std::isnan (c.z) ? p.value() : (float) c.z, t0, now); }
             else if (m == "setTarget") p.setTargetAtTime ((float) c.x, currentBatchDroppable ? std::max (c.y, now) : atFor (n, c.y), c.z, now);
             else if (m == "setValueCurve") p.setValueCurveAtTime (std::move (c.value.floats), atFor (n, c.x), c.y, now);
-            else if (m == "cancel") p.cancelScheduledValues (atFor (n, c.x), now);
-            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (atFor (n, c.x), now);
+            else if (m == "cancel") p.cancelScheduledValues (atFor (n, c.x, false), now);
+            else if (m == "cancelAndHold") p.cancelAndHoldAtTime (atFor (n, c.x, false), now);
             else if (m == "rate") p.setAutomationRate (c.flag);
             break;
         }
@@ -609,6 +614,7 @@ void Engine::apply (Command& c)
         {
             if (c.x <= 0.0) break;   // page has not received its first clock stamp yet; never poison timeShift at boot
             batchStampTime = c.x / ctx.sampleRate;
+            const double shift = timeShift.load (std::memory_order_relaxed);
             const double late = now - batchStampTime;          // > 0: the batch arrived after the time it was made for
             double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
             // Only note/structural batches raise timeShift; continuous mouse-move sweeps relax it instead of
