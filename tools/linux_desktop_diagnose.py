@@ -115,11 +115,40 @@ def rank_from_inspect(text):
     return int(match.group(1)) if match else None
 
 
-def arm_rank_matches(arm, rank):
-    return rank == 0 if arm == "B" else rank is not None and rank > 256
+def arm_rank_matches(arm, rank, experiment="sink"):
+    if experiment == "sink" and arm == "B":
+        return rank == 0
+    return rank is not None and rank > 256
 
 
-def run_trial(app, out, number, arm, limit):
+def observe_worklet_policy(log, expected):
+    """Count actual loader invocations, not just requested environment settings.
+
+    Trace requests are best effort; missing traces make the policy unconfirmed,
+    not a successful intervention. The data arm must show an actual conversion
+    and must never show an effective blob load.
+    """
+    phases = re.findall(r"self-test diagnostic JS worklet-\d+:([a-z-]+)", log)
+    installed = sorted({p for p in phases if p.startswith("policy-")})
+    counts = {p: phases.count(p) for p in ("load-blob", "load-data", "convert-blob", "load-other")}
+    correct = installed == [f"policy-{expected}-installed"]
+    confirmed = correct and (
+        counts["load-blob"] > 0 if expected == "blob"
+        else counts["load-blob"] == 0 and counts["load-data"] > 0 and counts["convert-blob"] > 0)
+    return {"expected": expected, "installed": installed, **counts, "confirmed": confirmed}
+
+
+def experiment_gate(results, experiment):
+    if not results or any(r["setup_error"] or not r["rank_confirmed"] or not r["policy"]["confirmed"] for r in results):
+        return False
+    # In the intentionally vulnerable control, failures are observations, not
+    # candidates for a retry. The workaround arm must still pass every probe.
+    if experiment == "worklet-url":
+        return all(r["probe_pass"] for r in results if r["arm"] == "B") and any(r["arm"] == "B" for r in results)
+    return all(r["probe_pass"] for r in results)
+
+
+def run_trial(app, out, number, arm, limit, experiment="sink"):
     trial = out / f"{number:02d}-{arm}"
     trial.mkdir()
     profile = trial / "profile"
@@ -144,8 +173,12 @@ def run_trial(app, out, number, arm, limit):
         "GST_DEBUG_DUMP_DOT_DIR": str(trial / "dots"),
     })
     env.pop("GST_PLUGIN_FEATURE_RANK", None)
-    if arm == "B":
+    if experiment == "sink" and arm == "B":
         env["GST_PLUGIN_FEATURE_RANK"] = "xensonarsink:0"
+    # Freeze original worklet policy in both arms of the old sink experiment.
+    # In the new experiment the sink is unchanged and only URL mode changes.
+    expected_mode = "data" if experiment == "worklet-url" and arm == "B" else "blob"
+    env["XEN_DESKTOP_SELFTEST_WORKLET_URL"] = expected_mode
     (trial / "dots").mkdir()
     status, elapsed, setup_error = 125, 0.0, None
     jack = process = None
@@ -205,16 +238,20 @@ def run_trial(app, out, number, arm, limit):
         env, trial / "verdict.txt")
     # Keep diagnostic evidence, not caches or profile contents.
     shutil.rmtree(profile, ignore_errors=True)
-    return {"trial": number, "arm": arm, "exit": status, "elapsed_s": round(elapsed, 2),
-            "probe_pass": checker == 0, "rank": rank, "rank_confirmed": arm_rank_matches(arm, rank),
+    start_log = trial / "start.log"
+    policy = observe_worklet_policy(start_log.read_text(errors="replace") if start_log.exists() else "", expected_mode)
+    return {"trial": number, "arm": arm, "experiment": experiment, "exit": status,
+            "elapsed_s": round(elapsed, 2), "probe_pass": checker == 0,
+            "rank": rank, "rank_confirmed": arm_rank_matches(arm, rank, experiment),
             "sink_constructed": (trial / "sink-construction.txt").exists(),
-            "setup_error": setup_error}
+            "policy": policy, "setup_error": setup_error}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path("linux-desktop-diagnosis"))
+    parser.add_argument("--experiment", choices=("sink", "worklet-url"), default="sink")
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--limit", type=int, default=150)
     args = parser.parse_args()
@@ -229,7 +266,7 @@ def main():
     # Complete every planned trial even when a preceding trial fails.
     for pair in range(args.pairs):
         for arm in ("AB" if pair % 2 == 0 else "BA"):
-            result = run_trial(app, out, len(results) + 1, arm, args.limit)
+            result = run_trial(app, out, len(results) + 1, arm, args.limit, args.experiment)
             results.append(result)
             (out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
             print(json.dumps(result), flush=True)
@@ -239,10 +276,16 @@ def main():
         summary.append({"arm": arm, "runs": len(subset),
                         "passed": sum(r["probe_pass"] for r in subset),
                         "timeouts": sum(r["exit"] == 124 for r in subset),
-                        "rank_confirmed": sum(r["rank_confirmed"] for r in subset)})
+                        "rank_confirmed": sum(r["rank_confirmed"] for r in subset),
+                        "policy_confirmed": sum(r["policy"]["confirmed"] for r in subset),
+                        "confirmed_timeouts": sum(r["exit"] == 124 and r["policy"]["confirmed"] for r in subset)})
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2), flush=True)
-    return 0 if all(r["probe_pass"] and r["rank_confirmed"] for r in results) else 1
+    if args.experiment == "worklet-url":
+        if not any(r["arm"] == "A" and r["exit"] == 124 and r["policy"]["confirmed"] for r in results):
+            print("No confirmed control timeout: comparison remains inconclusive, regardless of candidate success.")
+        print("Control timeouts are retained as failures in results; CI acceptance checks the workaround arm and experiment fidelity.")
+    return 0 if experiment_gate(results, args.experiment) else 1
 
 
 if __name__ == "__main__":

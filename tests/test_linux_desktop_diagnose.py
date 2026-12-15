@@ -28,6 +28,34 @@ class DiagnosticRunnerTests(unittest.TestCase):
         self.assertFalse(diagnose.arm_rank_matches("A", 0))
         self.assertFalse(diagnose.arm_rank_matches("B", 756))
         self.assertFalse(diagnose.arm_rank_matches("B", None))
+        self.assertTrue(diagnose.arm_rank_matches("B", 756, "worklet-url"))
+        self.assertFalse(diagnose.arm_rank_matches("B", 0, "worklet-url"))
+
+    def test_confirm_actual_loader_usage_not_only_environment(self):
+        def log(*phases):
+            return "\n".join(f"100 ms  self-test diagnostic JS worklet-{i}:{phase}"
+                             for i, phase in enumerate(phases, 1))
+        blob = log("policy-blob-installed", "load-blob", "load-data")
+        data = log("policy-data-installed", "convert-blob", "load-data")
+        self.assertTrue(diagnose.observe_worklet_policy(blob, "blob")["confirmed"])
+        self.assertTrue(diagnose.observe_worklet_policy(data, "data")["confirmed"])
+        self.assertFalse(diagnose.observe_worklet_policy(data, "blob")["confirmed"])
+        self.assertFalse(diagnose.observe_worklet_policy(data + "\n" + log("load-blob"), "data")["confirmed"])
+        self.assertFalse(diagnose.observe_worklet_policy(log("policy-data-installed"), "data")["confirmed"])
+        self.assertFalse(diagnose.observe_worklet_policy(log("policy-data-installed", "load-data"), "data")["confirmed"])
+        self.assertFalse(diagnose.observe_worklet_policy("", "data")["confirmed"])
+
+    def test_acceptance_preserves_control_failure_and_rejects_candidate_failure_or_unknown_policy(self):
+        def result(arm, passed=True, confirmed=True, rank=True, setup=None):
+            return {"arm": arm, "probe_pass": passed, "policy": {"confirmed": confirmed},
+                    "rank_confirmed": rank, "setup_error": setup}
+        control_failure = result("A", passed=False)
+        self.assertTrue(diagnose.experiment_gate([control_failure, result("B")], "worklet-url"))
+        self.assertFalse(diagnose.experiment_gate([control_failure, result("B", passed=False)], "worklet-url"))
+        self.assertFalse(diagnose.experiment_gate([control_failure, result("B", confirmed=False)], "worklet-url"))
+        self.assertFalse(diagnose.experiment_gate([control_failure, result("B", rank=False)], "worklet-url"))
+        self.assertFalse(diagnose.experiment_gate([result("A", setup="failed"), result("B")], "worklet-url"))
+        self.assertFalse(diagnose.experiment_gate([control_failure, result("B")], "sink"))
 
 
 if __name__ == "__main__":

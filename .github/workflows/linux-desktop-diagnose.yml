@@ -13,7 +13,7 @@ env:
 jobs:
   diagnose:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,9 +40,10 @@ jobs:
           ctest --test-dir build --output-on-failure
       - name: Install Linux runtime and inspection tools
         run: sudo apt-get install -y xvfb xauth dbus-daemon jackd2 lsp-plugins-lv2 gstreamer1.0-tools gdb
-      - name: Five interleaved pairs, same binary and original thresholds
+      - name: Twenty interleaved Blob/Data pairs, same binary, sink and thresholds
         run: |
-          python3 tools/linux_desktop_diagnose.py --app build/XenSonarDesktop_artefacts/Release/XenSonar --pairs 5 --limit 150
+          sha256sum build/XenSonarDesktop_artefacts/Release/XenSonar
+          python3 tools/linux_desktop_diagnose.py --app build/XenSonarDesktop_artefacts/Release/XenSonar --experiment worklet-url --pairs 20 --limit 150
       - name: Upload all trial evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
