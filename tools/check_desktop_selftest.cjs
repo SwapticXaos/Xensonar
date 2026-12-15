@@ -4,10 +4,13 @@ const fs = require('node:fs');
 const [label, reportPath, status, logPath] = process.argv.slice(2);
 let report;
 let problem;
+let webviewEvents;
 try {
   const lines = fs.readFileSync(reportPath, 'utf8').trim().split(/\r?\n/);
   const marker = 'XEN-SELFTEST ';
   const line = lines.findLast(entry => entry.startsWith(marker));
+  const wv = lines.filter(entry => entry.includes('XEN-WEBVIEW ')).slice(-6).map(entry => entry.slice(0, 180));
+  if (wv.length) webviewEvents = wv;
   if (line) report = JSON.parse(line.slice(marker.length));
   else problem = 'no XEN-SELFTEST report';
 } catch (error) {
@@ -20,8 +23,12 @@ if (status === '0' && report?.pass === true) {
   let shellProgress;
   if (logPath && fs.existsSync(logPath)) {
     const progress = fs.readFileSync(logPath, 'utf8').trim().split(/\r?\n/);
-    shellProgress = progress.filter(line => /\bms {2}(?:start |audio device:|audio engine ready|plugin scan |page(?: and bridge ready| probe (?:error:|stalled)|:)|self-test )/.test(line))
-      .slice(-12).map(line => line.slice(0, 180));
+    const matched = progress
+      .filter(line => /\bms {2}(?:start |web view drawing:|audio device:|audio engine ready|plugin scan |boot mandala |page(?: and bridge ready| probe (?:error:|stalled)|:)|self-test )|XEN-WEBVIEW /.test(line))
+      .map(line => line.slice(0, 180));
+    shellProgress = matched.length <= 14
+      ? matched
+      : [...matched.slice(0, 6), `... (${matched.length - 14} omitted) ...`, ...matched.slice(-8)];
   }
   const details = {
     exit: Number(status),
@@ -30,6 +37,7 @@ if (status === '0' && report?.pass === true) {
     clockRatio: report?.clockRatio,
     appMounted: report?.appMounted,
     errors: report?.errors,
+    webviewEvents,
     shellProgress,
   };
   const message = (label + ' ' + JSON.stringify(details)).slice(0, 1800)

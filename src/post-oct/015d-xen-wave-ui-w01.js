@@ -1489,7 +1489,7 @@ class Editor{
   }
   const prevDoc=this.doc,prevAsset=(this.committedAsset&&this.committedAsset===this.source?.sourceAsset)?this.committedAsset:(this.source?.sourceAsset||null);
   if(prevAsset&&prevDoc?.audioStateId)spectralApi()?.linkState?.(prevAsset,prevDoc.audioStateId);
-  this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.abort();this.stopAudio();releaseWavePreview(this);root.__XenWaveGoldenFx?.stop();this.doc=next;
+  this.goldenMoveArmed=false;this.goldenGesture=null;this.syncGoldenMoveUI();this.abort();this.stopAudio();root.__XenWaveGoldenFx?.stop();this.doc=next;releaseWavePreview(this);
   if(next.channels.length===1&&this.channel==='R')this.channel='all';
   this.lastResult=null;
   if(!preserveChain){this.releaseOfflineEQState();this.nodes=[];this.activeNode=null;}

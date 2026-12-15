@@ -89,8 +89,12 @@ void WebViewDrawing::apply()
         gpuInUse = (mode == "gpu") || (mode == "auto" && renderNodeFound);
         setenv ("XEN_WEBVIEW_GPU", gpuInUse ? "1" : "0", 1);
     }
+    if (! gpuInUse)
+        setenv ("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
+    const auto dmabufDisabled = juce::SystemStats::getEnvironmentVariable ("WEBKIT_DISABLE_DMABUF_RENDERER", {}).trim();
     xenLog ("web view drawing: " + juce::String (gpuInUse ? "GPU" : "CPU")
             + " (saved=" + mode + ", renderNode=" + juce::String (renderNodeFound ? "yes" : "no")
-            + (env.isNotEmpty() ? ", env=" + env : juce::String()) + ")");
+            + (env.isNotEmpty() ? ", env=" + env : juce::String())
+            + (dmabufDisabled.isNotEmpty() ? ", dmabufDisabled=" + dmabufDisabled : juce::String()) + ")");
    #endif
 }

@@ -239,7 +239,8 @@ const __Emilia = (() => {
       lastTimings={mode:'direct',carrierTracksMs,renderPcmMs,totalMs:carrierTracksMs+renderPcmMs,frames:result.left.length,tracks:tracks.length,sampleRate};
       return result;
     };
-    const canWorker=!forceDirect&&typeof Worker==='function'&&typeof __F35640OfflineJob!=='undefined'&&typeof createEmiliaCarrierWorker==='function'&&typeof __ForgeF33?.carrierSupportWorkerSource==='function'&&typeof createNodalSynthesisKernel==='function';
+    const offlineJobRunner=globalThis.__F35640OfflineJob;
+    const canWorker=!forceDirect&&typeof Worker==='function'&&!!offlineJobRunner&&typeof createEmiliaCarrierWorker==='function'&&typeof __ForgeF33?.carrierSupportWorkerSource==='function'&&typeof createNodalSynthesisKernel==='function';
     let result;
     if(canWorker){
       if(!carrierWorker)carrierWorker=createEmiliaCarrierWorker({
@@ -247,7 +248,7 @@ const __Emilia = (() => {
         supportSource:()=>__ForgeF33.carrierSupportWorkerSource(),
         paintedTracks:__paintedCarrierTracks,
         audibleHz:__carrierAudibleHz,
-        curve,carrierTracks,renderPCM,recipeTrim,engine:ENGINE,offlineJob:__F35640OfflineJob
+        curve,carrierTracks,renderPCM,recipeTrim,engine:ENGINE,offlineJob:offlineJobRunner
       });
       const plan=compileEmiliaNetworkColor(recipe.model,recipe.character);
       const job=carrierWorker.render({

@@ -91,7 +91,7 @@ self.onmessage=async({data})=>{
   return cachedScript;
  }
  function render({gridSnapshot,melodicDoc=null,durationSec,previewPitchRatio=1,instrument,plan,sampleRate,onProgress,signal,isCancelled,fallback}){
-  const runner=offlineJob||(typeof __F35640OfflineJob!=='undefined'?__F35640OfflineJob:null);
+  const runner=offlineJob||globalThis.__F35640OfflineJob||null;
   if(!runner)return Promise.reject(Error('Emilia Carrier: offline job runner unavailable.'));
   return runner.run({
    script:getScript(),

@@ -984,6 +984,51 @@ test('desktop self-test can run without a native page evaluation and waits for t
   assert.equal(timers.length, 0);
 });
 
+test('Linux WebKitGTK headless hardening: CPU-only DMA-BUF guard, web-process-terminated log, and non-truncating selftest diagnostics', () => {
+  const drawingCpp = read('native/desktop/Source/WebViewDrawing.cpp');
+  const patchCmake = read('native/desktop/cmake/patch_juce_webview.cmake');
+  const workflow = read('.github/workflows/desktop.yml');
+  assert.match(drawingCpp, /if \(! gpuInUse\)\s*setenv \("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0\);/);
+  assert.match(patchCmake, /XEN_WEBVIEW_TERM_LOG/);
+  assert.match(patchCmake, /web-process-terminated/);
+  assert.match(workflow, /export WEBKIT_DISABLE_DMABUF_RENDERER=1/);
+
+  const os = require('node:os');
+  const { execFileSync } = require('node:child_process');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-selftest-milestones-'));
+  try {
+    const reportPath = path.join(tmpDir, 'report.txt');
+    const logPath = path.join(tmpDir, 'shell.log');
+    fs.writeFileSync(reportPath, 'libEGL warning: DRI3 error\nXEN-WEBVIEW web-process-terminated reason=0\n');
+    const logLines = [
+      '100 ms  start 0.2.14 on Linux',
+      '120 ms  web view drawing: CPU (saved=auto, renderNode=no, dmabufDisabled=1)',
+      '200 ms  audio engine ready',
+      '300 ms  page and bridge ready',
+      '3300 ms  self-test script registered (selftest_audio.js, 4200 bytes)',
+      '3400 ms  self-test stage: app-mounted',
+    ];
+    for (let i = 1; i <= 25; i++) {
+      logLines.push(`${3400 + i * 5000} ms  page probe stalled (${i * 5000} ms, stage=app-mounted)`);
+    }
+    fs.writeFileSync(logPath, logLines.join('\n') + '\n');
+    let stderr = '';
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'tools/check_desktop_selftest.cjs'), 'linux/audio', reportPath, '124', logPath], { encoding: 'utf8', stdio: 'pipe' });
+      assert.fail('expected non-zero exit');
+    } catch (err) {
+      stderr = String(err.stderr || '');
+    }
+    assert.match(stderr, /web view drawing: CPU/);
+    assert.match(stderr, /self-test stage: app-mounted/);
+    assert.match(stderr, /XEN-WEBVIEW web-process-terminated reason=0/);
+    assert.match(stderr, /omitted/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
 
 
 

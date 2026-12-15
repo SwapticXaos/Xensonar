@@ -480,7 +480,8 @@ test('Linux clean-upgrade contracts: monotonic DEB version, executable postinst,
   assert.match(linuxCpp, /if \(present && filesEqual \(self, installedExe\(\)\)\)/);
   assert.match(linuxCpp, /removeShadowingPortableInstall\(\)/);
   assert.match(linuxCpp, /update-desktop-database/);
-  assert.match(linuxCpp, /buildFile\(\)\.replaceWithText \(buildId\(\)\)/);
+  assert.match(linuxCpp, /const auto currentBuild = buildId\(\);/);
+  assert.match(linuxCpp, /buildFile\(\)\.replaceWithText \(appBuild\)/);
 
   assert.match(mainCpp, /server->getRootUrl\(\) \+ "\?v=" \+ pageStamp/);
   assert.match(shellCpp, /o->setProperty \("build", XEN_BUILD_ID\)/);
