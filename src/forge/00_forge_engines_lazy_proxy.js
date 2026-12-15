@@ -1,4 +1,5 @@
 /* Lazy proxies for Spectral Forge Offline Engines & Workbench (60 files, ~396 KB stay inert until Forge or Package Station needs them). */
+const __F35640OfflineJob=__xenLazyObject('forge-engines','__F35640OfflineJob');
 const __PureDieter=__xenLazyObject('forge-engines','__PureDieter');
 const __F341PresetCatalog=__xenLazyObject('forge-engines','__F341PresetCatalog');
 const __F341Workbench=__xenLazyObject('forge-engines','__F341Workbench');

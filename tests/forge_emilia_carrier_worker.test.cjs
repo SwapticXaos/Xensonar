@@ -169,16 +169,11 @@ function createEmiliaHarness({ sampleRate = 24000, workerMode = 'vm' } = {}) {
   ].join('\n');
   vm.runInContext(bundleSrc, ctx);
 
-  // Load real Nodal, OfflineJob, and Emilia sources in manifest order.
+  // Nodal is an eager dependency. Emilia and the offline runner must not share
+  // a lexical context: production evaluates them as separate lazy chunks.
   const files = [
-    'src/forge/lifecycle/01_offline_jobs.js',
-    'src/forge/analysis/04_painted_voices.js',
     'src/nodal/01_instrument_model.js',
     'src/nodal/02_synthesis_kernel.js',
-    'src/forge/emilia/04_source_materials.js',
-    'src/forge/emilia/05_hx_reciprocal.js',
-    'src/forge/emilia/03_network_color.js',
-    'src/forge/emilia/06_preview_worker.js',
   ];
   for (const f of files) {
     vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: f });
@@ -246,8 +241,43 @@ function createEmiliaHarness({ sampleRate = 24000, workerMode = 'vm' } = {}) {
       };
     }
   `, ctx);
-  vm.runInContext(fs.readFileSync('src/forge/emilia/01_nodal_carrier.js', 'utf8'), ctx, { filename: 'src/forge/emilia/01_nodal_carrier.js' });
-  const Emilia = vm.runInContext('__Emilia', ctx);
+  // Use the real loader, the real Emilia chunk (manifest order), the real
+  // offline runner and the real forge-engines export expression. Only unrelated
+  // engine exports are fixtures, so this test isolates the cross-chunk contract.
+  const read = file => fs.readFileSync(file, 'utf8');
+  const engineInit = read('src/forge/99_forge_engines_init.js');
+  const exportStart = engineInit.lastIndexOf('Object.freeze({');
+  assert.ok(exportStart >= 0, 'forge-engines must expose an export object');
+  const engineExports = engineInit.slice(exportStart);
+  const exportMatch = engineExports.match(/Object\.freeze\(\{([\s\S]+?)\}\);/);
+  assert.ok(exportMatch, 'expected a frozen forge-engines export object');
+  const bindings = exportMatch[1].split(',').map(p => p.trim().split(':').pop().trim())
+    .filter(name => name && name !== '__F35640OfflineJob');
+  assert.ok(bindings.every(name => /^[A-Za-z_$][\w$]*$/.test(name)), 'unexpected export shape');
+  const fixtures = [...new Set(bindings)].map(name => 'const ' + name + ' = {};').join('\n');
+  const manifest = JSON.parse(read('source-manifest.json'));
+  const emiliaFiles = manifest.sources.find(s => s.id === 'js-019b-xen-chunk-forge-emilia').files;
+  const elements = new Map([
+    ['xen-chunk-forge-engines', {
+      textContent: read('src/forge/lifecycle/01_offline_jobs.js') + '\n' + fixtures + '\n' + engineExports,
+      getAttribute: () => null,
+    }],
+    ['xen-chunk-forge-emilia', {
+      textContent: emiliaFiles.map(read).join('\n'),
+      getAttribute: () => null,
+    }],
+  ]);
+  sandbox.document = { getElementById: id => elements.get(id) || null };
+  vm.runInContext(read('src/startup/00_room_and_function_dispatch.js'), ctx);
+  // Other proxies are intentionally not installed: the existing fixture above
+  // supplies the real carrier-support bundle and the hearing-job dependencies.
+  const runnerProxy = read('src/forge/00_forge_engines_lazy_proxy.js').split('\n')
+    .filter(line => /^const __F35640OfflineJob\s*=/.test(line)).join('\n');
+  vm.runInContext(runnerProxy, ctx);
+  const loader = sandbox.__XenLazyLoader;
+  assert.equal(loader.isLoaded('chunk', 'forge-engines'), false, 'runner proxy must not wake engines at boot');
+  const Emilia = loader.loadChunk('forge-emilia').__Emilia;
+  assert.equal(loader.isLoaded('chunk', 'forge-engines'), false, 'loading Emilia alone must not wake engines');
   sandbox.__Emilia = Emilia;
 
   return {
@@ -289,7 +319,8 @@ test('Emilia drawn-figure offline worker matches direct render bit-for-bit acros
     onProgress: p => progressEvents.push(p),
   });
   const workerTimings = h.Emilia.lastRenderTimings();
-  assert.equal(h.workerRecords.length, 1, 'drawn figure must run inside one offline worker');
+  assert.equal(h.workerRecords.length, 1, 'drawn figure must run inside one offline worker across production lazy chunks');
+  assert.equal(h.sandbox.__XenLazyLoader.isLoaded('chunk', 'forge-engines'), true, 'render must lazily resolve the shared job runner');
   assert.equal(h.workerRecords[0].terminated, true, 'completed offline worker must be terminated cleanly');
   assert.equal(workerTimings.mode, 'worker');
   assert.ok(Number.isFinite(workerTimings.carrierTracksMs) && workerTimings.carrierTracksMs >= 0);

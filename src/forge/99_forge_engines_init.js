@@ -22,7 +22,7 @@ Object.defineProperty(globalThis,'__SpectralForgeF35',{value:__forgeF35Api,writa
 if(typeof __forgeWorkspaceVisible==='boolean'&&__forgeWorkspaceVisible)__F352Runtime.attach();
 
 Object.freeze({
- __PureDieter,__F341PresetCatalog,__F341Workbench,__F356MaterialOriginal,__F356GestaltOriginal,
+ __F35640OfflineJob,__PureDieter,__F341PresetCatalog,__F341Workbench,__F356MaterialOriginal,__F356GestaltOriginal,
  __F356Material,__F356Gestalt,__ForgeF33,__XenStampFigureAudition,__F352Session,__F351Combination,
  __F352Runtime,__F353SourceIdentity,__F353AnalysisCache,__F35636DualDSP,__F35636DualWorker,
  __F35636DualStore,__F35638DonorBridge,__forgeMaterialToolsFactory,__forgeGestaltToolsFactory,
