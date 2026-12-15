@@ -1681,7 +1681,7 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
   const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
 
   assert.match(uiSrc, /this\.committedAsset=null;\s*this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
-  assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
+  assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);releaseWavePreview\(this\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
   assert.match(uiSrc, /playTok=\+\+this\.playToken;[\s\S]*?await this\.audioContext\.resume\(\);if\(this\.playToken!==playTok\|\|!this\.overlay\)return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
   assert.match(uiSrc, /stopAllAudio\(\)\{for\(const e of liveEditors\)/, '__XenWaveUIW01 exposes stopAllAudio()');
   assert.match(prevUiSrc, /async playLoop[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playLoop stops all Wave Editor audio');
