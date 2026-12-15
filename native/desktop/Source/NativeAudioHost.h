@@ -123,4 +123,16 @@ private:
     juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs
     double lastLowPriFlushMs = 0.0;
     xen::EventThroughputTracker eventTelemetry;
+   #ifdef XEN_RFL_TRACE
+    struct RflCallback
+    {
+        uint64_t deviceFrame, engineBefore, engineAfter, pcmOffset;
+        int frames, active, cid;
+        double rate, contextRate, wallMs, elapsedMs, cpuMs;
+    };
+    std::vector<RflCallback> rflCallbacks;
+    std::vector<float> rflHostPcm;
+    std::atomic<size_t> rflCallbackCount { 0 }, rflHostFrames { 0 };
+    std::atomic<uint64_t> rflHostOverflow { 0 };
+   #endif
 };

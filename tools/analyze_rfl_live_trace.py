@@ -55,7 +55,7 @@ def analyze(comp, traces=None):
             remaining=(row["requestedSec"]-row["applySec"])*1000
             all_shifts.append(shift)
             if remaining>=15-1e-8: timely_shifts.append(shift)
-            applied.append(dict(node=s["node"],remainingMs=remaining,shiftMs=shift,**row))
+            applied.append({**row, "node": s["node"], "remainingMs": remaining, "shiftMs": shift})
         if len(applied)==len(event["starts"]):
             first=min(v["appliedSec"] for v in applied)
             notes.append(dict(noteId=event["noteId"],noteStart=event["noteStart"],requestedFirst=wanted,
@@ -91,12 +91,13 @@ def main(root):
         if mode=="native":
             valid=valid and all(c["matchedNotes"]>0 and not c["unmatched"] for c in comps)
         ok=ok and valid
-        out.append(dict(file=str(file.relative_to(root)),mode=mode,valid=valid,fatal=report.get("fatal"),compositions=comps))
+        out.append(dict(file=str(file.relative_to(root)),mode=mode,stressMs=report.get("stressMs",0),valid=valid,fatal=report.get("fatal"),compositions=comps))
         for c in comps:
             print(json.dumps({k:v for k,v in c.items() if k not in ("notes","unmatched")}|{"run":str(file.relative_to(root)),"mode":mode,"unmatched":len(c["unmatched"])}),flush=True)
     (root/"joined-timing.json").write_text(json.dumps(out,indent=2))
-    modes={m:sum(r["valid"] and r["mode"]==m for r in out) for m in ("native","webview","chromium")}
-    print(json.dumps({"validRuns":modes,"gate":ok},indent=2))
-    return 0 if ok and all(n==2 for n in modes.values()) else 1
+    modes={m:sum(r["valid"] and r["mode"]==m and r["stressMs"]==0 for r in out) for m in ("native","webview","chromium")}
+    stress={ms:sum(r["valid"] and r["mode"]=="native" and r["stressMs"]==ms for r in out) for ms in (25,50)}
+    print(json.dumps({"validRuns":modes,"stressRuns":stress,"gate":ok},indent=2))
+    return 0 if ok and all(n==2 for n in modes.values()) and all(n==1 for n in stress.values()) else 1
 
 if __name__=="__main__": sys.exit(main(sys.argv[1]))

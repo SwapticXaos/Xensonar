@@ -71,6 +71,7 @@ public:
     // Diagnostic build only. One audio writer, immutable published prefix.
     void enableRflTrace();
     void writeRflTrace (std::ostream& out) const;
+    void writeRflPcm (std::ostream& out, std::ostream& metadata) const;
 #endif
     uint64_t droppedPcmChunks() const { return ctx.pcmDroppedChunks.load (std::memory_order_relaxed); }
 
@@ -128,6 +129,9 @@ private:
     std::vector<RflTraceRow> rflTrace;
     std::atomic<size_t> rflTraceCount { 0 };
     std::atomic<uint64_t> rflTraceOverflow { 0 };
+    std::vector<float> rflPcm; // diagnostic interleaved stereo, immutable published prefix
+    std::atomic<size_t> rflPcmFrames { 0 };
+    std::atomic<uint64_t> rflPcmOverflow { 0 };
 #endif
     double maxBridgeMs = 0.0;                                  // message thread
 };

@@ -12,7 +12,7 @@ class TimingJoin(unittest.TestCase):
               "events":[{"ctx":1,"noteId":"a","noteStart":1.0,"starts":[{"node":2,"requested":1.0}]},
                         {"ctx":1,"noteId":"b","noteStart":1.125,"starts":[{"node":3,"requested":1.125}]}]}
         def row(requested,applied,arrival):
-            return {"requestedSec":requested,"appliedSec":applied,"applySec":arrival,"stampSec":arrival,"globalShiftSec":.025}
+            return {"node":"2","requestedSec":requested,"appliedSec":applied,"applySec":arrival,"stampSec":arrival,"globalShiftSec":.025}
         r=rfl.analyze(comp,{1:{2:[row(1,1.025,.97)],3:[row(1.125,1.125,1.08)]}})
         self.assertEqual(r["timelyShifted"],1)
         self.assertEqual(r["matchedNotes"],2)

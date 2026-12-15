@@ -531,6 +531,7 @@ void Engine::enableRflTrace()
 {
     // Allocate once, before the context is published to the audio thread.
     rflTrace.resize (262144);
+    rflPcm.resize (2 * (size_t) std::min (sampleRate() * 100.0, 4800000.0));
 }
 
 void Engine::writeRflTrace (std::ostream& out) const
@@ -544,6 +545,13 @@ void Engine::writeRflTrace (std::ostream& out) const
         out << r.batch << ',' << r.node << ',' << (r.op == 1 ? "start" : r.op == 2 ? "stop" : "param")
             << ',' << r.now << ',' << r.stamp << ',' << r.shift << ',' << r.requested << ',' << r.applied << '\n';
     }
+}
+void Engine::writeRflPcm (std::ostream& out, std::ostream& metadata) const
+{
+    const auto count = rflPcmFrames.load (std::memory_order_acquire);
+    metadata << "sampleRate=" << sampleRate() << "\nchannels=2\nframes=" << count
+             << "\noverflow=" << rflPcmOverflow.load (std::memory_order_relaxed) << '\n';
+    if (count) out.write (reinterpret_cast<const char*> (rflPcm.data()), (std::streamsize) (count * 2 * sizeof (float)));
 }
 #endif
 
@@ -671,6 +679,22 @@ void Engine::renderQuantum (float* const* out, int ch)
 {
     applyPending();
     ctx.render (out, ch);
+   #ifdef XEN_RFL_TRACE
+    if (! rflPcm.empty())
+    {
+        const auto f = rflPcmFrames.load (std::memory_order_relaxed);
+        if (f + kQuantum <= rflPcm.size() / 2)
+        {
+            for (size_t i = 0; i < kQuantum; ++i)
+            {
+                rflPcm[2 * (f + i)] = ch > 0 ? out[0][i] : 0.0f;
+                rflPcm[2 * (f + i) + 1] = ch > 1 ? out[1][i] : rflPcm[2 * (f + i)];
+            }
+            rflPcmFrames.store (f + kQuantum, std::memory_order_release);
+        }
+        else rflPcmOverflow.fetch_add (kQuantum, std::memory_order_relaxed);
+    }
+   #endif
     for (auto& n : ctx.garbage)
     {
         const size_t h = deadHead.load (std::memory_order_relaxed);

@@ -1,7 +1,7 @@
 // Diagnostic probe build only. Uses the identical factory score constructor as the shipped starter bank.
 // Records the original scheduler's note calls and actual source.start calls without changing their times.
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const r={pass:false,phase:'setup',mode:window.__XenDesktop?.nativeEngineActive?.()?'native':window.__XenDesktop?'webview':'chromium',compositions:[],errors:[]};
+const r={pass:false,phase:'setup',stressMs:Number(window.__rflStressMs||0),mode:window.__XenDesktop?.nativeEngineActive?.()?'native':window.__XenDesktop?'webview':'chromium',compositions:[],errors:[]};
 const stage=s=>{r.phase=s;window.__xenSelfTestStageLog?.(s)};
 const until=async(fn,label,ms=20000)=>{const end=performance.now()+ms;while(performance.now()<end){const v=await fn();if(v)return v;await wait(100)}throw Error('timeout '+label)};
 let E=null;
@@ -35,11 +35,17 @@ try{
     const T=window.__rflTimingProbe;
     T.events=[];T.windows=[];T.enabled=true;
     stage('measure-'+spec.projectId);
-    await wait(12000);
-    T.enabled=false;
+    const stalls=[];
+    const timer=r.stressMs>0?setInterval(()=>{
+      const begin=performance.now();
+      while(performance.now()-begin<r.stressMs){}
+      stalls.push({wall:begin,elapsed:performance.now()-begin});
+    },700):null;
+    try{await wait(12000)}finally{if(timer!==null)clearInterval(timer);T.enabled=false}
+
     const phase=E('(()=>{const s=__XenRflLivePhase.snapshot();return s?{entryId:s.entryId,anchor:s.anchorSec,bpm:s.bpm,duration:s.durationSec,sampleRate:s.ctx.sampleRate,context:s.ctx._cid??null}:null})()');
     if(!phase||phase.entryId!==id||T.events.length<8||T.windows.length<10)throw Error('incomplete actual scheduler capture '+spec.name);
-    r.compositions.push({id:spec.id,name:spec.name,projectId:spec.projectId,pattern:spec.pattern,config:spec.config,phase,events:T.events,windows:T.windows});
+    r.compositions.push({id:spec.id,name:spec.name,projectId:spec.projectId,pattern:spec.pattern,config:spec.config,phase,events:T.events,windows:T.windows,stalls});
     await E('__NodalBallGrid.update({rootFollowLoopActive:false})');
     await wait(500);
   }

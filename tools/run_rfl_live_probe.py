@@ -9,16 +9,18 @@ out=pathlib.Path(sys.argv[2]).resolve()
 out.mkdir(parents=True,exist_ok=True)
 script=pathlib.Path("native/desktop/tests/selftest_rfl_native_timing.js").resolve()
 results=[]
-for number, mode in enumerate(("native","webview","webview","native"),1):
-    trial=out/f"{number:02d}-{mode}"
+for number, (mode, stress) in enumerate((("native",0),("webview",0),("native",25),("native",50),("webview",0),("native",0)),1):
+    trial=out/f"{number:02d}-{mode}-stress{stress}"
     trial.mkdir()
     env=os.environ.copy()
     for key,name in (("HOME","home"),("XDG_CONFIG_HOME","config"),("XDG_CACHE_HOME","cache"),("XDG_DATA_HOME","data")):
         p=trial/"profile"/name
         p.mkdir(parents=True)
         env[key]=str(p)
-    env.update(XEN_DESKTOP_SELFTEST="1",XEN_DESKTOP_NATIVE_ENGINE="1" if mode=="native" else "0",
-               XEN_DESKTOP_SELFTEST_SCRIPT=str(script),XEN_DESKTOP_SELFTEST_DELAY="5000",
+    trial_script=trial/"probe.js"
+    trial_script.write_text(f"window.__rflStressMs={stress};\n"+script.read_text())
+    env.update(XEN_DESKTOP_MEASURE_THREAD_CPU="1",XEN_DESKTOP_SELFTEST="1",XEN_DESKTOP_NATIVE_ENGINE="1" if mode=="native" else "0",
+               XEN_DESKTOP_SELFTEST_SCRIPT=str(trial_script),XEN_DESKTOP_SELFTEST_DELAY="5000",
                XEN_DESKTOP_LOG=str(trial/"start.log"),XEN_DESKTOP_SELFTEST_DIAGNOSTICS="1",
                XEN_DESKTOP_SELFTEST_WORKLET_URL="data",XEN_RFL_TRACE_DIR=str(trial),
                WEBKIT_DISABLE_DMABUF_RENDERER="1",JACK_DEFAULT_SERVER=f"xen-rfl-{os.getpid()}-{number}")
@@ -45,8 +47,8 @@ for number, mode in enumerate(("native","webview","webview","native"),1):
             except ValueError: pass
     if report is not None: (trial/"report.json").write_text(json.dumps(report,indent=2))
     valid=bool(status==0 and report and report.get("pass") is True and report.get("mode")==mode
-               and len(report.get("compositions",[]))==3)
-    results.append(dict(trial=number,mode=mode,exit=status,valid=valid,fatal=(report or {}).get("fatal")))
+               and report.get("stressMs")==stress and len(report.get("compositions",[]))==3)
+    results.append(dict(trial=number,mode=mode,stressMs=stress,exit=status,valid=valid,fatal=(report or {}).get("fatal")))
     shutil.rmtree(trial/"profile",ignore_errors=True)
     print(json.dumps(results[-1]),flush=True)
 (out/"runs.json").write_text(json.dumps(results,indent=2))

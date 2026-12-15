@@ -91,3 +91,27 @@ patch, no main merge, no release. Fail on missing actual RFL scheduler
 or wrong engine; inspect missing joins, trace overflow, score/phase and
 backend errors before interpreting. Observer overhead remains a possible
 confound and needs an uninstrumented repeat for final causal acceptance.
+
+## Phase 2a result, run 49576981527 (1059ffa)
+All six real sessions completed; the join tool crashed on a duplicate
+node keyword, corrected without changing raw data. Independent rejoin:
+695 native notes, 1560/1560 source starts matched, 0 shifted, min
+remaining lead 73.778 ms, zero trace overflow. Neither start nor envelope
+timeShift explains the quiet pilot. 658 expected score attacks within
+the trimmed native observation spans, zero missing. Four callback
+overruns in each native session occurred before measurement. Do not
+reinterpret the induced counterexample as a reproduced user symptom.
+
+## Phase 2b: PCM and controlled load discriminator
+Two native quiet controls, native 25ms and 50ms main-thread stalls
+every 700ms (logged separately), two WebAudio quiet controls, two
+Chromium controls. Same three factory scores, 12s each. Do not pool
+stress and baseline. Enable existing native CPU timing telemetry.
+Diagnostic-only graph PCM (before resampler) and native host PCM
+(after resampler/guard, before the rest of the JUCE rack) use preallocated
+stereo buffers; callback rows carry actual frame ranges, rate, wall
+duration and CPU duration. Immutable prefix is published atomically
+and dumped off the audio thread. No sound-device monitor captured yet.
+Equal-rate single-context aligned runs can be compared sample by sample;
+do not infer physical output or exact per-voice PCM onset from a mixed
+signal. Report partial/incompatible alignment and overflow explicitly.
