@@ -129,8 +129,14 @@ def main(root):
             if not traces: ok=False
         comps=[analyze(c,traces) for c in report.get("compositions",[])]
         valid=report.get("pass") is True and len(comps)==3 and all(c["sourceStarts"]>0 for c in comps)
+        # Acceptance is stricter than collection: no missing or repeated discrete score occurrence.
+        valid=valid and all(
+            c["scoreCoverage"] and c["scoreCoverage"]["valid"] and
+            c["scoreCoverage"]["expected"]>0 and
+            not any(c["scoreCoverage"][k] for k in ("missing","duplicates","noSourceStart","unexpected"))
+            for c in comps)
         if mode=="native":
-            valid=valid and all(c["matchedNotes"]>0 and not c["unmatched"] for c in comps)
+            valid=valid and all(c["matchedNotes"]>0 and not c["unmatched"] and c["timelyShifted"]==0 for c in comps)
         ok=ok and valid
         out.append(dict(file=str(file.relative_to(root)),mode=mode,stressMs=report.get("stressMs",0),valid=valid,fatal=report.get("fatal"),compositions=comps))
         for c in comps:

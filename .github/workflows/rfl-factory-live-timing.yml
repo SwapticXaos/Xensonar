@@ -1,14 +1,14 @@
-name: RFL candidate factory live A/B (diagnostic only)
+name: RFL exactly-once factory acceptance (diagnostic only)
 on:
   push:
-    branches: ['diagnose/rfl-timing-candidate']
+    branches: ['diagnose/rfl-exactly-once']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   real-rfl:
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +20,9 @@ jobs:
           python3 -m unittest discover -s tests -p test_rfl_live_trace.py -v
           node -e "new (require('node:vm').Script)('(async()=>{'+require('node:fs').readFileSync('native/desktop/tests/selftest_rfl_native_timing.js','utf8')+'})')"
           npm ci --prefix tools/slim
+          node tools/build.cjs
+          node tools/build.cjs --check
+          node --test tests/rfl_exactly_once.test.cjs
           node tools/build.cjs --probe
       - name: Native build dependencies
         run: |
@@ -45,11 +48,6 @@ jobs:
       - name: Compare native graph and host PCM
         if: always()
         run: python3 tools/analyze_rfl_pcm.py rfl-live-evidence
-      - name: Live Nodal and PsyLab plus MediaStream preflight
-        if: always()
-        run: |
-          sudo apt-get install -y gstreamer1.0-tools gdb
-          python3 tools/linux_desktop_diagnose.py --app build-rfl-live/XenSonarDesktop_artefacts/Release/XenSonar --experiment first-note --pairs 5 --limit 150 --out rfl-live-evidence/first-note
       - name: Upload evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
