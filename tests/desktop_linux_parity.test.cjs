@@ -828,7 +828,8 @@ test('desktop CI self-tests start from the document script and pace LV2 scans', 
   assert.match(shellCpp, /withUserScript \(bridge \+ \(selfTest \? makeSelfTestScript\(\)/);
   const launcher = shellCpp.slice(shellCpp.indexOf('juce::String ShellComponent::makeSelfTestScript'), shellCpp.indexOf('ShellComponent::~ShellComponent'));
   assert.doesNotMatch(launcher, /evaluateJavascript/);
-  assert.match(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
+  assert.match(shellCpp, /withEventListener \("xenSelfTestStage"/);
+  assert.doesNotMatch(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
   assert.match(shellCpp, /xenLog \("self-test stage: " \+ lastSelfTestStage\)/);
   assert.match(shellCpp, /if \(probeInFlight\)[\s\S]*?page probe stalled/);
   assert.match(shellCpp, /self-test plugin scan: /);
@@ -974,10 +975,12 @@ test('desktop self-test can run without a native page evaluation and waits for t
   window.__JUCE__ = { backend: { emitEvent: (event, payload) => messages.push([event, payload]) } };
   window.__XenDesktop = {};
   timers.shift().callback();
-  assert.equal(messages[0][1].params[0], 'app-mounted');
+  assert.equal(messages[0][0], 'xenSelfTestStage');
+  assert.equal(messages[0][1].stage, 'app-mounted');
   assert.equal(timers[0].delay, 3000);
   await timers.shift().callback();
-  assert.equal(messages[1][1].params[0], 'started');
+  assert.equal(messages[1][0], 'xenSelfTestStage');
+  assert.equal(messages[1][1].stage, 'started');
   assert.equal(messages[2][1].name, 'xenSelfTest');
   assert.equal(messages[2][1].params[0].pass, false);
   assert.match(messages[2][1].params[0].fatal, /probe error/);
@@ -1033,3 +1036,172 @@ test('Linux WebKitGTK headless hardening: CPU-only DMA-BUF guard, web-process-te
 
 
 
+
+test('desktop self-test progress transport exceptions do not prevent the probe or its report', async () => {
+  const runner = read('native/desktop/Resources/desktop_selftest_runner.js');
+  for (const failedStage of ['app-mounted', 'started']) {
+    const timers = [], reports = [], warnings = [];
+    let ran = 0;
+    const url = 'http://127.0.0.1:47613/';
+    const window = { __XenDesktop: {}, __JUCE__: { backend: {
+      emitEvent(event, payload) {
+        const stage = event === 'xenSelfTestStage' ? payload.stage
+          : payload.name === 'xenSelfTestStage' ? payload.params[0] : null;
+        if (stage === failedStage) throw Error('injected progress transport failure');
+        if (payload.name === 'xenSelfTest') reports.push(payload.params[0]);
+      }
+    } } };
+    window.top = window;
+    const sandbox = { window, location: { href: url }, url,
+      document: { readyState: 'complete', querySelector: () => ({ children: [{}] }) },
+      console: { warn: (...args) => warnings.push(args) },
+      setTimeout: (callback, delay) => timers.push({ callback, delay }),
+      run: async () => { ran++; window.__xenSelfTestReport({ pass: true }); } };
+    vm.createContext(sandbox);
+    vm.runInContext(runner, sandbox);
+    vm.runInContext('startDesktopSelfTest(url, 3000, run)', sandbox);
+    assert.equal(timers.length, 1, failedStage + ': timer remains armed');
+    await timers.shift().callback();
+    assert.equal(ran, 1, failedStage + ': run exactly once');
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].pass, true);
+    assert.equal(warnings.length, 1);
+  }
+});
+
+test('opt-in self-test trace is independent of bridge, and its own failure cannot block the test', async () => {
+  const runner = read('native/desktop/Resources/desktop_selftest_runner.js');
+  const url = 'http://127.0.0.1:47613/';
+  for (const enabled of [false, true]) {
+    const timers = [], intervals = new Map(), traces = [], reports = [];
+    let id = 0, ran = 0;
+    const window = { __XenDesktop: {}, __xenSelfTestDiagnostics: enabled, __xenDesktopToken: 'test-token',
+      __JUCE__: { backend: { emitEvent(event, payload) {
+        if (event === 'xenSelfTestStage') throw Error('bridge unavailable');
+        if (payload.name === 'xenSelfTest') reports.push(payload.params[0]);
+      } } } };
+    window.top = window;
+    const sandbox = { window, url, location: { href: url },
+      document: { readyState: 'complete', querySelector: () => ({children:[{}]}) },
+      console: { warn() {} },
+      setTimeout: (callback, delay) => timers.push({callback, delay}),
+      setInterval: callback => { intervals.set(++id, callback); return id; },
+      clearInterval: timer => intervals.delete(timer),
+      fetch: (path, opts) => { traces.push([path, opts]); return Promise.reject(Error('offline')); },
+      run: async () => { ran++; window.__xenSelfTestReport({pass:true}); } };
+    vm.createContext(sandbox);
+    vm.runInContext(runner, sandbox);
+    vm.runInContext('startDesktopSelfTest(url, 3000, run)', sandbox);
+    assert.equal(timers.length, 1);
+    if (enabled) {
+      assert.equal(intervals.size, 1);
+      [...intervals.values()][0]();
+      [...intervals.values()][0](); // no second outstanding heartbeat
+    }
+    await timers.shift().callback();
+    assert.equal(ran, 1);
+    assert.equal(reports[0].pass, true);
+    assert.equal(intervals.size, 0);
+    if (!enabled) assert.equal(traces.length, 0);
+    else {
+      assert.ok(traces.every(([path, opts]) => path === '/__xen_selftest_trace' && opts.headers['X-Xen-Token'] === 'test-token'));
+      const phases = traces.map(([, opts]) => opts.headers['X-Xen-Diagnostic'].split(':')[1]);
+      for (const phase of ['runner-enter','timer-armed','stage-app-mounted','heartbeat','timer-fired','stage-started','run-enter','report-send','run-return'])
+        assert.ok(phases.includes(phase), phase);
+      assert.equal(phases.filter(phase => phase === 'heartbeat').length, 1);
+    }
+  }
+});
+
+test('native self-test diagnostics require explicit opt-in and a token, without message-thread dispatch', () => {
+  const source = read('native/desktop/Source/LocalServer.cpp');
+  const from = source.indexOf('if (path == "/__xen_selftest_trace")');
+  const to = source.indexOf('const auto lenStr', from);
+  assert.ok(from > source.indexOf('headers.getValue ("x-xen-token", {}) != token'));
+  const route = source.slice(from, to);
+  assert.match(route, /XEN_DESKTOP_SELFTEST/);
+  assert.match(route, /XEN_DESKTOP_SELFTEST_DIAGNOSTICS/);
+  assert.match(route, /phase\.length\(\) > 160/);
+  assert.doesNotMatch(route, /dispatchAndWait|callAsync|postHandler/);
+  const shell = read('native/desktop/Source/ShellComponent.cpp');
+  assert.match(shell, /self-test diagnostic JUCE heartbeat/);
+  assert.match(shell, /self-test diagnostic AUDIO deviceSamples=/);
+  assert.match(shell, /selfTestHeartbeat\.reset\(\)/);
+});
+
+test('Linux WebKit worklet URL boundary converts only actual AudioWorklet blob loads; keeps original code, receiver and options', async () => {
+  const script = read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  const source = 'class P extends AudioWorkletProcessor { process(){return true;} } // ä 🎵\nregisterProcessor("probe", P);';
+  for (const mode of ['data', 'blob', null]) {
+    const calls = [], fetched = [], traces = [];
+    class Worklet {
+      addModule(url, options) { calls.push({ owner: this, url, options }); return Promise.resolve('loaded'); }
+    }
+    class AudioWorklet extends Worklet {}
+    const original = Worklet.prototype.addModule;
+    const url = 'http://127.0.0.1:47613/?v=build';
+    const window = { AudioWorklet, location:{href:url}, __xenDesktopToken:'test-token', __xenSelfTestDiagnostics:true,
+      __xenDesktopWorkletUrlPolicyConfig:mode ? {mode,url} : undefined,
+      fetch:(url,opts) => {
+        if (url === '/__xen_selftest_trace') { traces.push(opts.headers['X-Xen-Diagnostic']); return Promise.resolve({ok:true}); }
+        fetched.push(url);
+        return Promise.resolve({ok:true,text:async()=>source});
+      }
+    };
+    window.top=window;
+    vm.runInNewContext(script,{window,console});
+    vm.runInNewContext(script,{window,console}); // idempotent
+    const aw = new AudioWorklet(), other = new Worklet(), opts = {credentials:'omit'};
+    assert.equal(await aw.addModule('blob:http://127.0.0.1:47613/worklet', opts), 'loaded');
+    assert.equal(calls[0].owner, aw);
+    assert.equal(calls[0].options, opts);
+    if (mode === 'data') {
+      assert.match(calls[0].url, /^data:application\/javascript/);
+      assert.equal(decodeURIComponent(calls[0].url.split(',')[1]),source);
+      assert.equal(fetched.length,1);
+      assert.ok(traces.some(t=>t.endsWith(':load-data')));
+      assert.ok(!traces.some(t=>t.endsWith(':load-blob')));
+    } else {
+      assert.match(calls[0].url,/^blob:/);
+      assert.equal(fetched.length,0);
+    }
+    await aw.addModule('data:text/javascript,abc',opts);
+    await aw.addModule('/module.js',opts);
+    await other.addModule('blob:unrelated',opts);
+    assert.equal(calls[1].url,'data:text/javascript,abc');
+    assert.equal(calls[2].url,'/module.js');
+    assert.equal(calls[3].url,'blob:unrelated');
+    assert.equal(Worklet.prototype.addModule, original);
+    assert.equal(traces.filter(t=>t.includes('installed')).length, mode ? 1 : 0);
+  }
+});
+
+test('WebKit data policy rejects read or module failures without reentering the unsafe blob loader', async () => {
+  const script = read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  for (const failRead of [true,false]) {
+    const urls=[];
+    class AudioWorklet { addModule(url) { urls.push(url); return Promise.reject(Error('module rejected')); } }
+    const url='http://127.0.0.1:47613/';
+    const window={AudioWorklet,location:{href:url},__xenDesktopWorkletUrlPolicyConfig:{mode:'data',url},
+      fetch:async()=>({ok:!failRead,text:async()=>'x'})};
+    window.top=window;
+    vm.runInNewContext(script,{window,console});
+    await assert.rejects(new AudioWorklet().addModule('blob:source'), failRead ? /could not be read/ : /module rejected/);
+    assert.equal(urls.length,failRead?0:1);
+    assert.ok(urls.every(u=>u.startsWith('data:')));
+  }
+});
+
+test('WebKit URL policy does not install in an unexpected document or iframe', () => {
+  const script=read('native/desktop/Resources/desktop_worklet_url_policy.js');
+  for (const iframe of [true,false]) {
+    class AudioWorklet { addModule() {} }
+    const original=AudioWorklet.prototype.addModule;
+    const url='http://127.0.0.1:47613/';
+    const window={AudioWorklet,location:{href:iframe?url:'https://example.org/'},
+      __xenDesktopWorkletUrlPolicyConfig:{mode:'data',url}};
+    window.top=iframe?{}:window;
+    vm.runInNewContext(script,{window,console});
+    assert.equal(AudioWorklet.prototype.addModule,original);
+  }
+});

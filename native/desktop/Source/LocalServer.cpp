@@ -261,6 +261,29 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         return;
     }
 
+    // Diagnostic-only loopback endpoint. Token was checked above; do not
+    // dispatch to the JUCE message thread or read audio state here.
+    if (path == "/__xen_selftest_trace")
+    {
+        if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isEmpty()
+            || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DIAGNOSTICS", {}) != "1")
+        {
+            sendResponse (client, 404, "application/json", "{\"ok\":false}");
+            return;
+        }
+        const auto phase = headers.getValue ("x-xen-diagnostic", {});
+        if (phase.isEmpty() || phase.length() > 160
+            || ! phase.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_:")
+            || initialBodySize != 0 || headers.getValue ("content-length", "0") != "0")
+        {
+            sendResponse (client, 400, "application/json", "{\"ok\":false}");
+            return;
+        }
+        xenLog ("self-test diagnostic JS " + phase);
+        sendResponse (client, 200, "application/json", "{\"ok\":true}");
+        return;
+    }
+
     const auto lenStr = headers.getValue ("content-length", {});
     if (lenStr.isEmpty() || ! lenStr.containsOnly ("0123456789"))
     {

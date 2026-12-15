@@ -1,0 +1,54 @@
+name: Linux desktop startup diagnosis (no release)
+on:
+  push:
+    branches: ['diagnose/linux-desktop-startup']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-desktop-diagnosis-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  JUCE_TAG: '9.0.7'
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate diagnostic runner
+        run: |
+          python3 -m py_compile tools/linux_desktop_diagnose.py
+          python3 -m unittest discover -s tests -p test_linux_desktop_diagnose.py -v
+          node --test tests/desktop_linux_parity.test.cjs
+      - name: Build index from sources
+        run: |
+          npm ci --prefix tools/slim
+          node tools/build.cjs
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev ladspa-sdk libwebkit2gtk-4.1-dev libgtk-3-dev libfreetype-dev libfontconfig1-dev libcurl4-openssl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgstreamer1.0-dev
+      - name: Build exactly one diagnostic binary
+        run: |
+          BUILD_ID="$(date -u +%Y%m%d.%H%M).diag.${GITHUB_SHA::7}"
+          cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DXEN_JUCE_TAG="$JUCE_TAG" -DXEN_BUILD_ID="$BUILD_ID"
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+      - name: Install Linux runtime and inspection tools
+        run: sudo apt-get install -y xvfb xauth dbus-daemon jackd2 lsp-plugins-lv2 gstreamer1.0-tools gdb
+      - name: Twenty interleaved Blob/Data pairs, same binary, sink and thresholds
+        run: |
+          sha256sum build/XenSonarDesktop_artefacts/Release/XenSonar
+          python3 tools/linux_desktop_diagnose.py --app build/XenSonarDesktop_artefacts/Release/XenSonar --experiment worklet-url --pairs 20 --limit 150
+      - name: Upload all trial evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-startup-diagnosis
+          path: linux-desktop-diagnosis/
+          if-no-files-found: warn
+          retention-days: 7

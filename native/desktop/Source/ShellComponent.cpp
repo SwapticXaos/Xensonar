@@ -8,12 +8,59 @@
 
 static const juce::String nativeRackPortId = "xen-native-rack";
 
+static bool selfTestDiagnosticsEnabled()
+{
+    return juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
+        && juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DIAGNOSTICS", {}) == "1";
+}
+
+// Independent message-thread and audio-progress clocks. No WebKit evaluation,
+// audio-thread I/O, or reads of consuming peak accumulators.
+struct ShellComponent::SelfTestHeartbeat : private juce::Timer, private juce::Thread
+{
+    explicit SelfTestHeartbeat (ShellComponent& o)
+        : juce::Thread ("XenSonar selftest diagnostics"), owner (o)
+    {
+        startTimer (1000);
+        startThread();
+    }
+
+    ~SelfTestHeartbeat() override
+    {
+        stopTimer();
+        signalThreadShouldExit();
+        notify();
+        waitForThreadToExit (-1);
+    }
+
+    void timerCallback() override
+    {
+        xenLog ("self-test diagnostic JUCE heartbeat stage=" + owner.lastSelfTestStage);
+    }
+
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            auto& audio = owner.engine.getNativeAudio();
+            xenLog ("self-test diagnostic AUDIO deviceSamples="
+                    + juce::String (audio.getDeviceSamples())
+                    + " overruns=" + juce::String ((juce::int64) audio.getOverruns()));
+            wait (1000);
+        }
+    }
+
+    ShellComponent& owner;
+};
+
 ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::String& url, const juce::String& token, WindowHost host)
     : engine (e), rack (r), serverToken (token), windowHost (std::move (host))
 {
     setOpaque (true);
     selfTest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
     pageUrl = url;
+    if (selfTestDiagnosticsEnabled())
+        selfTestHeartbeat = std::make_unique<SelfTestHeartbeat> (*this);
     browser = std::make_unique<juce::WebBrowserComponent> (makeOptions());
     addAndMakeVisible (*browser);
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -74,6 +121,7 @@ juce::String ShellComponent::makeSelfTestScript() const
 
 ShellComponent::~ShellComponent()
 {
+    selfTestHeartbeat.reset();
     resizePacer.stopTimer();
     for (auto& pending : activeSaves)
         if (pending && pending->cancel)
@@ -211,8 +259,20 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     using Options = juce::WebBrowserComponent::Options;
     const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
     const auto tokenScript = "window.__xenDesktopToken = " + juce::JSON::toString (juce::var (serverToken)) + ";\n"
-                           + (selfTest ? juce::String ("window.__xenDesktopSelfTest = true;\n") : juce::String());
-    const auto bridge = tokenScript + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
+                           + (selfTest ? juce::String ("window.__xenDesktopSelfTest = true;\n") : juce::String())
+                           + (selfTestDiagnosticsEnabled() ? juce::String ("window.__xenSelfTestDiagnostics = true;\n") : juce::String());
+    juce::String workletPolicy;
+   #if JUCE_LINUX
+    // Default to the safe scheme on Linux WebKitGTK. The original blob
+    // strategy can only be selected for an explicitly enabled self-test.
+    const auto workletMode = selfTest && juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_WORKLET_URL", {}) == "blob"
+                             ? juce::String ("blob") : juce::String ("data");
+    workletPolicy = "window.__xenDesktopWorkletUrlPolicyConfig = { mode: "
+        + juce::JSON::toString (juce::var (workletMode), true)
+        + ", url: " + juce::JSON::toString (juce::var (pageUrl), true) + " };\n"
+        + juce::String::fromUTF8 (BinaryData::desktop_worklet_url_policy_js, BinaryData::desktop_worklet_url_policy_jsSize);
+   #endif
+    const auto bridge = tokenScript + workletPolicy + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
     // NATIVE-GRAPH-01: the native sound engine. On Linux (where WebKitGTK's GStreamer Web Audio adds 100-250 ms
     // of worklet/sink latency) it defaults to ON so live play is lower latency than Chromium out of the box.
     // XEN_DESKTOP_NATIVE_ENGINE=1 / =0 forces it on/off without the menu (self-tests).
@@ -424,16 +484,14 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { done (midiPorts()); })
         .withNativeFunction ("xenMidiSend", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (a.size() >= 2 && a[1].isArray()) midiSend (a[0].toString(), *a[1].getArray()); done (true); })
-        .withNativeFunction ("xenSelfTestStage", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+        .withEventListener ("xenSelfTestStage", [this] (const juce::var& payload)
             {
-                if (! a.isEmpty())
-                {
-                    lastSelfTestStage = a[0].toString().trim();
-                    if (lastSelfTestStage.isEmpty())
-                        lastSelfTestStage = "-";
-                    xenLog ("self-test stage: " + lastSelfTestStage);
-                }
-                done (true);
+                if (! selfTest)
+                    return;
+                lastSelfTestStage = payload["stage"].toString().trim().substring (0, 120);
+                if (lastSelfTestStage.isEmpty())
+                    lastSelfTestStage = "-";
+                xenLog ("self-test stage: " + lastSelfTestStage);
             })
         .withNativeFunction ("xenSelfTest", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {

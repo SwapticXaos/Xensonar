@@ -70,6 +70,8 @@ private:
     juce::uint32 lastBrowserResizeMs = 0;
     juce::String lastSelfTestStage { "-" };
     juce::String lastLoggedStage;
+    struct SelfTestHeartbeat;
+    std::unique_ptr<SelfTestHeartbeat> selfTestHeartbeat;
     ResizePacer resizePacer { *this };
     juce::Point<int> dragOrigin;   // window position when the page started a header drag
 };

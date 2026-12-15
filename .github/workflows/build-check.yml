@@ -29,7 +29,9 @@ jobs:
       - name: committed index.html matches fresh compacted build
         run: python3 tools/build.py --check
   e2e:
-    runs-on: ubuntu-latest
+    # Match the validated native Linux runner; ubuntu-latest moved to 26.04,
+    # whose Microsoft APT feed returned 403 before Playwright could run.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
