@@ -1,0 +1,31 @@
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+spec=importlib.util.spec_from_file_location("rfl",pathlib.Path(__file__).parents[1]/"tools/analyze_rfl_live_trace.py")
+rfl=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rfl)
+
+class TimingJoin(unittest.TestCase):
+    def test_exact_join_and_shift_separation(self):
+        comp={"id":"p","name":"p","phase":{"sampleRate":48000,"bpm":120},"windows":[{}],
+              "events":[{"ctx":1,"noteId":"a","noteStart":1.0,"starts":[{"node":2,"requested":1.0}]},
+                        {"ctx":1,"noteId":"b","noteStart":1.125,"starts":[{"node":3,"requested":1.125}]}]}
+        def row(requested,applied,arrival):
+            return {"requestedSec":requested,"appliedSec":applied,"applySec":arrival,"stampSec":arrival,"globalShiftSec":.025}
+        r=rfl.analyze(comp,{1:{2:[row(1,1.025,.97)],3:[row(1.125,1.125,1.08)]}})
+        self.assertEqual(r["timelyShifted"],1)
+        self.assertEqual(r["matchedNotes"],2)
+        self.assertEqual(r["nativeShiftMs"]["max"],25)
+        self.assertEqual(r["intervalErrorMs"]["min"],-25)
+        self.assertEqual(r["unmatched"],[])
+        r=rfl.analyze(comp,{1:{2:[row(1,1.025,.97)]}})
+        self.assertEqual(len(r["unmatched"]),1)
+        self.assertEqual(r["matchedNotes"],1)
+    def test_trace_overflow_is_not_green(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d)/"context-1.csv"
+            p.write_text("# count=0 overflow=1\nbatch,node,op,applySec,stampSec,globalShiftSec,requestedSec,appliedSec\n")
+            with self.assertRaises(ValueError): rfl.read_trace(p)
+
+if __name__=="__main__": unittest.main()
