@@ -1068,3 +1068,63 @@ test('desktop self-test progress transport exceptions do not prevent the probe o
     assert.equal(warnings.length, 1);
   }
 });
+
+test('opt-in self-test trace is independent of bridge, and its own failure cannot block the test', async () => {
+  const runner = read('native/desktop/Resources/desktop_selftest_runner.js');
+  const url = 'http://127.0.0.1:47613/';
+  for (const enabled of [false, true]) {
+    const timers = [], intervals = new Map(), traces = [], reports = [];
+    let id = 0, ran = 0;
+    const window = { __XenDesktop: {}, __xenSelfTestDiagnostics: enabled, __xenDesktopToken: 'test-token',
+      __JUCE__: { backend: { emitEvent(event, payload) {
+        if (event === 'xenSelfTestStage') throw Error('bridge unavailable');
+        if (payload.name === 'xenSelfTest') reports.push(payload.params[0]);
+      } } } };
+    window.top = window;
+    const sandbox = { window, url, location: { href: url },
+      document: { readyState: 'complete', querySelector: () => ({children:[{}]}) },
+      console: { warn() {} },
+      setTimeout: (callback, delay) => timers.push({callback, delay}),
+      setInterval: callback => { intervals.set(++id, callback); return id; },
+      clearInterval: timer => intervals.delete(timer),
+      fetch: (path, opts) => { traces.push([path, opts]); return Promise.reject(Error('offline')); },
+      run: async () => { ran++; window.__xenSelfTestReport({pass:true}); } };
+    vm.createContext(sandbox);
+    vm.runInContext(runner, sandbox);
+    vm.runInContext('startDesktopSelfTest(url, 3000, run)', sandbox);
+    assert.equal(timers.length, 1);
+    if (enabled) {
+      assert.equal(intervals.size, 1);
+      [...intervals.values()][0]();
+      [...intervals.values()][0](); // no second outstanding heartbeat
+    }
+    await timers.shift().callback();
+    assert.equal(ran, 1);
+    assert.equal(reports[0].pass, true);
+    assert.equal(intervals.size, 0);
+    if (!enabled) assert.equal(traces.length, 0);
+    else {
+      assert.ok(traces.every(([path, opts]) => path === '/__xen_selftest_trace' && opts.headers['X-Xen-Token'] === 'test-token'));
+      const phases = traces.map(([, opts]) => opts.headers['X-Xen-Diagnostic'].split(':')[1]);
+      for (const phase of ['runner-enter','timer-armed','stage-app-mounted','heartbeat','timer-fired','stage-started','run-enter','report-send','run-return'])
+        assert.ok(phases.includes(phase), phase);
+      assert.equal(phases.filter(phase => phase === 'heartbeat').length, 1);
+    }
+  }
+});
+
+test('native self-test diagnostics require explicit opt-in and a token, without message-thread dispatch', () => {
+  const source = read('native/desktop/Source/LocalServer.cpp');
+  const from = source.indexOf('if (path == "/__xen_selftest_trace")');
+  const to = source.indexOf('const auto lenStr', from);
+  assert.ok(from > source.indexOf('headers.getValue ("x-xen-token", {}) != token'));
+  const route = source.slice(from, to);
+  assert.match(route, /XEN_DESKTOP_SELFTEST/);
+  assert.match(route, /XEN_DESKTOP_SELFTEST_DIAGNOSTICS/);
+  assert.match(route, /phase\.length\(\) > 160/);
+  assert.doesNotMatch(route, /dispatchAndWait|callAsync|postHandler/);
+  const shell = read('native/desktop/Source/ShellComponent.cpp');
+  assert.match(shell, /self-test diagnostic JUCE heartbeat/);
+  assert.match(shell, /self-test diagnostic AUDIO deviceSamples=/);
+  assert.match(shell, /selfTestHeartbeat\.reset\(\)/);
+});

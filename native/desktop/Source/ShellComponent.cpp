@@ -8,12 +8,59 @@
 
 static const juce::String nativeRackPortId = "xen-native-rack";
 
+static bool selfTestDiagnosticsEnabled()
+{
+    return juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
+        && juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DIAGNOSTICS", {}) == "1";
+}
+
+// Independent message-thread and audio-progress clocks. No WebKit evaluation,
+// audio-thread I/O, or reads of consuming peak accumulators.
+struct ShellComponent::SelfTestHeartbeat : private juce::Timer, private juce::Thread
+{
+    explicit SelfTestHeartbeat (ShellComponent& o)
+        : juce::Thread ("XenSonar selftest diagnostics"), owner (o)
+    {
+        startTimer (1000);
+        startThread();
+    }
+
+    ~SelfTestHeartbeat() override
+    {
+        stopTimer();
+        signalThreadShouldExit();
+        notify();
+        waitForThreadToExit (-1);
+    }
+
+    void timerCallback() override
+    {
+        xenLog ("self-test diagnostic JUCE heartbeat stage=" + owner.lastSelfTestStage);
+    }
+
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            auto& audio = owner.engine.getNativeAudio();
+            xenLog ("self-test diagnostic AUDIO deviceSamples="
+                    + juce::String (audio.getDeviceSamples())
+                    + " overruns=" + juce::String ((juce::int64) audio.getOverruns()));
+            wait (1000);
+        }
+    }
+
+    ShellComponent& owner;
+};
+
 ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::String& url, const juce::String& token, WindowHost host)
     : engine (e), rack (r), serverToken (token), windowHost (std::move (host))
 {
     setOpaque (true);
     selfTest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
     pageUrl = url;
+    if (selfTestDiagnosticsEnabled())
+        selfTestHeartbeat = std::make_unique<SelfTestHeartbeat> (*this);
     browser = std::make_unique<juce::WebBrowserComponent> (makeOptions());
     addAndMakeVisible (*browser);
     for (auto& input : juce::MidiInput::getAvailableDevices())
@@ -74,6 +121,7 @@ juce::String ShellComponent::makeSelfTestScript() const
 
 ShellComponent::~ShellComponent()
 {
+    selfTestHeartbeat.reset();
     resizePacer.stopTimer();
     for (auto& pending : activeSaves)
         if (pending && pending->cancel)
@@ -211,7 +259,8 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
     using Options = juce::WebBrowserComponent::Options;
     const auto dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
     const auto tokenScript = "window.__xenDesktopToken = " + juce::JSON::toString (juce::var (serverToken)) + ";\n"
-                           + (selfTest ? juce::String ("window.__xenDesktopSelfTest = true;\n") : juce::String());
+                           + (selfTest ? juce::String ("window.__xenDesktopSelfTest = true;\n") : juce::String())
+                           + (selfTestDiagnosticsEnabled() ? juce::String ("window.__xenSelfTestDiagnostics = true;\n") : juce::String());
     const auto bridge = tokenScript + juce::String::fromUTF8 (BinaryData::desktop_bridge_js, BinaryData::desktop_bridge_jsSize);
     // NATIVE-GRAPH-01: the native sound engine. On Linux (where WebKitGTK's GStreamer Web Audio adds 100-250 ms
     // of worklet/sink latency) it defaults to ON so live play is lower latency than Chromium out of the box.
