@@ -63,3 +63,31 @@ No modification of timeShift, clock PLL, scheduler horizon, DSP,
 WebKit workaround or main. Do not mix PR #56 with this investigation.
 A product fix requires reproduction in real RFL, a minimal isolated
 countermeasure and regression tests preserving immediate live attacks.
+
+## Phase 1 result, run 49563782158
+96 cases, 69 timely, 31 timely shifted, max timely shift 79.333 ms,
+all pulse durations preserved in timely cases. Both 32-note controls
+exact; stamped-history grid 49.333 ms peak onset error and 41.333 ms
+peak interval error, all 32 notes timely and present. Artifact 16891078121.
+This proves an induced native rendering defect, not its real-app frequency.
+
+## Phase 2a: first real-app discriminator
+The probe-only binary embeds the existing --probe build, not a released
+index. It uses z7(4), __xenStarterDemoComposer and L9e exactly as the
+shipped starter renderer (Random Demo A, 31 EDO jazz, JI baroque fugue).
+Temporary material entries only own the original direct synth score;
+their PCM is not the synth path. Two fresh launches in each desktop mode
+in ABBA order, plus two Chromium controls; 12 seconds per composition.
+Fixed root first. Capture full config, phase, scheduler windows, actual
+cSe note calls, source.start arguments and native node IDs. This is a
+short pilot, not the previously planned 60-second confirmatory matrix.
+The optional XEN_RFL_TRACE macro instruments atFor without changing
+the branch decisions; fixed-size immutable published prefix, no allocation,
+I/O or locking in the recording path, dump off render thread at report.
+Context CSV records actual apply frame/time, stamp and applied time.
+An applied start is not yet a per-voice PCM onset; compare with Phase 1
+and add a real PCM/device capture only after this pilot. No production
+patch, no main merge, no release. Fail on missing actual RFL scheduler
+or wrong engine; inspect missing joins, trace overflow, score/phase and
+backend errors before interpreting. Observer overhead remains a possible
+confound and needs an uninstrumented repeat for final causal acceptance.

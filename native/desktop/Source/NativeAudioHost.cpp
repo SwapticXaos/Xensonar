@@ -2,6 +2,9 @@
 #include "Log.h"
 #include <chrono>
 #include <cmath>
+#ifdef XEN_RFL_TRACE
+#include <sstream>
+#endif
 #if JUCE_LINUX
  #include <time.h>
 #endif
@@ -83,6 +86,11 @@ juce::var NativeAudioHost::open (const juce::String& session, int cid, double sa
     auto c = std::make_unique<Context> (rate);
     c->session = session;
     c->cid = cid;
+   #ifdef XEN_RFL_TRACE
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
+        && juce::SystemStats::getEnvironmentVariable ("XEN_RFL_TRACE_DIR", {}).isNotEmpty())
+        c->engine.enableRflTrace();
+   #endif
     if (hasWorklets())
         c->engine.context().script();   // create JSGlobalContext + evaluate prelude off the audio thread
     table[(size_t) slot].store (c.get());
@@ -460,6 +468,20 @@ void NativeAudioHost::timerCallback()
     }
     eventTelemetry.rolloverIfDue (nowMs);
 }
+
+#ifdef XEN_RFL_TRACE
+bool NativeAudioHost::writeRflTraces (const juce::File& dir) const
+{
+    bool ok = dir.isDirectory();
+    for (auto& c : owned)
+    {
+        std::ostringstream s;
+        c->engine.writeRflTrace (s);
+        ok = dir.getChildFile ("context-" + juce::String (c->cid) + ".csv").replaceWithText (juce::String (s.str())) && ok;
+    }
+    return ok;
+}
+#endif
 
 juce::var NativeAudioHost::getStats (bool consumePeaks) const
 {

@@ -28,6 +28,9 @@
 #include "xg_nodes.h"
 #include <atomic>
 #include <mutex>
+#ifdef XEN_RFL_TRACE
+#include <iosfwd>
+#endif
 
 namespace xg
 {
@@ -64,6 +67,11 @@ public:
     double peekMaxBridgeMs() const { return maxBridgeMs; }
     double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
     uint64_t droppedControlBatches() const { return droppedDroppable.load (std::memory_order_relaxed); }
+#ifdef XEN_RFL_TRACE
+    // Diagnostic build only. One audio writer, immutable published prefix.
+    void enableRflTrace();
+    void writeRflTrace (std::ostream& out) const;
+#endif
     uint64_t droppedPcmChunks() const { return ctx.pcmDroppedChunks.load (std::memory_order_relaxed); }
 
 private:
@@ -115,6 +123,12 @@ private:
     uint64_t batchSeq = 0;
     std::atomic<double> maxLateMs { 0.0 };
     std::atomic<uint64_t> droppedDroppable { 0 };
+#ifdef XEN_RFL_TRACE
+    struct RflTraceRow { uint64_t batch; int node, op; double now, stamp, shift, requested, applied; };
+    std::vector<RflTraceRow> rflTrace;
+    std::atomic<size_t> rflTraceCount { 0 };
+    std::atomic<uint64_t> rflTraceOverflow { 0 };
+#endif
     double maxBridgeMs = 0.0;                                  // message thread
 };
 }

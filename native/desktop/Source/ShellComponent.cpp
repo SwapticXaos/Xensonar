@@ -493,10 +493,15 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                     lastSelfTestStage = "-";
                 xenLog ("self-test stage: " + lastSelfTestStage);
             })
-        .withNativeFunction ("xenSelfTest", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+        .withNativeFunction ("xenSelfTest", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
                 // XEN_DESKTOP_SELFTEST=1: the page reports what it can do, the shell prints it and quits (CI smoke test)
                 const auto report = juce::JSON::toString (a.isEmpty() ? juce::var() : a[0], true);
+               #ifdef XEN_RFL_TRACE
+                const auto traceDir = juce::SystemStats::getEnvironmentVariable ("XEN_RFL_TRACE_DIR", {});
+                if (selfTest && traceDir.isNotEmpty())
+                    xenLog (engine.getNativeAudio().writeRflTraces (juce::File (traceDir)) ? "RFL timing trace saved" : "RFL timing trace write failed");
+               #endif
                 xenLog ("self-test report received");
                 std::cout << "XEN-SELFTEST " << report.toStdString() << std::endl;
                 // Windows GUI apps have no console: XEN_DESKTOP_SELFTEST_OUT=<file> also writes the report there

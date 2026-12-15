@@ -8,6 +8,10 @@
 #include <cstring>
 #include <array>
 #include <limits>
+#ifdef XEN_RFL_TRACE
+#include <ostream>
+#include <iomanip>
+#endif
 
 namespace xg
 {
@@ -522,6 +526,27 @@ bool Engine::post (const std::string& text, std::string* error)
     return true;
 }
 
+#ifdef XEN_RFL_TRACE
+void Engine::enableRflTrace()
+{
+    // Allocate once, before the context is published to the audio thread.
+    rflTrace.resize (262144);
+}
+
+void Engine::writeRflTrace (std::ostream& out) const
+{
+    const auto count = rflTraceCount.load (std::memory_order_acquire);
+    out << "# count=" << count << " overflow=" << rflTraceOverflow.load (std::memory_order_relaxed) << '\n';
+    out << "batch,node,op,applySec,stampSec,globalShiftSec,requestedSec,appliedSec\n" << std::setprecision (17);
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto& r = rflTrace[i];
+        out << r.batch << ',' << r.node << ',' << (r.op == 1 ? "start" : r.op == 2 ? "stop" : "param")
+            << ',' << r.now << ',' << r.stamp << ',' << r.shift << ',' << r.requested << ',' << r.applied << '\n';
+    }
+}
+#endif
+
 void Engine::apply (Command& c)
 {
     using Op = Command::Op;
@@ -538,11 +563,28 @@ void Engine::apply (Command& c)
     };
     auto atFor = [&] (Node* n, double t) -> double
     {
+        auto observed = [&] (double result)
+        {
+           #ifdef XEN_RFL_TRACE
+            if (! rflTrace.empty() && std::isfinite (t) && (c.op == Op::Start || c.op == Op::Stop || c.op == Op::Param))
+            {
+                const auto i = rflTraceCount.load (std::memory_order_relaxed);
+                if (i < rflTrace.size())
+                {
+                    rflTrace[i] = { batchSeq, c.a, c.op == Op::Start ? 1 : c.op == Op::Stop ? 2 : 3,
+                                    now, batchStampTime, shift, t, result };
+                    rflTraceCount.store (i + 1, std::memory_order_release);
+                }
+                else rflTraceOverflow.fetch_add (1, std::memory_order_relaxed);
+            }
+           #endif
+            return result;
+        };
         if (std::isnan (t)) return t;
-        if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return t + n->liveShift;
-        if (shift <= 0.0 || isFutureScheduled (t)) return t;
+        if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return observed (t + n->liveShift);
+        if (shift <= 0.0 || isFutureScheduled (t)) return observed (t);
         if (n) { n->liveShift = shift; n->liveShiftBatch = batchSeq; }
-        return t + shift;
+        return observed (t + shift);
     };
     switch (c.op)
     {

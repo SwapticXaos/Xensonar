@@ -1,0 +1,47 @@
+name: RFL factory live timing trace (diagnostic only)
+on:
+  push:
+    branches: ['diagnose/rfl-native-timing']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-rfl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate probe and build diagnostic HTML
+        run: |
+          python3 -m py_compile tools/run_rfl_live_probe.py
+          node -e "new (require('node:vm').Script)('(async()=>{'+require('node:fs').readFileSync('native/desktop/tests/selftest_rfl_native_timing.js','utf8')+'})')"
+          npm ci --prefix tools/slim
+          node tools/build.cjs --probe
+      - name: Native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev ladspa-sdk libwebkit2gtk-4.1-dev libgtk-3-dev libfreetype-dev libfontconfig1-dev libcurl4-openssl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgstreamer1.0-dev xvfb xauth dbus-daemon jackd2 lsp-plugins-lv2
+      - name: Build probe-only desktop, never publish this binary
+        run: |
+          cp dist/XenSonar_PROBE.html index.html
+          cmake -S native/desktop -B build-rfl-live -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DXEN_JUCE_TAG=9.0.7 -DCMAKE_CXX_FLAGS=-DXEN_RFL_TRACE=1
+          cmake --build build-rfl-live --parallel
+          ctest --test-dir build-rfl-live --output-on-failure
+      - name: Actual desktop native versus WebAudio factory loops
+        run: python3 tools/run_rfl_live_probe.py build-rfl-live/XenSonarDesktop_artefacts/Release/XenSonar rfl-live-evidence
+      - name: Chromium control
+        if: always()
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node tools/native-ab/rfl_factory_browser.cjs dist/XenSonar_PROBE.html rfl-live-evidence
+      - name: Upload evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfl-factory-live-evidence
+          path: rfl-live-evidence/
+          retention-days: 7
