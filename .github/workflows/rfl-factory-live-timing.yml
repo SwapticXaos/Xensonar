@@ -8,7 +8,7 @@ permissions:
 jobs:
   real-rfl:
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +45,11 @@ jobs:
       - name: Compare native graph and host PCM
         if: always()
         run: python3 tools/analyze_rfl_pcm.py rfl-live-evidence
+      - name: Live Nodal and PsyLab plus MediaStream preflight
+        if: always()
+        run: |
+          sudo apt-get install -y gstreamer1.0-tools gdb
+          python3 tools/linux_desktop_diagnose.py --app build-rfl-live/XenSonarDesktop_artefacts/Release/XenSonar --experiment first-note --pairs 5 --limit 150 --out rfl-live-evidence/first-note
       - name: Upload evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
