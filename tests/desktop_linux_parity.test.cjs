@@ -828,7 +828,8 @@ test('desktop CI self-tests start from the document script and pace LV2 scans', 
   assert.match(shellCpp, /withUserScript \(bridge \+ \(selfTest \? makeSelfTestScript\(\)/);
   const launcher = shellCpp.slice(shellCpp.indexOf('juce::String ShellComponent::makeSelfTestScript'), shellCpp.indexOf('ShellComponent::~ShellComponent'));
   assert.doesNotMatch(launcher, /evaluateJavascript/);
-  assert.match(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
+  assert.match(shellCpp, /withEventListener \("xenSelfTestStage"/);
+  assert.doesNotMatch(shellCpp, /withNativeFunction \("xenSelfTestStage"/);
   assert.match(shellCpp, /xenLog \("self-test stage: " \+ lastSelfTestStage\)/);
   assert.match(shellCpp, /if \(probeInFlight\)[\s\S]*?page probe stalled/);
   assert.match(shellCpp, /self-test plugin scan: /);
@@ -974,10 +975,12 @@ test('desktop self-test can run without a native page evaluation and waits for t
   window.__JUCE__ = { backend: { emitEvent: (event, payload) => messages.push([event, payload]) } };
   window.__XenDesktop = {};
   timers.shift().callback();
-  assert.equal(messages[0][1].params[0], 'app-mounted');
+  assert.equal(messages[0][0], 'xenSelfTestStage');
+  assert.equal(messages[0][1].stage, 'app-mounted');
   assert.equal(timers[0].delay, 3000);
   await timers.shift().callback();
-  assert.equal(messages[1][1].params[0], 'started');
+  assert.equal(messages[1][0], 'xenSelfTestStage');
+  assert.equal(messages[1][1].stage, 'started');
   assert.equal(messages[2][1].name, 'xenSelfTest');
   assert.equal(messages[2][1].params[0].pass, false);
   assert.match(messages[2][1].params[0].fatal, /probe error/);
@@ -1033,3 +1036,35 @@ test('Linux WebKitGTK headless hardening: CPU-only DMA-BUF guard, web-process-te
 
 
 
+
+test('desktop self-test progress transport exceptions do not prevent the probe or its report', async () => {
+  const runner = read('native/desktop/Resources/desktop_selftest_runner.js');
+  for (const failedStage of ['app-mounted', 'started']) {
+    const timers = [], reports = [], warnings = [];
+    let ran = 0;
+    const url = 'http://127.0.0.1:47613/';
+    const window = { __XenDesktop: {}, __JUCE__: { backend: {
+      emitEvent(event, payload) {
+        const stage = event === 'xenSelfTestStage' ? payload.stage
+          : payload.name === 'xenSelfTestStage' ? payload.params[0] : null;
+        if (stage === failedStage) throw Error('injected progress transport failure');
+        if (payload.name === 'xenSelfTest') reports.push(payload.params[0]);
+      }
+    } } };
+    window.top = window;
+    const sandbox = { window, location: { href: url }, url,
+      document: { readyState: 'complete', querySelector: () => ({ children: [{}] }) },
+      console: { warn: (...args) => warnings.push(args) },
+      setTimeout: (callback, delay) => timers.push({ callback, delay }),
+      run: async () => { ran++; window.__xenSelfTestReport({ pass: true }); } };
+    vm.createContext(sandbox);
+    vm.runInContext(runner, sandbox);
+    vm.runInContext('startDesktopSelfTest(url, 3000, run)', sandbox);
+    assert.equal(timers.length, 1, failedStage + ': timer remains armed');
+    await timers.shift().callback();
+    assert.equal(ran, 1, failedStage + ': run exactly once');
+    assert.equal(reports.length, 1);
+    assert.equal(reports[0].pass, true);
+    assert.equal(warnings.length, 1);
+  }
+});

@@ -10,9 +10,9 @@ function startDesktopSelfTest(expectedUrl, delayMs, run) {
 
     window.__xenSelfTestStageLog = stage => {
       window.__xenSelfTestStage = stage;
-      window.__JUCE__.backend.emitEvent('__juce__invoke', {
-        name: 'xenSelfTestStage', params: [stage], resultId: 999998,
-      });
+      // Progress is best-effort, one-way; never prevent a test from running.
+      try { window.__JUCE__.backend.emitEvent('xenSelfTestStage', { stage }); }
+      catch (error) { console.warn('[selftest] stage delivery failed', stage, String(error)); }
     };
     window.__xenSelfTestReport = report => {
       let payload;
@@ -22,12 +22,14 @@ function startDesktopSelfTest(expectedUrl, delayMs, run) {
         name: 'xenSelfTest', params: [payload], resultId: 999999,
       });
     };
-    window.__xenSelfTestStageLog('app-mounted');
+    // Arm the timer before attempting any progress IPC.
     setTimeout(async () => {
-      window.__xenSelfTestStageLog('started');
-      try { await run(); }
-      catch (error) { window.__xenSelfTestReport({ pass: false, fatal: String(error?.stack || error) }); }
+      try {
+        window.__xenSelfTestStageLog('started');
+        await run();
+      } catch (error) { window.__xenSelfTestReport({ pass: false, fatal: String(error?.stack || error) }); }
     }, delayMs);
+    window.__xenSelfTestStageLog('app-mounted');
   }
 
   waitForApp();

@@ -424,16 +424,14 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             { done (midiPorts()); })
         .withNativeFunction ("xenMidiSend", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { if (a.size() >= 2 && a[1].isArray()) midiSend (a[0].toString(), *a[1].getArray()); done (true); })
-        .withNativeFunction ("xenSelfTestStage", [this] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
+        .withEventListener ("xenSelfTestStage", [this] (const juce::var& payload)
             {
-                if (! a.isEmpty())
-                {
-                    lastSelfTestStage = a[0].toString().trim();
-                    if (lastSelfTestStage.isEmpty())
-                        lastSelfTestStage = "-";
-                    xenLog ("self-test stage: " + lastSelfTestStage);
-                }
-                done (true);
+                if (! selfTest)
+                    return;
+                lastSelfTestStage = payload["stage"].toString().trim().substring (0, 120);
+                if (lastSelfTestStage.isEmpty())
+                    lastSelfTestStage = "-";
+                xenLog ("self-test stage: " + lastSelfTestStage);
             })
         .withNativeFunction ("xenSelfTest", [] (const juce::Array<juce::var>& a, juce::WebBrowserComponent::NativeFunctionCompletion done)
             {
