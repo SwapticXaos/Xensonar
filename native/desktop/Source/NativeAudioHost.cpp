@@ -2,6 +2,11 @@
 #include "Log.h"
 #include <chrono>
 #include <cmath>
+#ifdef XEN_RFL_TRACE
+#include <sstream>
+#include <fstream>
+#include <iomanip>
+#endif
 #if JUCE_LINUX
  #include <time.h>
 #endif
@@ -40,6 +45,14 @@ NativeAudioHost::NativeAudioHost()
         || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
       )
 {
+   #ifdef XEN_RFL_TRACE
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
+        && juce::SystemStats::getEnvironmentVariable ("XEN_RFL_TRACE_DIR", {}).isNotEmpty())
+    {
+        rflCallbacks.resize (262144);
+        rflHostPcm.resize (2 * 4800000);
+    }
+   #endif
     for (auto& t : table) t.store (nullptr);
    #if XG_HAVE_JSC
     xg::warmUpJavaScriptCore();   // JavaScriptCore initialises on this (main) thread, not on the audio thread
@@ -83,6 +96,11 @@ juce::var NativeAudioHost::open (const juce::String& session, int cid, double sa
     auto c = std::make_unique<Context> (rate);
     c->session = session;
     c->cid = cid;
+   #ifdef XEN_RFL_TRACE
+    if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty()
+        && juce::SystemStats::getEnvironmentVariable ("XEN_RFL_TRACE_DIR", {}).isNotEmpty())
+        c->engine.enableRflTrace();
+   #endif
     if (hasWorklets())
         c->engine.context().script();   // create JSGlobalContext + evaluate prelude off the audio thread
     table[(size_t) slot].store (c.get());
@@ -266,13 +284,28 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     const auto busyFrom = std::chrono::steady_clock::now();
     const int total = buffer.getNumSamples();
-    deviceSamples.fetch_add (total, std::memory_order_relaxed);
+    const auto deviceBefore = deviceSamples.fetch_add (total, std::memory_order_relaxed);
+   #ifdef XEN_RFL_TRACE
+    RflCallback trace { (uint64_t) deviceBefore, 0, 0, 0, total, 0, -1,
+                        deviceRate.load (std::memory_order_relaxed), 0.0, t0, 0.0, -1.0 };
+   #else
+    (void) deviceBefore;
+   #endif
     bool anyActive = false;
     for (auto& t : table)
     {
         Context* c = t.load();
         if (c == nullptr || ! c->running.load()) continue;
         anyActive = true;
+       #ifdef XEN_RFL_TRACE
+        if (! rflCallbacks.empty())
+        {
+            ++trace.active;
+            trace.cid = c->cid;
+            trace.contextRate = c->rate;
+            trace.engineBefore = c->engine.framesRendered();
+        }
+       #endif
         c->stampFrames.store ((juce::uint64) c->engine.framesRendered(), std::memory_order_relaxed);
         c->stampWall.store (wallMs(), std::memory_order_relaxed);
         for (int done = 0; done < total;)
@@ -282,6 +315,9 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             renderInto (*c, part, n);
             done += n;
         }
+       #ifdef XEN_RFL_TRACE
+        if (! rflCallbacks.empty()) trace.engineAfter = c->engine.framesRendered();
+       #endif
         c->lastAudioTimeMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_release);
     }
     // Only drain suspended contexts (e.g. module compilation / cold room boot) when no live context is rendering
@@ -306,6 +342,9 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (cpuEnd >= cpuFrom)
             {
                 const double cpuMs = cpuEnd - cpuFrom;
+               #ifdef XEN_RFL_TRACE
+                trace.cpuMs = cpuMs;
+               #endif
                 measuredBlocks.fetch_add (1, std::memory_order_relaxed);
                 updateMaximum (maxThreadCpuMs, cpuMs);
                 updateMaximum (maxBlockOffCpuMs, juce::jmax (0.0, elapsedMs - cpuMs));
@@ -334,6 +373,29 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (cur > 0.001f) rtLoad.store (cur * 0.92f, std::memory_order_relaxed);
         else if (cur != 0.0f) rtLoad.store (0.0f, std::memory_order_relaxed);
     }
+   #ifdef XEN_RFL_TRACE
+    if (! rflCallbacks.empty() && total > 0)
+    {
+        const auto row = rflCallbackCount.load (std::memory_order_relaxed);
+        const auto f = rflHostFrames.load (std::memory_order_relaxed);
+        if (row < rflCallbacks.size() && f + (size_t) total <= rflHostPcm.size() / 2)
+        {
+            trace.pcmOffset = f;
+            trace.elapsedMs = juce::Time::getMillisecondCounterHiRes() - t0;
+            const auto* left = buffer.getNumChannels() > 0 ? buffer.getReadPointer (0) : nullptr;
+            const auto* right = buffer.getNumChannels() > 1 ? buffer.getReadPointer (1) : left;
+            for (int i = 0; i < total; ++i)
+            {
+                rflHostPcm[2 * (f + i)] = left ? left[i] : 0.0f;
+                rflHostPcm[2 * (f + i) + 1] = right ? right[i] : 0.0f;
+            }
+            rflCallbacks[row] = trace;
+            rflHostFrames.store (f + (size_t) total, std::memory_order_relaxed);
+            rflCallbackCount.store (row + 1, std::memory_order_release);
+        }
+        else rflHostOverflow.fetch_add (1, std::memory_order_relaxed);
+    }
+   #endif
     audioInside.store (false);
     busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
                           std::memory_order_relaxed);
@@ -460,6 +522,45 @@ void NativeAudioHost::timerCallback()
     }
     eventTelemetry.rolloverIfDue (nowMs);
 }
+
+#ifdef XEN_RFL_TRACE
+bool NativeAudioHost::writeRflTraces (const juce::File& dir) const
+{
+    bool ok = dir.isDirectory();
+    for (auto& c : owned)
+    {
+        std::ostringstream s;
+        c->engine.writeRflTrace (s);
+        ok = dir.getChildFile ("context-" + juce::String (c->cid) + ".csv").replaceWithText (juce::String (s.str())) && ok;
+        auto stem = "context-" + juce::String (c->cid);
+        std::ofstream pcm (dir.getChildFile (stem + ".f32").getFullPathName().toStdString(), std::ios::binary);
+        std::ofstream meta (dir.getChildFile (stem + ".pcm.txt").getFullPathName().toStdString());
+        c->engine.writeRflPcm (pcm, meta);
+        ok = (bool) pcm && (bool) meta && ok;
+    }
+    const auto count = rflCallbackCount.load (std::memory_order_acquire);
+    if (count)
+    {
+        const auto& last = rflCallbacks[count - 1];
+        const auto frames = last.pcmOffset + (uint64_t) last.frames;
+        std::ofstream pcm (dir.getChildFile ("host.f32").getFullPathName().toStdString(), std::ios::binary);
+        pcm.write (reinterpret_cast<const char*> (rflHostPcm.data()), (std::streamsize) (frames * 2 * sizeof (float)));
+        std::ofstream csv (dir.getChildFile ("host-callbacks.csv").getFullPathName().toStdString());
+        csv << "# count=" << count << " overflow=" << rflHostOverflow.load (std::memory_order_relaxed)
+            << " pcmFrames=" << frames << '\n';
+        csv << "deviceFrame,engineBefore,engineAfter,pcmOffset,frames,active,cid,rate,contextRate,wallMs,elapsedMs,cpuMs\n" << std::setprecision (17);
+        for (size_t i = 0; i < count; ++i)
+        {
+            const auto& r = rflCallbacks[i];
+            csv << r.deviceFrame << ',' << r.engineBefore << ',' << r.engineAfter << ',' << r.pcmOffset
+                << ',' << r.frames << ',' << r.active << ',' << r.cid << ',' << r.rate << ',' << r.contextRate
+                << ',' << r.wallMs << ',' << r.elapsedMs << ',' << r.cpuMs << '\n';
+        }
+        ok = (bool) pcm && (bool) csv && ok;
+    }
+    return ok;
+}
+#endif
 
 juce::var NativeAudioHost::getStats (bool consumePeaks) const
 {

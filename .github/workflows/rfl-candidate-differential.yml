@@ -1,0 +1,45 @@
+name: RFL candidate renderer differential audit
+on:
+  push:
+    branches: ['diagnose/rfl-timing-candidate']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact baseline and candidate native graphs
+        run: |
+          git worktree add --detach /tmp/rfl-reference 960fc0603fa109b45771bfa604f8ae5ca430af7a
+          git worktree add --detach /tmp/rfl-candidate b1002b67d63a40e25518f2f5d97e9f2c4946a443
+          cmake -S /tmp/rfl-reference/native/graph -B /tmp/rfl-ref-build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build /tmp/rfl-ref-build --parallel 2
+          ctest --test-dir /tmp/rfl-ref-build --output-on-failure
+          cmake -S /tmp/rfl-candidate/native/graph -B /tmp/rfl-candidate-build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build /tmp/rfl-candidate-build --parallel 2
+          ctest --test-dir /tmp/rfl-candidate-build --output-on-failure
+      - name: Replay identical 96-case PCM matrix on both commits
+        run: |
+          node tools/native-ab/rfl_timing_matrix.cjs /tmp/rfl-ref-build/xg_render rfl-candidate-evidence/reference
+          node tools/native-ab/rfl_timing_matrix.cjs /tmp/rfl-candidate-build/xg_render rfl-candidate-evidence/candidate
+      - name: Audit same-node and cross-node late events
+        if: always()
+        run: node tools/native-ab/rfl_candidate_edge_audit.cjs /tmp/rfl-ref-build/xg_render /tmp/rfl-candidate-build/xg_render rfl-candidate-evidence/edges
+      - name: Compare controlled timing outcomes
+        if: always()
+        run: python3 tools/compare_rfl_candidate.py rfl-candidate-evidence
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfl-candidate-differential-evidence
+          path: rfl-candidate-evidence/
+          retention-days: 7

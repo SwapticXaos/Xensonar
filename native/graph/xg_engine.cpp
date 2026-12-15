@@ -8,6 +8,10 @@
 #include <cstring>
 #include <array>
 #include <limits>
+#ifdef XEN_RFL_TRACE
+#include <ostream>
+#include <iomanip>
+#endif
 
 namespace xg
 {
@@ -522,6 +526,35 @@ bool Engine::post (const std::string& text, std::string* error)
     return true;
 }
 
+#ifdef XEN_RFL_TRACE
+void Engine::enableRflTrace()
+{
+    // Allocate once, before the context is published to the audio thread.
+    rflTrace.resize (262144);
+    rflPcm.resize (2 * (size_t) std::min (sampleRate() * 100.0, 4800000.0));
+}
+
+void Engine::writeRflTrace (std::ostream& out) const
+{
+    const auto count = rflTraceCount.load (std::memory_order_acquire);
+    out << "# count=" << count << " overflow=" << rflTraceOverflow.load (std::memory_order_relaxed) << '\n';
+    out << "batch,node,op,applySec,stampSec,globalShiftSec,requestedSec,appliedSec\n" << std::setprecision (17);
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto& r = rflTrace[i];
+        out << r.batch << ',' << r.node << ',' << (r.op == 1 ? "start" : r.op == 2 ? "stop" : "param")
+            << ',' << r.now << ',' << r.stamp << ',' << r.shift << ',' << r.requested << ',' << r.applied << '\n';
+    }
+}
+void Engine::writeRflPcm (std::ostream& out, std::ostream& metadata) const
+{
+    const auto count = rflPcmFrames.load (std::memory_order_acquire);
+    metadata << "sampleRate=" << sampleRate() << "\nchannels=2\nframes=" << count
+             << "\noverflow=" << rflPcmOverflow.load (std::memory_order_relaxed) << '\n';
+    if (count) out.write (reinterpret_cast<const char*> (rflPcm.data()), (std::streamsize) (count * 2 * sizeof (float)));
+}
+#endif
+
 void Engine::apply (Command& c)
 {
     using Op = Command::Op;
@@ -536,18 +569,35 @@ void Engine::apply (Command& c)
     };
     auto atFor = [&] (Node* n, double t, bool allowAssign = true) -> double
     {
+        auto observed = [&] (double result)
+        {
+           #ifdef XEN_RFL_TRACE
+            if (! rflTrace.empty() && std::isfinite (t) && (c.op == Op::Start || c.op == Op::Stop || c.op == Op::Param))
+            {
+                const auto i = rflTraceCount.load (std::memory_order_relaxed);
+                if (i < rflTrace.size())
+                {
+                    rflTrace[i] = { batchSeq, c.a, c.op == Op::Start ? 1 : c.op == Op::Stop ? 2 : 3,
+                                    now, batchStampTime, timeShift.load (std::memory_order_relaxed), t, result };
+                    rflTraceCount.store (i + 1, std::memory_order_release);
+                }
+                else rflTraceOverflow.fetch_add (1, std::memory_order_relaxed);
+            }
+           #endif
+            return result;
+        };
         if (std::isnan (t)) return t;
-        if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return t + n->liveShift;
-        if (isFutureScheduled (t)) return t;
+        if (n && n->liveShift > 0.0 && n->liveShiftBatch == batchSeq) return observed (t + n->liveShift);
+        if (isFutureScheduled (t)) return observed (t);
         // Rescue only genuinely overdue events created near this batch's stamp (not Web Audio
         // "immediate from 0" idioms like start(0) or cancelScheduledValues(0)). Shift only by the
         // event's actual overshoot (now - t) so a slightly-late note starts right at `now` with its
         // envelope intact instead of being thrown forward by a stale global timeShift.
-        if (! allowAssign || t < batchStampTime - 0.015) return t;
+        if (! allowAssign || t < batchStampTime - 0.015) return observed (t);
         const double overdue = std::min (kShiftMax, now - t);
-        if (overdue <= 0.0) return t;
+        if (overdue <= 0.0) return observed (t);
         if (n) { n->liveShift = overdue; n->liveShiftBatch = batchSeq; }
-        return t + overdue;
+        return observed (t + overdue);
     };
     switch (c.op)
     {
@@ -635,6 +685,22 @@ void Engine::renderQuantum (float* const* out, int ch)
 {
     applyPending();
     ctx.render (out, ch);
+   #ifdef XEN_RFL_TRACE
+    if (! rflPcm.empty())
+    {
+        const auto f = rflPcmFrames.load (std::memory_order_relaxed);
+        if (f + kQuantum <= rflPcm.size() / 2)
+        {
+            for (size_t i = 0; i < kQuantum; ++i)
+            {
+                rflPcm[2 * (f + i)] = ch > 0 ? out[0][i] : 0.0f;
+                rflPcm[2 * (f + i) + 1] = ch > 1 ? out[1][i] : rflPcm[2 * (f + i)];
+            }
+            rflPcmFrames.store (f + kQuantum, std::memory_order_release);
+        }
+        else rflPcmOverflow.fetch_add (kQuantum, std::memory_order_relaxed);
+    }
+   #endif
     for (auto& n : ctx.garbage)
     {
         const size_t h = deadHead.load (std::memory_order_relaxed);
