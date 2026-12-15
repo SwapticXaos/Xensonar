@@ -46,7 +46,7 @@ public:
     juce::uint64 getOverruns() const              { return overruns.load (std::memory_order_relaxed); }
     double takeMaxBlockMs()                       { return maxBlockMs.exchange (0.0, std::memory_order_relaxed); }
     float getRtLoad() const                       { return rtLoad.load (std::memory_order_relaxed); }
-    juce::var getStats() const;
+    juce::var getStats (bool consumePeaks = true) const;
     juce::var getEventStats() const;
     juce::var getTimingStats() const;
     std::function<void (const juce::var& events)> sendEvents;   // message thread: deliver to the page

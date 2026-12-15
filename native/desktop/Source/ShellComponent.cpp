@@ -28,7 +28,7 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
         if (prev) prev();
         if (browser)
         {
-            browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe());
+            browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe (false));
             auto* lat = new juce::DynamicObject();
             const double sr = juce::jmax (1.0, engine.getNativeAudio().getDeviceRate());
             lat->setProperty ("type", "latency");
@@ -243,7 +243,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
        #endif
         o->setProperty ("web", XEN_WEB_VERSION);
         o->setProperty ("os", juce::SystemStats::getOperatingSystemName());
-        o->setProperty ("engine", engine.describe());
+        o->setProperty ("engine", engine.describe (false));
         done (juce::var (o));
     };
     return Options{}

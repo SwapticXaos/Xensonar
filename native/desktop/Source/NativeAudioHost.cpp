@@ -461,7 +461,7 @@ void NativeAudioHost::timerCallback()
     eventTelemetry.rolloverIfDue (nowMs);
 }
 
-juce::var NativeAudioHost::getStats() const
+juce::var NativeAudioHost::getStats (bool consumePeaks) const
 {
     juce::Array<juce::var> list;
     for (auto& c : owned)
@@ -471,10 +471,10 @@ juce::var NativeAudioHost::getStats() const
         o->setProperty ("sampleRate", c->rate);
         o->setProperty ("running", c->running.load());
         o->setProperty ("seconds", (double) c->engine.framesRendered() / c->rate);
-        o->setProperty ("peak", c->peak.exchange (0.0f));
-        o->setProperty ("lateMs", c->engine.takeMaxLateMs());
+        o->setProperty ("peak", consumePeaks ? c->peak.exchange (0.0f) : c->peak.load (std::memory_order_relaxed));
+        o->setProperty ("lateMs", consumePeaks ? c->engine.takeMaxLateMs() : c->engine.peekMaxLateMs());
         o->setProperty ("shiftMs", c->engine.timeShiftMs());
-        o->setProperty ("bridgeMs", c->engine.takeMaxBridgeMs());
+        o->setProperty ("bridgeMs", consumePeaks ? c->engine.takeMaxBridgeMs() : c->engine.peekMaxBridgeMs());
         o->setProperty ("droppedControlBatches", (juce::int64) c->engine.droppedControlBatches());
         list.add (juce::var (o));
     }

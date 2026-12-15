@@ -19,6 +19,7 @@ public:
     MeterProcessor() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo(), true)
                                                          .withOutput ("Out", juce::AudioChannelSet::stereo(), true)) {}
     std::atomic<float> peak { 0.0f };
+    float peekPeak() const                                 { return peak.load (std::memory_order_relaxed); }
     float takePeak()                                       { return peak.exchange (0.0f); }
     const juce::String getName() const override            { return "Meter"; }
     void prepareToPlay (double, int) override {}
@@ -194,7 +195,7 @@ public:
     void mpeAllNotesOff (int slotUid = 0);
     juce::PropertiesFile& getSettings()                     { return *settings; }
 
-    juce::var describe() const;                              // devices, rack and stream state for the web UI
+    juce::var describe (bool consumePeaks = true) const;     // devices, rack and stream state for the web UI
     juce::var describeBackends();                            // available native audio backends (JACK, ALSA, WASAPI, CoreAudio)
     juce::var setAudioBackend (const juce::String& typeName);// switch native audio driver live (e.g. ALSA <-> JACK)
     juce::var setInputMonitor (bool enable);                 // route external / JACK stereo input through the native rack

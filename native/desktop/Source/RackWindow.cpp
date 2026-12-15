@@ -53,8 +53,20 @@ public:
         latencyLabel.setText ("Web instrument buffer", juce::dontSendNotification);
         latencyLabel.setColour (juce::Label::textColourId, dim);
         rebuildRows();
-        startTimerHz (4);
         setSize (560, 520);
+    }
+
+    void setStatusPolling (bool active)
+    {
+        if (active)
+        {
+            refreshStatus();
+            startTimerHz (4);
+        }
+        else
+        {
+            stopTimer();
+        }
     }
 
     void rebuildRows()
@@ -162,14 +174,24 @@ private:
         });
     }
 
-    void timerCallback() override
+    void refreshStatus()
     {
-        auto d = engine.describe();
+        auto d = engine.describe (false);
         juce::String s;
         if (d["device"].toString().isEmpty()) s = juce::String (juce::CharPointer_UTF8 ("No audio device — open Audio settings."));
         else s << d["deviceType"].toString() << juce::String (juce::CharPointer_UTF8 (" · ")) << d["device"].toString() << juce::String (juce::CharPointer_UTF8 (" · ")) << (int) (double) d["sampleRate"] << juce::String (juce::CharPointer_UTF8 (" Hz · "))
                << (int) d["bufferSize"] << juce::String (juce::CharPointer_UTF8 (" samples · output ≈ ")) << juce::String ((double) d["outputLatencyMs"], 1) << " ms";
         if (s != status && ! status.startsWith ("Loading") && ! status.startsWith ("Error")) { status = s; repaint(); }
+    }
+
+    void timerCallback() override
+    {
+        if (! window.isVisible())
+        {
+            stopTimer();
+            return;
+        }
+        refreshStatus();
     }
 
     RackWindow& window;
@@ -195,6 +217,13 @@ RackWindow::RackWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPo
         content->rebuildRows();
         closeEditorsOfMissingSlots();
     };
+}
+
+void RackWindow::visibilityChanged()
+{
+    IconWindow::visibilityChanged();
+    if (auto* c = dynamic_cast<Content*> (getContentComponent()))
+        c->setStatusPolling (isVisible());
 }
 
 void RackWindow::closeEditorsOfMissingSlots()

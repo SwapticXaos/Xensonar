@@ -648,7 +648,7 @@ void AudioEngine::mpeAllNotesOff (int slotUid)
         sendRawMidi (juce::MidiMessage::allNotesOff (ch));
 }
 
-juce::var AudioEngine::describe() const
+juce::var AudioEngine::describe (bool consumePeaks) const
 {
     auto* o = new juce::DynamicObject();
     if (auto* d = deviceManager.getCurrentAudioDevice())
@@ -675,7 +675,7 @@ juce::var AudioEngine::describe() const
     o->setProperty ("knownPlugins", knownPlugins.getNumTypes());
     o->setProperty ("streams", webStreams->getStats());
     o->setProperty ("webLatencyMs", webStreams->getTargetLatencyMs());
-    o->setProperty ("nativeContexts", nativeAudio->getStats());
+    o->setProperty ("nativeContexts", nativeAudio->getStats (consumePeaks));
     o->setProperty ("nativeEvents", nativeAudio->getEventStats());
     if (const auto timing = nativeAudio->getTimingStats(); timing.isObject())
         o->setProperty ("nativeTiming", timing);
@@ -685,7 +685,7 @@ juce::var AudioEngine::describe() const
     o->setProperty ("nativeBurstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
     o->setProperty ("inputMonitor", inputMonitorEnabled);
-    o->setProperty ("outputPeak", meter != nullptr ? meter->takePeak() : 0.0f);
+    o->setProperty ("outputPeak", meter != nullptr ? (consumePeaks ? meter->takePeak() : meter->peekPeak()) : 0.0f);
     o->setProperty ("scanning", scanner != nullptr);
     return juce::var (o);
 }

@@ -58,8 +58,10 @@ public:
 
     // bridge timing (live use): lateness of stamped batches when applied, the shift applied to their times, and the
     // wall-clock delay from the page to post(). Max since the last read (exchange), shift as it is now.
+    double peekMaxLateMs() const { return maxLateMs.load (std::memory_order_relaxed); }
     double takeMaxLateMs() { return maxLateMs.exchange (0.0); }
     double timeShiftMs() const { return timeShift.load (std::memory_order_relaxed) * 1000.0; }
+    double peekMaxBridgeMs() const { return maxBridgeMs; }
     double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
     uint64_t droppedControlBatches() const { return droppedDroppable.load (std::memory_order_relaxed); }
     uint64_t droppedPcmChunks() const { return ctx.pcmDroppedChunks.load (std::memory_order_relaxed); }

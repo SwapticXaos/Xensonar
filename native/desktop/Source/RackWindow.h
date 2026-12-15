@@ -10,6 +10,7 @@ class RackWindow : public IconWindow
 public:
     explicit RackWindow (AudioEngine&);
     void closeButtonPressed() override { setVisible (false); }
+    void visibilityChanged() override;
 
     void showAudioSettings();
     void showPluginScanner();

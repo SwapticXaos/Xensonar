@@ -594,4 +594,46 @@ test('check_desktop_selftest.cjs reports peakFirst, contextPeak, outputPeak, ana
   }
 });
 
+test('C++ telemetry isolation: RackWindow pauses 4 Hz polling while hidden and status/info callers use non-destructive describe(false)', () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const xgEngineH = read('native/graph/xg_engine.h');
+  const nativeHostH = read('native/desktop/Source/NativeAudioHost.h');
+  const nativeHostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const audioEngineH = read('native/desktop/Source/AudioEngine.h');
+  const audioEngineCpp = read('native/desktop/Source/AudioEngine.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  const rackH = read('native/desktop/Source/RackWindow.h');
+  const rackCpp = read('native/desktop/Source/RackWindow.cpp');
+
+  // Non-destructive telemetry peekers
+  assert.match(xgEngineH, /double peekMaxLateMs\(\) const/);
+  assert.match(xgEngineH, /double peekMaxBridgeMs\(\) const/);
+  assert.match(nativeHostH, /getStats\s*\(bool consumePeaks = true\) const/);
+  assert.match(nativeHostCpp, /consumePeaks \? c->peak\.exchange \(0\.0f\) : c->peak\.load \(std::memory_order_relaxed\)/);
+  assert.match(nativeHostCpp, /consumePeaks \? c->engine\.takeMaxLateMs\(\) : c->engine\.peekMaxLateMs\(\)/);
+  assert.match(nativeHostCpp, /consumePeaks \? c->engine\.takeMaxBridgeMs\(\) : c->engine\.peekMaxBridgeMs\(\)/);
+
+  // AudioEngine::describe(bool consumePeaks = true)
+  assert.match(audioEngineH, /float peekPeak\(\) const/);
+  assert.match(audioEngineH, /describe\s*\(bool consumePeaks = true\) const/);
+  assert.match(audioEngineCpp, /nativeAudio->getStats \(consumePeaks\)/);
+  assert.match(audioEngineCpp, /consumePeaks \? meter->takePeak\(\) : meter->peekPeak\(\)/);
+
+  // ShellComponent: status/info broadcasts are non-destructive, explicit xenRackState remains destructive
+  assert.match(shellCpp, /emitEventIfBrowserIsVisible \("xenRack", engine\.describe \(false\)\)/);
+  assert.match(shellCpp, /setProperty \("engine", engine\.describe \(false\)\)/);
+  assert.match(shellCpp, /withNativeFunction \("xenRackState"[\s\S]*?done \(engine\.describe\(\)\)/);
+
+  // RackWindow: no unconditional timer in Content constructor; visibility-gated + non-destructive describe(false)
+  assert.match(rackH, /void visibilityChanged\(\) override;/);
+  const contentCtor = rackCpp.match(/Content \(RackWindow& w, AudioEngine& e\)[\s\S]*?setSize \(560, 520\);\s*\}/);
+  assert.ok(contentCtor, 'RackWindow::Content constructor must exist');
+  assert.doesNotMatch(contentCtor[0], /startTimerHz/, 'RackWindow::Content constructor must not start timer while hidden');
+  assert.match(rackCpp, /void RackWindow::visibilityChanged\(\)[\s\S]*?setStatusPolling \(isVisible\(\)\)/);
+  assert.match(rackCpp, /void timerCallback\(\) override[\s\S]*?if \(! window\.isVisible\(\)\)/);
+  assert.match(rackCpp, /engine\.describe \(false\)/);
+  assert.doesNotMatch(rackCpp, /engine\.describe\s*\(\s*\)/, 'RackWindow must never call destructive engine.describe()');
+});
+
 module.exports = { runNativeSelfTestSimulation };
+
