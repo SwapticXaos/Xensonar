@@ -1,0 +1,65 @@
+# RFL-NATIVE-TIMING-01 — discovery, not a repair
+
+Frozen baseline: main 960fc0603fa109b45771bfa604f8ae5ca430af7a.
+Reported: factory synthetic Root Follow Loop feels stuttering, late and
+less precise in Desktop than Browser. This is not a report about the
+granular resident path or single keyboard attacks.
+
+## Phase 1: native-renderer discriminator
+Run tools/native-ab/rfl_timing_matrix.cjs against the unchanged xg_render.
+96 cases: pre-existing lateness seeded by inaudible structural batch
+(0/25/80 ms), arrival lag (0/8/25/50 ms), timestamp lead
+(18/30/40/55/60/61/80/120 ms). Actual sample onset and duration, not
+analyser polling. Separate still-future (>=15 ms remaining) from overdue
+events. Controls: no lag, 120 ms lookahead, and a late immediate note
+that must retain duration. Three identical 32-note 120 BPM 16th grids:
+unstamped, stamped-clean, stamped with controlled history and lag. Keep
+original scene JSON and PCM. This is an induced counterexample test, not
+an estimate of incident prevalence in the app. No production code change.
+
+## Phase 2: real RFL under comparable environments
+Use exact shipped factory composition config (export hash, event IDs,
+tracks/presets, BPM, time mode, swing/attack offsets, root trajectory,
+raster, governor settings); fixed root first, then reproducible root
+changes. Use same commit and fresh session, same sample rate 48 kHz,
+output routing, comparable buffer (record actual), and no FX or additional
+lanes at first. Chromium, Desktop real WebAudio, Desktop native. At
+least 3 compositions: sparse, syncopated, dense/polyphonic, using real
+factory IDs resolved from shipped bank. Include one-note calibration,
+then 60 s per condition, >=5 paired runs; keep cold separate. Add drums
+and bass, moving playfield, and deterministic main-thread stalls
+(10/25/50 ms) separately. Randomize/counterbalance order. Verify active
+backend and actual selected RFL render route; don't substitute granular.
+
+Per event: immutable score beat and expected frame from transport anchor,
+planner window and event ID, scheduler wall time and context time,
+requested onset/duration, batch ID and stamp, native arrival/render
+frame, applied shift and node, first actual nonzero PCM frame from
+isolated voice or RFL bus with template matching. For chords preserve
+individual note IDs or split stems; don't infer onsets from a master
+analyser. Capture independent reference beat on same audio clock and
+physical device monitor if accessible. Native preallocated bounded
+trace or external loopback; no logging or allocation on render callback.
+Compare observer-off vs observer-on. Retain all missing and duplicated
+events, clock progress, overruns, underruns, graph churn and queue stats.
+
+Separate fixed phase offset, drift slope, de-trended jitter (median,
+MAD, p95/p99 abs, max), adjacent inter-onset interval error and chord
+spread. Score alignment with actual tempo/phase and deliberate swing;
+do not re-fit per event or hide missed notes. Native PCM before device vs
+output monitor distinguishes rendering error from device interruptions.
+
+## Interpretation
+- Score times wrong before dispatch: planner/transport/raster owner.
+- Correct score and dispatch, timely arrival, shifted PCM correlated
+  with native timeShift: explicit scheduled-vs-live semantics candidate.
+- Late arrival and gaps: IPC/main-thread scheduling/horizon.
+- Correct engine PCM but broken output monitor: device/buffer underruns.
+- Stable fixed delay: latency, not jitter.
+- Direct path fails but resident granular control stable: route-specific.
+- No reproduction: report limitation, compare user build/device/session.
+
+No modification of timeShift, clock PLL, scheduler horizon, DSP,
+WebKit workaround or main. Do not mix PR #56 with this investigation.
+A product fix requires reproduction in real RFL, a minimal isolated
+countermeasure and regression tests preserving immediate live attacks.

@@ -1,0 +1,31 @@
+name: RFL native timing diagnosis (no release)
+on:
+  push:
+    branches: ['diagnose/rfl-native-timing']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build unmodified native graph
+        run: |
+          cmake -S native/graph -B build-rfl -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build-rfl --parallel 2
+          ctest --test-dir build-rfl --output-on-failure
+      - name: Record actual native PCM and grid timing
+        run: node tools/native-ab/rfl_timing_matrix.cjs build-rfl/xg_render rfl-timing-evidence
+      - name: Upload all evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rfl-native-timing-evidence
+          path: rfl-timing-evidence/
+          if-no-files-found: warn
+          retention-days: 7
