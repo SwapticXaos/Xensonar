@@ -102,7 +102,7 @@ const CB={brush:"workbench_only",erase:"workbench_only",hardBrush:"workbench_plu
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function kB(e){if(e<.5){const n=e/.5;return[Math.round(255*(1-n)),Math.round(80*n),Math.round(40*n)]}const t=(e-.5)/.5;return[0,Math.round(80+120*t),Math.round(40+215*t)]}
+function kB(e){if(e<.5){const n=e*2;return[Math.round(255*(1-n)),Math.round(80*n),Math.round(40*n)]}const t=(e-.5)*2;return[0,Math.round(80+120*t),Math.round(40+215*t)]}
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
@@ -112,17 +112,26 @@ function kB(e){if(e<.5){const n=e/.5;return[Math.round(255*(1-n)),Math.round(80*
 /* xen-lazy:lab */
 function __F33NativeFrame(e,region,rgbaOut){
  const t=e.canvas.getContext("2d");if(!t)return;
- const cw=e.canvas.width;
- const left=region?.left??0,top=region?.top??0,right=region?.right??cw,bottom=region?.bottom??e.canvas.height;
+ const cw=e.canvas.width,ch=e.canvas.height;
+ const left=region?.left??0,top=region?.top??0,right=region?.right??cw,bottom=region?.bottom??ch;
  const width=right-left,height=bottom-top;
  if(width<=0||height<=0)return;
- const a=t.createImageData(width,height),o=a.data,{offsetX:i,offsetY:s,zoomX:l,zoomY:c}=e.viewPort,d=e.colorLut;
- const mirror=rgbaOut&&rgbaOut.length>=cw*e.canvas.height*4?rgbaOut:null;
+ let a=e.canvas.__f33Scratch;
+ if(!a||a.width!==width||a.height!==height)a=e.canvas.__f33Scratch=t.createImageData(width,height);
+ const o=a.data,{offsetX:i,offsetY:s,zoomX:l,zoomY:c}=e.viewPort,d=e.colorLut;
+ const invL=1/l,invC=1/c,showG=!!e.showGrain,f3Lens=e.variant==="forge3"&&e.forge3Lens!=="hear"?e.forge3Lens:null,f3=f3Lens?e.forge3Field:null;
+ const kl=showG?(__F33NativeFrame._kBLut||(__F33NativeFrame._kBLut=(()=>{const u=new Uint8Array(256*3);for(let q=0;q<256;q++){const r=q/255;if(r<.5){const n=r*2;u[q*3]=Math.round(255*(1-n));u[q*3+1]=Math.round(80*n);u[q*3+2]=Math.round(40*n)}else{const t2=(r-.5)*2;u[q*3]=0;u[q*3+1]=Math.round(80+120*t2);u[q*3+2]=Math.round(40+215*t2)}}return u})())):null;
+ const mirror=rgbaOut&&rgbaOut.length>=cw*ch*4?rgbaOut:null;
  for(let p=top;p<bottom;p++){
-  const f=Math.floor(p/c+s);
+  const f=Math.floor(p*invC+s),rowBase=(p-top)*width,mRowBase=mirror?p*cw:0;
   for(let b=left;b<right;b++){
-   const g=Math.floor(b/l+i),y=e.spectralData.get(g,f),x=Math.round(y*255)*3,A=((p-top)*width+b-left)*4;
-   let M,v,w;if(e.showGrain&&y>.01){const R=e.spectralData.getGrain(g,f),[k,I,E]=kB(R),F=d[x],L=d[x+1],B=d[x+2],O=.4;M=Math.round(F*(1-O)+k*O),v=Math.round(L*(1-O)+I*O),w=Math.round(B*(1-O)+E*O)}else M=d[x],v=d[x+1],w=d[x+2];if(e.variant==="forge3"&&e.forge3Lens!=="hear"&&g>=0&&g<e.forge3Field.width&&f>=0&&f<e.forge3Field.height){const R=f*e.forge3Field.width+g,k=e.forge3Field.sourceWeight[R]??0,I=e.forge3Field.sourceTime[R]??0,E=e.forge3Field.sourceBand[R]??0,F=e.forge3Field.bodyBias[R]??0,L=e.forge3Field.airBias[R]??0,B=e.forge3Field.impactBias[R]??0,O=e.forge3Field.traceBias[R]??0,T=e.activeVisibilityMask?.[R]??0,_=e.traceVisibilityMask?.[R]??0;let G=M,j=v,N=w,W=0;if(T>.003){if(e.forge3Lens==="body"){let V="body",U=F;L>U&&(V="air",U=L),B>U&&(V="impact",U=B),O>U&&(V="trace",U=O),V==="body"?(G=250,j=170,N=80):V==="air"?(G=80,j=220,N=245):V==="impact"?(G=240,j=110,N=200):(G=120,j=245,N=150),W=Math.min(.72,.15+U*.45+k*.12)}else e.forge3Lens==="source"&&(G=Math.round(40+I*215),j=Math.round(50+k*205),N=Math.round(40+(1-E)*150+O*65),W=Math.min(.7,.16+k*.34+O*.2));M=Math.round(M*(1-W)+G*W),v=Math.round(v*(1-W)+j*W),w=Math.round(w*(1-W)+N*W)}else if(e.showTraceLayer&&_>.02){if(e.forge3Lens==="body"){let U="body",H=F;L>H&&(U="air",H=L),B>H&&(U="impact",H=B),O>H&&(U="trace",H=O),U==="body"?(G=176,j=118,N=60):U==="air"?(G=70,j=160,N=186):U==="impact"?(G=176,j=92,N=150):(G=88,j=176,N=108)}else e.forge3Lens==="source"&&(G=Math.round(28+I*90),j=Math.round(34+k*95),N=Math.round(28+(1-E)*80+O*30));const V=Math.min(.28,.06+_*.22);M=Math.round(M*(1-V)+G*V),v=Math.round(v*(1-V)+j*V),w=Math.round(w*(1-V)+N*V)}}o[A]=M,o[A+1]=v,o[A+2]=w,o[A+3]=255;if(mirror){const D=(p*cw+b)*4;mirror[D]=M,mirror[D+1]=v,mirror[D+2]=w,mirror[D+3]=255}}
+   const g=Math.floor(b*invL+i),y=e.spectralData.get(g,f),x=((y*255+.5)|0)*3,A=(rowBase+b-left)*4;
+   let M=d[x],v=d[x+1],w=d[x+2];
+   if(showG&&y>.01){const R=e.spectralData.getGrain(g,f),gi=(R<=0?0:R>=1?255:((R*255+.5)|0))*3;M=(M*.6+kl[gi]*.4+.5)|0;v=(v*.6+kl[gi+1]*.4+.5)|0;w=(w*.6+kl[gi+2]*.4+.5)|0}
+   if(f3&&g>=0&&g<f3.width&&f>=0&&f<f3.height){const R=f*f3.width+g,k=f3.sourceWeight[R]??0,I=f3.sourceTime[R]??0,E=f3.sourceBand[R]??0,F=f3.bodyBias[R]??0,L=f3.airBias[R]??0,B=f3.impactBias[R]??0,O=f3.traceBias[R]??0,T=e.activeVisibilityMask?.[R]??0,_=e.traceVisibilityMask?.[R]??0;let G=M,j=v,N=w,W=0;if(T>.003){if(f3Lens==="body"){let V="body",U=F;L>U&&(V="air",U=L),B>U&&(V="impact",U=B),O>U&&(V="trace",U=O),V==="body"?(G=250,j=170,N=80):V==="air"?(G=80,j=220,N=245):V==="impact"?(G=240,j=110,N=200):(G=120,j=245,N=150),W=Math.min(.72,.15+U*.45+k*.12)}else f3Lens==="source"&&(G=Math.round(40+I*215),j=Math.round(50+k*205),N=Math.round(40+(1-E)*150+O*65),W=Math.min(.7,.16+k*.34+O*.2));M=Math.round(M*(1-W)+G*W),v=Math.round(v*(1-W)+j*W),w=Math.round(w*(1-W)+N*W)}else if(e.showTraceLayer&&_>.02){if(f3Lens==="body"){let U="body",H=F;L>H&&(U="air",H=L),B>H&&(U="impact",H=B),O>H&&(U="trace",H=O),U==="body"?(G=176,j=118,N=60):U==="air"?(G=70,j=160,N=186):U==="impact"?(G=176,j=92,N=150):(G=88,j=176,N=108)}else f3Lens==="source"&&(G=Math.round(28+I*90),j=Math.round(34+k*95),N=Math.round(28+(1-E)*80+O*30));const V=Math.min(.28,.06+_*.22);M=Math.round(M*(1-V)+G*V),v=Math.round(v*(1-V)+j*V),w=Math.round(w*(1-V)+N*V)}}
+   o[A]=M;o[A+1]=v;o[A+2]=w;o[A+3]=255;
+   if(mirror){const D=(mRowBase+b)*4;mirror[D]=M;mirror[D+1]=v;mirror[D+2]=w;mirror[D+3]=255}
+  }
  }
  t.putImageData(a,left,top);
 }

@@ -141,12 +141,12 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  for(let c=0;c<cs.length;c++){
   const ch=cs.length===1?'MONO':c?'R':'L',isHover=hover?.canvas===ctx.canvas&&hover?.channel===ch;
   const selected=editor?.channel==='all'||editor?.channel===ch;
-  if(spectral){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=3}
   ctx.fillStyle=isHover?'#ffffff':selected?(c?'#e5cfff':'#b5f0ff'):'#72809a';
   const compact=lane<24;
   const fontPx=compact?(isHover?Math.max(10,Math.round(lane*.68)):Math.max(8,Math.round(lane*.54))):(isHover?16:11);
   const labelY=compact?lane*c+Math.max(fontPx,Math.round(lane*.76)):lane*c+18;
   ctx.font=`700 ${fontPx}px system-ui`;
+  if(spectral){ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(ch,24,labelY)}
   ctx.fillText(ch,24,labelY);
  }
  ctx.restore();return true;
@@ -830,12 +830,21 @@ class Editor{
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);root.addEventListener('lostpointercapture',cancel,true);root.addEventListener('blur',cancel,true);
  }
 
+ cachedCanvasRect(canvas){
+  if(!canvas)return null;
+  if(typeof globalThis.__xenGetCachedRect==='function')return globalThis.__xenGetCachedRect(canvas);
+  const now=performance.now(),cache=this._rectCache||(this._rectCache=new WeakMap()),hit=cache.get(canvas);
+  if(hit&&hit.rect&&hit.rect.width>0&&hit.rect.height>0&&now-hit.at<200)return hit.rect;
+  const rect=canvas.getBoundingClientRect();
+  cache.set(canvas,{rect,at:now});
+  return rect;
+ }
  // The visible L/R letters painted by drawStereo are the sole channel controls.
  // Never create a duplicate toolbar control, square badge, or a second pointer overlay.
  waveformChannelHit(event){
   if(!this.overlay||this.doc.channels.length!==2||this.paint?._spaceHeld)return null;
-  const canvas=event.currentTarget,rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return null;
+  const canvas=event.currentTarget,rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return null;
   const x=event.clientX-rect.left,y=event.clientY-rect.top,half=rect.height/2,band=Math.min(25,Math.max(12,half-1));
   const ch=y<band?'L':y>=half&&y<half+band?'R':null;
   if(x<18||x>48||!ch)return null;
@@ -1091,8 +1100,8 @@ class Editor{
   if(!canvas||!this.overlay||!this.doc||this.activeWorkspace!=='project')return null;
   const selection=this.doc.selection,view=this.doc.viewport;
   if(!view||selection.end<=selection.start)return null;
-  const rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return null;
+  const rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return null;
   const span=Math.max(1,view.end-view.start);
   const rawLeft=(selection.start-view.start)/span*rect.width;
   const rawRight=(selection.end-view.start)/span*rect.width;
@@ -1119,7 +1128,8 @@ class Editor{
  }
  selectionPointerRegion(event,canvas=this.options.detailCanvas,doc=this.doc,mask=this.maskVertical,view=doc?.viewport){
   if(!this.overlay||!doc)return 'select';
-  const rect=canvas.getBoundingClientRect();
+  const rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return 'select';
   const selection=doc.selection;
   if(selection.end<=selection.start)return 'select';
   const y=event.clientY-rect.top,x=event.clientX-rect.left;
