@@ -13,7 +13,7 @@ function __forgeDisplayCanvas(width,height){
 // Only brush paths with proven extents register a rectangle. Missing revisions
 // (undo, project changes, unbounded tools) force consumers to rebuild.
 const __forgeBrushDisplayRegions = new WeakMap();
-const __forgeDisplayHistoryLength = 32;
+const __forgeDisplayHistoryLength = 64;
 function __forgeRememberBrushDisplayRegion(grid, version, dirty){
   let history=__forgeBrushDisplayRegions.get(grid);
   if(!history){
@@ -105,16 +105,18 @@ function __forgeDisplayLayers(args){
     const rgbaSize=width*height*4;
     const rgba=(layer?.rgba&&layer.rgba.length===rgbaSize)?layer.rgba:new Uint8ClampedArray(rgbaSize);
     __F33NativeFrame({...args,canvas:raster,viewPort:{offsetX:0,offsetY:0,zoomX:1,zoomY:1}},region,rgba);
-    const keepMask=!!(region&&layer?.protection&&layer?.columnMask&&layer.protection.width===width&&layer.protection.height===height);
+    const sameMaskDims=!!(layer?.protection&&layer?.columnMask&&layer.protection.width===width&&layer.protection.height===height);
+    const keepMask=!!(region&&sameMaskDims&&!layer.protectionFullRebuild);
     layer={
       keys,version,raster,rgba,
-      protection:keepMask?layer.protection:null,
-      protectionImage:keepMask?layer.protectionImage:null,
-      columnMask:keepMask?layer.columnMask:null,
-      columnImage:keepMask?layer.columnImage:null,
-      activeCounts:keepMask?layer.activeCounts:null,
-      activeCells:keepMask?layer.activeCells:null,
+      protection:sameMaskDims?layer.protection:null,
+      protectionImage:sameMaskDims?layer.protectionImage:null,
+      columnMask:sameMaskDims?layer.columnMask:null,
+      columnImage:sameMaskDims?layer.columnImage:null,
+      activeCounts:sameMaskDims?layer.activeCounts:null,
+      activeCells:sameMaskDims?layer.activeCells:null,
       protectionDirty:keepMask?__forgeMergeRect(layer.protectionDirty,region):null,
+      protectionFullRebuild:sameMaskDims&&!keepMask,
     };
     __forgeDisplayRasterCache.set(args.canvas,layer);
   }
@@ -133,7 +135,7 @@ function __forgeDisplayDraw(ctx,raster,args){
 // Protect the original energy/grain/lens image, including faint tool texture.
 function __forgeDisplayCarrierLayers(args){
   const layer=__forgeDisplayLayers(args);
-  if(layer.protection&&layer.columnMask&&!layer.protectionDirty)return layer;
+  if(layer.protection&&layer.columnMask&&!layer.protectionDirty&&!layer.protectionFullRebuild)return layer;
   const data=args.spectralData,width=data.width,height=data.height;
   // A non-zero cell does not necessarily have a visible colour.  In F3.21
   // all non-zero cells were 100% protected, so the dark fringe of soft paint
@@ -143,7 +145,7 @@ function __forgeDisplayCarrierLayers(args){
   const displayed=layer.rgba||layer.raster.getContext('2d').getImageData(0,0,width,height).data;
   const bgR=args.colorLut[0],bgG=args.colorLut[1],bgB=args.colorLut[2];
   const traces=args.variant==='forge3'&&args.forge3Lens!=='hear'&&args.showTraceLayer?args.traceVisibilityMask:null;
-  const dirty=layer.protection&&layer.columnMask&&layer.protectionImage&&layer.columnImage&&layer.activeCounts&&layer.activeCells?layer.protectionDirty:null;
+  const dirty=!layer.protectionFullRebuild&&layer.protection&&layer.columnMask&&layer.protectionImage&&layer.columnImage&&layer.activeCounts&&layer.activeCells?layer.protectionDirty:null;
   if(dirty){
     const left=Math.max(0,dirty.left),top=Math.max(0,dirty.top),right=Math.min(width,dirty.right),bottom=Math.min(height,dirty.bottom);
     if(right>left&&bottom>top){
@@ -177,9 +179,11 @@ function __forgeDisplayCarrierLayers(args){
     layer.protectionDirty=null;
     return layer;
   }
-  const protection=__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
-  const image=ctx.createImageData(width,height),pixels=image.data;
-  const counts=new Uint16Array(width),cells=new Uint8Array(width*height),rawData=data.data;
+  const reuse=!!(layer.protection&&layer.protectionImage&&layer.columnMask&&layer.columnImage&&layer.activeCounts&&layer.activeCells&&layer.protection.width===width&&layer.protection.height===height);
+  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
+  const image=reuse?layer.protectionImage:ctx.createImageData(width,height),pixels=image.data;
+  const counts=reuse?layer.activeCounts:new Uint16Array(width),cells=reuse?layer.activeCells:new Uint8Array(width*height),rawData=data.data;
+  if(reuse){pixels.fill(0);counts.fill(0);cells.fill(0);}
   for(let y=0;y<height;y++){
     const rowOff=y*width;
     for(let x=0;x<width;x++){
@@ -198,10 +202,10 @@ function __forgeDisplayCarrierLayers(args){
     }
   }
   ctx.putImageData(image,0,0);
-  const columnMask=__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=mc.createImageData(width,1);
+  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
   for(let x=0;x<width;x++){mi.data[x*4]=255;mi.data[x*4+1]=255;mi.data[x*4+2]=255;mi.data[x*4+3]=counts[x]>0?255:0;}mc.putImageData(mi,0,0);
   layer.protection=protection;layer.protectionImage=image;layer.columnMask=columnMask;layer.columnImage=mi;
-  layer.activeCounts=counts;layer.activeCells=cells;layer.protectionDirty=null;return layer;
+  layer.activeCounts=counts;layer.activeCells=cells;layer.protectionDirty=null;layer.protectionFullRebuild=false;return layer;
 }
 let __forgeDonorDisplayCache=new WeakMap();
 

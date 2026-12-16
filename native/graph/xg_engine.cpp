@@ -155,8 +155,9 @@ Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
     WaveShaperNode::prewarmKernels();
 }
 
-Engine::~Engine()
+void Engine::beginAsyncShutdown()
 {
+    asyncShutdownRequested.store (true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> l (convolverMutex);
         convolverStop = true;
@@ -164,6 +165,11 @@ Engine::~Engine()
         convolverReady.clear();
     }
     convolverCv.notify_all();
+}
+
+Engine::~Engine()
+{
+    beginAsyncShutdown();
     if (convolverThread.joinable())
         convolverThread.join();
 
@@ -212,10 +218,14 @@ void Engine::convolverWorkerLoop()
 
 void Engine::scheduleConvolverPrepare (int nodeId, std::shared_ptr<const BufferData> buffer, bool normalize)
 {
+    if (asyncShutdownRequested.load (std::memory_order_acquire))
+        return;
     const uint64_t gen = ++convolverGen[nodeId];
     asyncConvolverJobsCount.fetch_add (1, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> l (convolverMutex);
+        if (convolverStop)
+            return;
         convolverLatestGen[nodeId] = gen;
         for (auto it = convolverJobs.begin(); it != convolverJobs.end(); )
         {

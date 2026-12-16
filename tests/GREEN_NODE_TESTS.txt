@@ -214,3 +214,4 @@ rfl_exactly_once.test.cjs
 fluid01_clock_devicewatch.test.cjs
 fluid02_03_resource_transport.test.cjs
 fluid04_07_engine_isolation.test.cjs
+fluid08_12_workflow_feel.test.cjs

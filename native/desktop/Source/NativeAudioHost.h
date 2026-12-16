@@ -15,8 +15,9 @@
    Back to the page, every ~10 ms: the clock of each context, `ended` events and analyser snapshots.
 
    Threads: open / post / upload / close and the timer run on the message thread; processBlock on the audio thread.
-   The audio thread sees the contexts through a fixed table of atomic pointers; a context is deleted only after the
-   audio thread is known to be out of it (Dekker handshake on `audioInside`). */
+   The audio thread sees the contexts through a fixed table of atomic pointers; on live close/room-switch a context is
+   retired non-blockingly using a seq_cst `callbackEpoch` handshake and destroyed asynchronously on subsequent timer
+   ticks once the audio thread has provably left that epoch (only shutdown waits synchronously). */
 class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -104,15 +105,25 @@ private:
     };
 
     Context* find (const juce::String& session, int cid);
-    void remove (Context*);
+    void remove (Context*, bool syncWait = false);
+    void reapRetiringContexts (bool waitAll = false);
     void timerCallback() override;
     void renderInto (Context&, juce::AudioBuffer<float>& out, int numSamples);
+
+    struct RetiringContext
+    {
+        std::unique_ptr<Context> ctx;
+        juce::uint64 snapshotEpoch = 0;
+    };
 
     std::array<std::atomic<Context*>, maxContexts> table {};   // audio thread reads
     mutable std::mutex ownedMutex;                             // guards owned vector against /__xen_blob HTTP thread
     std::vector<std::unique_ptr<Context>> owned;               // message thread
+    std::vector<RetiringContext> retiringContexts;             // message thread: deferred teardown after audio epoch advances
     juce::String currentSession;
     std::atomic<bool> audioInside { false };
+    std::atomic<juce::uint64> callbackEpoch { 0 };             // odd inside processBlock, even outside (seq_cst handshake)
+    std::atomic<juce::uint64> retiredContextsCount { 0 };
     std::atomic<double> deviceRate { 48000.0 };
     std::atomic<juce::int64> deviceSamples { 0 }, busyMicros { 0 };
     std::atomic<juce::uint64> burstClamps { 0 };

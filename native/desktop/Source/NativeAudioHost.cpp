@@ -65,11 +65,14 @@ juce::var NativeAudioHost::open (const juce::String& session, int cid, double sa
 {
     if (session != currentSession)
     {
-        if (currentSession.isNotEmpty()) xenLog ("native engine: new page, closing " + juce::String ((int) owned.size()) + " contexts");
-        closeAll();
+        if (currentSession.isNotEmpty())
+        {
+            xenLog ("native engine: new page, retiring " + juce::String ((int) owned.size()) + " contexts");
+            closeSession (currentSession);
+        }
         currentSession = session;
     }
-    if (auto* old = find (session, cid)) remove (old);
+    if (auto* old = find (session, cid)) remove (old, false);
     const double rate = sampleRate >= 3000.0 && sampleRate <= 768000.0 ? sampleRate : deviceRate.load();
     auto* o = new juce::DynamicObject();
     o->setProperty ("sampleRate", rate);
@@ -182,7 +185,7 @@ void NativeAudioHost::setRunning (const juce::String& session, int cid, bool r)
 
 void NativeAudioHost::close (const juce::String& session, int cid)
 {
-    if (auto* c = find (session, cid)) remove (c);
+    if (auto* c = find (session, cid)) remove (c, false);
     if (owned.empty()) rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
@@ -197,20 +200,21 @@ void NativeAudioHost::closeSession (const juce::String& session)
     std::vector<Context*> victims;
     for (auto& c : owned)
         if (c->session == session) victims.push_back (c.get());
-    for (auto* v : victims) remove (v);
+    for (auto* v : victims) remove (v, false);
     if (owned.empty())
         rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
 void NativeAudioHost::closeAll()
 {
-    while (! owned.empty()) remove (owned.back().get());
+    while (! owned.empty()) remove (owned.back().get(), true);
+    reapRetiringContexts (true);
     deferredLowPri.clearQuick();
     pendingAnalysers.clear();
     rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
-void NativeAudioHost::remove (Context* c)
+void NativeAudioHost::remove (Context* c, bool syncWait)
 {
     // A reloaded page can reuse both context and node IDs before the next
     // low-priority flush. Never deliver an old ended/analyser event to it.
@@ -220,9 +224,7 @@ void NativeAudioHost::remove (Context* c)
     pendingAnalysers.erase (std::remove_if (pendingAnalysers.begin(), pendingAnalysers.end(),
         [&] (const PendingAnalyser& pa) { return pa.cid == c->cid && pa.session == c->session; }), pendingAnalysers.end());
     for (auto& t : table)
-        if (t.load() == c) t.store (nullptr);
-    // the audio thread either saw the null above or is still inside the callback: wait until it left
-    while (audioInside.load()) std::this_thread::yield();
+        if (t.load (std::memory_order_relaxed) == c) t.store (nullptr, std::memory_order_seq_cst);
     std::unique_ptr<Context> victim;
     {
         std::lock_guard<std::mutex> l (ownedMutex);
@@ -234,6 +236,55 @@ void NativeAudioHost::remove (Context* c)
                 owned.erase (it);
                 break;
             }
+        }
+    }
+    if (victim == nullptr)
+        return;
+    // FLUID-08: Signal background convolver workers to exit early before ~Engine() runs.
+    victim->engine.beginAsyncShutdown();
+    if (syncWait)
+    {
+        // Shutdown path only (~NativeAudioHost / closeAll): deterministic synchronous wait.
+        while (audioInside.load (std::memory_order_seq_cst)) std::this_thread::yield();
+        victim.reset();
+        return;
+    }
+    // Live path (room switch / close / closeSession): zero message-thread spin-wait and zero
+    // synchronous teardown. Snapshot the seq_cst callbackEpoch after clearing table[slot]; once
+    // the epoch is even or has advanced past snap, the audio thread can never reference victim.
+    const juce::uint64 snap = callbackEpoch.load (std::memory_order_seq_cst);
+    retiringContexts.push_back ({ std::move (victim), snap });
+    retiredContextsCount.fetch_add (1, std::memory_order_relaxed);
+}
+
+void NativeAudioHost::reapRetiringContexts (bool waitAll)
+{
+    if (retiringContexts.empty())
+        return;
+    if (waitAll)
+    {
+        for (auto& entry : retiringContexts)
+        {
+            if ((entry.snapshotEpoch & 1u) != 0)
+                while (callbackEpoch.load (std::memory_order_seq_cst) == entry.snapshotEpoch)
+                    std::this_thread::yield();
+            entry.ctx.reset();
+        }
+        retiringContexts.clear();
+        return;
+    }
+    // Reap at most one retired context per 3 ms timer tick so multi-context teardown
+    // (e.g. closeSession) never stalls an interactive UI frame.
+    const juce::uint64 cur = callbackEpoch.load (std::memory_order_acquire);
+    for (auto it = retiringContexts.begin(); it != retiringContexts.end(); ++it)
+    {
+        const bool safe = ((it->snapshotEpoch & 1u) == 0) || (cur != it->snapshotEpoch);
+        if (safe)
+        {
+            auto victim = std::move (it->ctx);
+            retiringContexts.erase (it);
+            victim.reset();
+            break;
         }
     }
 }
@@ -303,7 +354,9 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
-    audioInside.store (true);
+    // FLUID-08: Odd epoch marks audio thread inside processBlock; seq_cst pairs with table[slot] = nullptr.
+    callbackEpoch.fetch_add (1, std::memory_order_seq_cst);
+    audioInside.store (true, std::memory_order_seq_cst);
     const double cpuFrom = measureThreadCpu ? threadCpuMs() : -1.0;
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     const auto busyFrom = std::chrono::steady_clock::now();
@@ -376,7 +429,8 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (cur > 0.001f) rtLoad.store (cur * 0.92f, std::memory_order_relaxed);
         else if (cur != 0.0f) rtLoad.store (0.0f, std::memory_order_relaxed);
     }
-    audioInside.store (false);
+    audioInside.store (false, std::memory_order_seq_cst);
+    callbackEpoch.fetch_add (1, std::memory_order_seq_cst);
     busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
                           std::memory_order_relaxed);
 }
@@ -540,6 +594,8 @@ void NativeAudioHost::timerCallback()
         sendEvents (v);
     }
     eventTelemetry.rolloverIfDue (nowMs);
+    // FLUID-08: Reap at most one retired context after urgent clock/MIDI/worklet events have shipped.
+    reapRetiringContexts (false);
 }
 
 juce::var NativeAudioHost::getStats (bool consumePeaks) const

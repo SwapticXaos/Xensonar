@@ -54,6 +54,9 @@ public:
     // Live-engine options (message thread, opt-in so offline tests keep deterministic sync behavior)
     void setLiveMode (bool enabled) { liveMode.store (enabled, std::memory_order_relaxed); }
     void setAsyncConvolverPrepare (bool enabled) { asyncConvolverPrepare = enabled; }
+    // FLUID-08: Signal any background worker threads to exit early before ~Engine() runs, without blocking.
+    void beginAsyncShutdown();
+    bool isAsyncShutdownRequested() const { return asyncShutdownRequested.load (std::memory_order_acquire); }
 
     // audio thread: any block size
     void render (float* const* out, int channels, int frames);
@@ -116,6 +119,7 @@ private:
     std::unordered_map<int, uint64_t> convolverLatestGen;
     std::vector<ConvolverResult> convolverReady;
     bool convolverStop = false;
+    std::atomic<bool> asyncShutdownRequested { false };
     std::thread convolverThread;
 
     // HTTP -> message-thread blob staging so the audio thread never locks blobMutex during live playback

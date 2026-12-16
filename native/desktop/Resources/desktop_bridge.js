@@ -748,9 +748,11 @@
     };
     const prefetchRooms = ['canonical', 'lab', 'multitrack', 'psylab', 'xenpolar', 'nodal'];
     let hoverPrefetchAttached = true;
+    let lastHoverTarget = null;
     const detachHoverPrefetch = () => {
       if (!hoverPrefetchAttached) return;
       hoverPrefetchAttached = false;
+      lastHoverTarget = null;
       document.removeEventListener('pointerenter', onHoverPrefetch, true);
       document.removeEventListener('focusin', onHoverPrefetch, true);
     };
@@ -840,11 +842,15 @@
       return null;
     };
     const onHoverPrefetch = (ev) => {
+      if (!ev || ev.buttons) return;
       if (window.__xenSelfTestReport || isBootActive()) return;
+      if ((window.__xenNativeAudioPressure || 0) > 0.15) return;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return;
-      const room = roomByLabel(ev.target);
+      const target = ev.target;
+      if (!target || (target.nodeType != null && target.nodeType !== 1) || typeof target.closest !== 'function' || target === lastHoverTarget) return;
+      lastHoverTarget = target;
+      const room = roomByLabel(target);
       if (room) warmOne('room', room);
-      else maybeDetachHoverPrefetch();
     };
     document.addEventListener('pointerenter', onHoverPrefetch, true);
     document.addEventListener('focusin', onHoverPrefetch, true);
