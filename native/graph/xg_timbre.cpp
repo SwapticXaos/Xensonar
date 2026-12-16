@@ -31,13 +31,27 @@ inline double   readF64LE (const uint8_t* p) { double   v = 0; std::memcpy (&v, 
 struct RealFft
 {
     FftPlan plan;
+    FftPlan previousPlan;
     std::vector<double> re;
     std::vector<double> im;
 
     void prepare (int n)
     {
         if (plan.n == n) return;
+       #if ! defined(XG_TIMBRE_FORCE_SINGLE_FFT_PLAN)
+        // Each worker owns two immutable plans: the active size and the
+        // most recently used different size. Peak analysis and residual
+        // analysis alternate between these sizes. No global cache or locks.
+        if (previousPlan.n == n)
+            std::swap (plan, previousPlan);
+        else
+        {
+            previousPlan = std::move (plan);
+            plan = FftPlan (n);
+        }
+       #else
         plan = FftPlan (n);
+       #endif
         re.resize ((size_t) n);
         im.resize ((size_t) n);
     }
