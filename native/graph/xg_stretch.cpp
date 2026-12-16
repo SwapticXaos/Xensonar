@@ -741,16 +741,35 @@ SincTable prepareSincTable (double step)
     {
         for (int k = -st.half; k <= st.half; ++k)
         {
+           #if ! defined(XG_SINC_FORCE_UNPAIRED_TABLE)
+            // Reflection (ph,k) -> (PH-ph,1-k) negates d exactly on this
+            // power-of-two phase grid. Reuse the even Kaiser window term,
+            // but evaluate each signed sinc formula independently as before.
+            const int mirrorPhase = PH - ph;
+            const int mirrorK = 1 - k;
+            const bool paired = mirrorK >= -st.half && mirrorK <= st.half;
+            if (paired && (mirrorPhase < ph || (mirrorPhase == ph && mirrorK < k)))
+                continue;
+           #endif
             const double d = static_cast<double> (k) - static_cast<double> (ph) / PH;
             const double u = d / (st.half + 1);
             const double win = std::abs (u) >= 1.0 ? 0.0 : besselI0 (beta * std::sqrt (1.0 - u * u)) / i0Beta;
             const double s = (d == 0.0) ? cut : std::sin (kPi * cut * d) / (kPi * d);
             st.tab[static_cast<size_t> (ph * st.span + k + st.half)] = s * win;
+           #if ! defined(XG_SINC_FORCE_UNPAIRED_TABLE)
+            if (paired)
+            {
+                const double md = static_cast<double> (mirrorK) - static_cast<double> (mirrorPhase) / PH;
+                const double ms = (md == 0.0) ? cut : std::sin (kPi * cut * md) / (kPi * md);
+                st.tab[static_cast<size_t> (mirrorPhase * st.span + mirrorK + st.half)] = ms * win;
+            }
+           #endif
         }
     }
     return st;
 }
 
+#if defined(XG_SINC_FORCE_SCALAR_RENDER)
 std::vector<float> resampleSinc (const std::vector<float>& x, double step, int outLen,
                                  const SincTable& st,
                                  const std::function<bool()>& shouldCancel)
@@ -784,6 +803,86 @@ std::vector<float> resampleSinc (const std::vector<float>& x, double step, int o
         y[static_cast<size_t> (n)] = static_cast<float> (v);
     }
     return y;
+}
+
+#endif
+
+std::vector<std::vector<float>> resampleSincChannels (const std::vector<std::vector<float>>& xs,
+                                                        double step, int outLen,
+                                                        const SincTable& st,
+                                                        const std::function<bool()>& shouldCancel)
+{
+    const int C = static_cast<int> (xs.size());
+    std::vector<std::vector<float>> out (static_cast<size_t> (C));
+   #if defined(XG_SINC_FORCE_SCALAR_RENDER)
+    for (int c = 0; c < C; ++c)
+        out[c] = resampleSinc (xs[c], step, outLen, st, shouldCancel);
+   #else
+    constexpr int PH = SincTable::kPhases;
+    const int half = st.half;
+    const int span = st.span;
+    const auto& tab = st.tab;
+    const int L = static_cast<int> (xs[0].size());
+    const float* x0 = xs[0].data();
+    const float* x1 = C > 1 ? xs[1].data() : nullptr;
+    for (auto& ch : out) ch.resize (static_cast<size_t> (outLen), 0.0f);
+    float* y0 = out[0].data();
+    float* y1 = C > 1 ? out[1].data() : nullptr;
+
+    // Output samples have no dependency on one another. Each range owns
+    // disjoint samples in both channels; each tap sum keeps its old order.
+    // Interpolate the identical coefficient once for both stereo channels.
+    auto renderRange = [&] (int begin, int end)
+    {
+        for (int n = begin; n < end; ++n)
+        {
+            if ((n % 1024) == 0) checkCancellation (shouldCancel);
+            const double pos = n * step;
+            const int i = static_cast<int> (std::floor (pos));
+            const double fr = pos - i;
+            const double f = fr * PH;
+            const int p0 = static_cast<int> (std::floor (f));
+            const double pf = f - p0;
+            const int o0 = p0 * span;
+            const int o1 = std::min (PH, p0 + 1) * span;
+            double v0 = 0.0, v1 = 0.0;
+            // Equivalent bounds to the original per-tap skip test.
+            const int first = std::max (-half, i - (L - 1));
+            const int last = std::min (half, i);
+            for (int k = first; k <= last; ++k)
+            {
+                const int t = i - k;
+                const int idx = -k + half;
+                const double weight = tab[static_cast<size_t> (o0 + idx)] * (1.0 - pf)
+                                    + tab[static_cast<size_t> (o1 + idx)] * pf;
+                v0 += x0[t] * weight;
+                if (x1) v1 += x1[t] * weight;
+            }
+            y0[n] = static_cast<float> (v0);
+            if (y1) y1[n] = static_cast<float> (v1);
+        }
+    };
+    auto& pool = OfflinePool::global();
+    const int workers = static_cast<int> (pool.concurrencyLimit());
+    const int blocks = (outLen + 1023) / 1024;
+    const int chunkLen = 1024 * std::clamp ((blocks + 2 * workers - 1) / (2 * workers), 1, 8);
+    if (workers > 1 && outLen >= 4096)
+    {
+        const int chunks = (outLen + chunkLen - 1) / chunkLen;
+        pool.parallelFor (chunks, OfflinePriority::Export,
+            [&] (int chunk)
+            {
+                renderRange (chunk * chunkLen, std::min (outLen, (chunk + 1) * chunkLen));
+            }, shouldCancel);
+    }
+    else
+    {
+        pool.parallelFor (1, OfflinePriority::Export,
+            [&] (int) { renderRange (0, outLen); }, shouldCancel);
+    }
+    checkCancellation (shouldCancel);
+   #endif
+    return out;
 }
 
 std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<float>>& shifted,
@@ -1120,10 +1219,9 @@ try
     }
     else
     {
-        out.resize (C);
         const double step = static_cast<double> (pvLen) / static_cast<double> (outLen);
         const SincTable stab = prepareSincTable (step);
-        for (int c = 0; c < C; ++c) out[c] = resampleSinc (pv[c], step, outLen, stab, shouldCancel);
+        out = resampleSincChannels (pv, step, outLen, stab, shouldCancel);
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)
