@@ -83,6 +83,20 @@
     return new Float32Array(u.buffer, 0, u.length >> 2);
   };
 
+  let sessionClosedOnUnload = false;
+  function closeSessionOnUnload(ev) {
+    if (sessionClosedOnUnload || (ev && ev.persisted)) return;
+    if (!hooked) return;
+    const b = backend();
+    if (!b) return;
+    sessionClosedOnUnload = true;
+    try { b.emitEvent('xenNativeAudio', { t: 'closeSession', s: session }); } catch (_) {}
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', closeSessionOnUnload);
+    window.addEventListener('beforeunload', closeSessionOnUnload);
+  }
+
   function hook() {
     const b = backend();
     if (!b) return false;
@@ -91,8 +105,16 @@
       b.addEventListener('xenNativeAudio', (events) => {
         const shim = window.__xenNativeAudioShim;
         if (!shim || !Array.isArray(events)) return;
-        for (const e of events) if ((e.type === 'analyser' || e.type === 'pcm') && typeof e.data === 'string') e.data = fromB64(e.data);
-        shim.dispatch(events);
+        const accepted = [];
+        for (const e of events) {
+          if (!e || typeof e !== 'object') continue;
+          // Drop stale context-bound events from an older page session (e.g. reload reusing cid=1).
+          // Global events without `ctx` (such as `type: 'latency'`) always pass through.
+          if (e.ctx !== undefined && e.s !== session) continue;
+          if ((e.type === 'analyser' || e.type === 'pcm') && typeof e.data === 'string') e.data = fromB64(e.data);
+          accepted.push(e);
+        }
+        if (accepted.length > 0) shim.dispatch(accepted);
       });
     }
     return true;

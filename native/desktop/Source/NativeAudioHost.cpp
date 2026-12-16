@@ -173,11 +173,28 @@ void NativeAudioHost::setRunning (const juce::String& session, int cid, bool r)
 void NativeAudioHost::close (const juce::String& session, int cid)
 {
     if (auto* c = find (session, cid)) remove (c);
+    if (owned.empty()) rtLoad.store (0.0f, std::memory_order_relaxed);
+}
+
+void NativeAudioHost::closeSession (const juce::String& session)
+{
+    if (session.isEmpty()) return;
+    for (int i = deferredLowPri.size(); i-- > 0;)
+        if (deferredLowPri[i]["s"].toString() == session)
+            deferredLowPri.remove (i);
+    std::vector<Context*> victims;
+    for (auto& c : owned)
+        if (c->session == session) victims.push_back (c.get());
+    for (auto* v : victims) remove (v);
+    if (owned.empty())
+        rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
 void NativeAudioHost::closeAll()
 {
     while (! owned.empty()) remove (owned.back().get());
+    deferredLowPri.clearQuick();
+    rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
 void NativeAudioHost::remove (Context* c)
@@ -185,7 +202,7 @@ void NativeAudioHost::remove (Context* c)
     // A reloaded page can reuse both context and node IDs before the next
     // low-priority flush. Never deliver an old ended/analyser event to it.
     for (int i = deferredLowPri.size(); i-- > 0;)
-        if ((int) deferredLowPri[i]["ctx"] == c->cid)
+        if ((int) deferredLowPri[i]["ctx"] == c->cid && deferredLowPri[i]["s"].toString() == c->session)
             deferredLowPri.remove (i);
     for (auto& t : table)
         if (t.load() == c) t.store (nullptr);
@@ -274,7 +291,7 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (c == nullptr || ! c->running.load()) continue;
         anyActive = true;
         c->stampFrames.store ((juce::uint64) c->engine.framesRendered(), std::memory_order_relaxed);
-        c->stampWall.store (wallMs(), std::memory_order_relaxed);
+        c->stampWall.store (wallMs(), std::memory_order_release);
         for (int done = 0; done < total;)
         {
             const int n = juce::jmin (total - done, scratch.getNumSamples());
@@ -377,6 +394,7 @@ void NativeAudioHost::timerCallback()
         {
             if (e.kind == xg::OutEvent::Kind::Analyser && e.data.empty()) continue;
             auto* o = new juce::DynamicObject();
+            o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
             o->setProperty ("node", e.node);
             bool urgent = false;
@@ -386,11 +404,11 @@ void NativeAudioHost::timerCallback()
                 case xg::OutEvent::Kind::Analyser:
                     o->setProperty ("type", "analyser");
                     o->setProperty ("data", floatsToBase64 (e.data));
-                    // Replace any older queued analyser snapshot for the same (ctx, node)
+                    // Replace any older queued analyser snapshot for the same (session, ctx, node)
                     for (int di = deferredLowPri.size(); di-- > 0;)
                     {
                         const auto& d = deferredLowPri[di];
-                        if (d["type"].toString() == "analyser" && (int) d["ctx"] == c->cid && (int) d["node"] == e.node)
+                        if (d["type"].toString() == "analyser" && d["s"].toString() == c->session && (int) d["ctx"] == c->cid && (int) d["node"] == e.node)
                             deferredLowPri.remove (di);
                     }
                     break;
@@ -421,12 +439,13 @@ void NativeAudioHost::timerCallback()
             c->sentRunning = running;
             const double audioMs = c->lastAudioTimeMs.load (std::memory_order_acquire);
             const double ageMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
+            const double sw = c->stampWall.load (std::memory_order_acquire);
             const auto sf = c->stampFrames.load (std::memory_order_relaxed);
-            const double sw = c->stampWall.load (std::memory_order_relaxed);
             const bool freshWall = running && sw > 0.0 && (wallMs() - sw) < 250.0;
             const float load = running ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
             const float pressure = load > 0.55f ? juce::jlimit (0.0f, 1.0f, (load - 0.55f) / 0.37f) : 0.0f;
             auto* o = new juce::DynamicObject();
+            o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
             o->setProperty ("frames", (juce::int64) (freshWall ? sf : frames));

@@ -35,6 +35,7 @@ public:
     bool uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size);
     void setRunning (const juce::String& session, int cid, bool running);
     void close (const juce::String& session, int cid);
+    void closeSession (const juce::String& session);
     void closeAll();
 
     double getDeviceRate() const                  { return deviceRate.load(); }

@@ -581,8 +581,9 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
             if (t == "post")        host.post (s, c, p["j"].toString());
             else if (t == "open")   host.open (s, c, (double) p["sr"]);
             else if (t == "upload") { if (auto* ch = p["ch"].getArray()) host.upload (s, c, (int) p["id"], (double) p["sr"], (int) p["len"], *ch); }
-            else if (t == "run")    host.setRunning (s, c, (bool) p["on"]);
-            else if (t == "close")  host.close (s, c);
+            else if (t == "run")          host.setRunning (s, c, (bool) p["on"]);
+            else if (t == "close")        host.close (s, c);
+            else if (t == "closeSession") host.closeSession (s);
         })
         .withEventListener ("xenPcm", [this] (const juce::var& p)
         {

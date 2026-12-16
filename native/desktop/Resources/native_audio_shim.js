@@ -1262,7 +1262,7 @@
       this.__xenNative = true;
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
-      this._clockWall = null; this._lastTimeFrame = 0;
+      this._clockWall = null; this._lastTimeFrame = 0; this._prevClockFrames = -1; this._clockLagStreak = 0;
       this._pllFrame = 0; this._pllPerf = this._clockPerf; this._pllValid = false;
       this._state = 'suspended';
       this.onstatechange = null;
@@ -1428,9 +1428,12 @@
     }
     _event(e) {
       if (e.type === 'clock') {
+        if (typeof e.frames !== 'number' || !Number.isFinite(e.frames) || e.frames < 0) return;
         const perfNow = performance.now();
         const age = Number.isFinite(e.ageMs) ? Math.min(25, Math.max(0, e.ageMs)) : 0;
         const wasRunning = this._clockRunning;
+        const prevFrames = this._prevClockFrames;
+        this._prevClockFrames = e.frames;
         this._clockFrames = e.frames;
         this._clockPerf = perfNow - age;
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
@@ -1443,6 +1446,26 @@
           if (w > -15 && w < 250) elapsedMs = Math.max(0, w);
         }
         const measuredNow = e.frames + elapsedMs * this._sampleRate / 1000;
+        // Monotonicity self-healing guard: if _lastTimeFrame was ever latched far ahead of the live advancing
+        // engine (e.g. >0.75s ahead for 3 consecutive advancing ticks), resync to the live engine clock so
+        // time-based schedulers (RFL, drums, bass, particles) can never freeze indefinitely.
+        if (this._clockRunning && (this._lastTimeFrame - measuredNow) > this._sampleRate * 0.75) {
+          if (prevFrames >= 0 && e.frames > prevFrames) {
+            this._clockLagStreak = (this._clockLagStreak || 0) + 1;
+            if (this._clockLagStreak >= 3) {
+              const resyncFrame = Math.floor(measuredNow / 128) * 128;
+              console.warn('[xensonar native audio] clock resync: lastTimeFrame=' + this._lastTimeFrame + ' ahead of live engine=' + measuredNow);
+              this._lastTimeFrame = resyncFrame;
+              this._lastSmoothFrame = measuredNow;
+              this._pllFrame = measuredNow;
+              this._pllPerf = perfNow;
+              this._pllValid = true;
+              this._clockLagStreak = 0;
+            }
+          }
+        } else {
+          this._clockLagStreak = 0;
+        }
         if (!this._clockRunning) {
           this._pllFrame = e.frames;
           this._pllPerf = perfNow;
@@ -1576,8 +1599,16 @@
       this._wavePreviews.clear();
       this._comparisonCopies.clear();
       this._comparisonBytes = 0;
+      this._pllValid = false;
+      this._clockRunning = false;
+      this._clockWall = null;
       this._closePromise = Promise.resolve(this._transport.close(this._cid)).then(() => {
         contexts.delete(this._cid);
+        let anyRunning = false;
+        for (const c of contexts.values()) {
+          if (c._clockRunning && c._state === 'running') { anyRunning = true; break; }
+        }
+        if (!anyRunning) root.__xenNativeAudioPressure = 0;
         this._setState('closed');
       });
       return this._closePromise;
@@ -1831,7 +1862,9 @@
           continue;
         }
         const c = contexts.get(e.ctx);
-        if (c) c._event(e);
+        if (!c) continue;
+        if (e.s !== undefined && c._transport && c._transport.session && e.s !== c._transport.session) continue;
+        c._event(e);
       }
     },
     install() {
