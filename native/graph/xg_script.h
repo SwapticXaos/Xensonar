@@ -52,6 +52,9 @@ public:
                  std::vector<ParamSpec> params, std::map<std::string, float> parameterData, std::string processorOptions);
     ~WorkletNode() override;
     const std::string& getProcessorName() const noexcept { return processorName; }
+    // Message thread: pre-construct a native C++ worklet processor so the audio thread does zero allocation on start.
+    bool prepareNative();
+    bool hasPreparedNative() const noexcept { return nativeProc != nullptr; }
     void process() override;
     bool needsAutomaticPull() const override { return true; }
     bool requiresTailProcessing() const override { return true; }

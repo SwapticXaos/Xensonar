@@ -142,6 +142,8 @@ struct Engine::Batch
     std::vector<Command> commands;
     bool hasStamp = false;
     bool droppable = true;                                     // true iff batch carries only continuous control / analyse / RFL state
+    bool musicalOnly = false;                                  // true iff batch carries live musical/control ops without structural changes
+    bool raisesShift = false;                                  // true iff batch carries timing-sensitive commands that may adjust timeShift
 };
 
 Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
@@ -155,6 +157,16 @@ Engine::Engine (double sr, int ch) : ctx (sr, ch), channels (ch)
 
 Engine::~Engine()
 {
+    {
+        std::lock_guard<std::mutex> l (convolverMutex);
+        convolverStop = true;
+        convolverJobs.clear();
+        convolverReady.clear();
+    }
+    convolverCv.notify_all();
+    if (convolverThread.joinable())
+        convolverThread.join();
+
     collect();
     for (size_t i = toTail.load(); i != toHead.load(); i = (i + 1) % kRing) delete toAudio[i];
     for (Batch* b : backlog) delete b;
@@ -164,12 +176,124 @@ Engine::~Engine()
     }
 }
 
+void Engine::convolverWorkerLoop()
+{
+    for (;;)
+    {
+        ConvolverJob job;
+        {
+            std::unique_lock<std::mutex> l (convolverMutex);
+            convolverCv.wait (l, [this] { return convolverStop || ! convolverJobs.empty(); });
+            if (convolverStop) return;
+            job = std::move (convolverJobs.front());
+            convolverJobs.pop_front();
+            auto it = convolverLatestGen.find (job.nodeId);
+            if (it != convolverLatestGen.end() && job.gen < it->second)
+            {
+                asyncConvolverCancelledCount.fetch_add (1, std::memory_order_relaxed);
+                continue;
+            }
+        }
+        // Pure CPU FFT / FDL build off the message thread and off the audio thread.
+        auto prepared = ConvolverNode::prepare (job.buffer.get(), job.normalize);
+        {
+            std::lock_guard<std::mutex> l (convolverMutex);
+            if (convolverStop) return;
+            auto it = convolverLatestGen.find (job.nodeId);
+            if (it != convolverLatestGen.end() && job.gen < it->second)
+            {
+                asyncConvolverCancelledCount.fetch_add (1, std::memory_order_relaxed);
+                continue;
+            }
+            convolverReady.push_back ({ job.nodeId, job.gen, std::move (prepared) });
+        }
+    }
+}
+
+void Engine::scheduleConvolverPrepare (int nodeId, std::shared_ptr<const BufferData> buffer, bool normalize)
+{
+    const uint64_t gen = ++convolverGen[nodeId];
+    asyncConvolverJobsCount.fetch_add (1, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> l (convolverMutex);
+        convolverLatestGen[nodeId] = gen;
+        for (auto it = convolverJobs.begin(); it != convolverJobs.end(); )
+        {
+            if (it->nodeId == nodeId)
+            {
+                it = convolverJobs.erase (it);
+                asyncConvolverCancelledCount.fetch_add (1, std::memory_order_relaxed);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+        convolverJobs.push_back ({ nodeId, gen, std::move (buffer), normalize });
+        if (! convolverThread.joinable())
+            convolverThread = std::thread (&Engine::convolverWorkerLoop, this);
+    }
+    convolverCv.notify_one();
+}
+
+void Engine::cancelConvolverNode (int nodeId)
+{
+    const uint64_t gen = ++convolverGen[nodeId];
+    std::lock_guard<std::mutex> l (convolverMutex);
+    convolverLatestGen[nodeId] = gen;
+    for (auto it = convolverJobs.begin(); it != convolverJobs.end(); )
+    {
+        if (it->nodeId == nodeId)
+        {
+            it = convolverJobs.erase (it);
+            asyncConvolverCancelledCount.fetch_add (1, std::memory_order_relaxed);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+void Engine::drainReadyConvolvers()
+{
+    std::vector<ConvolverResult> ready;
+    {
+        std::lock_guard<std::mutex> l (convolverMutex);
+        if (convolverReady.empty()) return;
+        ready.swap (convolverReady);
+    }
+    for (auto& res : ready)
+    {
+        auto ti = types.find (res.nodeId);
+        auto gi = convolverGen.find (res.nodeId);
+        if (ti == types.end() || ti->second != "convolver" || gi == convolverGen.end() || res.gen != gi->second)
+        {
+            asyncConvolverCancelledCount.fetch_add (1, std::memory_order_relaxed);
+            continue;
+        }
+        auto* b = new Batch;
+        b->droppable = false;
+        b->musicalOnly = false;
+        b->raisesShift = false;
+        Command c { Command::Op::Prop };
+        c.a = res.nodeId;
+        c.name = "kernel";
+        c.value.kind = Value::Kind::Object;
+        c.value.object = std::move (res.prepared);
+        b->commands.push_back (std::move (c));
+        enqueue (b);
+    }
+}
+
 void Engine::uploadBuffer (int id, std::shared_ptr<BufferData> data)
 {
     collect();
     buffers[id] = data;
     auto* b = new Batch;
     b->droppable = false;
+    b->musicalOnly = false;
+    b->raisesShift = false;
     Command c { Command::Op::Buffer };
     c.a = id;
     c.buffer = std::move (data);
@@ -185,7 +309,34 @@ void Engine::uploadBlob (int id, const void* data, size_t size)
     stagedBlobs.push_back ({ id, std::move (blob) });
 }
 
-void Engine::enqueue (Batch* b)
+void Engine::recordBacklogBatch (const Batch* b)
+{
+    for (const auto& c : b->commands)
+    {
+        if (c.op == Command::Op::Module || c.op == Command::Op::Close)
+            backlogBarrier = true;
+        if (c.op == Command::Op::Stamp) continue;
+        if (c.a >= 0) backlogTouchedIds.insert (c.a);
+        if (c.b >= 0) backlogTouchedIds.insert (c.b);
+        if (c.op == Command::Op::Prop && c.value.kind == Value::Kind::Number
+            && (c.name == "buffer" || c.name == "periodicWave"))
+            backlogTouchedIds.insert ((int) c.value.num);
+    }
+}
+
+bool Engine::canBypassBacklog (const Batch* b) const
+{
+    if (backlogBarrier || ! b->musicalOnly) return false;
+    for (const auto& c : b->commands)
+    {
+        if (c.op == Command::Op::Stamp) continue;
+        if (c.a >= 0 && backlogTouchedIds.count (c.a) != 0) return false;
+        if (c.b >= 0 && backlogTouchedIds.count (c.b) != 0) return false;
+    }
+    return true;
+}
+
+void Engine::enqueue (Batch* b, bool fromBacklog)
 {
     // Bouncer ("Türsteher") policy: under live queue pressure, immediately reject and discard
     // continuous-control batches (mouse-move setTarget/set, RFL state, analyser polls) instead of
@@ -199,16 +350,30 @@ void Engine::enqueue (Batch* b)
         droppedDroppable.fetch_add (1, std::memory_order_relaxed);
         return;
     }
-    // order is kept: once something waits in the backlog, everything after it waits there too
+    const bool hasRingRoom = ((h + 1) % kRing != t);
+    // Reserve kLiveHeadroom slots at the top of toAudio so structural floods / backlog drains
+    // always leave immediate ring room for causally independent live musical batches.
+    const size_t maxQueued = (! b->musicalOnly || fromBacklog) ? (kRing - 1 - kLiveHeadroom) : (kRing - 1);
+    const bool hasLaneRoom = hasRingRoom && queued < maxQueued;
+    // Order is kept causally: when backlog is non-empty, independent live musical batches on
+    // already-live nodes whose IDs are untouched by backlog may safely bypass into toAudio.
     if (backlog.empty())
     {
-        if ((h + 1) % kRing != t)
+        if (hasLaneRoom)
         {
             toAudio[h] = b;
             toHead.store ((h + 1) % kRing, std::memory_order_release);
             return;
         }
     }
+    else if (! fromBacklog && hasRingRoom && canBypassBacklog (b))
+    {
+        toAudio[h] = b;
+        toHead.store ((h + 1) % kRing, std::memory_order_release);
+        bypassedBacklogCount.fetch_add (1, std::memory_order_relaxed);
+        return;
+    }
+    recordBacklogBatch (b);
     backlog.push_back (b);
 }
 
@@ -272,6 +437,9 @@ bool Engine::post (const std::string& text, std::string* error)
     std::vector<Command> parsedCommands;
     parsedCommands.reserve (root.a.size());
     double stampTime = -1.0;  // stamps precede commands in live batches
+    bool hasMusicalOp = false;
+    bool hasStructuralOp = false;
+    bool hasTimingOp = false;
     for (auto& j : root.a)
     {
         if (j.t != Json::T::Arr || j.a.empty() || j.a[0].t != Json::T::Str) continue;
@@ -280,6 +448,8 @@ bool Engine::post (const std::string& text, std::string* error)
         if (op == "create")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
+            hasTimingOp = true;
             c.op = Command::Op::Create;
             c.a = j.intAt (1);
             const std::string type = j.strAt (2);
@@ -301,9 +471,14 @@ bool Engine::post (const std::string& text, std::string* error)
             types[c.a] = type;
             if (type == "worklet")
             {
-                const auto& node = static_cast<const WorkletNode&> (*c.node);
+                auto& node = static_cast<WorkletNode&> (*c.node);
                 if (isNativeWorkletName (node.getProcessorName()))
+                {
                     nativeWorklets[c.a] = true;
+                    // FLUID-06: Pre-construct C++ native worklet off the audio thread to eliminate RT allocs/XRuns.
+                    if (node.prepareNative())
+                        prebuiltNativeWorkletsCount.fetch_add (1, std::memory_order_relaxed);
+                }
             }
             else if (type == "analyser")
             {
@@ -328,15 +503,25 @@ bool Engine::post (const std::string& text, std::string* error)
                 if (auto it = options.find ("buffer"); it != options.end() && it->second.kind == Value::Kind::Number)
                 {
                     auto bi = buffers.find ((int) it->second.num);
-                    Value v; v.kind = Value::Kind::Object;
-                    v.object = ConvolverNode::prepare (bi == buffers.end() ? nullptr : bi->second.get(), norm);
-                    c.node->setProp ("kernel", v);
+                    auto bufPtr = (bi == buffers.end()) ? std::shared_ptr<BufferData>() : bi->second;
+                    if (asyncConvolverPrepare && bufPtr && bufPtr->length > kAsyncConvolverMinFrames)
+                    {
+                        scheduleConvolverPrepare (c.a, std::move (bufPtr), norm);
+                    }
+                    else
+                    {
+                        cancelConvolverNode (c.a);
+                        Value v; v.kind = Value::Kind::Object;
+                        v.object = ConvolverNode::prepare (bufPtr.get(), norm);
+                        c.node->setProp ("kernel", v);
+                    }
                 }
             }
         }
         else if (op == "release")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
             c.op = Command::Op::Release;
             c.a = j.intAt (1);
             if (types.erase (c.a) == 0)
@@ -344,16 +529,21 @@ bool Engine::post (const std::string& text, std::string* error)
                 buffers.erase (c.a);
                 c.value.object = std::make_shared<Context::ReleasedResource>();
             }
-            convolverNormalize.erase (c.a);
+            if (convolverNormalize.erase (c.a) > 0 || convolverGen.count (c.a) > 0)
+            {
+                cancelConvolverNode (c.a);
+                convolverGen.erase (c.a);
+            }
             nativeWorklets.erase (c.a);
             analyserFftSize.erase (c.a);
         }
-        else if (op == "connect") { batch->droppable = false; c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
-        else if (op == "connectParam") { batch->droppable = false; c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
-        else if (op == "disconnect") { batch->droppable = false; c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
-        else if (op == "disconnectParam") { batch->droppable = false; c.op = Command::Op::DisconnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4); }
+        else if (op == "connect") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::Connect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3, 0); c.d = j.intAt (4, 0); }
+        else if (op == "connectParam") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::ConnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4, 0); }
+        else if (op == "disconnect") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::Disconnect; c.a = j.intAt (1); c.b = j.intAt (2); c.c = j.intAt (3); c.d = j.intAt (4); }
+        else if (op == "disconnectParam") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::DisconnectParam; c.a = j.intAt (1); c.b = j.intAt (2); c.name = j.strAt (3); c.c = j.intAt (4); }
         else if (op == "param")
         {
+            hasMusicalOp = true;
             c.op = Command::Op::Param;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
@@ -363,7 +553,7 @@ bool Engine::post (const std::string& text, std::string* error)
             // scheduled target can already be within the 15 ms live window. Older logs have no flag.
             const bool liveTarget = c.method == "setTarget" && stampTime >= 0.0
                                  && j.numAt (7, 0) == 0 && j.numAt (5) <= stampTime + 0.015;
-            if (c.method != "set" && ! liveTarget) batch->droppable = false;
+            if (c.method != "set" && ! liveTarget) { batch->droppable = false; hasTimingOp = true; }
             if (c.method == "setValueCurve")
             {
                 std::vector<float> curveBuf;
@@ -379,6 +569,7 @@ bool Engine::post (const std::string& text, std::string* error)
         else if (op == "prop")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
             c.op = Command::Op::Prop;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
@@ -393,16 +584,22 @@ bool Engine::post (const std::string& text, std::string* error)
             auto t = types.find (c.a);
             if (t != types.end() && t->second == "convolver" && (c.name == "buffer" || c.name == "normalize"))
             {
-                // the convolver kernel (FFTs of the response) is built here, never on the audio thread
+                // the convolver kernel (FFTs of the response) is built off the audio thread (and off the message thread in live mode)
                 if (c.name == "normalize") { convolverNormalize[c.a] = c.value.truthy(); continue; }
                 const bool norm = convolverNormalize.count (c.a) ? convolverNormalize[c.a] : true;
-                const BufferData* data = nullptr;
+                std::shared_ptr<BufferData> bufPtr;
                 if (c.value.kind == Value::Kind::Number)
-                    if (auto bi = buffers.find ((int) c.value.num); bi != buffers.end()) data = bi->second.get();
+                    if (auto bi = buffers.find ((int) c.value.num); bi != buffers.end()) bufPtr = bi->second;
+                if (asyncConvolverPrepare && bufPtr && bufPtr->length > kAsyncConvolverMinFrames)
+                {
+                    scheduleConvolverPrepare (c.a, std::move (bufPtr), norm);
+                    continue;
+                }
+                cancelConvolverNode (c.a);
                 c.name = "kernel";
                 c.value = Value();
                 c.value.kind = Value::Kind::Object;
-                c.value.object = ConvolverNode::prepare (data, norm);
+                c.value.object = ConvolverNode::prepare (bufPtr.get(), norm);
             }
             else if (t != types.end() && t->second == "oscillator" && c.name == "type" && c.value.kind == Value::Kind::String)
             {
@@ -424,6 +621,8 @@ bool Engine::post (const std::string& text, std::string* error)
         else if (op == "start")
         {
             batch->droppable = false;
+            hasMusicalOp = true;
+            hasTimingOp = true;
             c.op = Command::Op::Start;
             c.a = j.intAt (1);
             c.x = j.numAt (2, 0);
@@ -431,10 +630,11 @@ bool Engine::post (const std::string& text, std::string* error)
             c.z = j.numAt (4);
             c.flag = ! std::isnan (c.z);
         }
-        else if (op == "stop") { batch->droppable = false; c.op = Command::Op::Stop; c.a = j.intAt (1); c.x = j.numAt (2, 0); }
+        else if (op == "stop") { batch->droppable = false; hasMusicalOp = true; hasTimingOp = true; c.op = Command::Op::Stop; c.a = j.intAt (1); c.x = j.numAt (2, 0); }
         else if (op == "wave")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
             c.op = Command::Op::Wave;
             c.a = j.intAt (1);
             auto real = floats (j.at (2)), imag = floats (j.at (3));
@@ -445,6 +645,7 @@ bool Engine::post (const std::string& text, std::string* error)
         else if (op == "buffer")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
             c.op = Command::Op::Buffer;
             c.a = j.intAt (1);
             auto data = std::make_shared<BufferData>();
@@ -463,15 +664,16 @@ bool Engine::post (const std::string& text, std::string* error)
             auto it = analyserFftSize.find (c.a);
             c.value.floats.reserve (it != analyserFftSize.end() ? it->second : (size_t) 2048);
         }
-        else if (op == "module") { batch->droppable = false; c.op = Command::Op::Module; c.name = j.strAt (1); }
+        else if (op == "module") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::Module; c.name = j.strAt (1); }
         else if (op == "port")
         {
+            hasMusicalOp = true;
             c.op = Command::Op::Port;
             c.a = j.intAt (1);
             c.name = j.strAt (2);
             c.isResidentState = c.name.find ("\"type\":\"state\"") != std::string::npos
                                  && c.name.find ("\"program\":") != std::string::npos;
-            if (! c.isResidentState) batch->droppable = false;
+            if (! c.isResidentState) { batch->droppable = false; hasTimingOp = true; }
             // Pre-parse JSON off the audio thread for C++ native worklets (zero audio-thread heap allocs).
             if (nativeWorklets.find (c.a) != nativeWorklets.end())
                 c.parsedPort = parseWorkletJson (c.name);
@@ -479,6 +681,7 @@ bool Engine::post (const std::string& text, std::string* error)
         else if (op == "pcm")
         {
             batch->droppable = false;
+            hasStructuralOp = true;
             // base64 of interleaved stereo float32, decoded here (message thread)
             c.op = Command::Op::Pcm;
             c.a = j.intAt (1);
@@ -502,7 +705,7 @@ bool Engine::post (const std::string& text, std::string* error)
                 maxBridgeMs = std::max (maxBridgeMs, nowMs - sent);
             }
         }
-        else if (op == "close") { batch->droppable = false; c.op = Command::Op::Close; }
+        else if (op == "close") { batch->droppable = false; hasStructuralOp = true; c.op = Command::Op::Close; }
         else continue;
         parsedCommands.push_back (std::move (c));
     }
@@ -514,10 +717,14 @@ bool Engine::post (const std::string& text, std::string* error)
         bc.a = sb.id;
         bc.blob = std::move (sb.blob);
         batch->droppable = false;
+        hasStructuralOp = true;
         batch->commands.push_back (std::move (bc));
     }
     for (auto& cmd : parsedCommands)
         batch->commands.push_back (std::move (cmd));
+    batch->musicalOnly = hasMusicalOp && ! hasStructuralOp;
+    batch->raisesShift = ! batch->droppable && hasTimingOp;
+    if (batch->commands.empty()) return true;
     enqueue (batch.release());
     return true;
 }
@@ -617,13 +824,13 @@ void Engine::apply (Command& c)
             const double shift = timeShift.load (std::memory_order_relaxed);
             const double late = now - batchStampTime;          // > 0: the batch arrived after the time it was made for
             double s = std::max (0.0, shift - kShiftRelax * std::max (0.0, now - lastStampTime));
-            // Only note/structural batches raise timeShift; continuous mouse-move sweeps relax it instead of
-            // locking the engine into a permanent timeShift delay spiral.
-            if (! currentBatchDroppable)
+            // Only timing-sensitive note/control batches raise timeShift; continuous mouse-move sweeps
+            // and pure resource maintenance (buffer/wave/release/kernel) relax it instead.
+            if (currentBatchRaisesShift)
                 s = std::min (kShiftMax, std::max (s, late));
             lastStampTime = now;
             timeShift.store (s, std::memory_order_relaxed);
-            if (! currentBatchDroppable && late * 1000.0 > maxLateMs.load (std::memory_order_relaxed))
+            if (currentBatchRaisesShift && late * 1000.0 > maxLateMs.load (std::memory_order_relaxed))
                 maxLateMs.store (late * 1000.0, std::memory_order_relaxed);
             break;
         }
@@ -633,7 +840,7 @@ void Engine::apply (Command& c)
 
 void Engine::renderQuantum (float* const* out, int ch)
 {
-    applyPending();
+    applyPendingImpl (liveMode.load (std::memory_order_relaxed));
     ctx.render (out, ch);
     for (auto& n : ctx.garbage)
     {
@@ -735,6 +942,11 @@ void Engine::renderQuantum (float* const* out, int ch)
 
 void Engine::applyPending()
 {
+    applyPendingImpl (false);
+}
+
+void Engine::applyPendingImpl (bool budgeted)
+{
     if (ctx.scriptHost) ctx.scriptHost->setTime (ctx.frame);   // port messages see this quantum's currentFrame
     const size_t startTail = toTail.load (std::memory_order_relaxed);
     const size_t endHead = toHead.load (std::memory_order_acquire);
@@ -810,13 +1022,27 @@ void Engine::applyPending()
         }
     }
     // apply queued batches (between quanta), hand spent ones back
+    size_t appliedBatches = 0;
+    size_t appliedCommands = 0;
     for (size_t t = startTail; t != endHead; )
     {
         if ((backHead.load (std::memory_order_relaxed) + 1) % kRing == backTail.load (std::memory_order_acquire)) break;   // wait for collect()
         Batch* b = toAudio[t];
+        // FLUID-04: In live mode, pace massive structural bursts across adjacent 2.67 ms quanta
+        // so a project/room build cannot blow a single real-time callback budget and trigger XRuns.
+        if (budgeted && appliedBatches > 0)
+        {
+            if (appliedCommands >= kLiveQuantumHardCap
+                || (appliedCommands >= kLiveQuantumCmdBudget && ! b->musicalOnly))
+            {
+                quantumDeferredCount.fetch_add (1, std::memory_order_relaxed);
+                break;
+            }
+        }
         ++batchSeq;
         batchStampTime = -1.0;
         currentBatchDroppable = b->droppable;
+        currentBatchRaisesShift = b->raisesShift;
         bool hasModule = false;
         for (const auto& c : b->commands) if (c.op == Command::Op::Module) { hasModule = true; break; }
         for (auto& c : b->commands)
@@ -824,8 +1050,11 @@ void Engine::applyPending()
             if (c.skipped) continue;
             if (hasModule && c.op == Command::Op::Stamp) continue;
             apply (c);
+            ++appliedCommands;
         }
         currentBatchDroppable = false;
+        currentBatchRaisesShift = false;
+        ++appliedBatches;
         t = (t + 1) % kRing;
         toTail.store (t, std::memory_order_release);
         const size_t h = backHead.load (std::memory_order_relaxed);
@@ -870,11 +1099,14 @@ std::vector<OutEvent> Engine::takeEvents()
 
 void Engine::collect()
 {
+    drainReadyConvolvers();
     if (! backlog.empty())
     {
         auto waiting = std::move (backlog);
         backlog.clear();
-        for (Batch* b : waiting) enqueue (b);
+        backlogTouchedIds.clear();
+        backlogBarrier = false;
+        for (Batch* b : waiting) enqueue (b, true);
     }
     for (size_t t = backTail.load (std::memory_order_relaxed); t != backHead.load (std::memory_order_acquire); )
     {

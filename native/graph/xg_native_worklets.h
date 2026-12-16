@@ -73,6 +73,8 @@ class NativeWorkletProcessor
 {
 public:
     virtual ~NativeWorkletProcessor() = default;
+    // Called once on the audio thread when the WorkletNode transitions Pending -> Running.
+    virtual void onStart() {}
     virtual void portMessage (const std::string& json, uint64_t frame) = 0;
     virtual void portMessageParsed (const JVal& msg, uint64_t frame) = 0;
     // 1: keep alive, 0: processor finished cleanly, -1: fatal error

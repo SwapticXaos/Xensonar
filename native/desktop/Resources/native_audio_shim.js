@@ -846,6 +846,11 @@
     'xen-mt-capture',
   ]);
 
+  // FLUID-07: Cache worklet module preview results by raw source text so repeated blob: URLs across
+  // room switches and AudioContext creations skip stripWorkletExports + new Function() compilation.
+  const WORKLET_PREVIEW_CACHE = new Map();
+  const WORKLET_PREVIEW_CACHE_MAX = 64;
+
   /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
      read here as well (the node's AudioParams must exist as soon as it is constructed). */
   class NativeAudioWorklet {
@@ -855,31 +860,39 @@
       const key = String(url);
       if (this._loaded.has(key)) return this._loaded.get(key);
       const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((rawCode) => {
-        const code = stripWorkletExports(rawCode);
-        const found = new Map();
-        class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
-        try {
-          // eslint-disable-next-line no-new-func
-          new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentTime', 'currentFrame', code)(
-            (name, cls) => { found.set(name, (cls && cls.parameterDescriptors) || []); }, Base, ctx.sampleRate, 0, 0);
-        } catch (e) {
-          if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
-          dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
+        let entry = WORKLET_PREVIEW_CACHE.get(rawCode);
+        if (!entry) {
+          const code = stripWorkletExports(rawCode);
+          const found = new Map();
+          class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
+          try {
+            // eslint-disable-next-line no-new-func
+            new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentTime', 'currentFrame', code)(
+              (name, cls) => { found.set(name, Array.from((cls && cls.parameterDescriptors) || [])); }, Base, ctx.sampleRate, 0, 0);
+          } catch (e) {
+            if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
+            dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
+          }
+          let allNative = found.size > 0;
+          for (const [name] of found) {
+            if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
+          }
+          entry = { code, descriptors: Array.from(found.entries()), allNative };
+          if (WORKLET_PREVIEW_CACHE.size >= WORKLET_PREVIEW_CACHE_MAX) {
+            WORKLET_PREVIEW_CACHE.delete(WORKLET_PREVIEW_CACHE.keys().next().value);
+          }
+          WORKLET_PREVIEW_CACHE.set(rawCode, entry);
         }
-        let allNative = found.size > 0;
-        for (const [name, d] of found) {
-          if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
-        }
-        if (!ctx._worklets && !allNative) {
+        if (!ctx._worklets && !entry.allNative) {
           throw new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError');
         }
-        for (const [name, d] of found) {
-          this._processors.set(name, Array.from(d || []));
+        for (const [name, d] of entry.descriptors) {
+          this._processors.set(name, d.slice());
         }
-        if ((ctx._transport.stamps || !ctx._worklets) && allNative) return;
+        if ((ctx._transport.stamps || !ctx._worklets) && entry.allNative) return;
         // Isolate each module in its own lexical scope (matching ES module isolation in Chromium)
         // so minified top-level bindings across different worklets never overwrite each other in JSC.
-        ctx._send(['module', '(function(){\n' + code + '\n})();']);
+        ctx._send(['module', '(function(){\n' + entry.code + '\n})();']);
         ctx._flush();
       });
       this._loaded.set(key, p);

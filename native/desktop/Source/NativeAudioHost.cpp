@@ -1,5 +1,6 @@
 #include "NativeAudioHost.h"
 #include "Log.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #if JUCE_LINUX
@@ -191,6 +192,8 @@ void NativeAudioHost::closeSession (const juce::String& session)
     for (int i = deferredLowPri.size(); i-- > 0;)
         if (deferredLowPri[i]["s"].toString() == session)
             deferredLowPri.remove (i);
+    pendingAnalysers.erase (std::remove_if (pendingAnalysers.begin(), pendingAnalysers.end(),
+        [&] (const PendingAnalyser& pa) { return pa.session == session; }), pendingAnalysers.end());
     std::vector<Context*> victims;
     for (auto& c : owned)
         if (c->session == session) victims.push_back (c.get());
@@ -203,6 +206,7 @@ void NativeAudioHost::closeAll()
 {
     while (! owned.empty()) remove (owned.back().get());
     deferredLowPri.clearQuick();
+    pendingAnalysers.clear();
     rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
@@ -213,6 +217,8 @@ void NativeAudioHost::remove (Context* c)
     for (int i = deferredLowPri.size(); i-- > 0;)
         if ((int) deferredLowPri[i]["ctx"] == c->cid && deferredLowPri[i]["s"].toString() == c->session)
             deferredLowPri.remove (i);
+    pendingAnalysers.erase (std::remove_if (pendingAnalysers.begin(), pendingAnalysers.end(),
+        [&] (const PendingAnalyser& pa) { return pa.cid == c->cid && pa.session == c->session; }), pendingAnalysers.end());
     for (auto& t : table)
         if (t.load() == c) t.store (nullptr);
     // the audio thread either saw the null above or is still inside the callback: wait until it left
@@ -411,7 +417,25 @@ void NativeAudioHost::timerCallback()
         }
         for (auto& e : rawEvents)
         {
-            if (e.kind == xg::OutEvent::Kind::Analyser && e.data.empty()) continue;
+            if (e.kind == xg::OutEvent::Kind::Analyser)
+            {
+                if (e.data.empty()) continue;
+                // FLUID-07: Keep only raw floats per (session, ctx, node) until lowPriorityBatchMs flush
+                // so superseded 3 ms timer ticks never waste CPU Base64-encoding discarded snapshots.
+                bool replaced = false;
+                for (auto& pa : pendingAnalysers)
+                {
+                    if (pa.node == e.node && pa.cid == c->cid && pa.session == c->session)
+                    {
+                        pa.data.swap (e.data);
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (! replaced)
+                    pendingAnalysers.push_back ({ c->session, c->cid, e.node, std::move (e.data) });
+                continue;
+            }
             auto* o = new juce::DynamicObject();
             o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
@@ -420,17 +444,7 @@ void NativeAudioHost::timerCallback()
             switch (e.kind)
             {
                 case xg::OutEvent::Kind::Ended: o->setProperty ("type", "ended"); break;
-                case xg::OutEvent::Kind::Analyser:
-                    o->setProperty ("type", "analyser");
-                    o->setProperty ("data", floatsToBase64 (e.data));
-                    // Replace any older queued analyser snapshot for the same (session, ctx, node)
-                    for (int di = deferredLowPri.size(); di-- > 0;)
-                    {
-                        const auto& d = deferredLowPri[di];
-                        if (d["type"].toString() == "analyser" && d["s"].toString() == c->session && (int) d["ctx"] == c->cid && (int) d["node"] == e.node)
-                            deferredLowPri.remove (di);
-                    }
-                    break;
+                case xg::OutEvent::Kind::Analyser: break;
                 case xg::OutEvent::Kind::Pcm:
                     o->setProperty ("type", "pcm");
                     o->setProperty ("data", floatsToBase64 (e.data));
@@ -456,7 +470,8 @@ void NativeAudioHost::timerCallback()
         const bool stallChanged = (engineStalled != c->sentStalled) && ! framesAdvanced;
         const bool clockDue = (framesAdvanced && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
         const bool stallHeartbeatDue = engineStalled && (stallChanged || nowMs - c->sentClockAt >= 120.0);
-        const bool piggybackDue = (! urgentEvents.isEmpty() || (! deferredLowPri.isEmpty() && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
+        const bool hasLowPri = ! deferredLowPri.isEmpty() || ! pendingAnalysers.empty();
+        const bool piggybackDue = (! urgentEvents.isEmpty() || (hasLowPri && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
                                   && framesAdvanced && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
         // Urgent worklet messages/PCM ship immediately on the 3 ms timer; Ended/Analyser coalesce at 12 ms
         // and standalone clock ticks pace at 32 ms (smoothed by the shim's PLL) to keep WebKitGTK's
@@ -492,14 +507,26 @@ void NativeAudioHost::timerCallback()
             urgentEvents.add (juce::var (o));
         }
     }
-    const bool flushLowPri = ! deferredLowPri.isEmpty()
+    const int lowPriCount = deferredLowPri.size() + (int) pendingAnalysers.size();
+    const bool flushLowPri = lowPriCount > 0
                              && (! urgentEvents.isEmpty() || lastLowPriFlushMs <= 0.0
                                  || (nowMs - lastLowPriFlushMs >= lowPriorityBatchMs)
-                                 || deferredLowPri.size() >= 64);
+                                 || lowPriCount >= 64);
     if (flushLowPri)
     {
         for (auto& ev : deferredLowPri) urgentEvents.add (ev);
         deferredLowPri.clearQuick();
+        for (auto& pa : pendingAnalysers)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("s", pa.session);
+            o->setProperty ("ctx", pa.cid);
+            o->setProperty ("node", pa.node);
+            o->setProperty ("type", "analyser");
+            o->setProperty ("data", floatsToBase64 (pa.data));
+            urgentEvents.add (juce::var (o));
+        }
+        pendingAnalysers.clear();
         lastLowPriFlushMs = nowMs;
     }
     if (! urgentEvents.isEmpty() && sendEvents)

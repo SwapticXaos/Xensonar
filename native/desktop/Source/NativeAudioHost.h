@@ -77,6 +77,8 @@ private:
     {
         explicit Context (double r) : engine (r, 2), rate (r)
         {
+            engine.setLiveMode (true);
+            engine.setAsyncConvolverPrepare (true);
            #if XG_HAVE_JSC
             engine.context().scriptFactory = xg::makeJavaScriptCoreHost;   // AudioWorklets (made on first use)
            #endif
@@ -121,7 +123,9 @@ private:
     std::atomic<double> maxThreadCpuMs { 0.0 }, maxBlockOffCpuMs { 0.0 };
     std::atomic<float> rtLoad { 0.0f };                        // smoothed processBlock elapsed/budget ratio for beat-protection governor
     juce::AudioBuffer<float> scratch;
-    juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs
+    struct PendingAnalyser { juce::String session; int cid = 0; int node = 0; std::vector<float> data; };
+    std::vector<PendingAnalyser> pendingAnalysers;               // coalesced raw analyser floats, Base64-encoded once at flush
+    juce::Array<juce::var> deferredLowPri;                     // coalesced Ended events flushed at lowPriorityBatchMs
     double lastLowPriFlushMs = 0.0;
     xen::EventThroughputTracker eventTelemetry;
 };

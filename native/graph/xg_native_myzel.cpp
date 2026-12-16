@@ -213,7 +213,10 @@ public:
                 webRatioValues.push_back (1.0 / (1.0 + std::log2 ((double) (p * q)) / 2.6));
             }
         }
+    }
 
+    void onStart() override
+    {
         emitWorkletMsg (ctx, nodeId, "{\"type\":\"myzel-ready\",\"version\":\"G2\"}");
     }
 

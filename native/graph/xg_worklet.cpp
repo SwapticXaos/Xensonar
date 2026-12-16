@@ -53,13 +53,23 @@ bool WorkletNode::propagatesSilence() const
     return state == State::Finished && Node::propagatesSilence();
 }
 
+bool WorkletNode::prepareNative()
+{
+    if (nativeProc) return true;
+    if (! isNativeWorkletName (processorName)) return false;
+    nativeProc = createNativeWorkletProcessor (ctx, id, processorName, options);
+    return nativeProc != nullptr;
+}
+
 void WorkletNode::construct()
 {
-    if (auto np = createNativeWorkletProcessor (ctx, id, processorName, options))
+    if (! nativeProc)
+        nativeProc = createNativeWorkletProcessor (ctx, id, processorName, options);
+    if (nativeProc)
     {
-        nativeProc = std::move (np);
         state = State::Running;
         ctx.startedSource (this);
+        nativeProc->onStart();
         if (! pendingMessages.empty())
         {
             const uint64_t f = frame();
