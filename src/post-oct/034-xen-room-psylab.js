@@ -731,12 +731,16 @@ function watchMandala(st,dtMs,now){
 const PAD_W=1100,PAD_H=580,SCOPE_W=1100,SCOPE_H=580;
 /* orient: 'live' = pitch runs up the page, 'piano' = along the page. flip turns the direction of the pitch axis round (live: low on top, piano: high on the left).
    The view and the direction only change the picture and the pointer: the keys never depend on them. */
-function padGeometry(orient,flip,log){const{min,max}=gj(),piano=orient==='piano',ext=piano?PAD_W:PAD_H,len=piano?PAD_H:PAD_W,span=max-min,lspan=Math.log(max/min);
+const __xenPsyPadGeoCache={key:'',geo:null};
+function padGeometry(orient,flip,log){const{min,max}=gj(),key=orient+'|'+(flip?1:0)+'|'+(log?1:0)+'|'+min+'|'+max;
+ if(__xenPsyPadGeoCache.key===key&&__xenPsyPadGeoCache.geo)return __xenPsyPadGeoCache.geo;
+ const piano=orient==='piano',ext=piano?PAD_W:PAD_H,len=piano?PAD_H:PAD_W,span=max-min,lspan=Math.log(max/min);
  // t: 0 at the low end of the range, 1 at the high end. Linear = the Main Room's own scale (higher intervals are wider). Logarithmic = every octave is the same width.
  // default direction: high end at y = 0 (top of the page / right end of the piano view)
- return{piano,flip:!!flip,log:!!log,ext,len,min,max,
+ const geo={piano,flip:!!flip,log:!!log,ext,len,min,max,
   yOf:f=>{const t=log?Math.log(Math.max(f,min*.01)/min)/lspan:(f-min)/span,y=(flip?t:1-t)*ext;return y<0?0:y>ext?ext:y},
-  freqOf:y=>{const c=y<0?0:y>ext?ext:y,t=flip?c/ext:1-c/ext;return log?min*Math.pow(max/min,t):min+t*span}}}
+  freqOf:y=>{const c=y<0?0:y>ext?ext:y,t=flip?c/ext:1-c/ext;return log?min*Math.pow(max/min,t):min+t*span}};
+ __xenPsyPadGeoCache.key=key;__xenPsyPadGeoCache.geo=geo;return geo}
 /* pointer (client) to the layer's own coordinates */
 function padLocal(canvas,e,geo){const r=canvas.getBoundingClientRect(),sx=(e.clientX-r.left)/Math.max(1,r.width)*PAD_W,sy=(e.clientY-r.top)/Math.max(1,r.height)*PAD_H;
  return geo.piano?{x:sy,y:PAD_W-sx}:{x:sx,y:sy}}
@@ -759,7 +763,28 @@ function keyLabelLines(p,geo,windowOffset,mirror){
  for(let k=0;k<n;k++){const idx=mirror?n-1-k:k,hz=wF(p.gridBase,p.gridTuning,windowOffset,idx,p.manualGridMutedSteps,p.manualGridStepOffsets);if(hz===null||!Number.isFinite(hz)||hz<=0)continue;out.push({y:geo.yOf(hz),hz,cap:caps[k]})}
  out.sort((a,b)=>a.y-b.y);const kept=[];let lastY=-99;for(const e of out){if(e.y-lastY<9.5)continue;kept.push(e);lastY=e.y}
  return kept}
-function paintKeyLabels(g,geo,lines){if(!lines.length)return;g.save();g.font='9px monospace';g.textAlign='right';g.fillStyle='rgba(215,195,255,.62)';for(const e of lines)g.fillText(e.cap,geo.len-5,e.y-3);g.restore()}
+const __xenPsyKeyStripCache=new WeakMap();
+function paintKeyLabels(g,geo,lines,sig,scale){
+ if(!lines.length)return;
+ if(typeof document!=='undefined'&&typeof document.createElement==='function'&&sig){
+  const stripW=44,stripH=geo.ext,sc=Math.max(1,scale||1);
+  const pw=Math.ceil(stripW*sc),ph=Math.ceil(stripH*sc),key=sig+'|'+pw+'|'+ph;
+  let cache=__xenPsyKeyStripCache.get(g);
+  if(!cache){const cv=document.createElement('canvas');cache={cv,ctx:cv.getContext('2d'),key:''};__xenPsyKeyStripCache.set(g,cache)}
+  if(cache.ctx){
+   if(cache.key!==key){
+    if(cache.cv.width!==pw||cache.cv.height!==ph){cache.cv.width=pw;cache.cv.height=ph}
+    const c=cache.ctx;c.setTransform(sc,0,0,sc,0,0);c.clearRect(0,0,stripW,stripH);
+    c.font='9px monospace';c.textAlign='right';c.fillStyle='rgba(215,195,255,.62)';
+    for(const e of lines)c.fillText(e.cap,stripW-5,e.y-3);
+    cache.key=key;
+   }
+   g.drawImage(cache.cv,geo.len-stripW,0,stripW,stripH);
+   return;
+  }
+ }
+ g.save();g.font='9px monospace';g.textAlign='right';g.fillStyle='rgba(215,195,255,.62)';for(const e of lines)g.fillText(e.cap,geo.len-5,e.y-3);g.restore()
+}
 const useGrid=()=>{P.useSyncExternalStore(__NodalBallGrid.subscribe,__NodalBallGrid.snapshot,__NodalBallGrid.snapshot);return __NodalBallGrid.params()};
 
 function XenPsyLabRoom(){
@@ -911,7 +936,7 @@ function XenPsyLabRoom(){
    g.save();if(geo.piano)g.setTransform(0,scale,-scale,0,PAD_W*scale,0);else g.setTransform(scale,0,0,scale,0,0);
    __xenDrawMainGridLayer(layer,geo.len,geo.yOf,geo.freqOf);
    if(p.gridOn!==false){const lc=live.current,sig=p.gridTuning+'|'+p.gridBase+'|'+(p.manualGridMutedSteps||[]).join()+'|'+(p.manualGridStepOffsets||[]).join()+'|'+winRef.current+'|'+lc.mirror+'|'+lc.orient+'|'+lc.flip+'|'+lc.log+'|'+__XenKeyboardLayout.getSnapshot();
-    if(keyLines.current.sig!==sig)keyLines.current={sig,lines:keyLabelLines(p,geo,winRef.current,lc.mirror)};paintKeyLabels(g,geo,keyLines.current.lines)}
+    if(keyLines.current.sig!==sig)keyLines.current={sig,lines:keyLabelLines(p,geo,winRef.current,lc.mirror)};paintKeyLabels(g,geo,keyLines.current.lines,sig,scale)}
    __xenPaintActiveNotes(g,geo,notesHz.current.values(),b.cursorY);
    g.restore();
    // frequency label next to the ball

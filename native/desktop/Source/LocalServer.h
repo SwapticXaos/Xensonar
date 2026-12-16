@@ -55,10 +55,12 @@ private:
     void handle (std::shared_ptr<juce::StreamingSocket> client);
     bool sendAll (juce::StreamingSocket&, const void*, int);
     void finish (juce::StreamingSocket&);
-    void sendResponse (juce::StreamingSocket&, int, const juce::String&, const juce::String&,
-                       const juce::MemoryBlock* = nullptr, const juce::StringPairArray* = nullptr);
-    void handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
-                     const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize);
+    bool sendResponse (juce::StreamingSocket&, int, const juce::String&, const juce::String&,
+                       const juce::MemoryBlock* = nullptr, const juce::StringPairArray* = nullptr,
+                       bool keepAlive = false);
+    bool handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
+                     const juce::StringPairArray& headers, juce::MemoryBlock& requestBuffer,
+                     size_t headerEnd, bool allowKeepAlive);
 
     // Destruction order (reverse of declaration): workers -> listener -> handler/lookup -> shutdown flags/coordinator.
     std::shared_ptr<xen::ShutdownCoordinator> shutdownCoordinator { std::make_shared<xen::ShutdownCoordinator>() };
@@ -70,5 +72,5 @@ private:
     juce::String token;
     int port = 0;
     juce::StreamingSocket listener;
-    juce::ThreadPool workers { 8 };
+    juce::ThreadPool workers { 16 };
 };

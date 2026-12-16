@@ -181,16 +181,61 @@ function wipeRightToLeft(cp, u, soft = 0.22) {
     const boundary = 1 - cp * (1 + soft);
     return clamp((u - boundary) / soft);
 }
+const __xenIdleGradCache = new WeakMap();
+let __xenIdleTopY = new Float32Array(0);
+let __xenIdleBotY = new Float32Array(0);
+function __xenIdleScratch(w) {
+    if (__xenIdleTopY.length < w) {
+        __xenIdleTopY = new Float32Array(w);
+        __xenIdleBotY = new Float32Array(w);
+    }
+    return { topY: __xenIdleTopY, botY: __xenIdleBotY };
+}
+function __xenIdleGrads(ctx, h) {
+    let c = __xenIdleGradCache.get(ctx);
+    if (!c) {
+        c = { h: -1, bg: null, sh: null, sweep: null, comet: null, bodyKey: "", body: null };
+        __xenIdleGradCache.set(ctx, c);
+    }
+    if (c.h !== h || !c.bg || !c.sh) {
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, "#080d13");
+        bg.addColorStop(0.5, "#0a1118");
+        bg.addColorStop(1, "#070b10");
+        const sh = ctx.createLinearGradient(0, 0, 0, h);
+        sh.addColorStop(0, "rgba(0,0,0,0.45)");
+        sh.addColorStop(0.14, "rgba(0,0,0,0)");
+        sh.addColorStop(0.86, "rgba(0,0,0,0)");
+        sh.addColorStop(1, "rgba(0,0,0,0.45)");
+        c.h = h;
+        c.bg = bg;
+        c.sh = sh;
+    }
+    if (!c.sweep) {
+        const g = ctx.createLinearGradient(0, 0, 130, 0);
+        g.addColorStop(0, "rgba(95,227,247,0)");
+        g.addColorStop(0.25, "rgba(95,227,247,.46)");
+        g.addColorStop(0.43, "rgba(215,251,255,.68)");
+        g.addColorStop(1, "rgba(95,227,247,0)");
+        c.sweep = g;
+    }
+    if (!c.comet) {
+        const g = ctx.createLinearGradient(0, 0, 70, 0);
+        g.addColorStop(0, "rgba(190, 235, 255, 0)");
+        g.addColorStop(0.62, "rgba(190, 235, 255, 0.035)");
+        g.addColorStop(0.77, "rgba(220, 245, 255, 0.075)");
+        g.addColorStop(1, "rgba(190, 235, 255, 0)");
+        c.comet = g;
+    }
+    return c;
+}
 function drawTrack(p) {
     const { ctx, width: w, height: h, dpr, colors } = p;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    const gc = __xenIdleGrads(ctx, h);
     // ---- background -------------------------------------------------------
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "#080d13");
-    bg.addColorStop(0.5, "#0a1118");
-    bg.addColorStop(1, "#070b10");
-    ctx.fillStyle = bg;
+    ctx.fillStyle = gc.bg;
     ctx.fillRect(0, 0, w, h);
     const mid = Math.round(h / 2) + 0.5;
     const halfH = h / 2 - 7;
@@ -223,28 +268,23 @@ function drawTrack(p) {
     }
     const gain = p.muted ? 0.08 : p.gain;
     if (p.mode === "baseline") {
-        drawBaseline(p, mid);
+        drawBaseline(p, mid, gc);
     }
     else if (p.mode === "audio" && p.peaks) {
-        drawAudio(p, mid, halfH, gain);
+        drawAudio(p, mid, halfH, gain, gc);
     }
     else {
-        drawIdle(p, mid, halfH, gain);
+        drawIdle(p, mid, halfH, gain, gc);
     }
     // subtle top/bottom inner shadow for depth
-    const sh = ctx.createLinearGradient(0, 0, 0, h);
-    sh.addColorStop(0, "rgba(0,0,0,0.45)");
-    sh.addColorStop(0.14, "rgba(0,0,0,0)");
-    sh.addColorStop(0.86, "rgba(0,0,0,0)");
-    sh.addColorStop(1, "rgba(0,0,0,0.45)");
-    ctx.fillStyle = sh;
+    ctx.fillStyle = gc.sh;
     ctx.fillRect(0, 0, w, h);
     void colors;
 }
 /* ------------------------------------------------------------------ */
 /*  BASELINE — a subtle horizontal right-to-left sweep (first 15s)     */
 /* ------------------------------------------------------------------ */
-function drawBaseline(p, mid) {
+function drawBaseline(p, mid, gc) {
     const { ctx, width: w, time, colors } = p;
     const sweep = 1 - ((Math.max(0, time) % 3.8) / 3.8);
     const x = sweep * w;
@@ -254,30 +294,26 @@ function drawBaseline(p, mid) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(104,174,207,.28)";
     ctx.stroke();
-    const left = Math.max(0, x - 30), right = Math.min(w, x + 100);
+    const x0 = x - 30;
+    const left = Math.max(0, x0), right = Math.min(w, x + 100);
     if (right <= left) return;
-    const glow = ctx.createLinearGradient(left, 0, right, 0);
-    glow.addColorStop(0, "rgba(95,227,247,0)");
-    glow.addColorStop(0.25, "rgba(95,227,247,.46)");
-    glow.addColorStop(0.43, "rgba(215,251,255,.68)");
-    glow.addColorStop(1, "rgba(95,227,247,0)");
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
+    ctx.translate(x0, 0);
     ctx.lineWidth = 1.4;
-    ctx.strokeStyle = glow;
-    ctx.beginPath(); ctx.moveTo(left, mid); ctx.lineTo(right, mid); ctx.stroke();
+    ctx.strokeStyle = gc.sweep;
+    ctx.beginPath(); ctx.moveTo(left - x0, mid); ctx.lineTo(right - x0, mid); ctx.stroke();
     ctx.restore();
     void colors;
 }
 /* ------------------------------------------------------------------ */
 /*  IDLE — the letters grow out of the flat line                       */
 /* ------------------------------------------------------------------ */
-function drawIdle(p, mid, halfH, gain) {
+function drawIdle(p, mid, halfH, gain, gc) {
     const { ctx, width: w, mask, colors, seed, time, cycleT, head } = p;
     const collapseStart = IDLE.sweep + IDLE.hold;
     const cp = clamp((cycleT - collapseStart) / IDLE.collapse);
-    const topY = new Array(w);
-    const botY = new Array(w);
+    const { topY, botY } = __xenIdleScratch(w);
     const bright = new Path2D();
     const core = new Path2D();
     const hot = new Path2D();
@@ -348,7 +384,7 @@ function drawIdle(p, mid, halfH, gain) {
             }
         }
     }
-    paintBody(ctx, topY, botY, w, mid, colors);
+    paintBody(ctx, topY, botY, w, mid, colors, gc);
     // noise floor
     ctx.lineWidth = 1;
     ctx.strokeStyle = colors.noise;
@@ -372,27 +408,22 @@ function drawIdle(p, mid, halfH, gain) {
     // scan head comet trail
     if (cp === 0 && head < 1) {
         const hx = head * w;
-        const g = ctx.createLinearGradient(hx - 54, 0, hx + 16, 0);
-        g.addColorStop(0, "rgba(190, 235, 255, 0)");
-        g.addColorStop(0.62, "rgba(190, 235, 255, 0.035)");
-        g.addColorStop(0.77, "rgba(220, 245, 255, 0.075)");
-        g.addColorStop(1, "rgba(190, 235, 255, 0)");
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.fillStyle = g;
-        ctx.fillRect(hx - 54, 0, 70, p.height);
+        ctx.translate(hx - 54, 0);
+        ctx.fillStyle = gc.comet;
+        ctx.fillRect(0, 0, 70, p.height);
         ctx.restore();
     }
 }
 /* ------------------------------------------------------------------ */
 /*  AUDIO — real peaks                                                 */
 /* ------------------------------------------------------------------ */
-function drawAudio(p, mid, halfH, gain) {
+function drawAudio(p, mid, halfH, gain, gc) {
     const { ctx, width: w, peaks, colors } = p;
     if (!peaks)
         return;
-    const topY = new Array(w);
-    const botY = new Array(w);
+    const { topY, botY } = __xenIdleScratch(w);
     const bright = new Path2D();
     for (let x = 0; x < w; x++) {
         const px = x + 0.5;
@@ -410,7 +441,7 @@ function drawAudio(p, mid, halfH, gain) {
         topY[x] = mid - rms * halfH;
         botY[x] = mid + rms * halfH;
     }
-    paintBody(ctx, topY, botY, w, mid, colors);
+    paintBody(ctx, topY, botY, w, mid, colors, gc);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.lineWidth = 3;
@@ -432,7 +463,7 @@ function drawAudio(p, mid, halfH, gain) {
         ctx.restore();
     }
 }
-function paintBody(ctx, topY, botY, w, mid, colors) {
+function paintBody(ctx, topY, botY, w, mid, colors, gc) {
     const path = new Path2D();
     path.moveTo(0.5, topY[0]);
     for (let x = 1; x < w; x++)
@@ -440,11 +471,16 @@ function paintBody(ctx, topY, botY, w, mid, colors) {
     for (let x = w - 1; x >= 0; x--)
         path.lineTo(x + 0.5, botY[x]);
     path.closePath();
-    const grad = ctx.createLinearGradient(0, mid - 60, 0, mid + 60);
-    grad.addColorStop(0, colors.body);
-    grad.addColorStop(0.5, colors.bodyEdge);
-    grad.addColorStop(1, colors.body);
-    ctx.fillStyle = grad;
+    const bKey = mid + "|" + colors.body + "|" + colors.bodyEdge;
+    if (gc.bodyKey !== bKey || !gc.body) {
+        const grad = ctx.createLinearGradient(0, mid - 60, 0, mid + 60);
+        grad.addColorStop(0, colors.body);
+        grad.addColorStop(0.5, colors.bodyEdge);
+        grad.addColorStop(1, colors.body);
+        gc.bodyKey = bKey;
+        gc.body = grad;
+    }
+    ctx.fillStyle = gc.body;
     ctx.fill(path);
 }
 

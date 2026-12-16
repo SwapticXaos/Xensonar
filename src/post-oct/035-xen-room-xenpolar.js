@@ -491,21 +491,69 @@ var __xenVariante = (() => {
 
   // tools/variante/refactor/rendering.ts
   var TWO_PI2 = Math.PI * 2;
+  const __xenPolarGridGrads = new WeakMap();
+  const __xenPolarGlowCache = new Map();
+  let __xenPolarAstralGlow = null;
+  function __xenPolarGlowSprite(hue) {
+    const bucket = (((Math.round(hue / 10) * 10) % 360) + 360) % 360;
+    let cv = __xenPolarGlowCache.get(bucket);
+    if (cv) return cv;
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+    cv = document.createElement("canvas");
+    cv.width = 64;
+    cv.height = 64;
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, hsl(bucket, 100, 74, 0.72));
+    g.addColorStop(0.45, hsl(bucket, 100, 68, 0.28));
+    g.addColorStop(1, hsl(bucket, 100, 65, 0));
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(32, 32, 32, 0, TWO_PI2);
+    c.fill();
+    __xenPolarGlowCache.set(bucket, cv);
+    return cv;
+  }
+  function __xenPolarAstralSprite() {
+    if (__xenPolarAstralGlow) return __xenPolarAstralGlow;
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+    const cv = document.createElement("canvas");
+    cv.width = 64;
+    cv.height = 64;
+    const c = cv.getContext("2d");
+    if (!c) return null;
+    const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, "rgba(120,220,255,0.85)");
+    g.addColorStop(0.42, "rgba(110,200,255,0.34)");
+    g.addColorStop(1, "rgba(110,200,255,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(32, 32, 32, 0, TWO_PI2);
+    c.fill();
+    __xenPolarAstralGlow = cv;
+    return cv;
+  }
   function drawGrid(ctx) {
+    let grads = __xenPolarGridGrads.get(ctx);
+    if (!grads) {
+      const vertical = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
+      vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
+      vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
+      const radial = ctx.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
+      radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
+      radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
+      radial.addColorStop(1, "rgba(0, 0, 0, 0)");
+      grads = { vertical, radial };
+      __xenPolarGridGrads.set(ctx, grads);
+    }
     ctx.save();
     ctx.fillStyle = "#030308";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const vertical = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
-    vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
-    vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
-    ctx.fillStyle = vertical;
+    ctx.fillStyle = grads.vertical;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const radial = ctx.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
-    radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
-    radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
-    radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = radial;
+    ctx.fillStyle = grads.radial;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.restore();
   }
@@ -568,13 +616,17 @@ var __xenVariante = (() => {
       const glow = a.energy * 0.7 + proximity * 0.65;
       const hue = (a.hue + params.shimmer * 100 * Math.sin(a.phase)) % 360;
       const disabledFade = a.enabled ? 1 : 1 - params.modeMaskStrength * 0.72;
+      const glowSprite = __xenPolarGlowSprite(hue);
+      if (glowSprite && disabledFade > 0.02) {
+        const haloR = radius + (18 + glow * 18) * disabledFade;
+        ctx.globalAlpha = 0.85 * disabledFade;
+        ctx.drawImage(glowSprite, a.x - haloR, a.y - haloR, haloR * 2, haloR * 2);
+        ctx.globalAlpha = 1;
+      }
       ctx.beginPath();
       ctx.fillStyle = hsl(hue, a.enabled ? 90 : 22, a.enabled ? 72 : 30, (a.enabled ? 0.85 : 0.42) * disabledFade);
-      ctx.shadowBlur = (18 + glow * 18) * disabledFade;
-      ctx.shadowColor = hsl(hue, 100, 70, 0.9 * disabledFade);
       ctx.arc(a.x, a.y, radius, 0, TWO_PI2);
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.globalCompositeOperation = "source-over";
       ctx.beginPath();
       ctx.fillStyle = hsl(hue, a.enabled ? 96 : 28, a.enabled ? 78 : 36, (a.enabled ? 0.92 : 0.46) * disabledFade);
@@ -584,13 +636,11 @@ var __xenVariante = (() => {
       ctx.strokeStyle = hsl(hue, a.enabled ? 100 : 36, a.enabled ? 88 : 50, (a.enabled ? 0.72 : 0.32) * disabledFade);
       ctx.stroke();
       if (showLabels && a.enabled) {
-        ctx.shadowBlur = 0;
         ctx.fillStyle = "rgba(235,235,255,0.75)";
         ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
         ctx.fillText(a.label, a.x + 10, a.y - 8);
       }
     });
-    ctx.shadowBlur = 0;
     if (params.inputIndicator) {
       ctx.beginPath();
       ctx.strokeStyle = "rgba(255,255,255,0.18)";
@@ -1951,13 +2001,12 @@ var __xenVariante = (() => {
       ctx.setLineDash([]);
       if (astralCursorRef.current.active) {
         const y = yFromStep(astralCursorRef.current.step, paramsRef.current.tuning, paramsRef.current.gridPerspective, paramsRef.current.tonicHz);
-        ctx.shadowBlur = 22;
-        ctx.shadowColor = "rgba(110,200,255,0.85)";
+        const astralHalo = __xenPolarAstralSprite();
+        if (astralHalo) ctx.drawImage(astralHalo, astralCursorRef.current.x - 31, y - 31, 62, 62);
         ctx.fillStyle = "rgba(120,220,255,0.95)";
         ctx.beginPath();
         ctx.arc(astralCursorRef.current.x, y, 9, 0, TWO_PI3);
         ctx.fill();
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = "rgba(180,240,255,0.75)";
         ctx.lineWidth = 2;
         ctx.beginPath();

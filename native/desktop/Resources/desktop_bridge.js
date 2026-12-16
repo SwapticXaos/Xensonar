@@ -437,12 +437,14 @@
   let routeOn = (() => { try { return localStorage.getItem(ROUTE_KEY) === '1'; } catch (_) { return false; } })();
   const taps = new WeakMap(), allTaps = new Set();
   const nativeConnect = AudioNode.prototype.connect, nativeDisconnect = AudioNode.prototype.disconnect;
-  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
-    this.port.onmessage=e=>{this.on=!!e.data.on;if(!this.on)this.i=0}}
+  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.pool=[];this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
+    this.port.onmessage=e=>{const d=e&&e.data;if(!d)return;if(d.recycle instanceof Float32Array){if(d.recycle.length===this.n*2&&this.pool.length<8)this.pool.push(d.recycle);return}
+      this.on=!!d.on;if(!this.on)this.i=0}}
     process(inputs,outputs){const x=inputs[0];if(this.on&&x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
-      if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(this.n*2);this.i=0}}}return true}}
+      if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=this.pool.pop()||new Float32Array(this.n*2);this.i=0}}}return true}}
     registerProcessor('xen-desktop-tap',XenDesktopTap);`;
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
+  const MAX_PCM_IN_FLIGHT = 3;
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   function releaseTap(ctx) {
@@ -476,19 +478,35 @@
         return;
       }
       const node = new AudioWorkletNode(t.ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
+      const recycle = f32 => {
+        if (t.closed || !t.node || !(f32 instanceof Float32Array) || !f32.buffer.byteLength) return;
+        try { node.port.postMessage({ recycle: f32 }, [f32.buffer]); } catch (_) {}
+      };
       node.port.onmessage = e => {
-        if (t.closed || t.ctx?.state === 'closed' || !routeOn) return;
+        const f32 = e.data;
+        if (t.closed || t.ctx?.state === 'closed' || !routeOn) {
+          recycle(f32);
+          return;
+        }
         if (window.__xenDesktopRuntime === 'electron' && window.__xenDesktopToken && typeof fetch === 'function') {
-          const f32 = e.data;
+          if (t.inFlight >= MAX_PCM_IN_FLIGHT) {
+            recycle(f32);
+            return;
+          }
+          const payload = new Uint8Array(f32.byteLength);
+          payload.set(new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength));
+          recycle(f32);
+          t.inFlight++;
           fetch('/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate)), {
             method: 'POST',
             headers: { 'X-Xen-Token': window.__xenDesktopToken, 'Content-Type': 'application/octet-stream' },
-            body: new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength)
-          }).catch(() => {});
+            body: payload
+          }).catch(() => {}).finally(() => { t.inFlight = Math.max(0, t.inFlight - 1); });
           return;
         }
         const b = backend();
-        if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) });
+        if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(f32) });
+        recycle(f32);
       };
       nativeConnect.call(t.input, node);
       t.node = node;
@@ -505,7 +523,7 @@
     if (typeof ctx.addEventListener === 'function') {
       try { ctx.addEventListener('statechange', onStateChange); } catch (_) {}
     }
-    t = { ctx, input, pass, node: null, loading: false, closed: false, onStateChange, id: 'ctx' + (++streamSeq) };
+    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, onStateChange, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
     if (routeOn) ensureTapWorklet(t);
     return t;

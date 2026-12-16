@@ -1,5 +1,6 @@
 #include "LocalServer.h"
 #include "Log.h"
+#include <cstring>
 #include <iostream>
 
 #if JUCE_WINDOWS
@@ -188,9 +189,11 @@ static juce::String statusText (int status)
     }
 }
 
-void LocalServer::sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body,
-                          const juce::MemoryBlock* binaryBody, const juce::StringPairArray* extraHeaders)
+bool LocalServer::sendResponse (juce::StreamingSocket& client, int status, const juce::String& mime, const juce::String& body,
+                          const juce::MemoryBlock* binaryBody, const juce::StringPairArray* extraHeaders,
+                          bool keepAlive)
 {
+    const bool useKeepAlive = keepAlive && ! isShuttingDown();
     const bool isBin = (binaryBody != nullptr && binaryBody->getSize() > 0);
     const size_t bodyLen = isBin ? binaryBody->getSize() : body.getNumBytesAsUTF8();
     juce::String header;
@@ -205,9 +208,12 @@ void LocalServer::sendResponse (juce::StreamingSocket& client, int status, const
         for (const auto& k : extraHeaders->getAllKeys())
             header << k << ": " << extraHeaders->getValue (k, {}) << "\r\n";
     }
-    header << "Connection: close\r\n\r\n";
+    if (useKeepAlive)
+        header << "Connection: keep-alive\r\nKeep-Alive: timeout=5, max=2000\r\n\r\n";
+    else
+        header << "Connection: close\r\n\r\n";
     if (! sendAll (client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8()))
-        return;
+        return false;
     if (bodyLen > 0)
     {
         const char* ptr = isBin ? static_cast<const char*> (binaryBody->getData()) : body.toRawUTF8();
@@ -215,11 +221,13 @@ void LocalServer::sendResponse (juce::StreamingSocket& client, int status, const
         while (sent < bodyLen)
         {
             const int chunk = (int) std::min<size_t> (bodyLen - sent, 1 << 20);
-            if (! sendAll (client, ptr + sent, chunk)) break;
+            if (! sendAll (client, ptr + sent, chunk)) return false;
             sent += (size_t) chunk;
         }
     }
-    finish (client);
+    if (! useKeepAlive)
+        finish (client);
+    return true;
 }
 
 static size_t findHeaderEnd (const char* data, size_t size)
@@ -246,19 +254,30 @@ static juce::StringPairArray parseHeaders (const juce::String& headerBlock)
     return out;
 }
 
-void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
-                              const juce::StringPairArray& headers, const char* initialBody, size_t initialBodySize)
+static bool isKeepAliveHotPostPath (const juce::String& path)
 {
+    return path == "/__xen_pcm" || path == "/__xen_rpc" || path == "/__xen_buffer" || path == "/__xen_selftest_trace";
+}
+
+bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
+                              const juce::StringPairArray& headers, juce::MemoryBlock& requestBuffer,
+                              size_t headerEnd, bool allowKeepAlive)
+{
+    const auto* initialBody = static_cast<const char*> (requestBuffer.getData()) + headerEnd;
+    const size_t initialBodySize = requestBuffer.getSize() - headerEnd;
+    const bool hotKeepAlive = allowKeepAlive && isKeepAliveHotPostPath (path)
+                              && ! headers.getValue ("connection", {}).containsIgnoreCase ("close");
+
     if (shuttingDown.load (std::memory_order_acquire))
     {
         sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}");
-        return;
+        return false;
     }
 
     if (headers.getValue ("x-xen-token", {}) != token)
     {
         sendResponse (client, 403, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"forbidden\"}");
-        return;
+        return false;
     }
 
     // Diagnostic-only loopback endpoint. Token was checked above; do not
@@ -269,7 +288,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
             || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST_DIAGNOSTICS", {}) != "1")
         {
             sendResponse (client, 404, "application/json", "{\"ok\":false}");
-            return;
+            return false;
         }
         const auto phase = headers.getValue ("x-xen-diagnostic", {});
         if (phase.isEmpty() || phase.length() > 160
@@ -277,18 +296,18 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
             || initialBodySize != 0 || headers.getValue ("content-length", "0") != "0")
         {
             sendResponse (client, 400, "application/json", "{\"ok\":false}");
-            return;
+            return false;
         }
+        requestBuffer.setSize (0, false);
         xenLog ("self-test diagnostic JS " + phase);
-        sendResponse (client, 200, "application/json", "{\"ok\":true}");
-        return;
+        return sendResponse (client, 200, "application/json", "{\"ok\":true}", nullptr, nullptr, hotKeepAlive) && hotKeepAlive;
     }
 
     const auto lenStr = headers.getValue ("content-length", {});
     if (lenStr.isEmpty() || ! lenStr.containsOnly ("0123456789"))
     {
         sendResponse (client, 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"missing content-length\"}");
-        return;
+        return false;
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
@@ -296,7 +315,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
-        return;
+        return false;
     }
     const juce::int64 maxBytes = (path == "/__xen_dsp_cancel")
         ? (64LL * 1024)
@@ -306,7 +325,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     if (contentLength < 0 || contentLength > maxBytes)
     {
         sendResponse (client, 413, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"payload too large\"}");
-        return;
+        return false;
     }
 
     if (headers.getValue ("expect", {}).equalsIgnoreCase ("100-continue"))
@@ -330,7 +349,7 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         {
             req.tempFile.deleteFile();
             sendResponse (client, 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"temp file failed\"}");
-            return;
+            return false;
         }
     }
     else
@@ -356,12 +375,25 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         return true;
     };
 
-    if (initialBodySize > 0 && ! consume (initialBody, initialBodySize))
+    const size_t initialTake = (size_t) std::min<juce::int64> ((juce::int64) initialBodySize, contentLength);
+    if (initialTake > 0 && ! consume (initialBody, initialTake))
     {
         fileOut = nullptr;
         if (toTempFile) req.tempFile.deleteFile();
         sendResponse (client, 500, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"write failed\"}");
-        return;
+        return false;
+    }
+
+    // Preserve any pipelined leftover bytes belonging to the next keep-alive request on this socket.
+    const size_t leftoverBytes = initialBodySize - initialTake;
+    if (leftoverBytes > 0)
+    {
+        std::memmove (requestBuffer.getData(), initialBody + initialTake, leftoverBytes);
+        requestBuffer.setSize (leftoverBytes, false);
+    }
+    else
+    {
+        requestBuffer.setSize (0, false);
     }
 
     juce::HeapBlock<char> chunk (65536);
@@ -396,14 +428,14 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     {
         if (toTempFile && req.tempFile.existsAsFile()) req.tempFile.deleteFile();
         sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"shutting down\"}");
-        return;
+        return false;
     }
 
     if (received < contentLength)
     {
         if (toTempFile) req.tempFile.deleteFile();
         sendResponse (client, 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"incomplete body\"}");
-        return;
+        return false;
     }
 
     PostHandler handler;
@@ -415,92 +447,107 @@ void LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     {
         if (toTempFile) req.tempFile.deleteFile();
         sendResponse (client, 503, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"unavailable\"}");
-        return;
+        return false;
     }
 
     const juce::File tempFileToClean = req.tempFile;
     const auto resp = handler (std::move (req));
     if (toTempFile && tempFileToClean.existsAsFile())
         tempFileToClean.deleteFile();
-    sendResponse (client, resp.status, resp.contentType, resp.body,
-                  resp.binaryBody.getSize() > 0 ? &resp.binaryBody : nullptr,
-                  resp.extraHeaders.size() > 0 ? &resp.extraHeaders : nullptr);
+    const bool keepOpen = hotKeepAlive && resp.status < 500;
+    const bool ok = sendResponse (client, resp.status, resp.contentType, resp.body,
+                                  resp.binaryBody.getSize() > 0 ? &resp.binaryBody : nullptr,
+                                  resp.extraHeaders.size() > 0 ? &resp.extraHeaders : nullptr,
+                                  keepOpen);
+    return ok && keepOpen;
 }
 
 void LocalServer::handle (std::shared_ptr<juce::StreamingSocket> client)
 {
     juce::MemoryBlock request;
     char buffer[4096];
-    size_t headerEnd = 0;
-    int idleSlices = 0;
-    while (request.getSize() < 65536 && ! shuttingDown.load (std::memory_order_acquire))
+    constexpr int maxKeepAliveRequests = 2000;
+
+    for (int reqIndex = 0; reqIndex < maxKeepAliveRequests && ! shuttingDown.load (std::memory_order_acquire); ++reqIndex)
     {
-        const int ready = client->waitUntilReady (true, 100);
-        if (ready == 0)
+        size_t headerEnd = 0;
+        const int maxIdleSlices = (reqIndex == 0) ? 20 : 50; // 2 s first-request timeout, 5 s keep-alive idle timeout (100 ms shutdown slices)
+        int idleSlices = 0;
+
+        while (request.getSize() < 65536 && ! shuttingDown.load (std::memory_order_acquire))
         {
-            if (++idleSlices >= 20) // 2 s header timeout while staying responsive to shutdown every 100 ms
+            if (request.getSize() >= 4)
+            {
+                const auto* raw = static_cast<const char*> (request.getData());
+                const size_t pos = findHeaderEnd (raw, request.getSize());
+                if (pos < request.getSize() || (pos == request.getSize()
+                    && std::memcmp (raw + request.getSize() - 4, "\r\n\r\n", 4) == 0))
+                {
+                    headerEnd = pos;
+                    break;
+                }
+            }
+            const int ready = client->waitUntilReady (true, 100);
+            if (ready == 0)
+            {
+                if (++idleSlices >= maxIdleSlices)
+                    return;
+                continue;
+            }
+            if (ready < 0)
                 return;
-            continue;
+            idleSlices = 0;
+            const int n = client->read (buffer, (int) sizeof (buffer), false);
+            if (n <= 0)
+                return;
+            request.append (buffer, (size_t) n);
         }
-        if (ready < 0)
+        if (headerEnd == 0 || shuttingDown.load (std::memory_order_acquire))
             return;
-        idleSlices = 0;
-        const int n = client->read (buffer, (int) sizeof (buffer), false);
-        if (n <= 0)
-            return;
-        request.append (buffer, (size_t) n);
-        const auto* raw = static_cast<const char*> (request.getData());
-        const size_t pos = findHeaderEnd (raw, request.getSize());
-        if (pos < request.getSize() || (request.getSize() >= 4 && pos == request.getSize()
-            && std::memcmp (raw + request.getSize() - 4, "\r\n\r\n", 4) == 0))
+
+        const juce::String headerBlock = juce::String::fromUTF8 (static_cast<const char*> (request.getData()), (int) headerEnd);
+        const auto head = headerBlock.upToFirstOccurrenceOf ("\r\n", false, false);
+        const auto method = head.upToFirstOccurrenceOf (" ", false, false);
+        const auto target = head.fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false)
+                                .upToFirstOccurrenceOf ("#", false, false);
+        auto path = target.upToFirstOccurrenceOf ("?", false, false);
+        const auto query = target.containsChar ('?') ? target.fromFirstOccurrenceOf ("?", false, false) : juce::String();
+        const bool isHttp11 = head.contains ("HTTP/1.1");
+
+        if (method == "POST")
         {
-            headerEnd = pos;
-            break;
+            const auto headers = parseHeaders (headerBlock);
+            const bool allowKeepAlive = isHttp11 && (reqIndex + 1 < maxKeepAliveRequests);
+            if (handlePost (*client, path, query, headers, request, headerEnd, allowKeepAlive))
+                continue;
+            return;
         }
-    }
-    if (headerEnd == 0 || shuttingDown.load (std::memory_order_acquire))
-        return;
 
-    const juce::String headerBlock = juce::String::fromUTF8 (static_cast<const char*> (request.getData()), (int) headerEnd);
-    const auto head = headerBlock.upToFirstOccurrenceOf ("\r\n", false, false);
-    const auto method = head.upToFirstOccurrenceOf (" ", false, false);
-    const auto target = head.fromFirstOccurrenceOf (" ", false, false).upToFirstOccurrenceOf (" ", false, false)
-                            .upToFirstOccurrenceOf ("#", false, false);
-    auto path = target.upToFirstOccurrenceOf ("?", false, false);
-    const auto query = target.containsChar ('?') ? target.fromFirstOccurrenceOf ("?", false, false) : juce::String();
+        if (path.isEmpty() || path == "/")
+            path = "/index.html";
 
-    if (method == "POST")
-    {
-        const auto headers = parseHeaders (headerBlock);
-        const auto* bodyStart = static_cast<const char*> (request.getData()) + headerEnd;
-        const size_t bodySize = request.getSize() - headerEnd;
-        handlePost (*client, path, query, headers, bodyStart, bodySize);
-        return;
-    }
-
-    if (path.isEmpty() || path == "/")
-        path = "/index.html";
-
-    const auto file = (method == "GET" || method == "HEAD") ? lookup (path) : std::nullopt;
-    juce::String header;
-    if (! file)
-    {
-        header << "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-        sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8());
+        const auto file = (method == "GET" || method == "HEAD") ? lookup (path) : std::nullopt;
+        juce::String header;
+        if (! file)
+        {
+            header << "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8());
+            finish (*client);
+            return;
+        }
+        header << "HTTP/1.1 200 OK\r\n"
+               << "Content-Type: " << file->mime << "\r\n"
+               << "Content-Length: " << file->size << "\r\n"
+               << "Cache-Control: no-store\r\n"
+               << "Cross-Origin-Opener-Policy: same-origin\r\n"
+               << "Cross-Origin-Embedder-Policy: require-corp\r\n"
+               << "Cross-Origin-Resource-Policy: same-origin\r\n"
+               << "X-Content-Type-Options: nosniff\r\n"
+               << "Connection: close\r\n\r\n";
+        const bool sent = sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8())
+                          && (method != "GET" || sendAll (*client, file->data, file->size));
+        xenLog ("served " + method + " " + path + " " + juce::String (file->size) + " bytes" + (sent ? "" : " FAILED"));
         finish (*client);
         return;
     }
-    header << "HTTP/1.1 200 OK\r\n"
-           << "Content-Type: " << file->mime << "\r\n"
-           << "Content-Length: " << file->size << "\r\n"
-           << "Cache-Control: no-store\r\n"
-           << "Cross-Origin-Opener-Policy: same-origin\r\n"
-           << "Cross-Origin-Embedder-Policy: require-corp\r\n"
-           << "Cross-Origin-Resource-Policy: same-origin\r\n"
-           << "X-Content-Type-Options: nosniff\r\n"
-           << "Connection: close\r\n\r\n";
-    const bool sent = sendAll (*client, header.toRawUTF8(), (int) header.getNumBytesAsUTF8())
-                      && (method != "GET" || sendAll (*client, file->data, file->size));
-    xenLog ("served " + method + " " + path + " " + juce::String (file->size) + " bytes" + (sent ? "" : " FAILED"));
-    finish (*client);
 }

@@ -78,13 +78,21 @@ function particles(){
 }
 function glowLine(ctx,x,y,h,color,width,blur,alpha){
  if(alpha<=.01)return;
- ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.shadowColor=color;ctx.shadowBlur=blur;
- ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();ctx.restore();
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=color;ctx.lineCap='butt';
+ const outer=Math.max(width*2,blur*.9),mid=Math.max(width*1.4,blur*.38);
+ ctx.globalAlpha=alpha*.14;ctx.lineWidth=outer;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();
+ ctx.globalAlpha=alpha*.32;ctx.lineWidth=mid;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();
+ ctx.globalAlpha=alpha;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();
+ ctx.restore();
 }
 function cardShadow(ctx,cx,cy,w,h,alpha,k){
  if(alpha<=.01)return;
- ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='rgba(0,0,0,.85)';ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=18*k;ctx.shadowOffsetY=6*k;
- ctx.fillRect(cx-w/2,cy-h/2,w,h);ctx.restore();
+ const oy=6*k,pad1=12*k,pad2=5*k;
+ ctx.save();ctx.fillStyle='rgba(0,0,0,.9)';
+ ctx.globalAlpha=alpha*.18;ctx.fillRect(cx-w/2-pad1,cy-h/2+oy-pad1,w+pad1*2,h+pad1*2);
+ ctx.globalAlpha=alpha*.34;ctx.fillRect(cx-w/2-pad2,cy-h/2+oy-pad2,w+pad2*2,h+pad2*2);
+ ctx.globalAlpha=alpha*.68;ctx.fillRect(cx-w/2,cy-h/2+oy,w,h);
+ ctx.restore();
 }
 // a canvas drawn as a floating card around (cx,cy); `wobble` shifts row strips sideways (heat shimmer)
 function drawCard(ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
@@ -98,8 +106,12 @@ function drawCard(ctx,src,cx,cy,w,h,sx,sy,alpha,wobble=0,phase=0,k=1){
 }
 function cardRim(ctx,cx,cy,w,h,sx,sy,color,alpha,k){
  if(alpha<=.01)return;
- ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=1.6*k;ctx.shadowColor=color;ctx.shadowBlur=14*k;
- ctx.strokeRect(cx-w*sx/2,cy-h*sy/2,w*sx,h*sy);ctx.restore();
+ const rx=cx-w*sx/2,ry=cy-h*sy/2,rw=w*sx,rh=h*sy;
+ ctx.save();ctx.strokeStyle=color;
+ ctx.globalAlpha=alpha*.18;ctx.lineWidth=8*k;ctx.strokeRect(rx,ry,rw,rh);
+ ctx.globalAlpha=alpha*.38;ctx.lineWidth=3.6*k;ctx.strokeRect(rx,ry,rw,rh);
+ ctx.globalAlpha=alpha;ctx.lineWidth=1.6*k;ctx.strokeRect(rx,ry,rw,rh);
+ ctx.restore();
 }
 
 function insertScene(o,env){
@@ -192,7 +204,8 @@ function mixScene(o,env){
    ctx.save();ctx.globalCompositeOperation='lighter';
    const g=ctx.createLinearGradient(0,lyT+lhT,0,lyT);g.addColorStop(0,`rgba(255,106,26,${.42*heat})`);g.addColorStop(.55,`rgba(255,140,40,${.12*heat})`);g.addColorStop(1,'rgba(255,140,40,0)');
    ctx.fillStyle=g;ctx.fillRect(L,lyT,w,lhT);
-   ctx.globalAlpha=heat*(.55+.25*Math.sin(now*.018));ctx.strokeStyle='#ff8a2a';ctx.lineWidth=1.6*k;ctx.shadowColor='#ff6a1a';ctx.shadowBlur=16*k;ctx.strokeRect(L+.5,lyT+1,w-1,lhT-2);
+   const rimA=heat*(.55+.25*Math.sin(now*.018));ctx.strokeStyle='#ff6a1a';ctx.globalAlpha=rimA*.22;ctx.lineWidth=8*k;ctx.strokeRect(L+.5,lyT+1,w-1,lhT-2);
+   ctx.strokeStyle='#ff8a2a';ctx.globalAlpha=rimA;ctx.lineWidth=1.6*k;ctx.strokeRect(L+.5,lyT+1,w-1,lhT-2);
    ctx.restore();
   }
   // the block: lift → glowing flight → hover → sinks in and melts (additive = mixed)
