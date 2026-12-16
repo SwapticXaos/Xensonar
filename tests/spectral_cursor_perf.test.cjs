@@ -1019,3 +1019,99 @@ test('P08d: cursor skips identical transforms, coalesces Hz badge writes into 1 
   assert.equal(h.pendingRafCount(), 0, 'dispose cancels pending Hz rAF');
 });
 
+test('DESKTOP-LINUX-FORGE-PARITY: Linux Desktop caps HW PNG cursors at 48px, fixes hidden sprite mount, coalesces drags in rAF, and avoids BWe/VGe/Detune renderVersion storms', () => {
+  // 1) Spectral Forge cursor resolver caps HW PNG cursor at 48px on Linux Desktop WebKitGTK
+  //    and hidden-mount sprite sizing never collapses to 1x1.
+  const lab = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const start = lab.indexOf('const __xenForgeHwCursorCache=');
+  const end = lab.indexOf('function N5e(', start);
+  assert.ok(start > 0 && end > start);
+  const linuxSandbox = {
+    window: { __XenDesktop: { isDesktop: true }, devicePixelRatio: 1 },
+    navigator: { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15' },
+    document: {
+      createElement() {
+        return {
+          width: 0, height: 0,
+          getContext: () => ({
+            save() {}, restore() {}, clearRect() {}, beginPath() {}, ellipse() {}, arc() {},
+            moveTo() {}, lineTo() {}, stroke() {}, fill() {}, setTransform() {},
+          }),
+          toDataURL: () => 'data:image/png;base64,QQ==',
+        };
+      },
+    },
+    __xenForgeDrawCursorShape() {},
+    kB: () => [0, 200, 200],
+  };
+  const forgeApi = vm.runInNewContext(
+    `${lab.slice(start, end)}; ({ resolve: __xenForgeResolveCursor, mount: __xenForgeMountSprite, raster: __xenForgeSpriteRaster })`,
+    linuxSandbox
+  );
+  // Medium brush (size ~80px > 48px) must use GPU sprite on Linux Desktop so GTK3/XCursor never drops it
+  const medium = forgeApi.resolve({ brushSize: 20, zoomX: 1.5, zoomY: 1.5, eraseMode: false, hideEllipse: false, showGrain: false, grainSize: 0.5 });
+  assert.equal(medium.mode, 'sprite', 'Linux Desktop uses sprite above 48px HW cursor limit');
+  // Large Morph brush (default brushSize: 80) uses sprite and mounts cleanly even when parent is hidden (0x0)
+  const morph = forgeApi.resolve({ brushSize: 80, zoomX: 1, zoomY: 1, eraseMode: false, hideEllipse: false, showGrain: false, grainSize: 0.5 });
+  assert.equal(morph.mode, 'sprite');
+  const hiddenSprite = {
+    width: 0, height: 0, style: {}, dataset: {},
+    parentElement: { clientWidth: 0, clientHeight: 0 },
+    getContext: () => ({
+      save() {}, restore() {}, clearRect() {}, beginPath() {}, ellipse() {}, arc() {},
+      moveTo() {}, lineTo() {}, stroke() {}, fill() {}, setTransform() {},
+    }),
+  };
+  forgeApi.mount(hiddenSprite, morph, null);
+  assert.ok(hiddenSprite.width >= 64 && hiddenSprite.height >= 64, 'hidden mount never collapses sprite to 1x1');
+  assert.equal(hiddenSprite.style.display, 'none', 'mounted sprite starts hidden when cursor position is null');
+
+  // 2) Wave Editor Spectral Paint caps hwCss at 48px and avoids software-readback luminosity on Linux Desktop
+  const h = loadSpaintHarness();
+  h.ctx.__XenDesktop = { isDesktop: true };
+  h.ctx.navigator = { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15' };
+  const sp = h.sp;
+  sp.tool = 'brush';
+  sp.size = 30; // pad=38 => 76px (> 48px Linux GTK limit, <= 124px)
+  sp.onHover({ currentTarget: h.detailCanvas, clientX: 300, clientY: 160, shiftKey: false, altKey: false });
+  assert.equal(sp.spriteClip.style.display, 'block', 'Linux Desktop Wave Editor falls back to sprite above 48px');
+
+  sp.tool = 'morph';
+  sp.morphContrast = 'complement';
+  const opsUsed = [];
+  const fakeCtx = {
+    canvas: { width: 120, height: 120 },
+    _gco: 'source-over',
+    get globalCompositeOperation() { return this._gco; },
+    set globalCompositeOperation(v) { this._gco = v; opsUsed.push(v); },
+    save() {}, restore() {}, beginPath() {}, arc() {}, clip() {}, closePath() {},
+    moveTo() {}, lineTo() {}, fill() {}, stroke() {}, drawImage() {},
+    createRadialGradient: () => ({ addColorStop() {} }),
+  };
+  sp.drawChaosStarLens(fakeCtx, 60, 60, 30, 0, '#ffaa00', 'complement', { canvas: {}, sx: 0, sy: 0, sw: 60, sh: 60 });
+  assert.ok(!opsUsed.includes('luminosity'), 'Linux Desktop Chaos Star avoids software-readback luminosity blend mode');
+
+  // 3) Spectral Forge r4e rAF drag coalescing, sprite layer contract, and BWe/VGe/Detune renderVersion isolation
+  const r4eStart = lab.indexOf('function r4e(');
+  const r4eEnd = lab.indexOf('\nfunction o4e(', r4eStart);
+  const r4eSrc = lab.slice(r4eStart, r4eEnd);
+  assert.ok(r4eSrc.includes('dragRafRef') && r4eSrc.includes('pendingDragRef'), 'r4e coalesces active drag steps into rAF');
+  assert.ok(r4eSrc.includes('zIndex:35'), 'Forge cursor sprite sits above selection handles (zIndex 30)');
+  assert.ok(!r4eSrc.includes('backfaceVisibility:"hidden"'), 'Forge cursor sprite avoids WebKitGTK backfaceVisibility culling');
+  assert.ok(r4eSrc.includes('if(i.current||l.current)return;'), 'r4e keeps active drag alive across onMouseLeave');
+
+  const bweStart = lab.indexOf('function BWe(');
+  const bweHead = lab.slice(bweStart, bweStart + 2200);
+  assert.ok(!bweHead.includes('=> Se.renderVersion'), 'BWe root does not re-render on every paint/morph renderVersion tick');
+  assert.ok(!bweHead.includes('=> Se.audioBufferDirty'), 'BWe root does not double-re-render on audioBufferDirty flips');
+
+  const vgeStart = lab.indexOf('function VGe(');
+  const vgeEnd = lab.indexOf('\nfunction __F341BaseHearing(', vgeStart);
+  assert.ok(!lab.slice(vgeStart, vgeEnd).includes('pe(T=>T.renderVersion)'), 'VGe reads renderVersion lazily on click instead of re-rendering panel');
+
+  const detStart = lab.indexOf('function __ForgeDetuneControl(');
+  const detEnd = lab.indexOf('\nfunction __useAudioToCarrierController(', detStart);
+  assert.ok(!lab.slice(detStart, detEnd).includes('pe(state=>state.renderVersion)'), '__ForgeDetuneControl subscribes only to carrierDetune');
+});
+
+

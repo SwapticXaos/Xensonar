@@ -5637,7 +5637,7 @@ class SpectralPaint{
    const msLbl=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(1)+'s':this.loupeMs+'ms',octLbl=full?'Full':(lp.oct||this.loupeOct).toFixed(1)+' oct';
    ctx.fillText(`listening · ${msLbl} · ${octLbl}`,x0+2*k,Math.max(laneTop+11*k,y0-2*k));ctx.restore();
   }
-  this.updateCursorImmediate(geo,true);
+  this.updateCursorImmediate(geo,!this.stroke);
  }
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
  clearHwCursor(extraCanvas=null){
@@ -5817,6 +5817,8 @@ class SpectralPaint{
   const dw=(sw/sw0)*lw,dh=(sh/sh0)*lh;
   const liveOv=lensSrc.overlay&&lensSrc.overlay.style?.display==='block'&&lensSrc.overlay.width===cw&&lensSrc.overlay.height===ch?lensSrc.overlay:null;
   if(cm==='complement'){
+   const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+   if(isLinuxDesktop)return false;
    /* Single-read GPU patch: copy srcCanvas (+ liveOv) ONCE into tiny local _starPatchCanvas,
       so WebKitGTK never reads the large spectrogram canvas twice per frame. */
    let patch=this._starPatchCanvas;
@@ -6096,7 +6098,9 @@ class SpectralPaint{
   // clip to a locked channel. Use the same clipped sprite as the browser.
   const needsClip=cx<0||cx>=rect.width||cy<0||cy>=rect.height||
    (activeLane!=null&&(relY<pad||relY+pad>laneH));
-  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=124?this.buildHwCursorCss(info,tool):'';
+  const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+  const maxHwCursorPx=isLinuxDesktop?48:124;
+  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=maxHwCursorPx?this.buildHwCursorCss(info,tool):'';
   if(hwCss){
    /* Use the desktop's CSS cursor path where possible. Actual latency depends on the compositor. */
    this.applyHwCursor(canvas,hwCss,this._spriteKey);

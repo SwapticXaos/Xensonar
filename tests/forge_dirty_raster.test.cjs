@@ -99,3 +99,110 @@ test('Bounded Forge brush writes and successive raster updates match full draw b
   navigator = overview(target.getContext(), navigator, grid, args.renderVersion, lut, true, 63, 24);
   assert.equal(navigator.canvas.writes.at(-1).height, navigator.height);
 });
+
+test('__forgeDisplayCarrierLayers updates protection and columnMask incrementally with 0 getImageData readbacks', () => {
+  const read = path => fs.readFileSync(path, 'utf8');
+  const gridSrc = read('src/app/forge/02_boot_and_workspace_tools.js');
+  const painterSrc = read('src/app/forge/07_preview_cache_and_controls.js');
+  const displaySrc = read('src/forge/editor/01_display_and_canvas.js');
+  const editorSrc = read('src/rooms/lab.js');
+  let getImageDataCalls = 0, canvasesCreated = 0;
+  function makeCanvas() {
+    canvasesCreated++;
+    const node = { width: 0, height: 0, writes: [], pixels: null };
+    const ctx = {
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      getImageData: () => { getImageDataCalls++; throw new Error('getImageData GPU readback forbidden on drag path'); },
+      putImageData(image, x, y, left = 0, top = 0, width = image.width, height = image.height) {
+        node.writes.push({ x, y, left, top, width, height });
+        node.pixels ??= new Uint8ClampedArray(node.width * node.height * 4);
+        for (let row = top; row < top + height; row++) {
+          const start = (row * image.width + left) * 4;
+          node.pixels.set(image.data.subarray(start, start + width * 4), ((y + row) * node.width + x + left) * 4);
+        }
+      },
+    };
+    node.getContext = () => ctx;
+    return node;
+  }
+  const carrierStart = displaySrc.indexOf('function __forgeDisplayCarrierLayers(');
+  const carrierEnd = displaySrc.indexOf('\nfunction ', carrierStart + 1);
+  const context = vm.createContext({ document: { createElement: makeCanvas } });
+  const api = vm.runInContext([
+    gridSrc.slice(gridSrc.indexOf('class ph{'), gridSrc.indexOf('// Melodic owns note construction')),
+    painterSrc.slice(painterSrc.indexOf('function kB('), painterSrc.indexOf('function kB(') + painterSrc.slice(painterSrc.indexOf('function kB(')).indexOf('\n')),
+    painterSrc.slice(painterSrc.indexOf('function __F33NativeFrame(')),
+    displaySrc.split('/* xen-lazy:lab */')[0],
+    displaySrc.slice(carrierStart, carrierEnd),
+    editorSrc.slice(editorSrc.indexOf('const __forgeBoundedDisplayBrushes='), editorSrc.indexOf('function I5e(')),
+    '({Grid:ph, update:__forgeRememberBrushDisplayRegion, carrier:__forgeDisplayCarrierLayers})',
+  ].join('\n'), context);
+
+  const grid = new api.Grid(64, 48);
+  for (let i = 0; i < grid.data.length; i++) {
+    grid.data[i] = (i % 13 === 0) ? 0.65 : 0;
+    grid.grainData[i] = 0.5;
+  }
+  const lut = Uint8Array.from({ length: 768 }, (_, i) => (i * 37) % 256);
+  const target = makeCanvas();
+  const args = { canvas: target, spectralData: grid, renderVersion: 0, colorLut: lut, showGrain: false, variant: 'forge3', forge3Lens: 'hear' };
+
+  const first = api.carrier(args);
+  assert.equal(getImageDataCalls, 0);
+
+  for (const [x, y, mode] of [[20, 20, 'push'], [28, 22, 'twirlCW'], [4, 4, 'pinch']]) {
+    grid.applyMorph(x, y, 6, 0.8, mode, 3, -2);
+    api.update(grid, ++args.renderVersion, { x, y, radius: 6 });
+    const before = canvasesCreated;
+    const next = api.carrier(args);
+    assert.equal(getImageDataCalls, 0, 'zero getImageData readbacks during incremental carrier updates');
+    assert.equal(canvasesCreated, before, 'reuses protection and columnMask canvases without reallocating');
+    assert.equal(next.protection, first.protection);
+    assert.equal(next.columnMask, first.columnMask);
+    assert.ok(next.protection.writes.at(-1).height < grid.height, 'protection canvas updates only dirty subrect');
+    const freshTarget = makeCanvas();
+    const fresh = api.carrier({ ...args, canvas: freshTarget });
+    assert.deepEqual(next.protection.pixels, fresh.protection.pixels, `protection parity after ${mode}`);
+    assert.deepEqual(next.columnMask.pixels, fresh.columnMask.pixels, `columnMask parity after ${mode}`);
+  }
+});
+
+test('ph.applyMorph and xDe.applyMorph reuse scratch buffers across calls with accurate warp results', () => {
+  const gridSrc = fs.readFileSync('src/app/forge/02_boot_and_workspace_tools.js', 'utf8');
+  const bodySrc = fs.readFileSync('src/app/forge/04_profiles_and_body_models.js', 'utf8');
+  const context = vm.createContext({});
+  const api = vm.runInContext([
+    gridSrc.slice(gridSrc.indexOf('class ph{'), gridSrc.indexOf('// Melodic owns note construction')),
+    bodySrc.slice(bodySrc.indexOf('function Ks(')),
+    '({Grid:ph, Body:xDe})',
+  ].join('\n'), context);
+
+  const g = new api.Grid(48, 36);
+  for (let y = 0; y < 36; y++) for (let x = 0; x < 48; x++) {
+    const inPatch = Math.abs(x - 20) <= 2 && Math.abs(y - 18) <= 2;
+    g.set(x, y, inPatch ? 0.95 : 0.2 * (x / 48));
+    g.setGrain(x, y, y / 36);
+  }
+  g.applyMorph(20, 18, 8, 0.85, 'push', 3, -2);
+  const scratch1 = g._morphScratch;
+  assert.ok(scratch1 && ArrayBuffer.isView(scratch1.y) && scratch1.y.BYTES_PER_ELEMENT === 4 && ArrayBuffer.isView(scratch1.x));
+  g.applyMorph(22, 18, 8, 0.85, 'twirlCW', 0, 0);
+  g.applyMorph(22, 18, 6, 0.7, 'pinch', 0, 0);
+  assert.equal(g._morphScratch, scratch1, 'ph.applyMorph reuses scratch buffers for same/smaller radius');
+  assert.ok(g.data.some(v => v > 0.5), 'ph.applyMorph preserves signal energy');
+
+  const b = new api.Body();
+  b.ensureInitialized(g, null);
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    b.bodyMass[(18 + dy) * 48 + (20 + dx)] = 0.9;
+    b.sourceWeight[(18 + dy) * 48 + (20 + dx)] = 0.85;
+  }
+  b.applyMorph(g, 20, 18, 8, 0.85, 'push', 2, 1);
+  const bScratch = b._morphScratch;
+  assert.ok(bScratch && ArrayBuffer.isView(bScratch.x) && bScratch.x.BYTES_PER_ELEMENT === 4 && ArrayBuffer.isView(bScratch.F));
+  b.applyMorph(g, 22, 18, 8, 0.85, 'bloat', 0, 0);
+  b.applyMorph(g, 22, 18, 5, 0.6, 'twirlCCW', 0, 0);
+  assert.equal(b._morphScratch, bScratch, 'xDe.applyMorph reuses all 10 scratch buffers without GC churn');
+  assert.ok(b.bodyMass.some(v => v > 0.4), 'xDe.applyMorph warps linked body fields');
+});
+
