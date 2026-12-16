@@ -1,0 +1,4 @@
+variant,bytes,sha256,matches_parent
+base,498480,fe35402e54a8d202c3cdbdcfa5257abca213df22653145b4c8fd2948361e5d93,True
+candidate,498480,fe35402e54a8d202c3cdbdcfa5257abca213df22653145b4c8fd2948361e5d93,True
+forced_scalar,498480,fe35402e54a8d202c3cdbdcfa5257abca213df22653145b4c8fd2948361e5d93,True

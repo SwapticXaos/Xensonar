@@ -1,0 +1,8 @@
+Stage A/B: 12 fixtures × 3 variants = 36 comparisons; exact full double table and Float32 PCM bytes.
+Pipeline A/B: 12 fixtures × 3 variants = 36 comparisons; exact Float32 PCM plus onset list.
+Standalone direct verification: 17 tables, 1193751 coefficients bit-identical; 192 PCM/worker/boundary checks, cancellation and concurrent exports PASS.
+Local all-six combination: same direct verification PASS.
+Forced original table/render paths: same direct verification PASS.
+ASan/UBSan focused direct verification PASS (leak detection disabled; no leak check claimed).
+Standalone and local all-six: offline_kernels PASS, offline_budget_and_protocols PASS (168126 checks each).
+Full Desktop, platform matrix and actual device/recorded donor audio not verified locally.
