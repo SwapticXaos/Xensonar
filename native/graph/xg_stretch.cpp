@@ -828,165 +828,206 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
         rkf[r] = kf - rk0[r];
     }
 
-    std::vector<double> raw (R), tmp (R), cs (R + 1);
-    std::vector<int> dq (R);
-    auto envOf = [&] (const std::vector<double>& mag, std::vector<double>& out)
-    {
-        std::fill (raw.begin(), raw.end(), -1e9);
-        for (int k = 1; k < K - 1; ++k)
-        {
-            const double hz = k * binHz;
-            if (hz < minHz || hz > maxHz) continue;
-            if (mag[k] > raw[rowIdx[k]]) raw[rowIdx[k]] = mag[k];
-        }
-        for (int r = 0; r < R; ++r)
-        {
-            const int k0 = rk0[r];
-            if (k0 >= 1 && k0 < K - 1)
-            {
-                const double v = mag[k0] * (1.0 - rkf[r]) + mag[k0 + 1] * rkf[r];
-                if (v > raw[r]) raw[r] = v;
-            }
-            raw[r] = std::log (raw[r] > 1e-9 ? raw[r] : 1e-9);
-        }
-        int hd = 0, tl = 0;
-        for (int j = 0; j <= envW && j < R; ++j)
-        {
-            while (tl > hd && raw[dq[tl - 1]] <= raw[j]) --tl;
-            dq[tl++] = j;
-        }
-        for (int r = 0; r < R; ++r)
-        {
-            const int add = r + envW;
-            if (add > envW && add < R)
-            {
-                while (tl > hd && raw[dq[tl - 1]] <= raw[add]) --tl;
-                dq[tl++] = add;
-            }
-            if (dq[hd] < r - envW) ++hd;
-            tmp[r] = raw[dq[hd]];
-        }
-        cs[0] = 0.0;
-        for (int r = 0; r < R; ++r) cs[r + 1] = cs[r] + tmp[r];
-        for (int r = 0; r < R; ++r)
-        {
-            const int lo = r > envW ? r - envW : 0;
-            const int hi = r + envW < R - 1 ? r + envW : R - 1;
-            out[r] = (cs[hi + 1] - cs[lo]) / static_cast<double> (hi - lo + 1);
-        }
-    };
-
-    std::vector<double> re (N), im (N), magS (K), magO (K), envS (R), envO (R);
-    std::vector<double> lR (K), lI (K), rR (K), rI (K);
     std::vector<std::vector<double>> acc (C, std::vector<double> (outLen, 0.0));
     std::vector<double> wsum (outLen, 0.0);
     const int frames = static_cast<int> (std::ceil (static_cast<double> (outLen + N) / H)) + 1;
     const int firstC = -N / 2;
     const double invN = 1.0 / static_cast<double> (N);
 
-    for (int f = 0; f < frames; ++f)
+    // Each output sample belongs to exactly one chunk. Recompute the few
+    // overlapping boundary frames, then add only to that chunk's sample range.
+    // That keeps the original ascending frame summation order for every
+    // sample, without atomics, separate full-length accumulators, or a reduce.
+    auto renderRange = [&] (int outBegin, int outEnd, int frameBegin, int frameEnd)
     {
-        checkCancellation (shouldCancel);
-        const int c = firstC + f * H;
-        const int s0 = c - N / 2;
-        const int co = static_cast<int> (std::round (c / std::max (1e-6, time)));
-        const int so = co - N / 2;
-        std::fill (re.begin(), re.end(), 0.0);
-        std::fill (im.begin(), im.end(), 0.0);
-        const int o0 = std::max (0, -so), o1 = std::min (N, inLen - so);
-        for (int i = o0; i < o1; ++i)
+        std::vector<double> raw (R), tmp (R), cs (R + 1);
+        std::vector<int> dq (R);
+        auto envOf = [&] (const std::vector<double>& mag, std::vector<double>& out)
         {
-            re[i] = orig[0][so + i] * w[i];
-            if (C > 1) im[i] = orig[1][so + i] * w[i];
-        }
-        plan.run (re.data(), im.data());
-        double eO = 0.0;
-        for (int k = 0; k < K; ++k)
-        {
-            const int j = (N - k) & (N - 1);
-            const double lr = 0.5 * (re[k] + re[j]), li = 0.5 * (im[k] - im[j]);
-            double p = lr * lr + li * li;
-            if (C > 1)
-            {
-                const double rr = 0.5 * (im[k] + im[j]), ri = -0.5 * (re[k] - re[j]);
-                p = 0.5 * (p + rr * rr + ri * ri);
-            }
-            magO[k] = std::sqrt (p);
-            eO += p;
-        }
-
-        std::fill (re.begin(), re.end(), 0.0);
-        std::fill (im.begin(), im.end(), 0.0);
-        const int i0 = std::max (0, -s0), i1 = std::min (N, outLen - s0);
-        for (int i = i0; i < i1; ++i)
-        {
-            re[i] = shifted[0][s0 + i] * w[i];
-            if (C > 1) im[i] = shifted[1][s0 + i] * w[i];
-        }
-        plan.run (re.data(), im.data());
-        double eS = 0.0;
-        for (int k = 0; k < K; ++k)
-        {
-            const int j = (N - k) & (N - 1);
-            lR[k] = 0.5 * (re[k] + re[j]);
-            lI[k] = 0.5 * (im[k] - im[j]);
-            double p = lR[k] * lR[k] + lI[k] * lI[k];
-            if (C > 1)
-            {
-                rR[k] = 0.5 * (im[k] + im[j]);
-                rI[k] = -0.5 * (re[k] - re[j]);
-                p = 0.5 * (p + rR[k] * rR[k] + rI[k] * rI[k]);
-            }
-            magS[k] = std::sqrt (p);
-            eS += p;
-        }
-
-        if (eO > 1e-14 && eS > 1e-14)
-        {
-            envOf (magO, envO);
-            envOf (magS, envS);
-            double eAfter = 0.0;
+            std::fill (raw.begin(), raw.end(), -1e9);
             for (int k = 1; k < K - 1; ++k)
             {
-                const double fr = rowF[k];
-                const double eo = envO[row0[k]] * (1.0 - fr) + envO[row1[k]] * fr;
-                const double es = envS[row0[k]] * (1.0 - fr) + envS[row1[k]] * fr;
-                const double g = std::exp (clampD ((eo - es) * 0.92, -2.07, 2.07) * bandW[k]);
-                lR[k] *= g; lI[k] *= g;
-                if (C > 1) { rR[k] *= g; rI[k] *= g; }
-                eAfter += magS[k] * magS[k] * g * g;
+                const double hz = k * binHz;
+                if (hz < minHz || hz > maxHz) continue;
+                if (mag[k] > raw[rowIdx[k]]) raw[rowIdx[k]] = mag[k];
             }
-            const double rmsNorm = eAfter > 1e-14 ? clampD (std::sqrt (eS / eAfter), 0.35, 2.5) : 1.0;
-            for (int k = 1; k < K - 1; ++k)
+            for (int r = 0; r < R; ++r)
             {
-                lR[k] *= rmsNorm; lI[k] *= rmsNorm;
-                if (C > 1) { rR[k] *= rmsNorm; rI[k] *= rmsNorm; }
+                const int k0 = rk0[r];
+                if (k0 >= 1 && k0 < K - 1)
+                {
+                    const double v = mag[k0] * (1.0 - rkf[r]) + mag[k0 + 1] * rkf[r];
+                    if (v > raw[r]) raw[r] = v;
+                }
+                raw[r] = std::log (raw[r] > 1e-9 ? raw[r] : 1e-9);
             }
-        }
+            int hd = 0, tl = 0;
+            for (int j = 0; j <= envW && j < R; ++j)
+            {
+                while (tl > hd && raw[dq[tl - 1]] <= raw[j]) --tl;
+                dq[tl++] = j;
+            }
+            for (int r = 0; r < R; ++r)
+            {
+                const int add = r + envW;
+                if (add > envW && add < R)
+                {
+                    while (tl > hd && raw[dq[tl - 1]] <= raw[add]) --tl;
+                    dq[tl++] = add;
+                }
+                if (dq[hd] < r - envW) ++hd;
+                tmp[r] = raw[dq[hd]];
+            }
+            cs[0] = 0.0;
+            for (int r = 0; r < R; ++r) cs[r + 1] = cs[r] + tmp[r];
+            for (int r = 0; r < R; ++r)
+            {
+                const int lo = r > envW ? r - envW : 0;
+                const int hi = r + envW < R - 1 ? r + envW : R - 1;
+                out[r] = (cs[hi + 1] - cs[lo]) / static_cast<double> (hi - lo + 1);
+            }
+        };
 
-        for (int k = 0; k < K; ++k)
+        std::vector<double> re (N), im (N), magS (K), magO (K), envS (R), envO (R);
+        std::vector<double> lR (K), lI (K), rR (K), rI (K);
+        for (int f = frameBegin; f < frameEnd; ++f)
         {
-            const double lr = lR[k], li = (k == 0 || k == N / 2) ? 0.0 : lI[k];
-            const double rr = C > 1 ? rR[k] : 0.0;
-            const double ri = (C > 1 && k > 0 && k < N / 2) ? rI[k] : 0.0;
-            re[k] = lr - ri;
-            im[k] = -(li + rr);
-            if (k > 0 && k < N / 2)
+            checkCancellation (shouldCancel);
+            const int c = firstC + f * H;
+            const int s0 = c - N / 2;
+            const int co = static_cast<int> (std::round (c / std::max (1e-6, time)));
+            const int so = co - N / 2;
+            std::fill (re.begin(), re.end(), 0.0);
+            std::fill (im.begin(), im.end(), 0.0);
+            const int o0 = std::max (0, -so), o1 = std::min (N, inLen - so);
+            for (int i = o0; i < o1; ++i)
             {
-                re[N - k] = lr + ri;
-                im[N - k] = -(rr - li);
+                re[i] = orig[0][so + i] * w[i];
+                if (C > 1) im[i] = orig[1][so + i] * w[i];
+            }
+            plan.run (re.data(), im.data());
+            double eO = 0.0;
+            for (int k = 0; k < K; ++k)
+            {
+                const int j = (N - k) & (N - 1);
+                const double lr = 0.5 * (re[k] + re[j]), li = 0.5 * (im[k] - im[j]);
+                double p = lr * lr + li * li;
+                if (C > 1)
+                {
+                    const double rr = 0.5 * (im[k] + im[j]), ri = -0.5 * (re[k] - re[j]);
+                    p = 0.5 * (p + rr * rr + ri * ri);
+                }
+                magO[k] = std::sqrt (p);
+                eO += p;
+            }
+
+            std::fill (re.begin(), re.end(), 0.0);
+            std::fill (im.begin(), im.end(), 0.0);
+            const int i0 = std::max (0, -s0), i1 = std::min (N, outLen - s0);
+            for (int i = i0; i < i1; ++i)
+            {
+                re[i] = shifted[0][s0 + i] * w[i];
+                if (C > 1) im[i] = shifted[1][s0 + i] * w[i];
+            }
+            plan.run (re.data(), im.data());
+            double eS = 0.0;
+            for (int k = 0; k < K; ++k)
+            {
+                const int j = (N - k) & (N - 1);
+                lR[k] = 0.5 * (re[k] + re[j]);
+                lI[k] = 0.5 * (im[k] - im[j]);
+                double p = lR[k] * lR[k] + lI[k] * lI[k];
+                if (C > 1)
+                {
+                    rR[k] = 0.5 * (im[k] + im[j]);
+                    rI[k] = -0.5 * (re[k] - re[j]);
+                    p = 0.5 * (p + rR[k] * rR[k] + rI[k] * rI[k]);
+                }
+                magS[k] = std::sqrt (p);
+                eS += p;
+            }
+
+            if (eO > 1e-14 && eS > 1e-14)
+            {
+                envOf (magO, envO);
+                envOf (magS, envS);
+                double eAfter = 0.0;
+                for (int k = 1; k < K - 1; ++k)
+                {
+                    const double fr = rowF[k];
+                    const double eo = envO[row0[k]] * (1.0 - fr) + envO[row1[k]] * fr;
+                    const double es = envS[row0[k]] * (1.0 - fr) + envS[row1[k]] * fr;
+                    const double g = std::exp (clampD ((eo - es) * 0.92, -2.07, 2.07) * bandW[k]);
+                    lR[k] *= g; lI[k] *= g;
+                    if (C > 1) { rR[k] *= g; rI[k] *= g; }
+                    eAfter += magS[k] * magS[k] * g * g;
+                }
+                const double rmsNorm = eAfter > 1e-14 ? clampD (std::sqrt (eS / eAfter), 0.35, 2.5) : 1.0;
+                for (int k = 1; k < K - 1; ++k)
+                {
+                    lR[k] *= rmsNorm; lI[k] *= rmsNorm;
+                    if (C > 1) { rR[k] *= rmsNorm; rI[k] *= rmsNorm; }
+                }
+            }
+
+            for (int k = 0; k < K; ++k)
+            {
+                const double lr = lR[k], li = (k == 0 || k == N / 2) ? 0.0 : lI[k];
+                const double rr = C > 1 ? rR[k] : 0.0;
+                const double ri = (C > 1 && k > 0 && k < N / 2) ? rI[k] : 0.0;
+                re[k] = lr - ri;
+                im[k] = -(li + rr);
+                if (k > 0 && k < N / 2)
+                {
+                    re[N - k] = lr + ri;
+                    im[N - k] = -(rr - li);
+                }
+            }
+            plan.run (re.data(), im.data());
+            const int add0 = std::max (i0, outBegin - s0);
+            const int add1 = std::min (i1, outEnd - s0);
+            for (int i = add0; i < add1; ++i)
+            {
+                const int t = s0 + i;
+                const double ww = w[i];
+                acc[0][t] += re[i] * invN * ww;
+                if (C > 1) acc[1][t] += -im[i] * invN * ww;
+                wsum[t] += ww * ww;
             }
         }
-        plan.run (re.data(), im.data());
-        for (int i = i0; i < i1; ++i)
-        {
-            const int t = s0 + i;
-            const double ww = w[i];
-            acc[0][t] += re[i] * invN * ww;
-            if (C > 1) acc[1][t] += -im[i] * invN * ww;
-            wsum[t] += ww * ww;
-        }
+    };
+
+    auto& pool = OfflinePool::global();
+   #if ! defined(XG_FORMANT_FORCE_SERIAL)
+    const int hops = (outLen + H - 1) / H;
+    const int workers = static_cast<int> (pool.concurrencyLimit());
+    // Keep chunks short enough for the existing pool's Preview/Export policy.
+    // Small ranges stay serial; larger ones use at most the existing worker cap.
+    const int chunkHops = std::clamp ((hops + 2 * workers - 1) / (2 * workers), 16, 64);
+    if (workers > 1 && hops >= 32)
+    {
+        const int chunks = (hops + chunkHops - 1) / chunkHops;
+        pool.parallelFor (chunks, OfflinePriority::Export,
+            [&] (int chunk)
+            {
+                const int outBegin = chunk * chunkHops * H;
+                const int outEnd = std::min (outLen, (chunk + 1) * chunkHops * H);
+                // Frame f covers [f*H - N, f*H). A frame overlaps this output
+                // range iff f*H > outBegin and f*H - N < outEnd.
+                const int frameBegin = outBegin / H + 1;
+                const int frameEnd = std::min (frames, (outEnd + N + H - 1) / H);
+                renderRange (outBegin, outEnd, frameBegin, frameEnd);
+            }, shouldCancel);
     }
+    else
+   #endif
+    {
+        // Preserve the original serial arithmetic for short jobs, one worker
+        // or an explicitly forced serial reference, still under the pool cap.
+        pool.parallelFor (1, OfflinePriority::Export,
+            [&] (int) { renderRange (0, outLen, 0, frames); }, shouldCancel);
+    }
+    checkCancellation (shouldCancel);
 
     std::vector<std::vector<float>> out (C, std::vector<float> (outLen, 0.0f));
     for (int c = 0; c < C; ++c)
