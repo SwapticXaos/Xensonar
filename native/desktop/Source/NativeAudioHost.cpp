@@ -123,10 +123,20 @@ void NativeAudioHost::upload (const juce::String& session, int cid, int bufferId
     c->engine.uploadBuffer (bufferId, std::move (data));
 }
 
-bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats)
+bool NativeAudioHost::uploadPrepared (const juce::String& session, int cid, int bufferId, std::shared_ptr<xg::BufferData> data)
 {
     auto* c = find (session, cid);
-    if (c == nullptr || length < 0 || numChannels < 1 || numChannels > 32)
+    if (c == nullptr || data == nullptr || data->channels.empty())
+        return false;
+    c->engine.uploadBuffer (bufferId, std::move (data));
+    return true;
+}
+
+bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats)
+{
+    if (length < 0 || numChannels < 1 || numChannels > 32)
+        return false;
+    if (find (session, cid) == nullptr)
         return false;
     auto data = std::make_shared<xg::BufferData>();
     data->sampleRate = sampleRate;
@@ -144,8 +154,7 @@ bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int buffe
         }
         data->channels.push_back (std::move (f));
     }
-    c->engine.uploadBuffer (bufferId, std::move (data));
-    return true;
+    return uploadPrepared (session, cid, bufferId, std::move (data));
 }
 
 bool NativeAudioHost::uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size)

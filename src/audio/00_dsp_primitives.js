@@ -853,6 +853,7 @@
   function checkDecoded(buffer){
     if (buffer && buffer.length * buffer.numberOfChannels * 4 > decodeBudgetBytes())
       throw tooLong(buffer.length / buffer.sampleRate, buffer.numberOfChannels, buffer.length * buffer.numberOfChannels * 4);
+    if (buffer && typeof globalThis.__xenSealAudioBuffer === 'function') globalThis.__xenSealAudioBuffer(buffer, 1);
     return buffer;
   }
   async function decodeAudio(input, options){

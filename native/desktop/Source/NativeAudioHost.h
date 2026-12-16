@@ -31,6 +31,7 @@ public:
     juce::var open (const juce::String& session, int cid, double sampleRate);
     void post (const juce::String& session, int cid, const juce::String& json);
     void upload (const juce::String& session, int cid, int bufferId, double sampleRate, int length, const juce::Array<juce::var>& channelsBase64);
+    bool uploadPrepared (const juce::String& session, int cid, int bufferId, std::shared_ptr<xg::BufferData> data);
     bool uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats);
     bool uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size);
     void setRunning (const juce::String& session, int cid, bool running);

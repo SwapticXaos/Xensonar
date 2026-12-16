@@ -216,6 +216,7 @@
         const ctx = contexts.get(cid);
         if (!ctx) return;
         ctx._nodes?.delete(id);
+        ctx._bufferEntriesById?.delete(id);
         ctx._forgetCopy(id);
         ctx._wavePreviews?.delete(id);
         if (ctx.state !== 'closed') {
@@ -351,7 +352,11 @@
       this._buffer = b || null;
     }
     _bindBuffer(b) {
-      this._ctx._send(['prop', this._id, 'buffer', b ? this._ctx._bufferId(b) : null]);
+      const id = b ? this._ctx._bufferId(b) : null;
+      if (id != null && this._ctx._queue.length > 0 && this._ctx._transport.isResourcePending?.(this._ctx._cid, id)) {
+        this._ctx._flush();
+      }
+      this._ctx._send(['prop', this._id, 'buffer', id]);
     }
     _beforeStart() {
       if (this._buffer) this._bindBuffer(this._buffer);
@@ -493,6 +498,9 @@
       if (b && b.sampleRate !== this._ctx.sampleRate) throw new DOMException('buffer sample rate does not match the context', 'NotSupportedError');
       const bufferId = b ? this._ctx._bufferId(b) : null;
       this._buffer = b || null;
+      if (bufferId != null && this._ctx._queue.length > 0 && this._ctx._transport.isResourcePending?.(this._ctx._cid, bufferId)) {
+        this._ctx._flush();
+      }
       this._ctx._send(['prop', this._id, 'buffer', bufferId]);
     }
   }
@@ -620,7 +628,45 @@
 
   // Keep the native ID stable. The graph binds the shared data object, not the map slot.
   // Eviction forgets the comparison copy only. An unknown version requires a fresh upload.
+  // FLUID-02: Immutable/revisioned buffers (decoders, offline renders, preview caches) use
+  // O(1) identity without full-sample sameWords() scans or 32 MiB comparison copies.
   const snapshotBudget = 32 * 1024 * 1024;
+  const sealedBufferRevs = new WeakMap();
+  function sealAudioBuffer(b, rev) {
+    if (!b || typeof b !== 'object') return b;
+    const cur = sealedBufferRevs.get(b) || (typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) ? b.__xenBufferRev : 0);
+    const next = (typeof rev === 'number' && Number.isFinite(rev) && rev > 0) ? rev : (cur > 0 ? cur : 1);
+    sealedBufferRevs.set(b, next);
+    try {
+      b.__xenImmutable = true;
+      b.__xenBufferRev = next;
+    } catch (_) {}
+    return b;
+  }
+  function touchAudioBuffer(b) {
+    if (!b || typeof b !== 'object') return b;
+    const cur = sealedBufferRevs.get(b) || (typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) ? b.__xenBufferRev : 0);
+    const next = cur + 1;
+    sealedBufferRevs.set(b, next);
+    try {
+      b.__xenImmutable = true;
+      b.__xenBufferRev = next;
+    } catch (_) {}
+    return b;
+  }
+  function getSealedBufferRev(b) {
+    if (!b || typeof b !== 'object') return 0;
+    const wmRev = sealedBufferRevs.get(b) || 0;
+    if (b.__xenImmutable === true) {
+      const propRev = typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) && b.__xenBufferRev > 0
+        ? b.__xenBufferRev : 1;
+      return Math.max(wmRev, propRev);
+    }
+    return wmRev;
+  }
+  root.__xenSealAudioBuffer = sealAudioBuffer;
+  root.__xenTouchAudioBuffer = touchAudioBuffer;
+
   function sameWords(old, channels) {
     if (!old || old.length !== channels.length) return false;
     for (let c = 0; c < channels.length; ++c) {
@@ -630,6 +676,51 @@
       for (let i = 0; i < words.length; ++i) if (words[i] !== before[i]) return false;
     }
     return true;
+  }
+
+  // FLUID-03: Extract resource/node dependency metadata from a command batch so the native transport
+  // can dispatch unrelated live notes/worklet/param commands without waiting on an in-flight PCM upload.
+  function extractBatchMeta(q) {
+    const deps = new Set();
+    const nodes = new Set();
+    const refs = new Set();
+    const releases = new Set();
+    let barrier = false;
+    for (let i = 0; i < q.length; i++) {
+      const cmd = q[i];
+      if (!Array.isArray(cmd) || !cmd.length) continue;
+      const op = cmd[0];
+      if (op === 'stamp') continue;
+      if (op === 'close') { barrier = true; continue; }
+      if (op === 'module') { nodes.add(-1); continue; }
+      if (op === 'create') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (cmd[2] === 'worklet') refs.add(-1);
+        const opts = cmd[3];
+        if (opts && typeof opts === 'object' && typeof opts.buffer === 'number') deps.add(opts.buffer);
+      } else if (op === 'connect' || op === 'connectParam' || op === 'disconnect' || op === 'disconnectParam') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (typeof cmd[2] === 'number' && cmd[2] > 0) refs.add(cmd[2]);
+      } else if (op === 'prop') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (cmd[2] === 'buffer' && typeof cmd[3] === 'number') deps.add(cmd[3]);
+        else if (cmd[2] === 'periodicWave' && typeof cmd[3] === 'number') refs.add(cmd[3]);
+      } else if (op === 'release') {
+        if (typeof cmd[1] === 'number') { releases.add(cmd[1]); nodes.add(cmd[1]); }
+      } else if (op === 'buffer') {
+        if (typeof cmd[1] === 'number') deps.add(cmd[1]);
+      } else if (typeof cmd[1] === 'number') {
+        nodes.add(cmd[1]);
+      }
+    }
+    return {
+      resourceScoped: true,
+      barrier,
+      deps: deps.size ? [...deps] : null,
+      nodes: nodes.size ? [...nodes] : null,
+      refs: refs.size ? [...refs] : null,
+      releases: releases.size ? [...releases] : null,
+    };
   }
 
   // ------------------------------------------------------------------ worklet messages (same format as xg_jsc_prelude.js)
@@ -1239,6 +1330,7 @@
       this._nextId = 1;
       this._nextBlobId = 1;
       this._bufferEntries = new WeakMap();
+      this._bufferEntriesById = new Map();
       this._comparisonCopies = new Map();
       this._comparisonBytes = 0;
       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
@@ -1285,6 +1377,8 @@
       }
       for (const id of affected) {
         this._forgetCopy(id);
+        const bufEntry = this._bufferEntriesById.get(id);
+        if (bufEntry) bufEntry.uploadedRev = 0;
         const entry = this._wavePreviews.get(id);
         if (entry) {
           this._wavePreviews.delete(id);
@@ -1384,7 +1478,8 @@
           && !q.some((c) => c[0] === 'module')) {
         q.unshift(['stamp', this._clockFrame(), wallNow()]);
       }
-      this._transport.post(this._cid, JSON.stringify(q));
+      const meta = extractBatchMeta(q);
+      this._transport.post(this._cid, JSON.stringify(q), meta);
     }
     _encodeFloat32Curve(f32) {
       // Curves >= 256 floats (1 KiB) bypass JSON float serialization via binary Float32 blob sideband
@@ -1405,12 +1500,25 @@
         this._comparisonCopies.delete(id);
       }
     }
+    sealBuffer(b, rev) { return sealAudioBuffer(b, rev); }
+    touchBuffer(b) { return touchAudioBuffer(b); }
     _bufferId(b) {
       let e = this._bufferEntries.get(b);
       if (!e) {
-        e = { id: this._nextId++ };
+        e = { id: this._nextId++, uploadedRev: 0 };
         this._bufferEntries.set(b, e);
+        this._bufferEntriesById.set(e.id, e);
         registry?.register(b, { cid: this._cid, id: e.id });
+      }
+      const sealedRev = getSealedBufferRev(b);
+      if (sealedRev > 0) {
+        if (e.uploadedRev === sealedRev) return e.id;
+        const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+        this._forgetCopy(e.id);
+        this._flush();
+        this._transport.upload(this._cid, e.id, b.sampleRate, b.length, chans);
+        e.uploadedRev = sealedRev;
+        return e.id;
       }
       const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
       const prev = this._comparisonCopies.get(e.id);
@@ -1598,6 +1706,7 @@
     }
     resume() {
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      if (this._state === 'running') return Promise.resolve();
       return Promise.resolve(this._transport.resume?.(this._cid)).then(() => this._setState('running'));
     }
     suspend() {
@@ -1640,6 +1749,7 @@
         try { registry?.unregister(entry.preview); } catch (_) {}
       }
       this._wavePreviews.clear();
+      this._bufferEntriesById.clear();
       this._comparisonCopies.clear();
       this._comparisonBytes = 0;
       this._pllValid = false;
@@ -1718,6 +1828,7 @@
           if (entry.failed) throw new DOMException('Preview upload failed', 'InvalidStateError');
           if (entry.released || this.state === 'closed' || this._closing) throw new DOMException('Preview expired', 'InvalidStateError');
           const source = this.createBufferSource();
+          if (this._queue.length > 0 && this._transport.isResourcePending?.(this._cid, id)) this._flush();
           this._send(['prop', source._id, 'buffer', id]);
           return source;
         },
@@ -1757,7 +1868,7 @@
           ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
           : buf;
         const off = new Real.OfflineAudioContext(1, 1, targetSr);
-        return off.decodeAudioData(ab);
+        return off.decodeAudioData(ab).then((decoded) => sealAudioBuffer(decoded, 1));
       };
       const besselI0 = (x) => {
         let sum = 1, term = 1;
@@ -1872,7 +1983,7 @@
               const ch = decRes.channels[c];
               abuf.getChannelData(c).set(sameRate ? ch : resampleChannel(ch, decRes.sampleRate, targetSr));
             }
-            return abuf;
+            return sealAudioBuffer(abuf, 1);
           }
           return webFallback(data);
         }, () => webFallback(data));

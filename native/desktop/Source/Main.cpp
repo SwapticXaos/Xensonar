@@ -518,23 +518,40 @@ public:
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
                 const int len = params.getValue ("len", "0").getIntValue();
                 const int numCh = params.getValue ("ch", "1").getIntValue();
-                // Move payload directly into a shared immutable block (no extra full-buffer copy);
-                // SPSC upload still runs exclusively on the JUCE Message Thread.
-                auto bodyOwned = std::make_shared<const juce::MemoryBlock> (std::move (req.body));
+                if (len < 0 || numCh < 1 || numCh > 32 || ! std::isfinite (sr) || sr <= 0.0)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid buffer params\"}" };
+
+                // FLUID-03: unpack planar Float32 payload into xg::BufferData on the HTTP worker thread so
+                // multi-MB allocations and memcpy never block the JUCE Message Thread (GTK/WebKit UI & live IPC).
+                auto data = std::make_shared<xg::BufferData>();
+                data->sampleRate = sr;
+                data->length = (size_t) len;
+                data->channels.reserve ((size_t) numCh);
+                const size_t totalFloats = req.body.getSize() / sizeof (float);
+                const auto* rawFloats = static_cast<const float*> (req.body.getData());
+                const size_t stride = (size_t) len;
+                for (int ch = 0; ch < numCh; ++ch)
+                {
+                    std::vector<float> f (stride, 0.0f);
+                    const size_t offset = (size_t) ch * stride;
+                    if (rawFloats != nullptr && offset < totalFloats && stride > 0)
+                    {
+                        const size_t avail = juce::jmin (stride, totalFloats - offset);
+                        std::memcpy (f.data(), rawFloats + offset, avail * sizeof (float));
+                    }
+                    data->channels.push_back (std::move (f));
+                }
+                req.body.reset();
 
                 auto reqState = std::make_shared<xen::RequestState<bool>>();
                 const auto status = xen::dispatchAndWait (
                     *coord, dispatchToMessageThread, reqState,
-                    [shellPtr, eng, session, cid, bufferId, sr, len, numCh, bodyOwned] (const std::shared_ptr<xen::RequestState<bool>>& state,
-                                                                                        const xen::ShutdownCoordinator::LifetimeToken& token)
+                    [shellPtr, eng, session, cid, bufferId, data] (const std::shared_ptr<xen::RequestState<bool>>& state,
+                                                                   const xen::ShutdownCoordinator::LifetimeToken& token)
                     {
                         bool ok = false;
                         if (token->load (std::memory_order_acquire) && shellPtr != nullptr)
-                        {
-                            const size_t totalFloats = bodyOwned->getSize() / sizeof (float);
-                            const auto* rawFloats = static_cast<const float*> (bodyOwned->getData());
-                            ok = eng->getNativeAudio().uploadRaw (session, cid, bufferId, sr, len, numCh, rawFloats, totalFloats);
-                        }
+                            ok = eng->getNativeAudio().uploadPrepared (session, cid, bufferId, data);
                         state->tryComplete (ok);
                     });
 

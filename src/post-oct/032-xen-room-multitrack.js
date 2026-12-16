@@ -174,6 +174,7 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    r.buffer=globalThis.__XenAudioDecode?.decode
     ?await globalThis.__XenAudioDecode.decode(blob,{name:fresh.name||'',type:blob.type||''})
     :await new (globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)(1,1,48000).decodeAudioData(await blob.arrayBuffer());
+   if(r.buffer&&typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(r.buffer,1);
    r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
@@ -227,7 +228,7 @@ function requestVariant(plan,buffer){
      catch(e){if(attempt<6&&/capacity busy/i.test(String(e?.message||e))){await new Promise(ok=>setTimeout(ok,700));continue}throw e}
     }
    }
-   try{const out=new AudioBuffer({numberOfChannels:plan.ch,length:plan.out,sampleRate:plan.sr});data.forEach((d,i)=>out.copyToChannel(d,i));row.buffer=out;row.status='ready'}finally{release?.()}
+   try{const out=new AudioBuffer({numberOfChannels:plan.ch,length:plan.out,sampleRate:plan.sr});data.forEach((d,i)=>out.copyToChannel(d,i));if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(out,1);row.buffer=out;row.status='ready'}finally{release?.()}
    // keep RAM bounded by count and byte budget: drop least recently used finished variants
    trimAudioCache(variants,24,128*1024*1024,row);
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
