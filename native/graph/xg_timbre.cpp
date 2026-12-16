@@ -190,7 +190,39 @@ PitchEst estimateFundamental (const double* samples, int len, double sampleRate,
         sqPref[(size_t) (i + 1)] = sqPref[(size_t) i] + pcm[(size_t) i] * pcm[(size_t) i];
 
     std::vector<double> corr ((size_t) (hi + 2), 0.0);
-    for (int lag = lo - 1; lag <= hi + 1; ++lag)
+    int lag = lo - 1;
+   #if ! defined(XG_TIMBRE_FORCE_SCALAR_PITCH)
+    // Each lane represents a distinct lag, NOT a partial sum of one lag.
+    // Preserve the original left-to-right accumulation and normalization.
+    // Process the common valid prefix and then each lane's remaining samples.
+    const double* p0 = pcm.data();
+    for (; lag + 3 <= hi + 1 && lag + 3 < size; lag += 4)
+    {
+        const double* p1 = p0 + lag;
+        const int common = size - lag - 3;
+        double cross[4] = {};
+        for (int i = 0; i < common; ++i)
+        {
+            const double v = p0[i];
+            cross[0] += v * p1[i];
+            cross[1] += v * p1[i + 1];
+            cross[2] += v * p1[i + 2];
+            cross[3] += v * p1[i + 3];
+        }
+        for (int k = 0; k < 4; ++k)
+        {
+            const int l = lag + k;
+            const int n = size - l;
+            for (int i = common; i < n; ++i)
+                cross[k] += p0[i] * p1[i + k];
+            const double e0 = sqPref[(size_t) n];
+            const double e1 = sqPref[(size_t) size] - sqPref[(size_t) l];
+            const double energy = e0 + e1;
+            corr[(size_t) l] = energy > 1e-12 ? (2.0 * cross[k] / energy) : 0.0;
+        }
+    }
+   #endif
+    for (; lag <= hi + 1; ++lag)
     {
         if (lag < 1 || lag >= size) continue;
         const int n = size - lag;
