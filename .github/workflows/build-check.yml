@@ -43,6 +43,32 @@ jobs:
         run: npm ci --prefix tools/slim
       - name: browser end-to-end tests (fresh probe build)
         run: ./tools/run_e2e.sh --skip-index-check
+      - name: expose retry diagnostics on E2E failure
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for retry in dist/e2e-logs/*.repeat.log dist/e2e-logs/*.first.log; do
+            echo "::group::${retry}"
+            cat "$retry"
+            echo "::endgroup::"
+            if [[ "$retry" == *.first.log ]]; then
+              final="${retry%.first.log}.log"
+              if [[ -f "$final" ]]; then
+                echo "::group::${final}"
+                cat "$final"
+                echo "::endgroup::"
+              fi
+            fi
+          done
+      - name: preserve E2E evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-failure-logs
+          path: dist/e2e-logs/
+          if-no-files-found: warn
+          retention-days: 7
   # Firefox is a known risk for the audio code (AudioParam automation) but no other test runs in it.
   # Informational until the first results are known: a red step here does not block the other jobs.
   firefox-smoke:
