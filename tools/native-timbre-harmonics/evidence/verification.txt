@@ -1,0 +1,5 @@
+offline_kernels: PASS
+offline_budget_and_protocols: PASS (168126 checks)
+15 native A/B fixture configurations: all complete JSON byte-identical, frame count and full decimal referenceHz identical
+Combined FFT and harmonic patch, local native build: four 48k HiRes four-worker fixture JSON outputs equal to parent.
+Full desktop / platform matrix / actual audio hardware not verified locally.

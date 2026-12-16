@@ -741,7 +741,65 @@ TimbreResult analyzeDonorBodyNative (const TimbreRequest& req, const std::functi
             if (f0 > 0.0)
             {
                 const double nyqLimit = sr * 0.47;
-                for (int harmonic = 1; harmonic <= partialCount && (double) harmonic * f0 < nyqLimit; ++harmonic)
+                // Independent harmonic projections can be evaluated in groups.
+                // Keep each accumulator's sample order and residual subtraction's
+                // harmonic order exactly as in the scalar calculation.
+                int harmonic = 1;
+               #if ! defined(XG_TIMBRE_FORCE_SCALAR_HARMONICS)
+                for (; harmonic + 3 <= partialCount && (double) (harmonic + 3) * f0 < nyqLimit; harmonic += 4)
+                {
+                    double stepC[4], stepS[4];
+                    double oscC[4] = { 1.0, 1.0, 1.0, 1.0 }, oscS[4] = {};
+                    double sSum[4] = {}, cSum[4] = {};
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const double omega = kTau * f0 * (double) (harmonic + k) / sr;
+                        stepC[k] = std::cos (omega);
+                        stepS[k] = std::sin (omega);
+                    }
+                    for (int i = 0; i < windowSize; ++i)
+                    {
+                        const double wt = windowed[(size_t) i];
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            sSum[k] += wt * oscS[k];
+                            cSum[k] += wt * oscC[k];
+                            const double nextC = oscC[k] * stepC[k] - oscS[k] * stepS[k];
+                            oscS[k] = oscS[k] * stepC[k] + oscC[k] * stepS[k];
+                            oscC[k] = nextC;
+                        }
+                    }
+                    double amp[4], c[4], s[4];
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const int h = harmonic + k;
+                        amp[k] = std::hypot (sSum[k], cSum[k]) * invWinSum;
+                        const double ph = std::atan2 (cSum[k], sSum[k]);
+                        if (h == 1) fundamentalPhase = ph;
+                        amplitudes[(size_t) (h - 1)] = amp[k];
+                        phases[(size_t) (h - 1)] = ph - (double) h * fundamentalPhase;
+                        explainedPower += 0.5 * amp[k] * amp[k] * (double) windowSize;
+                        c[k] = std::cos (ph);
+                        s[k] = std::sin (ph);
+                    }
+                    for (int i = 0; i < windowSize; ++i)
+                    {
+                        double component[4];
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            component[k] = amp[k] * s[k];
+                            const double nextC = c[k] * stepC[k] - s[k] * stepS[k];
+                            s[k] = s[k] * stepC[k] + c[k] * stepS[k];
+                            c[k] = nextC;
+                        }
+                        double v = residual[(size_t) i];
+                        for (int k = 0; k < 4; ++k)
+                            v -= component[k];
+                        residual[(size_t) i] = v;
+                    }
+                }
+               #endif
+                for (; harmonic <= partialCount && (double) harmonic * f0 < nyqLimit; ++harmonic)
                 {
                     const double omega = kTau * f0 * (double) harmonic / sr;
                     const double stepC = std::cos (omega);
