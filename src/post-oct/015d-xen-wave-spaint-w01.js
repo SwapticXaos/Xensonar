@@ -5817,7 +5817,7 @@ class SpectralPaint{
   const dw=(sw/sw0)*lw,dh=(sh/sh0)*lh;
   const liveOv=lensSrc.overlay&&lensSrc.overlay.style?.display==='block'&&lensSrc.overlay.width===cw&&lensSrc.overlay.height===ch?lensSrc.overlay:null;
   if(cm==='complement'){
-   const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+   const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&root.__XenDesktop?.shell!=='chromium'&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
    if(isLinuxDesktop)return false;
    /* Single-read GPU patch: copy srcCanvas (+ liveOv) ONCE into tiny local _starPatchCanvas,
       so WebKitGTK never reads the large spectrogram canvas twice per frame. */
@@ -6098,7 +6098,7 @@ class SpectralPaint{
   // clip to a locked channel. Use the same clipped sprite as the browser.
   const needsClip=cx<0||cx>=rect.width||cy<0||cy>=rect.height||
    (activeLane!=null&&(relY<pad||relY+pad>laneH));
-  const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+  const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&root.__XenDesktop?.shell!=='chromium'&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
   const maxHwCursorPx=isLinuxDesktop?48:124;
   const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=maxHwCursorPx?this.buildHwCursorCss(info,tool):'';
   if(hwCss){

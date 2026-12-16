@@ -1313,7 +1313,7 @@ function __xenForgeResolveCursor(spec){
  const gap=Math.max(rx,ry)+6,half=Math.ceil(gap+14+3),size=half*2+1;
  const eraseMode=!!spec.eraseMode,hideEllipse=!!spec.hideEllipse,showGrain=!!spec.showGrain,grainSize=Number(spec.grainSize??.5);
  const key=`${Math.round(rx*2)}|${Math.round(ry*2)}|${eraseMode?1:0}|${hideEllipse?1:0}|${showGrain?1:0}|${showGrain?Math.round(grainSize*20):0}`;
- const isLinuxDesktop=typeof window!=="undefined"&&Boolean(window.__XenDesktop?.isDesktop)&&/Linux/i.test((typeof navigator!=="undefined"&&(navigator.platform||navigator.userAgent))||"");
+ const isLinuxDesktop=typeof window!=="undefined"&&Boolean(window.__XenDesktop?.isDesktop)&&window.__XenDesktop?.shell!=="chromium"&&/Linux/i.test((typeof navigator!=="undefined"&&(navigator.platform||navigator.userAgent))||"");
  const maxHwSize=isLinuxDesktop?48:124;
  if(size<=maxHwSize&&typeof document!=="undefined"&&typeof document.createElement==="function"){
   let cached=__xenForgeHwCursorCache.get(key);

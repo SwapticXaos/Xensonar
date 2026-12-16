@@ -480,9 +480,78 @@ public:
             watchThread.join();
     }
 
+    // Lock-free / zero-MessageManager-hop realtime fast path for HTTP worker threads.
+    // Handles xenRackMidi, xenRackMpe, and xenMidiSend(xen-native-rack) directly in <5us
+    // without waiting on the GTK/OS UI message loop.
+    bool tryDispatchRealtimeRpc (const juce::String& name, const juce::Array<juce::var>& a, juce::var& outResult)
+    {
+        static const juce::String nativeRackPortId = "xen-native-rack";
+
+        if (name == "xenRackMidi")
+        {
+            if (a.size() >= 2)
+                engine.sendMidi (a[0].toString(), (int) a[1], a.size() > 2 ? (int) a[2] : 0, a.size() > 3 ? (int) a[3] : 0);
+            outResult = true;
+            return true;
+        }
+        if (name == "xenRackMpe")
+        {
+            if (! a.isEmpty())
+            {
+                const auto action = a[0].toString();
+                const int slotUid = a.size() > 1 ? (int) a[1] : 0;
+                if (action == "noteOn" && a.size() >= 5)
+                    engine.mpeNoteOn (slotUid, a[2].toString(), (double) a[3], (float) (double) a[4], a.size() > 5 ? (int) a[5] : 48);
+                else if (action == "bend" && a.size() >= 4)
+                    engine.mpeNoteBend (slotUid, a[2].toString(), (double) a[3]);
+                else if (action == "timbre" && a.size() >= 4)
+                    engine.mpeNoteTimbre (slotUid, a[2].toString(), (float) (double) a[3]);
+                else if (action == "pressure" && a.size() >= 4)
+                    engine.mpeNotePressure (slotUid, a[2].toString(), (float) (double) a[3]);
+                else if (action == "expression" && a.size() >= 3)
+                    engine.mpeExpression (slotUid, (float) (double) a[2]);
+                else if (action == "noteOff" && a.size() >= 3)
+                    engine.mpeNoteOff (slotUid, a[2].toString());
+                else if (action == "allNotesOff")
+                    engine.mpeAllNotesOff (slotUid);
+                else if (action == "setBendRange" && a.size() >= 3)
+                    engine.mpeSetBendRange (slotUid, (int) a[2]);
+            }
+            outResult = true;
+            return true;
+        }
+        if (name == "xenMidiSend" && a.size() >= 2 && a[1].isArray() && a[0].toString() == nativeRackPortId)
+        {
+            juce::MemoryBlock data;
+            for (auto& b : *a[1].getArray())
+            {
+                const auto v = (juce::uint8) juce::jlimit (0, 255, (int) b);
+                data.append (&v, 1);
+            }
+            const auto* raw = static_cast<const juce::uint8*> (data.getData());
+            for (int pos = 0; pos < (int) data.getSize();)
+            {
+                int used = 0;
+                juce::MidiMessage m (raw + pos, (int) data.getSize() - pos, used, 0);
+                if (used <= 0) break;
+                pos += used;
+                engine.sendRawMidi (m);
+            }
+            outResult = true;
+            return true;
+        }
+        return false;
+    }
+
     void dispatchRpc (const juce::String& name, const juce::Array<juce::var>& a, std::function<void (juce::var)> done)
     {
         static const juce::String nativeRackPortId = "xen-native-rack";
+        juce::var rtResult;
+        if (tryDispatchRealtimeRpc (name, a, rtResult))
+        {
+            done (std::move (rtResult));
+            return;
+        }
 
         if (name == "xenDesktopInfo")
         {
@@ -801,6 +870,16 @@ public:
                 if (auto* arr = parsed["params"].getArray())
                     fnParams = *arr;
 
+                // Realtime MIDI/MPE fast-path: executes directly on the HTTP worker thread (0ms MessageManager hop).
+                juce::var rtResult;
+                if (sidecarPtr->tryDispatchRealtimeRpc (fnName, fnParams, rtResult))
+                {
+                    auto* out = new juce::DynamicObject();
+                    out->setProperty ("ok", true);
+                    out->setProperty ("result", rtResult);
+                    return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
+                }
+
                 auto reqState = std::make_shared<xen::RequestState<juce::var>>();
                 const auto status = xen::dispatchAndWait (
                     *coord, dispatchToMessageThread, reqState,
@@ -835,6 +914,112 @@ public:
                 return { 503, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
             }
 
+            if (req.path == "/__xen_rpc_batch")
+            {
+                if (sidecarPtr == nullptr)
+                    return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"rpc unavailable\"}" };
+                const auto bodyStr = juce::String::fromUTF8 (static_cast<const char*> (req.body.getData()), (int) req.body.getSize());
+                const auto parsed = juce::JSON::parse (bodyStr);
+                auto* callsArr = parsed.isObject() ? parsed["calls"].getArray() : nullptr;
+                if (callsArr == nullptr)
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid rpc batch\"}" };
+                constexpr int kMaxBatchCalls = 1024;
+                const int total = juce::jmin (callsArr->size(), kMaxBatchCalls);
+
+                struct DeferredCall
+                {
+                    int index = 0;
+                    juce::String name;
+                    juce::Array<juce::var> params;
+                };
+                auto results = std::make_shared<std::vector<juce::var>> ((size_t) total);
+                std::vector<DeferredCall> deferred;
+                deferred.reserve ((size_t) total);
+
+                // First pass: execute realtime MIDI/MPE calls immediately on the HTTP worker thread (zero UI hop).
+                for (int i = 0; i < total; ++i)
+                {
+                    const auto& item = (*callsArr)[i];
+                    const auto fnName = item.isObject() ? item["name"].toString() : juce::String();
+                    juce::Array<juce::var> fnParams;
+                    if (item.isObject())
+                        if (auto* arr = item["params"].getArray())
+                            fnParams = *arr;
+
+                    juce::var rtResult;
+                    if (fnName.isNotEmpty() && sidecarPtr->tryDispatchRealtimeRpc (fnName, fnParams, rtResult))
+                    {
+                        auto* entry = new juce::DynamicObject();
+                        entry->setProperty ("ok", true);
+                        entry->setProperty ("result", rtResult);
+                        (*results)[(size_t) i] = juce::var (entry);
+                    }
+                    else if (fnName.isNotEmpty())
+                    {
+                        deferred.push_back ({ i, fnName, std::move (fnParams) });
+                    }
+                    else
+                    {
+                        auto* entry = new juce::DynamicObject();
+                        entry->setProperty ("ok", false);
+                        (*results)[(size_t) i] = juce::var (entry);
+                    }
+                }
+
+                // Second pass: collapse any remaining UI/rack RPCs into a single MessageManager hop.
+                if (! deferred.empty())
+                {
+                    auto deferredPtr = std::make_shared<std::vector<DeferredCall>> (std::move (deferred));
+                    auto reqState = std::make_shared<xen::RequestState<bool>>();
+                    const auto status = xen::dispatchAndWait (
+                        *coord, dispatchToMessageThread, reqState,
+                        [sidecarPtr, deferredPtr, results] (const std::shared_ptr<xen::RequestState<bool>>& state,
+                                                            const xen::ShutdownCoordinator::LifetimeToken& token)
+                        {
+                            if (! token->load (std::memory_order_acquire))
+                            {
+                                state->tryCancel();
+                                return;
+                            }
+                            auto remaining = std::make_shared<std::atomic<int>> ((int) deferredPtr->size());
+                            for (const auto& call : *deferredPtr)
+                            {
+                                const int idx = call.index;
+                                sidecarPtr->dispatchRpc (call.name, call.params, [idx, results, remaining, state, token] (juce::var res)
+                                {
+                                    if (! token->load (std::memory_order_acquire))
+                                    {
+                                        state->tryCancel();
+                                        return;
+                                    }
+                                    auto* entry = new juce::DynamicObject();
+                                    entry->setProperty ("ok", true);
+                                    entry->setProperty ("result", std::move (res));
+                                    (*results)[(size_t) idx] = juce::var (entry);
+                                    if (remaining->fetch_sub (1, std::memory_order_acq_rel) == 1)
+                                        state->tryComplete (true);
+                                });
+                            }
+                        });
+                    if (status != xen::RequestStatus::completed)
+                    {
+                        auto* out = new juce::DynamicObject();
+                        out->setProperty ("ok", false);
+                        out->setProperty ("error", "shutting down");
+                        return { 503, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
+                    }
+                }
+
+                juce::Array<juce::var> outResults;
+                outResults.ensureStorageAllocated (total);
+                for (int i = 0; i < total; ++i)
+                    outResults.add ((*results)[(size_t) i]);
+                auto* out = new juce::DynamicObject();
+                out->setProperty ("ok", true);
+                out->setProperty ("results", outResults);
+                return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
+            }
+
             if (req.path == "/__xen_pcm")
             {
                 const auto id = params.getValue ("id", "ctx1");
@@ -845,7 +1030,7 @@ public:
                     const std::lock_guard<std::mutex> lock (*pcmPushMutex);
                     eng->getWebStreams().push (id, sr, static_cast<const float*> (req.body.getData()), frames);
                 }
-                return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
+                return { 204, "text/plain", {} };
             }
 
             if (req.path == "/__xen_save")

@@ -91,10 +91,15 @@ void LocalServer::run()
         {
             const auto h = client->getRawSocketHandle();
             int one = 1;
+            int sockBuf = 1 << 20; // 1 MiB loopback send/recv buffers for multi-MB DSP & zero-stall PCM streaming
            #if JUCE_WINDOWS
             ::setsockopt ((SOCKET) h, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*> (&one), sizeof (one));
+            ::setsockopt ((SOCKET) h, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*> (&sockBuf), sizeof (sockBuf));
+            ::setsockopt ((SOCKET) h, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*> (&sockBuf), sizeof (sockBuf));
            #else
             ::setsockopt (h, IPPROTO_TCP, TCP_NODELAY, &one, sizeof (one));
+            ::setsockopt (h, SOL_SOCKET, SO_SNDBUF, &sockBuf, sizeof (sockBuf));
+            ::setsockopt (h, SOL_SOCKET, SO_RCVBUF, &sockBuf, sizeof (sockBuf));
            #endif
         }
         // A job cancelled before it starts must still release its connection.
@@ -177,6 +182,7 @@ static juce::String statusText (int status)
     switch (status)
     {
         case 200: return "OK";
+        case 204: return "No Content";
         case 400: return "Bad Request";
         case 403: return "Forbidden";
         case 404: return "Not Found";
@@ -195,12 +201,16 @@ bool LocalServer::sendResponse (juce::StreamingSocket& client, int status, const
 {
     const bool useKeepAlive = keepAlive && ! isShuttingDown();
     const bool isBin = (binaryBody != nullptr && binaryBody->getSize() > 0);
-    const size_t bodyLen = isBin ? binaryBody->getSize() : body.getNumBytesAsUTF8();
+    const bool isNoContent = (status == 204);
+    const size_t bodyLen = isNoContent ? 0 : (isBin ? binaryBody->getSize() : body.getNumBytesAsUTF8());
     juce::String header;
-    header << "HTTP/1.1 " << status << " " << statusText (status) << "\r\n"
-           << "Content-Type: " << mime << "\r\n"
-           << "Content-Length: " << (juce::int64) bodyLen << "\r\n"
-           << "Cache-Control: no-store\r\n"
+    header << "HTTP/1.1 " << status << " " << statusText (status) << "\r\n";
+    if (! isNoContent)
+    {
+        header << "Content-Type: " << mime << "\r\n"
+               << "Content-Length: " << (juce::int64) bodyLen << "\r\n";
+    }
+    header << "Cache-Control: no-store\r\n"
            << "Cross-Origin-Resource-Policy: same-origin\r\n"
            << "X-Content-Type-Options: nosniff\r\n";
     if (extraHeaders != nullptr)
@@ -256,7 +266,21 @@ static juce::StringPairArray parseHeaders (const juce::String& headerBlock)
 
 static bool isKeepAliveHotPostPath (const juce::String& path)
 {
-    return path == "/__xen_pcm" || path == "/__xen_rpc" || path == "/__xen_buffer" || path == "/__xen_selftest_trace";
+    return path == "/__xen_pcm"
+        || path == "/__xen_rpc"
+        || path == "/__xen_rpc_batch"
+        || path == "/__xen_buffer"
+        || path == "/__xen_blob"
+        || path == "/__xen_dsp_stretch"
+        || path == "/__xen_dsp_morph"
+        || path == "/__xen_dsp_extract"
+        || path == "/__xen_dsp_timbre"
+        || path == "/__xen_dsp_spectrogram"
+        || path == "/__xen_dsp_cancel"
+        || path == "/__xen_encode_flac"
+        || path == "/__xen_decode"
+        || path == "/__xen_vst_render"
+        || path == "/__xen_selftest_trace";
 }
 
 bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String& path, const juce::String& query,
@@ -311,7 +335,7 @@ bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 contentLength = lenStr.getLargeIntValue();
     const bool toTempFile = (path == "/__xen_save");
-    const bool toMemory   = (path == "/__xen_rpc" || path == "/__xen_pcm" || path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_dsp_cancel" || path == "/__xen_encode_flac" || path == "/__xen_decode" || path == "/__xen_vst_render");
+    const bool toMemory   = (path == "/__xen_rpc" || path == "/__xen_rpc_batch" || path == "/__xen_pcm" || path == "/__xen_buffer" || path == "/__xen_blob" || path == "/__xen_dsp_stretch" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_dsp_cancel" || path == "/__xen_encode_flac" || path == "/__xen_decode" || path == "/__xen_vst_render");
     if (! toTempFile && ! toMemory)
     {
         sendResponse (client, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
@@ -319,7 +343,7 @@ bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
     }
     const juce::int64 maxBytes = (path == "/__xen_dsp_cancel")
         ? (64LL * 1024)
-        : ((path == "/__xen_rpc" || path == "/__xen_pcm")
+        : ((path == "/__xen_rpc" || path == "/__xen_rpc_batch" || path == "/__xen_pcm")
             ? (16LL * 1024 * 1024)
             : ((toTempFile || path == "/__xen_decode" || path == "/__xen_encode_flac" || path == "/__xen_dsp_morph" || path == "/__xen_dsp_extract" || path == "/__xen_dsp_timbre" || path == "/__xen_dsp_spectrogram" || path == "/__xen_vst_render") ? (512LL * 1024 * 1024) : (256LL * 1024 * 1024)));
     if (contentLength < 0 || contentLength > maxBytes)
@@ -396,7 +420,8 @@ bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         requestBuffer.setSize (0, false);
     }
 
-    juce::HeapBlock<char> chunk (65536);
+    constexpr juce::int64 kReadChunkBytes = 262144; // 256 KiB read chunks cut syscalls 4x on multi-MB DSP/FLAC uploads
+    juce::HeapBlock<char> chunk ((size_t) kReadChunkBytes);
     int idleSlices = 0;
     while (received < contentLength && ! shuttingDown.load (std::memory_order_acquire))
     {
@@ -410,7 +435,7 @@ bool LocalServer::handlePost (juce::StreamingSocket& client, const juce::String&
         if (ready < 0)
             break;
         idleSlices = 0;
-        const int want = (int) std::min<juce::int64> (65536, contentLength - received);
+        const int want = (int) std::min<juce::int64> (kReadChunkBytes, contentLength - received);
         const int n = client.read (chunk.getData(), want, false);
         if (n <= 0)
             break;

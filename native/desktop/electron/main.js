@@ -25,9 +25,17 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('enable-webgl');
-if (IS_SELFTEST) {
+if (IS_SELFTEST || process.env.XEN_DISABLE_GPU === '1') {
   app.commandLine.appendSwitch('disable-gpu');
   app.commandLine.appendSwitch('disable-dev-shm-usage');
+} else if (process.platform === 'linux') {
+  // Native Linux GPU rasterization, zero-copy canvas texture upload, and automatic Wayland/X11 selection
+  // (eliminates XWayland compositor copy latency & software 2D raster stalls on Linux desktops).
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-zero-copy');
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  app.commandLine.appendSwitch('enable-features', 'CanvasOopRasterization,WaylandWindowDecorations');
 }
 
 const configDir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'XenSonar');
@@ -85,7 +93,16 @@ let engineInfo = null;
 let mainWindow = null;
 let dragOrigin = null;
 let saveBoundsTimer = null;
+let windowStateTimer = null;
+let cachedBridgeSource = null;
 let quitting = false;
+
+function getCachedBridgeSource() {
+  if (cachedBridgeSource !== null) return cachedBridgeSource;
+  const bridgePath = resolveResource('Resources/desktop_bridge.js');
+  cachedBridgeSource = bridgePath && fs.existsSync(bridgePath) ? fs.readFileSync(bridgePath, 'utf8') : '';
+  return cachedBridgeSource;
+}
 
 function getWindowState(win) {
   if (!win || win.isDestroyed()) {
@@ -111,7 +128,19 @@ function sendToPage(event, payload) {
 }
 
 function notifyWindowState() {
+  if (windowStateTimer) {
+    clearTimeout(windowStateTimer);
+    windowStateTimer = null;
+  }
   sendToPage('xenWindowState', getWindowState(mainWindow));
+}
+
+function scheduleWindowStateNotify() {
+  if (windowStateTimer) return;
+  windowStateTimer = setTimeout(() => {
+    windowStateTimer = null;
+    sendToPage('xenWindowState', getWindowState(mainWindow));
+  }, 32);
 }
 
 function scheduleSaveBounds() {
@@ -283,9 +312,12 @@ function createWindow(info) {
   win.on('leave-full-screen', notifyWindowState);
   win.on('focus', notifyWindowState);
   win.on('blur', notifyWindowState);
-  win.on('resize', () => { scheduleSaveBounds(); notifyWindowState(); });
-  win.on('move', () => { scheduleSaveBounds(); notifyWindowState(); });
-  win.on('closed', () => { mainWindow = null; });
+  win.on('resize', () => { scheduleSaveBounds(); scheduleWindowStateNotify(); });
+  win.on('move', () => { scheduleSaveBounds(); scheduleWindowStateNotify(); });
+  win.on('closed', () => {
+    if (windowStateTimer) { clearTimeout(windowStateTimer); windowStateTimer = null; }
+    mainWindow = null;
+  });
   if (IS_SELFTEST) {
     win.webContents.on('render-process-gone', (_ev, details) => {
       xenLog(`XEN-WEBVIEW render-process-gone reason=${details && details.reason} exitCode=${details && details.exitCode}`);
@@ -319,15 +351,27 @@ function createWindow(info) {
 }
 
 ipcMain.on('xen-bootstrap-sync', (event) => {
-  const bridgePath = resolveResource('Resources/desktop_bridge.js');
   event.returnValue = {
     token: engineInfo ? engineInfo.token : '',
     rootUrl: engineInfo ? engineInfo.rootUrl : '',
     url: engineInfo ? engineInfo.url : '',
     selfTest: IS_SELFTEST,
-    bridgeSource: bridgePath && fs.existsSync(bridgePath) ? fs.readFileSync(bridgePath, 'utf8') : '',
+    bridgeSource: getCachedBridgeSource(),
     selfTestSource: engineInfo ? buildSelfTestScript(engineInfo.url) : ''
   };
+});
+
+// Fire-and-forget fast window drag: avoids Promise IPC round-trip on every pointermove pixel.
+ipcMain.on('xen-window-drag-to', (_event, dx, dy) => {
+  const win = mainWindow;
+  if (!win || win.isDestroyed() || win.isFullScreen()) return;
+  if (!dragOrigin) {
+    const [wx, wy] = win.getPosition();
+    dragOrigin = { x: wx, y: wy };
+  }
+  const nx = Math.round(dragOrigin.x + Number(dx || 0));
+  const ny = Math.round(dragOrigin.y + Number(dy || 0));
+  win.setPosition(nx, ny);
 });
 
 ipcMain.handle('xen-shell-call', async (_event, { name, params }) => {
@@ -462,6 +506,8 @@ app.on('window-all-closed', () => {
 app.whenReady().then(async () => {
   if (!singleInstanceOk) return;
   try {
+    // Pre-warm desktop_bridge.js in memory while the JUCE engine boots in parallel.
+    getCachedBridgeSource();
     const info = await startEngine();
     createWindow(info);
   } catch (err) {

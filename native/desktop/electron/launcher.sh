@@ -28,6 +28,13 @@ APP_PATH="${RUNTIME_DIR}/resources/app"
 ENGINE_BIN="${RUNTIME_DIR}/resources/engine/XenSonar-Engine"
 export XEN_ENGINE_BIN="${XEN_ENGINE_BIN:-${ENGINE_BIN}}"
 
+# Low-latency Linux desktop audio defaults (PipeWire 256@48kHz = 5.33ms quantum, PulseAudio 12ms).
+# Always respects explicit user overrides and stays untouched during headless CI self-tests.
+if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
+  export PIPEWIRE_LATENCY="${PIPEWIRE_LATENCY:-256/48000}"
+  export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-12}"
+fi
+
 # Use Chromium's setuid sandbox when properly configured (root:root 4755 in .deb);
 # in portable installs or restricted user-namespace environments, fall back cleanly to --no-sandbox
 # (safe here because XenSonar only loads its own local 127.0.0.1 studio document).

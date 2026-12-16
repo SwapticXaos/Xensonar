@@ -217,3 +217,4 @@ fluid04_07_engine_isolation.test.cjs
 fluid08_12_workflow_feel.test.cjs
 desktop_chromium_shell_and_brakes.test.cjs
 megacook_perf_and_play_agent.test.cjs
+desktop_10x_linux_fluidity.test.cjs

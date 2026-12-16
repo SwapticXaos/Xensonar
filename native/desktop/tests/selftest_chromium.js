@@ -70,6 +70,25 @@ try {
     && flacBytes[0] === 0x66 && flacBytes[1] === 0x4c && flacBytes[2] === 0x61 && flacBytes[3] === 0x43;
   r.flacBytes = flacBytes.length;
 
+  // Verify /__xen_rpc_batch + lock-free worker-thread MIDI/MPE fast path
+  stage('rpc-batch-fastpath');
+  const batchResp = await fetch('/__xen_rpc_batch', {
+    method: 'POST',
+    headers: { 'X-Xen-Token': window.__xenDesktopToken || '', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      calls: [
+        { name: 'xenRackMpe', params: ['bend', 0, 'probe-v1', 440] },
+        { name: 'xenRackMidi', params: ['cc', 1, 74, 64] }
+      ]
+    })
+  });
+  const batchJson = batchResp.ok ? await batchResp.json() : null;
+  r.batchRpcOk = Boolean(
+    batchJson && batchJson.ok === true
+    && Array.isArray(batchJson.results) && batchJson.results.length === 2
+    && batchJson.results[0]?.ok === true && batchJson.results[1]?.ok === true
+  );
+
   // Verify native save bridge selftest
   stage('native-save');
   const saveRes = desktop
@@ -95,6 +114,7 @@ try {
     && r.workletPeak > 0.2
     && r.dspEngine === 'native-cpp' && r.dspFrames === 6144
     && r.flacOk
+    && r.batchRpcOk
     && r.saveOk
     && realErrors.length === 0
   );

@@ -309,10 +309,14 @@ void AudioEngine::addPluginInternal (SlotKind kind, const juce::PluginDescriptio
                 auto inj = std::make_unique<SlotMidiInjector>();
                 inj->prepareToPlay (rate > 0.0 ? rate : 48000.0, block > 0 ? block : 512);
                 slot.midiInjector = inj.get();
+                slot.midiQueue = inj->getQueue();
                 slot.midiInjectorNode = graph.addNode (std::move (inj))->nodeID;
             }
             slot.description = desc;
-            slots.push_back (slot);
+            {
+                std::lock_guard<std::mutex> lock (slotRegistryMutex);
+                slots.push_back (slot);
+            }
             rebuildConnections();
             if (! restoring) saveState();
             if (onRackChanged) onRackChanged();
@@ -325,18 +329,27 @@ void AudioEngine::removeSlot (int uid)
 {
     auto it = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
     if (it == slots.end()) return;
-    if (it->kind == SlotKind::instrument)
+    const auto kind = it->kind;
+    const auto nodeId = it->node;
+    const auto midiNodeId = it->midiInjectorNode;
+    const bool hasMidiInjector = (it->midiInjector != nullptr);
+    if (kind == SlotKind::instrument)
     {
         mpeAllNotesOff (uid);
         {
             std::lock_guard<std::mutex> lock (mpeMutex);
             mpeSlots.erase (uid);
         }
-        if (it->midiInjector != nullptr)
-            graph.removeNode (it->midiInjectorNode);
     }
-    graph.removeNode (it->node);
-    slots.erase (it);
+    {
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        auto lockedIt = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
+        if (lockedIt != slots.end())
+            slots.erase (lockedIt);
+    }
+    if (kind == SlotKind::instrument && hasMidiInjector)
+        graph.removeNode (midiNodeId);
+    graph.removeNode (nodeId);
     rebuildConnections();
     saveState();
     if (onRackChanged) onRackChanged();
@@ -357,7 +370,11 @@ void AudioEngine::moveSlot (int uid, int delta)
         if (slots[(size_t) i].kind == kind) { target = i; ++step; }
     }
     if (target == index) return;
-    std::swap (slots[(size_t) index], slots[(size_t) target]);
+    {
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        if (index >= 0 && target >= 0 && (size_t) index < slots.size() && (size_t) target < slots.size())
+            std::swap (slots[(size_t) index], slots[(size_t) target]);
+    }
     rebuildConnections();
     saveState();
     if (onRackChanged) onRackChanged();
@@ -455,8 +472,9 @@ void AudioEngine::sendMidi (const juce::String& type, int channel, int a, int b)
 bool AudioEngine::hasInstrumentSlot (int slotUid) const
 {
     if (slotUid <= 0) return false;
+    std::lock_guard<std::mutex> lock (slotRegistryMutex);
     for (const auto& s : slots)
-        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiQueue != nullptr)
             return true;
     return false;
 }
@@ -468,13 +486,22 @@ void AudioEngine::sendMidiToSlot (int slotUid, const juce::MidiMessage& m)
         sendRawMidi (m);
         return;
     }
-    for (auto& s : slots)
+    std::shared_ptr<xen::SlotMidiQueue> q;
     {
-        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        for (const auto& s : slots)
         {
-            s.midiInjector->enqueue (m);
-            return;
+            if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiQueue != nullptr)
+            {
+                q = s.midiQueue;
+                break;
+            }
         }
+    }
+    if (q != nullptr)
+    {
+        const double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        q->push (m.getRawData(), (size_t) m.getRawDataSize(), stamp);
     }
 }
 

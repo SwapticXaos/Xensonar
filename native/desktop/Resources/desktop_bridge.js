@@ -445,6 +445,7 @@
     registerProcessor('xen-desktop-tap',XenDesktopTap);`;
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
   const MAX_PCM_IN_FLIGHT = 3;
+  const MAX_PCM_PENDING = 4;
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   function releaseTap(ctx) {
@@ -454,6 +455,8 @@
     t.closed = true;
     taps.delete(ctx);
     allTaps.delete(t);
+    if (t.pcmPending) t.pcmPending.length = 0;
+    t.pcmScratch = null;
     if (t.onStateChange && typeof ctx.removeEventListener === 'function') {
       try { ctx.removeEventListener('statechange', t.onStateChange); } catch (_) {}
       t.onStateChange = null;
@@ -482,6 +485,46 @@
         if (t.closed || !t.node || !(f32 instanceof Float32Array) || !f32.buffer.byteLength) return;
         try { node.port.postMessage({ recycle: f32 }, [f32.buffer]); } catch (_) {}
       };
+      const pcmUrl = '/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate));
+      const flushElectronPcm = () => {
+        if (t.closed || t.ctx?.state === 'closed' || !routeOn || !t.pcmPending.length) return;
+        if (t.inFlight >= MAX_PCM_IN_FLIGHT) return;
+        const headers = t.pcmHeaders || (t.pcmHeaders = { 'X-Xen-Token': window.__xenDesktopToken, 'Content-Type': 'application/octet-stream' });
+        if (t.pcmPending.length === 1) {
+          // Zero-copy fast path: stream AudioWorklet Float32Array directly and recycle on completion.
+          const f32 = t.pcmPending.shift();
+          t.inFlight++;
+          fetch(pcmUrl, { method: 'POST', headers, body: f32 })
+            .catch(() => {})
+            .finally(() => {
+              recycle(f32);
+              t.inFlight = Math.max(0, t.inFlight - 1);
+              if (t.pcmPending.length) flushElectronPcm();
+            });
+          return;
+        }
+        // Coalesce queued chunks into a single reusable scratch Float32Array (zero per-chunk heap churn).
+        let totalFloats = 0;
+        for (let i = 0; i < t.pcmPending.length; i++) totalFloats += t.pcmPending[i].length;
+        if (!t.pcmScratch || t.pcmScratch.length < totalFloats) {
+          t.pcmScratch = new Float32Array(totalFloats);
+        }
+        let off = 0;
+        while (t.pcmPending.length) {
+          const ch = t.pcmPending.shift();
+          t.pcmScratch.set(ch, off);
+          off += ch.length;
+          recycle(ch);
+        }
+        const slice = t.pcmScratch.subarray(0, off);
+        t.inFlight++;
+        fetch(pcmUrl, { method: 'POST', headers, body: slice })
+          .catch(() => {})
+          .finally(() => {
+            t.inFlight = Math.max(0, t.inFlight - 1);
+            if (t.pcmPending.length) flushElectronPcm();
+          });
+      };
       node.port.onmessage = e => {
         const f32 = e.data;
         if (t.closed || t.ctx?.state === 'closed' || !routeOn) {
@@ -490,18 +533,14 @@
         }
         if (window.__xenDesktopRuntime === 'electron' && window.__xenDesktopToken && typeof fetch === 'function') {
           if (t.inFlight >= MAX_PCM_IN_FLIGHT) {
-            recycle(f32);
+            if (t.pcmPending.length >= MAX_PCM_PENDING) {
+              recycle(t.pcmPending.shift());
+            }
+            t.pcmPending.push(f32);
             return;
           }
-          const payload = new Uint8Array(f32.byteLength);
-          payload.set(new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength));
-          recycle(f32);
-          t.inFlight++;
-          fetch('/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate)), {
-            method: 'POST',
-            headers: { 'X-Xen-Token': window.__xenDesktopToken, 'Content-Type': 'application/octet-stream' },
-            body: payload
-          }).catch(() => {}).finally(() => { t.inFlight = Math.max(0, t.inFlight - 1); });
+          t.pcmPending.push(f32);
+          flushElectronPcm();
           return;
         }
         const b = backend();
@@ -523,7 +562,7 @@
     if (typeof ctx.addEventListener === 'function') {
       try { ctx.addEventListener('statechange', onStateChange); } catch (_) {}
     }
-    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, onStateChange, id: 'ctx' + (++streamSeq) };
+    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, pcmPending: [], pcmScratch: null, pcmHeaders: null, onStateChange, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
     if (routeOn) ensureTapWorklet(t);
     return t;
@@ -816,12 +855,19 @@
       (typeof window.__XenBoot.isBooting === 'function' && window.__XenBoot.isBooting())
       || (typeof window.__XenBoot.isHolding === 'function' && window.__XenBoot.isHolding())
     ));
+    // Chromium V8 compiles lazy room chunks ~5x faster than WebKitGTK JSC, so Electron can
+    // prewarm rooms far earlier right after boot while still yielding instantly to user input/playback.
+    const isElectronShell = window.__xenDesktopRuntime === 'electron';
+    const prewarmStartDelayMs = isElectronShell ? 350 : 1800;
+    const prewarmStepDelayMs = isElectronShell ? 150 : 850;
+    const prewarmBusyRetryMs = isElectronShell ? 450 : 1200;
+    const prewarmInputCooldownMs = isElectronShell ? 380 : 1400;
     const isPlaybackOrInputBusy = () => {
       if (window.__xenDesktopSelfTest || window.__xenSelfTestReport || document.hidden) return true;
       if (isBootActive()) return true;
       if ((window.__xenNativeAudioPressure || 0) > 0.15) return true;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return true;
-      if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < 1400) return true;
+      if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < prewarmInputCooldownMs) return true;
       return false;
     };
     const scheduleNext = (delayMs) => {
@@ -836,26 +882,26 @@
         prewarmScheduled = false;
         // Skip during automated self-tests, active boot mandala/restoration, playback/playheads, user gestures, or audio load
         if (isPlaybackOrInputBusy()) {
-          scheduleNext(1200);
+          scheduleNext(prewarmBusyRetryMs);
           return;
         }
         const run = () => {
           if (isPlaybackOrInputBusy()) {
-            scheduleNext(1200);
+            scheduleNext(prewarmBusyRetryMs);
             return;
           }
           while (prewarmIdx < prewarmQueue.length) {
             const [kind, key] = prewarmQueue[prewarmIdx++];
             if (warmOne(kind, key)) break;
           }
-          if (prewarmIdx < prewarmQueue.length) scheduleNext(850);
+          if (prewarmIdx < prewarmQueue.length) scheduleNext(prewarmStepDelayMs);
           else {
             detachInputTrackers();
             maybeDetachHoverPrefetch();
           }
         };
         if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(run, { timeout: 800 });
+          window.requestIdleCallback(run, { timeout: isElectronShell ? 400 : 800 });
         } else {
           run();
         }
@@ -895,9 +941,9 @@
       prewarmStarted = true;
       const readyPromise = window.__XenBoot && window.__XenBoot.whenReady;
       if (readyPromise && typeof readyPromise.then === 'function') {
-        readyPromise.then(() => scheduleNext(1800), () => scheduleNext(1800));
+        readyPromise.then(() => scheduleNext(prewarmStartDelayMs), () => scheduleNext(prewarmStartDelayMs));
       } else {
-        scheduleNext(1800);
+        scheduleNext(prewarmStartDelayMs);
       }
     };
     window.addEventListener('load', startPrewarmAfterBoot, { once: true });

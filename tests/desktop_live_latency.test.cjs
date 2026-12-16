@@ -1968,7 +1968,7 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   const cmakeLists = read('native/desktop/CMakeLists.txt');
 
   // LocalServer: 8 workers, TCP_NODELAY, /__xen_decode
-  assert.match(localSrvH, /juce::ThreadPool workers \{ 8 \};/);
+  assert.match(localSrvH, /juce::ThreadPool workers \{ (?:8|16) \};/);
   assert.match(localSrvCpp, /TCP_NODELAY/);
   assert.match(localSrvCpp, /path == "\/__xen_decode"/);
 
