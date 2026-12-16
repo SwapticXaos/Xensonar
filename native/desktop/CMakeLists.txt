@@ -3,10 +3,11 @@
 # Build:  cmake -S native/desktop -B build/desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build/desktop
 # JUCE:   fetched (tag below) unless -DXEN_JUCE_DIR=/path/to/JUCE is given.
 cmake_minimum_required(VERSION 3.22)
-project(XenSonarDesktop VERSION 0.2.14 LANGUAGES C CXX)
+project(XenSonarDesktop VERSION 0.2.15 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
+  enable_language(OBJCXX)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 endif()
 
@@ -81,6 +82,7 @@ juce_add_gui_app(XenSonarDesktop
   NEEDS_CURL FALSE
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "XenSonar records audio inputs when you ask it to."
+  PLIST_TO_MERGE "<plist><dict><key>NSAppSleepDisabled</key><true/></dict></plist>"
   PLUGINHOST_AU TRUE)
 
 juce_generate_juce_header(XenSonarDesktop)
@@ -97,6 +99,10 @@ target_sources(XenSonarDesktop PRIVATE
   Source/LinuxWindowState.cpp
   Source/WebAudioOutput.cpp
   Source/WebViewDrawing.cpp)
+
+if(APPLE)
+  target_sources(XenSonarDesktop PRIVATE Source/MacOSActivity.mm)
+endif()
 
 # Linux (DESKTOP-LAT-02): a small GStreamer plugin gives WebKitGTK's Web Audio a low-latency sink. It is compiled into
 # the binary and written to the user's cache at start (WebAudioOutput.cpp). Needs libgstreamer1.0-dev to build;

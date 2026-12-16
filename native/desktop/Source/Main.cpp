@@ -14,6 +14,7 @@
 #include "WebAudioOutput.h"
 #include "WebViewDrawing.h"
 #include "LinuxWindowState.h"
+#include "MacOSActivity.h"
 #include "xg_stretch.h"
 #include "xg_morph.h"
 #include "xg_extract.h"
@@ -388,6 +389,7 @@ public:
 
     void initialise (const juce::String&) override
     {
+        macActivity = std::make_unique<MacOSActivity>();
         xenLog ("start " + getApplicationVersion() + " on " + juce::SystemStats::getOperatingSystemName());
        #if JUCE_LINUX
         // Native pop-ups of the page (<select> lists) are drawn by GTK in the desktop's theme: a light theme put the app's
@@ -1029,6 +1031,7 @@ public:
         server = nullptr;
         engine = nullptr;
         spectrogramJobs.reset();
+        macActivity.reset();
     }
 
     void systemRequestedQuit() override
@@ -1066,6 +1069,7 @@ public:
 private:
     bool quitRetryScheduled = false;
     bool linuxIntegrationTriggered = false;
+    std::unique_ptr<MacOSActivity> macActivity;
     std::shared_ptr<xen::SpectrogramJobRegistry> spectrogramJobs;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;

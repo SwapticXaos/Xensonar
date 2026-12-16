@@ -155,10 +155,14 @@ jobs:
           Register-PackageSource -ProviderName NuGet -Name nugetRepository -Location https://www.nuget.org/api/v2 -Force -ErrorAction SilentlyContinue | Out-Null
           Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.3485.44 -Source nugetRepository -Force
       - name: configure + build
+        shell: pwsh
         run: |
-          cmake -S native/desktop -B build -G "Visual Studio 17 2022" -A x64 -DXEN_JUCE_TAG=%JUCE_TAG%
+          $sha = $env:GITHUB_SHA.Substring(0, 7)
+          $buildId = "$((Get-Date).ToUniversalTime().ToString('yyyyMMdd.HHmm')).r${{ github.run_number }}.$sha"
+          cmake -S native/desktop -B build -G "Visual Studio 17 2022" -A x64 -DXEN_JUCE_TAG=$env:JUCE_TAG -DXEN_BUILD_ID="$buildId"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release --parallel
-        shell: cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: start test (the app starts, the page loads; report written to a file, a GUI app has no console)
         shell: pwsh
         run: |
@@ -214,7 +218,8 @@ jobs:
           node tools/build.cjs
       - name: "configure + build (universal: Apple silicon + Intel)"
         run: |
-          cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          BUILD_ID="$(date -u +%Y%m%d.%H%M).r${{ github.run_number }}.${GITHUB_SHA::7}"
+          cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID" "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
           cmake --build build --config Release --parallel -- -quiet
       - name: start test (the app starts, the page loads)
         run: |

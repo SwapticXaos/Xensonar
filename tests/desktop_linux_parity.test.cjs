@@ -1205,3 +1205,89 @@ test('WebKit URL policy does not install in an unexpected document or iframe', (
     assert.equal(AudioWorklet.prototype.addModule,original);
   }
 });
+
+test('desktop parity v0.2.15: macOS App Nap opt-out, cross-platform restartApp, full prewarm queue, and consistent CI build IDs', () => {
+  const cmake = read('native/desktop/CMakeLists.txt');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const macH = read('native/desktop/Source/MacOSActivity.h');
+  const macMm = read('native/desktop/Source/MacOSActivity.mm');
+  const webOutCpp = read('native/desktop/Source/WebAudioOutput.cpp');
+  const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
+  const workflow = read('.github/workflows/desktop.yml');
+
+  // 1. macOS App Nap prevention (Info.plist + NSProcessInfo latency-critical activity token)
+  assert.match(cmake, /enable_language\(OBJCXX\)/);
+  assert.match(cmake, /PLIST_TO_MERGE\s+"<plist><dict><key>NSAppSleepDisabled<\/key><true\/><\/dict><\/plist>"/);
+  assert.match(cmake, /Source\/MacOSActivity\.mm/);
+  assert.match(macH, /class MacOSActivity/);
+  assert.match(macMm, /NSActivityUserInitiatedAllowingIdleSystemSleep/);
+  assert.match(macMm, /NSActivityLatencyCritical/);
+  assert.match(macMm, /beginActivityWithOptions:/);
+  assert.match(macMm, /endActivity:/);
+  assert.match(mainCpp, /#include "MacOSActivity\.h"/);
+  assert.match(mainCpp, /macActivity = std::make_unique<MacOSActivity>\(\);/);
+  assert.match(mainCpp, /macActivity\.reset\(\);/);
+
+  // 2. Cross-platform restartApp() (Linux with or without GST sink, macOS, Windows)
+  assert.match(webOutCpp, /void WebAudioOutput::restartApp\(\)[\s\S]*?#if JUCE_LINUX\b/);
+  assert.match(webOutCpp, /#elif JUCE_MAC[\s\S]*?open -n/);
+  assert.match(webOutCpp, /#elif JUCE_WINDOWS[\s\S]*?_getpid\(\)/);
+
+  // 3. Complete Desktop idle prewarm queue includes wave-analysis, forge-emilia, forge-workflow, package-station, sound-recipe-export
+  for (const chunk of ['wave-analysis', 'forge-emilia', 'forge-workflow', 'package-station', 'sound-recipe-export']) {
+    assert.match(bridgeJs, new RegExp(`\\['chunk',\\s*'${chunk}'\\]`));
+  }
+
+  // 4. All three desktop CI jobs pass -DXEN_BUILD_ID
+  const buildIdMatches = workflow.match(/-DXEN_BUILD_ID=/g) || [];
+  assert.equal(buildIdMatches.length, 3, 'Linux, Windows, and macOS CI builds must all receive -DXEN_BUILD_ID');
+});
+
+test('PsyEngine flushes pending rAF-batched parameter changes immediately before noteOn without duplicate sends', () => {
+  const src = read('src/post-oct/034-xen-room-psylab.js');
+  const start = src.indexOf('class PsyEngine{');
+  const end = src.indexOf('/* Offline render of the same processor:', start);
+  assert.ok(start > 0 && end > start, 'PsyEngine class definition must be present');
+
+  const posted = [];
+  let nextRaf = 1;
+  const rafs = new Map();
+  const sandbox = {
+    Map,
+    Array,
+    Number,
+    Error,
+    defaultParams: () => new Array(56).fill(0),
+    requestAnimationFrame: (cb) => { const id = nextRaf++; rafs.set(id, cb); return id; },
+    cancelAnimationFrame: (id) => { rafs.delete(id); },
+    setTimeout: () => 0,
+  };
+  vm.runInNewContext(`${src.slice(start, end)}; globalThis.PsyEngine = PsyEngine;`, sandbox, { filename: 'psy_engine_extract.js' });
+
+  const engine = new sandbox.PsyEngine({ visual: false });
+  engine.node = { port: { postMessage: (m) => posted.push(m) } };
+
+  // Set macro 37 and another param, then immediately trigger noteOn before rAF fires
+  engine.setParam(37, 0.82);
+  engine.setParam(12, 0.35);
+  assert.equal(posted.length, 0, 'setParam stays rAF-batched until frame or noteOn');
+  assert.equal(rafs.size, 1, 'rAF scheduled');
+
+  engine.noteOn(1, 440, 0.9);
+  assert.equal(rafs.size, 0, 'noteOn cancels pending rAF after flushing');
+  assert.deepEqual(JSON.parse(JSON.stringify(posted)), [
+    { t: 'p', i: 37, v: 0.82 },
+    { t: 'p', i: 12, v: 0.35 },
+    { t: 'on', id: 1, hz: 440, vel: 0.9 },
+  ]);
+
+  // setAll cancels any pending rAF so stale queued params never arrive after a patch switch
+  posted.length = 0;
+  engine.setParam(37, 0.11);
+  assert.equal(rafs.size, 1);
+  engine.setAll(new Array(56).fill(0.5));
+  assert.equal(rafs.size, 0, 'setAll cancels pending rAF');
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].t, 'all');
+});
+

@@ -419,10 +419,11 @@ class PsyEngine{
    for(const m of this.queue)node.port.postMessage(m);this.queue.length=0;return node})();
   try{return await this.starting}finally{this.starting=null}}
  send(m){if(this.node)this.node.port.postMessage(m);else{this.queue.push(m);if(this.queue.length>64)this.queue.shift();void this.ensure().catch(()=>{})}}
+ flushPending(){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}if(!this.node||!this.pending.size)return;for(const[k,val]of this.pending)this.node.port.postMessage({t:'p',i:k,v:val});this.pending.clear()}
  setParam(i,v){this.params[i]=v;if(!this.node)return;this.pending.set(i,v);if(!this.raf)this.raf=requestAnimationFrame(()=>{this.raf=0;if(!this.node)return;for(const[k,val]of this.pending)this.node.port.postMessage({t:'p',i:k,v:val});this.pending.clear()})}
- setAll(params){this.params=params.slice();this.pending.clear();if(this.node)this.node.port.postMessage({t:'all',v:this.params})}
+ setAll(params){this.params=params.slice();if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}this.pending.clear();if(this.node)this.node.port.postMessage({t:'all',v:this.params})}
  setRes(hz){this.res=hz.slice();if(this.node)this.node.port.postMessage({t:'res',hz:this.res})}
- noteOn(id,hz,vel){this.send({t:'on',id,hz,vel})}
+ noteOn(id,hz,vel){this.flushPending();this.send({t:'on',id,hz,vel})}
  noteOff(id,fast){if(this.node)this.node.port.postMessage(fast?{t:'off',id,fast:1}:{t:'off',id});else this.queue=this.queue.filter(m=>!(m.t==='on'&&m.id===id))}
  bend(id,hz){if(this.node)this.node.port.postMessage({t:'bend',id,hz})}
  allOff(){this.queue.length=0;if(this.node)this.node.port.postMessage({t:'alloff'})}

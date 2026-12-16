@@ -719,6 +719,11 @@
       ['chunk', 'wave-spaint'],
       ['chunk', 'forge-fractalia'],
       ['chunk', 'forge-stamps'],
+      ['chunk', 'wave-analysis'],
+      ['chunk', 'forge-emilia'],
+      ['chunk', 'forge-workflow'],
+      ['chunk', 'package-station'],
+      ['chunk', 'sound-recipe-export'],
     ];
     let prewarmIdx = 0;
     let prewarmScheduled = false;

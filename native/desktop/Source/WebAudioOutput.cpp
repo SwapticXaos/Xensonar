@@ -1,10 +1,19 @@
 #include "WebAudioOutput.h"
 #include "Log.h"
 
-#if JUCE_LINUX && XEN_HAVE_GST_SINK
- #include "BinaryData.h"
+#if JUCE_LINUX
+ #if XEN_HAVE_GST_SINK
+  #include "BinaryData.h"
+ #endif
  #include <spawn.h>
+ #include <unistd.h>
  extern char** environ;
+#elif JUCE_MAC
+ #include <spawn.h>
+ #include <unistd.h>
+ extern char** environ;
+#elif JUCE_WINDOWS
+ #include <process.h>
 #endif
 
 namespace
@@ -97,7 +106,7 @@ juce::String WebAudioOutput::confirmedSink()
 
 void WebAudioOutput::restartApp()
 {
-   #if JUCE_LINUX && XEN_HAVE_GST_SINK
+   #if JUCE_LINUX
     // a shell waits until this instance has quit (one instance at a time) and any active update finishes, then starts XenSonar again
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
     const auto pid = std::to_string ((long) getpid());
@@ -117,6 +126,28 @@ void WebAudioOutput::restartApp()
     unsetenv ("XEN_WEBAUDIO_PERIOD_MS");
     pid_t child = 0;
     if (posix_spawn (&child, "/bin/sh", nullptr, nullptr, const_cast<char* const*> (argv), environ) == 0)
+        juce::JUCEApplication::getInstance()->systemRequestedQuit();
+   #elif JUCE_MAC
+    const auto app = juce::File::getSpecialLocation (juce::File::currentApplicationFile).getFullPathName().toStdString();
+    const auto pid = std::to_string ((long) getpid());
+    const char* argv[] = {
+        "/bin/sh", "-c",
+        "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; "
+        "sleep 0.25; "
+        "if [ -d \"$0\" ]; then exec /usr/bin/open -n \"$0\"; else exec \"$0\"; fi",
+        app.c_str(), pid.c_str(), nullptr
+    };
+    pid_t child = 0;
+    if (posix_spawn (&child, "/bin/sh", nullptr, nullptr, const_cast<char* const*> (argv), environ) == 0)
+        juce::JUCEApplication::getInstance()->systemRequestedQuit();
+   #elif JUCE_WINDOWS
+    const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+    const auto pid = juce::String (_getpid());
+    const auto psExe = exe.replace ("'", "''");
+    const auto script = "try { Wait-Process -Id " + pid + " -Timeout 15 -ErrorAction SilentlyContinue } catch {}; "
+                        "Start-Sleep -Milliseconds 250; Start-Process -FilePath '" + psExe + "'";
+    juce::ChildProcess child;
+    if (child.start (juce::StringArray { "powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script }, 0))
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
    #endif
 }
