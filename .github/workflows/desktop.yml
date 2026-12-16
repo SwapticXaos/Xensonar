@@ -1,6 +1,6 @@
 # XenSonar Desktop: native shell (native/desktop, JUCE) for Linux, Windows and macOS.
 # - Push to main touching desktop code or index.html: automatically builds, self-tests, attests, and publishes or updates
-#   the GitHub Release desktop-v<version> (pruning superseded versioned Linux builds so Download App always serves the newest one).
+#   the GitHub Release desktop-v<version> (each successful platform updates independently; failed platforms retain their last validated build).
 # - Pull requests touching desktop code or index.html: build + self-test only (artifacts kept 14 days).
 # - Tag desktop-v* or manual run (workflow_dispatch, release defaults to true): publishes or updates the GitHub Release.
 name: desktop
@@ -8,9 +8,9 @@ on:
   push:
     branches-ignore: [gh-pages]
     tags: ['desktop-v*']
-    paths: ['native/**', 'tools/native-ab/**', 'index.html', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', 'tools/desktop_release.cjs', 'index.html', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['native/**', 'tools/native-ab/**', 'index.html', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', 'tools/desktop_release.cjs', 'index.html', '.github/workflows/desktop.yml']
   workflow_dispatch:
     inputs:
       release:
@@ -262,94 +262,71 @@ jobs:
             selftest_macos.txt
           retention-days: 14
 
+  release-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: test platform release selection without publishing
+        run: node tools/desktop_release.cjs --self-test
+
   release:
+    # Wait for terminal results, but only successful platform jobs supply fresh binaries.
+    # The workflow remains red for a failed platform; release is an independent decision.
     if: >-
-      github.ref == 'refs/heads/main'
-      || startsWith(github.ref, 'refs/tags/desktop-v')
-      || (github.event_name == 'workflow_dispatch' && inputs.release)
-    needs: [linux, windows, macos]
+      ${{ always()
+      && (github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/tags/desktop-v')
+          || (github.event_name == 'workflow_dispatch' && inputs.release))
+      && needs.release-policy.result == 'success'
+      && (needs.linux.result == 'success' || needs.windows.result == 'success' || needs.macos.result == 'success') }}
+    needs: [linux, windows, macos, release-policy]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write      # signed build provenance (Sigstore), free for public repositories
+      id-token: write
       attestations: write
     steps:
       - uses: actions/checkout@v4
-      - name: check if release tag needs publishing
-        id: rel
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: download validated Linux artifacts only
+        if: needs.linux.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-linux-*
+          path: dist/desktop-release/fresh/linux
+          merge-multiple: true
+      - name: download validated Windows artifacts only
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-windows
+          path: dist/desktop-release/fresh/windows
+      - name: download validated macOS artifacts only
+        if: needs.macos.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos
+          path: dist/desktop-release/fresh/macos
+      - name: stage fresh and last validated packages, per-platform reports and SHA-256
+        id: stage
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
-          TAG="${GITHUB_REF_NAME}"
-          case "$TAG" in desktop-v*) ;; *) TAG="desktop-v${VER}" ;; esac
-          EXISTS=false
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            EXISTS=true
-          fi
-          SHOULD_PUBLISH=true
-          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
-          echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
-        if: steps.rel.outputs.should_publish == 'true'
-        with:
-          path: dist
-          merge-multiple: true
-      - name: checksums + self-test reports
-        if: steps.rel.outputs.should_publish == 'true'
-        run: |
-          cd dist
-          cat selftest_*.txt start_*.log > XenSonar-Desktop-Selftests.txt && rm -f selftest_*.txt start_*.log
-          # Keep stable latest/download aliases alongside the versioned Linux filenames
-          for f in XenSonar-Desktop-*-Linux-amd64.deb; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-amd64.deb; done
-          for f in XenSonar-Desktop-*-Linux-x86_64.tar.gz; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-x86_64.tar.gz; done
-          sha256sum XenSonar-Desktop-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-      - name: build provenance (each file tied to this repository, workflow and commit)
-        if: steps.rel.outputs.should_publish == 'true'
+          LINUX_RESULT: ${{ needs.linux.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
+        run: node tools/desktop_release.cjs stage
+      - name: signed build provenance for fresh binaries only
+        if: steps.stage.outputs.publish == 'true'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: 'dist/XenSonar-Desktop-*'
-      - name: publish
-        if: steps.rel.outputs.should_publish == 'true'
+          subject-path: 'dist/desktop-release/attest/*'
+      - name: publish selected validated packages and preserve previous builds
+        if: steps.stage.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VER="${{ steps.rel.outputs.ver }}"
-          TAG="${{ steps.rel.outputs.tag }}"
-          EXISTS="${{ steps.rel.outputs.exists }}"
-          LINUX_TAR=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-x86_64.tar.gz 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-x86_64.tar.gz")
-          LINUX_DEB=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-amd64.deb 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-amd64.deb")
-          cat > notes.md <<EOF
-          XenSonar Desktop $VER — the full instrument in its own window, with native audio devices and a VST3 / AU / LV2 plug-in rack.
-
-          **Windows 10/11:** XenSonar-Desktop-Windows-Setup.exe (or the portable .zip). Not signed with a paid certificate:
-          SmartScreen shows "Windows protected your PC" → *More info* → *Run anyway*.
-
-          **macOS 11+ (Apple silicon and Intel):** XenSonar-Desktop-macOS.dmg — open it, drag XenSonar to Applications.
-          Not notarized: the first start is blocked once → System Settings → Privacy & Security → *Open Anyway*.
-
-          **Linux (64-bit):** ${LINUX_TAR} — right-click → *Extract Here*, open the versioned folder, right-click *install.sh* → *Run as a Program* (or double-click *XenSonar*).
-          It shows old and new versions, asks to install/replace your existing copy in the applications menu, and keeps all settings & projects. Needs WebKitGTK 4.1.
-          For package installers (system-wide): ${LINUX_DEB}.
-
-          **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
-          each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;
-          automatic start tests on all three systems in XenSonar-Desktop-Selftests.txt.
-          EOF
-          if [ "$EXISTS" = "true" ]; then
-            # Remove superseded versioned Linux builds so Download App and release page only expose the current build
-            OLD_ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -E '^XenSonar-Desktop-[0-9].*-Linux-(amd64\.deb|x86_64\.tar\.gz)$' || true)
-            for old in $OLD_ASSETS; do
-              if [ ! -f "dist/$old" ]; then
-                gh release delete-asset "$TAG" "$old" --yes || true
-              fi
-            done
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
-            gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
-          else
-            gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
-          fi
+        run: node tools/desktop_release.cjs publish
