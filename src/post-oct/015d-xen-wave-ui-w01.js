@@ -3349,6 +3349,26 @@ class Editor{
   void this.preview('document',{from:curFrame,to:t.endFrame,silentStatus:true});
   return true;
  }
+ ensureAudioContext(){
+  const AC=root.AudioContext||root.webkitAudioContext;
+  if(!AC)return null;
+  const bufCfg=root.__xenWebAudioBuffer;
+  const rawSec=bufCfg&&Number.isFinite(Number(bufCfg.latencySec))&&Number(bufCfg.latencySec)>0?Number(bufCfg.latencySec):0;
+  const hint=rawSec>0?Math.max(.04,Math.min(.25,rawSec)):'playback';
+  const tag=String(hint);
+  if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
+  if(this.audioContext&&!this.audioNode){
+   const old=this.audioContext;
+   this.audioContext=null;
+   releaseWavePreview(this);
+   try{old.close?.()?.catch?.(()=>{})}catch{}
+  }
+  if(!this.audioContext||this.audioContext.state==='closed'){
+   try{this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
+   this._audioContextLatencyTag=tag;
+  }
+  return this.audioContext;
+ }
  async preview(mode,opts){let playTok=0;try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();playTok=++this.playToken;
    if(mode==='document'&&this.paint?.dirty&&!this.paint?.bypassPreview&&this.paint?.needsRender?.()){
     this._previewPreparing=true;

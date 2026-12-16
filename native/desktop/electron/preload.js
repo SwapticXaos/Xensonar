@@ -12,6 +12,7 @@ const rootUrl = String(bootstrap.rootUrl || '');
 // and Hardware MIDI run natively via the JUCE Studio Engine sidecar.
 window.__xenDesktopToken = token;
 window.__xenDesktopRuntime = 'electron';
+window.__xenWebAudioBuffer = bootstrap.webAudio || null;
 window.__xenNativeAudioInfo = {
   sampleRate: 48000,
   outputLatency: 0,
@@ -32,12 +33,18 @@ const SHELL_LOCAL_RPCS = new Set([
   'xenClipboardRead',
   'xenOpenExternal',
   'xenRestart',
-  'xenSelfTest'
+  'xenSelfTest',
+  'xenWebAudio',
+  'xenUpdateCheck',
+  'xenUpdateApply'
 ]);
 
 const eventListeners = new Map();
 
 function dispatchLocalEvent(eventName, payload) {
+  if (eventName === 'xenWebAudioChanged' && payload && typeof payload === 'object') {
+    window.__xenWebAudioBuffer = payload;
+  }
   const set = eventListeners.get(eventName);
   if (!set) return;
   for (const fn of [...set]) {

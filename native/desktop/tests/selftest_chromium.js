@@ -89,6 +89,20 @@ try {
     && batchJson.results[0]?.ok === true && batchJson.results[1]?.ok === true
   );
 
+  // Verify Electron Chromium Output Buffer RPC & Delta Update bridge
+  stage('electron-buffer-and-updater');
+  const waState = desktop ? await desktop.webAudio() : null;
+  r.webAudioOk = Boolean(
+    waState && waState.available === true && waState.mode === 'chromium'
+    && Array.isArray(waState.steps) && waState.steps.includes(512)
+    && Number(waState.bufferFrames) >= 256
+  );
+  r.updateBridgeOk = Boolean(
+    desktop && desktop.update
+    && typeof desktop.update.check === 'function'
+    && typeof desktop.update.apply === 'function'
+  );
+
   // Verify native save bridge selftest
   stage('native-save');
   const saveRes = desktop
@@ -115,6 +129,8 @@ try {
     && r.dspEngine === 'native-cpp' && r.dspFrames === 6144
     && r.flacOk
     && r.batchRpcOk
+    && r.webAudioOk
+    && r.updateBridgeOk
     && r.saveOk
     && realErrors.length === 0
   );

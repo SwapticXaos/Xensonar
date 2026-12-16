@@ -558,9 +558,9 @@ public:
             auto* o = new juce::DynamicObject();
             o->setProperty ("app", JUCE_APPLICATION_VERSION_STRING);
            #ifdef XEN_BUILD_ID
-            o->setProperty ("build", XEN_BUILD_ID);
+            o->setProperty ("build", webBuildIdOverride.isNotEmpty() ? webBuildIdOverride : juce::String (XEN_BUILD_ID));
            #else
-            o->setProperty ("build", JUCE_APPLICATION_VERSION_STRING);
+            o->setProperty ("build", webBuildIdOverride.isNotEmpty() ? webBuildIdOverride : juce::String (JUCE_APPLICATION_VERSION_STRING));
            #endif
             o->setProperty ("web", XEN_WEB_VERSION);
             o->setProperty ("os", juce::SystemStats::getOperatingSystemName());
@@ -753,6 +753,8 @@ public:
         done (juce::var());
     }
 
+    void setWebBuildIdOverride (const juce::String& buildId) { webBuildIdOverride = buildId; }
+
 private:
     void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m) override
     {
@@ -767,6 +769,7 @@ private:
 
     AudioEngine& engine;
     RackWindow& rack;
+    juce::String webBuildIdOverride;
     std::mutex stdoutMutex;
     std::map<juce::String, std::unique_ptr<juce::MidiOutput>> midiOutputs;
     std::atomic<bool> watchStop { false };
@@ -796,16 +799,68 @@ public:
         if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
             setenv ("PULSE_AUTOSPAWN", "0", 0);
        #endif
+        const bool isSelftest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
         if (! engineOnly)
         {
             WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
             WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
         }
-        engine = std::make_unique<AudioEngine>();
+       #if JUCE_LINUX
+        // In Electron --engine-only mode, keep the JUCE hardware audio device in standby while the user
+        // plays Direct in Chromium Web Audio so ALSA/Pulse/PipeWire never suffer dual-stream contention.
+        // The device opens automatically on demand as soon as a VST3/LV2 plugin, Audio Settings, backend
+        // switch, input monitor, or Through-the-native-rack stream is requested.
+        const bool deferAudioDevice = engineOnly && ! isSelftest;
+       #else
+        const bool deferAudioDevice = false;
+       #endif
+        engine = std::make_unique<AudioEngine> (deferAudioDevice);
         xenLog ("audio engine ready");
-        server = std::make_unique<LocalServer> ([] (const juce::String& path) -> std::optional<LocalServer::File>
+
+        // Optional lightweight Web-Delta override: sibling ../web/index.html placed by the verified in-app updater.
+        // Strictly confined to the app bundle's own resources/web/ directory, non-symlink, <= 32 MB, valid HTML.
+        juce::String webDeltaBuildId;
         {
-            if (path == "/index.html")  return LocalServer::File { BinaryData::index_html, BinaryData::index_htmlSize, "text/html; charset=utf-8" };
+            const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+            const auto webDir = exeDir.getParentDirectory().getChildFile ("web");
+            const auto htmlFile = webDir.getChildFile ("index.html");
+            constexpr juce::int64 kMaxWebOverrideBytes = 32 * 1024 * 1024;
+            if (htmlFile.existsAsFile() && ! htmlFile.isSymbolicLink())
+            {
+                const auto sz = htmlFile.getSize();
+                if (sz > 1024 && sz <= kMaxWebOverrideBytes)
+                {
+                    juce::MemoryBlock loaded;
+                    if (htmlFile.loadFileAsData (loaded) && loaded.getSize() > 1024)
+                    {
+                        const auto head = juce::String::fromUTF8 (static_cast<const char*> (loaded.getData()),
+                                                                  juce::jmin (256, (int) loaded.getSize())).trimStart();
+                        if (head.startsWithIgnoreCase ("<!DOCTYPE html") || head.startsWithIgnoreCase ("<html"))
+                        {
+                            overrideIndexHtml = std::move (loaded);
+                            xenLog ("loaded verified web delta index.html (" + juce::String ((juce::int64) overrideIndexHtml.getSize()) + " bytes)");
+                            const auto metaFile = webDir.getChildFile ("build-meta.json");
+                            if (metaFile.existsAsFile() && ! metaFile.isSymbolicLink() && metaFile.getSize() <= 65536)
+                            {
+                                const auto meta = juce::JSON::parse (metaFile);
+                                if (meta.isObject())
+                                    webDeltaBuildId = meta["buildId"].toString().trim();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        const char* activeIndexData = overrideIndexHtml.getSize() > 0
+            ? static_cast<const char*> (overrideIndexHtml.getData())
+            : BinaryData::index_html;
+        const size_t activeIndexSize = overrideIndexHtml.getSize() > 0
+            ? overrideIndexHtml.getSize()
+            : (size_t) BinaryData::index_htmlSize;
+
+        server = std::make_unique<LocalServer> ([activeIndexData, activeIndexSize] (const juce::String& path) -> std::optional<LocalServer::File>
+        {
+            if (path == "/index.html")  return LocalServer::File { activeIndexData, activeIndexSize, "text/html; charset=utf-8" };
             if (path == "/favicon.ico") return LocalServer::File { BinaryData::favicon_ico, BinaryData::favicon_icoSize, "image/x-icon" };
             return std::nullopt;
         });
@@ -821,22 +876,28 @@ public:
         }
         rack = std::make_unique<RackWindow> (*engine);
         juce::uint32 pageHash = 2166136261u;
-        for (int i = 0; i < BinaryData::index_htmlSize; i += 64)
-            pageHash = (pageHash ^ (juce::uint8) BinaryData::index_html[i]) * 16777619u;
+        for (size_t i = 0; i < activeIndexSize; i += 64)
+            pageHash = (pageHash ^ (juce::uint8) activeIndexData[i]) * 16777619u;
         juce::String pageStamp = juce::String::toHexString ((juce::int64) pageHash);
         juce::String windowTitle = "XenSonar " + getApplicationVersion();
+        juce::String buildTag = webDeltaBuildId;
        #ifdef XEN_BUILD_ID
-        const juce::String buildTag (XEN_BUILD_ID);
+        if (buildTag.isEmpty())
+            buildTag = juce::String (XEN_BUILD_ID);
+       #endif
         if (buildTag.isNotEmpty())
         {
             pageStamp = buildTag + "-" + pageStamp;
             if (buildTag != getApplicationVersion())
                 windowTitle << " (" << buildTag << ")";
         }
-       #endif
         const juce::String appUrl = server->getRootUrl() + "?v=" + pageStamp;
         if (engineOnly)
+        {
             sidecar = std::make_unique<EngineSidecarBridge> (*engine, *rack);
+            if (webDeltaBuildId.isNotEmpty())
+                sidecar->setWebBuildIdOverride (webDeltaBuildId);
+        }
         else
             main = std::make_unique<MainWindow> (*engine, *rack, appUrl, server->getToken(), windowTitle);
 
@@ -1022,6 +1083,8 @@ public:
 
             if (req.path == "/__xen_pcm")
             {
+                if (eng->isAudioDeviceStandby())
+                    dispatchToMessageThread ([eng] { eng->ensureAudioDeviceOpen(); });
                 const auto id = params.getValue ("id", "ctx1");
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
                 const int frames = (int) (req.body.getSize() / (2 * sizeof (float)));
@@ -1694,6 +1757,7 @@ private:
     bool quitRetryScheduled = false;
     bool linuxIntegrationTriggered = false;
     std::unique_ptr<MacOSActivity> macActivity;
+    juce::MemoryBlock overrideIndexHtml;
     std::shared_ptr<xen::SpectrogramJobRegistry> spectrogramJobs;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;

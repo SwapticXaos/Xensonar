@@ -164,8 +164,11 @@ public:
         bool bypassed = false;
     };
 
-    AudioEngine();
+    explicit AudioEngine (bool deferAudioDeviceInit = false);
     ~AudioEngine() override;
+
+    bool ensureAudioDeviceOpen();
+    bool isAudioDeviceStandby() const noexcept              { return ! audioDeviceOpened.load (std::memory_order_acquire); }
 
     juce::AudioDeviceManager& getDeviceManager()            { return deviceManager; }
     juce::AudioPluginFormatManager& getFormatManager()      { return formatManager; }
@@ -245,9 +248,13 @@ public:
 
 private:
     void addPluginInternal (SlotKind, const juce::PluginDescription&, std::function<void (int slotUid, juce::String error)> done);
+    void openAudioDeviceNow();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void rebuildConnections();
     void restoreState();
+
+    std::atomic<bool> audioDeviceOpened { false };
+    bool deferAudioDevice = false;
 
     juce::File dataDir;
     std::unique_ptr<juce::PropertiesFile> settings;

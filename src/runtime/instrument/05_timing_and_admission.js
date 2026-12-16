@@ -598,9 +598,9 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Restore resizable window (F11)":"Fullscreen (F11)",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updChecking,setUpdChecking]=P.useState(!1);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
- P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{})},[]);
+ P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offW?.()}},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
@@ -620,17 +620,21 @@ function __XenDesktopMenu(){
  const choice=(key,on,label,note,fn)=>h("button",{key,type:"button",role:"menuitemradio","aria-checked":on,onClick:fn,style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,margin:"4px 0",border:"1px solid "+(on?"#a78bfa":"#374151"),background:on?"rgba(167,139,250,.16)":"transparent",color:"#e5e7eb"}},
   h("span",{style:{fontWeight:600}},(on?"◉ ":"○ ")+label),h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},note));
  const setR=v=>{setRoute(!!D.setRouteToNative(v))};
- const setB=ms=>{Promise.resolve(D.webAudio(ms)).then(v=>v&&setWa(v)).catch(()=>{})};
+ const setB=val=>{Promise.resolve(D.webAudio(val)).then(v=>{if(v){setWa(v);if(v.mode==="chromium")window.__xenWebAudioBuffer=v}}).catch(()=>{})};
  const setNB=frames=>{Promise.resolve(D.nativeBuffer?.(frames)).then(v=>v&&setNb(v)).catch(()=>{})};
  const setBackend=name=>{Promise.resolve(D.audioBackends?.(name)).then(v=>{if(v)setBk(v);Promise.resolve(D.nativeBuffer?.()).then(b=>b&&setNb(b)).catch(()=>{})}).catch(()=>{})};
  const toggleInputMon=()=>{Promise.resolve(D.inputMonitor?.(!bk?.inputMonitor)).then(v=>v&&setBk(v)).catch(()=>{})};
+ const checkUpdate=()=>{if(!D.update?.check||updChecking)return;setUpdChecking(!0);setUpdProg(null);Promise.resolve(D.update.check()).then(v=>{if(v)setUpd(v)}).catch(e=>setUpd({status:"error",error:String(e?.message||e)})).finally(()=>setUpdChecking(!1))};
+ const applyUpdate=()=>{if(!D.update?.apply)return;setUpdProg({phase:"downloading",pct:0,label:"Starting delta update…"});Promise.resolve(D.update.apply()).then(res=>{if(res&&res.ok===!1&&res.error)setUpdProg({phase:"error",pct:0,label:res.error})}).catch(e=>setUpdProg({phase:"error",pct:0,label:String(e?.message||e)}))};
  const nativeOn=!!D.nativeEngineActive?.();
  const nbAvail=Array.isArray(nb?.availableSizes)?nb.availableSizes:[];
  const rackSlots=Array.isArray(ns?.rack)?ns.rack.length:0;
  const knownCount=Number(ns?.knownPlugins)||0;
  const backendsList=Array.isArray(bk?.backends)?bk.backends:[];
  const rtLoadPct=Number.isFinite(nb?.rtLoadPct)?nb.rtLoadPct:(Number.isFinite(bk?.rtLoadPct)?bk.rtLoadPct:null);
- const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:350,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
+ const isChromiumWa=wa?.mode==="chromium";
+ const waNeedsRestart=isChromiumWa?(wa.savedFrames!==wa.bufferFrames):(wa?.savedMs!==wa?.bufferMs);
+ const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:356,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
   h("div",{style:sec},"Native Rack & Plug-ins"),
   item("rack","Native rack"+(rackSlots?" ("+rackSlots+" active)":""),"VST3 / AU / LV2 instruments and master inserts"+(knownCount?" · "+knownCount+" scanned":""),()=>D.openRack()),
   item("audio","Audio device and channels","Hardware device, sample rate, I/O channels",()=>D.audioSettings()),
@@ -638,9 +642,11 @@ function __XenDesktopMenu(){
   backendsList.length?h("div",{"data-xen-audio-backends":""},
    h("div",{style:sec},"Audio driver (Pro Audio)"),
    h("div",{style:{display:"flex",flexWrap:"wrap",gap:4}},...backendsList.map(b=>h("button",{key:b.name,type:"button",onClick:()=>setBackend(b.name),"aria-pressed":!!b.active,title:b.available?(b.name+" ("+b.outputs+" out / "+b.inputs+" in)"):(b.name+" not running"),style:{flex:"1 1 auto",minWidth:72,padding:"5px 6px",borderRadius:6,border:"1px solid "+(b.active?"#22d3ee":b.available?"#374151":"#1f2937"),background:b.active?"rgba(34,211,238,.16)":"transparent",color:b.active?"#cffafe":b.available?"#d1d5db":"#6b7280",fontWeight:b.active?700:400}},b.name+(b.active?" ●":"")))),
-   bk?.activeType&&/jack/i.test(bk.activeType)
-    ?h("div",{style:{color:"#67e8f9",fontSize:11,marginTop:4}},"JACK active: XenSonar ports are live for QjackCtl, Carla, Ardour, Helvum & Bitwig.")
-    :h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Switch live between native drivers (e.g. JACK / PipeWire-JACK for Linux Pro Audio)."),
+   bk?.standby
+    ?h("div",{"data-xen-audio-standby":"",style:{color:"#86efac",fontSize:11,marginTop:4}},"Standby in Direct mode: ALSA stays free for Chromium Web Audio (no dual-stream crackle). Opens automatically when you load a plug-in or pick a driver.")
+    :bk?.activeType&&/jack/i.test(bk.activeType)
+     ?h("div",{style:{color:"#67e8f9",fontSize:11,marginTop:4}},"JACK active: XenSonar ports are live for QjackCtl, Carla, Ardour, Helvum & Bitwig.")
+     :h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Switch live between native drivers (e.g. JACK / PipeWire-JACK for Linux Pro Audio)."),
    bk?.error?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},bk.error):null,
    D.inputMonitor?choice("in-mon",!!bk?.inputMonitor,"External / JACK input → Native rack","Route hardware or JACK stereo input directly through your VST3 / LV2 / AU master inserts.",toggleInputMon):null):null,
   !nativeOn?h("div",null,
@@ -672,16 +678,36 @@ function __XenDesktopMenu(){
    h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"In use: "+(dr.gpu?"GPU":"CPU")+". A change applies after a restart."),
    (dr.saved==="gpu"&&!dr.gpu)||(dr.saved==="cpu"&&dr.gpu)||(dr.saved==="auto"&&dr.gpu!==!!dr.renderNode)
     ?h("button",{type:"button",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
-  wa?.available&&!nativeOn?h("div",null,
-   h("div",{style:sec},"Output buffer"),
-   h("div",{style:{display:"flex",gap:4}},...(wa.steps||[10,15,30,60]).map(ms=>h("button",{key:ms,type:"button",onClick:()=>setB(ms),"aria-pressed":ms===wa.savedMs,style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(ms===wa.savedMs?"#a78bfa":"#374151"),background:ms===wa.savedMs?"rgba(167,139,250,.22)":"transparent",color:ms===wa.savedMs?"#ede9fe":"#9ca3af",fontWeight:ms===wa.savedMs?700:400}},ms+" ms"))),
-   h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"In use: "+wa.bufferMs+" ms. Smaller means an earlier attack; if the sound crackles, take one step larger. A change applies after a restart."),
-   h("div",{"data-xen-webaudio-check":wa.confirmedSink?"ok":"none",style:{fontSize:11,marginTop:4,color:wa.confirmedSink?"#86efac":"#fbbf24"}},wa.confirmedSink
+  wa?.available&&!nativeOn?h("div",{"data-xen-output-buffer":isChromiumWa?"chromium":"webkit"},
+   h("div",{style:sec},isChromiumWa?"Output buffer (Chromium Web Audio)":"Output buffer"),
+   isChromiumWa
+    ?h("div",{style:{display:"flex",gap:4}},...(wa.steps||[256,512,1024,2048]).map(fr=>{const active=fr===wa.savedFrames;const approxMs=Math.round((fr/48)*10)/10;return h("button",{key:fr,type:"button",onClick:()=>setB(fr),"aria-pressed":active,title:fr+" frames (~"+approxMs+" ms at 48 kHz)",style:{flex:1,padding:"5px 2px",borderRadius:6,border:"1px solid "+(active?"#a78bfa":"#374151"),background:active?"rgba(167,139,250,.22)":"transparent",color:active?"#ede9fe":"#9ca3af",fontWeight:active?700:400,fontSize:11}},String(fr))}))
+    :h("div",{style:{display:"flex",gap:4}},...(wa.steps||[10,15,30,60]).map(ms=>h("button",{key:ms,type:"button",onClick:()=>setB(ms),"aria-pressed":ms===wa.savedMs,style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(ms===wa.savedMs?"#a78bfa":"#374151"),background:ms===wa.savedMs?"rgba(167,139,250,.22)":"transparent",color:ms===wa.savedMs?"#ede9fe":"#9ca3af",fontWeight:ms===wa.savedMs?700:400}},ms+" ms"))),
+   isChromiumWa
+    ?h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Active: "+wa.bufferFrames+" frames (~"+(Math.round((wa.bufferFrames/48)*10)/10)+" ms · Pulse "+wa.bufferMs+" ms). If Wave Editor crackles, pick 1024 or 2048 — Wave Editor adopts it on next Play; restart applies OS PipeWire/Pulse buffer.")
+    :h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"In use: "+wa.bufferMs+" ms. Smaller means an earlier attack; if the sound crackles, take one step larger. A change applies after a restart."),
+   !isChromiumWa?h("div",{"data-xen-webaudio-check":wa.confirmedSink?"ok":"none",style:{fontSize:11,marginTop:4,color:wa.confirmedSink?"#86efac":"#fbbf24"}},wa.confirmedSink
     ?"Check: the web view plays through XenSonar's short-buffer output ("+wa.confirmedSink+")."
-    :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."),
-   wa.savedMs!==wa.bufferMs?h("button",{type:"button",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
+    :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."):null,
+   waNeedsRestart?h("button",{type:"button","data-xen-restart-buffer":"",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
+  D.shell==="chromium"&&D.update?h("div",{"data-xen-delta-updater":""},
+   h("div",{style:sec},"Updates (Lightweight Delta)"),
+   h("button",{type:"button","data-xen-update-check":"",disabled:updChecking||!!(updProg&&updProg.phase!=="error"),onClick:checkUpdate,style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,border:"1px solid #374151",margin:"4px 0",color:"#e5e7eb",opacity:updChecking?.65:1}},
+    h("span",{style:{fontWeight:600}},updChecking?"Checking GitHub Releases…":"Check for lightweight update"),
+    h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},"Downloads only changed app/engine files (~1.5–15 MB) and reuses Chromium.")),
+   upd?.status==="up-to-date"?h("div",{"data-xen-update-status":"up-to-date",style:{color:"#86efac",fontSize:11,marginTop:4}},"Up to date ("+(upd.latestVersion||di?.app||"current")+")."):null,
+   upd?.status==="available"?h("div",{"data-xen-update-status":"available",style:{marginTop:6,padding:"7px 8px",borderRadius:6,border:"1px solid #22d3ee",background:"rgba(34,211,238,.09)"}},
+    h("div",{style:{fontWeight:600,color:"#cffafe"}},"Update available: v"+(upd.latestVersion||"new")+(upd.sizeLabel?" · "+upd.sizeLabel:"")),
+    h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:2}},upd.tierLabel||"Delta update"),
+    upd.note?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:3}},upd.note):null,
+    upd.canAutoApply
+     ?h("button",{type:"button","data-xen-update-apply":"",disabled:!!(updProg&&updProg.phase!=="error"),onClick:applyUpdate,style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #22d3ee",background:"rgba(34,211,238,.18)",color:"#ecfeff",fontWeight:600}},updProg&&updProg.phase!=="error"?(updProg.label||"Updating…"):"Install delta update & restart")
+     :(upd.releaseUrl?h("button",{type:"button",onClick:()=>D.openExternal?.(upd.releaseUrl),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Open GitHub Release"):null)):null,
+   upd?.status==="unavailable"?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:4}},upd.note||"Delta manifest not available on this release yet."):null,
+   upd?.status==="error"?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},upd.error||"Update check failed."):null,
+   updProg?h("div",{"data-xen-update-progress":updProg.phase||"",style:{color:updProg.phase==="error"?"#f87171":"#67e8f9",fontSize:11,marginTop:4}},updProg.label||""):null):null,
   di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")+(di.engine?.deviceType?" · "+di.engine.deviceType:"")):null):null;
- const shortBuild=di?.build&&di.build!==di.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
+ const shortBuild=di?.build&&di?.build!==di?.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
  const drvTag=bk?.activeType||di?.engine?.deviceType||"";
  const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?(" · "+(drvTag||"Native")):" · Web")):(nativeOn?"Native":"Web");
  const btn=u.jsxs("div",{className:"flex items-center gap-1.5",style:{flexShrink:0},children:[

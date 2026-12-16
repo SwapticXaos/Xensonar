@@ -27,12 +27,32 @@ fi
 APP_PATH="${RUNTIME_DIR}/resources/app"
 ENGINE_BIN="${RUNTIME_DIR}/resources/engine/XenSonar-Engine"
 export XEN_ENGINE_BIN="${XEN_ENGINE_BIN:-${ENGINE_BIN}}"
+export XEN_PORTABLE_DIR="${SCRIPT_DIR}"
+export XEN_RUNTIME_DIR="${RUNTIME_DIR}"
+export XEN_LAUNCHER_BIN="${SCRIPT_DIR}/XenSonar"
 
-# Low-latency Linux desktop audio defaults (PipeWire 256@48kHz = 5.33ms quantum, PulseAudio 12ms).
-# Always respects explicit user overrides and stays untouched during headless CI self-tests.
+# Linux desktop Web Audio buffer configuration (user-configurable via Native -> Output buffer).
+# Default 512 frames (10.7 ms PipeWire / 25 ms PulseAudio) avoids ALSA/Pulse underrun crackling
+# in Wave Editor while keeping responsive live playback. Always respects explicit user env overrides.
 if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
-  export PIPEWIRE_LATENCY="${PIPEWIRE_LATENCY:-256/48000}"
-  export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-12}"
+  XEN_CFG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
+  BUF_FILE="${XEN_CFG_HOME}/XenSonar/audio-buffer-frames.txt"
+  BUF_FRAMES="${XEN_AUDIO_BUFFER_FRAMES:-512}"
+  if [ -z "${XEN_AUDIO_BUFFER_FRAMES:-}" ] && [ -f "${BUF_FILE}" ]; then
+    SAVED_BUF="$(tr -dc '0-9' < "${BUF_FILE}" 2>/dev/null | head -c 5 || true)"
+    case "${SAVED_BUF}" in
+      256|512|1024|2048) BUF_FRAMES="${SAVED_BUF}" ;;
+    esac
+  fi
+  case "${BUF_FRAMES}" in
+    256)  PW_LAT="256/48000";  PA_MS="12" ;;
+    1024) PW_LAT="1024/48000"; PA_MS="45" ;;
+    2048) PW_LAT="2048/48000"; PA_MS="85" ;;
+    *)    BUF_FRAMES="512"; PW_LAT="512/48000"; PA_MS="25" ;;
+  esac
+  export XEN_AUDIO_BUFFER_FRAMES="${BUF_FRAMES}"
+  export PIPEWIRE_LATENCY="${PIPEWIRE_LATENCY:-${PW_LAT}}"
+  export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-${PA_MS}}"
 fi
 
 # Use Chromium's setuid sandbox when properly configured (root:root 4755 in .deb);

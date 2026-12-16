@@ -169,6 +169,11 @@
     b.addEventListener('xenRack', p => { for (const fn of listeners.get('rack') || []) fn(p); });
     b.addEventListener('xenWindowState', p => { for (const fn of listeners.get('windowState') || []) fn(p); });
     b.addEventListener('xenWavePluginChanged', p => { for (const fn of listeners.get('wavePlugin') || []) fn(p); });
+    b.addEventListener('xenWebAudioChanged', p => {
+      if (p && typeof p === 'object') window.__xenWebAudioBuffer = p;
+      for (const fn of listeners.get('webAudioChanged') || []) fn(p);
+    });
+    b.addEventListener('xenUpdateProgress', p => { for (const fn of listeners.get('updateProgress') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -761,9 +766,15 @@
       onChanged: fn => on('wavePlugin', fn),
       renderOffline: opts => renderWavePluginNative(opts)
     }),
-    /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
-       applies after restart() */
+    /* the web view's own output buffer (Electron Chromium frames or Linux WebKitGTK ms); applies live to Wave Editor and on restart to OS audio */
     webAudio: ms => call('xenWebAudio', ms || 0),
+    onWebAudioChanged: fn => on('webAudioChanged', fn),
+    /* Lightweight verified delta updater (Electron Linux: 1.5 MB Web Delta or 14 MB Engine Delta, reusing Chromium runtime) */
+    update: Object.freeze({
+      check: () => call('xenUpdateCheck'),
+      apply: () => call('xenUpdateApply'),
+      onProgress: fn => on('updateProgress', fn)
+    }),
     /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
     drawing: mode => call('xenDrawing', mode || ''),
     /* native JUCE audio device buffer size in frames (live switch, no restart; 0 = query) */

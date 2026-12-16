@@ -110,6 +110,16 @@ if [ "${AUTO_YES}" -eq 0 ]; then
   fi
 fi
 
+# If triggered by the in-app "Replace" prompt in Electron, wait cleanly for the launching PID to exit first.
+if [ -n "${XEN_REPLACE_WAIT_PID:-}" ] && [[ "${XEN_REPLACE_WAIT_PID}" =~ ^[0-9]+$ ]]; then
+  for _ in $(seq 1 40); do
+    if ! kill -0 "${XEN_REPLACE_WAIT_PID}" 2>/dev/null; then
+      break
+    fi
+    sleep 0.25
+  done
+fi
+
 # Close any running XenSonar instance cleanly and wait for it to finish releasing audio/Chromium handles
 # before launching the updated build, so two instances never collide during startup.
 STILL_RUNNING=0
@@ -156,6 +166,10 @@ fi
 
 printf '%s\n' "${NEW_VER}" > "${APP_DIR}/version.txt"
 printf '%s\n' "${NEW_BUILD:-${NEW_VER}}" > "${APP_DIR}/build.txt"
+if [ -f "${SCRIPT_DIR}/VERSION.txt" ]; then
+  cp -f "${SCRIPT_DIR}/VERSION.txt" "${APP_DIR}/VERSION.txt"
+fi
+rm -rf "${APP_DIR}/runtime/resources/web"
 rm -f "${CONFIG_HOME}/XenSonar/integration.txt"
 
 TMP_DESKTOP="${DESKTOP_FILE}.new.$$"

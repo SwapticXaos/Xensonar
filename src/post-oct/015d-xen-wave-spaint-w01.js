@@ -1549,7 +1549,8 @@ class SpectralPaint{
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
   const wasCold=!this.ed.audioContext||this.ed.audioContext.state!=='running';
-  const ctx=this.ed.audioContext||(this.ed.audioContext=new AC());
+  const ctx=this.ed.ensureAudioContext?.()||this.ed.audioContext||(this.ed.audioContext=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  if(!ctx)return null;
   if(ctx.state==='suspended')await ctx.resume?.();
   const chCount=Math.max(1,channels.length),len=channels[0].length,rate=sr||44100;
   const buf=ctx.createBuffer(chCount,len,rate);
@@ -3849,7 +3850,8 @@ class SpectralPaint{
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const oct=clamp(this.loupeOct||LOUPE_OCT_DEF,LOUPE_OCT_MIN,LOUPE_OCT_MAX);
   const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
-  const ctx=ed.audioContext||=new AC();
+  const ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  if(!ctx)return;
   const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
   if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
    ctx.resume?.();
