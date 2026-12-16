@@ -237,7 +237,10 @@ test('FLUID-01 C++ contracts: DeviceWatch never persists auto-raise to audio-dev
   assert.match(hostH, /bool sentStalled = false;/);
   assert.match(hostH, /juce::uint64 clockSeq = 0;/);
   assert.match(hostCpp, /const bool engineStalled = running && ! framesAdvanced/);
+  assert.match(hostCpp, /const bool stallRecovered = c->sentStalled && framesAdvanced;/);
   assert.match(hostCpp, /const bool stallHeartbeatDue = engineStalled/);
+  assert.match(hostCpp, /stallHeartbeatDue \|\| stallRecovered/);
+  assert.match(hostCpp, /! it->ctx->engine\.isAsyncWorkerBusy\(\)/);
   assert.match(hostCpp, /o->setProperty \("seq"/);
   assert.match(hostCpp, /if \(isStalled\) o->setProperty \("stalled", true\);/);
   assert.match(hostCpp, /wallAgeMs < 1000\.0/);

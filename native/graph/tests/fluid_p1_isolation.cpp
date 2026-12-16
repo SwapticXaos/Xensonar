@@ -226,6 +226,68 @@ void testOffAudioThreadNativeWorkletPrebuild()
     renderOne (eng, l, r);
     eng.collect();
 }
+
+void testBoundedCoalescingAndWorkerBusy()
+{
+    xg::Engine eng (48000.0, 2);
+    eng.setLiveMode (true);
+    eng.setAsyncConvolverPrepare (true);
+    float l[xg::kQuantum] {}, r[xg::kQuantum] {};
+
+    // Create a live gain node (id 10) fed by a constant source (id 9) with value 1.0.
+    check (eng.post (R"([
+        ["create", 9, "constant", {"offset": 1.0}],
+        ["create", 10, "gain", {"gain": 0.1}],
+        ["connect", 9, 10, 0, 0],
+        ["connect", 10, 0, 0, 0],
+        ["start", 9, 0]
+    ])"), "setup live gain graph");
+    renderOne (eng, l, r);
+    eng.collect();
+
+    // Queue: (1) continuous gain=0.8 in Quantum 1, (2) a massive 300-command structural burst that
+    // exceeds kLiveQuantumCmdBudget (256), and (3) a later continuous gain=0.25 deferred to Quantum 2+.
+    check (eng.post (R"([["param", 10, "gain", "set", 0.8]])"), "q1 gain 0.8");
+    std::string burst = "[";
+    for (int i = 0; i < 300; ++i)
+    {
+        if (i > 0) burst += ",";
+        burst += "[\"create\"," + std::to_string (200 + i) + ",\"gain\",{\"gain\":0.5}]";
+    }
+    burst += "]";
+    check (eng.post (burst), "structural burst > 256 cmds");
+    // Queue another structural batch so the budget cap splits before the final param batch.
+    check (eng.post (R"([["create", 600, "gain", {"gain": 0.5}]])"), "deferred structural batch");
+    check (eng.post (R"([["param", 10, "gain", "set", 0.25]])"), "q2 gain 0.25");
+
+    // Quantum 1 MUST apply gain=0.8 (must NOT be prematurely skipped by the deferred gain=0.25!).
+    renderOne (eng, l, r);
+    check (std::fabs (l[xg::kQuantum - 1] - 0.8f) < 0.02f, "quantum 1 applies 0.8 without premature skip from deferred quantum 2");
+    check (eng.quantumDeferredBatches() >= 1, "structural burst paced across quanta");
+
+    // Subsequent quanta drain the remaining batches and reach gain=0.25 cleanly.
+    for (int q = 0; q < 4; ++q)
+    {
+        renderOne (eng, l, r);
+        eng.collect();
+    }
+    check (std::fabs (l[xg::kQuantum - 1] - 0.25f) < 0.02f, "deferred quantum applies final 0.25 gain cleanly");
+
+    // Verify isAsyncWorkerBusy() transitions false cleanly after beginAsyncShutdown().
+    check (! eng.isAsyncWorkerBusy(), "worker idle before large IR");
+    auto ir = std::make_shared<xg::BufferData>();
+    ir->sampleRate = 48000.0;
+    ir->length = 8192;
+    ir->channels.assign (2, std::vector<float> (8192, 0.0f));
+    ir->channels[0][0] = 0.5f;
+    ir->channels[1][0] = 0.5f;
+    eng.uploadBuffer (77, std::move (ir));
+    check (eng.post (R"([["create", 70, "convolver", {"disableNormalization": true}],["prop", 70, "buffer", 77]])"), "schedule async IR");
+    eng.beginAsyncShutdown();
+    for (int tries = 0; tries < 200 && eng.isAsyncWorkerBusy(); ++tries)
+        std::this_thread::sleep_for (std::chrono::milliseconds (5));
+    check (! eng.isAsyncWorkerBusy(), "isAsyncWorkerBusy clears to false after beginAsyncShutdown so live reap never blocks");
+}
 } // namespace
 
 int main()
@@ -234,6 +296,7 @@ int main()
     testLiveQuantumBudgetingAndTimeShiftIsolation();
     testAsyncConvolverPrepareAndCancellation();
     testOffAudioThreadNativeWorkletPrebuild();
+    testBoundedCoalescingAndWorkerBusy();
     std::puts ("fluid_p1_isolation: PASS");
     return 0;
 }

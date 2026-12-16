@@ -697,7 +697,10 @@
         if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
         if (cmd[2] === 'worklet') refs.add(-1);
         const opts = cmd[3];
-        if (opts && typeof opts === 'object' && typeof opts.buffer === 'number') deps.add(opts.buffer);
+        if (opts && typeof opts === 'object') {
+          if (typeof opts.buffer === 'number') deps.add(opts.buffer);
+          if (typeof opts.periodicWave === 'number') refs.add(opts.periodicWave);
+        }
       } else if (op === 'connect' || op === 'connectParam' || op === 'disconnect' || op === 'disconnectParam') {
         if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
         if (typeof cmd[2] === 'number' && cmd[2] > 0) refs.add(cmd[2]);

@@ -62,6 +62,7 @@ function D9(ctx,bus){
     const body=await VIe(recipe.kind==="hat"?{...recipe,liveOutputEnvelope:true}:recipe,{sampleRate:ctx.sampleRate,noiseTable});
     if(ctx.state==="closed"){pending.delete(key);return}
     const buffer=ctx.createBuffer(1,body.samples.length,ctx.sampleRate);buffer.copyToChannel(body.samples,0);
+    if(typeof globalThis.__xenSealAudioBuffer==="function")globalThis.__xenSealAudioBuffer(buffer,1);
     const bytes=buffer.length*4;
     cache.set(key,{buffer,recipe});diagnostics.cacheBytes+=bytes;diagnostics.compiled++;pending.delete(key);
     while(cache.size>128||diagnostics.cacheBytes>12*1024*1024){const oldest=cache.keys().next().value;

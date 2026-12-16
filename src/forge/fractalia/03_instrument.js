@@ -83,7 +83,7 @@ const __Fractalia=(()=>{
    const args={...data,grid,durationSec,previewPitchRatio,instrument,atlas,diagnostics,sampleRate:ctx.sampleRate,onProgress:p=>onProgress?.(.12+.88*p),check};
    const result=atlas.recipe.donor?await (atlas.recipe.donor.revision>=2?__FractaliaMaterialRuntime.render(args):renderFractaliaDonorPCM(args)):await core.renderPCM(args);check();
    const buffer=ctx.createBuffer(1,result.left.length,result.sampleRate);buffer.copyToChannel(result.left,0);
-
+   if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
    return buffer;
   }catch(error){if(error?.name!=='AbortError'){lastError=String(error.message||error);notify()}throw error}
  }

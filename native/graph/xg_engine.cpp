@@ -184,6 +184,12 @@ Engine::~Engine()
 
 void Engine::convolverWorkerLoop()
 {
+    struct ActiveGuard
+    {
+        std::atomic<bool>& flag;
+        ~ActiveGuard() { flag.store (false, std::memory_order_release); }
+    } activeGuard { convolverActive };
+
     for (;;)
     {
         ConvolverJob job;
@@ -241,7 +247,10 @@ void Engine::scheduleConvolverPrepare (int nodeId, std::shared_ptr<const BufferD
         }
         convolverJobs.push_back ({ nodeId, gen, std::move (buffer), normalize });
         if (! convolverThread.joinable())
+        {
+            convolverActive.store (true, std::memory_order_release);
             convolverThread = std::thread (&Engine::convolverWorkerLoop, this);
+        }
     }
     convolverCv.notify_one();
 }
@@ -961,9 +970,40 @@ void Engine::applyPendingImpl (bool budgeted)
     const size_t startTail = toTail.load (std::memory_order_relaxed);
     const size_t endHead = toHead.load (std::memory_order_acquire);
     if (startTail == endHead) return;
-    // Coalesce superseded resident RFL state port messages and continuous param updates queued across
-    // multiple batches before this quantum so the audio thread only applies the latest cursor state.
-    if (((startTail + 1) % kRing) != endHead)
+
+    // Pre-compute the exact batch window that will run in THIS quantum (respecting both back-ring
+    // capacity and the live per-quantum command budget) BEFORE coalescing, so massive structural
+    // bursts never incur O(N^2) RT audio-thread re-scans or prematurely skip commands in early quanta
+    // because of later deferred batches.
+    const size_t backH = backHead.load (std::memory_order_relaxed);
+    const size_t backT = backTail.load (std::memory_order_acquire);
+    const size_t backAvail = (backT + kRing - 1 - backH) % kRing;
+    if (backAvail == 0) return;
+
+    size_t windowEnd = startTail;
+    size_t windowBatches = 0;
+    size_t estCommands = 0;
+    bool hitBudget = false;
+    while (windowEnd != endHead && windowBatches < backAvail)
+    {
+        Batch* b = toAudio[windowEnd];
+        if (budgeted && windowBatches > 0)
+        {
+            if (estCommands >= kLiveQuantumHardCap
+                || (estCommands >= kLiveQuantumCmdBudget && ! b->musicalOnly))
+            {
+                hitBudget = true;
+                break;
+            }
+        }
+        estCommands += b->commands.size();
+        ++windowBatches;
+        windowEnd = (windowEnd + 1) % kRing;
+    }
+
+    // Coalesce superseded resident RFL state port messages and continuous param updates strictly
+    // within [startTail, windowEnd) so only batches executing in this quantum coalesce.
+    if (windowBatches > 1)
     {
         struct LatestState { int nodeId; Command* cmd; };
         struct LatestParam { int nodeId; const std::string* param; Command* cmd; };
@@ -971,7 +1011,7 @@ void Engine::applyPendingImpl (bool budgeted)
         size_t seenCount = 0;
         LatestParam seenParams[64] {};
         size_t seenParamCount = 0;
-        for (size_t s = startTail; s != endHead; s = (s + 1) % kRing)
+        for (size_t s = startTail; s != windowEnd; s = (s + 1) % kRing)
         {
             Batch* b = toAudio[s];
             for (auto& c : b->commands)
@@ -1031,24 +1071,12 @@ void Engine::applyPendingImpl (bool budgeted)
             }
         }
     }
-    // apply queued batches (between quanta), hand spent ones back
-    size_t appliedBatches = 0;
-    size_t appliedCommands = 0;
-    for (size_t t = startTail; t != endHead; )
+    // apply queued batches in [startTail, windowEnd), hand spent ones back
+    if (hitBudget)
+        quantumDeferredCount.fetch_add (1, std::memory_order_relaxed);
+    for (size_t t = startTail; t != windowEnd; )
     {
-        if ((backHead.load (std::memory_order_relaxed) + 1) % kRing == backTail.load (std::memory_order_acquire)) break;   // wait for collect()
         Batch* b = toAudio[t];
-        // FLUID-04: In live mode, pace massive structural bursts across adjacent 2.67 ms quanta
-        // so a project/room build cannot blow a single real-time callback budget and trigger XRuns.
-        if (budgeted && appliedBatches > 0)
-        {
-            if (appliedCommands >= kLiveQuantumHardCap
-                || (appliedCommands >= kLiveQuantumCmdBudget && ! b->musicalOnly))
-            {
-                quantumDeferredCount.fetch_add (1, std::memory_order_relaxed);
-                break;
-            }
-        }
         ++batchSeq;
         batchStampTime = -1.0;
         currentBatchDroppable = b->droppable;
@@ -1060,15 +1088,13 @@ void Engine::applyPendingImpl (bool budgeted)
             if (c.skipped) continue;
             if (hasModule && c.op == Command::Op::Stamp) continue;
             apply (c);
-            ++appliedCommands;
         }
         currentBatchDroppable = false;
         currentBatchRaisesShift = false;
-        ++appliedBatches;
         t = (t + 1) % kRing;
         toTail.store (t, std::memory_order_release);
         const size_t h = backHead.load (std::memory_order_relaxed);
-        fromAudio[h] = b;                                      // the back ring has room: it is drained as often
+        fromAudio[h] = b;                                      // the back ring has room: bounded by backAvail
         backHead.store ((h + 1) % kRing, std::memory_order_release);
     }
 }

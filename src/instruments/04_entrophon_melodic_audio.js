@@ -148,6 +148,7 @@ async function prepareEntrophonMelodicSources(request,sources,ctx) {
       if(request.signal?.aborted)throw Object.assign(Error('Entrophon rendering cancelled'),{name:'AbortError'});
       if(pcm.left?.length!==plan.frameCount||pcm.right?.length!==plan.frameCount)throw Error('Invalid Entrophon prepared material');
       const buffer=ctx.createBuffer(2,pcm.left.length,ctx.sampleRate);buffer.copyToChannel(pcm.left,0);buffer.copyToChannel(pcm.right,1);
+      if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
       job.material={buffer,durationSec:plan.durationSec};
     }
     // Publish all note materials together only after the whole worker pass succeeds.
@@ -190,6 +191,7 @@ async function previewEntrophonSavedSound(entry,options={}) {
   };
   try {assertActive();const pcm=await renderEntrophonSound(entry.instrument,{frequency:options.frequency??220,velocity:.8,durationSec:.8,signal},ctx.sampleRate);assertActive();
     const buffer=ctx.createBuffer(2,pcm.left.length,ctx.sampleRate);buffer.copyToChannel(pcm.left,0);buffer.copyToChannel(pcm.right,1);
+    if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
     player=ctx.createBufferSource();gain=ctx.createGain();player.buffer=buffer;player.connect(gain);gain.connect(runtime.getOutput(ctx));
     const now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+.006);
     player.onended=cleanup;signal?.addEventListener('abort',noteOff,{once:true});player.start(now);

@@ -81,6 +81,7 @@ public:
     uint64_t asyncConvolverJobs() const { return asyncConvolverJobsCount.load (std::memory_order_relaxed); }
     uint64_t asyncConvolverCancelled() const { return asyncConvolverCancelledCount.load (std::memory_order_relaxed); }
     uint64_t prebuiltNativeWorklets() const { return prebuiltNativeWorkletsCount.load (std::memory_order_relaxed); }
+    bool isAsyncWorkerBusy() const noexcept { return convolverActive.load (std::memory_order_acquire); }
 
 private:
     void apply (Command& c);
@@ -120,6 +121,7 @@ private:
     std::vector<ConvolverResult> convolverReady;
     bool convolverStop = false;
     std::atomic<bool> asyncShutdownRequested { false };
+    std::atomic<bool> convolverActive { false };
     std::thread convolverThread;
 
     // HTTP -> message-thread blob staging so the audio thread never locks blobMutex during live playback

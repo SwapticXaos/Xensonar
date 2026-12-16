@@ -23,7 +23,7 @@ function __createF352RenderAdapters({__F356GestaltWorkerOriginal,__F356GestaltWo
   },
   synthetic:(job,donor,options)=>__F352Worker.run('synthetic',job,{material:donor.material},options)??(job.recipe?.variantRevision==="original"?__f352RenderCeciliaOriginal:__f352RenderCecilia)(job,donor,options),
   combine:(job,donor,synthetic,options)=>__F352Worker.run('combine',job,{donor,synthetic},options)??(job.recipe?.variantRevision==="original"?__F352DSPOriginal:__F352DSP).combine(job,donor,synthetic,options),
-  buffer(pcm,sr){const buffer=xt.getContext().createBuffer(1,pcm.length,sr);buffer.copyToChannel(pcm,0);return buffer;},
+  buffer(pcm,sr){const buffer=xt.getContext().createBuffer(1,pcm.length,sr);buffer.copyToChannel(pcm,0);if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);return buffer;},
   spectrum:(pcm,sr,isCancelled,job)=>__F352Worker.run('spectrum',job,{pcm},{isCancelled})??__F352DSP.spectrum(pcm,sr,{isCancelled})
  };
 }

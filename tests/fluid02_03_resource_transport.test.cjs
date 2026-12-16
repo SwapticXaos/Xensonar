@@ -476,4 +476,62 @@ test('FLUID-02 & FLUID-03 source contracts: ShellComponent enables asyncLargePcm
   assert.match(dspSrc, /__xenSealAudioBuffer/, 'checkDecoded() seals decoded AudioBuffers');
   assert.match(mtSrc, /__xenSealAudioBuffer/, 'Multitrack seals decoded and rendered variant AudioBuffers');
   assert.match(forgePreviewSrc, /__xenSealAudioBuffer/, 'Spectral Forge preview renderer/cache seals finished AudioBuffers');
+
+  const drumBodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
+  const entrophonSrc = fs.readFileSync(path.join(ROOT, 'src/instruments/04_entrophon_melodic_audio.js'), 'utf8');
+  const dieterSrc = fs.readFileSync(path.join(ROOT, 'src/forge/dsp/08_pure_dieter_worker.js'), 'utf8');
+  const hybridSrc = fs.readFileSync(path.join(ROOT, 'src/forge/hybrid/07_render_adapters.js'), 'utf8');
+  const fractaliaSrc = fs.readFileSync(path.join(ROOT, 'src/forge/fractalia/03_instrument.js'), 'utf8');
+  const emiliaSrc = fs.readFileSync(path.join(ROOT, 'src/forge/emilia/01_nodal_carrier.js'), 'utf8');
+  const canonicalSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/canonical.js'), 'utf8');
+  assert.match(drumBodiesSrc, /__xenSealAudioBuffer/, 'Live drum bodies seal immutable compiled buffers');
+  assert.match(entrophonSrc, /__xenSealAudioBuffer/, 'Entrophon seals rendered melodic & preview buffers');
+  assert.match(dieterSrc, /__xenSealAudioBuffer/, 'Pure Dieter seals finished rendered buffers');
+  assert.match(hybridSrc, /__xenSealAudioBuffer/, 'Forge hybrid adapter seals finished buffers');
+  assert.match(fractaliaSrc, /__xenSealAudioBuffer/, 'Fractalia seals finished buffers');
+  assert.match(emiliaSrc, /__xenSealAudioBuffer/, 'Emilia seals finished buffers');
+  assert.match(canonicalSrc, /async function C7e[\s\S]{0,220}__XenAudioDecode\?\.decode/, 'C7e avoids throwaway live AudioContext');
+  assert.match(canonicalSrc, /async function sUe[\s\S]{0,220}__XenAudioDecode\?\.decode/, 'sUe avoids throwaway live AudioContext');
 });
+
+test('FLUID-03 hardening: release(nodeId) never overtakes a deferred connect(node, targetId) waiting on an in-flight upload', async () => {
+  const h = createHarness();
+  const { AudioContext, __xenSealAudioBuffer } = h.sandbox;
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+
+  // Start a large async upload (stays in-flight).
+  const bigBuf = ctx.createBuffer(2, 50000, 48000);
+  __xenSealAudioBuffer(bigBuf, 1);
+
+  const busGain = ctx.createGain();
+  busGain.connect(ctx.destination);
+  ctx._flush();
+
+  const conv = ctx.createConvolver();
+  conv.buffer = bigBuf; // starts async upload immediately and queues ['prop', conv, 'buffer', id]
+  conv.connect(busGain); // deferred behind in-flight upload; references busGain._id in refs!
+  ctx._flush();
+
+  assert.equal(h.fetchCalls.length, 1, 'large buffer upload is in-flight');
+  assert.equal(h.emittedCommands().some((c) => c[0] === 'connect' && c[1] === conv._id && c[2] === busGain._id), false,
+    'connect(conv, busGain) waits behind in-flight buffer upload');
+
+  // Now simulate a release of busGain queued right after the deferred connect.
+  // It MUST wait behind connect(conv, busGain) instead of bypassing and destroying busGain prematurely!
+  ctx._send(['release', busGain._id]);
+  ctx._flush();
+
+  assert.equal(h.emittedCommands().some((c) => c[0] === 'release' && c[1] === busGain._id), false,
+    'release(busGain) must NOT overtake deferred connect(conv, busGain)');
+
+  // Complete the upload -> connect(conv, busGain) must arrive strictly BEFORE release(busGain).
+  h.fetchCalls[0].deferred.resolve({ status: 200 });
+  await new Promise((r) => setTimeout(r, 0));
+
+  const cmds = h.emittedCommands();
+  const connIdx = cmds.findIndex((c) => c[0] === 'connect' && c[1] === conv._id && c[2] === busGain._id);
+  const relIdx = cmds.findIndex((c) => c[0] === 'release' && c[1] === busGain._id);
+  assert.ok(connIdx >= 0 && relIdx > connIdx, `expected connect (${connIdx}) strictly before release (${relIdx})`);
+});
+

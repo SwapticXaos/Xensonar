@@ -274,12 +274,13 @@ void NativeAudioHost::reapRetiringContexts (bool waitAll)
         return;
     }
     // Reap at most one retired context per 3 ms timer tick so multi-context teardown
-    // (e.g. closeSession) never stalls an interactive UI frame.
+    // (e.g. closeSession) never stalls an interactive UI frame. Also defer reaping while
+    // a background convolver FFT worker is still exiting so ~Engine() never blocks on join().
     const juce::uint64 cur = callbackEpoch.load (std::memory_order_acquire);
     for (auto it = retiringContexts.begin(); it != retiringContexts.end(); ++it)
     {
         const bool safe = ((it->snapshotEpoch & 1u) == 0) || (cur != it->snapshotEpoch);
-        if (safe)
+        if (safe && ! it->ctx->engine.isAsyncWorkerBusy())
         {
             auto victim = std::move (it->ctx);
             retiringContexts.erase (it);
@@ -312,34 +313,39 @@ void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int
     c.resampler.render (c.engine, ratio, tmp, n);
     // Transparent zero-latency burst & NaN guard: bit-for-bit untouched up to +3.5 dBFS (1.5),
     // scrubs non-finite samples and soft-limits runaway spikes below 2.0 so no burst hits speakers.
+    // Fuses peak tracking into the same pass to avoid 4 extra full-buffer scans per block.
     juce::uint64 clamped = 0;
+    float p = c.peak.load (std::memory_order_relaxed);
     for (int ch = 0; ch < 2; ++ch)
     {
         float* buf = tmp[ch];
         for (int i = 0; i < n; ++i)
         {
-            const float v = buf[i];
+            float v = buf[i];
             if (! std::isfinite (v))
             {
+                v = 0.0f;
                 buf[i] = 0.0f;
                 ++clamped;
             }
             else if (v > 1.5f)
             {
-                buf[i] = 1.5f + 0.5f * std::tanh ((v - 1.5f) * 2.0f);
+                v = 1.5f + 0.5f * std::tanh ((v - 1.5f) * 2.0f);
+                buf[i] = v;
                 ++clamped;
             }
             else if (v < -1.5f)
             {
-                buf[i] = -1.5f - 0.5f * std::tanh ((-v - 1.5f) * 2.0f);
+                v = -1.5f - 0.5f * std::tanh ((-v - 1.5f) * 2.0f);
+                buf[i] = v;
                 ++clamped;
             }
+            const float av = std::abs (v);
+            if (av > p) p = av;
         }
     }
     if (clamped > 0)
         burstClamps.fetch_add (clamped, std::memory_order_relaxed);
-    float p = c.peak.load (std::memory_order_relaxed);
-    for (int ch = 0; ch < 2; ++ch) p = juce::jmax (p, juce::FloatVectorOperations::findMaximum (tmp[ch], n), -juce::FloatVectorOperations::findMinimum (tmp[ch], n));
     c.peak.store (p, std::memory_order_relaxed);
     for (int ch = 0; ch < out.getNumChannels(); ++ch) out.addFrom (ch, 0, tmp[juce::jmin (ch, 1)], n);
 }
@@ -522,6 +528,7 @@ void NativeAudioHost::timerCallback()
                                    && (nowMs - c->sentClockAt >= 120.0)
                                    && (audioMs <= 0.0 || engineQuietMs >= 100.0);
         const bool stallChanged = (engineStalled != c->sentStalled) && ! framesAdvanced;
+        const bool stallRecovered = c->sentStalled && framesAdvanced;
         const bool clockDue = (framesAdvanced && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
         const bool stallHeartbeatDue = engineStalled && (stallChanged || nowMs - c->sentClockAt >= 120.0);
         const bool hasLowPri = ! deferredLowPri.isEmpty() || ! pendingAnalysers.empty();
@@ -530,7 +537,7 @@ void NativeAudioHost::timerCallback()
         // Urgent worklet messages/PCM ship immediately on the 3 ms timer; Ended/Analyser coalesce at 12 ms
         // and standalone clock ticks pace at 32 ms (smoothed by the shim's PLL) to keep WebKitGTK's
         // evaluateJavascript IPC rate low so 60/120 Hz requestAnimationFrame playheads never stutter.
-        if (stateChanged || clockDue || piggybackDue || stallHeartbeatDue)
+        if (stateChanged || clockDue || piggybackDue || stallHeartbeatDue || stallRecovered)
         {
             const bool isStalled = running && ! framesAdvanced && engineStalled;
             c->sentClockAt = nowMs;

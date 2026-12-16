@@ -930,7 +930,7 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   assert.match(engineH, /kLiveDroppableHighWater = 12/);
   assert.match(engineH, /droppedControlBatches\(\)/);
   assert.match(engineCpp, /b->hasStamp && b->droppable && \(! backlog\.empty\(\) \|\| queued >= kLiveDroppableHighWater\)/);
-  assert.match(engineCpp, /if \(! currentBatchDroppable\)\s*s = std::min \(kShiftMax/);
+  assert.match(engineCpp, /if \((?:! currentBatchDroppable|currentBatchRaisesShift)\)\s*s = std::min \(kShiftMax/);
   assert.match(engineCpp, /LatestParam seenParams\[64\]/);
   assert.match(engineCpp, /pe\.kind == OutEvent::Kind::Analyser && pe\.node == e\.node/);
 
@@ -2132,7 +2132,7 @@ test('Desktop-vs-Browser engine parity & breakthrough contracts: 3 C++20 capture
   assert.match(shimJs, /'xensonar-master-pcm-v2'/);
   assert.match(shimJs, /'xensonar-stems-pcm-v1'/);
   assert.match(shimJs, /'xen-mt-capture'/);
-  assert.match(shimJs, /if \(!ctx\._worklets && !allNative\)/);
+  assert.match(shimJs, /if \(!ctx\._worklets && !(?:entry\.)?allNative\)/);
   assert.match(shimJs, /data\.kind === 'recycle' && NATIVE_WORKLET_PROCESSORS\.has/);
 
   // 2. Multi-core C++20 spectrogram engine & Desktop expanded cache budgets

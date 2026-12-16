@@ -367,6 +367,7 @@
     const blockedRes = new Set();
     const usedRes = new Set();
     const blockedNodes = new Set();
+    const usedNodes = new Set();
     if (ctx.inFlight) blockedRes.add(ctx.inFlight.id);
 
     const nextQueue = [];
@@ -440,13 +441,15 @@
             || setsOverlap(item.nodes, blockedNodes)
             || setsOverlap(item.refs, blockedNodes)
             || setsOverlap(item.releases, blockedRes)
-            || setsOverlap(item.releases, usedRes);
+            || setsOverlap(item.releases, usedRes)
+            || setsOverlap(item.releases, usedNodes);
           if (!blocked) {
             if (ctx.inFlight || nextQueue.length > 0) stats.bypassedUploads++;
             emitNow(item.msg);
             continue;
           }
           addAll(blockedNodes, item.nodes);
+          addAll(usedNodes, item.refs);
           addAll(usedRes, item.deps);
           nextQueue.push(item);
           continue;
