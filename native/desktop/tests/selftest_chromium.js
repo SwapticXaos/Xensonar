@@ -49,17 +49,26 @@ try {
   const rendered = await off.startRendering();
   r.workletPeak = Number(Math.max(...rendered.getChannelData(0).subarray(0, 256)).toFixed(4));
 
-  // Verify C++20 multi-core spectrogram endpoint on the --engine-only sidecar
-  stage('cpp-dsp-spectrogram');
-  const mono = new Float32Array(4096);
-  for (let i = 0; i < mono.length; i++) mono[i] = Math.sin(2 * Math.PI * 440 * i / 48000) * 0.5;
-  const specResp = await fetch('/__xen_dsp_spectrogram?sr=48000&len=4096&fft=1024&hop=256&cols=16&bins=32', {
+  // Verify C++20 multi-core DSP (native-cpp stretch + native libFLAC) on the --engine-only sidecar
+  stage('cpp-dsp-and-flac');
+  const mono = Float32Array.from({ length: 4096 }, (_, i) => 0.35 * Math.sin(2 * Math.PI * 440 * i / 48000));
+  window.__XenLazyLoader?.loadChunk?.('wave-editor-dsp');
+  const stretchRes = typeof window.__XenStretchAsync === 'function'
+    ? await window.__XenStretchAsync([mono], 48000, { time: 1.5, pitch: 1, stn: false })
+    : null;
+  r.dspEngine = stretchRes?.engine || null;
+  r.dspFrames = stretchRes?.channels?.[0]?.length || 0;
+  const flacResp = await fetch('/__xen_encode_flac?sr=48000&ch=1&len=4096&bits=16', {
     method: 'POST',
     headers: { 'X-Xen-Token': window.__xenDesktopToken || '', 'Content-Type': 'application/octet-stream' },
     body: new Uint8Array(mono.buffer)
   });
-  r.specOk = specResp.ok;
-  r.specBytes = specResp.ok ? (await specResp.arrayBuffer()).byteLength : 0;
+  const flacBytes = flacResp.ok ? new Uint8Array(await flacResp.arrayBuffer()) : new Uint8Array(0);
+  r.flacOk = flacResp.ok
+    && flacResp.headers.get('x-xen-engine') === 'native-cpp-libflac'
+    && flacBytes.length > 42
+    && flacBytes[0] === 0x66 && flacBytes[1] === 0x4c && flacBytes[2] === 0x61 && flacBytes[3] === 0x43;
+  r.flacBytes = flacBytes.length;
 
   // Verify native save bridge selftest
   stage('native-save');
@@ -84,7 +93,8 @@ try {
     && r.pluginCount >= 0
     && r.midiOutputs.includes('XenSonar Native Rack')
     && r.workletPeak > 0.2
-    && r.specOk && r.specBytes > 0
+    && r.dspEngine === 'native-cpp' && r.dspFrames === 6144
+    && r.flacOk
     && r.saveOk
     && realErrors.length === 0
   );

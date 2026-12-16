@@ -1,7 +1,6 @@
 'use strict';
 
 const { ipcRenderer } = require('electron');
-const vm = require('vm');
 
 const bootstrap = ipcRenderer.sendSync('xen-bootstrap-sync') || {};
 const token = String(bootstrap.token || '');
@@ -95,8 +94,8 @@ window.__JUCE__ = {
 
 // Inject desktop_bridge.js (and optional self-test script) at document_start before page scripts run.
 if (bootstrap.bridgeSource) {
-  vm.runInThisContext(bootstrap.bridgeSource, { filename: 'desktop_bridge.js' });
+  (0, eval)(bootstrap.bridgeSource + '\n//# sourceURL=desktop_bridge.js');
 }
 if (bootstrap.selfTest && bootstrap.selfTestSource) {
-  vm.runInThisContext(bootstrap.selfTestSource, { filename: 'desktop_selftest.js' });
+  (0, eval)(bootstrap.selfTestSource + '\n//# sourceURL=desktop_selftest.js');
 }
