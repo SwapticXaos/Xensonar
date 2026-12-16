@@ -110,24 +110,36 @@ if [ "${AUTO_YES}" -eq 0 ]; then
   fi
 fi
 
-# Close any running XenSonar instance cleanly and wait for it to finish releasing audio/WebKit handles
+# Close any running XenSonar instance cleanly and wait for it to finish releasing audio/Chromium handles
 # before launching the updated build, so two instances never collide during startup.
 STILL_RUNNING=0
-if command -v pgrep >/dev/null 2>&1 && pgrep -x XenSonar >/dev/null 2>&1; then
+if command -v pgrep >/dev/null 2>&1 && (pgrep -x XenSonar >/dev/null 2>&1 || pgrep -x XenSonar-Engine >/dev/null 2>&1); then
   pkill -TERM -x XenSonar >/dev/null 2>&1 || true
+  pkill -TERM -x XenSonar-Engine >/dev/null 2>&1 || true
   for _ in $(seq 1 30); do
-    pgrep -x XenSonar >/dev/null 2>&1 || break
+    if ! pgrep -x XenSonar >/dev/null 2>&1 && ! pgrep -x XenSonar-Engine >/dev/null 2>&1; then
+      break
+    fi
     sleep 0.5
   done
-  if pgrep -x XenSonar >/dev/null 2>&1; then
+  if pgrep -x XenSonar >/dev/null 2>&1 || pgrep -x XenSonar-Engine >/dev/null 2>&1; then
     STILL_RUNNING=1
   else
-    # Brief settle beat for WebKitGTK child processes, loopback socket, and PipeWire/ALSA handles.
+    # Brief settle beat for child processes, loopback socket, and PipeWire/ALSA handles.
     sleep 0.4
   fi
 fi
 
 mkdir -p "${APP_DIR}" "${DESKTOP_DIR}"
+if [ -d "${SCRIPT_DIR}/runtime" ]; then
+  TMP_RT="${APP_DIR}/runtime.new.$$"
+  rm -rf "${TMP_RT}"
+  cp -a "${SCRIPT_DIR}/runtime" "${TMP_RT}"
+  rm -rf "${APP_DIR}/runtime.old.$$"
+  [ -d "${APP_DIR}/runtime" ] && mv -f "${APP_DIR}/runtime" "${APP_DIR}/runtime.old.$$"
+  mv -f "${TMP_RT}" "${APP_DIR}/runtime"
+  rm -rf "${APP_DIR}/runtime.old.$$"
+fi
 TMP_BIN="${APP_DIR}/XenSonar.new.$$"
 cp -f "${SRC_BIN}" "${TMP_BIN}"
 chmod 0755 "${TMP_BIN}"

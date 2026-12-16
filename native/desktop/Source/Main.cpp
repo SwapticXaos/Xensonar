@@ -1,8 +1,17 @@
 #include <JuceHeader.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <thread>
 #include <vector>
+#if ! JUCE_WINDOWS
+ #include <poll.h>
+ #include <unistd.h>
+#endif
 #include "Log.h"
 #include "BinaryData.h"
 #include "IconWindow.h"
@@ -380,6 +389,321 @@ static juce::StringPairArray parseQuery (const juce::String& query)
     return out;
 }
 
+/* Headless C++ studio engine bridge for the Chromium/Electron desktop shell (--engine-only).
+   Runs AudioEngine (VST3/LV2/AU host, native MIDI, JACK/ALSA/CoreAudio/WASAPI), RackWindow (native plugin editor
+   windows on demand), and LocalServer (C++20 multi-core DSP, libFLAC, /__xen_rpc, binary /__xen_pcm) without ever
+   instantiating WebKitGTK. Pushes real-time rack/MIDI/plugin events to stdout as single-line JSON for Electron. */
+class EngineSidecarBridge : private juce::MidiInputCallback
+{
+public:
+    EngineSidecarBridge (AudioEngine& e, RackWindow& r) : engine (e), rack (r)
+    {
+        for (auto& input : juce::MidiInput::getAvailableDevices())
+            engine.getDeviceManager().addMidiInputDeviceCallback (input.identifier, this);
+
+        engine.onRackChanged = [prev = engine.onRackChanged, this]
+        {
+            if (prev) prev();
+            emitEvent ("xenRack", engine.describe (false));
+        };
+        engine.onWavePluginChanged = [this] (const juce::var& payload)
+        {
+            emitEvent ("xenWavePluginChanged", payload);
+        };
+    }
+
+    ~EngineSidecarBridge() override
+    {
+        stopParentWatch();
+        engine.onRackChanged = nullptr;
+        engine.onWavePluginChanged = nullptr;
+        for (auto& input : juce::MidiInput::getAvailableDevices())
+            engine.getDeviceManager().removeMidiInputDeviceCallback (input.identifier, this);
+        midiOutputs.clear();
+    }
+
+    void emitLine (const char* prefix, const juce::String& json)
+    {
+        const std::lock_guard<std::mutex> lock (stdoutMutex);
+        std::cout << prefix << json.toStdString() << '\n' << std::flush;
+    }
+
+    void emitEvent (const juce::String& eventName, const juce::var& payload)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("event", eventName);
+        o->setProperty ("payload", payload);
+        emitLine ("XEN-ENGINE-EVENT ", juce::JSON::toString (juce::var (o), true));
+    }
+
+    void startParentWatch()
+    {
+       #if ! JUCE_WINDOWS
+        watchStop.store (false, std::memory_order_release);
+        watchThread = std::thread ([this]
+        {
+            while (! watchStop.load (std::memory_order_acquire))
+            {
+                struct pollfd pfd {};
+                pfd.fd = STDIN_FILENO;
+                pfd.events = POLLIN;
+                const int rc = ::poll (&pfd, 1, 100);
+                if (rc > 0)
+                {
+                    if ((pfd.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0)
+                        break;
+                    if ((pfd.revents & POLLIN) != 0)
+                    {
+                        char buf[64];
+                        const ssize_t n = ::read (STDIN_FILENO, buf, sizeof (buf));
+                        if (n <= 0)
+                            break;
+                    }
+                }
+            }
+            if (! watchStop.load (std::memory_order_acquire))
+            {
+                juce::MessageManager::callAsync ([]
+                {
+                    if (auto* app = juce::JUCEApplication::getInstance())
+                        app->systemRequestedQuit();
+                });
+            }
+        });
+       #endif
+    }
+
+    void stopParentWatch()
+    {
+        watchStop.store (true, std::memory_order_release);
+        if (watchThread.joinable())
+            watchThread.join();
+    }
+
+    void dispatchRpc (const juce::String& name, const juce::Array<juce::var>& a, std::function<void (juce::var)> done)
+    {
+        static const juce::String nativeRackPortId = "xen-native-rack";
+
+        if (name == "xenDesktopInfo")
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("app", JUCE_APPLICATION_VERSION_STRING);
+           #ifdef XEN_BUILD_ID
+            o->setProperty ("build", XEN_BUILD_ID);
+           #else
+            o->setProperty ("build", JUCE_APPLICATION_VERSION_STRING);
+           #endif
+            o->setProperty ("web", XEN_WEB_VERSION);
+            o->setProperty ("os", juce::SystemStats::getOperatingSystemName());
+            o->setProperty ("shell", "chromium-electron");
+            o->setProperty ("engine", engine.describe (false));
+            done (juce::var (o));
+            return;
+        }
+        if (name == "xenNativeBuffer")
+        {
+            done (engine.setNativeBufferSize (a.isEmpty() ? 0 : (int) a[0]));
+            return;
+        }
+        if (name == "xenAudioBackends")
+        {
+            const auto want = a.size() > 0 ? a[0].toString().trim() : juce::String();
+            done (want.isNotEmpty() ? engine.setAudioBackend (want) : engine.describeBackends());
+            return;
+        }
+        if (name == "xenInputMonitor")
+        {
+            done (a.size() > 0 ? engine.setInputMonitor ((bool) a[0]) : engine.describeBackends());
+            return;
+        }
+        if (name == "xenWebAudio")
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("available", false);
+            o->setProperty ("bufferMs", 0);
+            o->setProperty ("savedMs", 0);
+            o->setProperty ("confirmedSink", false);
+            o->setProperty ("steps", juce::Array<juce::var>());
+            done (juce::var (o));
+            return;
+        }
+        if (name == "xenDrawing")
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("available", false);
+            o->setProperty ("saved", "gpu");
+            o->setProperty ("gpu", true);
+            o->setProperty ("renderNode", true);
+            o->setProperty ("renderer", "chromium");
+            done (juce::var (o));
+            return;
+        }
+        if (name == "xenOpenRack")      { rack.setVisible (true); rack.toFront (true); done (true); return; }
+        if (name == "xenAudioSettings") { rack.showAudioSettings(); done (true); return; }
+        if (name == "xenScanPlugins")   { rack.showPluginScanner(); done (true); return; }
+        if (name == "xenOpenExternal")
+        {
+            const auto url = a.size() > 0 ? a[0].toString().trim() : juce::String();
+            done ((url.startsWithIgnoreCase ("https://") || url.startsWithIgnoreCase ("http://"))
+                  ? juce::URL (url).launchInDefaultBrowser() : false);
+            return;
+        }
+        if (name == "xenRackMidi")
+        {
+            if (a.size() >= 2)
+                engine.sendMidi (a[0].toString(), (int) a[1], a.size() > 2 ? (int) a[2] : 0, a.size() > 3 ? (int) a[3] : 0);
+            done (true);
+            return;
+        }
+        if (name == "xenRackMpe")
+        {
+            if (! a.isEmpty())
+            {
+                const auto action = a[0].toString();
+                const int slotUid = a.size() > 1 ? (int) a[1] : 0;
+                if (action == "noteOn" && a.size() >= 5)
+                    engine.mpeNoteOn (slotUid, a[2].toString(), (double) a[3], (float) (double) a[4], a.size() > 5 ? (int) a[5] : 48);
+                else if (action == "bend" && a.size() >= 4)
+                    engine.mpeNoteBend (slotUid, a[2].toString(), (double) a[3]);
+                else if (action == "timbre" && a.size() >= 4)
+                    engine.mpeNoteTimbre (slotUid, a[2].toString(), (float) (double) a[3]);
+                else if (action == "pressure" && a.size() >= 4)
+                    engine.mpeNotePressure (slotUid, a[2].toString(), (float) (double) a[3]);
+                else if (action == "expression" && a.size() >= 3)
+                    engine.mpeExpression (slotUid, (float) (double) a[2]);
+                else if (action == "noteOff" && a.size() >= 3)
+                    engine.mpeNoteOff (slotUid, a[2].toString());
+                else if (action == "allNotesOff")
+                    engine.mpeAllNotesOff (slotUid);
+                else if (action == "setBendRange" && a.size() >= 3)
+                    engine.mpeSetBendRange (slotUid, (int) a[2]);
+            }
+            done (true);
+            return;
+        }
+        if (name == "xenMidiPorts")
+        {
+            juce::Array<juce::var> ins, outs;
+            auto port = [] (const juce::String& id, const juce::String& label)
+            {
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("id", id);
+                o->setProperty ("name", label);
+                return juce::var (o);
+            };
+            for (auto& d : juce::MidiInput::getAvailableDevices()) ins.add (port (d.identifier, d.name));
+            outs.add (port (nativeRackPortId, "XenSonar Native Rack"));
+            for (auto& d : juce::MidiOutput::getAvailableDevices()) outs.add (port (d.identifier, d.name));
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("inputs", ins);
+            o->setProperty ("outputs", outs);
+            done (juce::var (o));
+            return;
+        }
+        if (name == "xenMidiSend")
+        {
+            if (a.size() >= 2 && a[1].isArray())
+            {
+                const auto id = a[0].toString();
+                juce::MemoryBlock data;
+                for (auto& b : *a[1].getArray())
+                {
+                    const auto v = (juce::uint8) juce::jlimit (0, 255, (int) b);
+                    data.append (&v, 1);
+                }
+                const auto* raw = static_cast<const juce::uint8*> (data.getData());
+                for (int pos = 0; pos < (int) data.getSize();)
+                {
+                    int used = 0;
+                    juce::MidiMessage m (raw + pos, (int) data.getSize() - pos, used, 0);
+                    if (used <= 0) break;
+                    pos += used;
+                    if (id == nativeRackPortId) engine.sendRawMidi (m);
+                    else
+                    {
+                        auto& out = midiOutputs[id];
+                        if (out == nullptr) out = juce::MidiOutput::openDevice (id);
+                        if (out != nullptr) out->sendMessageNow (m);
+                    }
+                }
+            }
+            done (true);
+            return;
+        }
+        if (name == "xenRackState")  { done (engine.describe()); return; }
+        if (name == "xenPluginList") { done (engine.describePlugins()); return; }
+        if (name == "xenPluginScan")
+        {
+            const auto fmt = a.isEmpty() ? juce::String ("VST3") : a[0].toString();
+            engine.scanFormat (fmt, [done] (int found) { done (found); });
+            return;
+        }
+        if (name == "xenRackAdd")
+        {
+            if (a.size() < 2) { done ("kind and plug-in id required"); return; }
+            engine.addPluginById (a[0].toString() == "instrument" ? AudioEngine::SlotKind::instrument : AudioEngine::SlotKind::insert,
+                                  a[1].toString(), [done] (juce::String error) { done (error); });
+            return;
+        }
+        if (name == "xenRackRemove") { if (! a.isEmpty()) engine.removeSlot ((int) a[0]); done (true); return; }
+        if (name == "xenRackBypass") { if (a.size() >= 2) engine.setBypassed ((int) a[0], (bool) a[1]); done (true); return; }
+        if (name == "xenRackMove")   { if (a.size() >= 2) engine.moveSlot ((int) a[0], (int) a[1]); done (true); return; }
+        if (name == "xenRackEditor") { if (! a.isEmpty()) rack.openEditor ((int) a[0]); done (true); return; }
+        if (name == "xenWavePluginOpen")
+        {
+            const auto stageKey = a.size() > 0 ? a[0].toString() : juce::String();
+            const auto pluginId = a.size() > 1 ? a[1].toString() : juce::String();
+            const auto stateB64 = a.size() > 2 ? a[2].toString() : juce::String();
+            if (! engine.hasWavePluginSession (stageKey, pluginId))
+                rack.closeWaveEditor (stageKey);
+            auto res = engine.openWavePluginSession (stageKey, pluginId, stateB64);
+            if ((bool) res["ok"])
+                rack.openWaveEditor (stageKey);
+            done (res);
+            return;
+        }
+        if (name == "xenWavePluginState")
+        {
+            done (engine.getWavePluginSessionState (a.size() > 0 ? a[0].toString() : juce::String()));
+            return;
+        }
+        if (name == "xenWavePluginClose")
+        {
+            const auto stageKey = a.size() > 0 ? a[0].toString() : juce::String ("*");
+            rack.closeWaveEditor (stageKey);
+            engine.closeWavePluginSession (stageKey);
+            done (true);
+            return;
+        }
+        if (name == "xenWebLatency")
+        {
+            if (! a.isEmpty()) { engine.getWebStreams().setTargetLatencyMs ((double) a[0]); engine.saveState(); }
+            done (engine.getWebStreams().getTargetLatencyMs());
+            return;
+        }
+        done (juce::var());
+    }
+
+private:
+    void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m) override
+    {
+        const auto id = source != nullptr ? source->getIdentifier() : juce::String();
+        juce::Array<juce::var> data;
+        for (int i = 0; i < m.getRawDataSize(); ++i) data.add ((int) m.getRawData()[i]);
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("id", id);
+        o->setProperty ("data", data);
+        emitEvent ("xenMidiIn", juce::var (o));
+    }
+
+    AudioEngine& engine;
+    RackWindow& rack;
+    std::mutex stdoutMutex;
+    std::map<juce::String, std::unique_ptr<juce::MidiOutput>> midiOutputs;
+    std::atomic<bool> watchStop { false };
+    std::thread watchThread;
+};
+
 class XenSonarApplication : public juce::JUCEApplication
 {
 public:
@@ -387,10 +711,12 @@ public:
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override          { return false; }   // one origin, one storage, one audio device
 
-    void initialise (const juce::String&) override
+    void initialise (const juce::String& commandLine) override
     {
+        engineOnly = commandLine.contains ("--engine-only")
+            || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_ENGINE_ONLY", {}) == "1";
         macActivity = std::make_unique<MacOSActivity>();
-        xenLog ("start " + getApplicationVersion() + " on " + juce::SystemStats::getOperatingSystemName());
+        xenLog ("start " + getApplicationVersion() + (engineOnly ? " [engine-only]" : "") + " on " + juce::SystemStats::getOperatingSystemName());
        #if JUCE_LINUX
         // Native pop-ups of the page (<select> lists) are drawn by GTK in the desktop's theme: a light theme put the app's
         // light-grey option text on white. The web view runs in a child process that inherits this; a theme the user
@@ -401,8 +727,11 @@ public:
         if (juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty())
             setenv ("PULSE_AUTOSPAWN", "0", 0);
        #endif
-        WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
-        WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
+        if (! engineOnly)
+        {
+            WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
+            WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
+        }
         engine = std::make_unique<AudioEngine>();
         xenLog ("audio engine ready");
         server = std::make_unique<LocalServer> ([] (const juce::String& path) -> std::optional<LocalServer::File>
@@ -413,8 +742,11 @@ public:
         });
         if (! server->start())
         {
-            juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "XenSonar",
-                juce::String (juce::CharPointer_UTF8 ("XenSonar could not open its local port (127.0.0.1:47613–47617). Another program uses them, or XenSonar is already running.")));
+            if (engineOnly)
+                std::cerr << "XEN-ENGINE-ERROR port unavailable (127.0.0.1:47613-47617)" << std::endl;
+            else
+                juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "XenSonar",
+                    juce::String (juce::CharPointer_UTF8 ("XenSonar could not open its local port (127.0.0.1:47613–47617). Another program uses them, or XenSonar is already running.")));
             quit();
             return;
         }
@@ -433,13 +765,19 @@ public:
                 windowTitle << " (" << buildTag << ")";
         }
        #endif
-        main = std::make_unique<MainWindow> (*engine, *rack, server->getRootUrl() + "?v=" + pageStamp, server->getToken(), windowTitle);
+        const juce::String appUrl = server->getRootUrl() + "?v=" + pageStamp;
+        if (engineOnly)
+            sidecar = std::make_unique<EngineSidecarBridge> (*engine, *rack);
+        else
+            main = std::make_unique<MainWindow> (*engine, *rack, appUrl, server->getToken(), windowTitle);
 
-        // Wire authenticated loopback POST routes (file exports via native Save dialog + large raw Float32 audio buffers)
-        juce::Component::SafePointer<ShellComponent> shellPtr (main->getShell());
+        // Wire authenticated loopback POST routes (file exports via native Save dialog, RPCs, PCM & DSP)
+        juce::Component::SafePointer<ShellComponent> shellPtr (main != nullptr ? main->getShell() : nullptr);
+        auto* sidecarPtr = sidecar.get();
         auto coord = server->getShutdownCoordinator();
         auto specJobs = std::make_shared<xen::SpectrogramJobRegistry>();
         spectrogramJobs = specJobs;
+        auto pcmPushMutex = std::make_shared<std::mutex>();
         auto* eng = engine.get();
         auto dispatchToMessageThread = [] (std::function<void()> fn) -> bool
         {
@@ -447,9 +785,69 @@ public:
                 return false;
             return juce::MessageManager::callAsync (std::move (fn));
         };
-        server->setPostHandler ([shellPtr, coord, specJobs, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
+        server->setPostHandler ([shellPtr, sidecarPtr, coord, specJobs, pcmPushMutex, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
         {
             const auto params = parseQuery (req.query);
+            if (req.path == "/__xen_rpc")
+            {
+                if (sidecarPtr == nullptr)
+                    return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"rpc unavailable\"}" };
+                const auto bodyStr = juce::String::fromUTF8 (static_cast<const char*> (req.body.getData()), (int) req.body.getSize());
+                const auto parsed = juce::JSON::parse (bodyStr);
+                if (! parsed.isObject())
+                    return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid rpc json\"}" };
+                const auto fnName = parsed["name"].toString();
+                juce::Array<juce::var> fnParams;
+                if (auto* arr = parsed["params"].getArray())
+                    fnParams = *arr;
+
+                auto reqState = std::make_shared<xen::RequestState<juce::var>>();
+                const auto status = xen::dispatchAndWait (
+                    *coord, dispatchToMessageThread, reqState,
+                    [sidecarPtr, fnName, fnParams] (const std::shared_ptr<xen::RequestState<juce::var>>& state,
+                                                    const xen::ShutdownCoordinator::LifetimeToken& token)
+                    {
+                        if (! token->load (std::memory_order_acquire))
+                        {
+                            state->tryCancel();
+                            return;
+                        }
+                        sidecarPtr->dispatchRpc (fnName, fnParams, [state, token] (juce::var result)
+                        {
+                            if (! token->load (std::memory_order_acquire))
+                            {
+                                state->tryCancel();
+                                return;
+                            }
+                            state->tryComplete (std::move (result));
+                        });
+                    });
+
+                auto* out = new juce::DynamicObject();
+                if (status == xen::RequestStatus::completed)
+                {
+                    out->setProperty ("ok", true);
+                    out->setProperty ("result", reqState->takeResult().value_or (juce::var()));
+                    return { 200, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
+                }
+                out->setProperty ("ok", false);
+                out->setProperty ("error", "shutting down");
+                return { 503, "application/json; charset=utf-8", juce::JSON::toString (juce::var (out), true) };
+            }
+
+            if (req.path == "/__xen_pcm")
+            {
+                const auto id = params.getValue ("id", "ctx1");
+                const double sr = params.getValue ("sr", "48000").getDoubleValue();
+                const int frames = (int) (req.body.getSize() / (2 * sizeof (float)));
+                if (frames > 0 && sr > 0.0 && std::isfinite (sr))
+                {
+                    const std::lock_guard<std::mutex> lock (*pcmPushMutex);
+                    eng->getWebStreams().push (id, sr, static_cast<const float*> (req.body.getData()), frames);
+                }
+                return { 200, "application/json; charset=utf-8", "{\"ok\":true}" };
+            }
+
             if (req.path == "/__xen_save")
             {
                 struct SaveOutcome
@@ -550,7 +948,7 @@ public:
                                                                    const xen::ShutdownCoordinator::LifetimeToken& token)
                     {
                         bool ok = false;
-                        if (token->load (std::memory_order_acquire) && shellPtr != nullptr)
+                        if (token->load (std::memory_order_acquire) && eng != nullptr)
                             ok = eng->getNativeAudio().uploadPrepared (session, cid, bufferId, data);
                         state->tryComplete (ok);
                     });
@@ -1017,6 +1415,25 @@ public:
             return { 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}" };
         });
 
+        if (engineOnly && sidecar != nullptr)
+        {
+            auto* ready = new juce::DynamicObject();
+            ready->setProperty ("url", appUrl);
+            ready->setProperty ("rootUrl", server->getRootUrl());
+            ready->setProperty ("port", server->getPort());
+            ready->setProperty ("token", server->getToken());
+            ready->setProperty ("version", getApplicationVersion());
+           #ifdef XEN_BUILD_ID
+            ready->setProperty ("build", XEN_BUILD_ID);
+           #else
+            ready->setProperty ("build", getApplicationVersion());
+           #endif
+            ready->setProperty ("title", windowTitle);
+            sidecar->emitLine ("XEN-ENGINE-READY ", juce::JSON::toString (juce::var (ready), true));
+            sidecar->startParentWatch();
+            return;
+        }
+
         // Linux portable folder: run integration/update check & icon tagging only after the loading mandala settles
         // so startup audio/WebView/workspace restoration never collides with update I/O or dialogs.
         auto triggerLinuxIntegration = [this]
@@ -1027,13 +1444,16 @@ public:
             LinuxIntegration::offerIfUseful (main.get());
             LinuxIntegration::markFilesWithIcon();   // Linux: the program file and its folder show XenSonar's icon
         };
-        if (auto* s = main->getShell())
-            s->setOnBootSettled (triggerLinuxIntegration);
-        juce::Timer::callAfterDelay (18000, [this, triggerLinuxIntegration]
+        if (main != nullptr)
         {
-            if (juce::JUCEApplication::getInstance() == this)
-                triggerLinuxIntegration();
-        });
+            if (auto* s = main->getShell())
+                s->setOnBootSettled (triggerLinuxIntegration);
+            juce::Timer::callAfterDelay (18000, [this, triggerLinuxIntegration]
+            {
+                if (juce::JUCEApplication::getInstance() == this)
+                    triggerLinuxIntegration();
+            });
+        }
     }
 
     void shutdown() override
@@ -1043,6 +1463,7 @@ public:
             spectrogramJobs->cancelAll();
         if (server)
             server->beginShutdown (-1, -1);
+        sidecar = nullptr;
         main = nullptr;
         rack = nullptr;
         server = nullptr;
@@ -1084,6 +1505,7 @@ public:
     }
 
 private:
+    bool engineOnly = false;
     bool quitRetryScheduled = false;
     bool linuxIntegrationTriggered = false;
     std::unique_ptr<MacOSActivity> macActivity;
@@ -1091,6 +1513,7 @@ private:
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<LocalServer> server;
     std::unique_ptr<RackWindow> rack;
+    std::unique_ptr<EngineSidecarBridge> sidecar;
     std::unique_ptr<MainWindow> main;
 };
 

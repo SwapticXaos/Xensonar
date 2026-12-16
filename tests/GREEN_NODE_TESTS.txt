@@ -215,3 +215,4 @@ fluid01_clock_devicewatch.test.cjs
 fluid02_03_resource_transport.test.cjs
 fluid04_07_engine_isolation.test.cjs
 fluid08_12_workflow_feel.test.cjs
+desktop_chromium_shell_and_brakes.test.cjs

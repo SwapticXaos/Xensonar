@@ -106,20 +106,84 @@ jobs:
           node tools/native-ab/run_ab.js build/graph/xg_render
           node tools/native-ab/analyser_check.js
           node tools/native-ab/late_check.js build/graph/xg_render
+      - name: Chromium Electron shell + self-test (Linux)
+        run: |
+          sudo apt-get install -y libnss3 libgbm1 libatk-bridge2.0-0 libcups2 libxkbcommon0 libxdamage1
+          npm install --prefix native/desktop/electron --no-audit --no-fund
+          rm -rf chromium-runtime chromium-test
+          mkdir -p chromium-runtime
+          cp -a native/desktop/electron/node_modules/electron/dist/. chromium-runtime/
+          rm -f chromium-runtime/resources/default_app.asar
+          mkdir -p chromium-runtime/resources/app/resources chromium-runtime/resources/engine
+          cp native/desktop/electron/package.json native/desktop/electron/main.js native/desktop/electron/preload.js chromium-runtime/resources/app/
+          cp native/desktop/Resources/desktop_bridge.js native/desktop/Resources/desktop_selftest_runner.js native/desktop/Resources/icon.png native/desktop/tests/selftest_chromium.js chromium-runtime/resources/app/resources/
+          cp build/XenSonarDesktop_artefacts/Release/XenSonar chromium-runtime/resources/engine/XenSonar-Engine
+          strip chromium-runtime/resources/engine/XenSonar-Engine
+          chmod 0755 chromium-runtime/resources/engine/XenSonar-Engine
+          mkdir -p chromium-test
+          cp native/desktop/electron/launcher.sh chromium-test/XenSonar
+          chmod 0755 chromium-test/XenSonar
+          ln -s "$PWD/chromium-runtime" chromium-test/runtime
+          set -o pipefail
+          profile=$(mktemp -d)
+          export XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache" XDG_DATA_HOME="$profile/data"
+          mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
+          export JACK_DEFAULT_SERVER="xensonar-ci-chromium-$$"
+          jackd -r -n "$JACK_DEFAULT_SERVER" -d dummy -r 48000 -p 512 >jack_linux_chromium.log 2>&1 &
+          jack_pid=$!
+          trap 'kill "$jack_pid" 2>/dev/null || true; wait "$jack_pid" 2>/dev/null || true; rm -rf "$profile"' EXIT
+          sleep 2
+          status=0
+          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=4000 XEN_DESKTOP_LOG=start_linux_chromium.log \
+            timeout 180 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- "$PWD/chromium-test/XenSonar" \
+            2>&1 | tee selftest_linux_chromium.txt || status=$?
+          if ! node tools/check_desktop_selftest.cjs linux/chromium selftest_linux_chromium.txt "$status" start_linux_chromium.log; then
+            echo "--- tail start_linux_chromium.log ---"
+            tail -n 60 start_linux_chromium.log 2>/dev/null || true
+            exit 1
+          fi
       - name: packages (.deb, .tar.gz)
         id: pkg
         run: |
-          chmod 0755 native/desktop/packaging/linux/postinst native/desktop/packaging/linux/install.sh
+          chmod 0755 native/desktop/packaging/linux/postinst native/desktop/packaging/linux/install.sh native/desktop/electron/launcher.sh
           VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
           BUILD_ID="$(sed -n 's/.*XEN_BUILD_ID:STRING=\(.*\)/\1/p' build/CMakeCache.txt)"
           TAG="${VER}-${BUILD_ID}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          (cd build && cpack -G DEB && mv xensonar-*.deb "../XenSonar-Desktop-${TAG}-Linux-amd64.deb")
-          # portable: one versioned folder with clickable install.sh + XenSonar binary
+          # System .deb: Chromium Electron shell + C++20 Studio Engine under /opt/xensonar, launcher at /usr/bin/XenSonar
+          rm -rf debroot
+          mkdir -p debroot/DEBIAN debroot/opt/xensonar debroot/usr/bin debroot/usr/share/applications \
+            debroot/usr/share/icons/hicolor/512x512/apps debroot/usr/share/doc/xensonar
+          cp -a chromium-runtime/. debroot/opt/xensonar/
+          cp native/desktop/electron/launcher.sh debroot/usr/bin/XenSonar
+          chmod 0755 debroot/usr/bin/XenSonar
+          cp native/desktop/Resources/xensonar.desktop debroot/usr/share/applications/xensonar.desktop
+          cp native/desktop/Resources/icon.png debroot/usr/share/icons/hicolor/512x512/apps/xensonar.png
+          cp LICENSE.md debroot/usr/share/doc/xensonar/LICENSE.md
+          cp native/graph/THIRD_PARTY_NOTICES.md debroot/usr/share/doc/xensonar/THIRD_PARTY_NOTICES_native_graph.md
+          cp native/desktop/packaging/linux/postinst debroot/DEBIAN/postinst
+          chmod 0755 debroot/DEBIAN/postinst
+          cat > debroot/DEBIAN/control <<EOF
+          Package: xensonar
+          Version: ${VER}+${BUILD_ID}
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Maintainer: XenSonar
+          Depends: libgtk-3-0 | libgtk-3-0t64, libnss3, libgbm1, libdrm2, libasound2 | libasound2t64, libwebkit2gtk-4.1-0, libfreetype6, libfontconfig1
+          Recommends: libjack-jackd2-0 | pipewire-jack
+          Description: XenSonar — microtonal instrument and spectral lab
+           Pro-Audio Chromium desktop shell backed by the XenSonar C++20 Studio Engine
+           with VST3/LV2 plugin hosting, multi-core C++ DSP, and native libFLAC.
+          EOF
+          dpkg-deb --root-owner-group --build debroot "XenSonar-Desktop-${TAG}-Linux-amd64.deb"
+          # Portable .tar.gz: one versioned folder with clickable install.sh, XenSonar launcher, and bundled runtime/
           FOLDER="XenSonar-${TAG}"
+          rm -rf portable
           mkdir -p "portable/${FOLDER}"
-          cp build/XenSonarDesktop_artefacts/Release/XenSonar "portable/${FOLDER}/"
-          strip "portable/${FOLDER}/XenSonar"
+          cp native/desktop/electron/launcher.sh "portable/${FOLDER}/XenSonar"
+          chmod 0755 "portable/${FOLDER}/XenSonar"
+          cp -a chromium-runtime "portable/${FOLDER}/runtime"
           cp native/desktop/packaging/linux/install.sh "portable/${FOLDER}/install.sh"
           chmod 0755 "portable/${FOLDER}/install.sh"
           printf 'VERSION=%s\nBUILD_ID=%s\n' "${VER}" "${BUILD_ID}" > "portable/${FOLDER}/VERSION.txt"
@@ -127,7 +191,7 @@ jobs:
           cp LICENSE.md native/desktop/packaging/linux/README.txt "portable/${FOLDER}/"
           tar -C portable -czf "XenSonar-Desktop-${TAG}-Linux-x86_64.tar.gz" "${FOLDER}"
           ls -lh XenSonar-Desktop-*
-          tar -tzvf "XenSonar-Desktop-${TAG}-Linux-x86_64.tar.gz"
+          tar -tzf "XenSonar-Desktop-${TAG}-Linux-x86_64.tar.gz" | head -n 40
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux-${{ steps.pkg.outputs.tag }}
@@ -332,7 +396,7 @@ jobs:
           Not notarized: the first start is blocked once → System Settings → Privacy & Security → *Open Anyway*.
 
           **Linux (64-bit):** ${LINUX_TAR} — right-click → *Extract Here*, open the versioned folder, right-click *install.sh* → *Run as a Program* (or double-click *XenSonar*).
-          It shows old and new versions, asks to install/replace your existing copy in the applications menu, and keeps all settings & projects. Needs WebKitGTK 4.1.
+          Runs on a bundled Pro-Audio Chromium shell (60/120 FPS Skia GPU + SharedArrayBuffer) backed by the C++20 Studio Engine (VST3/LV2 hosting, multi-core DSP, native libFLAC), keeping all settings & projects.
           For package installers (system-wide): ${LINUX_DEB}.
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;

@@ -28,14 +28,14 @@
     // scrolling. Resetting scrollbar-color/scrollbar-width to auto forces classic non-overlay RenderScrollbar with
     // explicit track/thumb geometry that remains crisp and visible before, during, and after scrolling.
     const linuxScrollbars = isLinux
-      ? ' html,body,html *{scrollbar-color:auto !important;scrollbar-width:auto !important}'
-        + ' html::-webkit-scrollbar,body::-webkit-scrollbar,html *::-webkit-scrollbar{width:11px !important;height:11px !important;display:block !important;visibility:visible !important;opacity:1 !important;background-color:#070a0f !important}'
-        + ' html::-webkit-scrollbar-track,body::-webkit-scrollbar-track,html *::-webkit-scrollbar-track{background-color:#070a0f !important;box-shadow:inset 1px 0 0 rgba(148,163,184,0.08) !important}'
-        + ' html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb,html *::-webkit-scrollbar-thumb{background-color:#3f7178 !important;border:2px solid #070a0f !important;border-radius:999px !important;min-height:36px !important;min-width:36px !important;visibility:visible !important;opacity:1 !important}'
-        + ' html::-webkit-scrollbar-thumb:hover,body::-webkit-scrollbar-thumb:hover,html *::-webkit-scrollbar-thumb:hover{background-color:#569ca4 !important}'
-        + ' html::-webkit-scrollbar-thumb:active,body::-webkit-scrollbar-thumb:active,html *::-webkit-scrollbar-thumb:active{background-color:#72bfc8 !important}'
-        + ' html::-webkit-scrollbar-corner,body::-webkit-scrollbar-corner,html *::-webkit-scrollbar-corner{background-color:#070a0f !important}'
-        + ' html::-webkit-scrollbar-button,body::-webkit-scrollbar-button,html *::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}'
+      ? ' html,body,.xen-lane-controls,.xen-stamp-gallery-grid,.xen-eq-flyout,.xen-meta-library-list,.xen-package-selection-panel,.xen-archive-inventory,.f35634-region-list,.xwe-scratch-actions{scrollbar-color:auto !important;scrollbar-width:auto !important}'
+        + ' ::-webkit-scrollbar{width:11px !important;height:11px !important;display:block !important;visibility:visible !important;opacity:1 !important;background-color:#070a0f !important}'
+        + ' ::-webkit-scrollbar-track{background-color:#070a0f !important;box-shadow:inset 1px 0 0 rgba(148,163,184,0.08) !important}'
+        + ' ::-webkit-scrollbar-thumb{background-color:#3f7178 !important;border:2px solid #070a0f !important;border-radius:999px !important;min-height:36px !important;min-width:36px !important;visibility:visible !important;opacity:1 !important}'
+        + ' ::-webkit-scrollbar-thumb:hover{background-color:#569ca4 !important}'
+        + ' ::-webkit-scrollbar-thumb:active{background-color:#72bfc8 !important}'
+        + ' ::-webkit-scrollbar-corner{background-color:#070a0f !important}'
+        + ' ::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}'
         + ' .xen-lane-controls::-webkit-scrollbar,.xen-stamp-gallery-grid::-webkit-scrollbar,.xen-eq-flyout::-webkit-scrollbar,.xen-meta-library-list::-webkit-scrollbar,.xen-package-selection-panel::-webkit-scrollbar,.xen-archive-inventory::-webkit-scrollbar,.f35634-region-list::-webkit-scrollbar,.xwe-scratch-actions::-webkit-scrollbar{width:9px !important;height:9px !important}'
         + ' .f351-dialog .f351-side-dock::-webkit-scrollbar,.xmt .tracks::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}'
       : '';
@@ -185,10 +185,16 @@
      silently do nothing. Streaming the Blob over loopback POST /__xen_save with the per-session token opens the
      OS native Save dialog (GTK / XDG Portal on Linux) without Base64 overhead or size limits. */
   const saveFileNative = async (name, data, extraHeaders = {}) => {
+    const safeName = String(name || 'xensonar-export');
+    if (typeof window.__xenElectronSaveFile === 'function') {
+      const blob = data instanceof Blob ? data : new Blob([data == null ? '' : data]);
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      return window.__xenElectronSaveFile(safeName, buf, extraHeaders || {});
+    }
     const token = window.__xenDesktopToken || '';
     if (!token) return { ok: false, error: 'missing desktop token' };
     const blob = data instanceof Blob ? data : new Blob([data == null ? '' : data]);
-    const resp = await fetch('/__xen_save?name=' + encodeURIComponent(String(name || 'xensonar-export')), {
+    const resp = await fetch('/__xen_save?name=' + encodeURIComponent(safeName), {
       method: 'POST',
       headers: Object.assign({ 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' }, extraHeaders),
       body: blob
@@ -471,7 +477,16 @@
       }
       const node = new AudioWorkletNode(t.ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = e => {
-        if (t.closed || t.ctx?.state === 'closed') return;
+        if (t.closed || t.ctx?.state === 'closed' || !routeOn) return;
+        if (window.__xenDesktopRuntime === 'electron' && window.__xenDesktopToken && typeof fetch === 'function') {
+          const f32 = e.data;
+          fetch('/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate)), {
+            method: 'POST',
+            headers: { 'X-Xen-Token': window.__xenDesktopToken, 'Content-Type': 'application/octet-stream' },
+            body: new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength)
+          }).catch(() => {});
+          return;
+        }
         const b = backend();
         if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) });
       };
@@ -590,6 +605,7 @@
 
   window.__XenDesktop = Object.freeze({
     isDesktop: true,
+    shell: window.__xenDesktopRuntime === 'electron' ? 'chromium' : 'webview',
     token: window.__xenDesktopToken || '',
     info: () => call('xenDesktopInfo'),
     openRack: () => call('xenOpenRack'),
