@@ -15,7 +15,7 @@ vm.createContext(sandbox);
 let src=read('src/audio/00_dsp_primitives.js')+'\nconst EM=20,cQ=20000,Ar=10,JNe=16,ZNe=32,e5e=24,t5e=64,n5e=32768,TAU=Math.PI*2;\n';
 for(const n of ['hs'])src+=declaration('src/app/forge/03_spectral_grid_and_archives.js',n)+'\n';
 for(const n of ['mNe','lx'])src+=declaration('src/app/forge/05_forge_state_and_analysis.js',n)+'\n';
-for(const n of ['__fSpeed2OfflineWaveform','r5e','a5e'])src+=declaration('src/app/forge/07_preview_cache_and_controls.js',n)+'\n';
+for(const n of ['__fSpeed2OfflineWaveform','__xenSealPreviewBuffer','r5e','a5e'])src+=declaration('src/app/forge/07_preview_cache_and_controls.js',n)+'\n';
 src+=declaration('src/app/forge/07_preview_cache_and_controls.js','o5e','class')+'\n';
 src+=declaration('src/app/forge/02_boot_and_workspace_tools.js','ph','class')+'\n';
 src+=declaration('src/forge/fractalia/00_legacy_f2.js','fft')+'\nconst __Fractalia={core:{fft}};\n';
