@@ -735,7 +735,20 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
         const Fe = o.phase === "playing" && o.auditionKind === "carrier";
         d(Fe), b(Fe), Fe || f(0);
     }, [ o.selected, o.phase, o.auditionKind, d, b, f ]);
-    const g = pe(Fe => Fe.pushUndo), y = pe(Fe => Fe.triggerRender), x = pe(Fe => Fe.renderVersion), A = pe(Fe => Fe.materialExport), M = pe(Fe => Fe.updateMaterialExport), v = pe(Fe => Fe.basisHearingTransportBridge), w = pe(Fe => Fe.sourceAsset), R = pe(Fe => Fe.setSourceAsset), k = pe(Fe => Fe.sourcePreviewMode), I = pe(Fe => Fe.setSourcePreviewMode), E = pe(Fe => Fe.sourceAssetContext), F = pe(Fe => Fe.activeMediatedBody), L = pe(Fe => Fe.carrierIntegralSelection), B = pe(Fe => Fe.carrierIntegralSynthLab), O = pe(Fe => Fe.carrierIntegralHarmonicXplore), T = pe(Fe => Fe.createProjectSnapshot), __f333DonorListening = t === "forge3" ? ["donor","hybrid","donor-pending"].includes(__f333Route(pe.getState())) : !!o.selected, _ = P.useMemo(() => Xje({
+    const g = pe(Fe => Fe.pushUndo), y = pe(Fe => Fe.triggerRender), [x, __setDebouncedRev] = P.useState(() => pe.getState().renderVersion), A = pe(Fe => Fe.materialExport), M = pe(Fe => Fe.updateMaterialExport), v = pe(Fe => Fe.basisHearingTransportBridge), w = pe(Fe => Fe.sourceAsset), R = pe(Fe => Fe.setSourceAsset), k = pe(Fe => Fe.sourcePreviewMode), I = pe(Fe => Fe.setSourcePreviewMode), E = pe(Fe => Fe.sourceAssetContext), F = pe(Fe => Fe.activeMediatedBody), L = pe(Fe => Fe.carrierIntegralSelection), B = pe(Fe => Fe.carrierIntegralSynthLab), O = pe(Fe => Fe.carrierIntegralHarmonicXplore), T = pe(Fe => Fe.createProjectSnapshot);
+    P.useEffect(() => {
+        let timer = 0, lastRev = pe.getState().renderVersion;
+        const sync = () => {
+            const rv = pe.getState().renderVersion;
+            if (rv === lastRev) return;
+            lastRev = rv;
+            if (timer) window.clearTimeout(timer);
+            timer = window.setTimeout(() => { timer = 0; __setDebouncedRev(pe.getState().renderVersion); }, 120);
+        };
+        const unsub = pe.subscribe(sync);
+        return () => { unsub(); if (timer) window.clearTimeout(timer); };
+    }, []);
+    const __f333DonorListening = t === "forge3" ? ["donor","hybrid","donor-pending"].includes(__f333Route(pe.getState())) : !!o.selected, _ = P.useMemo(() => Xje({
         donorSelected: __f333DonorListening,
         variant: t,
         hasSourceAsset: !!w,
@@ -1054,7 +1067,9 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
     }), kt = Number.isFinite(A.bpm) ? Math.round(A.bpm) : 108, Ke = !!w && k !== "forge", Mt = !V;
     // Clear the previous synthesis status when the hearing mode changes: a stale Emilia label is not Donor state.
     P.useEffect(()=>{if(t!=='forge3')return;const clear=()=>Q('');window.addEventListener('xensonar:forge:listening-choice',clear);return()=>window.removeEventListener('xensonar:forge:listening-choice',clear)},[t,Q]);
-    P.useEffect(()=>t==='forge3'&&__forgeVisible?__ForgeTransportAccess.attach({play:be,stop:ve,activate:()=>{const busy=K||__donorRoutingState.phase==='applying'||o.phase==='analyzing';return busy?ve():be()}}):undefined,[t,be,ve,K,o.phase,__forgeVisible]);
+    const __transportRef=P.useRef(null);
+    __transportRef.current={play:be,stop:ve,activate:()=>{const busy=K||__donorRoutingState.phase==='applying'||o.phase==='analyzing';return busy?ve():be()}};
+    P.useEffect(()=>t==='forge3'&&__forgeVisible?__ForgeTransportAccess.attach({play:()=>__transportRef.current?.play?.(),stop:()=>__transportRef.current?.stop?.(),activate:()=>__transportRef.current?.activate?.()}):undefined,[t,__forgeVisible]);
     P.useEffect(()=>{if(t==='forge3'&&__forgeVisible)__ForgeTransportAccess.update({phase:K||Ut?'preparing':c||o.phase==='playing'?'playing':'idle',progress:He,ready:fn})},[t,K,Ut,c,o.phase,He,fn,__forgeVisible]);
     return u.jsx(R6e, {
         materialExport:A,

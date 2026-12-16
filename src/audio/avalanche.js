@@ -173,7 +173,7 @@ const __XenAvalanche=(()=>{
  function begin(event,e){
   if(event.button!==0||e.nexusActive===false||!e.audioCtx||e.audioCtx.state!=='running')return false;
   const names=Object.keys(lanes).filter(n=>active(e,n).length);if(!names.length)return false;
-  end();config=e;const stage=event.currentTarget,rect=stage.getBoundingClientRect();if(!(rect.width>0&&rect.height>0))return false;
+  end();config=e;const stage=event.currentTarget,rect=typeof globalThis.__xenGetCachedRect==='function'?globalThis.__xenGetCachedRect(stage):stage.getBoundingClientRect();if(!(rect&&rect.width>0&&rect.height>0))return false;
   gesture={names,stage,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height,starts:{},seen:new WeakSet(),pendingTimbres:new Map(),frame:null};
   for(const name of names){const l=lanes[name];l.u??=clamp(e.nexusRefs.current.cursorX/e.gameWidth);l.width=e.gameWidth;l.morph??=definition(name).morph??0;gesture.starts[name]={u:l.u,morph:l.morph,pointerY:event.clientY,height:rect.height,span:entrySpan(rect.height),signed:l.entrySigned??0,entryMorph:l.entryPhase==='entry'?(l.morph??definition(name).morph):null,morphAnchorY:event.clientY,morphAnchor:l.morph};}
   window.addEventListener('mouseup',end);window.addEventListener('pointercancel',abortDrag);window.addEventListener('blur',cancel);window.addEventListener('mousemove',outside);

@@ -55,6 +55,34 @@ if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
   export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-${PA_MS}}"
 fi
 
+# Beginner-friendly preflight: detect missing system shared libraries before launch
+if [ -z "${XEN_DESKTOP_SELFTEST:-}" ] && command -v ldd >/dev/null 2>&1; then
+  MISSING_LIBS=""
+  for bin_check in "${RUNTIME_DIR}/electron" "${ENGINE_BIN}"; do
+    if [ -x "${bin_check}" ]; then
+      miss="$(ldd "${bin_check}" 2>/dev/null | awk '/=> not found/{print $1}' | sort -u | tr '\n' ' ' || true)"
+      [ -n "${miss}" ] && MISSING_LIBS="${MISSING_LIBS}${miss}"
+    fi
+  done
+  if [ -n "${MISSING_LIBS}" ]; then
+    MISS_MSG="XenSonar cannot start because required system libraries are missing: ${MISSING_LIBS}
+
+Install them with:
+  Ubuntu/Debian: sudo apt install libgtk-3-0 libnss3 libgbm1 libasound2 libatk-bridge2.0-0 libcups2 libxkbcommon0
+  Fedora:        sudo dnf install gtk3 nss mesa-libgbm alsa-lib at-spi2-atk cups-libs libxkbcommon
+  Arch:          sudo pacman -S gtk3 nss mesa alsa-lib at-spi2-core libcups libxkbcommon"
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      if command -v zenity >/dev/null 2>&1; then
+        zenity --error --title="XenSonar — Missing System Libraries" --text="${MISS_MSG}" --width=500 2>/dev/null || true
+      elif command -v kdialog >/dev/null 2>&1; then
+        kdialog --title "XenSonar — Missing System Libraries" --error "${MISS_MSG}" 2>/dev/null || true
+      fi
+    fi
+    echo "${MISS_MSG}" >&2
+    exit 1
+  fi
+fi
+
 # Use Chromium's setuid sandbox when properly configured (root:root 4755 in .deb);
 # in portable installs or restricted user-namespace environments, fall back cleanly to --no-sandbox
 # (safe here because XenSonar only loads its own local 127.0.0.1 studio document).
@@ -66,4 +94,21 @@ elif [ ! -u "${SANDBOX_BIN}" ] || [ "$(stat -c '%u' "${SANDBOX_BIN}" 2>/dev/null
   EXTRA_FLAGS+=(--no-sandbox)
 fi
 
-exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+# Self-healing GPU fallback: if Electron crashes within 3 seconds on an unsupported Linux GPU driver,
+# automatically retry once with software rendering (XEN_DISABLE_GPU=1) instead of silently failing.
+if [ -n "${XEN_DESKTOP_SELFTEST:-}" ] || [ "${XEN_DISABLE_GPU:-0}" = "1" ]; then
+  exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+fi
+
+START_TS="$(date +%s)"
+set +e
+"${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+EXIT_CODE=$?
+set -e
+ELAPSED="$(( $(date +%s) - START_TS ))"
+if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 3 ]; then
+  echo "XenSonar GPU startup exited early (code=${EXIT_CODE}); retrying with software GPU fallback..." >&2
+  export XEN_DISABLE_GPU=1
+  exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+fi
+exit "${EXIT_CODE}"

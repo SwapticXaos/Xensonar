@@ -124,7 +124,7 @@ jobs:
           BUILD_ID="$(sed -n 's/.*XEN_BUILD_ID:STRING=\(.*\)/\1/p' build/CMakeCache.txt)"
           ELECTRON_VER="$(node -p "require('./native/desktop/electron/node_modules/electron/package.json').version")"
           ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/graph -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
-          node -e "const fs=require('fs');fs.writeFileSync('chromium-runtime/resources/app/build-meta.json',JSON.stringify({version:process.argv[1],buildId:process.argv[2],electronVersion:process.argv[3],engineAbiHash:process.argv[4]},null,2)+'\n');" "$VER" "$BUILD_ID" "$ELECTRON_VER" "$ENGINE_ABI_HASH"
+          node -e "const fs=require('fs');fs.writeFileSync('chromium-runtime/resources/app/build-meta.json',JSON.stringify({version:process.argv[1],appVersion:process.argv[1],buildId:process.argv[2],electronVersion:process.argv[3],engineAbiHash:process.argv[4]},null,2)+'\n');" "$VER" "$BUILD_ID" "$ELECTRON_VER" "$ENGINE_ABI_HASH"
           mkdir -p chromium-test
           cp native/desktop/electron/launcher.sh chromium-test/XenSonar
           chmod 0755 chromium-test/XenSonar
@@ -175,14 +175,14 @@ jobs:
           Priority: optional
           Architecture: amd64
           Maintainer: XenSonar
-          Depends: libgtk-3-0 | libgtk-3-0t64, libnss3, libgbm1, libdrm2, libasound2 | libasound2t64, libwebkit2gtk-4.1-0, libfreetype6, libfontconfig1
+          Depends: libgtk-3-0 | libgtk-3-0t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libcups2 | libcups2t64, libxkbcommon0, libxdamage1, libnss3, libgbm1, libdrm2, libasound2 | libasound2t64, libwebkit2gtk-4.1-0, libfreetype6, libfontconfig1
           Recommends: libjack-jackd2-0 | pipewire-jack
           Description: XenSonar — microtonal instrument and spectral lab
            Pro-Audio Chromium desktop shell backed by the XenSonar C++20 Studio Engine
            with VST3/LV2 plugin hosting, multi-core C++ DSP, and native libFLAC.
           EOF
           dpkg-deb --root-owner-group --build debroot "XenSonar-Desktop-${TAG}-Linux-amd64.deb"
-          # Portable .tar.gz: one versioned folder with clickable install.sh, XenSonar launcher, and bundled runtime/
+          # Portable .tar.gz: one versioned folder with clickable Install XenSonar.desktop, install.sh, XenSonar launcher, and bundled runtime/
           ELECTRON_VER="$(node -p "require('./native/desktop/electron/node_modules/electron/package.json').version")"
           ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/graph -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
           FOLDER="XenSonar-${TAG}"
@@ -193,6 +193,17 @@ jobs:
           cp -a chromium-runtime "portable/${FOLDER}/runtime"
           cp native/desktop/packaging/linux/install.sh "portable/${FOLDER}/install.sh"
           chmod 0755 "portable/${FOLDER}/install.sh"
+          cat > "portable/${FOLDER}/Install XenSonar.desktop" <<'DESKEOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Install XenSonar
+          Comment=Install or update XenSonar in your applications menu (no password needed)
+          Exec=sh -c '"$(dirname "$1")/install.sh"' _ %k
+          Icon=audio-x-generic
+          Terminal=false
+          Categories=AudioVideo;Audio;
+          DESKEOF
+          chmod 0755 "portable/${FOLDER}/Install XenSonar.desktop"
           printf 'VERSION=%s\nBUILD_ID=%s\nELECTRON_VERSION=%s\nENGINE_ABI_HASH=%s\n' "${VER}" "${BUILD_ID}" "${ELECTRON_VER}" "${ENGINE_ABI_HASH}" > "portable/${FOLDER}/VERSION.txt"
           cp native/desktop/Resources/icon.png "portable/${FOLDER}/xensonar.png"
           cp LICENSE.md native/desktop/packaging/linux/README.txt "portable/${FOLDER}/"

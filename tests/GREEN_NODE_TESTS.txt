@@ -218,3 +218,5 @@ fluid08_12_workflow_feel.test.cjs
 desktop_chromium_shell_and_brakes.test.cjs
 megacook_perf_and_play_agent.test.cjs
 desktop_10x_linux_fluidity.test.cjs
+megacook_10x_upgrades.test.cjs
+desktop_slim_updater_and_ux.test.cjs

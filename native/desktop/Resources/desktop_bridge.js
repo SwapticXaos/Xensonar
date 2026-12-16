@@ -174,6 +174,8 @@
       for (const fn of listeners.get('webAudioChanged') || []) fn(p);
     });
     b.addEventListener('xenUpdateProgress', p => { for (const fn of listeners.get('updateProgress') || []) fn(p); });
+    b.addEventListener('xenUpdateAvailable', p => { for (const fn of listeners.get('updateAvailable') || []) fn(p); });
+    b.addEventListener('xenUpdateApplied', p => { for (const fn of listeners.get('updateApplied') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -449,7 +451,9 @@
       if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=this.pool.pop()||new Float32Array(this.n*2);this.i=0}}}return true}}
     registerProcessor('xen-desktop-tap',XenDesktopTap);`;
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
-  const MAX_PCM_IN_FLIGHT = 3;
+  // Strict FIFO over HTTP/1.1 Keep-Alive: 1 in-flight POST + pending coalescing guarantees
+  // 256-frame audio blocks can never arrive out-of-order across LocalServer's 16-thread pool.
+  const MAX_PCM_IN_FLIGHT = 1;
   const MAX_PCM_PENDING = 4;
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -773,7 +777,9 @@
     update: Object.freeze({
       check: () => call('xenUpdateCheck'),
       apply: () => call('xenUpdateApply'),
-      onProgress: fn => on('updateProgress', fn)
+      onProgress: fn => on('updateProgress', fn),
+      onAvailable: fn => on('updateAvailable', fn),
+      onApplied: fn => on('updateApplied', fn)
     }),
     /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
     drawing: mode => call('xenDrawing', mode || ''),

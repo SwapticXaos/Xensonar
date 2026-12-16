@@ -315,6 +315,313 @@ function evaluatePortableInstallOffer(opts = {}) {
   };
 }
 
+const DEFAULT_UPDATE_CHECK_INTERVAL_MS = 24 * 3600 * 1000;
+
+function resolveManifestUrls(repo = GITHUB_REPO) {
+  const cleanRepo = String(repo || GITHUB_REPO).trim().replace(/^\/+|\/+$/g, '');
+  return {
+    directManifestUrl: `https://github.com/${cleanRepo}/releases/latest/download/update-manifest.json`,
+    releaseApiUrl: `https://api.github.com/repos/${cleanRepo}/releases/latest`,
+    releasePageUrl: `https://github.com/${cleanRepo}/releases/latest`
+  };
+}
+
+function buildDirectAssetUrl(repo, assetName, tag = '') {
+  const cleanRepo = String(repo || GITHUB_REPO).trim().replace(/^\/+|\/+$/g, '');
+  const cleanAsset = String(assetName || '').trim();
+  if (!cleanAsset || cleanAsset.includes('/') || cleanAsset.includes('\\') || cleanAsset.includes('..')) {
+    return '';
+  }
+  const encodedAsset = encodeURIComponent(cleanAsset);
+  const cleanTag = String(tag || '').trim();
+  const url = cleanTag
+    ? `https://github.com/${cleanRepo}/releases/download/${encodeURIComponent(cleanTag)}/${encodedAsset}`
+    : `https://github.com/${cleanRepo}/releases/latest/download/${encodedAsset}`;
+  return isAllowedUpdateUrl(url) ? url : '';
+}
+
+function shouldRunBackgroundCheck(lastCheckedMs, nowMs = Date.now(), intervalMs = DEFAULT_UPDATE_CHECK_INTERVAL_MS) {
+  const now = Number(nowMs);
+  const interval = Number(intervalMs);
+  if (!Number.isFinite(now) || !Number.isFinite(interval) || interval <= 0) return false;
+  const last = Number(lastCheckedMs);
+  if (!Number.isFinite(last) || last <= 0) return true;
+  return (now - last) >= interval;
+}
+
+function defaultCopyDirAtomic(srcDir, dstDir) {
+  const parent = path.dirname(dstDir);
+  const stamp = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
+  const tmpNew = `${dstDir}.new.${stamp}`;
+  const tmpOld = `${dstDir}.old.${stamp}`;
+  fs.mkdirSync(parent, { recursive: true });
+  fs.rmSync(tmpNew, { recursive: true, force: true });
+  fs.cpSync(srcDir, tmpNew, { recursive: true, dereference: false });
+  if (fs.existsSync(dstDir)) {
+    fs.rmSync(tmpOld, { recursive: true, force: true });
+    fs.renameSync(dstDir, tmpOld);
+  }
+  try {
+    fs.renameSync(tmpNew, dstDir);
+  } catch (err) {
+    if (fs.existsSync(tmpOld) && !fs.existsSync(dstDir)) {
+      try { fs.renameSync(tmpOld, dstDir); } catch (_) {}
+    }
+    throw err;
+  }
+  fs.rmSync(tmpOld, { recursive: true, force: true });
+}
+
+function defaultCopyFileAtomic(srcFile, dstFile, mode) {
+  const dir = path.dirname(dstFile);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${dstFile}.new.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
+  fs.copyFileSync(srcFile, tmp);
+  if (mode) fs.chmodSync(tmp, mode);
+  fs.renameSync(tmp, dstFile);
+}
+
+function rollbackUpdateTransaction(opts = {}) {
+  const resDir = opts.resDir ? path.resolve(opts.resDir) : '';
+  const rootDir = opts.rootDir ? path.resolve(opts.rootDir) : '';
+  const backupDir = opts.backupDir ? path.resolve(opts.backupDir) : (resDir ? path.join(resDir, '.backup.prev') : '');
+  const pendingMarkerPath = opts.pendingMarkerPath
+    ? path.resolve(opts.pendingMarkerPath)
+    : (resDir ? path.join(resDir, '.pending-update.json') : '');
+  const copyDirFn = typeof opts.copyDirFn === 'function' ? opts.copyDirFn : defaultCopyDirAtomic;
+  const copyFileFn = typeof opts.copyFileFn === 'function' ? opts.copyFileFn : defaultCopyFileAtomic;
+
+  let marker = null;
+  if (pendingMarkerPath && fs.existsSync(pendingMarkerPath)) {
+    try { marker = JSON.parse(fs.readFileSync(pendingMarkerPath, 'utf8')); } catch (_) {}
+  }
+  const hasBackup = Boolean(backupDir && fs.existsSync(backupDir));
+  if (!marker && !hasBackup) {
+    return { rolledBack: false, restored: [] };
+  }
+
+  const restored = [];
+  const entries = Array.isArray(marker && marker.targets) ? marker.targets : [];
+  for (const item of entries) {
+    if (!item || !item.targetPath || !item.backupRel) continue;
+    const backupPath = path.join(backupDir, item.backupRel);
+    try {
+      if (item.existed) {
+        if (item.kind === 'dir' && fs.existsSync(backupPath)) {
+          copyDirFn(backupPath, item.targetPath);
+          restored.push(item.key);
+        } else if (item.kind === 'file' && fs.existsSync(backupPath)) {
+          copyFileFn(backupPath, item.targetPath, item.mode || undefined);
+          restored.push(item.key);
+        }
+      } else if (fs.existsSync(item.targetPath)) {
+        fs.rmSync(item.targetPath, { recursive: true, force: true });
+        restored.push(`removed:${item.key}`);
+      }
+    } catch (_) {}
+  }
+
+  // Fallback restore if marker was missing or truncated
+  if (entries.length === 0 && hasBackup && resDir) {
+    const fallbacks = [
+      { kind: 'dir', rel: 'res/web', dst: path.join(resDir, 'web'), key: 'web' },
+      { kind: 'file', rel: 'res/engine/XenSonar-Engine', dst: path.join(resDir, 'engine', 'XenSonar-Engine'), mode: 0o755, key: 'engine' },
+      { kind: 'dir', rel: 'res/app', dst: path.join(resDir, 'app'), key: 'app' },
+      ...(rootDir ? [
+        { kind: 'file', rel: 'root/XenSonar', dst: path.join(rootDir, 'XenSonar'), mode: 0o755, key: 'launcher' },
+        { kind: 'file', rel: 'root/xensonar.png', dst: path.join(rootDir, 'xensonar.png'), key: 'icon' },
+        { kind: 'file', rel: 'root/VERSION.txt', dst: path.join(rootDir, 'VERSION.txt'), key: 'versionTxt' },
+        { kind: 'file', rel: 'root/version.txt', dst: path.join(rootDir, 'version.txt'), key: 'version' },
+        { kind: 'file', rel: 'root/build.txt', dst: path.join(rootDir, 'build.txt'), key: 'build' }
+      ] : [])
+    ];
+    for (const fb of fallbacks) {
+      const bp = path.join(backupDir, fb.rel);
+      if (!fs.existsSync(bp)) continue;
+      try {
+        if (fb.kind === 'dir') copyDirFn(bp, fb.dst);
+        else copyFileFn(bp, fb.dst, fb.mode || undefined);
+        restored.push(fb.key);
+      } catch (_) {}
+    }
+  }
+
+  try { if (pendingMarkerPath) fs.rmSync(pendingMarkerPath, { force: true }); } catch (_) {}
+  try { if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true }); } catch (_) {}
+
+  return {
+    rolledBack: true,
+    restored,
+    prevVersion: String((marker && marker.prevVersion) || ''),
+    prevBuildId: String((marker && marker.prevBuildId) || ''),
+    failedVersion: String((marker && marker.version) || ''),
+    failedBuildId: String((marker && marker.buildId) || '')
+  };
+}
+
+function applyStagedUpdateTransaction(opts = {}) {
+  const tier = String(opts.tier || '').trim();
+  const extractDir = path.resolve(String(opts.extractDir || ''));
+  const resDir = path.resolve(String(opts.resDir || ''));
+  const rootDir = opts.rootDir ? path.resolve(String(opts.rootDir)) : '';
+  const canWriteRoot = opts.canWriteRoot !== undefined ? Boolean(opts.canWriteRoot) : Boolean(rootDir);
+  const backupDir = opts.backupDir ? path.resolve(opts.backupDir) : path.join(resDir, '.backup.prev');
+  const pendingMarkerPath = opts.pendingMarkerPath
+    ? path.resolve(opts.pendingMarkerPath)
+    : path.join(resDir, '.pending-update.json');
+  const copyDirFn = typeof opts.copyDirFn === 'function' ? opts.copyDirFn : defaultCopyDirAtomic;
+  const copyFileFn = typeof opts.copyFileFn === 'function' ? opts.copyFileFn : defaultCopyFileAtomic;
+
+  const operations = [];
+  const targets = [];
+
+  const registerTarget = (key, kind, targetPath, backupRel, mode) => {
+    const existed = fs.existsSync(targetPath);
+    targets.push({ key, kind, targetPath, backupRel, existed, mode: mode || 0 });
+  };
+
+  if (tier === 'engine') {
+    const newEngine = path.join(extractDir, 'engine', 'XenSonar-Engine');
+    const dstEngine = path.join(resDir, 'engine', 'XenSonar-Engine');
+    if (fs.existsSync(newEngine)) {
+      registerTarget('engine', 'file', dstEngine, 'res/engine/XenSonar-Engine', 0o755);
+      operations.push(() => copyFileFn(newEngine, dstEngine, 0o755));
+    }
+    const dstWeb = path.join(resDir, 'web');
+    registerTarget('web', 'dir', dstWeb, 'res/web', 0);
+    operations.push(() => fs.rmSync(dstWeb, { recursive: true, force: true }));
+  } else if (tier === 'web') {
+    const newWeb = path.join(extractDir, 'web');
+    const dstWeb = path.join(resDir, 'web');
+    if (fs.existsSync(newWeb)) {
+      registerTarget('web', 'dir', dstWeb, 'res/web', 0);
+      operations.push(() => copyDirFn(newWeb, dstWeb));
+    }
+  } else {
+    throw new Error(`Unsupported delta update tier: ${tier || 'unknown'}`);
+  }
+
+  const newApp = path.join(extractDir, 'app');
+  if (fs.existsSync(newApp)) {
+    const dstApp = path.join(resDir, 'app');
+    registerTarget('app', 'dir', dstApp, 'res/app', 0);
+    operations.push(() => copyDirFn(newApp, dstApp));
+  }
+
+  if (rootDir && canWriteRoot) {
+    const newLauncher = path.join(extractDir, 'XenSonar');
+    if (fs.existsSync(newLauncher)) {
+      const dstLauncher = path.join(rootDir, 'XenSonar');
+      registerTarget('launcher', 'file', dstLauncher, 'root/XenSonar', 0o755);
+      operations.push(() => copyFileFn(newLauncher, dstLauncher, 0o755));
+    }
+    const newIcon = path.join(extractDir, 'xensonar.png');
+    if (fs.existsSync(newIcon)) {
+      const dstIcon = path.join(rootDir, 'xensonar.png');
+      registerTarget('icon', 'file', dstIcon, 'root/xensonar.png', 0);
+      operations.push(() => copyFileFn(newIcon, dstIcon));
+    }
+    const newVersionTxt = path.join(extractDir, 'VERSION.txt');
+    if (fs.existsSync(newVersionTxt)) {
+      const dstVerTxt = path.join(rootDir, 'VERSION.txt');
+      const dstVer = path.join(rootDir, 'version.txt');
+      const dstBuild = path.join(rootDir, 'build.txt');
+      registerTarget('versionTxt', 'file', dstVerTxt, 'root/VERSION.txt', 0);
+      registerTarget('version', 'file', dstVer, 'root/version.txt', 0);
+      registerTarget('build', 'file', dstBuild, 'root/build.txt', 0);
+      operations.push(() => {
+        copyFileFn(newVersionTxt, dstVerTxt);
+        const parsed = parseVersionTxt(fs.readFileSync(newVersionTxt, 'utf8'));
+        if (parsed.version) fs.writeFileSync(dstVer, `${parsed.version}\n`);
+        if (parsed.buildId) fs.writeFileSync(dstBuild, `${parsed.buildId}\n`);
+      });
+    }
+  }
+
+  if (operations.length === 0) {
+    throw new Error('Delta update archive contained no applicable files.');
+  }
+
+  // 1. Snapshot all existing targets into backupDir before touching live files
+  fs.rmSync(backupDir, { recursive: true, force: true });
+  fs.mkdirSync(backupDir, { recursive: true });
+  for (const item of targets) {
+    if (!item.existed) continue;
+    const dstBackup = path.join(backupDir, item.backupRel);
+    fs.mkdirSync(path.dirname(dstBackup), { recursive: true });
+    if (item.kind === 'dir') {
+      fs.cpSync(item.targetPath, dstBackup, { recursive: true, dereference: false });
+    } else {
+      fs.copyFileSync(item.targetPath, dstBackup);
+    }
+  }
+
+  // 2. Write pending-boot marker so a failed restart triggers automatic rollback
+  const marker = {
+    schemaVersion: 1,
+    tier,
+    version: String(opts.version || ''),
+    buildId: String(opts.buildId || ''),
+    prevVersion: String(opts.prevVersion || ''),
+    prevBuildId: String(opts.prevBuildId || ''),
+    appliedAt: Date.now(),
+    bootAttempts: 0,
+    targets
+  };
+  fs.mkdirSync(path.dirname(pendingMarkerPath), { recursive: true });
+  fs.writeFileSync(pendingMarkerPath, JSON.stringify(marker, null, 2) + '\n');
+
+  // 3. Apply staged operations; automatically roll back cleanly if ANY step throws
+  try {
+    for (const op of operations) {
+      op();
+    }
+  } catch (err) {
+    rollbackUpdateTransaction({
+      resDir,
+      rootDir,
+      backupDir,
+      pendingMarkerPath,
+      copyDirFn: defaultCopyDirAtomic,
+      copyFileFn: defaultCopyFileAtomic
+    });
+    throw err;
+  }
+
+  return {
+    ok: true,
+    tier,
+    version: marker.version,
+    buildId: marker.buildId,
+    appliedCount: operations.length,
+    backupDir,
+    pendingMarkerPath
+  };
+}
+
+function commitHealthyBootUpdate(opts = {}) {
+  const resDir = opts.resDir ? path.resolve(opts.resDir) : '';
+  const backupDir = opts.backupDir ? path.resolve(opts.backupDir) : (resDir ? path.join(resDir, '.backup.prev') : '');
+  const pendingMarkerPath = opts.pendingMarkerPath
+    ? path.resolve(opts.pendingMarkerPath)
+    : (resDir ? path.join(resDir, '.pending-update.json') : '');
+  if (!pendingMarkerPath || !fs.existsSync(pendingMarkerPath)) {
+    return { upgraded: false };
+  }
+  let marker = {};
+  try { marker = JSON.parse(fs.readFileSync(pendingMarkerPath, 'utf8')); } catch (_) {}
+  try { fs.rmSync(pendingMarkerPath, { force: true }); } catch (_) {}
+  try { if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true }); } catch (_) {}
+  return {
+    upgraded: true,
+    tier: String(marker.tier || ''),
+    version: String(marker.version || ''),
+    buildId: String(marker.buildId || ''),
+    prevVersion: String(marker.prevVersion || ''),
+    prevBuildId: String(marker.prevBuildId || '')
+  };
+}
+
 function formatBytesShort(bytes) {
   const n = Number(bytes);
   if (!Number.isFinite(n) || n <= 0) return '';
@@ -328,6 +635,7 @@ module.exports = {
   BUFFER_PRESETS,
   BUFFER_STEPS,
   DEFAULT_BUFFER_FRAMES,
+  DEFAULT_UPDATE_CHECK_INTERVAL_MS,
   MAX_MANIFEST_BYTES,
   MAX_WEB_DELTA_BYTES,
   MAX_ENGINE_DELTA_BYTES,
@@ -339,9 +647,15 @@ module.exports = {
   sha256Buffer,
   parseVersionTxt,
   planDeltaUpdate,
+  resolveManifestUrls,
+  buildDirectAssetUrl,
+  shouldRunBackgroundCheck,
   validateArchiveEntry,
   validateArchiveEntries,
   verifyExtractedTreeConfinement,
   evaluatePortableInstallOffer,
+  applyStagedUpdateTransaction,
+  rollbackUpdateTransaction,
+  commitHealthyBootUpdate,
   formatBytesShort
 };

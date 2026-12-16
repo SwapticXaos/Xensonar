@@ -811,18 +811,31 @@ juce::var AudioEngine::describeBackends()
         }
     }
     juce::Array<juce::var> list;
+    const bool inStandby = isAudioDeviceStandby();
     for (auto* t : deviceManager.getAvailableDeviceTypes())
     {
         if (t == nullptr) continue;
-        t->scanForDevices();
-        const auto outs = t->getDeviceNames (false);
-        const auto ins  = t->getDeviceNames (true);
         auto* e = new juce::DynamicObject();
         e->setProperty ("name", t->getTypeName());
-        e->setProperty ("available", ! outs.isEmpty());
-        e->setProperty ("active", t->getTypeName().equalsIgnoreCase (activeType));
-        e->setProperty ("outputs", outs.size());
-        e->setProperty ("inputs", ins.size());
+        if (inStandby)
+        {
+            // Never probe ALSA/JACK handles while Chromium WebAudio is playing in standby mode.
+            e->setProperty ("available", true);
+            e->setProperty ("active", false);
+            e->setProperty ("standby", true);
+            e->setProperty ("outputs", 0);
+            e->setProperty ("inputs", 0);
+        }
+        else
+        {
+            t->scanForDevices();
+            const auto outs = t->getDeviceNames (false);
+            const auto ins  = t->getDeviceNames (true);
+            e->setProperty ("available", ! outs.isEmpty());
+            e->setProperty ("active", t->getTypeName().equalsIgnoreCase (activeType));
+            e->setProperty ("outputs", outs.size());
+            e->setProperty ("inputs", ins.size());
+        }
         list.add (juce::var (e));
     }
     o->setProperty ("backends", list);
@@ -903,6 +916,13 @@ juce::var AudioEngine::setInputMonitor (bool enable)
 {
     if (enable)
         ensureAudioDeviceOpen();
+    else if (isAudioDeviceStandby())
+    {
+        inputMonitorEnabled = false;
+        if (inputMonitor != nullptr)
+            inputMonitor->enabled.store (false, std::memory_order_relaxed);
+        return describeBackends();
+    }
     juce::String error;
     auto setup = deviceManager.getAudioDeviceSetup();
     if (enable)

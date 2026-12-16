@@ -90,17 +90,15 @@ function D9(ctx,bus){
      const chokeOpen=choke&&voice==="hat_closed"&&openHat;
      if(chokeOpen&&openHat.gain){openHat.gain.gain.cancelScheduledValues(time);openHat.gain.gain.setTargetAtTime(1e-4,time,.01)}
      else if(chokeOpen&&openHat.host&&openHat.host!==host)openHat.host.choke(time);
+     const echoTap=bus.__xenDrumMix?.echoTapFor?.(voice);
+     const eo=echoTap?host.output('echo',echoTap):-1;
+     const hallAmt=eqRef&&eqRef.hall>.001?Math.min(1,eqRef.hall):0,hallIn=hallAmt?bus.__xenDrumMix?.hallTap?.():null;
+     const ho=hallIn?host.output('hall',hallIn):-1;
      const hit={b:host.id(entry.buffer),o:out,s:time,p:style.pan,
+      eo:eo>=0?eo:-1,ho:ho>=0?ho:-1,hg:ho>=0?hallAmt:0,
       g:env?[[0,time,env.initialGain],[1,time+env.attackSec,env.peakGain],[3,time+env.attackSec,env.targetGain,env.targetTimeConstantSec]]:null,
       ck:!!(chokeOpen&&openHat.host===host),oh:choke&&voice==="hat_open"};
      host.play(hit);
-     /* DRUM-ECHO-LANES-01: a ticked lane also feeds the echo input (same resident voice, no graph change per hit) */
-     const echoTap=bus.__xenDrumMix?.echoTapFor?.(voice);
-     if(echoTap){const eo=host.output('echo',echoTap);if(eo>=0)host.play({...hit,o:eo,ck:false,oh:false})}
-     /* DRUM-HALL-01: this hit's long hall send (Last Drum Hit · Hall); the same voice once more into the rack's hall input */
-     const hallAmt=eqRef&&eqRef.hall>.001?Math.min(1,eqRef.hall):0,hallIn=hallAmt?bus.__xenDrumMix?.hallTap?.():null;
-     if(hallIn){const ho=host.output('hall',hallIn);if(ho>=0)host.play({...hit,o:ho,ck:false,oh:false,
-      g:hit.g?hit.g.map(e=>{const c=e.slice();c[2]*=hallAmt;return c}):[[0,time,hallAmt]]})}
      if(choke&&voice==="hat_open")openHat={host};
      return;
     }

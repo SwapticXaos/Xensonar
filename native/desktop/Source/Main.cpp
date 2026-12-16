@@ -556,7 +556,7 @@ public:
         if (name == "xenDesktopInfo")
         {
             auto* o = new juce::DynamicObject();
-            o->setProperty ("app", JUCE_APPLICATION_VERSION_STRING);
+            o->setProperty ("app", webAppVersionOverride.isNotEmpty() ? webAppVersionOverride : juce::String (JUCE_APPLICATION_VERSION_STRING));
            #ifdef XEN_BUILD_ID
             o->setProperty ("build", webBuildIdOverride.isNotEmpty() ? webBuildIdOverride : juce::String (XEN_BUILD_ID));
            #else
@@ -754,6 +754,7 @@ public:
     }
 
     void setWebBuildIdOverride (const juce::String& buildId) { webBuildIdOverride = buildId; }
+    void setWebVersionOverride (const juce::String& appVersion) { webAppVersionOverride = appVersion; }
 
 private:
     void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m) override
@@ -770,6 +771,7 @@ private:
     AudioEngine& engine;
     RackWindow& rack;
     juce::String webBuildIdOverride;
+    juce::String webAppVersionOverride;
     std::mutex stdoutMutex;
     std::map<juce::String, std::unique_ptr<juce::MidiOutput>> midiOutputs;
     std::atomic<bool> watchStop { false };
@@ -805,21 +807,18 @@ public:
             WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
             WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
         }
-       #if JUCE_LINUX
-        // In Electron --engine-only mode, keep the JUCE hardware audio device in standby while the user
-        // plays Direct in Chromium Web Audio so ALSA/Pulse/PipeWire never suffer dual-stream contention.
-        // The device opens automatically on demand as soon as a VST3/LV2 plugin, Audio Settings, backend
-        // switch, input monitor, or Through-the-native-rack stream is requested.
+        // In Electron --engine-only mode across Linux (ALSA/Pulse/PipeWire), Windows (WASAPI), and macOS (CoreAudio),
+        // keep the JUCE hardware audio device in standby while the user plays Direct in Chromium Web Audio so OS audio
+        // drivers never suffer dual-stream contention or sample-rate fights. The device opens automatically on demand
+        // as soon as a VST3/LV2/AU plugin, Audio Settings, backend switch, input monitor, or native-rack stream is requested.
         const bool deferAudioDevice = engineOnly && ! isSelftest;
-       #else
-        const bool deferAudioDevice = false;
-       #endif
         engine = std::make_unique<AudioEngine> (deferAudioDevice);
         xenLog ("audio engine ready");
 
         // Optional lightweight Web-Delta override: sibling ../web/index.html placed by the verified in-app updater.
         // Strictly confined to the app bundle's own resources/web/ directory, non-symlink, <= 32 MB, valid HTML.
         juce::String webDeltaBuildId;
+        juce::String webDeltaAppVersion;
         {
             const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
             const auto webDir = exeDir.getParentDirectory().getChildFile ("web");
@@ -844,7 +843,12 @@ public:
                             {
                                 const auto meta = juce::JSON::parse (metaFile);
                                 if (meta.isObject())
+                                {
                                     webDeltaBuildId = meta["buildId"].toString().trim();
+                                    webDeltaAppVersion = meta["appVersion"].toString().trim();
+                                    if (webDeltaAppVersion.isEmpty())
+                                        webDeltaAppVersion = meta["version"].toString().trim();
+                                }
                             }
                         }
                     }
@@ -879,7 +883,7 @@ public:
         for (size_t i = 0; i < activeIndexSize; i += 64)
             pageHash = (pageHash ^ (juce::uint8) activeIndexData[i]) * 16777619u;
         juce::String pageStamp = juce::String::toHexString ((juce::int64) pageHash);
-        juce::String windowTitle = "XenSonar " + getApplicationVersion();
+        juce::String windowTitle = "XenSonar " + (webDeltaAppVersion.isNotEmpty() ? webDeltaAppVersion : getApplicationVersion());
         juce::String buildTag = webDeltaBuildId;
        #ifdef XEN_BUILD_ID
         if (buildTag.isEmpty())
@@ -897,6 +901,8 @@ public:
             sidecar = std::make_unique<EngineSidecarBridge> (*engine, *rack);
             if (webDeltaBuildId.isNotEmpty())
                 sidecar->setWebBuildIdOverride (webDeltaBuildId);
+            if (webDeltaAppVersion.isNotEmpty())
+                sidecar->setWebVersionOverride (webDeltaAppVersion);
         }
         else
             main = std::make_unique<MainWindow> (*engine, *rack, appUrl, server->getToken(), windowTitle);
@@ -1084,7 +1090,14 @@ public:
             if (req.path == "/__xen_pcm")
             {
                 if (eng->isAudioDeviceStandby())
-                    dispatchToMessageThread ([eng] { eng->ensureAudioDeviceOpen(); });
+                {
+                    auto life = coord->lifetimeToken();
+                    dispatchToMessageThread ([life = std::move (life), coord, eng]
+                    {
+                        if (life.expired() || coord->isShuttingDown()) return;
+                        eng->ensureAudioDeviceOpen();
+                    });
+                }
                 const auto id = params.getValue ("id", "ctx1");
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
                 const int frames = (int) (req.body.getSize() / (2 * sizeof (float)));

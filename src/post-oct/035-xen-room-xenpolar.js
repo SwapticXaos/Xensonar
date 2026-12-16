@@ -491,52 +491,44 @@ var __xenVariante = (() => {
 
   // tools/variante/refactor/rendering.ts
   var TWO_PI2 = Math.PI * 2;
-  const __xenPolarGridGrads = new WeakMap();
-  const __xenPolarGlowCache = new Map();
-  let __xenPolarAstralGlow = null;
-  function __xenPolarGlowSprite(hue) {
-    const bucket = (((Math.round(hue / 10) * 10) % 360) + 360) % 360;
-    let cv = __xenPolarGlowCache.get(bucket);
-    if (cv) return cv;
-    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-    cv = document.createElement("canvas");
-    cv.width = 64;
-    cv.height = 64;
-    const c = cv.getContext("2d");
-    if (!c) return null;
-    const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
-    g.addColorStop(0, hsl(bucket, 100, 74, 0.72));
-    g.addColorStop(0.45, hsl(bucket, 100, 68, 0.28));
-    g.addColorStop(1, hsl(bucket, 100, 65, 0));
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(32, 32, 32, 0, TWO_PI2);
-    c.fill();
-    __xenPolarGlowCache.set(bucket, cv);
-    return cv;
-  }
-  function __xenPolarAstralSprite() {
-    if (__xenPolarAstralGlow) return __xenPolarAstralGlow;
-    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-    const cv = document.createElement("canvas");
-    cv.width = 64;
-    cv.height = 64;
-    const c = cv.getContext("2d");
-    if (!c) return null;
-    const g = c.createRadialGradient(32, 32, 4, 32, 32, 32);
-    g.addColorStop(0, "rgba(120,220,255,0.85)");
-    g.addColorStop(0.42, "rgba(110,200,255,0.34)");
-    g.addColorStop(1, "rgba(110,200,255,0)");
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(32, 32, 32, 0, TWO_PI2);
-    c.fill();
-    __xenPolarAstralGlow = cv;
-    return cv;
-  }
+  var _gridCacheCanvas = null;
+  var _gridCacheW = 0;
+  var _gridCacheH = 0;
+  var __xenPolarGridGrads = /* @__PURE__ */ new WeakMap();
   function drawGrid(ctx) {
-    let grads = __xenPolarGridGrads.get(ctx);
-    if (!grads) {
+    if (typeof document !== "undefined" && WIDTH > 0 && HEIGHT > 0) {
+      if (!_gridCacheCanvas || _gridCacheW !== WIDTH || _gridCacheH !== HEIGHT) {
+        _gridCacheCanvas = document.createElement("canvas");
+        _gridCacheCanvas.width = WIDTH;
+        _gridCacheCanvas.height = HEIGHT;
+        _gridCacheW = WIDTH;
+        _gridCacheH = HEIGHT;
+        const g = _gridCacheCanvas.getContext("2d");
+        if (g) {
+          g.fillStyle = "#030308";
+          g.fillRect(0, 0, WIDTH, HEIGHT);
+          const vertical = g.createLinearGradient(0, 0, 0, HEIGHT);
+          vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
+          vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
+          vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
+          g.fillStyle = vertical;
+          g.fillRect(0, 0, WIDTH, HEIGHT);
+          const radial = g.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
+          radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
+          radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
+          radial.addColorStop(1, "rgba(0, 0, 0, 0)");
+          g.fillStyle = radial;
+          g.fillRect(0, 0, WIDTH, HEIGHT);
+        }
+      }
+      ctx.drawImage(_gridCacheCanvas, 0, 0);
+      return;
+    }
+    ctx.save();
+    ctx.fillStyle = "#030308";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    let cached = __xenPolarGridGrads.get(ctx);
+    if (!cached) {
       const vertical = ctx.createLinearGradient(0, 0, 0, HEIGHT);
       vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
       vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
@@ -545,15 +537,12 @@ var __xenVariante = (() => {
       radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
       radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
       radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-      grads = { vertical, radial };
-      __xenPolarGridGrads.set(ctx, grads);
+      cached = { vertical, radial };
+      __xenPolarGridGrads.set(ctx, cached);
     }
-    ctx.save();
-    ctx.fillStyle = "#030308";
+    ctx.fillStyle = cached.vertical;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = grads.vertical;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = grads.radial;
+    ctx.fillStyle = cached.radial;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.restore();
   }
@@ -607,6 +596,50 @@ var __xenVariante = (() => {
     });
     ctx.restore();
   }
+  var _agentGlowSprites = /* @__PURE__ */ new Map();
+  function __xenPolarGlowSprite(hue) {
+    if (typeof document === "undefined") return null;
+    const bucket = (Math.round(hue / 10) % 36 + 36) % 36;
+    let c = _agentGlowSprites.get(bucket);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = 96;
+    c.height = 96;
+    const g = c.getContext("2d");
+    if (g) {
+      const hDeg = bucket * 10;
+      const grad = g.createRadialGradient(48, 48, 4, 48, 48, 46);
+      grad.addColorStop(0, hsl(hDeg, 100, 76, 0.92));
+      grad.addColorStop(0.32, hsl(hDeg, 100, 70, 0.48));
+      grad.addColorStop(0.68, hsl(hDeg, 96, 62, 0.14));
+      grad.addColorStop(1, hsl(hDeg, 96, 56, 0));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 96, 96);
+    }
+    _agentGlowSprites.set(bucket, c);
+    return c;
+  }
+  var getAgentGlowSprite = __xenPolarGlowSprite;
+  var _astralHaloSprite = null;
+  function __xenPolarAstralSprite() {
+    if (_astralHaloSprite) return _astralHaloSprite;
+    if (typeof document === "undefined") return null;
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext("2d");
+    if (g) {
+      const grad = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+      grad.addColorStop(0, "rgba(120,220,255,0.95)");
+      grad.addColorStop(0.35, "rgba(110,200,255,0.55)");
+      grad.addColorStop(0.75, "rgba(110,200,255,0.16)");
+      grad.addColorStop(1, "rgba(110,200,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    }
+    _astralHaloSprite = c;
+    return c;
+  }
   function drawAgents(ctx, agents, showLabels, cursor, params) {
     ctx.save();
     agents.forEach((a) => {
@@ -616,11 +649,11 @@ var __xenVariante = (() => {
       const glow = a.energy * 0.7 + proximity * 0.65;
       const hue = (a.hue + params.shimmer * 100 * Math.sin(a.phase)) % 360;
       const disabledFade = a.enabled ? 1 : 1 - params.modeMaskStrength * 0.72;
-      const glowSprite = __xenPolarGlowSprite(hue);
-      if (glowSprite && disabledFade > 0.02) {
-        const haloR = radius + (18 + glow * 18) * disabledFade;
-        ctx.globalAlpha = 0.85 * disabledFade;
-        ctx.drawImage(glowSprite, a.x - haloR, a.y - haloR, haloR * 2, haloR * 2);
+      const haloR = radius + (16 + glow * 16) * disabledFade;
+      const sprite = getAgentGlowSprite(hue);
+      if (sprite) {
+        ctx.globalAlpha = (a.enabled ? 0.85 : 0.38) * disabledFade;
+        ctx.drawImage(sprite, a.x - haloR, a.y - haloR, haloR * 2, haloR * 2);
         ctx.globalAlpha = 1;
       }
       ctx.beginPath();

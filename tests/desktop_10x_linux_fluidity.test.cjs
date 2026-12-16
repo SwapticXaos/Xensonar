@@ -143,8 +143,9 @@ test('Electron main.js & launcher.sh: Linux GPU/Wayland/Zero-Copy flags, bridge 
   assert.match(mainSrc, /win\.on\('move', \(\) => \{ scheduleSaveBounds\(\); scheduleWindowStateNotify\(\); \}\)/);
   assert.match(mainSrc, /ipcMain\.on\('xen-window-drag-to'/);
 
-  assert.match(launcherSrc, /PIPEWIRE_LATENCY="\$\{PIPEWIRE_LATENCY:-256\/48000\}"/);
-  assert.match(launcherSrc, /PULSE_LATENCY_MSEC="\$\{PULSE_LATENCY_MSEC:-12\}"/);
+  assert.match(launcherSrc, /512\/48000/);
+  assert.match(launcherSrc, /PIPEWIRE_LATENCY="\$\{PIPEWIRE_LATENCY:-\$\{PW_LAT\}\}"/);
+  assert.match(launcherSrc, /PULSE_LATENCY_MSEC="\$\{PULSE_LATENCY_MSEC:-\$\{PA_MS\}\}"/);
   execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/electron/launcher.sh')]);
 });
 

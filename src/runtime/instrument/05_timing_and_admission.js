@@ -478,15 +478,15 @@ const __XEN_DESKTOP_OS={
    "Open **System Settings** → **Privacy & Security**, scroll down to “XenSonar was blocked” and click **Open Anyway**, confirm with your password or Touch ID.",
    "Only the first start needs this. (macOS 14 and older: right-click XenSonar → Open → Open.)"],
   why:"The app has no Apple Developer ID signature (99 $ a year) and is not notarised by Apple; it carries only an ad-hoc signature, which Apple silicon requires to run it at all. Gatekeeper therefore asks you once."},
-  linux:{tab:"Linux",files:[
-   {file:"XenSonar-Desktop-Linux-x86_64.tar.gz",match:/^XenSonar-Desktop-.+-Linux-x86_64\.tar\.gz$/,label:"Linux 64-bit — portable folder + install.sh",main:!0},
-   {file:"XenSonar-Desktop-Linux-amd64.deb",match:/^XenSonar-Desktop-.+-Linux-amd64\.deb$/,label:"Ubuntu / Debian package (system-wide, for package installers)"}],
-  steps:["Right-click the downloaded file → **Extract Here**. A versioned folder **XenSonar-…** appears.",
-   "Open the folder, right-click **install.sh** → **Run as a Program** (or double-click **XenSonar**). It asks to install or replace your existing XenSonar and keeps all settings, projects and plug-ins.",
-   "After installing into your applications menu, the downloaded folder can be deleted. The active version + engine is shown directly in XenSonar’s header.",
-   "Sound: Native low-latency JUCE engine is enabled by default on Linux; ALSA / JACK / PipeWire can be chosen in **Native** → Audio device and buffer."],
-  whyLabel:"Warnings on Linux: ",
-  why:"The folder starts without a certificate prompt. The .deb is the alternative for package installers (App Center, Software Install, or apt): it installs system-wide and may be labelled as a third-party package; opening it in the archive manager only shows its contents and installs nothing. Needs WebKitGTK 4.1 (part of Ubuntu 22.04 and newer)."}};
+   linux:{tab:"Linux",files:[
+    {file:"XenSonar-Desktop-Linux-x86_64.tar.gz",match:/^XenSonar-Desktop-.+-Linux-x86_64\.tar\.gz$/,label:"Linux 64-bit — portable folder + 1-click installer",main:!0},
+    {file:"XenSonar-Desktop-Linux-amd64.deb",match:/^XenSonar-Desktop-.+-Linux-amd64\.deb$/,label:"Ubuntu / Debian package (system-wide, for package installers)"}],
+   steps:["Right-click the downloaded file → **Extract Here**. A versioned folder **XenSonar-…** appears.",
+    "Open the folder and double-click **Install XenSonar** (or right-click **install.sh** → **Run as a Program**, or double-click **XenSonar** directly). It installs or replaces XenSonar in your applications menu without a password and keeps all settings, projects and plug-ins.",
+    "After installing, you can delete the downloaded folder. Future updates run right inside **Native ▾ → Updates** as tiny **~1.5–15 MB** SHA-256-verified delta downloads instead of re-downloading the full package.",
+    "Sound: Pro-Audio Chromium Web Audio runs crackle-free out of the box (ALSA stays free in Direct mode); ALSA / JACK / PipeWire & VST3/LV2 plug-ins open automatically in **Native ▾**."],
+   whyLabel:"Why ~100 MB once, then ~1.5–15 MB updates: ",
+   why:"The initial download bundles a dedicated Pro-Audio Chromium studio runtime + C++20 engine so XenSonar runs smoothly without browser throttling on any Linux desktop. After that one-time install, the built-in delta updater reuses Chromium and only fetches changed app or engine files. The .deb is an optional system-wide alternative for App Center / apt."}};
 function __xenDetectOs(){const s=(navigator.userAgentData?.platform||navigator.platform||navigator.userAgent||"").toLowerCase();
  return /win/.test(s)?"windows":/mac|iphone|ipad/.test(s)?"mac":/linux|x11/.test(s)?"linux":"windows"}
 const __xenH=(t,p,...c)=>(c.length>1?u.jsxs:u.jsx)(t,{...(p||{}),children:c.length>1?c:c[0]});
@@ -543,7 +543,7 @@ function __XenDesktopDownloadButton(){
   h("div",{style:sec},"Who made it"),
   h("div",null,"XenSonar (sound, instruments, interface, playing logic) is developed by its author, by ear, coded together with several AI language models. The desktop packaging (the shell around the instrument, the installers and the automatic start tests) was written with Claude (Anthropic)."),
   h("div",{style:sec},"Open source and licences"),
-  h("div",null,"Source code: ",h("a",{href:repo,target:"_blank",rel:"noopener",style:lnk},"github.com/"+__XEN_DESKTOP_REPO)," (public, everything in the download is built from it). XenSonar’s own licence: "+(__XEN_DESKTOP_OWN_LICENSE||"being finalised before the first release")+". Built with JUCE (AGPLv3 / commercial), Steinberg VST3 SDK (MIT), LV2 (ISC), and the system’s web view: Microsoft WebView2, Apple WebKit, WebKitGTK (LGPL)."),
+  h("div",null,"Source code: ",h("a",{href:repo,target:"_blank",rel:"noopener",style:lnk},"github.com/"+__XEN_DESKTOP_REPO)," (public, everything in the download is built from it). XenSonar’s own licence: "+(__XEN_DESKTOP_OWN_LICENSE||"being finalised before the first release")+". Built with JUCE (AGPLv3 / commercial), Steinberg VST3 SDK (MIT), LV2 (ISC), Electron / Chromium (MIT / BSD, Linux), Microsoft WebView2, and Apple WebKit."),
   h("div",{style:{display:"flex",justifyContent:"space-between",marginTop:10}},
    h("a",{href:rel?.url||base,target:"_blank",rel:"noopener",style:lnk},"Release page"),
    h("button",{type:"button",onClick:()=>setOpen(!1),style:{textDecoration:"underline"}},"Close"))):null;
@@ -598,9 +598,9 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Restore resizable window (F11)":"Fullscreen (F11)",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updChecking,setUpdChecking]=P.useState(!1);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updApplied,setUpdApplied]=P.useState(null),[updChecking,setUpdChecking]=P.useState(!1);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
- P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offW?.()}},[]);
+ P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offA=D.update?.onAvailable?.(u=>u&&setUpd(u));const offOk=D.update?.onApplied?.(a=>a&&setUpdApplied(a));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offA?.();offOk?.();offW?.()}},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
@@ -634,6 +634,8 @@ function __XenDesktopMenu(){
  const rtLoadPct=Number.isFinite(nb?.rtLoadPct)?nb.rtLoadPct:(Number.isFinite(bk?.rtLoadPct)?bk.rtLoadPct:null);
  const isChromiumWa=wa?.mode==="chromium";
  const waNeedsRestart=isChromiumWa?(wa.savedFrames!==wa.bufferFrames):(wa?.savedMs!==wa?.bufferMs);
+ const hasReadyUpdate=upd?.status==="available";
+ const updPct=updProg&&Number.isFinite(Number(updProg.pct))?Math.max(0,Math.min(100,Math.round(Number(updProg.pct)))):0;
  const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:356,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
   h("div",{style:sec},"Native Rack & Plug-ins"),
   item("rack","Native rack"+(rackSlots?" ("+rackSlots+" active)":""),"VST3 / AU / LV2 instruments and master inserts"+(knownCount?" · "+knownCount+" scanned":""),()=>D.openRack()),
@@ -692,9 +694,10 @@ function __XenDesktopMenu(){
    waNeedsRestart?h("button",{type:"button","data-xen-restart-buffer":"",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
   D.shell==="chromium"&&D.update?h("div",{"data-xen-delta-updater":""},
    h("div",{style:sec},"Updates (Lightweight Delta)"),
+   updApplied?h("div",{"data-xen-update-applied":"",style:{color:"#86efac",fontSize:11,marginBottom:4,padding:"4px 6px",borderRadius:5,border:"1px solid rgba(134,239,172,.35)",background:"rgba(34,197,94,.08)"}},"Updated cleanly to v"+(updApplied.version||di?.app||"latest")+(updApplied.tier?" ("+updApplied.tier+" delta)":"")+" — verified & committed."):null,
    h("button",{type:"button","data-xen-update-check":"",disabled:updChecking||!!(updProg&&updProg.phase!=="error"),onClick:checkUpdate,style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,border:"1px solid #374151",margin:"4px 0",color:"#e5e7eb",opacity:updChecking?.65:1}},
     h("span",{style:{fontWeight:600}},updChecking?"Checking GitHub Releases…":"Check for lightweight update"),
-    h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},"Downloads only changed app/engine files (~1.5–15 MB) and reuses Chromium.")),
+    h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},"Downloads only changed app/engine files (~1.5–15 MB) with SHA-256 + auto-rollback safety.")),
    upd?.status==="up-to-date"?h("div",{"data-xen-update-status":"up-to-date",style:{color:"#86efac",fontSize:11,marginTop:4}},"Up to date ("+(upd.latestVersion||di?.app||"current")+")."):null,
    upd?.status==="available"?h("div",{"data-xen-update-status":"available",style:{marginTop:6,padding:"7px 8px",borderRadius:6,border:"1px solid #22d3ee",background:"rgba(34,211,238,.09)"}},
     h("div",{style:{fontWeight:600,color:"#cffafe"}},"Update available: v"+(upd.latestVersion||"new")+(upd.sizeLabel?" · "+upd.sizeLabel:"")),
@@ -705,13 +708,16 @@ function __XenDesktopMenu(){
      :(upd.releaseUrl?h("button",{type:"button",onClick:()=>D.openExternal?.(upd.releaseUrl),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Open GitHub Release"):null)):null,
    upd?.status==="unavailable"?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:4}},upd.note||"Delta manifest not available on this release yet."):null,
    upd?.status==="error"?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},upd.error||"Update check failed."):null,
-   updProg?h("div",{"data-xen-update-progress":updProg.phase||"",style:{color:updProg.phase==="error"?"#f87171":"#67e8f9",fontSize:11,marginTop:4}},updProg.label||""):null):null,
+   updProg?h("div",{"data-xen-update-progress":updProg.phase||"",style:{marginTop:5}},
+    updProg.phase!=="error"?h("div",{"data-xen-update-progressbar":"",style:{height:5,borderRadius:999,background:"#1f2937",overflow:"hidden",marginBottom:4}},
+     h("div",{style:{height:"100%",width:updPct+"%",background:"linear-gradient(90deg,#22d3ee,#a78bfa)",transition:"width 120ms ease-out"}})):null,
+    h("div",{style:{color:updProg.phase==="error"?"#f87171":"#67e8f9",fontSize:11}},updProg.label||"")):null):null,
   di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")+(di.engine?.deviceType?" · "+di.engine.deviceType:"")):null):null;
  const shortBuild=di?.build&&di?.build!==di?.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
  const drvTag=bk?.activeType||di?.engine?.deviceType||"";
  const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?(" · "+(drvTag||"Native")):" · Web")):(nativeOn?"Native":"Web");
  const btn=u.jsxs("div",{className:"flex items-center gap-1.5",style:{flexShrink:0},children:[
-  u.jsx("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+"): JACK/ALSA/WASAPI/CoreAudio, VST3/LV2/AU rack, native engine","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:"Native ▾"}),
+  u.jsxs("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+(hasReadyUpdate?" · update available":"")+"): JACK/ALSA/WASAPI/CoreAudio, VST3/LV2/AU rack, native engine","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"relative rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:["Native ▾",hasReadyUpdate?u.jsx("span",{"data-xen-update-dot":"","aria-label":"Update available",style:{position:"absolute",top:-2,right:-2,width:8,height:8,borderRadius:"9999px",background:"#22d3ee",boxShadow:"0 0 6px #22d3ee"}}):null]}),
   u.jsx("span",{"data-xen-desktop-build-badge":"",title:"Running XenSonar Desktop "+badgeText,className:"hidden sm:inline-block rounded border border-neutral-800 bg-neutral-950/80 px-2 py-0.5 text-[10px] tracking-wide text-neutral-400 select-text",style:{flexShrink:0,lineHeight:1.35},children:badgeText})]});
  return panel?u.jsxs(u.Fragment,{children:[btn,ao.createPortal(panel,document.body)]}):btn}
 const __xenFsKeyHint=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||"")?"Ctrl+Cmd+F (or the green window button)":"F11";

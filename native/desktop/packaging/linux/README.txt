@@ -1,20 +1,26 @@
 XenSonar Desktop for Linux (64-bit)
 
-Install / Update (recommended):
-         Right-click "install.sh" -> "Run as a Program" (or run ./install.sh in a terminal).
-         It shows the old and new version/build, asks for confirmation, installs XenSonar into
-         ~/.local/share/XenSonar/app, updates your applications menu, and starts the new build.
-         No password needed; your settings, projects, rack and plug-ins stay untouched.
+Install / Update (recommended — 1 click, no password needed):
+         Double-click "Install XenSonar" (or right-click "install.sh" -> "Run as a Program",
+         or run ./install.sh in a terminal).
+         It installs or updates XenSonar in ~/.local/share/XenSonar/app, adds it to your
+         applications menu, creates ~/.local/bin/xensonar, and launches the new build.
+         Your settings, projects, rack and plug-ins stay untouched.
          After installing, this downloaded folder can be deleted.
 
-Start directly without installing:
-         Double-click "XenSonar" in this folder. On start it also offers to add/replace itself
-         in your applications menu.
+Lightweight future updates (~1.5–15 MB instead of ~100 MB):
+         Open "Native ▾ -> Updates" inside XenSonar to fetch SHA-256-verified delta updates
+         in one click with automatic rollback safety — Chromium is reused automatically.
 
-Remove:  delete ~/.local/share/XenSonar/app and ~/.local/share/applications/xensonar.desktop
-         (settings and rack: ~/.config/XenSonar, page data: ~/.local/share/XenSonar).
-Sound:   Native low-latency JUCE engine is enabled by default on Linux (ALSA / JACK / PipeWire
-         can be chosen in Native -> Audio device and buffer).
-Needs:   WebKitGTK 4.1 (libwebkit2gtk-4.1-0; part of Ubuntu 22.04+ desktops) and GTK 3.
+Start directly without installing:
+         Double-click "XenSonar" in this folder. On start it also offers to install/replace
+         itself in your applications menu.
+
+Remove:  Run ~/.local/share/XenSonar/app/uninstall.sh (removes app & menu icon while
+         preserving your settings and projects in ~/.config/XenSonar and ~/.local/share/XenSonar).
+
+Engine:  Bundled Pro-Audio Chromium studio shell + C++20 Studio Engine (VST3/LV2 rack,
+         multi-core DSP, native libFLAC). ALSA stays free in Direct mode so audio flows
+         crackle-free; ALSA / JACK / PipeWire can be switched live in Native ▾.
 
 Licence: GNU AGPL v3, see LICENSE.md. Source: https://github.com/SwapticXaos/Xensonar

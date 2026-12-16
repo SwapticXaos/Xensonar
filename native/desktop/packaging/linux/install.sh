@@ -56,10 +56,67 @@ for arg in "$@"; do
   esac
 done
 
-USE_GUI=0
-if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
-  USE_GUI=1
+GUI_TOOL=""
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  if command -v zenity >/dev/null 2>&1; then
+    GUI_TOOL="zenity"
+  elif command -v kdialog >/dev/null 2>&1; then
+    GUI_TOOL="kdialog"
+  elif command -v yad >/dev/null 2>&1; then
+    GUI_TOOL="yad"
+  fi
 fi
+
+gui_confirm() {
+  local title="$1" msg="$2" ok_label="$3"
+  case "${GUI_TOOL}" in
+    zenity)
+      zenity --question --title="${title}" --text="${msg}" --ok-label="${ok_label}" --cancel-label="Cancel" --width=460 2>/dev/null
+      return $?
+      ;;
+    kdialog)
+      kdialog --title "${title}" --yes-label "${ok_label}" --no-label "Cancel" --yesno "${msg}" 2>/dev/null
+      return $?
+      ;;
+    yad)
+      yad --question --title="${title}" --text="${msg}" --button="${ok_label}:0" --button="Cancel:1" --width=460 2>/dev/null
+      return $?
+      ;;
+    *)
+      return 2
+      ;;
+  esac
+}
+
+gui_info() {
+  local title="$1" msg="$2"
+  case "${GUI_TOOL}" in
+    zenity)  zenity --info --title="${title}" --text="${msg}" --width=420 2>/dev/null || true ;;
+    kdialog) kdialog --title "${title}" --msgbox "${msg}" 2>/dev/null || true ;;
+    yad)     yad --info --title="${title}" --text="${msg}" --width=420 2>/dev/null || true ;;
+    *)
+      if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "XenSonar" "${title}" "${msg}" 2>/dev/null || true
+      fi
+      printf '%s\n' "${msg}"
+      ;;
+  esac
+}
+
+gui_warn() {
+  local title="$1" msg="$2"
+  case "${GUI_TOOL}" in
+    zenity)  zenity --warning --title="${title}" --text="${msg}" --width=420 2>/dev/null || true ;;
+    kdialog) kdialog --title "${title}" --sorry "${msg}" 2>/dev/null || true ;;
+    yad)     yad --warning --title="${title}" --text="${msg}" --width=420 2>/dev/null || true ;;
+    *)
+      if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
+        notify-send -u critical -a "XenSonar" "${title}" "${msg}" 2>/dev/null || true
+      fi
+      echo "${msg}" >&2
+      ;;
+  esac
+}
 
 # Prevent two concurrent installs/updates (or an in-app update + install.sh) from colliding.
 mkdir -p "${XEN_DATA_DIR}"
@@ -68,8 +125,8 @@ if command -v flock >/dev/null 2>&1; then
   exec 9>"${LOCK_FILE}"
   if ! flock -n 9; then
     BUSY_MSG="Another XenSonar installation or update is already in progress. Please wait until it finishes."
-    if [ "${AUTO_YES}" -eq 0 ] && [ "${USE_GUI}" -eq 1 ]; then
-      zenity --warning --title="XenSonar update already running" --text="${BUSY_MSG}" --width=420 2>/dev/null || true
+    if [ "${AUTO_YES}" -eq 0 ] && [ -n "${GUI_TOOL}" ]; then
+      gui_warn "XenSonar update already running" "${BUSY_MSG}"
     else
       echo "${BUSY_MSG}" >&2
     fi
@@ -97,17 +154,18 @@ else
 fi
 
 if [ "${AUTO_YES}" -eq 0 ]; then
-  if [ "${USE_GUI}" -eq 1 ]; then
-    if ! zenity --question --title="${TITLE}" --text="${MSG}" --ok-label="${OK_LABEL}" --cancel-label="Cancel" --width=460 2>/dev/null; then
+  if [ -n "${GUI_TOOL}" ]; then
+    if ! gui_confirm "${TITLE}" "${MSG}" "${OK_LABEL}"; then
       exit 0
     fi
-  else
+  elif [ -t 0 ]; then
     printf '%s\n\n%s\n\nContinue? [Y/n] ' "${TITLE}" "${MSG}"
     read -r reply || exit 0
     case "${reply}" in
       n|N|no|NO) exit 0 ;;
     esac
   fi
+  # Non-interactive double-click on desktops without zenity/kdialog/yad proceeds smoothly instead of aborting!
 fi
 
 # If triggered by the in-app "Replace" prompt in Electron, wait cleanly for the launching PID to exit first.
@@ -140,7 +198,9 @@ if command -v pgrep >/dev/null 2>&1 && (pgrep -x XenSonar >/dev/null 2>&1 || pgr
   fi
 fi
 
-mkdir -p "${APP_DIR}" "${DESKTOP_DIR}"
+ICON_THEME_DIR="${DATA_HOME}/icons/hicolor/512x512/apps"
+USER_BIN_DIR="${HOME}/.local/bin"
+mkdir -p "${APP_DIR}" "${DESKTOP_DIR}" "${ICON_THEME_DIR}" "${USER_BIN_DIR}"
 if [ -d "${SCRIPT_DIR}/runtime" ]; then
   TMP_RT="${APP_DIR}/runtime.new.$$"
   rm -rf "${TMP_RT}"
@@ -162,7 +222,25 @@ if [ -f "${SRC_ICON}" ]; then
   rm -f "${APP_DIR}"/xensonar*.png
   ICON_PATH="${APP_DIR}/xensonar-${ICON_HASH}.png"
   cp -f "${SRC_ICON}" "${ICON_PATH}"
+  cp -f "${SRC_ICON}" "${ICON_THEME_DIR}/xensonar.png"
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f "${DATA_HOME}/icons/hicolor" >/dev/null 2>&1 || true
+  fi
 fi
+
+# Convenience CLI symlink (~/.local/bin/xensonar) and safe beginner uninstaller (preserves user data/projects)
+ln -sfn "${DST_BIN}" "${USER_BIN_DIR}/xensonar"
+cat > "${APP_DIR}/uninstall.sh" <<UNEOF
+#!/usr/bin/env bash
+set -euo pipefail
+rm -rf "${APP_DIR}"
+rm -f "${DESKTOP_FILE}" "${ICON_THEME_DIR}/xensonar.png" "${USER_BIN_DIR}/xensonar"
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q "${DESKTOP_DIR}" >/dev/null 2>&1 || true
+fi
+echo "XenSonar application removed. Your settings, projects, and rack in ${CONFIG_HOME}/XenSonar and ${XEN_DATA_DIR} were kept."
+UNEOF
+chmod 0755 "${APP_DIR}/uninstall.sh"
 
 printf '%s\n' "${NEW_VER}" > "${APP_DIR}/version.txt"
 printf '%s\n' "${NEW_BUILD:-${NEW_VER}}" > "${APP_DIR}/build.txt"
@@ -199,7 +277,7 @@ if [ "${LOCK_HELD}" -eq 1 ]; then
   LOCK_HELD=0
 fi
 
-DONE_MSG="XenSonar ${NEW_LABEL} is now installed in your applications menu."$'\n'"You can safely delete this downloaded folder."
+DONE_MSG="XenSonar ${NEW_LABEL} is now installed in your applications menu."$'\n'"Future updates can be installed in-app (~1.5–15 MB delta). You can safely delete this downloaded folder."
 if [ "${STILL_RUNNING}" -eq 1 ]; then
   DONE_MSG="XenSonar ${NEW_LABEL} has been installed, but an earlier XenSonar instance is still closing."$'\n'"Please close it first and then start XenSonar from your applications menu."
 elif [ "${NO_LAUNCH}" -eq 0 ]; then
@@ -207,8 +285,8 @@ elif [ "${NO_LAUNCH}" -eq 0 ]; then
   disown || true
 fi
 
-if [ "${AUTO_YES}" -eq 0 ] && [ "${USE_GUI}" -eq 1 ]; then
-  zenity --info --title="XenSonar updated" --text="${DONE_MSG}" --width=420 2>/dev/null || true
+if [ "${AUTO_YES}" -eq 0 ]; then
+  gui_info "XenSonar installed" "${DONE_MSG}"
 else
   printf '%s\n' "${DONE_MSG}"
 fi

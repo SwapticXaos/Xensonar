@@ -127,7 +127,7 @@ test('Upgrade D: PsyLab caches padGeometry and pre-renders keycap labels into an
 
 test('Upgrade E: XenPolar & Golden-FX eliminate hot-path Gaussian ctx.shadowBlur readbacks', () => {
   const polar = read('src/post-oct/035-xen-room-xenpolar.js');
-  assert.match(polar, /const __xenPolarGridGrads = new WeakMap\(\);/);
+  assert.match(polar, /(?:const|var) __xenPolarGridGrads = (?:\/\* @__PURE__ \*\/ )?new WeakMap\(\);/);
   assert.match(polar, /function __xenPolarGlowSprite\(hue\)/);
   assert.match(polar, /function __xenPolarAstralSprite\(\)/);
   assert.doesNotMatch(polar, /ctx\.shadowBlur\s*=\s*[^0\s]/, 'XenPolar draw paths must not assign non-zero ctx.shadowBlur');
@@ -152,7 +152,7 @@ test('Upgrade F: Desktop LocalServer implements HTTP/1.1 Keep-Alive on hot POST 
   assert.match(bridge, /this\.pool=\[\];/);
   assert.match(bridge, /d\.recycle instanceof Float32Array/);
   assert.match(bridge, /this\.buf=this\.pool\.pop\(\)\|\|new Float32Array\(this\.n\*2\)/);
-  assert.match(bridge, /const MAX_PCM_IN_FLIGHT = 3;/);
+  assert.match(bridge, /const MAX_PCM_IN_FLIGHT = 1;/);
   assert.match(bridge, /if \(t\.inFlight >= MAX_PCM_IN_FLIGHT\)/);
 });
 
