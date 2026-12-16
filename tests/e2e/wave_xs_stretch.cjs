@@ -39,7 +39,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.equal(await p.locator('[data-xwe-pitch-engine]').inputValue(),'xs','XS Hybrid is the default engine');
   const notes=[];
   // ---- bass ----
-  let st=await apply('xs','0','3/2');assert(/XS Hybrid/.test(st.notice),'the notice names the engine: '+st.notice);const xsBass=await T('__t.harmSNR()');await undo();
+  let st=await apply('xs','0','3/2');assert(/XS-2 Hybrid/.test(st.notice),'the notice names the engine: '+st.notice);const xsBass=await T('__t.harmSNR()');await undo();
   st=await apply('granular','0','3/2');assert(/Granular/.test(st.notice));const grBass=await T('__t.harmSNR()');await undo();
   notes.push('bass harmonics/gaps: XS '+xsBass.toFixed(1)+' dB, granular '+grBass.toFixed(1)+' dB');
   assert(xsBass>35&&xsBass-grBass>10,'XS keeps the bass partials clean: '+notes[0]);
