@@ -858,9 +858,9 @@ public:
         const char* activeIndexData = overrideIndexHtml.getSize() > 0
             ? static_cast<const char*> (overrideIndexHtml.getData())
             : BinaryData::index_html;
-        const size_t activeIndexSize = overrideIndexHtml.getSize() > 0
-            ? overrideIndexHtml.getSize()
-            : (size_t) BinaryData::index_htmlSize;
+        const int activeIndexSize = overrideIndexHtml.getSize() > 0
+            ? (int) overrideIndexHtml.getSize()
+            : BinaryData::index_htmlSize;
 
         server = std::make_unique<LocalServer> ([activeIndexData, activeIndexSize] (const juce::String& path) -> std::optional<LocalServer::File>
         {
@@ -1094,7 +1094,7 @@ public:
                     auto life = coord->lifetimeToken();
                     dispatchToMessageThread ([life = std::move (life), coord, eng]
                     {
-                        if (life.expired() || coord->isShuttingDown()) return;
+                        if (! life || ! life->load (std::memory_order_acquire) || coord->isShuttingDown()) return;
                         eng->ensureAudioDeviceOpen();
                     });
                 }
