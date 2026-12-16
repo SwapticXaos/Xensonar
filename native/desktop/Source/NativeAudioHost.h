@@ -90,6 +90,8 @@ private:
         // message thread: what the page was told last
         juce::uint64 sentFrames = ~(juce::uint64) 0;
         bool sentRunning = false;
+        bool sentStalled = false;
+        juce::uint64 clockSeq = 0;
         double sentClockAt = 0;
         std::atomic<double> lastAudioTimeMs { 0.0 };
         std::atomic<float> peak { 0.0f };                    // since the last getStats()

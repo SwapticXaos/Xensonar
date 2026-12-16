@@ -1262,7 +1262,9 @@
       this.__xenNative = true;
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
-      this._clockWall = null; this._lastTimeFrame = 0; this._prevClockFrames = -1; this._clockLagStreak = 0;
+      this._clockWall = null; this._clockStalled = false; this._clockSeq = 0;
+      this._lastTimeFrame = 0; this._lastSmoothFrame = 0; this._prevClockFrames = -1; this._clockLagStreak = 0;
+      this._clockDiag = { ipcStalls: 0, engineStalls: 0, resyncs: 0, maxTickGapMs: 0, lastTickPerf: 0, ipcStalledNow: false };
       this._pllFrame = 0; this._pllPerf = this._clockPerf; this._pllValid = false;
       this._state = 'suspended';
       this.onstatechange = null;
@@ -1429,27 +1431,52 @@
     _event(e) {
       if (e.type === 'clock') {
         if (typeof e.frames !== 'number' || !Number.isFinite(e.frames) || e.frames < 0) return;
+        if (typeof e.seq === 'number' && Number.isFinite(e.seq) && e.seq > 0) {
+          if (e.seq < this._clockSeq) return;
+          this._clockSeq = e.seq;
+        }
         const perfNow = performance.now();
         const age = Number.isFinite(e.ageMs) ? Math.min(25, Math.max(0, e.ageMs)) : 0;
         const wasRunning = this._clockRunning;
+        const wasStalled = this._clockStalled;
         const prevFrames = this._prevClockFrames;
+        if (wasRunning && !wasStalled && this._clockDiag.lastTickPerf > 0) {
+          const gapMs = Math.max(0, perfNow - this._clockDiag.lastTickPerf);
+          if (gapMs > this._clockDiag.maxTickGapMs) this._clockDiag.maxTickGapMs = gapMs;
+        }
+        this._clockDiag.lastTickPerf = perfNow;
+        this._clockDiag.ipcStalledNow = false;
         this._prevClockFrames = e.frames;
         this._clockFrames = e.frames;
         this._clockPerf = perfNow - age;
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
         this._clockRunning = e.running !== false;
+        const isStalled = this._clockRunning && e.stalled === true;
+        this._clockStalled = isStalled;
+        if (isStalled) {
+          if (!wasStalled) this._clockDiag.engineStalls++;
+          this._clockWall = null;
+          this._clockLagStreak = 0;
+          this._pllFrame = e.frames;
+          this._pllPerf = perfNow;
+          this._pllValid = true;
+          if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+          if (e.frames > this._lastSmoothFrame) this._lastSmoothFrame = e.frames;
+          root.__xenNativeAudioPressure = 0;
+          return;
+        }
         // Phase-locked loop (PLL) anchor: smoothly tracks the native audio clock across 32ms IPC ticks without
         // snapping or stalling against WebKitGTK's 1ms performance.now() quantization or PipeWire/ALSA block jitter.
         let elapsedMs = age;
-        if (wasRunning && this._clockWall != null && typeof performance.timeOrigin === 'number') {
+        if (wasRunning && !wasStalled && this._clockWall != null && typeof performance.timeOrigin === 'number') {
           const w = wallNow() - this._clockWall;
-          if (w > -15 && w < 250) elapsedMs = Math.max(0, w);
+          if (w > -25 && w < 1500) elapsedMs = Math.max(0, w);
         }
         const measuredNow = e.frames + elapsedMs * this._sampleRate / 1000;
-        // Monotonicity self-healing guard: if _lastTimeFrame was ever latched far ahead of the live advancing
-        // engine (e.g. >0.75s ahead for 3 consecutive advancing ticks), resync to the live engine clock so
-        // time-based schedulers (RFL, drums, bass, particles) can never freeze indefinitely.
-        if (this._clockRunning && (this._lastTimeFrame - measuredNow) > this._sampleRate * 0.75) {
+        // Monotonicity self-healing guard (FLUID-01): if _lastTimeFrame was ever latched ahead of the live
+        // advancing engine (>0.15s ahead for 3 consecutive advancing ticks), resync to the live engine clock so
+        // time-based schedulers (RFL, drums, bass, particles) can never freeze after a stall or device reopen.
+        if (this._clockRunning && (this._lastTimeFrame - measuredNow) > this._sampleRate * 0.15) {
           if (prevFrames >= 0 && e.frames > prevFrames) {
             this._clockLagStreak = (this._clockLagStreak || 0) + 1;
             if (this._clockLagStreak >= 3) {
@@ -1461,6 +1488,7 @@
               this._pllPerf = perfNow;
               this._pllValid = true;
               this._clockLagStreak = 0;
+              this._clockDiag.resyncs++;
             }
           }
         } else {
@@ -1472,7 +1500,7 @@
           this._pllValid = true;
           if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
           if (e.frames > (this._lastSmoothFrame || 0)) this._lastSmoothFrame = e.frames;
-        } else if (!this._pllValid || !wasRunning) {
+        } else if (!this._pllValid || !wasRunning || wasStalled) {
           this._pllFrame = measuredNow;
           this._pllPerf = perfNow;
           this._pllValid = true;
@@ -1522,13 +1550,26 @@
     _clockFrame() {
       let f = this._clockFrames;
       if (this._clockRunning && this._state === 'running') {
+        if (this._clockStalled) {
+          if (f < this._lastTimeFrame) f = this._lastTimeFrame;
+          return f;
+        }
         const perfNow = performance.now();
-        const capMs = (this._clockWall != null && typeof performance.timeOrigin === 'number') ? 400 : 20;
+        const hasWallAnchor = this._clockWall != null && typeof performance.timeOrigin === 'number';
+        // FLUID-01: When wall-anchored and the native engine has not signaled a callback stall,
+        // continue smooth extrapolation up to 1200ms across transient WebView IPC pauses so
+        // musical schedulers do not stall at 400ms. Keep the strict 20ms bound without a wall anchor.
+        const capMs = hasWallAnchor ? 1200 : 20;
+        const sinceTickMs = Math.max(0, perfNow - this._clockPerf);
+        if (hasWallAnchor && sinceTickMs > 150 && !this._clockDiag.ipcStalledNow) {
+          this._clockDiag.ipcStalledNow = true;
+          this._clockDiag.ipcStalls++;
+        }
         const maxFrame = this._clockFrames + capMs * this._sampleRate / 1000;
         if (this._pllValid) {
           f = Math.min(maxFrame, this._pllFrame + Math.max(0, perfNow - this._pllPerf) * this._sampleRate / 1000);
         } else {
-          const ms = Math.min(Math.max(0, perfNow - this._clockPerf), capMs);
+          const ms = Math.min(sinceTickMs, capMs);
           f += ms * this._sampleRate / 1000;
         }
         if (f < this._lastTimeFrame) f = this._lastTimeFrame;
@@ -1563,7 +1604,9 @@
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
       this._pllValid = false;
       this._clockRunning = false;
+      this._clockStalled = false;
       this._clockWall = null;
+      this._clockDiag.ipcStalledNow = false;
       return Promise.resolve(this._transport.suspend?.(this._cid)).then(() => this._setState('suspended'));
     }
     close() {
@@ -1601,7 +1644,9 @@
       this._comparisonBytes = 0;
       this._pllValid = false;
       this._clockRunning = false;
+      this._clockStalled = false;
       this._clockWall = null;
+      this._clockDiag.ipcStalledNow = false;
       this._closePromise = Promise.resolve(this._transport.close(this._cid)).then(() => {
         contexts.delete(this._cid);
         let anyRunning = false;
@@ -1621,6 +1666,26 @@
       }
       const smoothSec = f / this._sampleRate;
       return { contextTime: Math.max(0, smoothSec - (this._outputLatency || 0)), performanceTime: performance.now() };
+    }
+    getClockHealth() {
+      const perfNow = performance.now();
+      const deviceSec = this._clockFrames / this._sampleRate;
+      const transportSec = this._lastTimeFrame / this._sampleRate;
+      const presentationSec = Math.max(0, (this._lastSmoothFrame || this._lastTimeFrame) / this._sampleRate - (this._outputLatency || 0));
+      const ipcGapMs = this._clockDiag.lastTickPerf > 0 ? Math.max(0, perfNow - this._clockDiag.lastTickPerf) : 0;
+      return {
+        deviceSec,
+        transportSec,
+        presentationSec,
+        running: this._clockRunning && this._state === 'running',
+        stalled: this._clockStalled,
+        ipcStalled: this._clockDiag.ipcStalledNow,
+        ipcGapMs,
+        maxTickGapMs: this._clockDiag.maxTickGapMs,
+        ipcStalls: this._clockDiag.ipcStalls,
+        engineStalls: this._clockDiag.engineStalls,
+        resyncs: this._clockDiag.resyncs,
+      };
     }
 
     createGain() { return this._track(new NativeGainNode(this)); }

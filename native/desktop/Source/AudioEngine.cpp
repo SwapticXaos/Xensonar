@@ -49,14 +49,28 @@ struct AudioEngine::DeviceWatch : juce::Timer
         if (next == 0 || next > 4096) { xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time; no larger buffer to try"); settleUntil = now + 10000; return; }
         auto setup = engine.deviceManager.getAudioDeviceSetup();
         setup.bufferSize = next;
-        const auto err = engine.deviceManager.setAudioDeviceSetup (setup, true);
+        juce::String err;
+        {
+            juce::ScopedValueSetter<bool> watchGuard (engine.deviceWatchUpdating, true);
+            err = engine.deviceManager.setAudioDeviceSetup (setup, true);
+        }
         if (raiseForOverruns)
             xenLog ("audio callback overruns (" + juce::String ((juce::int64) overrunDelta) + "/500ms) with " + juce::String (current)
-                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
+                    + " frames: buffer raised to " + juce::String (next) + " (session-only)" + (err.isNotEmpty() ? " error " + err : juce::String()));
         else
             xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time with " + juce::String (current)
-                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
-        if (engine.bufferRaisedFrom == 0) engine.bufferRaisedFrom = current;
+                    + " frames: buffer raised to " + juce::String (next) + " (session-only)" + (err.isNotEmpty() ? " error " + err : juce::String()));
+        if (err.isEmpty())
+        {
+            if (engine.bufferRaisedFrom == 0) engine.bufferRaisedFrom = current;
+            engine.lastKnownBufferSize = next;
+            if (engine.settings != nullptr)
+            {
+                engine.settings->setValue ("bufferAutoRaisedFrom", engine.bufferRaisedFrom);
+                engine.settings->setValue ("bufferAutoRaisedTo", next);
+                engine.settings->saveIfNeeded();
+            }
+        }
         settleUntil = now + 5000;
     }
     AudioEngine& engine;
@@ -125,12 +139,16 @@ AudioEngine::AudioEngine()
     const bool migrateLegacyBuffer = (deviceXml == nullptr) || ! settings->getBoolValue ("bufferMigratedV1", false);
     const bool migrateLinuxHeadroom = false;
    #endif
-    if (migrateLegacyBuffer || migrateLinuxHeadroom)
+    const bool userChoseBuffer = settings->getBoolValue ("bufferUserChosen", false);
+    const bool hadRecordedAutoRaise = settings->getIntValue ("bufferAutoRaisedFrom", 0) > 0;
+    const bool healAutoRaisedBuffer = ! userChoseBuffer
+                                      && (hadRecordedAutoRaise || ! settings->getBoolValue ("bufferAutoRaiseFixV1", false));
+    if (migrateLegacyBuffer || migrateLinuxHeadroom || healAutoRaisedBuffer)
     {
         if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr)
         {
             const int cur = d->getCurrentBufferSizeSamples();
-            const bool shouldChange = (migrateLegacyBuffer && cur > kPreferredBuffer)
+            const bool shouldChange = ((migrateLegacyBuffer || healAutoRaisedBuffer) && cur > kPreferredBuffer)
                                       || (migrateLinuxHeadroom && cur < kPreferredBuffer);
             if (shouldChange)
             {
@@ -143,7 +161,9 @@ AudioEngine::AudioEngine()
                 {
                     setup.bufferSize = best;
                     const auto e = deviceManager.setAudioDeviceSetup (setup, true);
-                    xenLog ("audio device buffer " + juce::String (best) + (e.isNotEmpty() ? " error " + e : juce::String()));
+                    xenLog ("audio device buffer " + juce::String (best)
+                            + (healAutoRaisedBuffer && ! migrateLegacyBuffer ? " (restored from auto-raise)" : "")
+                            + (e.isNotEmpty() ? " error " + e : juce::String()));
                     if (e.isEmpty())
                         if (auto xml = deviceManager.createStateXml())
                             xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
@@ -154,8 +174,16 @@ AudioEngine::AudioEngine()
        #if JUCE_LINUX
         settings->setValue ("bufferMigratedLinux256", true);
        #endif
+        settings->setValue ("bufferAutoRaiseFixV1", true);
+        if (hadRecordedAutoRaise)
+        {
+            settings->removeValue ("bufferAutoRaisedFrom");
+            settings->removeValue ("bufferAutoRaisedTo");
+        }
         settings->saveIfNeeded();
     }
+    if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr)
+        lastKnownBufferSize = d->getCurrentBufferSizeSamples();
     deviceManager.addChangeListener (this);
 
     auto web = std::make_unique<WebStreamProcessor>();
@@ -217,9 +245,28 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
     }
     else if (source == &deviceManager)
     {
+        auto* d = deviceManager.getCurrentAudioDevice();
+        const int curBuf = d != nullptr ? d->getCurrentBufferSizeSamples() : lastKnownBufferSize;
+        if (deviceWatchUpdating)
+        {
+            // FLUID-01: DeviceWatch raises are session-only fallbacks; never overwrite audio-device.xml
+            // so a transient CPU spike cannot permanently lock the user into high latency across restarts.
+            lastKnownBufferSize = curBuf;
+            if (onRackChanged) onRackChanged();
+            return;
+        }
         if (auto xml = deviceManager.createStateXml())
             xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
         settings->setValue ("bufferMigratedV1", true);
+        if (! internalDeviceSetupUpdating && curBuf > 0 && lastKnownBufferSize > 0 && curBuf != lastKnownBufferSize)
+        {
+            bufferRaisedFrom = 0;
+            settings->setValue ("bufferUserChosen", true);
+            settings->removeValue ("bufferAutoRaisedFrom");
+            settings->removeValue ("bufferAutoRaisedTo");
+            settings->saveIfNeeded();
+        }
+        lastKnownBufferSize = curBuf;
         if (onRackChanged) onRackChanged();
     }
 }
@@ -681,6 +728,8 @@ juce::var AudioEngine::describe (bool consumePeaks) const
         o->setProperty ("nativeTiming", timing);
     o->setProperty ("deviceSpeed", deviceSpeed);
     if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
+    o->setProperty ("bufferAutoRaised", bufferRaisedFrom > 0);
+    o->setProperty ("bufferUserChosen", settings != nullptr && settings->getBoolValue ("bufferUserChosen", false));
     o->setProperty ("nativeOverruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("nativeBurstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
@@ -768,13 +817,20 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
                     setup.useDefaultInputChannels = true;
                     setup.inputChannels.setRange (0, 2, true);
                 }
-                const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+                juce::String e;
+                {
+                    juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+                    e = deviceManager.setAudioDeviceSetup (setup, true);
+                }
                 xenLog ("audio backend -> " + target->getTypeName() + (e.isNotEmpty() ? " error: " + e : juce::String (" ok")));
                 if (e.isNotEmpty())
                     error = e;
                 else
                 {
                     bufferRaisedFrom = 0;
+                    settings->removeValue ("bufferAutoRaisedFrom");
+                    settings->removeValue ("bufferAutoRaisedTo");
+                    settings->saveIfNeeded();
                     if (auto xml = deviceManager.createStateXml())
                         xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
                 }
@@ -810,7 +866,10 @@ juce::var AudioEngine::setInputMonitor (bool enable)
                 setup.useDefaultInputChannels = false;
                 setup.inputChannels.clear();
                 setup.inputChannels.setRange (0, 2, true);
-                error = deviceManager.setAudioDeviceSetup (setup, true);
+                {
+                    juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+                    error = deviceManager.setAudioDeviceSetup (setup, true);
+                }
             }
         }
     }
@@ -819,7 +878,10 @@ juce::var AudioEngine::setInputMonitor (bool enable)
         setup.inputDeviceName = {};
         setup.inputChannels.clear();
         setup.useDefaultInputChannels = false;
-        error = deviceManager.setAudioDeviceSetup (setup, true);
+        {
+            juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+            error = deviceManager.setAudioDeviceSetup (setup, true);
+        }
     }
 
     if (error.isEmpty())
@@ -868,7 +930,12 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
             setup.bufferSize = chosen;
             error = deviceManager.setAudioDeviceSetup (setup, true);
             xenLog ("native audio buffer -> " + juce::String (chosen) + (error.isNotEmpty() ? " error: " + error : juce::String (" ok")));
-            if (error.isEmpty()) bufferRaisedFrom = 0;
+            if (error.isEmpty())
+            {
+                bufferRaisedFrom = 0;
+                settings->removeValue ("bufferAutoRaisedFrom");
+                settings->removeValue ("bufferAutoRaisedTo");
+            }
             settings->setValue ("bufferMigratedV1", true);
             settings->setValue ("bufferMigratedLinux256", true);
             settings->setValue ("bufferUserChosen", true);
@@ -887,6 +954,9 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
         for (int s : d->getAvailableBufferSizes()) avail.add (s);
         o->setProperty ("availableSizes", avail);
     }
+    o->setProperty ("bufferAutoRaised", bufferRaisedFrom > 0);
+    o->setProperty ("bufferUserChosen", settings != nullptr && settings->getBoolValue ("bufferUserChosen", false));
+    if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
     o->setProperty ("xruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("burstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("maxBlockMs", nativeAudio->takeMaxBlockMs());

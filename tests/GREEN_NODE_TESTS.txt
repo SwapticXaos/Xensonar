@@ -211,3 +211,4 @@ wave_spectral_paint_live_rev.test.cjs
 starter_demos_sync.test.cjs
 desktop_selftest_native_signal.test.cjs
 rfl_exactly_once.test.cjs
+fluid01_clock_devicewatch.test.cjs

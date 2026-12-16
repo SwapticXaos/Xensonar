@@ -227,6 +227,16 @@ void NativeAudioHost::prepareToPlay (double sampleRate, int block)
 {
     deviceRate.store (sampleRate);
     scratch.setSize (2, juce::jmax (block, 1024), false, true, true);
+    // Clear any pre-reopen wall timestamp so the first post-reopen clock tick anchors cleanly
+    // to the newly opened audio device instead of extrapolating across the device-switch gap.
+    for (auto& t : table)
+    {
+        if (auto* c = t.load())
+        {
+            c->stampWall.store (0.0, std::memory_order_relaxed);
+            c->lastAudioTimeMs.store (0.0, std::memory_order_release);
+        }
+    }
 }
 
 void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int n)
@@ -426,31 +436,47 @@ void NativeAudioHost::timerCallback()
         const auto frames = (juce::uint64) c->engine.framesRendered();
         const bool running = c->running.load();
         const bool stateChanged = (running != c->sentRunning);
-        const bool clockDue = (frames != c->sentFrames && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
+        const bool framesAdvanced = (frames != c->sentFrames);
+        const double audioMs = c->lastAudioTimeMs.load (std::memory_order_acquire);
+        const double engineQuietMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? (nowMs - audioMs) : 0.0;
+        // FLUID-01: Explicitly report an audio-callback stall (e.g. device reopen / ALSA pause) so JS
+        // can separate a true engine pause from a delayed WebView IPC channel.
+        const bool engineStalled = running && ! framesAdvanced && c->sentClockAt > 0.0
+                                   && (nowMs - c->sentClockAt >= 120.0)
+                                   && (audioMs <= 0.0 || engineQuietMs >= 100.0);
+        const bool stallChanged = (engineStalled != c->sentStalled) && ! framesAdvanced;
+        const bool clockDue = (framesAdvanced && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
+        const bool stallHeartbeatDue = engineStalled && (stallChanged || nowMs - c->sentClockAt >= 120.0);
         const bool piggybackDue = (! urgentEvents.isEmpty() || (! deferredLowPri.isEmpty() && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
-                                  && frames != c->sentFrames && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
+                                  && framesAdvanced && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
         // Urgent worklet messages/PCM ship immediately on the 3 ms timer; Ended/Analyser coalesce at 12 ms
         // and standalone clock ticks pace at 32 ms (smoothed by the shim's PLL) to keep WebKitGTK's
         // evaluateJavascript IPC rate low so 60/120 Hz requestAnimationFrame playheads never stutter.
-        if (stateChanged || clockDue || piggybackDue)
+        if (stateChanged || clockDue || piggybackDue || stallHeartbeatDue)
         {
+            const bool isStalled = running && ! framesAdvanced && engineStalled;
             c->sentClockAt = nowMs;
             c->sentFrames = frames;
             c->sentRunning = running;
-            const double audioMs = c->lastAudioTimeMs.load (std::memory_order_acquire);
-            const double ageMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
+            c->sentStalled = isStalled;
+            const double ageMs = (running && ! isStalled && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
             const double sw = c->stampWall.load (std::memory_order_acquire);
             const auto sf = c->stampFrames.load (std::memory_order_relaxed);
-            const bool freshWall = running && sw > 0.0 && (wallMs() - sw) < 250.0;
-            const float load = running ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
+            const double wallAgeMs = sw > 0.0 ? (wallMs() - sw) : -1.0;
+            // Keep wall anchor valid across transient UI/message-thread delays (<1000ms) so JS
+            // never collapses its extrapolation cap down to 20ms during a brief WebKitGTK hitch.
+            const bool freshWall = running && ! isStalled && sw > 0.0 && wallAgeMs >= -25.0 && wallAgeMs < 1000.0;
+            const float load = (running && ! isStalled) ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
             const float pressure = load > 0.55f ? juce::jlimit (0.0f, 1.0f, (load - 0.55f) / 0.37f) : 0.0f;
             auto* o = new juce::DynamicObject();
             o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
+            o->setProperty ("seq", (juce::int64) (++c->clockSeq));
             o->setProperty ("frames", (juce::int64) (freshWall ? sf : frames));
             if (freshWall) o->setProperty ("wall", sw);
             o->setProperty ("running", running);
+            if (isStalled) o->setProperty ("stalled", true);
             o->setProperty ("ageMs", ageMs);
             if (pressure > 0.0f) o->setProperty ("pressure", std::round (pressure * 1000.0f) / 1000.0f);
             else o->setProperty ("pressure", 0.0);

@@ -293,5 +293,8 @@ private:
     std::mutex mpeMutex;
     std::map<int, MpeSlotState> mpeSlots;
     int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)
+    int lastKnownBufferSize = 0;                             // tracks device buffer size to detect explicit user edits
+    bool deviceWatchUpdating = false;                        // true while DeviceWatch applies a session-only buffer raise
+    bool internalDeviceSetupUpdating = false;                // true during internal backend/input-monitor setup changes
     double deviceSpeed = 1.0;                                // device callbacks / real time, last window
 };

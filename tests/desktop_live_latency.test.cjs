@@ -1779,7 +1779,7 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
 
   assert.match(hostCpp, /c->running\.exchange \(r\) != r/);
-  assert.match(hostCpp, /freshWall = running && sw > 0\.0 && \(wallMs\(\) - sw\) < 250\.0/);
+  assert.match(hostCpp, /freshWall = running && ! isStalled && sw > 0\.0 && wallAgeMs >= -25\.0 && wallAgeMs < 1000\.0/);
   assert.doesNotMatch(waveCss, /\.xwe-playhead::before\{[^}]*drop-shadow/);
   assert.match(waveCss, /\.xwe-playhead-time\{[^}]*min-width:54px/);
   assert.match(waveUi, /__XenVisualClock/);
