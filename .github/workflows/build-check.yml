@@ -17,6 +17,14 @@ jobs:
         run: tools/slim/node_modules/.bin/tsc --noEmit -p src/ts/tsconfig.json
       - name: regression tests (GREEN_NODE_TESTS.txt, no browser)
         run: ./tools/run_tests.sh
+      - name: retain full unit-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gb00-unit-logs
+          path: dist/unit-logs/
+          if-no-files-found: warn
+          retention-days: 14
   index-html-sync:
     runs-on: ubuntu-latest
     steps:
@@ -43,6 +51,14 @@ jobs:
         run: npm ci --prefix tools/slim
       - name: browser end-to-end tests (fresh probe build)
         run: ./tools/run_e2e.sh --skip-index-check
+      - name: retain full browser-test diagnostics (including first attempts)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gb00-e2e-logs
+          path: dist/e2e-logs/
+          if-no-files-found: warn
+          retention-days: 14
   # Firefox is a known risk for the audio code (AudioParam automation) but no other test runs in it.
   # Informational until the first results are known: a red step here does not block the other jobs.
   firefox-smoke:
