@@ -342,11 +342,27 @@ test('key grid: A major (12-EDO) onto a just minor grid rooted on the song\'s A 
  assert.ok(10*Math.log10(mx/mn)<1.5,'steady level through the window joins ('+(10*Math.log10(mx/mn)).toFixed(2)+' dB)');assert.equal(prog,1);
 });
 
+test('bass morph keeps painted columns between coarse analysis frames',()=>{
+ const n=SR*2,x=add(sine(n,180,.35),sine(n,270,.12)),an=session([x],0,n),f=P.createFields(an);
+ const shift=Math.log(1.3)/Math.log(P.maxHz(SR)/P.MIN_HZ);
+ // Leave every fourth column neutral, including the centers a 2048-sample hop would sample.
+ fill(f.dy[0],an,(m)=>m%4===2?0:shift);
+ const out=P.render(an,f);
+ assert.equal(out.nonFinite,0);
+ let difference=0,reference=0;
+ for(let i=SR/2;i<3*SR/2;i++){
+  const d=out.channels[0][i]-x[i];
+  difference+=d*d;reference+=x[i]*x[i];
+ }
+ assert.ok(difference/reference>.04,'the bass edit must survive between coarse frames ('+
+  (10*Math.log10(difference/reference)).toFixed(1)+' dB relative residual)');
+});
+
 test('runtime: 20 s stereo session, analysis + full warp render',()=>{
  const n=SR*21,L=noise(n,.2,5),R=noise(n,.2,6),a=SR/2,b=a+SR*20;
- let t=Date.now();const an=session([L,R],a,b);const tA=Date.now()-t;
+ let t=performance.now();const an=session([L,R],a,b);const tA=performance.now()-t;
  const f=P.createFields(an);fill(f.dy[0],an,(m,r)=>r>128?.02:0);fill(f.dy[1],an,(m,r)=>r>128?.02:0);
- t=Date.now();const out=P.render(an,f,{ipdLock:true});const tR=Date.now()-t;
+ t=performance.now();const out=P.render(an,f,{ipdLock:true});const tR=performance.now()-t;
  console.log(`# 20 s stereo: analyze ${tA} ms, render with warp ${tR} ms`);
- assert.equal(out.nonFinite,0);assert.ok(tA+tR<3000,'worst case (half the axis warped, 20 s stereo) must stay well below 3 s');
+ assert.equal(out.nonFinite,0);assert.ok(tA+tR<3000,`20 s stereo warp: ${(tA+tR).toFixed(0)} ms (analysis ${tA.toFixed(0)} ms, render ${tR.toFixed(0)} ms), limit 3000 ms`);
 });

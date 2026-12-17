@@ -98,9 +98,8 @@ function makeSpectralPaintCore(cfg){
  function taper(lay,m){if(m<lay.inFirst||m>lay.inLast)return 0;return clamp(Math.min(m-lay.inFirst+1,lay.inLast-m+1)/(TAPER+1),0,1)}
  const frameCentre=(lay,m)=>lay.first+m*HOP+N/2;
  /** analysis of the session. excerpt = {start (absolute sample), channels:[Float32Array]} must contain [a−N, b+N] where the file has it */
- function analyze(excerpt,sampleRate,a,b,opts){
+ function analyze(excerpt,sampleRate,a,b){
   const lay=layout(a,b),M=lay.frames,chans=excerpt.channels,C=Math.min(2,chans.length),off=excerpt.start,len=chans[0].length;
-  const writeK=opts&&opts.maxK?Math.min(K,opts.maxK|0):K;
   const spec=[];for(let c=0;c<C;c++)spec.push({re:new Float32Array(M*K),im:new Float32Array(M*K)});
   const L=chans[0],R=C>1?chans[1]:null,sl=spec[0],srSp=R?spec[1]:null;
   for(let m=0;m<M;m++){
@@ -113,7 +112,7 @@ function makeSpectralPaintCore(cfg){
    }
    fft();
    const o=m*K;
-   for(let k=0;k<writeK;k++){
+   for(let k=0;k<K;k++){
     const j=(N-k)&(N-1),zr=re[k],zi=im[k],wr=re[j],wi=im[j];
     sl.re[o+k]=(zr+wr)*.5;sl.im[o+k]=(zi-wi)*.5;
     if(srSp){srSp.re[o+k]=(zi+wi)*.5;srSp.im[o+k]=-(zr-wr)*.5}
@@ -129,23 +128,44 @@ function makeSpectralPaintCore(cfg){
  /** resynthesis of the session with the edit fields → {channels:[Float32Array(b−a)], peak, nonFinite} */
  /* MORPH-BASS-01: the phase warp at N 2048 has 23 Hz bins — bass partials (55 Hz and its harmonics) are not resolved, a morph smears
     them into each other. Where a warp (dy / dx / lift) is painted, the part of the warp's change below BASS_FC is computed by a second
-    core at four times the window (8192, 5.9 Hz bins, same hop and field columns) and exchanged for the 2048 one:
+    core at four times the window (8192, 5.9 Hz bins, hop follows the edit grid for time-varying edits) and exchanged for the 2048 one:
       out = render2048 with the low part of (warped − original) taken out  +  low part of (warp8192 − original8192)
     Both corrections are DIFFERENCES to the original, so untouched cells stay bit-exact, and outside the 8192 range nothing changes. */
  const BASS_FC=400,BASS_W=300,BASS_MAX_SEC=30;
- let _bassCore=null;
+ const bassCores=new Map();
+ function bassHop(an,fields,names,opts){
+  const {lay}=an,first=lay.inFirst,last=lay.inLast;
+  for(const name of names){
+   for(const channel of fields[name]){
+    if(!channel)continue;
+    const def=FIELD_DEFAULTS[name]||0;
+    for(let m=first;m<=last;m++){
+     const offset=m*ROWS;
+     for(let r=0;r<ROWS;r++){
+      const expected=name==='dy'?channel[first*ROWS+r]:def;
+      if(channel[offset+r]!==expected)return HOP;
+     }
+    }
+   }
+  }
+  if(opts.onsetReset!==false){
+   const rise=frameRise(an);
+   for(let m=first;m<=last;m++)if(rise[m])return HOP;
+  }
+  return 4*HOP;
+ }
  function bassCorrected(an,fields,opts){
   const {lay,channels:C,sampleRate:sr}=an,M=lay.frames;
   const warpNames=['dy','dx',...LIFT_FIELD_NAMES].filter(n=>fields[n]?.[0]);if(!warpNames.length)return null;
-  /* Target bin k reads warp fields at axRow0[k]/axRow1[k], and _diffBand multiplies by Hb[k] which is 0 for f >= BASS_FC + BASS_W/2.
-     So edits strictly above BASS_FC + BASS_W/2 cannot change any bin where Hb[k] > 0. */
-  const rMax=clamp(Math.ceil(hzToU(BASS_FC+BASS_W/2,sr)*(ROWS-1))+1,0,ROWS-1);
-  const act=(arr,m)=>{const o=m*ROWS;for(let r=0;r<=rMax;r++)if(arr[o+r]!==0)return true;return false};
+  const act=(arr,m)=>{const o=m*ROWS;for(let r=0;r<ROWS;r++)if(arr[o+r]!==0)return true;return false};
   let m0=-1,m1=-1;for(let m=0;m<M;m++){if(taper(lay,m)<=0)continue;let on=false;for(const n of warpNames){for(const f of fields[n])if(f&&act(f,m)){on=true;break}if(on)break}if(on){if(m0<0)m0=m;m1=m}}
   if(m0<0)return null;
-  /* 8192 window at HOP8 = 4 * HOP (2048 samples = 75% Hann overlap, exact COLA matching the main 2048/512 core's 4x overlap). */
-  const HOP8=4*HOP,scale8=HOP8/HOP,invScale8=1/scale8;
-  if(!_bassCore)_bassCore=makeSpectralPaintCore({N:4*N,HOP:HOP8});
+  const names=['gain','dy','dx',...LIFT_FIELD_NAMES,'lv','pin'].filter(n=>fields[n]?.[0]),f8={};
+  // Decimating the edit grid would drop short strokes and shift attack resets. Use the
+  // longer hop only for a time-invariant pitch map on material without detected attacks.
+  const HOP8=bassHop(an,fields,names,opts),scale8=HOP8/HOP,invScale8=1/scale8;
+  let _bassCore=bassCores.get(HOP8);
+  if(!_bassCore){_bassCore=makeSpectralPaintCore({N:4*N,HOP:HOP8});bassCores.set(HOP8,_bassCore)}
   const H8=_bassCore.N,shift6=(H8-N)/2/HOP;if(shift6!==Math.round(shift6))return null;
   /* the 8192 range: the edited columns ± 2 windows, on the hop grid of the session, at most BASS_MAX_SEC (from the first edit) */
   const cOf=m=>lay.first+m*HOP+N/2;
@@ -156,7 +176,7 @@ function makeSpectralPaintCore(cfg){
   const k2=kTop(N),H2=new Float64Array(k2);for(let k=0;k<k2;k++)H2[k]=lowW(N,k);
   const k8=kTop(H8),Hb=new Float64Array(k8);for(let k=0;k<k8;k++)Hb[k]=lowW(H8,k);
   const key=a1+':'+b1+':'+HOP8;let an8=an._bass8&&an._bass8.key===key?an._bass8.an:null;
-  if(!an8){an8=_bassCore.analyze(an.excerpt,sr,a1,b1,{maxK:Math.min(H8/2+1,4*(k8+16)+16)});an._bass8={key,an:an8}}
+  if(!an8){an8=_bassCore.analyze(an.excerpt,sr,a1,b1);an._bass8={key,an:an8}}
   const lay8=an8.lay,M8=lay8.frames,baseOff=(a1-an.a)/HOP-shift6,colOf=m8=>m8*scale8+baseOff;
   /* weight of the exchange per 2048 column = the 8192 core's own edge taper there (0 outside its range) */
   const beta=new Float32Array(M);
@@ -165,7 +185,6 @@ function makeSpectralPaintCore(cfg){
    if(m8f<lay8.inFirst||m8f>lay8.inLast)continue;
    beta[m]=clamp(Math.min(m8f-lay8.inFirst+1,lay8.inLast-m8f+1)/(TAPER+1),0,1);
   }
-  const names=['gain','dy','dx',...LIFT_FIELD_NAMES,'lv','pin'].filter(n=>fields[n]?.[0]),f8={};
   const isTime=n=>n==='dx'||n==='lx'||n==='lx1'||n==='lx2'||n==='lx3';
   for(const n of names){
    const sc=isTime(n)?invScale8:1,def=FIELD_DEFAULTS[n]||0;
