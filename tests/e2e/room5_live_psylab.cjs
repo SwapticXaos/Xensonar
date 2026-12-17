@@ -7,9 +7,10 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
 (async()=>{
   const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1440,height:1000}});const p=await ctx.newPage();
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.addInitScript(()=>{const S=window.__ps={msgs:[],nodes:0,meter:null};
-    const oc=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d){const r=oc.apply(this,arguments);try{if(d instanceof AudioDestinationNode&&d.context instanceof AudioContext){if(!S.meter||S.meter.context!==d.context){S.meter=d.context.createAnalyser();S.meter.fftSize=2048}oc.call(this,S.meter)}}catch(e){}return r};
-    const O=window.AudioWorkletNode;window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n==='xen-psylab-v1'){S.nodes++;try{const an=c.createAnalyser();an.fftSize=2048;super.connect(an);(S.psy=S.psy||[]).push(an)}catch(e){}const pm=this.port.postMessage.bind(this.port);this.port.postMessage=(m,t)=>{if(m&&(m.t==='on'||m.t==='off'||m.t==='alloff'||m.t==='dispose'||m.t==='bend'))S.msgs.push({t:m.t,id:m.id,hz:m.hz,at:performance.now()});return pm(m,t)}}}};
+  await p.addInitScript({path:path.join(__dirname,'../helpers/audio_frame_capture.js')});
+  await p.addInitScript(()=>{const S=window.__ps={msgs:[],nodes:0,meter:null,captures:[]};
+    const oc=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d){const r=oc.apply(this,arguments);try{if(d instanceof AudioDestinationNode&&d.context instanceof AudioContext){if(!S.meter||S.meter.context!==d.context){S.meter=d.context.createAnalyser();S.meter.fftSize=2048;S.masterCapture=null}oc.call(this,S.meter)}}catch(e){}return r};
+    const O=window.AudioWorkletNode;window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n==='xen-psylab-v1'){S.nodes++;S.captures.push(__xenFrameCapture(this));try{const an=c.createAnalyser();an.fftSize=2048;super.connect(an);(S.psy=S.psy||[]).push(an)}catch(e){}const pm=this.port.postMessage.bind(this.port);this.port.postMessage=(m,t)=>{if(m&&(m.t==='on'||m.t==='off'||m.t==='alloff'||m.t==='dispose'||m.t==='bend'))S.msgs.push({t:m.t,id:m.id,hz:m.hz,at:performance.now()});return pm(m,t)}}}};
     S.psyLevel=()=>{let m=0;for(const an of S.psy||[]){const a=new Float32Array(an.fftSize);an.getFloatTimeDomainData(a);for(const v of a)m=Math.max(m,Math.abs(v))}return m};
     S.level=()=>{if(!S.meter)return 0;const a=new Float32Array(S.meter.fftSize);S.meter.getFloatTimeDomainData(a);let m=0;for(const v of a)m=Math.max(m,Math.abs(v));return m}});
 // Startdefaults (since 182e933): a fresh browser starts with the Psy Lab sound Barber Spiral on the Wave Starter, so its chunk loads at boot
@@ -42,12 +43,28 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await sw.click();await p.waitForTimeout(250);assert.equal((await sw.innerText()).trim(),'OFF (E)');s=await prm();assert.equal(s.e,false,'the Wave Starter switch really disables Hold');
   // ---- left click = Wave Starter note with a short gate ----
   const h=await p.evaluateHandle(()=>[...document.querySelectorAll('canvas')].filter(c=>c.offsetParent).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]);await h.evaluate(c=>c.scrollIntoView({block:'center'}));await p.waitForTimeout(300);const bx=await h.boundingBox();
-  await clear();await p.mouse.click(bx.x+bx.width*.5,bx.y+bx.height*.5);
-  // A click is a transient: measure real PCM across its attack/release instead of a single arbitrary analyser frame.
-  let clickMaster=0,clickPsy=0;
-  for(let i=0;i<15;i++){const levels=await p.evaluate(()=>({master:__ps.level(),psy:__ps.psyLevel()}));clickMaster=Math.max(clickMaster,levels.master);clickPsy=Math.max(clickPsy,levels.psy);await p.waitForTimeout(20)}
+  // Start collecting before the gesture and read every sample, even if the
+  // main thread misses the audio quantum containing the attack.
+  await p.evaluate(async()=>{
+    __ps.masterCapture=await __xenFrameCapture(__ps.meter);
+    __ps.clickCaptures=await Promise.all(__ps.captures);
+    await Promise.all([__ps.masterCapture,...__ps.clickCaptures].map(tap=>tap.start()));
+    __ps.msgs.length=0;
+  });
+  await p.mouse.click(bx.x+bx.width*.5,bx.y+bx.height*.5);
+  await p.waitForTimeout(350);
   let m=await msgs();const wOn=m.find(x=>x.t==='on'&&x.hz>20);assert(wOn&&typeof wOn.id==='number','left click plays a Psy Lab note (numeric voice id): '+JSON.stringify(m));
-  assert(clickMaster>.003&&clickPsy>.003,'click audible at both the Psy Lab engine and master: '+JSON.stringify({clickMaster,clickPsy})); console.log('Psy Lab click peak:',{clickMaster,clickPsy});
+  const levels=await p.evaluate(async()=>{
+    const [master,...engines]=await Promise.all([__ps.masterCapture,...__ps.clickCaptures].map(tap=>tap.stop()));
+    const peak=({chunks})=>{
+      let value=0;
+      for(const {samples} of chunks)for(const sample of samples)value=Math.max(value,Math.abs(sample));
+      return value;
+    };
+    return {clickMaster:peak(master),clickPsy:Math.max(0,...engines.map(peak))};
+  });
+  assert(levels.clickMaster>.003&&levels.clickPsy>.003,'click audible at both the Psy Lab engine and master: '+JSON.stringify(levels));
+  console.log('Psy Lab click peak:',levels);
   await p.waitForTimeout(900);m=await msgs();assert(m.some(x=>x.t==='off'&&x.id===wOn.id),'the gate closes after the click (same voice id)');
   // ---- Enter: one note (no Hold pulses even when held) ----
   await clear();await p.keyboard.down('Enter');await p.waitForTimeout(1500);await p.keyboard.up('Enter');await p.waitForTimeout(300);
