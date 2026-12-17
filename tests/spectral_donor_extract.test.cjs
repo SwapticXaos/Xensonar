@@ -360,6 +360,20 @@ test('SpectralPaint pairs DNA Extract and DNA Brush, loads extracted PCM, saves 
   const sepDb = 20 * Math.log10((toneEnergy(extracted.channels[0], sr, 1000) + 1e-12) / (toneEnergy(extracted.channels[0], sr, 220) + 1e-12));
   assert.ok(sepDb > 20, `Extracted DNA Brush PCM must have >20 dB isolation, got ${sepDb.toFixed(1)} dB`);
 
+  sp.extractFitBtn.dispatchEvent({type:'click'});
+  assert.equal(sp.tool,'donor');
+  assert.equal(sp.donorFit.hidden,false);
+  const reverse=sp.donorFit.children.find(el=>el.textContent==='Reverse');
+  reverse.dispatchEvent({type:'click'});
+  const session={fields:{['dn:'+extracted.slot+':fuse']:[]},id:1,skelId:1,skel:{}};
+  const cfg=sp.donorCfg(session)[extracted.slot];
+  assert.deepEqual([cfg.timing,cfg.fitFrom,cfg.fitTo],['fit',1,0]);
+  assert.equal(sp.donors.get(extracted.slot).channels[0],extracted.channels[0]);
+  sp.setTool('donorExtract');
+  editor.doc.selection={start:sr*.3,end:sr*.31};
+  assert.equal(sp.captureDonorFromMask(),false,'short mask must never capture the song intro');
+  assert.equal(sp.donorSlot,extracted.slot);
+
   /* Rename and save isolated PCM to Donor Library */
   sp.extractNameInput.value = 'Glass Bell 1kHz';
   await sp.saveDonorToLibrary();

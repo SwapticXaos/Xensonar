@@ -8,6 +8,7 @@ function makeEl(tag, attrs = {}) {
   const el = {
     tagName: tag.toUpperCase(),
     attrs: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
     dataset: {},
     style: {},
     children: [],

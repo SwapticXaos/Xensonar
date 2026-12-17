@@ -422,3 +422,72 @@ test('Extract Timbre & Donor Brush terminology, Offline Chain English prompt (ne
   assert.equal(sp.session.analysis.wets.__chain__, undefined, 'Disabling all chain stages must clear stale wet spectrum');
   assert.equal(sp.session.wetAssets.__chain__, undefined, 'Disabling all chain stages must clear stale wetAsset');
 });
+
+for (const sr of [24000,48000]) test('Fit scans each painted island with reverse, hold and bend at '+sr, () => {
+  const core = loadSpaintEnv().__XenSpectralPaintCore;
+  const carrier = makeHarmonicSignal(sr, 1, 375, [.32]);
+  const donor = makeHarmonicSignal(sr, .36, 375, [.4], (t, dur) => .08 + .92 * t / dur);
+  const an = core.analyze({start:0, channels:[carrier]}, sr, 0, carrier.length);
+  const data = core.prepDonor({start:0, channels:[donor]}, sr);
+  const n = an.lay.frames;
+  const mask = fullMask(core, n);
+  mask[0].fill(0, Math.floor(.45*n)*core.ROWS, Math.ceil(.55*n)*core.ROWS);
+  const fields = {gain:fullMask(core,n), dx:fullMask(core,n,0), dy:fullMask(core,n,0), 'dn:d:mot':mask};
+  function levels(fitFrom, fitTo, fitBend=0) {
+    const out = core.render(an, fields, {bass:false, donors:{d:{data,timing:'fit',fitFrom,fitTo,fitBend}}});
+    assert.equal(out.nonFinite, 0);
+    return [.09,.23,.36,.5,.64,.91].map(t=>rmsSlice(out.channels[0], Math.round(sr*(t-.02)), Math.round(sr*(t+.02))));
+  }
+  const f = levels(0,1), r = levels(1,0), h = levels(.5,.5);
+  assert.ok(f[2]>1.6*f[0] && f[5]>1.6*f[4], 'forward retrigger '+f);
+  assert.ok(r[0]>1.6*r[2] && r[4]>1.6*r[5], 'reverse retrigger '+r);
+  assert.ok(Math.abs(h[1]-h[4])<.05*h[1], 'hold '+h);
+  assert.ok(levels(0,1,2)[1]<f[1]*.8);
+  assert.ok(Math.abs(f[3]-.32/Math.sqrt(2))<.005, 'preserve gap');
+});
+
+test('Mono extraction rescues phase cancellation and preserves normal stereo sums', () => {
+  const core = loadSpaintEnv().__XenSpectralPaintCore;
+  const left = makeHarmonicSignal(24000, .2, 750, [.4]);
+  for (const sign of [1,-1]) {
+    const right = left.map(x=>sign*x);
+    const out = core.extractRegion({start:0, channels:[left,right]},24000,0,left.length,
+      {kind:'rect',u0:0,u1:1},{mono:true,normalize:false});
+    assert.ok(!out.empty);
+    assert.ok(rmsSlice(out.channels[0],500,4000)>.27);
+  }
+  assert.equal(core.extractMono([.8],[.2])[0],.5);
+});
+
+test('Fit + Fuse moves brightness between harmonics while following the carrier pitch', () => {
+  const core = loadSpaintEnv().__XenSpectralPaintCore;
+  const sr = 48000;
+  const carrier = makeHarmonicSignal(sr, .8, 375, [.24,.09,.04]);
+  const donor = makeHarmonicSignal(sr, .4, 250, [.28,.035,.02]);
+  for (let i=0;i<donor.length;i++) donor[i]+=.27*(i/donor.length)*Math.sin(2*Math.PI*500*i/sr);
+  const an = core.analyze({start:0,channels:[carrier]},sr,0,carrier.length);
+  const data = core.prepDonor({start:0,channels:[donor]},sr);
+  const skel = core.skeleton(core.partials(an),an.lay.frames);
+  const fields = core.createFields(an);
+  fields['dn:d:fuse'] = fullMask(core,an.lay.frames);
+  function brightness(fitFrom,fitTo) {
+    const out = core.render(an,fields,{donors:{d:{data,skel,follow:true,shape:'recipe',timing:'fit',fitFrom,fitTo}}});
+    assert.equal(out.nonFinite,0);
+    const y=out.channels[0];
+    assert.ok(peakSlice(y,0,y.length)<.95);
+    return [.16,.64].map(t=>{
+      function amplitude(hz) {
+        let re=0,im=0;
+        for(let i=sr*t-1920;i<sr*t+1920;i++){
+          const phase=2*Math.PI*hz*i/sr;
+          re+=y[i]*Math.cos(phase);im+=y[i]*Math.sin(phase);
+        }
+        return Math.hypot(re,im);
+      }
+      assert.ok(amplitude(375)>5*amplitude(250),'carrier pitch dominates donor root');
+      return amplitude(750)/amplitude(375);
+    });
+  }
+  const f=brightness(0,1),r=brightness(1,0);
+  assert.ok(f[1]>1.5*f[0] && r[0]>1.5*r[1], 'harmonic ratios '+f+' / '+r);
+});

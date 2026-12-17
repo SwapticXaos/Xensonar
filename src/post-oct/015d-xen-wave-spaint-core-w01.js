@@ -456,9 +456,34 @@ function makeSpectralPaintCore(cfg){
    const energy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m,dnVRe,dnVIm);
    return {re:dnVRe,im:dnVIm,energy};
   };
+  /* Fit uses the finished mask, not pointer speed or note onsets. Share the
+     clock across stereo channels and modes. A gap retriggers the next phrase.
+     Build once per render, including when a later stroke joins two islands. */
+  const fitClock=modes=>{
+   const clock=new Float32Array(M);
+   const covered=m=>modes.some(([,channels])=>channels.some(a=>a&&colActive(a,m,0)));
+   let start=-1;
+   for(let m=lay.inFirst;m<=lay.inLast+1;m++){
+    if(m<=lay.inLast&&covered(m)){if(start<0)start=m;continue}
+    if(start<0)continue;
+    const span=m-start-1;
+    for(let i=start;i<m;i++)clock[i]=span?(i-start)/span:.5;
+    start=-1;
+   }
+   return clock;
+  };
+  const fitMap=(cfg,u)=>{
+   const from=clamp(cfg.fitFrom??0,0,1),to=clamp(cfg.fitTo??1,0,1);
+   // Symmetric time warp: spend longer near the attack or the tail.
+   const rate=Math.pow(2,clamp(cfg.fitBend||0,-2,2));
+   const t=u/(u+rate*(1-u));
+   const pos=clamp(from+(to-from)*t,0,1)*(cfg.data.F-1),fA=Math.floor(pos);
+   return {fA,fB:Math.min(fA+1,cfg.data.F-1),mix:pos-fA};
+  };
   const applyDonors=(c,m,tau,fo)=>{
    const S=st[c];let any=false,envC=null,haveDnMag=false;
-   for(const {cfg,modes} of donorSlots){
+   for(const entry of donorSlots){
+    const {cfg,modes}=entry;
     let hasFuse=false,hasRep=false,hasTex=false,hasMor=false,hasRes=false,hasMot=false,hasPulse=false;
     const actModes=[];
     for(let mi=0;mi<modes.length;mi++){
@@ -472,13 +497,14 @@ function makeSpectralPaintCore(cfg){
     if(!actModes.length)continue;
     any=true;
     const D=cfg.data,F=D.F,R=ROWS,timing=cfg.timing||'elastic';
-    const timed=timing==='elastic'||timing==='loop'||timing==='notes'||timing==='hits';
+    const timed=timing==='fit'||timing==='elastic'||timing==='loop'||timing==='notes'||timing==='hits';
     const onsetAge=()=>{
      const ons=cfg.onsets;
      if(ons&&ons[m]>=0)return Math.max(0,m-ons[m]);
      return Math.max(0,m-(cfg.anchor??0));
     };
-    const baseMap=timed?elasticMap(D,onsetAge(),0,timing):{fA:0,fB:0,mix:0};
+    if(timing==='fit'&&!entry.clock)entry.clock=fitClock(modes);
+    const baseMap=entry.clock?fitMap(cfg,entry.clock[m]):timed?elasticMap(D,onsetAge(),0,timing):{fA:0,fB:0,mix:0};
     const lvl=(cfg.levelDb||0)/20*Math.LN10,off=Math.pow(2,(cfg.cents||0)/1200);
     const baseOffA=baseMap.fA*R,baseOffB=baseMap.fB*R,baseHasB=timed&&baseMap.mix>1e-4&&baseMap.fA!==baseMap.fB,baseOmMix=1-baseMap.mix;
     const envAtBase=k=>{
@@ -2068,6 +2094,18 @@ function makeSpectralPaintCore(cfg){
  /** Surgically isolates a 2D time-frequency region (freehand lasso polygon or rectangle) into clean, phase-coherent PCM audio.
      `region`: { kind:'lasso', points:[{frame,u},...] } | { kind:'rect', u0, u1 }
      `opts`: { soft:0..1 (default 0.25), mono:boolean (default true), normalize:boolean (default true) } */
+ // Avoid cancelling wide, polarity-inverted recordings in mono. Choose
+ // one matrix for the entire clip to avoid modulation at phase crossings.
+ function extractMono(left,right){
+  let mid=0,side=0;
+  for(let i=0;i<left.length;i++){
+   const l=left[i],r=right[i];
+   mid+=(l+r)*(l+r);side+=(l-r)*(l-r);
+  }
+  const sign=side>9*mid?-1:1,mono=new Float32Array(left.length);
+  for(let i=0;i<mono.length;i++)mono[i]=.5*(left[i]+sign*right[i]);
+  return mono;
+ }
  function extractRegion(excerpt,sr,a,b,region,opts={}){
   a=Math.max(0,Math.round(a));b=Math.max(a+1,Math.round(b));
   const len=b-a,an=analyze(excerpt,sr,a,b),{lay,spec,channels:C}=an,M=lay.frames,R=ROWS,ax=axis(sr);
@@ -2124,14 +2162,14 @@ function makeSpectralPaintCore(cfg){
   }
   const acc=Array.from({length:C},()=>new Float64Array(len)),wsum=new Float64Array(len);
   const yl={yr:new Float32Array(K),yi:new Float32Array(K)},yr=C>1?{yr:new Float32Array(K),yi:new Float32Array(K)}:null;
-  const keepSub=minU<=.015,keepTop=maxU>=.985,rowIdx=ax.rowIdx,axU=ax.u,invN=1/N;
+  const keepSub=minU<=.015,keepTop=maxU>=.985,axU=ax.u,invN=1/N;
   for(let m=0;m<M;m++){
    const mo=m*K,fo=m*R,s0=spec[0],s1=C>1?spec[1]:null;
    yl.yr[0]=keepSub?s0.re[mo]*mask[fo]:0;yl.yi[0]=0;
    yl.yr[K-1]=keepTop?s0.re[mo+K-1]*mask[fo+R-1]:0;yl.yi[K-1]=0;
    if(yr){yr.yr[0]=keepSub?s1.re[mo]*mask[fo]:0;yr.yi[0]=0;yr.yr[K-1]=keepTop?s1.re[mo+K-1]*mask[fo+R-1]:0;yr.yi[K-1]=0}
    for(let k=1;k<K-1;k++){
-    const w=axU[k]<0?(keepSub?mask[fo]:0):(axU[k]>1?(keepTop?mask[fo+R-1]:0):mask[fo+rowIdx[k]]);
+    const w=axU[k]<0?(keepSub?mask[fo]:0):(axU[k]>1?(keepTop?mask[fo+R-1]:0):mask[fo+ax.row0[k]]*(1-ax.rowF[k])+mask[fo+ax.row1[k]]*ax.rowF[k]);
     yl.yr[k]=s0.re[mo+k]*w;yl.yi[k]=s0.im[mo+k]*w;
     if(yr){yr.yr[k]=s1.re[mo+k]*w;yr.yi[k]=s1.im[mo+k]*w}
    }
@@ -2146,9 +2184,7 @@ function makeSpectralPaintCore(cfg){
    for(let i=0;i<fade;i++){const g=.5-.5*Math.cos(Math.PI*i/fade);ch[i]*=g;ch[len-1-i]*=g}
   }
   if(opts.mono!==false&&out.length>1){
-   const mono=new Float32Array(len),L=out[0],Rch=out[1];
-   for(let i=0;i<len;i++)mono[i]=.5*(L[i]+Rch[i]);
-   out=[mono];
+   out=[extractMono(out[0],out[1])];
   }
   let peak=0;
   for(const ch of out)for(let i=0;i<len;i++){const av=ch[i]<0?-ch[i]:ch[i];if(av>peak)peak=av}
@@ -2161,7 +2197,7 @@ function makeSpectralPaintCore(cfg){
   }
   return {channels:out,sampleRate:sr,durationSec:len/sr,peak:peak*gain,gain,empty:false,frames:len};
  }
- return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,LIFT_SLOTS,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,extractRegion,envRows,skeleton,quickTonalEstimate,retuneFields,retuneRange});
+ return Object.freeze({N,HOP,K,ROWS,MIN_HZ,TAPER,LIFT_SLOTS,FIELD_DEFAULTS,maxHz,axis,uToHz,hzToU,layout,taper,frameCentre,analyze,createFields,render,partials,prepDonor,extractRegion,extractMono,envRows,skeleton,quickTonalEstimate,retuneFields,retuneRange});
 }
 root.__XenSpectralPaintCore=makeSpectralPaintCore();
 root.__XenSpectralPaintCoreSource=makeSpectralPaintCore.toString();
