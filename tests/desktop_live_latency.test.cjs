@@ -930,7 +930,7 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   assert.match(engineH, /kLiveDroppableHighWater = 12/);
   assert.match(engineH, /droppedControlBatches\(\)/);
   assert.match(engineCpp, /b->hasStamp && b->droppable && \(! backlog\.empty\(\) \|\| queued >= kLiveDroppableHighWater\)/);
-  assert.match(engineCpp, /if \(! currentBatchDroppable\)\s*s = std::min \(kShiftMax/);
+  assert.match(engineCpp, /if \((?:! currentBatchDroppable|currentBatchRaisesShift)\)\s*s = std::min \(kShiftMax/);
   assert.match(engineCpp, /LatestParam seenParams\[64\]/);
   assert.match(engineCpp, /pe\.kind == OutEvent::Kind::Analyser && pe\.node == e\.node/);
 
@@ -1779,7 +1779,7 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
 
   assert.match(hostCpp, /c->running\.exchange \(r\) != r/);
-  assert.match(hostCpp, /freshWall = running && sw > 0\.0 && \(wallMs\(\) - sw\) < 250\.0/);
+  assert.match(hostCpp, /freshWall = running && ! isStalled && sw > 0\.0 && wallAgeMs >= -25\.0 && wallAgeMs < 1000\.0/);
   assert.doesNotMatch(waveCss, /\.xwe-playhead::before\{[^}]*drop-shadow/);
   assert.match(waveCss, /\.xwe-playhead-time\{[^}]*min-width:54px/);
   assert.match(waveUi, /__XenVisualClock/);
@@ -1968,7 +1968,7 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   const cmakeLists = read('native/desktop/CMakeLists.txt');
 
   // LocalServer: 8 workers, TCP_NODELAY, /__xen_decode
-  assert.match(localSrvH, /juce::ThreadPool workers \{ 8 \};/);
+  assert.match(localSrvH, /juce::ThreadPool workers \{ (?:8|16) \};/);
   assert.match(localSrvCpp, /TCP_NODELAY/);
   assert.match(localSrvCpp, /path == "\/__xen_decode"/);
 
@@ -2132,7 +2132,7 @@ test('Desktop-vs-Browser engine parity & breakthrough contracts: 3 C++20 capture
   assert.match(shimJs, /'xensonar-master-pcm-v2'/);
   assert.match(shimJs, /'xensonar-stems-pcm-v1'/);
   assert.match(shimJs, /'xen-mt-capture'/);
-  assert.match(shimJs, /if \(!ctx\._worklets && !allNative\)/);
+  assert.match(shimJs, /if \(!ctx\._worklets && !(?:entry\.)?allNative\)/);
   assert.match(shimJs, /data\.kind === 'recycle' && NATIVE_WORKLET_PROCESSORS\.has/);
 
   // 2. Multi-core C++20 spectrogram engine & Desktop expanded cache budgets

@@ -216,6 +216,7 @@
         const ctx = contexts.get(cid);
         if (!ctx) return;
         ctx._nodes?.delete(id);
+        ctx._bufferEntriesById?.delete(id);
         ctx._forgetCopy(id);
         ctx._wavePreviews?.delete(id);
         if (ctx.state !== 'closed') {
@@ -351,7 +352,11 @@
       this._buffer = b || null;
     }
     _bindBuffer(b) {
-      this._ctx._send(['prop', this._id, 'buffer', b ? this._ctx._bufferId(b) : null]);
+      const id = b ? this._ctx._bufferId(b) : null;
+      if (id != null && this._ctx._queue.length > 0 && this._ctx._transport.isResourcePending?.(this._ctx._cid, id)) {
+        this._ctx._flush();
+      }
+      this._ctx._send(['prop', this._id, 'buffer', id]);
     }
     _beforeStart() {
       if (this._buffer) this._bindBuffer(this._buffer);
@@ -493,6 +498,9 @@
       if (b && b.sampleRate !== this._ctx.sampleRate) throw new DOMException('buffer sample rate does not match the context', 'NotSupportedError');
       const bufferId = b ? this._ctx._bufferId(b) : null;
       this._buffer = b || null;
+      if (bufferId != null && this._ctx._queue.length > 0 && this._ctx._transport.isResourcePending?.(this._ctx._cid, bufferId)) {
+        this._ctx._flush();
+      }
       this._ctx._send(['prop', this._id, 'buffer', bufferId]);
     }
   }
@@ -620,7 +628,45 @@
 
   // Keep the native ID stable. The graph binds the shared data object, not the map slot.
   // Eviction forgets the comparison copy only. An unknown version requires a fresh upload.
+  // FLUID-02: Immutable/revisioned buffers (decoders, offline renders, preview caches) use
+  // O(1) identity without full-sample sameWords() scans or 32 MiB comparison copies.
   const snapshotBudget = 32 * 1024 * 1024;
+  const sealedBufferRevs = new WeakMap();
+  function sealAudioBuffer(b, rev) {
+    if (!b || typeof b !== 'object') return b;
+    const cur = sealedBufferRevs.get(b) || (typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) ? b.__xenBufferRev : 0);
+    const next = (typeof rev === 'number' && Number.isFinite(rev) && rev > 0) ? rev : (cur > 0 ? cur : 1);
+    sealedBufferRevs.set(b, next);
+    try {
+      b.__xenImmutable = true;
+      b.__xenBufferRev = next;
+    } catch (_) {}
+    return b;
+  }
+  function touchAudioBuffer(b) {
+    if (!b || typeof b !== 'object') return b;
+    const cur = sealedBufferRevs.get(b) || (typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) ? b.__xenBufferRev : 0);
+    const next = cur + 1;
+    sealedBufferRevs.set(b, next);
+    try {
+      b.__xenImmutable = true;
+      b.__xenBufferRev = next;
+    } catch (_) {}
+    return b;
+  }
+  function getSealedBufferRev(b) {
+    if (!b || typeof b !== 'object') return 0;
+    const wmRev = sealedBufferRevs.get(b) || 0;
+    if (b.__xenImmutable === true) {
+      const propRev = typeof b.__xenBufferRev === 'number' && Number.isFinite(b.__xenBufferRev) && b.__xenBufferRev > 0
+        ? b.__xenBufferRev : 1;
+      return Math.max(wmRev, propRev);
+    }
+    return wmRev;
+  }
+  root.__xenSealAudioBuffer = sealAudioBuffer;
+  root.__xenTouchAudioBuffer = touchAudioBuffer;
+
   function sameWords(old, channels) {
     if (!old || old.length !== channels.length) return false;
     for (let c = 0; c < channels.length; ++c) {
@@ -630,6 +676,54 @@
       for (let i = 0; i < words.length; ++i) if (words[i] !== before[i]) return false;
     }
     return true;
+  }
+
+  // FLUID-03: Extract resource/node dependency metadata from a command batch so the native transport
+  // can dispatch unrelated live notes/worklet/param commands without waiting on an in-flight PCM upload.
+  function extractBatchMeta(q) {
+    const deps = new Set();
+    const nodes = new Set();
+    const refs = new Set();
+    const releases = new Set();
+    let barrier = false;
+    for (let i = 0; i < q.length; i++) {
+      const cmd = q[i];
+      if (!Array.isArray(cmd) || !cmd.length) continue;
+      const op = cmd[0];
+      if (op === 'stamp') continue;
+      if (op === 'close') { barrier = true; continue; }
+      if (op === 'module') { nodes.add(-1); continue; }
+      if (op === 'create') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (cmd[2] === 'worklet') refs.add(-1);
+        const opts = cmd[3];
+        if (opts && typeof opts === 'object') {
+          if (typeof opts.buffer === 'number') deps.add(opts.buffer);
+          if (typeof opts.periodicWave === 'number') refs.add(opts.periodicWave);
+        }
+      } else if (op === 'connect' || op === 'connectParam' || op === 'disconnect' || op === 'disconnectParam') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (typeof cmd[2] === 'number' && cmd[2] > 0) refs.add(cmd[2]);
+      } else if (op === 'prop') {
+        if (typeof cmd[1] === 'number') nodes.add(cmd[1]);
+        if (cmd[2] === 'buffer' && typeof cmd[3] === 'number') deps.add(cmd[3]);
+        else if (cmd[2] === 'periodicWave' && typeof cmd[3] === 'number') refs.add(cmd[3]);
+      } else if (op === 'release') {
+        if (typeof cmd[1] === 'number') { releases.add(cmd[1]); nodes.add(cmd[1]); }
+      } else if (op === 'buffer') {
+        if (typeof cmd[1] === 'number') deps.add(cmd[1]);
+      } else if (typeof cmd[1] === 'number') {
+        nodes.add(cmd[1]);
+      }
+    }
+    return {
+      resourceScoped: true,
+      barrier,
+      deps: deps.size ? [...deps] : null,
+      nodes: nodes.size ? [...nodes] : null,
+      refs: refs.size ? [...refs] : null,
+      releases: releases.size ? [...releases] : null,
+    };
   }
 
   // ------------------------------------------------------------------ worklet messages (same format as xg_jsc_prelude.js)
@@ -755,6 +849,11 @@
     'xen-mt-capture',
   ]);
 
+  // FLUID-07: Cache worklet module preview results by raw source text so repeated blob: URLs across
+  // room switches and AudioContext creations skip stripWorkletExports + new Function() compilation.
+  const WORKLET_PREVIEW_CACHE = new Map();
+  const WORKLET_PREVIEW_CACHE_MAX = 64;
+
   /* The module's source goes to the native AudioWorkletGlobalScope; its processor names and parameter descriptors are
      read here as well (the node's AudioParams must exist as soon as it is constructed). */
   class NativeAudioWorklet {
@@ -764,31 +863,39 @@
       const key = String(url);
       if (this._loaded.has(key)) return this._loaded.get(key);
       const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((rawCode) => {
-        const code = stripWorkletExports(rawCode);
-        const found = new Map();
-        class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
-        try {
-          // eslint-disable-next-line no-new-func
-          new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentTime', 'currentFrame', code)(
-            (name, cls) => { found.set(name, (cls && cls.parameterDescriptors) || []); }, Base, ctx.sampleRate, 0, 0);
-        } catch (e) {
-          if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
-          dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
+        let entry = WORKLET_PREVIEW_CACHE.get(rawCode);
+        if (!entry) {
+          const code = stripWorkletExports(rawCode);
+          const found = new Map();
+          class Base { constructor() { this.port = { postMessage() {}, addEventListener() {}, removeEventListener() {}, start() {}, close() {} }; } }
+          try {
+            // eslint-disable-next-line no-new-func
+            new Function('registerProcessor', 'AudioWorkletProcessor', 'sampleRate', 'currentTime', 'currentFrame', code)(
+              (name, cls) => { found.set(name, Array.from((cls && cls.parameterDescriptors) || [])); }, Base, ctx.sampleRate, 0, 0);
+          } catch (e) {
+            if (e instanceof SyntaxError) throw new DOMException('AudioWorklet module: ' + e.message, 'AbortError');
+            dbg('worklet module preview threw (fine if it only touches the worklet scope)', e);
+          }
+          let allNative = found.size > 0;
+          for (const [name] of found) {
+            if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
+          }
+          entry = { code, descriptors: Array.from(found.entries()), allNative };
+          if (WORKLET_PREVIEW_CACHE.size >= WORKLET_PREVIEW_CACHE_MAX) {
+            WORKLET_PREVIEW_CACHE.delete(WORKLET_PREVIEW_CACHE.keys().next().value);
+          }
+          WORKLET_PREVIEW_CACHE.set(rawCode, entry);
         }
-        let allNative = found.size > 0;
-        for (const [name, d] of found) {
-          if (!NATIVE_WORKLET_PROCESSORS.has(name)) allNative = false;
-        }
-        if (!ctx._worklets && !allNative) {
+        if (!ctx._worklets && !entry.allNative) {
           throw new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError');
         }
-        for (const [name, d] of found) {
-          this._processors.set(name, Array.from(d || []));
+        for (const [name, d] of entry.descriptors) {
+          this._processors.set(name, d.slice());
         }
-        if ((ctx._transport.stamps || !ctx._worklets) && allNative) return;
+        if ((ctx._transport.stamps || !ctx._worklets) && entry.allNative) return;
         // Isolate each module in its own lexical scope (matching ES module isolation in Chromium)
         // so minified top-level bindings across different worklets never overwrite each other in JSC.
-        ctx._send(['module', '(function(){\n' + code + '\n})();']);
+        ctx._send(['module', '(function(){\n' + entry.code + '\n})();']);
         ctx._flush();
       });
       this._loaded.set(key, p);
@@ -1239,6 +1346,7 @@
       this._nextId = 1;
       this._nextBlobId = 1;
       this._bufferEntries = new WeakMap();
+      this._bufferEntriesById = new Map();
       this._comparisonCopies = new Map();
       this._comparisonBytes = 0;
       this._queue = []; this._flushPending = false; this._flushGen = 0; this._coalesceTimer = 0;
@@ -1262,7 +1370,9 @@
       this.__xenNative = true;
       this._outputLatency = info.outputLatency ?? 0;
       this._clockFrames = 0; this._clockPerf = performance.now(); this._clockRunning = false;
-      this._clockWall = null; this._lastTimeFrame = 0;
+      this._clockWall = null; this._clockStalled = false; this._clockSeq = 0;
+      this._lastTimeFrame = 0; this._lastSmoothFrame = 0; this._prevClockFrames = -1; this._clockLagStreak = 0;
+      this._clockDiag = { ipcStalls: 0, engineStalls: 0, resyncs: 0, maxTickGapMs: 0, lastTickPerf: 0, ipcStalledNow: false };
       this._pllFrame = 0; this._pllPerf = this._clockPerf; this._pllValid = false;
       this._state = 'suspended';
       this.onstatechange = null;
@@ -1283,6 +1393,8 @@
       }
       for (const id of affected) {
         this._forgetCopy(id);
+        const bufEntry = this._bufferEntriesById.get(id);
+        if (bufEntry) bufEntry.uploadedRev = 0;
         const entry = this._wavePreviews.get(id);
         if (entry) {
           this._wavePreviews.delete(id);
@@ -1382,7 +1494,8 @@
           && !q.some((c) => c[0] === 'module')) {
         q.unshift(['stamp', this._clockFrame(), wallNow()]);
       }
-      this._transport.post(this._cid, JSON.stringify(q));
+      const meta = extractBatchMeta(q);
+      this._transport.post(this._cid, JSON.stringify(q), meta);
     }
     _encodeFloat32Curve(f32) {
       // Curves >= 256 floats (1 KiB) bypass JSON float serialization via binary Float32 blob sideband
@@ -1403,12 +1516,25 @@
         this._comparisonCopies.delete(id);
       }
     }
+    sealBuffer(b, rev) { return sealAudioBuffer(b, rev); }
+    touchBuffer(b) { return touchAudioBuffer(b); }
     _bufferId(b) {
       let e = this._bufferEntries.get(b);
       if (!e) {
-        e = { id: this._nextId++ };
+        e = { id: this._nextId++, uploadedRev: 0 };
         this._bufferEntries.set(b, e);
+        this._bufferEntriesById.set(e.id, e);
         registry?.register(b, { cid: this._cid, id: e.id });
+      }
+      const sealedRev = getSealedBufferRev(b);
+      if (sealedRev > 0) {
+        if (e.uploadedRev === sealedRev) return e.id;
+        const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+        this._forgetCopy(e.id);
+        this._flush();
+        this._transport.upload(this._cid, e.id, b.sampleRate, b.length, chans);
+        e.uploadedRev = sealedRev;
+        return e.id;
       }
       const chans = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
       const prev = this._comparisonCopies.get(e.id);
@@ -1428,28 +1554,77 @@
     }
     _event(e) {
       if (e.type === 'clock') {
+        if (typeof e.frames !== 'number' || !Number.isFinite(e.frames) || e.frames < 0) return;
+        if (typeof e.seq === 'number' && Number.isFinite(e.seq) && e.seq > 0) {
+          if (e.seq < this._clockSeq) return;
+          this._clockSeq = e.seq;
+        }
         const perfNow = performance.now();
         const age = Number.isFinite(e.ageMs) ? Math.min(25, Math.max(0, e.ageMs)) : 0;
         const wasRunning = this._clockRunning;
+        const wasStalled = this._clockStalled;
+        const prevFrames = this._prevClockFrames;
+        if (wasRunning && !wasStalled && this._clockDiag.lastTickPerf > 0) {
+          const gapMs = Math.max(0, perfNow - this._clockDiag.lastTickPerf);
+          if (gapMs > this._clockDiag.maxTickGapMs) this._clockDiag.maxTickGapMs = gapMs;
+        }
+        this._clockDiag.lastTickPerf = perfNow;
+        this._clockDiag.ipcStalledNow = false;
+        this._prevClockFrames = e.frames;
         this._clockFrames = e.frames;
         this._clockPerf = perfNow - age;
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
         this._clockRunning = e.running !== false;
+        const isStalled = this._clockRunning && e.stalled === true;
+        this._clockStalled = isStalled;
+        if (isStalled) {
+          if (!wasStalled) this._clockDiag.engineStalls++;
+          this._clockWall = null;
+          this._clockLagStreak = 0;
+          this._pllFrame = e.frames;
+          this._pllPerf = perfNow;
+          this._pllValid = true;
+          if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
+          if (e.frames > this._lastSmoothFrame) this._lastSmoothFrame = e.frames;
+          root.__xenNativeAudioPressure = 0;
+          return;
+        }
         // Phase-locked loop (PLL) anchor: smoothly tracks the native audio clock across 32ms IPC ticks without
         // snapping or stalling against WebKitGTK's 1ms performance.now() quantization or PipeWire/ALSA block jitter.
         let elapsedMs = age;
-        if (wasRunning && this._clockWall != null && typeof performance.timeOrigin === 'number') {
+        if (wasRunning && !wasStalled && this._clockWall != null && typeof performance.timeOrigin === 'number') {
           const w = wallNow() - this._clockWall;
-          if (w > -15 && w < 250) elapsedMs = Math.max(0, w);
+          if (w > -25 && w < 1500) elapsedMs = Math.max(0, w);
         }
         const measuredNow = e.frames + elapsedMs * this._sampleRate / 1000;
+        // Monotonicity self-healing guard (FLUID-01): if _lastTimeFrame was ever latched ahead of the live
+        // advancing engine (>0.15s ahead for 3 consecutive advancing ticks), resync to the live engine clock so
+        // time-based schedulers (RFL, drums, bass, particles) can never freeze after a stall or device reopen.
+        if (this._clockRunning && (this._lastTimeFrame - measuredNow) > this._sampleRate * 0.15) {
+          if (prevFrames >= 0 && e.frames > prevFrames) {
+            this._clockLagStreak = (this._clockLagStreak || 0) + 1;
+            if (this._clockLagStreak >= 3) {
+              const resyncFrame = Math.floor(measuredNow / 128) * 128;
+              console.warn('[xensonar native audio] clock resync: lastTimeFrame=' + this._lastTimeFrame + ' ahead of live engine=' + measuredNow);
+              this._lastTimeFrame = resyncFrame;
+              this._lastSmoothFrame = measuredNow;
+              this._pllFrame = measuredNow;
+              this._pllPerf = perfNow;
+              this._pllValid = true;
+              this._clockLagStreak = 0;
+              this._clockDiag.resyncs++;
+            }
+          }
+        } else {
+          this._clockLagStreak = 0;
+        }
         if (!this._clockRunning) {
           this._pllFrame = e.frames;
           this._pllPerf = perfNow;
           this._pllValid = true;
           if (e.frames > this._lastTimeFrame) this._lastTimeFrame = e.frames;
           if (e.frames > (this._lastSmoothFrame || 0)) this._lastSmoothFrame = e.frames;
-        } else if (!this._pllValid || !wasRunning) {
+        } else if (!this._pllValid || !wasRunning || wasStalled) {
           this._pllFrame = measuredNow;
           this._pllPerf = perfNow;
           this._pllValid = true;
@@ -1499,13 +1674,26 @@
     _clockFrame() {
       let f = this._clockFrames;
       if (this._clockRunning && this._state === 'running') {
+        if (this._clockStalled) {
+          if (f < this._lastTimeFrame) f = this._lastTimeFrame;
+          return f;
+        }
         const perfNow = performance.now();
-        const capMs = (this._clockWall != null && typeof performance.timeOrigin === 'number') ? 400 : 20;
+        const hasWallAnchor = this._clockWall != null && typeof performance.timeOrigin === 'number';
+        // FLUID-01: When wall-anchored and the native engine has not signaled a callback stall,
+        // continue smooth extrapolation up to 1200ms across transient WebView IPC pauses so
+        // musical schedulers do not stall at 400ms. Keep the strict 20ms bound without a wall anchor.
+        const capMs = hasWallAnchor ? 1200 : 20;
+        const sinceTickMs = Math.max(0, perfNow - this._clockPerf);
+        if (hasWallAnchor && sinceTickMs > 150 && !this._clockDiag.ipcStalledNow) {
+          this._clockDiag.ipcStalledNow = true;
+          this._clockDiag.ipcStalls++;
+        }
         const maxFrame = this._clockFrames + capMs * this._sampleRate / 1000;
         if (this._pllValid) {
           f = Math.min(maxFrame, this._pllFrame + Math.max(0, perfNow - this._pllPerf) * this._sampleRate / 1000);
         } else {
-          const ms = Math.min(Math.max(0, perfNow - this._clockPerf), capMs);
+          const ms = Math.min(sinceTickMs, capMs);
           f += ms * this._sampleRate / 1000;
         }
         if (f < this._lastTimeFrame) f = this._lastTimeFrame;
@@ -1534,13 +1722,16 @@
     }
     resume() {
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      if (this._state === 'running') return Promise.resolve();
       return Promise.resolve(this._transport.resume?.(this._cid)).then(() => this._setState('running'));
     }
     suspend() {
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
       this._pllValid = false;
       this._clockRunning = false;
+      this._clockStalled = false;
       this._clockWall = null;
+      this._clockDiag.ipcStalledNow = false;
       return Promise.resolve(this._transport.suspend?.(this._cid)).then(() => this._setState('suspended'));
     }
     close() {
@@ -1574,10 +1765,21 @@
         try { registry?.unregister(entry.preview); } catch (_) {}
       }
       this._wavePreviews.clear();
+      this._bufferEntriesById.clear();
       this._comparisonCopies.clear();
       this._comparisonBytes = 0;
+      this._pllValid = false;
+      this._clockRunning = false;
+      this._clockStalled = false;
+      this._clockWall = null;
+      this._clockDiag.ipcStalledNow = false;
       this._closePromise = Promise.resolve(this._transport.close(this._cid)).then(() => {
         contexts.delete(this._cid);
+        let anyRunning = false;
+        for (const c of contexts.values()) {
+          if (c._clockRunning && c._state === 'running') { anyRunning = true; break; }
+        }
+        if (!anyRunning) root.__xenNativeAudioPressure = 0;
         this._setState('closed');
       });
       return this._closePromise;
@@ -1590,6 +1792,26 @@
       }
       const smoothSec = f / this._sampleRate;
       return { contextTime: Math.max(0, smoothSec - (this._outputLatency || 0)), performanceTime: performance.now() };
+    }
+    getClockHealth() {
+      const perfNow = performance.now();
+      const deviceSec = this._clockFrames / this._sampleRate;
+      const transportSec = this._lastTimeFrame / this._sampleRate;
+      const presentationSec = Math.max(0, (this._lastSmoothFrame || this._lastTimeFrame) / this._sampleRate - (this._outputLatency || 0));
+      const ipcGapMs = this._clockDiag.lastTickPerf > 0 ? Math.max(0, perfNow - this._clockDiag.lastTickPerf) : 0;
+      return {
+        deviceSec,
+        transportSec,
+        presentationSec,
+        running: this._clockRunning && this._state === 'running',
+        stalled: this._clockStalled,
+        ipcStalled: this._clockDiag.ipcStalledNow,
+        ipcGapMs,
+        maxTickGapMs: this._clockDiag.maxTickGapMs,
+        ipcStalls: this._clockDiag.ipcStalls,
+        engineStalls: this._clockDiag.engineStalls,
+        resyncs: this._clockDiag.resyncs,
+      };
     }
 
     createGain() { return this._track(new NativeGainNode(this)); }
@@ -1622,6 +1844,7 @@
           if (entry.failed) throw new DOMException('Preview upload failed', 'InvalidStateError');
           if (entry.released || this.state === 'closed' || this._closing) throw new DOMException('Preview expired', 'InvalidStateError');
           const source = this.createBufferSource();
+          if (this._queue.length > 0 && this._transport.isResourcePending?.(this._cid, id)) this._flush();
           this._send(['prop', source._id, 'buffer', id]);
           return source;
         },
@@ -1661,7 +1884,7 @@
           ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
           : buf;
         const off = new Real.OfflineAudioContext(1, 1, targetSr);
-        return off.decodeAudioData(ab);
+        return off.decodeAudioData(ab).then((decoded) => sealAudioBuffer(decoded, 1));
       };
       const besselI0 = (x) => {
         let sum = 1, term = 1;
@@ -1776,7 +1999,7 @@
               const ch = decRes.channels[c];
               abuf.getChannelData(c).set(sameRate ? ch : resampleChannel(ch, decRes.sampleRate, targetSr));
             }
-            return abuf;
+            return sealAudioBuffer(abuf, 1);
           }
           return webFallback(data);
         }, () => webFallback(data));
@@ -1831,7 +2054,9 @@
           continue;
         }
         const c = contexts.get(e.ctx);
-        if (c) c._event(e);
+        if (!c) continue;
+        if (e.s !== undefined && c._transport && c._transport.session && e.s !== c._transport.session) continue;
+        c._event(e);
       }
     },
     install() {

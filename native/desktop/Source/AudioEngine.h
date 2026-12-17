@@ -101,12 +101,12 @@ public:
         currentBlockSize = juce::jmax (1, samplesPerBlock);
         injected.ensureSize (4096);
         injected.clear();
-        queue.reset (sampleRate > 0.0 ? sampleRate : 48000.0);
+        queue->reset (sampleRate > 0.0 ? sampleRate : 48000.0);
     }
     void releaseResources() override
     {
         injected.clear();
-        queue.reset (48000.0);
+        queue->reset (48000.0);
     }
     using AudioProcessor::processBlock;
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& midi) override
@@ -114,7 +114,7 @@ public:
         const int n = b.getNumSamples() > 0 ? b.getNumSamples() : currentBlockSize;
         injected.clear();
         const double nowSec = juce::Time::getMillisecondCounterHiRes() * 0.001;
-        const size_t drained = queue.drain (n, nowSec, [this] (const xen::SlotMidiQueue::Event& ev, int offset) {
+        const size_t drained = queue->drain (n, nowSec, [this] (const xen::SlotMidiQueue::Event& ev, int offset) {
             injected.addEvent (ev.bytes, (int) ev.size, offset);
         });
         if (drained > 0)
@@ -123,10 +123,11 @@ public:
     void enqueue (const juce::MidiMessage& m)
     {
         const double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
-        queue.push (m.getRawData(), (size_t) m.getRawDataSize(), stamp);
+        queue->push (m.getRawData(), (size_t) m.getRawDataSize(), stamp);
     }
-    uint64_t droppedMessages() const noexcept { return queue.droppedCount(); }
-    double lastStampSec() const { return queue.lastStamp(); }
+    std::shared_ptr<xen::SlotMidiQueue> getQueue() const noexcept { return queue; }
+    uint64_t droppedMessages() const noexcept { return queue->droppedCount(); }
+    double lastStampSec() const { return queue->lastStamp(); }
     double getTailLengthSeconds() const override           { return 0; }
     bool acceptsMidi() const override                      { return true; }
     bool producesMidi() const override                     { return true; }
@@ -141,7 +142,7 @@ public:
     void setStateInformation (const void*, int) override {}
 
 private:
-    xen::SlotMidiQueue queue;
+    std::shared_ptr<xen::SlotMidiQueue> queue { std::make_shared<xen::SlotMidiQueue>() };
     juce::MidiBuffer injected;
     int currentBlockSize = 512;
 };
@@ -158,12 +159,16 @@ public:
         juce::AudioProcessorGraph::NodeID node;
         juce::AudioProcessorGraph::NodeID midiInjectorNode;
         SlotMidiInjector* midiInjector = nullptr;
+        std::shared_ptr<xen::SlotMidiQueue> midiQueue;
         juce::PluginDescription description;
         bool bypassed = false;
     };
 
-    AudioEngine();
+    explicit AudioEngine (bool deferAudioDeviceInit = false);
     ~AudioEngine() override;
+
+    bool ensureAudioDeviceOpen();
+    bool isAudioDeviceStandby() const noexcept              { return ! audioDeviceOpened.load (std::memory_order_acquire); }
 
     juce::AudioDeviceManager& getDeviceManager()            { return deviceManager; }
     juce::AudioPluginFormatManager& getFormatManager()      { return formatManager; }
@@ -243,9 +248,13 @@ public:
 
 private:
     void addPluginInternal (SlotKind, const juce::PluginDescription&, std::function<void (int slotUid, juce::String error)> done);
+    void openAudioDeviceNow();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void rebuildConnections();
     void restoreState();
+
+    std::atomic<bool> audioDeviceOpened { false };
+    bool deferAudioDevice = false;
 
     juce::File dataDir;
     std::unique_ptr<juce::PropertiesFile> settings;
@@ -291,7 +300,14 @@ private:
     xen::ShutdownCoordinator offlineShutdownCoordinator;
     xen::OfflinePluginOwner<juce::AudioPluginInstance> offlinePluginOwner;
     std::mutex mpeMutex;
+    // Guards slot registry reads/mutations across HTTP worker thread (MIDI/MPE fast-path)
+    // and message thread (rack add/remove/move). Never acquired on the realtime audio thread.
+    // Lock order when nested: mpeMutex -> slotRegistryMutex.
+    mutable std::mutex slotRegistryMutex;
     std::map<int, MpeSlotState> mpeSlots;
     int bufferRaisedFrom = 0;                                // the buffer the watch found too small (0: none)
+    int lastKnownBufferSize = 0;                             // tracks device buffer size to detect explicit user edits
+    bool deviceWatchUpdating = false;                        // true while DeviceWatch applies a session-only buffer raise
+    bool internalDeviceSetupUpdating = false;                // true during internal backend/input-monitor setup changes
     double deviceSpeed = 1.0;                                // device callbacks / real time, last window
 };

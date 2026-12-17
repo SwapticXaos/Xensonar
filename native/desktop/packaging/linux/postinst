@@ -1,5 +1,9 @@
 #!/bin/sh
 set -e
+if [ -f /opt/xensonar/chrome-sandbox ]; then
+  chown root:root /opt/xensonar/chrome-sandbox 2>/dev/null || true
+  chmod 4755 /opt/xensonar/chrome-sandbox 2>/dev/null || true
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications || true
 fi

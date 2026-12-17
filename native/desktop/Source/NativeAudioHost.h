@@ -15,8 +15,9 @@
    Back to the page, every ~10 ms: the clock of each context, `ended` events and analyser snapshots.
 
    Threads: open / post / upload / close and the timer run on the message thread; processBlock on the audio thread.
-   The audio thread sees the contexts through a fixed table of atomic pointers; a context is deleted only after the
-   audio thread is known to be out of it (Dekker handshake on `audioInside`). */
+   The audio thread sees the contexts through a fixed table of atomic pointers; on live close/room-switch a context is
+   retired non-blockingly using a seq_cst `callbackEpoch` handshake and destroyed asynchronously on subsequent timer
+   ticks once the audio thread has provably left that epoch (only shutdown waits synchronously). */
 class NativeAudioHost : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -31,10 +32,12 @@ public:
     juce::var open (const juce::String& session, int cid, double sampleRate);
     void post (const juce::String& session, int cid, const juce::String& json);
     void upload (const juce::String& session, int cid, int bufferId, double sampleRate, int length, const juce::Array<juce::var>& channelsBase64);
+    bool uploadPrepared (const juce::String& session, int cid, int bufferId, std::shared_ptr<xg::BufferData> data);
     bool uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats);
     bool uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size);
     void setRunning (const juce::String& session, int cid, bool running);
     void close (const juce::String& session, int cid);
+    void closeSession (const juce::String& session);
     void closeAll();
 
     double getDeviceRate() const                  { return deviceRate.load(); }
@@ -75,6 +78,8 @@ private:
     {
         explicit Context (double r) : engine (r, 2), rate (r)
         {
+            engine.setLiveMode (true);
+            engine.setAsyncConvolverPrepare (true);
            #if XG_HAVE_JSC
             engine.context().scriptFactory = xg::makeJavaScriptCoreHost;   // AudioWorklets (made on first use)
            #endif
@@ -89,6 +94,8 @@ private:
         // message thread: what the page was told last
         juce::uint64 sentFrames = ~(juce::uint64) 0;
         bool sentRunning = false;
+        bool sentStalled = false;
+        juce::uint64 clockSeq = 0;
         double sentClockAt = 0;
         std::atomic<double> lastAudioTimeMs { 0.0 };
         std::atomic<float> peak { 0.0f };                    // since the last getStats()
@@ -98,15 +105,25 @@ private:
     };
 
     Context* find (const juce::String& session, int cid);
-    void remove (Context*);
+    void remove (Context*, bool syncWait = false);
+    void reapRetiringContexts (bool waitAll = false);
     void timerCallback() override;
     void renderInto (Context&, juce::AudioBuffer<float>& out, int numSamples);
+
+    struct RetiringContext
+    {
+        std::unique_ptr<Context> ctx;
+        juce::uint64 snapshotEpoch = 0;
+    };
 
     std::array<std::atomic<Context*>, maxContexts> table {};   // audio thread reads
     mutable std::mutex ownedMutex;                             // guards owned vector against /__xen_blob HTTP thread
     std::vector<std::unique_ptr<Context>> owned;               // message thread
+    std::vector<RetiringContext> retiringContexts;             // message thread: deferred teardown after audio epoch advances
     juce::String currentSession;
     std::atomic<bool> audioInside { false };
+    std::atomic<juce::uint64> callbackEpoch { 0 };             // odd inside processBlock, even outside (seq_cst handshake)
+    std::atomic<juce::uint64> retiredContextsCount { 0 };
     std::atomic<double> deviceRate { 48000.0 };
     std::atomic<juce::int64> deviceSamples { 0 }, busyMicros { 0 };
     std::atomic<juce::uint64> burstClamps { 0 };
@@ -117,7 +134,9 @@ private:
     std::atomic<double> maxThreadCpuMs { 0.0 }, maxBlockOffCpuMs { 0.0 };
     std::atomic<float> rtLoad { 0.0f };                        // smoothed processBlock elapsed/budget ratio for beat-protection governor
     juce::AudioBuffer<float> scratch;
-    juce::Array<juce::var> deferredLowPri;                     // coalesced Ended/Analyser events flushed at lowPriorityBatchMs
+    struct PendingAnalyser { juce::String session; int cid = 0; int node = 0; std::vector<float> data; };
+    std::vector<PendingAnalyser> pendingAnalysers;               // coalesced raw analyser floats, Base64-encoded once at flush
+    juce::Array<juce::var> deferredLowPri;                     // coalesced Ended events flushed at lowPriorityBatchMs
     double lastLowPriFlushMs = 0.0;
     xen::EventThroughputTracker eventTelemetry;
 };

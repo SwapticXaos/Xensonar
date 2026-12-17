@@ -1,0 +1,10 @@
+{
+  "name": "xensonar-desktop-shell",
+  "version": "0.3.0",
+  "private": true,
+  "description": "XenSonar Desktop Pro-Audio Chromium Shell (Electron) backed by the JUCE C++20 Studio Engine",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "35.2.0"
+  }
+}

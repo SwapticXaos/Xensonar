@@ -30,7 +30,7 @@ import {
 } from "./types";
 import { XENSONAR_VARIANTE_LABEL } from "./refucktorPresentation";
 import { XensonarRefactorControlPanels, XensonarRefactorHeader } from "./XensonarRefactorRoomPanels";
-import { drawAgentCoreOverlay, drawAgents, drawGrid, drawInstallationField, drawPulses, drawRipples, drawTrails } from "./rendering";
+import { __xenPolarAstralSprite, drawAgentCoreOverlay, drawAgents, drawGrid, drawInstallationField, drawPulses, drawRipples, drawTrails } from "./rendering";
 import { useXensonarSharedFieldRuntime, type InstallationNode } from "./useXensonarSharedFieldRuntime";
 import { useXensonarRecordingRuntime } from "./useXensonarRecordingRuntime";
 import { useXensonarRefactorKeyboardScope, type XensonarRefactorAstralCursor } from "./useXensonarRefactorKeyboardScope";
@@ -365,13 +365,12 @@ function XensonarRefactorRoom({ embedded = false, title = XENSONAR_VARIANTE_LABE
 
     if (astralCursorRef.current.active) {
       const y = yFromStep(astralCursorRef.current.step, paramsRef.current.tuning, paramsRef.current.gridPerspective, paramsRef.current.tonicHz);
-      ctx.shadowBlur = 22;
-      ctx.shadowColor = "rgba(110,200,255,0.85)";
+      const astralHalo = __xenPolarAstralSprite();
+      if (astralHalo) ctx.drawImage(astralHalo, astralCursorRef.current.x - 31, y - 31, 62, 62);
       ctx.fillStyle = "rgba(120,220,255,0.95)";
       ctx.beginPath();
       ctx.arc(astralCursorRef.current.x, y, 9, 0, TWO_PI);
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(180,240,255,0.75)";
       ctx.lineWidth = 2;
       ctx.beginPath();

@@ -260,7 +260,9 @@ const __Emilia = (() => {
       result=await runDirect();
     }
     if(signal?.aborted||isCancelled())throw new DOMException('Emilia render cancelled','AbortError');
-    const buffer=ctx.createBuffer(2,result.left.length,sampleRate);buffer.copyToChannel(result.left,0);buffer.copyToChannel(result.right,1);return buffer;
+    const buffer=ctx.createBuffer(2,result.left.length,sampleRate);buffer.copyToChannel(result.left,0);buffer.copyToChannel(result.right,1);
+    if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
+    return buffer;
   }
   function schedulePreview(input=snapshot(),delay=150){
     const state=preview;if(!state)return;
@@ -298,6 +300,7 @@ const __Emilia = (() => {
       // 5 ms soft boundary on the loop prevents a hard digital click.
       const seam=Math.min(Math.floor(ctx.sampleRate*.005),length>>3);
       for(let i=0;i<seam;i++){const f=(i+.5)/seam;pcmL[i]*=f;pcmL[length-1-i]*=f;pcmR[i]*=f;pcmR[length-1-i]*=f;}
+      if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
       const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;
       const now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.75,now+.045);
       source.connect(gain);gain.connect(ctx.destination);source.start();state.sources.push({source,gain});

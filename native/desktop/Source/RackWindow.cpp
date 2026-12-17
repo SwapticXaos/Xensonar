@@ -271,6 +271,7 @@ void RackWindow::closeWaveEditor (const juce::String& stageKey)
 
 void RackWindow::showAudioSettings()
 {
+    engine.ensureAudioDeviceOpen();
     auto* selector = new juce::AudioDeviceSelectorComponent (engine.getDeviceManager(), 0, 2, 2, 2, true, false, true, false);
     selector->setSize (520, 440);
     juce::DialogWindow::LaunchOptions o;

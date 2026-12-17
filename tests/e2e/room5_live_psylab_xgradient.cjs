@@ -10,7 +10,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const E=code=>p.evaluate(c=>window.__xenProbe.draw.evalInBundle(c),code);
   const pick=async(lane,query,label)=>{await p.getByRole('button',{name:lane+' sound'}).first().click();await p.waitForTimeout(300);await p.getByLabel(lane+' sound search').fill(query);await p.waitForTimeout(250);await p.getByRole('option',{name:label}).first().click();await p.waitForTimeout(500)};
   await pick('Wave Starter','Liquid','Liquid Bell');await pick('Keyboard','Liquid','Liquid Bell');await p.waitForTimeout(800);
-  await E("__NodalBallGrid.update({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise',waveVolumeGradientEnabled:false})");await p.waitForTimeout(800);
+  await E("__NodalBallGrid.update({waveTimbreGradientEnabled:true,waveTimbreGradientX:'psy_rise',waveVolumeGradientEnabled:false,thunderModeEnabled:false,thunderKeyboardEnabled:false})");await p.waitForTimeout(800);
   const h=await p.evaluateHandle(()=>[...document.querySelectorAll('canvas')].filter(c=>c.offsetParent).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]);await h.evaluate(c=>c.scrollIntoView({block:'center'}));await p.waitForTimeout(300);const bx=await h.boundingBox();
   const at=u=>({x:bx.x+bx.width*u,y:bx.y+bx.height*.5});
   const clear=()=>p.evaluate(()=>{window.__ps.msgs.length=0}),msgs=()=>p.evaluate(()=>window.__ps.msgs.slice());

@@ -27,7 +27,11 @@
      create type "worklet": options {"spec": "<JSON text>"}, see WorkletNode in xg_script.h               */
 #include "xg_nodes.h"
 #include <atomic>
+#include <condition_variable>
+#include <deque>
 #include <mutex>
+#include <thread>
+#include <unordered_set>
 
 namespace xg
 {
@@ -43,9 +47,16 @@ public:
     bool post (const std::string& json, std::string* error = nullptr);
     void uploadBuffer (int id, std::shared_ptr<BufferData> data);   // binary upload path (no JSON)
     void uploadBlob (int id, const void* data, size_t size);        // binary blob sideband for worklet messages (thread-safe)
-    void collect();                                            // frees spent commands and removed nodes
+    void collect();                                            // frees spent commands, removed nodes, and dispatches ready async kernels
     std::vector<OutEvent> takeEvents();
     void recyclePcm (std::vector<float>&& buf) noexcept { ctx.recyclePcmChunk (std::move (buf)); }
+
+    // Live-engine options (message thread, opt-in so offline tests keep deterministic sync behavior)
+    void setLiveMode (bool enabled) { liveMode.store (enabled, std::memory_order_relaxed); }
+    void setAsyncConvolverPrepare (bool enabled) { asyncConvolverPrepare = enabled; }
+    // FLUID-08: Signal any background worker threads to exit early before ~Engine() runs, without blocking.
+    void beginAsyncShutdown();
+    bool isAsyncShutdownRequested() const { return asyncShutdownRequested.load (std::memory_order_acquire); }
 
     // audio thread: any block size
     void render (float* const* out, int channels, int frames);
@@ -65,12 +76,28 @@ public:
     double takeMaxBridgeMs() { const double v = maxBridgeMs; maxBridgeMs = 0; return v; }
     uint64_t droppedControlBatches() const { return droppedDroppable.load (std::memory_order_relaxed); }
     uint64_t droppedPcmChunks() const { return ctx.pcmDroppedChunks.load (std::memory_order_relaxed); }
+    uint64_t bypassedBacklogBatches() const { return bypassedBacklogCount.load (std::memory_order_relaxed); }
+    uint64_t quantumDeferredBatches() const { return quantumDeferredCount.load (std::memory_order_relaxed); }
+    uint64_t asyncConvolverJobs() const { return asyncConvolverJobsCount.load (std::memory_order_relaxed); }
+    uint64_t asyncConvolverCancelled() const { return asyncConvolverCancelledCount.load (std::memory_order_relaxed); }
+    uint64_t prebuiltNativeWorklets() const { return prebuiltNativeWorkletsCount.load (std::memory_order_relaxed); }
+    bool isAsyncWorkerBusy() const noexcept { return convolverActive.load (std::memory_order_acquire); }
 
 private:
     void apply (Command& c);
+    void applyPendingImpl (bool budgeted);
     struct Batch;
-    void enqueue (Batch* b);                                   // message thread: to the ring, or bouncer-drop/backlog when full
+    void enqueue (Batch* b, bool fromBacklog = false);         // message thread: to the ring, or bouncer-drop/backlog when full
+    void recordBacklogBatch (const Batch* b);
+    bool canBypassBacklog (const Batch* b) const;
+    void scheduleConvolverPrepare (int nodeId, std::shared_ptr<const BufferData> buffer, bool normalize);
+    void cancelConvolverNode (int nodeId);
+    void drainReadyConvolvers();
+    void convolverWorkerLoop();
+
     std::vector<Batch*> backlog;                               // message thread, flushed by collect()
+    std::unordered_set<int> backlogTouchedIds;                 // IDs touched by pending backlog batches for causal bypass checks
+    bool backlogBarrier = false;                               // true if a Module or Close waits in backlog
     Context ctx;
     const int channels;
 
@@ -80,6 +107,22 @@ private:
     std::map<int, std::shared_ptr<BufferData>> buffers;
     std::unordered_map<int, bool> nativeWorklets;              // node id -> true if backed by NativeWorkletProcessor
     std::unordered_map<int, size_t> analyserFftSize;           // node id -> fftSize for off-audio-thread snapshot reserve
+    bool asyncConvolverPrepare = false;
+    std::unordered_map<int, uint64_t> convolverGen;
+
+    // FLUID-05: Off-message-thread convolver kernel preparation worker (started lazily on first large live IR)
+    static constexpr size_t kAsyncConvolverMinFrames = 2048;
+    struct ConvolverJob { int nodeId = -1; uint64_t gen = 0; std::shared_ptr<const BufferData> buffer; bool normalize = true; };
+    struct ConvolverResult { int nodeId = -1; uint64_t gen = 0; std::shared_ptr<void> prepared; };
+    std::mutex convolverMutex;
+    std::condition_variable convolverCv;
+    std::deque<ConvolverJob> convolverJobs;
+    std::unordered_map<int, uint64_t> convolverLatestGen;
+    std::vector<ConvolverResult> convolverReady;
+    bool convolverStop = false;
+    std::atomic<bool> asyncShutdownRequested { false };
+    std::atomic<bool> convolverActive { false };
+    std::thread convolverThread;
 
     // HTTP -> message-thread blob staging so the audio thread never locks blobMutex during live playback
     struct StagedBlob { int id = 0; std::shared_ptr<Context::BlobStorage> blob; };
@@ -87,8 +130,11 @@ private:
     std::vector<StagedBlob> stagedBlobs;
 
     // SPSC rings of batch pointers: to the audio thread and back
-    static constexpr size_t kRing = 1024;
+    static constexpr size_t kRing = 2048;
+    static constexpr size_t kLiveHeadroom = 64;                // ring slots reserved for urgent causal-bypass live batches
     static constexpr size_t kLiveDroppableHighWater = 12;      // bouncer ceiling for continuous-control stamped batches
+    static constexpr size_t kLiveQuantumCmdBudget = 256;       // soft per-quantum command budget for structural bursts in live mode
+    static constexpr size_t kLiveQuantumHardCap = 1024;        // hard per-quantum safety ceiling in live mode
     Batch* toAudio[kRing] {};
     Batch* fromAudio[kRing] {};
     std::atomic<size_t> toHead { 0 }, toTail { 0 }, backHead { 0 }, backTail { 0 };
@@ -105,6 +151,7 @@ private:
     float rest[kMaxChannels][kQuantum] {};
     int restPos = kQuantum;
     std::atomic<uint64_t> rendered { 0 };
+    std::atomic<bool> liveMode { false };
     // audio thread: lateness compensation for immediate/live commands only (future-scheduled musical events are
     // never shifted). Relaxes promptly after a hiccup so live keyboard notes never stay artificially delayed.
     static constexpr double kShiftRelax = 0.25, kShiftMax = 0.15;
@@ -112,9 +159,15 @@ private:
     double lastStampTime = 0.0;
     double batchStampTime = -1.0;
     bool currentBatchDroppable = false;
+    bool currentBatchRaisesShift = false;
     uint64_t batchSeq = 0;
     std::atomic<double> maxLateMs { 0.0 };
     std::atomic<uint64_t> droppedDroppable { 0 };
+    std::atomic<uint64_t> bypassedBacklogCount { 0 };
+    std::atomic<uint64_t> quantumDeferredCount { 0 };
+    std::atomic<uint64_t> asyncConvolverJobsCount { 0 };
+    std::atomic<uint64_t> asyncConvolverCancelledCount { 0 };
+    std::atomic<uint64_t> prebuiltNativeWorkletsCount { 0 };
     double maxBridgeMs = 0.0;                                  // message thread
 };
 }

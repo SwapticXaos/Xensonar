@@ -28,14 +28,14 @@
     // scrolling. Resetting scrollbar-color/scrollbar-width to auto forces classic non-overlay RenderScrollbar with
     // explicit track/thumb geometry that remains crisp and visible before, during, and after scrolling.
     const linuxScrollbars = isLinux
-      ? ' html,body,html *{scrollbar-color:auto !important;scrollbar-width:auto !important}'
-        + ' html::-webkit-scrollbar,body::-webkit-scrollbar,html *::-webkit-scrollbar{width:11px !important;height:11px !important;display:block !important;visibility:visible !important;opacity:1 !important;background-color:#070a0f !important}'
-        + ' html::-webkit-scrollbar-track,body::-webkit-scrollbar-track,html *::-webkit-scrollbar-track{background-color:#070a0f !important;box-shadow:inset 1px 0 0 rgba(148,163,184,0.08) !important}'
-        + ' html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb,html *::-webkit-scrollbar-thumb{background-color:#3f7178 !important;border:2px solid #070a0f !important;border-radius:999px !important;min-height:36px !important;min-width:36px !important;visibility:visible !important;opacity:1 !important}'
-        + ' html::-webkit-scrollbar-thumb:hover,body::-webkit-scrollbar-thumb:hover,html *::-webkit-scrollbar-thumb:hover{background-color:#569ca4 !important}'
-        + ' html::-webkit-scrollbar-thumb:active,body::-webkit-scrollbar-thumb:active,html *::-webkit-scrollbar-thumb:active{background-color:#72bfc8 !important}'
-        + ' html::-webkit-scrollbar-corner,body::-webkit-scrollbar-corner,html *::-webkit-scrollbar-corner{background-color:#070a0f !important}'
-        + ' html::-webkit-scrollbar-button,body::-webkit-scrollbar-button,html *::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}'
+      ? ' html,body,.xen-lane-controls,.xen-stamp-gallery-grid,.xen-eq-flyout,.xen-meta-library-list,.xen-package-selection-panel,.xen-archive-inventory,.f35634-region-list,.xwe-scratch-actions{scrollbar-color:auto !important;scrollbar-width:auto !important}'
+        + ' ::-webkit-scrollbar{width:11px !important;height:11px !important;display:block !important;visibility:visible !important;opacity:1 !important;background-color:#070a0f !important}'
+        + ' ::-webkit-scrollbar-track{background-color:#070a0f !important;box-shadow:inset 1px 0 0 rgba(148,163,184,0.08) !important}'
+        + ' ::-webkit-scrollbar-thumb{background-color:#3f7178 !important;border:2px solid #070a0f !important;border-radius:999px !important;min-height:36px !important;min-width:36px !important;visibility:visible !important;opacity:1 !important}'
+        + ' ::-webkit-scrollbar-thumb:hover{background-color:#569ca4 !important}'
+        + ' ::-webkit-scrollbar-thumb:active{background-color:#72bfc8 !important}'
+        + ' ::-webkit-scrollbar-corner{background-color:#070a0f !important}'
+        + ' ::-webkit-scrollbar-button{display:none !important;width:0 !important;height:0 !important}'
         + ' .xen-lane-controls::-webkit-scrollbar,.xen-stamp-gallery-grid::-webkit-scrollbar,.xen-eq-flyout::-webkit-scrollbar,.xen-meta-library-list::-webkit-scrollbar,.xen-package-selection-panel::-webkit-scrollbar,.xen-archive-inventory::-webkit-scrollbar,.f35634-region-list::-webkit-scrollbar,.xwe-scratch-actions::-webkit-scrollbar{width:9px !important;height:9px !important}'
         + ' .f351-dialog .f351-side-dock::-webkit-scrollbar,.xmt .tracks::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}'
       : '';
@@ -169,6 +169,13 @@
     b.addEventListener('xenRack', p => { for (const fn of listeners.get('rack') || []) fn(p); });
     b.addEventListener('xenWindowState', p => { for (const fn of listeners.get('windowState') || []) fn(p); });
     b.addEventListener('xenWavePluginChanged', p => { for (const fn of listeners.get('wavePlugin') || []) fn(p); });
+    b.addEventListener('xenWebAudioChanged', p => {
+      if (p && typeof p === 'object') window.__xenWebAudioBuffer = p;
+      for (const fn of listeners.get('webAudioChanged') || []) fn(p);
+    });
+    b.addEventListener('xenUpdateProgress', p => { for (const fn of listeners.get('updateProgress') || []) fn(p); });
+    b.addEventListener('xenUpdateAvailable', p => { for (const fn of listeners.get('updateAvailable') || []) fn(p); });
+    b.addEventListener('xenUpdateApplied', p => { for (const fn of listeners.get('updateApplied') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -185,10 +192,16 @@
      silently do nothing. Streaming the Blob over loopback POST /__xen_save with the per-session token opens the
      OS native Save dialog (GTK / XDG Portal on Linux) without Base64 overhead or size limits. */
   const saveFileNative = async (name, data, extraHeaders = {}) => {
+    const safeName = String(name || 'xensonar-export');
+    if (typeof window.__xenElectronSaveFile === 'function') {
+      const blob = data instanceof Blob ? data : new Blob([data == null ? '' : data]);
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      return window.__xenElectronSaveFile(safeName, buf, extraHeaders || {});
+    }
     const token = window.__xenDesktopToken || '';
     if (!token) return { ok: false, error: 'missing desktop token' };
     const blob = data instanceof Blob ? data : new Blob([data == null ? '' : data]);
-    const resp = await fetch('/__xen_save?name=' + encodeURIComponent(String(name || 'xensonar-export')), {
+    const resp = await fetch('/__xen_save?name=' + encodeURIComponent(safeName), {
       method: 'POST',
       headers: Object.assign({ 'X-Xen-Token': token, 'Content-Type': 'application/octet-stream' }, extraHeaders),
       body: blob
@@ -431,12 +444,17 @@
   let routeOn = (() => { try { return localStorage.getItem(ROUTE_KEY) === '1'; } catch (_) { return false; } })();
   const taps = new WeakMap(), allTaps = new Set();
   const nativeConnect = AudioNode.prototype.connect, nativeDisconnect = AudioNode.prototype.disconnect;
-  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
-    this.port.onmessage=e=>{this.on=!!e.data.on;if(!this.on)this.i=0}}
+  const TAP_SRC = `class XenDesktopTap extends AudioWorkletProcessor{constructor(){super();this.n=256;this.pool=[];this.buf=new Float32Array(this.n*2);this.i=0;this.on=false;
+    this.port.onmessage=e=>{const d=e&&e.data;if(!d)return;if(d.recycle instanceof Float32Array){if(d.recycle.length===this.n*2&&this.pool.length<8)this.pool.push(d.recycle);return}
+      this.on=!!d.on;if(!this.on)this.i=0}}
     process(inputs,outputs){const x=inputs[0];if(this.on&&x&&x.length){const L=x[0],R=x[1]||x[0];for(let k=0;k<L.length;k++){this.buf[this.i++]=L[k];this.buf[this.i++]=R[k];
-      if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(this.n*2);this.i=0}}}return true}}
+      if(this.i>=this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=this.pool.pop()||new Float32Array(this.n*2);this.i=0}}}return true}}
     registerProcessor('xen-desktop-tap',XenDesktopTap);`;
   const tapUrl = URL.createObjectURL(new Blob([TAP_SRC], { type: 'text/javascript' }));
+  // Strict FIFO over HTTP/1.1 Keep-Alive: 1 in-flight POST + pending coalescing guarantees
+  // 256-frame audio blocks can never arrive out-of-order across LocalServer's 16-thread pool.
+  const MAX_PCM_IN_FLIGHT = 1;
+  const MAX_PCM_PENDING = 4;
   let streamSeq = 0;
   const b64 = f32 => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   function releaseTap(ctx) {
@@ -446,6 +464,8 @@
     t.closed = true;
     taps.delete(ctx);
     allTaps.delete(t);
+    if (t.pcmPending) t.pcmPending.length = 0;
+    t.pcmScratch = null;
     if (t.onStateChange && typeof ctx.removeEventListener === 'function') {
       try { ctx.removeEventListener('statechange', t.onStateChange); } catch (_) {}
       t.onStateChange = null;
@@ -470,10 +490,71 @@
         return;
       }
       const node = new AudioWorkletNode(t.ctx, 'xen-desktop-tap', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit' });
+      const recycle = f32 => {
+        if (t.closed || !t.node || !(f32 instanceof Float32Array) || !f32.buffer.byteLength) return;
+        try { node.port.postMessage({ recycle: f32 }, [f32.buffer]); } catch (_) {}
+      };
+      const pcmUrl = '/__xen_pcm?id=' + encodeURIComponent(t.id) + '&sr=' + encodeURIComponent(String(t.ctx.sampleRate));
+      const flushElectronPcm = () => {
+        if (t.closed || t.ctx?.state === 'closed' || !routeOn || !t.pcmPending.length) return;
+        if (t.inFlight >= MAX_PCM_IN_FLIGHT) return;
+        const headers = t.pcmHeaders || (t.pcmHeaders = { 'X-Xen-Token': window.__xenDesktopToken, 'Content-Type': 'application/octet-stream' });
+        if (t.pcmPending.length === 1) {
+          // Zero-copy fast path: stream AudioWorklet Float32Array directly and recycle on completion.
+          const f32 = t.pcmPending.shift();
+          t.inFlight++;
+          fetch(pcmUrl, { method: 'POST', headers, body: f32 })
+            .catch(() => {})
+            .finally(() => {
+              recycle(f32);
+              t.inFlight = Math.max(0, t.inFlight - 1);
+              if (t.pcmPending.length) flushElectronPcm();
+            });
+          return;
+        }
+        // Coalesce queued chunks into a single reusable scratch Float32Array (zero per-chunk heap churn).
+        let totalFloats = 0;
+        for (let i = 0; i < t.pcmPending.length; i++) totalFloats += t.pcmPending[i].length;
+        if (!t.pcmScratch || t.pcmScratch.length < totalFloats) {
+          t.pcmScratch = new Float32Array(totalFloats);
+        }
+        let off = 0;
+        while (t.pcmPending.length) {
+          const ch = t.pcmPending.shift();
+          t.pcmScratch.set(ch, off);
+          off += ch.length;
+          recycle(ch);
+        }
+        const slice = t.pcmScratch.subarray(0, off);
+        t.inFlight++;
+        fetch(pcmUrl, { method: 'POST', headers, body: slice })
+          .catch(() => {})
+          .finally(() => {
+            t.inFlight = Math.max(0, t.inFlight - 1);
+            if (t.pcmPending.length) flushElectronPcm();
+          });
+      };
       node.port.onmessage = e => {
-        if (t.closed || t.ctx?.state === 'closed') return;
+        const f32 = e.data;
+        if (t.closed || t.ctx?.state === 'closed' || !routeOn) {
+          recycle(f32);
+          return;
+        }
+        if (window.__xenDesktopRuntime === 'electron' && window.__xenDesktopToken && typeof fetch === 'function') {
+          if (t.inFlight >= MAX_PCM_IN_FLIGHT) {
+            if (t.pcmPending.length >= MAX_PCM_PENDING) {
+              recycle(t.pcmPending.shift());
+            }
+            t.pcmPending.push(f32);
+            return;
+          }
+          t.pcmPending.push(f32);
+          flushElectronPcm();
+          return;
+        }
         const b = backend();
-        if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(e.data) });
+        if (b && routeOn) b.emitEvent('xenPcm', { id: t.id, sr: t.ctx.sampleRate, data: b64(f32) });
+        recycle(f32);
       };
       nativeConnect.call(t.input, node);
       t.node = node;
@@ -490,7 +571,7 @@
     if (typeof ctx.addEventListener === 'function') {
       try { ctx.addEventListener('statechange', onStateChange); } catch (_) {}
     }
-    t = { ctx, input, pass, node: null, loading: false, closed: false, onStateChange, id: 'ctx' + (++streamSeq) };
+    t = { ctx, input, pass, node: null, loading: false, closed: false, inFlight: 0, pcmPending: [], pcmScratch: null, pcmHeaders: null, onStateChange, id: 'ctx' + (++streamSeq) };
     taps.set(ctx, t); allTaps.add(t);
     if (routeOn) ensureTapWorklet(t);
     return t;
@@ -590,6 +671,7 @@
 
   window.__XenDesktop = Object.freeze({
     isDesktop: true,
+    shell: window.__xenDesktopRuntime === 'electron' ? 'chromium' : 'webview',
     token: window.__xenDesktopToken || '',
     info: () => call('xenDesktopInfo'),
     openRack: () => call('xenOpenRack'),
@@ -688,9 +770,17 @@
       onChanged: fn => on('wavePlugin', fn),
       renderOffline: opts => renderWavePluginNative(opts)
     }),
-    /* the web view's own output buffer (Linux low-latency sink): { available, bufferMs, savedMs, steps }; a new value
-       applies after restart() */
+    /* the web view's own output buffer (Electron Chromium frames or Linux WebKitGTK ms); applies live to Wave Editor and on restart to OS audio */
     webAudio: ms => call('xenWebAudio', ms || 0),
+    onWebAudioChanged: fn => on('webAudioChanged', fn),
+    /* Lightweight verified delta updater (Electron Linux: 1.5 MB Web Delta or 14 MB Engine Delta, reusing Chromium runtime) */
+    update: Object.freeze({
+      check: () => call('xenUpdateCheck'),
+      apply: () => call('xenUpdateApply'),
+      onProgress: fn => on('updateProgress', fn),
+      onAvailable: fn => on('updateAvailable', fn),
+      onApplied: fn => on('updateApplied', fn)
+    }),
     /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
     drawing: mode => call('xenDrawing', mode || ''),
     /* native JUCE audio device buffer size in frames (live switch, no restart; 0 = query) */
@@ -719,6 +809,11 @@
       ['chunk', 'wave-spaint'],
       ['chunk', 'forge-fractalia'],
       ['chunk', 'forge-stamps'],
+      ['chunk', 'wave-analysis'],
+      ['chunk', 'forge-emilia'],
+      ['chunk', 'forge-workflow'],
+      ['chunk', 'package-station'],
+      ['chunk', 'sound-recipe-export'],
     ];
     let prewarmIdx = 0;
     let prewarmScheduled = false;
@@ -743,9 +838,11 @@
     };
     const prefetchRooms = ['canonical', 'lab', 'multitrack', 'psylab', 'xenpolar', 'nodal'];
     let hoverPrefetchAttached = true;
+    let lastHoverTarget = null;
     const detachHoverPrefetch = () => {
       if (!hoverPrefetchAttached) return;
       hoverPrefetchAttached = false;
+      lastHoverTarget = null;
       document.removeEventListener('pointerenter', onHoverPrefetch, true);
       document.removeEventListener('focusin', onHoverPrefetch, true);
     };
@@ -775,12 +872,19 @@
       (typeof window.__XenBoot.isBooting === 'function' && window.__XenBoot.isBooting())
       || (typeof window.__XenBoot.isHolding === 'function' && window.__XenBoot.isHolding())
     ));
+    // Chromium V8 compiles lazy room chunks ~5x faster than WebKitGTK JSC, so Electron can
+    // prewarm rooms far earlier right after boot while still yielding instantly to user input/playback.
+    const isElectronShell = window.__xenDesktopRuntime === 'electron';
+    const prewarmStartDelayMs = isElectronShell ? 350 : 1800;
+    const prewarmStepDelayMs = isElectronShell ? 150 : 850;
+    const prewarmBusyRetryMs = isElectronShell ? 450 : 1200;
+    const prewarmInputCooldownMs = isElectronShell ? 380 : 1400;
     const isPlaybackOrInputBusy = () => {
       if (window.__xenDesktopSelfTest || window.__xenSelfTestReport || document.hidden) return true;
       if (isBootActive()) return true;
       if ((window.__xenNativeAudioPressure || 0) > 0.15) return true;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return true;
-      if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < 1400) return true;
+      if (lastUserInputMs > 0 && performance.now() - lastUserInputMs < prewarmInputCooldownMs) return true;
       return false;
     };
     const scheduleNext = (delayMs) => {
@@ -795,26 +899,26 @@
         prewarmScheduled = false;
         // Skip during automated self-tests, active boot mandala/restoration, playback/playheads, user gestures, or audio load
         if (isPlaybackOrInputBusy()) {
-          scheduleNext(1200);
+          scheduleNext(prewarmBusyRetryMs);
           return;
         }
         const run = () => {
           if (isPlaybackOrInputBusy()) {
-            scheduleNext(1200);
+            scheduleNext(prewarmBusyRetryMs);
             return;
           }
           while (prewarmIdx < prewarmQueue.length) {
             const [kind, key] = prewarmQueue[prewarmIdx++];
             if (warmOne(kind, key)) break;
           }
-          if (prewarmIdx < prewarmQueue.length) scheduleNext(850);
+          if (prewarmIdx < prewarmQueue.length) scheduleNext(prewarmStepDelayMs);
           else {
             detachInputTrackers();
             maybeDetachHoverPrefetch();
           }
         };
         if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(run, { timeout: 800 });
+          window.requestIdleCallback(run, { timeout: isElectronShell ? 400 : 800 });
         } else {
           run();
         }
@@ -835,11 +939,15 @@
       return null;
     };
     const onHoverPrefetch = (ev) => {
+      if (!ev || ev.buttons) return;
       if (window.__xenSelfTestReport || isBootActive()) return;
+      if ((window.__xenNativeAudioPressure || 0) > 0.15) return;
       if (window.__XenVisualClock && typeof window.__XenVisualClock.isBusy === 'function' && window.__XenVisualClock.isBusy()) return;
-      const room = roomByLabel(ev.target);
+      const target = ev.target;
+      if (!target || (target.nodeType != null && target.nodeType !== 1) || typeof target.closest !== 'function' || target === lastHoverTarget) return;
+      lastHoverTarget = target;
+      const room = roomByLabel(target);
       if (room) warmOne('room', room);
-      else maybeDetachHoverPrefetch();
     };
     document.addEventListener('pointerenter', onHoverPrefetch, true);
     document.addEventListener('focusin', onHoverPrefetch, true);
@@ -850,9 +958,9 @@
       prewarmStarted = true;
       const readyPromise = window.__XenBoot && window.__XenBoot.whenReady;
       if (readyPromise && typeof readyPromise.then === 'function') {
-        readyPromise.then(() => scheduleNext(1800), () => scheduleNext(1800));
+        readyPromise.then(() => scheduleNext(prewarmStartDelayMs), () => scheduleNext(prewarmStartDelayMs));
       } else {
-        scheduleNext(1800);
+        scheduleNext(prewarmStartDelayMs);
       }
     };
     window.addEventListener('load', startPrewarmAfterBoot, { once: true });

@@ -49,14 +49,28 @@ struct AudioEngine::DeviceWatch : juce::Timer
         if (next == 0 || next > 4096) { xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time; no larger buffer to try"); settleUntil = now + 10000; return; }
         auto setup = engine.deviceManager.getAudioDeviceSetup();
         setup.bufferSize = next;
-        const auto err = engine.deviceManager.setAudioDeviceSetup (setup, true);
+        juce::String err;
+        {
+            juce::ScopedValueSetter<bool> watchGuard (engine.deviceWatchUpdating, true);
+            err = engine.deviceManager.setAudioDeviceSetup (setup, true);
+        }
         if (raiseForOverruns)
             xenLog ("audio callback overruns (" + juce::String ((juce::int64) overrunDelta) + "/500ms) with " + juce::String (current)
-                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
+                    + " frames: buffer raised to " + juce::String (next) + " (session-only)" + (err.isNotEmpty() ? " error " + err : juce::String()));
         else
             xenLog ("audio device runs at " + juce::String (speed, 2) + "x real time with " + juce::String (current)
-                    + " frames: buffer raised to " + juce::String (next) + (err.isNotEmpty() ? " error " + err : juce::String()));
-        if (engine.bufferRaisedFrom == 0) engine.bufferRaisedFrom = current;
+                    + " frames: buffer raised to " + juce::String (next) + " (session-only)" + (err.isNotEmpty() ? " error " + err : juce::String()));
+        if (err.isEmpty())
+        {
+            if (engine.bufferRaisedFrom == 0) engine.bufferRaisedFrom = current;
+            engine.lastKnownBufferSize = next;
+            if (engine.settings != nullptr)
+            {
+                engine.settings->setValue ("bufferAutoRaisedFrom", engine.bufferRaisedFrom);
+                engine.settings->setValue ("bufferAutoRaisedTo", next);
+                engine.settings->saveIfNeeded();
+            }
+        }
         settleUntil = now + 5000;
     }
     AudioEngine& engine;
@@ -66,7 +80,8 @@ struct AudioEngine::DeviceWatch : juce::Timer
     int slow = 0, overrunTicks = 0;
 };
 
-AudioEngine::AudioEngine()
+AudioEngine::AudioEngine (bool deferAudioDeviceInit)
+    : deferAudioDevice (deferAudioDeviceInit)
 {
     dataDir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("XenSonar");
     dataDir.createDirectory();
@@ -82,6 +97,51 @@ AudioEngine::AudioEngine()
     if (auto xml = juce::parseXML (dataDir.getChildFile ("plugins.xml")))
         knownPlugins.recreateFromXml (*xml);
     knownPlugins.addChangeListener (this);
+
+    auto web = std::make_unique<WebStreamProcessor>();
+    webStreams = web.get();
+    webNode = graph.addNode (std::move (web))->nodeID;
+    auto native = std::make_unique<NativeAudioHost>();
+    nativeAudio = native.get();
+    nativeNode = graph.addNode (std::move (native))->nodeID;
+    audioInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioInputNode))->nodeID;
+    auto inMon = std::make_unique<InputMonitorProcessor>();
+    inputMonitor = inMon.get();
+    inputMonitorNode = graph.addNode (std::move (inMon))->nodeID;
+    midiInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::midiInputNode))->nodeID;
+    auto m = std::make_unique<MeterProcessor>();
+    meter = m.get();
+    meterNode = graph.addNode (std::move (m))->nodeID;
+    audioOutNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioOutputNode))->nodeID;
+
+    player.setProcessor (&graph);
+    for (auto& input : juce::MidiInput::getAvailableDevices())
+    {
+        deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
+        deviceManager.addMidiInputDeviceCallback (input.identifier, &player);
+    }
+
+    if (! deferAudioDevice)
+        openAudioDeviceNow();
+    else
+        xenLog ("audio device: standby (Direct Chromium Web Audio mode — zero ALSA contention)");
+
+    rebuildConnections();
+    restoreState();
+}
+
+bool AudioEngine::ensureAudioDeviceOpen()
+{
+    if (audioDeviceOpened.load (std::memory_order_acquire))
+        return true;
+    openAudioDeviceNow();
+    return audioDeviceOpened.load (std::memory_order_acquire);
+}
+
+void AudioEngine::openAudioDeviceNow()
+{
+    if (audioDeviceOpened.exchange (true, std::memory_order_acq_rel))
+        return;
 
     // Device: restore the user's choice, else the system default output. No input is opened by default: nothing in the
     // rack reads one (recording in the page uses the web view's own microphone access, only when asked), and an open
@@ -125,12 +185,16 @@ AudioEngine::AudioEngine()
     const bool migrateLegacyBuffer = (deviceXml == nullptr) || ! settings->getBoolValue ("bufferMigratedV1", false);
     const bool migrateLinuxHeadroom = false;
    #endif
-    if (migrateLegacyBuffer || migrateLinuxHeadroom)
+    const bool userChoseBuffer = settings->getBoolValue ("bufferUserChosen", false);
+    const bool hadRecordedAutoRaise = settings->getIntValue ("bufferAutoRaisedFrom", 0) > 0;
+    const bool healAutoRaisedBuffer = ! userChoseBuffer
+                                      && (hadRecordedAutoRaise || ! settings->getBoolValue ("bufferAutoRaiseFixV1", false));
+    if (migrateLegacyBuffer || migrateLinuxHeadroom || healAutoRaisedBuffer)
     {
         if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr)
         {
             const int cur = d->getCurrentBufferSizeSamples();
-            const bool shouldChange = (migrateLegacyBuffer && cur > kPreferredBuffer)
+            const bool shouldChange = ((migrateLegacyBuffer || healAutoRaisedBuffer) && cur > kPreferredBuffer)
                                       || (migrateLinuxHeadroom && cur < kPreferredBuffer);
             if (shouldChange)
             {
@@ -143,7 +207,9 @@ AudioEngine::AudioEngine()
                 {
                     setup.bufferSize = best;
                     const auto e = deviceManager.setAudioDeviceSetup (setup, true);
-                    xenLog ("audio device buffer " + juce::String (best) + (e.isNotEmpty() ? " error " + e : juce::String()));
+                    xenLog ("audio device buffer " + juce::String (best)
+                            + (healAutoRaisedBuffer && ! migrateLegacyBuffer ? " (restored from auto-raise)" : "")
+                            + (e.isNotEmpty() ? " error " + e : juce::String()));
                     if (e.isEmpty())
                         if (auto xml = deviceManager.createStateXml())
                             xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
@@ -154,37 +220,19 @@ AudioEngine::AudioEngine()
        #if JUCE_LINUX
         settings->setValue ("bufferMigratedLinux256", true);
        #endif
+        settings->setValue ("bufferAutoRaiseFixV1", true);
+        if (hadRecordedAutoRaise)
+        {
+            settings->removeValue ("bufferAutoRaisedFrom");
+            settings->removeValue ("bufferAutoRaisedTo");
+        }
         settings->saveIfNeeded();
     }
+    if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr)
+        lastKnownBufferSize = d->getCurrentBufferSizeSamples();
     deviceManager.addChangeListener (this);
-
-    auto web = std::make_unique<WebStreamProcessor>();
-    webStreams = web.get();
-    webNode = graph.addNode (std::move (web))->nodeID;
-    auto native = std::make_unique<NativeAudioHost>();
-    nativeAudio = native.get();
     deviceWatch = std::make_unique<DeviceWatch> (*this);
-    nativeNode = graph.addNode (std::move (native))->nodeID;
-    audioInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioInputNode))->nodeID;
-    auto inMon = std::make_unique<InputMonitorProcessor>();
-    inputMonitor = inMon.get();
-    inputMonitorNode = graph.addNode (std::move (inMon))->nodeID;
-    midiInNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::midiInputNode))->nodeID;
-    auto m = std::make_unique<MeterProcessor>();
-    meter = m.get();
-    meterNode = graph.addNode (std::move (m))->nodeID;
-    audioOutNode = graph.addNode (std::make_unique<Graph::AudioGraphIOProcessor> (Graph::AudioGraphIOProcessor::audioOutputNode))->nodeID;
-
-    player.setProcessor (&graph);
     deviceManager.addAudioCallback (&player);
-    for (auto& input : juce::MidiInput::getAvailableDevices())
-    {
-        deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
-        deviceManager.addMidiInputDeviceCallback (input.identifier, &player);
-    }
-
-    rebuildConnections();
-    restoreState();
 }
 
 AudioEngine::~AudioEngine()
@@ -217,9 +265,28 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster* source)
     }
     else if (source == &deviceManager)
     {
+        auto* d = deviceManager.getCurrentAudioDevice();
+        const int curBuf = d != nullptr ? d->getCurrentBufferSizeSamples() : lastKnownBufferSize;
+        if (deviceWatchUpdating)
+        {
+            // FLUID-01: DeviceWatch raises are session-only fallbacks; never overwrite audio-device.xml
+            // so a transient CPU spike cannot permanently lock the user into high latency across restarts.
+            lastKnownBufferSize = curBuf;
+            if (onRackChanged) onRackChanged();
+            return;
+        }
         if (auto xml = deviceManager.createStateXml())
             xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
         settings->setValue ("bufferMigratedV1", true);
+        if (! internalDeviceSetupUpdating && curBuf > 0 && lastKnownBufferSize > 0 && curBuf != lastKnownBufferSize)
+        {
+            bufferRaisedFrom = 0;
+            settings->setValue ("bufferUserChosen", true);
+            settings->removeValue ("bufferAutoRaisedFrom");
+            settings->removeValue ("bufferAutoRaisedTo");
+            settings->saveIfNeeded();
+        }
+        lastKnownBufferSize = curBuf;
         if (onRackChanged) onRackChanged();
     }
 }
@@ -234,6 +301,7 @@ void AudioEngine::addPlugin (SlotKind kind, const juce::PluginDescription& desc,
 
 void AudioEngine::addPluginInternal (SlotKind kind, const juce::PluginDescription& desc, std::function<void (int, juce::String)> done)
 {
+    ensureAudioDeviceOpen();
     auto* device = deviceManager.getCurrentAudioDevice();
     const double rate = device != nullptr ? device->getCurrentSampleRate() : 48000.0;
     const int block = device != nullptr ? device->getCurrentBufferSizeSamples() : 512;
@@ -262,10 +330,14 @@ void AudioEngine::addPluginInternal (SlotKind kind, const juce::PluginDescriptio
                 auto inj = std::make_unique<SlotMidiInjector>();
                 inj->prepareToPlay (rate > 0.0 ? rate : 48000.0, block > 0 ? block : 512);
                 slot.midiInjector = inj.get();
+                slot.midiQueue = inj->getQueue();
                 slot.midiInjectorNode = graph.addNode (std::move (inj))->nodeID;
             }
             slot.description = desc;
-            slots.push_back (slot);
+            {
+                std::lock_guard<std::mutex> lock (slotRegistryMutex);
+                slots.push_back (slot);
+            }
             rebuildConnections();
             if (! restoring) saveState();
             if (onRackChanged) onRackChanged();
@@ -278,18 +350,27 @@ void AudioEngine::removeSlot (int uid)
 {
     auto it = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
     if (it == slots.end()) return;
-    if (it->kind == SlotKind::instrument)
+    const auto kind = it->kind;
+    const auto nodeId = it->node;
+    const auto midiNodeId = it->midiInjectorNode;
+    const bool hasMidiInjector = (it->midiInjector != nullptr);
+    if (kind == SlotKind::instrument)
     {
         mpeAllNotesOff (uid);
         {
             std::lock_guard<std::mutex> lock (mpeMutex);
             mpeSlots.erase (uid);
         }
-        if (it->midiInjector != nullptr)
-            graph.removeNode (it->midiInjectorNode);
     }
-    graph.removeNode (it->node);
-    slots.erase (it);
+    {
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        auto lockedIt = std::find_if (slots.begin(), slots.end(), [uid] (const Slot& s) { return s.uid == uid; });
+        if (lockedIt != slots.end())
+            slots.erase (lockedIt);
+    }
+    if (kind == SlotKind::instrument && hasMidiInjector)
+        graph.removeNode (midiNodeId);
+    graph.removeNode (nodeId);
     rebuildConnections();
     saveState();
     if (onRackChanged) onRackChanged();
@@ -310,7 +391,11 @@ void AudioEngine::moveSlot (int uid, int delta)
         if (slots[(size_t) i].kind == kind) { target = i; ++step; }
     }
     if (target == index) return;
-    std::swap (slots[(size_t) index], slots[(size_t) target]);
+    {
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        if (index >= 0 && target >= 0 && (size_t) index < slots.size() && (size_t) target < slots.size())
+            std::swap (slots[(size_t) index], slots[(size_t) target]);
+    }
     rebuildConnections();
     saveState();
     if (onRackChanged) onRackChanged();
@@ -408,8 +493,9 @@ void AudioEngine::sendMidi (const juce::String& type, int channel, int a, int b)
 bool AudioEngine::hasInstrumentSlot (int slotUid) const
 {
     if (slotUid <= 0) return false;
+    std::lock_guard<std::mutex> lock (slotRegistryMutex);
     for (const auto& s : slots)
-        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiQueue != nullptr)
             return true;
     return false;
 }
@@ -421,13 +507,22 @@ void AudioEngine::sendMidiToSlot (int slotUid, const juce::MidiMessage& m)
         sendRawMidi (m);
         return;
     }
-    for (auto& s : slots)
+    std::shared_ptr<xen::SlotMidiQueue> q;
     {
-        if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiInjector != nullptr)
+        std::lock_guard<std::mutex> lock (slotRegistryMutex);
+        for (const auto& s : slots)
         {
-            s.midiInjector->enqueue (m);
-            return;
+            if (s.uid == slotUid && s.kind == SlotKind::instrument && s.midiQueue != nullptr)
+            {
+                q = s.midiQueue;
+                break;
+            }
         }
+    }
+    if (q != nullptr)
+    {
+        const double stamp = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        q->push (m.getRawData(), (size_t) m.getRawDataSize(), stamp);
     }
 }
 
@@ -681,10 +776,13 @@ juce::var AudioEngine::describe (bool consumePeaks) const
         o->setProperty ("nativeTiming", timing);
     o->setProperty ("deviceSpeed", deviceSpeed);
     if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
+    o->setProperty ("bufferAutoRaised", bufferRaisedFrom > 0);
+    o->setProperty ("bufferUserChosen", settings != nullptr && settings->getBoolValue ("bufferUserChosen", false));
     o->setProperty ("nativeOverruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("nativeBurstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
     o->setProperty ("inputMonitor", inputMonitorEnabled);
+    o->setProperty ("standby", isAudioDeviceStandby());
     o->setProperty ("outputPeak", meter != nullptr ? (consumePeaks ? meter->takePeak() : meter->peekPeak()) : 0.0f);
     o->setProperty ("scanning", scanner != nullptr);
     return juce::var (o);
@@ -693,33 +791,51 @@ juce::var AudioEngine::describe (bool consumePeaks) const
 juce::var AudioEngine::describeBackends()
 {
     auto* o = new juce::DynamicObject();
-    const auto activeType = deviceManager.getCurrentAudioDeviceType();
+    const bool standby = isAudioDeviceStandby();
+    const auto activeType = standby ? juce::String() : deviceManager.getCurrentAudioDeviceType();
     o->setProperty ("activeType", activeType);
+    o->setProperty ("standby", standby);
     o->setProperty ("inputMonitor", inputMonitorEnabled);
     o->setProperty ("rtLoadPct", std::round (nativeAudio->getRtLoad() * 1000.0) / 10.0);
-    if (auto* d = deviceManager.getCurrentAudioDevice())
+    if (! standby)
     {
-        o->setProperty ("deviceType", d->getTypeName());
-        o->setProperty ("device", d->getName());
-        o->setProperty ("sampleRate", d->getCurrentSampleRate());
-        o->setProperty ("bufferSize", d->getCurrentBufferSizeSamples());
-        o->setProperty ("outputLatencyMs", 1000.0 * (d->getOutputLatencyInSamples() + d->getCurrentBufferSizeSamples()) / juce::jmax (1.0, d->getCurrentSampleRate()));
-        o->setProperty ("activeInputs", d->getActiveInputChannels().countNumberOfSetBits());
-        o->setProperty ("activeOutputs", d->getActiveOutputChannels().countNumberOfSetBits());
+        if (auto* d = deviceManager.getCurrentAudioDevice())
+        {
+            o->setProperty ("deviceType", d->getTypeName());
+            o->setProperty ("device", d->getName());
+            o->setProperty ("sampleRate", d->getCurrentSampleRate());
+            o->setProperty ("bufferSize", d->getCurrentBufferSizeSamples());
+            o->setProperty ("outputLatencyMs", 1000.0 * (d->getOutputLatencyInSamples() + d->getCurrentBufferSizeSamples()) / juce::jmax (1.0, d->getCurrentSampleRate()));
+            o->setProperty ("activeInputs", d->getActiveInputChannels().countNumberOfSetBits());
+            o->setProperty ("activeOutputs", d->getActiveOutputChannels().countNumberOfSetBits());
+        }
     }
     juce::Array<juce::var> list;
+    const bool inStandby = isAudioDeviceStandby();
     for (auto* t : deviceManager.getAvailableDeviceTypes())
     {
         if (t == nullptr) continue;
-        t->scanForDevices();
-        const auto outs = t->getDeviceNames (false);
-        const auto ins  = t->getDeviceNames (true);
         auto* e = new juce::DynamicObject();
         e->setProperty ("name", t->getTypeName());
-        e->setProperty ("available", ! outs.isEmpty());
-        e->setProperty ("active", t->getTypeName().equalsIgnoreCase (activeType));
-        e->setProperty ("outputs", outs.size());
-        e->setProperty ("inputs", ins.size());
+        if (inStandby)
+        {
+            // Never probe ALSA/JACK handles while Chromium WebAudio is playing in standby mode.
+            e->setProperty ("available", true);
+            e->setProperty ("active", false);
+            e->setProperty ("standby", true);
+            e->setProperty ("outputs", 0);
+            e->setProperty ("inputs", 0);
+        }
+        else
+        {
+            t->scanForDevices();
+            const auto outs = t->getDeviceNames (false);
+            const auto ins  = t->getDeviceNames (true);
+            e->setProperty ("available", ! outs.isEmpty());
+            e->setProperty ("active", t->getTypeName().equalsIgnoreCase (activeType));
+            e->setProperty ("outputs", outs.size());
+            e->setProperty ("inputs", ins.size());
+        }
         list.add (juce::var (e));
     }
     o->setProperty ("backends", list);
@@ -731,6 +847,7 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
     juce::String error;
     if (typeName.isNotEmpty())
     {
+        ensureAudioDeviceOpen();
         juce::AudioIODeviceType* target = nullptr;
         for (auto* t : deviceManager.getAvailableDeviceTypes())
         {
@@ -768,13 +885,20 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
                     setup.useDefaultInputChannels = true;
                     setup.inputChannels.setRange (0, 2, true);
                 }
-                const auto e = deviceManager.setAudioDeviceSetup (setup, true);
+                juce::String e;
+                {
+                    juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+                    e = deviceManager.setAudioDeviceSetup (setup, true);
+                }
                 xenLog ("audio backend -> " + target->getTypeName() + (e.isNotEmpty() ? " error: " + e : juce::String (" ok")));
                 if (e.isNotEmpty())
                     error = e;
                 else
                 {
                     bufferRaisedFrom = 0;
+                    settings->removeValue ("bufferAutoRaisedFrom");
+                    settings->removeValue ("bufferAutoRaisedTo");
+                    settings->saveIfNeeded();
                     if (auto xml = deviceManager.createStateXml())
                         xml->writeTo (dataDir.getChildFile ("audio-device.xml"));
                 }
@@ -790,6 +914,15 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
 
 juce::var AudioEngine::setInputMonitor (bool enable)
 {
+    if (enable)
+        ensureAudioDeviceOpen();
+    else if (isAudioDeviceStandby())
+    {
+        inputMonitorEnabled = false;
+        if (inputMonitor != nullptr)
+            inputMonitor->enabled.store (false, std::memory_order_relaxed);
+        return describeBackends();
+    }
     juce::String error;
     auto setup = deviceManager.getAudioDeviceSetup();
     if (enable)
@@ -810,7 +943,10 @@ juce::var AudioEngine::setInputMonitor (bool enable)
                 setup.useDefaultInputChannels = false;
                 setup.inputChannels.clear();
                 setup.inputChannels.setRange (0, 2, true);
-                error = deviceManager.setAudioDeviceSetup (setup, true);
+                {
+                    juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+                    error = deviceManager.setAudioDeviceSetup (setup, true);
+                }
             }
         }
     }
@@ -819,7 +955,10 @@ juce::var AudioEngine::setInputMonitor (bool enable)
         setup.inputDeviceName = {};
         setup.inputChannels.clear();
         setup.useDefaultInputChannels = false;
-        error = deviceManager.setAudioDeviceSetup (setup, true);
+        {
+            juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
+            error = deviceManager.setAudioDeviceSetup (setup, true);
+        }
     }
 
     if (error.isEmpty())
@@ -847,6 +986,8 @@ double AudioEngine::getOutputLatencySeconds() const
 
 juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
 {
+    if (requestedFrames > 0)
+        ensureAudioDeviceOpen();
     juce::String error;
     if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && requestedFrames > 0)
     {
@@ -868,7 +1009,12 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
             setup.bufferSize = chosen;
             error = deviceManager.setAudioDeviceSetup (setup, true);
             xenLog ("native audio buffer -> " + juce::String (chosen) + (error.isNotEmpty() ? " error: " + error : juce::String (" ok")));
-            if (error.isEmpty()) bufferRaisedFrom = 0;
+            if (error.isEmpty())
+            {
+                bufferRaisedFrom = 0;
+                settings->removeValue ("bufferAutoRaisedFrom");
+                settings->removeValue ("bufferAutoRaisedTo");
+            }
             settings->setValue ("bufferMigratedV1", true);
             settings->setValue ("bufferMigratedLinux256", true);
             settings->setValue ("bufferUserChosen", true);
@@ -887,6 +1033,9 @@ juce::var AudioEngine::setNativeBufferSize (int requestedFrames)
         for (int s : d->getAvailableBufferSizes()) avail.add (s);
         o->setProperty ("availableSizes", avail);
     }
+    o->setProperty ("bufferAutoRaised", bufferRaisedFrom > 0);
+    o->setProperty ("bufferUserChosen", settings != nullptr && settings->getBoolValue ("bufferUserChosen", false));
+    if (bufferRaisedFrom > 0) o->setProperty ("bufferRaisedFrom", bufferRaisedFrom);
     o->setProperty ("xruns", (juce::int64) nativeAudio->getOverruns());
     o->setProperty ("burstClamps", (juce::int64) nativeAudio->getBurstClamps());
     o->setProperty ("maxBlockMs", nativeAudio->takeMaxBlockMs());
@@ -931,6 +1080,9 @@ void AudioEngine::restoreState()
             queue->push_back ({ e->getStringAttribute ("kind") == "instrument" ? SlotKind::instrument : SlotKind::insert, d,
                                 e->getBoolAttribute ("bypassed"), e->getStringAttribute ("state") });
     }
+    if (queue->empty())
+        return;
+    ensureAudioDeviceOpen();
     restoring = true;
     const uint64_t gen = ++restoreGeneration;
     auto alive = aliveToken;

@@ -1,0 +1,100 @@
+[
+  {
+    "case": "tone_stretch",
+    "input_sha256": "fbb522acd54650cff4e537b2987579b931b98f29b0e7f8a76943b2377b76a22c",
+    "time": 1.5,
+    "pitch": 1.0,
+    "formant": false,
+    "channels": 1,
+    "metadata": {
+      "freqs": [
+        440
+      ]
+    }
+  },
+  {
+    "case": "chord_compress",
+    "input_sha256": "da81b0c93b68faaf955a62cc1d04f9945ce94bf460bff894f527c58f457de355",
+    "time": 0.75,
+    "pitch": 1.0,
+    "formant": false,
+    "channels": 1,
+    "metadata": {
+      "freqs": [
+        173.3,
+        440,
+        997.5,
+        3103.0
+      ]
+    }
+  },
+  {
+    "case": "transient_stretch",
+    "input_sha256": "7c221fe6d91ac533c9f02da9176bbf5095dba22ea1b417d0aae4617878e72d80",
+    "time": 1.5,
+    "pitch": 1.0,
+    "formant": false,
+    "channels": 1,
+    "metadata": {
+      "onsets": [
+        0.3,
+        0.8,
+        1.3,
+        1.8,
+        2.1
+      ]
+    }
+  },
+  {
+    "case": "tone_pitch",
+    "input_sha256": "fbb522acd54650cff4e537b2987579b931b98f29b0e7f8a76943b2377b76a22c",
+    "time": 1.0,
+    "pitch": 1.5,
+    "formant": false,
+    "channels": 1,
+    "metadata": {
+      "freqs": [
+        660
+      ]
+    }
+  },
+  {
+    "case": "stereo_stretch",
+    "input_sha256": "2492382f6f3b22113be375c2574f8db99705d7cc2398c5558b2404f73b12fd26",
+    "time": 1.5,
+    "pitch": 1.0,
+    "formant": false,
+    "channels": 2,
+    "metadata": {
+      "freqs": [
+        440
+      ],
+      "phase_deg": 60
+    }
+  },
+  {
+    "case": "vowel_pitch_formants",
+    "input_sha256": "a4c84075beebb62ec3c62a7a27987efecabb45fbab6ec75aa9caacd417ba5516",
+    "time": 1.0,
+    "pitch": 1.25,
+    "formant": true,
+    "channels": 1,
+    "metadata": {
+      "freqs": [
+        150,
+        300,
+        450,
+        600,
+        750,
+        900,
+        1050,
+        1200
+      ],
+      "formants": [
+        720,
+        1180,
+        2500
+      ]
+    }
+  }
+]

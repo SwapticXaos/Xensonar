@@ -1549,7 +1549,8 @@ class SpectralPaint{
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
   const wasCold=!this.ed.audioContext||this.ed.audioContext.state!=='running';
-  const ctx=this.ed.audioContext||(this.ed.audioContext=new AC());
+  const ctx=this.ed.ensureAudioContext?.()||this.ed.audioContext||(this.ed.audioContext=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  if(!ctx)return null;
   if(ctx.state==='suspended')await ctx.resume?.();
   const chCount=Math.max(1,channels.length),len=channels[0].length,rate=sr||44100;
   const buf=ctx.createBuffer(chCount,len,rate);
@@ -1829,10 +1830,14 @@ class SpectralPaint{
   });
   this.extractNameInput.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')this.extractNameInput.blur()});
   this.extractPaintBtn=$('button',{type:'button',class:'xwe-extract-paint-btn','data-xwe-extract-paint':'true',title:'Switch straight to the Donor Brush (U) with this extracted timbre armed and ready to paint',onclick:()=>{if(!this.donorSlot){this.notice('Extract a region first (Lasso, Box, or From Mask).',2400);return}this.setTool('donor')}},'Paint →');
+  this.extractFitBtn=$('button',{type:'button','data-xwe-extract-fit':'true',title:'Paint this clip once per continuous painted region. Drag the waveform to choose start and end.',onclick:()=>{
+   const d=this.donors.get(this.donorSlot);if(!d)return;
+   d.timing='fit';this.setTool('donor');this.donorParamChanged();
+  }},'Fit →');
   this.extractSaveBtn=$('button',{type:'button','data-xwe-extract-save':'true',title:'Save this isolated raw audio clip as a permanent Donor Library entry (usable in Donor Brush, Donor Library, Dual Donor Assembly, and Forge)',onclick:()=>this.saveDonorToLibrary()},'Save to Library');
   this.extractForgeBtn=$('button',{type:'button','data-xwe-extract-forge':'true',title:'Send this isolated timbre directly to the Forge Carrier Donor (replaces scrolling down to Extract Timbre)',onclick:()=>this.activateDonorInForge()},'Use in Forge');
   const outTier=$('div',{class:'xwe-donor-tier xwe-donor-tier-fusion xwe-extract-tier-result'});
-  outTier.append(this.extractPlayBtn,this.extractNameInput,this.extractPaintBtn,this.extractSaveBtn,this.extractForgeBtn);
+  outTier.append(this.extractPlayBtn,this.extractNameInput,this.extractPaintBtn,this.extractFitBtn,this.extractSaveBtn,this.extractForgeBtn);
   g.append(modeTier,outTier);
   return g;
  }
@@ -1846,6 +1851,7 @@ class SpectralPaint{
    this.extractNameInput.disabled=!hasSong;
    this.extractNameInput.placeholder=this.extractShape==='lasso'?'Trace freehand lasso on spectrum…':'Drag box on spectrum…';
   }
+  if(this.extractFitBtn)this.extractFitBtn.disabled=!hasAny||!!this.extractBusy;
   if(this.extractPaintBtn)this.extractPaintBtn.disabled=!hasAny;
   if(this.extractSaveBtn)this.extractSaveBtn.disabled=!hasSong||!!this.extractBusy;
   if(this.extractForgeBtn){
@@ -1882,6 +1888,7 @@ class SpectralPaint{
    ['mot','Motion','Motion: the donor\'s band loudness contour — its rhythm and dynamics — is smoothly imposed on your sound without clipping'],
    ['pulse','Pulse','Original pulsing sample-mix variant: keeps the donor at its own fixed pitch (or + Pitch / Match) and pulses it rhythmically inside the song\'s loudness envelope — without melodic pitch-following']],'donorMode','data-xwe-donor-mode','Donor mode',id=>{this.donorMode=id});
   this.donorTiming=seg([['elastic','Elastic','Elastic (default): detects the donor\'s true Attack, Sustain Core and Release and stretches them seamlessly to every carrier note and attack — zero loop clicks, zero static mix-paste'],
+   ['fit','Fit','Fit one donor journey to each continuous painted time region across modes and channels. Leave gaps to restart. Editing the path updates all paint using this donor.'],
    ['loop','Loop','Loop: seamless ping-pong traversal over the donor\'s active body from where you first paint it'],
    ['hits','Hits','Hits: locks the donor\'s attack to every energy transient of the song, pitched or percussive'],
    ['avg','Average','Average: the donor\'s time-averaged timbre without temporal evolution']],'','data-xwe-donor-timing','Donor timing',id=>{const d=this.donors.get(this.donorSlot);if(d){d.timing=id;this.donorParamChanged()}});
@@ -1911,7 +1918,81 @@ class SpectralPaint{
   srcTier.append(this.donorPlayBtn,this.donorPickerBtn,this.donorSelect,this.donorLibBtn,this.donorCapBtn,this.donorMaskBtn,this.donorSave,this.donorForgeBtn,this.donorChainBtn);
   const fuseTier=$('div',{class:'xwe-donor-tier xwe-donor-tier-fusion'});
   fuseTier.append(this.donorModes,this.donorTiming,this.donorFollow,this.donorShape,this.donorVib,this.donorOct,this.donorBlend,...this.donorSliders,this.donorMatch);
-  g.append(srcTier,this.donorChainPromptEl,fuseTier);return g;
+  this.donorFit=this.buildDonorFit();
+  g.append(srcTier,this.donorChainPromptEl,fuseTier,this.donorFit);return g;
+ }
+ buildDonorFit(){
+  const panel=$('div',{class:'xwe-donor-tier xwe-donor-fit',role:'group','aria-label':'Fit donor to painted time'});
+  const wave=$('canvas',{width:480,height:60,title:'Drag from cyan to pink to set the source path. Drag backwards to reverse. Click to hold one frame. Dots mark equal time steps.'});
+  const readout=$('span',{class:'xwe-fit-time'});
+  const current=()=>this.donors.get(this.donorSlot);
+  const edit=patch=>{
+   const d=current();if(!d)return;
+   Object.assign(d,patch);this.donorParamChanged();
+  };
+  const at=e=>{const box=wave.getBoundingClientRect();return clamp((e.clientX-box.left)/Math.max(1,box.width),0,1)};
+  let drag=null;
+  wave.addEventListener('pointerdown',e=>{
+   if(e.button!==0||drag)return;
+   e.preventDefault();wave.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,d:current(),start:at(e)};
+   edit({fitFrom:drag.start,fitTo:drag.start});
+  });
+  const move=e=>{
+   if(drag&&drag.id===e.pointerId&&drag.d===current())edit({fitTo:at(e)});
+  };
+  wave.addEventListener('pointermove',move);
+  wave.addEventListener('pointerup',move);
+  wave.addEventListener('lostpointercapture',()=>{drag=null});
+  const range=(label,key,min,max,step,title)=>{
+   const wrap=$('label',{class:'xwe-paint-slider',title},label);
+   const input=$('input',{type:'range',min,max,step,'data-xwe-donor-param':key});
+   input.addEventListener('input',()=>edit({[key]:Number(input.value)}));
+   wrap.append(input);panel.append(wrap);return input;
+  };
+  panel.append(wave,readout);
+  const from=range('From','fitFrom',0,1,.001,'Start in the donor clip');
+  const to=range('To','fitTo',0,1,.001,'End in the donor clip. Set equal to From to freeze the timbre.');
+  const bend=range('Bend','fitBend',-2,2,.05,'Left spends longer at the end, right lingers at the start. Centre is linear.');
+  panel.append(
+   $('button',{type:'button',onclick:()=>edit({fitFrom:+to.value,fitTo:+from.value,fitBend:-bend.value})},'Reverse'),
+   $('button',{type:'button',onclick:()=>edit({fitTo:+from.value})},'Hold'),
+   $('button',{type:'button',onclick:()=>edit({fitFrom:0,fitTo:1,fitBend:0})},'Full clip')
+  );
+  let source,peaks;
+  panel.sync=d=>{
+   panel.hidden=d?.timing!=='fit';if(panel.hidden)return;
+   const a=d.fitFrom??0,b=d.fitTo??1,k=d.fitBend||0;
+   from.value=a;to.value=b;bend.value=k;
+   const seconds=d.channels[0].length/d.sr,time=x=>(x*seconds).toFixed(3)+'s';
+   readout.textContent=a===b?'Hold '+time(a):time(a)+' → '+time(b);
+   from.setAttribute('aria-valuetext',time(a));to.setAttribute('aria-valuetext',time(b));
+   const ctx=wave.getContext?.('2d');if(!ctx)return;
+   // Cache stereo peaks across pointer events. Native re-extraction replaces the PCM.
+   if(source!==d.channels[0]){
+    source=d.channels[0];peaks=new Float32Array(240);
+    for(const ch of d.channels)for(let i=0;i<ch.length;i++){
+     const x=Math.floor(i*240/ch.length);
+     peaks[x]=Math.max(peaks[x],Math.abs(ch[i]));
+    }
+    const scale=26/Math.max(.00001,...peaks);
+    for(let i=0;i<240;i++)peaks[i]*=scale;
+   }
+   ctx.clearRect(0,0,480,60);
+   const lo=Math.min(a,b),hi=Math.max(a,b);
+   ctx.fillStyle='#283350';ctx.fillRect(lo*480,0,(hi-lo)*480,60);
+   for(let i=0;i<240;i++){
+    ctx.fillStyle=i/240>=lo&&i/240<=hi?'#c4b5fd':'#475569';
+    ctx.fillRect(i*2,30-peaks[i],2,1+2*peaks[i]);
+   }
+   const rate=Math.pow(2,k);
+   for(let i=0;i<=8;i++){
+    const x=2+476*(a+(b-a)*i/(i+rate*(8-i)));
+    ctx.fillStyle=i===0?'#67e8f9':i===8?'#f9a8d4':'#fff';
+    ctx.fillRect(x-2,i===0||i===8?0:28,4,i===0||i===8?60:4);
+   }
+  };
+  return panel;
  }
  setDonorUseChain(use){
   const next=!!use;
@@ -2134,6 +2215,7 @@ class SpectralPaint{
   const d=this.donors.get(this.donorSlot),acc=this.donorAccess(),fixedRoot=d?.follow===false||this.donorMode==='pulse';
   this.donorModes?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweDonorMode===this.donorMode)));
   this.donorTiming?.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.xweDonorTiming===(d?.timing||'elastic')));b.disabled=!d});
+  this.donorFit?.sync(d);
   this.donorSliders?.forEach(x=>x.sync(d));if(this.donorMatch)this.donorMatch.disabled=!d||!fixedRoot;
   for(const [el,key,v] of [[this.donorFollow,'follow',d?.follow===false?'off':'on'],[this.donorShape,'shape',d?.shape||'formant'],[this.donorOct,'octave',d?.octave||'exact'],[this.donorVib,'vibrato',d?.vibrato||'song']])if(el){el.value=v;el.disabled=!d||(key==='follow'?this.donorMode==='pulse':fixedRoot)}
   this.donorCapBtn?.setAttribute('aria-pressed',String(this.tool==='donorExtract'));
@@ -2288,7 +2370,7 @@ class SpectralPaint{
    channels=src.slice(0,2).map(ch=>ch.slice(f0,f1));
    const fade=Math.min(Math.floor(channels[0].length/4),Math.max(16,Math.round(sr*.006)));
    for(const ch of channels)for(let i=0;i<fade;i++){const g=.5-.5*Math.cos(Math.PI*i/fade);ch[i]*=g;ch[ch.length-1-i]*=g}
-   if(this.extractMono&&channels.length>1){const m=new Float32Array(channels[0].length);for(let i=0;i<m.length;i++)m[i]=.5*(channels[0][i]+channels[1][i]);channels=[m]}
+   if(this.extractMono&&channels.length>1)channels=[core.extractMono(channels[0],channels[1])];
   }else{
    const pad=root.__XenDesktop?.isDesktop?8192:core.N,e0=Math.max(0,f0-pad),e1=Math.min(doc.frames,f1+pad);
    nativeExcerpt={start:e0,channels:src.slice(0,2).map(ch=>ch.subarray(e0,e1))};
@@ -2343,14 +2425,14 @@ class SpectralPaint{
   const ed=this.ed,doc=ed.doc,core=P();if(!doc?.frames)return false;
   const sr=doc.sampleRate,sel=doc.selection||{start:0,end:0},maxS=this.donorMaxSec();
   let f0=Math.max(0,Math.round(sel.start||0)),f1=Math.min(doc.frames,Math.round(sel.end||0));
-  if(f1-f0<core.N*2){f0=0;f1=Math.min(doc.frames,Math.round(sr*maxS))}
+  if(f1<=f0){f0=0;f1=Math.min(doc.frames,Math.round(sr*maxS))}
   else if(f1-f0>sr*maxS){f1=f0+Math.round(sr*maxS)}
-  if(f1-f0<core.N*2){this.notice('Selection too short to capture as a donor (need at least ~0.1 s).',2800);return false}
+  if(f1-f0<Math.max(core.HOP*4,Math.round(sr*.06))){this.notice('Selection too short to capture as a donor (need at least ~0.06 s).',2800);return false}
   const src=this.previewChannels()||doc.channels;
   let channels=src.slice(0,2).map(ch=>ch.slice(f0,f1));
   const fade=Math.min(Math.floor(channels[0].length/4),Math.max(16,Math.round(sr*.006)));
   for(const ch of channels)for(let i=0;i<fade;i++){const g=.5-.5*Math.cos(Math.PI*i/fade);ch[i]*=g;ch[ch.length-1-i]*=g}
-  if(this.extractMono&&channels.length>1){const m=new Float32Array(channels[0].length);for(let i=0;i<m.length;i++)m[i]=.5*(channels[0][i]+channels[1][i]);channels=[m]}
+  if(this.extractMono&&channels.length>1)channels=[core.extractMono(channels[0],channels[1])];
   const n=[...this.donors.values()].filter(d=>d.kind==='song').length+1,slot=this.slotId('song_'+n+'_'+Date.now());
   const dur=(f1-f0)/sr,name=`Mask ${n} · ${(f0/sr).toFixed(2)}s +${dur.toFixed(2)}s`;
   this.donors.set(slot,{slot,name,kind:'song',channels,sr,band:null,isolated:false,shapeKind:'mask',timing:'elastic',cents:0,levelDb:0,follow:true,octave:'exact',shape:'formant',vibrato:'song'});
@@ -2436,7 +2518,7 @@ class SpectralPaint{
    if(wantsSkel&&!sk&&!useWorker)sk=this.skel();
    const needSkel=wantsSkel&&!sk&&useWorker;
    const onsets=tm==='hits'?this.hitOnsets(s):(tm==='elastic'||tm==='notes')?(sk?.notes?sk.onsets:(needSkel?null:this.hitOnsets(s))):null;
-   out[slot]={timing:tm,cents:d.cents,levelDb:d.levelDb,anchor:s.donorAnchor?.[slot]??0,follow:fol,octave:d.octave||'exact',shape:d.shape||'formant',vibrato:d.vibrato||'song',needSkel,skel:fol&&sk?{f0:sk.f0,w:sk.w,vAmp:sk.vAmp,vid:sk.vid,age:sk.age,noteLen:sk.noteLen,maxNotes:sk.maxNotes}:null,flux:sk?.flux||null,onsets}}
+   out[slot]={timing:tm,fitFrom:d.fitFrom,fitTo:d.fitTo,fitBend:d.fitBend,cents:d.cents,levelDb:d.levelDb,anchor:s.donorAnchor?.[slot]??0,follow:fol,octave:d.octave||'exact',shape:d.shape||'formant',vibrato:d.vibrato||'song',needSkel,skel:fol&&sk?{f0:sk.f0,w:sk.w,vAmp:sk.vAmp,vid:sk.vid,age:sk.age,noteLen:sk.noteLen,maxNotes:sk.maxNotes}:null,flux:sk?.flux||null,onsets}}
   return out;
  }
  /** Request partials + carrier skeleton asynchronously from the worker's already-computed session analysis (0 ms main-thread block, zero duplicate FFT). */
@@ -3849,7 +3931,8 @@ class SpectralPaint{
   const g=this.geometry(x,y),core=P(),sr=doc.sampleRate,hz=clamp(core.uToHz(g.u,sr),30,sr*.45);
   const oct=clamp(this.loupeOct||LOUPE_OCT_DEF,LOUPE_OCT_MIN,LOUPE_OCT_MAX);
   const half=Math.max(Math.round(sr*(LOUPE_MS_MIN/2000)),Math.round(sr*(this.loupeMs/2000))),t=Math.round(g.frame);
-  const ctx=ed.audioContext||=new AC();
+  const ctx=ed.ensureAudioContext?.()||(ed.audioContext||=(()=>{try{return new AC({latencyHint:'playback'})}catch{return new AC()}})());
+  if(!ctx)return;
   const lp=this.loupe,key=doc.id+'|'+doc.revision+'|'+(this.dirty&&!this.bypassPreview?this.session.renderedVersion:-1);
   if(lp&&!opts.forceSwap&&Math.abs(t-lp.t)<half*.5&&lp.half===half&&lp.key===key){
    ctx.resume?.();
@@ -4207,24 +4290,26 @@ class SpectralPaint{
   const waiting=this._queuedResolvers.length?this._queuedResolvers.splice(0):null;
   this.renderQueued=false;
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
-  const job=++this.job,fields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
+  const job=++this.job,liveFields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
   const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
-  for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
+  for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   let resFn=null;
   const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
   this.sendDonors(s);const donorCfg=this.donorCfg(s);
   const runJsFallback=()=>{
-   if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(fields).flat().map(f=>f.buffer))}
-   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,fields,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+   const cloned={};
+   for(const [name,arr] of Object.entries(liveFields))cloned[name]=arr.map(f=>f.slice());
+   if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields:cloned,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(cloned).flat().map(f=>f.buffer))}
+   else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
   };
-  if(this.canUseNativeMorph(s,fields,engine,donorCfg)){
+  if(this.canUseNativeMorph(s,liveFields,engine,donorCfg)){
    this.workerBusy=true;
    const tok=String(root.__XenDesktop?.token||root.__xenDesktopToken||'');
    let payload=null;
-   try{payload=this.encodeNativeMorphPayload(s,fields,{ipdLock,stn,formantLock,crossMode,bass:true,highBand,onsetReset:true,attackLock:true,exactTime:true})}catch{}
+   try{payload=this.encodeNativeMorphPayload(s,liveFields,{ipdLock,stn,formantLock,crossMode,bass:true,highBand,onsetReset:true,attackLock:true,exactTime:true})}catch{}
    if(payload){
     root.fetch('/__xen_dsp_morph',{method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload}).then(async resp=>{
      if(!resp.ok){
@@ -4234,7 +4319,7 @@ class SpectralPaint{
      const ab=await resp.arrayBuffer(),outLen=s.b-s.a,expectBytes=s.C*outLen*4;
      if(ab.byteLength<expectBytes)throw new Error('short native morph response');
      const channels=[];
-     for(let c=0;c<s.C;c++)channels.push(new Float32Array(ab,c*outLen*4,outLen).slice());
+     for(let c=0;c<s.C;c++)channels.push(new Float32Array(ab,c*outLen*4,outLen));
      const peak=Number(resp.headers.get('x-xen-peak'))||0,nonFinite=Number(resp.headers.get('x-xen-nonfinite'))||0;
      this.onWorker({kind:'result',id:s.id,job,channels,peak,nonFinite});
     }).catch(()=>{
@@ -4906,33 +4991,45 @@ class SpectralPaint{
   const key=[dc.toFixed(3),dr.toFixed(3),L.sx.toFixed(4),L.sy.toFixed(4),L.kx.toFixed(4),L.ky.toFixed(4)].join('|');if(key===L.key)return;L.key=key;
   /* MORPH-LIFT-02 · ELASTIC: the lifted part is pulled out like a rubber band, not cut out and moved. Its ends stay attached at the rim
      of the brush (there the layer lies exactly on the vacated source, so the line never breaks), at the grab it follows the pointer. */
-  const Rc=L.rc,a=L.col-Rc,bR=L.col+Rc,sx=L.sx,sy=L.sy;
-  const del=r=>clamp(dc+L.kx*(r-L.row),-.85*Rc,.85*Rc),ct0=L.col+del(L.row);
-  const knots=r=>{const d=del(r),h=Math.min(.4*Rc,.9*(Rc-Math.abs(d))/sx);return [[a,a],[L.col-h,L.col+d-sx*h],[L.col+h,L.col+d+sx*h],[bR,bR]]};
-  const tInv=(tc,r)=>{if(tc<=a||tc>=bR)return tc;const K=knots(r);for(let j=0;j<3;j++){const [s0,t0_]=K[j],[s1,t1_]=K[j+1];if(tc<=t1_)return s0+(tc-t0_)*(s1-s0)/Math.max(1e-9,t1_-t0_)}return tc};
+  const Rc=L.rc,a=L.col-Rc,bR=L.col+Rc,sx=L.sx,sy=L.sy,lCol=L.col,lRow=L.row,lKx=L.kx,lKy=L.ky,maxD=.85*Rc,maxH=.4*Rc,invSx=1/Math.max(1e-9,sx);
+  const del=r=>clamp(dc+lKx*(r-lRow),-maxD,maxD),ct0=lCol+del(lRow);
+  const tInv=(tc,r)=>{
+   if(tc<=a||tc>=bR)return tc;
+   const d=del(r),h=Math.min(maxH,.9*(Rc-Math.abs(d))*invSx),s1=lCol-h,t1_=lCol+d-sx*h,s2=lCol+h,t2_=lCol+d+sx*h;
+   if(tc<=t1_)return a+(tc-a)*(s1-a)/Math.max(1e-9,t1_-a);
+   if(tc<=t2_)return s1+(tc-t1_)*(s2-s1)/Math.max(1e-9,t2_-t1_);
+   return s2+(tc-t2_)*(bR-s2)/Math.max(1e-9,bR-t2_);
+  };
   /* the bend's curve IS the brush profile: Hardness = how long the pulled part stays flat at the top, the profile (smooth, linear, custom
      curve …) = the shape of its flanks — from the grab out to the rim, on each side */
   const phi=tc=>tc<=a||tc>=bR?0:this.tipKern(tc<ct0?(ct0-tc)/Math.max(1e-6,ct0-a):(tc-ct0)/Math.max(1e-6,bR-ct0));
   const t0=Math.max(0,Math.floor(a)-1),t1=Math.min(M-1,Math.ceil(bR)+1);
-  let qa=Infinity,qb=-Infinity;for(const r of [L.r0,L.r1])for(const f of [0,1])for(const x of [a-ct0,bR-ct0]){const v=L.row+(r-L.row)*(1+(sy-1)*f)+f*(dr+L.ky*x);qa=Math.min(qa,v);qb=Math.max(qb,v)}
+  let qa=Infinity,qb=-Infinity;for(const r of [L.r0,L.r1])for(const f of [0,1])for(const x of [a-ct0,bR-ct0]){const v=lRow+(r-lRow)*(1+(sy-1)*f)+f*(dr+lKy*x);if(v<qa)qa=v;if(v>qb)qb=v}
   const q0=Math.max(0,Math.floor(qa)-1),q1=Math.min(R-1,Math.ceil(qb)+1);
   /* 1. the previous shape of the layer falls back to the state before this stroke */
   const P0=L.prev;
   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
-  /* 2. the layer in its new shape: every target cell reads the mask where it came from (bilinear) */
-  const {c0,r0,w,h,mask}=L,samp=(A,x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;let v=0;
-   for(const [ox,oy,k] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const X=xi+ox,Y=yi+oy;if(k>0&&X>=0&&X<w&&Y>=0&&Y<h)v+=k*A[X*h+Y]}return v};
+  /* 2. the layer in its new shape: every target cell reads the mask where it came from (zero-alloc bilinear) */
+  const {c0,r0,w,h,mask}=L,chans=st.chans,nCh=chans.length,fLg=F[sl.lg],fLx=F[sl.lx],fLy=F[sl.ly],invRm1=1/(R-1);
   let wrote=false;
   if(t0<=t1&&q0<=q1)for(let c=t0;c<=t1;c++){
-   const f=phi(c),S=1+(sy-1)*f,lift=f*(dr+L.ky*(c-ct0));
+   const f=phi(c),invS=1/(1+(sy-1)*f),lift=f*(dr+lKy*(c-ct0)),cOff=c*R;
    for(let r=q0;r<=q1;r++){
-    const rs=L.row+(r-L.row-lift)/S;if(rs<r0-1||rs>r0+h)continue;
+    const rs=lRow+(r-lRow-lift)*invS;if(rs<r0-1||rs>r0+h)continue;
     const cs=tInv(c,rs);if(cs<c0-1||cs>c0+w)continue;
-    for(let k=0;k<st.chans.length;k++){
-     const wv=samp(mask[k],cs-c0,rs-r0);if(!(wv>1e-4))continue;
+    const mx=cs-c0,my=rs-r0,xi=Math.floor(mx),yi=Math.floor(my),fx=mx-xi,fy=my-yi,omx=1-fx,omy=1-fy;
+    const k00=omx*omy,k10=fx*omy,k01=omx*fy,k11=fx*fy;
+    const x0Ok=xi>=0&&xi<w,x1Ok=xi+1>=0&&xi+1<w,y0Ok=yi>=0&&yi<h,y1Ok=yi+1>=0&&yi+1<h;
+    const row0=xi*h,row1=(xi+1)*h;
+    for(let k=0;k<nCh;k++){
+     const A=mask[k];
+     let wv=0;
+     if(x0Ok){if(y0Ok&&k00>0)wv+=k00*A[row0+yi];if(y1Ok&&k01>0)wv+=k01*A[row0+yi+1]}
+     if(x1Ok){if(y0Ok&&k10>0)wv+=k10*A[row1+yi];if(y1Ok&&k11>0)wv+=k11*A[row1+yi+1]}
+     if(!(wv>1e-4))continue;
      if(!st.base.has(c))this.saveCol(c);
-     const ch=st.chans[k],b=st.base.get(c),i=c*R+r;if(wv<b[sl.lg][ch][r])continue;
-     F[sl.lg][ch][i]=wv;F[sl.lx][ch][i]=clamp(c-cs,-400,400);F[sl.ly][ch][i]=clamp((r-rs)/(R-1),-.5,.5);wrote=true;
+     const ch=chans[k],b=st.base.get(c),i=cOff+r;if(wv<b[sl.lg][ch][r])continue;
+     fLg[ch][i]=wv;fLx[ch][i]=clamp(c-cs,-400,400);fLy[ch][i]=clamp((r-rs)*invRm1,-.5,.5);wrote=true;
     }
    }
   }
@@ -5195,11 +5292,12 @@ class SpectralPaint{
   // putImageData copies synchronously. All RGBA bytes are overwritten for each channel.
   const w=c1-c0+1,h=r1-r0+1,names=Object.keys(F);
   const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
-  let img;
+  let img=this._visScratch;
+  if(img&&(img.width!==w||img.height!==h))img=null;
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const g=v.getContext('2d');
-   if(!img)img=g.createImageData(w,h);
+   if(!img)img=this._visScratch=g.createImageData(w,h);
    const px=img.data,G=F.gain[ch],D=F.dy[ch],X=F.dx[ch];
    const FXS=fxNames.map(n=>F[n][ch]),DNS=dnNames.map(n=>F[n][ch]),AD=F.add?.[ch],BL=F.blur?.[ch],GT=F.gate?.[ch],SM=F.smear?.[ch],DG=F.dodge?.[ch],PH=F.phase?.[ch],WD=F.width?.[ch],FZ=F.freeze?.[ch],LVF=F.lv?.[ch],PINF=F.pin?.[ch];
    const LIFT_COLS=[[103,232,249],[244,114,182],[251,191,36],[52,211,153]];
@@ -5398,6 +5496,8 @@ class SpectralPaint{
    const ch=Math.min(ln,s.C-1);
    return liftSlots.map(([lx,ly,lg])=>({x:F[lx][ch],y:F[ly][ch],gain:F[lg][ch]}));
   }):null;
+  const pow10Lvl=this._pow10Lvl||(this._pow10Lvl=(()=>{const t=new Float32Array(256);for(let i=0;i<256;i++)t[i]=Math.pow(10,i/20);return t})());
+  const LOG20=20*Math.LOG10E,LOG40=40*Math.LOG10E;
   for(let x=ux0;x<ux1;x++){
    const fpos=v.start+(x+.5)/W*span,colF=(fpos-(lay.first+core.N/2))/HOP,c0=clamp(Math.floor(colF),0,M-1),c1=Math.min(M-1,c0+1),cf=clamp(colF-c0,0,1),tau=core.taper(lay,clamp(Math.round(colF),0,M-1));
    const a=c0*R,b=c1*R,omcf=1-cf,xOff=x-x0;
@@ -5414,20 +5514,20 @@ class SpectralPaint{
      const gain=(1+(gVal-1)*tau)*(1-lvVal*tau),us=uY[y]-dyVal*tau,fs=fpos-dxVal*tau*HOP;
      const xs=((fs-v.start)*invSpanW)|0,ys=((1-(us-f.lo)*invFw)*laneH)|0;
      let level=0;
-     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+40*Math.log10(gain)),1,255)}
+     if(xs>=0&&xs<W&&ys>=0&&ys<laneH){level=lv[(lnBase+ys)*W+xs];if(level&&gain!==1)level=gain<=1e-6?0:clamp(Math.round(level+LOG40*Math.log(gain)),1,255)}
      if(tau>0&&level){
       if(DG){const d=((DG[a0]*omrf+DG[a1]*rf)*omcf+(DG[b0]*omrf+DG[b1]*rf)*cf)*tau;if(d)level=clamp(Math.round(level+24*d*clamp((level-100)/140,0,1)),1,255)}
-      if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+40*Math.log10(1-g)),1,255)):clamp(Math.round(level+40*Math.log10(1-3*g)),1,255)}
+      if(GT){const g=((GT[a0]*omrf+GT[a1]*rf)*omcf+(GT[b0]*omrf+GT[b1]*rf)*cf)*tau;if(g&&level<220-2*(60-50*Math.abs(g)))level=g>0?(g>=.999?0:clamp(Math.round(level+LOG40*Math.log(1-g)),1,255)):clamp(Math.round(level+LOG40*Math.log(1-3*g)),1,255)}
      }
      if(lifts&&tau>0){/* Space-Lift & Cross-Morph: all active carried layers add as power over the background */
       for(let li=0;li<lifts.length;li++){
        const lift=lifts[li],LG=lift.gain,lgv=((LG[a0]*omrf+LG[a1]*rf)*omcf+(LG[b0]*omrf+LG[b1]*rf)*cf)*tau;
        if(lgv>1e-3){const LX=lift.x,LY=lift.y,lxv=((LX[a0]*omrf+LX[a1]*rf)*omcf+(LX[b0]*omrf+LX[b1]*rf)*cf)*tau,lyv=((LY[a0]*omrf+LY[a1]*rf)*omcf+(LY[b0]*omrf+LY[b1]*rf)*cf)*tau;
         const xs2=((fpos-lxv*HOP-v.start)*invSpanW)|0,ys2=((1-(uY[y]-lyv-f.lo)*invFw)*laneH)|0;
-        if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+40*Math.log10(lgv);if(l2>0)level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,l2/20))),1,255):clamp(Math.round(l2),1,255)}}}
+        if(xs2>=0&&xs2<W&&ys2>=0&&ys2<laneH){let l2=lv[(lnBase+ys2)*W+xs2];if(l2){l2=l2+LOG40*Math.log(lgv);if(l2>0){const l2i=l2>=255?255:(l2+.5)|0;level=level?clamp(Math.round(LOG20*Math.log(pow10Lvl[level]+pow10Lvl[l2i])),1,255):clamp(l2i,1,255)}}}}
       }
      }
-     if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(20*Math.log10(ad*densY[y])+127.5);level=level?clamp(Math.round(20*Math.log10(Math.pow(10,level/20)+Math.pow(10,la/20))),1,255):clamp(Math.round(la),1,255)}}
+     if(AD&&tau>0){const ad=((AD[a0]*omrf+AD[a1]*rf)*omcf+(AD[b0]*omrf+AD[b1]*rf)*cf)*tau;if(ad>1e-4){const la=2*(LOG20*Math.log(ad*densY[y])+127.5);if(la>0){const lai=la>=255?255:(la+.5)|0;level=level?clamp(Math.round(LOG20*Math.log(pow10Lvl[level]+pow10Lvl[lai])),1,255):clamp(lai,1,255)}}}
      let fxTint=0;
      if(hasFx&&tau>0){
       const pxIdx=(lnBase+y)*W+x;
@@ -5637,7 +5737,7 @@ class SpectralPaint{
    const msLbl=this.loupeMs>=1000?(this.loupeMs/1000).toFixed(1)+'s':this.loupeMs+'ms',octLbl=full?'Full':(lp.oct||this.loupeOct).toFixed(1)+' oct';
    ctx.fillText(`listening · ${msLbl} · ${octLbl}`,x0+2*k,Math.max(laneTop+11*k,y0-2*k));ctx.restore();
   }
-  this.updateCursorImmediate(geo,true);
+  this.updateCursorImmediate(geo,!this.stroke);
  }
  usesFastSprite(tool=this.tool){return FAST_SPRITE_TOOLS.has(tool)}
  clearHwCursor(extraCanvas=null){
@@ -5817,6 +5917,8 @@ class SpectralPaint{
   const dw=(sw/sw0)*lw,dh=(sh/sh0)*lh;
   const liveOv=lensSrc.overlay&&lensSrc.overlay.style?.display==='block'&&lensSrc.overlay.width===cw&&lensSrc.overlay.height===ch?lensSrc.overlay:null;
   if(cm==='complement'){
+   const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&root.__XenDesktop?.shell!=='chromium'&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+   if(isLinuxDesktop)return false;
    /* Single-read GPU patch: copy srcCanvas (+ liveOv) ONCE into tiny local _starPatchCanvas,
       so WebKitGTK never reads the large spectrogram canvas twice per frame. */
    let patch=this._starPatchCanvas;
@@ -6096,7 +6198,9 @@ class SpectralPaint{
   // clip to a locked channel. Use the same clipped sprite as the browser.
   const needsClip=cx<0||cx>=rect.width||cy<0||cy>=rect.height||
    (activeLane!=null&&(relY<pad||relY+pad>laneH));
-  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=124?this.buildHwCursorCss(info,tool):'';
+  const isLinuxDesktop=Boolean(root.__XenDesktop?.isDesktop)&&root.__XenDesktop?.shell!=='chromium'&&/Linux/i.test((root.navigator&&(root.navigator.platform||root.navigator.userAgent))||'');
+  const maxHwCursorPx=isLinuxDesktop?48:124;
+  const hwCss=Boolean(root.__XenDesktop?.isDesktop)&&!needsClip&&!info.isLens&&pad*2<=maxHwCursorPx?this.buildHwCursorCss(info,tool):'';
   if(hwCss){
    /* Use the desktop's CSS cursor path where possible. Actual latency depends on the compositor. */
    this.applyHwCursor(canvas,hwCss,this._spriteKey);

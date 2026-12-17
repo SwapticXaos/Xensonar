@@ -5,14 +5,16 @@ if(!wave)return;
 const XNO_INTRO_SECONDS=15;
 const colors={peak:'#5fe3f7',core:'#d7fbff',body:'rgba(34,211,238,.24)',bodyEdge:'rgba(34,211,238,.08)',noise:'rgba(94,215,240,.42)'};
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
-let overlay=null,stage=null,canvas=null,mask=null,ctx=null,cacheKey='',raf=0,last=0,started=performance.now(),visible=true,frames=0,watcher=null,wasOffline=false,dismissed=false,shuttingDown=false,offTimer=0,powerOn=true;
+let overlay=null,stage=null,canvas=null,mask=null,ctx=null,cacheKey='',raf=0,last=0,started=performance.now(),visible=true,frames=0,watcher=null,resizeObs=null,layoutDirty=true,cachedW=0,cachedH=0,cachedDpr=1,wasOffline=false,dismissed=false,shuttingDown=false,offTimer=0,powerOn=true;
 function stop(){if(raf){cancelAnimationFrame(raf);raf=0}}
 function layout(){
  if(!canvas)return false;
+ if(!layoutDirty&&ctx&&mask&&cachedW>0&&cachedH>0)return true;
  const box=canvas.getBoundingClientRect();
  if(box.width<2||box.height<2)return false;
  const width=Math.max(1,Math.min(1100,Math.round(box.width))),height=Math.max(8,Math.min(580,Math.round(box.height)));
  const dpr=Math.min(2,window.devicePixelRatio||1),key=`${width},${height},${dpr}`;
+ cachedW=width;cachedH=height;cachedDpr=dpr;layoutDirty=false;
  if(key!==cacheKey){
   cacheKey=key;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   ctx=canvas.getContext('2d');
@@ -32,8 +34,7 @@ function tick(now){
  const t=reduced?(isIntro?0:wave.IDLE.sweep+.15):(isIntro?elapsed:elapsed-XNO_INTRO_SECONDS);
  const cycleT=reduced?wave.IDLE.sweep+.15:t%wave.IDLE_CYCLE;
  const head=reduced?1:Math.min(1,cycleT/wave.IDLE.sweep);
- const width=canvas.width/Math.min(2,window.devicePixelRatio||1),height=canvas.height/Math.min(2,window.devicePixelRatio||1);
- wave.drawTrack({ctx,width,height,dpr:Math.min(2,window.devicePixelRatio||1),time:t,cycleT,head,mode:elapsed<XNO_INTRO_SECONDS?'baseline':'idle',mask,peaks:null,colors,seed:13,gain:1,muted:false,gridXs:[],frame:Math.round(now/33.333)});
+ wave.drawTrack({ctx,width:cachedW,height:cachedH,dpr:cachedDpr,time:t,cycleT,head,mode:elapsed<XNO_INTRO_SECONDS?'baseline':'idle',mask,peaks:null,colors,seed:13,gain:1,muted:false,gridXs:[],frame:Math.round(now/33.333)});
  overlay.dataset.phase=isIntro?'baseline':'no-signal';
  frames++;if(!reduced)schedule();
 }
@@ -56,7 +57,7 @@ function shutOff(){
  },reduced?0:295);
 }
 function attach(target){
- if(overlay&&overlay.parentElement!==target){stop();watcher?.unobserve(overlay);overlay.remove();overlay=null;clearTimeout(offTimer);dismissed=false;shuttingDown=false}
+ if(overlay&&overlay.parentElement!==target){stop();watcher?.unobserve(overlay);resizeObs?.disconnect();resizeObs=null;overlay.remove();overlay=null;clearTimeout(offTimer);dismissed=false;shuttingDown=false}
  if(overlay)return;
  overlay=document.createElement('div');
  overlay.className='xno-idle-overlay';overlay.id='xno-idle';
@@ -74,21 +75,26 @@ function attach(target){
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopImmediatePropagation();shutOff()}
  });
- target.appendChild(overlay);watcher?.observe(overlay);canvas=overlay.querySelector('canvas');mask=ctx=null;cacheKey='';started=performance.now();last=0;
+ target.appendChild(overlay);watcher?.observe(overlay);canvas=overlay.querySelector('canvas');mask=ctx=null;cacheKey='';layoutDirty=true;cachedW=0;cachedH=0;started=performance.now();last=0;
+ if(typeof ResizeObserver==='function'&&canvas){
+  resizeObs=new ResizeObserver(()=>{if(!powerOn){layoutDirty=true;schedule()}});
+  resizeObs.observe(canvas);
+ }
  schedule();
 }
 // XNO-09: The React Live Room stage owns this idle display's lifecycle.
 // No global subtree observer, 1-second polling, or Canvas/RAF survives Power On.
-function onVisibility(){if(powerOn)return;if(document.hidden)stop();else{cacheKey='';schedule()}}
-function onResize(){if(powerOn)return;cacheKey='';schedule()}
+function onVisibility(){if(powerOn)return;if(document.hidden)stop();else{layoutDirty=true;cacheKey='';schedule()}}
+function onResize(){if(powerOn)return;layoutDirty=true;cacheKey='';schedule()}
 function dispose(){
  stop();clearTimeout(offTimer);offTimer=0;
  watcher?.disconnect();watcher=null;
+ resizeObs?.disconnect();resizeObs=null;
  document.removeEventListener('visibilitychange',onVisibility);
  window.removeEventListener('resize',onResize);
  if(overlay){overlay.remove();overlay=null}
  if(canvas){canvas.width=0;canvas.height=0}
- canvas=null;ctx=null;mask=null;cacheKey='';stage=null;
+ canvas=null;ctx=null;mask=null;cacheKey='';layoutDirty=true;cachedW=0;cachedH=0;stage=null;
  visible=true;wasOffline=false;dismissed=false;shuttingDown=false;
 }
 function setPower(nextPowerOn){
@@ -108,7 +114,7 @@ function setPower(nextPowerOn){
  attach(stage);wasOffline=true;
  document.addEventListener('visibilitychange',onVisibility);
  window.addEventListener('resize',onResize,{passive:true});
- document.fonts?.ready?.then(()=>{if(!powerOn){cacheKey='';schedule()}});
+ document.fonts?.ready?.then(()=>{if(!powerOn){layoutDirty=true;cacheKey='';schedule()}});
 }
 function detach(){powerOn=true;dispose()}
 window.__xnoIdlePrototype={setPower,detach,inspect:()=>({

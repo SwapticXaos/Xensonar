@@ -58,6 +58,7 @@
     rejectedPcmUploads: 0,
     releasedResources: 0,
     binaryBlobs: 0,
+    bypassedUploads: 0,
   };
 
   function notifyUploadError(payload) {
@@ -83,6 +84,20 @@
     return new Float32Array(u.buffer, 0, u.length >> 2);
   };
 
+  let sessionClosedOnUnload = false;
+  function closeSessionOnUnload(ev) {
+    if (sessionClosedOnUnload || (ev && ev.persisted)) return;
+    if (!hooked) return;
+    const b = backend();
+    if (!b) return;
+    sessionClosedOnUnload = true;
+    try { b.emitEvent('xenNativeAudio', { t: 'closeSession', s: session }); } catch (_) {}
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', closeSessionOnUnload);
+    window.addEventListener('beforeunload', closeSessionOnUnload);
+  }
+
   function hook() {
     const b = backend();
     if (!b) return false;
@@ -91,8 +106,16 @@
       b.addEventListener('xenNativeAudio', (events) => {
         const shim = window.__xenNativeAudioShim;
         if (!shim || !Array.isArray(events)) return;
-        for (const e of events) if ((e.type === 'analyser' || e.type === 'pcm') && typeof e.data === 'string') e.data = fromB64(e.data);
-        shim.dispatch(events);
+        const accepted = [];
+        for (const e of events) {
+          if (!e || typeof e !== 'object') continue;
+          // Drop stale context-bound events from an older page session (e.g. reload reusing cid=1).
+          // Global events without `ctx` (such as `type: 'latency'`) always pass through.
+          if (e.ctx !== undefined && e.s !== session) continue;
+          if ((e.type === 'analyser' || e.type === 'pcm') && typeof e.data === 'string') e.data = fromB64(e.data);
+          accepted.push(e);
+        }
+        if (accepted.length > 0) shim.dispatch(accepted);
       });
     }
     return true;
@@ -189,10 +212,24 @@
     if (ctx.resources.delete(id)) stats.releasedResources++;
   }
 
-  function discardDependentsUntilClose(ctx) {
+  function setsOverlap(arr, set) {
+    if (!arr || !set || set.size === 0) return false;
+    for (let i = 0; i < arr.length; i++) if (set.has(arr[i])) return true;
+    return false;
+  }
+
+  function addAll(set, arr) {
+    if (!arr) return;
+    for (let i = 0; i < arr.length; i++) set.add(arr[i]);
+  }
+
+  function discardDependentsUntilClose(ctx, failedId) {
     let discarded = 0;
     const abortedIds = [];
     const kept = [];
+    const failedRes = new Set();
+    if (failedId != null) failedRes.add(failedId);
+    const poisonedNodes = new Set();
     let sawClose = false;
     for (const item of ctx.queue) {
       if (item.kind === 'close') {
@@ -201,13 +238,29 @@
       } else if (sawClose) {
         kept.push(item);
       } else if (item.kind === 'releaseResource') {
-        releaseTrackedResource(ctx, item.id);
-      } else {
-        if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
-          releasePcmSnapshot(item);
-          markResource(ctx, item.id, item.version, 'aborted', false);
-          abortedIds.push({ id: item.id, version: item.version });
+        if (failedId == null || failedRes.has(item.id)) {
+          releaseTrackedResource(ctx, item.id);
+        } else {
+          kept.push(item);
         }
+      } else if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') {
+        releasePcmSnapshot(item);
+        markResource(ctx, item.id, item.version, 'aborted', false);
+        failedRes.add(item.id);
+        abortedIds.push({ id: item.id, version: item.version });
+        discarded++;
+      } else if (item.kind === 'msg' && item.resourceScoped && !item.barrier) {
+        const dependsOnFailed = setsOverlap(item.deps, failedRes)
+          || setsOverlap(item.releases, failedRes)
+          || setsOverlap(item.nodes, poisonedNodes)
+          || setsOverlap(item.refs, poisonedNodes);
+        if (dependsOnFailed) {
+          addAll(poisonedNodes, item.nodes);
+          discarded++;
+        } else {
+          kept.push(item);
+        }
+      } else {
         discarded++;
       }
     }
@@ -294,7 +347,7 @@
         markResource(ctx, op.id, op.version, 'ready', true);
       } else {
         markResource(ctx, op.id, op.version, 'failed', false);
-        const abortedIds = discardDependentsUntilClose(ctx);
+        const abortedIds = discardDependentsUntilClose(ctx, op.id);
         notifyUploadError({ session, cid: ctx.cid, id: op.id, version: op.version, seq: op.seq, abortedIds });
       }
       drainContext(ctx);
@@ -309,49 +362,112 @@
       scheduleHookPoll();
       return;
     }
-    while (!ctx.inFlight && ctx.queue.length > 0) {
-      const head = ctx.queue[0];
-      if (head.kind === 'asyncUpload') {
-        if (ctx.closed) {
-          ctx.queue.shift();
-          releasePcmSnapshot(head);
-          stats.discardedOnClose++;
-          continue;
-        }
-        if (!canAcquireBudget(head.byteLength)) {
-          scheduleWaiting(ctx.cid);
+    if (ctx.queue.length === 0) return;
+
+    const blockedRes = new Set();
+    const usedRes = new Set();
+    const blockedNodes = new Set();
+    const usedNodes = new Set();
+    if (ctx.inFlight) blockedRes.add(ctx.inFlight.id);
+
+    const nextQueue = [];
+    let sawLegacyBarrier = false;
+    let needsWaiting = false;
+
+    for (let i = 0; i < ctx.queue.length; i++) {
+      const item = ctx.queue[i];
+
+      if (item.kind === 'close') {
+        if (!ctx.inFlight && nextQueue.length === 0) {
+          emitNow(item.msg);
+          ctx.resources.clear();
+          contexts.delete(ctx.cid);
           return;
         }
-        ctx.queue.shift();
-        startAsyncUpload(ctx, head);
-        return;
+        nextQueue.push(item);
+        sawLegacyBarrier = true;
+        continue;
       }
-      ctx.queue.shift();
-      if (head.kind === 'msg') {
-        if (ctx.closed) { stats.discardedOnClose++; continue; }
-        emitNow(head.msg);
-      } else if (head.kind === 'syncUpload') {
-        if (ctx.closed) {
-          releasePcmSnapshot(head);
-          stats.discardedOnClose++;
+
+      if (ctx.closed) {
+        if (item.kind === 'asyncUpload' || item.kind === 'syncUpload') releasePcmSnapshot(item);
+        stats.discardedOnClose++;
+        continue;
+      }
+
+      if (item.kind === 'asyncUpload') {
+        if (!ctx.inFlight && !sawLegacyBarrier && !usedRes.has(item.id) && !blockedRes.has(item.id)) {
+          if (canAcquireBudget(item.byteLength)) {
+            startAsyncUpload(ctx, item);
+            blockedRes.add(item.id);
+            continue;
+          }
+          needsWaiting = true;
+        }
+        blockedRes.add(item.id);
+        nextQueue.push(item);
+        continue;
+      }
+
+      if (item.kind === 'syncUpload') {
+        if (!ctx.inFlight && !sawLegacyBarrier && !usedRes.has(item.id) && !blockedRes.has(item.id)) {
+          try {
+            syncUploadBuffer(ctx.cid, item.id, item.sr, item.len, item.chans);
+          } finally {
+            releasePcmSnapshot(item);
+          }
+          stats.completedUploads++;
+          markResource(ctx, item.id, item.version, 'ready', true);
           continue;
         }
-        try {
-          syncUploadBuffer(ctx.cid, head.id, head.sr, head.len, head.chans);
-        } finally {
-          releasePcmSnapshot(head);
-        }
-        stats.completedUploads++;
-        markResource(ctx, head.id, head.version, 'ready', true);
-      } else if (head.kind === 'releaseResource') {
-        releaseTrackedResource(ctx, head.id);
-      } else if (head.kind === 'close') {
-        emitNow(head.msg);
-        ctx.resources.clear();
-        contexts.delete(ctx.cid);
-        return;
+        blockedRes.add(item.id);
+        nextQueue.push(item);
+        continue;
       }
+
+      if (item.kind === 'releaseResource') {
+        if (!sawLegacyBarrier && !blockedRes.has(item.id) && !usedRes.has(item.id)) {
+          releaseTrackedResource(ctx, item.id);
+          continue;
+        }
+        nextQueue.push(item);
+        continue;
+      }
+
+      if (item.kind === 'msg') {
+        if (item.resourceScoped && !item.barrier) {
+          const blocked = sawLegacyBarrier
+            || setsOverlap(item.deps, blockedRes)
+            || setsOverlap(item.nodes, blockedNodes)
+            || setsOverlap(item.refs, blockedNodes)
+            || setsOverlap(item.releases, blockedRes)
+            || setsOverlap(item.releases, usedRes)
+            || setsOverlap(item.releases, usedNodes);
+          if (!blocked) {
+            if (ctx.inFlight || nextQueue.length > 0) stats.bypassedUploads++;
+            emitNow(item.msg);
+            continue;
+          }
+          addAll(blockedNodes, item.nodes);
+          addAll(usedNodes, item.refs);
+          addAll(usedRes, item.deps);
+          nextQueue.push(item);
+          continue;
+        }
+        if (!ctx.inFlight && !sawLegacyBarrier && nextQueue.length === 0) {
+          emitNow(item.msg);
+          continue;
+        }
+        sawLegacyBarrier = true;
+        nextQueue.push(item);
+        continue;
+      }
+
+      nextQueue.push(item);
     }
+
+    ctx.queue = nextQueue;
+    if (needsWaiting) scheduleWaiting(ctx.cid);
   }
 
   function drainWaiting() {
@@ -376,13 +492,22 @@
       return { sampleRate: sr, baseLatency: 128 / sr, outputLatency: info.outputLatency || 0, channels: 2, worklets: !!info.worklets };
     },
     // non-ASCII only occurs inside JSON strings; \uXXXX keeps it intact through the web view's ASCII message path
-    post(cid, text) {
+    post(cid, text, meta) {
       const ctx = getContext(cid, true);
       if (ctx.closed) return;
       const j = /[^\x00-\x7f]/.test(text)
         ? text.replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
         : text;
-      ctx.queue.push({ kind: 'msg', seq: ++ctx.seq, msg: { t: 'post', c: cid, j } });
+      const entry = { kind: 'msg', seq: ++ctx.seq, msg: { t: 'post', c: cid, j } };
+      if (meta && meta.resourceScoped) {
+        entry.resourceScoped = true;
+        entry.barrier = !!meta.barrier;
+        entry.deps = meta.deps || null;
+        entry.nodes = meta.nodes || null;
+        entry.refs = meta.refs || null;
+        entry.releases = meta.releases || null;
+      }
+      ctx.queue.push(entry);
       drainContext(ctx);
     },
     upload(cid, id, sr, len, chans) {
@@ -516,6 +641,13 @@
       ctx.queue.push({ kind: 'close', seq: ++ctx.seq, msg: { t: 'close', c: cid } });
       drainContext(ctx);
       drainWaiting();
+    },
+    isResourcePending(cid, id) {
+      const ctx = contexts.get(cid);
+      if (!ctx || ctx.closed) return false;
+      if (ctx.inFlight && ctx.inFlight.id === id) return true;
+      const r = ctx.resources.get(id);
+      return !!(r && !r.ready && (r.state === 'queued' || r.state === 'uploading'));
     },
     releaseResource(cid, id) {
       const ctx = contexts.get(cid);

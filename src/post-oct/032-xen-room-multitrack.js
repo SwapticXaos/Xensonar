@@ -174,6 +174,7 @@ function requestAudio(entry){if(!entry)return null;const size=entry.blob?.size??
    r.buffer=globalThis.__XenAudioDecode?.decode
     ?await globalThis.__XenAudioDecode.decode(blob,{name:fresh.name||'',type:blob.type||''})
     :await new (globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext)(1,1,48000).decodeAudioData(await blob.arrayBuffer());
+   if(r.buffer&&typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(r.buffer,1);
    r.peaks=computePeaks(r.buffer);r.status='ready';
   }catch(e){r.status='error';r.error=String(e?.message||e).slice(0,160)}finally{audioNotify()}})();return r}
 /* ROOM4-05: one quiet line of facts about the clip's source audio, e.g. "Stereo · 48 kHz · 00:12.8". */
@@ -227,7 +228,7 @@ function requestVariant(plan,buffer){
      catch(e){if(attempt<6&&/capacity busy/i.test(String(e?.message||e))){await new Promise(ok=>setTimeout(ok,700));continue}throw e}
     }
    }
-   try{const out=new AudioBuffer({numberOfChannels:plan.ch,length:plan.out,sampleRate:plan.sr});data.forEach((d,i)=>out.copyToChannel(d,i));row.buffer=out;row.status='ready'}finally{release?.()}
+   try{const out=new AudioBuffer({numberOfChannels:plan.ch,length:plan.out,sampleRate:plan.sr});data.forEach((d,i)=>out.copyToChannel(d,i));if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(out,1);row.buffer=out;row.status='ready'}finally{release?.()}
    // keep RAM bounded by count and byte budget: drop least recently used finished variants
    trimAudioCache(variants,24,128*1024*1024,row);
   }catch(e){row.status='error';row.error=String(e?.message||e).slice(0,160)}finally{audioNotify();for(const f of variantListeners)f()}})();
@@ -332,6 +333,7 @@ function reverbIR(ctx,size){const sr=ctx.sampleRate,n=Math.max(64,Math.round(cla
   for(let i=pre;i<n;i++){seed=(seed+0x6d2b79f5)>>>0;let x=Math.imul(seed^(seed>>>15),1|seed);x=(x+Math.imul(x^(x>>>7),61|x))^x;const w=(((x^(x>>>14))>>>0)/4294967296)*2-1;
    const u=(i-pre)/(n-pre),k=.25+.7*u;lp+=(w-lp)*(1-k);const v=lp*Math.pow(1-u,2)*Math.exp(-3.2*u);d[i]=v;energy+=v*v}
   const g=energy>0?.5/Math.sqrt(energy):0;for(let i=pre;i<n;i++)d[i]*=g}
+ if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buf,1);
  return buf}
 const echoTime=(f,spb)=>clamp(f.echoBeats*spb,.005,4);
 function fxTailSec(project){let tail=0;const any=project.tracks.some(t=>t.solo),spb=60/project.bpm;

@@ -210,3 +210,17 @@ forge_emilia_carrier_worker.test.cjs
 wave_spectral_paint_live_rev.test.cjs
 starter_demos_sync.test.cjs
 desktop_selftest_native_signal.test.cjs
+rfl_exactly_once.test.cjs
+fluid01_clock_devicewatch.test.cjs
+fluid02_03_resource_transport.test.cjs
+fluid04_07_engine_isolation.test.cjs
+fluid08_12_workflow_feel.test.cjs
+desktop_chromium_shell_and_brakes.test.cjs
+megacook_perf_and_play_agent.test.cjs
+desktop_10x_linux_fluidity.test.cjs
+megacook_10x_upgrades.test.cjs
+desktop_slim_updater_and_ux.test.cjs
+donor_brush_dsp_and_chain.test.cjs
+donor_library_coupling.test.cjs
+spectral_donor_extract.test.cjs
+spaint_timbre_dna_and_staged_boot.test.cjs

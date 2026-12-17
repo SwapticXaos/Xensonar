@@ -4,6 +4,8 @@
 #undef NDEBUG // Keep the numeric checks active in Release CTest runs.
 #endif
 #include "../xg_extract.h"
+#include "../xg_fft.h"
+#include "../xg_offline_pool.h"
 #include "../xg_morph.h"
 #include "../xg_spectrogram.h"
 #include "../xg_stretch.h"
@@ -14,6 +16,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <random>
@@ -113,6 +116,119 @@ void stretch()
     assert (workerReached && cancelledInWorker.cancelled && cancelledInWorker.channels.empty());
 }
 
+// Synthetic vowel-like harmonic stack. Formant lock should restore energy
+// around 2.5 kHz instead of translating the entire envelope with pitch.
+void stretchFormants()
+{
+    constexpr int sr = 48000, count = 57600, fftSize = 8192;
+    constexpr double pi = std::numbers::pi;
+    std::vector<float> src (count, 0.0f);
+    for (int h = 1; h < 80; ++h)
+    {
+        const double hz = h * 120.0;
+        const auto bell = [&] (double f, double bw)
+        {
+            const double x = (hz - f) / bw;
+            return std::exp (-0.5 * x * x);
+        };
+        const double amplitude = (bell (720, 120) + bell (1180, 150) + bell (2500, 220))
+                               / std::pow (static_cast<double> (h), 0.35);
+        for (int i = 0; i < count; ++i)
+            src[i] += static_cast<float> (amplitude * std::sin (2 * pi * hz * i / sr + h * 0.73));
+    }
+    const auto peak = std::abs (*std::max_element (src.begin(), src.end(),
+        [] (float a, float b) { return std::abs (a) < std::abs (b); }));
+    for (int i = 0; i < count; ++i)
+    {
+        const double fade = std::sin (0.5 * pi * std::min (1.0, std::min (i, count - 1 - i) / 1440.0));
+        src[i] *= static_cast<float> (0.65 * fade * fade / peak);
+    }
+    auto upperBand = [&] (const std::vector<float>& x)
+    {
+        std::vector<double> re (fftSize), im (fftSize, 0.0);
+        for (int i = 0; i < fftSize; ++i)
+            re[i] = x[x.size() / 2 - fftSize / 2 + i] * (0.5 - 0.5 * std::cos (2 * pi * i / fftSize));
+        const xg::FftPlan plan (fftSize);
+        plan.run (re.data(), im.data());
+        double total = 0.0, band = 0.0;
+        for (int k = 1; k < fftSize / 2; ++k)
+        {
+            const double power = re[k] * re[k] + im[k] * im[k];
+            total += power;
+            const double hz = static_cast<double> (k) * sr / fftSize;
+            if (hz >= 2150 && hz <= 2850) band += power;
+        }
+        return 10 * std::log10 (band / total);
+    };
+
+    auto& pool = xg::OfflinePool::global();
+    const auto previousLimit = pool.concurrencyLimit();
+    pool.setConcurrencyLimit (1);
+    xg::StretchOptions opt;
+    opt.pitch = 1.25;
+    const auto off = xg::stretchHybrid ({src, src}, sr, opt);
+    opt.formant = true;
+    const auto one = xg::stretchHybrid ({src, src}, sr, opt);
+    pool.setConcurrencyLimit (4);
+    const auto four = xg::stretchHybrid ({src, src}, sr, opt);
+    pool.setConcurrencyLimit (previousLimit);
+    assert (!one.cancelled && one.channels.size() == 2 && one.channels[0].size() == src.size());
+    assert (one.channels == four.channels && one.onsets == four.onsets);
+    assert (one.channels[0] == one.channels[1]);
+    assert (std::all_of (one.channels[0].begin(), one.channels[0].end(),
+                         [] (float v) { return std::isfinite (v); }));
+    const double original = upperBand (src);
+    const double uncorrected = upperBand (off.channels[0]);
+    const double corrected = upperBand (one.channels[0]);
+    std::cout << "Upper formant relative power (dB): " << original << " / "
+              << uncorrected << " / " << corrected << '\n';
+    assert (std::abs (corrected - original) < std::abs (uncorrected - original));
+    assert (corrected > original - 8.0);
+}
+
+// Exercise attack placement in the PCM returned by the native entry point.
+// Uneven spacing exposes proportional timing drift when the gaps are stretched.
+void stretchTransients()
+{
+    constexpr int sampleRate = 48000, count = 57600;
+    constexpr int attacks[] { 6720, 11520, 24480, 33120, 51840 };
+    std::vector<float> input (count, 0.0f);
+    std::mt19937 random (16713);
+    for (int attack : attacks)
+    {
+        for (int i = 0; i < 384; ++i)
+        {
+            const double noise = 2.0 * random() / std::mt19937::max() - 1.0;
+            input[attack + i] = static_cast<float> (0.18 * noise * std::exp (-i / 80.0));
+        }
+        input[attack] = 0.55f;
+    }
+
+    for (double ratio : { 0.65, 1.5 })
+    {
+        xg::StretchOptions opt;
+        opt.time = ratio;
+        const auto result = xg::stretchHybrid ({ input }, sampleRate, opt);
+        assert (!result.cancelled && result.channels.size() == 1);
+        assert (result.channels[0].size() == static_cast<size_t> (std::lround (count * ratio)));
+        assert (result.onsets.size() == std::size (attacks));
+        int worstOffset = 0;
+        const auto& output = result.channels[0];
+        for (int attack : attacks)
+        {
+            const int expected = static_cast<int> (std::lround (attack * ratio));
+            const int start = expected - 900;
+            const auto peak = std::max_element (output.begin() + start, output.begin() + expected + 900,
+                [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            const int offset = std::abs (static_cast<int> (peak - output.begin()) - expected);
+            worstOffset = std::max (worstOffset, offset);
+            assert (std::abs (*peak) > 0.1f);
+        }
+        std::cout << "Stretch attack peak offset in samples (" << ratio << "x): " << worstOffset << std::endl;
+        assert (worstOffset <= 192); // 4 ms at 48 kHz
+    }
+}
+
 void extract()
 {
     xg::ExtractRequest req;
@@ -185,6 +301,8 @@ int main()
     morphNoise();
     spectrogram();
     stretch();
+    stretchFormants();
+    stretchTransients();
     extract();
     timbre();
     std::cout << "Offline kernel checks passed\n";

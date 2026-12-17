@@ -141,12 +141,12 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  for(let c=0;c<cs.length;c++){
   const ch=cs.length===1?'MONO':c?'R':'L',isHover=hover?.canvas===ctx.canvas&&hover?.channel===ch;
   const selected=editor?.channel==='all'||editor?.channel===ch;
-  if(spectral){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=3}
   ctx.fillStyle=isHover?'#ffffff':selected?(c?'#e5cfff':'#b5f0ff'):'#72809a';
   const compact=lane<24;
   const fontPx=compact?(isHover?Math.max(10,Math.round(lane*.68)):Math.max(8,Math.round(lane*.54))):(isHover?16:11);
   const labelY=compact?lane*c+Math.max(fontPx,Math.round(lane*.76)):lane*c+18;
   ctx.font=`700 ${fontPx}px system-ui`;
+  if(spectral){ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(ch,24,labelY)}
   ctx.fillText(ch,24,labelY);
  }
  ctx.restore();return true;
@@ -830,12 +830,21 @@ class Editor{
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',cancel,true);root.addEventListener('lostpointercapture',cancel,true);root.addEventListener('blur',cancel,true);
  }
 
+ cachedCanvasRect(canvas){
+  if(!canvas)return null;
+  if(typeof globalThis.__xenGetCachedRect==='function')return globalThis.__xenGetCachedRect(canvas);
+  const now=performance.now(),cache=this._rectCache||(this._rectCache=new WeakMap()),hit=cache.get(canvas);
+  if(hit&&hit.rect&&hit.rect.width>0&&hit.rect.height>0&&now-hit.at<200)return hit.rect;
+  const rect=canvas.getBoundingClientRect();
+  cache.set(canvas,{rect,at:now});
+  return rect;
+ }
  // The visible L/R letters painted by drawStereo are the sole channel controls.
  // Never create a duplicate toolbar control, square badge, or a second pointer overlay.
  waveformChannelHit(event){
   if(!this.overlay||this.doc.channels.length!==2||this.paint?._spaceHeld)return null;
-  const canvas=event.currentTarget,rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return null;
+  const canvas=event.currentTarget,rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return null;
   const x=event.clientX-rect.left,y=event.clientY-rect.top,half=rect.height/2,band=Math.min(25,Math.max(12,half-1));
   const ch=y<band?'L':y>=half&&y<half+band?'R':null;
   if(x<18||x>48||!ch)return null;
@@ -1091,8 +1100,8 @@ class Editor{
   if(!canvas||!this.overlay||!this.doc||this.activeWorkspace!=='project')return null;
   const selection=this.doc.selection,view=this.doc.viewport;
   if(!view||selection.end<=selection.start)return null;
-  const rect=canvas.getBoundingClientRect();
-  if(!rect.width||!rect.height)return null;
+  const rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return null;
   const span=Math.max(1,view.end-view.start);
   const rawLeft=(selection.start-view.start)/span*rect.width;
   const rawRight=(selection.end-view.start)/span*rect.width;
@@ -1119,7 +1128,8 @@ class Editor{
  }
  selectionPointerRegion(event,canvas=this.options.detailCanvas,doc=this.doc,mask=this.maskVertical,view=doc?.viewport){
   if(!this.overlay||!doc)return 'select';
-  const rect=canvas.getBoundingClientRect();
+  const rect=this.cachedCanvasRect(canvas);
+  if(!rect||!rect.width||!rect.height)return 'select';
   const selection=doc.selection;
   if(selection.end<=selection.start)return 'select';
   const y=event.clientY-rect.top,x=event.clientX-rect.left;
@@ -3349,6 +3359,26 @@ class Editor{
   void this.preview('document',{from:curFrame,to:t.endFrame,silentStatus:true});
   return true;
  }
+ ensureAudioContext(){
+  const AC=root.AudioContext||root.webkitAudioContext;
+  if(!AC)return null;
+  const bufCfg=root.__xenWebAudioBuffer;
+  const rawSec=bufCfg&&Number.isFinite(Number(bufCfg.latencySec))&&Number(bufCfg.latencySec)>0?Number(bufCfg.latencySec):0;
+  const hint=rawSec>0?Math.max(.04,Math.min(.25,rawSec)):'playback';
+  const tag=String(hint);
+  if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
+  if(this.audioContext&&!this.audioNode){
+   const old=this.audioContext;
+   this.audioContext=null;
+   releaseWavePreview(this);
+   try{old.close?.()?.catch?.(()=>{})}catch{}
+  }
+  if(!this.audioContext||this.audioContext.state==='closed'){
+   try{this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
+   this._audioContextLatencyTag=tag;
+  }
+  return this.audioContext;
+ }
  async preview(mode,opts){let playTok=0;try{if(mode!=='chain'&&this.controller)this.abort('choice');this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();playTok=++this.playToken;
    if(mode==='document'&&this.paint?.dirty&&!this.paint?.bypassPreview&&this.paint?.needsRender?.()){
     this._previewPreparing=true;
@@ -3371,7 +3401,7 @@ class Editor{
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const AC=root.AudioContext||root.webkitAudioContext;const wasCold=!this.audioContext||this.audioContext.state!=='running';this.audioContext||=new AC();await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0];
+   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const wasCold=!this.audioContext||this.audioContext.state!=='running';if(!this.ensureAudioContext())throw new Error('AudioContext unavailable');await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0];
    const {node,buffer}=wavePreviewSource(this,cs,sr,previewRev,mode);
    const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.008,t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this._activePreviewBuffer=buffer;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this._activePreviewBuffer=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this._activePreviewBuffer=null;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);

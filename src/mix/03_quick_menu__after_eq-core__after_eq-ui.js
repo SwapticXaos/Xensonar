@@ -257,6 +257,7 @@ const __XenRackLiveBarEdits=(()=>{
   const found=byId.get(edit.id);if(found?.stamp===edit.stamp)return found.audio;
   const pcm=edit.pcm,audio=ctx.createBuffer(2,pcm.left.length,pcm.rate);
   audio.copyToChannel(pcm.left,0);audio.copyToChannel(pcm.right,1);
+  if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(audio,1);
   // Cache belongs to the AudioContext and is bounded independently of Session references.
   byId.delete(edit.id);byId.set(edit.id,{stamp:edit.stamp,audio});
   while(byId.size>8)byId.delete(byId.keys().next().value);

@@ -123,6 +123,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     {
         s.fifo.read (fill - target);
         fill = target;
+        s.fadeIn = (int) (deviceRate * 0.01);               // 10 ms click-free re-entry after skip
         s.overruns++;
     }
     // steer the ratio: ±0.5 % at most, proportional to the fill error

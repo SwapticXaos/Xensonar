@@ -1,0 +1,6 @@
+offline_kernels: parent PASS, candidate PASS
+offline_budget_and_protocols: parent PASS, candidate PASS (168126 checks each)
+fft_accel_contracts: auto PASS (AVX), forced reference PASS
+ASan/UBSan: PASS with ASAN_OPTIONS=detect_leaks=0, UBSAN_OPTIONS=halt_on_error=1
+LeakSanitizer initial run unavailable: fatal error under ptrace
+Desktop build, CI, CTest orchestration and device test not performed locally.

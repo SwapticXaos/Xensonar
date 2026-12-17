@@ -222,8 +222,9 @@ const html = path.resolve(process.argv[2] || 'dist/XenSonar_PROBE.html');
    await new Promise(r => requestAnimationFrame(r));
    const dot = document.querySelector('[data-bass-live-dot]')?.dataset?.active === 'true';
    if (dot) seenDot = true;
-   const phLeft = document.querySelector('[data-bass-playhead]')?.style?.left;
-   if (phLeft) distinctPh.add(phLeft);
+   const ph = document.querySelector('[data-bass-playhead][data-active="true"]');
+   // The GPU playhead uses translate3d; measure its actual position, not the static left origin.
+   if (ph) { const x = ph.getBoundingClientRect().x; if (Number.isFinite(x)) distinctPh.add(x.toFixed(2)); }
    for (const b of document.querySelectorAll('[data-bass-event-block][data-playing="true"]')) {
     if (b.dataset.bassId) seenBlocks.add(b.dataset.bassId);
    }

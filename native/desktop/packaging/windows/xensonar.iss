@@ -20,6 +20,7 @@ AppPublisher=XenSonar
 DefaultDirName={autopf}\XenSonar
 DefaultGroupName=XenSonar
 DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

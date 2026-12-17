@@ -1205,3 +1205,226 @@ test('WebKit URL policy does not install in an unexpected document or iframe', (
     assert.equal(AudioWorklet.prototype.addModule,original);
   }
 });
+
+test('desktop parity v0.2.15: macOS App Nap opt-out, cross-platform restartApp, full prewarm queue, and consistent CI build IDs', () => {
+  const cmake = read('native/desktop/CMakeLists.txt');
+  const mainCpp = read('native/desktop/Source/Main.cpp');
+  const macH = read('native/desktop/Source/MacOSActivity.h');
+  const macMm = read('native/desktop/Source/MacOSActivity.mm');
+  const webOutCpp = read('native/desktop/Source/WebAudioOutput.cpp');
+  const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
+  const workflow = read('.github/workflows/desktop.yml');
+
+  // 1. macOS App Nap prevention (Info.plist + NSProcessInfo latency-critical activity token)
+  assert.match(cmake, /enable_language\(OBJCXX\)/);
+  assert.match(cmake, /PLIST_TO_MERGE\s+"<plist><dict><key>NSAppSleepDisabled<\/key><true\/><\/dict><\/plist>"/);
+  assert.match(cmake, /Source\/MacOSActivity\.mm/);
+  assert.match(macH, /class MacOSActivity/);
+  assert.match(macMm, /NSActivityUserInitiatedAllowingIdleSystemSleep/);
+  assert.match(macMm, /NSActivityLatencyCritical/);
+  assert.match(macMm, /beginActivityWithOptions:/);
+  assert.match(macMm, /endActivity:/);
+  assert.match(mainCpp, /#include "MacOSActivity\.h"/);
+  assert.match(mainCpp, /macActivity = std::make_unique<MacOSActivity>\(\);/);
+  assert.match(mainCpp, /macActivity\.reset\(\);/);
+
+  // 2. Cross-platform restartApp() (Linux with or without GST sink, macOS, Windows)
+  assert.match(webOutCpp, /void WebAudioOutput::restartApp\(\)[\s\S]*?#if JUCE_LINUX\b/);
+  assert.match(webOutCpp, /#elif JUCE_MAC[\s\S]*?open -n/);
+  assert.match(webOutCpp, /#elif JUCE_WINDOWS[\s\S]*?_getpid\(\)/);
+
+  // 3. Complete Desktop idle prewarm queue includes wave-analysis, forge-emilia, forge-workflow, package-station, sound-recipe-export
+  for (const chunk of ['wave-analysis', 'forge-emilia', 'forge-workflow', 'package-station', 'sound-recipe-export']) {
+    assert.match(bridgeJs, new RegExp(`\\['chunk',\\s*'${chunk}'\\]`));
+  }
+
+  // 4. All three desktop CI jobs pass -DXEN_BUILD_ID
+  const buildIdMatches = workflow.match(/-DXEN_BUILD_ID=/g) || [];
+  assert.equal(buildIdMatches.length, 3, 'Linux, Windows, and macOS CI builds must all receive -DXEN_BUILD_ID');
+});
+
+test('PsyEngine flushes pending rAF-batched parameter changes immediately before noteOn without duplicate sends', () => {
+  const src = read('src/post-oct/034-xen-room-psylab.js');
+  const start = src.indexOf('class PsyEngine{');
+  const end = src.indexOf('/* Offline render of the same processor:', start);
+  assert.ok(start > 0 && end > start, 'PsyEngine class definition must be present');
+
+  const posted = [];
+  let nextRaf = 1;
+  const rafs = new Map();
+  const sandbox = {
+    Map,
+    Array,
+    Number,
+    Error,
+    defaultParams: () => new Array(56).fill(0),
+    requestAnimationFrame: (cb) => { const id = nextRaf++; rafs.set(id, cb); return id; },
+    cancelAnimationFrame: (id) => { rafs.delete(id); },
+    setTimeout: () => 0,
+  };
+  vm.runInNewContext(`${src.slice(start, end)}; globalThis.PsyEngine = PsyEngine;`, sandbox, { filename: 'psy_engine_extract.js' });
+
+  const engine = new sandbox.PsyEngine({ visual: false });
+  engine.node = { port: { postMessage: (m) => posted.push(m) } };
+
+  // Set macro 37 and another param, then immediately trigger noteOn before rAF fires
+  engine.setParam(37, 0.82);
+  engine.setParam(12, 0.35);
+  assert.equal(posted.length, 0, 'setParam stays rAF-batched until frame or noteOn');
+  assert.equal(rafs.size, 1, 'rAF scheduled');
+
+  engine.noteOn(1, 440, 0.9);
+  assert.equal(rafs.size, 0, 'noteOn cancels pending rAF after flushing');
+  assert.deepEqual(JSON.parse(JSON.stringify(posted)), [
+    { t: 'p', i: 37, v: 0.82 },
+    { t: 'p', i: 12, v: 0.35 },
+    { t: 'on', id: 1, hz: 440, vel: 0.9 },
+  ]);
+
+  // setAll cancels any pending rAF so stale queued params never arrive after a patch switch
+  posted.length = 0;
+  engine.setParam(37, 0.11);
+  assert.equal(rafs.size, 1);
+  engine.setAll(new Array(56).fill(0.5));
+  assert.equal(rafs.size, 0, 'setAll cancels pending rAF');
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].t, 'all');
+});
+
+test('NativeAudioHost + transport + shim: isolates sessions across page reloads and self-heals poisoned clock latches', async () => {
+  // 1. C++ contracts: outgoing per-context events carry session ID "s", closeSession tears down only its session, rtLoad resets on empty/closeAll
+  const hostH = read('native/desktop/Source/NativeAudioHost.h');
+  const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
+  const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
+  assert.match(hostH, /void closeSession \(const juce::String& session\);/);
+  assert.match(hostCpp, /void NativeAudioHost::closeSession \(const juce::String& session\)/);
+  const sStampMatches = hostCpp.match(/o->setProperty \("s", c->session\);/g) || [];
+  assert.ok(sStampMatches.length >= 2, 'both raw node events and clock events must stamp session ID "s"');
+  assert.match(hostCpp, /deferredLowPri\[i\]\["s"\]\.toString\(\) == c->session/);
+  assert.match(hostCpp, /void NativeAudioHost::closeAll\(\)[\s\S]*?deferredLowPri\.clearQuick\(\);[\s\S]*?rtLoad\.store \(0\.0f/);
+  assert.match(shellCpp, /else if \(t == "closeSession"\)\s+host\.closeSession \(s\);/);
+
+  // 2. Runtime reload test: transport + shim together reject stale sessionA events reusing cid=1 while forwarding global latency and sessionB events
+  let perfNow = 1000;
+  const emitted = [];
+  const backendListeners = new Map();
+  const winListeners = new Map();
+  class FakeEventTarget {
+    constructor() { this._l = new Map(); }
+    addEventListener(t, fn) { if (!this._l.has(t)) this._l.set(t, new Set()); this._l.get(t).add(fn); }
+    removeEventListener(t, fn) { this._l.get(t)?.delete(fn); }
+    dispatchEvent(ev) { for (const fn of this._l.get(ev.type) || []) fn(ev); return true; }
+  }
+  const sandbox = {
+    console: { log() {}, warn() {}, error() {} },
+    Math, Date, Number, String, Array, Object, Map, Set, WeakMap, WeakRef, Promise,
+    Error, RangeError, TypeError,
+    Uint8Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView,
+    JSON, URL, Blob, DOMException, encodeURIComponent,
+    EventTarget: FakeEventTarget,
+    Event: class FakeEvent { constructor(type) { this.type = type; } },
+    MessageEvent: class FakeMessageEvent { constructor(type, init) { this.type = type; this.data = init?.data; } },
+    AudioBuffer: class FakeAudioBuffer {
+      constructor({ numberOfChannels = 1, length = 1, sampleRate = 44100 } = {}) {
+        this.numberOfChannels = numberOfChannels; this.length = length; this.sampleRate = sampleRate;
+        this.duration = length / sampleRate;
+        this._ch = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+      }
+      getChannelData(c) { return this._ch[c]; }
+    },
+    setTimeout, clearTimeout, queueMicrotask,
+    performance: { now: () => perfNow, timeOrigin: 1700000000000 },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    localStorage: { getItem: () => '1' },
+    __xenNativeAudioInfo: { sampleRate: 44100, outputLatency: 0.01, force: true, worklets: true },
+    __JUCE__: {
+      backend: {
+        addEventListener(ev, fn) { backendListeners.set(ev, fn); },
+        emitEvent(ev, msg) { emitted.push({ ev, msg }); },
+      },
+    },
+    addEventListener(t, fn) { if (!winListeners.has(t)) winListeners.set(t, new Set()); winListeners.get(t).add(fn); },
+    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox;
+
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_transport.js'), sandbox, { filename: 'native_audio_transport.js' });
+  vm.runInNewContext(read('native/desktop/Resources/native_audio_shim.js'), sandbox, { filename: 'native_audio_shim.js' });
+
+  const sessionB = sandbox.__xenNativeAudioTransport.session;
+  assert.ok(typeof sessionB === 'string' && sessionB.length > 0);
+  const ctx = new sandbox.AudioContext({ sampleRate: 44100 });
+  await ctx.resume();
+  assert.equal(ctx._cid, 1);
+
+  const deliver = backendListeners.get('xenNativeAudio');
+  assert.equal(typeof deliver, 'function');
+
+  // Inject stale events from a prior 4.5-minute page session (sessionA) with the same cid=1 (exact repro of 274.77043083900224s bug)
+  deliver([
+    { s: 'stale-session-A', ctx: 1, type: 'clock', frames: 12117376, ageMs: 0, running: true, pressure: 1.0 },
+    { ctx: 1, type: 'clock', frames: 12117376, ageMs: 0, running: true, pressure: 1.0 }, // untagged legacy event also dropped by transport
+    { type: 'latency', outputLatency: 0.023, baseLatency: 128 / 44100 }, // global event passes through
+  ]);
+  assert.equal(ctx.currentTime, 0, 'stale sessionA clock must never poison new sessionB context');
+  assert.equal(sandbox.__xenNativeAudioPressure || 0, 0, 'stale sessionA pressure must never leak into sessionB');
+  assert.ok(Math.abs(ctx.outputLatency - 0.023) < 1e-6, 'global latency event without ctx/s must still apply');
+
+  // Defense-in-depth: direct shim.dispatch with mismatched e.s also ignores stale events
+  sandbox.__xenNativeAudioShim.dispatch([
+    { s: 'stale-session-A', ctx: 1, type: 'clock', frames: 12117376, ageMs: 0, running: true, pressure: 1.0 },
+  ]);
+  assert.equal(ctx.currentTime, 0, 'shim.dispatch must reject mismatched session IDs');
+
+  // Legitimate sessionB clock ticks advance currentTime cleanly
+  deliver([{ s: sessionB, ctx: 1, type: 'clock', frames: 4096, ageMs: 0, running: true, pressure: 0.4 }]);
+  assert.equal(Math.round(ctx.currentTime * 44100), 4096);
+  assert.equal(sandbox.__xenNativeAudioPressure, 0.4);
+
+  // 3. Monotonicity self-healing guard: even if _lastTimeFrame is artificially poisoned far ahead (274.77s),
+  //    3 consecutive advancing live engine ticks automatically resync currentTime and getOutputTimestamp()
+  ctx._lastTimeFrame = 12117376;
+  ctx._lastSmoothFrame = 12117376;
+  assert.ok(Math.abs(ctx.currentTime - 12117376 / 44100) < 1e-9, 'sanity: poisoned latch initially pins currentTime');
+
+  // 1st and 2nd advancing ticks do not resync prematurely (protects against transient jitter)
+  perfNow += 32;
+  deliver([{ s: sessionB, ctx: 1, type: 'clock', frames: 5504, ageMs: 0, running: true, pressure: 0 }]);
+  perfNow += 32;
+  deliver([{ s: sessionB, ctx: 1, type: 'clock', frames: 6912, ageMs: 0, running: true, pressure: 0 }]);
+  assert.ok(ctx.currentTime > 200, '2 ticks still wait for 3-tick confirmation');
+
+  // 3rd consecutive advancing tick triggers self-healing resync
+  perfNow += 32;
+  deliver([{ s: sessionB, ctx: 1, type: 'clock', frames: 8320, ageMs: 0, running: true, pressure: 0 }]);
+  const healedSec = ctx.currentTime;
+  assert.ok(healedSec >= 8192 / 44100 && healedSec < 1.0, `expected self-healed currentTime near 8320 frames, got ${healedSec}`);
+  const healedOut = ctx.getOutputTimestamp().contextTime;
+  assert.ok(healedOut < 1.0, `expected self-healed getOutputTimestamp().contextTime < 1s, got ${healedOut}`);
+
+  // Subsequent live ticks continue advancing monotonically
+  perfNow += 32;
+  deliver([{ s: sessionB, ctx: 1, type: 'clock', frames: 9728, ageMs: 0, running: true, pressure: 0.8 }]);
+  assert.ok(ctx.currentTime > healedSec, 'clock continues advancing after resync');
+  assert.equal(sandbox.__xenNativeAudioPressure, 0.8);
+
+  // Closing the last running native context resets __xenNativeAudioPressure to 0
+  await ctx.close();
+  assert.equal(sandbox.__xenNativeAudioPressure, 0, 'closing last native context clears __xenNativeAudioPressure');
+
+  // Page unload sends closeSession for sessionB once (and ignores persisted bfcache pagehide)
+  const pagehideFns = [...(winListeners.get('pagehide') || [])];
+  assert.ok(pagehideFns.length >= 1, 'transport registers pagehide cleanup');
+  pagehideFns.forEach((fn) => fn({ persisted: true }));
+  assert.equal(emitted.filter((e) => e.msg.t === 'closeSession').length, 0, 'persisted pagehide does not close session');
+  pagehideFns.forEach((fn) => fn({ persisted: false }));
+  pagehideFns.forEach((fn) => fn({ persisted: false }));
+  const closeSessions = emitted.filter((e) => e.msg.t === 'closeSession');
+  assert.equal(closeSessions.length, 1, 'non-persisted unload emits exactly one closeSession');
+  assert.equal(closeSessions[0].msg.s, sessionB);
+});
+
+

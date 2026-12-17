@@ -13,7 +13,7 @@ function __forgeDisplayCanvas(width,height){
 // Only brush paths with proven extents register a rectangle. Missing revisions
 // (undo, project changes, unbounded tools) force consumers to rebuild.
 const __forgeBrushDisplayRegions = new WeakMap();
-const __forgeDisplayHistoryLength = 32;
+const __forgeDisplayHistoryLength = 64;
 function __forgeRememberBrushDisplayRegion(grid, version, dirty){
   let history=__forgeBrushDisplayRegions.get(grid);
   if(!history){
@@ -85,6 +85,11 @@ function __forgeOverviewRaster(ctx,cache,grid,version,lut,grains,width,height){
   return {grid,version,lut,grains,width,height,pixels:image,canvas:raster?canvas:null};
 }
 
+function __forgeMergeRect(a,b){
+  if(!a)return b?{left:b.left,top:b.top,right:b.right,bottom:b.bottom}:null;
+  if(!b)return a;
+  return {left:Math.min(a.left,b.left),top:Math.min(a.top,b.top),right:Math.max(a.right,b.right),bottom:Math.max(a.bottom,b.bottom)};
+}
 function __forgeDisplayLayers(args){
   const data=args.spectralData,width=data.width,height=data.height;
   const usesLens=args.variant==='forge3'&&args.forge3Lens!=='hear';
@@ -97,8 +102,23 @@ function __forgeDisplayLayers(args){
     const region=sameInputs&&!usesLens?__forgeBrushDisplayRegion(data,layer.version,version):null;
     const raster=layer?.raster??__forgeDisplayCanvas(width,height);
     if(raster.width!==width)raster.width=width;if(raster.height!==height)raster.height=height;
-    __F33NativeFrame({...args,canvas:raster,viewPort:{offsetX:0,offsetY:0,zoomX:1,zoomY:1}},region);
-    layer={keys,version,raster,protection:null,columnMask:null};__forgeDisplayRasterCache.set(args.canvas,layer);
+    const rgbaSize=width*height*4;
+    const rgba=(layer?.rgba&&layer.rgba.length===rgbaSize)?layer.rgba:new Uint8ClampedArray(rgbaSize);
+    __F33NativeFrame({...args,canvas:raster,viewPort:{offsetX:0,offsetY:0,zoomX:1,zoomY:1}},region,rgba);
+    const sameMaskDims=!!(layer?.protection&&layer?.columnMask&&layer.protection.width===width&&layer.protection.height===height);
+    const keepMask=!!(region&&sameMaskDims&&!layer.protectionFullRebuild);
+    layer={
+      keys,version,raster,rgba,
+      protection:sameMaskDims?layer.protection:null,
+      protectionImage:sameMaskDims?layer.protectionImage:null,
+      columnMask:sameMaskDims?layer.columnMask:null,
+      columnImage:sameMaskDims?layer.columnImage:null,
+      activeCounts:sameMaskDims?layer.activeCounts:null,
+      activeCells:sameMaskDims?layer.activeCells:null,
+      protectionDirty:keepMask?__forgeMergeRect(layer.protectionDirty,region):null,
+      protectionFullRebuild:sameMaskDims&&!keepMask,
+    };
+    __forgeDisplayRasterCache.set(args.canvas,layer);
   }
   return layer;
 }
@@ -114,38 +134,78 @@ function __forgeDisplayDraw(ctx,raster,args){
 
 // Protect the original energy/grain/lens image, including faint tool texture.
 function __forgeDisplayCarrierLayers(args){
-  const layer=__forgeDisplayLayers(args);if(layer.protection&&layer.columnMask)return layer;
+  const layer=__forgeDisplayLayers(args);
+  if(layer.protection&&layer.columnMask&&!layer.protectionDirty&&!layer.protectionFullRebuild)return layer;
   const data=args.spectralData,width=data.width,height=data.height;
-  const protection=__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
-  const image=ctx.createImageData(width,height),pixels=image.data,active=new Uint8Array(width);
   // A non-zero cell does not necessarily have a visible colour.  In F3.21
   // all non-zero cells were 100% protected, so the dark fringe of soft paint
   // punched black holes through the donor spectrogram.  Protect the actual
   // DISPLAYED carrier contrast instead of treating float nonzero as opacity.
   // This mask is visual only: neither PCM nor spectral/grain/trace data change.
-  const displayed=layer.raster.getContext('2d').getImageData(0,0,width,height).data;
+  const displayed=layer.rgba||layer.raster.getContext('2d').getImageData(0,0,width,height).data;
   const bgR=args.colorLut[0],bgG=args.colorLut[1],bgB=args.colorLut[2];
-  const smoothstep=(v)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
   const traces=args.variant==='forge3'&&args.forge3Lens!=='hear'&&args.showTraceLayer?args.traceVisibilityMask:null;
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const at=y*width+x,raw=data.data[at],painted=Number.isFinite(raw)&&raw>0;
-    if(painted)active[x]=1; // Preserve the original time-column support.
-    if(!painted&&!((traces?.[at]??0)>.02))continue;
-    const pos=at*4;
-    const contrast=Math.max(
-      Math.abs(displayed[pos]-bgR),
-      Math.abs(displayed[pos+1]-bgG),
-      Math.abs(displayed[pos+2]-bgB));
-    // Up to eight RGB levels above background: transparent to the donor.
-    // At 40 levels or more: preserve the original carrier pixel exactly.
-    const protectionAlpha=Math.round(255*smoothstep((contrast-8)/32));
-    if(!protectionAlpha)continue;
-    pixels[pos]=255;pixels[pos+1]=255;pixels[pos+2]=255;pixels[pos+3]=protectionAlpha;
+  const dirty=!layer.protectionFullRebuild&&layer.protection&&layer.columnMask&&layer.protectionImage&&layer.columnImage&&layer.activeCounts&&layer.activeCells?layer.protectionDirty:null;
+  if(dirty){
+    const left=Math.max(0,dirty.left),top=Math.max(0,dirty.top),right=Math.min(width,dirty.right),bottom=Math.min(height,dirty.bottom);
+    if(right>left&&bottom>top){
+      const pixels=layer.protectionImage.data,counts=layer.activeCounts,cells=layer.activeCells,colPx=layer.columnImage.data;
+      const rawData=data.data;
+      for(let y=top;y<bottom;y++){
+        const rowOff=y*width;
+        for(let x=left;x<right;x++){
+          const at=rowOff+x,raw=rawData[at],painted=Number.isFinite(raw)&&raw>0?1:0;
+          if(cells[at]!==painted){cells[at]=painted;counts[x]+=painted?1:-1;}
+          const pos=at*4;
+          if(!painted&&!((traces?.[at]??0)>.02)){
+            pixels[pos]=0;pixels[pos+1]=0;pixels[pos+2]=0;pixels[pos+3]=0;
+            continue;
+          }
+          const dR=Math.abs(displayed[pos]-bgR),dG=Math.abs(displayed[pos+1]-bgG),dB=Math.abs(displayed[pos+2]-bgB);
+          const contrast=dR>dG?(dR>dB?dR:dB):(dG>dB?dG:dB);
+          const t=Math.max(0,Math.min(1,(contrast-8)/32));
+          const protectionAlpha=Math.round(255*(t*t*(3-2*t)));
+          if(!protectionAlpha){
+            pixels[pos]=0;pixels[pos+1]=0;pixels[pos+2]=0;pixels[pos+3]=0;
+          }else{
+            pixels[pos]=255;pixels[pos+1]=255;pixels[pos+2]=255;pixels[pos+3]=protectionAlpha;
+          }
+        }
+      }
+      layer.protection.getContext('2d')?.putImageData(layer.protectionImage,0,0,left,top,right-left,bottom-top);
+      for(let x=left;x<right;x++){const cPos=x*4;colPx[cPos]=255;colPx[cPos+1]=255;colPx[cPos+2]=255;colPx[cPos+3]=counts[x]>0?255:0;}
+      layer.columnMask.getContext('2d')?.putImageData(layer.columnImage,0,0,left,0,right-left,1);
+    }
+    layer.protectionDirty=null;
+    return layer;
+  }
+  const reuse=!!(layer.protection&&layer.protectionImage&&layer.columnMask&&layer.columnImage&&layer.activeCounts&&layer.activeCells&&layer.protection.width===width&&layer.protection.height===height);
+  const protection=reuse?layer.protection:__forgeDisplayCanvas(width,height),ctx=protection.getContext('2d');
+  const image=reuse?layer.protectionImage:ctx.createImageData(width,height),pixels=image.data;
+  const counts=reuse?layer.activeCounts:new Uint16Array(width),cells=reuse?layer.activeCells:new Uint8Array(width*height),rawData=data.data;
+  if(reuse){pixels.fill(0);counts.fill(0);cells.fill(0);}
+  for(let y=0;y<height;y++){
+    const rowOff=y*width;
+    for(let x=0;x<width;x++){
+      const at=rowOff+x,raw=rawData[at],painted=Number.isFinite(raw)&&raw>0;
+      if(painted){counts[x]++;cells[at]=1;} // Preserve the original time-column support.
+      if(!painted&&!((traces?.[at]??0)>.02))continue;
+      const pos=at*4;
+      const dR=Math.abs(displayed[pos]-bgR),dG=Math.abs(displayed[pos+1]-bgG),dB=Math.abs(displayed[pos+2]-bgB);
+      const contrast=dR>dG?(dR>dB?dR:dB):(dG>dB?dG:dB);
+      // Up to eight RGB levels above background: transparent to the donor.
+      // At 40 levels or more: preserve the original carrier pixel exactly.
+      const t=Math.max(0,Math.min(1,(contrast-8)/32));
+      const protectionAlpha=Math.round(255*(t*t*(3-2*t)));
+      if(!protectionAlpha)continue;
+      pixels[pos]=255;pixels[pos+1]=255;pixels[pos+2]=255;pixels[pos+3]=protectionAlpha;
+    }
   }
   ctx.putImageData(image,0,0);
-  const columnMask=__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=mc.createImageData(width,1);
-  for(let x=0;x<width;x++){mi.data[x*4]=255;mi.data[x*4+1]=255;mi.data[x*4+2]=255;mi.data[x*4+3]=active[x]?255:0;}mc.putImageData(mi,0,0);
-  layer.protection=protection;layer.columnMask=columnMask;return layer;
+  const columnMask=reuse?layer.columnMask:__forgeDisplayCanvas(width,1),mc=columnMask.getContext('2d'),mi=reuse?layer.columnImage:mc.createImageData(width,1);
+  for(let x=0;x<width;x++){mi.data[x*4]=255;mi.data[x*4+1]=255;mi.data[x*4+2]=255;mi.data[x*4+3]=counts[x]>0?255:0;}mc.putImageData(mi,0,0);
+  layer.protection=protection;layer.protectionImage=image;layer.columnMask=columnMask;layer.columnImage=mi;
+  layer.activeCounts=counts;layer.activeCells=cells;layer.protectionDirty=null;layer.protectionFullRebuild=false;return layer;
 }
 let __forgeDonorDisplayCache=new WeakMap();
 

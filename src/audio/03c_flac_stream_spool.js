@@ -96,6 +96,26 @@ async function __xenLongSessionEncodeFlac(meta,bitsPerSample=24,onProgress=()=>{
   if(!Number.isSafeInteger(startFrame)||!Number.isSafeInteger(endFrame)||startFrame<0||endFrame>meta.frames||endFrame-startFrame<16)
     throw Error('Invalid FLAC crop boundaries.');
   const totalFrames=endFrame-startFrame;
+  // Desktop C++20 libFLAC fast path: avoids JS worker FLAC encoding & OPFS/IDB spool overhead when within the 480 MiB POST budget.
+  if(globalThis.__XenDesktop?.isDesktop&&!forceIdb&&typeof __xenTryNativeFlacEncode==='function'&&totalFrames*8<=480*1024*1024){
+    try{
+      const left=new Float32Array(totalFrames),right=new Float32Array(totalFrames);
+      const chunkFrames=65536;
+      for(let off=0;off<totalFrames;off+=chunkFrames){
+        const n=Math.min(chunkFrames,totalFrames-off);
+        const interleaved=await __xenLongMasterPCM.readFrames(meta,startFrame+off,startFrame+off+n);
+        if(interleaved.length!==n*2)throw Error('PCM read did not return the requested frames.');
+        for(let i=0;i<n;i++){left[off+i]=interleaved[i*2];right[off+i]=interleaved[i*2+1];}
+        try{onProgress(Math.min(.14,((off+n)/totalFrames)*.14));}catch{}
+      }
+      const nativeBlob=await __xenTryNativeFlacEncode(left,right,meta.sampleRate,bitsPerSample,true,null,p=>{
+        try{onProgress(.14+Math.max(0,Math.min(1,p))*.86);}catch{}
+      });
+      if(nativeBlob)return {file:nativeBlob,release:async()=>{},storage:'native-cpp-libflac'};
+    }catch(err){
+      if(/FLAC PCM level/i.test(String(err?.message||'')))throw err;
+    }
+  }
   const key='xen-mru01-flac-'+meta.id+'-'+Date.now()+'-'+bitsPerSample+'.flac';
   let worker=null,disposeWorker=null,closed=false,saved=false;
   const vendorLength=new TextEncoder().encode('XenSonar Recorder F3.19.1').length;

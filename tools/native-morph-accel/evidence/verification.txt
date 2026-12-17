@@ -1,0 +1,13 @@
+Instrumented output parity passed
+standalone offline_kernels
+Offline kernel checks passed
+standalone offline_budget_and_protocols
+candidate offline_kernels
+Offline kernel checks passed
+candidate offline_budget_and_protocols
+All 168126 P14-P16 offline budget & protocol checks passed
+Initial standalone protocol executable used integration-relative FFT header with Main objects; mismatched header/object layout, invalid mixed build aborted. Rebuild all test translation units against matched standalone headers, not integration headers.
+standalone matched headers offline_kernels
+Offline kernel checks passed
+standalone matched headers offline_budget_and_protocols
+All 168126 P14-P16 offline budget & protocol checks passed

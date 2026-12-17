@@ -76,7 +76,8 @@ function __xenVoiceHostModule(){
    const ch=this.buffers.get(m.b);if(!ch||m.o>=this.outputsN)return;
    const exact=m.s*SR;let start=frameUp(m.s),read0=Math.max(0,start-exact);
    if(this.clock>=0&&start<this.clock+this.clockLen){start=this.clock+this.clockLen;read0=0}
-   const v={ch,o:m.o,start,read0,stop:m.e>0?frameUp(m.e):Infinity,gain:m.g?timeline(1,m.g):null,pan:Math.max(-1,Math.min(1,m.p||0)),
+   const eo=typeof m.eo==='number'&&m.eo>=0&&m.eo<this.outputsN?m.eo:-1,ho=typeof m.ho==='number'&&m.ho>=0&&m.ho<this.outputsN&&m.hg>0?m.ho:-1,hg=ho>=0?F(m.hg):0;
+   const v={ch,o:m.o,eo,ho,hg,start,read0,stop:m.e>0?frameUp(m.e):Infinity,gain:m.g?timeline(1,m.g):null,pan:Math.max(-1,Math.min(1,m.p||0)),
     lp:null,done:false,tail:0,quiet:0};
    const pr=(v.pan*.5+.5)*Math.PI/2,pr2=(v.pan<=0?v.pan+1:v.pan)*Math.PI/2;
    v.gl=Math.cos(ch.length>1?pr2:pr);v.gr=Math.sin(ch.length>1?pr2:pr);
@@ -93,13 +94,19 @@ function __xenVoiceHostModule(){
    const vs=this.voices;if(!vs.length)return true;
    for(let i=0;i<vs.length;i++){
     const v=vs[i],out=outputs[v.o];if(!out||v.start>=f0+n)continue;
-    const L=out[0],R=out[1]||out[0],c0=v.ch[0],c1=v.ch.length>1?v.ch[1]:null,len=c0.length,max=len-1;
+    const L=out[0],R=out[1]||out[0],eOut=v.eo>=0?outputs[v.eo]:null,eL=eOut?eOut[0]:null,eR=eOut?(eOut[1]||eOut[0]):null;
+    const hOut=v.ho>=0?outputs[v.ho]:null,hL=hOut?hOut[0]:null,hR=hOut?(hOut[1]||hOut[0]):null,hg=v.hg;
+    const c0=v.ch[0],c1=v.ch.length>1?v.ch[1]:null,len=c0.length,max=len-1;
     let k=Math.max(0,v.start-f0);
     for(;k<n;k++){
      const f=f0+k;
      if(v.tail>0){ // the low-pass rings out after the source has ended, as the native filter does
       const a=v.lp.step(0),b=c1?v.lp.step2(0):a;
-      if(c1){if(v.pan<=0){L[k]+=F(a+b*v.gl);R[k]+=F(b*v.gr)}else{L[k]+=F(a*v.gl);R[k]+=F(b+a*v.gr)}}else{L[k]+=F(a*v.gl);R[k]+=F(a*v.gr)}
+      let oL,oR;
+      if(c1){if(v.pan<=0){oL=F(a+b*v.gl);oR=F(b*v.gr)}else{oL=F(a*v.gl);oR=F(b+a*v.gr)}}else{oL=F(a*v.gl);oR=F(a*v.gr)}
+      L[k]+=oL;R[k]+=oR;
+      if(eL){eL[k]+=oL;eR[k]+=oR}
+      if(hL){hL[k]+=F(oL*hg);hR[k]+=F(oR*hg)}
       const mag=Math.abs(a)+Math.abs(b);if(mag<1e-6)v.quiet++;else v.quiet=0;
       if(--v.tail===0||v.quiet>256){v.done=true;break}
       continue;
@@ -115,9 +122,13 @@ function __xenVoiceHostModule(){
      else{a=F((1-fr)*c0[r]+fr*c0[Math.min(r2,max)]);if(c1)b=F((1-fr)*c1[r]+fr*c1[Math.min(r2,max)])}
      if(v.gain){const g=v.gain.at(f,k===0);a=F(a*g);if(c1)b=F(b*g)}
      if(v.lp){a=v.lp.step(a);if(c1)b=v.lp.step2(b)}
+     let oL,oR;
      if(c1){
-      if(v.pan<=0){L[k]+=F(a+b*v.gl);R[k]+=F(b*v.gr)}else{L[k]+=F(a*v.gl);R[k]+=F(b+a*v.gr)}
-     }else{L[k]+=F(a*v.gl);R[k]+=F(a*v.gr)}
+      if(v.pan<=0){oL=F(a+b*v.gl);oR=F(b*v.gr)}else{oL=F(a*v.gl);oR=F(b+a*v.gr)}
+     }else{oL=F(a*v.gl);oR=F(a*v.gr)}
+     L[k]+=oL;R[k]+=oR;
+     if(eL){eL[k]+=oL;eR[k]+=oR}
+     if(hL){hL[k]+=F(oL*hg);hR[k]+=F(oR*hg)}
     }
     if(v.done&&this.openHat===v)this.openHat=null;
    }

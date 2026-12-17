@@ -132,13 +132,36 @@ function NodalModalMap({material,onChange,onGestureStart,onGestureEnd}) {
 function NodalAuditionSpectrum({analyser,plan,instrument}) {
   const h=P.createElement,canvas=P.useRef(null),last=P.useRef(null),held=P.useRef(null),reference=P.useRef(null);
   P.useEffect(()=>{
-    let frame=0;const buffer=analyser?new Float32Array(analyser.frequencyBinCount):null;
-    if(analyser){if(held.current)reference.current=held.current.slice();held.current=null;}else if(held.current)last.current=held.current.slice();
+    let frame=0,sizeW=0,sizeH=0,cachedGrad=null,gradH=0;
+    const buffer=analyser?new Float32Array(analyser.frequencyBinCount):null;
+    const binA=analyser?new Int32Array(64):null,binB=analyser?new Int32Array(64):null;
     const minHz=40,maxHz=16000,logSpan=Math.log(maxHz/minHz);
+    if(analyser){
+      const sr=analyser.context.sampleRate,fftN=analyser.fftSize,maxIdx=buffer.length-1;
+      for(let i=0;i<64;i++){
+        const low=minHz*Math.pow(400,i/64),high=minHz*Math.pow(400,(i+1)/64);
+        binA[i]=Math.max(1,Math.floor(low/sr*fftN));
+        binB[i]=Math.min(maxIdx,Math.ceil(high/sr*fftN));
+      }
+      if(held.current)reference.current=held.current.slice();
+      held.current=null;
+    }else if(held.current)last.current=held.current.slice();
+    const liveScratch=analyser?new Float32Array(64):null;
     const freqToX=(f,w)=>Math.max(0,Math.min(w,Math.log(Math.max(minHz,Math.min(maxHz,f))/minHz)/logSpan*w));
-    function draw(){cancelAnimationFrame(frame);const c=canvas.current;if(!c)return;const r=c.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);if(r.width<1||r.height<1)return;
-      const width=Math.round(r.width*dpr),height=Math.round(r.height*dpr);if(c.width!==width||c.height!==height){c.width=width;c.height=height;}const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
-      const W=r.width,H=r.height;
+    function measure(){
+      const c=canvas.current;if(!c)return;
+      const r=c.getBoundingClientRect();
+      if(r.width>=1&&r.height>=1){sizeW=r.width;sizeH=r.height;}
+    }
+    measure();
+    function draw(){
+      cancelAnimationFrame(frame);
+      const c=canvas.current;if(!c)return;
+      if(sizeW<1||sizeH<1){measure();if(sizeW<1||sizeH<1)return;}
+      const dpr=Math.min(2,window.devicePixelRatio||1),W=sizeW,H=sizeH;
+      const width=Math.round(W*dpr),height=Math.round(H*dpr);
+      if(c.width!==width||c.height!==height){c.width=width;c.height=height;cachedGrad=null;}
+      const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
       // Subtle studio logarithmic frequency grid
       ctx.strokeStyle='rgba(120,217,208,0.1)';ctx.lineWidth=1;
       for(const f of [100,400,1000,4000,10000]){const x=Math.round(freqToX(f,W))+.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
@@ -181,25 +204,44 @@ function NodalAuditionSpectrum({analyser,plan,instrument}) {
           ctx.restore();
         }
       }
-      // Layer 2: Live / peak-hold FFT spectrum
-      if(analyser){analyser.getFloatFrequencyData(buffer);last.current=Array.from({length:64},(_,i)=>{const low=minHz*Math.pow(400,i/64),high=minHz*Math.pow(400,(i+1)/64),a=Math.max(1,Math.floor(low/analyser.context.sampleRate*analyser.fftSize)),b=Math.min(buffer.length-1,Math.ceil(high/analyser.context.sampleRate*analyser.fftSize));let db=-100;for(let k=a;k<=b;k++)db=Math.max(db,buffer[k]);return Math.max(0,Math.min(1,(db+90)/75));});if(!held.current)held.current=last.current.slice();else last.current.forEach((v,i)=>held.current[i]=Math.max(held.current[i],v));}
+      // Layer 2: Live / peak-hold FFT spectrum (zero per-frame heap allocations)
+      if(analyser){
+        analyser.getFloatFrequencyData(buffer);
+        for(let i=0;i<64;i++){
+          let db=-100;
+          const a=binA[i],b=binB[i];
+          for(let k=a;k<=b;k++)if(buffer[k]>db)db=buffer[k];
+          const v=(db+90)/75;
+          liveScratch[i]=v<=0?0:v>=1?1:v;
+        }
+        last.current=liveScratch;
+        if(!held.current)held.current=liveScratch.slice();
+        else for(let i=0;i<64;i++)if(liveScratch[i]>held.current[i])held.current[i]=liveScratch[i];
+      }
+      const stepW=W/64;
       if(reference.current){
         ctx.beginPath();ctx.moveTo(0,H);
-        reference.current.forEach((v,i)=>ctx.lineTo((i+.5)*W/64,H*(1-v*.92)));
+        for(let i=0;i<64;i++)ctx.lineTo((i+.5)*stepW,H*(1-reference.current[i]*.92));
         ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle='rgba(170,132,118,0.16)';ctx.fill();
       }
       if(last.current){
-        const grad=ctx.createLinearGradient(0,0,0,H);
-        grad.addColorStop(0,'rgba(148,246,232,0.52)');grad.addColorStop(1,'rgba(64,176,172,0.06)');
+        if(!cachedGrad||gradH!==H){
+          cachedGrad=ctx.createLinearGradient(0,0,0,H);
+          cachedGrad.addColorStop(0,'rgba(148,246,232,0.52)');cachedGrad.addColorStop(1,'rgba(64,176,172,0.06)');
+          gradH=H;
+        }
         ctx.beginPath();ctx.moveTo(0,H);
-        last.current.forEach((v,i)=>ctx.lineTo((i+.5)*W/64,H*(1-v*.94)));
-        ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+        for(let i=0;i<64;i++)ctx.lineTo((i+.5)*stepW,H*(1-last.current[i]*.94));
+        ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=cachedGrad;ctx.fill();
         ctx.beginPath();
-        last.current.forEach((v,i)=>{const x=(i+.5)*W/64,y=H*(1-v*.94);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+        for(let i=0;i<64;i++){const x=(i+.5)*stepW,y=H*(1-last.current[i]*.94);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
         ctx.strokeStyle='#9cf5e7';ctx.lineWidth=1.6;ctx.stroke();
       }
       if(analyser)frame=requestAnimationFrame(draw);
-    }draw();const ro=new ResizeObserver(draw);ro.observe(canvas.current);return()=>{cancelAnimationFrame(frame);ro.disconnect();};
+    }
+    draw();
+    const ro=new ResizeObserver(()=>{measure();draw();});ro.observe(canvas.current);
+    return()=>{cancelAnimationFrame(frame);ro.disconnect();};
   },[analyser,plan,instrument]);
   return h('div',{className:'nd-spectrum'},h('div',{className:'nd-section-label'},'MODAL & AUDITION SPECTRUM',h('span',null,analyser?'live output + eigenmodes':last.current?'peak hold + eigenmodes':'eigenmodes · preview to measure')),h('canvas',{ref:canvas,'aria-label':'Measured preview spectrum'}),h('div',{className:'nd-map-labels'},h('span',null,'40 Hz'),h('span',null,'200 Hz'),h('span',null,'1 kHz'),h('span',null,'5 kHz'),h('span',null,'16 kHz')));
 }
@@ -651,7 +693,7 @@ function MyzelCosmosReadout({revision}) {
   const read=()=>{const view=typeof __myzelCosmosView!=='undefined'?__myzelCosmosView:null;
     return view&&Date.now()-(view.wall??0)<1500?view.cosmos.summary:null;};
   const [summary,setSummary]=P.useState(read);
-  P.useEffect(()=>{setSummary(read());const id=setInterval(()=>{if(!document.hidden)setSummary(read());},500);return ()=>clearInterval(id);},[revision]);
+  P.useEffect(()=>{const sync=()=>{if(!document.hidden){const next=read();setSummary(prev=>prev===next?prev:next);}};sync();const id=setInterval(sync,500);return ()=>clearInterval(id);},[revision]);
   return u.jsxs("div",{"data-myzel-cosmos":true,className:"rounded border border-sky-900/50 bg-sky-950/10 px-3 py-2 text-xs text-sky-100",
     title:"Each Rebuild Layout makes a new constellation and with it a new sound world: how far impulses travel along the lines, how long they ring, plucked or swelling, glassy or metallic, registers and islands.",
     children:[u.jsx("span",{className:"mr-2 uppercase tracking-[0.2em] text-sky-300/80",children:"Constellation cosmos"}),

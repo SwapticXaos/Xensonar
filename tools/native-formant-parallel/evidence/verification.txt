@@ -1,0 +1,7 @@
+54 native A/B fixture comparisons: exact PCM hash parity (pipeline includes onset indices).
+Standalone parallel formants: 180 direct worker/boundary checks, cancellation and concurrent requests PASS.
+Accelerated FFT + parallel formants: 180 direct worker/boundary checks, cancellation and concurrent requests PASS.
+Standalone: offline_kernels PASS, offline_budget_and_protocols PASS (168126 checks).
+Local all-five combination: offline_kernels PASS, offline_budget_and_protocols PASS (168126 checks).
+ASan/UBSan focused direct stage contracts PASS (180 checks, cancellation and concurrent requests; leak detection disabled in this environment).
+Full desktop / platform matrix / actual audio hardware not verified locally.

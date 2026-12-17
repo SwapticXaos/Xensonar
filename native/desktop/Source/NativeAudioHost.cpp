@@ -1,5 +1,6 @@
 #include "NativeAudioHost.h"
 #include "Log.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #if JUCE_LINUX
@@ -64,11 +65,14 @@ juce::var NativeAudioHost::open (const juce::String& session, int cid, double sa
 {
     if (session != currentSession)
     {
-        if (currentSession.isNotEmpty()) xenLog ("native engine: new page, closing " + juce::String ((int) owned.size()) + " contexts");
-        closeAll();
+        if (currentSession.isNotEmpty())
+        {
+            xenLog ("native engine: new page, retiring " + juce::String ((int) owned.size()) + " contexts");
+            closeSession (currentSession);
+        }
         currentSession = session;
     }
-    if (auto* old = find (session, cid)) remove (old);
+    if (auto* old = find (session, cid)) remove (old, false);
     const double rate = sampleRate >= 3000.0 && sampleRate <= 768000.0 ? sampleRate : deviceRate.load();
     auto* o = new juce::DynamicObject();
     o->setProperty ("sampleRate", rate);
@@ -123,10 +127,20 @@ void NativeAudioHost::upload (const juce::String& session, int cid, int bufferId
     c->engine.uploadBuffer (bufferId, std::move (data));
 }
 
-bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats)
+bool NativeAudioHost::uploadPrepared (const juce::String& session, int cid, int bufferId, std::shared_ptr<xg::BufferData> data)
 {
     auto* c = find (session, cid);
-    if (c == nullptr || length < 0 || numChannels < 1 || numChannels > 32)
+    if (c == nullptr || data == nullptr || data->channels.empty())
+        return false;
+    c->engine.uploadBuffer (bufferId, std::move (data));
+    return true;
+}
+
+bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int bufferId, double sampleRate, int length, int numChannels, const float* planarData, size_t totalFloats)
+{
+    if (length < 0 || numChannels < 1 || numChannels > 32)
+        return false;
+    if (find (session, cid) == nullptr)
         return false;
     auto data = std::make_shared<xg::BufferData>();
     data->sampleRate = sampleRate;
@@ -144,8 +158,7 @@ bool NativeAudioHost::uploadRaw (const juce::String& session, int cid, int buffe
         }
         data->channels.push_back (std::move (f));
     }
-    c->engine.uploadBuffer (bufferId, std::move (data));
-    return true;
+    return uploadPrepared (session, cid, bufferId, std::move (data));
 }
 
 bool NativeAudioHost::uploadBlob (const juce::String& session, int cid, int blobId, const void* data, size_t size)
@@ -172,25 +185,46 @@ void NativeAudioHost::setRunning (const juce::String& session, int cid, bool r)
 
 void NativeAudioHost::close (const juce::String& session, int cid)
 {
-    if (auto* c = find (session, cid)) remove (c);
+    if (auto* c = find (session, cid)) remove (c, false);
+    if (owned.empty()) rtLoad.store (0.0f, std::memory_order_relaxed);
+}
+
+void NativeAudioHost::closeSession (const juce::String& session)
+{
+    if (session.isEmpty()) return;
+    for (int i = deferredLowPri.size(); i-- > 0;)
+        if (deferredLowPri[i]["s"].toString() == session)
+            deferredLowPri.remove (i);
+    pendingAnalysers.erase (std::remove_if (pendingAnalysers.begin(), pendingAnalysers.end(),
+        [&] (const PendingAnalyser& pa) { return pa.session == session; }), pendingAnalysers.end());
+    std::vector<Context*> victims;
+    for (auto& c : owned)
+        if (c->session == session) victims.push_back (c.get());
+    for (auto* v : victims) remove (v, false);
+    if (owned.empty())
+        rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
 void NativeAudioHost::closeAll()
 {
-    while (! owned.empty()) remove (owned.back().get());
+    while (! owned.empty()) remove (owned.back().get(), true);
+    reapRetiringContexts (true);
+    deferredLowPri.clearQuick();
+    pendingAnalysers.clear();
+    rtLoad.store (0.0f, std::memory_order_relaxed);
 }
 
-void NativeAudioHost::remove (Context* c)
+void NativeAudioHost::remove (Context* c, bool syncWait)
 {
     // A reloaded page can reuse both context and node IDs before the next
     // low-priority flush. Never deliver an old ended/analyser event to it.
     for (int i = deferredLowPri.size(); i-- > 0;)
-        if ((int) deferredLowPri[i]["ctx"] == c->cid)
+        if ((int) deferredLowPri[i]["ctx"] == c->cid && deferredLowPri[i]["s"].toString() == c->session)
             deferredLowPri.remove (i);
+    pendingAnalysers.erase (std::remove_if (pendingAnalysers.begin(), pendingAnalysers.end(),
+        [&] (const PendingAnalyser& pa) { return pa.cid == c->cid && pa.session == c->session; }), pendingAnalysers.end());
     for (auto& t : table)
-        if (t.load() == c) t.store (nullptr);
-    // the audio thread either saw the null above or is still inside the callback: wait until it left
-    while (audioInside.load()) std::this_thread::yield();
+        if (t.load (std::memory_order_relaxed) == c) t.store (nullptr, std::memory_order_seq_cst);
     std::unique_ptr<Context> victim;
     {
         std::lock_guard<std::mutex> l (ownedMutex);
@@ -204,12 +238,72 @@ void NativeAudioHost::remove (Context* c)
             }
         }
     }
+    if (victim == nullptr)
+        return;
+    // FLUID-08: Signal background convolver workers to exit early before ~Engine() runs.
+    victim->engine.beginAsyncShutdown();
+    if (syncWait)
+    {
+        // Shutdown path only (~NativeAudioHost / closeAll): deterministic synchronous wait.
+        while (audioInside.load (std::memory_order_seq_cst)) std::this_thread::yield();
+        victim.reset();
+        return;
+    }
+    // Live path (room switch / close / closeSession): zero message-thread spin-wait and zero
+    // synchronous teardown. Snapshot the seq_cst callbackEpoch after clearing table[slot]; once
+    // the epoch is even or has advanced past snap, the audio thread can never reference victim.
+    const juce::uint64 snap = callbackEpoch.load (std::memory_order_seq_cst);
+    retiringContexts.push_back ({ std::move (victim), snap });
+    retiredContextsCount.fetch_add (1, std::memory_order_relaxed);
+}
+
+void NativeAudioHost::reapRetiringContexts (bool waitAll)
+{
+    if (retiringContexts.empty())
+        return;
+    if (waitAll)
+    {
+        for (auto& entry : retiringContexts)
+        {
+            if ((entry.snapshotEpoch & 1u) != 0)
+                while (callbackEpoch.load (std::memory_order_seq_cst) == entry.snapshotEpoch)
+                    std::this_thread::yield();
+            entry.ctx.reset();
+        }
+        retiringContexts.clear();
+        return;
+    }
+    // Reap at most one retired context per 3 ms timer tick so multi-context teardown
+    // (e.g. closeSession) never stalls an interactive UI frame. Also defer reaping while
+    // a background convolver FFT worker is still exiting so ~Engine() never blocks on join().
+    const juce::uint64 cur = callbackEpoch.load (std::memory_order_acquire);
+    for (auto it = retiringContexts.begin(); it != retiringContexts.end(); ++it)
+    {
+        const bool safe = ((it->snapshotEpoch & 1u) == 0) || (cur != it->snapshotEpoch);
+        if (safe && ! it->ctx->engine.isAsyncWorkerBusy())
+        {
+            auto victim = std::move (it->ctx);
+            retiringContexts.erase (it);
+            victim.reset();
+            break;
+        }
+    }
 }
 
 void NativeAudioHost::prepareToPlay (double sampleRate, int block)
 {
     deviceRate.store (sampleRate);
     scratch.setSize (2, juce::jmax (block, 1024), false, true, true);
+    // Clear any pre-reopen wall timestamp so the first post-reopen clock tick anchors cleanly
+    // to the newly opened audio device instead of extrapolating across the device-switch gap.
+    for (auto& t : table)
+    {
+        if (auto* c = t.load())
+        {
+            c->stampWall.store (0.0, std::memory_order_relaxed);
+            c->lastAudioTimeMs.store (0.0, std::memory_order_release);
+        }
+    }
 }
 
 void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int n)
@@ -219,34 +313,39 @@ void NativeAudioHost::renderInto (Context& c, juce::AudioBuffer<float>& out, int
     c.resampler.render (c.engine, ratio, tmp, n);
     // Transparent zero-latency burst & NaN guard: bit-for-bit untouched up to +3.5 dBFS (1.5),
     // scrubs non-finite samples and soft-limits runaway spikes below 2.0 so no burst hits speakers.
+    // Fuses peak tracking into the same pass to avoid 4 extra full-buffer scans per block.
     juce::uint64 clamped = 0;
+    float p = c.peak.load (std::memory_order_relaxed);
     for (int ch = 0; ch < 2; ++ch)
     {
         float* buf = tmp[ch];
         for (int i = 0; i < n; ++i)
         {
-            const float v = buf[i];
+            float v = buf[i];
             if (! std::isfinite (v))
             {
+                v = 0.0f;
                 buf[i] = 0.0f;
                 ++clamped;
             }
             else if (v > 1.5f)
             {
-                buf[i] = 1.5f + 0.5f * std::tanh ((v - 1.5f) * 2.0f);
+                v = 1.5f + 0.5f * std::tanh ((v - 1.5f) * 2.0f);
+                buf[i] = v;
                 ++clamped;
             }
             else if (v < -1.5f)
             {
-                buf[i] = -1.5f - 0.5f * std::tanh ((-v - 1.5f) * 2.0f);
+                v = -1.5f - 0.5f * std::tanh ((-v - 1.5f) * 2.0f);
+                buf[i] = v;
                 ++clamped;
             }
+            const float av = std::abs (v);
+            if (av > p) p = av;
         }
     }
     if (clamped > 0)
         burstClamps.fetch_add (clamped, std::memory_order_relaxed);
-    float p = c.peak.load (std::memory_order_relaxed);
-    for (int ch = 0; ch < 2; ++ch) p = juce::jmax (p, juce::FloatVectorOperations::findMaximum (tmp[ch], n), -juce::FloatVectorOperations::findMinimum (tmp[ch], n));
     c.peak.store (p, std::memory_order_relaxed);
     for (int ch = 0; ch < out.getNumChannels(); ++ch) out.addFrom (ch, 0, tmp[juce::jmin (ch, 1)], n);
 }
@@ -261,7 +360,9 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
-    audioInside.store (true);
+    // FLUID-08: Odd epoch marks audio thread inside processBlock; seq_cst pairs with table[slot] = nullptr.
+    callbackEpoch.fetch_add (1, std::memory_order_seq_cst);
+    audioInside.store (true, std::memory_order_seq_cst);
     const double cpuFrom = measureThreadCpu ? threadCpuMs() : -1.0;
     const double t0 = juce::Time::getMillisecondCounterHiRes();
     const auto busyFrom = std::chrono::steady_clock::now();
@@ -274,7 +375,7 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (c == nullptr || ! c->running.load()) continue;
         anyActive = true;
         c->stampFrames.store ((juce::uint64) c->engine.framesRendered(), std::memory_order_relaxed);
-        c->stampWall.store (wallMs(), std::memory_order_relaxed);
+        c->stampWall.store (wallMs(), std::memory_order_release);
         for (int done = 0; done < total;)
         {
             const int n = juce::jmin (total - done, scratch.getNumSamples());
@@ -334,7 +435,8 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (cur > 0.001f) rtLoad.store (cur * 0.92f, std::memory_order_relaxed);
         else if (cur != 0.0f) rtLoad.store (0.0f, std::memory_order_relaxed);
     }
-    audioInside.store (false);
+    audioInside.store (false, std::memory_order_seq_cst);
+    callbackEpoch.fetch_add (1, std::memory_order_seq_cst);
     busyMicros.fetch_add (std::chrono::duration_cast<std::chrono::microseconds> (std::chrono::steady_clock::now() - busyFrom).count(),
                           std::memory_order_relaxed);
 }
@@ -375,25 +477,34 @@ void NativeAudioHost::timerCallback()
         }
         for (auto& e : rawEvents)
         {
-            if (e.kind == xg::OutEvent::Kind::Analyser && e.data.empty()) continue;
+            if (e.kind == xg::OutEvent::Kind::Analyser)
+            {
+                if (e.data.empty()) continue;
+                // FLUID-07: Keep only raw floats per (session, ctx, node) until lowPriorityBatchMs flush
+                // so superseded 3 ms timer ticks never waste CPU Base64-encoding discarded snapshots.
+                bool replaced = false;
+                for (auto& pa : pendingAnalysers)
+                {
+                    if (pa.node == e.node && pa.cid == c->cid && pa.session == c->session)
+                    {
+                        pa.data.swap (e.data);
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (! replaced)
+                    pendingAnalysers.push_back ({ c->session, c->cid, e.node, std::move (e.data) });
+                continue;
+            }
             auto* o = new juce::DynamicObject();
+            o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
             o->setProperty ("node", e.node);
             bool urgent = false;
             switch (e.kind)
             {
                 case xg::OutEvent::Kind::Ended: o->setProperty ("type", "ended"); break;
-                case xg::OutEvent::Kind::Analyser:
-                    o->setProperty ("type", "analyser");
-                    o->setProperty ("data", floatsToBase64 (e.data));
-                    // Replace any older queued analyser snapshot for the same (ctx, node)
-                    for (int di = deferredLowPri.size(); di-- > 0;)
-                    {
-                        const auto& d = deferredLowPri[di];
-                        if (d["type"].toString() == "analyser" && (int) d["ctx"] == c->cid && (int) d["node"] == e.node)
-                            deferredLowPri.remove (di);
-                    }
-                    break;
+                case xg::OutEvent::Kind::Analyser: break;
                 case xg::OutEvent::Kind::Pcm:
                     o->setProperty ("type", "pcm");
                     o->setProperty ("data", floatsToBase64 (e.data));
@@ -408,44 +519,75 @@ void NativeAudioHost::timerCallback()
         const auto frames = (juce::uint64) c->engine.framesRendered();
         const bool running = c->running.load();
         const bool stateChanged = (running != c->sentRunning);
-        const bool clockDue = (frames != c->sentFrames && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
-        const bool piggybackDue = (! urgentEvents.isEmpty() || (! deferredLowPri.isEmpty() && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
-                                  && frames != c->sentFrames && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
+        const bool framesAdvanced = (frames != c->sentFrames);
+        const double audioMs = c->lastAudioTimeMs.load (std::memory_order_acquire);
+        const double engineQuietMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? (nowMs - audioMs) : 0.0;
+        // FLUID-01: Explicitly report an audio-callback stall (e.g. device reopen / ALSA pause) so JS
+        // can separate a true engine pause from a delayed WebView IPC channel.
+        const bool engineStalled = running && ! framesAdvanced && c->sentClockAt > 0.0
+                                   && (nowMs - c->sentClockAt >= 120.0)
+                                   && (audioMs <= 0.0 || engineQuietMs >= 100.0);
+        const bool stallChanged = (engineStalled != c->sentStalled) && ! framesAdvanced;
+        const bool stallRecovered = c->sentStalled && framesAdvanced;
+        const bool clockDue = (framesAdvanced && (c->sentClockAt <= 0 || nowMs - c->sentClockAt >= clockIntervalMs));
+        const bool stallHeartbeatDue = engineStalled && (stallChanged || nowMs - c->sentClockAt >= 120.0);
+        const bool hasLowPri = ! deferredLowPri.isEmpty() || ! pendingAnalysers.empty();
+        const bool piggybackDue = (! urgentEvents.isEmpty() || (hasLowPri && nowMs - lastLowPriFlushMs >= lowPriorityBatchMs))
+                                  && framesAdvanced && (nowMs - c->sentClockAt >= lowPriorityBatchMs);
         // Urgent worklet messages/PCM ship immediately on the 3 ms timer; Ended/Analyser coalesce at 12 ms
         // and standalone clock ticks pace at 32 ms (smoothed by the shim's PLL) to keep WebKitGTK's
         // evaluateJavascript IPC rate low so 60/120 Hz requestAnimationFrame playheads never stutter.
-        if (stateChanged || clockDue || piggybackDue)
+        if (stateChanged || clockDue || piggybackDue || stallHeartbeatDue || stallRecovered)
         {
+            const bool isStalled = running && ! framesAdvanced && engineStalled;
             c->sentClockAt = nowMs;
             c->sentFrames = frames;
             c->sentRunning = running;
-            const double audioMs = c->lastAudioTimeMs.load (std::memory_order_acquire);
-            const double ageMs = (running && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
+            c->sentStalled = isStalled;
+            const double ageMs = (running && ! isStalled && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
+            const double sw = c->stampWall.load (std::memory_order_acquire);
             const auto sf = c->stampFrames.load (std::memory_order_relaxed);
-            const double sw = c->stampWall.load (std::memory_order_relaxed);
-            const bool freshWall = running && sw > 0.0 && (wallMs() - sw) < 250.0;
-            const float load = running ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
+            const double wallAgeMs = sw > 0.0 ? (wallMs() - sw) : -1.0;
+            // Keep wall anchor valid across transient UI/message-thread delays (<1000ms) so JS
+            // never collapses its extrapolation cap down to 20ms during a brief WebKitGTK hitch.
+            const bool freshWall = running && ! isStalled && sw > 0.0 && wallAgeMs >= -25.0 && wallAgeMs < 1000.0;
+            const float load = (running && ! isStalled) ? rtLoad.load (std::memory_order_relaxed) : 0.0f;
             const float pressure = load > 0.55f ? juce::jlimit (0.0f, 1.0f, (load - 0.55f) / 0.37f) : 0.0f;
             auto* o = new juce::DynamicObject();
+            o->setProperty ("s", c->session);
             o->setProperty ("ctx", c->cid);
             o->setProperty ("type", "clock");
+            o->setProperty ("seq", (juce::int64) (++c->clockSeq));
             o->setProperty ("frames", (juce::int64) (freshWall ? sf : frames));
             if (freshWall) o->setProperty ("wall", sw);
             o->setProperty ("running", running);
+            if (isStalled) o->setProperty ("stalled", true);
             o->setProperty ("ageMs", ageMs);
             if (pressure > 0.0f) o->setProperty ("pressure", std::round (pressure * 1000.0f) / 1000.0f);
             else o->setProperty ("pressure", 0.0);
             urgentEvents.add (juce::var (o));
         }
     }
-    const bool flushLowPri = ! deferredLowPri.isEmpty()
+    const int lowPriCount = deferredLowPri.size() + (int) pendingAnalysers.size();
+    const bool flushLowPri = lowPriCount > 0
                              && (! urgentEvents.isEmpty() || lastLowPriFlushMs <= 0.0
                                  || (nowMs - lastLowPriFlushMs >= lowPriorityBatchMs)
-                                 || deferredLowPri.size() >= 64);
+                                 || lowPriCount >= 64);
     if (flushLowPri)
     {
         for (auto& ev : deferredLowPri) urgentEvents.add (ev);
         deferredLowPri.clearQuick();
+        for (auto& pa : pendingAnalysers)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("s", pa.session);
+            o->setProperty ("ctx", pa.cid);
+            o->setProperty ("node", pa.node);
+            o->setProperty ("type", "analyser");
+            o->setProperty ("data", floatsToBase64 (pa.data));
+            urgentEvents.add (juce::var (o));
+        }
+        pendingAnalysers.clear();
         lastLowPriFlushMs = nowMs;
     }
     if (! urgentEvents.isEmpty() && sendEvents)
@@ -459,6 +601,8 @@ void NativeAudioHost::timerCallback()
         sendEvents (v);
     }
     eventTelemetry.rolloverIfDue (nowMs);
+    // FLUID-08: Reap at most one retired context after urgent clock/MIDI/worklet events have shipped.
+    reapRetiringContexts (false);
 }
 
 juce::var NativeAudioHost::getStats (bool consumePeaks) const

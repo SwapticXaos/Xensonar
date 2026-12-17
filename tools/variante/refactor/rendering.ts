@@ -13,24 +13,61 @@ type InstallationDrawNode = {
 };
 
 const TWO_PI = Math.PI * 2;
+let _gridCacheCanvas: HTMLCanvasElement | null = null;
+let _gridCacheW = 0;
+let _gridCacheH = 0;
+const __xenPolarGridGrads = new WeakMap<CanvasRenderingContext2D, { vertical: CanvasGradient; radial: CanvasGradient }>();
 
 export function drawGrid(ctx: CanvasRenderingContext2D) {
+  if (typeof document !== "undefined" && WIDTH > 0 && HEIGHT > 0) {
+    if (!_gridCacheCanvas || _gridCacheW !== WIDTH || _gridCacheH !== HEIGHT) {
+      _gridCacheCanvas = document.createElement("canvas");
+      _gridCacheCanvas.width = WIDTH;
+      _gridCacheCanvas.height = HEIGHT;
+      _gridCacheW = WIDTH;
+      _gridCacheH = HEIGHT;
+      const g = _gridCacheCanvas.getContext("2d");
+      if (g) {
+        g.fillStyle = "#030308";
+        g.fillRect(0, 0, WIDTH, HEIGHT);
+
+        const vertical = g.createLinearGradient(0, 0, 0, HEIGHT);
+        vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
+        vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
+        vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
+        g.fillStyle = vertical;
+        g.fillRect(0, 0, WIDTH, HEIGHT);
+
+        const radial = g.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
+        radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
+        radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
+        radial.addColorStop(1, "rgba(0, 0, 0, 0)");
+        g.fillStyle = radial;
+        g.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    }
+    ctx.drawImage(_gridCacheCanvas, 0, 0);
+    return;
+  }
   ctx.save();
   ctx.fillStyle = "#030308";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  const vertical = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
-  vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
-  vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
-  ctx.fillStyle = vertical;
+  let cached = __xenPolarGridGrads.get(ctx);
+  if (!cached) {
+    const vertical = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    vertical.addColorStop(0, "rgba(46, 34, 96, 0.18)");
+    vertical.addColorStop(0.35, "rgba(22, 30, 76, 0.1)");
+    vertical.addColorStop(1, "rgba(8, 10, 18, 0.04)");
+    const radial = ctx.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
+    radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
+    radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
+    radial.addColorStop(1, "rgba(0, 0, 0, 0)");
+    cached = { vertical, radial };
+    __xenPolarGridGrads.set(ctx, cached);
+  }
+  ctx.fillStyle = cached.vertical;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  const radial = ctx.createRadialGradient(CENTER_X, CENTER_Y, 20, CENTER_X, CENTER_Y, WIDTH * 0.52);
-  radial.addColorStop(0, "rgba(110, 74, 255, 0.08)");
-  radial.addColorStop(0.35, "rgba(40, 80, 180, 0.04)");
-  radial.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = radial;
+  ctx.fillStyle = cached.radial;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.restore();
 }
@@ -93,6 +130,52 @@ export function drawTrails(ctx: CanvasRenderingContext2D, trails: Map<number, Tr
 }
 
 
+const _agentGlowSprites = new Map<number, HTMLCanvasElement>();
+function __xenPolarGlowSprite(hue: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const bucket = ((Math.round(hue / 10) % 36) + 36) % 36;
+  let c = _agentGlowSprites.get(bucket);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 96;
+  const g = c.getContext("2d");
+  if (g) {
+    const hDeg = bucket * 10;
+    const grad = g.createRadialGradient(48, 48, 4, 48, 48, 46);
+    grad.addColorStop(0, hsl(hDeg, 100, 76, 0.92));
+    grad.addColorStop(0.32, hsl(hDeg, 100, 70, 0.48));
+    grad.addColorStop(0.68, hsl(hDeg, 96, 62, 0.14));
+    grad.addColorStop(1, hsl(hDeg, 96, 56, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 96, 96);
+  }
+  _agentGlowSprites.set(bucket, c);
+  return c;
+}
+const getAgentGlowSprite = __xenPolarGlowSprite;
+
+let _astralHaloSprite: HTMLCanvasElement | null = null;
+export function __xenPolarAstralSprite(): HTMLCanvasElement | null {
+  if (_astralHaloSprite) return _astralHaloSprite;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(32, 32, 3, 32, 32, 31);
+    grad.addColorStop(0, "rgba(120,220,255,0.95)");
+    grad.addColorStop(0.35, "rgba(110,200,255,0.55)");
+    grad.addColorStop(0.75, "rgba(110,200,255,0.16)");
+    grad.addColorStop(1, "rgba(110,200,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+  }
+  _astralHaloSprite = c;
+  return c;
+}
+
 export function drawAgents(
   ctx: CanvasRenderingContext2D,
   agents: Agent[],
@@ -109,17 +192,21 @@ export function drawAgents(
     const hue = (a.hue + params.shimmer * 100 * Math.sin(a.phase)) % 360;
     const disabledFade = a.enabled ? 1 : 1 - params.modeMaskStrength * 0.72;
 
+    const haloR = radius + (16 + glow * 16) * disabledFade;
+    const sprite = getAgentGlowSprite(hue);
+    if (sprite) {
+      ctx.globalAlpha = (a.enabled ? 0.85 : 0.38) * disabledFade;
+      ctx.drawImage(sprite, a.x - haloR, a.y - haloR, haloR * 2, haloR * 2);
+      ctx.globalAlpha = 1;
+    }
+
     ctx.beginPath();
     ctx.fillStyle = hsl(hue, a.enabled ? 90 : 22, a.enabled ? 72 : 30, (a.enabled ? 0.85 : 0.42) * disabledFade);
-    ctx.shadowBlur = (18 + glow * 18) * disabledFade;
-    ctx.shadowColor = hsl(hue, 100, 70, 0.9 * disabledFade);
     ctx.arc(a.x, a.y, radius, 0, TWO_PI);
     ctx.fill();
 
-    // Recording-visible fallback: some browsers drop or heavily thin Canvas shadow/blur
-    // layers while MediaRecorder is active. The agent must still have a solid body,
-    // not only a glow halo, otherwise only its trail remains visible.
-    ctx.shadowBlur = 0;
+    // Recording-visible solid core: preserves full visibility during MediaRecorder capture
+    // without triggering software shadowBlur blur kernels on every agent each frame.
     ctx.globalCompositeOperation = "source-over";
     ctx.beginPath();
     ctx.fillStyle = hsl(hue, a.enabled ? 96 : 28, a.enabled ? 78 : 36, (a.enabled ? 0.92 : 0.46) * disabledFade);
@@ -130,14 +217,11 @@ export function drawAgents(
     ctx.stroke();
 
     if (showLabels && a.enabled) {
-      ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(235,235,255,0.75)";
       ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.fillText(a.label, a.x + 10, a.y - 8);
     }
   });
-
-  ctx.shadowBlur = 0;
   if (params.inputIndicator) {
     ctx.beginPath();
     ctx.strokeStyle = "rgba(255,255,255,0.18)";

@@ -853,6 +853,7 @@
   function checkDecoded(buffer){
     if (buffer && buffer.length * buffer.numberOfChannels * 4 > decodeBudgetBytes())
       throw tooLong(buffer.length / buffer.sampleRate, buffer.numberOfChannels, buffer.length * buffer.numberOfChannels * 4);
+    if (buffer && typeof globalThis.__xenSealAudioBuffer === 'function') globalThis.__xenSealAudioBuffer(buffer, 1);
     return buffer;
   }
   async function decodeAudio(input, options){
@@ -884,8 +885,21 @@
     };
 
     const desk = globalThis.__XenDesktop;
-    const prefersNativeDecode = !!(desk && desk.isDesktop && typeof desk.decodeAudio === 'function'
+    let prefersNativeDecode = !!(desk && desk.isDesktop && typeof desk.decodeAudio === 'function'
       && (/\.(wav|wave|flac|aif|aiff|aifc|ogg|oga)$/i.test(name) || /(wav|flac|aiff|ogg)/i.test(type)));
+    if (!prefersNativeDecode && desk && desk.isDesktop && typeof desk.decodeAudio === 'function'){
+      try {
+        let m4 = null;
+        if (isBlob && input.size >= 4) m4 = new Uint8Array(await input.slice(0, 4).arrayBuffer());
+        else if (input instanceof Uint8Array && input.byteLength >= 4) m4 = input.subarray(0, 4);
+        else if (ArrayBuffer.isView(input) && input.byteLength >= 4) m4 = new Uint8Array(input.buffer, input.byteOffset, 4);
+        else if (input instanceof ArrayBuffer && input.byteLength >= 4) m4 = new Uint8Array(input, 0, 4);
+        if (m4 && m4.length === 4){
+          const tag = String.fromCharCode(m4[0], m4[1], m4[2], m4[3]);
+          if (tag === 'RIFF' || tag === 'RF64' || tag === 'fLaC' || tag === 'FORM' || tag === 'OggS') prefersNativeDecode = true;
+        }
+      } catch {}
+    }
 
     const tryNativeDesktopDecode = async (payload) => {
       if (!desk || !desk.isDesktop || typeof desk.decodeAudio !== 'function') return null;

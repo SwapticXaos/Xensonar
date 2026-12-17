@@ -400,6 +400,62 @@ struct LayerState
     {}
 };
 
+// A small render-pass-local phase cache, indexed by source frame and frequency bin.
+// The source spectrum is immutable while its frame index is valid. Virtual frame
+// indices can be recycled during compaction, so invalidate the cache at that point.
+#ifndef XG_MORPH_FORCE_UNCACHED_PHASE
+struct SourcePhaseCache
+{
+    static constexpr int rows = 8;
+    int bins;
+    std::vector<int> frameTags;
+    std::vector<double> values;
+    explicit SourcePhaseCache (int k) : bins (k) {}
+    void invalidate() noexcept { std::fill (frameTags.begin(), frameTags.end(), -1); }
+    double get (int frame, int bin, const float* re, const float* im, size_t index)
+    {
+        if (frameTags.empty())
+        {
+            frameTags.assign (static_cast<size_t> (rows) * static_cast<size_t> (bins), -1);
+            values.resize (frameTags.size());
+        }
+        const size_t slot = static_cast<size_t> (frame & (rows - 1)) * static_cast<size_t> (bins) + static_cast<size_t> (bin);
+        if (frameTags[slot] != frame)
+        {
+            values[slot] = std::atan2 (static_cast<double> (im[index]), static_cast<double> (re[index]));
+            frameTags[slot] = frame;
+        }
+        return values[slot];
+    }
+};
+#endif
+
+// Source-frame envelopes depend only on the immutable spectrum and Axis, not
+// on a warp, output frame, or lift layer. Keep a bounded, per-channel cache
+// in addition to the per-warp map; the latter still covers collisions.
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+struct SourceEnvelopeCache
+{
+    static constexpr int rows = 64;
+    struct Entry { int frame = -1; std::array<double, kRows> envelope{}; };
+    std::vector<Entry> entries;
+    void invalidate() noexcept { for (auto& e : entries) e.frame = -1; }
+    const double* find (int f) const noexcept
+    {
+        if (entries.empty()) return nullptr;
+        const auto& e = entries[static_cast<size_t> (f & (rows - 1))];
+        return e.frame == f ? e.envelope.data() : nullptr;
+    }
+    void store (int f, const double* v)
+    {
+        if (entries.empty()) entries.resize (rows);
+        auto& e = entries[static_cast<size_t> (f & (rows - 1))];
+        std::copy_n (v, kRows, e.envelope.data());
+        e.frame = f;
+    }
+};
+#endif
+
 MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const PassParams& pp)
 {
     const int N = an.N;
@@ -646,6 +702,23 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
         S.haveNow = m;
     };
 
+#ifndef XG_MORPH_FORCE_UNCACHED_PHASE
+    std::array<SourcePhaseCache, 2> phaseCache { SourcePhaseCache (K), SourcePhaseCache (K) };
+    auto sourcePhase = [&] (int c, int f, int j, const float* re, const float* im, size_t idx) -> double
+    {
+        return phaseCache[static_cast<size_t> (c)].get (f, j, re, im, idx);
+    };
+#else
+    auto sourcePhase = [] (int, int, int, const float* re, const float* im, size_t idx) -> double
+    {
+        return std::atan2 (static_cast<double> (im[idx]), static_cast<double> (re[idx]));
+    };
+#endif
+
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+    std::array<SourceEnvelopeCache, 2> envelopeCache;
+#endif
+
     auto warpLayer = [&] (std::vector<LayerState>& SS, int c, int m, double tau, size_t fo, size_t mo,
                           const std::vector<float>& g, const std::vector<float>* dyPtr,
                           const std::vector<float>* dxPtr, const std::vector<float>* lvPtr,
@@ -691,23 +764,23 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
         const float* vr = VMAX > 0 ? VRE[static_cast<size_t> (c)].data() : nullptr;
         const float* vi = VMAX > 0 ? VIM[static_cast<size_t> (c)].data() : nullptr;
 
-        auto argAt = [&] (int f, int j) noexcept -> double
+        auto argAt = [&] (int f, int j) -> double
         {
             if (f >= M)
             {
                 if (j >= VK) return 0.0;
                 const size_t idx = static_cast<size_t> (f - M) * static_cast<size_t> (VK) + static_cast<size_t> (j);
-                return std::atan2 (static_cast<double> (vi[idx]), static_cast<double> (vr[idx]));
+                return sourcePhase (c, f, j, vr, vi, idx);
             }
             if (j >= PK)
             {
                 const size_t idx = static_cast<size_t> (f) * static_cast<size_t> (K) + static_cast<size_t> (j);
-                return std::atan2 (static_cast<double> (s.im[idx]), static_cast<double> (s.re[idx]));
+                return sourcePhase (c, f, j, s.re.data(), s.im.data(), idx);
             }
             if (f == m) return S.argNow[static_cast<size_t> (j)];
             if (f == m - 1) return S.argPrev[static_cast<size_t> (j)];
             const size_t idx = static_cast<size_t> (f) * static_cast<size_t> (K) + static_cast<size_t> (j);
-            return std::atan2 (static_cast<double> (s.im[idx]), static_cast<double> (s.re[idx]));
+            return sourcePhase (c, f, j, s.re.data(), s.im.data(), idx);
         };
         auto magAt = [&] (int f, int j) noexcept -> double
         {
@@ -948,7 +1021,7 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                     const size_t qu = static_cast<size_t> (q);
                     return S.was[qu] ? S.ph[qu] : (m > 0 ? S.argPrev[qu] : 0.0);
                 };
-                auto advance = [&] (int q) noexcept -> double
+                auto advance = [&] (int q) -> double
                 {
                     const size_t qu = static_cast<size_t> (q);
                     if (m > 0) return wrapRad (prevPhase (q) + static_cast<double> (HOP) * S.om[qu]);
@@ -1121,6 +1194,10 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                 fmCache.clear();
                 auto envFor = [&] (int sf) -> const double*
                 {
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+                    auto& cache = envelopeCache[static_cast<size_t> (c)];
+                    if (const double* cached = cache.find (sf)) return cached;
+#endif
                     if (sf == m)
                     {
                         if (! haveSelf)
@@ -1128,6 +1205,9 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                             for (int j = 0; j < K; ++j) fmMag[static_cast<size_t> (j)] = magAt (m, j);
                             envScratch.compute (fmMag.data(), K, ax, fmEnv.data());
                             haveSelf = true;
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+                            cache.store (m, fmEnv.data());
+#endif
                         }
                         return fmEnv.data();
                     }
@@ -1136,6 +1216,9 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                     for (int j = 0; j < K; ++j) fmMag[static_cast<size_t> (j)] = magAt (sf, j);
                     auto& arr = fmCache[sf];
                     envScratch.compute (fmMag.data(), K, ax, arr.data());
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+                    cache.store (sf, arr.data());
+#endif
                     return arr.data();
                 };
                 for (int q = 1; q < KL - 1; ++q)
@@ -1200,23 +1283,23 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                 const auto& sl = an.spec[0];
                 const float* vrL = VMAX > 0 ? VRE[0].data() : nullptr;
                 const float* viL = VMAX > 0 ? VIM[0].data() : nullptr;
-                auto argL = [&] (int f, int j) noexcept -> double
+                auto argL = [&] (int f, int j) -> double
                 {
                     if (f >= M)
                     {
                         if (j >= VK) return 0.0;
                         const size_t idx = static_cast<size_t> (f - M) * static_cast<size_t> (VK) + static_cast<size_t> (j);
-                        return std::atan2 (static_cast<double> (viL[idx]), static_cast<double> (vrL[idx]));
+                        return sourcePhase (0, f, j, vrL, viL, idx);
                     }
                     if (j >= PK)
                     {
                         const size_t idx = static_cast<size_t> (f) * static_cast<size_t> (K) + static_cast<size_t> (j);
-                        return std::atan2 (static_cast<double> (sl.im[idx]), static_cast<double> (sl.re[idx]));
+                        return sourcePhase (0, f, j, sl.re.data(), sl.im.data(), idx);
                     }
                     if (f == m) return SL.argNow[static_cast<size_t> (j)];
                     if (f == m - 1) return SL.argPrev[static_cast<size_t> (j)];
                     const size_t idx = static_cast<size_t> (f) * static_cast<size_t> (K) + static_cast<size_t> (j);
-                    return std::atan2 (static_cast<double> (sl.im[idx]), static_cast<double> (sl.re[idx]));
+                    return sourcePhase (0, f, j, sl.re.data(), sl.im.data(), idx);
                 };
                 for (int q = 0; q < KL; ++q)
                 {
@@ -1319,6 +1402,12 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
 
         if (VMAX > 0 && vUsed > VMAX - 2 * VBUD - 2)
         {
+#ifndef XG_MORPH_FORCE_UNCACHED_PHASE
+            for (auto& cache : phaseCache) cache.invalidate();
+#endif
+#ifndef XG_MORPH_FORCE_UNCACHED_ENVELOPE
+            for (auto& cache : envelopeCache) cache.invalidate();
+#endif
             std::vector<std::pair<int64_t, int>> keep;
             keep.reserve (vFrameKeys.size());
             for (int64_t q : vFrameKeys)
