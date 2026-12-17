@@ -14,12 +14,16 @@ const cents=(a,b)=>1200*Math.log2(a/b),near=(f,l)=>l.reduce((m,g)=>Math.min(m,Ma
  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const p=await (await b.newContext({viewport:{width:1440,height:1000}})).newPage();
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const S=window.__pg={msgs:[],ptr:null};let engines=0;const O=window.AudioWorkletNode;window.AudioWorkletNode=class extends O{constructor(c,n,o){super(c,n,o);if(n==='xen-psylab-v1'){const eng=++engines;const pm=this.port.postMessage.bind(this.port);this.port.postMessage=(m,t)=>{if(m&&(m.t==='on'||m.t==='bend'))S.msgs.push({eng,t:m.t,hz:m.hz,at:performance.now()});return pm(m,t)}}}};
+  // The pink gradient is cached across frames. Observe actual strokes, not gradient construction.
+  const pinkStyles=new WeakSet(),ac=CanvasGradient.prototype.addColorStop,stroke=CanvasRenderingContext2D.prototype.stroke;
+  window.__pk={pink:[]};CanvasGradient.prototype.addColorStop=function(o,c){if(c==='rgba(255,115,220,.9)'&&o===0)pinkStyles.add(this);return ac.apply(this,arguments)};
+  CanvasRenderingContext2D.prototype.stroke=function(){if(this.canvas.isConnected&&pinkStyles.has(this.strokeStyle))window.__pk.pink.push(1);return stroke.apply(this,arguments)};
   window.addEventListener('mousemove',e=>{const c=e.target;if(c instanceof HTMLCanvasElement){const r=c.getBoundingClientRect();S.ptr=(e.clientY-r.top)*580/r.height}},true)});
  await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2000);
  const E=code=>p.evaluate(c=>window.__xenProbe.draw.evalInBundle(c),code);
  await p.getByRole('button',{name:'Wave Starter sound'}).first().click();await p.waitForTimeout(300);
  await p.getByLabel('Wave Starter sound search').fill('Barber');await p.waitForTimeout(250);await p.getByRole('option',{name:'Barber Spiral'}).first().click();await p.waitForTimeout(800);
- const setGrid=lock=>p.evaluate(([l,m])=>__xenProbe.bridge.patch({gridTuning:'31edo',lockCursorToGrid:l,manualGridMutedSteps:m}),[lock,MUTED]);
+ const setGrid=lock=>p.evaluate(([l,m])=>__xenProbe.bridge.patch({gridTuning:'31edo',lockCursorToGrid:l,manualGridMutedSteps:m,thunderModeEnabled:false,thunderKeyboardEnabled:false}),[lock,MUTED]);
  await setGrid(true);await p.waitForTimeout(1200);
  const P=JSON.parse(await E('JSON.stringify(__NodalBallGrid.params())'));
  const toLive=f=>f/2;/* Live Room Wave Starter & Keyboard canonical register (zhe: baseFreq / 2 * __XenOctaves) */
@@ -71,7 +75,6 @@ const cents=(a,b)=>1200*Math.log2(a/b),near=(f,l)=>l.reduce((m,g)=>Math.min(m,Ma
  assert(keys.every(m=>near(m.hz,open)<1),'the chord on the keys sounds only open Grid tones: '+keys.map(m=>m.hz.toFixed(1)));
  assert(lead.filter(m=>near(m.hz,all)>5).length>=3,'meanwhile the mouse lead glides between the lines');
  // ---- 6. PSY-SNAP-02: level 'Grid' (Snap on + cursorSnapAll): the mouse tone also lands on MUTED lines; keys stay open; held keys are drawn pink ----
- await p.evaluate(()=>{const S=window.__pk={pink:[]};const ac=CanvasGradient.prototype.addColorStop;CanvasGradient.prototype.addColorStop=function(o,c){if(c==='rgba(255,115,220,.9)'&&o===0)S.pink.push(1);return ac.apply(this,arguments)}});
  await p.evaluate(()=>__xenProbe.bridge.patch({lockCursorToGrid:true,cursorSnapAll:true}));await p.waitForTimeout(800);
  await clear();await p.mouse.move(x,toClient(yGame+30));await p.mouse.down();await p.waitForTimeout(200);await p.mouse.move(x,toClient(yGame),{steps:3});await p.waitForTimeout(300);
  const gridLvl=(await msgs()).pop();await p.mouse.up();await p.waitForTimeout(300);
