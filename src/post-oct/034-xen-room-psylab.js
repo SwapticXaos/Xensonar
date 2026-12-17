@@ -98,6 +98,10 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    this.vAct=new Uint8Array(NV);this.vGate=new Uint8Array(NV);this.vFast=new Uint8Array(NV);this.vStage=new Uint8Array(NV);this.vId=new Float64Array(NV).fill(-1);this.vAge=new Float64Array(NV);
    this.vHz=new Float64Array(NV);this.vF=new Float64Array(NV);this.vVel=new Float64Array(NV);this.vEnv=new Float64Array(NV);this.vMod=new Float64Array(NV);this.vZap=new Float64Array(NV);this.vPan=new Float64Array(NV);
    this.vPh=new Float64Array(NV*5);this.vPrev=new Float64Array(NV);this.vNSt=new Float64Array(NV);this.vSh=new Float64Array(NV*NP*2);this.vLastL=new Float64Array(NV);this.vLastR=new Float64Array(NV);
+   // Absolute frames keep short pointer taps audible even when both port messages
+   // are delivered before the processor has rendered a sample.
+   this.vStartFrame=new Float64Array(NV);
+   this.vReleaseFrame=new Float64Array(NV);
    this.active=0;this.clock=0;
    // Shepard stack (shared by all voices so they climb together)
    this.shU=new Float64Array(NP);for(let j=0;j<NP;j++)this.shU[j]=j/NP;this.shR=new Float64Array(NP);this.shW=new Float64Array(NP);
@@ -130,9 +134,15 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    if(t==='p'){const i=m.i|0;if(i>=0&&i<NPAR){const v=+m.v;if(v===v)this.target[i]=v<this.lo[i]?this.lo[i]:v>this.hi[i]?this.hi[i]:v}}
    else if(t==='all'){const a=m.v;if(a)for(let i=0;i<NPAR&&i<a.length;i++){const v=+a[i];if(v===v)this.target[i]=v<this.lo[i]?this.lo[i]:v>this.hi[i]?this.hi[i]:v}}
    else if(t==='on')this.noteOn(+m.id,+m.hz,m.vel===undefined?1:+m.vel);
-   else if(t==='off'){for(let v=0;v<NV;v++)if(this.vAct[v]&&this.vId[v]===+m.id){this.vGate[v]=0;if(m.fast)this.vFast[v]=1}}
+   else if(t==='off'){
+    for(let v=0;v<NV;v++)if(this.vAct[v]&&this.vId[v]===+m.id){
+     const releaseAt=this.vStartFrame[v]+Math.ceil(this.sr*.020);
+     if(m.pointerTap&&this.vGate[v]&&!m.fast&&currentFrame<releaseAt)this.vReleaseFrame[v]=releaseAt;
+     else{this.vReleaseFrame[v]=0;this.vGate[v]=0;if(m.fast)this.vFast[v]=1}
+    }
+   }
    else if(t==='bend'){const hz=+m.hz;if(hz>0)for(let v=0;v<NV;v++)if(this.vAct[v]&&this.vId[v]===+m.id)this.vHz[v]=hz<8?8:hz>this.sr*.45?this.sr*.45:hz}
-   else if(t==='alloff'){for(let v=0;v<NV;v++)this.vGate[v]=0}
+   else if(t==='alloff'){this.vReleaseFrame.fill(0);this.vGate.fill(0)}
    else if(t==='res'){if(Array.isArray(m.hz))this.setRes(m.hz)}
    else if(t==='dispose'){this.dead=true}
   }
@@ -144,6 +154,7 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    if(!fresh){this.st[14]+=this.vLastL[v];this.st[15]+=this.vLastR[v]}else this.active++;
    this.vF[v]=hz;this.vEnv[v]=0;this.vPrev[v]=0;this.vNSt[v]=0;this.vLastL[v]=0;this.vLastR[v]=0;for(let k=0;k<5;k++)this.vPh[v*5+k]=0;for(let k=0;k<NP*2;k++)this.vSh[v*NP*2+k]=0;
    this.vAct[v]=1;this.vGate[v]=1;this.vFast[v]=0;this.vStage[v]=0;this.vMod[v]=1;this.vZap[v]=1;this.vId[v]=id;this.vHz[v]=hz;this.vVel[v]=vel<0?0:vel>1?1:vel;this.vAge[v]=++this.clock;this.vPan[v]=((v*0.6180339887)%1)*2-1;
+   this.vStartFrame[v]=currentFrame;this.vReleaseFrame[v]=0;
    this.quiet=0;
   }
   process(inputs,outputs){
@@ -197,6 +208,8 @@ function psyLabWorkletModule(RANGE_LO,RANGE_HI,RANGE_DEF){
    const panMod=cur[33]*m1;
    let peakMod=0,hzSum=0,hzCnt=0,rng=this.st[8]|0;
    for(let v=0;v<NV;v++){if(!this.vAct[v])continue;
+    const releaseAt=this.vReleaseFrame[v];
+    if(releaseAt&&currentFrame>=releaseAt){this.vReleaseFrame[v]=0;this.vGate[v]=0}
     const vPh=this.vPh,q=v*5;let pa=vPh[q],pr=vPh[q+1],pb=vPh[q+2],pc=vPh[q+3],ps=vPh[q+4],prev=this.vPrev[v],f=this.vF[v],env=this.vEnv[v],modE=this.vMod[v],zapE=this.vZap[v],nst=this.vNSt[v],stage=this.vStage[v];
     const ft=this.vHz[v],gate=this.vGate[v],vel=this.vVel[v],rk=this.vFast[v]&&fastK>relK?fastK:relK;
     let pan=this.vPan[v]*.55+panMod*(v&1?-1:1);pan=pan<-1?-1:pan>1?1:pan;const gl=Math.cos((pan+1)*.7853981634)*vel*.26,gr=Math.sin((pan+1)*.7853981634)*vel*.26; // headroom: six voices plus echo stay below the soft clipper
@@ -424,7 +437,14 @@ class PsyEngine{
  setAll(params){this.params=params.slice();if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}this.pending.clear();if(this.node)this.node.port.postMessage({t:'all',v:this.params})}
  setRes(hz){this.res=hz.slice();if(this.node)this.node.port.postMessage({t:'res',hz:this.res})}
  noteOn(id,hz,vel){this.flushPending();this.send({t:'on',id,hz,vel})}
- noteOff(id,fast){if(this.node)this.node.port.postMessage(fast?{t:'off',id,fast:1}:{t:'off',id});else this.queue=this.queue.filter(m=>!(m.t==='on'&&m.id===id))}
+ noteOff(id,fast,pointerTap){
+  const message={t:'off',id};
+  if(fast)message.fast=1;
+  else if(pointerTap)message.pointerTap=true;
+  if(this.node)this.node.port.postMessage(message);
+  else if(pointerTap&&this.queue.some(m=>m.t==='on'&&m.id===id))this.send(message);
+  else this.queue=this.queue.filter(m=>!(m.id===id&&(m.t==='on'||m.t==='off')));
+ }
  bend(id,hz){if(this.node)this.node.port.postMessage({t:'bend',id,hz})}
  allOff(){this.queue.length=0;if(this.node)this.node.port.postMessage({t:'alloff'})}
  dispose(){this.closed=true;if(this.raf){cancelAnimationFrame(this.raf);this.raf=0}const{node,out,split,anL,anR,ctx}=this;this.node=null;this.queue.length=0;if(!node)return;
@@ -521,7 +541,7 @@ const LiveHost=(()=>{
  function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane);releaseGridSub()}}
  function startVoice(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(lane==='particle')enforceParticleCap();if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId);clearChop(k);const old=active.get(k);if(old)old.e.noteOff(old.n,true);
   const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true}
- function stopVoice(lane,keyId,fast){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast);active.delete(k)}}
+ function stopVoice(lane,keyId,fast,pointerTap){const k=voice(lane,keyId);clearChop(k);const v=active.get(k);if(v){v.e.noteOff(v.n,fast,pointerTap);active.delete(k)}}
  return{isId,find,entries,factoryNames:()=>FACTORY.map(q=>q.name),
   prepare(lane,id){const e=engineFor(lane,id,true);if(e)e.ensure().catch(()=>{});return !!e},
   /* PSY-X: the Live Room's X gradient drives the pad regulator of Room IV (param 37, scaled by the patch's own "Pad Y depth"); one value per lane engine, like Room IV's single pad */

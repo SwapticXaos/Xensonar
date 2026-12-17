@@ -232,6 +232,27 @@ test('Donor brush: Resonance gives a flat carrier the donor\'s formant, Texture 
  console.log(`# motion: loudest / quietest 31 ms slot ${(on-off).toFixed(1)} dB`);assert.ok(on-off>10,'motion: the donor\'s rhythm gates the carrier');
 });
 
+test('Texture transfers raw shifted fine structure independent of formant mode, in stereo',()=>{
+ const n=SR*1.2,carrier=new Float32Array(n),donor=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const t=i/SR;
+  for(let h=1;h<=30;h++)carrier[i]+=.02*Math.sin(2*Math.PI*150*h*t+h);
+  for(let h=1;h<=60;h++){const f=100*h,g=1+15*Math.exp(-Math.pow(Math.log2(f/1000)/.25,2));donor[i]+=.003*g*Math.sin(2*Math.PI*f*t+h)}
+ }
+ const an=session([carrier,carrier.slice()],0,n),D=P.prepDonor({start:0,channels:[donor]},SR);
+ const f=P.createFields(an,['gain','dy','dx']);
+ f['dn:d:tex']=[new Float32Array(an.lay.frames*P.ROWS).fill(1),new Float32Array(an.lay.frames*P.ROWS).fill(1)];
+ const render=shape=>P.render(an,f,{donors:{d:{data:D,timing:'loop',follow:false,cents:-498,shape,anchor:an.lay.inFirst,levelDb:0}}});
+ const raw=render('recipe'),form=render('formant'),mid=[SR*.4,SR*.8];
+ for(const out of [raw,form]){
+  assert.equal(out.nonFinite,0);assert.ok(out.peak<.95,'no clipping');
+  for(const ch of out.channels)assert.ok(db(tone(carrier,1050,...mid).mag)-db(tone(ch,1050,...mid).mag)>6,'steady carrier line dissolves');
+ }
+ // Texture has its own envelope by definition; selecting Formants stay / Recipe moves
+ // must not change its result, including after the stereo memoized synthesis.
+ for(let c=0;c<2;c++)for(let i=0;i<n;i++)assert.equal(raw.channels[c][i],form.channels[c][i]);
+});
+
 test('carrier skeleton: a melody (220 → 330 → 262 Hz) and a chord (220 + 330 Hz) — the notes, their pitches and their starts',()=>{
  const n=SR*3,x=new Float32Array(n),notes=[[0,.6,[220]],[.6,1.2,[330]],[1.2,1.8,[262]],[1.9,2.7,[220,277.2]]];
  for(const [t0,t1,fs] of notes)for(const f of fs)for(let i=Math.round(t0*SR);i<Math.round(t1*SR);i++){const e=Math.min(1,(i/SR-t0)/.01,(t1-i/SR)/.01);for(let h=1;h<=6;h++)x[i]+=e*.12/h*Math.sin(2*Math.PI*f*h*i/SR+h)}

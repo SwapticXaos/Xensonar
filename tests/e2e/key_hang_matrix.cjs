@@ -19,7 +19,7 @@ async function open(where){
   await p.getByRole('button',{name:'Wave Starter sound'}).first().click();await p.waitForTimeout(300);
   await p.getByLabel('Wave Starter sound search').fill('Barber');await p.waitForTimeout(250);await p.getByRole('option',{name:'Barber Spiral'}).first().click();await p.waitForTimeout(800);
   const sound=JSON.parse(await E('JSON.stringify(__NodalBallGrid.params().waveStarterHoldSoundPreset)'));
-  await p.evaluate(s=>__xenProbe.bridge.patch({keyboardHoldSoundPreset:s}),sound);await p.waitForTimeout(1200);
+  await p.evaluate(s=>__xenProbe.bridge.patch({keyboardHoldSoundPreset:s,thunderModeEnabled:false,thunderKeyboardEnabled:false}),sound);await p.waitForTimeout(1200);
  }else{await room('PSY LAB');await p.waitForTimeout(3000)}
  const ledger=async()=>{const m=await p.evaluate(()=>window.__pg.msgs.slice());const on=new Map();for(const x of m){if(x.t==='on')on.set(x.eng+':'+x.id,1);else if(x.t==='off')on.delete(x.eng+':'+x.id);else if(x.t==='alloff'){for(const k of [...on.keys()])if(k.startsWith(x.eng+':'))on.delete(k)}}return [...on.keys()]};
  const flags=async()=>{const h=JSON.parse(await E('JSON.stringify(typeof __XenLiveHolds!=="undefined"?__XenLiveHolds.snapshot():{})'));return Object.entries(h).filter(([,v])=>v===true).map(x=>x[0])};

@@ -468,7 +468,7 @@ function __xenDirectSynthNote(keyboard,hz,sound,volume,shape,opts){
  }
  if(keyboard){const ok=__XenPsyLab.start("keyboard",keyId,sound,hz,vel,macro);if(ok)__XenPsyLab.glide("keyboard",keyId,hz,"wheel");return ok}
  if(__xenDirectSynthKeyCtx.pointer){const ok=__XenPsyLab.start("wave","mouse",sound,hz,vel,macro);
-  if(ok){__XenPsyLab.glide("wave","mouse",hz,"cursor");const end=()=>{window.removeEventListener("mouseup",end,true);window.removeEventListener("blur",end);__XenPsyLab.stop("wave","mouse")};window.addEventListener("mouseup",end,true);window.addEventListener("blur",end)}
+  if(ok){__XenPsyLab.glide("wave","mouse",hz,"cursor");const end=event=>{window.removeEventListener("mouseup",end,true);window.removeEventListener("blur",end);__XenPsyLab.stop("wave","mouse",false,event.type==="mouseup")};window.addEventListener("mouseup",end,true);window.addEventListener("blur",end)}
   return ok}
  const ok=__XenPsyLab.start("wave",keyId,sound,hz,vel,macro);
  if(ok)setTimeout(()=>__XenPsyLab.stop("wave",keyId),__XEN_PSYLAB_GATE_MS);return ok}

@@ -33,7 +33,11 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  assert(moved.length>=1&&moved.every(c=>Math.abs(c-400)<.5),'only the keys of the dragged step change, by exactly its +400 ct, no key changes its step ('+JSON.stringify(k1.map((v,i)=>+(1200*Math.log2(v/k0[i])).toFixed(1)))+')');
  // the Psy Lab pad still writes key labels after a shift
  await E('__NodalBallGrid.update({manualGridStepOffsets:Array(12).fill(5)})');await p.waitForTimeout(300);
- await p.evaluate(()=>{const S=window.__lbl=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){if(this.canvas.closest?.('.xpl-pad'))S.push(String(t));return f.apply(this,arguments)}});
+ await p.evaluate(()=>{const S=window.__lbl=[],strips=new WeakMap();const proto=CanvasRenderingContext2D.prototype,f=proto.fillText,d=proto.drawImage;
+  // The key labels are cached in an offscreen strip. Count only labels actually composited onto the visible Psy Lab pad.
+  proto.fillText=function(t){if(this.canvas.closest?.('.xpl-pad'))S.push(String(t));else if(!this.canvas.isConnected){let a=strips.get(this.canvas);if(!a){a=[];strips.set(this.canvas,a)}a.push(String(t))}return f.apply(this,arguments)};
+  proto.drawImage=function(src){if(this.canvas.closest?.('.xpl-pad')&&strips.has(src))S.push(...strips.get(src));return d.apply(this,arguments)};
+ });
  await E('__NodalBallGrid.update({manualGridStepOffsets:Array(12).fill(6)})');await p.waitForTimeout(600);
  const labels=await p.evaluate(()=>[...new Set(window.__lbl)]);
  assert(['3','4','5','Q','W'].every(k=>labels.includes(k)),'key labels are drawn on the Psy Lab pad after a shift: '+JSON.stringify(labels.filter(l=>l.length<3)));

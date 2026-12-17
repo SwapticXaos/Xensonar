@@ -25,6 +25,26 @@ const stats=(e,blocks)=>{let peak=0,sum=0,finite=true;for(let b=0;b<blocks;b++){
  for(const f of T.FACTORY)assert(typeof f.grid==='string'&&f.grid.length,f.name+' has a grid suggestion');}
 // --- silence and sleep ---
 {const e=makeProcessor({});const s=stats(e,700);assert.equal(s.peak,0,'no notes: exact silence');assert(e.p.quiet>=e.p.sleepBlocks,'engine sleeps');}
+// A mouse click can deliver both messages before the first render quantum.
+{
+ const patch=T.FACTORY.find(x=>x.name==='Liquid Bell');
+ for(const sr of [44100,48000,96000]){
+  const e=makeProcessor({params:patch.params},sr);
+  const blocks=Math.ceil(sr*.020/128);
+  const tap=id=>{e.send({t:'on',id,hz:123.47,vel:.35});e.send({t:'off',id,pointerTap:true})};
+  tap(1);
+  assert(stats(e,blocks).peak>.003,'quick click renders an audible attack at '+sr+' Hz');
+  assert.equal(e.p.vGate[0],1,'pointer tap holds for its minimum attack');
+  e.block();
+  assert.equal(e.p.vGate[0],0,'pointer tap releases after the minimum attack');
+  tap(2);
+  e.send({t:'alloff'});
+  assert.equal(e.p.vGate.reduce((sum,gate)=>sum+gate,0),0,'all-off overrides a pending tap');
+  e.send({t:'on',id:3,hz:123.47,vel:.35});
+  e.send({t:'off',id:3});
+  assert.equal(e.p.vGate.reduce((sum,gate)=>sum+gate,0),0,'ordinary release is immediate');
+ }
+}
 // --- every factory patch: sounds, stays finite and bounded, falls silent and sleeps after release ---
 assert(T.FACTORY.length>=8);
 for(const patch of T.FACTORY){const root=220;const e=makeProcessor({params:patch.params,res:[110,220,330,440,660]});

@@ -13,21 +13,44 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
 async function run(nodal){
  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const p=await(await b.newContext({viewport:{width:1440,height:2200}})).newPage();
  const errs=[];p.on('pageerror',e=>errs.push(e.message));
- await p.addInitScript(want=>{window.__cap={chunks:[],on:false,msgs:[]};const W=window.AudioWorkletNode;
-  const pm=MessagePort.prototype.postMessage;MessagePort.prototype.postMessage=function(m,...r){try{if(m&&typeof m==='object'&&(m.type==='HOLD_PLAN'||m.type==='HOLD_WARP'||m.holdClock||m.options?.nodalHoldClock))__cap.msgs.push(JSON.parse(JSON.stringify({type:m.type||'nodal',id:m.id,clock:m.clock||m.holdClock||m.options?.nodalHoldClock||null,warp:m.type==='HOLD_WARP'?m.warp:null})))}catch{}return pm.call(this,m,...r)};
-  window.AudioWorkletNode=class extends W{constructor(ctx,name,opt){super(ctx,name,opt);if(name===want){const sp=ctx.createScriptProcessor(1024,2,2),z=ctx.createGain();z.gain.value=0;
-   sp.onaudioprocess=ev=>{if(!__cap.on)return;const d=ev.inputBuffer.getChannelData(0);let any=0;for(let i=0;i<d.length;i+=8)if(d[i]!==0){any=1;break}if(any)__cap.chunks.push({t:ev.playbackTime,sr:ctx.sampleRate,d:Array.from(d)})};for(let k=0;k<this.numberOfOutputs;k++)this.connect(sp,k);sp.connect(z);z.connect(ctx.destination)}}}},nodal?'xensonar-nodal-instrument-v1':'xensonar-c11-host');
+ await p.addInitScript({path:path.join(__dirname,'../helpers/audio_frame_capture.js')});
+ await p.addInitScript(nodal=>{
+  window.__cap={msgs:[],taps:[],holdTap:null};
+  const tapsByPort=new WeakMap();
+  const W=window.AudioWorkletNode,pm=MessagePort.prototype.postMessage;
+  MessagePort.prototype.postMessage=function(m,...args){
+   if(m&&typeof m==='object'&&(m.type==='HOLD_PLAN'||m.type==='HOLD_WARP'||m.holdClock||m.options?.nodalHoldClock)){
+    if(m.type==='HOLD_PLAN'&&tapsByPort.has(this))__cap.holdTap=tapsByPort.get(this);
+    __cap.msgs.push({type:m.type||'nodal',id:m.id,clock:m.clock||m.holdClock||m.options?.nodalHoldClock||null,warp:m.type==='HOLD_WARP'?m.warp:null});
+   }
+   return pm.call(this,m,...args);
+  };
+  window.AudioWorkletNode=class extends W{
+   constructor(ctx,name,opt){
+    super(ctx,name,opt);
+    if(!nodal&&name==='xensonar-c11-host'){
+     const tap=__xenFrameCapture(this,Array.from({length:this.numberOfOutputs},(_,i)=>i));
+     tapsByPort.set(this.port,tap);
+     __cap.taps.push(tap);
+    }
+   }
+  };
+ },nodal);
  await p.goto('file://'+html);await p.waitForTimeout(3500);await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
  const E=c=>p.evaluate(x=>window.__xenProbe.draw.evalInBundle(x),c);
  await p.evaluate(x=>__xenProbe.bridge.patch(x),{...(nodal?{}:{keyboardHoldSoundPreset:'entrophon:factory:marimba-holz@1'}),thunderModeEnabled:true,thunderKeyboardEnabled:true,thunderTiming:'exact',keyboardHoldSegments:16,keyboardHoldCustomSegments:16,keyboardHoldReferenceBars:1,keyboardHoldPatternSteps:Array(16).fill(true),keyboardHoldPitchCents:Array(16).fill(0),keyboardHoldSlotVolumes:[],keyboardHoldMicrotiming:[],drumActive:false,bassActive:false});
  await p.waitForTimeout(1200);
  await p.keyboard.down('q');await p.waitForTimeout(700);await p.keyboard.up('q');await p.waitForTimeout(800);// warm-up gesture
- await p.evaluate(()=>{__cap.on=true;__cap.msgs.length=0});await p.keyboard.down('q');await p.waitForTimeout(2200);
+ if(!nodal){
+  await p.waitForFunction(()=>__cap.taps.length>0);
+  await p.evaluate(()=>Promise.all(__cap.taps.map(async tap=>(await tap).start())));
+ }
+ await p.evaluate(()=>{__cap.msgs.length=0});await p.keyboard.down('q');await p.waitForTimeout(2200);
  const setVal=async(sel,v)=>{await p.evaluate(([sel,v])=>{const el=document.querySelector(sel);const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))},[sel,v])};
  await setVal('[data-xen-tempo-ramp-bars]','2');await setVal('[data-xen-tempo-ramp-to]','140');
  await p.evaluate(()=>{document.querySelector('[data-xen-tempo-ramp-go]').click()});// by script: the held key stays down
  const win={start:null,end:null};for(let k=0;k<75;k++){await p.waitForTimeout(100);const q=JSON.parse(await E('JSON.stringify({s:__XenLiveTempo.snapshot(),now:__XenLiveTempo.audioNow()})'));if(q.s&&q.s.state==='running'&&win.start===null)win.start=q.now;if(win.start!==null&&!q.s&&win.end===null)win.end=q.now}
- await p.keyboard.up('q');await p.evaluate(()=>{__cap.on=false});
+ await p.keyboard.up('q');
  assert.ok(win.start&&win.end,'the glide ran');
  const msgs=await p.evaluate(()=>__cap.msgs);
  if(nodal){const warped=msgs.filter(m=>m.clock&&m.clock.warp);assert.ok(msgs.some(m=>m.clock&&!m.clock.warp),'Nodal hold clock before the glide (no warp)');
@@ -38,9 +61,31 @@ async function run(nodal){
  assert.ok(warps.length>=1&&warps.some(w=>w.warp),'the running C11 hold plan gets the tempo map (HOLD_WARP)');
  // expected step times with the shared step function and the latest map the worklet received
  const plan=plans[0].clock,warp=warps.filter(w=>w.warp).at(-1).warp;
- const on=await p.evaluate(()=>{const cs=__cap.chunks.sort((a,b)=>a.t-b.t);const fr=[];let prev=0;
-  for(const c of cs){for(let i=0;i+64<=c.d.length;i+=64){let e=0;for(let j=i;j<i+64;j++){const d=c.d[j]-prev;prev=c.d[j];e+=d*d}fr.push([c.t+i/c.sr,e])}}
-  const out=[];let last=-1;for(let k=20;k<fr.length;k++){let m=0;for(let j=k-20;j<k;j++)m+=fr[j][1];m/=20;const [t,e]=fr[k];if(e>4*m&&e>1e-8&&t-last>.09){out.push(t);last=t}}return out});
+ const on=await p.evaluate(async()=>{
+  if(!__cap.holdTap)throw Error('No audio tap on the C11 port that received HOLD_PLAN');
+  const {chunks,sr}=await (await __cap.holdTap).stop();
+  if(!chunks.length)throw Error('No audio frames captured from the active C11 host');
+  const frames=[];
+  let previous=0,nextFrame=null;
+  for(const {frame,samples} of chunks){
+   if(frame!==nextFrame)previous=0;
+   for(let i=0;i+64<=samples.length;i+=64){
+    let energy=0;
+    for(let j=i;j<i+64;j++){const d=samples[j]-previous;previous=samples[j];energy+=d*d}
+    frames.push([(frame+i)/sr,energy]);
+   }
+   nextFrame=frame+samples.length;
+  }
+  const attacks=[];
+  let last=-1;
+  for(let k=20;k<frames.length;k++){
+   let mean=0;
+   for(let j=k-20;j<k;j++)mean+=frames[j][1];
+   const [t,energy]=frames[k];
+   if(energy>mean/5&&energy>1e-8&&t-last>.09){attacks.push(t);last=t}
+  }
+  return attacks;
+ });
  const exp=JSON.parse(await E(`JSON.stringify((()=>{const p=${JSON.stringify(plan)},w=${JSON.stringify(warp)},r=w.rate;const c={start:p.startSec*r,interval:p.intervalMs*r/1000,pattern:p.pattern,slotMicrotiming:null,warp:{...w}};const out=[];for(let i=0;i<400;i++)out.push(xenHoldStepFrame(c,i)/r);return out})())`));
  const res=on.map(t=>{let best=1e9,bi=-1;for(let i=0;i<exp.length;i++){const d=t-exp[i];if(Math.abs(d)<Math.abs(best)){best=d;bi=i}}return [t,best,bi]});
  const steady=res.filter(([t])=>t>plan.startSec+1.2);// after the takeover from the main-thread first pulses
@@ -49,6 +94,7 @@ async function run(nodal){
  // the onset sits ~46 ms after its step, close to half a step at 140 BPM (107 ms): an onset can be matched to the neighbouring step.
  // Fold every residual into +-half a (local) step around the median before the glide, so it always refers to its own step.
  const D0=med(steady.filter(r=>phase(r)==='before').map(r=>r[1]*1000));
+ assert.ok(Number.isFinite(D0),'pre-glide onsets in the capture: '+JSON.stringify({on:on.slice(0,20),count:on.length,win,start:plan.startSec}));
  for(const r of steady){const i=r[2],st=(exp[Math.min(exp.length-1,i+1)]-exp[Math.max(0,i)])*1000||60/140/4*1000;let x=r[1]*1000;x-=Math.round((x-D0)/st)*st;by[phase(r)].push(x)}
  const D=med(by.before);
  const worst=k=>Math.max(...by[k].map(x=>Math.abs(x-D)));

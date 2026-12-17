@@ -134,6 +134,22 @@ test('Timbre Pen extracts clean overtone profile directly from an active DNA Don
   assert.ok(Math.abs(src.refY - f0Row) < 2.0, `refY=${src.refY.toFixed(1)} should lock to 330 Hz (${f0Row.toFixed(1)})`);
 });
 
+test('Timbre Pen captures off-bin partials from real PCM without inventing subpartials or detuning the overtone ratios', () => {
+  const ctx=loadSpaintEnv(), core=ctx.__XenSpectralPaintCore, sr=44100, n=sr;
+  const pcm=new Float32Array(n);
+  for(let i=0;i<n;i++)pcm[i]=.2*Math.sin(2*Math.PI*200*i/sr)+.1*Math.sin(2*Math.PI*400*i/sr)+.05*Math.sin(2*Math.PI*600*i/sr);
+  const sp=ctx.__XenSpectralPaint.create({doc:{sampleRate:sr,frames:n,channels:[pcm],selection:{start:0,end:n}},options:{detailCanvas:null},setStatus(){},syncScratchStampUI(){}});
+  // Direct PCM donor path, identical off-bin source as the real capture browser regression.
+  sp.donors.set('off-bin',{slot:'off-bin',name:'Off-bin tone',kind:'song',channels:[pcm],sr});sp.donorSlot='off-bin';
+  const src=sp.timbreSource(), scale=src.uRow*Math.log(core.maxHz(sr)/core.MIN_HZ);
+  const peaks=Array.from(src.peaks,([offset,amp])=>({ratio:Math.exp(offset*scale),amp}));
+  assert.equal(peaks.length,3,JSON.stringify(peaks));
+  for(let h=1;h<=3;h++){
+    assert.ok(Math.abs(1200*Math.log2(peaks[h-1].ratio/h))<15,JSON.stringify(peaks));
+    assert.ok(Math.abs(20*Math.log10(peaks[h-1].amp/peaks[0].amp)+6.0206*(h-1))<1.5,JSON.stringify(peaks));
+  }
+});
+
 test('__XenBoot.hold retains splash until release and enforces bounded timeout safety cap', async () => {
   let nowMs = 0;
   const timers = [];

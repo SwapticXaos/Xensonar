@@ -15,7 +15,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await p.getByRole('button',{name:'Wave Starter sound'}).first().click();await p.waitForTimeout(300);
  await p.getByLabel('Wave Starter sound search').fill('Barber');await p.waitForTimeout(250);await p.getByRole('option',{name:'Barber Spiral'}).first().click();await p.waitForTimeout(800);
  const sound=JSON.parse(await E('JSON.stringify(__NodalBallGrid.params().waveStarterHoldSoundPreset)'));
- await p.evaluate(s=>__xenProbe.bridge.patch({keyboardHoldSoundPreset:s}),sound);await p.waitForTimeout(1200);
+ await p.evaluate(s=>__xenProbe.bridge.patch({keyboardHoldSoundPreset:s,thunderModeEnabled:false,thunderKeyboardEnabled:false}),sound);await p.waitForTimeout(1200);
  const msgs=()=>p.evaluate(()=>window.__pg.msgs.slice()),clear=()=>p.evaluate(()=>{window.__pg.msgs.length=0});
  const status=()=>E('JSON.stringify(__XenPsyLab.host(false).status())').then(JSON.parse);
  // ---- EQ ----

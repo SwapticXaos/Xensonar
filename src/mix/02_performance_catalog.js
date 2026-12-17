@@ -71,7 +71,7 @@ const __XenPsyLab=(()=>{
    if(ok)chopTimers.set(k,setTimeout(()=>{chopTimers.delete(k);h.stop(lane,keyId,true)},ms));
    return ok;
   },
-  stop(lane,keyId,fast){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true)},
+  stop(lane,keyId,fast,pointerTap){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true,pointerTap===true)},
   allOff(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&lane!=='particle'&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
   /* a lane that leaves Psy Lab gives its engine back (the chunk is not loaded just to do that) */
   drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);host(false)?.drop(lane)},
@@ -118,7 +118,7 @@ const __XenPsyLab=(()=>{
        const pk='wave:'+kid;
        clearPointerCleanup(pk);
        const detach=()=>{window.removeEventListener('mouseup',end,true);window.removeEventListener('blur',end)};
-       const end=()=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid)};
+       const end=event=>{pointerCleanups.delete(pk);detach();api.stop('wave',kid,false,event.type==='mouseup')};
        pointerCleanups.set(pk,detach);
        window.addEventListener('mouseup',end,true);window.addEventListener('blur',end);
       }
