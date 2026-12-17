@@ -175,7 +175,15 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
   const spaint = read('src/post-oct/015d-xen-wave-spaint-w01.js');
   assert.match(spaint, /_pow10Lvl/, 'liveImage must precompute 256-entry power-of-10 LUT');
   assert.match(spaint, /_visScratch/, 'updateVis must reuse scratch ImageData');
-  assert.match(spaint, /if\(this\.canUseNativeMorph\(s,liveFields/, 'renderNow must decide native path before cloning fields');
+  const renderStart = spaint.indexOf('\n renderNow(){');
+  const nativeDecision = spaint.indexOf('const useNative=this.canUseNativeMorph(s,liveFields,engine,donorCfg);', renderStart);
+  const nativeBranch = spaint.indexOf('if(useNative){', nativeDecision);
+  const cloneStart = spaint.indexOf('const runJsFallback=()=>{', renderStart);
+  const fieldsCopy = spaint.indexOf('cloned[name]=arr.map(f=>f.slice())', cloneStart);
+  const cloneEnd = spaint.indexOf('\n  };', cloneStart);
+  assert.ok(renderStart >= 0 && nativeDecision > renderStart && nativeDecision < cloneStart &&
+    fieldsCopy > cloneStart && cloneEnd > fieldsCopy && nativeBranch > cloneEnd,
+    'renderNow must select the native path before preparing JS field copies and keep copies inside the fallback');
 
   const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
   assert.match(waveUi, /cachedCanvasRect\(canvas\)\{/, 'wave-ui must cache canvas bounding rect');

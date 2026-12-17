@@ -17,7 +17,7 @@ while read -r t; do
   if timeout 180 "${cmd[@]}" >"$test_log" 2>&1 </dev/null; then pass=$((pass+1)); else
     fail=$((fail+1)); failed+=("$t")
     echo "FAIL $t"
-    tail -12 "$test_log"
+    cat "$test_log"
     if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
       msg=$(tail -6 "$test_log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
       echo "::error file=tests/$t,title=Unit test failed: $t::$msg"
