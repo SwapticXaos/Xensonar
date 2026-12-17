@@ -6,10 +6,19 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - run: |
-          g++ --version
-          test -f native/graph/xg_stretch.cpp
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-numpy librubberband2
+      - run: |
+          python3 tools/dsp-quality-experiment/run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dsp-quality-measurements
+          path: .quality-measurements/evidence
