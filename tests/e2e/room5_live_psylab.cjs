@@ -1,6 +1,6 @@
 'use strict';
 // ROOM5-10 (real app): Psy Lab sounds in the Live Room. Rubric between Entrophon and Samples, found by the preset search, plays on the Wave Starter
-// (left click / Enter: one note with a short gate) and on the Keyboard (held until the key is released), Hold is off for that lane with a hint,
+// (left click / Enter: one note with a short gate) and on the Keyboard (held until the key is released), Thunder supports Psy Lab since MOD-SYNTH-01; direct mode is tested with Hold explicitly off,
 // nothing is loaded before a Psy Lab sound is chosen. Usage: node tests/e2e/room5_live_psylab.cjs dist/XenSonar_PROBE.html
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
 const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
@@ -36,15 +36,18 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await pick('Wave Starter','Liquid','Liquid Bell');
   let s=await prm();assert.equal(s.w,'psylab:factory:Liquid Bell','Wave Starter sound is a Psy Lab patch');
   await p.waitForTimeout(800);assert.equal(await p.evaluate(()=>window.__XenRoomChunks.status().psylab),true,'chunk loaded when the sound is chosen');
-  // ---- Thunder (E): off + hint ----
+  // MOD-SYNTH-01: Psy Lab supports Thunder. Verify the switch is usable, then select direct mode for the following single-note assertions.
   const tabE=p.getByRole('tab',{name:/Enter-Hold Pattern/}),tabK=p.getByRole('tab',{name:/Keyboard-Hold Pattern/});const sw=p.locator('button.xen-thunder-lane-switch');
-  await tabE.click();await p.waitForTimeout(200);assert.equal((await sw.innerText()).trim(),'OFF (E)');assert.equal(await sw.getAttribute('aria-disabled'),'true');
-  await sw.click({force:true});await p.waitForTimeout(250);assert.match(await p.locator('.xen-thunder-note').innerText(),/Psy Lab sounds: Hold not supported yet/);s=await prm();assert.equal(s.e,true,'the stored Thunder value is untouched');
+  await tabE.click();await p.waitForTimeout(200);assert.equal((await sw.innerText()).trim(),'ON (E)');assert.notEqual(await sw.getAttribute('aria-disabled'),'true');
+  await sw.click();await p.waitForTimeout(250);assert.equal((await sw.innerText()).trim(),'OFF (E)');s=await prm();assert.equal(s.e,false,'the Wave Starter switch really disables Hold');
   // ---- left click = Wave Starter note with a short gate ----
   const h=await p.evaluateHandle(()=>[...document.querySelectorAll('canvas')].filter(c=>c.offsetParent).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]);await h.evaluate(c=>c.scrollIntoView({block:'center'}));await p.waitForTimeout(300);const bx=await h.boundingBox();
-  await clear();await p.mouse.click(bx.x+bx.width*.5,bx.y+bx.height*.5);await p.waitForTimeout(250);
+  await clear();await p.mouse.click(bx.x+bx.width*.5,bx.y+bx.height*.5);
+  // A click is a transient: measure real PCM across its attack/release instead of a single arbitrary analyser frame.
+  let clickMaster=0,clickPsy=0;
+  for(let i=0;i<15;i++){const levels=await p.evaluate(()=>({master:__ps.level(),psy:__ps.psyLevel()}));clickMaster=Math.max(clickMaster,levels.master);clickPsy=Math.max(clickPsy,levels.psy);await p.waitForTimeout(20)}
   let m=await msgs();const wOn=m.find(x=>x.t==='on'&&x.hz>20);assert(wOn&&typeof wOn.id==='number','left click plays a Psy Lab note (numeric voice id): '+JSON.stringify(m));
-  assert(await p.evaluate(()=>window.__ps.level())>.003,'audible at the master');
+  assert(clickMaster>.003&&clickPsy>.003,'click audible at both the Psy Lab engine and master: '+JSON.stringify({clickMaster,clickPsy})); console.log('Psy Lab click peak:',{clickMaster,clickPsy});
   await p.waitForTimeout(900);m=await msgs();assert(m.some(x=>x.t==='off'&&x.id===wOn.id),'the gate closes after the click (same voice id)');
   // ---- Enter: one note (no Hold pulses even when held) ----
   await clear();await p.keyboard.down('Enter');await p.waitForTimeout(1500);await p.keyboard.up('Enter');await p.waitForTimeout(300);
@@ -66,7 +69,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await clear();await p.mouse.move(g0.x+g0.width*.4,g0.y+g0.height*.5);await p.waitForTimeout(300);assert(!(await msgs()).some(x=>x.t==='bend'),'after the release nothing follows the cursor any more');
   // ---- Keyboard lane: held until keyup ----
   await pick('Keyboard','Escher','Escher Staircase');s=await prm();assert.equal(s.k,'psylab:factory:Escher Staircase');await p.waitForTimeout(600);
-  await tabK.click();await p.waitForTimeout(200);assert.equal((await sw.innerText()).trim(),'OFF (K)');
+  await tabK.click();await p.waitForTimeout(200);assert.equal((await sw.innerText()).trim(),'ON (K)');assert.notEqual(await sw.getAttribute('aria-disabled'),'true');await sw.click();await p.waitForTimeout(250);assert.equal((await sw.innerText()).trim(),'OFF (K)');assert.equal((await prm()).ke,false);
   await clear();await p.keyboard.down('KeyA');await p.waitForTimeout(900);
   m=await msgs();const on=m.filter(x=>x.t==='on');assert.equal(on.length,1,'one keyboard note for the held key');assert(!m.some(x=>x.t==='off'&&x.id===on[0].id),'no release while the key is held');
   await p.keyboard.down('KeyS');await p.waitForTimeout(300);const sOn=(await msgs()).filter(x=>x.t==='on')[1];assert(sOn&&sOn.id!==on[0].id);await p.keyboard.up('KeyA');await p.waitForTimeout(250);m=await msgs();assert(m.some(x=>x.t==='off'&&x.id===on[0].id),'keyup releases that key');assert(!m.some(x=>x.t==='off'&&x.id===sOn.id),'the other key keeps sounding');
@@ -108,5 +111,5 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   await p.evaluate(()=>{window.__ls=0;const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='xensonar.psylab.instruments.v1')window.__ls++;return g.apply(this,arguments)}});
   await p.waitForTimeout(1200);await p.evaluate(()=>{window.__ls=0});for(let i=0;i<4;i++){await p.mouse.click(b2.x+b2.width*(.3+.1*i),b2.y+b2.height*.5);await p.waitForTimeout(120)}
   assert.equal(await p.evaluate(()=>window.__ls),0,'no storage read per note');
-  assert.deepEqual(errors,[]);console.log('PASS ROOM5-10 Psy Lab in the Live Room (rubric, search, Wave Starter, Keyboard, Hold off + hint)');await b.close();
+  assert.deepEqual(errors,[]);console.log('PASS ROOM5-10 Psy Lab in the Live Room (rubric, search, Wave Starter, Keyboard, explicit Hold-off, master PCM, release and reload)');await b.close();
 })().catch(e=>{console.error(e);process.exit(1)});
