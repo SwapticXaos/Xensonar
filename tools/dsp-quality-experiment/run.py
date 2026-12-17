@@ -30,20 +30,20 @@ for name, content in source.items():
     subprocess.run(['g++', '-std=c++20', '-O2', '-fno-fast-math', '-ffp-contract=off', '-pthread',
                     '-I' + str(graph), str(external / 'stretch_bench.cpp'), str(cpp), '-l:librubberband.so.2',
                     '-o', str(workspace / name)], check=True)
-    print('built', name, flush=True)
+    print('built', name, subprocess.check_output(['git', 'hash-object', str(cpp)], text=True).strip(), flush=True)
 
-if len(source) > 2:
+if 'combined' in source:
     check = repo / 'tools/native-dsp-formant-quality-01/check.py'
     for mode in ('initial', 'second'):
         cmd = [sys.executable, str(check), '--out', str(evidence / mode)]
         if mode == 'second':
             cmd.append('--holdout')
-        for label in ('branch', 'symmetric', 'cut', 'boost', 'combined'):
+        for label in ('branch', 'combined'):
             cmd.extend(['--engine', label, str(workspace / label)])
         subprocess.run(cmd, check=True)
         rows = json.loads((evidence / mode / 'results.json').read_text())
         previous = {r['case']:r for r in rows if r['engine']=='branch'}
-        for label in ('symmetric', 'cut', 'boost', 'combined'):
+        for label in ('combined',):
             current = [r for r in rows if r['engine']==label]
             print('FORMANT', mode, label, flush=True)
             for key in ('band_oracle_mae_db','harmonic_hellinger','rms_change_db','peak'):
@@ -103,7 +103,7 @@ def isolated_metrics(y, time, onsets):
 rows=[]
 for name, x, time, pitch, onsets in cases:
     x.tofile(raw)
-    for label, engine in (('branch','xg4'),('pin','xg4'),('combined','xg4'),('branch','rb3'),('branch','rb2')):
+    for label, engine in (('branch','xg4'),('combined','xg4'),('branch','rb3')):
         subprocess.run([str(workspace/label),engine,str(raw),str(target),str(sr),str(x.shape[0]),str(x.shape[1]),
                         str(time),str(pitch),'0','1'],check=True,capture_output=True)
         y = np.fromfile(target,dtype='<f4').reshape((x.shape[0],-1))
@@ -123,7 +123,7 @@ patched_test = Path(__file__).with_name('offline_kernels.cpp')
 original_test = kernel_test.read_bytes()
 try:
     kernel_test.write_bytes(patched_test.read_bytes())
-    for name in ('branch','combined'):
+    for name in ('combined',):
         test_binary = workspace / ('kernel-' + name)
         subprocess.run(['g++','-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-pthread','-I'+str(graph),
                         str(kernel_test), str(workspace/(name+'.cpp')),
