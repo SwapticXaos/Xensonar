@@ -7,7 +7,8 @@ function make(opts={}){
  class KeyboardEvent{constructor(type,init){this.type=type;Object.assign(this,init)}}
  const win={dispatchEvent(ev){events.push(ev);return true},addEventListener(t,f){(win.on[t]=win.on[t]||[]).push(f)},removeEventListener(t,f){win.on[t]=(win.on[t]||[]).filter(x=>x!==f)},on:{}};
  const nav=opts.nav||{userAgent:'TestBrowser/1.0'};
- const box={window:win,navigator:nav,KeyboardEvent,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}},setTimeout:(f)=>{f();return 0},clearTimeout(){},P:{useState(){},useSyncExternalStore(){}},u:{}};
+ const box={window:win,navigator:nav,KeyboardEvent,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}},setTimeout:opts.setTimeout||((f)=>{f();return 0}),clearTimeout:opts.clearTimeout||(()=>{}),__NodalBallGrid:opts.grid,iw:Array(32),__xenLiveGridParams:v=>v,AF:()=>2,yJ:(i,w)=>w-i-1,
+  wF:(_base,_tuning,offset,key)=>[220,165,146][offset+key]??null,P:{useState(){},useSyncExternalStore(){}},u:{}};
  vm.createContext(box);
  const api=vm.runInContext(src+'\n;({HW:__XenHwKeyboard,explain:__xenHwExplain})',box);return{HW:api.HW,explain:api.explain,events,store,nav,win};
 }
@@ -160,37 +161,117 @@ async function stage2(){
   // only the chosen device is listened to; the window losing focus releases what is held
   assert.equal(a.onmidimessage,null);b.onmidimessage({data:new Uint8Array([0x90,5,100])});assert.equal(k.events.at(-1).type,'keydown');(k.win.on.blur||[]).forEach(f=>f());assert.equal(k.events.at(-1).type,'keyup','a window that loses the focus leaves no hanging note');
   const rep=k.HW.report();for(const s of ['stage 2','layout blocks (56 keys per channel','Velocity: curve','Controls: controller CC64','Channels seen: 1×'])assert(rep.includes(s),'report contains '+s+'\n'+rep)}
- // ---- HWKB-03 · Lumatone SysEx protocol (00h, 01h, 13h–18h, 31h, 33h, 3Dh, ACK / BUSY queue, live LED sync) ----
- {const sent=[],inp={id:'l1',name:'Lumatone',manufacturer:'Lumatone',state:'connected',onmidimessage:null};
-  const out={id:'o1',name:'Lumatone',manufacturer:'Lumatone',state:'connected',send(bytes){sent.push(Array.from(bytes))}};
-  const access={sysexEnabled:true,inputs:new Map([['l1',inp]]),outputs:new Map([['o1',out]]),onstatechange:null};
-  const k=make({nav:{userAgent:'Chrome/130',requestMIDIAccess:async()=>access}});
-  // Use real setTimeout for the Lumatone queue so single-flight ACK/BUSY pacing is tested rather than immediate 180ms timeout firing
-  k.win;const HW=k.HW;
-  // Exact byte format of 00h (Set Key Parameters: 0-indexed channel 0..15, type low nibble + polarity high nibble)
-  assert.deepEqual([...HW.encodeLumaKeyParams(2,10,60,4,1,false)],[0xF0,0x00,0x21,0x50,2,0x00,10,60,4,0x01,0xF7]);
-  assert.deepEqual([...HW.encodeLumaKeyParams(5,55,74,15,2,true)],[0xF0,0x00,0x21,0x50,5,0x00,55,74,15,0x12,0xF7]);
-  // Exact byte format of 01h (Set Key RGB: 6 x 4-bit nibbles R_hi R_lo G_hi G_lo B_hi B_lo)
-  assert.deepEqual([...HW.encodeLumaKeyRgb(1,0,0xF5,0xA6,0x23)],[0xF0,0x00,0x21,0x50,1,0x01,0,0x0F,0x05,0x0A,0x06,0x02,0x03,0xF7]);
-  // Decode 16h/17h/18h (56 key bytes starting at byte 7) and 13h (112 nibble bytes starting at byte 7)
-  const notes56=Array.from({length:56},(_,i)=>12+i);
-  const dec17=HW.decodeLumaSysex([0xF0,0x00,0x21,0x50,1,0x17,0x01,...notes56,0xF7]);
-  assert.equal(dec17.statusName,'ACK');assert.deepEqual([...dec17.keys],notes56);
-  const redNibbles=[];for(let i=0;i<56;i++){const v=(i*4)&0xFF;redNibbles.push((v>>4)&0x0F,v&0x0F)}
-  const dec13=HW.decodeLumaSysex([0xF0,0x00,0x21,0x50,3,0x13,0x01,...redNibbles,0xF7]);
-  assert.equal(dec13.ledValues.length,56);assert.equal(dec13.ledValues[10],40);
-  // Enable with SysEx, verify auto-ping (33h) + firmware (31h), BUSY (02h), and ACK (01h)
-  HW.setConfig({luma:{sysex:true,ledSync:false,includeMuted:false,outputId:''}});
-  HW.enable(true);await new Promise(r=>setTimeout(r,5));
-  assert.equal(HW.snapshot().sysexGranted,true);
-  assert.deepEqual(sent[0],[0xF0,0x00,0x21,0x50,0,0x33,0x00,0x00,0x01,0xF7]);
-  assert.deepEqual(sent[1],[0xF0,0x00,0x21,0x50,0,0x31,0xF7]);
-  // Reply with ACK (01h) to 31h (Get Firmware)
-  inp.onmidimessage({data:new Uint8Array([0xF0,0x00,0x21,0x50,0,0x31,0x01,1,2,9,0xF7])});
-  assert.equal(HW.snapshot().luma.firmware,'1.2.9');
-  // Simulate reading board 1 channels (16h: all ch 2 -> 0-indexed value 1), notes (17h: 12..67), types (18h: all Playable Note = 1)
-  inp.onmidimessage({data:new Uint8Array([0xF0,0x00,0x21,0x50,1,0x16,0x01,...Array.from({length:56},()=>1),0xF7])});
-  inp.onmidimessage({data:new Uint8Array([0xF0,0x00,0x21,0x50,1,0x17,0x01,...notes56,0xF7])});
-  inp.onmidimessage({data:new Uint8Array([0xF0,0x00,0x21,0x50,1,0x18,0x01,...Array.from({length:56},()=>1),0xF7])});
-  assert.equal(HW.positionOf(15,HW.snapshot().cfg,2),3,'learned Lumatone board 1 key 3 (ch 2, note 15) maps to position 3');}
+ await testLumatone();
+}
+
+async function testLumatone(){
+ const sent=[],timers=new Map(),gridListeners=new Set();
+ const input={id:'l1',name:'Lumatone',state:'connected'};
+ const otherInput={id:'x1',name:'Other MIDI',state:'connected'};
+ const output={id:'o1',name:'Lumatone',state:'connected',send:bytes=>sent.push(Array.from(bytes))};
+ const otherOutput={id:'o2',name:'Other MIDI',state:'connected',send:()=>assert.fail('Incorrect SysEx destination')};
+ const access={sysexEnabled:true,inputs:new Map([[input.id,input],[otherInput.id,otherInput]]),outputs:new Map([[output.id,output],[otherOutput.id,otherOutput]])};
+ let timerId=0,windowOffset=0;
+ const {HW}=make({
+  nav:{requestMIDIAccess:async()=>access},
+  setTimeout:(fn,delay)=>{timers.set(++timerId,{fn,delay});return timerId},
+  clearTimeout:id=>timers.delete(id),
+  grid:{bound:()=>true,windowOffset:()=>windowOffset,keyboardMirrored:()=>false,params:()=>({gridBase:220,gridTuning:'12edo'}),rows:()=>[{freq:220,stepIndex:0},{freq:330,stepIndex:1},{freq:440,stepIndex:2}],
+    subscribe:fn=>{gridListeners.add(fn);return ()=>gridListeners.delete(fn)}}
+ });
+ const tick=delay=>{for(const [id,t] of [...timers])if(t.delay===delay&&timers.delete(id))t.fn()};
+ const prefix=[0xF0,0x00,0x21,0x50];
+ const reply=(board,cmd,status,data=[],port=input)=>port.onmidimessage({data:new Uint8Array([...prefix,board,cmd,status,...data,0xF7])});
+ const drain=async()=>{for(let i=0;i<6;i++)await Promise.resolve()};
+ const notes=Array.from({length:56},(_,i)=>12+i);
+ const payload=Array.from({length:56},(_,i)=>i&15).flatMap(v=>[v,0]);
+
+ assert.deepEqual([...HW.encodeLumaKeyParams(5,55,74,15,2,true)],[...prefix,5,0,55,74,15,0x12,0xF7]);
+ assert.deepEqual([...HW.encodeLumaKeyRgb(1,0,0xF5,0xA6,0x23)],[...prefix,1,1,0,15,5,10,6,2,3,0xF7]);
+ assert.equal(HW.decodeLumaSysex([...prefix,1,0x13,1,...payload,0xF7]).ledValues[10],160);
+ assert.equal(HW.decodeLumaSysex([...prefix,1,0x13,1,...Array(56).fill(51),0xF7]).ledValues[0],255);
+ assert.equal(HW.decodeLumaSysex([...prefix,1,0x16,4,...notes,0xF7]).keys,undefined);
+ assert.equal(HW.encodeLumaColours(4,Array(168).fill(255)).length,175);
+ assert.equal(HW.encodeLumaColours(0,Array(839).fill(0)),null);
+ const coords=Array.from({length:280},(_,i)=>HW.lumaKeyCoordinates(Math.floor(i/56)+1,i%56));
+ assert.equal(new Set(coords.map(({q,r})=>q+','+r)).size,280);
+ assert.deepEqual({...coords[56]},{q:5,r:2});
+ assert.deepEqual({...coords[55]},{q:0,r:10});
+
+ HW.setConfig({luma:{sysex:true,ledSync:true}});
+ HW.enable(true);
+ await drain();
+ assert.equal(HW.snapshot().cfg.luma.ledSync,false,'older profiles must opt in again');
+ assert.deepEqual(sent,[[...prefix,0,0x33,0,0,0,1,0xF7]]);
+ reply(0,0x33,1,[0,0,0,1],otherInput);
+ assert.equal(sent.length,1,'other input cannot acknowledge a request');
+ reply(0,0x33,1,[0,0,0,2]);
+ assert.equal(sent.length,1,'wrong echo cannot acknowledge the ping');
+ reply(0,0x33,2);
+ assert.equal(sent.length,1);
+ tick(24);
+ assert.equal(sent.length,2,'BUSY retries after the backoff');
+ reply(0,0x33,1,[0,0,0,1]);
+ assert.deepEqual(sent.at(-1),[...prefix,0,0x31,0,0,0,0,0xF7]);
+ reply(0,0x31,1,[1,6,1]);
+ tick(120);
+ assert.equal(HW.snapshot().luma.firmware,'1.6.1');
+ assert.equal(sent.length,3,'no writes during discovery');
+
+ const reading=HW.lumaReadAll();
+ assert.deepEqual(sent.at(-1),[...prefix,0,0x3D,0,0,0,0,0xF7]);
+ reply(0,0x3D,1,[0,1,2,3]);
+ await drain();
+ for(let board=1;board<=5;board++){
+  for(const [cmd,data] of [[0x16,Array(56).fill(board-1)],[0x17,notes],[0x18,Array(56).fill(1)]]){
+   assert.deepEqual(sent.at(-1),[...prefix,board,cmd,0,0,0,0,0xF7]);
+   reply(board,cmd,1,data);
+   await drain();
+  }
+  if(board<5)assert.equal(HW.snapshot().luma.mappedKeys,0);
+ }
+ assert.equal(await reading,true);
+ tick(120);
+ assert.equal(HW.snapshot().luma.mappedKeys,280);
+ assert.equal(HW.positionOf(15,HW.snapshot().cfg,2),59);
+
+ HW.setConfig({luma:{sysex:true,ledSync:true,ledOptIn:true}});
+ tick(40);
+ assert.equal(sent.at(-1).length,847);
+ assert.deepEqual(sent.at(-1).slice(0,9),[...prefix,0,0x55,122,83,17]);
+ const before=sent.length;
+ windowOffset=1;for(const listener of gridListeners)listener();tick(40);
+ windowOffset=2;for(const listener of gridListeners)listener();tick(40);
+ assert.equal(sent.length,before,'one frame in flight');
+ reply(0,0x55,1);
+ assert.equal(sent.length,before+1,'only latest frame leaves after ACK');
+ assert.deepEqual(sent.at(-1).slice(6,9),[23,98,91]);
+
+ const beforeDisable=sent.length;
+ windowOffset=1;for(const listener of gridListeners)listener();tick(40);
+ HW.setConfig({luma:{sysex:true,ledSync:false}});
+ reply(0,0x55,1);
+ assert.equal(sent.length,beforeDisable,'disabling LED sync cancels pending writes');
+ const apply=HW.lumaApplyXenLayout();
+ assert.deepEqual(sent.at(-1),[...prefix,1,0,0,0,0,1,0xF7]);
+ reply(1,0,3);
+ assert.equal(await apply,false,'layout write stops at first rejection');
+ assert.equal(HW.snapshot().cfg.layout,'linear','no layout mode commit on incomplete write');
+ const afterRejectedWrite=sent.length;
+ HW.setConfig({luma:{sysex:false}});
+ assert.equal(HW.snapshot().luma.mappedKeys,0);
+ assert.equal(gridListeners.size,0);
+
+ output.state='disconnected';
+ HW.setConfig({luma:{sysex:true}});
+ assert.equal(sent.length,afterRejectedWrite,'no fallback to an unrelated port');
+ output.state='connected';
+ access.onstatechange();
+ reply(0,0x33,1,[0,0,0,1]);
+ reply(0,0x31,1,[1,4,3]);
+ HW.setConfig({luma:{sysex:true,ledSync:true,ledOptIn:true}});
+ tick(40);
+ assert.equal(sent.at(-1)[5],0x01,'pre-1.5 firmware uses per-key RGB');
+ assert.equal(sent.at(-1).length,14);
+ HW.disable();
 }
