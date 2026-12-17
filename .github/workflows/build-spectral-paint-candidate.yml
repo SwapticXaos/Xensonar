@@ -1,0 +1,26 @@
+name: Build Spectral Paint candidate HTML
+on:
+  push:
+    branches: [fix/spectral-paint-adaptive-bass]
+    paths: ['.github/workflows/build-spectral-paint-candidate.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref == 'refs/heads/fix/spectral-paint-adaptive-bass'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/slim
+      - name: Generate and verify index.html
+        run: |
+          node tools/build.cjs
+          python3 tools/build.py --check
+      - name: Commit generated index on candidate branch
+        run: |
+          git add -- index.html
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Regenerate Spectral Paint candidate HTML'
+          git push origin HEAD:refs/heads/fix/spectral-paint-adaptive-bass
