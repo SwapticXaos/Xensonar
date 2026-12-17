@@ -16,6 +16,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.equal(sep.off,102);assert(sep.compress<95&&sep.spreadMax>sep.spread,'compress brings the lines closer: '+JSON.stringify(sep));assert(sep.spread>105,'spread pushes the lines apart: '+JSON.stringify(sep));
   // ---- the control and the Hz numbers on the left ----
   const labels=()=>p.evaluate(()=>{const c=document.querySelector('[data-forge-carrier-canvas]').getBoundingClientRect();const o={};for(const el of [...document.querySelectorAll('div.absolute')].filter(e=>e.className.includes('text-[9px]'))){const q=el.getBoundingClientRect();if(/^(\d+k?)$/.test(el.textContent.trim())&&Math.abs(q.left-c.left)<60)o[el.textContent.trim()]=Math.round(q.top-c.top)}return o});
+  // For carrier detuning the axis follows Carrier/Hearing, not the original donor audio.
+  const listening=p.locator('[data-forge-shared-listening-picker]').first();await listening.selectOption('pure-dieter');await p.waitForTimeout(500);
   const base=await labels();assert(Object.keys(base).length>=6,'axis labels exist: '+JSON.stringify(base));
   await p.getByRole('button',{name:'Expand Synth Lab'}).click();await p.waitForTimeout(800);
   const det=p.locator('[data-forge-detune]');await det.scrollIntoViewIfNeeded();const btn=det.getByRole('button',{name:'Detune',exact:true});
