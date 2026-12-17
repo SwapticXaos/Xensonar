@@ -368,46 +368,28 @@ std::vector<Knot> buildMap (int L, double factor, const std::vector<int>& onsets
     if (std::abs (factor - 1.0) < 1e-9 || onsets.empty())
         return { { 0.0, 0.0 }, { static_cast<double> (L), out } };
 
-    std::vector<std::pair<double, double>> zones;
-    for (int t : onsets)
+    // Keep each detected attack at its proportional output position. Between
+    // adjacent attacks, reserve a gap in both source and output so the map
+    // stays strictly increasing even under strong compression.
+    auto attacks = onsets;
+    std::sort (attacks.begin(), attacks.end());
+    attacks.erase (std::unique (attacks.begin(), attacks.end()), attacks.end());
+    const double reserve = 0.45 * std::min (1.0, factor);
+    const double pre = preSec * sr, post = postSec * sr;
+    std::vector<Knot> knots { { 0.0, 0.0 } };
+    knots.reserve (2 * attacks.size() + 2);
+    for (size_t i = 0; i < attacks.size(); ++i)
     {
-        const double a = std::max (0.0, t - preSec * sr);
-        const double b = std::min (static_cast<double> (L), t + postSec * sr);
-        if (b <= a) continue;
-        if (!zones.empty() && a <= zones.back().second)
-            zones.back().second = std::max (zones.back().second, b);
-        else
-            zones.emplace_back (a, b);
+        const double t = attacks[i];
+        const double prev = i == 0 ? 0.0 : attacks[i - 1];
+        const double next = i + 1 == attacks.size() ? L : attacks[i + 1];
+        const double before = std::min (pre, (t - prev) * reserve);
+        const double after = std::min (post, (next - t) * reserve);
+        const double target = t * factor;
+        if (t > 0.0) knots.push_back ({ t - before, target - before });
+        knots.push_back ({ t + after, target + after });
     }
-    double Z = 0.0;
-    for (const auto& z : zones) Z += z.second - z.first;
-    double f = 1.0;
-    if (Z > 0.6 * L) f = 0.6 * L / Z;
-    if (factor < 1.0 && Z > 0.0)
-    {
-        const double need = 0.5 * factor * L / (Z * (1.0 - 0.5 * factor));
-        if (need < f) f = need;
-    }
-    if (f < 1.0)
-    {
-        for (auto& z : zones) z.second = std::min (z.second, z.first + (z.second - z.first) * f);
-        Z *= f;
-    }
-    const double rate = (out - Z) / std::max (1e-9, static_cast<double> (L) - Z);
-    std::vector<Knot> knots;
-    knots.push_back ({ 0.0, 0.0 });
-    double ti = 0.0, to = 0.0;
-    for (const auto& z : zones)
-    {
-        to += (z.first - ti) * rate;
-        ti = z.first;
-        knots.push_back ({ ti, to });
-        to += z.second - z.first;
-        ti = z.second;
-        knots.push_back ({ ti, to });
-    }
-    to += (static_cast<double> (L) - ti) * rate;
-    knots.push_back ({ static_cast<double> (L), to });
+    knots.push_back ({ static_cast<double> (L), out });
     return knots;
 }
 
