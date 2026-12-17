@@ -16,6 +16,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <random>
@@ -185,6 +186,49 @@ void stretchFormants()
     assert (corrected > original - 8.0);
 }
 
+// Exercise attack placement in the PCM returned by the native entry point.
+// Uneven spacing exposes proportional timing drift when the gaps are stretched.
+void stretchTransients()
+{
+    constexpr int sampleRate = 48000, count = 57600;
+    constexpr int attacks[] { 6720, 11520, 24480, 33120, 51840 };
+    std::vector<float> input (count, 0.0f);
+    std::mt19937 random (16713);
+    for (int attack : attacks)
+    {
+        for (int i = 0; i < 384; ++i)
+        {
+            const double noise = 2.0 * random() / std::mt19937::max() - 1.0;
+            input[attack + i] = static_cast<float> (0.18 * noise * std::exp (-i / 80.0));
+        }
+        input[attack] = 0.55f;
+    }
+
+    for (double ratio : { 0.65, 1.5 })
+    {
+        xg::StretchOptions opt;
+        opt.time = ratio;
+        const auto result = xg::stretchHybrid ({ input }, sampleRate, opt);
+        assert (!result.cancelled && result.channels.size() == 1);
+        assert (result.channels[0].size() == static_cast<size_t> (std::lround (count * ratio)));
+        assert (result.onsets.size() == std::size (attacks));
+        int worstOffset = 0;
+        const auto& output = result.channels[0];
+        for (int attack : attacks)
+        {
+            const int expected = static_cast<int> (std::lround (attack * ratio));
+            const int start = expected - 900;
+            const auto peak = std::max_element (output.begin() + start, output.begin() + expected + 900,
+                [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            const int offset = std::abs (static_cast<int> (peak - output.begin()) - expected);
+            worstOffset = std::max (worstOffset, offset);
+            assert (std::abs (*peak) > 0.1f);
+        }
+        std::cout << "Stretch attack peak offset in samples (" << ratio << "x): " << worstOffset << std::endl;
+        assert (worstOffset <= 192); // 4 ms at 48 kHz
+    }
+}
+
 void extract()
 {
     xg::ExtractRequest req;
@@ -258,6 +302,7 @@ int main()
     spectrogram();
     stretch();
     stretchFormants();
+    stretchTransients();
     extract();
     timbre();
     std::cout << "Offline kernel checks passed\n";

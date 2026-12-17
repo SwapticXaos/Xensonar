@@ -869,7 +869,7 @@ std::vector<std::vector<float>> resampleSincChannels (const std::vector<std::vec
 
 std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<float>>& shifted,
                                                   const std::vector<std::vector<float>>& orig,
-                                                  double sr, double time,
+                                                  double sr, double time, double pitch,
                                                   const std::function<bool()>& shouldCancel)
 {
     const int C = static_cast<int> (shifted.size());
@@ -878,6 +878,16 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
     const int N = nextPow2 (static_cast<int> (std::round (2048.0 * sr / 48000.0)));
     const int H = N >> 2;
     const int K = (N >> 1) + 1;
+    // Large transpositions can exhaust the regular envelope correction.
+    // Open attenuation gradually. Keep boost conservative on upward shifts
+    // until the pitch ratio exceeds 1.5, where the target bands are farther away.
+    constexpr double baseLogGain = 2.07, extraLogGain = 0.92;
+    const double logPitch = std::log (pitch);
+    const double attenuationLimit = baseLogGain
+        + std::clamp (4.0 * (std::abs (logPitch) - std::log (1.25)), 0.0, extraLogGain);
+    const double boostLimit = logPitch > 0.0
+        ? baseLogGain + std::clamp (8.0 * (logPitch - std::log (1.5)), 0.0, extraLogGain)
+        : attenuationLimit;
     constexpr int R = 256;
     const double minHz = 60.0;
     const double maxHz = std::min (16000.0, sr * 0.46);
@@ -1037,7 +1047,7 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
                     const double fr = rowF[k];
                     const double eo = envO[row0[k]] * (1.0 - fr) + envO[row1[k]] * fr;
                     const double es = envS[row0[k]] * (1.0 - fr) + envS[row1[k]] * fr;
-                    const double g = std::exp (clampD ((eo - es) * 0.92, -2.07, 2.07) * bandW[k]);
+                    const double g = std::exp (clampD ((eo - es) * 0.92, -attenuationLimit, boostLimit) * bandW[k]);
                     lR[k] *= g; lI[k] *= g;
                     if (C > 1) { rR[k] *= g; rI[k] *= g; }
                     eAfter += magS[k] * magS[k] * g * g;
@@ -1247,7 +1257,7 @@ try
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)
-        out = preserveFormants (out, xs, sampleRate, opts.time, shouldCancel);
+        out = preserveFormants (out, xs, sampleRate, opts.time, pitch, shouldCancel);
 
     checkCancellation (shouldCancel);
     res.channels = std::move (out);
