@@ -1,0 +1,39 @@
+{
+  "source_sha256": {
+    "base": {
+      "xg_fft.h": "8faa165d8b2bb18abcde9b7adcc0af0bbe3cb610790bb52d5e6c1a325a8edd3a",
+      "xg_offline_pool.h": "c8a4086f8472933a0c7e1d7cb842f3e03f01a4f4f4750c87c2238372b01ae062",
+      "xg_stretch.cpp": "565c12ff112d4a22d2f8de0a033d96a961ddc30d3e8781f0f07fd586b0ce4c9a",
+      "xg_stretch.h": "cedf4816b9777c35fc0b0b32822c9594308b1443911aa6420bebcae0436d0a66"
+    },
+    "candidate": {
+      "xg_fft.h": "3c0f4e04392ce7b23f37ddd867e4b2371996356a2078453735d7aa9d367bf9fd",
+      "xg_offline_pool.h": "c8a4086f8472933a0c7e1d7cb842f3e03f01a4f4f4750c87c2238372b01ae062",
+      "xg_stretch.cpp": "e64cd2635cea8d2312524eea18b6c02cc3e549a26545739af458c5ad8558e0b0",
+      "xg_stretch.h": "cedf4816b9777c35fc0b0b32822c9594308b1443911aa6420bebcae0436d0a66"
+    }
+  },
+  "signalsmith_sha256": {
+    "signalsmith-stretch.h": "1188667959ac19dd40c0a6abbce694e44705615ec4f0e8db8af0f1cfb4c5dea7",
+    "signalsmith-linear/stft.h": "20f3695bb8d162cf4b3f1aacdca477f0c8a301ffebd6fec53b437e9ce623462b",
+    "signalsmith-linear/fft.h": "fb55f69ac14cdbac66b9c76053069ff63bc36d18af20d8c028b9acc0aad6516a"
+  },
+  "rubberband_sha256": "e7485057a9c2a68256d62892d5d78fe672fb1ccf3da78309587d82ef6408e7c3",
+  "rubberband_resolved": "/usr/lib/x86_64-linux-gnu/librubberband.so.2.3.0",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "logical_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "reps": 3,
+  "sample_rate": 48000,
+  "fixture_duration_s": 2.4
+}
