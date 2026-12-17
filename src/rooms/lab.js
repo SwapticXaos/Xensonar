@@ -3309,8 +3309,20 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
       if(editor){editor.open();if(editor.overlay){if(request.roundTripToken&&!globalThis.__XenMultitrackRoundTrip?.bind(editor,request.roundTripToken)){reject(Error('The Wave Editor source did not match the requested Multitrack clip.'));return}
        if(request.materialRecipeJson){
         try{
-         editor.setViewMode?.('spectral');
-         editor.paint?.importRecipeJson?.(request.materialRecipeJson,{silentUndo:true,openDock:true,skipAutoSave:true,statusText:'Restored linked non-destructive Spectral Layers from Multitrack clip.'});
+         const parsed=typeof request.materialRecipeJson==='string'?JSON.parse(request.materialRecipeJson):request.materialRecipeJson;
+         const layerCnt=Array.isArray(parsed?.layers?.items)?parsed.layers.items.length:0;
+         const fxCnt=Array.isArray(parsed?.fxChain)?parsed.fxChain.length:(Array.isArray(parsed?.fxChain?.stages)?parsed.fxChain.stages.length:0);
+         if(layerCnt>0)editor.setViewMode?.('spectral');
+         const parts=[];
+         if(layerCnt>0)parts.push(`${layerCnt} Spectral Layer${layerCnt===1?'':'s'}`);
+         if(fxCnt>0)parts.push(`${fxCnt} Post-FX`);
+         const msg=`Restored linked non-destructive Material Graph (${parts.join(' + ')||'recipe'}) from Multitrack clip.`;
+         if(editor.paint?.importRecipeJson){
+          editor.paint.importRecipeJson(request.materialRecipeJson,{silentUndo:true,openDock:layerCnt>0,skipAutoSave:true,statusText:msg});
+         }else if(fxCnt>0){
+          editor.restoreFxChainFromRecipe?.(parsed.fxChain,{silent:true});
+          editor.setStatus?.(msg);
+         }
         }catch(err){console.warn('[Wave Editor] linked material recipe restore failed:',err)}
        }
        // ROOM4-03c: arrive with the blue mask bar at the top edge (the 'Wave Editor / Source options' row scrolls out).

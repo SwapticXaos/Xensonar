@@ -2641,6 +2641,124 @@ class Editor{
   });
  }
  releaseOfflineEQState(){for(const n of this.nodes){if(n.type==='liveRoomEQ'){this.eqLastConfigs?.delete(n.eqSourceKey);root.__XenWaveOfflineEQ?.drop(n.eqSourceKey)}else if(n.type==='vstPlugin'&&n.vstStageKey){void root.__XenDesktop?.wavePlugin?.close?.(n.vstStageKey)}}this.eqVisible=false}
+ hasNonPortableFxNodes(){return Array.isArray(this.nodes)&&this.nodes.some(n=>n&&(n.type==='liveRoomEQ'||n.type==='vstPlugin'))}
+ activePortableFxCount(){return Array.isArray(this.nodes)?this.nodes.filter(n=>n&&n.enabled!==false&&n.type!=='liveRoomEQ'&&n.type!=='vstPlugin').length:0}
+ serializeFxChainForRecipe(){
+  const mg=root.__XenMaterialGraph;
+  if(!mg?.serializeFxChain)return {bypass:!!this.bypass,tailMode:this.tailSelect?.value||'extend',stages:[],skippedNonPortable:0};
+  return mg.serializeFxChain(this.nodes||[],{frames:this.doc?.frames||0,bypass:!!this.bypass,tailMode:this.tailSelect?.value||'extend'});
+ }
+ restoreFxChainFromRecipe(fxData,opts={}){
+  const mg=root.__XenMaterialGraph;
+  if(!mg?.deserializeFxChain||!this.doc?.frames)return 0;
+  const allowed=new Set(selectableEffects().map(x=>x.type));
+  const sel=this.doc.selection&&this.doc.selection.end>this.doc.selection.start
+   ?this.doc.selection
+   :{start:0,end:this.doc.frames};
+  const rebuilt=mg.deserializeFxChain(fxData,{
+   frames:this.doc.frames,
+   selection:sel,
+   registryTypes:allowed,
+   nextId:()=>'fx-'+(++serial),
+  });
+  this.releaseOfflineEQState();
+  this.nodes=rebuilt.nodes;
+  this.bypass=!!rebuilt.bypass;
+  if(this.bypassInput)this.bypassInput.checked=this.bypass;
+  if(this.tailSelect&&rebuilt.tailMode&&[...this.tailSelect.options].some(o=>o.value===rebuilt.tailMode)){
+   this.tailSelect.value=rebuilt.tailMode;
+  }
+  this.activeNode=this.nodes[0]?.id||null;
+  this.activeParam=null;
+  this.eqVisible=false;
+  this.invalidate();
+  this.refresh();
+  if(!opts.silent&&this.nodes.length){
+   this.setStatus(`Restored ${this.nodes.length} Post-FX stage${this.nodes.length===1?'':'s'} from Material Recipe.`);
+  }
+  return this.nodes.length;
+ }
+ /** Non-destructively evaluate Source -> Spectral Layers (0 ms if cached) -> Portable Post-FX
+     without mutating this.doc or consuming this.nodes. Used by Send to Multitrack and Roundtrips. */
+ async renderNonDestructiveOutput({fullRange=true}={}){
+  const doc=this.doc;
+  if(!doc?.frames||!doc.channels?.length)throw Error('No audio to render.');
+  const isScratch=this.activeWorkspace==='scratch';
+  const hasSpectral=!!(!isScratch&&this.paint?.dirty&&!this.paint?.bypassPreview);
+  let channels=doc.channels;
+  let layerCount=0,activeLayerCount=0;
+  if(hasSpectral){
+   await this.paint.ensureRendered?.();
+   const previewCh=this.paint.previewChannels?.();
+   if(previewCh&&previewCh.length)channels=previewCh;
+   const layers=this.paint.session?.layers||[];
+   layerCount=layers.length;
+   activeLayerCount=root.__XenSpectralLayers?.effectiveLayers?.(layers)?.length??layerCount;
+  }
+  const fxData=this.serializeFxChainForRecipe();
+  const fxCount=Array.isArray(fxData.stages)?fxData.stages.length:0;
+  const hasNonPortableFx=this.hasNonPortableFxNodes();
+  const activeNodes=this.bypass?[]:this.offlineDSPNodes().filter(n=>n&&n.enabled!==false);
+  const hasActiveFx=activeNodes.length>0;
+  let frames=channels[0]?.length||doc.frames;
+  if(hasActiveFx){
+   const hasSel=doc.selection&&doc.selection.end>doc.selection.start;
+   const renderRange=(!fullRange&&hasSel)?this.range():(hasSel?this.range():{start:0,end:frames});
+   const clonedNodes=JSON.parse(JSON.stringify(activeNodes)).map(n=>{
+    const nr=n.targetRange;
+    if(!nr||nr.end<=nr.start||nr.end>frames){
+     n.targetRange={start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)};
+    }
+    return n;
+   });
+   const result=await dsp().render({
+    jobId:'w01-nd-'+(++serial),
+    documentId:doc.id,
+    revision:doc.revision,
+    sampleRate:doc.sampleRate,
+    channels,
+    range:{start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)},
+    nodes:clonedNodes,
+    tailMode:this.tailSelect?.value||'extend',
+   });
+   if(Array.isArray(result?.channels)&&result.channels.length){
+    channels=result.channels;
+    frames=result.frames||channels[0]?.length||frames;
+   }
+  }
+  const hasLinkableGraph=!isScratch&&(hasSpectral||fxCount>0);
+  let recipeJson=null,sourceBlob=null;
+  if(hasLinkableGraph){
+   recipeJson=this.paint?.exportRecipeJson?.()||null;
+   if(!recipeJson&&root.__XenMaterialGraph?.exportMaterialRecipe&&fxCount>0){
+    recipeJson=JSON.stringify(root.__XenMaterialGraph.exportMaterialRecipe({
+     name:(doc.name||this.source?.label||'XenSonar')+' · Material Recipe',
+     docMeta:{id:doc.id||'',name:doc.name||'',sampleRate:doc.sampleRate},
+     sessionMeta:{docId:doc.id||'',sampleRate:doc.sampleRate,a:0,b:doc.frames,frames:0,C:doc.channels.length},
+     layers:[],
+     activeLayerId:null,
+     fxChain:fxData,
+    }));
+   }
+   if(recipeJson&&root.__XenWaveCoreW01?.encodeWav){
+    sourceBlob=new Blob([root.__XenWaveCoreW01.encodeWav(doc,{format:'float32'})],{type:'audio/wav'});
+   }
+  }
+  return {
+   channels,
+   sampleRate:doc.sampleRate,
+   frames,
+   hasSpectral,
+   hasFx:fxCount>0,
+   hasActiveFx,
+   hasNonPortableFx,
+   layerCount,
+   activeLayerCount,
+   fxCount,
+   recipeJson,
+   sourceBlob,
+  };
+ }
  currentNode(){return this.nodes.find(x=>x.id===this.activeNode)}
  invalidate(){this.lastResult=null;this.lastResultScope=null;this.abort('choice');this.paint?.onChainChanged?.()}
  // A PCM revision alone does not identify a rendered selection. Keep the
@@ -3414,7 +3532,20 @@ class Editor{
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
-   hasUnsavedWork(){return !!(this.doc&&(this.paint?.dirty||(this.nodes&&this.nodes.length)||(this.doc.history?.past?.length&&this.cleanRevision!==this.doc.revision)))}
+ workStateSignature(){
+  if(!this.doc)return '';
+  const mg=root.__XenMaterialGraph;
+  const fxSig=mg?.computeFxChainSignature?mg.computeFxChainSignature(this.nodes||[],!!this.bypass):String(this.nodes?.length||0);
+  const spSig=this.paint?.dirty?`${this.paint.session?.id||0}:${this.paint.session?.version||0}:${this.paint.session?.layers?.length||0}`:'clean';
+  return `${this.doc.id}|${this.doc.revision}|${spSig}|${fxSig}`;
+ }
+ hasUnsavedWork(){
+  if(!this.doc)return false;
+  const dirty=!!(this.paint?.dirty||(this.nodes&&this.nodes.length)||(this.doc.history?.past?.length&&this.cleanRevision!==this.doc.revision));
+  if(!dirty)return false;
+  if(this._lastSentWorkSig&&this._lastSentWorkSig===this.workStateSignature())return false;
+  return true;
+ }
   async applyAndReturnToMultitrack(){const flow=globalThis.__XenMultitrackRoundTrip;
    if(!flow?.bound(this)){this.setStatus('This Wave document is not linked to a Multitrack clip.');return}
    const btn=this.roundTripButton;if(btn)btn.disabled=true;
@@ -3426,44 +3557,36 @@ class Editor{
   const inbox=globalThis.__XenMultitrackInbox;
   if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}
   if(!this.doc?.frames){this.setStatus('No audio to send.');return false}
-  this.setStatus('Sending full track to Multitrack…');
+  this.setStatus('Rendering non-destructive Material Graph for Multitrack…');
   try{
    const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));
-   const hasSpectral=!!(this.activeWorkspace!=='scratch'&&this.paint?.dirty&&!this.paint?.bypassPreview);
-   let outChannels=this.doc.channels,recipeJson=null,layerCount=0,activeLayerCount=0,sourceBlob=null;
-   if(hasSpectral){
-    this.setStatus('Rendering non-destructive Spectral Layers for Multitrack…');
-    await this.paint.ensureRendered?.();
-    const previewCh=this.paint.previewChannels?.();
-    if(previewCh&&previewCh.length)outChannels=previewCh;
-    recipeJson=this.paint.exportRecipeJson?.()||null;
-    const layers=this.paint.session?.layers||[];
-    layerCount=layers.length;
-    activeLayerCount=root.__XenSpectralLayers?.effectiveLayers?.(layers)?.length??layerCount;
-    if(recipeJson&&root.__XenWaveCoreW01?.encodeWav){
-     const rawBytes=root.__XenWaveCoreW01.encodeWav(this.doc,{format:'float32'});
-     sourceBlob=new Blob([rawBytes],{type:'audio/wav'});
-    }
-   }
+   const out=await this.renderNonDestructiveOutput({fullRange:true});
    /* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */
-   const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,this.doc.frames/this.doc.sampleRate)??null);
-   const r=await inbox.send({channels:outChannels,sampleRate:this.doc.sampleRate,name,origin:'wave-editor',songParts});
-   let linkedLayers=0;
-   if(hasSpectral&&recipeJson&&r?.entry?.id&&root.__XenMaterialStore?.saveMaterialLink){
+   const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,out.frames/this.doc.sampleRate)??null);
+   const r=await inbox.send({channels:out.channels,sampleRate:out.sampleRate,name,origin:'wave-editor',songParts});
+   let linkedLayers=0,linkedFx=0;
+   if((out.hasSpectral||out.hasFx)&&out.recipeJson&&r?.entry?.id&&root.__XenMaterialStore?.saveMaterialLink){
     await root.__XenMaterialStore.saveMaterialLink({
      materialId:r.entry.id,
      name,
-     layerCount,
-     activeLayerCount,
+     layerCount:out.layerCount,
+     activeLayerCount:out.activeLayerCount,
+     fxCount:out.fxCount,
      sampleRate:this.doc.sampleRate,
      frames:this.doc.frames,
      C:this.doc.channels.length,
-     recipeJson,
-     sourceBlob,
+     recipeJson:out.recipeJson,
+     sourceBlob:out.sourceBlob,
     });
-    linkedLayers=layerCount;
+    linkedLayers=out.layerCount;
+    linkedFx=out.fxCount;
    }
-   this.setStatus('Sent full track to Multitrack as a new track'+(linkedLayers?' with '+linkedLayers+' non-destructive spectral layer'+(linkedLayers===1?'':'s')+' linked':'')+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(this.nodes.length?' Unapplied FX chain was not included: use Apply / Bake first.':''));
+   const linkParts=[];
+   if(linkedLayers)linkParts.push(`${linkedLayers} spectral layer${linkedLayers===1?'':'s'}`);
+   if(linkedFx)linkParts.push(`${linkedFx} Post-FX`);
+   const linkNote=linkParts.length?' with '+linkParts.join(' + ')+' linked non-destructively':'';
+   this._lastSentWorkSig=this.workStateSignature();
+   this.setStatus('Sent full track to Multitrack as a new track'+linkNote+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(out.hasNonPortableFx?' Live VST/EQ stages were rendered in the audio (re-bake if changing plug-in state).':''));
    return true;
   }catch(error){
    this.setStatus('Send Full Track to Multitrack failed: '+error.message);
@@ -3478,16 +3601,17 @@ class Editor{
   const start=clamp(Math.floor(doc.selection?.start??0),0,doc.frames),end=clamp(Math.ceil(doc.selection?.end??0),0,doc.frames);
   if(end<=start){this.setStatus('Select a purple mask range first to send only the mask to Multitrack.');return false}
   let srcChannels=doc.channels;
-  if(this.activeWorkspace!=='scratch'&&this.paint?.dirty&&!this.paint?.bypassPreview){
-   await this.paint.ensureRendered?.();
-   const previewCh=this.paint.previewChannels?.();
-   if(previewCh&&previewCh.length)srcChannels=previewCh;
+  let includedFx=false;
+  if(this.activeWorkspace!=='scratch'){
+   const out=await this.renderNonDestructiveOutput({fullRange:false});
+   srcChannels=out.channels;
+   includedFx=out.hasActiveFx;
   }
-  const sr=doc.sampleRate||44100,frames=end-start,fade=Math.min(Math.round(sr*.003),frames>>2);
+  const sr=doc.sampleRate||44100,avail=srcChannels[0]?.length||doc.frames,cEnd=Math.min(end,avail),frames=Math.max(1,cEnd-start),fade=Math.min(Math.round(sr*.003),frames>>2);
   const sliced=srcChannels.map(ch=>{
-   const out=ch.slice(start,end);
+   const out=ch.slice(start,cEnd);
    if(start>0)for(let i=0;i<fade;i++)out[i]*=(i+.5)/fade;
-   if(end<doc.frames)for(let i=0;i<fade;i++)out[frames-1-i]*=(i+.5)/fade;
+   if(cEnd<avail)for(let i=0;i<fade;i++)out[frames-1-i]*=(i+.5)/fade;
    return out;
   });
   const baseTitle=String(this.options.sendBridge?.getTitle?.()||'').trim()||this.source?.label||'Wave Editor';
@@ -3495,7 +3619,7 @@ class Editor{
   this.setStatus('Sending purple mask selection to Multitrack…');
   try{
    const r=await inbox.send({channels:sliced,sampleRate:sr,name,origin:'wave-editor-mask',songParts:null});
-   this.setStatus(`Sent purple mask (${fmt(frames/sr,2)} s) to Multitrack`+(r?.sourceBpm?' · '+r.sourceBpm+' BPM detected':'')+'. Open Room V to see it.'+(this.nodes?.length?' Unbaked FX edits were not included: use Apply / Bake first.':''));
+   this.setStatus(`Sent purple mask (${fmt(frames/sr,2)} s) to Multitrack`+(includedFx?' (with Post-FX)':'')+(r?.sourceBpm?' · '+r.sourceBpm+' BPM detected':'')+'. Open Room V to see it.');
    return true;
   }catch(error){
    this.setStatus('Send Mask to Multitrack failed: '+(error?.message||error));

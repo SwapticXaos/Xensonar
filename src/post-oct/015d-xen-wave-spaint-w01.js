@@ -1503,6 +1503,13 @@ class SpectralPaint{
    if(this.allSessionFieldNames(s).some(n=>n.startsWith('dn:')))this.donorChainChanged();
   }
   this.syncDonorChainUI();
+  this.syncFxGraphNode();
+  this.syncLayersUI();
+  if(!this._restoringDraft&&!this._restoringRecipe&&!this.isScratch()){
+   const hasAnyWork=!!(this.dirty||(this.ed?.activePortableFxCount?.()>0));
+   if(hasAnyWork)this.scheduleAutoSaveDraft();
+   else if(this._autoSavedClipKey)void this.clearAutoSavedDraft();
+  }
  }
  buildFxParams(){
   const box=this.fxParamsEl;if(!box)return;box.replaceChildren();const type=this.fxType;
@@ -4295,13 +4302,18 @@ class SpectralPaint{
     layFirst:s.lay.first,
    });
   }
-  const fxList=this.ed?.chain?.stages;
-  if(Array.isArray(fxList)){
-   const activeFx=fxList.filter(st=>st&&!st.bypass);
-   const fxSig=activeFx.length?activeFx.map(st=>`${st.id||st.type}:${st.rev||0}`).join('|'):'fx:none';
-   MG().setFxSignature(s.matGraph,fxSig,activeFx.length);
-  }
+  this.syncFxGraphNode(s);
   return s.matGraph;
+ }
+ syncFxGraphNode(s=this.session){
+  const mg=MG();
+  if(!mg)return {invalidatedRender:false,fxChanged:false};
+  const nodes=Array.isArray(this.ed?.nodes)?this.ed.nodes:[];
+  const bypassed=!!this.ed?.bypass;
+  const activeCount=nodes.filter(n=>n&&n.enabled!==false).length;
+  const fxSig=mg.computeFxChainSignature?mg.computeFxChainSignature(nodes,bypassed):'fx:none';
+  if(!s?.matGraph)return {invalidatedRender:false,fxChanged:false,fxCount:activeCount,fxBypassed:bypassed};
+  return mg.setFxSignature(s.matGraph,fxSig,activeCount,bypassed);
  }
  materialRenderParams(s=this.session){
   return {
@@ -7213,26 +7225,32 @@ class SpectralPaint{
  }
  exportRecipeJson(){
   const s=this.session,mg=MG(),layApi=LAY();
-  if(!s||!mg||!layApi)return null;
-  this.ensureSessionLayers(s);
+  if(!mg)return null;
   const doc=this.ed?.doc;
-  const fxList=Array.isArray(this.ed?.chain?.stages)?this.ed.chain.stages.map(st=>({id:st.id||st.type,type:st.type,bypass:!!st.bypass})):[];
+  const fxData=this.ed?.serializeFxChainForRecipe?.()||{bypass:!!this.ed?.bypass,tailMode:this.ed?.tailSelect?.value||'extend',stages:[],skippedNonPortable:0};
+  const hasLayers=!!(s&&layApi);
+  const hasFx=Array.isArray(fxData.stages)&&fxData.stages.length>0;
+  if(!hasLayers&&!hasFx)return null;
+  if(hasLayers)this.ensureSessionLayers(s);
+  const layers=hasLayers?s.layers:[];
   const recipe=mg.exportMaterialRecipe({
-   name:(doc?.name||'XenSonar')+' · Spectral Recipe',
-   docMeta:{id:doc?.id||'',name:doc?.name||'',sampleRate:s.sr},
-   sessionMeta:{docId:doc?.id||'',sampleRate:s.sr,a:s.a,b:s.b,frames:s.lay.frames,C:s.C},
-   layers:s.layers,
-   activeLayerId:s.activeLayerId,
-   renderParams:this.materialRenderParams(s),
-   fxChain:fxList,
-   layersApi:layApi,
+   name:(doc?.name||'XenSonar')+' · Material Recipe',
+   docMeta:{id:doc?.id||'',name:doc?.name||'',sampleRate:s?.sr||doc?.sampleRate||48000},
+   sessionMeta:hasLayers
+    ?{docId:doc?.id||'',sampleRate:s.sr,a:s.a,b:s.b,frames:s.lay.frames,C:s.C}
+    :{docId:doc?.id||'',sampleRate:doc?.sampleRate||48000,a:0,b:doc?.frames||0,frames:0,C:doc?.channels?.length||1},
+   layers,
+   activeLayerId:hasLayers?s.activeLayerId:null,
+   renderParams:hasLayers?this.materialRenderParams(s):{engine:this.engine,ipdLock:(doc?.channels?.length||1)===2,stn:!!this.morphStn,formantLock:!!this.morphFormant,crossMode:this.morphCrossMode==='fuse'?'fuse':'penetrate'},
+   fxChain:fxData,
+   layersApi:layApi||null,
    fieldDefs:P().FIELD_DEFAULTS,
   });
   return JSON.stringify(recipe);
  }
  saveMaterialRecipe(){
   const json=this.exportRecipeJson();
-  if(!json){this.notice('Paint or add a spectral layer before saving a Material Recipe.',2600);return false}
+  if(!json){this.notice('Paint a spectral layer or add a Post-FX stage before saving a Material Recipe.',2600);return false}
   const docName=String(this.ed?.doc?.name||'xensonar').replace(/[^a-z0-9._-]+/gi,'_').replace(/^_+|_+$/g,'')||'xensonar';
   try{
    if(json.length<=1.5*1024*1024&&this.ed?.doc?.id){
@@ -7248,35 +7266,66 @@ class SpectralPaint{
    root.setTimeout(()=>URL.revokeObjectURL(url),4000);
   }catch{}
   const kb=Math.max(1,Math.round(json.length/1024));
-  this.ed.setStatus(`Saved Material Recipe (${this.session.layers.length} layer${this.session.layers.length===1?'':'s'}, ${kb} KB).`);
+  const lCnt=this.session?.layers?.length||0;
+  const fxCnt=this.ed?.serializeFxChainForRecipe?.()?.stages?.length||0;
+  const parts=[];
+  if(lCnt)parts.push(`${lCnt} layer${lCnt===1?'':'s'}`);
+  if(fxCnt)parts.push(`${fxCnt} FX`);
+  this.ed.setStatus(`Saved Material Recipe (${parts.join(' + ')||'empty'}, ${kb} KB).`);
   return true;
  }
  importRecipeJson(raw,opts={}){
   const mg=MG(),layApi=LAY();
-  if(!mg||!layApi)return false;
-  if(!this.session){
+  if(!mg)return false;
+  const parsedRaw=typeof raw==='string'?JSON.parse(raw):raw;
+  const rawLayerCount=Array.isArray(parsedRaw?.layers?.items)?parsedRaw.layers.items.length:0;
+  let s=this.session;
+  if(rawLayerCount>0&&!s){
    const v=this.activeViewport();
    if(!this.ensureSession(Math.round((v.start+v.end)/2)))return false;
+   s=this.session;
   }
-  const s=this.session;if(!s)return false;
-  const imported=mg.importMaterialRecipe(raw,{frames:s.lay.frames,C:s.C,layersApi:layApi,fieldDefs:P().FIELD_DEFAULTS});
-  const before=opts.silentUndo?null:this.snapshotLayerStack(s);
-  s.layers=imported.layers;
-  s.activeLayerId=imported.activeLayerId||s.layers[0]?.id||null;
-  const al=this.activeLayer(s);
-  if(al)s.fields=al.fields;
-  if(imported.renderParams){
-   if(imported.renderParams.engine)this.engine=imported.renderParams.engine;
-   if(typeof imported.renderParams.formantLock==='boolean')this.morphFormant=imported.renderParams.formantLock;
-   if(typeof imported.renderParams.stn==='boolean')this.morphStn=imported.renderParams.stn;
-   if(imported.renderParams.crossMode)this.morphCrossMode=imported.renderParams.crossMode;
+  const doc=this.ed?.doc;
+  const targetFrames=s?s.lay.frames:Math.max(1,Number(parsedRaw?.source?.frames)||1);
+  const targetC=s?s.C:(doc?.channels?.length||1);
+  const imported=mg.importMaterialRecipe(parsedRaw,{frames:targetFrames,C:targetC,layersApi:layApi,fieldDefs:P().FIELD_DEFAULTS});
+  let restoredFxCount=0;
+  if(opts.restoreFx!==false&&(imported.fxCount>0||opts.clearFxWhenEmpty)){
+   this._restoringRecipe=true;
+   try{
+    restoredFxCount=this.ed?.restoreFxChainFromRecipe?.(imported.fxChain,{silent:true})||0;
+   }finally{
+    this._restoringRecipe=false;
+   }
   }
-  if(!opts.silentUndo&&before)this.pushLayerOpUndo(s,`Load Recipe (${imported.layers.length} layers)`,before);
-  if(opts.openDock!==false)this.layersOpen=true;
-  this.invalidateLayerComposite(s,{
-   immediate:true,
-   status:opts.statusText||`Loaded Material Recipe: ${imported.layers.length} layer${imported.layers.length===1?'':'s'}${imported.adapted?' (adapted to clip length)':''}.`,
-  });
+  const parts=[];
+  if(imported.layers.length)parts.push(`${imported.layers.length} layer${imported.layers.length===1?'':'s'}`);
+  if(restoredFxCount)parts.push(`${restoredFxCount} FX`);
+  const summaryLabel=parts.join(' + ')||'recipe';
+  if(imported.layers.length>0&&s){
+   const before=opts.silentUndo?null:this.snapshotLayerStack(s);
+   s.layers=imported.layers;
+   s.activeLayerId=imported.activeLayerId||s.layers[0]?.id||null;
+   const al=this.activeLayer(s);
+   if(al)s.fields=al.fields;
+   if(imported.renderParams){
+    if(imported.renderParams.engine)this.engine=imported.renderParams.engine;
+    if(typeof imported.renderParams.formantLock==='boolean')this.morphFormant=imported.renderParams.formantLock;
+    if(typeof imported.renderParams.stn==='boolean')this.morphStn=imported.renderParams.stn;
+    if(imported.renderParams.crossMode)this.morphCrossMode=imported.renderParams.crossMode;
+   }
+   if(!opts.silentUndo&&before)this.pushLayerOpUndo(s,`Load Recipe (${summaryLabel})`,before);
+   if(opts.openDock!==false)this.layersOpen=true;
+   this.syncFxGraphNode(s);
+   this.invalidateLayerComposite(s,{
+    immediate:true,
+    status:opts.statusText||`Loaded Material Recipe: ${summaryLabel}${imported.adapted?' (adapted to clip length)':''}.`,
+   });
+  }else{
+   this.syncFxGraphNode();
+   this.syncLayersUI();
+   this.ed?.setStatus?.(opts.statusText||`Loaded Material Recipe: ${summaryLabel}.`);
+  }
   if(opts.skipAutoSave){
    if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
   }
@@ -7295,7 +7344,8 @@ class SpectralPaint{
   });
  }
  scheduleAutoSaveDraft(delayMs=650){
-  if(this._restoringDraft||this.isScratch()||!MS()||!this.session||!this.dirty)return;
+  const hasFx=!!(this.ed?.activePortableFxCount?.()>0);
+  if(this._restoringDraft||this._restoringRecipe||this.isScratch()||!MS()||(!this.dirty&&!hasFx))return;
   if(this._autoSaveTimer)root.clearTimeout(this._autoSaveTimer);
   this._autoSaveTimer=root.setTimeout(()=>{
    this._autoSaveTimer=0;
@@ -7305,12 +7355,15 @@ class SpectralPaint{
  async flushAutoSaveDraft(){
   if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
   const ms=MS(),s=this.session,doc=this.ed?.doc;
-  if(!ms||!s||!doc?.frames||!this.dirty||this.isScratch()||this._restoringDraft)return false;
+  const fxStages=this.ed?.serializeFxChainForRecipe?.()?.stages||[];
+  const hasLayers=!!(s&&this.dirty);
+  const hasFx=fxStages.length>0;
+  if(!ms||!doc?.frames||(!hasLayers&&!hasFx)||this.isScratch()||this._restoringDraft||this._restoringRecipe)return false;
   const clipKey=this.currentClipKey(doc);
   if(!clipKey)return false;
   const recipeJson=this.exportRecipeJson();
   if(!recipeJson)return false;
-  const layers=s.layers||[];
+  const layers=hasLayers?(s.layers||[]):[];
   const layApi=LAY();
   const activeLayerCount=layApi?layApi.effectiveLayers(layers).length:layers.length;
   await ms.saveClipDraft({
@@ -7321,6 +7374,7 @@ class SpectralPaint{
    C:doc.channels?.length||1,
    layerCount:layers.length,
    activeLayerCount,
+   fxCount:fxStages.length,
    recipeJson,
   });
   this._autoSavedClipKey=clipKey;
@@ -7340,6 +7394,7 @@ class SpectralPaint{
  async tryAutoRestoreClipDraft(){
   const ms=MS(),doc=this.ed?.doc;
   if(!ms||!doc?.frames||this.session||this.applying||this._restoringDraft||this.isScratch())return false;
+  if(this.ed?.nodes?.length)return false;
   if(globalThis.__XenMultitrackRoundTrip?.pending?.())return false;
   const clipKey=this.currentClipKey(doc);
   if(!clipKey||!ms.hasClipDraftSync(clipKey))return false;
@@ -7347,11 +7402,14 @@ class SpectralPaint{
   try{
    const rec=await ms.loadClipDraft(clipKey);
    if(!rec?.recipeJson||this.session||this.applying||this.currentClipKey()!==clipKey)return false;
+   const parts=[];
+   if(rec.layerCount)parts.push(`${rec.layerCount} layer${rec.layerCount===1?'':'s'}`);
+   if(rec.fxCount)parts.push(`${rec.fxCount} FX`);
    const ok=this.importRecipeJson(rec.recipeJson,{
     silentUndo:true,
-    openDock:this.layersOpen,
+    openDock:rec.layerCount>0?this.layersOpen:false,
     skipAutoSave:true,
-    statusText:`Restored auto-saved Spectral Layers (${rec.layerCount||1} layer${rec.layerCount===1?'':'s'}).`,
+    statusText:`Restored auto-saved Material Graph (${parts.join(' + ')||'draft'}).`,
    });
    if(ok){
     this._autoSavedClipKey=clipKey;
@@ -7374,20 +7432,32 @@ class SpectralPaint{
   const ms=MS();
   if(!ms){this.notice('Material Recipe storage is unavailable.',2600);return false}
   const json=this.exportRecipeJson();
-  if(!json||!this.session?.layers?.length){this.notice('Paint or add a spectral layer before saving to the library.',2600);return false}
-  const fallbackName=(this.ed?.doc?.name||this.ed?.source?.label||'Spectral')+' · '+this.session.layers.length+'L';
+  const layers=this.session?.layers||[];
+  const fxData=this.ed?.serializeFxChainForRecipe?.()||{stages:[]};
+  const fxCount=fxData.stages?.length||0;
+  if(!json||(!layers.length&&!fxCount)){this.notice('Paint a spectral layer or add a Post-FX stage before saving to the library.',2600);return false}
+  const tagParts=[];
+  if(layers.length)tagParts.push(`${layers.length}L`);
+  if(fxCount)tagParts.push(`${fxCount}FX`);
+  const fallbackName=(this.ed?.doc?.name||this.ed?.source?.label||'Material')+' · '+tagParts.join('+');
   const name=String(rawName||'').trim()||fallbackName;
   const layApi=LAY(),defs=P().FIELD_DEFAULTS;
   const kinds=new Set();
-  for(const l of this.session.layers){
+  for(const l of layers){
    const sm=layApi?layApi.summarizeLayer(l,defs):null;
    if(sm?.kinds)for(const k of sm.kinds)if(k!=='Empty')kinds.add(k);
   }
-  const summary=[...kinds].slice(0,3).join(' · ')||`${this.session.layers.length} layer${this.session.layers.length===1?'':'s'}`;
-  const rec=await ms.saveRecipe({name,recipeJson:json,layerCount:this.session.layers.length,summary});
+  const fxNames=(fxData.stages||[]).map(st=>st.type).filter(Boolean).slice(0,2);
+  const summaryParts=[...kinds].slice(0,2);
+  if(!summaryParts.length&&fxNames.length)summaryParts.push(...fxNames);
+  const summary=summaryParts.join(' · ');
+  const rec=await ms.saveRecipe({name,recipeJson:json,layerCount:layers.length,fxCount,summary});
   if(this.recipeNameInput)this.recipeNameInput.value='';
   this.recipeLibOpen=true;
-  this.ed.setStatus(`Saved "${rec.name}" to Material Recipe Library (${rec.layerCount} layer${rec.layerCount===1?'':'s'}).`);
+  const savedLabel=[];
+  if(rec.layerCount)savedLabel.push(`${rec.layerCount} layer${rec.layerCount===1?'':'s'}`);
+  if(rec.fxCount)savedLabel.push(`${rec.fxCount} FX`);
+  this.ed.setStatus(`Saved "${rec.name}" to Material Recipe Library (${savedLabel.join(' + ')}).`);
   this.syncLayersUI();
   return true;
  }
@@ -7396,9 +7466,12 @@ class SpectralPaint{
   const rec=await ms.loadRecipe(id);
   if(!rec?.recipeJson){this.notice('Saved recipe could not be loaded.',2600);this.syncRecipeLibraryUI();return false}
   try{
+   const parts=[];
+   if(rec.layerCount)parts.push(`${rec.layerCount} layer${rec.layerCount===1?'':'s'}`);
+   if(rec.fxCount)parts.push(`${rec.fxCount} FX`);
    const ok=this.importRecipeJson(rec.recipeJson,{
-    openDock:true,
-    statusText:`Applied library recipe "${rec.name}" (${rec.layerCount||1} layer${rec.layerCount===1?'':'s'}).`,
+    openDock:rec.layerCount>0,
+    statusText:`Applied library recipe "${rec.name}" (${parts.join(' + ')||'recipe'}).`,
    });
    return ok;
   }catch(err){
@@ -7423,20 +7496,25 @@ class SpectralPaint{
   if(!drawer)return;
   drawer.hidden=!this.recipeLibOpen;
   if(!this.recipeLibOpen)return;
-  if(this.recipeLibSaveBtn)this.recipeLibSaveBtn.disabled=!this.session?.layers?.length;
+  const hasSaveable=!!((this.session?.layers?.length)||(this.ed?.serializeFxChainForRecipe?.()?.stages?.length));
+  if(this.recipeLibSaveBtn)this.recipeLibSaveBtn.disabled=!hasSaveable;
   const list=this.recipeLibListEl;
   if(!list)return;
   list.replaceChildren();
   if(!recipes.length){
-   list.append($('div',{class:'xwe-recipe-lib-empty'},'No saved Material Recipes yet. Paint Spectral Layers, enter a name above, and click Save to Library for 1-click recall on any clip.'));
+   list.append($('div',{class:'xwe-recipe-lib-empty'},'No saved Material Recipes yet. Paint Spectral Layers or add Post-FX, enter a name above, and click Save to Library for 1-click recall on any clip.'));
    return;
   }
   for(const item of recipes){
    const row=$('div',{class:'xwe-recipe-lib-row','data-recipe-id':item.id});
    const info=$('div',{class:'xwe-recipe-lib-info'});
+   const badgeParts=[];
+   if(item.layerCount>0)badgeParts.push(`${item.layerCount}L`);
+   if(item.fxCount>0)badgeParts.push(`${item.fxCount}FX`);
+   const badge=badgeParts.length?badgeParts.join(' + '):'1L';
    info.append(
-    $('span',{class:'xwe-recipe-lib-name'},item.name||'Spectral Recipe'),
-    $('span',{class:'xwe-recipe-lib-meta'},`${item.layerCount||1}L${item.summary?' · '+item.summary:''}`)
+    $('span',{class:'xwe-recipe-lib-name'},item.name||'Material Recipe'),
+    $('span',{class:'xwe-recipe-lib-meta'},`${badge}${item.summary?' · '+item.summary:''}`)
    );
    const acts=$('div',{class:'xwe-recipe-lib-acts'});
    acts.append(
@@ -7529,9 +7607,13 @@ class SpectralPaint{
    list.append(empty);
    this.layersInspectorEl.replaceChildren();
    this.layersInspectorEl.hidden=true;
-   if(this.layersGraphTextEl)this.layersGraphTextEl.textContent='Source → Layers → Ready';
-   if(this.layersGraphEl)this.layersGraphEl.setAttribute('data-graph-mode','idle');
-   if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=true;
+   const fxNodes=Array.isArray(this.ed?.nodes)?this.ed.nodes:[];
+   const activeFxCount=fxNodes.filter(n=>n&&n.enabled!==false).length;
+   const fxSuffix=activeFxCount>0?` → ${activeFxCount} FX${this.ed?.bypass?' (Bypassed)':''}`:'';
+   const autoTag=activeFxCount>0&&this._autoSavedClipKey&&this._autoSavedClipKey===this.currentClipKey()?' · Auto-saved':'';
+   if(this.layersGraphTextEl)this.layersGraphTextEl.textContent=activeFxCount>0?`Source → 0 Layers${fxSuffix}${autoTag}`:'Source → Layers → Ready';
+   if(this.layersGraphEl)this.layersGraphEl.setAttribute('data-graph-mode',activeFxCount>0?'full':'idle');
+   if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!(this.ed?.serializeFxChainForRecipe?.()?.stages?.length);
    this.syncRecipeLibraryUI();
    return;
   }
@@ -7691,19 +7773,20 @@ class SpectralPaint{
   insp.append(activeLbl,blendLbl,timeCtl,pitchCtl,inspActs);
   if(this.layersGraphTextEl){
    const mg=MG(),g=s&&mg?this.ensureMaterialGraph(s):null;
-   const autoTag=this.dirty&&this._autoSavedClipKey&&this._autoSavedClipKey===this.currentClipKey()?' · Auto-saved':'';
+   const autoTag=(this.dirty||(this.ed?.activePortableFxCount?.()>0))&&this._autoSavedClipKey&&this._autoSavedClipKey===this.currentClipKey()?' · Auto-saved':'';
    if(g&&mg){
     const d=mg.describeGraph(g,layers);
-    const fxTxt=d.fxCount>0?` → ${d.fxCount} FX`:'';
+    const fxTxt=d.fxCount>0?` → ${d.fxCount} FX${d.fxBypassed?' (Bypassed)':''}`:'';
     const modeTxt=d.mode==='incremental'?`Incremental (${d.reusedPct}% reused)`:d.modeLabel;
-    this.layersGraphTextEl.textContent=`Source → ${d.activeLayers}/${d.totalLayers} Layers${fxTxt} → ${modeTxt}${autoTag}`;
+    this.layersGraphTextEl.textContent=`Source → ${d.activeLayers}/${d.totalLayers} Layers → ${modeTxt}${fxTxt}${autoTag}`;
     this.layersGraphEl?.setAttribute('data-graph-mode',d.mode);
    }else{
     this.layersGraphTextEl.textContent=`Source → Layers → Ready${autoTag}`;
     this.layersGraphEl?.setAttribute('data-graph-mode','idle');
    }
   }
-  if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!s||!layers.length;
+  const hasPortableFx=!!(this.ed?.serializeFxChainForRecipe?.()?.stages?.length);
+  if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!layers.length&&!hasPortableFx;
   this.syncRecipeLibraryUI();
  }
  unmount(){

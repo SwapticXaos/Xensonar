@@ -57,6 +57,13 @@ function uid(prefix='rec'){
  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`;
 }
 
+function countFxStagesInRecipeObj(parsed){
+ if(!parsed||typeof parsed!=='object')return 0;
+ if(Array.isArray(parsed.fxChain))return parsed.fxChain.length;
+ if(parsed.fxChain&&typeof parsed.fxChain==='object'&&Array.isArray(parsed.fxChain.stages))return parsed.fxChain.stages.length;
+ return 0;
+}
+
 /** Pure in-memory storage adapter (used in Node unit tests and as fallback when IndexedDB is unavailable). */
 function createMemoryAdapter(){
  const buckets={clips:new Map(),links:new Map(),recipes:new Map()};
@@ -202,6 +209,7 @@ function createStore(options={}){
  async function saveClipDraft(entry){
   if(!entry||!entry.clipKey||typeof entry.recipeJson!=='string')return null;
   const now=Date.now();
+  const fxCount=Math.max(0,Math.round(Number(entry.fxCount)||0));
   const record={
    clipKey:String(entry.clipKey),
    docName:String(entry.docName||'Audio'),
@@ -210,6 +218,7 @@ function createStore(options={}){
    C:Math.max(1,Math.round(Number(entry.C)||1)),
    layerCount:Math.max(0,Math.round(Number(entry.layerCount)||0)),
    activeLayerCount:Math.max(0,Math.round(Number(entry.activeLayerCount)||0)),
+   fxCount,
    updatedAt:Number(entry.updatedAt)||now,
    recipeJson:entry.recipeJson,
   };
@@ -219,6 +228,7 @@ function createStore(options={}){
    docName:record.docName,
    layerCount:record.layerCount,
    activeLayerCount:record.activeLayerCount,
+   fxCount:record.fxCount,
    updatedAt:record.updatedAt,
   };
   await enforceLimit('clips',index.clips,MAX_CLIPS,'clipKey');
@@ -257,11 +267,16 @@ function createStore(options={}){
   if(!link||!link.materialId||typeof link.recipeJson!=='string')return null;
   const now=Date.now();
   const materialId=String(link.materialId);
+  let fxCount=Math.max(0,Math.round(Number(link.fxCount)||0));
+  if(!fxCount&&link.fxCount===undefined){
+   try{fxCount=countFxStagesInRecipeObj(JSON.parse(link.recipeJson))}catch(_){}
+  }
   const record={
    materialId,
    name:String(link.name||'Material'),
    layerCount:Math.max(0,Math.round(Number(link.layerCount)||0)),
    activeLayerCount:Math.max(0,Math.round(Number(link.activeLayerCount)||0)),
+   fxCount,
    sampleRate:Math.round(Number(link.sampleRate)||48000),
    frames:Math.max(0,Math.round(Number(link.frames)||0)),
    C:Math.max(1,Math.round(Number(link.C)||1)),
@@ -276,6 +291,7 @@ function createStore(options={}){
    name:record.name,
    layerCount:record.layerCount,
    activeLayerCount:record.activeLayerCount,
+   fxCount:record.fxCount,
    hasSourceBlob:!!record.sourceBlob,
    updatedAt:record.updatedAt,
   };
@@ -315,16 +331,18 @@ function createStore(options={}){
  }
 
  // 3. Built-In Material Recipe Library
- async function saveRecipe({id=null,name='',recipeJson='',layerCount=0,summary=''}={}){
+ async function saveRecipe({id=null,name='',recipeJson='',layerCount=0,fxCount=0,summary=''}={}){
   if(typeof recipeJson!=='string'||!recipeJson.length)throw new Error('Material Recipe JSON is empty');
   const now=Date.now();
-  const cleanName=String(name||'').trim().slice(0,72)||'Spectral Recipe';
+  const cleanName=String(name||'').trim().slice(0,72)||'Material Recipe';
   const recId=id?String(id):uid('rec');
   let parsedLayers=Math.max(0,Math.round(Number(layerCount)||0));
-  if(!parsedLayers){
+  let parsedFx=Math.max(0,Math.round(Number(fxCount)||0));
+  if(!parsedLayers||!parsedFx){
    try{
     const p=JSON.parse(recipeJson);
-    parsedLayers=Array.isArray(p?.layers?.items)?p.layers.items.length:0;
+    if(!parsedLayers)parsedLayers=Array.isArray(p?.layers?.items)?p.layers.items.length:0;
+    if(!parsedFx)parsedFx=countFxStagesInRecipeObj(p);
    }catch(_){}
   }
   const existingMeta=index.recipes[recId];
@@ -332,6 +350,7 @@ function createStore(options={}){
    id:recId,
    name:cleanName,
    layerCount:parsedLayers,
+   fxCount:parsedFx,
    summary:String(summary||'').slice(0,120),
    createdAt:existingMeta?.createdAt||now,
    updatedAt:now,
@@ -342,6 +361,7 @@ function createStore(options={}){
    id:recId,
    name:record.name,
    layerCount:record.layerCount,
+   fxCount:record.fxCount,
    summary:record.summary,
    createdAt:record.createdAt,
    updatedAt:record.updatedAt,
@@ -385,8 +405,9 @@ function createStore(options={}){
     if(!r?.id)continue;
     nextIdx[r.id]={
      id:r.id,
-     name:r.name||'Spectral Recipe',
+     name:r.name||'Material Recipe',
      layerCount:r.layerCount||0,
+     fxCount:r.fxCount||0,
      summary:r.summary||'',
      createdAt:r.createdAt||0,
      updatedAt:r.updatedAt||0,

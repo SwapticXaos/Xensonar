@@ -12,6 +12,7 @@ const DEFAULT_MAX_BYTES=64*1024*1024; // 64 MB bounded audio LRU
 const DEFAULT_MARGIN_COLS=14;         // ~150 ms STFT overlap + Hann crossfade safety margin at 48 kHz / 512 hop
 const MIN_INCREMENTAL_FRAMES=48;      // below ~0.5 s full render is already < 25 ms
 const MAX_INCREMENTAL_RATIO=0.72;     // use incremental patch when >= 28% of the session is unchanged
+const NON_PORTABLE_FX_TYPES=new Set(['liveRoomEQ','vstPlugin']);
 
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 
@@ -118,7 +119,7 @@ function createGraph({
   cache:new Map(), // renderKey -> entry (Map insertion order = LRU)
   cacheBytes:0,
   lastRender:null, // { cacheKey, compositeKey, renderParamsKey, effMetas, channels, peak, nonFinite, meta }
-  fx:{ sig:'fx:none', count:0 },
+  fx:{ sig:'fx:none', count:0, bypassed:false },
   dirtyByLayer:new Map(), // layerId -> { c0, c1, hasTimeWarp }
   stats:{
    hits:0,
@@ -181,14 +182,181 @@ function clearDirtySpans(graph){
  if(graph&&graph.dirtyByLayer)graph.dirtyByLayer.clear();
 }
 
+/** Deterministic fingerprint of Wave Editor Post-FX stages, params, automation, and bypass state. */
+function computeFxChainSignature(nodes=[],bypass=false){
+ if(!Array.isArray(nodes)||!nodes.length)return bypass?'fx:bypass:empty':'fx:none';
+ const parts=[];
+ for(let i=0;i<nodes.length;i++){
+  const n=nodes[i];
+  if(!n||typeof n!=='object')continue;
+  const type=String(n.type||'');
+  const en=n.enabled!==false?1:0;
+  const params=n.params&&typeof n.params==='object'
+   ?Object.keys(n.params).sort().map(k=>`${k}=${n.params[k]}`).join(',')
+   :'';
+  let auto='';
+  if(n.automation&&typeof n.automation==='object'){
+   const aKeys=Object.keys(n.automation).sort();
+   auto=aKeys.map(k=>{
+    const lane=n.automation[k];
+    const pts=Array.isArray(lane?.points)?lane.points.map(p=>`${Math.round(Number(p.frame)||0)}:${Number(p.value)||0}`).join(';'):'';
+    return `${k}(${lane?.interpolation||'linear'}):${pts}`;
+   }).join('|');
+  }
+  const ch=Array.isArray(n.channels)?n.channels.join(','):String(n.channels||'all');
+  const rng=n.targetRange?`${Math.round(Number(n.targetRange.start)||0)}-${Math.round(Number(n.targetRange.end)||0)}`:'';
+  parts.push(`${type}:${en}:${ch}:${rng}:[${params}]:{${auto}}`);
+ }
+ if(!parts.length)return bypass?'fx:bypass:empty':'fx:none';
+ return `fx:${bypass?'b':'a'}:${parts.length}:${fnv1a32(parts.join('||'))}`;
+}
+
+/** Serialize portable Wave Editor Post-FX stages into a JSON-safe, length-agnostic recipe payload.
+    Automation points are normalized onto t in [0..1] across each stage's range (or clip frames) so
+    the same recipe adapts cleanly to clips of any duration. Session-bound handles (liveRoomEQ, vstPlugin)
+    are skipped safely and counted in `skippedNonPortable`. */
+function serializeFxChain(nodes=[],{frames=0,bypass=false,tailMode='extend'}={}){
+ const list=Array.isArray(nodes)?nodes:[];
+ const totalFrames=Math.max(1,Math.round(Number(frames)||0));
+ const stages=[];
+ let skippedNonPortable=0;
+ for(let i=0;i<list.length;i++){
+  const n=list[i];
+  if(!n||typeof n!=='object'||!n.type)continue;
+  const type=String(n.type);
+  if(NON_PORTABLE_FX_TYPES.has(type)){
+   skippedNonPortable++;
+   continue;
+  }
+  const params={};
+  if(n.params&&typeof n.params==='object'){
+   for(const [k,v] of Object.entries(n.params)){
+    if(typeof v==='number'&&Number.isFinite(v))params[k]=Math.round(v*1e6)/1e6;
+    else if(typeof v==='boolean'||typeof v==='string')params[k]=v;
+   }
+  }
+  const rStart=Math.max(0,Math.round(Number(n.targetRange?.start)||0));
+  const rEndRaw=Math.round(Number(n.targetRange?.end)||0);
+  const rEnd=rEndRaw>rStart?rEndRaw:totalFrames;
+  const span=Math.max(1,rEnd-rStart);
+  const automation={};
+  if(n.automation&&typeof n.automation==='object'){
+   for(const [k,lane] of Object.entries(n.automation)){
+    if(!lane||!Array.isArray(lane.points)||!lane.points.length)continue;
+    const pts=[];
+    for(const pt of lane.points){
+     const val=Number(pt?.value);
+     if(!Number.isFinite(val))continue;
+     const fr=Number(pt?.frame);
+     const t=Number.isFinite(pt?.t)
+      ?clamp(Number(pt.t),0,1)
+      :clamp((Math.round(Number.isFinite(fr)?fr:rStart)-rStart)/span,0,1);
+     pts.push({t:Math.round(t*1e6)/1e6,value:Math.round(val*1e6)/1e6});
+    }
+    if(pts.length){
+     automation[k]={interpolation:String(lane.interpolation||'linear'),points:pts};
+    }
+   }
+  }
+  const channels=Array.isArray(n.channels)?n.channels.map(c=>Number(c)).filter(Number.isFinite):n.channels??'all';
+  stages.push({
+   type,
+   enabled:n.enabled!==false,
+   params,
+   automation,
+   channels,
+   version:Math.max(1,Math.round(Number(n.version)||1)),
+  });
+ }
+ return {
+  bypass:!!bypass,
+  tailMode:String(tailMode||'extend'),
+  stages,
+  skippedNonPortable,
+ };
+}
+
+/** Reconstruct live Wave Editor FX nodes from either the structured `serializeFxChain` object
+    or a legacy stage array, adapting targetRange & normalized automation to the target clip. */
+function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,nextId=null}={}){
+ const isObj=fxData&&!Array.isArray(fxData)&&typeof fxData==='object';
+ const rawStages=isObj
+  ?(Array.isArray(fxData.stages)?fxData.stages:[])
+  :(Array.isArray(fxData)?fxData:[]);
+ const bypass=isObj?!!fxData.bypass:false;
+ const tailMode=isObj&&typeof fxData.tailMode==='string'?fxData.tailMode:'extend';
+ const totalFrames=Math.max(1,Math.round(Number(frames)||1));
+ const selStart=selection&&Number.isFinite(selection.start)?clamp(Math.round(selection.start),0,Math.max(0,totalFrames-1)):0;
+ const selEnd=selection&&Number.isFinite(selection.end)&&selection.end>selStart
+  ?clamp(Math.round(selection.end),selStart+1,totalFrames)
+  :totalFrames;
+ const span=Math.max(1,selEnd-selStart);
+ const allowed=registryTypes instanceof Set?registryTypes:(Array.isArray(registryTypes)?new Set(registryTypes):null);
+ let localId=0;
+ const makeId=typeof nextId==='function'?nextId:()=>`fx-rec-${++localId}`;
+ const nodes=[];
+ for(let i=0;i<rawStages.length;i++){
+  const st=rawStages[i];
+  if(!st||typeof st!=='object'||!st.type)continue;
+  const type=String(st.type);
+  if(NON_PORTABLE_FX_TYPES.has(type))continue;
+  if(allowed&&!allowed.has(type))continue;
+  const params={};
+  if(st.params&&typeof st.params==='object'){
+   for(const [k,v] of Object.entries(st.params)){
+    if(typeof v==='number'&&Number.isFinite(v))params[k]=v;
+    else if(typeof v==='boolean'||typeof v==='string')params[k]=v;
+   }
+  }
+  const automation={};
+  if(st.automation&&typeof st.automation==='object'){
+   for(const [k,lane] of Object.entries(st.automation)){
+    if(!lane||!Array.isArray(lane.points)||!lane.points.length)continue;
+    const pts=[];
+    for(const pt of lane.points){
+     const val=Number(pt?.value);
+     if(!Number.isFinite(val))continue;
+     let frame;
+     if(Number.isFinite(pt?.t)){
+      frame=Math.round(selStart+clamp(Number(pt.t),0,1)*(span-1));
+     }else if(Number.isFinite(pt?.frame)){
+      frame=clamp(Math.round(Number(pt.frame)),selStart,Math.max(selStart,selEnd-1));
+     }else{
+      frame=selStart;
+     }
+     pts.push({frame,value:val});
+    }
+    if(pts.length){
+     automation[k]={interpolation:String(lane.interpolation||'linear'),points:pts};
+    }
+   }
+  }
+  const enabled=st.enabled!==undefined?st.enabled!==false:(st.bypass!==undefined?!st.bypass:true);
+  const channels=Array.isArray(st.channels)?st.channels.slice():(st.channels??'all');
+  nodes.push({
+   id:String(makeId(type,i)),
+   type,
+   enabled,
+   params,
+   automation,
+   targetRange:{start:selStart,end:selEnd},
+   channels,
+   version:Math.max(1,Math.round(Number(st.version)||1)),
+  });
+ }
+ return {bypass,tailMode,nodes};
+}
+
 /** Update post-FX dependency node independently. Never invalidates STFT layer render cache. */
-function setFxSignature(graph,fxSig,fxCount=0){
+function setFxSignature(graph,fxSig,fxCount=0,fxBypassed=false){
  if(!graph)return {invalidatedRender:false,fxChanged:false};
  const nextSig=String(fxSig||'fx:none');
  const nextCount=Math.max(0,Math.round(Number(fxCount)||0));
- const changed=graph.fx.sig!==nextSig||graph.fx.count!==nextCount;
+ const nextBypassed=!!fxBypassed;
+ const changed=graph.fx.sig!==nextSig||graph.fx.count!==nextCount||!!graph.fx.bypassed!==nextBypassed;
  graph.fx.sig=nextSig;
  graph.fx.count=nextCount;
+ graph.fx.bypassed=nextBypassed;
  return {invalidatedRender:false,fxChanged:changed};
 }
 
@@ -518,7 +686,14 @@ function exportMaterialRecipe({name='',docMeta=null,sessionMeta=null,layers=[],a
    activeLayerId:activeLayerId||(encodedLayers[0]&&encodedLayers[0].id)||null,
    items:encodedLayers,
   },
-  fxChain:Array.isArray(fxChain)?fxChain.map(x=>({...x})):[],
+  fxChain:fxChain&&!Array.isArray(fxChain)&&typeof fxChain==='object'
+   ?{
+     bypass:!!fxChain.bypass,
+     tailMode:String(fxChain.tailMode||'extend'),
+     stages:Array.isArray(fxChain.stages)?fxChain.stages.map(x=>JSON.parse(JSON.stringify(x))):[],
+     skippedNonPortable:Math.max(0,Math.round(Number(fxChain.skippedNonPortable)||0)),
+    }
+   :(Array.isArray(fxChain)?fxChain.map(x=>({...x})):[]),
  };
 }
 
@@ -538,7 +713,12 @@ function importMaterialRecipe(raw,{frames,C,layersApi=null,fieldDefs=null}={}){
  const dstC=Math.max(1,Math.round(Number(C)||srcC));
 
  const rawItems=Array.isArray(obj.layers&&obj.layers.items)?obj.layers.items:[];
- if(!rawItems.length)throw new Error('Material Recipe contains no layers');
+ const rawFxStages=Array.isArray(obj.fxChain)
+  ?obj.fxChain
+  :(obj.fxChain&&typeof obj.fxChain==='object'&&Array.isArray(obj.fxChain.stages)?obj.fxChain.stages:[]);
+ if(!rawItems.length&&!rawFxStages.length){
+  throw new Error('Material Recipe contains no layers or FX stages');
+ }
 
  const layers=rawItems.map((pl,idx)=>{
   const fields=SL&&typeof SL.createEmptyFields==='function'
@@ -610,18 +790,29 @@ function importMaterialRecipe(raw,{frames,C,layersApi=null,fieldDefs=null}={}){
   };
  });
 
- const activeLayerId=(obj.layers&&obj.layers.activeLayerId&&layers.some(l=>l.id===obj.layers.activeLayerId))
-  ?obj.layers.activeLayerId
-  :layers[0].id;
+ const activeLayerId=layers.length
+  ?((obj.layers&&obj.layers.activeLayerId&&layers.some(l=>l.id===obj.layers.activeLayerId))
+   ?obj.layers.activeLayerId
+   :layers[0].id)
+  :null;
+ const normalizedFx=obj.fxChain&&!Array.isArray(obj.fxChain)&&typeof obj.fxChain==='object'
+  ?{
+    bypass:!!obj.fxChain.bypass,
+    tailMode:String(obj.fxChain.tailMode||'extend'),
+    stages:Array.isArray(obj.fxChain.stages)?obj.fxChain.stages:[],
+    skippedNonPortable:Math.max(0,Math.round(Number(obj.fxChain.skippedNonPortable)||0)),
+   }
+  :(Array.isArray(obj.fxChain)?obj.fxChain:[]);
 
  return {
   name:String(obj.name||'Imported Recipe'),
   source:obj.source||null,
   renderParams:obj.renderParams||{},
-  fxChain:Array.isArray(obj.fxChain)?obj.fxChain:[],
+  fxChain:normalizedFx,
+  fxCount:rawFxStages.length,
   layers,
   activeLayerId,
-  adapted:srcFrames!==dstFrames||srcC!==dstC,
+  adapted:layers.length>0&&(srcFrames!==dstFrames||srcC!==dstC),
  };
 }
 
@@ -642,6 +833,7 @@ function describeGraph(graph,layers=[]){
   cacheEntries:graph&&graph.cache?graph.cache.size:0,
   cacheMB:Number(((graph?graph.cacheBytes:0)/(1024*1024)).toFixed(1)),
   fxCount:graph&&graph.fx?graph.fx.count:0,
+  fxBypassed:!!(graph&&graph.fx&&graph.fx.bypassed),
  };
 }
 
@@ -649,11 +841,15 @@ const API={
  SCHEMA_ID,
  SCHEMA_VERSION,
  DEFAULT_MARGIN_COLS,
+ NON_PORTABLE_FX_TYPES,
  computeSourceFingerprint,
  effectiveLayerMetas,
  computeCompositeKey,
  computeRenderParamsKey,
  computeRenderKey,
+ computeFxChainSignature,
+ serializeFxChain,
+ deserializeFxChain,
  createGraph,
  updateSource,
  markDirtySpan,
