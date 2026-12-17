@@ -38,12 +38,12 @@ if len(source) > 2:
         cmd = [sys.executable, str(check), '--out', str(evidence / mode)]
         if mode == 'second':
             cmd.append('--holdout')
-        for label in ('branch', 'cap24', 'cap30', 'limitUp'):
+        for label in ('branch', 'symmetric', 'cut', 'boost', 'combined'):
             cmd.extend(['--engine', label, str(workspace / label)])
         subprocess.run(cmd, check=True)
         rows = json.loads((evidence / mode / 'results.json').read_text())
         previous = {r['case']:r for r in rows if r['engine']=='branch'}
-        for label in ('cap24', 'cap30', 'limitUp'):
+        for label in ('symmetric', 'cut', 'boost', 'combined'):
             current = [r for r in rows if r['engine']==label]
             print('FORMANT', mode, label, flush=True)
             for key in ('band_oracle_mae_db','harmonic_hellinger','rms_change_db','peak'):
@@ -77,10 +77,33 @@ for case, positions, durations, ratios in [
         x[start:start+length] += z
     for factor in ratios:
         cases.append((f'{case}_{factor}', x[None,:], factor, 1.0, positions))
+def isolated_metrics(y, time, onsets):
+    expected = [round(pos*time*sr) for pos in onsets]
+    offsets, widths, levels = [], [], []
+    for j, p in enumerate(expected):
+        lo = max(0, p - round(.12*sr), (p+expected[j-1])//2 if j else 0)
+        hi = min(y.shape[1], p + round(.12*sr), (p+expected[j+1])//2 if j+1<len(expected) else y.shape[1])
+        energy = np.sum(y[:,lo:hi].astype(float)**2,axis=0)
+        mass = energy.sum()
+        if mass <= 1e-14:
+            continue
+        key = np.argmax(np.convolve(energy,np.ones(48),mode='same'))
+        c = np.cumsum(energy)/mass
+        offsets.append((lo+key-p)*1000/sr)
+        widths.append((np.searchsorted(c,.95)-np.searchsorted(c,.05))*1000/sr)
+        levels.append(float(np.sqrt(energy.max())))
+    return {
+        'offsets_ms': offsets, 'widths_ms': widths, 'levels': levels,
+        'median_abs_ms': float(np.median(np.abs(offsets))) if offsets else None,
+        'max_abs_ms': float(np.max(np.abs(offsets))) if offsets else None,
+        'median_width_ms': float(np.median(widths)) if widths else None,
+        'count': len(offsets), 'expected_count': len(expected)
+    }
+
 rows=[]
 for name, x, time, pitch, onsets in cases:
     x.tofile(raw)
-    for label, engine in (('branch','xg4'),('pin','xg4'),('branch','rb3'),('branch','rb2')):
+    for label, engine in (('branch','xg4'),('pin','xg4'),('combined','xg4'),('branch','rb3'),('branch','rb2')):
         subprocess.run([str(workspace/label),engine,str(raw),str(target),str(sr),str(x.shape[0]),str(x.shape[1]),
                         str(time),str(pitch),'0','1'],check=True,capture_output=True)
         y = np.fromfile(target,dtype='<f4').reshape((x.shape[0],-1))
@@ -88,10 +111,28 @@ for name, x, time, pitch, onsets in cases:
         assert m['finite']
         if engine=='xg4':
             assert m['length_error_samples']==0
-        row=dict(case=name,engine=label if engine=='xg4' else engine,**m)
-        print('TRANSIENT',name,row['engine'],m['transient_abs_peak_offset_ms_median'],m['transient_abs_peak_offset_ms_max'],
-              m['transient_energy_90pct_width_ms_median'],m['transients_measured'],m['peak'],flush=True)
+        row=dict(case=name,engine=label if engine=='xg4' else engine,**m,isolated=isolated_metrics(y,time,onsets))
+        print('TRANSIENT',name,row['engine'],json.dumps(row['isolated']),flush=True)
         rows.append(row)
 (evidence/'transients.json').write_text(json.dumps(rows,indent=2))
 raw.unlink()
 target.unlink()
+
+kernel_test = graph / 'tests/offline_kernels.cpp'
+patched_test = Path(__file__).with_name('offline_kernels.cpp')
+original_test = kernel_test.read_bytes()
+try:
+    kernel_test.write_bytes(patched_test.read_bytes())
+    for name in ('branch','combined'):
+        test_binary = workspace / ('kernel-' + name)
+        subprocess.run(['g++','-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-pthread','-I'+str(graph),
+                        str(kernel_test), str(workspace/(name+'.cpp')),
+                        *(str(graph/('xg_'+x+'.cpp')) for x in ('extract','morph','spectrogram','timbre')),
+                        '-o',str(test_binary)],check=True)
+        result = subprocess.run([str(test_binary)],capture_output=True,text=True)
+        print('NATIVE KERNEL',name,result.returncode,result.stdout,result.stderr,flush=True)
+        (evidence/('native-'+name+'.log')).write_text(result.stdout+result.stderr)
+        if name=='combined':
+            result.check_returncode()
+finally:
+    kernel_test.write_bytes(original_test)
