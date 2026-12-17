@@ -329,6 +329,7 @@ function makeSpectralPaintCore(cfg){
   const donorSlots=[];if(opts.donors)for(const [slot,cfg] of Object.entries(opts.donors)){if(!cfg?.data)continue;const modes=DN_MODES.map(md=>[md,fields['dn:'+slot+':'+md]]).filter(x=>x[1]?.[0]);if(modes.length)donorSlots.push({slot,cfg,modes})}
   const dnPV={},dnEnvC=[],dnMag=new Float64Array(K),dnPaintW=new Float64Array(K),dnTmpEnv=new Float64Array(ROWS);
   const dnSumRe=new Float64Array(K),dnSumIm=new Float64Array(K),dnSumRepRe=new Float64Array(K),dnSumRepIm=new Float64Array(K);
+  const dnSumTexRe=new Float64Array(K),dnSumTexIm=new Float64Array(K),dnRawRe=new Float64Array(K),dnRawIm=new Float64Array(K);
   const dnTexMag=new Float64Array(K),dnTexEnv=new Float64Array(ROWS),dnTexRe=new Float64Array(K),dnTexIm=new Float64Array(K),dnResG=new Float64Array(K);
   const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const dnMemo=new Map(),dnMemoPool=[];let dnMemoUsed=0,dnMemoFrame=-1;
@@ -370,8 +371,8 @@ function makeSpectralPaintCore(cfg){
   };
   /* Synthesizes ONE voice's full complex Donor spectrum (outRe, outIm) at transposition ratio q via Forge-grade
      peak-locked Phase-Vocoder transport (zero-phase-aligned fractional lobe shifts + trapezoidal phase integration). */
-  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,outRe,outIm)=>{
-   outRe.fill(0);outIm.fill(0);
+  const synthDonorVoice=(D,mp,timed,q,recipe,vState,mNow,outRe,outIm,rawRe=null,rawIm=null)=>{
+   outRe.fill(0);outIm.fill(0);if(rawRe){rawRe.fill(0);rawIm.fill(0)}
    const fA=mp.fA,fB=mp.fB,mix=mp.mix,omMix=1-mix,fSrc=mix<.5?fA:fB;
    const peaks=timed?(D.peaks?.[fSrc]||[]):(D.avgPeaks||[]);
    const continuous=vState.lastM===mNow-1&&vState.peaks.length>0;
@@ -414,6 +415,7 @@ function makeSpectralPaintCore(cfg){
     if(dest<1||dest>=K-2)continue;
     let amp=hasB?magArr[magOffA+j]*omMix+magArr[magOffB+j]*mix:magArr[magOffA+j];
     if(amp<=1e-12)continue;
+    const rawAmp=amp;
     if(doFormant){
      const frS=axRowF[j],eSrc=fEnv[axRow0[j]]*(1-frS)+fEnv[axRow1[j]]*frS;
      const di=dest|0,df=dest-di,rpD=axRow[di]+(axRow[di+1]-axRow[di])*df,r0D=rpD|0,r1D=r0D<ROWS-1?r0D+1:r0D,frD=rpD-r0D;
@@ -426,6 +428,10 @@ function makeSpectralPaintCore(cfg){
     /* Restore causal-window alternating bin sign (-1)^a so fractional bin splits add constructively at window center */
     outRe[a]+=sA*dr*omfr;outIm[a]+=sA*di*omfr;
     outRe[a+1]-=sA*dr*fr;outIm[a+1]-=sA*di*fr;
+    // Texture needs the original transposed fine structure, not the formant-shaped spectrum.
+    if(rawRe){const rr=rawAmp*Math.cos(phZ),ri=rawAmp*Math.sin(phZ);
+     rawRe[a]+=sA*rr*omfr;rawIm[a]+=sA*ri*omfr;rawRe[a+1]-=sA*rr*fr;rawIm[a+1]-=sA*ri*fr;
+    }
    }
    let energy=0;
    for(let k=1;k<K-1;k++){const vr=outRe[k],vi=outIm[k];energy+=vr*vr+vi*vi}
@@ -433,7 +439,8 @@ function makeSpectralPaintCore(cfg){
   };
   /* Stereo-aware wrapper around synthDonorVoice: on C > 1, channel 0 writes into a reused pool buffer and caches it for channel 1;
      channel 1 skips synthesis completely when its voice state is synchronized with channel 0 and parameters match (bit-exact). */
-  const synthMemoVoice=(slotId,vKey,D,mp,timed,q,recipe,vSt,c,m)=>{
+  const synthMemoVoice=(slotId,vKey,D,mp,timed,q,recipe,vSt,c,m,wantRaw=false)=>{
+   const raw=wantRaw&&!recipe;
    if(C>1){
     if(m!==dnMemoFrame){dnMemo.clear();dnMemoUsed=0;dnMemoFrame=m}
     const mKey=slotId+':'+vKey;
@@ -442,19 +449,20 @@ function makeSpectralPaintCore(cfg){
      let buf=dnMemoPool[dnMemoUsed];
      if(!buf)buf=dnMemoPool[dnMemoUsed]={re:new Float64Array(K),im:new Float64Array(K)};
      dnMemoUsed++;
-     const energy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m,buf.re,buf.im);
-     dnMemo.set(mKey,{re:buf.re,im:buf.im,energy,fA:mp.fA,fB:mp.fB,mix:mp.mix,q,recipe,prevCont,lastRef:vSt.lastRef,peaks:vSt.peaks});
-     return {re:buf.re,im:buf.im,energy};
+     if(raw&&!buf.rawRe){buf.rawRe=new Float64Array(K);buf.rawIm=new Float64Array(K)}
+     const energy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m,buf.re,buf.im,raw?buf.rawRe:null,raw?buf.rawIm:null);
+     dnMemo.set(mKey,{re:buf.re,im:buf.im,rawRe:raw?buf.rawRe:buf.re,rawIm:raw?buf.rawIm:buf.im,wantRaw,energy,fA:mp.fA,fB:mp.fB,mix:mp.mix,q,recipe,prevCont,lastRef:vSt.lastRef,peaks:vSt.peaks});
+     return {re:buf.re,im:buf.im,rawRe:raw?buf.rawRe:buf.re,rawIm:raw?buf.rawIm:buf.im,energy};
     }
     const e=dnMemo.get(mKey);
-    if(e&&e.fA===mp.fA&&e.fB===mp.fB&&e.mix===mp.mix&&e.q===q&&e.recipe===recipe){
+    if(e&&e.fA===mp.fA&&e.fB===mp.fB&&e.mix===mp.mix&&e.q===q&&e.recipe===recipe&&e.wantRaw===wantRaw){
      const canSync=(vSt.sync0&&vSt.lastM===m-1&&e.prevCont)||(vSt.lastM!==m-1&&!e.prevCont);
-     if(canSync){vSt.lastM=m;vSt.sync0=true;vSt.lastRef=e.lastRef;vSt.peaks=e.peaks;return {re:e.re,im:e.im,energy:e.energy}}
+     if(canSync){vSt.lastM=m;vSt.sync0=true;vSt.lastRef=e.lastRef;vSt.peaks=e.peaks;return {re:e.re,im:e.im,rawRe:e.rawRe,rawIm:e.rawIm,energy:e.energy}}
     }
     vSt.sync0=false;
    }
-   const energy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m,dnVRe,dnVIm);
-   return {re:dnVRe,im:dnVIm,energy};
+   const energy=synthDonorVoice(D,mp,timed,q,recipe,vSt,m,dnVRe,dnVIm,raw?dnRawRe:null,raw?dnRawIm:null);
+   return {re:dnVRe,im:dnVIm,rawRe:raw?dnRawRe:dnVRe,rawIm:raw?dnRawIm:dnVIm,energy};
   };
   /* Fit uses the finished mask, not pointer speed or note onsets. Share the
      clock across stereo channels and modes. A gap retriggers the next phrase.
@@ -637,6 +645,7 @@ function makeSpectralPaintCore(cfg){
     }
     if(hasFuse){dnSumRe.fill(0);dnSumIm.fill(0)}
     if(needRepSum){dnSumRepRe.fill(0);dnSumRepIm.fill(0)}
+    if(hasTex){dnSumTexRe.fill(0);dnSumTexIm.fill(0)}
     if(hasPolyPV){
      const gainLvl=Math.exp(lvl);
      for(const nv of activeVoices){
@@ -655,7 +664,7 @@ function makeSpectralPaintCore(cfg){
       let q=(nv.f0*off)/Math.max(20,useRef);
       if(cfg.octave==='near')q*=Math.pow(2,-Math.round(Math.log2(q)));
       q=clamp(q,.125,8);
-      const vOut=synthMemoVoice(slotId,'v'+nv.vid,D,mp,timed,q,recipe,vSt,c,m);
+      const vOut=synthMemoVoice(slotId,'v'+nv.vid,D,mp,timed,q,recipe,vSt,c,m,hasTex);
       const dEnergy=vOut.energy;
       if(!(dEnergy>1e-18))continue;
       const vRe=vOut.re,vIm=vOut.im;
@@ -664,6 +673,7 @@ function makeSpectralPaintCore(cfg){
       const fuseScale=hasFuse?Math.min(16,Math.sqrt(nv.cEnergy/fuseDenom))*gainLvl:0;
       /* Raw PV-synthesized donor spectrum accumulated in dnSumRepRe/Im (each mode applies its own clean RMS/level matching) */
       const voiceWt=activeVoices.length>1?Math.sqrt(nv.w):1;
+      if(hasTex)for(let k=1;k<K-1;k++){dnSumTexRe[k]+=vOut.rawRe[k]*voiceWt;dnSumTexIm[k]+=vOut.rawIm[k]*voiceWt}
       if(hasFuse&&!needRepSum){
        for(let k=1;k<K-1;k++){const vr=vRe[k],vi=vIm[k];if(vr!==0||vi!==0){dnSumRe[k]+=vr*fuseScale;dnSumIm[k]+=vi*fuseScale}}
       }else{
@@ -679,7 +689,7 @@ function makeSpectralPaintCore(cfg){
     }else if(hasRootPV){
      /* Keep Donor Root (Own pitch) OR percussive Hits with no pitched carrier voice */
      const q=clamp(off,.125,8),gainLvl=Math.exp(lvl);
-     const vOut=synthMemoVoice(slotId,'root',D,baseMap,timed,q,recipe,PCh.root,c,m);
+     const vOut=synthMemoVoice(slotId,'root',D,baseMap,timed,q,recipe,PCh.root,c,m,hasTex);
      const dEnergy=vOut.energy;
      if(dEnergy>1e-18){
       const vRe=vOut.re,vIm=vOut.im;
@@ -697,6 +707,7 @@ function makeSpectralPaintCore(cfg){
        const vr=vRe[k],vi=vIm[k];
        if(hasFuse){dnSumRe[k]=vr*fuseScale;dnSumIm[k]=vi*fuseScale}
        if(needRepSum){dnSumRepRe[k]=vr;dnSumRepIm[k]=vi}
+       if(hasTex){dnSumTexRe[k]=vOut.rawRe[k];dnSumTexIm[k]=vOut.rawIm[k]}
       }
      }
     }
@@ -709,7 +720,7 @@ function makeSpectralPaintCore(cfg){
     /* Synthesized pitch-shifted donor envelope for Texture (never divide shifted dm by unshifted envAtBase!) */
     if(hasTex&&pvActive){
      dnTexMag[0]=0;dnTexMag[K-1]=0;
-     for(let k=1;k<K-1;k++){const r=dnSumRepRe[k],i=dnSumRepIm[k];dnTexMag[k]=Math.sqrt(r*r+i*i)}
+     for(let k=1;k<K-1;k++){const r=dnSumTexRe[k],i=dnSumTexIm[k];dnTexMag[k]=Math.sqrt(r*r+i*i)}
      envRows(dnTexMag,ax,dnTexEnv);
     }
     const repG=hasRep?Math.exp(clamp(norm,-3.5,1.8)+lvl):0;
@@ -721,7 +732,7 @@ function makeSpectralPaintCore(cfg){
       let cE=0,tE=0;
       for(let k=1;k<K-1;k++){
        const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
-       const dr=dnSumRepRe[k],di=dnSumRepIm[k],dm=dnTexMag[k];
+       const dr=dnSumTexRe[k],di=dnSumTexIm[k],dm=dnTexMag[k];
        const re=S.yr[k],im=S.yi[k];
        cE+=s*(re*re+im*im);
        if(dm<=1e-12){dnTexRe[k]=0;dnTexIm[k]=0;continue}
@@ -751,7 +762,14 @@ function makeSpectralPaintCore(cfg){
        cE+=s*(re*re+im*im);dE+=s*(dr*dr+di*di);
       }
       if(dE<=1e-24||cE<=1e-24)continue;
-      const morScale=Math.min(16,Math.sqrt(cE/Math.max(dE,donorRefEnergy*.04)))*Math.exp(lvl);
+      // Normalize the spectrum, not the single selected harmonic. A small mask can
+      // redistribute the touched voices' energy; a full mask remains RMS matched.
+      // Bound the painted energy by the original energy of those voices.
+      const denom=Math.max(dE,donorRefEnergy*.04);
+      let refE=cE;
+      if(hasPolyPV)refE=Math.max(cE,activeVoices.reduce((a,v)=>a+v.cEnergy,0));
+      const localScale=Math.sqrt(cE/denom),voiceCap=Math.sqrt(refE/denom);
+      const morScale=Math.min(16,Math.max(localScale,Math.min(Math.exp(norm),voiceCap)))*Math.exp(lvl);
       for(let k=1;k<K-1;k++){
        const s=Math.min(1,sampleField(Ac,fo,k)*tau);if(s<=0)continue;
        const re=S.yr[k],im=S.yi[k],mc=Math.sqrt(re*re+im*im);

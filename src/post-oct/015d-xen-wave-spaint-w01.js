@@ -177,7 +177,39 @@ const loadSpaintPrefs=()=>{
    2) Frequency-shaped aperiodic breath / air / bow-noise residual (`breathProf`, grain ~0.06),
       gated cleanly so purely tonal sources stay 100% pure (zero buzz/hiss) while breathy/airy
       sources carry their true acoustic air component. */
-function buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint=null){
+// Extract peaks in linear FFT space before mapping to the logarithmic paint grid.
+ // Sampling a Hann lobe on the log grid first can split a single off-bin tone into
+ // two peaks and quantize every harmonic to a different frequency error.
+function resolveTimbrePeaks(spec,frames,core,sr,H,topRow){
+ const K=core.K,R=core.ROWS,binHz=sr/core.N,avg=new Float64Array(K);
+ if(!frames.length)return null;
+ for(const m of frames){const o=m*K;for(let k=1;k<K-1;k++)avg[k]+=Math.hypot(spec.re[o+k],spec.im[o+k])}
+ for(let k=1;k<K-1;k++)avg[k]/=frames.length;
+ const candidates=[];
+ for(let k=2;k<K-2;k++){
+  const v=avg[k];if(!(v>0&&v>=avg[k-1]&&v>avg[k+1]))continue;
+  const l=Math.log(Math.max(1e-20,avg[k-1])),c=Math.log(v),r=Math.log(Math.max(1e-20,avg[k+1])),d=l-2*c+r;
+  if(!(d<0))continue;
+  const delta=clamp(.5*(l-r)/d,-.5,.5),hz=(k+delta)*binHz,y=topRow-core.hzToU(hz,sr)*(R-1);
+  if(y<0||y>H-1)continue;
+  // A resolved partial must stand above its neighbouring continuum, measured
+  // outside the Hann main lobe. Do not invent tonal lines from broadband noise.
+  const floor=[];for(let j=Math.max(1,k-6);j<=Math.min(K-2,k+6);j++)if(Math.abs(j-k)>=3)floor.push(avg[j]);
+  floor.sort((a,b)=>a-b);
+  if(v<3*Math.max(1e-20,floor[Math.floor(floor.length/2)]||0))continue;
+  candidates.push({k,y,a:Math.exp(c-.25*(l-r)*delta)});
+ }
+ const max=candidates.reduce((a,p)=>Math.max(a,p.a),0);
+ if(!(max>1e-12))return null;
+ const peaks=candidates.filter(p=>p.a>=max*.055).sort((a,b)=>b.a-a.a).slice(0,24);
+ if(!peaks.length)return null;
+ const residual=avg.slice();
+ for(const p of peaks)for(let k=Math.max(0,p.k-3);k<=Math.min(K-1,p.k+3);k++)residual[k]=0;
+ const noiseProf=new Float32Array(H);
+ for(let y=0;y<H;y++){const hz=core.uToHz((topRow-y)/(R-1),sr),x=hz/binHz,k=Math.floor(x),f=x-k;if(k>=1&&k<K-1)noiseProf[y]=residual[k]*(1-f)+residual[k+1]*f}
+ return {peaks:peaks.map(p=>({y:p.y,a:p.a/max})),noiseProf};
+}
+function buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint=null,resolved=null){
  if(!rawProf||!(H>=4)||!core)return null;
  let mx=0;for(let y=0;y<H;y++)if(rawProf[y]>mx)mx=rawProf[y];
  if(!(mx>1e-12))return null;
@@ -215,8 +247,8 @@ function buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint=null){
   return {prof:new Float32Array(H),breathProf:bp,breathPct:100,refY:Math.floor(H/2),rpsr,uRow,grain:g,peaks:[],tonality:0,broadband:true};
  };
  if(!(cleanMax>1e-4))return makeBroadband();
- const rawPeaks=[];
- for(let y=1;y<H-1;y++){
+ const rawPeaks=resolved?.peaks?.slice()||[];
+ if(!rawPeaks.length)for(let y=1;y<H-1;y++){
   const v=clean[y];if(v<cleanMax*.055)continue;
   const l=clean[y-1],r=clean[y+1];
   if(v>=l&&v>r){
@@ -282,7 +314,7 @@ function buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint=null){
  for(let y=0;y<H;y++){
   tonalE+=sparse[y]*sparse[y];
   let acc=0,cnt=0;
-  for(let dy=-2;dy<=2;dy++){const yy=y+dy;if(yy>=0&&yy<H){acc+=floorArr[yy];cnt++}}
+  for(let dy=-2;dy<=2;dy++){const yy=y+dy;if(yy>=0&&yy<H){acc+=resolved?.noiseProf?resolved.noiseProf[yy]/mx:floorArr[yy];cnt++}}
   const sm=cnt?acc/cnt:0;
   const gated=Math.max(0,sm-.035);
   if(gated<=0)continue;
@@ -3580,9 +3612,9 @@ class SpectralPaint{
   const M=lay.frames;if(M<1)return null;
   const colE=new Float32Array(M);let maxE=0;
   for(let m=0;m<M;m++){const o=m*K;let e=0;for(let k=1;k<K-1;k++)e+=Math.hypot(spec.re[o+k],spec.im[o+k]);colE[m]=e;if(e>maxE)maxE=e}
-  const rawProf=new Float32Array(R);let cnt=0;
+  const rawProf=new Float32Array(R),activeFrames=[];let cnt=0;
   for(let m=0;m<M;m++){
-   if(colE[m]<.3*maxE)continue;cnt++;const o=m*K;
+   if(colE[m]<.3*maxE)continue;cnt++;activeFrames.push(m);const o=m*K;
    for(let r=0;r<R;r++){
     const y=R-1-r,hz=core.uToHz(r/(R-1),sr),kl=core.uToHz((r-.5)/(R-1),sr)/ax.binHz,kh=core.uToHz((r+.5)/(R-1),sr)/ax.binHz;let v=0;
     if(kh-kl<1){const kf=hz/ax.binHz,k0=Math.floor(kf),fr=kf-k0;if(k0>=1&&k0<K-1)v=Math.hypot(spec.re[o+k0],spec.im[o+k0])*(1-fr)+Math.hypot(spec.re[o+k0+1],spec.im[o+k0+1])*fr}
@@ -3592,7 +3624,7 @@ class SpectralPaint{
   }
   if(!cnt)return null;
   for(let y=0;y<R;y++)rawProf[y]/=cnt;
-  const built=buildCleanTimbreProfile(rawProf,R,1/(R-1),sr,core,.98);
+  const built=buildCleanTimbreProfile(rawProf,R,1/(R-1),sr,core,.98,resolveTimbrePeaks(spec,activeFrames,core,sr,R,R-1));
   const res=built?{...built,sourceKind:'donor',sourceName:d.name||'Donor'}:null;
   Object.defineProperty(d,'_timbreProfile',{value:{sr,data:res},configurable:true,writable:true});
   return res;
@@ -3614,7 +3646,7 @@ class SpectralPaint{
   for(let y=0;y<H;y++)rawProf[y]/=n;
   const L=Math.log(core.maxHz(sr)/core.MIN_HZ),uRow=st.uPerRow??Math.log(1000)/(H*L);
   const grainHint=st.kind==='capture'?null:(gn?gs/gn:null);
-  const built=buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint);
+  const built=buildCleanTimbreProfile(rawProf,H,uRow,sr,core,grainHint,st.timbreResolved?.sr===sr?st.timbreResolved.data:null);
   if(!built)return null;
   const t={...built,sr,sourceKind:'stamp',sourceName:st.name||'Stamp'};
   Object.defineProperty(st,'timbre',{value:t,configurable:true,writable:true});
@@ -5132,6 +5164,8 @@ class SpectralPaint{
   const n=this.captures.length+1,lo=core.uToHz(u0,sr),hi=core.uToHz(u1,sr),fmt=v=>v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+'';
   const stamp={id:'capture:'+n+':'+Date.now(),name:`Capture ${n} · ${((f1-f0)/sr).toFixed(2)} s · ${fmt(lo)}–${fmt(hi)} Hz`,category:'Captured',kind:'capture',color:'#67e8f9',width:W,height:H,data:mags,grainData:new Float32Array(W*H).fill(.85),
    ref:peak/((core.N/4)*.125),uPerRow:1/(R-1),natU:(r0+r1)/2/(R-1)};
+  const resolved=resolveTimbrePeaks(spec,frames,core,sr,H,r1);
+  if(resolved){for(let y=0;y<H;y++)resolved.noiseProf[y]/=peak;Object.defineProperty(stamp,'timbreResolved',{value:{sr,data:resolved},configurable:true})}
   this.captures.unshift(stamp);this.stamp=stamp;this.timbreUseDonor=false;this.stampXf={sx:1,sy:1,rot:0,fx:1,fy:1};this.stampPhase='stamping';this.fillStampSelect();this.syncStamp();
   const doCut=!!(c.alt||this.stampCut);
   if(doCut){/* cut it out: gain 0 over the rectangle with matching soft edges as one undoable stroke */
