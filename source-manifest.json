@@ -935,6 +935,7 @@
       "files": [
         "src/post-oct/015d-xen-wave-spaint-core-w01.js",
         "src/post-oct/015d-xen-wave-spaint-layers-w01.js",
+        "src/post-oct/015d-xen-wave-material-graph-w01.js",
         "src/post-oct/015d-xen-wave-spaint-w01.js"
       ]
     },

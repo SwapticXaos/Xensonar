@@ -225,3 +225,5 @@ donor_brush_dsp_and_chain.test.cjs
 donor_library_coupling.test.cjs
 spectral_donor_extract.test.cjs
 spaint_timbre_dna_and_staged_boot.test.cjs
+spectral_layers.test.cjs
+material_dependency_graph.test.cjs

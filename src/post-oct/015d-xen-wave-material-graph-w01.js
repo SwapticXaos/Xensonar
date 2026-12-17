@@ -1,0 +1,673 @@
+/* MATERIAL-GRAPH-01: Non-destructive Material Dependency Graph, incremental STFT cache planner,
+   click-free audio splicer, and portable Material Recipe serialization for XenSonar Wave Editor.
+   Pure logic with zero DOM dependencies: runs identically in browser and Node unit tests.
+   Models the dependency DAG:
+     Source PCM ──► Spectral Layers (per-layer rev + dirty column spans) ──► Composite ──► Render LRU Cache ──► Post-FX (isolated) */
+(function(root){'use strict';
+
+const SCHEMA_ID='xensonar-material-recipe/v1';
+const SCHEMA_VERSION=1;
+const DEFAULT_MAX_ENTRIES=10;
+const DEFAULT_MAX_BYTES=64*1024*1024; // 64 MB bounded audio LRU
+const DEFAULT_MARGIN_COLS=14;         // ~150 ms STFT overlap + Hann crossfade safety margin at 48 kHz / 512 hop
+const MIN_INCREMENTAL_FRAMES=48;      // below ~0.5 s full render is already < 25 ms
+const MAX_INCREMENTAL_RATIO=0.72;     // use incremental patch when >= 28% of the session is unchanged
+
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+
+function fnv1a32(str){
+ let h=0x811c9dc5;
+ const s=String(str||'');
+ for(let i=0;i<s.length;i++){
+  h^=s.charCodeAt(i);
+  h=Math.imul(h,0x01000193)>>>0;
+ }
+ return h.toString(36);
+}
+
+function computeSourceFingerprint({docId='',docRevision=0,sampleRate=48000,a=0,b=0,frames=0,C=1,N=2048,hop=512}){
+ return [
+  String(docId||'doc'),
+  Number(docRevision)||0,
+  Math.round(Number(sampleRate)||48000),
+  Math.round(Number(a)||0),
+  Math.round(Number(b)||0),
+  Math.round(Number(frames)||0),
+  Math.max(1,Math.round(Number(C)||1)),
+  Math.round(Number(N)||2048),
+  Math.round(Number(hop)||512),
+ ].join('|');
+}
+
+function normalizeLayerMeta(layer){
+ return {
+  id:String(layer.id||''),
+  rev:Math.round(Number(layer.rev)||0),
+  strokeCount:Math.max(0,Math.round(Number(layer.strokeCount)||0)),
+  visible:layer.visible!==false,
+  solo:!!layer.solo,
+  opacity:Math.round(clamp(Number.isFinite(layer.opacity)?layer.opacity:1,0,1)*1000),
+  blendMode:String(layer.blendMode||'normal'),
+  offsetCols:Math.round(Number(layer.offsetCols)||0),
+  offsetRows:Math.round(Number(layer.offsetRows)||0),
+ };
+}
+
+/** Returns only the layers that actually contribute to the composite audio.
+    Editing a muted/zero-opacity/non-soloed layer produces the EXACT same effective stack & cache key! */
+function effectiveLayerMetas(layers){
+ if(!Array.isArray(layers)||!layers.length)return [];
+ const metas=layers.map(normalizeLayerMeta);
+ const anySolo=metas.some(m=>m.solo);
+ return metas.filter(m=>(anySolo?m.solo:m.visible)&&m.opacity>0);
+}
+
+function computeCompositeKey(layers){
+ const eff=effectiveLayerMetas(layers);
+ if(!eff.length)return 'dry:empty';
+ return 'L:'+eff.map(m=>`${m.id}@${m.rev}:${m.opacity}:${m.blendMode}:${m.offsetCols},${m.offsetRows}`).join(';');
+}
+
+function computeRenderParamsKey(params={}){
+ if(!params||typeof params!=='object')return 'P:default';
+ const keys=Object.keys(params).sort();
+ return 'P:'+keys.map(k=>{
+  const v=params[k];
+  if(v&&typeof v==='object'){
+   try{return `${k}=${fnv1a32(JSON.stringify(v))}`}catch(_){return `${k}=obj`}
+  }
+  return `${k}=${v===undefined?'':String(v)}`;
+ }).join('&');
+}
+
+function computeRenderKey(sourceFp,compositeKey,renderParamsKey){
+ return `${sourceFp}##${compositeKey}##${renderParamsKey}`;
+}
+
+function createGraph({
+ docId='',
+ docRevision=0,
+ sampleRate=48000,
+ a=0,
+ b=0,
+ frames=0,
+ C=1,
+ N=2048,
+ hop=512,
+ layFirst=null,
+ maxEntries=DEFAULT_MAX_ENTRIES,
+ maxBytes=DEFAULT_MAX_BYTES,
+}={}){
+ const source={
+  docId:String(docId||''),
+  docRevision:Number(docRevision)||0,
+  sampleRate:Math.round(Number(sampleRate)||48000),
+  a:Math.round(Number(a)||0),
+  b:Math.round(Number(b)||0),
+  frames:Math.max(0,Math.round(Number(frames)||0)),
+  C:Math.max(1,Math.round(Number(C)||1)),
+  N:Math.max(256,Math.round(Number(N)||2048)),
+  hop:Math.max(64,Math.round(Number(hop)||512)),
+  layFirst:Number.isFinite(layFirst)?Math.round(layFirst):Math.round(Number(a)||0),
+ };
+ source.fingerprint=computeSourceFingerprint(source);
+ return {
+  source,
+  maxEntries:Math.max(2,Math.round(Number(maxEntries)||DEFAULT_MAX_ENTRIES)),
+  maxBytes:Math.max(4*1024*1024,Math.round(Number(maxBytes)||DEFAULT_MAX_BYTES)),
+  cache:new Map(), // renderKey -> entry (Map insertion order = LRU)
+  cacheBytes:0,
+  lastRender:null, // { cacheKey, compositeKey, renderParamsKey, effMetas, channels, peak, nonFinite, meta }
+  fx:{ sig:'fx:none', count:0 },
+  dirtyByLayer:new Map(), // layerId -> { c0, c1, hasTimeWarp }
+  stats:{
+   hits:0,
+   incremental:0,
+   full:0,
+   lastMode:'idle',
+   lastReason:'init',
+   lastReusedFraction:0,
+   lastElapsedMs:0,
+  },
+ };
+}
+
+function updateSource(graph,patch={}){
+ if(!graph||!graph.source)return false;
+ const prevFp=graph.source.fingerprint;
+ Object.assign(graph.source,{
+  ...(patch.docId!==undefined?{docId:String(patch.docId||'')}:{}),
+  ...(patch.docRevision!==undefined?{docRevision:Number(patch.docRevision)||0}:{}),
+  ...(patch.sampleRate!==undefined?{sampleRate:Math.round(Number(patch.sampleRate)||48000)}:{}),
+  ...(patch.a!==undefined?{a:Math.round(Number(patch.a)||0)}:{}),
+  ...(patch.b!==undefined?{b:Math.round(Number(patch.b)||0)}:{}),
+  ...(patch.frames!==undefined?{frames:Math.max(0,Math.round(Number(patch.frames)||0))}:{}),
+  ...(patch.C!==undefined?{C:Math.max(1,Math.round(Number(patch.C)||1))}:{}),
+  ...(patch.N!==undefined?{N:Math.max(256,Math.round(Number(patch.N)||2048))}:{}),
+  ...(patch.hop!==undefined?{hop:Math.max(64,Math.round(Number(patch.hop)||512))}:{}),
+  ...(patch.layFirst!==undefined&&Number.isFinite(patch.layFirst)?{layFirst:Math.round(patch.layFirst)}:{}),
+ });
+ const nextFp=computeSourceFingerprint(graph.source);
+ graph.source.fingerprint=nextFp;
+ if(nextFp!==prevFp){
+  graph.cache.clear();
+  graph.cacheBytes=0;
+  graph.lastRender=null;
+  graph.dirtyByLayer.clear();
+  return true;
+ }
+ return false;
+}
+
+/** Record localized dirty columns touched by a brush/tool stroke on a layer. */
+function markDirtySpan(graph,layerId,c0,c1,opts={}){
+ if(!graph||!layerId)return;
+ const M=graph.source.frames;
+ if(M<=0)return;
+ const lo=clamp(Math.floor(Math.min(c0,c1)),0,M-1);
+ const hi=clamp(Math.ceil(Math.max(c0,c1)),0,M-1);
+ const prev=graph.dirtyByLayer.get(layerId);
+ const hasTimeWarp=!!(opts.hasTimeWarp||(prev&&prev.hasTimeWarp));
+ if(prev){
+  prev.c0=Math.min(prev.c0,lo);
+  prev.c1=Math.max(prev.c1,hi);
+  prev.hasTimeWarp=hasTimeWarp;
+ }else{
+  graph.dirtyByLayer.set(layerId,{c0:lo,c1:hi,hasTimeWarp});
+ }
+}
+
+function clearDirtySpans(graph){
+ if(graph&&graph.dirtyByLayer)graph.dirtyByLayer.clear();
+}
+
+/** Update post-FX dependency node independently. Never invalidates STFT layer render cache. */
+function setFxSignature(graph,fxSig,fxCount=0){
+ if(!graph)return {invalidatedRender:false,fxChanged:false};
+ const nextSig=String(fxSig||'fx:none');
+ const nextCount=Math.max(0,Math.round(Number(fxCount)||0));
+ const changed=graph.fx.sig!==nextSig||graph.fx.count!==nextCount;
+ graph.fx.sig=nextSig;
+ graph.fx.count=nextCount;
+ return {invalidatedRender:false,fxChanged:changed};
+}
+
+function getCachedResult(graph,cacheKey){
+ if(!graph||!cacheKey||!graph.cache.has(cacheKey))return null;
+ const entry=graph.cache.get(cacheKey);
+ // Refresh LRU recency
+ graph.cache.delete(cacheKey);
+ graph.cache.set(cacheKey,entry);
+ entry.ts=Date.now();
+ return entry;
+}
+
+function estimateChannelsBytes(channels){
+ if(!Array.isArray(channels))return 0;
+ let bytes=0;
+ for(const ch of channels){
+  if(ch&&typeof ch.byteLength==='number')bytes+=ch.byteLength;
+  else if(ch&&typeof ch.length==='number')bytes+=ch.length*4;
+ }
+ return bytes;
+}
+
+function recordResult(graph,{cacheKey,compositeKey,renderParamsKey,layers,channels,peak=0,nonFinite=0,meta=null,mode='full',reusedFraction=0,elapsedMs=0}){
+ if(!graph||!cacheKey||!Array.isArray(channels))return null;
+ const bytes=estimateChannelsBytes(channels);
+ const effMetas=effectiveLayerMetas(layers||[]);
+ // Store defensive snapshot references (caller should pass freshly rendered buffers or cloned arrays)
+ const entry={
+  cacheKey,
+  compositeKey:compositeKey||computeCompositeKey(layers||[]),
+  renderParamsKey:renderParamsKey||'P:default',
+  effMetas,
+  channels,
+  peak:Number(peak)||0,
+  nonFinite:Number(nonFinite)||0,
+  meta:meta||null,
+  bytes,
+  ts:Date.now(),
+ };
+ if(graph.cache.has(cacheKey)){
+  graph.cacheBytes-=graph.cache.get(cacheKey).bytes;
+  graph.cache.delete(cacheKey);
+ }
+ // Only cache if a single entry fits within maxBytes
+ if(bytes<=graph.maxBytes){
+  graph.cache.set(cacheKey,entry);
+  graph.cacheBytes+=bytes;
+  while(graph.cache.size>graph.maxEntries||graph.cacheBytes>graph.maxBytes){
+   const oldestKey=graph.cache.keys().next().value;
+   if(oldestKey===undefined||oldestKey===cacheKey)break;
+   const oldest=graph.cache.get(oldestKey);
+   graph.cacheBytes-=oldest?oldest.bytes:0;
+   graph.cache.delete(oldestKey);
+  }
+ }
+ graph.lastRender=entry;
+ clearDirtySpans(graph);
+ if(mode==='incremental')graph.stats.incremental++;
+ else if(mode==='cache-hit')graph.stats.hits++;
+ else graph.stats.full++;
+ graph.stats.lastMode=mode;
+ graph.stats.lastReusedFraction=clamp(Number(reusedFraction)||0,0,1);
+ graph.stats.lastElapsedMs=Math.max(0,Number(elapsedMs)||0);
+ return entry;
+}
+
+/** Detect whether exactly ONE effective layer changed only its `rev` (brush stroke / local edit)
+    between `prevMetas` and `nextMetas`, with identical structure/opacity/blend/offsets.
+    Also handles the common workflow where a brand-new empty layer is added (initial `rev: 1, strokeCount: 0`)
+    and receives its first localized stroke (`strokeCount <= 1`, all prior effective layers unchanged). */
+function findSingleRevDelta(prevMetas,nextMetas){
+ if(!Array.isArray(prevMetas)||!Array.isArray(nextMetas))return null;
+ if(prevMetas.length===nextMetas.length){
+  let changed=null;
+  for(let i=0;i<prevMetas.length;i++){
+   const a=prevMetas[i],b=nextMetas[i];
+   if(a.id!==b.id||a.opacity!==b.opacity||a.blendMode!==b.blendMode||a.offsetCols!==b.offsetCols||a.offsetRows!==b.offsetRows){
+    return null;
+   }
+   if(a.rev!==b.rev){
+    if(changed)return null; // more than one layer changed
+    changed=b;
+   }
+  }
+  return changed;
+ }
+ if(nextMetas.length===prevMetas.length+1){
+  let added=null,pi=0;
+  for(let ni=0;ni<nextMetas.length;ni++){
+   const b=nextMetas[ni];
+   if(pi<prevMetas.length){
+    const a=prevMetas[pi];
+    if(a.id===b.id&&a.rev===b.rev&&a.opacity===b.opacity&&a.blendMode===b.blendMode&&a.offsetCols===b.offsetCols&&a.offsetRows===b.offsetRows){
+     pi++;
+     continue;
+    }
+   }
+   if(added)return null;
+   if(b.strokeCount>1)return null;
+   added=b;
+  }
+  return pi===prevMetas.length?added:null;
+ }
+ return null;
+}
+
+/** Plan the minimal evaluation needed to synthesize audio for the current graph state.
+    Returns:
+      - { mode: 'cache-hit', cacheKey, compositeKey, renderParamsKey, cached, reusedFraction: 1, reason }
+      - { mode: 'incremental', cacheKey, compositeKey, renderParamsKey, baseEntry, spanCols, sampleRange, fadeSamples, reusedFraction, reason }
+      - { mode: 'full', cacheKey, compositeKey, renderParamsKey, spanCols, reusedFraction: 0, reason } */
+function planEvaluation(graph,{layers=[],renderParams={},renderParamsKey=null,changedSpan=null,changedLayerId=null,hasTimeWarp=false,forceFull=false,marginCols=DEFAULT_MARGIN_COLS}={}){
+ const compositeKey=computeCompositeKey(layers);
+ const paramsKey=renderParamsKey||computeRenderParamsKey(renderParams);
+ const cacheKey=computeRenderKey(graph.source.fingerprint,compositeKey,paramsKey);
+
+ // 1. Exact render cache hit (0 ms restore!)
+ if(!forceFull){
+  const cached=getCachedResult(graph,cacheKey);
+  if(cached){
+   graph.lastRender=cached;
+   graph.stats.hits++;
+   graph.stats.lastMode='cache-hit';
+   graph.stats.lastReason='exact-render-cache';
+   graph.stats.lastReusedFraction=1;
+   graph.stats.lastElapsedMs=0;
+   return {
+    mode:'cache-hit',
+    cacheKey,
+    compositeKey,
+    renderParamsKey:paramsKey,
+    cached,
+    spanCols:null,
+    sampleRange:null,
+    fadeSamples:0,
+    reusedFraction:1,
+    reason:'exact-render-cache',
+   };
+  }
+ }
+
+ const M=graph.source.frames;
+ const effMetas=effectiveLayerMetas(layers);
+
+ // 2. Check incremental localized dirty-column eligibility
+ if(!forceFull&&!hasTimeWarp&&M>=MIN_INCREMENTAL_FRAMES&&graph.lastRender&&graph.lastRender.renderParamsKey===paramsKey){
+  const deltaLayer=findSingleRevDelta(graph.lastRender.effMetas,effMetas);
+  if(deltaLayer&&(deltaLayer.offsetCols===0)){
+   const recorded=graph.dirtyByLayer.get(deltaLayer.id);
+   const span=changedSpan||(changedLayerId&&changedLayerId===deltaLayer.id?recorded:recorded);
+   if(span&&!span.hasTimeWarp&&Number.isFinite(span.c0)&&Number.isFinite(span.c1)){
+    const pad=Math.max(6,Math.round(marginCols));
+    const p0=clamp(Math.floor(Math.min(span.c0,span.c1))-pad,0,M-1);
+    const p1=clamp(Math.ceil(Math.max(span.c0,span.c1))+pad,0,M-1);
+    const spanLen=p1-p0+1;
+    const ratio=spanLen/M;
+    if(ratio<=MAX_INCREMENTAL_RATIO){
+     const {a,b,hop,N,layFirst}=graph.source;
+     const subA=clamp(Math.floor(layFirst+p0*hop),a,b);
+     const subB=clamp(Math.ceil(layFirst+p1*hop+N),subA,b);
+     const totalSamples=Math.max(1,b-a);
+     const patchSamples=subB-subA;
+     const sampleRatio=patchSamples/totalSamples;
+     if(patchSamples>=N&&sampleRatio<=0.85){
+      const fadeSamples=Math.min(Math.round(hop*2),Math.floor(patchSamples/6));
+      const reusedFraction=clamp(1-sampleRatio,0,1);
+      graph.stats.lastReason='localized-column-dirty';
+      return {
+       mode:'incremental',
+       cacheKey,
+       compositeKey,
+       renderParamsKey:paramsKey,
+       baseEntry:graph.lastRender,
+       spanCols:{c0:p0,c1:p1},
+       sampleRange:{a:subA,b:subB,offsetSamples:subA-a,length:patchSamples},
+       fadeSamples,
+       reusedFraction,
+       reason:'localized-column-dirty',
+      };
+     }
+    }
+   }
+  }
+ }
+
+ // 3. Full session synthesis required
+ const reason=forceFull?'forced-full':hasTimeWarp?'time-warp-global':!graph.lastRender?'cold-start':'structural-layer-change';
+ graph.stats.lastReason=reason;
+ return {
+  mode:'full',
+  cacheKey,
+  compositeKey,
+  renderParamsKey:paramsKey,
+  baseEntry:null,
+  spanCols:{c0:0,c1:Math.max(0,M-1)},
+  sampleRange:{a:graph.source.a,b:graph.source.b,offsetSamples:0,length:Math.max(0,graph.source.b-graph.source.a)},
+  fadeSamples:0,
+  reusedFraction:0,
+  reason,
+ };
+}
+
+/** Smoothly splice a re-synthesized sub-window `patchChannels` into a cloned copy of `baseChannels`
+    at `sampleOffset`, using raised-cosine (Hann) crossfades at interior edges so there are ZERO clicks. */
+function spliceIncrementalAudio(baseChannels,patchChannels,sampleOffset,fadeSamples=1024){
+ if(!Array.isArray(baseChannels)||!Array.isArray(patchChannels)||baseChannels.length!==patchChannels.length){
+  throw new Error('spliceIncrementalAudio: channel count mismatch');
+ }
+ const C=baseChannels.length;
+ const baseLen=baseChannels[0]?.length||0;
+ const patchLen=patchChannels[0]?.length||0;
+ const off=clamp(Math.round(sampleOffset||0),0,baseLen);
+ const end=clamp(off+patchLen,0,baseLen);
+ const copyLen=end-off;
+ const leftFade=off>0?Math.min(Math.max(0,Math.round(fadeSamples)),Math.floor(copyLen/3)):0;
+ const rightFade=end<baseLen?Math.min(Math.max(0,Math.round(fadeSamples)),Math.floor(copyLen/3)):0;
+
+ const out=[];
+ let peak=0,nonFinite=0;
+ for(let c=0;c<C;c++){
+  const dst=baseChannels[c].slice();
+  const src=patchChannels[c];
+  for(let i=0;i<copyLen;i++){
+   let w=1;
+   if(leftFade>0&&i<leftFade){
+    w=0.5-0.5*Math.cos(Math.PI*(i+0.5)/leftFade);
+   }else if(rightFade>0&&i>=copyLen-rightFade){
+    const k=copyLen-1-i;
+    w=0.5-0.5*Math.cos(Math.PI*(k+0.5)/rightFade);
+   }
+   const idx=off+i;
+   const v=w===1?src[i]:(dst[idx]*(1-w)+src[i]*w);
+   if(Number.isFinite(v)){
+    dst[idx]=v;
+    const av=Math.abs(v);
+    if(av>peak)peak=av;
+   }else{
+    nonFinite++;
+   }
+  }
+  // Ensure global peak reflects untouched segments too
+  for(let i=0;i<off;i++){const av=Math.abs(dst[i]);if(av>peak)peak=av}
+  for(let i=end;i<baseLen;i++){const av=Math.abs(dst[i]);if(av>peak)peak=av}
+  out.push(dst);
+ }
+ return {channels:out,peak,nonFinite};
+}
+
+/** Encode a layer's non-default cells into ultra-compact JSON-safe sparse triplets:
+    { fieldName: [ [col, [ [row, val], ... ] per ch], ... ] } */
+function encodeLayerSparseJson(layer,frames,C,rows,fieldDefs){
+ const sparseFields={};
+ for(const [name,arr] of Object.entries(layer.fields||{})){
+  const def=fieldDefs&&Object.prototype.hasOwnProperty.call(fieldDefs,name)?fieldDefs[name]:(name==='gain'?1:name==='grain'?0.5:0);
+  const cols=[];
+  for(let col=0;col<frames;col++){
+   const o=col*rows;
+   let any=false;
+   const chRuns=[];
+   for(let ch=0;ch<C;ch++){
+    const f=arr[ch];
+    const pts=[];
+    if(f){
+     for(let r=0;r<rows;r++){
+      const v=f[o+r];
+      if(Math.abs(v-def)>1e-6){
+       pts.push([r,Math.round(v*1e5)/1e5]);
+       any=true;
+      }
+     }
+    }
+    chRuns.push(pts);
+   }
+   if(any)cols.push([col,chRuns]);
+  }
+  if(cols.length)sparseFields[name]=cols;
+ }
+ return {
+  id:String(layer.id||'ly_1'),
+  name:String(layer.name||'Layer 1'),
+  color:String(layer.color||'#38bdf8'),
+  visible:layer.visible!==false,
+  solo:!!layer.solo,
+  locked:!!layer.locked,
+  opacity:clamp(Number.isFinite(layer.opacity)?layer.opacity:1,0,1),
+  blendMode:String(layer.blendMode||'normal'),
+  offsetCols:Math.round(Number(layer.offsetCols)||0),
+  offsetRows:Math.round(Number(layer.offsetRows)||0),
+  strokeCount:Math.max(0,Math.round(Number(layer.strokeCount)||0)),
+  rev:Math.max(1,Math.round(Number(layer.rev)||1)),
+  sparseFields,
+ };
+}
+
+/** Export a portable, non-destructive Material Recipe JSON object capturing Source metadata,
+    ultra-compact JSON-safe sparse Spectral Layers, render engine parameters, and optional FX chain metadata. */
+function exportMaterialRecipe({name='',docMeta=null,sessionMeta=null,layers=[],activeLayerId=null,renderParams={},fxChain=null,layersApi=null,fieldDefs=null}){
+ const SL=layersApi||(root&&root.__XenSpectralLayers);
+ const rows=(SL&&SL.ROWS)||512;
+ const frames=Math.max(0,Math.round(Number(sessionMeta&&sessionMeta.frames)||0));
+ const C=Math.max(1,Math.round(Number(sessionMeta&&sessionMeta.C)||1));
+ const encodedLayers=(Array.isArray(layers)?layers:[]).map(ly=>encodeLayerSparseJson(ly,frames,C,rows,fieldDefs));
+ return {
+  schema:SCHEMA_ID,
+  version:SCHEMA_VERSION,
+  createdAt:new Date().toISOString(),
+  name:String(name||(docMeta&&docMeta.name)||'XenSonar Material Recipe'),
+  source:{
+   docId:String((docMeta&&docMeta.id)||(sessionMeta&&sessionMeta.docId)||''),
+   docName:String((docMeta&&docMeta.name)||''),
+   sampleRate:Math.round(Number((sessionMeta&&sessionMeta.sampleRate)||(docMeta&&docMeta.sampleRate)||48000)),
+   a:Math.round(Number(sessionMeta&&sessionMeta.a)||0),
+   b:Math.round(Number(sessionMeta&&sessionMeta.b)||0),
+   frames,
+   C,
+   rows,
+  },
+  renderParams:{
+   engine:String(renderParams.engine||'phase-warp'),
+   ipdLock:renderParams.ipdLock!==false,
+   formantLock:!!renderParams.formantLock,
+   stn:renderParams.stn!==false,
+   crossMode:String(renderParams.crossMode||'penetrate'),
+  },
+  layers:{
+   activeLayerId:activeLayerId||(encodedLayers[0]&&encodedLayers[0].id)||null,
+   items:encodedLayers,
+  },
+  fxChain:Array.isArray(fxChain)?fxChain.map(x=>({...x})):[],
+ };
+}
+
+/** Validate and unpack a Material Recipe JSON object (or JSON string) back into live Spectral Layers.
+    Gracefully adapts if the target session has a different frame count or channel count. */
+function importMaterialRecipe(raw,{frames,C,layersApi=null,fieldDefs=null}={}){
+ const obj=typeof raw==='string'?JSON.parse(raw):raw;
+ if(!obj||typeof obj!=='object')throw new Error('Invalid Material Recipe: expected JSON object');
+ if(obj.schema!==SCHEMA_ID||Number(obj.version)!==SCHEMA_VERSION){
+  throw new Error(`Unsupported Material Recipe schema: ${obj.schema||'(missing)'} v${obj.version||'?'}`);
+ }
+ const SL=layersApi||(root&&root.__XenSpectralLayers);
+ const rows=Math.max(1,Math.round(Number(obj.source&&obj.source.rows)||(SL&&SL.ROWS)||512));
+ const srcFrames=Math.max(1,Math.round(Number(obj.source&&obj.source.frames)||Number(frames)||1));
+ const srcC=Math.max(1,Math.round(Number(obj.source&&obj.source.C)||Number(C)||1));
+ const dstFrames=Math.max(1,Math.round(Number(frames)||srcFrames));
+ const dstC=Math.max(1,Math.round(Number(C)||srcC));
+
+ const rawItems=Array.isArray(obj.layers&&obj.layers.items)?obj.layers.items:[];
+ if(!rawItems.length)throw new Error('Material Recipe contains no layers');
+
+ const layers=rawItems.map((pl,idx)=>{
+  const fields=SL&&typeof SL.createEmptyFields==='function'
+   ?SL.createEmptyFields(dstFrames,dstC,rows)
+   :{
+     gain:Array.from({length:dstC},()=>new Float32Array(dstFrames*rows).fill(1)),
+     dy:Array.from({length:dstC},()=>new Float32Array(dstFrames*rows)),
+     dx:Array.from({length:dstC},()=>new Float32Array(dstFrames*rows)),
+    };
+  for(const [name,cols] of Object.entries(pl.sparseFields||{})){
+   const def=fieldDefs&&Object.prototype.hasOwnProperty.call(fieldDefs,name)?fieldDefs[name]:(name==='gain'?1:name==='grain'?0.5:0);
+   if(!fields[name]){
+    fields[name]=Array.from({length:dstC},()=>{const f=new Float32Array(dstFrames*rows);if(def)f.fill(def);return f});
+   }
+   if(!Array.isArray(cols))continue;
+   for(const entry of cols){
+    if(!Array.isArray(entry)||entry.length<2)continue;
+    const col=entry[0]|0;
+    const chRuns=entry[1];
+    if(col<0||col>=dstFrames||!Array.isArray(chRuns)||!chRuns.length)continue;
+    const o=col*rows;
+    for(let ch=0;ch<dstC;ch++){
+     const pts=chRuns[Math.min(ch,chRuns.length-1)];
+     if(!Array.isArray(pts))continue;
+     const arr=fields[name][ch];
+     for(let i=0;i<pts.length;i++){
+      const pair=pts[i];
+      if(!Array.isArray(pair)||pair.length<2)continue;
+      const r=pair[0]|0,v=Number(pair[1]);
+      if(r>=0&&r<rows&&Number.isFinite(v))arr[o+r]=v;
+     }
+    }
+   }
+  }
+  if(SL&&typeof SL.createLayer==='function'){
+   return SL.createLayer({
+    id:pl.id||`ly_${idx+1}`,
+    name:pl.name||`Layer ${idx+1}`,
+    color:pl.color,
+    colorIndex:idx,
+    frames:dstFrames,
+    C:dstC,
+    fields,
+    visible:pl.visible!==false,
+    solo:!!pl.solo,
+    locked:!!pl.locked,
+    opacity:pl.opacity,
+    blendMode:pl.blendMode,
+    offsetCols:pl.offsetCols,
+    offsetRows:pl.offsetRows,
+    strokeCount:pl.strokeCount,
+    rows,
+   });
+  }
+  return {
+   id:String(pl.id||`ly_${idx+1}`),
+   name:String(pl.name||`Layer ${idx+1}`),
+   color:String(pl.color||'#38bdf8'),
+   visible:pl.visible!==false,
+   solo:!!pl.solo,
+   locked:!!pl.locked,
+   opacity:clamp(Number.isFinite(pl.opacity)?pl.opacity:1,0,1),
+   blendMode:String(pl.blendMode||'normal'),
+   offsetCols:Math.round(Number(pl.offsetCols)||0),
+   offsetRows:Math.round(Number(pl.offsetRows)||0),
+   fields,
+   rev:Math.max(1,Math.round(Number(pl.rev)||1)),
+   strokeCount:Math.max(0,Math.round(Number(pl.strokeCount)||0)),
+  };
+ });
+
+ const activeLayerId=(obj.layers&&obj.layers.activeLayerId&&layers.some(l=>l.id===obj.layers.activeLayerId))
+  ?obj.layers.activeLayerId
+  :layers[0].id;
+
+ return {
+  name:String(obj.name||'Imported Recipe'),
+  source:obj.source||null,
+  renderParams:obj.renderParams||{},
+  fxChain:Array.isArray(obj.fxChain)?obj.fxChain:[],
+  layers,
+  activeLayerId,
+  adapted:srcFrames!==dstFrames||srcC!==dstC,
+ };
+}
+
+function describeGraph(graph,layers=[]){
+ const totalLayers=Array.isArray(layers)?layers.length:0;
+ const activeLayers=effectiveLayerMetas(layers).length;
+ const mode=graph&&graph.stats?graph.stats.lastMode:'idle';
+ const modeLabel=mode==='cache-hit'?'Cached (0 ms)':mode==='incremental'?'Incremental':mode==='full'?'Rendered':'Ready';
+ return {
+  activeLayers,
+  totalLayers,
+  mode,
+  modeLabel,
+  reusedPct:Math.round((graph&&graph.stats?graph.stats.lastReusedFraction:0)*100),
+  hits:graph&&graph.stats?graph.stats.hits:0,
+  incremental:graph&&graph.stats?graph.stats.incremental:0,
+  full:graph&&graph.stats?graph.stats.full:0,
+  cacheEntries:graph&&graph.cache?graph.cache.size:0,
+  cacheMB:Number(((graph?graph.cacheBytes:0)/(1024*1024)).toFixed(1)),
+  fxCount:graph&&graph.fx?graph.fx.count:0,
+ };
+}
+
+const API={
+ SCHEMA_ID,
+ SCHEMA_VERSION,
+ DEFAULT_MARGIN_COLS,
+ computeSourceFingerprint,
+ effectiveLayerMetas,
+ computeCompositeKey,
+ computeRenderParamsKey,
+ computeRenderKey,
+ createGraph,
+ updateSource,
+ markDirtySpan,
+ clearDirtySpans,
+ setFxSignature,
+ getCachedResult,
+ recordResult,
+ planEvaluation,
+ spliceIncrementalAudio,
+ exportMaterialRecipe,
+ importMaterialRecipe,
+ describeGraph,
+};
+
+if(root)root.__XenMaterialGraph=API;
+if(typeof module==='object'&&module.exports)module.exports=API;
+})(typeof window!=='undefined'?window:typeof globalThis!=='undefined'?globalThis:this);

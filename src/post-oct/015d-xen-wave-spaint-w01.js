@@ -16,7 +16,7 @@
 if(root.__XenSpectralPaint)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
-const P=()=>root.__XenSpectralPaintCore,LAY=()=>root.__XenSpectralLayers,SPEC=()=>root.__XenWaveSpectral;
+const P=()=>root.__XenSpectralPaintCore,LAY=()=>root.__XenSpectralLayers,MG=()=>root.__XenMaterialGraph,SPEC=()=>root.__XenWaveSpectral;
 const RENDER_CACHE_BYTES=48*1024*1024;
 const MAX_UNDO_BYTES=96*1024*1024,SOFT_APPLY_STROKES=25,SOFT_APPLY_BYTES=48*1024*1024;
 const PARK_SYNC_SEC=8;/* STAMP-PAD-01: longest open window finished synchronously when its workspace is parked */
@@ -4169,6 +4169,7 @@ class SpectralPaint{
   this.cancelQueuedRenders();
   const e0=Math.max(0,a2-core.N),e1=Math.min(doc.frames,b2+core.N);
   Object.assign(s,{a:a2,b:b2,lay,id:++this.job,excerpt:{start:e0,channels:doc.channels.slice(0,s.C).map(ch=>ch.slice(e0,e1))},analysis:null,preview:null,work:null,workPool:null,asset:null,vis:[],visDirty:null,rendered:false,renderedVersion:-1,renderCache:new Map(),skel:null,skelId:0,skelPending:false,tracks:null,tracksId:0,voices:null,liveDirty:null});s.version++;
+  if(s.matGraph&&MG())MG().updateSource(s.matGraph,{docId:doc.id,docRevision:doc.revision,sampleRate:s.sr,a:a2,b:b2,frames:lay.frames,C:s.C,N:core.N,hop:core.HOP,layFirst:lay.first});
   this.warp=null;this.warpImg=null;this.warpPx=null;s.wetKey={};s.wetJobs={};s.wetAssets={};s.donorSent={};if(s.donorAnchor)for(const k in s.donorAnchor)s.donorAnchor[k]+=off;this.pSel=new Set();this.pEdit=null;this.updateVis(0,lay.frames-1,0,R-1);this.initRunner(s);this.scheduleRender(0);
   this.notice(`Spectral window widened to ${(a2/s.sr).toFixed(1)}–${(b2/s.sr).toFixed(1)} s.`,2500);
  }
@@ -4219,6 +4220,9 @@ class SpectralPaint{
     "else if(d.kind==='skel'){const an=sessions.get(d.id);if(an){if(!an._tracks)an._tracks=P.partials(an);if(!an._skel)an._skel=P.skeleton(an._tracks,an.lay.frames);self.postMessage({kind:'skel',id:d.id,tracks:an._tracks,skel:an._skel});}}"+
     "else if(d.kind==='donor'){const an=sessions.get(d.id);if(an){an.donors=an.donors||{};an.donors[d.slot]=P.prepDonor(d.excerpt,d.sampleRate,d.band,d.highRes?{highRes:true}:null);}}"+
     "else if(d.kind==='wet'){const an=sessions.get(d.id);if(an){an.wets=an.wets||{};an.wets[d.slot]=P.analyze(d.excerpt,d.sampleRate,d.a,d.b);}}"+
+    "else if(d.kind==='renderSub'){const subAn=P.analyze(d.excerpt,d.sampleRate,d.subA,d.subB);"+
+    "const out=P.render(subAn,d.fields,{ipdLock:d.ipdLock,engine:d.engine,stn:d.stn,formantLock:d.formantLock,crossMode:d.crossMode,highBand:d.highBand!==false,wets:{},donors:{}});"+
+    "self.postMessage({kind:'result',id:d.id,job:d.job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite,isSub:true},out.channels.map(c=>c.buffer));}"+
     "else if(d.kind==='render'){const an=sessions.get(d.id);if(!an)throw new Error('spectral session not analysed');const dn={};let wantSkel=false;for(const k in (d.donorCfg||{}))if(d.donorCfg[k]&&d.donorCfg[k].needSkel){wantSkel=true;break;}"+
     "if(wantSkel&&!an._skel){if(!an._tracks)an._tracks=P.partials(an);an._skel=P.skeleton(an._tracks,an.lay.frames);self.postMessage({kind:'skel',id:d.id,tracks:an._tracks,skel:an._skel});}"+
     "for(const k in (d.donorCfg||{}))if(an.donors&&an.donors[k]){const c=Object.assign({},d.donorCfg[k],{data:an.donors[k]});if(c.needSkel&&an._skel){const sk=an._skel;if(c.follow!==false)c.skel={f0:sk.f0,w:sk.w,vAmp:sk.vAmp,vid:sk.vid,age:sk.age,noteLen:sk.noteLen,maxNotes:sk.maxNotes};c.flux=sk.flux||null;if((c.timing==='elastic'||c.timing==='notes')&&sk.notes)c.onsets=sk.onsets;}dn[k]=c;}"+
@@ -4266,23 +4270,72 @@ class SpectralPaint{
   s.workRev=++this._workRevSeq;
   return set.ch;
  }
+ ensureMaterialGraph(s=this.session){
+  if(!s||!MG())return null;
+  const core=P();
+  if(!s.matGraph){
+   s.matGraph=MG().createGraph({
+    docId:s.doc?.id||'',
+    docRevision:s.doc?.revision||0,
+    sampleRate:s.sr,
+    a:s.a,
+    b:s.b,
+    frames:s.lay.frames,
+    C:s.C,
+    N:core.N,
+    hop:core.HOP,
+    layFirst:s.lay.first,
+   });
+  }
+  const fxList=this.ed?.chain?.stages;
+  if(Array.isArray(fxList)){
+   const activeFx=fxList.filter(st=>st&&!st.bypass);
+   const fxSig=activeFx.length?activeFx.map(st=>`${st.id||st.type}:${st.rev||0}`).join('|'):'fx:none';
+   MG().setFxSignature(s.matGraph,fxSig,activeFx.length);
+  }
+  return s.matGraph;
+ }
+ materialRenderParams(s=this.session){
+  return {
+   engine:this.engine,
+   ipdLock:(s?.C||1)===2,
+   stn:!!this.morphStn,
+   formantLock:!!this.morphFormant,
+   crossMode:this.morphCrossMode==='fuse'?'fuse':'penetrate',
+   paramRev:s?.paramRev||0,
+  };
+ }
  stackSig(){const pr=this.session?.paramRev||0,mOpt=(this.morphStn?'S':'')+(this.morphFormant?'F':'')+(this.morphCrossMode==='fuse'?'X':''),lSig=this.session?.layers?.length&&LAY()?LAY().layersSignature(this.session.layers):'';return this.engine+(mOpt?'|m'+mOpt:'')+(pr?'|p'+pr:'')+(lSig?'|L:'+lSig:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
- /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
+ /** Instant 0 ms restore of a previously rendered state via Material Dependency Graph (Solo/Mute/Opacity/A-B/Undo/Redo) — zero worker recompute */
  restoreCachedRender(){
-  const s=this.session;if(!s||!s.renderCache||!this.dirty)return false;
-  const sig=this.stackSig(),hit=s.renderCache.get(sig);if(!hit)return false;
+  const s=this.session;if(!s||!this.dirty)return false;
+  let preview=null,stateKey='';
+  const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
+  if(g){
+   const plan=mg.planEvaluation(g,{layers:s.layers,renderParams:this.materialRenderParams(s),forceFull:false});
+   if(plan.mode==='cache-hit'&&plan.cached?.channels){
+    preview=plan.cached.channels;
+    stateKey=`sp:${this._instId}:${s.id}:mg:${plan.compositeKey}:${plan.renderParamsKey}`;
+   }
+  }
+  if(!preview&&s.renderCache){
+   const sig=this.stackSig(),hit=s.renderCache.get(sig);
+   if(hit){preview=hit.preview;stateKey=hit.stateKey}
+  }
+  if(!preview)return false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
-  s.preview=hit.preview;
-  const work=this.previewWork(s,hit.preview);
+  s.preview=preview;
+  const work=this.previewWork(s,preview);
   s.work=work;
   const prevAsset=s.asset;
-  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:hit.stateKey};
+  s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
   this.seedSpectrum(s,prevAsset);
   s.rendered=true;s.renderedVersion=s.version;this.warp=null;s.liveDirty=null;
   this.notifySurfaceRedraw();
   this.notifyAudioChanged();
+  this.sync();
   return true;
  }
  scheduleRender(delay=70){
@@ -4369,18 +4422,67 @@ class SpectralPaint{
   const comp=this.compositeFields(s);
   const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
   for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
+  this.sendDonors(s);const donorCfg=this.donorCfg(s);
+  const hasWets=!!Object.keys(s.wetAssets||{}).some(k=>s.wetKey?.[k]!=null);
+  const hasDonors=!!Object.keys(donorCfg).length;
+  const hasTimeWarp=!neutral(liveFields.dx,0)||Object.keys(liveFields).some(k=>k.startsWith('lx')||k.startsWith('ly')||k.startsWith('lg')||k==='lv'||k==='smear'||k==='freeze');
+  const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
+  const useNative=this.canUseNativeMorph(s,liveFields,engine,donorCfg);
+  const canIncremental=!!(g&&!hasWets&&!hasDonors&&!useNative&&engine==='phase-warp');
+  const plan=g?mg.planEvaluation(g,{layers:s.layers,renderParams:this.materialRenderParams(s),hasTimeWarp,forceFull:!canIncremental}):null;
+  /* MATERIAL-GRAPH-01: exact dependency cache hit restores audio in 0 ms without touching the worker */
+  if(plan&&plan.mode==='cache-hit'&&plan.cached?.channels){
+   const work=this.previewWork(s,plan.cached.channels);
+   const stateKey=`sp:${this._instId}:${s.id}:mg:${plan.compositeKey}:${plan.renderParamsKey}`;
+   const prevAsset=s.asset;
+   s.preview=plan.cached.channels;s.work=work;
+   s.asset=s.C>1?{channelCount:2,leftSamples:work[0],rightSamples:work[1],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey}:{channelCount:1,leftSamples:work[0],monoSamples:work[0],sampleRate:s.sr,__specStateKey:stateKey};
+   this.seedSpectrum(s,prevAsset);
+   s.rendered=true;s.renderedVersion=version;this.warp=null;s.liveDirty=null;
+   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();
+   if(waiting)for(const r of waiting)try{r(true)}catch{}
+   return Promise.resolve(true);
+  }
   if(this.pending){this.pending.resolve(false);this.pending=null}
   let resFn=null;
   const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
-  this.pending={job,resolve:resFn,promise:p,session:s,version,sig};
-  this.sendDonors(s);const donorCfg=this.donorCfg(s);
+  const tStart=performance.now();
+  this.pending={job,resolve:resFn,promise:p,session:s,version,sig,plan,tStart};
+  /* MATERIAL-GRAPH-01: incremental dirty-column sub-window synthesis for localized strokes */
+  if(plan&&plan.mode==='incremental'&&plan.sampleRange){
+   const core=P(),R=core.ROWS,M=s.lay.frames,{a:subA,b:subB}=plan.sampleRange;
+   const subLay=core.layout(subA,subB),subM=subLay.frames;
+   const subFields={};
+   for(const [name,arr] of Object.entries(liveFields)){
+    const def=defs[name]||0;
+    subFields[name]=arr.map(src=>{
+     const dst=new Float32Array(subM*R);
+     if(def)dst.fill(def);
+     for(let sm=0;sm<subM;sm++){
+      const gm=Math.round((subLay.first+sm*core.HOP-s.lay.first)/core.HOP);
+      if(gm>=0&&gm<M)dst.set(src.subarray(gm*R,(gm+1)*R),sm*R);
+     }
+     return dst;
+    });
+   }
+   const exStart=Math.max(0,subA-core.N),exEnd=Math.min(s.doc.frames,subB+core.N);
+   const subExcerpt={start:exStart,channels:s.doc.channels.slice(0,s.C).map(ch=>ch.slice(exStart,exEnd))};
+   if(this.worker){
+    this.workerBusy=true;
+    const transfer=[...Object.values(subFields).flat().map(f=>f.buffer),...subExcerpt.channels.map(c=>c.buffer)];
+    this.worker.postMessage({kind:'renderSub',id:s.id,job,excerpt:subExcerpt,sampleRate:s.sr,subA,subB,fields:subFields,ipdLock,engine,stn,formantLock,crossMode,highBand},transfer);
+   }else{
+    root.setTimeout(()=>{try{const subAn=core.analyze(subExcerpt,s.sr,subA,subB);const out=core.render(subAn,subFields,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:{},donors:{}});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite,isSub:true})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
+   }
+   this.sync();return p;
+  }
   const runJsFallback=()=>{
    const cloned={};
    for(const [name,arr] of Object.entries(liveFields))cloned[name]=arr.map(f=>f.slice());
    if(this.worker){this.workerBusy=true;this.worker.postMessage({kind:'render',id:s.id,job,fields:cloned,ipdLock,engine,stn,formantLock,crossMode,highBand,donorCfg},Object.values(cloned).flat().map(f=>f.buffer))}
    else root.setTimeout(()=>{try{if(!s.analysis)s.analysis=P().analyze(s.excerpt,s.sr,s.a,s.b);const dn={};for(const [k,c] of Object.entries(donorCfg))if(s.analysis.donors?.[k])dn[k]={...c,data:s.analysis.donors[k]};const out=P().render(s.analysis,cloned,{ipdLock,engine,stn,formantLock,crossMode,highBand,wets:s.analysis.wets||{},donors:dn});this.onWorker({kind:'result',id:s.id,job,channels:out.channels,peak:out.peak,nonFinite:out.nonFinite})}catch(error){this.onWorker({kind:'error',id:s.id,job,message:String(error?.message||error)})}},0);
   };
-  if(this.canUseNativeMorph(s,liveFields,engine,donorCfg)){
+  if(useNative){
    this.workerBusy=true;
    const tok=String(root.__XenDesktop?.token||root.__xenDesktopToken||'');
    let payload=null;
@@ -4434,13 +4536,19 @@ class SpectralPaint{
    if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
    return;
   }
-  this.commitRender(s,d.channels,p.sig,p.version);
-  if(d.peak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(d.peak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
+  let finalChannels=d.channels,finalPeak=d.peak,finalNonFinite=d.nonFinite||0;
+  if(d.isSub&&p.plan?.mode==='incremental'&&p.plan.baseEntry?.channels&&MG()){
+   const spliced=MG().spliceIncrementalAudio(p.plan.baseEntry.channels,d.channels,p.plan.sampleRange.offsetSamples,p.plan.fadeSamples);
+   finalChannels=spliced.channels;finalPeak=spliced.peak;finalNonFinite=spliced.nonFinite;
+  }
+  const elapsedMs=Math.max(0,performance.now()-(p.tStart||performance.now()));
+  this.commitRender(s,finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
+  if(finalPeak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(finalPeak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();p.resolve(true);
   if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender();
  }
  /** takes a finished render of session s (worker, main thread or the parked-workspace finish) as the shown preview */
- commitRender(s,channels,sig,version){
+ commitRender(s,channels,sig,version,meta=null){
   const stateKey=`sp:${this._instId}:${s.id}:${sig||version}`,prevAsset=s.asset;
   s.preview=channels;
   const work=this.previewWork(s,channels);
@@ -4453,6 +4561,20 @@ class SpectralPaint{
    /* instant Undo/Redo for the last steps: at most 12 states and RENDER_CACHE_BYTES of preview PCM (a 20 s stereo window ≈ 7 MB each) */
    let bytes=0;for(const v of s.renderCache.values())bytes+=v.bytes;
    while(s.renderCache.size>2&&(s.renderCache.size>12||bytes>RENDER_CACHE_BYTES)){const k=s.renderCache.keys().next().value;bytes-=s.renderCache.get(k).bytes;s.renderCache.delete(k)}
+  }
+  const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
+  if(g){
+   const plan=meta?.plan;
+   const compositeKey=plan?.compositeKey||mg.computeCompositeKey(s.layers);
+   const renderParamsKey=plan?.renderParamsKey||mg.computeRenderParamsKey(this.materialRenderParams(s));
+   const cacheKey=plan?.cacheKey||mg.computeRenderKey(g.source.fingerprint,compositeKey,renderParamsKey);
+   mg.recordResult(g,{
+    cacheKey,compositeKey,renderParamsKey,layers:s.layers,channels,
+    peak:meta?.peak||0,nonFinite:meta?.nonFinite||0,
+    mode:plan?.mode==='incremental'?'incremental':'full',
+    reusedFraction:plan?.reusedFraction||0,
+    elapsedMs:meta?.elapsedMs||0,
+   });
   }
   s.rendered=true;s.renderedVersion=version;
  }
@@ -5253,7 +5375,11 @@ class SpectralPaint{
   const cols=[...st.base.keys()].sort((a,b)=>a-b),fieldCount=Object.keys(F).length;
   const after=new Map(cols.map(c=>{const o=c*R,v={};for(const n of Object.keys(F))v[n]=F[n].map(f=>f.slice(o,o+R));return [c,v]}));
   const bytes=cols.length*fieldCount*s.C*R*4*2;
-  if(al){al.rev=(al.rev||0)+1;al.strokeCount=(al.strokeCount||0)+1}
+  if(al){
+   al.rev=(al.rev||0)+1;al.strokeCount=(al.strokeCount||0)+1;
+   const g=this.ensureMaterialGraph(s);
+   if(g&&MG())MG().markDirtySpan(g,al.id,c0,c1,{hasTimeWarp:st.tool==='morph'||st.tool==='clone'||st.tool==='smear'||st.tool==='freeze'});
+  }
   s.compKey='';s.compFields=null;this._layersHaveContent=true;
   this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
   /* Bound open-session undo memory without losing any painted fields: compact oldest snapshots beyond MAX_UNDO_BYTES while keeping >= 6 recent strokes undoable. */
@@ -5293,7 +5419,13 @@ class SpectralPaint{
     for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o);
    }
   }
-  if(targetLayer){targetLayer.rev=(targetLayer.rev||0)+1;if(which==='before'&&!entry.cleared)targetLayer.strokeCount=Math.max(0,(targetLayer.strokeCount||0)-1);else if(which==='after'&&!entry.cleared)targetLayer.strokeCount=(targetLayer.strokeCount||0)+1}
+  if(targetLayer){
+   targetLayer.rev=(targetLayer.rev||0)+1;
+   if(which==='before'&&!entry.cleared)targetLayer.strokeCount=Math.max(0,(targetLayer.strokeCount||0)-1);
+   else if(which==='after'&&!entry.cleared)targetLayer.strokeCount=(targetLayer.strokeCount||0)+1;
+   const g=this.ensureMaterialGraph(s);
+   if(g&&MG()&&Number.isFinite(entry.c0)&&Number.isFinite(entry.c1))MG().markDirtySpan(g,targetLayer.id,entry.c0,entry.c1);
+  }
   s.compKey='';s.compFields=null;
   this.refreshLayersDirtyFlag(s);
   this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
@@ -7064,6 +7196,74 @@ class SpectralPaint{
   this.pushLayerOpUndo(s,`Delete ${target.name}`,before);
   this.invalidateLayerComposite(s,{immediate:true,status:`Deleted spectral layer ${target.name}.`});
  }
+ exportRecipeJson(){
+  const s=this.session,mg=MG(),layApi=LAY();
+  if(!s||!mg||!layApi)return null;
+  this.ensureSessionLayers(s);
+  const doc=this.ed?.doc;
+  const fxList=Array.isArray(this.ed?.chain?.stages)?this.ed.chain.stages.map(st=>({id:st.id||st.type,type:st.type,bypass:!!st.bypass})):[];
+  const recipe=mg.exportMaterialRecipe({
+   name:(doc?.name||'XenSonar')+' · Spectral Recipe',
+   docMeta:{id:doc?.id||'',name:doc?.name||'',sampleRate:s.sr},
+   sessionMeta:{docId:doc?.id||'',sampleRate:s.sr,a:s.a,b:s.b,frames:s.lay.frames,C:s.C},
+   layers:s.layers,
+   activeLayerId:s.activeLayerId,
+   renderParams:this.materialRenderParams(s),
+   fxChain:fxList,
+   layersApi:layApi,
+   fieldDefs:P().FIELD_DEFAULTS,
+  });
+  return JSON.stringify(recipe);
+ }
+ saveMaterialRecipe(){
+  const json=this.exportRecipeJson();
+  if(!json){this.notice('Paint or add a spectral layer before saving a Material Recipe.',2600);return false}
+  const docName=String(this.ed?.doc?.name||'xensonar').replace(/[^a-z0-9._-]+/gi,'_').replace(/^_+|_+$/g,'')||'xensonar';
+  try{
+   if(json.length<=1.5*1024*1024&&this.ed?.doc?.id){
+    root.localStorage?.setItem('xensonar:material-recipe:'+this.ed.doc.id,json);
+   }
+  }catch{}
+  try{
+   const blob=new Blob([json],{type:'application/json'});
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');
+   a.href=url;a.download=`${docName}.xensonar-recipe.json`;
+   document.body.appendChild(a);a.click();a.remove();
+   root.setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }catch{}
+  const kb=Math.max(1,Math.round(json.length/1024));
+  this.ed.setStatus(`Saved Material Recipe (${this.session.layers.length} layer${this.session.layers.length===1?'':'s'}, ${kb} KB).`);
+  return true;
+ }
+ importRecipeJson(raw){
+  const mg=MG(),layApi=LAY();
+  if(!mg||!layApi)return false;
+  if(!this.session){
+   const v=this.activeViewport();
+   if(!this.ensureSession(Math.round((v.start+v.end)/2)))return false;
+  }
+  const s=this.session;if(!s)return false;
+  const imported=mg.importMaterialRecipe(raw,{frames:s.lay.frames,C:s.C,layersApi:layApi,fieldDefs:P().FIELD_DEFAULTS});
+  const before=this.snapshotLayerStack(s);
+  s.layers=imported.layers;
+  s.activeLayerId=imported.activeLayerId||s.layers[0]?.id||null;
+  const al=this.activeLayer(s);
+  if(al)s.fields=al.fields;
+  if(imported.renderParams){
+   if(imported.renderParams.engine)this.engine=imported.renderParams.engine;
+   if(typeof imported.renderParams.formantLock==='boolean')this.morphFormant=imported.renderParams.formantLock;
+   if(typeof imported.renderParams.stn==='boolean')this.morphStn=imported.renderParams.stn;
+   if(imported.renderParams.crossMode)this.morphCrossMode=imported.renderParams.crossMode;
+  }
+  this.pushLayerOpUndo(s,`Load Recipe (${imported.layers.length} layers)`,before);
+  this.layersOpen=true;
+  this.invalidateLayerComposite(s,{
+   immediate:true,
+   status:`Loaded Material Recipe: ${imported.layers.length} layer${imported.layers.length===1?'':'s'}${imported.adapted?' (adapted to clip length)':''}.`,
+  });
+  return true;
+ }
  buildLayersDock(){
   const dock=$('section',{class:'xwe-layers-dock','data-xwe-layers-dock':'true','aria-label':'Non-destructive Spectral Layers',hidden:'hidden'});
   const head=$('div',{class:'xwe-layers-head'});
@@ -7082,7 +7282,18 @@ class SpectralPaint{
   head.append(titleWrap,headActs);
   this.layersListEl=$('div',{class:'xwe-layers-list',role:'list','aria-label':'Spectral layer stack'});
   this.layersInspectorEl=$('div',{class:'xwe-layers-inspector','data-xwe-layers-inspector':'true'});
-  dock.append(head,this.layersListEl,this.layersInspectorEl);
+  this.layersGraphEl=$('div',{class:'xwe-layers-graph','data-xwe-material-graph':'true'});
+  this.layersGraphTextEl=$('span',{class:'xwe-layers-graph-lineage'},'Source → Layers → Ready');
+  const graphActs=$('div',{class:'xwe-layers-graph-acts'});
+  this.recipeFileInput=$('input',{type:'file',accept:'.json,.xensonar-recipe.json,application/json',hidden:'hidden',onchange:ev=>{
+   const file=ev.target.files?.[0];ev.target.value='';if(!file)return;
+   file.text().then(txt=>{try{this.importRecipeJson(txt)}catch(err){this.notice('Could not load recipe: '+(err?.message||err),3600)}});
+  }});
+  this.recipeSaveBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-save':'true',title:'Export non-destructive Material Recipe (.xensonar-recipe.json)',onclick:()=>this.saveMaterialRecipe()},'Save Recipe');
+  this.recipeLoadBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-recipe-load':'true',title:'Import a saved Material Recipe onto this audio',onclick:()=>this.recipeFileInput?.click()},'Load Recipe');
+  graphActs.append(this.recipeSaveBtn,this.recipeLoadBtn,this.recipeFileInput);
+  this.layersGraphEl.append(this.layersGraphTextEl,graphActs);
+  dock.append(head,this.layersListEl,this.layersInspectorEl,this.layersGraphEl);
   return dock;
  }
  syncLayersUI(){
@@ -7120,6 +7331,9 @@ class SpectralPaint{
    list.append(empty);
    this.layersInspectorEl.replaceChildren();
    this.layersInspectorEl.hidden=true;
+   if(this.layersGraphTextEl)this.layersGraphTextEl.textContent='Source → Layers → Ready';
+   if(this.layersGraphEl)this.layersGraphEl.setAttribute('data-graph-mode','idle');
+   if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=true;
    return;
   }
   const defs=P().FIELD_DEFAULTS;
@@ -7276,6 +7490,20 @@ class SpectralPaint{
   inspActs.append($('button',{type:'button',class:'xwe-layers-act',title:`Rename ${al.name}`,onclick:()=>{this._renamingLayerId=al.id;this.sync()}},'Rename'));
   inspActs.append($('button',{type:'button',class:'xwe-layers-act xwe-layers-clear-one',disabled:al.locked?'disabled':null,title:`Clear all strokes on ${al.name} only`,onclick:()=>this.clear(true)},'Clear Layer'));
   insp.append(activeLbl,blendLbl,timeCtl,pitchCtl,inspActs);
+  if(this.layersGraphTextEl){
+   const mg=MG(),g=s&&mg?this.ensureMaterialGraph(s):null;
+   if(g&&mg){
+    const d=mg.describeGraph(g,layers);
+    const fxTxt=d.fxCount>0?` → ${d.fxCount} FX`:'';
+    const modeTxt=d.mode==='incremental'?`Incremental (${d.reusedPct}% reused)`:d.modeLabel;
+    this.layersGraphTextEl.textContent=`Source → ${d.activeLayers}/${d.totalLayers} Layers${fxTxt} → ${modeTxt}`;
+    this.layersGraphEl?.setAttribute('data-graph-mode',d.mode);
+   }else{
+    this.layersGraphTextEl.textContent='Source → Layers → Ready';
+    this.layersGraphEl?.setAttribute('data-graph-mode','idle');
+   }
+  }
+  if(this.recipeSaveBtn)this.recipeSaveBtn.disabled=!s||!layers.length;
  }
  unmount(){
   this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);
