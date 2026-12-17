@@ -26,7 +26,9 @@ const {
   applyStagedUpdateTransaction,
   rollbackUpdateTransaction,
   commitHealthyBootUpdate,
-  formatBytesShort
+  formatBytesShort,
+  acquireUpdateLock,
+  releaseUpdateLock
 } = require('./updater_core.js');
 
 const IS_SELFTEST = Boolean(process.env.XEN_DESKTOP_SELFTEST);
@@ -322,46 +324,6 @@ function copyFileAtomic(srcFile, dstFile, mode) {
   fs.renameSync(tmp, dstFile);
 }
 
-function acquireUpdateLock(lockFilePath) {
-  fs.mkdirSync(path.dirname(lockFilePath), { recursive: true });
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const fd = fs.openSync(lockFilePath, 'wx');
-      fs.writeFileSync(fd, `${process.pid}\n`);
-      return fd;
-    } catch (err) {
-      if (!err || err.code !== 'EEXIST') throw err;
-      // Check if lock belongs to a dead PID (stale lock recovery)
-      let stale = false;
-      try {
-        const pidTxt = fs.readFileSync(lockFilePath, 'utf8').trim();
-        const pid = parseInt(pidTxt, 10);
-        if (!Number.isFinite(pid) || pid <= 0) {
-          const st = fs.statSync(lockFilePath);
-          if (Date.now() - st.mtimeMs > 10 * 60 * 1000) stale = true;
-        } else {
-          try { process.kill(pid, 0); } catch (e) { if (e && e.code === 'ESRCH') stale = true; }
-        }
-      } catch (_) {
-        stale = true;
-      }
-      if (stale && attempt === 0) {
-        try { fs.rmSync(lockFilePath, { force: true }); } catch (_) {}
-        continue;
-      }
-      return -1;
-    }
-  }
-  return -1;
-}
-
-function releaseUpdateLock(fd, lockFilePath) {
-  if (typeof fd === 'number' && fd >= 0) {
-    try { fs.closeSync(fd); } catch (_) {}
-    try { fs.rmSync(lockFilePath, { force: true }); } catch (_) {}
-  }
-}
-
 let cachedUpdatePlan = null;
 let updateBusy = false;
 
@@ -530,7 +492,7 @@ async function applyDeltaUpdate() {
       copyFileFn: copyFileAtomic
     });
 
-    releaseUpdateLock(lockFd, updateLockPath);
+    releaseUpdateLock(lockFd);
     lockFd = -1;
 
     sendToPage('xenUpdateProgress', { phase: 'restarting', pct: 100, tier: plan.tier, label: 'Restarting XenSonar...' });
@@ -544,7 +506,7 @@ async function applyDeltaUpdate() {
     sendToPage('xenUpdateProgress', { phase: 'error', pct: 0, label: String(err && err.message || err) });
     return { ok: false, error: String(err && err.message || err) };
   } finally {
-    releaseUpdateLock(lockFd, updateLockPath);
+    releaseUpdateLock(lockFd);
     updateBusy = false;
     if (stageDir) {
       try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch (_) {}

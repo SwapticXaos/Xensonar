@@ -5,11 +5,52 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const updater = require(path.join(ROOT, 'native/desktop/electron/updater_core.js'));
+
+test('Linux update lock interoperates with flock, retains its inode and releases on process death', { skip: process.platform !== 'linux' }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-flock-'));
+  const lock = path.join(tmp, '.update.lock');
+  const modulePath = require.resolve(path.join(ROOT, 'native/desktop/electron/updater_core.js'));
+  const run = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', timeout: 10000 });
+  const child = (body) => ['-e', `const u=require(${JSON.stringify(modulePath)}); const lock=process.argv[1]; ${body}`, lock];
+  let fd = -1;
+  try {
+    fs.writeFileSync(lock, '');
+    const inode = fs.statSync(lock).ino;
+    fd = updater.acquireUpdateLock(lock);
+    assert.ok(fd >= 0, 'fresh but unlocked installer lock must not block an update');
+    assert.equal(run('flock', ['-n', '-E', '75', lock, 'true']).status, 75, 'installer cannot enter while updater holds lock');
+    assert.equal(run(process.execPath, child('process.exit(u.acquireUpdateLock(lock) === -1 ? 0 : 1)')).status, 0, 'second updater is excluded');
+    updater.releaseUpdateLock(fd); fd = -1;
+    assert.equal(fs.statSync(lock).ino, inode, 'lock inode must never be replaced');
+    const held = run('flock', ['-n', lock, process.execPath, ...child('process.exit(u.acquireUpdateLock(lock) === -1 ? 0 : 1)')]);
+    assert.equal(held.status, 0, 'updater cannot enter while installer holds lock');
+    const crashed = run(process.execPath, child('if (u.acquireUpdateLock(lock) < 0) process.exit(1); process.kill(process.pid, "SIGKILL")'));
+    assert.equal(crashed.signal, 'SIGKILL');
+    fd = updater.acquireUpdateLock(lock);
+    assert.ok(fd >= 0, 'kernel releases lock after crash without timeout');
+    updater.releaseUpdateLock(fd); fd = -1;
+    assert.equal(fs.statSync(lock).ino, inode);
+  } finally {
+    if (fd >= 0) updater.releaseUpdateLock(fd);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('delta selection jumps directly to the target release without intermediate builds', () => {
+  const sha256 = 'a'.repeat(64);
+  const local = {version:'0.3.0',buildId:'build-100',electronVersion:'35',engineAbiHash:'engine-A'};
+  const remote = {version:'0.3.0',buildId:'build-107',electronVersion:'35',engineAbiHash:'engine-A',
+    webAsset:{name:'web.tar.gz',sha256},engineAsset:{name:'engine.tar.gz',sha256},fullAsset:{name:'full.tar.gz',sha256}};
+  assert.equal(updater.planDeltaUpdate(local, remote).tier, 'web');
+  assert.equal(updater.planDeltaUpdate(local, {...remote, engineAbiHash:'engine-B'}).tier, 'engine');
+  assert.equal(updater.planDeltaUpdate(local, {...remote, electronVersion:'36'}).tier, 'full');
+  assert.equal(updater.planDeltaUpdate({...local, buildId:'build-107'}, remote).status, 'up-to-date');
+});
 
 test('updater_core: direct CDN manifest URLs, direct asset URLs, allowlist & 24h passive check throttle', () => {
   const urls = updater.resolveManifestUrls();

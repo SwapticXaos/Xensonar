@@ -121,8 +121,14 @@ gui_warn() {
 # Prevent two concurrent installs/updates (or an in-app update + install.sh) from colliding.
 mkdir -p "${XEN_DATA_DIR}"
 LOCK_HELD=0
+# Fail closed when flock is unavailable. The same persistent inode is used by
+# the Electron updater and C++ integration; do not truncate or unlink it.
+if ! command -v flock >/dev/null 2>&1; then
+  gui_warn "XenSonar update lock unavailable" "The Linux flock utility is required to install safely."
+  exit 1
+fi
 if command -v flock >/dev/null 2>&1; then
-  exec 9>"${LOCK_FILE}"
+  exec 9>>"${LOCK_FILE}"
   if ! flock -n 9; then
     BUSY_MSG="Another XenSonar installation or update is already in progress. Please wait until it finishes."
     if [ "${AUTO_YES}" -eq 0 ] && [ -n "${GUI_TOOL}" ]; then
