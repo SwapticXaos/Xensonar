@@ -16,7 +16,7 @@
 if(root.__XenSpectralPaint)return;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const $=(tag,attrs={},text)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}if(text!=null)e.textContent=text;return e};
-const P=()=>root.__XenSpectralPaintCore,SPEC=()=>root.__XenWaveSpectral;
+const P=()=>root.__XenSpectralPaintCore,LAY=()=>root.__XenSpectralLayers,SPEC=()=>root.__XenWaveSpectral;
 const RENDER_CACHE_BYTES=48*1024*1024;
 const MAX_UNDO_BYTES=96*1024*1024,SOFT_APPLY_STROKES=25,SOFT_APPLY_BYTES=48*1024*1024;
 const PARK_SYNC_SEC=8;/* STAMP-PAD-01: longest open window finished synchronously when its workspace is parked */
@@ -761,6 +761,7 @@ class SpectralPaint{
   this.arrowHold={};
   this.laneLock=null;this._spaceHeld=false;this._spaceDownAt=0;this._spaceUsed=false;this._lastPtr=null;
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._lensFrame=0;this._lensState=null;this._lensDrawnKey='';this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._edgeMask=0;this._spriteKey='';this._spriteInfo=null;this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._spriteTf='';this._mirrorTf='';this._hzTxt='';this._hzTf='';this._hzFrame=0;this._hzPending=null;this._hzCtxKey='';this._laneLockKey='';this._laneLockTxt='';this._laneLockTf='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
+  this.layersOpen=!!saved?.layersOpen;this.layerColorMode=!!saved?.layerColorMode;this._layerSeq=0;this._layerOpacityTimer=0;this._layersHaveContent=false;this._appliedLayerArchives=new Map();this.layersDock=null;this._renamingLayerId=null;
   this.worker=null;this.workerFailed=false;this.workerBusy=false;this.renderQueued=false;this._queuedResolvers=[];this.job=0;this.renderTimer=0;this.pending=null;
   const isSpaceEvent=e=>e&&(e.code==='Space'||e.key===' ');
   /* SPACE-SCROLL-01: only fields that TAKE text (and selects) keep Space. A slider, checkbox or button with the focus (after setting
@@ -876,7 +877,7 @@ class SpectralPaint{
    if(isSpaceEvent(e)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(!isEditableTarget(e.target)||(e.target.tagName==='SELECT'&&!!this.hover))){/* a select with the focus keeps Space only while the pointer is NOT over the spectrum */
     if(isPopoverTarget(e.target)&&(/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)||e.target.closest?.('button,a,summary,[role="button"],[role="option"],[role="menuitem"]')))return;
     if(this.handleSpaceDown(e)){e.stopImmediatePropagation();return}
-    if(this.ed.overlay&&(this.ed.pointerOwnsKeys||this.ed.dialog?.contains(e.target)||this.toolsEl?.contains(e.target)||this.bar?.contains(e.target))){e.preventDefault();e.stopImmediatePropagation();return}
+    if(this.ed.overlay&&(this.ed.pointerOwnsKeys||this.ed.dialog?.contains(e.target)||this.toolsEl?.contains(e.target)||this.bar?.contains(e.target)||this.layersDock?.contains(e.target))){e.preventDefault();e.stopImmediatePropagation();return}
    }
    /* H (loupe) also works while the focus is still on a button of the spectral tools — as long as the pointer is over the spectrum */
    if(String(e.key).toLowerCase()==='h'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.spectral()&&this.ed.overlay&&this.hover&&!isEditableTarget(e.target)){e.preventDefault();e.stopImmediatePropagation();this.setLoupe(!this.loupeOn);return}
@@ -1032,16 +1033,17 @@ class SpectralPaint{
      Donor strokes and FX strokes whose processed window is not ready yet stay with the last finished render. */
  renderParkedSync(s){
   const core=P();if(!core||!s)return false;
-  const names=Object.keys(s.fields);
+  const comp=this.compositeFields(s);
+  const names=Object.keys(comp);
   if(names.some(n=>n.startsWith('dn:')))return false;
   if(names.some(n=>n.startsWith('fx:')&&s.wetKey?.[n.slice(3)]!==this.fxKey(n.slice(3))))return false;
   if(s.b-s.a>PARK_SYNC_SEC*s.sr)return false;
   try{
    const an=s.analysis||core.analyze(s.excerpt,s.sr,s.a,s.b),wets={};
-   for(const [t,wa] of Object.entries(s.wetAssets||{}))if(wa&&s.fields['fx:'+t])wets[t]=an.wets?.[t]||core.analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b);
+   for(const [t,wa] of Object.entries(s.wetAssets||{}))if(wa&&comp['fx:'+t])wets[t]=an.wets?.[t]||core.analyze({start:Math.round(wa.__specOffset||0),channels:chansOf(wa).slice(0,s.C)},s.sr,s.a,s.b);
    const defs=core.FIELD_DEFAULTS,fields={};
    const neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
-   for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
+   for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;fields[name]=arr.map(f=>f.slice())}
    const out=core.render(an,fields,{ipdLock:s.C===2,engine:this.engine,stn:this.morphStn,formantLock:this.morphFormant,crossMode:this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand:this.engine!=='painterly',wets,donors:{}});
    if(!out?.channels?.length)return false;
    this.commitRender(s,out.channels,this.stackSig(),s.version);
@@ -1055,10 +1057,12 @@ class SpectralPaint{
    this.undoStack=snap.undoStack||[];this.redoStack=snap.redoStack||[];this.bypassPreview=!!snap.bypassPreview;
    this.pSel=snap.pSel instanceof Set?snap.pSel:new Set();this.pEdit=snap.pEdit||null;
    this.pLane=snap.pLane||0;this.pLevel=snap.pLevel||0;this.pCents=snap.pCents||0;this.pSnap=snap.pSnap||0;this.pDonor=snap.pDonor||0;
+   this.ensureSessionLayers(this.session);
+   this.refreshLayersDirtyFlag(this.session);
    this.initRunner(this.session);
    if(this.dirty&&this.needsRender())this.scheduleRender(0);
   }else{
-   this.session=null;this.undoStack=[];this.redoStack=[];this.bypassPreview=false;
+   this.session=null;this.undoStack=[];this.redoStack=[];this.bypassPreview=false;this._layersHaveContent=false;
    this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
   }
   this.clearOverlay();
@@ -1067,8 +1071,9 @@ class SpectralPaint{
  }
  spectral(){return root.__XenWaveUIW01?.viewMode?.()==='spectral'}
  painting(){return this.tool!=='select'&&this.tool!=='livegrid'&&this.spectral()&&!!this.ed.overlay&&!!this.ed.doc}
- get dirty(){return !!this.session&&this.undoStack.length>0&&!this.undoStack[this.undoStack.length-1]?.cleared}
- activeStrokeCount(){let n=0;for(let i=this.undoStack.length-1;i>=0;i--){if(this.undoStack[i]?.cleared)break;n++}return n}
+ hasActiveUndoStroke(){for(let i=this.undoStack.length-1;i>=0;i--){const e=this.undoStack[i];if(e?.cleared)return false;if(e?.kind==='layerOp')continue;return true}return false}
+ get dirty(){return !!this.session&&(this.hasActiveUndoStroke()||!!this._layersHaveContent)}
+ activeStrokeCount(){let n=0;for(let i=this.undoStack.length-1;i>=0;i--){const e=this.undoStack[i];if(e?.cleared)break;if(e?.kind==='layerOp')continue;n++}if(n===0&&this._layersHaveContent&&this.session?.layers?.length){let sum=0;for(const l of this.session.layers)sum+=l?.strokeCount||0;return Math.max(1,sum)}return n}
  canUndo(){return this.undoStack.length>0}
  hasPreview(){return !!this.session?.preview&&!!this.session?.work&&this.dirty&&!this.bypassPreview}
  previewRevision(){return this.session?.workRev||0}
@@ -1161,11 +1166,13 @@ class SpectralPaint{
   if(ed.scratchCanvas)this.bindScratchCanvas(ed.scratchCanvas);
   if(!this.toolsEl)this.toolsEl=this.buildTools();
   if(!this.bar)this.bar=this.buildParams();
+  if(!this.layersDock)this.layersDock=this.buildLayersDock();
   const slot=canvas.parentElement?.querySelector('[data-xwe-spectral-tools-slot]')||canvas.previousElementSibling?.querySelector?.('[data-xwe-spectral-tools-slot]');
   if(slot){if(this.toolsEl.parentElement!==slot)slot.replaceChildren(this.toolsEl)}
   else if(this.toolsEl.parentElement!==this.bar)this.bar.prepend(this.toolsEl);/* host without the slot: tools lead the parameter row */
   const host=ed.overlay.parentElement;
   if(host&&this.bar.parentElement!==host)host.insertBefore(this.bar,ed.overlay);
+  if(host&&this.layersDock.parentElement!==host)host.insertBefore(this.layersDock,ed.overlay);
   this.sync();
  }
  buildTools(){
@@ -1269,12 +1276,14 @@ class SpectralPaint{
   this.info=$('span',{class:'xwe-paint-info','aria-live':'polite'});
   const act=$('div',{class:'xwe-paint-actions'});
   this.paintActions=act;
+  this.layersBtn=$('button',{type:'button',class:'xwe-paint-layers-btn','data-xwe-layers-toggle':'true','aria-pressed':'false',title:'Non-destructive Spectral Layers: mute, solo, mix opacity (0–100%), reorder, merge, or offset independent spectral edit layers · Shift+L',onclick:()=>this.toggleLayersDock()},'Layers (1)');
+  this.reopenLayersBtn=$('button',{type:'button',class:'xwe-paint-reopen-btn','data-xwe-layers-reopen':'true',hidden:'hidden',title:'Restore the non-destructive Spectral Layer stack from before the last Apply Spectral so you can keep tweaking every layer live',onclick:()=>this.reopenAppliedLayers()},'Reopen Layers');
   this.abBtn=$('button',{type:'button',class:'xwe-paint-ab','data-xwe-paint-ab':'true','aria-pressed':'false',title:'A/B compare: toggle between your open spectral edits and the untouched original audio (key: \\)',onclick:()=>this.toggleBypass()},'A/B');
-  this.undoBtn=$('button',{type:'button',title:'Undo last spectral stroke (or restore Clear) · Ctrl+Z','aria-label':'Undo stroke',onclick:()=>this.undo()},'↶');
-  this.redoBtn=$('button',{type:'button',title:'Redo spectral stroke · Ctrl+Shift+Z','aria-label':'Redo stroke',onclick:()=>this.redo()},'↷');
-  this.clearBtn=$('button',{type:'button',title:'Clear open spectral strokes (reversible with Undo / Ctrl+Z)','onclick':()=>this.clear()},'Clear');
-  this.applyBtn=$('button',{type:'button',class:'xwe-paint-apply',title:'Bake all open spectral strokes into the audio in one clean STFT pass (1 undo step, frees session memory, and turns your edits into the new baseline for further morphing or partial grabbing — keeps Offline Effect Chain intact)','data-xwe-paint-apply':'true',onclick:()=>this.apply()},'Apply Spectral');
-  act.append(this.abBtn,this.undoBtn,this.redoBtn,this.clearBtn,this.applyBtn);
+  this.undoBtn=$('button',{type:'button',title:'Undo last spectral stroke or layer action · Ctrl+Z','aria-label':'Undo stroke',onclick:()=>this.undo()},'↶');
+  this.redoBtn=$('button',{type:'button',title:'Redo spectral stroke or layer action · Ctrl+Shift+Z','aria-label':'Redo stroke',onclick:()=>this.redo()},'↷');
+  this.clearBtn=$('button',{type:'button',title:'Clear active spectral layer (reversible with Undo / Ctrl+Z)','onclick':()=>this.clear()},'Clear');
+  this.applyBtn=$('button',{type:'button',class:'xwe-paint-apply',title:'Bake all visible spectral layers into the audio in one clean STFT pass (1 undo step — keeps a non-destructive Reopen Layers backup and preserves Offline Effect Chain)','data-xwe-paint-apply':'true',onclick:()=>this.apply()},'Apply Spectral');
+  act.append(this.layersBtn,this.reopenLayersBtn,this.abBtn,this.undoBtn,this.redoBtn,this.clearBtn,this.applyBtn);
   bar.append(this.toolNameEl,ctx,params,engine,this.info,act);return bar;
  }
  /** KEY-GRID-01/02/03: Live Room Harmony Grid controls directly under the Wave inside the Spectral Paint bar */
@@ -1473,7 +1482,7 @@ class SpectralPaint{
     if(s.wetJobs)delete s.wetJobs[slot];
     if(s.wetAssets)delete s.wetAssets[slot];
     if(s.analysis?.wets)delete s.analysis.wets[slot];
-    if(s.fields['fx:'+slot])painted.push(slot);
+    if(this.allSessionFieldNames(s).includes('fx:'+slot))painted.push(slot);
    }
    if(painted.length){for(const slot of painted)this.fxChanged(slot)}
    else if(this.tool==='fx'&&this.isChainFx(this.fxType))this.prewarmFx();
@@ -1484,7 +1493,7 @@ class SpectralPaint{
   for(const d of this.donors.values()){d._chainCache=null;d._chainJob=null}
   if(s&&this.donorUseChain===true){
    if(s.donorSent)s.donorSent={};
-   if(Object.keys(s.fields).some(n=>n.startsWith('dn:')))this.donorChainChanged();
+   if(this.allSessionFieldNames(s).some(n=>n.startsWith('dn:')))this.donorChainChanged();
   }
   this.syncDonorChainUI();
  }
@@ -1515,12 +1524,12 @@ class SpectralPaint{
   if(s.wetKey[this.fxType]!==this.fxKey(this.fxType))void this.computeWet(s,this.fxType);
  }
  /** a parameter of an effect changed: its processed version is computed again (debounced) and the painted cells follow */
- fxChanged(type){const s=this.session;if(!s)return;const hasPainted=Object.keys(s.fields).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
+ fxChanged(type){const s=this.session;if(!s)return;const hasPainted=this.allSessionFieldNames(s).some(k=>k==='fx:'+type||(type==='__chain__'&&(k==='fx:__chain__'||k==='fx:__stage__')));if(!hasPainted)return;if(this.fxTimer)root.clearTimeout(this.fxTimer);this.fxTimer=root.setTimeout(()=>{this.fxTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},180)}
  fxKey(type){if(this.isChainFx(type))return type+'|'+this.chainSignature(type);return type+'|'+JSON.stringify(this.fxValues(type))}
  /** the processed versions of the session window for every painted effect; null when all are ready, else a promise (true = ready) */
  wetsReady(){
   const s=this.session;if(!s)return null;s.wetKey||(s.wetKey={});s.wetJobs||(s.wetJobs={});
-  const need=Object.keys(s.fields).filter(n=>n.startsWith('fx:')).map(n=>n.slice(3)).filter(t=>s.wetKey[t]!==this.fxKey(t));
+  const need=this.allSessionFieldNames(s).filter(n=>n.startsWith('fx:')).map(n=>n.slice(3)).filter(t=>s.wetKey[t]!==this.fxKey(t));
   if(!need.length)return null;
   return Promise.all(need.map(t=>this.computeWet(s,t))).then(r=>r.every(Boolean));
  }
@@ -2035,7 +2044,7 @@ class SpectralPaint{
   this.syncDonorChainUI();
   if(next&&this.hasActiveOfflineChain())this.notice('Donor Brush: active Offline Effect Chain enabled for Donor timbre.',2800);
   else if(!next)this.notice('Donor Brush: Offline Effect Chain bypassed (clean Donor timbre).',2600);
-  if(this.session&&Object.keys(this.session.fields).some(n=>n.startsWith('dn:')))this.donorChainChanged(0);
+  if(this.session&&this.allSessionFieldNames(this.session).some(n=>n.startsWith('dn:')))this.donorChainChanged(0);
  }
  donorChainChanged(delay=180){
   const s=this.session;if(!s)return;
@@ -2240,7 +2249,7 @@ class SpectralPaint{
    this.donorSlot=slot;this.stampPhase='stamping';
    if(fromEvent&&this.tool==='donor')this.notice(`Active Forge Donor synced: “${name}” (${sliced.dur.toFixed(1)} s) · ready to paint.`,3000);
   }
-  const forgeUsed=this.donorSlot==='forge_active'||Object.keys(this.session?.fields||{}).some(k=>k.startsWith('dn:forge_active:'));
+  const forgeUsed=this.donorSlot==='forge_active'||(this.session&&this.allSessionFieldNames(this.session).some(k=>k.startsWith('dn:forge_active:')));
   if(libEntry&&this.donors.has('forge_active')&&!forgeUsed)this.donors.delete('forge_active');
  }
  syncDonor(){
@@ -2379,7 +2388,7 @@ class SpectralPaint{
    cur.channels=channels;cur.cache=null;cur._chainCache=null;cur._chainJob=null;cur.hiRes=true;cur.nativeEngine='cpp20-3band';
    if(this.session?.donorSent&&this.session.donorSent[slot]){
     delete this.session.donorSent[slot];
-    if(Object.keys(this.session.fields||{}).some(k=>k.startsWith('dn:'+slot+':')))this.scheduleRender(0);
+    if(this.allSessionFieldNames(this.session).some(k=>k.startsWith('dn:'+slot+':')))this.scheduleRender(0);
    }
    return true;
   }).catch(()=>false).finally(()=>{if(d._hiResPromise===p)d._hiResPromise=null});
@@ -2514,7 +2523,7 @@ class SpectralPaint{
   const s=this.session,sig=this.donorChainSig();
   if(!s)return null;
   const slots=new Set();
-  for(const n of Object.keys(s.fields))if(n.startsWith('dn:'))slots.add(n.split(':')[1]);
+  for(const n of this.allSessionFieldNames(s))if(n.startsWith('dn:'))slots.add(n.split(':')[1]);
   const waitHiRes=[],needChain=[];
   for(const slot of slots){
    const d=this.donors.get(slot);if(!d)continue;
@@ -2541,11 +2550,12 @@ class SpectralPaint{
   s.donorSent[slot]=sentKey;
  }
  sendDonors(s){
-  for(const n of Object.keys(s.fields)){if(!n.startsWith('dn:'))continue;this.sendDonorSlot(s,n.split(':')[1])}
+  for(const n of this.allSessionFieldNames(s)){if(!n.startsWith('dn:'))continue;this.sendDonorSlot(s,n.split(':')[1])}
  }
  donorCfg(s){
   const out={},useWorker=!!this.worker;let sk=s.skel&&s.skelId===s.id?s.skel:null;
-  for(const n of Object.keys(s.fields)){if(!n.startsWith('dn:'))continue;const slot=n.split(':')[1],d=this.donors.get(slot);if(!d||out[slot])continue;
+  const comp=this.compositeFields(s);
+  for(const n of Object.keys(comp)){if(!n.startsWith('dn:'))continue;const slot=n.split(':')[1],d=this.donors.get(slot);if(!d||out[slot])continue;
    const fol=d.follow!==false,tm=d.timing||'elastic',wantsSkel=fol||tm==='elastic'||tm==='notes';
    if(wantsSkel&&!sk&&!useWorker)sk=this.skel();
    const needSkel=wantsSkel&&!sk&&useWorker;
@@ -2647,7 +2657,7 @@ class SpectralPaint{
    for(const ch of st.chans){const a=F[na][ch],b=F[nb][ch],ba=base[na]?.[ch],bb=base[nb]?.[ch];for(let r=0;r<R;r++){const add=a[o+r]-(ba?ba[r]:0);if(add<=0)continue;a[o+r]=(ba?ba[r]:0)+add*(1-t);b[o+r]=Math.min(1,(bb?bb[r]:0)+add*t)}}}
   s.version++;
  }
- donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!Object.keys(s.fields).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
+ donorParamChanged(){const s=this.session;this.syncDonor();if(!s||!this.allSessionFieldNames(s).some(n=>n.startsWith('dn:'+this.donorSlot+':')))return;if(this.donorTimer)root.clearTimeout(this.donorTimer);this.donorTimer=root.setTimeout(()=>{this.donorTimer=0;if(this.session!==s)return;s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++;this.scheduleRender(0)},120)}
  /** main pitch: among the strong partial tracks (≥ 30 % of the strongest), the lowest */
  /** main pitch: the f0 whose multiples explain most of the partial weight (candidates: strong partials ÷ 1…8) minus a penalty for every
      harmonic it predicts (up to the highest strong partial) that has no partial at all — so neither a sub-octave (predicts gaps) nor an
@@ -3672,7 +3682,8 @@ class SpectralPaint{
   const bar=this.bar;
   if(bar){
    const t=this.tool,gt=t==='gradient'?this.gradTool:null,is=x=>t===x||gt===x;
-   bar.hidden=!open||!spectral||(t==='select'&&!this.session);/* folds away while Select is active and nothing is open */
+   const hasArch=!!this.appliedArchiveForCurrentDoc();
+   bar.hidden=!open||!spectral||(t==='select'&&!this.session&&!this.layersOpen&&!hasArch);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
    this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';if(this.morphCrossSeg)this.morphCrossSeg.hidden=t!=='morph';if(this.starSpaceSeg)this.starSpaceSeg.hidden=t!=='morph'||!STAR_MODES.has(this.morphMode);if(this.morphQualSeg)this.morphQualSeg.hidden=t!=='morph';if(this.morphFormantBtn)this.morphFormantBtn.setAttribute('aria-pressed',String(!!this.morphFormant));if(this.morphStnBtn)this.morphStnBtn.setAttribute('aria-pressed',String(!!this.morphStn));{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!ct;this.cloneShapeSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl||this.cloneShape==='lasso';this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
@@ -3701,6 +3712,17 @@ class SpectralPaint{
    this.engineSeg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xwePaintEngine===this.engine)));
    const activeN=this.activeStrokeCount();
    if(!this.dirty&&this.bypassPreview)this.bypassPreview=false;
+   if(this.layersBtn){
+    const sL=this.session,lCount=sL?.layers?.length||1,anySolo=!!(sL&&LAY()?.hasAnySolo(sL.layers));
+    this.layersBtn.setAttribute('aria-pressed',String(!!this.layersOpen));
+    this.layersBtn.dataset.solo=String(anySolo);
+    this.layersBtn.textContent=anySolo?`Layers (${lCount} · S)`:`Layers (${lCount})`;
+   }
+   if(this.reopenLayersBtn){
+    const arch=this.appliedArchiveForCurrentDoc();
+    this.reopenLayersBtn.hidden=!arch||!!this.session;
+    if(arch)this.reopenLayersBtn.textContent=`Reopen Layers (${arch.layerCount})`;
+   }
    if(this.abBtn){this.abBtn.disabled=!this.dirty;this.abBtn.setAttribute('aria-pressed',String(!!this.bypassPreview));this.abBtn.textContent=this.bypassPreview?'Orig':'A/B'}
    this.undoBtn.disabled=!this.undoStack.length;this.redoBtn.disabled=!this.redoStack.length;this.clearBtn.disabled=!this.session;this.applyBtn.disabled=!this.dirty||!!this.applying;
    this.applyBtn.textContent=activeN?`Apply Spectral (${activeN})`:'Apply Spectral';
@@ -3715,13 +3737,14 @@ class SpectralPaint{
    else if(this.bypassPreview)this.info.textContent=`A/B Original (bypassed · \\ to return) · ${activeN} stroke${activeN===1?'':'s'}`;
    else if(busy)this.info.textContent=`Rendering audio… · ${activeN} stroke${activeN===1?'':'s'} · ${(s.a/sr).toFixed(1)}–${(s.b/sr).toFixed(1)} s`;
    else if(suggestApply)this.info.textContent=`${activeN} open strokes · Apply Spectral recommended to bake & free memory`;
-   else if(activeN)this.info.textContent=`Audio synced · ${activeN} open stroke${activeN===1?'':'s'} · ${(s.a/sr).toFixed(1)}–${(s.b/sr).toFixed(1)} s`;
+   else if(activeN){const al=this.activeLayer(s);this.info.textContent=`Audio synced · ${al?al.name+' · ':''}${activeN} edit${activeN===1?'':'s'} · ${(s.a/sr).toFixed(1)}–${(s.b/sr).toFixed(1)} s`}
    else if(this.undoStack.length)this.info.textContent='Cleared (Ctrl+Z restores)';
    else this.info.textContent=`${(s.a/sr).toFixed(1)}–${(s.b/sr).toFixed(1)} s · ready`;
    bar.dataset.rendering=String(busy);bar.dataset.bypass=String(!!this.bypassPreview);bar.dataset.suggestApply=String(suggestApply);
    if(t==='stamp'||t==='timbre')this.syncStamp();
    if(t!=='stamp'&&this.stampPerspPopover)this.closeStampPerspective();
   }
+  this.syncLayersUI();
   const canvas=this.targetCanvas(),other=this.isScratch()?this.ed.options.detailCanvas:this.ed.scratchCanvas;
   if(other&&other.dataset.xwePaintTool!==undefined)delete other.dataset.xwePaintTool;
   if(canvas){if(this.painting())canvas.dataset.xwePaintTool=this.tool;else delete canvas.dataset.xwePaintTool}
@@ -3735,7 +3758,7 @@ class SpectralPaint{
  }
  savePrefs(){
   try{
-   const raw=JSON.stringify({cloneShape:this.cloneShape,cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneMix:this.cloneMix,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,morphCrossMode:this.morphCrossMode,starSpaceMode:this.starSpaceMode,morphFormant:this.morphFormant,morphStn:this.morphStn,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm});
+   const raw=JSON.stringify({cloneShape:this.cloneShape,cloneAlign:this.cloneAlign,cloneAxis:this.cloneAxis,cloneMix:this.cloneMix,cloneSnap:this.cloneSnap,engine:this.engine,morphMode:this.morphMode,morphAxis:this.morphAxis,morphCrossMode:this.morphCrossMode,starSpaceMode:this.starSpaceMode,morphFormant:this.morphFormant,morphStn:this.morphStn,eraserMode:this.eraserMode,brushMode:this.brushMode,size:this.size,intensity:this.intensity,hardness:this.hardness,tone:this.tone,partials:this.partials,rolloff:this.rolloff,density:this.density,vowel:this.vowel,phaseMode:this.phaseMode,cloneMode:this.cloneMode,penPressure:this.penPressure,gradTool:this.gradTool,profile:this.profile,curve:this.curve,roundness:this.roundness,angle:this.angle,flow:this.flow,stampSoft:this.stampSoft,stampCut:this.stampCut,stampWarp:this.stampWarp,extractShape:this.extractShape,extractSoft:this.extractSoft,extractMono:this.extractMono,loupeMs:this.loupeMs,loupeOct:this.loupeOct,rhythm:this.rhythm,layersOpen:this.layersOpen,layerColorMode:this.layerColorMode});
    if(raw!==this._lastPrefsRaw){this._lastPrefsRaw=raw;root.localStorage?.setItem(SPAINT_PREFS_KEY,raw)}
   }catch{}
  }
@@ -3782,6 +3805,7 @@ class SpectralPaint{
   if(e.key==='Escape'&&this.tool==='partial'&&this.pSel.size){e.preventDefault();this.selectPartials(new Set());this.ed.setStatus('Partial selection released (edits kept).');return true}
   if(e.key==='Escape'&&this.tool!=='select'){e.preventDefault();this.setTool('select');return true}
   if(k==='h'&&!e.shiftKey){e.preventDefault();this.setLoupe(!this.loupeOn);return true}
+  if(k==='l'&&e.shiftKey){e.preventDefault();this.toggleLayersDock();return true}
   if(k==='u'&&e.shiftKey){e.preventDefault();this.setTool('donorExtract');return true}
   const tool=k?TOOLS.find(t=>t[1]&&t[1]===k):null;
   if(tool&&!e.shiftKey){e.preventDefault();this.setTool(tool[0]);return true}
@@ -4084,13 +4108,15 @@ class SpectralPaint{
    b=Math.min(B,a+max);
   }
   if((b-a)/sr<MIN_SEC){this.notice('The audio is shorter than '+MIN_SEC*1000+' ms: nothing to paint.');return null}
-  const lay=core.layout(a,b),C=Math.min(2,doc.channels.length),n=lay.frames*core.ROWS;
-  const fields={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);fields.gain.push(g);fields.dy.push(new Float32Array(n));fields.dx.push(new Float32Array(n))}
+  const lay=core.layout(a,b),C=Math.min(2,doc.channels.length);
+  const layApi=LAY();
+  const firstLayer=layApi?layApi.createLayer({id:'ly_'+(++this._layerSeq),name:'Layer 1',colorIndex:0,frames:lay.frames,C}):null;
+  const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
   const baseAsset=this.isScratch()?(this.ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:sr}):(this.ed.source?.sourceAsset||this.ed.committedAsset||null);
-  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compFields:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
    preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
-  this.undoStack=[];this.redoStack=[];
+  this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;
   this.initRunner(this.session);
   if(B-A>max)this.notice(`Painting in a ${MAX_SEC} s compute window (${(a/sr).toFixed(1)}–${(b/sr).toFixed(1)} s); it widens or commits automatically as you paint.`);
   return this.session;
@@ -4119,8 +4145,23 @@ class SpectralPaint{
  growSession(a2,b2){
   const s=this.session,core=P(),R=core.ROWS,off=Math.round((s.a-a2)/core.HOP),lay=core.layout(a2,b2),n=lay.frames*R,doc=s.doc;
   const move=(arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
-  for(const name of Object.keys(s.fields))s.fields[name]=move(s.fields[name],core.FIELD_DEFAULTS[name]||0);
-  const shift=e=>{e.cols=e.cols.map(c=>c+off);e.c0+=off;e.c1+=off;for(const k of ['before','after'])e[k]=new Map([...e[k]].map(([c,v])=>[c+off,v]))};
+  if(s.layers?.length&&LAY()){
+   LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
+   const al=this.activeLayer(s);if(al)s.fields=al.fields;
+   s.compKey='';s.compFields=null;
+  }else{
+   for(const name of Object.keys(s.fields))s.fields[name]=move(s.fields[name],core.FIELD_DEFAULTS[name]||0);
+  }
+  const shift=e=>{
+   if(e.kind==='layerOp'){
+    if(LAY()){
+     if(e.before?.layers)LAY().growLayers(e.before.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
+     if(e.after?.layers)LAY().growLayers(e.after.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
+    }
+    return;
+   }
+   e.cols=e.cols.map(c=>c+off);e.c0+=off;e.c1+=off;for(const k of ['before','after'])e[k]=new Map([...e[k]].map(([c,v])=>[c+off,v]));
+  };
   this.undoStack.forEach(shift);this.redoStack.forEach(shift);
   if(this.pending){this.pending.resolve(false);this.pending=null}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
@@ -4148,11 +4189,12 @@ class SpectralPaint{
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
+  if(this._layerOpacityTimer){root.clearTimeout(this._layerOpacityTimer);this._layerOpacityTimer=0}
   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
   if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
   this.loupeStop(.01);
-  this.bypassPreview=false;this._partialDragging=false;this._pHover=null;this._tracksCache=null;
+  this.bypassPreview=false;this._partialDragging=false;this._pHover=null;this._tracksCache=null;this._layersHaveContent=false;this._renamingLayerId=null;
   this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
   this.clearOverlay();
   if(message)this.ed.setStatus(message);
@@ -4224,7 +4266,7 @@ class SpectralPaint{
   s.workRev=++this._workRevSeq;
   return set.ch;
  }
- stackSig(){const pr=this.session?.paramRev||0,mOpt=(this.morphStn?'S':'')+(this.morphFormant?'F':'')+(this.morphCrossMode==='fuse'?'X':'');return this.engine+(mOpt?'|m'+mOpt:'')+(pr?'|p'+pr:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
+ stackSig(){const pr=this.session?.paramRev||0,mOpt=(this.morphStn?'S':'')+(this.morphFormant?'F':'')+(this.morphCrossMode==='fuse'?'X':''),lSig=this.session?.layers?.length&&LAY()?LAY().layersSignature(this.session.layers):'';return this.engine+(mOpt?'|m'+mOpt:'')+(pr?'|p'+pr:'')+(lSig?'|L:'+lSig:'')+'|'+this.undoStack.map(e=>e.id||0).join(',')}
  /** Instant 0 ms restore of a previously rendered stroke state (Undo / Redo / engine toggle) — zero worker recompute & zero spectrogram rebuild */
  restoreCachedRender(){
   const s=this.session;if(!s||!s.renderCache||!this.dirty)return false;
@@ -4324,8 +4366,9 @@ class SpectralPaint{
   /* L+R coupling: the core keeps the stereo phase wherever L and R carry the same shift (L+R strokes); L- or R-only edits stay free */
   const job=++this.job,liveFields={},ipdLock=s.C===2,version=s.version,engine=this.engine,stn=this.morphStn,formantLock=this.morphFormant,crossMode=this.morphCrossMode==='fuse'?'fuse':'penetrate',highBand=engine!=='painterly';
   /* optional fields that are back at their default everywhere (undone, restored) are not sent: less copying, less worker memory */
+  const comp=this.compositeFields(s);
   const defs=P().FIELD_DEFAULTS,neutral=(arr,d)=>arr.every(f=>{for(let i=0;i<f.length;i++)if(f[i]!==d)return false;return true});
-  for(const [name,arr] of Object.entries(s.fields)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
+  for(const [name,arr] of Object.entries(comp)){if(name!=='gain'&&name!=='dy'&&name!=='dx'&&neutral(arr,defs[name]||0))continue;liveFields[name]=arr}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   let resFn=null;
   const p=new Promise(resolve=>{resFn=ok=>{resolve(ok);if(waiting)for(const r of waiting)try{r(ok)}catch{}}});
@@ -4488,6 +4531,15 @@ class SpectralPaint{
      if(released)this.finishStroke?.();
     });
    }
+   this.sync();return true;
+  }
+  const al=this.activeLayer(s);
+  if(al?.locked){
+   this.notice(`Layer "${al.name}" is locked — unlock it or select another layer in Layers.`,3200);
+   this.sync();return true;
+  }
+  if(al&&!al.visible&&!(LAY()?.hasAnySolo(s.layers)&&al.solo)){
+   this.notice(`Layer "${al.name}" is hidden — click its eye icon to reveal or select another layer.`,3200);
    this.sync();return true;
   }
   this.startStroke(event,s);return true;
@@ -5196,12 +5248,14 @@ class SpectralPaint{
   this.stroke=null;
   if(st&&st.tool!=='partial'&&this.pEdit){this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.syncPartials()}
   if(!st||!s||st.box.c1<0){this.flushVis();this.requestDraw();if(this.renderQueued&&!this.workerBusy)this.flushQueuedRender();return}
-  const {c0,c1}=st.box,R=P().ROWS,F=s.fields;
+  const {c0,c1}=st.box,R=P().ROWS,al=this.activeLayer(s),F=al?al.fields:s.fields;
   /* undo entry: the touched columns before and after (whole columns, so later strokes with other row ranges compose exactly) */
   const cols=[...st.base.keys()].sort((a,b)=>a-b),fieldCount=Object.keys(F).length;
   const after=new Map(cols.map(c=>{const o=c*R,v={};for(const n of Object.keys(F))v[n]=F[n].map(f=>f.slice(o,o+R));return [c,v]}));
   const bytes=cols.length*fieldCount*s.C*R*4*2;
-  this.undoStack.push({id:++this._strokeIdSeq,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
+  if(al){al.rev=(al.rev||0)+1;al.strokeCount=(al.strokeCount||0)+1}
+  s.compKey='';s.compFields=null;this._layersHaveContent=true;
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
   /* Bound open-session undo memory without losing any painted fields: compact oldest snapshots beyond MAX_UNDO_BYTES while keeping >= 6 recent strokes undoable. */
   let uBytes=this.undoBytes(),pruned=0;
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0;pruned++}
@@ -5209,14 +5263,42 @@ class SpectralPaint{
   else if(st.clippedEdge)this.notice(`Reached the ${MAX_SEC} s spectral window edge — paint there again to auto-apply and continue seamlessly.`,3600);
   else if(this.activeStrokeCount()===SOFT_APPLY_STROKES)this.notice(`${SOFT_APPLY_STROKES} open spectral strokes — click Apply Spectral anytime to bake into 1 clean audio baseline.`,3800);
   this.flushVis();
-  this.ed.setStatus(`Spectral stroke ${this.undoStack.length} · rendering audio to match visual…`);
+  this.ed.setStatus(`Spectral stroke ${this.undoStack.length}${al?' on '+al.name:''} · rendering audio to match visual…`);
   this.scheduleRender();
  }
  writeEntry(entry,which){
-  const s=this.session,R=P().ROWS,F=s.fields;
+  const s=this.session,R=P().ROWS;
+  if(entry.kind==='layerOp'){
+   const snap=entry[which];
+   if(snap&&LAY()){
+    s.layers=snap.layers.map(l=>({...l,fields:LAY().cloneFields(l.fields)}));
+    s.activeLayerId=snap.activeLayerId||s.layers[0]?.id||null;
+    const al=this.activeLayer(s);
+    if(al)s.fields=al.fields;
+   }
+   s.compKey='';s.compFields=null;
+   this.refreshLayersDirtyFlag(s);
+   this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
+   this.updateVis(0,s.lay.frames-1,0,R-1);
+   return;
+  }
+  const targetLayer=entry.layerId&&s.layers?.length?s.layers.find(l=>l.id===entry.layerId):this.activeLayer(s);
+  const F=targetLayer?targetLayer.fields:s.fields;
+  const defs=P().FIELD_DEFAULTS;
   /* a field created after this entry was recorded is still at its default in these columns (the later strokes are undone first) */
-  for(const c of entry.cols){const v=entry[which].get(c),o=c*R;for(const n of Object.keys(v))if(F[n])for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o)}
-  this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;this.updateVis(entry.c0,entry.c1,0,R-1);
+  for(const c of entry.cols){
+   const v=entry[which].get(c),o=c*R;
+   for(const n of Object.keys(v)){
+    if(!F[n]){const d=defs[n]||0;F[n]=Array.from({length:s.C},()=>{const f=new Float32Array(s.lay.frames*R);if(d)f.fill(d);return f})}
+    for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o);
+   }
+  }
+  if(targetLayer){targetLayer.rev=(targetLayer.rev||0)+1;if(which==='before'&&!entry.cleared)targetLayer.strokeCount=Math.max(0,(targetLayer.strokeCount||0)-1);else if(which==='after'&&!entry.cleared)targetLayer.strokeCount=(targetLayer.strokeCount||0)+1}
+  s.compKey='';s.compFields=null;
+  this.refreshLayersDirtyFlag(s);
+  this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
+  if(targetLayer&&(targetLayer.offsetCols||targetLayer.offsetRows))this.updateVis(0,s.lay.frames-1,0,R-1);
+  else this.updateVis(entry.c0,entry.c1,0,R-1);
  }
  undo(){
   if(!this.undoStack.length||!this.session)return false;
@@ -5227,11 +5309,11 @@ class SpectralPaint{
    if(this.pending){this.pending.resolve(false);this.pending=null}
    this.cancelQueuedRenders();
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
-   this.ed.options.onViewChange?.();this.ed.setStatus('All spectral strokes undone · the original audio shows again (Redo brings them back).');
+   this.ed.options.onViewChange?.();this.ed.setStatus(e.kind==='layerOp'?`Undone: ${e.label||'layer action'}.`:'All spectral strokes undone · the original audio shows again (Redo brings them back).');
    this.notifyAudioChanged();
   }else{
    this.warp=null;this.session.liveDirty=null;
-   this.ed.setStatus(e.cleared?'Cleared spectral strokes restored.':'Spectral stroke undone.');
+   this.ed.setStatus(e.kind==='layerOp'?`Undone: ${e.label||'layer action'}.`:(e.cleared?'Cleared spectral strokes restored.':'Spectral stroke undone.'));
    if(!this.restoreCachedRender())this.scheduleRender();
   }
   this.sync();return true;
@@ -5244,17 +5326,20 @@ class SpectralPaint{
    if(this.pending){this.pending.resolve(false);this.pending=null}
    this.cancelQueuedRenders();
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
-   this.ed.options.onViewChange?.();this.ed.setStatus('Spectral clear redone.');this.notifyAudioChanged();this.sync();return true;
+   this.ed.options.onViewChange?.();this.ed.setStatus(e.kind==='layerOp'?`Redone: ${e.label||'layer action'}.`:'Spectral clear redone.');this.notifyAudioChanged();this.sync();return true;
   }
   this.warp=null;this.session.liveDirty=null;
-  this.ed.setStatus('Spectral stroke redone.');
+  this.ed.setStatus(e.kind==='layerOp'?`Redone: ${e.label||'layer action'}.`:'Spectral stroke redone.');
   if(!this.restoreCachedRender())this.scheduleRender();
   this.sync();return true;
  }
- clear(){
+ clear(onlyActive=false){
   const s=this.session;if(!s)return;
-  if(!this.dirty){this.discard('Spectral session closed · the original audio is untouched.');return}
-  const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,defs=core.FIELD_DEFAULTS;
+  const multi=s.layers&&s.layers.length>1;
+  const al=this.activeLayer(s);
+  if((onlyActive||multi)&&al?.locked){this.notice(`${al.name} is locked — unlock it in Spectral Layers to clear.`,2800);return}
+  if(!this.dirty&&!onlyActive){this.discard('Spectral session closed · the original audio is untouched.');return}
+  const core=P(),R=core.ROWS,M=s.lay.frames,F=al?al.fields:s.fields,defs=core.FIELD_DEFAULTS;
   const names=Object.keys(F),cols=[],before=new Map(),after=new Map();
   for(let c=0;c<M;c++){
    const o=c*R;let dirtyCol=false;
@@ -5270,20 +5355,33 @@ class SpectralPaint{
    }
    before.set(c,bv);after.set(c,av);
   }
-  if(!cols.length){this.discard('Spectral edits cleared · the original audio is untouched.');return}
+  if(!cols.length){
+   if(onlyActive||multi){this.notice(`${al?.name||'Active layer'} is already empty.`,2400);return}
+   this.discard('Spectral edits cleared · the original audio is untouched.');return;
+  }
   const clearBytes=cols.length*names.length*s.C*R*4*2;
-  this.undoStack.push({id:++this._strokeIdSeq,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:true,bytes:clearBytes});
+  if(al){al.rev=(al.rev||0)+1;al.strokeCount=0}
+  s.compKey='';s.compFields=null;
+  this.refreshLayersDirtyFlag(s);
+  const stillDirty=this._layersHaveContent;
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:!stillDirty,bytes:clearBytes});
   this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
   if(this.pending){this.pending.resolve(false);this.pending=null}
   this.cancelQueuedRenders();
-  s.preview=null;s.asset=null;s.version++;s.renderedVersion=s.version;
-  this.updateVis(cols[0],cols[cols.length-1],0,R-1);
-  this.ed.options.onViewChange?.();
-  this.notifyAudioChanged();
-  this.notice('Spectral strokes cleared · Ctrl+Z / ↶ Undo brings them back.',3800);
+  s.version++;
+  this.updateVis(0,M-1,0,R-1);
+  if(stillDirty){
+   this.scheduleRender(0);
+   this.notice(`Cleared ${al?.name||'active layer'} (other layers remain active) · Ctrl+Z restores it.`,3600);
+  }else{
+   s.preview=null;s.asset=null;s.renderedVersion=s.version;
+   this.ed.options.onViewChange?.();
+   this.notifyAudioChanged();
+   this.notice(multi?`Cleared ${al?.name||'active layer'} · Ctrl+Z brings it back.`:'Spectral strokes cleared · Ctrl+Z / ↶ Undo brings them back.',3800);
+  }
   this.sync();
  }
  async apply(){
@@ -5303,15 +5401,26 @@ class SpectralPaint{
    if(this.pending||s.renderedVersion!==s.version){ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
-   const core=root.__XenWaveCoreW01,doc=ed.doc,F=s.fields,defs=P().FIELD_DEFAULTS;
+   const core=root.__XenWaveCoreW01,doc=ed.doc,F=this.compositeFields(s),defs=P().FIELD_DEFAULTS;
    const untouched=c=>{for(const n of Object.keys(F)){const a=F[n][c],d=defs[n]||0;for(let i=0;i<a.length;i++)if(a[i]!==d)return false}return true};
    const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouched(c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
+   /* SPECTRAL-LAYERS-01: archive a sparse column snapshot + pre-bake doc so the user can reopen all layers non-destructively after Apply */
+   const layerCount=s.layers?.length||1;
+   if(LAY()&&s.layers?.length){
+    const packed=LAY().packLayerStack(s,defs,P().ROWS);
+    if(packed){
+     const archKey=edited.id+':'+edited.revision;
+     this._appliedLayerArchives.set(archKey,{packed,preDoc:doc,appliedId:edited.id,appliedRev:edited.revision,layerCount,engine:this.engine,savedAt:Date.now()});
+     while(this._appliedLayerArchives.size>8){const firstKey=this._appliedLayerArchives.keys().next().value;this._appliedLayerArchives.delete(firstKey)}
+    }
+   }
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
-   this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
+   this.session=null;this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
    this.clearOverlay();
-   await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]})`,{preserveChain:true,adoptAsset,dirtyRange});
+   const layerNote=layerCount>1?`, ${layerCount} layers archived`:' · Reopen Layers available';
+   await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]}${layerNote})`,{preserveChain:true,adoptAsset,dirtyRange});
    return true;
   }finally{this.applying=false;this.sync()}
  }
@@ -5322,12 +5431,71 @@ class SpectralPaint{
   this.updateVis(d.c0,d.c1,d.r0,d.r1);
  }
  updateVis(c0,c1,r0,r1){
-  const s=this.session;if(!s)return;const R=P().ROWS,M=s.lay.frames,F=s.fields;
-  // putImageData copies synchronously. All RGBA bytes are overwritten for each channel.
-  const w=c1-c0+1,h=r1-r0+1,names=Object.keys(F);
-  const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
+  const s=this.session;if(!s)return;const R=P().ROWS,M=s.lay.frames;
+  c0=Math.max(0,c0|0);c1=Math.min(M-1,c1|0);r0=Math.max(0,r0|0);r1=Math.min(R-1,r1|0);
+  if(c1<c0||r1<r0)return;
+  const w=c1-c0+1,h=r1-r0+1;
   let img=this._visScratch;
   if(img&&(img.width!==w||img.height!==h))img=null;
+  const layApi=LAY();
+  /* Layer Color View: tint each effective spectral layer in its signature palette color so overlapping layers are visually distinguishable */
+  if(this.layerColorMode&&layApi&&s.layers?.length){
+   const eff=layApi.effectiveLayers(s.layers);
+   for(let ch=0;ch<s.C;ch++){
+    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
+    const g=v.getContext('2d');
+    if(!img)img=this._visScratch=g.createImageData(w,h);
+    const px=img.data;px.fill(0);
+    for(let li=0;li<eff.length;li++){
+     const layer=eff[li],LF=layer.fields;if(!LF)continue;
+     const rgb=layApi.hexToRgb(layer.color),alpha=clamp(layer.opacity,0,1);
+     const offC=layer.offsetCols|0,offR=layer.offsetRows|0;
+     const G=LF.gain?.[ch],D=LF.dy?.[ch],X=LF.dx?.[ch],AD=LF.add?.[ch],LVF=LF.lv?.[ch],PINF=LF.pin?.[ch];
+     const BL=LF.blur?.[ch],GT=LF.gate?.[ch],SM=LF.smear?.[ch],DG=LF.dodge?.[ch],PH=LF.phase?.[ch],WD=LF.width?.[ch],FZ=LF.freeze?.[ch];
+     const names=Object.keys(LF),FXS=names.filter(n=>n.startsWith('fx:')).map(n=>LF[n][ch]),DNS=names.filter(n=>n.startsWith('dn:')).map(n=>LF[n][ch]);
+     const LGS=P().LIFT_SLOTS.map(([,,lgN])=>LF[lgN]?.[ch]).filter(Boolean);
+     for(let c=c0;c<=c1;c++){
+      const sc=c-offC;if(sc<0||sc>=M)continue;
+      const soff=sc*R;
+      for(let r=r0;r<=r1;r++){
+       const sr2=r-offR;if(sr2<0||sr2>=R)continue;
+       const i=soff+sr2;
+       let str=0;
+       if(G){const gv=G[i]*(LVF?1-LVF[i]:1);if(gv>1.001)str=Math.max(str,Math.min(1,Math.log2(gv)/2.5));else if(gv<.999)str=Math.max(str,1-gv)}
+       if(D||X){const mv=Math.min(1,(D?Math.abs(D[i])*R/20:0)+(X?Math.abs(X[i])/8:0));if(mv>.02)str=Math.max(str,mv)}
+       if(AD&&AD[i]>1e-4)str=Math.max(str,Math.min(1,.35+AD[i]));
+       if(PINF&&PINF[i]>.02)str=Math.max(str,PINF[i]);
+       for(const A of LGS)if(A[i]>.02)str=Math.max(str,A[i]);
+       for(const A of FXS)if(A[i]>1e-3)str=Math.max(str,A[i]);
+       for(const A of DNS)if(A[i]>1e-3)str=Math.max(str,A[i]);
+       if(BL&&BL[i])str=Math.max(str,Math.abs(BL[i]));
+       if(DG&&DG[i])str=Math.max(str,Math.abs(DG[i]));
+       if(SM&&SM[i])str=Math.max(str,SM[i]);
+       if(GT&&GT[i])str=Math.max(str,Math.abs(GT[i]));
+       if(PH&&PH[i])str=Math.max(str,Math.abs(PH[i]));
+       if(WD&&WD[i])str=Math.max(str,Math.abs(WD[i]));
+       if(FZ&&FZ[i])str=Math.max(str,FZ[i]);
+       if(!(str>1e-3))continue;
+       const sa=clamp(str*alpha*.72,0,.86),o=((r1-r)*w+(c-c0))*4;
+       const da=px[o+3]/255,outA=sa+da*(1-sa);
+       if(outA>1e-5){
+        px[o]=(rgb[0]*sa+px[o]*da*(1-sa))/outA;
+        px[o+1]=(rgb[1]*sa+px[o+1]*da*(1-sa))/outA;
+        px[o+2]=(rgb[2]*sa+px[o+2]*da*(1-sa))/outA;
+        px[o+3]=outA*255;
+       }
+      }
+     }
+    }
+    g.putImageData(img,c0,R-1-r1);
+   }
+   this.requestDraw();
+   return;
+  }
+  const F=this.compositeFields(s);
+  // putImageData copies synchronously. All RGBA bytes are overwritten for each channel.
+  const names=Object.keys(F);
+  const fxNames=names.filter(n=>n.startsWith('fx:')),dnNames=names.filter(n=>n.startsWith('dn:'));
   for(let ch=0;ch<s.C;ch++){
    let v=s.vis[ch];if(!v){v=s.vis[ch]=document.createElement('canvas');v.width=M;v.height=R}
    const g=v.getContext('2d');
@@ -5474,7 +5642,8 @@ class SpectralPaint{
   const e=api.levels(s.baseAsset,chs,range,W,H,{freqView:f,onProgress:this.onSpecProgress});if(!e)return null;
   const prof=root.__XenWaveUIW01?.spectralProfile?.()||'turquoise',gainDb=this.ed.lastSpectralGain>0?20*Math.log10(this.ed.lastSpectralGain):0;
   /* Gather real wet spectrogram levels for any painted FX brush slot so the user sees the ACTUAL spectral transformation live while painting! */
-  const fieldNames=Object.keys(s.fields);
+  const F=this.compositeFields(s);
+  const fieldNames=Object.keys(F);
   const fxEntries=fieldNames.filter(n=>n.startsWith('fx:')).map(n=>{
    const slot=n.slice(3),wa=s.wetAssets?.[slot];
    const we=wa?api.levels(wa,chansOf(wa),range,W,H,{freqView:f,onProgress:this.onSpecProgress}):null;
@@ -5489,7 +5658,7 @@ class SpectralPaint{
   let lut;
   if(this._warpLut?.key===lutKey)lut=this._warpLut.lut;
   else{lut=api.lutFor(e,prof,gainDb);this._warpLut={key:lutKey,lut}}
-  const R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels,F=s.fields;
+  const R=core.ROWS,HOP=core.HOP,lay=s.lay,M=lay.frames,lanes=chs.length,laneH=e.laneH,lv=e.levels;
   const x0=Math.max(0,Math.floor((s.a-v.start)/span*W)),x1=Math.min(W,Math.ceil((s.b-v.start)/span*W));if(x1<=x0)return null;
   const rw=x1-x0,rh=lanes*laneH;
   const freshBuf=!this.warpImg||this.warpImg.width!==rw||this.warpImg.height!==rh;
@@ -6588,11 +6757,532 @@ class SpectralPaint{
   ctx.fillText(hz>=1000?(hz/1000).toFixed(2)+' kHz':Math.round(hz)+' Hz',clamp(hx+r+4*k,6*k,Math.max(6*k,W-56*k)),clamp(hy-2*k,14*ky,H-4*ky));
   ctx.restore();
  }
+ /* ---------- SPECTRAL-LAYERS-01: Non-Destructive Multi-Layer Stack Controller & Dock UI ---------- */
+ ensureSessionLayers(s){
+  if(!s)return;
+  const layApi=LAY();if(!layApi)return;
+  if(!Array.isArray(s.layers)||!s.layers.length){
+   const first=layApi.createLayer({id:'ly_'+(++this._layerSeq),name:'Layer 1',colorIndex:0,frames:s.lay.frames,C:s.C,fields:s.fields});
+   s.layers=[first];
+   s.activeLayerId=first.id;
+  }
+  const al=this.activeLayer(s)||s.layers[s.layers.length-1];
+  if(al){s.activeLayerId=al.id;s.fields=al.fields}
+ }
+ activeLayer(s=this.session){
+  if(!s?.layers?.length)return null;
+  return s.layers.find(l=>l.id===s.activeLayerId)||s.layers[s.layers.length-1]||null;
+ }
+ allSessionFieldNames(s=this.session){
+  if(!s)return [];
+  if(!s.layers?.length)return Object.keys(s.fields||{});
+  const set=new Set();
+  for(const l of s.layers)if(l?.fields)for(const k of Object.keys(l.fields))set.add(k);
+  return [...set];
+ }
+ compositeFields(s=this.session){
+  if(!s)return null;
+  const layApi=LAY();
+  if(!layApi||!s.layers?.length)return s.fields;
+  const sig=layApi.layersSignature(s.layers);
+  if(s.compFields&&s.compKey===sig)return s.compFields;
+  s.compFields=layApi.compositeLayers(s.layers,s.lay.frames,s.C,P().FIELD_DEFAULTS,{rows:P().ROWS});
+  s.compKey=sig;
+  return s.compFields;
+ }
+ refreshLayersDirtyFlag(s=this.session){
+  if(!s){this._layersHaveContent=false;return false}
+  const layApi=LAY();
+  if(!layApi||!s.layers?.length){this._layersHaveContent=false;return false}
+  const defs=P().FIELD_DEFAULTS;
+  let any=false;
+  for(const l of s.layers){if(layApi.isLayerDirty(l,defs)){any=true;break}}
+  this._layersHaveContent=any;
+  return any;
+ }
+ snapshotLayerStack(s){
+  const layApi=LAY();
+  if(!s?.layers?.length||!layApi)return null;
+  return {
+   activeLayerId:s.activeLayerId,
+   layers:s.layers.map(l=>({...l,fields:layApi.cloneFields(l.fields)})),
+  };
+ }
+ pushLayerOpUndo(s,label,beforeSnap){
+  const afterSnap=this.snapshotLayerStack(s);
+  if(!beforeSnap||!afterSnap)return;
+  const R=P().ROWS,M=s.lay.frames;
+  let fieldCount=0;
+  for(const l of afterSnap.layers)fieldCount+=Object.keys(l.fields||{}).length;
+  const bytes=Math.max(4096,fieldCount*M*R*s.C*4);
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'layerOp',label,before:beforeSnap,after:afterSnap,c0:0,c1:M-1,bytes});
+  this.redoStack=[];
+  let uBytes=this.undoBytes();
+  while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0}
+ }
+ invalidateLayerComposite(s,{immediate=true,status=''}={}){
+  if(!s)return;
+  s.compKey='';s.compFields=null;
+  this.warp=null;s.liveDirty=null;s.visDirty=null;
+  s.version++;
+  this.refreshLayersDirtyFlag(s);
+  this.updateVis(0,s.lay.frames-1,0,P().ROWS-1);
+  if(status)this.ed.setStatus(status);
+  if(this.dirty){
+   if(immediate){
+    if(this._layerOpacityTimer){root.clearTimeout(this._layerOpacityTimer);this._layerOpacityTimer=0}
+    if(!this.restoreCachedRender())this.scheduleRender(0);
+   }else{
+    if(this._layerOpacityTimer)root.clearTimeout(this._layerOpacityTimer);
+    this._layerOpacityTimer=root.setTimeout(()=>{this._layerOpacityTimer=0;if(this.session===s&&this.dirty&&!this.restoreCachedRender())this.scheduleRender(0)},90);
+   }
+  }else{
+   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+   if(this.pending){this.pending.resolve(false);this.pending=null}
+   this.cancelQueuedRenders();
+   s.preview=null;s.asset=null;s.renderedVersion=s.version;
+   this.ed.options.onViewChange?.();
+   this.notifyAudioChanged();
+  }
+  if(immediate)this.sync();
+ }
+ appliedArchiveForCurrentDoc(){
+  const doc=this.ed?.doc;if(!doc||!this._appliedLayerArchives?.size)return null;
+  return this._appliedLayerArchives.get(doc.id+':'+doc.revision)||null;
+ }
+ async reopenAppliedLayers(){
+  const arch=this.appliedArchiveForCurrentDoc();
+  if(!arch||!LAY())return false;
+  if(this.session){this.notice('Close or apply the current spectral session before reopening archived layers.',2800);return false}
+  const ed=this.ed,core=P(),waveCore=root.__XenWaveCoreW01;
+  const unpacked=LAY().unpackLayerStack(arch.packed,core.FIELD_DEFAULTS);
+  if(!unpacked||!unpacked.layers.length)return false;
+  const prevDoc=(waveCore?.undo&&ed.doc?.history?.past?.length)?waveCore.undo(ed.doc):arch.preDoc;
+  const targetDoc=(prevDoc&&prevDoc!==ed.doc&&prevDoc.frames>=unpacked.b)?prevDoc:arch.preDoc;
+  if(!targetDoc)return false;
+  await ed.publish(targetDoc,`Reopened ${unpacked.layers.length} non-destructive spectral layer${unpacked.layers.length===1?'':'s'}`,{preserveChain:true});
+  const doc=ed.doc;
+  const lay=core.layout(unpacked.a,unpacked.b),C=Math.min(unpacked.C,doc.channels.length);
+  const e0=Math.max(0,unpacked.a-core.N),e1=Math.min(doc.frames,unpacked.b+core.N);
+  const baseAsset=this.isScratch()?(ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:doc.sampleRate}):(ed.source?.sourceAsset||ed.committedAsset||null);
+  const al=unpacked.layers.find(l=>l.id===unpacked.activeLayerId)||unpacked.layers[unpacked.layers.length-1];
+  this.session={
+   id:++this.job,doc,sr:doc.sampleRate,a:unpacked.a,b:unpacked.b,lay,C,
+   fields:al.fields,layers:unpacked.layers,activeLayerId:al.id,
+   compKey:'',compFields:null,baseAsset,
+   excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+   donorAnchor:unpacked.donorAnchor||{},
+   preview:null,work:null,asset:null,vis:[],visDirty:null,version:1,renderedVersion:-1,renderCache:new Map()
+  };
+  this.undoStack=[];this.redoStack=[];this.bypassPreview=false;
+  this.refreshLayersDirtyFlag(this.session);
+  this.layersOpen=true;
+  this.savePrefs();
+  this.initRunner(this.session);
+  this.updateVis(0,lay.frames-1,0,core.ROWS-1);
+  this.scheduleRender(0);
+  this.notice(`Restored ${unpacked.layers.length} non-destructive Spectral Layer${unpacked.layers.length===1?'':'s'} — edit any layer live and Apply again when ready.`,3800);
+  this.sync();
+  return true;
+ }
+ toggleLayersDock(force){
+  this.layersOpen=typeof force==='boolean'?force:!this.layersOpen;
+  this.savePrefs();
+  this.sync();
+ }
+ addLayer(){
+  if(!this.session){
+   const v=this.activeViewport();
+   if(!this.ensureSession(Math.round((v.start+v.end)/2)))return null;
+  }
+  const s=this.session,layApi=LAY();if(!s||!layApi)return null;
+  this.ensureSessionLayers(s);
+  const before=this.snapshotLayerStack(s);
+  const nextNum=s.layers.length+1;
+  const layer=layApi.createLayer({
+   id:'ly_'+(++this._layerSeq),
+   name:`Layer ${nextNum}`,
+   colorIndex:s.layers.length,
+   frames:s.lay.frames,
+   C:s.C,
+  });
+  const activeIdx=s.layers.findIndex(l=>l.id===s.activeLayerId);
+  const insertAt=activeIdx>=0?activeIdx+1:s.layers.length;
+  s.layers.splice(insertAt,0,layer);
+  s.activeLayerId=layer.id;
+  s.fields=layer.fields;
+  this.pushLayerOpUndo(s,`Add ${layer.name}`,before);
+  this.layersOpen=true;
+  this.ed.setStatus(`Added ${layer.name} · new strokes paint onto ${layer.name}.`);
+  this.sync();
+  return layer;
+ }
+ selectLayer(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const target=s.layers.find(l=>l.id===id);if(!target)return;
+  s.activeLayerId=target.id;
+  s.fields=target.fields;
+  this.ed.setStatus(`Active spectral layer: ${target.name}${target.locked?' (locked)':''}${!target.visible?' (hidden)':''}`);
+  this.sync();
+ }
+ toggleLayerVisible(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  const before=this.snapshotLayerStack(s);
+  layer.visible=!layer.visible;
+  this.pushLayerOpUndo(s,`${layer.visible?'Show':'Mute'} ${layer.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} ${layer.visible?'unmuted':'muted'}.`});
+ }
+ toggleLayerSolo(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  const before=this.snapshotLayerStack(s);
+  layer.solo=!layer.solo;
+  this.pushLayerOpUndo(s,`${layer.solo?'Solo':'Unsolo'} ${layer.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:layer.solo?`Soloing ${layer.name} — only soloed layers affect audio & preview.`:`Released solo on ${layer.name}.`});
+ }
+ toggleLayerLock(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  layer.locked=!layer.locked;
+  this.ed.setStatus(`${layer.name} ${layer.locked?'locked against painting':'unlocked'}.`);
+  this.sync();
+ }
+ setLayerOpacity(id,val,immediate=false){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  const next=clamp(Number(val),0,1);
+  if(Math.abs(next-layer.opacity)<1e-4&&!immediate)return;
+  layer.opacity=next;
+  this.invalidateLayerComposite(s,{immediate,status:`${layer.name} opacity ${Math.round(next*100)}%.`});
+ }
+ setLayerBlend(id,mode){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  if(layer.blendMode===mode)return;
+  const before=this.snapshotLayerStack(s);
+  layer.blendMode=mode;
+  this.pushLayerOpUndo(s,`Blend ${layer.name} → ${mode}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} blend mode: ${mode}.`});
+ }
+ nudgeLayerOffset(id,dCols,dRows){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  const maxC=Math.max(1,s.lay.frames-1),maxR=P().ROWS-1;
+  const nextC=clamp((layer.offsetCols|0)+(dCols|0),-maxC,maxC);
+  const nextR=clamp((layer.offsetRows|0)+(dRows|0),-maxR,maxR);
+  if(nextC===(layer.offsetCols|0)&&nextR===(layer.offsetRows|0))return;
+  const before=this.snapshotLayerStack(s);
+  layer.offsetCols=nextC;layer.offsetRows=nextR;
+  this.pushLayerOpUndo(s,`Offset ${layer.name}`,before);
+  const ms=Math.round(nextC*P().HOP*1000/s.sr);
+  this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} offset: ${ms>=0?'+':''}${ms} ms, ${nextR>=0?'+':''}${nextR} rows.`});
+ }
+ resetLayerOffset(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  if(!layer.offsetCols&&!layer.offsetRows)return;
+  const before=this.snapshotLayerStack(s);
+  layer.offsetCols=0;layer.offsetRows=0;
+  this.pushLayerOpUndo(s,`Reset offset on ${layer.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} time & pitch offset reset.`});
+ }
+ renameLayer(id,nextName){
+  const s=this.session;if(!s?.layers?.length)return;
+  const layer=s.layers.find(l=>l.id===id);if(!layer)return;
+  const clean=String(nextName||'').trim().slice(0,36);
+  this._renamingLayerId=null;
+  if(clean&&clean!==layer.name){layer.name=clean;this.ed.setStatus(`Renamed spectral layer to ${clean}.`)}
+  this.sync();
+ }
+ duplicateActiveLayer(){
+  const s=this.session,layApi=LAY();if(!s?.layers?.length||!layApi)return null;
+  const al=this.activeLayer(s);if(!al)return null;
+  const before=this.snapshotLayerStack(s);
+  const copy=layApi.duplicateLayer(al,{
+   id:'ly_'+(++this._layerSeq),
+   name:`${al.name} Copy`,
+   colorIndex:s.layers.length,
+  });
+  const idx=s.layers.findIndex(l=>l.id===al.id);
+  s.layers.splice(idx+1,0,copy);
+  s.activeLayerId=copy.id;
+  s.fields=copy.fields;
+  this.pushLayerOpUndo(s,`Duplicate ${al.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`Duplicated ${al.name} → ${copy.name}.`});
+  return copy;
+ }
+ moveLayer(id,dir){
+  const s=this.session,layApi=LAY();if(!s?.layers?.length||!layApi)return;
+  const idx=s.layers.findIndex(l=>l.id===id);
+  const to=idx+dir;
+  if(idx<0||to<0||to>=s.layers.length)return;
+  const before=this.snapshotLayerStack(s);
+  s.layers=layApi.reorderLayers(s.layers,idx,to);
+  this.pushLayerOpUndo(s,`Reorder ${s.layers[to].name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`Moved ${s.layers[to].name} ${dir>0?'up':'down'} in stack.`});
+ }
+ mergeLayerDown(){
+  const s=this.session,layApi=LAY();if(!s?.layers?.length||s.layers.length<2||!layApi)return;
+  const idx=s.layers.findIndex(l=>l.id===s.activeLayerId);
+  if(idx<=0){this.notice('Select a layer above the bottom layer to Merge Down.',2600);return}
+  const upper=s.layers[idx],lower=s.layers[idx-1];
+  const before=this.snapshotLayerStack(s);
+  const merged=layApi.mergeTwoLayers(lower,upper,s.lay.frames,s.C,P().FIELD_DEFAULTS,P().ROWS);
+  s.layers.splice(idx-1,2,merged);
+  s.activeLayerId=merged.id;
+  s.fields=merged.fields;
+  this.pushLayerOpUndo(s,`Merge ${upper.name} into ${lower.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`Merged ${upper.name} down into ${lower.name}.`});
+ }
+ flattenLayers(){
+  const s=this.session,layApi=LAY();if(!s?.layers?.length||s.layers.length<2||!layApi)return;
+  const before=this.snapshotLayerStack(s);
+  const flat=layApi.flattenEffectiveLayers(s.layers,s.lay.frames,s.C,P().FIELD_DEFAULTS,{
+   id:'ly_'+(++this._layerSeq),
+   name:'Flattened Spectral',
+   rows:P().ROWS,
+  });
+  s.layers=[flat];
+  s.activeLayerId=flat.id;
+  s.fields=flat.fields;
+  this.pushLayerOpUndo(s,'Flatten visible layers',before);
+  this.invalidateLayerComposite(s,{immediate:true,status:'Flattened visible spectral layers into 1 layer.'});
+ }
+ deleteLayer(id){
+  const s=this.session;if(!s?.layers?.length)return;
+  const idx=s.layers.findIndex(l=>l.id===id);if(idx<0)return;
+  const target=s.layers[idx];
+  if(target.locked){this.notice(`${target.name} is locked — unlock it before deleting.`,2600);return}
+  if(s.layers.length<=1){this.clear(true);return}
+  const before=this.snapshotLayerStack(s);
+  s.layers.splice(idx,1);
+  if(s.activeLayerId===id){
+   const next=s.layers[Math.min(idx,s.layers.length-1)];
+   s.activeLayerId=next.id;s.fields=next.fields;
+  }
+  this.pushLayerOpUndo(s,`Delete ${target.name}`,before);
+  this.invalidateLayerComposite(s,{immediate:true,status:`Deleted spectral layer ${target.name}.`});
+ }
+ buildLayersDock(){
+  const dock=$('section',{class:'xwe-layers-dock','data-xwe-layers-dock':'true','aria-label':'Non-destructive Spectral Layers',hidden:'hidden'});
+  const head=$('div',{class:'xwe-layers-head'});
+  const titleWrap=$('div',{class:'xwe-layers-title-wrap'});
+  this.layersTitleEl=$('span',{class:'xwe-layers-title'},'Spectral Layers');
+  this.layersMetaEl=$('span',{class:'xwe-layers-meta'},'Non-destructive');
+  titleWrap.append(this.layersTitleEl,this.layersMetaEl);
+  const headActs=$('div',{class:'xwe-layers-head-acts'});
+  this.layerAddBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-layer-add':'true',title:'Add a new independent spectral edit layer',onclick:()=>this.addLayer()},'+ Layer');
+  this.layerDupBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-dup':'true',title:'Duplicate the active spectral layer with all its strokes',onclick:()=>this.duplicateActiveLayer()},'Duplicate');
+  this.layerMergeBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-merge':'true',title:'Merge active layer down into the layer below it',onclick:()=>this.mergeLayerDown()},'Merge Down');
+  this.layerFlatBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-flat':'true',title:'Flatten all currently audible layers into one clean layer',onclick:()=>this.flattenLayers()},'Flatten');
+  this.layerColorBtn=$('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-colors':'true','aria-pressed':String(!!this.layerColorMode),title:'Color-code the spectrogram overlay by layer palette instead of tool color',onclick:()=>{this.layerColorMode=!this.layerColorMode;this.savePrefs();if(this.session)this.updateVis(0,this.session.lay.frames-1,0,P().ROWS-1);this.sync()}},'Layer Colors');
+  const closeBtn=$('button',{type:'button',class:'xwe-layers-close','aria-label':'Close Spectral Layers panel',title:'Close Spectral Layers (Shift+L)',onclick:()=>this.toggleLayersDock(false)},'×');
+  headActs.append(this.layerAddBtn,this.layerDupBtn,this.layerMergeBtn,this.layerFlatBtn,this.layerColorBtn,closeBtn);
+  head.append(titleWrap,headActs);
+  this.layersListEl=$('div',{class:'xwe-layers-list',role:'list','aria-label':'Spectral layer stack'});
+  this.layersInspectorEl=$('div',{class:'xwe-layers-inspector','data-xwe-layers-inspector':'true'});
+  dock.append(head,this.layersListEl,this.layersInspectorEl);
+  return dock;
+ }
+ syncLayersUI(){
+  const dock=this.layersDock;if(!dock)return;
+  const open=this.spectral()&&this.layersOpen;
+  dock.hidden=!open;
+  if(!open)return;
+  const s=this.session,layApi=LAY();
+  const layers=s?.layers?.length?s.layers:[];
+  const al=this.activeLayer(s);
+  const anySolo=!!(layApi&&layApi.hasAnySolo(layers));
+  if(this.layersMetaEl){
+   if(!s){
+    const arch=this.appliedArchiveForCurrentDoc();
+    this.layersMetaEl.textContent=arch?`${arch.layerCount} archived · click Reopen Layers or paint to start`:'Ready · paint or click + Layer';
+   }else{
+    const activeIdx=layers.findIndex(l=>l.id===s.activeLayerId);
+    this.layersMetaEl.textContent=`${layers.length} layer${layers.length===1?'':'s'}${anySolo?' · SOLO':''}${al?` · Active: ${al.name}`:''}`;
+   }
+  }
+  const activeIdx=al?layers.findIndex(l=>l.id===al.id):-1;
+  if(this.layerDupBtn)this.layerDupBtn.disabled=!al;
+  if(this.layerMergeBtn)this.layerMergeBtn.disabled=!(layers.length>=2&&activeIdx>0);
+  if(this.layerFlatBtn)this.layerFlatBtn.disabled=layers.length<2;
+  if(this.layerColorBtn)this.layerColorBtn.setAttribute('aria-pressed',String(!!this.layerColorMode));
+  const list=this.layersListEl;
+  list.replaceChildren();
+  if(!layers.length){
+   const empty=$('div',{class:'xwe-layers-empty'});
+   const arch=this.appliedArchiveForCurrentDoc();
+   empty.append($('span',{},arch?`Your last ${arch.layerCount}-layer spectral edit is safely archived.`:'Layer 1 activates automatically on your first stroke, or create layers ahead of time.'));
+   if(arch){
+    empty.append($('button',{type:'button',class:'xwe-layers-act xwe-layers-reopen-inline',onclick:()=>this.reopenAppliedLayers()},`Reopen Layers (${arch.layerCount})`));
+   }
+   list.append(empty);
+   this.layersInspectorEl.replaceChildren();
+   this.layersInspectorEl.hidden=true;
+   return;
+  }
+  const defs=P().FIELD_DEFAULTS;
+  /* Render top-to-bottom (highest index = top of stack) */
+  for(let idx=layers.length-1;idx>=0;idx--){
+   const layer=layers[idx];
+   const isActive=layer.id===s.activeLayerId;
+   const mutedBySolo=anySolo&&!layer.solo;
+   const summary=layApi?layApi.summarizeLayer(layer,defs):{dirty:false,kinds:['Empty']};
+   const row=$('div',{
+    class:'xwe-layer-row',
+    role:'listitem',
+    'data-layer-id':layer.id,
+    'data-active':String(isActive),
+    'data-muted':String(!layer.visible||mutedBySolo),
+    'data-solo':String(!!layer.solo),
+    'data-locked':String(!!layer.locked),
+   });
+   row.addEventListener('click',e=>{
+    if(e.target.closest('button,input,select'))return;
+    this.selectLayer(layer.id);
+   });
+   const swatch=$('span',{class:'xwe-layer-swatch','aria-hidden':'true'});
+   swatch.style.background=layer.color;
+   const visBtn=$('button',{
+    type:'button',class:'xwe-layer-ico','data-role':'visible','data-xwe-layer-vis':'true','aria-pressed':String(!!layer.visible),
+    'aria-label':`${layer.visible?'Mute':'Show'} ${layer.name}`,
+    title:layer.visible?'Mute layer (hide its spectral edits)':'Unmute layer',
+    onclick:()=>this.toggleLayerVisible(layer.id),
+   });
+   visBtn.innerHTML=layer.visible
+    ?'<svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>'
+    :'<svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M2.5 2.5l11 11M6.4 4.3A6.8 6.8 0 0 1 8 4c4.1 0 6.5 4 6.5 4a12 12 0 0 1-2.1 2.5M4.1 5.6A12 12 0 0 0 1.5 8s2.4 4 6.5 4c.9 0 1.7-.2 2.4-.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+   const soloBtn=$('button',{
+    type:'button',class:'xwe-layer-ico xwe-layer-solo','data-role':'solo','data-xwe-layer-solo':'true','aria-pressed':String(!!layer.solo),
+    'aria-label':`Solo ${layer.name}`,
+    title:'Solo layer (audition & display only soloed layers)',
+    onclick:()=>this.toggleLayerSolo(layer.id),
+   },'S');
+   const lockBtn=$('button',{
+    type:'button',class:'xwe-layer-ico xwe-layer-lock','data-role':'lock','data-xwe-layer-lock':'true','aria-pressed':String(!!layer.locked),
+    'aria-label':`${layer.locked?'Unlock':'Lock'} ${layer.name}`,
+    title:layer.locked?'Unlock layer for painting':'Lock layer against accidental strokes',
+    onclick:()=>this.toggleLayerLock(layer.id),
+   },layer.locked?'🔒':'🔓');
+   const main=$('div',{class:'xwe-layer-main'});
+   if(this._renamingLayerId===layer.id){
+    const inp=$('input',{
+     type:'text',class:'xwe-layer-rename','aria-label':`Rename ${layer.name}`,value:layer.name,maxlength:'36',
+     onkeydown:ev=>{
+      ev.stopPropagation();
+      if(ev.key==='Enter'){ev.preventDefault();this.renameLayer(layer.id,inp.value)}
+      else if(ev.key==='Escape'){ev.preventDefault();this._renamingLayerId=null;this.sync()}
+     },
+     onblur:()=>this.renameLayer(layer.id,inp.value),
+    });
+    main.append(inp);
+    root.requestAnimationFrame?.(()=>{inp.focus();inp.select()});
+   }else{
+    const nameBtn=$('button',{
+     type:'button',class:'xwe-layer-name',title:'Click to select · double-click to rename',
+     onclick:()=>this.selectLayer(layer.id),
+     ondblclick:ev=>{ev.stopPropagation();this._renamingLayerId=layer.id;this.sync()},
+    },layer.name);
+    main.append(nameBtn);
+   }
+   const tags=$('span',{class:'xwe-layer-tags'});
+   const shownKinds=summary.kinds.slice(0,3);
+   for(const k of shownKinds)tags.append($('span',{class:'xwe-layer-tag','data-empty':String(k==='Empty')},k));
+   if(layer.blendMode&&layer.blendMode!=='normal')tags.append($('span',{class:'xwe-layer-tag xwe-layer-tag-mode'},layer.blendMode));
+   if(layer.offsetCols||layer.offsetRows){
+    const ms=Math.round((layer.offsetCols|0)*P().HOP*1000/s.sr);
+    const parts=[];
+    if(layer.offsetCols)parts.push(`${ms>=0?'+':''}${ms}ms`);
+    if(layer.offsetRows)parts.push(`${layer.offsetRows>0?'+':''}${layer.offsetRows}r`);
+    tags.append($('span',{class:'xwe-layer-tag xwe-layer-tag-off'},parts.join(' ')));
+   }
+   main.append(tags);
+
+   const opWrap=$('label',{class:'xwe-layer-opacity',title:`${layer.name} mix opacity (0–100%)`});
+   const opVal=$('span',{class:'xwe-layer-op-val'},`${Math.round(layer.opacity*100)}%`);
+   const opRange=$('input',{
+    type:'range',min:'0',max:'100',step:'1',value:String(Math.round(layer.opacity*100)),
+    'data-xwe-layer-opacity':'true',
+    'aria-label':`Opacity for ${layer.name}`,
+    oninput:ev=>{
+     const v=Number(ev.target.value);
+     opVal.textContent=`${Math.round(v)}%`;
+     this.setLayerOpacity(layer.id,v/100,false);
+    },
+    onchange:ev=>this.setLayerOpacity(layer.id,Number(ev.target.value)/100,true),
+   });
+   opWrap.append(opRange,opVal);
+
+   const acts=$('div',{class:'xwe-layer-row-acts'});
+   const upBtn=$('button',{
+    type:'button',class:'xwe-layer-ico','aria-label':`Move ${layer.name} up`,title:'Move layer up',
+    disabled:idx>=layers.length-1?'disabled':null,
+    onclick:()=>this.moveLayer(layer.id,1),
+   },'↑');
+   const dnBtn=$('button',{
+    type:'button',class:'xwe-layer-ico','aria-label':`Move ${layer.name} down`,title:'Move layer down',
+    disabled:idx<=0?'disabled':null,
+    onclick:()=>this.moveLayer(layer.id,-1),
+   },'↓');
+   const delBtn=$('button',{
+    type:'button',class:'xwe-layer-ico xwe-layer-del','aria-label':`Delete ${layer.name}`,
+    title:layers.length>1?`Delete ${layer.name}`:`Clear ${layer.name}`,
+    disabled:layer.locked?'disabled':null,
+    onclick:()=>this.deleteLayer(layer.id),
+   },'×');
+   acts.append(upBtn,dnBtn,delBtn);
+   row.append(swatch,visBtn,soloBtn,lockBtn,main,opWrap,acts);
+   list.append(row);
+  }
+
+  /* Active layer inspector strip: Blend Mode + non-destructive Time/Pitch Offset + Clear Layer */
+  const insp=this.layersInspectorEl;
+  insp.replaceChildren();
+  if(!al){insp.hidden=true;return}
+  insp.hidden=false;
+  const activeLbl=$('span',{class:'xwe-layers-insp-name'});
+  const dot=$('span',{class:'xwe-layer-dot','aria-hidden':'true'});dot.style.background=al.color;
+  activeLbl.append(dot,$('span',{},al.name));
+
+  const blendLbl=$('label',{class:'xwe-layers-insp-ctl'});
+  const blendSel=$('select',{'data-xwe-layer-blend':'true','aria-label':`Blend mode for ${al.name}`,onchange:ev=>this.setLayerBlend(al.id,ev.target.value)});
+  for(const [val,label,tip] of (layApi?.BLEND_MODES||[['normal','Normal','']])){
+   const opt=$('option',{value:val,title:tip},label);
+   if(al.blendMode===val)opt.selected=true;
+   blendSel.append(opt);
+  }
+  blendLbl.append($('span',{},'Blend'),blendSel);
+
+  const ms=Math.round((al.offsetCols|0)*P().HOP*1000/s.sr);
+  const timeCtl=$('div',{class:'xwe-layers-insp-nudge'});
+  timeCtl.append(
+   $('span',{class:'xwe-layers-insp-lbl'},'Time'),
+   $('button',{type:'button',class:'xwe-layer-nudge-btn','data-xwe-layer-time':'-1','aria-label':`Shift ${al.name} earlier`,title:'Shift layer mask -4 STFT hops earlier',onclick:()=>this.nudgeLayerOffset(al.id,-4,0)},'−'),
+   $('span',{class:'xwe-layers-insp-val'},`${ms>=0?'+':''}${ms} ms`),
+   $('button',{type:'button',class:'xwe-layer-nudge-btn','data-xwe-layer-time':'1','aria-label':`Shift ${al.name} later`,title:'Shift layer mask +4 STFT hops later',onclick:()=>this.nudgeLayerOffset(al.id,4,0)},'+'),
+  );
+  const pitchCtl=$('div',{class:'xwe-layers-insp-nudge'});
+  pitchCtl.append(
+   $('span',{class:'xwe-layers-insp-lbl'},'Pitch'),
+   $('button',{type:'button',class:'xwe-layer-nudge-btn','data-xwe-layer-pitch':'-1','aria-label':`Shift ${al.name} lower in pitch`,title:'Shift layer mask -4 log-frequency rows down',onclick:()=>this.nudgeLayerOffset(al.id,0,-4)},'−'),
+   $('span',{class:'xwe-layers-insp-val'},`${(al.offsetRows|0)>=0?'+':''}${al.offsetRows|0} r`),
+   $('button',{type:'button',class:'xwe-layer-nudge-btn','data-xwe-layer-pitch':'1','aria-label':`Shift ${al.name} higher in pitch`,title:'Shift layer mask +4 log-frequency rows up',onclick:()=>this.nudgeLayerOffset(al.id,0,4)},'+'),
+  );
+  const inspActs=$('div',{class:'xwe-layers-insp-acts'});
+  if(al.offsetCols||al.offsetRows){
+   inspActs.append($('button',{type:'button',class:'xwe-layers-act','data-xwe-layer-reset-offset':'true',title:'Reset time and pitch offset to 0',onclick:()=>this.resetLayerOffset(al.id)},'Reset Offset'));
+  }
+  inspActs.append($('button',{type:'button',class:'xwe-layers-act',title:`Rename ${al.name}`,onclick:()=>{this._renamingLayerId=al.id;this.sync()}},'Rename'));
+  inspActs.append($('button',{type:'button',class:'xwe-layers-act xwe-layers-clear-one',disabled:al.locked?'disabled':null,title:`Clear all strokes on ${al.name} only`,onclick:()=>this.clear(true)},'Clear Layer'));
+  insp.append(activeLbl,blendLbl,timeCtl,pitchCtl,inspActs);
+ }
  unmount(){
   this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);
   this._clearSpaceClickGuard?.();
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
+  if(this._layerOpacityTimer){root.clearTimeout(this._layerOpacityTimer);this._layerOpacityTimer=0}
   if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
   if(this._noticeTimer){root.clearTimeout(this._noticeTimer);this._noticeTimer=0}
   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
@@ -6602,7 +7292,7 @@ class SpectralPaint{
   if(this.overlay)this.overlay.style.display='none';
   this.hideCursorLayer();
   this.unwatchOverlayGeometry();
-  this.bar?.remove();this.toolsEl?.remove();this.bar=null;this.toolsEl=null;if(this.scroll)this.scroll.style.display='none';
+  this.bar?.remove();this.toolsEl?.remove();this.layersDock?.remove();this.bar=null;this.toolsEl=null;this.layersDock=null;if(this.scroll)this.scroll.style.display='none';
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
