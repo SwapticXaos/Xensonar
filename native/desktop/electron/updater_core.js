@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const GITHUB_REPO = 'SwapticXaos/Xensonar';
 const ALLOWED_UPDATE_HOSTS = new Set([
@@ -101,6 +102,30 @@ function isValidSha256(hex) {
 
 function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').toLowerCase();
+}
+
+// Linux flock is associated with the open file description, not the helper PID.
+// Pass the already-open descriptor as fd 3; after flock exits, this process
+// retains the same locked description until close. Never unlink the lock inode.
+function acquireUpdateLock(lockFilePath) {
+  fs.mkdirSync(path.dirname(lockFilePath), { recursive: true });
+  const fd = fs.openSync(lockFilePath, fs.constants.O_CREAT | fs.constants.O_RDWR | fs.constants.O_NOFOLLOW, 0o600);
+  try {
+    const result = spawnSync('flock', ['-n', '-E', '75', '3'], {
+      stdio: ['ignore', 'ignore', 'pipe', fd], encoding: 'utf8', timeout: 5000
+    });
+    if (result.error) throw new Error('Cannot acquire XenSonar update lock: ' + result.error.message);
+    if (result.status === 0) return fd;
+    if (result.status === 75) { fs.closeSync(fd); return -1; }
+    throw new Error('Cannot acquire XenSonar update lock: ' + (String(result.stderr || '').trim() || result.signal || result.status));
+  } catch (err) {
+    fs.closeSync(fd);
+    throw err;
+  }
+}
+
+function releaseUpdateLock(fd) {
+  if (typeof fd === 'number' && fd >= 0) fs.closeSync(fd);
 }
 
 function parseVersionTxt(text) {
@@ -657,5 +682,7 @@ module.exports = {
   applyStagedUpdateTransaction,
   rollbackUpdateTransaction,
   commitHealthyBootUpdate,
-  formatBytesShort
+  formatBytesShort,
+  acquireUpdateLock,
+  releaseUpdateLock
 };

@@ -368,46 +368,28 @@ std::vector<Knot> buildMap (int L, double factor, const std::vector<int>& onsets
     if (std::abs (factor - 1.0) < 1e-9 || onsets.empty())
         return { { 0.0, 0.0 }, { static_cast<double> (L), out } };
 
-    std::vector<std::pair<double, double>> zones;
-    for (int t : onsets)
+    // Keep each detected attack at its proportional output position. Between
+    // adjacent attacks, reserve a gap in both source and output so the map
+    // stays strictly increasing even under strong compression.
+    auto attacks = onsets;
+    std::sort (attacks.begin(), attacks.end());
+    attacks.erase (std::unique (attacks.begin(), attacks.end()), attacks.end());
+    const double reserve = 0.45 * std::min (1.0, factor);
+    const double pre = preSec * sr, post = postSec * sr;
+    std::vector<Knot> knots { { 0.0, 0.0 } };
+    knots.reserve (2 * attacks.size() + 2);
+    for (size_t i = 0; i < attacks.size(); ++i)
     {
-        const double a = std::max (0.0, t - preSec * sr);
-        const double b = std::min (static_cast<double> (L), t + postSec * sr);
-        if (b <= a) continue;
-        if (!zones.empty() && a <= zones.back().second)
-            zones.back().second = std::max (zones.back().second, b);
-        else
-            zones.emplace_back (a, b);
+        const double t = attacks[i];
+        const double prev = i == 0 ? 0.0 : attacks[i - 1];
+        const double next = i + 1 == attacks.size() ? L : attacks[i + 1];
+        const double before = std::min (pre, (t - prev) * reserve);
+        const double after = std::min (post, (next - t) * reserve);
+        const double target = t * factor;
+        if (t > 0.0) knots.push_back ({ t - before, target - before });
+        knots.push_back ({ t + after, target + after });
     }
-    double Z = 0.0;
-    for (const auto& z : zones) Z += z.second - z.first;
-    double f = 1.0;
-    if (Z > 0.6 * L) f = 0.6 * L / Z;
-    if (factor < 1.0 && Z > 0.0)
-    {
-        const double need = 0.5 * factor * L / (Z * (1.0 - 0.5 * factor));
-        if (need < f) f = need;
-    }
-    if (f < 1.0)
-    {
-        for (auto& z : zones) z.second = std::min (z.second, z.first + (z.second - z.first) * f);
-        Z *= f;
-    }
-    const double rate = (out - Z) / std::max (1e-9, static_cast<double> (L) - Z);
-    std::vector<Knot> knots;
-    knots.push_back ({ 0.0, 0.0 });
-    double ti = 0.0, to = 0.0;
-    for (const auto& z : zones)
-    {
-        to += (z.first - ti) * rate;
-        ti = z.first;
-        knots.push_back ({ ti, to });
-        to += z.second - z.first;
-        ti = z.second;
-        knots.push_back ({ ti, to });
-    }
-    to += (static_cast<double> (L) - ti) * rate;
-    knots.push_back ({ static_cast<double> (L), to });
+    knots.push_back ({ static_cast<double> (L), out });
     return knots;
 }
 
@@ -887,7 +869,7 @@ std::vector<std::vector<float>> resampleSincChannels (const std::vector<std::vec
 
 std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<float>>& shifted,
                                                   const std::vector<std::vector<float>>& orig,
-                                                  double sr, double time,
+                                                  double sr, double time, double pitch,
                                                   const std::function<bool()>& shouldCancel)
 {
     const int C = static_cast<int> (shifted.size());
@@ -896,12 +878,33 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
     const int N = nextPow2 (static_cast<int> (std::round (2048.0 * sr / 48000.0)));
     const int H = N >> 2;
     const int K = (N >> 1) + 1;
+    // Large transpositions can exhaust the regular envelope correction.
+    // Open attenuation gradually. Keep boost conservative on upward shifts
+    // until the pitch ratio exceeds 1.5, where the target bands are farther away.
+    constexpr double baseLogGain = 2.07, extraLogGain = 0.92;
+    const double logPitch = std::log (pitch);
+    const double attenuationLimit = baseLogGain
+        + std::clamp (4.0 * (std::abs (logPitch) - std::log (1.25)), 0.0, extraLogGain);
+    const double boostLimit = logPitch > 0.0
+        ? baseLogGain + std::clamp (8.0 * (logPitch - std::log (1.5)), 0.0, extraLogGain)
+        : attenuationLimit;
     constexpr int R = 256;
     const double minHz = 60.0;
     const double maxHz = std::min (16000.0, sr * 0.46);
     const double span = std::log (maxHz / minHz);
     const double binHz = sr / N;
-    const int envW = std::max (2, static_cast<int> (std::round ((R - 1) * (std::log (2.0) / 5.0) / span)));
+    const int maxEnvWidth = std::max (2, static_cast<int> (std::round ((R - 1) * (std::log (2.0) / 5.0) / span)));
+    // Keep the original proportional smoothing at low frequencies, but
+    // limit the growth of its Hz bandwidth at higher formants. A two-row
+    // floor avoids collapsing onto individual FFT bins. Both envelopes use
+    // the same resolution and retain the existing gain and RMS limits.
+    std::vector<int> envWidth (R);
+    for (int r = 0; r < R; ++r)
+    {
+        const double hz = minHz * std::exp (static_cast<double> (r) / (R - 1) * span);
+        const int radius = static_cast<int> (std::round ((R - 1) * std::log1p (220.0 / hz) / span));
+        envWidth[r] = std::clamp (radius, 2, maxEnvWidth);
+    }
     const FftPlan plan (N);
 
     std::vector<double> w (N);
@@ -940,7 +943,6 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
     auto renderRange = [&] (int outBegin, int outEnd, int frameBegin, int frameEnd)
     {
         std::vector<double> raw (R), tmp (R), cs (R + 1);
-        std::vector<int> dq (R);
         auto envOf = [&] (const std::vector<double>& mag, std::vector<double>& out)
         {
             std::fill (raw.begin(), raw.end(), -1e9);
@@ -960,29 +962,18 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
                 }
                 raw[r] = std::log (raw[r] > 1e-9 ? raw[r] : 1e-9);
             }
-            int hd = 0, tl = 0;
-            for (int j = 0; j <= envW && j < R; ++j)
-            {
-                while (tl > hd && raw[dq[tl - 1]] <= raw[j]) --tl;
-                dq[tl++] = j;
-            }
             for (int r = 0; r < R; ++r)
             {
-                const int add = r + envW;
-                if (add > envW && add < R)
-                {
-                    while (tl > hd && raw[dq[tl - 1]] <= raw[add]) --tl;
-                    dq[tl++] = add;
-                }
-                if (dq[hd] < r - envW) ++hd;
-                tmp[r] = raw[dq[hd]];
+                const int lo = std::max (0, r - envWidth[r]);
+                const int hi = std::min (R - 1, r + envWidth[r]);
+                tmp[r] = *std::max_element (raw.begin() + lo, raw.begin() + hi + 1);
             }
             cs[0] = 0.0;
             for (int r = 0; r < R; ++r) cs[r + 1] = cs[r] + tmp[r];
             for (int r = 0; r < R; ++r)
             {
-                const int lo = r > envW ? r - envW : 0;
-                const int hi = r + envW < R - 1 ? r + envW : R - 1;
+                const int lo = std::max (0, r - envWidth[r]);
+                const int hi = std::min (R - 1, r + envWidth[r]);
                 out[r] = (cs[hi + 1] - cs[lo]) / static_cast<double> (hi - lo + 1);
             }
         };
@@ -1056,7 +1047,7 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
                     const double fr = rowF[k];
                     const double eo = envO[row0[k]] * (1.0 - fr) + envO[row1[k]] * fr;
                     const double es = envS[row0[k]] * (1.0 - fr) + envS[row1[k]] * fr;
-                    const double g = std::exp (clampD ((eo - es) * 0.92, -2.07, 2.07) * bandW[k]);
+                    const double g = std::exp (clampD ((eo - es) * 0.92, -attenuationLimit, boostLimit) * bandW[k]);
                     lR[k] *= g; lI[k] *= g;
                     if (C > 1) { rR[k] *= g; rI[k] *= g; }
                     eAfter += magS[k] * magS[k] * g * g;
@@ -1266,7 +1257,7 @@ try
     }
 
     if (opts.formant && std::abs (pitch - 1.0) > 1e-6)
-        out = preserveFormants (out, xs, sampleRate, opts.time, shouldCancel);
+        out = preserveFormants (out, xs, sampleRate, opts.time, pitch, shouldCancel);
 
     checkCancellation (shouldCancel);
     res.channels = std::move (out);
