@@ -341,6 +341,7 @@
         "src/app/forge/07_preview_cache_and_controls.js",
         "src/forge/00_forge_hearing_lazy_proxy.js",
         "src/forge/editor/07_view_lifecycle.js",
+        "src/post-oct/015d-xen-wave-material-store-w01.js",
         "src/post-oct/033-xen-multitrack-shared.js",
         "src/post-oct/036-xen-stem-recorder.js",
         "src/post-oct/037-xen-hardware-keyboard.js",

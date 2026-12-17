@@ -1019,21 +1019,29 @@ function XenMultitrackRoom(){
     if(decoder?.status!=='ready'||!decoder.buffer)throw Error('Source audio could not be decoded.');
     const duration=clipLen(liveClip,libRef.current,projectNow.bpm)*60/projectNow.bpm;
     if(!Number.isFinite(duration)||duration<.004||duration>300)throw Error('Clip edit needs between 4 ms and 5 minutes of audio.');
-    const sr=48000,frames=Math.ceil(duration*sr),count=Math.max(1,Math.min(2,decoder.buffer.numberOfChannels));
-    const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
-    const ctx=new Offline(count,frames,sr),clean={...liveClip,gain:1,fadeIn:0,fadeOut:0,muted:false};
-    {const row=requestVariant(variantPlan(clean,null,entry,decoder.buffer,projectNow.bpm),decoder.buffer);if(row?.promise)await row.promise}
-    planVoice(ctx,ctx.destination,clean,entry,decoder.buffer,liveClip.startBeat,liveClip.startBeat+clipLen(liveClip,libRef.current,projectNow.bpm),0,duration,60/projectNow.bpm,true,true);
-    const rendered=await ctx.startRendering();
-    const channels=Array.from({length:count},(_,i)=>rendered.getChannelData(i));
-    const encoder=globalThis.__XenWaveCoreW01;if(!encoder?.encodeWav)throw Error('Wave Editor WAV encoder unavailable.');
-    const bytes=encoder.encodeWav({channels,sampleRate:sr,frames:rendered.length},{format:'float32'});
     const name=String(entry.name||'Multitrack clip');
-    const file=new File([bytes],name.replace(/[\\/:*?"<>|]/g,'_')+' · Multitrack edit.wav',{type:'audio/wav'});
+    const cleanLinkEligible=!liveClip.reverse&&!(liveClip.stretch&&Math.abs(liveClip.stretch-1)>1e-4)&&!liveClip.warp&&!liveClip.pitch&&!(liveClip.inBeat>1e-4)&&Math.abs(duration-naturalSec(entry))<=Math.max(.08,naturalSec(entry)*.03);
+    const matLink=cleanLinkEligible&&globalThis.__XenMaterialStore?.loadMaterialLink?await globalThis.__XenMaterialStore.loadMaterialLink(liveClip.materialId):null;
+    let file=null,materialRecipeJson=null;
+    if(matLink?.sourceBlob&&matLink?.recipeJson){
+     file=new File([matLink.sourceBlob],name.replace(/[\\/:*?"<>|]/g,'_')+' · Multitrack source.wav',{type:'audio/wav'});
+     materialRecipeJson=matLink.recipeJson;
+    }else{
+     const sr=48000,frames=Math.ceil(duration*sr),count=Math.max(1,Math.min(2,decoder.buffer.numberOfChannels));
+     const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+     const ctx=new Offline(count,frames,sr),clean={...liveClip,gain:1,fadeIn:0,fadeOut:0,muted:false};
+     {const row=requestVariant(variantPlan(clean,null,entry,decoder.buffer,projectNow.bpm),decoder.buffer);if(row?.promise)await row.promise}
+     planVoice(ctx,ctx.destination,clean,entry,decoder.buffer,liveClip.startBeat,liveClip.startBeat+clipLen(liveClip,libRef.current,projectNow.bpm),0,duration,60/projectNow.bpm,true,true);
+     const rendered=await ctx.startRendering();
+     const channels=Array.from({length:count},(_,i)=>rendered.getChannelData(i));
+     const encoder=globalThis.__XenWaveCoreW01;if(!encoder?.encodeWav)throw Error('Wave Editor WAV encoder unavailable.');
+     const bytes=encoder.encodeWav({channels,sampleRate:sr,frames:rendered.length},{format:'float32'});
+     file=new File([bytes],name.replace(/[\\/:*?"<>|]/g,'_')+' · Multitrack edit.wav',{type:'audio/wav'});
+    }
     clearTimeout(saveTimer.current);await saveProject(projectNow);
     engine.stop();setPlaying(false);
     const songParts=liveClip.songParts?songPartsForRender(liveClip.songParts,liveClip.inBeat,clipLen(liveClip,libRef.current,projectNow.bpm),cycleBeats(entry,liveClip,projectNow.bpm),Math.max(0,num(entry.loopStartSec,0)),naturalSec(entry),!!liveClip.reverse,60/projectNow.bpm):null;
-    await __XenMultitrackRoundTrip.open(file,{songParts,beatsPerBar:projectNow.beatsPerBar||4,clipId:liveClip.id,trackId:liveTrack.id,materialId:liveClip.materialId,identity:__XenMultitrackRoundTrip.clipIdentity(liveClip),startBeat:liveClip.startBeat,bpm:projectNow.bpm,name,label:'\u2702 Multitrack Clip \u00b7 Track '+(projectNow.tracks.indexOf(liveTrack)+1)+' \u00b7 Bar '+(Math.floor(liveClip.startBeat/Math.max(.5,projectNow.beatsPerBar||4))+1)});
+    await __XenMultitrackRoundTrip.open(file,{materialRecipeJson,songParts,beatsPerBar:projectNow.beatsPerBar||4,clipId:liveClip.id,trackId:liveTrack.id,materialId:liveClip.materialId,identity:__XenMultitrackRoundTrip.clipIdentity(liveClip),startBeat:liveClip.startBeat,bpm:projectNow.bpm,name,label:'\u2702 Multitrack Clip \u00b7 Track '+(projectNow.tracks.indexOf(liveTrack)+1)+' \u00b7 Bar '+(Math.floor(liveClip.startBeat/Math.max(.5,projectNow.beatsPerBar||4))+1)});
    }catch(error){setStatus('Wave Editor handoff failed: '+String(error?.message||error));}
    finally{setBusy(false)}
   };
@@ -1055,7 +1063,7 @@ function XenMultitrackRoom(){
   {label:'Duplicate',key:'Ctrl+D',run:()=>duplicateClip(c.id)},{label:'Split at cursor',key:'S',run:()=>splitClip(c.id),disabled:!(cursor>c.startBeat&&cursor<c.startBeat+len(c))},
    {label:'Copy',key:'Ctrl+C',run:()=>copyClip(c.id)},
    {label:'Move to now (cursor)',run:()=>updClip(c.id,{startBeat:Math.max(0,snap(cursor))},'Clip moved to '+fmtPos(Math.max(0,snap(cursor)),bpb))},
-   {label:'Open in WAV Editor…',icon:'wave-editor',run:()=>void openClipInWave(t,c),disabled:busy},
+   (()=>{const ml=globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId);return {label:ml?'Open in WAV Editor ('+ml.layerCount+' Spectral Layer'+(ml.layerCount===1?'':'s')+')…':'Open in WAV Editor…',icon:'wave-editor',run:()=>void openClipInWave(t,c),disabled:busy}})(),
    {label:c.muted?'Unmute clip':'Mute clip',key:'M',run:()=>updClip(c.id,{muted:!c.muted},c.muted?'Clip unmuted':'Clip muted')},'-',
   {label:'Loop material ×2',run:()=>updClip(c.id,{lenBeats:len(c)*2,repeats:undefined},'Length '+len(c)*2+' beats')},{label:'Length = one material cycle',run:()=>updClip(c.id,{lenBeats:cyc(c),repeats:undefined},'Length reset')},
   ...fitItems(c),'-',
@@ -1169,9 +1177,10 @@ function XenMultitrackRoom(){
  const clipView=(t,ti,c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
   const bad=!e||a?.status==='error',state=!e?'source missing in library':a?.status==='error'?'cannot decode: '+a.error:a?.status==='ready'?'':'loading audio';
   const reps=[];for(let k=Math.ceil((c.inBeat+1e-9)/mb);(k*mb-c.inBeat)<L-1e-9&&reps.length<64;k++){const x=(k*mb-c.inBeat)*ppb;if(x>0)reps.push(u.jsx('span',{className:'rep',style:{left:x}},'r'+k))}
-  const name=e?(e.name||'material'):'missing material',color=COLORS[ti%COLORS.length],wi=warpInfo(c,t),st=c.stretch>0?c.stretch:1,tag=(Math.abs(st-1)>1e-9?' ⇔×'+(Math.round(st*100)/100):'')+(c.warp==='grain'?' ≈':'')+(c.warp==='synth'?' ♬':'')+(Math.abs(pitchCentsOf(c,t))>=.5?' ♪':'')+(c.reverse?' ◀':'');
-  return u.jsxs('button',{type:'button','data-clip':c.id,className:'clip'+(bad?' bad':'')+(c.muted?' muted':''),role:'option','aria-selected':group.length>1?group.includes(c.id):sel===c.id,style:{left:c.startBeat*ppb,width:w,'--c':color},
-   title:name+(state?' — '+state:'')+(wi?'\n'+wi:'')+(c.songParts?'\nSong parts: '+c.songParts.parts.map(q=>(q.n||q.l)+(q.subs?' ('+q.subs.map(r=>r.n||r.l).join(' ')+')':'')).join(' · '):'')+'\nDrag: move (also to another track) · Alt+drag: copy · upper half of an edge: trim / loop · lower half of an edge: stretch / compress · round handles: fade in / out · X: crossfade an overlap · right-click: options','aria-label':name+', '+t.name+', starts at '+fmtPos(c.startBeat,bpb)+', '+L+' beats'+(c.muted?', muted':'')+(state?', '+state:''),
+  const matLink=globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId);
+  const name=e?(e.name||'material'):'missing material',color=COLORS[ti%COLORS.length],wi=warpInfo(c,t),st=c.stretch>0?c.stretch:1,tag=(matLink?' ◈'+matLink.layerCount+'L':'')+(Math.abs(st-1)>1e-9?' ⇔×'+(Math.round(st*100)/100):'')+(c.warp==='grain'?' ≈':'')+(c.warp==='synth'?' ♬':'')+(Math.abs(pitchCentsOf(c,t))>=.5?' ♪':'')+(c.reverse?' ◀':'');
+  return u.jsxs('button',{type:'button','data-clip':c.id,'data-xmt-material-layers':matLink?String(matLink.layerCount):undefined,className:'clip'+(bad?' bad':'')+(c.muted?' muted':''),role:'option','aria-selected':group.length>1?group.includes(c.id):sel===c.id,style:{left:c.startBeat*ppb,width:w,'--c':color},
+   title:name+(state?' — '+state:'')+(matLink?'\nNon-destructive Spectral Layers linked: '+matLink.layerCount+' (right-click → Open in WAV Editor to edit layers)':'')+(wi?'\n'+wi:'')+(c.songParts?'\nSong parts: '+c.songParts.parts.map(q=>(q.n||q.l)+(q.subs?' ('+q.subs.map(r=>r.n||r.l).join(' ')+')':'')).join(' · '):'')+'\nDrag: move (also to another track) · Alt+drag: copy · upper half of an edge: trim / loop · lower half of an edge: stretch / compress · round handles: fade in / out · X: crossfade an overlap · right-click: options','aria-label':name+', '+t.name+', starts at '+fmtPos(c.startBeat,bpb)+', '+L+' beats'+(matLink?', '+matLink.layerCount+' linked spectral layers':'')+(c.muted?', muted':'')+(state?', '+state:''),
    onPointerDown:ev=>pointerDown(ev,t,c),onPointerMove:pointerMove,onPointerUp:pointerUp,onPointerCancel:pointerUp,onContextMenu:ev=>clipMenu(ev,t,c),onFocus:()=>{setSel(c.id);setTrackSel(t.id)},
    children:[u.jsx(ClipWave,{peaks:a?.peaks??null,inBeat:c.inBeat,len:L,mb,ppb,color,rev:!!c.reverse,fi:c.fadeIn,fo:c.fadeOut,fis:c.fadeInShape,fos:c.fadeOutShape}),c.songParts&&e?u.jsx(ClipParts,{sp:c.songParts,inBeat:c.inBeat,len:L,mb,ppb,a:Math.max(0,num(e.loopStartSec,0)),nat:naturalSec(e),rev:!!c.reverse}):null,u.jsx('span',{className:'nm',children:name+tag+(state?' · '+state:'')}),reps,
     u.jsx('span',{className:'eg l','data-edge':'l','aria-hidden':'true'}),u.jsx('span',{className:'eg r','data-edge':'r','aria-hidden':'true'}),

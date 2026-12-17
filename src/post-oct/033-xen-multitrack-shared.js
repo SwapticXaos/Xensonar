@@ -143,7 +143,7 @@ const __XenMultitrackRoundTrip=(()=>{
    // The Forge is lazily mounted. Reuse its canonical decoded-file handoff; never
    // create an alternate Wave Editor or hidden scratch document.
    let resolve,reject;const accepted=new Promise((yes,no)=>{resolve=yes;reject=no});
-   const request={file,claimed:false,roundTripToken:token,resolve,reject};
+   const request={file,claimed:false,roundTripToken:token,materialRecipeJson:meta.materialRecipeJson||null,resolve,reject};
    const bus=globalThis.__XenRoomBus;
    if(bus?.deliver){
     const delivered=await bus.deliver('forge:send-to-editor-file',request,{ttlMs:14400,signal:abortController?.signal});
@@ -166,11 +166,24 @@ const __XenMultitrackRoundTrip=(()=>{
   if(!editor.doc?.frames)throw Error('Wave Editor document is empty.');
   if(editor.nodes.length){await editor.applyChain();if(editor.nodes.length)throw Error('Effect rendering did not complete. No clip was replaced.');}
   if(!active||active.token!==current.token||!editor.doc?.frames)throw Error('Clip edit was cancelled.');
+  const hasSpectral=!!(editor.paint?.dirty&&!editor.paint?.bypassPreview);
+  let spectralPreviewCh=null,spectralRecipeJson=null,spectralLayerCount=0,spectralActiveLayers=0;
+  if(hasSpectral){
+   await editor.paint.ensureRendered?.();
+   spectralPreviewCh=editor.paint.previewChannels?.()||null;
+   spectralRecipeJson=editor.paint.exportRecipeJson?.()||null;
+   const layers=editor.paint.session?.layers||[];
+   spectralLayerCount=layers.length;
+   spectralActiveLayers=globalThis.__XenSpectralLayers?.effectiveLayers?.(layers)?.length??spectralLayerCount;
+  }
+  if(!active||active.token!==current.token||!editor.doc?.frames)throw Error('Clip edit was cancelled.');
   const doc=editor.doc,expectedDoc=doc;
   current.phase='saving';emit();
   try{
    const core=globalThis.__XenWaveCoreW01;if(!core?.encodeWav)throw Error('Wave WAV encoder unavailable.');
-   const bytes=core.encodeWav(doc,{format:'float32'}),blob=new Blob([bytes],{type:'audio/wav'});
+   const outDoc=spectralPreviewCh?{channels:spectralPreviewCh,sampleRate:doc.sampleRate,frames:doc.frames}:doc;
+   const bytes=core.encodeWav(outDoc,{format:'float32'}),blob=new Blob([bytes],{type:'audio/wav'});
+   const sourceBlob=(hasSpectral&&spectralRecipeJson)?new Blob([core.encodeWav(doc,{format:'float32'})],{type:'audio/wav'}):null;
    const result=await __XenMultitrackInbox.sendBlob({blob,name:current.name+' · edited',origin:'multitrack-wave-return',bpm:current.bpm,enqueue:false});
    if(active!==current||editor.doc!==expectedDoc)throw Error('Wave document changed while saving; the clip was not replaced.');
    const db=await __XenMultitrackInbox.db();let before=null,after=null;
@@ -196,10 +209,24 @@ const __XenMultitrackRoundTrip=(()=>{
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(req.error||tx.error||Error('Clip replacement was rejected.'));
     tx.onerror=()=>{};
    });
+   if(hasSpectral&&spectralRecipeJson&&globalThis.__XenMaterialStore?.saveMaterialLink){
+    await globalThis.__XenMaterialStore.saveMaterialLink({
+     materialId:result.entry.id,
+     name:current.name,
+     layerCount:spectralLayerCount,
+     activeLayerCount:spectralActiveLayers,
+     sampleRate:doc.sampleRate,
+     frames:doc.frames,
+     C:doc.channels.length,
+     recipeJson:spectralRecipeJson,
+     sourceBlob,
+    });
+    try{await editor.paint?.clearAutoSavedDraft?.()}catch{}
+   }
    try{editor.cleanRevision=doc.revision}catch{}
    receipt={before,clipId:current.clipId,trackId:current.trackId,startBeat:current.startBeat,newMaterialId:result.entry.id};
    active=null;lastError='';emit();navigate('MULTITRACK');
-   return {materialId:result.entry.id,clipId:current.clipId};
+   return {materialId:result.entry.id,clipId:current.clipId,linkedLayers:spectralLayerCount};
   }catch(error){if(active===current){current.phase='editing';emit()}throw error}
  }
  /* MT-SONGPARTS-02: the clip's song parts for the Wave Editor strip while a clip is open there (seconds of the rendered clip, project tempo and bar) */

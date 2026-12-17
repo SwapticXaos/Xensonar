@@ -3191,6 +3191,102 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
  gap:5px;
  margin-left:auto;
 }
+.xwe-recipe-lib-drawer{
+ border-top:1px solid rgba(56,189,248,.18);
+ background:rgba(6,10,21,.92);
+ padding:8px 10px 9px;
+ display:flex;
+ flex-direction:column;
+ gap:7px;
+}
+.xwe-recipe-lib-drawer[hidden]{
+ display:none;
+}
+.xwe-recipe-lib-savebar{
+ display:flex;
+ align-items:center;
+ gap:6px;
+}
+.xwe-recipe-lib-input{
+ flex:1 1 auto;
+ min-width:140px;
+ height:26px;
+ padding:0 9px;
+ border-radius:6px;
+ border:1px solid rgba(148,163,184,.28);
+ background:rgba(15,23,42,.85);
+ color:#f1f5f9;
+ font:500 11.5px/1 system-ui,-apple-system,sans-serif;
+ outline:none;
+}
+.xwe-recipe-lib-input:focus{
+ border-color:#38bdf8;
+ box-shadow:0 0 0 2px rgba(56,189,248,.22);
+}
+.xwe-recipe-lib-input::placeholder{
+ color:#64748b;
+}
+.xwe-recipe-lib-list{
+ display:flex;
+ flex-direction:column;
+ gap:4px;
+ max-height:152px;
+ overflow-y:auto;
+}
+.xwe-recipe-lib-empty{
+ font:500 11px/1.35 system-ui,-apple-system,sans-serif;
+ color:#94a3b8;
+ padding:4px 2px;
+}
+.xwe-recipe-lib-row{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ padding:5px 8px;
+ border-radius:6px;
+ border:1px solid rgba(148,163,184,.16);
+ background:rgba(15,23,42,.68);
+}
+.xwe-recipe-lib-row:hover{
+ border-color:rgba(56,189,248,.35);
+ background:rgba(15,23,42,.9);
+}
+.xwe-recipe-lib-info{
+ display:flex;
+ align-items:baseline;
+ gap:8px;
+ min-width:0;
+ flex:1 1 auto;
+}
+.xwe-recipe-lib-name{
+ font:600 11.5px/1.2 system-ui,-apple-system,sans-serif;
+ color:#e2e8f0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.xwe-recipe-lib-meta{
+ font:500 10.5px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+ color:#7dd3fc;
+ white-space:nowrap;
+ flex-shrink:0;
+}
+.xwe-recipe-lib-acts{
+ display:inline-flex;
+ align-items:center;
+ gap:5px;
+ flex-shrink:0;
+}
+.xwe-recipe-apply-btn{
+ border-color:rgba(56,189,248,.45);
+ color:#bae6fd;
+}
+.xwe-recipe-apply-btn:hover:not(:disabled){
+ border-color:#38bdf8;
+ background:rgba(56,189,248,.22);
+ color:#f0f9ff;
+}
 @media(max-width:760px){
  .xwe-layer-row{
   grid-template-columns:4px auto auto auto 1fr auto;

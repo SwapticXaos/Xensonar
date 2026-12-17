@@ -3199,9 +3199,16 @@ class Editor{
   const secRooms=$('div',{class:'xwe-send-section'});
   secRooms.append($('div',{class:'xwe-send-section-title'},'Rooms & Tracks'));
   const scope=()=>this.sendScope==='full'?'full':'mask';
-  const rowStable=makeRow('stable-loop','Send as Stable Loop','Material Track · Live Room','amber','sendStable',()=>bridge?.sendStableLoop?.(scope()));
-  const rowPink=makeRow('pink-track','Send as Pink Track','Melodic Loop · direct audio lane','pink','sendPink',()=>bridge?.sendPinkTrack?.(scope()));
-  const rowRoot=makeRow('root-follow','Use as Root Follow Loop','Root Follow · harmonic anchor','violet','sendRoot',()=>bridge?.sendRootFollow?.(scope()));
+  const prepSpectralSend=async(fn)=>{
+   if(this.paint?.dirty&&!this.paint?.bypassPreview){
+    await this.paint.ensureRendered?.();
+    void this.paint.flushAutoSaveDraft?.();
+   }
+   return fn?.();
+  };
+  const rowStable=makeRow('stable-loop','Send as Stable Loop','Material Track · Live Room','amber','sendStable',()=>prepSpectralSend(()=>bridge?.sendStableLoop?.(scope())));
+  const rowPink=makeRow('pink-track','Send as Pink Track','Melodic Loop · direct audio lane','pink','sendPink',()=>prepSpectralSend(()=>bridge?.sendPinkTrack?.(scope())));
+  const rowRoot=makeRow('root-follow','Use as Root Follow Loop','Root Follow · harmonic anchor','violet','sendRoot',()=>prepSpectralSend(()=>bridge?.sendRootFollow?.(scope())));
   const rowMt=makeRow('multitrack','Send to Multitrack','Room V · new track','sky','sendMultitrack',()=>scope()==='full'?this.sendToMultitrack():this.sendMaskToMultitrack());
   secRooms.append(rowStable.btn,rowPink.btn,rowRoot.btn,rowMt.btn);
 
@@ -3415,7 +3422,54 @@ class Editor{
    try{const result=await flow.apply(this);this.setStatus('Clip '+result.clipId+' updated. Returning to Multitrack.');this.close();}
    catch(error){this.setStatus('Return failed: '+String(error?.message||error));}
    finally{if(btn)btn.disabled=false;this.refreshRoundTripButton()}}
- async sendToMultitrack(){const inbox=globalThis.__XenMultitrackInbox;if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}if(!this.doc?.frames){this.setStatus('No audio to send.');return false}this.setStatus('Sending full track to Multitrack…');try{const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));/* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,this.doc.frames/this.doc.sampleRate)??null);const r=await inbox.send({channels:this.doc.channels,sampleRate:this.doc.sampleRate,name,origin:'wave-editor',songParts});this.setStatus('Sent full track to Multitrack as a new track'+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(this.nodes.length?' Unapplied FX chain was not included: use Apply / Bake first.':''));return true}catch(error){this.setStatus('Send Full Track to Multitrack failed: '+error.message);throw error}}
+ async sendToMultitrack(){
+  const inbox=globalThis.__XenMultitrackInbox;
+  if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}
+  if(!this.doc?.frames){this.setStatus('No audio to send.');return false}
+  this.setStatus('Sending full track to Multitrack…');
+  try{
+   const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));
+   const hasSpectral=!!(this.activeWorkspace!=='scratch'&&this.paint?.dirty&&!this.paint?.bypassPreview);
+   let outChannels=this.doc.channels,recipeJson=null,layerCount=0,activeLayerCount=0,sourceBlob=null;
+   if(hasSpectral){
+    this.setStatus('Rendering non-destructive Spectral Layers for Multitrack…');
+    await this.paint.ensureRendered?.();
+    const previewCh=this.paint.previewChannels?.();
+    if(previewCh&&previewCh.length)outChannels=previewCh;
+    recipeJson=this.paint.exportRecipeJson?.()||null;
+    const layers=this.paint.session?.layers||[];
+    layerCount=layers.length;
+    activeLayerCount=root.__XenSpectralLayers?.effectiveLayers?.(layers)?.length??layerCount;
+    if(recipeJson&&root.__XenWaveCoreW01?.encodeWav){
+     const rawBytes=root.__XenWaveCoreW01.encodeWav(this.doc,{format:'float32'});
+     sourceBlob=new Blob([rawBytes],{type:'audio/wav'});
+    }
+   }
+   /* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */
+   const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,this.doc.frames/this.doc.sampleRate)??null);
+   const r=await inbox.send({channels:outChannels,sampleRate:this.doc.sampleRate,name,origin:'wave-editor',songParts});
+   let linkedLayers=0;
+   if(hasSpectral&&recipeJson&&r?.entry?.id&&root.__XenMaterialStore?.saveMaterialLink){
+    await root.__XenMaterialStore.saveMaterialLink({
+     materialId:r.entry.id,
+     name,
+     layerCount,
+     activeLayerCount,
+     sampleRate:this.doc.sampleRate,
+     frames:this.doc.frames,
+     C:this.doc.channels.length,
+     recipeJson,
+     sourceBlob,
+    });
+    linkedLayers=layerCount;
+   }
+   this.setStatus('Sent full track to Multitrack as a new track'+(linkedLayers?' with '+linkedLayers+' non-destructive spectral layer'+(linkedLayers===1?'':'s')+' linked':'')+(songParts?' with its '+songParts.parts.length+' song parts':'')+(r.sourceBpm?' · '+r.sourceBpm+' BPM detected':' · original speed')+'. Open Room V to see it.'+(this.nodes.length?' Unapplied FX chain was not included: use Apply / Bake first.':''));
+   return true;
+  }catch(error){
+   this.setStatus('Send Full Track to Multitrack failed: '+error.message);
+   throw error;
+  }
+ }
  async sendMaskToMultitrack(){
   const inbox=globalThis.__XenMultitrackInbox;
   if(!inbox){this.setStatus('Multitrack is not available in this build.');return false}
@@ -3423,8 +3477,14 @@ class Editor{
   if(!doc?.frames){this.setStatus('No audio to send.');return false}
   const start=clamp(Math.floor(doc.selection?.start??0),0,doc.frames),end=clamp(Math.ceil(doc.selection?.end??0),0,doc.frames);
   if(end<=start){this.setStatus('Select a purple mask range first to send only the mask to Multitrack.');return false}
+  let srcChannels=doc.channels;
+  if(this.activeWorkspace!=='scratch'&&this.paint?.dirty&&!this.paint?.bypassPreview){
+   await this.paint.ensureRendered?.();
+   const previewCh=this.paint.previewChannels?.();
+   if(previewCh&&previewCh.length)srcChannels=previewCh;
+  }
   const sr=doc.sampleRate||44100,frames=end-start,fade=Math.min(Math.round(sr*.003),frames>>2);
-  const sliced=doc.channels.map(ch=>{
+  const sliced=srcChannels.map(ch=>{
    const out=ch.slice(start,end);
    if(start>0)for(let i=0;i<fade;i++)out[i]*=(i+.5)/fade;
    if(end<doc.frames)for(let i=0;i<fade;i++)out[frames-1-i]*=(i+.5)/fade;
@@ -3435,7 +3495,7 @@ class Editor{
   this.setStatus('Sending purple mask selection to Multitrack…');
   try{
    const r=await inbox.send({channels:sliced,sampleRate:sr,name,origin:'wave-editor-mask',songParts:null});
-   this.setStatus(`Sent purple mask (${fmt(frames/sr,2)} s) to Multitrack`+(r?.sourceBpm?' · '+r.sourceBpm+' BPM detected':'')+'. Open Room V to see it.'+(this.nodes?.length||this.paint?.dirty?' Unbaked edits were not included: use Apply / Bake first.':''));
+   this.setStatus(`Sent purple mask (${fmt(frames/sr,2)} s) to Multitrack`+(r?.sourceBpm?' · '+r.sourceBpm+' BPM detected':'')+'. Open Room V to see it.'+(this.nodes?.length?' Unbaked FX edits were not included: use Apply / Bake first.':''));
    return true;
   }catch(error){
    this.setStatus('Send Mask to Multitrack failed: '+(error?.message||error));

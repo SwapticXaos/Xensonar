@@ -3307,6 +3307,12 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
      const find=()=>{
       const editor=editors().find(instance=>instance.doc&&!previousIds.has(instance.doc.id));
       if(editor){editor.open();if(editor.overlay){if(request.roundTripToken&&!globalThis.__XenMultitrackRoundTrip?.bind(editor,request.roundTripToken)){reject(Error('The Wave Editor source did not match the requested Multitrack clip.'));return}
+       if(request.materialRecipeJson){
+        try{
+         editor.setViewMode?.('spectral');
+         editor.paint?.importRecipeJson?.(request.materialRecipeJson,{silentUndo:true,openDock:true,skipAutoSave:true,statusText:'Restored linked non-destructive Spectral Layers from Multitrack clip.'});
+        }catch(err){console.warn('[Wave Editor] linked material recipe restore failed:',err)}
+       }
        // ROOM4-03c: arrive with the blue mask bar at the top edge (the 'Wave Editor / Source options' row scrolls out).
        if(request.roundTripToken||request.scrollToEditor){const top=()=>{const c=editor.options?.overviewCanvas||editor.options?.detailCanvas;if(!c?.isConnected)return;window.scrollBy({top:c.getBoundingClientRect().top-2,behavior:'auto'})};requestAnimationFrame(()=>requestAnimationFrame(top));setTimeout(top,350)}
        resolve();return}
