@@ -901,7 +901,18 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
     const double maxHz = std::min (16000.0, sr * 0.46);
     const double span = std::log (maxHz / minHz);
     const double binHz = sr / N;
-    const int envW = std::max (2, static_cast<int> (std::round ((R - 1) * (std::log (2.0) / 5.0) / span)));
+    const int maxEnvWidth = std::max (2, static_cast<int> (std::round ((R - 1) * (std::log (2.0) / 5.0) / span)));
+    // Keep the original proportional smoothing at low frequencies, but
+    // limit the growth of its Hz bandwidth at higher formants. A two-row
+    // floor avoids collapsing onto individual FFT bins. Both envelopes use
+    // the same resolution and retain the existing gain and RMS limits.
+    std::vector<int> envWidth (R);
+    for (int r = 0; r < R; ++r)
+    {
+        const double hz = minHz * std::exp (static_cast<double> (r) / (R - 1) * span);
+        const int radius = static_cast<int> (std::round ((R - 1) * std::log1p (220.0 / hz) / span));
+        envWidth[r] = std::clamp (radius, 2, maxEnvWidth);
+    }
     const FftPlan plan (N);
 
     std::vector<double> w (N);
@@ -940,7 +951,6 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
     auto renderRange = [&] (int outBegin, int outEnd, int frameBegin, int frameEnd)
     {
         std::vector<double> raw (R), tmp (R), cs (R + 1);
-        std::vector<int> dq (R);
         auto envOf = [&] (const std::vector<double>& mag, std::vector<double>& out)
         {
             std::fill (raw.begin(), raw.end(), -1e9);
@@ -960,29 +970,18 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
                 }
                 raw[r] = std::log (raw[r] > 1e-9 ? raw[r] : 1e-9);
             }
-            int hd = 0, tl = 0;
-            for (int j = 0; j <= envW && j < R; ++j)
-            {
-                while (tl > hd && raw[dq[tl - 1]] <= raw[j]) --tl;
-                dq[tl++] = j;
-            }
             for (int r = 0; r < R; ++r)
             {
-                const int add = r + envW;
-                if (add > envW && add < R)
-                {
-                    while (tl > hd && raw[dq[tl - 1]] <= raw[add]) --tl;
-                    dq[tl++] = add;
-                }
-                if (dq[hd] < r - envW) ++hd;
-                tmp[r] = raw[dq[hd]];
+                const int lo = std::max (0, r - envWidth[r]);
+                const int hi = std::min (R - 1, r + envWidth[r]);
+                tmp[r] = *std::max_element (raw.begin() + lo, raw.begin() + hi + 1);
             }
             cs[0] = 0.0;
             for (int r = 0; r < R; ++r) cs[r + 1] = cs[r] + tmp[r];
             for (int r = 0; r < R; ++r)
             {
-                const int lo = r > envW ? r - envW : 0;
-                const int hi = r + envW < R - 1 ? r + envW : R - 1;
+                const int lo = std::max (0, r - envWidth[r]);
+                const int hi = std::min (R - 1, r + envWidth[r]);
                 out[r] = (cs[hi + 1] - cs[lo]) / static_cast<double> (hi - lo + 1);
             }
         };
