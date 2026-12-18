@@ -9,7 +9,9 @@
 //    decodeBase64Exact (RT-safe) so no new RT allocations are introduced.
 
 #include <array>
+#include <clocale>
 #include <cmath>
+#include <cstdio>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -17,11 +19,40 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#if defined(__APPLE__)
+#include <xlocale.h>
+#endif
 
 namespace xg
 {
 namespace json
 {
+// Locale-independent ASCII floating-point parsing & formatting (POSIX C locale).
+// Prevents comma-decimal locales (e.g. de_DE.UTF-8 initialized by GTK/WebKitGTK)
+// from breaking JSON command parsing or emitting invalid JSON decimals like "0,5".
+inline double parseDoubleC (const char* s, char** endOut) noexcept
+{
+#if defined(_MSC_VER)
+    static const _locale_t cLoc = _create_locale (LC_NUMERIC, "C");
+    return cLoc ? _strtod_l (s, endOut, cLoc) : std::strtod (s, endOut);
+#elif defined(__APPLE__) || defined(__linux__) || defined(__unix__)
+    static const locale_t cLoc = newlocale (LC_NUMERIC_MASK, "C", (locale_t) 0);
+    return cLoc ? strtod_l (s, endOut, cLoc) : std::strtod (s, endOut);
+#else
+    return std::strtod (s, endOut);
+#endif
+}
+
+inline int formatDoubleC (char* buf, size_t cap, const char* fmt, double v) noexcept
+{
+    const int n = std::snprintf (buf, cap, fmt, v);
+    if (n <= 0) return n;
+    const size_t lim = static_cast<size_t> (n) < cap ? static_cast<size_t> (n) : (cap > 0 ? cap - 1 : 0);
+    for (size_t i = 0; i < lim; ++i)
+        if (buf[i] == ',') buf[i] = '.';
+    return n;
+}
+
 struct ParseOptions
 {
     size_t maxDepth = 64;
@@ -310,7 +341,7 @@ struct Reader
                 if (p >= end || *p < '0' || *p > '9') { ok = false; return j; }
                 while (p < end && *p >= '0' && *p <= '9') ++p;
             }
-            // Copy into small stack buffer (or fallback string) so strtod is bounded to [numStart, p).
+            // Copy into small stack buffer (or fallback string) so parseDoubleC is bounded to [numStart, p).
             const size_t len = static_cast<size_t> (p - numStart);
             double parsed = 0.0;
             char* e = nullptr;
@@ -319,13 +350,13 @@ struct Reader
                 char buf[128];
                 std::memcpy (buf, numStart, len);
                 buf[len] = '\0';
-                parsed = std::strtod (buf, &e);
+                parsed = parseDoubleC (buf, &e);
                 if (e != buf + len) { ok = false; return j; }
             }
             else
             {
                 std::string tmp (numStart, len);
-                parsed = std::strtod (tmp.c_str(), &e);
+                parsed = parseDoubleC (tmp.c_str(), &e);
                 if (e != tmp.c_str() + len) { ok = false; return j; }
             }
             if (! std::isfinite (parsed)) { ok = false; return j; }

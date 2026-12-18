@@ -182,9 +182,10 @@ function clearDirtySpans(graph){
  if(graph&&graph.dirtyByLayer)graph.dirtyByLayer.clear();
 }
 
-/** Deterministic fingerprint of Wave Editor Post-FX stages, params, automation, and bypass state. */
-function computeFxChainSignature(nodes=[],bypass=false){
- if(!Array.isArray(nodes)||!nodes.length)return bypass?'fx:bypass:empty':'fx:none';
+/** Deterministic fingerprint of Wave Editor Post-FX stages, params, automation, tailMode, and bypass state. */
+function computeFxChainSignature(nodes=[],bypass=false,tailMode=''){
+ const tm=tailMode?`:t=${String(tailMode)}`:'';
+ if(!Array.isArray(nodes)||!nodes.length)return (bypass?'fx:bypass:empty':'fx:none')+tm;
  const parts=[];
  for(let i=0;i<nodes.length;i++){
   const n=nodes[i];
@@ -194,6 +195,12 @@ function computeFxChainSignature(nodes=[],bypass=false){
   const params=n.params&&typeof n.params==='object'
    ?Object.keys(n.params).sort().map(k=>`${k}=${n.params[k]}`).join(',')
    :'';
+  let extra='';
+  if(type==='vstPlugin'){
+   extra=`|vst:${String(n.pluginId||'')}:${Number(n.vstStateRev)||0}:${typeof n.stateB64==='string'?fnv1a32(n.stateB64):0}`;
+  }else if(type==='liveRoomEQ'){
+   extra=`|eq:${Number(n.eqRev)||0}:${n.eqSnapshot?fnv1a32(JSON.stringify(n.eqSnapshot)):0}`;
+  }
   let auto='';
   if(n.automation&&typeof n.automation==='object'){
    const aKeys=Object.keys(n.automation).sort();
@@ -205,10 +212,10 @@ function computeFxChainSignature(nodes=[],bypass=false){
   }
   const ch=Array.isArray(n.channels)?n.channels.join(','):String(n.channels||'all');
   const rng=n.targetRange?`${Math.round(Number(n.targetRange.start)||0)}-${Math.round(Number(n.targetRange.end)||0)}`:'';
-  parts.push(`${type}:${en}:${ch}:${rng}:[${params}]:{${auto}}`);
+  parts.push(`${type}:${en}:${ch}:${rng}:[${params}]:{${auto}}${extra}`);
  }
- if(!parts.length)return bypass?'fx:bypass:empty':'fx:none';
- return `fx:${bypass?'b':'a'}:${parts.length}:${fnv1a32(parts.join('||'))}`;
+ if(!parts.length)return (bypass?'fx:bypass:empty':'fx:none')+tm;
+ return `fx:${bypass?'b':'a'}:${parts.length}:${fnv1a32(parts.join('||')+tm)}`;
 }
 
 /** Serialize portable Wave Editor Post-FX stages into a JSON-safe, length-agnostic recipe payload.
@@ -248,9 +255,10 @@ function serializeFxChain(nodes=[],{frames=0,bypass=false,tailMode='extend'}={})
      const val=Number(pt?.value);
      if(!Number.isFinite(val))continue;
      const fr=Number(pt?.frame);
+     const frRound=Math.round(Number.isFinite(fr)?fr:rStart);
      const t=Number.isFinite(pt?.t)
       ?clamp(Number(pt.t),0,1)
-      :clamp((Math.round(Number.isFinite(fr)?fr:rStart)-rStart)/span,0,1);
+      :(span>1&&frRound>=rEnd-1?1:clamp((frRound-rStart)/span,0,1));
      pts.push({t:Math.round(t*1e6)/1e6,value:Math.round(val*1e6)/1e6});
     }
     if(pts.length){
@@ -259,14 +267,21 @@ function serializeFxChain(nodes=[],{frames=0,bypass=false,tailMode='extend'}={})
    }
   }
   const channels=Array.isArray(n.channels)?n.channels.map(c=>Number(c)).filter(Number.isFinite):n.channels??'all';
-  stages.push({
+  const stage={
    type,
    enabled:n.enabled!==false,
    params,
    automation,
    channels,
    version:Math.max(1,Math.round(Number(n.version)||1)),
-  });
+  };
+  if(n.targetRange&&totalFrames>1&&(rStart>0||rEnd<totalFrames)){
+   stage.rangeFrac=[
+    Math.round(clamp(rStart/totalFrames,0,1)*1e6)/1e6,
+    Math.round(clamp(rEnd/totalFrames,0,1)*1e6)/1e6,
+   ];
+  }
+  stages.push(stage);
  }
  return {
   bypass:!!bypass,
@@ -278,7 +293,7 @@ function serializeFxChain(nodes=[],{frames=0,bypass=false,tailMode='extend'}={})
 
 /** Reconstruct live Wave Editor FX nodes from either the structured `serializeFxChain` object
     or a legacy stage array, adapting targetRange & normalized automation to the target clip. */
-function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,nextId=null}={}){
+function deserializeFxChain(fxData,{frames=0,selection=null,channelCount=2,registryTypes=null,nextId=null}={}){
  const isObj=fxData&&!Array.isArray(fxData)&&typeof fxData==='object';
  const rawStages=isObj
   ?(Array.isArray(fxData.stages)?fxData.stages:[])
@@ -286,11 +301,12 @@ function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,n
  const bypass=isObj?!!fxData.bypass:false;
  const tailMode=isObj&&typeof fxData.tailMode==='string'?fxData.tailMode:'extend';
  const totalFrames=Math.max(1,Math.round(Number(frames)||1));
- const selStart=selection&&Number.isFinite(selection.start)?clamp(Math.round(selection.start),0,Math.max(0,totalFrames-1)):0;
- const selEnd=selection&&Number.isFinite(selection.end)&&selection.end>selStart
+ const chCount=Math.max(1,Math.round(Number(channelCount)||2));
+ const hasExplicitSel=!!(selection&&Number.isFinite(selection.start)&&Number.isFinite(selection.end)&&selection.end>selection.start);
+ const selStart=hasExplicitSel?clamp(Math.round(selection.start),0,Math.max(0,totalFrames-1)):0;
+ const selEnd=hasExplicitSel
   ?clamp(Math.round(selection.end),selStart+1,totalFrames)
   :totalFrames;
- const span=Math.max(1,selEnd-selStart);
  const allowed=registryTypes instanceof Set?registryTypes:(Array.isArray(registryTypes)?new Set(registryTypes):null);
  let localId=0;
  const makeId=typeof nextId==='function'?nextId:()=>`fx-rec-${++localId}`;
@@ -301,6 +317,12 @@ function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,n
   const type=String(st.type);
   if(NON_PORTABLE_FX_TYPES.has(type))continue;
   if(allowed&&!allowed.has(type))continue;
+  let stStart=selStart,stEnd=selEnd;
+  if(!hasExplicitSel&&Array.isArray(st.rangeFrac)&&st.rangeFrac.length===2&&Number.isFinite(st.rangeFrac[0])&&Number.isFinite(st.rangeFrac[1])&&st.rangeFrac[1]>st.rangeFrac[0]){
+   stStart=clamp(Math.round(clamp(st.rangeFrac[0],0,1)*totalFrames),0,Math.max(0,totalFrames-1));
+   stEnd=clamp(Math.round(clamp(st.rangeFrac[1],0,1)*totalFrames),stStart+1,totalFrames);
+  }
+  const span=Math.max(1,stEnd-stStart);
   const params={};
   if(st.params&&typeof st.params==='object'){
    for(const [k,v] of Object.entries(st.params)){
@@ -318,11 +340,11 @@ function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,n
      if(!Number.isFinite(val))continue;
      let frame;
      if(Number.isFinite(pt?.t)){
-      frame=Math.round(selStart+clamp(Number(pt.t),0,1)*(span-1));
+      frame=Math.round(stStart+clamp(Number(pt.t),0,1)*Math.max(0,span-1));
      }else if(Number.isFinite(pt?.frame)){
-      frame=clamp(Math.round(Number(pt.frame)),selStart,Math.max(selStart,selEnd-1));
+      frame=clamp(Math.round(Number(pt.frame)),stStart,Math.max(stStart,stEnd-1));
      }else{
-      frame=selStart;
+      frame=stStart;
      }
      pts.push({frame,value:val});
     }
@@ -332,14 +354,21 @@ function deserializeFxChain(fxData,{frames=0,selection=null,registryTypes=null,n
    }
   }
   const enabled=st.enabled!==undefined?st.enabled!==false:(st.bypass!==undefined?!st.bypass:true);
-  const channels=Array.isArray(st.channels)?st.channels.slice():(st.channels??'all');
+  let channels=Array.isArray(st.channels)?st.channels.slice():(st.channels??'all');
+  if(chCount<2){
+   if(channels==='R'||channels==='r')channels='all';
+   else if(Array.isArray(channels)){
+    const valid=channels.filter(c=>Number.isFinite(c)&&c>=0&&c<chCount);
+    channels=valid.length?valid:'all';
+   }
+  }
   nodes.push({
    id:String(makeId(type,i)),
    type,
    enabled,
    params,
    automation,
-   targetRange:{start:selStart,end:selEnd},
+   targetRange:{start:stStart,end:stEnd},
    channels,
    version:Math.max(1,Math.round(Number(st.version)||1)),
   });
@@ -518,9 +547,16 @@ function planEvaluation(graph,{layers=[],renderParams={},renderParamsKey=null,ch
      const {a,b,hop,N,layFirst}=graph.source;
      const subA=clamp(Math.floor(layFirst+p0*hop),a,b);
      const subB=clamp(Math.ceil(layFirst+p1*hop+N),subA,b);
+     // core.render() tapers the outer N + TAPER*hop (~3072) samples at each edge back to dry audio.
+     // Expand the render window by taperPad = N + 3*hop on interior boundaries and trim the guard
+     // before splicing so the spliced patch is 100% wet (tau === 1) across the entire crossfade.
+     const taperPad=N+hop*3;
+     const renderA=subA>a?Math.max(a,subA-taperPad):a;
+     const renderB=subB<b?Math.min(b,subB+taperPad):b;
      const totalSamples=Math.max(1,b-a);
      const patchSamples=subB-subA;
-     const sampleRatio=patchSamples/totalSamples;
+     const renderSamples=renderB-renderA;
+     const sampleRatio=renderSamples/totalSamples;
      if(patchSamples>=N&&sampleRatio<=0.85){
       const fadeSamples=Math.min(Math.round(hop*2),Math.floor(patchSamples/6));
       const reusedFraction=clamp(1-sampleRatio,0,1);
@@ -532,7 +568,16 @@ function planEvaluation(graph,{layers=[],renderParams={},renderParamsKey=null,ch
        renderParamsKey:paramsKey,
        baseEntry:graph.lastRender,
        spanCols:{c0:p0,c1:p1},
-       sampleRange:{a:subA,b:subB,offsetSamples:subA-a,length:patchSamples},
+       sampleRange:{
+        a:subA,
+        b:subB,
+        renderA,
+        renderB,
+        trimLeft:subA-renderA,
+        trimRight:renderB-subB,
+        offsetSamples:subA-a,
+        length:patchSamples,
+       },
        fadeSamples,
        reusedFraction,
        reason:'localized-column-dirty',

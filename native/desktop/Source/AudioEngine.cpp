@@ -140,7 +140,7 @@ bool AudioEngine::ensureAudioDeviceOpen()
 
 void AudioEngine::openAudioDeviceNow()
 {
-    if (audioDeviceOpened.exchange (true, std::memory_order_acq_rel))
+    if (audioDeviceOpened.load (std::memory_order_acquire))
         return;
 
     // Device: restore the user's choice, else the system default output. No input is opened by default: nothing in the
@@ -160,6 +160,13 @@ void AudioEngine::openAudioDeviceNow()
     const auto initError = deviceManager.initialise (2, 2, deviceXml.get(), true);
     xenLog ("audio device: " + (initError.isNotEmpty() ? "error " + initError
                                 : deviceManager.getCurrentAudioDevice() != nullptr ? deviceManager.getCurrentAudioDevice()->getName() : juce::String ("none")));
+    if (deviceManager.getCurrentAudioDevice() == nullptr)
+    {
+        // Leave audioDeviceOpened = false so later ensureAudioDeviceOpen() calls can retry
+        // after a transient ALSA contention or device hot-plug.
+        audioDeviceOpenQueued.store (false, std::memory_order_release);
+        return;
+    }
     if (deviceXml == nullptr || ! deviceXml->hasAttribute ("audioInputDeviceName"))
     {
         auto setup = deviceManager.getAudioDeviceSetup();
@@ -233,6 +240,12 @@ void AudioEngine::openAudioDeviceNow()
     deviceManager.addChangeListener (this);
     deviceWatch = std::make_unique<DeviceWatch> (*this);
     deviceManager.addAudioCallback (&player);
+    audioDeviceOpened.store (true, std::memory_order_release);
+    audioDeviceOpenQueued.store (false, std::memory_order_release);
+    // Now that AudioProcessorPlayer::audioDeviceAboutToStart() has configured graph I/O channels,
+    // rebuild graph connections so meterNode -> audioOutNode is actually linked (fixes silent rack on deferred init).
+    rebuildConnections();
+    if (onRackChanged) onRackChanged();
 }
 
 AudioEngine::~AudioEngine()
@@ -433,7 +446,10 @@ void AudioEngine::rebuildConnections()
     {
         const int a = outs (from), b = ins (to);
         if (a == 0 || b == 0) return;
-        for (int ch = 0; ch < juce::jmax (2, b) && ch < b; ++ch)
+        // Connect only the stereo main bus (channels 0..1); never fan out Master Right
+        // into external sidechain/aux input buses (channels 2+) of insert plugins.
+        const int mainCh = juce::jmin (2, b);
+        for (int ch = 0; ch < mainCh; ++ch)
             graph.addConnection ({ { from, juce::jmin (ch, a - 1) }, { to, ch } });   // mono sources feed both sides
     };
 

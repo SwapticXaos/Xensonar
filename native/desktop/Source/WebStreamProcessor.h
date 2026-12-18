@@ -70,6 +70,7 @@ private:
     Stream* streamFor (const juce::String& id);
     void render (Stream&, juce::AudioBuffer<float>& out, int numSamples);
 
+    mutable std::mutex idMutex;                              // guards Stream::id between HTTP push and message-thread getStats
     std::array<Stream, maxStreams> streams;
     juce::AudioBuffer<float> scratch;
     double deviceRate = 48000.0;

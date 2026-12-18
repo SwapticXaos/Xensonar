@@ -169,28 +169,59 @@ public:
 
         Subtask() = default;
         explicit Subtask (std::shared_ptr<State> s) : state (std::move (s)) {}
+        Subtask (const Subtask&) = delete;
+        Subtask& operator= (const Subtask&) = delete;
+        Subtask (Subtask&&) noexcept = default;
+        Subtask& operator= (Subtask&& other) noexcept
+        {
+            if (this != &other)
+            {
+                waitAndDiscard();
+                state = std::move (other.state);
+            }
+            return *this;
+        }
+        ~Subtask()
+        {
+            // Exception-safe RAII join: if an exception unwinds before get() is called,
+            // cancel unstarted work or wait for an already-running worker so stack-captured
+            // references in the task lambda are never destroyed while the worker runs.
+            waitAndDiscard();
+        }
         bool valid() const noexcept { return state != nullptr; }
 
         R get()
         {
             if (! state) return R {};
+            auto st = std::move (state);
             int expected = 0;
-            if (state->phase.compare_exchange_strong (expected, 1, std::memory_order_acq_rel))
+            if (st->phase.compare_exchange_strong (expected, 1, std::memory_order_acq_rel))
             {
                 // Pool had no spare worker yet: execute inline under a budget slot (re-entrant if nested).
-                SlotGuard g (*state->pool, state->prio);
-                state->run (true);
+                SlotGuard g (*st->pool, st->prio);
+                st->run (true);
             }
             else
             {
-                std::unique_lock<std::mutex> lk (state->doneMu);
-                state->doneCv.wait (lk, [&] { return state->phase.load (std::memory_order_acquire) == 2; });
+                std::unique_lock<std::mutex> lk (st->doneMu);
+                st->doneCv.wait (lk, [&] { return st->phase.load (std::memory_order_acquire) == 2; });
             }
-            if (state->error) std::rethrow_exception (state->error);
-            return std::move (*state->value);
+            if (st->error) std::rethrow_exception (st->error);
+            return std::move (*st->value);
         }
 
     private:
+        void waitAndDiscard() noexcept
+        {
+            if (! state) return;
+            auto st = std::move (state);
+            int expected = 0;
+            if (st->phase.compare_exchange_strong (expected, 2, std::memory_order_acq_rel))
+                return; // claimed before any worker started it
+            std::unique_lock<std::mutex> lk (st->doneMu);
+            st->doneCv.wait (lk, [&] { return st->phase.load (std::memory_order_acquire) == 2; });
+        }
+
         std::shared_ptr<State> state;
     };
 
@@ -360,7 +391,7 @@ private:
         OfflinePriority prio = OfflinePriority::Export;
     };
 
-    static int& threadSlotDepth (const OfflinePool* pool) noexcept
+    static int& threadSlotDepth (const OfflinePool* pool)
     {
         struct SlotState
         {
@@ -456,7 +487,10 @@ private:
             if (prio == OfflinePriority::Export)
             {
                 pruneStalePreviewLocked();
-                const bool previewWaiting = (waitingPreviewExternal > 0 || ! previewQueue.empty());
+                // Only yield to queued preview tasks if workers exist to drain them
+                // (avoids deadlock if setConcurrencyLimit(1) raced with submitSubtask).
+                const bool queuedPreviewCanRun = ! previewQueue.empty() && ! workers.empty();
+                const bool previewWaiting = (waitingPreviewExternal > 0 || queuedPreviewCanRun);
                 if (previewWaiting && consecutivePreviewPicks < kPreviewBurstCap)
                     return false;
             }
@@ -502,7 +536,8 @@ private:
         std::lock_guard<std::mutex> lock (mu);
         if (stopping) return;
         const size_t cap = limit.load (std::memory_order_acquire);
-        if (cap > 1) ensureWorkersLocked (cap - 1);
+        if (cap <= 1) return; // caller will claim & run inline on get()
+        ensureWorkersLocked (cap);
         QueuedTask qt { std::move (fn), std::move (isStale), prio };
         if (prio == OfflinePriority::Preview)
         {
@@ -528,6 +563,7 @@ private:
                     if (stopping) return true;
                     const size_t cap = limit.load (std::memory_order_acquire);
                     if (activeSlots >= cap) return false;
+                    pruneStalePreviewLocked();
                     if (previewQueue.empty() && exportQueue.empty()) return false;
                     // If only exportQueue has work, yield to any waiting external Preview caller
                     // unless anti-starvation cap has been reached.
@@ -537,6 +573,16 @@ private:
                     return true;
                 });
                 if (stopping) return;
+
+                // Prune stale entries at queue heads before updating burst counters or dispatch metrics.
+                pruneStalePreviewLocked();
+                while (! exportQueue.empty() && exportQueue.front().isStale && exportQueue.front().isStale())
+                    exportQueue.pop_front();
+                if (previewQueue.empty() && exportQueue.empty())
+                {
+                    cv.notify_all();
+                    continue;
+                }
 
                 const bool hasPreview = ! previewQueue.empty();
                 const bool hasExport  = ! exportQueue.empty();
@@ -554,13 +600,6 @@ private:
                     task = std::move (exportQueue.front());
                     exportQueue.pop_front();
                     exportDispatches.fetch_add (1, std::memory_order_relaxed);
-                }
-
-                if (task.isStale && task.isStale())
-                {
-                    // Already claimed by caller inline or cancelled — wake any blocked waiters and loop.
-                    cv.notify_all();
-                    continue;
                 }
 
                 ++activeSlots;

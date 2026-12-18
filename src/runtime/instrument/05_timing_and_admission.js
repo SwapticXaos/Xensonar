@@ -598,9 +598,9 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Restore resizable window (F11)":"Fullscreen (F11)",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updApplied,setUpdApplied]=P.useState(null),[updChecking,setUpdChecking]=P.useState(!1);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updApplied,setUpdApplied]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.upgraded?bo:null}),[updRolledBack,setUpdRolledBack]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.rolledBack?bo:null}),[updChecking,setUpdChecking]=P.useState(!1);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
- P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offA=D.update?.onAvailable?.(u=>u&&setUpd(u));const offOk=D.update?.onApplied?.(a=>a&&setUpdApplied(a));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offA?.();offOk?.();offW?.()}},[]);
+ P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offA=D.update?.onAvailable?.(u=>u&&setUpd(u));const offOk=D.update?.onApplied?.(a=>a&&setUpdApplied(a));const offRb=D.update?.onRolledBack?.(r=>r&&setUpdRolledBack(r));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offA?.();offOk?.();offRb?.();offW?.()}},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
@@ -624,9 +624,10 @@ function __XenDesktopMenu(){
  const setNB=frames=>{Promise.resolve(D.nativeBuffer?.(frames)).then(v=>v&&setNb(v)).catch(()=>{})};
  const setBackend=name=>{Promise.resolve(D.audioBackends?.(name)).then(v=>{if(v)setBk(v);Promise.resolve(D.nativeBuffer?.()).then(b=>b&&setNb(b)).catch(()=>{})}).catch(()=>{})};
  const toggleInputMon=()=>{Promise.resolve(D.inputMonitor?.(!bk?.inputMonitor)).then(v=>v&&setBk(v)).catch(()=>{})};
- const checkUpdate=()=>{if(!D.update?.check||updChecking)return;setUpdChecking(!0);setUpdProg(null);Promise.resolve(D.update.check()).then(v=>{if(v)setUpd(v)}).catch(e=>setUpd({status:"error",error:String(e?.message||e)})).finally(()=>setUpdChecking(!1))};
- const applyUpdate=()=>{if(!D.update?.apply)return;setUpdProg({phase:"downloading",pct:0,label:"Starting delta update…"});Promise.resolve(D.update.apply()).then(res=>{if(res&&res.ok===!1&&res.error)setUpdProg({phase:"error",pct:0,label:res.error})}).catch(e=>setUpdProg({phase:"error",pct:0,label:String(e?.message||e)}))};
+ const checkUpdate=()=>{if(!D.update?.check||updChecking)return;setUpdChecking(!0);setUpdProg(null);Promise.resolve(D.update.check()).then(v=>{if(v&&typeof v==="object")setUpd(v);else setUpd({status:"error",error:"Update check returned no response."})}).catch(e=>setUpd({status:"error",error:String(e?.message||e)})).finally(()=>setUpdChecking(!1))};
+ const applyUpdate=()=>{if(!D.update?.apply)return;setUpdProg({phase:"downloading",pct:0,label:"Starting delta update…"});Promise.resolve(D.update.apply()).then(res=>{if(!res||res.ok===!1)setUpdProg({phase:"error",pct:0,label:String((res&&res.error)||"Delta update failed or was interrupted.")})}).catch(e=>setUpdProg({phase:"error",pct:0,label:String(e?.message||e)}))};
  const nativeOn=!!D.nativeEngineActive?.();
+ const isChromiumShell=D.shell==="chromium";
  const nbAvail=Array.isArray(nb?.availableSizes)?nb.availableSizes:[];
  const rackSlots=Array.isArray(ns?.rack)?ns.rack.length:0;
  const knownCount=Number(ns?.knownPlugins)||0;
@@ -655,14 +656,14 @@ function __XenDesktopMenu(){
    h("div",{style:sec},"The web instrument plays"),
    choice("direct",!route,"Direct","Lowest latency. Native rack instruments still play through the rack.",()=>setR(!1)),
    choice("rack",route,"Through the native rack","For native plug-ins on the web instrument or another device. Adds the rack buffer (latency slider in the rack).",()=>setR(!0))):null,
-  D.setNativeEngine?h("div",null,
+  D.setNativeEngine&&!isChromiumShell?h("div",null,
    h("div",{style:sec},"Sound engine"),
    choice("eng-web",!D.nativeEngine(),"Web view","Every room as in the browser.",()=>{if(D.nativeEngine())D.setNativeEngine(!1)}),
    D.nativeEngineAvailable?.()!==!1?choice("eng-native",!!D.nativeEngine(),"Native C++ engine (low latency)","Direct JUCE audio graph + VST3 / LV2 / AU rack + native C++ stretch & file decoder. Reloads when switching.",()=>{if(!D.nativeEngine())D.setNativeEngine(!0)})
     :h("div",{style:{fontSize:11,color:"#9ca3af"}},"Native: not available on this system yet (needs JavaScriptCore for the AudioWorklets; Linux and macOS have it)."),
    D.nativeEngine()&&!nativeOn?h("div",{style:{fontSize:11,color:"#fbbf24"}},"Not active in this page yet: reload."):null):null,
-  nativeOn&&nb?.bufferSize?h("div",{"data-xen-native-buffer":""},
-   h("div",{style:sec},"Native buffer"),
+  (nativeOn||(isChromiumShell&&!bk?.standby))&&nb?.bufferSize?h("div",{"data-xen-native-buffer":""},
+   h("div",{style:sec},isChromiumShell?"Native rack buffer":"Native buffer"),
    h("div",{style:{display:"flex",gap:4}},...[64,128,256,512].map(f=>{const active=nb.bufferSize===f,exact=!nbAvail.length||nbAvail.includes(f);return h("button",{key:f,type:"button",onClick:()=>setNB(f),"aria-pressed":active,title:exact?f+" frames":f+" frames (uses nearest device step)",style:{flex:1,padding:"5px 0",borderRadius:6,border:"1px solid "+(active?"#a78bfa":"#374151"),background:active?"rgba(167,139,250,.22)":"transparent",color:active?"#ede9fe":exact?"#d1d5db":"#6b7280",fontWeight:active?700:400}},String(f))})),
    h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Active: "+nb.bufferSize+" frames · "+(Number.isFinite(nb.outputLatencyMs)?nb.outputLatencyMs.toFixed(1):"–")+" ms · "+Math.round((nb.sampleRate||48000)/100)/10+" kHz"+(nb.deviceType?" ("+nb.deviceType+")":"")+(rtLoadPct!==null?" · DSP "+rtLoadPct.toFixed(0)+"%":"")+". Applies immediately."),
    ns&&((ns.nativeContexts||[]).length||ns.bufferRaisedFrom)?h("div",{"data-xen-native-timing":"",style:{fontSize:11,color:"#9ca3af",marginTop:3}},
@@ -692,13 +693,14 @@ function __XenDesktopMenu(){
     ?"Check: the web view plays through XenSonar's short-buffer output ("+wa.confirmedSink+")."
     :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."):null,
    waNeedsRestart?h("button",{type:"button","data-xen-restart-buffer":"",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
-  D.shell==="chromium"&&D.update?h("div",{"data-xen-delta-updater":""},
+  isChromiumShell&&D.update?h("div",{"data-xen-delta-updater":""},
    h("div",{style:sec},"Updates (Lightweight Delta)"),
    updApplied?h("div",{"data-xen-update-applied":"",style:{color:"#86efac",fontSize:11,marginBottom:4,padding:"4px 6px",borderRadius:5,border:"1px solid rgba(134,239,172,.35)",background:"rgba(34,197,94,.08)"}},"Updated cleanly to v"+(updApplied.version||di?.app||"latest")+(updApplied.tier?" ("+updApplied.tier+" delta)":"")+" — verified & committed."):null,
+   updRolledBack?h("div",{"data-xen-update-rolled-back":"",style:{color:"#fbbf24",fontSize:11,marginBottom:4,padding:"4px 6px",borderRadius:5,border:"1px solid rgba(251,191,36,.4)",background:"rgba(251,191,36,.08)"}},"Previous update failed to start and was automatically rolled back to v"+(updRolledBack.prevVersion||di?.app||"previous")+(updRolledBack.reason?" ("+updRolledBack.reason+")":"")+"."):null,
    h("button",{type:"button","data-xen-update-check":"",disabled:updChecking||!!(updProg&&updProg.phase!=="error"),onClick:checkUpdate,style:{display:"block",width:"100%",textAlign:"left",padding:"6px 8px",borderRadius:6,border:"1px solid #374151",margin:"4px 0",color:"#e5e7eb",opacity:updChecking?.65:1}},
     h("span",{style:{fontWeight:600}},updChecking?"Checking GitHub Releases…":"Check for lightweight update"),
     h("span",{style:{display:"block",color:"#9ca3af",fontSize:11}},"Downloads only changed app/engine files (~1.5–15 MB) with SHA-256 + auto-rollback safety.")),
-   upd?.status==="up-to-date"?h("div",{"data-xen-update-status":"up-to-date",style:{color:"#86efac",fontSize:11,marginTop:4}},"Up to date ("+(upd.latestVersion||di?.app||"current")+")."):null,
+   upd?.status==="up-to-date"?h("div",{"data-xen-update-status":"up-to-date",style:{color:"#86efac",fontSize:11,marginTop:4}},upd.note||("Up to date ("+(upd.latestVersion||di?.app||"current")+").")):null,
    upd?.status==="available"?h("div",{"data-xen-update-status":"available",style:{marginTop:6,padding:"7px 8px",borderRadius:6,border:"1px solid #22d3ee",background:"rgba(34,211,238,.09)"}},
     h("div",{style:{fontWeight:600,color:"#cffafe"}},"Update available: v"+(upd.latestVersion||"new")+(upd.sizeLabel?" · "+upd.sizeLabel:"")),
     h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:2}},upd.tierLabel||"Delta update"),

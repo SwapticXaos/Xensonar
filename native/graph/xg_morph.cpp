@@ -29,7 +29,7 @@ constexpr double kHighFc  = 4500.0;
 constexpr double kHighW   = 2000.0;
 constexpr double kMaxBandSec = 60.0;
 
-inline double clampD (double x, double a, double b) noexcept { return x < a ? a : (x > b ? b : x); }
+inline double clampD (double x, double a, double b) noexcept { return ! std::isfinite (x) ? a : (x < a ? a : (x > b ? b : x)); }
 inline int    clampI (int x, int a, int b) noexcept { return x < a ? a : (x > b ? b : x); }
 inline double wrapRad (double x) noexcept { return x - kTau * std::round (x * kInvTau); }
 
@@ -848,6 +848,9 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                         }
                     }
                 }
+                if (! std::isfinite (de)) de = 0.0;
+                if (! std::isfinite (dt)) dt = 0.0;
+                if (! std::isfinite (ge)) ge = 1.0;
                 S.de[ku] = de;
                 S.dt[ku] = dt;
                 S.ge[ku] = ge;
@@ -912,7 +915,7 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                 S.ks[ku] = ks;
                 phases (S, s, m);
                 fe = true;
-                if (ks < 1.0 || ks >= static_cast<double> (K - 2))
+                if (! std::isfinite (ks) || ks < 1.0 || ks >= static_cast<double> (K - 2))
                 {
                     S.mag[ku] = 0.0;
                     S.om[ku] = kTau * static_cast<double> (k) / static_cast<double> (N);
@@ -1415,6 +1418,11 @@ MorphResult renderCorePass (const Analysis& an, const FieldTable& fields, const 
                 auto it = vmap.find (q);
                 if (it != vmap.end()) keep.emplace_back (q, it->second);
             }
+            // Sort by ascending source slot index so `to <= from` holds for every in-place memmove
+            // and an earlier write never clobbers a slot that a later iteration still needs to read.
+            std::sort (keep.begin(), keep.end(),
+                       [] (const std::pair<int64_t, int>& a, const std::pair<int64_t, int>& b) noexcept
+                       { return a.second < b.second; });
             vmap.clear();
             vUsed = 0;
             for (const auto& kv : keep)
@@ -1718,7 +1726,8 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
     const double sr = req.sampleRate;
     if (! validMorphRange (req.a, req.b, req.excerptStart)
         || ! std::isfinite (sr) || sr < 8000.0 || sr > 384000.0
-        || req.excerpt.empty() || req.excerpt[0].empty())
+        || req.excerpt.size() < static_cast<size_t> (C) || req.excerpt[0].empty()
+        || (C == 2 && req.excerpt[1].size() != req.excerpt[0].size()))
     {
         MorphResult empty;
         empty.channels.assign (static_cast<size_t> (C), {});
@@ -1730,6 +1739,26 @@ MorphResult renderMorph2D (const MorphRequest& req, const std::function<bool()>&
     const Analysis an2 = analyzeParallel (req.excerpt, req.excerptStart, sr, req.a, req.b, N, HOP);
     const int M = an2.lay.frames;
     const int K = an2.K;
+    const size_t minFieldLen = static_cast<size_t> (M) * static_cast<size_t> (kRows);
+    for (size_t id = 0; id < req.fields.size(); ++id)
+    {
+        if (req.fields[id].empty()) continue;
+        if (req.fields[id].size() < static_cast<size_t> (C))
+        {
+            MorphResult empty;
+            empty.channels.assign (static_cast<size_t> (C), {});
+            return empty;
+        }
+        for (int c = 0; c < C; ++c)
+        {
+            if (req.fields[id][static_cast<size_t> (c)].size() < minFieldLen)
+            {
+                MorphResult empty;
+                empty.channels.assign (static_cast<size_t> (C), {});
+                return empty;
+            }
+        }
+    }
     std::vector<uint8_t> rise2;
     if (req.opts.onsetReset)
         rise2 = computeFrameRise (an2);

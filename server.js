@@ -50,12 +50,13 @@ app.get('/sitemap.xml', (req, res) => {
   res.type('application/xml; charset=utf-8').send(`${xml}\n`);
 });
 
-app.use(
-  express.static(__dirname, {
-    index: 'index.html',
-    extensions: ['html'],
-  })
-);
+app.get('/favicon.ico', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'favicon.ico'));
+});
+
+app.get(['/', '/index.html'], (_req, res) => {
+  res.sendFile(INDEX_PATH);
+});
 
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {

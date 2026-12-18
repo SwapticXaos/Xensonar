@@ -424,29 +424,43 @@ bool Engine::post (const std::string& text, std::string* error)
         if (! std::isfinite (rawOff) || rawOff < 0.0) { out.clear(); return true; }
         const size_t byteOffset = (size_t) rawOff;
         if ((byteOffset & 3u) != 0) { out.clear(); return true; }
+        auto readBlob = [&] (const std::shared_ptr<Context::BlobStorage>& storage)
+        {
+            if (byteOffset <= storage->size)
+            {
+                const size_t avail = (storage->size - byteOffset) / sizeof (float);
+                size_t count = avail;
+                if (lenNode && lenNode->t == Json::T::Num)
+                {
+                    const double rawLen = lenNode->n;
+                    count = (std::isfinite (rawLen) && rawLen >= 0.0)
+                        ? std::min (avail, (size_t) rawLen) : (size_t) 0;
+                }
+                out.resize (count);
+                if (count > 0)
+                    std::memcpy (out.data(), storage->data() + byteOffset, count * sizeof (float));
+            }
+            else
+            {
+                out.clear();
+            }
+        };
         for (auto& sb : incomingBlobs)
         {
             if (sb.id == bid && sb.blob)
             {
                 auto storage = std::move (sb.blob);            // consume & free on message thread
-                if (byteOffset <= storage->size)
-                {
-                    const size_t avail = (storage->size - byteOffset) / sizeof (float);
-                    size_t count = avail;
-                    if (lenNode && lenNode->t == Json::T::Num)
-                    {
-                        const double rawLen = lenNode->n;
-                        count = (std::isfinite (rawLen) && rawLen >= 0.0)
-                            ? std::min (avail, (size_t) rawLen) : (size_t) 0;
-                    }
-                    out.resize (count);
-                    if (count > 0)
-                        std::memcpy (out.data(), storage->data() + byteOffset, count * sizeof (float));
-                }
-                else
-                {
-                    out.clear();
-                }
+                readBlob (storage);
+                return true;
+            }
+        }
+        for (auto it = recentStagedBlobs.begin(); it != recentStagedBlobs.end(); ++it)
+        {
+            if (it->id == bid && it->blob)
+            {
+                auto storage = std::move (it->blob);
+                recentStagedBlobs.erase (it);
+                readBlob (storage);
                 return true;
             }
         }
@@ -668,8 +682,12 @@ bool Engine::post (const std::string& text, std::string* error)
             c.op = Command::Op::Buffer;
             c.a = j.intAt (1);
             auto data = std::make_shared<BufferData>();
-            data->sampleRate = j.numAt (2, ctx.sampleRate);
-            data->length = (size_t) j.numAt (3, 0);
+            const double rawSr = j.numAt (2, ctx.sampleRate);
+            data->sampleRate = (std::isfinite (rawSr) && rawSr > 0.0) ? rawSr : ctx.sampleRate;
+            const double rawLen = j.numAt (3, 0);
+            constexpr double kMaxJsonBufferFrames = 64.0 * 1024.0 * 1024.0;
+            data->length = (std::isfinite (rawLen) && rawLen >= 0.0 && rawLen <= kMaxJsonBufferFrames)
+                ? (size_t) rawLen : (size_t) 0;
             if (auto* chs = j.at (4); chs && chs->t == Json::T::Arr)
                 for (auto& ch : chs->a) { auto f = floats (&ch); f.resize (data->length, 0.0f); data->channels.push_back (std::move (f)); }
             if (data->channels.empty()) data->channels.assign (1, std::vector<float> (data->length, 0.0f));
@@ -732,6 +750,11 @@ bool Engine::post (const std::string& text, std::string* error)
     for (auto& sb : incomingBlobs)
     {
         if (! sb.blob) continue;
+        // Retain a bounded message-thread reference so an HTTP /__xen_blob curve upload
+        // racing ahead of an earlier queued post() is still found by consumeFloat32Blob().
+        recentStagedBlobs.push_back (StagedBlob { sb.id, sb.blob });
+        while (recentStagedBlobs.size() > kMaxRecentStagedBlobs)
+            recentStagedBlobs.pop_front();
         Command bc { Command::Op::Blob };
         bc.a = sb.id;
         bc.blob = std::move (sb.blob);

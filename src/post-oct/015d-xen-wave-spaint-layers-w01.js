@@ -356,8 +356,8 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
       const we=clamp(w*alpha,0,1);
       if(we>=dlg[i]){
        dlg[i]=we;
-       if(slx)dlx[i]=slx[i]*alpha;
-       if(sly)dly[i]=sly[i]*alpha;
+       dlx[i]=slx?slx[i]*alpha:0;
+       dly[i]=sly?sly[i]*alpha:0;
       }
      }
     }else{
@@ -368,8 +368,8 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
        const di=doff+r,we=clamp(w*alpha,0,1);
        if(we>=dlg[di]){
         dlg[di]=we;
-        if(slx)dlx[di]=slx[si2]*alpha;
-        if(sly)dly[di]=sly[si2]*alpha;
+        dlx[di]=slx?slx[si2]*alpha:0;
+        dly[di]=sly?sly[si2]*alpha:0;
        }
       }
      }

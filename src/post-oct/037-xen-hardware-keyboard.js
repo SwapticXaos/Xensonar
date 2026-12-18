@@ -179,7 +179,23 @@ const __XenHwKeyboard=(()=>{
   const out=[];if(!bytes)return out;let i=0;const n=bytes.length;
   while(i<n){const b=bytes[i];
    if(b>=0xF8){out.push([b]);i++;continue}
-   if(b>=0xF0){port.rs=0;if(b===0xF0){let j=i+1;while(j<n&&bytes[j]!==0xF7)j++;if(j<n&&j-i>=7&&bytes[i+1]===0x00&&bytes[i+2]===0x21&&bytes[i+3]===0x50)out.push(Array.from(bytes.slice(i,j+1)));else out.push([0xF0]);i=j+1;continue}const len=b===0xF2?3:b===0xF1||b===0xF3?2:1;out.push(Array.from(bytes.slice(i,i+len)));i+=len;continue}
+   if(b>=0xF0){
+    port.rs=0;
+    if(b===0xF0){
+     const sysex=[0xF0];let j=i+1,closed=false;
+     while(j<n){
+      const d=bytes[j];
+      if(d>=0xF8){out.push([d]);j++;continue}
+      if(d===0xF7){sysex.push(0xF7);closed=true;j++;break}
+      if(d>=0x80){break}
+      sysex.push(d);j++;
+     }
+     if(closed&&sysex.length>=8&&sysex[1]===0x00&&sysex[2]===0x21&&sysex[3]===0x50)out.push(sysex);
+     else out.push([0xF0]);
+     i=j;continue;
+    }
+    const len=b===0xF2?3:b===0xF1||b===0xF3?2:1;out.push(Array.from(bytes.slice(i,i+len)));i+=len;continue;
+   }
    let status=b,at=i+1;if(b<0x80){if(!port.rs){i++;continue}status=port.rs;at=i}else port.rs=b;
    const need=(status&0xF0)===0xC0||(status&0xF0)===0xD0?1:2,msg=[status];let j=at;
    while(msg.length<=need&&j<n){const d=bytes[j];if(d>=0xF8){out.push([d]);j++;continue}if(d>=0x80)break;msg.push(d);j++}
@@ -253,6 +269,7 @@ const __XenHwKeyboard=(()=>{
   }
   const item=txQueue.shift();
   txInflight=item;
+  const timeoutMs=item.bytes&&item.bytes.length>64?450:220;
   // Arm before sending so a synchronous mock or bridge can answer safely.
   txTimer=setTimeout(()=>{
    txTimer=0;
@@ -266,8 +283,8 @@ const __XenHwKeyboard=(()=>{
    lastLedFrame=null;
    ledCache.clear();
    say('Lumatone: no reply. Use Ping / Firmware to check the connection.');
-   publish();;
-  },180);
+   publish();
+  },timeoutMs);
   try{
    lumaOutput.send(item.bytes);
    lumaState.txCount++;
@@ -353,7 +370,7 @@ const __XenHwKeyboard=(()=>{
   const notes=await lumaRead(b,LUMA_CMD.GET_NOTES);
   if(started!==session||!notes?.keys)return null;
   const types=await lumaRead(b,LUMA_CMD.GET_TYPES);
-  if(started!==session||!types?.keys||channels.keys.some(v=>v>15)||types.keys.some(v=>v>3))return null;
+  if(started!==session||!types?.keys||channels.keys.some(v=>v>15)||types.keys.some(v=>(v&0x0F)>3))return null;
   return {channels:channels.keys,notes:notes.keys,types:types.keys};
  }
  async function lumaReadBoardLeds(board=1){
@@ -411,9 +428,15 @@ const __XenHwKeyboard=(()=>{
    const position=key+cfg.offset,step=mirrored?yJ(position,width):position;
    const index=offset+step;
    if(position<0||index<0)return [5,7,12];
-   const mutedRow=rows?.[index];
-   if(mutedRow?.manualMuted||mutedRow?.modeMuted)return LUMA_COLORS.muted;
-   const hz=wF(params.gridBase,params.gridTuning,offset,step,params.manualGridMutedSteps,params.manualGridStepOffsets);
+   let hz;
+   if(showMuted){
+    const row=rows?.[index];
+    if(!row)return [5,7,12];
+    if(row.manualMuted||row.modeMuted)return LUMA_COLORS.muted;
+    hz=row.freq;
+   }else{
+    hz=wF(params.gridBase,params.gridTuning,offset,step,params.manualGridMutedSteps,params.manualGridStepOffsets);
+   }
    if(!hz)return [5,7,12];
    const periods=period>1?Math.log(hz/params.gridBase)/Math.log(period):NaN;
    if(Math.abs(periods-Math.round(periods))<1e-5)return LUMA_COLORS.root;
@@ -514,7 +537,7 @@ const __XenHwKeyboard=(()=>{
    case 'cc':{s.cc[m.a]=(s.cc[m.a]||0)+1;
     if(m.a===120||m.a===123){add('CC'+m.a+' all notes off');releaseAll();break}
     const a=assignOf('cc',m.a,m.ch);add('CC'+m.a+' = '+m.b+' ch'+m.ch+(a?' → '+(a.label||a.code):''));if(a)control(a,m.b>=64);break}
-   case 'pc':{if(port&&port===lumaInput){ledCache.clear();lastLedFrame=null;}s.pc++;const a=assignOf('pc',m.a,m.ch);add('program '+m.a+' ch'+m.ch+(a?' → '+(a.label||a.code):''));if(a)control(a,true,true);break}
+   case 'pc':{if(port&&port===lumaInput){ledCache.clear();lastLedFrame=null;if(cfg.luma.sysex&&cfg.luma.ledSync)scheduleLedSync();}s.pc++;const a=assignOf('pc',m.a,m.ch);add('program '+m.a+' ch'+m.ch+(a?' → '+(a.label||a.code):''));if(a)control(a,true,true);break}
    case 'bend':s.bend++;if(s.bend%8===1)add('pitch bend '+m.a+' ch'+m.ch+' (not used: the Grid decides the pitch)');break;
    case 'aftertouch':s.aftertouch++;if(s.aftertouch%8===1)add('aftertouch '+m.b+' ch'+m.ch);break;
    default:s.other++;if(m.kind!=='system')add(m.kind);}
@@ -591,7 +614,7 @@ const __XenHwKeyboard=(()=>{
    lastLedFrame=null;
    updateLedSubscription();
   }
-  if(prev.luma.includeMuted!==cfg.luma.includeMuted)scheduleLedSync();
+  if(prev.luma.includeMuted!==cfg.luma.includeMuted||prev.offset!==cfg.offset)scheduleLedSync();
  }
  function applyPreset(id){const p=PRESETS.find(x=>x.id===id);if(p)setConfig({root:p.root,preset:p.id})}
  function learn(on){learning=on===false?false:on==='control'?'control':'first';if(learning==='control')lastControl=null;publish(true)}

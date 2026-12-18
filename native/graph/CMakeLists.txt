@@ -5,15 +5,20 @@ set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library (xg STATIC xg_param.cpp xg_graph.cpp xg_sources.cpp xg_filters.cpp xg_buffer.cpp xg_dynamics.cpp xg_engine.cpp xg_worklet.cpp xg_native_worklets.cpp xg_native_myzel.cpp xg_native_psylab.cpp xg_native_capture.cpp xg_stretch.cpp xg_morph.cpp xg_extract.cpp xg_timbre.cpp xg_spectrogram.cpp)
-target_include_directories (xg SYSTEM PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories (xg PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Test/diagnostic build switch; all translation units must agree on the inline FFT plan.
 option (XG_FFT_FORCE_REFERENCE "Use the scalar native FFT reference backend" OFF)
 if (XG_FFT_FORCE_REFERENCE)
     target_compile_definitions (xg PUBLIC XG_FFT_FORCE_REFERENCE=1)
 endif()
-# no -ffast-math: the A/B tests compare against Chromium sample by sample
-if (NOT MSVC)
-    target_compile_options (xg PRIVATE -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+# no -ffast-math: the A/B tests compare against Chromium sample by sample.
+# PUBLIC so header-only xg_fft.h compiles with identical FP contraction semantics in dependents.
+if (MSVC)
+    target_compile_options (xg PRIVATE /W3 /utf-8)
+    target_compile_options (xg PUBLIC /fp:precise)
+else()
+    target_compile_options (xg PUBLIC -fno-fast-math -ffp-contract=off)
+    target_compile_options (xg PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2> -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 endif()
 
 # AudioWorklets run on JavaScriptCore: Linux the javascriptcoregtk of WebKitGTK, macOS the system framework.

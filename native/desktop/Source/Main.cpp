@@ -438,10 +438,10 @@ public:
 
     void startParentWatch()
     {
-       #if ! JUCE_WINDOWS
         watchStop.store (false, std::memory_order_release);
         watchThread = std::thread ([this]
         {
+           #if ! JUCE_WINDOWS
             while (! watchStop.load (std::memory_order_acquire))
             {
                 struct pollfd pfd {};
@@ -461,6 +461,34 @@ public:
                     }
                 }
             }
+           #else
+            HANDLE hIn = ::GetStdHandle (STD_INPUT_HANDLE);
+            if (hIn == nullptr || hIn == INVALID_HANDLE_VALUE)
+                return;
+            while (! watchStop.load (std::memory_order_acquire))
+            {
+                DWORD avail = 0;
+                if (! ::PeekNamedPipe (hIn, nullptr, 0, nullptr, &avail, nullptr))
+                {
+                    const DWORD err = ::GetLastError();
+                    if (err == ERROR_BROKEN_PIPE || err == ERROR_PIPE_NOT_CONNECTED || err == ERROR_INVALID_HANDLE)
+                        break;
+                    // Not a pipe (e.g. console/NUL in manual dev launch): exit watchdog quietly.
+                    return;
+                }
+                if (avail > 0)
+                {
+                    char buf[64];
+                    DWORD readBytes = 0;
+                    if (! ::ReadFile (hIn, buf, (DWORD) sizeof (buf), &readBytes, nullptr) || readBytes == 0)
+                        break;
+                }
+                else
+                {
+                    ::Sleep (100);
+                }
+            }
+           #endif
             if (! watchStop.load (std::memory_order_acquire))
             {
                 juce::MessageManager::callAsync ([]
@@ -470,7 +498,6 @@ public:
                 });
             }
         });
-       #endif
     }
 
     void stopParentWatch()
@@ -1003,7 +1030,20 @@ public:
                 std::vector<DeferredCall> deferred;
                 deferred.reserve ((size_t) total);
 
-                // First pass: execute realtime MIDI/MPE calls immediately on the HTTP worker thread (zero UI hop).
+                // Preserve strict causal ordering: execute the zero-UI-hop fast path when every call
+                // in the batch is a realtime MIDI/MPE RPC; if a batch mixes structural/UI RPCs
+                // (e.g. xenRackBypass + xenRackMpe.noteOn), run the entire batch sequentially on the
+                // Message Thread so structural changes always take effect before subsequent notes.
+                auto isRealtimeBatchItem = [] (const juce::String& fnName, const juce::Array<juce::var>& fnParams) -> bool
+                {
+                    if (fnName == "xenRackMidi" || fnName == "xenRackMpe") return true;
+                    if (fnName == "xenMidiSend" && fnParams.size() >= 2 && fnParams[0].toString() == "xen-native-rack") return true;
+                    return false;
+                };
+
+                bool allRealtime = (total > 0);
+                std::vector<DeferredCall> parsedCalls;
+                parsedCalls.reserve ((size_t) total);
                 for (int i = 0; i < total; ++i)
                 {
                     const auto& item = (*callsArr)[i];
@@ -1012,24 +1052,37 @@ public:
                     if (item.isObject())
                         if (auto* arr = item["params"].getArray())
                             fnParams = *arr;
+                    if (fnName.isEmpty() || ! isRealtimeBatchItem (fnName, fnParams))
+                        allRealtime = false;
+                    parsedCalls.push_back ({ i, fnName, std::move (fnParams) });
+                }
 
-                    juce::var rtResult;
-                    if (fnName.isNotEmpty() && sidecarPtr->tryDispatchRealtimeRpc (fnName, fnParams, rtResult))
+                if (allRealtime)
+                {
+                    for (const auto& call : parsedCalls)
                     {
+                        juce::var rtResult;
+                        const bool ok = sidecarPtr->tryDispatchRealtimeRpc (call.name, call.params, rtResult);
                         auto* entry = new juce::DynamicObject();
-                        entry->setProperty ("ok", true);
-                        entry->setProperty ("result", rtResult);
-                        (*results)[(size_t) i] = juce::var (entry);
+                        entry->setProperty ("ok", ok);
+                        if (ok) entry->setProperty ("result", rtResult);
+                        (*results)[(size_t) call.index] = juce::var (entry);
                     }
-                    else if (fnName.isNotEmpty())
+                }
+                else
+                {
+                    for (const auto& call : parsedCalls)
                     {
-                        deferred.push_back ({ i, fnName, std::move (fnParams) });
-                    }
-                    else
-                    {
-                        auto* entry = new juce::DynamicObject();
-                        entry->setProperty ("ok", false);
-                        (*results)[(size_t) i] = juce::var (entry);
+                        if (call.name.isNotEmpty())
+                        {
+                            deferred.push_back (call);
+                        }
+                        else
+                        {
+                            auto* entry = new juce::DynamicObject();
+                            entry->setProperty ("ok", false);
+                            (*results)[(size_t) call.index] = juce::var (entry);
+                        }
                     }
                 }
 
@@ -1089,7 +1142,7 @@ public:
 
             if (req.path == "/__xen_pcm")
             {
-                if (eng->isAudioDeviceStandby())
+                if (eng->tryClaimDeferredAudioOpen())
                 {
                     auto life = coord->lifetimeToken();
                     dispatchToMessageThread ([life = std::move (life), coord, eng]
@@ -1177,7 +1230,12 @@ public:
                 const double sr = params.getValue ("sr", "48000").getDoubleValue();
                 const int len = params.getValue ("len", "0").getIntValue();
                 const int numCh = params.getValue ("ch", "1").getIntValue();
-                if (len < 0 || numCh < 1 || numCh > 32 || ! std::isfinite (sr) || sr <= 0.0)
+                constexpr int kMaxUploadFrames = 64 * 1024 * 1024;
+                const uint64_t expectedBytes = (len >= 0 && numCh >= 1)
+                    ? (uint64_t) len * (uint64_t) numCh * sizeof (float) : 0;
+                if (len < 0 || len > kMaxUploadFrames || numCh < 1 || numCh > 32
+                    || ! std::isfinite (sr) || sr <= 0.0
+                    || (len > 0 && req.body.getSize() < expectedBytes))
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid buffer params\"}" };
 
                 // FLUID-03: unpack planar Float32 payload into xg::BufferData on the HTTP worker thread so
@@ -1477,7 +1535,7 @@ public:
                 const int level = juce::jlimit (0, 8, params.getValue ("level", "5").getIntValue());
 
                 const juce::uint64 expectedBytes = (juce::uint64) numCh * (juce::uint64) std::max<juce::int64> (0, len) * sizeof (float);
-                if (len < 16 || sr < 8000.0 || sr > 384000.0 || req.body.getSize() < expectedBytes)
+                if (len < 16 || ! std::isfinite (sr) || sr < 8000.0 || sr > 384000.0 || req.body.getSize() < expectedBytes)
                     return { 400, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid flac encode params\"}" };
 
                 const auto* src = static_cast<const float*> (req.body.getData());

@@ -167,7 +167,7 @@ std::string fmtNum (double v)
 {
     if (! std::isfinite (v)) return "null";
     char buf[48];
-    std::snprintf (buf, sizeof (buf), "%.17g", v);
+    xg::json::formatDoubleC (buf, sizeof (buf), "%.17g", v);
     return buf;
 }
 

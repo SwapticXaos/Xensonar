@@ -6,9 +6,12 @@ WebStreamProcessor::WebStreamProcessor()
 
 WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& id)
 {
-    for (auto& s : streams)
-        if (s.active.load() && s.id == id)
-            return &s;
+    {
+        const std::lock_guard<std::mutex> lock (idMutex);
+        for (auto& s : streams)
+            if (s.active.load() && s.id == id)
+                return &s;
+    }
     // A stream that has been silent for 10 s gives its slot to a new one (a closed preview context).
     const auto now = juce::Time::currentTimeMillis();
     for (auto& s : streams)
@@ -17,7 +20,10 @@ WebStreamProcessor::Stream* WebStreamProcessor::streamFor (const juce::String& i
             // The audio thread may already have seen active. Never reset a FIFO
             // under its reader. Skip a busy slot rather than waiting on audio.
             if (s.readingOrRecycling.test_and_set (std::memory_order_acquire)) continue;
-            s.id = id;
+            {
+                const std::lock_guard<std::mutex> lock (idMutex);
+                s.id = id;
+            }
             s.fifo.reset();
             s.resetReader = true;
             s.pushQuietSince = 0;
@@ -110,7 +116,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     const double cushionMs = juce::jmin (250.0, juce::jmax (targetMs.load() + s.extraMs,
                                                             s.gapPeakMs.load() + 1000.0 * n / deviceRate + 5.0));
     s.effectiveMs.store (cushionMs);
-    const int target = juce::jmax (128, (int) (cushionMs * 0.001 * src));
+    const int target = juce::jlimit (128, Stream::capacity / 4, (int) (cushionMs * 0.001 * src));
     int fill = s.fifo.getNumReady();
 
     if (! s.primed)
@@ -152,7 +158,8 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     }
     int used = 0;
     const int available = size1 + size2;
-    const int fadeTotal = (int) (deviceRate * 0.01), fadeStart = s.fadeIn;
+    const int fadeTotal = juce::jmax (1, (int) (deviceRate * 0.01)), fadeStart = s.fadeIn;
+    const int outCh = out.getNumChannels();
     for (int done = 0; done < n;)
     {
         const int chunk = juce::jmin (2048, n - done);
@@ -172,11 +179,25 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
             s.underruns++;
             break;
         }
-        for (int ch = 0; ch < 2; ++ch)
+        if (outCh >= 2)
         {
-            for (int i = 0; i < chunk && fadeStart - (done + i) > 0; ++i)
-                tmp[ch][i] *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
-            out.addFrom (ch, done, tmp[ch], chunk);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                for (int i = 0; i < chunk && fadeStart - (done + i) > 0; ++i)
+                    tmp[ch][i] *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
+                out.addFrom (ch, done, tmp[ch], chunk);
+            }
+        }
+        else if (outCh == 1)
+        {
+            for (int i = 0; i < chunk; ++i)
+            {
+                float mono = 0.5f * (tmp[0][i] + tmp[1][i]);
+                if (fadeStart - (done + i) > 0)
+                    mono *= 1.0f - (float) (fadeStart - (done + i)) / (float) fadeTotal;
+                tmp[0][i] = mono;
+            }
+            out.addFrom (0, done, tmp[0], chunk);
         }
         used += left;
         done += chunk;
@@ -184,7 +205,7 @@ void WebStreamProcessor::render (Stream& s, juce::AudioBuffer<float>& out, int n
     s.fifo.finishedRead (used);
     s.previousRatio = ratio;
     s.fadeIn = juce::jmax (0, s.fadeIn - n);
-    if (probe)
+    if (probe && outCh > 0)
     {
         const auto now = juce::Time::currentTimeMillis();
         if (out.getMagnitude (0, n) < 0.01f) { if (s.outQuietSince == 0) s.outQuietSince = now; }
@@ -207,6 +228,7 @@ void WebStreamProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 juce::var WebStreamProcessor::getStats() const
 {
     juce::Array<juce::var> list;
+    const std::lock_guard<std::mutex> lock (idMutex);
     for (auto& s : streams)
         if (s.active.load())
         {

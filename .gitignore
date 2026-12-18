@@ -6,3 +6,5 @@ test-results-p41/
 test-results-*/
 tools/slim/node_modules/
 tools/wasm/node_modules/
+
+build/

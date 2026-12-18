@@ -169,6 +169,7 @@ public:
 
     bool ensureAudioDeviceOpen();
     bool isAudioDeviceStandby() const noexcept              { return ! audioDeviceOpened.load (std::memory_order_acquire); }
+    bool tryClaimDeferredAudioOpen() noexcept               { return isAudioDeviceStandby() && ! audioDeviceOpenQueued.exchange (true, std::memory_order_acq_rel); }
 
     juce::AudioDeviceManager& getDeviceManager()            { return deviceManager; }
     juce::AudioPluginFormatManager& getFormatManager()      { return formatManager; }
@@ -254,6 +255,7 @@ private:
     void restoreState();
 
     std::atomic<bool> audioDeviceOpened { false };
+    std::atomic<bool> audioDeviceOpenQueued { false };
     bool deferAudioDevice = false;
 
     juce::File dataDir;

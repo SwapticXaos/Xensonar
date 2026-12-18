@@ -123,7 +123,7 @@ jobs:
           VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
           BUILD_ID="$(sed -n 's/.*XEN_BUILD_ID:STRING=\(.*\)/\1/p' build/CMakeCache.txt)"
           ELECTRON_VER="$(node -p "require('./native/desktop/electron/node_modules/electron/package.json').version")"
-          ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/graph -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
+          ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/desktop/gst native/desktop/cmake native/dsp native/graph -type f ! -path 'native/graph/tests/*' ! -name '*.md' | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
           node -e "const fs=require('fs');fs.writeFileSync('chromium-runtime/resources/app/build-meta.json',JSON.stringify({version:process.argv[1],appVersion:process.argv[1],buildId:process.argv[2],electronVersion:process.argv[3],engineAbiHash:process.argv[4]},null,2)+'\n');" "$VER" "$BUILD_ID" "$ELECTRON_VER" "$ENGINE_ABI_HASH"
           mkdir -p chromium-test
           cp native/desktop/electron/launcher.sh chromium-test/XenSonar
@@ -184,7 +184,7 @@ jobs:
           dpkg-deb --root-owner-group --build debroot "XenSonar-Desktop-${TAG}-Linux-amd64.deb"
           # Portable .tar.gz: one versioned folder with clickable Install XenSonar.desktop, install.sh, XenSonar launcher, and bundled runtime/
           ELECTRON_VER="$(node -p "require('./native/desktop/electron/node_modules/electron/package.json').version")"
-          ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/graph -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
+          ENGINE_ABI_HASH="$(find native/desktop/CMakeLists.txt native/desktop/Source native/desktop/gst native/desktop/cmake native/dsp native/graph -type f ! -path 'native/graph/tests/*' ! -name '*.md' | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{print $1}')"
           FOLDER="XenSonar-${TAG}"
           rm -rf portable delta-web delta-engine
           mkdir -p "portable/${FOLDER}"
@@ -478,7 +478,7 @@ jobs:
             done
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
+            gh release edit "$TAG" --target "$GITHUB_SHA" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
           else
             gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi

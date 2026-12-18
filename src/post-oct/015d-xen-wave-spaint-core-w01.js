@@ -204,7 +204,7 @@ function makeSpectralPaintCore(cfg){
   const RISE2=opts.onsetReset===false?null:frameRise(an),ratio=N/H8,mag2=(c,m,j)=>{const sp=an.spec[c],o=m*K+j;return Math.hypot(sp.re[o],sp.im[o])};
   const resetRef={ok:(c,f8,j8)=>{if(!RISE2)return false;const m=colOf(f8),j=Math.round(j8*ratio);if(m<4||m>=M||j<1||j>=K-1)return false;return !!RISE2[m]&&mag2(c,m,j)>2*mag2(c,m-4,j)}};
   let rise8=null;if(RISE2){rise8=new Uint8Array(M8);for(let m8=0;m8<M8;m8++){const m=colOf(m8)+shift6;if(m>=0&&m<M)rise8[m8]=RISE2[m]}}
-  const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,highBand:false,stn:opts.stn,formantLock:opts.formantLock,crossMode:opts.crossMode,onsetReset:opts.onsetReset,attackLock:opts.attackLock,exactTime:opts.exactTime,_rise:rise8,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
+  const low=_bassCore.render(an8,f8,{ipdLock:opts.ipdLock,engine:'phase-warp',bass:false,highBand:false,stn:opts.stn,formantLock:opts.formantLock,crossMode:opts.crossMode,onsetReset:opts.onsetReset,attackLock:opts.attackLock,exactTime:opts.exactTime,gridPhase:opts.gridPhase,_rise:rise8,_resetRef:resetRef,_diffBand:{H:Hb,fc:BASS_FC},_tauOf:m8=>{const m=colOf(m8);return m>=0&&m<M?taper(lay,m):0}});
   const o=a1-an.a;let peak=0,nonFinite=main.nonFinite;
   for(let c=0;c<C;c++){const y=main.channels[c],d=low.channels[c];for(let t=0;t<d.length;t++){const v=y[o+t]+d[t];if(Number.isFinite(v))y[o+t]=v;else nonFinite++}for(let t=0;t<y.length;t++){const av=Math.abs(y[t]);if(av>peak)peak=av}}
   return {channels:main.channels,peak,nonFinite,bass:{a:a1,b:b1}};
@@ -2526,7 +2526,7 @@ function makeSpectralPaintCore(cfg){
    stats.gain=.99/peak;
    const fade=Math.min(Math.round(sr*.006),Math.floor((b-a)/2));
    for(const ch of out)for(let i=0;i<ch.length;i++){
-    const u=Math.min(1,Math.min(i,ch.length-1-i)/fade);
+    const u=fade>0?Math.min(1,Math.min(i,ch.length-1-i)/fade):1;
     ch[i]*=1+(stats.gain-1)*u*u*(3-2*u);
    }
   }

@@ -146,9 +146,51 @@ function parseVersionTxt(text) {
   return out;
 }
 
+function parseSemverParts(v) {
+  const m = String(v || '').trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function compareSemver(a, b) {
+  const pa = parseSemverParts(a);
+  const pb = parseSemverParts(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+function parseDatedBuildOrder(buildId) {
+  // Format: YYYYMMDD.HHMM.rNNN.<sha> (optionally without .rNNN)
+  const m = String(buildId || '').trim().match(/^(\d{8})\.(\d{4})(?:\.r(\d+))?(?:\.|$)/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : -1];
+}
+
+function compareVersionOrder(localMeta, remoteManifest) {
+  const sv = compareSemver(localMeta && localMeta.version, remoteManifest && remoteManifest.version);
+  if (sv !== null && sv !== 0) return sv;
+  const lb = parseDatedBuildOrder(localMeta && localMeta.buildId);
+  const rb = parseDatedBuildOrder(remoteManifest && remoteManifest.buildId);
+  if (lb && rb) {
+    for (let i = 0; i < 3; i++) {
+      if (lb[i] !== rb[i]) return lb[i] < rb[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  return null;
+}
+
 function planDeltaUpdate(localMeta, remoteManifest) {
   const local = localMeta || {};
   const remote = remoteManifest || {};
+  if (remote.schemaVersion !== undefined && remote.schemaVersion !== null && Number(remote.schemaVersion) !== 1) {
+    return {
+      status: 'error',
+      error: `Unsupported update manifest schemaVersion (${remote.schemaVersion}). Please download the latest release manually.`
+    };
+  }
   const localBuild = String(local.buildId || local.version || '').trim();
   const remoteBuild = String(remote.buildId || remote.version || '').trim();
   const remoteVer = String(remote.version || '').trim();
@@ -163,6 +205,18 @@ function planDeltaUpdate(localMeta, remoteManifest) {
       currentBuild: localBuild,
       latestVersion: remoteVer,
       latestBuild: remoteBuild
+    };
+  }
+  const order = compareVersionOrder(local, remote);
+  if (order !== null && order > 0) {
+    return {
+      status: 'up-to-date',
+      downgradeBlocked: true,
+      currentVersion: String(local.version || ''),
+      currentBuild: localBuild,
+      latestVersion: remoteVer,
+      latestBuild: remoteBuild,
+      note: `Installed build (${localBuild || local.version}) is newer than the published release (${remoteBuild || remoteVer}).`
     };
   }
 
@@ -280,6 +334,33 @@ function validateArchiveEntries(entries) {
   return { ok: true, files };
 }
 
+function validateTarVerboseEntries(lines) {
+  if (!Array.isArray(lines) || lines.length === 0) {
+    return { ok: false, reason: 'Archive listing is empty.' };
+  }
+  const paths = [];
+  for (const rawLine of lines) {
+    const line = String(rawLine || '').trim();
+    if (!line) continue;
+    const typeChar = line[0];
+    if (typeChar !== '-' && typeChar !== 'd') {
+      return { ok: false, reason: `Unsafe tar entry type "${typeChar}" in line: ${line.slice(0, 120)}` };
+    }
+    // GNU/BSD tar -tvzf columns: perms owner/group size date time path (possibly with spaces)
+    const m = line.match(/^[d-][rwxstST-]{9}[+@.]?\s+\S+\s+\d+\s+\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?\s+(.+)$/)
+      || line.match(/^[d-][rwxstST-]{9}[+@.]?\s+\d+\s+\S+\s+\S+\s+\d+\s+\S+\s+\S+\s+\S+\s+(.+)$/);
+    if (!m || !m[1]) {
+      return { ok: false, reason: `Unparseable tar verbose entry: ${line.slice(0, 120)}` };
+    }
+    const entryPath = m[1];
+    if (entryPath.includes(' -> ') || entryPath.includes(' link to ')) {
+      return { ok: false, reason: `Symlink/hardlink target not permitted: ${entryPath}` };
+    }
+    paths.push(entryPath);
+  }
+  return validateArchiveEntries(paths);
+}
+
 function verifyExtractedTreeConfinement(baseDir) {
   const resolvedBase = path.resolve(baseDir);
   const stack = [resolvedBase];
@@ -299,6 +380,9 @@ function verifyExtractedTreeConfinement(baseDir) {
       if (lst.isDirectory()) {
         stack.push(full);
       } else if (lst.isFile()) {
+        if (typeof lst.nlink === 'number' && lst.nlink > 1) {
+          return { ok: false, reason: `Hardlinks are not permitted in update archives: ${ent.name}` };
+        }
         files.push(path.relative(resolvedBase, full).split(path.sep).join('/'));
       } else {
         return { ok: false, reason: `Special file not permitted in update archive: ${ent.name}` };
@@ -306,6 +390,31 @@ function verifyExtractedTreeConfinement(baseDir) {
     }
   }
   return { ok: true, files };
+}
+
+function validateExtractedTierFiles(tier, extractDir) {
+  const dir = path.resolve(String(extractDir || ''));
+  if (tier === 'web') {
+    const idx = path.join(dir, 'web', 'index.html');
+    if (!fs.existsSync(idx) || fs.statSync(idx).size === 0) {
+      return { ok: false, reason: 'Web delta archive is missing a valid web/index.html.' };
+    }
+  } else if (tier === 'engine') {
+    const eng = path.join(dir, 'engine', 'XenSonar-Engine');
+    if (!fs.existsSync(eng) || fs.statSync(eng).size === 0) {
+      return { ok: false, reason: 'Engine delta archive is missing a valid engine/XenSonar-Engine.' };
+    }
+  } else {
+    return { ok: false, reason: `Unsupported delta update tier: ${tier || 'unknown'}` };
+  }
+  const appDir = path.join(dir, 'app');
+  if (fs.existsSync(appDir)) {
+    const mainJs = path.join(appDir, 'main.js');
+    if (!fs.existsSync(mainJs) || fs.statSync(mainJs).size === 0) {
+      return { ok: false, reason: 'Delta archive includes app/ but is missing app/main.js.' };
+    }
+  }
+  return { ok: true };
 }
 
 function evaluatePortableInstallOffer(opts = {}) {
@@ -374,6 +483,20 @@ function shouldRunBackgroundCheck(lastCheckedMs, nowMs = Date.now(), intervalMs 
   return (now - last) >= interval;
 }
 
+function writeFileAtomic(dstFile, content, mode) {
+  const dir = path.dirname(dstFile);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${dstFile}.new.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
+  try {
+    fs.writeFileSync(tmp, content);
+    if (mode) fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, dstFile);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    throw err;
+  }
+}
+
 function defaultCopyDirAtomic(srcDir, dstDir) {
   const parent = path.dirname(dstDir);
   const stamp = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
@@ -381,29 +504,90 @@ function defaultCopyDirAtomic(srcDir, dstDir) {
   const tmpOld = `${dstDir}.old.${stamp}`;
   fs.mkdirSync(parent, { recursive: true });
   fs.rmSync(tmpNew, { recursive: true, force: true });
-  fs.cpSync(srcDir, tmpNew, { recursive: true, dereference: false });
+  try {
+    fs.cpSync(srcDir, tmpNew, { recursive: true, dereference: false });
+  } catch (err) {
+    try { fs.rmSync(tmpNew, { recursive: true, force: true }); } catch (_) {}
+    throw err;
+  }
+  let movedOld = false;
   if (fs.existsSync(dstDir)) {
     fs.rmSync(tmpOld, { recursive: true, force: true });
-    fs.renameSync(dstDir, tmpOld);
+    try {
+      fs.renameSync(dstDir, tmpOld);
+      movedOld = true;
+    } catch (err) {
+      try { fs.rmSync(tmpNew, { recursive: true, force: true }); } catch (_) {}
+      throw err;
+    }
   }
   try {
     fs.renameSync(tmpNew, dstDir);
   } catch (err) {
-    if (fs.existsSync(tmpOld) && !fs.existsSync(dstDir)) {
+    try { fs.rmSync(tmpNew, { recursive: true, force: true }); } catch (_) {}
+    if (movedOld && fs.existsSync(tmpOld) && !fs.existsSync(dstDir)) {
       try { fs.renameSync(tmpOld, dstDir); } catch (_) {}
     }
     throw err;
   }
-  fs.rmSync(tmpOld, { recursive: true, force: true });
+  if (movedOld) {
+    try { fs.rmSync(tmpOld, { recursive: true, force: true }); } catch (_) {}
+  }
 }
 
 function defaultCopyFileAtomic(srcFile, dstFile, mode) {
   const dir = path.dirname(dstFile);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = `${dstFile}.new.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
-  fs.copyFileSync(srcFile, tmp);
-  if (mode) fs.chmodSync(tmp, mode);
-  fs.renameSync(tmp, dstFile);
+  try {
+    fs.copyFileSync(srcFile, tmp);
+    if (mode) fs.chmodSync(tmp, mode);
+    fs.renameSync(tmp, dstFile);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    throw err;
+  }
+}
+
+// Space-safe restore: prefers same-filesystem rename (zero extra disk blocks even under ENOSPC),
+// falling back to atomic copy only on EXDEV or when custom copyDirFn/copyFileFn hooks are provided.
+function restoreTargetFromBackup(kind, backupPath, targetPath, mode, useCustomCopy, copyDirFn, copyFileFn) {
+  if (!useCustomCopy) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    if (kind === 'file') {
+      try {
+        if (mode) fs.chmodSync(backupPath, mode);
+        fs.renameSync(backupPath, targetPath);
+        return;
+      } catch (err) {
+        if (!err || err.code !== 'EXDEV') {
+          // Fall through to copy attempt only if rename failed due to cross-device or busy target
+        }
+      }
+    } else if (kind === 'dir') {
+      const stamp = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
+      const tmpBroken = `${targetPath}.broken.${stamp}`;
+      let movedBroken = false;
+      try {
+        if (fs.existsSync(targetPath)) {
+          fs.renameSync(targetPath, tmpBroken);
+          movedBroken = true;
+        }
+        fs.renameSync(backupPath, targetPath);
+        if (movedBroken) {
+          try { fs.rmSync(tmpBroken, { recursive: true, force: true }); } catch (_) {}
+        }
+        return;
+      } catch (err) {
+        if (movedBroken && fs.existsSync(tmpBroken) && !fs.existsSync(targetPath)) {
+          try { fs.renameSync(tmpBroken, targetPath); } catch (_) {}
+        }
+        if (!err || err.code !== 'EXDEV') throw err;
+      }
+    }
+  }
+  if (kind === 'dir') copyDirFn(backupPath, targetPath);
+  else copyFileFn(backupPath, targetPath, mode || undefined);
 }
 
 function rollbackUpdateTransaction(opts = {}) {
@@ -413,6 +597,7 @@ function rollbackUpdateTransaction(opts = {}) {
   const pendingMarkerPath = opts.pendingMarkerPath
     ? path.resolve(opts.pendingMarkerPath)
     : (resDir ? path.join(resDir, '.pending-update.json') : '');
+  const useCustomCopy = typeof opts.copyDirFn === 'function' || typeof opts.copyFileFn === 'function';
   const copyDirFn = typeof opts.copyDirFn === 'function' ? opts.copyDirFn : defaultCopyDirAtomic;
   const copyFileFn = typeof opts.copyFileFn === 'function' ? opts.copyFileFn : defaultCopyFileAtomic;
 
@@ -422,28 +607,30 @@ function rollbackUpdateTransaction(opts = {}) {
   }
   const hasBackup = Boolean(backupDir && fs.existsSync(backupDir));
   if (!marker && !hasBackup) {
-    return { rolledBack: false, restored: [] };
+    return { rolledBack: false, restored: [], errors: [] };
   }
 
   const restored = [];
+  const errors = [];
   const entries = Array.isArray(marker && marker.targets) ? marker.targets : [];
   for (const item of entries) {
     if (!item || !item.targetPath || !item.backupRel) continue;
     const backupPath = path.join(backupDir, item.backupRel);
     try {
       if (item.existed) {
-        if (item.kind === 'dir' && fs.existsSync(backupPath)) {
-          copyDirFn(backupPath, item.targetPath);
+        if ((item.kind === 'dir' || item.kind === 'file') && fs.existsSync(backupPath)) {
+          restoreTargetFromBackup(item.kind, backupPath, item.targetPath, item.mode || undefined, useCustomCopy, copyDirFn, copyFileFn);
           restored.push(item.key);
-        } else if (item.kind === 'file' && fs.existsSync(backupPath)) {
-          copyFileFn(backupPath, item.targetPath, item.mode || undefined);
-          restored.push(item.key);
+        } else {
+          errors.push(`missing backup for ${item.key}`);
         }
       } else if (fs.existsSync(item.targetPath)) {
         fs.rmSync(item.targetPath, { recursive: true, force: true });
         restored.push(`removed:${item.key}`);
       }
-    } catch (_) {}
+    } catch (err) {
+      errors.push(`${item.key}: ${String(err && err.message || err)}`);
+    }
   }
 
   // Fallback restore if marker was missing or truncated
@@ -464,19 +651,25 @@ function rollbackUpdateTransaction(opts = {}) {
       const bp = path.join(backupDir, fb.rel);
       if (!fs.existsSync(bp)) continue;
       try {
-        if (fb.kind === 'dir') copyDirFn(bp, fb.dst);
-        else copyFileFn(bp, fb.dst, fb.mode || undefined);
+        restoreTargetFromBackup(fb.kind, bp, fb.dst, fb.mode || undefined, useCustomCopy, copyDirFn, copyFileFn);
         restored.push(fb.key);
-      } catch (_) {}
+      } catch (err) {
+        errors.push(`${fb.key}: ${String(err && err.message || err)}`);
+      }
     }
   }
 
-  try { if (pendingMarkerPath) fs.rmSync(pendingMarkerPath, { force: true }); } catch (_) {}
-  try { if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true }); } catch (_) {}
+  // Preserve backup & marker if ANY restore step failed so a later recovery attempt still has the backup!
+  if (errors.length === 0) {
+    try { if (pendingMarkerPath) fs.rmSync(pendingMarkerPath, { force: true }); } catch (_) {}
+    try { if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true }); } catch (_) {}
+  }
 
   return {
-    rolledBack: true,
+    rolledBack: errors.length === 0 && restored.length > 0,
+    partial: errors.length > 0 && restored.length > 0,
     restored,
+    errors,
     prevVersion: String((marker && marker.prevVersion) || ''),
     prevBuildId: String((marker && marker.prevBuildId) || ''),
     failedVersion: String((marker && marker.version) || ''),
@@ -497,6 +690,11 @@ function applyStagedUpdateTransaction(opts = {}) {
   const copyDirFn = typeof opts.copyDirFn === 'function' ? opts.copyDirFn : defaultCopyDirAtomic;
   const copyFileFn = typeof opts.copyFileFn === 'function' ? opts.copyFileFn : defaultCopyFileAtomic;
 
+  const tierCheck = validateExtractedTierFiles(tier, extractDir);
+  if (!tierCheck.ok) {
+    throw new Error(tierCheck.reason);
+  }
+
   const operations = [];
   const targets = [];
 
@@ -508,20 +706,16 @@ function applyStagedUpdateTransaction(opts = {}) {
   if (tier === 'engine') {
     const newEngine = path.join(extractDir, 'engine', 'XenSonar-Engine');
     const dstEngine = path.join(resDir, 'engine', 'XenSonar-Engine');
-    if (fs.existsSync(newEngine)) {
-      registerTarget('engine', 'file', dstEngine, 'res/engine/XenSonar-Engine', 0o755);
-      operations.push(() => copyFileFn(newEngine, dstEngine, 0o755));
-    }
+    registerTarget('engine', 'file', dstEngine, 'res/engine/XenSonar-Engine', 0o755);
+    operations.push(() => copyFileFn(newEngine, dstEngine, 0o755));
     const dstWeb = path.join(resDir, 'web');
     registerTarget('web', 'dir', dstWeb, 'res/web', 0);
     operations.push(() => fs.rmSync(dstWeb, { recursive: true, force: true }));
   } else if (tier === 'web') {
     const newWeb = path.join(extractDir, 'web');
     const dstWeb = path.join(resDir, 'web');
-    if (fs.existsSync(newWeb)) {
-      registerTarget('web', 'dir', dstWeb, 'res/web', 0);
-      operations.push(() => copyDirFn(newWeb, dstWeb));
-    }
+    registerTarget('web', 'dir', dstWeb, 'res/web', 0);
+    operations.push(() => copyDirFn(newWeb, dstWeb));
   } else {
     throw new Error(`Unsupported delta update tier: ${tier || 'unknown'}`);
   }
@@ -557,8 +751,8 @@ function applyStagedUpdateTransaction(opts = {}) {
       operations.push(() => {
         copyFileFn(newVersionTxt, dstVerTxt);
         const parsed = parseVersionTxt(fs.readFileSync(newVersionTxt, 'utf8'));
-        if (parsed.version) fs.writeFileSync(dstVer, `${parsed.version}\n`);
-        if (parsed.buildId) fs.writeFileSync(dstBuild, `${parsed.buildId}\n`);
+        if (parsed.version) writeFileAtomic(dstVer, `${parsed.version}\n`);
+        if (parsed.buildId) writeFileAtomic(dstBuild, `${parsed.buildId}\n`);
       });
     }
   }
@@ -570,18 +764,23 @@ function applyStagedUpdateTransaction(opts = {}) {
   // 1. Snapshot all existing targets into backupDir before touching live files
   fs.rmSync(backupDir, { recursive: true, force: true });
   fs.mkdirSync(backupDir, { recursive: true });
-  for (const item of targets) {
-    if (!item.existed) continue;
-    const dstBackup = path.join(backupDir, item.backupRel);
-    fs.mkdirSync(path.dirname(dstBackup), { recursive: true });
-    if (item.kind === 'dir') {
-      fs.cpSync(item.targetPath, dstBackup, { recursive: true, dereference: false });
-    } else {
-      fs.copyFileSync(item.targetPath, dstBackup);
+  try {
+    for (const item of targets) {
+      if (!item.existed) continue;
+      const dstBackup = path.join(backupDir, item.backupRel);
+      fs.mkdirSync(path.dirname(dstBackup), { recursive: true });
+      if (item.kind === 'dir') {
+        fs.cpSync(item.targetPath, dstBackup, { recursive: true, dereference: false });
+      } else {
+        fs.copyFileSync(item.targetPath, dstBackup);
+      }
     }
+  } catch (err) {
+    try { fs.rmSync(backupDir, { recursive: true, force: true }); } catch (_) {}
+    throw err;
   }
 
-  // 2. Write pending-boot marker so a failed restart triggers automatic rollback
+  // 2. Write pending-boot marker atomically so a failed restart triggers automatic rollback
   const marker = {
     schemaVersion: 1,
     tier,
@@ -593,10 +792,9 @@ function applyStagedUpdateTransaction(opts = {}) {
     bootAttempts: 0,
     targets
   };
-  fs.mkdirSync(path.dirname(pendingMarkerPath), { recursive: true });
-  fs.writeFileSync(pendingMarkerPath, JSON.stringify(marker, null, 2) + '\n');
+  writeFileAtomic(pendingMarkerPath, JSON.stringify(marker, null, 2) + '\n');
 
-  // 3. Apply staged operations; automatically roll back cleanly if ANY step throws
+  // 3. Apply staged operations; automatically roll back cleanly (preferring zero-space rename) if ANY step throws
   try {
     for (const op of operations) {
       op();
@@ -606,9 +804,7 @@ function applyStagedUpdateTransaction(opts = {}) {
       resDir,
       rootDir,
       backupDir,
-      pendingMarkerPath,
-      copyDirFn: defaultCopyDirAtomic,
-      copyFileFn: defaultCopyFileAtomic
+      pendingMarkerPath
     });
     throw err;
   }
@@ -671,14 +867,20 @@ module.exports = {
   isValidSha256,
   sha256Buffer,
   parseVersionTxt,
+  compareVersionOrder,
   planDeltaUpdate,
   resolveManifestUrls,
   buildDirectAssetUrl,
   shouldRunBackgroundCheck,
   validateArchiveEntry,
   validateArchiveEntries,
+  validateTarVerboseEntries,
   verifyExtractedTreeConfinement,
+  validateExtractedTierFiles,
   evaluatePortableInstallOffer,
+  writeFileAtomic,
+  defaultCopyDirAtomic,
+  defaultCopyFileAtomic,
   applyStagedUpdateTransaction,
   rollbackUpdateTransaction,
   commitHealthyBootUpdate,

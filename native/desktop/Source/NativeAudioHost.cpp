@@ -45,7 +45,6 @@ NativeAudioHost::NativeAudioHost()
    #if XG_HAVE_JSC
     xg::warmUpJavaScriptCore();   // JavaScriptCore initialises on this (main) thread, not on the audio thread
    #endif
-    startTimer (3);
 }
 
 NativeAudioHost::~NativeAudioHost()
@@ -94,6 +93,8 @@ juce::var NativeAudioHost::open (const juce::String& session, int cid, double sa
         std::lock_guard<std::mutex> l (ownedMutex);
         owned.push_back (std::move (c));
     }
+    if (! isTimerRunning())
+        startTimer (3);
     xenLog ("native engine: context " + juce::String (cid) + " opened at " + juce::String (rate) + " Hz");
     return juce::var (o);
 }
@@ -374,8 +375,6 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         Context* c = t.load();
         if (c == nullptr || ! c->running.load()) continue;
         anyActive = true;
-        c->stampFrames.store ((juce::uint64) c->engine.framesRendered(), std::memory_order_relaxed);
-        c->stampWall.store (wallMs(), std::memory_order_release);
         for (int done = 0; done < total;)
         {
             const int n = juce::jmin (total - done, scratch.getNumSamples());
@@ -383,6 +382,14 @@ void NativeAudioHost::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             renderInto (*c, part, n);
             done += n;
         }
+        const double nowWall = wallMs();
+        const juce::uint64 postFrames = (juce::uint64) c->engine.framesRendered();
+        const uint32_t seq = c->stampSeq.load (std::memory_order_relaxed);
+        c->stampSeq.store (seq + 1u, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        c->stampFrames.store (postFrames, std::memory_order_relaxed);
+        c->stampWall.store (nowWall, std::memory_order_relaxed);
+        c->stampSeq.store (seq + 2u, std::memory_order_release);
         c->lastAudioTimeMs.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_release);
     }
     // Only drain suspended contexts (e.g. module compilation / cold room boot) when no live context is rendering
@@ -545,8 +552,23 @@ void NativeAudioHost::timerCallback()
             c->sentRunning = running;
             c->sentStalled = isStalled;
             const double ageMs = (running && ! isStalled && audioMs > 0.0 && nowMs >= audioMs) ? juce::jmin (25.0, nowMs - audioMs) : 0.0;
-            const double sw = c->stampWall.load (std::memory_order_acquire);
-            const auto sf = c->stampFrames.load (std::memory_order_relaxed);
+            double sw = 0.0;
+            juce::uint64 sf = 0;
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                const uint32_t s1 = c->stampSeq.load (std::memory_order_acquire);
+                if ((s1 & 1u) != 0) continue;
+                const juce::uint64 fTmp = c->stampFrames.load (std::memory_order_relaxed);
+                const double wTmp = c->stampWall.load (std::memory_order_relaxed);
+                std::atomic_thread_fence (std::memory_order_acquire);
+                const uint32_t s2 = c->stampSeq.load (std::memory_order_relaxed);
+                if (s1 == s2)
+                {
+                    sf = fTmp;
+                    sw = (fTmp > 0 || frames == 0) ? wTmp : 0.0;
+                    break;
+                }
+            }
             const double wallAgeMs = sw > 0.0 ? (wallMs() - sw) : -1.0;
             // Keep wall anchor valid across transient UI/message-thread delays (<1000ms) so JS
             // never collapses its extrapolation cap down to 20ms during a brief WebKitGTK hitch.
@@ -603,6 +625,10 @@ void NativeAudioHost::timerCallback()
     eventTelemetry.rolloverIfDue (nowMs);
     // FLUID-08: Reap at most one retired context after urgent clock/MIDI/worklet events have shipped.
     reapRetiringContexts (false);
+    // Stop the 3 ms timer when completely idle so Electron --engine-only and WebView mode
+    // incur zero idle MessageManager wakeups.
+    if (owned.empty() && retiringContexts.empty() && deferredLowPri.isEmpty() && pendingAnalysers.empty())
+        stopTimer();
 }
 
 juce::var NativeAudioHost::getStats (bool consumePeaks) const

@@ -13,6 +13,7 @@ const rootUrl = String(bootstrap.rootUrl || '');
 window.__xenDesktopToken = token;
 window.__xenDesktopRuntime = 'electron';
 window.__xenWebAudioBuffer = bootstrap.webAudio || null;
+window.__xenUpdateBootOutcome = bootstrap.updateBootOutcome || null;
 window.__xenNativeAudioInfo = {
   sampleRate: 48000,
   outputLatency: 0,
@@ -44,6 +45,10 @@ const eventListeners = new Map();
 function dispatchLocalEvent(eventName, payload) {
   if (eventName === 'xenWebAudioChanged' && payload && typeof payload === 'object') {
     window.__xenWebAudioBuffer = payload;
+  } else if (eventName === 'xenUpdateApplied' && payload && typeof payload === 'object') {
+    window.__xenUpdateBootOutcome = Object.assign({ upgraded: true }, payload);
+  } else if (eventName === 'xenUpdateRolledBack' && payload && typeof payload === 'object') {
+    window.__xenUpdateBootOutcome = Object.assign({ rolledBack: true }, payload);
   }
   const set = eventListeners.get(eventName);
   if (!set) return;
@@ -109,42 +114,20 @@ async function invokeSingleRpc(name, params) {
   return data && data.ok ? data.result : undefined;
 }
 
-async function flushPendingRpcs() {
-  rpcFlushScheduled = false;
-  if (!pendingRpcQueue.length) return;
-  const rawBatch = pendingRpcQueue;
-  pendingRpcQueue = [];
+let rpcFlushInFlight = false;
+const MAX_RPC_BATCH_SIZE = 1024;
 
-  // Coalesce continuous MPE modulation updates (bend/timbre/pressure/cc) per (slot, action, voice)
-  // within the same microtask, keeping exact order and never dropping discrete noteOn/noteOff events.
-  const latestByKey = new Map();
-  const compacted = [];
-  for (let i = 0; i < rawBatch.length; i++) {
-    const item = rawBatch[i];
-    if (item.coalesceKey) {
-      const prevIdx = latestByKey.get(item.coalesceKey);
-      if (prevIdx !== undefined) {
-        const prev = compacted[prevIdx];
-        if (prev) {
-          rpcStats.coalesced++;
-          prev.resolve({ ok: true, coalesced: true });
-          compacted[prevIdx] = null;
-        }
-      }
-      latestByKey.set(item.coalesceKey, compacted.length);
-    }
-    compacted.push(item);
-  }
-  const active = [];
-  for (let i = 0; i < compacted.length; i++) {
-    if (compacted[i]) active.push(compacted[i]);
-  }
+async function sendRpcSlice(active) {
   if (!active.length) return;
-
   if (active.length === 1 || !batchSupported) {
     for (let i = 0; i < active.length; i++) {
       const item = active[i];
-      invokeSingleRpc(item.name, item.params).then(item.resolve, () => item.resolve(undefined));
+      try {
+        const res = await invokeSingleRpc(item.name, item.params);
+        item.resolve(res);
+      } catch (_) {
+        item.resolve(undefined);
+      }
     }
     return;
   }
@@ -166,7 +149,12 @@ async function flushPendingRpcs() {
       batchSupported = false;
       for (let i = 0; i < active.length; i++) {
         const item = active[i];
-        invokeSingleRpc(item.name, item.params).then(item.resolve, () => item.resolve(undefined));
+        try {
+          const res = await invokeSingleRpc(item.name, item.params);
+          item.resolve(res);
+        } catch (_) {
+          item.resolve(undefined);
+        }
       }
       return;
     }
@@ -185,12 +173,66 @@ async function flushPendingRpcs() {
   }
 }
 
+async function flushPendingRpcs() {
+  rpcFlushScheduled = false;
+  if (rpcFlushInFlight) return;
+  rpcFlushInFlight = true;
+  try {
+    while (pendingRpcQueue.length > 0) {
+      const rawBatch = pendingRpcQueue;
+      pendingRpcQueue = [];
+
+      // Coalesce continuous MPE modulation updates (bend/timbre/pressure/cc) per (slot, action, voice)
+      // within a contiguous segment, clearing the coalescing map at any discrete note/state barrier
+      // so expression/bend updates never reorder across noteOn/noteOff/allNotesOff/setBendRange.
+      const latestByKey = new Map();
+      const compacted = [];
+      for (let i = 0; i < rawBatch.length; i++) {
+        const item = rawBatch[i];
+        if (item.coalesceKey) {
+          const prevIdx = latestByKey.get(item.coalesceKey);
+          if (prevIdx !== undefined) {
+            const prev = compacted[prevIdx];
+            if (prev) {
+              rpcStats.coalesced++;
+              prev.resolve({ ok: true, coalesced: true });
+              compacted[prevIdx] = null;
+            }
+          }
+          latestByKey.set(item.coalesceKey, compacted.length);
+        } else {
+          latestByKey.clear();
+        }
+        compacted.push(item);
+      }
+      const active = [];
+      for (let i = 0; i < compacted.length; i++) {
+        if (compacted[i]) active.push(compacted[i]);
+      }
+      if (!active.length) continue;
+
+      for (let off = 0; off < active.length; off += MAX_RPC_BATCH_SIZE) {
+        const slice = active.length > MAX_RPC_BATCH_SIZE
+          ? active.slice(off, off + MAX_RPC_BATCH_SIZE)
+          : active;
+        await sendRpcSlice(slice);
+      }
+    }
+  } finally {
+    rpcFlushInFlight = false;
+    if (pendingRpcQueue.length > 0 && !rpcFlushScheduled) {
+      rpcFlushScheduled = true;
+      queueMicrotask(flushPendingRpcs);
+    }
+  }
+}
+
 function invokeEngineRpc(name, params) {
   const safeParams = Array.isArray(params) ? params : [];
   const coalesceKey = getCoalesceKey(name, safeParams);
   return new Promise((resolve) => {
     pendingRpcQueue.push({ name, params: safeParams, coalesceKey, resolve });
-    if (!rpcFlushScheduled) {
+    if (!rpcFlushScheduled && !rpcFlushInFlight) {
       rpcFlushScheduled = true;
       queueMicrotask(flushPendingRpcs);
     }
@@ -221,7 +263,13 @@ window.__JUCE__ = {
           : invokeEngineRpc(name, params);
         promise.then(
           (result) => dispatchLocalEvent('__juce__complete', { promiseId: resultId, result }),
-          () => dispatchLocalEvent('__juce__complete', { promiseId: resultId, result: undefined })
+          (err) => {
+            const msg = (err && err.message) ? String(err.message) : 'Desktop IPC error';
+            const fallback = name === 'xenUpdateCheck'
+              ? { status: 'error', ok: false, error: msg }
+              : (name === 'xenUpdateApply' ? { ok: false, error: msg } : undefined);
+            dispatchLocalEvent('__juce__complete', { promiseId: resultId, result: fallback });
+          }
         );
       }
     }

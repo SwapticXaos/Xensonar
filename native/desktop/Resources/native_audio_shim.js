@@ -863,7 +863,8 @@
       const key = String(url);
       if (this._loaded.has(key)) return this._loaded.get(key);
       const p = fetch(key).then((r) => { if (!r.ok) throw new DOMException('AudioWorklet module could not be loaded: ' + key, 'AbortError'); return r.text(); }).then((rawCode) => {
-        let entry = WORKLET_PREVIEW_CACHE.get(rawCode);
+        const cacheKey = String(ctx.sampleRate || 48000) + '\0' + rawCode;
+        let entry = WORKLET_PREVIEW_CACHE.get(cacheKey);
         if (!entry) {
           const code = stripWorkletExports(rawCode);
           const found = new Map();
@@ -884,7 +885,7 @@
           if (WORKLET_PREVIEW_CACHE.size >= WORKLET_PREVIEW_CACHE_MAX) {
             WORKLET_PREVIEW_CACHE.delete(WORKLET_PREVIEW_CACHE.keys().next().value);
           }
-          WORKLET_PREVIEW_CACHE.set(rawCode, entry);
+          WORKLET_PREVIEW_CACHE.set(cacheKey, entry);
         }
         if (!ctx._worklets && !entry.allNative) {
           throw new DOMException('AudioWorklet is not available in the native engine on this system', 'NotSupportedError');
@@ -1574,7 +1575,16 @@
         this._clockFrames = e.frames;
         this._clockPerf = perfNow - age;
         this._clockWall = typeof e.wall === 'number' && Number.isFinite(e.wall) ? e.wall : null;
-        this._clockRunning = e.running !== false;
+        const incomingRunning = e.running !== false;
+        const inGrace = this._stateTransitionUntil > 0 && perfNow < this._stateTransitionUntil;
+        if (inGrace && typeof this._desiredRunning === 'boolean' && incomingRunning !== this._desiredRunning) {
+          // Ignore delayed pre-suspend/pre-resume clock ticks emitted before C++ processed the state change.
+          return;
+        }
+        if (typeof this._desiredRunning === 'boolean' && incomingRunning === this._desiredRunning) {
+          this._stateTransitionUntil = 0;
+        }
+        this._clockRunning = incomingRunning;
         const isStalled = this._clockRunning && e.stalled === true;
         this._clockStalled = isStalled;
         if (isStalled) {
@@ -1723,10 +1733,14 @@
     resume() {
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
       if (this._state === 'running') return Promise.resolve();
+      this._desiredRunning = true;
+      this._stateTransitionUntil = performance.now() + 250;
       return Promise.resolve(this._transport.resume?.(this._cid)).then(() => this._setState('running'));
     }
     suspend() {
       if (this._state === 'closed' || this._closing) return Promise.reject(new DOMException('context is closed', 'InvalidStateError'));
+      this._desiredRunning = false;
+      this._stateTransitionUntil = performance.now() + 250;
       this._pllValid = false;
       this._clockRunning = false;
       this._clockStalled = false;
@@ -2046,7 +2060,10 @@
     dispatch(events) {
       for (const e of events) {
         if (e.type === 'latency') {
-          if (root.__xenNativeAudioInfo && Number.isFinite(e.outputLatency)) root.__xenNativeAudioInfo.outputLatency = e.outputLatency;
+          if (root.__xenNativeAudioInfo) {
+            if (Number.isFinite(e.outputLatency)) root.__xenNativeAudioInfo.outputLatency = e.outputLatency;
+            if (Number.isFinite(e.sampleRate) && e.sampleRate >= 3000) root.__xenNativeAudioInfo.sampleRate = e.sampleRate;
+          }
           for (const c of contexts.values()) {
             if (Number.isFinite(e.outputLatency)) c._outputLatency = e.outputLatency;
             if (Number.isFinite(e.baseLatency)) c._baseLatency = e.baseLatency;

@@ -435,12 +435,16 @@ void DelayNode::process()
             {
                 for (int m = 0; m < 4; ++m)
                 {
-                    const float dt = std::max (times[k + m], 0.0f);
+                    const float rawDt = times[k + m];
+                    const float dt = std::isfinite (rawDt) ? std::clamp (rawDt, 0.0f, (float) maxDelay) : 0.0f;
                     const float desired = dt * sr;
                     float rp = (float) w[m] + (lenF - desired);
                     if (rp >= lenF) rp -= lenF;
+                    if (rp < 0.0f) rp = 0.0f;
                     int r1 = (int) rp;                         // _mm_cvttps_epi32
-                    if (! (r1 < lenI)) r1 -= lenI;
+                    if (r1 < 0) r1 = 0;
+                    else if (! (r1 < lenI)) r1 -= lenI;
+                    if (r1 < 0 || r1 >= lenI) r1 = 0;
                     int r2 = r1 + 1;
                     if (! (r2 < lenI)) r2 -= lenI;
                     const float f = rp - (float) r1;

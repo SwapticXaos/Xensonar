@@ -212,6 +212,19 @@ bool AudioBufferSourceNode::renderFromBuffer (Bus& bus, unsigned destOffset, uin
         framesToProcess = 0;
         stopping = true;
     }
+    else if (loop && vri < 0.0)
+    {
+        if (vDelta > 0.0)
+        {
+            const double underflow = vStart - vri;
+            vri = vEnd - std::fmod (underflow, vDelta);
+            if (vri >= vEnd || vri < 0.0) vri = std::clamp (vStart, 0.0, (double) bufferLength);
+        }
+        else
+        {
+            vri = std::clamp (vStart, 0.0, (double) bufferLength);
+        }
+    }
 
     if (rate == 1 && vri == std::floor (vri) && vDelta == std::floor (vDelta) && vEnd == std::floor (vEnd))
     {

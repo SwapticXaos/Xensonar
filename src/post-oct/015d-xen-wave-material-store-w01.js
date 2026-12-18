@@ -82,6 +82,13 @@ function createIdbAdapter(){
  function openDb(){
   if(openTask)return openTask;
   const openFn=()=>{
+   const attachClose=d=>{
+    if(d&&typeof d==='object'){
+     const prevClose=d.onclose;
+     d.onclose=ev=>{openTask=null;try{prevClose?.call(d,ev)}catch{}};
+    }
+    return d;
+   };
    if(root&&root.__XenIDB&&typeof root.__XenIDB.open==='function'){
     return root.__XenIDB.open(DB_NAME,DB_VERSION,{
      onUpgrade:d=>{
@@ -92,7 +99,7 @@ function createIdbAdapter(){
      onVersionChange:()=>{openTask=null},
      unavailableMessage:'IndexedDB unavailable',
      openErrorMessage:'Cannot open Material Graph storage',
-    });
+    }).then(attachClose);
    }
    return new Promise((resolve,reject)=>{
     if(typeof indexedDB==='undefined'){reject(new Error('IndexedDB unavailable'));return}
@@ -106,7 +113,7 @@ function createIdbAdapter(){
     req.onsuccess=()=>{
      const d=req.result;
      d.onversionchange=()=>{try{d.close()}catch{}openTask=null};
-     resolve(d);
+     resolve(attachClose(d));
     };
     req.onerror=()=>reject(req.error||new Error('Cannot open Material Graph storage'));
    });
@@ -115,16 +122,28 @@ function createIdbAdapter(){
   return openTask;
  }
  async function tx(store,mode,fn){
-  const d=await openDb();
-  return new Promise((resolve,reject)=>{
-   const t=d.transaction(store,mode);
-   const s=t.objectStore(store);
-   let out;
-   try{fn(s,v=>{out=v})}catch(err){try{t.abort()}catch{}reject(err);return}
-   t.oncomplete=()=>resolve(out);
-   t.onerror=()=>reject(t.error||new Error('Material Graph storage transaction failed'));
-   t.onabort=()=>reject(t.error||new Error('Material Graph storage transaction aborted'));
-  });
+  const runOnce=async()=>{
+   const d=await openDb();
+   return new Promise((resolve,reject)=>{
+    const t=d.transaction(store,mode);
+    const s=t.objectStore(store);
+    let out;
+    try{fn(s,v=>{out=v})}catch(err){try{t.abort()}catch{}reject(err);return}
+    t.oncomplete=()=>resolve(out);
+    t.onerror=()=>reject(t.error||new Error('Material Graph storage transaction failed'));
+    t.onabort=()=>reject(t.error||new Error('Material Graph storage transaction aborted'));
+   });
+  };
+  try{
+   return await runOnce();
+  }catch(err){
+   const name=String(err?.name||'');
+   if(name==='InvalidStateError'||name==='TransactionInactiveError'||/closing|closed/i.test(String(err?.message||''))){
+    openTask=null;
+    return await runOnce();
+   }
+   throw err;
+  }
  }
  return {
   get:(store,key)=>tx(store,'readonly',(s,out)=>{const q=s.get(key);q.onsuccess=()=>out(q.result??null)}),
@@ -132,6 +151,7 @@ function createIdbAdapter(){
   del:(store,key)=>tx(store,'readwrite',(s,out)=>{s.delete(key);out(true)}),
   getAll:(store)=>tx(store,'readonly',(s,out)=>{const q=s.getAll();q.onsuccess=()=>out(Array.isArray(q.result)?q.result:[])}),
   clear:(store)=>tx(store,'readwrite',(s,out)=>{s.clear();out(true)}),
+  reset:()=>{openTask=null},
  };
 }
 
@@ -164,6 +184,17 @@ function createStore(options={}){
  const ls=options.localStorage!==undefined?options.localStorage:(root&&root.localStorage)||null;
  const index=readLocalIndex(ls);
  const listeners=new Set();
+ const clipOpChains=new Map();
+
+ function serializeClipOp(clipKey,fn){
+  const k=String(clipKey);
+  const prev=clipOpChains.get(k)||Promise.resolve();
+  const next=prev.catch(()=>{}).then(fn);
+  const cleanup=()=>{if(clipOpChains.get(k)===next)clipOpChains.delete(k)};
+  next.then(cleanup,cleanup);
+  clipOpChains.set(k,next);
+  return next;
+ }
 
  function persistIndex(){
   writeLocalIndex(ls,index);
@@ -183,12 +214,20 @@ function createStore(options={}){
  async function safeOp(opName,store,key,val){
   try{
    return await adapter[opName](store,key,val);
-  }catch(_){
-   if(adapter!==memFallback){
+  }catch(err){
+   const name=String(err?.name||'');
+   const msg=String(err?.message||'');
+   const isPermanentUnavail=/IndexedDB unavailable|SecurityError/i.test(name+' '+msg);
+   if(isPermanentUnavail&&adapter!==memFallback){
     adapter=memFallback;
     return await memFallback[opName](store,key,val);
    }
-   return opName==='getAll'?[]:null;
+   // For transient/QuotaExceeded errors, do NOT permanently brick IDB into RAM-only mode.
+   if(opName==='put'){
+    return false;
+   }
+   if(opName==='getAll')return null;
+   return null;
   }
  }
 
@@ -205,57 +244,67 @@ function createStore(options={}){
   if(keyField)persistIndex();
  }
 
- // 1. Automatic Per-Clip Draft Persistence
- async function saveClipDraft(entry){
-  if(!entry||!entry.clipKey||typeof entry.recipeJson!=='string')return null;
-  const now=Date.now();
-  const fxCount=Math.max(0,Math.round(Number(entry.fxCount)||0));
-  const record={
-   clipKey:String(entry.clipKey),
-   docName:String(entry.docName||'Audio'),
-   sampleRate:Math.round(Number(entry.sampleRate)||48000),
-   frames:Math.max(0,Math.round(Number(entry.frames)||0)),
-   C:Math.max(1,Math.round(Number(entry.C)||1)),
-   layerCount:Math.max(0,Math.round(Number(entry.layerCount)||0)),
-   activeLayerCount:Math.max(0,Math.round(Number(entry.activeLayerCount)||0)),
-   fxCount,
-   updatedAt:Number(entry.updatedAt)||now,
-   recipeJson:entry.recipeJson,
-  };
-  await safeOp('put','clips',record.clipKey,record);
-  index.clips[record.clipKey]={
-   clipKey:record.clipKey,
-   docName:record.docName,
-   layerCount:record.layerCount,
-   activeLayerCount:record.activeLayerCount,
-   fxCount:record.fxCount,
-   updatedAt:record.updatedAt,
-  };
-  await enforceLimit('clips',index.clips,MAX_CLIPS,'clipKey');
-  persistIndex();
-  emit('clip',record.clipKey);
-  return record;
+ // 1. Automatic Per-Clip Draft Persistence (serialized per clipKey so late saves cannot resurrect a deleted draft)
+ function saveClipDraft(entry){
+  if(!entry||!entry.clipKey||typeof entry.recipeJson!=='string')return Promise.resolve(null);
+  const clipKey=String(entry.clipKey);
+  return serializeClipOp(clipKey,async()=>{
+   const now=Date.now();
+   const fxCount=Math.max(0,Math.round(Number(entry.fxCount)||0));
+   const record={
+    clipKey,
+    docName:String(entry.docName||'Audio'),
+    sampleRate:Math.round(Number(entry.sampleRate)||48000),
+    frames:Math.max(0,Math.round(Number(entry.frames)||0)),
+    C:Math.max(1,Math.round(Number(entry.C)||1)),
+    layerCount:Math.max(0,Math.round(Number(entry.layerCount)||0)),
+    activeLayerCount:Math.max(0,Math.round(Number(entry.activeLayerCount)||0)),
+    fxCount,
+    updatedAt:Number(entry.updatedAt)||now,
+    recipeJson:entry.recipeJson,
+   };
+   const saved=await safeOp('put','clips',record.clipKey,record);
+   if(saved===false)return null;
+   index.clips[record.clipKey]={
+    clipKey:record.clipKey,
+    docName:record.docName,
+    layerCount:record.layerCount,
+    activeLayerCount:record.activeLayerCount,
+    fxCount:record.fxCount,
+    updatedAt:record.updatedAt,
+   };
+   await enforceLimit('clips',index.clips,MAX_CLIPS,'clipKey');
+   persistIndex();
+   emit('clip',record.clipKey);
+   return record;
+  });
  }
 
  async function loadClipDraft(clipKey){
   if(!clipKey)return null;
-  const rec=await safeOp('get','clips',String(clipKey));
-  if(!rec&&index.clips[clipKey]){
-   delete index.clips[clipKey];
+  const k=String(clipKey);
+  const pending=clipOpChains.get(k);
+  if(pending)await pending.catch(()=>{});
+  const rec=await safeOp('get','clips',k);
+  if(!rec&&index.clips[k]){
+   delete index.clips[k];
    persistIndex();
   }
   return rec||null;
  }
 
- async function deleteClipDraft(clipKey){
-  if(!clipKey)return false;
-  await safeOp('del','clips',String(clipKey));
-  if(index.clips[clipKey]){
-   delete index.clips[clipKey];
-   persistIndex();
-  }
-  emit('clip',String(clipKey));
-  return true;
+ function deleteClipDraft(clipKey){
+  if(!clipKey)return Promise.resolve(false);
+  const k=String(clipKey);
+  return serializeClipOp(k,async()=>{
+   await safeOp('del','clips',k);
+   if(index.clips[k]){
+    delete index.clips[k];
+    persistIndex();
+   }
+   emit('clip',k);
+   return true;
+  });
  }
 
  function hasClipDraftSync(clipKey){
@@ -399,7 +448,7 @@ function createStore(options={}){
 
  async function listRecipes(){
   const all=await safeOp('getAll','recipes');
-  if(Array.isArray(all)&&all.length){
+  if(Array.isArray(all)){
    const nextIdx={};
    for(const r of all){
     if(!r?.id)continue;

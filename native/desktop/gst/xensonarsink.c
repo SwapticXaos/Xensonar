@@ -32,13 +32,28 @@ static gint64 env_ms (const char *name, gint64 fallback, gint64 lo, gint64 hi)
 static void xen_sink_init (XenSink *self)
 {
   static const char *candidates[] = { "pulsesink", "pipewiresink", "alsasink", NULL };
+  const gint64 buffer_ms = env_ms ("XEN_WEBAUDIO_BUFFER_MS", 30, 5, 500);
+  const gint64 period_ms = env_ms ("XEN_WEBAUDIO_PERIOD_MS", 10, 1, buffer_ms);
+
   for (int i = 0; candidates[i] != NULL && self->inner == NULL; ++i)
-    self->inner = gst_element_factory_make (candidates[i], "xen-inner-sink");
+  {
+    GstElement *cand = gst_element_factory_make (candidates[i], "xen-inner-sink");
+    if (cand == NULL)
+      continue;
+    /* Probe NULL -> READY so an installed pulsesink without a running Pulse/PipeWire-Pulse
+       daemon cleanly falls back to pipewiresink or alsasink instead of failing playback. */
+    GstStateChangeReturn probe = gst_element_set_state (cand, GST_STATE_READY);
+    gst_element_set_state (cand, GST_STATE_NULL);
+    if (probe == GST_STATE_CHANGE_FAILURE)
+    {
+      gst_object_unref (cand);
+      continue;
+    }
+    self->inner = cand;
+  }
   if (self->inner == NULL)
     return;
 
-  const gint64 buffer_ms = env_ms ("XEN_WEBAUDIO_BUFFER_MS", 30, 5, 500);
-  const gint64 period_ms = env_ms ("XEN_WEBAUDIO_PERIOD_MS", 10, 1, buffer_ms);
   GObjectClass *k = G_OBJECT_GET_CLASS (self->inner);
   if (g_object_class_find_property (k, "buffer-time") && g_object_class_find_property (k, "latency-time"))
     g_object_set (self->inner, "buffer-time", (gint64) (buffer_ms * 1000), "latency-time", (gint64) (period_ms * 1000), NULL);
@@ -47,6 +62,7 @@ static void xen_sink_init (XenSink *self)
 
   /* proof for the shell's menu that the web view really plays through this sink (written from the web process) */
   gchar *dir = g_build_filename (g_get_user_cache_dir (), "XenSonar", "gst", NULL);
+  g_mkdir_with_parents (dir, 0755);
   gchar *path = g_build_filename (dir, "in-use.txt", NULL);
   gchar *text = g_strdup_printf ("sink=%s buffer=%" G_GINT64_FORMAT " period=%" G_GINT64_FORMAT " time=%" G_GINT64_FORMAT "\n",
                                  GST_OBJECT_NAME (gst_element_get_factory (self->inner)), buffer_ms, period_ms,

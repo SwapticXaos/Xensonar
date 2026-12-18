@@ -21,8 +21,13 @@ const {
   buildDirectAssetUrl,
   shouldRunBackgroundCheck,
   validateArchiveEntries,
+  validateTarVerboseEntries,
   verifyExtractedTreeConfinement,
+  validateExtractedTierFiles,
   evaluatePortableInstallOffer,
+  writeFileAtomic,
+  defaultCopyDirAtomic,
+  defaultCopyFileAtomic,
   applyStagedUpdateTransaction,
   rollbackUpdateTransaction,
   commitHealthyBootUpdate,
@@ -186,22 +191,44 @@ function canWriteDirectory(dirPath) {
   }
 }
 
-function relaunchXenSonar(extraEnv) {
+let relaunchInProgress = false;
+
+async function relaunchXenSonar(extraEnv) {
+  if (relaunchInProgress) return;
+  relaunchInProgress = true;
   quitting = true;
-  stopEngine();
+  try {
+    await stopEngineAndWait(4000);
+  } catch (_) {
+    stopEngine();
+  }
+  try {
+    if (typeof app.releaseSingleInstanceLock === 'function') {
+      app.releaseSingleInstanceLock();
+    }
+  } catch (_) {}
   const preset = getBufferPreset(savedBufferFrames);
   const nextEnv = Object.assign({}, process.env, {
     XEN_AUDIO_BUFFER_FRAMES: String(preset.frames),
     PIPEWIRE_LATENCY: preset.pipewire,
     PULSE_LATENCY_MSEC: String(preset.pulseMs)
-  }, extraEnv || {});
+  });
+  // Never propagate stale portable engine override or prior rollback guard into a normal relaunch
+  delete nextEnv.XEN_ENGINE_BIN;
+  delete nextEnv.XEN_UPDATE_ROLLBACK_ATTEMPTED;
+  if (extraEnv && typeof extraEnv === 'object') {
+    Object.assign(nextEnv, extraEnv);
+  }
   const launcherBin = resolveExisting([
     process.env.XEN_LAUNCHER_BIN,
     path.join(resolveInstallRootDir(), 'XenSonar')
   ]);
   if (process.platform === 'linux' && launcherBin && fs.existsSync(launcherBin)) {
     try {
-      const child = spawn(launcherBin, [], {
+      // Wait for our PID to exit before exec'ing launcherBin so Chromium's SingletonLock
+      // and JUCE's single-instance/port locks are guaranteed released before startup.
+      const waitScript = 'p="$1"; bin="$2"; i=0; while [ "$i" -lt 100 ] && kill -0 "$p" 2>/dev/null; do sleep 0.05; i=$((i+1)); done; exec "$bin"';
+      const child = spawn('/bin/sh', ['-c', waitScript, '--', String(process.pid), launcherBin], {
         detached: true,
         stdio: 'ignore',
         env: nextEnv
@@ -211,7 +238,12 @@ function relaunchXenSonar(extraEnv) {
       return;
     } catch (_) {}
   }
-  app.relaunch({ env: nextEnv });
+  // Electron's app.relaunch() does not accept an `env` option; apply env overrides to process.env first.
+  Object.assign(process.env, nextEnv);
+  if (!extraEnv || !extraEnv.XEN_UPDATE_ROLLBACK_ATTEMPTED) {
+    delete process.env.XEN_UPDATE_ROLLBACK_ATTEMPTED;
+  }
+  app.relaunch();
   app.exit(0);
 }
 
@@ -225,9 +257,13 @@ function httpsGetBuffer(rawUrl, opts = {}) {
   }, opts.headers || {});
 
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const doneResolve = (val) => { if (!settled) { settled = true; resolve(val); } };
+    const doneReject = (err) => { if (!settled) { settled = true; reject(err); } };
+
     const attempt = (targetUrl, depth) => {
       if (!isAllowedUpdateUrl(targetUrl)) {
-        reject(new Error(`Blocked disallowed update URL: ${targetUrl}`));
+        doneReject(new Error(`Blocked disallowed update URL: ${targetUrl}`));
         return;
       }
       const req = https.get(targetUrl, { headers, timeout: 25000 }, (res) => {
@@ -235,14 +271,14 @@ function httpsGetBuffer(rawUrl, opts = {}) {
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume();
           if (depth >= maxRedirects) {
-            reject(new Error('Too many redirects while fetching update.'));
+            doneReject(new Error('Too many redirects while fetching update.'));
             return;
           }
           let nextUrl;
           try {
             nextUrl = new URL(res.headers.location, targetUrl).toString();
           } catch (_) {
-            reject(new Error('Invalid redirect URL from update server.'));
+            doneReject(new Error('Invalid redirect URL from update server.'));
             return;
           }
           attempt(nextUrl, depth + 1);
@@ -250,34 +286,51 @@ function httpsGetBuffer(rawUrl, opts = {}) {
         }
         if (status < 200 || status >= 300) {
           res.resume();
-          reject(new Error(`Update server returned HTTP ${status}.`));
+          doneReject(new Error(`Update server returned HTTP ${status}.`));
           return;
         }
         const total = Number(res.headers['content-length']) || 0;
         if (total > maxBytes) {
           res.destroy();
-          reject(new Error(`Update file exceeds maximum allowed size (${formatBytesShort(maxBytes)}).`));
+          doneReject(new Error(`Update file exceeds maximum allowed size (${formatBytesShort(maxBytes)}).`));
           return;
         }
         const chunks = [];
         let received = 0;
         res.on('data', (chunk) => {
+          if (settled) return;
           received += chunk.length;
           if (received > maxBytes) {
             res.destroy();
-            reject(new Error(`Update download exceeded size limit (${formatBytesShort(maxBytes)}).`));
+            doneReject(new Error(`Update download exceeded size limit (${formatBytesShort(maxBytes)}).`));
             return;
           }
           chunks.push(chunk);
           if (onProgress) onProgress(received, total);
         });
-        res.on('end', () => resolve(Buffer.concat(chunks)));
-        res.on('error', reject);
+        res.on('end', () => {
+          if (!res.complete) {
+            doneReject(new Error('Update download truncated before completion.'));
+            return;
+          }
+          if (total > 0 && received !== total) {
+            doneReject(new Error(`Update download size mismatch (received ${received} of ${total} bytes).`));
+            return;
+          }
+          doneResolve(Buffer.concat(chunks));
+        });
+        res.on('aborted', () => doneReject(new Error('Update download aborted by remote server.')));
+        res.on('close', () => {
+          if (!settled && !res.complete) {
+            doneReject(new Error('Update connection closed prematurely.'));
+          }
+        });
+        res.on('error', doneReject);
       });
       req.on('timeout', () => {
         req.destroy(new Error('Timed out connecting to GitHub Releases.'));
       });
-      req.on('error', reject);
+      req.on('error', doneReject);
     };
     attempt(rawUrl, 0);
   });
@@ -293,38 +346,15 @@ function execFilePromise(cmd, args) {
 }
 
 function copyDirAtomic(srcDir, dstDir) {
-  const parent = path.dirname(dstDir);
-  const stamp = `${process.pid}.${Date.now()}`;
-  const tmpNew = `${dstDir}.new.${stamp}`;
-  const tmpOld = `${dstDir}.old.${stamp}`;
-  fs.mkdirSync(parent, { recursive: true });
-  fs.rmSync(tmpNew, { recursive: true, force: true });
-  fs.cpSync(srcDir, tmpNew, { recursive: true, dereference: false });
-  if (fs.existsSync(dstDir)) {
-    fs.rmSync(tmpOld, { recursive: true, force: true });
-    fs.renameSync(dstDir, tmpOld);
-  }
-  try {
-    fs.renameSync(tmpNew, dstDir);
-  } catch (err) {
-    if (fs.existsSync(tmpOld) && !fs.existsSync(dstDir)) {
-      try { fs.renameSync(tmpOld, dstDir); } catch (_) {}
-    }
-    throw err;
-  }
-  fs.rmSync(tmpOld, { recursive: true, force: true });
+  return defaultCopyDirAtomic(srcDir, dstDir);
 }
 
 function copyFileAtomic(srcFile, dstFile, mode) {
-  const dir = path.dirname(dstFile);
-  fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${dstFile}.new.${process.pid}.${Date.now()}`;
-  fs.copyFileSync(srcFile, tmp);
-  if (mode) fs.chmodSync(tmp, mode);
-  fs.renameSync(tmp, dstFile);
+  return defaultCopyFileAtomic(srcFile, dstFile, mode);
 }
 
 let cachedUpdatePlan = null;
+let cachedUpdatePlanAt = 0;
 let updateBusy = false;
 
 function finalizeUpdatePlan(plan, opts = {}) {
@@ -342,9 +372,10 @@ function finalizeUpdatePlan(plan, opts = {}) {
     releaseUrl,
     note: !canWrite && plan.status === 'available'
       ? 'Installed in a read-only system folder (/opt/xensonar). Use the portable install (~/.local/share/XenSonar) for 1-click delta updates or update via .deb.'
-      : (plan.reason || '')
+      : (plan.reason || plan.note || '')
   });
   cachedUpdatePlan = result;
+  cachedUpdatePlanAt = Date.now();
   return result;
 }
 
@@ -422,8 +453,12 @@ async function applyDeltaUpdate() {
   let archivePath = '';
   let lockFd = -1;
   let engineStoppedForSwap = false;
+  let handoffScheduled = false;
   try {
-    const plan = cachedUpdatePlan && cachedUpdatePlan.status === 'available' ? cachedUpdatePlan : await checkDeltaUpdate();
+    // Re-fetch manifest if cached plan is missing or older than 60s so in-place release refreshes
+    // on desktop-v* tags never cause sticky SHA-256 mismatches against stale cached hashes.
+    const planFresh = cachedUpdatePlan && cachedUpdatePlan.status === 'available' && (Date.now() - cachedUpdatePlanAt) < 60000;
+    const plan = planFresh ? cachedUpdatePlan : await checkDeltaUpdate();
     if (!plan || plan.status !== 'available' || !plan.canAutoApply || !plan.downloadUrl || !plan.asset) {
       return { ok: false, error: (plan && (plan.error || plan.note)) || 'No auto-applicable delta update available.' };
     }
@@ -447,6 +482,11 @@ async function applyDeltaUpdate() {
       }
     });
 
+    const expectedSize = Number(plan.asset.size) || 0;
+    if (expectedSize > 0 && buf.length !== expectedSize) {
+      throw new Error(`Downloaded delta size mismatch (${buf.length} != ${expectedSize} bytes); retry to refresh manifest.`);
+    }
+
     sendToPage('xenUpdateProgress', { phase: 'verifying', pct: 100, tier: plan.tier, label: 'Verifying SHA-256 checksum...' });
     const actualSha = sha256Buffer(buf);
     if (actualSha !== String(plan.asset.sha256 || '').toLowerCase()) {
@@ -459,6 +499,12 @@ async function applyDeltaUpdate() {
     fs.mkdirSync(extractDir, { recursive: true });
     fs.writeFileSync(archivePath, buf);
 
+    // Inspect entry types BEFORE extracting so symlinks, hardlinks, and device nodes are never written to disk.
+    const verboseRes = await execFilePromise('tar', ['-tvzf', archivePath]);
+    const verboseLines = verboseRes.stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const validVerbose = validateTarVerboseEntries(verboseLines);
+    if (!validVerbose.ok) throw new Error(validVerbose.reason);
+
     const listRes = await execFilePromise('tar', ['-tzf', archivePath]);
     const entries = listRes.stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
     const validList = validateArchiveEntries(entries);
@@ -468,13 +514,14 @@ async function applyDeltaUpdate() {
     await execFilePromise('tar', ['-xzf', archivePath, '-C', extractDir, '--no-same-owner', '--no-same-permissions']);
     const treeCheck = verifyExtractedTreeConfinement(extractDir);
     if (!treeCheck.ok) throw new Error(treeCheck.reason);
+    const tierCheck = validateExtractedTierFiles(plan.tier, extractDir);
+    if (!tierCheck.ok) throw new Error(tierCheck.reason);
 
-    // For engine delta, cleanly await the running sidecar binary's exit before swapping XenSonar-Engine
-    if (plan.tier === 'engine') {
-      quitting = true;
-      engineStoppedForSwap = true;
-      await stopEngineAndWait(3000);
-    }
+    // Cleanly await the running sidecar engine's exit before swapping files or relaunching
+    // (required for both engine and web tiers so the relaunched instance never hits single-instance/port collisions).
+    quitting = true;
+    engineStoppedForSwap = true;
+    await stopEngineAndWait(4000);
 
     applyStagedUpdateTransaction({
       tier: plan.tier,
@@ -487,18 +534,21 @@ async function applyDeltaUpdate() {
       version: plan.latestVersion,
       buildId: plan.latestBuild,
       prevVersion: plan.currentVersion,
-      prevBuildId: plan.currentBuild,
-      copyDirFn: copyDirAtomic,
-      copyFileFn: copyFileAtomic
+      prevBuildId: plan.currentBuild
     });
 
-    releaseUpdateLock(lockFd);
-    lockFd = -1;
-
     sendToPage('xenUpdateProgress', { phase: 'restarting', pct: 100, tier: plan.tier, label: 'Restarting XenSonar...' });
-    setTimeout(() => relaunchXenSonar(), 250);
+    handoffScheduled = true;
+    const handoffLockFd = lockFd;
+    lockFd = -1;
+    setTimeout(() => {
+      releaseUpdateLock(handoffLockFd);
+      relaunchXenSonar().catch(() => app.exit(0));
+    }, 200);
     return { ok: true, tier: plan.tier, version: plan.latestVersion, buildId: plan.latestBuild };
   } catch (err) {
+    cachedUpdatePlan = null;
+    cachedUpdatePlanAt = 0;
     quitting = false;
     if (engineStoppedForSwap && !engineProc) {
       startEngine().catch((e) => xenLog(`engine restart after rollback failed: ${e && e.message || e}`));
@@ -506,8 +556,10 @@ async function applyDeltaUpdate() {
     sendToPage('xenUpdateProgress', { phase: 'error', pct: 0, label: String(err && err.message || err) });
     return { ok: false, error: String(err && err.message || err) };
   } finally {
-    releaseUpdateLock(lockFd);
-    updateBusy = false;
+    if (!handoffScheduled) {
+      releaseUpdateLock(lockFd);
+      updateBusy = false;
+    }
     if (stageDir) {
       try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch (_) {}
     }
@@ -515,7 +567,7 @@ async function applyDeltaUpdate() {
 }
 
 async function maybeOfferLinuxInstall() {
-  if (IS_SELFTEST || process.platform !== 'linux') return;
+  if (IS_SELFTEST || process.platform !== 'linux' || updateBusy) return;
   const portableDir = resolveInstallRootDir();
   const installSh = path.join(portableDir, 'install.sh');
   const hasInstallScript = fs.existsSync(installSh);
@@ -577,19 +629,33 @@ async function maybeOfferLinuxInstall() {
     return;
   }
   if (choice.response === 0) {
+    if (updateBusy) return;
     try {
+      const childEnv = Object.assign({}, process.env, {
+        XEN_REPLACE_WAIT_PID: String(process.pid)
+      });
+      // Strip portable-dir overrides so the installed launcher never points back into ~/Downloads.
+      delete childEnv.XEN_ENGINE_BIN;
+      delete childEnv.XEN_PORTABLE_DIR;
+      delete childEnv.XEN_RUNTIME_DIR;
+      delete childEnv.XEN_LAUNCHER_BIN;
+      delete childEnv.XEN_UPDATE_ROLLBACK_ATTEMPTED;
+      quitting = true;
+      await stopEngineAndWait(3000);
+      try {
+        if (typeof app.releaseSingleInstanceLock === 'function') {
+          app.releaseSingleInstanceLock();
+        }
+      } catch (_) {}
       const child = spawn('/usr/bin/env', ['bash', installSh, '--yes'], {
         detached: true,
         stdio: 'ignore',
-        env: Object.assign({}, process.env, {
-          XEN_REPLACE_WAIT_PID: String(process.pid)
-        })
+        env: childEnv
       });
       child.unref();
-      quitting = true;
-      stopEngine();
       app.exit(0);
     } catch (err) {
+      quitting = false;
       dialog.showErrorBox('XenSonar Install Failed', String(err && err.message || err));
     }
   }
@@ -892,25 +958,54 @@ function createWindow(info) {
     win.webContents.on('console-message', (_ev, level, message) => {
       if (level >= 2) xenLog(`console[${level}]: ${String(message).slice(0, 300)}`);
     });
+  } else {
+    win.webContents.on('render-process-gone', (_ev, details) => {
+      xenLog(`render-process-gone reason=${details && details.reason} exitCode=${details && details.exitCode}`);
+      if (!quitting && tryRollbackPendingUpdate(`renderer crashed (${details && details.reason || 'unknown'})`)) {
+        relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' }).catch(() => app.exit(1));
+      }
+    });
   }
 
   win.webContents.once('did-finish-load', () => {
     if (IS_SELFTEST) return;
     const resDir = resolveRuntimeResourcesDir();
-    try {
-      const committed = commitHealthyBootUpdate({ resDir });
-      if (committed && committed.upgraded) {
-        xenLog(`committed healthy update boot to v${committed.version} (${committed.buildId}, tier=${committed.tier})`);
-        setTimeout(() => sendToPage('xenUpdateApplied', committed), 900).unref();
+    // Wait briefly after load to ensure renderer didn't crash on hydration before deleting .backup.prev.
+    setTimeout(() => {
+      if (quitting || !win || win.isDestroyed() || win.webContents.isCrashed()) return;
+      let lockFd = -1;
+      try {
+        if (process.platform === 'linux' && canWriteDirectory(resDir)) {
+          lockFd = acquireUpdateLock(updateLockPath);
+          if (lockFd < 0) return;
+        }
+        const committed = commitHealthyBootUpdate({ resDir });
+        if (committed && committed.upgraded) {
+          lastUpdateBootOutcome = Object.assign({ upgraded: true }, committed);
+          xenLog(`committed healthy update boot to v${committed.version} (${committed.buildId}, tier=${committed.tier})`);
+          sendToPage('xenUpdateApplied', committed);
+        }
+      } catch (_) {
+      } finally {
+        releaseUpdateLock(lockFd);
       }
-    } catch (_) {}
-    if (process.platform === 'linux' && canWriteDirectory(resDir)) {
+    }, 1500).unref();
+
+    if (lastUpdateBootOutcome && lastUpdateBootOutcome.rolledBack) {
+      const rbPayload = lastUpdateBootOutcome;
+      setTimeout(() => sendToPage('xenUpdateRolledBack', rbPayload), 900).unref();
+    }
+
+    if (process.platform === 'linux') {
       setTimeout(() => {
         const prefs = readJsonSafe(settingsPath, {});
         if (!shouldRunBackgroundCheck(prefs.lastUpdateCheckMs, Date.now())) return;
-        prefs.lastUpdateCheckMs = Date.now();
-        writeJsonSafe(settingsPath, prefs);
         checkDeltaUpdate().then((res) => {
+          if (res && res.status && res.status !== 'error') {
+            const latestPrefs = readJsonSafe(settingsPath, {});
+            latestPrefs.lastUpdateCheckMs = Date.now();
+            writeJsonSafe(settingsPath, latestPrefs);
+          }
           if (res && res.status === 'available') {
             sendToPage('xenUpdateAvailable', res);
           }
@@ -923,7 +1018,7 @@ function createWindow(info) {
     win.webContents.on('did-fail-load', (_ev, code, desc, url) => {
       xenLog(`did-fail-load code=${code} desc=${desc} url=${url}`);
       if (url && String(url).startsWith(info.rootUrl) && tryRollbackPendingUpdate(`page load failed (${code}: ${desc})`)) {
-        relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' });
+        relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' }).catch(() => app.exit(1));
       }
     });
   }
@@ -948,29 +1043,87 @@ function createWindow(info) {
   win.loadURL(info.url);
 }
 
+const rollbackNoticePath = path.join(configDir, '.last-rollback.json');
+let lastUpdateBootOutcome = null;
+
+function consumeLastRollbackNotice() {
+  try {
+    if (!fs.existsSync(rollbackNoticePath)) return null;
+    const raw = JSON.parse(fs.readFileSync(rollbackNoticePath, 'utf8'));
+    fs.rmSync(rollbackNoticePath, { force: true });
+    if (raw && raw.rolledBack) return raw;
+  } catch (_) {}
+  return null;
+}
+
+function cleanupOrphanedDeltaStageDirs() {
+  try {
+    const tmp = os.tmpdir();
+    const now = Date.now();
+    for (const name of fs.readdirSync(tmp)) {
+      if (!name.startsWith('xensonar-delta-')) continue;
+      const full = path.join(tmp, name);
+      try {
+        const st = fs.lstatSync(full);
+        if (st.isDirectory() && (now - st.mtimeMs) > 3600_000) {
+          fs.rmSync(full, { recursive: true, force: true });
+        }
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
+
 function tryRollbackPendingUpdate(reason) {
   if (IS_SELFTEST || process.env.XEN_UPDATE_ROLLBACK_ATTEMPTED === '1') return false;
   const resDir = resolveRuntimeResourcesDir();
   const rootDir = resolveInstallRootDir();
   const pendingMarkerPath = path.join(resDir, '.pending-update.json');
   if (!fs.existsSync(pendingMarkerPath)) return false;
+  let lockFd = -1;
   try {
+    if (process.platform === 'linux') {
+      lockFd = acquireUpdateLock(updateLockPath);
+      if (lockFd < 0) return false;
+    }
     const rb = rollbackUpdateTransaction({
       resDir,
       rootDir,
       backupDir: path.join(resDir, '.backup.prev'),
-      pendingMarkerPath,
-      copyDirFn: copyDirAtomic,
-      copyFileFn: copyFileAtomic
+      pendingMarkerPath
     });
-    if (rb && rb.rolledBack) {
+    if (rb && (rb.rolledBack || rb.partial)) {
       xenLog(`auto-rolled back pending update after "${reason}"; restored: ${(rb.restored || []).join(', ')}`);
+      try {
+        writeFileAtomic(rollbackNoticePath, JSON.stringify({
+          rolledBack: true,
+          reason: String(reason || ''),
+          prevVersion: rb.prevVersion,
+          prevBuildId: rb.prevBuildId,
+          failedVersion: rb.failedVersion,
+          failedBuildId: rb.failedBuildId,
+          at: Date.now()
+        }, null, 2) + '\n');
+      } catch (_) {}
       return true;
     }
   } catch (err) {
     xenLog(`rollback failed: ${err && err.message || err}`);
+  } finally {
+    releaseUpdateLock(lockFd);
   }
   return false;
+}
+
+if (!IS_SELFTEST) {
+  process.on('uncaughtException', (err) => {
+    xenLog(`uncaughtException: ${err && err.stack || err}`);
+    if (tryRollbackPendingUpdate(`uncaughtException: ${err && err.message || err}`)) {
+      relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' }).catch(() => app.exit(1));
+      return;
+    }
+    stopEngine();
+    app.exit(1);
+  });
 }
 
 ipcMain.on('xen-bootstrap-sync', (event) => {
@@ -980,6 +1133,7 @@ ipcMain.on('xen-bootstrap-sync', (event) => {
     url: engineInfo ? engineInfo.url : '',
     selfTest: IS_SELFTEST,
     webAudio: currentWebAudioState(),
+    updateBootOutcome: lastUpdateBootOutcome,
     bridgeSource: getCachedBridgeSource(),
     selfTestSource: engineInfo ? buildSelfTestScript(engineInfo.url) : ''
   };
@@ -1063,7 +1217,7 @@ ipcMain.handle('xen-shell-call', async (_event, { name, params }) => {
     return applyDeltaUpdate();
   }
   if (name === 'xenRestart') {
-    relaunchXenSonar();
+    relaunchXenSonar().catch(() => app.exit(0));
     return true;
   }
   if (name === 'xenSelfTest') {
@@ -1148,6 +1302,10 @@ app.on('window-all-closed', () => {
 
 app.whenReady().then(async () => {
   if (!singleInstanceOk) return;
+  if (!IS_SELFTEST) {
+    cleanupOrphanedDeltaStageDirs();
+    lastUpdateBootOutcome = consumeLastRollbackNotice();
+  }
   if (!IS_SELFTEST && process.platform === 'darwin' && powerSaveBlocker) {
     try {
       appNapBlockerId = powerSaveBlocker.start('prevent-app-suspension');
@@ -1161,7 +1319,7 @@ app.whenReady().then(async () => {
   } catch (err) {
     xenLog(`startup failed: ${err && err.stack || err}`);
     if (tryRollbackPendingUpdate(String(err && err.message || err))) {
-      relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' });
+      await relaunchXenSonar({ XEN_UPDATE_ROLLBACK_ATTEMPTED: '1' });
       return;
     }
     if (!IS_SELFTEST) {

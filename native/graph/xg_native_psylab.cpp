@@ -1,6 +1,7 @@
 // Native C++ AudioWorklet processor for "xen-psylab-v1" (Psychedelic Lab polyphonic synth & FX processor).
 // Bit-faithful, zero-GC port of XenPsyLabProcessor (src/post-oct/034-xen-room-psylab.js).
 #include "xg_native_worklets.h"
+#include "xg_json.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -158,7 +159,7 @@ inline double toJsNum (const JVal* v)
     {
         if (v->s.empty()) return 0.0;
         char* end = nullptr;
-        const double d = std::strtod (v->s.c_str(), &end);
+        const double d = xg::json::parseDoubleC (v->s.c_str(), &end);
         if (end != v->s.c_str()) return d;
     }
     return std::numeric_limits<double>::quiet_NaN();

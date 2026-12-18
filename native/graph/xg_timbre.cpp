@@ -520,7 +520,13 @@ inline void appendNum (std::string& s, double v)
     if (std::abs (v) < 1e-12) { s += "0"; return; }
     char buf[32];
     const int n = std::snprintf (buf, sizeof (buf), "%.6g", v);
-    if (n > 0) s.append (buf, (size_t) n);
+    if (n > 0)
+    {
+        const size_t lim = static_cast<size_t> (n) < sizeof (buf) ? static_cast<size_t> (n) : sizeof (buf) - 1;
+        for (size_t i = 0; i < lim; ++i)
+            if (buf[i] == ',') buf[i] = '.';
+        s.append (buf, lim);
+    }
     else s += "0";
 }
 

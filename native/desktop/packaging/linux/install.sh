@@ -143,9 +143,22 @@ fi
 
 TMP_BIN=""
 TMP_DESKTOP=""
+TMP_RT=""
+OLD_RT=""
 cleanup_tmp() {
   [ -n "${TMP_BIN}" ] && rm -f "${TMP_BIN}" 2>/dev/null || true
   [ -n "${TMP_DESKTOP}" ] && rm -f "${TMP_DESKTOP}" 2>/dev/null || true
+  [ -n "${TMP_RT}" ] && rm -rf "${TMP_RT}" 2>/dev/null || true
+  # Transactional recovery: if runtime swap was interrupted after moving runtime -> OLD_RT, restore it.
+  if [ -n "${OLD_RT}" ] && [ -d "${OLD_RT}" ] && [ ! -d "${APP_DIR}/runtime" ]; then
+    mv -f "${OLD_RT}" "${APP_DIR}/runtime" 2>/dev/null || true
+  fi
+  [ -n "${OLD_RT}" ] && rm -rf "${OLD_RT}" 2>/dev/null || true
+  if [ "${LOCK_HELD:-0}" -eq 1 ]; then
+    flock -u 9 2>/dev/null || true
+    exec 9>&- 2>/dev/null || true
+    LOCK_HELD=0
+  fi
 }
 trap cleanup_tmp EXIT
 
@@ -184,19 +197,26 @@ if [ -n "${XEN_REPLACE_WAIT_PID:-}" ] && [[ "${XEN_REPLACE_WAIT_PID}" =~ ^[0-9]+
   done
 fi
 
-# Close any running XenSonar instance cleanly and wait for it to finish releasing audio/Chromium handles
-# before launching the updated build, so two instances never collide during startup.
+# Close any running XenSonar instance cleanly (scoped to current user, including the Chromium/Electron process
+# whose comm is "electron" rather than "XenSonar") and wait for audio/Chromium locks to release.
 STILL_RUNNING=0
-if command -v pgrep >/dev/null 2>&1 && (pgrep -x XenSonar >/dev/null 2>&1 || pgrep -x XenSonar-Engine >/dev/null 2>&1); then
-  pkill -TERM -x XenSonar >/dev/null 2>&1 || true
-  pkill -TERM -x XenSonar-Engine >/dev/null 2>&1 || true
+CUR_UID="$(id -u)"
+xensonar_procs_running() {
+  pgrep -u "${CUR_UID}" -x XenSonar >/dev/null 2>&1 \
+    || pgrep -u "${CUR_UID}" -x XenSonar-Engine >/dev/null 2>&1 \
+    || pgrep -u "${CUR_UID}" -f -- "--class=XenSonar" >/dev/null 2>&1
+}
+if command -v pgrep >/dev/null 2>&1 && xensonar_procs_running; then
+  pkill -TERM -u "${CUR_UID}" -x XenSonar >/dev/null 2>&1 || true
+  pkill -TERM -u "${CUR_UID}" -x XenSonar-Engine >/dev/null 2>&1 || true
+  pkill -TERM -u "${CUR_UID}" -f -- "--class=XenSonar" >/dev/null 2>&1 || true
   for _ in $(seq 1 30); do
-    if ! pgrep -x XenSonar >/dev/null 2>&1 && ! pgrep -x XenSonar-Engine >/dev/null 2>&1; then
+    if ! xensonar_procs_running; then
       break
     fi
     sleep 0.5
   done
-  if pgrep -x XenSonar >/dev/null 2>&1 || pgrep -x XenSonar-Engine >/dev/null 2>&1; then
+  if xensonar_procs_running; then
     STILL_RUNNING=1
   else
     # Brief settle beat for child processes, loopback socket, and PipeWire/ALSA handles.
@@ -209,12 +229,14 @@ USER_BIN_DIR="${HOME}/.local/bin"
 mkdir -p "${APP_DIR}" "${DESKTOP_DIR}" "${ICON_THEME_DIR}" "${USER_BIN_DIR}"
 if [ -d "${SCRIPT_DIR}/runtime" ]; then
   TMP_RT="${APP_DIR}/runtime.new.$$"
-  rm -rf "${TMP_RT}"
+  OLD_RT="${APP_DIR}/runtime.old.$$"
+  rm -rf "${TMP_RT}" "${OLD_RT}"
   cp -a "${SCRIPT_DIR}/runtime" "${TMP_RT}"
-  rm -rf "${APP_DIR}/runtime.old.$$"
-  [ -d "${APP_DIR}/runtime" ] && mv -f "${APP_DIR}/runtime" "${APP_DIR}/runtime.old.$$"
+  [ -d "${APP_DIR}/runtime" ] && mv -f "${APP_DIR}/runtime" "${OLD_RT}"
   mv -f "${TMP_RT}" "${APP_DIR}/runtime"
-  rm -rf "${APP_DIR}/runtime.old.$$"
+  TMP_RT=""
+  rm -rf "${OLD_RT}"
+  OLD_RT=""
 fi
 TMP_BIN="${APP_DIR}/XenSonar.new.$$"
 cp -f "${SRC_BIN}" "${TMP_BIN}"
@@ -239,6 +261,14 @@ ln -sfn "${DST_BIN}" "${USER_BIN_DIR}/xensonar"
 cat > "${APP_DIR}/uninstall.sh" <<UNEOF
 #!/usr/bin/env bash
 set -euo pipefail
+LOCK_FILE="${LOCK_FILE}"
+if command -v flock >/dev/null 2>&1 && [ -d "\$(dirname "\${LOCK_FILE}")" ]; then
+  exec 9>>"\${LOCK_FILE}"
+  if ! flock -n 9; then
+    echo "Another XenSonar update or installation is running. Please try again shortly." >&2
+    exit 1
+  fi
+fi
 rm -rf "${APP_DIR}"
 rm -f "${DESKTOP_FILE}" "${ICON_THEME_DIR}/xensonar.png" "${USER_BIN_DIR}/xensonar"
 if command -v update-desktop-database >/dev/null 2>&1; then
@@ -287,7 +317,9 @@ DONE_MSG="XenSonar ${NEW_LABEL} is now installed in your applications menu."$'\n
 if [ "${STILL_RUNNING}" -eq 1 ]; then
   DONE_MSG="XenSonar ${NEW_LABEL} has been installed, but an earlier XenSonar instance is still closing."$'\n'"Please close it first and then start XenSonar from your applications menu."
 elif [ "${NO_LAUNCH}" -eq 0 ]; then
-  nohup "${DST_BIN}" >/dev/null 2>&1 &
+  # Strip portable-folder env vars so the installed launcher binds strictly to ${APP_DIR}.
+  nohup env -u XEN_ENGINE_BIN -u XEN_PORTABLE_DIR -u XEN_RUNTIME_DIR -u XEN_LAUNCHER_BIN -u XEN_UPDATE_ROLLBACK_ATTEMPTED \
+    "${DST_BIN}" >/dev/null 2>&1 &
   disown || true
 fi
 

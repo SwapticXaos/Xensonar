@@ -380,7 +380,9 @@ std::shared_ptr<const ConvolverNode::Kernel> makeKernel (const BufferData& ir, b
     using Kernel = ConvolverNode::Kernel;
     auto k = std::make_shared<Kernel>();
     const int nch = (int) ir.channels.size();
-    if (nch != 1 && nch != 2 && nch != 4) return nullptr;
+    if ((nch != 1 && nch != 2 && nch != 4) || ir.length == 0) return nullptr;
+    for (int c = 0; c < nch; ++c)
+        if (ir.channels[(size_t) c].size() < ir.length) return nullptr;
     k->responseChannels = nch;
     k->length = ir.length;
     float scale = 1;

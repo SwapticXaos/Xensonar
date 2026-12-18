@@ -70,20 +70,26 @@ ShellComponent::ShellComponent (AudioEngine& e, RackWindow& r, const juce::Strin
     {
         if (browser) browser->emitEventIfBrowserIsVisible ("xenNativeAudio", events);
     };
-    engine.onRackChanged = [prev = engine.onRackChanged, this]
+    juce::Component::SafePointer<ShellComponent> safeThis (this);
+    engine.onRackChanged = [prev = engine.onRackChanged, safeThis]
     {
         if (prev) prev();
-        if (browser)
+        if (auto* self = safeThis.getComponent())
         {
-            browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe (false));
-            auto* lat = new juce::DynamicObject();
-            const double sr = juce::jmax (1.0, engine.getNativeAudio().getDeviceRate());
-            lat->setProperty ("type", "latency");
-            lat->setProperty ("baseLatency", 128.0 / sr);
-            lat->setProperty ("outputLatency", engine.getOutputLatencySeconds());
-            juce::Array<juce::var> ev;
-            ev.add (juce::var (lat));
-            browser->emitEventIfBrowserIsVisible ("xenNativeAudio", juce::var (ev));
+            if (self->browser)
+            {
+                auto& engine = self->engine;
+                self->browser->emitEventIfBrowserIsVisible ("xenRack", engine.describe (false));
+                auto* lat = new juce::DynamicObject();
+                const double sr = juce::jmax (1.0, engine.getNativeAudio().getDeviceRate());
+                lat->setProperty ("type", "latency");
+                lat->setProperty ("sampleRate", sr);
+                lat->setProperty ("baseLatency", 128.0 / sr);
+                lat->setProperty ("outputLatency", engine.getOutputLatencySeconds());
+                juce::Array<juce::var> ev;
+                ev.add (juce::var (lat));
+                self->browser->emitEventIfBrowserIsVisible ("xenNativeAudio", juce::var (ev));
+            }
         }
     };
     engine.onWavePluginChanged = [this] (const juce::var& payload)

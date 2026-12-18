@@ -377,7 +377,9 @@ float Param::valuesForFrameRange (size_t startFrame, size_t endFrame, float defa
                                   double sr, double controlRate)
 {
     valuesForFrameRangeImpl (startFrame, endFrame, defaultValue, values, n, sr, controlRate);
-    for (size_t i = 0; i < n; ++i) values[i] = std::clamp (values[i], minValue, maxValue);
+    const float fallback = std::isnan (defaultValue) ? this->defaultValue : defaultValue;
+    for (size_t i = 0; i < n; ++i)
+        values[i] = std::clamp (std::isnan (values[i]) ? fallback : values[i], minValue, maxValue);
     return values[n - 1];
 }
 
@@ -675,7 +677,7 @@ void Param::valuesForFrameRangeImpl (size_t startFrame, size_t endFrame, float d
                         std::fill (values + writeIndex, values + nextEventFillTo, value);
                         writeIndex = nextEventFillTo;
                     }
-                    currentFrame += nextEventFillTo;
+                    currentFrame = startFrame + nextEventFillTo;
                     break;
                 }
             }
@@ -718,7 +720,10 @@ void Param::compute (float* values, size_t count, size_t frame, double sr, bool 
     sampleRateForInsert = sr;
     const size_t n = sampleAccurate ? (size_t) kQuantum : 1;
     if (sampleAccurate)
-        intrinsic = std::clamp (valuesForFrameRange (frame, frame + kQuantum, intrinsic, values, kQuantum, sr, sr), minValue, maxValue);
+    {
+        const float last = valuesForFrameRange (frame, frame + kQuantum, intrinsic, values, kQuantum, sr, sr);
+        intrinsic = std::clamp (std::isnan (last) ? defaultValue : last, minValue, maxValue);
+    }
     else
     {
         float v = intrinsic;
@@ -727,8 +732,9 @@ void Param::compute (float* values, size_t count, size_t frame, double sr, bool 
             float tmp = 0;
             v = valuesForFrameRange (frame, frame + 1, v, &tmp, 1, sr, sr / kQuantum);
         }
+        v = std::clamp (std::isnan (v) ? defaultValue : v, minValue, maxValue);
         values[0] = v;
-        intrinsic = std::clamp (v, minValue, maxValue);
+        intrinsic = v;
     }
     if (! inputs.empty())
     {

@@ -2642,7 +2642,7 @@ class Editor{
   });
  }
  releaseOfflineEQState(){for(const n of this.nodes){if(n.type==='liveRoomEQ'){this.eqLastConfigs?.delete(n.eqSourceKey);root.__XenWaveOfflineEQ?.drop(n.eqSourceKey)}else if(n.type==='vstPlugin'&&n.vstStageKey){void root.__XenDesktop?.wavePlugin?.close?.(n.vstStageKey)}}this.eqVisible=false}
- hasNonPortableFxNodes(){return Array.isArray(this.nodes)&&this.nodes.some(n=>n&&(n.type==='liveRoomEQ'||n.type==='vstPlugin'))}
+ hasNonPortableFxNodes(){return !this.bypass&&Array.isArray(this.nodes)&&this.nodes.some(n=>n&&n.enabled!==false&&(n.type==='liveRoomEQ'||n.type==='vstPlugin'))}
  activePortableFxCount(){return Array.isArray(this.nodes)?this.nodes.filter(n=>n&&n.enabled!==false&&n.type!=='liveRoomEQ'&&n.type!=='vstPlugin').length:0}
  serializeFxChainForRecipe(){
   const mg=root.__XenMaterialGraph;
@@ -2655,10 +2655,11 @@ class Editor{
   const allowed=new Set(selectableEffects().map(x=>x.type));
   const sel=this.doc.selection&&this.doc.selection.end>this.doc.selection.start
    ?this.doc.selection
-   :{start:0,end:this.doc.frames};
+   :null;
   const rebuilt=mg.deserializeFxChain(fxData,{
    frames:this.doc.frames,
    selection:sel,
+   channelCount:this.doc.channels?.length||2,
    registryTypes:allowed,
    nextId:()=>'fx-'+(++serial),
   });
@@ -2699,16 +2700,20 @@ class Editor{
   const fxData=this.serializeFxChainForRecipe();
   const fxCount=Array.isArray(fxData.stages)?fxData.stages.length:0;
   const hasNonPortableFx=this.hasNonPortableFxNodes();
+  const hasSel=!!(doc.selection&&doc.selection.end>doc.selection.start);
+  if(!fullRange&&hasSel&&typeof this.syncFxTargetsToSelection==='function'){
+   this.syncFxTargetsToSelection();
+  }
   const activeNodes=this.bypass?[]:this.offlineDSPNodes().filter(n=>n&&n.enabled!==false);
   const hasActiveFx=activeNodes.length>0;
   let frames=channels[0]?.length||doc.frames;
   if(hasActiveFx){
-   const hasSel=doc.selection&&doc.selection.end>doc.selection.start;
-   const renderRange=(!fullRange&&hasSel)?this.range():(hasSel?this.range():{start:0,end:frames});
+   const renderRange=(!fullRange&&hasSel)?this.range():{start:0,end:frames};
+   const clampedRange={start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)};
    const clonedNodes=JSON.parse(JSON.stringify(activeNodes)).map(n=>{
     const nr=n.targetRange;
-    if(!nr||nr.end<=nr.start||nr.end>frames){
-     n.targetRange={start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)};
+    if(!nr||nr.end<=nr.start||nr.end>frames||(!fullRange&&hasSel)){
+     n.targetRange={start:clampedRange.start,end:clampedRange.end};
     }
     return n;
    });
@@ -2718,7 +2723,7 @@ class Editor{
     revision:doc.revision,
     sampleRate:doc.sampleRate,
     channels,
-    range:{start:clamp(renderRange.start,0,Math.max(0,frames-1)),end:clamp(renderRange.end,1,frames)},
+    range:clampedRange,
     nodes:clonedNodes,
     tailMode:this.tailSelect?.value||'extend',
    });
@@ -2730,7 +2735,7 @@ class Editor{
   const hasLinkableGraph=!isScratch&&(hasSpectral||fxCount>0);
   let recipeJson=null,sourceBlob=null;
   if(hasLinkableGraph){
-   recipeJson=this.paint?.exportRecipeJson?.()||null;
+   recipeJson=hasSpectral?(this.paint?.exportRecipeJson?.()||null):null;
    if(!recipeJson&&root.__XenMaterialGraph?.exportMaterialRecipe&&fxCount>0){
     recipeJson=JSON.stringify(root.__XenMaterialGraph.exportMaterialRecipe({
      name:(doc.name||this.source?.label||'XenSonar')+' · Material Recipe',
@@ -3320,8 +3325,9 @@ class Editor{
   const scope=()=>this.sendScope==='full'?'full':'mask';
   const prepSpectralSend=async(fn)=>{
    if(this.paint?.dirty&&!this.paint?.bypassPreview){
-    await this.paint.ensureRendered?.();
-    void this.paint.flushAutoSaveDraft?.();
+    const ok=await this.paint.ensureRendered?.();
+    if(ok===false)return;
+    await this.paint.flushAutoSaveDraft?.();
    }
    return fn?.();
   };
@@ -3490,7 +3496,7 @@ class Editor{
   if(!AC)return null;
   const bufCfg=root.__xenWebAudioBuffer;
   const rawSec=bufCfg&&Number.isFinite(Number(bufCfg.latencySec))&&Number(bufCfg.latencySec)>0?Number(bufCfg.latencySec):0;
-  const hint=rawSec>0?Math.max(.04,Math.min(.25,rawSec)):'playback';
+  const hint=rawSec>0?Math.max(.02,Math.min(.25,rawSec)):'playback';
   const tag=String(hint);
   if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
   if(this.audioContext&&!this.audioNode){
@@ -3536,8 +3542,9 @@ class Editor{
  workStateSignature(){
   if(!this.doc)return '';
   const mg=root.__XenMaterialGraph;
-  const fxSig=mg?.computeFxChainSignature?mg.computeFxChainSignature(this.nodes||[],!!this.bypass):String(this.nodes?.length||0);
-  const spSig=this.paint?.dirty?`${this.paint.session?.id||0}:${this.paint.session?.version||0}:${this.paint.session?.layers?.length||0}`:'clean';
+  const tailMode=this.tailSelect?.value||'extend';
+  const fxSig=mg?.computeFxChainSignature?mg.computeFxChainSignature(this.nodes||[],!!this.bypass,tailMode):String(this.nodes?.length||0);
+  const spSig=this.paint?.dirty?`${this.paint.session?.id||0}:${this.paint.session?.version||0}:${this.paint.session?.layers?.length||0}:${this.paint.bypassPreview?1:0}`:'clean';
   return `${this.doc.id}|${this.doc.revision}|${spSig}|${fxSig}`;
  }
  hasUnsavedWork(){

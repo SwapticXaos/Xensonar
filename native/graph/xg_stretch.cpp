@@ -962,11 +962,23 @@ std::vector<std::vector<float>> preserveFormants (const std::vector<std::vector<
                 }
                 raw[r] = std::log (raw[r] > 1e-9 ? raw[r] : 1e-9);
             }
+            // Monotonic deque computes the exact sliding maximum over [r - envWidth[r], r + envWidth[r]]
+            // in O(R) because both lo(r) and hi(r) are monotonically non-decreasing in r.
+            int dqHead = 0, dqTail = 0;
+            int dqIdx[256];
+            int pushed = 0;
             for (int r = 0; r < R; ++r)
             {
                 const int lo = std::max (0, r - envWidth[r]);
                 const int hi = std::min (R - 1, r + envWidth[r]);
-                tmp[r] = *std::max_element (raw.begin() + lo, raw.begin() + hi + 1);
+                while (pushed <= hi)
+                {
+                    const double v = raw[pushed];
+                    while (dqTail > dqHead && raw[dqIdx[dqTail - 1]] <= v) --dqTail;
+                    dqIdx[dqTail++] = pushed++;
+                }
+                while (dqHead < dqTail && dqIdx[dqHead] < lo) ++dqHead;
+                tmp[r] = raw[dqIdx[dqHead]];
             }
             cs[0] = 0.0;
             for (int r = 0; r < R; ++r) cs[r + 1] = cs[r] + tmp[r];
@@ -1163,6 +1175,9 @@ try
     const int outLen = std::max (1, static_cast<int> (target));
     const int pvLen = std::max (1, static_cast<int> (intermediate));
     std::vector<std::vector<float>> xs (inputChannels.begin(), inputChannels.begin() + C);
+    for (int c = 0; c < C; ++c)
+        for (float& v : xs[c])
+            if (! std::isfinite (v)) v = 0.0f;
 
     if (std::abs (q - 1.0) < 1e-12 && std::abs (pitch - 1.0) < 1e-12)
     {
@@ -1181,8 +1196,13 @@ try
                                  res.onsets, sampleRate, kZonePre, kZonePost, opts.anchors);
 
     const double sc = sampleRate / 48000.0;
-    const double crossFc[3]    = { 300.0, 1500.0, 6000.0 };
-    const double crossTrans[3] = { 160.0,  600.0, 2000.0 };
+    const double nyqCap = sampleRate * 0.45;
+    const double crossFc[3]    = { std::min (300.0, nyqCap * 0.25),
+                                   std::min (1500.0, nyqCap * 0.55),
+                                   std::min (6000.0, nyqCap) };
+    const double crossTrans[3] = { std::min (160.0, crossFc[0] * 0.5),
+                                   std::min (600.0, (crossFc[1] - crossFc[0]) * 0.5),
+                                   std::min (2000.0, std::max (80.0, sampleRate * 0.5 - crossFc[2])) };
     const int    bandN[4]      = { nextPow2 (static_cast<int> (std::round (8192.0 * sc))),
                                    nextPow2 (static_cast<int> (std::round (4096.0 * sc))),
                                    nextPow2 (static_cast<int> (std::round (2048.0 * sc))),

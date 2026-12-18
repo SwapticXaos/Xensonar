@@ -25,12 +25,12 @@ inline double maxHzForSr (double sr)
 
 inline double clampD (double v, double lo, double hi)
 {
-    return v < lo ? lo : (v > hi ? hi : v);
+    return ! std::isfinite (v) ? lo : (v < lo ? lo : (v > hi ? hi : v));
 }
 
 inline float clampF (float v, float lo, float hi)
 {
-    return v < lo ? lo : (v > hi ? hi : v);
+    return ! std::isfinite (v) ? lo : (v < lo ? lo : (v > hi ? hi : v));
 }
 
 inline int clampI (int v, int lo, int hi)
@@ -143,15 +143,19 @@ MaskGrid buildMask (const ExtractRequest& req)
         float minU = 1.0f, maxU = 0.0f;
         std::vector<std::pair<double, double>> pts;
         pts.reserve (req.points.size());
+        const double maxCol = static_cast<double> (g.M) + 4.0;
         for (const auto& pt : req.points)
         {
+            if (! std::isfinite (pt.first) || ! std::isfinite (pt.second)) continue;
             const float u = clampF (pt.second, 0.0f, 1.0f);
             if (u < minU) minU = u;
             if (u > maxU) maxU = u;
-            const double col = ((double) pt.first - (double) g.first) / (double) g.hop;
+            const double col = clampD (((double) pt.first - (double) g.first) / (double) g.hop, -4.0, maxCol);
             const double row = (double) u * (double) (g.R - 1);
             pts.emplace_back (col, row);
         }
+        if (pts.size() < 3)
+            return g;
         g.minU = minU;
         g.maxU = maxU;
 
@@ -183,11 +187,15 @@ MaskGrid buildMask (const ExtractRequest& req)
             }
         }
         // Trace polygon boundary so razor-thin strokes around narrow partials never drop out.
+        const int maxTraceSteps = std::max (64, (g.M + g.R) * 4);
         for (size_t i = 0, j = P - 1; i < P; j = i++)
         {
             const double x0 = pts[j].first, y0 = pts[j].second;
             const double x1 = pts[i].first, y1 = pts[i].second;
-            const int steps = std::max (1, (int) std::ceil (std::hypot (x1 - x0, y1 - y0) * 2.0));
+            const double dist = std::hypot (x1 - x0, y1 - y0);
+            const int steps = std::isfinite (dist)
+                ? clampI ((int) std::ceil (dist * 2.0), 1, maxTraceSteps)
+                : 1;
             for (int s = 0; s <= steps; ++s)
             {
                 const double t = (double) s / (double) steps;
@@ -575,7 +583,12 @@ bool parseExtractPayload (const void* data, size_t size, ExtractRequest& out, st
 ExtractResult extractRegion3Band (const ExtractRequest& req, const std::function<bool()>& shouldCancel)
 {
     ExtractResult res;
-    if (req.channels < 1 || req.channels > 2 || req.excerpt.size() < (size_t) req.channels || req.b <= req.a)
+    if (req.channels < 1 || req.channels > 2
+        || ! std::isfinite (req.sampleRate) || req.sampleRate < 8000.0 || req.sampleRate > 384000.0
+        || req.excerpt.size() < (size_t) req.channels
+        || req.excerpt[0].empty()
+        || (req.channels == 2 && req.excerpt[1].size() < req.excerpt[0].size())
+        || req.b <= req.a)
     {
         res.empty = true;
         return res;

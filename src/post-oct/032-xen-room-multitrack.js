@@ -1063,7 +1063,7 @@ function XenMultitrackRoom(){
   {label:'Duplicate',key:'Ctrl+D',run:()=>duplicateClip(c.id)},{label:'Split at cursor',key:'S',run:()=>splitClip(c.id),disabled:!(cursor>c.startBeat&&cursor<c.startBeat+len(c))},
    {label:'Copy',key:'Ctrl+C',run:()=>copyClip(c.id)},
    {label:'Move to now (cursor)',run:()=>updClip(c.id,{startBeat:Math.max(0,snap(cursor))},'Clip moved to '+fmtPos(Math.max(0,snap(cursor)),bpb))},
-   (()=>{const ml=globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId);const parts=[];if(ml?.layerCount>0)parts.push(ml.layerCount+' Spectral Layer'+(ml.layerCount===1?'':'s'));if(ml?.fxCount>0)parts.push(ml.fxCount+' FX');return {label:parts.length?'Open in WAV Editor ('+parts.join(' · ')+')…':'Open in WAV Editor…',icon:'wave-editor',run:()=>void openClipInWave(t,c),disabled:busy}})(),
+   (()=>{const e=libMap.get(c.materialId),dur=len(c)*60/project.bpm;const eligible=!c.reverse&&!(c.stretch&&Math.abs(c.stretch-1)>1e-4)&&!c.warp&&!c.pitch&&!(c.inBeat>1e-4)&&(!e||Math.abs(dur-naturalSec(e))<=Math.max(.08,naturalSec(e)*.03));const ml=eligible?globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId):null;const parts=[];if(ml?.layerCount>0)parts.push(ml.layerCount+' Spectral Layer'+(ml.layerCount===1?'':'s'));if(ml?.fxCount>0)parts.push(ml.fxCount+' FX');return {label:parts.length?'Open in WAV Editor ('+parts.join(' · ')+')…':'Open in WAV Editor…',icon:'wave-editor',run:()=>void openClipInWave(t,c),disabled:busy}})(),
    {label:c.muted?'Unmute clip':'Mute clip',key:'M',run:()=>updClip(c.id,{muted:!c.muted},c.muted?'Clip unmuted':'Clip muted')},'-',
   {label:'Loop material ×2',run:()=>updClip(c.id,{lenBeats:len(c)*2,repeats:undefined},'Length '+len(c)*2+' beats')},{label:'Length = one material cycle',run:()=>updClip(c.id,{lenBeats:cyc(c),repeats:undefined},'Length reset')},
   ...fitItems(c),'-',
@@ -1177,7 +1177,9 @@ function XenMultitrackRoom(){
  const clipView=(t,ti,c)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null,L=len(c),mb=cyc(c),w=Math.max(10,L*ppb);
   const bad=!e||a?.status==='error',state=!e?'source missing in library':a?.status==='error'?'cannot decode: '+a.error:a?.status==='ready'?'':'loading audio';
   const reps=[];for(let k=Math.ceil((c.inBeat+1e-9)/mb);(k*mb-c.inBeat)<L-1e-9&&reps.length<64;k++){const x=(k*mb-c.inBeat)*ppb;if(x>0)reps.push(u.jsx('span',{className:'rep',style:{left:x}},'r'+k))}
-  const matLink=globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId);
+  const clipDurSec=L*60/project.bpm;
+  const linkEligible=!c.reverse&&!(c.stretch&&Math.abs(c.stretch-1)>1e-4)&&!c.warp&&!c.pitch&&!(c.inBeat>1e-4)&&(!e||Math.abs(clipDurSec-naturalSec(e))<=Math.max(.08,naturalSec(e)*.03));
+  const matLink=linkEligible?globalThis.__XenMaterialStore?.getLinkMetaSync?.(c.materialId):null;
   const matBadgeParts=[];if(matLink?.layerCount>0)matBadgeParts.push(matLink.layerCount+'L');if(matLink?.fxCount>0)matBadgeParts.push(matLink.fxCount+'FX');
   const matBadge=matBadgeParts.length?' ◈'+matBadgeParts.join('+'):'';
   const matDescParts=[];if(matLink?.layerCount>0)matDescParts.push(matLink.layerCount+' Spectral Layer'+(matLink.layerCount===1?'':'s'));if(matLink?.fxCount>0)matDescParts.push(matLink.fxCount+' Post-FX');

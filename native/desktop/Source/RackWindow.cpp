@@ -212,10 +212,13 @@ RackWindow::RackWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPo
     setContentOwned (content, true);
     setResizable (true, false);
     centreWithSize (getWidth(), getHeight());
-    engine.onRackChanged = [this, content]
+    juce::Component::SafePointer<RackWindow> safeWin (this);
+    juce::Component::SafePointer<Content> safeContent (content);
+    engine.onRackChanged = [prev = engine.onRackChanged, safeWin, safeContent]
     {
-        content->rebuildRows();
-        closeEditorsOfMissingSlots();
+        if (prev) prev();
+        if (auto* c = safeContent.getComponent()) c->rebuildRows();
+        if (auto* w = safeWin.getComponent()) w->closeEditorsOfMissingSlots();
     };
 }
 

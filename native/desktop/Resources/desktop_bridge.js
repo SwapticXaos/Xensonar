@@ -176,6 +176,7 @@
     b.addEventListener('xenUpdateProgress', p => { for (const fn of listeners.get('updateProgress') || []) fn(p); });
     b.addEventListener('xenUpdateAvailable', p => { for (const fn of listeners.get('updateAvailable') || []) fn(p); });
     b.addEventListener('xenUpdateApplied', p => { for (const fn of listeners.get('updateApplied') || []) fn(p); });
+    b.addEventListener('xenUpdateRolledBack', p => { for (const fn of listeners.get('updateRolledBack') || []) fn(p); });
     hooked = true;
     return true;
   };
@@ -585,6 +586,7 @@
     const live = routeOn && !!t.node;
     const g = t.pass.gain, now = t.ctx.currentTime;   // a short ramp: switching does not click
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(live ? 0 : 1, now + 0.02);
+    if (!live && t.pcmPending && t.pcmPending.length) t.pcmPending.length = 0;
     if (t.node) t.node.port.postMessage({ on: live });
   }
   const wrapContextClose = (Ctor) => {
@@ -775,11 +777,17 @@
     onWebAudioChanged: fn => on('webAudioChanged', fn),
     /* Lightweight verified delta updater (Electron Linux: 1.5 MB Web Delta or 14 MB Engine Delta, reusing Chromium runtime) */
     update: Object.freeze({
-      check: () => call('xenUpdateCheck'),
-      apply: () => call('xenUpdateApply'),
+      check: () => window.__xenDesktopRuntime === 'electron'
+        ? call('xenUpdateCheck')
+        : Promise.resolve({ status: 'error', ok: false, error: 'In-app delta updates are only available in the Electron Linux shell' }),
+      apply: () => window.__xenDesktopRuntime === 'electron'
+        ? call('xenUpdateApply')
+        : Promise.resolve({ ok: false, error: 'In-app delta updates are only available in the Electron Linux shell' }),
+      bootOutcome: () => window.__xenUpdateBootOutcome || null,
       onProgress: fn => on('updateProgress', fn),
       onAvailable: fn => on('updateAvailable', fn),
-      onApplied: fn => on('updateApplied', fn)
+      onApplied: fn => on('updateApplied', fn),
+      onRolledBack: fn => on('updateRolledBack', fn)
     }),
     /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
     drawing: mode => call('xenDrawing', mode || ''),

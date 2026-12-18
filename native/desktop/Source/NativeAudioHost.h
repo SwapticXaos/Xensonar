@@ -99,7 +99,8 @@ private:
         double sentClockAt = 0;
         std::atomic<double> lastAudioTimeMs { 0.0 };
         std::atomic<float> peak { 0.0f };                    // since the last getStats()
-        // audio thread, at the start of each callback: engine frame + system wall clock (ms)
+        // audio thread: seqlock-protected (stampFrames, stampWall) snapshot (odd = write in progress)
+        std::atomic<uint32_t> stampSeq { 0 };
         std::atomic<juce::uint64> stampFrames { 0 };
         std::atomic<double> stampWall { 0.0 };
     };

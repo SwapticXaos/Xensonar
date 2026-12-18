@@ -229,3 +229,4 @@ spectral_layers.test.cjs
 material_dependency_graph.test.cjs
 material_store_and_roundtrip.test.cjs
 material_graph_fx_roundtrip.test.cjs
+audit_hardening_regressions.test.cjs

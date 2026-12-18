@@ -1006,7 +1006,8 @@ class SpectralPaint{
    if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
    if(this.pSel.size)this.rewritePartials();
   }
-  if(s0&&(this.fxTimer||this.donorTimer)){s0.paramRev=(s0.paramRev||0)+1;this.warp=null;s0.renderCache?.clear();s0.version++}
+  if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0;void this.flushAutoSaveDraft()}
+  if(s0&&(this.fxTimer||this.donorTimer)){s0.paramRev=(s0.paramRev||0)+1;this.warp=null;s0.renderCache?.clear();s0.matGraph?.cache?.clear();s0.version++}
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
@@ -1729,12 +1730,12 @@ class SpectralPaint{
    try{
     const t0=ctx.currentTime+.008;
     stopFade.gain.setValueAtTime(1,t0);
-    stopFade.gain.linearRampToValueAtTime(0,t0+.012);node.stop(t0+.018);node.__gridDry?.stop(t0+.018);
-    root.setTimeout(()=>{try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade.disconnect()}catch{}},80);
+    stopFade.gain.linearRampToValueAtTime(0,t0+.012);node.stop(t0+.018);try{node.__gridDry?.stop(t0+.018)}catch{}
+    root.setTimeout(()=>{try{node.disconnect()}catch{}try{node.__gridDry?.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade.disconnect()}catch{}},80);
     return;
    }catch{}
   }
-  try{node.stop();node.__gridDry?.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade?.disconnect()}catch{}
+  try{node.stop()}catch{}try{node.__gridDry?.stop()}catch{}try{node.disconnect()}catch{}try{node.__gridDry?.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade?.disconnect()}catch{}
  }
  /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
  spawnCoreWorker(body){
@@ -1798,7 +1799,7 @@ class SpectralPaint{
     try{res=await wa.run(mono,sr,{signal:abort.signal,onProgress:f=>show(`${note?note+'\n':''}Analysing the root … ${Math.round(f*100)} %`)})}
     catch(e){if(e?.name==='AbortError')throw e;res=null}
    }
-   if(ed.doc!==doc)throw new DOMException('The audio changed during the analysis.','AbortError');
+   if(!sameAudioDoc(ed.doc,doc))throw new DOMException('The audio changed during the analysis.','AbortError');
    const rt=res?.tonal&&!res.tonal.none?res.tonal.root:null;
    if(rt?.hz>0){
     rootHz=rt.hz;rootName=rt.name||'';rootConf=rt.confidence||0;
@@ -1821,7 +1822,7 @@ class SpectralPaint{
   const head=`Live Room grid ${grid.tuningLabel} · ${grid.modeLabel} (${grid.allowed.length}/${grid.steps.length} steps open${grid.bypassed?'; bypassed in Live Room, pattern still used':''}) · ${extraTags} on ${rootDesc}`;
   show(`${note?note+'\n':''}${head}\n${forPreview?'Rendering preview':'Retuning'} … 0 %`);
   const result=await this.runGridWorker({excerpt,sr,a,b,grid:g,strength,mapMode,spread,addVoice,contour,material,engine:this.engine},abort.signal,f=>show(`${note?note+'\n':''}${head}\n${forPreview?'Rendering preview':'Retuning'} … ${Math.round(f*100)} %`));
-  if(abort.signal.aborted||ed.doc!==doc)throw new DOMException('The audio changed during the transform.','AbortError');
+  if(abort.signal.aborted||!sameAudioDoc(ed.doc,doc))throw new DOMException('The audio changed during the transform.','AbortError');
   const gainInfo=result.stats.gain<1?' · level '+(20*Math.log10(result.stats.gain)).toFixed(1)+' dB':'';
   const pack={key,doc,a,b,C,sr,note,head:head+gainInfo,result,strength};
   this.gridCache=pack;this.gridMapView?.update(pack);
@@ -4578,7 +4579,9 @@ class SpectralPaint{
   this.pending={job,resolve:resFn,promise:p,session:s,version,sig,plan,tStart};
   /* MATERIAL-GRAPH-01: incremental dirty-column sub-window synthesis for localized strokes */
   if(plan&&plan.mode==='incremental'&&plan.sampleRange){
-   const core=P(),R=core.ROWS,M=s.lay.frames,{a:subA,b:subB}=plan.sampleRange;
+   const core=P(),R=core.ROWS,M=s.lay.frames,srRng=plan.sampleRange;
+   const subA=Number.isFinite(srRng.renderA)?srRng.renderA:srRng.a;
+   const subB=Number.isFinite(srRng.renderB)?srRng.renderB:srRng.b;
    const subLay=core.layout(subA,subB),subM=subLay.frames;
    const subFields={};
    for(const [name,arr] of Object.entries(liveFields)){
@@ -4666,7 +4669,13 @@ class SpectralPaint{
   }
   let finalChannels=d.channels,finalPeak=d.peak,finalNonFinite=d.nonFinite||0;
   if(d.isSub&&p.plan?.mode==='incremental'&&p.plan.baseEntry?.channels&&MG()){
-   const spliced=MG().spliceIncrementalAudio(p.plan.baseEntry.channels,d.channels,p.plan.sampleRange.offsetSamples,p.plan.fadeSamples);
+   const srRng=p.plan.sampleRange;
+   const trimL=Math.max(0,srRng.trimLeft|0);
+   const patchLen=Math.max(0,srRng.length|0);
+   const patchCh=(trimL>0||patchLen<(d.channels[0]?.length||0))
+    ?d.channels.map(ch=>ch.subarray(trimL,Math.min(ch.length,trimL+patchLen)))
+    :d.channels;
+   const spliced=MG().spliceIncrementalAudio(p.plan.baseEntry.channels,patchCh,srRng.offsetSamples,p.plan.fadeSamples);
    finalChannels=spliced.channels;finalPeak=spliced.peak;finalNonFinite=spliced.nonFinite;
   }
   const elapsedMs=Math.max(0,performance.now()-(p.tStart||performance.now()));
@@ -4730,7 +4739,9 @@ class SpectralPaint{
  parkedPaint(){
   const ed=this.ed,ps=this.isScratch()?ed.projectContext?.paintState:(ed.activeWorkspace==='project'?ed.scratchContext?.paintState:null);
   const st=ps?.undoStack;
-  return ps?.session&&!ps.bypassPreview&&st?.length&&!st[st.length-1]?.cleared?ps:null;
+  const hasUndo=!!(st?.length&&!st[st.length-1]?.cleared);
+  const hasImported=!!(!st?.length&&ps?.session?.asset&&ps.session.layers?.some(l=>l&&l.visible!==false&&(l.rev>1||l.strokeCount>0||LAY()?.isLayerDirty?.(l,P().FIELD_DEFAULTS))));
+  return ps?.session&&!ps.bypassPreview&&(hasUndo||hasImported)?ps:null;
  }
  previewChannels(){return this.hasPreview()?this.session.work:null}
  /* ---------- geometry ---------- */
@@ -5503,13 +5514,17 @@ class SpectralPaint{
   const cols=[...st.base.keys()].sort((a,b)=>a-b),fieldCount=Object.keys(F).length;
   const after=new Map(cols.map(c=>{const o=c*R,v={};for(const n of Object.keys(F))v[n]=F[n].map(f=>f.slice(o,o+R));return [c,v]}));
   const bytes=cols.length*fieldCount*s.C*R*4*2;
+  let beforeRev=0,afterRev=0;
   if(al){
-   al.rev=(al.rev||0)+1;al.strokeCount=(al.strokeCount||0)+1;
+   beforeRev=al.rev||1;
+   this._layerRevSeq=Math.max(this._layerRevSeq||1,beforeRev)+1;
+   afterRev=this._layerRevSeq;
+   al.rev=afterRev;al.strokeCount=(al.strokeCount||0)+1;
    const g=this.ensureMaterialGraph(s);
    if(g&&MG())MG().markDirtySpan(g,al.id,c0,c1,{hasTimeWarp:st.tool==='morph'||st.tool==='clone'||st.tool==='smear'||st.tool==='freeze'});
   }
   s.compKey='';s.compFields=null;this._layersHaveContent=true;
-  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
   /* Bound open-session undo memory without losing any painted fields: compact oldest snapshots beyond MAX_UNDO_BYTES while keeping >= 6 recent strokes undoable. */
   let uBytes=this.undoBytes(),pruned=0;
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0;pruned++}
@@ -5549,7 +5564,13 @@ class SpectralPaint{
    }
   }
   if(targetLayer){
-   targetLayer.rev=(targetLayer.rev||0)+1;
+   const targetRev=which==='before'?entry.beforeRev:entry.afterRev;
+   if(Number.isFinite(targetRev)&&targetRev>0){
+    targetLayer.rev=targetRev;
+   }else{
+    this._layerRevSeq=Math.max(this._layerRevSeq||1,targetLayer.rev||1)+1;
+    targetLayer.rev=this._layerRevSeq;
+   }
    if(which==='before'&&!entry.cleared)targetLayer.strokeCount=Math.max(0,(targetLayer.strokeCount||0)-1);
    else if(which==='after'&&!entry.cleared)targetLayer.strokeCount=(targetLayer.strokeCount||0)+1;
    const g=this.ensureMaterialGraph(s);
@@ -5572,10 +5593,13 @@ class SpectralPaint{
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
    this.ed.options.onViewChange?.();this.ed.setStatus(e.kind==='layerOp'?`Undone: ${e.label||'layer action'}.`:'All spectral strokes undone · the original audio shows again (Redo brings them back).');
    this.notifyAudioChanged();
+   if(this.ed?.activePortableFxCount?.()>0)this.scheduleAutoSaveDraft();
+   else void this.clearAutoSavedDraft();
   }else{
    this.warp=null;this.session.liveDirty=null;
    this.ed.setStatus(e.kind==='layerOp'?`Undone: ${e.label||'layer action'}.`:(e.cleared?'Cleared spectral strokes restored.':'Spectral stroke undone.'));
    if(!this.restoreCachedRender())this.scheduleRender();
+   this.scheduleAutoSaveDraft();
   }
   this.sync();return true;
  }
@@ -5587,11 +5611,15 @@ class SpectralPaint{
    if(this.pending){this.pending.resolve(false);this.pending=null}
    this.cancelQueuedRenders();
    this.session.preview=null;this.session.asset=null;this.warp=null;this.session.liveDirty=null;this.session.visDirty=null;this.session.renderedVersion=this.session.version;
-   this.ed.options.onViewChange?.();this.ed.setStatus(e.kind==='layerOp'?`Redone: ${e.label||'layer action'}.`:'Spectral clear redone.');this.notifyAudioChanged();this.sync();return true;
+   this.ed.options.onViewChange?.();this.ed.setStatus(e.kind==='layerOp'?`Redone: ${e.label||'layer action'}.`:'Spectral clear redone.');this.notifyAudioChanged();
+   if(this.ed?.activePortableFxCount?.()>0)this.scheduleAutoSaveDraft();
+   else void this.clearAutoSavedDraft();
+   this.sync();return true;
   }
   this.warp=null;this.session.liveDirty=null;
   this.ed.setStatus(e.kind==='layerOp'?`Redone: ${e.label||'layer action'}.`:'Spectral stroke redone.');
   if(!this.restoreCachedRender())this.scheduleRender();
+  this.scheduleAutoSaveDraft();
   this.sync();return true;
  }
  clear(onlyActive=false){
@@ -7182,6 +7210,7 @@ class SpectralPaint{
   this.layersOpen=true;
   this.ed.setStatus(`Added ${layer.name} · new strokes paint onto ${layer.name}.`);
   this.sync();
+  this.scheduleAutoSaveDraft();
   return layer;
  }
  selectLayer(id){
@@ -7214,6 +7243,7 @@ class SpectralPaint{
   layer.locked=!layer.locked;
   this.ed.setStatus(`${layer.name} ${layer.locked?'locked against painting':'unlocked'}.`);
   this.sync();
+  this.scheduleAutoSaveDraft();
  }
  setLayerOpacity(id,val,immediate=false){
   const s=this.session;if(!s?.layers?.length)return;
@@ -7259,7 +7289,7 @@ class SpectralPaint{
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const clean=String(nextName||'').trim().slice(0,36);
   this._renamingLayerId=null;
-  if(clean&&clean!==layer.name){layer.name=clean;this.ed.setStatus(`Renamed spectral layer to ${clean}.`)}
+  if(clean&&clean!==layer.name){layer.name=clean;this.ed.setStatus(`Renamed spectral layer to ${clean}.`);this.scheduleAutoSaveDraft()}
   this.sync();
  }
  duplicateActiveLayer(){
@@ -7387,13 +7417,24 @@ class SpectralPaint{
   if(!mg)return false;
   const parsedRaw=typeof raw==='string'?JSON.parse(raw):raw;
   const rawLayerCount=Array.isArray(parsedRaw?.layers?.items)?parsedRaw.layers.items.length:0;
+  const doc=this.ed?.doc;
   let s=this.session;
   if(rawLayerCount>0&&!s){
-   const v=this.activeViewport();
-   if(!this.ensureSession(Math.round((v.start+v.end)/2)))return false;
+   const srcA=Number(parsedRaw?.source?.a),srcB=Number(parsedRaw?.source?.b);
+   const docFrames=Math.max(1,Number(doc?.frames)||0);
+   let center,half;
+   if(Number.isFinite(srcA)&&Number.isFinite(srcB)&&srcB>srcA&&srcA>=0&&srcA<docFrames){
+    const clampedB=Math.min(docFrames,srcB);
+    center=Math.round((srcA+clampedB)/2);
+    half=Math.max(1,Math.ceil((clampedB-srcA)/2));
+   }else{
+    const v=this.activeViewport();
+    center=Math.round((v.start+v.end)/2);
+    half=undefined;
+   }
+   if(!this.ensureSession(center,half))return false;
    s=this.session;
   }
-  const doc=this.ed?.doc;
   const targetFrames=s?s.lay.frames:Math.max(1,Number(parsedRaw?.source?.frames)||1);
   const targetC=s?s.C:(doc?.channels?.length||1);
   const imported=mg.importMaterialRecipe(parsedRaw,{frames:targetFrames,C:targetC,layersApi:layApi,fieldDefs:P().FIELD_DEFAULTS});
@@ -7412,6 +7453,19 @@ class SpectralPaint{
   const summaryLabel=parts.join(' + ')||'recipe';
   if(imported.layers.length>0&&s){
    const before=opts.silentUndo?null:this.snapshotLayerStack(s);
+   // Advance _layerSeq past imported IDs so later Add/Duplicate never collides, and assign fresh
+   // monotonic layer revs + clear stale render caches so Recipe B never hits Recipe A's audio.
+   let maxSeq=this._layerSeq||0;
+   for(const l of imported.layers){
+    const m=String(l.id||'').match(/^ly_(\d+)$/);
+    if(m)maxSeq=Math.max(maxSeq,Number(m[1]));
+    this._layerRevSeq=Math.max(this._layerRevSeq||1,l.rev||1)+1;
+    l.rev=this._layerRevSeq;
+   }
+   this._layerSeq=maxSeq;
+   s.renderCache?.clear();
+   s.matGraph?.cache?.clear();
+   if(s.matGraph)s.matGraph.lastRender=null;
    s.layers=imported.layers;
    s.activeLayerId=imported.activeLayerId||s.layers[0]?.id||null;
    const al=this.activeLayer(s);
@@ -7704,8 +7758,10 @@ class SpectralPaint{
   if(this.layerFlatBtn)this.layerFlatBtn.disabled=layers.length<2;
   if(this.layerColorBtn)this.layerColorBtn.setAttribute('aria-pressed',String(!!this.layerColorMode));
   const list=this.layersListEl;
-  list.replaceChildren();
+  const draggingOpacity=!!(this._draggingOpacityLayerId&&list&&list.querySelector(`input[data-xwe-layer-opacity="true"][data-layer-id="${this._draggingOpacityLayerId}"]`));
+  if(!draggingOpacity)list.replaceChildren();
   if(!layers.length){
+   this._draggingOpacityLayerId=null;
    const empty=$('div',{class:'xwe-layers-empty'});
    const arch=this.appliedArchiveForCurrentDoc();
    empty.append($('span',{},arch?`Your last ${arch.layerCount}-layer spectral edit is safely archived.`:'Layer 1 activates automatically on your first stroke, or create layers ahead of time.'));
@@ -7726,12 +7782,24 @@ class SpectralPaint{
    return;
   }
   const defs=P().FIELD_DEFAULTS;
-  /* Render top-to-bottom (highest index = top of stack) */
-  for(let idx=layers.length-1;idx>=0;idx--){
+  if(!this._layerSummaryCache)this._layerSummaryCache=new WeakMap();
+  const sVer=s?.version|0;
+  /* Render top-to-bottom (highest index = top of stack); skip DOM teardown while dragging opacity slider */
+  if(!draggingOpacity)for(let idx=layers.length-1;idx>=0;idx--){
    const layer=layers[idx];
    const isActive=layer.id===s.activeLayerId;
    const mutedBySolo=anySolo&&!layer.solo;
-   const summary=layApi?layApi.summarizeLayer(layer,defs):{dirty:false,kinds:['Empty']};
+   let summary={dirty:false,kinds:['Empty']};
+   if(layApi){
+    const hit=this._layerSummaryCache.get(layer);
+    const lRev=layer.rev|0;
+    if(hit&&hit.rev===lRev&&hit.sVer===sVer){
+     summary=hit.summary;
+    }else{
+     summary=layApi.summarizeLayer(layer,defs);
+     this._layerSummaryCache.set(layer,{rev:lRev,sVer,summary});
+    }
+   }
    const row=$('div',{
     class:'xwe-layer-row',
     role:'listitem',
@@ -7804,16 +7872,26 @@ class SpectralPaint{
 
    const opWrap=$('label',{class:'xwe-layer-opacity',title:`${layer.name} mix opacity (0–100%)`});
    const opVal=$('span',{class:'xwe-layer-op-val'},`${Math.round(layer.opacity*100)}%`);
+   const endOpDrag=()=>{if(this._draggingOpacityLayerId===layer.id){this._draggingOpacityLayerId=null;this.syncLayersUI()}};
    const opRange=$('input',{
     type:'range',min:'0',max:'100',step:'1',value:String(Math.round(layer.opacity*100)),
     'data-xwe-layer-opacity':'true',
+    'data-layer-id':layer.id,
     'aria-label':`Opacity for ${layer.name}`,
+    onpointerdown:()=>{this._draggingOpacityLayerId=layer.id},
+    onpointerup:endOpDrag,
+    onpointercancel:endOpDrag,
+    onblur:endOpDrag,
     oninput:ev=>{
+     this._draggingOpacityLayerId=layer.id;
      const v=Number(ev.target.value);
      opVal.textContent=`${Math.round(v)}%`;
      this.setLayerOpacity(layer.id,v/100,false);
     },
-    onchange:ev=>this.setLayerOpacity(layer.id,Number(ev.target.value)/100,true),
+    onchange:ev=>{
+     this._draggingOpacityLayerId=null;
+     this.setLayerOpacity(layer.id,Number(ev.target.value)/100,true);
+    },
    });
    opWrap.append(opRange,opVal);
 
@@ -7898,7 +7976,7 @@ class SpectralPaint{
   this.syncRecipeLibraryUI();
  }
  unmount(){
-  this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);
+  this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);this._draggingOpacityLayerId=null;
   this._clearSpaceClickGuard?.();
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
   if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0;void this.flushAutoSaveDraft()}
@@ -7917,7 +7995,7 @@ class SpectralPaint{
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}this._recipeLibUnsub?.();this._recipeLibUnsub=null;this.cancelPendingHz();this.clearHwCursor(this.ed?.options?.detailCanvas);this.unmount();this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+ dispose(){this.unmount();this._recipeLibUnsub?.();this._recipeLibUnsub=null;this.cancelPendingHz();this.clearHwCursor(this.ed?.options?.detailCanvas);this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._appliedLayerArchives)this._appliedLayerArchives.length=0;if(this.donors?.clear)this.donors.clear();if(this.captures)this.captures.length=0;this.warp=null;this.warpImg=null;this.warpPx=null;this._visScratch=null;if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

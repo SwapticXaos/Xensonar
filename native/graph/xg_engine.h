@@ -128,6 +128,8 @@ private:
     struct StagedBlob { int id = 0; std::shared_ptr<Context::BlobStorage> blob; };
     std::mutex stagedBlobMutex;
     std::vector<StagedBlob> stagedBlobs;
+    static constexpr size_t kMaxRecentStagedBlobs = 64;
+    std::deque<StagedBlob> recentStagedBlobs; // message-thread-only retention for curve blobs racing earlier posts
 
     // SPSC rings of batch pointers: to the audio thread and back
     static constexpr size_t kRing = 2048;

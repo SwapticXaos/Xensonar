@@ -58,6 +58,7 @@ inline void block(const T* ar, const T* ai, const T* br, const T* bi, T* cr, T* 
 
 template <typename T>
 void run(int n, int inverse, T scale) {
+  if (n < 2 || n > MAXN || (n & (n - 1)) != 0) return;
   using S = Store<T>;
   T *xr = S::re, *xi = S::im, *yr = S::tr, *yi = S::ti;
   const int stride = MAXN / n;

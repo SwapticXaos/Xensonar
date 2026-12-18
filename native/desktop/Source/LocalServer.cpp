@@ -123,6 +123,9 @@ bool LocalServer::sendAll (juce::StreamingSocket& s, const void* data, int size)
    #if JUCE_MAC || JUCE_IOS
     int one = 1;
     ::setsockopt (h, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof (one));
+   #elif JUCE_WINDOWS
+    DWORD sndTimeoutMs = 200;
+    ::setsockopt ((SOCKET) h, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*> (&sndTimeoutMs), sizeof (sndTimeoutMs));
    #endif
     int stalls = 0;
     while (size > 0 && ! isShuttingDown())
@@ -130,8 +133,9 @@ bool LocalServer::sendAll (juce::StreamingSocket& s, const void* data, int size)
         const int chunk = juce::jmin (size, 1 << 20);
        #if JUCE_WINDOWS
         const int n = ::send ((SOCKET) h, p, chunk, 0);
-        const bool retry = n < 0 && WSAGetLastError() == WSAEWOULDBLOCK;
-        const bool interrupted = n < 0 && WSAGetLastError() == WSAEINTR;
+        const int wsaErr = (n < 0) ? WSAGetLastError() : 0;
+        const bool retry = n < 0 && (wsaErr == WSAEWOULDBLOCK || wsaErr == WSAETIMEDOUT);
+        const bool interrupted = n < 0 && wsaErr == WSAEINTR;
        #else
         #ifdef MSG_NOSIGNAL
         const int n = (int) ::send (h, p, (size_t) chunk, MSG_DONTWAIT | MSG_NOSIGNAL);
@@ -515,7 +519,11 @@ void LocalServer::handle (std::shared_ptr<juce::StreamingSocket> client)
             const int ready = client->waitUntilReady (true, 100);
             if (ready == 0)
             {
-                if (++idleSlices >= maxIdleSlices)
+                // Under worker pressure (>= 8 active/queued jobs), release idle keep-alive sockets
+                // quickly (200 ms) so bursty /__xen_rpc_batch / /__xen_pcm / /__xen_dsp_cancel
+                // connections never starve behind 16 idle sockets for 5 seconds.
+                const int activeMaxIdle = (reqIndex > 0 && workers.getNumJobs() >= 8) ? 2 : maxIdleSlices;
+                if (++idleSlices >= activeMaxIdle)
                     return;
                 continue;
             }
@@ -526,6 +534,14 @@ void LocalServer::handle (std::shared_ptr<juce::StreamingSocket> client)
             if (n <= 0)
                 return;
             request.append (buffer, (size_t) n);
+        }
+        if (headerEnd == 0 && request.getSize() >= 4 && ! shuttingDown.load (std::memory_order_acquire))
+        {
+            const auto* raw = static_cast<const char*> (request.getData());
+            const size_t pos = findHeaderEnd (raw, request.getSize());
+            if (pos < request.getSize() || (pos == request.getSize()
+                && std::memcmp (raw + request.getSize() - 4, "\r\n\r\n", 4) == 0))
+                headerEnd = pos;
         }
         if (headerEnd == 0 || shuttingDown.load (std::memory_order_acquire))
             return;
