@@ -3301,3 +3301,14 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
 .xwe-grid-map canvas:focus-visible{outline:2px solid #67e8f9}
 .xwe-grid-map-readout{font:11px ui-monospace,monospace;color:#e0f2fe;font-variant-numeric:tabular-nums}
 .xwe-paint-bar [data-xwe-grid-compare][aria-pressed="true"]{background:#134e4a;border-color:#5eead4;color:#ccfbf1}
+.xwe-detail-repair{margin:7px 0;padding:7px;background:#0b1528;border:1px solid #335571;border-radius:6px;color:#cbd5e1}
+.xwe-detail-repair summary{cursor:pointer;color:#86e5e3;font-weight:650}
+.xwe-detail-repair select{width:100%;margin:7px 0}
+.xwe-detail-repair label:not([hidden]){display:flex;align-items:center;gap:5px;margin:5px 0;font:11px system-ui}
+.xwe-detail-repair label input{min-width:0;flex:1;width:55px;accent-color:#5eead4}
+.xwe-detail-repair label span:last-child{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.xwe-detail-repair button[aria-pressed=true]{border-color:#5eead4;background:#134e4a}
+.xwe-detail-repair .xwe-small{margin-top:5px}
+.xwe-detail-repair .xwe-repair-listen input{flex:none;width:auto}
+.xwe-detail-repair label:has(input:disabled){opacity:.55}
+.xwe-detail-repair select+select{margin-top:0}

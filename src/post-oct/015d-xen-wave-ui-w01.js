@@ -1371,7 +1371,7 @@ class Editor{
     :root.requestAnimationFrame(run);
   }else run();
  }
- dispose(){releaseWavePreview(this);this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.vstUnsubscribe?.();this.vstRackUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
+ dispose(){this.stopDetailRepair?.();this.detailCache=null;releaseWavePreview(this);this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.vstUnsubscribe?.();this.vstRackUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
  this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
@@ -1436,6 +1436,7 @@ class Editor{
   this.setStatus('No range selected · the entire audio is now selected for the effect.');
  }
  abort(reason='replace'){
+  this.stopDetailRepair?.();this.detailCache=null;
   this.renderToken++;
   const controller=this.controller;
   const job=this.computeJob;
@@ -1918,6 +1919,7 @@ class Editor{
   for(const [type,label,tip] of [['declick','De-Click','Clicks, pops, vinyl crackle'],['declip','De-Clip','Rebuild clipped peaks'],['denoise','Noise Reduction','Hiss, fan, room noise'],['dehum','De-Hum','50 / 60 Hz hum and buzz'],['deess','De-Esser','Sharp S sounds']]){const b=chromaticButton('dcRemove',label,()=>{this.addNode(type)},{title:tip+' · adds the effect to the Offline Effect Chain on the selection; Preview FX, then Apply / Bake.'});b.setAttribute('data-xwe-chromatic-action','repair-'+type);g.append(b)}
   const learn=chromaticButton('analyze','Learn Noise Profile',()=>this.learnNoiseProfile(),{title:'Select a moment that is only noise (no voice, no music), then press: Noise Reduction will remove exactly this noise.','data-xwe-learn-noise':'true'});learn.setAttribute('data-xwe-chromatic-action','learnNoise');g.append(learn);
   edits.append(g)}
+ edits.append(this.buildDetailRepair());
  this.noiseNotice=$('p',{class:'xwe-small','data-xwe-noise-notice':'true','aria-live':'polite'},this.noiseProfile?'Noise profile learned ('+fmt(this.noiseProfile.frames/this.noiseProfile.sampleRate,2)+' s).':'');edits.append(this.noiseNotice);
  edits.append($('div',{class:'xwe-subhead'},'Pitch & Time'));
  this.pitchInput=this.field(edits,'Pitch (ratio or cents)','text',this.pitchInput?.value||'0',{'data-xwe-pitch':'true',title:'Retune the selection (or the whole file) without changing its length. A frequency ratio (3/2, 7:4, 81/80) or cents (50, -1200, 386.3). Between ¼ and 4.'});
@@ -3162,7 +3164,7 @@ class Editor{
   this.syncPlayButtonUI();
   this.updatePlayheads(perfNow*1000);
  }
- stopAudio(opts={}){this._previewPreparing=false;this._activePreviewBuffer=null;const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,oldStopGain=this.audioStopGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{old.onended=null}catch{}const canFade=oldStopGain&&ctx&&ctx.state==='running'&&typeof oldStopGain.gain?.setValueAtTime==='function'&&typeof oldStopGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.008;oldStopGain.gain.setValueAtTime(1,t0);oldStopGain.gain.linearRampToValueAtTime(0,t0+.012);old.stop(t0+.018);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}},80)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
+ stopAudio(opts={}){this.stopDetailRepair?.();this._previewPreparing=false;this._activePreviewBuffer=null;const stopTok=this.playToken=(this.playToken||0)+1;if(this.audioNode){const old=this.audioNode,oldGain=this.audioGain,oldStopGain=this.audioStopGain,ctx=this.audioContext;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{old.onended=null}catch{}const canFade=oldStopGain&&ctx&&ctx.state==='running'&&typeof oldStopGain.gain?.setValueAtTime==='function'&&typeof oldStopGain.gain?.linearRampToValueAtTime==='function';if(canFade){try{const t0=ctx.currentTime+.008;oldStopGain.gain.setValueAtTime(1,t0);oldStopGain.gain.linearRampToValueAtTime(0,t0+.012);old.stop(t0+.018);root.setTimeout(()=>{try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain.disconnect()}catch{}},80)}catch{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}else{try{old.stop()}catch{}try{old.disconnect()}catch{}try{oldGain?.disconnect()}catch{}try{oldStopGain?.disconnect()}catch{}}}if(!opts.keepGridPreview)this.paint?.stopGridPreview?.();if(!opts.keepDonorPreview)this.paint?.stopDonorPreview?.();if(!opts.keepLoupe)this.paint?.loupeStop?.();this.clearPlayheads();if(!opts.keepContext&&this.audioContext){const ctx=this.audioContext;root.setTimeout(()=>{if(this.playToken===stopTok&&!this.audioNode&&this.audioContext===ctx)ctx.suspend?.()},1200)}}
  /* PLAYHEAD-CLOCK: the running time above the Forge loop playhead (drawn on the canvas) as the same floating label the editor playhead carries */
  setLoopClock(sec){
   const canvas=this.options.detailCanvas,doc=this.doc;let el=this.loopClockEl;
@@ -3765,6 +3767,179 @@ class Editor{
   const s=core().zeroCrossing(chs,sel.start,win),e=sel.end>sel.start?Math.max(s,core().zeroCrossing(chs,sel.end,win)):s;
   this.doc=core().setSelection(d,s,e);this.applySelection();this.refresh(false);this.setStatus(s===sel.start&&e===sel.end?'The selection already sits on zero crossings.':'Selection moved to zero crossings ('+(s-sel.start)+' / '+(e-sel.end)+' frames).')}
  /* MTW-01: what is measured. A caret without a range means the whole file. */
+ buildDetailRepair(){
+  const panel=$('details',{class:'xwe-detail-repair','data-xwe-detail-repair':'true'});
+  const info=$('div',{class:'xwe-small','aria-live':'polite'},'Select a passage. Match its timing to the original, or choose Standalone.');
+  const source=$('select',{'aria-label':'Repair reference'});
+  for(const [id,title] of [['original','Original · same time'],['auto','Original · find passage'],['offset','Original · set start'],['none','Standalone']])source.append($('option',{value:id},title));
+  const offset=$('input',{type:'number',step:.001,min:0,value:0,'aria-label':'Start in original (seconds)'});
+  const position=$('label',{},'Original start (s)');position.append(offset);position.hidden=true;
+  panel.append($('summary',{},'Detail Repair'),source,position);
+  const presets=$('select',{'aria-label':'Repair starting point'});
+  const recipes=[
+   ['Balanced',60,35,50,0,0],
+   ['Retune · keep overtones',70,15,25,15,0],
+   ['Morph · recover attacks',40,20,70,50,0],
+   ['Percussion · reduce smear',20,10,60,75,0],
+   ['Dropouts only',0,0,0,0,100]
+  ];
+  for(const [i,[name]] of recipes.entries())presets.append($('option',{value:i},name));
+  presets.append($('option',{value:'custom',disabled:''},'Custom'));
+  panel.append(presets);
+  const sliders={};
+  for(const [key,name,value,tip] of [
+   ['clarity','Clarity',60,'Reduce diffuse energy between spectral peaks. With a reference, act where the spectrum has become noisier.'],
+   ['tone','Tone',35,'Approach the original balance across broad frequency bands while keeping edited pitches.'],
+   ['attack','Transients',50,'Restore the original attack and decay contours, or lift attacks in Standalone mode.'],
+   ['tails','De-smear',0,'Reduce pre-echo and tails in pauses near attacks that were clearly separated in the original.'],
+   ['gaps','Dropouts',0,'Bridge digital silence up to 6 ms using matching nearby cycles from the edited sound.']
+  ]){
+   const row=$('label',{title:tip}),input=$('input',{type:'range',min:0,max:100,value,'aria-label':name}),val=$('span',{},value+'%');
+   input.addEventListener('input',()=>{val.textContent=input.value+'%'});
+   sliders[key]=input;row.append($('span',{},name),input,val);panel.append(row);
+  }
+  const listen=$('label',{class:'xwe-repair-listen',title:'Reduce the louder side of Preview / Before to the same selection RMS. Does not affect Difference or Apply.'});
+  const match=$('input',{type:'checkbox'});listen.append(match,$('span',{},'Level-match A/B · preview only'));panel.append(listen);
+  presets.addEventListener('input',()=>{
+   const recipe=recipes[Number(presets.value)];if(!recipe)return;
+   Object.values(sliders).forEach((input,i)=>{
+    input.value=recipe[i+1];input.nextElementSibling.textContent=input.value+'%';
+   });
+  });
+  const run=mode=>this.runDetailRepair(mode);
+  const actions=$('div',{class:'xwe-edit-grid'});
+  const preview=button('Preview',()=>run('play')),diff=button('Difference',()=>run('diff'),{title:'Listen to the repaired audio minus the current audio'});
+  const compare=button('Before',()=>{const n=this.detailNode;if(n?.compareGrid){n.compareGrid(!n.originalActive);compare.setAttribute('aria-pressed',String(n.originalActive))}});
+  compare.disabled=true;
+  actions.append(preview,diff,compare,button('Apply repair',()=>run('apply'),{class:'xwe-primary'}));
+  panel.append(actions,info);
+  this.detailUI={source,offset,match,sliders,info,preview,diff,compare};
+  panel.addEventListener('input',event=>{
+   this.stopDetailRepair();
+   if(event.target===match){info.textContent='Level matching '+(match.checked?'on':'off')+' for Preview / Before only.';return}
+   if(event.target.type==='range')presets.value='custom';
+   this.detailCache=null;
+   position.hidden=source.value!=='offset';
+   sliders.tone.disabled=sliders.tails.disabled=source.value==='none';
+   info.textContent=source.value==='auto'?'Select a distinctive phrase with several clear attacks. Check the matched time before applying.':
+    source.value==='none'?'Uses the current audio only. Tone and De-smear require the original.':'The reference supplies timing and spectral balance. Align the start after cuts.';
+  });
+  panel.addEventListener('toggle',()=>{if(!panel.open){this.stopDetailRepair();this.detailCache=null}});
+  return panel;
+ }
+ stopDetailRepair(){
+  this.detailToken=(this.detailToken||0)+1;
+  this.detailJob?.abort();this.detailJob=null;
+  if(this.detailNode){this.paint?.softStopPreviewNode(this.detailNode);this.detailNode=null}
+  const ui=this.detailUI;if(!ui)return;
+  ui.preview.textContent='Preview';ui.diff.textContent='Difference';
+  ui.compare.disabled=true;ui.compare.setAttribute('aria-pressed','false');
+ }
+ renderDetailRepair(payload,signal,progress){
+  const api=root.__XenWaveRepairDSP;
+  const body=api.workerSource()+`
+   self.onmessage=e=>{
+    try{
+     const d=e.data;
+     const r=self.__XenWaveRepairDSP.factory().renderDetail(d.data,d.ref,d.sr,d.settings,
+       progress=>self.postMessage({progress}));
+     self.postMessage(r,r.channels.map(ch=>ch.buffer));
+    }catch(error){self.postMessage({error:error.message})}
+   };`;
+  return new Promise((resolve,reject)=>{
+   let handle;
+   try{handle=this.paint.spawnCoreWorker(body)}
+   catch{return root.setTimeout(()=>{
+    if(signal.aborted)return reject(new DOMException('Canceled','AbortError'));
+    try{resolve(api.renderDetail(payload.data,payload.ref,payload.sr,payload.settings,progress))}catch(e){reject(e)}
+   },0)}
+   const worker=handle.worker;
+   const cancel=()=>finish(null,new DOMException('Canceled','AbortError'));
+   const finish=(result,error)=>{
+    signal.removeEventListener('abort',cancel);handle.dispose();if(error)reject(error);else resolve(result);
+   };
+   signal.addEventListener('abort',cancel,{once:true});
+   worker.onmessage=({data})=>{
+    if(data.progress!=null)progress(data.progress);
+    else finish(data,data.error?new Error(data.error):null);
+   };
+   worker.onerror=e=>finish(null,new Error(e.message||'Repair worker failed.'));
+   try{worker.postMessage(payload,[...payload.data,...(payload.ref||[])].map(ch=>ch.buffer))}catch(e){finish(null,e)}
+  });
+ }
+ async runDetailRepair(mode){
+  const ui=this.detailUI,doc=this.doc;if(!ui||!doc)return;
+  const show=text=>{ui.info.textContent=text;this.setStatus(text)};
+  if(this.detailJob||this.detailNode&&this.detailMode===mode&&mode!=='apply'){
+   this.stopDetailRepair();show('Stopped.');return;
+  }
+  if(this.paint?.dirty){show('Apply or clear pending spectral edits first.');return}
+  const {start:a,end:b}=doc.selection,sr=doc.sampleRate,original=doc.original;
+  if(b<=a){show('Select audio to repair.');return}
+  const settings=Object.fromEntries(Object.entries(ui.sliders).map(([k,v])=>[k,Number(v.value)/100]));
+  const gapsOnly=settings.gaps&&!settings.clarity&&!settings.attack&&!settings.tone&&!settings.tails;
+  const linked=!gapsOnly&&ui.source.value!=='none';
+  const manual=linked&&ui.source.value==='offset',auto=linked&&ui.source.value==='auto';
+  const base=manual?Math.round(Number(ui.offset.value)*sr):a;
+  if(linked&&(!original?.channels?.length||original.sampleRate!==sr)){
+   show('No matching original sample rate. Choose Standalone.');return;
+  }
+  if(linked&&!auto&&!manual&&original.channels[0].length!==doc.frames){
+   show('Duration changed. Choose Find passage, set the original start or choose Standalone.');return;
+  }
+  if(linked&&!auto&&(base<0||!Number.isFinite(base)||manual&&!ui.offset.value||base+b-a>original.channels[0].length)){
+   show('The selected passage does not fit at this position in the original.');return;
+  }
+  settings.auto=auto;
+  if(!settings.clarity&&!settings.attack&&!settings.gaps&&(!linked||!settings.tone&&!settings.tails)){
+   show('Raise an active repair control first.');return;
+  }
+  const picked=this.channel==='all'||doc.channels.length===1?doc.channels.map((_,i)=>i):[this.channel==='R'?1:0];
+  const key=JSON.stringify([doc.id,doc.revision,doc.audioStateId,a,b,picked,linked,base,settings]);
+  this.stopAudio({keepContext:true});this.options.stopSourcePreview?.();
+  const token=this.detailToken,controller=this.detailJob=new AbortController();
+  this.detailMode=mode;ui.preview.textContent='Cancel';
+  try{
+   const before=picked.map(i=>doc.channels[i].subarray(a,b));
+   let result=this.detailCache?.key===key?this.detailCache.result:null;
+   if(!result){
+    const ref=linked?original.channels.filter((_,i)=>picked.length===doc.channels.length||original.channels.length===1||picked.includes(i)).map(ch=>auto?ch.slice():ch.slice(base,base+b-a)):null;
+    show(auto?'Finding passage in original…':'Analysing selection…');
+    result=await this.renderDetailRepair({data:before.map(ch=>ch.slice()),ref,sr,settings},controller.signal,p=>show('Repairing '+Math.round(p*100)+'%'));
+   }
+   if(token!==this.detailToken)return;
+   if(this.doc!==doc||this.paint?.dirty||doc.selection.start!==a||doc.selection.end!==b){show('Edit changed. Run repair again.');return}
+   this.detailCache={key,result};
+   const {match,levelDb,deltaDb,gaps}=result.stats;
+   const location=match?'Original '+(match.start/sr).toFixed(3)+'–'+(match.end/sr).toFixed(3)+' s · similarity '+Math.round(match.confidence*100)+'%':
+    linked?'Original at '+(base/sr).toFixed(3)+' s':'Standalone';
+   const summary=location+' · '+gaps+' gaps bridged · '+(deltaDb==null?'no difference':'Δ RMS '+deltaDb.toFixed(1)+' dB relative to edit');
+   if(mode==='apply'){
+    const channels=doc.channels.slice();
+    picked.forEach((c,j)=>{channels[c]=channels[c].slice();channels[c].set(result.channels[j],a)});
+    const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{...doc.selection}},{label:'Detail Repair'});
+    this.detailCache=null;
+    if(edited===doc){show('No changes detected.');return}
+    await this.publish(edited,'Detail Repair',{preserveChain:true,dirtyRange:{start:a,end:b}});
+    show(summary+' · Applied. Undo restores the previous edit.');return;
+   }
+   let audio=mode==='diff'?result.channels.map((ch,c)=>ch.map((v,i)=>v-before[c][i])):result.channels;
+   let comparison=mode==='play'?before:null;
+   const matched=comparison&&ui.match.checked;
+   if(matched){
+    const scale=Math.pow(10,-Math.abs(levelDb)/20);
+    const attenuate=chs=>chs.map(ch=>ch.map(v=>v*scale));
+    if(levelDb>0)audio=attenuate(audio);else comparison=attenuate(comparison);
+   }
+   const node=await this.paint.playPreviewBuffer(audio,sr,n=>{if(n===this.detailNode)this.stopDetailRepair()},comparison);
+   if(token!==this.detailToken){if(node)this.paint.softStopPreviewNode(node);return}
+   if(!node)throw Error('Playback unavailable.');
+   this.detailNode=node;ui.compare.disabled=!node.compareGrid;
+   ui.preview.textContent='Preview';(mode==='diff'?ui.diff:ui.preview).textContent='Stop';
+   show(summary+(mode==='diff'?' · Difference only':matched?' · RMS matched':' · Before compares the current edit.'));
+  }catch(e){if(token===this.detailToken)show('Repair failed: '+e.message)}
+  finally{if(this.detailJob===controller){this.detailJob=null;if(!this.detailNode)ui.preview.textContent='Preview'}}
+ }
  /* WAVE-REPAIR-01: the noise fingerprint for Noise Reduction, from the selected pure-noise moment (main thread, same STFT as the worker) */
  learnNoiseProfile(node){try{if(!this.doc)return;const api=root.__XenWaveRepairDSP;if(!api?.noiseProfile)throw Error('Restoration engine is not loaded.');
   const r=this.range();if(r.end<=r.start)throw Error('Select a moment that is only noise first (at least 50 ms).');

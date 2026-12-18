@@ -2920,3 +2920,24 @@ test('KEY-GRID-02 · UI wires Period Morph, Lattice, Xen Timbre presets, Overton
   assert.notEqual(k0, k2, 'Cache key separates formantLock auto vs on');
 });
 
+
+test('Detail Repair after three Live Grid passes retains the final chord and its upper partials', () => {
+  require('../src/audio/00_dsp_primitives.js');
+  require('../src/post-oct/015c-xen-wave-repair-w01.js');
+  const core = loadCore(), sr = 44100, rootHz = 261.6256;
+  const note = cents => rootHz * 2 ** (cents / 1200);
+  const original = synthChord(sr, 1.4, [rootHz, note(300), note(700)]);
+  let edit = original;
+  for (const third of [400, 300, 400]) {
+    const ex = makeExcerpt(edit, core.N);
+    edit = core.retuneRange(ex, sr, ex.a, ex.b,
+      {rootHz, period:1200, allowed:[0,third,700]}, {strength:1,mapMode:'snap'}).channels[0];
+  }
+  const {channels:[out]} = globalThis.__XenWaveRepairDSP.renderDetail([edit], [original], sr,
+    {clarity:.7, tone:.15, attack:.25, tails:.15});
+  const level = (x, f) => goertzelDb(x, sr, f, .3, 1.1);
+  for (const pitch of [rootHz, note(400), note(700), note(400)*2]) {
+    assert.ok(Math.abs(level(out,pitch)-level(edit,pitch)) < 1, 'preserve '+pitch+' Hz');
+  }
+  assert.ok(level(out,note(400))-level(out,note(300)) > 15, 'retain major third');
+});

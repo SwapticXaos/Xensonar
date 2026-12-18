@@ -128,3 +128,52 @@ test('core edits: Trim Silence, Strip Silence (one undo step each), fade curves'
  const mid=c=>core.edit(d1,{type:'fadeIn',range:{start:0,end:1000},curve:c}).channels[0][500];
  assert.ok(mid('linear')>.49&&mid('linear')<.51);assert.ok(mid('equalPower')>.7);assert.ok(Math.abs(mid('sCurve')-.5)<.01);assert.ok(mid('exponential')<.2);assert.ok(mid('logarithmic')>.8);
 });
+
+test('Detail Repair lowers added noise without pulling the edit back to the original pitch',()=>{
+ const original=sine(1,440),clean=sine(1,528),noisy=clean.map(v=>v+.025*gauss());
+ const right=noisy.map(v=>-.5*v),copy=noisy.slice();
+ const {channels:[x,y]}=repair.restoreDetail([noisy,right],[original],SR);
+ const a=4800,b=43200;
+ const reduction=20*Math.log10(errRms(noisy,clean,a,b)/errRms(x,clean,a,b));
+ assert.ok(reduction>5,'noise improvement '+reduction+' dB');
+ assert.ok(Math.abs(goertzel(x,528,a,b)/goertzel(clean,528,a,b)-1)<.03);
+ assert.ok(goertzel(x,440,a,b)<.001);
+ assert.ok(x.every((v,i)=>Math.abs(y[i]+.5*v)<1e-6));
+ assert.equal(x[0],noisy[0]);assert.equal(x.at(-1),noisy.at(-1));assert.deepEqual(noisy,copy);
+});
+test('Detail Repair bridges short gaps from edited cycles and leaves long silence intact',()=>{
+ const x=sine(.3,500,.4,.5),broken=x.slice();broken.fill(0,2000,2120);broken.fill(0,8000,9000);
+ const {channels:[y],stats}=repair.restoreDetail([broken],null,SR,{gaps:1,clarity:0,attack:0});
+ assert.equal(stats.gaps,1);assert.ok(errRms(x,y,2000,2120)<1e-5);
+ assert.equal(rms(y,8000,9000),0);assert.equal(rms(broken,2000,2120),0);
+});
+test('Detail Repair recovers attack contrast without copying reference samples',()=>{
+ const x=sine(.4,500,.1),ref=sine(.4,250,.1).map((v,i)=>i>=9600&&i<10560?v*6:v);
+ const [y]=repair.restoreDetail([x],[ref],SR,{attack:1,clarity:0,tone:0}).channels;
+ assert.ok(rms(y,9900,10200)>1.5*rms(x,9900,10200));assert.ok(Math.abs(y[9648])<1e-7&&Math.abs(ref[9648])>.5);
+});
+test('Detail Repair bypass, short signals, linked headroom and range validation',()=>{
+ const x=music(.2);
+ assert.deepEqual(repair.restoreDetail([x],[x.slice()],SR).channels,[x]);
+ assert.deepEqual(repair.restoreDetail([x],null,SR,{clarity:0,attack:0}).channels,[x]);
+ assert.throws(()=>repair.restoreDetail([x],[x.slice(1)],SR),/matching time/);
+ for(const n of [1,8,50,2000,20000]){
+  const y=Float32Array.from({length:n},(_,i)=>i===Math.floor(n/2)?.99:.001);
+  const r=repair.restoreDetail([y],null,96000,{attack:1});
+  assert.ok(finite(r));assert.ok(r.channels[0].every(v=>Math.abs(v)<=1));
+ }
+});
+test('Detail Repair tone corrects broad spectral balance around the edited partials',()=>{
+ const mix=(f,gain)=>{const high=sine(.5,8*f,gain);return sine(.5,f,.3).map((v,i)=>v+high[i])};
+ const edit=mix(520,.035),ref=mix(440,.13);
+ const [y]=repair.restoreDetail([edit],[ref],SR,{tone:1,clarity:0,attack:0}).channels;
+ assert.ok(goertzel(y,4160)>1.3*goertzel(edit,4160));assert.ok(goertzel(y,3520)<.0001);
+});
+test('De-smear attenuates spill on both sides of a note without gating the sustain',()=>{
+ const ref=sine(.5,440).map((v,i)=>i>9000&&i<15000?v:0);
+ const edit=sine(.5,528).map((v,i)=>i>9000&&i<15000?v:.12*v);
+ const {channels:[out],stats}=repair.renderDetail([edit],[ref],SR,{attack:0,clarity:0,tone:0,tails:1});
+ for(const a of [7500,16000])assert.ok(rms(out,a,a+500)<.25*rms(edit,a,a+500));
+ assert.equal(errRms(edit,out,10000,14000),0);
+ assert.ok(stats.levelDb<0&&Number.isFinite(stats.deltaDb));
+});

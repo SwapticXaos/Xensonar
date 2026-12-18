@@ -461,6 +461,416 @@ function createWaveRepair(){
       switch(mode){case 0:L=R=(l+r)*0.5;break;case 1:L=r;R=l;break;case 2:L=(l-r)*0.5;R=-L;break;case 3:L=-l;break;case 4:R=-r;break;case 5:R=l;break;case 6:L=r;break;case 7:L=(l+r)*0.5;R=(l-r)*0.5;break;case 8:L=l+r;R=l-r;break}
       if(pos.has(0))data[pos.get(0)][i]=L;if(pos.has(1))data[pos.get(1)][i]=R}
   }
+  // Locate one contiguous take, allowing a constant speed change. Use linked
+  // power (not a mono sum) so a wide stereo signal cannot cancel itself.
+  function alignDetail(data,original,sr){
+    const len=data[0].length,total=original[0].length,hop=Math.max(1,Math.round(.004*sr));
+    const fail=reason=>{throw Error(reason+' Set the original start manually or choose Standalone.')};
+    if(len<.5*sr||len*.8>total)fail('Auto alignment needs a matching passage of at least 0.5 s.');
+    function contour(channels){
+      const size=Math.floor(channels[0].length/hop),power=new Float64Array(size);
+      for(const x of channels)for(let k=0,i=0;k<size;k++){
+        let sum=0;for(let j=0;j<hop;j++,i++)sum+=x[i]*x[i];
+        power[k]+=sum;
+      }
+      const env=new Float64Array(size),rise=new Float64Array(size),peaks=[];
+      let max=0;
+      for(let i=1;i<size-1;i++){
+        env[i]=Math.sqrt(Math.sqrt(power[i-1]+power[i]+power[i+1]));
+        max=Math.max(max,env[i]);
+      }
+      for(let i=3;i<size-3;i++)rise[i]=Math.max(0,env[i+2]-env[i-2]);
+      for(let i=5;i<size-5;i++){
+        if(rise[i]<=.075*max||rise[i]<rise[i-1]||rise[i]<=rise[i+1])continue;
+        const last=peaks[peaks.length-1];
+        if(i-last<12){if(rise[i]>rise[last])peaks[peaks.length-1]=i}
+        else peaks.push(i);
+      }
+      if(peaks.length<3)fail('Too few distinct attacks for auto alignment.');
+      return {env,rise,peaks};
+    }
+    const a=contour(data),b=contour(original),span=len/hop;
+    const anchors=a.peaks.slice().sort((i,j)=>a.rise[j]-a.rise[i]).slice(0,12).sort((i,j)=>i-j);
+    // Compare both the broad dynamics and the timing of the strongest
+    // attacks. Mean centering removes a stationary background, and
+    // normalization makes the search independent of mastering gain.
+    function score(start,end,step){
+      const rate=(end-start)/span;
+      let x=0,y=0,xx=0,yy=0,xy=0,n=0,uv=0,uu=0,vv=0;
+      for(let i=5;i<a.env.length-5;i+=step){
+        const t=start+rate*(i+.5)-.5,j=Math.floor(t),f=t-j;
+        const p=a.env[i],q=b.env[j]+f*(b.env[j+1]-b.env[j]);
+        x+=p;y+=q;xx+=p*p;yy+=q*q;xy+=p*q;n++;
+      }
+      for(const i of anchors){
+        const j=Math.round(start+rate*(i+.5)-.5),u=a.rise[i];
+        const v=Math.max(b.rise[j-1],b.rise[j],b.rise[j+1]);
+        uv+=u*v;uu+=u*u;vv+=v*v;
+      }
+      const corr=(xy-x*y/n)/Math.sqrt(Math.max(1e-20,(xx-x*x/n)*(yy-y*y/n)));
+      return .8*corr+.2*uv/Math.sqrt(uu*vv+1e-20);
+    }
+    // Two distant landmarks determine an affine map. Try alternatives
+    // in case an attack was erased or split by the previous processing.
+    const candidates=[],limit=total/hop;
+    let attempts=0;
+    for(const left of anchors.slice(0,2))for(const right of anchors.slice(-2)){
+      const dist=right-left;
+      if(dist<span*.25)continue;
+      let j=0;
+      for(const i of b.peaks){
+        if(i<.8*left-3||limit-i<.8*(span-left)-3)continue;
+        while(j<b.peaks.length&&b.peaks[j]-i<.8*dist-3)j++;
+        for(let k=j;k<b.peaks.length&&b.peaks[k]-i<=1.25*dist+3;k++){
+          const rate=clamp((b.peaks[k]-i)/dist,.8,1.25);
+          let start=i+.5-rate*(left+.5),end=start+rate*span;
+          if(start< -4||end>limit+4)continue;
+          if(++attempts>2000000)fail('Too many possible matches. Select a shorter passage.');
+          start=Math.max(0,start);end=Math.min(end,limit);
+          const value=score(start,end,Math.max(1,Math.floor(span/80)));
+          if(value<.45||candidates.length===48&&value<=candidates[47].value)continue;
+          candidates.push({start,end,value});
+          candidates.sort((p,q)=>q.value-p.value);
+          if(candidates.length>48)candidates.pop();
+        }
+      }
+    }
+    // Refine offsets to sub-hop precision, retaining different locations
+    // so repeated phrases can be rejected rather than silently guessed.
+    for(const c of candidates){
+      const step=Math.max(1,Math.floor(span/2000));
+      c.value=score(c.start,c.end,step);
+      for(const delta of [2,1,.5,.25,.125,.0625]){
+        const left=c.start,right=c.end;
+        for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+          const start=left+i*delta,end=right+j*delta;
+          if(start<0||end>limit||end-start<.8*span||end-start>1.25*span)continue;
+          const value=score(start,end,step);
+          if(value>c.value){c.start=start;c.end=end;c.value=value}
+        }
+      }
+    }
+    candidates.sort((p,q)=>q.value-p.value);
+    const best=candidates[0];
+    if(!best||best.value<.78)fail('No reliable timing match.');
+    if(candidates.some(c=>best.value-c.value<.04&&Math.max(Math.abs(c.start-best.start),Math.abs(c.end-best.end))>10))
+      fail('Ambiguous timing match.');
+    const start=Math.round(best.start*hop),end=Math.round(best.end*hop);
+    const confidence=clamp(best.value,0,1);
+    // A cut alone must not trigger processing through a slightly
+    // misplaced envelope. Confirm an exact sample match near unity rate.
+    if(original.length===data.length&&Math.abs(end-start-len)<=2*hop){
+      let probe=0,channel=0;
+      for(let c=0;c<data.length;c++)for(let i=0;i<len;i++)
+        if(Math.abs(data[c][i])>Math.abs(data[channel][probe])){channel=c;probe=i}
+      let checks=0;
+      search: for(let offset=Math.max(0,start-2*hop);offset<=Math.min(total-len,start+2*hop);offset++){
+        if(original[channel][offset+probe]!==data[channel][probe])continue;
+        for(let i=0;i<len;i+=Math.max(1,Math.floor(len/64)))
+          if(data[channel][i]!==original[channel][offset+i])continue search;
+        if(++checks>4)break;
+        if(data.every((x,c)=>x.every((v,i)=>original[c][offset+i]===v)))
+          return {channels:data.map(x=>x.slice()),start:offset,end:offset+len,confidence:1};
+      }
+    }
+    // Only the analysis reference changes speed. Band-limit when reading
+    // faster to keep aliased treble out of the spectral measurements.
+    const rate=(end-start)/len,cutoff=Math.min(1,1/rate);
+    if(end-start===len)return {channels:original.map(x=>x.slice(start,end)),start,end,confidence};
+    const channels=original.map(()=>new Float32Array(len));
+    const sinc=t=>Math.abs(t)<1e-12?1:Math.sin(Math.PI*t)/(Math.PI*t);
+    const table=Array.from({length:512},(_,i)=>Float64Array.from({length:16},(_,j)=>{
+      const t=j-7-i/512;return sinc(t*cutoff)*sinc(t/8);
+    }));
+    for(let i=0;i<len;i++){
+      const p=start+i*rate,base=Math.floor(p),w=table[Math.floor(512*(p-base))];
+      for(let c=0;c<channels.length;c++){
+        let sum=0,weight=0;
+        for(let j=Math.max(0,7-base);j<Math.min(16,total+7-base);j++){
+          sum+=w[j]*original[c][base+j-7];weight+=w[j];
+        }
+        channels[c][i]=sum/weight;
+      }
+    }
+    return {channels,start,end,confidence};
+  }
+  // Repair tiny digital dropouts from adjoining cycles of the *edited*
+  // recording. One lag for both channels prevents stereo image drift.
+  function bridgeGaps(data,sr,amount){
+    const len=data[0].length,context=Math.round(.003*sr),limit=Math.round(.006*sr);
+    // Keep only the next zero run per channel. Separate scans also catch
+    // asymmetric dropouts without ever writing into the intact channel.
+    function next(x,i){
+      while(i<len-context){
+        if(Math.abs(x[i])>=1e-8){i++;continue}
+        const a=i;while(i<len&&Math.abs(x[i])<1e-8)i++;
+        if(a>=context&&i+context<=len&&i-a>=3&&i-a<=limit)return {x,a,b:i};
+      }
+      return null;
+    }
+    function fill({x,a,b},sample){
+      for(let j=a;j<b;j++)x[j]+=amount*(sample(j)-x[j]);
+    }
+    // Fit a signed gain on both sides. Trust the other channel only if
+    // that same fit explains each flank, including opposite polarity.
+    function fromStereo(gap,y){
+      const {x,a,b}=gap;
+      let xy=0,yy=0,peak=0;
+      for(let j=a-context;j<b+context;j++){
+        if(j>=a&&j<b)continue;
+        xy+=x[j]*y[j];yy+=y[j]*y[j];peak=Math.max(peak,Math.abs(y[j]));
+      }
+      if(yy<1e-7)return false;
+      const gain=xy/yy;
+      for(const start of [a-context,b]){
+        let err=0,power=0;
+        for(let j=start;j<start+context;j++){err+=(x[j]-gain*y[j])**2;power+=x[j]**2}
+        if(power<1e-7||err>.0025*power)return false;
+      }
+      let energy=0;
+      for(let j=a;j<b;j++){
+        if(Math.abs(y[j])>1.5*peak||Math.abs(gain*y[j])>1)return false;
+        energy+=y[j]**2;
+      }
+      if(energy<1e-10)return false;
+      fill(gap,j=>gain*y[j]);return true;
+    }
+    // Four-point cubic interpolation for fractional periods.
+    function read(x,t){
+      const i=Math.floor(t),u=t-i;
+      const a=x[i-1],b=x[i],c=x[i+1],d=x[i+2];
+      return b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)));
+    }
+    function predict(group){
+      const a=Math.min(...group.map(g=>g.a)),b=Math.max(...group.map(g=>g.b)),n=b-a;
+      const max=Math.min(a-context,len-b-context,Math.round(sr*.025));
+      const stride=Math.max(1,Math.round(sr/48000));
+      let best=Infinity,lag=0;
+      function cost(d){
+        let worst=0;
+        for(const {x} of group){
+          let left=0,right=0,pl=0,pr=0;
+          for(let k=0;k<context;k+=stride){
+            const l=a-1-k,r=b+k;
+            left+=(x[l]-x[l-d])**2;right+=(x[r]-x[r+d])**2;
+            pl+=x[l]**2;pr+=x[r]**2;
+          }
+          if(Math.min(pl,pr)<1e-7)return Infinity;
+          worst=Math.max(worst,left/pl,right/pr);
+        }
+        return worst;
+      }
+      const min=n+context;
+      for(let d=min;d<=max;d++){
+        const err=cost(d);
+        if(err<best){best=err;lag=d;if(err<1e-14)break}
+      }
+      if(best>.12)return false;
+      if(best>1e-12&&lag>min&&lag<max){
+        const l=cost(lag-1),r=cost(lag+1),curve=l+r-2*best;
+        if(curve>0)lag+=.5*(l-r)/curve;
+      }
+      // Reject incompatible cycles across note changes and hard cuts.
+      for(const {x} of group){
+        let err=0,power=0;
+        for(let j=a;j<b;j++){
+          const l=read(x,j-lag),r=read(x,j+lag);
+          if(Math.abs(l)>1||Math.abs(r)>1)return false;
+          err+=(l-r)**2;power+=l*l+r*r;
+        }
+        if(power<1e-10||err>.12*power)return false;
+      }
+      for(const gap of group)fill(gap,j=>{
+        const w=.5-.5*Math.cos(Math.PI*(j-a+1)/(n+1));
+        return (1-w)*read(gap.x,j-lag)+w*read(gap.x,j+lag);
+      });
+      return true;
+    }
+    const pending=data.map(x=>next(x,0));
+    let repaired=0;
+    while(pending.some(Boolean)){
+      const start=Math.min(...pending.map(g=>g?.a??Infinity));
+      const group=pending.filter(g=>g&&g.a<=start+1);
+      const first=group[0];
+      const stereo=group.length===1&&data.length===2&&!pending.some(g=>g&&g!==first&&g.a<first.b);
+      if((stereo&&fromStereo(first,data[first.x===data[0]?1:0]))||predict(group))repaired++;
+      for(const g of group)pending[pending.indexOf(g)]=next(g.x,g.b);
+    }
+    return repaired;
+  }
+  // Short and long RMS contours. Only relative changes in attack and
+  // decay are transferred. Absolute gain and the waveform stay local.
+  function repairEnvelope(channels,sr){
+    const step=Math.max(1,Math.round(sr*.003)),len=channels[0].length;
+    const power=new Float64Array(Math.ceil(len/step)),prefix=new Float64Array(power.length+1);
+    for(const x of channels)for(let i=0;i<len;i++)power[Math.floor(i/step)]+=x[i]*x[i]/channels.length;
+    for(let i=0;i<power.length;i++)prefix[i+1]=prefix[i]+power[i];
+    const avg=(i,r)=>{
+      const lo=Math.max(0,i-r),hi=Math.min(power.length,i+r+1);
+      return (prefix[hi]-prefix[lo])/(Math.min(len,hi*step)-lo*step);
+    };
+    return Array.from(power,(_,i)=>({level:avg(i,26),edge:10*Math.log10((avg(i,1)+1e-9)/(avg(i,26)+1e-9))}));
+  }
+  // Track the complex phase advance of each partial across overlapping
+  // frames. A stable sinusoid need not lie on a bin centre. Accumulate
+  // channel cross products separately so an anti-phase pair cannot cancel.
+  function phaseTracker(K,C){
+    const history=Array.from({length:C},()=>({r:new Float64Array(K),i:new Float64Array(K)}));
+    const real=new Float64Array(K),imag=new Float64Array(K),norm=new Float64Array(K);
+    const stable=new Float64Array(K);
+    let age=0;
+    return bins=>{
+      age++;
+      for(let k=0;k<K;k++){
+        let re=0,im=0,energy=0;
+        for(let c=0;c<C;c++){
+          const x=bins[c].r[k],y=bins[c].i[k],h=history[c],a=h.r[k],b=h.i[k];
+          re+=x*a+y*b;im+=y*a-x*b;energy+=(x*x+y*y+a*a+b*b)*.5;
+          h.r[k]=x;h.i[k]=y;
+        }
+        real[k]=real[k]*.78+re;imag[k]=imag[k]*.78+im;norm[k]=norm[k]*.78+energy;
+        const coherence=Math.sqrt(real[k]**2+imag[k]**2)/(norm[k]+1e-18);
+        stable[k]=age<4?0:clamp((coherence-.77)/.19,0,1);
+      }
+      return stable;
+    };
+  }
+  // An optional constant-rate time match only remaps the analysis signal.
+  // Never warp the edited samples, including during automatic alignment.
+  function renderDetail(data,ref,sr,settings={},progress){
+    const match=settings.auto?alignDetail(data,ref,sr):null;
+    const result=restoreDetail(data,match?match.channels:ref,sr,settings,progress);
+    if(match){
+      const {start,end,confidence}=match;
+      result.stats.match={start,end,confidence};
+    }
+    let dry=0,wet=0,delta=0;
+    for(let c=0;c<data.length;c++)for(let i=0;i<data[c].length;i++){
+      const x=data[c][i],y=result.channels[c][i];
+      dry+=x*x;wet+=y*y;delta+=(x-y)**2;
+    }
+    result.stats.levelDb=dry&&wet?10*Math.log10(wet/dry):0;
+    result.stats.deltaDb=dry&&delta?10*Math.log10(delta/dry):null;
+    return result;
+  }
+  // Spectral flatness in broad bands is largely insensitive to a moved
+  // fundamental. Do not copy reference bins, phases or sample values.
+  function restoreDetail(channels,reference,sr,options={},progress){
+    const len=channels[0].length,C=channels.length,linked=!!reference;
+    if(!len||channels.some(x=>x.length!==len)||linked&&(!reference.length||reference.some(x=>x.length!==len)))throw Error('Repair requires matching time ranges.');
+    const param=(name,fallback)=>clamp(Number.isFinite(options[name])?options[name]:fallback,0,1);
+    const clarity=param('clarity',.6),tone=linked?param('tone',.35):0,attack=param('attack',.5),gaps=param('gaps',0);
+    const out=channels.map(x=>x.slice()),count=gaps?bridgeGaps(out,sr,gaps):0;
+    const tails=linked?param('tails',0):0;
+    const stats={gaps:count,linked};
+    if(!clarity&&!tone&&!attack&&!tails)return {channels:out,stats};
+    if(linked&&!count&&C===reference.length&&channels.every((x,c)=>x.every((v,i)=>v===reference[c][i])))return {channels:out,stats};
+    const env=repairEnvelope(out,sr),refEnv=linked?repairEnvelope(reference,sr):null;
+    const step=Math.max(1,Math.round(sr*.003));
+    const edges=env.map(({level,edge},i)=>{
+      if(level<1e-9||linked&&refEnv[i].level<1e-9)return 0;
+      const d=linked?refEnv[i].edge-edge:Math.max(0,edge-1)*.65;
+      // Reduce pre-echo and spill between notes only where a nearby
+      // event was clearly separated in the reference. Never lift a tail.
+      const recess=linked?clamp((-refEnv[i].edge-5)/10,0,1):0;
+      const spill=tails*recess*clamp(d+2,-16,0);
+      return clamp(attack*clamp(d,-9,6)+spill,-18,6);
+    });
+    if(clarity||tone){
+      const fft=fftApi(),N=sr>=80000?4096:2048,H=N/4,K=N/2+1;
+      const win=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(TAU*i/N));
+      const acc=out.map(()=>new Float32Array(len)),weights=new Float32Array(len);
+      const bins=Array.from({length:Math.max(C,reference?.length||0)},()=>({r:new Float64Array(N),i:new Float64Array(N)}));
+      const bands=[0,250,750,2000,5000,10000].filter(f=>f<sr*.43).map(f=>Math.round(f*N/sr));
+      bands.push(K);
+      const power=new Float64Array(K),smooth=new Float64Array(K),local=new Float64Array(K+1);
+      const track=clarity?phaseTracker(K,C):null;
+      function analyse(data,p){
+        power.fill(0);
+        for(let c=0;c<data.length;c++){
+          const {r,i}=bins[c],x=data[c];i.fill(0);
+          for(let j=0;j<N;j++)r[j]=(x[p+j]||0)*win[j];
+          fft.fft(r,i,false);
+          for(let k=0;k<K;k++)power[k]+=(r[k]*r[k]+i[k]*i[k])/data.length;
+        }
+        let total=0;for(let k=0;k<K;k++){total+=power[k];local[k+1]=total}
+        const shape=[];
+        for(let b=1;b<bands.length;b++){
+          const l=bands[b-1],h=bands[b],mean=(local[h]-local[l])/(h-l);
+          let log=0;for(let k=l;k<h;k++)log+=Math.log(power[k]+1e-18);
+          shape.push({level:mean/(total+1e-12),flat:Math.exp(log/(h-l))/(mean+1e-18),mid:(l+h-1)/2});
+        }
+        return shape;
+      }
+      for(let p=H-N;p<len;p+=H){
+        const src=linked?analyse(reference,p):null,now=analyse(out,p);
+        const stable=track?.(bins);
+        const frame=clamp(Math.floor((p+N/2)/step),0,env.length-1);
+        const edge=env[frame].edge;
+        const active=!linked||refEnv[frame].level>=1e-9;
+        const protect=1-clamp((edge-2)/6,0,1);
+        for(let b=0;b<now.length;b++){
+          const v=now[b],r=src?.[b];
+          // Compare geometric mean power relative to the entire frame.
+          // A moved harmonic can cross a band boundary without creating
+          // diffuse noise. Ignore small changes and floors below -90 dB.
+          const noise=v.flat*v.level,prior=r?r.flat*r.level:0;
+          const rise=10*Math.log10((noise+1e-9/K)/(prior+1e-9/K));
+          const excess=r?clamp((rise-3)/12,0,1):clamp((.55-v.flat)*3,0,1);
+          v.cut=active?clarity*protect*excess*(linked?17:7):0;
+          v.eq=active&&r&&v.level>1e-8&&r.level>1e-8?tone*clamp(10*Math.log10(r.level/v.level),-5,4):0;
+        }
+        let b=0;
+        for(let k=0;k<K;k++){
+          while(b+1<now.length&&k>now[b+1].mid)b++;
+          const l=now[b],r=now[b+1]||l,u=clamp((k-l.mid)/(r.mid-l.mid||1),0,1);
+          const lo=Math.max(0,k-8),hi=Math.min(K,k+9),avg=(local[hi]-local[lo])/(hi-lo);
+          // Protect a peak and its Hann main lobe from subtraction.
+          const peak=Math.max(power[k],power[Math.max(0,k-1)],power[Math.min(k+1,K-1)]);
+          const ridge=clamp((peak/(avg+1e-18)-2.5)/3,0,1);
+          const valley=(1-ridge)*(1-(stable?.[k]||0))*clamp(1-power[k]/(6*avg+1e-18),0,1);
+          const gain=l.eq+(r.eq-l.eq)*u-valley*(l.cut+(r.cut-l.cut)*u);
+          smooth[k]+=(gain-smooth[k])*(gain>smooth[k] ? .65 : .35);
+        }
+        for(let c=0;c<C;c++){
+          const {r,i}=bins[c];
+          for(let k=0;k<K;k++){
+            const g=db((smooth[Math.max(0,k-1)]+2*smooth[k]+smooth[Math.min(K-1,k+1)])/4);
+            r[k]*=g;i[k]*=g;
+            if(k&&k<K-1){r[N-k]*=g;i[N-k]*=g}
+          }
+          fft.fft(r,i,true,true);
+          for(let j=Math.max(0,-p);j<Math.min(N,len-p);j++){
+            acc[c][p+j]+=r[j]*win[j];if(!c)weights[p+j]+=win[j]**2;
+          }
+        }
+        if(p>=0&&p%(64*H)===0)progress?.(p/len);
+      }
+      for(let c=0;c<C;c++)for(let j=0;j<len;j++)out[c][j]=acc[c][j]/weights[j];
+    }
+    // Link headroom across channels. Interpolate between block boundaries
+    // using the lower gain of both neighbouring blocks at each boundary.
+    const headroom=new Float64Array(edges.length+1).fill(1);
+    const fade=Math.min(Math.floor(len/2),Math.round(sr*.006));
+    for(let j=0;j<len;j++){
+      const t=clamp((j+.5)/step-.5,0,edges.length-1),a=Math.floor(t);
+      const gain=db(edges[a]+(t-a)*(edges[Math.min(a+1,edges.length-1)]-edges[a]));
+      let peak=0;
+      for(const x of out){x[j]*=gain;peak=Math.max(peak,Math.abs(x[j]))}
+      if(!Number.isFinite(peak))throw Error('Invalid repair output.');
+      const block=Math.floor(j/step);
+      if(peak>1)headroom[block]=Math.min(headroom[block],1/peak);
+    }
+    for(let i=headroom.length-1;i>0;i--)headroom[i]=Math.min(headroom[i],headroom[i-1]);
+    for(let j=0;j<len;j++){
+      const block=Math.floor(j/step),g=headroom[block]+(headroom[block+1]-headroom[block])*(j%step)/step;
+      const wet=.5-.5*Math.cos(Math.PI*Math.min(1,Math.min(j,len-1-j)/Math.max(1,fade)));
+      for(let c=0;c<C;c++){
+        const dry=channels[c][j];out[c][j]=dry+wet*(g*out[c][j]-dry);
+      }
+    }
+    return {channels:out,stats};
+  }
   const PROCESSORS={declick,declip,denoise,dehum,deess,exciter,bassEnhancer,transientShaper,multibandCompressor:multiband,bitcrusher,ringMod,freqShift,vibrato,autoPan,channelUtility};
   function has(type){return Object.prototype.hasOwnProperty.call(PROCESSORS,type)}
   function neutral(node,count,isConstant){
@@ -491,7 +901,7 @@ function createWaveRepair(){
     if(levels.length>=4){levels.sort((a,b)=>a-b);report.noiseFloorDb=+levels[Math.floor(levels.length*0.1)].toFixed(1)}
     return report;
   }
-  return {types:Object.keys(PROCESSORS),has,neutral,process,noiseProfile,diagnose,detectHum,utilityModes:UTILITY_MODES};
+  return {renderDetail,restoreDetail,alignDetail,types:Object.keys(PROCESSORS),has,neutral,process,noiseProfile,diagnose,detectHum,utilityModes:UTILITY_MODES};
 }
 const api=createWaveRepair();
 global.__XenWaveRepairDSP=Object.freeze({...api,factory:createWaveRepair,workerSource(){return 'globalThis.__XenWaveRepairDSP={factory:('+createWaveRepair.toString()+')};'}});
