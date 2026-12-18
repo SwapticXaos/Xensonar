@@ -3312,3 +3312,12 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
 .xwe-detail-repair .xwe-repair-listen input{flex:none;width:auto}
 .xwe-detail-repair label:has(input:disabled){opacity:.55}
 .xwe-detail-repair select+select{margin-top:0}
+.xwe-structure{border-color:#50628e;background:#111b32}
+.xwe-structure summary{color:#b4caff}
+.xwe-structure .xwe-structure-grid{display:grid;grid-template-columns:2fr 3fr;gap:4px}
+.xwe-structure .xwe-structure-grid select{margin:0;min-width:0}
+.xwe-structure canvas{width:100%;height:48px;background:#060e20;margin:6px 0}
+.xwe-structure .xwe-edit-grid button:last-child{grid-column:1/-1}
+.xwe-structure .xwe-structure-bars{margin:6px 0}
+.xwe-structure .xwe-structure-bars summary{font:12px system-ui}
+.xwe-structure .xwe-structure-bars select{flex:1;min-width:0;margin:0}
