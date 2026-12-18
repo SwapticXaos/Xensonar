@@ -4223,8 +4223,8 @@ class Editor{
    if(!(rect.width>0&&rect.height>0))return null;
    const x=clamp((e.clientX-rect.left)/rect.width,0,0.9999);
    const y=clamp(e.clientY-rect.top,0,rect.height);
-   const bars=Math.max(1,Number(ui.bars.value)||4);
-   const barIdx=clamp(Math.floor(x*bars),0,bars-1);
+   const layout=this.structureLayout(),bars=layout.starts.length;
+   const barIdx=layout.bars.findIndex(v=>v>x)-1;
    const inHeader=y<=24;
    const bodyY=clamp(1-(y-24)/Math.max(1,rect.height-24),0,1);
    return {barIdx,inHeader,bodyY,bars};
@@ -4292,8 +4292,9 @@ class Editor{
   const fineField=(lbl,el)=>{const w=$('label',{class:'xwe-str-fine-field'});w.append($('span',{class:'xwe-paint-label'},lbl),el);return w};
   const fPreset=$('select',{class:'xwe-paint-select','aria-label':'Fine preset'});
   const fBars=$('select',{class:'xwe-paint-select','aria-label':'Fine bars'});
-  for(const n of [1,2,3,4,6,8,12,16])fBars.append($('option',{value:String(n)},n+(n===1?' bar':' bars')));
+  for(const [value,title] of this.structureBarChoices())fBars.append($('option',{value},title));
   const fSteps=$('select',{class:'xwe-paint-select','aria-label':'Fine steps per bar'});
+  fSteps.append($('option',{value:'auto'},'Auto · counts'));
   for(const n of [4,6,8,12,16,24,32])fSteps.append($('option',{value:String(n)},n+'/bar'));
   const fFit=$('select',{class:'xwe-paint-select','aria-label':'Fine time fit'});
   for(const [v,l] of [['stretch','Stretch'],['tile','Loop'],['crop','1:1']])fFit.append($('option',{value:v},l));
@@ -4305,7 +4306,7 @@ class Editor{
   fMatchLbl.append(fMatch,$('span',{},'Level-match A/B'));
   fineRow1.append(
    fineField('Preset',fPreset),
-   fineField('Bars',fBars),
+   fineField('Grid',fBars),
    fineField('Steps',fSteps),
    fineField('Fit',fFit),
    fineField('Seed',fSeed),
@@ -4451,6 +4452,21 @@ class Editor{
   if(immediate)run();
   else this._strPlanTimer=setTimeout(run,28);
  }
+ structureBarChoices(){
+  return [['auto','Auto · Snap'],['meter','Taktometer'],['free','Free'],...Array.from({length:64},(_,i)=>[String(i+1),(i+1)+(i?' bars':' bar')])];
+ }
+ structureLayout(choice=this.structureUI?.bars.value,steps=this.structureUI?.steps.value){
+  const doc=this.doc,sr=doc?.sampleRate||48000;
+  const start=(doc?.selection.start||0)/sr,end=(doc?.selection.end||0)/sr;
+  const bp=this.getActiveStructureBlueprint?.(),host=this.activeWorkspace!=='scratch';
+  const timing=root.__XenWaveStructureDSP?.structureTiming;
+  if(!timing||end<=start)return {bars:[0,1],ticks:[0,1],edges:[0,1],starts:[0],labels:['Free'],source:'Free'};
+  const layout=timing({start,end,choice,steps:Number(steps)||'auto',
+   shortest:Math.min(end-start,bp?.frames/(bp?.sampleRate||sr)||end-start),
+   meta:host?this.options.meterInfo?.():null,...(host?this.options.structureGrid?.():null)});
+  this.structureUI?.ensureBars?.(layout.starts.length);
+  return layout;
+ }
  computeStructureLivePlan(){
   const r=this.structureRibbonUI,ui=this.structureUI;
   if(!r||!ui||this.paint?.tool!=='structure')return;
@@ -4477,7 +4493,7 @@ class Editor{
   }
   const api=root.__XenWaveStructureDSP;
   if(!api?.previewArrangementPlan){this.drawStructureRibbonMap(null);return}
-  const bars=Number(ui.bars.value)||4,stepsPerBar=Number(ui.steps.value)||16;
+  const timingMap=this.structureLayout(),bars=timingMap.starts.length;
   const picked=this.channel==='all'||doc.channels.length===1?doc.channels.map((_,i)=>i):[this.channel==='R'?1:0];
   const opts={
    fit:ui.fit.value,
@@ -4485,7 +4501,7 @@ class Editor{
    blueprintSampleRate:bp.sampleRate||sr,
    arrangement:{
     mode:ui.pattern.value,
-    cells:bars*stepsPerBar,
+    timingMap,cells:timingMap.edges.length-1,
     seed:Number(ui.seed.value)||1,
     flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,
     dynamics:Number(ui.controls.dynamics.value)/100,
@@ -4531,8 +4547,7 @@ class Editor{
 
   const bp=this.getActiveStructureBlueprint();
   const route=ui.route.value;
-  const bars=Math.max(1,Number(ui.bars.value)||4);
-  const stepsPerBar=Math.max(1,Number(ui.steps.value)||16);
+  const layout=this.structureLayout(),bars=layout.starts.length;
   const defaultMode=ui.pattern.value;
   const globalDepth=Number(ui.controls.depth.value)/100;
   const hasOverrides=ui.overrides.slice(0,bars).some(v=>!!v.value)||(route==='hybrid'&&ui.depths.slice(0,bars).some(v=>v.value!==''));
@@ -4581,7 +4596,8 @@ class Editor{
   }
 
   /* Bar header strip (clickable per bar) */
-  const barW=W/bars;
+  ctx.fillStyle='rgba(148,163,184,.22)';
+  for(const tick of layout.ticks)ctx.fillRect(Math.round(W*tick),HEAD,1,BODY);
   ctx.fillStyle='#0b1426';
   ctx.fillRect(0,0,W,HEAD);
   ctx.strokeStyle='rgba(148,163,184,0.18)';
@@ -4589,7 +4605,7 @@ class Editor{
   ctx.beginPath();ctx.moveTo(0,HEAD-0.5);ctx.lineTo(W,HEAD-0.5);ctx.stroke();
 
   for(let bi=0;bi<bars;bi++){
-   const x0=bi*barW;
+   const x0=layout.bars[bi]*W,barW=layout.bars[bi+1]*W-x0;
    const ov=ui.overrides[bi]?.value||'';
    const activeM=ov||defaultMode;
    const dField=ui.depths[bi]?.value;
@@ -4611,8 +4627,8 @@ class Editor{
    ctx.font='600 10.5px ui-monospace,SFMono-Regular,Menlo,monospace';
    ctx.textAlign='left';
    ctx.fillStyle=ov?modeAccent[activeM]:'#cbd5e1';
-   const tag=barW>=110?`B${bi+1} · ${modeShort[activeM]}`:barW>=66?`B${bi+1} ${modeShort[activeM].slice(0,3)}`:`B${bi+1}`;
-   ctx.fillText(tag,x0+6,15);
+   const tag=layout.labels[bi]+(barW>=138?' · '+modeShort[activeM]:'');
+   if(barW>=18)ctx.fillText(tag,x0+3,15,Math.max(1,barW-(route==='hybrid'&&barW>=78?43:6)));
    if(route==='hybrid'&&barW>=78){
     ctx.textAlign='right';
     ctx.fillStyle=dField!==''&&dField!=null?'#c4b5fd':'rgba(148,163,184,0.75)';
@@ -4665,10 +4681,10 @@ class Editor{
     const dField=ui.depths[bi]?.value;
     const dPct=Math.round((dField===''||dField==null?globalDepth:Number(dField)/100)*100);
     r.stageReadout.textContent=route==='hybrid'
-     ?`Bar ${bi+1} · ${mName}${ov?' (custom)':' (main)'} · Spectral depth ${dPct}% · click header to cycle mode · drag vertically for depth (dbl-click resets)`
-     :`Bar ${bi+1} · ${mName}${ov?' (custom)':' (main)'} · click bar header to cycle mode`;
+     ?`${layout.source} · ${layout.labels[bi]} · ${mName}${ov?' (custom)':' (main)'} · Spectral depth ${dPct}% · click header to cycle mode · drag vertically for depth (dbl-click resets)`
+     :`${layout.source} · ${layout.labels[bi]} · ${mName}${ov?' (custom)':' (main)'} · click bar header to cycle mode`;
    }else{
-    r.stageReadout.textContent=`${live.plan.length} steps · ${live.hits} hits · ${live.used} target slices · same colour = recalled slice · click bar header to switch mode`+(route==='hybrid'?' · drag bar vertically for spectral depth':'');
+    r.stageReadout.textContent=`${layout.source} · ${live.plan.length} steps · ${live.hits} hits · ${live.used} target slices · same colour = recalled slice · click bar header to switch mode`+(route==='hybrid'?' · drag bar vertically for spectral depth':'');
    }
   }else if(this.structureLiveError){
    ctx.fillStyle='#fca5a5';
@@ -4759,7 +4775,7 @@ class Editor{
    fs.wrap.hidden=(k==='timing'||k==='flow'||k==='dynamics')?route==='spectral':route==='arrange';
   }
   r.fBars.parentElement.hidden=route==='spectral';
-  r.fSteps.parentElement.hidden=route==='spectral';
+  r.fSteps.parentElement.hidden=route==='spectral'||this.structureLayout().source==='Free';
   r.fSeed.parentElement.hidden=route==='spectral';
 
   /* Transport button state sync (dim Preview/Apply until DNA or Clipboard is ready) */
@@ -4779,7 +4795,7 @@ class Editor{
   const api=root.__XenWaveStructureDSP;
   const panel=$('details',{class:'xwe-detail-repair xwe-structure-panel xwe-structure','data-xwe-structure':'true','data-xwe-structure-panel':'true'});
   const blueprint=$('div',{class:'xwe-structure-blueprint','data-xwe-structure-blueprint':'true','data-ready':'false'},'Clipboard empty · Copy a passage (Ctrl+C), then select the target region.');
-  const info=$('div',{class:'xwe-small','data-xwe-structure-info':'true','aria-live':'polite'},'Copy 4 bars as Blueprint, select another 4 bars as Target, then Preview or Apply.');
+  const info=$('div',{class:'xwe-small','data-xwe-structure-info':'true','aria-live':'polite'},'Capture a phrase and select the target passage.');
   panel.append($('summary',{},'Extract Structure'),blueprint);
 
   const presets=$('select',{'aria-label':'Structure preset','data-xwe-structure-preset':'true'});
@@ -4830,21 +4846,21 @@ class Editor{
   const choices=[['mosaic','Mosaic · recall motifs'],['groove','Groove · follow rhythm'],['contour','Contour · trace melody'],['fracture','Fracture · reverse & repeat']];
   const mode=select('Structure mode',choices,'mosaic');
   const grid=$('div',{class:'xwe-structure-grid'});
-  const bars=select('Bars per passage',[1,2,3,4,6,8,12,16].map(n=>[n,n+(n===1?' bar':' bars')]),4);
-  const steps=select('Steps per bar',[4,6,8,12,16,24,32].map(n=>[n,n+' steps/bar']),16);
+  const bars=select('Bars per passage',this.structureBarChoices(),'auto');
+  const steps=select('Steps per bar',[['auto','Auto · counts'],...[4,6,8,12,16,24,32].map(n=>[n,n+' steps/bar'])],'auto');
   grid.append(bars,steps);sequence.append(grid);
   const arrange=$('details',{class:'xwe-structure-bars'});
   arrange.append($('summary',{},'Arrange individual bars'));
   const overrides=[],barRows=[],depths=[];
-  for(let i=1;i<=16;i++){
+  const ensureBars=count=>{for(let i=overrides.length+1;i<=count;i++){
    const row=$('label',{},'Bar '+i),field=$('select',{'aria-label':'Bar '+i+' mode'});
    field.append($('option',{value:''},'Follow main mode'));
    for(const [value,name] of choices)field.append($('option',{value},name.split(' · ')[0]));
    const amount=$('select',{'aria-label':'Bar '+i+' spectral depth',title:'Spectral layer on this bar'});
    for(const v of ['',0,10,20,25,30,40,50,60,70,75,80,90,100])amount.append($('option',{value:v},v===''?'Depth':v+'%'));
    depths.push(amount);overrides.push(field);barRows.push(row);row.append(field,amount);arrange.append(row);
-  }
-  sequence.append(arrange);
+  }};
+  ensureBars(1);sequence.append(arrange);
   const controls={},controlRows={};
   for(const [id,title,value,tip] of [
    ['timing','Timing',100,'Straight grid to the timing of the copied phrase'],
@@ -4893,8 +4909,10 @@ class Editor{
    controlRows.depth.hidden=!hybrid;
    sliders.harmony.disabled=hybrid&&modeSelect.value==='groove';
    depths.forEach(v=>v.hidden=!hybrid);
-   barRows.forEach((v,i)=>v.hidden=i>=Number(bars.value));
-   seed.disabled=vary.disabled=overrides.slice(0,Number(bars.value)).every(v=>(v.value||mode.value)==='groove');
+   const count=this.structureLayout(bars.value,steps.value).starts.length;
+   ensureBars(count);
+   barRows.forEach((v,i)=>v.hidden=i>=count);
+   seed.disabled=vary.disabled=overrides.slice(0,count).every(v=>(v.value||mode.value)==='groove');
 
    const found=modes.find(m=>m.id===modeSelect.value);
    if(found)modeDesc.textContent=hybrid&&found.id==='groove'?'Shape the arranged slices with the copied band dynamics. Timing stays with the arrangement.':found.desc;
@@ -4936,7 +4954,7 @@ class Editor{
   actions.append(preview,diff,compare,apply);
   panel.append(map,actions,info);
 
-  this.structureUI={route,pattern:mode,bars,steps,seed,controls,overrides,depths,map,panel,blueprint,presets,mode:modeSelect,modeDesc,fit:fitSelect,grid:gridSelect,sliders,swap,match,preview,diff,compare,apply,info};
+  this.structureUI={ensureBars,route,pattern:mode,bars,steps,seed,controls,overrides,depths,map,panel,blueprint,presets,mode:modeSelect,modeDesc,fit:fitSelect,grid:gridSelect,sliders,swap,match,preview,diff,compare,apply,info};
   panel.addEventListener('input',event=>{
    this.stopStructureTransfer();
    if(event.target===match){info.textContent='Level matching '+(match.checked?'on':'off')+' for Preview / Before only.';this.syncStructureRibbon(false);return}
@@ -5047,13 +5065,13 @@ class Editor{
   }
   const gridLock=ui.route.value!=='arrange'&&ui.grid.value==='live';
   if(!expression?.original&&ui.route.value!=='spectral'&&!ui.seed.disabled&&!ui.seed.checkValidity()){show('Choose a variation from 1 to 999999.');return}
-  const bars=Number(ui.bars.value);
+  const timingMap=this.structureLayout(),bars=timingMap.starts.length;
 
   const gridSnap=gridLock?root.__XenLiveGrid?.snapshot?.()||null:null;
   const opts={
    route:ui.route.value,expression,
    arrangement:ui.route.value==='spectral'?null:{
-    mode:ui.pattern.value,cells:bars*Number(ui.steps.value),seed:Number(ui.seed.value),
+    mode:ui.pattern.value,timingMap,cells:timingMap.edges.length-1,seed:Number(ui.seed.value),
     flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,dynamics:Number(ui.controls.dynamics.value)/100,
     barModes:ui.overrides.slice(0,bars).map(v=>v.value),
     depths:ui.depths.slice(0,bars).map(v=>v.value===''?null:Number(v.value)/100)
@@ -5094,6 +5112,7 @@ class Editor{
    const latestBp=this.getActiveStructureBlueprint();
    const latestRef=latestBp?.ref||latestBp||null;
    if(this.doc!==doc||this.paint?.dirty||clip!==latestRef||doc.selection.start!==a||doc.selection.end!==b){show('Audio changed while rendering. Run again.');return}
+   if(opts.arrangement&&!expression?.original&&JSON.stringify(timingMap)!==JSON.stringify(this.structureLayout())){show('Grid changed while rendering. Run again.');return}
    this.structureCache={clip,key,result};
    const st=result.stats||{};
    const gridNote=gridLock&&st.peakCount!=null?(st.gridLocked?` · Grid (${gridSnap.tuningLabel})`:' · Live Room Grid unavailable'):'';
@@ -5103,14 +5122,14 @@ class Editor{
     const map=ui.map,ctx=map.getContext('2d'),scale=map.width/(b-a);
     map.hidden=false;ctx.clearRect(0,0,map.width,map.height);
     plan.forEach(({a,b,level,index,repeats,reverse},i)=>{
-     if(i%Number(ui.steps.value)===0){ctx.fillStyle='#8097b5';ctx.fillRect(a*scale,0,2,map.height)}
+     if(timingMap.starts.includes(i)){ctx.fillStyle='#8097b5';ctx.fillRect(a*scale,0,2,map.height)}
      if(index<0)return;
      const w=(b-a)*scale/repeats;
      ctx.fillStyle='hsl('+((index*137.508)%360)+' 72% 66%)';
      for(let j=0;j<repeats;j++)ctx.fillRect(a*scale+j*w,90-level*80,Math.max(.7,w-2),level*80);
      if(reverse){ctx.fillStyle='#fff';ctx.fillRect(a*scale,92,w*repeats,3)}
     });
-    this.structureLivePlan={...st,length:b-a,bars,stepsPerBar:Number(ui.steps.value)};
+    this.structureLivePlan={...st,length:b-a,bars,timingMap};
     this.drawStructureRibbonMap(null);
    }
    const detail=opts.mix===0?'Mix 0%':expression?.original?'Original order':st.plan?st.hits+' hits · '+st.used+' target slices · same colour = same slice'+(st.plan.some(x=>x.mode==='contour')?' · pitched '+st.voiced+' → '+st.targetVoiced:''):

@@ -26,9 +26,23 @@ Kopie. Das Ergebnis wird weiter in die Markierung geschrieben. Ohne Swap
 verwendet Slices ausschließlich Samples des Ziels. Im spektralen Cross-Breed
 können Anschläge und Klanganteile der Vorlage selbst hörbar werden.
 
+## Raster der Zielauswahl
+
+**Auto · Snap** folgt der Maske im Wave Editor. Bei BeatSnap mit vorhandener
+Analyse übernimmt die Karte die erkannten Takt- und Beatzeiten einschließlich
+Temposchwankungen. Bei Takt- oder Count-Snap gilt das Taktometer. **Taktometer**
+lässt sich auch direkt wählen. Bei ausgeschaltetem Snap oder mit **Free** bleibt
+die Auswahl ein zusammenhängender Bereich mit zeitbasierten Analyseschritten.
+
+Drei Takte und zwei Counts im 4/4-Takt ergeben drei volle Bereiche und einen
+halb so breiten Schluss mit der Beschriftung **2 ct**. **Auto · counts** ergibt
+hier bei ausreichender Audiolänge 56 Schritte. Bei kurzen Passagen sinkt die
+Auflösung. Für ein bewusst anderes Metrum lassen sich 1 bis 64 gleich lange
+Takte und eine eigene Schrittzahl pro Takt einstellen.
+
 ## Ein Beispiel mit vier Takten
 
-1. Einen Drumloop kopieren und eine Basslinie markieren. **Hybrid**, **4 bars**
+1. Einen Drumloop kopieren und eine Basslinie markieren. **Hybrid**, **Auto · Snap**
    und **16 steps/bar** wählen. Das ergibt Sechzehntel im Viervierteltakt.
    Für Triolen eignen sich 12 Schritte.
 2. **Groove** als Hauptmuster wählen und **Transient Shatter** als Spektraleffekt.

@@ -171,3 +171,26 @@ test('Expression follows and reverses the captured stereo movement and retains h
  assert.deepEqual(wet.stats.plan,dsp.previewArrangementPlan([target],[copy],sr,blend).plan);
  assert.ok(wet.channels[0].every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
 });
+
+test('Structure follows fractional mask bars and variable beat times through the last partial bar',()=>{
+ const metre=dsp.structureTiming({start:2,end:9,meta:{bars:3.5,guideSegments:4},snap:'count'});
+ assert.deepEqual(metre.starts,[0,16,32,48]);
+ assert.equal(metre.edges.length,57);
+ assert.equal(metre.labels.at(-1),'2 ct');
+ assert.equal(metre.bars[3],6/7);
+ const grid={bars:[0,2,4.2,6],segments:[0,.5,1,1.51,2,2.52,3.04,3.6,4.2,4.65,5.1,5.55,6],barSec:2,segmentsPerBar:4};
+ const timingMap=dsp.structureTiming({start:1,end:4.65,grid,snap:'beat',steps:8});
+ assert.deepEqual(timingMap.starts,[0,4,12]);
+ assert.ok(timingMap.edges.some(x=>Math.abs(x-(3.04-1)/3.65)<1e-8));
+ assert.equal(dsp.structureTiming({start:.25,end:2,grid,snap:'beat'}).labels[0],'3.5 ct');
+ assert.equal(dsp.structureTiming({start:0,end:6,meta:{bars:3,guideSegments:3},snap:'bar'}).edges.length,37);
+ const wave=Float32Array.from({length:Math.round(3.65*sr)},(_,i)=>.3*Math.sin(2*Math.PI*220*i/sr));
+ const opts={route:'hybrid',depth:0,arrangement:{timingMap,cells:14,barModes:['groove','mosaic','fracture']}};
+ const r=dsp.renderStructure([wave],[wave],sr,opts);
+ assert.deepEqual(r.stats.plan,dsp.previewArrangementPlan([wave],[wave],sr,opts).plan);
+ assert.equal(r.stats.plan[4].a,sr);
+ assert.equal(r.stats.plan[12].a,Math.round(3.2*sr));
+ assert.equal(r.stats.plan[12].mode,'fracture');
+ assert.equal(r.stats.plan.at(-1).b,wave.length);
+ assert.deepEqual(dsp.structureTiming({start:1,end:4.65,grid,snap:'off'}).labels,['Free']);
+});

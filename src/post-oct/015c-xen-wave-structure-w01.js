@@ -806,17 +806,80 @@
      };
     }
 
+    // All coordinates are fractions of the exact mask, including partial
+    // bars. Keep line positions separate from the per-bar edit indices.
+    function structureTiming({start,end,meta,grid,snap,choice='auto',steps='auto',shortest=end-start}){
+      const duration=end-start;
+      const tracked=choice==='auto'&&snap==='beat'&&grid?.segments?.length>=2;
+      const manual=Number(choice)>0;
+      const free=choice==='free'||choice==='auto'&&(!tracked&&(snap==='off'||!(meta?.bars>0)));
+      const counts=Math.max(1,Math.round(Number(tracked?grid.segmentsPerBar:meta?.guideSegments||meta?.beatsPerBar)||1));
+      if(steps==='auto')steps=manual?16:counts*(counts<=4?4:counts<=8?2:1);
+      const bars=[0],ticks=[0],labels=[],edges=[0],starts=[];
+      const epsilon=Math.max(1e-6,1/(8000*shortest));
+      const inside=x=>x>epsilon&&x<1-epsilon;
+      const put=(list,x)=>{if(inside(x)&&x>list[list.length-1]+epsilon)list.push(x)};
+      const total=manual?Number(choice):Number(meta?.bars)||1;
+      if(tracked){
+        for(const t of grid.segments)put(ticks,(t-start)/duration);
+        const lines=grid.bars?.length?grid.bars:grid.segments.filter((_,i)=>i%counts===0);
+        for(const t of lines)put(bars,(t-start)/duration);
+      }else if(!free){
+        for(let i=1;i<total;i++)put(bars,i/total);
+        for(let i=1;i<total*counts;i++)put(ticks,i/(total*counts));
+      }
+      bars.push(1);ticks.push(1);
+      const source=free?'Free':tracked?'BeatSnap':manual?'Manual':'Taktometer';
+      // Split actual count intervals, retaining tempo changes. Reduce
+      // subdivision density when the shorter passage needs longer grains.
+      const limit=Math.max(1,Math.floor(shortest/.023));
+      // Interpolate fractional counts when the mask clips a beat at either end.
+      const beatAt=x=>{
+        const times=grid.segments,t=start+x*duration;
+        let lo=0,hi=times.length-1;
+        while(hi-lo>1){const mid=(lo+hi)>>1;if(times[mid]<=t)lo=mid;else hi=mid}
+        return lo+(t-times[lo])/Math.max(1e-9,times[hi]-times[lo]);
+      };
+      const budget=Math.max(512,bars.length-1);
+      for(let i=0;i<bars.length-1;i++){
+        starts.push(edges.length-1);
+        const a=bars[i],b=bars[i+1];
+
+        const fraction=tracked?(beatAt(b)-beatAt(a))/counts:(b-a)*total;
+        const partial=Math.abs(fraction-1)>.0001;
+        const amount=Math.round(fraction*counts*100)/100;
+        labels.push(free?'Free':partial?amount+' ct':'B'+(i+1));
+        const count=free?Math.max(1,Math.round(duration/.12)):Math.max(1,Math.round(steps*fraction));
+        const parts=Math.min(count,Math.max(1,Math.floor(limit*(b-a))),Math.max(1,Math.min(Math.round(b*budget)-(edges.length-1),budget-(edges.length-1)-(bars.length-i-2))));
+        const firstBeat=tracked?beatAt(a):0;
+        for(let j=1;j<parts;j++){
+          let x=lerp(a,b,j/parts);
+          if(tracked){
+            const times=grid.segments,p=firstBeat+fraction*counts*j/parts;
+            const k=Math.max(0,Math.min(times.length-2,Math.floor(p)));
+            x=(lerp(times[k],times[k+1],p-k)-start)/duration;
+          }
+          if(x-edges.at(-1)>=.022/shortest&&b-x>=.022/shortest)edges.push(x);
+        }
+        edges.push(b);
+      }
+      return {bars,ticks,edges,starts,labels,source,counts};
+    }
+
     function planArrangement(data,ref,sr,settings={},progress){
      const {mode:defaultMode='mosaic',cells=64,refRate=sr,seed=1,barModes=[]}=settings;
      const modes=['groove','mosaic','contour','fracture'];
+     const timing=settings.timingMap,starts=timing?.starts;
+     const boundary=i=>timing?timing.edges[i]:i/cells;
+     const anchors=new Set(starts||[]);
      const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
      const flow=clamp(settings.flow??.8),dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
      const inputLength=data[0]?.length,length=settings.outputLength??inputLength,sourceLength=ref?.[0]?.length;
-     if(!Number.isInteger(cells)||cells<2||cells>512||!modes.includes(defaultMode)||
-        !Array.isArray(barModes)||barModes.length&&(cells%barModes.length||barModes.some(m=>m&&!modes.includes(m))))throw Error('Invalid structure settings.');
+     if(!Number.isInteger(cells)||cells<1||cells>Math.max(512,barModes.length)||!modes.includes(defaultMode)||
+        !Array.isArray(barModes)||barModes.length&&((!starts&&cells%barModes.length)||barModes.some(m=>m&&!modes.includes(m))))throw Error('Invalid structure settings.');
      if(!length||!sourceLength||!Number.isFinite(sr)||!Number.isFinite(refRate)||sr<8000||refRate<8000||
         data.some(x=>x.length!==inputLength)||ref.some(x=>x.length!==sourceLength))throw Error('Select audio and copy a reference first.');
-     if(Math.min(length/sr,inputLength/sr,sourceLength/refRate)/cells<.022)throw Error('Choose fewer divisions or longer passages (22 ms minimum per step).');
+     if(!timing&&Math.min(length/sr,inputLength/sr,sourceLength/refRate)/cells<.022)throw Error('Choose fewer divisions or longer passages (22 ms minimum per step).');
      let state=seed>>>0;
      const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
      // Normalized autocorrelation at a reduced sample rate. The earliest strong
@@ -882,9 +945,11 @@
        }
        rise[j]=clamp(1-Math.sqrt(before/(after+1e-15)))*clamp(Math.sqrt(after/width)/(peak*.09));
       }
-      const cuts=[0],radius=.39*unit;
+      const cuts=[0];
       for(let i=1;i<cells;i++){
-       const center=i*unit;
+       const center=n*boundary(i);
+       if(anchors.has(i)){cuts.push(Math.round(center));continue}
+       const radius=.39*n*Math.min(boundary(i)-boundary(i-1),boundary(i+1)-boundary(i));
        let pos=center,best=.055+.19*flow;
        for(let j=Math.max(1,Math.ceil((center-radius)/hop));j<size&&j*hop<center+radius;j++){
         const prev=Math.max(0,j-2);
@@ -953,18 +1018,19 @@
      const from=analyze(ref,refRate);progress?.(.3);
      const to=analyze(data,sr);progress?.(.6);
      const plan=[],events=[],uses=new Map(),motifs=[];
-     const at=i=>Math.round((1-swing)*i*length/cells+swing*from.steps[i].a*length/sourceLength);
-     let last=null;
+     const at=i=>Math.round(anchors.has(i)?boundary(i)*length:(1-swing)*boundary(i)*length+swing*from.steps[i].a*length/sourceLength);
+     let last=null,group=0;
      for(let i=0;i<cells;i++){
-      const mode=barModes[Math.floor(i*barModes.length/cells)]||defaultMode;
+      if(starts&&i===starts[group+1])group++;
+      const mode=barModes[starts?group:Math.floor(i*barModes.length/cells)]||defaultMode;
       const s=from.steps[i],a=at(i),b=i===cells-1?length:at(i+1);
       const entry={a,b,guideStart:s.a,guideEnd:s.b,mode,level:s.level,index:-1,repeats:1,reverse:false};
       plan.push(entry);
       if(s.rest)continue;
       const prior=events[events.length-1];
       const perBar=cells/(barModes.length||1);
-      const downbeat=i%perBar===0;
-      const pickup=i%perBar===perBar-1||from.steps[i+1]?.rest;
+      const downbeat=starts?anchors.has(i):i%perBar===0;
+      const pickup=(starts?anchors.has(i+1)||i===cells-1:i%perBar===perBar-1)||from.steps[i+1]?.rest;
       if(!s.newNote&&prior&&prior.end===a&&mode===plan[i-1].mode&&
          (mode!=='fracture'||(!pickup&&!downbeat&&!prior.reverse&&plan[i-1].repeats===1))){
        prior.end=b;prior.guideEnd=s.b;
@@ -981,7 +1047,7 @@
       if(!pick){
        let best=Infinity;
        for(const t of to.active){
-        const time=Math.abs(t.a/to.unit-i),penalty=uses.get(t)||0;
+        const time=Math.abs(t.index-i),penalty=uses.get(t)||0;
         let score;
         if(mode==='groove')score=time;
         else if(mode==='contour'&&s.note)score=4*Math.abs(s.noteRank-t.noteRank)+(t.note?0:4)+.1*distance(t);
@@ -1330,14 +1396,14 @@
         });
       }
       const pattern = opts.arrangement || {};
-      if (!Array.isArray(pattern.barModes ?? []) || (pattern.barModes?.length ?? 0)>16)
+      if (!Array.isArray(pattern.barModes ?? []) || (pattern.barModes?.length ?? 0)>Math.max(64,pattern.cells||0))
         throw Error('Invalid bar map.');
       const arranged = arrangeStructure(matter,guide,sr,{
         ...pattern, refRate:sr, outputLength:n, wetOnly:true
       },p=>onProgress?.(.2*p));
       const stats = arranged.stats;
       const bars = pattern.barModes?.length || 1;
-      const cells = stats.plan.length / bars;
+      const first = i=>pattern.timingMap?.starts[i]??i*stats.plan.length/bars;
       const depth = Array.from({length:bars},(_,i)=>route==='hybrid'
         ? clamp(pattern.depths?.[i] ?? opts.depth ?? .65,0,1) : 0);
       const spectral = depth.some(Boolean) ? renderSpectral(arranged.channels,guide,sr,{
@@ -1347,8 +1413,8 @@
       const fade = Math.min(Math.round(sr*.005),n>>3);
       let dryE=0,wetE=0,diffE=0,bar=0;
       for(let i=0;i<n;i++){
-        if(bar+1<bars && i>=stats.plan[(bar+1)*cells].a)bar++;
-        const since=i-stats.plan[bar*cells].a;
+        if(bar+1<bars && i>=stats.plan[first(bar+1)].a)bar++;
+        const since=i-stats.plan[first(bar)].a;
         const change=bar && since<fade ? .5-.5*Math.cos(Math.PI*since/fade) : 1;
         const weight=lerp(depth[Math.max(0,bar-1)],depth[bar],change);
         const wet=mix*(opts.edgeBlend===false ? 1 : .5-.5*Math.cos(Math.PI*Math.min(1,i/fade,(n-1-i)/fade)));
@@ -2064,6 +2130,7 @@
       version: 'WS-02',
       arrangeStructure,
       extractBlueprintProfile,
+      structureTiming,
       previewArrangementPlan,
       MODES,
       PRESETS,

@@ -26,6 +26,21 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await action('capture');
  await p.evaluate(()=>{const e=__E;e.doc=__XenWaveCoreW01.setSelection(e.doc,e.doc.frames/2,e.doc.frames);e.applySelection?.()});
  await action('route=hybrid');await action('pattern=groove');await action('mode=shatter');await action('fine-toggle');
+ await p.evaluate(()=>{
+  const e=__E;window.__hostMeter=e.options.meterInfo;window.__hostGrid=e.options.structureGrid;
+  e.options.meterInfo=()=>({bars:3.5,guideSegments:4});
+  e.options.structureGrid=()=>({snap:'count'});e.syncStructureRibbon(true);
+ });
+ await p.waitForFunction(()=>__E.structureLivePlan?.plan?.length===56);
+ const map=p.locator('[data-xwe-str-map]:visible').first();
+ await map.click({position:{x:(await map.boundingBox()).width*.8,y:8}});
+ assert.ok(await p.evaluate(()=>__E.structureUI.overrides[2].value&&!__E.structureUI.overrides[3].value));
+ await action('reset-bars');
+ await p.evaluate(()=>{
+  const e=__E;e.options.structureGrid=()=>({snap:'off'});e.syncStructureRibbon(true);
+ });
+ await p.waitForFunction(()=>__E.structureLayout().source==='Free'&&__E.structureLivePlan?.plan?.length===25);
+ await p.evaluate(()=>{const e=__E;e.options.meterInfo=__hostMeter;e.options.structureGrid=__hostGrid;e.syncStructureRibbon(true)});
  await p.getByLabel('Fine bars',{exact:true}).selectOption('2');
  await p.getByLabel('Fine Legato',{exact:true}).press('ArrowRight');
  await p.waitForFunction(()=>__E.structureUI.controls.flow.value==='81'&&__E.structureLivePlan?.plan?.length===32);
