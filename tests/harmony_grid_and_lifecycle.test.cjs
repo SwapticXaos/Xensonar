@@ -292,6 +292,18 @@ test('Harmony 5: quickTonalEstimate & short (< 4 s) applyLiveGrid work without f
   await sp.applyLiveGrid(outEl, 1, { mapMode: 'snap', spread: 1, rootSource: 'live' });
   assert.equal(published, 2, `Short 1.5 s selection applied cleanly with Live Room root (out: ${outEl.textContent})`);
   assert.match(outEl.textContent, /Live Room root 220\.00 Hz/, 'Result text reflects Live Room root');
+  fakeEd.doc.selection = {start: Math.round(.2*sr), end: Math.round(.45*sr)};
+  const before = fakeEd.doc.channels[0].slice();
+  const {start, end} = fakeEd.doc.selection;
+  await sp.applyLiveGrid(outEl, 1, {rootSource:'live', contour:'steady', material:'mix'});
+  assert.equal(published, 3, 'short note applied');
+  assert.deepEqual(fakeEd.doc.channels[0].slice(0,start), before.slice(0,start));
+  assert.deepEqual(fakeEd.doc.channels[0].slice(end), before.slice(end));
+  assert.notDeepEqual(fakeEd.doc.channels[0].slice(start,end), before.slice(start,end));
+  fakeEd.doc.selection = {start, end:start+32};
+  await sp.applyLiveGrid(outEl, 1, {rootSource:'live'});
+  assert.equal(published, 3, 'tiny selection must never redirect processing to the entire file');
+
 });
 
 test('Lifecycle 6: clear() resolves in-flight render, stale worker is ignored, growSession() resets state, apply() recovers on error', async () => {
@@ -2611,3 +2623,111 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
 
 
 
+
+// Demodulate two nearby Hann windows to measure a pitch close to a known
+// reference without rounding the result to the nearest analysis bin.
+function tuningError(y, sr, hz, time) {
+  function phaseAt(t) {
+    const n = Math.round(.08 * sr);
+    let x = 0, z = 0;
+    for (let i = 0; i < n; i++) {
+      const j = Math.round(t * sr - n / 2) + i;
+      const v = y[j] * (.5 - .5 * Math.cos(2 * Math.PI * i / n));
+      const p = 2 * Math.PI * j * hz / sr;
+      x += v * Math.cos(p);
+      z -= v * Math.sin(p);
+    }
+    assert.ok(Math.hypot(x, z) > n * .01, 'reference partial must be audible');
+    return Math.atan2(z, x);
+  }
+  const dt = 2 * Math.round(sr * .025) / sr;
+  const d = phaseAt(time + dt / 2) - phaseAt(time - dt / 2);
+  return 1200 * Math.log2(1 + Math.atan2(Math.sin(d), Math.cos(d)) / (dt * 2 * Math.PI * hz));
+}
+
+test('Live grid resolves a 1.955 cent pure fifth at standard and double sample rates', () => {
+  const core = loadCore();
+  for (const sr of [44100, 96000]) {
+    const x = synthChord(sr, 1, [440 * 2 ** (7 / 12)]);
+    const grid = { rootHz: 440, allowed: [0, 1200 * Math.log2(1.5)] };
+    const out = core.retuneRange({ start: 0, channels: [x] }, sr, 0, x.length, grid);
+    assert.ok(Math.abs(tuningError(out.channels[0], sr, 660, .5)) < .1);
+    assert.ok(Math.abs(out.stats.events[0].to - 660) < .001);
+    assert.equal(out.stats.moved, 1);
+  }
+});
+
+test('Live grid separates slow pitch drift from vibrato, including zero crossings', () => {
+  const core = loadCore(), sr = 48000, x = new Float32Array(sr * 2);
+  let phase = 0;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / sr;
+    phase += 2 * Math.PI * 440 / sr * 2 ** ((18 * (t - 1) + 12 * Math.sin(10 * Math.PI * t)) / 1200);
+    x[i] = .23 * Math.sin(phase) + .1 * Math.sin(2 * phase) + .04 * Math.sin(3 * phase);
+  }
+  const render = contour => core.retuneRange({ start: 0, channels: [x] }, sr, 0, x.length,
+    { rootHz: 440, allowed: [0] }, { contour }).channels[0];
+  const natural = render('natural'), steady = render('steady'), locked = render('locked');
+  assert.deepEqual(Array.from(natural), Array.from(x), 'centred natural note passes through exactly');
+  for (let i = 0; i < 15; i++) {
+    const t = .25 + i * .1;
+    const vibrato = tuningError(steady, sr, 440, t) * (i % 2 ? -1 : 1);
+    assert.ok(vibrato > 6 && vibrato < 12, 'preserve vibrato without drift at '+t);
+    assert.ok(Math.abs(tuningError(locked, sr, 440, t)) < 3, 'locked at '+t);
+  }
+});
+
+test('Mix protects a broadband hit while shifting a stereo harmonic voice', () => {
+  const core = loadCore(), sr = 48000;
+  const left = synthChord(sr, 1, [415]), right = left.map(v => -.5 * v);
+  left[sr / 2] += .5;
+  right[sr / 2] += .25;
+  const {channels} = core.retuneRange({start:0,channels:[left,right]},sr,0,sr,
+    {rootHz:440,allowed:[0]}, {material:'mix'});
+  for (const [i, y] of channels.entries()) {
+    const j = sr / 2;
+    const impulse = y[j] - .5 * (y[j-1] + y[j+1]);
+    assert.ok(Math.abs(impulse - (i ? .25 : .5)) < .03);
+    assert.ok(Math.abs(tuningError(y,sr,440,.3)) < .2);
+    assert.equal(y.length,sr);
+  }
+});
+
+test('Sustained tones stay phase coherent through overlapping retune windows', () => {
+  const core = loadCore(), sr = 48000;
+  const x = Float32Array.from({ length: 3 * sr }, (_, i) => .3 * Math.sin(2*Math.PI*415*i/sr));
+  const result = core.retuneRange({start:0,channels:[x]},sr,0,x.length,
+    {rootHz:440, allowed:[0]}, {windowSec:1});
+  assert.ok(result.stats.joins.length >= 2);
+  for (const j of result.stats.joins) {
+    const y = result.channels[0];
+    const rms = Math.hypot(...y.subarray(j-250,j+250)) / Math.sqrt(500);
+    assert.ok(Math.abs(rms - .3/Math.sqrt(2)) < .012, 'level at join '+j+' was '+rms);
+    assert.ok(Math.abs(tuningError(y,sr,440,j/sr)) < .2);
+  }
+});
+
+test('Tetrad adds no phantom chord to a solo voice and zero strength is transparent', () => {
+  const core = loadCore(), sr = 44100;
+  const x = synthChord(sr, .8, [375]);
+  const grid = { rootHz: 375, allowed:[0,400,700,1100] };
+  const out = core.retuneRange({start:0,channels:[x]},sr,0,x.length,grid,{addVoice:true});
+  assert.equal(out.stats.addedVoices,0);
+  assert.deepEqual(out.channels[0],x);
+  const chord = synthChord(sr, .8, [375,445,560]);
+  const dry = core.retuneRange({start:0,channels:[chord]},sr,0,chord.length,grid,{addVoice:true,strength:0});
+  assert.deepEqual(dry.channels[0],chord);
+});
+
+test('Mix leaves unpitched broadband noise sample-identical', () => {
+  const core = loadCore(), sr = 48000;
+  let seed = 193;
+  const noise = Float32Array.from({length:sr}, () => {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+    return .2 * (seed / 4294967296 - .5);
+  });
+  const result = core.retuneRange({start:0,channels:[noise]},sr,0,sr,
+    {rootHz:440,allowed:[0,315.64,701.955]}, {material:'mix'});
+  assert.equal(result.stats.notes,0);
+  assert.deepEqual(result.channels[0],noise);
+});

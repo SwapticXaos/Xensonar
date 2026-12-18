@@ -3295,3 +3295,9 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
   grid-column:2 / -1;
  }
 }
+.xwe-grid-map[hidden]{display:none}
+.xwe-grid-map{display:flex;align-items:center;flex:1 0 100%;gap:8px;flex-wrap:wrap;min-width:0}
+.xwe-grid-map canvas{flex:1 1 300px;min-width:0;width:100%;height:60px;background:#070e1c;cursor:crosshair;border-radius:5px}
+.xwe-grid-map canvas:focus-visible{outline:2px solid #67e8f9}
+.xwe-grid-map-readout{font:11px ui-monospace,monospace;color:#e0f2fe;font-variant-numeric:tabular-nums}
+.xwe-paint-bar [data-xwe-grid-compare][aria-pressed="true"]{background:#134e4a;border-color:#5eead4;color:#ccfbf1}

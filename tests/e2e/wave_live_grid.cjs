@@ -25,6 +25,17 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.waitForTimeout(800);
  const rev0=await p.evaluate(()=>__E.doc.revision);
  await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="livegrid"]').click();await p.waitForTimeout(200);
+ await p.locator('[data-xwe-live-grid-preview]').click();
+ await p.waitForFunction(()=>!document.querySelector('[data-xwe-grid-compare]').disabled,null,{timeout:45000});
+ const ab=p.locator('[data-xwe-grid-compare]');
+ await ab.click();assert.equal(await ab.getAttribute('aria-pressed'),'true');
+ await ab.click();assert.equal(await ab.getAttribute('aria-pressed'),'false');
+ const map=p.locator('.xwe-grid-map canvas');
+ await map.focus();await map.press('ArrowRight');console.log('pitch map',await map.getAttribute('aria-valuetext'));
+ assert.equal(await map.getAttribute('aria-valuenow'),'2','arrow inspects the second note');
+ assert.equal(await p.evaluate(()=>__E.doc.selection.start),0,'inspection leaves the time selection alone');
+ assert.equal(await p.evaluate(()=>__E.doc.revision),rev0,'A/B playback leaves the document intact');
+ if(shots)await p.locator('[data-xwe-live-grid-group]').screenshot({path:path.join(shots,'live_grid_map.png')});
  const btn=p.locator('[data-xwe-live-grid]');await btn.click();
  await p.waitForFunction(r=>__E.doc.revision>r,rev0,{timeout:180000});await p.waitForTimeout(300);
  const text=await p.locator('[data-xwe-live-grid-result]').innerText();console.log(text.replace(/\n/g,' | '));

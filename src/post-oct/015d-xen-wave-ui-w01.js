@@ -204,6 +204,7 @@ class Editor{
   /* ESC-MENU-01: with the pointer over the editor (zone) the editor takes every key; an open Taktometer menu still gets Escape first (it closes the menu, not the editor) */
   if(e.key==='Escape'&&!this.dialog?.contains(e.target)&&!inPaintUI&&document.querySelector('[data-xwe-meter-menu]'))return;
   if(!this.overlay||this.menu?.contains(e.target)||!editorOwnsKey)return;if(e.target.closest?.('[data-xwe-view-controls]'))return;if(e.key==='Tab')return;const isRangeField=!!e.target?.dataset?.xweRangeField,input=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||isRangeField,mod=e.ctrlKey||e.metaKey;
+  if(e.target.closest?.('[data-xwe-grid-map-view]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
   const inOpenPopover=[this.sendPopover,this.mixPopover,p?.donorPopover,p?.stampPerspPopover,p?.loupePopover].some(el=>el?.contains?.(e.target));
   /* When focus is on an interactive button/option inside an open popover (Send, Mix, Donor, Stamp Perspective, Loupe),
      let Enter/Space activate that control natively instead of toggling transport or hijacking it. */

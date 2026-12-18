@@ -1304,6 +1304,8 @@ class SpectralPaint{
     spread:v==='spread1'?1:v==='spread2'?2:v==='tight1'?-1:v==='tetradSpread'?1:0,
     addVoice:v==='tetrad'||v==='tetradSpread',
     rootSource:this.gridRootSource?.value||'song',
+    contour:this.gridContour?.value||'natural',
+    material:this.gridMaterial?.value||'full',
    };
   };
   this.gridStatusBadge=$('button',{type:'button',class:'xwe-harmony-status xwe-livegrid-wb-btn','data-xwe-live-grid-status':'true','data-xwe-live-grid-open-wb':'true',title:'Active Live Room grid (tuning, mode, open steps & root) — click to open the Grid Workbench'});
@@ -1315,6 +1317,9 @@ class SpectralPaint{
     this.gridStatusBadge.dataset.ready='false';
     return;
    }
+   const signature=[snap.rootHz,snap.period,snap.tuning,snap.mode,snap.allowed.join(',')].join('|');
+   if(this.gridSignature&&signature!==this.gridSignature){this.stopGridPreview();this.gridMapView?.update(null)}
+   this.gridSignature=signature;
    const hz=snap.rootHz>0?` · ${Math.round(snap.rootHz)} Hz`:'';
    this.gridStatusBadge.textContent=`🪜 ${snap.tuningLabel} · ${snap.modeLabel} (${snap.allowed.length}/${snap.steps.length})${hz}`;
    this.gridStatusBadge.dataset.ready=String(snap.allowed.length>0);
@@ -1356,7 +1361,7 @@ class SpectralPaint{
     if(this.gridMapMode)this.gridMapMode.value=pm;
     if(this.gridVoicing)this.gridVoicing.value=pv;
     if(this.gridStrength)this.gridStrength.value='100';
-    syncHarmonyPresets();refreshGridStatus();
+    this.stopGridPreview();this.gridMapView?.update(null);syncHarmonyPresets();refreshGridStatus();
    }},lbl);
    presetBtns.push([b,pm,pv]);presetsRow.append(b);
   }
@@ -1366,17 +1371,36 @@ class SpectralPaint{
   for(const [val,lbl] of [['snap','Nearest step'],['degree','Mode map (Scale → Scale)']])this.gridMapMode.append($('option',{value:val},lbl));
   this.gridVoicing=$('select',{class:'xwe-paint-select','data-xwe-live-grid-voicing':'true',title:'Voicing: keep chord spacing, spread upper chord voices across open grid steps, or synthesize a missing 4th chord voice (Triad → Tetrad) from the recording\'s own harmonic stems.'});
   for(const [val,lbl] of [['keep','Keep voicing'],['spread1','Spread +1 step'],['spread2','Spread +2 steps'],['tight1','Tighten −1 step'],['tetrad','+ 4th voice (Tetrad)'],['tetradSpread','+ 4th & Spread']])this.gridVoicing.append($('option',{value:val},lbl));
-  this.gridRootSource=$('select',{class:'xwe-paint-select','data-xwe-live-grid-root':'true',title:'Song root: analysed automatically from the selection (works from 0.5 s up). Live Room root: anchors directly to the Live Room\'s root frequency.'});
+  this.gridRootSource=$('select',{class:'xwe-paint-select','data-xwe-live-grid-root':'true',title:'Song root: analysed automatically from the selection. Live Room root: anchors directly to the Live Room\'s root frequency.'});
   for(const [val,lbl] of [['song','Song root'],['live','Live Room root']])this.gridRootSource.append($('option',{value:val},lbl));
-  for(const sel of [this.gridStrength,this.gridMapMode,this.gridVoicing,this.gridRootSource])sel.addEventListener('change',syncHarmonyPresets);
+  const choice=(key,title,values)=>{
+   const el=$('select',{class:'xwe-paint-select',['data-xwe-live-grid-'+key]:'true',title});
+   for(const [id,label] of values)el.append($('option',{value:id},label));
+   return el;
+  };
+  this.gridContour=choice('contour','Natural moves the note centre and keeps bends. Steady corrects slow drift while retaining vibrato. Locked also corrects fast pitch changes within a note.',[
+   ['natural','Natural'],['steady','Steady'],['locked','Locked']
+  ]);
+  this.gridMaterial=choice('material','Full shifts the complete sound. Mix separates sustained partials from attacks and noise. Voice keeps the spectral envelope in place.',[
+   ['full','Full sound'],['mix','Mix · protect hits'],['voice','Voice · keep formants']
+  ]);
+  for(const sel of [this.gridStrength,this.gridMapMode,this.gridVoicing,this.gridRootSource,this.gridContour,this.gridMaterial]){
+   sel.addEventListener('change',()=>{this.stopGridPreview();this.gridMapView?.update(null);syncHarmonyPresets()});
+  }
   ed.gridStrength=this.gridStrength;ed.gridMapMode=this.gridMapMode;ed.gridVoicing=this.gridVoicing;ed.gridRootSource=this.gridRootSource;
   const field=(lbl,el)=>{const w=$('label',{class:'xwe-livegrid-field'});w.append($('span',{class:'xwe-paint-label'},lbl),el);return w};
   this.gridPreviewBtn=$('button',{type:'button',class:'xwe-grid-preview-btn','data-xwe-live-grid-preview':'true','aria-pressed':'false',title:'Non-destructive audition of the Live Room Grid harmony transform on the purple selection (does not modify audio; Apply immediately reuses this render)',onclick:()=>this.previewLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100,liveGridOpts())},'▶ Preview');
-  this.gridApplyBtn=$('button',{type:'button',class:'xwe-paint-apply xwe-livegrid-apply','data-xwe-live-grid':'true',title:'Retunes and re-harmonizes the purple selection (down to 0.5 s chords or a whole song part) onto the Live Room grid: tuning, mode and mute pattern. Carves moved source partials cleanly, supports Mode Map (e.g. Phrygian → Lydian, Minor → Major), Voicing Spread, and Triad → Tetrad (+ 4th voice). One undoable edit.',onclick:()=>this.applyLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100,liveGridOpts())});
+  this.gridCompareBtn=$('button',{type:'button','data-xwe-grid-compare':'true','aria-pressed':'false',title:'Switch between original and retuned sound at the same playback position',onclick:()=>{
+   const node=this.gridPreviewNode;
+   if(!node?.compareGrid)return;
+   node.compareGrid(!node.originalActive);this.syncGridPreviewUI();
+  }},'Original');
+  this.gridCompareBtn.disabled=true;this.gridMapView=this.buildGridMap();
+  this.gridApplyBtn=$('button',{type:'button',class:'xwe-paint-apply xwe-livegrid-apply','data-xwe-live-grid':'true',title:'Retunes and re-harmonizes the purple selection (short notes, chords or a whole file) onto the Live Room grid: tuning, mode and mute pattern. Carves moved source partials cleanly, supports Mode Map (e.g. Phrygian → Lydian, Minor → Major), Voicing Spread, and Triad → Tetrad (+ 4th voice). One undoable edit.',onclick:()=>this.applyLiveGrid(this.gridApplyElement,Number(this.gridStrength?.value||100)/100,liveGridOpts())});
   this.gridApplyBtn.append($('span',{class:'xwe-chromatic-label'},'Apply Live Room Grid'));
   this.gridApplyElement=$('span',{class:'xwe-livegrid-result xwe-hidden','data-xwe-live-grid-result':'true','aria-live':'polite'});
   ed.gridPreviewButton=this.gridPreviewBtn;ed.gridApplyButton=this.gridApplyBtn;ed.gridApplyElement=this.gridApplyElement;
-  g.append(this.gridStatusBadge,presetsRow,field('Strength',this.gridStrength),field('Mapping',this.gridMapMode),field('Voicing',this.gridVoicing),field('Root',this.gridRootSource),this.gridPreviewBtn,this.gridApplyBtn,this.gridApplyElement);
+  g.append(this.gridStatusBadge,presetsRow,field('Strength',this.gridStrength),field('Mapping',this.gridMapMode),field('Voicing',this.gridVoicing),field('Root',this.gridRootSource),field('Pitch motion',this.gridContour),field('Sound',this.gridMaterial),this.gridPreviewBtn,this.gridCompareBtn,this.gridApplyBtn,this.gridApplyElement,this.gridMapView);
   syncHarmonyPresets();refreshGridStatus();
   return g;
  }
@@ -1591,16 +1615,69 @@ class SpectralPaint{
  }
  /* ---------- KEY-GRID-01: Apply Live Room Grid (the Live Room's grid onto one song part, root from the song) ---------- */
  /** the range to transform: the purple mask (the whole file with a caret), at most ONE song part — the part with the largest overlap */
+ buildGridMap(){
+  const panel=$('div',{class:'xwe-grid-map','data-xwe-grid-map-view':'true'});
+  const canvas=$('canvas',{width:1600,height:120,tabindex:'0',role:'slider','aria-label':'Detected notes and planned shifts. Use arrow keys to inspect notes.','aria-valuemin':'1'});
+  const label=$('span',{class:'xwe-grid-map-readout'});
+  panel.append(canvas,label);panel.hidden=true;
+  let points=[],index=0;
+  const inspect=i=>{
+   index=clamp(i,0,points.length-1);
+   const p=points[index];if(!p)return;
+   const ctx=canvas.getContext('2d');
+   ctx.clearRect(0,0,1600,120);
+   for(const q of points){
+    ctx.fillStyle=q===p?'#fff':'#94a3b8';ctx.fillRect(q.x,q.y-2,q.w,4);
+    ctx.fillStyle=q.delta<0?'#f9a8d4':'#67e8f9';
+    ctx.fillRect(q.x,q.ty-3,q.w,6);
+    if(q===p){ctx.strokeStyle='#fde68a';ctx.strokeRect(q.x-2,Math.min(q.ty,q.y)-6,q.w+4,Math.abs(q.ty-q.y)+12)}
+   }
+   label.textContent=p.time.toFixed(2)+' s · '+p.from.toFixed(2)+' → '+p.to.toFixed(2)+' Hz · '+(p.delta>0?'+':'')+p.delta.toFixed(2)+' ct';
+   canvas.setAttribute('aria-valuenow',String(index+1));
+   canvas.setAttribute('aria-valuetext',label.textContent);
+  };
+  const pick=e=>{
+   const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*1600/rect.width,y=(e.clientY-rect.top)*120/rect.height;
+   let best=Infinity,idx=0;
+   for(let i=0;i<points.length;i++){
+    const q=points[i],d=Math.hypot(Math.max(0,q.x-x,x-q.x-q.w),Math.min(Math.abs(q.ty-y),Math.abs(q.y-y)));
+    if(d<best){best=d;idx=i}
+   }
+   if(idx!==index)inspect(idx);
+  };
+  canvas.addEventListener('pointermove',pick);canvas.addEventListener('pointerdown',pick);
+  canvas.addEventListener('keydown',e=>{
+   const next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:points.length-1}[e.key];
+   if(Number.isInteger(next)){e.preventDefault();e.stopPropagation();inspect(next)}
+  });
+  panel.update=pack=>{
+   const notes=pack?.result.stats.events;
+   panel.hidden=!notes?.length;points=[];if(panel.hidden)return;
+   let lo=Infinity,hi=-Infinity;
+   for(const n of notes){lo=Math.min(lo,n.from,n.to);hi=Math.max(hi,n.from,n.to)}
+   const span=Math.max(.25,Math.log2(hi/lo)),y=f=>60-100*Math.log2(f/Math.sqrt(hi*lo))/span;
+   const scale=1580/(pack.b-pack.a);
+   points=notes.map(n=>({...n,time:n.start/pack.sr,x:10+(n.start-pack.a)*scale,w:Math.max(3,(n.end-n.start)*scale),y:y(n.from),ty:y(n.to)}));
+   canvas.setAttribute('aria-valuemax',String(points.length));
+   canvas.title='Grey shows the detected note centre. Cyan and pink show the planned pitch. Point or use ← and → to inspect.';
+   inspect(0);
+  };
+  return panel;
+ }
  gridRange(){
   const ed=this.ed,doc=ed.doc,sr=doc.sampleRate,sel=doc.selection;let a=sel.start,b=sel.end,note='';
-  if(b-a<sr*.5){a=0;b=doc.frames}
-  const asset=ed.committedAsset||ed.source?.sourceAsset,ex=asset&&root.__xenSongPartsExport?.(asset,doc.frames/sr),parts=(ex?.parts||[]).map(p=>({s:Math.round(p.s*sr),e:Math.round(p.e*sr),l:p.l||p.n||''}));
-  if(parts.length){const ov=parts.map(p=>({p,o:Math.max(0,Math.min(b,p.e)-Math.max(a,p.s))})).filter(x=>x.o>0);
-   if(ov.length>1){const best=ov.sort((x,y)=>y.o-x.o)[0].p;a=Math.max(a,best.s);b=Math.min(b,best.e);note=`The mask spans ${ov.length} song parts: only part ${best.l||''} (${(a/sr).toFixed(2)}–${(b/sr).toFixed(2)} s) is transformed — one part at a time.`}}
-  const max=Math.round(180*sr);if(b-a>max){b=a+max;note+=(note?' ':'')+'At most 3 minutes at once.'}
+  // A non-empty mask always has precedence, also across song-part markers.
+  if(b<=a){
+   const asset=ed.committedAsset||ed.source?.sourceAsset;
+   const parts=asset&&root.__xenSongPartsExport?.(asset,doc.frames/sr)?.parts;
+   const part=parts?.find(p=>p.s*sr<=a&&a<p.e*sr);
+   a=part?Math.max(0,Math.round(part.s*sr)):0;
+   b=part?Math.min(doc.frames,Math.round(part.e*sr)):doc.frames;
+   if(part)note='Song part '+(part.l||part.n||'')+' under the caret.';
+  }
   return {a,b,note};
  }
- async playPreviewBuffer(channels,sr,onEnded){
+ async playPreviewBuffer(channels,sr,onEnded,original=null){
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
   const wasCold=!this.ed.audioContext||this.ed.audioContext.state!=='running';
@@ -1619,7 +1696,25 @@ class SpectralPaint{
     fade.gain.value=0;fade.gain.setValueAtTime(0,t0);fade.gain.linearRampToValueAtTime(1,t0+fadeIn);
     if(dur>.024){fade.gain.setValueAtTime(1,t0+dur-.01);fade.gain.linearRampToValueAtTime(0,t0+dur)}
    }
-   node.connect(fade);fade.connect(stopFade);stopFade.connect(ctx.destination);node.__fade=fade;node.__stopFade=stopFade;node.__ctx=ctx;
+   if(original){
+    // Both sources share the same audio clock and stop envelope.
+    const dry=ctx.createBufferSource(),a=ctx.createGain(),b=ctx.createGain();
+    dry.buffer=ctx.createBuffer(chCount,len,rate);
+    for(let c=0;c<chCount;c++)dry.buffer.copyToChannel(original[c],c);
+    a.gain.value=0;b.gain.value=1;
+    dry.connect(a);a.connect(fade);node.connect(b);b.connect(fade);
+    node.compareGrid=on=>{
+     node.originalActive=on;
+     const t=ctx.currentTime;
+     for(const [gain,to] of [[a.gain,on?1:0],[b.gain,on?0:1]]){
+      if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(t);
+      else{gain.cancelScheduledValues(t);gain.setValueAtTime(gain.value,t)}
+      gain.linearRampToValueAtTime(to,t+.018);
+     }
+    };
+    node.__gridDry=dry;dry.start(t0);
+   }else node.connect(fade);
+   fade.connect(stopFade);stopFade.connect(ctx.destination);node.__fade=fade;node.__stopFade=stopFade;node.__ctx=ctx;
   }else{node.connect(ctx.destination)}
   node.onended=()=>{try{node.__fade?.disconnect()}catch{}try{node.__stopFade?.disconnect()}catch{}onEnded?.(node)};
   node.start(t0);
@@ -1634,12 +1729,12 @@ class SpectralPaint{
    try{
     const t0=ctx.currentTime+.008;
     stopFade.gain.setValueAtTime(1,t0);
-    stopFade.gain.linearRampToValueAtTime(0,t0+.012);node.stop(t0+.018);
+    stopFade.gain.linearRampToValueAtTime(0,t0+.012);node.stop(t0+.018);node.__gridDry?.stop(t0+.018);
     root.setTimeout(()=>{try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade.disconnect()}catch{}},80);
     return;
    }catch{}
   }
-  try{node.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade?.disconnect()}catch{}
+  try{node.stop();node.__gridDry?.stop()}catch{}try{node.disconnect()}catch{}try{fade?.disconnect()}catch{}try{stopFade?.disconnect()}catch{}
  }
  /** Spawns a Blob Worker preloaded with canonical __XenFFT + SpectralPaintCore via __XenWorker.spawn */
  spawnCoreWorker(body){
@@ -1653,6 +1748,10 @@ class SpectralPaint{
  syncGridPreviewUI(){
   const btn=this.ed.gridPreviewButton;if(!btn)return;
   const playing=!!this.gridPreviewNode;
+  if(this.gridCompareBtn){
+   this.gridCompareBtn.disabled=!this.gridPreviewNode?.compareGrid;
+   this.gridCompareBtn.setAttribute('aria-pressed',String(!!this.gridPreviewNode?.originalActive));
+  }
   btn.textContent=playing?'■ Stop':'▶ Preview';
   btn.setAttribute('aria-pressed',String(playing));
  }
@@ -1662,22 +1761,27 @@ class SpectralPaint{
   if(this.gridPreviewNode){const nd=this.gridPreviewNode;this.gridPreviewNode=null;this.softStopPreviewNode(nd)}
   this.syncGridPreviewUI();
  }
- gridCacheKey(doc,a,b,grid,strength,mapMode,spread,addVoice,rootSource){
-  return [doc.id,doc.revision,doc.frames,doc.sampleRate,a,b,grid.tuningLabel,grid.modeLabel,grid.period,grid.rootHz,grid.allowed.join(','),Math.round(strength*1000),mapMode,spread,addVoice?1:0,rootSource,this.engine].join('|');
+ gridCacheKey(doc,a,b,grid,strength,mapMode,spread,addVoice,rootSource,contour,material){
+  return [doc.id,doc.revision,doc.frames,doc.sampleRate,a,b,grid.tuningLabel,grid.modeLabel,grid.period,grid.rootHz,grid.allowed.join(','),Math.round(strength*1000),mapMode,spread,addVoice?1:0,rootSource,contour,material,this.engine].join('|');
  }
  async computeLiveGrid(out,strength,opts,abort,forPreview){
   const ed=this.ed,doc=ed.doc,show=t=>{if(out){out.classList.remove('xwe-hidden');out.textContent=t}ed.setStatus(t.split('\n')[0])};
   const grid=root.__XenLiveGrid?.snapshot?.();
   if(!grid){show('No Live Room grid yet: open the Live Room once and choose a tuning / mode there.');return null}
   if(!grid.allowed.length){show(`The Live Room grid (${grid.tuningLabel} · ${grid.modeLabel}) has every step muted — nothing to snap to.`);return null}
-  const sr=doc.sampleRate,{a,b,note}=this.gridRange();if(b-a<Math.round(sr*.5)){show('Select at least 0.5 seconds (or place the caret for the whole file / the part under it).');return null}
+  const sr=doc.sampleRate,{a,b,note}=this.gridRange(),minimum=Math.max(4096,Math.round(sr*.16));
+  if(b-a<minimum){show('Select at least '+Math.ceil(minimum*1000/sr)+' ms of pitched audio. A caret selects the current part or file.');return null}
+  const contour=['locked','steady'].includes(opts.contour)?opts.contour:'natural';
+  const material=['mix','voice'].includes(opts.material)?opts.material:'full';
   const mapMode=opts.mapMode==='degree'?'degree':'snap',spread=Math.round(clamp(Number(opts.spread)||0,-2,2)),addVoice=!!opts.addVoice,rootSource=opts.rootSource==='live'?'live':'song';
-  const key=this.gridCacheKey(doc,a,b,grid,strength,mapMode,spread,addVoice,rootSource);
+  const key=this.gridCacheKey(doc,a,b,grid,strength,mapMode,spread,addVoice,rootSource,contour,material);
   if(this.gridCache&&this.gridCache.key===key&&sameAudioDoc(this.gridCache.doc,doc)){
-   return {...this.gridCache,cached:true};
+   this.gridMapView?.update(this.gridCache);return {...this.gridCache,cached:true};
   }
+  this.gridMapView?.update(null);
   const core=P(),C=Math.min(2,doc.channels.length);
-  const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
+  const pad=sr>=80000?8192:4096;
+  const e0=Math.max(0,a-pad),e1=Math.min(doc.frames,b+pad);
   const excerpt={start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))};
   let rootHz=0,rootName='',rootConf=1,sourceDegrees=null,rootDesc='';
   if(rootSource==='live'&&grid.rootHz>0){
@@ -1704,7 +1808,7 @@ class SpectralPaint{
     }
     rootDesc=`song root ${rootName?rootName+' ':''}${rootHz.toFixed(2)} Hz (confidence ${Math.round(rootConf*100)} %)`;
    }else{
-    const qAn=core.analyze(excerpt,sr,a,b),qEst=core.quickTonalEstimate?.(qAn,grid.period||1200);
+    const qAn=core.analyze(excerpt,sr,a,Math.min(b,a+sr*20)),qEst=core.quickTonalEstimate?.(qAn,grid.period||1200);
     if(qEst?.rootHz>0){
      rootHz=qEst.rootHz;rootConf=qEst.confidence||0;sourceDegrees=qEst.degrees?.length>=2?qEst.degrees:null;
      rootDesc=`quick song root ${rootHz.toFixed(2)} Hz`;
@@ -1713,13 +1817,14 @@ class SpectralPaint{
    if(!(rootHz>0)){show('No clear root found in this range (no steady pitch lines). Try switching Root to “Live Room root”.');return null}
   }
   const g={rootHz,period:grid.period,allowed:grid.allowed,sourceDegrees};
-  const extraTags=[mapMode==='degree'?'Mode map':'Nearest step',spread?`Spread ${spread>0?'+':''}${spread}`:'',addVoice?'+ 4th voice':''].filter(Boolean).join(' · ');
+  const extraTags=[mapMode==='degree'?'Mode map':'Nearest step',spread?`Spread ${spread>0?'+':''}${spread}`:'',addVoice?'+ 4th voice':'',contour,material].filter(Boolean).join(' · ');
   const head=`Live Room grid ${grid.tuningLabel} · ${grid.modeLabel} (${grid.allowed.length}/${grid.steps.length} steps open${grid.bypassed?'; bypassed in Live Room, pattern still used':''}) · ${extraTags} on ${rootDesc}`;
   show(`${note?note+'\n':''}${head}\n${forPreview?'Rendering preview':'Retuning'} … 0 %`);
-  const result=await this.runGridWorker({excerpt,sr,a,b,grid:g,strength,mapMode,spread,addVoice,engine:this.engine},abort.signal,f=>show(`${note?note+'\n':''}${head}\n${forPreview?'Rendering preview':'Retuning'} … ${Math.round(f*100)} %`));
-  if(ed.doc!==doc)throw new DOMException('The audio changed during the transform.','AbortError');
-  const pack={key,doc,a,b,C,sr,note,head,result,strength};
-  this.gridCache=pack;
+  const result=await this.runGridWorker({excerpt,sr,a,b,grid:g,strength,mapMode,spread,addVoice,contour,material,engine:this.engine},abort.signal,f=>show(`${note?note+'\n':''}${head}\n${forPreview?'Rendering preview':'Retuning'} … ${Math.round(f*100)} %`));
+  if(abort.signal.aborted||ed.doc!==doc)throw new DOMException('The audio changed during the transform.','AbortError');
+  const gainInfo=result.stats.gain<1?' · level '+(20*Math.log10(result.stats.gain)).toFixed(1)+' dB':'';
+  const pack={key,doc,a,b,C,sr,note,head:head+gainInfo,result,strength};
+  this.gridCache=pack;this.gridMapView?.update(pack);
   return {...pack,cached:false};
  }
  async previewLiveGrid(out,strength=1,opts={}){
@@ -1734,12 +1839,12 @@ class SpectralPaint{
    if(!pack||abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null)return;
    ed.stopAudio?.({keepGridPreview:true,keepContext:true});ed.options.stopSourcePreview?.();this.stopDonorPreview();
    const chs=pack.result.channels,len=chs[0].length;
-   const node=await this.playPreviewBuffer(chs,pack.sr,n=>{if(this.gridPreviewNode===n){this.gridPreviewNode=null;this.syncGridPreviewUI()}});
+   const node=await this.playPreviewBuffer(chs,pack.sr,n=>{if(this.gridPreviewNode===n){this.gridPreviewNode=null;this.syncGridPreviewUI()}},this.gridCompareBtn?doc.channels.slice(0,pack.C).map(ch=>ch.subarray(pack.a,pack.b)):null);
    if(!node){show('Audio playback is unavailable in this browser.');return}
-   if(abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null){try{node.stop();node.disconnect()}catch{}return}
+   if(abort.signal.aborted||this.gridPreviewToken!==gTok||ed.overlay===null){this.softStopPreviewNode(node);return}
    this.gridPreviewNode=node;this.syncGridPreviewUI();
    const st=pack.result.stats,addTxt=st.addedVoices?`, +${st.addedVoices} tetrad voice${st.addedVoices>1?'s':''}`:'';
-   show(`${pack.note?pack.note+'\n':''}${pack.head}\nPreviewing ${(len/pack.sr).toFixed(2)} s (${st.moved}/${st.notes} notes moved, mean ${st.meanAbs.toFixed(0)} ct${addTxt}) — click Apply Live Room Grid to commit instantly.`);
+   show(`${pack.note?pack.note+'\n':''}${pack.head}\nPreviewing ${(len/pack.sr).toFixed(2)} s (${st.moved}/${st.notes} notes moved, mean ${st.meanAbs.toFixed(1)} ct${addTxt}) — click Apply Live Room Grid to commit instantly.`);
   }catch(err){show(err?.name==='AbortError'?'Live Room Grid preview canceled.':'Live Room Grid preview failed: '+(err?.message||err))}
   finally{if(this.gridJob===abort)this.gridJob=null;this.syncGridPreviewUI()}
  }
@@ -1760,20 +1865,23 @@ class SpectralPaint{
    if(!pack)return;
    /* One undoable edit; purple mask and offline FX chain stay intact */
    const {a,b,C,sr,note,head,result}=pack;
+   if(!result.stats.moved&&!result.stats.addedVoices){
+    show(result.stats.notes?'Detected notes already match the grid.':'No sustained pitches detected in this range.');return;
+   }
    const channels=doc.channels.map((orig,c)=>{if(c>=C)return orig;const o=orig.slice();o.set(result.channels[c],a);return o});
    const edited=root.__XenWaveCoreW01.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{...doc.selection}},{label:'Live Room grid'});
    this.gridCache=null;
    const st=result.stats,addTxt=st.addedVoices?`, +${st.addedVoices} tetrad voice${st.addedVoices>1?'s':''}`:'';
-   await ed.publish(edited,`Live Room grid applied: ${st.moved} of ${st.notes} notes moved (mean ${st.meanAbs.toFixed(0)} ct${addTxt})`,{preserveChain:true,dirtyRange:{start:a,end:b}});
+   await ed.publish(edited,`Live Room grid applied: ${st.moved} of ${st.notes} notes moved (mean ${st.meanAbs.toFixed(1)} ct${addTxt})`,{preserveChain:true,dirtyRange:{start:a,end:b}});
    ed.refreshGridStatus?.();
-   show(`${note?note+'\n':''}${head}\n${st.moved} of ${st.notes} notes moved onto the grid (mean ${st.meanAbs.toFixed(0)} ct, strength ${Math.round(strength*100)} %${addTxt}). Undo takes it back.`);
+   show(`${note?note+'\n':''}${head}\n${st.moved} of ${st.notes} notes moved onto the grid (mean ${st.meanAbs.toFixed(1)} ct, strength ${Math.round(strength*100)} %${addTxt}). Undo takes it back.`);
   }catch(err){show(err?.name==='AbortError'?'Apply Live Room Grid canceled.':'Apply Live Room Grid failed: '+(err?.message||err))}
   finally{if(this.gridJob===abort)this.gridJob=null;if(lab)lab.textContent=label}
  }
  runGridWorker(msg,signal,onProgress){
   return new Promise((resolve,reject)=>{
-   const body="self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,mapMode:d.mapMode,spread:d.spread,addVoice:d.addVoice,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
-   const local=()=>{try{const r=P().retuneRange(msg.excerpt,msg.sr,msg.a,msg.b,msg.grid,{strength:msg.strength,mapMode:msg.mapMode,spread:msg.spread,addVoice:msg.addVoice,engine:msg.engine,onProgress});resolve(r)}catch(e){reject(e)}};
+   const body="self.onmessage=function(e){const d=e.data;try{const r=P.retuneRange(d.excerpt,d.sr,d.a,d.b,d.grid,{strength:d.strength,mapMode:d.mapMode,spread:d.spread,addVoice:d.addVoice,contour:d.contour,material:d.material,engine:d.engine,onProgress:function(p){self.postMessage({progress:p})}});self.postMessage({done:true,channels:r.channels,stats:r.stats},r.channels.map(function(c){return c.buffer}))}catch(err){self.postMessage({error:String(err&&err.message||err)})}};";
+   const local=()=>{try{const r=P().retuneRange(msg.excerpt,msg.sr,msg.a,msg.b,msg.grid,{strength:msg.strength,mapMode:msg.mapMode,spread:msg.spread,addVoice:msg.addVoice,contour:msg.contour,material:msg.material,engine:msg.engine,onProgress});resolve(r)}catch(e){reject(e)}};
    let handle;try{handle=this.spawnCoreWorker(body)}catch{return root.setTimeout(local,0)}
    const w=handle.worker,done=()=>handle.dispose();
    w.onmessage=e=>{const d=e.data;if(d.progress!=null)onProgress?.(d.progress);else if(d.done){done();resolve(d)}else if(d.error){done();reject(new Error(d.error))}};
@@ -4217,7 +4325,7 @@ class SpectralPaint{
  }
  /** the edit layer is dropped ONLY when the underlying PCM audio changes (never on purple mask or viewport changes) */
  docChanged(){
-  if(this.gridCache&&!sameAudioDoc(this.gridCache.doc,this.ed.doc)){this.stopGridPreview();this.gridCache=null}
+  if(this.gridCache&&!sameAudioDoc(this.gridCache.doc,this.ed.doc)){this.stopGridPreview();this.gridCache=null;this.gridMapView?.update(null)}
   if(this.gridJob&&!sameAudioDoc(this.gridDoc,this.ed.doc)){try{this.gridJob.abort()}catch{}}
   this.ed.refreshGridStatus?.();
   if(!this.session||this.applying){this.warp=null;this.warpImg=null;this.warpPx=null;this._tracksCache=null;this.clearOverlay();if(this.tool==='partial'&&!this.applying)this.ensurePartialsReady();if(!this.session&&!this.applying&&!this._restoringDraft)void this.tryAutoRestoreClipDraft();return}
