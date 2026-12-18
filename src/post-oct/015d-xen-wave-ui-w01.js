@@ -3497,8 +3497,10 @@ class Editor{
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
   const bufCfg=root.__xenWebAudioBuffer;
-  const rawSec=bufCfg&&Number.isFinite(Number(bufCfg.latencySec))&&Number(bufCfg.latencySec)>0?Number(bufCfg.latencySec):0;
-  const hint=rawSec>0?Math.max(.02,Math.min(.25,rawSec)):'playback';
+  // Chromium applies backend buffer changes at restart. Keep the current
+  // preview context on the active setting and give file playback 40 ms.
+  const activeSec=Number(bufCfg?.activeLatencySec ?? bufCfg?.latencySec);
+  const hint=Number.isFinite(activeSec)&&activeSec>0?clamp(activeSec,.04,.25):'playback';
   const tag=String(hint);
   if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
   if(this.audioContext&&!this.audioNode){
