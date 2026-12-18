@@ -765,12 +765,52 @@
       return out;
     }
 
-    /* ---------- Main Spectral Structure Cross-Breed Engine ---------- */
-    function arrangeStructure(data,ref,sr,settings={},progress){
+    function extractBlueprintProfile(channels, sr, bins = 48) {
+     const chs = Array.isArray(channels) ? channels.filter(Boolean) : [];
+     const n = chs[0]?.length || 0;
+     const count = clamp(Math.round(bins) || 48, 8, 128);
+     const profile = new Float32Array(count);
+     if (!n || !(sr > 0)) {
+      return { profile, durationSec: 0, hits: 0, peakDb: -Infinity };
+     }
+     let maxRms = 1e-12;
+     let maxAbs = 0;
+     for (let b = 0; b < count; b++) {
+      const a = Math.floor((b * n) / count);
+      const z = Math.max(a + 1, Math.floor(((b + 1) * n) / count));
+      let sum2 = 0;
+      for (let c = 0; c < chs.length; c++) {
+       const x = chs[c];
+       for (let i = a; i < z; i++) {
+        const v = x[i];
+        sum2 += v * v;
+        const av = Math.abs(v);
+        if (av > maxAbs) maxAbs = av;
+       }
+      }
+      const r = Math.sqrt(sum2 / Math.max(1, (z - a) * chs.length));
+      profile[b] = r;
+      if (r > maxRms) maxRms = r;
+     }
+     let hits = 0;
+     for (let b = 0; b < count; b++) {
+      profile[b] /= maxRms;
+      const prev = b > 0 ? profile[b - 1] : 0;
+      if (profile[b] > 0.24 && (b === 0 || profile[b] - prev > 0.14)) hits++;
+     }
+     return {
+      profile,
+      durationSec: n / sr,
+      hits: Math.max(hits, maxAbs > 1e-6 ? 1 : 0),
+      peakDb: maxAbs > 1e-12 ? 20 * Math.log10(maxAbs) : -Infinity
+     };
+    }
+
+    function planArrangement(data,ref,sr,settings={},progress){
      const {mode:defaultMode='mosaic',cells=64,refRate=sr,seed=1,barModes=[]}=settings;
      const modes=['groove','mosaic','contour','fracture'];
      const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
-     const mix=clamp(settings.mix??1),dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
+     const dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
      const inputLength=data[0]?.length,length=settings.outputLength??inputLength,sourceLength=ref?.[0]?.length;
      if(!Number.isInteger(cells)||cells<2||cells>512||!modes.includes(defaultMode)||
         !Array.isArray(barModes)||barModes.length&&(cells%barModes.length||barModes.some(m=>m&&!modes.includes(m))))throw Error('Invalid structure settings.');
@@ -927,6 +967,16 @@
        events.push({start,end,pick,s,gain:gain*(1-.12*r),reverse:entry.reverse!==(mode==='fracture'&&r%2===1)});
       }
      }
+     return {
+      from,to,plan,events,length,dynamics,
+      stats:{plan,used:uses.size,hits:events.length,voiced:from.active.filter(s=>s.note).length,targetVoiced:to.active.filter(s=>s.note).length}
+     };
+    }
+
+    function arrangeStructure(data,ref,sr,settings={},progress){
+     const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
+     const mix=clamp(settings.mix??1);
+     const {from,to,events,length,dynamics,stats}=planArrangement(data,ref,sr,settings,progress);
      // Replay at native pitch. Sustain short slices with overlapping repeats.
      // The same read head and crossfade are used for every target channel.
      const out=data.map(()=>new Float32Array(length));
@@ -967,7 +1017,33 @@
       }
      }
      }
-     return {channels:out,stats:{plan,used:uses.size,hits:events.length,voiced:from.active.filter(s=>s.note).length,targetVoiced:to.active.filter(s=>s.note).length}};
+     return {channels:out,stats};
+    }
+
+    function previewArrangementPlan(targetChannels, blueprintChannels, sr, opts = {}) {
+     const n = targetChannels?.[0]?.length || 0;
+     if (!n || !blueprintChannels?.[0]?.length) return null;
+     const copy = normalizeChannels(blueprintChannels, opts.blueprintSampleRate || sr, sr);
+     const matter = opts.swap ? targetChannels.map((_, c) => copy[Math.min(c, copy.length - 1)]) : targetChannels;
+     let guide = opts.swap ? targetChannels : copy;
+     if (opts.fit === 'tile' || opts.fit === 'crop') {
+      guide = guide.map((x) => {
+       const y = new Float32Array(n);
+       if (!x.length) return y;
+       if (opts.fit === 'crop') y.set(x.subarray(0, n));
+       else for (let j = 0; j < n; j += x.length) y.set(x.subarray(0, n - j), j);
+       return y;
+      });
+     }
+     const pattern = opts.arrangement || {};
+     const planned = planArrangement(matter, guide, sr, { ...pattern, refRate: sr, outputLength: n });
+     const bars = pattern.barModes?.length || 1;
+     return {
+      ...planned.stats,
+      length: n,
+      bars,
+      stepsPerBar: Math.max(1, Math.round(planned.stats.plan.length / bars))
+     };
     }
 
     // One arrangement, one spectral pass, one final mix against the untouched
@@ -1727,6 +1803,8 @@
     return Object.freeze({
       version: 'WS-02',
       arrangeStructure,
+      extractBlueprintProfile,
+      previewArrangementPlan,
       MODES,
       PRESETS,
       extractStructure,

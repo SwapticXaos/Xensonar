@@ -259,7 +259,45 @@ test('Structure Transfer is registered in source-manifest.json and wired into Wa
 
   const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
   assert.ok(uiSrc.includes('buildStructureTransfer()'), 'buildStructureTransfer mounted');
+  assert.ok(uiSrc.includes('buildStructureRibbon()'), 'buildStructureRibbon defined');
+  assert.ok(uiSrc.includes('captureStructureBlueprint()'), 'dedicated blueprint capture slot defined');
   assert.ok(uiSrc.includes('data-xwe-structure-panel'), 'structure panel test hook exists');
   assert.ok(uiSrc.includes('data-xwe-structure-trigger'), 'Edit Audio Structure trigger button exists');
   assert.ok(uiSrc.includes('Structure Transfer (Clipboard → Selection)'), 'context menu item exists');
+
+  const spaintSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+  assert.ok(spaintSrc.includes("['structure','','Extract Structure"), 'structure tool icon registered in top Wave toolbar');
+  assert.ok(spaintSrc.includes("this.tool!=='structure'"), 'structure tool does not hijack Wave/Spectrum selection dragging');
 });
+
+test('extractBlueprintProfile returns normalized sparkline and hit count in milliseconds', () => {
+  const beats = makeGatedBeats(2.0, 8, 330);
+  const prof = api.extractBlueprintProfile([beats], SR, 48);
+  assert.equal(prof.profile.length, 48);
+  assert.ok(Math.abs(prof.durationSec - 2.0) < 1e-4);
+  assert.ok(prof.hits >= 6, `expected >= 6 detected accents, got ${prof.hits}`);
+  let maxV = 0;
+  for (const v of prof.profile) {
+    assert.ok(v >= 0 && v <= 1.0001);
+    if (v > maxV) maxV = v;
+  }
+  assert.ok(maxV > 0.99, 'sparkline peak should normalize to 1');
+
+  const silent = api.extractBlueprintProfile([new Float32Array(1000)], SR, 32);
+  assert.equal(silent.hits, 0);
+  assert.equal(silent.peakDb, -Infinity);
+});
+
+test('previewArrangementPlan matches arrangeStructure plan bit-exactly across modes, seeds & bar overrides', () => {
+  const target = makeRichTone(220, 1.2, 0.4);
+  const bp = makeGatedBeats(1.2, 8, 330);
+  const pattern = { mode: 'mosaic', cells: 16, seed: 7, timing: 0.85, dynamics: 0.8, barModes: ['', 'fracture', 'contour', 'groove'] };
+  const live = api.previewArrangementPlan([target], [bp], SR, { fit: 'stretch', arrangement: pattern });
+  const full = api.arrangeStructure([target], [bp], SR, { ...pattern, refRate: SR, outputLength: target.length, wetOnly: true });
+  assert.deepEqual(live.plan, full.stats.plan);
+  assert.equal(live.hits, full.stats.hits);
+  assert.equal(live.used, full.stats.used);
+  assert.equal(live.bars, 4);
+  assert.equal(live.stepsPerBar, 4);
+});
+
