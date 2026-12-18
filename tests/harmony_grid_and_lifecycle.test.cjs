@@ -2731,3 +2731,192 @@ test('Mix leaves unpitched broadband noise sample-identical', () => {
   assert.equal(result.stats.notes,0);
   assert.deepEqual(result.channels[0],noise);
 });
+
+test('KEY-GRID-02 · Polyphonic skeleton separates upper chord voice sitting on bass 5th harmonic (C2+G3+E4 -> C minor)', () => {
+  const core = loadCore(), sr = 44100;
+  // C2 (65.41 Hz) + G3 (196.00 Hz ≈ 3×C2) + E4 (329.63 Hz ≈ 5×C2, only 13.7 ct from 5th harmonic!)
+  const C2 = 65.4064, G3 = 195.9977, E4 = 329.6276, Eb4 = 311.127;
+  const x = synthChord(sr, 0.9, [C2, G3, E4], [1, 0.45, 0.28, 0.16, 0.08]);
+  const grid = { rootHz: C2 * 4, period: 1200, allowed: [0, 300, 700] }; // C minor triad
+  const out = core.retuneRange(makeExcerpt(x), sr, 2048, 2048 + x.length, grid, { mapMode: 'snap', strength: 1 });
+  const y = out.channels[0];
+  assert.ok(out.stats.notes >= 3, `Expected >= 3 independent voices (C2, G3, E4), got ${out.stats.notes}`);
+  assert.ok(out.stats.moved >= 1, `Expected E4 to move to Eb4, got moved=${out.stats.moved}`);
+  const dbEb4 = goertzelDb(y, sr, Eb4, 0.2, 0.7);
+  const dbE4  = goertzelDb(y, sr, E4, 0.2, 0.7);
+  assert.ok(dbEb4 > dbE4 + 8, `Expected Eb4 (${dbEb4.toFixed(1)} dB) to dominate carved E4 (${dbE4.toFixed(1)} dB)`);
+});
+
+test('KEY-GRID-02 · Period Morph stretches 12-EDO scale monotonically across Bohlen-Pierce 1902 ct tritave', () => {
+  const core = loadCore(), sr = 44100;
+  const C4 = 261.6256;
+  // 12-EDO C major arpeggio up to C5 (1200 ct = 1 source period)
+  const notes = [C4, C4 * 2 ** (4 / 12), C4 * 2 ** (7 / 12), C4 * 2];
+  const x = synthMelody(sr, notes, 0.45);
+  const bpPeriod = 1200 * Math.log2(3); // ~1901.955 ct
+  // 7-note Bohlen-Pierce Lambda scale inside 13ED3
+  const bpSteps = [0, 2, 4, 6, 8, 10, 12].map(s => s * bpPeriod / 13);
+  const grid = {
+    rootHz: C4,
+    period: bpPeriod,
+    sourcePeriod: 1200,
+    sourceDegrees: [0, 400, 700],
+    allowed: bpSteps,
+  };
+  const out = core.retuneRange(makeExcerpt(x), sr, 2048, 2048 + x.length, grid, { mapMode: 'morph', strength: 1 });
+  const y = out.channels[0];
+  assert.ok(out.stats.moved >= 2, `Expected Period Morph to move upper notes, got moved=${out.stats.moved}`);
+  // Note 4 (C5 = 1200 ct = 1 source period) must stretch upward toward C4 * 3 (~784.88 Hz, clamped by +/-600 ct safety ceiling -> ~740 Hz)
+  const fNote1 = peakFreqIn(y, sr, 0.1, 0.35, 220, 320).freq;
+  const fNote2 = peakFreqIn(y, sr, 0.55, 0.80, 300, 520).freq;
+  const fNote3 = peakFreqIn(y, sr, 1.00, 1.25, 420, 680).freq;
+  const fNote4 = peakFreqIn(y, sr, 1.45, 1.70, 580, 820).freq;
+  assert.ok(fNote1 < fNote2 && fNote2 < fNote3 && fNote3 < fNote4,
+    `Expected strictly ascending tritave stretch, got [${fNote1.toFixed(1)}, ${fNote2.toFixed(1)}, ${fNote3.toFixed(1)}, ${fNote4.toFixed(1)}] Hz`);
+  assert.ok(fNote4 > C4 * 2 * 1.25, `Expected C5 (${(C4 * 2).toFixed(1)} Hz) to stretch well above octave toward tritave, got ${fNote4.toFixed(1)} Hz`);
+});
+
+test('KEY-GRID-02 · Spectral Lattice Warp retunes dense 8-voice chord onto 7-EDO while HPSS Mix protects percussive hit', () => {
+  const core = loadCore(), sr = 48000;
+  // 8 simultaneous voices (exceeds 6-voice skeleton ceiling) + broadband impulse hit at 0.5 s
+  const root = 220;
+  const chordHz = [196, 233.08, 261.63, 311.13, 349.23, 392, 466.16, 523.25];
+  const x = synthChord(sr, 1.0, chordHz, [1, 0.4]);
+  const hitAt = Math.floor(sr * 0.5);
+  x[hitAt] += 0.45;
+  const edo7 = Array.from({ length: 7 }, (_, i) => i * 1200 / 7);
+  const out = core.retuneRange({ start: 0, channels: [x] }, sr, 0, x.length,
+    { rootHz: root, period: 1200, allowed: edo7 },
+    { mapMode: 'lattice', material: 'mix', strength: 1 });
+  const y = out.channels[0];
+  assert.ok(out.stats.moved >= 6, `Expected >= 6 warped spectral tracks in 8-voice lattice warp, got ${out.stats.moved}`);
+  // Verify the percussive impulse at sr*0.5 survived intact through HPSS Mix separation
+  const impulse = y[hitAt] - 0.5 * (y[hitAt - 1] + y[hitAt + 1]);
+  assert.ok(Math.abs(impulse - 0.45) < 0.08, `Expected HPSS Mix impulse ~0.45, got ${impulse.toFixed(3)}`);
+  // Verify voice #7 (466.16 Hz, beyond 6-voice skeleton cap!) warps +74 ct onto 7-EDO lattice (485.8 Hz)
+  const dbOrig7 = goertzelDb(y, sr, 466.16, 0.15, 0.42);
+  const dbTgt7  = goertzelDb(y, sr, root * 2 ** ((1200 + 171.4286) / 1200), 0.15, 0.42);
+  assert.ok(dbTgt7 > dbOrig7 + 10,
+    `Expected 7th chord voice 466.16 Hz to warp onto 7-EDO lattice 485.8 Hz (orig=${dbOrig7.toFixed(1)} dB, target=${dbTgt7.toFixed(1)} dB)`);
+});
+
+test('KEY-GRID-02 · Sethares Xen-Timbre bends upper overtones onto target Bohlen-Pierce grid while anchoring fundamental', () => {
+  const core = loadCore(), sr = 44100;
+  const f0 = 220;
+  // Solo harmonic tone sitting directly ON the root (fundamental shift = 0 ct!)
+  const x = synthChord(sr, 0.9, [f0], [1, 0.65, 0.5, 0.45, 0.35]);
+  const bpPeriod = 1200 * Math.log2(3); // ~1901.955 ct
+  // 4th harmonic = 880 Hz (2400 ct = 1901.955 + 498.045 ct). Closest step here is 585.22 ct -> 925.49 Hz (+87.2 ct!)
+  const bpSteps = [0, 2, 4, 6, 8, 10, 12].map(s => s * bpPeriod / 13);
+  const grid = { rootHz: f0, period: bpPeriod, allowed: bpSteps };
+  const out = core.retuneRange(makeExcerpt(x), sr, 2048, 2048 + x.length, grid, { mapMode: 'snap', xenTimbre: 1, strength: 1 });
+  const y = out.channels[0];
+  assert.equal(out.stats.xenMoved, true, 'Expected stats.xenMoved === true when upper overtones bend onto target grid');
+  // Fundamental stays locked on 220 Hz
+  assert.ok(Math.abs(tuningError(y, sr, f0, 0.45)) < 1.5, 'Fundamental must stay anchored on root 220 Hz');
+  // 4th harmonic bends from 880 Hz toward BP step 1901.955 + 585.22 ct (~925.49 Hz)
+  const targetH4 = f0 * 2 ** ((bpPeriod + bpSteps[2]) / 1200);
+  const dbH4Orig = goertzelDb(y, sr, 880, 0.2, 0.7);
+  const dbH4Xen  = goertzelDb(y, sr, targetH4, 0.2, 0.7);
+  assert.ok(dbH4Xen > dbH4Orig + 6,
+    `Expected 4th overtone to morph to BP grid ${targetH4.toFixed(1)} Hz (${dbH4Xen.toFixed(1)} dB) over 880 Hz (${dbH4Orig.toFixed(1)} dB)`);
+});
+
+test('KEY-GRID-02 · Decoupled formantLock: true combines cleanly with material: mix', () => {
+  const core = loadCore(), sr = 48000;
+  const x = synthChord(sr, 0.9, [370], [1, 0.7, 0.5, 0.3]);
+  const hitAt = Math.floor(sr * 0.45);
+  x[hitAt] += 0.4;
+  const out = core.retuneRange({ start: 0, channels: [x] }, sr, 0, x.length,
+    { rootHz: 440, period: 1200, allowed: [0] },
+    { material: 'mix', formantLock: true, strength: 1 });
+  const y = out.channels[0];
+  assert.equal(out.stats.moved, 1);
+  assert.ok(Math.abs(tuningError(y, sr, 440, 0.25)) < 1.5, 'Pitched voice shifts cleanly to 440 Hz with formantLock + mix');
+  const impulse = y[hitAt] - 0.5 * (y[hitAt - 1] + y[hitAt + 1]);
+  assert.ok(Math.abs(impulse - 0.4) < 0.06, `Mix hit protected even with formantLock: true (impulse=${impulse.toFixed(3)})`);
+});
+
+test('KEY-GRID-02 · UI wires Period Morph, Lattice, Xen Timbre presets, Overtones & Formants controls, and cache keys', () => {
+  const core = loadCore();
+  const makeEl = (tag) => ({
+    tagName: String(tag).toUpperCase(),
+    className: '', textContent: '', value: '', type: '', hidden: false, disabled: false,
+    style: {}, dataset: {}, attrs: {}, children: [], listeners: {},
+    classList: { _set: new Set(), add(...cs) { cs.forEach(c => this._set.add(c)); }, remove(...cs) { cs.forEach(c => this._set.delete(c)); }, toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); }, contains(c) { return this._set.has(c); } },
+    get options() { return this.children.filter(ch => ch.tagName === 'OPTION'); },
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(v); },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    blur() {},
+    append(...nodes) { for (const n of nodes) if (n && typeof n === 'object') { n.parentElement = this; this.children.push(n); if (this.tagName === 'SELECT' && !this.value && n.tagName === 'OPTION') this.value = n.value; } },
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = node => {
+        for (const ch of node.children || []) {
+          if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+          else if (sel.startsWith('[') && sel.endsWith(']')) {
+            const inner = sel.slice(1, -1);
+            const [k, val] = inner.split('=');
+            if (ch.attrs && k in ch.attrs && (val === undefined || ch.attrs[k] === val.replace(/^"|"$/g, ''))) out.push(ch);
+          }
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {} }; },
+  });
+  const win = { setTimeout, clearTimeout, __XenSpectralPaintCore: core, __XenWaveUIW01: { viewMode: () => 'spectral' } };
+  const ctx = {
+    window: win, globalThis: win, self: win,
+    document: { createElement: makeEl, createTextNode: t => String(t) },
+    Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array,
+    ArrayBuffer, Map, Set, Array, Object, Number, String, Promise, Error,
+    setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+
+  const fakeEd = {
+    options: {}, overlay: {}, channel: 'all',
+    doc: { id: 'd1', revision: 1, channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 },
+    setStatus() {}, draw() {},
+  };
+  const sp = win.__XenSpectralPaint.create(fakeEd);
+  sp.bar = sp.buildParams();
+  sp.requestDraw = () => {};
+
+  const mapVals = sp.gridMapMode.options.map(o => o.value);
+  assert.deepEqual(mapVals, ['snap', 'degree', 'morph', 'lattice'], 'Mapping select includes Period morph and Spectral lattice');
+  assert.deepEqual(sp.gridXenTimbre.options.map(o => o.value), ['0', '0.5', '1'], 'Overtones select exposes 0 / 0.5 / 1');
+  assert.deepEqual(sp.gridFormant.options.map(o => o.value), ['auto', 'on', 'off'], 'Formants select exposes auto / on / off');
+
+  // Clicking Xen Timbre preset switches to degree + xenTimbre=1; clicking Tune resets xenTimbre=0
+  const xenBtn = sp.liveGridGroup.querySelector('[data-xwe-live-grid-preset="xentimbre"]');
+  const latBtn = sp.liveGridGroup.querySelector('[data-xwe-live-grid-preset="lattice"]');
+  const tuneBtn = sp.liveGridGroup.querySelector('[data-xwe-live-grid-preset="tune"]');
+  assert.ok(xenBtn && latBtn && tuneBtn, 'Presets include Xen Timbre, Lattice, and Tune');
+  const click = el => (el.listeners.click || []).forEach(fn => fn());
+  click(xenBtn);
+  assert.equal(sp.gridMapMode.value, 'degree');
+  assert.equal(sp.gridXenTimbre.value, '1');
+  click(latBtn);
+  assert.equal(sp.gridMapMode.value, 'lattice');
+  assert.equal(sp.gridXenTimbre.value, '0');
+  click(tuneBtn);
+  assert.equal(sp.gridMapMode.value, 'snap');
+  assert.equal(sp.gridXenTimbre.value, '0');
+
+  // Cache key distinguishes xenTimbre and formantLock
+  const dummyGrid = { tuningLabel: '13ED3', modeLabel: 'Lambda', period: 1901.955, rootHz: 220, allowed: [0, 292.6] };
+  const k0 = sp.gridCacheKey(fakeEd.doc, 0, 4096, dummyGrid, 1, 'degree', 0, false, 'song', 'natural', 'mix', 0, undefined);
+  const k1 = sp.gridCacheKey(fakeEd.doc, 0, 4096, dummyGrid, 1, 'degree', 0, false, 'song', 'natural', 'mix', 1, undefined);
+  const k2 = sp.gridCacheKey(fakeEd.doc, 0, 4096, dummyGrid, 1, 'degree', 0, false, 'song', 'natural', 'mix', 0, true);
+  assert.notEqual(k0, k1, 'Cache key separates xenTimbre=0 vs 1');
+  assert.notEqual(k0, k2, 'Cache key separates formantLock auto vs on');
+});
+
