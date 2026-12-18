@@ -99,6 +99,57 @@ constexpr std::array<xg_psylab_param_info_t, kPsyParamCount> kPsyParams = {{
     { 55, "macroCut",     "Pad Y -> Cut/Vowel",     "Out",     "",   -1.0,      1.0,     0.0,  XG_CURVE_CUBE   }
 }};
 
+constexpr uint32_t kMyzelParamCount = 28;
+constexpr uint32_t kMyzelMaxStages = 3;
+constexpr uint32_t kMyzelOrganKindCount = 11;
+
+constexpr const char* kMyzelOrganKinds[kMyzelOrganKindCount] = {
+    "resonator", "formant_filter", "spectral_tilt", "wavefolder", "sub_harmonic",
+    "shimmer_delay", "comb_filter", "grain_blur", "drive", "chorus", "bitcrusher"
+};
+
+// Exact mirror of NativeMyzelGProcessor::kParamNames and defaults in xg_native_myzel.cpp.
+constexpr std::array<xg_myzel_param_info_t, kMyzelParamCount> kMyzelParams = {{
+    {  0, "active",             "Active",               "Voice",  "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    {  1, "root",               "Root frequency",       "Pitch",  "Hz", 35.0, 8000.0, 165.0, XG_CURVE_EXP    },
+    {  2, "frequency",          "Frequency",            "Pitch",  "Hz", 35.0, 8000.0, 220.0, XG_CURVE_EXP    },
+    {  3, "neighbourFrequency", "Neighbour frequency",  "Pitch",  "Hz", 35.0, 8000.0, 220.0, XG_CURVE_EXP    },
+    {  4, "presence",           "Presence",             "Tone",   "",   0.0,    1.0,   0.5,  XG_CURVE_LINEAR },
+    {  5, "neighbour",          "Neighbour blend",      "Tone",   "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    {  6, "motion",             "Motion",               "Tone",   "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    {  7, "brightness",         "Brightness",           "Tone",   "",   0.0,    1.0,   0.6,  XG_CURVE_LINEAR },
+    {  8, "tension",            "Tension",              "Tone",   "",   0.0,    1.0,   0.3,  XG_CURVE_LINEAR },
+    {  9, "body",               "Body",                 "Tone",   "",   0.0,    1.0,   0.6,  XG_CURVE_LINEAR },
+    { 10, "level",              "Level",                "Out",    "",   0.0,    1.0,   0.7,  XG_CURVE_LINEAR },
+    { 11, "pan",                "Pan",                  "Out",    "",  -1.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    { 12, "roughness",          "Roughness",            "Tone",   "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    { 13, "rootLevel",          "Root level",           "Mix",    "",   0.0,    1.0,   0.62, XG_CURVE_LINEAR },
+    { 14, "ballLevel",          "Ball level",           "Mix",    "",   0.0,    1.0,   0.34, XG_CURVE_LINEAR },
+    { 15, "nodeLevel",          "Node level",           "Mix",    "",   0.0,    1.0,   0.78, XG_CURVE_LINEAR },
+    { 16, "ballToneLevel",      "Ball tone level",      "Mix",    "",   0.0,    1.0,   1.0,  XG_CURVE_LINEAR },
+    { 17, "ballToneHz",         "Ball tone frequency",  "Pitch",  "Hz", 0.0,  8000.0,  0.0,  XG_CURVE_LINEAR },
+    { 18, "ballToneGate",       "Ball tone gate",       "Voice",  "",   0.0,    1.0,   1.0,  XG_CURVE_LINEAR },
+    { 19, "density",            "Density",              "Space",  "",   0.0,    1.0,   0.3,  XG_CURVE_LINEAR },
+    { 20, "spread",             "Spread",               "Space",  "",   0.0,    1.0,   0.4,  XG_CURVE_LINEAR },
+    { 21, "hollow",             "Hollow",               "Space",  "",   0.0,    1.0,   0.4,  XG_CURVE_LINEAR },
+    { 22, "bloom",              "Bloom",                "Space",  "",   0.0,    1.0,   0.4,  XG_CURVE_LINEAR },
+    { 23, "openness",           "Openness",             "Space",  "",   0.0,    1.0,   0.5,  XG_CURVE_LINEAR },
+    { 24, "retention",          "Retention",            "Space",  "",   0.0,    1.0,   0.5,  XG_CURVE_LINEAR },
+    { 25, "gesture",            "Gesture",              "Space",  "",   0.0,    1.0,   0.5,  XG_CURVE_LINEAR },
+    { 26, "webLevel",           "Cosmos web level",     "Cosmos", "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR },
+    { 27, "toneMetal",          "Tone metal",           "Tone",   "",   0.0,    1.0,   0.0,  XG_CURVE_LINEAR }
+}};
+
+// Fixed-size portable binary snapshot for Myzel-G:
+// [0..3]     magic "XMYZ"
+// [4..7]     uint32 version (1)
+// [8..11]    uint32 param_count (28)
+// [12..15]   uint32 stage_count (3)
+// [16..239]  28 * double params (LE)
+// [240..335] 3 * (int32 kind + pad32 + 3 * double {strength, x, y}) = 3 * 32 = 96 bytes
+// [336..339] uint32 FNV-1a checksum of bytes [0..335]
+constexpr size_t kMyzelStateBytes = 16 + kMyzelParamCount * sizeof (double) + kMyzelMaxStages * 32 + 4;
+
 // Fixed-size portable binary snapshot:
 // [0..3]   magic "XPSY"
 // [4..7]   uint32 version (1)
@@ -348,6 +399,136 @@ struct xg_psylab_s
     }
 };
 
+struct xg_myzel_s
+{
+    struct StageConfig
+    {
+        int32_t kind = -1; // -1 = bypassed, 0..10 = kMyzelOrganKinds[kind]
+        double strength = 0.0;
+        double x = 0.5;
+        double y = 0.5;
+    };
+
+    double sampleRate = 48000.0;
+    std::unique_ptr<xg::Context> ctx;
+    std::unique_ptr<xg::NativeWorkletProcessor> proc;
+
+    xg::Bus outBus;
+    xg::WorkletIO io;
+    uint32_t outCursor = xg::kQuantum;
+    uint64_t renderedFrames = 0;
+
+    std::array<double, kMyzelParamCount> params {};
+    std::array<StageConfig, kMyzelMaxStages> stages {};
+
+    // Pre-allocated single-parameter JVal objects (one per param key -> zero allocation on set_param!)
+    std::array<xg::JVal, kMyzelParamCount> msgSingleParam;
+    xg::JVal msgNoteOn;
+    xg::JVal msgNoteBend;
+    xg::JVal msgNoteOff;
+    xg::JVal msgStages;
+
+    explicit xg_myzel_s (double sr)
+        : sampleRate (sr > 0.0 ? sr : 48000.0)
+    {
+        for (uint32_t i = 0; i < kMyzelParamCount; ++i)
+        {
+            params[i] = kMyzelParams[i].default_val;
+            msgSingleParam[i].t = xg::JVal::T::Obj;
+            msgSingleParam[i].o.reserve (1);
+            msgSingleParam[i].o.push_back ({ kMyzelParams[i].key, makeNum (params[i]) });
+        }
+
+        // Default musical stage 0: resonator at moderate strength so Myzel-G sounds rich out of the box
+        stages[0] = { 0, 0.35, 0.5, 0.5 };
+        stages[1] = { -1, 0.0, 0.5, 0.5 };
+        stages[2] = { -1, 0.0, 0.5, 0.5 };
+
+        msgNoteOn.t = xg::JVal::T::Obj;
+        msgNoteOn.o.reserve (5);
+        msgNoteOn.o.push_back ({ "active", makeNum (1.0) });
+        msgNoteOn.o.push_back ({ "frequency", makeNum (220.0) });
+        msgNoteOn.o.push_back ({ "ballToneHz", makeNum (220.0) });
+        msgNoteOn.o.push_back ({ "ballToneGate", makeNum (1.0) });
+        msgNoteOn.o.push_back ({ "presence", makeNum (0.7) });
+
+        msgNoteBend.t = xg::JVal::T::Obj;
+        msgNoteBend.o.reserve (2);
+        msgNoteBend.o.push_back ({ "frequency", makeNum (220.0) });
+        msgNoteBend.o.push_back ({ "ballToneHz", makeNum (220.0) });
+
+        msgNoteOff.t = xg::JVal::T::Obj;
+        msgNoteOff.o.reserve (2);
+        msgNoteOff.o.push_back ({ "active", makeNum (0.0) });
+        msgNoteOff.o.push_back ({ "ballToneGate", makeNum (0.0) });
+
+        msgStages.t = xg::JVal::T::Obj;
+        msgStages.o.reserve (1);
+        xg::JVal stArr;
+        stArr.t = xg::JVal::T::Arr;
+        stArr.a.reserve (kMyzelMaxStages);
+        msgStages.o.push_back ({ "stages", std::move (stArr) });
+
+        outBus.setChannels (2);
+        outBus.zero();
+        io.outputs.push_back (&outBus);
+        io.outUsed.push_back (1);
+
+        rebuildProcessor();
+    }
+
+    void pushStages()
+    {
+        if (! proc) return;
+        auto& arr = msgStages.o[0].second.a;
+        arr.clear();
+        for (uint32_t s = 0; s < kMyzelMaxStages; ++s)
+        {
+            const auto& st = stages[s];
+            if (st.kind < 0 || st.kind >= static_cast<int32_t> (kMyzelOrganKindCount)) continue;
+            xg::JVal obj;
+            obj.t = xg::JVal::T::Obj;
+            obj.o.reserve (6);
+            obj.o.push_back ({ "id", makeStr (s == 0 ? "s0" : (s == 1 ? "s1" : "s2")) });
+            obj.o.push_back ({ "type", makeStr (kMyzelOrganKinds[st.kind]) });
+            obj.o.push_back ({ "frequency", makeNum (params[2]) });
+            obj.o.push_back ({ "strength", makeNum (st.strength) });
+            obj.o.push_back ({ "x", makeNum (st.x) });
+            obj.o.push_back ({ "y", makeNum (st.y) });
+            arr.push_back (std::move (obj));
+        }
+        proc->portMessageParsed (msgStages, renderedFrames);
+    }
+
+    void rebuildProcessor()
+    {
+        ctx = std::make_unique<xg::Context> (sampleRate, 2);
+        proc = xg::createMyzelGProcessor (*ctx, 2, "{}");
+        if (proc) proc->onStart();
+        outCursor = xg::kQuantum;
+        renderedFrames = 0;
+        outBus.zero();
+        if (proc)
+        {
+            for (uint32_t i = 0; i < kMyzelParamCount; ++i)
+            {
+                msgSingleParam[i].o[0].second.n = params[i];
+                proc->portMessageParsed (msgSingleParam[i], renderedFrames);
+            }
+            pushStages();
+        }
+    }
+
+    void renderOneQuantum() noexcept
+    {
+        outBus.zero();
+        if (proc)
+            proc->process (io, renderedFrames);
+        renderedFrames += static_cast<uint64_t> (xg::kQuantum);
+        outCursor = 0;
+    }
+};
+
 extern "C" {
 
 /* ------------------------------------------------------------------ Discovery */
@@ -364,7 +545,8 @@ XG_API uint32_t xg_engine_capabilities(void)
                   | XG_CAP_PSYLAB
                   | XG_CAP_STRETCH
                   | XG_CAP_MORPH
-                  | XG_CAP_SPECTROGRAM;
+                  | XG_CAP_SPECTROGRAM
+                  | XG_CAP_MYZEL;
 #if !defined(XG_FFT_FORCE_REFERENCE)
     caps |= XG_CAP_SIMD_FFT;
 #endif
@@ -722,6 +904,236 @@ XG_API int32_t xg_psylab_load_state(xg_psylab_t* inst,
         off += 8;
     }
     xg_psylab_set_resonators_hz (inst, resBuf, resCount);
+    return XG_OK;
+}
+
+/* ------------------------------------------------------------------ Myzel-G Spatial Organ / Cosmos */
+
+XG_API uint32_t xg_myzel_param_count(void)
+{
+    return kMyzelParamCount;
+}
+
+XG_API int32_t xg_myzel_param_info(uint32_t index, xg_myzel_param_info_t* out_info)
+{
+    if (! out_info) return XG_ERR_INVALID_ARG;
+    if (index >= kMyzelParamCount) return XG_ERR_OUT_OF_RANGE;
+    *out_info = kMyzelParams[index];
+    return XG_OK;
+}
+
+XG_API uint32_t xg_myzel_organ_kind_count(void)
+{
+    return kMyzelOrganKindCount;
+}
+
+XG_API const char* xg_myzel_organ_kind_name(uint32_t kind_index)
+{
+    if (kind_index >= kMyzelOrganKindCount) return nullptr;
+    return kMyzelOrganKinds[kind_index];
+}
+
+XG_API xg_myzel_t* xg_myzel_create(double sample_rate)
+{
+    if (! (sample_rate >= 8000.0 && sample_rate <= 384000.0))
+        return nullptr;
+    try
+    {
+        auto* inst = new xg_myzel_s (sample_rate);
+        if (! inst->proc)
+        {
+            delete inst;
+            return nullptr;
+        }
+        return inst;
+    }
+    catch (...)
+    {
+        return nullptr;
+    }
+}
+
+XG_API void xg_myzel_destroy(xg_myzel_t* inst)
+{
+    if (! inst) return;
+    try { delete inst; } catch (...) {}
+}
+
+XG_API void xg_myzel_reset(xg_myzel_t* inst)
+{
+    if (! inst) return;
+    try { inst->rebuildProcessor(); } catch (...) {}
+}
+
+XG_API int32_t xg_myzel_set_param(xg_myzel_t* inst, uint32_t index, double value)
+{
+    if (! inst || ! inst->proc) return XG_ERR_INVALID_ARG;
+    if (index >= kMyzelParamCount) return XG_ERR_OUT_OF_RANGE;
+    if (! std::isfinite (value)) return XG_ERR_INVALID_ARG;
+    const auto& info = kMyzelParams[index];
+    const double clamped = std::clamp (value, info.min_val, info.max_val);
+    inst->params[index] = clamped;
+    inst->msgSingleParam[index].o[0].second.n = clamped;
+    inst->proc->portMessageParsed (inst->msgSingleParam[index], inst->renderedFrames);
+    return XG_OK;
+}
+
+XG_API double xg_myzel_get_param(const xg_myzel_t* inst, uint32_t index)
+{
+    if (! inst || index >= kMyzelParamCount) return 0.0;
+    return inst->params[index];
+}
+
+XG_API int32_t xg_myzel_set_stage(xg_myzel_t* inst,
+                                  uint32_t slot,
+                                  int32_t kind_index,
+                                  double strength,
+                                  double x,
+                                  double y)
+{
+    if (! inst || ! inst->proc) return XG_ERR_INVALID_ARG;
+    if (slot >= kMyzelMaxStages) return XG_ERR_OUT_OF_RANGE;
+    if (kind_index < -1 || kind_index >= static_cast<int32_t> (kMyzelOrganKindCount))
+        return XG_ERR_OUT_OF_RANGE;
+    inst->stages[slot].kind = kind_index;
+    inst->stages[slot].strength = std::isfinite (strength) ? std::clamp (strength, 0.0, 1.0) : 0.0;
+    inst->stages[slot].x = std::isfinite (x) ? std::clamp (x, 0.0, 1.0) : 0.5;
+    inst->stages[slot].y = std::isfinite (y) ? std::clamp (y, 0.0, 1.0) : 0.5;
+    try { inst->pushStages(); } catch (...) { return XG_ERR_INTERNAL; }
+    return XG_OK;
+}
+
+XG_API void xg_myzel_note_on_hz(xg_myzel_t* inst, double hz, double velocity)
+{
+    if (! inst || ! inst->proc || ! std::isfinite (hz) || hz <= 0.0) return;
+    const double f = std::clamp (hz, 35.0, 8000.0);
+    const double v = std::isfinite (velocity) ? std::clamp (velocity, 0.05, 1.0) : 0.8;
+    inst->params[0] = 1.0; // active
+    inst->params[2] = f;   // frequency
+    inst->params[17] = f;  // ballToneHz
+    inst->params[18] = 1.0;// ballToneGate
+    inst->params[4] = std::max (inst->params[4], 0.35 + 0.65 * v);
+    inst->msgNoteOn.o[0].second.n = 1.0;
+    inst->msgNoteOn.o[1].second.n = f;
+    inst->msgNoteOn.o[2].second.n = f;
+    inst->msgNoteOn.o[3].second.n = 1.0;
+    inst->msgNoteOn.o[4].second.n = inst->params[4];
+    inst->proc->portMessageParsed (inst->msgNoteOn, inst->renderedFrames);
+}
+
+XG_API void xg_myzel_note_bend_hz(xg_myzel_t* inst, double hz)
+{
+    if (! inst || ! inst->proc || ! std::isfinite (hz) || hz <= 0.0) return;
+    const double f = std::clamp (hz, 35.0, 8000.0);
+    inst->params[2] = f;
+    inst->params[17] = f;
+    inst->msgNoteBend.o[0].second.n = f;
+    inst->msgNoteBend.o[1].second.n = f;
+    inst->proc->portMessageParsed (inst->msgNoteBend, inst->renderedFrames);
+}
+
+XG_API void xg_myzel_note_off(xg_myzel_t* inst)
+{
+    if (! inst || ! inst->proc) return;
+    inst->params[0] = 0.0;
+    inst->params[18] = 0.0;
+    inst->proc->portMessageParsed (inst->msgNoteOff, inst->renderedFrames);
+}
+
+XG_API void xg_myzel_process_stereo(xg_myzel_t* inst,
+                                    float* out_l,
+                                    float* out_r,
+                                    uint32_t num_frames)
+{
+    if (! inst || ! inst->proc || ! out_l || num_frames == 0u) return;
+    uint32_t done = 0u;
+    while (done < num_frames)
+    {
+        if (inst->outCursor >= static_cast<uint32_t> (xg::kQuantum))
+            inst->renderOneQuantum();
+        const uint32_t avail = static_cast<uint32_t> (xg::kQuantum) - inst->outCursor;
+        const uint32_t chunk = std::min (num_frames - done, avail);
+        std::memcpy (out_l + done, inst->outBus.ch (0) + inst->outCursor, chunk * sizeof (float));
+        if (out_r)
+            std::memcpy (out_r + done, inst->outBus.ch (1) + inst->outCursor, chunk * sizeof (float));
+        inst->outCursor += chunk;
+        done += chunk;
+    }
+}
+
+XG_API size_t xg_myzel_state_byte_size(void)
+{
+    return kMyzelStateBytes;
+}
+
+XG_API int32_t xg_myzel_save_state(const xg_myzel_t* inst,
+                                   void* out_buf,
+                                   size_t buf_size,
+                                   size_t* out_written)
+{
+    if (out_written) *out_written = 0;
+    if (! inst || ! out_buf) return XG_ERR_INVALID_ARG;
+    if (buf_size < kMyzelStateBytes) return XG_ERR_BUFFER_TOO_SMALL;
+
+    auto* dst = static_cast<uint8_t*> (out_buf);
+    std::memset (dst, 0, kMyzelStateBytes);
+    dst[0] = 'X'; dst[1] = 'M'; dst[2] = 'Y'; dst[3] = 'Z';
+    writeU32LE (dst + 4, 1u);
+    writeU32LE (dst + 8, kMyzelParamCount);
+    writeU32LE (dst + 12, kMyzelMaxStages);
+
+    size_t off = 16;
+    for (uint32_t i = 0; i < kMyzelParamCount; ++i)
+    {
+        writeF64LE (dst + off, inst->params[i]);
+        off += 8;
+    }
+    for (uint32_t s = 0; s < kMyzelMaxStages; ++s)
+    {
+        writeU32LE (dst + off, static_cast<uint32_t> (inst->stages[s].kind));
+        writeU32LE (dst + off + 4, 0u);
+        writeF64LE (dst + off + 8, inst->stages[s].strength);
+        writeF64LE (dst + off + 16, inst->stages[s].x);
+        writeF64LE (dst + off + 24, inst->stages[s].y);
+        off += 32;
+    }
+    writeU32LE (dst + off, fnv1a32 (dst, off));
+    if (out_written) *out_written = kMyzelStateBytes;
+    return XG_OK;
+}
+
+XG_API int32_t xg_myzel_load_state(xg_myzel_t* inst,
+                                   const void* data,
+                                   size_t data_size)
+{
+    if (! inst || ! data) return XG_ERR_INVALID_ARG;
+    if (data_size < kMyzelStateBytes) return XG_ERR_PARSE;
+    const auto* src = static_cast<const uint8_t*> (data);
+    if (src[0] != 'X' || src[1] != 'M' || src[2] != 'Y' || src[3] != 'Z') return XG_ERR_PARSE;
+    if (readU32LE (src + 4) != 1u) return XG_ERR_PARSE;
+
+    const size_t checksumOff = kMyzelStateBytes - 4;
+    if (fnv1a32 (src, checksumOff) != readU32LE (src + checksumOff))
+        return XG_ERR_PARSE;
+
+    size_t off = 16;
+    for (uint32_t i = 0; i < kMyzelParamCount; ++i)
+    {
+        const double v = readF64LE (src + off);
+        off += 8;
+        if (std::isfinite (v))
+            xg_myzel_set_param (inst, i, v);
+    }
+    for (uint32_t s = 0; s < kMyzelMaxStages; ++s)
+    {
+        const int32_t kind = static_cast<int32_t> (readU32LE (src + off));
+        const double strength = readF64LE (src + off + 8);
+        const double x = readF64LE (src + off + 16);
+        const double y = readF64LE (src + off + 24);
+        off += 32;
+        if (kind >= -1 && kind < static_cast<int32_t> (kMyzelOrganKindCount))
+            xg_myzel_set_stage (inst, s, kind, strength, x, y);
+    }
     return XG_OK;
 }
 

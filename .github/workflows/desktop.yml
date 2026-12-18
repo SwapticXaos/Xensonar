@@ -49,6 +49,12 @@ jobs:
           cmake -S native/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID"
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
+      - name: build + verify XenSonar.clap (PsyLab + Myzel-G)
+        run: |
+          cmake -S native/plugin/clap -B build-clap -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-clap --parallel
+          ./build/graph/xg_core_abi_and_clap build-clap/XenSonar.clap
+          tar -czf XenSonar-CLAP-Linux-x86_64.tar.gz -C build-clap XenSonar.clap
       - name: self-test (headless display, dummy JACK device, LV2 insert)
         run: |
           sudo apt-get install -y xvfb xauth dbus-daemon jackd2 lsp-plugins-lv2
@@ -257,6 +263,7 @@ jobs:
           path: |
             XenSonar-Desktop-*
             XenSonar-Update-*
+            XenSonar-CLAP-*
             update-manifest.json
             selftest_linux*.txt
             start_linux*.log
@@ -288,6 +295,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S native/plugin/clap -B build-clap -G "Visual Studio 17 2022" -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-clap --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path build-clap/Release/XenSonar.clap -DestinationPath XenSonar-CLAP-Windows-x64.zip -Force
       - name: start test (the app starts, the page loads; report written to a file, a GUI app has no console)
         shell: pwsh
         run: |
@@ -327,6 +339,7 @@ jobs:
           path: |
             XenSonar-Desktop-Windows-Setup.exe
             XenSonar-Desktop-Windows-Portable.zip
+            XenSonar-CLAP-Windows-x64.zip
             selftest_windows.txt
           retention-days: 14
 
@@ -346,6 +359,10 @@ jobs:
           BUILD_ID="$(date -u +%Y%m%d.%H%M).r${{ github.run_number }}.${GITHUB_SHA::7}"
           cmake -S native/desktop -B build -G Xcode -DXEN_JUCE_TAG=$JUCE_TAG -DXEN_BUILD_ID="$BUILD_ID" "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
           cmake --build build --config Release --parallel -- -quiet
+          cmake -S native/plugin/clap -B build-clap -G Xcode "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build build-clap --config Release --parallel -- -quiet
+          codesign --force --deep --sign - build-clap/Release/XenSonar.clap
+          ditto -c -k --sequesterRsrc --keepParent build-clap/Release/XenSonar.clap XenSonar-CLAP-macOS-universal.zip
       - name: start test (the app starts, the page loads)
         run: |
           XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=3000 XEN_DESKTOP_SELFTEST_OUT=$PWD/selftest_macos.txt XEN_DESKTOP_LOG=$PWD/desktop_macos.log \
@@ -384,6 +401,7 @@ jobs:
           name: desktop-macos
           path: |
             XenSonar-Desktop-macOS.dmg
+            XenSonar-CLAP-macOS-universal.zip
             selftest_macos.txt
           retention-days: 14
 
@@ -430,7 +448,7 @@ jobs:
           # Keep stable latest/download aliases alongside the versioned Linux filenames
           for f in XenSonar-Desktop-*-Linux-amd64.deb; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-amd64.deb; done
           for f in XenSonar-Desktop-*-Linux-x86_64.tar.gz; do [ -f "$f" ] && cp "$f" XenSonar-Desktop-Linux-x86_64.tar.gz; done
-          sha256sum XenSonar-Desktop-* XenSonar-Update-* update-manifest.json > SHA256SUMS.txt
+          sha256sum XenSonar-Desktop-* XenSonar-Update-* XenSonar-CLAP-* update-manifest.json > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: build provenance (each file tied to this repository, workflow and commit)
         if: steps.rel.outputs.should_publish == 'true'
@@ -439,6 +457,7 @@ jobs:
           subject-path: |
             dist/XenSonar-Desktop-*
             dist/XenSonar-Update-*
+            dist/XenSonar-CLAP-*
             dist/update-manifest.json
       - name: publish
         if: steps.rel.outputs.should_publish == 'true'
@@ -463,6 +482,8 @@ jobs:
           Runs on a bundled Pro-Audio Chromium shell (60/120 FPS Skia GPU + SharedArrayBuffer) backed by the C++20 Studio Engine (VST3/LV2 hosting, multi-core DSP, native libFLAC), keeping all settings & projects.
           **Lightweight Linux Updates:** Once installed, open **Native ▾ → Updates** inside XenSonar to install future updates in-place (**~1.5 MB** Web Delta or **~14 MB** Engine Delta, verified by SHA-256) without re-downloading the Chromium runtime.
           For package installers (system-wide): ${LINUX_DEB}.
+
+          **DAW Plug-in Bundle (CLAP 1.2):** XenSonar.clap (Linux/Windows/macOS) bundles both **XenSonar PsyLab** and **XenSonar Myzel-G** directly from the shared C++20 audio core with per-note microtonal tuning (`CLAP_NOTE_EXPRESSION_TUNING`) and DAW preset recall.
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;

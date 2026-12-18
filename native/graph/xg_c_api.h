@@ -47,7 +47,8 @@ enum xg_capability_bits_t {
     XG_CAP_STRETCH         = 1u << 3,
     XG_CAP_MORPH           = 1u << 4,
     XG_CAP_SPECTROGRAM     = 1u << 5,
-    XG_CAP_SIMD_FFT        = 1u << 6
+    XG_CAP_SIMD_FFT        = 1u << 6,
+    XG_CAP_MYZEL           = 1u << 7
 };
 
 enum xg_param_curve_t {
@@ -64,6 +65,7 @@ enum xg_stretch_flags_t {
 
 typedef struct xg_engine_s xg_engine_t;
 typedef struct xg_psylab_s xg_psylab_t;
+typedef struct xg_myzel_s  xg_myzel_t;
 
 typedef struct xg_psylab_param_info_t {
     uint32_t    index;
@@ -76,6 +78,8 @@ typedef struct xg_psylab_param_info_t {
     double      default_val;
     uint32_t    curve; /* xg_param_curve_t */
 } xg_psylab_param_info_t;
+
+typedef xg_psylab_param_info_t xg_myzel_param_info_t;
 
 typedef struct xg_stretch_params_t {
     double   sample_rate;
@@ -154,6 +158,43 @@ XG_API int32_t      xg_psylab_save_state(const xg_psylab_t* inst,
 XG_API int32_t      xg_psylab_load_state(xg_psylab_t* inst,
                                          const void* data,
                                          size_t data_size);
+
+/* ------------------------------------------------------------------ Myzel-G Spatial Organ / Cosmos */
+
+XG_API uint32_t     xg_myzel_param_count(void);
+XG_API int32_t      xg_myzel_param_info(uint32_t index, xg_myzel_param_info_t* out_info);
+XG_API uint32_t     xg_myzel_organ_kind_count(void);
+XG_API const char*  xg_myzel_organ_kind_name(uint32_t kind_index);
+
+XG_API xg_myzel_t*  xg_myzel_create(double sample_rate);
+XG_API void         xg_myzel_destroy(xg_myzel_t* inst);
+XG_API void         xg_myzel_reset(xg_myzel_t* inst);
+
+/* RT-safe (zero heap allocation after create): */
+XG_API int32_t      xg_myzel_set_param(xg_myzel_t* inst, uint32_t index, double value);
+XG_API double       xg_myzel_get_param(const xg_myzel_t* inst, uint32_t index);
+XG_API int32_t      xg_myzel_set_stage(xg_myzel_t* inst,
+                                       uint32_t slot,
+                                       int32_t kind_index,
+                                       double strength,
+                                       double x,
+                                       double y);
+XG_API void         xg_myzel_note_on_hz(xg_myzel_t* inst, double hz, double velocity);
+XG_API void         xg_myzel_note_bend_hz(xg_myzel_t* inst, double hz);
+XG_API void         xg_myzel_note_off(xg_myzel_t* inst);
+XG_API void         xg_myzel_process_stereo(xg_myzel_t* inst,
+                                            float* out_l,
+                                            float* out_r,
+                                            uint32_t num_frames);
+
+XG_API size_t       xg_myzel_state_byte_size(void);
+XG_API int32_t      xg_myzel_save_state(const xg_myzel_t* inst,
+                                        void* out_buf,
+                                        size_t buf_size,
+                                        size_t* out_written);
+XG_API int32_t      xg_myzel_load_state(xg_myzel_t* inst,
+                                        const void* data,
+                                        size_t data_size);
 
 /* ------------------------------------------------------------------ Offline DSP Kernels */
 

@@ -107,7 +107,8 @@
       "id": "js-009b-xen-dsp-primitives",
       "oct28_section": null,
       "files": [
-        "src/audio/00_dsp_primitives.js"
+        "src/audio/00_dsp_primitives.js",
+        "src/audio/00b_wasm_core_bridge.js"
       ]
     },
     {

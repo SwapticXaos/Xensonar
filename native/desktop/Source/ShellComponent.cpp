@@ -296,7 +296,9 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                           + ", forceOff: " + (forceWeb ? "true" : "false")
                           + ", defaultOn: " + (defaultNative ? "true" : "false")
                           + ", asyncLargePcm: true"
-                          + ", worklets: " + (NativeAudioHost::hasWorklets() ? "true" : "false") + " };\n";
+                          + ", worklets: " + (NativeAudioHost::hasWorklets() ? "true" : "false")
+                          + ", nativeWorklets: " + juce::String ((int) NativeAudioHost::nativeWorkletCount())
+                          + ", jscWorklets: " + (NativeAudioHost::hasJscWorklets() ? "true" : "false") + " };\n";
     const auto transport = juce::String::fromUTF8 (BinaryData::native_audio_transport_js, BinaryData::native_audio_transport_jsSize);
     const auto shim = juce::String::fromUTF8 (BinaryData::native_audio_shim_js, BinaryData::native_audio_shim_jsSize);
     auto info = [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)

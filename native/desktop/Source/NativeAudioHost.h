@@ -44,7 +44,10 @@ public:
     juce::int64 getDeviceSamples() const          { return deviceSamples.load (std::memory_order_relaxed); }
     juce::int64 getBusyMicros() const             { return busyMicros.load (std::memory_order_relaxed); }
     bool isInCallback() const                     { return audioInside.load(); }
-    static bool hasWorklets()                     { return XG_HAVE_JSC != 0; }
+    // CORE-ABI-01: 13 core XenSonar AudioWorklets run natively in C++20 on all OSes (incl. Windows without JSC).
+    static bool hasWorklets()                     { return true; }
+    static bool hasJscWorklets()                  { return XG_HAVE_JSC != 0; }
+    static uint32_t nativeWorkletCount()          { return 13u; }
     juce::uint64 getBurstClamps() const           { return burstClamps.load (std::memory_order_relaxed); }
     juce::uint64 getOverruns() const              { return overruns.load (std::memory_order_relaxed); }
     double takeMaxBlockMs()                       { return maxBlockMs.exchange (0.0, std::memory_order_relaxed); }

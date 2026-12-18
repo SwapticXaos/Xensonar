@@ -7,6 +7,7 @@
  *   - Zero heap allocations inside process(). */
 
 #include "clap_min_abi.h"
+#include "xensonar_clap_internal.h"
 #include "xg_c_api.h"
 
 #include <algorithm>
@@ -633,13 +634,6 @@ const clap_plugin_descriptor_t kPluginDescriptor = {
     kPluginFeatures
 };
 
-uint32_t CLAP_ABI factoryGetPluginCount (const clap_plugin_factory_t*) { return 1u; }
-
-const clap_plugin_descriptor_t* CLAP_ABI factoryGetPluginDescriptor (const clap_plugin_factory_t*, uint32_t index)
-{
-    return index == 0u ? &kPluginDescriptor : nullptr;
-}
-
 const clap_plugin_t* CLAP_ABI factoryCreatePlugin (const clap_plugin_factory_t*,
                                                    const clap_host_t* host,
                                                    const char* plugin_id)
@@ -665,6 +659,27 @@ const clap_plugin_t* CLAP_ABI factoryCreatePlugin (const clap_plugin_factory_t*,
     inst->plugin.get_extension = pluginGetExtension;
     inst->plugin.on_main_thread = pluginOnMainThread;
     return &inst->plugin;
+}
+} // namespace
+
+namespace xensonar_clap
+{
+const clap_plugin_descriptor_t* psyLabDescriptor() noexcept { return &kPluginDescriptor; }
+
+const clap_plugin_t* createPsyLabPlugin (const clap_host_t* host) noexcept
+{
+    return factoryCreatePlugin (nullptr, host, kPluginId);
+}
+} // namespace xensonar_clap
+
+#ifndef XENSONAR_CLAP_BUNDLE
+namespace
+{
+uint32_t CLAP_ABI factoryGetPluginCount (const clap_plugin_factory_t*) { return 1u; }
+
+const clap_plugin_descriptor_t* CLAP_ABI factoryGetPluginDescriptor (const clap_plugin_factory_t*, uint32_t index)
+{
+    return index == 0u ? &kPluginDescriptor : nullptr;
 }
 
 const clap_plugin_factory_t kPluginFactory = {
@@ -693,3 +708,4 @@ CLAP_EXPORT extern const clap_plugin_entry_t clap_entry = {
     entryGetFactory
 };
 }
+#endif

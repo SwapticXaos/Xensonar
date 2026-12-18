@@ -100,6 +100,7 @@ void testDiscovery()
     check ((caps & XG_CAP_STRETCH) != 0, "cap: STRETCH");
     check ((caps & XG_CAP_MORPH) != 0, "cap: MORPH");
     check ((caps & XG_CAP_SPECTROGRAM) != 0, "cap: SPECTROGRAM");
+    check ((caps & XG_CAP_MYZEL) != 0, "cap: MYZEL");
 
     const uint32_t nWorklets = xg_native_worklet_count();
     check (nWorklets == 13u, "13 native C++ worklets exposed");
@@ -234,6 +235,56 @@ void testPsyLabDirectApi()
     xg_psylab_destroy (psy);
 }
 
+void testMyzelDirectApi()
+{
+    check (xg_myzel_param_count() == 28u, "Myzel-G exposes 28 parameters");
+    check (xg_myzel_organ_kind_count() == 11u, "Myzel-G exposes 11 spatial organ kinds");
+    check (std::strcmp (xg_myzel_organ_kind_name (0u), "resonator") == 0, "organ kind 0 is resonator");
+    check (xg_myzel_organ_kind_name (11u) == nullptr, "organ kind 11 returns nullptr");
+
+    for (uint32_t i = 0; i < 28u; ++i)
+    {
+        xg_myzel_param_info_t info {};
+        check (xg_myzel_param_info (i, &info) == XG_OK, "myzel param_info valid");
+        check (info.min_val < info.max_val, "myzel param min < max");
+        check (info.default_val >= info.min_val && info.default_val <= info.max_val, "myzel default in bounds");
+    }
+
+    xg_myzel_t* myz = xg_myzel_create (48000.0);
+    check (myz != nullptr, "xg_myzel_create succeeded");
+    check (xg_myzel_set_param (myz, 7u, 0.85) == XG_OK, "myzel set brightness");
+    check (xg_myzel_set_param (myz, 10u, 0.85) == XG_OK, "myzel set level");
+    check (xg_myzel_set_stage (myz, 0u, 0, 0.55, 0.6, 0.4) == XG_OK, "myzel set stage 0 resonator");
+    check (xg_myzel_set_stage (myz, 1u, 5, 0.35, 0.3, 0.7) == XG_OK, "myzel set stage 1 shimmer_delay");
+
+    xg_myzel_note_on_hz (myz, 275.0, 0.9); // microtonal 5/4 Just Intonation
+    std::vector<float> outL (8192, 0.0f), outR (8192, 0.0f);
+    xg_myzel_process_stereo (myz, outL.data(), outR.data(), 8192u);
+    check (allFinite (outL) && allFinite (outR), "Myzel-G stereo output finite");
+    check (computeRms (outL) > 0.01 && computeRms (outR) > 0.01, "Myzel-G produces audible stereo output");
+
+    xg_myzel_note_bend_hz (myz, 330.0);
+    std::vector<float> bL (512, 0.0f), bR (512, 0.0f);
+    xg_myzel_process_stereo (myz, bL.data(), bR.data(), 512u);
+    check (allFinite (bL) && computeRms (bL) > 0.01, "Myzel-G microtonal bend remains audible");
+
+    // Portable XMYZ state roundtrip + checksum guard
+    const size_t sz = xg_myzel_state_byte_size();
+    std::vector<uint8_t> blob (sz, 0u);
+    size_t written = 0;
+    check (xg_myzel_save_state (myz, blob.data(), blob.size(), &written) == XG_OK && written == sz,
+           "xg_myzel_save_state succeeded");
+
+    xg_myzel_t* myz2 = xg_myzel_create (48000.0);
+    check (xg_myzel_load_state (myz2, blob.data(), blob.size()) == XG_OK, "xg_myzel_load_state succeeded");
+    check (std::fabs (xg_myzel_get_param (myz2, 7u) - 0.85) < 1e-9, "Myzel-G state restored brightness");
+    blob[18] ^= 0x04u;
+    check (xg_myzel_load_state (myz2, blob.data(), blob.size()) == XG_ERR_PARSE, "Myzel-G corrupted state rejected");
+
+    xg_myzel_destroy (myz2);
+    xg_myzel_destroy (myz);
+}
+
 void testOfflineDspViaCAbi()
 {
     // 1. Stretch hybrid via C ABI + WASM flat bridge
@@ -349,10 +400,11 @@ void verifyClapEntry (const clap_plugin_entry_t* entry)
 
     const auto* factory = static_cast<const clap_plugin_factory_t*> (entry->get_factory (CLAP_PLUGIN_FACTORY_ID));
     check (factory != nullptr, "CLAP plugin factory resolved");
-    check (factory->get_plugin_count (factory) == 1u, "factory exposes 1 plugin");
+    const uint32_t pluginCount = factory->get_plugin_count (factory);
+    check (pluginCount >= 1u, "factory exposes at least 1 plugin");
 
     const clap_plugin_descriptor_t* desc = factory->get_plugin_descriptor (factory, 0u);
-    check (desc != nullptr && std::strcmp (desc->id, "com.xensonar.psylab") == 0, "plugin id is com.xensonar.psylab");
+    check (desc != nullptr && std::strcmp (desc->id, "com.xensonar.psylab") == 0, "plugin 0 id is com.xensonar.psylab");
 
     clap_host_t host {
         CLAP_VERSION_INIT, nullptr, "XenSonarTestHost", "XenSonar", "", "1.0",
@@ -463,6 +515,77 @@ void verifyClapEntry (const clap_plugin_entry_t* entry)
            "CLAP state roundtrip preserved automated Cutoff=3200 Hz");
     plug2->destroy (plug2);
 
+    // If unified XenSonar.clap bundle (2 plugins), also verify XenSonar Myzel-G ("com.xensonar.myzelg")!
+    if (pluginCount >= 2u)
+    {
+        const clap_plugin_descriptor_t* mDesc = factory->get_plugin_descriptor (factory, 1u);
+        check (mDesc != nullptr && std::strcmp (mDesc->id, "com.xensonar.myzelg") == 0, "plugin 1 id is com.xensonar.myzelg");
+        const clap_plugin_t* mPlug = factory->create_plugin (factory, &host, mDesc->id);
+        check (mPlug != nullptr && mPlug->init (mPlug), "Myzel-G CLAP create + init succeeded");
+
+        const auto* mParams = static_cast<const clap_plugin_params_t*> (mPlug->get_extension (mPlug, CLAP_EXT_PARAMS));
+        const auto* mState = static_cast<const clap_plugin_state_t*> (mPlug->get_extension (mPlug, CLAP_EXT_STATE));
+        check (mParams && mState && mParams->count (mPlug) == 32u, "Myzel-G CLAP exposes 32 params + state");
+
+        char stageTxt[64] {};
+        check (mParams->value_to_text (mPlug, 28u, 5.0, stageTxt, sizeof (stageTxt)) && std::strcmp (stageTxt, "shimmer_delay") == 0,
+               "Myzel-G Stage 1 organ value_to_text maps 5 -> shimmer_delay");
+
+        check (mPlug->activate (mPlug, 48000.0, 16u, 512u) && mPlug->start_processing (mPlug), "Myzel-G CLAP activate");
+
+        clap_event_param_value_t mEvBright {};
+        mEvBright.header = { sizeof (mEvBright), 0u, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0u };
+        mEvBright.param_id = 7u;
+        mEvBright.value = 0.88;
+
+        clap_event_note_t mEvOn {};
+        mEvOn.header = { sizeof (mEvOn), 0u, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_ON, 0u };
+        mEvOn.note_id = 7;
+        mEvOn.channel = 0;
+        mEvOn.key = 57;
+        mEvOn.velocity = 0.9;
+
+        clap_event_note_expression_t mEvTune {};
+        mEvTune.header = { sizeof (mEvTune), 32u, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0u };
+        mEvTune.expression_id = CLAP_NOTE_EXPRESSION_TUNING;
+        mEvTune.note_id = 7;
+        mEvTune.channel = 0;
+        mEvTune.key = 57;
+        mEvTune.value = 2.5; // microtonal +2.5 semitones
+
+        MemEvents mEvs;
+        mEvs.items = { &mEvBright.header, &mEvOn.header, &mEvTune.header };
+        clap_input_events_t mIn { &mEvs, MemEvents::sizeFn, MemEvents::getFn };
+
+        std::vector<float> mOutL (8192, 0.0f), mOutR (8192, 0.0f);
+        float* mPtrs[2] = { mOutL.data(), mOutR.data() };
+        clap_audio_buffer_t mAudio { mPtrs, nullptr, 2u, 0u, 0u };
+        clap_process_t mProc {};
+        mProc.frames_count = 8192u;
+        mProc.audio_outputs = &mAudio;
+        mProc.audio_outputs_count = 1u;
+        mProc.in_events = &mIn;
+
+        check (mPlug->process (mPlug, &mProc) == CLAP_PROCESS_CONTINUE, "Myzel-G CLAP process block 1");
+        check (allFinite (mOutL) && allFinite (mOutR) && computeRms (mOutL) > 0.01, "Myzel-G CLAP audible stereo PCM");
+
+        MemStream mMs;
+        clap_ostream_t mOs { &mMs, MemStream::writeFn };
+        check (mState->save (mPlug, &mOs) && mMs.bytes.size() == xg_myzel_state_byte_size(), "Myzel-G CLAP state->save");
+        mPlug->stop_processing (mPlug);
+        mPlug->deactivate (mPlug);
+        mPlug->destroy (mPlug);
+
+        const clap_plugin_t* mPlug2 = factory->create_plugin (factory, &host, mDesc->id);
+        check (mPlug2 && mPlug2->init (mPlug2), "Myzel-G CLAP second instance");
+        clap_istream_t mIs { &mMs, MemStream::readFn };
+        check (mState->load (mPlug2, &mIs), "Myzel-G CLAP state->load");
+        double restoredBright = 0.0;
+        check (mParams->get_value (mPlug2, 7u, &restoredBright) && std::fabs (restoredBright - 0.88) < 1e-6,
+               "Myzel-G CLAP state preserved brightness=0.88");
+        mPlug2->destroy (mPlug2);
+    }
+
     entry->deinit();
 }
 } // namespace
@@ -472,6 +595,7 @@ int main (int argc, char** argv)
     testDiscovery();
     testLiveGraphEngineParityAcrossBlockSizes();
     testPsyLabDirectApi();
+    testMyzelDirectApi();
     testOfflineDspViaCAbi();
 
 #if XG_HAVE_DLOPEN
