@@ -21,12 +21,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
   await e.runEdit('copy');e.doc=C.setSelection(e.doc,n/2,n);e.applySelection?.();
  });
  const panel=p.locator('[data-xwe-structure]');await panel.getByText('Extract Structure',{exact:true}).click();
- await panel.getByLabel('Bars per passage').selectOption('2');await panel.getByLabel('Structure mode').selectOption('groove');await panel.locator('.xwe-structure-bars summary').click();await panel.getByLabel('Bar 2 mode',{exact:true}).selectOption('fracture');
+ await panel.getByLabel('Processing path').selectOption('hybrid');await panel.getByLabel('Cross-breed mode').selectOption('shatter');await panel.getByLabel('Bars per passage').selectOption('2');await panel.getByLabel('Structure mode').selectOption('groove');await panel.locator('.xwe-structure-bars summary').click();await panel.getByLabel('Bar 2 mode',{exact:true}).selectOption('fracture');await panel.getByLabel('Bar 1 spectral depth',{exact:true}).selectOption('0');
  const click=name=>panel.getByRole('button',{name,exact:true}).click();
- await click('Preview');await p.waitForFunction(()=>!!__E.structureNode);
+ await click('Preview');await p.waitForFunction(()=>!!__E.structureNode||__E.structureUI.info.textContent.includes('failed'));console.log(await panel.locator('[data-xwe-structure-info]').innerText());
  assert.match(await panel.innerText(),/target slices/);
  assert.ok(await p.evaluate(()=>__E.structureCache.result.stats.plan.every((v,i)=>v.mode===(i<16?'groove':'fracture'))));
- await click('Before');await p.evaluate(()=>window.__preview=__E.structureCache.result.channels[0].slice());await click('Apply structure');
+ await click('Before');await p.evaluate(()=>window.__preview=__E.structureCache.result.channels[0].slice());await click('Apply');
  await p.waitForFunction(()=>__E.structureUI.info.textContent.includes('Applied.'));
  assert.ok(await p.evaluate(()=>__E.doc.channels[0].every((v,i)=>v===(i<__orig.length/2?__orig[i]:__preview[i-__orig.length/2]))));
  await p.evaluate(()=>__E.runEdit('undo'));await p.waitForTimeout(400);

@@ -1,48 +1,83 @@
 # Extract Structure
 
-Im Wave Editor unter **Edit Audio** eine Phrase markieren und **Copy** wählen.
-Dann die zweite Phrase markieren und **Extract Structure** öffnen. Die Kopie
-gibt das Muster vor. Die neue Phrase besteht ausschließlich aus Ausschnitten
-der zweiten Auswahl. Die Kopie bleibt für weitere Versuche verfügbar.
+Unter **Wave Editor → Edit Audio** die Vorlage markieren und **Copy** wählen.
+Anschließend das Ziel markieren und **Extract Structure** öffnen. Am besten
+mit zwei gleich langen Phrasen beginnen, etwa vier Takten Drums und vier
+Takten Bass. Die Markierung bestimmt die Ausgabelänge. Die Kopie bleibt
+für weitere Versuche verfügbar.
+
+## Welcher Weg passt zur Aufnahme?
+
+| Verarbeitung | Arbeitsweise | Typischer Einsatz |
+|---|---|---|
+| Arrange | Spielt vorhandene Ausschnitte in ihrer eigenen Tonhöhe ab. | Eine neue Figur aus den Tönen des Ziels bauen. |
+| Spectral | Analysiert die Vorlage in kurzen Zeitfenstern ohne festes Taktraster. | Einem gehaltenen Klang eine neue Melodie oder Textur geben. |
+| Hybrid | Ordnet zuerst die Ausschnitte an und formt dann das Ergebnis spektral. | Zwischen Originaltönen und neu gebildeten Klängen wechseln. |
+
+**Swap A ↔ B** vertauscht die Rollen. Das Klangmaterial kommt dann aus der
+Kopie. Das Ergebnis wird weiter in die Markierung geschrieben. Ohne Swap
+verwendet Arrange ausschließlich Samples des Ziels. Im spektralen Cross-Breed
+können Anschläge und Klanganteile der Vorlage selbst hörbar werden.
 
 ## Ein Beispiel mit vier Takten
 
-1. Vier Takte eines Drumloops kopieren und vier Takte einer Basslinie markieren.
-2. **4 bars** und **16 steps/bar** für Sechzehntel im Viervierteltakt einstellen.
-   Für Triolen eignen sich 12 Schritte. Unterschiedliche Tempi sind möglich.
-   Anfang und Ende beider Auswahlen sollten genau auf den Taktgrenzen liegen.
-3. **Groove** wählen. Unter **Arrange individual bars** für den dritten Takt
-   **Mosaic** und für den letzten Takt **Fracture** einstellen.
-4. **Preview** hören und mit **Before** synchron zur Zielphrase zurückschalten.
-   Die Höhe der Balken folgt den kopierten Akzenten. Dieselbe Farbe bezeichnet
-   denselben Zielausschnitt. Unterteilungen zeigen Wiederholungen, weiße
-   Unterstreichungen einen rückwärts gestarteten Schritt.
-5. Mit **New variation** weitere Zuordnungen ausprobieren. Die Nummer und die
-   gleichen Einstellungen erzeugen bei identischem Audiomaterial dasselbe
-   Ergebnis. **Apply structure** übernimmt die Fassung als einen Undo-Schritt.
+1. Einen Drumloop kopieren und eine Basslinie markieren. **Hybrid**, **4 bars**
+   und **16 steps/bar** wählen. Das ergibt Sechzehntel im Viervierteltakt.
+   Für Triolen eignen sich 12 Schritte.
+2. **Groove** als Hauptmuster wählen und **Transient Shatter** als Spektraleffekt.
+3. Unter **Arrange individual bars** die Spektraltiefe für Takt 1 und 2
+   auf 0 % setzen. Für Takt 3 **Mosaic** mit 25 % einstellen und im letzten
+   Takt **Fracture** mit 100 % verwenden. **Depth** übernimmt den globalen
+   Wert **Spectral depth**.
+4. Über **Preview** hören und mit **Before** synchron zur Zielphrase
+   zurückschalten. **Level-match A/B** gleicht nur beim Abhören den
+   Effektivwert an. **Difference** spielt die Änderung gegenüber der Auswahl.
+5. Die Balkenhöhe folgt den Akzenten. Dieselbe Farbe bezeichnet denselben
+   Ausschnitt. Unterteilungen zeigen Wiederholungen, weiße Unterstreichungen
+   einen rückwärts gestarteten Schritt. **New variation** probiert andere
+   Zuordnungen. Dieselbe Nummer liefert bei identischen Einstellungen und
+   gleichem Audiomaterial dasselbe Ergebnis.
+6. **Apply** übernimmt die Fassung als einen Undo-Schritt. Offene Effekte
+   vorher anwenden oder entfernen. Die endgültige Mischung mit dem
+   ursprünglichen Ziel regelt **Mix**.
 
-## Modi
+## Arrangement
 
-- **Groove** orientiert sich an der Position im Ziel. Lücken im Ziel werden
-  bei Bedarf mit dem nächsten aktiven Ausschnitt besetzt. Pausen der Vorlage
-  bleiben im bearbeiteten Signal frei.
+- **Groove** folgt der Reihenfolge des Ziels. Bei Lücken greift es auf nahe
+  aktive Ausschnitte zurück. Pausen der Vorlage bleiben frei.
 - **Mosaic** vergleicht Akzent, Anschlag, relative Tonhöhe und Helligkeit.
-  Ähnliche Gesten der Vorlage rufen denselben Zielausschnitt erneut auf.
-- **Contour** sucht vorhandene Zielnoten entsprechend der relativen Tonhöhe
-  in der Vorlage. Am besten mit einstimmigen, klar getrennten Noten. Bei
-  fehlender Tonhöhenerkennung helfen die übrigen Klangmerkmale. Akkorde
-  werden nicht in Einzelstimmen zerlegt.
+  Ähnliche Gesten rufen denselben Zielausschnitt erneut auf.
+- **Contour** sucht vorhandene Zielnoten anhand der relativen Tonhöhe der
+  Vorlage. Am besten mit einstimmigen, klar getrennten Noten. Bei unsicherer
+  Tonhöhenerkennung helfen die übrigen Klangmerkmale.
 - **Fracture** baut aus Akzenten kurze Wiederholungen, Richtungswechsel
   und neu kombinierte Fragmente.
 
-**Timing** bewegt die Einsätze vom geraden Raster zum Timing der Vorlage.
+**Timing** bewegt Einsätze vom geraden Raster zum Timing der Vorlage.
 **Accents** steuert die Übernahme der Lautstärkeverhältnisse und der
-Artikulation innerhalb eines Schritts. **Wet** mischt mit der ursprünglichen
-Zielauswahl. Bei null Prozent bleibt diese unverändert.
+Artikulation innerhalb eines Schritts. Die Taktzahl wird vorgegeben.
+Ein Schritt braucht mindestens 22 ms. Bei tiefem Bass eine gröbere
+Auflösung wählen. Die Töne werden bei Bedarf überblendet wiederholt.
+Bei L+R gelten dieselben Schnittpunkte und Abspielrichtungen für beide Kanäle.
 
-Die Taktzahl wird vorgegeben. Ein Schritt muss in beiden Auswahlen mindestens
-22 ms lang sein. Bei sehr kurzen Schritten oder tiefen Basstönen eine gröbere
-Auflösung wählen. Die Wiedergabe der Ausschnitte erfolgt in Originaltonhöhe.
-Längere Schritte verwenden bei Bedarf überblendete Wiederholungen. Länge,
-Samplerate und Kanalzahl des Ziels bleiben erhalten. Bei L+R werden beide
-Kanäle mit denselben Schnittpunkten, Abspielrichtungen und Pegeln verarbeitet.
+## Spektrale Bearbeitung
+
+| Modus | Wirkung |
+|---|---|
+| Groove & Slice Re-Map | Im reinen Spektralweg erkennt und sortiert er Ereignisse frei. Im Hybridweg bleibt die Taktfolge erhalten und sechs Frequenzbereiche folgen der Dynamik der Vorlage. |
+| Harmonic Skeleton Morph | Verschiebt zusammengehörige Teiltöne in Richtung der erkannten Melodie oder Harmonie. |
+| Spectral Cross-Breed | Verbindet Formanten, tonale Anteile und Anschläge beider Aufnahmen. |
+| Psychedelic Halo | Formt aus Rauschanteilen gestimmte Resonanzen. |
+| Transient Shatter & Melt | Löst mit Anschlägen gehaltene Klangfragmente und Nachklänge aus. |
+| Counterpoint & Mirror | Spiegelt harmonische Bewegungen und betont leise Stellen der Vorlage. |
+
+**Structure** bestimmt den Einfluss der Vorlage, **Harmony / Warp** die
+harmonische Verschiebung oder Verschmelzung. **Halo & Infill** ergänzt
+Resonanzen und **Xen-Orbit** bewegt höhere Frequenzbereiche im Stereobild.
+**Grid: Live Room** richtet unterstützte Zieltonhöhen am aktiven Raster aus.
+
+**Fit: Stretch** verteilt die Vorlage über die Auswahl. **Loop** wiederholt
+sie, **1:1** folgt der Originalzeit. Die Spektralwege sind auf 90 Sekunden
+pro Passage begrenzt. Die Tonhöhenanalyse trennt keine einzelnen Instrumente
+eines fertigen Mixes. Für dichte Akkorde zuerst eine geringe Spektraltiefe
+und einen Vergleich mit der Originalfassung wählen.

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 require('../src/post-oct/015c-xen-wave-structure-w01.js');
-const run=globalThis.__XenStructure,sr=48000;
+const run=globalThis.__XenWaveStructureDSP.arrangeStructure,sr=48000;
 function line(notes,rate=sr,seconds=.24,offset=0){
  const n=Math.round(rate*seconds);
  return Float32Array.from({length:notes.length*n},(_,i)=>{
@@ -60,4 +60,68 @@ test('Bar arrangement switches algorithms only at the requested bar line',()=>{
  assert.ok(plan.slice(0,4).every(s=>s.mode==='groove'&&s.repeats===1));
  assert.ok(plan.slice(4).every(s=>s.mode==='fracture'));
  assert.ok(plan.slice(4).some(s=>s.repeats>1));
+});
+
+const dsp=globalThis.__XenWaveStructureDSP;
+const blend={route:'hybrid',mode:'shatter',blueprintSampleRate:32000,edgeBlend:true,
+ arrangement:{cells:8,mode:'mosaic',barModes:['contour','fracture'],depths:[0,1]}};
+test('Hybrid retains native notes in a dry bar and the same arrangement under spectral processing',()=>{
+ const native=dsp.renderStructure([target],[copy],sr,{...blend,route:'arrange'});
+ const processed=dsp.renderStructure([target],[copy],sr,blend);
+ assert.deepEqual(processed.stats.plan,native.stats.plan);
+ const boundary=processed.stats.plan[4].a;
+ assert.deepEqual(processed.channels[0].subarray(0,boundary),native.channels[0].subarray(0,boundary));
+ assert.ok(processed.channels[0].some((v,i)=>i>boundary&&Math.abs(v-native.channels[0][i])>.001));
+ assert.equal(processed.channels[0][0],target[0]);
+ assert.equal(processed.channels[0].at(-1),target.at(-1));
+});
+test('Hybrid has a single dry/wet blend, with worker parity across channel counts',()=>{
+ const sandbox={};
+ new Function('globalThis',dsp.workerSource())(sandbox);
+ const worker=sandbox.__XenWaveStructureDSP.factory();
+ const stereo=[target,target.map(x=>-.4*x)];
+ const full=dsp.renderStructure(stereo,[copy],sr,blend);
+ const half=worker.renderStructure(stereo,[copy],sr,{...blend,mix:.5});
+ for(let c=0;c<2;c++)assert.ok(half.channels[c].every((v,i)=>Math.abs(v-(full.channels[c][i]+stereo[c][i])*.5)<1e-6));
+ assert.deepEqual(dsp.renderStructure(stereo,[copy],sr,{...blend,mix:0}).channels,stereo);
+});
+test('All spectral layers combine with the same plan, including time fit and role reversal',()=>{
+ const x=target.slice(0,24000),y=copy.slice(0,11400);
+ for(const [i,{id}] of dsp.MODES.entries()){
+  const opts={route:'hybrid',mode:id,fit:['tile','stretch','crop'][i%3],swap:i>=3,
+   arrangement:{mode:'groove',cells:4},blueprintSampleRate:32000};
+  const r=dsp.renderStructure([x],[y],sr,opts);
+  assert.equal(r.channels[0].length,x.length);
+  assert.ok(r.channels[0].every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+  assert.ok(r.channels[0].some(v=>Math.abs(v)>.001));
+  assert.equal(r.stats.plan.length,4);
+  assert.equal(r.stats.swapped,opts.swap);
+ }
+});
+test('Hybrid pitch transport follows a pulsed 440 Hz blueprint while retaining opposite stereo polarity',()=>{
+ const tone=Float32Array.from({length:sr*2},(_,i)=>.3*Math.sin(2*Math.PI*330*i/sr));
+ const guide=tone.map((_,i)=>i/sr%.5 < .22 ? .3*Math.sin(2*Math.PI*440*i/sr):0);
+ const result=dsp.renderStructure([tone,tone.map(v=>-v)],[guide],sr,{
+  route:'hybrid',mode:'skeleton',arrangement:{mode:'groove',cells:8},
+  depth:1,harmony:1,halo:0,orbit:0
+ });
+ const [x,y]=result.channels;
+ function power(hz){
+  let s=0,c=0;
+  for(let i=2400;i<8640;i++){
+   const a=2*Math.PI*hz*i/sr;
+   s+=Math.sin(a)*x[i];c+=Math.cos(a)*x[i];
+  }
+  return s*s+c*c;
+ }
+ assert.ok(power(440)>100*power(330),'blueprint exceeds the source by 20 dB');
+ let mid=0,side=0,on=0,off=0;
+ for(let i=0;i<x.length;i++){
+  mid+=(x[i]+y[i])**2;side+=(x[i]-y[i])**2;
+  const t=i/sr%.5;
+  if(t>.05&&t<.18)on+=x[i]**2;
+  if(t>.32&&t<.45)off+=x[i]**2;
+ }
+ assert.ok(mid<1e-6*side,'shift preserves the stereo phase difference');
+ assert.ok(on>100*off,'pulses remain separated');
 });
