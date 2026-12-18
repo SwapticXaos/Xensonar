@@ -88,3 +88,28 @@ sie, **1:1** folgt der Originalzeit. Die Spektralwege sind auf 90 Sekunden
 pro Passage begrenzt. Die Tonhöhenanalyse trennt keine einzelnen Instrumente
 eines fertigen Mixes. Für dichte Akkorde zuerst eine geringe Spektraltiefe
 und einen Vergleich mit der Originalfassung wählen.
+
+## Expression
+
+Unter der Wave **Expression** öffnen. **Original order** spielt das Ziel
+durchgehend und überträgt nur die gewählten Ausdrucksmerkmale. Bei Slices,
+Hybrid und Spectral greift Expression nach der jeweiligen Bearbeitung.
+**Mix** mischt das Ergebnis mit der unbearbeiteten Markierung.
+
+- **Volume** folgt der relativen Lautstärke der Vorlage. Negative Werte
+  senken das Ziel ab, wenn der Capture lauter wird.
+- **Melody** folgt der erkannten Tonhöhe. **Follow · target register**
+  orientiert sich an der mittleren Tonlage beider Phrasen, **Follow · capture
+  pitch** an der absoluten Frequenz. **Mirror** kehrt die Intervallrichtung
+  um. **Duet** mischt eine zweite Stimme zum Ausgangston.
+- **Bends** überträgt kleine Tonhöhenbewegungen um die lokale Tonmitte.
+  Für Vibrato auf einer eigenen Melodie mit **Melody** auf null beginnen.
+- **Brightness** folgt hellen und dunklen Momenten der Vorlage. **Pan**
+  folgt der Stereobalance, wenn beide Passagen stereo sind. Negative
+  Werte spiegeln die Bewegung bei Bends, Brightness und Pan.
+
+**Breathe**, **Sing**, **Duet**, **Answer** und **Vibrato** sind Startpunkte.
+**Reset** schaltet die Übertragung aus. Tonhöhen werden alle 10 ms über
+50-ms-Fenster geschätzt. Pro Fenster wird eine dominante Linie verfolgt.
+Bei mehrstimmigen Aufnahmen können die erkannten Töne zwischen Stimmen
+wechseln. Die Verschiebung ist auf eine Oktave in beide Richtungen begrenzt.

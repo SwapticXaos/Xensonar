@@ -139,3 +139,35 @@ test('Legato preserves a held bass phrase across grid boundaries and follows not
  const moving=run([notes],[bass],sr,{...opts,mode:'groove'});
  assert.deepEqual(moving.channels[0].slice(480,-480),notes.slice(480,-480));
 });
+
+test('Expression performs the captured pitch and relative volume on continuous material',()=>{
+ const x=Float32Array.from({length:sr*2},(_,i)=>.3*Math.sin(2*Math.PI*220*i/sr));
+ const guide=x.map((_,i)=>(i<sr ? .075 : .3)*Math.sin(2*Math.PI*(i<sr?330:440)*i/sr));
+ const expression={original:true,melody:1,volume:1,voice:'absolute'};
+ const sandbox={};
+ new Function('globalThis',dsp.workerSource())(sandbox);
+ const result=sandbox.__XenWaveStructureDSP.factory().renderStructure([x,x.map(v=>-v)],[guide],sr,{expression});
+ const [y,z]=result.channels;
+ assert.ok(y.every((v,i)=>Math.abs(v+z[i])<1e-6));
+ const levels=[];
+ for(const start of [0,sr]){
+  const frame=y.slice(start+5000,start+41000);
+  const hz=frame.reduce((sum,v,i)=>sum+(v>0&&frame[i-1]<=0),0)/.75;
+  assert.ok(Math.abs(hz-(start?440:330))<2);
+  levels.push(Math.sqrt(frame.reduce((sum,v)=>sum+v*v,0)/frame.length));
+ }
+ assert.ok(Math.abs(levels[1]/levels[0]-4)<.15);
+ assert.deepEqual(dsp.renderStructure([x],[guide],sr,{expression,mix:0}).channels,[x]);
+});
+
+test('Expression follows and reverses the captured stereo movement and retains hybrid planning',()=>{
+ const x=line([220,330,440,275]),left=x.map((v,i)=>i<x.length/2?v:.1*v),right=x.map((v,i)=>i<x.length/2?.1*v:v);
+ for(const pan of [-1,1]){
+  const [l,r]=dsp.renderStructure([x,x],[left,right],sr,{expression:{original:true,pan}}).channels;
+  const balance=(a,b)=>l.slice(a,b).reduce((s,v,i)=>s+v*v-r[i+a]**2,0);
+  assert.ok(pan*balance(0,x.length/2)>0&&pan*balance(x.length/2,x.length)<0);
+ }
+ const wet=dsp.renderStructure([target],[copy],sr,{...blend,expression:{colour:.8,bends:.8}});
+ assert.deepEqual(wet.stats.plan,dsp.previewArrangementPlan([target],[copy],sr,blend).plan);
+ assert.ok(wet.channels[0].every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+});

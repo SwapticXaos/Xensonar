@@ -3686,3 +3686,10 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
  cursor:pointer;
 }
 
+.xwe-expression{border-block:1px solid #31435b;padding:4px 6px}
+.xwe-expression summary{cursor:pointer;color:#76e5de;font:600 12px system-ui}
+.xwe-expression .xwe-str-row{margin:5px 0;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.xwe-expression label{display:flex;align-items:center;gap:4px;color:#cbd5e1}
+.xwe-expression .xwe-str-macro{flex:1 1 190px}
+.xwe-expression .xwe-str-macro input{flex:1;min-width:50px}
+.xwe-expression label:has(input:disabled){opacity:.5}

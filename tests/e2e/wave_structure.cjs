@@ -31,6 +31,13 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  await p.waitForFunction(()=>__E.structureUI.controls.flow.value==='81'&&__E.structureLivePlan?.plan?.length===32);
  await action('preview');await p.waitForFunction(()=>!!__E.structureNode);
  assert.ok(await p.evaluate(()=>JSON.stringify(__E.structureCache.result.stats.plan)===JSON.stringify(__E.structureLivePlan.plan)));
+ await action('preview');
+ const exp=p.locator('.xwe-expression:visible').first();
+ await exp.locator('summary').click();
+ await exp.getByRole('button',{name:'Duet',exact:true}).click();
+ await exp.getByLabel('Original order').check();
+ await action('preview');await p.waitForFunction(()=>!!__E.structureNode);
+ assert.ok(await p.evaluate(()=>__E.structureCache.result.stats.expression&&__E.structureCache.result.stats.voicedPercent>0));
  await action('before');await p.evaluate(()=>window.__preview=__E.structureCache.result.channels[0].slice());await action('apply');
  await p.waitForFunction(()=>__E.structureUI.info.textContent.includes('Applied.'));
  assert.ok(await p.evaluate(()=>__E.doc.channels[0].every((v,i)=>v===(i<__orig.length/2?__orig[i]:__preview[i-__orig.length/2]))));

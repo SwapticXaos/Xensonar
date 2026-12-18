@@ -1140,9 +1140,175 @@
      };
     }
 
+    // Track performance independently of the bar grid. Power is linked
+    // across channels, pitch is measured on the louder channel per frame.
+    function performanceFrames(channels,sr,trackPitch){
+      const n=channels[0].length,hop=Math.round(.01*sr),frames=[];
+      const stride=Math.max(1,Math.floor(sr/6000)),rate=sr/stride;
+      const span=Math.round(.05*rate),buf=new Float64Array(span);
+      const corr=new Float64Array(Math.ceil(rate/52)+2);
+      let total=0;
+      function fundamental(x,mid){
+        const start=clamp(mid-Math.floor(span/2)*stride,0,n-span*stride);
+        if(n<span*stride)return 0;
+        let mean=0;
+        for(let i=0;i<span;i++){
+          let v=0;
+          for(let j=0;j<stride;j++)v+=x[start+i*stride+j];
+          mean+=(buf[i]=v/stride)/span;
+        }
+        for(let i=0;i<span;i++)buf[i]-=mean;
+        let best=0;
+        for(let lag=2;lag<corr.length;lag++){
+          let xy=0,xx=0;
+          for(let i=lag;i<span;i++){
+            const l=buf[i-lag],r=buf[i];xy+=l*r;xx+=l*l+r*r;
+          }
+          corr[lag]=2*xy/(xx+1e-14);
+          if(lag>rate/1350&&corr[lag-1]>corr[lag])best=Math.max(best,corr[lag-1]);
+        }
+        for(let j=Math.max(3,Math.floor(rate/1350));j<corr.length-1;j++){
+          if(corr[j]<Math.max(.74,best*.94)||corr[j]<corr[j-1]||corr[j]<=corr[j+1])continue;
+          const offset=.5*(corr[j-1]-corr[j+1])/(corr[j-1]+corr[j+1]-2*corr[j]);
+          return rate/(j+offset);
+        }
+        return 0;
+      }
+      for(let pos=0;pos<n;pos+=hop){
+        let l=0,r=0,bright=0;
+        const lo=Math.max(0,pos-hop),hi=Math.min(n,pos+hop);
+        for(let c=0;c<channels.length;c++){
+          const x=channels[c];let power=0;
+          for(let i=lo;i<hi;i++){
+            power+=x[i]*x[i];bright+=(x[i]-x[Math.max(0,i-1)])**2;
+          }
+          if(c)r=power;else l=power;
+        }
+        const level=Math.sqrt((l+r)/((hi-lo)*channels.length));
+        total+=level*level;
+        frames.push({level,pan:channels.length===1?0:(r-l)/(r+l+1e-14),
+          air:Math.sqrt(bright/(l+r+1e-14)),
+          hz:trackPitch&&level>1e-5?fundamental(channels[r>l?1:0],pos):0});
+      }
+      const rms=Math.sqrt(total/frames.length);
+      const notes=[];
+      for(const f of frames){
+        if(f.level<rms*.035)f.hz=0;
+        if(f.hz)notes.push(f.hz);
+      }
+      notes.sort((a,b)=>a-b);
+      return {frames,rms,center:notes[Math.floor(notes.length/2)]||0,hop};
+    }
+
+    function renderStructure(target,blueprint,sr,opts={},progress){
+      const ex=opts.expression||{},mix=clamp(opts.mix??1,0,1);
+      const volume=clamp(ex.volume||0,-1,1),melody=clamp(ex.melody||0,0,1);
+      const bends=clamp(ex.bends||0,-1,1);
+      const colour=clamp(ex.colour||0,-1,1),pan=clamp(ex.pan||0,-1,1);
+      if(!mix||(!ex.original&&!volume&&!melody&&!bends&&!colour&&!pan))
+        return renderBase(target,blueprint,sr,opts,progress);
+      const n=target[0].length,C=target.length;
+      const copy=normalizeChannels(blueprint,opts.blueprintSampleRate||sr,sr);
+      const guide=opts.swap?target:copy;
+      const base=ex.original?{channels:opts.swap?target.map((_,c)=>{
+        const x=copy[Math.min(c,copy.length-1)];
+        const y=new Float32Array(n);
+        for(let i=0;i<n;i++)y[i]=x[i%x.length];
+        return y;
+      }):target,stats:{}}:renderBase(target,copy,sr,{...opts,blueprintSampleRate:sr,mix:1,edgeBlend:false},p=>progress?.(.64*p));
+      const x=base.channels,output=x.map(()=>new Float32Array(n));
+      const g=performanceFrames(guide,sr,melody||bends),t=performanceFrames(x,sr,melody||bends);
+      // A robust local pitch centre separates vibrato and small scoops
+      // from the notes themselves. Discard neighbours beyond a semitone.
+      if(bends)g.frames.forEach((f,i)=>{
+        if(!f.hz)return;
+        const near=[];
+        for(let j=Math.max(0,i-12);j<=Math.min(i+12,g.frames.length-1);j++){
+          const hz=g.frames[j].hz;
+          if(hz&&Math.abs(Math.log2(hz/f.hz))<1/12)near.push(hz);
+        }
+        if(near.length>=6){
+          near.sort((a,b)=>a-b);
+          f.bend=clamp(Math.log2(f.hz/near[near.length>>1]),-.06,.06);
+        }
+      });
+      const grid=opts.gridLock?buildGridFrequencies(opts.grid,sr):null;
+      const ratio=t.center&&g.center?t.center/g.center:1;
+      const plan=base.stats.plan;
+      let slot=0,voiced=0;
+      const controls=t.frames.map((f,j)=>{
+        const i=j*t.hop;
+        let at=i;
+        if(plan){
+          while(slot+1<plan.length&&i>=plan[slot].b)slot++;
+          const s=plan[slot],p=(i-s.a)*s.repeats/(s.b-s.a),k=Math.floor(p);
+          const rev=s.reverse!==(s.mode==='fracture'&&k%2===1);
+          at=lerp(s.guideStart,s.guideEnd,rev?1-p+k:p-k);
+        }else if(!opts.swap&&(!opts.fit||opts.fit==='stretch'))at*=guide[0].length/n;
+        if(opts.fit==='tile')at%=guide[0].length;
+        const b=g.frames[Math.min(g.frames.length-1,Math.max(0,Math.round(at/g.hop)))];
+        const active=at<guide[0].length&&g.rms>1e-7;
+        const contour=active?b.level/g.rms:0;
+        // Transfer relative dynamics without matching recording gain.
+        const level=!g.rms?1:volume<0?1/(1+3*contour**2):clamp(contour*t.rms/(f.level+.015*t.rms+1e-9),0,3);
+        const tilt=active&&contour>.035?clamp(Math.log2((b.air+.01)/(f.air+.01)),-1,1)*colour:0;
+        let shift=0;
+        if(active&&b.hz&&f.hz){
+          voiced++;
+          let goal=ex.voice==='absolute'?b.hz:ex.voice==='mirror'?t.center*g.center/b.hz:b.hz*ratio;
+          if(grid)goal=nearestFreq(goal,grid);
+          shift=clamp(clamp(Math.log2(goal/f.hz),-1,1)*melody+(b.bend||0)*bends,-1,1);
+        }
+        return {level:lerp(1,level,Math.abs(volume)),tilt,hz:f.hz,shift,
+          balance:active&&g.frames.length&&guide.length===2&&C===2&&contour>.035?
+            clamp((b.pan*pan-f.pan*Math.abs(pan))*.7,-.85,.85):0};
+      });
+      // Two read positions separated by one local period share a Hann
+      // crossfade. A single phase accumulator keeps both channels aligned.
+      const low=new Float64Array(C),alpha=1-Math.exp(-TAU*1400/sr);
+      const smooth=1-Math.exp(-1/(sr*.006)),edge=Math.round(sr*.005);
+      let phase=0,shift=0,blend=0,peak=1;
+      for(let i=0;i<n;i++){
+        const j=Math.floor(i/t.hop),a=controls[j],b=controls[j+1]||a,u=i/t.hop-j;
+        const hz=a.hz&&b.hz?lerp(a.hz,b.hz,u):a.hz||b.hz;
+        const confidence=lerp(a.hz?1:0,b.hz?1:0,u);
+        shift+=smooth*(lerp(a.shift,b.shift,u)-shift);
+        const amount=hz&&Math.abs(shift)>.0001&&i>sr/hz&&n-i>sr/hz+2?confidence:0;
+        blend+=smooth*(amount-blend);
+        const period=hz?sr/hz:0;
+        phase+=hz*(2**shift-1)/sr;phase-=Math.floor(phase);
+        const w=.5-.5*Math.cos(TAU*phase);
+        const level=lerp(a.level,b.level,u),tilt=lerp(a.tilt,b.tilt,u),balance=lerp(a.balance,b.balance,u);
+        for(let c=0;c<C;c++){
+          const ch=x[c];
+          let v=ch[i];
+          if(blend>1e-5&&period){
+            const left=clamp(i+(phase-1)*period,0,n-1),right=clamp(i+phase*period,0,n-1);
+            const l=Math.floor(left),r=Math.floor(right);
+            const moved=lerp(lerp(ch[r],ch[Math.min(n-1,r+1)],right-r),lerp(ch[l],ch[Math.min(n-1,l+1)],left-l),w);
+            v=lerp(v,moved,confidence*blend*(ex.voice==='duet' ? .48 : 1));
+          }
+          low[c]+=alpha*(v-low[c]);
+          v=(low[c]*2**(-.42*tilt)+(v-low[c])*2**tilt)*level*Math.sqrt(1+(c?balance:-balance));
+          output[c][i]=v;peak=Math.max(peak,Math.abs(v));
+        }
+      }
+      let dry=0,wet=0,diff=0;
+      for(let i=0;i<n;i++){
+        const fade=opts.edgeBlend===false?1:.5-.5*Math.cos(Math.PI*Math.min(1,i/edge,(n-1-i)/edge));
+        for(let c=0;c<C;c++){
+          const v=target[c][i],y=output[c][i]=lerp(v,output[c][i]/peak,mix*fade);
+          dry+=v*v;wet+=y*y;diff+=(v-y)**2;
+        }
+      }
+      progress?.(1);
+      return {channels:output,stats:{...base.stats,expression:true,voicedPercent:Math.round(100*voiced/controls.length),
+        swapped:!!opts.swap,levelDb:dry&&wet?10*Math.log10(wet/dry):0,deltaDb:dry&&diff?10*Math.log10(diff/dry):null}};
+    }
+
     // One arrangement, one spectral pass, one final mix against the untouched
     // selection. The spectral layer can enter and leave at individual bars.
-    function renderStructure(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
+    function renderBase(targetChannels, blueprintChannels, sr, opts = {}, onProgress = null) {
       const route = opts.route || 'spectral';
       if (!['arrange','spectral','hybrid'].includes(route)) throw Error('Unknown processing path.');
       const mix = clamp(opts.mix ?? 1, 0, 1);

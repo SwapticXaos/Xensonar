@@ -4075,7 +4075,9 @@ class Editor{
   ]){
    const b=$('button',{type:'button','data-xwe-str-route':id,'aria-pressed':'false',title:tip},lbl);
    b.addEventListener('click',()=>{
-    const ui=this.structureUI;if(!ui||ui.route.value===id)return;
+    const ui=this.structureUI;if(!ui)return;
+    if(original.checked){original.checked=false;updateExpression()}
+    if(ui.route.value===id)return;
     ui.route.value=id;
     ui.route.dispatchEvent(new Event('input',{bubbles:true}));
    });
@@ -4216,7 +4218,7 @@ class Editor{
   };
   let dragBar=-1,hoverInfo=null;
   const hitTestBar=e=>{
-   const ui=this.structureUI;if(!ui||ui.route.value==='spectral')return null;
+   const ui=this.structureUI;if(!ui||ui.route.value==='spectral'||this.structureRibbonUI?.original.checked)return null;
    const rect=mapCanvas.getBoundingClientRect();
    if(!(rect.width>0&&rect.height>0))return null;
    const x=clamp((e.clientX-rect.left)/rect.width,0,0.9999);
@@ -4362,9 +4364,51 @@ class Editor{
    });
   }
 
-  rootEl.append(topRow,deckRow,stage,fineDrawer);
+  const expression=$('details',{class:'xwe-expression'});
+  const caption=$('summary',{},'Expression · transfer performance');
+  const palette=$('div',{class:'xwe-str-row'});
+  const original=$('input',{type:'checkbox','aria-label':'Original order'});
+  const order=$('label',{title:'Play the target continuously and use only the expression controls and Mix.'});
+  order.append(original,$('span',{},'Original order'));
+  const voice=$('select',{class:'xwe-paint-select','aria-label':'Melody voice'});
+  for(const [id,title] of [['relative','Follow · target register'],['absolute','Follow · capture pitch'],['mirror','Mirror intervals'],['duet','Duet · add voice']])voice.append($('option',{value:id},title));
+  const lane=$('div',{class:'xwe-str-row'}),fields={};
+  for(const [key,name,min,tip] of [
+   ['volume','Volume',-100,'Right follows capture dynamics. Left ducks the target on accents.'],
+   ['melody','Melody',0,'Move voiced notes toward the capture. Best with one clear melodic line.'],
+   ['bends','Bends',-100,'Transfer vibrato and small pitch scoops, independent of the notes. Negative values invert the bends.'],
+   ['colour','Brightness',-100,'Follow bright and dark gestures, or invert their direction.'],
+   ['pan','Pan',-100,'Follow or mirror stereo movement. Requires a stereo source and target.']
+  ]){
+   const f=makeMacro(key,name,tip);
+   f.input.min=min;f.input.value=0;f.val.textContent='0%';
+   fields[key]=f;lane.append(f.wrap);
+  }
+  const readExpression=()=>({original:original.checked,voice:voice.value,
+   ...Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,Number(f.input.value)/100]))});
+  const updateExpression=()=>{
+   for(const f of Object.values(fields))f.val.textContent=f.input.value+'%';
+   const active=Object.values(fields).some(f=>Number(f.input.value));
+   caption.textContent='Expression · '+(original.checked?'Original order':active?'On · after transformation':'transfer performance');
+   this.stopStructureTransfer();this.structureCache=null;
+   this.syncStructureRibbon(true);
+  };
+  for(const [title,style,values] of [
+   ['Breathe','relative',[90,0,0,45,25]],['Sing','relative',[70,100,0,20,0]],
+   ['Duet','duet',[40,100,0,25,55]],['Answer','mirror',[-70,90,0,-40,-65]],['Vibrato','relative',[15,0,100,0,0]],['Reset','relative',[0,0,0,0,0]]
+  ])palette.append(button(title,()=>{
+   voice.value=style;
+   if(title==='Reset')original.checked=false;
+   Object.values(fields).forEach((f,i)=>f.input.value=values[i]);
+   updateExpression();
+  },{class:'xwe-str-btn'}));
+  palette.append(voice,order);
+  expression.append(caption,palette,lane,$('div',{class:'xwe-small'},'Negative values duck Volume or invert Bends, Brightness and Pan. Original order bypasses the selected transformation.'));
+  expression.addEventListener('input',updateExpression);
+  rootEl.append(topRow,deckRow,expression,stage,fineDrawer);
+
   this.structureRibbonUI={
-   root:rootEl,dnaZone,capBtn,capsule,spark,dnaMeta,clipBtn,clearBtn,swapBtn,
+   root:rootEl,readExpression,original,fields,dnaZone,capBtn,capsule,spark,dnaMeta,clipBtn,clearBtn,swapBtn,
    routeBtns,patternWrap,patternTag,patternSeg,patternBtns,diceBtn,deckDiv,modeWrap,modeTag,modeSeg,modeBtns,gridBtn,
    m1,m2,m3,previewBtn,beforeBtn,applyBtn,fineBtn,fineDrawer,
    stage,mapCanvas,stageReadout,resetBarsBtn,
@@ -4425,7 +4469,7 @@ class Editor{
    this.drawStructureRibbonMap(null);
    return;
   }
-  if(ui.route.value==='spectral'){
+  if(ui.route.value==='spectral'||r.original.checked){
    this.structureLivePlan={spectralOnly:true,length:b-a,targetSec:(b-a)/sr,bpSec:bp.frames/(bp.sampleRate||sr),bpProfile:bp.profile};
    this.structureLiveError=null;
    this.drawStructureRibbonMap(null);
@@ -4492,7 +4536,7 @@ class Editor{
   const defaultMode=ui.pattern.value;
   const globalDepth=Number(ui.controls.depth.value)/100;
   const hasOverrides=ui.overrides.slice(0,bars).some(v=>!!v.value)||(route==='hybrid'&&ui.depths.slice(0,bars).some(v=>v.value!==''));
-  if(r.resetBarsBtn)r.resetBarsBtn.hidden=!hasOverrides||route==='spectral';
+  if(r.resetBarsBtn)r.resetBarsBtn.hidden=r.original.checked||!hasOverrides||route==='spectral';
 
   const modeShort={groove:'Groove',mosaic:'Mosaic',contour:'Contour',fracture:'Fracture'};
   const modeAccent={groove:'#38bdf8',mosaic:'#a78bfa',contour:'#34d399',fracture:'#fbbf24'};
@@ -4513,7 +4557,7 @@ class Editor{
    return;
   }
 
-  if(route==='spectral'){
+  if(route==='spectral'||r.original.checked){
    /* Spectral continuous lane: show Blueprint accent silhouette vs Target timeline */
    ctx.fillStyle='rgba(15,23,42,0.72)';
    ctx.fillRect(0,0,W,HEAD);
@@ -4521,7 +4565,7 @@ class Editor{
    ctx.font='600 11px ui-monospace,SFMono-Regular,Menlo,monospace';
    ctx.textAlign='left';
    const activeModeLabel=ui.mode.options[ui.mode.selectedIndex]?.textContent||ui.mode.value;
-   ctx.fillText(`SPECTRAL CONTINUOUS · ${activeModeLabel.toUpperCase()} · FIT ${ui.fit.value.toUpperCase()}`,10,16);
+   ctx.fillText(r.original.checked?'EXPRESSION · ORIGINAL ORDER':`SPECTRAL CONTINUOUS · ${activeModeLabel.toUpperCase()} · FIT ${ui.fit.value.toUpperCase()}`,10,16);
    const prof=bp.profile?.profile;
    if(prof?.length){
     const n=prof.length,bw=(W-20)/n;
@@ -4531,7 +4575,7 @@ class Editor{
      ctx.fillRect(10+i*bw,H-8-bh,Math.max(2,bw-2),bh);
     }
    }
-   r.stageReadout.textContent=this.structureLiveError||`Continuous STFT cross-breed (${activeModeLabel}) · Blueprint ${fmt(bp.frames/(bp.sampleRate||48000),2)} s · press ▶ Preview to audition.`;
+   r.stageReadout.textContent=r.original.checked?'Capture dynamics · continuous target · Preview to hear expression':this.structureLiveError||`Continuous STFT cross-breed (${activeModeLabel}) · Blueprint ${fmt(bp.frames/(bp.sampleRate||48000),2)} s · press ▶ Preview to audition.`;
    ctx.restore();
    return;
   }
@@ -4662,14 +4706,17 @@ class Editor{
   this.drawStructureSparkline(bp?.profile||null,ready);
 
   const route=ui.route.value;
-  for(const b of r.routeBtns)b.setAttribute('aria-pressed',String(b.dataset.xweStrRoute===route));
-  r.patternWrap.hidden=route==='spectral';
+  for(const b of r.routeBtns)b.setAttribute('aria-pressed',String(!r.original.checked&&b.dataset.xweStrRoute===route));
+  const direct=r.original.checked;
+  r.m1.wrap.hidden=r.m2.wrap.hidden=direct;
+  r.fields.pan.input.disabled=!(bp?.channels?.length===2&&this.doc?.channels?.length===2&&this.channel==='all');
+  r.patternWrap.hidden=direct||route==='spectral';
   r.patternTag.hidden=route!=='hybrid';
   for(const b of r.patternBtns)b.setAttribute('aria-pressed',String(b.dataset.xweStrPattern===ui.pattern.value));
   r.diceBtn.disabled=ui.seed.disabled;
   r.diceBtn.title=`Roll variation seed (current #${ui.seed.value}) — updates Structure Map live`;
-  r.deckDiv.hidden=route!=='hybrid';
-  r.modeWrap.hidden=route==='arrange';
+  r.deckDiv.hidden=direct||route!=='hybrid';
+  r.modeWrap.hidden=direct||route==='arrange';
   r.modeTag.hidden=route!=='hybrid';
   for(const b of r.modeBtns)b.setAttribute('aria-pressed',String(b.dataset.xweStrMode===ui.mode.value));
   r.gridBtn.hidden=route==='arrange';
@@ -4994,16 +5041,17 @@ class Editor{
   const {start:a,end:b}=doc.selection,sr=doc.sampleRate,clip=activeBp.ref||activeBp;
   if(b-a<Math.round(0.05*sr)){show('Select at least 50 ms as the Target passage.');return}
   const maxFrames=Math.round(90*sr);
-  if(ui.route.value!=='arrange'&&(b-a>maxFrames||activeBp.frames/(activeBp.sampleRate||sr)>90)){
+  const expression=this.structureRibbonUI?.readExpression?.();
+  if(!expression?.original&&ui.route.value!=='arrange'&&(b-a>maxFrames||activeBp.frames/(activeBp.sampleRate||sr)>90)){
    show('Select passages up to 90 s for Structure Transfer.');return;
   }
   const gridLock=ui.route.value!=='arrange'&&ui.grid.value==='live';
-  if(ui.route.value!=='spectral'&&!ui.seed.disabled&&!ui.seed.checkValidity()){show('Choose a variation from 1 to 999999.');return}
+  if(!expression?.original&&ui.route.value!=='spectral'&&!ui.seed.disabled&&!ui.seed.checkValidity()){show('Choose a variation from 1 to 999999.');return}
   const bars=Number(ui.bars.value);
 
   const gridSnap=gridLock?root.__XenLiveGrid?.snapshot?.()||null:null;
   const opts={
-   route:ui.route.value,
+   route:ui.route.value,expression,
    arrangement:ui.route.value==='spectral'?null:{
     mode:ui.pattern.value,cells:bars*Number(ui.steps.value),seed:Number(ui.seed.value),
     flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,dynamics:Number(ui.controls.dynamics.value)/100,
@@ -5065,9 +5113,9 @@ class Editor{
     this.structureLivePlan={...st,length:b-a,bars,stepsPerBar:Number(ui.steps.value)};
     this.drawStructureRibbonMap(null);
    }
-   const detail=opts.mix===0?'Mix 0%':st.plan?st.hits+' hits · '+st.used+' target slices · same colour = same slice'+(st.plan.some(x=>x.mode==='contour')?' · pitched '+st.voiced+' → '+st.targetVoiced:''):
+   const detail=opts.mix===0?'Mix 0%':expression?.original?'Original order':st.plan?st.hits+' hits · '+st.used+' target slices · same colour = same slice'+(st.plan.some(x=>x.mode==='contour')?' · pitched '+st.voiced+' → '+st.targetVoiced:''):
     st.slicesB+'→'+st.slicesA+' slices · '+st.peakCount+' avg peaks';
-   const summary=(st.deltaDb==null?'Unchanged':opts.route==='arrange'?'Arrange':opts.mode)+' · '+detail+gridNote+(st.swapped?' · A↔B swapped':'')+(st.deltaDb==null?' · unchanged':' · Δ '+st.deltaDb.toFixed(1)+' dB');
+   const summary=(st.deltaDb==null?'Unchanged':expression?.original?'Expression':opts.route==='arrange'?'Arrange':opts.mode)+' · '+detail+((expression?.melody||expression?.bends)&&st.expression?' · '+st.voicedPercent+'% voiced':'')+gridNote+(st.swapped?' · A↔B swapped':'')+(st.deltaDb==null?' · unchanged':' · Δ '+st.deltaDb.toFixed(1)+' dB');
    if(action==='apply'){
     const channels=doc.channels.slice();
     picked.forEach((c,j)=>{channels[c]=channels[c].slice();channels[c].set(result.channels[j],a)});
