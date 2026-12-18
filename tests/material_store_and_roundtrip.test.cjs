@@ -48,15 +48,42 @@ function makePaintedRecipeJson(frames = 24, C = 2, rows = 8) {
 }
 
 describe('MATERIAL-GRAPH-02: Material Store, Auto-Persistence, Cross-Room Links & Recipe Library', () => {
-  it('computes deterministic, audio-content-sensitive clip keys', () => {
-    const chA = [new Float32Array([0.1, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8])];
-    const chB = [new Float32Array([0.1, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8])];
-    const chC = [new Float32Array([0.9, -0.8, 0.7, -0.6, 0.5, -0.4, 0.3, -0.2])];
-    const k1 = storeApi.computeClipKey({ sourceAssetId: 'a1', docName: 'Clip.wav', sampleRate: 48000, frames: 8, C: 1, channels: chA });
-    const k2 = storeApi.computeClipKey({ sourceAssetId: 'a1', docName: 'Clip.wav', sampleRate: 48000, frames: 8, C: 1, channels: chB });
-    const k3 = storeApi.computeClipKey({ sourceAssetId: 'a1', docName: 'Clip.wav', sampleRate: 48000, frames: 8, C: 1, channels: chC });
-    assert.equal(k1, k2);
-    assert.notEqual(k1, k3, 'Different audio content must produce a distinct clip key');
+  it('separates edits between legacy sample points, right-channel edits and distinct clip scopes', async () => {
+    const silent = [new Float32Array(3200), new Float32Array(3200)];
+    const leftEdit = silent.map(channel => channel.slice());
+    const rightEdit = silent.map(channel => channel.slice());
+    leftEdit[0][1] = 0.125;
+    rightEdit[1][1] = 0.125;
+    const input = { docName: 'Clip.wav', sampleRate: 48000, frames: 3200, C: 2, channels: silent };
+    const exact = await storeApi.computeClipKey(input);
+    assert.match(exact, /^clip:v2:[0-9a-f]{64}$/);
+    for (const channels of [leftEdit, rightEdit]) {
+      assert.equal(storeApi.legacyClipKey({...input, channels}), storeApi.legacyClipKey(input));
+      assert.notEqual(await storeApi.computeClipKey({...input, channels}), exact);
+    }
+    assert.equal(await storeApi.computeClipKey({...input, channels: silent.map(channel => channel.slice())}), exact);
+    assert.notEqual(await storeApi.computeClipKey({...input, sourceAssetId:'different-asset'}), exact);
+    const a=await storeApi.computeClipKey({...input, scope:['multitrack','track','clip-a','source']});
+    const b=await storeApi.computeClipKey({...input, scope:['multitrack','track','clip-b','source']});
+    assert.notEqual(a,b);
+    assert.equal(await storeApi.computeClipKey({...input, channels:[silent[0].subarray(1),silent[1]]}), '');
+  });
+
+  it('keeps an earlier draft exportable while refusing to auto-restore it', async () => {
+    const store = storeApi.createStore({adapter:storeApi.createMemoryAdapter(),localStorage:createMockLocalStorage()});
+    const input = {docName:'Audio',sampleRate:48000,frames:24,C:1,channels:[new Float32Array(24)]};
+    const oldKey = storeApi.legacyClipKey(input);
+    const recipeJson=makePaintedRecipeJson(24,1,8);
+    await store.saveClipDraft({clipKey:oldKey,recipeJson});
+    assert.equal(await store.loadVerifiedClipDraft(oldKey),null);
+    const key=await storeApi.computeClipKey(input);
+    for(let i=0;i<26;i++){
+      const clipKey=await storeApi.computeClipKey({...input,sourceAssetId:'clip-'+i});
+      await store.saveClipDraft({clipKey,recipeJson,updatedAt:1000+i});
+    }
+    await store.saveClipDraft({clipKey:key,recipeJson});
+    assert.equal((await store.loadClipDraft(oldKey)).recipeJson,recipeJson);
+    assert.equal((await store.loadVerifiedClipDraft(key)).recipeJson,recipeJson);
   });
 
   it('auto-persists per-clip spectral drafts across fresh store instances via metadata index + storage adapter', async () => {
@@ -64,7 +91,7 @@ describe('MATERIAL-GRAPH-02: Material Store, Auto-Persistence, Cross-Room Links 
     const ls = createMockLocalStorage();
     const store1 = storeApi.createStore({ adapter, localStorage: ls });
     const recipeJson = makePaintedRecipeJson();
-    const clipKey = storeApi.computeClipKey({ docName: 'Synth.wav', sampleRate: 48000, frames: 48000, C: 2, channels: [new Float32Array(64).fill(0.25)] });
+    const clipKey = await storeApi.computeClipKey({ docName: 'Synth.wav', sampleRate: 48000, frames: 64, channels: [new Float32Array(64).fill(0.25),new Float32Array(64)] });
 
     assert.equal(store1.hasClipDraftSync(clipKey), false);
     await store1.saveClipDraft({ clipKey, docName: 'Synth.wav', sampleRate: 48000, frames: 48000, C: 2, layerCount: 2, activeLayerCount: 2, recipeJson });
@@ -73,7 +100,7 @@ describe('MATERIAL-GRAPH-02: Material Store, Auto-Persistence, Cross-Room Links 
     // Simulate page reload: new store reading same persisted localStorage + IDB adapter
     const store2 = storeApi.createStore({ adapter, localStorage: ls });
     assert.equal(store2.hasClipDraftSync(clipKey), true);
-    const loaded = await store2.loadClipDraft(clipKey);
+    const loaded = await store2.loadVerifiedClipDraft(clipKey);
     assert.ok(loaded);
     assert.equal(loaded.layerCount, 2);
     assert.equal(loaded.recipeJson, recipeJson);

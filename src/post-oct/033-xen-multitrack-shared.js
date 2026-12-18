@@ -132,6 +132,9 @@ const __XenMultitrackRoundTrip=(()=>{
  const cancel=(reason='',token=null)=>{if(token&&active?.token!==token)return false;const prev=active;active=null;try{prev?.abortController?.abort()}catch{}if(reason)lastError=reason;emit();return true};
  const bound=editor=>!!(active&&active.phase==='editing'&&editor?.doc?.id===active.editorDocId&&editor.activeWorkspace==='project');
  const pending=()=>!!(active&&active.phase==='opening');
+ const draftScope=editor=>active?.editorDocId===editor?.doc?.id&&editor?.activeWorkspace==='project'&&active?.clipId
+  ?['multitrack',active.trackId,active.clipId,active.materialId]
+  :null;
  function bind(editor,token){if(!active||active.token!==token||active.phase!=='opening'||!editor?.doc?.id)return false;
   active.editorDocId=editor.doc.id;active.phase='editing';lastError='';emit();editor.refreshRoundTripButton?.();return true}
  async function open(file,meta){
@@ -241,7 +244,7 @@ const __XenMultitrackRoundTrip=(()=>{
  function incomingSongParts(){return active&&(active.phase==='opening'||active.phase==='editing')&&active.songParts?{...active.songParts,bpm:active.bpm,startBeat:active.startBeat,beatsPerBar:active.beatsPerBar}:null}
  function takeReceipt(){const r=receipt;receipt=null;return r}
  function takeError(){const e=lastError;lastError='';return e}
- const api=Object.freeze({status,pending,bound,bind,open,apply,cancel,takeReceipt,takeError,clipIdentity,incomingSongParts});
+ const api=Object.freeze({status,pending,bound,draftScope,bind,open,apply,cancel,takeReceipt,takeError,clipIdentity,incomingSongParts});
  try{globalThis.__XenMultitrackRoundTrip=api}catch{}
  return api;
 })();

@@ -40,8 +40,8 @@ function quickAudioFingerprint(channels){
  return h.toString(36);
 }
 
-/** Compute a stable, collision-resistant key for automatic per-clip Material Graph persistence. */
-function computeClipKey({sourceAssetId='',docName='',sampleRate=48000,frames=0,C=1,channels=null}={}){
+/** Existing draft lookup only. Sampled identity cannot authorize restoration. */
+function legacyClipKey({sourceAssetId='',docName='',sampleRate=48000,frames=0,C=1,channels=null}={}){
  const sr=Math.round(Number(sampleRate)||48000);
  const fr=Math.max(0,Math.round(Number(frames)||0));
  const ch=Math.max(1,Math.round(Number(C)||1));
@@ -52,6 +52,57 @@ function computeClipKey({sourceAssetId='',docName='',sampleRate=48000,frames=0,C
  const cleanName=String(docName||'clip').trim().toLowerCase().slice(0,96);
  return `clip:${fnv1a32(cleanName)}|${sr}|${fr}|${ch}|${audioFp}`;
 }
+
+const CLIP_KEY_VERSION='clip:v2:';
+const pcmDigests=new WeakMap();
+const PCM_CHUNK_BYTES=1024*1024;
+const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+
+async function sha256(bytes){
+ const subtle=root.crypto?.subtle;
+ if(!subtle)throw new Error('Secure audio fingerprint unavailable.');
+ const hash=await subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+function channelDigest(channel){
+ let task=pcmDigests.get(channel);
+ if(task)return task;
+ // Wave Editor owns immutable PCM arrays. Cache per channel so selection and
+ // viewport moves, or edits to just the other channel, do not hash PCM again.
+ task=(async()=>{
+  const bytes=new Uint8Array(channel.buffer,channel.byteOffset,channel.byteLength);
+  const chunks=[];
+  for(let offset=0;offset<bytes.length;offset+=PCM_CHUNK_BYTES){
+   let part=bytes.subarray(offset,offset+PCM_CHUNK_BYTES);
+   if(!littleEndian){
+    part=part.slice();
+    for(let i=0;i<part.length;i+=4){
+     [part[i],part[i+3]]=[part[i+3],part[i]];
+     [part[i+1],part[i+2]]=[part[i+2],part[i+1]];
+    }
+   }
+   chunks.push(await sha256(part));
+  }
+  return [channel.length,chunks];
+ })();
+ pcmDigests.set(channel,task);
+ task.catch(()=>{if(pcmDigests.get(channel)===task)pcmDigests.delete(channel)});
+ return task;
+}
+
+async function computeClipKey({scope=null,sourceAssetId='',docName='Audio',sampleRate,frames,channels}={}){
+ if(!Number.isInteger(sampleRate)||sampleRate<=0||!Number.isInteger(frames)||frames<=0||
+    !Array.isArray(channels)||channels.length<1||channels.some(ch=>!(ch instanceof Float32Array)||ch.length!==frames))return '';
+ if(!root.crypto?.subtle)return '';
+ const clipScope=scope??
+  (sourceAssetId?['asset',String(sourceAssetId)]:['file',String(docName).trim()]);
+ const channelHashes=[];
+ for(const channel of channels)channelHashes.push(await channelDigest(channel));
+ return CLIP_KEY_VERSION+await sha256(new TextEncoder().encode(JSON.stringify([clipScope,sampleRate,frames,channelHashes])));
+}
+
+function isVerifiedDraftKey(key){return typeof key==='string'&&/^clip:v2:[0-9a-f]{64}$/.test(key)}
 
 function uid(prefix='rec'){
  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`;
@@ -231,8 +282,8 @@ function createStore(options={}){
   }
  }
 
- async function enforceLimit(store,bucketObj,maxCount,keyField){
-  const entries=Object.entries(bucketObj);
+ async function enforceLimit(store,bucketObj,maxCount,keyField,include=null){
+  const entries=Object.entries(bucketObj).filter(([key])=>!include||include(key));
   if(entries.length<=maxCount)return;
   entries.sort((a,b)=>(Number(a[1]?.updatedAt)||0)-(Number(b[1]?.updatedAt)||0));
   const dropCount=entries.length-maxCount;
@@ -273,7 +324,8 @@ function createStore(options={}){
     fxCount:record.fxCount,
     updatedAt:record.updatedAt,
    };
-   await enforceLimit('clips',index.clips,MAX_CLIPS,'clipKey');
+   const verified=isVerifiedDraftKey(record.clipKey);
+   await enforceLimit('clips',index.clips,MAX_CLIPS,'clipKey',key=>isVerifiedDraftKey(key)===verified);
    persistIndex();
    emit('clip',record.clipKey);
    return record;
@@ -291,6 +343,10 @@ function createStore(options={}){
    persistIndex();
   }
   return rec||null;
+ }
+
+ async function loadVerifiedClipDraft(clipKey){
+  return isVerifiedDraftKey(clipKey)?loadClipDraft(clipKey):null;
  }
 
  function deleteClipDraft(clipKey){
@@ -479,6 +535,7 @@ function createStore(options={}){
   quickAudioFingerprint,
   saveClipDraft,
   loadClipDraft,
+  loadVerifiedClipDraft,
   deleteClipDraft,
   hasClipDraftSync,
   saveMaterialLink,
@@ -501,6 +558,7 @@ const API=Object.freeze({
  createStore,
  createMemoryAdapter,
  computeClipKey,
+ legacyClipKey,
  quickAudioFingerprint,
 });
 

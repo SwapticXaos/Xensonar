@@ -758,7 +758,7 @@ class SpectralPaint{
   this.extractLasso=null;this.lastExtractShape=null;this.extractBusy=false;this._activatingOwnDonor=false;
   this._lastPrefsRaw='';
   this._tracksCache=null;this._pHover=null;this._partialDragging=false;this._pSliderTimer=0;this._pDragCommitTimer=0;this._noticeTimer=0;
-  this._autoSaveTimer=0;this._autoSavedClipKey='';this._autoSavedAt=0;this._restoringDraft=false;this.recipeLibOpen=false;this._recipeLibUnsub=null;
+  this._autoSaveTimer=0;this._autoSavedClipKey='';this._autoSavedAt=0;this._restoringDraft=false;this._draftLookup=null;this._draftIdentity=null;this._draftWrites=Promise.resolve();this.recipeLibOpen=false;this._recipeLibUnsub=null;
   this.arrowHold={};
   this.laneLock=null;this._spaceHeld=false;this._spaceDownAt=0;this._spaceUsed=false;this._lastPtr=null;
   this.session=null;this.undoStack=[];this.redoStack=[];this._strokeIdSeq=0;this._workRevSeq=0;this.stroke=null;this.hover=null;this.frame=0;this._curFrame=0;this._lensFrame=0;this._lensState=null;this._lensDrawnKey='';this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._edgeMask=0;this._spriteKey='';this._spriteInfo=null;this._mirrorKey='';this._spriteClipKey='';this._mirrorClipKey='';this._spriteTf='';this._mirrorTf='';this._hzTxt='';this._hzTf='';this._hzFrame=0;this._hzPending=null;this._hzCtxKey='';this._laneLockKey='';this._laneLockTxt='';this._laneLockTf='';this.tick=0;this.bypassPreview=false;this.gridCache=null;this.gridPreviewNode=null;
@@ -1533,7 +1533,7 @@ class SpectralPaint{
   if(!this._restoringDraft&&!this._restoringRecipe&&!this.isScratch()){
    const hasAnyWork=!!(this.dirty||(this.ed?.activePortableFxCount?.()>0));
    if(hasAnyWork)this.scheduleAutoSaveDraft();
-   else if(this._autoSavedClipKey)void this.clearAutoSavedDraft();
+   else if(this._autoSavedClipKey&&this._autoSavedClipKey===this.currentClipKey())void this.clearAutoSavedDraft();
   }
  }
  buildFxParams(){
@@ -5707,13 +5707,14 @@ class SpectralPaint{
      while(this._appliedLayerArchives.size>8){const firstKey=this._appliedLayerArchives.keys().next().value;this._appliedLayerArchives.delete(firstKey)}
     }
    }
-   const preClipKey=this.currentClipKey(doc);
+   const preApplyDraft=this.currentDraftIdentity(doc);
+   if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
    this.session=null;this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
-   if(preClipKey){void this.clearAutoSavedDraft(preClipKey)}
    this.clearOverlay();
    const layerNote=layerCount>1?`, ${layerCount} layers archived`:' · Reopen Layers available';
    await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]}${layerNote})`,{preserveChain:true,adoptAsset,dirtyRange});
+   if(preApplyDraft)void this.clearAutoSavedDraft(preApplyDraft);
    return true;
   }finally{this.applying=false;this.sync()}
  }
@@ -7493,17 +7494,29 @@ class SpectralPaint{
   }
   return true;
  }
- currentClipKey(docOverride=null){
-  const ms=MS(),doc=docOverride||this.ed?.doc;
-  if(!ms||!doc?.frames||!doc.channels?.length)return '';
-  return ms.computeClipKey({
-   sourceAssetId:this.ed?.source?.sourceAsset?.id||'',
-   docName:doc.name||this.ed?.source?.label||'Audio',
-   sampleRate:doc.sampleRate||48000,
-   frames:doc.frames,
-   C:doc.channels.length,
-   channels:doc.channels,
-  });
+ currentDraftIdentity(doc=this.ed?.doc){
+  if(!MS()||!doc?.frames||!doc.channels?.length)return null;
+  const sourceAssetId=String(this.ed?.source?.sourceAsset?.id||'');
+  const docName=doc.name||this.ed?.source?.label||'Audio';
+  const scope=globalThis.__XenMultitrackRoundTrip?.draftScope?.(this.ed)||null;
+  const context=JSON.stringify([scope,sourceAssetId,docName,doc.sampleRate,doc.frames]);
+  const cached=this._draftIdentity;
+  if(cached?.channels===doc.channels&&cached.context===context)return cached;
+  const identity={context,scope,sourceAssetId,docName,frames:doc.frames,sampleRate:doc.sampleRate,channels:doc.channels,key:''};
+  this._draftIdentity=identity;
+  return identity;
+ }
+ currentClipKey(){return this.currentDraftIdentity()?.key||''}
+ async resolveDraftKey(identity){
+  if(!identity)return '';
+  if(identity.key)return identity.key;
+  if(!identity.task)identity.task=MS().computeClipKey(identity).then(key=>identity.key=key).catch(()=> '').finally(()=>{identity.task=null});
+  return identity.task;
+ }
+ enqueueDraftWrite(run){
+  const task=this._draftWrites.then(run);
+  this._draftWrites=task.catch(()=>false);
+  return this._draftWrites;
  }
  scheduleAutoSaveDraft(delayMs=650){
   const hasFx=!!(this.ed?.activePortableFxCount?.()>0);
@@ -7521,69 +7534,105 @@ class SpectralPaint{
   const hasLayers=!!(s&&this.dirty);
   const hasFx=fxStages.length>0;
   if(!ms||!doc?.frames||(!hasLayers&&!hasFx)||this.isScratch()||this._restoringDraft||this._restoringRecipe)return false;
-  const clipKey=this.currentClipKey(doc);
-  if(!clipKey)return false;
-  const recipeJson=this.exportRecipeJson();
-  if(!recipeJson)return false;
-  const layers=hasLayers?(s.layers||[]):[];
-  const layApi=LAY();
-  const activeLayerCount=layApi?layApi.effectiveLayers(layers).length:layers.length;
-  await ms.saveClipDraft({
-   clipKey,
-   docName:doc.name||this.ed?.source?.label||'Audio',
-   sampleRate:doc.sampleRate||48000,
+  const identity=this.currentDraftIdentity(doc),recipeJson=this.exportRecipeJson();
+  if(!identity||!recipeJson)return false;
+  const layers=hasLayers?(s.layers||[]):[],layApi=LAY();
+  const entry={
+   docName:identity.docName,
+   sampleRate:doc.sampleRate,
    frames:doc.frames,
-   C:doc.channels?.length||1,
+   C:doc.channels.length,
    layerCount:layers.length,
-   activeLayerCount,
+   activeLayerCount:layApi?layApi.effectiveLayers(layers).length:layers.length,
    fxCount:fxStages.length,
    recipeJson,
+  };
+  return this.enqueueDraftWrite(async()=>{
+   const clipKey=await this.resolveDraftKey(identity);
+   if(!clipKey){
+    if(this.currentDraftIdentity()===identity&&this.layersDock)this.notice('Auto-save could not verify this audio. Export a Material Recipe to save the edits.',3600);
+    return false;
+   }
+   const saved=await ms.saveClipDraft({...entry,clipKey});
+   if(!saved)return false;
+   if(this.currentDraftIdentity()===identity){
+    this._autoSavedClipKey=clipKey;
+    this._autoSavedAt=saved.updatedAt;
+    this.syncLayersUI();
+   }
+   return true;
   });
-  this._autoSavedClipKey=clipKey;
-  this._autoSavedAt=Date.now();
-  this.syncLayersUI();
-  return true;
  }
- async clearAutoSavedDraft(explicitKey=''){
-  if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
+ async clearAutoSavedDraft(identity=this.currentDraftIdentity()){
+  if(this._autoSaveTimer&&identity===this.currentDraftIdentity()){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
   const ms=MS();
-  const clipKey=explicitKey||this.currentClipKey();
-  if(!ms||!clipKey)return false;
-  if(this._autoSavedClipKey===clipKey){this._autoSavedClipKey='';this._autoSavedAt=0}
-  await ms.deleteClipDraft(clipKey);
-  return true;
+  if(!ms||!identity)return false;
+  return this.enqueueDraftWrite(async()=>{
+   const clipKey=await this.resolveDraftKey(identity);
+   if(!clipKey)return false;
+   if(this._autoSavedClipKey===clipKey){this._autoSavedClipKey='';this._autoSavedAt=0}
+   return ms.deleteClipDraft(clipKey);
+  });
  }
  async tryAutoRestoreClipDraft(){
-  const ms=MS(),doc=this.ed?.doc;
-  if(!ms||!doc?.frames||this.session||this.applying||this._restoringDraft||this.isScratch())return false;
-  if(this.ed?.nodes?.length)return false;
-  if(globalThis.__XenMultitrackRoundTrip?.pending?.())return false;
-  const clipKey=this.currentClipKey(doc);
-  if(!clipKey||!ms.hasClipDraftSync(clipKey))return false;
-  this._restoringDraft=true;
+  const ms=MS();
+  const canRestore=()=>!!(this.layersDock&&!this.session&&!this.applying&&!this._restoringDraft&&!this.isScratch()&&
+   !this.ed?.nodes?.length&&!globalThis.__XenMultitrackRoundTrip?.pending?.());
+  if(!ms||!canRestore())return false;
+  const identity=this.currentDraftIdentity();
+  if(!identity||identity.checked||this._draftLookup===identity)return false;
+  this._draftLookup=identity;
   try{
-   const rec=await ms.loadClipDraft(clipKey);
-   if(!rec?.recipeJson||this.session||this.applying||this.currentClipKey()!==clipKey)return false;
-   const parts=[];
-   if(rec.layerCount)parts.push(`${rec.layerCount} layer${rec.layerCount===1?'':'s'}`);
-   if(rec.fxCount)parts.push(`${rec.fxCount} FX`);
-   const ok=this.importRecipeJson(rec.recipeJson,{
-    silentUndo:true,
-    openDock:rec.layerCount>0?this.layersOpen:false,
-    skipAutoSave:true,
-    statusText:`Restored auto-saved Material Graph (${parts.join(' + ')||'draft'}).`,
-   });
-   if(ok){
-    this._autoSavedClipKey=clipKey;
-    this._autoSavedAt=rec.updatedAt||Date.now();
-    this.sync();
+   const clipKey=await this.resolveDraftKey(identity);
+   if(!clipKey||this._draftLookup!==identity||!canRestore()||this.currentDraftIdentity()!==identity)return false;
+   if(!ms.hasClipDraftSync(clipKey)){identity.checked=true;return false;}
+   const rec=await ms.loadVerifiedClipDraft(clipKey);
+   if(!rec?.recipeJson||this._draftLookup!==identity||!canRestore()||this.currentDraftIdentity()!==identity)return false;
+   this._restoringDraft=true;
+   try{
+    const parts=[];
+    if(rec.layerCount)parts.push(`${rec.layerCount} layer${rec.layerCount===1?'':'s'}`);
+    if(rec.fxCount)parts.push(`${rec.fxCount} FX`);
+    const ok=this.importRecipeJson(rec.recipeJson,{
+     silentUndo:true,
+     openDock:rec.layerCount>0?this.layersOpen:false,
+     skipAutoSave:true,
+     statusText:`Restored auto-saved Material Graph (${parts.join(' + ')||'draft'}).`,
+    });
+    if(ok){
+     this._autoSavedClipKey=clipKey;
+     this._autoSavedAt=rec.updatedAt||Date.now();
+     this.sync();
+    }
+    identity.checked=true;
+    return ok;
+   }finally{
+    this._restoringDraft=false;
    }
-   return ok;
   }catch(_){
    return false;
   }finally{
-   this._restoringDraft=false;
+   if(this._draftLookup===identity)this._draftLookup=null;
   }
+ }
+ earlierDraftKey(){
+  const identity=this.currentDraftIdentity();
+  if(!identity||this.isScratch())return '';
+  return MS().legacyClipKey({...identity,C:identity.channels.length});
+ }
+ async exportEarlierDraft(){
+  const key=this.earlierDraftKey();
+  if(!key)return;
+  try{
+   const record=await MS().loadClipDraft(key);
+   if(!record?.recipeJson){this.notice('Earlier draft could not be found.',2600);this.syncRecipeLibraryUI();return}
+   const name=String(record.docName||'Audio').replace(/[^a-z0-9._-]+/gi,'_');
+   const url=URL.createObjectURL(new Blob([record.recipeJson],{type:'application/json'}));
+   const link=$('a',{href:url,download:name+'-earlier-draft.xensonar-recipe.json'});
+   document.body.append(link);link.click();link.remove();
+   root.setTimeout(()=>URL.revokeObjectURL(url),4000);
+   this.notice('Earlier draft exported. Use Load Recipe after checking it belongs to this clip.',3600);
+  }catch(_){this.notice('The earlier draft could not be exported.',3600)}
  }
  toggleRecipeLibrary(force){
   this.recipeLibOpen=typeof force==='boolean'?force:!this.recipeLibOpen;
@@ -7660,6 +7709,7 @@ class SpectralPaint{
   if(!this.recipeLibOpen)return;
   const hasSaveable=!!((this.session?.layers?.length)||(this.ed?.serializeFxChainForRecipe?.()?.stages?.length));
   if(this.recipeLibSaveBtn)this.recipeLibSaveBtn.disabled=!hasSaveable;
+  if(this.earlierDraftBtn)this.earlierDraftBtn.hidden=!ms?.hasClipDraftSync(this.earlierDraftKey());
   const list=this.recipeLibListEl;
   if(!list)return;
   list.replaceChildren();
@@ -7729,7 +7779,8 @@ class SpectralPaint{
    },
   });
   this.recipeLibSaveBtn=$('button',{type:'button',class:'xwe-layers-act xwe-layers-add','data-xwe-recipe-lib-save':'true',title:'Store current Spectral Layers in the built-in Material Recipe Library',onclick:()=>void this.saveRecipeToLibrary(this.recipeNameInput?.value||'')},'Save to Library');
-  saveBar.append(this.recipeNameInput,this.recipeLibSaveBtn);
+  this.earlierDraftBtn=$('button',{type:'button',class:'xwe-layers-act',hidden:'hidden',title:'Export an earlier draft whose source audio cannot be verified automatically',onclick:()=>void this.exportEarlierDraft()},'Export Earlier Draft');
+  saveBar.append(this.recipeNameInput,this.recipeLibSaveBtn,this.earlierDraftBtn);
   this.recipeLibListEl=$('div',{class:'xwe-recipe-lib-list','data-xwe-recipe-lib-list':'true'});
   this.recipeLibDrawer.append(saveBar,this.recipeLibListEl);
   dock.append(head,this.layersListEl,this.layersInspectorEl,this.layersGraphEl,this.recipeLibDrawer);
@@ -7976,6 +8027,7 @@ class SpectralPaint{
   this.syncRecipeLibraryUI();
  }
  unmount(){
+  this._draftLookup=null;
   this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);this._draggingOpacityLayerId=null;
   this._clearSpaceClickGuard?.();
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
@@ -7991,6 +8043,7 @@ class SpectralPaint{
   if(this.overlay)this.overlay.style.display='none';
   this.hideCursorLayer();
   this.unwatchOverlayGeometry();
+  this._draftIdentity=null;
   this.bar?.remove();this.toolsEl?.remove();this.layersDock?.remove();this.bar=null;this.toolsEl=null;this.layersDock=null;this.recipeLibDrawer=null;this.recipeLibListEl=null;this.recipeNameInput=null;if(this.scroll)this.scroll.style.display='none';
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;

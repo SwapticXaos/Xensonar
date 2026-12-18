@@ -36,13 +36,17 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   assert.ok(await p.locator('[data-hit-scope="lane"]').first().isVisible(),'scope switch visible in Last Drum Hit');
   assert.match(await p.locator('[data-hit-scope="lane"]').first().innerText(),/All Kick hits/);}
  // the rack's hall rings for seconds
- const ring=await E(`(async()=>{const ctx=new AudioContext();await ctx.resume();const an=ctx.createAnalyser();an.fftSize=2048;
-   const rack=__f48GetDrumRack(ctx,an);rack.update({...__f48RackParams});const tap=rack.hallTap();
+ const ring=await E(`(async()=>{const sr=48000,ctx=new OfflineAudioContext(2,10*sr,sr);
+   const rack=__f48GetDrumRack(ctx,ctx.destination);rack.update({...__f48RackParams});const tap=rack.hallTap();
    const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=220;g.gain.value=0;o.connect(g);g.connect(tap);
    const t=ctx.currentTime+.05;g.gain.setValueAtTime(.9,t);g.gain.setValueAtTime(0,t+.06);o.start(t);o.stop(t+.1);
-   const rms=()=>{const d=new Float32Array(an.fftSize);an.getFloatTimeDomainData(d);let s=0;for(const x of d)s+=x*x;return Math.sqrt(s/d.length)};
-   const at=async sec=>{while(ctx.currentTime<t+sec)await new Promise(r=>setTimeout(r,20));return rms()};
-   const r1=await at(.5),r25=await at(2.5),r9=await at(9.2);rack.dispose?.();await ctx.close();return JSON.stringify({r1,r25,r9})})()`).then(JSON.parse);
+   // Measure both channels over fixed 250 ms windows centred on each checkpoint.
+   // Short analyser snapshots fluctuate with the impulse response and timer jitter.
+   const audio=await ctx.startRendering();
+   const at=sec=>{const start=Math.round((t+sec-.125)*sr),n=sr/4;let sum=0;
+    for(let c=0;c<audio.numberOfChannels;c++){const d=audio.getChannelData(c);for(let i=start;i<start+n;i++)sum+=d[i]*d[i]}
+    return Math.sqrt(sum/(n*audio.numberOfChannels))};
+   const r1=at(.5),r25=at(2.5),r9=at(9.2);rack.dispose?.();return JSON.stringify({r1,r25,r9})})()`).then(JSON.parse);
  assert.ok(ring.r1>1e-3,'hall audible after 0.5 s: '+JSON.stringify(ring));
  assert.ok(ring.r25>ring.r1*.05&&ring.r25>2e-4,'still ringing after 2.5 s (long hall): '+JSON.stringify(ring));
  assert.ok(ring.r9<ring.r25,'decays: '+JSON.stringify(ring));

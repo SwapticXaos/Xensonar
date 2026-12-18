@@ -18,7 +18,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  const shot=n=>shots?p.locator('[data-material-intake-gateway="true"]').first().screenshot({path:path.join(shots,n+'.png')}).catch(()=>{}):null;
  // --- placement
  const place=await p.evaluate(()=>{const slot=document.querySelector('[data-xwe-spectral-tools-slot]'),tools=document.querySelector('[data-xwe-paint-tools]'),bar=document.querySelector('[data-xwe-paint-bar]');
-  return {inSlot:!!slot&&slot.contains(tools),toolsVisible:!!tools&&!tools.hidden,barBeforeEditor:bar?.nextElementSibling===__E.overlay,barHidden:bar?.hidden}});
+  return {inSlot:!!slot&&slot.contains(tools),toolsVisible:!!tools&&!tools.hidden,barBeforeEditor:bar?.nextElementSibling?.matches('[data-xwe-layers-dock]')&&bar.nextElementSibling.nextElementSibling===__E.overlay,barHidden:bar?.hidden}});
  assert.deepEqual(place,{inSlot:true,toolsVisible:true,barBeforeEditor:true,barHidden:true},'tools in the Loop Mask header, parameter row folded away before the editor');
  await p.evaluate(()=>{const e=__E,C=__XenWaveCoreW01,f=e.doc.frames;e.setChannel('all');e.doc=C.setSelection(e.doc,Math.floor(f*.25),Math.floor(f*.6));e.refresh(false);e.applySelection?.();e.options.onViewChange?.()});await p.waitForTimeout(400);
  await p.locator('[data-xwe-paint-tools] [data-xwe-paint-tool="eraser"]').click();await p.waitForTimeout(500);

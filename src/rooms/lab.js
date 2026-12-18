@@ -3325,6 +3325,7 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
          }
         }catch(err){console.warn('[Wave Editor] linked material recipe restore failed:',err)}
        }
+       if(request.roundTripToken&&!request.materialRecipeJson)void editor.paint?.tryAutoRestoreClipDraft?.();
        // ROOM4-03c: arrive with the blue mask bar at the top edge (the 'Wave Editor / Source options' row scrolls out).
        if(request.roundTripToken||request.scrollToEditor){const top=()=>{const c=editor.options?.overviewCanvas||editor.options?.detailCanvas;if(!c?.isConnected)return;window.scrollBy({top:c.getBoundingClientRect().top-2,behavior:'auto'})};requestAnimationFrame(()=>requestAnimationFrame(top));setTimeout(top,350)}
        resolve();return}

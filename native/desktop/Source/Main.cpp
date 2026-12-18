@@ -8,7 +8,12 @@
 #include <mutex>
 #include <thread>
 #include <vector>
-#if ! JUCE_WINDOWS
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#else
  #include <poll.h>
  #include <unistd.h>
 #endif
