@@ -3511,6 +3511,9 @@ class Editor{
   }
   if(!this.audioContext||this.audioContext.state==='closed'){
    try{this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
+   // The rack toggle routes the live web instrument. Wave audition plays
+   // locally, including offline-rendered plug-in effects and comparisons.
+   if(root.__xenDesktopRuntime==='electron')this.audioContext.__xenSkipDesktopTap=true;
    this._audioContextLatencyTag=tag;
   }
   return this.audioContext;

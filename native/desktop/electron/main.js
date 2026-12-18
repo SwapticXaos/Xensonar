@@ -118,9 +118,12 @@ const activeBufferFrames = process.env.XEN_AUDIO_BUFFER_FRAMES
   ? normalizeBufferFrames(Number(process.env.XEN_AUDIO_BUFFER_FRAMES))
   : readSavedBufferFrames();
 let savedBufferFrames = readSavedBufferFrames();
-// Align Chromium's OS audio backend (libpulse/WASAPI/CoreAudio) with the user's configured frame buffer
-// so Wave Editor and live rooms never experience sub-buffer underrun crackles.
-app.commandLine.appendSwitch('audio-buffer-size', String(activeBufferFrames));
+// The Linux launcher supplies the PulseAudio and PipeWire latency settings.
+// Let Chromium negotiate with that server instead of forcing the same block size
+// for every stream, including Wave Editor playback with a higher latency hint.
+if (process.platform !== 'linux') {
+  app.commandLine.appendSwitch('audio-buffer-size', String(activeBufferFrames));
+}
 
 function currentWebAudioState() {
   return buildWebAudioState(activeBufferFrames, savedBufferFrames);
