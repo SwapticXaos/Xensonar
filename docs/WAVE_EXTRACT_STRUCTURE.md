@@ -1,22 +1,29 @@
 # Extract Structure
 
-Unter **Wave Editor → Edit Audio** die Vorlage markieren und **Copy** wählen.
-Anschließend das Ziel markieren und **Extract Structure** öffnen. Am besten
-mit zwei gleich langen Phrasen beginnen, etwa vier Takten Drums und vier
-Takten Bass. Die Markierung bestimmt die Ausgabelänge. Die Kopie bleibt
-für weitere Versuche verfügbar.
+In der Wave-Leiste links neben den beiden DNA-Werkzeugen **Extract Structure**
+öffnen. Die Vorlage markieren und **Capture** wählen. Dann die Zielphrase
+mit der lila Maske auswählen. Capture behält die Vorlage auch bei weiterem
+Kopieren. Zum Einstieg eignen sich vier Takte Drums und vier Takte Bass.
+
+**Fine → Legato** bestimmt, wie eng die Schnitte dem Raster folgen.
+Bei 80 % verbinden sich gehaltene Töne über mehrere Schritte. Anschläge,
+Pausen und Tonwechsel beginnen neue Phrasen. Die Karte verbindet die
+entsprechenden Balken. Für mehr einzelne Impulse den Regler senken.
+Bei 0 % startet jeder aktive Schritt neu. Der Regler wirkt in Slices
+und Hybrid. Fracture setzt auch bei hohem Legato gezielt Wiederholungen
+vor Pausen und Taktwechseln.
 
 ## Welcher Weg passt zur Aufnahme?
 
 | Verarbeitung | Arbeitsweise | Typischer Einsatz |
 |---|---|---|
-| Arrange | Spielt vorhandene Ausschnitte in ihrer eigenen Tonhöhe ab. | Eine neue Figur aus den Tönen des Ziels bauen. |
+| Slices | Spielt vorhandene Ausschnitte in ihrer eigenen Tonhöhe ab. | Eine neue Figur aus den Tönen des Ziels bauen. |
 | Spectral | Analysiert die Vorlage in kurzen Zeitfenstern ohne festes Taktraster. | Einem gehaltenen Klang eine neue Melodie oder Textur geben. |
 | Hybrid | Ordnet zuerst die Ausschnitte an und formt dann das Ergebnis spektral. | Zwischen Originaltönen und neu gebildeten Klängen wechseln. |
 
 **Swap A ↔ B** vertauscht die Rollen. Das Klangmaterial kommt dann aus der
 Kopie. Das Ergebnis wird weiter in die Markierung geschrieben. Ohne Swap
-verwendet Arrange ausschließlich Samples des Ziels. Im spektralen Cross-Breed
+verwendet Slices ausschließlich Samples des Ziels. Im spektralen Cross-Breed
 können Anschläge und Klanganteile der Vorlage selbst hörbar werden.
 
 ## Ein Beispiel mit vier Takten

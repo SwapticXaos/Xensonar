@@ -4019,7 +4019,7 @@ class Editor{
   return this.structureBlueprint;
  }
  clearStructureBlueprint(){
-  this.structureBlueprint=null;
+  this._strPlanSource=null;this.structureBlueprint=null;
   this.stopStructureTransfer();
   this.structureCache=null;
   this.structureLivePlan=null;
@@ -4315,6 +4315,7 @@ class Editor{
   const fineSliders={};
   for(const [k,lbl,tip] of [
    ['timing','Timing','Straight grid (0%) to Blueprint groove timing (100%)'],
+   ['flow','Legato','Connect sustained notes across steps. At zero, retrigger each step.'],
    ['dynamics','Accents','Follow Blueprint loudness & articulation'],
    ['structure','Structure','Strength of spectral rhythm & dynamics transfer'],
    ['harmony','Harmony','Pitch skeleton pull, slice match or mirror depth'],
@@ -4352,7 +4353,7 @@ class Editor{
   for(const [k,fs] of Object.entries(fineSliders)){
    fs.input.addEventListener('input',()=>{
     const ui=this.structureUI;if(!ui)return;
-    const t=k==='timing'||k==='dynamics'?ui.controls[k]:ui.sliders[k];
+    const t=k==='timing'||k==='flow'||k==='dynamics'?ui.controls[k]:ui.sliders[k];
     if(!t)return;
     t.value=fs.input.value;
     if(t.nextElementSibling)t.nextElementSibling.textContent=t.value+'%';
@@ -4442,20 +4443,20 @@ class Editor{
     mode:ui.pattern.value,
     cells:bars*stepsPerBar,
     seed:Number(ui.seed.value)||1,
-    timing:Number(ui.controls.timing.value)/100,
+    flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,
     dynamics:Number(ui.controls.dynamics.value)/100,
     barModes:ui.overrides.slice(0,bars).map(v=>v.value)
    }
   };
-  const sig=JSON.stringify([doc.id,doc.revision,a,b,picked,bp.ref||bp.frames,bp.sampleRate,opts]);
-  if(this._strPlanSig===sig&&this.structureLivePlan&&!this.structureLivePlan.spectralOnly){
+  const sig=JSON.stringify([doc.id,doc.revision,a,b,picked,bp.frames,bp.sampleRate,opts]);
+  if(this._strPlanSource===bp.channels&&this._strPlanSig===sig&&this.structureLivePlan&&!this.structureLivePlan.spectralOnly){
    this.drawStructureRibbonMap(null);
    return;
   }
   try{
    const target=picked.map(i=>doc.channels[i].subarray(a,b));
    const plan=api.previewArrangementPlan(target,bp.channels,sr,opts);
-   this._strPlanSig=sig;
+   this._strPlanSource=bp.channels;this._strPlanSig=sig;
    this.structureLivePlan=plan;
    this.structureLiveError=null;
   }catch(err){
@@ -4604,8 +4605,8 @@ class Editor{
     const hue=(st.index*137.508)%360;
     ctx.fillStyle=`hsl(${hue.toFixed(1)} 74% 64%)`;
     for(let j=0;j<st.repeats;j++){
-     const rx=x+j*w+0.5;
-     const rw=Math.max(1.1,w-1.4);
+     const rx=x+j*w+(st.tied?-1.5:0.5);
+     const rw=Math.max(1.1,w-1.4)+(st.tied?2:0);
      ctx.fillRect(rx,y,rw,bh);
     }
     if(st.reverse){
@@ -4703,12 +4704,12 @@ class Editor{
   r.fSeed.disabled=ui.seed.disabled;
   r.fMatch.checked=ui.match.checked;
   for(const [k,fs] of Object.entries(r.fineSliders)){
-   const t=k==='timing'||k==='dynamics'?ui.controls[k]:ui.sliders[k];
+   const t=k==='timing'||k==='flow'||k==='dynamics'?ui.controls[k]:ui.sliders[k];
    if(!t)continue;
    fs.input.value=t.value;
    fs.input.disabled=t.disabled;
    fs.val.textContent=t.value+'%';
-   fs.wrap.hidden=(k==='timing'||k==='dynamics')?route==='spectral':route==='arrange';
+   fs.wrap.hidden=(k==='timing'||k==='flow'||k==='dynamics')?route==='spectral':route==='arrange';
   }
   r.fBars.parentElement.hidden=route==='spectral';
   r.fSteps.parentElement.hidden=route==='spectral';
@@ -4800,6 +4801,7 @@ class Editor{
   const controls={},controlRows={};
   for(const [id,title,value,tip] of [
    ['timing','Timing',100,'Straight grid to the timing of the copied phrase'],
+   ['flow','Legato',80,'Connect sustained notes across steps. At zero, retrigger each step.'],
    ['dynamics','Accents',80,'Follow the loudness pattern of the copied phrase'],
    ['depth','Spectral depth',65,'Blend the spectral transformation into the arranged slices before the final mix']
   ]){
@@ -4865,7 +4867,7 @@ class Editor{
    const rec={...recipes.find(r=>r.mode===program.mode),...program};
    route.value=rec.route||'spectral';mode.value=rec.pattern||'mosaic';
    for(const field of [...overrides,...depths])field.value='';
-   for(const [id,value] of Object.entries({timing:100,dynamics:80,depth:rec.depth??65})){
+   for(const [id,value] of Object.entries({timing:100,flow:80,dynamics:80,depth:rec.depth??65})){
     controls[id].value=String(value);controls[id].nextElementSibling.textContent=value+'%';
    }
    seed.value='1';swap.checked=false;
@@ -5004,7 +5006,7 @@ class Editor{
    route:ui.route.value,
    arrangement:ui.route.value==='spectral'?null:{
     mode:ui.pattern.value,cells:bars*Number(ui.steps.value),seed:Number(ui.seed.value),
-    timing:Number(ui.controls.timing.value)/100,dynamics:Number(ui.controls.dynamics.value)/100,
+    flow:Number(ui.controls.flow.value)/100,timing:Number(ui.controls.timing.value)/100,dynamics:Number(ui.controls.dynamics.value)/100,
     barModes:ui.overrides.slice(0,bars).map(v=>v.value),
     depths:ui.depths.slice(0,bars).map(v=>v.value===''?null:Number(v.value)/100)
    },

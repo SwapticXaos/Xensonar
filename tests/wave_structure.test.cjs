@@ -125,3 +125,17 @@ test('Hybrid pitch transport follows a pulsed 440 Hz blueprint while retaining o
  assert.ok(mid<1e-6*side,'shift preserves the stereo phase difference');
  assert.ok(on>100*off,'pulses remain separated');
 });
+
+test('Legato preserves a held bass phrase across grid boundaries and follows note changes',()=>{
+ const bass=Float32Array.from({length:sr*2},(_,i)=>.3*Math.sin(2*Math.PI*82*i/sr));
+ const opts={mode:'mosaic',cells:16,dynamics:0};
+ const held=run([bass],[bass],sr,opts);
+ assert.equal(held.stats.hits,1);
+ assert.ok(held.stats.plan.slice(1).every(s=>s.tied));
+ assert.deepEqual(held.channels[0].slice(480,-480),bass.slice(480,-480));
+ assert.equal(run([bass],[bass],sr,{...opts,flow:0}).stats.hits,16);
+ const notes=bass.map((v,i)=>i<sr?v:.3*Math.sin(2*Math.PI*123*i/sr));
+ assert.equal(run([bass],[notes],sr,opts).stats.hits,2);
+ const moving=run([notes],[bass],sr,{...opts,mode:'groove'});
+ assert.deepEqual(moving.channels[0].slice(480,-480),notes.slice(480,-480));
+});

@@ -810,7 +810,7 @@
      const {mode:defaultMode='mosaic',cells=64,refRate=sr,seed=1,barModes=[]}=settings;
      const modes=['groove','mosaic','contour','fracture'];
      const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
-     const dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
+     const flow=clamp(settings.flow??.8),dynamics=clamp(settings.dynamics??.8),swing=clamp(settings.timing??1);
      const inputLength=data[0]?.length,length=settings.outputLength??inputLength,sourceLength=ref?.[0]?.length;
      if(!Number.isInteger(cells)||cells<2||cells>512||!modes.includes(defaultMode)||
         !Array.isArray(barModes)||barModes.length&&(cells%barModes.length||barModes.some(m=>m&&!modes.includes(m))))throw Error('Invalid structure settings.');
@@ -869,19 +869,32 @@
       if(!(peak>1e-7))throw Error('Both passages need audible material.');
       // Search around each subdivision for a rise in power or high-frequency
       // flux. Search windows are disjoint, preserving an ordered time map.
+      // Compare short windows rather than individual waveform peaks.
+      // A low bass note can cross zero several times inside one step.
+      const rise=new Float64Array(size);
+      const width=Math.max(2,Math.min(5,Math.floor(unit/hop/4)));
+      for(let j=width;j<size-width;j++){
+       let before=0,after=0;
+       for(let k=0;k<width;k++){
+        const l=j-k-1,r=j+k;
+        before+=env[l]**2+air[l]**2;
+        after+=env[r]**2+air[r]**2;
+       }
+       rise[j]=clamp(1-Math.sqrt(before/(after+1e-15)))*clamp(Math.sqrt(after/width)/(peak*.09));
+      }
       const cuts=[0],radius=.39*unit;
       for(let i=1;i<cells;i++){
        const center=i*unit;
-       let pos=center,best=.055;
+       let pos=center,best=.055+.19*flow;
        for(let j=Math.max(1,Math.ceil((center-radius)/hop));j<size&&j*hop<center+radius;j++){
         const prev=Math.max(0,j-2);
         const flux=(env[j]-env[prev]+.8*(air[j]-air[prev]))/(peak*.18+env[j]+air[j]);
-        const score=flux*(1-.45*Math.abs(j*hop-center)/radius);
+        const score=(flux*(1-flow)+rise[j]*flow)*(1-.45*Math.abs(j*hop-center)/radius);
         if(score>best){best=score;pos=j*hop}
        }
        // Flux peaks slightly after the attack. Walk back along a rising
        // flank so a soft first frame cannot become a note in the prior rest.
-       if(best>.055){
+       if(best>.055+.19*flow){
         for(let k=0;k<2&&pos-hop>=center-radius;k++){
          const j=Math.round(pos/hop);
          if(env[j-1]>=env[j]*.85||env[j-1]<peak*.004)break;
@@ -922,6 +935,19 @@
        for(let k=-2;k<=2;k++)sum+=env[clamp(j+k,0,size-1)]**2;
        return Math.sqrt(sum/5)/maximum;
       });
+      // An analysis subdivision need not be a new musical event.
+      // Preserve breaths, fresh attacks, and sustained changes of pitch.
+      for(let i=0;i<steps.length;i++){
+       const s=steps[i],prev=steps[i-1];
+       s.index=i;s.stop=s.b;
+       const j=Math.round(s.a/hop);
+       const onset=Math.max(rise[j-1]||0,rise[j]||0,rise[j+1]||0,rise[j+2]||0);
+       s.onset=onset;
+       s.newNote=!flow||!prev||prev.rest||s.rest||onset>.18+.36*flow||
+        (s.note&&prev.note&&Math.abs(s.note-prev.note)*12>.35+.55*flow)||
+        (Math.abs(s.bright-prev.bright)>1.1&&Math.abs(s.level-prev.level)>.12);
+      }
+      for(let i=steps.length-2;i>=0;i--)if(!steps[i+1].newNote)steps[i].stop=steps[i+1].stop;
       return {steps,active,unit,contour,hop};
      }
      const from=analyze(ref,refRate);progress?.(.3);
@@ -935,6 +961,16 @@
       const entry={a,b,guideStart:s.a,guideEnd:s.b,mode,level:s.level,index:-1,repeats:1,reverse:false};
       plan.push(entry);
       if(s.rest)continue;
+      const prior=events[events.length-1];
+      const perBar=cells/(barModes.length||1);
+      const downbeat=i%perBar===0;
+      const pickup=i%perBar===perBar-1||from.steps[i+1]?.rest;
+      if(!s.newNote&&prior&&prior.end===a&&mode===plan[i-1].mode&&
+         (mode!=='fracture'||(!pickup&&!downbeat&&!prior.reverse&&plan[i-1].repeats===1))){
+       prior.end=b;prior.guideEnd=s.b;
+       entry.index=plan[i-1].index;entry.tied=true;
+       continue;
+      }
       // A repeated source gesture recalls the same target slice, even in a
       // different bar. Relative pitch keeps the target's own tuning vocabulary.
       const distance=t=>Math.abs(s.level-t.level)*.65+Math.abs(s.attack-t.attack)*.65+
@@ -950,6 +986,17 @@
         if(mode==='groove')score=time;
         else if(mode==='contour'&&s.note)score=4*Math.abs(s.noteRank-t.noteRank)+(t.note?0:4)+.1*distance(t);
         else score=distance(t);
+        if(mode!=='groove'&&mode!=='fracture'&&flow){
+         // Prefer material long enough to finish the gesture, and follow
+         // its melodic direction without forcing a different tuning.
+         const need=(s.stop-s.a)*length/sourceLength;
+         score+=flow*(.55*clamp(1-(t.stop-t.a)/need)+.25*Math.abs(s.onset-t.onset));
+         if(s.stop>s.b)score+=flow*3*clamp(1-(inputLength-t.a)/need);
+         if(last&&s.note&&t.note&&last.note&&from.steps[i-1]?.note){
+          const motion=s.note-from.steps[i-1].note;
+          score+=flow*.36*Math.min(1,Math.abs((t.note-last.note)-motion));
+         }
+        }
         if(mode!=='groove')score+=.04*Math.min(3,penalty)+random()*(mode==='fracture'?1.5:mode==='mosaic' ? .28 : .12)+(last===t ? .03 : 0);
         if(score<best){best=score;pick=t}
        }
@@ -958,17 +1005,22 @@
       last=pick;uses.set(pick,(uses.get(pick)||0)+1);
       entry.index=to.steps.indexOf(pick);
       if(mode==='fracture'){
-       entry.repeats=Math.max(1,Math.min(Math.floor((b-a)/(.025*sr)),s.level>.72&&s.attack>.42?4:s.level>.48?2:1));
-       entry.reverse=random()<.35;
+       // Leave a clear downbeat. Answer it with a fill before a rest
+       // or the next bar, with space after a fast roll.
+       const busy=plan[i-1]?.repeats>1;
+       const roll=!flow||pickup||(!downbeat&&!busy&&s.newNote&&random()<1-.68*flow);
+       const count=roll?(s.level>.72&&s.attack>.42?4:s.level>.48?2:1):1;
+       entry.repeats=Math.max(1,Math.min(Math.floor((b-a)/(.025*sr)),count));
+       entry.reverse=(!downbeat||!flow)&&random()<(pickup ? .55 : .24);
       }
       const gain=clamp(s.level/pick.level,.12,2.2)**dynamics;
       for(let r=0;r<entry.repeats;r++){
        const start=a+Math.round(r*(b-a)/entry.repeats),end=a+Math.round((r+1)*(b-a)/entry.repeats);
-       events.push({start,end,pick,s,gain:gain*(1-.12*r),reverse:entry.reverse!==(mode==='fracture'&&r%2===1)});
+       events.push({start,end,pick,s,mode,guideEnd:s.b,gain:gain*(1-.12*r),reverse:entry.reverse!==(mode==='fracture'&&r%2===1)});
       }
      }
      return {
-      from,to,plan,events,length,dynamics,
+      from,to,plan,events,length,dynamics,flow,
       stats:{plan,used:uses.size,hits:events.length,voiced:from.active.filter(s=>s.note).length,targetVoiced:to.active.filter(s=>s.note).length}
      };
     }
@@ -976,7 +1028,7 @@
     function arrangeStructure(data,ref,sr,settings={},progress){
      const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
      const mix=clamp(settings.mix??1);
-     const {from,to,events,length,dynamics,stats}=planArrangement(data,ref,sr,settings,progress);
+     const {from,to,events,length,dynamics,flow,stats}=planArrangement(data,ref,sr,settings,progress);
      // Replay at native pitch. Sustain short slices with overlapping repeats.
      // The same read head and crossfade are used for every target channel.
      const out=data.map(()=>new Float32Array(length));
@@ -986,22 +1038,64 @@
       const t=clamp(index/track.hop-.5,0,track.contour.length-1),j=Math.floor(t);
       return track.contour[j]+(t-j)*((track.contour[j+1]??track.contour[j])-track.contour[j]);
      }
-     for(const {start,end,pick,s,gain,reverse} of events){
-      const span=pick.b-pick.a,fade=Math.max(1,Math.floor(Math.min(sr*.003,span*.15,(end-start)*.16)));
-      const stride=span-fade;
-      for(let pos=start;pos<end;pos+=stride){
-       const count=Math.min(span,end-pos);
-       for(let j=0;j<count;j++){
-        const i=pos+j,idx=reverse?pick.a+Math.min(span,end-start)-1-j:pick.a+j;
-        const edge=Math.min(j,end-1-i,span-1-j);
-        const w=edge>=fade?1:.5-.5*Math.cos(Math.PI*edge/fade);
-        const u=reverse?(end-1-i)/(end-start):(i-start)/(end-start);
-        const shape=envelope(from,s.a+u*(s.b-s.a))/s.level;
-        const local=envelope(to,idx)/pick.level;
-        const accent=1-dynamics*clamp(1-(shape+.025)/(local+.025));
-        for(let c=0;c<data.length;c++)out[c][i]+=data[c][idx]*w*gain*accent;
+     // Find a cycle with matching waveform on every channel, well past
+     // the attack. Loop only that tail, never the transient at the head.
+     function sustain(a,b,fade){
+      const size=b-a,base=Math.max(a+Math.floor(size*.25),b-Math.round(.09*sr)),stop=b-2*fade;
+      let best=Infinity,at=base;
+      const step=Math.max(1,Math.floor(fade/60));
+      for(let p=base;p<=stop;p++){
+       let error=0,power=0;
+       for(const x of data)for(let k=0;k<fade;k+=step){
+        const l=x[b-fade+k],r=x[p+k];
+        error+=(l-r)**2;power+=l*l+r*r;
        }
-       if(pos+span>=end)break;
+       const cost=error/(power+1e-12)+.02*(p-base)/size;
+       if(cost<best){best=cost;at=p}
+      }
+      return at;
+     }
+     for(let e=0;e<events.length;e++){
+      const {start,end,pick,s,gain,reverse,mode,guideEnd}=events[e];
+      const smooth=flow>0&&mode!=='fracture';
+      // A held guide can span a moving target line. Let its notes
+      // play through in sequence instead of cycling the opening note.
+      const limit=guideEnd>s.b?data[0].length:smooth?pick.stop:pick.b;
+      const span=limit-pick.a;
+      const fade=Math.max(1,Math.floor(Math.min(sr*(smooth ? .009 : .003),span*.15,(end-start)*.16)));
+      const loop=smooth&&end-start>span?sustain(pick.a,limit,fade):pick.a;
+      const prev=events[e-1],next=events[e+1];
+      // Carry the previous sound over a boundary instead of fading both
+      // sides to silence. A fresh attack gets only a short splice.
+      const overlap=(left,right)=>!flow||!left||!right||left.end!==right.start||
+       left.mode==='fracture'||right.mode==='fracture'?0:Math.floor(Math.min(
+        sr*(right.s.onset>.45 ? .0015 : .013)*flow,(right.end-right.start)*.23,
+        (left.end-left.start)*.23,(left.pick.stop-left.pick.a)*.2));
+      const intro=overlap(prev,events[e]),tail=overlap(events[e],next);
+      const duration=end-start;
+      for(let j=0;j<duration+tail;j++){
+       const i=start+j;
+       const u=clamp(reverse?(duration-1-j)/duration:j/duration);
+       const shape=envelope(from,s.a+u*(guideEnd-s.a))/s.level;
+       const period=pick.a+span-loop-fade;
+       let idx=reverse?pick.a+Math.min(span,duration)-1-j:pick.a+j;
+       let blend=0,alt=idx;
+       if(!reverse&&duration+tail>span&&j>=span-fade){
+        const phase=(j-span+fade)%period;
+        idx=loop+phase;
+        if(phase<fade){alt=pick.a+span-fade+phase;blend=.5+.5*Math.cos(Math.PI*phase/fade)}
+       }
+       if(reverse&&idx<pick.a)idx=pick.a+span-1-((pick.a-1-idx)%span);
+       const local=envelope(to,idx)/pick.level;
+       const relative=(shape+.025)/(local+.025);
+       const accent=1+dynamics*(clamp(relative,0,smooth?1.35:1)-1);
+       const attack=smooth?Math.min(fade,Math.max(1,Math.round(sr*.001))):fade;
+       const rise=clamp(j/(intro||attack)),fall=clamp((duration+tail-1-j)/(tail||fade));
+       const w=.5-.5*Math.cos(Math.PI*Math.min(rise,fall));
+       for(let c=0;c<data.length;c++){
+        const x=data[c],sample=blend?x[idx]+blend*(x[alt]-x[idx]):x[idx];
+        out[c][i]+=sample*w*gain*accent;
+       }
       }
      }
      let peak=1;
