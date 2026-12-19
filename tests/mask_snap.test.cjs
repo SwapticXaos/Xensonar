@@ -5,7 +5,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const extract=require('./helpers/extract_function.cjs');
 const read=f=>fs.readFileSync(path.join(__dirname,'..','src','rooms',f),'utf8');
-const lab=read('lab.js'),edit=read('00_song_parts_edit.js'),meter=read('00_meter_analysis.js');
+const lab=read('lab.js')+'\n'+read('02_lab_meter_and_parts.js'),edit=read('00_song_parts_edit.js'),meter=read('00_meter_analysis.js');
 const names=['pc','Ty','hA','$_','__xenTaktometerUnits','__xenMaskSegSec','__xenBeatsPerBar','__xenAnalysisBeatGrid','__xenBeatStepSec','__xenSnapLattice','__xenTaktCountPatch','__xenSnapMaskGesture','__xenSnapMaskCancel'];
 const mem=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
 /* one isolated copy per test, with its own snap-mode store */

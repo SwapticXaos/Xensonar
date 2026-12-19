@@ -5,11 +5,18 @@ const vm = require('node:vm');
 
 function makeEl(tag, attrs = {}) {
   const listeners = {};
+  const classes = new Set();
   const el = {
     tagName: tag.toUpperCase(),
     attrs: {},
     dataset: {},
     style: {},
+    classList: {
+      add(...cs) { for (const c of cs) classes.add(c); },
+      remove(...cs) { for (const c of cs) classes.delete(c); },
+      toggle(c, force) { const on = force === undefined ? !classes.has(c) : !!force; if (on) classes.add(c); else classes.delete(c); return on; },
+      contains(c) { return classes.has(c); },
+    },
     children: [],
     parentElement: null,
     hidden: false,
@@ -86,6 +93,7 @@ function makeEl(tag, attrs = {}) {
 function loadCoreAndPaint(windowStub) {
   const coreCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-core-w01.js', 'utf8');
   const paintCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const layersUiCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js', 'utf8');
   const ctx = {
     window: windowStub,
     globalThis: windowStub,
@@ -117,6 +125,7 @@ function loadCoreAndPaint(windowStub) {
   ctx.window.document = ctx.document;
   vm.runInNewContext(coreCode, ctx);
   vm.runInNewContext(paintCode, ctx);
+  vm.runInNewContext(layersUiCode, ctx);
   return {
     core: windowStub.__XenSpectralPaintCore,
     paintApi: windowStub.__XenSpectralPaint,

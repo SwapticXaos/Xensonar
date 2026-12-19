@@ -552,15 +552,22 @@ const __XenEQ = (() => {
  }
  function startFitWorker(){
   if(fitWorker)return fitWorker;
-  if(!fitWorkerFailed&&typeof Worker==='function'&&typeof Blob==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
-   let url;
+  if(!fitWorkerFailed){
+   let url=null,spawned=null;
    try{
-    url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
-    fitWorker=new Worker(url);
-    fitWorker.onmessage=onFitMessage;
-    fitWorker.onerror=()=>{const active=fitRunning;fitWorkerFailed=true;try{fitWorker.terminate()}catch{}fitWorker=null;fitRunning=null;retryOnControlThread(active)};
+    if(typeof globalThis.__XenWorker?.spawn==='function'){
+     spawned=globalThis.__XenWorker.spawn(workerSource(),{name:'xensonar-eq-fit'});
+     fitWorker=spawned.worker;
+    }else if(typeof Worker==='function'&&typeof Blob==='function'&&typeof URL!=='undefined'&&URL.createObjectURL){
+     url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
+     fitWorker=new Worker(url);
+    }
+    if(fitWorker){
+     fitWorker.onmessage=onFitMessage;
+     fitWorker.onerror=()=>{const active=fitRunning;fitWorkerFailed=true;try{fitWorker.terminate()}catch{}fitWorker=null;fitRunning=null;retryOnControlThread(active)};
+    }
    }catch(error){fitWorkerFailed=true;fitWorker=null}
-   finally{if(url)URL.revokeObjectURL(url)}
+   finally{if(spawned)spawned.revoke();else if(url)URL.revokeObjectURL(url)}
   }
   if(!fitWorker){fitWorker=localFitWorker();fitWorker.onmessage=onFitMessage}
   return fitWorker;

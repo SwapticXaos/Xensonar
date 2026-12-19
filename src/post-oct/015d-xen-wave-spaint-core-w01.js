@@ -16,8 +16,9 @@
 function makeSpectralPaintCore(cfg){
  const N=(cfg&&cfg.N)||2048,LOG2N=Math.round(Math.log2(N)),HOP=(cfg&&cfg.HOP)||512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
- const win=new Float64Array(N);
- for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(TAU*i/N);
+ const win=(typeof globalThis!=='undefined'&&globalThis.__XenFFT&&typeof globalThis.__XenFFT.hann==='function')
+  ? globalThis.__XenFFT.hann(N,'periodic0')
+  : (()=>{const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(TAU*i/N);return w})();
  const re=new Float64Array(N),im=new Float64Array(N);
  let _fb=null;
  function fft(){

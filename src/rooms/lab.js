@@ -252,7 +252,8 @@ const __ForgeVoicesRuntime=(()=>{
  function script(){
   if(!scriptURL){const source=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+createForgeVoicesDSP.toString()+`
 const dsp=createForgeVoicesDSP();onmessage=async e=>{try{const r=await dsp.render(e.data,{onProgress:p=>postMessage({progress:p})});postMessage({result:r},[r.left.buffer,r.right.buffer])}catch(error){postMessage({error:String(error&&error.message||error)})}};`;
-   scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))}
+   scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+   globalThis.__XenWorker?.trackUrl?.(scriptURL)}
   return scriptURL;
  }
  const local=()=>direct??(direct=createForgeVoicesDSP());
@@ -766,7 +767,7 @@ function ForgePCMSpectrumOwner({frame}) {
    if(swapTimer!==null){clearTimeout(swapTimer);swapTimer=null}
    if(scheduled!==null){if(typeof cancelIdleCallback==='function')cancelIdleCallback(scheduled);else clearTimeout(scheduled);scheduled=null}
    if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null}
-   if(url){URL.revokeObjectURL(url);url=null}
+   if(url){if(typeof globalThis.__XenWorker?.revokeUrl==='function')globalThis.__XenWorker.revokeUrl(url);else URL.revokeObjectURL(url);url=null}
   }
   function pulse() {
    if(image.current&&!animation&&redOutput.current){
@@ -798,8 +799,9 @@ function ForgePCMSpectrumOwner({frame}) {
     if(token!==sequence||!buffer)return;
     try{
      const fftPrelude=typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'';
-     url=URL.createObjectURL(new Blob([fftPrelude+'('+forgePCMMeasurementWorker.toString()+')()'],{type:'text/javascript'}));
-     worker=new Worker(url,{name:'forge-pcm-view'});
+     const code=fftPrelude+'('+forgePCMMeasurementWorker.toString()+')()';
+     if(typeof globalThis.__XenWorker?.spawn==='function'){const spawned=globalThis.__XenWorker.spawn(code,{name:'forge-pcm-view'});worker=spawned.worker;url=spawned.url;}
+     else{url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));worker=new Worker(url,{name:'forge-pcm-view'});}
      worker.onerror=()=>{if(alive&&token===sequence){cancel();setStatus('Spectrum unavailable')}};
      worker.onmessage=({data})=>{
       if(!alive||token!==sequence)return;

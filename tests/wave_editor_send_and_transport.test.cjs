@@ -667,7 +667,7 @@ test('seekToSec stays strictly bounded inside purple mask, plays to file end out
   assert.equal(ed.transport.endFrame, 12000, 'Playing from clicked position with no purple mask plays to end of file');
 
   /* 6) Verify Taktometer strip in lab.js stays clickable even when !visible (no purple mask) */
-  const labSrc = fs.readFileSync(path.join(process.cwd(), 'src/rooms/lab.js'), 'utf8');
+  const labSrc = fs.readFileSync(path.join(process.cwd(), 'src/rooms/lab.js'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'src/rooms/02_lab_meter_and_parts.js'), 'utf8');
   assert.match(labSrc, /'data-xwe-meter-visible':String\(!!visible\)/, 'Taktometer exposes visibility data attribute');
   assert.doesNotMatch(labSrc, /visibility:'hidden',pointerEvents:'none'/, 'Taktometer must NOT disable pointer-events when hidden');
   assert.match(labSrc, /if\(disabled\|\|!onSeek\)return;const rect=el\.getBoundingClientRect\(\)/, 'Taktometer click-to-play fires even when bar meter is hidden');

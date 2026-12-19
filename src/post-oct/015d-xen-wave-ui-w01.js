@@ -3842,6 +3842,30 @@ class Editor{
   ui.preview.textContent='Preview';ui.diff.textContent='Difference';
   ui.compare.disabled=true;ui.compare.setAttribute('aria-pressed','false');
  }
+ runCoreWorkerJob(body,payload,transferables,signal,progress,fallbackFn,workerErrorMsg){
+  return new Promise((resolve,reject)=>{
+   let handle=null;
+   try{handle=this.paint?.spawnCoreWorker?.(body)||null}catch{handle=null}
+   if(!handle){
+    return root.setTimeout(()=>{
+     if(signal.aborted)return reject(new DOMException('Canceled','AbortError'));
+     try{resolve(fallbackFn())}catch(e){reject(e)}
+    },0);
+   }
+   const worker=handle.worker;
+   const cancel=()=>finish(null,new DOMException('Canceled','AbortError'));
+   const finish=(result,error)=>{
+    signal.removeEventListener('abort',cancel);handle.dispose();if(error)reject(error);else resolve(result);
+   };
+   signal.addEventListener('abort',cancel,{once:true});
+   worker.onmessage=({data})=>{
+    if(data.progress!=null)progress(data.progress);
+    else finish(data,data.error?new Error(data.error):null);
+   };
+   worker.onerror=e=>finish(null,new Error(e.message||workerErrorMsg));
+   try{worker.postMessage(payload,transferables)}catch(e){finish(null,e)}
+  });
+ }
  renderDetailRepair(payload,signal,progress){
   const api=root.__XenWaveRepairDSP;
   const body=api.workerSource()+`
@@ -3853,26 +3877,11 @@ class Editor{
      self.postMessage(r,r.channels.map(ch=>ch.buffer));
     }catch(error){self.postMessage({error:error.message})}
    };`;
-  return new Promise((resolve,reject)=>{
-   let handle;
-   try{handle=this.paint.spawnCoreWorker(body)}
-   catch{return root.setTimeout(()=>{
-    if(signal.aborted)return reject(new DOMException('Canceled','AbortError'));
-    try{resolve(api.renderDetail(payload.data,payload.ref,payload.sr,payload.settings,progress))}catch(e){reject(e)}
-   },0)}
-   const worker=handle.worker;
-   const cancel=()=>finish(null,new DOMException('Canceled','AbortError'));
-   const finish=(result,error)=>{
-    signal.removeEventListener('abort',cancel);handle.dispose();if(error)reject(error);else resolve(result);
-   };
-   signal.addEventListener('abort',cancel,{once:true});
-   worker.onmessage=({data})=>{
-    if(data.progress!=null)progress(data.progress);
-    else finish(data,data.error?new Error(data.error):null);
-   };
-   worker.onerror=e=>finish(null,new Error(e.message||'Repair worker failed.'));
-   try{worker.postMessage(payload,[...payload.data,...(payload.ref||[])].map(ch=>ch.buffer))}catch(e){finish(null,e)}
-  });
+  return this.runCoreWorkerJob(
+   body,payload,[...payload.data,...(payload.ref||[])].map(ch=>ch.buffer),signal,progress,
+   ()=>api.renderDetail(payload.data,payload.ref,payload.sr,payload.settings,progress),
+   'Repair worker failed.'
+  );
  }
  async runDetailRepair(mode){
   const ui=this.detailUI,doc=this.doc;if(!ui||!doc)return;
@@ -5023,28 +5032,11 @@ class Editor{
      self.postMessage(r,r.channels.map(ch=>ch.buffer));
     }catch(error){self.postMessage({error:error.message})}
    };`;
-  return new Promise((resolve,reject)=>{
-   let handle=null;
-   try{handle=this.paint?.spawnCoreWorker?.(body)||null}catch{handle=null}
-   if(!handle){
-    return root.setTimeout(()=>{
-     if(signal.aborted)return reject(new DOMException('Canceled','AbortError'));
-     try{resolve(api.renderStructure(payload.target,payload.blueprint,payload.sr,payload.opts,progress))}catch(e){reject(e)}
-    },0);
-   }
-   const worker=handle.worker;
-   const cancel=()=>finish(null,new DOMException('Canceled','AbortError'));
-   const finish=(result,error)=>{
-    signal.removeEventListener('abort',cancel);handle.dispose();if(error)reject(error);else resolve(result);
-   };
-   signal.addEventListener('abort',cancel,{once:true});
-   worker.onmessage=({data})=>{
-    if(data.progress!=null)progress(data.progress);
-    else finish(data,data.error?new Error(data.error):null);
-   };
-   worker.onerror=e=>finish(null,new Error(e.message||'Structure worker failed.'));
-   try{worker.postMessage(payload,[...payload.target,...payload.blueprint].map(ch=>ch.buffer))}catch(e){finish(null,e)}
-  });
+  return this.runCoreWorkerJob(
+   body,payload,[...payload.target,...payload.blueprint].map(ch=>ch.buffer),signal,progress,
+   ()=>api.renderStructure(payload.target,payload.blueprint,payload.sr,payload.opts,progress),
+   'Structure worker failed.'
+  );
  }
  async runStructureTransfer(action){
   const ui=this.structureUI;if(!ui||!this.doc)return;

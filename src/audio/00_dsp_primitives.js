@@ -144,11 +144,13 @@
       return mags;
     }
     function hann(n, periodic = false){
-      const key = periodic ? -n : n;
+      const key = periodic === 'periodic0' ? ('p0:' + n) : (periodic ? -n : n);
       let w = hanns.get(key);
       if (!w){
         w = new Float64Array(n);
-        if (periodic){
+        if (periodic === 'periodic0'){
+          for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos(TAU * i / n);
+        } else if (periodic){
           for (let i = 0; i < n; i++) w[i] = 0.5 - 0.5 * Math.cos(TAU * (i + 0.5) / n);
         } else {
           const d = Math.max(1, n - 1);

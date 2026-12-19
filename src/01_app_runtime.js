@@ -434,9 +434,12 @@ function __f35612PutWorkerGet(){
     "q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains('records'))db.createObjectStore('records',{keyPath:'id'})};q.onerror=()=>fail(q.error);q.onblocked=()=>{};"+
     "q.onsuccess=()=>{const db=q.result;db.onversionchange=()=>{try{db.close()}catch(_){}};let tx;try{tx=db.transaction('records','readwrite');tx.objectStore('records').put(row)}catch(x){db.close();fail(x);return}"+
     "tx.oncomplete=()=>{db.close();self.postMessage({seq,ok:true})};tx.onabort=()=>{db.close();fail(tx.error||new Error('put aborted'))}}};";
-  let url;
-  try{url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));__f35612PutWorker=new Worker(url,{name:'xensonar-record-put'})}
-  catch(_){__f35612PutWorker=null;return null}finally{if(url)URL.revokeObjectURL(url)}
+  let url=null,spawned=null;
+  try{
+    if(typeof globalThis.__XenWorker?.spawn==='function'){spawned=globalThis.__XenWorker.spawn(src,{name:'xensonar-record-put'});__f35612PutWorker=spawned.worker}
+    else{url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));__f35612PutWorker=new Worker(url,{name:'xensonar-record-put'})}
+  }
+  catch(_){__f35612PutWorker=null;return null}finally{if(spawned)spawned.revoke();else if(url)URL.revokeObjectURL(url)}
   const broken=reason=>{const w=__f35612PutWorker;__f35612PutWorker=null;try{w?.terminate()}catch(_){}for(const [,wait] of __f35612PutWaits)wait({infra:reason});__f35612PutWaits.clear()};
   __f35612PutWorker.onerror=e=>{e?.preventDefault?.();broken(e?.message||'worker error')};
   __f35612PutWorker.onmessageerror=()=>broken('message error');

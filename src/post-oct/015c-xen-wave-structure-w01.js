@@ -58,6 +58,10 @@
     }
 
     function fftInPlace(re, im, N, inverse) {
+      if (typeof globalThis !== 'undefined' && globalThis.__XenFFT && typeof globalThis.__XenFFT.fft === 'function' && re.length === N && im.length === N) {
+        globalThis.__XenFFT.fft(re, im, !!inverse, true);
+        return;
+      }
       const { rev, cos, sin } = getPlan(N);
       for (let i = 0; i < N; i++) {
         const j = rev[i];
@@ -95,6 +99,9 @@
     }
 
     function hannWindow(N) {
+      if (typeof globalThis !== 'undefined' && globalThis.__XenFFT && typeof globalThis.__XenFFT.hann === 'function') {
+        return globalThis.__XenFFT.hann(N, 'periodic0');
+      }
       const w = new Float64Array(N);
       for (let i = 0; i < N; i++) w[i] = 0.5 - 0.5 * Math.cos((TAU * i) / N);
       return w;

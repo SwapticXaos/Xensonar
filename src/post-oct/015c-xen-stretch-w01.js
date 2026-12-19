@@ -32,6 +32,10 @@ function makeXenStretch(){
  }
  /** forward (sign −) complex FFT in place; inverse = conj trick by the caller */
  function fft(re,im,n){
+  if(typeof globalThis!=='undefined'&&globalThis.__XenFFT&&typeof globalThis.__XenFFT.fft==='function'&&re.length===n&&im.length===n){
+   globalThis.__XenFFT.fft(re,im,false);
+   return;
+  }
   const {rev,cos,sin}=fftPlan(n);
   for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
   for(let size=2;size<=n;size<<=1){
@@ -419,12 +423,17 @@ root.__XenStretchAsync=async function(channels,sr,opts={}){
    }
   }catch(_nativeFallback){}
  }
- const W=root.Worker,URLs=root.URL;
- if(!W||!URLs?.createObjectURL||!root.Blob){try{const r=root.__XenStretch.stretch(channels,sr,opts);return {channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets,map:r.map,engine:'js'}}catch(e){throw e}}
- const src="'use strict';const XS=("+root.__XenStretchSource+")();self.onmessage=e=>{try{const {channels,sr,opts}=e.data,r=XS.stretch(channels,sr,opts),out=r.channels.map(c=>Float32Array.from(c));self.postMessage({ok:true,channels:out,onsets:r.onsets,map:r.map},out.map(c=>c.buffer))}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)})}};";
+ const W=root.Worker,URLs=root.URL,canSpawn=!!(root.__XenWorker&&typeof root.__XenWorker.spawn==='function');
+ if(!canSpawn&&(!W||!URLs?.createObjectURL||!root.Blob)){try{const r=root.__XenStretch.stretch(channels,sr,opts);return {channels:r.channels.map(c=>Float32Array.from(c)),onsets:r.onsets,map:r.map,engine:'js'}}catch(e){throw e}}
+ const fftPrelude=typeof root.__XenFFT?.workerSource==='function'?root.__XenFFT.workerSource()+'\n':'';
+ const src="'use strict';"+fftPrelude+"const XS=("+root.__XenStretchSource+")();self.onmessage=e=>{try{const {channels,sr,opts}=e.data,r=XS.stretch(channels,sr,opts),out=r.channels.map(c=>Float32Array.from(c));self.postMessage({ok:true,channels:out,onsets:r.onsets,map:r.map},out.map(c=>c.buffer))}catch(err){self.postMessage({ok:false,error:String(err&&err.message||err)})}};";
  return new Promise((resolve,reject)=>{
-  const url=URLs.createObjectURL(new root.Blob([src],{type:'application/javascript'})),w=new W(url);
-  const done=()=>{try{w.terminate()}catch{}try{URLs.revokeObjectURL(url)}catch{}};
+  let spawned=null,url=null,w=null;
+  try{
+   if(canSpawn){spawned=root.__XenWorker.spawn(src,{name:'xensonar-stretch'});w=spawned.worker;}
+   else{url=URLs.createObjectURL(new root.Blob([src],{type:'application/javascript'}));w=new W(url);}
+  }catch(err){reject(err);return;}
+  const done=()=>{if(spawned)spawned.dispose();else{try{w.terminate()}catch{}if(url)try{URLs.revokeObjectURL(url)}catch{}}};
   w.onmessage=e=>{done();if(e.data?.ok)resolve({channels:e.data.channels,onsets:e.data.onsets,map:e.data.map,engine:'js-worker'});else reject(new Error(e.data?.error||'stretch failed'))};
   w.onerror=e=>{done();reject(new Error(e.message||'stretch worker failed'))};
   const copy=channels.map(c=>Float32Array.from(c));w.postMessage({channels:copy,sr,opts},copy.map(c=>c.buffer));

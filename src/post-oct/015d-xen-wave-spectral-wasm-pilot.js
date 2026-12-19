@@ -150,6 +150,9 @@
   }
 
   function makeHannSymmetric(n){
+    if (root && root.__XenFFT && typeof root.__XenFFT.hann === 'function'){
+      return root.__XenFFT.hann(n, false);
+    }
     const w = new Float64Array(n);
     const d = Math.max(1, n - 1);
     const tau = Math.PI * 2;
