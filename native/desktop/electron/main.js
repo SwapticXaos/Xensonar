@@ -16,6 +16,7 @@ const {
   isAllowedUpdateUrl,
   sha256Buffer,
   parseVersionTxt,
+  compareVersionOrder,
   planDeltaUpdate,
   resolveManifestUrls,
   buildDirectAssetUrl,
@@ -118,9 +119,15 @@ const activeBufferFrames = process.env.XEN_AUDIO_BUFFER_FRAMES
   ? normalizeBufferFrames(Number(process.env.XEN_AUDIO_BUFFER_FRAMES))
   : readSavedBufferFrames();
 let savedBufferFrames = readSavedBufferFrames();
-// The Linux launcher supplies the PulseAudio and PipeWire latency settings.
-// Let Chromium negotiate with that server instead of forcing the same block size
-// for every stream, including Wave Editor playback with a higher latency hint.
+// On Linux, PIPEWIRE_LATENCY sets the PipeWire quantum (default 512/48000 = 10.7 ms)
+// for crisp Live Room response, while unsetting launcher-defaulted PULSE_LATENCY_MSEC
+// prevents libpulse from forcing PA_STREAM_ADJUST_LATENCY (25 ms) onto EVERY stream.
+// Otherwise Wave Editor's latencyHint: 0.15 playback stream (2048-4096 frame packets)
+// collides with libpulse's 25 ms tlength and crackles on every buffer boundary.
+// Explicit user-provided PULSE_LATENCY_MSEC env overrides remain respected.
+if (process.platform === 'linux' && process.env.XEN_LAUNCHER_PULSE_AUTO === '1') {
+  delete process.env.PULSE_LATENCY_MSEC;
+}
 if (process.platform !== 'linux') {
   app.commandLine.appendSwitch('audio-buffer-size', String(activeBufferFrames));
 }
@@ -148,39 +155,71 @@ function resolveRuntimeResourcesDir() {
   return path.resolve(__dirname, '..');
 }
 
+function readInstallDirBuildMeta(rootDir, resDir) {
+  const meta = {
+    version: '',
+    buildId: '',
+    electronVersion: '',
+    engineAbiHash: ''
+  };
+  const mergeIfNewerOrEmpty = (cand) => {
+    if (!cand || typeof cand !== 'object') return;
+    const candVer = String(cand.version || cand.appVersion || '').trim();
+    const candBuild = String(cand.buildId || '').trim();
+    if (cand.electronVersion && !meta.electronVersion) meta.electronVersion = String(cand.electronVersion).trim();
+    if (cand.engineAbiHash && !meta.engineAbiHash) meta.engineAbiHash = String(cand.engineAbiHash).trim();
+    if (!candVer && !candBuild) return;
+    if (!meta.buildId && !meta.version) {
+      if (candVer) meta.version = candVer;
+      if (candBuild) meta.buildId = candBuild;
+      if (cand.electronVersion) meta.electronVersion = String(cand.electronVersion).trim();
+      if (cand.engineAbiHash) meta.engineAbiHash = String(cand.engineAbiHash).trim();
+      return;
+    }
+    const order = compareVersionOrder(
+      { version: meta.version, buildId: meta.buildId },
+      { version: candVer || meta.version, buildId: candBuild || meta.buildId }
+    );
+    // Only replace with a candidate that is strictly newer (or fills in a missing buildId on the same version).
+    const fillsMissingBuild = !meta.buildId && candBuild && (!candVer || !meta.version || candVer === meta.version);
+    if ((order !== null && order < 0) || fillsMissingBuild) {
+      if (candVer) meta.version = candVer;
+      if (candBuild) meta.buildId = candBuild;
+      if (cand.electronVersion) meta.electronVersion = String(cand.electronVersion).trim();
+      if (cand.engineAbiHash) meta.engineAbiHash = String(cand.engineAbiHash).trim();
+    }
+  };
+
+  if (rootDir) {
+    const versionTxtPath = path.join(rootDir, 'VERSION.txt');
+    if (fs.existsSync(versionTxtPath)) {
+      try {
+        mergeIfNewerOrEmpty(parseVersionTxt(fs.readFileSync(versionTxtPath, 'utf8')));
+      } catch (_) {}
+    }
+    const plainVer = (() => { try { return fs.readFileSync(path.join(rootDir, 'version.txt'), 'utf8').trim(); } catch (_) { return ''; } })();
+    const plainBuild = (() => { try { return fs.readFileSync(path.join(rootDir, 'build.txt'), 'utf8').trim(); } catch (_) { return ''; } })();
+    if (plainVer || plainBuild) mergeIfNewerOrEmpty({ version: plainVer, buildId: plainBuild });
+  }
+  if (resDir) {
+    const appMeta = readJsonSafe(path.join(resDir, 'app', 'build-meta.json'), null);
+    if (appMeta) mergeIfNewerOrEmpty(appMeta);
+    const webIndex = path.join(resDir, 'web', 'index.html');
+    const webMeta = fs.existsSync(webIndex) ? readJsonSafe(path.join(resDir, 'web', 'build-meta.json'), null) : null;
+    if (webMeta) mergeIfNewerOrEmpty(webMeta);
+  }
+  return meta;
+}
+
 function readLocalBuildMeta() {
   const rootDir = resolveInstallRootDir();
   const resDir = resolveRuntimeResourcesDir();
-  const meta = {
-    version: engineInfo && engineInfo.version ? String(engineInfo.version) : '',
-    buildId: '',
-    electronVersion: process.versions && process.versions.electron ? String(process.versions.electron) : '',
-    engineAbiHash: ''
-  };
-  const versionTxtPath = resolveExisting([
-    path.join(rootDir, 'VERSION.txt'),
-    path.join(installedAppDir, 'VERSION.txt')
-  ]);
-  if (versionTxtPath) {
-    try {
-      const parsed = parseVersionTxt(fs.readFileSync(versionTxtPath, 'utf8'));
-      if (parsed.version) meta.version = parsed.version;
-      if (parsed.buildId) meta.buildId = parsed.buildId;
-      if (parsed.electronVersion) meta.electronVersion = parsed.electronVersion;
-      if (parsed.engineAbiHash) meta.engineAbiHash = parsed.engineAbiHash;
-    } catch (_) {}
+  const meta = readInstallDirBuildMeta(rootDir, resDir);
+  if (!meta.version && engineInfo && engineInfo.version) {
+    meta.version = String(engineInfo.version);
   }
-  const appMeta = readJsonSafe(path.join(resDir, 'app', 'build-meta.json'), null);
-  if (appMeta && typeof appMeta === 'object') {
-    if (appMeta.version) meta.version = String(appMeta.version);
-    if (appMeta.buildId) meta.buildId = String(appMeta.buildId);
-    if (appMeta.electronVersion) meta.electronVersion = String(appMeta.electronVersion);
-    if (appMeta.engineAbiHash) meta.engineAbiHash = String(appMeta.engineAbiHash);
-  }
-  const webMeta = readJsonSafe(path.join(resDir, 'web', 'build-meta.json'), null);
-  if (webMeta && typeof webMeta === 'object' && webMeta.buildId) {
-    meta.buildId = String(webMeta.buildId);
-    if (webMeta.version) meta.version = String(webMeta.version);
+  if (!meta.electronVersion && process.versions && process.versions.electron) {
+    meta.electronVersion = String(process.versions.electron);
   }
   return meta;
 }
@@ -213,9 +252,12 @@ async function relaunchXenSonar(extraEnv) {
   const preset = getBufferPreset(savedBufferFrames);
   const nextEnv = Object.assign({}, process.env, {
     XEN_AUDIO_BUFFER_FRAMES: String(preset.frames),
-    PIPEWIRE_LATENCY: preset.pipewire,
-    PULSE_LATENCY_MSEC: String(preset.pulseMs)
+    PIPEWIRE_LATENCY: preset.pipewire
   });
+  if (process.env.XEN_LAUNCHER_PULSE_AUTO === '1' || !process.env.PULSE_LATENCY_MSEC) {
+    delete nextEnv.PULSE_LATENCY_MSEC;
+    nextEnv.XEN_LAUNCHER_PULSE_AUTO = '1';
+  }
   // Never propagate stale portable engine override or prior rollback guard into a normal relaunch
   delete nextEnv.XEN_ENGINE_BIN;
   delete nextEnv.XEN_UPDATE_ROLLBACK_ATTEMPTED;
@@ -390,7 +432,8 @@ async function checkDeltaUpdate() {
     try {
       const manifestBuf = await httpsGetBuffer(directManifestUrl, {
         maxBytes: MAX_MANIFEST_BYTES,
-        accept: 'application/json'
+        accept: 'application/json',
+        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
       });
       const manifest = JSON.parse(manifestBuf.toString('utf8'));
       const plan = planDeltaUpdate(localMeta, manifest);
@@ -405,7 +448,8 @@ async function checkDeltaUpdate() {
     // 2. Fallback path: GitHub REST API (supports older releases or explicit asset lookup)
     const relBuf = await httpsGetBuffer(releaseApiUrl, {
       maxBytes: MAX_MANIFEST_BYTES,
-      accept: 'application/vnd.github+json'
+      accept: 'application/vnd.github+json',
+      headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
     });
     const rel = JSON.parse(relBuf.toString('utf8'));
     const assets = Array.isArray(rel && rel.assets) ? rel.assets : [];
@@ -422,7 +466,8 @@ async function checkDeltaUpdate() {
     }
     const manifestBuf = await httpsGetBuffer(manifestAsset.browser_download_url, {
       maxBytes: MAX_MANIFEST_BYTES,
-      accept: 'application/json'
+      accept: 'application/json',
+      headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
     });
     const manifest = JSON.parse(manifestBuf.toString('utf8'));
     const plan = planDeltaUpdate(localMeta, manifest);
@@ -576,22 +621,20 @@ async function maybeOfferLinuxInstall() {
   const hasInstallScript = fs.existsSync(installSh);
   const hasExistingInstall = fs.existsSync(path.join(installedAppDir, 'XenSonar'));
 
-  let newVer = engineInfo && engineInfo.version ? String(engineInfo.version) : '';
-  let newBuild = '';
-  const verTxtPath = path.join(portableDir, 'VERSION.txt');
-  if (fs.existsSync(verTxtPath)) {
-    try {
-      const parsed = parseVersionTxt(fs.readFileSync(verTxtPath, 'utf8'));
-      if (parsed.version) newVer = parsed.version;
-      if (parsed.buildId) newBuild = parsed.buildId;
-    } catch (_) {}
-  }
+  const portableResDir = path.join(portableDir, 'runtime', 'resources');
+  const portableMeta = readInstallDirBuildMeta(portableDir, fs.existsSync(portableResDir) ? portableResDir : resolveRuntimeResourcesDir());
+  const newVer = portableMeta.version || (engineInfo && engineInfo.version ? String(engineInfo.version) : '');
+  const newBuild = portableMeta.buildId || '';
   const newLabel = newBuild && newBuild !== newVer ? `${newVer} (${newBuild})` : (newVer || 'new version');
 
+  let oldVer = '';
+  let oldBuild = '';
   let oldLabel = '';
   if (hasExistingInstall) {
-    const oldVer = (() => { try { return fs.readFileSync(path.join(installedAppDir, 'version.txt'), 'utf8').trim(); } catch (_) { return ''; } })();
-    const oldBuild = (() => { try { return fs.readFileSync(path.join(installedAppDir, 'build.txt'), 'utf8').trim(); } catch (_) { return ''; } })();
+    const installedResDir = path.join(installedAppDir, 'runtime', 'resources');
+    const installedMeta = readInstallDirBuildMeta(installedAppDir, fs.existsSync(installedResDir) ? installedResDir : '');
+    oldVer = installedMeta.version;
+    oldBuild = installedMeta.buildId;
     oldLabel = oldVer || 'earlier installation';
     if (oldBuild && oldBuild !== oldVer) oldLabel = `${oldLabel} (${oldBuild})`;
   }
@@ -602,6 +645,8 @@ async function maybeOfferLinuxInstall() {
     installedAppDir,
     hasInstallScript,
     hasExistingInstall,
+    oldVersion: oldVer,
+    oldBuild,
     oldLabel,
     newLabel,
     newVersion: newVer,

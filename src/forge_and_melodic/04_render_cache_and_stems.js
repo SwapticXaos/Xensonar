@@ -379,7 +379,13 @@ function __xenAuditionScheduleIdle(){
 }
 /* xen-lazy:canonical */ function p9e(){
  __xenAuditionClaim();
- return cP||(cP=new AudioContext({sampleRate:44100})),cP
+ if(cP&&cP.state!=="closed")return cP;
+ const isDesktop=!!(typeof window<"u"&&window.__xenDesktopRuntime==="electron");
+ const opts=isDesktop?{latencyHint:.15}:{latencyHint:"playback"};
+ try{cP=new AudioContext(opts)}
+ catch{cP=new AudioContext}
+ if(isDesktop&&cP)cP.__xenSkipDesktopTap=true;
+ return cP
 }
 function Mx(e){pS.push(e)}function h9e(e){pS=pS.filter(t=>t!==e)}
 function f9e(){

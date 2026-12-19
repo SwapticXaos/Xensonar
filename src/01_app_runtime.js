@@ -718,16 +718,26 @@ function __wave39Lease(input, profile, gain, options) {
   }};
 }
 function __wave39CompoundLease(runtime,count,intensity) {
+  const n=Math.max(1,Math.floor(Number(count)||1));
+  const plan=runtime.beginEvent('wave',n,intensity);
+  const limit=Math.max(1,Math.min(n,plan.maxVoices||n));
   const tickets=[];
   let released=false;
   const release=()=>{if(released)return;released=true;for(const ticket of tickets)runtime.releaseVoice(ticket)};
-  for(let i=0;i<count;i++){const ticket=runtime.admitVoice(runtime.beginEvent('wave',1,intensity),1);if(!ticket){release();return null}tickets.push(ticket)}
-  return {release};
+  const cancel=()=>{if(released)return;released=true;const fn=runtime.cancelVoice||runtime.releaseVoice;for(const ticket of tickets)fn(ticket)};
+  for(let i=0;i<limit;i++){
+    const prominence=i===0?1:Math.max(.25,1-i*.12);
+    const ticket=runtime.admitVoice(plan,prominence);
+    if(!ticket)break;
+    tickets.push(ticket);
+  }
+  if(!tickets.length)return null;
+  return {release,cancel,admitted:tickets.length};
 }
 function __wave39Reserve(ctx, start, units, holdSession) {
   const route=__XenAvalanche.hostState(ctx,holdSession);if(!__wave39Owned(ctx))return null;
   if(!route.ready || !route.host.canSubmit)return false;
-  const host=route.host,token=route.token++>>>0||(route.token=1),frame=Math.round(start*ctx.sampleRate);
+  const host=route.host,token=route.token++>>>0||(route.token=1),frame=Math.max(host.currentContextFrame(),Math.round(start*ctx.sampleRate));
   host.observeInputAge((ctx.currentTime-start)*1000);
   if(!host.tryReserveAttack(token,frame,units,1)){route.failed++;I0(ctx,route);return false;}
   return {route,host,token,frame,epoch:host.epoch};
@@ -755,10 +765,10 @@ function __wave39Submit(reservation, onEnded, held, ctx, activeScheduledTonesRef
   return true;
 }
 function __wave39FillTone(encoder,reservation,e,shape,start,intended,gainScale,softening,activeCount){
- const ctx=e.ctx,sr=ctx.sampleRate,gradient=!shape.useScheduledTonePath,type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform],mask=reservation.mask;
+ const ctx=e.ctx,sr=ctx.sampleRate,gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75)),type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform],mask=reservation.mask,immediate=reservation.immediate===true;
     if(gradient){
       const g=e.waveGradient,p=lAe({waveGradient:g,toneFreq:e.toneFreq,now:start,gradientDuration:shape.gradientDuration,shapedVolume:shape.shapedVolume,activeCount,heldLong:e.heldLong,gainScale,overloadSoftening:softening,attackSoftening:e.attackSoftening??1});
-      encoder.begin(reservation,1,type,e.heldLong,Math.ceil((p.stopAt-start)*sr),mask|128)
+      encoder.begin(reservation,1,type,e.heldLong,Math.ceil((p.stopAt-start)*sr),mask|128,immediate)
         .set(8,e.toneFreq).set(9,shape.shapedCutoff).set(10,Math.max(280,shape.shapedCutoff*(.88+g.shine*.05))).set(11,shape.shapedResonance)
         .set(12,p.coreLevel).set(13,g.dryLateMul).set(14,p.actualDur*sr).set(15,(p.corePeakAt-start)*sr).set(16,(p.dryDuckAt-start)*sr)
         .set(17,p.colorLevel).set(18,p.colorDelay*sr).set(19,(p.colorPeakAt-start)*sr).set(20,g.exciterPreGain).set(21,g.exciterDrive).set(22,g.jawariDrive)
@@ -776,35 +786,36 @@ function __wave39FillTone(encoder,reservation,e,shape,start,intended,gainScale,s
       const release=e.c11Arp?1.5*Math.max(.01,decayA*.34):Math.max(.01,decayA*.45);
       // Same safe-start and catch-up calculation as the old scheduled tone.
       const intendedPeak=intended+attack,actualPeak=start>=intendedPeak?start+.0035:intendedPeak;
-      encoder.begin(reservation,0,type,e.heldLong,Math.ceil((duration+release+.08)*sr),mask|128)
+      encoder.begin(reservation,0,type,e.heldLong,Math.ceil((duration+release+.08)*sr),mask|128,immediate)
         .set(8,e.toneFreq).set(9,shape.shapedCutoff).set(11,shape.shapedResonance).set(12,Math.max(2e-4,shape.shapedVolume*gainScale))
         .set(14,duration*sr).set(15,(actualPeak-start)*sr).set(42,duration*sr).set(43,release*sr);
     }
 }
 function __wave39PlayTone(e, shape, intended) {
   if(!__wave39Owned(e.ctx))return null;
-  const ctx=e.ctx,gradient=!shape.useScheduledTonePath,sr=ctx.sampleRate;
+  const ctx=e.ctx,sr=ctx.sampleRate;
+  const gradient=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.shouldUseGradientModel(shape,e.partialIndex,e.prominence):(!shape.useScheduledTonePath&&(e.partialIndex===undefined||e.partialIndex<=0||e.prominence>=0.75));
   // Keep the same bounded 20ms input deadline as VW. An ordinary direct
   // keyboard event is already a few milliseconds old when it reaches C11;
   // requiring its ORIGINAL timestamp to be >= currentTime drops valid notes.
-  // Start is still clamped to currentTime + K3 below: no queue or late replay.
   if(!Jp(ctx,intended,.02))return false;
   const type={sine:0,triangle:1,sawtooth:2,square:3}[e.waveform];
   if(type===undefined)return false;
-  const __baseLead=(ctx?.__xenNative ? 0.0027 : K3);
-  const __lead=(!ctx?.__xenNative&&globalThis.__XenDesktop?.isDesktop&&globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function')?0.004:__baseLead;
-  const start=Math.max(intended,ctx.currentTime+__lead);
-  const reservation=__wave39Reserve(ctx,start,gradient?24:4,e.holdSession);
+  const timing=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.computeTiming(ctx,intended,e.delay):(()=>{const __baseLead=(ctx?.__xenNative?0.0027:K3);const __lead=(!ctx?.__xenNative&&globalThis.__XenDesktop?.isDesktop&&globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function')?0.004:__baseLead;return{startSec:Math.max(intended,ctx.currentTime+__lead),immediate:!(e.delay>0.0005)&&intended<=ctx.currentTime+0.025};})();
+  const start=timing.startSec,immediate=timing.immediate;
+  const cost=typeof __XenClassicSynth!=='undefined'?(gradient?__XenClassicSynth.COSTS.GRADIENT:__XenClassicSynth.COSTS.CLEAN):(gradient?4:2);
+  const reservation=__wave39Reserve(ctx,start,cost,e.holdSession);
   if(!reservation)return false;
   let ticket,released=false;
   const release=()=>{if(!released){released=true;e.transientRuntime.releaseVoice(ticket)}};
+  const cancel=()=>{if(!released){released=true;(e.transientRuntime.cancelVoice||e.transientRuntime.releaseVoice)(ticket)}};
   try {
     ticket=e.wavePlan?e.transientRuntime.admitVoice(e.wavePlan,e.prominence):null;
     if(e.wavePlan&&!ticket){reservation.host.cancelUnsubmitted(reservation.token);return false;}
     const gainScale=ticket?.plan.gainScale??1,softening=ticket?.plan.envelopeScale??1;
     const targets=ticket?(e.waveTargetPrefixes&&e.transientRuntime.pickPreparedTargets?e.transientRuntime.pickPreparedTargets(e.waveTargetPrefixes,ticket):e.transientRuntime.pickTargets(e.waveTargets,ticket)):e.waveTargets;
     const mask=reservation.host.resolveAuxRouteMask(__XenAvalanche.targets(ctx,__XenAvalanche.lane({holdSession:e.holdSession}),targets??[]));
-    if(mask<0){reservation.host.cancelUnsubmitted(reservation.token);release();return false;}
+    if(mask<0){reservation.host.cancelUnsubmitted(reservation.token);cancel();return false;}
     const host=reservation.host;
     e={...e,mainOutput:(typeof __XenLoopRec!=='undefined'?__XenLoopRec.route(ctx,e.lane==="keyboard"?"keyboard":"wave",__XenAvalanche.route(ctx,__XenAvalanche.lane({holdSession:e.holdSession}),e.mainOutput)):__XenAvalanche.route(ctx,__XenAvalanche.lane({holdSession:e.holdSession}),e.mainOutput))};
     if(e.mainOutput&&host.waveMainDestination!==e.mainOutput){
@@ -812,20 +823,20 @@ function __wave39PlayTone(e, shape, intended) {
       host.node.connect(e.mainOutput,8,0);host.waveMainDestination=e.mainOutput;
     }
     const encoder=reservation.route.waveEncoder;
-    __wave39FillTone(encoder,{...reservation,mask},e,shape,start,intended,gainScale,softening,e.activeScheduledTonesRef.current.length);
+    __wave39FillTone(encoder,{...reservation,mask,immediate},e,shape,start,intended,gainScale,softening,e.activeScheduledTonesRef.current.length);
     let rebuild=null;
     if(e.holdSession&&Number.isFinite(e.duration)){
      const snapshot={...e},enabled=e.holdSession.gradientEnabled,mode=e.holdSession.gradientMode,activeCount=e.activeScheduledTonesRef.current.length;
      rebuild=x=>{const input={...snapshot,waveGradient:oZ(x,enabled,mode)},shaped=HW({waveGradient:input.waveGradient,duration:input.duration,gain:input.gain,resonance:input.resonance,cutoffHz:input.cutoffHz}),out=new __wave39Encoder();
-      __wave39FillTone(out,{...reservation,frame:0,mask},input,shaped,start,intended,gainScale,softening,activeCount);return new Uint32Array(out.u32);};
+      __wave39FillTone(out,{...reservation,frame:0,mask,immediate:false},input,shaped,start,intended,gainScale,softening,activeCount);return new Uint32Array(out.u32);};
     }
     return __wave39Submit(reservation,release,e.heldLong,ctx,e.activeScheduledTonesRef,ticket,e.holdSession,rebuild);
-  }catch(error){reservation.host.cancelUnsubmitted(reservation.token);if(ticket)release();return false;}
+  }catch(error){reservation.host.cancelUnsubmitted(reservation.token);if(ticket)cancel();return false;}
 }
 function __wave39Scheduled(e,t) {
   const held=t.options?.c11Arp!==true&&(t.options?.heldLong===true||e.heldLong===true);// ARP-HOLD-01: arpeggio tones keep their own length, like on the timer
   const plan=t.options?.plan??e.transientRuntime.beginEvent('wave',1,t.volume);
-  return __wave39PlayTone({ctx:e.ctx,toneFreq:t.freq,waveform:t.type,wavePlan:plan,prominence:t.options?.prominence??1,c11Arp:t.options?.c11Arp===true,
+  return __wave39PlayTone({ctx:e.ctx,toneFreq:t.freq,delay:t.offset??0,waveform:t.type,wavePlan:plan,prominence:t.options?.prominence??1,c11Arp:t.options?.c11Arp===true,
     holdSession:t.options?.holdSession,mainOutput:e.getMainOutput?.(e.ctx),waveTargets:ZMe(t.targetDestinations),heldLong:held,activeScheduledTonesRef:e.activeScheduledTonesRef,transientRuntime:e.transientRuntime},
     {useScheduledTonePath:true,gradientDuration:t.dur,shapedVolume:t.volume,shapedCutoff:t.cutoff??2400,shapedResonance:t.q??1},
     t.options?.intendedStartTimeSec??e.ctx.currentTime+t.offset);
@@ -842,10 +853,11 @@ function __wave39Body(e, profile, frequency, gain, options) {
     if(route.host.waveBodyDestination)try{route.host.node.disconnect(route.host.waveBodyDestination,7,0)}catch{}
     route.host.node.connect(e.destination,7,0);route.host.waveBodyDestination=e.destination;
   }
+  const bodyCost=typeof __XenClassicSynth!=='undefined'?__XenClassicSynth.COSTS.BODY:2;
   const emit=(waveform,freq,level,delay,tail,filterFreq=freq)=>{
     if(waveform===4&&!route.host.waveNoiseReady)return false;
-    const immediate=delay===0,start=ctx.currentTime+delay;
-    const reservation=__wave39Reserve(ctx,start,8,options?.holdSession);if(!reservation)return false;
+    const immediate=delay===0,start=ctx.currentTime+(immediate?0.002:Math.max(delay,0.008));
+    const reservation=__wave39Reserve(ctx,start,bodyCost,options?.holdSession);if(!reservation)return false;
     let ticket,released=false;
     const release=()=>{if(!released){released=true;ticket?.release()}};
     try{

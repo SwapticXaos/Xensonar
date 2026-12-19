@@ -34,8 +34,9 @@ export XEN_RUNTIME_DIR="${RUNTIME_DIR}"
 export XEN_LAUNCHER_BIN="${SCRIPT_DIR}/XenSonar"
 
 # Linux desktop Web Audio buffer configuration (user-configurable via Native -> Output buffer).
-# Default 512 frames (10.7 ms PipeWire / 25 ms PulseAudio) avoids ALSA/Pulse underrun crackling
-# in Wave Editor while keeping responsive live playback. Always respects explicit user env overrides.
+# Default 512 frames (10.7 ms PipeWire) keeps Live Room keyboard direct and responsive while
+# Chromium negotiates larger per-stream buffers (150 ms) for Wave Editor & Forge playback.
+# Always respects explicit user env overrides and saved audio-buffer-frames.txt choices.
 if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
   XEN_CFG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
   BUF_FILE="${XEN_CFG_HOME}/XenSonar/audio-buffer-frames.txt"
@@ -52,6 +53,9 @@ if [ -z "${XEN_DESKTOP_SELFTEST:-}" ]; then
     2048) PW_LAT="2048/48000"; PA_MS="85" ;;
     *)    BUF_FRAMES="512"; PW_LAT="512/48000"; PA_MS="25" ;;
   esac
+  if [ -z "${PULSE_LATENCY_MSEC:-}" ]; then
+    export XEN_LAUNCHER_PULSE_AUTO=1
+  fi
   export XEN_AUDIO_BUFFER_FRAMES="${BUF_FRAMES}"
   export PIPEWIRE_LATENCY="${PIPEWIRE_LATENCY:-${PW_LAT}}"
   export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-${PA_MS}}"

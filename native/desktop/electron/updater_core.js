@@ -16,8 +16,8 @@ const ALLOWED_UPDATE_HOSTS = new Set([
 const BUFFER_PRESETS = Object.freeze([
   Object.freeze({ frames: 256, pipewire: '256/48000', pulseMs: 12, latencySec: 0.02, label: '256 (5 ms)' }),
   Object.freeze({ frames: 512, pipewire: '512/48000', pulseMs: 25, latencySec: 0.04, label: '512 (11 ms)' }),
-  Object.freeze({ frames: 1024, pipewire: '1024/48000', pulseMs: 45, latencySec: 0.06, label: '1024 (21 ms)' }),
-  Object.freeze({ frames: 2048, pipewire: '2048/48000', pulseMs: 85, latencySec: 0.1, label: '2048 (43 ms)' })
+  Object.freeze({ frames: 1024, pipewire: '1024/48000', pulseMs: 45, latencySec: 0.08, label: '1024 (21 ms)' }),
+  Object.freeze({ frames: 2048, pipewire: '2048/48000', pulseMs: 85, latencySec: 0.15, label: '2048 (43 ms)' })
 ]);
 
 const DEFAULT_BUFFER_FRAMES = 512;
@@ -168,15 +168,37 @@ function parseDatedBuildOrder(buildId) {
   return [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : -1];
 }
 
+function parseNumericBuildOrder(buildId) {
+  // Format: build-107, r210, smoke.1, or trailing .rNNN
+  const s = String(buildId || '').trim();
+  if (!s) return null;
+  const runMatch = s.match(/(?:^|\.)r(\d+)(?:\.|$)/i);
+  if (runMatch) return Number(runMatch[1]);
+  const numMatch = s.match(/^(?:build|rev|rel|v)?[-._]?(\d+)$/i);
+  if (numMatch) return Number(numMatch[1]);
+  return null;
+}
+
 function compareVersionOrder(localMeta, remoteManifest) {
   const sv = compareSemver(localMeta && localMeta.version, remoteManifest && remoteManifest.version);
   if (sv !== null && sv !== 0) return sv;
-  const lb = parseDatedBuildOrder(localMeta && localMeta.buildId);
-  const rb = parseDatedBuildOrder(remoteManifest && remoteManifest.buildId);
+  const lbRaw = String((localMeta && localMeta.buildId) || '').trim();
+  const rbRaw = String((remoteManifest && remoteManifest.buildId) || '').trim();
+  if (lbRaw && rbRaw && lbRaw === rbRaw) return 0;
+  const lb = parseDatedBuildOrder(lbRaw);
+  const rb = parseDatedBuildOrder(rbRaw);
   if (lb && rb) {
+    // When both builds carry a monotonic CI run number (rNNN), prefer comparing run numbers
+    // if timestamps match or are close, while preserving chronological date/time ordering.
     for (let i = 0; i < 3; i++) {
       if (lb[i] !== rb[i]) return lb[i] < rb[i] ? -1 : 1;
     }
+    return 0;
+  }
+  const ln = parseNumericBuildOrder(lbRaw);
+  const rn = parseNumericBuildOrder(rbRaw);
+  if (ln !== null && rn !== null) {
+    if (ln !== rn) return ln < rn ? -1 : 1;
     return 0;
   }
   return null;
@@ -208,15 +230,32 @@ function planDeltaUpdate(localMeta, remoteManifest) {
     };
   }
   const order = compareVersionOrder(local, remote);
-  if (order !== null && order > 0) {
+  if (order !== null && order >= 0) {
+    const isDowngrade = order > 0;
     return {
       status: 'up-to-date',
-      downgradeBlocked: true,
+      downgradeBlocked: isDowngrade,
+      sameOrderBlocked: !isDowngrade,
       currentVersion: String(local.version || ''),
       currentBuild: localBuild,
       latestVersion: remoteVer,
       latestBuild: remoteBuild,
-      note: `Installed build (${localBuild || local.version}) is newer than the published release (${remoteBuild || remoteVer}).`
+      note: isDowngrade
+        ? `Installed build (${localBuild || local.version}) is newer than the published release (${remoteBuild || remoteVer}).`
+        : `Installed build (${localBuild || local.version}) matches the published release version (${remoteBuild || remoteVer}).`
+    };
+  }
+  // Strict monotonicity guard: never treat an incomparable differing buildId on the same semver as "newer".
+  const sv = compareSemver(local.version, remoteVer);
+  if (order === null && localBuild && sv === 0) {
+    return {
+      status: 'up-to-date',
+      incomparableBlocked: true,
+      currentVersion: String(local.version || ''),
+      currentBuild: localBuild,
+      latestVersion: remoteVer,
+      latestBuild: remoteBuild,
+      note: `Installed build (${localBuild}) cannot be verified as older than published build (${remoteBuild}); refusing speculative overwrite.`
     };
   }
 
@@ -430,12 +469,31 @@ function evaluatePortableInstallOffer(opts = {}) {
   if (!opts.hasInstallScript) {
     return { shouldOffer: false, reason: 'no-install-script' };
   }
+  const newVersion = String(opts.newVersion || '').trim();
   const newBuild = String(opts.newBuild || opts.newVersion || '').trim();
+  const oldVersion = String(opts.oldVersion || '').trim();
+  const oldBuild = String(opts.oldBuild || '').trim();
   const declinedStamp = String(opts.declinedStamp || '').trim();
   if (declinedStamp && newBuild && declinedStamp === newBuild) {
     return { shouldOffer: false, reason: 'declined-for-build' };
   }
   const hasExisting = Boolean(opts.hasExistingInstall);
+  if (hasExisting) {
+    if (oldBuild && newBuild && oldBuild === newBuild) {
+      return { shouldOffer: false, reason: 'already-installed-same-build' };
+    }
+    const existingOrder = compareVersionOrder(
+      { version: oldVersion, buildId: oldBuild },
+      { version: newVersion, buildId: newBuild }
+    );
+    // Never offer "Replace" when the installed copy is already newer or equal (prevents downgrade/delta loop!).
+    if (existingOrder !== null && existingOrder >= 0) {
+      return {
+        shouldOffer: false,
+        reason: existingOrder > 0 ? 'installed-is-newer' : 'installed-is-equal'
+      };
+    }
+  }
   const oldLabel = String(opts.oldLabel || '').trim() || 'earlier installation';
   const newLabel = String(opts.newLabel || opts.newVersion || 'new version').trim();
   return {
@@ -741,7 +799,8 @@ function applyStagedUpdateTransaction(opts = {}) {
       operations.push(() => copyFileFn(newIcon, dstIcon));
     }
     const newVersionTxt = path.join(extractDir, 'VERSION.txt');
-    if (fs.existsSync(newVersionTxt)) {
+    const hasManifestStamp = Boolean(opts.version || opts.buildId);
+    if (fs.existsSync(newVersionTxt) || hasManifestStamp) {
       const dstVerTxt = path.join(rootDir, 'VERSION.txt');
       const dstVer = path.join(rootDir, 'version.txt');
       const dstBuild = path.join(rootDir, 'build.txt');
@@ -749,12 +808,45 @@ function applyStagedUpdateTransaction(opts = {}) {
       registerTarget('version', 'file', dstVer, 'root/version.txt', 0);
       registerTarget('build', 'file', dstBuild, 'root/build.txt', 0);
       operations.push(() => {
-        copyFileFn(newVersionTxt, dstVerTxt);
-        const parsed = parseVersionTxt(fs.readFileSync(newVersionTxt, 'utf8'));
-        if (parsed.version) writeFileAtomic(dstVer, `${parsed.version}\n`);
-        if (parsed.buildId) writeFileAtomic(dstBuild, `${parsed.buildId}\n`);
+        let parsed = {};
+        if (fs.existsSync(newVersionTxt)) {
+          copyFileFn(newVersionTxt, dstVerTxt);
+          parsed = parseVersionTxt(fs.readFileSync(newVersionTxt, 'utf8'));
+        }
+        const finalVer = String(opts.version || parsed.version || '').trim();
+        const finalBuild = String(opts.buildId || parsed.buildId || '').trim();
+        if (finalVer) writeFileAtomic(dstVer, `${finalVer}\n`);
+        if (finalBuild) writeFileAtomic(dstBuild, `${finalBuild}\n`);
       });
     }
+  }
+
+  // Always stamp authoritative build-meta.json in the applied tier directory so readLocalBuildMeta()
+  // never reads a stale buildId after a delta update even if VERSION.txt wasn't writable or lacked build-meta.json.
+  if (opts.version || opts.buildId) {
+    const stampMetaPath = tier === 'web'
+      ? path.join(resDir, 'web', 'build-meta.json')
+      : path.join(resDir, 'app', 'build-meta.json');
+    if (tier !== 'web' && !fs.existsSync(newApp)) {
+      registerTarget('appBuildMeta', 'file', stampMetaPath, 'res/app/build-meta.json', 0);
+    }
+    operations.push(() => {
+      let existing = {};
+      try {
+        if (fs.existsSync(stampMetaPath)) {
+          existing = JSON.parse(fs.readFileSync(stampMetaPath, 'utf8')) || {};
+        }
+      } catch (_) {}
+      const merged = Object.assign({}, existing);
+      if (opts.version) {
+        merged.version = String(opts.version);
+        merged.appVersion = String(opts.version);
+      }
+      if (opts.buildId) {
+        merged.buildId = String(opts.buildId);
+      }
+      writeFileAtomic(stampMetaPath, JSON.stringify(merged, null, 2) + '\n');
+    });
   }
 
   if (operations.length === 0) {

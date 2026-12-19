@@ -1409,7 +1409,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   assert.ok(zTime > zOverlay && zTime > zScroll, `Playhead/loop-clock z-index (${zTime}) must sit above paint overlay (${zOverlay}) and freq scroll (${zScroll})`);
 
   // 2) Taktometer click-to-play & drag suppression wiring in lab.js
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8') + '\n' + fs.readFileSync('src/rooms/02_lab_meter_and_parts.js', 'utf8');
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
   assert.match(labSrc, /const inMask=!!\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\);[\s\S]*?if\(inMask\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*projDoc\.sampleRate\),to:projDoc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
   assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
@@ -1687,7 +1687,7 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
 
   // 2) Verify source-level invariants in wave-ui, lab.js, 07_composition_and_preview_ui, 02_donor_routing_and_hearing, and spaint
   const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8') + '\n' + fs.readFileSync('src/rooms/02_lab_meter_and_parts.js', 'utf8');
   const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
   const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');

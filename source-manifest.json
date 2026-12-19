@@ -322,6 +322,7 @@
         "src/audio/avalanche.js",
         "src/audio/hold_resident.js",
         "src/audio/hold_modulation.js",
+        "src/audio/05a_classic_synth_engine.js",
         "src/audio/05_live_voice_runtime.js",
         "src/audio/entrophon/00_wasm_asset_lazy.js",
         "src/audio/entrophon/02_worklet_and_voice_backend.js",
@@ -939,7 +940,8 @@
         "src/post-oct/015d-xen-wave-spaint-core-w01.js",
         "src/post-oct/015d-xen-wave-spaint-layers-w01.js",
         "src/post-oct/015d-xen-wave-material-graph-w01.js",
-        "src/post-oct/015d-xen-wave-spaint-w01.js"
+        "src/post-oct/015d-xen-wave-spaint-w01.js",
+        "src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js"
       ]
     },
     {
@@ -1053,6 +1055,8 @@
       "oct28_section": "@@XENSONAR_COMPONENT_050@@",
       "files": [
         "src/rooms/00_canonical_chunk_imports.js",
+        "src/rooms/01_canonical_instrument_managers.js",
+        "src/rooms/02_canonical_import_and_compose_dialogs.js",
         "src/rooms/canonical.js"
       ]
     },
@@ -1067,6 +1071,8 @@
         "src/rooms/00_meter_analysis.js",
         "src/rooms/00_song_parts.js",
         "src/rooms/00_song_parts_edit.js",
+        "src/rooms/01_lab_sub_labs.js",
+        "src/rooms/02_lab_meter_and_parts.js",
         "src/rooms/lab.js"
       ]
     },

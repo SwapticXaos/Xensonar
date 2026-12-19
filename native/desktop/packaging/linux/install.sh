@@ -31,11 +31,17 @@ DESKTOP_DIR="${DATA_HOME}/applications"
 DESKTOP_FILE="${DESKTOP_DIR}/xensonar.desktop"
 
 HAS_EXISTING=0
+OLD_VER=""
+OLD_BUILD=""
 OLD_LABEL=""
 if [ -f "${DST_BIN}" ]; then
   HAS_EXISTING=1
-  OLD_VER="$(cat "${APP_DIR}/version.txt" 2>/dev/null || true)"
-  OLD_BUILD="$(cat "${APP_DIR}/build.txt" 2>/dev/null || true)"
+  if [ -f "${APP_DIR}/VERSION.txt" ]; then
+    OLD_VER="$(sed -n 's/^VERSION=//p' "${APP_DIR}/VERSION.txt" | head -n1)"
+    OLD_BUILD="$(sed -n 's/^BUILD_ID=//p' "${APP_DIR}/VERSION.txt" | head -n1)"
+  fi
+  [ -z "${OLD_VER}" ] && OLD_VER="$(cat "${APP_DIR}/version.txt" 2>/dev/null || true)"
+  [ -z "${OLD_BUILD}" ] && OLD_BUILD="$(cat "${APP_DIR}/build.txt" 2>/dev/null || true)"
   OLD_LABEL="${OLD_VER:-earlier installation}"
   if [ -n "${OLD_BUILD}" ] && [ "${OLD_BUILD}" != "${OLD_VER}" ]; then
     OLD_LABEL="${OLD_LABEL} (${OLD_BUILD})"
@@ -163,8 +169,8 @@ cleanup_tmp() {
 trap cleanup_tmp EXIT
 
 if [ "${HAS_EXISTING}" -eq 1 ]; then
-  TITLE="Update XenSonar in your applications?"
-  MSG="Installed version: ${OLD_LABEL}"$'\n'"New version:       ${NEW_LABEL}"$'\n\n'"Replace your installed XenSonar with ${NEW_LABEL}?"$'\n'"Your settings, projects, rack and plug-ins will be kept.${DEB_NOTE}"
+  TITLE="Replace XenSonar in your applications?"
+  MSG="Installed version: ${OLD_LABEL}"$'\n'"This folder:       ${NEW_LABEL}"$'\n\n'"Replace your installed XenSonar with ${NEW_LABEL}?"$'\n'"Your settings, projects, rack and plug-ins will be kept.${DEB_NOTE}"
   OK_LABEL="Replace"
 else
   TITLE="Install XenSonar?"

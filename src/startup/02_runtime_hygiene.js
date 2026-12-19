@@ -123,8 +123,13 @@ const __xenVisualClock=(()=>{
     const ts=ctx.getOutputTimestamp();
     if(ts&&Number.isFinite(ts.contextTime)&&ts.contextTime>0){
      const lat=Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?ctx.outputLatency:0;
-     const est=ts.contextTime+lat;
-     if(Math.abs(est-raw)<0.05)return est;
+     const interp=Number.isFinite(ts.performanceTime)&&ts.performanceTime>0
+      ?Math.max(0,Math.min(0.06,(nowMs()-ts.performanceTime)*0.001))
+      :0;
+     const est=ts.contextTime+lat+interp;
+     // Guard against Linux Chromium reporting outputLatency=0 while contextTime lags currentTime by 40-85ms:
+     // only trust speaker timestamp when outputLatency is reported or contextTime closely tracks currentTime.
+     if((lat>0||Math.abs(ts.contextTime-raw)<0.015)&&Math.abs(est-raw)<0.05)return est;
     }
    }catch{}
   }
@@ -160,6 +165,7 @@ const __xenVisualClock=(()=>{
    lastPerf:p,
    smoothClock:0,
    framePeriod:sharedPeriod,
+   dtRing:[],
    initAudio:curA,
    initPerf:p,
    audioAnchored:!isNative||(curA>0.02&&ctx.state==='running')
@@ -175,10 +181,16 @@ const __xenVisualClock=(()=>{
   st.sampleRate=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:(st.sampleRate||48000);
   st.startPerf=p+Math.max(0,startA-curA);
   st.lastPerf=p;
+  st.dtRing=[];
   st.initAudio=curA;
   st.initPerf=p;
   st.smoothClock=Math.max(0,curA-startA);
   st.audioAnchored=!!(ctx&&ctx.state==='running');
+ }
+ function medianPeriod(ring){
+  const a=ring.slice().sort((x,y)=>x-y);
+  const m=a.length>>1;
+  return a.length%2?a[m]:(a[m-1]+a[m])*0.5;
  }
  function step(st,ctx,startAudioTime,rafMs){
   touch();
@@ -226,11 +238,19 @@ const __xenVisualClock=(()=>{
   const rawDt=Math.max(0,Math.min(0.12,perfNow-prev));
   st.lastPerf=perfNow;
   let T=st.framePeriod||sharedPeriod||1/60;
-  if(rawDt>=0.004&&rawDt<=0.034){
-   if(Math.abs(rawDt-T)<T*0.55)T=T*0.96+rawDt*0.04;
-   else if(rawDt<T*0.6)T=T*0.75+rawDt*0.25;
-   st.framePeriod=T;
-   sharedPeriod=T;
+  if(rawDt>=0.003&&rawDt<=0.036){
+   if(!Array.isArray(st.dtRing))st.dtRing=[];
+   st.dtRing.push(rawDt);
+   if(st.dtRing.length>9)st.dtRing.shift();
+   if(st.dtRing.length>=3){
+    const med=medianPeriod(st.dtRing);
+    // Lock immediately when monitor refresh rate differs (75/90/100/120/144/240Hz);
+    // otherwise gently track median so dropped/slow frames never bias T upward.
+    if(Math.abs(med-T)>T*0.14)T=med;
+    else T=T*0.90+med*0.10;
+    st.framePeriod=T;
+    sharedPeriod=T;
+   }
   }
   let stepDt;
   if(rawDt<=0.001)stepDt=0;
@@ -240,13 +260,28 @@ const __xenVisualClock=(()=>{
   const predicted=st.smoothClock+stepDt;
   const err=ctxElapsed-predicted;
   let next;
-  if(Math.abs(err)>0.22){
+  if(err>0.35){
+   // Returned from background tab or large forward audio jump: snap forward cleanly.
    next=ctxElapsed;
+  }else if(err<-1.5){
+   // Extreme backward jump (>1.5s, e.g. unanchored external loop wrap): re-anchor cleanly.
+   next=ctxElapsed;
+  }else if(err<-0.04){
+   // Ahead of audio: NEVER jump backwards! Smoothly decelerate (or coast/hold on audio stall)
+   // so audio catches up invisibly without any backward playhead snap.
+   const slowMax=err<-0.15?stepDt:stepDt*0.65;
+   const corr=Math.max(-slowMax,err*0.35);
+   next=Math.max(st.smoothClock,predicted+corr);
+  }else if(err>0.04){
+   // Moderately behind audio: smoothly accelerate up to 1.45x without jarring jumps.
+   const fastMax=stepDt*0.45;
+   const corr=Math.min(fastMax,err*0.30);
+   next=Math.max(st.smoothClock,predicted+corr);
   }else{
-   const maxCorr=stepDt*0.035;
+   // Phase-locked zone (|err| <= 40ms): gentle ±4% nudge crushes rAF jitter while staying locked.
+   const maxCorr=stepDt*0.04;
    const corr=Math.max(-maxCorr,Math.min(maxCorr,err*0.12));
-   next=Math.max(0,predicted+corr);
-   if(next<st.smoothClock)next=st.smoothClock;
+   next=Math.max(st.smoothClock,predicted+corr);
   }
   st.smoothClock=next;
   return next;

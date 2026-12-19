@@ -86,6 +86,7 @@ export interface VoiceAdmissionController {
   canAdmitVoice: (source: VoiceAdmissionSource) => boolean;
   admitVoice: (plan: VoiceEventPlan, prominence?: number) => VoiceAdmissionHandle | null;
   releaseVoice: (handle: VoiceAdmissionHandle | null | undefined) => void;
+  cancelVoice: (handle: VoiceAdmissionHandle | null | undefined) => void;
   retainRejectedAdmission: (handle: VoiceAdmissionHandle | null | undefined) => void;
   pickTargets: <T>(targets: readonly T[], handle: VoiceAdmissionHandle | null | undefined) => T[];
   pickPreparedTargets: <T>(
@@ -209,7 +210,7 @@ export function acquireVoiceLease<T>(
 
 export const DEFAULT_VOICE_SOURCE_HARD_LIMITS: Record<VoiceAdmissionSource, number> = {
   particle: 30,
-  wave: 22,
+  wave: 48,
   drum: 18,
   other: 14,
 };
@@ -227,12 +228,12 @@ export const PERFORMANCE_TRACK_KINDS = {
 } as const;
 
 export const DEFAULT_VOICE_ADMISSION_CONFIG = {
-  softLimit: 52,
-  hardLimit: 84,
-  perSourceHard: { particle: 30, wave: 22, drum: 18, other: 14 },
+  softLimit: 72,
+  hardLimit: 112,
+  perSourceHard: { particle: 30, wave: 48, drum: 18, other: 14 },
 };
 
-export const DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE = { wave: 24 };
+export const DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE = { wave: 8 };
 
 const defaultNowMs = (): number =>
   typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -243,8 +244,8 @@ export function createVoiceAdmissionController(
   config: VoiceAdmissionConfig = {},
   onMetric?: (metric: VoiceAdmissionMetricKey, count: number) => void,
 ): VoiceAdmissionController {
-  const softLimit = config.softLimit ?? 52;
-  const hardLimit = config.hardLimit ?? 84;
+  const softLimit = config.softLimit ?? 72;
+  const hardLimit = config.hardLimit ?? 112;
   const perSourceHard: Record<VoiceAdmissionSource, number> = {
     ...DEFAULT_VOICE_SOURCE_HARD_LIMITS,
     ...(config.perSourceHard ?? {}),
@@ -299,7 +300,7 @@ export function createVoiceAdmissionController(
     if (load >= 0.92) maxVoices = 1;
     else if (load >= 0.78) maxVoices = Math.min(maxVoices, 2);
     else if (load >= 0.62) maxVoices = Math.min(maxVoices, 3);
-    if (clampedIntensity < 0.42) {
+    if (clampedIntensity < 0.42 && load >= 0.45) {
       maxVoices = Math.min(maxVoices, Math.max(1, Math.round(maxVoices * 0.8)));
     }
 
@@ -334,13 +335,18 @@ export function createVoiceAdmissionController(
     };
   };
 
+  const PRIMARY_BURST_RESERVE = 4;
+
   const canAdmitVoice = (source: VoiceAdmissionSource): boolean =>
-    activeVoices < hardLimit && bySource[source] < perSourceHard[source];
+    activeVoices < hardLimit &&
+    bySource[source] < perSourceHard[source] + (source === 'wave' ? PRIMARY_BURST_RESERVE : 0);
 
   const admitVoice = (plan: VoiceEventPlan, prominence = 1): VoiceAdmissionHandle | null => {
+    const isPrimaryAttack = plan.admitted === 0 && prominence >= 0.9;
+    const sourceCeiling = perSourceHard[plan.source] + (isPrimaryAttack ? PRIMARY_BURST_RESERVE : 0);
     if (
       activeVoices >= hardLimit ||
-      bySource[plan.source] >= perSourceHard[plan.source] ||
+      bySource[plan.source] >= sourceCeiling ||
       plan.admitted >= plan.maxVoices
     ) {
       droppedVoices += 1;
@@ -423,6 +429,15 @@ export function createVoiceAdmissionController(
     }
   };
 
+  const cancelVoice = (handle: VoiceAdmissionHandle | null | undefined): void => {
+    if (!handle || handle.released) return;
+    handle.released = true;
+    if (handle.generation === generation) {
+      decrementExecution(handle);
+      finalizeOccupancy(handle.occupancy);
+    }
+  };
+
   const retainRejectedAdmission = (handle: VoiceAdmissionHandle | null | undefined): void => {
     if (!handle || handle.released) return;
     handle.released = true;
@@ -455,6 +470,7 @@ export function createVoiceAdmissionController(
     canAdmitVoice,
     admitVoice,
     releaseVoice,
+    cancelVoice,
     retainRejectedAdmission,
     pickTargets: <T>(targets: readonly T[], handle: VoiceAdmissionHandle | null | undefined): T[] => {
       const truthy = targets.filter(Boolean);

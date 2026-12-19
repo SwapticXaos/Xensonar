@@ -3102,8 +3102,9 @@ class Editor{
      t.lastPerf=perfNow;
      let next=t.smoothClock+dt*(t.rate||1);
      const err=ctxElapsed-next;
-     if(Math.abs(err)>.25){next=ctxElapsed;t.rate=1}
-     else if(Math.abs(err)>.045){t.rate=Math.max(.94,Math.min(1.06,1+err*.4))}
+     if(err>.35||err<-1.5){next=ctxElapsed;t.rate=1}
+     else if(err<-.04){t.rate=Math.max(.25,Math.min(.95,1+err*2));next=Math.max(t.smoothClock,t.smoothClock+dt*t.rate)}
+     else if(err>.04){t.rate=Math.max(1.02,Math.min(1.4,1+err*1.2));next=Math.max(t.smoothClock,t.smoothClock+dt*t.rate)}
      else{t.rate=1}
      t.smoothClock=next;clock=next;
     }
@@ -3497,10 +3498,11 @@ class Editor{
   const AC=root.AudioContext||root.webkitAudioContext;
   if(!AC)return null;
   const bufCfg=root.__xenWebAudioBuffer;
-  // Chromium applies backend buffer changes at restart. Keep the current
-  // preview context on the active setting and give file playback 40 ms.
-  const activeSec=Number(bufCfg?.activeLatencySec ?? bufCfg?.latencySec);
-  const hint=Number.isFinite(activeSec)&&activeSec>0?clamp(activeSec,.04,.25):'playback';
+  // Wave Editor is offline/file audition, not a live instrument: always request a generous
+  // playback buffer (>= 150 ms) and adopt any larger saved preset immediately on next Play.
+  const cfgSec=Math.max(Number(bufCfg?.activeLatencySec)||0,Number(bufCfg?.latencySec)||0);
+  const isElectron=root.__xenDesktopRuntime==='electron';
+  const hint=isElectron||(Number.isFinite(cfgSec)&&cfgSec>0)?clamp(Math.max(.15,cfgSec),.15,.25):'playback';
   const tag=String(hint);
   if(this.audioContext&&this.audioContext.state!=='closed'&&this._audioContextLatencyTag===tag)return this.audioContext;
   if(this.audioContext&&!this.audioNode){
@@ -3513,7 +3515,7 @@ class Editor{
    try{this.audioContext=new AC({latencyHint:hint})}catch{this.audioContext=new AC()}
    // The rack toggle routes the live web instrument. Wave audition plays
    // locally, including offline-rendered plug-in effects and comparisons.
-   if(root.__xenDesktopRuntime==='electron')this.audioContext.__xenSkipDesktopTap=true;
+   if(isElectron)this.audioContext.__xenSkipDesktopTap=true;
    this._audioContextLatencyTag=tag;
   }
   return this.audioContext;
@@ -3542,7 +3544,7 @@ class Editor{
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
    }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const wasCold=!this.audioContext||this.audioContext.state!=='running';if(!this.ensureAudioContext())throw new Error('AudioContext unavailable');await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0];
    const {node,buffer}=wavePreviewSource(this,cs,sr,previewRev,mode);
-   const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),lead=(wasCold||this.audioContext.currentTime<.05)?.025:.008,t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this._activePreviewBuffer=buffer;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this._activePreviewBuffer=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this._activePreviewBuffer=null;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
+   const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),isDesk=root.__xenDesktopRuntime==='electron',lead=(wasCold||this.audioContext.currentTime<.05)?(isDesk?.055:.025):(isDesk?.02:.008),t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;node.connect(gain);gain.connect(stopGain);stopGain.connect(this.audioContext.destination)}else{node.connect(this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this._activePreviewBuffer=buffer;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this._activePreviewBuffer=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this._activePreviewBuffer=null;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}

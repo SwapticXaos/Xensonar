@@ -39,7 +39,7 @@ const __XenHoldMod=(()=>{
    // initial live pair. At most one stale-but-forward tap per 96 ms is allowed.
    // Newer or already-committed revisions remain fenced by session epoch.
    const stale=s.desiredModRevision>p.revision;
-   if(stale&&!__XenAvalanche.dragging()&&s.lastAcceptedModAt!==undefined&&now()-s.lastAcceptedModAt<96)return;
+   if(stale&&(!__XenAvalanche.dragging()||(s.lastAcceptedModAt!==undefined&&now()-s.lastAcceptedModAt<96)))return;
    s.lastAcceptedModAt=now();
    const tap=result.tap;tap.id=s.id;tap.epoch=p.host.epoch;
    s.pendingTimbre={host:p.host,revision:p.revision,tap,xNorm:p.xNorm};activate(s);
@@ -49,7 +49,7 @@ const __XenHoldMod=(()=>{
    // Keeping the 2x render-time cooldown retains the same <=1/3 Worker duty
    // bound; slow/complex jobs preserve the original protection unchanged.
    const renderMs=now()-started;
-   const light=s.program?.length<=4&&renderMs<=32;
+   const light=(s.program?.length??p.records.length)<=4&&renderMs<=32;
    state.nextAt=now()+Math.max(light?32:64,Math.min(1000,renderMs*2));
    drain(ctx,state);
   }

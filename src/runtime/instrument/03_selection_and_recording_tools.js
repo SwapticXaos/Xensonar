@@ -261,7 +261,9 @@ function Fee(e){const t=async()=>{
       owner.current=current;if(e.audioCtx!==current)e.setAudioCtx(current);e.ensureFinalMixBus(current);return current;
     }
     const pending=(async()=>{
-      const ctx=new window.AudioContext({latencyHint:'interactive'});
+      const bufCfg=window.__xenWebAudioBuffer;
+      const liveHint=window.__xenDesktopRuntime==='electron'&&Number(bufCfg?.bufferFrames)>=1024&&Number(bufCfg?.activeLatencySec)>0?bufCfg.activeLatencySec:'interactive';
+      const ctx=new window.AudioContext({latencyHint:liveHint});
       owner.__xenD3PendingContext=ctx;
       try{
         const guard=(()=>{try{return new URLSearchParams(window.location.search).get('xrgGuard')==='enforce'?'enforce':'audit'}catch{return 'audit'}})();

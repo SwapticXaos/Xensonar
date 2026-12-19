@@ -178,7 +178,9 @@ test('Live Room trigger leads: Native Engine tightens Classic/Entrophon/WaveStar
   assert.equal(entBox.__ent({ sampleRate: 48000, __xenNative: true }), 192);
 
   // 3. Wave Starter & Nodal native lead branches
-  assert.match(appSrc, /ctx\?\.__xenNative \? 0\.0027 : K3/);
+  assert.match(appSrc, /__XenClassicSynth\.computeTiming/);
+  const classicSrc = read('src/audio/05a_classic_synth_engine.js');
+  assert.match(classicSrc, /isNative \? 0\.0027 :/);
   const nodalSurf = read('src/nodal/12_surface_runtime.js');
   assert.match(nodalSurf, /context\?\.__xenNative \? 0\.003 : 0\.008/);
   assert.match(nodalSurf, /context\?\.__xenNative \? 0\.0027 : 0\.004/);
@@ -538,7 +540,7 @@ test('Browser-to-native migration invariants: zero-copy JSC buffers, idle FX sho
   assert.match(hostCpp, /if \(! anyActive\)[\s\S]*c->engine\.applyPending\(\)/);
   assert.match(audioCpp, /bufferMigratedV1/);
   assert.match(shellCpp, /lat->setProperty \("type", "latency"\)/);
-  assert.match(liveVoice, /new wMe\(o\.port,this\.context\?\.__xenNative\?128:32\)/);
+  assert.match(liveVoice, /new wMe\(o\.port,128\)/);
 });
 
 test('Native shim instanceof isolation: OfflineAudioContext and AudioNode subclasses are NOT poisoned by BaseAudioContext/AudioNode Symbol.hasInstance', () => {
