@@ -1,63 +1,298 @@
-
-.f3564-transport-trim{display:flex;flex-direction:column;gap:3px;width:170px;min-width:155px;padding:3px 8px;border:1px solid #405668;border-radius:7px;background:#08141c;flex-shrink:0}
+/* Carrier transport trim & miniature (shared) */
+.f3564-transport-trim{display:flex;flex-direction:column;gap:3px;width:170px;min-width:155px;padding:3px 8px;border:1px solid #304558;border-radius:7px;background:#09111b;flex-shrink:0}
 .f3564-trim-row{display:flex;flex-direction:column;gap:0;line-height:1.05;font-size:10px;color:#dae5ef}
 .f3564-trim-heading{display:flex;align-items:center;justify-content:space-between;gap:3px;white-space:nowrap}
-.f3564-trim-heading output{font-family:monospace;color:#5eead4}
+.f3564-trim-heading output{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;color:#5eead4}
 .f3564-trim-row input{height:10px;cursor:pointer}
-.f3564-carrier-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(230px,1fr);gap:12px;align-items:stretch}
+.f3564-carrier-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:14px;align-items:stretch}
 .f3564-carrier-controls{min-width:0}
-.f3564-three-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+.f3564-three-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 .f3564-three-cards>label{min-width:0}
-.f3564-position-row{max-width:330px;margin-top:8px}
-.f3564-carrier-mini{display:flex;flex-direction:column;gap:7px;min-width:0;background:#06151d;border:1px solid #28666a;border-radius:8px;padding:10px;color:#c5e4e4}
-.f3564-carrier-mini strong{font-size:12px;font-weight:600}
-.f3564-carrier-mini canvas{display:block;max-width:100%;width:100%;height:auto;image-rendering:auto;border-radius:3px;border:1px solid #274b59}
-.f3564-carrier-mini small{font-size:10px;color:#89a5ae}
-@media(max-width:870px){.f3564-carrier-layout{grid-template-columns:1fr}.f3564-three-cards{grid-template-columns:1fr}.f3564-position-row{max-width:none}}
+.f3564-position-row{max-width:340px;margin-top:10px}
+.f3564-carrier-mini{display:flex;flex-direction:column;gap:8px;min-width:0;background:#0e1522;border:1px solid #1e2f44;border-radius:10px;padding:12px 14px;color:#cbd5e1}
+.f3564-carrier-mini strong{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
+.f3564-carrier-mini canvas{display:block;max-width:100%;width:100%;height:auto;image-rendering:auto;border-radius:6px;border:1px solid #1d3146;background:#060c14}
+.f3564-carrier-mini small{font-size:11px;line-height:1.4;color:#8fa3b8}
+@media(max-width:900px){.f3564-carrier-layout{grid-template-columns:1fr}.f3564-three-cards{grid-template-columns:1fr}.f3564-position-row{max-width:none}}
 
-/* Shared controls in the donor picker and the workshop. */
-.forge-rich-enable,.forge-rich {
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-  background:linear-gradient(112deg,#0d292e,#15172b);
-  border:1px solid #337572;
-  border-radius:7px;
-  padding:9px 10px;
-  text-align:left;
-  color:#d9eeed;
-  font-size:11px;
-  line-height:1.35;
+/* ============================================================================
+   INLINE SYNTH LAB DONOR PANEL & PROMOTED DONOR WORKSHOP LAUNCHER
+   ============================================================================ */
+.dw-inline-panel{margin-top:8px;display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:10px;border:1px solid #1d3144;background:#0a111c;color:#e2e8f0}
+.dw-inline-field{display:flex;flex-direction:column;gap:4px}
+.dw-inline-label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
+.dw-inline-select{display:block;width:100%;min-width:0;border-radius:7px;border:1px solid #24384e;background:#070c14;padding:6px 8px;font-size:12px;color:#e2e8f0;transition:border-color 140ms ease}
+.dw-inline-select:hover,.dw-inline-select:focus{border-color:#2dd4bf;outline:none}
+.dw-inline-meta{font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Promoted Donor Workshop Launcher Card (replaces chunky transfer blocks) */
+.dw-launcher{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;border:1px solid #20424e;background:#0d1724}
+.dw-launcher-status{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.25;min-width:0}
+.dw-launcher-dot{color:#2dd4bf;font-size:9px;flex-shrink:0}
+.dw-launcher-method{font-weight:600;color:#f0fdfa;white-space:nowrap}
+.dw-launcher-detail{color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-meta-sep{color:#475569;flex-shrink:0}
+
+.dw-launcher-cta{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2dd4bf;background:#102b33;color:#f0fdfa;text-align:left;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease}
+.dw-launcher-cta:hover{background:#143842;border-color:#5eead4}
+.dw-launcher-cta:active{transform:translateY(1px)}
+.dw-launcher-cta:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+.dw-launcher-cta-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dw-launcher-cta-main strong{font-size:12px;font-weight:650;color:#f0fdfa;letter-spacing:.01em}
+.dw-launcher-cta-main span{font-size:10.5px;color:#99d6d0;line-height:1.3}
+.dw-launcher-arrow{font-size:15px;font-weight:600;color:#5eead4;flex-shrink:0}
+
+.dw-launcher-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.dw-launcher-chip{padding:5px 4px;border-radius:6px;border:1px solid #1e2f43;background:#080e17;color:#94a3b8;font-size:10.5px;font-weight:500;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.dw-launcher-chip:hover{border-color:#3a5670;color:#e2e8f0;background:#101a29}
+.dw-launcher-chip.is-active{border-color:#2dd4bf;background:#112e36;color:#ccfbf1;font-weight:600}
+.dw-launcher-chip:focus-visible{outline:2px solid #5eead4;outline-offset:1px}
+
+.dw-inline-audition{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dw-inline-btn{position:relative;isolate:isolate;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 10px;border-radius:7px;border:1px solid #26394d;background:#0e1726;color:#cbd5e1;font-size:11px;font-weight:500;cursor:pointer;overflow:hidden;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.dw-inline-btn:hover:not(:disabled){border-color:#3d5b78;background:#152236;color:#f8fafc}
+.dw-inline-btn:disabled{opacity:.45;cursor:not-allowed}
+.dw-inline-btn-primary{flex:1 1 150px;border-color:#2c7a7b;background:#102833;color:#ccfbf1;font-weight:600}
+.dw-inline-btn-primary:hover:not(:disabled){border-color:#2dd4bf;background:#153642;color:#f0fdfa}
+.dw-inline-btn-primary.is-playing{border-color:#f59e0b;background:#2d1f0a;color:#fef3c7}
+.dw-inline-btn-stop{border-color:#475569;background:#172030;color:#f1f5f9}
+.dw-inline-progress{pointer-events:none;position:absolute;inset:0 auto 0 0;z-index:0;background:rgba(45,212,191,.35);transition:width 120ms linear}
+.dw-inline-btn-text{position:relative;z-index:1;pointer-events:none}
+.dw-inline-alert{font-size:11px;line-height:1.35;color:#fde68a;padding:7px 9px;border-radius:7px;border:1px solid #78350f;background:#1f1508}
+
+/* ============================================================================
+   DONOR WORKSHOP STUDIO DIALOG REDESIGN
+   ============================================================================ */
+.f341-backdrop{padding:12px!important;background:rgba(3,6,12,.88)!important;backdrop-filter:none!important}
+.f341-dialog.dw-dialog{
+  width:min(1440px,100%)!important;
+  max-height:calc(100dvh - 24px)!important;
+  padding:0 18px 20px!important;
+  border-radius:14px!important;
+  border:1px solid #1e2e42!important;
+  background:#090e17!important;
+  color:#e2e8f0!important;
+  box-shadow:0 28px 90px rgba(0,0,0,.78),0 0 0 1px rgba(45,212,191,.06)!important;
+  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
 }
-.forge-rich-enable {display:grid;gap:3px;cursor:pointer}
-.forge-rich-enable span,.forge-rich-hint {color:#b5cdd1}
-.forge-rich-enable:hover {border-color:#5eead4;background:#12343a}
-.forge-rich-enable strong,.forge-rich-title strong {font-size:12px;color:#99f6e4}
-.forge-rich-title {display:flex;align-items:center;justify-content:space-between;gap:5px}
-.forge-rich-title button {color:#c6d9e6;font-size:11px;background:transparent;padding:3px 6px;border:1px solid #496574;border-radius:4px;cursor:pointer}
-.forge-rich-title button:hover {background:#22394a}
-.forge-rich-paths {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:7px 0;gap:3px}
-.forge-rich-paths label {position:relative;min-width:0}
-.forge-rich-paths span {display:block;text-align:center;padding:6px 0;color:#ccdedf;background:#0b141f;border:1px solid #2c515b;border-radius:4px}
-.forge-rich .forge-rich-paths input {position:absolute;inset:0;cursor:pointer;width:100%;height:100%;margin:0;opacity:0}
-.forge-rich-paths input:hover+span {border-color:#67c9bd}
-.forge-rich-paths input:checked+span {font-weight:600;background:#91e4d7;color:#07252b;border-color:#95f0df}
-.forge-rich-paths input:focus-visible+span,.forge-rich button:focus-visible,.forge-rich-enable:focus-visible {outline:2px solid #bfabff;outline-offset:2px}
-.forge-rich-faders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:5px 16px;margin-top:8px}
-.forge-rich-faders label {display:grid;grid-template-columns:1fr auto;align-items:center;min-width:0}
-.forge-rich-faders output {font-variant-numeric:tabular-nums;color:#99f6e4}
-.forge-rich-faders input {grid-column:1/-1;width:100%;height:18px;margin:0;cursor:pointer;accent-color:#5eead4}
-.forge-rich-grid-block {margin-top:8px;padding-top:7px;border-top:1px solid rgba(73,101,116,.45)}
-.forge-rich-grid-head {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:10px;color:#c9b8ff;letter-spacing:.03em;text-transform:uppercase}
-.forge-rich-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-.forge-rich-grid label {position:relative;min-width:0}
-.forge-rich-grid span {display:block;text-align:center;padding:5px 2px;font-size:10px;color:#d6d4ec;background:#0b141f;border:1px solid #3c3a62;border-radius:4px;white-space:nowrap}
-.forge-rich .forge-rich-grid input {position:absolute;inset:0;cursor:pointer;width:100%;height:100%;margin:0;opacity:0}
-.forge-rich-grid input:hover+span {border-color:#a78bfa}
-.forge-rich-grid input:checked+span {font-weight:600;background:#c4b5fd;color:#1b1138;border-color:#ddd6fe}
-.forge-rich-grid input:focus-visible+span {outline:2px solid #bfabff;outline-offset:2px}
-.forge-rich-grid-meta {margin-top:4px;font-size:10px;color:#b8b4d8}
-.forge-rich :disabled,.forge-rich-enable:disabled {cursor:wait}
-.forge-transfer-modes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px;margin:6px 0}
-.forge-transfer-modes .forge-rich-enable {margin:0;align-content:start}
-.forge-transfer-modes [aria-pressed="true"] {border-color:#5eead4;background:#12343a;box-shadow:inset 3px 0 #5eead4}
+
+/* Header & 4-Mode Studio Rail */
+.dw-dialog .f341-header.dw-header{
+  position:sticky;
+  top:0;
+  z-index:20;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:12px!important;
+  margin:0 -18px 16px!important;
+  padding:16px 18px 14px!important;
+  border-bottom:1px solid #1b2a3e!important;
+  background:#090e17!important;
+}
+.dw-header-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.dw-header-brand{min-width:0;flex:1 1 320px}
+.dw-dialog .f341-eyebrow{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#2dd4bf;margin:0 0 3px}
+.dw-dialog .dw-header h2{margin:0;font-size:19px;font-weight:650;letter-spacing:-.015em;color:#f8fafc;line-height:1.2}
+.dw-header-sub{margin:4px 0 0;font-size:12px;color:#8fa3b8;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.dw-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dw-dock-toggles{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:8px;border:1px solid #1b2a3e;background:#0d1421}
+
+/* Studio Buttons */
+.dw-dialog button{font-family:inherit}
+.dw-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #2dd4bf!important;background:#11363c!important;color:#f0fdfa!important;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease,transform 140ms ease}
+.dw-btn-primary:hover:not(:disabled){background:#16464e!important;border-color:#5eead4!important}
+.dw-btn-primary:active:not(:disabled){transform:translateY(1px)}
+.dw-btn-primary.is-playing{border-color:#f59e0b!important;background:#35230b!important;color:#fef3c7!important}
+.dw-btn-primary:disabled{opacity:.4;cursor:not-allowed}
+
+.dw-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid #26384d!important;background:#101928!important;color:#cbd5e1!important;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.dw-btn-secondary:hover:not(:disabled){border-color:#3f5c7a!important;background:#162235!important;color:#f8fafc!important}
+.dw-btn-secondary:disabled{opacity:.4;cursor:not-allowed}
+
+.dw-btn-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent!important;background:transparent!important;color:#94a3b8!important;font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease}
+.dw-btn-toggle:hover{color:#e2e8f0!important;background:#152033!important}
+.dw-btn-toggle.is-active{border-color:#2a4859!important;background:#122536!important;color:#99f6e4!important;font-weight:600}
+
+.dw-btn-ghost{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 10px;border-radius:7px;border:1px solid #203145!important;background:transparent!important;color:#94a3b8!important;font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.dw-btn-ghost:hover:not(:disabled){border-color:#35506d!important;background:#121d2d!important;color:#e2e8f0!important}
+.dw-btn-ghost.is-active{border-color:#2dd4bf!important;background:#112b33!important;color:#99f6e4!important}
+.dw-btn-ghost:disabled{opacity:.38;cursor:not-allowed}
+
+.dw-btn-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:7px;border:1px solid #203145!important;background:#0d1522!important;color:#cbd5e1!important;font-size:14px;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}
+.dw-btn-icon:hover:not(:disabled){border-color:#3b5878!important;background:#162235!important;color:#f8fafc!important}
+.dw-btn-icon:disabled{opacity:.35;cursor:not-allowed}
+
+/* 4-Mode Studio Tab Rail (Unmistakable Active State) */
+.dw-mode-rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.dw-mode-tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:9px;border:1px solid #1c2b3e!important;background:#0d1421!important;color:#94a3b8!important;text-align:left;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease}
+.dw-mode-tab:hover{border-color:#324b66!important;background:#121c2d!important;color:#e2e8f0!important}
+.dw-mode-tab.is-active{border-color:#2dd4bf!important;background:#102932!important;color:#f0fdfa!important;box-shadow:0 0 0 1px rgba(45,212,191,.22) inset}
+.dw-mode-tab:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+.dw-mode-tab-title{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:inherit;line-height:1.2}
+.dw-mode-dot{font-size:10px;color:#475569;line-height:1}
+.dw-mode-tab.is-active .dw-mode-dot{color:#2dd4bf}
+.dw-mode-tab-sub{font-size:11px;color:#64748b;padding-left:17px;line-height:1.25}
+.dw-mode-tab.is-active .dw-mode-tab-sub{color:#99d6d0}
+
+/* Workspace & Cards */
+.dw-workspace{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dw-card{display:flex;flex-direction:column;gap:12px;padding:15px 16px;border-radius:10px;border:1px solid #1b2b3f;background:#0e1522;min-width:0}
+.dw-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dw-card-kicker{font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1}
+.dw-card-note{font-size:11px;color:#64748b}
+.dw-hint{margin:0;font-size:11.5px;line-height:1.45;color:#8fa3b8}
+.dw-alert{padding:10px 12px;border-radius:8px;border:1px solid #78350f;background:#1f1508;color:#fde68a;font-size:12px}
+
+/* Transport Bar */
+.dw-transport-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;border:1px solid #1b2b3f;background:#0e1522}
+.dw-transport-left,.dw-transport-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dw-recipe-picker{display:inline-flex;align-items:center;gap:8px;margin-left:4px}
+.dw-field-label{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;white-space:nowrap}
+.dw-select{min-height:32px;padding:5px 10px;border-radius:7px;border:1px solid #24384e!important;background:#070c14!important;color:#e2e8f0!important;font-size:12px;cursor:pointer}
+.dw-select:hover,.dw-select:focus{border-color:#2dd4bf!important;outline:none}
+
+/* Tactile Faders */
+.dw-fader-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.dw-fader{display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer}
+.dw-fader-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dw-fader-label{font-size:12px;font-weight:500;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-fader-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:600;color:#5eead4;flex-shrink:0}
+
+.dw-range,.dw-dialog input[type="range"]{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:5px;
+  border-radius:999px;
+  background:#1a293d;
+  outline:none;
+  cursor:pointer;
+}
+.dw-range::-webkit-slider-thumb,.dw-dialog input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:#2dd4bf;
+  border:2px solid #090e17;
+  box-shadow:0 0 0 1px rgba(45,212,191,.55);
+  transition:transform 120ms ease,background-color 120ms ease;
+}
+.dw-range::-webkit-slider-thumb:hover,.dw-dialog input[type="range"]::-webkit-slider-thumb:hover{
+  transform:scale(1.14);
+  background:#5eead4;
+}
+.dw-range::-moz-range-thumb,.dw-dialog input[type="range"]::-moz-range-thumb{
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:#2dd4bf;
+  border:2px solid #090e17;
+  box-shadow:0 0 0 1px rgba(45,212,191,.55);
+}
+
+/* Segmented Studio Controls */
+.dw-seg-row,.dw-preset-strip{display:flex;flex-wrap:wrap;gap:6px}
+.dw-seg-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:5px 11px;border-radius:7px;border:1px solid #213247!important;background:#09101a!important;color:#94a3b8!important;font-size:11.5px;font-weight:500;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+.dw-seg-btn:hover{border-color:#3a5573!important;background:#121e2e!important;color:#e2e8f0!important}
+.dw-seg-btn.is-active{border-color:#2dd4bf!important;background:#102c34!important;color:#ccfbf1!important;font-weight:600}
+.dw-seg-btn.dw-seg-warm.is-active{border-color:#f59e0b!important;background:#2e1f0a!important;color:#fef3c7!important}
+.dw-sr-radio{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+
+/* Rich Transfer · Phrase Studio */
+.dw-phrase-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:14px;align-items:start}
+.dw-phrase-main,.dw-phrase-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dw-phrase-studio{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dw-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dw-path-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:11px 12px;border-radius:8px;border:1px solid #1e2f44;background:#09101a;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}
+.dw-path-card input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.dw-path-card:hover{border-color:#355170;background:#111c2b}
+.dw-path-card.is-active{border-color:#2dd4bf;background:#102b33}
+.dw-path-title{font-size:12.5px;font-weight:600;color:#e2e8f0}
+.dw-path-card.is-active .dw-path-title{color:#f0fdfa}
+.dw-path-desc{font-size:11px;line-height:1.35;color:#7e93a8}
+.dw-path-card.is-active .dw-path-desc{color:#99d6d0}
+
+/* Rich Transfer · Spectral Studio */
+.dw-spectral-studio{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dw-spectral-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:10px;border:1px solid #1b2b3f;background:#0e1522}
+.dw-spectral-intro{min-width:0;flex:1 1 320px}
+.dw-spectral-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dw-spectral-glyph{color:#2dd4bf;font-size:14px;font-weight:700}
+.dw-spectral-title h3{margin:0;font-size:14px;font-weight:650;color:#f8fafc}
+.dw-spectral-sub{font-size:12px;color:#8fa3b8}
+.dw-spectral-desc{margin:4px 0 0;font-size:12px;color:#94a3b8;line-height:1.4}
+.dw-spectral-actions{display:flex;align-items:center;gap:8px}
+
+.dw-spectral-stage{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:10px;border:1px solid #1b2b3f;background:#0e1522}
+.dw-spectral-canvas{display:block;width:100%;height:108px;border-radius:7px;border:1px solid #1e3147;background:#060c16}
+.dw-spectral-source-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.dw-field-inline{display:flex;align-items:center;gap:10px;flex:1 1 320px;min-width:0}
+.dw-field-inline .dw-select{flex:1 1 auto;min-width:0}
+.dw-toggle-check{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#cbd5e1;cursor:pointer;user-select:none}
+.dw-toggle-check input{width:15px;height:15px;accent-color:#2dd4bf;cursor:pointer}
+
+.dw-spectral-console{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);gap:14px;align-items:start}
+.dw-spectral-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* Stage Section & Collapsible Drawers */
+.dw-stage-section{display:flex;flex-direction:column;gap:10px}
+.dw-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 2px}
+.dw-drawers-stack{display:flex;flex-direction:column;gap:8px}
+.dw-drawer,.dw-dialog .f350-specialist,.dw-dialog .f347-recipe-compare{border-radius:10px!important;border:1px solid #1b2b3f!important;background:#0e1522!important;padding:0!important;margin:0!important;overflow:hidden}
+.dw-drawer>summary,.dw-dialog .f350-specialist>summary,.dw-dialog .f347-recipe-compare>summary{padding:11px 14px;font-size:12px;font-weight:600;color:#cbd5e1;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;transition:background-color 140ms ease,color 140ms ease}
+.dw-drawer>summary:hover,.dw-dialog .f350-specialist>summary:hover,.dw-dialog .f347-recipe-compare>summary:hover{background:#131d2e;color:#f8fafc}
+.dw-drawer>summary::after,.dw-dialog .f350-specialist>summary::after,.dw-dialog .f347-recipe-compare>summary::after{content:'▾';color:#64748b;font-size:12px;transition:transform 150ms ease}
+.dw-drawer[open]>summary::after,.dw-dialog .f350-specialist[open]>summary::after,.dw-dialog .f347-recipe-compare[open]>summary::after{transform:rotate(180deg);color:#2dd4bf}
+.dw-drawer-body,.dw-dialog .f350-specialist>:not(summary),.dw-dialog .f347-recipe-compare>:not(summary){padding:0 14px 14px}
+
+/* Empty Stage */
+.dw-empty-stage{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:24px 22px;border-radius:10px;border:1px solid #1e2f44;background:#0e1522}
+.dw-empty-stage h3{margin:0;font-size:15px;font-weight:600;color:#f8fafc}
+.dw-empty-stage p{margin:0;max-width:640px;font-size:12.5px;line-height:1.5;color:#94a3b8}
+.dw-empty-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+
+/* Harmonize legacy inner panels inside the redesigned Donor Workshop */
+.dw-dialog .f347-control-group{margin:0!important;padding:15px 16px!important;border-radius:10px!important;border:1px solid #1b2b3f!important;background:#0e1522!important}
+.dw-dialog .f347-control-group .f341-controls{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))!important;gap:10px!important;margin-top:8px!important}
+.dw-dialog .f347-control-group h3{margin:0 0 6px;font-size:14px;font-weight:650;color:#f8fafc}
+.dw-dialog .f347-control-group>p{margin:0 0 12px;font-size:12px;line-height:1.45;color:#8fa3b8}
+.dw-dialog .f341-control{padding:11px 12px!important;border-radius:8px!important;border:1px solid #1c2d42!important;background:#0a101b!important;gap:7px!important}
+.dw-dialog .f341-control-title{flex-wrap:wrap;gap:6px;min-height:0!important}
+.dw-dialog .f341-control select{width:100%;max-width:100%}
+.dw-dialog .f341-control span{font-size:11.5px;color:#cbd5e1}
+.dw-dialog .f341-control strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;font-size:11.5px;color:#5eead4}
+.dw-dialog .f341-control small{font-size:10.5px;line-height:1.4;color:#7e93a8}
+.dw-dialog .f341-source,.dw-dialog .f341-inspector,.dw-dialog .f341-output{border-radius:10px!important;border:1px solid #1b2b3f!important;background:#0e1522!important;padding:14px!important}
+.dw-dialog .f341-viewtools strong,.dw-dialog .f341-inspector h3{font-size:12px;font-weight:600;color:#e2e8f0}
+.dw-dialog .f341-canvas{border-radius:7px!important;border:1px solid #1e3147!important;background:#060c16!important}
+.dw-dialog .f341-layerbuttons button,.dw-dialog .f341-mark-actions button,.dw-dialog .f341-viewtools button,.dw-dialog .f341-inspector button{border-radius:6px!important;border:1px solid #24374d!important;background:#0a111c!important;color:#cbd5e1!important;font-size:11px;padding:5px 9px!important;transition:border-color 140ms ease,background-color 140ms ease}
+.dw-dialog .f341-layerbuttons button:hover:not(:disabled),.dw-dialog .f341-mark-actions button:hover:not(:disabled),.dw-dialog .f341-viewtools button:hover:not(:disabled),.dw-dialog .f341-inspector button:hover:not(:disabled){border-color:#3d5b78!important;background:#132033!important;color:#f8fafc!important}
+.dw-dialog .f341-regions{padding:10px 12px;border-radius:8px;border:1px solid #1b2b3f;background:#0e1522}
+.dw-dialog .f341-region{border-radius:6px;border:1px solid #254854;background:#0c1e26;color:#99f6e4}
+.dw-dialog .f341-footer{margin:0!important;padding:0!important;border:none!important;background:transparent!important;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dw-dialog .f341-footer input{flex:1 1 220px;min-height:32px;padding:5px 10px;border-radius:7px;border:1px solid #24384e;background:#070c14;color:#e2e8f0;font-size:12px}
+.dw-dialog .f347-memory{margin-top:4px!important;padding:9px 12px!important;border-radius:8px!important;border:1px solid #172436!important;background:#0b111c!important;font-size:11px;color:#64748b}
+
+/* Harmonize Side Dock (Library & Cecilia) inside Workshop */
+.dw-dialog .f351-side-card{border-radius:10px!important;border:1px solid #1b2b3f!important;background:#0e1522!important;overflow:hidden}
+.dw-dialog .f351-card-bar{padding:9px 12px!important;border-bottom:1px solid #1b2b3f!important;background:#0b121e!important}
+.dw-dialog .f351-card-bar span{font-size:10.5px;font-weight:650;letter-spacing:.1em;color:#94a3b8}
+.dw-dialog .f351-card-bar button{border-radius:6px;border:1px solid #24374d;background:#0d1624;color:#94a3b8;font-size:10.5px;padding:3px 8px;cursor:pointer}
+.dw-dialog .f348-library{background:transparent!important;border:none!important}
+.dw-dialog .f348-library-item{border-radius:7px!important;border:1px solid #1b2b3f!important;background:#09101a!important}
+.dw-dialog .f348-library-item:hover{border-color:#2e4863!important}
+.dw-dialog .f341-error{border-radius:8px!important;border:1px solid #7f1d1d!important;background:#240d11!important;color:#fecaca!important;padding:10px 12px!important;margin:0!important}
+.dw-dialog .f342-notice{border-radius:8px!important;border:1px solid #1d4654!important;background:#0b1f29!important;color:#bae6fd!important;padding:9px 12px!important;margin:0!important}
+
+@media(max-width:1040px){
+  .dw-mode-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dw-spectral-console,.dw-phrase-layout{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .dw-mode-rail,.dw-path-grid,.dw-fader-grid{grid-template-columns:1fr}
+  .dw-launcher-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

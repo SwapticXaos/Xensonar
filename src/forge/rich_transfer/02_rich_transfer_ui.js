@@ -342,135 +342,174 @@ function RichTransferForgeLab(){
 
  const selectVal=recipe.passageSource.kind==='library'&&recipe.passageSource.id?('lib:'+recipe.passageSource.id):'active';
 
- return h('div',{className:'space-y-2.5 text-xs text-neutral-100','data-rich-transfer-lab':'true'},
-  // Header row
-  h('div',{className:'flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900/50 pb-2'},
-   h('div',{className:'min-w-0'},
-    h('div',{className:'flex items-center gap-1.5'},
-     h('span',{className:'text-cyan-300 font-bold'},'◈'),
-     h('span',{className:'font-semibold tracking-wide text-cyan-100'},'Passage Implant'),
-     h('span',{className:'text-[10px] text-neutral-400'},'· Stereo Passage × Carrier Skeleton')
+ const togglePlay=()=>{
+  if(playing||rendering){__ForgeTransportAccess.stop();return;}
+  if(typeof __ForgeListeningMode!=='undefined'&&__ForgeListeningMode.value()!=='rich-transfer'){
+   __ForgeListeningMode.choose('rich-transfer');
+   requestAnimationFrame(()=>__ForgeTransportAccess.activate());
+  }else{
+   __ForgeTransportAccess.activate();
+  }
+ };
+
+ const activeFlow=FLOW_OPTS.find(([id])=>id===recipe.params.flow)||FLOW_OPTS[0];
+ const activeGrid=GRID_OPTS.find(([id])=>id===recipe.params.gridLock)||GRID_OPTS[0];
+
+ return h('div',{className:'dw-spectral-studio','data-rich-transfer-lab':'true'},
+  // Top Studio Bar: Passage Source + Primary Audition Transport
+  h('div',{className:'dw-spectral-top'},
+   h('div',{className:'dw-spectral-intro'},
+    h('div',{className:'dw-spectral-title'},
+     h('span',{className:'dw-spectral-glyph','aria-hidden':'true'},'◈'),
+     h('h3',null,'Rich Transfer · Spectral Implant'),
+     h('span',{className:'dw-meta-sep','aria-hidden':'true'},'·'),
+     h('span',{className:'dw-spectral-sub'},'Stereo Passage × Carrier Skeleton')
     ),
-    h('div',{className:'text-[10px] text-neutral-400 mt-0.5'},'Each channel shapes the Carrier partials independently. Lower Mix to hear the original passage alongside them.')
+    h('p',{className:'dw-spectral-desc'},'Rebuilds each painted voice from the audio passage’s moving stereo harmonics, formants, and attack accents.')
    ),
-   h('button',{
-    type:'button',
-    'data-rich-transfer-play':'true',
-    onClick:()=>playing?__ForgeTransportAccess.stop():__ForgeTransportAccess.activate(),
-    className:'shrink-0 rounded border px-2.5 py-1 text-[11px] font-semibold transition '+(playing?'border-amber-400 bg-amber-950/60 text-amber-100':'border-cyan-500/80 bg-cyan-950/60 text-cyan-100 hover:bg-cyan-900/60')
-   },rendering?'Rendering…':playing?'■ Stop':'▶ Play Passage Implant')
-  ),
-
-  // Dual-Layer Visualizer Canvas
-  h('canvas',{
-   ref:canvasRef,width:440,height:74,
-   'data-rich-transfer-canvas':'true',
-   className:'block w-full h-[74px] rounded border border-cyan-900/50 bg-[#060d18]'
-  }),
-
-  // Passage Source Selector
-  h('div',{className:'flex flex-wrap items-center gap-2'},
-   h('label',{className:'text-[10px] font-semibold uppercase tracking-wider text-amber-200/90 shrink-0'},'Audio Passage'),
-   h('select',{
-    'aria-label':'Passage Implant Audio Source',
-    'data-rich-transfer-passage-select':'true',
-    value:selectVal,
-    onChange:e=>{
-     const v=e.target.value;
-     if(v.startsWith('lib:')){
-      const id=v.slice(4);
-      const found=donors.find(d=>d.id===id);
-      __ForgePassageImplant.set({passageSource:{kind:'library',id,label:found?.name||''}});
-     }else{
-      __ForgePassageImplant.set({passageSource:{kind:'active',id:null,label:''}});
-     }
-    },
-    className:'min-w-0 flex-1 rounded border border-amber-700/50 bg-neutral-950 px-2 py-1 text-[11px] text-amber-100'
-   },
-    h('option',{value:'active'},activePassageInfo?`Active Purple Mask · ${activePassageInfo.label} (${activePassageInfo.durationSec.toFixed(2)}s)`:'Active Purple Mask (load audio below)'),
-    ...donors.map(d=>h('option',{key:d.id,value:'lib:'+d.id},`Donor Library · ${d.name}`))
+   h('div',{className:'dw-spectral-actions'},
+    h('button',{
+     type:'button',
+     'data-rich-transfer-play':'true',
+     onClick:togglePlay,
+     className:'dw-btn-primary'+(playing?' is-playing':'')
+    },rendering?'Rendering…':playing?'■ Stop Playback':'▶ Listen to Spectral Implant')
    )
   ),
 
-  // Presets Row
-  h('div',{className:'flex flex-wrap items-center gap-1','data-rich-transfer-presets':'true'},
-   ...__ForgePassageImplant.presets.map(pr=>{
-    const on=recipe.preset===pr.id;
-    return h('button',{
-     key:pr.id,type:'button','data-rich-transfer-preset':pr.id,
-     onClick:()=>__ForgePassageImplant.preset(pr.id),
-     className:'rounded border px-2 py-0.5 text-[10px] font-medium transition '+(on?'border-cyan-400 bg-cyan-900/55 text-cyan-50':'border-neutral-700 bg-neutral-900/70 text-neutral-300 hover:border-cyan-700 hover:text-cyan-100')
-    },pr.name);
-   })
-  ),
-
-  // Sculpting Sliders Grid (2 columns with guaranteed spacing)
-  h('div',{
-   style:{display:'grid',gridTemplateColumns:'repeat(2, minmax(0, 1fr))',columnGap:'16px',rowGap:'8px'},
-   'data-rich-transfer-sliders':'true'
-  },
-   ...SLIDERS.map(([key,label,min,max,step,fmt,hint])=>{
-    const val=recipe.params[key];
-    return h('label',{key,title:hint,style:{display:'flex',flexDirection:'column',gap:'3px',minWidth:0}},
-     h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'6px',fontSize:'10px'}},
-      h('span',{className:'text-neutral-300 truncate'},label),
-      h('span',{className:'font-mono tabular-nums text-cyan-200 shrink-0'},fmt(val))
-     ),
+  // Hero Dual-Layer Visualizer Stage
+  h('div',{className:'dw-spectral-stage'},
+   h('canvas',{
+    ref:canvasRef,width:760,height:108,
+    'data-rich-transfer-canvas':'true',
+    className:'dw-spectral-canvas'
+   }),
+   h('div',{className:'dw-spectral-source-row'},
+    h('label',{className:'dw-field-inline'},
+     h('span',{className:'dw-field-label'},'Audio Passage'),
+     h('select',{
+      'aria-label':'Passage Implant Audio Source',
+      'data-rich-transfer-passage-select':'true',
+      value:selectVal,
+      onChange:e=>{
+       const v=e.target.value;
+       if(v.startsWith('lib:')){
+        const id=v.slice(4);
+        const found=donors.find(d=>d.id===id);
+        __ForgePassageImplant.set({passageSource:{kind:'library',id,label:found?.name||''}});
+       }else{
+        __ForgePassageImplant.set({passageSource:{kind:'active',id:null,label:''}});
+       }
+      },
+      className:'dw-select'
+     },
+      h('option',{value:'active'},activePassageInfo?`Active Purple Mask · ${activePassageInfo.label} (${activePassageInfo.durationSec.toFixed(2)}s)`:'Active Purple Mask (load audio in Sound Material)'),
+      ...donors.map(d=>h('option',{key:d.id,value:'lib:'+d.id},`Donor Library · ${d.name}`))
+     )
+    ),
+    h('label',{className:'dw-toggle-check'},
      h('input',{
-      type:'range',min,max,step,value:val,
-      'aria-label':label,
-      'data-rich-transfer-param':key,
-      onChange:e=>commitParam(key,Number(e.target.value)),
-      className:'w-full h-1.5 accent-cyan-400 cursor-pointer'
-     })
-    );
-   })
-  ),
-
-  // Segmented Mode Controls: Live Room Grid / Chord + Passage Flow + Loop Wrap
-  h('div',{className:'flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-2'},
-   h('div',{className:'flex items-center gap-1'},
-    h('span',{className:'text-[10px] uppercase tracking-wider text-neutral-400 mr-1'},'Grid / Chord'),
-    ...GRID_OPTS.map(([id,lbl])=>{
-     const on=recipe.params.gridLock===id;
-     return h('button',{
-      key:id,type:'button','data-rich-transfer-grid':id,'aria-pressed':String(on),
-      onClick:()=>commitParam('gridLock',id),
-      title:id==='off'?'Keep exact painted microtonal Carrier pitches':`Lock Carrier to Live Room Grid${id==='triad'?' + Triad':id==='seventh'?' + Seventh':''}`+(liveGrid?` (${liveGrid.tuningLabel} · ${liveGrid.modeLabel})`:''),
-      className:'rounded border px-1.5 py-0.5 text-[10px] font-medium '+(on?'border-fuchsia-400 bg-fuchsia-950/70 text-fuchsia-100':'border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-neutral-500')
-     },lbl);
-    })
-   ),
-   h('div',{className:'flex items-center gap-1'},
-    h('span',{className:'text-[10px] uppercase tracking-wider text-neutral-400 mr-1'},'Flow'),
-    ...FLOW_OPTS.map(([id,lbl,tip])=>{
-     const on=recipe.params.flow===id;
-     return h('button',{
-      key:id,type:'button','data-rich-transfer-flow':id,'aria-pressed':String(on),
-      title:tip,
-      onClick:()=>commitParam('flow',id),
-      className:'rounded border px-1.5 py-0.5 text-[10px] font-medium '+(on?'border-amber-400 bg-amber-950/60 text-amber-100':'border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-neutral-500')
-     },lbl);
-    })
-   ),
-   h('label',{className:'inline-flex items-center gap-1 text-[10px] text-neutral-300 cursor-pointer'},
-    h('input',{
-     type:'checkbox',checked:!!recipe.params.tailWrap,
-     onChange:e=>commitParam('tailWrap',e.target.checked?1:0),
-     className:'accent-cyan-400'
-    }),
-    'Seamless Loop'
+      type:'checkbox',checked:!!recipe.params.tailWrap,
+      onChange:e=>commitParam('tailWrap',e.target.checked?1:0)
+     }),
+     h('span',null,'Seamless Loop')
+    )
    )
   ),
 
-  // Live Grid readout when active
-  recipe.params.gridLock!=='off'?h('div',{className:'text-[10px] text-fuchsia-200/85'},
-   liveGrid
-    ?`Live Room Grid active: ${liveGrid.tuningLabel} · ${liveGrid.modeLabel} (${liveGrid.allowed.length} active steps · ${Math.round(liveGrid.rootHz||220)} Hz)`
-    :'Using 12-EDO reference (open Live Room to lock to any microtonal XenSonar grid).'
-  ):null,
+  // Curated Sound-Design Presets
+  h('div',{className:'dw-card'},
+   h('div',{className:'dw-card-head'},
+    h('span',{className:'dw-card-kicker'},'Character Presets'),
+    h('span',{className:'dw-card-note'},recipe.preset?(__ForgePassageImplant.presets.find(p=>p.id===recipe.preset)?.name||'Custom'):'Custom')
+   ),
+   h('div',{className:'dw-preset-strip','data-rich-transfer-presets':'true'},
+    ...__ForgePassageImplant.presets.map(pr=>{
+     const on=recipe.preset===pr.id;
+     return h('button',{
+      key:pr.id,type:'button','data-rich-transfer-preset':pr.id,'aria-pressed':String(on),
+      onClick:()=>__ForgePassageImplant.preset(pr.id),
+      className:'dw-seg-btn'+(on?' is-active':'')
+     },on?`● ${pr.name}`:pr.name);
+    })
+   )
+  ),
+
+  // Main Sculpting Console: Asymmetric 2-Column Split (Sliders + Motion/Tuning)
+  h('div',{className:'dw-spectral-console'},
+   // Left: 8 Tactile Sculpting Faders
+   h('div',{className:'dw-card'},
+    h('div',{className:'dw-card-head'},
+     h('span',{className:'dw-card-kicker'},'Harmonic & Dynamic Sculpting'),
+     h('span',{className:'dw-card-note'},'Hover any control for acoustic detail')
+    ),
+    h('div',{className:'dw-fader-grid','data-rich-transfer-sliders':'true'},
+     ...SLIDERS.map(([key,label,min,max,step,fmt,hint])=>{
+      const val=recipe.params[key];
+      return h('label',{key,title:hint,className:'dw-fader'},
+       h('div',{className:'dw-fader-head'},
+        h('span',{className:'dw-fader-label'},label),
+        h('output',{className:'dw-fader-val'},fmt(val))
+       ),
+       h('input',{
+        type:'range',min,max,step,value:val,
+        'aria-label':label,
+        'data-rich-transfer-param':key,
+        onChange:e=>commitParam(key,Number(e.target.value)),
+        className:'dw-range'
+       })
+      );
+     })
+    )
+   ),
+
+   // Right: Flow Direction & Live Room Tuning Lock
+   h('div',{className:'dw-spectral-side'},
+    h('div',{className:'dw-card'},
+     h('div',{className:'dw-card-head'},
+      h('span',{className:'dw-card-kicker'},'Passage Flow'),
+      h('span',{className:'dw-card-note'},activeFlow[1])
+     ),
+     h('div',{className:'dw-seg-row',role:'group','aria-label':'Passage Flow'},
+      ...FLOW_OPTS.map(([id,lbl,tip])=>{
+       const on=recipe.params.flow===id;
+       return h('button',{
+        key:id,type:'button','data-rich-transfer-flow':id,'aria-pressed':String(on),
+        title:tip,
+        onClick:()=>commitParam('flow',id),
+        className:'dw-seg-btn dw-seg-warm'+(on?' is-active':'')
+       },on?`● ${lbl}`:lbl);
+      })
+     ),
+     h('p',{className:'dw-hint'},activeFlow[2])
+    ),
+
+    h('div',{className:'dw-card'},
+     h('div',{className:'dw-card-head'},
+      h('span',{className:'dw-card-kicker'},'Live Grid / Chord Lock'),
+      h('span',{className:'dw-card-note'},activeGrid[0]==='off'?'Free microtonal pitch':(liveGrid?liveGrid.tuningLabel:'12-EDO'))
+     ),
+     h('div',{className:'dw-seg-row',role:'group','aria-label':'Live Grid and Chord'},
+      ...GRID_OPTS.map(([id,lbl])=>{
+       const on=recipe.params.gridLock===id;
+       return h('button',{
+        key:id,type:'button','data-rich-transfer-grid':id,'aria-pressed':String(on),
+        onClick:()=>commitParam('gridLock',id),
+        title:id==='off'?'Keep exact painted microtonal Carrier pitches':`Lock Carrier to Live Room Grid${id==='triad'?' + Triad':id==='seventh'?' + Seventh':''}`+(liveGrid?` (${liveGrid.tuningLabel} · ${liveGrid.modeLabel})`:''),
+        className:'dw-seg-btn'+(on?' is-active':'')
+       },on?`● ${lbl}`:lbl);
+      })
+     ),
+     h('p',{className:'dw-hint'},
+      recipe.params.gridLock!=='off'
+       ?(liveGrid?`${liveGrid.tuningLabel} · ${liveGrid.modeLabel} (${liveGrid.allowed.length} steps · ${Math.round(liveGrid.rootHz||220)} Hz)`:'12-EDO reference active (open Live Room to lock to any XenSonar tuning).')
+       :'Painted frequencies pass through untouched. Choose Live Grid, +Triad, or +7th to harmonize.'
+     )
+    )
+   )
+  ),
 
   // Error feedback if passage or carrier is missing
-  err?h('div',{role:'alert',className:'rounded border border-amber-700/60 bg-amber-950/40 px-2 py-1 text-[10px] text-amber-200'},err):null
+  err?h('div',{role:'alert',className:'dw-alert'},err):null
  );
 }

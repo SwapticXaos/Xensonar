@@ -178,3 +178,19 @@ test('built index.html contains zero esbuild shadowing renames for hoisted room 
     );
   }
 });
+
+test('__F341UseWorkshopVisuals guards ResizeObserver.observe against null canvas refs across Workshop mode switches', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const start = src.indexOf('function __F341UseWorkshopVisuals(');
+  const end = src.indexOf('function __f35623WorkbenchCanvasInteractions(', start);
+  assert.ok(start !== -1 && end !== -1, '__F341UseWorkshopVisuals must exist in src/rooms/lab.js');
+  const fnSrc = src.slice(start, end);
+  assert.equal(
+    fnSrc.includes('obs?.observe(canvas.current)'),
+    false,
+    'Must never call obs?.observe(canvas.current) without null/Element guard'
+  );
+  assert.ok(fnSrc.includes('node instanceof Element'), 'Main spectrogram ResizeObserver must guard node instanceof Element');
+  assert.ok(fnSrc.includes('workshopMode'), '__F341UseWorkshopVisuals must re-sync observers when workshopMode changes');
+});
+
