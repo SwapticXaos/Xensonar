@@ -53,65 +53,18 @@ const __ForgeRichTransferRuntime=(()=>{
  }
 
  function resampleLinear(src,fromRate,toRate){
-  if(!src||!src.length||Math.abs(fromRate-toRate)<1)return src;
+  if(Math.abs(fromRate-toRate)<1)return src.slice();
   const ratio=fromRate/toRate;
   const outLen=Math.max(16,Math.round(src.length/ratio));
   const out=new Float32Array(outLen);
   for(let i=0;i<outLen;i++){
    const pos=i*ratio;
-   const i0=Math.floor(pos);
+   const i0=Math.min(src.length-1,Math.floor(pos));
    const i1=Math.min(src.length-1,i0+1);
    const f=pos-i0;
    out[i]=src[i0]*(1-f)+src[i1]*f;
   }
   return out;
- }
-
- function sliceAsset(asset,startSec,durationSec,targetSampleRate){
-  if(!asset)return null;
-  const sr=Number(asset.sampleRate)||44100;
-  const baseL=asset.leftSamples&&asset.leftSamples.length?asset.leftSamples:asset.monoSamples;
-  if(!baseL||!baseL.length)return null;
-  const baseR=asset.rightSamples&&asset.rightSamples.length===baseL.length?asset.rightSamples:baseL;
-  const total=baseL.length;
-  const s0=Math.max(0,Math.min(total-16,Math.floor(Math.max(0,Number(startSec)||0)*sr)));
-  const dur=Number(durationSec)>0?Number(durationSec):(total-s0)/sr;
-  // Cap single passage slice to 30 s so Worker memory stays lean and responsive
-  const len=Math.max(16,Math.min(total-s0,Math.round(Math.min(30,dur)*sr)));
-  let left=baseL.slice(s0,s0+len);
-  let right=baseR===baseL?left:baseR.slice(s0,s0+len);
-  if(targetSampleRate&&Math.abs(sr-targetSampleRate)>=1){
-   left=resampleLinear(left,sr,targetSampleRate);
-   right=baseR===baseL?left:resampleLinear(right,sr,targetSampleRate);
-  }
-  return {left,right,sampleRate:targetSampleRate||sr,durationSec:left.length/(targetSampleRate||sr)};
- }
-
- async function resolvePassage(recipe,targetSampleRate){
-  const srcSpec=recipe?.passageSource||{kind:'active'};
-  if(srcSpec.kind==='library'&&srcSpec.id&&typeof __DonorLibraryF36!=='undefined'){
-   const item=await __DonorLibraryF36.donorLibrary.load(srcSpec.id);
-   const asset=item?.source?.sourceAsset;
-   const reg=item?.selection?.fineLoopRange;
-   const pcm=sliceAsset(asset,reg?.startSec??0,reg?.durationSec??asset?.originalDuration??10,targetSampleRate);
-   if(pcm)return {...pcm,label:item.name||srcSpec.label||'Saved Donor'};
-  }
-  const active=__ForgePassageImplant.getActivePassage();
-  if(active?.sourceAsset){
-   const pcm=sliceAsset(active.sourceAsset,active.startSec,active.durationSec,targetSampleRate);
-   if(pcm)return {...pcm,label:active.label};
-  }
-  const vtSnap=typeof Vt!=='undefined'&&Vt.getSnapshot?Vt.getSnapshot():null;
-  if(vtSnap?.source){
-   const pcm=sliceAsset(vtSnap.source,vtSnap.source.importStartSec??0,vtSnap.source.importDurationSec??vtSnap.source.originalDuration,targetSampleRate);
-   if(pcm)return {...pcm,label:vtSnap.source.fileName||'Active Donor'};
-  }
-  const peSrc=typeof pe!=='undefined'&&pe.getState?pe.getState()?.sourceAsset:null;
-  if(peSrc){
-   const pcm=sliceAsset(peSrc,peSrc.importStartSec??0,peSrc.importDurationSec??peSrc.originalDuration,targetSampleRate);
-   if(pcm)return {...pcm,label:peSrc.fileName||'Source Material'};
-  }
-  throw new Error('Load an audio file in Sound Material (purple loop mask) or choose a saved Donor for Passage Implant.');
  }
 
  function gridSnapshotOf(grid){
@@ -132,32 +85,13 @@ const __ForgeRichTransferRuntime=(()=>{
   return {width:w,height:h,data};
  }
 
- function currentPassageMonoPreview(){
-  const active=__ForgePassageImplant.getActivePassage();
-  if(active?.sourceAsset){
-   const pcm=sliceAsset(active.sourceAsset,active.startSec,active.durationSec,active.sourceAsset.sampleRate);
-   if(pcm)return {mono:pcm.left,label:active.label,durationSec:pcm.durationSec};
-  }
-  const vtSnap=typeof Vt!=='undefined'&&Vt.getSnapshot?Vt.getSnapshot():null;
-  if(vtSnap?.source){
-   const pcm=sliceAsset(vtSnap.source,vtSnap.source.importStartSec??0,vtSnap.source.importDurationSec??vtSnap.source.originalDuration,vtSnap.source.sampleRate);
-   if(pcm)return {mono:pcm.left,label:vtSnap.source.fileName||'Active Donor',durationSec:pcm.durationSec};
-  }
-  const peSrc=typeof pe!=='undefined'&&pe.getState?pe.getState()?.sourceAsset:null;
-  if(peSrc){
-   const pcm=sliceAsset(peSrc,peSrc.importStartSec??0,peSrc.importDurationSec??peSrc.originalDuration,peSrc.sampleRate);
-   if(pcm)return {mono:pcm.left,label:peSrc.fileName||'Source Material',durationSec:pcm.durationSec};
-  }
-  return null;
- }
-
- async function renderCarrier({grid,durationSec,previewPitchRatio=1,instrument,onProgress,signal}){
+ async function renderCarrier({grid,durationSec,previewPitchRatio=1,instrument,passage:capturedPassage,onProgress,signal}){
   const recipe=instrument?.schema==='xensonar.forge-rich-transfer'?instrument:__ForgePassageImplant.snapshot();
   const transport=typeof __f333Epoch==='number'?__f333Epoch:0;
   const check=()=>{if(signal?.aborted||transport!==(typeof __f333Epoch==='number'?__f333Epoch:0))throw new DOMException('Rich Transfer render cancelled','AbortError')};
   check();
   const ctx=xt.getContext();
-  const passage=await resolvePassage(recipe,ctx.sampleRate);
+  const passage=capturedPassage??await __ForgePassageImplant.resolvePassage(recipe,check);
   check();
   const carrierGrid=gridSnapshotOf(grid);
   const melodicDoc=typeof __f333ReadCarrier==='function'?__f333ReadCarrier(grid):null;
@@ -169,9 +103,11 @@ const __ForgeRichTransferRuntime=(()=>{
    }
   }
   const gridSpec=recipe.params.gridLock!=='off'?(globalThis.__XenLiveGrid?.snapshot?.()||null):null;
+  const passageLeft=resampleLinear(passage.left,passage.rate,ctx.sampleRate);
+  const passageRight=passage.left===passage.right?passageLeft:resampleLinear(passage.right,passage.rate,ctx.sampleRate);
   const job={
-   passageLeft:passage.left,
-   passageRight:passage.right,
+   passageLeft,
+   passageRight,
    carrierGrid,
    melodicColumns,
    gridSpec,
@@ -198,41 +134,101 @@ const __ForgeRichTransferRuntime=(()=>{
   const buffer=ctx.createBuffer(2,res.left.length,res.sampleRate);
   buffer.copyToChannel(res.left,0);
   buffer.copyToChannel(res.right,1);
-  return {buffer,report:{...res.report,passageLabel:passage.label}};
+  return {buffer,report:{...res.report,passageLabel:passage.label,passageKey:passage.key,passageStartSec:passage.startSec,passageDurationSec:passage.durationSec}};
  }
 
- const api=Object.freeze({renderCarrier,dsp:local,gridSnapshotOf,currentPassageMonoPreview});
+ const api=Object.freeze({renderCarrier,dsp:local,gridSnapshotOf});
  if(typeof __ForgePassageImplant!=='undefined')__ForgePassageImplant.register(api);
  return api;
 })();
+
+function __useForgeTransferPassage(enabled=true){
+ const store=__ForgePassageImplant;
+ const recipe=P.useSyncExternalStore(store.subscribe,store.snapshot,store.snapshot);
+ P.useSyncExternalStore(store.subscribe,store.revision,store.revision);
+ const spec=recipe.passageSource;
+ const token=store.passages.token(spec);
+ const [loaded,setLoaded]=P.useState(null);
+ P.useEffect(()=>{
+  if(!enabled)return;
+  let live=true;
+  store.resolvePassage(recipe).then(
+   passage=>{if(live)setLoaded({token,passage});},
+   error=>{if(live&&error.name!=='AbortError')setLoaded({token,error:error.message});}
+  );
+  return ()=>{live=false};
+ },[enabled,token]);
+ const passage=store.passages.peek(spec)??(loaded?.token===token?loaded.passage:null);
+ return {spec,token,passage,error:loaded?.token===token?loaded.error:null};
+}
+
+function __ForgeTransferSourcePicker({input,mode}){
+ const h=P.createElement;
+ const [donors,setDonors]=P.useState([]);
+ P.useEffect(()=>{
+  let live=true,revision=0;
+  const refresh=async()=>{
+   const started=++revision;
+   try{
+    const list=await __DonorLibraryF36.donorLibrary.list();
+    if(live&&started===revision)setDonors(list);
+   }catch{}
+  };
+  void refresh();
+  window.addEventListener('xensonar:donor-library-changed',refresh);
+  return ()=>{live=false;window.removeEventListener('xensonar:donor-library-changed',refresh);};
+ },[]);
+ const {spec,passage,error}=input;
+ const value=spec.kind==='library'?'lib:'+spec.id:spec.kind;
+ const choose=event=>{
+  const id=event.currentTarget.value;
+  __ForgePassageImplant.set({passageSource:id.startsWith('lib:')?
+   {kind:'library',id:id.slice(4),label:donors.find(d=>d.id===id.slice(4))?.name}: {kind:id}});
+ };
+ const range=passage?
+  `${passage.label} · ${passage.startSec.toFixed(3)}–${(passage.startSec+passage.durationSec).toFixed(3)} s · ${passage.durationSec.toFixed(3)} s`:
+  error||(spec.kind==='library'?'Loading saved Donor…':'Select a recording or a saved Donor.');
+ return h('div',{className:'dw-transfer-source'},
+  h('label',{className:'dw-field-inline'},
+   h('span',{className:'dw-field-label'},'Rich Transfer Source'),
+   h('select',{value,onChange:choose,className:'dw-select','aria-label':'Rich Transfer Source',
+    'data-rich-transfer-passage-select':true},
+    h('option',{value:'active'},'Current Donor'),
+    h('option',{value:'mask'},'Purple Mask'),
+    spec.kind==='library'&&!donors.some(item=>item.id===spec.id)?
+     h('option',{value},spec.label||'Saved Donor'):null,
+    ...donors.map(d=>h('option',{key:d.id,value:'lib:'+d.id},'Library · '+d.name))
+   )
+  ),
+  h('span',{role:error?'alert':'status',className:'dw-card-note','data-rich-transfer-source-range':mode},range)
+ );
+}
+
+// Keep the envelope visible when either stereo channel carries the attack.
+const __ForgeTransferDisplayMemo=new WeakMap();
+function __ForgeTransferPassageDisplay(passage){
+ if(passage.left.buffer===passage.right.buffer&&passage.left.byteOffset===passage.right.byteOffset)return passage.left;
+ let display=__ForgeTransferDisplayMemo.get(passage);
+ if(!display){
+  display=passage.left.map((sample,i)=>Math.max(Math.abs(sample),Math.abs(passage.right[i])));
+  __ForgeTransferDisplayMemo.set(passage,display);
+ }
+ return display;
+}
 
 /* Passage Implant Synth Lab Panel (rendered inside ZHe when Passage Implant is active) */
 function RichTransferForgeLab(){
  const h=P.createElement;
  const recipe=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.snapshot,__ForgePassageImplant.snapshot);
- const rev=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.revision,__ForgePassageImplant.revision);
+ const input=__useForgeTransferPassage();
  const err=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.lastError,__ForgePassageImplant.lastError);
  const transport=P.useSyncExternalStore(__ForgeTransportAccess.subscribe,__ForgeTransportAccess.snapshot,__ForgeTransportAccess.snapshot);
  const renderVersion=pe(s=>s.renderVersion);
- const [donors,setDonors]=P.useState([]);
  const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
  const canvasRef=P.useRef(null);
 
- P.useEffect(()=>{
-  let alive=true;
-  const loadList=async()=>{
-   try{
-    const list=await __DonorLibraryF36?.donorLibrary?.list?.();
-    if(alive&&Array.isArray(list))setDonors(list);
-   }catch{}
-  };
-  void loadList();
-  window.addEventListener('xensonar:donor-library-changed',loadList);
-  const unsubGrid=globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null));
-  return()=>{alive=false;window.removeEventListener('xensonar:donor-library-changed',loadList);unsubGrid?.()};
- },[]);
-
- const activePassageInfo=P.useMemo(()=>__ForgeRichTransferRuntime.currentPassageMonoPreview(),[rev]);
+ P.useEffect(()=>globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null)),[]);
+ const activePassageInfo=input.passage;
 
  // Draw Dual-Layer Passage Structure × Carrier Skeleton Visualizer (only on change, zero timers)
  P.useEffect(()=>{
@@ -254,11 +250,11 @@ function RichTransferForgeLab(){
 
   const grid=pe.getState().spectralData;
   const snap=__ForgeRichTransferRuntime.gridSnapshotOf(grid);
-  const summary=__ForgeRichTransferRuntime.dsp().summarizeForDisplay(activePassageInfo?.mono||null,snap,72);
+  const summary=__ForgeRichTransferRuntime.dsp().summarizeForDisplay(activePassageInfo?__ForgeTransferPassageDisplay(activePassageInfo):null,snap,72);
   const n=summary.passageEnv.length;
 
   // 1. Living Audio Passage envelope (warm amber translucent silhouette)
-  if(activePassageInfo?.mono){
+  if(activePassageInfo?.left){
    ctx.beginPath();
    const midY=H*0.64;
    for(let i=0;i<n;i++){
@@ -312,7 +308,7 @@ function RichTransferForgeLab(){
   ctx.textAlign='right';
   ctx.fillText(hasCarrier?`SKELETON · ${recipe.params.harmonics}H · ${recipe.params.gridLock.toUpperCase()}`:'SKELETON · PAINT FIGURE',W-8,14);
   ctx.textAlign='left';
- },[recipe,renderVersion,activePassageInfo,rev]);
+ },[recipe,renderVersion,activePassageInfo]);
 
  const commitParam=(k,v)=>__ForgePassageImplant.set({params:{[k]:v}});
  const pct=v=>Math.round(v*100)+'%';
@@ -339,8 +335,6 @@ function RichTransferForgeLab(){
 
  const playing=transport.phase==='playing';
  const rendering=transport.phase==='preparing';
-
- const selectVal=recipe.passageSource.kind==='library'&&recipe.passageSource.id?('lib:'+recipe.passageSource.id):'active';
 
  const togglePlay=()=>{
   if(playing||rendering){__ForgeTransportAccess.stop();return;}
@@ -371,6 +365,7 @@ function RichTransferForgeLab(){
     h('button',{
      type:'button',
      'data-rich-transfer-play':'true',
+     disabled:!input.passage&&!rendering&&!playing,
      onClick:togglePlay,
      className:'dw-btn-primary'+(playing?' is-playing':'')
     },rendering?'Rendering…':playing?'■ Stop Playback':'▶ Listen to Spectral Implant')
@@ -385,28 +380,7 @@ function RichTransferForgeLab(){
     className:'dw-spectral-canvas'
    }),
    h('div',{className:'dw-spectral-source-row'},
-    h('label',{className:'dw-field-inline'},
-     h('span',{className:'dw-field-label'},'Audio Passage'),
-     h('select',{
-      'aria-label':'Passage Implant Audio Source',
-      'data-rich-transfer-passage-select':'true',
-      value:selectVal,
-      onChange:e=>{
-       const v=e.target.value;
-       if(v.startsWith('lib:')){
-        const id=v.slice(4);
-        const found=donors.find(d=>d.id===id);
-        __ForgePassageImplant.set({passageSource:{kind:'library',id,label:found?.name||''}});
-       }else{
-        __ForgePassageImplant.set({passageSource:{kind:'active',id:null,label:''}});
-       }
-      },
-      className:'dw-select'
-     },
-      h('option',{value:'active'},activePassageInfo?`Active Purple Mask · ${activePassageInfo.label} (${activePassageInfo.durationSec.toFixed(2)}s)`:'Active Purple Mask (load audio in Sound Material)'),
-      ...donors.map(d=>h('option',{key:d.id,value:'lib:'+d.id},`Donor Library · ${d.name}`))
-     )
-    ),
+    h(__ForgeTransferSourcePicker,{input,mode:'spectral'}),
     h('label',{className:'dw-toggle-check'},
      h('input',{
       type:'checkbox',checked:!!recipe.params.tailWrap,
@@ -512,4 +486,26 @@ function RichTransferForgeLab(){
   // Error feedback if passage or carrier is missing
   err?h('div',{role:'alert',className:'dw-alert'},err):null
  );
+}
+
+async function __playForgeTransferOriginal(passage,kind='original'){
+ if(!passage)throw Error('Choose a Rich Transfer passage first.');
+ Vt.stop();
+ const ctx=xt.getContext(),buffer=ctx.createBuffer(passage.left===passage.right?1:2,passage.left.length,passage.rate);
+ buffer.copyToChannel(passage.left,0);
+ if(buffer.numberOfChannels===2)buffer.copyToChannel(passage.right,1);
+ const ticket=Vt.beginRender(kind,true);
+ const current=()=>Vt.getSnapshot().generation===ticket&&
+  __ForgePassageImplant.passages.peek(__ForgePassageImplant.snapshot().passageSource)?.key===passage.key;
+ Vt.setPlaybackStopHandler(()=>xt.stop());
+ const finish=()=>{if(current())Vt.finish(ticket);};
+ try{
+  const played=await xt.playBufferInternal(buffer,buffer.duration,0,undefined,finish,
+   {isCurrent:current,loopPreview:false,playbackRate:1,lifecycleMode:'forge-transfer-original'});
+  if(played&&current())Vt.markPlaying(ticket);
+  else finish();
+ }catch(error){
+  if(current())Vt.failPlayback(ticket,error);
+  throw error;
+ }
 }

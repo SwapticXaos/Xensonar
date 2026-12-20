@@ -50,6 +50,24 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
             }
         });
     }
+    function configForSource(value, source) {
+        const key = sourceKey(source);
+        if (!value.sourceKey || value.sourceKey === key) return make({...value,sourceKey:key});
+        const reusable = presets.some(p => p.id === value.preset) ||
+            userPresets().some(p => p.id === value.preset && !p.variant);
+        return make({
+            params: {
+                ...value.params,
+                windowMode: "auto",
+                windowId: 0,
+                referenceStart: 0,
+                referenceEnd: 1,
+                ...(value.params.planning === "reference" ? {planning:"neutral"} : {})
+            },
+            preset: reusable ? value.preset : "custom",
+            sourceKey: key
+        });
+    }
     function exportRecipe() {
         return JSON.parse(JSON.stringify(config));
     }
@@ -184,24 +202,11 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
             };
         },
         sourceKey: sourceKey,
+        configForSource,
         sourceChanged: function(source) {
             const key = sourceKey(source);
             if (config.sourceKey && key !== config.sourceKey) {
-                const reusable = presets.some(p => p.id === config.preset) || userPresets().some(p => p.id === config.preset && !p.variant);
-                past = [], future = [], compareA = null, compareB = null, compareSide = "B", set({
-                    params: {
-                        ...config.params,
-                        windowMode: "auto",
-                        windowId: 0,
-                        referenceStart: 0,
-                        referenceEnd: 1,
-                        ..."reference" === config.params.planning ? {
-                            planning: "neutral"
-                        } : {}
-                    },
-                    preset: reusable ? config.preset : "custom",
-                    sourceKey: key
-                }, {
+                past = [], future = [], compareA = null, compareB = null, compareSide = "B", set(configForSource(config, source), {
                     restore: !0
                 }), notice = "New donor selection: material markings, pinned window and A/B state have been reset. Sound parameters and parameter preset are retained.", 
                 notify();

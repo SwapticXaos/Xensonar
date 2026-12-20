@@ -130,7 +130,7 @@ const __ForgePassageImplant=(()=>{
   if(input&&input.kind==='library'&&typeof input.id==='string'&&input.id){
    return Object.freeze({kind:'library',id:input.id,label:String(input.label||'')});
   }
-  return Object.freeze({kind:'active',id:null,label:''});
+  return Object.freeze({kind:input?.kind==='mask'?'mask':'active',id:null,label:''});
  };
  const makeRecipe=input=>{
   const preset=typeof input?.preset==='string'&&PRESETS.some(p=>p.id===input.preset)?input.preset:null;
@@ -143,8 +143,42 @@ const __ForgePassageImplant=(()=>{
  let state=makeRecipe({preset:'living-imprint',params:PRESETS[0].params});
  try{const raw=JSON.parse(localStorage.getItem(STORAGE)||'null');if(raw&&typeof raw==='object')state=makeRecipe(raw)}catch{}
  let activePassage=null,passageRevision=0,revision=0,lastError=null,lastReport=null,runtime=null;
- const listeners=new Set();
+ const listeners=new Set(), sourceListeners=new Set();
  const notify=()=>{for(const fn of listeners)try{fn()}catch(e){console.warn('[Rich Transfer] view update',e)}};
+ const passages=__createForgeTransferPassages({
+  readMask:()=>activePassage,
+  readDonor:()=>Vt.getSnapshot(),
+  readMaterial:()=>pe.getState().sourceAsset,
+  loadLibrary:id=>__DonorLibraryF36.donorLibrary.load(id),
+  prepareDonor:(source,isCancelled)=>__F353AnalysisCache.prepare(source,isCancelled)
+ });
+ let listening=false,lastSource=null,lastInputs=null;
+ function watchSources(){
+  if(listening)return;
+  listening=true;
+  const check=()=>{
+   const donor=Vt.getSnapshot(),material=pe.getState().sourceAsset;
+   if(lastInputs?.donorSource===donor.source&&lastInputs?.model===donor.model&&lastInputs?.material===material)return;
+   lastInputs={donorSource:donor.source,model:donor.model,material};
+   sourceChanged();
+  };
+  lastSource=passages.token(state.passageSource);
+  Vt.subscribe(check);
+  pe.subscribe(check);
+  for(const event of ['xensonar:donor-library-changed','xensonar:melodic-sample-library-updated']){
+   window.addEventListener(event,()=>{passages.clearLibrary();sourceChanged();});
+  }
+ }
+ function sourceChanged(){
+  const token=passages.token(state.passageSource);
+  if(lastSource===token)return;
+  lastSource=token;
+  passageRevision++;lastError=null;lastReport=null;
+  if(typeof __f333PhraseListening==='function'&&__f333PhraseListening(pe.getState()))__f333Stop();
+  else invalidateForge();
+  for(const fn of sourceListeners)fn();
+  notify();
+ }
  const invalidateForge=()=>{
   if(typeof pe!=='undefined'&&pe.getState){
    const s=pe.getState();
@@ -155,16 +189,19 @@ const __ForgePassageImplant=(()=>{
   }
  };
  function set(patch,{invalidate=true}={}){
-  const merged={
-   preset:patch?.preset!==undefined?patch.preset:null,
+  const next=makeRecipe({
+   preset:patch?.preset!==undefined?patch.preset:patch?.params?null:state.preset,
    params:patch?.params?{...state.params,...patch.params}:state.params,
-   passageSource:patch?.passageSource!==undefined?patch.passageSource:state.passageSource
-  };
-  const next=makeRecipe(merged);
+   passageSource:patch?.passageSource??state.passageSource
+  });
+  const changedSource=JSON.stringify(next.passageSource)!==JSON.stringify(state.passageSource);
   if(JSON.stringify(next)===JSON.stringify(state))return state;
-  state=next;revision++;lastError=null;
+  state=next;revision++;lastError=null;lastReport=null;
   try{localStorage.setItem(STORAGE,JSON.stringify(state))}catch{}
-  if(invalidate)invalidateForge();
+  if(changedSource){
+   if(invalidate)sourceChanged();
+   else lastSource=passages.token(state.passageSource);
+  }else if(invalidate)invalidateForge();
   if(invalidate&&typeof __f333Persistence!=='undefined')__f333Persistence?.scheduleSave?.();
   notify();return state;
  }
@@ -173,34 +210,23 @@ const __ForgePassageImplant=(()=>{
   return set({preset:found.id,params:found.params});
  }
  function setActivePassage(info){
-  const next=info&&info.sourceAsset?{
-   sourceAsset:info.sourceAsset,
-   label:String(info.label||info.sourceAsset.fileName||'Active Purple Mask'),
-   startSec:Math.max(0,Number(info.startSec)||0),
-   durationSec:Math.max(0,Number(info.durationSec)||Number(info.sourceAsset.importDurationSec)||Number(info.sourceAsset.originalDuration)||0),
-   key:`${info.sourceAsset.fileName||''}:${info.sourceAsset.sampleRate||0}:${(Number(info.startSec)||0).toFixed(3)}:${(Number(info.durationSec)||0).toFixed(3)}`
-  }:null;
-  if(activePassage?.key===next?.key&&activePassage?.sourceAsset===next?.sourceAsset)return;
-  activePassage=next;passageRevision++;
-  if(state.passageSource.kind==='active')invalidateForge();
-  notify();
+  const next=info?.sourceAsset?info:null;
+  if(activePassage?.sourceAsset===next?.sourceAsset&&activePassage?.startSec===next?.startSec&&
+     activePassage?.durationSec===next?.durationSec&&activePassage?.label===next?.label)return;
+  activePassage=next;
+  sourceChanged();
  }
  function passageKey(recipe=state){
-  if(recipe.passageSource.kind==='library'&&recipe.passageSource.id)return 'lib:'+recipe.passageSource.id;
-  if(activePassage)return 'mask:'+activePassage.key;
-  const donorSnap=typeof Vt!=='undefined'&&Vt.getSnapshot?Vt.getSnapshot():null;
-  if(donorSnap?.source)return 'donor:'+donorSnap.sourceRevision;
-  const src=typeof pe!=='undefined'&&pe.getState?pe.getState()?.sourceAsset:null;
-  return src?`src:${src.fileName||''}:${src.importStartSec||0}:${src.importDurationSec||0}`:'none';
+  return passages.peek(recipe.passageSource)?.key??passages.token(recipe.passageSource);
  }
  function gridKey(recipe=state){
   if(recipe.params.gridLock==='off')return 'off';
   const g=globalThis.__XenLiveGrid?.snapshot?.();
   return g?`${g.tuning}:${g.mode}:${Math.round(g.rootHz||220)}:${g.allowed.join(',')}`:'default-12edo';
  }
- function semanticKey(input){
+ function semanticKey(input,passage){
   const r=input?makeRecipe(input):state;
-  return JSON.stringify({p:r.params,ps:passageKey(r),gr:gridKey(r)});
+  return JSON.stringify({p:r.params,ps:passage?.key??passageKey(r),gr:gridKey(r)});
  }
  function loadProject(input){
   if(!input||typeof input!=='object')return;
@@ -219,12 +245,14 @@ const __ForgePassageImplant=(()=>{
   machineId:MACHINE_ID,presets:PRESETS,defaults:DEFAULTS,
   is:id=>id===MACHINE_ID,
   snapshot:()=>state,
-  getActivePassage:()=>activePassage,
   setActivePassage,
   passageKey,
+  passages,
+  resolvePassage(recipe=state,check){watchSources();return passages.resolve(recipe.passageSource,check)},
+  subscribeSource(fn){watchSources();sourceListeners.add(fn);return ()=>sourceListeners.delete(fn)},
   semanticKey,
   set,preset,loadProject,renderCarrier,
-  subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),
+  subscribe(fn){watchSources();listeners.add(fn);return ()=>listeners.delete(fn)},
   revision:()=>revision+passageRevision,
   lastError:()=>lastError,
   lastReport:()=>lastReport,
@@ -243,7 +271,7 @@ const __ForgeListeningMode=(()=>{
  const value=()=>{const machine=pe.getState().carrierIntegralSelection.machineId,donor=Vt.getSnapshot().selected;
   return __F35611DonorIntent||donor&&!__forgeSelfMachine(machine)?'donor':LGe.find(x=>x.machineId===machine)?.id||'pure-dieter'};
  function choose(id,{prepare=true}={}){error='';__f333Stop();pe.setState(__f333Idle());
-  if(id==='donor'){__F35611DonorIntent=true;emit();if(prepare)void __f3562EnsureDonor().catch(e=>{if(value()==='donor'){error=e.message;emit()}})}
+  if(id==='donor'){__F35611DonorIntent=true;emit();if(prepare&&!__forgeRichActive(__F341Workbench.getConfig().params))void __f3562EnsureDonor().catch(e=>{if(value()==='donor'){error=e.message;emit()}})}
   else{const option=LGe.find(x=>x.id===id);if(!option)return;__F35611DonorIntent=false;Vt.selectCarrier();const s=pe.getState();if(option.harmonicXploreProfileId)s.setCarrierIntegralHarmonicXplore({profileId:option.harmonicXploreProfileId,source:'user'});s.setCarrierIntegralSelection({machineId:option.machineId,source:'user'});
    try{window.localStorage.setItem(__ForgePreferredListeningKey,option.machineId)}catch{};
    emit()}

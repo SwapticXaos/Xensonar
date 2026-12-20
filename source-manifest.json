@@ -234,6 +234,7 @@
         "src/nodal/12b_sound_recipe_diagnostics.js",
         "src/forge/emilia/00_emilia_lazy_proxy.js",
         "src/forge/fractalia/00_fractalia_lazy_proxy.js",
+        "src/forge/rich_transfer/00_passage_source.js",
         "src/forge/editor/09_workflow_controls.js",
         "src/forge/00_forge_engines_lazy_proxy.js",
         "src/forge/emilia/02_lab_ui.js",

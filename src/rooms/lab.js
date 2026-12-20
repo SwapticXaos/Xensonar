@@ -2084,6 +2084,9 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
    __ForgePassageImplant.setActivePassage(null);
   }
  },[c,E,F?.fineLoopRange?.startSec,F?.fineLoopRange?.durationSec]);
+ P.useEffect(()=>{
+  if(c==='spectral-forge3')return ()=>__ForgePassageImplant.setActivePassage(null);
+ },[c]);
  P.useEffect(()=>{ue(fA(E))},[E?.id]);/* SONG-PART-TAGS-01: a mask on a song part / section sends its designation along ("Song · A1b") and remembers its colours */const __partHit=__xenSongPartForRange(E?.sourceAsset,F?.fineLoopRange),fe=__XenSongPartTint.withTag(oe.trim()||fA(E),__partHit?.tag);P.useEffect(()=>{if(__partHit)__XenSongPartTint.remember(fe,__partHit)},[fe,__partHit?.main,__partHit?.sub]);const {pendingMap:he,successMap:re,runActionWithFeedback:le}=uGe();xGe({sourceReady:!!E,intakeGatewayRef:I,externalLoadFile:d,externalLoadOrigin:f,entryScrollIntent:b,onExternalLoadConsumed:p,onEntryScrollIntentConsumed:g,loadSourceFromFile:U,runActionWithFeedback:le});/* W06 — file handoff is handled only by the mounted Material Intake owner.
    Use its canonical file decoder and its already attached Wave Editor instance. */
  P.useEffect(()=>{
@@ -2458,9 +2461,6 @@ const __forgePhraseGrids = [
  ['triad', '+Triad', 'Snap to Live Room Grid and harmonize each voice into a triad sharing the donor clock.'],
  ['seventh', '+7th', 'Snap to Live Room Grid and harmonize each voice into a seventh chord sharing the donor clock.']
 ];
-function __forgeRichActive(params){
- return params.gestaltPilot && params.gestaltMode==='phrase' && params.variantRevision==='revised';
-}
 function __ForgeRichTransfer({params, busy=false}){
  const workbench=__useDonorWorkshopStore();
  const group=P.useId();
@@ -2540,6 +2540,8 @@ function __DonorSelectorF315({onAudition}){
  const selected=items.some(x=>x.id===routing.draftId)?routing.draftId:'',busy=routing.phase!=='idle'||runtime.phase==='analyzing';
  const isSpectral=mode.value==='rich-transfer';
  const isPhrase=!isSpectral&&__forgeRichActive(workbench.config.params);
+ const rich=isSpectral||isPhrase;
+ const input=__useForgeTransferPassage(rich);
  const allRecipes=__F341Workbench.getPresets(),recipeId=workbench.config.preset;
  const recipeName=allRecipes.find(item=>item.id===recipeId)?.name??(recipeId==='custom'?"Custom":'');
  const recipeGroups=[
@@ -2561,12 +2563,17 @@ function __DonorSelectorF315({onAudition}){
  const apply=async(id=selected)=>{if(!id)return !!runtime.model;try{await new Promise((resolve,reject)=>{const req={id,resolve,reject,handled:false};window.dispatchEvent(new CustomEvent('xensonar:forge:apply-library-donor',{detail:req}));if(!req.handled)reject(Error("Material Intake is unavailable."));});return true;}catch(error){if(alive.current&&error?.name!=='AbortError')setMessage("Error: "+String(error?.message??error));return false;}};
  const hear=async(kind)=>{
   setMessage('');
-  if(isSpectral&&kind==='carrier'){
+  if((isSpectral||isPhrase)&&kind==='carrier'){
    if(transport.phase==='playing'||transport.phase==='preparing')__ForgeTransportAccess.stop();
    else __ForgeTransportAccess.activate();
    return;
   }
   try{
+   if(rich&&kind==='sample'){
+    if(runtime.phase==='playing'&&runtime.auditionKind==='sample')Vt.stop();
+    else await __playForgeTransferOriginal(input.passage,'sample');
+    return;
+   }
    const result=await onAudition?.(kind);
    if(result===false&&!Vt.getSnapshot().model&&runtime.phase!=='rendering'){
     const vs=Vt.getSnapshot(),rt=__ForgeDonorRoutingF317.getSnapshot();
@@ -2576,14 +2583,14 @@ function __DonorSelectorF315({onAudition}){
  };
  const active=__ForgeDonorRoutingF317.activeId(),activeName=items.find(x=>x.id===active)?.name??(runtime.model?runtime.source?.fileName??"Current Sound Material Selection":"Current Purple Mask");
  const spectralPresetName=__ForgePassageImplant.presets.find(p=>p.id===spectralRecipe.preset)?.name??'Custom';
- const available=true;
+ const available=!rich||!!input.passage;
  const spectralBusy=isSpectral&&(transport.phase==='preparing'||transport.phase==='playing');
  const stoppable=busy||runtime.phase==='rendering'||runtime.phase==='playing'||spectralBusy;
  const figureRendering=isSpectral?transport.phase==='preparing':(runtime.phase==='rendering'&&runtime.auditionKind==='carrier');
  const figurePlaying=isSpectral?transport.phase==='playing':(runtime.phase==='playing'&&runtime.auditionKind==='carrier');
  const figurePercent=figureRendering?Math.max(2,Math.min(100,Math.round(((isSpectral?transport.progress:runtime.renderProgress)??0)*100))):0;
  return u.jsxs('div',{'data-synth-lab-donor-library':'true',className:'dw-inline-panel',children:[
-  u.jsxs('div',{className:'dw-inline-field',children:[
+  rich?u.jsx(__ForgeTransferSourcePicker,{input,mode:'compact'}):u.jsxs('div',{className:'dw-inline-field',children:[
    u.jsx('label',{htmlFor:'forge-donor-presets-f317',className:'dw-inline-label',children:"Saved Donor Selection"}),
    u.jsx('select',{id:'forge-donor-presets-f317','aria-label':"Select donor from library",value:selected,onChange:event=>{const id=event.currentTarget.value;setMessage('');__ForgeDonorRoutingF317.setDraft(id);if(id)void apply(id);},className:'dw-inline-select',children:[u.jsx('option',{value:'',children:runtime.model?"Current Sound Material Selection":"Select donor …"}),...items.map(item=>u.jsx('option',{value:item.id,children:(item.favorite?'★ ':'')+item.name+' · '+item.sourceLabel},item.id))]})
   ]}),
@@ -2605,7 +2612,7 @@ function __DonorSelectorF315({onAudition}){
       recipeId==='custom'?u.jsx('option',{value:'custom',disabled:true,children:"Custom · Edit in Workshop"}):null
      ]})
     ]}),
-  u.jsx('div',{'data-forge-active-donor':'true',className:'dw-inline-meta',children:busy?routing.message:"Source: "+activeName+' · '+(isSpectral?'Spectral: '+spectralPresetName:isPhrase?'Phrase Transfer':(recipeName||'Custom'))}),
+  u.jsx('div',{'data-forge-active-donor':'true',className:'dw-inline-meta',children:busy?routing.message:(rich?"":"Source: "+activeName+" · ")+(isSpectral?'Spectral: '+spectralPresetName:isPhrase?'Phrase Transfer':(recipeName||'Custom'))}),
   u.jsx(__F341WorkbenchEntry,{}),
   u.jsxs('div',{'data-forge-donor-audition-actions':'v1',className:'dw-inline-audition',children:[
    u.jsx('button',{type:'button',disabled:busy||!available,'aria-pressed':runtime.phase==='playing'&&runtime.auditionKind==='sample',onClick:()=>void hear('sample'),className:'dw-inline-btn',children:"Listen to Sample"}),
@@ -4026,7 +4033,7 @@ return u.jsxs('div',{className:'f341-main',children:[u.jsxs('div',{className:'f3
     u.jsx('p',{children:(choiceIndex?.windows?.length??0)+" permitted material windows · "+(choiceIndex?.acceptedFrames?.length??0)+" accepted analysis frames"+(choiceIndex?.fallback?" · automatic fallback region":'')})
    ]}),u.jsx('h3',{children:"Edit Material"}),u.jsx('p',{children:range?'Markiert: '+(range[0]*selection.duration).toFixed(3)+'–'+(range[1]*selection.duration).toFixed(3)+' s':"Drag to select a region directly in the sequence."}),
    u.jsx('div',{className:'f341-mark-actions',children:Object.entries(availableRoles).map(([id,label])=>action(label,()=>mark(id),!range,{key:id,'data-f341-mark':id}))}),
-   action("Reanalyze Region as Donor",()=>void reanalyse(),!range||busy),
+   reanalyse&&action("Reanalyze Region as Donor",()=>void reanalyse(),!range||busy),
    !sourceMode&&!materialMode&&u.jsxs('label',{className:'f341-select',children:[u.jsx('span',{children:'Direkte Fensterwahl'}),u.jsx('select',{'aria-label':'Donor material window',value:config.params.windowMode,onChange:e=>workbench.patch({windowMode:e.currentTarget.value}),children:[u.jsx('option',{value:'auto',children:"Choose by Material Strategy"}),u.jsx('option',{value:'all',children:"Allow Entire Analyzed Sound Body"}),u.jsx('option',{value:'pin',children:"Lock One Original Auto Window"})]})]}),
    !sourceMode&&!materialMode&&config.params.windowMode==='pin'?u.jsx('select',{'aria-label':'Hold auto window',value:config.params.windowId,onChange:e=>workbench.patch({windowId:Number(e.currentTarget.value)}),children:(hybrid.sourceIndex?.windows??[]).map(win=>u.jsx('option',{value:win.id,children:'Window '+(win.id+1)+' · '+((win.endSample-win.startSample)/hybrid.sampleRate).toFixed(2)+' s'},win.id))}):null,
    u.jsx('p',{className:'f341-muted',children:materialMode?"Include selects source regions, Exclude removes them. Without markings, the entire selection is available.":sourceMode?"Include limits the source; Exclude removes regions. Without these markings, all audible states remain available.":config.regions.some(r=>r.role==='include')?"Manual Include regions replace automatic window selection. Excluded regions are then subtracted.":"Noise/Tonal markings weight the spectrum used there. They do not change measured analysis values."})
@@ -4524,15 +4531,32 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  const session=P.useSyncExternalStore(__F352Session.subscribe,__F352Session.getSnapshot,__F352Session.getSnapshot);
  const runtime=cU();
  const {config}=wb;
- const model=runtime.model;
- const source=runtime.source;
+ const transferInput=__useForgeTransferPassage(workshopMode==='phrase');
+ const [prepared,setPrepared]=P.useState(null);
+ const passage=transferInput.passage;
+ const passageStamp=passage&&transferInput.token+':'+passage.key;
+ const selected=prepared?.stamp===passageStamp?prepared:null;
+ P.useEffect(()=>{
+  if(workshopMode!=='phrase'||!passage)return;
+  let live=true;
+  const check=()=>{if(!live)throw new DOMException('Phrase analysis superseded','AbortError');};
+  __ForgePassageImplant.passages.preparePhrase(transferInput.spec,check).then(
+   result=>{if(live)setPrepared({stamp:passageStamp,...result});},
+   error=>{if(live&&error.name!=='AbortError')setPrepared({stamp:passageStamp,error:error.message});}
+  );
+  return ()=>{live=false};
+ },[workshopMode,passageStamp,runtime.modelRevision]);
+ const model=workshopMode==='phrase'?selected?.model:runtime.model;
+ const source=workshopMode==='phrase'?passage?.source:runtime.source;
  const materialMode=config.params.materialPilot;
  const hybrid=materialMode?model?.hybrid?.sourceGrains??model?.hybrid:model?.hybrid;
  const body=materialMode?hybrid?.workbenchAnalysis??model?.bodyV3:model?.bodyV3;
  P.useEffect(()=>{
-  drafts.timbre.sourceChanged(source);
-  drafts.phrase.sourceChanged(source);
- },[drafts,source]);
+  drafts.timbre.sourceChanged(runtime.source);
+ },[drafts,runtime.source]);
+ P.useEffect(()=>{
+  if(passage)drafts.phrase.sourceChanged(passage.source);
+ },[drafts,passage]);
 
  const [layer,setLayer]=P.useState("dynamics"),
   [range,setRange]=P.useState(null),
@@ -4597,7 +4621,7 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
 
  const validateRecipe=()=>{
   if(materialError)throw Error(materialError);
-  if(!hybrid)throw Error("Please extract donor material first.");
+  if(!hybrid)throw Error(phraseMode?(selected?.error??transferInput.error??'The Phrase passage is still being prepared.'):"Please extract donor material first.");
  };
  const activate=()=>{
   if(Vt.stop(),xt.stop(),!Vt.selectDonor())throw Error("Could not activate donor.");
@@ -4618,6 +4642,15 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
   }catch(e){workbenchActivity.error(id,e)}finally{workbenchActivity.finish(id)}
  };
 
+ const previewOriginal=async()=>{
+  const id=workbenchActivity.begin("original");
+  if(id===null)return;
+  try{
+   if(phraseMode)await __playForgeTransferOriginal(passage);
+   else await S5e("original",()=>{});
+  }catch(error){workbenchActivity.error(id,error);}
+  finally{workbenchActivity.finish(id);}
+ };
  const switchMode=next=>{
   if(next===workshopMode)return;
   stopPreview();
@@ -4640,7 +4673,7 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
     return;
    }
    validateRecipe();
-   activate();
+   if(!phraseMode)activate();
    workbench.apply();
    __ForgeListeningMode.choose('donor',{prepare:false});
    workbenchActivity.cancel(!1);
@@ -4693,7 +4726,7 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  const transportBar=u.jsxs("div",{className:"dw-transport-bar",children:[
   u.jsxs("div",{className:"dw-transport-left",children:[
    action("rendering"===runtime.phase?"Cancel Rendering":"playing"===runtime.phase?"■ Stop":previewPending?"Cancel…":hybridActive&&session.recipe.enabled&&session.recipe.amount>0?"▶ Listen to Combination":"▶ Listen to Figure",()=>previewPending||"rendering"===runtime.phase||"playing"===runtime.phase?stopPreview():void preview(),busy&&!previewPending&&"rendering"!==runtime.phase,{"data-f341-preview":"true",className:"dw-btn-primary"+("playing"===runtime.phase?" is-playing":"")}),
-   action("Listen to Original",()=>{(async()=>{const id=workbenchActivity.begin("original");if(null!==id)try{await S5e("original",()=>{})}catch(e){workbenchActivity.error(id,e)}finally{workbenchActivity.finish(id)}})()},busy,{className:"dw-btn-secondary"}),
+   action("Listen to Original",()=>void previewOriginal(),busy||phraseMode&&!passage,{className:"dw-btn-secondary"}),
    timbreMode&&u.jsxs("label",{className:"dw-recipe-picker",children:[
     u.jsx("span",{className:"dw-field-label",children:"Recipe"}),
     u.jsx("select",{"aria-label":"Donor Workshop Preset",className:"dw-select",value:config.preset,onChange:e=>{
@@ -4716,7 +4749,7 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  ]});
 
  const analysisSection=u.jsxs(u.Fragment,{children:[
-  __f35623WorkbenchAnalysisView({workbench,action:action,analysisText:analysisText,availableRoles:availableRoles,body:body,busy:busy,canvas:canvas,choiceIndex:choiceIndex,config:config,down:down,drag:drag,frame:frame,frameIndex:frameIndex,hybrid:hybrid,layer:layer,mark:markRegion,materialMode:materialMode||phraseMode,metrics:metrics,move:move,point:point,range:range,reanalyse:reanalyse,selection:selection,setLayer:setLayer,setViewport:setViewport,source:source,sourceMode:!1,up:up}),
+  __f35623WorkbenchAnalysisView({workbench,action:action,analysisText:analysisText,availableRoles:availableRoles,body:body,busy:busy,canvas:canvas,choiceIndex:choiceIndex,config:config,down:down,drag:drag,frame:frame,frameIndex:frameIndex,hybrid:hybrid,layer:layer,mark:markRegion,materialMode:materialMode||phraseMode,metrics:metrics,move:move,point:point,range:range,reanalyse:phraseMode?null:reanalyse,selection:selection,setLayer:setLayer,setViewport:setViewport,source:source,sourceMode:!1,up:up}),
   config.regions.length?u.jsxs("div",{className:"f341-regions",children:[u.jsx("strong",{children:"Active Markings"}),...config.regions.map(r=>u.jsxs("span",{className:"f341-region",children:[roleNames[r.role]+" · "+(r.start*selection.duration).toFixed(2)+"–"+(r.end*selection.duration).toFixed(2)+" s",action("×",()=>workbench.removeRegion(r.id),!1,{"aria-label":"Remove marking"})]},r.id))]}):null
  ]});
 
@@ -4757,6 +4790,9 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
   !dualMode&&!spectralMode?u.jsxs("div",{id:"f35634-single-panel",role:"tabpanel","aria-label":phraseMode?"Rich Transfer · Phrase":"Timbre & Material",className:"f349-workspace dw-workspace",children:[
    timbreMode&&showRack?u.jsx("p",{className:"f351-main-hint",role:"status",children:hybridActive?"Carrier leads time & pitch · Donor lends material · Cecilia adds vocal timbre.":"Cecilia is docked on the left as a second sound source."}):null,
    error||materialError||runtime.error?u.jsx("p",{role:"alert",className:"f341-error",children:materialError||error||runtime.error}):null,
+   phraseMode?u.jsx(__ForgeTransferSourcePicker,{input:transferInput,mode:'phrase'}):null,
+   phraseMode&&selected?.error?u.jsx("p",{role:"alert",className:"f341-error",children:selected.error}):null,
+   phraseMode&&passage&&!selected?u.jsx("p",{role:"status",children:"Analyzing the shared passage for Phrase…"}):null,
    wb.notice?u.jsx("p",{role:"status",className:"f342-notice",children:wb.notice}):null,
    "analyzing"===runtime.phase?u.jsxs("p",{role:"status",className:"f342-notice",children:["Analyzing new region · previous donor stays safe. ",action("Cancel",stopPreview)]}):null,
    selection?u.jsxs(u.Fragment,{children:[
@@ -4781,7 +4817,7 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
      ]})
     ]})
    ]}):u.jsxs("div",{className:"dw-empty-stage",children:[
-    u.jsx("h3",{children:"No Donor Extracted Yet"}),
+    u.jsx("h3",{children:phraseMode?"Choose a Passage for Phrase":"No Donor Extracted Yet"}),
     u.jsx("p",{children:"Select a saved sound from the Library on the left, or mark an excerpt in Sound Material and click Extract Timbre. You can also switch directly to Rich Transfer · Spectral to work straight from your active audio mask."}),
     u.jsxs("div",{className:"dw-empty-actions",children:[
      action("Open Rich Transfer · Spectral",()=>switchMode('spectral'),!1,{className:"dw-btn-primary"}),

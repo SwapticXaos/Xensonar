@@ -12,16 +12,52 @@ function phraseGridSignature(config){
 function voiceSettings(state,draft){
   return draft?.sound?.cecilia??xR('vocal',state.carrierIntegralSynthLab?.readerSettings);
 }
-function identity(state=pe.getState(),draft){
-  const r=Vt.getSnapshot(),config=draft?.config??__F341Workbench.getConfig();
-  const recipe=effectiveRecipe(draft),voice=recipe.amount>0?voiceSettings(state,draft):null;
-  return JSON.stringify(['forge-f3.55',sourceKey(r.source),r.model?.hybrid?.sourceGrains?.version,r.model?.bodyV3?.registerPolicy,
-   carrierSignature(state),readTuning(),state.spectralData.melodicCarrier??null,state.materialExport.bars,state.materialExport.bpm,state.materialExport.beatsPerBar,__F341Workbench.fingerprint(config),phraseGridSignature(config),recipe.amount>0?recipe:{amount:0},voice]);
+function phraseRequested(draft){
+  return __forgeRichActive((draft?.config??__F341Workbench.getConfig()).params);
  }
-function capture(state,draft){const runtime=Vt.getSnapshot(),source=runtime.model?.hybrid?.sourceGrains??runtime.model?.hybrid;
-  if((!draft&&!runtime.selected)||!source?.atlas)throw Error("Please extract and activate Donor Sustain from a donor selection.");
-  const workbenchConfig=__f352Clone(draft?.config??__F341Workbench.getConfig());
-  const config=__f352Freeze({...workbenchConfig,params:{...workbenchConfig.params,carrierTranspose:workbenchConfig.params.carrierTranspose}});
+ function selectionSpec(){return __ForgePassageImplant.snapshot().passageSource;}
+ function inputs(draft,prepared){
+  const runtime=Vt.getSnapshot();
+  const workbench=draft?.config??__F341Workbench.getConfig();
+  if(!phraseRequested(draft))return {runtime,config:workbench,passage:null};
+  const spec=selectionSpec(),passage=prepared?.passage??__ForgePassageImplant.passages.peek(spec);
+  const donor=passage&&__ForgePassageImplant.passages.preparedDonor();
+  const matching=donor?.passage.key===passage?.key?donor:null;
+  return {
+   runtime:{source:passage?.source,model:prepared?.model??matching?.model,sourceRevision:prepared?prepared.revision:matching?.revision,modelRevision:prepared?prepared.modelRevision:matching?.modelRevision},
+   config:passage?__F341Workbench.configForSource(workbench,passage.source):workbench,
+   passage
+  };
+ }
+ function keyFor(state,draft,input,sourceToken){
+  const {runtime:r,config,passage}=input;
+  const recipe=effectiveRecipe(draft),voice=recipe.amount>0?voiceSettings(state,draft):null;
+  // A library entry can be unresolved during a readiness check; its provisional
+  // token never becomes the key of a rendered result.
+  const source=sourceToken??(phraseRequested(draft)?(passage?.key??__ForgePassageImplant.passages.token(selectionSpec())):sourceKey(r.source));
+  const donorRevision=phraseRequested(draft)?[r.sourceRevision??null,r.modelRevision??null]:null;
+  return JSON.stringify(['forge-f3.55',source,donorRevision,
+   carrierSignature(state),readTuning(),state.spectralData.melodicCarrier??null,state.materialExport.bars,state.materialExport.bpm,state.materialExport.beatsPerBar,__F341Workbench.fingerprint(config),phraseGridSignature(config),recipe.amount>0?recipe:{amount:0},voice,
+   phraseRequested(draft)?null:[r.model?.hybrid?.sourceGrains?.version,r.model?.bodyV3?.registerPolicy]]);
+ }
+ function identity(state=pe.getState(),draft){return keyFor(state,draft,inputs(draft));}
+ // Watching the choice uses a stable token while a saved Donor is decoded.
+ // The actual PCM key is only used for readiness, synthesis and cache reuse.
+ function watchIdentity(){
+  if(!phraseRequested())return identity();
+  const spec=selectionSpec();
+  const token=__ForgePassageImplant.passages.token(spec);
+  if(spec.kind!=='library')return keyFor(pe.getState(),null,inputs(),token);
+  return keyFor(pe.getState(),null,{
+   config:__F341Workbench.getConfig(),runtime:{},passage:null
+  },token);
+ }
+ function capture(state,draft,prepared){
+  const input=inputs(draft,prepared),{runtime,passage}=input;
+  const source=runtime.model?.hybrid?.sourceGrains??runtime.model?.hybrid;
+  if((!draft&&!passage&&!runtime.selected)||!source?.atlas)throw Error("Please extract and activate Donor Sustain from a donor selection.");
+  const workbenchConfig=__f352Clone(input.config);
+  const config=__f352Freeze(workbenchConfig);
   // F3.56: the PCM material experiment is a separate supported source path.
   // It intentionally keeps engine='spectral' in saved recipes so that the
   // retired historical Sustain presets are not silently reactivated.
@@ -31,7 +67,7 @@ function capture(state,draft){const runtime=Vt.getSnapshot(),source=runtime.mode
   // Snapshot providers read the current store. Explicit older states bypass hits.
   const captured=carrierCapture.capture(state,durationSec,sampleRate,state===pe.getState()),carrierKey=captured.key;
   const gridSig=phraseGridSignature(config);
-  const donorKey=JSON.stringify([carrierKey,sourceKey(runtime.source),__F341Workbench.fingerprint(config),gridSig,__f3565PitchSemis()]),syntheticKey=JSON.stringify([carrierKey,cecilia,__f3565PitchSemis(),recipe.mode==='state'?[donorKey,recipe.coupling]:null]);
+  const donorKey=JSON.stringify([carrierKey,passage?.key??sourceKey(runtime.source),passage?[runtime.sourceRevision??null,runtime.modelRevision??null]:null,__F341Workbench.fingerprint(config),gridSig,__f3565PitchSemis()]),syntheticKey=JSON.stringify([carrierKey,cecilia,__f3565PitchSemis(),recipe.mode==='state'?[donorKey,recipe.coupling]:null]);
   const model=__F341Workbench.materialModel(source,config);
   // Atlas and PCM are read-only owned extraction data; materialModel only replaces windows.
   let support=__f3565PitchSupport(captured.support,__f3565PitchSemis());
@@ -50,8 +86,19 @@ function capture(state,draft){const runtime=Vt.getSnapshot(),source=runtime.mode
    }
    if(nextPlan!==support.plan)support=Object.freeze({...support,plan:nextPlan});
   }
-  return Object.freeze({key:identity(state,draft),donorKey,syntheticKey,support,model,config,cecilia,recipe,sampleRate,durationSec,
-   manifest:__f352Freeze({schema:'xensonar-forge-result-v1',audioOrigin:recipe.amount===0?'SOURCE_ONLY':'SOURCE_PLUS_SYNTH',carrierKey,donorKey,syntheticKey,sourceRevision:runtime.sourceRevision,sourceName:runtime.source?.fileName??'',sourceSelection:[runtime.source?.importStartSec,runtime.source?.importDurationSec],bars:state.materialExport.bars,bpm:state.materialExport.bpm,beatsPerBar:state.materialExport.beatsPerBar,config,cecilia,recipe})});
+  return Object.freeze({key:keyFor(state,draft,input),donorKey,syntheticKey,support,model,config,cecilia,recipe,sampleRate,durationSec,
+   manifest:__f352Freeze({schema:'xensonar-forge-result-v1',audioOrigin:recipe.amount===0?'SOURCE_ONLY':'SOURCE_PLUS_SYNTH',carrierKey,donorKey,syntheticKey,sourceRevision:runtime.sourceRevision,sourceName:passage?.label??runtime.source?.fileName??'',passageKey:passage?.key??null,sourceSelection:passage?[passage.startSec,passage.durationSec]:[runtime.source?.importStartSec,runtime.source?.importDurationSec],bars:state.materialExport.bars,bpm:state.materialExport.bpm,beatsPerBar:state.materialExport.beatsPerBar,config,cecilia,recipe})});
  }
- return Object.freeze({identity,capture});
+ async function preparePhrase(draft, check){
+  if(!phraseRequested(draft))return null;
+  const spec=selectionSpec();
+  const token=__ForgePassageImplant.passages.token(spec);
+  const current=()=>{
+   check();
+   if(token!==__ForgePassageImplant.passages.token(selectionSpec()))
+    throw new DOMException('Rich Transfer passage changed','AbortError');
+  };
+  return __ForgePassageImplant.passages.preparePhrase(spec,current);
+ }
+ return Object.freeze({identity,watchIdentity,capture,preparePhrase,phraseRequested});
 }

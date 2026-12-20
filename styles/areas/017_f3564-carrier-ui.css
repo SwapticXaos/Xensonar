@@ -296,3 +296,5 @@
   .dw-mode-rail,.dw-path-grid,.dw-fader-grid{grid-template-columns:1fr}
   .dw-launcher-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.dw-transfer-source {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.dw-transfer-source select {max-width:100%}

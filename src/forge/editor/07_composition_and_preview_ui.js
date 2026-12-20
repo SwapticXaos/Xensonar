@@ -215,7 +215,7 @@ function __xenSfmlDirectAvailability(state,selection){
  const field=structured; // Fretless Field needs the figure only, never a particular hearing (SEND-FIG-01).
  const hearing=__f333Route(state),donor=Vt.getSnapshot(),routing=__ForgeDonorRoutingF317.getSnapshot();
  const rawBusy=hearing==='donor-pending'||
-   (['donor','hybrid'].includes(hearing)&&(!donor.selected||routing.phase!=='idle'||donor.phase==='analyzing'));
+   (['donor','hybrid'].includes(hearing)&&((!donor.selected&&!(typeof __f333PhraseListening==='function'&&__f333PhraseListening(state)))||routing.phase!=='idle'||donor.phase==='analyzing'));
  const raw=rawBusy?off('Raw Audio listening is still preparing; wait until the current hearing is ready.'):
    on(); // The final WAV/IDB validation remains authoritative at commit time.
  return Object.freeze({'scattered':structured,'last-hearing':field,'monotone':structured,'grained':raw});
