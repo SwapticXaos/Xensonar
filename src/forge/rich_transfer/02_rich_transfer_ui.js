@@ -338,7 +338,7 @@ function RichTransferForgeLab(){
  const GRID_OPTS=[['off','Off'],['grid','Live Grid'],['triad','+Triad'],['seventh','+7th']];
 
  const playing=transport.phase==='playing';
- const rendering=transport.phase==='rendering';
+ const rendering=transport.phase==='preparing';
 
  const selectVal=recipe.passageSource.kind==='library'&&recipe.passageSource.id?('lib:'+recipe.passageSource.id):'active';
 

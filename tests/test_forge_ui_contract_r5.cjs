@@ -17,7 +17,7 @@ assert.match(rack,/__ForgeNavigatorSampleNameInput/);
 // Exercise real (extracted, unchanged) positioning code, not a mocked substitute.
 const vm=require('node:vm');
 const start=lab.indexOf('function __forgeScrollToForgeActionRack()');
-const end=lab.indexOf('function FractaliaMaterialImage(',start);
+const end=lab.indexOf('function __F347OnsetText(',start);
 assert.ok(start>=0&&end>start);
 const ctx={innerWidth:800,innerHeight:600,window:{matchMedia:()=>({matches:true})},document:{querySelector:()=>null}};
 vm.createContext(ctx);vm.runInContext(lab.slice(start,end),ctx);

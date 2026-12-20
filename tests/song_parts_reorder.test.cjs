@@ -218,17 +218,18 @@ test('rearrangeAudio: preserves stereo frame count, moves content accurately, sk
 });
 
 test('UI & CSS wiring: SongPartsStrip exposes hardened horizontal drag handlers, visual drop markers, HUD, Undo & styles',()=>{
- assert.match(LAB_SRC,/const startPartDrag=\(p,event\)=>\{/);
- assert.match(LAB_SRC,/E\.reorderZone\(\{items,pointerX:ev\.clientX,draggedIndex:dragIdx,insertBandRatio:\.30,maxEdgePx:36\}\)/);
- assert.match(LAB_SRC,/draggable:false/);
- assert.match(LAB_SRC,/onDragStart:event=>event\.preventDefault\(\)/);
- assert.match(LAB_SRC,/window\.addEventListener\('pointermove',onMove,true\)/);
- assert.match(LAB_SRC,/function __xenSongPartsLoadRevSnap\(/);
+ const meterAndParts=fs.readFileSync(path.join(ROOT,'src','rooms','02_lab_meter_and_parts.js'),'utf8');
+ assert.match(meterAndParts,/const startPartDrag=\(p,event\)=>\{/);
+ assert.match(meterAndParts,/E\.reorderZone\(\{items,pointerX:ev\.clientX,draggedIndex:dragIdx,insertBandRatio:\.30,maxEdgePx:36\}\)/);
+ assert.match(meterAndParts,/draggable:false/);
+ assert.match(meterAndParts,/onDragStart:event=>event\.preventDefault\(\)/);
+ assert.match(meterAndParts,/window\.addEventListener\('pointermove',onMove,true\)/);
+ assert.match(meterAndParts,/function __xenSongPartsLoadRevSnap\(/);
  assert.match(LAB_SRC,/const samePcm=nextDoc===doc\|\|nextDoc\.revision===doc\.revision;/);
- assert.match(LAB_SRC,/data-xwe-song-drag-hud/);
- assert.match(LAB_SRC,/data-xwe-song-insert-marker/);
- assert.match(LAB_SRC,/data-xwe-song-swap-badge/);
- assert.match(LAB_SRC,/data-xwe-song-undo/);
+ assert.match(meterAndParts,/data-xwe-song-drag-hud/);
+ assert.match(meterAndParts,/data-xwe-song-insert-marker/);
+ assert.match(meterAndParts,/data-xwe-song-swap-badge/);
+ assert.match(meterAndParts,/data-xwe-song-undo/);
  assert.match(LAB_SRC,/const __songPartsReorder=/);
  assert.match(LAB_SRC,/const __songPartsUndo=/);
  assert.match(LAB_SRC,/onReorderParts:__songPartsReorder,(?:on[A-Za-z]+:__songParts[A-Za-z]+,)*onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo/);

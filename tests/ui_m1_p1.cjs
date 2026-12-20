@@ -12,9 +12,10 @@ assert.match(lab,/children:"Write note blocks on freely tuned pitch lines, any s
 assert.doesNotMatch(lab,/Older wave\/material implementations remain only as technical references in the archive/,'unhelpful public archival blurb removed');
 assert.match(emilia,/input\[type=checkbox\]:not\(:checked\)\{background:#fff\}/,'white unmuted state');
 assert.match(emilia,/input\[type=checkbox\]:checked\{background:#091c24\}/,'dark muted center');
-assert.match(lab,/data-forge-draw-play/,'interactive top play');
+const subLabs=read('src/rooms/01_lab_sub_labs.js');
+assert.match(subLabs,/data-forge-draw-play/,'interactive top play');
 assert.match(lab,/__ForgeHeaderPlay/,'top has own carrier-play label');
-assert.match(lab,/onClick:\(\)=>void __ForgeTransportAccess\.activate\(\)/,'top reuses the green carrier render-fill player, not Raw Audio');
+assert.match(subLabs,/onClick:\(\)=>void __ForgeTransportAccess\.activate\(\)/,'top reuses the green carrier render-fill player, not Raw Audio');
 assert.match(read('styles/areas/028_inline-028.css'),/\.f35-navigator-name-glyph,\.xen-forge-draw-play-word\{[^}]*Noto Sans ExtraCondensed/,'one shared small NAME/PLAY face');
 assert.match(ui,/\.xen-forge-draw-play:hover:not\(:disabled\)/,'pink hover');
 assert.match(lab,/children:"NAME"/,'Name heading preserved');

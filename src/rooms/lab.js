@@ -2561,7 +2561,7 @@ function __DonorSelectorF315({onAudition}){
  const hear=async(kind)=>{
   setMessage('');
   if(isSpectral&&kind==='carrier'){
-   if(transport.phase==='playing'||transport.phase==='rendering')__ForgeTransportAccess.stop();
+   if(transport.phase==='playing'||transport.phase==='preparing')__ForgeTransportAccess.stop();
    else __ForgeTransportAccess.activate();
    return;
   }
@@ -2576,9 +2576,9 @@ function __DonorSelectorF315({onAudition}){
  const active=__ForgeDonorRoutingF317.activeId(),activeName=items.find(x=>x.id===active)?.name??(runtime.model?runtime.source?.fileName??"Current Sound Material Selection":"Current Purple Mask");
  const spectralPresetName=__ForgePassageImplant.presets.find(p=>p.id===spectralRecipe.preset)?.name??'Custom';
  const available=true;
- const spectralBusy=isSpectral&&(transport.phase==='rendering'||transport.phase==='playing');
+ const spectralBusy=isSpectral&&(transport.phase==='preparing'||transport.phase==='playing');
  const stoppable=busy||runtime.phase==='rendering'||runtime.phase==='playing'||spectralBusy;
- const figureRendering=isSpectral?transport.phase==='rendering':(runtime.phase==='rendering'&&runtime.auditionKind==='carrier');
+ const figureRendering=isSpectral?transport.phase==='preparing':(runtime.phase==='rendering'&&runtime.auditionKind==='carrier');
  const figurePlaying=isSpectral?transport.phase==='playing':(runtime.phase==='playing'&&runtime.auditionKind==='carrier');
  const figurePercent=figureRendering?Math.max(2,Math.min(100,Math.round(((isSpectral?transport.progress:runtime.renderProgress)??0)*100))):0;
  return u.jsxs('div',{'data-synth-lab-donor-library':'true',className:'dw-inline-panel',children:[

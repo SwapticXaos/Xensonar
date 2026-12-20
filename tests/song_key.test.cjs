@@ -31,8 +31,8 @@ test('key distance: relative major / minor 0, a fifth 1, a tritone away 5+',()=>
  assert.equal(P.keyDistance({pc:0,minor:false},{pc:9,minor:true}),0);assert.equal(P.keyOfChroma(new Array(12).fill(0)),null);
 });
 test('silence or noise-like flat chroma is unclear, not invented',()=>{const k=P.keyOfChroma(Array.from({length:12},(_,i)=>1+(i%2)*.01));assert.equal(k.clarity,'unclear')});
-// ---- TAKT-SNAP-01 / TAKT-SNAP-06: __xenSnapMaskGesture from lab.js ----
-const lab=fs.readFileSync(path.join(__dirname,'..','src','rooms','lab.js'),'utf8');
+// ---- TAKT-SNAP-01 / TAKT-SNAP-06: __xenSnapMaskGesture from the meter module ----
+const lab=fs.readFileSync(path.join(__dirname,'..','src','rooms','02_lab_meter_and_parts.js'),'utf8');
 const edit=fs.readFileSync(path.join(__dirname,'..','src','rooms','00_song_parts_edit.js'),'utf8');
 const snapNames=['__xenTaktometerUnits','__xenMaskSegSec','__xenBeatsPerBar','__xenAnalysisBeatGrid','__xenBeatStepSec','__xenSnapLattice','__xenTaktCountPatch','__xenSnapMaskGesture'];
 const makeSnap=(latest=null)=>{

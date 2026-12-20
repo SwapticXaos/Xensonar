@@ -431,6 +431,7 @@ test('__f447HearingJobs keeps job ownership, serves cache hits, and aborts in-fl
     const __XenStampFigureAudition = { stopAll: () => {} };
     const __Fractalia = { snapshot: () => ({}), semanticKey: () => '' };
     const __ForgeVoices = { is: () => false, snapshot: () => ({}), semanticKey: () => '' };
+    const __ForgePassageImplant = { is: () => false };
     const __f3565PitchSemis = () => 0;
     const Ti = v => JSON.stringify(v);
     const ER = snap => snap.id;
