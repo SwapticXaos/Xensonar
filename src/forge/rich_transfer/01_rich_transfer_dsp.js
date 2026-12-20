@@ -287,9 +287,8 @@ function extractCarrierSkeleton(grid,pitchRatio=1,maxVoices=8){
 function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom){
  const excL=new Float32Array(totalFrames);
  const excR=new Float32Array(totalFrames);
- const carrierEnvPerFrame=new Float32Array(totalFrames);
  const nCols=colCache.length;
- if(!nCols)return {excL,excR,carrierEnvPerFrame};
+ if(!nCols)return {excL,excR};
 
  const MAX_VOICES=16;
  const MAX_H=clamp(Math.round(harmonics),1,16);
@@ -323,7 +322,7 @@ function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,b
 
  const colStepPerSample=nCols/Math.max(1,totalFrames);
  const twoPiOverSr=TWO_PI/sampleRate;
- let smoothCarrierEnv=0;
+
 
  for(let s0=0;s0<totalFrames;s0+=controlHop){
   const s1=Math.min(totalFrames,s0+controlHop);
@@ -394,15 +393,6 @@ function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,b
 
   // 2. Render block with per-sample pitch & amplitude interpolation
   const invBlock=1/Math.max(1,blockLen);
-  const envTarget=col.energy;
-  const envAlpha=1-Math.exp(-1/(sampleRate*0.012));
-
-  for(let i=0;i<blockLen;i++){
-   const idx=s0+i;
-   smoothCarrierEnv+=(envTarget-smoothCarrierEnv)*envAlpha;
-   carrierEnvPerFrame[idx]=smoothCarrierEnv;
-  }
-
   for(let vi=0;vi<MAX_VOICES;vi++){
    const vc=voices[vi];
    if(!vc.active)continue;
@@ -453,7 +443,7 @@ function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,b
   }
  }
 
- return {excL,excR,carrierEnvPerFrame};
+ return {excL,excR};
 }
 
 /* ---------- Passage Time-Mapping (Flow Modes, including Forward-Attack Reply) ---------- */
@@ -525,23 +515,23 @@ function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,win
   dest.fill(0);
   return;
  }
- const u=clamp(outTimeSec/Math.max(1e-4,durationSec),0,1);
+ const u=outTimeSec/Math.max(1e-4,durationSec);
  let centerSec=0;
  if(flow==='half'){
   centerSec=(outTimeSec*0.5)%passageDur;
  }else if(flow==='reverse'){
-  const wrapped=outTimeSec%passageDur;
-  centerSec=Math.max(0,passageDur-wrapped);
+  centerSec=(1-u)*passageDur;
  }else if(flow==='drift'){
   const drift=outTimeSec*0.65+Math.sin(u*TWO_PI)*passageDur*0.12;
   centerSec=((drift%passageDur)+passageDur)%passageDur;
  }else{
-  centerSec=outTimeSec%passageDur;
+  centerSec=u*passageDur;
  }
  const startF=centerSec*sampleRate-winLen*0.5;
  const rev=flow==='reverse';
  for(let i=0;i<winLen;i++){
   const rawIdx=rev?(startF+winLen-1-i):(startF+i);
+  if((flow==="sync"||flow==="reverse"||flow==="reply")&&(rawIdx<0||rawIdx>=srcLen)){dest[i]=0;continue}
   const wrapped=((rawIdx%srcLen)+srcLen)%srcLen;
   const idx0=Math.floor(wrapped);
   const idx1=(idx0+1)%srcLen;
@@ -594,7 +584,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
   const ratio=clamp(Number(job.pitchRatio)||1,0.125,8);
   let maxE=0,hasSig=false;
   const cols=job.melodicColumns.map(c=>{
-   const peaks=(Array.isArray(c)?c:[]).map(pk=>({hz:clamp(Number(pk.hz)*ratio,MIN_HZ,MAX_HZ*0.92),energy:clamp(Number(pk.energy)||0.5,0,1)})).sort((a,b)=>b.energy-a.energy).slice(0,8);
+   const peaks=(Array.isArray(c)?c:[]).map(pk=>({hz:clamp(Number(pk.hz)*ratio,MIN_HZ,MAX_HZ*0.92),energy:clamp(Number(pk.energy??0.5),0,1)})).filter(pk=>pk.energy>0).sort((a,b)=>b.energy-a.energy).slice(0,8);
    const e=peaks.length?peaks[0].energy:0;
    if(e>maxE)maxE=e;
    if(peaks.length)hasSig=true;
@@ -621,7 +611,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  onProgress(0.08);
 
  // 2. Synthesize continuous-phase stereo Carrier excitation (zero FFT phase crackle!)
- const {excL,excR,carrierEnvPerFrame}=synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom);
+ const {excL,excR}=synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom);
 
  check();
  onProgress(0.22);
@@ -630,8 +620,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  let passageSq=0,pCnt=0;
  const pStride=Math.max(1,Math.floor(pLeft.length/8192));
  for(let i=0;i<pLeft.length;i+=pStride){
-  const v=0.5*(pLeft[i]+pRight[i]);
-  passageSq+=v*v;
+  passageSq+=0.5*(pLeft[i]**2+pRight[i]**2);
   pCnt++;
  }
  const targetPassageRms=Math.max(0.025,Math.sqrt(passageSq/Math.max(1,pCnt)));
@@ -667,26 +656,24 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  const pFrame=new Float32Array(N);
  const cFrame=new Float32Array(N);
  const pMag=new Float32Array(halfBins);
- const prefixSum=new Float32Array(halfBins+1);
+ const prefixSum=new Float64Array(halfBins+1);
  const prevPMagL=new Float32Array(halfBins);
  const prevPMagR=new Float32Array(halfBins);
 
- const numHops=Math.ceil((totalFrames+N)/hop);
- const airStartBin=Math.min(halfBins-2,Math.max(16,Math.round(5600/binHz)));
-
- // Adaptive spectral envelope bandwidth driven by Resonance Focus:
- // Low focus = broad warm vocal/body formants (~18 bins); high focus = sharp spectral imprint (~3 bins)
- const baseEnvHalf=Math.max(2,Math.round(18-focus*15));
- // Spectral contrast exponent: higher focus sharpens formant peaks & valleys
- const formantGamma=0.65+focus*0.75;
-
- // Implant dominance curves:
- // At implant=0.82 -> bedKeep ~ 0.08 (cleanly subdued), implantWeight ~ 0.87 (Carrier clearly leads!)
- // At implant=1.00 -> bedKeep = 0 (zero unshifted donor drone bleed)
- const bedKeep=Math.pow(1-implant,1.48);
- const implantWeight=Math.pow(implant,0.72);
- // Reference magnitude floor in FFT units so spectral envelope stays bounded and warm
- const refBinMag=Math.max(1e-4,targetPassageRms*Math.sqrt(N)*0.22);
+ // Circular OLA visits each center exactly once, including non-integer loop lengths.
+ const numHops=Math.ceil((totalFrames+(tailWrap?0:N/2))/hop);
+ const shortRadius=Math.max(2,Math.round(sampleRate*0.0015));
+ const shortPower=new Float64Array(N+1);
+ // Map each resolved carrier lobe to its harmonic number. Shared by both channels.
+ const order=new Uint8Array(halfBins);
+ const ownership=new Float32Array(halfBins);
+ const relative=new Float32Array(harmonics+1);
+ const width=Math.round(16-13*focus);
+ const band=(center,radius)=>{
+  const lo=Math.max(1,Math.round(center-radius));
+  const hi=Math.min(halfBins,Math.round(center+radius)+1);
+  return hi>lo?Math.sqrt(Math.max(0,prefixSum[hi]-prefixSum[lo])):0;
+ };
 
  for(let h=0;h<numHops;h++){
   if((h&15)===0){
@@ -694,10 +681,23 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
    onProgress(0.22+clamp(h/Math.max(1,numHops)*0.72,0,0.72));
    if(cooperative)await new Promise(r=>setTimeout(r,0));
   }
-  const frameStart=h*hop-N/2;
+  const frameStart=(tailWrap?Math.round(h*totalFrames/numHops):h*hop)-N/2;
   const centerSample=clamp(Math.round(frameStart+N*0.5),0,totalFrames-1);
   const centerSec=(frameStart+N*0.5)/sampleRate;
-  const carrierEnv=carrierEnvPerFrame[centerSample];
+  const col=colCache[Math.floor(centerSample*skeleton.width/totalFrames)];
+  order.fill(0);
+  ownership.fill(0);
+  for(const peak of col.peaks){
+   for(let k=1;k<=harmonics;k++){
+    const center=k*peak.hz/binHz;
+    if(center>=halfBins)break;
+    const spread=3+center*0.004;
+    for(let b=Math.max(1,Math.ceil(center-spread));b<=Math.min(halfBins-1,center+spread);b++){
+     const weight=peak.energy/(k*(1+(center-b)**2));
+     if(weight>ownership[b]){order[b]=k;ownership[b]=weight}
+    }
+   }
+  }
 
   for(let ch=0;ch<2;ch++){
    const srcP=ch===0?pLeft:pRight;
@@ -710,11 +710,12 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
    readLinearWindow(srcC,totalFrames,frameStart,N,tailWrap,cFrame);
 
    // Windowed FFT of Living Passage and Continuous-Phase Carrier Excitation
-   let pFrameSq=0;
+
    for(let i=0;i<N;i++){
     const w=win[i];
     const pv=pFrame[i];
-    pFrameSq+=pv*pv;
+
+    shortPower[i+1]=shortPower[i]+pv*pv;
     pRe[i]=pv*w;
     pIm[i]=0;
     cRe[i]=cFrame[i]*excNormGain*w;
@@ -736,50 +737,53 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
      if(df>0)totalFlux+=df;
     }
     prevPMag[b]=m;
-    prefixSum[b+1]=prefixSum[b]+m;
+    prefixSum[b+1]=prefixSum[b]+m*m;
    }
 
    // Frame-level broadband transient detector (smooth & artifact-free, zero per-bin crackle!)
    const fluxRatio=totalFlux/Math.max(1e-5,totalPMag);
    const onsetGate=clamp((fluxRatio-0.18)/0.34,0,1);
 
-   // Passage rhythmic groove envelope (relative to passage average loudness)
-   const pFrameRms=Math.sqrt(pFrameSq/N);
-   const pGroove=clamp(pFrameRms/Math.max(1e-4,targetPassageRms),0,2.2);
-   // rhythm=0 -> Carrier rides the Passage's groove; rhythm=1 -> Carrier's own painted dynamics dominate
-   const grooveGain=(1-rhythm)*(0.18+0.88*Math.min(1.65,pGroove))+rhythm*1.0;
+   // Estimate a harmonic anchor from supported submultiples of the dominant
+   // partial. For noise or unpitched events fall back to absolute resonances.
+   let dominant=1;
+   for(let b=2;b<halfBins-1;b++)if(pMag[b]>pMag[dominant])dominant=b;
+   const a=pMag[dominant-1],mid=pMag[dominant],z=pMag[dominant+1];
+   const peakBin=dominant+clamp((z-a)/Math.max(1e-10,2*(2*mid-a-z)),-0.5,0.5);
+   let root=0,best=0;
+   for(let d=1;d<=6;d++){
+    const f=peakBin/d;
+    if(f*binHz<55||f*binHz>1200||f<3)continue;
+    const first=band(f,1.5);
+    if(first<mid*0.18)continue;
+    let score=first;
+    for(let k=2;k<=8;k++)score+=band(k*f,1.5)/Math.sqrt(k);
+    if(score>best){best=score;root=f}
+   }
+   const power=Math.sqrt(prefixSum[halfBins]);
+   const confidence=root?clamp((best/Math.max(1e-8,power)-0.25)*2,0,1):0;
+   const scale=1/Math.max(power,1e-8);
+   for(let k=1;k<=harmonics;k++)relative[k]=band(root*k,Math.min(root*0.42,1.6+k*0.18))*scale;
 
-   // Soft spectral ducking of the remaining unshifted passage bed when Carrier is active
-   const bedDuck=1-0.65*implant*clamp(carrierEnv,0,1);
-   const baseBedScale=bedKeep*bedDuck;
-   const transAttackGain=transients*onsetGate*0.62;
-   const airGain=transients*0.20;
-
-   // Cross-synthesize bin-by-bin: phase-coherent Carrier × real stereo Passage spectral envelope
-   const frameMeanP=Math.max(refBinMag*0.25,totalPMag/halfBins);
-
+   // Both clocks shape one excitation. Compress donor dynamics toward the
+   // Carrier end while retaining true rests. Flux accents only the tuned body.
+   const drive=Math.min(3,power/(N*Math.sqrt(0.375)*targetPassageRms*0.707107));
+   const groove=Math.pow(drive,1-0.64*rhythm);
+   const attack=1+transients*onsetGate*0.75;
+   // Positive short-time energy deviations restore sub-hop attack timing on
+   // the tuned signal. No PCM from the attack is passed to the wet bus.
+   const invMean=N/Math.max(shortPower[N],1e-12);
    for(let b=1;b<halfBins-1;b++){
-    // Log-adaptive formant window width so low registers stay crisp and high registers stay smooth
-    const dynHalf=Math.max(2,Math.min(48,Math.round(baseEnvHalf*(0.55+b/140))));
-    const lo=Math.max(1,b-dynHalf);
-    const hi=Math.min(halfBins-1,b+dynHalf+1);
-    const localEnv=(prefixSum[hi]-prefixSum[lo])/Math.max(1,hi-lo);
-
-    // Normalize spectral formant curve around 1.0 with warm soft floor (0.14) and headroom cap (3.2)
-    const normEnv=clamp(Math.pow((localEnv+refBinMag*0.18)/(frameMeanP+refBinMag*0.18),formantGamma),0.14,3.2);
-    const envShape=(1-formantFollow)+formantFollow*normEnv;
-    const cGain=envShape*grooveGain*implantWeight;
-
-    // Clean stereo passage bed + broadband onset transients + subtle high air
-    const pGain=baseBedScale+transAttackGain+(b>=airStartBin?airGain:0);
-
-    const outRe=cRe[b]*cGain+pRe[b]*pGain;
-    const outIm=cIm[b]*cGain+pIm[b]*pGain;
-
-    cRe[b]=outRe;
-    cIm[b]=outIm;
-    cRe[N-b]=outRe;
-    cIm[N-b]=-outIm;
+    const k=order[b];
+    const absolute=band(b,Math.min(48,width*(0.6+b/160)))*scale;
+    const track=k?implant*confidence:0;
+    const imprint=absolute*(1-track)+(k?relative[k]*track:0);
+    const color=Math.pow(imprint,0.65+0.55*focus);
+    const gain=groove*attack*((1-formantFollow)+formantFollow*color*3);
+    cRe[b]*=gain;
+    cIm[b]*=gain;
+    cRe[N-b]=cRe[b];
+    cIm[N-b]=-cIm[b];
    }
    cRe[0]=0;cIm[0]=0;
    cRe[N/2]=0;cIm[N/2]=0;
@@ -794,7 +798,10 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
      idx=((idx%totalFrames)+totalFrames)%totalFrames;
     }
     const w=win[i];
-    out[idx]+=cRe[i]*w;
+    const begin=Math.max(0,i-shortRadius),end=Math.min(N,i+shortRadius+1);
+    const localPower=(shortPower[end]-shortPower[begin])/(end-begin);
+    const accent=clamp(Math.sqrt(localPower*invMean)-1,0,3);
+    out[idx]+=cRe[i]*w*(1+transients*onsetGate*accent);
     dry[idx]+=pFrame[i]*w*w;
     if(ch===0)normBuf[idx]+=w*w;
    }

@@ -2461,6 +2461,18 @@ const __forgePhraseGrids = [
 function __forgeRichActive(params){
  return params.gestaltPilot && params.gestaltMode==='phrase' && params.variantRevision==='revised';
 }
+function __ForgeTransferModes({spectral=false,busy=false,phrase=false}){
+ const choosePhrase=()=>{
+  if(!__forgeRichActive(__F341Workbench.getSnapshot().config.params))__F341Workbench.preset('gestalt-phrase');
+  if(spectral)__ForgeListeningMode.choose('donor');
+ };
+ return u.jsxs('div',{className:'forge-transfer-modes',role:'group','aria-label':'Rich Transfer',children:[
+  u.jsxs('button',{type:'button',className:'forge-rich-enable',disabled:busy,'data-forge-rich-enable':'true','aria-pressed':phrase,
+   onClick:choosePhrase,children:[u.jsx('strong',{children:'Rich Transfer · Phrase'}),u.jsx('span',{children:'Retune the recording along your figure. Keep its texture and phrasing.'})]}),
+  u.jsxs('button',{type:'button',className:'forge-rich-enable',disabled:busy,'data-forge-spectral-enable':'true','aria-pressed':spectral,
+   onClick:()=>{if(!spectral)__ForgeListeningMode.choose('rich-transfer')},children:[u.jsx('strong',{children:'Rich Transfer · Spectral'}),u.jsx('span',{children:'Rebuild each note from the passage’s moving harmonics and accents.'})]})
+ ]});
+}
 function __ForgeRichTransfer({params, busy=false}){
  const group=P.useId();
  const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
@@ -2468,16 +2480,7 @@ function __ForgeRichTransfer({params, busy=false}){
   const unsub=globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null));
   return ()=>unsub?.();
  },[]);
- if(!__forgeRichActive(params)){
-  return u.jsxs('button',{
-   type:'button',className:'forge-rich-enable','data-forge-rich-enable':'true',disabled:busy,
-   onClick:()=>__F341Workbench.preset('gestalt-phrase'),
-   children:[
-    u.jsx('strong',{children:'Rich Transfer'}),
-    u.jsx('span',{children:'Play the donor’s changing rhythm and tone along your figure'})
-   ]
-  });
- }
+ if(!__forgeRichActive(params))return null;
  const path=__forgePhrasePaths.find(([id])=>id===params.phrasePath)??__forgePhrasePaths[1];
  const gridOpt=__forgePhraseGrids.find(([id])=>id===params.phraseGridLock)??__forgePhraseGrids[0];
  return u.jsxs('section',{className:'forge-rich','aria-label':'Rich Transfer','data-forge-rich-transfer':'true',children:[
@@ -2567,6 +2570,7 @@ function __DonorSelectorF315({onAudition}){
    recipeId==='custom'?u.jsx('option',{value:'custom',disabled:true,children:"Custom · Edit in Workshop"}):null
   ]}),
   u.jsx('div',{'data-forge-active-donor':'true',className:'text-[10px] text-teal-200',children:busy?routing.message:"Active: "+activeName+(recipeName?" · Recipe: "+recipeName:'')}),
+  u.jsx(__ForgeTransferModes,{phrase:__forgeRichActive(workbench.config.params),busy}),
   u.jsx(__ForgeRichTransfer,{params:workbench.config.params,busy}),
   u.jsxs('div',{'data-forge-donor-audition-actions':'v1',className:'flex flex-wrap items-center gap-2',children:[
    u.jsx('button',{type:'button',disabled:busy||!available,'aria-pressed':runtime.phase==='playing'&&runtime.auditionKind==='sample',onClick:()=>void hear('sample'),className:'min-h-8 rounded border border-teal-600 px-2 py-1 text-[11px] text-teal-100 disabled:opacity-40',children:"Listen to Donor Sample"}),
@@ -2608,7 +2612,7 @@ function ZHe({hearingPanel: __hearingPanel = null, donorSelected: __donorSelecte
             children: [ u.jsx(__DonorSelectorF315, {
                 onAudition: kind => __hearingPanel?.props.onDonorProof?.(kind)
             }), u.jsx(__F341WorkbenchEntry, {}) ]
-        }) : l === "fractalia-self-carrier" ? u.jsx(FractaliaForgeLab, {}) : l === "rich-transfer-carrier" ? u.jsx(RichTransferForgeLab, {}) : __ForgeVoices.is(l) ? u.jsx(ForgeVoiceLab, {engine: __ForgeVoices.engineOf(l)}, l) : l === "emilia-nodal-carrier" ? u.jsx(EmiliaForgeLab, {}) : l === "raw-darkpsy-oscillator" ? u.jsx(__PureDieterControls,{}) : __labExpanded ? u.jsx(d$, {
+        }) : l === "fractalia-self-carrier" ? u.jsx(FractaliaForgeLab, {}) : l === "rich-transfer-carrier" ? u.jsxs("div",{children:[u.jsx(__ForgeTransferModes,{spectral:true}),u.jsx(RichTransferForgeLab,{})]}) : __ForgeVoices.is(l) ? u.jsx(ForgeVoiceLab, {engine: __ForgeVoices.engineOf(l)}, l) : l === "emilia-nodal-carrier" ? u.jsx(EmiliaForgeLab, {}) : l === "raw-darkpsy-oscillator" ? u.jsx(__PureDieterControls,{}) : __labExpanded ? u.jsx(d$, {
             auditionValueSource: "right-override",
             compactLayout: !__labExpanded,
             activeDeviceLayer: A,

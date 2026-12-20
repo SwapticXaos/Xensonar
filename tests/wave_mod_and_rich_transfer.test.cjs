@@ -222,7 +222,7 @@ test('RichTransfer: implant=0.95 concentrates spectral energy strongly around im
   passageLeft: noise,
   passageRight: noise,
   carrierGrid,
-  params: { implant: 0.0, transients: 0.0, focus: 0.85, harmonics: 4, mix: 1 }
+  params: { implant: 0.0, transients: 0.0, focus: 0.85, harmonics: 4, mix: 0 }
  });
  const implanted = await richDSP.render({
   sampleRate: sr,
@@ -493,3 +493,25 @@ test('PassageImplant v3: continuous-phase stereo synthesis stays smooth and crac
 });
 
 
+
+test('Spectral transfer moves alternating donor partials onto a new fundamental, with no dry layer or idle voice', async () => {
+ const sr=24000;
+ const passage=Float32Array.from({length:sr*2},(_,i)=>{
+  const t=i/sr;
+  if(t>0.8 && t<1.2)return 0;
+  const phase=2*Math.PI*180*t;
+  return 0.3*Math.sin(phase)+0.26*Math.sin((t<1?2:3)*phase);
+ });
+ const {left,right}=await richDSP.render({
+  sampleRate:sr,durationSec:1,passageLeft:passage,passageRight:new Float32Array(passage.length),
+  melodicColumns:[[{hz:400,energy:1}]],
+  params:{flow:'sync',mix:1,implant:0.9,transients:1,bloom:0.9,harmonics:6,formantFollow:0.95,tailWrap:false}
+ });
+ const early=left.subarray(sr*0.1,sr*0.3),late=left.subarray(sr*0.7,sr*0.9);
+ const power=(buf,hz)=>goertzelPower(buf,sr,hz);
+ assert.ok(power(early,800)>power(early,1200)*20);
+ assert.ok(power(late,1200)>power(late,800)*20);
+ for(const buf of [early,late])assert.ok(power(buf,400)>power(buf,180)*1000);
+ assert.ok(right.every(v=>v===0));
+ assert.ok(left.subarray(sr*0.48,sr*0.52).every(v=>Math.abs(v)<1e-6));
+});

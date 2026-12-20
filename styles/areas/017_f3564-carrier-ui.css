@@ -58,3 +58,6 @@
 .forge-rich-grid input:focus-visible+span {outline:2px solid #bfabff;outline-offset:2px}
 .forge-rich-grid-meta {margin-top:4px;font-size:10px;color:#b8b4d8}
 .forge-rich :disabled,.forge-rich-enable:disabled {cursor:wait}
+.forge-transfer-modes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px;margin:6px 0}
+.forge-transfer-modes .forge-rich-enable {margin:0;align-content:start}
+.forge-transfer-modes [aria-pressed="true"] {border-color:#5eead4;background:#12343a;box-shadow:inset 3px 0 #5eead4}

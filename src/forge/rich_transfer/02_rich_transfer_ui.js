@@ -318,9 +318,9 @@ function RichTransferForgeLab(){
  const pct=v=>Math.round(v*100)+'%';
 
  const SLIDERS=[
-  ['implant','Skeleton Implant',0,1,0.01,pct,'How deeply the Carrier Skeleton carves & implants itself into the audio passage'],
-  ['rhythm','Passage ↔ Carrier',0,1,0.01,pct,'0% keeps the passage’s own groove; 100% gates it by the Carrier phrase'],
-  ['transients','Transients & Air',0,1,0.01,pct,'Preserves attacks, percussion, consonants and natural breath from the passage'],
+  ['implant','Harmonic Tracking',0,1,0.01,pct,'Move from fixed resonances to matching donor and Carrier overtones by harmonic number'],
+  ['rhythm','Passage ↔ Carrier',0,1,0.01,pct,'Follow the full passage dynamics or compress them to emphasize the figure’s dynamics'],
+  ['transients','Attack Accents',0,1,0.01,pct,'Use sudden changes in the passage to accent the tuned voices'],
   ['formantFollow','Formant Follow',0,1,0.01,pct,'Modulates Carrier harmonics through the passage’s real moving spectral formants'],
   ['bloom','Harmonic Bloom',0,1,0.01,pct,'Opens upper partials of the implanted Carrier skeleton'],
   ['focus','Resonance Focus',0,1,0.01,pct,'Tighter harmonic lock (higher) vs. lush wide spectral grain (lower)'],
@@ -329,9 +329,9 @@ function RichTransferForgeLab(){
  ];
 
  const FLOW_OPTS=[
-  ['sync','Sync','Play the stereo passage forward at natural speed'],
+  ['sync','Sync','Fit the full passage to the figure'],
   ['half','Half-Time','Stretch passage movement to half speed'],
-  ['reverse','Reverse','Reverse the passage continuously'],
+  ['reverse','Reverse','Fit the full passage backwards to the figure'],
   ['reply','Reply','Reverse musical phrase order while keeping each attack forward'],
   ['drift','Drift','Gently ebb and sway through the passage']
  ];
@@ -351,7 +351,7 @@ function RichTransferForgeLab(){
      h('span',{className:'font-semibold tracking-wide text-cyan-100'},'Passage Implant'),
      h('span',{className:'text-[10px] text-neutral-400'},'· Stereo Passage × Carrier Skeleton')
     ),
-    h('div',{className:'text-[10px] text-neutral-400 mt-0.5'},'Direct stereo audio-bed implantation — preserves space, groove & transients while carving your Carrier skeleton into the passage.')
+    h('div',{className:'text-[10px] text-neutral-400 mt-0.5'},'Each channel shapes the Carrier partials independently. Lower Mix to hear the original passage alongside them.')
    ),
    h('button',{
     type:'button',
