@@ -2071,6 +2071,19 @@ function __CGeHydrated({sourceAdapters:e,targetAdapter:t,rawTargetAdapter:n,rawR
  P.useEffect(()=>{
   window.dispatchEvent(new CustomEvent('xensonar:forge:donor-library-state',{detail:{open:__libraryOpen}}));
  },[__libraryOpen]);
+ P.useEffect(()=>{
+  if(c!=='spectral-forge3'||typeof __ForgePassageImplant==='undefined')return;
+  if(E?.sourceAsset){
+   __ForgePassageImplant.setActivePassage({
+    sourceAsset:E.sourceAsset,
+    label:E.label||E.sourceAsset.fileName||'Active Purple Mask',
+    startSec:F?.fineLoopRange?.startSec??0,
+    durationSec:F?.fineLoopRange?.durationSec??E.durationSec??E.sourceAsset.originalDuration??0
+   });
+  }else{
+   __ForgePassageImplant.setActivePassage(null);
+  }
+ },[c,E,F?.fineLoopRange?.startSec,F?.fineLoopRange?.durationSec]);
  P.useEffect(()=>{ue(fA(E))},[E?.id]);/* SONG-PART-TAGS-01: a mask on a song part / section sends its designation along ("Song · A1b") and remembers its colours */const __partHit=__xenSongPartForRange(E?.sourceAsset,F?.fineLoopRange),fe=__XenSongPartTint.withTag(oe.trim()||fA(E),__partHit?.tag);P.useEffect(()=>{if(__partHit)__XenSongPartTint.remember(fe,__partHit)},[fe,__partHit?.main,__partHit?.sub]);const {pendingMap:he,successMap:re,runActionWithFeedback:le}=uGe();xGe({sourceReady:!!E,intakeGatewayRef:I,externalLoadFile:d,externalLoadOrigin:f,entryScrollIntent:b,onExternalLoadConsumed:p,onEntryScrollIntentConsumed:g,loadSourceFromFile:U,runActionWithFeedback:le});/* W06 — file handoff is handled only by the mounted Material Intake owner.
    Use its canonical file decoder and its already attached Wave Editor instance. */
  P.useEffect(()=>{
@@ -2439,11 +2452,22 @@ const __forgePhraseControls = [
  ['phraseBend', 'Bend', 'Let local donor pitch movement bend the carrier notes.'],
  ['gestaltIdentity', 'Resonance', 'Protect the original resonances of the donor as the melody changes.']
 ];
+const __forgePhraseGrids = [
+ ['off', 'Off', 'Keep exact painted carrier frequencies.'],
+ ['grid', 'Live Grid', 'Snap carrier voices to the active Live Room tuning grid.'],
+ ['triad', '+Triad', 'Snap to Live Room Grid and harmonize each voice into a triad sharing the donor clock.'],
+ ['seventh', '+7th', 'Snap to Live Room Grid and harmonize each voice into a seventh chord sharing the donor clock.']
+];
 function __forgeRichActive(params){
  return params.gestaltPilot && params.gestaltMode==='phrase' && params.variantRevision==='revised';
 }
 function __ForgeRichTransfer({params, busy=false}){
  const group=P.useId();
+ const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
+ P.useEffect(()=>{
+  const unsub=globalThis.__XenLiveGrid?.subscribe?.(()=>setLiveGrid(globalThis.__XenLiveGrid?.snapshot?.()||null));
+  return ()=>unsub?.();
+ },[]);
  if(!__forgeRichActive(params)){
   return u.jsxs('button',{
    type:'button',className:'forge-rich-enable','data-forge-rich-enable':'true',disabled:busy,
@@ -2455,6 +2479,7 @@ function __ForgeRichTransfer({params, busy=false}){
   });
  }
  const path=__forgePhrasePaths.find(([id])=>id===params.phrasePath)??__forgePhrasePaths[1];
+ const gridOpt=__forgePhraseGrids.find(([id])=>id===params.phraseGridLock)??__forgePhraseGrids[0];
  return u.jsxs('section',{className:'forge-rich','aria-label':'Rich Transfer','data-forge-rich-transfer':'true',children:[
   u.jsxs('div',{className:'forge-rich-title',children:[
    u.jsx('strong',{children:'Rich Transfer'}),
@@ -2478,7 +2503,21 @@ function __ForgeRichTransfer({params, busy=false}){
      onChange:e=>__F341Workbench.patch({[key]:Number(e.currentTarget.value)})}),
     u.jsx('span',{id:group+key,hidden:true,children:help})
    ]},key);
-  })})
+  })}),
+  u.jsxs('div',{className:'forge-rich-grid-block',children:[
+   u.jsxs('div',{className:'forge-rich-grid-head',children:[
+    u.jsx('span',{children:'Live Grid / Chord'}),
+    u.jsx('span',{children:gridOpt[0]==='off'?'Free pitch':(liveGrid?liveGrid.tuningLabel:'12-EDO')})
+   ]}),
+   u.jsx('div',{className:'forge-rich-grid',role:'radiogroup','aria-label':'Live Room Grid and Chord','aria-describedby':group+'-grid-hint',
+    children:__forgePhraseGrids.map(([id,label,help])=>u.jsxs('label',{title:help,children:[
+     u.jsx('input',{type:'radio',name:group+'-grid',value:id,checked:gridOpt[0]===id,disabled:busy,'data-phrase-grid':id,
+      onChange:()=>__F341Workbench.patch({phraseGridLock:id})}),
+     u.jsx('span',{children:label})
+    ]},id))
+   }),
+   u.jsx('div',{className:'forge-rich-grid-meta',id:group+'-grid-hint',children:gridOpt[0]==='off'?gridOpt[2]:(liveGrid?`${liveGrid.tuningLabel} · ${liveGrid.modeLabel} (${liveGrid.allowed.length} steps · ${Math.round(liveGrid.rootHz||220)} Hz)`:gridOpt[2])})
+  ]})
  ]});
 }
 function __DonorSelectorF315({onAudition}){
@@ -2569,7 +2608,7 @@ function ZHe({hearingPanel: __hearingPanel = null, donorSelected: __donorSelecte
             children: [ u.jsx(__DonorSelectorF315, {
                 onAudition: kind => __hearingPanel?.props.onDonorProof?.(kind)
             }), u.jsx(__F341WorkbenchEntry, {}) ]
-        }) : l === "fractalia-self-carrier" ? u.jsx(FractaliaForgeLab, {}) : __ForgeVoices.is(l) ? u.jsx(ForgeVoiceLab, {engine: __ForgeVoices.engineOf(l)}, l) : l === "emilia-nodal-carrier" ? u.jsx(EmiliaForgeLab, {}) : l === "raw-darkpsy-oscillator" ? u.jsx(__PureDieterControls,{}) : __labExpanded ? u.jsx(d$, {
+        }) : l === "fractalia-self-carrier" ? u.jsx(FractaliaForgeLab, {}) : l === "rich-transfer-carrier" ? u.jsx(RichTransferForgeLab, {}) : __ForgeVoices.is(l) ? u.jsx(ForgeVoiceLab, {engine: __ForgeVoices.engineOf(l)}, l) : l === "emilia-nodal-carrier" ? u.jsx(EmiliaForgeLab, {}) : l === "raw-darkpsy-oscillator" ? u.jsx(__PureDieterControls,{}) : __labExpanded ? u.jsx(d$, {
             auditionValueSource: "right-override",
             compactLayout: !__labExpanded,
             activeDeviceLayer: A,

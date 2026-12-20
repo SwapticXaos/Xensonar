@@ -1,5 +1,14 @@
 // Menu eligibility uses carrier metadata before the audio renderer is loaded.
 function __forgeRenderedTransferIdentity(machineId) {
+  if (typeof __ForgePassageImplant !== 'undefined' && __ForgePassageImplant.is(machineId)) {
+    return {
+      label: 'Passage Implant',
+      slug: 'rich-transfer',
+      revision: 'v1',
+      renderSource: 'rich-transfer-rendered-pcm',
+      audioSource: 'rich-transfer-workshop-pcm',
+    };
+  }
   if (machineId !== 'fractalia-self-carrier' && __ForgeVoices.is(machineId)) {
     return {
       label: mo(machineId).shortLabel,

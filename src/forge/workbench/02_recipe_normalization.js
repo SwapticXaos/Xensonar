@@ -20,6 +20,7 @@ function __createF341Recipe(catalog, normalizeSustainWindows) {
         p.gestaltPilot = !0 === p.gestaltPilot, [ "phrase", "imprint", "motion", "weave", "articulation", "signature", "film", "air", "freeze", "wander" ].includes(p.gestaltMode) || (p.gestaltMode = "imprint"),
         p.gestaltPilot && (p.materialPilot = !0, p.signaturePilot = !1), [ "stretch", "loop", "hold" ].includes(p.materialTime) || (p.materialTime = "stretch");
         if (!["flow", "lock", "reply"].includes(p.phrasePath)) p.phrasePath = "lock";
+        if (!["off", "grid", "triad", "seventh"].includes(p.phraseGridLock)) p.phraseGridLock = "off";
         if (p.gestaltMode === "phrase") {
             p.variantRevision = "revised";
             p.gestaltPilot = p.materialPilot = true;

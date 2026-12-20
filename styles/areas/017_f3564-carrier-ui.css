@@ -47,4 +47,14 @@
 .forge-rich-faders label {display:grid;grid-template-columns:1fr auto;align-items:center;min-width:0}
 .forge-rich-faders output {font-variant-numeric:tabular-nums;color:#99f6e4}
 .forge-rich-faders input {grid-column:1/-1;width:100%;height:18px;margin:0;cursor:pointer;accent-color:#5eead4}
+.forge-rich-grid-block {margin-top:8px;padding-top:7px;border-top:1px solid rgba(73,101,116,.45)}
+.forge-rich-grid-head {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:10px;color:#c9b8ff;letter-spacing:.03em;text-transform:uppercase}
+.forge-rich-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.forge-rich-grid label {position:relative;min-width:0}
+.forge-rich-grid span {display:block;text-align:center;padding:5px 2px;font-size:10px;color:#d6d4ec;background:#0b141f;border:1px solid #3c3a62;border-radius:4px;white-space:nowrap}
+.forge-rich .forge-rich-grid input {position:absolute;inset:0;cursor:pointer;width:100%;height:100%;margin:0;opacity:0}
+.forge-rich-grid input:hover+span {border-color:#a78bfa}
+.forge-rich-grid input:checked+span {font-weight:600;background:#c4b5fd;color:#1b1138;border-color:#ddd6fe}
+.forge-rich-grid input:focus-visible+span {outline:2px solid #bfabff;outline-offset:2px}
+.forge-rich-grid-meta {margin-top:4px;font-size:10px;color:#b8b4d8}
 .forge-rich :disabled,.forge-rich-enable:disabled {cursor:wait}

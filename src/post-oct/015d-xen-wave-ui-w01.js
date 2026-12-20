@@ -2032,13 +2032,18 @@ class Editor{
  this.morphFocusButton=null;
  fx.append(fxHeader);
  const fxControls=$('div',{class:'xwe-fx-controls'});const add=$('div',{class:'xwe-toolbar xwe-fx-add-bar',style:'padding:0 0 9px;border:0'});this.fxSelect=$('select',{'aria-label':'Add effect'});for(const effect of selectableEffects())this.fxSelect.append($('option',{value:effect.type},displayEffect(effect)));add.append(this.fxSelect,button('+ Effect',()=>this.addNode(this.fxSelect.value),{class:'xwe-btn-add-fx'}),button('Live-Room EQ · Offline',()=>this.addOfflineEQ(),{class:'xwe-btn-eq','aria-label':'Live-Room EQ · Offline',title:'Process offline PCM with the existing Live-Room EQ'}));if(root.__XenDesktop?.wavePlugin)add.append(button('+ VST3 / LV2 / AU',()=>this.addVstPlugin(),{class:'xwe-btn-eq xwe-btn-vst','data-xwe-add-vst':'true','aria-label':'Add native VST3 / LV2 / AU plug-in',title:'Add a native VST3, LV2 or AudioUnit effect plug-in to the Offline Effect Chain (also works with Spectral FX-Brush)'}));this.bypassInput=$('input',{type:'checkbox',onchange:()=>{this.bypass=this.bypassInput.checked;this.invalidate()}});const bypass=$('label',{class:'xwe-bypass-toggle'},'Bypass Chain ');bypass.append(this.bypassInput);add.append(bypass);fxControls.append(add);this.chainElement=$('div',{class:'xwe-chain'});fxControls.append(this.chainElement);this.parametersElement=$('div',{class:'xwe-parameters'});fxControls.append(this.parametersElement);const laneHead=$('div',{class:'xwe-lane-head'});this.laneHead=laneHead;
- this.laneSelect=$('select',{'aria-label':'Automation Parameter',onchange:()=>{this.activeParam=this.laneSelect.value;this.syncParamLaneHighlights();this.requestMorphRefresh()}});
+ this.laneSelect=$('select',{'aria-label':'Automation Parameter',onchange:()=>{this.activeParam=this.laneSelect.value;this.modGestureBase=null;this.syncParamLaneHighlights();this.syncModStrip();this.requestMorphRefresh()}});
  this.interpolation=$('select',{'aria-label':'Interpolation',onchange:()=>{const lane=this.activeLane();if(lane){lane.interpolation=this.interpolation.value;this.invalidate();this.requestMorphRefresh()}}});
  this.interpolation.append($('option',{value:'linear'},'Linear'),$('option',{value:'hold'},'Steps'));
+ this.modStripOpen=false;
+ this.modGestureBase=null;
+ this.modToggleBtn=button('Mod',()=>this.toggleModStrip(),{class:'xwe-mod-toggle','data-xwe-mod-toggle':'true','aria-pressed':'false',title:'Modulate this parameter from Audio Envelope, Spectral Brightness, synced LFO, or the SpectralForge Carrier contour'});
  laneHead.append(this.laneSelect,this.interpolation,
   button('Copy Curve',()=>{laneClipboard=this.activeLane()?JSON.parse(JSON.stringify(this.activeLane())):null;this.setStatus('Automation curve copied.')}),
-  button('Paste Curve',()=>this.lanePaste()));
- this.morphArea=$('div',{class:'xwe-morph-area','data-xwe-morph-area':'true'});this.morphArea.append(laneHead);
+  button('Paste Curve',()=>this.lanePaste()),
+  this.modToggleBtn);
+ this.modStrip=this.buildModStrip();
+ this.morphArea=$('div',{class:'xwe-morph-area','data-xwe-morph-area':'true'});this.morphArea.append(laneHead,this.modStrip);
  this.morphArea.addEventListener('click',event=>{
   if(this.fxFocus==='morph'||event.target.closest('button,input,select,textarea,.xwe-morph-mount,.xwe-offline-eq-host'))return;
   this.setFxFocus('morph');
@@ -3012,7 +3017,9 @@ class Editor{
      if(!automatable)return;
      this.activeParam=key;
      this.laneSelect.value=key;
+     this.modGestureBase=null;
      this.syncParamLaneHighlights();
+     this.syncModStrip();
      this.requestMorphRefresh();
     }
    },label);
@@ -3028,6 +3035,218 @@ class Editor{
    this.parametersElement.append(row);
   }
   this.curveHint.textContent=`Target: ${fmt(node.targetRange.start/this.doc.sampleRate)}–${fmt(node.targetRange.end/this.doc.sampleRate)} s · ${node.channels==='all'?'L/R linked':node.channels} · Drag points; double-click to delete. Untouched automation uses the constant value.`;
+  this.syncModStrip();
+ }
+ defaultModConfig(){return{source:'env',depth:0,smoothMs:35,shape:'sine',cycles:2,phaseDeg:0,read:'pitch',mode:'replace',invert:false}}
+ activeModConfig(create=false){
+  const node=this.currentNode(),key=this.activeParam;
+  if(!node||!key)return this.defaultModConfig();
+  if(!node.modConfig)node.modConfig={};
+  if(create&&!node.modConfig[key])node.modConfig[key]=this.defaultModConfig();
+  return node.modConfig[key]||this.defaultModConfig();
+ }
+ toggleModStrip(force){
+  this.modStripOpen=typeof force==='boolean'?force:!this.modStripOpen;
+  if(this.modStripOpen&&this.fxFocus!=='morph')this.setFxFocus('morph');
+  this.syncModStrip();
+ }
+ buildModStrip(){
+  const strip=$('div',{class:'xwe-mod-strip xwe-hidden','data-xwe-mod-strip':'true'});
+  const row=$('div',{class:'xwe-mod-row'});
+  this.modSourceEl=$('select',{'aria-label':'Modulation source','data-xwe-mod-source':'true'});
+  this.modSourceEl.append(
+   $('option',{value:'env'},'Env Follower'),
+   $('option',{value:'bright'},'Brightness'),
+   $('option',{value:'lfo'},'Synced LFO'),
+   $('option',{value:'carrier'},'Forge Carrier')
+  );
+  this.modDepthEl=$('input',{type:'range',min:'-100',max:'100',step:'1',value:'0',class:'xwe-mod-range','aria-label':'Modulation depth','data-xwe-mod-depth':'true'});
+  this.modDepthReadout=$('span',{class:'xwe-mod-val','data-xwe-mod-depth-val':'true'},'0%');
+  const depthWrap=$('label',{class:'xwe-mod-ctrl',title:'Bipolar depth · positive pushes up, negative ducks down'});
+  depthWrap.append($('span',{},'Depth'),this.modDepthEl,this.modDepthReadout);
+
+  this.modSmoothEl=$('input',{type:'range',min:'5',max:'250',step:'1',value:'35',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'Follower smoothing','data-xwe-mod-smooth':'true'});
+  this.modSmoothVal=$('span',{class:'xwe-mod-val'},'35 ms');
+  this.modSmoothWrap=$('label',{class:'xwe-mod-ctrl'});
+  this.modSmoothWrap.append($('span',{},'Smooth'),this.modSmoothEl,this.modSmoothVal);
+
+  this.modShapeEl=$('select',{'aria-label':'LFO shape','data-xwe-mod-shape':'true'});
+  this.modShapeEl.append(
+   $('option',{value:'sine'},'Sine'),
+   $('option',{value:'triangle'},'Tri'),
+   $('option',{value:'sawDown'},'Saw ↓'),
+   $('option',{value:'sawUp'},'Saw ↑'),
+   $('option',{value:'step'},'Step')
+  );
+  this.modCyclesEl=$('input',{type:'range',min:'0.5',max:'16',step:'0.5',value:'2',class:'xwe-mod-range xwe-mod-range-sm','aria-label':'LFO cycles','data-xwe-mod-cycles':'true'});
+  this.modCyclesVal=$('span',{class:'xwe-mod-val'},'2×');
+  this.modPhaseEl=$('input',{type:'range',min:'0',max:'360',step:'15',value:'0',class:'xwe-mod-range xwe-mod-range-xs','aria-label':'LFO phase','data-xwe-mod-phase':'true'});
+  this.modPhaseVal=$('span',{class:'xwe-mod-val'},'0°');
+  const cycWrap=$('label',{class:'xwe-mod-ctrl'});
+  cycWrap.append($('span',{},'Cyc'),this.modCyclesEl,this.modCyclesVal);
+  const phWrap=$('label',{class:'xwe-mod-ctrl'});
+  phWrap.append($('span',{},'Ø'),this.modPhaseEl,this.modPhaseVal);
+  this.modLfoWrap=$('span',{class:'xwe-mod-group'});
+  this.modLfoWrap.append(this.modShapeEl,cycWrap,phWrap);
+
+  this.modCarrierReadEl=$('select',{'aria-label':'Carrier signal','data-xwe-mod-carrier-read':'true'});
+  this.modCarrierReadEl.append($('option',{value:'pitch'},'Pitch Contour'),$('option',{value:'energy'},'Energy'));
+  this.modCarrierWrap=$('span',{class:'xwe-mod-group'});
+  this.modCarrierWrap.append(this.modCarrierReadEl);
+
+  this.modModeEl=$('select',{'aria-label':'Modulation combine mode','data-xwe-mod-mode':'true',title:'Replace overwrites the automation lane; Add modulates on top of your drawn Morph curve'});
+  this.modModeEl.append($('option',{value:'replace'},'Replace'),$('option',{value:'add'},'Add to Curve'));
+
+  this.modInvertBtn=button('Inv',()=>{
+   const cfg=this.activeModConfig(true);
+   cfg.invert=!cfg.invert;
+   if(Math.abs(cfg.depth)<1)cfg.depth=60;
+   this.applyModulation({commitHistory:true});
+  },{class:'xwe-mod-mini','data-xwe-mod-invert':'true','aria-pressed':'false',title:'Invert modulation polarity'});
+
+  this.modClearBtn=button('Clear',()=>this.clearModulation(),{class:'xwe-mod-mini','data-xwe-mod-clear':'true',title:'Clear modulation and flatten this automation lane'});
+  this.modNoteEl=$('span',{class:'xwe-mod-note','data-xwe-mod-note':'true'},'');
+
+  const onChange=(autoDepth=false)=>{
+   const cfg=this.activeModConfig(true);
+   cfg.source=this.modSourceEl.value;
+   cfg.depth=Number(this.modDepthEl.value)||0;
+   cfg.smoothMs=Number(this.modSmoothEl.value)||35;
+   cfg.shape=this.modShapeEl.value;
+   cfg.cycles=Number(this.modCyclesEl.value)||2;
+   cfg.phaseDeg=Number(this.modPhaseEl.value)||0;
+   cfg.read=this.modCarrierReadEl.value;
+   cfg.mode=this.modModeEl.value;
+   if(autoDepth&&Math.abs(cfg.depth)<1){
+    cfg.depth=65;
+    this.modDepthEl.value='65';
+   }
+   this.applyModulation({commitHistory:true});
+  };
+  this.modSourceEl.addEventListener('change',()=>onChange(true));
+  this.modModeEl.addEventListener('change',()=>{this.modGestureBase=null;onChange(true)});
+  this.modShapeEl.addEventListener('change',()=>onChange(true));
+  this.modCarrierReadEl.addEventListener('change',()=>onChange(true));
+  for(const sl of [this.modDepthEl,this.modSmoothEl,this.modCyclesEl,this.modPhaseEl]){
+   sl.addEventListener('input',()=>onChange(false));
+   sl.addEventListener('change',()=>{this.modGestureBase=null});
+  }
+  row.append(this.modSourceEl,depthWrap,this.modSmoothWrap,this.modLfoWrap,this.modCarrierWrap,this.modModeEl,this.modInvertBtn,this.modClearBtn);
+  strip.append(row,this.modNoteEl);
+  return strip;
+ }
+ syncModStrip(){
+  if(!this.modStrip)return;
+  const node=this.currentNode(),key=this.activeParam;
+  const usable=!!(node&&key&&node.type!=='offlineEQ');
+  const cfg=this.activeModConfig(false);
+  const active=usable&&Math.abs(cfg.depth||0)>=1;
+  if(this.modToggleBtn){
+   this.modToggleBtn.disabled=!usable;
+   this.modToggleBtn.setAttribute('aria-pressed',String(this.modStripOpen&&usable));
+   this.modToggleBtn.dataset.modActive=String(active);
+   this.modToggleBtn.textContent=active?`Mod ${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%`:'Mod';
+  }
+  this.modStrip.classList.toggle('xwe-hidden',!(this.modStripOpen&&usable));
+  if(!usable)return;
+  this.modSourceEl.value=cfg.source||'env';
+  this.modDepthEl.value=String(Math.round(cfg.depth||0));
+  this.modDepthReadout.textContent=`${cfg.depth>0?'+':''}${Math.round(cfg.depth||0)}%`;
+  this.modSmoothEl.value=String(Math.round(cfg.smoothMs||35));
+  this.modSmoothVal.textContent=`${Math.round(cfg.smoothMs||35)} ms`;
+  this.modShapeEl.value=cfg.shape||'sine';
+  this.modCyclesEl.value=String(cfg.cycles||2);
+  this.modCyclesVal.textContent=`${cfg.cycles||2}×`;
+  this.modPhaseEl.value=String(Math.round(cfg.phaseDeg||0));
+  this.modPhaseVal.textContent=`${Math.round(cfg.phaseDeg||0)}°`;
+  this.modCarrierReadEl.value=cfg.read||'pitch';
+  this.modModeEl.value=cfg.mode||'replace';
+  this.modInvertBtn.setAttribute('aria-pressed',String(!!cfg.invert));
+  const src=cfg.source||'env';
+  this.modSmoothWrap.classList.toggle('xwe-hidden',src!=='env'&&src!=='bright');
+  this.modLfoWrap.classList.toggle('xwe-hidden',src!=='lfo');
+  this.modCarrierWrap.classList.toggle('xwe-hidden',src!=='carrier');
+  if(src==='carrier'){
+   const grid=typeof pe!=='undefined'&&pe?.getState?pe.getState()?.spectralData:null;
+   const mod=root.__XenWaveModW01;
+   const probe=mod&&grid?mod.extractCarrierContour(grid,{steps:16,read:cfg.read}):{hasSignal:false};
+   this.modNoteEl.textContent=probe.hasSignal?'Reading live SpectralForge Carrier figure.':'SpectralForge Workbench is currently empty — paint or load a Carrier figure to modulate from it.';
+   this.modNoteEl.classList.toggle('xwe-hidden',false);
+  }else{
+   this.modNoteEl.textContent='';
+   this.modNoteEl.classList.toggle('xwe-hidden',true);
+  }
+ }
+ applyModulation({commitHistory=true}={}){
+  const mod=root.__XenWaveModW01,node=this.currentNode(),key=this.activeParam,doc=this.doc;
+  if(!mod||!node||!key||!doc)return;
+  const cfg=this.activeModConfig(true);
+  const range=node.targetRange;
+  if(!range||range.end<=range.start)return;
+  const gestureKey=`${doc.id}:${node.id}:${key}:${cfg.mode}`;
+  if(!this.modGestureBase||this.modGestureBase.key!==gestureKey){
+   if(commitHistory)this.laneHistory();
+   const existing=node.automation[key];
+   this.modGestureBase={key:gestureKey,points:existing?.points?existing.points.map(p=>({...p})):null,interpolation:existing?.interpolation||'linear'};
+  }
+  const depth=clamp((Number(cfg.depth)||0)/100,-1,1);
+  const meta=this.paramMeta();
+  if(Math.abs(depth)<0.005){
+   if(this.modGestureBase.points&&cfg.mode==='add')node.automation[key]={interpolation:this.modGestureBase.interpolation,points:this.modGestureBase.points.map(p=>({...p}))};
+   else delete node.automation[key];
+   this.invalidate();this.syncModStrip();this.requestMorphRefresh();
+   return;
+  }
+  let signal=null,bipolar=false;
+  const steps=96;
+  if(cfg.source==='env'){
+   signal=mod.analyzeEnvelope(doc.channels,range.start,range.end,doc.sampleRate,{steps,smoothMs:cfg.smoothMs});
+  }else if(cfg.source==='bright'){
+   signal=mod.analyzeBrightness(doc.channels,range.start,range.end,doc.sampleRate,{steps,smoothMs:cfg.smoothMs});
+  }else if(cfg.source==='lfo'){
+   signal=mod.generateLfo({steps,shape:cfg.shape,cycles:cfg.cycles,phaseDeg:cfg.phaseDeg});
+   bipolar=true;
+  }else if(cfg.source==='carrier'){
+   const grid=typeof pe!=='undefined'&&pe?.getState?pe.getState()?.spectralData:null;
+   const res=mod.extractCarrierContour(grid,{steps,read:cfg.read});
+   signal=res.signal;
+   if(!res.hasSignal){
+    this.syncModStrip();
+    this.setStatus('Forge Carrier workbench is empty — paint a figure in SpectralForge to drive modulation.');
+    return;
+   }
+  }
+  if(!signal)return;
+  const lane=mod.buildAutomationPoints({
+   basePoints:this.modGestureBase.points,
+   baseValue:Number(node.params[key]),
+   signal,
+   meta,
+   range,
+   depth,
+   mode:cfg.mode,
+   bipolar,
+   invert:!!cfg.invert,
+   interpolation:this.interpolation?.value||'linear'
+  });
+  node.automation[key]=lane;
+  this.invalidate();
+  this.syncModStrip();
+  this.requestMorphRefresh();
+  const srcLabel=cfg.source==='env'?'Envelope':cfg.source==='bright'?'Brightness':cfg.source==='lfo'?`LFO (${cfg.cycles}×)`:'Forge Carrier';
+  this.setStatus(`Mod · ${displayText(meta.label||key)} ← ${srcLabel} (${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%)`);
+ }
+ clearModulation(){
+  const node=this.currentNode(),key=this.activeParam;
+  if(!node||!key)return;
+  this.laneHistory();
+  if(node.modConfig&&node.modConfig[key])node.modConfig[key].depth=0;
+  delete node.automation[key];
+  this.modGestureBase=null;
+  this.invalidate();
+  this.syncModStrip();
+  this.requestMorphRefresh();
+  this.setStatus('Modulation cleared.');
  }
  syncParamLaneHighlights(){
   this.parametersElement?.querySelectorAll?.('[data-xwe-param-row]').forEach(el=>{

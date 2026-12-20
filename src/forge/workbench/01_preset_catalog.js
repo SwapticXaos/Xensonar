@@ -35,6 +35,7 @@ const __F341PresetCatalog = Object.freeze({
         materialPilot: !1,
         gestaltPilot: !1,
         phrasePath: "lock",
+        phraseGridLock: "off",
         phrasePulse: .8,
         phraseAttack: .6,
         phraseBend: .1,

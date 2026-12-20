@@ -167,6 +167,7 @@
         "src/forge/hybrid/04_cecilia_dsp_and_worker.js",
         "src/forge/hybrid/05_capture_tools.js",
         "src/forge/hybrid/10_carrier_capture.js",
+        "src/forge/rich_transfer/01_rich_transfer_dsp.js",
         "src/forge/hybrid/06_job_capture.js",
         "src/forge/hybrid/07_render_adapters.js",
         "src/forge/hybrid/08_playback_controller.js",
@@ -919,6 +920,7 @@
       "files": [
         "src/post-oct/015c-xen-wave-repair-w01.js",
         "src/post-oct/015c-xen-wave-structure-w01.js",
+        "src/post-oct/015c-xen-wave-mod-w01.js",
         "src/post-oct/015c-xen-wave-dsp-w01.js",
         "src/post-oct/015c-xen-stretch-w01.js"
       ]
@@ -1073,6 +1075,7 @@
         "src/rooms/00_song_parts_edit.js",
         "src/rooms/01_lab_sub_labs.js",
         "src/rooms/02_lab_meter_and_parts.js",
+        "src/forge/rich_transfer/02_rich_transfer_ui.js",
         "src/rooms/lab.js"
       ]
     },

@@ -89,10 +89,152 @@ const __ForgeVoices=(()=>{
   subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),revision:()=>revision,lastError:()=>lastError,lastReport:()=>lastReport,
   register(next){runtime=next},preset:(engine,id)=>set(engine,spec.preset(engine,id))});
 })();
+/* Passage Implant · Stereo Passage Structure × Carrier Skeleton (state owner, KALT).
+   Holds the recipe, presets, passage source selector, and live Sound Material mask reference.
+   The STFT DSP, Web Worker and Synth Lab UI live in src/forge/rich_transfer/*. */
+const __ForgePassageImplant=(()=>{
+ const MACHINE_ID='rich-transfer-carrier',STORAGE='xensonar.forge.rich-transfer.v1';
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(v)?v:a));
+ const FLOWS=['sync','half','reverse','reply','drift'];
+ const GRIDS=['off','grid','triad','seventh'];
+ const DEFAULTS=Object.freeze({
+  implant:0.78,rhythm:0.42,transients:0.65,bloom:0.55,focus:0.58,
+  formantFollow:0.72,harmonics:7,mix:1.0,flow:'sync',gridLock:'off',tailWrap:1,level:1.0
+ });
+ const PRESETS=Object.freeze([
+  {id:'living-imprint',name:'Living Imprint',params:{implant:0.78,rhythm:0.42,transients:0.68,bloom:0.55,focus:0.58,formantFollow:0.74,harmonics:7,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
+  {id:'ghost-choir',name:'Ghost Choir',params:{implant:0.9,rhythm:0.62,transients:0.22,bloom:0.78,focus:0.68,formantFollow:0.9,harmonics:10,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1.05}},
+  {id:'percussive-carrier',name:'Percussive Carrier',params:{implant:0.84,rhythm:0.18,transients:0.95,bloom:0.48,focus:0.72,formantFollow:0.55,harmonics:6,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
+  {id:'harmonic-bloom',name:'Harmonic Bloom',params:{implant:0.86,rhythm:0.52,transients:0.45,bloom:0.92,focus:0.42,formantFollow:0.62,harmonics:12,mix:1,flow:'drift',gridLock:'off',tailWrap:1,level:1}},
+  {id:'grid-triad-fuse',name:'Grid Triad Fuse',params:{implant:0.88,rhythm:0.48,transients:0.58,bloom:0.68,focus:0.64,formantFollow:0.76,harmonics:8,mix:1,flow:'sync',gridLock:'triad',tailWrap:1,level:1}},
+  {id:'reverse-drift',name:'Reverse Drift',params:{implant:0.82,rhythm:0.56,transients:0.4,bloom:0.72,focus:0.52,formantFollow:0.78,harmonics:9,mix:1,flow:'reverse',gridLock:'off',tailWrap:1,level:1}}
+ ]);
+ const normalizeParams=input=>{
+  const src=input&&typeof input==='object'?input:{};
+  return Object.freeze({
+   implant:clamp(Number(src.implant??DEFAULTS.implant),0,1),
+   rhythm:clamp(Number(src.rhythm??DEFAULTS.rhythm),0,1),
+   transients:clamp(Number(src.transients??DEFAULTS.transients),0,1),
+   bloom:clamp(Number(src.bloom??DEFAULTS.bloom),0,1),
+   focus:clamp(Number(src.focus??DEFAULTS.focus),0,1),
+   formantFollow:clamp(Number(src.formantFollow??DEFAULTS.formantFollow),0,1),
+   harmonics:Math.round(clamp(Number(src.harmonics??DEFAULTS.harmonics),1,14)),
+   mix:clamp(Number(src.mix??DEFAULTS.mix),0,1),
+   flow:FLOWS.includes(src.flow)?src.flow:DEFAULTS.flow,
+   gridLock:GRIDS.includes(src.gridLock)?src.gridLock:DEFAULTS.gridLock,
+   tailWrap:src.tailWrap===0||src.tailWrap===false?0:1,
+   level:clamp(Number(src.level??DEFAULTS.level),0.1,1.6)
+  });
+ };
+ const normalizePassageSource=input=>{
+  if(input&&input.kind==='library'&&typeof input.id==='string'&&input.id){
+   return Object.freeze({kind:'library',id:input.id,label:String(input.label||'')});
+  }
+  return Object.freeze({kind:'active',id:null,label:''});
+ };
+ const makeRecipe=input=>{
+  const preset=typeof input?.preset==='string'&&PRESETS.some(p=>p.id===input.preset)?input.preset:null;
+  return Object.freeze({
+   schema:'xensonar.forge-rich-transfer',version:1,preset,
+   params:normalizeParams(input?.params),
+   passageSource:normalizePassageSource(input?.passageSource)
+  });
+ };
+ let state=makeRecipe({preset:'living-imprint',params:PRESETS[0].params});
+ try{const raw=JSON.parse(localStorage.getItem(STORAGE)||'null');if(raw&&typeof raw==='object')state=makeRecipe(raw)}catch{}
+ let activePassage=null,passageRevision=0,revision=0,lastError=null,lastReport=null,runtime=null;
+ const listeners=new Set();
+ const notify=()=>{for(const fn of listeners)try{fn()}catch(e){console.warn('[Rich Transfer] view update',e)}};
+ const invalidateForge=()=>{
+  if(typeof pe!=='undefined'&&pe.getState){
+   const s=pe.getState();
+   if(s.carrierIntegralSelection?.machineId===MACHINE_ID){
+    __f333Stop();
+    pe.setState({...__f333Idle(),renderVersion:(s.renderVersion??0)+1,audioBufferDirty:true});
+   }
+  }
+ };
+ function set(patch,{invalidate=true}={}){
+  const merged={
+   preset:patch?.preset!==undefined?patch.preset:null,
+   params:patch?.params?{...state.params,...patch.params}:state.params,
+   passageSource:patch?.passageSource!==undefined?patch.passageSource:state.passageSource
+  };
+  const next=makeRecipe(merged);
+  if(JSON.stringify(next)===JSON.stringify(state))return state;
+  state=next;revision++;lastError=null;
+  try{localStorage.setItem(STORAGE,JSON.stringify(state))}catch{}
+  if(invalidate)invalidateForge();
+  if(invalidate&&typeof __f333Persistence!=='undefined')__f333Persistence?.scheduleSave?.();
+  notify();return state;
+ }
+ function preset(id){
+  const found=PRESETS.find(p=>p.id===id);if(!found)return state;
+  return set({preset:found.id,params:found.params});
+ }
+ function setActivePassage(info){
+  const next=info&&info.sourceAsset?{
+   sourceAsset:info.sourceAsset,
+   label:String(info.label||info.sourceAsset.fileName||'Active Purple Mask'),
+   startSec:Math.max(0,Number(info.startSec)||0),
+   durationSec:Math.max(0,Number(info.durationSec)||Number(info.sourceAsset.importDurationSec)||Number(info.sourceAsset.originalDuration)||0),
+   key:`${info.sourceAsset.fileName||''}:${info.sourceAsset.sampleRate||0}:${(Number(info.startSec)||0).toFixed(3)}:${(Number(info.durationSec)||0).toFixed(3)}`
+  }:null;
+  if(activePassage?.key===next?.key&&activePassage?.sourceAsset===next?.sourceAsset)return;
+  activePassage=next;passageRevision++;
+  if(state.passageSource.kind==='active')invalidateForge();
+  notify();
+ }
+ function passageKey(recipe=state){
+  if(recipe.passageSource.kind==='library'&&recipe.passageSource.id)return 'lib:'+recipe.passageSource.id;
+  if(activePassage)return 'mask:'+activePassage.key;
+  const donorSnap=typeof Vt!=='undefined'&&Vt.getSnapshot?Vt.getSnapshot():null;
+  if(donorSnap?.source)return 'donor:'+donorSnap.sourceRevision;
+  const src=typeof pe!=='undefined'&&pe.getState?pe.getState()?.sourceAsset:null;
+  return src?`src:${src.fileName||''}:${src.importStartSec||0}:${src.importDurationSec||0}`:'none';
+ }
+ function gridKey(recipe=state){
+  if(recipe.params.gridLock==='off')return 'off';
+  const g=globalThis.__XenLiveGrid?.snapshot?.();
+  return g?`${g.tuning}:${g.mode}:${Math.round(g.rootHz||220)}:${g.allowed.join(',')}`:'default-12edo';
+ }
+ function semanticKey(input){
+  const r=input?makeRecipe(input):state;
+  return JSON.stringify({p:r.params,ps:passageKey(r),gr:gridKey(r)});
+ }
+ function loadProject(input){
+  if(!input||typeof input!=='object')return;
+  try{set(input,{invalidate:false})}catch{}
+ }
+ function lab(){
+  if(!runtime&&typeof __xenLoadDeferred==='function')__xenLoadDeferred('lab');
+  if(!runtime)throw Error('Rich Transfer engine could not be loaded.');
+  return runtime;
+ }
+ async function renderCarrier(args){
+  try{lastError=null;const res=await lab().renderCarrier(args);lastReport=res.report;notify();return res.buffer}
+  catch(error){if(error?.name!=='AbortError'){lastError=String(error?.message||error);notify()}throw error}
+ }
+ return Object.freeze({
+  machineId:MACHINE_ID,presets:PRESETS,defaults:DEFAULTS,
+  is:id=>id===MACHINE_ID,
+  snapshot:()=>state,
+  getActivePassage:()=>activePassage,
+  setActivePassage,
+  passageKey,
+  semanticKey,
+  set,preset,loadProject,renderCarrier,
+  subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),
+  revision:()=>revision+passageRevision,
+  lastError:()=>lastError,
+  lastReport:()=>lastReport,
+  register(next){runtime=next}
+ });
+})();
 /* Listening modes that render themselves from the Carrier and are never replaced by a selected Donor. */
-const __forgeSelfMachine=id=>id==='emilia-nodal-carrier'||id==='fractalia-self-carrier'||__ForgeVoices.is(id);
+const __forgeSelfMachine=id=>id==='emilia-nodal-carrier'||id==='fractalia-self-carrier'||__ForgeVoices.is(id)||__ForgePassageImplant.is(id);
 /* Modes whose heard PCM (not a generic carrier pattern) is what live destinations receive. */
-const __forgeRenderedMachine=id=>id==='fractalia-self-carrier'||__ForgeVoices.is(id);
+const __forgeRenderedMachine=id=>id==='fractalia-self-carrier'||__ForgeVoices.is(id)||__ForgePassageImplant.is(id);
 /* Shared access to one listening selection and one mounted transport owner.
    Duplicate controls subscribe to the same state; no duplicate audio engine. */
 const __ForgeListeningMode=(()=>{

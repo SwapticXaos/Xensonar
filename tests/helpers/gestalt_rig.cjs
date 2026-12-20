@@ -2,12 +2,32 @@
 // AIR-COHERENCE-01 rig: builds the Klanggestalt worker script exactly as src/forge/revised/02_gestalt.js does for its Worker
 // (same factories, same order) and renders a captured real worker request (carrier plan, donor model, recipe) in Node.
 // `gestaltSource` lets a test render the same request with the parent revision of 02_gestalt.js for a PCM before/after.
-const fs=require('fs'),path=require('path'),zlib=require('zlib'),acorn=require('../../tools/slim/node_modules/acorn');
+const fs=require('fs'),path=require('path'),zlib=require('zlib');
+let acorn=null;
+try{acorn=require('../../tools/slim/node_modules/acorn');}catch{try{acorn=require('acorn');}catch{}}
 require('../../src/audio/00_dsp_primitives.js');
-// Function source by AST from its declaration onward (bundle files are fragments of a larger script, and the plain brace
-// scanner cannot read every one of them).
+function findFunctionEnd(source,at){
+  if(acorn)return acorn.parseExpressionAt(source,at,{ecmaVersion:'latest'}).end;
+  let i=source.indexOf('{',at),depth=0,inStr=0,inTpl=0,inLine=false,inBlock=false,esc=false;
+  if(i<0)throw Error('Malformed function body at '+at);
+  for(;i<source.length;i++){
+    const ch=source[i],nx=source[i+1];
+    if(inLine){if(ch==='\n')inLine=false;continue;}
+    if(inBlock){if(ch==='*'&&nx==='/'){inBlock=false;i++;}continue;}
+    if(inStr){if(esc){esc=false;continue;}if(ch==='\\'){esc=true;continue;}if(ch===inStr)inStr=0;continue;}
+    if(inTpl){if(esc){esc=false;continue;}if(ch==='\\'){esc=true;continue;}if(ch==='`')inTpl=0;continue;}
+    if(ch==='/'&&nx==='/'){inLine=true;i++;continue;}
+    if(ch==='/'&&nx==='*'){inBlock=true;i++;continue;}
+    if(ch==="'"||ch==='"'){inStr=ch;continue;}
+    if(ch==='`'){inTpl=1;continue;}
+    if(ch==='{')depth++;
+    else if(ch==='}'){if(--depth===0)return i+1;}
+  }
+  throw Error('Unterminated function body at '+at);
+}
+// Function source by AST (or lexer-aware fallback) from its declaration onward.
 const extract=(source,name)=>{const at=source.indexOf('function '+name+'(');if(at<0)throw Error('Missing production function '+name);
-  return source.slice(at,acorn.parseExpressionAt(source,at,{ecmaVersion:'latest'}).end);};
+  return source.slice(at,findFunctionEnd(source,at));};
 const src=p=>fs.readFileSync(path.join(__dirname,'..','..',p),'utf8');
 function engine(gestaltSource=src('src/forge/revised/02_gestalt.js')){
   const f=(file,name)=>extract(file.startsWith('src/')?src(file):file,name);

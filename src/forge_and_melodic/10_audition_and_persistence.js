@@ -84,6 +84,7 @@ function __f333HearingCacheKey(request,context){
     fractalia:request.machineId==='fractalia-self-carrier'?__Fractalia.semanticKey(request.snapshot.fractaliaInstrument??__Fractalia.snapshot()):null,
     emilia:request.machineId==='emilia-nodal-carrier'?__Emilia.semanticKey(request.snapshot.emiliaInstrument??__Emilia.snapshot()):null,
     ...(__ForgeVoices.is(request.machineId)?{forgeVoice:__ForgeVoices.semanticKey(request.machineId,request.snapshot.forgeVoices)}:null),
+    ...(__ForgePassageImplant.is(request.machineId)?{richTransfer:__ForgePassageImplant.semanticKey(request.snapshot.richTransfer)}:null),
     duration:context.durationSec,pitch:context.previewPitchRatio,sampleRate:xt.getContext().sampleRate});
  }
 // These are the same sound inputs as the full cache key. Store fields and
@@ -98,7 +99,7 @@ function __f333ReadyInputs(state,route){
   state.materialExport.bars,state.materialExport.bpm,state.materialExport.beatsPerBar,
   __f3565PitchSemis(),xt.getContext().sampleRate,fractalia,
   fractalia?.donor?fractaliaDonorSnapshot().key:null,
-  machine==='emilia-nodal-carrier'?__Emilia.snapshot():null,__ForgeVoices.is(machine)?__ForgeVoices.snapshot():null,__f333CacheReadyRevision];
+  machine==='emilia-nodal-carrier'?__Emilia.snapshot():null,__ForgeVoices.is(machine)?__ForgeVoices.snapshot():null,__ForgePassageImplant.is(machine)?__ForgePassageImplant.semanticKey():null,__f333CacheReadyRevision];
 }
 function __f333CachedPreviewReady(state){
  const route=__f333Route(state);
@@ -259,6 +260,9 @@ async function __f333SynthesizeHearing(request,context,{check=()=>{},signal,prep
   } else if(__ForgeVoices.is(request.machineId)) {
     buffer=await __ForgeVoices.renderCarrier({machineId:request.machineId,grid,durationSec:duration,previewPitchRatio:context.previewPitchRatio,
       instrument:request.snapshot.forgeVoices,onProgress:request.onRenderProgress,signal});
+  } else if(__ForgePassageImplant.is(request.machineId)) {
+    buffer=await __ForgePassageImplant.renderCarrier({grid,durationSec:duration,previewPitchRatio:context.previewPitchRatio,
+      instrument:request.snapshot.richTransfer,onProgress:request.onRenderProgress,signal});
   } else if(branch) {
     const carrier=DR({request,context,spectralData:grid}).rootFollowBuild;
     if(!carrier.summary.eligible) throw new Error(carrier.summary.reason||"The figure is empty.");
@@ -295,6 +299,8 @@ async function __f333RenderHearing(request) {
     request={...request,snapshot:{...request.snapshot,emiliaInstrument:__Emilia.snapshot()}};
   if(__ForgeVoices.is(machine)&&!request.snapshot.forgeVoices)
     request={...request,snapshot:{...request.snapshot,forgeVoices:__ForgeVoices.snapshot()}};
+  if(__ForgePassageImplant.is(machine)&&!request.snapshot.richTransfer)
+    request={...request,snapshot:{...request.snapshot,richTransfer:__ForgePassageImplant.snapshot()}};
   // A Fractalia material recipe uses the selected purple mask as its Donor.
   // Prepare it before constructing the exact PCM cache key, not after a cache lookup.
   if(machine==='fractalia-self-carrier'&&request.snapshot.fractaliaInstrument.donor)
