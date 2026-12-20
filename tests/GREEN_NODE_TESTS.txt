@@ -199,6 +199,7 @@ forge_carrier_support.test.cjs
 forge_hybrid_playback.test.cjs
 forge_workshop_draft.test.cjs
 forge_transfer_passage.test.cjs
+forge_transfer_transport.test.cjs
 desktop_linux_parity.test.cjs
 desktop_live_latency.test.cjs
 native_automation_target_ramp.test.cjs

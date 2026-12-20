@@ -949,6 +949,9 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
         };
     }, [ rt, Ie, at, H, q, At, lt, c, W, U, Ce, qe, N, x, K, Et, ut, __forgeVisible, t ]);
     const Se = P.useCallback(() => Vt.getSnapshot().selected ? G : w && k === "sourceFull" ? Math.max(.05, w.originalDuration) : w && k === "sourceWindow" ? Math.max(.05, w.importDurationSec) : G, [ G, w, k ]), be = P.useCallback(async (forceRestart = false) => {
+        if(forceRestart!==true&&typeof __ForgeTransferTransport!=='undefined'&&__ForgeTransferTransport.stop()){
+            __f31PlayRef.current=null;Y(false);Z(0);d(false);b(false);return;
+        }
         if(__f31PlayRef.current && forceRestart!==true){__f333Stop();__f31PlayRef.current=null;Y(false);Z(0);d(false);b(false);return;}
         if (forceRestart === true) {
             __f333Stop();

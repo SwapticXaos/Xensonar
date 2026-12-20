@@ -217,12 +217,22 @@ function __ForgeTransferPassageDisplay(passage){
 }
 
 /* Passage Implant Synth Lab Panel (rendered inside ZHe when Passage Implant is active) */
+function __useForgeTransferTransport(){
+ const transport=__ForgeTransferTransport;
+ return P.useSyncExternalStore(transport.subscribe,transport.snapshot,transport.snapshot);
+}
+function __ForgeTransferProgress({state,scope}){
+ if(state.scope!==scope)return null;
+ if(state.error)return u.jsx('p',{role:'alert',className:'dw-inline-alert',children:state.error});
+ if(state.phase!=='preparing')return null;
+ return u.jsx('progress',{max:1,value:state.progress,'aria-label':'Preparing Rich Transfer'});
+}
 function RichTransferForgeLab(){
  const h=P.createElement;
  const recipe=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.snapshot,__ForgePassageImplant.snapshot);
  const input=__useForgeTransferPassage();
  const err=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.lastError,__ForgePassageImplant.lastError);
- const transport=P.useSyncExternalStore(__ForgeTransportAccess.subscribe,__ForgeTransportAccess.snapshot,__ForgeTransportAccess.snapshot);
+ const transport=__useForgeTransferTransport();
  const renderVersion=pe(s=>s.renderVersion);
  const [liveGrid,setLiveGrid]=P.useState(()=>globalThis.__XenLiveGrid?.snapshot?.()||null);
  const canvasRef=P.useRef(null);
@@ -333,18 +343,10 @@ function RichTransferForgeLab(){
  ];
  const GRID_OPTS=[['off','Off'],['grid','Live Grid'],['triad','+Triad'],['seventh','+7th']];
 
- const playing=transport.phase==='playing';
- const rendering=transport.phase==='preparing';
-
- const togglePlay=()=>{
-  if(playing||rendering){__ForgeTransportAccess.stop();return;}
-  if(typeof __ForgeListeningMode!=='undefined'&&__ForgeListeningMode.value()!=='rich-transfer'){
-   __ForgeListeningMode.choose('rich-transfer');
-   requestAnimationFrame(()=>__ForgeTransportAccess.activate());
-  }else{
-   __ForgeTransportAccess.activate();
-  }
- };
+ const owns=transport.mode==='spectral'&&transport.scope==='workshop';
+ const playing=owns&&transport.phase==='playing';
+ const rendering=owns&&transport.phase==='preparing';
+ const togglePlay=()=>__ForgeTransferTransport.toggle('spectral',{scope:'workshop'});
 
  const activeFlow=FLOW_OPTS.find(([id])=>id===recipe.params.flow)||FLOW_OPTS[0];
  const activeGrid=GRID_OPTS.find(([id])=>id===recipe.params.gridLock)||GRID_OPTS[0];
@@ -368,7 +370,8 @@ function RichTransferForgeLab(){
      disabled:!input.passage&&!rendering&&!playing,
      onClick:togglePlay,
      className:'dw-btn-primary'+(playing?' is-playing':'')
-    },rendering?'Rendering…':playing?'■ Stop Playback':'▶ Listen to Spectral Implant')
+    },rendering?'Cancel Rendering':playing?'■ Stop Playback':'▶ Listen to Spectral Implant'),
+    h(__ForgeTransferProgress,{state:transport,scope:'workshop'})
    )
   ),
 
@@ -486,26 +489,4 @@ function RichTransferForgeLab(){
   // Error feedback if passage or carrier is missing
   err?h('div',{role:'alert',className:'dw-alert'},err):null
  );
-}
-
-async function __playForgeTransferOriginal(passage,kind='original'){
- if(!passage)throw Error('Choose a Rich Transfer passage first.');
- Vt.stop();
- const ctx=xt.getContext(),buffer=ctx.createBuffer(passage.left===passage.right?1:2,passage.left.length,passage.rate);
- buffer.copyToChannel(passage.left,0);
- if(buffer.numberOfChannels===2)buffer.copyToChannel(passage.right,1);
- const ticket=Vt.beginRender(kind,true);
- const current=()=>Vt.getSnapshot().generation===ticket&&
-  __ForgePassageImplant.passages.peek(__ForgePassageImplant.snapshot().passageSource)?.key===passage.key;
- Vt.setPlaybackStopHandler(()=>xt.stop());
- const finish=()=>{if(current())Vt.finish(ticket);};
- try{
-  const played=await xt.playBufferInternal(buffer,buffer.duration,0,undefined,finish,
-   {isCurrent:current,loopPreview:false,playbackRate:1,lifecycleMode:'forge-transfer-original'});
-  if(played&&current())Vt.markPlaying(ticket);
-  else finish();
- }catch(error){
-  if(current())Vt.failPlayback(ticket,error);
-  throw error;
- }
 }

@@ -180,6 +180,7 @@ const __ForgePassageImplant=(()=>{
   notify();
  }
  const invalidateForge=()=>{
+  if(typeof __ForgeTransferTransport!=='undefined')__ForgeTransferTransport.stop();
   if(typeof pe!=='undefined'&&pe.getState){
    const s=pe.getState();
    if(s.carrierIntegralSelection?.machineId===MACHINE_ID){
@@ -283,12 +284,39 @@ const __ForgeListeningMode=(()=>{
 function __useForgeListeningMode(){const value=P.useSyncExternalStore(__ForgeListeningMode.subscribe,__ForgeListeningMode.value,__ForgeListeningMode.value),error=P.useSyncExternalStore(__ForgeListeningMode.subscribe,__ForgeListeningMode.error,__ForgeListeningMode.error);return{value,error,choose:__ForgeListeningMode.choose,label:value==='donor'?'Donor':value==='rich-transfer'?'Donor · Spectral':LGe.find(x=>x.id===value)?.label||'Pure Dieter'}}
 function __ForgeListeningPicker({label='Listening mode',compact=false}){const choice=__useForgeListeningMode(),pickerValue=choice.value==='rich-transfer'?'donor':choice.value;return P.createElement('select',{'aria-label':label,'data-forge-shared-listening-picker':true,value:pickerValue,onChange:e=>choice.choose(e.target.value),className:'min-w-0 w-full rounded border border-fuchsia-700/60 bg-neutral-900 px-2 py-2 text-xs text-neutral-100',style:compact?{maxWidth:210}:undefined},...LGe.filter(x=>!__forgeSelfMachine(x.machineId)).map(x=>P.createElement('option',{key:x.id,value:x.id},x.label)),P.createElement('option',{value:'donor'},'Donor'),...LGe.filter(x=>__forgeSelfMachine(x.machineId)&&x.id!=='rich-transfer').map(x=>P.createElement('option',{key:x.id,value:x.id},x.label)))}
 const __ForgeTransportAccess=(()=>{
- let owner=null,state=Object.freeze({phase:'idle',progress:0,available:false,ready:false});const listeners=new Set();
- const emit=()=>{for(const fn of listeners)fn()};
- function update(patch){const next={...state,...patch};if(Object.keys(next).every(k=>next[k]===state[k]))return;state=Object.freeze(next);emit()}
- return {subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),snapshot:()=>state,hasOwner:()=>!!owner,
-  attach(handlers){const token={...handlers};owner=token;update({available:true});return()=>{if(owner===token){owner=null;update({available:false,phase:'idle',progress:0,ready:false})}}},update,
-  activate(){return owner?.activate?.()},toggle(){return owner?.activate?.()},stop(){return owner?.stop()}};
+ const idle={phase:'idle',progress:0,available:false,ready:false};
+ let owner=null,base=idle,state=Object.freeze({...idle}),release=null;
+ const listeners=new Set();
+ const transfer=()=>typeof __ForgeTransferTransport!=='undefined'?__ForgeTransferTransport:null;
+ function publish(){
+  const audition=transfer()?.snapshot();
+  const next=owner&&audition&&audition.phase!=='idle'?
+   {...base,phase:audition.phase,progress:Math.round(audition.progress*100)}:base;
+  if(Object.keys(next).every(key=>next[key]===state[key]))return;
+  state=Object.freeze({...next});
+  for(const listener of listeners)listener();
+ }
+ function update(patch){base={...base,...patch};publish();}
+ function activate(){if(!transfer()?.stop())return owner?.activate?.();}
+ return {
+  subscribe:fn=>(listeners.add(fn),()=>listeners.delete(fn)),snapshot:()=>state,hasOwner:()=>!!owner,
+  attach(handlers){
+   release?.();
+   const token={...handlers};
+   owner=token;
+   release=transfer()?.subscribe(publish)??null;
+   update({available:true});
+   return ()=>{
+    if(owner!==token)return;
+    owner=null;
+    release?.();release=null;
+    transfer()?.stop();
+    base=idle;publish();
+   };
+  },
+  update,activate,toggle:activate,
+  stop(){if(!transfer()?.stop())return owner?.stop();}
+ };
 })();
 
 /* xen-lazy:lab */

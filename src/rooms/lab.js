@@ -2533,7 +2533,7 @@ function __DonorSelectorF315({onAudition}){
  const runtime=cU(),routing=P.useSyncExternalStore(__ForgeDonorRoutingF317.subscribe,__ForgeDonorRoutingF317.getSnapshot,__ForgeDonorRoutingF317.getSnapshot);
  const workbench=P.useSyncExternalStore(__F341Workbench.subscribe,__F341Workbench.getSnapshot,__F341Workbench.getSnapshot);
  const mode=__useForgeListeningMode();
- const transport=P.useSyncExternalStore(__ForgeTransportAccess.subscribe,__ForgeTransportAccess.snapshot,__ForgeTransportAccess.snapshot);
+ const transport=__useForgeTransferTransport();
  const spectralRecipe=P.useSyncExternalStore(__ForgePassageImplant.subscribe,__ForgePassageImplant.snapshot,__ForgePassageImplant.snapshot);
  const [items,setItems]=P.useState([]),[message,setMessage]=P.useState(''),alive=P.useRef(true);
  P.useEffect(()=>{alive.current=true;let serial=0;const refresh=async()=>{const n=++serial;try{const list=await __DonorLibraryF36.donorLibrary.list();if(alive.current&&n===serial)setItems(list);}catch(error){if(alive.current)setMessage("Library unavailable: "+String(error?.message??error));}};refresh();window.addEventListener('xensonar:donor-library-changed',refresh);return()=>{alive.current=false;window.removeEventListener('xensonar:donor-library-changed',refresh);};},[]);
@@ -2563,17 +2563,11 @@ function __DonorSelectorF315({onAudition}){
  const apply=async(id=selected)=>{if(!id)return !!runtime.model;try{await new Promise((resolve,reject)=>{const req={id,resolve,reject,handled:false};window.dispatchEvent(new CustomEvent('xensonar:forge:apply-library-donor',{detail:req}));if(!req.handled)reject(Error("Material Intake is unavailable."));});return true;}catch(error){if(alive.current&&error?.name!=='AbortError')setMessage("Error: "+String(error?.message??error));return false;}};
  const hear=async(kind)=>{
   setMessage('');
-  if((isSpectral||isPhrase)&&kind==='carrier'){
-   if(transport.phase==='playing'||transport.phase==='preparing')__ForgeTransportAccess.stop();
-   else __ForgeTransportAccess.activate();
+  if(rich){
+   __ForgeTransferTransport.toggle(kind==='sample'?'original':isSpectral?'spectral':'phrase');
    return;
   }
   try{
-   if(rich&&kind==='sample'){
-    if(runtime.phase==='playing'&&runtime.auditionKind==='sample')Vt.stop();
-    else await __playForgeTransferOriginal(input.passage,'sample');
-    return;
-   }
    const result=await onAudition?.(kind);
    if(result===false&&!Vt.getSnapshot().model&&runtime.phase!=='rendering'){
     const vs=Vt.getSnapshot(),rt=__ForgeDonorRoutingF317.getSnapshot();
@@ -2584,11 +2578,12 @@ function __DonorSelectorF315({onAudition}){
  const active=__ForgeDonorRoutingF317.activeId(),activeName=items.find(x=>x.id===active)?.name??(runtime.model?runtime.source?.fileName??"Current Sound Material Selection":"Current Purple Mask");
  const spectralPresetName=__ForgePassageImplant.presets.find(p=>p.id===spectralRecipe.preset)?.name??'Custom';
  const available=!rich||!!input.passage;
- const spectralBusy=isSpectral&&(transport.phase==='preparing'||transport.phase==='playing');
- const stoppable=busy||runtime.phase==='rendering'||runtime.phase==='playing'||spectralBusy;
- const figureRendering=isSpectral?transport.phase==='preparing':(runtime.phase==='rendering'&&runtime.auditionKind==='carrier');
- const figurePlaying=isSpectral?transport.phase==='playing':(runtime.phase==='playing'&&runtime.auditionKind==='carrier');
- const figurePercent=figureRendering?Math.max(2,Math.min(100,Math.round(((isSpectral?transport.progress:runtime.renderProgress)??0)*100))):0;
+ const transferBusy=rich&&transport.scope==='forge'&&transport.phase!=='idle';
+ const transferFigure=transferBusy&&transport.mode!=='original';
+ const stoppable=busy||runtime.phase==='rendering'||runtime.phase==='playing'||transferBusy;
+ const figureRendering=rich?transferFigure&&transport.phase==='preparing':(runtime.phase==='rendering'&&runtime.auditionKind==='carrier');
+ const figurePlaying=rich?transferFigure&&transport.phase==='playing':(runtime.phase==='playing'&&runtime.auditionKind==='carrier');
+ const figurePercent=figureRendering?Math.max(2,Math.min(100,Math.round(((rich?transport.progress:runtime.renderProgress)??0)*100))):0;
  return u.jsxs('div',{'data-synth-lab-donor-library':'true',className:'dw-inline-panel',children:[
   rich?u.jsx(__ForgeTransferSourcePicker,{input,mode:'compact'}):u.jsxs('div',{className:'dw-inline-field',children:[
    u.jsx('label',{htmlFor:'forge-donor-presets-f317',className:'dw-inline-label',children:"Saved Donor Selection"}),
@@ -2615,10 +2610,11 @@ function __DonorSelectorF315({onAudition}){
   u.jsx('div',{'data-forge-active-donor':'true',className:'dw-inline-meta',children:busy?routing.message:(rich?"":"Source: "+activeName+" · ")+(isSpectral?'Spectral: '+spectralPresetName:isPhrase?'Phrase Transfer':(recipeName||'Custom'))}),
   u.jsx(__F341WorkbenchEntry,{}),
   u.jsxs('div',{'data-forge-donor-audition-actions':'v1',className:'dw-inline-audition',children:[
-   u.jsx('button',{type:'button',disabled:busy||!available,'aria-pressed':runtime.phase==='playing'&&runtime.auditionKind==='sample',onClick:()=>void hear('sample'),className:'dw-inline-btn',children:"Listen to Sample"}),
+   u.jsx('button',{type:'button',disabled:busy||!available,'aria-pressed':rich?transferBusy&&transport.mode==='original'&&transport.phase==='playing':runtime.phase==='playing'&&runtime.auditionKind==='sample',onClick:()=>void hear('sample'),className:'dw-inline-btn',children:"Listen to Sample"}),
    u.jsxs('button',{type:'button',disabled:busy||!available,'aria-pressed':figurePlaying,'aria-busy':figureRendering,'aria-label':figureRendering?'Listen to Figure with Donor · Rendering '+figurePercent+'%':'Listen to Figure with Donor','data-donor-figure-render-percent':figureRendering?figurePercent:undefined,onClick:()=>void hear('carrier'),className:'dw-inline-btn dw-inline-btn-primary'+(figurePlaying?' is-playing':''),children:[figureRendering&&u.jsx('span',{'aria-hidden':'true',className:'dw-inline-progress',style:{width:figurePercent+'%'}}),u.jsx('span',{className:'dw-inline-btn-text',children:figurePlaying?'■ Stop Figure':isSpectral?'▶ Play Spectral Implant':'▶ Listen to Figure'})]}),
    stoppable&&u.jsx('button',{type:'button',onClick:()=>{__ForgeDonorRoutingF317.cancel();__ForgeTransportAccess.stop();},className:'dw-inline-btn dw-inline-btn-stop',children:busy||figureRendering?"Cancel":"Stop"})
   ]}),
+  rich?u.jsx(__ForgeTransferProgress,{state:transport,scope:'forge'}):null,
   (message||routing.message.startsWith('Fehler:')&&routing.message||runtime.error)&&u.jsx('div',{role:'alert',className:'dw-inline-alert',children:message||(routing.message.startsWith('Fehler:')?routing.message:'')||runtime.error})
  ]});
 }
@@ -4508,6 +4504,8 @@ function __useDonorWorkshopStore(){
 }
 function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  const listeningMode=__useForgeListeningMode();
+ const transport=__useForgeTransferTransport();
+ P.useEffect(()=>()=>{__ForgeTransferTransport.stop('workshop');},[]);
  const [workshopMode,setWorkshopMode]=P.useState(()=>{
   if(['timbre','phrase','spectral','dual'].includes(initialMode))return initialMode;
   if(listeningMode.value==='rich-transfer')return 'spectral';
@@ -4628,11 +4626,15 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
   pe.getState().setCarrierDonorV2DonorUseMode("timbre_projection");
  };
  const close=()=>{workbenchActivity.cancel(!!activity.current||["analyzing","rendering","playing"].includes(Vt.getSnapshot().phase)),__ForgeTransportAccess.stop(),onClose()};
- const stopPreview=()=>{workbenchActivity.cancel(!0);__ForgeTransportAccess.stop()};
+ const stopPreview=()=>{workbenchActivity.cancel(!0);if(!__ForgeTransferTransport.stop())__ForgeTransportAccess.stop()};
  P.useEffect(()=>workbench.subscribe(()=>{
-  if(activity.current?.kind==='preview'||Vt.getSnapshot().phase==='playing')stopPreview();
+  if(activity.current?.kind==='preview'||Vt.getSnapshot().phase==='playing'||__ForgeTransferTransport.snapshot().scope==='workshop')stopPreview();
  }),[workbench]);
  const preview=async()=>{
+  if(phraseMode){
+   __ForgeTransferTransport.toggle('phrase',{scope:'workshop',draft:{config:workbench.getConfig(),sound:workbench.getSound()}});
+   return;
+  }
   const id=workbenchActivity.begin("preview");
   if(null!==id)try{
    if(await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0))),!workbenchActivity.isCurrent(id))return;
@@ -4643,11 +4645,11 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  };
 
  const previewOriginal=async()=>{
+  if(phraseMode){__ForgeTransferTransport.toggle('original',{scope:'workshop'});return;}
   const id=workbenchActivity.begin("original");
   if(id===null)return;
   try{
-   if(phraseMode)await __playForgeTransferOriginal(passage);
-   else await S5e("original",()=>{});
+   await S5e("original",()=>{});
   }catch(error){workbenchActivity.error(id,error);}
   finally{workbenchActivity.finish(id);}
  };
@@ -4723,10 +4725,14 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
  const applyDisabled=spectralMode?false:dualMode?false:(!hybrid||busy||!!materialError);
  const applyLabel=spectralMode?"Activate Spectral & Return":phraseMode?"Activate Phrase & Return":dualMode?"Return to Forge":"Apply & Return to Forge";
 
+ const phraseAudition=transport.scope==='workshop'&&transport.mode==='phrase';
+ const phrasePreparing=phraseAudition&&transport.phase==='preparing';
+ const phrasePlaying=phraseAudition&&transport.phase==='playing';
  const transportBar=u.jsxs("div",{className:"dw-transport-bar",children:[
   u.jsxs("div",{className:"dw-transport-left",children:[
-   action("rendering"===runtime.phase?"Cancel Rendering":"playing"===runtime.phase?"■ Stop":previewPending?"Cancel…":hybridActive&&session.recipe.enabled&&session.recipe.amount>0?"▶ Listen to Combination":"▶ Listen to Figure",()=>previewPending||"rendering"===runtime.phase||"playing"===runtime.phase?stopPreview():void preview(),busy&&!previewPending&&"rendering"!==runtime.phase,{"data-f341-preview":"true",className:"dw-btn-primary"+("playing"===runtime.phase?" is-playing":"")}),
-   action("Listen to Original",()=>void previewOriginal(),busy||phraseMode&&!passage,{className:"dw-btn-secondary"}),
+   phraseMode?action(phrasePreparing?"Cancel Rendering":phrasePlaying?"■ Stop":"▶ Listen to Figure",
+    ()=>void preview(),false,{"aria-busy":phrasePreparing,className:"dw-btn-primary"}):action("rendering"===runtime.phase?"Cancel Rendering":"playing"===runtime.phase?"■ Stop":previewPending?"Cancel…":hybridActive&&session.recipe.enabled&&session.recipe.amount>0?"▶ Listen to Combination":"▶ Listen to Figure",()=>previewPending||"rendering"===runtime.phase||"playing"===runtime.phase?stopPreview():void preview(),busy&&!previewPending&&"rendering"!==runtime.phase,{"data-f341-preview":"true",className:"dw-btn-primary"+("playing"===runtime.phase?" is-playing":"")}),
+   action(phraseMode&&transport.scope==='workshop'&&transport.mode==='original'&&transport.phase!=='idle'?"Stop Original":"Listen to Original",()=>void previewOriginal(),busy||phraseMode&&!passage,{className:"dw-btn-secondary"}),
    timbreMode&&u.jsxs("label",{className:"dw-recipe-picker",children:[
     u.jsx("span",{className:"dw-field-label",children:"Recipe"}),
     u.jsx("select",{"aria-label":"Donor Workshop Preset",className:"dw-select",value:config.preset,onChange:e=>{
@@ -4797,7 +4803,8 @@ function __F341WorkbenchDialog({onClose:onClose,initialMode:initialMode=null}){
    "analyzing"===runtime.phase?u.jsxs("p",{role:"status",className:"f342-notice",children:["Analyzing new region · previous donor stays safe. ",action("Cancel",stopPreview)]}):null,
    selection?u.jsxs(u.Fragment,{children:[
     transportBar,
-    (()=>{const progress=__f344PreviewProgress(runtime,previewPending,planned,effectiveModel,body);return progress?u.jsxs("div",{className:"f344-inline-progress",role:"status","aria-live":"polite",children:[null!==progress.progress?u.jsx("progress",{max:1,value:progress.progress,"aria-label":"Donor render progress"}):null,u.jsx("span",{children:progress.text})]}):null})(),
+    phraseMode?u.jsx(__ForgeTransferProgress,{state:transport,scope:'workshop'}):null,
+    !phraseMode&&(()=>{const progress=__f344PreviewProgress(runtime,previewPending,planned,effectiveModel,body);return progress?u.jsxs("div",{className:"f344-inline-progress",role:"status","aria-live":"polite",children:[null!==progress.progress?u.jsx("progress",{max:1,value:progress.progress,"aria-label":"Donor render progress"}):null,u.jsx("span",{children:progress.text})]}):null})(),
     phraseMode?u.jsx(__F356GestaltPanel,{range:range,selection:selection,material:outputCurrent?output.material:planned}):(config.params.gestaltPilot?u.jsx(__F356GestaltPanel,{range:range,selection:selection,material:outputCurrent?output.material:planned}):materialMode&&u.jsx(__F356MaterialPanel,{range:range,selection:selection,material:outputCurrent?output.material:null})),
     timbreMode&&config.params.signaturePilot&&u.jsxs("div",{className:"f347-control-group",children:[u.jsx("h4",{children:"Donor signature · experiment"}),u.jsx("div",{className:"f341-controls",children:[u.jsx(__F341Control,controls.find(c=>"sourceSpectrum"===c.name)),u.jsx(__F341Control,controls.find(c=>"sourceMotion"===c.name)),u.jsx(__F341Control,controls.find(c=>"spectralCohesion"===c.name))]})]}),
     showOutput&&output?.mantle?u.jsxs("div",{className:"f341-output",children:[u.jsx("h3",{children:outputCurrent?hybridActive&&"SOURCE_PLUS_SYNTH"===artifact?.manifest.audioOrigin?"Donor + Cecilia · Rendered Spectrum":"Donor · Rendered Spectrum":"Previous Result · Press Listen to Refresh"}),u.jsx("canvas",{ref:outputCanvas,"data-output":"true","aria-label":"Spectrum of the rendered carrier-donor result"})]}):null,
