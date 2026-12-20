@@ -111,7 +111,73 @@ const setIconButtonContent=(el,iconKey,label,iconAfter=false)=>{
 const core=()=>root.__XenWaveCoreW01,dsp=()=>root.__XenWaveDSPW01;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),fmt=(v,n=3)=>Number(v||0).toFixed(n);
 function channels(asset){return asset?.channelCount>1&&asset.leftSamples?.length&&asset.rightSamples?.length?[asset.leftSamples,asset.rightSamples]:[asset?.monoSamples||asset?.leftSamples||new Float32Array()]}
-function peaks(asset,range,width){let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}const key=[range.startSec,range.durationSec,width].join(':');if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}const sr=asset.sampleRate,cs=channels(asset),start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);const result=cs.map(samples=>{const out=new Float32Array(width*2);for(let x=0;x<width;x++){let lo=0,hi=0;const a=start+Math.floor(x/width*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/width*span))),step=b-a>512?(b-a)>>8:1;for(let i=a;i<b;i+=step){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}out[x*2]=lo;out[x*2+1]=hi}return out});if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(key,result);return result}
+const peakMipCache=new WeakMap();
+function buildChannelMip(samples){
+ const n=samples.length;if(n<512)return null;
+ const len0=(n+255)>>8,l0=new Float32Array(len0*2);
+ for(let b=0;b<len0;b++){
+  const i0=b<<8,i1=Math.min(n,i0+256);let lo=Infinity,hi=-Infinity;
+  for(let i=i0;i<i1;i++){const v=samples[i]||0;if(v<lo)lo=v;if(v>hi)hi=v}
+  l0[b*2]=lo===Infinity?0:lo;l0[b*2+1]=hi===-Infinity?0:hi;
+ }
+ const len1=(len0+15)>>4,l1=new Float32Array(len1*2);
+ for(let b=0;b<len1;b++){
+  const j0=b<<4,j1=Math.min(len0,j0+16);let lo=Infinity,hi=-Infinity;
+  for(let j=j0;j<j1;j++){const a=l0[j*2],c=l0[j*2+1];if(a<lo)lo=a;if(c>hi)hi=c}
+  l1[b*2]=lo===Infinity?0:lo;l1[b*2+1]=hi===-Infinity?0:hi;
+ }
+ return {n,len0,l0,len1,l1};
+}
+function getAssetMips(asset,cs){
+ let mips=peakMipCache.get(asset);
+ if(!mips||mips.length!==cs.length||mips.some((m,i)=>m&&m.n!==cs[i].length)){
+  mips=cs.map(buildChannelMip);peakMipCache.set(asset,mips);
+ }
+ return mips;
+}
+function queryExactPeak(samples,mip,a,b,out,idx){
+ let lo=Infinity,hi=-Infinity;
+ const span=b-a;
+ if(!mip||span<512){
+  for(let i=a;i<b;i++){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}
+ }else{
+  const scanRaw=(s,e)=>{for(let i=s;i<e;i++){const y=samples[i]||0;if(y<lo)lo=y;if(y>hi)hi=y}};
+  const scanL0=(b0,b1)=>{const l0=mip.l0;for(let k=b0;k<b1;k++){const v0=l0[k*2],v1=l0[k*2+1];if(v0<lo)lo=v0;if(v1>hi)hi=v1}};
+  const b0Start=(a+255)>>8,b0End=b>>8;
+  if(b0Start<b0End){
+   scanRaw(a,b0Start<<8);
+   if(b0End-b0Start>=32){
+    const b1Start=(b0Start+15)>>4,b1End=b0End>>4;
+    if(b1Start<b1End){
+     scanL0(b0Start,b1Start<<4);
+     const l1=mip.l1;
+     for(let k=b1Start;k<b1End;k++){const v0=l1[k*2],v1=l1[k*2+1];if(v0<lo)lo=v0;if(v1>hi)hi=v1}
+     scanL0(b1End<<4,b0End);
+    }else scanL0(b0Start,b0End);
+   }else scanL0(b0Start,b0End);
+   scanRaw(b0End<<8,b);
+  }else scanRaw(a,b);
+ }
+ out[idx]=lo===Infinity?0:lo;out[idx+1]=hi===-Infinity?0:hi;
+}
+function peaks(asset,range,width){
+ let cache=peakCache.get(asset);if(!cache){cache=new Map();peakCache.set(asset,cache)}
+ const w=Math.max(1,Math.round(width));
+ const key=[range.startSec,range.durationSec,w].join(':');
+ if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}
+ const sr=asset.sampleRate,cs=channels(asset),mips=getAssetMips(asset,cs);
+ const start=Math.max(0,Math.floor(range.startSec*sr)),end=Math.min(cs[0].length,Math.ceil((range.startSec+range.durationSec)*sr)),span=Math.max(1,end-start);
+ const result=cs.map((samples,ci)=>{
+  const out=new Float32Array(w*2),mip=mips[ci];
+  for(let x=0;x<w;x++){
+   const a=start+Math.floor(x/w*span),b=Math.min(end,Math.max(a+1,start+Math.floor((x+1)/w*span)));
+   queryExactPeak(samples,mip,a,b,out,x*2);
+  }
+  return out;
+ });
+ if(cache.size>=12)cache.delete(cache.keys().next().value);
+ cache.set(key,result);return result;
+}
 /* WAVE-SPEC-01: view (Wave | Spectrum) and colour profiles, shared by every Wave Editor, remembered per browser */
 const VIEW_KEY='xensonar.waveEditor.view.v1';
 const viewPrefs=(()=>{const d={mode:'wave',wave:'classic',spectral:'turquoise',detailHeight:null,overviewScale:null,rangeUnit:'sec',goldenMoveMode:'mix',fxFocus:'morph',playMode:'play',exportFormat:'float32',exportScope:'full',editorOpen:false};try{const s=JSON.parse(root.localStorage?.getItem(VIEW_KEY)||'null');if(s&&typeof s==='object'){if(s.mode==='spectral')d.mode='spectral';if(typeof s.wave==='string')d.wave=s.wave;if(typeof s.spectral==='string')d.spectral=s.spectral;if(Number.isFinite(s.detailHeight)&&s.detailHeight>=124&&s.detailHeight<=900)d.detailHeight=Math.round(s.detailHeight);if(Number.isFinite(s.overviewScale)&&s.overviewScale>=0.3&&s.overviewScale<=1)d.overviewScale=clamp(Number(s.overviewScale),1/3,1);if(s.rangeUnit==='frame')d.rangeUnit='frame';if(['mix','insert-left','insert-right'].includes(s.goldenMoveMode))d.goldenMoveMode=s.goldenMoveMode;if(s.fxFocus==='scratch')d.fxFocus='scratch';if(s.playMode==='loop')d.playMode='loop';if(['float32','pcm24','pcm16','flac24','flac16'].includes(s.exportFormat))d.exportFormat=s.exportFormat;if(s.exportScope==='crop')d.exportScope='crop';if(typeof s.editorOpen==='boolean')d.editorOpen=s.editorOpen}}catch{}return d})();
@@ -129,13 +195,36 @@ function drawStereo(ctx,asset,range,width,height,gain=1,owner=null){
  let spectral=false;
  if(viewPrefs.mode==='spectral'&&spectralApi()){const who=owner||editor,detail=!!editor&&ctx.canvas===editor.options.detailCanvas;if(detail)editor.lastSpectralGain=gain;try{spectral=spectralApi().draw(ctx,asset,cs,range,width,height,gain,{profile:viewPrefs.spectral,onProgress:who?.specProgress,freqView:detail?editor.freqView:null/* vertical zoom: the Loop-Mask spectrum only */})}catch(error){console.warn('[Wave Editor W01] spectral view failed:',error)}}
  if(!spectral){
-  const ps=peaks(asset,range,width);
+  const sr=asset.sampleRate||48000,startF=Math.max(0,range.startSec*sr),spanF=Math.max(1e-6,range.durationSec*sr),spp=spanF/Math.max(1,width);
   ctx.fillStyle=prof.bg;ctx.fillRect(0,0,width,height);
-  for(let c=0;c<ps.length;c++){
-   const middle=lane*(c+.5),p=ps[c];
-   ctx.strokeStyle=c?prof.R:prof.L;ctx.lineWidth=1;ctx.beginPath();
-   for(let x=0;x<width;x++){ctx.moveTo(x+.5,middle-clamp(p[x*2+1]*gain,-1,1)*lane*.41);ctx.lineTo(x+.5,middle-clamp(p[x*2]*gain,-1,1)*lane*.41)}ctx.stroke();
-   ctx.strokeStyle=prof.mid;ctx.beginPath();ctx.moveTo(0,middle+.5);ctx.lineTo(width,middle+.5);ctx.stroke();
+  if(spp<1.5&&cs[0].length>=2){
+   // Sample-accurate continuous waveform polyline when zoomed to <= 1.5 samples/px
+   const i0=Math.max(0,Math.floor(startF)-1),i1=Math.min(cs[0].length-1,Math.ceil(startF+spanF)+1),drawDots=spp<0.2;
+   for(let c=0;c<cs.length;c++){
+    const middle=lane*(c+.5),samples=cs[c],col=c?prof.R:prof.L;
+    ctx.strokeStyle=prof.mid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,middle+.5);ctx.lineTo(width,middle+.5);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.beginPath();
+    for(let i=i0;i<=i1;i++){
+     const px=(i-startF)/spanF*width,py=middle-clamp((samples[i]||0)*gain,-1,1)*lane*.41;
+     if(i===i0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    if(drawDots){
+     ctx.fillStyle=col;
+     for(let i=i0;i<=i1;i++){
+      const px=(i-startF)/spanF*width,py=middle-clamp((samples[i]||0)*gain,-1,1)*lane*.41;
+      ctx.fillRect(px-1.5,py-1.5,3,3);
+     }
+    }
+   }
+  }else{
+   const ps=peaks(asset,range,width);
+   for(let c=0;c<ps.length;c++){
+    const middle=lane*(c+.5),p=ps[c];
+    ctx.strokeStyle=c?prof.R:prof.L;ctx.lineWidth=1;ctx.beginPath();
+    for(let x=0;x<width;x++){ctx.moveTo(x+.5,middle-clamp(p[x*2+1]*gain,-1,1)*lane*.41);ctx.lineTo(x+.5,middle-clamp(p[x*2]*gain,-1,1)*lane*.41)}ctx.stroke();
+    ctx.strokeStyle=prof.mid;ctx.beginPath();ctx.moveTo(0,middle+.5);ctx.lineTo(width,middle+.5);ctx.stroke();
+   }
   }
  }
  for(let c=0;c<cs.length;c++){
@@ -1372,7 +1461,7 @@ class Editor{
   }else run();
  }
  dispose(){if(this._strPlanTimer){clearTimeout(this._strPlanTimer);this._strPlanTimer=null}this.stopDetailRepair?.();this.detailCache=null;this.stopStructureTransfer?.();this.structureCache=null;releaseWavePreview(this);this.disposed=true;this.cancelAutoOpen();if(this._specProgress)spectralApi()?.removeOwner?.(this._specProgress);this.paint?.dispose();this.paint=null;this.detachPlayheadGeoObserver?.();globalThis.removeEventListener?.('xensonar:mask-undo-push',this.onMaskUndoPush);this.stopBluePan();this.stopRangeStep();root.removeEventListener('blur',this.bluePanStopOnBlur);document.removeEventListener('visibilitychange',this.bluePanStopOnVisibility);this.scratchPeakAsset=null;this.clearP5Warning();this.eqUnsubscribe?.();this.vstUnsubscribe?.();this.vstRackUnsubscribe?.();this.releaseOfflineEQState();this.closeSendPopover();this.closeMixPane();this.abort();this.stopAudio();this.close({persist:false});this.closeMenu();this.cancelEditGesture?.();this.goldenInsertEdgeEl?.remove();this.goldenInsertEdgeEl=null;this.launch?.remove();this.launchClose?.remove();this.bindMeterCanvas(null);for(const canvas of [this.options.overviewCanvas,this.options.detailCanvas])if(canvas){canvas.removeEventListener('pointerdown',this.channelPointerDown,true);canvas.removeEventListener('pointermove',this.hoverPointerMove,true);canvas.removeEventListener('pointerleave',this.hoverPointerLeave,true);canvasOwners.delete(canvas);delete canvas.dataset.xweHoverHit}
- this.options.detailCanvas.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
+ this.options.detailCanvas?.removeEventListener('pointerdown',this.editPointerDown,true);this.options.detailCanvas?.removeEventListener('dblclick',this.goldenDoubleClick,true);this.options.detailCanvas?.removeEventListener('pointermove',this.detailResizeMove,true);this.options.detailCanvas?.removeEventListener('pointerdown',this.detailResizeDown,true);this.options.detailCanvas?.removeEventListener('contextmenu',this.context);if(this.options.overviewCanvas){this.options.overviewCanvas.removeEventListener('pointermove',this.overviewResizeMove,true);this.options.overviewCanvas.removeEventListener('pointerdown',this.overviewResizeDown,true);this.options.overviewCanvas.removeEventListener('dblclick',this.overviewResizeDblClick,true);this.options.overviewCanvas.removeEventListener('contextmenu',this.context)}this.listenKeys(false)}
  /* FORGE-SLEEP-01: the editor's document listeners exist only while the Forge is the shown room. Parked (another room shown) it owns no key and no pointer: Backspace = octave hold in the Live Room, Delete/Backspace in Nodal/Multitrack belong to those rooms */
  listenKeys(on){on=!!on;if(this.keysOn===on)return;this.keysOn=on;const m=on?'addEventListener':'removeEventListener';document[m]('keydown',this.key,true);document[m]('pointerdown',this.keyZone,true);this.paint?.listenKeys?.(on)/* the spectral tools' keys sleep with the editor */}
  setAwake(on){this.listenKeys(on);if(on){this.scheduleAutoOpen();return}this.cancelAutoOpen();this.pointerOwnsKeys=false;this.cancelEditGesture?.();this.closeMenu();this.closeSendPopover();this.closeMixPane();this.paint?.closeDonorPopover?.();this.paint?.closeStampPerspective?.();this.paint?.closeLoupePopover?.();this.stopBluePan();this.stopRangeStep();root.__XenWaveGoldenFx?.stop();this.stopAudio();releaseWavePreview(this)}
@@ -3757,9 +3846,9 @@ class Editor{
    if(!useXS&&s<1-1e-6)data=await resample(data);
    if(this.doc!==doc)throw Error('the audio changed while rendering; nothing was applied');
    const newLen=Math.max(1,Math.round(L*s)),off=Math.round(PAD*s),F=Math.min(Math.round(.005*sr),newLen>>2,L>>2);
-   const channels=doc.channels.map((orig,c)=>{const k=picked.indexOf(c);if(k<0)return orig;const out=new Float32Array(doc.frames-L+newLen),part=data[k].subarray(off,off+newLen);out.set(orig.subarray(0,a));out.set(part,a);out.set(orig.subarray(b),a+newLen);
-    if(a>0)for(let i=0;i<F;i++){const u=(i+.5)/F;out[a+i]=orig[a+i]*(1-u)+out[a+i]*u}
-    if(b<doc.frames)for(let i=0;i<F;i++){const u=(i+.5)/F,at=a+newLen-F+i;out[at]=out[at]*(1-u)+orig[b-F+i]*u}
+   const channels=doc.channels.map((orig,c)=>{const k=picked.indexOf(c);if(k<0)return orig;const chData=data[k],chOff=Math.min(Math.max(0,off),Math.max(0,chData.length-newLen)),part=chData.subarray(chOff,Math.min(chData.length,chOff+newLen));const out=new Float32Array(doc.frames-L+newLen);out.set(orig.subarray(0,a));out.set(part,a);if(part.length<newLen){const hold=part.length?part[part.length-1]:0;out.fill(hold,a+part.length,a+newLen)}out.set(orig.subarray(b),a+newLen);
+    if(a>0)for(let i=0;i<F;i++){const u=.5-.5*Math.cos(Math.PI*(i+.5)/F);out[a+i]=orig[a+i]*(1-u)+out[a+i]*u}
+    if(b<doc.frames)for(let i=0;i<F;i++){const u=.5-.5*Math.cos(Math.PI*(i+.5)/F),at=a+newLen-F+i;out[at]=out[at]*(1-u)+orig[b-F+i]*u}
     return out});
    const edited=core().commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:sr,selection:{start:a,end:a+newLen}},{label:'pitch / time'});
    const cents=1200*Math.log2(p),what=(Math.abs(p-1)>=1e-6?'pitch '+(cents>=0?'+':'')+fmt(cents,1)+' cents (× '+fmt(p,4)+')':'')+(Math.abs(p-1)>=1e-6&&Math.abs(s-1)>=1e-6?', ':'')+(Math.abs(s-1)>=1e-6?'length × '+fmt(s,4)+' ('+fmt(L/sr,2)+' → '+fmt(newLen/sr,2)+' s, pitch kept)':'');
@@ -5219,10 +5308,10 @@ class Editor{
  async readProject(file){if(!file)return;if(this.warnUnappliedFx('Load Project'))return;if(!await this.commitPendingSpectral('Load Project'))return;try{const next=core().decodeProject(await file.arrayBuffer());await this.publish(next,'Project file loaded')}catch(error){this.setStatus(error.message)}}
  async savePreset(){if(this.nodes.some(n=>n.type==='liveRoomEQ')){this.setStatus('Live-Room EQ: Apply / Bake before saving the chain preset. Offline curves must not be silently omitted.');return}const wp=root.__XenDesktop?.wavePlugin;if(wp?.getState){for(const n of this.nodes){if(n.type==='vstPlugin'&&n.vstStageKey){try{const st=await wp.getState(n.vstStageKey);if(st?.ok&&st.open&&typeof st.stateB64==='string'){n.vstStateB64=st.stateB64;if(st.stateVersion)n.vstStateRev=Number(st.stateVersion)}}catch{}}}}const preset={version:'xen-wave-chain-w01',sampleRate:this.doc.sampleRate,origin:this.doc.selection.start,nodes:this.nodes};this.download(new Blob([JSON.stringify(preset,null,2)],{type:'application/json'}),'XenSonar_W01_Effect Chain.json');this.setStatus('Effect chain saved with absolute automation frames.')}
  loadPreset(){this.presetInput.click()}
- async readPreset(file){if(!file)return;if(this.warnUnappliedFx('Load Chain Preset'))return;if(!await this.commitPendingSpectral('Load Chain Preset'))return;try{const p=JSON.parse(await file.text());if(p.version!=='xen-wave-chain-w01'||!Array.isArray(p.nodes))throw Error('Not a W01 effect-chain preset.');const rate=this.doc.sampleRate/(p.sampleRate||this.doc.sampleRate),offset=this.doc.selection.start-(p.origin||0)*rate,allowed=new Set(selectableEffects().map(x=>x.type));this.releaseOfflineEQState();this.nodes=p.nodes.filter(n=>allowed.has(n.type)).map(n=>{const id=(n.type==='vstPlugin'?'vst-':'fx-')+(++serial);return {...n,id,...(n.type==='vstPlugin'?{vstStageKey:'waveVst:'+this.doc.id+':'+id,vstStateRev:1}:{}),targetRange:{start:clamp(Math.round(n.targetRange.start*rate+offset),0,this.doc.frames-1),end:clamp(Math.round(n.targetRange.end*rate+offset),1,this.doc.frames)},automation:Object.fromEntries(Object.entries(n.automation||{}).map(([key,lane])=>[key,{...lane,points:lane.points.map(q=>({...q,frame:Math.round(q.frame*rate+offset)}))}]))}});this.activeNode=this.nodes[0]?.id;this.invalidate();this.refresh();this.setStatus('Chain preset aligned to the current selection.')}catch(error){this.setStatus(error.message)}}
+ async readPreset(file){if(!file)return;if(this.warnUnappliedFx('Load Chain Preset'))return;if(!await this.commitPendingSpectral('Load Chain Preset'))return;try{const p=JSON.parse(await file.text());if(!p||typeof p!=='object'||p.version!=='xen-wave-chain-w01'||!Array.isArray(p.nodes))throw Error('Not a W01 effect-chain preset.');const srcRate=Number(p.sampleRate)>0?Number(p.sampleRate):this.doc.sampleRate,rate=this.doc.sampleRate/srcRate,origin=Number.isFinite(Number(p.origin))?Number(p.origin):0,offset=this.doc.selection.start-origin*rate,allowed=new Set(selectableEffects().map(x=>x.type)),maxF=this.doc.frames;this.releaseOfflineEQState();this.nodes=p.nodes.filter(n=>n&&typeof n==='object'&&allowed.has(n.type)).map(n=>{const id=(n.type==='vstPlugin'?'vst-':'fx-')+(++serial);const rawS=Number.isFinite(Number(n.targetRange?.start))?Number(n.targetRange.start):origin,rawE=Number.isFinite(Number(n.targetRange?.end))?Number(n.targetRange.end):(rawS+Math.max(1,this.doc.selection.end-this.doc.selection.start));const tStart=clamp(Math.round(rawS*rate+offset),0,Math.max(0,maxF-1)),tEnd=clamp(Math.round(rawE*rate+offset),Math.min(maxF,tStart+1),maxF);const auto={};if(n.automation&&typeof n.automation==='object'){for(const [key,lane] of Object.entries(n.automation)){if(!lane||!Array.isArray(lane.points)||!lane.points.length)continue;const mapped=lane.points.filter(q=>q&&Number.isFinite(Number(q.frame))&&Number.isFinite(Number(q.value))).map(q=>({...q,frame:clamp(Math.round(Number(q.frame)*rate+offset),0,maxF),value:Number(q.value)})).sort((a,b)=>a.frame-b.frame);const dedup=[];for(const pt of mapped){if(dedup.length&&dedup[dedup.length-1].frame===pt.frame)dedup[dedup.length-1]=pt;else dedup.push(pt)}if(dedup.length)auto[key]={...lane,points:dedup}}}return {...n,id,...(n.type==='vstPlugin'?{vstStageKey:'waveVst:'+this.doc.id+':'+id,vstStateRev:1}:{}),targetRange:{start:tStart,end:tEnd},automation:auto}});this.activeNode=this.nodes[0]?.id;this.invalidate();this.refresh();this.setStatus('Chain preset aligned to the current selection.')}catch(error){this.setStatus(error.message)}}
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}
-root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;spectralApi()?.setPaused?.(!forgeAwake);for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},/* STAB-02: an edit is being computed in slices (autosaves wait for it: no full-size save copy next to the edit's own) */anyEditing(){for(const e of liveEditors)if(e.editBusy)return true;return false},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},editorOpenPref(){return !!viewPrefs.editorOpen},version:'W15-mixpaste-perchannel-percent'});
+root.__XenWaveUIW01=Object.freeze({attach,setAwake(on){forgeAwake=!!on;spectralApi()?.setPaused?.(!forgeAwake);for(const e of liveEditors)e.setAwake(forgeAwake)},stopAllAudio(){for(const e of liveEditors){try{e.stopAudio()}catch{}try{e.paint?.loupeStop?.()}catch{}}},/* STAB-02: an edit is being computed in slices (autosaves wait for it: no full-size save copy next to the edit's own) */anyEditing(){for(const e of liveEditors)if(e.editBusy)return true;return false},anyPlaying(){for(const e of liveEditors)if(e.audioNode)return true;return false},peaks,drawStereo,clockLabel,parseInterval,enabled(canvas){const e=instances.get(canvas);return !!(e?.enabled&&e?.overlay)},anyOpen(){for(const e of liveEditors)if(e.overlay)return true;return false},open(canvas){instances.get(canvas)?.open()},getEditor(canvas){return instances.get(canvas)},drawEditSelection(ctx,canvas,view,width,height){instances.get(canvas)?.drawEditOverlay(ctx,view,width,height)},viewMode(){return viewPrefs.mode},spectralProfile(){return viewPrefs.spectral},editorOpenPref(){return !!viewPrefs.editorOpen},version:'W15-mixpaste-perchannel-percent'});
 })(globalThis);
 globalThis.__XenWaveUIW01;

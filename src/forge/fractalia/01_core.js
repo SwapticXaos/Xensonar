@@ -49,7 +49,8 @@ function createFractaliaCore({resolution='standard'}={}){
     }
    }
   }else for(let x=0;x<COLUMNS;x++)for(const t of tracks){const s=t.at((x+.5)/COLUMNS*durationSec),v=clamp(s?.gain);if(v<=0)continue;const p=clamp(Math.log2(Math.max(20,s.hz||220)/20)/Math.log2(1000))*(ROWS-1),i=Math.floor(p);field[x*ROWS+i]+=v*v*(1-(p-i));if(i+1<ROWS)field[x*ROWS+i+1]+=v*v*(p-i)}
-  const maximum=Math.max(...field);if(maximum<=1e-16)throw Error('Draw or import a sound-colour template first');
+  let maximum=-Infinity;for(let i=0;i<field.length;i++)if(field[i]>maximum)maximum=field[i];
+  if(maximum<=1e-16)throw Error('Draw or import a sound-colour template first');
   return material({schema:'xensonar.fractalia-material',version:3,columns:COLUMNS,rows:ROWS,field:Array.from(field,v=>v/maximum),silent:false});
  }
  function example(kind){
@@ -75,7 +76,7 @@ function createFractaliaCore({resolution='standard'}={}){
  function sample(table,phase){const pos=wrap(phase)*table.length,i=Math.floor(pos),f=pos-i;return lerp(table[i],table[(i+1)%table.length],f)}
  const sine=Float32Array.from({length:4096},(_,i)=>Math.sin(TAU*i/4096));
  function groupsFor(profile){
-  const groups=[];let current=null;const threshold=Math.max(...profile)*1e-4;
+  const groups=[];let current=null,pMax=-Infinity;for(let y=0;y<profile.length;y++)if(profile[y]>pMax)pMax=profile[y];const threshold=pMax*1e-4;
   // Faint inter-band tails stay in the fully integrated harmonic spectrum.
   // Thresholding here only locates resolved regions for the eight modal voices.
   for(let y=0;y<ROWS;y++){if(profile[y]<=threshold){current=null;continue}if(!current){current={from:y,to:y,mass:0,moment:0};groups.push(current)}current.to=y;current.mass+=profile[y];current.moment+=profile[y]*y}
@@ -99,7 +100,8 @@ function createFractaliaCore({resolution='standard'}={}){
     // The exact spacing is additionally retained by the modal bank below.
     amplitudes[lo]+=energy*(1-f);amplitudes[lo+1]+=energy*f;mass+=energy;
    }
-   levels.push(Math.sqrt(mass/Math.max(1e-20,Math.max(...d.profile))));
+   let dMax=1e-20;for(let y=0;y<d.profile.length;y++)if(d.profile[y]>dMax)dMax=d.profile[y];
+   levels.push(Math.sqrt(mass/dMax));
    const re=new Float64Array(SIZE),im=new Float64Array(SIZE);
    for(let h=1;h<=512;h++){
     let a=Math.sqrt(amplitudes[h])*Math.pow(h,-(.08+(1-p.brightness)*.25));
@@ -108,7 +110,7 @@ function createFractaliaCore({resolution='standard'}={}){
     phases[h]=(.25+d.roughness*.7)*Math.sin(h*(.6+d.width*8)+s*.14*p.motion);
     re[h]=re[SIZE-h]=a*Math.sin(phases[h]);im[h]=-a*Math.cos(phases[h]);im[SIZE-h]=-im[h];
    }
-   fft(re,im,true);const maximum=Math.max(1e-12,...re.map(Math.abs)),wave=Float64Array.from(re,v=>v/maximum);
+   fft(re,im,true);let maximum=1e-12;for(let i=0;i<re.length;i++){const av=Math.abs(re[i]);if(av>maximum)maximum=av}const wave=Float64Array.from(re,v=>v/maximum);
    // Recursive phase folds process the material waveform itself. A bounded
    // parallel share of the original excitation survives every fold stage.
    for(let i=0;i<SIZE;i++){const phase=i/SIZE;let v=wave[i];for(let depth=0;depth<p.depth;depth++){

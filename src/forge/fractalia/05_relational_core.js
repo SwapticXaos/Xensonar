@@ -37,7 +37,8 @@ function createFractaliaInstrumentCore({resolution='standard'}={}) {
    }
    if(x%16===15)await new Promise(r=>setTimeout(r,0));
   }
-  const maximum=Math.max(...field);if(maximum<=1e-16)throw Error('Draw or import a sound-colour template first');check();
+  let maximum=-Infinity;for(let i=0;i<field.length;i++)if(field[i]>maximum)maximum=field[i];
+  if(maximum<=1e-16)throw Error('Draw or import a sound-colour template first');check();
   return f3.material({schema:'xensonar.fractalia-material',version:3,columns:C,rows:R,field:Array.from(field,v=>v/maximum),silent:false});
  }
  function point(points,u) {const pos=clamp(u)*(points.length-1),a=Math.floor(pos),b=Math.min(points.length-1,a+1),t=pos-a;const out={};for(const k of ['center','width','mass','near','branch','bend'])out[k]=lerp(points[a][k],points[b][k],t);return out}

@@ -4841,8 +4841,9 @@ class SpectralPaint{
    /* centroid of the polygon (area-weighted), in frames / u */
    let A=0,cf=0,cu=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],cr=a.frame*b.u-b.frame*a.u;A+=cr;cf+=(a.frame+b.frame)*cr;cu+=(a.u+b.u)*cr}
    if(Math.abs(A)>1e-12){cf/=3*A;cu/=3*A}else{cf=pts.reduce((v,q)=>v+q.frame,0)/pts.length;cu=pts.reduce((v,q)=>v+q.u,0)/pts.length}
-   const fr=pts.map(q=>q.frame),us=pts.map(q=>q.u);
-   this.cloneLasso={lane:tr.lane,pts:pts.map(q=>({frame:q.frame,u:q.u})),cf,cu,f0:Math.min(...fr),f1:Math.max(...fr),u0:Math.min(...us),u1:Math.max(...us)};
+   let f0=Infinity,f1=-Infinity,u0=Infinity,u1=-Infinity;
+   for(let i=0;i<pts.length;i++){const q=pts[i];if(q.frame<f0)f0=q.frame;if(q.frame>f1)f1=q.frame;if(q.u<u0)u0=q.u;if(q.u>u1)u1=q.u}
+   this.cloneLasso={lane:tr.lane,pts:pts.map(q=>({frame:q.frame,u:q.u})),cf,cu,f0,f1,u0,u1};
    const sr=this.ed.doc.sampleRate;
    this.notice('Lasso set ('+((this.cloneLasso.f1-this.cloneLasso.f0)/sr).toFixed(2)+' s · '+Math.round(P().uToHz(this.cloneLasso.u0,sr))+'–'+Math.round(P().uToHz(this.cloneLasso.u1,sr))+' Hz) — click where the copy should go (hold and drag to place it) · Alt-drag: a new lasso · right-click: clear.',4200);
    this.requestDraw()};
@@ -4854,7 +4855,9 @@ class SpectralPaint{
  cloneLassoMask(L,g,chans){
   const s=this.session,core=P(),R=core.ROWS,HOP=core.HOP,M=s.lay.frames,F=s.fields;
   const col=f=>(f-(s.lay.first+core.N/2))/HOP,pc=L.pts.map(q=>[col(q.frame),q.u*(R-1)]);
-  const c0=Math.max(0,Math.floor(Math.min(...pc.map(q=>q[0])))),c1=Math.min(M-1,Math.ceil(Math.max(...pc.map(q=>q[0])))),r0=Math.max(0,Math.floor(Math.min(...pc.map(q=>q[1])))),r1=Math.min(R-1,Math.ceil(Math.max(...pc.map(q=>q[1]))));
+  let minC=Infinity,maxC=-Infinity,minR=Infinity,maxR=-Infinity;
+  for(let i=0;i<pc.length;i++){const qc=pc[i][0],qr=pc[i][1];if(qc<minC)minC=qc;if(qc>maxC)maxC=qc;if(qr<minR)minR=qr;if(qr>maxR)maxR=qr}
+  const c0=Math.max(0,Math.floor(minC)),c1=Math.min(M-1,Math.ceil(maxC)),r0=Math.max(0,Math.floor(minR)),r1=Math.min(R-1,Math.ceil(maxR));
   if(c0>c1||r0>r1)return null;
   const sx=HOP/g.framesPerPx,sy=1/((R-1)*g.uPerPx),feather=2+(1-(this.profile==='hard'?1:this.hardness))*18,w=c1-c0+1,h=r1-r0+1,n=pc.length;
   const P2=pc.map(q=>[q[0]*sx,q[1]*sy]),base=new Float32Array(w*h);
@@ -7207,6 +7210,9 @@ class SpectralPaint{
   this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);this._draggingOpacityLayerId=null;
   this._clearSpaceClickGuard?.();
   if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
+  if(this.frame){root.cancelAnimationFrame?.(this.frame);this.frame=0}
+  if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
+  if(this._curFrame){root.cancelAnimationFrame?.(this._curFrame);this._curFrame=0}
   if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0;void this.flushAutoSaveDraft?.()}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this._layerOpacityTimer){root.clearTimeout(this._layerOpacityTimer);this._layerOpacityTimer=0}

@@ -495,16 +495,19 @@ function createWaveRepair(){
     // attacks. Mean centering removes a stationary background, and
     // normalization makes the search independent of mastering gain.
     function score(start,end,step){
-      const rate=(end-start)/span;
+      const rate=(end-start)/span, envMax=b.env.length-1, riseMax=b.rise.length-1;
+      if(envMax<1||riseMax<0)return -1;
       let x=0,y=0,xx=0,yy=0,xy=0,n=0,uv=0,uu=0,vv=0;
       for(let i=5;i<a.env.length-5;i+=step){
-        const t=start+rate*(i+.5)-.5,j=Math.floor(t),f=t-j;
+        const t=clamp(start+rate*(i+.5)-.5,0,envMax);
+        const j=Math.min(envMax-1,Math.floor(t)),f=t-j;
         const p=a.env[i],q=b.env[j]+f*(b.env[j+1]-b.env[j]);
         x+=p;y+=q;xx+=p*p;yy+=q*q;xy+=p*q;n++;
       }
+      if(!n)return -1;
       for(const i of anchors){
-        const j=Math.round(start+rate*(i+.5)-.5),u=a.rise[i];
-        const v=Math.max(b.rise[j-1],b.rise[j],b.rise[j+1]);
+        const j=clamp(Math.round(start+rate*(i+.5)-.5),0,riseMax),u=a.rise[i];
+        const v=Math.max(b.rise[Math.max(0,j-1)],b.rise[j],b.rise[Math.min(riseMax,j+1)]);
         uv+=u*v;uu+=u*u;vv+=v*v;
       }
       const corr=(xy-x*y/n)/Math.sqrt(Math.max(1e-20,(xx-x*x/n)*(yy-y*y/n)));
@@ -637,8 +640,10 @@ function createWaveRepair(){
     }
     // Four-point cubic interpolation for fractional periods.
     function read(x,t){
-      const i=Math.floor(t),u=t-i;
-      const a=x[i-1],b=x[i],c=x[i+1],d=x[i+2];
+      const last=x.length-1;
+      if(last<0)return 0;
+      const tc=clamp(t,0,last), i=Math.floor(tc), u=tc-i;
+      const a=x[Math.max(0,i-1)], b=x[i], c=x[Math.min(last,i+1)], d=x[Math.min(last,i+2)];
       return b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)));
     }
     function predict(group){
@@ -778,7 +783,7 @@ function createWaveRepair(){
     });
     if(clarity||tone){
       const fft=fftApi(),N=sr>=80000?4096:2048,H=N/4,K=N/2+1;
-      const win=Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(TAU*i/N));
+      const win=typeof fft.hann==='function'?fft.hann(N,'periodic0'):Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(TAU*i/N));
       const acc=out.map(()=>new Float32Array(len)),weights=new Float32Array(len);
       const bins=Array.from({length:Math.max(C,reference?.length||0)},()=>({r:new Float64Array(N),i:new Float64Array(N)}));
       const bands=[0,250,750,2000,5000,10000].filter(f=>f<sr*.43).map(f=>Math.round(f*N/sr));
@@ -846,7 +851,7 @@ function createWaveRepair(){
         }
         if(p>=0&&p%(64*H)===0)progress?.(p/len);
       }
-      for(let c=0;c<C;c++)for(let j=0;j<len;j++)out[c][j]=acc[c][j]/weights[j];
+      for(let c=0;c<C;c++)for(let j=0;j<len;j++)if(weights[j]>1e-12)out[c][j]=acc[c][j]/weights[j];
     }
     // Link headroom across channels. Interpolate between block boundaries
     // using the lower gain of both neighbouring blocks at each boundary.

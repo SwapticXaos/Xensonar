@@ -228,6 +228,36 @@
       const states=initialStates||Array.from({length:stages},()=>data.map(()=>[0,0]));
       const n=data[0].length;
       let coeffs=stageCoeffs(node,ev.frequency(start),ev.q(start),ev.gainDb?ev.gainDb(start):0,stages);
+      const isStatic=!node.automation?.frequency&&!node.automation?.q&&!node.automation?.gainDb;
+      if(isStatic) {
+        if(stages===1) {
+          const co=coeffs[0], b0=co[0], b1=co[1], b2=co[2], a1=co[3], a2=co[4];
+          for(let c=0;c<data.length;c++) {
+            const ch=data[c], st=states[0][c];
+            let z0=st[0], z1=st[1];
+            for(let i=0;i<n;i++) {
+              const x=ch[i], y=b0*x+z0;
+              z0=b1*x-a1*y+z1; z1=b2*x-a2*y;
+              ch[i]=y;
+            }
+            st[0]=z0; st[1]=z1;
+          }
+        } else {
+          for(let c=0;c<data.length;c++) {
+            const ch=data[c];
+            for(let i=0;i<n;i++) {
+              let x=ch[i];
+              for(let s=0;s<stages;s++) {
+                const co=coeffs[s], st=states[s][c], y=co[0]*x+st[0];
+                st[0]=co[1]*x-co[3]*y+st[1]; st[1]=co[2]*x-co[4]*y;
+                x=y;
+              }
+              ch[i]=x;
+            }
+          }
+        }
+        return states;
+      }
       for(let i=0;i<n;) {
         const count=Math.min(16,n-i), at=start+i+count;
         const targets=stageCoeffs(node,ev.frequency(at),ev.q(at),ev.gainDb?ev.gainDb(at):0,stages);
@@ -331,9 +361,17 @@
         const winLen=look+1;
         let winSum=winLen, gain=1;
         for(let i=0;i<n;i++) {
-          const leaving=i-winLen>=0?minGain[i-winLen]:1;
-          winSum+=minGain[i]-leaving;
-          const target=Math.min(1,winSum/winLen);
+          if(i>0&&(i&65535)===0) {
+            // Re-anchor running moving-average sum periodically to prevent float64 cancellation drift
+            let s=0;
+            const lo=i-winLen+1;
+            for(let k=lo;k<=i;k++) s+=k>=0?minGain[k]:1;
+            winSum=s;
+          } else {
+            const leaving=i-winLen>=0?minGain[i-winLen]:1;
+            winSum+=minGain[i]-leaving;
+          }
+          const target=Math.max(0,Math.min(1,winSum/winLen));
           const release=Math.exp(-1/(sampleRate*ev.releaseMs(start+i)/1000));
           gain=target<gain?target:target+(gain-target)*release;
           if(gain>reqGain[i]) gain=reqGain[i];
@@ -428,7 +466,13 @@
       const buffers=Array.from({length:Math.max(C,mod?C:2)},()=>new Float64Array(bufLen));
       const lpState=new Float64Array(2), hpPrevX=new Float64Array(2), hpPrevY=new Float64Array(2);
       const modHpCoeff=Math.exp(-TAU*(flanger?90:120)/sampleRate);
-      let phase=0, lastTone=-1, lastLow=-1, toneA=0, lowA=0;
+      let p0=0, p1=1.5707963267948966, p2=3.141592653589793, p3=4.71238898038469;
+      let lastTone=-1, lastLow=-1, toneA=0, lowA=0;
+      // C1-continuous soft-knee saturation above 1.0 toward ceiling 1.5 (zero step clicks)
+      const softLimit=w=>{
+        const a=Math.abs(w);
+        return a<=1.0?w:(w<0?-1:1)*(1.0+0.5*Math.tanh((a-1.0)*2.0));
+      };
       for(let i=0;i<n;i++) {
         const frame=start+i, base=ev.delayMs(frame)*sampleRate/1000, depth=mod?ev.depthMs(frame)*sampleRate/1000:0, feedback=ev.feedback(frame), wet=ev.wet(frame);
         const cursor=i%bufLen;
@@ -452,9 +496,7 @@
           const fbR=hpR*(1-pp)+hpL*pp;
           const sendL=pp>0?(inL*(1-pp*0.5)+inR*pp*0.5):inL;
           const sendR=pp>0?(inR*(1-pp)):inR;
-          let wL=sendL+feedback*fbL, wR=sendR+feedback*fbR;
-          if(Math.abs(wL)>1.2) wL=Math.tanh(wL*0.8)/0.8;
-          if(Math.abs(wR)>1.2) wR=Math.tanh(wR*0.8)/0.8;
+          const wL=softLimit(sendL+feedback*fbL), wR=softLimit(sendR+feedback*fbR);
           buffers[0][cursor]=wL;
           buffers[1][cursor]=wR;
           if(C>1) {
@@ -468,21 +510,27 @@
             const ring=buffers[c], x=data[c][i], offset=c*1.04719755;
             let y=0;
             if(chorus) {
-              // 4 quadrature cubic-interpolated voices per channel for lush, alias-free width
-              const t0=Math.max(1,base+depth*Math.sin(phase+offset));
-              const t1=Math.max(1,base+depth*Math.sin(phase*1.11+1.5707963+offset));
-              const t2=Math.max(1,base+depth*Math.sin(phase*0.89+3.1415927+offset));
-              const t3=Math.max(1,base+depth*Math.sin(phase*1.23+4.7123890+offset));
+              // 4 quadrature cubic-interpolated voices with independent wrapped phases (click-free across cycles)
+              const t0=Math.max(1,base+depth*Math.sin(p0+offset));
+              const t1=Math.max(1,base+depth*Math.sin(p1+offset));
+              const t2=Math.max(1,base+depth*Math.sin(p2+offset));
+              const t3=Math.max(1,base+depth*Math.sin(p3+offset));
               y=0.25*(cubicRead(ring,cursor-t0)+cubicRead(ring,cursor-t1)+cubicRead(ring,cursor-t2)+cubicRead(ring,cursor-t3));
             } else {
-              const time=Math.max(1,base+depth*Math.sin(phase+offset));
+              const time=Math.max(1,base+depth*Math.sin(p0+offset));
               y=cubicRead(ring,cursor-time);
             }
             const fbHp=modHpCoeff*(hpPrevY[c]+y-hpPrevX[c]); hpPrevX[c]=y; hpPrevY[c]=fbHp;
             ring[cursor]=x+feedback*fbHp;
             data[c][i]=x*(1-wet)+y*wet;
           }
-          phase=(phase+TAU*ev.rateHz(frame)/sampleRate)%TAU;
+          const dp=TAU*ev.rateHz(frame)/sampleRate;
+          p0=(p0+dp)%TAU;
+          if(chorus) {
+            p1=(p1+dp*1.11)%TAU;
+            p2=(p2+dp*0.89)%TAU;
+            p3=(p3+dp*1.23)%TAU;
+          }
         }
       }
     }
@@ -786,6 +834,7 @@
       const dl=[Math.round(0.11*sampleRate*(1+(1-M.stereo)*.2)),Math.round(0.16*sampleRate)],ring=[new Float64Array(dl[1]+2),new Float64Array(dl[1]+2)],tone=[0,0];let pos=0;
       const mult=[1,1.5,2.05,2.8];let pS=.5,fS=0,cS=1000,prevR=0;
       const run=(co,s,o,x)=>{const y=co[0]*x+co[1]*s[o]+co[2]*s[o+1]-co[3]*s[o+2]-co[4]*s[o+3];s[o+1]=s[o];s[o]=x;s[o+3]=s[o+2];s[o+2]=y;return y};
+      const wetIn=new Float64Array(C);
       for(let b=0;b<blocks;b++){const frame=start+b*B,fol=ev.follow(frame),amount=ev.wet(frame),crystal=ev.crystal(frame),fr=ev.fracture(frame),weave=ev.weave(frame),uc=ev.undercurrent(frame);
         const p=rms[b]/peak,rise=Math.max(0,rms[b]-prevR)/Math.max(1e-6,rms[b]);prevR=rms[b];const cent=clamp(zc[b]*sampleRate*0.5,90,3800);
         pS+=((.5*(1-fol)+p*fol)-pS)*.3;fS+=((.3*(1-fol)+Math.min(1,rise*3)*fol)-fS)*.45;cS+=((1000*(1-fol)+cent*fol)-cS)*.2;
@@ -794,7 +843,7 @@
         const fw=fS*fS*(3-2*fS),riss=fr*(fw*.74+pS*.18),rhp=biquad('highpass',180+fw*3200+pS*700,.7,0),rlp=biquad('lowpass',2200+(1-fS)*3200,.7,0),rdrive=1+riss*7*M.shimmer;
         const fb=Math.min(.82,M.fb*(.5+weave*.45)),toneA=Math.exp(-TAU*(1200+centroid*.7)/sampleRate),ulp=biquad('lowpass',120+pS*580,.7,0),ug=uc*M.under*(.3+pS*.5)*2,makeup=.88+amount*.18;
         const e=Math.min(n,(b+1)*B);
-        for(let i=b*B;i<e;i++){const wetIn=[];
+        for(let i=b*B;i<e;i++){
           for(let c=0;c<C;c++){const x=data[c][i],s=states[c];let h=0;for(let k=0;k<4;k++)h+=run(hco[k],s.h,k*4,x)*(k===0?.9:k===1?1:.72-k*.08);
             const r=run(rlp,s.rL,0,Math.tanh(run(rhp,s.rH,0,x)*rdrive))*riss,u=run(ulp,s.u,0,x)*ug;wetIn[c]=h*hv*3+r+u}
           /* braid: two delay lines, crossed feedback (L <- R, R <- L) through a one-pole tone filter */
