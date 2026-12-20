@@ -34,6 +34,10 @@ const __F341PresetCatalog = Object.freeze({
         signaturePilot: !1,
         materialPilot: !1,
         gestaltPilot: !1,
+        phrasePath: "lock",
+        phrasePulse: .8,
+        phraseAttack: .6,
+        phraseBend: .1,
         gestaltMode: "imprint",
         variantRevision: "revised",
         gestaltIdentity: .85,
@@ -82,12 +86,27 @@ const __F341PresetCatalog = Object.freeze({
         spectralCohesion: [ 0, 1 ],
         carrierNeutralHz: [ 20, 2e4 ],
         carrierTranspose: [ -48, 48 ],
+        phrasePulse: [ 0, 1 ],
+        phraseAttack: [ 0, 1 ],
+        phraseBend: [ 0, 1 ],
         gestaltIdentity: [ 0, 1 ],
         gestaltMotion: [ 0, 1 ],
         gestaltGesture: [ 0, 1 ],
         articulationAmount: [ 0, 1 ]
     },
     presets: [ {
+        id: "gestalt-phrase",
+        name: "Rich Transfer",
+        description: "Carry a donor passage through the whole figure. Share its accents and pitch gestures across voices.",
+        values: {
+            engine: "spectral",
+            materialPilot: true,
+            gestaltPilot: true,
+            gestaltMode: "phrase",
+            gestaltIdentity: .7,
+            variantRevision: "revised"
+        }
+    }, {
         id: "gestalt-articulation-original",
         name: "Sound Form · Articulation · 1",
         description: "Variant 1 of this listening mode · original timbre rendering and preset values (F3.56.40).",

@@ -14,3 +14,37 @@
 .f3564-carrier-mini canvas{display:block;max-width:100%;width:100%;height:auto;image-rendering:auto;border-radius:3px;border:1px solid #274b59}
 .f3564-carrier-mini small{font-size:10px;color:#89a5ae}
 @media(max-width:870px){.f3564-carrier-layout{grid-template-columns:1fr}.f3564-three-cards{grid-template-columns:1fr}.f3564-position-row{max-width:none}}
+
+/* Shared controls in the donor picker and the workshop. */
+.forge-rich-enable,.forge-rich {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  background:linear-gradient(112deg,#0d292e,#15172b);
+  border:1px solid #337572;
+  border-radius:7px;
+  padding:9px 10px;
+  text-align:left;
+  color:#d9eeed;
+  font-size:11px;
+  line-height:1.35;
+}
+.forge-rich-enable {display:grid;gap:3px;cursor:pointer}
+.forge-rich-enable span,.forge-rich-hint {color:#b5cdd1}
+.forge-rich-enable:hover {border-color:#5eead4;background:#12343a}
+.forge-rich-enable strong,.forge-rich-title strong {font-size:12px;color:#99f6e4}
+.forge-rich-title {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.forge-rich-title button {color:#c6d9e6;font-size:11px;background:transparent;padding:3px 6px;border:1px solid #496574;border-radius:4px;cursor:pointer}
+.forge-rich-title button:hover {background:#22394a}
+.forge-rich-paths {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:7px 0;gap:3px}
+.forge-rich-paths label {position:relative;min-width:0}
+.forge-rich-paths span {display:block;text-align:center;padding:6px 0;color:#ccdedf;background:#0b141f;border:1px solid #2c515b;border-radius:4px}
+.forge-rich .forge-rich-paths input {position:absolute;inset:0;cursor:pointer;width:100%;height:100%;margin:0;opacity:0}
+.forge-rich-paths input:hover+span {border-color:#67c9bd}
+.forge-rich-paths input:checked+span {font-weight:600;background:#91e4d7;color:#07252b;border-color:#95f0df}
+.forge-rich-paths input:focus-visible+span,.forge-rich button:focus-visible,.forge-rich-enable:focus-visible {outline:2px solid #bfabff;outline-offset:2px}
+.forge-rich-faders {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:5px 16px;margin-top:8px}
+.forge-rich-faders label {display:grid;grid-template-columns:1fr auto;align-items:center;min-width:0}
+.forge-rich-faders output {font-variant-numeric:tabular-nums;color:#99f6e4}
+.forge-rich-faders input {grid-column:1/-1;width:100%;height:18px;margin:0;cursor:pointer;accent-color:#5eead4}
+.forge-rich :disabled,.forge-rich-enable:disabled {cursor:wait}

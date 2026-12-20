@@ -2428,6 +2428,59 @@ function __f35645PresetItems(allRecipes,group){
  if(group===2)return allRecipes.filter(item=>item.id.startsWith('user-'));
  return allRecipes.filter(item=>!item.id.startsWith('user-')&&!paired(item)&&item.values?.engine==='spectral');
 }
+const __forgePhrasePaths = [
+ ['flow', 'Flow', 'Travel through the donor once across the whole figure.'],
+ ['lock', 'Lock', 'Line up donor attacks with the start of each phrase.'],
+ ['reply', 'Reply', 'Use donor events in reverse order. Each event plays forward.']
+];
+const __forgePhraseControls = [
+ ['phrasePulse', 'Pulse', 'Follow the donor’s swells, accents and quiet moments.'],
+ ['phraseAttack', 'Attack', 'Keep the unpitched edge of each donor attack.'],
+ ['phraseBend', 'Bend', 'Let local donor pitch movement bend the carrier notes.'],
+ ['gestaltIdentity', 'Resonance', 'Protect the original resonances of the donor as the melody changes.']
+];
+function __forgeRichActive(params){
+ return params.gestaltPilot && params.gestaltMode==='phrase' && params.variantRevision==='revised';
+}
+function __ForgeRichTransfer({params, busy=false}){
+ const group=P.useId();
+ if(!__forgeRichActive(params)){
+  return u.jsxs('button',{
+   type:'button',className:'forge-rich-enable','data-forge-rich-enable':'true',disabled:busy,
+   onClick:()=>__F341Workbench.preset('gestalt-phrase'),
+   children:[
+    u.jsx('strong',{children:'Rich Transfer'}),
+    u.jsx('span',{children:'Play the donor’s changing rhythm and tone along your figure'})
+   ]
+  });
+ }
+ const path=__forgePhrasePaths.find(([id])=>id===params.phrasePath)??__forgePhrasePaths[1];
+ return u.jsxs('section',{className:'forge-rich','aria-label':'Rich Transfer','data-forge-rich-transfer':'true',children:[
+  u.jsxs('div',{className:'forge-rich-title',children:[
+   u.jsx('strong',{children:'Rich Transfer'}),
+   u.jsx('button',{type:'button',disabled:busy,'aria-label':'Reset Rich Transfer',onClick:()=>__F341Workbench.preset('gestalt-phrase'),children:'Reset'})
+  ]}),
+  u.jsx('div',{className:'forge-rich-paths',role:'radiogroup','aria-label':'Donor timing','aria-describedby':group+'-hint',
+   children:__forgePhrasePaths.map(([id,label,help])=>u.jsxs('label',{title:help,children:[
+    u.jsx('input',{type:'radio',name:group,value:id,checked:path[0]===id,disabled:busy,'data-phrase-path':id,
+     onChange:()=>__F341Workbench.patch({phrasePath:id})}),
+    u.jsx('span',{children:label})
+   ]},id))
+  }),
+  u.jsx('div',{className:'forge-rich-hint',id:group+'-hint',children:path[2]}),
+  u.jsx('div',{className:'forge-rich-faders',children:__forgePhraseControls.map(([key,label,help])=>{
+   const value=params[key],percent=Math.round(value*100)+'%';
+   return u.jsxs('label',{title:help,children:[
+    u.jsx('span',{children:label}),
+    u.jsx('output',{'aria-hidden':'true',children:percent}),
+    u.jsx('input',{type:'range',min:0,max:1,step:.01,value,disabled:busy,'aria-label':label,'aria-valuetext':percent,
+     'aria-describedby':group+key,'data-phrase-param':key,
+     onChange:e=>__F341Workbench.patch({[key]:Number(e.currentTarget.value)})}),
+    u.jsx('span',{id:group+key,hidden:true,children:help})
+   ]},key);
+  })})
+ ]});
+}
 function __DonorSelectorF315({onAudition}){
  const runtime=cU(),routing=P.useSyncExternalStore(__ForgeDonorRoutingF317.subscribe,__ForgeDonorRoutingF317.getSnapshot,__ForgeDonorRoutingF317.getSnapshot);
  // Same recipe store as the full workbench: no duplicate preset state or browser storage.
@@ -2475,11 +2528,12 @@ function __DonorSelectorF315({onAudition}){
    recipeId==='custom'?u.jsx('option',{value:'custom',disabled:true,children:"Custom · Edit in Workshop"}):null
   ]}),
   u.jsx('div',{'data-forge-active-donor':'true',className:'text-[10px] text-teal-200',children:busy?routing.message:"Active: "+activeName+(recipeName?" · Recipe: "+recipeName:'')}),
+  u.jsx(__ForgeRichTransfer,{params:workbench.config.params,busy}),
   u.jsxs('div',{'data-forge-donor-audition-actions':'v1',className:'flex flex-wrap items-center gap-2',children:[
    u.jsx('button',{type:'button',disabled:busy||!available,'aria-pressed':runtime.phase==='playing'&&runtime.auditionKind==='sample',onClick:()=>void hear('sample'),className:'min-h-8 rounded border border-teal-600 px-2 py-1 text-[11px] text-teal-100 disabled:opacity-40',children:"Listen to Donor Sample"}),
    u.jsxs('button',{type:'button',disabled:busy||!available,'aria-pressed':runtime.phase==='playing'&&runtime.auditionKind==='carrier','aria-busy':figureRendering,'aria-label':figureRendering?'Listen to Figure with Donor · Rendering '+figurePercent+'%':'Listen to Figure with Donor','data-donor-figure-render-percent':figureRendering?figurePercent:undefined,onClick:()=>void hear('carrier'),className:'relative isolate flex h-8 w-[196px] shrink-0 items-center justify-center overflow-hidden whitespace-nowrap rounded border border-violet-600 px-2 py-1 text-[11px] text-violet-100 disabled:opacity-70',children:[figureRendering&&u.jsx('span',{'aria-hidden':'true',className:'pointer-events-none absolute inset-y-0 left-0 z-0 bg-emerald-500/90',style:{width:figurePercent+'%',transition:'width 120ms linear'}}),u.jsx('span',{className:'pointer-events-none relative z-10',children:"Listen to Figure with Donor"})]}),
    u.jsx('button',{type:'button',onClick:()=>__ForgeDonorRoutingF317.cancel(),disabled:!stoppable,'aria-hidden':!stoppable,className:'h-8 w-[98px] shrink-0 whitespace-nowrap rounded border border-neutral-500 px-2 py-1 text-[11px] text-neutral-100 '+(stoppable?'':'invisible pointer-events-none'),children:busy||runtime.phase==='rendering'?"Cancel":"Stop Preview"})]}),
-  u.jsx('div',{className:'text-[10px] leading-relaxed text-neutral-400',children:"Sample: the active donor mask in its original form. Figure: this timbre along your drawing. Donor and recipe apply immediately on selection. Create and edit custom recipes in the full Donor Workshop."}),
+  u.jsx('div',{className:'text-[10px] leading-relaxed text-neutral-400',children:__forgeRichActive(workbench.config.params)?'Compare the original donor with the figure. Save your settings in Donor Workshop.':"Sample: the active donor mask in its original form. Figure: this timbre along your drawing. Donor and recipe apply immediately on selection. Create and edit custom recipes in the full Donor Workshop."}),
   (message||routing.message.startsWith('Fehler:')&&routing.message||runtime.error)&&u.jsx('div',{role:'alert',className:'text-[10px] text-amber-200',children:message||(routing.message.startsWith('Fehler:')?routing.message:'')||runtime.error})
  ]});
 }
@@ -3665,6 +3719,15 @@ function __F356GestaltPanel({ range, selection, material }) {
       __F341Workbench.getSnapshot,
     ),
     p = wb.config.params;
+  if(__forgeRichActive(p)){
+    return u.jsxs('section',{className:'f347-control-group','data-f356-gestalt':'true',children:[
+      u.jsxs('div',{className:'f3564-carrier-layout',children:[
+        u.jsx(__ForgeRichTransfer,{params:p}),
+        u.jsx(__F3564CarrierMiniature,{material})
+      ]}),
+      u.jsx(__F341Control,{label:'Tune Carrier Together',name:'carrierTranspose',min:-48,max:48,step:.1,unit:' st',help:'Transpose all voices of the figure together.'})
+    ]});
+  }
   const info = material?.gestaltTransform;
   const names = { imprint: "Resonant Imprint", motion: "Timbre Motion", weave: "Material States", articulation: "Articulation", signature:"Donor signature",film:"Spectral film",air:"Breath & friction",freeze:"Still image",wander:"Wandering" };
   return u.jsxs("section", {
@@ -4359,7 +4422,7 @@ function __F341WorkbenchEntry(){
  const output=__F341Workbench.getOutput(),current=(wb.config.params.materialPilot)?!!__F352Runtime.current():!!output&&output.key===__F33CurrentKey()&&output.configKey===__F341Workbench.fingerprint(),item=__F341Workbench.getPresets().find(p=>p.id===wb.config.preset);
  return u.jsxs('div',{className:'f347-workshop-entry','data-f347-donor-area':'true',children:[
   u.jsx('p',{className:'f342-forge-status',role:'status',children:state.model?(state.selected?"Donor Active for Figure":"Donor Loaded")+' · '+(session.recipe.enabled&&(wb.config.params.materialPilot)?'Donor + Cecilia':item?.name??"Custom")+' · '+(current?"rendered result up to date":"Settings rendered on playback"):"Open Donor Library or extract a selection in Sound Material"}),
-  u.jsx('button',{type:'button',className:'f341-entry',onClick:()=>{__ForgeListeningMode.choose('donor',{prepare:false});__F341Workbench.preset('material-flow-original');setOpen(true)},'data-f341-workbench-open':'true',children:"🧩 Open Donor Workshop · Analysis, Advanced Settings & Custom Recipes"}),
+  u.jsx('button',{type:'button',className:'f341-entry',onClick:()=>{__ForgeListeningMode.choose('donor',{prepare:false});if(!__forgeRichActive(wb.config.params))__F341Workbench.preset('material-flow-original');setOpen(true)},'data-f341-workbench-open':'true',children:"🧩 Open Donor Workshop · Analysis, Advanced Settings & Custom Recipes"}),
   open?u.jsx(__F341WorkbenchDialog,{onClose:()=>setOpen(false)}):null
  ]});
 }

@@ -25,7 +25,17 @@ function capture(state){const runtime=Vt.getSnapshot(),source=runtime.model?.hyb
   const donorKey=JSON.stringify([carrierKey,sourceKey(runtime.source),__F341Workbench.fingerprint(config),__f3565PitchSemis()]),syntheticKey=JSON.stringify([carrierKey,cecilia,__f3565PitchSemis(),recipe.mode==='state'?[donorKey,recipe.coupling]:null]);
   const model=__F341Workbench.materialModel(source,config);
   // Atlas and PCM are read-only owned extraction data; materialModel only replaces windows.
-  return Object.freeze({key:identity(state),donorKey,syntheticKey,support:__f3565PitchSupport(captured.support,__f3565PitchSemis()),model,config,cecilia,recipe,sampleRate,durationSec,
+  let support=__f3565PitchSupport(captured.support,__f3565PitchSemis());
+  // A repeated legato note can have no visible gap on the raster. Keep its
+  // score onset while the Melodic Loop document still matches the drawing.
+  if(config.params.gestaltMode==='phrase'){
+   const doc=state.spectralData.melodicCarrier;
+   if(doc?.version==='melodic-carrier-v1'&&doc.durationBeats>0&&doc.rasterSignature===__f333Signature(state.spectralData)){
+    const phraseEntries=(doc.notes??[]).filter(n=>Number.isFinite(n.startBeat)&&(!n.gainCurve?.length||n.gainCurve.some(g=>g>0))).map(n=>n.startBeat/doc.durationBeats);
+    support=Object.freeze({...support,plan:Object.freeze({...support.plan,phraseEntries:Object.freeze(phraseEntries)})});
+   }
+  }
+  return Object.freeze({key:identity(state),donorKey,syntheticKey,support,model,config,cecilia,recipe,sampleRate,durationSec,
    manifest:__f352Freeze({schema:'xensonar-forge-result-v1',audioOrigin:recipe.amount===0?'SOURCE_ONLY':'SOURCE_PLUS_SYNTH',carrierKey,donorKey,syntheticKey,sourceRevision:runtime.sourceRevision,sourceName:runtime.source?.fileName??'',sourceSelection:[runtime.source?.importStartSec,runtime.source?.importDurationSec],bars:state.materialExport.bars,bpm:state.materialExport.bpm,beatsPerBar:state.materialExport.beatsPerBar,config,cecilia,recipe})});
  }
  return Object.freeze({identity,capture});

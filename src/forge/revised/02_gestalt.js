@@ -36,6 +36,202 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     c.width = clamp(curve(b.supportSigmaCurve, x) / 0.14, 0, 1);
     return c;
   }
+  // Donor and score share a single clock. Detect attacks on the actual allowed
+  // PCM, including noisy consonants that have little low-frequency energy.
+  function phraseOnsets(model, window) {
+    const {samples, sampleRate} = model;
+    const hop = Math.max(1, Math.round(sampleRate * .005));
+    const {startSample:start, endSample:end} = window;
+    const levels = [];
+    let peak = 0;
+    for (let i = start; i <= end; i += hop) {
+      let energy = 0;
+      const stop = Math.min(end + 1, i + hop);
+      for (let j = i; j < stop; j++) {
+        const diff = j === start ? 0 : samples[j] - samples[j - 1];
+        energy += samples[j] ** 2 + 3 * diff ** 2;
+      }
+      const level = Math.sqrt(energy / hop);
+      levels.push(level);
+      peak = Math.max(peak, level);
+    }
+    const candidates = [];
+    // The donor atlas contributes spectral attacks even at constant loudness.
+    for (const a of model.atlas?.attacks ?? []) {
+      if (a.start >= start && a.end <= end && a.confidence >= .35)
+        candidates.push({at:Math.round(a.start), strength:a.confidence});
+    }
+    let baseline = 0;
+    for (let i = 0; i < levels.length; i++) {
+      const current = levels[i];
+      if (current > peak * .045 && current > 1.65 * baseline && current >= (levels[i + 1] ?? 0)) {
+        let first = i;
+        while (first > 0 && first > i - 4 && levels[first - 1] > .25 * current) first--;
+        candidates.push({at:start + first * hop, strength:(current - baseline) / Math.max(peak, 1e-8)});
+      }
+      baseline += (current - baseline) * (current > baseline ? .32 : .1);
+    }
+    candidates.sort((a,b) => a.at - b.at);
+    const attacks = [];
+    for (const event of candidates) {
+      const last = attacks.at(-1);
+      if (!last || event.at - last.at > .065 * sampleRate) attacks.push(event);
+      else if (event.strength > last.strength) attacks[attacks.length - 1] = event;
+    }
+    return attacks.map(a => a.at);
+  }
+
+  function phrasePlan(material, carrier, model, sr, length, params) {
+    const path = params.phrasePath ?? "lock";
+    const entries = material.runs.map(r => r.startSample);
+    for (const at of carrier.phraseEntries ?? []) {
+      if (at >= 0 && at < 1) entries.push(Math.round(at * length));
+    }
+    entries.sort((a,b) => a - b);
+    const starts = [];
+    for (const at of entries) {
+      if (!starts.length || at - starts.at(-1) > sr * .024) starts.push(at);
+    }
+
+    // Concatenate only eligible spans. Reply changes event order but keeps
+    // each attack before its decay. Never interpolate across a masked gap.
+    const sections = [];
+    for (const w of model.sourceIndex.windows) {
+      const attacks = phraseOnsets(model, w);
+      if (path !== "reply") {
+        sections.push({window:w, attacks});
+        continue;
+      }
+      const cuts = attacks.filter(x => x > w.startSample + .04 * model.sampleRate &&
+        x < w.endSample - .025 * model.sampleRate);
+      if (!cuts.length && starts.length > 1) {
+        const parts = Math.min(starts.length, Math.floor((w.endSample - w.startSample) / (.08 * model.sampleRate)));
+        for (let i = 1; i < parts; i++)
+          cuts.push(Math.round(w.startSample + i / parts * (w.endSample + 1 - w.startSample)));
+      }
+      const edges = [w.startSample, ...cuts, w.endSample + 1];
+      for (let i = 1; i < edges.length; i++) {
+        const startSample = edges[i - 1], endSample = edges[i] - 1;
+        sections.push({window:{...w, startSample, endSample},
+          attacks:attacks.filter(a => a >= startSample && a <= endSample)});
+      }
+    }
+    if (path === "reply") sections.reverse();
+    let span = 0;
+    const beats = [];
+    for (const section of sections) {
+      const w = section.window;
+      section.base = span;
+      if (path === "reply") beats.push(span);
+      else for (const at of section.attacks) beats.push(span + at - w.startSample);
+      span += w.endSample + 1 - w.startSample;
+    }
+
+    // Match ordered landmarks without duplicating attacks. With unequal
+    // counts, leave intervening syllables and ghost notes in the phrase.
+    const knots = [{x:0, y:0}];
+    if (path !== "flow" && starts.length && beats.length) {
+      const pairs = Math.min(starts.length, beats.length);
+      for (let i = 0; i < pairs; i++) {
+        const x = starts[Math.floor(i * starts.length / pairs)];
+        const y = beats[Math.floor(i * beats.length / pairs)];
+        if (!i && (x === 0 || y === 0)) {
+          knots[0] = {x, y};
+          continue;
+        }
+        const last = knots.at(-1);
+        if (x > last.x && y > last.y) knots.push({x,y});
+      }
+    }
+    knots.push({x:length, y:span});
+    function map(value, from, to) {
+      if (value <= knots[0][from]) return knots[0][to];
+      let lo = 0, hi = knots.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (knots[mid][from] <= value) lo = mid;
+        else hi = mid;
+      }
+      const a = knots[lo], b = knots[hi];
+      return a[to] + (value - a[from]) / (b[from] - a[from]) * (b[to] - a[to]);
+    }
+    const events = [];
+    for (const section of sections) {
+      const {window:w, base} = section;
+      section.start = Math.round(map(base, "y", "x"));
+      section.end = Math.round(map(base + w.endSample + 1 - w.startSample, "y", "x"));
+      for (const at of section.attacks) {
+        const position = base + at - w.startSample;
+        if (position < knots[0].y) continue;
+        events.push({sample:Math.round(map(position, "y", "x")), source:at,
+          sourceStart:w.startSample, sourceEnd:w.endSample});
+      }
+    }
+
+    const runs = [];
+    let bytes = 0;
+    for (const run of material.runs) {
+      for (const section of sections) {
+        if (section.start >= run.endSample) break;
+        const start = Math.max(section.start, run.startSample);
+        const end = Math.min(section.end, run.endSample);
+        if (end <= start) continue;
+        const w = section.window;
+        const steps = Math.max(2, Math.ceil((end - start) / (sr * .005)) + 1);
+        bytes += 1024 + steps * 12;
+        if (bytes > 16 * 1024 * 1024) throw Error("Shorten the donor or simplify the figure for Rich Transfer.");
+        const positions = new Float64Array(steps);
+        const widths = new Float32Array(steps);
+        for (let k = 0; k < steps; k++) {
+          const at = start + (end - start - 1) * k / (steps - 1);
+          positions[k] = clamp(w.startSample + map(at, "x", "y") - section.base, w.startSample, w.endSample);
+          widths[k] = control(carrier, run.voice, at, length)?.width ?? 0;
+        }
+        const from = positions[0], extent = positions.at(-1) - from;
+        runs.push({...run, startSample:start, endSample:end, states:[],
+          windowId:w.id, sourceStart:w.startSample, sourceEnd:w.endSample,
+          sourceOffset:from - w.startSample, sourceSpeed:extent / Math.max(1, end - start - 1),
+          timeMode:"gestalt", gestalt:{mode:"phrase", sourceCurve:positions, widthCurve:widths,
+            from, extent, short:end - start < sr * TUNING.shortPhraseSec},
+          workbenchRead:{size:0, safeLo:w.startSample, safeHi:w.endSample,
+            firstCarrierSample:start, lastCarrierSample:end - 1, firstSourceCenter:from, lastSourceCenter:positions.at(-1)}
+        });
+      }
+    }
+    material.runs = runs;
+    material.version = version;
+    material.plannedBytes = bytes;
+    material.structuralPlan = {version, mode:"phrase", path, states:runs.length,
+      sourceJumps:sections.length - 1, warnings:[], roles:["phrase", "original-pcm"], events, knots};
+    return material;
+  }
+
+  // Restore a single attack per chord at original speed. A short high-pass
+  // favours consonants and stick noise. Carrier rests gate this layer too.
+  function restoreAttacks(out, carrier, model, events, sr, kernel, gain, amount) {
+    if (!amount) return;
+    const step = model.sampleRate / sr;
+    const pole = Math.exp(-2 * Math.PI * 1100 / sr);
+    for (const event of events) {
+      const stop = Math.min(out.length - event.sample, Math.ceil(sr * .032),
+        Math.floor((event.sourceEnd - event.source) / step) + 1);
+      let low = 0;
+      for (let j = 0; j < stop; j++) {
+        const at = event.sample + j;
+        const sample = resample(model, event, event.source + j * step, kernel);
+        low += (1 - pole) * (sample - low);
+        const edge = Math.min(1, j / (sr * .001), (stop - j - 1) / (sr * .009));
+        let level = 0;
+        for (let voice = 0; voice < carrier.bands.length; voice++) {
+          const g = __F356Material.control(carrier, voice, at, out.length, true) ?? 0;
+          level = Math.max(level, g);
+        }
+        const mix = amount * edge * Math.exp(-j / (.017 * sr));
+        out[at] = out[at] * (1 - mix * .35) + (sample - low) * level * gain * mix;
+      }
+    }
+  }
+
   function plan(carrier, input, sr, duration, cfg) {
     const model = assertMaterialContract(carrier, __F356Material.allowedModel(input, cfg)),
       material = __F356Material.plan(carrier, model, sr, duration, cfg);
@@ -46,6 +242,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     const nodes = model.atlas?.nodes ?? [],
       windows = model.sourceIndex.windows,
       length = Math.round(sr * duration);
+    if (mode === "phrase") return phrasePlan(material, carrier, model, sr, length, p);
     let priorWindow = null,
       plannedBytes = 0;
     for (let id = 0; id < material.runs.length; id++) {
@@ -245,6 +442,10 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
     if (energy / Math.max(1, samples) < 1e-14)
       throw Error("The allowed donor regions contain no audible material.");
     const sourceGain = 0.22 / Math.max(0.04, Math.sqrt(energy / Math.max(1, samples)));
+    const phrase = p.gestaltMode === "phrase";
+    const pulse = clamp(p.phrasePulse ?? .8, 0, 1);
+    const bend = clamp(p.phraseBend ?? .1, 0, 1);
+    const sourceRms = Math.sqrt(energy / Math.max(1, samples));
     const sourceFrames=new Map();let cachedBytes=0,sourceCacheHits=0,sourceCacheMisses=0;
     const total = material.runs.reduce((sum, r) => sum + r.endSample - r.startSample, 0);
     let completed = 0,
@@ -270,7 +471,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       const size =
           2 **
           Math.ceil(
-            Math.log2(clamp(Math.max(sr * (options.__resolution === "short" ? .012 : ({motion:.032,air:.020,film:.040,wander:.025,signature:.040}[p.gestaltMode]??.055)), options.__resolution === "short" ? 512 : (sr * 4) / Math.max(45, reference)), 512, 8192)),
+            Math.log2(clamp(Math.max(sr * (options.__resolution === "short" ? .012 : ({phrase:.032,motion:.032,air:.020,film:.040,wander:.025,signature:.040}[p.gestaltMode]??.055)), options.__resolution === "short" ? 512 : (sr * 4) / Math.max(45, reference)), 512, 8192)),
           ),
         hop = size / 8,
         bins = size / 2 + 1,
@@ -311,7 +512,12 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           ? Math.exp(Math.log(lastRef) * (1 - blend) + Math.log(desiredRef) * blend)
           : desiredRef;
         referenceStarted = true;
-        const ratio = (c.hz * tune) / Math.max(20, p.gestaltMode === "signature" ? reference : lastRef),
+        // Interpolate in pitch space. At zero bend the measured fundamental
+        // follows the score. At full bend retain intervals around the donor median.
+        const pitchAnchor = phrase && tonal
+          ? lastRef * (reference / lastRef) ** bend
+          : p.gestaltMode === "signature" ? reference : lastRef;
+        const ratio = (c.hz * tune) / Math.max(20, pitchAnchor),
           width = c.width * gesture;
         const delta = (source - oldSource) / step,
           continuous = Number.isFinite(oldSource) && Math.abs(delta) < size * 0.45;
@@ -339,6 +545,16 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
             sourceFrames.set(frameKey,{mag:mag.slice(),angle:angle.slice(),env:env.slice()});cachedBytes+=bytes;}
         }
         let maximum=0;for(const value of mag)maximum=Math.max(maximum,value);
+        // A unitary RMS estimate from the windowed spectrum. At full Pulse
+        // the donor's own dynamics pass through exactly once. Lower settings
+        // gently level the phrase without amplifying gaps or room noise.
+        let frameGain = 1;
+        if (phrase && pulse < 1) {
+          let power = 0;
+          for (let k = 1; k < bins - 1; k++) power += mag[k] * mag[k];
+          const rms = 2 * Math.sqrt(power) / size;
+          frameGain = clamp(sourceRms / Math.max(rms, 1e-8), .25, 4) ** (1 - pulse);
+        }
         const peaks = [];
         let oldIndex = 0;
         for (let k = 1; k < bins - 1; k++)
@@ -447,7 +663,7 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
           const at = center + j - size / 2;
           if (at < 0 || at >= count) continue;
           const w = analysisWindow[j];
-          signal[at] += yr[(j + size / 2) % size] * w;
+          signal[at] += yr[(j + size / 2) % size] * w * frameGain;
           weight[at] += w * w;
         }
         if (center <= count)
@@ -498,6 +714,8 @@ const {assertMaterialContract,fft,curve,nodeAt,read,makeSincKernel,resample,enve
       options.onProgress?.(completed / Math.max(1, total));
     }
     check(options);
+    if (phrase) restoreAttacks(out, carrier, model, material.structuralPlan.events, sr,
+      sincKernel, sourceGain, clamp(p.phraseAttack ?? .6, 0, 1));
     let peak = 0;
     for (const v of out) {
       if (!Number.isFinite(v)) throw Error("Klanggestalt produced invalid audio.");

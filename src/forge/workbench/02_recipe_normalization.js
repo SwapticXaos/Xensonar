@@ -6,6 +6,7 @@ function __createF341Recipe(catalog, normalizeSustainWindows) {
             ...defaults,
             ...input.params
         }, revised = {
+            "gestalt-phrase": "phrase",
             "signature-pilot": "signature",
             film: "film",
             air: "air",
@@ -16,8 +17,13 @@ function __createF341Recipe(catalog, normalizeSustainWindows) {
         !0 === p.signaturePilot && "original" !== p.variantRevision && (p.materialPilot = !0, 
         p.gestaltPilot = !0, p.signaturePilot = !1, p.gestaltMode = "signature"), p.variantRevision = "original" === p.variantRevision ? "original" : "revised", 
         p.signaturePilot = !0 === p.signaturePilot, p.materialPilot = !0 === p.materialPilot, 
-        p.gestaltPilot = !0 === p.gestaltPilot, [ "imprint", "motion", "weave", "articulation", "signature", "film", "air", "freeze", "wander" ].includes(p.gestaltMode) || (p.gestaltMode = "imprint"), 
+        p.gestaltPilot = !0 === p.gestaltPilot, [ "phrase", "imprint", "motion", "weave", "articulation", "signature", "film", "air", "freeze", "wander" ].includes(p.gestaltMode) || (p.gestaltMode = "imprint"),
         p.gestaltPilot && (p.materialPilot = !0, p.signaturePilot = !1), [ "stretch", "loop", "hold" ].includes(p.materialTime) || (p.materialTime = "stretch");
+        if (!["flow", "lock", "reply"].includes(p.phrasePath)) p.phrasePath = "lock";
+        if (p.gestaltMode === "phrase") {
+            p.variantRevision = "revised";
+            p.gestaltPilot = p.materialPilot = true;
+        }
         const oldSustain = "source-grains" === input.params?.engine || [ "source", "source-structure", "source-continuity", "source-held", "source-motion" ].includes(input.preset);
         !oldSustain && input.params || Object.assign(p, {
             mapping: 0,
