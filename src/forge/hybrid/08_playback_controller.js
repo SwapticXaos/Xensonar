@@ -9,9 +9,9 @@ function __createF352PlaybackRuntime({pipeline,identity,capture,pe,Vt,xt,__F352W
   const release=releaseProgress;releaseProgress=null;release?.();
   pipeline.invalidate();__F352Worker.cancel();xt.stop();
  }
- async function render(state=pe.getState()){
-  checkLive();attach();const token=playEpoch,job=capture(state),artifact=await pipeline.render(job);
-  if(disposed||token!==playEpoch||identity()!==job.key||!Vt.getSnapshot().selected)
+ async function render(state=pe.getState(),draft){
+  checkLive();attach();const token=playEpoch,job=capture(state,draft),artifact=await pipeline.render(job);
+  if(disposed||token!==playEpoch||identity(undefined,draft)!==job.key||(!draft&&!Vt.getSnapshot().selected))
    throw new DOMException("The sound recipe changed during rendering.",'AbortError');
   return artifact;
  }
@@ -24,10 +24,11 @@ function __createF352PlaybackRuntime({pipeline,identity,capture,pe,Vt,xt,__F352W
   const release=()=>{if(!listening)return;listening=false;unsubscribe();if(releaseProgress===release)releaseProgress=null;};
   releaseProgress=release;
   try{
-   const artifact=await render(state);
-   const current=()=>!disposed&&token===playEpoch&&Vt.getSnapshot().selected&&identity()===artifact.key;
+   const draft=options.draft;
+   const artifact=await render(state,draft);
+   const current=()=>!disposed&&token===playEpoch&&(draft||Vt.getSnapshot().selected)&&identity(undefined,draft)===artifact.key;
    if(!current())return false;
-   Vt.markFigurePrepared(ticket,state.renderVersion,artifact.key,false);
+   if(!draft)Vt.markFigurePrepared(ticket,state.renderVersion,artifact.key,false);
    const played=await xt.playBufferInternal(artifact.buffer,artifact.durationSec,options.fromPosition??0,
     p=>{if(current())options.onPosition?.(p);},()=>{if(current()){Vt.finish(ticket);options.onEnd?.();}},
     {isCurrent:current,playbackRate:1,loopPreview:!!state.materialExport.loopPreview,lifecycleMode:'forge-f352-hybrid',beatGuide:{...state.materialExport,loopDurationSec:artifact.durationSec}});

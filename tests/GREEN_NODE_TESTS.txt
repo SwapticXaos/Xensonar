@@ -197,6 +197,7 @@ spectral_native_queue.test.cjs
 forge_dirty_raster.test.cjs
 forge_carrier_support.test.cjs
 forge_hybrid_playback.test.cjs
+forge_workshop_draft.test.cjs
 desktop_linux_parity.test.cjs
 desktop_live_latency.test.cjs
 native_automation_target_ramp.test.cjs

@@ -447,7 +447,10 @@ function __f3564ApplyGain(original){
 }
 
 function __f352Enabled(){return __F341Workbench.getConfig().params.materialPilot===true;}
-async function LU(e,t,n={}){return __f352Enabled()?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);}
+async function LU(e,t,n={}){
+ const material=n.draft?n.draft.config.params.materialPilot:__f352Enabled();
+ return material?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);
+}
 async function KO(e,t,returnPcmBuffer=false){if(!__f352Enabled())return __f352LegacyExportDonor(e,t,returnPcmBuffer);const artifact=await __F352Runtime.render();return returnPcmBuffer?artifact.buffer:xt.encodeSamplesToWAV(artifact.pcm,artifact.sampleRate);}
 function __f333Route(state) {
   // F3.5: the EXPLICIT selected Donor hearing mode always beats a stale Emilia/Fractalia machine.

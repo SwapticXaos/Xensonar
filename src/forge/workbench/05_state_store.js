@@ -1,10 +1,11 @@
-function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange}) {
+function __createF341WorkbenchStore({recipe: recipe, selection: selection, restoreSound: restoreSound, soundSettings: soundSettings, emitChange: emitChange, readPresets = null}) {
     const {clamp: clamp, defaults: defaults, limits: limits, presets: presets, make: make, portable: portable, sourceKey: sourceKey} = recipe;
     let bindings = null, revision = 0, config = make(), snapshot = {
         revision: revision,
         config: config
     }, saved = [], lastOutput = null, notice = "", past = [], future = [], compareA = null, compareB = null, compareSide = "B";
     const listeners = new Set;
+    const userPresets = () => readPresets?.() ?? saved;
     let restoringProject = 0;
     function fingerprint(value = config) {
         return recipe.fingerprint(value);
@@ -51,6 +52,21 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
     }
     function exportRecipe() {
         return JSON.parse(JSON.stringify(config));
+    }
+    function savePreset(name, variant = !1, draftConfig = config, draftSound = soundSettings()) {
+        if (!name?.trim()) throw Error("Please enter a name.");
+        if (variant && !draftConfig.sourceKey) throw Error("Donor variants require a loaded source.");
+        const item = {
+            id: "user-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+            name: name.trim().slice(0, 80) + (variant ? " · Donor-Variante" : ""),
+            description: variant ? "Complete recipe for the same donor selection, including markings" : "Transfer, structure planning and optional Cecilia timbre · without source markings",
+            values: portable(draftConfig.params),
+            ...variant ? {
+                variant: JSON.parse(JSON.stringify(draftConfig))
+            } : {},
+            ...draftSound
+        }, next = [ ...saved, item ];
+        return bindings?.savePresets?.(next), saved = next, notify(), item;
     }
     return {
         defaults: defaults,
@@ -114,7 +130,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
             });
         },
         preset: function(id) {
-            const item = presets.find(x => x.id === id) || saved.find(x => x.id === id);
+            const item = presets.find(x => x.id === id) || userPresets().find(x => x.id === id);
             if (item) {
                 if (item.variant) return item.variant.sourceKey !== config.sourceKey ? (notice = "This donor variant belongs to another selection. Please load the matching donor.", 
                 void notify()) : (set({
@@ -149,21 +165,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
                 regions: config.regions.filter(r => r.id !== id)
             });
         },
-        savePreset: function(name, variant = !1) {
-            if (!name?.trim()) throw Error("Please enter a name.");
-            if (variant && !config.sourceKey) throw Error("Donor variants require a loaded source.");
-            const item = {
-                id: "user-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-                name: name.trim().slice(0, 80) + (variant ? " · Donor-Variante" : ""),
-                description: variant ? "Complete recipe for the same donor selection, including markings" : "Transfer, structure planning and optional Cecilia timbre · without source markings",
-                values: portable(config.params),
-                ...variant ? {
-                    variant: exportRecipe()
-                } : {},
-                ...soundSettings()
-            }, next = [ ...saved, item ];
-            return bindings?.savePresets?.(next), saved = next, notify(), item;
-        },
+        savePreset,
         attach: function(next) {
             bindings = next;
             try {
@@ -185,7 +187,7 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         sourceChanged: function(source) {
             const key = sourceKey(source);
             if (config.sourceKey && key !== config.sourceKey) {
-                const reusable = presets.some(p => p.id === config.preset) || saved.some(p => p.id === config.preset && !p.variant);
+                const reusable = presets.some(p => p.id === config.preset) || userPresets().some(p => p.id === config.preset && !p.variant);
                 past = [], future = [], compareA = null, compareB = null, compareSide = "B", set({
                     params: {
                         ...config.params,
@@ -296,7 +298,32 @@ function __createF341WorkbenchStore({recipe: recipe, selection: selection, resto
         subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
         getSnapshot: () => snapshot,
         getConfig: () => config,
-        getPresets: () => [ ...presets, ...saved ],
+        getPresets: () => [ ...presets, ...userPresets() ],
+        createDraft(initial = config) {
+            let sound = {};
+            const draft = __createF341WorkbenchStore({
+                recipe, selection, readPresets: userPresets,
+                emitChange: () => {},
+                restoreSound: item => {
+                    sound = {
+                        ...sound,
+                        ...(item.combination ? {combination: item.combination} : {}),
+                        ...(item.cecilia ? {cecilia: item.cecilia} : {})
+                    };
+                },
+                soundSettings: () => ({...soundSettings(), ...sound})
+            });
+            draft.restore(initial);
+            return {
+                ...draft,
+                getSound: () => sound,
+                savePreset: (name, variant) => savePreset(name, variant, draft.getConfig(), {...soundSettings(), ...sound}),
+                apply: () => {
+                    set(draft.getConfig());
+                    restoreSound(sound);
+                }
+            };
+        },
         restore: function(value) {
             past = [], future = [], compareA = null, compareB = null, compareSide = "B", notice = "source-grains" === value?.params?.engine ? "Earlier Sustain settings have been switched to Resonant Body. Material markings are preserved." : "", 
             set(value ?? {}, {
