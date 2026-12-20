@@ -98,16 +98,16 @@ const __ForgePassageImplant=(()=>{
  const FLOWS=['sync','half','reverse','reply','drift'];
  const GRIDS=['off','grid','triad','seventh'];
  const DEFAULTS=Object.freeze({
-  implant:0.78,rhythm:0.42,transients:0.65,bloom:0.55,focus:0.58,
-  formantFollow:0.72,harmonics:7,mix:1.0,flow:'sync',gridLock:'off',tailWrap:1,level:1.0
+  implant:0.86,rhythm:0.45,transients:0.62,bloom:0.62,focus:0.55,
+  formantFollow:0.78,harmonics:8,mix:1.0,flow:'sync',gridLock:'off',tailWrap:1,level:1.0
  });
  const PRESETS=Object.freeze([
-  {id:'living-imprint',name:'Living Imprint',params:{implant:0.78,rhythm:0.42,transients:0.68,bloom:0.55,focus:0.58,formantFollow:0.74,harmonics:7,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
-  {id:'ghost-choir',name:'Ghost Choir',params:{implant:0.9,rhythm:0.62,transients:0.22,bloom:0.78,focus:0.68,formantFollow:0.9,harmonics:10,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1.05}},
-  {id:'percussive-carrier',name:'Percussive Carrier',params:{implant:0.84,rhythm:0.18,transients:0.95,bloom:0.48,focus:0.72,formantFollow:0.55,harmonics:6,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
-  {id:'harmonic-bloom',name:'Harmonic Bloom',params:{implant:0.86,rhythm:0.52,transients:0.45,bloom:0.92,focus:0.42,formantFollow:0.62,harmonics:12,mix:1,flow:'drift',gridLock:'off',tailWrap:1,level:1}},
-  {id:'grid-triad-fuse',name:'Grid Triad Fuse',params:{implant:0.88,rhythm:0.48,transients:0.58,bloom:0.68,focus:0.64,formantFollow:0.76,harmonics:8,mix:1,flow:'sync',gridLock:'triad',tailWrap:1,level:1}},
-  {id:'reverse-drift',name:'Reverse Drift',params:{implant:0.82,rhythm:0.56,transients:0.4,bloom:0.72,focus:0.52,formantFollow:0.78,harmonics:9,mix:1,flow:'reverse',gridLock:'off',tailWrap:1,level:1}}
+  {id:'living-imprint',name:'Living Imprint',params:{implant:0.86,rhythm:0.42,transients:0.62,bloom:0.62,focus:0.55,formantFollow:0.78,harmonics:8,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
+  {id:'ghost-choir',name:'Ghost Choir',params:{implant:0.96,rhythm:0.68,transients:0.18,bloom:0.82,focus:0.38,formantFollow:0.92,harmonics:10,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1.05}},
+  {id:'percussive-carrier',name:'Percussive Carrier',params:{implant:0.88,rhythm:0.16,transients:0.95,bloom:0.54,focus:0.68,formantFollow:0.62,harmonics:7,mix:1,flow:'sync',gridLock:'off',tailWrap:1,level:1}},
+  {id:'harmonic-bloom',name:'Harmonic Bloom',params:{implant:0.92,rhythm:0.55,transients:0.35,bloom:0.94,focus:0.32,formantFollow:0.68,harmonics:12,mix:1,flow:'drift',gridLock:'off',tailWrap:1,level:1}},
+  {id:'grid-triad-fuse',name:'Grid Triad Fuse',params:{implant:0.92,rhythm:0.46,transients:0.54,bloom:0.70,focus:0.58,formantFollow:0.78,harmonics:8,mix:1,flow:'sync',gridLock:'triad',tailWrap:1,level:1}},
+  {id:'reverse-drift',name:'Reply Echoes',params:{implant:0.88,rhythm:0.44,transients:0.58,bloom:0.72,focus:0.54,formantFollow:0.80,harmonics:9,mix:1,flow:'reply',gridLock:'off',tailWrap:1,level:1}}
  ]);
  const normalizeParams=input=>{
   const src=input&&typeof input==='object'?input:{};

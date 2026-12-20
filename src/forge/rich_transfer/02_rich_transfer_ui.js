@@ -115,13 +115,18 @@ const __ForgeRichTransferRuntime=(()=>{
  }
 
  function gridSnapshotOf(grid){
-  const w=grid.width,h=grid.height;
-  const data=new Float32Array(w*h);
-  for(let x=0;x<w;x++){
-   const col=grid.getColumn(x);
-   for(let y=0;y<h;y++){
-    const v=col[y];
-    if(v>0)data[y*w+x]=v<1?v:1;
+  const w=grid.width,h=grid.height,len=w*h;
+  let data;
+  if(grid.data instanceof Float32Array&&grid.data.length>=len){
+   data=grid.data.slice(0,len);
+  }else{
+   data=new Float32Array(len);
+   for(let x=0;x<w;x++){
+    const col=grid.getColumn(x);
+    for(let y=0;y<h;y++){
+     const v=col[y];
+     if(v>0)data[y*w+x]=v<1?v:1;
+    }
    }
   }
   return {width:w,height:h,data};
@@ -155,11 +160,20 @@ const __ForgeRichTransferRuntime=(()=>{
   const passage=await resolvePassage(recipe,ctx.sampleRate);
   check();
   const carrierGrid=gridSnapshotOf(grid);
+  const melodicDoc=typeof __f333ReadCarrier==='function'?__f333ReadCarrier(grid):null;
+  let melodicColumns=null;
+  if(melodicDoc&&typeof __f333CarrierColumn==='function'){
+   melodicColumns=new Array(grid.width);
+   for(let x=0;x<grid.width;x++){
+    melodicColumns[x]=__f333CarrierColumn(melodicDoc,x,grid.width,grid.height).map(pk=>({hz:pk.hz,energy:pk.energy}));
+   }
+  }
   const gridSpec=recipe.params.gridLock!=='off'?(globalThis.__XenLiveGrid?.snapshot?.()||null):null;
   const job={
    passageLeft:passage.left,
    passageRight:passage.right,
    carrierGrid,
+   melodicColumns,
    gridSpec,
    params:recipe.params,
    durationSec,

@@ -3694,12 +3694,20 @@ canvas[data-xwe-workspace-resize="true"][data-xwe-workspace-edge="true"]{cursor:
 .xwe-expression .xwe-str-macro input{flex:1;min-width:50px}
 .xwe-expression label:has(input:disabled){opacity:.5}
 
-/* MOD-W01: Parameter Modulation strip inside Wave Editor automation lane */
+/* MOD-W01: Parameter Modulation strip & per-parameter Mod triggers inside Wave Editor */
+.xwe-param-mod-btn{margin-left:5px;height:20px;min-height:20px;padding:0 6px!important;border:1px solid #355070;border-radius:4px;background:#0e1b2f;color:#9ed8f2;font:600 10px/1 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.xwe-param-mod-btn:hover{border-color:#38bdf8;color:#e0f7ff;background:#122742}
+.xwe-param-mod-btn[data-mod-focused="true"]{border-color:#7dd3fc;color:#e0f2fe}
+.xwe-param-mod-btn[data-mod-active="true"]{border-color:#2dd4bf;background:#0c3133;color:#ccfbf1;box-shadow:inset 0 -2px 0 #2dd4bf}
+.xwe-mod-empty-hint{grid-column:1/-1;padding:6px 8px;border:1px dashed #2b3f5b;border-radius:6px;background:#091121;color:#94a3b8;line-height:1.4}
 .xwe-mod-toggle{border-color:#3a526e;background:#101c2f;color:#9ed8f2;font-variant-numeric:tabular-nums}
 .xwe-mod-toggle[aria-pressed="true"]{border-color:#38bdf8;background:#102a42;color:#e0f7ff}
 .xwe-mod-toggle[data-mod-active="true"]{border-color:#2dd4bf;background:#0d3031;color:#ccfbf1;box-shadow:inset 0 -2px 0 #2dd4bf}
-.xwe-mod-strip{margin:4px 0 6px;padding:6px 8px;border:1px solid #2b3f5b;border-radius:6px;background:linear-gradient(180deg,#0b1324,#080f1d);display:flex;flex-direction:column;gap:4px}
+.xwe-mod-strip{margin:6px 0 6px;padding:7px 9px;border:1px solid #2e4a6d;border-radius:6px;background:linear-gradient(180deg,#0c172b,#080f1d);display:flex;flex-direction:column;gap:5px}
 .xwe-mod-strip.xwe-hidden{display:none!important}
+.xwe-mod-head{display:flex;align-items:center;gap:8px;font:600 11px/1.2 system-ui,-apple-system,sans-serif;color:#7dd3fc}
+.xwe-mod-title{letter-spacing:.02em}
+.xwe-mod-target{color:#2dd4bf;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px}
 .xwe-mod-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 11px}
 .xwe-mod-row select{height:24px;padding:0 6px;border:1px solid #304564;border-radius:4px;background:#0e192d;color:#e2e8f0;font:600 11px/1 system-ui,-apple-system,sans-serif}
 .xwe-mod-ctrl{display:inline-flex;align-items:center;gap:5px;font:600 10.5px/1 system-ui,-apple-system,sans-serif;color:#94a3b8;white-space:nowrap}

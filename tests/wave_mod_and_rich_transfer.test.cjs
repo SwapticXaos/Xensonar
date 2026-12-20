@@ -353,3 +353,143 @@ test('Synergy: applyLiveGridToCarrierPlan harmonizes a Donor Rich Transfer voice
  }
 });
 
+function makePitchedSawDonor(len, sampleRate, baseHz = 150) {
+ const out = new Float32Array(len);
+ for (let i = 0; i < len; i++) {
+  const t = i / sampleRate;
+  let v = 0;
+  // Rich pitched sawtooth chord (baseHz + fifth) with moving spectral tilt
+  for (let h = 1; h <= 10; h++) {
+   const f1 = baseHz * h;
+   const f2 = baseHz * 1.5 * h;
+   if (f1 < sampleRate * 0.42) v += (1 / h) * Math.sin(2 * Math.PI * f1 * t);
+   if (f2 < sampleRate * 0.42) v += (0.55 / h) * Math.sin(2 * Math.PI * f2 * t);
+  }
+  out[i] = v * 0.28;
+ }
+ return out;
+}
+
+test('PassageImplant v3: strongly pitched 150 Hz donor yields unmistakable 440 Hz -> gap -> 660 Hz Carrier melody', async () => {
+ const sr = 22050;
+ const durSec = 1.0;
+ const len = Math.floor(sr * durSec);
+ const donor = makePitchedSawDonor(len, sr, 150);
+
+ // Painted Carrier grid: 0..42% = 440 Hz, 42..58% = silent gap, 58..100% = 660 Hz
+ const width = 64, height = 128;
+ const data = new Float32Array(width * height);
+ const paintRow = (x0, x1, hz) => {
+  const norm = Math.log(hz / 20) / Math.log(20000 / 20);
+  const row = Math.max(1, Math.min(height - 2, Math.round((1 - norm) * height - 0.5)));
+  for (let x = x0; x < x1; x++) {
+   data[(row - 1) * width + x] = 0.45;
+   data[row * width + x] = 0.95;
+   data[(row + 1) * width + x] = 0.45;
+  }
+ };
+ paintRow(0, 27, 440);
+ paintRow(37, 64, 660);
+
+ const res = await richDSP.render({
+  sampleRate: sr,
+  durationSec: durSec,
+  passageLeft: donor,
+  passageRight: donor,
+  carrierGrid: { width, height, data },
+  params: {
+   implant: 0.86, transients: 0.52, rhythm: 0.58, bloom: 0.52,
+   focus: 0.56, formantFollow: 0.78, harmonics: 8, mix: 1.0, tailWrap: false
+  }
+ });
+
+ const seg1 = res.left.subarray(Math.floor(sr * 0.08), Math.floor(sr * 0.36));
+ const gap = res.left.subarray(Math.floor(sr * 0.46), Math.floor(sr * 0.54));
+ const seg2 = res.left.subarray(Math.floor(sr * 0.64), Math.floor(sr * 0.92));
+
+ const p1_440 = goertzelPower(seg1, sr, 440);
+ const p1_660 = goertzelPower(seg1, sr, 660);
+ const p1_150 = goertzelPower(seg1, sr, 150);
+
+ const p2_440 = goertzelPower(seg2, sr, 440);
+ const p2_660 = goertzelPower(seg2, sr, 660);
+ const p2_150 = goertzelPower(seg2, sr, 150);
+
+ assert.ok(p1_440 > p1_150 * 4, `First half 440 Hz Carrier (${p1_440.toExponential(2)}) must dominate 150 Hz donor bleed (${p1_150.toExponential(2)})`);
+ assert.ok(p1_440 > p1_660 * 6, `First half must play 440 Hz, not 660 Hz (${p1_440.toExponential(2)} vs ${p1_660.toExponential(2)})`);
+ assert.ok(p2_660 > p2_150 * 4, `Second half 660 Hz Carrier (${p2_660.toExponential(2)}) must dominate 150 Hz donor bleed (${p2_150.toExponential(2)})`);
+ assert.ok(p2_660 > p2_440 * 6, `Second half must shift cleanly to 660 Hz (${p2_660.toExponential(2)} vs ${p2_440.toExponential(2)})`);
+
+ const rmsOf = (a) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * a[i];
+  return Math.sqrt(s / Math.max(1, a.length));
+ };
+ const activeRms = 0.5 * (rmsOf(seg1) + rmsOf(seg2));
+ const gapRms = rmsOf(gap);
+ assert.ok(gapRms < activeRms * 0.35, `Silent Carrier gap (${gapRms.toFixed(4)}) must drop cleanly below active melody (${activeRms.toFixed(4)})`);
+});
+
+test('PassageImplant v3: dark vs bright living passage genuinely shapes Carrier harmonic formants', async () => {
+ const sr = 22050;
+ const len = Math.floor(sr * 0.6);
+ const darkDonor = new Float32Array(len);
+ const brightDonor = new Float32Array(len);
+ for (let i = 0; i < len; i++) {
+  const t = i / sr;
+  darkDonor[i] = 0.42 * Math.sin(2 * Math.PI * 220 * t) + 0.28 * Math.sin(2 * Math.PI * 360 * t);
+  brightDonor[i] = 0.32 * Math.sin(2 * Math.PI * 1900 * t) + 0.32 * Math.sin(2 * Math.PI * 2600 * t) + 0.25 * Math.sin(2 * Math.PI * 3300 * t);
+ }
+ const carrierGrid = makeCarrierGridAtHz(440, 24, 128, 0.92);
+ const common = {
+  implant: 0.92, transients: 0.0, rhythm: 0.85, bloom: 0.72,
+  focus: 0.65, formantFollow: 0.92, harmonics: 8, mix: 1.0, tailWrap: false
+ };
+
+ const resDark = await richDSP.render({
+  sampleRate: sr, durationSec: 0.6, passageLeft: darkDonor, passageRight: darkDonor, carrierGrid, params: common
+ });
+ const resBright = await richDSP.render({
+  sampleRate: sr, durationSec: 0.6, passageLeft: brightDonor, passageRight: brightDonor, carrierGrid, params: common
+ });
+
+ const midDark = resDark.left.subarray(Math.floor(sr * 0.1), Math.floor(sr * 0.5));
+ const midBright = resBright.left.subarray(Math.floor(sr * 0.1), Math.floor(sr * 0.5));
+
+ const upperRatio = (seg) => {
+  const f1 = goertzelPower(seg, sr, 440);
+  const hi = goertzelPower(seg, sr, 1760) + goertzelPower(seg, sr, 2200) + goertzelPower(seg, sr, 2640) + goertzelPower(seg, sr, 3080);
+  return hi / Math.max(1e-12, f1);
+ };
+ const rDark = upperRatio(midDark);
+ const rBright = upperRatio(midBright);
+ assert.ok(rBright > rDark * 2.5, `Bright donor must excite >=2.5x stronger upper Carrier harmonics than dark donor (bright=${rBright.toFixed(3)}, dark=${rDark.toFixed(3)})`);
+});
+
+test('PassageImplant v3: continuous-phase stereo synthesis stays smooth and crackle-free across STFT hops', async () => {
+ const sr = 22050;
+ const len = Math.floor(sr * 0.8);
+ const donor = makePitchedSawDonor(len, sr, 180);
+ const carrierGrid = makeCarrierGridAtHz(440, 32, 128, 0.9);
+
+ const res = await richDSP.render({
+  sampleRate: sr, durationSec: 0.8, passageLeft: donor, passageRight: donor, carrierGrid,
+  params: { implant: 0.88, transients: 0.3, rhythm: 0.5, bloom: 0.45, focus: 0.55, formantFollow: 0.75, harmonics: 6, mix: 1.0 }
+ });
+
+ assert.ok(res.report.peak <= 0.96 && res.report.peak > 0.08);
+ // Measure waveform smoothness (crest of 2nd-order difference in steady interior; random-phase STFT crackle spikes sharply)
+ const seg = res.left.subarray(Math.floor(sr * 0.12), Math.floor(sr * 0.68));
+ let d2Sq = 0, d2Max = 0;
+ for (let i = 1; i < seg.length - 1; i++) {
+  assert.ok(Number.isFinite(seg[i]));
+  const d2 = Math.abs(seg[i + 1] - 2 * seg[i] + seg[i - 1]);
+  d2Sq += d2 * d2;
+  if (d2 > d2Max) d2Max = d2;
+ }
+ const d2Rms = Math.sqrt(d2Sq / Math.max(1, seg.length - 2));
+ const d2Crest = d2Max / Math.max(1e-6, d2Rms);
+ assert.ok(d2Crest < 6.5, `Detected crackling impulse spikes across STFT hops (2nd-diff crest=${d2Crest.toFixed(2)})`);
+});
+
+

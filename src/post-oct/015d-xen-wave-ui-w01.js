@@ -2035,9 +2035,9 @@ class Editor{
  this.laneSelect=$('select',{'aria-label':'Automation Parameter',onchange:()=>{this.activeParam=this.laneSelect.value;this.modGestureBase=null;this.syncParamLaneHighlights();this.syncModStrip();this.requestMorphRefresh()}});
  this.interpolation=$('select',{'aria-label':'Interpolation',onchange:()=>{const lane=this.activeLane();if(lane){lane.interpolation=this.interpolation.value;this.invalidate();this.requestMorphRefresh()}}});
  this.interpolation.append($('option',{value:'linear'},'Linear'),$('option',{value:'hold'},'Steps'));
- this.modStripOpen=false;
+ this.modStripOpen=true;
  this.modGestureBase=null;
- this.modToggleBtn=button('Mod',()=>this.toggleModStrip(),{class:'xwe-mod-toggle','data-xwe-mod-toggle':'true','aria-pressed':'false',title:'Modulate this parameter from Audio Envelope, Spectral Brightness, synced LFO, or the SpectralForge Carrier contour'});
+ this.modToggleBtn=button('Parameter Mod',()=>this.toggleModStrip(),{class:'xwe-mod-toggle','data-xwe-mod-toggle':'true','aria-pressed':'true',title:'Modulate the selected effect parameter from Audio Envelope, Spectral Brightness, Synced LFO, or the SpectralForge Carrier contour'});
  laneHead.append(this.laneSelect,this.interpolation,
   button('Copy Curve',()=>{laneClipboard=this.activeLane()?JSON.parse(JSON.stringify(this.activeLane())):null;this.setStatus('Automation curve copied.')}),
   button('Paste Curve',()=>this.lanePaste()),
@@ -2885,10 +2885,15 @@ class Editor{
   this.parametersElement.replaceChildren();
   this.laneSelect.replaceChildren();
   const node=this.currentNode();
-  if(this.laneHead)this.laneHead.hidden=node?.type==='liveRoomEQ';
-  if(!node)return;
+  if(this.laneHead)this.laneHead.hidden=!node||node.type==='liveRoomEQ';
+  if(!node){
+   this.parametersElement.append($('div',{class:'xwe-small xwe-mod-empty-hint','data-xwe-mod-empty-hint':'true'},'Add an effect above (+ Effect) to sculpt parameters, draw Morph curves, or open Parameter Modulation (Env Follower · Brightness · Synced LFO · Forge Carrier).'));
+   this.syncModStrip();
+   return;
+  }
   if(node.type==='liveRoomEQ'){
    this.curveHint.textContent='Original XenSonar Live-Room EQ · Offline. Paint in the EQ panel, then Preview FX or Apply / Bake.';
+   this.syncModStrip();
    return;
   }
   if(node.type==='vstPlugin'){
@@ -3026,6 +3031,26 @@ class Editor{
    lblBtn.addEventListener('dblclick',resetDefault);
    const numWrap=$('span',{class:'xwe-param-readout'});
    numWrap.append(numInput,$('span',{class:'xwe-small xwe-param-unit'},meta.unit||''));
+   if(automatable){
+    const pCfg=node.modConfig?.[key];
+    const pModOn=!!(pCfg&&Math.abs(pCfg.depth||0)>=1);
+    const pModBtn=button(pModOn?`Mod ${pCfg.depth>0?'+':''}${Math.round(pCfg.depth)}%`:'Mod',()=>{
+     this.activeParam=key;
+     this.laneSelect.value=key;
+     this.modGestureBase=null;
+     this.modStripOpen=true;
+     this.syncParamLaneHighlights();
+     this.syncModStrip();
+     this.requestMorphRefresh();
+     this.modStrip?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
+    },{
+     class:'xwe-param-mod-btn',
+     'data-xwe-param-mod':key,
+     'data-mod-active':String(pModOn),
+     title:`Modulate ${label} via Env Follower, Brightness, Synced LFO, or Forge Carrier`
+    });
+    numWrap.append(pModBtn);
+   }
    row.append(lblBtn,slider,numWrap);
    this.parametersElement.append(row);
   }
@@ -3052,6 +3077,10 @@ class Editor{
  }
  buildModStrip(){
   const strip=$('div',{class:'xwe-mod-strip xwe-hidden','data-xwe-mod-strip':'true'});
+  const head=$('div',{class:'xwe-mod-head'});
+  this.modTitleEl=$('span',{class:'xwe-mod-title'},'◈ Parameter Modulation');
+  this.modTargetEl=$('span',{class:'xwe-mod-target','data-xwe-mod-target':'true'},'');
+  head.append(this.modTitleEl,this.modTargetEl);
   const row=$('div',{class:'xwe-mod-row'});
   this.modSourceEl=$('select',{'aria-label':'Modulation source','data-xwe-mod-source':'true'});
   this.modSourceEl.append(
@@ -3132,23 +3161,37 @@ class Editor{
    sl.addEventListener('change',()=>{this.modGestureBase=null});
   }
   row.append(this.modSourceEl,depthWrap,this.modSmoothWrap,this.modLfoWrap,this.modCarrierWrap,this.modModeEl,this.modInvertBtn,this.modClearBtn);
-  strip.append(row,this.modNoteEl);
+  strip.append(head,row,this.modNoteEl);
   return strip;
  }
  syncModStrip(){
   if(!this.modStrip)return;
   const node=this.currentNode(),key=this.activeParam;
-  const usable=!!(node&&key&&node.type!=='offlineEQ');
+  const usable=!!(node&&key&&node.type!=='liveRoomEQ'&&node.type!=='offlineEQ');
   const cfg=this.activeModConfig(false);
   const active=usable&&Math.abs(cfg.depth||0)>=1;
   if(this.modToggleBtn){
    this.modToggleBtn.disabled=!usable;
    this.modToggleBtn.setAttribute('aria-pressed',String(this.modStripOpen&&usable));
    this.modToggleBtn.dataset.modActive=String(active);
-   this.modToggleBtn.textContent=active?`Mod ${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%`:'Mod';
+   this.modToggleBtn.textContent=active?`Mod ${cfg.depth>0?'+':''}${Math.round(cfg.depth)}%`:'Parameter Mod';
+  }
+  if(this.parametersElement&&node){
+   for(const btn of this.parametersElement.querySelectorAll('[data-xwe-param-mod]')){
+    const pk=btn.getAttribute('data-xwe-param-mod');
+    const pc=node.modConfig?.[pk];
+    const on=!!(pc&&Math.abs(pc.depth||0)>=1);
+    btn.dataset.modActive=String(on);
+    btn.dataset.modFocused=String(pk===key);
+    btn.textContent=on?`Mod ${pc.depth>0?'+':''}${Math.round(pc.depth)}%`:'Mod';
+   }
   }
   this.modStrip.classList.toggle('xwe-hidden',!(this.modStripOpen&&usable));
   if(!usable)return;
+  if(this.modTargetEl){
+   const meta=this.paramMeta();
+   this.modTargetEl.textContent='→ '+(meta?displayText(meta.label||key):key);
+  }
   this.modSourceEl.value=cfg.source||'env';
   this.modDepthEl.value=String(Math.round(cfg.depth||0));
   this.modDepthReadout.textContent=`${cfg.depth>0?'+':''}${Math.round(cfg.depth||0)}%`;

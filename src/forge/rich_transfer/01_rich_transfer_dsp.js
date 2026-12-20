@@ -1,8 +1,9 @@
-/* SpectralForge · Rich Transfer DSP Engine (Passage Structure × Carrier Skeleton)
-   Pure decoupled STFT phase-coherent spectral implantation engine.
-   Preserves a living audio passage's phase texture, formants, transients, and phrasing
-   while implanting a SpectralForge Carrier Skeleton (optionally locked/enriched via
-   the Live Room Harmony Grid as Grid / Triad / Seventh).
+/* SpectralForge · Passage Implant DSP Engine (Living Stereo Passage × Carrier Skeleton)
+   Pure decoupled Hybrid Continuous-Phase Harmonic Synthesis + STFT Stereo Cross-Synthesis.
+   Synthesizes sample-accurate, continuous-phase stereo Carrier voices (zero FFT crackle,
+   sub-cent microtonal accuracy, smooth glissandi, optional Live Room Grid / Triad / 7th),
+   then shapes them through the Living Stereo Passage's real moving spectral formants,
+   rhythmic groove, stereo space, and broadband attack transients.
    Zero DOM dependencies — runs identically in Web Workers and node:test. */
 function createRichTransferDSP(){
 'use strict';
@@ -70,7 +71,8 @@ function makeHann(n){
 
 /* ---------- Frequency / Grid / Chord Math ---------- */
 function rowToHz(row,height){
- const norm=1-clamp(row,0,Math.max(1,height-1))/Math.max(1,height-1);
+ const h=Math.max(2,Number(height)||128);
+ const norm=1-(clamp(row,0,h-1)+0.5)/h;
  return MIN_HZ*Math.exp(norm*LOG_RANGE);
 }
 
@@ -124,14 +126,14 @@ function buildGridMapper(gridSpec){
  };
  const isChromatic12=nSteps===12&&Math.abs(period-1200)<5;
  const chordStepsFor=mode=>mode==='triad'
-  ?(isChromatic12?[[0,1],[4,0.62],[7,0.54]]:[[0,1],[2,0.62],[4,0.54]])
+  ?(isChromatic12?[[0,1],[4,0.68],[7,0.60]]:[[0,1],[2,0.68],[4,0.60]])
   :mode==='seventh'
-   ?(isChromatic12?[[0,1],[4,0.60],[7,0.52],[10,0.42]]:[[0,1],[2,0.60],[4,0.52],[6,0.42]])
+   ?(isChromatic12?[[0,1],[4,0.64],[7,0.56],[10,0.46]]:[[0,1],[2,0.64],[4,0.56],[6,0.46]])
    :[[0,1]];
  return {g,snapPitch,stepAt,chordStepsFor};
 }
 
-/** Snap a frequency to the nearest pitch class in the active Live Room Grid and optionally enrich with Triad / Seventh */
+/** Snap frequencies to the active Live Room Grid and optionally expand to Triad / Seventh */
 function enrichPeaksWithGrid(peaks,gridSpec,chordMode){
  if(!peaks.length||chordMode==='off')return peaks;
  const {snapPitch,stepAt,chordStepsFor}=buildGridMapper(gridSpec);
@@ -148,7 +150,6 @@ function enrichPeaksWithGrid(peaks,gridSpec,chordMode){
   }
  }
 
- // Deduplicate nearby partials within ~1.4% frequency ratio
  out.sort((a,b)=>a.hz-b.hz);
  const merged=[];
  for(const p of out){
@@ -210,7 +211,9 @@ function applyLiveGridToCarrierPlan(plan,gridSpec,chordMode){
  return Object.freeze({...plan,bands:Object.freeze(nextBands)});
 }
 
-/** Extract column-wise Carrier peaks from SpectralForge grid {width, height, data} */
+/** Extract column-wise Carrier peaks from SpectralForge grid {width, height, data}
+    Matches SpectralForge's exact power-weighted log-Hz centroid region reading so thin
+    strokes, brush blobs, Melodic Loop note blocks, and chords all track accurately. */
 function extractCarrierSkeleton(grid,pitchRatio=1,maxVoices=8){
  const width=Math.max(1,Number(grid?.width)||0);
  const height=Math.max(2,Number(grid?.height)||0);
@@ -220,33 +223,51 @@ function extractCarrierSkeleton(grid,pitchRatio=1,maxVoices=8){
  const columns=new Array(width);
  let maxColEnergy=0;
  let hasSignal=false;
+ const thresh=0.015;
+
  for(let x=0;x<width;x++){
   const peaks=[];
   let colSum=0;
-  for(let y=1;y<height-1;y++){
-   const v=data[y*width+x]||0;
-   if(v>0.02)colSum+=v;
-   if(v>0.035){
-    const up=data[(y-1)*width+x]||0;
-    const dn=data[(y+1)*width+x]||0;
-    if(v>=up&&v>=dn){
-     // Parabolic sub-bin interpolation
+  for(let y=0;y<height;){
+   const v0=data[y*width+x]||0;
+   if(v0<=thresh){y++;continue}
+   // Walk contiguous vertical painted region and locate local maxima inside broad strokes
+   const regStart=y;
+   let regMax=0,regPower=0,regRowSum=0;
+   const localMaxima=[];
+   while(y<height){
+    const v=data[y*width+x]||0;
+    if(v<=thresh)break;
+    colSum+=v;
+    const w=v*v;
+    regPower+=w;
+    regRowSum+=w*y;
+    if(v>regMax)regMax=v;
+    const up=y>0?(data[(y-1)*width+x]||0):0;
+    const dn=y<height-1?(data[(y+1)*width+x]||0):0;
+    if(v>=up&&v>=dn&&v>thresh*1.5){
      const denom=(up-2*v+dn);
      const delta=Math.abs(denom)>1e-7?clamp(0.5*(up-dn)/denom,-0.5,0.5):0;
-     const hz=rowToHz(y+delta,height)*ratio;
-     if(hz>=MIN_HZ&&hz<=MAX_HZ*0.95){
-      peaks.push({hz,energy:clamp(v,0,1)});
-      hasSignal=true;
-     }
+     localMaxima.push({row:y+delta,energy:clamp(v,0,1)});
     }
+    y++;
+   }
+   if(localMaxima.length>1){
+    for(const lm of localMaxima){
+     const hz=rowToHz(lm.row,height)*ratio;
+     if(hz>=MIN_HZ&&hz<=MAX_HZ*0.92){peaks.push({hz,energy:lm.energy});hasSignal=true}
+    }
+   }else{
+    const centroidRow=regPower>1e-12?(regRowSum/regPower):regStart;
+    const hz=rowToHz(centroidRow,height)*ratio;
+    if(hz>=MIN_HZ&&hz<=MAX_HZ*0.92){peaks.push({hz,energy:clamp(regMax,0,1)});hasSignal=true}
    }
   }
   peaks.sort((a,b)=>b.energy-a.energy);
-  // Suppress peaks within ~3.5% of a stronger peak in the same column
   const chosen=[];
   for(const pk of peaks){
    if(chosen.length>=maxVoices)break;
-   if(!chosen.some(c=>Math.abs(c.hz-pk.hz)/Math.max(20,c.hz)<0.035)){
+   if(!chosen.some(c=>Math.abs(c.hz-pk.hz)/Math.max(20,c.hz)<0.032)){
     chosen.push(pk);
    }
   }
@@ -258,6 +279,181 @@ function extractCarrierSkeleton(grid,pitchRatio=1,maxVoices=8){
   for(let x=0;x<width;x++)columns[x].energy=clamp(columns[x].energy/maxColEnergy,0,1);
  }
  return {width,columns,hasSignal};
+}
+
+/* ---------- Continuous-Phase Multi-Voice Carrier Excitation Synthesizer ---------- */
+/** Renders a silky-smooth, 100% phase-coherent stereo harmonic excitation signal following
+    every Carrier note, glissando, chord, and silent gap with sub-cent pitch precision. */
+function synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom){
+ const excL=new Float32Array(totalFrames);
+ const excR=new Float32Array(totalFrames);
+ const carrierEnvPerFrame=new Float32Array(totalFrames);
+ const nCols=colCache.length;
+ if(!nCols)return {excL,excR,carrierEnvPerFrame};
+
+ const MAX_VOICES=16;
+ const MAX_H=clamp(Math.round(harmonics),1,16);
+ const harmonicExp=1.48-bloom*1.05; // bloom=0 -> warm fundamental, bloom=1 -> rich upper harmonics
+ const nyqSafe=sampleRate*0.43;
+ const nyqStart=sampleRate*0.34;
+ const controlHop=64; // ~1.45 ms control rate -> silky smooth pitch & amplitude interpolation
+
+ // Precompute partial weights and gentle stereo detune spread
+ const hWeight=new Float32Array(MAX_H);
+ const hDetuneR=new Float32Array(MAX_H);
+ for(let m=0;m<MAX_H;m++){
+  const ord=m+1;
+  hWeight[m]=1/Math.pow(ord,harmonicExp);
+  // Subtle odd/even stereo phase-rate decorrelation (0.14% max) for lush stereo body without beating
+  hDetuneR[m]=1+(m===0?0.0005:((m&1)?1:-1)*0.0012*(1+0.15*m));
+ }
+
+ const voices=[];
+ for(let v=0;v<MAX_VOICES;v++){
+  voices.push({
+   active:false,
+   hz:220,
+   targetHz:220,
+   amp:0,
+   targetAmp:0,
+   phaseL:new Float64Array(MAX_H),
+   phaseR:new Float64Array(MAX_H)
+  });
+ }
+
+ const colStepPerSample=nCols/Math.max(1,totalFrames);
+ const twoPiOverSr=TWO_PI/sampleRate;
+ let smoothCarrierEnv=0;
+
+ for(let s0=0;s0<totalFrames;s0+=controlHop){
+  const s1=Math.min(totalFrames,s0+controlHop);
+  const blockLen=s1-s0;
+  const midSample=s0+blockLen*0.5;
+  const colIdx=clamp(Math.floor(midSample*colStepPerSample),0,nCols-1);
+  const col=colCache[colIdx];
+  const peaks=col.peaks;
+
+  // 1. Greedy nearest-frequency voice assignment so glissandi stay phase-continuous
+  const matchedVoice=new Uint8Array(MAX_VOICES);
+  const matchedPeak=new Uint8Array(peaks.length);
+
+  for(let pi=0;pi<peaks.length;pi++){
+   const targetF=peaks[pi].hz;
+   let bestV=-1,bestRatioDist=0.22; // ~3.4 semitones max smooth tracking jump per hop
+   for(let vi=0;vi<MAX_VOICES;vi++){
+    const vc=voices[vi];
+    if(!vc.active||matchedVoice[vi])continue;
+    const dist=Math.abs(Math.log(Math.max(MIN_HZ,targetF)/Math.max(MIN_HZ,vc.hz)));
+    if(dist<bestRatioDist){bestRatioDist=dist;bestV=vi}
+   }
+   if(bestV>=0){
+    const vc=voices[bestV];
+    vc.targetHz=targetF;
+    vc.targetAmp=peaks[pi].energy;
+    matchedVoice[bestV]=1;
+    matchedPeak[pi]=1;
+   }
+  }
+
+  // Release unmatched active voices smoothly
+  for(let vi=0;vi<MAX_VOICES;vi++){
+   if(voices[vi].active&&!matchedVoice[vi]){
+    voices[vi].targetAmp=0;
+   }
+  }
+
+  // Spawn new voices for unmatched peaks
+  for(let pi=0;pi<peaks.length;pi++){
+   if(matchedPeak[pi])continue;
+   let slot=-1,quietest=Infinity;
+   for(let vi=0;vi<MAX_VOICES;vi++){
+    if(!voices[vi].active){slot=vi;break}
+    if(!matchedVoice[vi]&&voices[vi].amp<quietest){quietest=voices[vi].amp;slot=vi}
+   }
+   if(slot>=0){
+    const vc=voices[slot];
+    vc.active=true;
+    vc.hz=peaks[pi].hz;
+    vc.targetHz=peaks[pi].hz;
+    vc.amp=0;
+    vc.targetAmp=peaks[pi].energy;
+    for(let m=0;m<MAX_H;m++){
+     vc.phaseL[m]=0;
+     vc.phaseR[m]=m*0.47; // slight initial stereo phase spread
+    }
+    matchedVoice[slot]=1;
+   }
+  }
+
+  // Normalize polyphonic voice loudness gently so chords don't overload vs single notes
+  let sumTargetAmp=0;
+  for(let vi=0;vi<MAX_VOICES;vi++){
+   if(voices[vi].active)sumTargetAmp+=voices[vi].targetAmp;
+  }
+  const polyNorm=sumTargetAmp>1?1/Math.sqrt(sumTargetAmp):1;
+
+  // 2. Render block with per-sample pitch & amplitude interpolation
+  const invBlock=1/Math.max(1,blockLen);
+  const envTarget=col.energy;
+  const envAlpha=1-Math.exp(-1/(sampleRate*0.012));
+
+  for(let i=0;i<blockLen;i++){
+   const idx=s0+i;
+   smoothCarrierEnv+=(envTarget-smoothCarrierEnv)*envAlpha;
+   carrierEnvPerFrame[idx]=smoothCarrierEnv;
+  }
+
+  for(let vi=0;vi<MAX_VOICES;vi++){
+   const vc=voices[vi];
+   if(!vc.active)continue;
+   const aStart=vc.amp;
+   const aEnd=vc.targetAmp*polyNorm;
+   // Smooth release/attack coefficient (~8 ms attack, ~14 ms release)
+   const coeff=aEnd>=aStart?(1-Math.exp(-blockLen/(sampleRate*0.008))):(1-Math.exp(-blockLen/(sampleRate*0.014)));
+   const nextAmp=aStart+(aEnd-aStart)*coeff;
+   const fStart=vc.hz;
+   const fEnd=vc.targetHz;
+   const fNext=fStart+(fEnd-fStart)*(1-Math.exp(-blockLen/(sampleRate*0.009)));
+   const dAmp=(nextAmp-aStart)*invBlock;
+   const dHz=(fNext-fStart)*invBlock;
+
+   if(aStart<1e-5&&nextAmp<1e-5&&vc.targetAmp<1e-5){
+    vc.active=false;
+    vc.amp=0;
+    continue;
+   }
+
+   const phL=vc.phaseL;
+   const phR=vc.phaseR;
+
+   for(let i=0;i<blockLen;i++){
+    const idx=s0+i;
+    const amp=aStart+dAmp*i;
+    const f0=fStart+dHz*i;
+    let sumL=0,sumR=0;
+    for(let m=0;m<MAX_H;m++){
+     const f=f0*(m+1);
+     if(f>=nyqSafe)break;
+     let w=hWeight[m];
+     if(f>nyqStart)w*=(nyqSafe-f)/(nyqSafe-nyqStart);
+     const incL=f*twoPiOverSr;
+     const incR=incL*hDetuneR[m];
+     phL[m]+=incL;
+     if(phL[m]>=TWO_PI)phL[m]-=TWO_PI;
+     phR[m]+=incR;
+     if(phR[m]>=TWO_PI)phR[m]-=TWO_PI;
+     sumL+=Math.sin(phL[m])*w;
+     sumR+=Math.sin(phR[m])*w;
+    }
+    excL[idx]+=sumL*amp;
+    excR[idx]+=sumR*amp;
+   }
+   vc.amp=nextAmp;
+   vc.hz=fNext;
+  }
+ }
+
+ return {excL,excR,carrierEnvPerFrame};
 }
 
 /* ---------- Passage Time-Mapping (Flow Modes, including Forward-Attack Reply) ---------- */
@@ -295,7 +491,6 @@ function buildReplyPassage(srcLeft,srcRight,sampleRate){
   }
   baseline+=(cur-baseline)*(cur>baseline?0.3:0.1);
  }
- // Fallback for steady textures without sharp attacks: 4 musical phrase blocks
  if(!cuts.length){
   const parts=Math.max(2,Math.min(4,Math.floor(n/(sampleRate*0.12))));
   for(let k=1;k<parts;k++)cuts.push(Math.round((k/parts)*n));
@@ -341,14 +536,12 @@ function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,win
   const drift=outTimeSec*0.65+Math.sin(u*TWO_PI)*passageDur*0.12;
   centerSec=((drift%passageDur)+passageDur)%passageDur;
  }else{
-  // 'sync' and pre-ordered 'reply': play passage cleanly at natural speed, seamlessly wrapping
   centerSec=outTimeSec%passageDur;
  }
  const startF=centerSec*sampleRate-winLen*0.5;
  const rev=flow==='reverse';
  for(let i=0;i<winLen;i++){
   const rawIdx=rev?(startF+winLen-1-i):(startF+i);
-  // Seamless circular wrap across passage boundary
   const wrapped=((rawIdx%srcLen)+srcLen)%srcLen;
   const idx0=Math.floor(wrapped);
   const idx1=(idx0+1)%srcLen;
@@ -357,7 +550,18 @@ function readPassageWindow(src,srcLen,sampleRate,outTimeSec,durationSec,flow,win
  }
 }
 
-/* ---------- Main STFT Passage Implant Renderer ---------- */
+function readLinearWindow(src,totalFrames,frameStart,winLen,tailWrap,dest){
+ for(let i=0;i<winLen;i++){
+  let idx=frameStart+i;
+  if(idx<0||idx>=totalFrames){
+   if(!tailWrap){dest[i]=0;continue}
+   idx=((idx%totalFrames)+totalFrames)%totalFrames;
+  }
+  dest[i]=src[idx];
+ }
+}
+
+/* ---------- Main Hybrid Stereo Cross-Synthesis Renderer ---------- */
 async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={}){
  const sampleRate=clamp(Math.round(job.sampleRate||44100),8000,192000);
  const durationSec=clamp(Number(job.durationSec)||2,0.15,120);
@@ -366,60 +570,44 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  const rawLeft=job.passageLeft instanceof Float32Array?job.passageLeft:new Float32Array(job.passageLeft||[]);
  const rawRight=job.passageRight instanceof Float32Array&&job.passageRight.length===rawLeft.length?job.passageRight:rawLeft;
  if(rawLeft.length<16)throw new Error('Passage Implant requires an audio passage (select a Sound Material mask or Donor).');
- const flow=job.params?.flow||'sync';
+
+ const p=job.params||{};
+ const flow=p.flow||'sync';
  const replyBuilt=flow==='reply'?buildReplyPassage(rawLeft,rawRight,sampleRate):null;
  const pLeft=replyBuilt?replyBuilt.left:rawLeft;
  const pRight=replyBuilt?replyBuilt.right:rawRight;
 
- const p=job.params||{};
- const implant=clamp(p.implant??0.78,0,1);
- const rhythm=clamp(p.rhythm??0.42,0,1);
- const transients=clamp(p.transients??0.65,0,1);
- const bloom=clamp(p.bloom??0.55,0,1);
- const focus=clamp(p.focus??0.58,0,1);
- const formantFollow=clamp(p.formantFollow??0.72,0,1);
+ const implant=clamp(p.implant??0.82,0,1);
+ const rhythm=clamp(p.rhythm??0.48,0,1);
+ const transients=clamp(p.transients??0.60,0,1);
+ const bloom=clamp(p.bloom??0.58,0,1);
+ const focus=clamp(p.focus??0.55,0,1);
+ const formantFollow=clamp(p.formantFollow??0.76,0,1);
  const mix=clamp(p.mix??1.0,0,1);
- const harmonics=clamp(Math.round(p.harmonics??7),1,14);
+ const harmonics=clamp(Math.round(p.harmonics??8),1,14);
  const gridLock=p.gridLock||'off';
  const tailWrap=p.tailWrap!==0&&p.tailWrap!==false;
  const level=clamp(p.level??1.0,0.1,1.6);
 
- const skeleton=extractCarrierSkeleton(job.carrierGrid,job.pitchRatio||1,8);
+ let skeleton;
+ if(Array.isArray(job.melodicColumns)&&job.melodicColumns.length){
+  const ratio=clamp(Number(job.pitchRatio)||1,0.125,8);
+  let maxE=0,hasSig=false;
+  const cols=job.melodicColumns.map(c=>{
+   const peaks=(Array.isArray(c)?c:[]).map(pk=>({hz:clamp(Number(pk.hz)*ratio,MIN_HZ,MAX_HZ*0.92),energy:clamp(Number(pk.energy)||0.5,0,1)})).sort((a,b)=>b.energy-a.energy).slice(0,8);
+   const e=peaks.length?peaks[0].energy:0;
+   if(e>maxE)maxE=e;
+   if(peaks.length)hasSig=true;
+   return {peaks,energy:e,sum:e};
+  });
+  if(maxE>1e-5)for(let i=0;i<cols.length;i++)cols[i].energy=clamp(cols[i].energy/maxE,0,1);
+  skeleton={width:cols.length,columns:cols,hasSignal:hasSig};
+ }else{
+  skeleton=extractCarrierSkeleton(job.carrierGrid,job.pitchRatio||1,8);
+ }
  if(!skeleton.hasSignal)throw new Error('Carrier Workbench is empty — paint or load a Carrier figure to implant into the audio passage.');
 
- const N=2048;
- const hop=512;
- const halfBins=N/2+1;
- const binHz=sampleRate/N;
- const fft=makeFFT(N);
- const win=makeHann(N);
-
- const outL=new Float32Array(totalFrames);
- const outR=new Float32Array(totalFrames);
- const normBuf=new Float32Array(totalFrames);
- const dryL=new Float32Array(totalFrames);
- const dryR=new Float32Array(totalFrames);
-
- const re=new Float64Array(N);
- const im=new Float64Array(N);
- const frameBuf=new Float32Array(N);
- const mag=new Float32Array(halfBins);
- const env=new Float32Array(halfBins);
- const prevMagL=new Float32Array(halfBins);
- const prevMagR=new Float32Array(halfBins);
- const mask=new Float32Array(halfBins);
- const phaseAccL=new Float64Array(halfBins);
- const phaseAccR=new Float64Array(halfBins);
- const prefixSum=new Float32Array(halfBins+1);
-
- const numHops=Math.ceil((totalFrames+N)/hop);
- const envHalfWidth=11; // ~23-bin moving average formant envelope (~495 Hz at 44.1 kHz)
- const airStartBin=Math.min(halfBins-2,Math.max(16,Math.round(5800/binHz)));
- const sigmaScale=1.22-focus*0.78;
- const harmonicExp=1.42-bloom*0.92;
- const hopSec=hop/sampleRate;
-
- // Pre-compute per-hop enriched Carrier peaks once for both stereo channels
+ // 1. Enrich Carrier columns with optional Live Room Grid / Triad / 7th
  const colCache=new Array(skeleton.width);
  for(let c=0;c<skeleton.width;c++){
   const col=skeleton.columns[c];
@@ -429,149 +617,176 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
   };
  }
 
- // Measure input passage RMS for faithful loudness preservation
- let passageSq=0;
- const stride=Math.max(1,Math.floor(pLeft.length/8192));
- let pCnt=0;
- for(let i=0;i<pLeft.length;i+=stride){
+ check();
+ onProgress(0.08);
+
+ // 2. Synthesize continuous-phase stereo Carrier excitation (zero FFT phase crackle!)
+ const {excL,excR,carrierEnvPerFrame}=synthesizeCarrierExcitation(colCache,totalFrames,sampleRate,harmonics,bloom);
+
+ check();
+ onProgress(0.22);
+
+ // 3. Measure passage & excitation reference RMS for stable loudness balance
+ let passageSq=0,pCnt=0;
+ const pStride=Math.max(1,Math.floor(pLeft.length/8192));
+ for(let i=0;i<pLeft.length;i+=pStride){
   const v=0.5*(pLeft[i]+pRight[i]);
   passageSq+=v*v;
   pCnt++;
  }
  const targetPassageRms=Math.max(0.025,Math.sqrt(passageSq/Math.max(1,pCnt)));
 
+ let excSq=0,eCnt=0;
+ const eStride=Math.max(1,Math.floor(totalFrames/8192));
+ for(let i=0;i<totalFrames;i+=eStride){
+  const v=0.5*(excL[i]+excR[i]);
+  excSq+=v*v;
+  eCnt++;
+ }
+ const excRms=Math.max(1e-5,Math.sqrt(excSq/Math.max(1,eCnt)));
+ const excNormGain=clamp(targetPassageRms/excRms,0.15,8);
+
+ // 4. Matched STFT Stereo Cross-Synthesis (N=2048, hop=512, Hann² OLA)
+ const N=2048;
+ const hop=512;
+ const halfBins=N/2+1;
+ const binHz=sampleRate/N;
+ const fft=makeFFT(N);
+ const win=makeHann(N);
+
+ const outL=new Float32Array(totalFrames);
+ const outR=new Float32Array(totalFrames);
+ const dryL=new Float32Array(totalFrames);
+ const dryR=new Float32Array(totalFrames);
+ const normBuf=new Float32Array(totalFrames);
+
+ const pRe=new Float64Array(N);
+ const pIm=new Float64Array(N);
+ const cRe=new Float64Array(N);
+ const cIm=new Float64Array(N);
+ const pFrame=new Float32Array(N);
+ const cFrame=new Float32Array(N);
+ const pMag=new Float32Array(halfBins);
+ const prefixSum=new Float32Array(halfBins+1);
+ const prevPMagL=new Float32Array(halfBins);
+ const prevPMagR=new Float32Array(halfBins);
+
+ const numHops=Math.ceil((totalFrames+N)/hop);
+ const airStartBin=Math.min(halfBins-2,Math.max(16,Math.round(5600/binHz)));
+
+ // Adaptive spectral envelope bandwidth driven by Resonance Focus:
+ // Low focus = broad warm vocal/body formants (~18 bins); high focus = sharp spectral imprint (~3 bins)
+ const baseEnvHalf=Math.max(2,Math.round(18-focus*15));
+ // Spectral contrast exponent: higher focus sharpens formant peaks & valleys
+ const formantGamma=0.65+focus*0.75;
+
+ // Implant dominance curves:
+ // At implant=0.82 -> bedKeep ~ 0.08 (cleanly subdued), implantWeight ~ 0.87 (Carrier clearly leads!)
+ // At implant=1.00 -> bedKeep = 0 (zero unshifted donor drone bleed)
+ const bedKeep=Math.pow(1-implant,1.48);
+ const implantWeight=Math.pow(implant,0.72);
+ // Reference magnitude floor in FFT units so spectral envelope stays bounded and warm
+ const refBinMag=Math.max(1e-4,targetPassageRms*Math.sqrt(N)*0.22);
+
  for(let h=0;h<numHops;h++){
   if((h&15)===0){
    check();
-   onProgress(clamp(h/Math.max(1,numHops)*0.94,0,0.94));
+   onProgress(0.22+clamp(h/Math.max(1,numHops)*0.72,0,0.72));
    if(cooperative)await new Promise(r=>setTimeout(r,0));
   }
   const frameStart=h*hop-N/2;
+  const centerSample=clamp(Math.round(frameStart+N*0.5),0,totalFrames-1);
   const centerSec=(frameStart+N*0.5)/sampleRate;
-  const loopU=((centerSec/durationSec)%1+1)%1;
-  const colIdx=clamp(Math.floor(loopU*(skeleton.width-1)),0,skeleton.width-1);
-  const col=colCache[colIdx];
+  const carrierEnv=carrierEnvPerFrame[centerSample];
 
-  // Build Carrier Harmonic Skeleton Mask M(bin) for this frame
-  mask.fill(0);
-  const activePeaks=col.peaks;
-  for(let pi=0;pi<activePeaks.length;pi++){
-   const pk=activePeaks[pi];
-   const baseF=pk.hz;
-   const pkE=pk.energy;
-   for(let m=1;m<=harmonics;m++){
-    const f=baseF*m;
-    if(f>=sampleRate*0.47)break;
-    const centerBin=f/binHz;
-    const w=pkE/Math.pow(m,harmonicExp);
-    const sigma=Math.max(0.82,sigmaScale*Math.max(1,centerBin*0.013));
-    const span=Math.min(28,Math.ceil(sigma*3.2));
-    const b0=Math.max(1,Math.floor(centerBin-span));
-    const b1=Math.min(halfBins-2,Math.ceil(centerBin+span));
-    const inv2s2=0.5/(sigma*sigma);
-    for(let b=b0;b<=b1;b++){
-     const d=b-centerBin;
-     const lobe=w*Math.exp(-d*d*inv2s2);
-     if(lobe>mask[b])mask[b]=lobe;
-    }
-   }
-  }
-
-  // Carrier vs Passage rhythm gate
-  const carrierEnv=Math.max(0.04,col.energy);
-  const rhythmGain=(1-rhythm)+rhythm*(0.10+1.15*carrierEnv);
-
-  // Process Left and Right channels with identical Carrier mask & preserved stereo phase
   for(let ch=0;ch<2;ch++){
-   const src=ch===0?pLeft:pRight;
+   const srcP=ch===0?pLeft:pRight;
+   const srcC=ch===0?excL:excR;
    const out=ch===0?outL:outR;
    const dry=ch===0?dryL:dryR;
-   const prevMag=ch===0?prevMagL:prevMagR;
-   const phaseAcc=ch===0?phaseAccL:phaseAccR;
+   const prevPMag=ch===0?prevPMagL:prevPMagR;
 
-   readPassageWindow(src,src.length,sampleRate,centerSec,durationSec,flow,N,frameBuf);
+   readPassageWindow(srcP,srcP.length,sampleRate,centerSec,durationSec,flow,N,pFrame);
+   readLinearWindow(srcC,totalFrames,frameStart,N,tailWrap,cFrame);
 
-   // Accumulate flow-mapped dry reference + prepare STFT input
+   // Windowed FFT of Living Passage and Continuous-Phase Carrier Excitation
+   let pFrameSq=0;
    for(let i=0;i<N;i++){
-    const ws=frameBuf[i]*win[i];
-    re[i]=ws;
-    im[i]=0;
+    const w=win[i];
+    const pv=pFrame[i];
+    pFrameSq+=pv*pv;
+    pRe[i]=pv*w;
+    pIm[i]=0;
+    cRe[i]=cFrame[i]*excNormGain*w;
+    cIm[i]=0;
    }
-   fft.forward(re,im);
+   fft.forward(pRe,pIm);
+   fft.forward(cRe,cIm);
 
-   // Magnitude & spectral formant envelope
-   let frameMagSum=0;
+   // Passage magnitude, broadband onset flux, and prefix sums for O(1) formant envelope
+   let totalPMag=0;
+   let totalFlux=0;
    prefixSum[0]=0;
    for(let b=0;b<halfBins;b++){
-    const m=Math.hypot(re[b],im[b]);
-    mag[b]=m;
-    frameMagSum+=m;
+    const m=Math.hypot(pRe[b],pIm[b]);
+    pMag[b]=m;
+    totalPMag+=m;
+    if(b>=3){
+     const df=m-prevPMag[b];
+     if(df>0)totalFlux+=df;
+    }
+    prevPMag[b]=m;
     prefixSum[b+1]=prefixSum[b]+m;
    }
-   const frameMeanMag=frameMagSum/halfBins;
-   for(let b=0;b<halfBins;b++){
-    const lo=Math.max(0,b-envHalfWidth);
-    const hi=Math.min(halfBins,b+envHalfWidth+1);
-    env[b]=(prefixSum[hi]-prefixSum[lo])/Math.max(1,hi-lo);
-   }
 
-   // Phase-coherent implantation per bin
+   // Frame-level broadband transient detector (smooth & artifact-free, zero per-bin crackle!)
+   const fluxRatio=totalFlux/Math.max(1e-5,totalPMag);
+   const onsetGate=clamp((fluxRatio-0.18)/0.34,0,1);
+
+   // Passage rhythmic groove envelope (relative to passage average loudness)
+   const pFrameRms=Math.sqrt(pFrameSq/N);
+   const pGroove=clamp(pFrameRms/Math.max(1e-4,targetPassageRms),0,2.2);
+   // rhythm=0 -> Carrier rides the Passage's groove; rhythm=1 -> Carrier's own painted dynamics dominate
+   const grooveGain=(1-rhythm)*(0.18+0.88*Math.min(1.65,pGroove))+rhythm*1.0;
+
+   // Soft spectral ducking of the remaining unshifted passage bed when Carrier is active
+   const bedDuck=1-0.65*implant*clamp(carrierEnv,0,1);
+   const baseBedScale=bedKeep*bedDuck;
+   const transAttackGain=transients*onsetGate*0.62;
+   const airGain=transients*0.20;
+
+   // Cross-synthesize bin-by-bin: phase-coherent Carrier × real stereo Passage spectral envelope
+   const frameMeanP=Math.max(refBinMag*0.25,totalPMag/halfBins);
+
    for(let b=1;b<halfBins-1;b++){
-    const curM=mag[b];
-    const mk=mask[b];
-    const binFlux=Math.max(0,curM-prevMag[b]);
-    prevMag[b]=curM;
+    // Log-adaptive formant window width so low registers stay crisp and high registers stay smooth
+    const dynHalf=Math.max(2,Math.min(48,Math.round(baseEnvHalf*(0.55+b/140))));
+    const lo=Math.max(1,b-dynHalf);
+    const hi=Math.min(halfBins-1,b+dynHalf+1);
+    const localEnv=(prefixSum[hi]-prefixSum[lo])/Math.max(1,hi-lo);
 
-    // 1. Sculpt living passage spectrum through the Carrier harmonic mask
-    const floorKeep=1-implant*0.92;
-    const carrierBoost=1+implant*(mk*2.45-0.85);
-    let nextM=curM*Math.max(floorKeep,carrierBoost);
+    // Normalize spectral formant curve around 1.0 with warm soft floor (0.14) and headroom cap (3.2)
+    const normEnv=clamp(Math.pow((localEnv+refBinMag*0.18)/(frameMeanP+refBinMag*0.18),formantGamma),0.14,3.2);
+    const envShape=(1-formantFollow)+formantFollow*normEnv;
+    const cGain=envShape*grooveGain*implantWeight;
 
-    // 2. Formant-guided harmonic reinforcement so the Carrier stays unmistakable even in sparse/quiet passage spots
-    if(mk>0.01&&implant>0.01){
-     const bodySupport=formantFollow*env[b]+(1-formantFollow)*frameMeanMag*1.85;
-     const inject=mk*bodySupport*implant*1.35;
-     nextM+=inject;
-    }
+    // Clean stereo passage bed + broadband onset transients + subtle high air
+    const pGain=baseBedScale+transAttackGain+(b>=airStartBin?airGain:0);
 
-    // 3. Preserve crisp passage transients (attacks, consonants, percussion) and high-frequency breath/air
-    if(transients>0.005){
-     nextM+=binFlux*transients*0.85;
-     if(b>=airStartBin){
-      nextM+=curM*transients*0.28*(1-mk*0.4);
-     }
-    }
+    const outRe=cRe[b]*cGain+pRe[b]*pGain;
+    const outIm=cIm[b]*cGain+pIm[b]*pGain;
 
-    nextM*=rhythmGain;
-
-    // Advance phase coherently: keep real passage phase where passage has energy,
-    // blend smoothly toward continuous harmonic phase only where passage is near-silent.
-    phaseAcc[b]=(phaseAcc[b]+TWO_PI*b*binHz*hopSec)%TWO_PI;
-    if(curM>1e-6){
-     const scale=nextM/curM;
-     re[b]*=scale;
-     im[b]*=scale;
-     // Gently synchronize phase tracker to real passage phase so transitions stay seamless
-     if(curM>frameMeanMag*0.35){
-      phaseAcc[b]=Math.atan2(im[b],re[b]);
-     }
-    }else if(nextM>1e-7){
-     const ph=phaseAcc[b]+(ch===1?0.18:0);
-     re[b]=Math.cos(ph)*nextM;
-     im[b]=Math.sin(ph)*nextM;
-    }else{
-     re[b]=0;im[b]=0;
-    }
-    // Mirror conjugate symmetry for real IFFT
-    re[N-b]=re[b];
-    im[N-b]=-im[b];
+    cRe[b]=outRe;
+    cIm[b]=outIm;
+    cRe[N-b]=outRe;
+    cIm[N-b]=-outIm;
    }
-   re[0]=0;im[0]=0;
-   re[N/2]=0;im[N/2]=0;
+   cRe[0]=0;cIm[0]=0;
+   cRe[N/2]=0;cIm[N/2]=0;
 
-   fft.inverse(re,im);
+   fft.inverse(cRe,cIm);
 
-   // Overlap-add synthesis window (Hann² normalization)
+   // Overlap-add synthesis (Hann² normalization)
    for(let i=0;i<N;i++){
     let idx=frameStart+i;
     if(idx<0||idx>=totalFrames){
@@ -579,8 +794,8 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
      idx=((idx%totalFrames)+totalFrames)%totalFrames;
     }
     const w=win[i];
-    out[idx]+=re[i]*w;
-    dry[idx]+=frameBuf[i]*w*w;
+    out[idx]+=cRe[i]*w;
+    dry[idx]+=pFrame[i]*w*w;
     if(ch===0)normBuf[idx]+=w*w;
    }
   }
@@ -588,7 +803,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
 
  check();
 
- // Normalize overlap-add gain, match loudness cleanly, blend Dry ↔ Rich Mix, and soft-limit
+ // 5. Loudness matching, Dry ↔ Implant Mix, seamless loop fade, soft ceiling
  let wetSq=0,drySq=0;
  for(let i=0;i<totalFrames;i++){
   const inv=normBuf[i]>1e-6?1/normBuf[i]:1;
@@ -599,7 +814,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  }
  const wetRms=Math.sqrt(wetSq/totalFrames);
  const dryRms=Math.sqrt(drySq/totalFrames);
- const refRms=Math.max(0.03,Math.min(0.32,dryRms>0.01?dryRms:targetPassageRms));
+ const refRms=Math.max(0.04,Math.min(0.32,dryRms>0.01?dryRms:targetPassageRms));
  const wetGain=wetRms>1e-5?clamp(refRms/wetRms,0.2,6.5):1;
 
  let peak=0;
@@ -611,7 +826,6 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
    if(i<fadeSamples){const g=i/fadeSamples;l*=g;r*=g}
    else if(i>=totalFrames-fadeSamples){const g=(totalFrames-1-i)/fadeSamples;l*=g;r*=g}
   }
-  // Gentle musical soft ceiling at -0.5 dB (~0.944)
   if(Math.abs(l)>0.88)l=Math.sign(l)*(0.88+0.064*Math.tanh((Math.abs(l)-0.88)/0.18));
   if(Math.abs(r)>0.88)r=Math.sign(r)*(0.88+0.064*Math.tanh((Math.abs(r)-0.88)/0.18));
   outL[i]=Number.isFinite(l)?l:0;
@@ -636,7 +850,7 @@ async function render(job,{check=()=>{},onProgress=()=>{},cooperative=false}={})
  };
 }
 
-/** Lightweight visual summary curves for the Rich Transfer Synth Lab canvas */
+/** Lightweight visual summary curves for the Passage Implant Synth Lab canvas */
 function summarizeForDisplay(passageMono,carrierGrid,steps=72){
  const count=Math.max(8,Math.min(256,steps));
  const passageEnv=new Float32Array(count);
@@ -667,9 +881,9 @@ function summarizeForDisplay(passageMono,carrierGrid,steps=72){
    let sw=0,sy=0,pk=0;
    for(let y=0;y<h;y++){
     const v=d[y*w+x]||0;
-    if(v>0.02){sw+=v;sy+=v*y;if(v>pk)pk=v}
+    if(v>0.015){sw+=v;sy+=v*y;if(v>pk)pk=v}
    }
-   if(sw>0.02){
+   if(sw>0.015){
     const pNorm=clamp(1-(sy/sw)/Math.max(1,h-1),0,1);
     carrierPitch[i]=pNorm;
     carrierEnergy[i]=clamp(pk,0,1);
@@ -684,7 +898,7 @@ function summarizeForDisplay(passageMono,carrierGrid,steps=72){
 }
 
 return Object.freeze({
- version:'rich-transfer-dsp-v2',
+ version:'rich-transfer-dsp-v3',
  rowToHz,
  normalizeGridSpec,
  enrichPeaksWithGrid,
