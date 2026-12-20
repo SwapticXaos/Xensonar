@@ -1,4 +1,12 @@
 /* Extracted from src/rooms/canonical.js: Import Slot Listing, Sample Rack Browser & Compose Dialogs */
+function yje(e){return e===bje}
+function Sje(e){return!!(e?.audioPaintDetail||e?.audioPaintRepairDetail)}
+function qp(e,t){if(yje(t)){const r=!!e?.rawAudioReady;return{mode:t,kind:"raw-audio",ready:r,reason:r?void 0:e?.rawAudioReason??"Raw Audio is unavailable for this entry because no rendered audio body is ready."}}const n=!!(e?.structuredCarrierModesReady&&e?.audioPaintDetail),field=t==='last-hearing';
+ const ready=n&&(!field||e.audioPaintDetail?.fieldAvailable!==false);
+ return{mode:t,kind:"structured-carrier",ready,reason:ready?void 0:field&&n?
+  e.audioPaintDetail?.fieldReason||'No compatible Fretless Field machine is available.':
+  e?.structuredCarrierModesReason??"Scattered and monotone require a valid carrier-field contract with pattern voices."}}
+function vje(e){return Object.fromEntries(gje.map(t=>[t,qp(e,t)]))}
 const __XenImportSlotListing=(()=>{
  const key='xensonar:melodic-import-hidden:v1',listeners=new Set();let cache=null;
  function snapshot(){if(cache)return cache;try{const value=JSON.parse(localStorage.getItem(key)||'[]');cache=Object.freeze(Array.isArray(value)?value.filter(x=>typeof x==='string'):[])}catch{cache=Object.freeze([])}return cache}

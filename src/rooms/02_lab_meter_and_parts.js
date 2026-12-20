@@ -1,4 +1,16 @@
 /* Extracted from src/rooms/lab.js: Taktometer, Song Parts Strip & Meter Analysis Panel */
+/* TAKT-PREVIEW-01: a reading of the Taktometer analysis (e.g. 2 × 5 + 2) shown ON the Taktometer before it is applied: segment ticks,
+   group accents, bar lines; while the loop plays the current segment glows and each bar line lights up as it passes. Lives only
+   while the Taktometer menu shows the analysis. */
+const __xenTaktPreview=(()=>{let v=null;const ls=new Set(),emit=()=>ls.forEach(f=>{try{f()}catch{}});
+ return {get:()=>v,set(x){const k=x?JSON.stringify(x):null;if(k===(v?JSON.stringify(v):null))return;v=x||null;emit()},subscribe:f=>(ls.add(f),()=>ls.delete(f))}})();
+/* CUE-01: a start point for the next Play inside the purple mask (seconds of the source). "Subdivide at bar" puts the green playhead
+   there; Play then starts from it (once), a running preview jumps there at once – as a left click into the Taktometer does. The mask
+   stays where it is: the cue is no loop of its own. */
+const __xenPreviewCue=(()=>{let sec=null;const ls=new Set(),emit=()=>ls.forEach(f=>{try{f()}catch{}});
+ const inside=(v,fr)=>v!=null&&fr&&v>=fr.startSec-1e-6&&v<fr.startSec+fr.durationSec-1e-3;
+ return {get:()=>sec,set(v){sec=Number.isFinite(v)?v:null;emit()},clear(){if(sec!=null){sec=null;emit()}},inside,
+  offsetIn(fr){return inside(sec,fr)?sec-fr.startSec:null},take(fr){const o=inside(sec,fr)?sec-fr.startSec:undefined;if(sec!=null){sec=null;emit()}return o},subscribe:f=>(ls.add(f),()=>ls.delete(f))}})();
 /* TAKT-SEEK: left click on the Taktometer (on mouse-up without drag) = start playing immediately from that point (or jump live while playing); right click = Number of Bars / Segments. */
 function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null,selection=null,onApplyRange=null,onListen=null,visible=true}){
  const [opened,setOpened]=P.useState(false),anchor=P.useRef(null),popupRef=P.useRef(null),downXRef=P.useRef(null);

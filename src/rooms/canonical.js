@@ -516,14 +516,7 @@ function rje(e,t,n){const r=e.notes.find(s=>s.id===t)??null;if(!r||!ps(r)||r.pen
 function aje(e,t){const n=Mu(e),r=Math.max(0,cn(e,t)),a=Math.min(n,r+yr(e,t)),o=Li(e),i=new Set([r,a]);ni(e).forEach(c=>{if(!S7(e,c))return;const d=c.beat*o;d>r+.001&&d<a-.001&&i.add(d)});const s=Array.from(i).sort((c,d)=>c-d),l=[];for(let c=0;c<s.length-1;c+=1){const d=s[c]??0,p=s[c+1]??d,f=nl(Math.max(.125,p-d));f<=.001||l.push({startUnit:d,durationUnits:f})}return l}
 function oje(e,t,n,r){const a=[];if(!ps(t))return[];const o=t.fragmentGroupId||t.id,i=Math.max(0,cn(e,t)),s=Math.max(.125,yr(e,t)),l=Math.max(0,Number.isFinite(t.sampleOffsetSec)?Number(t.sampleOffsetSec):0),c=Number.isFinite(t.samplePlaybackDurationSec)?Math.max(.005,Number(t.samplePlaybackDurationSec)):Number.isFinite(t.sourceLoopDurationSec)?Math.max(.005,Number(t.sourceLoopDurationSec)):null;e.notes=e.notes.filter(b=>b.id!==t.id);const d=fs(t),p=LEe(t),f=n.map((b,g)=>{const y=Math.max(0,b.startUnit-i),x=c!=null?l+y/s*c:l,A=c!=null?Math.max(.005,b.durationUnits/s*c):null,M=Math.max(0,Math.min(1,y/s)),v=Math.max(M,Math.min(1,(y+b.durationUnits)/s)),w=t.carrierIntegralField?BEe(t.carrierIntegralField,M,v):t.carrierIntegralField??null;return pr(e,{...t,id:crypto.randomUUID(),startUnit:b.startUnit,durationUnits:b.durationUnits,noteClass:p,renderSourceKind:d?"material-import":"synth-live",fragmentIndex:g+1,fragmentCount:n.length,fragmentGroupId:o,fadeInUnits:d?.06:Math.min(.12,b.durationUnits*.12),fadeOutUnits:d?.09:Math.min(.14,b.durationUnits*.16),sampleOffsetSec:d?x:null,samplePlaybackDurationSec:d?A:null,carrierIntegralField:w,localField:d?null:t.localField??null})});return e.notes.push(...f),e.notes.sort((b,g)=>cn(e,b)-cn(e,g)||F_(b)-F_(g)||b.trackId.localeCompare(g.trackId)),e.selectedTrackId=t.trackId||gx,e.selectedNoteId=f[0]?.id??null,e.timeGuideMarkers=r.map(b=>({...b})),a.push(...f.map(b=>b.id)),a}
 function F_(e){return Number.isFinite(e.channelIndex)?Number(e.channelIndex):0}
-function yje(e){return e===bje}
-function Sje(e){return!!(e?.audioPaintDetail||e?.audioPaintRepairDetail)}
-function qp(e,t){if(yje(t)){const r=!!e?.rawAudioReady;return{mode:t,kind:"raw-audio",ready:r,reason:r?void 0:e?.rawAudioReason??"Raw Audio is unavailable for this entry because no rendered audio body is ready."}}const n=!!(e?.structuredCarrierModesReady&&e?.audioPaintDetail),field=t==='last-hearing';
- const ready=n&&(!field||e.audioPaintDetail?.fieldAvailable!==false);
- return{mode:t,kind:"structured-carrier",ready,reason:ready?void 0:field&&n?
-  e.audioPaintDetail?.fieldReason||'No compatible Fretless Field machine is available.':
-  e?.structuredCarrierModesReason??"Scattered and monotone require a valid carrier-field contract with pattern voices."}}
-function vje(e){return Object.fromEntries(gje.map(t=>[t,qp(e,t)]))}
+/* yje, Sje, qp, vje hoisted to src/rooms/02_canonical_import_and_compose_dialogs.js for shared scope */
 function zE(e){if(!e||typeof e!="object")return null;const t=e;return t.entryId?t:null}
 const qK=__xenSfmlPreflightContract;
 function xje(e){return qK(e).ok}

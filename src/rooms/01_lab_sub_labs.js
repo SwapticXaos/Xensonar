@@ -1,4 +1,5 @@
 /* Extracted from src/rooms/lab.js: Fractalia & Emilia Forge sub-labs */
+function rP(e,t){if(typeof window>"u")return;const n=window.URL.createObjectURL(e);DV(n,e,t,"spectralForge/carrierDonorV2FrontActions.triggerBlobDownload");const r=window.document.createElement("a");r.href=n,r.download=t,window.document.body.appendChild(r),r.click(),r.remove(),window.setTimeout(()=>{window.URL.revokeObjectURL(n),NV(n,"spectral-forge-room-download-url-revoked")},5e3)}
 function FractaliaMaterialImage({material}){
  const ref=P.useRef(null);P.useEffect(()=>{const canvas=ref.current;if(!canvas)return;const ctx=canvas.getContext('2d');ctx.fillStyle='#081b1b';ctx.fillRect(0,0,288,96);if(!material)return;
   if(material.version===3){const {field,columns,rows}=material;for(let x=0;x<columns;x++)for(let y=0;y<rows;y++){const value=Math.sqrt(field[x*rows+y]);if(value<=0)continue;ctx.fillStyle=`rgba(94,234,212,${value})`;ctx.fillRect(x/columns*288,96-(y+1)/rows*96,Math.ceil(288/columns),Math.ceil(96/rows))}}
