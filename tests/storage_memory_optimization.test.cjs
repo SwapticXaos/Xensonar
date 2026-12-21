@@ -890,6 +890,8 @@ test('Material Library hydration creates Blob URLs only for kept c0e() entries a
     em: async () => stored,
   });
 
+  const adapter = fs.readFileSync(path.join(ROOT, 'src/audio/materialPackage.js'), 'utf8');
+  vm.runInContext(adapter, ctx, { filename: 'materialPackage.js' });
   vm.runInContext(slice, ctx, { filename: 'material_library_slice.js' });
   await vm.runInContext('u0e()', ctx);
 

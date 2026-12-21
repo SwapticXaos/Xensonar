@@ -304,6 +304,7 @@
         "src/runtime/instrument/13_pointer_motion.js",
         "src/rhythm/02_bass_and_rack.js",
         "src/audio/drone/01_colour.js",
+        "src/audio/materialPackage.js",
         "src/audio/01_voice_and_rfl_ownership.js",
         "src/audio/00_rfl_settings_cache.js",
         "src/audio/02_rfl_worklet.js",

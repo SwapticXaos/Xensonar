@@ -2,8 +2,16 @@
 
 An experimental, offline-capable musical instrument for the browser, with microtonal support and freedom in tuning and timing.
 
+## Read the code
+
+[Follow a sound from SpectralForge to Root Follow](docs/READING_THE_CODE.md). The walkthrough starts with a button you can try, traces the WAV and its timing metadata, and links to the code that stores the result. It also covers tuning, tempo changes and repeating a held gesture.
+
+For a small working example, open the [material adapter](src/audio/materialPackage.js) alongside its [tests](tests/material_package.test.cjs). Run them with `node --test tests/material_package.test.cjs`.
+
+## Build and run
+
 - `index.html`: the complete app. This single file is published to GitHub Pages / Netlify or opened directly in a browser. It is built from `src/` using `python3 tools/build.py` (also works offline with Node 22; optional `npm ci --prefix tools/slim` for additional esbuild minification; `--diag` builds `dist/XenSonar_DIAG.html` with diagnostics).
-- `source-manifest.json`, `src/`, `styles/`: the app's 408 source files, organized according to the October source tree; `src/post-oct/` contains additions made since then.
+- `source-manifest.json`, `src/`, `styles/`: the app's source files, organized according to the October source tree; `src/post-oct/` contains additions made since then.
 - `XENSONAR.md` and `docs/`: working conventions, philosophy, architecture, and the hot/cold contract.
 - `evidence/`: verification reports from earlier revisions.
 

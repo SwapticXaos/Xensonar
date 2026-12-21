@@ -239,3 +239,4 @@ cpp_core_abi_and_clap.test.cjs
 room_scope_integrity.test.cjs
 forge_rich_transfer.test.cjs
 wave_mod_and_rich_transfer.test.cjs
+material_package.test.cjs
