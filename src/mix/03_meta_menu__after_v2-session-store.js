@@ -212,8 +212,7 @@ async function __xenMetaTrashRemove(entry){
   if(done)__XenQuick.refreshLibraries();return done;
  }
  if(kind==='rootFollow'){
-  const raw=__XMEM_MR03_ROOT_PILOT?JSON.stringify(Yp()):localStorage.getItem('xensonar-root-follow-loop-bank-v1');
-  const bank=raw?JSON.parse(raw):null;
+  const bank=__XMEM_MR03_ROOT_PILOT?Yp():__xenSafeReadJsonStorage('xensonar-root-follow-loop-bank-v1',null);
   if(!Array.isArray(bank?.memberIds)||!bank.memberIds.includes(id))throw Error('Root Follow bank membership is missing; nothing removed.');
   const done=await __xenDeleteLibraryEntry(source,async()=>{
    await QA(id,{rootFollowPreferred:false}); // Native Material owner: keep underlying audio.
@@ -222,7 +221,7 @@ async function __xenMetaTrashRemove(entry){
    const next={...now,memberIds:now.memberIds.filter(x=>x!==id),orderedIds:(now.orderedIds||[]).filter(x=>x!==id),
     aliases:Object.fromEntries(Object.entries(now.aliases||{}).filter(([key])=>key!==id)),
     entryConfigs:Object.fromEntries(Object.entries(now.entryConfigs||{}).filter(([key])=>key!==id))};
-   if(__XMEM_MR03_ROOT_PILOT)await UA(next);else{localStorage.setItem('xensonar-root-follow-loop-bank-v1',JSON.stringify(next));ri('rootFollowBankSync',next)}
+   if(__XMEM_MR03_ROOT_PILOT)await UA(next);else{if(!__xenSafeWriteStorage('xensonar-root-follow-loop-bank-v1',JSON.stringify(next)))throw Error('Root Follow bank could not be saved.');ri('rootFollowBankSync',next)}
    return true;
   },__xenMetaTrashAsk);
   if(done)__XenQuick.refreshLibraries();return done;
@@ -260,7 +259,7 @@ const __XenMetaGlobalOrder=(()=>{
   if(kind==='grid'){
    const key='xensonar-grid-tuning-order-v1';
    // The native Grid catalog sj() reads the exact same canonical order.
-   localStorage.setItem(key,JSON.stringify(next));
+   if(!__xenSafeWriteStorage(key,JSON.stringify(next)))throw Error('Grid catalog order could not be saved');
    window.dispatchEvent(new Event('xensonar:grid-tuning-library-updated'));
    if(!same(sj().map(row=>row.id).filter(id=>allowed.has(id)),next))throw Error('Grid catalog order not confirmed');
   }else if(kind==='material'){
@@ -275,7 +274,7 @@ const __XenMetaGlobalOrder=(()=>{
    const bank=Yp(),members=new Set(bank.memberIds);
    if(!next.every(id=>members.has(id)))throw Error('Root Follow owner missing bank member');
    const normalized=Gp({...bank,orderedIds:[...next,...bank.orderedIds.filter(id=>!allowed.has(id))]});
-   if(__XMEM_MR03_ROOT_PILOT)await UA(normalized);else localStorage.setItem(HS,JSON.stringify(normalized));
+   if(__XMEM_MR03_ROOT_PILOT)await UA(normalized);else if(!__xenSafeWriteStorage(HS,JSON.stringify(normalized)))throw Error('Root Follow order could not be saved');
    if(!same(Yp().orderedIds.filter(id=>allowed.has(id)),next))throw Error('Root Follow order not persisted');
    ri('rootFollowBankSync',normalized);
   }else if(kind==='drum'){
@@ -288,7 +287,7 @@ const __XenMetaGlobalOrder=(()=>{
    if(preset(draggedId)){
     const ids=next.filter(preset),old=full.filter(preset);
     if(!same(ids,old)){
-     localStorage.setItem('xensonar-bass-preset-order-v1',JSON.stringify(ids));
+     if(!__xenSafeWriteStorage('xensonar-bass-preset-order-v1',JSON.stringify(ids)))throw Error('Bass preset order could not be saved');
      if(!same(__xenBassPresetCanonicalOrder(ids.map(id=>({value:id.slice(7)}))).map(e=>'preset:'+e.value),ids))throw Error('Bass preset order not persisted');
      window.dispatchEvent(new Event('xensonar:bass-preset-order-changed'));
     }
@@ -454,12 +453,11 @@ async function __xenMetaRenameSource(entry,input){
   return {kind,id,name:saved.name};
  }
  if(kind==='rootFollow'){
-  const raw=__XMEM_MR03_ROOT_PILOT?JSON.stringify(Yp()):window.localStorage.getItem('xensonar-root-follow-loop-bank-v1');
-  if(!raw)throw Error('Root Follow bank is unavailable. No name was changed.');
-  const bank=JSON.parse(raw);
-  if(!bank||!Array.isArray(bank.memberIds)||!bank.memberIds.includes(id))throw Error('Root Follow bank member is missing. No name was changed.');
+  const bank=__XMEM_MR03_ROOT_PILOT?Yp():__xenSafeReadJsonStorage('xensonar-root-follow-loop-bank-v1',null);
+  if(!bank)throw Error('Root Follow bank is unavailable. No name was changed.');
+  if(!Array.isArray(bank.memberIds)||!bank.memberIds.includes(id))throw Error('Root Follow bank member is missing. No name was changed.');
   const next={...bank,aliases:{...(bank.aliases||{}),[id]:name}};
-  if(__XMEM_MR03_ROOT_PILOT)await UA(next);else window.localStorage.setItem('xensonar-root-follow-loop-bank-v1',JSON.stringify(next));
+  if(__XMEM_MR03_ROOT_PILOT)await UA(next);else if(!__xenSafeWriteStorage('xensonar-root-follow-loop-bank-v1',JSON.stringify(next)))throw Error('Root Follow name could not be saved.');
   const verified=__XMEM_MR03_ROOT_PILOT?Yp():__xenSafeReadJsonStorage('xensonar-root-follow-loop-bank-v1',null);
   if(verified?.aliases?.[id]!==name)throw Error('Root Follow name could not be verified.');
   // Canonical owner event: manager and Quick Rack refresh from the same bank.

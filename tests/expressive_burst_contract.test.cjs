@@ -70,7 +70,7 @@ test('stalled hold processor skips stale catch-up and new phase traffic does not
   // the resident hold processor reports its stalled-quantum case as GREEN (no replay of missed events)
   assert.match(hold.stdout,/no-catchup",\s*"status": "GREEN"/);
 
-  const current=materialWorkletCode(read('src/mix/03_quick_menu__before_eq-core.js'));
+  const current=materialWorkletCode(require('./helpers/load_section.cjs').readQuickMenuCore());
   const processBody=code=>{
     const start=code.indexOf(' process(inputs,outputs)'),end=code.indexOf("registerProcessor('xen-material-phase-v1'",start);
     assert(start>=0&&end>start,'real material process callback must exist');

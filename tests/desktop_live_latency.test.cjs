@@ -119,7 +119,7 @@ test('NativeAudioContext: marks __xenNative, anchors clock with ageMs, caps extr
 });
 
 test('MMe capability check: disables sabFastPath on NativeAudioContext even when crossOriginIsolated is non-configurable true', () => {
-  const src = read('src/audio/05_live_voice_runtime.js');
+  const src = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const m = src.match(/function MMe\(e\)\{[\s\S]*?sabFastPath:[^}]+\}\}/);
   assert.ok(m, 'could not locate MMe() in src/audio/05_live_voice_runtime.js');
 
@@ -275,7 +275,7 @@ test('C++ native audio engine contracts: 3ms clock + ageMs, burst guard, 128-fra
   const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
   const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
-  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const selfTest = read('native/desktop/tests/selftest_rooms_native.js');
 
   assert.match(xgJsc, /nativeUnb64/);
@@ -529,7 +529,7 @@ test('Browser-to-native migration invariants: zero-copy JSC buffers, idle FX sho
   const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
   const audioCpp = read('native/desktop/Source/AudioEngine.cpp');
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
-  const liveVoice = read('src/audio/05_live_voice_runtime.js');
+  const liveVoice = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
 
   assert.match(jscCpp, /JSObjectMakeTypedArrayWithBytesNoCopy/);
   assert.match(jscCpp, /std::vector<std::vector<float\*>> inPtrs, outPtrs/);
@@ -1966,7 +1966,7 @@ test('Desktop Pro-Audio & Shell fluidity (v0.2.12): native C++ stretch token fix
   const linuxWinCpp = read('native/desktop/Source/LinuxWindowState.cpp');
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
   const webviewPatch = read('native/desktop/cmake/patch_juce_webview.cmake');
-  const timingJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const timingJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const cmakeLists = read('native/desktop/CMakeLists.txt');
 
   // LocalServer: 8 workers, TCP_NODELAY, /__xen_decode

@@ -17,9 +17,13 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 - **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage file is split into:
   - `src/rhythm/02_bass_and_rack.js` — Bass synth/grid presets, Drum Rack, Loop Rec visibility, and power/contour stage controls.
   - `src/rhythm/02b_room_shell_and_playfield_handlers.js` — `__XenRoomErrorBoundary`, top-level room shell adapters, and playfield grid/pointer gesture handlers.
-- **Voice Ownership, Material Library & Root Follow Loop (`src/audio/`):**
+- **Voice Ownership, Live Voice Runtime, Entrophon & Root Follow Loop (`src/audio/`):**
   - `src/audio/01_voice_and_rfl_ownership.js` — Active voice ownership, material voice mix/pitch/pan binding, and LRF52 primary routing.
   - `src/audio/01b_material_library_and_rfl_bank.js` — Material library events/hydration, Starter Native runtime, and parallel RFL bank runtime.
+  - `src/audio/entrophon/02_worklet_and_voice_backend.js` & `02b_particle_fx_and_async_samples.js` — Entrophon AudioWorklet processor & voice backend, paired with the `ML` LRU stem cache, P3C Particle FX snapshots, and async sample ownership guards.
+  - `src/audio/05_live_voice_runtime.js` & `05b_wave_starter_attack_and_direct_synth.js` — Sample preview owner, granular scheduling clock, and Hold composite integrity, paired with P3C Wave FX, attack congestion budgets, and Direct Synth / PsyLab / Thunder lanes.
+  - `src/mix/03_quick_menu__before_eq-core.js` & `03b_one_shot_assignments_and_worker.js` — Quick Rack preset catalog and nudge feedback, paired with session-scoped One-Shot Fill assignments, borrowed Live Room port, and the HQ offline PCM pitch/loop Worker.
+  - `src/runtime/instrument/05_timing_and_admission.js` & `05b_recipe_zip_and_export_runtime.js` — Voice admission control, tempo-warp alignment, and grain sync, paired with read-only recipe/EQ ZIP packaging and export runtime.
   - *Audio Material* plays granularly via the resident AudioWorklet (fragment profile prepared in a classic Worker so `file://` works offline).
   - *Melodic Loop* arrives as a note plan and is **synthesized directly**: factory synths as oscillator voices, Nodal via the live Nodal player, Entrophon via per-note C11 rendering at the followed pitch (`src/audio/rfl/03_nodal_direct.js`, `04_entrophon_direct.js`). Only raw audio blocks inside a Melodic Loop remain granular (hybrid path). Offline pre-rendering is only used for custom instruments.
 - **Sound Generators & Microtonal Tuning:** Nodal Center, SpectralForge / Material Forge, Donor Workshop (Timbre & Material, Rich Transfer Phrase/Spectral, Dual Donor), Fractalia, Emilia, Forge Voices, Root Follow, and microtonal grid systems. **Never assume 12-EDO globally.**
@@ -66,9 +70,9 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 
 To keep refactoring disciplined and prevent architectural drift, `tools/arch_check.cjs` runs five independent automated auditors:
 
-1. **Runtime Safety Auditor** — zero unguarded `ResizeObserver`/`IntersectionObserver`/`MutationObserver` `.observe()` calls, zero unguarded `JSON.parse(localStorage|sessionStorage.getItem(...))` calls, and zero invalid `exponentialRampToValueAtTime(0, ...)` calls across `src/`.
+1. **Runtime Safety Auditor** — zero unguarded `ResizeObserver`/`IntersectionObserver`/`MutationObserver` `.observe()` calls, zero unguarded chained `getContext('2d').` dereferences, zero unguarded `JSON.parse(localStorage|sessionStorage.getItem(...))` calls, and zero invalid `exponentialRampToValueAtTime(0, ...)` calls across `src/`.
 2. **Scope & Manifest Integrity Auditor** — validates every file in `source-manifest.json`, catches IIFE scope leaks in room chunks, and prevents esbuild `*2` shadowed symbol renames in `index.html`.
-3. **Monolith Size-Budget Auditor** — enforces per-file size ceilings on `src/rooms/*`, Wave Editor UI, Multitrack, and split audio/rhythm modules (<= 185 KB) plus Spectral Paint slices (<= 195 KB).
+3. **Monolith Size-Budget Auditor** — enforces a **global non-vendor ceiling (<= 195 KB)** across the entire `src/` tree plus strict <= 185 KB ceilings on all decomposed rooms, Wave Editor UI, Multitrack, audio, rhythm, mix, and timing modules.
 4. **Compact Delivery Budget Auditor** — verifies the compiled single-file `index.html` stays compact under its delivery budget.
 5. **International Onboarding & Clean-UI Auditor** — keeps onboarding docs synchronized with the modular layout and guards cleaned core modules against residual German UI/error strings.
 
@@ -79,7 +83,7 @@ To keep refactoring disciplined and prevent architectural drift, `tools/arch_che
 - `docs/HOTSPOTS.json` maps key entry points to source files.
 - `docs/SOURCE_TREE_STATUS.json` records provenance per source file.
 - `CONTRIBUTING.md` includes a **Legacy Symbol Glossary** mapping historical short identifiers (`P`, `u`, `pe`, `Vt`, `xt`, `QGe`, etc.) to their semantic roles.
-- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readMultitrackRoom()`).
+- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readEntrophonBackend()`, `readLiveVoiceRuntime()`, `readQuickMenuCore()`, `readTimingAndAdmission()`, `readMultitrackRoom()`).
 - Before editing the large main bundle (`js-010-main-bundle`), trace the full caller and subscriber chain — React hooks and parameter owners can span multiple files in the same manifest section.
 
 ---

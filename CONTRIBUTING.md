@@ -13,8 +13,10 @@ tools/minify.cjs         esbuild 0.25.10 compactor for the shipped index.html
 server.js                Local Express server (port 3000) serving index.html
 src/
   01_app_runtime.js      Main application shell & Live Room wiring
-  audio/                 Real-time audio graph, voice ownership (01_voice_and_rfl_ownership.js + 01b_material_library_and_rfl_bank.js), RFL
+  audio/                 Voice ownership (01/01b), Entrophon backend & Particle FX (02/02b), Live Voice & Direct Synth (05/05b), RFL
   rhythm/                Live Room drum/bass engines (02_bass_and_rack.js + 02b_room_shell_and_playfield_handlers.js) and scheduler
+  mix/                   Quick Rack presets (03) & One-Shot assignments/PCM worker (03b), Meta Menu, spatial routing, synth registry
+  runtime/               Instrument timing & admission (05) + Recipe/EQ ZIP packaging (05b), lifecycle, monitoring
   nodal/                 Coupled modal synthesis engine (Room III)
   forge/                 Offline synthesis engines:
     workbench/             Donor Workshop state store, presets, recipe normalization
@@ -94,7 +96,7 @@ Before touching runtime code, identify which zone your change belongs to (full s
 
 ### DOM & Browser Safety Rules
 
-- **Guard every Observer**: Always check `typeof ResizeObserver === 'function'` (or `IntersectionObserver` / `MutationObserver`) and `node instanceof Element` (or `node instanceof Node` for `MutationObserver`) before calling `.observe(node)` — or use `__xenObserveElement` / `__xenObserveResize` / `__xenObserveNode` from `src/startup/02_runtime_hygiene.js`.
+- **Guard every Observer & 2D Canvas Context**: Always check `typeof ResizeObserver === 'function'` (or `IntersectionObserver` / `MutationObserver`) and `node instanceof Element` (or `node instanceof Node` for `MutationObserver`) before calling `.observe(node)` — or use `__xenObserveElement` / `__xenObserveResize` / `__xenObserveNode` from `src/startup/02_runtime_hygiene.js`. Never chain `.getContext('2d').foo()` directly without null-checking the context first.
 - **Guard `localStorage` / `sessionStorage` / `JSON.parse`**: Private browsing, quota limits, or corrupted storage must never block boot or room startup; use `__xenSafeReadJsonStorage` / `__xenSafeWriteStorage` or wrap reads/writes in `try/catch`.
 - **Avoid full-screen `backdrop-filter: blur(...)`** on large studio dialogs over live canvases (causes compositor stalls in Chromium/Linux).
 - **Guard optional cross-chunk globals**: When core modules read optional engines (like `__ForgePassageImplant` or `__ForgeVoices`), guard with `typeof ... !== 'undefined'` so isolated worker tests and partial boots stay clean.

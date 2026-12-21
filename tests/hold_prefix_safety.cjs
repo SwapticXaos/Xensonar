@@ -2,7 +2,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const backend=fs.readFileSync(path.join(root,'src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const backend=require('./helpers/load_section.cjs').readEntrophonBackend();
 const src=JSON.parse(backend.match(/T8=("(?:\\.|[^"\\])*")/)[1]);
 function method(name){const key=name+'(',start=src.indexOf(key);assert(start>=0);const body=src.indexOf('{',start);let depth=0,q=null;for(let i=body;i<src.length;i++){let c=src[i];if(q){if(c==='\\'){i++;continue}if(c===q)q=null;continue}if(c==='"'||c==="'"||c==='`'){q=c;continue}if(c==='{')depth++;else if(c==='}'&&!--depth)return src.slice(start,i+1)}throw Error('Unclosed '+name)}
 function object(names,frame=0){const box={currentFrame:frame,Float32Array,Math};vm.createContext(box);return {box,o:vm.runInContext('({'+names.map(method).join(',')+'})',box)}}

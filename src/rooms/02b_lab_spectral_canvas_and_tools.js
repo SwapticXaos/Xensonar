@@ -123,7 +123,8 @@ function ForgePCMSpectrumOwner({frame}) {
       if(data.type!=='image')return;
       try{
        const bitmap=document.createElement('canvas');bitmap.width=data.width;bitmap.height=data.height;
-       bitmap.getContext('2d').putImageData(new ImageData(data.pixels,data.width,data.height),0,0);
+       const bctx=bitmap.getContext('2d');if(!bctx){cancel();setStatus('Spectrum unavailable');return}
+       bctx.putImageData(new ImageData(data.pixels,data.width,data.height),0,0);
        cancel();
        const commitToken=sequence;
        const commit=()=>{

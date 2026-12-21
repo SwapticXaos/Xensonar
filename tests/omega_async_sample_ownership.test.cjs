@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readEntrophonBackend();
 const fn=(start,end)=>{const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert(a>=0&&b>a,`${start} boundary`);return src.slice(a,b)};
 const code=fn('function __xenAsyncSampleOwned(', 'const Iwe=')+fn('async function Gwe(', 'function Hwe(');
 let reply=null, acquireCount=0, lateCount=0, resolveSample;

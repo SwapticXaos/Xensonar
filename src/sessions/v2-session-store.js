@@ -102,7 +102,8 @@ function __xenBassUserVoicesWrite(voices){
   const res=__xenBassUserVoicesStore.write(clean);
   if(!res.ok)throw Error(res.error||'Failed to save bass voices.');
  }else{
-  window.localStorage.setItem(__xenBassUserVoicesKey,JSON.stringify({version:1,voices:clean}));
+  try{window.localStorage.setItem(__xenBassUserVoicesKey,JSON.stringify({version:1,voices:clean}))}
+  catch{throw Error('Failed to save bass voices.')}
  }
  window.dispatchEvent(new Event(__xenBassUserVoicesChanged));
  return clean;

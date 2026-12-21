@@ -145,7 +145,8 @@ test('Checks & Balances: Auditor 2 — Scope & Manifest Integrity', () => {
   assert.equal(res.ok, true, `${res.summary}\n${res.findings.join('\n')}`);
 });
 
-test('Checks & Balances: Auditor 3 — Monolith Size Budgets (rooms & Spectral Paint)', () => {
+test('Checks & Balances: Auditor 3 — Monolith Size Budgets (global non-vendor <= 195 KB & decomposed slices <= 185 KB)', () => {
+  assert.ok(arch.BUDGETS.globalNonVendorMaxBytes <= 195 * 1024);
   const res = arch.auditMonolithBudgets();
   assert.equal(res.ok, true, `${res.summary}\n${res.findings.join('\n')}`);
 });

@@ -20,7 +20,7 @@ A.move(ev(225,75),e);assert(Math.abs(morphs.at(-1)[1]-.2)<1e-12,'down lowers ind
 A.move(ev(275,0),e);assert.equal(A.value('klaviatur'),.55);assert.equal(morphs.at(-1)[1],.5,'diagonal uses independent width and height');
 A.move(ev(225),e);assert.equal(A.value('klaviatur'),.45);assert.equal(morphs.at(-1)[1],.3);
 assert.equal(state.cursorX,250);assert.equal(state.cursorY,170,'root position unchanged');assert.equal(writes,0);
-const runtime=fs.readFileSync(path.join(root,'src/audio/05_live_voice_runtime.js'),'utf8'),pStart=runtime.indexOf('function pL(e){'),pEnd=runtime.indexOf('\nconst oAe=',pStart);
+const runtime=require('./helpers/load_section.cjs').readLiveVoiceRuntime(),pStart=runtime.indexOf('function pL(e){'),pEnd=runtime.indexOf('\nconst oAe=',pStart);
 Object.assign(box,{oZ:(x,enabled,mode)=>({x,amount:x/1000}),iZ:x=>.5+x/1000,uxe:()=>"klaviatur",zhe:o=>({playbackFreq:o.baseFreq}),Me:(x,a,b)=>Math.max(a,Math.min(b,x))});
 vm.runInContext(runtime.slice(pStart,pEnd)+'\nglobalThis.emit=pL;',box);
 const emitted=box.emit({baseFreq:217.37,cursorX:250,swell:0,runtimeVolume:.5,waveTimbreGradientEnabled:true,waveTimbreGradientX:'sitar_rise',options:{holdSession:{key:'klaviatur:KeyA'}}});

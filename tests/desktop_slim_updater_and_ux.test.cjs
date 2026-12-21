@@ -218,7 +218,7 @@ test('Linux beginner installer, launcher preflight/fallback, README, Windows Inn
   const readmeTxt = read('native/desktop/packaging/linux/README.txt');
   const iss = read('native/desktop/packaging/windows/xensonar.iss');
   const workflow = read('.github/workflows/desktop.yml');
-  const timingUi = read('src/runtime/instrument/05_timing_and_admission.js');
+  const timingUi = require('./helpers/load_section.cjs').readTimingAndAdmission();
 
   // Shell syntax checks
   execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/packaging/linux/install.sh')]);

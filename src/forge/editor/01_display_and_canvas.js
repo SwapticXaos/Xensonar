@@ -142,7 +142,9 @@ function __forgeDisplayCarrierLayers(args){
   // punched black holes through the donor spectrogram.  Protect the actual
   // DISPLAYED carrier contrast instead of treating float nonzero as opacity.
   // This mask is visual only: neither PCM nor spectral/grain/trace data change.
-  const displayed=layer.rgba||layer.raster.getContext('2d').getImageData(0,0,width,height).data;
+  const rasterCtx=layer.rgba?null:layer.raster?.getContext?.('2d');
+  const displayed=layer.rgba||(rasterCtx?rasterCtx.getImageData(0,0,width,height).data:null);
+  if(!displayed)return;
   const bgR=args.colorLut[0],bgG=args.colorLut[1],bgB=args.colorLut[2];
   const traces=args.variant==='forge3'&&args.forge3Lens!=='hear'&&args.showTraceLayer?args.traceVisibilityMask:null;
   const dirty=!layer.protectionFullRebuild&&layer.protection&&layer.columnMask&&layer.protectionImage&&layer.columnImage&&layer.activeCounts&&layer.activeCells?layer.protectionDirty:null;

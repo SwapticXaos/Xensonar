@@ -27,7 +27,7 @@ const psyGroup=cat.groups(entries,true,[]).find(g=>g.label==='Psy Lab');assert(p
 assert(cat.groups(entries,false,[]).some(g=>g.label==='Psy Lab'),'Psy Lab supports the particle lane');
 assert.equal(cat.canPan('wave','psylab:factory:Liquid Bell'),false);
 // Hold gating uses the actual registered provider capabilities for each lane.
-const html=read('src/audio/05_live_voice_runtime.js');
+const html=require('./helpers/load_section.cjs').readLiveVoiceRuntime();
 const start=html.indexOf('function __xenThunderLane(');
 const end=html.indexOf('\n}',start);
 assert(start>=0&&end>start);

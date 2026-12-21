@@ -111,7 +111,7 @@ async function __xenStarterRenderDemo(){
   await new Promise(resolve=>setTimeout(resolve,0));
  }
  if(!__XenMetaSessions.completeStarterDemo(outputs))throw Error('Starter-demo references could not be saved.');
- localStorage.removeItem(__XenStarterPendingKey);
+ try{localStorage.removeItem(__XenStarterPendingKey)}catch{}
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 }
 __XenStarterMaterial.attach(__xenStarterRenderDemo,value=>!__XenStarterMaterial.pending()&&__XenStarterDemoIds.filter(id=>!__XenStarterMaterial.requested(value)||id===(typeof value==='string'?value:value.id)).every(id=>{const blob=bs().entries.find(entry=>entry.id===id)?.blob;return !!blob&&blob.size>44&&__xenStarterIsDirectSynth(id)}));

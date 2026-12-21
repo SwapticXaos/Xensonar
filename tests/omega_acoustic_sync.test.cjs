@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(base,'src/audio/03_acoustic_sync.js'),'ut
 const recording=fs.readFileSync(path.join(base,'src/audio/03_recorder.js'),'utf8');
 const encoder=fs.readFileSync(path.join(base,'src/audio/03_flac_encoder.js'),'utf8');
 const boot=fs.readFileSync(path.join(base,'src/audio/03_rfl_transport_legacy.js'),'utf8');
-const diagnose=fs.readFileSync(path.join(base,'src/runtime/instrument/05_timing_and_admission.js'),'utf8');
+const diagnose=require('./helpers/load_section.cjs').readTimingAndAdmission();
 assert(source.length>100,'Require actual acoustic-sync implementation');
 const context={Float32Array,Math,Number,Date,Array,Map,Set,Object,Int32Array,globalThis:null,performance:{now:()=>10100},setTimeout:()=>0,clearTimeout(){}};
 context.globalThis=context;

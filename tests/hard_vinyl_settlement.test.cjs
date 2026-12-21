@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const source=fs.readFileSync(path.join(__dirname,'../src/mix/03_quick_menu__before_eq-core.js'),'utf8');
+const source=require('./helpers/load_section.cjs').readQuickMenuCore();
 function block(name){const start=source.indexOf('const '+name+'=');return source.slice(start,source.indexOf('})();',start)+5);}
 const voiceMixSource=()=>require('./_voice_mix_source.cjs')(source);
 function setup(){

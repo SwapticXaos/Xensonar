@@ -54,7 +54,7 @@ function fixture(initialData, items = [
   const bridgeEnd=bridgeText.indexOf('})();',bridgeStart)+5;
   if(bridgeStart<0||bridgeEnd<5)throw Error('Could not locate Main Room bridge source');
   vm.runInContext(bridgeText.slice(bridgeStart,bridgeEnd)+';globalThis.__bridge=__XenMainRoomSessionBridge;',context);
-  const voiceText=read('mix/03_quick_menu__before_eq-core.js');
+  const voiceText=require('./helpers/load_section.cjs').readQuickMenuCore();
   for(const [token,name] of [['const __XenMaterialLayers=','__XenMaterialLayers'],['const __XenMaterialPrimarySwitch=','__XenMaterialPrimarySwitch']]){
     const start=voiceText.indexOf(token),end=voiceText.indexOf('})();',start)+5;
     if(start<0||end<5)throw Error(`Could not locate ${name} source`);

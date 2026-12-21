@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Brake fix: live 1s recording timer publishes via __XenLiveRecClock without root App setRecordingState storm', () => {
   const recSrc = read('src/audio/03_recorder.js');
-  const btnSrc = read('src/runtime/instrument/05_timing_and_admission.js');
+  const btnSrc = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const nodalSrc = read('src/rooms/nodal.js');
   const quickSrc = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
 

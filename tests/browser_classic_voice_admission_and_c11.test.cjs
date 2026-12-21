@@ -38,7 +38,7 @@ function loadCompoundLease() {
 }
 
 function loadHostR9() {
-  const liveSrc = read('src/audio/05_live_voice_runtime.js');
+  const liveSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const classicSrc = read('src/audio/05a_classic_synth_engine.js');
   const start = liveSrc.indexOf('const PMe=');
   const end = liveSrc.indexOf('function a9(', start);
@@ -77,8 +77,8 @@ function loadHostR9() {
 }
 
 test('T8 worklet source parses cleanly and stays 100% synced with reformed Classic Synth engine, host r9, and 128-slot messagePool', () => {
-  const workletFile = read('src/audio/entrophon/02_worklet_and_voice_backend.js');
-  const line1 = workletFile.split('\n')[0];
+  const workletFile = require('./helpers/load_section.cjs').readEntrophonBackend();
+  const line1 = workletFile.split('\n').find((l) => /\bT8\s*=/.test(l)) || '';
   const box = {};
   vm.runInNewContext(line1 + '\nglobalThis.__T8 = T8;', box);
   assert.equal(typeof box.__T8, 'string');
@@ -94,7 +94,7 @@ test('T8 worklet source parses cleanly and stays 100% synced with reformed Class
   assert.match(box.__T8, /isWave=this\.profile===1&&\(e\[0\]&255\)===3/);
   assert.match(box.__T8, /&&!\(!a&&isWave&&currentFrame-n<=Math\.round\(sampleRate\*\.12\)\)/);
 
-  const liveSrc = read('src/audio/05_live_voice_runtime.js');
+  const liveSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   assert.match(liveSrc, /const PMe=256,IMe=384,nk=28,EMe=32;/);
   assert.match(liveSrc, /new wMe\(o\.port,128\)/);
 

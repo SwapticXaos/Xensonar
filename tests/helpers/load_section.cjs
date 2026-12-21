@@ -82,6 +82,42 @@ function readBassAndRack(separator = '\n') {
     .join(separator);
 }
 
+function readEntrophonBackend(separator = '\n') {
+  return [
+    'src/audio/entrophon/02_worklet_and_voice_backend.js',
+    'src/audio/entrophon/02b_particle_fx_and_async_samples.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readLiveVoiceRuntime(separator = '\n') {
+  return [
+    'src/audio/05_live_voice_runtime.js',
+    'src/audio/05b_wave_starter_attack_and_direct_synth.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readQuickMenuCore(separator = '\n') {
+  return [
+    'src/mix/03_quick_menu__before_eq-core.js',
+    'src/mix/03b_one_shot_assignments_and_worker.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readTimingAndAdmission(separator = '\n') {
+  return [
+    'src/runtime/instrument/05_timing_and_admission.js',
+    'src/runtime/instrument/05b_recipe_zip_and_export_runtime.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
 function readMultitrackRoom() {
   return readSection('js-020b-xen-room-multitrack');
 }
@@ -103,6 +139,10 @@ module.exports = {
   readWaveUiMain,
   readVoiceAndRfl,
   readBassAndRack,
+  readEntrophonBackend,
+  readLiveVoiceRuntime,
+  readQuickMenuCore,
+  readTimingAndAdmission,
   readMultitrackRoom,
   readSpaintChunk,
 };

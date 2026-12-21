@@ -3,7 +3,7 @@
 // Oracle: every tap must be bit-identical to the one a fresh kernel (the previous behaviour) renders.
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const backend=fs.readFileSync(path.join(root,'src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const backend=require('./helpers/load_section.cjs').readEntrophonBackend();
 const asset=fs.readFileSync(path.join(root,'src/audio/entrophon/01_wasm_asset.js'),'utf8');
 const worklet=backend.match(/T8=("(?:\\.|[^"\\])*")/),wasm=asset.match(/jMe=("(?:\\.|[^"\\])*")/);
 const nodal=fs.readFileSync(path.join(root,'src/nodal/04_audio_runtime.js'),'utf8');

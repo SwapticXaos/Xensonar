@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const fn=require('./helpers/extract_function.cjs');
-const runtime=read('src/audio/05_live_voice_runtime.js'),app=read('src/01_app_runtime.js'),parent=read('tests/fixtures/wave39_M2_encoder.js');
+const runtime=require('./helpers/load_section.cjs').readLiveVoiceRuntime(),app=read('src/01_app_runtime.js'),parent=read('tests/fixtures/wave39_M2_encoder.js');
 const gradients=read('src/runtime/instrument/01_voice_gradients_and_effects.js').split('const iZ=')[0];
 const encoder=app.slice(app.indexOf('class __wave39Encoder'),app.indexOf('function __wave39Submit'));
 function setup(code){

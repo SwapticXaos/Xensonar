@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '../src/mix/03_quick_menu__before_eq-core.js'), 'utf8');
+const source = require('./helpers/load_section.cjs').readQuickMenuCore();
 const line = source.split('\n').find(l => l.startsWith(' const code="') && l.includes('xen-material-phase-v1'));
 const code = JSON.parse(line.slice(line.indexOf('"'), line.lastIndexOf('"') + 1));
 

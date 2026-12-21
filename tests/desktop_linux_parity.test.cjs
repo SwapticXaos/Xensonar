@@ -253,7 +253,7 @@ test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
   const serverCpp = read('native/desktop/Source/LocalServer.cpp');
   const shimJs = read('native/desktop/Resources/native_audio_shim.js');
-  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const selftestJs = read('native/desktop/tests/selftest_basic.js');
 
   // Fullscreen -> resizable window (Linux X11 / Mutter / KWin)
@@ -397,7 +397,7 @@ test('Linux default Native Engine, sanitized KeyboardEvent.timeStamp, visible bu
   assert.match(wsJs, /requestedAtMs:\(\(\)=>\{const _n=performance\.now\(\),_ts=Number\(t\.timeStamp\);return Number\.isFinite\(_ts\)&&Math\.abs\(_n-_ts\)<=20\?_ts:_n\}\)\(\)/);
 
   // 3. Always-visible build badge in header + versioned OS window title + versioned Linux CI filenames + postinst portable cleanup
-  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const mainCpp = read('native/desktop/Source/Main.cpp');
   const postinst = read('native/desktop/packaging/linux/postinst');
   const linuxInt = read('native/desktop/Source/LinuxIntegration.cpp');
@@ -431,7 +431,7 @@ test('Linux EWMH fullscreen restore, clickable install.sh updater, and versioned
 
   // 2. Versioned Actions artifact, versioned folder inside .tar.gz, and Download modal asset matcher
   const workflow = read('.github/workflows/desktop.yml');
-  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
   assert.match(workflow, /name:\s*desktop-linux-\$\{\{\s*steps\.pkg\.outputs\.tag\s*\}\}/);
   assert.match(workflow, /FOLDER="XenSonar-\$\{TAG\}"/);
   assert.match(workflow, /install\.sh/);
@@ -505,7 +505,7 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
 
   // 4. Automated desktop release on every green main push + stale asset cleanup + newest-asset Download App picker
   const workflow = read('.github/workflows/desktop.yml');
-  const timingUi = read('src/runtime/instrument/05_timing_and_admission.js');
+  const timingUi = require('./helpers/load_section.cjs').readTimingAndAdmission();
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /gh release view "\$TAG"/);
   assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
@@ -524,7 +524,7 @@ test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive 
   const shellH = read('native/desktop/Source/ShellComponent.h');
   const shellCpp = read('native/desktop/Source/ShellComponent.cpp');
   const gaugeJs = read('src/ui/04_header_scrollbar_gauge_sb2.js');
-  const uiJs = read('src/runtime/instrument/05_timing_and_admission.js');
+  const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
 
   assert.match(patchCmake, /XEN_WEBVIEW_SHELL_POLISH/);
   assert.match(patchCmake, /gtk-overlay-scrolling/);

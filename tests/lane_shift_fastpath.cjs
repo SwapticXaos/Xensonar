@@ -3,7 +3,7 @@
 // exactly the same history. Also: NaN input becomes 0, mono input feeds both outputs, missing input gives silence.
 'use strict';
 const assert=require('assert');const fs=require('fs');const path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'..','src','mix','03_quick_menu__before_eq-core.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readQuickMenuCore();
 const s0=src.indexOf('const __XenTimeStablePitch=');const a=src.indexOf('const code=`',s0)+12,b=src.indexOf('`;',a);
 const code=src.slice(a,b);
 globalThis.sampleRate=48000;let frame=0;Object.defineProperty(globalThis,'currentFrame',{get:()=>frame,configurable:true});

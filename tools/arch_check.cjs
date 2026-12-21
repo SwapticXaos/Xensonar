@@ -23,12 +23,13 @@ const MANIFEST_PATH = path.join(ROOT, 'source-manifest.json');
 const INDEX_HTML_PATH = path.join(ROOT, 'index.html');
 
 const BUDGETS = Object.freeze({
+  globalNonVendorMaxBytes: 195 * 1024,    // NO non-vendor source file anywhere in src/ may exceed 195 KB
   roomsMaxFileBytes: 185 * 1024,          // Every decomposed room module in src/rooms/ <= 185 KB
   spaintMaxFileBytes: 195 * 1024,         // Every decomposed Spectral Paint module <= 195 KB
   waveUiMaxFileBytes: 185 * 1024,         // Every decomposed Wave Editor UI module <= 185 KB
   multitrackMaxFileBytes: 185 * 1024,     // Every decomposed Multitrack module <= 185 KB
-  audioRhythmSplitMaxBytes: 185 * 1024,   // Decomposed audio voice/RFL & rhythm bass/rack modules <= 185 KB
-  indexHtmlMaxBytes: 11_150_000,          // Compiled single-file index.html stays compact (baseline ~11.03 MB)
+  audioRhythmSplitMaxBytes: 185 * 1024,   // Decomposed audio, rhythm, mix & timing modules <= 185 KB
+  indexHtmlMaxBytes: 11_150_000,          // Compiled single-file index.html stays compact (baseline ~11.04 MB)
 });
 
 function walkSourceFiles(dir, out = []) {
@@ -109,6 +110,13 @@ function auditRuntimeSafety() {
       if (/exponentialRampToValueAtTime\s*\(\s*0\s*,/.test(line)) {
         audioParamIssues.push(`${rel}:${i + 1}: invalid exponentialRampToValueAtTime(0, ...)`);
       }
+      // 4. Check unguarded chained .getContext('2d'). dereference outside try-block
+      if (!rel.startsWith('src/vendor/') && /\.getContext\s*\(\s*['"]2d['"]\s*\)\./.test(line)) {
+        const ctx = lines.slice(Math.max(0, i - 2), i + 1).join('\n');
+        if (!/\btry\s*\{/.test(ctx)) {
+          observerIssues.push(`${rel}:${i + 1}: unguarded chained getContext('2d'). dereference`);
+        }
+      }
     }
   }
 
@@ -118,7 +126,7 @@ function auditRuntimeSafety() {
     title: 'Runtime Safety Auditor',
     ok: findings.length === 0,
     summary: findings.length === 0
-      ? `Scanned ${files.length} source files: 0 unguarded observers (Resize/Intersection/Mutation), 0 unguarded storage parses, 0 invalid audio ramps`
+      ? `Scanned ${files.length} source files: 0 unguarded observers/2D contexts, 0 unguarded storage parses, 0 invalid audio ramps`
       : `${findings.length} runtime safety violation(s) found`,
     findings,
   };
@@ -261,12 +269,20 @@ function auditMonolithBudgets() {
     }
   }
 
-  // 3. Decomposed core audio/rhythm modules must stay <= BUDGETS.audioRhythmSplitMaxBytes
+  // 3. Decomposed core audio, rhythm, mix & timing modules must stay <= BUDGETS.audioRhythmSplitMaxBytes
   const splitCoreFiles = [
     'src/audio/01_voice_and_rfl_ownership.js',
     'src/audio/01b_material_library_and_rfl_bank.js',
+    'src/audio/entrophon/02_worklet_and_voice_backend.js',
+    'src/audio/entrophon/02b_particle_fx_and_async_samples.js',
+    'src/audio/05_live_voice_runtime.js',
+    'src/audio/05b_wave_starter_attack_and_direct_synth.js',
     'src/rhythm/02_bass_and_rack.js',
     'src/rhythm/02b_room_shell_and_playfield_handlers.js',
+    'src/mix/03_quick_menu__before_eq-core.js',
+    'src/mix/03b_one_shot_assignments_and_worker.js',
+    'src/runtime/instrument/05_timing_and_admission.js',
+    'src/runtime/instrument/05b_recipe_zip_and_export_runtime.js',
   ];
   for (const rel of splitCoreFiles) {
     const abs = path.join(ROOT, rel);
@@ -280,11 +296,16 @@ function auditMonolithBudgets() {
     }
   }
 
-  // Advisory telemetry: top 3 largest non-vendor files remaining anywhere in src/
+  // 4. Global non-vendor monolith ceiling across the entire src/ tree
   const allSrc = walkSourceFiles(path.join(ROOT, 'src'))
     .map((abs) => ({ rel: relPath(abs), size: fs.statSync(abs).size }))
     .filter((x) => !x.rel.startsWith('src/vendor/'))
     .sort((a, b) => b.size - a.size);
+  for (const entry of allSrc) {
+    if (entry.size > BUDGETS.globalNonVendorMaxBytes) {
+      findings.push(`${entry.rel} is ${(entry.size / 1024).toFixed(1)} KB (global non-vendor limit ${(BUDGETS.globalNonVendorMaxBytes / 1024).toFixed(0)} KB)`);
+    }
+  }
   const top3 = allSrc.slice(0, 3).map((x) => `${x.rel} (${(x.size / 1024).toFixed(0)} KB)`).join(', ');
 
   return {
@@ -292,7 +313,7 @@ function auditMonolithBudgets() {
     title: 'Monolith Size-Budget Auditor',
     ok: findings.length === 0,
     summary: findings.length === 0
-      ? `Rooms, Wave UI, Multitrack, Audio/RFL & Bass/Rack <= 185 KB; Spectral Paint <= 195 KB · next: ${top3}`
+      ? `0 non-vendor files > 195 KB; all decomposed rooms/audio/rhythm/mix/Wave/Multitrack <= 185 KB · largest: ${top3}`
       : `${findings.length} file(s) exceeded size budget`,
     findings,
   };
@@ -361,6 +382,10 @@ function auditInternationalOnboarding() {
     ['docs/ARCHITECTURE.md', archDoc, '01b_material_library_and_rfl_bank.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02b_room_shell_and_playfield_handlers.js'],
     ['docs/ARCHITECTURE.md', archDoc, '032-xen-room-multitrack-dsp.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02b_particle_fx_and_async_samples.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '05b_wave_starter_attack_and_direct_synth.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '03b_one_shot_assignments_and_worker.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '05b_recipe_zip_and_export_runtime.js'],
     ['CONTRIBUTING.md', contribDoc, 'check:arch'],
   ];
   for (const [docName, content, token] of expectedDocRefs) {
@@ -374,6 +399,10 @@ function auditInternationalOnboarding() {
     {
       rel: 'src/startup/02_runtime_hygiene.js',
       forbidden: /\b(?:Abgebrochen|Speicherplatz|Hintergrund)\b/,
+    },
+    {
+      rel: 'src/post-oct/015c-xen-wave-dsp-w01.js',
+      forbidden: /\b(?:Nicht endlicher Effektparameter)\b/,
     },
     {
       rel: 'src/rooms/02b_lab_spectral_canvas_and_tools.js',

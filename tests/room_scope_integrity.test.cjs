@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const esbuild = require('../tools/slim/node_modules/esbuild');
+let esbuild;
+try { esbuild = require('esbuild'); } catch { esbuild = require('../tools/slim/node_modules/esbuild'); }
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8'));

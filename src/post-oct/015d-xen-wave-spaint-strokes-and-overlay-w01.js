@@ -1306,9 +1306,14 @@
    }
   }
   const cv=this.warp?.canvas||document.createElement('canvas');
-  if(cv.width!==rw||cv.height!==rh){cv.width=rw;cv.height=rh;cv.getContext('2d').putImageData(img,0,0)}
-  else if(canIncr&&ux1>ux0)cv.getContext('2d').putImageData(img,0,0,ux0-x0,0,ux1-ux0,rh);
-  else cv.getContext('2d').putImageData(img,0,0);
+  const sizeChanged=cv.width!==rw||cv.height!==rh;
+  if(sizeChanged){cv.width=rw;cv.height=rh;}
+  const wctx=cv.getContext('2d');
+  if(wctx){
+   if(sizeChanged)wctx.putImageData(img,0,0);
+   else if(canIncr&&ux1>ux0)wctx.putImageData(img,0,0,ux0-x0,0,ux1-ux0,rh);
+   else wctx.putImageData(img,0,0);
+  }
   this.warp={key,baseKey,canvas:cv,x0,x1,H:rh,sessionId:s.id,version:s.version,renderedVersion:s.renderedVersion,baseVersion:e.version,baseComplete};return this.warp;
  }
  draw(){

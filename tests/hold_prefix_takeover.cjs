@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..');
 const baseline=process.argv[2]?path.resolve(process.argv[2]):null;
 const rate=48000,quantum=128;
 function assets(dir){
- const backend=fs.readFileSync(path.join(dir,'src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+ const backend=require('./helpers/load_section.cjs').readEntrophonBackend();
  const asset=fs.readFileSync(path.join(dir,'src/audio/entrophon/01_wasm_asset.js'),'utf8');
  return {code:JSON.parse(backend.match(/T8=("(?:\\.|[^"\\])*")/)[1]),
   wasm:Buffer.from(JSON.parse(asset.match(/jMe=("(?:\\.|[^"\\])*")/)[1]),'base64'),

@@ -105,7 +105,7 @@ test('Upgrade B: Idle offline CRT runtime avoids per-tick getBoundingClientRect 
 
 test('Upgrade C: Hold playhead highlight rAF is event-driven via __XenHoldPlayhead subscribe/notify', () => {
   const mon = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js');
-  const voice = read('src/audio/05_live_voice_runtime.js');
+  const voice = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const hold = read('src/runtime/instrument/09b_sample_clock_and_hold.js');
 
   assert.match(mon, /const __xenHoldPlayheadListeners=new Set\(\);/);

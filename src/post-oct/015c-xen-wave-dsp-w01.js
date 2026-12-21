@@ -109,7 +109,7 @@
       Object.keys(rawAuto).forEach(k=>{if (!spec.params[k]) fail('Unbekannte Automationsspur: '+node.type+'.'+k);});
       for (const key of Object.keys(spec.params)) {
         const desc=spec.params[key], raw=rawParams[key];
-        if (raw !== undefined && !Number.isFinite(raw)) fail('Nicht endlicher Effektparameter: '+key);
+        if (raw !== undefined && !Number.isFinite(raw)) fail('Non-finite effect parameter: '+key);
         params[key]=clamp(raw===undefined?desc.default:raw,desc.min,desc.max);
         const lane=rawAuto[key];
         if (!lane) continue;

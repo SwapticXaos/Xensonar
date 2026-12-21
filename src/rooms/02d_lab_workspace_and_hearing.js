@@ -640,7 +640,7 @@ function __DonorSelectorF315({onAudition}){
    u.jsxs('button',{type:'button',disabled:busy||!available,'aria-pressed':figurePlaying,'aria-busy':figureRendering,'aria-label':figureRendering?'Listen to Figure with Donor · Rendering '+figurePercent+'%':'Listen to Figure with Donor','data-donor-figure-render-percent':figureRendering?figurePercent:undefined,onClick:()=>void hear('carrier'),className:'dw-inline-btn dw-inline-btn-primary'+(figurePlaying?' is-playing':''),children:[figureRendering&&u.jsx('span',{'aria-hidden':'true',className:'dw-inline-progress',style:{width:figurePercent+'%'}}),u.jsx('span',{className:'dw-inline-btn-text',children:figurePlaying?'■ Stop Figure':isSpectral?'▶ Play Spectral Implant':'▶ Listen to Figure'})]}),
    stoppable&&u.jsx('button',{type:'button',onClick:()=>{__ForgeDonorRoutingF317.cancel();__ForgeTransportAccess.stop();},className:'dw-inline-btn dw-inline-btn-stop',children:busy||figureRendering?"Cancel":"Stop"})
   ]}),
-  (message||routing.message.startsWith('Fehler:')&&routing.message||runtime.error)&&u.jsx('div',{role:'alert',className:'dw-inline-alert',children:message||(routing.message.startsWith('Fehler:')?routing.message:'')||runtime.error})
+  (message||/^(?:Error|Fehler):/.test(routing.message||'')&&routing.message||runtime.error)&&u.jsx('div',{role:'alert',className:'dw-inline-alert',children:message||(/^(?:Error|Fehler):/.test(routing.message||'')?routing.message:'')||runtime.error})
  ]});
 }
 function ZHe({hearingPanel: __hearingPanel = null, donorSelected: __donorSelected = !1}) {

@@ -50,9 +50,9 @@ function analyse(chunk,palette){
    if(a<=0||px[i+3]<10)continue;
    const [cr,cg,cb]=palette(a);o[i]=cr;o[i+1]=cg;o[i+2]=cb;o[i+3]=a*255;
   }
-  keyed=makeCanvas(chunk.width,chunk.height);keyed.getContext('2d').putImageData(out,0,0);
+  keyed=makeCanvas(chunk.width,chunk.height);const kc=keyed.getContext('2d');if(kc)kc.putImageData(out,0,0);
  }catch{
-  keyed=makeCanvas(chunk.width,chunk.height);const k=keyed.getContext('2d');k.drawImage(chunk,0,0);k.globalCompositeOperation='color';k.fillStyle=`rgb(${palette(1).join(',')})`;k.fillRect(0,0,keyed.width,keyed.height);
+  keyed=makeCanvas(chunk.width,chunk.height);const k=keyed.getContext('2d');if(k){k.drawImage(chunk,0,0);k.globalCompositeOperation='color';k.fillStyle=`rgb(${palette(1).join(',')})`;k.fillRect(0,0,keyed.width,keyed.height);}
  }
  return {bg,keyed};
 }

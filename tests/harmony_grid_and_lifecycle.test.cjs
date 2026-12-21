@@ -2508,7 +2508,7 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
   const quickSrc = fs.readFileSync('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js', 'utf8');
   const drumBodiesSrc = fs.readFileSync('src/rhythm/03_live_drum_bodies.js', 'utf8');
   const monitorSrc = fs.readFileSync('src/runtime/instrument/09_monitoring_and_manual_patterns.js', 'utf8');
-  const liveVoiceSrc = fs.readFileSync('src/audio/05_live_voice_runtime.js', 'utf8');
+  const liveVoiceSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const granHoldSrc = fs.readFileSync('src/audio/05_sample_granular_hold.js', 'utf8');
   const entCtrlSrc = fs.readFileSync('src/runtime/instrument/10_entrophon_and_voice_control.js', 'utf8');
   const psySrc = fs.readFileSync('src/post-oct/034-xen-room-psylab.js', 'utf8');

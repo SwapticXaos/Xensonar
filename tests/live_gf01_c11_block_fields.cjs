@@ -2,7 +2,7 @@
 // LIVE-GF-01: the C11 host must not store per-block samples into plain object fields
 // (a double store into an object field boxes a heap number: garbage on the audio thread).
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const s=fs.readFileSync(path.resolve(__dirname,'../src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const s=require('./helpers/load_section.cjs').readEntrophonBackend();
 const end=s.indexOf('registerProcessor(\\"xensonar-c11-host\\",U);');assert(end>0);
 let i=end;do{i=s.lastIndexOf('"',i-1)}while(s[i-1]==='\\');
 const src=JSON.parse(s.slice(i,s.indexOf('";',end)+1));

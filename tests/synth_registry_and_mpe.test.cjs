@@ -510,12 +510,12 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   const audioCpp = fs.readFileSync(path.join(ROOT, 'native/desktop/Source/AudioEngine.cpp'), 'utf8');
   const shellCpp = fs.readFileSync(path.join(ROOT, 'native/desktop/Source/ShellComponent.cpp'), 'utf8');
   const bridgeJs = fs.readFileSync(path.join(ROOT, 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
-  const liveVoice = fs.readFileSync(path.join(ROOT, 'src/audio/05_live_voice_runtime.js'), 'utf8');
+  const liveVoice = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const holdResident = fs.readFileSync(path.join(ROOT, 'src/audio/hold_resident.js'), 'utf8');
   const roomShell = fs.readFileSync(path.join(ROOT, 'src/app/forge/01_room_shell.js'), 'utf8');
   const workspace = fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8');
   const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
-  const voiceBackend = fs.readFileSync(path.join(ROOT, 'src/audio/entrophon/02_worklet_and_voice_backend.js'), 'utf8');
+  const voiceBackend = require('./helpers/load_section.cjs').readEntrophonBackend();
   const voiceControl = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/10_entrophon_and_voice_control.js'), 'utf8');
   const holdStudio = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/09b_sample_clock_and_hold.js'), 'utf8');
   const effectMapping = fs.readFileSync(path.join(ROOT, 'src/myzel/01_effect_mapping.js'), 'utf8');
