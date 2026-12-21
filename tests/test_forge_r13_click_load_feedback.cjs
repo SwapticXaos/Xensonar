@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const lab=fs.readFileSync('src/rooms/lab.js','utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const featured=lab.match(/const __forgeFeaturedStampIds=\[([\s\S]*?)\];/)?.[0];
 const start=lab.indexOf('function JHe('),end=lab.indexOf('function __createForgeMicCapture(',start);
 const pix=lab.slice(lab.indexOf('function __forgeStampContentRect('),lab.indexOf('function __ForgeStampPreviewCanvas('));

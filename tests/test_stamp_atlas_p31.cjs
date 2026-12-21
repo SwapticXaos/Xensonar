@@ -19,7 +19,7 @@ const api=vm.runInNewContext('__XenStampAtlas2026',ctx);
  for(const p of atlas){assert.equal(p.stamp.width,256);assert.equal(p.stamp.height,256);assert.equal(p.stamp.data.length,65536);assert.equal(p.stamp.grainData.length,65536);assert(p.stamp.data.some(x=>x>.1),'imported raster must contain real energy');assert(p.stamp.data.every(Number.isFinite));}
  assert(atlas.every(x=>x.stamp.data!==original.stamp.data));
  assert.equal(api.soundFor,undefined,'retired parallel sound profiles are removed');
- const lab=fs.readFileSync('src/rooms/lab.js','utf8'),css=fs.readFileSync('styles/areas/028_inline-028.css','utf8');
+ const lab=require('./helpers/load_section.cjs').readLabRoom(),css=fs.readFileSync('styles/areas/028_inline-028.css','utf8');
  assert(lab.includes('__XenStampAtlas2026.loadVariants('));
  assert(lab.includes('Rhythm Islands') || lab.includes('barcode-grid--2026-03'));
  assert(lab.includes('__XenStampFigureAudition'));

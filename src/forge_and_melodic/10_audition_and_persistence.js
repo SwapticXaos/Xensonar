@@ -84,7 +84,7 @@ function __f333HearingCacheKey(request,context){
     fractalia:request.machineId==='fractalia-self-carrier'?__Fractalia.semanticKey(request.snapshot.fractaliaInstrument??__Fractalia.snapshot()):null,
     emilia:request.machineId==='emilia-nodal-carrier'?__Emilia.semanticKey(request.snapshot.emiliaInstrument??__Emilia.snapshot()):null,
     ...(typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(request.machineId)?{forgeVoice:__ForgeVoices.semanticKey(request.machineId,request.snapshot.forgeVoices)}:null),
-    ...(typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(request.machineId)?{richTransfer:__ForgePassageImplant.semanticKey(request.snapshot.richTransfer)}:null),
+    ...(typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(request.machineId)?{richTransfer:__ForgePassageImplant.semanticKey(request.snapshot.richTransfer,request.transferPassage)}:null),
     duration:context.durationSec,pitch:context.previewPitchRatio,sampleRate:xt.getContext().sampleRate});
  }
 // These are the same sound inputs as the full cache key. Store fields and
@@ -126,6 +126,7 @@ function __f333Stop() {
   const forgeLoaded=!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','forge-engines');
   if(forgeLoaded)__XenStampFigureAudition.stopAll();
   ++__f333Epoch;
+  if(typeof __ForgeTransferTransport!=='undefined')__ForgeTransferTransport.reset();
   if(__f333StopListeners.size){for(const fn of [...__f333StopListeners]){try{fn()}catch{}}}
   if(forgeLoaded&&typeof __PureDieter!=='undefined')__PureDieter.cancel();
   if(forgeLoaded&&typeof __F352Runtime!=='undefined'&&__F352Runtime)__F352Runtime.stop();
@@ -238,11 +239,12 @@ function __f333CarrierSkeleton(document,grid,durationSec) {
 }
 // Readiness, prewarm, Play and export build their raw PCM request here.
 // The editable project snapshot remains a private copy owned by this request.
-function __f333HearingRequest(state,progress,route='hearing') {
+function __f333HearingRequest(state,progress,route='hearing',machineOverride) {
   const snapshot=state.createProjectSnapshot();
-  const machineId=route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection.machineId;
+  const machineId=machineOverride??(route==='carrier'?'raw-darkpsy-oscillator':state.carrierIntegralSelection.machineId);
+  const selection=machineOverride?{...state.carrierIntegralSelection,machineId}:state.carrierIntegralSelection;
   return OB({projectName:state.materialExport.name,snapshot,machineId,
-    valueSource:'right-override',selection:state.carrierIntegralSelection,synthLab:state.carrierIntegralSynthLab,
+    valueSource:'right-override',selection,synthLab:state.carrierIntegralSynthLab,
     harmonicXplore:state.carrierIntegralHarmonicXplore,previewBpm:state.materialExport.bpm,
     previewGain:1,previewPitchSemitones:__f3565PitchSemis(),loopPreview:route==='carrier'||state.materialExport.loopPreview,onRenderProgress:progress});
 }
@@ -262,7 +264,7 @@ async function __f333SynthesizeHearing(request,context,{check=()=>{},signal,prep
       instrument:request.snapshot.forgeVoices,onProgress:request.onRenderProgress,signal});
   } else if(typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(request.machineId)) {
     buffer=await __ForgePassageImplant.renderCarrier({grid,durationSec:duration,previewPitchRatio:context.previewPitchRatio,
-      instrument:request.snapshot.richTransfer,onProgress:request.onRenderProgress,signal});
+      instrument:request.snapshot.richTransfer,passage:request.transferPassage,onProgress:request.onRenderProgress,signal});
   } else if(branch) {
     const carrier=DR({request,context,spectralData:grid}).rootFollowBuild;
     if(!carrier.summary.eligible) throw new Error(carrier.summary.reason||"The figure is empty.");
@@ -305,10 +307,18 @@ async function __f333RenderHearing(request) {
   // Prepare it before constructing the exact PCM cache key, not after a cache lookup.
   if(machine==='fractalia-self-carrier'&&request.snapshot.fractaliaInstrument.donor)
     await __f3562EnsureDonor();
+  const transferRecipe=typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(machine)?request.snapshot.richTransfer:null;
+  const sourceSpec=transferRecipe?.passageSource;
+  const sourceToken=transferRecipe?__ForgePassageImplant.passages.token(sourceSpec):null;
   const preparedDonorKey=machine==='fractalia-self-carrier'&&request.snapshot.fractaliaInstrument.donor?fractaliaDonorSnapshot().key:undefined;
   const isCurrent=()=>epoch===(typeof __f333Epoch==='number'?__f333Epoch:0)&&
-    (preparedDonorKey===undefined||preparedDonorKey===fractaliaDonorSnapshot().key);
+    (preparedDonorKey===undefined||preparedDonorKey===fractaliaDonorSnapshot().key)&&
+    (sourceToken===null||sourceToken===__ForgePassageImplant.passages.token(sourceSpec));
   const check=()=>{if(!isCurrent())throw new DOMException('Hearing render superseded','AbortError')};
+  if(transferRecipe){
+    const transferPassage=await __ForgePassageImplant.resolvePassage(transferRecipe,check);
+    request={...request,transferPassage};
+  }
   check();
   const context=IB(request),duration=context.durationSec;
   // Preview and export share this exact full-cycle buffer. Loop changes playback, not the render.
@@ -447,9 +457,18 @@ function __f3564ApplyGain(original){
 }
 
 function __f352Enabled(){return __F341Workbench.getConfig().params.materialPilot===true;}
-async function LU(e,t,n={}){return __f352Enabled()?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);}
+async function LU(e,t,n={}){
+ const material=n.draft?n.draft.config.params.materialPilot:__f352Enabled();
+ return material?__F352Runtime.play(pe.getState(),n):__f352LegacyPlayDonor(e,t,n);
+}
 async function KO(e,t,returnPcmBuffer=false){if(!__f352Enabled())return __f352LegacyExportDonor(e,t,returnPcmBuffer);const artifact=await __F352Runtime.render();return returnPcmBuffer?artifact.buffer:xt.encodeSamplesToWAV(artifact.pcm,artifact.sampleRate);}
+function __f333PhraseListening(state){
+ return typeof __forgeRichActive==='function'&&
+  (__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))&&
+  __forgeRichActive(__F341Workbench.getConfig().params);
+}
 function __f333Route(state) {
+  if(__f333PhraseListening(state))return 'hybrid';
   // F3.5: the EXPLICIT selected Donor hearing mode always beats a stale Emilia/Fractalia machine.
   // Never silently play the previous carrier when the donor is not prepared.
   if(__F35611DonorIntent){
@@ -507,11 +526,39 @@ async function __f333RenderCurrent(state,options={}) {
  if(!needsGain||!result.buffer)return result;
  return {...result,buffer:__f3564ApplyGain(result.buffer),signalBuffer:result.buffer,blob:undefined};
 }
+// Audition both transfer methods with the same transport, including an explicit
+// Workshop preview whose method differs from the committed Forge listening mode.
+async function __f333PlayRichTransfer(mode,options){
+ const state=options.state??pe.getState();
+ if(mode==='phrase')return __F352Runtime.play(state,options);
+ const current=options.isCurrent;
+ let buffer,duration;
+ if(mode==='original'){
+  const passage=await __ForgePassageImplant.resolvePassage();
+  if(!current())return false;
+  buffer=xt.getContext().createBuffer(passage.left===passage.right?1:2,passage.left.length,passage.rate);
+  buffer.copyToChannel(passage.left,0);
+  if(buffer.numberOfChannels===2)buffer.copyToChannel(passage.right,1);
+  duration=buffer.duration;
+ }else{
+  const request=__f333HearingRequest(state,options.onProgress,'hearing',__ForgePassageImplant.machineId);
+  const rendered=await __f333RenderHearing(request);
+  if(!current())return false;
+  if(!__f333AudiblePCM(rendered.buffer))throw Error('The transfer has no audible signal. Check the carrier and passage.');
+  buffer=__f3564ApplyGain(rendered.buffer);
+  duration=rendered.context.durationSec;
+ }
+ return xt.playBufferInternal(buffer,buffer.duration,options.fromPosition??0,options.onPosition,options.onEnd,{
+  isCurrent:current,playbackRate:1,loopPreview:mode!=='original'&&!!state.materialExport.loopPreview,
+  lifecycleMode:'forge-transfer-'+mode,
+  ...(mode==='spectral'?{beatGuide:{...state.materialExport,loopDurationSec:duration}}:{})
+ });
+}
 async function __f333PlayCurrent(state,options={}) {
   // Transport Play and "Listen to Figure with Donor" share the exact same lazy
   // mask resolution. Never require the user to press "Extract Timbre" first.
   const requestedEpoch=__f333Epoch;
-  if(__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected)){
+  if(!__f333PhraseListening(state)&&(__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))){
     await __f3562EnsureDonor();
     if(__f333Epoch!==requestedEpoch)return false; // Stop/cancel during analysis
     if(!Vt.selectDonor())throw Error("The selected donor mask could not be prepared.");
@@ -519,6 +566,11 @@ async function __f333PlayCurrent(state,options={}) {
   }
   const epoch=__f333Epoch,revision=state.renderVersion,source=state.sourceAsset,route=__f333Route(state);
   const current=()=>epoch===__f333Epoch&&pe.getState().renderVersion===revision&&pe.getState().sourceAsset===source&&__f333Route(pe.getState())===route;
+  if(typeof __ForgeTransferTransport!=='undefined'){
+   if(route==='hybrid'&&__f333PhraseListening(state))return __ForgeTransferTransport.start('phrase',{...options,state});
+   if(route==='hearing'&&typeof __ForgePassageImplant!=='undefined'&&__ForgePassageImplant.is(state.carrierIntegralSelection?.machineId))
+    return __ForgeTransferTransport.start('spectral',{...options,state});
+  }
   if(route==='hybrid') return __F352Runtime.play(state,options);
   if(route==='donor'&&__F3564Master.getSnapshot().volume===100) return LU(state.spectralData,Zp(state.materialExport.bars,state.materialExport.bpm,state.materialExport.beatsPerBar),
     {...options,isCurrent:current,loopPreview:state.materialExport.loopPreview});
@@ -548,9 +600,10 @@ async function __f333RenderNavigatorClip(selected,{oneShot=false,maxSeconds=null
  if(!selected||__ForgeNavigatorSample.current()!==selected)throw Error('Navigator selection is no longer valid.');
  const state=pe.getState(),revision=state.renderVersion,source=state.sourceAsset,
        route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,
-       hybridIdentity=route==='hybrid'?__F352Runtime.identity(state):null;
+       hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
+ const epoch=__f333Epoch;
  const result=await __f333RenderCurrent(state,{flacBuffer:true});
- if(__ForgeNavigatorSample.current()!==selected||pe.getState().renderVersion!==revision||
+ if(epoch!==__f333Epoch||__ForgeNavigatorSample.current()!==selected||pe.getState().renderVersion!==revision||
     pe.getState().sourceAsset!==source||__f333Route(pe.getState())!==route||
     __F3564Master.getSnapshot().revision!==masterRevision||
     (hybridIdentity&&__F352Runtime.identity()!==hybridIdentity))
@@ -598,7 +651,7 @@ async function __f333SendToEditor(target='editor'){
  try{
   let state=pe.getState();
   // Match Play's donor preflight, including an already selected library donor.
-  if(__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected)){
+  if(!__f333PhraseListening(state)&&(__F35611DonorIntent||(!__forgeSelfMachine(state.carrierIntegralSelection?.machineId)&&Vt.getSnapshot().selected))){
    const before=__f333Epoch,asset=state.sourceAsset;
    await __f3562EnsureDonor();
    if(before!==__f333Epoch||pe.getState().sourceAsset!==asset)throw new DOMException('Sound changed during donor preparation.','AbortError');
@@ -607,7 +660,7 @@ async function __f333SendToEditor(target='editor'){
   }
   const epoch=__f333Epoch,revision=state.renderVersion,asset=state.sourceAsset,
     mode=__ForgeListeningMode.value(),route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,
-    hybridIdentity=route==='hybrid'?__F352Runtime.identity(state):null;
+    hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
   let blob;
   if(selection){
    // The canonical Navigator renderer already checks mask, route, revisions and
@@ -769,12 +822,12 @@ async function __f333ExportCurrent(state,options={}) {
   return result.blob??xt.encodeSamplesToWAV(result.buffer.getChannelData(0),result.buffer.sampleRate);
 }
 // Only the Forge Voices export two channels; every earlier listening mode keeps its channel-zero file.
-function __f333StereoVoice(state,buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
+function __f333StereoVoice(state,buffer){return buffer?.numberOfChannels===2&&__f333Route(state)==='hearing'&&typeof __ForgeVoices!=='undefined'&&__ForgeVoices.is(state.carrierIntegralSelection?.machineId)}
 // F3_45: download-format adapter. Preserve the original PCM-16 WAV source channel;
 // F3.19.1 recorder FLAC worker writes an identical first channel and duplicates mono to stereo.
 // It does not change the Forge hearing, re-render for format conversion, or attach a new DSP path.
 async function __f345ExportFlacCurrent(state,options={}) {
-  const epoch=__f333Epoch,revision=state.renderVersion,source=state.sourceAsset,route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=route==='hybrid'?__F352Runtime.identity(state):null;
+  const epoch=__f333Epoch,revision=state.renderVersion,source=state.sourceAsset,route=__f333Route(state),masterRevision=__F3564Master.getSnapshot().revision,hybridIdentity=route==='hybrid'&&!__f333PhraseListening(state)?__F352Runtime.identity(state):null;
   const valid=()=>epoch===__f333Epoch&&pe.getState().renderVersion===revision&&
     pe.getState().sourceAsset===source&&__f333Route(pe.getState())===route&&__F3564Master.getSnapshot().revision===masterRevision&&(!hybridIdentity||__F352Runtime.identity()===hybridIdentity);
   const rendered=await __f333RenderCurrent(state,{...options,flacBuffer:true});

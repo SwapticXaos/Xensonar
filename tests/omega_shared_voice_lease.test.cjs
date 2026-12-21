@@ -42,7 +42,7 @@ assert.equal(events.filter(s=>s==='broken:ticket').length,1,'Even invalid ports 
 let recursive;recursive=world.makeLease({context,renderer:'reentrant',stop:()=>{recursive.onEnded();recursive.cut();},releaseTicket:()=>events.push('reentrant:ticket')});
 recursive.commit();assert.equal(recursive.cut(),true,'A physical cut must report success even when native onended fires synchronously');
 assert.equal(recursive.cut(),false);assert.equal(events.filter(e=>e==='reentrant:ticket').length,1);
-const src=fs.readFileSync(path.join(root,'src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readEntrophonBackend();
 const nodalSource=fs.readFileSync(path.join(root,'src/nodal/12_surface_runtime.js'),'utf8');
 for(const marker of ['renderer:"particle-pcm"','renderer:"resident-elastic"','__xenCreateVoiceLease(', '__xenRetireVoiceLeases(t)'])
  assert(src.includes(marker),`Missing real PCM/elastic lifecycle integration: ${marker}`);

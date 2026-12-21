@@ -55,7 +55,7 @@ assert.throws(()=>p.assertBaseline(JSON.stringify([{id:'dupe'},{id:'dupe'}]),bas
  await assert.rejects(p.runExclusive(async()=>false,null),/another|busy/i);
  finishLocal('in-tab complete');assert.equal(await inTab,'in-tab complete');
 })().catch(e=>{console.error(e);process.exitCode=1});
-const source=read('src/rooms/canonical.js');
+const source=require('./helpers/load_section.cjs').readCanonicalRoom();
 assert(source.includes('__XenProjectCommitP37.commit('),'UI import must use synchronous commit barrier');
 assert(source.includes('__xenP37RawBefore'), 'must snapshot storage BEFORE async importer');
 assert(source.includes('e.setSavedMelodicProjects(__p37Commit.projects)'),'React updates must consume verified saved state');

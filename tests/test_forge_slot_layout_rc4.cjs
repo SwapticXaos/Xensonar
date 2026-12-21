@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=x=>fs.readFileSync(x,'utf8');
 const src=read('src/rooms/00_forge_rack_presentation.js');
-const live=read('src/rooms/lab.js');
+const live=require('./helpers/load_section.cjs').readLabRoom();
 const empty=read('src/rooms/00_empty_audio_p32.js');
 assert(src.includes('const __ForgeRackLayout='),'one declaration owns action row order');
 assert(src.includes('function __ForgeRackOrder('),'slot renderer must consume canonical layout');

@@ -58,6 +58,7 @@ You can also open the generated `index.html` directly in a browser (offline, inc
 ### Key Documentation
 
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — Onboarding guide, module layout, lexical scope rules, legacy symbol glossary ("Rosetta Stone"), and PR checklist.
+- **[Follow a sound through XenSonar](docs/READING_THE_CODE.md)** — Trace a Forge render into the material library and Root Follow Loop.
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — System architecture, audio lifecycle, offline DSP pipelines, and persistence ownership.
 - **[docs/HOT_COLD_CONTRACT.md](docs/HOT_COLD_CONTRACT.md)** — The 4-zone performance contract (**Hot Audio**, **Hot Control**, **Warm UI**, **Cold Offline**) that keeps live playback glitch-free.
 - **`XENSONAR.md`** — Project philosophy and working conventions.

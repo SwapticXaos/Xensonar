@@ -46,7 +46,7 @@ assert.throws(()=>contract.bindWavTransfer({blob:new Blob([])},{producer:'forge'
 const routing=read('src/forge/editor/06_output_routing.js');
 const start=routing.indexOf('async function cS(e){'),end=routing.indexOf('const gx=ag.materialBase',start);
 assert.ok(start>0&&end>start,'Forge routing function must remain discoverable');
-const materialSink=read('src/rooms/canonical.js');
+const materialSink=require('./helpers/load_section.cjs').readCanonicalRoom();
 for(const expression of ['s','o','l','d'])assert.ok(materialSink.includes(`__XenDataContractsV1.forwardWav(${expression})`),
   `Forge->Material gateway must validate WAV transfer ${expression}`);
 const forgeContext=vm.createContext({Blob, __XenDataContractsV1:contract,

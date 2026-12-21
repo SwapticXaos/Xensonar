@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const lab=read('src/rooms/lab.js');const css=read('styles/areas/028_inline-028.css');const controls=read('src/forge/editor/09_workflow_controls.js');
+const lab=require('./helpers/load_section.cjs').readLabRoom();const css=read('styles/areas/028_inline-028.css');const controls=read('src/forge/editor/09_workflow_controls.js');
 // Regression: colon must NOT inherit NAME's oversized typography or transform.
 assert.match(controls,/className:'f35-navigator-name-glyph'[^\n]*'NAME'/,'NAME word must have its own glyph');
 assert.match(controls,/className:'f35-navigator-name-colon'[^\n]*':'/,'Colon must be independently positioned and stay small');

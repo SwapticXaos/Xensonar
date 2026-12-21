@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'src/rooms/00_empty_audio_p32.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'styles/areas/040_xen-p9-m9-cockpit-canonical.css'),'utf8');
-const lab=fs.readFileSync(path.join(root,'src/rooms/lab.js'),'utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 assert(!source.includes('xen-p33-diagnostics-dummy'),'do not duplicate actual Advanced diagnostics control');
 assert(lab.includes('data-forge-advanced'),'existing single diagnostics detail remains');
 assert(source.includes("Let's say Seven Bars"),'joking dummy text must appear in the bar-meter label');

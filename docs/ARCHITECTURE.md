@@ -16,9 +16,11 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 - **Main Room / Live Performance (Room I):** Microtonal grid playfield, Keyboard, Particles, Wave Starter, Drone, Drums, Bass, Timing, Routing, Volume/Pan/EQ, and Master/Mix bus.
 - **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage file is split into:
   - `src/rhythm/02_bass_and_rack.js` — Bass synth/grid presets, Drum Rack, Loop Rec visibility, and power/contour stage controls.
+  - `src/rhythm/liveTempoMap.js` — Beat-to-audio-time mapping shared by the rhythm scheduler, Root Follow and Hold.
   - `src/rhythm/02b_room_shell_and_playfield_handlers.js` — `__XenRoomErrorBoundary`, top-level room shell adapters, and playfield grid/pointer gesture handlers.
 - **Voice Ownership, Live Voice Runtime, Entrophon & Root Follow Loop (`src/audio/`):**
   - `src/audio/01_voice_and_rfl_ownership.js` — Active voice ownership, material voice mix/pitch/pan binding, and LRF52 primary routing.
+  - `src/audio/materialPackage.js` — Material export metadata, tempo policy, and registration into the material library.
   - `src/audio/01b_material_library_and_rfl_bank.js` — Material library events/hydration, Starter Native runtime, and parallel RFL bank runtime.
   - `src/audio/entrophon/02_worklet_and_voice_backend.js` & `02b_particle_fx_and_async_samples.js` — Entrophon AudioWorklet processor & voice backend, paired with the `ML` LRU stem cache, P3C Particle FX snapshots, and async sample ownership guards.
   - `src/audio/05_live_voice_runtime.js` & `05b_wave_starter_attack_and_direct_synth.js` — Sample preview owner, granular scheduling clock, and Hold composite integrity, paired with P3C Wave FX, attack congestion budgets, and Direct Synth / PsyLab / Thunder lanes.

@@ -6,7 +6,7 @@ const extract=require('./helpers/extract_function.cjs');
 
 const ROOT=path.join(__dirname,'..');
 const EDIT_SRC=fs.readFileSync(path.join(ROOT,'src','rooms','00_song_parts_edit.js'),'utf8');
-const LAB_SRC=fs.readFileSync(path.join(ROOT,'src','rooms','lab.js'),'utf8');
+const LAB_SRC=require('./helpers/load_section.cjs').readLabRoom();
 const CSS_SRC=fs.readFileSync(path.join(ROOT,'styles','post-oct','071-xen-wave-editor-w01-css.css'),'utf8');
 
 const factory=new Function(extract(EDIT_SRC,'__xenSongPartsEditFactory')+'\nreturn __xenSongPartsEditFactory;')();

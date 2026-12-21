@@ -87,13 +87,13 @@ test('__xenRunBlobWorker cleans up on abort, worker error, timeout, and construc
  const {env,revoked}=makeEnv({workerImpl:HangWorker});
  // Pre-aborted
  const pre=new AbortController();pre.abort();
- await assert.rejects(()=>env.__XenRuntimeHygiene.runBlobWorker({code:'1',payload:{},signal:pre.signal}),/Abgebrochen/);
+ await assert.rejects(()=>env.__XenRuntimeHygiene.runBlobWorker({code:'1',payload:{},signal:pre.signal}),{name:'AbortError'});
  assert.equal(revoked.length,0);
  // Mid-flight abort
  const mid=new AbortController();
  const p=env.__XenRuntimeHygiene.runBlobWorker({code:'1',payload:{},signal:mid.signal});
  setTimeout(()=>mid.abort(),5);
- await assert.rejects(()=>p,/Abgebrochen/);
+ await assert.rejects(()=>p,{name:'AbortError'});
  assert.equal(terminated,1);
  assert.equal(revoked.length,1);
  // Timeout
@@ -131,13 +131,13 @@ test('__XenStorageAlerts captures persistence errors, flags quota hints, and dis
  listeners.get('xensonar:material-persistence-error')({detail:{name:'QuotaExceededError',message:'disk full'}});
  assert.equal(appended.length,1,'banner rendered on persistence failure');
  assert.equal(appended[0].attrs.role,'alert');
- assert.match(appended[0]._msg.textContent,/Quota|Paketstation/);
+ assert.match(appended[0]._msg.textContent,/quota exceeded.*Package Station/i);
  assert.equal(env.__XenStorageAlerts.snapshot().length,1);
  assert.equal(env.__XenStorageAlerts.snapshot()[0].quota,true);
 
  listeners.get('xensonar:root-follow-storage-error')({detail:'IDB version mismatch'});
  assert.equal(appended.length,1,'reuses existing banner instead of stacking');
- assert.equal(appended[0]._title.textContent,'Root-Follow-Speicher blockiert');
+ assert.equal(appended[0]._title.textContent,'Root Follow storage blocked');
  assert.equal(appended[0]._msg.textContent,'IDB version mismatch');
  assert.equal(env.__XenStorageAlerts.snapshot().length,2);
 

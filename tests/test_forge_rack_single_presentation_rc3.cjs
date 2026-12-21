@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const helper='src/rooms/00_forge_rack_presentation.js';
 assert(fs.existsSync(path.join(root,helper)),'a single shared rack presenter should exist');
-const src=read(helper),lab=read('src/rooms/lab.js'),empty=read('src/rooms/00_empty_audio_p32.js');
+const src=read(helper),lab=require('./helpers/load_section.cjs').readLabRoom(),empty=read('src/rooms/00_empty_audio_p32.js');
 const ids=['load','repair','apply','extract','play','material','pink','root','sample','donor','carrier'];
 for(const id of ids)assert(src.includes(`${id}:`),`missing canonical presentation identity ${id}`);
 assert(src.includes('function __ForgeRackRows('),'one owner of rack row DOM');

@@ -6,11 +6,12 @@ const css=fs.readFileSync('styles/areas/040_xen-p9-m9-cockpit-canonical.css','ut
 const effects=[],refs=[],resizeListeners=[],frames=new Map();let sequence=0,width=700,masks=8;
 const parent={getBoundingClientRect:()=>({left:0,top:0})},button={style:{}};
 const triangle={parentElement:button,getBoundingClientRect:()=>({left:200,top:5,width:50,height:40})};
+class MockElement {}
 const canvases=[];
 const P={cloneElement:(el,props)=>({...el,props:{...(el&&el.props||{}),...(props||{})}}),useRef(){const r={current:null};refs.push(r);return r;},useState(){return [null,()=>{}]},useEffect(fn){effects.push(fn)},createElement(tag,props,...children){
  if(props?.ref){if(tag==='canvas'){
   const c={width:0,height:0,parentElement:parent,closest(){return {}},getBoundingClientRect(){return {left:5,top:5,width,height:42}},getContext(){return {}}};
-  props.ref.current=c;canvases.push(c);
+  Object.setPrototypeOf(c,MockElement.prototype);props.ref.current=c;canvases.push(c);
  }else props.ref.current=triangle;}
  return {tag,props:props||{},children};}};
 function createMask(letters){const ink=new Uint8Array(90),runs=Array.from({length:90},()=>new Float32Array([-0.2,0.2]));
@@ -20,7 +21,7 @@ function createMask(letters){const ink=new Uint8Array(90),runs=Array.from({lengt
 const wave={IDLE:{sweep:1},IDLE_CYCLE:4,buildTextMask(text){return createMask(text==='NO SIGNAL'?masks:7)},drawTrack(){}};
 const listeners={},document={hidden:false,fonts:{ready:new Promise(()=>{})},querySelector(){return null},addEventListener(){},removeEventListener(){}};
 const window={devicePixelRatio:1,matchMedia(){return {matches:false}},addEventListener(n,fn){listeners[n]=fn},removeEventListener(n){delete listeners[n]},getComputedStyle(el){return {visibility:el?.style?.visibility||'hidden'}}};
-const ctx={P,__XenIdleWaveDonorP33:wave,document,window,performance:{now:()=>0},innerHeight:700,Math,Float32Array,Uint8Array,requestAnimationFrame(cb){const n=++sequence;frames.set(n,cb);return n;},cancelAnimationFrame(n){frames.delete(n)},setTimeout(){return 1},clearTimeout(){},ResizeObserver:class{constructor(cb){resizeListeners.push(cb)}observe(){}disconnect(){}},IntersectionObserver:class{constructor(){}observe(){}disconnect(){}}};
+const ctx={Element:MockElement,P,__XenIdleWaveDonorP33:wave,document,window,performance:{now:()=>0},innerHeight:700,Math,Float32Array,Uint8Array,requestAnimationFrame(cb){const n=++sequence;frames.set(n,cb);return n;},cancelAnimationFrame(n){frames.delete(n)},setTimeout(){return 1},clearTimeout(){},ResizeObserver:class{constructor(cb){resizeListeners.push(cb)}observe(){}disconnect(){}},IntersectionObserver:class{constructor(){}observe(){}disconnect(){}}};
 vm.createContext(ctx);
 vm.runInContext(source+'\n__XenForgeNoAudioP32({onImport(){}});',ctx);
 const step=(now)=>{const f=[...frames];frames.clear();for(const [,cb] of f)cb(now)};

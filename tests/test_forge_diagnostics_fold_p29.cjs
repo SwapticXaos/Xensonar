@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),assert=require('assert'),vm=require('vm');
-const s=fs.readFileSync('src/rooms/lab.js','utf8');
+const s=require('./helpers/load_section.cjs').readLabRoom();
 const start=s.indexOf('function __xenForgeTimbreProvenanceP29('),end=s.indexOf('function CGe(props)',start);
 assert(start>0&&end>start,'read-only timbre provenance helper missing');
 const ctx={};vm.runInNewContext(s.slice(start,end)+'\nthis.label=__xenForgeTimbreProvenanceP29;',ctx);

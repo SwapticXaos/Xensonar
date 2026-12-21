@@ -199,6 +199,7 @@ function loadWaveHarness(windowOverrides = {}) {
     Blob: globalThis.Blob,
     URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
   };
+  const { readSpaintMain, readWaveUiMain } = require('./helpers/load_section.cjs');
   for (const file of [
     'src/post-oct/015-xen-wave-editor-w01-modules.js',
     'src/post-oct/015c-xen-wave-dsp-w01.js',
@@ -208,7 +209,10 @@ function loadWaveHarness(windowOverrides = {}) {
     'src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js',
     'src/post-oct/015d-xen-wave-ui-w01.js',
   ]) {
-    vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
+    const source = file.endsWith('/015d-xen-wave-spaint-w01.js') ? readSpaintMain()
+      : file.endsWith('/015d-xen-wave-ui-w01.js') ? readWaveUiMain()
+      : fs.readFileSync(file, 'utf8');
+    vm.runInNewContext(source, ctx, { filename: file });
   }
   return { ctx, win: winStub, doc: docStub };
 }
@@ -314,7 +318,7 @@ test('UX 1: Taktometer green playhead (previewCue) drives Wave Editor Play start
   assert.equal(cueSec, null, 'setCursor clears static Taktometer cue');
 
   // Verify lab.js wires previewCue and uses Wave Editor selection for Taktometer mask bounds
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(labSrc, /previewCue:\{get:\(\)=>__xenPreviewCue\.get\(\)/, 'lab.js passes __xenPreviewCue into Wave Editor attach/update');
   assert.match(labSrc, /const activeMask=\(waveActive&&waveEd\?\.doc&&waveEd\.doc\.selection\.end>waveEd\.doc\.selection\.start\)/, 'lab.js uses active Wave Editor mask bounds in Taktometer');
 

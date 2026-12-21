@@ -387,25 +387,26 @@ function x6e(e){const __f345BusyRef=P.useRef(false),__f345Transfer=P.useRef(null
     throw Error('Listening mode changed during Raw Audio export · retry with the current hearing.');
    if(pink&&!__XenSFMLP8.matches(sourceSnapshot,pe.getState(),__ForgeNavigatorSample.current()))
     throw Error('Carrier source changed during rendering · no material committed; retry with the current figure.');
-   const i=rendered.blob,s=rendered.durationSec??capturedDuration;
-   const l={
+   const audioBlob = rendered.blob;
+   const durationSec = rendered.durationSec??capturedDuration;
+   const exportMeta = {
     name:requestedName||(clip?__f333NavigatorName(e.materialExport.name):e.materialExport.name),role:"loop",bpm:e.materialExport.bpm,bars:clip?__f333NavigatorBars(e.materialExport.bars):e.materialExport.bars,beatsPerBar:e.materialExport.beatsPerBar,
     guideSegments:e.materialExport.guideSegments,guideMarkers:e.materialExport.guideMarkers,
-    loopStartSec:0,loopEndSec:s,rootHz:__forgeMaterialRootHz(e.materialExport.rootHz),
+    loopStartSec:0,loopEndSec:durationSec,rootHz:__forgeMaterialRootHz(e.materialExport.rootHz),
     sourceVersion:e.variant==='forge3'?'xensonar-forge3-preview-v1':'xensonar-l3lab-v1',
     renderMode:__f333Route(state),
     ...(rawUnavailable?{rawAudioUnavailable:true,rawAudioReason:rawUnavailable}:{}),
     ...(clip?{sourceVersion:'xensonar-forge-navigator-selection-v1',
       navigatorSourceStart:selected.start,navigatorSourceEnd:selected.end}:{}),
-    durationSec:s,intendedLoopDurationSec:s,
+    durationSec,intendedLoopDurationSec:durationSec,
     ...(root?{rootFollowPreferred:true,workspaceOrigin:'spectral-forge-rendered-hearing',routeSummary:"Rendered listening mode as an Audio Root Follow Loop"}:{}),
     ...(pink?{workspaceOrigin:'spectral-forge-rendered-hearing',routeSummary:"Rendered listening mode as a pink Melodic Loop track"}:{})
    };
    if(pinkPlan?.detail){
-    const detail={...pinkPlan.detail,entryId:pinkId,materialName:l.name,durationSec:s,
+    const detail={...pinkPlan.detail,entryId:pinkId,materialName:exportMeta.name,durationSec,
      projectionMode:['scattered','last-hearing','monotone','grained'].includes(selectedPinkMode)?selectedPinkMode:pinkPlan.detail.projectionMode,
      directMode:['scattered','last-hearing','monotone','grained'].includes(selectedPinkMode)?selectedPinkMode:null};
-    Object.assign(l,{stableId:pinkId,rootHz:detail.rootHz,workspaceOrigin:'spectralforge-carrier-integral',
+    Object.assign(exportMeta,{stableId:pinkId,rootHz:detail.rootHz,workspaceOrigin:'spectralforge-carrier-integral',
      renderMode:'carrier-integral-melodic-pink-export',audioPaintImportDetailJson:Aje(detail),
      ...(rawUnavailable?{routeSummary:figureOnly?'Carrier figure only (no rendered hearing)':'Carrier shape only; Raw hearing was unavailable: '+rawUnavailable}:{})});
     pinkPlan.detail=detail;
@@ -416,7 +417,7 @@ function x6e(e){const __f345BusyRef=P.useRef(false),__f345Transfer=P.useRef(null
    if(pink&&pinkPlan?.detail){
     transferTicket=__XenSFMLP8.make(pinkId,pinkPlan.detail,state);
     try{__XenSFMLP8.store(transferTicket)}catch(error){__XenSFMLP8.clear(transferTicket);throw Error(`compact handoff storage failed: ${error instanceof Error?error.message:String(error)}`)}
-    try{entry=await __registerDurableMaterial(Yd(l,i));}
+    try{entry=await __registerDurableMaterial(Yd(exportMeta,audioBlob));}
     catch(error){__XenSFMLP8.clear(transferTicket);throw Error(`Material persistence failed: ${error instanceof Error?error.message:String(error)}`)}
     if(entry.id!==transferTicket.entryId){__XenSFMLP8.clear(transferTicket);throw Error('Verified Material ID differs from Carrier handoff ID; saved snapshot requires manual inspection.');}
     if(!__XenSFMLP8.matches(sourceSnapshot,pe.getState(),__ForgeNavigatorSample.current())){
@@ -427,7 +428,13 @@ function x6e(e){const __f345BusyRef=P.useRef(false),__f345Transfer=P.useRef(null
      __XenSFMLP8.clear(transferTicket);
      throw Error(`Material ${entry.id} was saved, but the ready handoff could not be persisted: ${error instanceof Error?error.message:String(error)}`);
     }
-   }else if(pink)entry=await __registerDurableMaterial(Yd({...l,stableId:pinkId},i));else entry=bu(Yd(l,i));
+   } else if (pink) {
+    entry = await __registerDurableMaterial(Yd({...exportMeta, stableId: pinkId}, audioBlob));
+   } else {
+    // Yd packages the rendered audio. bu publishes it before bank membership is requested.
+    const materialPackage = Yd(exportMeta, audioBlob);
+    entry = bu(materialPackage);
+   }
    if(root&&!ri('rootFollowBankMembership',{entryId:entry.id,enabled:true,activate:true,config:{sourceKind:'material',renderMode:'flowing'}}))throw Error('Root Follow bank did not accept the dispatch request. Material may exist in library.');
    if(pink){
     // Pending handoffs survive the room switch. Both routes open the existing chooser.
@@ -438,9 +445,9 @@ function x6e(e){const __f345BusyRef=P.useRef(false),__f345Transfer=P.useRef(null
      __f345Status(figureOnly?`Carrier figure verified · awaiting Melodic import · ${entry.name}`:rawUnavailable?`Carrier archived · Raw Audio unavailable: ${rawUnavailable} · ${entry.name}`:`Material verified · awaiting Melodic import · ${entry.name}`);
      if(!ri('carrierIntegralMelodicPinkExport',transferTicket))throw Error('Carrier event could not be dispatched; verified Material remains saved.');
     }else{
-     const intent={entryId:entry.id,rootHz:l.rootHz??55,source:'spectral-forge-rendered-hearing',reason:pinkPlan.reason,hearing:originalHearing};
+     const intent={entryId:entry.id,rootHz:exportMeta.rootHz??55,source:'spectral-forge-rendered-hearing',reason:pinkPlan.reason,hearing:originalHearing};
      if(selectedPinkMode==='grained'){
-      const direct={entryId:entry.id,anchorHz:l.rootHz??55,source:'spectral-forge-direct',transferId:crypto.randomUUID()};
+      const direct={entryId:entry.id,anchorHz:exportMeta.rootHz??55,source:'spectral-forge-direct',transferId:crypto.randomUUID()};
       try{window.sessionStorage.setItem(yx,JSON.stringify(direct))}
       catch(error){throw Error('Direct Raw Audio handoff could not be persisted. '+String(error))}
       if(!ri('materialIntakeRawMelodicImport',direct))throw Error('Direct Raw Audio import could not be dispatched.');

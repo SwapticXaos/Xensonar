@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const lab=fs.readFileSync('src/rooms/lab.js','utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const idle=fs.readFileSync('src/rooms/00_empty_audio_p32.js','utf8');
 const rack=fs.readFileSync('src/rooms/00_forge_rack_presentation.js','utf8');
 const css=fs.readFileSync('styles/areas/040_xen-p9-m9-cockpit-canonical.css','utf8');

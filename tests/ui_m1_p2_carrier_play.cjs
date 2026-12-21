@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
-const lab=read('src/rooms/lab.js');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const forge=read('src/forge/editor/09_workflow_controls.js');
 const rack=read('src/factories/ForgeTransportRack.js');
 const css=read('styles/areas/040_xen-p9-m9-cockpit-canonical.css');

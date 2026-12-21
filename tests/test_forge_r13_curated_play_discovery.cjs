@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const lab=fs.readFileSync('src/rooms/lab.js','utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const css=fs.readFileSync('styles/areas/028_inline-028.css','utf8');
 const canonical=fs.readFileSync('styles/areas/040_xen-p9-m9-cockpit-canonical.css','utf8');
 const featured=lab.match(/const __forgeFeaturedStampIds=\[([\s\S]*?)\];/)?.[1];

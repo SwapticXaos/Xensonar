@@ -552,67 +552,6 @@ const NPe=new ML(64,e=>globalThis.__XenCurves.tanh(.65+e*2.6,1024,false)),OPe=e=
   return {startTime:at,cancel(){if(at<ctx.currentTime+.015)return false;__XenBassGrid.cancelPlayedBass(playedVisualToken);output.gain.cancelScheduledValues(ctx.currentTime);output.gain.setValueAtTime(0,ctx.currentTime);for(const source of sources)try{source.stop(ctx.currentTime)}catch{}release();return true},nodeCount:nodes.length};
  },stableRhythmLaneBassNoteActionExtractedFromAppTsx:true,audioBodyNowActionProbeOwned:true,finalMixBusStillAppSupplied:true,enterHoldFxDeviceStillAppSupplied:true,schedulerStillLoopProbeOwned:true,transportStillAppNexusRefOwned:true};
 },_Pe=original=>({applyMyzelLayerStep:(n,r)=>{const e=original.__xenLiveRhythmArgs?.current?.myzelLayerStepAction??original;const a=e.nexusRefs.current;if(!e.myzelEnabled||e.myzelTopologyModeRef.current==="installation"){a.myzelMasterGain&&a.myzelMasterGain.gain.setTargetAtTime(1e-4,n,.05);return}const o=original.__xenLiveRhythmArgs?(e.bassRootMode==="fixed"?e.bassRootHz:e.readInterpreterMyzelBaseHz()):e.resolveBaseHz();e.ensureMyzelSynth(original.audioCtx);const i=e.myceliumSnapshotRef.current,s=Me(i.constellationFlux??0,0,1);(r%Math.max(1,e.myzelStep16ths)===0||s>.04)&&(e.myzelLayerModRef.current=ET(i,e.intensityGlobal,o,e.myzelBallMode,e.myzelNodeMode));const c=e.myzelLayerModRef.current,d=PJ(e.myzelPattern,r),p=Me(e.myzelInterpreterMix.weaveBlend,0,1),f=Me(e.myzelInterpreterMix.constellationBlend,0,1),b=e.myceliumSnapshotRef.current,g=Me(((b.constellationFlux??0)*.55+(b.constellationTension??0)*.2)*(.25+f*.95),0,.78),y=Math.max(d,g);e.myzelGateRef.current=y;const x=xpe(e.readActiveDroneOvertoneMix()),A=c.overtoneRatios.map((v,w)=>{const R=x[w]?.ratio,k=R?(.22+y*.34)*p:0;return R?v+(R-v)*k:v}),M=Me(c.lowpassHz*(.94+((x[0]?.amount??0)*.22+c.shimmer*.8)*p+(b.constellationBrightness??.5)*.12*f),220,3400);a.myzelCarrierOsc?.frequency.setTargetAtTime(c.baseHz,n,.08),a.myzelSubOsc?.frequency.setTargetAtTime(c.baseHz/2,n,.08),a.myzelCarrierGain?.gain.setTargetAtTime(c.carrierGain*(.55+y*.45+p*.08),n,.07),a.myzelSubGain?.gain.setTargetAtTime(c.subGain*(.45+y*.55),n,.07),a.myzelBodyGain?.gain.setTargetAtTime(c.bodyGain*(.68+y*.28+p*.12),n,.08),a.myzelLowpass?.frequency.setTargetAtTime(M,n,.12),a.myzelPan?.pan.setTargetAtTime(c.pan,n,.1),a.myzelMasterGain?.gain.setTargetAtTime(Math.max(1e-4,c.masterGain*y*(.94+p*.12+f*.16)),n,.09),a.myzelFormantFilters.forEach((v,w)=>{const R=.94+(x[w]?.amount??0)*.18*p;v.frequency.setTargetAtTime((c.formantCenters[w]??c.formantCenters[0])*R,n,.11),v.Q.setTargetAtTime(c.formantQ,n,.12)}),a.myzelFormantGains.forEach((v,w)=>{const R=.88+(x[w]?.amount??0)*.45*p;v.gain.setTargetAtTime(Math.max(1e-4,(c.formantGains[w]??1e-4)*R),n,.09)}),a.myzelOvertoneOscs.forEach((v,w)=>{v.frequency.setTargetAtTime(c.baseHz*(A[w]??c.overtoneRatios[w]??1.5),n,.1)}),a.myzelOvertoneGains.forEach((v,w)=>{const R=.78+(x[w]?.amount??0)*.65*p+y*.18;v.gain.setTargetAtTime(Math.max(1e-4,(c.overtoneGains[w]??1e-4)*R*(.6+y*.4)),n,.09)})},stableRhythmLaneMyzelLayerStepActionExtractedFromAppTsx:!0,audioBodyNowActionProbeOwned:!0,myzelSynthStillAppSupplied:!0,schedulerStillLoopProbeOwned:!0,transportStillAppNexusRefOwned:!0,hotPathAddsNoPerStepBuilder:!0}),zPe=e=>({cacheRefs:{rhythmForgeDrumPatternRef:e.rhythmForgeDrumPatternRef,rhythmForgeBassPatternRef:e.rhythmForgeBassPatternRef,rhythmForgeDrumBarIndexRef:e.rhythmForgeDrumBarIndexRef,rhythmForgeBassBarIndexRef:e.rhythmForgeBassBarIndexRef,rhythmForgeSeedRef:e.rhythmForgeSeedRef,psyBassPatternRef:e.psyBassPatternRef,psyBassBarIndexRef:e.psyBassBarIndexRef,bassClipPlaybackCacheRef:e.bassClipPlaybackCacheRef,bassClipBarRootRef:e.bassClipBarRootRef},readPorts:{readDrumStyle:e.readDrumStyle,resolveCurrentBassRootHz:e.resolveCurrentBassRootHz,resolveGrooveState:e.resolveGrooveState,readQuantizeBpm:e.readQuantizeBpm,readMetronomeAudioNowSec:e.readMetronomeAudioNowSec,readBassClipById:e.readBassClipById},actionPorts:{scheduleStableRhythmMetronomePulse:e.scheduleStableRhythmMetronomePulse,playBassNote:e.playBassNote,scheduleBassClipStep:e.scheduleBassClipStep,applyMyzelLayerStep:e.applyMyzelLayerStep},boundaryPortsOnly:!0,transportStillAppOwned:!0,schedulerLoopStillAppOwned:!0,stepPlanningStillAppOwned:!0,cacheWritesStillBoundaryOwned:!0,schedulingStillBoundaryOwned:!0,runtimeOwned:!1}),jPe=e=>{const t=OPe({...e.bassNoteAction,stableRhythmLaneBassNoteActionExtractedFromAppTsx:!0,audioBodyNowActionProbeOwned:!0,finalMixBusStillAppSupplied:!0,enterHoldFxDeviceStillAppSupplied:!0}),n=_Pe({...e.myzelLayerStepAction,stableRhythmLaneMyzelLayerStepActionExtractedFromAppTsx:!0,audioBodyNowActionProbeOwned:!0,myzelSynthStillAppSupplied:!0,hotPathAddsNoPerStepBuilder:!0}),r=zPe({...e.boundaryPorts,playBassNote:t.playBassNote,applyMyzelLayerStep:n.applyMyzelLayerStep});return{bassNoteAction:t,myzelLayerStepAction:n,boundaryPorts:r,schedulerLoopArgs:{...e.schedulerLoop,boundaryPorts:r,reactLifecycleStillAppEffectOwned:!0,schedulerLoopExtractedFromAppTsx:!0,timerResponsibilityNowInLoopProbe:!0,nextAbsoluteStepTimeTruthStillAppNexusRef:!0,browserFunctionalSanityRequiredAfterThisCut:!0},effectArgsContractExtractedFromAppTsx:!0,reactLifecycleStillAppEffectOwned:!0,schedulerLoopStillProbeOwned:!0,hotPathAddsNoPerStepBuilder:!0,liveAudioHotPathAddsNoObserver:!0}},GPe=0;
-/* LIVE-TEMPO-01 (zone HOT/WARM boundary, main thread, no allocation per step): the Live Room TEMPO MAP, owner of musical time
-   during a tempo change. Beat position <-> audio time, exact closed forms; the tempo moves evenly PER BEAT:
-     bpm(b)=f+k(b-b0)   t(b)=t0+(60/k)ln(bpm(b)/f)   b(t)=b0+(f/k)(e^(k(t-t0)/60)-1)   then constant 'to' after beat b1.
-   Without a ramp the map IS the classic absolute grid (beat = t*bpm/60, seg=null) and the rhythm scheduler runs its old code
-   unchanged. A ramp is requested by the UI and BEGUN BY THE SCHEDULER at its first not yet scheduled 16th, so nothing already
-   planned moves, no step is lost or doubled and the bar position stays continuous. The React tempo state is written ONCE, at the
-   end (commit); no per-step state writes, no traffic reset. Any other tempo change (slider, preset, session) is a jump: the map
-   returns to the absolute grid, exactly as before. */
-const __XenLiveTempo=(()=>{
- // segs: every ramp since the last jump, oldest first: {t0,b0,f,k,t1,b1,to}; before segs[0] the classic grid at 'base' BPM.
- let ctx=null,nominal=null,key=null,base=null,segs=[],pending=null,awaiting=null,lastTick=-1,done=true,version=0,cw=null;const subs=new Set();
- const emit=()=>{version++;cw=null;for(const f of subs){try{f()}catch{}}};
- const last=()=>segs.length?segs[segs.length-1]:null;
- const segAt=t=>{for(let i=segs.length-1;i>=0;i--)if(t>=segs[i].t0)return segs[i];return null};
- const segAtBeat=b=>{for(let i=segs.length-1;i>=0;i--)if(b>=segs[i].b0)return segs[i];return null};
- function beatAt(t){const s=segAt(t);if(!s)return t*base/60;
-  if(t<s.t1)return s.k===0?s.b0+(t-s.t0)*s.f/60:s.b0+s.f/s.k*(Math.exp(s.k*(t-s.t0)/60)-1);return s.b1+(t-s.t1)*s.to/60}
- function timeAt(b){const s=segAtBeat(b);if(!s)return b*60/base;
-  if(b<s.b1)return s.k===0?s.t0+(b-s.b0)*60/s.f:s.t0+60/s.k*Math.log((s.f+s.k*(b-s.b0))/s.f);return s.t1+(b-s.b1)*60/s.to}
- function bpmAt(t){const s=segAt(t);if(!s)return base;if(t>=s.t1)return s.to;return s.k===0?s.f:s.f*Math.exp(s.k*(t-s.t0)/60)}
- function reset(bpm,c){segs=[];pending=null;awaiting=null;done=true;nominal=key=base=bpm;ctx=c;emit()}
- // called by the rhythm clock every tick with the app's tempo state; true = the map is in charge (a ramp has run since the last jump)
- function sync(stateBpm,c){lastTick=c.currentTime;
-  if(ctx!==c||nominal===null){reset(stateBpm,c);return false}
-  if(awaiting!==null&&stateBpm===awaiting){nominal=awaiting;awaiting=null}
-  if(stateBpm!==nominal&&stateBpm!==awaiting){reset(stateBpm,c);return false}// slider/preset/session: a jump, as before
-  const s=last();if(s&&!done&&awaiting===null&&c.currentTime>=s.t1){done=true;awaiting=s.to;emit();try{s.commit?.(s.to)}catch{}}
-  return segs.length>0}
- // the rhythm clock begins a requested ramp at absolute 16th 'step' (its first unscheduled step)
- function begin(step){if(!pending)return false;const p=pending;pending=null;const b0=step/4,t0=timeAt(b0),f=bpmAt(t0),to=p.to,beats=Math.max(0,p.beats),commit=p.commit;
-  while(segs.length&&segs[segs.length-1].t0>=t0)segs.pop();if(segs.length>=64)segs.shift();
-  if(beats<1e-6||Math.abs(to-f)<1e-9)segs.push({t0,b0,f:to,k:0,b1:b0,t1:t0,to,commit});
-  else{const k=(to-f)/beats;segs.push({t0,b0,f,k,b1:b0+beats,t1:t0+60/k*Math.log(to/f),to,commit})}
-  done=false;emit();return true}
- function request(to,beats,commitNow){to=Math.max(40,Math.min(240,Math.round(to)));
-  // no running clock (Power off, other room): nothing to glide, set the tempo directly
-  if(!ctx||ctx.state!=='running'||ctx.currentTime-lastTick>.3){commitNow(to);return false}
-  pending={to,beats,commit:commitNow};emit();return true}
- function stop(commitNow){if(pending){pending=null;emit();return}if(done||!ctx)return;request(Math.round(bpmAt(ctx.currentTime)),0,commitNow)}
- // the rhythm clock stops (Power off, room left): an unfinished ramp lands on its target, the grid becomes the classic one again
- function halt(){const s=last(),p0=pending,open=s&&!done;const to=open?s.to:p0?p0.to:null,commit=open?s.commit:p0?p0.commit:null;
-  segs=[];pending=null;done=true;base=key=nominal;if(to!==null&&to!==nominal){awaiting=to;try{commit?.(to)}catch{}}emit()}
- /* followers (Root Follow Loop): they compute positions linearly from an anchor at the tempo they started with (= key). */
- const mappedFor=bpm=>segs.length>0&&bpm===key;
- // the tempo a loop should treat as its own: changes only on a jump, not when a ramp lands (state = ramp target)
- const followKey=stateBpm=>segs.length>0&&(stateBpm===nominal||stateBpm===awaiting)?key:stateBpm;
- // elapsed time since 'anchor' as the follower counts it: beats since the anchor, in seconds of its own tempo
- const warpElapsed=(t,anchor,bpm=key)=>!mappedFor(bpm)?t-anchor:(beatAt(t)-beatAt(anchor))*60/bpm;
- // follower time <-> audio time (a follower that plans notes in its own constant-tempo time, e.g. the RFL synth pattern)
- const toFollower=(t,anchor,bpm)=>!mappedFor(bpm)?t:anchor+(beatAt(t)-beatAt(anchor))*60/bpm;
- const fromFollower=(tau,anchor,bpm)=>!mappedFor(bpm)?tau:timeAt(beatAt(anchor)+(tau-anchor)*bpm/60);
- // the next bar line at or after t, for a cycle of 'cycleSec' at the follower's tempo (classic formula without a ramp)
- function alignBar(t,cycleSec,bpm){if(!mappedFor(bpm))return Math.ceil(t/cycleSec)*cycleSec;const cb=cycleSec*bpm/60;return timeAt(Math.ceil(beatAt(t)/cb-1e-9)*cb)}
- // a compact description for an AudioWorklet (only what it needs near 'now'): the latest segment and the anchor's beat
- // for the hold clocks in the audio worklets: the whole (short) map, the follower tempo and the sample rate; one object per map version
- function clockWarp(rate){if(!segs.length||!ctx)return null;if(cw&&cw.rate===rate)return cw;cw={v:version,key,base,rate,segs:segs.map(s=>({t0:s.t0,b0:s.b0,f:s.f,k:s.k,t1:s.t1,b1:s.b1,to:s.to}))};return cw}
- function warpSpec(anchor,bpm){if(!mappedFor(bpm))return null;const s=last();return {key:bpm,anchorBeat:beatAt(anchor),t0:s.t0,b0:s.b0,f:s.f,k:s.k,t1:s.t1,b1:s.b1,to:s.to}}
- return Object.freeze({sync,begin,request,stop,halt,beatAt,timeAt,bpmAt,followKey,clockWarp,version:()=>version,warpElapsed,toFollower,fromFollower,mappedFor,alignBar,warpSpec,hasPending:()=>!!pending,mapped:()=>segs.length>0,
-  audioNow:()=>ctx?ctx.currentTime:0,bpmNow:fallback=>!segs.length||!ctx?fallback:bpmAt(ctx.currentTime),
-  snapshot:()=>{if(pending)return {state:'starting',to:pending.to};const s=last();if(!s||done||!ctx)return null;const now=ctx.currentTime;return {state:now<s.t0?'starting':'running',to:s.to,bpm:bpmAt(now),beat:Math.max(0,beatAt(now)-s.b0),beats:s.b1-s.b0}},
-  subscribe:f=>(subs.add(f),()=>subs.delete(f))})})();
 /* LIVE-TEMPO-01: one scheduler tick while the tempo map is in charge. Same window sizes, stale rule, step builder and actions as the
    absolute path; only the time of a 16th comes from the map (and its duration is the distance to the next one). */
 function __xenLiveTempoTick(e,r,pressure,lt){const ctx=e.audioCtx,now=ctx.currentTime,bpm=lt.bpmAt(now),stepAt=n=>lt.timeAt(n/4);

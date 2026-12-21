@@ -58,7 +58,7 @@ assert.equal(log.runs.at(-1).status,'error');
 assert.equal(log.runs.at(-1).events[1].stage,'sample-store-read');
 assert(!originalStringify(log).includes('private-audio'));
 assert(!originalStringify(log).includes(big.slice(0,100)));
-assert.match(fs.readFileSync(path.join(root,'src/runtime/instrument/05_timing_and_admission.js'),'utf8'),/package_station_export_trace\.json/,'Runtime diagnostic ZIP must include export trace');
+assert.match(require('./helpers/load_section.cjs').readTimingAndAdmission(),/package_station_export_trace\.json/,'Runtime diagnostic ZIP must include export trace');
 assert.match(app,/__XenPackageExportTraceP315\.begin\(/,'Actual export initiates trace');
 assert.match(app,/__XenPackageExportTraceP315\.fail\(/,'Actual export records failure');
 assert.match(app,/__XenPackageExportTraceP315\.step\(/,'Actual export records stages');

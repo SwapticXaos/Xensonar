@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');const assert=require('node:assert/strict');
-const source=fs.readFileSync(path.join(__dirname,'../src/audio/entrophon/02_worklet_and_voice_backend.js'),'utf8');
+const source=require('./helpers/load_section.cjs').readEntrophonBackend();
 const from=source.indexOf('function Wwe('),to=source.indexOf('function qwe(',from);
 assert(from>=0&&to>from,'Wwe dispatcher boundary changed');
 const code=source.slice(from,to)+'\nthis.dispatch=Wwe;';

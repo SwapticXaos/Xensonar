@@ -1,9 +1,8 @@
 // LIVE-TEMPO-01: the Live Room tempo map. Without a ramp it is the classic absolute grid (beat = t*bpm/60, identical numbers to the
 // scheduler before the patch); a ramp glides evenly per beat and is continuous in beat AND time at both ends.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'..','src/rhythm/04_workspace_and_transport.js'),'utf8');
-const a=src.indexOf('const __XenLiveTempo='),b=src.indexOf('/* LIVE-TEMPO-01: one scheduler tick');assert(a>0&&b>a);
-const make=()=>new Function(src.slice(a,b)+';return __XenLiveTempo')();
+const src=fs.readFileSync(path.join(__dirname,'..','src/rhythm/liveTempoMap.js'),'utf8');
+const make=()=>new Function(src+';return __XenLiveTempo')();
 const ctx=(t=0)=>({state:'running',currentTime:t});
 test('without a ramp: the classic absolute grid, a slider change is a jump',()=>{
   const L=make(),c=ctx(100);assert.strictEqual(L.sync(108,c),false);assert.strictEqual(L.mapped(),false);
@@ -34,4 +33,30 @@ test('slowing down, Stop, Power off, and no scheduler',()=>{
   assert.strictEqual(commits.length,1);assert.strictEqual(commits[0],want,'stop = the nearest whole BPM, written once');
   const P=make(),cc=ctx(5);P.sync(120,cc);const pc=[];P.request(90,8,v=>pc.push(v));P.begin(Math.ceil(P.beatAt(5.2)*4));P.halt();assert.deepStrictEqual(pc,[90],'Power off mid-glide lands on the target');assert.strictEqual(P.mapped(),false);
   const N=make(),nc=[],off=ctx(1);N.sync(100,off);off.state='suspended';assert.strictEqual(N.request(80,8,v=>nc.push(v)),false);assert.deepStrictEqual(nc,[80],'no running clock: the tempo is set directly');
+});
+
+test('after Power off lands a ramp, the next ramp starts on the landed tempo grid', () => {
+  const tempo = make();
+  const context = ctx(10);
+  tempo.sync(108, context);
+
+  let stateBpm = 108;
+  const commit = bpm => { stateBpm = bpm; };
+  tempo.request(140, 8, commit);
+  tempo.begin(Math.ceil(tempo.beatAt(10.2) * 4));
+  tempo.halt();
+  assert.strictEqual(stateBpm, 140);
+
+  context.currentTime = 20;
+  assert.strictEqual(tempo.sync(stateBpm, context), false);
+  assert.strictEqual(tempo.beatAt(20), 20 * 140 / 60);
+  assert.strictEqual(tempo.bpmAt(20), 140);
+
+  tempo.request(96, 4, commit);
+  const nextStep = Math.ceil(tempo.beatAt(20.2) * 4);
+  const expectedStartSec = nextStep / 4 * 60 / 140;
+  tempo.begin(nextStep);
+  assert.strictEqual(tempo.timeAt(nextStep / 4), expectedStartSec);
+  assert.strictEqual(tempo.bpmAt(expectedStartSec), 140);
+  assert.strictEqual(tempo.followKey(140), 140);
 });

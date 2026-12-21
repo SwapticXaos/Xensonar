@@ -2,7 +2,7 @@
 // No shadow NAME markup: the same active NAME card appears when no audio exists.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const view=fs.readFileSync('src/rooms/00_empty_audio_p32.js','utf8');
-const lab=fs.readFileSync('src/rooms/lab.js','utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const css=fs.readFileSync('styles/areas/040_xen-p9-m9-cockpit-canonical.css','utf8');
 assert(lab.includes('controls:__forgeSharedControls'));
 assert(view.includes("className:'xen-p33-inactive-rack'"));

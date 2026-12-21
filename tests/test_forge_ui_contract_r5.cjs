@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(__dirname,'..');const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const controls=read('src/forge/editor/09_workflow_controls.js');const routing=read('src/forge/editor/07_composition_and_preview_ui.js');const lab=read('src/rooms/lab.js');const ui=read('styles/areas/028_inline-028.css');const rack=read('src/factories/ForgeTransportRack.js');
+const controls=read('src/forge/editor/09_workflow_controls.js');const routing=read('src/forge/editor/07_composition_and_preview_ui.js');const lab=require('./helpers/load_section.cjs').readLabRoom();const ui=read('styles/areas/028_inline-028.css');const rack=read('src/factories/ForgeTransportRack.js');
 assert.match(controls,/f35-navigator-name-glyph[^\n]*'NAME'/,'NAME label must be visible and not imply a Figure Project');
 assert.doesNotMatch(controls,/if\(!__ForgeNavigatorSample\.current\(\)\)return null;/,'All navigator sample controls must remain mounted');
 assert.match(controls,/disabled:\s*!selected\s*\|\|\s*state\.busy/,'No save/play before selection');

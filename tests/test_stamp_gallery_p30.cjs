@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const s=fs.readFileSync('src/rooms/lab.js','utf8');
+const s=require('./helpers/load_section.cjs').readLabRoom();
 const start=s.indexOf('function __forgeStampContentRect('),end=s.indexOf('function JHe(',start);
 assert(start>=0&&end>start,'P30 actual stamp thumbnail pixel renderer missing');
 const ctx={Uint8ClampedArray,Math,Number,Array,Float32Array};

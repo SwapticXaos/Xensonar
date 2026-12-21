@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
-const lab=fs.readFileSync(path.join(root,'src/rooms/lab.js'),'utf8');
+const lab=require('./helpers/load_section.cjs').readLabRoom();
 const viewPath=path.join(root,'src/rooms/00_empty_audio_p32.js');
 assert(fs.existsSync(viewPath),'P32 real no-audio view component missing');
 const view=fs.readFileSync(viewPath,'utf8');

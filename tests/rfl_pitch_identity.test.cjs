@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'../src/audio/01_voice_and_rfl_ownership.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readVoiceAndRfl();
 function fixture(){const a=src.indexOf('function __xenPitchIdentity('),b=src.indexOf('function tg(',a);assert.ok(a>=0,'explicit pitch identity codec is missing');const c={};vm.createContext(c);vm.runInContext(src.slice(a,b),c);return c}
 test('Free is explicit knowledge, Unknown is absence of a reliable reference, and material type is independent',()=>{
  const c=fixture();assert.equal(c.__xenRflPitchLabel({sourceKind:'material'}),'Unknown');

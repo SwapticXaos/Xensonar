@@ -1,5 +1,10 @@
-// The lazily evaluated room chunks live in <script type="application/x-xensonar-room"> blocks that the generic
-// inline-script check skips; a broken bracket there only shows when the room opens. Check their sources directly.
-const {execFileSync}=require('node:child_process'),path=require('node:path');
-for(const f of ['src/post-oct/032-xen-room-multitrack.js','src/post-oct/033-xen-multitrack-shared.js','src/post-oct/034-xen-room-psylab.js','src/post-oct/035-xen-room-xenpolar.js']){
-  execFileSync(process.execPath,['--check',path.join(__dirname,'..',f)],{stdio:'pipe'});console.log('syntax ok',f)}
+'use strict';
+// Lazy room chunks are compiled as complete manifest sections when opened.
+// A source fragment can start or end inside a closure owned by its section.
+const { Script } = require('node:vm');
+const { readSection } = require('./helpers/load_section.cjs');
+
+for (const section of ['js-020b-xen-room-multitrack', 'js-020c-xen-room-psylab', 'js-020d-xen-room-xenpolar']) {
+  new Script(readSection(section), { filename: section + '.js' });
+  console.log('syntax ok', section);
+}

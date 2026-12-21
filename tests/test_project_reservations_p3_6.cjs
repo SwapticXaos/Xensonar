@@ -65,7 +65,7 @@ assert(block.indexOf('const __p25ExistingSamples=')<block.indexOf('__XenMelodicP
 assert(block.indexOf('__XenMelodicProjectReservationsP36.open(')<block.indexOf('let __donorImported=null'),
   'P3.6: identity reservation must still precede first mutable import phase');
 assert(block.includes('reservations:__projectReservationP36?.assignments??null'));
-const react=read('src/rooms/canonical.js');
+const react=require('./helpers/load_section.cjs').readCanonicalRoom();
 assert(react.includes('mergeReserved:__XenMelodicProjectReservationsP36.applyMerge'),'merge replay must retain idempotent reservation port');
 const manifest=JSON.parse(read('source-manifest.json'));
 const files=manifest.sources.flatMap(s=>s.files);

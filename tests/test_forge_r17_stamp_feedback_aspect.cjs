@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const src=fs.readFileSync('src/rooms/lab.js','utf8');
+const src=require('./helpers/load_section.cjs').readLabRoom();
 const css=fs.readFileSync('styles/areas/028_inline-028.css','utf8');
 const pixA=src.indexOf('function __forgeStampContentRect('), pixB=src.indexOf('function __ForgeStampPreviewCanvas(',pixA);
 assert(pixA>0&&pixB>pixA);

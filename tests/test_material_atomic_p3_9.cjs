@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 const root=path.join(__dirname,'..');
 const main=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
-const audio=fs.readFileSync(path.join(root,'src/audio/01_voice_and_rfl_ownership.js'),'utf8');
+const audio=require('./helpers/load_section.cjs').readVoiceAndRfl();
 const importer=main.slice(main.indexOf('async function CLe(e){'),main.indexOf('const kLe=',main.indexOf('async function CLe(e){')));
 assert(importer.length>100,'importer missing');
 const anchor='async function __xenMaterialImportBatchP39(plan){';const start=audio.indexOf(anchor);
