@@ -1,39 +1,39 @@
 # XenSonar
 
-Experimentelles, offlinefähiges Musikinstrument im Browser: mikrotonal, frei in Tuning und Zeit.
+An experimental, offline-capable musical instrument for the browser, with microtonal support and freedom in tuning and timing.
 
-- `index.html`: die komplette App. Diese eine Datei wird auf GitHub Pages / Netlify veröffentlicht oder direkt im Browser geöffnet. Sie wird aus `src/` per `python3 tools/build.py` gebaut (funktioniert auch offline mit Node 22; optional `npm ci --prefix tools/slim` für zusätzliche esbuild-Minifizierung; `--diag` baut `dist/XenSonar_DIAG.html` mit Diagnose).
-- `source-manifest.json`, `src/`, `styles/`: die App in 408 Quelldateien, gegliedert nach dem Oktober-Quellbaum; `src/post-oct/` enthält, was seither neu ist.
-- `XENSONAR.md` und `docs/`: Arbeitsregeln, Philosophie, Architektur, Heiß/Kalt-Vertrag.
-- `evidence/`: Prüfberichte früherer Stände.
+- `index.html`: the complete app. This single file is published to GitHub Pages / Netlify or opened directly in a browser. It is built from `src/` using `python3 tools/build.py` (also works offline with Node 22; optional `npm ci --prefix tools/slim` for additional esbuild minification; `--diag` builds `dist/XenSonar_DIAG.html` with diagnostics).
+- `source-manifest.json`, `src/`, `styles/`: the app's 408 source files, organized according to the October source tree; `src/post-oct/` contains additions made since then.
+- `XENSONAR.md` and `docs/`: working conventions, philosophy, architecture, and the hot/cold contract.
+- `evidence/`: verification reports from earlier revisions.
 
-## Versionen
+## Versions
 
-Jede Version liegt als eigener Zweig `version/...` vor (auf GitHub oben links im Zweig-Menü auswählbar).
+Each version is available in its own `version/...` branch (selectable from the branch menu at the top left on GitHub).
 
-| Tag | Stand |
+| Branch | Description |
 |---|---|
-| `version/xensonar-3.1.6-maerz` | alter Quellcode-Stand (März 2026) |
-| `version/w31-milestone` | W31-Meilenstein |
-| `version/w31-af01-ml01-kh04` | W31 mit AF01/ML01/KH04 |
-| `version/dub-echo-03-racklive-01` | Dub Echo + geschützte Drum-Rack-Regler |
-| `version/liveguard02` | zusätzlich Slider-Gate für die Hauptraum-Regler |
-| `version/dub-echo-04` | Echo mit Time Warp, N in M, Enter-Übernahme |
-| `version/livepath-01` | Live-Pfad entlastet: Session-Sicherung, Drone-Automation, XNC opt-in |
-| `version/livepath-02` | kein App-Neuaufbau pro Schlag mehr |
-| `version/pkg-boot-tdz-01` | Paket-Import: Startfehler nach dem Wiederherstellen behoben |
-| `version/bass-drag-01` | Bass-Regler im Live-Pfad |
-| `version/thunder-hpp01e-noteclip04` | Stand vom 11.11. (Forge-Eintritt, Hörweisen, Melodic-Loop-Copy/Paste) |
+| `version/xensonar-3.1.6-maerz` | Older source snapshot (March 2026) |
+| `version/w31-milestone` | W31 milestone |
+| `version/w31-af01-ml01-kh04` | W31 with AF01/ML01/KH04 |
+| `version/dub-echo-03-racklive-01` | Dub Echo + protected Drum Rack controls |
+| `version/liveguard02` | Adds a slider gate for the Live Room controls |
+| `version/dub-echo-04` | Echo with Time Warp, N in M, and Enter transfer |
+| `version/livepath-01` | Streamlined live path: session backup, drone automation, XNC opt-in |
+| `version/livepath-02` | No longer rebuilds the app on every beat |
+| `version/pkg-boot-tdz-01` | Package import: fixed startup error after restoring |
+| `version/bass-drag-01` | Bass controls in the live path |
+| `version/thunder-hpp01e-noteclip04` | November 11 snapshot (Forge entry, listening modes, Melodic Loop copy/paste) |
 
-Die Zweige `claude/…` sind Arbeitsstände der einzelnen Sitzungen; der jeweils neueste Stand steht in `docs/` (`STATUS_…`, `PATCH_…`, `AUDIT_…`).
+The `claude/...` branches are working snapshots from individual sessions. The latest status for each is documented in `docs/` (`STATUS_...`, `PATCH_...`, `AUDIT_...`).
 
-Zweig `reference/ts-400.2`: historischer TypeScript/React-Quellbaum (September), nur lesen; Herkunftskarte `docs/TS_ORIGIN_MAP.json`.
+Branch `reference/ts-400.2`: historical TypeScript/React source tree (September), read-only; origin map: `docs/TS_ORIGIN_MAP.json`.
 
-Zweig `reference/waypoints`: historische Runtimes 26.10.–W31 für die Herkunftsanalyse. Herkunftskarte: `docs/provenance/PROVENANCE.md`.
+Branch `reference/waypoints`: historical runtimes from October 26 through W31 for provenance analysis. Provenance map: `docs/provenance/PROVENANCE.md`.
 
-Zweig `gpt-dub02`: parallele Echo-Linie DUB02 aus der GPT-Phase, zum Zusammenführen.
+Branch `gpt-dub02`: parallel DUB02 echo implementation from the GPT phase, awaiting integration.
 
-## Lizenz
+## License
 
-XenSonar ist Open Source unter der **GNU Affero General Public License v3** (`LICENSE.md`, SPDX `AGPL-3.0-only`).
-Die Desktop-Version (`native/desktop/`) nutzt JUCE unter derselben Lizenz.
+XenSonar is open source under the **GNU Affero General Public License v3** (`LICENSE.md`, SPDX `AGPL-3.0-only`).
+The desktop version (`native/desktop/`) uses JUCE under the same license.
