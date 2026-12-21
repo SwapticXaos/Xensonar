@@ -188,11 +188,13 @@ test('__XenBoot.hold retains splash until release and enforces bounded timeout s
   };
   let mutCb = null;
   let domReadyCb = null;
-  const rootEl = {
+  class MockNode {}
+  const rootEl = Object.assign(new MockNode(), {
     querySelector: sel => (sel === 'main' ? {} : null),
     append() {}
-  };
+  });
   const ctx = {
+    Node: MockNode,
     Math, Number, Array, Object, Set, Map, Promise, String,
     performance: { now: () => nowMs },
     setTimeout: fakeSetTimeout,
