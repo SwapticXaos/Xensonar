@@ -59,8 +59,16 @@ const __XenHoldResident=(()=>{
    sessions.set(key,s);totals.sessionsCreated++;
   }
   if(s.armed&&[...s.hosts].some(h=>!h.canSubmit||s.epochs.get(h)!==h.epoch)){stop(s);return null}
-  // LIVE-TEMPO-01: a glide that starts (or lands) while the key is held: the running hold plans get the new map, no restart
-  if(s.sealed&&s.clock){const w=__XenLiveTempo.clockWarp(ctx.sampleRate);if((w?.v??0)!==(s.clock.warp?.v??0)){s.clock={...s.clock,warp:w};for(const h of s.hosts){try{h.node?.port?.postMessage({type:'HOLD_WARP',id:s.id,warp:w})}catch{}}}}
+  // Keep the active program and update only its mapping from beats to audio time.
+  if (s.sealed && s.clock) {
+   const warp = __XenLiveTempo.clockWarp(ctx.sampleRate);
+   if ((warp?.v ?? 0) !== (s.clock.warp?.v ?? 0)) {
+    s.clock = { ...s.clock, warp };
+    for (const host of s.hosts) {
+     try { host.node?.port?.postMessage({ type: 'HOLD_WARP', id: s.id, warp }); } catch {}
+    }
+   }
+  }
   return s;
  }
  function handleReply(s,host,msg){
@@ -88,21 +96,59 @@ const __XenHoldResident=(()=>{
   if(slot===0){s.index=Math.max(s.index,s.mainIndex??s.index);s.handoffIndex=s.index;s.armed=true;}
   s.hostCounts.set(host,(s.hostCounts.get(host)||0)+1);
   (s.pending??=[]).push({host,epoch:host.epoch,frame,slot,copy,rebuild});
-  if(slot===0)queueMicrotask(()=>{
-   if(sessions.get(s.key)!==s||s.unsupported)return;
-   // Zeitnull = frueheste Komponente der gesamten Geste (nicht der zuerst erfasste Record).
-   let t0=Infinity;for(const c of s.pending)if(c.frame<t0)t0=c.frame;
-   s.captureFrame=t0;
-   const initial=__XenHoldXLivePairExperiment?__XenAvalanche.value(s.key.split(':')[0]):null;
-   s.initialX=Number.isFinite(initial)&&initial>=0&&initial<=1?initial:null;
-   // The clock of the gesture, exactly as Nodal gets it. Pitch steps and slot volumes are relative to the note that was captured.
-   const ps=s.pitchState,ref=ps?ps.ratios[(s.index-1)%ps.ratios.length]||1:1,vol=s.capturedGain>0?s.capturedGain:1;
-   s.clock={warp:__XenLiveTempo.clockWarp(s.ctx.sampleRate),startSec:s.startFrame/s.ctx.sampleRate+.008,intervalMs:s.intervalMs,pattern:s.pattern,slotVolumes:s.vols.map(v=>v/vol),slotMicrotiming:s.micros,...(ps?{pitchRatios:ps.ratios.map(r=>r/ref)}:{})};
-   try{for(const c of s.pending)c.host.node.port.postMessage({type:'HOLD_PLAN',id:s.id,epoch:c.epoch,clock:s.clock,index:s.index,offset:c.frame-t0,slot:c.slot,record:c.copy,xInitial:s.initialX});
-    s.program=s.pending;s.pending=null;s.sealed=true;
-    for(const h of s.hosts)h.node.port.postMessage({type:'HOLD_COMMIT',id:s.id,epoch:h.epoch,count:s.hostCounts.get(h),mode:'tap'});}
-   catch{reject(s,'plan-post')}
-  });
+  // All components of the first attack are collected in the same turn.
+  if (slot === 0) queueMicrotask(() => submitCapturedAttack(s));
+ }
+
+ function submitCapturedAttack(session) {
+  if (sessions.get(session.key) !== session || session.unsupported) return;
+
+  // Anchor offsets to the earliest scheduled component, independent of capture order.
+  let firstFrame = Infinity;
+  for (const component of session.pending) {
+   if (component.frame < firstFrame) firstFrame = component.frame;
+  }
+  session.captureFrame = firstFrame;
+
+  const initialX = __XenHoldXLivePairExperiment ? __XenAvalanche.value(session.key.split(':')[0]) : null;
+  session.initialX = Number.isFinite(initialX) && initialX >= 0 && initialX <= 1 ? initialX : null;
+  const { pitchState } = session;
+  const attackPitchRatio = pitchState ? pitchState.ratios[(session.index - 1) % pitchState.ratios.length] || 1 : 1;
+  const attackGain = session.capturedGain > 0 ? session.capturedGain : 1;
+  const sampleRate = session.ctx.sampleRate;
+
+  // The host scales the captured voice relative to its original pitch and gain.
+  session.clock = {
+   warp: __XenLiveTempo.clockWarp(sampleRate),
+   startSec: session.startFrame / sampleRate + .008,
+   intervalMs: session.intervalMs,
+   pattern: session.pattern,
+   slotVolumes: session.vols.map(volume => volume / attackGain),
+   slotMicrotiming: session.micros,
+   ...(pitchState ? { pitchRatios: pitchState.ratios.map(ratio => ratio / attackPitchRatio) } : {})
+  };
+
+  // Each host activates the plan after receiving all of its components.
+  try {
+   for (const component of session.pending) {
+    component.host.node.port.postMessage({
+     type: 'HOLD_PLAN', id: session.id, epoch: component.epoch,
+     clock: session.clock, index: session.index, offset: component.frame - firstFrame,
+     slot: component.slot, record: component.copy, xInitial: session.initialX
+    });
+   }
+   session.program = session.pending;
+   session.pending = null;
+   session.sealed = true;
+   for (const host of session.hosts) {
+    host.node.port.postMessage({
+     type: 'HOLD_COMMIT', id: session.id, epoch: host.epoch,
+     count: session.hostCounts.get(host), mode: 'tap'
+    });
+   }
+  } catch {
+   reject(session, 'plan-post');
+  }
  }
  function modulate(name,x,xNormalized){
   for(const s of sessions.values())if(s.key.startsWith(name+':')&&s.sealed&&s.gradientEnabled&&s.program?.some(p=>p.rebuild)){
