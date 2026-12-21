@@ -38,6 +38,8 @@ const {
 } = require('./updater_core.js');
 
 const IS_SELFTEST = Boolean(process.env.XEN_DESKTOP_SELFTEST);
+const IS_SNAP = Boolean(process.env.SNAP && process.env.SNAP_NAME);
+const SNAP_UPDATE_NOTE = 'This edition is updated by Ubuntu App Center or snap refresh.';
 const LOG_PATH = process.env.XEN_DESKTOP_LOG || '';
 
 function xenLog(msg) {
@@ -62,7 +64,8 @@ if (IS_SELFTEST || process.env.XEN_DISABLE_GPU === '1') {
 } else if (process.platform === 'linux') {
   // Native Linux GPU rasterization, zero-copy canvas texture upload, and automatic Wayland/X11 selection
   // (eliminates XWayland compositor copy latency & software 2D raster stalls on Linux desktops).
-  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  if (IS_SNAP) app.commandLine.appendSwitch('ozone-platform', 'x11');
+  else app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
   app.commandLine.appendSwitch('enable-gpu-rasterization');
   app.commandLine.appendSwitch('enable-zero-copy');
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -425,6 +428,7 @@ function finalizeUpdatePlan(plan, opts = {}) {
 }
 
 async function checkDeltaUpdate() {
+  if (IS_SNAP) return { status: 'unavailable', canAutoApply: false, note: SNAP_UPDATE_NOTE };
   const localMeta = readLocalBuildMeta();
   const { directManifestUrl, releaseApiUrl, releasePageUrl } = resolveManifestUrls(GITHUB_REPO);
   try {
@@ -495,6 +499,7 @@ async function checkDeltaUpdate() {
 }
 
 async function applyDeltaUpdate() {
+  if (IS_SNAP) return { ok: false, error: SNAP_UPDATE_NOTE };
   if (updateBusy) return { ok: false, error: 'An update is already in progress.' };
   updateBusy = true;
   let stageDir = '';
@@ -615,7 +620,7 @@ async function applyDeltaUpdate() {
 }
 
 async function maybeOfferLinuxInstall() {
-  if (IS_SELFTEST || process.platform !== 'linux' || updateBusy) return;
+  if (IS_SNAP || IS_SELFTEST || process.platform !== 'linux' || updateBusy) return;
   const portableDir = resolveInstallRootDir();
   const installSh = path.join(portableDir, 'install.sh');
   const hasInstallScript = fs.existsSync(installSh);
@@ -981,7 +986,7 @@ function createWindow(info) {
 
   win.once('ready-to-show', () => {
     if (!win.isDestroyed()) win.show();
-    if (!IS_SELFTEST && process.platform === 'linux') {
+    if (!IS_SNAP && !IS_SELFTEST && process.platform === 'linux') {
       setTimeout(() => { maybeOfferLinuxInstall().catch(() => {}); }, 700);
     }
   });
@@ -1044,7 +1049,7 @@ function createWindow(info) {
       setTimeout(() => sendToPage('xenUpdateRolledBack', rbPayload), 900).unref();
     }
 
-    if (process.platform === 'linux') {
+    if (!IS_SNAP && process.platform === 'linux') {
       setTimeout(() => {
         const prefs = readJsonSafe(settingsPath, {});
         if (!shouldRunBackgroundCheck(prefs.lastUpdateCheckMs, Date.now())) return;
@@ -1122,7 +1127,7 @@ function cleanupOrphanedDeltaStageDirs() {
 }
 
 function tryRollbackPendingUpdate(reason) {
-  if (IS_SELFTEST || process.env.XEN_UPDATE_ROLLBACK_ATTEMPTED === '1') return false;
+  if (IS_SNAP || IS_SELFTEST || process.env.XEN_UPDATE_ROLLBACK_ATTEMPTED === '1') return false;
   const resDir = resolveRuntimeResourcesDir();
   const rootDir = resolveInstallRootDir();
   const pendingMarkerPath = path.join(resDir, '.pending-update.json');

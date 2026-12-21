@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=XenSonar
+Comment=Microtonal live instrument and spectral sound studio
+Exec=xensonar
+Icon=${SNAP}/meta/gui/icon.png
+Categories=AudioVideo;Audio;Music;
+Keywords=Microtonal;Synthesizer;Spectral;Sound;Music;
+Terminal=false
+StartupWMClass=XenSonar
