@@ -70,3 +70,21 @@ test('the file manifest references the WAV without mutating the in-memory packag
   assert.equal('blob' in manifest.audio, false);
   assert.equal(pkg.audio.blob, blob);
 });
+
+test('a rendered Forge loop keeps its authored tempo through registration and hydration', () => {
+  const {api} = fixture();
+  const blob = new Blob(['fixture']);
+  for (const bpm of [75, 120, 144]) {
+    const meta = {
+      stableId:'glass', name:'Glass', role:'loop', bpm, bars:1, beatsPerBar:4,
+      durationSec:240 / bpm, workspaceOrigin:'spectral-forge-rendered-hearing'
+    };
+    const register = input => api.registerExternalMaterialPackage(api.createMaterialPackageFromExport(input, blob));
+    const entry = register(meta);
+    assert.equal(entry.bpm, bpm);
+    assert.equal(entry.intendedLoopDurationSec, 240 / bpm);
+    assert.equal(api.normalizeMaterialMetadata(structuredClone(entry)).bpm, bpm);
+    assert.equal(register({...meta, workspaceOrigin:undefined}).bpm, 108);
+    assert.equal(register({...meta, bpm:undefined}).bpm, 108);
+  }
+});

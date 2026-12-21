@@ -12,7 +12,7 @@ The workbench sends the figure as heard through the selected synthesis mode. The
 4. [Library storage](../src/audio/01_voice_and_rfl_ownership.js) queues writes per ID. Search for `__materialQueueWrite` and `async function KT`. The catalog can show the entry while IndexedDB is still writing it. For callers that require confirmation, compare `__registerDurableMaterial`.
 5. Back in the [send handler](../src/forge/editor/07_composition_and_preview_ui.js), `rootFollowBankMembership` requests activation by entry ID. Checking a bank label alone cannot establish that the audio survived a reload. Compare the stored Blob to the exported WAV for the same edit.
 
-**One useful debugging question** is whether the tempo changed before rendering or during registration. At four beats per bar, 120 BPM gives two seconds per bar. Compare `exportMeta.bpm`, `pkg.timing.bpm` and `entry.bpm`. The library currently assigns its reference tempo of 108 BPM to ordinary loops, including the rendered Forge route. That can leave a two-second clip labelled 108 BPM. This source cleanup preserves that behavior so a policy change can be reviewed separately.
+Compare `exportMeta.bpm`, `pkg.timing.bpm` and `entry.bpm` if a loop plays at an unexpected tempo. At four beats per bar, 120 BPM gives two seconds per bar. The library uses 108 BPM for ordinary loops and preserves the authored tempo on rendered Forge transfers. Existing entries already saved at 108 BPM keep that value. Re-export from the Forge to recover their original timing.
 
 ## Names used by older callers
 

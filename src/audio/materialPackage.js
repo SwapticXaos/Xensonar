@@ -142,13 +142,14 @@ function packageToMaterialEntry(pkg) {
 }
 
 // The library applies its own tempo policy after package validation.
-// Preserve the current exceptions exactly, including their historical spelling.
+// Forge renders use the author’s tempo to determine the length of the audio.
 function normalizeMaterialMetadata(meta) {
   const preserveLoopTempo = meta.role === "loop" && (
     meta.renderMode?.startsWith("carrier-donor-v2") ||
     meta.renderMode?.startsWith("carrier-integral-") ||
     meta.workspaceOrigin === "spectralforge-v2" ||
-    meta.workspaceOrigin === "spectralforge-carrier-integral"
+    meta.workspaceOrigin === "spectralforge-carrier-integral" ||
+    meta.workspaceOrigin === "spectral-forge-rendered-hearing"
   );
   const useReferenceTempo = meta.role === "loop" && !preserveLoopTempo && meta.renderMode !== "live-pcm";
   const bpm = useReferenceTempo ? u3 : materialExportBpm(meta);
