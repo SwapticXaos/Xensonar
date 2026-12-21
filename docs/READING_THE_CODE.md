@@ -33,7 +33,7 @@ These are bindings to the functions in [materialPackage.js](../src/audio/materia
 | Musical question | Start reading | Check the behavior |
 | --- | --- | --- |
 | How can a held key keep repeating? | [Hold controller](../src/audio/hold_resident.js), follow `session`, `capture` and `stop` | [Resident processor](../tests/hold_resident_processor.cjs) |
-| What happens between two tempos? | [Transport](../src/rhythm/04_workspace_and_transport.js), search for `__XenLiveTempo` | [Tempo map](../tests/live_tempo_map.test.cjs) |
+| What happens between two tempos? | [Live tempo map](../src/rhythm/liveTempoMap.js) and [scheduler](../src/rhythm/04_workspace_and_transport.js), search for `__xenLiveTempoTick` | [Tempo map](../tests/live_tempo_map.test.cjs) |
 | What happens when the source has no known tuning? | [Forge export](../src/forge/editor/09_workflow_controls.js), search for `__forgeMaterialRootHz` | [Root Follow pitch identity](../tests/rfl_pitch_identity.test.cjs) |
 
 ## Editing the active source

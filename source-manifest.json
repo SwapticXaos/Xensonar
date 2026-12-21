@@ -335,6 +335,7 @@
         "src/audio/07b_live_voice_host.js",
         "src/rhythm/03_live_drum_bodies.js",
         "src/rhythm/03b_drum_session_workspace.js",
+        "src/rhythm/liveTempoMap.js",
         "src/rhythm/04_workspace_and_transport.js",
         "src/rhythm/05_canonical_selection.js",
         "src/app/forge/01_room_shell.js",

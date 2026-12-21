@@ -4,8 +4,8 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const extract=require('./helpers/extract_function.cjs');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const src=read('src/audio/03_rfl_transport_legacy.js'),owner=read('src/audio/01_voice_and_rfl_ownership.js');
-const tempo=read('src/rhythm/04_workspace_and_transport.js');
-const makeTempo=()=>new Function(tempo.slice(tempo.indexOf('const __XenLiveTempo='),tempo.indexOf('/* LIVE-TEMPO-01: one scheduler tick'))+';return __XenLiveTempo')();
+const tempo=read('src/rhythm/liveTempoMap.js');
+const makeTempo=()=>new Function(tempo+';return __XenLiveTempo')();
 const makePlanner=(source=src)=>new Function('Xye','Kye','Me','fM','Yye',
  owner.slice(owner.indexOf('const $0e='),owner.indexOf('function X0e('))+
  ['X0e','XT','vV'].map(n=>extract(owner,n)).join('\n')+'\n'+extract(source,'Jye')+';return Jye;')
