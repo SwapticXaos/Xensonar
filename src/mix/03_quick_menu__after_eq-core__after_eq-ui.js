@@ -68,10 +68,12 @@ function __XenLaneControls({params,update,primaryId,extras=[]}={}){
   };
   const queue=()=>{if(!frame)frame=requestAnimationFrame(measure)};
   queue();window.addEventListener('resize',queue);window.addEventListener('scroll',queue,{passive:true});
-  const observer=new ResizeObserver(queue);observer.observe(el);const canvas=document.querySelector('[data-xen-play-area]');if(canvas)observer.observe(canvas);
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+  if(el instanceof Element)observer?.observe(el);
+  const canvas=document.querySelector('[data-xen-play-area]');if(canvas instanceof Element)observer?.observe(canvas);
   /* LANE-FOLLOW-01: when the rack above grows or SHRINKS this panel moves without resizing itself; watch the rack so its height/step are re-measured both ways */
-  const rack=el.closest('.xen-quick-collection');if(rack)observer.observe(rack);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',queue);window.removeEventListener('scroll',queue)};
+  const rack=el.closest('.xen-quick-collection');if(rack instanceof Element)observer?.observe(rack);
+  return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',queue);window.removeEventListener('scroll',queue)};
  },[ids.length,tab,openWindow,djExpanded]);
  const items=__XenQuick.adapters.get('material')?.entries??[];
  const labelFor=id=>items.find(row=>row.id===id)?.name??__XenQuick.snapshot().items.find(row=>row.kind==='material'&&row.id===id)?.name??id;
@@ -157,11 +159,11 @@ function __XenLaneControls({params,update,primaryId,extras=[]}={}){
   ]}),eqDock(tab,null,selectedTitle(tab),'eq-'+tab)
  ]})];
  if(djExpanded){
-  return u.jsx('section',{ref:controlsRef,className:'xen-lane-controls is-dj-stage-open','aria-label':'Lane Alignment (Mixing Desk open)',children:u.jsxs('div',{className:'xen-lane-dj-docked-banner',children:[u.jsxs('div',{className:'xen-lane-dj-docked-info',children:[u.jsx('strong',{children:'Mixing Desk'}),u.jsx('span',{children:ids.length+' / '+maxMaterialVoices+' tracks active in the Mixing Desk'})]}),u.jsxs('button',{type:'button',className:'xen-lane-dj-return-btn',title:'Mixing Desk wieder ins Quick Rack einklappen',onClick:()=>window.__XenDjStage?.setExpanded(false),children:[u.jsx('svg',{width:10,height:10,viewBox:'0 0 12 12',fill:'none','aria-hidden':true,children:u.jsx('path',{d:'M3 9L9 3M9 3H4.5M9 3V7.5',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round'})}),u.jsx('span',{children:'Rack'})]})]})});
+  return u.jsx('section',{ref:controlsRef,className:'xen-lane-controls is-dj-stage-open','aria-label':'Lane Alignment (Mixing Desk open)',children:u.jsxs('div',{className:'xen-lane-dj-docked-banner',children:[u.jsxs('div',{className:'xen-lane-dj-docked-info',children:[u.jsx('strong',{children:'Mixing Desk'}),u.jsx('span',{children:ids.length+' / '+maxMaterialVoices+' tracks active in the Mixing Desk'})]}),u.jsxs('button',{type:'button',className:'xen-lane-dj-return-btn',title:'Fold Mixing Desk back into the Quick Rack',onClick:()=>window.__XenDjStage?.setExpanded(false),children:[u.jsx('svg',{width:10,height:10,viewBox:'0 0 12 12',fill:'none','aria-hidden':true,children:u.jsx('path',{d:'M3 9L9 3M9 3H4.5M9 3V7.5',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round'})}),u.jsx('span',{children:'Rack'})]})]})});
  }
  return u.jsxs(P.Fragment,{children:[
   u.jsxs('section',{ref:controlsRef,className:'xen-lane-controls','aria-label':'Lane Alignment',onScroll:()=>setOpenWindow(null),children:[
-   u.jsx('div',{className:'xen-lane-tabs',role:'tablist','aria-label':'Lane Alignment tabs',children:Object.entries(labels).map(([key,[icon,label]])=>u.jsxs('button',{type:'button',role:'tab',id:'xen-lane-tab-'+key,'aria-controls':'xen-lane-current-panel','aria-selected':key===tab,'aria-label':icon+' '+label,className:key===tab?'is-active':'',onClick:()=>{setTab(key);setOpenWindow(null);setEqOpen(null)},children:[u.jsx('span',{className:'xen-lane-tab-icon','aria-hidden':true,children:icon}),u.jsx('span',{className:'xen-lane-tab-title',children:label})]},key))}),
+   u.jsx('div',{className:'xen-lane-tabs',role:'tablist','aria-label':'Lane Alignment tabs',children:Object.entries(labels).map(([key,[icon,label]])=>u.jsxs('button',{type:'button',role:'tab',id:'xen-lane-tab-'+key,'aria-controls':'xen-lane-current-panel','aria-selected':key===tab,'aria-label':icon+' '+label,className:key===tab?'is-active':'',...__xenQuickPressProps(()=>{setTab(key);setOpenWindow(null);setEqOpen(null)}),children:[u.jsx('span',{className:'xen-lane-tab-icon','aria-hidden':true,children:icon}),u.jsx('span',{className:'xen-lane-tab-title',children:label})]},key))}),
    u.jsx('div',{className:'xen-lane-page',role:'tabpanel',id:'xen-lane-current-panel','aria-labelledby':'xen-lane-tab-'+tab,children:(tab==='material'&&!ids.length)?u.jsx('div',{className:'xen-lane-empty',children:'Choose Material Track'}):rows})
   ]}),
   u.jsx('div',{className:'xen-lane-dj-corner-wrap',children:u.jsxs('button',{type:'button',className:'xen-lane-expand-dj-btn',title:'Swap Mixing Desk and playfield up next to the Instruments (Quick Rack moves below)','aria-label':'Swap Mixing Desk and playfield up',onClick:()=>{window.__XenStageLayout?.setDock?.('side');window.__XenStageLayout?.setSideTop?.(true);window.__XenDjStage?.setExpanded(true)},children:[
@@ -445,7 +447,7 @@ function __XenLoopBarMap({bars,beatsPerBar,front,back,peaks,disabled,onEdges}){
  const s=-front,e=bars+back,live={lo:Math.min(0,s)-1,hi:Math.max(bars,e)+1},view=frozen||live,span=Math.max(1,view.hi-view.lo);
  const xOf=b=>(b-view.lo)/span*100;
  P.useEffect(()=>{const el=box.current;if(!el)return;const fit=()=>setWidth(Math.max(160,Math.round(el.clientWidth)));fit();
-  if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(fit);ro.observe(el);return()=>ro.disconnect()}window.addEventListener('resize',fit);return()=>window.removeEventListener('resize',fit)},[]);
+  if(typeof ResizeObserver==='function'&&el instanceof Element){const ro=new ResizeObserver(fit);ro.observe(el);return()=>ro.disconnect()}window.addEventListener('resize',fit);return()=>window.removeEventListener('resize',fit)},[]);
  P.useEffect(()=>{const cv=canvas.current;if(!cv)return;const dpr=Math.min(2,window.devicePixelRatio||1),W=width,H=88;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);const X=b=>(b-view.lo)/span*W,top=16,mid=top+(H-top)/2,amp=(H-top)/2-3;
   // the loop that will play (kept bars + added silence)
@@ -795,7 +797,7 @@ function __xenUseDraggableDock({dockRef,measureSelector,storageKey,cssDx,cssDy,h
    if(typeof ResizeObserver!=='undefined'){
     ro=new ResizeObserver(schedule);
     const parent=dockRef.current?.offsetParent||document.body;
-    if(parent)ro.observe(parent);
+    if(parent instanceof Element)ro.observe(parent);
    }
   }catch{}
   return()=>{
@@ -857,6 +859,30 @@ function __xenWoodDragHandle({className,svgClassName,gradPrefix,mirrored=false,n
    u.jsxs('g',{transform:mirrored?'translate(28 0) scale(-1 1)':undefined,children:shapes})
   ]})
  });
+}
+/**
+ * Musical live-trigger binding for Quick Rack controls (tiles, mute switches,
+ * and lane tabs). Fires immediately on primary pointer press (pointerdown),
+ * mirroring One-Shot Fills and Wave Starter, while keeping keyboard activation
+ * (Enter/Space) and synthetic `.click()` calls working without double-firing.
+ */
+function __xenQuickPressProps(action){
+ return {
+  onPointerDown:event=>{
+   if(event.button!==0||event.ctrlKey)return;
+   event.currentTarget.__xenQuickPtrDown=true;
+   if(event.shiftKey)event.preventDefault();
+   action(event);
+  },
+  onKeyDown:event=>{
+   if(event.key==='Enter'||event.key===' ')event.currentTarget.__xenQuickPtrDown=false;
+  },
+  onClick:event=>{
+   if(event.currentTarget.__xenQuickPtrDown){event.currentTarget.__xenQuickPtrDown=false;return}
+   if(event.shiftKey)event.preventDefault();
+   action(event);
+  }
+ };
 }
 function __QuickDock({params={},update=()=>{}}={}){
  const displayMode=P.useSyncExternalStore(__XenQuickDisplay.subscribe,__XenQuickDisplay.snapshot,__XenQuickDisplay.snapshot);
@@ -934,11 +960,11 @@ function __QuickDock({params={},update=()=>{}}={}){
   };
   const queue=()=>{if(!frame)frame=requestAnimationFrame(measure)};
   queue();window.addEventListener('resize',queue);window.addEventListener('scroll',queue,{passive:true});
-  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(queue):null;
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
   const pan=document.querySelector('.xen-performance [aria-label="Keyboard"] .xen-performance-pan'),panel=document.querySelector('.xen-performance');
-  if(pan)observer?.observe(pan);if(panel)observer?.observe(panel);
+  if(pan instanceof Element)observer?.observe(pan);if(panel instanceof Element)observer?.observe(panel);
   const quickCollection=document.querySelector('.xen-quick-collection.is-right-docked');
-  if(quickCollection)observer?.observe(quickCollection);
+  if(quickCollection instanceof Element)observer?.observe(quickCollection);
   return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',queue);window.removeEventListener('scroll',queue);document.documentElement.style.removeProperty('--xen-quick-marker-top')};
  },[universalRows,needed,collapsed]);
  const dragHandle=__xenWoodDragHandle({
@@ -948,12 +974,12 @@ function __QuickDock({params={},update=()=>{}}={}){
  const allColumnsFilled=Object.values(columns).every(entries=>entries.length>0);
  const collection=u.jsxs('div',{className:'xen-quick-collection is-right-docked'+(collapsed?' is-collapsed':''),
   style:{right:'var(--xen-side-rail-inset)',width:'var(--xen-side-rail-width)','--xen-quick-rows-height':universalGridPx+'px'},
-  children:[u.jsxs('div',{className:'xen-quick-mutes-save',children:[u.jsx(__QuickMuteRow,{params,update,showIcons:displayMode==='title'||!allColumnsFilled,titleMode:displayMode==='title'}),u.jsx('button',{type:'button',className:'xen-quick-save-trigger','aria-label':'Save Quickrack Session in Meta Menu','aria-haspopup':'dialog',onClick:()=>{if(__XenMetaSessions.ensureHydrated())setSaveOpen(true);else setMessage(__XenMetaSessions.snapshot().error)},children:'💾'}),u.jsx('button',{type:'button',className:'xen-quick-collapse-trigger','aria-label':collapsed?'Expand Quickrack':'Collapse Quickrack','aria-expanded':!collapsed,onClick:toggleCollapsed,children:__xenQuickCollapseArrow(collapsed)}),dragHandle]}),u.jsx(__QuickColumns,{columns,render:(entry,index,kind)=>u.jsxs('button',{type:'button',className:'xen-quick-tile'+(displayMode==='title'?' is-title-mode':'')+(entry.kind==='material'&&params.materialLoopActive&&layerIds.includes(entry.id)?' is-parallel-material':'')+((entry.kind!=='material'||params.materialLoopActive&&!primaryOff)&&!(__XenQuickSelectableLanes[kind]&&__xenQuickSelectionView(params,kind).empty)&&s.selectedByKind?.[kind]===(kind==='grid'?(entry.instanceId||'legacy:'+entry.id):entry.id)?' is-selected-live':'')+(s.tilePulse?.kind===kind&&s.tilePulse?.id===(kind==='grid'?(entry.instanceId||'legacy:'+entry.id):entry.id)?' is-key-pulse':'')+(Object.keys(__xenQuickTint(entry)).length?' is-session-tinted':''),style:(()=>{const tint=__xenQuickTint(entry);return {'--xen-session-border':tint.border??'#285765','--xen-session-bg':tint.background??'#0a2530'}})(),'data-xen-shortcut-kind':kind,'data-xen-shortcut-id':entry.instanceId||entry.id,'aria-pressed':entry.kind==='material'?!!params.materialLoopActive&&(layerIds.includes(entry.id)||s.selectedByKind?.material===entry.id&&!primaryOff):__XenQuickSelectableLanes[kind]?!__xenQuickSelectionView(params,kind).empty&&s.selectedByKind?.[kind]===entry.id:undefined,title:__xenQuickEntryTitle(entry)+(entry.kind==='material'?(__XenMetaSessions.activeSessionTakeIds().includes(entry.id)?' · Click: toggle/exclusive · Shift-click: layer · Right-click: delete Session audio (confirmation).':' · Click: toggle/exclusive · Shift-click: layer · Right-click: remove from Session.'):'' ),'aria-label':__xenMaterialDisplayName(entry),onClick:event=>{  if(event.shiftKey)event.preventDefault();
+  children:[u.jsxs('div',{className:'xen-quick-mutes-save',children:[u.jsx(__QuickMuteRow,{params,update,showIcons:displayMode==='title'||!allColumnsFilled,titleMode:displayMode==='title'}),u.jsx('button',{type:'button',className:'xen-quick-save-trigger','aria-label':'Save Quickrack Session in Meta Menu','aria-haspopup':'dialog',onClick:()=>{if(__XenMetaSessions.ensureHydrated())setSaveOpen(true);else setMessage(__XenMetaSessions.snapshot().error)},children:'💾'}),u.jsx('button',{type:'button',className:'xen-quick-collapse-trigger','aria-label':collapsed?'Expand Quickrack':'Collapse Quickrack','aria-expanded':!collapsed,onClick:toggleCollapsed,children:__xenQuickCollapseArrow(collapsed)}),dragHandle]}),u.jsx(__QuickColumns,{columns,render:(entry,index,kind)=>u.jsxs('button',{type:'button',className:'xen-quick-tile'+(displayMode==='title'?' is-title-mode':'')+(entry.kind==='material'&&params.materialLoopActive&&layerIds.includes(entry.id)?' is-parallel-material':'')+((entry.kind!=='material'||params.materialLoopActive&&!primaryOff)&&!(__XenQuickSelectableLanes[kind]&&__xenQuickSelectionView(params,kind).empty)&&s.selectedByKind?.[kind]===(kind==='grid'?(entry.instanceId||'legacy:'+entry.id):entry.id)?' is-selected-live':'')+(s.tilePulse?.kind===kind&&s.tilePulse?.id===(kind==='grid'?(entry.instanceId||'legacy:'+entry.id):entry.id)?' is-key-pulse':'')+(Object.keys(__xenQuickTint(entry)).length?' is-session-tinted':''),style:(()=>{const tint=__xenQuickTint(entry);return {'--xen-session-border':tint.border??'#285765','--xen-session-bg':tint.background??'#0a2530'}})(),'data-xen-shortcut-kind':kind,'data-xen-shortcut-id':entry.instanceId||entry.id,'aria-pressed':entry.kind==='material'?!!params.materialLoopActive&&(layerIds.includes(entry.id)||s.selectedByKind?.material===entry.id&&!primaryOff):__XenQuickSelectableLanes[kind]?!__xenQuickSelectionView(params,kind).empty&&s.selectedByKind?.[kind]===entry.id:undefined,title:__xenQuickEntryTitle(entry)+(entry.kind==='material'?(__XenMetaSessions.activeSessionTakeIds().includes(entry.id)?' · Press: toggle/exclusive · Shift-press: layer · Right-click: delete Session audio (confirmation).':' · Press: toggle/exclusive · Shift-press: layer · Right-click: remove from Session.'):'' ),'aria-label':__xenMaterialDisplayName(entry),...__xenQuickPressProps(event=>{
   if(entry.kind==='material'&&__XenMetaSessions.activeSessionTakeIds().includes(entry.id))__XenLoopRec.observe('quick-tile-click',{id:entry.id,shift:!!event.shiftKey,active:!!params.materialLoopActive,selected:__XenQuick.adapters.get('material')?.selected??null,layerIds:__XenMaterialLayers.snapshot()});
   void __xenQuickTileAction(entry,{shift:!!event.shiftKey,params,update})
    .then(message=>{if(entry.kind==='material'&&__XenMetaSessions.activeSessionTakeIds().includes(entry.id))__XenLoopRec.observe('quick-tile-result',{id:entry.id,message:message??null,adapterSelected:__XenQuick.adapters.get('material')?.selected??null,selectedByKind:__XenQuick.snapshot().selectedByKind?.material??null,layerIds:__XenMaterialLayers.snapshot()});if(message!==null)setMessage(message)})
    .catch(error=>{if(entry.kind==='material'&&__XenMetaSessions.activeSessionTakeIds().includes(entry.id))__XenLoopRec.observe('quick-tile-failed',{id:entry.id,error:String(error?.message||error)});setMessage('Preparation: '+error.message)});
- },onContextMenu:e=>{
+ }),onContextMenu:e=>{
   e.preventDefault();
   if(entry.kind==='material'){setEditor(entry);return;}
   // Shift-click is the additive action; right-click means remove.
@@ -1214,7 +1240,7 @@ function __QuickMuteRow({params,update,showIcons=false,titleMode=false}){
  return u.jsx('div',{className:'xen-quick-mutes','aria-label':'Quick track mute',children:Object.entries(__QuickMuteLanes).map(([kind,[field,label,inverted]])=>{
   const tileLane=!!__XenQuickSelectableLanes[kind],tileView=tileLane?__xenQuickSelectionView(params,kind):null;
   const muted=tileLane?!tileView.busOn:(inverted ? !!params[field] : !params[field]);
-  return u.jsx('button',{type:'button','data-quick-mute':kind,'aria-label':label+' mute','aria-pressed':muted,title:kind==='grid' ? (muted?'Enable grid':'Bypass grid · play RFL continuously') : (muted?'Unmute ':'Mute ')+label,className:muted?'is-muted':'',onClick:()=>{__XenQuick.cancelActivation();if(tileLane)update(__xenQuickSelectionPatch(params,kind,{empty:tileView.empty,busOn:!tileView.busOn}));else update({[field]:inverted ? !muted : muted})},'aria-description':kind==='grid'?'Bypasses the RFL impulse grid; saved pattern and timbre are preserved.':undefined,children:showIcons?u.jsx('span',{className:'xen-quick-mute-icon'+(titleMode?' is-monochrome':''),'aria-hidden':true,children:titleMode?__xenMuteTextIcon[kind]:__XenQuick.icons[kind]}):null},kind);
+  return u.jsx('button',{type:'button','data-quick-mute':kind,'aria-label':label+' mute','aria-pressed':muted,title:kind==='grid' ? (muted?'Enable grid':'Bypass grid · play RFL continuously') : (muted?'Unmute ':'Mute ')+label,className:muted?'is-muted':'',...__xenQuickPressProps(()=>{__XenQuick.cancelActivation();if(tileLane)update(__xenQuickSelectionPatch(params,kind,{empty:tileView.empty,busOn:!tileView.busOn}));else update({[field]:inverted ? !muted : muted})}),'aria-description':kind==='grid'?'Bypasses the RFL impulse grid; saved pattern and timbre are preserved.':undefined,children:showIcons?u.jsx('span',{className:'xen-quick-mute-icon'+(titleMode?' is-monochrome':''),'aria-hidden':true,children:titleMode?__xenMuteTextIcon[kind]:__XenQuick.icons[kind]}):null},kind);
  })});
 }
 

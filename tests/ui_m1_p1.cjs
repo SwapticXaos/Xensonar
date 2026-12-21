@@ -2,10 +2,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const read = name => fs.readFileSync(name,'utf8');
-const lab = read('src/rooms/lab.js');
+const lab = require('./helpers/load_section.cjs').readLabRoom();
 const ui = read('styles/areas/040_xen-p9-m9-cockpit-canonical.css');
 const emilia = read('styles/areas/027_inline-027.css');
-const main = read('src/rhythm/02_bass_and_rack.js');
+const main = require('./helpers/load_section.cjs').readBassAndRack();
 const bassPointer = read('src/handoff/00_chat_feature_addons.js');
 assert.match(lab,/children:"Melodic Loop"\}\),u\.jsx\("div",\{className:"mt-1 text-lg font-semibold",children:"Microtonal Loop Composer"\}\)/,'second title line');
 assert.match(lab,/children:"Write note blocks on freely tuned pitch lines, any scale, any meter, with up to 8 instrument lanes, each a synth sound or a sample."/,'third line');

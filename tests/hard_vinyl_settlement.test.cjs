@@ -58,7 +58,7 @@ test('finite reached phases outside the thumb range survive release, restore, an
  mix.endGesture('m','drag');resolve(messages.find(m=>m.token===91).attack);await flush();assert.equal(mix.get('m').att,attack);
  mix.restoreSession([{kind:'material',id:'m'}],JSON.parse(JSON.stringify(mix.snapshot())));assert.equal(mix.get('m').att,attack);assert.equal(mix.get('m').attApplied,attack);
  send({type:'target',attack,interaction:'restore'});assert.equal(processor.motion.target,-attack);
- const audio=fs.readFileSync(path.join(__dirname,'../src/audio/01_voice_and_rfl_ownership.js'),'utf8');const start=audio.indexOf('function __xenMaterialLoopPhaseSec('),end=audio.indexOf('\nfunction zfe(',start);const offset=new Function(audio.slice(start,end)+';return __xenMaterialLoopPhaseSec')();
+ const audio=require('./helpers/load_section.cjs').readVoiceAndRfl();const start=audio.indexOf('function __xenMaterialLoopPhaseSec('),end=audio.indexOf('\nfunction zfe(',start);const offset=new Function(audio.slice(start,end)+';return __xenMaterialLoopPhaseSec')();
  const plan={sourceDurationSec:4,loopStartSec:0,playbackRate:1};assert.equal(offset(plan,attack,120),4-attack*.5);
  // DJ-SEEK-01: interactive targets are bounded at ±64 beats (Mixing Desk bar jumps reach whole bars)
  send({type:'target',attack:5,interaction:'drag'});assert.equal(processor.motion.target,-5);

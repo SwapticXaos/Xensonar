@@ -231,7 +231,7 @@ function __xenM7CatalogPage(saved,search,limit){
   const observer=new IntersectionObserver(entries=>{
    if(entries.some(entry=>entry.isIntersecting))setSessionVisible(value=>Math.min(sessionCatalog.total,value+64));
   },{root:sessionListRef.current,rootMargin:'0px 0px 160px 0px',threshold:0});
-  observer.observe(sessionMoreRef.current);
+  if(sessionMoreRef.current instanceof Element)observer.observe(sessionMoreRef.current);
   return()=>observer.disconnect();
  },[kind,sessionSearch,sessionVisible,sessionCatalog.total]);
  P.useEffect(()=>{if(['material','rootFollow'].includes(kind))__XenStarterMaterial.request(kind)},[kind]);

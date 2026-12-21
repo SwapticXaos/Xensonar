@@ -28,11 +28,11 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
   schedule();const timer=setTimeout(schedule,160);
   window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);
   let observer=null;
-  if(typeof ResizeObserver!=='undefined'){
+  if(typeof ResizeObserver==='function'){
    observer=new ResizeObserver(schedule);
-   if(mirror.current)observer.observe(mirror.current);
+   if(mirror.current instanceof Element)observer.observe(mirror.current);
    const input=document.querySelector('[data-forge-rack-import-audio]');
-   if(input)observer.observe(input);
+   if(input instanceof Element)observer.observe(input);
   }
   return()=>{active=false;clearTimeout(timer);if(frame)cancelAnimationFrame(frame);
    observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true)};
@@ -133,11 +133,12 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
   const pause=()=>{if(raf)cancelAnimationFrame(raf);raf=0;};
   const onVisibility=()=>{if(document.hidden)pause();else{dirty=true;schedule();}};
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(onResize):null;
-  for(const ref of visualCanvas)if(ref.current)resize?.observe(ref.current);
+  for(const ref of visualCanvas)if(ref.current instanceof Element)resize?.observe(ref.current);
   const intersection=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
    visible=entries.some(entry=>entry.isIntersecting);if(visible){dirty=true;schedule();}else pause();
   }):null;
-  if(visualCanvas[0].current)intersection?.observe(visualCanvas[0].current.closest('[data-p32-empty-audio]'));
+  const emptyHost=visualCanvas[0].current?.closest?.('[data-p32-empty-audio]');
+  if(emptyHost instanceof Element)intersection?.observe(emptyHost);
   window.addEventListener('resize',onResize);document.addEventListener('visibilitychange',onVisibility);
   document.fonts?.ready?.then(()=>{if(active){sizes=['',''];dirty=true;schedule();}});
   schedule();
@@ -153,8 +154,8 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
   const root=inactiveRef.current;if(!root)return;
   const keep='.xen-forge-upper-triangle,.xen-forge-up-triangle';
   const apply=()=>{for(const el of root.querySelectorAll('button,input,select,textarea,a,[tabindex],[role="button"]')){if(el.matches(keep)||el.closest(keep)){if(el.inert)el.inert=false;continue}if(!el.inert)el.inert=true}};
-  apply();const observer=new MutationObserver(apply);observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','tabindex','class']});
-  return()=>observer.disconnect();
+  apply();const observer=typeof MutationObserver==='function'&&root instanceof Node?new MutationObserver(apply):null;if(observer)observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','tabindex','class']});
+  return()=>observer?.disconnect();
  },[]);
  const inactiveRack=h('div',{ref:inactiveRef,'data-p33-inactive-rack':'true',className:'xen-p33-inactive-rack',
   'aria-label':'Forge actions available after audio import'},controls);

@@ -54,7 +54,7 @@ test('Bug 1: Linux desktop decouples Live Room (512 frames / interactive) from c
   assert.match(liveTools, /Number\(bufCfg\?\.bufferFrames\)>=1024&&Number\(bufCfg\?\.activeLatencySec\)>0\?bufCfg\.activeLatencySec:'interactive'/,
     'Live Room must stay interactive by default (<=512 frames) while honoring explicit >=1024 Desktop buffer presets');
 
-  const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
   const compUi = read('src/forge/editor/07_composition_and_preview_ui.js');
   const previewUi = read('src/app/forge/07_preview_cache_and_controls.js');
   const stemsJs = read('src/forge_and_melodic/04_render_cache_and_stems.js');

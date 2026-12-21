@@ -934,7 +934,7 @@ function V2e(e){if(!__xenDrawMainGridLayer(e,vr,Zs,Qa))return;const{ctx:t,state:
 /* AUDIT-1117: ONE window resize listener for all canvases (a counter); a per-canvas listener was never removed and, through its ResizeObserver,
    kept every replaced Live Room canvas and its backing store alive (one per room change). The ResizeObserver dies with its canvas (WeakMap). */
 const __xenLiveCanvasFit=(()=>{const st=new WeakMap();let resized=0;try{window.addEventListener("resize",()=>{resized++})}catch{}
- function init(c){const rec={dirty:true,resized};try{const ro=new ResizeObserver(()=>{rec.dirty=true});ro.observe(c);rec.ro=ro}catch{}return rec}
+ function init(c){const rec={dirty:true,resized};try{if(c instanceof Element&&typeof ResizeObserver==='function'){const ro=new ResizeObserver(()=>{rec.dirty=true});ro.observe(c);rec.ro=ro}}catch{}return rec}
  function fit(c,ctx){let rec=st.get(c);if(!rec){rec=init(c);st.set(c,rec)}
   if(rec.resized!==resized){rec.resized=resized;rec.dirty=true}
   if(rec.dirty){rec.dirty=false;const r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1,s=Math.max(.5,Math.min(1,r.width*dpr/vr)),w=Math.max(1,Math.round(vr*s)),h=Math.abs(r.height/Math.max(1,r.width)-ir/vr)<.01||!(r.height>0)?Math.max(1,Math.round(w*ir/vr)):Math.max(1,Math.round(ir*Math.max(.5,Math.min(2,r.height*dpr/ir))));/* UI-LIQUID-01: stretched playfield (CSS height) keeps a sharp backing store in y */if(r.width>0&&(c.width!==w||c.height!==h)){c.width=w;c.height=h}}

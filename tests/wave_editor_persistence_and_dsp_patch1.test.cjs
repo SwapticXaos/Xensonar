@@ -174,7 +174,7 @@ function makeMiniDom() {
 }
 
 test('Wave Editor open/closed persistence: saves state, ignores dispose(), defers restore until awake, and lazy-loads wave-spaint', async () => {
-  const uiSrc = fs.readFileSync(path.resolve(__dirname, '../src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   const dsp = loadDspEngine();
   const storage = new Map();
 

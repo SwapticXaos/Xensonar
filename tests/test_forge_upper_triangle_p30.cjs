@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path'),vm=require('node:vm');
-const root=path.resolve(__dirname,'..'),s=fs.readFileSync(path.join(root,'src/rooms/lab.js'),'utf8'),css=fs.readFileSync(path.join(root,'styles/areas/028_inline-028.css'),'utf8');
+const root=path.resolve(__dirname,'..'),s=require('./helpers/load_section.cjs').readLabRoom(),css=fs.readFileSync(path.join(root,'styles/areas/028_inline-028.css'),'utf8');
 const search=(s,q)=>s.indexOf(q);
 assert.equal((s.match(/className:"xen-forge-upper-triangle"/g)||[]).length,1);
 assert.equal((s.match(/className:"xen-forge-up-triangle"/g)||[]).length,1);

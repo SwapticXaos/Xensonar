@@ -159,7 +159,7 @@ function loadSpectralRuntime(donorAccess) {
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
   ]) {
-    const code = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const code = rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : fs.readFileSync(path.join(rootDir, rel), 'utf8');
     vm.runInContext(code, sandbox, { filename: rel });
   }
   return sandbox;

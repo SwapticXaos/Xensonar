@@ -848,7 +848,7 @@ test('M9 Archive Factory clears obsolete alternating A/B slot after new slot com
 });
 
 test('Material Library hydration creates Blob URLs only for kept c0e() entries and revokes evicted URLs', async () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/audio/01_voice_and_rfl_ownership.js'), 'utf8');
+  const src = require('./helpers/load_section.cjs').readVoiceAndRfl();
   const startIdx = src.indexOf('const __xenArchiveMaterialPins=new Set();');
   const endIdx = src.indexOf('let __materialHydrationTask=null;');
   assert.ok(startIdx > 0 && endIdx > startIdx, 'Could not locate Material Library hydration slice');
@@ -1019,7 +1019,7 @@ test('Package Station: isPureJson/encode/decode, selectionPlan DB handle reuse, 
 });
 
 test('__xenBoundAudioBufferCache enforces LRU count and byte budgets without evicting the active key', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/audio/01_voice_and_rfl_ownership.js'), 'utf8');
+  const src = require('./helpers/load_section.cjs').readVoiceAndRfl();
   const start = src.indexOf('function __xenBoundAudioBufferCache(');
   const end = src.indexOf('function Kfe(', start);
   assert.ok(start >= 0 && end > start);

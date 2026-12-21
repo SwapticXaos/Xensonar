@@ -1,31 +1,99 @@
-# Architektur- und Quelldurchgang
+# Architecture & Source Walkthrough
 
-## Form der Anwendung
+## Application Delivery Format
 
-XenSonar wird als **eine vollständige, offline nutzbare `index.html`** ausgeliefert, gebaut aus `source-manifest.json` + `src/**` + `styles/**` mit `python3 tools/build.py` (byteidentisch reproduzierbar, `--check` in der GitHub-Action). Stand 17.11.2026: Auslieferung **29 `<script>`-Blöcke** und **78 `<style>`-Blöcke** (ohne Diagnoseschichten, verdichtet); Diagnose-Fassung (`--diag`) 38/78; **keine externen `<script src>`**.
+XenSonar ships as **a single, self-contained, offline-capable `index.html`**, assembled from `source-manifest.json` + `src/**` + `styles/**` via `node tools/build.cjs` (byte-identical to `python3 tools/build.py`; verified with `--check` in CI).
 
-## Gedankliches Komponentenbild
+- All CSS layers (`styles/areas/`) and script sections (`src/`) are stitched into `src/index.template.html` and minified with `esbuild 0.25.10` (`tools/minify.cjs`).
+- **Zero external `<script src>` dependencies**: everything works offline, including via `file://`.
+- Heavy studio rooms (Material Forge, Melodic Loop, Nodal Center, Psy Lab, Multitrack) and offline DSP engines are embedded as lazy `<script type="application/x-xensonar-room">` / `<script type="application/x-xensonar-function">` payloads and parsed on first entry.
+- Because `tools/minify.cjs` compacts the final HTML, clean multi-line formatting and documentation comments in `src/` carry **zero runtime or bundle-size penalty**.
 
-- **Main Room / Play und Echtzeit:** Keyboard, Partikel, Wave/Audio-Player, Drums, Timing, Routing, Volume/Pan/EQ und Master-/Mix-Pfade.
-- **Rhythmik:** Main-Room-Transport mit gemeinsamen Beat-/Bar-Referenzen; Drum Pattern Manager (aktueller Owner), daneben ältere/Legacy-Drum-Komponenten. Dub Echo baut auf dem **aktuellen** Drum Rack auf, nicht dem Legacy-Drum-System.
-- **Root Follow Loop:** zwei Wege. Material (Audio) läuft granular über den residenten Worklet (Fragment-Profil, Vorbereitungs-Worker als klassischer Worker, damit es auch per `file://` geht). Ein Melodic Loop kommt als Notenplan und wird **synthetisiert**: Werks-Synths als Oszillator-Stimmen, Nodal über den Nodal-Live-Spieler, Entrophon als C11-Render je Note auf der gefolgten Frequenz (`src/audio/rfl/03_nodal_direct.js`, `04_entrophon_direct.js`); nur Roh-Audio-Blöcke darin bleiben granular (Hybrid). Gerendert wird nur noch bei eigenen Instrumenten.
-- **Klanggeneratoren / Tuning:** Nodal, Entrophon/Spectral Forge, Root Follow, harmonische und mikrotonale Bezugssysteme, Keyboard-/Instrument-Owner. Keine pauschale 12-EDO-Verallgemeinerung.
-- **Wave Editor:** eigenständiger PCM-/Edit-Kernel (Script 15) plus UI/Operations im Hauptprogramm; Golden Move, Gain/Volume, Copy/Mixpaste, Undo/Redo mit Snapshots. Seit MTW-01/03 (14.11.2026) ist der Kern auch der **eine Mess- und Lieferkern** für Wave Editor und Multitrack (`loudness`: BS.1770-Lautheit, True Peak; `encodeWav`: 16/24 Bit, Float; `zeroCrossing`), und der Editor stimmt um bzw. ändert die Länge über die gemeinsame Offline-Pitch-Engine (`globalThis.__XenOfflinePCM`, derselbe Worker wie Materialspur und Raum IV).
-- **Recording / Export:** Long Master Recording mit chunkbasiertem temporärem Audiostore, Export WAV/FLAC und Sicherheits-Fallback. Nicht mit Paketstation-Backup verwechseln.
-- **Persistenz:** Sessions, Drumbeats, Instrumente, EQs und Ressourcen haben unterschiedliche bestehende Besitzer; aktives Browserprofil/localStorage/IndexedDB/OPFS werden nicht durch HTML allein portabel.
-- **Package Station / Eye:** Benutzerdateien als `.xenpack` exportieren/importieren bzw. vorhandene Inhalte inspizieren/gezielt löschen. Daten-Owner, referenzierte/mehrfach genutzte Assets und Export-vs-Löschen-Selektion schützen.
-- **Visual-/Diagnoseadapters:** Start-Up-Diagnostik, Power Trace, Spectral Visuals, LCR Collector, Sound Path Inspector. Nicht in den Audio-Hot-Path überführen, wenn der Adapter nur lesend sein soll.
+---
 
-## Praktische Suche
+## System Components
 
-`docs/HOTSPOTS.json` (Einstiegspunkte mit Quelldatei und HTML-Zeile; Zeilen gelten nur für den jeweils letzten Build) und `docs/SOURCE_TREE_STATUS.json` (Herkunft je Quelldatei) sind die Lesekarten; die frühere `source_reference/`-Ablage gibt es nicht mehr. Verwende `rg -n` und zeilenbasierte Schnitte. Vor einer Änderung am großen Script 10 die Aufruf- und Consumer-Kette verfolgen; viele Parameter oder React-Hooks sind über die Datei verteilt.
+- **Main Room / Live Performance (Room I):** Microtonal grid playfield, Keyboard, Particles, Wave Starter, Drone, Drums, Bass, Timing, Routing, Volume/Pan/EQ, and Master/Mix bus.
+- **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage file is split into:
+  - `src/rhythm/02_bass_and_rack.js` — Bass synth/grid presets, Drum Rack, Loop Rec visibility, and power/contour stage controls.
+  - `src/rhythm/02b_room_shell_and_playfield_handlers.js` — `__XenRoomErrorBoundary`, top-level room shell adapters, and playfield grid/pointer gesture handlers.
+- **Voice Ownership, Material Library & Root Follow Loop (`src/audio/`):**
+  - `src/audio/01_voice_and_rfl_ownership.js` — Active voice ownership, material voice mix/pitch/pan binding, and LRF52 primary routing.
+  - `src/audio/01b_material_library_and_rfl_bank.js` — Material library events/hydration, Starter Native runtime, and parallel RFL bank runtime.
+  - *Audio Material* plays granularly via the resident AudioWorklet (fragment profile prepared in a classic Worker so `file://` works offline).
+  - *Melodic Loop* arrives as a note plan and is **synthesized directly**: factory synths as oscillator voices, Nodal via the live Nodal player, Entrophon via per-note C11 rendering at the followed pitch (`src/audio/rfl/03_nodal_direct.js`, `04_entrophon_direct.js`). Only raw audio blocks inside a Melodic Loop remain granular (hybrid path). Offline pre-rendering is only used for custom instruments.
+- **Sound Generators & Microtonal Tuning:** Nodal Center, SpectralForge / Material Forge, Donor Workshop (Timbre & Material, Rich Transfer Phrase/Spectral, Dual Donor), Fractalia, Emilia, Forge Voices, Root Follow, and microtonal grid systems. **Never assume 12-EDO globally.**
+- **Material Forge UI Decomposition (`js-019-xen-room-lab`):**
+  - `src/rooms/01b_lab_forge_voices.js` — Forge Voices harmonic synthesis DSP & voice editor panel.
+  - `src/rooms/lab.js` — IIFE entry, scroll navigation, and room visibility context.
+  - `src/rooms/02b_lab_spectral_canvas_and_tools.js` — SpectralForge main canvas, viewport/navigator, hardware/GPU brush cursors, paint tools, and stamp gallery.
+  - `src/rooms/02c_lab_raw_audio_and_intake.js` — Microphone capture, raw audio import/trimming, and donor intake flows.
+  - `src/rooms/02d_lab_workspace_and_hearing.js` — Workspace layout, base hearing controls, donor selector, and carrier/melodic integration.
+  - `src/rooms/02e_lab_donor_v2_analysis.js` — Carrier/Donor V2 skeleton, continuity, and binding analysis.
+  - `src/rooms/02f_lab_synthetic_forge_room.js` — Synthetic Forge room shell, pitch header state, spectrogram preview, and main workspace host.
+  - `src/rooms/03_lab_donor_workshop_panels.js` — Donor Workshop spectrogram/heatmap visuals, Carrier miniatures, Gestalt/Material/Cecilia panels, expert controls, and output card.
+  - `src/rooms/04_lab_dual_donor_workbench.js` — Dual Donor A+B Assembly workbench, spectrum region editor, numeric marking, and session import/export.
+  - `src/rooms/05_lab_donor_workshop_dialog.js` — 4-mode Donor Workshop dialog shell, Workshop launcher, hearing-mode wrapper (`QGe`), and chunk exports.
+  - `src/forge/rich_transfer/01_rich_transfer_dsp.js` & `02_rich_transfer_ui.js` — Phrase Retune & Stereo Spectral Passage Implant DSP and UI.
+- **Melodic Loop / Canonical Room Decomposition (`js-018-xen-room-canonical`):**
+  - `src/rooms/canonical.js` — IIFE entry, live panning, Note Clips (`__mlNoteClip`), transport controls, and library hydration.
+  - `src/rooms/03_canonical_melodic_samples_and_export.js` — Melodic sample CRUD, bundle edits, and offline mixdown/export.
+  - `src/rooms/04_canonical_melodic_editors_and_panels.js` — Track, scale, expression, and clip parameter editors.
+  - `src/rooms/05_canonical_melodic_composer_and_canvas.js` — Interactive piano-roll/microtonal composer grid and canvas renderer.
+  - `src/rooms/06_canonical_room_controller.js` — Room controller shell, Forge carrier transfer handoff (`__f334CreateTransfer`), and chunk export.
+- **Wave Editor (W01), Decomposed Spectral Paint & Multitrack (`src/post-oct/`):**
+  - Core PCM/edit kernel (`src/post-oct/015c-xen-wave-dsp-w01.js`) sharing BS.1770 loudness, True Peak, `encodeWav`, `zeroCrossing`, and `__XenOfflinePCM` across Multitrack and Room IV.
+  - Wave Editor UI (`js-015d-xen-chunk-wave-editor-ui`) is split into three sequential slices:
+    - `src/post-oct/015d-xen-wave-ui-w01.js` — Canvas helpers, `Editor` core, pointer/selection/scratchpad, and undo/edit pipeline.
+    - `src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js` — Dialog shell, viewport/range controls, Offline FX chain & Parameter Mod, and VSync playheads.
+    - `src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js` — Send popover, preview/WAV/Multitrack export, Pitch/Time, Detail Repair, Structure Transfer, Analysis, and Project I/O.
+  - Spectral Paint (`js-015d2-xen-chunk-wave-spaint`) is organized into four sequential domain slices:
+    - `src/post-oct/015d-xen-wave-spaint-w01.js` — Constants, icons, stamp-warp/PCM helpers, `SpectralPaint` lifecycle, toolbar/params, FX brush, and Live Harmony Grid.
+    - `src/post-oct/015d-xen-wave-spaint-donor-and-partials-w01.js` — Rhythm grid, Extract & Donor brush, and Spectral Partials editor.
+    - `src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js` — Stamp library & Perspective Warp, UI sync, Loupe audio audition, and Session/Worker/Material-Graph/Native Morph render engine.
+    - `src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js` — Brush/Morph/Star/Lift/Line/Stamp strokes, canvas visualization, fast cursor sprites/Chaos Star lens, and layer-stack bridge.
+  - Multitrack Room (`js-020b-xen-room-multitrack`) is split into two sequential modules:
+    - `src/post-oct/032-xen-room-multitrack-dsp.js` — Offline mixdown, fade envelopes, LUFS finish pass, ZIP exporter, embedded CSS, and clip subcomponents.
+    - `src/post-oct/032-xen-room-multitrack.js` — `XenMultitrackRoom` timeline workspace, transport, inspector, and room registration.
+- **Recording / Export:** Long Master Recording with chunked temporary audio storage, WAV/FLAC export, and safety fallback. Distinct from Package Station backups.
+- **Persistence:** Sessions, drum beats, instruments, EQs, and assets each have dedicated state owners across `localStorage`, IndexedDB, and OPFS. Always read JSON storage via `__xenSafeReadJsonStorage` or a guarded `try/catch`.
+- **Package Station / Eye:** Export/import user workspaces as `.xenpack` archives, inspect stored assets, and delete selectively while protecting referenced/shared assets.
+- **Visual & Diagnostic Adapters:** Startup diagnostics, Power Trace, Spectral Visuals, LCR Collector, Sound Path Inspector. Keep read-only diagnostics strictly out of the audio hot path.
 
-## Audio-Lifecycle und Runtime
+---
 
-Zustände wie `AudioContext`, `OfflineAudioContext`, `DelayNode`, `GainNode`, `AudioParam`, Echtzeit-Clock, bereits laufende Scheduled Events und App-Mount/Unmount haben unterschiedliche Lebenszyklen. Vermeide neue Loop-Timer bei jedem Render, versehentlich doppelte Subscriber und dynamisch verlorene Transient-States. Bei Firefox existiert eine dokumentierte Kurven-/Ramp-Regression. Reine JS-Syntax sagt nichts über Artefakte, Klicks, Latenz oder Pegel.
+## Checks & Balances Governance (`npm run check:arch`)
 
-## Vorsicht bei DUB03
+To keep refactoring disciplined and prevent architectural drift, `tools/arch_check.cjs` runs five independent automated auditors:
 
-Aktueller Code (`function __xenDrumEchoTimes`): Basistime in `bar*ratio` oder frei in ms, `feel=...*bar/32`, Links/Rechts-Rate, First-Tap-Offset, Clamp auf 3,9 s. Das Segmentraster wird live aus `__mlSharedDrumMachine` gelesen (fallback auf gleichmäßige 16). Die `bar=__xenDrumEchoStep()*16`-Konstruktion muss bei einem künftigen echten globalen Odd-Meter-Modell **funktional** überprüft werden. Unabhängig davon hat das bereits bestehende DUB02-Feature eigene Modi und einen eigenen Timingvertrag. Eine Metapher über universelle Musikzeit ersetzt hier keinen Test.
+1. **Runtime Safety Auditor** — zero unguarded `ResizeObserver`/`IntersectionObserver`/`MutationObserver` `.observe()` calls, zero unguarded `JSON.parse(localStorage|sessionStorage.getItem(...))` calls, and zero invalid `exponentialRampToValueAtTime(0, ...)` calls across `src/`.
+2. **Scope & Manifest Integrity Auditor** — validates every file in `source-manifest.json`, catches IIFE scope leaks in room chunks, and prevents esbuild `*2` shadowed symbol renames in `index.html`.
+3. **Monolith Size-Budget Auditor** — enforces per-file size ceilings on `src/rooms/*`, Wave Editor UI, Multitrack, and split audio/rhythm modules (<= 185 KB) plus Spectral Paint slices (<= 195 KB).
+4. **Compact Delivery Budget Auditor** — verifies the compiled single-file `index.html` stays compact under its delivery budget.
+5. **International Onboarding & Clean-UI Auditor** — keeps onboarding docs synchronized with the modular layout and guards cleaned core modules against residual German UI/error strings.
 
-`__xenNParamsPublish` begrenzt die UI/Persistence-Arbeit auf ca. 80 ms, während Audio-Parameterwert-Schreibungen unmittelbar erfolgen sollen. Verifiziere die Stelle des tatsächlichen `updateNParams`-Aufrufs und den State-Owner, bevor ein Optimierungspatch daraus eine andere Semantik macht.
+---
+
+## Navigating the Codebase
+
+- `docs/HOTSPOTS.json` maps key entry points to source files.
+- `docs/SOURCE_TREE_STATUS.json` records provenance per source file.
+- `CONTRIBUTING.md` includes a **Legacy Symbol Glossary** mapping historical short identifiers (`P`, `u`, `pe`, `Vt`, `xt`, `QGe`, etc.) to their semantic roles.
+- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readMultitrackRoom()`).
+- Before editing the large main bundle (`js-010-main-bundle`), trace the full caller and subscriber chain — React hooks and parameter owners can span multiple files in the same manifest section.
+
+---
+
+## Audio Lifecycle & Runtime Caveats
+
+- `AudioContext`, `OfflineAudioContext`, `DelayNode`, `GainNode`, `AudioParam`, real-time clocks, scheduled events, and React mount/unmount all have **independent lifecycles**.
+- Avoid allocating new timers on every render, leaking duplicate subscribers, or losing transient audio state across room switches.
+- **Firefox ramp caveat:** Firefox has a documented `AudioParam` curve/ramp regression — always verify audible transitions rather than relying on JS syntax checks alone.
+- **Guard DOM Observers:** Every `ResizeObserver` / `IntersectionObserver` `.observe()` call must validate `typeof ...Observer === 'function'` and `target instanceof Element` (or use `__xenObserveElement` / `__xenObserveResize` from `src/startup/02_runtime_hygiene.js`; enforced by `npm run check:arch`).
+
+---
+
+## Caution Around DUB03 & Parameter Throttling
+
+- **DUB03 (`function __xenDrumEchoTimes`):** Base time runs in `bar * ratio` or free ms (`feel = ... * bar / 32`, L/R rate, first-tap offset, clamped to 3.9 s). The segment grid is read live from `__mlSharedDrumMachine` (fallback: uniform 16). Any future global odd-meter model must functionally test `bar = __xenDrumEchoStep() * 16`. The parallel DUB02 feature retains its own modes and timing contract.
+- **`__xenNParamsPublish`:** Throttles UI/persistence updates to ~80 ms while audio `AudioParam` writes remain immediate. Verify the actual `updateNParams` call site and state owner before changing throttling semantics.

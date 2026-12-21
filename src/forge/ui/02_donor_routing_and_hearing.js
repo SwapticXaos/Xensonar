@@ -256,7 +256,7 @@ const WGe=e=>{e.currentTarget.blur()},gA={onPointerUp:WGe,onMouseUp:e=>e.current
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function J_(e,t,n,r){return Number.isFinite(e)?Math.max(t,Math.min(n,Math.round(e))):r}function Z_({label:e,value:t,min:n,max:r,onChange:a}){return u.jsxs("label",{className:"flex items-center gap-1 rounded border border-neutral-700 bg-neutral-950/80 px-2 py-1 text-[10px] text-neutral-300",children:[u.jsx("span",{className:"uppercase tracking-[0.14em] text-neutral-500",children:e}),u.jsx("input",{type:"number",min:n,max:r,step:1,value:t,onChange:o=>{const i=o.currentTarget.value.trim();if(i==="")return;const s=Number(i);Number.isFinite(s)&&a(s)},className:"h-6 w-12 rounded border border-neutral-700 bg-black px-1.5 text-right font-mono text-[11px] text-emerald-100"})]})}
+function J_(e,t,n,r){return Number.isFinite(e)?Math.max(t,Math.min(n,Math.round(e))):r}function Z_({label:e,value:t,min:n,max:r,onChange:a}){const Digit=globalThis.__XenDigitInput;return u.jsxs("div",{className:"flex items-center gap-1 rounded border border-neutral-700 bg-neutral-950/80 px-2 py-1 text-[10px] text-neutral-300",children:[u.jsx("span",{className:"uppercase tracking-[0.14em] text-neutral-500",children:e}),Digit?u.jsx(Digit,{value:t,min:n,max:r,onChange:a,"aria-label":e,className:"h-6 min-w-[42px] text-[11px] text-emerald-100"}):u.jsx("input",{type:"number",min:n,max:r,step:1,value:t,onChange:o=>{const i=o.currentTarget.value.trim();if(i==="")return;const s=Number(i);Number.isFinite(s)&&a(s)},className:"h-6 w-12 rounded border border-neutral-700 bg-black px-1.5 text-right font-mono text-[11px] text-emerald-100"})]})}
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */

@@ -65,8 +65,8 @@ function __XenSampleRackRays({open}) {
     const button=document.querySelector('[data-xen-sample-database-trigger]');
     const rack=document.getElementById('melodic-sample-database-panel');
     const observer=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
-    if(button)observer?.observe(button);
-    if(rack)observer?.observe(rack);
+    if(button instanceof Element)observer?.observe(button);
+    if(rack instanceof Element)observer?.observe(rack);
     window.addEventListener('resize',schedule,{passive:true});
     window.addEventListener('scroll',schedule,{capture:true,passive:true});
     schedule();
@@ -177,8 +177,8 @@ function __XenComposeWiring(){
      svg.style.visibility='visible';
    };
    const schedule=()=>{if(!raf)raf=window.requestAnimationFrame(draw)};
-   const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(schedule):null;
-   for(const element of [frame,upload,preset,compose])observer?.observe(element);
+   const observer=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
+   for(const element of [frame,upload,preset,compose])if(element instanceof Element)observer?.observe(element);
    window.addEventListener('resize',schedule,{passive:true});
    schedule();
    return ()=>{if(raf)window.cancelAnimationFrame(raf);observer?.disconnect();window.removeEventListener('resize',schedule)};

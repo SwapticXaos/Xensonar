@@ -203,7 +203,7 @@ function loadSpectralRuntime(storageMap = new Map()) {
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
   ]) {
-    const code = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const code = rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : fs.readFileSync(path.join(rootDir, rel), 'utf8');
     vm.runInContext(code, sandbox, { filename: rel });
   }
   return { sandbox, storageMap };
@@ -689,7 +689,7 @@ test('Audio Scratchpad supports full Spectral Paint editing, workspace session i
   assert.deepEqual({ ...sp.stampXf }, { sx: 1, sy: 1, rot: 0, fx: 1, fy: 1 }, 'Transient stampXf resets cleanly for new motif');
 
   /* 5) Verify Wave Editor UI wires Stamp → Pad, Pad → Stamp, and Scratchpad Spectral Paint handoff */
-  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.match(uiSrc, /data-xwe-scratch-from-stamp/, 'Scratchpad must expose Stamp → Pad button');
   assert.match(uiSrc, /data-xwe-scratch-to-stamp/, 'Scratchpad must expose Pad → Stamp button');
   assert.match(uiSrc, /canvasOwners\.set\(this\.scratchCanvas,this\)/, 'Scratchpad canvas must register in canvasOwners for live spectral preview');

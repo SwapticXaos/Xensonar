@@ -13,5 +13,9 @@ if(!Object.hasOwn(globalThis,'__XenPackageStation4')){
 }
 // Stop before ANY application initializer during restore. Normal boot performs only two key reads.
 let __xenRestoredWorkspace4=null;
-if(localStorage.getItem('xensonar:package-station:v4:recovery')||localStorage.getItem('xensonar:package-station:v4:runtime'))
+let __xenNeedsPackageBoot=false;
+try{
+ __xenNeedsPackageBoot=Boolean(localStorage.getItem('xensonar:package-station:v4:recovery')||localStorage.getItem('xensonar:package-station:v4:runtime'));
+}catch{__xenNeedsPackageBoot=false}
+if(__xenNeedsPackageBoot)
  __xenRestoredWorkspace4=await __xenPackageStation4().boot();

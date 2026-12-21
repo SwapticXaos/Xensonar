@@ -22,9 +22,11 @@ function __mlCustomDefinition(input) {
   return result;
 }
 function __mlCustomList() {
-  const text=localStorage.getItem(__mlCustomStorageKey)||'[]';
+  let text='[]';
+  try{text=localStorage.getItem(__mlCustomStorageKey)||'[]';}catch{return [];}
   if (text===__mlCustomStoredText) return __mlCustomStoredEntries;
-  const entries=JSON.parse(text);
+  let entries;
+  try{entries=JSON.parse(text);}catch{return [];}
   if (!Array.isArray(entries)||entries.length>48) throw Error('Invalid custom instrument library');
   const seen=new Set();
   const next=entries.map(entry=>{

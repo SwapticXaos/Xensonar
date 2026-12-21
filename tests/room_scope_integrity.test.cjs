@@ -59,13 +59,19 @@ function splitAtMainIife(filePath) {
 test('xen-room-lab: zero unbound references in extracted modules trapped inside lab.js IIFE', () => {
   const sec = MANIFEST.sources.find(s => s.id === 'js-019-xen-room-lab');
   assert.ok(sec, 'js-019-xen-room-lab section must exist');
-  const preFiles = sec.files.slice(0, -1);
-  const mainFile = sec.files[sec.files.length - 1];
-  const { before, iife } = splitAtMainIife(mainFile);
+  const mainIdx = sec.files.indexOf('src/rooms/lab.js');
+  assert.notEqual(mainIdx, -1, 'src/rooms/lab.js must exist in js-019-xen-room-lab');
+  const preFiles = sec.files.slice(0, mainIdx);
+  const postFiles = sec.files.slice(mainIdx + 1);
+  const { before, iife: labIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
     ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
     before,
   ].join('\n;\n');
+  const iife = [
+    labIifeHead,
+    ...postFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+  ].join('\n');
 
   const trapped = findTrappedIifeReferences(preCode, iife);
   assert.deepEqual(
@@ -78,13 +84,19 @@ test('xen-room-lab: zero unbound references in extracted modules trapped inside 
 test('xen-room-canonical: zero unbound references in extracted modules trapped inside canonical.js IIFE', () => {
   const sec = MANIFEST.sources.find(s => s.id === 'js-018-xen-room-canonical');
   assert.ok(sec, 'js-018-xen-room-canonical section must exist');
-  const preFiles = sec.files.slice(0, -1);
-  const mainFile = sec.files[sec.files.length - 1];
-  const { before, iife } = splitAtMainIife(mainFile);
+  const mainIdx = sec.files.indexOf('src/rooms/canonical.js');
+  assert.notEqual(mainIdx, -1, 'src/rooms/canonical.js must exist in js-018-xen-room-canonical');
+  const preFiles = sec.files.slice(0, mainIdx);
+  const postFiles = sec.files.slice(mainIdx + 1);
+  const { before, iife: canonicalIifeHead } = splitAtMainIife(sec.files[mainIdx]);
   const preCode = [
     ...preFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
     before,
   ].join('\n;\n');
+  const iife = [
+    canonicalIifeHead,
+    ...postFiles.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')),
+  ].join('\n');
 
   const trapped = findTrappedIifeReferences(preCode, iife);
   assert.deepEqual(
@@ -180,10 +192,10 @@ test('built index.html contains zero esbuild shadowing renames for hoisted room 
 });
 
 test('__F341UseWorkshopVisuals guards ResizeObserver.observe against null canvas refs across Workshop mode switches', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'src/rooms/03_lab_donor_workshop_panels.js'), 'utf8');
   const start = src.indexOf('function __F341UseWorkshopVisuals(');
   const end = src.indexOf('function __f35623WorkbenchCanvasInteractions(', start);
-  assert.ok(start !== -1 && end !== -1, '__F341UseWorkshopVisuals must exist in src/rooms/lab.js');
+  assert.ok(start !== -1 && end !== -1, '__F341UseWorkshopVisuals must exist in src/rooms/03_lab_donor_workshop_panels.js');
   const fnSrc = src.slice(start, end);
   assert.equal(
     fnSrc.includes('obs?.observe(canvas.current)'),
@@ -192,5 +204,64 @@ test('__F341UseWorkshopVisuals guards ResizeObserver.observe against null canvas
   );
   assert.ok(fnSrc.includes('node instanceof Element'), 'Main spectrogram ResizeObserver must guard node instanceof Element');
   assert.ok(fnSrc.includes('workshopMode'), '__F341UseWorkshopVisuals must re-sync observers when workshopMode changes');
+  assert.equal(src.includes('function __F353RecipePanel('), false, 'Dead __F353RecipePanel must stay removed');
 });
+
+test('room and UI ResizeObserver/IntersectionObserver sites guard targets with instanceof Element', () => {
+  const checks = [
+    ['src/rooms/00_empty_audio_p32.js', 'emptyHost instanceof Element'],
+    ['src/rooms/00_forge_rack_presentation.js', 'rack instanceof Element'],
+    ['src/rooms/02_canonical_import_and_compose_dialogs.js', 'element instanceof Element'],
+    ['src/rooms/nodal.js', 'canvas.current instanceof Element'],
+    ['src/quickrack/equalizer/eq-ui.js', 'row instanceof Element'],
+    ['src/rooms/03_lab_donor_workshop_panels.js', 'node instanceof Element'],
+    ['src/rooms/04_lab_dual_donor_workbench.js', 'canvas.current instanceof Element'],
+    ['src/rooms/05_lab_donor_workshop_dialog.js', 'header instanceof Element'],
+  ];
+  for (const [relPath, expectedGuard] of checks) {
+    const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+    assert.ok(src.includes(expectedGuard), `${relPath} must contain observer Element guard "${expectedGuard}"`);
+  }
+});
+
+test('forge engine init loadPresets survives corrupted or restricted localStorage', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/forge/99_forge_engines_init.js'), 'utf8');
+  const m = src.match(/loadPresets\(\)\{[^\n]+\}/);
+  assert.ok(m, 'loadPresets method must exist in src/forge/99_forge_engines_init.js');
+
+  const methodSrc = m[0].replace(/,\s*$/, '');
+  const runWithStorage = (localStorage) => {
+    const ctx = vm.createContext({ localStorage, JSON, Array });
+    return JSON.parse(JSON.stringify(vm.runInContext(`({ ${methodSrc} }).loadPresets()`, ctx)));
+  };
+
+  assert.deepEqual(runWithStorage({ getItem: () => '{broken json' }), []);
+  assert.deepEqual(runWithStorage({ getItem: () => '{"not":"array"}' }), []);
+  assert.deepEqual(runWithStorage({ getItem: () => { throw new Error('SecurityError'); } }), []);
+  assert.deepEqual(runWithStorage({ getItem: () => '[{"id":"p1"}]' }), [{ id: 'p1' }]);
+});
+
+test('cross-module __ForgePassageImplant references are safely guarded against missing load order', () => {
+  const auditionSrc = fs.readFileSync(path.join(ROOT, 'src/forge_and_melodic/10_audition_and_persistence.js'), 'utf8');
+  const profilesSrc = fs.readFileSync(path.join(ROOT, 'src/app/forge/04_profiles_and_body_models.js'), 'utf8');
+  assert.ok(
+    auditionSrc.includes("typeof __ForgePassageImplant!=='undefined'"),
+    '10_audition_and_persistence.js must guard __ForgePassageImplant with typeof'
+  );
+  assert.ok(
+    profilesSrc.includes("typeof __ForgePassageImplant!=='undefined'"),
+    '04_profiles_and_body_models.js must guard __ForgePassageImplant with typeof'
+  );
+});
+
+test('international onboarding documentation and English worker diagnostics are intact', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const contributing = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  const enginesInit = fs.readFileSync(path.join(ROOT, 'src/forge/99_forge_engines_init.js'), 'utf8');
+  assert.ok(readme.includes('## Quick Start') && readme.includes('## Architecture at a Glance'), 'README.md must provide English Quick Start and Architecture overview');
+  assert.ok(contributing.includes('Legacy Symbol Glossary') && contributing.includes('Hot / Warm / Cold'), 'CONTRIBUTING.md must include symbol glossary and performance contract');
+  assert.equal(enginesInit.includes('Offline-Berechnung abgebrochen.'), false, 'Hybrid worker abort message should be English');
+});
+
+
 

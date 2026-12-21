@@ -295,7 +295,7 @@ function loadFullWaveHarness({ totalSec = 2.0, maskStartSec = 0.25, maskDurSec =
     'src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js',
     'src/post-oct/015d-xen-wave-ui-w01.js',
   ]) {
-    const code = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const code = rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : rel === 'src/post-oct/015d-xen-wave-ui-w01.js' ? require('./helpers/load_section.cjs').readWaveUiMain() : fs.readFileSync(path.join(rootDir, rel), 'utf8');
     vm.runInContext(code, sandbox, { filename: rel });
   }
   /* Execute real FLAC worker script in-process so tests verify genuine FLAC bitstream encoding */

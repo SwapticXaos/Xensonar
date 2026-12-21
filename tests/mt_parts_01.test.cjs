@@ -1,7 +1,7 @@
 // MT-PARTS-01: named, coloured parts in the Multitrack. A marker may carry a colour (optional, additive data); the colour belongs to
 // the part name (same name = same colour), and shades the arrangement from its marker up to the next marker. No template.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
-const mt=fs.readFileSync(path.join(__dirname,'..','src/post-oct/032-xen-room-multitrack.js'),'utf8');
+const mt=require('./helpers/load_section.cjs').readMultitrackRoom();
 function cut(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a);assert(a>=0&&b>a,'marker '+start);return src.slice(a,b)}
 const P=new Function(cut(mt,'const PART_COLORS=','\n',)+'\n'+cut(mt,'const partKey=','/* ---')+';return {PART_COLORS,partKey,partColors,partBands}')();
 

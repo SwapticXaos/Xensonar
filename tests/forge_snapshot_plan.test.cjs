@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const STATE_SRC = fs.readFileSync(path.join(ROOT, 'src/app/forge/05_forge_state_and_analysis.js'), 'utf8');
 const PREVIEW_SRC = fs.readFileSync(path.join(ROOT, 'src/app/forge/07_preview_cache_and_controls.js'), 'utf8');
-const LAB_SRC = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+const LAB_SRC = require('./helpers/load_section.cjs').readLabRoom();
 
 function extractSlice(src, startMarker, endMarker) {
   const start = src.indexOf(startMarker);

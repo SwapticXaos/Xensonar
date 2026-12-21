@@ -213,7 +213,7 @@ test('Spectral WASM pilot delegates makeHannSymmetric to __XenFFT.hann', () => {
 });
 
 test('Centralized worker spawning & Wave Editor shared runCoreWorkerJob contracts', () => {
-  const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.match(waveUi, /runCoreWorkerJob\s*\(/, 'Wave Editor defines shared runCoreWorkerJob');
   assert.match(waveUi, /renderDetailRepair[\s\S]{0,600}this\.runCoreWorkerJob\(/, 'renderDetailRepair routes through runCoreWorkerJob');
   assert.match(waveUi, /renderStructureTransfer[\s\S]{0,600}this\.runCoreWorkerJob\(/, 'renderStructureTransfer routes through runCoreWorkerJob');
@@ -224,7 +224,7 @@ test('Centralized worker spawning & Wave Editor shared runCoreWorkerJob contract
   const appRuntime = read('src/01_app_runtime.js');
   assert.match(appRuntime, /__XenWorker\.spawn\(src,\{name:'xensonar-record-put'\}\)/, 'IndexedDB put worker routes through __XenWorker.spawn');
 
-  const lab = read('src/rooms/lab.js');
+  const lab = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(lab, /__XenWorker\?\.trackUrl\?\.\(scriptURL\)/, 'ForgeVoices worker URL tracked via __XenWorker.trackUrl');
   assert.match(lab, /__XenWorker\.spawn\(code,\{name:'forge-pcm-view'\}\)/, 'Forge PCM measurement worker routes through __XenWorker.spawn');
 });

@@ -237,7 +237,7 @@
     if(attachedRoom&&attachedRoom!==room)reset(attachedRoom);
     if(!room)lastGeometry=[];
     resizeObs.__room=room;
-    if(room){resizeObs.observe(room);schedule()}
+    if(room instanceof Element){resizeObs.observe(room);schedule()}
     return room;
   }
   function init(){
@@ -248,12 +248,13 @@
       const previous=resizeObs.__room,room=syncRoom();
       if(room&&(room!==previous||muts.some(m=>m.type==='attributes'||(m.type==='childList'&&(m.target===room||m.target.classList?.contains('nd-legacy-card'))))))schedule();
     });
-    observer.observe(document.getElementById('root') || document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-nodal-mode','aria-expanded']});
+    const observeRoot=()=>{const t=document.getElementById('root')||document.body;if(t instanceof Node)observer.observe(t,{childList:true,subtree:true,attributes:true,attributeFilter:['data-nodal-mode','aria-expanded']})};
+    observeRoot();
     window.addEventListener('resize',schedule,{passive:true});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncRoom();schedule()}});
     syncRoom();schedule();
     window.addEventListener('pagehide',()=>{if(frame)cancelAnimationFrame(frame);scheduled=false;frame=0;observer.disconnect();resizeObs.disconnect();resizeObs.__room=null});
-    window.addEventListener('pageshow',event=>{if(event.persisted){observer.observe(document.getElementById('root') || document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-nodal-mode','aria-expanded']});syncRoom();schedule()}});
+    window.addEventListener('pageshow',event=>{if(event.persisted){observeRoot();syncRoom();schedule()}});
   }
   window.__xenNodalShellGeometryT2=Object.freeze({version:'T3-geometry-clearance-V3',refresh:schedule,inspect:()=>lastGeometry.slice()});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

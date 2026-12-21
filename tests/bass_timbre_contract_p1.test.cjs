@@ -21,7 +21,7 @@ test('legacy without an explicit timbre does not silently import current workben
  const x=fixture();assert.equal(x.patch(null),null);assert.deepEqual(JSON.parse(JSON.stringify(x.patch(expected))),expected);
 });
 test('bass library save and load paths own timbre; selecting a named clip restores the sound',()=>{
- const code=read('rhythm/02_bass_and_rack.js');
+ const code=require('./helpers/load_section.cjs').readBassAndRack();
  assert.match(code,/function Pce\([^]*?__xenBassTimbreCapture/);
  assert.match(code,/function Ice\([^]*?__xenBassTimbreCapture/);
  assert.match(code,/handleSelectBassClip:[^]*?__xenBassTimbrePatch\(ee\.timbre\)/);
@@ -32,7 +32,7 @@ test('import fingerprints distinguish identical notes with different timbres',()
  assert.match(p,/timbre:/);assert.match(p,/JSON\.stringify\(t\.timbre/);
 });
 test('real Bass Save As/Update helpers write a complete canonical sound record',()=>{
- const x=fixture(),src=read('rhythm/02_bass_and_rack.js'),start=src.indexOf('function Pce('),end=src.indexOf('function Ece(',start);
+ const x=fixture(),src=require('./helpers/load_section.cjs').readBassAndRack(),start=src.indexOf('function Pce('),end=src.indexOf('function Ece(',start);
  assert.ok(start>=0&&end>start);
  x.__store={clips:[],order:[]};
  x.sc=()=>x.__store;x.Pr=v=>structuredClone(v);x.Kle=v=>({...structuredClone(v),id:'new-bass'});

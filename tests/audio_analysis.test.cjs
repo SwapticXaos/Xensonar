@@ -49,7 +49,7 @@ test('level does not matter (a −54 dB recording reads like a loud one); invali
  const bad=loud.slice();bad[1234]=NaN;assert.throws(()=>run(bad),/invalid audio data/);
 });
 test('the pitch-line extractor moved here still serves the Forge: lab.js calls it by name with the Forge tools and it finds 220 Hz',()=>{
- const lab=src('rooms/lab.js');assert.ok(!/function __audioCarrierAnalysisFactory\(/.test(lab),'lab.js no longer owns it');assert.ok(lab.includes('__audioCarrierAnalysisFactory(tools)'),'lab.js still calls it');
+ const lab=require('./helpers/load_section.cjs').readLabRoom();assert.ok(!/function __audioCarrierAnalysisFactory\(/.test(lab),'lab.js no longer owns it');assert.ok(lab.includes('__audioCarrierAnalysisFactory(tools)'),'lab.js still calls it');
  const f=new Function(extract(src('forge/dsp/02_gestalt_tools.js'),'__forgeGestaltToolsFactory')+'\n'+extract(file,'__audioCarrierAnalysisFactory')+'\nreturn __audioCarrierAnalysisFactory(__forgeGestaltToolsFactory(Math.PI*2,{resamplingPhases:64},(v,a,b)=>Math.max(a,Math.min(b,v))));')();
  const x=new Float32Array(44100*2);for(let i=0;i<x.length;i++)x[i]=.5*Math.sin(2*Math.PI*220*i/44100)+.2*Math.sin(2*Math.PI*440*i/44100);
  const r=f.analyze({samples:x,sampleRate:44100});assert.equal(r.notes.length,1);assert.ok(Math.abs(r.notes[0].pitchHz[10]-220)<1,'pitch '+r.notes[0].pitchHz[10]);

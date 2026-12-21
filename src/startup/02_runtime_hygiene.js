@@ -17,7 +17,7 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
 
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
-  if(signal?.aborted){reject(new DOMException('Abgebrochen','AbortError'));return}
+  if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
   let worker=null,url=null,disposeWorker=null,timer=null,settled=false;
   const done=(error,result)=>{
    if(settled)return;
@@ -31,7 +31,7 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
    }
    error?reject(error):resolve(result);
   };
-  const abort=()=>done(new DOMException('Abgebrochen','AbortError'));
+  const abort=()=>done(new DOMException('Aborted','AbortError'));
   try{
    const fullCode=(typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'')+code;
    if(typeof globalThis.__XenWorker?.spawn==='function'){
@@ -62,9 +62,9 @@ const __xenStorageAlerts=(()=>{
  let banner=null;
  function summarize(source,detail){
   const quota=/quota/i.test(String(detail?.name||'')+' '+String(detail?.message||detail||''));
-  const raw=typeof detail==='string'?detail:(detail?.message||detail?.reason||detail?.name||'Unbekannter Speicherfehler');
-  const title=source==='root-follow'?'Root-Follow-Speicher blockiert':'Material-Speicherfehler';
-  const hint=quota?'Browserspeicher ist voll (Quota). Arbeitsstand am besten direkt über die Paketstation sichern.':String(raw);
+  const raw=typeof detail==='string'?detail:(detail?.message||detail?.reason||detail?.name||'Unknown storage error');
+  const title=source==='root-follow'?'Root Follow storage blocked':'Material storage error';
+  const hint=quota?'Browser storage quota exceeded. Export your workspace via Package Station to preserve work.':String(raw);
   return {source,title,hint,quota,at:Date.now(),detail:detail??null};
  }
  function dismiss(){if(banner){try{banner.remove()}catch{}banner=null}}
@@ -79,7 +79,7 @@ const __xenStorageAlerts=(()=>{
    const body=document.createElement('div');body.style.cssText='flex:1;min-width:0';
    const strong=document.createElement('div');strong.style.cssText='font-weight:650;color:#ffb8a6;margin-bottom:2px';
    const msg=document.createElement('div');msg.style.cssText='color:#f5dad3;overflow-wrap:anywhere';
-   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Speicherhinweis schließen');
+   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Dismiss storage notice');
    close.style.cssText='flex:0 0 auto;border:1px solid #7d4640;background:#2f1b1e;color:#ffd4c9;border-radius:6px;width:24px;height:24px;cursor:pointer;line-height:1;font-size:15px;padding:0';
    close.addEventListener('click',dismiss);
    body.append(strong,msg);banner.append(body,close);document.body.append(banner);
@@ -304,9 +304,91 @@ const __xenCoreContracts=typeof __XenTs_coreContracts!=='undefined'
   })
  :null;
 
+/**
+ * Safely attaches a ResizeObserver / IntersectionObserver / MutationObserver
+ * to a DOM target only when `target instanceof Element`, preventing the classic
+ * `ResizeObserver.observe: Argument 1 is not an object` crash during room/mode switches.
+ */
+function __xenObserveElement(observer,target,options){
+ if(!observer||typeof observer.observe!=='function')return false;
+ if(!target||typeof target!=='object'||(typeof Element!=='undefined'&&!(target instanceof Element)))return false;
+ try{
+  if(options!==undefined)observer.observe(target,options);
+  else observer.observe(target);
+  return true;
+ }catch{return false}
+}
+
+/**
+ * Creates a guarded ResizeObserver watching one or more optional Element targets.
+ * Returns a `{ observer, disconnect }` handle that is always safe to call in cleanups.
+ */
+function __xenObserveResize(targets,callback){
+ const noop=Object.freeze({observer:null,disconnect(){}});
+ if(typeof ResizeObserver!=='function'||typeof callback!=='function')return noop;
+ const list=Array.isArray(targets)?targets:[targets];
+ let observer=null;
+ try{observer=new ResizeObserver(callback)}catch{return noop}
+ let attached=0;
+ for(const node of list){
+  if(__xenObserveElement(observer,node))attached+=1;
+ }
+ if(!attached){
+  try{observer.disconnect()}catch{}
+  return noop;
+ }
+ return {observer,disconnect(){try{observer.disconnect()}catch{}}};
+}
+
+/**
+ * Safely attaches a MutationObserver to a DOM Node only when `target instanceof Node`
+ * (or any object in Node.js mock-DOM tests where `Node` is undefined).
+ */
+function __xenObserveNode(observer,target,options){
+ if(!observer||typeof observer.observe!=='function')return false;
+ if(!target||typeof target!=='object'||(typeof Node!=='undefined'&&!(target instanceof Node)))return false;
+ try{
+  if(options!==undefined)observer.observe(target,options);
+  else observer.observe(target);
+  return true;
+ }catch{return false}
+}
+
+/**
+ * Safely reads and JSON-parses a localStorage/sessionStorage key, returning `fallback`
+ * on restricted storage (SecurityError) or corrupted JSON.
+ */
+function __xenSafeReadJsonStorage(key,fallback=null,storage){
+ try{
+  const store=storage||(typeof window!=='undefined'?window.localStorage:globalThis.localStorage);
+  if(!store||typeof store.getItem!=='function')return fallback;
+  const raw=store.getItem(key);
+  if(!raw)return fallback;
+  return JSON.parse(raw);
+ }catch{return fallback}
+}
+
+/**
+ * Safely writes a string value to localStorage/sessionStorage, returning true on
+ * success and false on QuotaExceededError / SecurityError.
+ */
+function __xenSafeWriteStorage(key,value,storage){
+ try{
+  const store=storage||(typeof window!=='undefined'?window.localStorage:globalThis.localStorage);
+  if(!store||typeof store.setItem!=='function')return false;
+  store.setItem(key,String(value));
+  return true;
+ }catch{return false}
+}
+
 globalThis.__XenStorageAlerts=__xenStorageAlerts;
 globalThis.__XenRoomBus=__xenRoomBus;
 globalThis.__XenVisualClock=__xenVisualClock;
+globalThis.__xenObserveElement=__xenObserveElement;
+globalThis.__xenObserveNode=__xenObserveNode;
+globalThis.__xenObserveResize=__xenObserveResize;
+globalThis.__xenSafeReadJsonStorage=__xenSafeReadJsonStorage;
+globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
 

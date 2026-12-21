@@ -94,7 +94,7 @@ function loadWaveUiEnv(storedPrefs = null) {
     'src/post-oct/015-xen-wave-editor-w01-modules.js',
     'src/post-oct/015d-xen-wave-ui-w01.js',
   ]) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
+    vm.runInContext(rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : rel === 'src/post-oct/015d-xen-wave-ui-w01.js' ? require('./helpers/load_section.cjs').readWaveUiMain() : fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
   }
   return ctx;
 }
@@ -139,7 +139,7 @@ function loadSpaintEnv() {
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
   ]) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
+    vm.runInContext(rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : rel === 'src/post-oct/015d-xen-wave-ui-w01.js' ? require('./helpers/load_section.cjs').readWaveUiMain() : fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
   }
   return ctx;
 }
@@ -285,11 +285,11 @@ test('Enter toggles Play/Loop without key-repeat; Space NEVER triggers playback 
   detach();
 
   // Also confirm Multitrack room and Spectral Forge (lab.js FWe + Donor Workbench) guards
-  const mtSrc = fs.readFileSync(path.join(ROOT, 'src/post-oct/032-xen-room-multitrack.js'), 'utf8');
+  const mtSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
   assert.match(mtSrc, /if\(e\.key===' '\)\{e\.preventDefault\(\);if\(e\.repeat\)return;/, 'Multitrack Space handler ignores e.repeat');
-  const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(labSrc, /if\(event\.key===' '\|\|event\.code==='Space'\)\{if\(globalThis\.__XenWaveUIW01\?\.anyOpen\?\.\(\)\)\{event\.preventDefault\(\);return;\}event\.preventDefault\(\);if\(event\.repeat\)return;/, 'Spectral Forge FWe blocks Space when Wave Editor is open and ignores event.repeat');
-  assert.match(labSrc, /if\(\(e\.key===' '\|\|e\.code==='Space'\)&&e\.target===dialog\.current\)\{e\.preventDefault\(\);if\(e\.repeat\)return;/, 'Donor Workbench Space handler ignores e.repeat');
+  assert.match(labSrc, /if\s*\(\(e\.key\s*===\s*['"] ['"]\s*\|\|\s*e\.code\s*===\s*['"]Space['"]\)\s*&&\s*e\.target\s*===\s*dialog\.current\)\s*\{\s*e\.preventDefault\(\);\s*if\s*\(e\.repeat\)\s*return;/, 'Donor Workbench Space handler ignores e.repeat');
 });
 
 test('Stereo & Mono Space-Hold: symmetric peeking crescent across L top, horizon, R bottom, Mono edges; Stamp shrinks past 50%; overhang clicks paint cleanly; Space never plays', () => {
@@ -553,7 +553,7 @@ test('Timbre Pen sits adjacent to Extract Timbre & Donor Brush and captures both
 });
 
 test('Forge UP button scrolls to Snap row when Wave Editor is expanded and skips hidden Collapse Synth Lab when collapsed', () => {
-  const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const cssSrc = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');
 
   // Extract __forgeIsVisibleTarget and __forgeScrollUp cleanly for isolated execution

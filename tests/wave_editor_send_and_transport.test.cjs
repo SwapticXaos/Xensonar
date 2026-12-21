@@ -390,7 +390,7 @@ function loadWaveUiHarness({ maskStartSec = 1, maskDurSec = 2, totalSec = 12, ma
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
 
-  const code = fs.readFileSync(path.join(process.cwd(), 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const code = require('./helpers/load_section.cjs').readWaveUiMain();
   vm.runInNewContext(code, sandbox, { filename: '015d-xen-wave-ui-w01.js' });
 
   sandbox.__XenWaveUIW01.attach({
@@ -619,7 +619,7 @@ test('Morph tool restores vertical ns-resize cursor on bottom edge and advertise
   assert.ok(morphHideIdx > 0, 'Morph star cursor:none rule exists');
   assert.ok(resizeOverrideIdx > morphHideIdx, 'workspace-edge ns-resize rule comes AFTER Morph cursor:none rule to win CSS cascade');
 
-  const spaintCode = fs.readFileSync(path.join(process.cwd(), 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+  const spaintCode = require('./helpers/load_section.cjs').readSpaintMain();
   assert.match(spaintCode, /Double-click here to change cursor style/, 'Morph/Move tooltips include Double-click here to change cursor style');
   assert.match(spaintCode, /const onResizeEdge=canvas\.dataset\.xweWorkspaceEdge==='true'&&!this\.stroke;/, 'syncMorphStarCursor yields when hovering bottom resize edge');
   assert.match(spaintCode, /const show=!!\(this\.hover&&this\.painting\(\)&&!onResizeEdge&&this\.spectral\(\)&&ed\.overlay&&doc&&canvas\);/, 'GPU cursor layer hides star reticle on bottom resize edge');
@@ -667,7 +667,7 @@ test('seekToSec stays strictly bounded inside purple mask, plays to file end out
   assert.equal(ed.transport.endFrame, 12000, 'Playing from clicked position with no purple mask plays to end of file');
 
   /* 6) Verify Taktometer strip in lab.js stays clickable even when !visible (no purple mask) */
-  const labSrc = fs.readFileSync(path.join(process.cwd(), 'src/rooms/lab.js'), 'utf8') + '\n' + fs.readFileSync(path.join(process.cwd(), 'src/rooms/02_lab_meter_and_parts.js'), 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(labSrc, /'data-xwe-meter-visible':String\(!!visible\)/, 'Taktometer exposes visibility data attribute');
   assert.doesNotMatch(labSrc, /visibility:'hidden',pointerEvents:'none'/, 'Taktometer must NOT disable pointer-events when hidden');
   assert.match(labSrc, /if\(disabled\|\|!onSeek\)return;const rect=el\.getBoundingClientRect\(\)/, 'Taktometer click-to-play fires even when bar meter is hidden');

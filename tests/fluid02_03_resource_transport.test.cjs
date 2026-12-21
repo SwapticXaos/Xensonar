@@ -453,7 +453,7 @@ test('FLUID-02 & FLUID-03 source contracts: ShellComponent enables asyncLargePcm
   const hostH = fs.readFileSync(path.join(ROOT, 'native/desktop/Source/NativeAudioHost.h'), 'utf8');
   const hostCpp = fs.readFileSync(path.join(ROOT, 'native/desktop/Source/NativeAudioHost.cpp'), 'utf8');
   const dspSrc = fs.readFileSync(path.join(ROOT, 'src/audio/00_dsp_primitives.js'), 'utf8');
-  const mtSrc = fs.readFileSync(path.join(ROOT, 'src/post-oct/032-xen-room-multitrack.js'), 'utf8');
+  const mtSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
   const forgePreviewSrc = fs.readFileSync(path.join(ROOT, 'src/app/forge/07_preview_cache_and_controls.js'), 'utf8');
 
   assert.match(shellCpp, /asyncLargePcm:\s*true/, 'ShellComponent.cpp enables asyncLargePcm: true by default');
@@ -483,7 +483,7 @@ test('FLUID-02 & FLUID-03 source contracts: ShellComponent enables asyncLargePcm
   const hybridSrc = fs.readFileSync(path.join(ROOT, 'src/forge/hybrid/07_render_adapters.js'), 'utf8');
   const fractaliaSrc = fs.readFileSync(path.join(ROOT, 'src/forge/fractalia/03_instrument.js'), 'utf8');
   const emiliaSrc = fs.readFileSync(path.join(ROOT, 'src/forge/emilia/01_nodal_carrier.js'), 'utf8');
-  const canonicalSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/canonical.js'), 'utf8');
+  const canonicalSrc = require('./helpers/load_section.cjs').readCanonicalRoom();
   assert.match(drumBodiesSrc, /__xenSealAudioBuffer/, 'Live drum bodies seal immutable compiled buffers');
   assert.match(entrophonSrc, /__xenSealAudioBuffer/, 'Entrophon seals rendered melodic & preview buffers');
   assert.match(dieterSrc, /__xenSealAudioBuffer/, 'Pure Dieter seals finished rendered buffers');

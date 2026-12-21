@@ -133,7 +133,7 @@ test('Spectral Paint fixed-PCM Morph Push live preview correlates strongly with 
 });
 
 test('SpectralPaint livePreviewState couples warp cache to session revision and base spectrogram completion', () => {
-  const spaintSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   const e2eSrc = fs.readFileSync('tests/e2e/wave_spectral_paint.cjs', 'utf8');
 
   // Verify revision-coupling implementation in SpectralPaint

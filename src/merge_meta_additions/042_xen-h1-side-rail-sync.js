@@ -8,7 +8,7 @@
   if(strip!==watched){
    if(observer)observer.disconnect();
    watched=strip;
-   if(typeof ResizeObserver==='function'){
+   if(typeof ResizeObserver==='function'&&strip instanceof Element){
     observer=new ResizeObserver(queue);observer.observe(strip);
    }
   }

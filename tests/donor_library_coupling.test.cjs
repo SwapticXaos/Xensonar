@@ -61,7 +61,7 @@ function makeEl(tag, attrs = {}) {
 }
 
 function loadSpectralPaint(windowStub) {
-  const code = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const code = require('./helpers/load_section.cjs').readSpaintMain();
   const coreCode = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-core-w01.js', 'utf8');
   const ctx = {
     window: windowStub,

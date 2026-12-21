@@ -1,7 +1,7 @@
 // MTW-02: clip fades of Room IV. Shapes (linear / equal power / S), the position-accurate level of a voice that is only a part of a clip,
 // and the promise that clips without fades and whole clips with linear fades are scheduled exactly as before.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
-const mt=fs.readFileSync(path.join(__dirname,'..','src/post-oct/032-xen-room-multitrack.js'),'utf8');
+const mt=require('./helpers/load_section.cjs').readMultitrackRoom();
 function cut(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a);assert(a>=0&&b>a,'marker '+start);return src.slice(a,b)}
 const pre="const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));const num=(v,d)=>Number.isFinite(Number(v))?Number(v):d;const uid=p=>p+'-x';";
 const api=new Function(pre+cut(mt,'const FADE=Object.freeze','function sanitize(raw,liveBpm)')+';return {FADE,fadeGeo,fadeLevel,clipEnvelope,sanitizeClip}')();

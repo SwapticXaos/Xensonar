@@ -86,7 +86,7 @@ function cce({clip:e,editable:t=!1,selectedEventId:n="",selectedEventIds:selIds=
    if(!cv)return;
    const onResize=()=>{widthRef.current=cv.clientWidth||cv.getBoundingClientRect().width||0};
    let ro=null;
-   if(typeof ResizeObserver==='function'){ro=new ResizeObserver(onResize);ro.observe(cv)}
+   if(typeof ResizeObserver==='function'&&cv instanceof Element){ro=new ResizeObserver(onResize);ro.observe(cv)}
    window.addEventListener('resize',onResize,{passive:true});
    return()=>{ro?.disconnect();window.removeEventListener('resize',onResize)};
   },[refreshBassPlayheadDom,e.events,laneMode]);

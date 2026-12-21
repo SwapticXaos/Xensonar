@@ -257,7 +257,7 @@ test('Structure Transfer is registered in source-manifest.json and wired into Wa
   assert.ok(dspChunk, 'js-015c-xen-chunk-wave-editor-dsp exists');
   assert.ok(dspChunk.files.includes('src/post-oct/015c-xen-wave-structure-w01.js'), 'structure DSP registered in manifest');
 
-  const uiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.ok(uiSrc.includes('buildStructureTransfer()'), 'buildStructureTransfer mounted');
   assert.ok(uiSrc.includes('buildStructureRibbon()'), 'buildStructureRibbon defined');
   assert.ok(uiSrc.includes('captureStructureBlueprint()'), 'dedicated blueprint capture slot defined');
@@ -265,7 +265,7 @@ test('Structure Transfer is registered in source-manifest.json and wired into Wa
   assert.ok(uiSrc.includes('data-xwe-structure-trigger'), 'Edit Audio Structure trigger button exists');
   assert.ok(uiSrc.includes('Structure Transfer (Clipboard → Selection)'), 'context menu item exists');
 
-  const spaintSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+  const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   assert.ok(spaintSrc.includes("['structure','','Extract Structure"), 'structure tool icon registered in top Wave toolbar');
   assert.ok(spaintSrc.includes("this.tool!=='structure'"), 'structure tool does not hijack Wave/Spectrum selection dragging');
 });

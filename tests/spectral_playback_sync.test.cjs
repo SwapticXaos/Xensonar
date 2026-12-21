@@ -124,7 +124,7 @@ function createHarness() {
   sandbox.self = sandbox;
 
   const coreSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-spaint-core-w01.js'), 'utf8');
-  const paintSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-spaint-w01.js'), 'utf8');
+  const paintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   vm.runInNewContext(coreSrc, sandbox, { filename: '015d-xen-wave-spaint-core-w01.js' });
   vm.runInNewContext(paintSrc, sandbox, { filename: '015d-xen-wave-spaint-w01.js' });
 
@@ -397,9 +397,9 @@ test('endStroke bounds undoStack memory past 96 MB while keeping >= 6 undoable s
 });
 
 test('audio-visual sync contracts are wired across WaveEditor, Forge Loop player, and Lab controls', () => {
-  const waveUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-ui-w01.js'), 'utf8');
+  const waveUiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   const forgeUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'forge', 'editor', '07_composition_and_preview_ui.js'), 'utf8');
-  const labSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'rooms', 'lab.js'), 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
 
   // 1) WaveEditor caches AudioBuffer by previewRev, awaits ensureRendered on Play and Preview FX, and supports live hot-swap
   assert.match(waveUiSrc, /bc\.previewRev===previewRev/, 'WaveEditor preview cache must verify previewRev');

@@ -128,7 +128,7 @@ function createPaintHarness() {
   sandbox.self = sandbox;
 
   const coreSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-spaint-core-w01.js'), 'utf8');
-  const paintSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-spaint-w01.js'), 'utf8');
+  const paintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   vm.runInNewContext(coreSrc, sandbox, { filename: '015d-xen-wave-spaint-core-w01.js' });
   vm.runInNewContext(paintSrc, sandbox, { filename: '015d-xen-wave-spaint-w01.js' });
 

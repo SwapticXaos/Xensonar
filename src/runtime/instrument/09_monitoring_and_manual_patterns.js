@@ -453,10 +453,10 @@ function __XenMasterTakeTimeline({
 
   // Keep canvas sharp on resize
   P.useEffect(()=>{
-    if(typeof ResizeObserver==="undefined")return;
+    if(typeof ResizeObserver!=="function")return;
     const ro=new ResizeObserver(()=>setCanvasTick(t=>t+1));
-    if(detailRef.current)ro.observe(detailRef.current);
-    if(overviewRef.current)ro.observe(overviewRef.current);
+    if(detailRef.current instanceof Element)ro.observe(detailRef.current);
+    if(overviewRef.current instanceof Element)ro.observe(overviewRef.current);
     return()=>ro.disconnect();
   },[]);
 

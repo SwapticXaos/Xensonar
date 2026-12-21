@@ -215,20 +215,20 @@ describe('MATERIAL-GRAPH-02: Material Store, Auto-Persistence, Cross-Room Links 
     const allMain = JSON.stringify(manifest);
     assert.ok(allMain.includes('015d-xen-wave-material-store-w01.js'), 'Material Store must be registered in source-manifest.json');
 
-    const spaintSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8') + '\n' +
+    const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain() + '\n' +
       fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js'), 'utf8');
     assert.ok(spaintSrc.includes('scheduleAutoSaveDraft('), 'SpectralPaint must auto-save clip drafts');
     assert.ok(spaintSrc.includes('tryAutoRestoreClipDraft('), 'SpectralPaint must auto-restore clip drafts');
     assert.ok(spaintSrc.includes('data-xwe-recipe-lib-drawer'), 'SpectralPaint must render the built-in Recipe Library drawer');
 
-    const waveUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+    const waveUiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
     assert.ok(waveUiSrc.includes('saveMaterialLink'), 'Wave Editor sendToMultitrack must save non-destructive Material Links');
 
     const mtSharedSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/033-xen-multitrack-shared.js'), 'utf8');
     assert.ok(mtSharedSrc.includes('materialRecipeJson'), 'Multitrack roundtrip must pass materialRecipeJson');
     assert.ok(mtSharedSrc.includes('saveMaterialLink'), 'Multitrack roundtrip apply must re-attach Material Links');
 
-    const mtRoomSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/032-xen-room-multitrack.js'), 'utf8');
+    const mtRoomSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
     assert.ok(mtRoomSrc.includes('loadMaterialLink'), 'Multitrack openClipInWave must restore linked lossless source + layers');
     assert.ok(mtRoomSrc.includes('getLinkMetaSync'), 'Multitrack clips/menu must show linked Spectral Layer counts');
   });

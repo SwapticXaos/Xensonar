@@ -275,7 +275,8 @@ const __XenSFMLP8=(()=>{
   if(!back||JSON.parse(back)?.transferId!==ticket.transferId)throw Error('compact handoff pointer not persisted');
  };
  const finalize=ticket=>{
-  const prior=JSON.parse(window.sessionStorage.getItem(OR)||'null');
+  let prior=null;
+  try{prior=JSON.parse(window.sessionStorage.getItem(OR)||'null')}catch{prior=null}
   if(prior?.transferId!==ticket.transferId||prior?.phase!=='preparing')throw Error('pending transfer was superseded during material commit');
   const committed={...ticket,phase:'ready'};
   store(committed);
@@ -583,13 +584,26 @@ function R6e(e) {
                     title: e.variant === "forge3" ? "Export the edited Forge canvas plus JSON. This is different from the raw loop in Material Intake." : "Export as WAV and JSON metadata and write to the material database",
                     children: e.variant === "forge3" ? "💾 Canvas + JSON" : "💾 Export Material"
                 }) ]
-            }), u.jsxs("label", {
+            }), u.jsxs("div", {
                 className: "flex items-center gap-1 text-[11px] text-neutral-300",
                 title: "Preview tempo. The number sets the time base; the Loop checkbox beside it determines whether the main preview repeats.",
                 children: [ u.jsx("span", {
                     className: "whitespace-nowrap",
                     children: "Tempo"
-                }), u.jsx("input", {
+                }), globalThis.__XenDigitInput ? u.jsx(globalThis.__XenDigitInput, {
+                    value: e.previewBpmInputValue,
+                    min: 20,
+                    max: 320,
+                    digits: 3,
+                    disabled: e.previewBpmDisabled,
+                    "aria-label": "Tempo BPM",
+                    onChange: n => {
+                        Number.isFinite(n) && e.updateMaterialExport({
+                            bpm: Math.max(20, Math.min(320, Math.round(n)))
+                        });
+                    },
+                    className: "h-7 w-[54px] text-[11px] text-emerald-100"
+                }) : u.jsx("input", {
                     type: "number",
                     min: 20,
                     max: 320,

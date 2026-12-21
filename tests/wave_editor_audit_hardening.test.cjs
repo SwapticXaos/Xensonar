@@ -76,7 +76,7 @@ function loadScripts(relPaths, extraGlobals = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const rel of relPaths) {
-    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const code = rel === 'src/post-oct/015d-xen-wave-ui-w01.js' ? require('./helpers/load_section.cjs').readWaveUiMain() : fs.readFileSync(path.join(ROOT, rel), 'utf8');
     vm.runInContext(code, ctx, { filename: rel });
   }
   return ctx;
@@ -411,7 +411,7 @@ test('readPreset clamps negative remapped automation frames and validates target
 });
 
 test('SpectralPaint.unmount cancels pending animation frames (frame, _lensFrame, _curFrame)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+  const src = require('./helpers/load_section.cjs').readSpaintMain();
   const idx = src.indexOf('unmount(){');
   assert.ok(idx > 0);
   const body = src.slice(idx, idx + 900);

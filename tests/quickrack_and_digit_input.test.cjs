@@ -1,0 +1,170 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+function loadDigitMath() {
+  const code = read('src/ui/11_digit_input.js');
+  const ctx = {
+    globalThis: null,
+    P: {
+      createElement() {},
+      useState: v => [typeof v === 'function' ? v() : v, () => {}],
+      useEffect() {},
+      useRef: v => ({ current: v })
+    }
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(code, ctx, { filename: 'src/ui/11_digit_input.js' });
+  return ctx.__XenDigitMath;
+}
+
+function loadQuickPressHelper() {
+  const code = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
+  const match = code.match(/function __xenQuickPressProps\([\s\S]*?\n\}/);
+  assert.ok(match, '__xenQuickPressProps helper must exist in Quick Rack module');
+  const ctx = {};
+  vm.runInNewContext(match[0] + '; this.fn = __xenQuickPressProps;', ctx);
+  return ctx.fn;
+}
+
+test('Quick Rack: __xenQuickPressProps triggers immediately on pointerdown without double-firing on click', () => {
+  const makeProps = loadQuickPressHelper();
+  const calls = [];
+  const props = makeProps(ev => calls.push({ type: ev.type, shift: !!ev.shiftKey }));
+  const btn = {};
+  let prevented = false;
+
+  // Primary mouse press fires immediately on pointerdown
+  props.onPointerDown({
+    type: 'pointerdown',
+    button: 0,
+    ctrlKey: false,
+    shiftKey: true,
+    currentTarget: btn,
+    preventDefault() { prevented = true; }
+  });
+  assert.equal(calls.length, 1, 'fires immediately on pointerdown');
+  assert.equal(calls[0].shift, true, 'preserves shift modifier on pointerdown');
+  assert.equal(prevented, true, 'prevents text selection on shift+pointerdown');
+
+  // Subsequent click from the same press must NOT double-fire
+  props.onClick({
+    type: 'click',
+    detail: 1,
+    shiftKey: true,
+    currentTarget: btn,
+    preventDefault() {}
+  });
+  assert.equal(calls.length, 1, 'subsequent click after pointerdown is deduplicated');
+
+  // Right-click (button 2) and Ctrl+click (macOS context menu) must NOT trigger
+  props.onPointerDown({ type: 'pointerdown', button: 2, ctrlKey: false, currentTarget: btn, preventDefault() {} });
+  props.onPointerDown({ type: 'pointerdown', button: 0, ctrlKey: true, currentTarget: btn, preventDefault() {} });
+  assert.equal(calls.length, 1, 'ignores right-click and ctrl-click on pointerdown');
+
+  // Keyboard activation (Enter -> click) fires cleanly even after a drag-off press
+  props.onPointerDown({ type: 'pointerdown', button: 0, ctrlKey: false, currentTarget: btn, preventDefault() {} });
+  assert.equal(calls.length, 2);
+  props.onKeyDown({ key: 'Enter', currentTarget: btn });
+  props.onClick({ type: 'click', detail: 0, currentTarget: btn, preventDefault() {} });
+  assert.equal(calls.length, 3, 'keyboard Enter activation works after prior pointerdown');
+
+  // Synthetic .click() without prior pointerdown still works
+  const freshBtn = {};
+  props.onClick({ type: 'click', detail: 0, currentTarget: freshBtn, preventDefault() {} });
+  assert.equal(calls.length, 4, 'synthetic click works cleanly');
+});
+
+test('Quick Rack: tiles, mute switches, and lane tabs are wired to pointerdown', () => {
+  const src = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
+  const uses = src.match(/\.\.\.__xenQuickPressProps\(/g) || [];
+  assert.ok(uses.length >= 3, 'Quick Rack tiles, mute row, and lane tabs all use __xenQuickPressProps');
+  assert.match(src, /className:'xen-quick-tile'[\s\S]*?\.\.\.__xenQuickPressProps\(/);
+  assert.match(src, /'data-quick-mute':kind[\s\S]*?\.\.\.__xenQuickPressProps\(/);
+  assert.doesNotMatch(src, /Mixing Desk wieder ins Quick Rack/, 'residual German Quick Rack tooltip cleaned');
+});
+
+test('Digit-slot math: invisible leading zeros, direct digit replacement, draft clamping, and place stepping', () => {
+  const M = loadDigitMath();
+
+  // Leading-zero detection: 80 in 3-digit BPM field -> slot 0 is leading zero, slots 1-2 visible
+  assert.equal(M.resolveDigits(320), 3);
+  assert.equal(M.resolveDigits(16), 2);
+  assert.equal(M.formatPadded(80, 3), '080');
+  assert.equal(M.firstSignificantIndex('080'), 1);
+  assert.equal(M.formatPadded(4, 2), '04');
+  assert.equal(M.firstSignificantIndex('04'), 1);
+
+  // Promoting leading-zero slot 0 of 80 -> 180
+  const promoteBpm = M.replaceSlot('080', 0, '1', 20, 320);
+  assert.equal(promoteBpm.nextText, '180');
+  assert.equal(promoteBpm.inRange, true);
+  assert.equal(promoteBpm.clampedValue, 180);
+  assert.equal(promoteBpm.nextSlot, 1);
+
+  // Promoting leading-zero slot 0 of 4 bars -> 14 bars
+  const promoteBars = M.replaceSlot('04', 0, '1', 1, 16);
+  assert.equal(promoteBars.nextText, '14');
+  assert.equal(promoteBars.inRange, true);
+  assert.equal(promoteBars.clampedValue, 14);
+
+  // Replacing slot 0 of 200 -> 100 never collapses 200 to 20
+  const edit200 = M.replaceSlot('200', 0, '1', 20, 320);
+  assert.equal(edit200.nextText, '100');
+  assert.equal(edit200.clampedValue, 100);
+
+  // Out-of-range intermediate draft: 190 -> typing '2' in hundreds (max=240) holds '290' draft, then '1' -> 210
+  const draftStep1 = M.replaceSlot('190', 0, '2', 20, 240);
+  assert.equal(draftStep1.nextText, '290');
+  assert.equal(draftStep1.inRange, false);
+  assert.equal(draftStep1.nextSlot, 1);
+  const draftStep2 = M.replaceSlot(draftStep1.nextText, draftStep1.nextSlot, '1', 20, 240);
+  assert.equal(draftStep2.nextText, '210');
+  assert.equal(draftStep2.inRange, true);
+  assert.equal(draftStep2.clampedValue, 210);
+
+  // Place-value stepping (hundreds / tens / ones)
+  assert.equal(M.stepAtSlot(120, 3, 0, 1, 20, 320), 220);
+  assert.equal(M.stepAtSlot(120, 3, 1, 1, 20, 320), 130);
+  assert.equal(M.stepAtSlot(120, 3, 2, -1, 20, 320), 119);
+  assert.equal(M.stepAtSlot(80, 3, 0, 1, 20, 320), 180);
+});
+
+test('Spectral Forge: Tempo, Bars, Counts use digit-slot editing; Segments unified to Counts; Morph labels in English', () => {
+  const rack = read('src/factories/ForgeTransportRack.js');
+  const zDef = read('src/forge/ui/02_donor_routing_and_hearing.js');
+  const bars = read('src/rooms/01_lab_sub_labs.js');
+  const morph = read('src/forge/editor/02_tools_and_audio_inputs.js');
+  const css = read('styles/areas/028_inline-028.css');
+
+  // Tempo, Bars, Counts wired to digit-slot input
+  assert.match(rack, /__XenDigitInput/);
+  assert.match(rack, /data-forge-tempo-digits/);
+  assert.match(rack, /digitSlots:true/);
+  assert.match(zDef, /globalThis\.__XenDigitInput/);
+  assert.match(bars, /digitSlots=false/);
+
+  // Segments unified to Counts in Spectral Forge Play Rack
+  assert.match(rack, /label:'Counts'/);
+  assert.doesNotMatch(rack, /label:'Segments'/);
+  assert.doesNotMatch(rack, /'Segments'/);
+
+  // Invisible idle leading zeros revealed on active/hover in CSS
+  assert.match(css, /\.xen-digit\.is-leading-zero\{color:transparent\}/);
+  assert.match(css, /\.xen-digit\.is-active\{/);
+
+  // Morph labels translated to English
+  assert.match(morph, /label:"Warp"/);
+  assert.match(morph, /label:"Bulge"/);
+  assert.match(morph, /label:"Pinch"/);
+  assert.match(morph, /label:"Swirl ↻"/);
+  assert.match(morph, /label:"Swirl ↺"/);
+  assert.doesNotMatch(morph, /Verziehen|Woelben|Schrumpfen|Kreisel/);
+});

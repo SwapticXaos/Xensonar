@@ -528,7 +528,7 @@ function __ForgeRackVerticalAlign(rack){
  };
  const queue=()=>{if(!frame)frame=requestAnimationFrame(measure)};
  const ro=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
- for(const el of [rack,rail,top,bottom,importAnchor,microphone,destinations].filter(Boolean))ro?.observe(el);
+ for(const el of [rack,rail,top,bottom,importAnchor,microphone,destinations])if(el instanceof Element)ro?.observe(el);
  window.addEventListener('resize',queue);
  // Listening-mode/tool changes may relocate elements without resizing them.
  window.addEventListener('xensonar:forge:listening-choice',queue);

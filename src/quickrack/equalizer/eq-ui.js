@@ -400,8 +400,8 @@ function __XenEQDock({sourceKey,owner,rowId,open,onToggle,onClose,placement='lan
      // Float *over* the heading rather than obscuring the checkbox or moving it.
      next.buttonLeft=title.right-bar.left+gap;next.buttonTop=fits?Math.max(0,(bar.height-16)/2):-12;}}
    setAnchor(old=>old&&Object.keys(next).every(key=>old[key]===next[key])?old:next)})};
-  measure();const ro=new ResizeObserver(measure);ro.observe(row);window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);
-  return()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true)};
+  measure();const ro=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;if(ro&&row instanceof Element)ro.observe(row);window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);
+  return()=>{cancelAnimationFrame(frame);ro?.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true)};
  },[rowId,placement]);
  if(!anchor)return null;
  // Left-hand instrument sources open inward (to the RIGHT of their source controls).

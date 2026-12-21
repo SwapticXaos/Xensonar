@@ -208,8 +208,8 @@ function __XenForgeRawVolumeTriangle({source,disabled=false}){
    setMaxReach(old=>old===next?old:next);
   };
   measure();
-  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(measure):null;
-  observer?.observe(rack);observer?.observe(dock);
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+  if(rack instanceof Element)observer?.observe(rack);if(dock instanceof Element)observer?.observe(dock);
   const row=rack.querySelector('.xen-forge-action-row-primary');
   row?.addEventListener('scroll',measure,{passive:true});
   addEventListener('resize',measure);

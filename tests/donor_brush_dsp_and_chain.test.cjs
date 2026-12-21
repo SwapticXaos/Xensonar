@@ -121,7 +121,7 @@ function loadSpaintEnv() {
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js'
   ]) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
+    vm.runInContext(rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
   }
   return ctx;
 }

@@ -9,7 +9,7 @@ const box={console,WeakMap,WeakSet,Map,Set,Uint32Array,window:{addEventListener(
  __XenBassGridPointer:{isActive:()=>false,move:()=>false,begin:()=>false,finish:()=>false},__XenBassGrid:{visualRows:()=>[]},
  j4:e=>({x:e.clientX,y:e.clientY})};
 vm.createContext(box);vm.runInContext(read('src/audio/avalanche.js')+'\n'+read('src/runtime/instrument/13_pointer_motion.js'),box);
-const code=read('src/rhythm/02_bass_and_rack.js'),i=code.indexOf('function due(e)'),j=code.indexOf('function mue(',i);vm.runInContext(code.slice(i,j)+'\nglobalThis.D=due;globalThis.A=__XenAvalanche;',box);
+const code=require('./helpers/load_section.cjs').readBassAndRack(),i=code.indexOf('function due(e)'),j=code.indexOf('function mue(',i);vm.runInContext(code.slice(i,j)+'\nglobalThis.D=due;globalThis.A=__XenAvalanche;',box);
 const gs={klaviatur:{KeyA:{active:true,targetHz:217.37}},wellenstart:{}},state={cursorX:250,cursorY:170};
 const e={nexusActive:true,audioCtx:ctx,gameWidth:1000,gameHeight:500,nexusRefs:{current:state,__f35640HoldState:{current:{gestures:gs}}},nexusParamsRef:{current:{}},activeGridDragStepRef:{current:null},activeGridDragStartYRef:{current:null},getVisibleGridLines:()=>[],yFromFreq:()=>170,setPlayfieldCursorInside(){},updateFocusCursor(){root++},commitResonanceCursorY:y=>(state.cursorY=y,y),spawnNexusRipple(){ripples++}};
 const style={},stage={style,getBoundingClientRect:()=>({width:1000,height:500}),parentElement:null};

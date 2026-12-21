@@ -920,7 +920,7 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   const dynCpp = read('native/graph/xg_dynamics.cpp');
   const workletCpp = read('native/graph/xg_worklet.cpp');
   const nativeWorkletsH = read('native/graph/xg_native_worklets.h');
-  const rackJs = read('src/rhythm/02_bass_and_rack.js');
+  const rackJs = require('./helpers/load_section.cjs').readBassAndRack();
 
   // 1. 32ms PLL-fed standalone clock cadence + 12ms low-priority return-IPC coalescing + outgoing analyser dedup + stats
   assert.match(hostH, /clockIntervalMs = 32\.0/);
@@ -1382,7 +1382,7 @@ test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janito
   assert.equal(pw instanceof sandbox.PeriodicWave, true);
 
   // 2. Simulate 30 seconds of stationary Melodic Loop RFL notes through the REAL Dbe() + __f49RegisterRFLNode() janitor
-  const ownSrc = read('src/audio/01_voice_and_rfl_ownership.js');
+  const ownSrc = require('./helpers/load_section.cjs').readVoiceAndRfl();
   const rflSrc = read('src/audio/02_rfl_worklet.js');
   const regFn = ownSrc.slice(ownSrc.indexOf('function __f49RegisterRFLNode'), ownSrc.indexOf('function __f49ReleaseJanitorRecord'));
   const relIdx = ownSrc.indexOf('function __f49ReleaseJanitorRecord');
@@ -1651,7 +1651,7 @@ test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33m
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
   const bassEditorJs = read('src/runtime/instrument/12_rhythm_and_bass_editor.js');
   const djStageJs = read('src/ui/07_dj_mix_stage.js');
-  const canonicalJs = read('src/rooms/canonical.js');
+  const canonicalJs = require('./helpers/load_section.cjs').readCanonicalRoom();
 
   assert.match(cmakePatch, /webkit_settings_set_enable_2d_canvas_acceleration/);
   assert.match(cmakePatch, /webkit_settings_set_enable_webgl/);
@@ -1772,10 +1772,10 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   // 4. App-wide v0.2.9 fluidity contracts
   const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
   const waveCss = read('styles/post-oct/071-xen-wave-editor-w01-css.css');
-  const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
   const compUi = read('src/forge/editor/07_composition_and_preview_ui.js');
-  const labJs = read('src/rooms/lab.js');
-  const mtJs = read('src/post-oct/032-xen-room-multitrack.js');
+  const labJs = require('./helpers/load_section.cjs').readLabRoom();
+  const mtJs = require('./helpers/load_section.cjs').readMultitrackRoom();
   const psyJs = read('src/post-oct/034-xen-room-psylab.js');
   const stemsJs = read('src/forge_and_melodic/04_render_cache_and_stems.js');
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
@@ -2022,7 +2022,7 @@ test('Chaos-Stern 2D Morph multi-core C++20 engine: xg_morph.h/.cpp, /__xen_dsp_
   const graphCmake = read('native/graph/CMakeLists.txt');
   const localSrvCpp = read('native/desktop/Source/LocalServer.cpp');
   const mainCpp = read('native/desktop/Source/Main.cpp');
-  const spaintJs = read('src/post-oct/015d-xen-wave-spaint-w01.js');
+  const spaintJs = require('./helpers/load_section.cjs').readSpaintMain();
   const spaintCoreJs = read('src/post-oct/015d-xen-wave-spaint-core-w01.js');
 
   assert.match(morphH, /bool parseMorphPayload/);
@@ -2315,8 +2315,8 @@ test('Wave Editor Desktop VST3/LV2/AU native session, offline render, browser is
   const mainCpp = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Source/Main.cpp'), 'utf8');
   const bridgeJs = fs.readFileSync(path.join(__dirname, '..', 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
   const dspJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015c-xen-wave-dsp-w01.js'), 'utf8');
-  const uiJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
-  const spaintJs = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+  const uiJs = require('./helpers/load_section.cjs').readWaveUiMain();
+  const spaintJs = require('./helpers/load_section.cjs').readSpaintMain();
 
   // 1. Native C++ contracts & safety invariants
   assert.match(audioH, /struct WavePluginRenderResult/);

@@ -217,12 +217,12 @@ function __XenStageSplit({ stage, desk }) {
     let ro = null;
     try {
       ro = new ResizeObserver(schedule);
-      for (const el of document.querySelectorAll('.xen-performance,.xen-quick-dock')) ro.observe(el);
+      for (const el of document.querySelectorAll('.xen-performance,.xen-quick-dock')) if (el instanceof Element) ro.observe(el);
       const deskEl = root.querySelector('.xen-stage-split-desk');
-      if (deskEl) ro.observe(deskEl);
+      if (deskEl instanceof Element) ro.observe(deskEl);
       const headEl = root.querySelector('.xen-h1-tonal-stage > :first-child');
-      if (headEl) ro.observe(headEl);
-      if (root.parentElement) ro.observe(root.parentElement);
+      if (headEl instanceof Element) ro.observe(headEl);
+      if (root.parentElement instanceof Element) ro.observe(root.parentElement);
     } catch {}
     window.addEventListener('resize', schedule);
     return () => {

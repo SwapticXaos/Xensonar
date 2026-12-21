@@ -10,7 +10,7 @@ function harness() {
   const grid = read('src/app/forge/02_boot_and_workspace_tools.js');
   const painter = read('src/app/forge/07_preview_cache_and_controls.js');
   const display = read('src/forge/editor/01_display_and_canvas.js').split('/* xen-lazy:lab */')[0];
-  const editor = read('src/rooms/lab.js');
+  const editor = require('./helpers/load_section.cjs').readLabRoom();
   function canvas() {
     const node = { width: 0, height: 0, writes: [], pixels: null };
     const ctx = {
@@ -105,7 +105,7 @@ test('__forgeDisplayCarrierLayers updates protection and columnMask incrementall
   const gridSrc = read('src/app/forge/02_boot_and_workspace_tools.js');
   const painterSrc = read('src/app/forge/07_preview_cache_and_controls.js');
   const displaySrc = read('src/forge/editor/01_display_and_canvas.js');
-  const editorSrc = read('src/rooms/lab.js');
+  const editorSrc = require('./helpers/load_section.cjs').readLabRoom();
   let getImageDataCalls = 0, canvasesCreated = 0;
   function makeCanvas() {
     canvasesCreated++;

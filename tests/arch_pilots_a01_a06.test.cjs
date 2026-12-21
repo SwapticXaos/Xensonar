@@ -548,13 +548,13 @@ async function run() {
   });
 
   await test('A03/A05/A06 wiring: Wave UI FocusArbitrator, isolated CSS @layer pilot (0 !important), and opt-in Spectral WASM hook', () => {
-    const waveUi = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+    const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
     assert.ok(waveUi.includes('focusArbitrator') && waveUi.includes('.resolveTarget('), 'Wave UI handleKey must consult FocusArbitrator');
     assert.ok(waveUi.includes("acquirePointer?.('wave-editor-edit'"), 'Wave UI edit pointer drag must acquire pointer ownership');
     assert.ok(waveUi.includes("releasePointer?.('wave-editor-edit'"), 'Wave UI cleanup must release pointer ownership');
     assert.ok(waveUi.includes("addEventListener('lostpointercapture',cancel,true)"), 'Wave UI must release pointer on lostpointercapture');
 
-    const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+    const labSrc = require('./helpers/load_section.cjs').readLabRoom();
     assert.ok(labSrc.includes('focusArbitrator') && labSrc.includes("visibleRoomId:'forge'"), 'Spectral Forge FWe keydown must consult FocusArbitrator');
 
     const waveCss = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');

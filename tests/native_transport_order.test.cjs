@@ -542,7 +542,7 @@ test('P13: late async upload failure invalidates Wave preview, invokes onError, 
   await flushMicrotasks();
 
   // 3. Wave Editor UI contract: late upload error invalidates preview cache & stops playhead; lifecycle releases published preview.
-  const waveUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-ui-w01.js'), 'utf8');
+  const waveUiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.match(waveUiSrc, /function handleWavePreviewUploadError/);
   assert.match(waveUiSrc, /onError:\s*\(\)\s*=>\s*handleWavePreviewUploadError/);
   assert.match(waveUiSrc, /Native preview upload failed/);

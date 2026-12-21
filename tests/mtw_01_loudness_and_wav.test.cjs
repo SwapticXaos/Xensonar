@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),p
 const root=path.join(__dirname,'..');
 const primSrc=fs.readFileSync(path.join(root,'src/audio/00_dsp_primitives.js'),'utf8');
 const src=fs.readFileSync(path.join(root,'src/post-oct/015-xen-wave-editor-w01-modules.js'),'utf8');
-const uiSrc=fs.readFileSync(path.join(root,'src/post-oct/015d-xen-wave-ui-w01.js'),'utf8');
+const uiSrc=require('./helpers/load_section.cjs').readWaveUiMain();
 const sandbox={String,RegExp,console,Float32Array,Float64Array,Int32Array,Uint8Array,Uint32Array,ArrayBuffer,DataView,Math,Number,Object,Array,JSON,Map,Set,WeakMap,Promise,Error,RangeError,TypeError,Date,setTimeout,clearTimeout};
 sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(primSrc,sandbox,{filename:'00_dsp_primitives.js'});vm.runInContext(src,sandbox,{filename:'015-xen-wave-editor-w01-modules.js'});vm.runInContext(uiSrc,sandbox,{filename:'015d-xen-wave-ui-w01.js'});
 const core=sandbox.__XenWaveCoreW01;

@@ -168,7 +168,7 @@ function Cke(){const[e,t]=P.useState(!1),[n,r]=P.useState(.68),[a,o]=P.useState(
     if(timer===null){refresh();timer=window.setInterval(refresh,n)}
    }else if(timer!==null){window.clearInterval(timer);timer=null}
   };
-  const observer=button?new MutationObserver(sync):null;
+  const observer=typeof MutationObserver==='function'&&button instanceof Node?new MutationObserver(sync):null;
   if(observer)observer.observe(button,{attributes:true,attributeFilter:['aria-expanded']});
   document.addEventListener('visibilitychange',sync);sync();
   return()=>{observer?.disconnect();document.removeEventListener('visibilitychange',sync);if(timer!==null)window.clearInterval(timer)}

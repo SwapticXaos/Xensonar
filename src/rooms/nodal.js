@@ -240,8 +240,9 @@ function NodalAuditionSpectrum({analyser,plan,instrument}) {
       if(analyser)frame=requestAnimationFrame(draw);
     }
     draw();
-    const ro=new ResizeObserver(()=>{measure();draw();});ro.observe(canvas.current);
-    return()=>{cancelAnimationFrame(frame);ro.disconnect();};
+    const ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>{measure();draw();}):null;
+    if(ro&&canvas.current instanceof Element)ro.observe(canvas.current);
+    return()=>{cancelAnimationFrame(frame);ro?.disconnect();};
   },[analyser,plan,instrument]);
   return h('div',{className:'nd-spectrum'},h('div',{className:'nd-section-label'},'MODAL & AUDITION SPECTRUM',h('span',null,analyser?'live output + eigenmodes':last.current?'peak hold + eigenmodes':'eigenmodes · preview to measure')),h('canvas',{ref:canvas,'aria-label':'Measured preview spectrum'}),h('div',{className:'nd-map-labels'},h('span',null,'40 Hz'),h('span',null,'200 Hz'),h('span',null,'1 kHz'),h('span',null,'5 kHz'),h('span',null,'16 kHz')));
 }

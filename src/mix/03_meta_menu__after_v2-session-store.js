@@ -217,7 +217,7 @@ async function __xenMetaTrashRemove(entry){
   if(!Array.isArray(bank?.memberIds)||!bank.memberIds.includes(id))throw Error('Root Follow bank membership is missing; nothing removed.');
   const done=await __xenDeleteLibraryEntry(source,async()=>{
    await QA(id,{rootFollowPreferred:false}); // Native Material owner: keep underlying audio.
-   const now=__XMEM_MR03_ROOT_PILOT?Yp():JSON.parse(localStorage.getItem('xensonar-root-follow-loop-bank-v1')||'null');
+   const now=__XMEM_MR03_ROOT_PILOT?Yp():__xenSafeReadJsonStorage('xensonar-root-follow-loop-bank-v1',null);
    if(!Array.isArray(now?.memberIds)||!now.memberIds.includes(id))throw Error('Root Follow bank changed during deletion.');
    const next={...now,memberIds:now.memberIds.filter(x=>x!==id),orderedIds:(now.orderedIds||[]).filter(x=>x!==id),
     aliases:Object.fromEntries(Object.entries(now.aliases||{}).filter(([key])=>key!==id)),
@@ -460,7 +460,7 @@ async function __xenMetaRenameSource(entry,input){
   if(!bank||!Array.isArray(bank.memberIds)||!bank.memberIds.includes(id))throw Error('Root Follow bank member is missing. No name was changed.');
   const next={...bank,aliases:{...(bank.aliases||{}),[id]:name}};
   if(__XMEM_MR03_ROOT_PILOT)await UA(next);else window.localStorage.setItem('xensonar-root-follow-loop-bank-v1',JSON.stringify(next));
-  const verified=__XMEM_MR03_ROOT_PILOT?Yp():JSON.parse(window.localStorage.getItem('xensonar-root-follow-loop-bank-v1')||'null');
+  const verified=__XMEM_MR03_ROOT_PILOT?Yp():__xenSafeReadJsonStorage('xensonar-root-follow-loop-bank-v1',null);
   if(verified?.aliases?.[id]!==name)throw Error('Root Follow name could not be verified.');
   // Canonical owner event: manager and Quick Rack refresh from the same bank.
   ri('rootFollowBankSync',verified);

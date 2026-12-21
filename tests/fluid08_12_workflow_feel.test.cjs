@@ -13,7 +13,7 @@ function loadForgeDisplayHarness() {
   const gridSrc = read('src/app/forge/02_boot_and_workspace_tools.js');
   const painterSrc = read('src/app/forge/07_preview_cache_and_controls.js');
   const displaySrc = read('src/forge/editor/01_display_and_canvas.js');
-  const editorSrc = read('src/rooms/lab.js');
+  const editorSrc = require('./helpers/load_section.cjs').readLabRoom();
 
   let getImageDataCalls = 0;
   let canvasesCreated = 0;

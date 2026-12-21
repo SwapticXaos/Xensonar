@@ -206,7 +206,7 @@ function loadSpaintHarness(canvasDims = { width: 1200, height: 248 }) {
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
   ]) {
-    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
+    vm.runInContext(rel === 'src/post-oct/015d-xen-wave-spaint-w01.js' ? require('./helpers/load_section.cjs').readSpaintMain() : fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
   }
 
   const parent = makeNode('div', counters);
@@ -607,7 +607,7 @@ test('SPAINT-CURSOR-DESKTOP-HW: Desktop requests CSS cursors for small static br
 
 test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read and mousemove invokes the DOM updater', () => {
   const bodiesSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/03_live_drum_bodies.js'), 'utf8');
-  const rackSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/02_bass_and_rack.js'), 'utf8');
+  const rackSrc = require('./helpers/load_section.cjs').readBassAndRack();
 
   // 1. W2e flushes __flushResonancePointerMotion(o) BEFORE reading o.current inside rAF loop Y()
   const w2eIdx = bodiesSrc.indexOf('function W2e(');
@@ -636,7 +636,7 @@ test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read 
 });
 
 test('SPECTRAL-FORGE-CURSOR-PARITY: Forge requests cached CSS cursors for small brushes and sprites for large brushes', () => {
-  const labSrc = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
 
   // Extract __xenForgeDrawCursorShape and __xenForgeResolveCursor to exercise them in a mock DOM VM
   const startIdx = labSrc.indexOf('const __xenForgeHwCursorCache=new Map');
@@ -699,7 +699,7 @@ test('SPECTRAL-FORGE-CURSOR-PARITY: Forge requests cached CSS cursors for small 
 
 
 test('Forge cursor raster stays bounded at high zoom without moving the brush centre', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const source = require('./helpers/load_section.cjs').readLabRoom();
   const helpers = source.slice(source.indexOf('const __xenForgeHwCursorCache'), source.indexOf('function N5e('));
   const {resolve, raster, mount} = vm.runInNewContext(helpers + '\n({resolve:__xenForgeResolveCursor,raster:__xenForgeSpriteRaster,mount:__xenForgeMountSprite})', {window:{devicePixelRatio:2}});
   const large = resolve({brushSize:80, zoomX:20, zoomY:1});
@@ -731,7 +731,7 @@ test('Forge cursor raster stays bounded at high zoom without moving the brush ce
 });
 
 test('Forge drag preserves every brush sample while avoiding duplicate unlinked region reseeds', () => {
-  const lab = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const lab = require('./helpers/load_section.cjs').readLabRoom();
   const start = lab.indexOf('const Ze=s.current;if(Ze){', lab.indexOf('function r4e('));
   const end = lab.indexOf('s.current=Oe}', start);
   assert.ok(start > 0 && end > start);
@@ -873,7 +873,7 @@ test('Brush tip thresholds preserve every profile, including rotated and pen-til
 });
 
 test('Forge pointer previews reuse guides and carrier overlays until their inputs change', () => {
-  const source = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const source = require('./helpers/load_section.cjs').readLabRoom();
   const start = source.indexOf('const __xenForgeStaticOverlayKeys');
   const end = source.indexOf('function O5e(', start);
   assert.ok(start >= 0 && end > start);
@@ -1022,7 +1022,7 @@ test('P08d: cursor skips identical transforms, coalesces Hz badge writes into 1 
 test('DESKTOP-LINUX-FORGE-PARITY: Linux Desktop caps HW PNG cursors at 48px, fixes hidden sprite mount, coalesces drags in rAF, and avoids BWe/VGe/Detune renderVersion storms', () => {
   // 1) Spectral Forge cursor resolver caps HW PNG cursor at 48px on Linux Desktop WebKitGTK
   //    and hidden-mount sprite sizing never collapses to 1x1.
-  const lab = fs.readFileSync(path.join(ROOT, 'src/rooms/lab.js'), 'utf8');
+  const lab = require('./helpers/load_section.cjs').readLabRoom();
   const start = lab.indexOf('const __xenForgeHwCursorCache=');
   const end = lab.indexOf('function N5e(', start);
   assert.ok(start > 0 && end > start);

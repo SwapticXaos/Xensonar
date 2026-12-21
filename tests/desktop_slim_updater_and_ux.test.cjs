@@ -182,7 +182,7 @@ test('crackle-free audio & cross-platform driver harmony contracts across C++, E
   const webStreamCpp = read('native/desktop/Source/WebStreamProcessor.cpp');
   const electronMain = read('native/desktop/electron/main.js');
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
-  const waveUiJs = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const waveUiJs = require('./helpers/load_section.cjs').readWaveUiMain();
 
   // Cross-platform deferred audio device opening in --engine-only (not Linux-only)
   assert.match(mainCpp, /const bool deferAudioDevice = engineOnly && ! isSelftest;/);

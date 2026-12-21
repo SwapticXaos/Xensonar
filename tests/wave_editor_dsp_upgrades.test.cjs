@@ -437,7 +437,7 @@ test('Compressor: sidechain HPF, Peak vs RMS detector blend, and parallel dry/we
 
 test('Offline Effect Chain UI renders tactile synced sliders, log scaling, double-click reset, and automation lane focus', () => {
   const dsp = loadDspEngine();
-  const uiSrc = fs.readFileSync(path.resolve(__dirname, '../src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
 
   class MiniEl {
     constructor(tag) {

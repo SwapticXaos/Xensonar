@@ -264,11 +264,11 @@ describe('MATERIAL-GRAPH-03: Unified Non-Destructive Post-FX Chain, Isolation & 
   });
 
   it('verifies zero dead chain.stages references and end-to-end non-destructive FX wiring contracts', () => {
-    const spaintSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-w01.js'), 'utf8');
+    const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
     assert.equal(spaintSrc.includes('this.ed?.chain?.stages'), false, 'Dead this.ed?.chain?.stages reference must be removed');
     assert.ok(spaintSrc.includes('syncFxGraphNode('), 'SpectralPaint must sync Wave Editor nodes into Material Graph');
 
-    const waveUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+    const waveUiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
     assert.ok(waveUiSrc.includes('serializeFxChainForRecipe('), 'WaveEditor must serialize portable FX chain for recipes');
     assert.ok(waveUiSrc.includes('restoreFxChainFromRecipe('), 'WaveEditor must restore portable FX chain from recipes');
     assert.ok(waveUiSrc.includes('renderNonDestructiveOutput('), 'WaveEditor must expose non-destructive Spectral -> Post-FX render pipeline');
@@ -277,7 +277,7 @@ describe('MATERIAL-GRAPH-03: Unified Non-Destructive Post-FX Chain, Isolation & 
     assert.ok(mtSharedSrc.includes('renderNonDestructiveOutput'), 'Multitrack RoundTrip apply must use non-destructive Spectral -> Post-FX output');
     assert.ok(mtSharedSrc.includes('fxCount:out.fxCount'), 'Multitrack RoundTrip must persist fxCount in Material Link');
 
-    const mtRoomSrc = fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/032-xen-room-multitrack.js'), 'utf8');
+    const mtRoomSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
     assert.ok(mtRoomSrc.includes('data-xmt-material-fx'), 'Multitrack clips must expose data-xmt-material-fx badge metadata');
   });
 });

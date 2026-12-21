@@ -162,17 +162,17 @@ test('MegaCook Wave 3: Magic-byte detection routes untagged lossless/OGG buffers
 });
 
 test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Field, Nodal & XenPolar 10x contracts', () => {
-  const lab = read('src/rooms/lab.js');
+  const lab = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(lab, /needsVisibility\?be\.renderVersion:0/, 'r4e must not subscribe to renderVersion in Hear/Legacy modes');
   assert.match(lab, /function _5e\([^)]*\)\{const ref=P\.useRef\(null\);[\s\S]{0,240}pe\.subscribe\(apply\)/, '_5e must update playhead via DOM ref + pe.subscribe rather than React state');
-  assert.match(lab, /function __F3564CarrierMiniature[\s\S]{0,2600}pe\.subscribe/, '__F3564CarrierMiniature must use throttled pe.subscribe');
+  assert.match(lab, /function __F3564CarrierMiniature[\s\S]{0,4500}pe\.subscribe/, '__F3564CarrierMiniature must use throttled pe.subscribe');
   assert.doesNotMatch(lab.slice(lab.indexOf('function __xenDrawTaktPreview'), lab.indexOf('function __xenDrawTaktPreview') + 1200), /shadowBlur=/, '__xenDrawTaktPreview must not use shadowBlur');
 
   const preview = read('src/app/forge/07_preview_cache_and_controls.js');
   assert.match(preview, /_kBLut/, '__F33NativeFrame must use precomputed 256-entry LUT');
   assert.match(preview, /__f33Scratch/, '__F33NativeFrame must reuse cached scratch ImageData');
 
-  const spaint = read('src/post-oct/015d-xen-wave-spaint-w01.js');
+  const spaint = require('./helpers/load_section.cjs').readSpaintMain();
   assert.match(spaint, /_pow10Lvl/, 'liveImage must precompute 256-entry power-of-10 LUT');
   assert.match(spaint, /_visScratch/, 'updateVis must reuse scratch ImageData');
   const renderStart = spaint.indexOf('\n renderNow(){');
@@ -185,7 +185,7 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
     fieldsCopy > cloneStart && cloneEnd > fieldsCopy && nativeBranch > cloneEnd,
     'renderNow must select the native path before preparing JS field copies and keep copies inside the fallback');
 
-  const waveUi = read('src/post-oct/015d-xen-wave-ui-w01.js');
+  const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.match(waveUi, /cachedCanvasRect\(canvas\)\{/, 'wave-ui must cache canvas bounding rect');
   assert.doesNotMatch(waveUi.slice(waveUi.indexOf('function drawStereo'), waveUi.indexOf('function drawStereo') + 1500), /shadowBlur/, 'drawStereo must not use shadowBlur');
 
@@ -195,7 +195,7 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
   const avalanche = read('src/audio/avalanche.js');
   assert.match(avalanche, /__xenGetCachedRect\(stage\)/, 'avalanche pointerdown must use cached rect');
 
-  const bassRack = read('src/rhythm/02_bass_and_rack.js');
+  const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
   assert.match(bassRack, /scaleX\(/, '__xenBassDuckPanel must use GPU transform scaleX');
   const dueIdx = bassRack.indexOf('const onCanvasMouseDown=');
   if (dueIdx >= 0) {

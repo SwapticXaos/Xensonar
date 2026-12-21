@@ -514,12 +514,12 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   const holdResident = fs.readFileSync(path.join(ROOT, 'src/audio/hold_resident.js'), 'utf8');
   const roomShell = fs.readFileSync(path.join(ROOT, 'src/app/forge/01_room_shell.js'), 'utf8');
   const workspace = fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8');
-  const bassRack = fs.readFileSync(path.join(ROOT, 'src/rhythm/02_bass_and_rack.js'), 'utf8');
+  const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
   const voiceBackend = fs.readFileSync(path.join(ROOT, 'src/audio/entrophon/02_worklet_and_voice_backend.js'), 'utf8');
   const voiceControl = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/10_entrophon_and_voice_control.js'), 'utf8');
   const holdStudio = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/09b_sample_clock_and_hold.js'), 'utf8');
   const effectMapping = fs.readFileSync(path.join(ROOT, 'src/myzel/01_effect_mapping.js'), 'utf8');
-  const waveUi = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-ui-w01.js'), 'utf8');
+  const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
 
   assert.match(audioH, /class SlotMidiInjector/);
   assert.match(audioH, /lastStampSec/);

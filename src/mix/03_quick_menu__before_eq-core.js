@@ -2036,7 +2036,7 @@ function __XenNudgeOptions({id,owner,mode,feel}){
   };
   measure();
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
-  observer?.observe(row);
+  if(row instanceof Element)observer?.observe(row);
   window.addEventListener('resize',measure);
   window.addEventListener('scroll',measure,true);
   return()=>{cancelAnimationFrame(raf);observer?.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true)};

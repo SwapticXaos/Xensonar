@@ -159,7 +159,7 @@
  });
  document.addEventListener('DOMContentLoaded',()=>{
    mark('document-parsed');const root=document.getElementById('root');
-   if(root)observer.observe(root,{childList:true,subtree:true});
+   if(root instanceof Node)observer.observe(root,{childList:true,subtree:true});
    if(root?.querySelector('main')){const n=document.createElement('span');root.append(n);n.remove();}
  },{once:true});
  setTimeout(()=>{if(!finished)document.getElementById('xen-boot-mandala')?.classList.add('xen-boot-stalled')},22000);

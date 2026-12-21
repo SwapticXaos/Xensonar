@@ -196,8 +196,8 @@ test('desktop_bridge.js: zero-copy + coalescing Electron PCM ring & faster Chrom
 });
 
 test('Linux Electron Chromium unlocks 124px HW cursors & GPU Complement lens while WebKitGTK Linux remains safely guarded', () => {
-  const spaint = read('src/post-oct/015d-xen-wave-spaint-w01.js');
-  const lab = read('src/rooms/lab.js');
+  const spaint = require('./helpers/load_section.cjs').readSpaintMain();
+  const lab = require('./helpers/load_section.cjs').readLabRoom();
 
   const spaintGuards = spaint.match(/root\.__XenDesktop\?\.shell!=='chromium'/g) || [];
   assert.equal(spaintGuards.length, 2, 'Both Complement lens and HW brush cursor in Spectral Paint unlock on Linux Chromium');

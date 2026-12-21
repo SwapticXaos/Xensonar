@@ -119,7 +119,7 @@ function __PureDieterControls(){
 }
 /* One existing field in three locations; display 1/3 without storing a duplicate string. */
 /* FMB05: native material bars owners share one keyboard, text and visibly stepped control. */
-function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',style=null,'aria-label':ariaLabel='Number of Bars',max=__xenMaxPatternBars}){
+function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',style=null,'aria-label':ariaLabel='Number of Bars',max=__xenMaxPatternBars,digitSlots=false}){
  const h=P.createElement;
  const [draft,setDraft]=P.useState(()=>value===''?'':__xenFormatAudioMaterialBars(value));
  const [invalid,setInvalid]=P.useState(false);
@@ -144,6 +144,33 @@ function __XenMaterialBarsInput({value,onCommit,disabled=false,className='',styl
    background:'#171923',border:'1px solid #52525b',color:'#d4d4d8',fontSize:9,lineHeight:'9px',
    cursor:disabled?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1}
  },symbol);
+ const Digit=digitSlots?globalThis.__XenDigitInput:null;
+ const numericVal=value===''?NaN:Number(value);
+ const isWholeInt=Number.isFinite(numericVal)&&numericVal>=1&&Math.abs(numericVal-Math.round(numericVal))<1e-9;
+ const unitDenom=!isWholeInt&&Number.isFinite(numericVal)&&numericVal>0&&numericVal<1?Math.round(1/numericVal):0;
+ const isUnitFraction=unitDenom>=2&&unitDenom<=64&&Math.abs(numericVal-1/unitDenom)<1e-9;
+ if(Digit&&(isWholeInt||isUnitFraction)){
+  return h('span',{'data-xen-audio-bars-stepper':true,style:{display:'inline-block',position:'relative',
+    flex:'0 0 auto',width:62,height:24,verticalAlign:'middle',minWidth:0}},
+   isWholeInt
+    ? h(Digit,{
+        value:Math.round(numericVal),min:1,max,disabled,className,
+        style:{...style,width:'100%',height:'100%',maxWidth:'none',minWidth:0,padding:'0 16px 0 4px'},
+        'aria-label':ariaLabel,
+        title:'Click any digit (or empty left slot) and type 0–9 · ↑/↓ adjust · press / or ▼ below 1 for fractions (1/2, 1/3 …)',
+        onChange:next=>onCommit?.(next),
+        onStepBoundary:dir=>{if(dir<0){step(-1);return true}return false},
+        onSlashKey:()=>onCommit?.(0.5)
+      })
+    : h(Digit,{
+        value:unitDenom,min:2,max:64,digits:2,prefix:'1/',disabled,className,
+        style:{...style,width:'100%',height:'100%',maxWidth:'none',minWidth:0,padding:'0 16px 0 4px'},
+        'aria-label':ariaLabel,
+        title:'Fractional bar span (1/N) · click denominator digit and type 0–9 · use ▲ to return to whole bars',
+        onChange:nextDenom=>onCommit?.(1/Math.max(2,Math.min(64,Math.round(nextDenom))))
+      }),
+   button(1,'Increase','▲',true),button(-1,'Decrease','▼',false));
+ }
  return h('span',{'data-xen-audio-bars-stepper':true,style:{display:'inline-block',position:'relative',
    flex:'0 0 auto',width:62,height:24,verticalAlign:'middle',minWidth:0}},
   h('input',{type:'text',inputMode:'decimal',value:draft,disabled,className,style:{...style,

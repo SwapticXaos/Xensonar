@@ -36,7 +36,7 @@ function __XenWaveTaktometer({canvasRef,meta,onPatch,disabled,onSeek,source=null
   const schedule=()=>{if(!raf)raf=requestAnimationFrame(place)};
   place();schedule();
   addEventListener('scroll',schedule,true);addEventListener('resize',schedule);
-  const ro=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;if(ro&&popupRef.current)ro.observe(popupRef.current);
+  const ro=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;if(ro&&popupRef.current instanceof Element)ro.observe(popupRef.current);
   return()=>{removeEventListener('scroll',schedule,true);removeEventListener('resize',schedule);ro?.disconnect();if(raf)cancelAnimationFrame(raf)};
  },[opened,requestedLeft]);
  P.useEffect(()=>{

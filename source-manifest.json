@@ -204,6 +204,7 @@
         "src/ui/08_stage_layout.js",
         "src/ui/09_hold_interval.js",
         "src/ui/10_song_part_tint.js",
+        "src/ui/11_digit_input.js",
         "src/storage/08_room_snapshot_packing.js",
         "src/mix/03_meta_menu__before_v2-session-store.js",
         "src/sessions/v2-session-store.js",
@@ -303,8 +304,10 @@
         "src/audio/08_myzel_g_live.js",
         "src/runtime/instrument/13_pointer_motion.js",
         "src/rhythm/02_bass_and_rack.js",
+        "src/rhythm/02b_room_shell_and_playfield_handlers.js",
         "src/audio/drone/01_colour.js",
         "src/audio/01_voice_and_rfl_ownership.js",
+        "src/audio/01b_material_library_and_rfl_bank.js",
         "src/audio/00_rfl_settings_cache.js",
         "src/audio/02_rfl_worklet.js",
         "src/audio/02b_long_master_pcm_store.js",
@@ -934,6 +937,8 @@
         "src/post-oct/015d-xen-wave-spectral-w01.js",
         "src/post-oct/015d-xen-wave-spectral-wasm-pilot.js",
         "src/post-oct/015d-xen-wave-ui-w01.js",
+        "src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js",
+        "src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
       ]
     },
@@ -945,6 +950,9 @@
         "src/post-oct/015d-xen-wave-spaint-layers-w01.js",
         "src/post-oct/015d-xen-wave-material-graph-w01.js",
         "src/post-oct/015d-xen-wave-spaint-w01.js",
+        "src/post-oct/015d-xen-wave-spaint-donor-and-partials-w01.js",
+        "src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js",
+        "src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js",
         "src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js"
       ]
     },
@@ -1061,7 +1069,11 @@
         "src/rooms/00_canonical_chunk_imports.js",
         "src/rooms/01_canonical_instrument_managers.js",
         "src/rooms/02_canonical_import_and_compose_dialogs.js",
-        "src/rooms/canonical.js"
+        "src/rooms/canonical.js",
+        "src/rooms/03_canonical_melodic_samples_and_export.js",
+        "src/rooms/04_canonical_melodic_editors_and_panels.js",
+        "src/rooms/05_canonical_melodic_composer_and_canvas.js",
+        "src/rooms/06_canonical_room_controller.js"
       ]
     },
     {
@@ -1076,9 +1088,18 @@
         "src/rooms/00_song_parts.js",
         "src/rooms/00_song_parts_edit.js",
         "src/rooms/01_lab_sub_labs.js",
+        "src/rooms/01b_lab_forge_voices.js",
         "src/rooms/02_lab_meter_and_parts.js",
         "src/forge/rich_transfer/02_rich_transfer_ui.js",
-        "src/rooms/lab.js"
+        "src/rooms/lab.js",
+        "src/rooms/02b_lab_spectral_canvas_and_tools.js",
+        "src/rooms/02c_lab_raw_audio_and_intake.js",
+        "src/rooms/02d_lab_workspace_and_hearing.js",
+        "src/rooms/02e_lab_donor_v2_analysis.js",
+        "src/rooms/02f_lab_synthetic_forge_room.js",
+        "src/rooms/03_lab_donor_workshop_panels.js",
+        "src/rooms/04_lab_dual_donor_workbench.js",
+        "src/rooms/05_lab_donor_workshop_dialog.js"
       ]
     },
     {
@@ -1092,6 +1113,7 @@
       "id": "js-020b-xen-room-multitrack",
       "oct28_section": null,
       "files": [
+        "src/post-oct/032-xen-room-multitrack-dsp.js",
         "src/post-oct/032-xen-room-multitrack.js"
       ]
     },

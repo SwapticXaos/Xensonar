@@ -43,7 +43,7 @@ const a4e=[{id:"brush",icon:"🖌️",label:"Soft Brush",shortcut:"B"},{id:"hard
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-const y4e=new Set(["brush","harmonicBrush","line","noiseBrush","smudge","dodgeBurn","blurSharpen","delaySmear","threshold","sourceTrace"]),S4e=[{id:"push",label:"Verziehen"},{id:"bloat",label:"Woelben"},{id:"pinch",label:"Schrumpfen"},{id:"twirlCW",label:"Kreisel ↻"},{id:"twirlCCW",label:"Kreisel ↺"}];
+const y4e=new Set(["brush","harmonicBrush","line","noiseBrush","smudge","dodgeBurn","blurSharpen","delaySmear","threshold","sourceTrace"]),S4e=[{id:"push",label:"Warp"},{id:"bloat",label:"Bulge"},{id:"pinch",label:"Pinch"},{id:"twirlCW",label:"Swirl ↻"},{id:"twirlCCW",label:"Swirl ↺"}];
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */

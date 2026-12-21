@@ -75,8 +75,8 @@ function attach(target){
  overlay.addEventListener('keydown',event=>{
   if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopImmediatePropagation();shutOff()}
  });
- target.appendChild(overlay);watcher?.observe(overlay);canvas=overlay.querySelector('canvas');mask=ctx=null;cacheKey='';layoutDirty=true;cachedW=0;cachedH=0;started=performance.now();last=0;
- if(typeof ResizeObserver==='function'&&canvas){
+ target.appendChild(overlay);if(overlay instanceof Element)watcher?.observe(overlay);canvas=overlay.querySelector('canvas');mask=ctx=null;cacheKey='';layoutDirty=true;cachedW=0;cachedH=0;started=performance.now();last=0;
+ if(typeof ResizeObserver==='function'&&canvas instanceof Element){
   resizeObs=new ResizeObserver(()=>{if(!powerOn){layoutDirty=true;schedule()}});
   resizeObs.observe(canvas);
  }

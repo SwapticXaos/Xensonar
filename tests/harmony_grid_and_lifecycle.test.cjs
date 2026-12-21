@@ -261,7 +261,7 @@ test('Harmony 5: quickTonalEstimate & short (< 4 s) applyLiveGrid work without f
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   let published = 0;
   const fakeEd = {
@@ -318,7 +318,7 @@ test('Lifecycle 6: clear() resolves in-flight render, stale worker is ignored, g
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const sr = 44100;
   const sig = synthChord(sr, 0.5, [220]);
@@ -449,7 +449,7 @@ test('UX 7: Live Room Grid Preview audits non-destructively and Apply reuses cac
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   let published = 0;
   const fakeEd = {
@@ -498,7 +498,7 @@ test('UX 8 & 9: Spectral Paint A/B Orig/Edit toggle bypasses preview cleanly AND
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const origAsset = { id: 'orig' };
   const previewAsset = { id: 'preview' };
@@ -642,7 +642,7 @@ test('UX 11: Taktometer left & right edge resize handles detect edges, middle mo
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readWaveUiMain(), ctx);
 
   const host = mkNode();
   const detailCanvas = mkNode();
@@ -701,7 +701,7 @@ test('UX 12: Smart stereo channel painting paints gestured lane when L or R is s
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const fakeEd = {
     options: {},
@@ -792,7 +792,7 @@ test('UX 13: Morph axis 3-button group sits after Relax before brush tip graphs 
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const fakeEd = { options: {}, channel: 'all', doc: { channels: [new Float32Array(4096)], sampleRate: 44100, frames: 4096 } };
   const sp = win.__XenSpectralPaint.create(fakeEd);
@@ -933,7 +933,7 @@ test('UX 14: Stable Spectral Paint layout (Angle/Hard/Tone/Donor selects disable
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const fakeEd = {
     options: {}, overlay: {}, channel: 'all',
@@ -1046,7 +1046,7 @@ test('UX 15: Live Room Grid is a Spectral Tool right after Partial with top-bar 
     isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   // 1) livegrid sits directly after partial in the Spectral Tools row
   const tools = win.__XenSpectralPaint.TOOLS;
@@ -1078,7 +1078,7 @@ test('UX 15: Live Room Grid is a Spectral Tool right after Partial with top-bar 
   assert.equal(sp.painting(), false, 'Live Room Grid keeps purple selection mask interactive (painting()===false)');
 
   // 3) Old lower-sidebar harmony card is removed from wave UI
-  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.equal(uiSrc.includes('xwe-harmony-card'), false, 'Lower-sidebar harmony card removed from 015d-xen-wave-ui-w01.js');
 });
 
@@ -1179,7 +1179,7 @@ test('UX 16: Instant Undo/Redo preserves audioStateId, spectrogram FFT cache (li
     setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
   };
   vm.createContext(pCtx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), pCtx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), pCtx);
 
   const sp = pWin.__XenSpectralPaint.create({ options: {}, overlay: {}, doc: { channels: [pcm0], sampleRate: sr, frames: sr }, setStatus() {}, draw() {} });
   let renderCalls = 0;
@@ -1353,7 +1353,7 @@ test('UX 17: Donor mode is named Pulse, Live Room Grid status is a purple button
     setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const fakeEd = {
     options: {}, overlay: {}, channel: 'all',
@@ -1385,7 +1385,7 @@ test('UX 17: Donor mode is named Pulse, Live Room Grid status is a purple button
   const css = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
   assert.match(css, /\.xwe-harmony-status\{[^}]*rgba\(109,40,217/, 'Live Room Grid status button styled in purple');
 
-  const rackSrc = fs.readFileSync('src/rhythm/02_bass_and_rack.js', 'utf8');
+  const rackSrc = require('./helpers/load_section.cjs').readBassAndRack();
   assert.match(rackSrc, /data-xensonar-global-manager-window-host.*__XenGridWorkbenchHost/, 'Grid Workbench host mounted globally for Wave Editor and all rooms');
 
   const myzelSrc = fs.readFileSync('src/myzel/01_effect_mapping.js', 'utf8');
@@ -1409,7 +1409,7 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   assert.ok(zTime > zOverlay && zTime > zScroll, `Playhead/loop-clock z-index (${zTime}) must sit above paint overlay (${zOverlay}) and freq scroll (${zScroll})`);
 
   // 2) Taktometer click-to-play & drag suppression wiring in lab.js
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8') + '\n' + fs.readFileSync('src/rooms/02_lab_meter_and_parts.js', 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
   assert.match(labSrc, /const inMask=!!\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\);[\s\S]*?if\(inMask\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*projDoc\.sampleRate\),to:projDoc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
   assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
@@ -1556,7 +1556,7 @@ test('UX 19: Donor brush uses Extract Timbre DNA helix icon, never freezes main 
     setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   // 1) Donor brush button uses the exact Extract Timbre DNA double-helix SVG (old circle+arrow discarded)
   const rackSrc = fs.readFileSync('src/rooms/00_forge_rack_presentation.js', 'utf8');
@@ -1686,11 +1686,11 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
   assert.notEqual(eB, eA);
 
   // 2) Verify source-level invariants in wave-ui, lab.js, 07_composition_and_preview_ui, 02_donor_routing_and_hearing, and spaint
-  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8') + '\n' + fs.readFileSync('src/rooms/02_lab_meter_and_parts.js', 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
-  const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const spSrc = require('./helpers/load_section.cjs').readSpaintMain();
 
   assert.match(uiSrc, /this\.committedAsset=null;\s*this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
   assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);releaseWavePreview\(this\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
@@ -1842,7 +1842,7 @@ test('Perf 21: Radix-4 __XenFFT matches exact DFT across N=2..4096 and SpectralP
     requestAnimationFrame: spWin.requestAnimationFrame, cancelAnimationFrame: spWin.cancelAnimationFrame,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
   const SP = ctx.window.__XenSpectralPaint;
 
   const sr = 48000, len = sr;
@@ -1873,8 +1873,8 @@ test('Perf 21: Radix-4 __XenFFT matches exact DFT across N=2..4096 and SpectralP
 
 test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, paramRev cache invalidation, AudioBuffer cache, GPU playhead & deferred partial updateVis', async () => {
   // 1) Behavioral test: Editor.preview() AudioBuffer caching, stopAudio(opts) non-self-cancel, and GPU translate3d playheads
-  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
-  const spSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
+  const spSrc = require('./helpers/load_section.cjs').readSpaintMain();
   const core = loadCore();
 
   let createBufCalls = 0, suspendCalls = 0, resumeCalls = 0;
@@ -2025,7 +2025,7 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
   detach();
 
   // 2) Source-level invariants for bidirectional audio isolation & anti-jank guards
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
   const specSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8');
@@ -2043,7 +2043,7 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
 });
 
 test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, never double-plays) and click-free 5ms fade-in/out ramps on Editor & Loop', async () => {
-  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
   const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
   const cssSrc = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
@@ -2319,8 +2319,8 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
 
 test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped Chromium ctx.currentTime + zero layout reads in rAF hotpath', () => {
   const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
-  const uiSrc = fs.readFileSync('src/post-oct/015d-xen-wave-ui-w01.js', 'utf8');
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const i6Src = prevUiSrc.slice(prevUiSrc.indexOf('const Jk=.05'), prevUiSrc.indexOf('/* LOOP-SEAM-03'));
 
   let fakePerfMs = 1000;
@@ -2459,7 +2459,7 @@ test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped 
 test('UX 25: Zero main-thread IDB autosaves or idle 60 Hz overlay redraws during Play / Loop / Taktometer seek', () => {
   const expSrc = fs.readFileSync('src/forge/module_bundle/21_experimentStatePersistence.js', 'utf8');
   const intakeSrc = fs.readFileSync('src/forge/module_bundle/22_materialIntakePersistence.js', 'utf8');
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const runtimeSrc = fs.readFileSync('src/01_app_runtime.js', 'utf8');
 
   // 1) experimentStatePersistence ignores transient Vt.stop() fields (generation, phase, error, auditionKind, candidateSource)
@@ -2502,7 +2502,7 @@ test('UX 25: Zero main-thread IDB autosaves or idle 60 Hz overlay redraws during
 });
 
 test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keeps it for horiz/vert), Psy Lab steals voices click-free, and Live Room eliminates pointermove reflows & static grid fillText churn', () => {
-  const spaintSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8');
+  const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   const waveCss = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
   const buildCjs = fs.readFileSync('tools/build.cjs', 'utf8');
   const quickSrc = fs.readFileSync('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js', 'utf8');
@@ -2573,11 +2573,11 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
 });
 
 test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without React/ResizeObserver churn, Live Room Nce stops idle rAF, and Multitrack playhead uses GPU translate3d', () => {
-  const labSrc = fs.readFileSync('src/rooms/lab.js', 'utf8');
+  const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   const compSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
   const previewSrc = fs.readFileSync('src/app/forge/07_preview_cache_and_controls.js', 'utf8');
-  const bassSrc = fs.readFileSync('src/rhythm/02_bass_and_rack.js', 'utf8');
-  const mtSrc = fs.readFileSync('src/post-oct/032-xen-room-multitrack.js', 'utf8');
+  const bassSrc = require('./helpers/load_section.cjs').readBassAndRack();
+  const mtSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
 
   // 1) t4e rAF effect MUST NOT depend on l (renderOverlay) or playheadPosition — prevents upper playhead rAF starvation!
   const t4eLine = labSrc.split('\n').find(l => l.startsWith('function t4e('));
@@ -2603,10 +2603,15 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
   assert.ok(e4eStart >= 0, 'e4e exists in src/rooms/lab.js');
   const e4eBody = labSrc.slice(e4eStart, labSrc.indexOf('\nfunction ', e4eStart + 1));
   assert.ok(e4eBody.includes('sizeRef=P.useRef({w:0,h:0})') && e4eBody.includes('observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[])'), 'e4e caches container size and mounts ResizeObserver once ([])');
-  const dualSpecIdx = labSrc.indexOf('function __F35634Spectrum(');
-  const dualSpecEnd = labSrc.indexOf('function __F35635NumericMark(', dualSpecIdx);
-  const dualSpecBody = labSrc.slice(dualSpecIdx, dualSpecEnd);
-  assert.ok(dualSpecBody.includes('new ResizeObserver(()=>paintRef.current?.())') && dualSpecBody.includes('obs?.disconnect()},[])'), 'Dual Donor Workbench ResizeObserver is mount-only ([])');
+  const dualSrc = fs.readFileSync('src/rooms/04_lab_dual_donor_workbench.js', 'utf8');
+  const dualSpecIdx = dualSrc.indexOf('function __F35634Spectrum(');
+  const dualSpecEnd = dualSrc.indexOf('function __F35635NumericMark(', dualSpecIdx);
+  const dualSpecBody = dualSrc.slice(dualSpecIdx, dualSpecEnd);
+  assert.ok(
+    /new ResizeObserver\(\s*\(\)\s*=>\s*paintRef\.current\?\.\(\)\s*\)/.test(dualSpecBody) &&
+    /obs\?\.disconnect\(\);?\s*\}\s*,\s*\[\]\)/.test(dualSpecBody),
+    'Dual Donor Workbench ResizeObserver is mount-only ([])'
+  );
 
   // 4) g5e.playBufferInternal uses VSync PLL smoothing for jitter-free Spectral Forge playhead progression
   const g5eLine = previewSrc.split('\n').find(l => l.startsWith('class g5e{'));
@@ -2879,7 +2884,7 @@ test('KEY-GRID-02 · UI wires Period Morph, Lattice, Xen Timbre presets, Overton
     setTimeout, clearTimeout, performance: { now: () => Date.now() }, isFinite,
   };
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-w01.js', 'utf8'), ctx);
+  vm.runInContext(require('./helpers/load_section.cjs').readSpaintMain(), ctx);
 
   const fakeEd = {
     options: {}, overlay: {}, channel: 'all',
