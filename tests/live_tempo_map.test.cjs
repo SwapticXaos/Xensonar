@@ -34,3 +34,29 @@ test('slowing down, Stop, Power off, and no scheduler',()=>{
   const P=make(),cc=ctx(5);P.sync(120,cc);const pc=[];P.request(90,8,v=>pc.push(v));P.begin(Math.ceil(P.beatAt(5.2)*4));P.halt();assert.deepStrictEqual(pc,[90],'Power off mid-glide lands on the target');assert.strictEqual(P.mapped(),false);
   const N=make(),nc=[],off=ctx(1);N.sync(100,off);off.state='suspended';assert.strictEqual(N.request(80,8,v=>nc.push(v)),false);assert.deepStrictEqual(nc,[80],'no running clock: the tempo is set directly');
 });
+
+test('after Power off lands a ramp, the next ramp starts on the landed tempo grid', () => {
+  const tempo = make();
+  const context = ctx(10);
+  tempo.sync(108, context);
+
+  let stateBpm = 108;
+  const commit = bpm => { stateBpm = bpm; };
+  tempo.request(140, 8, commit);
+  tempo.begin(Math.ceil(tempo.beatAt(10.2) * 4));
+  tempo.halt();
+  assert.strictEqual(stateBpm, 140);
+
+  context.currentTime = 20;
+  assert.strictEqual(tempo.sync(stateBpm, context), false);
+  assert.strictEqual(tempo.beatAt(20), 20 * 140 / 60);
+  assert.strictEqual(tempo.bpmAt(20), 140);
+
+  tempo.request(96, 4, commit);
+  const nextStep = Math.ceil(tempo.beatAt(20.2) * 4);
+  const expectedStartSec = nextStep / 4 * 60 / 140;
+  tempo.begin(nextStep);
+  assert.strictEqual(tempo.timeAt(nextStep / 4), expectedStartSec);
+  assert.strictEqual(tempo.bpmAt(expectedStartSec), 140);
+  assert.strictEqual(tempo.followKey(140), 140);
+});

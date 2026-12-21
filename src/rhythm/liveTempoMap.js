@@ -94,6 +94,9 @@ const __XenLiveTempo = (() => {
     if (awaitingBpm !== null && stateBpm === awaitingBpm) {
       confirmedBpm = awaitingBpm;
       awaitingBpm = null;
+      // Power off clears the segments before committing the target tempo.
+      // Use that acknowledged target as the origin of the next absolute grid.
+      if (!segments.length) baseBpm = followerBpm = confirmedBpm;
     }
     if (stateBpm !== confirmedBpm && stateBpm !== awaitingBpm) {
       reset(stateBpm, context);
