@@ -37,7 +37,8 @@ jobs:
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           systemctl --user show-environment >/dev/null
           export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
-          pactl info >/dev/null 2>&1 || pulseaudio --start --exit-idle-time=-1
+          systemctl --user start pulseaudio.service
+          pactl info
           pactl load-module module-null-sink sink_name=xensonar_ci rate=48000
           pactl set-default-sink xensonar_ci
           common="$HOME/snap/xensonar/common"
