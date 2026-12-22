@@ -6,98 +6,60 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
-  /* AVS-01 BEGIN: Electron direct preview presentation catch-up.
-     Preserve the shared visual clock and its timestamp policy. Bound the
-     presentation phase error only for Electron's direct studio previews:
-     Wave Editor, Forge and Melodic. A missed paint is not a request to
-     replay old visual positions. Do not alter audio scheduling or routing. */
+  /* Desktop preview clock: reuse the browser's playhead smoothing, with the
+     Web Audio output position as its input for direct Electron previews. */
   if (window.__xenDesktopRuntime === 'electron') {
     const installPreviewClock = () => {
       const base = window.__XenVisualClock;
-      if (!base || base.__xenDesktopPreviewClock || typeof base.step !== 'function' ||
-          typeof base.audioNow !== 'function' || typeof base.getPeriod !== 'function') return;
-      // AVS-02: estimate the interval between audio callbacks only when
-      // consecutive paints actually observe a staircase. A delayed paint
-      // alone is not evidence of a large audio buffer.
-      const samples = new WeakMap();
-      function previewTime(st, ctx, start, now) {
-        const raw = ctx.currentTime;
-        const audio = base.audioNow(ctx);
-        if (!Number.isFinite(raw)) return audio;
-        let s = samples.get(st);
-        if (!s || s.epoch !== st.epoch || raw < s.raw || start !== s.start) {
-          samples.set(st, { epoch: st.epoch, start, raw, changed: now, seen: now, period: 0 });
-          return audio;
+      if (!base || base.__xenDesktopPreviewClock) return;
+
+      // The scheduling clock advances in render blocks. An output timestamp
+      // already relates the audible sample to performance.now(). No extra
+      // output latency or render-block correction belongs in that mapping.
+      const views = new WeakMap();
+      const visualContext = ctx => {
+        if (ctx?.__xenSkipDesktopTap !== true || ctx.__xenNative ||
+            typeof ctx.getOutputTimestamp !== 'function') return ctx;
+        let view = views.get(ctx);
+        if (!view) {
+          let timestamp;
+          view = {
+            get state() { return ctx.state; },
+            get sampleRate() { return ctx.sampleRate; },
+            get currentTime() {
+              try {
+                const value = ctx.getOutputTimestamp();
+                if (Number.isFinite(value?.contextTime) && value.contextTime >= 0 &&
+                    Number.isFinite(value.performanceTime) && value.performanceTime > 0) {
+                  timestamp = value;
+                } else if (!timestamp && value?.contextTime === 0 && value.performanceTime === 0) {
+                  return 0; // Chromium has not delivered the first output sample yet.
+                }
+              } catch { /* use the last valid position, or the browser fallback */ }
+              if (!timestamp) return base.audioNow(ctx);
+              const maxAge = Math.max(.05, Math.min(.25, ctx.baseLatency || 0) + .025);
+              const age = Math.min(maxAge, (performance.now() - timestamp.performanceTime) / 1000);
+              return Math.max(0, timestamp.contextTime + (ctx.state === 'running' ? age : 0));
+            }
+          };
+          views.set(ctx, view);
         }
-        const gap = now - s.seen;
-        s.seen = now;
-        if (gap > .05 || gap < 0) {
-          s.period = 0;
-          s.changed = now;
-        }
-        if (raw > s.raw) {
-          const delta = raw - s.raw;
-          const age = now - s.changed;
-          s.period = delta > .045 && delta <= .25 && gap < delta / 2 &&
-            Math.abs(age - delta) < .025 ? delta : 0;
-          s.changed = now;
-          s.raw = raw;
-        }
-        if (!s.period || raw < start) return audio;
-        // Interpolate at most one observed quantum. Never extrapolate
-        // through a stall, or add interpolation to an output timestamp.
-        const estimate = raw + Math.min(s.period, now - s.changed);
-        // Some backends render ahead. A fresh speaker position behind
-        // currentTime must not receive another buffer of visual lead.
-        try {
-          const ts = ctx.getOutputTimestamp?.();
-          const age = now - ts?.performanceTime * .001;
-          if (ts?.contextTime > 0 && age >= 0 && age <= s.period) {
-            const speaker = ts.contextTime + age;
-            if (speaker < raw) return audio;
-            return Math.max(audio, Math.min(estimate, speaker));
-          }
-        } catch { /* timestamp unavailable */ }
-        return Math.max(audio, estimate);
-      }
+        return view;
+      };
+
       window.__XenVisualClock = Object.freeze({
         ...base,
         __xenDesktopPreviewClock: true,
-        step(st, ctx, startAudioTime, rafMs) {
-          const previous = st?.smoothClock;
-          const epoch = st?.epoch;
-          const elapsed = base.step(st, ctx, startAudioTime, rafMs);
-          if (st && ctx?.state !== 'running') samples.delete(st);
-          if (!st || ctx?.state !== 'running' || ctx.__xenSkipDesktopTap !== true ||
-              ctx.__xenNative || !Number.isFinite(startAudioTime)) return elapsed;
-          const target = Math.max(0, previewTime(st, ctx, startAudioTime, performance.now() * .001) - startAudioTime);
-          if (!Number.isFinite(target)) return elapsed;
-          const budget = Math.max(.012, Math.min(.025, base.getPeriod()));
-          let position = elapsed;
-          const period = samples.get(st)?.period;
-          if (period && target > ctx.currentTime - startAudioTime && st.epoch === epoch && Number.isFinite(previous)) {
-            position = Math.max(previous, target);
-          } else if (target - elapsed > budget) {
-            position = target;
-          } else if (elapsed - target > .045 && Number.isFinite(previous) && st.epoch === epoch) {
-            // Frozen/coarse audio clock: hold instead of inventing progress.
-            // Never undo a legitimate seek or force a backward glide.
-            position = Math.min(elapsed, Math.max(previous, target + .045));
-          }
-          if (st.epoch === epoch && Number.isFinite(previous) && previous - position < .25) {
-            position = Math.max(previous, position);
-          }
-          st.smoothClock = position;
-          return position;
-        }
+        create(ctx, start) { return base.create(visualContext(ctx), start); },
+        invalidateAnchor(state, ctx, start) { base.invalidateAnchor(state, visualContext(ctx), start); },
+        step(state, ctx, start, frame) { return base.step(state, visualContext(ctx), start, frame); }
       });
     };
     installPreviewClock();
-    // Bridge injection precedes the eager runtime-hygiene clock publication.
     document.addEventListener('DOMContentLoaded', installPreviewClock, { once: true, capture: true });
     window.addEventListener('load', installPreviewClock, { once: true });
   }
-  /* AVS-01 END */
+  /* End desktop preview clock */
   /* Dark form controls, persistent scrollbars, and native desktop shell polish (shell only; browser version unchanged). */
   const darkControls = () => {
     const isLinux = /Linux/i.test((navigator && (navigator.platform || navigator.userAgent)) || '');

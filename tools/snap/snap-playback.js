@@ -30,22 +30,24 @@ try {
     const state = clock.create(preview, start);
     source.start(start);
     let last = 0, count = 0, previous = preview.currentTime, maxStep = 0, maxGap = 0;
+    let maxVisualStep = 0;
     let frame = performance.now();
     const deadline = frame + 5000;
-    while (performance.now() < deadline && preview.currentTime < start + 1.5) {
+    while (performance.now() < deadline && last < 1.25) {
       const ms = await new Promise(resolve => requestAnimationFrame(resolve));
       const position = clock.step(state, preview, start, ms);
       if (!Number.isFinite(position) || position < last - 1e-6) throw Error('Invalid preview position');
       maxStep = Math.max(maxStep, preview.currentTime - previous);
       maxGap = Math.max(maxGap, ms - frame);
+      maxVisualStep = Math.max(maxVisualStep, position - last);
       previous = preview.currentTime;
       frame = ms;
       last = position;
       count++;
     }
-    report.preview = { count, last, maxStep, maxGap, baseLatency: preview.baseLatency,
+    report.preview = { count, last, maxStep, maxGap, maxVisualStep, baseLatency: preview.baseLatency,
       outputLatency: preview.outputLatency };
-    if (count < 2 || last < 1 || preview.currentTime < start + 1.5) throw Error('Preview did not advance');
+    if (count < 2 || last < 1.25) throw Error('Preview did not advance');
   } finally {
     await preview.close();
   }
