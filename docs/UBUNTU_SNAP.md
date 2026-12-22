@@ -32,6 +32,10 @@ sudo snap connect xensonar:removable-media
 
 The audio playback interface normally connects automatically. The application opens a local loopback connection to the bundled engine and therefore needs network and network-bind. Check external plug-in scanning, JACK and dedicated audio hardware separately. External plug-ins are outside the first Store listing's feature claims.
 
+## Installation smoke test
+
+The bootstrap installation workflow installs the exact preview artifact from run `50939503804` with strict confinement, then starts the Chromium self-test under Xvfb in a systemd user session. The first successful run is [50940860063](https://github.com/SwapticXaos/Xensonar/actions/runs/50940860063). Its report shows the UI mounted and the native C++ DSP and FLAC checks passing. JACK connection permission errors were also reported on the hosted runner; this does not establish real audio output or MIDI, JACK, or external plugin access. Test those on an actual Ubuntu desktop before release. This workflow pins its input to the first preview artifact, not subsequent builds.
+
 ## Stable release
 
 The preview uses `grade: devel`. Build both the native engine and a supported Electron release through desktop CI, then verify the confined Ubuntu smoke checks above with that exact payload. Electron 35 is outside upstream support. Record the source commit for the shipped binaries, confirm the applicable notices and accompanying source, and set `grade: stable` for the verified release build.
