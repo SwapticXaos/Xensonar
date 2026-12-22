@@ -20,6 +20,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 51040441067
           artifact-ids: 17542110223
+          merge-multiple: true
           path: snap-artifact
       - name: Install the exact confined preview
         run: |
