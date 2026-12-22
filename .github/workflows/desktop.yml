@@ -504,3 +504,13 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi
+
+  snap-electron-candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/distribution/ubuntu-snap-electron45'
+    needs: linux
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/ubuntu-snap.yml
+    with:
+      desktop_run: ${{ github.run_id }}

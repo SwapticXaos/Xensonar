@@ -5,6 +5,11 @@ on:
   push:
     branches: [distribution/ubuntu-snap]
     paths: [.github/workflows/ubuntu-snap.yml]
+  workflow_call:
+    inputs:
+      desktop_run:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       desktop_run:

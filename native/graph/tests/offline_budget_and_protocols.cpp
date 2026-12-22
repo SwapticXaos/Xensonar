@@ -19,6 +19,8 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
+#include <future>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -152,9 +154,9 @@ void testOfflinePoolIsolated()
                     // 3-level nesting: parallelFor -> submitSubtask -> parallelFor (must never deadlock).
                     auto sub = pool.submitSubtask<int> (prio, [&] () -> int
                     {
-                        int local = 0;
-                        pool.parallelFor (4, prio, [&] (int j) { local += j + 1; });
-                        return local;
+                        int partial[4] {};
+                        pool.parallelFor (4, prio, [&] (int j) { partial[j] = j + 1; });
+                        return partial[0] + partial[1] + partial[2] + partial[3];
                     });
                     std::this_thread::sleep_for (std::chrono::microseconds (50));
                     sum.fetch_add (sub.get() + i, std::memory_order_relaxed);
@@ -179,48 +181,50 @@ void testOfflinePoolIsolated()
         xg::OfflinePool pool (2);
         pool.resetStats();
 
+        using namespace std::chrono_literals;
         std::mutex orderMu;
+        std::condition_variable orderReady;
         std::vector<char> completionOrder;
-        std::atomic<bool> gate { true };
 
-        // Start a blocking Export subtask that occupies the worker while we queue Export + Preview work.
-        auto blocker = pool.submitSubtask<int> (xg::OfflinePriority::Export, [&]
+        // Occupy both workers before queuing work, so neither queue can drain early.
+        std::promise<void> startA, startB, release;
+        auto released = release.get_future().share();
+        auto block = [&] (std::promise<void>& started)
         {
-            while (gate.load (std::memory_order_acquire))
-                std::this_thread::sleep_for (std::chrono::microseconds (100));
+            started.set_value();
+            released.wait();
             return 1;
-        });
+        };
+        auto blockerA = pool.submitSubtask<int> (xg::OfflinePriority::Export, [&] { return block (startA); });
+        auto blockerB = pool.submitSubtask<int> (xg::OfflinePriority::Export, [&] { return block (startB); });
+        check (startA.get_future().wait_for (5s) == std::future_status::ready, "P14a: first worker started");
+        check (startB.get_future().wait_for (5s) == std::future_status::ready, "P14a: second worker started");
 
-        std::this_thread::sleep_for (std::chrono::milliseconds (2));
-
-        std::vector<xg::OfflinePool::Subtask<int>> exports;
-        for (int i = 0; i < 6; ++i)
+        auto record = [&] (char kind)
         {
-            exports.push_back (pool.submitSubtask<int> (xg::OfflinePriority::Export, [&]
             {
-                std::this_thread::sleep_for (std::chrono::microseconds (200));
                 std::lock_guard<std::mutex> lk (orderMu);
-                completionOrder.push_back ('E');
-                return 1;
-            }));
-        }
-
-        std::vector<xg::OfflinePool::Subtask<int>> previews;
+                completionOrder.push_back (kind);
+            }
+            orderReady.notify_one();
+            return 1;
+        };
+        std::vector<xg::OfflinePool::Subtask<int>> exports, previews;
         for (int i = 0; i < 6; ++i)
-        {
-            previews.push_back (pool.submitSubtask<int> (xg::OfflinePriority::Preview, [&]
-            {
-                std::this_thread::sleep_for (std::chrono::microseconds (200));
-                std::lock_guard<std::mutex> lk (orderMu);
-                completionOrder.push_back ('P');
-                return 1;
-            }));
-        }
+            exports.push_back (pool.submitSubtask<int> (xg::OfflinePriority::Export, [&] { return record ('E'); }));
+        for (int i = 0; i < 6; ++i)
+            previews.push_back (pool.submitSubtask<int> (xg::OfflinePriority::Preview, [&] { return record ('P'); }));
 
-        gate.store (false, std::memory_order_release);
-        check (blocker.get() == 1, "P14a: blocker finished");
-        // Wait for worker to drain previews & exports cleanly before calling get() so worker scheduling is observed.
-        std::this_thread::sleep_for (std::chrono::milliseconds (15));
+        // Drain serially to observe dispatch order. Calling get() before recording
+        // all completions would allow the caller to run a task inline.
+        pool.setConcurrencyLimit (1);
+        release.set_value();
+        check (blockerA.get() == 1 && blockerB.get() == 1, "P14a: both blockers finished");
+        {
+            std::unique_lock<std::mutex> lk (orderMu);
+            check (orderReady.wait_for (lk, 5s, [&] { return completionOrder.size() == 12; }),
+                   "P14a: workers drained both queues");
+        }
         for (auto& s : previews) check (s.get() == 1, "P14a: preview subtask succeeded");
         for (auto& s : exports)  check (s.get() == 1, "P14a: export subtask succeeded");
 
