@@ -41,23 +41,36 @@ jobs:
           pactl info
           pactl load-module module-null-sink sink_name=xensonar_ci rate=48000
           pactl set-default-sink xensonar_ci
+          export PULSE_SINK=xensonar_ci PULSE_LOG=4
           common="$HOME/snap/xensonar/common"
           mkdir -p "$common"
           cp tools/snap/snap-playback.js "$common/ci-playback.js"
           parec --raw --device=xensonar_ci.monitor --format=s16le --rate=48000 --channels=2 > playback.pcm &
           capture=$!
-          trap 'kill "$capture" 2>/dev/null || true' EXIT
+          (
+            while true; do
+              pactl list short sink-inputs
+              sleep 0.3
+            done
+          ) > pulse-streams.log 2>&1 &
+          poller=$!
+          trap 'kill "$capture" "$poller" 2>/dev/null || true' EXIT
           status=0
           XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_SCRIPT="$common/ci-playback.js" \
             timeout 90 xvfb-run -a snap run xensonar > playback.log 2>&1 || status=$?
           kill "$capture" 2>/dev/null || true
           wait "$capture" || true
           cat playback.log
+          cat pulse-streams.log
+          wc -c playback.pcm
+          sudo journalctl -k --no-pager -g 'apparmor="DENIED".*xensonar' -n 25 || true
           node tools/check_desktop_selftest.cjs snap/playback playback.log "$status"
           python3 tools/snap/check-snap-playback.py playback.pcm
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: xensonar-playback-test-log
-          path: playback.log
+          path: |
+            playback.log
+            pulse-streams.log
           if-no-files-found: ignore
