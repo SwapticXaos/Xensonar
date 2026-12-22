@@ -6,6 +6,47 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
+  /* AVS-01 BEGIN: Electron direct preview presentation catch-up.
+     Preserve the shared visual clock and its timestamp policy. Bound the
+     presentation phase error only for Electron's direct studio previews:
+     Wave Editor, Forge and Melodic. A missed paint is not a request to
+     replay old visual positions. Do not alter audio scheduling or routing. */
+  if (window.__xenDesktopRuntime === 'electron') {
+    const installPreviewClock = () => {
+      const base = window.__XenVisualClock;
+      if (!base || base.__xenDesktopPreviewClock || typeof base.step !== 'function' ||
+          typeof base.audioNow !== 'function' || typeof base.getPeriod !== 'function') return;
+      window.__XenVisualClock = Object.freeze({
+        ...base,
+        __xenDesktopPreviewClock: true,
+        step(st, ctx, startAudioTime, rafMs) {
+          const previous = st?.smoothClock;
+          const epoch = st?.epoch;
+          const elapsed = base.step(st, ctx, startAudioTime, rafMs);
+          if (!st || ctx?.state !== 'running' || ctx.__xenSkipDesktopTap !== true ||
+              ctx.__xenNative || !Number.isFinite(startAudioTime)) return elapsed;
+          const target = Math.max(0, base.audioNow(ctx) - startAudioTime);
+          if (!Number.isFinite(target)) return elapsed;
+          const budget = Math.max(.012, Math.min(.025, base.getPeriod()));
+          let position = elapsed;
+          if (target - elapsed > budget) {
+            position = target;
+          } else if (elapsed - target > .045 && Number.isFinite(previous) && st.epoch === epoch) {
+            // Frozen/coarse audio clock: hold instead of inventing progress.
+            // Never undo a legitimate seek or force a backward glide.
+            position = Math.min(elapsed, Math.max(previous, target + .045));
+          }
+          st.smoothClock = position;
+          return position;
+        }
+      });
+    };
+    installPreviewClock();
+    // Bridge injection precedes the eager runtime-hygiene clock publication.
+    document.addEventListener('DOMContentLoaded', installPreviewClock, { once: true, capture: true });
+    window.addEventListener('load', installPreviewClock, { once: true });
+  }
+  /* AVS-01 END */
   /* Dark form controls, persistent scrollbars, and native desktop shell polish (shell only; browser version unchanged). */
   const darkControls = () => {
     const isLinux = /Linux/i.test((navigator && (navigator.platform || navigator.userAgent)) || '');

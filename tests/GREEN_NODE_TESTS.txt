@@ -242,3 +242,4 @@ wave_mod_and_rich_transfer.test.cjs
 material_package.test.cjs
 snap_managed_updates.test.cjs
 desktop_input_monitor_safety.test.cjs
+desktop_preview_playhead_clock.test.cjs
