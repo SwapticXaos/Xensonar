@@ -29,6 +29,7 @@ const __XenPsyLab=(()=>{
  const isId=id=>typeof id==='string'&&id.startsWith(PREFIX);
  const exprGain=()=>{const e=cursor?.expression?.();return Number.isFinite(e)?Math.max(.12,Math.min(2,1+e*2.35)):1};
  if(typeof window!=='undefined')window.addEventListener('blur',()=>sustain(false));
+ if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)sustain(false)});
  function sustain(on){on=!!on;if(on===sustaining)return;sustaining=on;if(!on){const h=host(false);for(const k of deferred){const i=k.indexOf(':');h?.stop(k.slice(0,i),k.slice(i+1),true)}deferred.clear()}}
  /* PSY-X: how far the Live Room's X position (0 left .. 1 right) pushes the Psy Lab pad regulator, following the shape the timbre gradient is set to (rises to the right, falls, peaks in the middle, peaks at the edges); disabled / none = 0 (no push) */
  const law=(on,mode,u)=>{if(!on)return 0;u=Number.isFinite(u)?Math.max(0,Math.min(1,u)):0;switch(mode){case'sitar_rise':case'psy_rise':case'wire_to_psy':return u;case'psy_to_wire':return 1-u;case'center_shine':return 1-Math.abs(2*u-1);case'edge_tension':return Math.abs(2*u-1);default:return 0}};
@@ -58,6 +59,7 @@ const __XenPsyLab=(()=>{
   unglide(lane,keyId){followers.delete(lane+':'+keyId);if(!followers.size)wheel=1},
   law,
   sustain,
+  isSustaining:()=>sustaining,
   start(lane,keyId,id,hz,vel,macro){const h=host();const k=lane+':'+keyId;clearChop(k);clearPointerCleanup(k);deferred.delete(k);if(h&&lane==='keyboard'){exprLast=exprGain();h.gain(lane,exprLast,true)}return !!h&&h.start(lane,keyId,id,lane==='particle'?hz:followers.size?hz*Math.pow(2,octPos):cursor?.octave?.()===true?hz*__xenHoldF():hz,vel,macro)},
   chopGate(lane,keyId,id,hz,vel,gateMs,macro,opts){
    const h=host();if(!h)return false;
@@ -74,9 +76,9 @@ const __XenPsyLab=(()=>{
   stop(lane,keyId,fast,pointerTap){const key=lane+':'+keyId;clearChop(key);clearPointerCleanup(key);followers.delete(key);if(!followers.size)wheel=1;const h=host(false);if(!fast&&sustaining&&lane!=='particle'&&h?.has(lane,keyId)){deferred.add(key);return}deferred.delete(key);h?.stop(lane,keyId,fast===true,pointerTap===true)},
   allOff(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);if(!followers.size)wheel=1;const h=host(false);if(sustaining&&lane!=='particle'&&h){for(const k of h.keys(lane))deferred.add(k);return}for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);h?.allOff(lane)},
   /* a lane that leaves Psy Lab gives its engine back (the chunk is not loaded just to do that) */
-  drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);host(false)?.drop(lane)},
-  /* Power off: every Psy Lab voice and tail stops at once */
-  panic(){for(const k of[...chopTimers.keys()])clearChop(k);for(const k of[...pointerCleanups.keys()])clearPointerCleanup(k);followers.clear();deferred.clear();wheel=1;host(false)?.panic()}});
+  drop(lane){for(const k of[...chopTimers.keys()])if(!lane||k.startsWith(lane+':'))clearChop(k);for(const k of[...pointerCleanups.keys()])if(!lane||k.startsWith(lane+':'))clearPointerCleanup(k);for(const k of[...followers.keys()])if(!lane||k.startsWith(lane+':'))followers.delete(k);for(const k of[...deferred])if(!lane||k.startsWith(lane+':'))deferred.delete(k);const h=host(false);h?.drop(lane);if(!lane||(sustaining&&!(h?.status?.().lanes?.length)&&globalThis.__XenLiveHolds?.snapshot?.().sustain!==true))sustaining=false},
+  /* Power off: every Psy Lab voice, sustain latch, and tail stops at once */
+  panic(){sustaining=false;for(const k of[...chopTimers.keys()])clearChop(k);for(const k of[...pointerCleanups.keys()])clearPointerCleanup(k);followers.clear();deferred.clear();wheel=1;host(false)?.panic()}});
  /* MOD-SYNTH-01: Register Psy Lab into the unified SynthRegistry (Wave Starter, Keyboard, Particles, Thunder/Hold Gate-Chop) */
  if(typeof __XenSynthRegistry!=='undefined'){
   let pSeq=0;

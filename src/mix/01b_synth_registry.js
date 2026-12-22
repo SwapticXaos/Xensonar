@@ -819,6 +819,7 @@ const __XenSynthRegistry=(()=>{
   function drop(lane){allOff(lane)}
 
   function panic(){
+   sustaining=false;
    for(const k of [...pendingTriggers.keys()])cancelPendingTrigger(k);
    for(const k of [...pointerCleanups.keys()])clearPointerCleanup(k);
    followers.clear();
@@ -833,6 +834,7 @@ const __XenSynthRegistry=(()=>{
 
   if(typeof window!=='undefined'){
    window.addEventListener('blur',()=>sustain(false));
+   if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)sustain(false)});
    if(desktop())attachDesktopEvents();
   }
 

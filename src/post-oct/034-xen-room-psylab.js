@@ -537,7 +537,7 @@ const LiveHost=(()=>{
   p.sort((a,b)=>a[1].n-b[1].n);
   while(p.length>=MAX_PARTICLE_VOICES){const oldest=p.shift();if(oldest){clearChop(oldest[0]);oldest[1].e.noteOff(oldest[1].n,true);active.delete(oldest[0])}}
  }
- function silence(lane){for(const[k,v]of active)if(!lane||k.startsWith(lane+':')){clearChop(k);v.e.noteOff(v.n);active.delete(k)}}
+ function silence(lane){for(const[k,v]of active)if(!lane||k.startsWith(lane+':')){clearChop(k);v.e.noteOff(v.n);active.delete(k)}if(lane){engines.get(lane)?.engine.allOff()}else{for(const rec of engines.values())rec.engine.allOff()}}
  function drop(lane){silence(lane);const rec=engines.get(lane);if(rec){rec.engine.dispose();engines.delete(lane);releaseGridSub()}}
  function startVoice(lane,keyId,id,hz,vel,macro){const e=engineFor(lane,id);if(!e)return false;if(lane==='particle')enforceParticleCap();if(Number.isFinite(macro)&&e.params[37]!==macro)e.setParam(37,macro);const k=voice(lane,keyId);clearChop(k);const old=active.get(k);if(old)old.e.noteOff(old.n,true);
   const n=++serial;active.set(k,{e,n});e.noteOn(n,hz,vel==null?.8:vel);return true}

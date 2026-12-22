@@ -266,12 +266,12 @@ function Zke(e){
  },[e,t.swell,t.damp,t.expressionMode]);
  P.useEffect(()=>{
   if(!e)return;
-  const cancel=()=>{setSwell(!1);setDamp(!1)};
+  const cancel=()=>{setSustain(!1);setSwell(!1);setDamp(!1)};
   const onVisibility=()=>{if(document.hidden)cancel()};
   window.addEventListener('blur',cancel);
   document.addEventListener('visibilitychange',onVisibility);
   return()=>{window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',onVisibility)};
- },[e,setSwell,setDamp]);
+ },[e,setSustain,setSwell,setDamp]);
  return{resonanceActionBadges:t,waveSoundSwellHeldRef:swellHeld,waveSoundSwellRef:expression,
  waveStartOctaveHoldRef:octave,longToneHoldRef:sustain,enterHoldRef:enter,
  setSustainHoldActive:setSustain,setSwellHoldActive:setSwell,setDampHoldActive:setDamp,
@@ -321,6 +321,9 @@ function Zke(e){
   for(const entry of [...owner.keys.values()])releaseOwned({key:entry.key,code:entry.code});
   const arrows=latest.current.arrowStateRef.current;
   arrows.left=false;arrows.right=false;arrows.up=false;arrows.down=false;
+  const holds=holdActions();
+  const wasSustain=holds.setSustainHoldActive(false);
+  if(wasSustain===true)holds.releaseHeldScheduledTones?.({shorten:true});
   if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.allOff("keyboard");else __XenPsyLab.allOff("keyboard");
  };
  P.useEffect(()=>{
@@ -329,7 +332,7 @@ function Zke(e){
   const hidden=()=>{if(document.hidden)releaseAll()};
   /* KEY-PANIC-01: Escape lets go of every key this room holds (notes and the Backspace / Alt / B / Sustain holds), as it does in Psy Lab. It does nothing when no key is held
      and is never consumed, so menus and dialogs still close with it. The way out of a key whose release never arrived (the same key pressed again also works). */
-  const panicKey=ev=>{if(ev.code==='Escape'&&!ev.repeat&&owner.keys.size>0)releaseAll()};
+  const panicKey=ev=>{if(ev.code==='Escape'&&!ev.repeat&&(owner.keys.size>0||globalThis.__XenLiveHolds?.snapshot?.().sustain===true||(typeof __XenPsyLab!=='undefined'&&__XenPsyLab.isSustaining?.()===true)))releaseAll()};
   window.addEventListener('blur',releaseAll);
   document.addEventListener('visibilitychange',hidden);
   window.addEventListener('keydown',panicKey,true);
@@ -352,9 +355,12 @@ P.useEffect(()=>{if(!e.resonanceInputActive){__xenKeyboardFoundationDetach.resum
  };
  n===null?(n={event:i,managedLoopMaterial:e.managedLoopMaterial,params:e.paramsRef.current,arrowState:e.arrowStateRef.current,cursorY:e.nexusRefs.current.cursorY,keyboardMirrorActive:e.keyboardMirrorRef.current,keyboardWindowOffset:e.keyboardWindowOffsetRef.current,pitchLaneState:e.pitchLaneStateRef.current,exportedDrumConfigs:e.exportedDrumConfigs,recentLoopHotkeyEntries:e.recentLoopHotkeyEntries,recentRootFollowHotkeyEntries:e.recentRootFollowHotkeyEntries,rootFollowLoopActive:e.rootFollowLoopActive===!0},r={runtime:n,actions:t}):(n.event=i,n.params=e.paramsRef.current,n.arrowState=e.arrowStateRef.current,n.cursorY=e.nexusRefs.current.cursorY,n.keyboardMirrorActive=e.keyboardMirrorRef.current,n.keyboardWindowOffset=e.keyboardWindowOffsetRef.current,n.pitchLaneState=e.pitchLaneStateRef.current );
  if(i.key==="ArrowUp"||i.key==="ArrowDown"){if(typeof __XenSynthRegistry!=='undefined')__XenSynthRegistry.arrowKey();else __XenPsyLab.arrowKey();}__xenPsyLabKeyCtx.code=id;let result;try{result=APe(r)}finally{__xenPsyLabKeyCtx.code=null}
- if(result.handled&&!previous)owner.keys.set(id,{token,key:i.key,code:i.code,
-  control:['arrow-keydown','momentary-hold-keydown','enter-wave-hotkey'].includes(result.route)});
- },o=i=>{releaseOwned(i)};return window.addEventListener("keydown",a),window.addEventListener("keyup",o),()=>{window.removeEventListener("keydown",a),window.removeEventListener("keyup",o);__xenKeyboardFoundationDetach.resume()}},[e.resonanceInputActive,e.audioCtx,e.myzelEnabled,e.managedLoopMaterial,e.exportedDrumConfigs,e.recentLoopHotkeyEntries,e.recentRootFollowHotkeyEntries,e.rootFollowLoopActive])}const wPe=["kick","snare","hatClosed","hatOpen","clap","perc"];function RPe(e,t){const n=Math.max(1,e.bars||1);return{presetSource:e.presetSource,globalKit:e.drumKit,bars:n,segmentsPerBar:e.segmentsPerBar,segmentMarkers:e.segmentMarkers,stepCount:e.stepCount,laneOrder:e.laneOrder?.length?e.laneOrder:[...wPe],laneSteps:e.laneSteps,laneKitOverrides:e.laneKitOverrides,laneSettings:e.laneSettings??t,stepPrograms:e.stepPrograms}}function CPe(e=jT){const t=new WeakMap;let n=0,r=0;const getEntry=(i,s)=>{const l=t.get(i);if(l&&l.laneSettings===s)return n+=1,l;r+=1;const c=e(RPe(i,s)),entry={laneSettings:s,program:c,bucketSteps:0,buckets:null};return t.set(i,entry),entry};return{resolve:(i,s)=>getEntry(i,s).program,resolveBuckets:(i,s,totalSteps)=>{const ent=getEntry(i,s),f=Math.max(1,totalSteps|0);if(ent.buckets&&ent.bucketSteps===f)return ent;const buckets=Array.from({length:f},()=>[]);GT(ent.program,ev=>{const ratio=(ev.startRatio%1+1)%1,idx=Math.min(f-1,Math.max(0,Math.floor(ratio*f)));buckets[idx].push({...ev,startRatio:ratio})});ent.bucketSteps=f;ent.buckets=buckets;return ent},stats:()=>({hits:n,misses:r})}}const kPe=CPe(),Rp=(e,t,n)=>Math.min(n,Math.max(t,e));function PPe(e){const t=OT({laneId:e.laneId,laneSettings:e.laneSettings});return{...e.drumStyle,edge:e.laneId==="hatClosed"||e.laneId==="hatOpen"?Math.max(e.drumStyle.edge,.58):e.drumStyle.edge,air:e.laneId==="hatOpen"||e.laneId==="clap"?Math.max(e.drumStyle.air,.54):e.drumStyle.air,snap:(e.value??0)>=.95?Math.max(e.drumStyle.snap,.68):e.drumStyle.snap,softness:e.laneId==="kick"?Math.min(e.drumStyle.softness,.42):e.drumStyle.softness,pan:t.pan,decayScale:t.decay*(e.drumStyle.decayScale??1),chokeGroup:t.chokeGroup}}function IPe(e){
+ if(result.handled){
+  if(!previous)owner.keys.set(id,{token,key:i.key,code:i.code,
+   control:['arrow-keydown','momentary-hold-keydown','enter-wave-hotkey'].includes(result.route)});
+  else if(result.route==='momentary-hold-keydown'){previous.control=true;previous.key=i.key;previous.code=i.code;}
+ }
+ },o=i=>{if(!releaseOwned(i)&&Yw(i)){const h=holdActions();const was=h.setSustainHoldActive(!1);h.releaseHeldScheduledTones?.(was===!0?{shorten:!0}:void 0)}};return window.addEventListener("keydown",a),window.addEventListener("keyup",o),()=>{window.removeEventListener("keydown",a),window.removeEventListener("keyup",o);__xenKeyboardFoundationDetach.resume()}},[e.resonanceInputActive,e.audioCtx,e.myzelEnabled,e.managedLoopMaterial,e.exportedDrumConfigs,e.recentLoopHotkeyEntries,e.recentRootFollowHotkeyEntries,e.rootFollowLoopActive])}const wPe=["kick","snare","hatClosed","hatOpen","clap","perc"];function RPe(e,t){const n=Math.max(1,e.bars||1);return{presetSource:e.presetSource,globalKit:e.drumKit,bars:n,segmentsPerBar:e.segmentsPerBar,segmentMarkers:e.segmentMarkers,stepCount:e.stepCount,laneOrder:e.laneOrder?.length?e.laneOrder:[...wPe],laneSteps:e.laneSteps,laneKitOverrides:e.laneKitOverrides,laneSettings:e.laneSettings??t,stepPrograms:e.stepPrograms}}function CPe(e=jT){const t=new WeakMap;let n=0,r=0;const getEntry=(i,s)=>{const l=t.get(i);if(l&&l.laneSettings===s)return n+=1,l;r+=1;const c=e(RPe(i,s)),entry={laneSettings:s,program:c,bucketSteps:0,buckets:null};return t.set(i,entry),entry};return{resolve:(i,s)=>getEntry(i,s).program,resolveBuckets:(i,s,totalSteps)=>{const ent=getEntry(i,s),f=Math.max(1,totalSteps|0);if(ent.buckets&&ent.bucketSteps===f)return ent;const buckets=Array.from({length:f},()=>[]);GT(ent.program,ev=>{const ratio=(ev.startRatio%1+1)%1,idx=Math.min(f-1,Math.max(0,Math.floor(ratio*f)));buckets[idx].push({...ev,startRatio:ratio})});ent.bucketSteps=f;ent.buckets=buckets;return ent},stats:()=>({hits:n,misses:r})}}const kPe=CPe(),Rp=(e,t,n)=>Math.min(n,Math.max(t,e));function PPe(e){const t=OT({laneId:e.laneId,laneSettings:e.laneSettings});return{...e.drumStyle,edge:e.laneId==="hatClosed"||e.laneId==="hatOpen"?Math.max(e.drumStyle.edge,.58):e.drumStyle.edge,air:e.laneId==="hatOpen"||e.laneId==="clap"?Math.max(e.drumStyle.air,.54):e.drumStyle.air,snap:(e.value??0)>=.95?Math.max(e.drumStyle.snap,.68):e.drumStyle.snap,softness:e.laneId==="kick"?Math.min(e.drumStyle.softness,.42):e.drumStyle.softness,pan:t.pan,decayScale:t.decay*(e.drumStyle.decayScale??1),chokeGroup:t.chokeGroup}}function IPe(e){
  const heldRoot=__xenKeyboardFoundationDetach.rootHz();
  return __XenBassGrid.resolveBassRoot(e.bassRootMode,e.bassRootHz,heldRoot??e.freqFromY(e.cursorY));
 }function Q9(e){return{edge:Rp(e.drumEdge??Kn.edge,0,1),softness:Rp(e.drumSoftness??Kn.softness,0,1),air:Rp(e.drumAir??Kn.air,0,1),snap:Rp(e.drumSnap??Kn.snap,0,1),swing:Rp(e.grooveSwing??Kn.swing,0,1),pan:Kn.pan,decayScale:__f48RackParams.drumDecay,chokeGroup:Kn.chokeGroup}}function EPe(e){const{drumMachine:t,pattern:n,step:r,time:a,drumLevel:o,kit:i,drumStyle:s,laneKitOverrides:l}=e,c=(n.swing-.5)*.032,d=r%2===1?c:-c*.3,p=Math.max(0,a+d),f=n.kick[r],b=n.snare[r],g=n.hat[r];if(f?.active&&t.trigger("kick",p,o*(.72+(f.accent??.6)*.55),C0({laneId:"kick",globalKit:i,overrides:l}),s),b?.active){const y=(b.accent??.6)>.78?"snare":"clap",x=y==="snare"?"snare":"clap";t.trigger(y,p,o*(.42+(b.accent??.6)*.5),C0({laneId:x,globalKit:i,overrides:l}),s)}if(g?.active){const y=(g.accent??.4)>.62&&r%4===3?"hat_open":"hat_closed";t.trigger(y,p,o*(.2+(g.accent??.4)*.34),C0({laneId:y==="hat_open"?"hatOpen":"hatClosed",globalKit:i,overrides:l}),s)}}/* F3.56.53: repeatable per-step chance, cheap on audio scheduler path.
