@@ -6,6 +6,8 @@ The proposed Snap Store name is `xensonar`, displayed as **XenSonar**. Sign in w
 
 ## Build a preview
 
+A push changing the preview workflow on `distribution/ubuntu-snap` bootstraps a build using desktop run `50925484013`. This is a fixed test input, not a release or a claim that the package matches every later branch revision. The source report records both the run head and the actual built revision. The artifact expires, so subsequent previews should select a fresh desktop run using manual dispatch after the workflow is available on the default branch. For PR runs, the package revision is checked as a two-parent merge commit whose second parent is the recorded PR head.
+
 The Snap recipe packages the Electron shell and its native Studio Engine from a desktop Linux CI artifact. It starts with Ubuntu 24.04 / core24, amd64, strict confinement, and XWayland. Existing package licenses and Chromium third-party notices travel with the binaries. The workflow never uploads to a store.
 
 1. Once this workflow exists on the default branch, open **Actions → Ubuntu Snap preview → Run workflow**, select the intended branch, and enter a desktop run ID whose Linux job succeeded. GitHub does not expose a new workflow for manual dispatch until its workflow file exists on the default branch. The workflow checks the desktop run and the commit suffix on the package, stages the artifact and uploads `xensonar-snap-preview-amd64`.

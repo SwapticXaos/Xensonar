@@ -1,6 +1,10 @@
 name: Ubuntu Snap preview
 
 on:
+  # Bootstrap a preview on this test branch from the already-tested desktop run.
+  push:
+    branches: [distribution/ubuntu-snap]
+    paths: [.github/workflows/ubuntu-snap.yml]
   workflow_dispatch:
     inputs:
       desktop_run:
@@ -15,38 +19,44 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
+    env:
+      # The push trigger is only a bootstrap preview, using this known successful run.
+      DESKTOP_RUN: ${{ inputs.desktop_run || '50925484013' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Test desktop provenance verification
+        run: node --test tests/snap_source_provenance.test.cjs
       - name: Verify the desktop run
         id: desktop
         env:
           GH_TOKEN: ${{ github.token }}
-          DESKTOP_RUN: ${{ inputs.desktop_run }}
         run: |
           set -euo pipefail
           [[ "$DESKTOP_RUN" =~ ^[0-9]+$ ]]
           endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$DESKTOP_RUN"
-          head_sha=$(gh api "$endpoint" --jq 'select(.path == ".github/workflows/desktop.yml") | .head_sha')
-          test -n "$head_sha"
+          run_json=$(gh api "$endpoint")
+          head_sha=$(jq -er 'select(.path == ".github/workflows/desktop.yml") | .head_sha' <<< "$run_json")
+          event=$(jq -er '.event | select(. == "push" or . == "pull_request" or . == "workflow_dispatch")' <<< "$run_json")
           gh api "$endpoint/jobs" | jq -e 'any(.jobs[]; .name == "linux" and .conclusion == "success")' >/dev/null
           [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
-          printf 'sha=%s\n' "$head_sha" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\nevent=%s\n' "$head_sha" "$event" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.desktop_run }}
+          run-id: ${{ env.DESKTOP_RUN }}
           pattern: desktop-linux-*
           path: release-input
       - name: Stage the tested desktop payload
         env:
           DESKTOP_SHA: ${{ steps.desktop.outputs.sha }}
+          DESKTOP_EVENT: ${{ steps.desktop.outputs.event }}
         run: |
           set -euo pipefail
           mapfile -d '' packages < <(find release-input -name 'XenSonar-Desktop-*-Linux-amd64.deb' -print0)
           [[ ${#packages[@]} == 1 ]]
           version=$(dpkg-deb --field "${packages[0]}" Version)
-          [[ "$version" == *".${DESKTOP_SHA:0:7}" ]]
-          printf 'Desktop source %s\nDesktop package %s\n' "$DESKTOP_SHA" "$version" > snap-build-source.txt
+          built_sha=$(native/desktop/packaging/snap/verify-desktop-source.sh "$DESKTOP_EVENT" "$DESKTOP_SHA" "$version")
+          printf 'Desktop run %s\nEvent %s\nRun head %s\nBuilt revision %s\nDesktop package %s\n' "$DESKTOP_RUN" "$DESKTOP_EVENT" "$DESKTOP_SHA" "$built_sha" "$version" > snap-build-source.txt
           sha256sum "${packages[0]}" >> snap-build-source.txt
           native/desktop/packaging/snap/stage-deb.sh "${packages[0]}" snap-input/payload
       - uses: snapcore/action-build@v1
