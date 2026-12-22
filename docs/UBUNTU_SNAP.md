@@ -6,7 +6,7 @@ The proposed Snap Store name is `xensonar`, displayed as **XenSonar**. Sign in w
 
 ## Build a preview
 
-A push changing the preview workflow on `distribution/ubuntu-snap` bootstraps a build using desktop run `50925484013`. This is a fixed test input, not a release or a claim that the package matches every later branch revision. The source report records both the run head and the actual built revision. The artifact expires, so subsequent previews should select a fresh desktop run using manual dispatch after the workflow is available on the default branch. For PR runs, the package revision is checked as a two-parent merge commit whose second parent is the recorded PR head.
+A push changing the preview workflow on `distribution/ubuntu-snap` bootstraps a build using desktop run `50944751843`. This is a fixed test input, not a release or a claim that the package matches every later branch revision. The source report records both the run head and the actual built revision. The artifact expires, so subsequent previews should select a fresh desktop run using manual dispatch after the workflow is available on the default branch. For PR runs, the package revision is checked as a two-parent merge commit whose second parent is the recorded PR head.
 
 The Snap recipe packages the Electron shell and its native Studio Engine from a desktop Linux CI artifact. It starts with Ubuntu 24.04 / core24, amd64, strict confinement, and XWayland. Existing package licenses and Chromium third-party notices travel with the binaries. The workflow never uploads to a store.
 
@@ -34,7 +34,7 @@ The audio playback interface normally connects automatically. The application op
 
 ## Installation smoke test
 
-The bootstrap installation workflow installs the exact preview artifact from run `50939503804` with strict confinement, then starts the Chromium self-test under Xvfb in a systemd user session. The first successful run is [50940860063](https://github.com/SwapticXaos/Xensonar/actions/runs/50940860063). Its report shows the UI mounted and the native C++ DSP and FLAC checks passing. JACK connection permission errors were also reported on the hosted runner; this does not establish real audio output or MIDI, JACK, or external plugin access. Test those on an actual Ubuntu desktop before release. This workflow pins its input to the first preview artifact, not subsequent builds.
+The preview workflow installs the exact artifact produced by its own build job with strict confinement, then starts the Chromium self-test under Xvfb in a systemd user session. The first successful run is [50940860063](https://github.com/SwapticXaos/Xensonar/actions/runs/50940860063). Its report shows the UI mounted and the native C++ DSP and FLAC checks passing. JACK connection permission errors were also reported on the hosted runner; this does not establish real audio output or MIDI, JACK, or external plugin access. Test those on an actual Ubuntu desktop before release. The installation job verifies the checksum before running the probe.
 
 ## Stable release
 

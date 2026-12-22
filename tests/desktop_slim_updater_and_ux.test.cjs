@@ -191,7 +191,7 @@ test('crackle-free audio & cross-platform driver harmony contracts across C++, E
 
   // Standby guards prevent ALSA/JACK re-probing or uninitialized device setup clicks
   assert.match(audioCpp, /if \(inStandby\)[\s\S]*?else\s*\{\s*t->scanForDevices\(\);/);
-  assert.match(audioCpp, /else if \(isAudioDeviceStandby\(\)\)/);
+  assert.match(audioCpp, /else\s*\{\s*silenceInputMonitor\(\);\s*if \(isAudioDeviceStandby\(\)\) return describeBackends\(\);/);
 
   // WebStreamProcessor overrun recovery applies smooth fade-in ramp (zero click)
   assert.match(webStreamCpp, /if \(fill > target \* 3\)[^\n]*\n\s*\{[\s\S]*?s\.fadeIn = \(int\) \(deviceRate \* 0\.01\);/);

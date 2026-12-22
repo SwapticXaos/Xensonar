@@ -1,10 +1,6 @@
 name: Ubuntu Snap installation smoke
 
-on:
-  # Bootstrap against the exact Snap produced by the first preview build.
-  push:
-    branches: [distribution/ubuntu-snap]
-    paths: [.github/workflows/ubuntu-snap-smoke.yml]
+on: workflow_call
 
 permissions:
   actions: read
@@ -18,8 +14,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 50939503804
           name: xensonar-snap-preview-amd64
           path: snap-artifact
       - name: Verify and install the exact preview Snap

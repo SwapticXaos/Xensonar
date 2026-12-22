@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       # The push trigger is only a bootstrap preview, using this known successful run.
-      DESKTOP_RUN: ${{ inputs.desktop_run || '50925484013' }}
+      DESKTOP_RUN: ${{ inputs.desktop_run || '50944751843' }}
     steps:
       - uses: actions/checkout@v4
       - name: Test desktop provenance verification
@@ -75,3 +75,7 @@ jobs:
             ${{ steps.snapcraft.outputs.snap }}
             snap-sha256.txt
             snap-build-source.txt
+
+  smoke:
+    needs: preview
+    uses: ./.github/workflows/ubuntu-snap-smoke.yml
