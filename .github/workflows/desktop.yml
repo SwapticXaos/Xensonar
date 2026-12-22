@@ -508,7 +508,7 @@ jobs:
           fi
 
   snap-electron-candidate:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/distribution/ubuntu-snap-electron45'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/distribution/ubuntu-snap-electron45' || github.ref == 'refs/heads/distribution/ubuntu-snap-integration')
     needs: linux
     permissions:
       actions: read
