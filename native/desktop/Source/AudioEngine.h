@@ -252,6 +252,7 @@ private:
     void openAudioDeviceNow();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void rebuildConnections();
+    void silenceInputMonitor();
     void restoreState();
 
     std::atomic<bool> audioDeviceOpened { false };

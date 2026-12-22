@@ -265,7 +265,8 @@ function __XenDesktopMenu(){
      ?h("div",{style:{color:"#67e8f9",fontSize:11,marginTop:4}},"JACK active: XenSonar ports are live for QjackCtl, Carla, Ardour, Helvum & Bitwig.")
      :h("div",{style:{color:"#9ca3af",fontSize:11,marginTop:4}},"Switch live between native drivers (e.g. JACK / PipeWire-JACK for Linux Pro Audio)."),
    bk?.error?h("div",{style:{color:"#f87171",fontSize:11,marginTop:4}},bk.error):null,
-   D.inputMonitor?choice("in-mon",!!bk?.inputMonitor,"External / JACK input → Native rack","Route hardware or JACK stereo input directly through your VST3 / LV2 / AU master inserts.",toggleInputMon):null):null,
+   bk?.inputMonitorDisabledOnSwitch?h("div",{style:{color:"#fbbf24",fontSize:11,marginTop:4}},"External input monitoring turned off for the driver change."):null,
+   D.inputMonitor?choice("in-mon",!!bk?.inputMonitor,"External / JACK input → Native rack","Play the hardware or JACK input through the rack and speakers. A nearby microphone can cause feedback.",toggleInputMon):null):null,
   !nativeOn?h("div",null,
    h("div",{style:sec},"The web instrument plays"),
    choice("direct",!route,"Direct","Lowest latency. Native rack instruments still play through the rack.",()=>setR(!1)),

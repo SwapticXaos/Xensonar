@@ -90,6 +90,7 @@ jobs:
           run_probe basic "" 3000 180 ""
           grep 'web audio: low-latency sink' start_linux_basic.log
           run_probe audio native/desktop/tests/selftest_audio.js 5000 150 0
+          run_probe input-monitor native/desktop/tests/selftest_input_monitor.js 5000 150 0
           run_probe native native/desktop/tests/selftest_native.js 5000 150 1
           for probe in cursor dsp; do
             run_probe "$probe" "native/desktop/tests/selftest_${probe}.js" 8000 150 1
