@@ -37,6 +37,11 @@ jobs:
           set -uo pipefail
           sudo apt-get update
           sudo apt-get install -y xvfb xauth dbus-daemon jackd2
+          # Snap requires a real user systemd session to create its own scope.
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          systemctl --user show-environment
           jackd -r -n xensonar-snap-ci -d dummy -r 48000 -p 512 > jack-snap.log 2>&1 &
           jack_pid=$!
           trap 'kill "$jack_pid" 2>/dev/null || true' EXIT
@@ -45,7 +50,7 @@ jobs:
           kill -0 "$jack_pid" || { cat jack-snap.log; exit 1; }
           status=0
           XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=4000 \
-            timeout 180 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- snap run xensonar \
+            timeout 180 xvfb-run -a -s '-screen 0 1600x1000x24' snap run xensonar \
             2>&1 | tee selftest-snap.log || status=$?
           node tools/check_desktop_selftest.cjs snap/chromium selftest-snap.log "$status"
       - uses: actions/upload-artifact@v4
