@@ -117,6 +117,8 @@ jobs:
         run: |
           sudo apt-get install -y libnss3 libgbm1 libatk-bridge2.0-0 libcups2 libxkbcommon0 libxdamage1
           npm install --prefix native/desktop/electron --no-audit --no-fund
+          # Electron 45 installs its runtime on demand rather than in postinstall.
+          (cd native/desktop/electron && ./node_modules/.bin/install-electron)
           rm -rf chromium-runtime chromium-test
           mkdir -p chromium-runtime
           cp -a native/desktop/electron/node_modules/electron/dist/. chromium-runtime/
