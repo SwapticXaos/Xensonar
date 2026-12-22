@@ -56,11 +56,13 @@ jobs:
           poller=$!
           trap 'kill "$capture" "$poller" 2>/dev/null || true' EXIT
           status=0
+          export ELECTRON_ENABLE_LOGGING=1
           XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_SCRIPT="$common/ci-playback.js" \
-            timeout 90 xvfb-run -a snap run xensonar > playback.log 2>&1 || status=$?
+            timeout 90 xvfb-run -a snap run xensonar --enable-logging=stderr --vmodule=audio_manager*=2,pulse*=2 > playback.log 2>&1 || status=$?
           kill "$capture" 2>/dev/null || true
           wait "$capture" || true
           cat playback.log
+          find /snap/xensonar/current/usr/lib -iname "*pulse*" -print
           cat pulse-streams.log
           wc -c playback.pcm
           sudo journalctl -k --no-pager -g 'apparmor="DENIED".*xensonar' -n 25 || true
