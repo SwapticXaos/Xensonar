@@ -1,9 +1,6 @@
 name: Ubuntu Snap system playback
 
-on:
-  push:
-    branches: [distribution/ubuntu-snap-electron45]
-    paths: [.github/workflows/ubuntu-snap-playback.yml]
+on: workflow_call
 
 permissions:
   actions: read
@@ -17,10 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 51040441067
-          artifact-ids: 17542110223
-          merge-multiple: true
+          name: xensonar-snap-preview-amd64
           path: snap-artifact
       - name: Install the exact confined preview
         run: |
@@ -41,7 +35,7 @@ jobs:
           pactl info
           pactl load-module module-null-sink sink_name=xensonar_ci rate=48000
           pactl set-default-sink xensonar_ci
-          export PULSE_SINK=xensonar_ci PULSE_LOG=4
+          export PULSE_SINK=xensonar_ci
           common="$HOME/snap/xensonar/common"
           mkdir -p "$common"
           cp tools/snap/snap-playback.js "$common/ci-playback.js"

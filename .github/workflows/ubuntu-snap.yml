@@ -3,8 +3,8 @@ name: Ubuntu Snap preview
 on:
   # Bootstrap a preview on this test branch from the already-tested desktop run.
   push:
-    branches: [distribution/ubuntu-snap]
-    paths: [.github/workflows/ubuntu-snap.yml]
+    branches: [distribution/ubuntu-snap, distribution/ubuntu-snap-electron45]
+    paths: [.github/workflows/ubuntu-snap.yml, snap/snapcraft.yaml]
   workflow_call:
     inputs:
       desktop_run:
@@ -84,3 +84,7 @@ jobs:
   smoke:
     needs: preview
     uses: ./.github/workflows/ubuntu-snap-smoke.yml
+
+  playback:
+    needs: preview
+    uses: ./.github/workflows/ubuntu-snap-playback.yml

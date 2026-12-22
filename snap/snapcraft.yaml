@@ -24,6 +24,9 @@ platforms:
 apps:
   xensonar:
     command: bin/xensonar
+    environment:
+      # libpulse loads its private library from this multiarch subdirectory.
+      LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu/pulseaudio:$LD_LIBRARY_PATH
     plugs:
       - desktop
       - desktop-legacy
