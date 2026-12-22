@@ -34,7 +34,7 @@ jobs:
           snap connections xensonar
       - name: Start the confined desktop self-test
         run: |
-          set -uo pipefail
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y xvfb xauth dbus-daemon jackd2
           # Snap requires a real user systemd session to create its own scope.
