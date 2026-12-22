@@ -1,0 +1,61 @@
+name: Ubuntu Snap installation smoke
+
+on:
+  # Bootstrap against the exact Snap produced by the first preview build.
+  push:
+    branches: [distribution/ubuntu-snap]
+    paths: [.github/workflows/ubuntu-snap-smoke.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  install-and-start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50939503804
+          name: xensonar-snap-preview-amd64
+          path: snap-artifact
+      - name: Verify and install the exact preview Snap
+        run: |
+          set -euo pipefail
+          cd snap-artifact
+          sha256sum -c snap-sha256.txt
+          mapfile -d '' snaps < <(find . -maxdepth 1 -name '*.snap' -print0)
+          [[ ${#snaps[@]} == 1 ]]
+          sudo snap install --dangerous "${snaps[0]}"
+          snap list xensonar
+          snap connections xensonar
+      - name: Start the confined desktop self-test
+        run: |
+          set -uo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth dbus-daemon jackd2
+          jackd -r -n xensonar-snap-ci -d dummy -r 48000 -p 512 > jack-snap.log 2>&1 &
+          jack_pid=$!
+          trap 'kill "$jack_pid" 2>/dev/null || true' EXIT
+          export JACK_DEFAULT_SERVER=xensonar-snap-ci
+          sleep 2
+          kill -0 "$jack_pid" || { cat jack-snap.log; exit 1; }
+          status=0
+          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_DELAY=4000 \
+            timeout 180 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- snap run xensonar \
+            2>&1 | tee selftest-snap.log || status=$?
+          node tools/check_desktop_selftest.cjs snap/chromium selftest-snap.log "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xensonar-snap-install-diagnostics
+          path: |
+            snap-artifact/snap-build-source.txt
+            snap-artifact/snap-sha256.txt
+            selftest-snap.log
+            jack-snap.log
+          if-no-files-found: warn
+          retention-days: 14
