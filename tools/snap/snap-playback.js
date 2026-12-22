@@ -15,7 +15,41 @@ try {
     oscillator.stop(audio.currentTime + 1.5);
   });
   report.audioSeconds = audio.currentTime;
-  report.pass = audio.currentTime >= 1.5;
+  // Keep the original host-sink tone check and separately exercise the
+  // installed preview adapter with the same direct route as the three editors.
+  const clock = window.__XenVisualClock;
+  if (!clock?.__xenDesktopPreviewClock) throw Error('Desktop preview clock missing');
+  const preview = new AudioContext({ latencyHint: .15 });
+  try {
+    preview.__xenSkipDesktopTap = true;
+    await preview.resume();
+    const source = preview.createBufferSource();
+    source.buffer = preview.createBuffer(1, preview.sampleRate * 2, preview.sampleRate);
+    source.connect(preview.destination);
+    const start = preview.currentTime + .055;
+    const state = clock.create(preview, start);
+    source.start(start);
+    let last = 0, count = 0, previous = preview.currentTime, maxStep = 0, maxGap = 0;
+    let frame = performance.now();
+    const deadline = frame + 5000;
+    while (performance.now() < deadline && preview.currentTime < start + 1.5) {
+      const ms = await new Promise(resolve => requestAnimationFrame(resolve));
+      const position = clock.step(state, preview, start, ms);
+      if (!Number.isFinite(position) || position < last - 1e-6) throw Error('Invalid preview position');
+      maxStep = Math.max(maxStep, preview.currentTime - previous);
+      maxGap = Math.max(maxGap, ms - frame);
+      previous = preview.currentTime;
+      frame = ms;
+      last = position;
+      count++;
+    }
+    report.preview = { count, last, maxStep, maxGap, baseLatency: preview.baseLatency,
+      outputLatency: preview.outputLatency };
+    if (count < 2 || last < 1 || preview.currentTime < start + 1.5) throw Error('Preview did not advance');
+  } finally {
+    await preview.close();
+  }
+  report.pass = report.audioSeconds >= 1.5;
 } catch (error) {
   report.error = String(error);
 } finally {

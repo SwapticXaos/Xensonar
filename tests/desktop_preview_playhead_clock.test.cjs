@@ -15,7 +15,7 @@ const a = bridge.indexOf('  /* AVS-01 BEGIN:');
 const b = bridge.indexOf('  /* AVS-01 END */', a);
 const adapter = a >= 0 && b > a ? bridge.slice(a, b) : '';
 
-function setup({ patched = true, electron = true, direct = true, native = false, beforeClock = false, quantum = 0 } = {}) {
+function setup({ patched = true, electron = true, direct = true, native = false, beforeClock = false, timestamp = true, quantum = 0, speakerDelay = 0 } = {}) {
   let ms = 5000, sec = 2;
   const events = {};
   const window = { devicePixelRatio: 1, __xenDesktopRuntime: electron ? 'electron' : undefined,
@@ -32,7 +32,7 @@ function setup({ patched = true, electron = true, direct = true, native = false,
   const ctx = { state: 'running', sampleRate: 48000, outputLatency: 0,
     __xenSkipDesktopTap: direct, __xenNative: native,
     get currentTime() { return quantum ? Math.floor(sec / quantum) * quantum : sec; },
-    getOutputTimestamp() { return { contextTime: sec, performanceTime: ms }; } };
+    getOutputTimestamp() { if (!timestamp) return null; return { contextTime: sec - speakerDelay, performanceTime: ms }; } };
   let origin = 2, state = clock.create(ctx, origin);
   return { clock, ctx, tick(dt, audioDt = dt) {
     ms += dt; sec += audioDt / 1000;
@@ -95,4 +95,34 @@ test('scheduled start, frozen audio clock, suspend and seek do not invent playba
   p.ctx.state = 'running';
   p.seek();
   assert.ok(p.tick(16.667).value <= .025);
+});
+
+test('large preview buffers track an independent sample timeline between callbacks', () => {
+  for (const frames of [4096, 8192]) for (const timestamp of [true, false]) {
+    const quantum = frames / 48000;
+    const p = setup({quantum, timestamp});
+    let worst = 0, last = 0;
+    for (let i=1; i<=180; i++) {
+      const {value} = p.tick(1000/60);
+      assert.ok(value >= last - 1e-8, JSON.stringify({i,value,last,frames,timestamp}));
+      last = value;
+      // Independent continuous source, never the quantized clock under test.
+      if (i > 30) worst = Math.max(worst, Math.abs(i / 60 - value));
+    }
+    assert.ok(worst < .025, frames+' samples, timestamp='+timestamp+', error='+worst);
+    const held = p.tick(500,0).value;
+    assert.ok(held <= last + quantum + .001);
+    assert.equal(p.tick(500,0).value, held);
+    p.seek(.2);
+    assert.equal(p.tick(15,0).value, 0);
+  }
+});
+
+test('a fresh speaker timestamp behind the render cursor vetoes extra extrapolation', () => {
+  const quantum = 8192 / 48000;
+  const p = setup({quantum, speakerDelay: .2});
+  for (let i=0; i<180; i++) {
+    const {value} = p.tick(1000/60);
+    assert.ok(value <= Math.max(0, p.ctx.currentTime - 2) + .045001);
+  }
 });

@@ -16,6 +16,50 @@
       const base = window.__XenVisualClock;
       if (!base || base.__xenDesktopPreviewClock || typeof base.step !== 'function' ||
           typeof base.audioNow !== 'function' || typeof base.getPeriod !== 'function') return;
+      // AVS-02: estimate the interval between audio callbacks only when
+      // consecutive paints actually observe a staircase. A delayed paint
+      // alone is not evidence of a large audio buffer.
+      const samples = new WeakMap();
+      function previewTime(st, ctx, start, now) {
+        const raw = ctx.currentTime;
+        const audio = base.audioNow(ctx);
+        if (!Number.isFinite(raw)) return audio;
+        let s = samples.get(st);
+        if (!s || s.epoch !== st.epoch || raw < s.raw || start !== s.start) {
+          samples.set(st, { epoch: st.epoch, start, raw, changed: now, seen: now, period: 0 });
+          return audio;
+        }
+        const gap = now - s.seen;
+        s.seen = now;
+        if (gap > .05 || gap < 0) {
+          s.period = 0;
+          s.changed = now;
+        }
+        if (raw > s.raw) {
+          const delta = raw - s.raw;
+          const age = now - s.changed;
+          s.period = delta > .045 && delta <= .25 && gap < delta / 2 &&
+            Math.abs(age - delta) < .025 ? delta : 0;
+          s.changed = now;
+          s.raw = raw;
+        }
+        if (!s.period || raw < start) return audio;
+        // Interpolate at most one observed quantum. Never extrapolate
+        // through a stall, or add interpolation to an output timestamp.
+        const estimate = raw + Math.min(s.period, now - s.changed);
+        // Some backends render ahead. A fresh speaker position behind
+        // currentTime must not receive another buffer of visual lead.
+        try {
+          const ts = ctx.getOutputTimestamp?.();
+          const age = now - ts?.performanceTime * .001;
+          if (ts?.contextTime > 0 && age >= 0 && age <= s.period) {
+            const speaker = ts.contextTime + age;
+            if (speaker < raw) return audio;
+            return Math.max(audio, Math.min(estimate, speaker));
+          }
+        } catch { /* timestamp unavailable */ }
+        return Math.max(audio, estimate);
+      }
       window.__XenVisualClock = Object.freeze({
         ...base,
         __xenDesktopPreviewClock: true,
@@ -23,18 +67,25 @@
           const previous = st?.smoothClock;
           const epoch = st?.epoch;
           const elapsed = base.step(st, ctx, startAudioTime, rafMs);
+          if (st && ctx?.state !== 'running') samples.delete(st);
           if (!st || ctx?.state !== 'running' || ctx.__xenSkipDesktopTap !== true ||
               ctx.__xenNative || !Number.isFinite(startAudioTime)) return elapsed;
-          const target = Math.max(0, base.audioNow(ctx) - startAudioTime);
+          const target = Math.max(0, previewTime(st, ctx, startAudioTime, performance.now() * .001) - startAudioTime);
           if (!Number.isFinite(target)) return elapsed;
           const budget = Math.max(.012, Math.min(.025, base.getPeriod()));
           let position = elapsed;
-          if (target - elapsed > budget) {
+          const period = samples.get(st)?.period;
+          if (period && target > ctx.currentTime - startAudioTime && st.epoch === epoch && Number.isFinite(previous)) {
+            position = Math.max(previous, target);
+          } else if (target - elapsed > budget) {
             position = target;
           } else if (elapsed - target > .045 && Number.isFinite(previous) && st.epoch === epoch) {
             // Frozen/coarse audio clock: hold instead of inventing progress.
             // Never undo a legitimate seek or force a backward glide.
             position = Math.min(elapsed, Math.max(previous, target + .045));
+          }
+          if (st.epoch === epoch && Number.isFinite(previous) && previous - position < .25) {
+            position = Math.max(previous, position);
           }
           st.smoothClock = position;
           return position;
