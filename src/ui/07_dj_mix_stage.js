@@ -1378,24 +1378,28 @@ const __XenDjStage = (() => {
   }
 
   /* ── MIX-DESK-02: Passive WebAudio phase reader for RFL, Bass, and Drums (never fakes motion when silent) ── */
-  function readBusPhase(kind, metric, params, bpm) {
+  function readBusPhase(kind, metric, params, bpm, rafMs) {
+    const vc = typeof globalThis !== 'undefined' ? globalThis.__XenVisualClock : null;
+    const readTime = (ctx) => (vc && typeof vc.smoothTime === 'function')
+      ? vc.smoothTime(ctx, rafMs, { audible: true })
+      : ctx.currentTime;
     if (kind === 'rootFollow') {
       if (!params?.rootFollowLoopActive) return { state: 'idle', progress01: 0 };
-      if (typeof __XenRflLivePhase !== 'undefined') return __XenRflLivePhase.read();
+      if (typeof __XenRflLivePhase !== 'undefined') return __XenRflLivePhase.read(rafMs);
       return { state: 'idle', progress01: 0 };
     }
     const total16 = Math.max(1, (metric?.effectiveBars || 1) * 16);
     if (kind === 'bass') {
       if (!params?.bassActive) return { state: 'idle', progress01: 0 };
       const ph = typeof globalThis !== 'undefined' ? globalThis.__XenBassPlayhead : null;
-      const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const nowPerf = Number.isFinite(rafMs) ? rafMs : (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const freshLive = ph && ph.source === 'live' && ph.ctx && ph.ctx.state === 'running'
         && Number.isFinite(ph.time) && (!Number.isFinite(ph.updatedAt) || (nowPerf - ph.updatedAt) < 3500);
       if (freshLive) {
         const b = Math.max(40, Number(ph.bpm) || bpm || 120);
         const stepSec = 60 / b / 4;
         const attSec = typeof __XenAttackLanes !== 'undefined' && __XenAttackLanes.seconds ? __XenAttackLanes.seconds('bass', b) : 0;
-        const tNow = ph.ctx.currentTime - attSec;
+        const tNow = readTime(ph.ctx) - attSec;
         const elapsedSteps = (typeof __XenLiveTempo !== 'undefined' && __XenLiveTempo.mapped?.())
           ? (__XenLiveTempo.beatAt(tNow) - __XenLiveTempo.beatAt(ph.time)) * 4
           : (tNow - ph.time) / stepSec;
@@ -1409,7 +1413,7 @@ const __XenDjStage = (() => {
       if (dm?.mainPowerOn && ctx && ctx.state === 'running' && Number.isFinite(ctx.currentTime)) {
         const b = Math.max(40, Number(dm.snapshot?.bpm) || bpm || 120);
         const attSec = typeof __XenAttackLanes !== 'undefined' && __XenAttackLanes.seconds ? __XenAttackLanes.seconds('bass', b) : 0;
-        const tNow = ctx.currentTime - attSec;
+        const tNow = readTime(ctx) - attSec;
         const absStep = (typeof __XenLiveTempo !== 'undefined' && __XenLiveTempo.mapped?.())
           ? __XenLiveTempo.beatAt(tNow) * 4
           : (tNow - (typeof GPe === 'number' ? GPe : 0)) / (60 / b / 4);
@@ -1428,9 +1432,10 @@ const __XenDjStage = (() => {
         return { state: 'idle', progress01: 0 };
       }
       const b = Math.max(20, Math.min(420, Number(dm.snapshot.bpm) || bpm || 120));
+      const tNow = readTime(ctx);
       const absStep = (typeof __XenLiveTempo !== 'undefined' && __XenLiveTempo.mapped?.())
-        ? __XenLiveTempo.beatAt(ctx.currentTime) * 4
-        : (ctx.currentTime - (typeof GPe === 'number' ? GPe : 0)) / (60 / b / 4);
+        ? __XenLiveTempo.beatAt(tNow) * 4
+        : (tNow - (typeof GPe === 'number' ? GPe : 0)) / (60 / b / 4);
       if (Number.isFinite(absStep) && absStep >= -0.05) {
         const pos16 = ((Math.max(0, absStep) % total16) + total16) % total16;
         return { state: 'playing', progress01: Math.max(0, Math.min(1, pos16 / total16)) };
@@ -1440,7 +1445,7 @@ const __XenDjStage = (() => {
     return { state: 'idle', progress01: 0 };
   }
 
-  /* ── Nudge: « / » ein Segment springen · Mitte ziehen = schubsen (→) / bremsen (←), federt zurück ── */
+  /* ── Nudge: « / » jump one segment · drag center = push forward (→) / brake (←), springs back ── */
   function NudgeDeck({ id, att, metric, fullName }) {
     const dragRef = P.useRef(null);
     const { grid } = liveGrid(id, metric, 0);
@@ -1864,6 +1869,10 @@ const __XenDjStage = (() => {
       };
       const invalidateWidths = () => { for (const entry of domCache.values()) entry.measuredAt = 0; };
       window.addEventListener('resize', invalidateWidths, { passive: true });
+      const snapPx = (px) => {
+        const vc = typeof globalThis !== 'undefined' ? globalThis.__XenVisualClock : null;
+        return vc && typeof vc.snapPx === 'function' ? vc.snapPx(px) : px;
+      };
       const paintDom = (root, domKey, snap, now) => {
         const entry = lookup(root, domKey, now);
         const [ruler, fill, needle, railCursor, railFill] = entry.els;
@@ -1880,33 +1889,33 @@ const __XenDjStage = (() => {
         const scaleX = 'scaleX(' + prog.toFixed(4) + ')';
         if (fill) fill.style.transform = scaleX;
         if (needle) {
-          if (entry.rulerW > 0) needle.style.transform = 'translate3d(' + (prog * entry.rulerW).toFixed(2) + 'px,0,0)';
+          if (entry.rulerW > 0) needle.style.transform = 'translate3d(' + snapPx(prog * entry.rulerW) + 'px,0,0)';
           else needle.style.left = (prog * 100).toFixed(2) + '%';
         }
         if (railFill) railFill.style.transform = scaleX;
         if (railCursor) {
-          if (entry.railW > 0) railCursor.style.transform = 'translate3d(' + (prog * entry.railW).toFixed(2) + 'px,0,0)';
+          if (entry.railW > 0) railCursor.style.transform = 'translate3d(' + snapPx(prog * entry.railW) + 'px,0,0)';
           else railCursor.style.left = (prog * 100).toFixed(2) + '%';
           railCursor.style.opacity = playing ? '1' : '0';
         }
       };
-      const applyPhaseDom = () => {
+      const applyPhaseDom = (rafTs) => {
         const root = rootRef.current;
         const meta = phaseMetaRef.current;
         if (root) {
-          const now = performance.now();
+          const now = Number.isFinite(rafTs) ? rafTs : performance.now();
           for (const id of meta.deckIds) {
             const isMutedVoice = !meta.active || (id === meta.primaryId && meta.primaryMuted);
             const view = nudgeView(id);
             const snap = (typeof __XenMaterialLivePhase !== 'undefined' && !isMutedVoice)
-              ? __XenMaterialLivePhase.read(id, view.att, false)
+              ? __XenMaterialLivePhase.read(id, view.att, false, now)
               : { state: 'idle', progress01: 0 };
             paintDom(root, id, snap, now);
             const jog = domCache.get(id)?.els[5];
             if (jog && jog.dataset.motion !== view.motion) jog.dataset.motion = view.motion;
           }
           for (const kind of meta.visibleBuses) {
-            const snap = readBusPhase(kind, meta.busMetrics[kind], meta.params, meta.bpm);
+            const snap = readBusPhase(kind, meta.busMetrics[kind], meta.params, meta.bpm, now);
             paintDom(root, 'bus:' + kind, snap, now);
           }
         }

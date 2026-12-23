@@ -27,12 +27,14 @@ async function nodalStartMelodic(request) {
   const selected = request.noteId ? composer.notes.filter(n => n.id === request.noteId) : composer.notes.filter(n => request.trackIds.includes(n.trackId));
   const master = ctx.createGain(); master.gain.value = .82; master.__f49PreviewMaster = true;
   const gains = new Map(), trackPanners = new Map(), players = new Map(), stems = new Map(), events = [];
-  let timer = null, stopped = false, halted = false, cycle = 0, cursor = 0, startTime = ctx.currentTime + .12, loopOffset = 0;
+  const vc = globalThis.__XenVisualClock;
+  let timer = null, playheadRaf = 0, vclk = null, stopped = false, halted = false, cycle = 0, cursor = 0, startTime = ctx.currentTime + .12, loopOffset = 0;
+  const cancelPlayheadRaf = () => { if (playheadRaf) { try { cancelAnimationFrame(playheadRaf); } catch {} playheadRaf = 0; } };
   /* ML-DRAG-CLICK-01: halt = no more scheduling, the voices keep sounding until the master fade is done (hS); stop = release the voices (after the fade). */
-  const halt = () => { halted = true; if (timer !== null) clearTimeout(timer);
+  const halt = () => { halted = true; if (timer !== null) { clearTimeout(timer); timer = null; } cancelPlayheadRaf();
     /* ML-DRAG-CLICK-04: a halted preview used to leave its voices alive until their natural end. Fast drags stacked them (voice budget, CPU = crackle, refused voices). Once the master fade (<= ~60 ms) is certainly finished the bus is silent: free the voices then; nothing audible can be cut. */
     setTimeout(() => { try { dispose(); } catch {} }, 160); };
-  const stop = () => { if (stopped) return; stopped = true; if (timer !== null) clearTimeout(timer); for (const player of players.values()) player.stop(); };
+  const stop = () => { if (stopped) return; stopped = true; if (timer !== null) { clearTimeout(timer); timer = null; } cancelPlayheadRaf(); for (const player of players.values()) player.stop(); };
   const dispose = () => { stop(); for (const player of players.values()) player.dispose(); };
   Mx({stop, disconnect: dispose});
   try {
@@ -82,10 +84,17 @@ async function nodalStartMelodic(request) {
     const noteOrigin = request.noteId && selected[0] ? Ax(composer, selected[0]) * stepSec : 0;
     events.forEach(event => event.at -= noteOrigin); events.sort((a, b) => a.at - b.at || a.note.id.localeCompare(b.note.id));
     startTime = ctx.currentTime + .12;
+    vclk = vc ? vc.create(ctx, startTime) : null;
     /* ML-DRAG-CLICK-02: a single-note audition (drag / chromatic strumming) fades its bus in over 8 ms around the first sample, so a voice that starts at a waveform step (square / saw) cannot click. */
     if (request.noteId) { const t0 = ctx.currentTime; master.gain.cancelScheduledValues(t0); master.gain.setValueAtTime(0, t0); master.gain.setValueAtTime(0, startTime - .004); master.gain.linearRampToValueAtTime(.82, startTime + .008); }
     const tailsEnd = events.reduce((end, event) => { const note = nodalMelodicNoteOptions(composer, event.note, event.track, event.source, stepSec); return Math.max(end, event.at + note.durationSec + Math.max(note.releaseSec, event.source.plan.tailSec ?? 0) + .01); }, 0);
     const total = Math.max(tailsEnd, request.noteId && selected[0] ? F$(composer, selected[0]) * stepSec + .2 : E$(request));
+    const emitPlayhead = (elapsedSec) => {
+      const safeElapsed = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
+      const position = request.loop ? (loopOffset + safeElapsed) % duration : Math.min(total, safeElapsed);
+      session.playheadCallback?.(position / stepSec + (request.noteId ? noteOrigin / stepSec : 0));
+      session.globalPlayheadCallback?.(Math.max(0, Math.min(1, position / Math.max(1e-4, duration))));
+    };
     const session = {token, ctx, master, stemBuffers: stems, stemGains: gains, trackPanners, stemSources: [],
       totalDurationSec: request.loop ? duration : total, totalSteps: steps, stepDurationSec: stepSec, startTime, loopOffsetSec: 0,
       liveEnabledIds: new Set(composer.tracks.filter(t => t.enabled).map(t => t.id)), drumRenderRequest: JSON.parse(JSON.stringify(request)),
@@ -96,7 +105,11 @@ async function nodalStartMelodic(request) {
         for (const source of session.stemSources) { try { source.stop(); source.disconnect(); } catch {} }
         loopOffset = ((unit % steps + steps) % steps) * stepSec; session.loopOffsetSec = loopOffset;
         startTime = ctx.currentTime + .025; session.startTime = startTime; cycle = 0; cursor = events.findIndex(e => e.at >= loopOffset); if (cursor < 0) cursor = events.length;
-        if (stems.size) __mlLaunchStemSources(session, loopOffset, startTime); return true;
+        if (vc && vclk) vc.invalidateAnchor(vclk, ctx, startTime);
+        else if (vc) vclk = vc.create(ctx, startTime);
+        if (stems.size) __mlLaunchStemSources(session, loopOffset, startTime);
+        emitPlayhead(0);
+        return true;
       }}};
     y9e(session);
     if (request.loop && stems.size) __mlLaunchStemSources(session, 0, startTime);
@@ -107,6 +120,15 @@ async function nodalStartMelodic(request) {
     if (!request.loop && !request.noteId) _$(ctx, master, request, startTime, cD(request));
     const firstStarts = [];
     let initialAttempts = 0, initialAccepted = 0;
+    function tickVisualPlayhead(rafTs) {
+      playheadRaf = 0;
+      if (stopped || halted || !uP(token)) return;
+      const elapsed = (vc && vclk)
+        ? (typeof vc.stepAudible === 'function' ? vc.stepAudible(vclk, ctx, startTime, rafTs) : vc.step(vclk, ctx, startTime, rafTs))
+        : Math.max(0, (vc ? vc.audibleNow(ctx) : ctx.currentTime) - startTime);
+      emitPlayhead(elapsed);
+      if (typeof requestAnimationFrame === 'function') playheadRaf = requestAnimationFrame(tickVisualPlayhead);
+    }
     function tick() {
       if (stopped || halted || !uP(token)) return;
       const now = ctx.currentTime, horizon = now + .12;
@@ -139,12 +161,14 @@ async function nodalStartMelodic(request) {
           });
         }
       }
-      const elapsed = Math.max(0, now - startTime), position = request.loop ? (loopOffset + elapsed) % duration : Math.min(total, elapsed);
-      session.playheadCallback?.(position / stepSec + (request.noteId ? noteOrigin / stepSec : 0)); session.globalPlayheadCallback?.(position / duration);
+      const elapsed = Math.max(0, now - startTime);
+      if (typeof requestAnimationFrame !== 'function') emitPlayhead(elapsed);
       if (!request.loop && elapsed >= total + .15) { request.onEnded?.(); hS(); return; }
       timer = setTimeout(() => { try { tick(); } catch (error) { request.onPlaybackError?.(error); } }, 25);
     }
     tick();
+    emitPlayhead(0);
+    if (typeof requestAnimationFrame === 'function') playheadRaf = requestAnimationFrame(tickVisualPlayhead);
     if (initialAttempts && !initialAccepted && !stems.size && selected.every(note => yW(composer.tracks.find(t => t.id === note.trackId), note)?.startsWith('nodal:'))) throw new Error('No Nodal voice available: audio budget exhausted. Stop other voices and try again.');
     await Promise.all(firstStarts);
     if (stopped || !uP(token)) return false;

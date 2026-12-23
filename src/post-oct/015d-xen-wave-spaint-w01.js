@@ -1730,8 +1730,8 @@ class SpectralPaint{
     };
     node.__gridDry=dry;dry.start(t0);
    }else node.connect(fade);
-   fade.connect(stopFade);stopFade.connect(ctx.destination);node.__fade=fade;node.__stopFade=stopFade;node.__ctx=ctx;
-  }else{node.connect(ctx.destination)}
+   fade.connect(stopFade);stopFade.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);node.__fade=fade;node.__stopFade=stopFade;node.__ctx=ctx;
+  }else{node.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination)}
   node.onended=()=>{try{node.__fade?.disconnect()}catch{}try{node.__stopFade?.disconnect()}catch{}onEnded?.(node)};
   node.start(t0);
   return node;

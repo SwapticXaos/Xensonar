@@ -106,34 +106,58 @@ const __xenRoomBus=typeof __XenTs_roomBus!=='undefined'
  ?__XenTs_roomBus.createRoomBus({onError:(error,topic)=>{try{console.error('[xensonar][room-bus]',topic,error)}catch{}}})
  :null;
 
-/* VISUAL-CLOCK-01: VSync-locked visual playhead clock for Wave Editor, Forge Loop, Multitrack, and Melodic Loop.
-   Linux WebKitGTK rAF timestamps are integer-ms quantized with +-4..7ms callback jitter (e.g. 12, 23, 14, 20ms)
-   even while the monitor scans out at a steady 60/75/120/144 Hz. Quantizing single-frame callback jitter to the
-   estimated VSync period while gently phase-locking to unquantized audio time (getOutputTimestamp) eliminates
-   frame-to-frame playhead velocity judder and cold-resume snaps. Also exposes isBusy() so Desktop pre-warming yields. */
+/* VISUAL-CLOCK-01: VSync-locked visual playhead clock shared across every Xensonar room
+   (Live Room, DJ Mix Stage, Bass, Drums, Wave Editor, Spectral Forge, Multitrack, Melodic Loop, Recorder).
+   Browser rAF timestamps can be quantized or jittery while the display scans out at a steady 60/75/90/120/144/240 Hz,
+   and Web Audio `ctx.currentTime` advances in discrete audio-buffer quanta ahead of the actual speaker output.
+   Quantizing single-frame rAF jitter to the estimated VSync period while gently phase-locking to unquantized audio time
+   eliminates playhead velocity judder, backward snaps, and cold-resume jumps across every transport. */
 const __xenVisualClock=(()=>{
  let sharedPeriod=1/60;
  let lastBusyMs=0;
  const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
- function audioNow(ctx){
+ function speakerDelaySec(ctx){
   if(!ctx)return 0;
-  const raw=Number.isFinite(ctx.currentTime)?ctx.currentTime:0;
-  if(typeof ctx.getOutputTimestamp==='function'){
+  const outLat=Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?Math.min(0.35,ctx.outputLatency):0;
+  if(outLat>0)return outLat;
+  const baseLat=Number.isFinite(ctx.baseLatency)&&ctx.baseLatency>0?Math.min(0.35,ctx.baseLatency):0;
+  return baseLat;
+ }
+ function readTimestamp(ctx){
+  const raw=ctx&&Number.isFinite(ctx.currentTime)?ctx.currentTime:0;
+  const outLat=ctx&&Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?Math.min(0.35,ctx.outputLatency):0;
+  const spkLat=speakerDelaySec(ctx);
+  let renderEst=raw,audibleEst=Math.max(0,raw-spkLat),trusted=false;
+  if(ctx&&typeof ctx.getOutputTimestamp==='function'){
    try{
     const ts=ctx.getOutputTimestamp();
     if(ts&&Number.isFinite(ts.contextTime)&&ts.contextTime>0){
-     const lat=Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?ctx.outputLatency:0;
      const interp=Number.isFinite(ts.performanceTime)&&ts.performanceTime>0
       ?Math.max(0,Math.min(0.06,(nowMs()-ts.performanceTime)*0.001))
       :0;
-     const est=ts.contextTime+lat+interp;
-     // Guard against Linux Chromium reporting outputLatency=0 while contextTime lags currentTime by 40-85ms:
-     // only trust speaker timestamp when outputLatency is reported or contextTime closely tracks currentTime.
-     if((lat>0||Math.abs(ts.contextTime-raw)<0.015)&&Math.abs(est-raw)<0.05)return est;
+     const lag=raw-ts.contextTime;
+     // True speaker-audible time: trust contextTime whenever it sits within a plausible [ -20ms .. +350ms ] hardware lag behind currentTime,
+     // including Linux Chromium / Opera GX where outputLatency reports 0 while contextTime accurately reflects the audio sink.
+     if(lag>=-0.02&&lag<=0.35){
+      audibleEst=Math.max(0,Math.min(raw+0.015,ts.contextTime+interp));
+      trusted=true;
+     }
+     const candRender=ts.contextTime+outLat+interp;
+     if((outLat>0||Math.abs(ts.contextTime-raw)<0.015)&&Math.abs(candRender-raw)<0.05){
+      renderEst=candRender;
+     }
     }
    }catch{}
   }
-  return raw;
+  return {raw,renderEst,audibleEst,trusted};
+ }
+ function audioNow(ctx){
+  if(!ctx)return 0;
+  return readTimestamp(ctx).renderEst;
+ }
+ function audibleNow(ctx){
+  if(!ctx)return 0;
+  return readTimestamp(ctx).audibleEst;
  }
  function touch(){lastBusyMs=nowMs()}
  function isBusy(){return lastBusyMs>0&&(nowMs()-lastBusyMs)<1200}
@@ -163,7 +187,7 @@ const __xenVisualClock=(()=>{
    sampleRate:sr,
    startPerf:p+lead,
    lastPerf:p,
-   smoothClock:0,
+   smoothClock:Math.max(0,curA-startA),
    framePeriod:sharedPeriod,
    dtRing:[],
    initAudio:curA,
@@ -191,6 +215,56 @@ const __xenVisualClock=(()=>{
   const a=ring.slice().sort((x,y)=>x-y);
   const m=a.length>>1;
   return a.length%2?a[m]:(a[m-1]+a[m])*0.5;
+ }
+ function advancePeriod(st,rawDt){
+  let T=st.framePeriod||sharedPeriod||1/60;
+  if(rawDt>=0.003&&rawDt<=0.036){
+   if(!Array.isArray(st.dtRing))st.dtRing=[];
+   st.dtRing.push(rawDt);
+   if(st.dtRing.length>9)st.dtRing.shift();
+   if(st.dtRing.length>=3){
+    const med=medianPeriod(st.dtRing);
+    // Lock immediately when monitor refresh rate differs (75/90/100/120/144/240Hz);
+    // otherwise gently track median so dropped/slow frames never bias T upward.
+    if(Math.abs(med-T)>T*0.14)T=med;
+    else T=T*0.90+med*0.10;
+    st.framePeriod=T;
+    sharedPeriod=T;
+   }
+  }
+  if(rawDt<=0.001)return 0;
+  if(rawDt>=T*0.45&&rawDt<=T*1.55)return T;
+  if(rawDt>T*1.55&&rawDt<=0.085)return Math.round(rawDt/T)*T;
+  return rawDt;
+ }
+ function phaseLockStep(currentSmooth,stepDt,targetAudio){
+  const predicted=currentSmooth+stepDt;
+  const err=targetAudio-predicted;
+  if(err>0.35){
+   // Returned from background tab or large forward audio jump: snap forward cleanly.
+   return targetAudio;
+  }
+  if(err<-1.5){
+   // Extreme backward jump (>1.5s, e.g. unanchored external loop wrap): re-anchor cleanly.
+   return targetAudio;
+  }
+  if(err<-0.04){
+   // Ahead of audio: NEVER jump backwards! Smoothly decelerate (or coast/hold on audio stall)
+   // so audio catches up invisibly without any backward playhead snap.
+   const slowMax=err<-0.15?stepDt:stepDt*0.65;
+   const corr=Math.max(-slowMax,err*0.35);
+   return Math.max(currentSmooth,predicted+corr);
+  }
+  if(err>0.04){
+   // Moderately behind audio: smoothly accelerate up to 1.45x without jarring jumps.
+   const fastMax=stepDt*0.45;
+   const corr=Math.min(fastMax,err*0.30);
+   return Math.max(currentSmooth,predicted+corr);
+  }
+  // Phase-locked zone (|err| <= 40ms): gentle ±4% nudge crushes rAF jitter while staying locked.
+  const maxCorr=stepDt*0.04;
+  const corr=Math.max(-maxCorr,Math.min(maxCorr,err*0.12));
+  return Math.max(currentSmooth,predicted+corr);
  }
  function step(st,ctx,startAudioTime,rafMs){
   touch();
@@ -237,56 +311,97 @@ const __xenVisualClock=(()=>{
   const prev=Math.max(st.startPerf,st.lastPerf);
   const rawDt=Math.max(0,Math.min(0.12,perfNow-prev));
   st.lastPerf=perfNow;
-  let T=st.framePeriod||sharedPeriod||1/60;
-  if(rawDt>=0.003&&rawDt<=0.036){
-   if(!Array.isArray(st.dtRing))st.dtRing=[];
-   st.dtRing.push(rawDt);
-   if(st.dtRing.length>9)st.dtRing.shift();
-   if(st.dtRing.length>=3){
-    const med=medianPeriod(st.dtRing);
-    // Lock immediately when monitor refresh rate differs (75/90/100/120/144/240Hz);
-    // otherwise gently track median so dropped/slow frames never bias T upward.
-    if(Math.abs(med-T)>T*0.14)T=med;
-    else T=T*0.90+med*0.10;
-    st.framePeriod=T;
-    sharedPeriod=T;
-   }
-  }
-  let stepDt;
-  if(rawDt<=0.001)stepDt=0;
-  else if(rawDt>=T*0.45&&rawDt<=T*1.55)stepDt=T;
-  else if(rawDt>T*1.55&&rawDt<=0.085)stepDt=Math.round(rawDt/T)*T;
-  else stepDt=rawDt;
-  const predicted=st.smoothClock+stepDt;
-  const err=ctxElapsed-predicted;
-  let next;
-  if(err>0.35){
-   // Returned from background tab or large forward audio jump: snap forward cleanly.
-   next=ctxElapsed;
-  }else if(err<-1.5){
-   // Extreme backward jump (>1.5s, e.g. unanchored external loop wrap): re-anchor cleanly.
-   next=ctxElapsed;
-  }else if(err<-0.04){
-   // Ahead of audio: NEVER jump backwards! Smoothly decelerate (or coast/hold on audio stall)
-   // so audio catches up invisibly without any backward playhead snap.
-   const slowMax=err<-0.15?stepDt:stepDt*0.65;
-   const corr=Math.max(-slowMax,err*0.35);
-   next=Math.max(st.smoothClock,predicted+corr);
-  }else if(err>0.04){
-   // Moderately behind audio: smoothly accelerate up to 1.45x without jarring jumps.
-   const fastMax=stepDt*0.45;
-   const corr=Math.min(fastMax,err*0.30);
-   next=Math.max(st.smoothClock,predicted+corr);
-  }else{
-   // Phase-locked zone (|err| <= 40ms): gentle ±4% nudge crushes rAF jitter while staying locked.
-   const maxCorr=stepDt*0.04;
-   const corr=Math.max(-maxCorr,Math.min(maxCorr,err*0.12));
-   next=Math.max(st.smoothClock,predicted+corr);
-  }
+  const stepDt=advancePeriod(st,rawDt);
+  const next=phaseLockStep(st.smoothClock,stepDt,ctxElapsed);
   st.smoothClock=next;
   return next;
  }
- return Object.freeze({audioNow,create,step,invalidateAnchor,snapPx,touch,isBusy,getPeriod:()=>sharedPeriod});
+ function stepAudible(st,ctx,startAudioTime,rafMs){
+  const anchor=Number.isFinite(startAudioTime)?startAudioTime+speakerDelaySec(ctx):audioNow(ctx);
+  return step(st,ctx,anchor,rafMs);
+ }
+ /* Continuous VSync audio clock for Live Room surfaces (DJ Mix Stage, Bass, Drums, Material Track, RFL).
+    Same-frame calls within <0.5ms share one coalesced timestamp so every live playhead moves in lockstep. */
+ const continuousAudibleClocks=new WeakMap();
+ const continuousRenderClocks=new WeakMap();
+ function createContinuous(ctx,opts){
+  const audible=opts?.audible!==false;
+  const p=nowMs()*0.001;
+  const curA=audible?audibleNow(ctx):audioNow(ctx);
+  const sr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:48000;
+  return {
+   contextId:contextIdOf(ctx),
+   sampleRate:sr,
+   audible,
+   lastPerf:p,
+   smoothTime:curA,
+   framePeriod:sharedPeriod,
+   dtRing:[]
+  };
+ }
+ function stepContinuous(st,ctx,rafMs,opts){
+  if(!ctx)return 0;
+  touch();
+  const audible=opts?.audible!==undefined?!!opts.audible:st.audible!==false;
+  const perfNow=(Number.isFinite(rafMs)?rafMs:nowMs())*0.001;
+  const targetA=audible?audibleNow(ctx):audioNow(ctx);
+  const curCtxId=contextIdOf(ctx);
+  const curSr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:0;
+  if(!ctx||ctx.state!=='running'||(st.contextId&&curCtxId!==st.contextId)||(curSr>0&&st.sampleRate&&curSr!==st.sampleRate)){
+   st.contextId=curCtxId;
+   st.sampleRate=curSr||st.sampleRate||48000;
+   st.lastPerf=perfNow;
+   st.smoothTime=targetA;
+   st.dtRing=[];
+   return targetA;
+  }
+  const deltaPerf=perfNow-st.lastPerf;
+  // Same-frame coalescing: multiple live surfaces reading on the same rAF frame share the exact instant.
+  if(deltaPerf>=-0.0005&&deltaPerf<0.0005&&Math.abs(targetA-st.smoothTime)<0.25){
+   return st.smoothTime;
+  }
+  // Tab backgrounded or long idle gap (>350ms): snap cleanly to live audio without dragging.
+  if(deltaPerf>0.35||deltaPerf<-0.05){
+   st.lastPerf=perfNow;
+   st.smoothTime=targetA;
+   st.dtRing=[];
+   return targetA;
+  }
+  const rawDt=Math.max(0,Math.min(0.12,deltaPerf));
+  st.lastPerf=perfNow;
+  const stepDt=advancePeriod(st,rawDt);
+  const next=phaseLockStep(st.smoothTime,stepDt,targetA);
+  st.smoothTime=next;
+  return next;
+ }
+ function smoothTime(ctx,rafMs,opts){
+  if(!ctx||typeof ctx!=='object')return 0;
+  const audible=opts?.audible!==false;
+  const map=audible?continuousAudibleClocks:continuousRenderClocks;
+  let st=map.get(ctx);
+  if(!st){
+   st=createContinuous(ctx,{audible});
+   map.set(ctx,st);
+   return st.smoothTime;
+  }
+  return stepContinuous(st,ctx,rafMs,{audible});
+ }
+ return Object.freeze({
+  audioNow,
+  audibleNow,
+  speakerDelaySec,
+  create,
+  step,
+  stepAudible,
+  invalidateAnchor,
+  createContinuous,
+  stepContinuous,
+  smoothTime,
+  snapPx,
+  touch,
+  isBusy,
+  getPeriod:()=>sharedPeriod
+ });
 })();
 
 const __xenFocusArbitrator=typeof __XenTs_coreContracts!=='undefined'&&typeof __XenTs_coreContracts.createFocusArbitrator==='function'
@@ -381,14 +496,85 @@ function __xenSafeWriteStorage(key,value,storage){
  }catch{return false}
 }
 
+/**
+ * AUDIO-SAFETY-01: Zero-latency, unity-gain Web Audio speaker-protection layer for preview & audition contexts.
+ * Prevents lethal DC offsets, NaN/Infinity bursts, or runaway >0 dBFS spikes from reaching hardware speakers
+ * without DynamicsCompressorNode's automatic makeup gain or lookahead delay:
+ *   12 Hz DC-blocker HPF -> pre(0.25) -> 4x-oversampled soft-ceiling WaveShaper (exact unity <= 0.92, ceiling 0.985) -> post(4.0).
+ */
+const __xenAudioSafety=(()=>{
+ const safeDestByCtx=new WeakMap();
+ let safetyCurve=null;
+ const HEADROOM_SCALE=4;
+ function getSafetyCurve(){
+  if(safetyCurve)return safetyCurve;
+  const n=4097,curve=new Float32Array(n),knee=0.92,ceiling=0.985,span=ceiling-knee;
+  for(let i=0;i<n;i++){
+   const u=(i/(n-1))*2-1,v=u*HEADROOM_SCALE,av=Math.abs(v);
+   const limited=av<=knee?v:Math.sign(v)*(knee+span*Math.tanh((av-knee)/span));
+   curve[i]=limited/HEADROOM_SCALE;
+  }
+  safetyCurve=curve;
+  return curve;
+ }
+ function sanitizeBuffer(buffer,ceiling=1.0){
+  if(!buffer||typeof buffer.getChannelData!=='function')return 0;
+  const chCount=Math.max(0,buffer.numberOfChannels|0);
+  const maxAbs=Number.isFinite(ceiling)&&ceiling>0?ceiling:1.0;
+  let repaired=0;
+  for(let ch=0;ch<chCount;ch++){
+   let data;
+   try{data=buffer.getChannelData(ch)}catch{continue}
+   if(!data)continue;
+   for(let i=0;i<data.length;i++){
+    const v=data[i];
+    if(!Number.isFinite(v)){data[i]=0;repaired++}
+    else if(v>maxAbs){data[i]=maxAbs;repaired++}
+    else if(v<-maxAbs){data[i]=-maxAbs;repaired++}
+   }
+  }
+  return repaired;
+ }
+ function getSafeDestination(ctx){
+  if(!ctx||!ctx.destination)return null;
+  const cached=safeDestByCtx.get(ctx);
+  if(cached)return cached;
+  if(typeof ctx.createBiquadFilter!=='function'||typeof ctx.createWaveShaper!=='function'||typeof ctx.createGain!=='function'){
+   return ctx.destination;
+  }
+  try{
+   const dcBlock=ctx.createBiquadFilter();
+   dcBlock.type='highpass';
+   dcBlock.frequency.value=12;
+   dcBlock.Q.value=0.707;
+   const pre=ctx.createGain();
+   pre.gain.value=1/HEADROOM_SCALE;
+   const ceiling=ctx.createWaveShaper();
+   ceiling.curve=getSafetyCurve();
+   ceiling.oversample='4x';
+   const post=ctx.createGain();
+   post.gain.value=HEADROOM_SCALE;
+   dcBlock.connect(pre);
+   pre.connect(ceiling);
+   ceiling.connect(post);
+   post.connect(ctx.destination);
+   safeDestByCtx.set(ctx,dcBlock);
+   return dcBlock;
+  }catch{
+   return ctx.destination;
+  }
+ }
+ return Object.freeze({sanitizeBuffer,getSafeDestination,getSafetyCurve});
+})();
+
 globalThis.__XenStorageAlerts=__xenStorageAlerts;
 globalThis.__XenRoomBus=__xenRoomBus;
 globalThis.__XenVisualClock=__xenVisualClock;
+globalThis.__XenAudioSafety=__xenAudioSafety;
 globalThis.__xenObserveElement=__xenObserveElement;
 globalThis.__xenObserveNode=__xenObserveNode;
 globalThis.__xenObserveResize=__xenObserveResize;
 globalThis.__xenSafeReadJsonStorage=__xenSafeReadJsonStorage;
 globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
-
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,audioSafety:__xenAudioSafety,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});

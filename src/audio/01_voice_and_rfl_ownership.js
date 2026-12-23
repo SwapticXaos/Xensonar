@@ -420,7 +420,7 @@ function zfe(e){const t=_fe(e.bpm),n=sM({audioCtx:e.audioCtx,bpm:t,quantizeGrid:
  supported=!fractional||(Number.isFinite(requiredRate)&&requiredRate>=.125&&requiredRate<=8&&o>=.01),
  unsupportedReason=supported?null:`Material Track: ${__xenFormatAudioMaterialBars(e.entry?.bars)} bars needs ${Number.isFinite(requiredRate)?requiredRate.toFixed(3):'invalid'}× playback at ${(o*1e3).toFixed(2)} ms; safe native range is 0.125–8× and >=10 ms`,
  d=Ofe(requiredRate,.125,8),p=Math.max(1e-4,e.volume),f=e.syncToBeat?__XenLiveTempo.alignBar(n.audioNowSec+1e-6,r,t):n.audioNowSec+.01;/* LIVE-TEMPO-01: the bar line of the tempo map (classic formula without a ramp) */return{sharedTime:n,barDurationSec:r,interpretedBars:a,desiredLoopDurationSec:o,loopStartSec:s,loopEndSec:l,sourceDurationSec:c,playbackRate:d,supported,unsupportedReason,requiredRate,gainValue:p,startAtSec:f,syncToBeat:e.syncToBeat}}const rV="material-track:active-audio-source",aV="material-track:active-gain-node",oV="material-track.audio-source",jfe="material-track.gain-node",Gfe="material-track.cache-entry";function WT(e){return String(e.name||e.id||"material").slice(0,96)}function iV(e){return`material-track:cache-entry:${e}`}function Hfe(e,t){return Ya({id:iV(e.id),kind:"cache",subsystem:"material-track",label:Gfe,owner:"material/materialTrackLifecycleRegistry.registerMaterialTrackCacheEntry",meta:{materialId:e.id,materialName:WT(e),durationSec:Number.isFinite(t.duration)?Number(t.duration.toFixed(4)):null,channels:t.numberOfChannels,sampleRate:t.sampleRate}})}function Vfe(e,t="material-track-cache-entry-released"){return si(iV(e),t)}function Wfe(e,t="material-track-cache-cleared"){let n=0;for(const r of e.keys())Vfe(r,t)&&(n+=1);return n}function qfe(e){const{entry:t,loopStart:n,loopEnd:r,playbackRate:a,startAt:o,syncToBeat:i}=e;return Ya({id:rV,kind:"audio-source",subsystem:"material-track",label:oV,owner:"material/materialTrackLifecycleRegistry.registerMaterialTrackAudioSource",meta:{materialId:t.id,materialName:WT(t),loopStart:Number(n.toFixed(4)),loopEnd:Number(r.toFixed(4)),playbackRate:Number(a.toFixed(4)),startAt:Number(o.toFixed(4)),syncToBeat:i}})}function Qfe(e,t){return Ya({id:aV,kind:"audio-node",subsystem:"material-track",label:jfe,owner:"material/materialTrackLifecycleRegistry.registerMaterialTrackGainNode",meta:{materialId:e.id,materialName:WT(e),volume:Number(t.toFixed(4))}})}function sV(e="material-track-audio-source-released"){return si(rV,e)}function lV(e="material-track-gain-node-released"){return si(aV,e)}function Ufe(e,t="material-track-playback-failed"){tH({id:e?`material-track:playback-failed:${e.id}`:void 0,kind:"audio-source",subsystem:"material-track",label:oV,owner:"material/materialTrackLifecycleRegistry.markMaterialTrackPlaybackFailed",reason:t})}/* MIX-PHASE-01: Passive, zero-allocation live WebAudio phase observer for Material Track voices.
-   Reads only ctx.currentTime + each running voice's exact audio timeline; adds zero AudioNodes. */
+   Reads only VSync-smoothed audible audio time + each running voice's exact audio timeline; adds zero AudioNodes. */
 const __XenMaterialLivePhase=(()=>{
  const active=new Map();let headroom=1;
  return Object.freeze({
@@ -431,10 +431,11 @@ const __XenMaterialLivePhase=(()=>{
   headroom:()=>headroom,
   register(id,gain,info){if(id&&gain)active.set(id,{...info,gain})},
   release(gain){if(!gain)return;for(const [id,row] of active)if(row.gain===gain)active.delete(id)},
-  read(id,attBeats=0,muted=false){
+  read(id,attBeats=0,muted=false,rafMs){
    const row=id?active.get(id):null;
    if(!row||muted||!row.ctx||row.ctx.state!=='running')return {state:'idle',progress01:0,bars:row?.bars||1};
-   const now=row.ctx.currentTime;
+   const vc=globalThis.__XenVisualClock;
+   const now=(vc&&typeof vc.smoothTime==='function')?vc.smoothTime(row.ctx,rafMs,{audible:true}):row.ctx.currentTime;
    if(now<row.startAtSec)return {state:'armed',progress01:0,bars:row.bars,waitSec:row.startAtSec-now};
    const dur=Math.max(1e-4,row.duration||1);
    const bpm=Math.max(40,row.bpm||120);
@@ -453,7 +454,7 @@ const __XenMaterialLivePhase=(()=>{
  });
 })();
 /* MIX-PHASE-02: Passive, zero-allocation live WebAudio phase observer for Root Follow Loop (RFL).
-   Mirrors __XenMaterialLivePhase: reads only ctx.currentTime + RFL's real transportAnchor & cycle duration. */
+   Mirrors __XenMaterialLivePhase: reads only VSync-smoothed audible audio time + RFL's real transportAnchor & cycle duration. */
 const __XenRflLivePhase=(()=>{
  let cur=null;
  return Object.freeze({
@@ -463,11 +464,12 @@ const __XenRflLivePhase=(()=>{
   },
   clear(token){if(!cur)return;if(token===undefined||cur.token===token)cur=null},
   snapshot:()=>cur,
-  read(){
+  read(rafMs){
    if(!cur||!cur.ctx||cur.ctx.state!=='running'||!Number.isFinite(cur.anchorSec)||!(cur.durationSec>0)){
     return {state:'idle',progress01:0,bars:cur?.bars||1,rawBars:cur?.rawBars||null};
    }
-   const now=cur.ctx.currentTime;
+   const vc=globalThis.__XenVisualClock;
+   const now=(vc&&typeof vc.smoothTime==='function')?vc.smoothTime(cur.ctx,rafMs,{audible:true}):cur.ctx.currentTime;
    if(now<cur.anchorSec)return {state:'armed',progress01:0,bars:cur.bars||1,rawBars:cur.rawBars||null,waitSec:cur.anchorSec-now};
    const dur=Math.max(1e-4,cur.durationSec);
    const bpm=Math.max(40,cur.bpm||108);

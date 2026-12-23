@@ -103,30 +103,35 @@ function cce({clip:e,editable:t=!1,selectedEventId:n="",selectedEventIds:selIds=
    refreshBassPlayheadDom();
    let raf=0;
    const playingIds=new Set();
-   const tick=()=>{
+   const tick=(rafTs)=>{
     const phEl=playheadRef.current,dot=liveDotRef.current;
     const ph=globalThis.__XenBassPlayhead;
+    const vc=globalThis.__XenVisualClock;
+    const nowPerf=Number.isFinite(rafTs)?rafTs:performance.now();
+    const readTime=(ctx)=>(vc&&typeof vc.smoothTime==='function')?vc.smoothTime(ctx,nowPerf,{audible:true}):ctx.currentTime;
     const totalSteps=Math.max(1,e.stepCount||16);
     const total16=Math.max(1,(e.bars||ph?.bars||1)*16);
     let posSteps=null,frac=null;
     if(ph&&ph.source==='preview'&&Number.isFinite(ph.perfStartMs)){
      const stepSec=60/Math.max(40,ph.bpm||120)/4;
-     const elapsedSec=(performance.now()-ph.perfStartMs)/1000;
+     const elapsedSec=(nowPerf-ph.perfStartMs)/1000;
      const loopSec=Math.max(.05,ph.loopSec||total16*stepSec);
      if(elapsedSec>=0&&elapsedSec<=loopSec+.2){
       frac=(elapsedSec%loopSec)/loopSec;
       posSteps=frac*totalSteps;
      }
     }else if(liveActive){
-     const nowPerf=performance.now();
      const freshLive=ph&&ph.source==='live'&&ph.ctx&&ph.ctx.state==='running'&&Number.isFinite(ph.time)&&(!Number.isFinite(ph.updatedAt)||(nowPerf-ph.updatedAt)<3500);
      if(freshLive){
       const bpm=Math.max(40,ph.bpm||120);
       const stepSec=60/bpm/4;
       const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
-      const elapsed=(ph.ctx.currentTime-(ph.time+attSec))/stepSec;
+      const tNow=readTime(ph.ctx)-attSec;
+      const elapsed=(typeof __XenLiveTempo!=='undefined'&&__XenLiveTempo.mapped?.())
+       ?(__XenLiveTempo.beatAt(tNow)-__XenLiveTempo.beatAt(ph.time))*4
+       :(tNow-ph.time)/stepSec;
       /* Scheduler pre-fills 6..25 steps ahead (lookahead + pressure protection + ATT), so elapsed is routinely negative. */
-      if(elapsed>=-64&&elapsed<=total16+64){
+      if(Number.isFinite(elapsed)&&elapsed>=-64&&elapsed<=total16+64){
        const pos16=((ph.step+elapsed)%total16+total16)%total16;
        frac=pos16/total16;
        posSteps=frac*totalSteps;
@@ -137,9 +142,12 @@ function cce({clip:e,editable:t=!1,selectedEventId:n="",selectedEventIds:selIds=
       const bpm=Math.max(40,Number(__mlSharedDrumMachine.snapshot?.bpm)||120);
       const stepSec=60/bpm/4;
       const attSec=typeof __XenAttackLanes!=='undefined'&&__XenAttackLanes.seconds?__XenAttackLanes.seconds('bass',bpm):0;
-      const absStep=(ctx.currentTime-GPe-attSec)/stepSec;
+      const tNow=readTime(ctx)-attSec;
+      const absStep=(typeof __XenLiveTempo!=='undefined'&&__XenLiveTempo.mapped?.())
+       ?__XenLiveTempo.beatAt(tNow)*4
+       :(tNow-GPe)/stepSec;
       if(Number.isFinite(absStep)&&absStep>=-1){
-       const pos16=((absStep%total16)+total16)%total16;
+       const pos16=((Math.max(0,absStep)%total16)+total16)%total16;
        frac=pos16/total16;
        posSteps=frac*totalSteps;
       }
@@ -151,7 +159,8 @@ function cce({clip:e,editable:t=!1,selectedEventId:n="",selectedEventIds:selIds=
       if(phEl.dataset.active!=="true")phEl.dataset.active="true";
       const w=widthRef.current||(d.current?(widthRef.current=d.current.clientWidth||0):0);
       if(w>0){
-       phEl.style.transform=`translate3d(${(frac*w).toFixed(2)}px,0,0)`;
+       const px=vc&&typeof vc.snapPx==='function'?vc.snapPx(frac*w):(frac*w);
+       phEl.style.transform=`translate3d(${px}px,0,0)`;
       }else{
        phEl.style.left=`${(frac*100).toFixed(3)}%`;
       }

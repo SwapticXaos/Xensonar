@@ -446,9 +446,9 @@ function __mlCompactDrumGrid(){
  },[]);
  // Visual-only live-room cursor. Poll the audio clock; never mutate the drum scheduler.
  P.useEffect(()=>{let raf=0,last=-2,alive=true;
-   const tick=()=>{if(!alive)return;
+   const tick=(rafTs)=>{if(!alive)return;
      if(typeof document==='undefined'||!document.hidden){
-      const raw=__mlSharedDrumMachine.previewOwned?(__mlSharedDrumMachine.previewPhase==="playing"?__mlSharedDrumMachine.previewStep:-1):__mlSharedDrumMachine.readMainTick();
+      const raw=__mlSharedDrumMachine.previewOwned?(__mlSharedDrumMachine.previewPhase==="playing"?__mlSharedDrumMachine.previewStep:-1):__mlSharedDrumMachine.readMainTick(rafTs);
       const s=Math.max(1,stepsRef.current);
       const next=Number.isFinite(raw)&&raw>=0?((raw%s)+s)%s:-1;
       if(next!==last){last=next;paintMarkerStep(next)}

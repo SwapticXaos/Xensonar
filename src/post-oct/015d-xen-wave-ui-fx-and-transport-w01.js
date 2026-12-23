@@ -1675,26 +1675,9 @@
   const ctx=this.audioContext,vc=globalThis.__XenVisualClock;
   let clock;
   if(vc&&t.vclk){
-   clock=vc.step(t.vclk,ctx,t.startAudioTime,rafMs);
+   clock=typeof vc.stepAudible==='function'?vc.stepAudible(t.vclk,ctx,t.startAudioTime,rafMs):vc.step(t.vclk,ctx,t.startAudioTime,rafMs);
   }else{
-   const ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
-   const perfNow=(Number.isFinite(rafMs)?rafMs:performance.now())*.001;
-   clock=ctxElapsed;
-   if(ctx.state==='running'){
-    if(!Number.isFinite(t.startPerf)){t.startPerf=perfNow;t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
-    if(perfNow<t.startPerf){t.lastPerf=perfNow;t.smoothClock=0;clock=0}
-    else{
-     const prev=Math.max(t.startPerf,t.lastPerf),dt=Math.max(0,Math.min(.1,perfNow-prev));
-     t.lastPerf=perfNow;
-     let next=t.smoothClock+dt*(t.rate||1);
-     const err=ctxElapsed-next;
-     if(err>.35||err<-1.5){next=ctxElapsed;t.rate=1}
-     else if(err<-.04){t.rate=Math.max(.25,Math.min(.95,1+err*2));next=Math.max(t.smoothClock,t.smoothClock+dt*t.rate)}
-     else if(err>.04){t.rate=Math.max(1.02,Math.min(1.4,1+err*1.2));next=Math.max(t.smoothClock,t.smoothClock+dt*t.rate)}
-     else{t.rate=1}
-     t.smoothClock=next;clock=next;
-    }
-   }else{t.lastPerf=perfNow;t.smoothClock=ctxElapsed;t.rate=1}
+   clock=Math.max(0,ctx.currentTime-t.startAudioTime);
   }
   const at=Math.min(t.endFrame,t.startFrame+clock*t.sampleRate);
   const owner=this.doc;

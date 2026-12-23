@@ -24,14 +24,21 @@ var __mlSharedDrumMachine={snapshot:null,signature:"",listeners:new Set(),editLi
  // LIVE-GUARD-01: strictly read-only rAF clock witness; no scheduler callbacks.
  mainPowerOn:false,
  setMainPower(enabled){this.mainPowerOn=enabled===true},
- readMainTick(){
+ readMainTick(rafTs){
    const ctx=__f53ActiveLiveDrumMachine?.__visualClock,selection=this.snapshot;
    if(!this.mainPowerOn||!selection?.active||!ctx||ctx.state!=="running"||
       !Number.isFinite(ctx.currentTime))return -1;
+   const vc=globalThis.__XenVisualClock;
+   const nowAudio=(vc&&typeof vc.smoothTime==="function")?vc.smoothTime(ctx,rafTs,{audible:true}):ctx.currentTime;
+   const lt=globalThis.__XenLiveTempo;
+   if(lt&&typeof lt.mapped==="function"&&lt.mapped()){
+     const elapsedBeats=lt.beatsAt(nowAudio)-lt.beatsAt(GPe);
+     return elapsedBeats>=-.015?Math.max(0,Math.floor(elapsedBeats*4+.015)):-1;
+   }
    const bpm=Number(selection.bpm);
    if(!Number.isFinite(bpm)||bpm<=0)return -1;
    const stepDurationSec=60/Math.max(20,Math.min(420,bpm))/4;
-   const elapsed=ctx.currentTime-GPe;
+   const elapsed=nowAudio-GPe;
    return elapsed>=-.003?Math.max(0,Math.floor((elapsed+.003)/stepDurationSec)):-1;
  },
  subscribePreview(fn){this.previewListeners.add(fn);fn(this.previewPhase,this.previewStep);return()=>this.previewListeners.delete(fn)},

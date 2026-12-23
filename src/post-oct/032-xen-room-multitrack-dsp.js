@@ -476,10 +476,35 @@ class Engine{
   for(const v of [...this.voices])if(changed.has(v.clipId)){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.006);v.src.stop(now+.05)}catch{}this.voices.delete(v)}
   for(const k of [...this.keys])if(changed.has(k.slice(k.indexOf('|')+1)))this.keys.delete(k);
   this.schedule();return false}
- position(rafMs){if(!this.playing||!this.ctx)return null;const vc=globalThis.__XenVisualClock;let now;if(Number.isFinite(rafMs)&&vc){const s0=this.segs[0];if(!this._vclk||this._vclkSeg!==s0){this._vclkSeg=s0;this._vclk=s0?vc.create(this.ctx,s0.t):null}now=s0&&this._vclk?(s0.t+vc.step(this._vclk,this.ctx,s0.t,rafMs)):vc.audioNow(this.ctx)}else{now=vc?vc.audioNow(this.ctx):this.ctx.currentTime}const spb=this.spb();for(const s of this.segs){const end=Number.isFinite(s.b)?s.t+(s.b-s.a)*spb:Infinity;if(now>=s.t&&now<end)return s.a+(now-s.t)/spb}
-  const s=this.segs[0];return s?Math.max(s.a,s.a+(now-s.t)/spb):null}
+ position(rafMs){
+  if(!this.playing||!this.ctx)return null;
+  const vc=globalThis.__XenVisualClock;
+  let now;
+  if(Number.isFinite(rafMs)&&vc){
+   // Anchor _vclk ONCE per playback session (t0 of the initial segment) instead of resetting whenever
+   // extendSegments() prunes an expired loop pass — prevents mid-loop 1-frame snaps and velocity hiccups.
+   if(!this._vclk){
+    const s0=this.segs[0];
+    this._vclkAnchor=s0?s0.t:(vc.audioNow(this.ctx));
+    this._vclk=vc.create(this.ctx,this._vclkAnchor);
+   }
+   const elapsed=typeof vc.stepAudible==='function'
+    ?vc.stepAudible(this._vclk,this.ctx,this._vclkAnchor,rafMs)
+    :vc.step(this._vclk,this.ctx,this._vclkAnchor,rafMs);
+   now=this._vclkAnchor+elapsed;
+  }else{
+   now=vc?(typeof vc.audibleNow==='function'?vc.audibleNow(this.ctx):vc.audioNow(this.ctx)):this.ctx.currentTime;
+  }
+  const spb=this.spb();
+  for(const s of this.segs){
+   const end=Number.isFinite(s.b)?s.t+(s.b-s.a)*spb:Infinity;
+   if(now>=s.t&&now<end)return s.a+(now-s.t)/spb;
+  }
+  const s=this.segs[0];
+  return s?Math.max(s.a,s.a+(now-s.t)/spb):null;
+ }
  level(){return this.peakOf(this.meter)}
- stop(){this.playing=false;this._vclk=null;this._vclkSeg=null;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
+ stop(){this.playing=false;this._vclk=null;this._vclkAnchor=0;this._vclkSeg=null;clearTimeout(this.timer);this.timer=null;const ctx=this.ctx;
   if(ctx){const now=ctx.currentTime;for(const v of this.voices){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,.008);v.src.stop(now+.06)}catch{}}}this.voices.clear();
   const chains=[...this.chains.values()],master=this.master,meter=this.meter,rev=this.rev,mg=this.metroGain,strip=this.strip,spi=this.spi,psyb=this.psyb;this.metroGain=null;this.strip=null;this.spi=null;this.psyb=null;this.chains.clear();this.master=null;this.meter=null;this.rev=null;
   setTimeout(()=>{for(const c of chains){try{c.input.disconnect();c.output.disconnect()}catch{}this.untap(c.tap);try{c.fx?.dispose()}catch{}try{c.eq?.dispose?.()}catch{}}try{mg?.disconnect()}catch{}try{rev?.input.disconnect();rev?.conv.disconnect()}catch{}try{master?.disconnect()}catch{}try{strip?.dispose()}catch{}try{spi?.dispose()}catch{}try{psyb?.dispose()}catch{}this.untap(meter)},120);this.keys.clear();this.segs=[]}

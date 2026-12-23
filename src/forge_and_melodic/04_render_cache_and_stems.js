@@ -551,7 +551,7 @@ async function z$(e, t = {}) {
  const n=await __mlRenderCached(e,t??{}),duration=t?.exactDurationSec;
  if(!(Number.isFinite(duration)&&duration>0))return lg(n);
  const frames=Math.max(1,Math.round(duration*n.sampleRate));
- if(frames>n.length)throw new Error(`Melodic-Loop-Renderer liefert ${n.length} Frames, ${frames} are required for exact bar length.`);
+ if(frames>n.length)throw new Error(`Melodic Loop renderer produced ${n.length} frames, ${frames} are required for exact bar length.`);
  // WAV encodes only the musical cycle; the render cache keeps the trailing note release.
  // No PCM buffer copy, no change to offline synthesis, and no silent padding.
  return lg({numberOfChannels:n.numberOfChannels,sampleRate:n.sampleRate,length:frames,getChannelData:channel=>n.getChannelData(channel)});
@@ -565,7 +565,7 @@ async function __mlPlayWithPreparation(e){// Single-note auditions remain live N
  // context. Await it before checking state so the next audition never stalls.
  if(__xenAuditionSuspendJob)await __xenAuditionSuspendJob.catch(()=>{});
  if(t.state==="suspended")await t.resume();
- if(!uP(n))return!1;const r=iD(e.composer),a=lD(e),o=cD(e),i=E$(e),s=a/r,l=()=>{const w=Number.isFinite(t.outputLatency)?Math.max(0,t.outputLatency):0,R=Number.isFinite(t.baseLatency)?Math.max(0,t.baseLatency):0;return Math.max(.018,Math.min(.05,R+w*.35+.006))},c=e.noteId?e.composer.notes.filter(w=>w.id===e.noteId):e.composer.notes.filter(w=>e.trackIds.includes(w.trackId)),d=e.onComposerPlayhead??e.onPlayhead;if(e.loop&&!e.noteId){
+ if(!uP(n))return!1;const safeDest=globalThis.__XenAudioSafety?.getSafeDestination?.(t)||t.destination;const r=iD(e.composer),a=lD(e),o=cD(e),i=E$(e),s=a/r,l=()=>{const w=Number.isFinite(t.outputLatency)?Math.max(0,t.outputLatency):0,R=Number.isFinite(t.baseLatency)?Math.max(0,t.baseLatency):0;return Math.max(.018,Math.min(.05,R+w*.35+.006))},c=e.noteId?e.composer.notes.filter(w=>w.id===e.noteId):e.composer.notes.filter(w=>e.trackIds.includes(w.trackId)),d=e.onComposerPlayhead??e.onPlayhead;if(e.loop&&!e.noteId){
  // Prepare each instrument regardless of temporary solo/mute; all four stay phase-locked.
  // A later Only You click adjusts gains only, without re-rendering or resetting position.
  const trackIds=e.drumPreviewOnly?[]:e.composer.tracks.map(track=>track.id);
@@ -585,7 +585,7 @@ async function __mlPlayWithPreparation(e){// Single-note auditions remain live N
  const start=t.currentTime+l(),master=t.createGain();
  master.gain.setValueAtTime(.0001,start);
  master.gain.linearRampToValueAtTime(.82,start+.02);
- master.__f49PreviewMaster=true;master.connect(t.destination);Mx(master);
+ master.__f49PreviewMaster=true;master.connect(safeDest);Mx(master);
  const gains=new Map(),trackPanners=new Map();
  for(const [id] of stems){
   const gain=t.createGain();
@@ -603,9 +603,16 @@ async function __mlPlayWithPreparation(e){// Single-note auditions remain live N
  __mlLaunchStemSources(session,startOffsetSec,start);
  y9e(session);try{__xenDrumEchoCompanionSync()}catch{}e.onPhase?.("playing");d?.(safeStartStep);e.onGlobalPlayheadRatio?.(Math.max(0,Math.min(1,startOffsetSec/Math.max(.001,totalDurationSec))));
  const __vc=globalThis.__XenVisualClock,__vclk=__vc?__vc.create(t,start):null;
+ let __anchoredStartTime=start;
  const tick=(rafTs)=>{
   const current=b9e();if(!current||current.token!==n)return;
-  const delta=(__vc&&__vclk)?__vc.step(__vclk,current.ctx,current.startTime,rafTs):Math.max(0,xz(current.ctx)-current.startTime);
+  if(__vc&&__vclk&&current.startTime!==__anchoredStartTime){
+   __anchoredStartTime=current.startTime;
+   __vc.invalidateAnchor(__vclk,current.ctx,current.startTime);
+  }
+  const delta=(__vc&&__vclk)
+   ?(typeof __vc.stepAudible==="function"?__vc.stepAudible(__vclk,current.ctx,current.startTime,rafTs):__vc.step(__vclk,current.ctx,current.startTime,rafTs))
+   :Math.max(0,xz(current.ctx)-current.startTime);
   const pos=current.totalDurationSec>0?(current.loopOffsetSec+delta)%current.totalDurationSec:0;
   current.playheadCallback?.(Math.min(current.totalSteps,pos/current.stepDurationSec));
   current.globalPlayheadCallback?.(Math.max(0,Math.min(1,pos/Math.max(.001,current.totalDurationSec))));
@@ -613,7 +620,7 @@ async function __mlPlayWithPreparation(e){// Single-note auditions remain live N
  };
  if(typeof requestAnimationFrame!=="undefined")yA(requestAnimationFrame(tick));
  return true;
-}const p=await SW(e,t);if(!uP(n))return!1;const f=t.currentTime+l(),b=t.createGain();b.gain.setValueAtTime(1e-4,f),b.gain.linearRampToValueAtTime(.8,f+.02),b.__f49PreviewMaster=true,b.connect(t.destination),Mx(b);const g=e.noteId?c[0]:void 0,y=g?Ax(e.composer,g)*s:0,x=e.noteId?f-y:f;c.forEach(w=>{const R=e.composer.tracks.find(I=>I.id===w.trackId),k=e.composer.pitchSteps[uD(e.composer,w)]??e.composer.pitchSteps[0];!R||!R.enabled||!k||k.muted||N$(t,b,e.composer,w,R,x,s,p,I=>Mx(I))}),e.noteId||_$(t,b,e,f,o||i);const entAudition=g?p.get(yW(e.composer.tracks.find(track=>track.id===g.trackId),g))?.noteBuffers?.get(g.id)?.durationSec:null;const A=entAudition??(g?Math.max(.45,Math.min(2.4,F$(e.composer,g)*s+T$(g)*s)):i+entrophonRenderTailSeconds(e)),M=f+A;d?.(g?Ax(e.composer,g):0),e.onGlobalPlayheadRatio?.(0);const __vc1=globalThis.__XenVisualClock,__vclk1=__vc1?__vc1.create(t,f):null;const v=(rafTs)=>{if(!uP(n))return;const w=xz(t);if(w>=M){d?.(null),e.onGlobalPlayheadRatio?.(null),e.onEnded?.(),hS();return}const R=(__vc1&&__vclk1)?__vc1.step(__vclk1,t,f,rafTs):Math.max(0,w-f),k=g?Ax(e.composer,g)+R/s:Math.min(r,R/s);d?.(k),e.onGlobalPlayheadRatio?.(Math.max(0,Math.min(1,R/Math.max(.001,i)))),typeof requestAnimationFrame<"u"&&yA(requestAnimationFrame(v))};typeof requestAnimationFrame<"u"&&yA(requestAnimationFrame(v));return!0}async function P9e(e){
+}const p=await SW(e,t);if(!uP(n))return!1;const f=t.currentTime+l(),b=t.createGain();b.gain.setValueAtTime(1e-4,f),b.gain.linearRampToValueAtTime(.8,f+.02),b.__f49PreviewMaster=true,b.connect(safeDest),Mx(b);const g=e.noteId?c[0]:void 0,y=g?Ax(e.composer,g)*s:0,x=e.noteId?f-y:f;c.forEach(w=>{const R=e.composer.tracks.find(I=>I.id===w.trackId),k=e.composer.pitchSteps[uD(e.composer,w)]??e.composer.pitchSteps[0];!R||!R.enabled||!k||k.muted||N$(t,b,e.composer,w,R,x,s,p,I=>Mx(I))}),e.noteId||_$(t,b,e,f,o||i);const entAudition=g?p.get(yW(e.composer.tracks.find(track=>track.id===g.trackId),g))?.noteBuffers?.get(g.id)?.durationSec:null;const A=entAudition??(g?Math.max(.45,Math.min(2.4,F$(e.composer,g)*s+T$(g)*s)):i+entrophonRenderTailSeconds(e)),M=f+A;d?.(g?Ax(e.composer,g):0),e.onGlobalPlayheadRatio?.(0);const __vc1=globalThis.__XenVisualClock,__vclk1=__vc1?__vc1.create(t,f):null;const v=(rafTs)=>{if(!uP(n))return;const w=xz(t);if(w>=M){d?.(null),e.onGlobalPlayheadRatio?.(null),e.onEnded?.(),hS();return}const R=(__vc1&&__vclk1)?(typeof __vc1.stepAudible==="function"?__vc1.stepAudible(__vclk1,t,f,rafTs):__vc1.step(__vclk1,t,f,rafTs)):Math.max(0,w-f),k=g?Ax(e.composer,g)+R/s:Math.min(r,R/s);d?.(k),e.onGlobalPlayheadRatio?.(Math.max(0,Math.min(1,R/Math.max(.001,i)))),typeof requestAnimationFrame<"u"&&yA(requestAnimationFrame(v))};typeof requestAnimationFrame<"u"&&yA(requestAnimationFrame(v));return!0}async function P9e(e){
  const{loopComposer:t,material:n}=e,r=t.activeTrackIds.filter(c=>Bo(t,c)?.enabled),a=r.length>0?r:t.tracks.filter(c=>c.enabled).map(c=>c.id);
  if(a.length===0)throw new Error("No active Melodic Loop track to send.");
  const bars=Math.max(1,Math.round(t.bars||1)),beatsPerBar=Math.max(1,Math.round(t.beatsPerBar||4)),bpm=Math.max(40,n.bpm||108),duration=bars*beatsPerBar*60/bpm;

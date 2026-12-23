@@ -30,18 +30,35 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
  let activeSources=new Set();
  let nextFrameToRead=0,nextCtxTime=0,anchorCtxTime=0,anchorFrame=0;
  let feeding=false,feedAgain=false,reachedEnd=false,firstChunkScheduled=false;
- let rafId=0,pumpTimer=0;
+ let rafId=0,pumpTimer=0,vclk=null,lastEmittedMs=-1;
  const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
  const getDurationMs=()=>meta&&meta.sampleRate>0?Math.round(meta.frames/meta.sampleRate*1000):0;
  const getPositionMs=()=>meta&&meta.sampleRate>0?Math.round(clamp(positionFrame,0,meta.frames)/meta.sampleRate*1000):0;
+ const emitPlayhead=(force=false)=>{
+  const ms=getPositionMs();
+  if(!force&&ms===lastEmittedMs)return;
+  lastEmittedMs=ms;
+  onPlayheadMs?.(ms);
+ };
  const emitState=()=>{
   onStateChange?.({playing,buffering,muted,volume,durationMs:getDurationMs(),positionMs:getPositionMs(),looping,loopRange:loopRangeMs});
  };
- const computeCurrentFrame=()=>{
+ const computeCurrentFrame=(rafTs)=>{
   if(!meta||!ctx||!playing)return positionFrame;
   const sr=meta.sampleRate;
-  if(ctx.currentTime<=anchorCtxTime)return anchorFrame;
-  const elapsed=Math.floor((ctx.currentTime-anchorCtxTime)*sr);
+  const vc=globalThis.__XenVisualClock;
+  let elapsedSec;
+  if(Number.isFinite(rafTs)&&vc){
+   if(!vclk)vclk=vc.create(ctx,anchorCtxTime);
+   elapsedSec=typeof vc.stepAudible==='function'
+    ?vc.stepAudible(vclk,ctx,anchorCtxTime,rafTs)
+    :vc.step(vclk,ctx,anchorCtxTime,rafTs);
+  }else{
+   const nowSec=vc?(typeof vc.audibleNow==='function'?vc.audibleNow(ctx):vc.audioNow(ctx)):ctx.currentTime;
+   if(nowSec<=anchorCtxTime)return anchorFrame;
+   elapsedSec=Math.max(0,nowSec-anchorCtxTime);
+  }
+  const elapsed=Math.floor(elapsedSec*sr);
   if(looping){
    const span=Math.max(1,rangeEndFrame-rangeStartFrame);
    const rel=((anchorFrame-rangeStartFrame+elapsed)%span+span)%span;
@@ -52,6 +69,7 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
  const stopLoops=()=>{
   if(rafId){cancelAnimationFrame(rafId);rafId=0;}
   if(pumpTimer){clearInterval(pumpTimer);pumpTimer=0;}
+  vclk=null;
  };
  const stopSources=(fadeMs=6)=>{
   stopLoops();
@@ -84,15 +102,17 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
   stopLoops();
   playing=false;buffering=false;looping=false;loopRangeMs=null;
   positionFrame=rangeEndFrame;
-  onPlayheadMs?.(getPositionMs());
+  emitPlayhead(true);
   emitState();
  };
  const startTickers=myEpoch=>{
   stopLoops();
-  const tick=()=>{
+  const vc=globalThis.__XenVisualClock;
+  vclk=(vc&&ctx)?vc.create(ctx,anchorCtxTime):null;
+  const tick=(rafTs)=>{
    if(myEpoch!==epoch||!playing)return;
-   positionFrame=computeCurrentFrame();
-   onPlayheadMs?.(getPositionMs());
+   positionFrame=computeCurrentFrame(rafTs);
+   emitPlayhead(false);
    rafId=requestAnimationFrame(tick);
   };
   rafId=requestAnimationFrame(tick);
@@ -129,6 +149,8 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
      nextCtxTime=ctx.currentTime+0.03;
      anchorCtxTime=nextCtxTime;
      anchorFrame=chunkStart;
+     const vc=globalThis.__XenVisualClock;
+     if(vc&&vclk)vc.invalidateAnchor(vclk,ctx,anchorCtxTime);
     }
     const startTime=nextCtxTime;
     if(!firstChunkScheduled){
@@ -184,7 +206,7 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
   stopSources(6);
   playing=true;buffering=true;reachedEnd=false;firstChunkScheduled=false;
   positionFrame=startFrame;nextFrameToRead=startFrame;
-  onPlayheadMs?.(getPositionMs());
+  emitPlayhead(true);
   emitState();
   try{
    const nextCtx=await getAudioContext();
@@ -196,7 +218,7 @@ function xve(e,t){return`${e?"Crop":"WAV"} download started (${(t/1024/1024).toF
     ctx=nextCtx;
     masterGain=ctx.createGain();
     masterGain.gain.value=muted?0:volume;
-    masterGain.connect(ctx.destination);
+    masterGain.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
    }
    sessionGain=ctx.createGain();
    sessionGain.connect(masterGain);
