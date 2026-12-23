@@ -738,6 +738,7 @@
   window.__XenDesktop = Object.freeze({
     isDesktop: true,
     shell: window.__xenDesktopRuntime === 'electron' ? 'chromium' : 'webview',
+    edition: window.__xenDesktopEdition || { kind: 'desktop', label: 'Desktop App', shortLabel: 'Desktop', managedUpdates: false },
     token: window.__xenDesktopToken || '',
     info: () => call('xenDesktopInfo'),
     openRack: () => call('xenOpenRack'),

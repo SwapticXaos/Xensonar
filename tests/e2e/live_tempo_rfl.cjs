@@ -30,7 +30,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');const noWar
   const bt=JSON.parse(await E(`JSON.stringify(${JSON.stringify(pk)}.map(t=>__XenLiveTempo.beatAt(t)))`));const of=bt.map(x=>x-Math.round(x));console.log('STEADY',steady,'offsets',of.map(x=>x.toFixed(3)).join(' '),'mean',(of.reduce((a,x)=>a+x,0)/of.length).toFixed(3));await b.close();return}
  // start the glide from the keyboard (Enter in the field): the mouse stays in the playfield, where the RFL plays
  const setVal=async(sel,v)=>{await p.evaluate(([sel,v])=>{const el=document.querySelector(sel);const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.focus({preventScroll:true})},[sel,v])};
- await setVal('[data-xen-tempo-ramp-bars]','2');await setVal('[data-xen-tempo-ramp-to]','140');await p.keyboard.press('Enter');
+ const setDigitVal=async(sel,v)=>{await p.evaluate(s=>document.querySelector(s)?.focus({preventScroll:true}),sel);await p.keyboard.press('Home');await p.keyboard.type(String(Math.round(Number(v))).padStart(3,'0'))};
+ await setVal('[data-xen-tempo-ramp-bars]','2');await setDigitVal('[data-xen-tempo-ramp-to]','140');await p.keyboard.press('Enter');
  const win={start:null,end:null};for(let k=0;k<80;k++){await p.waitForTimeout(100);const q=JSON.parse(await E('JSON.stringify({s:__XenLiveTempo.snapshot(),now:__XenLiveTempo.audioNow()})'));if(q.s&&q.s.state==='running'&&win.start===null)win.start=q.now;if(win.start!==null&&!q.s&&win.end===null)win.end=q.now}
  await p.evaluate(()=>{__cap.on=false});
  // the map (beat position of every audio time) and the anchor of the loop
@@ -61,7 +62,7 @@ if(process.env.XEN_DEBUG)console.log('POST',JSON.stringify(post.map(([t,o])=>[+t
  // ±0.15 beat: the granular grains alone spread single clicks by 0.12-0.14 beat at a steady tempo (P2 18.11.: one click at the old ±0.12 edge)
  const lo=Math.min(m0,m1)-.15,hi=Math.max(m0,m1)+.15;for(const [t,o] of mid)assert.ok(o>=lo&&o<=hi,'during the glide the loop stays between its steady offsets: '+o.toFixed(3)+' at '+t.toFixed(2));
  assert.ok(Math.abs((m1-m0)-.077)<.06,'the offset moves by what the steady states predict (+0.077 beat from 108 to 140): '+(m1-m0).toFixed(3));
- assert.equal(await E('__XenLiveTempo.mapped()'),true);assert.match(await p.locator('h3',{hasText:'Time & Echo'}).locator('xpath=..').innerText(),/Live Room Tempo: 140 BPM/);
+ assert.equal(await E('__XenLiveTempo.mapped()'),true);const tc=p.locator('h3',{hasText:'Time & Echo'}).locator('xpath=..');assert.equal(await tc.locator('[data-xen-live-tempo-digits]').getAttribute('aria-valuenow'),'140');assert.match(await tc.innerText(),/Live Room Tempo[\s\S]*?140\s*BPM/);
  assert.equal(await p.evaluate(()=>__cap.nodes),1,'the loop was not restarted when the glide landed (one resident worklet node)');
  const maxErr=spread(post);
  assert.deepEqual(errs,[]);console.log('PASS LIVE-TEMPO-01 RFL: '+res.length+' loop clicks on the gliding beat (max '+maxErr.toFixed(3)+' beat), no restart at the landing');await b.close();

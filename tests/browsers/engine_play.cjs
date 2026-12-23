@@ -44,8 +44,9 @@ const fail=[];const note=(ok,msg)=>{console.log((ok?'ok   ':'FAIL ')+msg);if(!ok
   note(lp>.02,'a click in the playfield sounds (Wave Starter, peak '+lp.toFixed(3)+')');
   // 4. tempo glide 108 -> 140 in 2 bars lands
   const setVal=async(sel,v)=>{await p.evaluate(([sel,v])=>{const el=document.querySelector(sel);const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))},[sel,v])};
+  const setDigitVal=async(sel,v)=>{await p.evaluate(s=>document.querySelector(s)?.focus({preventScroll:true}),sel);await p.keyboard.press('Home');await p.keyboard.type(String(Math.round(Number(v))).padStart(3,'0'))};
   await patch({drumActive:true});await p.waitForTimeout(800);
-  await setVal('[data-xen-tempo-ramp-bars]','2');await setVal('[data-xen-tempo-ramp-to]','140');await p.locator('[data-xen-tempo-ramp-go]').click();
+  await setVal('[data-xen-tempo-ramp-bars]','2');await setDigitVal('[data-xen-tempo-ramp-to]','140');await p.locator('[data-xen-tempo-ramp-go]').click();
   let ran=false;for(let k=0;k<70;k++){await p.waitForTimeout(100);if(await E('!!__XenLiveTempo.snapshot()'))ran=true;else if(ran)break}
   await p.waitForTimeout(600);const bpm=Number(await E('__NodalBallGrid.params().quantizeBpm'));
   note(ran&&bpm===140,'tempo glide ran and landed on 140 BPM ('+bpm+')');

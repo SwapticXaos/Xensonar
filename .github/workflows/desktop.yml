@@ -486,7 +486,7 @@ jobs:
           **Lightweight Linux Updates:** Once installed, open **Native ▾ → Updates** inside XenSonar to install future updates in-place (**~1.5 MB** Web Delta or **~14 MB** Engine Delta, verified by SHA-256) without re-downloading the Chromium runtime.
           For package installers (system-wide): ${LINUX_DEB}.
 
-          **DAW Plug-in Bundle (CLAP 1.2):** XenSonar.clap (Linux/Windows/macOS) bundles both **XenSonar PsyLab** and **XenSonar Myzel-G** directly from the shared C++20 audio core with per-note microtonal tuning (`CLAP_NOTE_EXPRESSION_TUNING`) and DAW preset recall.
+          **DAW Plug-in Bundle (CLAP 1.2):** XenSonar.clap (Linux/Windows/macOS) bundles both **XenSonar PsyLab** and **XenSonar Myzel-G** directly from the shared C++20 audio core with per-note microtonal tuning (\`CLAP_NOTE_EXPRESSION_TUNING\`) and DAW preset recall.
 
           **How these files were checked:** built only by GitHub Actions from commit $GITHUB_SHA of this public repository;
           each file has a signed build provenance (gh attestation verify FILE -R $GITHUB_REPOSITORY); SHA-256 in SHA256SUMS.txt;

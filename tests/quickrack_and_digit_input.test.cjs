@@ -168,3 +168,64 @@ test('Spectral Forge: Tempo, Bars, Counts use digit-slot editing; Segments unifi
   assert.match(morph, /label:"Swirl ↺"/);
   assert.doesNotMatch(morph, /Verziehen|Woelben|Schrumpfen|Kreisel/);
 });
+
+test('Digit-slot math (decimals): fixed-point formatting, parsing, slot replacement, stepping without IEEE-754 drift', () => {
+  const M = loadDigitMath();
+
+  assert.equal(M.formatFixedDigits(108, 3, 1), '1080');
+  assert.equal(M.formatFixedDigits(93.5, 3, 1), '0935');
+  assert.equal(M.formatFixedDigits(440.25, 4, 1), '04403');
+  assert.equal(M.parseFixedDigits('0935', 1), 93.5);
+  assert.equal(M.parseFixedDigits('04400', 1), 440);
+
+  // Clamp value with decimal precision
+  assert.equal(M.clampValue(999.4, 20, 400, 1), 400);
+  assert.equal(M.clampValue(12.3, 20, 400, 1), 20);
+  assert.equal(M.clampValue(108.15, 20, 400, 1), 108.2);
+
+  // Replace fractional slot without shifting integer places
+  const frac = M.replaceFixedSlot('0935', 3, '8', 20, 400, 1);
+  assert.equal(frac.nextText, '0938');
+  assert.equal(frac.rawValue, 93.8);
+  assert.equal(frac.clampedValue, 93.8);
+  assert.equal(frac.inRange, true);
+  assert.equal(frac.nextSlot, 3);
+
+  // Replace integer hundreds slot into intermediate out-of-range draft
+  const draft = M.replaceFixedSlot('0935', 0, '5', 20, 400, 1);
+  assert.equal(draft.nextText, '5935');
+  assert.equal(draft.inRange, false);
+  assert.equal(draft.clampedValue, 400);
+  assert.equal(draft.nextSlot, 1);
+
+  // Place-value stepping across integer and tenths slots (no 0.1+0.2 drift)
+  assert.equal(M.stepFixedAtSlot(108.1, 3, 1, 3, 1, 20, 400), 108.2);
+  assert.equal(M.stepFixedAtSlot(108.2, 3, 1, 3, 1, 20, 400), 108.3);
+  assert.equal(M.stepFixedAtSlot(93.5, 3, 1, 2, 1, 20, 400), 94.5);
+  assert.equal(M.stepFixedAtSlot(93.5, 3, 1, 1, 1, 20, 400), 103.5);
+  assert.equal(M.stepFixedAtSlot(93.5, 3, 1, 0, 1, 20, 400), 193.5);
+  assert.equal(M.stepFixedAtSlot(440.0, 4, 1, 4, -1, 20, 2000), 439.9);
+  assert.equal(M.stepFixedAtSlot(93.5, 3, 1, 2, 1, 20, 400, { altKey: true }), 93.6);
+  assert.equal(M.stepFixedAtSlot(93.5, 3, 1, 2, 1, 20, 400, { shiftKey: true }), 103.5);
+});
+
+test('Multitrack and Live Room Tempo/Hz controls are unified onto __XenDigitInput', () => {
+  const mt = read('src/post-oct/032-xen-room-multitrack-dsp.js');
+  const live = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js');
+  const rf = read('src/runtime/instrument/11_recording_and_granular_controls.js');
+  const css = read('styles/areas/028_inline-028.css');
+
+  assert.match(mt, /globalThis\.__XenDigitInput/);
+  assert.match(mt, /'data-xmt-tempo-digits':'true'/);
+  assert.match(mt, /commitOnBlurOrEnter:!0/);
+
+  assert.match(live, /["']data-xen-grid-base-digits["']:"true"/);
+  assert.match(live, /["']data-xen-live-tempo-digits["']:"true"/);
+  assert.match(live, /["']data-xen-tempo-ramp-to["']:!0/);
+  assert.match(live, /["']data-xen-take-bpm-digits["']:"true"/);
+  assert.match(live, /"data-xen-main-room-tempo":"true"/);
+
+  assert.match(rf, /["']data-xen-tonal-anchor-digits["']:["']true["']/);
+  assert.match(css, /\.xen-digit-sep/);
+});
+

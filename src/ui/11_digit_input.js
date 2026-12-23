@@ -80,14 +80,89 @@ const __XenDigitMath = (() => {
     return clampInt((Number(currentValue) || 0) + direction * step, min, max);
   }
 
+  function normalizeDecimals(decimals) {
+    return Math.max(0, Math.min(4, Math.floor(Number(decimals) || 0)));
+  }
+
+  function clampValue(value, min, max, decimals = 0) {
+    const d = normalizeDecimals(decimals);
+    if (d === 0) return clampInt(value, min, max);
+    const scale = Math.pow(10, d);
+    const lo = Number.isFinite(min) ? min : 0;
+    const hi = Number.isFinite(max) ? max : 999;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return Math.round(lo * scale) / scale;
+    const clamped = Math.max(lo, Math.min(hi, n));
+    return Math.round(clamped * scale) / scale;
+  }
+
+  function formatFixedDigits(value, intDigits, decimals = 0) {
+    const d = normalizeDecimals(decimals);
+    const iCount = Math.max(1, Math.floor(Number(intDigits) || 1));
+    if (d === 0) return formatPadded(value, iCount);
+    const scale = Math.pow(10, d);
+    const rounded = Math.max(0, Math.round((Number(value) || 0) * scale));
+    const intPart = Math.floor(rounded / scale);
+    const fracPart = rounded % scale;
+    return String(intPart).padStart(iCount, '0').slice(-iCount) + String(fracPart).padStart(d, '0');
+  }
+
+  function parseFixedDigits(digitStr, decimals = 0) {
+    const d = normalizeDecimals(decimals);
+    const s = String(digitStr || '');
+    if (d === 0) return Number(s);
+    const intPart = s.slice(0, -d) || '0';
+    const fracPart = s.slice(-d).padStart(d, '0');
+    return Number(intPart + '.' + fracPart);
+  }
+
+  function replaceFixedSlot(digitStr, slotIndex, digitChar, min, max, decimals = 0) {
+    const d = normalizeDecimals(decimals);
+    if (d === 0) return replaceSlot(digitStr, slotIndex, digitChar, min, max);
+    const total = digitStr.length;
+    const pos = Math.max(0, Math.min(total - 1, slotIndex));
+    const chars = digitStr.split('');
+    chars[pos] = digitChar;
+    const nextText = chars.join('');
+    const rawNum = parseFixedDigits(nextText, d);
+    const lo = Number.isFinite(min) ? min : 0;
+    const hi = Number.isFinite(max) ? max : 999;
+    const inRange = Number.isFinite(rawNum) && rawNum >= lo && rawNum <= hi;
+    return {
+      nextText,
+      rawValue: rawNum,
+      clampedValue: clampValue(rawNum, lo, hi, d),
+      inRange,
+      nextSlot: Math.min(total - 1, pos + 1)
+    };
+  }
+
+  function stepFixedAtSlot(currentValue, intDigits, decimals, slotIndex, direction, min, max, mods = {}) {
+    const d = normalizeDecimals(decimals);
+    if (d === 0) return stepAtSlot(currentValue, intDigits, slotIndex, direction, min, max, mods);
+    const scale = Math.pow(10, d);
+    const total = Math.max(1, intDigits) + d;
+    const pos = Math.max(0, Math.min(total - 1, slotIndex));
+    const place = Math.pow(10, intDigits - 1 - pos);
+    const baseStep = mods.altKey ? (1 / scale) : place;
+    const step = mods.shiftKey ? baseStep * 10 : baseStep;
+    const next = (Number(currentValue) || 0) + direction * step;
+    return clampValue(next, min, max, d);
+  }
+
   return Object.freeze({
     clampInt,
+    clampValue,
     resolveDigits,
     formatPadded,
+    formatFixedDigits,
+    parseFixedDigits,
     firstSignificantIndex,
     placePower,
     replaceSlot,
-    stepAtSlot
+    replaceFixedSlot,
+    stepAtSlot,
+    stepFixedAtSlot
   });
 })();
 
@@ -98,6 +173,9 @@ function __XenDigitInput({
   min = 0,
   max = 999,
   digits,
+  decimals = 0,
+  commitOnBlurOrEnter = false,
+  onEnter = null,
   onChange,
   onStepBoundary,
   onSlashKey,
@@ -111,10 +189,12 @@ function __XenDigitInput({
   ...rest
 }) {
   const h = P.createElement;
-  const slotCount = __XenDigitMath.resolveDigits(max, digits);
-  const committed = __XenDigitMath.clampInt(value, min, max);
+  const decCount = Math.max(0, Math.min(4, Math.floor(Number(decimals) || 0)));
+  const intCount = __XenDigitMath.resolveDigits(max, digits);
+  const slotCount = intCount + decCount;
+  const committed = __XenDigitMath.clampValue(value, min, max, decCount);
   const [focused, setFocused] = P.useState(false);
-  const [activeSlot, setActiveSlot] = P.useState(slotCount - 1);
+  const [activeSlot, setActiveSlot] = P.useState(intCount - 1);
   const [draftText, setDraftText] = P.useState(null);
   const boxRef = P.useRef(null);
 
@@ -123,27 +203,36 @@ function __XenDigitInput({
     if (!focused) setDraftText(null);
   }, [committed, focused]);
 
-  // Keep activeSlot within bounds if `max` / `digits` changes dynamically.
+  // Keep activeSlot within bounds if `max` / `digits` / `decimals` changes dynamically.
   P.useEffect(() => {
     setActiveSlot(prev => Math.max(0, Math.min(slotCount - 1, prev)));
   }, [slotCount]);
 
   const displayText = draftText !== null && draftText.length === slotCount
     ? draftText
-    : __XenDigitMath.formatPadded(committed, slotCount);
-  const firstSig = __XenDigitMath.firstSignificantIndex(displayText);
+    : __XenDigitMath.formatFixedDigits(committed, intCount, decCount);
+  const firstSig = __XenDigitMath.firstSignificantIndex(displayText.slice(0, intCount));
 
-  const commitDraft = () => {
-    if (draftText === null) return;
-    const clamped = __XenDigitMath.clampInt(Number(draftText), min, max);
-    setDraftText(null);
-    if (clamped !== committed) onChange?.(clamped);
+  const commitDraft = (notifyEnter = false) => {
+    const rawNum = draftText !== null
+      ? __XenDigitMath.parseFixedDigits(draftText, decCount)
+      : committed;
+    const clamped = __XenDigitMath.clampValue(rawNum, min, max, decCount);
+    if (draftText !== null) {
+      setDraftText(null);
+      if (clamped !== committed) onChange?.(clamped);
+    }
+    if (notifyEnter && typeof onEnter === 'function') {
+      onEnter(clamped);
+    }
   };
 
   const applyDigitChar = (digitChar, overrideSlot = null, advance = true) => {
     const slot = overrideSlot != null ? overrideSlot : activeSlot;
-    const res = __XenDigitMath.replaceSlot(displayText, slot, digitChar, min, max);
-    if (res.inRange) {
+    const res = __XenDigitMath.replaceFixedSlot(displayText, slot, digitChar, min, max, decCount);
+    if (commitOnBlurOrEnter) {
+      setDraftText(res.nextText);
+    } else if (res.inRange) {
       setDraftText(null);
       if (res.clampedValue !== committed) onChange?.(res.clampedValue);
     } else {
@@ -153,15 +242,17 @@ function __XenDigitInput({
   };
 
   const applyStep = (direction, mods = {}) => {
-    const baseValue = draftText !== null ? Number(draftText) : committed;
+    const baseValue = draftText !== null
+      ? __XenDigitMath.parseFixedDigits(draftText, decCount)
+      : committed;
     // Allow callers like Bars to transition below `min` (e.g. 1 -> 1/2) on ArrowDown.
-    if (onStepBoundary && direction < 0 && baseValue <= min && activeSlot === slotCount - 1 && !mods.shiftKey) {
+    if (onStepBoundary && direction < 0 && baseValue <= min && activeSlot === intCount - 1 && !mods.shiftKey) {
       if (onStepBoundary(direction)) {
         setDraftText(null);
         return;
       }
     }
-    const next = __XenDigitMath.stepAtSlot(baseValue, slotCount, activeSlot, direction, min, max, mods);
+    const next = __XenDigitMath.stepFixedAtSlot(baseValue, intCount, decCount, activeSlot, direction, min, max, mods);
     setDraftText(null);
     if (next !== committed) onChange?.(next);
   };
@@ -176,7 +267,7 @@ function __XenDigitInput({
       if (Number.isFinite(idx)) setActiveSlot(Math.max(0, Math.min(slotCount - 1, idx)));
     } else {
       const rect = ev.currentTarget.getBoundingClientRect();
-      setActiveSlot((ev.clientX - rect.left) < rect.width * 0.5 ? 0 : slotCount - 1);
+      setActiveSlot((ev.clientX - rect.left) < rect.width * 0.5 ? 0 : intCount - 1);
     }
     ev.currentTarget.focus({ preventScroll: true });
     setFocused(true);
@@ -190,7 +281,7 @@ function __XenDigitInput({
 
   const handleBlur = () => {
     setFocused(false);
-    commitDraft();
+    commitDraft(false);
   };
 
   const handleKeyDown = ev => {
@@ -200,6 +291,10 @@ function __XenDigitInput({
       ev.preventDefault();
       ev.stopPropagation();
       applyDigitChar(key);
+    } else if ((key === '.' || key === ',') && decCount > 0 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      setActiveSlot(intCount);
     } else if (key === '/' && onSlashKey) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -238,7 +333,7 @@ function __XenDigitInput({
     } else if (key === 'Enter') {
       ev.preventDefault();
       ev.stopPropagation();
-      commitDraft();
+      commitDraft(true);
       ev.currentTarget.blur();
     } else if (key === 'Escape') {
       ev.preventDefault();
@@ -264,8 +359,11 @@ function __XenDigitInput({
     digitNodes.push(h('span', { key: 'pre', className: 'xen-digit-affix', 'aria-hidden': 'true' }, prefix));
   }
   for (let i = 0; i < slotCount; i++) {
+    if (decCount > 0 && i === intCount) {
+      digitNodes.push(h('span', { key: 'sep', className: 'xen-digit-sep', 'aria-hidden': 'true' }, '.'));
+    }
     const ch = displayText[i] || '0';
-    const isLeading = i < firstSig;
+    const isLeading = i < intCount && i < firstSig;
     const isActive = focused && i === activeSlot;
     const cls =
       'xen-digit' +
@@ -306,7 +404,19 @@ function __XenDigitInput({
       onBlur: handleBlur,
       onKeyDown: handleKeyDown,
       onKeyUp: ev => {
-        if (focused) ev.stopPropagation();
+        if (!focused) return;
+        const k = ev.key;
+        if (
+          /^[0-9]$/.test(k) ||
+          k === '.' || k === ',' || k === '/' ||
+          k === 'ArrowLeft' || k === 'ArrowRight' ||
+          k === 'ArrowUp' || k === 'ArrowDown' ||
+          k === 'Home' || k === 'End' ||
+          k === 'Backspace' || k === 'Delete' ||
+          k === 'Enter' || k === 'Escape'
+        ) {
+          ev.stopPropagation();
+        }
       },
       onWheel: handleWheel
     },

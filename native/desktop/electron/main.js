@@ -957,9 +957,31 @@ function buildSelfTestScript(pageUrl) {
   return `\n;(() => {\n${runner}\nstartDesktopSelfTest(${JSON.stringify(pageUrl)}, ${delay}, async () => {\n${body}\n});\n})();\n`;
 }
 
+function getDesktopEdition() {
+  if (IS_SNAP) {
+    return {
+      kind: 'snap',
+      label: 'Ubuntu Snap',
+      shortLabel: 'Snap',
+      revision: String(process.env.SNAP_REVISION || '').trim(),
+      channel: String(process.env.SNAP_CHANNEL || '').trim(),
+      managedUpdates: true
+    };
+  }
+  if (process.platform === 'linux') {
+    const rootDir = resolveInstallRootDir();
+    if (/^\/opt\/xensonar(\/|$)/.test(rootDir) || !canWriteDirectory(rootDir)) {
+      return { kind: 'deb', label: 'Desktop (.deb)', shortLabel: 'Desktop (.deb)', managedUpdates: false };
+    }
+    return { kind: 'portable', label: 'Desktop (Portable)', shortLabel: 'Desktop', managedUpdates: false };
+  }
+  return { kind: 'desktop', label: 'Desktop App', shortLabel: 'Desktop', managedUpdates: false };
+}
+
 function createWindow(info) {
   const bounds = loadInitialBounds();
-  const iconPath = resolveResource('Resources/icon.png');
+  const snapIcon = IS_SNAP && process.env.SNAP ? path.join(process.env.SNAP, 'meta/gui/icon.png') : '';
+  const iconPath = (snapIcon && fs.existsSync(snapIcon)) ? snapIcon : resolveResource('Resources/icon.png');
   const win = new BrowserWindow({
     x: bounds.x,
     y: bounds.y,
@@ -1185,6 +1207,7 @@ ipcMain.on('xen-bootstrap-sync', (event) => {
     rootUrl: engineInfo ? engineInfo.rootUrl : '',
     url: engineInfo ? engineInfo.url : '',
     selfTest: IS_SELFTEST,
+    edition: getDesktopEdition(),
     webAudio: currentWebAudioState(),
     updateBootOutcome: lastUpdateBootOutcome,
     bridgeSource: getCachedBridgeSource(),

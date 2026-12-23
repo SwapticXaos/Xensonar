@@ -14,6 +14,7 @@ window.__xenDesktopToken = token;
 window.__xenDesktopRuntime = 'electron';
 window.__xenWebAudioBuffer = bootstrap.webAudio || null;
 window.__xenUpdateBootOutcome = bootstrap.updateBootOutcome || null;
+window.__xenDesktopEdition = bootstrap.edition || null;
 window.__xenNativeAudioInfo = {
   sampleRate: 48000,
   outputLatency: 0,

@@ -242,6 +242,12 @@ function __XenDesktopMenu(){
  const applyUpdate=()=>{if(!D.update?.apply)return;setUpdProg({phase:"downloading",pct:0,label:"Starting delta update…"});Promise.resolve(D.update.apply()).then(res=>{if(!res||res.ok===!1)setUpdProg({phase:"error",pct:0,label:String((res&&res.error)||"Delta update failed or was interrupted.")})}).catch(e=>setUpdProg({phase:"error",pct:0,label:String(e?.message||e)}))};
  const nativeOn=!!D.nativeEngineActive?.();
  const isChromiumShell=D.shell==="chromium";
+ const edition=D.edition||{kind:"desktop",label:"Desktop App",shortLabel:"Desktop",managedUpdates:!1};
+ const isSnapEdition=edition.kind==="snap";
+ const editionRev=edition.revision?(" · Rev. "+edition.revision):"";
+ const editionNote=isSnapEdition?"Ubuntu App Center · strictly confined Snap":"Standalone Desktop · Delta Updater active";
+ const editionAccent=isSnapEdition?"#a78bfa":"#f59e0b";
+ const editionBg=isSnapEdition?"rgba(167,139,250,.12)":"rgba(245,158,11,.12)";
  const nbAvail=Array.isArray(nb?.availableSizes)?nb.availableSizes:[];
  const rackSlots=Array.isArray(ns?.rack)?ns.rack.length:0;
  const knownCount=Number(ns?.knownPlugins)||0;
@@ -249,9 +255,14 @@ function __XenDesktopMenu(){
  const rtLoadPct=Number.isFinite(nb?.rtLoadPct)?nb.rtLoadPct:(Number.isFinite(bk?.rtLoadPct)?bk.rtLoadPct:null);
  const isChromiumWa=wa?.mode==="chromium";
  const waNeedsRestart=isChromiumWa?(wa.savedFrames!==wa.bufferFrames):(wa?.savedMs!==wa?.bufferMs);
- const hasReadyUpdate=upd?.status==="available";
+ const hasReadyUpdate=!isSnapEdition&&upd?.status==="available";
  const updPct=updProg&&Number.isFinite(Number(updProg.pct))?Math.max(0,Math.min(100,Math.round(Number(updProg.pct)))):0;
  const panel=open?h("div",{ref:panelRef,role:"menu","aria-label":"XenSonar Desktop","data-xen-desktop-menu-panel":"",style:{position:"fixed",top:at?.top??64,left:at?.left??12,zIndex:2147483646,width:356,maxWidth:"calc(100vw - 24px)",maxHeight:"calc(100vh - "+((at?.top??64)+16)+"px)",overflowY:"auto",background:"#10151e",color:"#e5e7eb",border:"1px solid #a78bfa",borderRadius:8,padding:"10px 12px",font:"12px/1.45 system-ui",boxShadow:"0 10px 28px rgba(0,0,0,.7)"}},
+  h("div",{"data-xen-desktop-edition":edition.kind,style:{display:"flex",alignItems:"center",gap:8,padding:"6px 8px",marginBottom:6,borderRadius:6,border:"1px solid "+editionAccent,background:editionBg}},
+   h("span",{"aria-hidden":"true",style:{width:10,height:10,borderRadius:"9999px",flexShrink:0,background:editionAccent,boxShadow:"0 0 8px "+editionAccent}}),
+   h("div",{style:{minWidth:0}},
+    h("div",{style:{fontWeight:700,color:"#f3f4f6",lineHeight:1.25}},edition.label+editionRev),
+    h("div",{style:{color:"#cbd5e1",fontSize:11,lineHeight:1.3}},editionNote))),
   h("div",{style:sec},"Native Rack & Plug-ins"),
   item("rack","Native rack"+(rackSlots?" ("+rackSlots+" active)":""),"VST3 / AU / LV2 instruments and master inserts"+(knownCount?" · "+knownCount+" scanned":""),()=>D.openRack()),
   item("audio","Audio device and channels","Hardware device, sample rate, I/O channels",()=>D.audioSettings()),
@@ -308,7 +319,11 @@ function __XenDesktopMenu(){
     ?"Check: the web view plays through XenSonar's short-buffer output ("+wa.confirmedSink+")."
     :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."):null,
    waNeedsRestart?h("button",{type:"button","data-xen-restart-buffer":"",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
-  isChromiumShell&&D.update?h("div",{"data-xen-delta-updater":""},
+  isChromiumShell&&isSnapEdition?h("div",{"data-xen-snap-updates":"true"},
+   h("div",{style:sec},"Updates (Ubuntu App Center)"),
+   h("div",{style:{color:"#cbd5e1",fontSize:11,padding:"6px 8px",borderRadius:6,border:"1px solid rgba(167,139,250,.4)",background:"rgba(167,139,250,.08)"}},
+    "Managed automatically by snapd / Ubuntu App Center (xdelta3 delta updates). Run: sudo snap refresh xensonar")):null,
+  isChromiumShell&&!isSnapEdition&&D.update?h("div",{"data-xen-delta-updater":""},
    h("div",{style:sec},"Updates (Lightweight Delta)"),
    updApplied?h("div",{"data-xen-update-applied":"",style:{color:"#86efac",fontSize:11,marginBottom:4,padding:"4px 6px",borderRadius:5,border:"1px solid rgba(134,239,172,.35)",background:"rgba(34,197,94,.08)"}},"Updated cleanly to v"+(updApplied.version||di?.app||"latest")+(updApplied.tier?" ("+updApplied.tier+" delta)":"")+" — verified & committed."):null,
    updRolledBack?h("div",{"data-xen-update-rolled-back":"",style:{color:"#fbbf24",fontSize:11,marginBottom:4,padding:"4px 6px",borderRadius:5,border:"1px solid rgba(251,191,36,.4)",background:"rgba(251,191,36,.08)"}},"Previous update failed to start and was automatically rolled back to v"+(updRolledBack.prevVersion||di?.app||"previous")+(updRolledBack.reason?" ("+updRolledBack.reason+")":"")+"."):null,
@@ -329,10 +344,10 @@ function __XenDesktopMenu(){
     updProg.phase!=="error"?h("div",{"data-xen-update-progressbar":"",style:{height:5,borderRadius:999,background:"#1f2937",overflow:"hidden",marginBottom:4}},
      h("div",{style:{height:"100%",width:updPct+"%",background:"linear-gradient(90deg,#22d3ee,#a78bfa)",transition:"width 120ms ease-out"}})):null,
     h("div",{style:{color:updProg.phase==="error"?"#f87171":"#67e8f9",fontSize:11}},updProg.label||"")):null):null,
-  di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},"Desktop "+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")+(di.engine?.deviceType?" · "+di.engine.deviceType:"")):null):null;
+  di?.app?h("div",{"data-xen-desktop-build":"",style:{marginTop:10,paddingTop:6,borderTop:"1px solid #1f2937",color:"#6b7280",fontSize:10}},edition.label+editionRev+" · v"+di.app+(di.build&&di.build!==di.app?" · build "+di.build:"")+(di.engine?.deviceType?" · "+di.engine.deviceType:"")):null):null;
  const shortBuild=di?.build&&di?.build!==di?.app?String(di.build).replace(/^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})/,(_,y,m,d,H,M)=>`${m}${d}-${H}${M}`):"";
  const drvTag=bk?.activeType||di?.engine?.deviceType||"";
- const badgeText=di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?(" · "+(drvTag||"Native")):" · Web")):(nativeOn?"Native":"Web");
+ const badgeText=edition.shortLabel+" · "+(di?.app?("v"+di.app+(shortBuild?" · "+shortBuild:"")+(nativeOn?(" · "+(drvTag||"Native")):" · Web")):(nativeOn?"Native":"Web"));
  const btn=u.jsxs("div",{className:"flex items-center gap-1.5",style:{flexShrink:0},children:[
   u.jsxs("button",{ref:btnRef,type:"button",onClick:toggle,title:"XenSonar Desktop ("+badgeText+(hasReadyUpdate?" · update available":"")+"): JACK/ALSA/WASAPI/CoreAudio, VST3/LV2/AU rack, native engine","aria-expanded":open,"aria-haspopup":"menu","data-xen-desktop-menu":"","data-xen-header-download":!0,className:"relative rounded-full border border-cyan-700/70 bg-cyan-950/25 px-3 py-1.5 text-[10px] uppercase tracking-[0.16em] text-cyan-100 hover:bg-cyan-900/35",style:{flexShrink:0,maxWidth:112,lineHeight:1.35},children:["Native ▾",hasReadyUpdate?u.jsx("span",{"data-xen-update-dot":"","aria-label":"Update available",style:{position:"absolute",top:-2,right:-2,width:8,height:8,borderRadius:"9999px",background:"#22d3ee",boxShadow:"0 0 6px #22d3ee"}}):null]}),
   u.jsx("span",{"data-xen-desktop-build-badge":"",title:"Running XenSonar Desktop "+badgeText,className:"hidden sm:inline-block rounded border border-neutral-800 bg-neutral-950/80 px-2 py-0.5 text-[10px] tracking-wide text-neutral-400 select-text",style:{flexShrink:0,lineHeight:1.35},children:badgeText})]});

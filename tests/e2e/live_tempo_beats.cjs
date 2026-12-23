@@ -13,7 +13,7 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await p.getByRole('button',{name:'Power'}).click();await p.waitForTimeout(2500);
  const E=c=>p.evaluate(x=>window.__xenProbe.draw.evalInBundle(x),c);
  await E(`(()=>{window.__steps=[];const o=QPe;QPe=function(a){const r=o(a);if(!r.stale)window.__steps.push([r.absoluteStep,r.timeSec]);return r}})()`);
- const glide=async(to,len,unit)=>{await E('window.__steps.length=0');await p.locator('[data-xen-tempo-ramp-unit]').selectOption(unit);await p.locator('[data-xen-tempo-ramp-to]').fill(String(to));await p.locator('[data-xen-tempo-ramp-bars]').fill(String(len));
+ const glide=async(to,len,unit)=>{await E('window.__steps.length=0');await p.locator('[data-xen-tempo-ramp-unit]').selectOption(unit);await p.locator('[data-xen-tempo-ramp-to]').focus();await p.keyboard.press('Home');await p.keyboard.type(String(Math.round(Number(to))).padStart(3,'0'));await p.locator('[data-xen-tempo-ramp-bars]').fill(String(len));
   const from=await E('__NodalBallGrid.params().quantizeBpm');await p.locator('[data-xen-tempo-ramp-go]').click();
   for(let k=0;k<100&&await p.locator('[data-xen-tempo-ramp]').getAttribute('data-xen-tempo-ramp')!=='idle';k++)await p.waitForTimeout(100);await p.waitForTimeout(1200);
   const st=await E('JSON.stringify(window.__steps)').then(JSON.parse),ioi=st.slice(1).map((s,i)=>s[1]-st[i][1]),a=60/from/4,z=60/to/4;

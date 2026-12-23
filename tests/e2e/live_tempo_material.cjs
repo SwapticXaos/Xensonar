@@ -30,7 +30,8 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
  await p.waitForFunction(()=>!!__cap.capture);
  await p.evaluate(async()=>{await (await __cap.capture).start()});await p.waitForTimeout(2500);
  const setVal=async(sel,v)=>{await p.evaluate(([sel,v])=>{const el=document.querySelector(sel);const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}))},[sel,v])};
- await setVal('[data-xen-tempo-ramp-bars]','2');await setVal('[data-xen-tempo-ramp-to]','140');await p.locator('[data-xen-tempo-ramp-go]').click();
+ const setDigitVal=async(sel,v)=>{await p.evaluate(s=>document.querySelector(s)?.focus({preventScroll:true}),sel);await p.keyboard.press('Home');await p.keyboard.type(String(Math.round(Number(v))).padStart(3,'0'))};
+ await setVal('[data-xen-tempo-ramp-bars]','2');await setDigitVal('[data-xen-tempo-ramp-to]','140');await p.locator('[data-xen-tempo-ramp-go]').click();
  const win={start:null,end:null};for(let k=0;k<80;k++){await p.waitForTimeout(100);const q=JSON.parse(await E('JSON.stringify({s:__XenLiveTempo.snapshot(),now:__XenLiveTempo.audioNow()})'));if(q.s&&q.s.state==='running'&&win.start===null)win.start=q.now;if(win.start!==null&&!q.s&&win.end===null)win.end=q.now}
  assert.ok(win.start&&win.end,'the glide ran');
  const clicks=await p.evaluate(async()=>{

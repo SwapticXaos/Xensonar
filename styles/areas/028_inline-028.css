@@ -845,4 +845,5 @@ button.xen-enough-finish::before,button.xen-enough-finish::after{content:none!im
 .xen-digit-field:not(.is-disabled) .xen-digit.is-leading-zero:hover{color:rgba(148,163,184,.58)}
 .xen-digit.is-active{background:linear-gradient(180deg,rgba(168,85,247,.58) 0%,rgba(56,189,248,.52) 100%);color:#ffffff!important;font-weight:700;box-shadow:0 0 0 1px rgba(103,232,249,.92),0 0 8px rgba(103,232,249,.5);text-shadow:0 0 5px rgba(255,255,255,.65)}
 .xen-digit-affix{display:inline-flex;align-items:center;padding-right:1px;color:#94a3b8;font-size:11px;font-weight:600}
+.xen-digit-sep{display:inline-flex;align-items:center;padding:0 0.5px;color:#94a3b8;font-weight:700;pointer-events:none}
 

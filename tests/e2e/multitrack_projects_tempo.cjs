@@ -12,15 +12,15 @@ const html=path.resolve(process.argv[2]||'dist/XenSonar_PROBE.html');
   const cur=()=>p.evaluate(async()=>{const db=await __XenMultitrackInbox.db();return await new Promise(ok=>{const q=db.transaction('projects').objectStore('projects').get('current');q.onsuccess=()=>ok(q.result?{name:q.result.name,bpm:q.result.bpm,clips:q.result.tracks.reduce((n,t)=>n+t.clips.length,0)}:null)})});
   const keys=()=>p.evaluate(async()=>{const db=await __XenMultitrackInbox.db();return await new Promise(ok=>{const q=db.transaction('projects').objectStore('projects').getAllKeys();q.onsuccess=()=>ok(q.result.filter(k=>String(k).startsWith('proj:')))})});
   // ---- tempo ----
-  const box=p.getByLabel('Tempo BPM');const start=Number(await box.inputValue());
-  await box.click();await box.press('Control+a');await box.type('1');await p.waitForTimeout(900);await box.type('2');await box.type('0');await p.waitForTimeout(1000);
+  const box=p.getByLabel('Tempo BPM');const start=Number(await box.getAttribute('aria-valuenow'));
+  await box.focus();await box.press('Home');await box.pressSequentially('1');await p.waitForTimeout(900);await box.pressSequentially('2');await box.pressSequentially('0');await p.waitForTimeout(1000);
   const typed=await cur();assert.equal(typed?typed.bpm:start,start,'nothing is committed while typing (the clips are not re-timed 20 → 20 → 120): '+JSON.stringify(typed));
   await box.press('Enter');await p.waitForTimeout(900);assert.equal((await cur()).bpm,120,'Enter commits exactly what was typed');
-  await box.click();await box.press('Control+a');await box.type('93,5');await box.press('Tab');await p.waitForTimeout(900);assert.equal((await cur()).bpm,93.5,'leaving the field commits; a decimal comma works');
-  await box.press('ArrowUp');await p.waitForTimeout(900);assert.equal((await cur()).bpm,94.5,'Up = +1 BPM');
+  await box.focus();await box.press('Home');await box.pressSequentially('093,5');await box.press('Tab');await p.waitForTimeout(900);assert.equal((await cur()).bpm,93.5,'leaving the field commits; a decimal comma works');
+  await box.locator('[data-xen-digit="2"]').click();await box.press('ArrowUp');await p.waitForTimeout(900);assert.equal((await cur()).bpm,94.5,'Up = +1 BPM');
   const slider=p.getByLabel('Tempo slider');await slider.fill('500');await slider.dispatchEvent('pointerup');await p.waitForTimeout(900);const mid=(await cur()).bpm;assert(Math.abs(mid-89.4)<1,'the slider is logarithmic: the middle is about 89 BPM: '+mid);
-  await box.click();await box.press('Control+a');await box.type('999');await box.press('Enter');await p.waitForTimeout(900);assert.equal((await cur()).bpm,400,'the range is kept (20-400)');
-  await box.click();await box.press('Control+a');await box.type('108');await box.press('Enter');await p.waitForTimeout(900);
+  await box.focus();await box.press('Home');await box.pressSequentially('999');await box.press('Enter');await p.waitForTimeout(900);assert.equal((await cur()).bpm,400,'the range is kept (20-400)');
+  await box.focus();await box.press('Home');await box.pressSequentially('1080');await box.press('Enter');await p.waitForTimeout(900);
   // ---- projects ----
   const name=p.getByLabel('Arrangement name');assert.equal(await p.locator('[data-xmt-new-project]').count(),1,'a "+ New project" button exists');assert.equal(await p.locator('[data-xmt-open-projects]').count(),1);
   await name.fill('Alpha');await p.waitForTimeout(900);assert.equal((await cur()).name,'Alpha');

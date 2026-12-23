@@ -160,8 +160,8 @@ function XmtTempo({value,onCommit}){
  return u.jsxs('label',{title:'Project tempo in BPM (20-400). Type a value and press Enter, or drag the slider. Clips in tempo-fit or source-tempo mode follow it by playback rate only.','data-xmt-tempo':'true',style:{display:'inline-flex',gap:4,alignItems:'center'},children:['Tempo',
   u.jsx('input',{type:'range',min:0,max:1000,step:1,'aria-label':'Tempo slider',value:Math.round(toPos(num(shown,value))*1000),style:{width:110},
    onChange:e=>setDraft(String(Math.round(fromPos(e.target.value/1000)*10)/10)),onPointerUp:()=>draft!==null&&done(shown),onKeyUp:()=>draft!==null&&done(shown),onBlur:()=>draft!==null&&done(shown)}),
-  u.jsx('input',{type:'text',inputMode:'decimal','aria-label':'Tempo BPM',size:6,value:shown,onChange:e=>setDraft(e.target.value),onFocus:e=>e.target.select(),onBlur:e=>draft!==null&&done(e.target.value),
-   onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();done(e.target.value);e.target.blur()}else if(e.key==='Escape'){setDraft(null);e.target.blur()}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const d=(e.shiftKey?10:e.altKey?.1:1)*(e.key==='ArrowUp'?1:-1);done(String(num(String(shown).replace(',','.'),value)+d))}}}),'BPM']});
+  u.jsx(globalThis.__XenDigitInput,{value:draft!==null?num(draft,value):value,min:20,max:400,digits:3,decimals:1,commitOnBlurOrEnter:!0,'aria-label':'Tempo BPM','data-xmt-tempo-digits':'true',style:{height:24,padding:'0 5px'},
+   onChange:v=>{setDraft(null);const n=clamp(v,20,400);if(Math.abs(n-value)>1e-6)onCommit(Math.round(n*100)/100)}}),'BPM']});
 }
 function retempo(project,bpm){const f=project.bpm/bpm;if(!(f>0)||f===1)return {...project,bpm};const r=v=>Math.round(v*1e9)/1e9;
  return {...project,bpm,tracks:project.tracks.map(t=>t.clips.some(c=>c.fit==='natural')?{...t,clips:t.clips.map(c=>c.fit!=='natural'?c:{...c,...(c.lenBeats>0?{lenBeats:Math.max(1/64,r(c.lenBeats/f))}:{}),inBeat:r(c.inBeat/f)})}:t)}}
