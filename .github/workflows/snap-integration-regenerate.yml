@@ -1,0 +1,37 @@
+name: Regenerate isolated Snap integration deliverable
+on:
+  push:
+    branches: ['integration/snap-audible-clock-compat']
+    paths: ['.github/workflows/snap-integration-regenerate.yml']
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/slim
+      - name: Generate and verify both build paths
+        run: |
+          node tools/build.cjs
+          python3 tools/build.py --check
+          node tools/build.cjs --check
+      - name: Focused regression tests
+        run: |
+          node --test tests/desktop_preview_playhead_clock.test.cjs tests/desktop_audible_clock_compat.test.cjs
+          node --test --test-name-pattern='UX 24:' tests/harmony_grid_and_lifecycle.test.cjs
+      - name: Commit only the reproducible generated deliverable
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/integration/snap-audible-clock-compat ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" == "$GITHUB_SHA" ]]
+          git add -- index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: regenerate integrated visual clock deliverable'
+          git push origin "HEAD:$GITHUB_REF"
