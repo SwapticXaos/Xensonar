@@ -1,0 +1,33 @@
+name: Regenerate Snap lifecycle candidate
+on:
+  push:
+    branches: ['integration/snap-audio-lifecycle']
+    paths: ['.github/workflows/snap-lifecycle-generate.yml']
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/slim
+      - run: node --test tests/audio_preview_lifecycle.test.cjs
+      - name: Generate the verified HTML
+        run: |
+          set -euo pipefail
+          node tools/build.cjs
+          python3 tools/build.py --check
+          test "$(git hash-object index.html)" = f87a83688f340bc4a70976f4fa40769e551daf3e
+      - name: Commit only the generated HTML on the candidate branch
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/integration/snap-audio-lifecycle ]]
+          [[ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" == "$GITHUB_SHA" ]]
+          git add -- index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: regenerate audio lifecycle candidate'
+          git push origin "HEAD:$GITHUB_REF"

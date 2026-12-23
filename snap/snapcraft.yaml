@@ -10,7 +10,7 @@ description: |
 
   This desktop edition includes the XenSonar native audio engine and works
   offline. Microphone and external-drive access can be enabled in Ubuntu.
-grade: devel
+grade: stable
 confinement: strict
 license: AGPL-3.0-only
 icon: snap/gui/icon.png
