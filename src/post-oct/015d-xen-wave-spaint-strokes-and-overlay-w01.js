@@ -17,6 +17,8 @@
  pointerDown(event){
   const ed=this.ed;
   if(!this.painting()||event.button!==0||!ed.doc||ed.goldenMoveArmed)return false;
+  if(this.applying){event.preventDefault();event.stopPropagation();return true}
+  if(this.stroke&&this.stroke.id!==event.pointerId)this.finishActiveStroke?.();
   /* while a painting tool is chosen the whole spectrum belongs to the brush: the purple mask is moved / resized on the Taktometer (or with the Mask tool, V).
      Offline Effect Chain stages no longer block Spectral Paint — they feed the FX Brush directly and are preserved cleanly on Apply Spectral. */
   event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
@@ -44,8 +46,9 @@
     const keep=e=>{if(e.pointerId!==id)return;e.stopPropagation();buf.push({clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,pointerId:id})};
     const rel=e=>{if(e.pointerId!==id)return;e.stopPropagation();released=true};
     root.addEventListener('pointermove',keep,true);root.addEventListener('pointerup',rel,true);root.addEventListener('pointercancel',rel,true);
-    this.autoApply.then(()=>{
+    this.autoApply.then(ok=>{
      root.removeEventListener('pointermove',keep,true);root.removeEventListener('pointerup',rel,true);root.removeEventListener('pointercancel',rel,true);
+     if(!ok||this.applying)return;
      const s2=this.ensureSession(this.geometry(first.clientX,first.clientY,this.laneLock).frame,margin(),brushSpan());if(!s2)return;
      this.startStroke(first,s2);for(const e of buf)this.strokeTo(e);
      if(released)this.finishStroke?.();
@@ -54,6 +57,7 @@
    this.sync();return true;
   }
   const al=this.activeLayer(s);
+  if(al)s.fields=al.fields;
   if(al?.locked){
    this.notice(`Layer "${al.name}" is locked — unlock it or select another layer in Layers.`,3200);
    this.sync();return true;
@@ -153,6 +157,8 @@
  startStroke(event,s){
   if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  const al=this.activeLayer(s);
+  if(al&&s.fields!==al.fields)s.fields=al.fields;
   SPEC()?.setInteractivePriority?.('stroke');
   const startGeo=this.cachedGeo(true);
   const ed=this.ed,g=this.geometry(event.clientX,event.clientY,this.laneLock,startGeo?.rect||null),tool=this.tool;
@@ -167,14 +173,24 @@
   if(tool==='stamp'){this.placeStamp(g);this.endStroke();return}/* one click = one stamp = one undo step */
   this.penInput(event);
   if(tool==='morph'&&this._spaceHeld&&this.morphCrossMode==='pin'){this.ensureFields(['pin']);this.stroke.pinPaint=true}
-  else if(tool==='morph'&&STAR_MODES.has(this.morphMode))this.starBegin(g,this._spaceHeld,event.altKey);
-  else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax')this.liftBegin(g,event.altKey);
-  if(tool!=='line'&&tool!=='gradient')this.dab(g,0,0);
-  const timed=tool==='morph'&&!this.stroke.pinPaint&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
+  else if(tool==='morph'&&STAR_MODES.has(this.morphMode)){if(!this.starBegin(g,this._spaceHeld,event.altKey))this.stroke.liftAborted=true}
+  else if(tool==='morph'&&this._spaceHeld&&this.morphMode!=='relax'){if(!this.liftBegin(g,event.altKey))this.stroke.liftAborted=true}
+  if(tool!=='line'&&tool!=='gradient'&&!this.stroke.liftAborted)this.dab(g,0,0);
+  const timed=tool==='morph'&&!this.stroke.pinPaint&&!this.stroke.liftAborted&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
    this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
-  const move=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();this.stroke.alt=e.altKey;this.stroke.shift=e.shiftKey;const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;const list=samples&&samples.length?samples:[e];for(let i=0;i<list.length;i++){const ev=list[i];this.penInput(ev);this.strokeTo(ev,i<list.length-1)}};
+  /* Whole-patch drag modes (Space-Lift, Chaos-Stern, Clone-Lasso) recompute the full patch directly from st.base at the latest pointer position —
+     coalesced intermediate samples would recompute the entire patch redundantly and stall the main thread. */
+  const move=e=>{
+   const st=this.stroke;if(!st||e.pointerId!==st.id)return;
+   e.stopPropagation();st.alt=e.altKey;st.shift=e.shiftKey;
+   const wholePatch=!!(st.lift||st.star||st.lasso||st.liftAborted);
+   if(wholePatch){this.penInput(e);this.strokeTo(e,false);return}
+   const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
+   const list=samples&&samples.length?samples:[e];
+   for(let i=0;i<list.length;i++){const ev=list[i];this.penInput(ev);this.strokeTo(ev,i<list.length-1)}
+  };
   const up=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
   const finish=()=>{this.finishStroke=null;root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()};
   this.finishStroke=finish;
@@ -186,17 +202,23 @@
   const geo=this._ovGeo||st.geo||this.cachedGeo();
   st.geo=geo;
   const rect=geo?.rect||this.targetCanvas()?.getBoundingClientRect?.()||null;
-  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}return}
-  const MAX_DAB_STEPS=64;
-  const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.min(MAX_DAB_STEPS,Math.ceil(dist/Math.max(2,this.size*.25))));
-  const g1=this.geometry(e.clientX,e.clientY,st.lane,rect),dU=(g1.uRaw-st.last.uRaw)/steps,dF=((g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame))/steps;
+  if(st.tool==='line'||st.tool==='gradient'||st.liftAborted){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}return}
+  const g1=this.geometry(e.clientX,e.clientY,st.lane,rect);
   const s=this.session,doc=this.ed.doc;
   if(s&&doc&&(s.a>0||s.b<doc.frames)){
    const pad=this.size*g1.framesPerPx+P().N/2;
    if((s.a>0&&g1.frame-pad<s.a)||(s.b<doc.frames&&g1.frame+pad>s.b))st.clippedEdge=true;
   }
-  for(let i=1;i<steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
-  this.dab(g1,dU,dF);
+  /* Whole-patch evaluators depend only on the final pointer coordinates relative to st.start — evaluate ONCE instead of up to 64× per move. */
+  if(st.lift||st.star||st.lasso){
+   this.dab(g1,g1.uRaw-st.last.uRaw,(g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame));
+  }else{
+   const MAX_DAB_STEPS=64;
+   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.min(MAX_DAB_STEPS,Math.ceil(dist/Math.max(2,this.size*.25))));
+   const dU=(g1.uRaw-st.last.uRaw)/steps,dF=((g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame))/steps;
+   for(let i=1;i<steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
+   this.dab(g1,dU,dF);
+  }
   st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
@@ -268,6 +290,7 @@
    const b=st.box;b.c0=Math.min(b.c0,hc0);b.c1=Math.max(b.c1,hc1);b.r0=Math.min(b.r0,hr0);b.r1=Math.max(b.r1,hr1);
    if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,hc0);s.liveDirty.c1=Math.max(s.liveDirty.c1,hc1)}
    else s.liveDirty={c0:hc0,c1:hc1};
+   s.compKey='';s.compFields=null;
    s.version++;
    if(this.stroke){
     const vd=s.visDirty;
@@ -377,6 +400,7 @@
    },false);
    return;
   }
+  if(st.liftAborted)return;
   if(st.lift)return this.liftDab(col,row,rc,rr);
   if(st.star)return this.starDab(col,row);
   let mode=this.morphMode;if(alt&&mode==='expand')mode='pinch';else if(alt&&mode==='pinch')mode='expand';
@@ -427,18 +451,19 @@
  /** MORPH-STAR-01/02 · Radial / Tempo star: normal drag warps the continuous field; holding Space engages either X-Split (2 independent
      crossing layers above & below the click pitch) or Band-Lift (only the brush band floats over the untouched background). */
  starBegin(g,spaceHeld=false,copy=false){
-  const st=this.stroke,s=this.session;if(!st||!s)return;
+  const st=this.stroke,s=this.session;if(!st||!s)return false;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc,rr}=this.brushAt(g);
   const rc1=Math.max(1,rc),rr1=Math.max(1,rr),inner=Math.min(.98,this.hardness);
   if(!spaceHeld){
    st.star={mode:this.morphMode,space:false,col,row,rc:rc1,rr:rr1,inner,prev:null,key:''};
    if(!this['_starHint_'+this.morphMode]){this['_starHint_'+this.morphMode]=true;
     this.notice(this.morphMode==='radial'?'Radial star: drag up = highs up and lows down from this pitch (down = they close in) · Hold Space: cross-layer X-Split / Band Lift.':'Tempo star: drag right = the band under the brush slows down around here, left = it speeds up · Hold Space: cross-layer X-Split / Band Lift.',4200)}
-   return;
+   return true;
   }
   const sMode=this.starSpaceMode||'xsplit',W=this.morphMode==='tempo'?2*rc1:rc1;
   const c0=Math.max(0,Math.floor(col-W)),c1=Math.min(M-1,Math.ceil(col+W));
   const r0=sMode==='xsplit'?0:Math.max(0,Math.floor(row-rr1)),r1=sMode==='xsplit'?R-1:Math.min(R-1,Math.ceil(row+rr1));
+  if(c0>c1||r0>r1)return false;
   const slotA=this.pickLiftSlot(c0,c1,r0,r1,-1);
   const slotB=sMode==='xsplit'?this.pickLiftSlot(c0,c1,r0,r1,slotA.idx):null;
   /* Vacate lifted region from background (weighted by column/band mask so edges stay seamlessly attached) unless Alt = copy */
@@ -458,6 +483,7 @@
   st.star={mode:this.morphMode,space:true,spaceMode:sMode,copy:!!copy,col,row,rc:rc1,rr:rr1,inner,c0,c1,r0,r1,slotA,slotB,prev:null,key:''};
   if(!this._starSpaceHinted){this._starSpaceHinted=true;
    this.notice(sMode==='xsplit'?'Chaos-Stern + Space (X-Split): highs & lows split into 2 independent layers — drag down to cross them right through each other!':'Chaos-Stern + Space (Band): only the band under the brush floats & morphs over the untouched background.',4200)}
+  return true;
  }
  /** the warp of a star for its current drag: per column c (and row r) the displacement to ADD to the state before the stroke */
  starShape(S,dc,dr,R){
@@ -485,7 +511,7 @@
    const key=dc.toFixed(2)+'|'+dr.toFixed(2);if(key===S.key)return;S.key=key;
    const slots=S.slotB?[S.slotA,S.slotB]:[S.slotA];
    const P0=S.prev;
-   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const sl of slots)for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
+   if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const sl of slots){if(!b[sl.lx]||!b[sl.ly]||!b[sl.lg])continue;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}}
    const smooth=(x,a,b)=>{const u=clamp((x-a)/Math.max(1e-6,b-a),0,1);return u*u*(3-2*u)};
    const c0=S.c0,c1=S.c1;let r0=0,r1=R-1;
    if(S.mode==='radial'){
@@ -565,10 +591,10 @@
   this.liftDirty(d0,d1,e0,e1);
  }
  liftBegin(g,copy){
-  const st=this.stroke,s=this.session;if(!st||!s)return;
+  const st=this.stroke,s=this.session;if(!st||!s)return false;
   const core=P(),R=core.ROWS,M=s.lay.frames,F=s.fields,{col,row,rc}=this.brushAt(g),rr=Math.max(.5,this.brushAt(g).rr*Math.max(.1,this.roundness));/* a flat tip (Roundness) grabs one line and still pulls it long */
   const c0=Math.max(0,Math.floor(col-rc)),c1=Math.min(M-1,Math.ceil(col+rc)),r0=Math.max(0,Math.floor(row-rr)),r1=Math.min(R-1,Math.ceil(row+rr));
-  if(c0>c1||r0>r1)return;
+  if(c0>c1||r0>r1)return false;
   const slot=this.pickLiftSlot(c0,c1,r0,r1,-1);
   const w=c1-c0+1,h=r1-r0+1,mask=st.chans.map(()=>new Float32Array(w*h));
   /* MORPH-LIFT-02: the brush SELECTS in frequency (its profile across the rows picks the line(s) to grab, soft by Hardness) and takes
@@ -584,11 +610,13 @@
    this.liftDirty(c0,c1,r0,r1);
   }
   if(!this._liftHinted){this._liftHinted=true;this.notice('Space-Morph (Layer '+(slot.idx+1)+'): pulled out like a rubber band over everything else — overlapping Space strokes cross cleanly on separate layers'+(copy?' (Alt: copy)':' · Alt: copy')+'.',3800)}
+  return true;
  }
  liftDirty(c0,c1,r0,r1){
   const s=this.session,st=this.stroke,b=st.box;
   b.c0=Math.min(b.c0,c0);b.c1=Math.max(b.c1,c1);b.r0=Math.min(b.r0,r0);b.r1=Math.max(b.r1,r1);
   if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,c0);s.liveDirty.c1=Math.max(s.liveDirty.c1,c1)}else s.liveDirty={c0,c1};
+  s.compKey='';s.compFields=null;
   const vd=s.visDirty;if(vd){vd.c0=Math.min(vd.c0,c0);vd.c1=Math.max(vd.c1,c1);vd.r0=Math.min(vd.r0,r0);vd.r1=Math.max(vd.r1,r1)}else s.visDirty={c0,c1,r0,r1};
   s.version++;this.requestDraw();
  }
@@ -621,7 +649,7 @@
   const q0=Math.max(0,Math.floor(qa)-1),q1=Math.min(R-1,Math.ceil(qb)+1);
   /* 1. the previous shape of the layer falls back to the state before this stroke */
   const P0=L.prev;
-  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b)continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
+  if(P0)for(let c=P0.c0;c<=P0.c1;c++){const b=st.base.get(c);if(!b||!b[sl.lx]||!b[sl.ly]||!b[sl.lg])continue;const o=c*R;for(const ch of st.chans)for(let r=P0.r0;r<=P0.r1;r++){F[sl.lx][ch][o+r]=b[sl.lx][ch][r];F[sl.ly][ch][o+r]=b[sl.ly][ch][r];F[sl.lg][ch][o+r]=b[sl.lg][ch][r]}}
   /* 2. the layer in its new shape: every target cell reads the mask where it came from (zero-alloc bilinear) */
   const {c0,r0,w,h,mask}=L,chans=st.chans,nCh=chans.length,fLg=F[sl.lg],fLx=F[sl.lx],fLy=F[sl.ly],invRm1=1/(R-1);
   let wrote=false;
@@ -641,7 +669,7 @@
      if(x1Ok){if(y0Ok&&k10>0)wv+=k10*A[row1+yi];if(y1Ok&&k11>0)wv+=k11*A[row1+yi+1]}
      if(!(wv>1e-4))continue;
      if(!st.base.has(c))this.saveCol(c);
-     const ch=chans[k],b=st.base.get(c),i=cOff+r;if(wv<b[sl.lg][ch][r])continue;
+     const ch=chans[k],b=st.base.get(c),i=cOff+r,bLg=b[sl.lg]?.[ch]?.[r]??0;if(wv<bLg)continue;
      fLg[ch][i]=wv;fLx[ch][i]=clamp(c-cs,-400,400);fLy[ch][i]=clamp((r-rs)*invRm1,-.5,.5);wrote=true;
     }
    }
@@ -782,17 +810,17 @@
   const cols=[...st.base.keys()].sort((a,b)=>a-b),fieldCount=Object.keys(F).length;
   const after=new Map(cols.map(c=>{const o=c*R,v={};for(const n of Object.keys(F))v[n]=F[n].map(f=>f.slice(o,o+R));return [c,v]}));
   const bytes=cols.length*fieldCount*s.C*R*4*2;
+  const hasTimeWarp=!!(st.lift||st.star||st.lasso||st.tool==='morph'||st.tool==='clone'||st.tool==='smear'||st.tool==='freeze');
   let beforeRev=0,afterRev=0;
   if(al){
    beforeRev=al.rev||1;
-   this._layerRevSeq=Math.max(this._layerRevSeq||1,beforeRev)+1;
-   afterRev=this._layerRevSeq;
-   al.rev=afterRev;al.strokeCount=(al.strokeCount||0)+1;
+   afterRev=this.nextLayerRev(al);
+   al.strokeCount=(al.strokeCount||0)+1;
    const g=this.ensureMaterialGraph(s);
-   if(g&&MG())MG().markDirtySpan(g,al.id,c0,c1,{hasTimeWarp:st.tool==='morph'||st.tool==='clone'||st.tool==='smear'||st.tool==='freeze'});
+   if(g&&MG())MG().markDirtySpan(g,al.id,c0,c1,{hasTimeWarp});
   }
   s.compKey='';s.compFields=null;this._layersHaveContent=true;
-  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,hasTimeWarp,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
   /* Bound open-session undo memory without losing any painted fields: compact oldest snapshots beyond MAX_UNDO_BYTES while keeping >= 6 recent strokes undoable. */
   let uBytes=this.undoBytes(),pruned=0;
   while(this.undoStack.length>6&&uBytes>MAX_UNDO_BYTES){const drop=this.undoStack.shift();uBytes-=drop?.bytes||0;pruned++}
@@ -824,12 +852,22 @@
   const targetLayer=entry.layerId&&s.layers?.length?s.layers.find(l=>l.id===entry.layerId):this.activeLayer(s);
   const F=targetLayer?targetLayer.fields:s.fields;
   const defs=P().FIELD_DEFAULTS;
-  /* a field created after this entry was recorded is still at its default in these columns (the later strokes are undone first) */
+  /* Restore all fields recorded in this entry; on Undo ('before'), also reset fields created mid-stroke (present in 'after' but not 'before') back to their default! */
   for(const c of entry.cols){
-   const v=entry[which].get(c),o=c*R;
-   for(const n of Object.keys(v)){
-    if(!F[n]){const d=defs[n]||0;F[n]=Array.from({length:s.C},()=>{const f=new Float32Array(s.lay.frames*R);if(d)f.fill(d);return f})}
-    for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o);
+   const v=entry[which].get(c),other=entry[which==='before'?'after':'before']?.get(c),o=c*R;
+   if(v){
+    for(const n of Object.keys(v)){
+     if(!F[n]){const d=defs[n]||0;F[n]=Array.from({length:s.C},()=>{const f=new Float32Array(s.lay.frames*R);if(d)f.fill(d);return f})}
+     for(let ch=0;ch<s.C;ch++)F[n][ch].set(v[n][ch],o);
+    }
+   }
+   if(which==='before'&&other){
+    for(const n of Object.keys(other)){
+     if(v&&n in v)continue;
+     if(!F[n])continue;
+     const d=defs[n]||0;
+     for(let ch=0;ch<s.C;ch++)F[n][ch].fill(d,o,o+R);
+    }
    }
   }
   if(targetLayer){
@@ -837,14 +875,15 @@
    if(Number.isFinite(targetRev)&&targetRev>0){
     targetLayer.rev=targetRev;
    }else{
-    this._layerRevSeq=Math.max(this._layerRevSeq||1,targetLayer.rev||1)+1;
-    targetLayer.rev=this._layerRevSeq;
+    this.nextLayerRev(targetLayer);
    }
    if(which==='before'&&!entry.cleared)targetLayer.strokeCount=Math.max(0,(targetLayer.strokeCount||0)-1);
    else if(which==='after'&&!entry.cleared)targetLayer.strokeCount=(targetLayer.strokeCount||0)+1;
    const g=this.ensureMaterialGraph(s);
-   if(g&&MG()&&Number.isFinite(entry.c0)&&Number.isFinite(entry.c1))MG().markDirtySpan(g,targetLayer.id,entry.c0,entry.c1);
+   if(g&&MG()&&Number.isFinite(entry.c0)&&Number.isFinite(entry.c1))MG().markDirtySpan(g,targetLayer.id,entry.c0,entry.c1,{hasTimeWarp:!!entry.hasTimeWarp});
   }
+  const al=this.activeLayer(s);
+  if(al)s.fields=al.fields;
   s.compKey='';s.compFields=null;
   this.refreshLayersDirtyFlag(s);
   this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
@@ -852,6 +891,8 @@
   else this.updateVis(entry.c0,entry.c1,0,R-1);
  }
  undo(){
+  if(this.applying)return false;
+  if(this.stroke)this.finishActiveStroke?.();
   if(!this.undoStack.length||!this.session)return false;
   const e=this.undoStack.pop();this.writeEntry(e,'before');this.redoStack.push(e);
   if(e===this.pEdit){this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.syncPartials()}
@@ -873,6 +914,8 @@
   this.sync();return true;
  }
  redo(){
+  if(this.applying)return false;
+  if(this.stroke)this.finishActiveStroke?.();
   if(!this.redoStack.length||!this.session)return false;
   const e=this.redoStack.pop();this.writeEntry(e,'after');this.undoStack.push(e);
   if(!this.dirty){
@@ -892,6 +935,8 @@
   this.sync();return true;
  }
  clear(onlyActive=false){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s)return;
   const multi=s.layers&&s.layers.length>1;
   const al=this.activeLayer(s);
@@ -899,9 +944,10 @@
   if(!this.dirty&&!onlyActive){this.discard('Spectral session closed · the original audio is untouched.');return}
   const core=P(),R=core.ROWS,M=s.lay.frames,F=al?al.fields:s.fields,defs=core.FIELD_DEFAULTS;
   const names=Object.keys(F),cols=[],before=new Map(),after=new Map();
+  let hadTimeWarp=false;
   for(let c=0;c<M;c++){
    const o=c*R;let dirtyCol=false;
-   for(const n of names){const d=defs[n]||0;for(let ch=0;ch<s.C;ch++){const a=F[n][ch];for(let r=0;r<R;r++)if(a[o+r]!==d){dirtyCol=true;break}if(dirtyCol)break}if(dirtyCol)break}
+   for(const n of names){const d=defs[n]||0;for(let ch=0;ch<s.C;ch++){const a=F[n][ch];for(let r=0;r<R;r++)if(a[o+r]!==d){dirtyCol=true;if(n==='dx'||n.startsWith('lx')||n.startsWith('ly')||n.startsWith('lg')||n==='lv'||n==='smear'||n==='freeze')hadTimeWarp=true;break}if(dirtyCol)break}if(dirtyCol)break}
    if(!dirtyCol)continue;
    cols.push(c);
    const bv={},av={};
@@ -918,11 +964,18 @@
    this.discard('Spectral edits cleared · the original audio is untouched.');return;
   }
   const clearBytes=cols.length*names.length*s.C*R*4*2;
-  if(al){al.rev=(al.rev||0)+1;al.strokeCount=0}
+  let beforeRev=0,afterRev=0;
+  if(al){
+   beforeRev=al.rev||1;
+   afterRev=this.nextLayerRev(al);
+   al.strokeCount=0;
+   const g=this.ensureMaterialGraph(s);
+   if(g&&MG())MG().markDirtySpan(g,al.id,cols[0],cols[cols.length-1],{hasTimeWarp:hadTimeWarp});
+  }
   s.compKey='';s.compFields=null;
   this.refreshLayersDirtyFlag(s);
   const stillDirty=this._layersHaveContent;
-  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:!stillDirty,bytes:clearBytes});
+  this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,hasTimeWarp:hadTimeWarp,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:!stillDirty,bytes:clearBytes});
   this.redoStack=[];this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;this.warp=null;s.liveDirty=null;s.visDirty=null;this.bypassPreview=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
@@ -946,32 +999,55 @@
  }
  async apply(){
   if(this.applying)return false;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,ed=this.ed;if(!s||!this.dirty)return true;
   this.bypassPreview=false;
   if(!sameAudioDoc(s.doc,ed.doc)){this.discard('The audio changed: the open spectral edits were discarded.');return false}
   s.doc=ed.doc;
+  if(this._layerOpacityTimer){root.clearTimeout(this._layerOpacityTimer);this._layerOpacityTimer=0}
+  if(this._pSliderTimer||this._pDragCommitTimer){
+   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
+   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
+   if(this.pSel.size)this.rewritePartials();
+  }
   let paramDirty=false;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0;paramDirty=true}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0;paramDirty=true}
-  if(paramDirty){s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.version++}
+  if(paramDirty){s.paramRev=(s.paramRev||0)+1;this.warp=null;s.renderCache?.clear();s.matGraph?.cache?.clear();s.version++}
+  /* Guard against wiping layers when all edited layers are muted or at 0% opacity. */
+  const defs=P().FIELD_DEFAULTS,compNow=this.compositeFields(s);
+  const untouchedIn=(F,c)=>{for(const n of Object.keys(F)){const a=F[n]?.[c],d=defs[n]||0;if(!a)continue;for(let i=0;i<a.length;i++)if(a[i]!==d)return false}return true};
+  let anyActiveEffect=false;
+  for(let c=0;c<s.C;c++)if(!untouchedIn(compNow,c)){anyActiveEffect=true;break}
+  if(!anyActiveEffect){
+   this.notice('All edited spectral layers are currently muted or at 0% opacity — unmute a layer before Apply Spectral, or click Clear.',4400);
+   this.sync();return false;
+  }
   this.applying=true;
   if(this.applyBtn)this.applyBtn.disabled=true;
   try{
-   if(this.pending||s.renderedVersion!==s.version){ed.setStatus('Finishing the spectral render…');if(!await this.renderNow())return false}
+   if(this.needsRender()||!s.preview){
+    ed.setStatus('Finishing the spectral render…');
+    const rendered=await this.ensureRendered();
+    if(!rendered||this.session!==s||!s.preview||s.renderedVersion!==s.version){
+     this.notice('Spectral render did not finish yet — your layers were kept safely. Try Apply Spectral again.',4200);
+     return false;
+    }
+   }
    if(this.session!==s||!sameAudioDoc(s.doc,ed.doc)||!s.preview)return false;
    s.doc=ed.doc;
-   const core=root.__XenWaveCoreW01,doc=ed.doc,F=this.compositeFields(s),defs=P().FIELD_DEFAULTS;
-   const untouched=c=>{for(const n of Object.keys(F)){const a=F[n][c],d=defs[n]||0;for(let i=0;i<a.length;i++)if(a[i]!==d)return false}return true};
-   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouched(c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
+   const core=root.__XenWaveCoreW01,doc=ed.doc,F=this.compositeFields(s);
+   const channels=doc.channels.map((orig,c)=>{if(c>=s.C||untouchedIn(F,c))return orig;const out=orig.slice();out.set(s.preview[c],s.a);return out});
    /* the purple mask stays as it was: it decides what is heard and sent on, painting does not move it */
    const edited=core.commitRender(doc,{documentId:doc.id,revision:doc.revision,channels,sampleRate:s.sr,selection:{...doc.selection}},{label:'spectral paint'});
    /* SPECTRAL-LAYERS-01: archive a sparse column snapshot + pre-bake doc so the user can reopen all layers non-destructively after Apply */
    const layerCount=s.layers?.length||1;
+   let archKey=null;
    if(LAY()&&s.layers?.length){
     const packed=LAY().packLayerStack(s,defs,P().ROWS);
     if(packed){
-     const archKey=edited.id+':'+edited.revision;
+     archKey=edited.id+':'+edited.revision;
      this._appliedLayerArchives.set(archKey,{packed,preDoc:doc,appliedId:edited.id,appliedRev:edited.revision,layerCount,engine:this.engine,savedAt:Date.now()});
      while(this._appliedLayerArchives.size>8){const firstKey=this._appliedLayerArchives.keys().next().value;this._appliedLayerArchives.delete(firstKey)}
     }
@@ -979,10 +1055,20 @@
    const preApplyDraft=this.currentDraftIdentity?.(doc);
    if(this._autoSaveTimer){root.clearTimeout(this._autoSaveTimer);this._autoSaveTimer=0}
    const strokes=this.activeStrokeCount(),adoptAsset=s.asset,dirtyRange={start:s.a,end:s.b};
+   /* Snapshot state so a publish() error restores the open session losslessly instead of dropping user work. */
+   const rollback={session:this.session,undoStack:this.undoStack,redoStack:this.redoStack,layersHaveContent:this._layersHaveContent,pSel:this.pSel,pEdit:this.pEdit,pLevel:this.pLevel,pCents:this.pCents,pSnap:this.pSnap,pDonor:this.pDonor};
    this.session=null;this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
    this.clearOverlay();
    const layerNote=layerCount>1?`, ${layerCount} layers archived`:' · Reopen Layers available';
-   await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]}${layerNote})`,{preserveChain:true,adoptAsset,dirtyRange});
+   try{
+    await ed.publish(edited,`Spectral paint applied (${strokes} stroke${strokes>1?'s':''}, ${ENGINES.find(e=>e[0]===this.engine)[1]}${layerNote})`,{preserveChain:true,adoptAsset,dirtyRange});
+   }catch(err){
+    this.session=rollback.session;this.undoStack=rollback.undoStack;this.redoStack=rollback.redoStack;this._layersHaveContent=rollback.layersHaveContent;this.pSel=rollback.pSel;this.pEdit=rollback.pEdit;this.pLevel=rollback.pLevel;this.pCents=rollback.pCents;this.pSnap=rollback.pSnap;this.pDonor=rollback.pDonor;
+    if(archKey)this._appliedLayerArchives.delete(archKey);
+    this.notice('Apply Spectral failed — your open layers were preserved: '+(err?.message||err),4800);
+    return false;
+   }
+   this.resetInteractionState?.({finishStroke:false,clearHover:false});
    if(preApplyDraft)void this.clearAutoSavedDraft?.(preApplyDraft);
    return true;
   }finally{this.applying=false;this.sync()}
@@ -2421,6 +2507,7 @@
   return this._appliedLayerArchives.get(doc.id+':'+doc.revision)||null;
  }
  async reopenAppliedLayers(){
+  if(this.applying)return false;
   const arch=this.appliedArchiveForCurrentDoc();
   if(!arch||!LAY())return false;
   if(this.session){this.notice('Close or apply the current spectral session before reopening archived layers.',2800);return false}
@@ -2435,6 +2522,13 @@
   const lay=core.layout(unpacked.a,unpacked.b),C=Math.min(unpacked.C,doc.channels.length);
   const e0=Math.max(0,unpacked.a-core.N),e1=Math.min(doc.frames,unpacked.b+core.N);
   const baseAsset=this.isScratch()?(ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:doc.sampleRate}):(ed.source?.sourceAsset||ed.committedAsset||null);
+  let maxSeq=this._layerSeq||0;
+  for(const l of unpacked.layers){
+   const m=String(l.id||'').match(/^ly_(\d+)$/);
+   if(m)maxSeq=Math.max(maxSeq,Number(m[1]));
+   this.nextLayerRev?.(l);
+  }
+  this._layerSeq=maxSeq;
   const al=unpacked.layers.find(l=>l.id===unpacked.activeLayerId)||unpacked.layers[unpacked.layers.length-1];
   this.session={
    id:++this.job,doc,sr:doc.sampleRate,a:unpacked.a,b:unpacked.b,lay,C,
@@ -2458,9 +2552,8 @@
  /* Layers Dock, Material Recipe Library & Auto-Draft methods attached by src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js */
  unmount(){
   this._draftLookup=null;
-  this._spaceHeld=false;this.laneLock=null;this._spaceUsed=false;this.setSpaceOverhangCursor(false);this._draggingOpacityLayerId=null;
-  this._clearSpaceClickGuard?.();
-  if(this.stroke){if(this.finishStroke)this.finishStroke();else{if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()}}
+  this._draggingOpacityLayerId=null;
+  this.resetInteractionState?.({finishStroke:true,clearHover:true});
   if(this.frame){root.cancelAnimationFrame?.(this.frame);this.frame=0}
   if(this._lensFrame){root.cancelAnimationFrame?.(this._lensFrame);this._lensFrame=0}
   if(this._curFrame){root.cancelAnimationFrame?.(this._curFrame);this._curFrame=0}
@@ -2471,14 +2564,14 @@
   if(this._noticeTimer){root.clearTimeout(this._noticeTimer);this._noticeTimer=0}
   if(this._pSliderTimer){root.clearTimeout(this._pSliderTimer);this._pSliderTimer=0}
   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
-  this._partialDragging=false;this._pHover=null;this._tracksCache=null;
-  this.capture=null;this.extractLasso=null;this.loupeStop(.01);this.closeLoupePopover();this.stopDonorPreview();this.stopGridPreview(true);this.closeDonorPopover();this.closeStampPerspective();
+  this._tracksCache=null;
+  this.loupeStop?.(.01);this.closeLoupePopover?.();this.stopDonorPreview?.();this.stopGridPreview?.(true);this.closeDonorPopover?.();this.closeStampPerspective?.();
   if(this.overlay)this.overlay.style.display='none';
   this.hideCursorLayer();
   this.unwatchOverlayGeometry();
   this._draftIdentity=null;
   this.bar?.remove();this.toolsEl?.remove();this.layersDock?.remove();this.bar=null;this.toolsEl=null;this.layersDock=null;this.recipeLibDrawer=null;this.recipeLibListEl=null;this.recipeNameInput=null;if(this.scroll)this.scroll.style.display='none';
-  for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
+  for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c?.dataset){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor;delete c.dataset.xweHoverHit}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
    dispose() {

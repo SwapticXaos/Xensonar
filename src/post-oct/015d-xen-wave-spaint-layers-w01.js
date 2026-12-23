@@ -339,11 +339,36 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
    }
   }
 
-  // 4) Space-Lift crossing slots: remap onto free output slots 0..3 when possible
+  // 4) Space-Lift crossing slots: remap onto free output slots 0..3 when possible, else least-overlapping slot
   for(let si=0;si<LIFT_SLOTS.length;si++){
    const [lxN,lyN,lgN]=LIFT_SLOTS[si];
    if(!F[lgN]||!isFieldNonDefault(F[lgN],0))continue;
-   const slotIdx=Math.min(LIFT_SLOTS.length-1,nextLiftSlot++);
+   let slotIdx;
+   if(nextLiftSlot<LIFT_SLOTS.length){
+    slotIdx=nextLiftSlot++;
+   }else{
+    let bestSlot=0,bestOverlap=Infinity;
+    const src0=F[lgN][0];
+    const step=Math.max(1,Math.floor(n/2048));
+    for(let ci=0;ci<LIFT_SLOTS.length;ci++){
+     const candLg=out[LIFT_SLOTS[ci][2]]?.[0];
+     if(!candLg){bestSlot=ci;break}
+     let ov=0;
+     if(!shifted){
+      for(let i=0;i<n;i+=step)if(src0[i]>1e-4&&candLg[i]>1e-4)ov+=Math.min(src0[i],candLg[i]);
+     }else{
+      for(let c=cStart;c<=cEnd;c+=Math.max(1,Math.floor((cEnd-cStart+1)/32))){
+       const doff=c*rows,soff=(c-offC)*rows;
+       for(let r=rStart;r<=rEnd;r+=Math.max(1,Math.floor((rEnd-rStart+1)/32))){
+        const sv=src0[soff+(r-offR)],dv=candLg[doff+r];
+        if(sv>1e-4&&dv>1e-4)ov+=Math.min(sv,dv);
+       }
+      }
+     }
+     if(ov<bestOverlap){bestOverlap=ov;bestSlot=ci;if(ov===0)break}
+    }
+    slotIdx=bestSlot;
+   }
    const [olx,oly,olg]=LIFT_SLOTS[slotIdx];
    const dstLx=ensureOut(olx),dstLy=ensureOut(oly),dstLg=ensureOut(olg);
    for(let ch=0;ch<C;ch++){

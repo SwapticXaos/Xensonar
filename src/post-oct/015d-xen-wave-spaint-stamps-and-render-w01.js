@@ -745,8 +745,18 @@
   }
   this.syncLayersUI?.();
   const canvas=this.targetCanvas(),other=this.isScratch()?this.ed.options.detailCanvas:this.ed.scratchCanvas;
-  if(other&&other.dataset.xwePaintTool!==undefined)delete other.dataset.xwePaintTool;
-  if(canvas){if(this.painting())canvas.dataset.xwePaintTool=this.tool;else delete canvas.dataset.xwePaintTool}
+  if(other?.dataset&&other.dataset.xwePaintTool!==undefined)delete other.dataset.xwePaintTool;
+  if(canvas?.dataset){
+   if(this.painting())canvas.dataset.xwePaintTool=this.tool;
+   else delete canvas.dataset.xwePaintTool;
+  }
+  if(this.painting()){
+   for(const c of [this.ed.options?.detailCanvas,this.ed.scratchCanvas]){
+    if(!c)continue;
+    if(c.dataset?.xweHoverHit!==undefined)delete c.dataset.xweHoverHit;
+    if(c===this.ed.scratchCanvas&&c.style&&(c.style.cursor==='grab'||c.style.cursor==='grabbing'))c.style.cursor='';
+   }
+  }
   this.syncPartialCursor();
   this.syncMorphStarCursor();
   const ub=this.ed.undoApplyButton;if(ub)ub.disabled=!this.ed.canUndoDocument();
@@ -1038,8 +1048,8 @@
  /** a short visible message on the spectrum and in the parameter row (the editor status line is for screen readers) */
  syncMorphStarCursor(){
   const canvas=this.targetCanvas(),other=this.isScratch()?this.ed.options.detailCanvas:this.ed.scratchCanvas;
-  if(other&&other.dataset.xweMorphStarCursor!==undefined)delete other.dataset.xweMorphStarCursor;
-  if(!canvas)return;
+  if(other?.dataset&&other.dataset.xweMorphStarCursor!==undefined)delete other.dataset.xweMorphStarCursor;
+  if(!canvas?.dataset)return;
   const ax=this.hover?.shift?'vert':(this.morphAxis||'free');
   const onResizeEdge=canvas.dataset.xweWorkspaceEdge==='true'&&!this.stroke;
   const starActive=!onResizeEdge&&this.painting()&&this.tool==='morph'&&this.morphMode==='push'&&ax==='free'&&(this.morphCursor||'complement')!=='off';
@@ -1090,7 +1100,11 @@
     if(atFrame>=s.a&&atFrame<=s.b&&!hitsInternalEdge)return s;
     if(!this.autoApply){
      this.notice(`Applying the open ${MAX_SEC} s spectral window (one undo step) — then paint on here.`);
-     this.autoApply=this.apply().then(()=>{this.autoApply=null;this.notice('Applied. The stroke continues in a new window.',2500)});
+     this.autoApply=this.apply().then(ok=>{
+      this.autoApply=null;
+      if(ok)this.notice('Applied. The stroke continues in a new window.',2500);
+      return !!ok;
+     });
     }
     return null;
    }
@@ -1123,6 +1137,8 @@
  /** the optional fields a tool writes are created the first time it is used in a session (defaults = no change) */
  ensureFields(names){
   const s=this.session,core=P(),n=s.lay.frames*core.ROWS;
+  const al=this.activeLayer(s);
+  if(al&&s.fields!==al.fields)s.fields=al.fields;
   for(const name of names)if(!s.fields[name]){const d=core.FIELD_DEFAULTS[name]||0;s.fields[name]=Array.from({length:s.C},()=>{const f=new Float32Array(n);if(d)f.fill(d);return f})}
  }
  fieldsFor(tool){
@@ -1146,6 +1162,7 @@
   const move=(arr,def)=>arr.map(old=>{const f=new Float32Array(n);if(def)f.fill(def);f.set(old.subarray(0,Math.min(old.length,n-off*R)),off*R);return f});
   if(s.layers?.length&&LAY()){
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
+   for(const l of s.layers)this.nextLayerRev?.(l);
    const al=this.activeLayer(s);if(al)s.fields=al.fields;
    s.compKey='';s.compFields=null;
   }else{
@@ -1198,8 +1215,9 @@
   if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
   if(this._progDrawTimer){root.clearTimeout(this._progDrawTimer);this._progDrawTimer=0}
   this.loupeStop(.01);
-  this.bypassPreview=false;this._partialDragging=false;this._pHover=null;this._tracksCache=null;this._layersHaveContent=false;this._renamingLayerId=null;
+  this.bypassPreview=false;this._tracksCache=null;this._layersHaveContent=false;this._renamingLayerId=null;
   this.session=null;this.undoStack=[];this.redoStack=[];this.warp=null;this.warpImg=null;this.warpPx=null;this.pSel=new Set();this.pEdit=null;this.pLevel=0;this.pCents=0;this.pSnap=0;this.pDonor=0;
+  this.resetInteractionState?.({finishStroke:false,clearHover:false});
   this.clearOverlay();
   if(message)this.ed.setStatus(message);
   this.notifySurfaceRedraw();this.sync();
@@ -1444,9 +1462,10 @@
   const hasDonors=!!Object.keys(donorCfg).length;
   const hasTimeWarp=!neutral(liveFields.dx,0)||Object.keys(liveFields).some(k=>k.startsWith('lx')||k.startsWith('ly')||k.startsWith('lg')||k==='lv'||k==='smear'||k==='freeze');
   const mg=MG(),g=mg&&s.layers?.length?this.ensureMaterialGraph(s):null;
+  const dirtyHasTimeWarp=!!(g?.dirtyByLayer&&[...g.dirtyByLayer.values()].some(d=>d?.hasTimeWarp));
   const useNative=this.canUseNativeMorph(s,liveFields,engine,donorCfg);
   const canIncremental=!!(g&&!hasWets&&!hasDonors&&!useNative&&engine==='phase-warp');
-  const plan=g?mg.planEvaluation(g,{layers:s.layers,renderParams:this.materialRenderParams(s),hasTimeWarp,forceFull:!canIncremental}):null;
+  const plan=g?mg.planEvaluation(g,{layers:s.layers,renderParams:this.materialRenderParams(s),hasTimeWarp:hasTimeWarp||dirtyHasTimeWarp,forceFull:!canIncremental}):null;
   /* MATERIAL-GRAPH-01: exact dependency cache hit restores audio in 0 ms without touching the worker */
   if(plan&&plan.mode==='cache-hit'&&plan.cached?.channels){
    const work=this.previewWork(s,plan.cached.channels);

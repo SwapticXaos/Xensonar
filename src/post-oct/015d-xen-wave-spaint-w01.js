@@ -2127,23 +2127,11 @@
         this.stampKeyScope(e);
       };
       this.onWindowBlur = () => {
-        this.arrowHold = {};
-        const hadLock = this._spaceHeld || this.laneLock != null;
-        this._spaceHeld = false;
-        this.laneLock = null;
-        this._spaceUsed = false;
-        this.setSpaceOverhangCursor(false);
-        clearSpaceClickGuard();
-        if (this.hover && (this.hover.shift || this.hover.alt)) {
-          this.hover.shift = false;
-          this.hover.alt = false;
-          if (this.tool === "partial") {
-            this.syncPartialHover();
-            this.requestDraw();
-          }
-          this.syncMorphStarCursor();
-          this.updateCursorImmediate();
-        } else if (hadLock) this.updateCursorImmediate();
+        this.resetInteractionState({ finishStroke: true, clearHover: false });
+      };
+      this.onVisibilityChange = () => {
+        if (typeof document !== "undefined" && document.hidden)
+          this.resetInteractionState({ finishStroke: true, clearHover: true });
       };
       this.onDonorLibChanged = () => {
         this.loadDonorLib();
@@ -2173,6 +2161,75 @@
           document.documentElement.dataset.xweSpaceLock = "true";
       } else if (document.documentElement.dataset.xweSpaceLock !== undefined)
         delete document.documentElement.dataset.xweSpaceLock;
+    }
+    /** Monotonic per-instance layer revision generator — prevents MaterialGraph cache collisions across Undo/Clear/Merge/Grow. */
+    nextLayerRev(layer) {
+      this._layerRevSeq = Math.max(this._layerRevSeq || 1, layer?.rev || 1) + 1;
+      if (layer) layer.rev = this._layerRevSeq;
+      return this._layerRevSeq;
+    }
+    /** Cleanly commits any active brush/morph stroke and tears down its pointer/timer listeners. */
+    finishActiveStroke() {
+      if (!this.stroke) return false;
+      if (typeof this.finishStroke === "function") {
+        this.finishStroke();
+      } else {
+        if (this.tick) {
+          root.clearInterval(this.tick);
+          this.tick = 0;
+        }
+        this.endStroke();
+      }
+      return true;
+    }
+    /** Single-source-of-truth teardown for Space-lock, partial drag, hover modifiers, and cursor DOM attributes. */
+    resetInteractionState({ finishStroke = false, clearHover = false } = {}) {
+      if (finishStroke && this.stroke) this.finishActiveStroke();
+      if (typeof this._abortPartialDrag === "function") this._abortPartialDrag(true);
+      this.arrowHold = {};
+      const hadLock = this._spaceHeld || this.laneLock != null;
+      this._spaceHeld = false;
+      this.laneLock = null;
+      this._spaceUsed = false;
+      this._partialDragging = false;
+      this.capture = null;
+      this.extractLasso = null;
+      this.setSpaceOverhangCursor(false);
+      this._clearSpaceClickGuard?.();
+      if (typeof document !== "undefined" && document.documentElement) {
+        if (document.documentElement.dataset.xwePartialDragging !== undefined)
+          delete document.documentElement.dataset.xwePartialDragging;
+      }
+      for (const c of [this.ed?.options?.detailCanvas, this.ed?.scratchCanvas]) {
+        if (!c) continue;
+        if ((clearHover || this.painting()) && c.dataset?.xweHoverHit !== undefined)
+          delete c.dataset.xweHoverHit;
+        if (
+          c === this.ed?.scratchCanvas &&
+          c.style &&
+          (c.style.cursor === "grab" || c.style.cursor === "grabbing")
+        )
+          c.style.cursor = "";
+      }
+      let modReset = false;
+      if (clearHover) {
+        this.hover = null;
+        this._pHover = null;
+        this.hideCursorLayer?.();
+      } else if (this.hover && (this.hover.shift || this.hover.alt)) {
+        this.hover.shift = false;
+        this.hover.alt = false;
+        modReset = true;
+      }
+      this.syncPartialCursor?.();
+      this.syncMorphStarCursor?.();
+      if (!clearHover && (modReset || hadLock)) {
+        if (modReset && this.tool === "partial") {
+          this.syncPartialHover?.();
+          this.requestDraw();
+        }
+        this.updateCursorImmediate?.();
+      }
     }
     /** Active tool half-extents {rx, ry} in CSS pixels on the target canvas (exact for Stamp, Timbre, Harmonic, and Brushes) */
     toolExtentPx(rect) {
@@ -2301,15 +2358,12 @@
       root[m]?.("keyup", this.onKeyUp, true);
       root[m]?.("keydown", this.onKeyDown, true);
       root[m]?.("blur", this.onWindowBlur);
+      if (typeof document !== "undefined")
+        document[m]?.("visibilitychange", this.onVisibilityChange);
       root[m]?.("pointermove", this.onWinPtrMove, true);
       root[m]?.("pointerdown", this.onWinPtrDown, true);
       if (!on) {
-        this.arrowHold = {};
-        this._spaceHeld = false;
-        this.laneLock = null;
-        this._spaceUsed = false;
-        this.setSpaceOverhangCursor(false);
-        this._clearSpaceClickGuard?.();
+        this.resetInteractionState({ finishStroke: true, clearHover: true });
         this.loupeStop();
       }
     }
@@ -2333,15 +2387,10 @@
     }
     /** Saves per-workspace open spectral session when switching Project ⇄ Scratchpad so neither workspace loses edits. */
     saveWorkspaceState() {
-      if (this.stroke) {
-        if (this.finishStroke) this.finishStroke();
-        else {
-          if (this.tick) {
-            root.clearInterval(this.tick);
-            this.tick = 0;
-          }
-          this.endStroke();
-        }
+      this.resetInteractionState({ finishStroke: true, clearHover: true });
+      if (this._layerOpacityTimer) {
+        root.clearTimeout(this._layerOpacityTimer);
+        this._layerOpacityTimer = 0;
       }
       /* STAMP-PAD-01: edits still waiting on a debounce timer (partial sliders / drag, FX or donor parameters) were simply dropped here, so
      after switching back the picture and sound went back to the state before them. Commit them into the session first. */
@@ -2603,6 +2652,7 @@
         this.renderTimer ||
         this.fxTimer ||
         this.donorTimer ||
+        this._layerOpacityTimer ||
         this._pSliderTimer ||
         this._pDragCommitTimer ||
         this.pending ||
@@ -2613,10 +2663,15 @@
         !s.asset
       );
     }
-    /** Guarantees that the audible preview PCM matches the currently visible live spectral edits before Play / Loop / Preview FX starts. */
+    /** Guarantees that the audible preview PCM matches the currently visible live spectral edits before Play / Loop / Preview FX / Apply starts. */
     async ensureRendered() {
+      if (this.stroke) this.finishActiveStroke();
       const s = this.session;
       if (!s || !this.dirty || this.bypassPreview) return true;
+      if (this._layerOpacityTimer) {
+        root.clearTimeout(this._layerOpacityTimer);
+        this._layerOpacityTimer = 0;
+      }
       if (this._pSliderTimer || this._pDragCommitTimer) {
         if (this._pSliderTimer) {
           root.clearTimeout(this._pSliderTimer);
@@ -2643,6 +2698,7 @@
         s.paramRev = (s.paramRev || 0) + 1;
         this.warp = null;
         s.renderCache?.clear();
+        s.matGraph?.cache?.clear();
         s.version++;
       }
       if (this.renderTimer) {
@@ -2656,7 +2712,14 @@
         const ok = await this.renderNow();
         if (this.session !== s) return false;
         if (!this.needsRender()) return true;
-        if (!ok && !this.pending && !this.renderQueued) return false;
+        if (this.renderTimer) {
+          root.clearTimeout(this.renderTimer);
+          this.renderTimer = 0;
+          continue;
+        }
+        if (!ok && !this.pending && !this.renderQueued) {
+          if (tries >= 2) return false;
+        }
       }
       return !this.needsRender();
     }
@@ -2714,6 +2777,7 @@
     }
     setTool(tool) {
       if (!TOOLS.some((t) => t[0] === tool)) return;
+      this.resetInteractionState({ finishStroke: true, clearHover: false });
       this.tool = tool;
       this._ovGeo = null;
       if (tool !== "select" && tool !== "structure" && !this.spectral())

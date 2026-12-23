@@ -1072,15 +1072,15 @@
  syncPartialCursor(){
   const canvas=this.targetCanvas();
   const other=this.isScratch()?this.ed.options.detailCanvas:this.ed.scratchCanvas;
-  if(other&&other.dataset.xwePartialCursor!==undefined)delete other.dataset.xwePartialCursor;
+  if(other?.dataset&&other.dataset.xwePartialCursor!==undefined)delete other.dataset.xwePartialCursor;
   const htmlEl=typeof document!=='undefined'?document.documentElement:null;
   if(this._partialDragging){
-   if(canvas&&canvas.dataset.xwePartialCursor!=='dragging')canvas.dataset.xwePartialCursor='dragging';
-   if(htmlEl&&htmlEl.dataset.xwePartialDragging!=='true')htmlEl.dataset.xwePartialDragging='true';
+   if(canvas?.dataset&&canvas.dataset.xwePartialCursor!=='dragging')canvas.dataset.xwePartialCursor='dragging';
+   if(htmlEl?.dataset&&htmlEl.dataset.xwePartialDragging!=='true')htmlEl.dataset.xwePartialDragging='true';
    return;
   }
-  if(htmlEl&&htmlEl.dataset.xwePartialDragging!==undefined)delete htmlEl.dataset.xwePartialDragging;
-  if(!canvas)return;
+  if(htmlEl?.dataset&&htmlEl.dataset.xwePartialDragging!==undefined)delete htmlEl.dataset.xwePartialDragging;
+  if(!canvas?.dataset)return;
   if(this.tool!=='partial'||!this.painting()||!this._pHover){
    if(canvas.dataset.xwePartialCursor!==undefined)delete canvas.dataset.xwePartialCursor;
    return;
@@ -1190,19 +1190,27 @@
    }
    this.requestDraw();
   };
-  const finish=e=>{
-   if(e.pointerId!==id)return;
-   e.stopPropagation();
+  const teardown=(commit=true)=>{
+   if(this._abortPartialDrag===teardown)this._abortPartialDrag=null;
    root.removeEventListener('pointermove',move,true);
    root.removeEventListener('pointerup',finish,true);
    root.removeEventListener('pointercancel',finish,true);
    try{canvas?.releasePointerCapture?.(id)}catch{}
    if(this._pDragCommitTimer){root.clearTimeout(this._pDragCommitTimer);this._pDragCommitTimer=0}
+   activeDrag=false;
    this._partialDragging=false;
-   if(moved)this.rewritePartials();
+   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
+   if(commit&&moved){moved=false;this.rewritePartials()}
    this.syncPartialHover();
+   this.syncPartialCursor();
    this.requestDraw();
   };
+  const finish=e=>{
+   if(e.pointerId!==id)return;
+   e.stopPropagation();
+   teardown(true);
+  };
+  this._abortPartialDrag=teardown;
   root.addEventListener('pointermove',move,true);
   root.addEventListener('pointerup',finish,true);
   root.addEventListener('pointercancel',finish,true);

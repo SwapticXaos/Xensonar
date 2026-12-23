@@ -15,6 +15,8 @@ class __XenSpectralPaintLayersUI{
   this.sync();
  }
  addLayer(){
+  if(this.applying)return null;
+  if(this.stroke)this.finishActiveStroke?.();
   if(!this.session){
    const v=this.activeViewport();
    if(!this.ensureSession(Math.round((v.start+v.end)/2)))return null;
@@ -43,6 +45,8 @@ class __XenSpectralPaintLayersUI{
   return layer;
  }
  selectLayer(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const target=s.layers.find(l=>l.id===id);if(!target)return;
   s.activeLayerId=target.id;
@@ -51,6 +55,8 @@ class __XenSpectralPaintLayersUI{
   this.sync();
  }
  toggleLayerVisible(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const before=this.snapshotLayerStack(s);
@@ -59,6 +65,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} ${layer.visible?'unmuted':'muted'}.`});
  }
  toggleLayerSolo(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const before=this.snapshotLayerStack(s);
@@ -67,6 +75,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:layer.solo?`Soloing ${layer.name} — only soloed layers affect audio & preview.`:`Released solo on ${layer.name}.`});
  }
  toggleLayerLock(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   layer.locked=!layer.locked;
@@ -75,6 +85,7 @@ class __XenSpectralPaintLayersUI{
   this.scheduleAutoSaveDraft();
  }
  setLayerOpacity(id,val,immediate=false){
+  if(this.applying)return;
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const next=clamp(Number(val),0,1);
@@ -83,6 +94,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate,status:`${layer.name} opacity ${Math.round(next*100)}%.`});
  }
  setLayerBlend(id,mode){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   if(layer.blendMode===mode)return;
@@ -92,6 +105,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} blend mode: ${mode}.`});
  }
  nudgeLayerOffset(id,dCols,dRows){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   const maxC=Math.max(1,s.lay.frames-1),maxR=P().ROWS-1;
@@ -105,6 +120,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:`${layer.name} offset: ${ms>=0?'+':''}${ms} ms, ${nextR>=0?'+':''}${nextR} rows.`});
  }
  resetLayerOffset(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const layer=s.layers.find(l=>l.id===id);if(!layer)return;
   if(!layer.offsetCols&&!layer.offsetRows)return;
@@ -122,6 +139,8 @@ class __XenSpectralPaintLayersUI{
   this.sync();
  }
  duplicateActiveLayer(){
+  if(this.applying)return null;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,layApi=LAY();if(!s?.layers?.length||!layApi)return null;
   const al=this.activeLayer(s);if(!al)return null;
   const before=this.snapshotLayerStack(s);
@@ -130,6 +149,7 @@ class __XenSpectralPaintLayersUI{
    name:`${al.name} Copy`,
    colorIndex:s.layers.length,
   });
+  this.nextLayerRev?.(copy);
   const idx=s.layers.findIndex(l=>l.id===al.id);
   s.layers.splice(idx+1,0,copy);
   s.activeLayerId=copy.id;
@@ -139,6 +159,8 @@ class __XenSpectralPaintLayersUI{
   return copy;
  }
  moveLayer(id,dir){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,layApi=LAY();if(!s?.layers?.length||!layApi)return;
   const idx=s.layers.findIndex(l=>l.id===id);
   const to=idx+dir;
@@ -149,12 +171,15 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:`Moved ${s.layers[to].name} ${dir>0?'up':'down'} in stack.`});
  }
  mergeLayerDown(){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,layApi=LAY();if(!s?.layers?.length||s.layers.length<2||!layApi)return;
   const idx=s.layers.findIndex(l=>l.id===s.activeLayerId);
   if(idx<=0){this.notice('Select a layer above the bottom layer to Merge Down.',2600);return}
   const upper=s.layers[idx],lower=s.layers[idx-1];
   const before=this.snapshotLayerStack(s);
   const merged=layApi.mergeTwoLayers(lower,upper,s.lay.frames,s.C,P().FIELD_DEFAULTS,P().ROWS);
+  this.nextLayerRev?.(merged);
   s.layers.splice(idx-1,2,merged);
   s.activeLayerId=merged.id;
   s.fields=merged.fields;
@@ -162,6 +187,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:`Merged ${upper.name} down into ${lower.name}.`});
  }
  flattenLayers(){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session,layApi=LAY();if(!s?.layers?.length||s.layers.length<2||!layApi)return;
   const before=this.snapshotLayerStack(s);
   const flat=layApi.flattenEffectiveLayers(s.layers,s.lay.frames,s.C,P().FIELD_DEFAULTS,{
@@ -169,6 +196,7 @@ class __XenSpectralPaintLayersUI{
    name:'Flattened Spectral',
    rows:P().ROWS,
   });
+  this.nextLayerRev?.(flat);
   s.layers=[flat];
   s.activeLayerId=flat.id;
   s.fields=flat.fields;
@@ -176,6 +204,8 @@ class __XenSpectralPaintLayersUI{
   this.invalidateLayerComposite(s,{immediate:true,status:'Flattened visible spectral layers into 1 layer.'});
  }
  deleteLayer(id){
+  if(this.applying)return;
+  if(this.stroke)this.finishActiveStroke?.();
   const s=this.session;if(!s?.layers?.length)return;
   const idx=s.layers.findIndex(l=>l.id===id);if(idx<0)return;
   const target=s.layers[idx];
@@ -242,6 +272,8 @@ class __XenSpectralPaintLayersUI{
   return true;
  }
  importRecipeJson(raw,opts={}){
+  if(this.applying)return false;
+  if(this.stroke)this.finishActiveStroke?.();
   const mg=MG(),layApi=LAY();
   if(!mg)return false;
   const parsedRaw=typeof raw==='string'?JSON.parse(raw):raw;
