@@ -12,7 +12,7 @@ const renderCarrierSupport_1 = require("./renderCarrierSupport");
 const donorSpectralFilm_1 = require("./donorSpectralFilm");
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function check(options) { if (options.isCancelled?.())
-throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError'); }
+throw new DOMException('Donor preview cancelled.', 'AbortError'); }
 const fraction = (sample, length) => clamp(sample / Math.max(1, length - 1), 0, 1);
 function continuousFrequencyMap(sourceHz, targetHz, localF0, sourceCentroid, sourceSigma, targetSigma, blend, binHz) {
 const stretch = clamp(Math.max(targetSigma, binHz / Math.max(35, targetHz) * .35) / Math.max(.04, sourceSigma), .01, 8);

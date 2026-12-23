@@ -21,7 +21,8 @@ const __XenSessionPCM=(()=>{
   try{
    source.buffer=buffer;gain.gain.value=.72;
    source.connect(gain);
-   if(options.drumRack){rack=__f48GetDrumRack(ctx,ctx.destination);rack.update(options.drumRack);gain.connect(rack.input)}else gain.connect(ctx.destination);
+   const outDest=globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination;
+   if(options.drumRack){rack=__f48GetDrumRack(ctx,outDest);rack.update(options.drumRack);gain.connect(rack.input)}else gain.connect(outDest);
    source.onended=()=>{stop();finished()};task.signal.addEventListener('abort',stop,{once:true});
    check(task);
    const offset=Math.max(0,options.offset||0),duration=options.duration??(buffer.duration-offset);

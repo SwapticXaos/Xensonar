@@ -303,7 +303,7 @@ const __Emilia = (() => {
       if(typeof globalThis.__xenSealAudioBuffer==='function')globalThis.__xenSealAudioBuffer(buffer,1);
       const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;
       const now=ctx.currentTime;gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.75,now+.045);
-      source.connect(gain);gain.connect(ctx.destination);source.start();state.sources.push({source,gain});
+      source.connect(gain);gain.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);source.start();state.sources.push({source,gain});
       for(const old of state.sources.slice(0,-1)){
         try{old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+.05);old.source.stop(now+.065);}catch{}
         setTimeout(()=>{try{old.source.disconnect();old.gain.disconnect()}catch{}},100);

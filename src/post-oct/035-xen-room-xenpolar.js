@@ -1624,7 +1624,7 @@ var __xenVariante = (() => {
         master.connect(powerGate);
         powerGate.connect(compressor);
         compressor.connect(output);
-        output.connect(sharedOutput ?? ctx.destination);
+        output.connect(sharedOutput ?? (globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || ctx.destination));
         const echo = createEcho(ctx);
         echo.output.connect(master);
         echoRef.current = echo;

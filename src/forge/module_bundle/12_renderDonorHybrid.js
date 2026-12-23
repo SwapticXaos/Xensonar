@@ -284,7 +284,7 @@ voice.weight[slot] += window;
 options.onProgress?.(.02);
 for (let block = 0; block < length; block += 4096) {
 if (options.isCancelled?.())
-throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError');
+throw new DOMException('Donor preview cancelled.', 'AbortError');
 const end = Math.min(length, block + 4096), until = Math.min(length, end + lookahead);
 for (; generated < until; generated++) {
 for (let v = 0; v < voices.length; v++) {

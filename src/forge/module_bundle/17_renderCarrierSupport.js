@@ -13,7 +13,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const fractionAt = (sample, length) => clamp(sample / Math.max(1, length - 1), 0, 1);
 function check(options) {
 if (options.isCancelled?.())
-throw new DOMException('Donor-Vorschau abgebrochen.', 'AbortError');
+throw new DOMException('Donor preview cancelled.', 'AbortError');
 }
 function gainAt(plan, voice, sample, length, broad, texture) {
 const p = fractionAt(sample, length), r = (0, carrierSupportField_1.supportRegionAt)(plan, voice, p);

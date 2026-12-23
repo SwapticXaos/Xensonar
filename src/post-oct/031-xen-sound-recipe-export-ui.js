@@ -30,7 +30,7 @@
  function open(){
   if(dialog){dialog.querySelector('.xsr-panel')?.focus();return;}
   const bridge=window.__XenSoundRecipeDiagnostics;
-  if(!bridge){window.alert('XenSonar sound engine is not ready yet. Reopen Runtime Diagnostics after startup.');return;}
+  if(!bridge){globalThis.__XenNotice?.show?.('XenSonar sound engine is not ready yet. Reopen Runtime Diagnostics after startup.',{title:'Runtime Diagnostics'});return;}
   if(!document.getElementById('xen-sound-recipe-style')){const style=document.createElement('style');style.id='xen-sound-recipe-style';style.textContent=css;document.head.appendChild(style);}
   dialog=document.createElement('div');dialog.id='xen-sound-recipe-dialog';
   dialog.innerHTML=`<section class="xsr-panel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="xsr-title">

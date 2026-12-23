@@ -375,7 +375,7 @@ async function __f333PreviewNavigatorSample(){
   if(peak<1e-8)throw Error('The selected region is silent. Draw or select audible material.');
   // Use the existing PCM with an offset/duration: no extra long copy buffer.
   const voice=ctx.createBufferSource(),gain=ctx.createGain();voice.buffer=buffer;
-  voice.connect(gain);gain.connect(ctx.destination);
+  voice.connect(gain);gain.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
   const t0=ctx.currentTime,fadeFrames=Math.min(Math.floor(buffer.sampleRate*.003),Math.floor(count/4));
   if(fadeFrames){
    const fade=fadeFrames/buffer.sampleRate;

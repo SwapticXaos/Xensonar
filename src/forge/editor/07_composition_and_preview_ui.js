@@ -1023,7 +1023,7 @@ const C6e = P.forwardRef(function({variant: t = "legacy", forge3AudioMode: n = "
             if (epoch === __f333Epoch) {
                 d(false);
                 b(false);
-                Q(error instanceof Error ? error.message : "Vorschau fehlgeschlagen");
+                Q(error instanceof Error ? error.message : "Preview failed");
             }
         } finally {
             if(__f31PlayRef.current===ticket){__f31PlayRef.current=null;Y(false);Z(0);}

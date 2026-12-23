@@ -240,3 +240,5 @@ room_scope_integrity.test.cjs
 forge_rich_transfer.test.cjs
 wave_mod_and_rich_transfer.test.cjs
 material_package.test.cjs
+playhead_sync_and_fluidity.test.cjs
+deep_xray_hardening.test.cjs

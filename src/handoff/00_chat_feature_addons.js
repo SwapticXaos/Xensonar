@@ -389,7 +389,7 @@ const __XenBassGrid=(()=>{
    if(!previewCtx||previewCtx.state==='closed')previewCtx=new AC();if(previewCtx.state==='suspended')previewCtx.resume().catch(()=>{});
    const ctx=previewCtx,t=ctx.currentTime,body=ctx.createOscillator(),upper=ctx.createOscillator(),filter=ctx.createBiquadFilter(),mix=ctx.createGain();
    body.type='sine';body.frequency.value=hz;upper.type='triangle';upper.frequency.value=hz*1.5;filter.type='lowpass';filter.frequency.value=360;
-   body.connect(filter);upper.connect(filter);filter.connect(mix);mix.connect(ctx.destination);
+   body.connect(filter);upper.connect(filter);filter.connect(mix);mix.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
    mix.gain.setValueAtTime(.0001,t);mix.gain.exponentialRampToValueAtTime(.075,t+.014);mix.gain.exponentialRampToValueAtTime(.0001,t+.28);
    body.start(t);upper.start(t);body.stop(t+.30);upper.stop(t+.30);upper.onended=()=>{try{body.disconnect();upper.disconnect();filter.disconnect();mix.disconnect()}catch{}};
   }catch{}

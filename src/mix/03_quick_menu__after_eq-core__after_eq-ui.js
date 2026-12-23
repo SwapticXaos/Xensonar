@@ -401,11 +401,22 @@ function __xenRackCreatePreviewTransport(){
  const settlePending=()=>{
   if(pending&&ctx.currentTime>=pending.at+.015){current=pending.next;pending=null;}
  };
+ let startEpoch=0;
  async function start(draft,settings){
   if(closed)return;
   if(ctx)await stop();
+  if(closed)return;
+  const myEpoch=++startEpoch;
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio preview unavailable.');
-  ctx=new AC();await ctx.resume();output=ctx.createGain();output.gain.value=.66;output.connect(ctx.destination);
+  const localCtx=new AC();
+  try{
+   await localCtx.resume();
+  }catch(err){
+   await localCtx.close().catch(()=>{});
+   throw err;
+  }
+  if(closed||myEpoch!==startEpoch){await localCtx.close().catch(()=>{});return;}
+  ctx=localCtx;output=ctx.createGain();output.gain.value=.66;output.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
   const startAt=ctx.currentTime+.045,barSec=60*settings.beatsPerBar/settings.bpm;
   current={...settings,barSec,origin:startAt,startAt,offset:0,...makeSource(draft,startAt,0)};
   if(metronome)tickOn();
@@ -427,13 +438,13 @@ function __xenRackCreatePreviewTransport(){
   return handoff;
  }
  function setMetronome(on){metronome=!!on;if(!ctx)return;if(on)tickOn();else tickOff(ctx.currentTime);}
- async function stop(){if(!ctx)return;const c=ctx,now=c.currentTime;tickOff(now);
+ async function stop(){startEpoch++;if(!ctx)return;const c=ctx,now=c.currentTime;tickOff(now);
   if(pending){deactivate(pending.next,now);pending=null;}
   fadeOut(current,now);ctx=null;output=null;current=null;
   await new Promise(resolve=>setTimeout(resolve,25));await c.close().catch(()=>{});
  }
  function dispose(){closed=true;return stop();}
- return {start,replace,setMetronome,stop,dispose,running:()=>!!ctx,clock:()=>{if(!ctx)return null;settlePending();return {...current,currentTime:ctx.currentTime,pendingAt:pending?.at??null}}};
+ return {start,replace,setMetronome,stop,dispose,running:()=>!!ctx,clock:()=>{if(!ctx)return null;settlePending();return {...current,currentTime:globalThis.__XenVisualClock?.smoothTime?.(ctx)??ctx.currentTime,pendingAt:pending?.at??null}}};
 }
 /* XLRBE1 AUDIO PREVIEW END */
 

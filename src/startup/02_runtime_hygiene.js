@@ -567,7 +567,51 @@ const __xenAudioSafety=(()=>{
  return Object.freeze({sanitizeBuffer,getSafeDestination,getSafetyCurve});
 })();
 
+/* Non-blocking dismissible notice banner replacing window.alert across iframes & desktop shells.
+   Zero DOM overhead while idle; supports Escape dismissal and auto-hide without stalling audio. */
+const __xenNotice=(()=>{
+ let el=null,timer=0,onKey=null;
+ function dismiss(){
+  if(timer){clearTimeout(timer);timer=0}
+  if(onKey&&typeof document!=='undefined'){document.removeEventListener('keydown',onKey);onKey=null}
+  if(el){try{el.remove()}catch{}el=null}
+ }
+ function show(message,opts={}){
+  const text=String(message||'').trim();
+  if(!text)return false;
+  if(typeof document==='undefined'||!document.body){
+   try{console.warn('[xensonar][notice]',text)}catch{}
+   return false;
+  }
+  if(timer){clearTimeout(timer);timer=0}
+  if(!el){
+   el=document.createElement('div');
+   el.setAttribute('role','alert');
+   el.setAttribute('aria-live','assertive');
+   el.dataset.xenNotice='true';
+   el.style.cssText='position:fixed;right:16px;top:16px;z-index:2147483001;max-width:440px;padding:11px 14px;border:1px solid #8a93c5;border-radius:10px;background:#17192bf5;color:#f2f0fc;font:12.5px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.58);display:flex;gap:12px;align-items:flex-start';
+   const body=document.createElement('div');body.style.cssText='flex:1;min-width:0';
+   const title=document.createElement('div');title.style.cssText='font-weight:650;color:#c4b5fd;margin-bottom:2px';
+   const msg=document.createElement('div');msg.style.cssText='color:#eceaf8;overflow-wrap:anywhere';
+   const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Dismiss notice');
+   close.style.cssText='flex:0 0 auto;border:1px solid #6b72a8;background:#26294a;color:#f2f0fc;border-radius:6px;width:24px;height:24px;cursor:pointer;line-height:1;font-size:15px;padding:0';
+   close.addEventListener('click',dismiss);
+   body.append(title,msg);el.append(body,close);document.body.appendChild(el);
+   el._title=title;el._msg=msg;
+   onKey=ev=>{if(ev.key==='Escape')dismiss()};
+   document.addEventListener('keydown',onKey);
+  }
+  el._title.textContent=opts.title||'XenSonar Notice';
+  el._msg.textContent=text;
+  const ms=Number.isFinite(opts.timeoutMs)?opts.timeoutMs:7000;
+  if(ms>0)timer=setTimeout(dismiss,ms);
+  return true;
+ }
+ return Object.freeze({show,dismiss});
+})();
+
 globalThis.__XenStorageAlerts=__xenStorageAlerts;
+globalThis.__XenNotice=__xenNotice;
 globalThis.__XenRoomBus=__xenRoomBus;
 globalThis.__XenVisualClock=__xenVisualClock;
 globalThis.__XenAudioSafety=__xenAudioSafety;
@@ -577,4 +621,4 @@ globalThis.__xenObserveResize=__xenObserveResize;
 globalThis.__xenSafeReadJsonStorage=__xenSafeReadJsonStorage;
 globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,roomBus:__xenRoomBus,visualClock:__xenVisualClock,audioSafety:__xenAudioSafety,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
+globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,notice:__xenNotice,roomBus:__xenRoomBus,visualClock:__xenVisualClock,audioSafety:__xenAudioSafety,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});

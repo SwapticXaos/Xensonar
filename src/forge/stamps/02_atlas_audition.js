@@ -133,7 +133,7 @@ const __XenStampFigureAudition=(()=>{
     check();if(!__f333AudiblePCM(buffer))throw Error('This stamp is silent with the selected hearing settings.');
     const node=ctx.createBufferSource(),level=ctx.createGain();node.buffer=buffer;
     level.gain.value=__f3564SafeGain(buffer,__F3564Master.getSnapshot().volume);
-    node.connect(level);level.connect(ctx.destination);source=node;gain=level;
+    node.connect(level);level.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);source=node;gain=level;
     node.onended=()=>{node.disconnect();level.disconnect();if(source===node){source=null;gain=null;notify('idle');}};
     node.start();notify('playing','Selected hearing');return true;
    }).catch(error=>{if(!current()||error.name==='AbortError')return false;notify('error',error.message);throw error;});

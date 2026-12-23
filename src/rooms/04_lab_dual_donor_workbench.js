@@ -724,7 +724,7 @@ function __F35634DualWorkbench({ activeSource, visible = true }) {
       node.buffer = audioBuffer;
       gain.gain.value = 0.72;
       node.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx) || ctx.destination);
       node.onended = () => {
         if (preview.current.node === node) {
           preview.current.node = null;
