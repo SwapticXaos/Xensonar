@@ -532,6 +532,7 @@ function __ForgeRackVerticalAlign(rack){
  window.addEventListener('resize',queue);
  // Listening-mode/tool changes may relocate elements without resizing them.
  window.addEventListener('xensonar:forge:listening-choice',queue);
+ window.addEventListener('xensonar:forge-layout-swap',queue);
  document.fonts?.ready.then(queue);
  queue();
  return ()=>{
@@ -539,6 +540,7 @@ function __ForgeRackVerticalAlign(rack){
   ro?.disconnect();
   window.removeEventListener('resize',queue);
   window.removeEventListener('xensonar:forge:listening-choice',queue);
+  window.removeEventListener('xensonar:forge-layout-swap',queue);
  };
 }
 function __ForgeTransportRack(e){

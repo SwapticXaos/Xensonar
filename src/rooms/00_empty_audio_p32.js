@@ -2,7 +2,7 @@
  * The true `source` from Material Intake determines whether this component mounts.
  * A single existing Import Audio input handles both the rack button and mirrored cue.
  */
-function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
+function __XenForgeNoAudioP32({onImport,disabled=false,controls,controlsPortalTarget=null,waveFirst=false}){
  const h=P.createElement,mirror=P.useRef(null),[connect,setConnect]=P.useState(null);
  P.useEffect(()=>{
   let active=true,frame=0;
@@ -14,7 +14,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
    if(!up||!down){setConnect(null);return;}
    const a=up.getBoundingClientRect(),b=down.getBoundingClientRect();
    const inView=r=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight;
-   if(!inView(a)||!inView(b)){setConnect(null);return;}
+   if(!inView(a)||!inView(b)||a.top>b.bottom){setConnect(null);return;}
    // Source has a downward triangle; destination an upward mirror triangle.
    const source=[[a.left+a.width*.045,a.top+a.height*.087],
     [a.left+a.width*.955,a.top+a.height*.087],[a.left+a.width*.5,a.top+a.height*.913]];
@@ -26,7 +26,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
   schedule();const timer=setTimeout(schedule,160);
-  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);
+  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);window.addEventListener('xensonar:forge-layout-swap',schedule);
   let observer=null;
   if(typeof ResizeObserver==='function'){
    observer=new ResizeObserver(schedule);
@@ -35,7 +35,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
    if(input instanceof Element)observer.observe(input);
   }
   return()=>{active=false;clearTimeout(timer);if(frame)cancelAnimationFrame(frame);
-   observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true)};
+   observer?.disconnect();window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);window.removeEventListener('xensonar:forge-layout-swap',schedule)};
  },[]);
  /* P33: the SOURCE animation is transplanted, not redrawn: drawTrack / buildTextMask
   * come directly from uploaded animated-waveform-placeholder-animation.zip. */
@@ -203,7 +203,7 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
    document.body);
  })():null;
  return h('div',{'data-p32-empty-audio':'true',className:'xen-p32-empty-audio'},
-  h('div',{className:'xen-p32-label-row'},h('span',null,'Entire File'),h('span',null,'No audio imported · select IMPORT AUDIO above')),
+  h('div',{className:'xen-p32-label-row'},h('span',null,'Entire File'),h('span',null,waveFirst?'No audio imported · select IMPORT AUDIO below':'No audio imported · select IMPORT AUDIO above')),
   upper,
   h('div',{className:'xen-p32-mask-guide'},
    h('span',null,'VIEWPORT · NO SIGNAL'),h('span',null,'FINE SELECTION · EMPTY'),
@@ -221,5 +221,5 @@ function __XenForgeNoAudioP32({onImport,disabled=false,controls}){
     'data-p33-seven-bars':i===0?'true':undefined,
     x1:208+i*834/7,x2:208+i*834/7,y1:1,y2:33,
     stroke:i===0?'#ffce4b':'rgba(176,103,247,.62)',strokeWidth:i===0?3:1.5}))),
-  inactiveRack,paths);
+  controlsPortalTarget?ao.createPortal(inactiveRack,controlsPortalTarget):inactiveRack,paths);
 }

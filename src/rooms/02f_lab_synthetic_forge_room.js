@@ -93,7 +93,22 @@ function __ForgeBottomStatus(){
 window.__ForgeBottomStatusState=__ForgeBottomStatusState;
 function __ForgeF38History(){const undo=pe(z=>z.undo),redo=pe(z=>z.redo),clear=pe(z=>z.clearCanvas),reset=pe(z=>z.resetForgeMainPath),uN=pe(z=>z.undoStack.length),rN=pe(z=>z.redoStack.length),ctx=pe(z=>z.sourceAssetContext);return u.jsxs("div",{className:"flex flex-wrap items-center gap-1.5",role:"group","aria-label":"Werkbankverlauf","data-forge-draw-history":"true",children:[u.jsx(__ForgeSpectrumToggle,{}),u.jsx("button",{type:"button",onClick:undo,disabled:uN===0,title:ctx==="forge3_main"?"Undo: Hauptpfad (Ctrl+Z)":"Undo: Werkbank (Ctrl+Z)",className:"h-7 rounded bg-gray-800 px-2 text-gray-200 hover:bg-gray-700 disabled:opacity-30",children:"↶ Undo"}),u.jsx("button",{type:"button",onClick:redo,disabled:rN===0,title:"Redo (Ctrl+Y)",className:"h-7 rounded bg-gray-800 px-2 text-gray-200 hover:bg-gray-700 disabled:opacity-30",children:"↷ Redo"}),u.jsx("button",{type:"button",onClick:clear,title:"Clear Workbench",className:"h-7 rounded bg-red-900/50 px-2 text-red-300 hover:bg-red-800","aria-label":"Clear Workbench",children:"🗑️"}),u.jsx("button",{type:"button",onClick:reset,title:"Reset Forge Main Path",className:"h-7 rounded bg-amber-900/50 px-2 text-amber-200 hover:bg-amber-800","aria-label":"Reset Forge Main Path",children:"⟲"})]})}
 function BWe({onBack: e, variant: t = "legacy", sidebarTop: n, forge3Lens: r = "hear", footerContent: a, externalAudioUploadFile: o = null, externalAudioUploadOrigin: i = null, entryScrollIntent: s = null, onExternalAudioUploadConsumed: l, onEntryScrollIntentConsumed: c}) {
-    const d = P.useRef(null), p = P.useRef(null), [f, b] = P.useState(!0), [__forgeSidebarCollapsed, __setForgeSidebarCollapsed] = P.useState(!1), [__advancedOpen, __setAdvancedOpen] = P.useState(false), [g] = P.useState(!1), [y, x] = P.useState("classic"), [A, M] = P.useState(null), [v, w] = P.useState(!1), [R, k] = P.useState(!1), [I, E] = P.useState(null), B = pe(Se => Se.materialExport), O = pe(Se => Se.updateMaterialExport), _ = pe(Se => Se.spectralData), G = pe(Se => Se.sourceAsset), j = pe(Se => Se.synthMode), N = pe(Se => Se.waveformMix), W = pe(Se => Se.embodimentField), V = pe(Se => Se.embodimentStatus), U = pe(Se => Se.embodimentMessage), H = pe(Se => Se.embodimentLayersVisibility), q = pe(Se => Se.setEmbodimentField), K = pe(Se => Se.setEmbodimentStatus), Y = pe(Se => Se.setEmbodimentLayersVisibility), J = pe(Se => Se.carrierDonorV2), Z = pe(Se => Se.carrierIntegralSelection), te = pe(Se => Se.carrierIntegralSynthLab), X = pe(Se => Se.spectralEmbodimentSourceAsset), {donorState: Q, donorReady: ne, donorPhase: ee, donorError: ie, donorRenderProgress: de, donorFigurePrepared: oe, extractionGeneration: ue, donorProofActive: fe, stopDonorAudition: he, handleDonorInputChange: re, handleDonorPreview: le, handleDonorProof: Ae, selectOtherHearing: ce, donorRegisterPolicy: ge, donorRegisterAvailable: Ce, handleDonorRegisterPolicy: Re, donorRenderMethod: se, donorHybridAvailable: xe, handleDonorRenderMethod: Be} = v5e(), Ie = P.useRef(null);
+    const d = P.useRef(null), p = P.useRef(null), [f, b] = P.useState(!0), [__forgeSidebarCollapsed, __setForgeSidebarCollapsed] = P.useState(!1), [__forgeWaveFirst, __setForgeWaveFirst] = P.useState(() => {try {return !!(typeof __xenLoadForgeViewPrefs === "function" && __xenLoadForgeViewPrefs().waveFirst);} catch {return false;}}), [__swappedRackHost, __setSwappedRackHost] = P.useState(null), [__advancedOpen, __setAdvancedOpen] = P.useState(false), [g] = P.useState(!1), [y, x] = P.useState("classic"), [A, M] = P.useState(null), [v, w] = P.useState(!1), [R, k] = P.useState(!1), [I, E] = P.useState(null), B = pe(Se => Se.materialExport), O = pe(Se => Se.updateMaterialExport), _ = pe(Se => Se.spectralData), G = pe(Se => Se.sourceAsset), j = pe(Se => Se.synthMode), N = pe(Se => Se.waveformMix), W = pe(Se => Se.embodimentField), V = pe(Se => Se.embodimentStatus), U = pe(Se => Se.embodimentMessage), H = pe(Se => Se.embodimentLayersVisibility), q = pe(Se => Se.setEmbodimentField), K = pe(Se => Se.setEmbodimentStatus), Y = pe(Se => Se.setEmbodimentLayersVisibility), J = pe(Se => Se.carrierDonorV2), Z = pe(Se => Se.carrierIntegralSelection), te = pe(Se => Se.carrierIntegralSynthLab), X = pe(Se => Se.spectralEmbodimentSourceAsset), {donorState: Q, donorReady: ne, donorPhase: ee, donorError: ie, donorRenderProgress: de, donorFigurePrepared: oe, extractionGeneration: ue, donorProofActive: fe, stopDonorAudition: he, handleDonorInputChange: re, handleDonorPreview: le, handleDonorProof: Ae, selectOtherHearing: ce, donorRegisterPolicy: ge, donorRegisterAvailable: Ce, handleDonorRegisterPolicy: Re, donorRenderMethod: se, donorHybridAvailable: xe, handleDonorRenderMethod: Be} = v5e(), Ie = P.useRef(null);
+    const __toggleForgeWaveFirst = P.useCallback(() => {
+      __setForgeWaveFirst(prev => {
+        const next = !prev;
+        try { if (typeof __xenSaveForgeViewPrefs === "function") __xenSaveForgeViewPrefs({ waveFirst: next }); } catch {}
+        return next;
+      });
+    }, []);
+    P.useEffect(() => {
+      if (t !== "forge3") return;
+      window.dispatchEvent(new CustomEvent("xensonar:forge-layout-swap", { detail: { waveFirst: __forgeWaveFirst } }));
+      const raf = typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(() => window.dispatchEvent(new Event("resize")))
+        : 0;
+      return () => { if (raf) cancelAnimationFrame(raf); };
+    }, [t, __forgeWaveFirst]);
     const __waveAutoCollapseOwned=P.useRef(false),__forgeSidebarNow=P.useRef(__forgeSidebarCollapsed);
     P.useEffect(()=>{__forgeSidebarNow.current=__forgeSidebarCollapsed},[__forgeSidebarCollapsed]);
     P.useEffect(()=>{
@@ -228,15 +243,45 @@ function BWe({onBack: e, variant: t = "legacy", sidebarTop: n, forge3Lens: r = "
         const Se = pe.getState().carrierDonorV2, be = pe.getState().spectralEmbodimentSourceAsset ?? G;
         !Se.skeleton || !Se.donorAtlas || Se.donorUseMode !== "timbre_projection" && !Se.bindingPreview.length || await xt.playCarrierDonorV2Preview(_, j, N, Se.skeleton, Se.bindingPreview, Se.donorAtlas, Se.materialField, Se.materialAllocationPreview, be, Se.transferProfile, Ne, Se.donorUseMode, 0);
     }, mt = ne || W?.builtFromSignature?.startsWith("carrier-donor-v2:") ? "carrier_donor_v2" : "legacy", It = J.donorUseMode === "timbre_projection" || Q.selected ? ne : mt === "carrier_donor_v2" && J.freshness.renderEligibility.canPreviewV2, Ct = It ? ne ? "Sound Material Ready" : "V2 Ready" : "missing", St = It ? "V2 Ready · " + B.bars + " bars · " + Ne.toFixed(2) + "s" : V === "ready" ? "ready" : V === "building" ? "building" : V === "error" ? "Error" : "missing", At = t === "forge3" ? u.jsxs("div", {
-        className: "space-y-3 text-white select-none",
+        "data-forge-wave-first": __forgeWaveFirst ? "true" : "false",
+        className: "flex flex-col gap-3 text-white select-none",
         children: [ u.jsxs("section", {
             id: "spectralforge-station-draw",
             "data-forge-station": "draw",
+            style: { order: __forgeWaveFirst ? 2 : 1 },
             className: "scroll-mt-4 overflow-hidden border border-neutral-800 border-t-2 border-t-violet-500/70 bg-gray-950",
             children: [ u.jsx("header", {
                 className: "xen-forge-draw-header flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-950 px-3 py-2",
                 children: u.jsxs(u.Fragment, {
-                    children: [ u.jsx(__ForgeHeaderPlay, {}), u.jsx(__ForgeHeaderPitch, {}), u.jsx(__ForgeF38History, {}), u.jsxs(u.Fragment,{children:[u.jsx('button',{type:'button','data-forge-down-corner':true,className:'xen-forge-down-corner','aria-label':'Scroll to the very bottom',onClick:e=>__forgeScrollCompletelyDown(e.currentTarget)}),u.jsx('button',{type:'button','data-forge-down-corner-inner':true,className:'xen-forge-down-corner-inner','aria-label':'Scroll down to the Forge UP controls',onClick:__forgeScrollToForgeActionRack})]}) ]
+                    children: [ u.jsxs("div", {
+                        className: "xen-forge-draw-lead flex items-center gap-2",
+                        children: [ u.jsx("button", {
+                            type: "button",
+                            "data-forge-layout-swap": "true",
+                            "aria-pressed": __forgeWaveFirst,
+                            "aria-label": __forgeWaveFirst ? "Restore Spectral Forge above Wave Editor" : "Swap Wave Editor above Spectral Forge",
+                            title: __forgeWaveFirst ? "Restore layout · Spectral Forge on top, Wave Editor below" : "Swap layout · Wave Editor on top, Spectral Forge below above the action rack",
+                            onClick: __toggleForgeWaveFirst,
+                            className: "xen-forge-layout-swap-btn flex h-[31px] w-[34px] items-center justify-center rounded border text-base font-bold leading-none transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 " + (__forgeWaveFirst ? "border-cyan-400 bg-cyan-900/60 text-cyan-100 shadow-[0_0_8px_rgba(34,211,238,0.35)] hover:bg-cyan-800/70" : "border-pink-600/80 bg-pink-950/40 text-pink-200 hover:bg-pink-900/60"),
+                            children: u.jsxs("svg", {
+                                width: "18",
+                                height: "18",
+                                viewBox: "0 0 20 20",
+                                fill: "none",
+                                stroke: "currentColor",
+                                strokeWidth: "1.9",
+                                strokeLinecap: "round",
+                                strokeLinejoin: "round",
+                                "aria-hidden": "true",
+                                children: [
+                                    u.jsx("path", { d: "M6.5 16V4" }),
+                                    u.jsx("path", { d: "M3 7.5L6.5 4L10 7.5" }),
+                                    u.jsx("path", { d: "M13.5 4V16" }),
+                                    u.jsx("path", { d: "M10 12.5L13.5 16L17 12.5" })
+                                ]
+                            })
+                        }), u.jsx(__ForgeHeaderPlay, {}) ]
+                    }), u.jsx(__ForgeHeaderPitch, {}), u.jsx(__ForgeF38History, {}), u.jsxs(u.Fragment,{children:[u.jsx('button',{type:'button','data-forge-down-corner':true,className:'xen-forge-down-corner','aria-label':'Scroll to the very bottom',onClick:e=>__forgeScrollCompletelyDown(e.currentTarget)}),u.jsx('button',{type:'button','data-forge-down-corner-inner':true,className:'xen-forge-down-corner-inner','aria-label':'Scroll down to the Forge UP controls',onClick:__forgeScrollToForgeActionRack})]}) ]
                 })
             }), u.jsxs("div", {
                 className: "flex min-h-[560px] min-w-0 overflow-hidden",
@@ -258,6 +303,7 @@ function BWe({onBack: e, variant: t = "legacy", sidebarTop: n, forge3Lens: r = "
         }), u.jsxs("section", {
             id: "spectralforge-station-material",
             "data-forge-station": "material",
+            style: { order: __forgeWaveFirst ? 1 : 2 },
             className: "scroll-mt-4 overflow-hidden border border-neutral-800 border-t-2 border-t-cyan-500/70 bg-gray-950",
             children: [ u.jsx("header", {
                 className: "flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-950 px-3 py-2",
@@ -298,10 +344,19 @@ function BWe({onBack: e, variant: t = "legacy", sidebarTop: n, forge3Lens: r = "
                     rootHz: B.rootHz
                 },
                 timbreStatusLabel: Ct,
-                embodimentStatusLabel: St
+                embodimentStatusLabel: St,
+                controlsPortalTarget: t === "forge3" && __forgeWaveFirst ? __swappedRackHost : null,
+                waveFirst: t === "forge3" && __forgeWaveFirst
             }) ]
+        }), u.jsx("div", {
+            ref: __setSwappedRackHost,
+            "data-forge-swapped-action-rack": "true",
+            hidden: !__forgeWaveFirst,
+            style: { order: 3 },
+            className: __forgeWaveFirst ? "xen-raw-intake-compact border border-neutral-800 bg-neutral-950/80 px-2.5 py-2 text-xs text-neutral-300" : "hidden"
         }), null, null, t === "forge3" ? u.jsxs("details", {
             "data-forge-advanced": "v1",
+            style: { order: 4 },
             className: "mx-3 mb-3 rounded border border-neutral-800 bg-neutral-950/50 text-xs text-neutral-300",
             onToggle: Se => __setAdvancedOpen(Se.currentTarget.open),
             children: [ u.jsx("summary", {
@@ -569,6 +624,7 @@ function BWe({onBack: e, variant: t = "legacy", sidebarTop: n, forge3Lens: r = "
         }), u.jsxs("div", {
             "data-forge-sidebar-grid": t === "forge3" ? "true" : "legacy",
             "data-forge-sidebar-collapsed": t === "forge3" && __forgeSidebarCollapsed ? "true" : "false",
+            "data-forge-wave-first": t === "forge3" && __forgeWaveFirst ? "true" : "false",
             style: t === "forge3" && __forgeSidebarCollapsed ? {
                 gridTemplateColumns: "minmax(0,1fr) 44px"
             } : void 0,

@@ -260,6 +260,8 @@
 .f31-play-rack .xen-vertical-import-audio{position:absolute;left:0;top:-6px;right:auto;bottom:auto;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;box-sizing:border-box;border:1px solid #22d3ee;border-radius:5px;background:#082f3b;color:#a5f3fc;cursor:pointer;box-shadow:0 0 0 1px rgba(21,94,117,.32);width:var(--forge-import-width,43px);height:112px;padding:6px 2px 4px;}
 .f31-play-rack .xen-vertical-import-words{font-size:10px;line-height:12px;column-gap:0;}
 .f31-play-rack .xen-vertical-import-arrow{width:34px;height:19px;}
+[data-forge-wave-first="true"] .f31-play-rack .xen-vertical-import-audio{flex-direction:column-reverse;padding:4px 2px 6px;}
+[data-forge-wave-first="true"] .f31-play-rack .xen-vertical-import-arrow{transform:scaleY(-1);}
 @media (max-width:1160px){.f31-play-rack .xen-rack-import-top{flex-wrap:nowrap;align-items:flex-start;width:max-content;max-width:none;gap:7px;}
 .f31-play-rack .xen-vertical-import-audio{position:relative;top:0;left:0;right:auto;bottom:auto;}
 .f31-play-rack .f31-import-bars{grid-template-rows:auto 29px;}}
@@ -436,6 +438,7 @@
 /* Two EXISTING edges (top and right) form the upper navigation corner.
    Only the diagonal is added; a smaller turquoise inner corner mirrors UP. */
 .xen-forge-draw-header{position:relative;padding-right:64px!important;min-height:48px;box-sizing:border-box;overflow:visible;}
+.xen-forge-draw-lead{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;min-width:0;}
 .xen-forge-draw-header [data-forge-draw-history]{flex-wrap:nowrap;white-space:nowrap;min-width:0;}
 .xen-forge-down-corner{position:absolute;right:0;top:0;width:52px;height:48px;box-sizing:border-box;border:0;border-radius:0;padding:0;margin:0;z-index:5;cursor:pointer;color:transparent;background:linear-gradient(135deg,#efc567,#ac7b23);clip-path:polygon(0 0,100% 0,100% 100%);}
 .xen-forge-down-corner::before{content:'';position:absolute;inset:1.6px;background:linear-gradient(155deg,rgba(79,48,7,.14),rgba(56,36,8,.09) 80%);clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;}
