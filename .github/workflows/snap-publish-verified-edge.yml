@@ -1,0 +1,62 @@
+name: Publish verified Snap edge candidate
+on:
+  push:
+    branches: ['integration/snap-audible-clock-compat']
+    paths: ['.github/workflows/snap-publish-verified-edge.yml']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: xensonar-snap-edge-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CANDIDATE_SHA: 751a75f47208a4e66cfc4fdd50560a594dd02e90
+      DESKTOP_RUN: '51210082586'
+      BUILD_RUN: '51210082483'
+      CLOCK_RUN: '51210082682'
+    steps:
+      - name: Require exact successful candidate runs and every relevant job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for pair in "$DESKTOP_RUN:desktop.yml" "$BUILD_RUN:build-check.yml" "$CLOCK_RUN:snap-clock-compat.yml"; do
+            id=${pair%%:*}
+            file=${pair#*:}
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$CANDIDATE_SHA" --arg file ".github/workflows/$file" '.head_sha == $sha and .path == $file and .event == "push" and .status == "completed" and .conclusion == "success"'
+          done
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DESKTOP_RUN/jobs?per_page=100")
+          for job in linux windows macos 'snap-electron-candidate / preview' 'snap-electron-candidate / smoke / install-and-start' 'snap-electron-candidate / playback / playback' 'snap-electron-candidate / wave-editor / playback'; do
+            jq -e --arg job "$job" 'any(.jobs[]; .name == $job and .conclusion == "success")' <<< "$jobs"
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51210082586
+          name: xensonar-snap-preview-amd64
+          path: snap-artifact
+      - name: Verify payload identity and integrity
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/integration/snap-audible-clock-compat" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          cd snap-artifact
+          sha256sum -c snap-sha256.txt
+          grep -Fx "Run head $CANDIDATE_SHA" snap-build-source.txt
+          grep -Fx "Built revision $CANDIDATE_SHA" snap-build-source.txt
+          shopt -s nullglob
+          packages=(./*.snap)
+          [[ ${#packages[@]} == 1 ]]
+          printf 'snap=snap-artifact/%s\n' "${packages[0]#./}" >> "$GITHUB_OUTPUT"
+      - name: Upload and release tested candidate to edge only
+        uses: canonical/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40
+        with:
+          store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          snap: ${{ steps.verified.outputs.snap }}
+          release: latest/edge
