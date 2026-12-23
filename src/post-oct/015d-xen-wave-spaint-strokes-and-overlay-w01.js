@@ -2481,7 +2481,81 @@
   for(const c of [this.ed.options.detailCanvas,this.ed.scratchCanvas])if(c){delete c.dataset.xwePaintTool;delete c.dataset.xweMorphStarCursor;delete c.dataset.xwePartialCursor}
   if(typeof document!=='undefined'&&document.documentElement?.dataset.xwePartialDragging!==undefined)delete document.documentElement.dataset.xwePartialDragging;
  }
- dispose(){this.unmount();this._recipeLibUnsub?.();this._recipeLibUnsub=null;this.cancelPendingHz();this.clearHwCursor(this.ed?.options?.detailCanvas);this.bindScratchCanvas(null);if(this._loupeBus){const b=this._loupeBus;this._loupeBus=null;try{b.input.disconnect();b.center.disconnect();b.hp1.disconnect();b.hp2.disconnect();b.lp1.disconnect();b.lp2.disconnect();b.makeup.disconnect()}catch{}}this.gridCache=null;this.donorPreviewCache.clear();if(this._appliedLayerArchives)this._appliedLayerArchives.length=0;if(this.donors?.clear)this.donors.clear();if(this.captures)this.captures.length=0;this.warp=null;this.warpImg=null;this.warpPx=null;this._visScratch=null;if(this._gridUnsubs){for(const fn of this._gridUnsubs)try{fn()}catch{}this._gridUnsubs=[]}root.removeEventListener?.('xensonar:donor-library-changed',this.onDonorLibChanged);root.removeEventListener?.('xensonar:forge:donor-library-state',this.onDonorLibState);this._donorAccessUnsub?.();this._donorAccessUnsub=null;const c=this.ed.options.detailCanvas;c?.removeEventListener('pointermove',this.onHover);c?.removeEventListener('pointerleave',this.onLeave);c?.removeEventListener('wheel',this.onWheel);this.listenKeys(false);this.overlay?.remove();this.overlay=null;this.cursorOverlay?.remove();this.cursorOverlay=null;this.spriteClip?.remove();this.spriteClip=null;this.spriteEl=null;this._spriteBaseEl=null;this._starLensCanvas=null;this._starPatchCanvas=null;this._hwCursorCanvas=null;this._hwCursorCache?.clear();this._hwCursorCache=null;this._spriteInfo=null;this._lensState=null;this._lensDrawnKey='';this.mirrorClip?.remove();this.mirrorClip=null;this.mirrorSpriteEl=null;this.hzBadgeEl?.remove();this.hzBadgeEl=null;this.laneLockEl?.remove();this.laneLockEl=null;this.laneLockBadgeEl=null;this.scroll?.remove();this.scroll=null;this.dropWorker();this.session=null;live.delete(this)}
+   dispose() {
+     this.unmount();
+     this._recipeLibUnsub?.();
+     this._recipeLibUnsub = null;
+     this.cancelPendingHz();
+     this.clearHwCursor(this.ed?.options?.detailCanvas);
+     this.bindScratchCanvas(null);
+     if (this._loupeBus) {
+       const b = this._loupeBus;
+       this._loupeBus = null;
+       try {
+         b.input.disconnect();
+         b.center.disconnect();
+         b.hp1.disconnect();
+         b.hp2.disconnect();
+         b.lp1.disconnect();
+         b.lp2.disconnect();
+         b.makeup.disconnect();
+       } catch {}
+     }
+     this.gridCache = null;
+     this.donorPreviewCache.clear();
+     if (this._appliedLayerArchives) this._appliedLayerArchives.length = 0;
+     if (this.donors?.clear) this.donors.clear();
+     if (this.captures) this.captures.length = 0;
+     this.warp = null;
+     this.warpImg = null;
+     this.warpPx = null;
+     this._visScratch = null;
+     if (this._gridUnsubs) {
+       for (const fn of this._gridUnsubs)
+         try {
+           fn();
+         } catch {}
+       this._gridUnsubs = [];
+     }
+     root.removeEventListener?.("xensonar:donor-library-changed", this.onDonorLibChanged);
+     root.removeEventListener?.("xensonar:forge:donor-library-state", this.onDonorLibState);
+     this._donorAccessUnsub?.();
+     this._donorAccessUnsub = null;
+     const c = this.ed.options.detailCanvas;
+     c?.removeEventListener("pointermove", this.onHover);
+     c?.removeEventListener("pointerleave", this.onLeave);
+     c?.removeEventListener("wheel", this.onWheel);
+     this.listenKeys(false);
+     this.overlay?.remove();
+     this.overlay = null;
+     this.cursorOverlay?.remove();
+     this.cursorOverlay = null;
+     this.spriteClip?.remove();
+     this.spriteClip = null;
+     this.spriteEl = null;
+     this._spriteBaseEl = null;
+     this._starLensCanvas = null;
+     this._starPatchCanvas = null;
+     this._hwCursorCanvas = null;
+     this._hwCursorCache?.clear();
+     this._hwCursorCache = null;
+     this._spriteInfo = null;
+     this._lensState = null;
+     this._lensDrawnKey = "";
+     this.mirrorClip?.remove();
+     this.mirrorClip = null;
+     this.mirrorSpriteEl = null;
+     this.hzBadgeEl?.remove();
+     this.hzBadgeEl = null;
+     this.laneLockEl?.remove();
+     this.laneLockEl = null;
+     this.laneLockBadgeEl = null;
+     this.scroll?.remove();
+     this.scroll = null;
+     this.dropWorker();
+     this.session = null;
+     live.delete(this);
+   }
 }
 /** host loop / overview play: the preview of an open spectral session instead of its stored asset */
 function findForAsset(asset){if(!asset)return null;for(const p of live){const ed=p.ed,s=p.session;if(ed?.activeWorkspace==='scratch')continue;if(asset===ed?.committedAsset||asset===ed?.source?.sourceAsset||asset===s?.baseAsset)return p}return null}

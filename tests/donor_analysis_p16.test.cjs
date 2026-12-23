@@ -40,12 +40,26 @@ function loadOnsetEvidenceFn() {
 
 function loadAppTNe() {
   const onsetCode = loadOnsetEvidenceFn();
-  const lines = fs.readFileSync(path.join(ROOT, 'src/app/forge/05_forge_state_and_analysis.js'), 'utf8').split('\n');
-  // Extract from `function ah(e)` on line 42 through end of line 45 (`TNe`).
-  const l42 = lines[41];
-  const ahIdx = l42.indexOf('function ah(');
-  assert.ok(ahIdx >= 0, 'expected function ah in 05_forge_state_and_analysis.js line 42');
-  const snippet = [l42.slice(ahIdx), lines[42], lines[43], lines[44]].join('\n');
+  const src = fs.readFileSync(path.join(ROOT, 'src/app/forge/05_forge_state_and_analysis.js'), 'utf8');
+  const ahIdx = src.indexOf('function ah(');
+  assert.ok(ahIdx >= 0, 'expected function ah in 05_forge_state_and_analysis.js');
+  const tneStart = src.indexOf('async function TNe(', ahIdx);
+  assert.ok(tneStart > ahIdx, 'expected async function TNe in 05_forge_state_and_analysis.js');
+  let depth = 0;
+  let end = -1;
+  for (let i = src.indexOf('{', tneStart); i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(end > tneStart, 'expected complete body of TNe');
+  const snippet = src.slice(ahIdx, end);
 
   const ctx = vm.createContext({
     console,

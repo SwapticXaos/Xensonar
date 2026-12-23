@@ -246,30 +246,30 @@ test('Playhead synchronization contracts across all Xensonar rooms', () => {
 
   // 2) Melodic Loop preview: seek anchor invalidation + speaker-aligned clock + safe destination
   const melodic = read('src/forge_and_melodic/04_render_cache_and_stems.js');
-  assert.match(melodic, /current\.startTime!==__anchoredStartTime/, 'Melodic Loop detects seek startTime change and re-anchors __vclk');
-  assert.match(melodic, /__vc\.invalidateAnchor\(__vclk,current\.ctx,current\.startTime\)/, 'Melodic Loop calls invalidateAnchor on seek');
-  assert.match(melodic, /__vc\.stepAudible\(__vclk,current\.ctx,current\.startTime,rafTs\)/, 'Melodic Loop uses stepAudible');
+  assert.match(melodic, /current\.startTime\s*!==\s*__anchoredStartTime/, 'Melodic Loop detects seek startTime change and re-anchors __vclk');
+  assert.match(melodic, /__vc\.invalidateAnchor\(__vclk,\s*current\.ctx,\s*current\.startTime\)/, 'Melodic Loop calls invalidateAnchor on seek');
+  assert.match(melodic, /__vc\.stepAudible\(__vclk,\s*current\.ctx,\s*current\.startTime,\s*rafTs\)/, 'Melodic Loop uses stepAudible');
   assert.match(melodic, /__XenAudioSafety\?\.getSafeDestination\?\.\(t\)/, 'Melodic Loop routes preview output through __XenAudioSafety');
 
   // 3) Multitrack Engine: single session _vclkAnchor surviving loop-wrap segment pruning
   const mt = read('src/post-oct/032-xen-room-multitrack-dsp.js');
-  assert.match(mt, /this\._vclkAnchor=s0\?s0\.t:/, 'Multitrack anchors _vclk once per play session');
-  assert.match(mt, /vc\.stepAudible\(this\._vclk,this\.ctx,this\._vclkAnchor,rafMs\)/, 'Multitrack uses stepAudible');
+  assert.match(mt, /this\._vclkAnchor\s*=\s*s0\s*\?\s*s0\.t\s*:/, 'Multitrack anchors _vclk once per play session');
+  assert.match(mt, /vc\.stepAudible\(this\._vclk,\s*this\.ctx,\s*this\._vclkAnchor,\s*rafMs\)/, 'Multitrack uses stepAudible');
 
   // 4) Recorder long PCM stream player: VSync clock + re-anchor + safe destination
   const rec = read('src/audio/03_recorder.js');
-  assert.match(rec, /vc\.invalidateAnchor\(vclk,ctx,anchorCtxTime\)/, 'Long PCM stream player invalidates visual clock anchor on pump drift adjust');
-  assert.match(rec, /vc\.stepAudible\(vclk,ctx,anchorCtxTime,rafTs\)/, 'Long PCM stream player uses stepAudible');
+  assert.match(rec, /vc\.invalidateAnchor\(vclk,\s*ctx,\s*anchorCtxTime\)/, 'Long PCM stream player invalidates visual clock anchor on pump drift adjust');
+  assert.match(rec, /vc\.stepAudible\(vclk,\s*ctx,\s*anchorCtxTime,\s*rafTs\)/, 'Long PCM stream player uses stepAudible');
   assert.match(rec, /__XenAudioSafety\?\.getSafeDestination\?\.\(ctx\)/, 'Long PCM stream player routes through __XenAudioSafety');
 
   // 5) Forge audio previews (g5e + I6e) & Wave Editor
   const forgePrev = read('src/app/forge/07_preview_cache_and_controls.js');
-  assert.match(forgePrev, /__vc\.stepAudible\(__vclk,l,this\.startTime,rafMs\)/, 'g5e buffer preview uses stepAudible');
-  assert.match(forgePrev, /__rfVc\.stepAudible\(__rfVclk,r,x,rafMs\)/, 'g5e root-follow preview uses stepAudible');
+  assert.match(forgePrev, /__vc\.stepAudible\(__vclk,\s*l,\s*this\.startTime,\s*rafMs\)/, 'g5e buffer preview uses stepAudible');
+  assert.match(forgePrev, /__rfVc\.stepAudible\(__rfVclk,\s*r,\s*x,\s*rafMs\)/, 'g5e root-follow preview uses stepAudible');
   assert.match(forgePrev, /__XenAudioSafety\?\.getSafeDestination/, 'g5e preview routes through __XenAudioSafety');
 
-  const rawPrev = read('src/forge/editor/07_composition_and_preview_ui.js');
-  assert.match(rawPrev, /vc\.stepAudible\|\|vc\.step/, 'I6e raw preview uses stepAudible');
+  const rawPrev = read('src/forge/editor/07_composition_and_preview_ui.js') + '\n' + read('src/forge/editor/07b_preview_controls_and_panels.js');
+  assert.match(rawPrev, /vc\.stepAudible\s*\|\|\s*vc\.step/, 'I6e raw preview uses stepAudible');
   assert.match(rawPrev, /__XenAudioSafety\?\.getSafeDestination\?\.\(a\)/, 'I6e raw preview routes through __XenAudioSafety');
 
   const waveTransport = read('src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js');
@@ -279,26 +279,26 @@ test('Playhead synchronization contracts across all Xensonar rooms', () => {
   assert.match(waveTransfer, /__XenAudioSafety\?\.getSafeDestination/, 'Wave Editor preview routes through __XenAudioSafety');
 
   const labRaw = read('src/rooms/02c_lab_raw_audio_and_intake.js');
-  assert.match(labRaw, /const H=Math\.round\(pA\(absSec,src\.durationSec,B\)\)/, 'Lab overview playhead snaps X to integer pixels');
-  assert.match(labRaw, /const H=Math\.round\(\(absSec-vp\.startSec\)\/Math\.max\(1e-4,vp\.durationSec\)\*B\)/, 'Lab detail playhead snaps X to integer pixels');
+  assert.match(labRaw, /const H\s*=\s*Math\.round\(pA\(absSec,\s*src\.durationSec,\s*B\)\)/, 'Lab overview playhead snaps X to integer pixels');
+  assert.match(labRaw, /const H\s*=\s*Math\.round\(\(\(absSec\s*-\s*vp\.startSec\)\s*\/\s*Math\.max\(1e-4,\s*vp\.durationSec\)\)\s*\*\s*B\)/, 'Lab detail playhead snaps X to integer pixels');
 
   // 6) Live Room unified VSync clock & tempo-ramp parity across DJ Mix Stage, Bass, Drums, Material Track, RFL
   const livePhase = read('src/audio/01_voice_and_rfl_ownership.js');
-  assert.match(livePhase, /vc\.smoothTime\(row\.ctx,rafMs,\{audible:true\}\)/, 'Material Track live phase uses speaker-aligned smoothTime');
-  assert.match(livePhase, /vc\.smoothTime\(cur\.ctx,rafMs,\{audible:true\}\)/, 'RFL live phase uses speaker-aligned smoothTime');
+  assert.match(livePhase, /vc\.smoothTime\(row\.ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'Material Track live phase uses speaker-aligned smoothTime');
+  assert.match(livePhase, /vc\.smoothTime\(cur\.ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'RFL live phase uses speaker-aligned smoothTime');
 
   const djStage = read('src/ui/07_dj_mix_stage.js');
   assert.match(djStage, /vc\.smoothTime\(ctx,\s*rafMs,\s*\{\s*audible:\s*true\s*\}\)/, 'DJ Mix Stage uses speaker-aligned smoothTime');
   assert.match(djStage, /snapPx\(/, 'DJ Mix Stage snaps needle & rail cursor to physical pixels');
 
-  const bassEd = read('src/runtime/instrument/12_rhythm_and_bass_editor.js');
-  assert.match(bassEd, /vc\.smoothTime\(ctx,nowPerf,\{audible:true\}\)/, 'Bass Piano Roll playhead uses speaker-aligned smoothTime');
+  const bassEd = read('src/runtime/instrument/12_rhythm_and_bass_editor.js') + '\n' + read('src/runtime/instrument/12b_bass_editor_and_panels.js');
+  assert.match(bassEd, /vc\.smoothTime\(ctx,\s*nowPerf,\s*\{\s*audible:\s*true\s*\}\)/, 'Bass Piano Roll playhead uses speaker-aligned smoothTime');
   assert.match(bassEd, /__XenLiveTempo\.mapped\?\.\(\)/, 'Bass Piano Roll playhead has live tempo-ramp parity');
   assert.match(bassEd, /snapPx\(/, 'Bass Piano Roll playhead snaps transform to physical pixels');
 
   const drumSel = read('src/rhythm/05_canonical_selection.js');
   assert.match(drumSel, /readMainTick\(rafTs\)/, 'Drum Machine readMainTick accepts rAF timestamp');
-  assert.match(drumSel, /vc\.smoothTime\(ctx,rafTs,\{audible:true\}\)/, 'Drum Machine readMainTick uses speaker-aligned smoothTime');
+  assert.match(drumSel, /vc\.smoothTime\(ctx,\s*rafTs,\s*\{\s*audible:\s*true\s*\}\)/, 'Drum Machine readMainTick uses speaker-aligned smoothTime');
   assert.match(drumSel, /lt\.mapped\(\)/, 'Drum Machine readMainTick has live tempo-ramp parity');
 
   const drumGrid = read('src/rhythm/01_compact_drum_grid.js');

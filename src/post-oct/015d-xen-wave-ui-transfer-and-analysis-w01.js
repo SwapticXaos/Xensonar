@@ -302,9 +302,134 @@
    // Preview all rendered tails without changing the persistent selection.
    const tailEnd=Math.max(range.end,...(result.metrics?.effects||[]).map(effect=>(effect.end??range.end)+(effect.tailFrames||0)));
    range={start:range.start,end:Math.min(result.frames,tailEnd)};
-   }else if(mode==='original'){cs=this.doc.original.channels;sr=this.doc.original.sampleRate||sr;range={start:Math.min(range.start,cs[0].length-1),end:Math.min(range.end,cs[0].length)}}if(opts&&Number.isFinite(opts.from)){this.options.previewCue?.clear?.();const total=cs[0].length,from=clamp(Math.round(opts.from),0,Math.max(0,total-1));range={start:from,end:clamp(Math.round(opts.to??range.end),from+1,total)}}else{const cueSec=this.options.previewCue?.get?.();if(cueSec!=null&&Number.isFinite(cueSec)){this.options.previewCue?.clear?.();const cueFrame=Math.round(cueSec*sr);if(cueFrame>=range.start&&cueFrame<range.end-1)range={start:cueFrame,end:range.end}}}const wasCold=!this.audioContext||this.audioContext.state!=='running';if(!this.ensureAudioContext())throw new Error('AudioContext unavailable');await this.audioContext.resume();if(this.playToken!==playTok||!this.overlay)return;if(this.audioNode){const prev=this.audioNode,pg=this.audioGain,psg=this.audioStopGain;this.audioNode=null;this.audioGain=null;this.audioStopGain=null;try{prev.onended=null;prev.stop()}catch{}try{prev.disconnect()}catch{}try{pg?.disconnect()}catch{}try{psg?.disconnect()}catch{}}const c0=cs[0];
-   const {node,buffer}=wavePreviewSource(this,cs,sr,previewRev,mode);
-   const start=clamp(range.start/sr,0,buffer.duration-.00001),duration=Math.max(1/sr,Math.min(range.end/sr,buffer.duration)-start),isDesk=root.__xenDesktopRuntime==='electron',lead=(wasCold||this.audioContext.currentTime<.05)?(isDesk?.055:.025):(isDesk?.02:.008),t0=this.audioContext.currentTime+lead;let gain=null,stopGain=null;if(typeof this.audioContext.createGain==='function'){gain=this.audioContext.createGain();stopGain=this.audioContext.createGain();stopGain.gain.value=1;const fadeIn=Math.min(.01,duration*.25);if(typeof gain.gain?.setValueAtTime==='function'&&typeof gain.gain?.linearRampToValueAtTime==='function'){gain.gain.value=0;gain.gain.setValueAtTime(0,t0);gain.gain.linearRampToValueAtTime(1,t0+fadeIn);if(duration>.024){gain.gain.setValueAtTime(1,t0+duration-.01);gain.gain.linearRampToValueAtTime(0,t0+duration)}}else if(gain.gain)gain.gain.value=1;const outDest=globalThis.__XenAudioSafety?.getSafeDestination?.(this.audioContext)||this.audioContext.destination;node.connect(gain);gain.connect(stopGain);stopGain.connect(outDest)}else{node.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(this.audioContext)||this.audioContext.destination)}node.start(t0,start,duration);this.audioNode=node;this._activePreviewBuffer=buffer;this.audioGain=gain;this.audioStopGain=stopGain;this.startPlayhead(mode,range,sr,c0.length,t0);node.onended=()=>{if(this.audioNode===node){this.audioNode=null;this._activePreviewBuffer=null;this.audioGain=null;this.audioStopGain=null;try{gain?.disconnect()}catch{}try{stopGain?.disconnect()}catch{}this.clearPlayheads();this.setStatus('Preview finished.')}};if(!opts?.silentStatus)this.setStatus((mode==='original'?'A · Original':mode==='document'?(this.activeWorkspace==='scratch'?'B · Scratchpad':usingSpectral?'B · Spectral Preview (synced)':this.paint?.dirty&&this.paint?.bypassPreview?'B · Original (Spectral A/B bypassed)':'B · Edited Project'):'Effect Chain')+' · real '+cs.length+'-channel preview (original floating-point level).')}catch(error){if(this.playToken===playTok){this._previewPreparing=false;this._activePreviewBuffer=null;this.clearPlayheads()}if(error.name!=='AbortError')this.setStatus(error.message)}finally{if(this.playToken===playTok)this._previewPreparing=false}}
+    } else if (mode === 'original') {
+      cs = this.doc.original.channels;
+      sr = this.doc.original.sampleRate || sr;
+      range = {
+        start: Math.min(range.start, cs[0].length - 1),
+        end: Math.min(range.end, cs[0].length),
+      };
+    }
+    if (opts && Number.isFinite(opts.from)) {
+      this.options.previewCue?.clear?.();
+      const total = cs[0].length;
+      const from = clamp(Math.round(opts.from), 0, Math.max(0, total - 1));
+      range = { start: from, end: clamp(Math.round(opts.to ?? range.end), from + 1, total) };
+    } else {
+      const cueSec = this.options.previewCue?.get?.();
+      if (cueSec != null && Number.isFinite(cueSec)) {
+        this.options.previewCue?.clear?.();
+        const cueFrame = Math.round(cueSec * sr);
+        if (cueFrame >= range.start && cueFrame < range.end - 1) {
+          range = { start: cueFrame, end: range.end };
+        }
+      }
+    }
+    const wasCold = !this.audioContext || this.audioContext.state !== 'running';
+    if (!this.ensureAudioContext()) throw new Error('AudioContext unavailable');
+    await this.audioContext.resume();
+    if (this.playToken !== playTok || !this.overlay) return;
+    if (this.audioNode) {
+      const prev = this.audioNode;
+      const pg = this.audioGain;
+      const psg = this.audioStopGain;
+      this.audioNode = null;
+      this.audioGain = null;
+      this.audioStopGain = null;
+      try { prev.onended = null; prev.stop(); } catch {}
+      try { prev.disconnect(); } catch {}
+      try { pg?.disconnect(); } catch {}
+      try { psg?.disconnect(); } catch {}
+    }
+    const c0 = cs[0];
+    const { node, buffer } = wavePreviewSource(this, cs, sr, previewRev, mode);
+    const start = clamp(range.start / sr, 0, buffer.duration - 0.00001);
+    const duration = Math.max(1 / sr, Math.min(range.end / sr, buffer.duration) - start);
+    const isDesk = root.__xenDesktopRuntime === 'electron';
+    const lead =
+      wasCold || this.audioContext.currentTime < 0.05
+        ? isDesk ? 0.055 : 0.025
+        : isDesk ? 0.02 : 0.008;
+    const t0 = this.audioContext.currentTime + lead;
+    let gain = null;
+    let stopGain = null;
+    if (typeof this.audioContext.createGain === 'function') {
+      gain = this.audioContext.createGain();
+      stopGain = this.audioContext.createGain();
+      stopGain.gain.value = 1;
+      const fadeIn = Math.min(0.01, duration * 0.25);
+      if (
+        typeof gain.gain?.setValueAtTime === 'function' &&
+        typeof gain.gain?.linearRampToValueAtTime === 'function'
+      ) {
+        gain.gain.value = 0;
+        gain.gain.setValueAtTime(0, t0);
+        gain.gain.linearRampToValueAtTime(1, t0 + fadeIn);
+        if (duration > 0.024) {
+          gain.gain.setValueAtTime(1, t0 + duration - 0.01);
+          gain.gain.linearRampToValueAtTime(0, t0 + duration);
+        }
+      } else if (gain.gain) {
+        gain.gain.value = 1;
+      }
+      const outDest =
+        globalThis.__XenAudioSafety?.getSafeDestination?.(this.audioContext) ||
+        this.audioContext.destination;
+      node.connect(gain);
+      gain.connect(stopGain);
+      stopGain.connect(outDest);
+    } else {
+      node.connect(
+        globalThis.__XenAudioSafety?.getSafeDestination?.(this.audioContext) ||
+          this.audioContext.destination
+      );
+    }
+    node.start(t0, start, duration);
+    this.audioNode = node;
+    this._activePreviewBuffer = buffer;
+    this.audioGain = gain;
+    this.audioStopGain = stopGain;
+    this.startPlayhead(mode, range, sr, c0.length, t0);
+    node.onended = () => {
+      if (this.audioNode === node) {
+        this.audioNode = null;
+        this._activePreviewBuffer = null;
+        this.audioGain = null;
+        this.audioStopGain = null;
+        try { gain?.disconnect(); } catch {}
+        try { stopGain?.disconnect(); } catch {}
+        this.clearPlayheads();
+        this.setStatus('Preview finished.');
+      }
+    };
+    if (!opts?.silentStatus) {
+      const modeLabel =
+        mode === 'original'
+          ? 'A · Original'
+          : mode === 'document'
+            ? this.activeWorkspace === 'scratch'
+              ? 'B · Scratchpad'
+              : usingSpectral
+                ? 'B · Spectral Preview (synced)'
+                : this.paint?.dirty && this.paint?.bypassPreview
+                  ? 'B · Original (Spectral A/B bypassed)'
+                  : 'B · Edited Project'
+            : 'Effect Chain';
+      this.setStatus(
+        `${modeLabel} · real ${cs.length}-channel preview (original floating-point level).`
+      );
+    }
+  } catch (error) {
+    if (this.playToken === playTok) {
+      this._previewPreparing = false;
+      this._activePreviewBuffer = null;
+      this.clearPlayheads();
+    }
+    if (error.name !== 'AbortError') this.setStatus(error.message);
+  } finally {
+    if (this.playToken === playTok) this._previewPreparing = false;
+  }
+  }
   refreshRoundTripButton(){if(this.roundTripButton){const linked=!!globalThis.__XenMultitrackRoundTrip?.bound(this);
    this.roundTripButton.hidden=!linked;this.roundTripButton.style.display=linked?'':'none';
    if(this.roundTripLabel){this.roundTripLabel.textContent=linked?(globalThis.__XenMultitrackRoundTrip.status().label||'\u2702 Multitrack Clip'):'';this.roundTripLabel.hidden=!linked}}}
@@ -1979,7 +2104,79 @@
  async readProject(file){if(!file)return;if(this.warnUnappliedFx('Load Project'))return;if(!await this.commitPendingSpectral('Load Project'))return;try{const next=core().decodeProject(await file.arrayBuffer());await this.publish(next,'Project file loaded')}catch(error){this.setStatus(error.message)}}
  async savePreset(){if(this.nodes.some(n=>n.type==='liveRoomEQ')){this.setStatus('Live-Room EQ: Apply / Bake before saving the chain preset. Offline curves must not be silently omitted.');return}const wp=root.__XenDesktop?.wavePlugin;if(wp?.getState){for(const n of this.nodes){if(n.type==='vstPlugin'&&n.vstStageKey){try{const st=await wp.getState(n.vstStageKey);if(st?.ok&&st.open&&typeof st.stateB64==='string'){n.vstStateB64=st.stateB64;if(st.stateVersion)n.vstStateRev=Number(st.stateVersion)}}catch{}}}}const preset={version:'xen-wave-chain-w01',sampleRate:this.doc.sampleRate,origin:this.doc.selection.start,nodes:this.nodes};this.download(new Blob([JSON.stringify(preset,null,2)],{type:'application/json'}),'XenSonar_W01_Effect Chain.json');this.setStatus('Effect chain saved with absolute automation frames.')}
  loadPreset(){this.presetInput.click()}
- async readPreset(file){if(!file)return;if(this.warnUnappliedFx('Load Chain Preset'))return;if(!await this.commitPendingSpectral('Load Chain Preset'))return;try{const p=JSON.parse(await file.text());if(!p||typeof p!=='object'||p.version!=='xen-wave-chain-w01'||!Array.isArray(p.nodes))throw Error('Not a W01 effect-chain preset.');const srcRate=Number(p.sampleRate)>0?Number(p.sampleRate):this.doc.sampleRate,rate=this.doc.sampleRate/srcRate,origin=Number.isFinite(Number(p.origin))?Number(p.origin):0,offset=this.doc.selection.start-origin*rate,allowed=new Set(selectableEffects().map(x=>x.type)),maxF=this.doc.frames;this.releaseOfflineEQState();this.nodes=p.nodes.filter(n=>n&&typeof n==='object'&&allowed.has(n.type)).map(n=>{const id=(n.type==='vstPlugin'?'vst-':'fx-')+(++serial);const rawS=Number.isFinite(Number(n.targetRange?.start))?Number(n.targetRange.start):origin,rawE=Number.isFinite(Number(n.targetRange?.end))?Number(n.targetRange.end):(rawS+Math.max(1,this.doc.selection.end-this.doc.selection.start));const tStart=clamp(Math.round(rawS*rate+offset),0,Math.max(0,maxF-1)),tEnd=clamp(Math.round(rawE*rate+offset),Math.min(maxF,tStart+1),maxF);const auto={};if(n.automation&&typeof n.automation==='object'){for(const [key,lane] of Object.entries(n.automation)){if(!lane||!Array.isArray(lane.points)||!lane.points.length)continue;const mapped=lane.points.filter(q=>q&&Number.isFinite(Number(q.frame))&&Number.isFinite(Number(q.value))).map(q=>({...q,frame:clamp(Math.round(Number(q.frame)*rate+offset),0,maxF),value:Number(q.value)})).sort((a,b)=>a.frame-b.frame);const dedup=[];for(const pt of mapped){if(dedup.length&&dedup[dedup.length-1].frame===pt.frame)dedup[dedup.length-1]=pt;else dedup.push(pt)}if(dedup.length)auto[key]={...lane,points:dedup}}}return {...n,id,...(n.type==='vstPlugin'?{vstStageKey:'waveVst:'+this.doc.id+':'+id,vstStateRev:1}:{}),targetRange:{start:tStart,end:tEnd},automation:auto}});this.activeNode=this.nodes[0]?.id;this.invalidate();this.refresh();this.setStatus('Chain preset aligned to the current selection.')}catch(error){this.setStatus(error.message)}}
+   async readPreset(file) {
+     if (!file) return;
+     if (this.warnUnappliedFx("Load Chain Preset")) return;
+     if (!(await this.commitPendingSpectral("Load Chain Preset"))) return;
+     try {
+       const p = JSON.parse(await file.text());
+       if (
+         !p ||
+         typeof p !== "object" ||
+         p.version !== "xen-wave-chain-w01" ||
+         !Array.isArray(p.nodes)
+       )
+         throw Error("Not a W01 effect-chain preset.");
+       const srcRate = Number(p.sampleRate) > 0 ? Number(p.sampleRate) : this.doc.sampleRate,
+         rate = this.doc.sampleRate / srcRate,
+         origin = Number.isFinite(Number(p.origin)) ? Number(p.origin) : 0,
+         offset = this.doc.selection.start - origin * rate,
+         allowed = new Set(selectableEffects().map((x) => x.type)),
+         maxF = this.doc.frames;
+       this.releaseOfflineEQState();
+       this.nodes = p.nodes
+         .filter((n) => n && typeof n === "object" && allowed.has(n.type))
+         .map((n) => {
+           const id = (n.type === "vstPlugin" ? "vst-" : "fx-") + ++serial;
+           const rawS = Number.isFinite(Number(n.targetRange?.start))
+               ? Number(n.targetRange.start)
+               : origin,
+             rawE = Number.isFinite(Number(n.targetRange?.end))
+               ? Number(n.targetRange.end)
+               : rawS + Math.max(1, this.doc.selection.end - this.doc.selection.start);
+           const tStart = clamp(Math.round(rawS * rate + offset), 0, Math.max(0, maxF - 1)),
+             tEnd = clamp(Math.round(rawE * rate + offset), Math.min(maxF, tStart + 1), maxF);
+           const auto = {};
+           if (n.automation && typeof n.automation === "object") {
+             for (const [key, lane] of Object.entries(n.automation)) {
+               if (!lane || !Array.isArray(lane.points) || !lane.points.length) continue;
+               const mapped = lane.points
+                 .filter(
+                   (q) => q && Number.isFinite(Number(q.frame)) && Number.isFinite(Number(q.value))
+                 )
+                 .map((q) => ({
+                   ...q,
+                   frame: clamp(Math.round(Number(q.frame) * rate + offset), 0, maxF),
+                   value: Number(q.value)
+                 }))
+                 .sort((a, b) => a.frame - b.frame);
+               const dedup = [];
+               for (const pt of mapped) {
+                 if (dedup.length && dedup[dedup.length - 1].frame === pt.frame)
+                   dedup[dedup.length - 1] = pt;
+                 else dedup.push(pt);
+               }
+               if (dedup.length) auto[key] = { ...lane, points: dedup };
+             }
+           }
+           return {
+             ...n,
+             id,
+             ...(n.type === "vstPlugin"
+               ? { vstStageKey: "waveVst:" + this.doc.id + ":" + id, vstStateRev: 1 }
+               : {}),
+             targetRange: { start: tStart, end: tEnd },
+             automation: auto
+           };
+         });
+       this.activeNode = this.nodes[0]?.id;
+       this.invalidate();
+       this.refresh();
+       this.setStatus("Chain preset aligned to the current selection.");
+     } catch (error) {
+       this.setStatus(error.message);
+     }
+   }
 }
 /* PLAYHEAD-CLOCK: the running time above a playhead, e.g. 2:33.4; one formatter for the editor's own playhead and the Forge loop playhead (m:ss.t) */
 function clockLabel(sec){const t=Math.max(0,Number(sec)||0),m=Math.floor(t/60),s=t-m*60,x=s.toFixed(1);return (x==='60.0'?(m+1)+':00.0':m+':'+(s<10?'0':'')+x)}

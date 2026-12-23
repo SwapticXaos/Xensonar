@@ -102,8 +102,21 @@ test('XRAY-02: __XenNotice renders a non-blocking dismissible alert banner and c
 
 test('XRAY-03: Melodic sample previews i7e & l7e close AudioContext on missing buffer or decode error and route through __XenAudioSafety', async () => {
   const src = read('src/rooms/03_canonical_melodic_samples_and_export.js');
-  const i7eLine = src.split('\n').find((l) => l.startsWith('async function i7e('));
-  const l7eLine = src.split('\n').find((l) => l.startsWith('async function l7e('));
+  const extractFn = (source, sig) => {
+    const start = source.indexOf(sig);
+    if (start < 0) return null;
+    let depth = 0;
+    for (let i = source.indexOf('{', start); i < source.length; i++) {
+      if (source[i] === '{') depth++;
+      else if (source[i] === '}') {
+        depth--;
+        if (depth === 0) return source.slice(start, i + 1);
+      }
+    }
+    return null;
+  };
+  const i7eLine = extractFn(src, 'async function i7e(');
+  const l7eLine = extractFn(src, 'async function l7e(');
   assert.ok(i7eLine, 'i7e must exist');
   assert.ok(l7eLine, 'l7e must exist');
 
@@ -369,8 +382,21 @@ test('XRAY-06: All audited preview/audition destinations route through __XenAudi
   }
 
   const melodicSrc = read('src/rooms/03_canonical_melodic_samples_and_export.js');
-  const r9eLine = melodicSrc.split('\n').find((l) => l.startsWith('async function r9e('));
-  const o9eLine = melodicSrc.split('\n').find((l) => l.startsWith('async function o9e('));
+  const extractFn = (source, sig) => {
+    const start = source.indexOf(sig);
+    if (start < 0) return '';
+    let depth = 0;
+    for (let i = source.indexOf('{', start); i < source.length; i++) {
+      if (source[i] === '{') depth++;
+      else if (source[i] === '}') {
+        depth--;
+        if (depth === 0) return source.slice(start, i + 1);
+      }
+    }
+    return '';
+  };
+  const r9eLine = extractFn(melodicSrc, 'async function r9e(');
+  const o9eLine = extractFn(melodicSrc, 'async function o9e(');
   assert.match(r9eLine, /__XenVisualClock/, 'r9e playhead must use __XenVisualClock');
   assert.match(r9eLine, /stepAudible/, 'r9e playhead must use speaker-aligned stepAudible');
   assert.match(o9eLine, /__XenVisualClock/, 'o9e playhead must use __XenVisualClock');

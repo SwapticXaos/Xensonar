@@ -148,7 +148,9 @@ test('shared __xenPreviewCue and __xenTaktPreview pub/sub instances work identic
 
 test('hoisted canonical import helpers (yje, Sje, qp, vje) evaluate variant availability cleanly', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/rooms/02_canonical_import_and_compose_dialogs.js'), 'utf8');
-  const slice = src.slice(0, src.indexOf('const __XenImportSlotListing='));
+  const cut = src.search(/const __XenImportSlotListing\s*=/);
+  assert.ok(cut > 0, '__XenImportSlotListing must exist');
+  const slice = src.slice(0, cut);
   const ctx = vm.createContext({
     bje: 'raw-audio',
     gje: ['last-hearing', 'grained', 'raw-audio'],
@@ -227,10 +229,23 @@ test('room and UI ResizeObserver/IntersectionObserver sites guard targets with i
 
 test('forge engine init loadPresets survives corrupted or restricted localStorage', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/forge/99_forge_engines_init.js'), 'utf8');
-  const m = src.match(/loadPresets\(\)\{[^\n]+\}/);
-  assert.ok(m, 'loadPresets method must exist in src/forge/99_forge_engines_init.js');
+  const start = src.search(/loadPresets\s*\(\)\s*\{/);
+  assert.ok(start >= 0, 'loadPresets method must exist in src/forge/99_forge_engines_init.js');
+  let depth = 0;
+  let end = -1;
+  for (let i = src.indexOf('{', start); i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') {
+      depth--;
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(end > start, 'loadPresets body must be balanced');
 
-  const methodSrc = m[0].replace(/,\s*$/, '');
+  const methodSrc = src.slice(start, end);
   const runWithStorage = (localStorage) => {
     const ctx = vm.createContext({ localStorage, JSON, Array });
     return JSON.parse(JSON.stringify(vm.runInContext(`({ ${methodSrc} }).loadPresets()`, ctx)));
@@ -245,12 +260,14 @@ test('forge engine init loadPresets survives corrupted or restricted localStorag
 test('cross-module __ForgePassageImplant references are safely guarded against missing load order', () => {
   const auditionSrc = fs.readFileSync(path.join(ROOT, 'src/forge_and_melodic/10_audition_and_persistence.js'), 'utf8');
   const profilesSrc = fs.readFileSync(path.join(ROOT, 'src/app/forge/04_profiles_and_body_models.js'), 'utf8');
-  assert.ok(
-    auditionSrc.includes("typeof __ForgePassageImplant!=='undefined'"),
+  assert.match(
+    auditionSrc,
+    /typeof __ForgePassageImplant\s*!==\s*['"]undefined['"]/,
     '10_audition_and_persistence.js must guard __ForgePassageImplant with typeof'
   );
-  assert.ok(
-    profilesSrc.includes("typeof __ForgePassageImplant!=='undefined'"),
+  assert.match(
+    profilesSrc,
+    /typeof __ForgePassageImplant\s*!==\s*['"]undefined['"]/,
     '04_profiles_and_body_models.js must guard __ForgePassageImplant with typeof'
   );
 });

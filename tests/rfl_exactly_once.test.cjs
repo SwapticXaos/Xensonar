@@ -7,7 +7,7 @@ const src=read('src/audio/03_rfl_transport_legacy.js'),owner=require('./helpers/
 const tempo=read('src/rhythm/liveTempoMap.js');
 const makeTempo=()=>new Function(tempo+';return __XenLiveTempo')();
 const makePlanner=(source=src)=>new Function('Xye','Kye','Me','fM','Yye',
- owner.slice(owner.indexOf('const $0e='),owner.indexOf('function X0e('))+
+ owner.slice(owner.search(/const \$0e\s*=/),owner.indexOf('function X0e('))+
  ['X0e','XT','vV'].map(n=>extract(owner,n)).join('\n')+'\n'+extract(source,'Jye')+';return Jye;')
  (()=>2,()=>false,(v,l,h)=>Math.max(l,Math.min(v,h)),()=>0,()=>{});
 const plan=makePlanner();

@@ -1,4 +1,33 @@
-const y1e="triangle",S1e=.004,v1e=.2,A1e=.032,x1e=.72,M1e=.045,w1e=.24,R1e=1.15,C1e=.09,k1e=.42,P1e=.96,I1e=1.08,mL="xensonar-wave-starter-shadow-pilot",NW=.012,E1e=-38.4,zI=1,OW=96,_W=128,Uw=32,Kw=16,F1e=160,nS=8,T1e=`
+/**
+ * Wave Starter & Live AudioWorklet Host Bridge
+ *
+ * Part of js-010-main-bundle. Manages AudioWorklet module loading, parameter
+ * messaging, voice lifecycle leases, and Web Audio fallback routing for Wave Starter.
+ */
+
+const y1e = "triangle",
+  S1e = 0.004,
+  v1e = 0.2,
+  A1e = 0.032,
+  x1e = 0.72,
+  M1e = 0.045,
+  w1e = 0.24,
+  R1e = 1.15,
+  C1e = 0.09,
+  k1e = 0.42,
+  P1e = 0.96,
+  I1e = 1.08,
+  mL = "xensonar-wave-starter-shadow-pilot",
+  NW = 0.012,
+  E1e = -38.4,
+  zI = 1,
+  OW = 96,
+  _W = 128,
+  Uw = 32,
+  Kw = 16,
+  F1e = 160,
+  nS = 8,
+  T1e = `
 class XensonarWaveStarterShadowPilot extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -1275,4 +1304,291 @@ class XensonarWaveStarterShadowPilot extends AudioWorkletProcessor {
   }
 }
 registerProcessor('${mL}', XensonarWaveStarterShadowPilot);
-`,L1e=mL,Nb=450;function Ob(){return typeof performance<"u"&&typeof performance.now=="function"?performance.now():Date.now()}const zW="__XENSONAR_WAVE_STARTER_WORKLET_PILOT_REPORT__";function B1e(){return typeof window<"u"&&window.location?.protocol==="file:"}function Nn(e={}){const t=e.status??"unstarted",n=e.processorErrorCount??0,r=e.renderedFrameCount??0,a=e.lastFrameAdvanceAtMs??null,o=a!==null&&Ob()-a<=Nb;let i=e.decision??"not-requested";return t==="unsupported"?i="unsupported-fallback":t==="loading"?i="shadow-pilot-loading":t==="failed"||n>0?i="processor-error-fallback":(e.sampleFailoverCandidateRejectedCount??0)>0?i="sample-failover-candidate-rejected":(e.sampleFailoverRenderFrameCount??0)>0&&(e.sampleFailoverLastRenderAtMs??null)!==null&&Ob()-(e.sampleFailoverLastRenderAtMs??0)<=Nb?i="sample-failover-candidate-rendered":(e.sampleFailoverCandidateAcceptedCount??0)>0?i="sample-failover-candidate-accepted":(e.sampleFailoverCandidatePostedCount??0)>0?i="sample-failover-candidate-posted":(e.sampleBufferTokenShadowRejectedCount??0)>0?i="sample-buffer-token-shadow-rejected":(e.sampleBufferTokenShadowAcceptedCount??0)>0?i="sample-buffer-token-shadow-accepted":(e.sampleBufferTokenShadowPostedCount??0)>0?i="sample-buffer-token-shadow-posted":(e.synthFailoverRenderFrameCount??0)>0&&(e.synthFailoverLastRenderAtMs??null)!==null&&Ob()-(e.synthFailoverLastRenderAtMs??0)<=Nb?i="synth-failover-candidate-rendered":(e.synthFailoverCandidateAcceptedCount??0)>0?i="synth-failover-candidate-accepted":(e.synthFailoverCandidatePostedCount??0)>0?i="synth-failover-candidate-posted":(e.parallelPilotRenderFrameCount??0)>0&&(e.parallelPilotLastRenderAtMs??null)!==null&&Ob()-(e.parallelPilotLastRenderAtMs??0)<=Nb?i="parallel-pilot-mix-rendered":(e.audioShapeProbeCompletedCount??0)>=zI&&t==="loaded"?i="parallel-pilot-armed":(e.audioShapeProbeFrameCount??0)>0&&(e.audioShapeProbeLastRenderAtMs??null)!==null&&Ob()-(e.audioShapeProbeLastRenderAtMs??0)<=Nb?i="shadow-audio-shape-rendered":r>0&&o?i="frame-advance-observed":(e.ackedIntentCount??0)>0?i="intent-acked":t==="loaded"&&(i="shadow-pilot-ready"),{version:1,reportKind:"xensonar-wave-starter-worklet-pilot-report",generatedAtIso:new Date().toISOString(),status:t,decision:i,processorName:L1e,requestedAtMs:e.requestedAtMs??null,completedAtMs:e.completedAtMs??null,lastMessageAtMs:e.lastMessageAtMs??null,lastIntentPostedAtMs:e.lastIntentPostedAtMs??null,lastIntentAckAtMs:e.lastIntentAckAtMs??null,lastFrameAdvanceAtMs:a,readyMessageCount:e.readyMessageCount??0,postedIntentCount:e.postedIntentCount??0,ackedIntentCount:e.ackedIntentCount??0,rejectedIntentCount:e.rejectedIntentCount??0,processorErrorCount:n,processQuantumCount:e.processQuantumCount??0,renderedFrameCount:r,renderedFrameDelta:e.renderedFrameDelta??0,activeRenderQuantumCount:e.activeRenderQuantumCount??0,audioShapeProbeEnabled:!0,audioShapeProbeSilenceOnly:!0,audioShapeProbeFrameCount:e.audioShapeProbeFrameCount??0,audioShapeProbeFrameDelta:e.audioShapeProbeFrameDelta??0,audioShapeProbeQuantumCount:e.audioShapeProbeQuantumCount??0,audioShapeProbePeakAbs:e.audioShapeProbePeakAbs??0,audioShapeProbeCompletedCount:e.audioShapeProbeCompletedCount??0,audioShapeProbeLastRenderAtMs:e.audioShapeProbeLastRenderAtMs??null,audioShapeProbeLastFrequencyHz:e.audioShapeProbeLastFrequencyHz??null,audioShapeProbeLastWorkletFrame:e.audioShapeProbeLastWorkletFrame??null,parallelPilotMixEnabled:!0,parallelPilotPreservesLegacyReference:!0,parallelPilotRequiresShapeProof:!0,parallelPilotGain:e.parallelPilotGain??NW,parallelPilotGainDb:e.parallelPilotGainDb??E1e,parallelPilotRequiredCompletedShapes:e.parallelPilotRequiredCompletedShapes??zI,parallelPilotMutedFrameCount:e.parallelPilotMutedFrameCount??0,parallelPilotRenderFrameCount:e.parallelPilotRenderFrameCount??0,parallelPilotRenderFrameDelta:e.parallelPilotRenderFrameDelta??0,parallelPilotRenderQuantumCount:e.parallelPilotRenderQuantumCount??0,parallelPilotPeakAbs:e.parallelPilotPeakAbs??0,parallelPilotLastRenderAtMs:e.parallelPilotLastRenderAtMs??null,parallelPilotLastWorkletFrame:e.parallelPilotLastWorkletFrame??null,parallelPilotAutoMuteReason:e.parallelPilotAutoMuteReason??null,parallelPilotRampGuardEnabled:!0,parallelPilotRampGuardAttackFrames:e.parallelPilotRampGuardAttackFrames??OW,parallelPilotRampGuardReleaseFrames:e.parallelPilotRampGuardReleaseFrames??_W,parallelPilotRampGuardFrameCount:e.parallelPilotRampGuardFrameCount??0,parallelPilotRampGuardQuantumCount:e.parallelPilotRampGuardQuantumCount??0,parallelPilotRampGuardPeakGain:e.parallelPilotRampGuardPeakGain??0,parallelPilotRampGuardLastRenderAtMs:e.parallelPilotRampGuardLastRenderAtMs??null,parallelPilotRampGuardLastWorkletFrame:e.parallelPilotRampGuardLastWorkletFrame??null,voiceSpecMirrorAcceptedCount:e.voiceSpecMirrorAcceptedCount??0,voiceSpecMirrorRejectedCount:e.voiceSpecMirrorRejectedCount??0,lastVoiceSpecKind:e.lastVoiceSpecKind??null,lastVoiceSpecId:e.lastVoiceSpecId??null,lastVoiceSpecExactnessLevel:e.lastVoiceSpecExactnessLevel??null,lastVoiceSpecMirrorAtMs:e.lastVoiceSpecMirrorAtMs??null,synthFailoverCandidatePostedCount:e.synthFailoverCandidatePostedCount??0,synthFailoverCandidateAcceptedCount:e.synthFailoverCandidateAcceptedCount??0,synthFailoverCandidateRejectedCount:e.synthFailoverCandidateRejectedCount??0,synthFailoverRenderFrameCount:e.synthFailoverRenderFrameCount??0,synthFailoverRenderFrameDelta:e.synthFailoverRenderFrameDelta??0,synthFailoverRenderQuantumCount:e.synthFailoverRenderQuantumCount??0,synthFailoverPeakAbs:e.synthFailoverPeakAbs??0,synthFailoverLastRenderAtMs:e.synthFailoverLastRenderAtMs??null,synthFailoverLastWorkletFrame:e.synthFailoverLastWorkletFrame??null,synthFailoverLastSpecId:e.synthFailoverLastSpecId??null,synthFailoverLastRejectReason:e.synthFailoverLastRejectReason??null,synthFailoverCandidateGainScale:e.synthFailoverCandidateGainScale??0,synthFailoverLastQueuedVoiceCount:e.synthFailoverLastQueuedVoiceCount??0,synthFailoverVoicePoolMaxVoices:e.synthFailoverVoicePoolMaxVoices??Uw,synthFailoverVoicePoolAllocatedCount:e.synthFailoverVoicePoolAllocatedCount??0,synthFailoverVoicePoolReusedCount:e.synthFailoverVoicePoolReusedCount??0,synthFailoverVoicePoolRecycledCount:e.synthFailoverVoicePoolRecycledCount??0,synthFailoverVoicePoolDisplacedCount:e.synthFailoverVoicePoolDisplacedCount??0,synthFailoverVoicePoolPriorityDisplacedCount:e.synthFailoverVoicePoolPriorityDisplacedCount??0,synthFailoverVoicePoolLastDisplacedScore:e.synthFailoverVoicePoolLastDisplacedScore??null,synthFailoverStealFadeTailQueuedCount:e.synthFailoverStealFadeTailQueuedCount??0,synthFailoverStealFadeTailDroppedCount:e.synthFailoverStealFadeTailDroppedCount??0,synthFailoverStealFadeTailRenderFrameCount:e.synthFailoverStealFadeTailRenderFrameCount??0,synthFailoverStealFadeTailMaxTails:e.synthFailoverStealFadeTailMaxTails??nS,synthFailoverVoicePoolFreeCount:e.synthFailoverVoicePoolFreeCount??0,synthFailoverVoicePoolCompactionEnabled:!0,synthFailoverVoicePoolPriorityDisplacementEnabled:!0,synthFailoverLegacyDropOnly:!0,sampleFailoverBlockedUntilBufferToken:!0,sampleFailoverBlockedUntilHydratedToken:!0,sampleRenderingDisabledUntilPilot:!1,sampleFailoverPilotRendererEnabled:!0,sampleFailoverPilotOneShotOnly:!0,sampleFailoverPilotLoopDisabled:!0,sampleFailoverCandidatePostedCount:e.sampleFailoverCandidatePostedCount??0,sampleFailoverCandidateAcceptedCount:e.sampleFailoverCandidateAcceptedCount??0,sampleFailoverCandidateRejectedCount:e.sampleFailoverCandidateRejectedCount??0,sampleFailoverLastSpecId:e.sampleFailoverLastSpecId??null,sampleFailoverLastToken:e.sampleFailoverLastToken??null,sampleFailoverLastRejectReason:e.sampleFailoverLastRejectReason??null,sampleFailoverRenderingDisabledUntilPilot:!1,sampleFailoverHydratedTokenRequired:!0,sampleFailoverRenderFrameCount:e.sampleFailoverRenderFrameCount??0,sampleFailoverRenderFrameDelta:e.sampleFailoverRenderFrameDelta??0,sampleFailoverRenderQuantumCount:e.sampleFailoverRenderQuantumCount??0,sampleFailoverPeakAbs:e.sampleFailoverPeakAbs??0,sampleFailoverLastRenderAtMs:e.sampleFailoverLastRenderAtMs??null,sampleFailoverLastWorkletFrame:e.sampleFailoverLastWorkletFrame??null,sampleFailoverLastQueuedVoiceCount:e.sampleFailoverLastQueuedVoiceCount??0,sampleFailoverVoicePoolMaxVoices:e.sampleFailoverVoicePoolMaxVoices??Kw,sampleFailoverVoicePoolAllocatedCount:e.sampleFailoverVoicePoolAllocatedCount??0,sampleFailoverVoicePoolReusedCount:e.sampleFailoverVoicePoolReusedCount??0,sampleFailoverVoicePoolRecycledCount:e.sampleFailoverVoicePoolRecycledCount??0,sampleFailoverVoicePoolDisplacedCount:e.sampleFailoverVoicePoolDisplacedCount??0,sampleFailoverVoicePoolPriorityDisplacedCount:e.sampleFailoverVoicePoolPriorityDisplacedCount??0,sampleFailoverVoicePoolLastDisplacedScore:e.sampleFailoverVoicePoolLastDisplacedScore??null,sampleFailoverStealFadeTailQueuedCount:e.sampleFailoverStealFadeTailQueuedCount??0,sampleFailoverStealFadeTailDroppedCount:e.sampleFailoverStealFadeTailDroppedCount??0,sampleFailoverStealFadeTailRenderFrameCount:e.sampleFailoverStealFadeTailRenderFrameCount??0,sampleFailoverStealFadeTailMaxTails:e.sampleFailoverStealFadeTailMaxTails??nS,sampleFailoverVoicePoolFreeCount:e.sampleFailoverVoicePoolFreeCount??0,sampleFailoverVoicePoolCompactionEnabled:!0,sampleFailoverVoicePoolPriorityDisplacementEnabled:!0,processorRuntimeOwnershipEnabled:!0,processorRuntimeLegacyReferencePreserved:!0,processorRuntimeVoicePoolReusesExistingRenderer:!0,processorRuntimeSynthVoicePostedCount:e.processorRuntimeSynthVoicePostedCount??0,processorRuntimeSampleVoicePostedCount:e.processorRuntimeSampleVoicePostedCount??0,processorRuntimeSynthVoiceAcceptedCount:e.processorRuntimeSynthVoiceAcceptedCount??0,processorRuntimeSampleVoiceAcceptedCount:e.processorRuntimeSampleVoiceAcceptedCount??0,processorRuntimeSynthVoiceRejectedCount:e.processorRuntimeSynthVoiceRejectedCount??0,processorRuntimeSampleVoiceRejectedCount:e.processorRuntimeSampleVoiceRejectedCount??0,processorRuntimeSegmentClockPulseAcceptedCount:e.processorRuntimeSegmentClockPulseAcceptedCount??0,processorRuntimeApostropheSafeExtendAcceptedCount:e.processorRuntimeApostropheSafeExtendAcceptedCount??0,processorRuntimeRenderFrameCount:e.processorRuntimeRenderFrameCount??0,processorRuntimeRenderFrameDelta:e.processorRuntimeRenderFrameDelta??0,processorRuntimeLastSourceIntent:e.processorRuntimeLastSourceIntent??null,processorRuntimeLastLane:e.processorRuntimeLastLane??null,processorRuntimeLastExtendPolicy:e.processorRuntimeLastExtendPolicy??null,processorRuntimeLastVoiceSpecId:e.processorRuntimeLastVoiceSpecId??null,processorRuntimeLastRejectReason:e.processorRuntimeLastRejectReason??null,processorRuntimeActiveSynthVoices:e.processorRuntimeActiveSynthVoices??0,processorRuntimeActiveSampleVoices:e.processorRuntimeActiveSampleVoices??0,processorRuntimeQueuePressureApprox:e.processorRuntimeQueuePressureApprox??0,processorRuntimePressureState:e.processorRuntimePressureState??"clear",processorRuntimeStolenVoiceCount:e.processorRuntimeStolenVoiceCount??0,processorRuntimeStealFadeTailPressure:e.processorRuntimeStealFadeTailPressure??0,processorOwnedHoldSchedulerEnabled:!0,processorOwnedHoldGestureStartPostedCount:e.processorOwnedHoldGestureStartPostedCount??0,processorOwnedHoldGestureUpdatePostedCount:e.processorOwnedHoldGestureUpdatePostedCount??0,processorOwnedHoldGestureReleasePostedCount:e.processorOwnedHoldGestureReleasePostedCount??0,processorOwnedHoldGestureStartAcceptedCount:e.processorOwnedHoldGestureStartAcceptedCount??0,processorOwnedHoldGestureUpdateAcceptedCount:e.processorOwnedHoldGestureUpdateAcceptedCount??0,processorOwnedHoldGestureReleaseAcceptedCount:e.processorOwnedHoldGestureReleaseAcceptedCount??0,processorOwnedHoldGestureRejectedCount:e.processorOwnedHoldGestureRejectedCount??0,processorOwnedHoldGestureActiveCount:e.processorOwnedHoldGestureActiveCount??0,processorOwnedHoldSegmentPulseCount:e.processorOwnedHoldSegmentPulseCount??0,processorOwnedHoldSynthVoiceCreatedCount:e.processorOwnedHoldSynthVoiceCreatedCount??0,processorOwnedHoldSchedulerActive:e.processorOwnedHoldSchedulerActive??!1,processorOwnedHoldLastGestureId:e.processorOwnedHoldLastGestureId??null,processorOwnedHoldLastLane:e.processorOwnedHoldLastLane??null,processorOwnedHoldLastSegmentsPerBar:e.processorOwnedHoldLastSegmentsPerBar??null,processorOwnedHoldLastPitchHz:e.processorOwnedHoldLastPitchHz??null,processorOwnedHoldLastRejectReason:e.processorOwnedHoldLastRejectReason??null,sampleBufferTokenShadowPostedCount:e.sampleBufferTokenShadowPostedCount??0,sampleBufferTokenShadowAcceptedCount:e.sampleBufferTokenShadowAcceptedCount??0,sampleBufferTokenShadowRejectedCount:e.sampleBufferTokenShadowRejectedCount??0,sampleBufferTokenHydratedCount:e.sampleBufferTokenHydratedCount??0,sampleBufferLastToken:e.sampleBufferLastToken??null,sampleBufferLastRejectReason:e.sampleBufferLastRejectReason??null,sampleBufferLastFrameCount:e.sampleBufferLastFrameCount??0,sampleBufferLastChannelCount:e.sampleBufferLastChannelCount??0,lastAcceptedSequence:e.lastAcceptedSequence??0,lastPostedSequence:e.lastPostedSequence??0,lastRejectedReason:e.lastRejectedReason??null,pendingIntentCount:e.pendingIntentCount??0,latestIntentReplacedCount:e.latestIntentReplacedCount??0,keepAliveConnected:e.keepAliveConnected??!1,outputConnected:e.outputConnected??!1,silentShadowOnly:!1,preservesMainThreadReferencePath:!0,fileOriginLikelyBlocked:e.fileOriginLikelyBlocked??B1e(),detail:e.detail??null,errorMessage:e.errorMessage??null}}function On(e){return typeof window<"u"&&(window[zW]=e),e}function D1e(){if(typeof window>"u")return null;const e=window[zW];return e&&typeof e=="object"?e:null}let i8=0,s8=0,l8=0,c8=0,u8=0,d8=0,m8=0,p8=0,h8=0,f8=0,g8=0,b8=0,y8=0;function N1e(){return typeof performance<"u"&&typeof performance.now=="function"?performance.now():Date.now()}
+`,
+  L1e = mL,
+  Nb = 450;
+function Ob() {
+  return typeof performance < "u" && typeof performance.now == "function"
+    ? performance.now()
+    : Date.now();
+}
+const zW = "__XENSONAR_WAVE_STARTER_WORKLET_PILOT_REPORT__";
+function B1e() {
+  return typeof window < "u" && window.location?.protocol === "file:";
+}
+function Nn(e = {}) {
+  const t = e.status ?? "unstarted",
+    n = e.processorErrorCount ?? 0,
+    r = e.renderedFrameCount ?? 0,
+    a = e.lastFrameAdvanceAtMs ?? null,
+    o = a !== null && Ob() - a <= Nb;
+  let i = e.decision ?? "not-requested";
+  return (
+    t === "unsupported"
+      ? (i = "unsupported-fallback")
+      : t === "loading"
+        ? (i = "shadow-pilot-loading")
+        : t === "failed" || n > 0
+          ? (i = "processor-error-fallback")
+          : (e.sampleFailoverCandidateRejectedCount ?? 0) > 0
+            ? (i = "sample-failover-candidate-rejected")
+            : (e.sampleFailoverRenderFrameCount ?? 0) > 0 &&
+                (e.sampleFailoverLastRenderAtMs ?? null) !== null &&
+                Ob() - (e.sampleFailoverLastRenderAtMs ?? 0) <= Nb
+              ? (i = "sample-failover-candidate-rendered")
+              : (e.sampleFailoverCandidateAcceptedCount ?? 0) > 0
+                ? (i = "sample-failover-candidate-accepted")
+                : (e.sampleFailoverCandidatePostedCount ?? 0) > 0
+                  ? (i = "sample-failover-candidate-posted")
+                  : (e.sampleBufferTokenShadowRejectedCount ?? 0) > 0
+                    ? (i = "sample-buffer-token-shadow-rejected")
+                    : (e.sampleBufferTokenShadowAcceptedCount ?? 0) > 0
+                      ? (i = "sample-buffer-token-shadow-accepted")
+                      : (e.sampleBufferTokenShadowPostedCount ?? 0) > 0
+                        ? (i = "sample-buffer-token-shadow-posted")
+                        : (e.synthFailoverRenderFrameCount ?? 0) > 0 &&
+                            (e.synthFailoverLastRenderAtMs ?? null) !== null &&
+                            Ob() - (e.synthFailoverLastRenderAtMs ?? 0) <= Nb
+                          ? (i = "synth-failover-candidate-rendered")
+                          : (e.synthFailoverCandidateAcceptedCount ?? 0) > 0
+                            ? (i = "synth-failover-candidate-accepted")
+                            : (e.synthFailoverCandidatePostedCount ?? 0) > 0
+                              ? (i = "synth-failover-candidate-posted")
+                              : (e.parallelPilotRenderFrameCount ?? 0) > 0 &&
+                                  (e.parallelPilotLastRenderAtMs ?? null) !== null &&
+                                  Ob() - (e.parallelPilotLastRenderAtMs ?? 0) <= Nb
+                                ? (i = "parallel-pilot-mix-rendered")
+                                : (e.audioShapeProbeCompletedCount ?? 0) >= zI && t === "loaded"
+                                  ? (i = "parallel-pilot-armed")
+                                  : (e.audioShapeProbeFrameCount ?? 0) > 0 &&
+                                      (e.audioShapeProbeLastRenderAtMs ?? null) !== null &&
+                                      Ob() - (e.audioShapeProbeLastRenderAtMs ?? 0) <= Nb
+                                    ? (i = "shadow-audio-shape-rendered")
+                                    : r > 0 && o
+                                      ? (i = "frame-advance-observed")
+                                      : (e.ackedIntentCount ?? 0) > 0
+                                        ? (i = "intent-acked")
+                                        : t === "loaded" && (i = "shadow-pilot-ready"),
+    {
+      version: 1,
+      reportKind: "xensonar-wave-starter-worklet-pilot-report",
+      generatedAtIso: new Date().toISOString(),
+      status: t,
+      decision: i,
+      processorName: L1e,
+      requestedAtMs: e.requestedAtMs ?? null,
+      completedAtMs: e.completedAtMs ?? null,
+      lastMessageAtMs: e.lastMessageAtMs ?? null,
+      lastIntentPostedAtMs: e.lastIntentPostedAtMs ?? null,
+      lastIntentAckAtMs: e.lastIntentAckAtMs ?? null,
+      lastFrameAdvanceAtMs: a,
+      readyMessageCount: e.readyMessageCount ?? 0,
+      postedIntentCount: e.postedIntentCount ?? 0,
+      ackedIntentCount: e.ackedIntentCount ?? 0,
+      rejectedIntentCount: e.rejectedIntentCount ?? 0,
+      processorErrorCount: n,
+      processQuantumCount: e.processQuantumCount ?? 0,
+      renderedFrameCount: r,
+      renderedFrameDelta: e.renderedFrameDelta ?? 0,
+      activeRenderQuantumCount: e.activeRenderQuantumCount ?? 0,
+      audioShapeProbeEnabled: !0,
+      audioShapeProbeSilenceOnly: !0,
+      audioShapeProbeFrameCount: e.audioShapeProbeFrameCount ?? 0,
+      audioShapeProbeFrameDelta: e.audioShapeProbeFrameDelta ?? 0,
+      audioShapeProbeQuantumCount: e.audioShapeProbeQuantumCount ?? 0,
+      audioShapeProbePeakAbs: e.audioShapeProbePeakAbs ?? 0,
+      audioShapeProbeCompletedCount: e.audioShapeProbeCompletedCount ?? 0,
+      audioShapeProbeLastRenderAtMs: e.audioShapeProbeLastRenderAtMs ?? null,
+      audioShapeProbeLastFrequencyHz: e.audioShapeProbeLastFrequencyHz ?? null,
+      audioShapeProbeLastWorkletFrame: e.audioShapeProbeLastWorkletFrame ?? null,
+      parallelPilotMixEnabled: !0,
+      parallelPilotPreservesLegacyReference: !0,
+      parallelPilotRequiresShapeProof: !0,
+      parallelPilotGain: e.parallelPilotGain ?? NW,
+      parallelPilotGainDb: e.parallelPilotGainDb ?? E1e,
+      parallelPilotRequiredCompletedShapes: e.parallelPilotRequiredCompletedShapes ?? zI,
+      parallelPilotMutedFrameCount: e.parallelPilotMutedFrameCount ?? 0,
+      parallelPilotRenderFrameCount: e.parallelPilotRenderFrameCount ?? 0,
+      parallelPilotRenderFrameDelta: e.parallelPilotRenderFrameDelta ?? 0,
+      parallelPilotRenderQuantumCount: e.parallelPilotRenderQuantumCount ?? 0,
+      parallelPilotPeakAbs: e.parallelPilotPeakAbs ?? 0,
+      parallelPilotLastRenderAtMs: e.parallelPilotLastRenderAtMs ?? null,
+      parallelPilotLastWorkletFrame: e.parallelPilotLastWorkletFrame ?? null,
+      parallelPilotAutoMuteReason: e.parallelPilotAutoMuteReason ?? null,
+      parallelPilotRampGuardEnabled: !0,
+      parallelPilotRampGuardAttackFrames: e.parallelPilotRampGuardAttackFrames ?? OW,
+      parallelPilotRampGuardReleaseFrames: e.parallelPilotRampGuardReleaseFrames ?? _W,
+      parallelPilotRampGuardFrameCount: e.parallelPilotRampGuardFrameCount ?? 0,
+      parallelPilotRampGuardQuantumCount: e.parallelPilotRampGuardQuantumCount ?? 0,
+      parallelPilotRampGuardPeakGain: e.parallelPilotRampGuardPeakGain ?? 0,
+      parallelPilotRampGuardLastRenderAtMs: e.parallelPilotRampGuardLastRenderAtMs ?? null,
+      parallelPilotRampGuardLastWorkletFrame: e.parallelPilotRampGuardLastWorkletFrame ?? null,
+      voiceSpecMirrorAcceptedCount: e.voiceSpecMirrorAcceptedCount ?? 0,
+      voiceSpecMirrorRejectedCount: e.voiceSpecMirrorRejectedCount ?? 0,
+      lastVoiceSpecKind: e.lastVoiceSpecKind ?? null,
+      lastVoiceSpecId: e.lastVoiceSpecId ?? null,
+      lastVoiceSpecExactnessLevel: e.lastVoiceSpecExactnessLevel ?? null,
+      lastVoiceSpecMirrorAtMs: e.lastVoiceSpecMirrorAtMs ?? null,
+      synthFailoverCandidatePostedCount: e.synthFailoverCandidatePostedCount ?? 0,
+      synthFailoverCandidateAcceptedCount: e.synthFailoverCandidateAcceptedCount ?? 0,
+      synthFailoverCandidateRejectedCount: e.synthFailoverCandidateRejectedCount ?? 0,
+      synthFailoverRenderFrameCount: e.synthFailoverRenderFrameCount ?? 0,
+      synthFailoverRenderFrameDelta: e.synthFailoverRenderFrameDelta ?? 0,
+      synthFailoverRenderQuantumCount: e.synthFailoverRenderQuantumCount ?? 0,
+      synthFailoverPeakAbs: e.synthFailoverPeakAbs ?? 0,
+      synthFailoverLastRenderAtMs: e.synthFailoverLastRenderAtMs ?? null,
+      synthFailoverLastWorkletFrame: e.synthFailoverLastWorkletFrame ?? null,
+      synthFailoverLastSpecId: e.synthFailoverLastSpecId ?? null,
+      synthFailoverLastRejectReason: e.synthFailoverLastRejectReason ?? null,
+      synthFailoverCandidateGainScale: e.synthFailoverCandidateGainScale ?? 0,
+      synthFailoverLastQueuedVoiceCount: e.synthFailoverLastQueuedVoiceCount ?? 0,
+      synthFailoverVoicePoolMaxVoices: e.synthFailoverVoicePoolMaxVoices ?? Uw,
+      synthFailoverVoicePoolAllocatedCount: e.synthFailoverVoicePoolAllocatedCount ?? 0,
+      synthFailoverVoicePoolReusedCount: e.synthFailoverVoicePoolReusedCount ?? 0,
+      synthFailoverVoicePoolRecycledCount: e.synthFailoverVoicePoolRecycledCount ?? 0,
+      synthFailoverVoicePoolDisplacedCount: e.synthFailoverVoicePoolDisplacedCount ?? 0,
+      synthFailoverVoicePoolPriorityDisplacedCount:
+        e.synthFailoverVoicePoolPriorityDisplacedCount ?? 0,
+      synthFailoverVoicePoolLastDisplacedScore: e.synthFailoverVoicePoolLastDisplacedScore ?? null,
+      synthFailoverStealFadeTailQueuedCount: e.synthFailoverStealFadeTailQueuedCount ?? 0,
+      synthFailoverStealFadeTailDroppedCount: e.synthFailoverStealFadeTailDroppedCount ?? 0,
+      synthFailoverStealFadeTailRenderFrameCount: e.synthFailoverStealFadeTailRenderFrameCount ?? 0,
+      synthFailoverStealFadeTailMaxTails: e.synthFailoverStealFadeTailMaxTails ?? nS,
+      synthFailoverVoicePoolFreeCount: e.synthFailoverVoicePoolFreeCount ?? 0,
+      synthFailoverVoicePoolCompactionEnabled: !0,
+      synthFailoverVoicePoolPriorityDisplacementEnabled: !0,
+      synthFailoverLegacyDropOnly: !0,
+      sampleFailoverBlockedUntilBufferToken: !0,
+      sampleFailoverBlockedUntilHydratedToken: !0,
+      sampleRenderingDisabledUntilPilot: !1,
+      sampleFailoverPilotRendererEnabled: !0,
+      sampleFailoverPilotOneShotOnly: !0,
+      sampleFailoverPilotLoopDisabled: !0,
+      sampleFailoverCandidatePostedCount: e.sampleFailoverCandidatePostedCount ?? 0,
+      sampleFailoverCandidateAcceptedCount: e.sampleFailoverCandidateAcceptedCount ?? 0,
+      sampleFailoverCandidateRejectedCount: e.sampleFailoverCandidateRejectedCount ?? 0,
+      sampleFailoverLastSpecId: e.sampleFailoverLastSpecId ?? null,
+      sampleFailoverLastToken: e.sampleFailoverLastToken ?? null,
+      sampleFailoverLastRejectReason: e.sampleFailoverLastRejectReason ?? null,
+      sampleFailoverRenderingDisabledUntilPilot: !1,
+      sampleFailoverHydratedTokenRequired: !0,
+      sampleFailoverRenderFrameCount: e.sampleFailoverRenderFrameCount ?? 0,
+      sampleFailoverRenderFrameDelta: e.sampleFailoverRenderFrameDelta ?? 0,
+      sampleFailoverRenderQuantumCount: e.sampleFailoverRenderQuantumCount ?? 0,
+      sampleFailoverPeakAbs: e.sampleFailoverPeakAbs ?? 0,
+      sampleFailoverLastRenderAtMs: e.sampleFailoverLastRenderAtMs ?? null,
+      sampleFailoverLastWorkletFrame: e.sampleFailoverLastWorkletFrame ?? null,
+      sampleFailoverLastQueuedVoiceCount: e.sampleFailoverLastQueuedVoiceCount ?? 0,
+      sampleFailoverVoicePoolMaxVoices: e.sampleFailoverVoicePoolMaxVoices ?? Kw,
+      sampleFailoverVoicePoolAllocatedCount: e.sampleFailoverVoicePoolAllocatedCount ?? 0,
+      sampleFailoverVoicePoolReusedCount: e.sampleFailoverVoicePoolReusedCount ?? 0,
+      sampleFailoverVoicePoolRecycledCount: e.sampleFailoverVoicePoolRecycledCount ?? 0,
+      sampleFailoverVoicePoolDisplacedCount: e.sampleFailoverVoicePoolDisplacedCount ?? 0,
+      sampleFailoverVoicePoolPriorityDisplacedCount:
+        e.sampleFailoverVoicePoolPriorityDisplacedCount ?? 0,
+      sampleFailoverVoicePoolLastDisplacedScore:
+        e.sampleFailoverVoicePoolLastDisplacedScore ?? null,
+      sampleFailoverStealFadeTailQueuedCount: e.sampleFailoverStealFadeTailQueuedCount ?? 0,
+      sampleFailoverStealFadeTailDroppedCount: e.sampleFailoverStealFadeTailDroppedCount ?? 0,
+      sampleFailoverStealFadeTailRenderFrameCount:
+        e.sampleFailoverStealFadeTailRenderFrameCount ?? 0,
+      sampleFailoverStealFadeTailMaxTails: e.sampleFailoverStealFadeTailMaxTails ?? nS,
+      sampleFailoverVoicePoolFreeCount: e.sampleFailoverVoicePoolFreeCount ?? 0,
+      sampleFailoverVoicePoolCompactionEnabled: !0,
+      sampleFailoverVoicePoolPriorityDisplacementEnabled: !0,
+      processorRuntimeOwnershipEnabled: !0,
+      processorRuntimeLegacyReferencePreserved: !0,
+      processorRuntimeVoicePoolReusesExistingRenderer: !0,
+      processorRuntimeSynthVoicePostedCount: e.processorRuntimeSynthVoicePostedCount ?? 0,
+      processorRuntimeSampleVoicePostedCount: e.processorRuntimeSampleVoicePostedCount ?? 0,
+      processorRuntimeSynthVoiceAcceptedCount: e.processorRuntimeSynthVoiceAcceptedCount ?? 0,
+      processorRuntimeSampleVoiceAcceptedCount: e.processorRuntimeSampleVoiceAcceptedCount ?? 0,
+      processorRuntimeSynthVoiceRejectedCount: e.processorRuntimeSynthVoiceRejectedCount ?? 0,
+      processorRuntimeSampleVoiceRejectedCount: e.processorRuntimeSampleVoiceRejectedCount ?? 0,
+      processorRuntimeSegmentClockPulseAcceptedCount:
+        e.processorRuntimeSegmentClockPulseAcceptedCount ?? 0,
+      processorRuntimeApostropheSafeExtendAcceptedCount:
+        e.processorRuntimeApostropheSafeExtendAcceptedCount ?? 0,
+      processorRuntimeRenderFrameCount: e.processorRuntimeRenderFrameCount ?? 0,
+      processorRuntimeRenderFrameDelta: e.processorRuntimeRenderFrameDelta ?? 0,
+      processorRuntimeLastSourceIntent: e.processorRuntimeLastSourceIntent ?? null,
+      processorRuntimeLastLane: e.processorRuntimeLastLane ?? null,
+      processorRuntimeLastExtendPolicy: e.processorRuntimeLastExtendPolicy ?? null,
+      processorRuntimeLastVoiceSpecId: e.processorRuntimeLastVoiceSpecId ?? null,
+      processorRuntimeLastRejectReason: e.processorRuntimeLastRejectReason ?? null,
+      processorRuntimeActiveSynthVoices: e.processorRuntimeActiveSynthVoices ?? 0,
+      processorRuntimeActiveSampleVoices: e.processorRuntimeActiveSampleVoices ?? 0,
+      processorRuntimeQueuePressureApprox: e.processorRuntimeQueuePressureApprox ?? 0,
+      processorRuntimePressureState: e.processorRuntimePressureState ?? "clear",
+      processorRuntimeStolenVoiceCount: e.processorRuntimeStolenVoiceCount ?? 0,
+      processorRuntimeStealFadeTailPressure: e.processorRuntimeStealFadeTailPressure ?? 0,
+      processorOwnedHoldSchedulerEnabled: !0,
+      processorOwnedHoldGestureStartPostedCount: e.processorOwnedHoldGestureStartPostedCount ?? 0,
+      processorOwnedHoldGestureUpdatePostedCount: e.processorOwnedHoldGestureUpdatePostedCount ?? 0,
+      processorOwnedHoldGestureReleasePostedCount:
+        e.processorOwnedHoldGestureReleasePostedCount ?? 0,
+      processorOwnedHoldGestureStartAcceptedCount:
+        e.processorOwnedHoldGestureStartAcceptedCount ?? 0,
+      processorOwnedHoldGestureUpdateAcceptedCount:
+        e.processorOwnedHoldGestureUpdateAcceptedCount ?? 0,
+      processorOwnedHoldGestureReleaseAcceptedCount:
+        e.processorOwnedHoldGestureReleaseAcceptedCount ?? 0,
+      processorOwnedHoldGestureRejectedCount: e.processorOwnedHoldGestureRejectedCount ?? 0,
+      processorOwnedHoldGestureActiveCount: e.processorOwnedHoldGestureActiveCount ?? 0,
+      processorOwnedHoldSegmentPulseCount: e.processorOwnedHoldSegmentPulseCount ?? 0,
+      processorOwnedHoldSynthVoiceCreatedCount: e.processorOwnedHoldSynthVoiceCreatedCount ?? 0,
+      processorOwnedHoldSchedulerActive: e.processorOwnedHoldSchedulerActive ?? !1,
+      processorOwnedHoldLastGestureId: e.processorOwnedHoldLastGestureId ?? null,
+      processorOwnedHoldLastLane: e.processorOwnedHoldLastLane ?? null,
+      processorOwnedHoldLastSegmentsPerBar: e.processorOwnedHoldLastSegmentsPerBar ?? null,
+      processorOwnedHoldLastPitchHz: e.processorOwnedHoldLastPitchHz ?? null,
+      processorOwnedHoldLastRejectReason: e.processorOwnedHoldLastRejectReason ?? null,
+      sampleBufferTokenShadowPostedCount: e.sampleBufferTokenShadowPostedCount ?? 0,
+      sampleBufferTokenShadowAcceptedCount: e.sampleBufferTokenShadowAcceptedCount ?? 0,
+      sampleBufferTokenShadowRejectedCount: e.sampleBufferTokenShadowRejectedCount ?? 0,
+      sampleBufferTokenHydratedCount: e.sampleBufferTokenHydratedCount ?? 0,
+      sampleBufferLastToken: e.sampleBufferLastToken ?? null,
+      sampleBufferLastRejectReason: e.sampleBufferLastRejectReason ?? null,
+      sampleBufferLastFrameCount: e.sampleBufferLastFrameCount ?? 0,
+      sampleBufferLastChannelCount: e.sampleBufferLastChannelCount ?? 0,
+      lastAcceptedSequence: e.lastAcceptedSequence ?? 0,
+      lastPostedSequence: e.lastPostedSequence ?? 0,
+      lastRejectedReason: e.lastRejectedReason ?? null,
+      pendingIntentCount: e.pendingIntentCount ?? 0,
+      latestIntentReplacedCount: e.latestIntentReplacedCount ?? 0,
+      keepAliveConnected: e.keepAliveConnected ?? !1,
+      outputConnected: e.outputConnected ?? !1,
+      silentShadowOnly: !1,
+      preservesMainThreadReferencePath: !0,
+      fileOriginLikelyBlocked: e.fileOriginLikelyBlocked ?? B1e(),
+      detail: e.detail ?? null,
+      errorMessage: e.errorMessage ?? null
+    }
+  );
+}
+function On(e) {
+  return (typeof window < "u" && (window[zW] = e), e);
+}
+function D1e() {
+  if (typeof window > "u") return null;
+  const e = window[zW];
+  return e && typeof e == "object" ? e : null;
+}
+let i8 = 0,
+  s8 = 0,
+  l8 = 0,
+  c8 = 0,
+  u8 = 0,
+  d8 = 0,
+  m8 = 0,
+  p8 = 0,
+  h8 = 0,
+  f8 = 0,
+  g8 = 0,
+  b8 = 0,
+  y8 = 0;
+function N1e() {
+  return typeof performance < "u" && typeof performance.now == "function"
+    ? performance.now()
+    : Date.now();
+}

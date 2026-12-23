@@ -621,4 +621,20 @@ globalThis.__xenObserveResize=__xenObserveResize;
 globalThis.__xenSafeReadJsonStorage=__xenSafeReadJsonStorage;
 globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
-globalThis.__XenRuntimeHygiene=Object.freeze({addWorkletModule:__xenAddWorkletModule,runBlobWorker:__xenRunBlobWorker,observeElement:__xenObserveElement,observeNode:__xenObserveNode,observeResize:__xenObserveResize,safeReadJsonStorage:__xenSafeReadJsonStorage,safeWriteStorage:__xenSafeWriteStorage,storageAlerts:__xenStorageAlerts,notice:__xenNotice,roomBus:__xenRoomBus,visualClock:__xenVisualClock,audioSafety:__xenAudioSafety,contracts:__xenCoreContracts,focusArbitrator:__xenFocusArbitrator,audioContextRegistry:__xenAudioContextRegistry});
+globalThis.__XenRuntimeHygiene = Object.freeze({
+  addWorkletModule: __xenAddWorkletModule,
+  runBlobWorker: __xenRunBlobWorker,
+  observeElement: __xenObserveElement,
+  observeNode: __xenObserveNode,
+  observeResize: __xenObserveResize,
+  safeReadJsonStorage: __xenSafeReadJsonStorage,
+  safeWriteStorage: __xenSafeWriteStorage,
+  storageAlerts: __xenStorageAlerts,
+  notice: __xenNotice,
+  roomBus: __xenRoomBus,
+  visualClock: __xenVisualClock,
+  audioSafety: __xenAudioSafety,
+  contracts: __xenCoreContracts,
+  focusArbitrator: __xenFocusArbitrator,
+  audioContextRegistry: __xenAudioContextRegistry,
+});

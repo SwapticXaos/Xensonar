@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const c11=require('./helpers/load_section.cjs').readLiveVoiceRuntime();
 const runtime=fs.readFileSync(path.join(root,'src/runtime/instrument/10_entrophon_and_voice_control.js'),'utf8');
-const classStart=c11.indexOf('class r9{'),classEnd=c11.indexOf('function a9(',classStart);
+const classStart=c11.search(/class r9\s*\{/),classEnd=c11.indexOf('function a9(',classStart);
 assert(classStart>=0&&classEnd>classStart,'Expected C11 host class');
 const harness={sy:{Fence:'fence',End:'end',Cancel:'cancel'}, Set,Map,WeakMap,Uint8Array,Array,Number,Math,clearTimeout};
 vm.createContext(harness);

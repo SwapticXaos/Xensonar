@@ -437,6 +437,102 @@ function auditInternationalOnboarding() {
   };
 }
 
+/**
+ * Auditor 6: Source Readability & Dead-Code Hygiene Auditor
+ * Locks in cleaned, mathematically documented core DSP/runtime modules so they
+ * can never regress back into minified single-line walls of code or dead boot
+ * allocations, and reports live repository-wide readability health.
+ */
+function auditSourceReadability() {
+  const findings = [];
+  const lockedCleanCoreModules = [
+    { rel: 'src/forge/editor/03_synthetic_sound_engines.js', maxLineChars: 380 },
+    { rel: 'src/audio/02_rfl_worklet.js', maxLineChars: 380 },
+    { rel: 'src/audio/03_recorder_helpers.js', maxLineChars: 380 },
+    { rel: 'src/audio/07_governor_and_drums.js', maxLineChars: 380 },
+    { rel: 'src/runtime/instrument/01_voice_gradients_and_effects.js', maxLineChars: 380 },
+    { rel: 'src/rooms/02e_lab_donor_v2_analysis.js', maxLineChars: 380 },
+    { rel: 'src/startup/02_runtime_hygiene.js', maxLineChars: 380 },
+  ];
+
+  for (const spec of lockedCleanCoreModules) {
+    const abs = path.join(ROOT, spec.rel);
+    if (!fs.existsSync(abs)) {
+      findings.push(`Missing locked readable module: ${spec.rel}`);
+      continue;
+    }
+    const text = fs.readFileSync(abs, 'utf8');
+    const lines = text.split('\n');
+    let maxLen = 0;
+    let maxLineNum = 1;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i].length > maxLen) {
+        maxLen = lines[i].length;
+        maxLineNum = i + 1;
+      }
+    }
+    if (maxLen > spec.maxLineChars) {
+      findings.push(
+        `${spec.rel}:${maxLineNum} has line length ${maxLen} chars (limit ${spec.maxLineChars})`
+      );
+    }
+    if (!/\/\*\*/.test(text)) {
+      findings.push(`${spec.rel} is missing module/algorithm JSDoc documentation`);
+    }
+  }
+
+  // Ensure retired dead XRG boot table & discarded Ht(...) calls never return
+  const drumsSrc = fs.readFileSync(path.join(ROOT, 'src/audio/07_governor_and_drums.js'), 'utf8');
+  if (/\bxrg-governor-v1\b/.test(drumsSrc) || /\bHt\s*\(\s*["']sine["']/.test(drumsSrc)) {
+    findings.push('src/audio/07_governor_and_drums.js reintroduced retired XRG governor / dead Ht() boot calls');
+  }
+
+  // Compute live repo-wide readability telemetry (excluding vendor & embedded WASM blob)
+  const allSrc = walkSourceFiles(path.join(ROOT, 'src')).filter((abs) => {
+    const rel = relPath(abs);
+    return !rel.startsWith('src/vendor/') && rel !== 'src/audio/entrophon/01_wasm_asset.js';
+  });
+  const isEmbeddedPayloadLine = (line) => {
+    const t = line.trim();
+    if (t.length < 400) return false;
+    // Pure base64 / zlib stamp blobs, embedded WASM comment blocks, inline SVG literals, or inline Worklet/Worker source strings
+    if (/^\/\*XEN-FFT-WASM-BEGIN\b/.test(t)) return true;
+    if (/^["'][A-Za-z0-9+/=]{300,}["'],?$/.test(t)) return true;
+    if (/^["']<svg\b/.test(t)) return true;
+    if (/^(?:const|let|var)?\s*\w*\s*=?\s*["'`].*(?:AudioWorkletProcessor|registerProcessor|LIVE-TEMPO-01|__waveU|Object\.defineProperty|self\.onmessage)/.test(t)) return true;
+    return false;
+  };
+
+  let cleanFiles = 0;
+  let denseLegacyFiles = 0;
+  for (const abs of allSrc) {
+    const rel = relPath(abs);
+    const text = fs.readFileSync(abs, 'utf8');
+    const codeLines = text.split('\n').filter((l) => !isEmbeddedPayloadLine(l));
+    const codeBytes = codeLines.reduce((sum, l) => sum + Buffer.byteLength(l), 0);
+    const avgLen = codeBytes / Math.max(1, codeLines.length);
+    const maxLen = codeLines.reduce((m, l) => (l.length > m ? l.length : m), 0);
+    if (avgLen > 220 || maxLen > 1500) {
+      denseLegacyFiles += 1;
+      findings.push(
+        `${rel} has dense legacy JS code (avg ${Math.round(avgLen)} B/line, max code line ${maxLen} chars)`
+      );
+    } else {
+      cleanFiles += 1;
+    }
+  }
+
+  return {
+    id: 'source-readability',
+    title: 'Source Readability & Hygiene Auditor',
+    ok: findings.length === 0,
+    summary: findings.length === 0
+      ? `${lockedCleanCoreModules.length}/${lockedCleanCoreModules.length} locked core DSP/runtime modules clean (<= 380 chars/line); repo readability ${cleanFiles}/${allSrc.length} files (0 legacy dense remaining)`
+      : `${findings.length} readability/hygiene regression(s) found`,
+    findings,
+  };
+}
+
 function runAllAuditors() {
   const results = [
     auditRuntimeSafety(),
@@ -444,6 +540,7 @@ function runAllAuditors() {
     auditMonolithBudgets(),
     auditCompactDelivery(),
     auditInternationalOnboarding(),
+    auditSourceReadability(),
   ];
   const passed = results.filter((r) => r.ok).length;
   return {
@@ -481,5 +578,7 @@ module.exports = {
   auditMonolithBudgets,
   auditCompactDelivery,
   auditInternationalOnboarding,
+  auditSourceReadability,
   runAllAuditors,
 };
+

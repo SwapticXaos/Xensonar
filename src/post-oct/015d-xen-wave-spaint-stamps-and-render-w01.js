@@ -645,7 +645,47 @@
    bar.hidden=!open||(!spectral&&t!=='structure')||(t==='select'&&!this.session&&!this.layersOpen&&!hasArch);/* folds away while Select is active and nothing is open */
    bar.dataset.tool=t;
    this.toolNameEl.textContent=t==='select'?'Spectral edits':toolName(t);
-   this.brushModes.hidden=!is('brush');this.eraserModes.hidden=!is('eraser');this.morphModes.hidden=t!=='morph';if(this.morphAxes)this.morphAxes.hidden=t!=='morph';if(this.morphCrossSeg)this.morphCrossSeg.hidden=t!=='morph';if(this.starSpaceSeg)this.starSpaceSeg.hidden=t!=='morph'||!STAR_MODES.has(this.morphMode);if(this.morphQualSeg)this.morphQualSeg.hidden=t!=='morph';if(this.morphFormantBtn)this.morphFormantBtn.setAttribute('aria-pressed',String(!!this.morphFormant));if(this.morphStnBtn)this.morphStnBtn.setAttribute('aria-pressed',String(!!this.morphStn));{const ct=t==='clone',cl=ct&&this.cloneMode==='clone';this.cloneModes.hidden=!ct;this.cloneBlendSeg.hidden=!ct;this.cloneShapeSeg.hidden=!cl;this.cloneAlignSeg.hidden=!cl||this.cloneShape==='lasso';this.cloneAxisSeg.hidden=!cl;this.cloneSnapBtn.hidden=!cl||this.cloneAxis==='time';this.cloneSnapBtn.setAttribute('aria-pressed',String(this.cloneSnap))}this.gradSelect.hidden=t!=='gradient';if(t==='gradient')this.gradSelect.value=this.gradTool;this.vowelSeg.hidden=!is('formant');this.partialGroup.hidden=t!=='partial';if(this.liveGridGroup)this.liveGridGroup.hidden=t!=='livegrid';if(this.structureGroup)this.structureGroup.hidden=t!=='structure';this.fxGroup.hidden=!is('fx');if(this.extractGroup)this.extractGroup.hidden=t!=='donorExtract';this.donorGroup.hidden=!is('donor');this.rhythmGroup.hidden=!RHYTHM_TOOLS.has(t);if(!this.rhythmGroup.hidden)this.syncRhythm();if(t==='donorExtract')this.syncExtract();if(is('donor'))this.syncDonor();else this.syncDonorChainUI();if(t==='partial')this.syncPartials();if(t==='livegrid')this.refreshGridStatus?.();if(t==='structure')this.ed.syncStructureRibbon?.();this.phaseModes.hidden=!is('phase');this.stampGroup.hidden=t!=='stamp'&&t!=='timbre';this.stampGroup.dataset.mode=t;
+   this.brushModes.hidden = !is("brush");
+   this.eraserModes.hidden = !is("eraser");
+   this.morphModes.hidden = t !== "morph";
+   if (this.morphAxes) this.morphAxes.hidden = t !== "morph";
+   if (this.morphCrossSeg) this.morphCrossSeg.hidden = t !== "morph";
+   if (this.starSpaceSeg) this.starSpaceSeg.hidden = t !== "morph" || !STAR_MODES.has(this.morphMode);
+   if (this.morphQualSeg) this.morphQualSeg.hidden = t !== "morph";
+   if (this.morphFormantBtn)
+     this.morphFormantBtn.setAttribute("aria-pressed", String(!!this.morphFormant));
+   if (this.morphStnBtn) this.morphStnBtn.setAttribute("aria-pressed", String(!!this.morphStn));
+   {
+     const ct = t === "clone",
+       cl = ct && this.cloneMode === "clone";
+     this.cloneModes.hidden = !ct;
+     this.cloneBlendSeg.hidden = !ct;
+     this.cloneShapeSeg.hidden = !cl;
+     this.cloneAlignSeg.hidden = !cl || this.cloneShape === "lasso";
+     this.cloneAxisSeg.hidden = !cl;
+     this.cloneSnapBtn.hidden = !cl || this.cloneAxis === "time";
+     this.cloneSnapBtn.setAttribute("aria-pressed", String(this.cloneSnap));
+   }
+   this.gradSelect.hidden = t !== "gradient";
+   if (t === "gradient") this.gradSelect.value = this.gradTool;
+   this.vowelSeg.hidden = !is("formant");
+   this.partialGroup.hidden = t !== "partial";
+   if (this.liveGridGroup) this.liveGridGroup.hidden = t !== "livegrid";
+   if (this.structureGroup) this.structureGroup.hidden = t !== "structure";
+   this.fxGroup.hidden = !is("fx");
+   if (this.extractGroup) this.extractGroup.hidden = t !== "donorExtract";
+   this.donorGroup.hidden = !is("donor");
+   this.rhythmGroup.hidden = !RHYTHM_TOOLS.has(t);
+   if (!this.rhythmGroup.hidden) this.syncRhythm();
+   if (t === "donorExtract") this.syncExtract();
+   if (is("donor")) this.syncDonor();
+   else this.syncDonorChainUI();
+   if (t === "partial") this.syncPartials();
+   if (t === "livegrid") this.refreshGridStatus?.();
+   if (t === "structure") this.ed.syncStructureRibbon?.();
+   this.phaseModes.hidden = !is("phase");
+   this.stampGroup.hidden = t !== "stamp" && t !== "timbre";
+   this.stampGroup.dataset.mode = t;
    const tipT=TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient';this.tipGroup.hidden=!tipT;this.curveCanvas.hidden=!tipT||this.profile!=='custom';if(!this.curveCanvas.hidden)this.drawCurve();
    this.tipGroup.querySelectorAll('[data-xwe-tip]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xweTip===this.profile)));
    const show={size:!['stamp','select','line','partial','livegrid','donorExtract','structure'].includes(t),intensity:!['select','partial','livegrid','donorExtract','structure'].includes(t),soft:t==='stamp',hardness:TIP_TOOLS.has(t)||TIME_TIP_TOOLS.has(t)||t==='gradient',tone:t==='brush'||t==='line',partials:t==='harmonic',rolloff:t==='harmonic',density:t==='spray',roundness:TIP_TOOLS.has(t),angle:TIP_TOOLS.has(t),flow:AIR_TOOLS.has(t)};
