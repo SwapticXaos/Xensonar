@@ -1,0 +1,79 @@
+name: Snap Wave Editor baseline (existing artifact)
+
+on:
+  push:
+    branches: ['diagnostics/snap-wave-editor-playhead']
+    paths: ['.github/workflows/snap-wave-editor-baseline.yml', 'tools/snap/snap-wave-editor-playhead.js']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  playback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: xensonar-snap-preview-amd64
+          github-token: ${{ github.token }}
+          run-id: 51198397872
+          path: snap-artifact
+      - name: Install the exact confined preview
+        run: |
+          cd snap-artifact
+          sha256sum -c snap-sha256.txt
+          grep -Fx 'Built revision d448fe908a73d7151165c66b4ae07a167db85522' snap-build-source.txt
+          sudo snap install --dangerous ./*.snap
+          snap connections xensonar
+      - name: Measure playback at the system audio sink
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils xvfb xauth
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          systemctl --user show-environment >/dev/null
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
+          systemctl --user start pulseaudio.service
+          pactl info
+          pactl load-module module-null-sink sink_name=xensonar_ci rate=48000
+          pactl set-default-sink xensonar_ci
+          export PULSE_SINK=xensonar_ci
+          common="$HOME/snap/xensonar/common"
+          mkdir -p "$common"
+          cp tools/snap/snap-wave-editor-playhead.js "$common/ci-playback.js"
+          parec --raw --device=xensonar_ci.monitor --format=s16le --rate=48000 --channels=2 > playback.pcm &
+          capture=$!
+          (
+            while true; do
+              pactl list short sink-inputs
+              sleep 0.3
+            done
+          ) > pulse-streams.log 2>&1 &
+          poller=$!
+          trap 'kill "$capture" "$poller" 2>/dev/null || true' EXIT
+          status=0
+          export ELECTRON_ENABLE_LOGGING=1
+          XEN_DESKTOP_SELFTEST=1 XEN_DESKTOP_SELFTEST_SCRIPT="$common/ci-playback.js" \
+            timeout 90 xvfb-run -a snap run xensonar --enable-logging=stderr --vmodule=audio_manager*=2,pulse*=2 > playback.log 2>&1 || status=$?
+          kill "$capture" 2>/dev/null || true
+          wait "$capture" || true
+          cat playback.log
+          find /snap/xensonar/current/usr/lib -iname "*pulse*" -print
+          cat pulse-streams.log
+          wc -c playback.pcm
+          sudo journalctl -k --no-pager -g 'apparmor="DENIED".*xensonar' -n 25 || true
+          node tools/check_desktop_selftest.cjs snap/playback playback.log "$status"
+          python3 tools/snap/check-snap-playback.py playback.pcm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xensonar-wave-editor-baseline-log
+          path: |
+            playback.log
+            pulse-streams.log
+          if-no-files-found: ignore
