@@ -40,8 +40,9 @@ function loadCompoundLease() {
 function loadHostR9() {
   const liveSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const classicSrc = read('src/audio/05a_classic_synth_engine.js');
-  const start = liveSrc.indexOf('const PMe=');
-  const end = liveSrc.indexOf('function a9(', start);
+  const startMatch = liveSrc.match(/const\s+PMe\s*=\s*256/);
+  const start = startMatch ? startMatch.index : -1;
+  const end = start >= 0 ? liveSrc.indexOf('function a9(', start) : -1;
   assert.ok(start > 0 && end > start, 'r9 host block must exist in src/audio/05_live_voice_runtime.js');
   const box = {
     Math, Number, Array, Map, Set, WeakMap, Uint8Array, Uint32Array, Float64Array, Float32Array,
@@ -78,9 +79,10 @@ function loadHostR9() {
 
 test('T8 worklet source parses cleanly and stays 100% synced with reformed Classic Synth engine, host r9, and 128-slot messagePool', () => {
   const workletFile = require('./helpers/load_section.cjs').readEntrophonBackend();
-  const line1 = workletFile.split('\n').find((l) => /\bT8\s*=/.test(l)) || '';
+  const t8Match = workletFile.match(/const\s+T8\s*=\s*[\s\S]*?;\n(?=const\s+i9\b)/);
+  assert.ok(t8Match, 'const T8 worklet source declaration must exist');
   const box = {};
-  vm.runInNewContext(line1 + '\nglobalThis.__T8 = T8;', box);
+  vm.runInNewContext(t8Match[0] + '\nglobalThis.__T8 = T8;', box);
   assert.equal(typeof box.__T8, 'string');
   assert.doesNotThrow(() => new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentFrame', '__xenHoldClock', box.__T8));
 
@@ -95,8 +97,8 @@ test('T8 worklet source parses cleanly and stays 100% synced with reformed Class
   assert.match(box.__T8, /&&!\(!a&&isWave&&currentFrame-n<=Math\.round\(sampleRate\*\.12\)\)/);
 
   const liveSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
-  assert.match(liveSrc, /const PMe=256,IMe=384,nk=28,EMe=32;/);
-  assert.match(liveSrc, /new wMe\(o\.port,128\)/);
+  assert.match(liveSrc, /const\s+PMe\s*=\s*256\s*,\s*IMe\s*=\s*384\s*,\s*nk\s*=\s*28\s*,\s*EMe\s*=\s*32;/);
+  assert.match(liveSrc, /new\s+wMe\(\s*o\.port\s*,\s*128\s*\)/);
 
   const classicSrc = read('src/audio/05a_classic_synth_engine.js');
   assert.match(classicSrc, /CLEAN:\s*2,\s*GRADIENT:\s*4,\s*BODY:\s*2/);

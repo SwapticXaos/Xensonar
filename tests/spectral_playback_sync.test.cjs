@@ -399,19 +399,22 @@ test('endStroke bounds undoStack memory past 96 MB while keeping >= 6 undoable s
 
 test('audio-visual sync contracts are wired across WaveEditor, Forge Loop player, and Lab controls', () => {
   const waveUiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
-  const forgeUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'forge', 'editor', '07_composition_and_preview_ui.js'), 'utf8');
+  const forgeUiSrc =
+    fs.readFileSync(path.join(__dirname, '..', 'src', 'forge', 'editor', '07_composition_and_preview_ui.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(__dirname, '..', 'src', 'forge', 'editor', '07b_preview_controls_and_panels.js'), 'utf8');
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
 
   // 1) WaveEditor caches AudioBuffer by previewRev, awaits ensureRendered on Play and Preview FX, and supports live hot-swap
-  assert.match(waveUiSrc, /bc\.previewRev===previewRev/, 'WaveEditor preview cache must verify previewRev');
+  assert.match(waveUiSrc, /bc\.previewRev\s*===\s*previewRev/, 'WaveEditor preview cache must verify previewRev');
   assert.match(waveUiSrc, /this\.paint\?\.needsRender\?\.\(\)/, 'WaveEditor preview must check paint.needsRender()');
   assert.match(waveUiSrc, /await this\.paint\.ensureRendered\(\)/, 'WaveEditor preview & render must await paint.ensureRendered()');
   assert.match(waveUiSrc, /refreshPlayingSpectralPreview\(\)/, 'WaveEditor must expose refreshPlayingSpectralPreview()');
-  assert.match(waveUiSrc, /this\.paint\?\.previewChannels\?\.\(\)\)\|\|doc\.channels/, 'Offline Preview FX must process active spectral preview channels');
+  assert.match(waveUiSrc, /this\.paint\?\.previewChannels\?\.\(\)\)\s*\|\|\s*doc\.channels/, 'Offline Preview FX must process active spectral preview channels');
 
   // 2) Forge Loop player checks __specStateKey and listens for live spectral preview updates
-  assert.match(forgeUiSrc, /const sk=t\?\.__specStateKey\|\|''/, '__xenRawLoopBuffer must read __specStateKey');
-  assert.match(forgeUiSrc, /hit\.stateKey===sk/, '__xenRawLoopBuffer must key by stateKey');
+  assert.match(forgeUiSrc, /const\s+sk\s*=\s*t\?\.__specStateKey\s*\|\|\s*['"]['"]/, '__xenRawLoopBuffer must read __specStateKey');
+  assert.match(forgeUiSrc, /hit\.stateKey\s*===\s*sk/, '__xenRawLoopBuffer must key by stateKey');
   assert.match(forgeUiSrc, /refreshLoopAssetLive\s*=\s*function/, 'Forge loop controller must implement refreshLoopAssetLive');
   assert.match(forgeUiSrc, /xensonar:spectral-preview-updated/, 'Forge loop controller must subscribe to spectral-preview-updated');
 

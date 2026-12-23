@@ -334,7 +334,7 @@ test('partialDown protects selection on Alt/Shift miss and commits once on point
 
 test('Tve recorder preview playhead runs zero rAF ticks while paused and only ticks during playback', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'audio', '03_recorder.js'), 'utf8');
-  const m = src.match(/function Tve\(e\)\{[\s\S]*?\n\}|function Tve\(e\)\{[\s\S]*?recording-preview-playhead-raf-cancelled"\)\}\}/);
+  const m = src.match(/function\s+Tve\(e\)\s*\{[\s\S]*?recording-preview-playhead-raf-cancelled"\);\s*\};\s*\}/);
   assert.ok(m, 'Tve function should be present in 03_recorder.js');
 
   let rafCount = 0;

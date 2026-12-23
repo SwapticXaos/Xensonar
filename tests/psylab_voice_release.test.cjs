@@ -203,11 +203,11 @@ test('LiveHost.silence(lane) sends worklet allOff() and Zke/MPe harden sustain r
   );
 
   const wsSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8');
-  assert.match(wsSrc, /const cancel=\(\)=>\{setSustain\(!1\);setSwell\(!1\);setDamp\(!1\)\}/, 'Zke blur/visibility handler must cancel sustain');
-  assert.match(wsSrc, /const wasSustain=holds\.setSustainHoldActive\(false\)/, 'MPe releaseAll must clear sustain before allOff');
-  assert.match(wsSrc, /__XenPsyLab\.isSustaining\?\.\(\)===true/, 'Escape panic must fire even if owner.keys is empty while PsyLab sustain is latched');
-  assert.match(wsSrc, /else if\(result\.route==='momentary-hold-keydown'\)\{previous\.control=true/, 'Shift-modified sustain keydown must upgrade existing key ownership');
-  assert.match(wsSrc, /if\(!releaseOwned\(i\)&&Yw\(i\)\)/, 'unowned sustain keyup must still clear sustain hold');
+  assert.match(wsSrc, /const\s+cancel\s*=\s*\(\)\s*=>\s*\{\s*setSustain\(!1\);\s*setSwell\(!1\);\s*setDamp\(!1\);\s*\}/, 'Zke blur/visibility handler must cancel sustain');
+  assert.match(wsSrc, /const\s+wasSustain\s*=\s*holds\.setSustainHoldActive\(false\)/, 'MPe releaseAll must clear sustain before allOff');
+  assert.match(wsSrc, /__XenPsyLab\.isSustaining\?\.\(\)\s*===\s*true/, 'Escape panic must fire even if owner.keys is empty while PsyLab sustain is latched');
+  assert.match(wsSrc, /else\s+if\s*\(\s*result\.route\s*===\s*['"]momentary-hold-keydown['"]\s*\)\s*\{\s*previous\.control\s*=\s*true/, 'Shift-modified sustain keydown must upgrade existing key ownership');
+  assert.match(wsSrc, /if\s*\(\s*!releaseOwned\(i\)\s*&&\s*Yw\(i\)\s*\)/, 'unowned sustain keyup must still clear sustain hold');
 });
 
 test('User Guide & Controls displays Contact/Feedback/Paypal-Support always and Browser-Version link only on Desktop', () => {
@@ -218,7 +218,7 @@ test('User Guide & Controls displays Contact/Feedback/Paypal-Support always and 
   assert.ok(src.includes('https://swapticxaos.github.io/Xensonar/'), 'User Guide must include browser version URL');
   assert.match(
     src,
-    /const isDesktop=typeof window!=="undefined"&&window\.__XenDesktop\?\.isDesktop===true;[\s\S]*?isDesktop&&u\.jsxs\("div",\{"data-xen-desktop-browser-link":"true"/,
+    /const\s+isDesktop\s*=\s*typeof\s+window\s*!==\s*["']undefined["']\s*&&\s*window\.__XenDesktop\?\.isDesktop\s*===\s*true;[\s\S]*?isDesktop\s*&&\s*u\.jsxs\(\s*["']div["']\s*,\s*\{\s*["']data-xen-desktop-browser-link["']\s*:\s*["']true["']/,
     'Browser-Version link must be gated strictly on window.__XenDesktop?.isDesktop === true'
   );
   assert.ok(src.includes('window.__XenDesktop.openExternal(browserUrl)'), 'Desktop Browser-Version link should open via native openExternal bridge');

@@ -513,7 +513,10 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
   const liveVoice = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const holdResident = fs.readFileSync(path.join(ROOT, 'src/audio/hold_resident.js'), 'utf8');
   const roomShell = fs.readFileSync(path.join(ROOT, 'src/app/forge/01_room_shell.js'), 'utf8');
-  const workspace = fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8');
+  const workspace =
+    fs.readFileSync(path.join(ROOT, 'src/rhythm/04_workspace_and_transport.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(ROOT, 'src/rhythm/04b_drum_step_probability_and_scheduler.js'), 'utf8');
   const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
   const voiceBackend = require('./helpers/load_section.cjs').readEntrophonBackend();
   const voiceControl = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/10_entrophon_and_voice_control.js'), 'utf8');
@@ -559,23 +562,23 @@ test('C++ Desktop, Wave Editor VST3, & Live Room wiring invariants for MPE and S
 
   assert.match(liveVoice, /__XenSynthRegistry\.supportsHold/);
   assert.match(liveVoice, /__xenDirectSynthNote/);
-  assert.match(liveVoice, /__XenSynthRegistry\.stop\("wave","Enter"\)/);
-  assert.match(holdResident, /__XenSynthRegistry\.isDirectProvider\(preset\)/);
-  assert.match(roomShell, /__XenHoldPlanRuntime\.forHz\(Tt\.current,ct\)/);
-  assert.match(roomShell, /const __isPreview=Lt\?\.waveStarterPreview===true/);
+  assert.match(liveVoice, /__XenSynthRegistry\.stop\(\s*["']wave["']\s*,\s*["']Enter["']\s*\)/);
+  assert.match(holdResident, /__XenSynthRegistry\.isDirectProvider\(\s*preset\s*\)/);
+  assert.match(roomShell, /__XenHoldPlanRuntime\.forHz\(\s*Tt\.current\s*,\s*ct\s*\)/);
+  assert.match(roomShell, /const\s+__isPreview\s*=\s*Lt\?\.waveStarterPreview\s*===\s*true/);
   assert.match(workspace, /__XenSynthRegistry\.arrowKey\(\)/);
-  assert.match(workspace, /__XenSynthRegistry\.warm\('particle',e\.selectionId\)/);
+  assert.match(workspace, /__XenSynthRegistry\.warm\(\s*['"]particle['"]\s*,\s*e\.selectionId\s*\)/);
   assert.match(bassRack, /__xenChooseParticleSource/);
   assert.match(voiceBackend, /__XenSynthRegistry\.isDirectProvider/);
-  assert.match(voiceControl, /function __xenChooseParticleSource/);
+  assert.match(voiceControl, /function\s+__xenChooseParticleSource/);
   assert.match(voiceControl, /__XenSynthRegistry\.supportsHold/);
-  assert.match(holdStudio, /__XenSynthRegistry\.isDirectProvider\(preset\)/);
-  assert.match(effectMapping, /__XenPerformanceCatalog\.groups\(pool,role!=='particle',__XenPerformanceCatalog\.snapshot\(\)\[role\]\|\|\[\],role\)/);
+  assert.match(holdStudio, /__XenSynthRegistry\.isDirectProvider\(\s*preset\s*\)/);
+  assert.match(effectMapping, /__XenPerformanceCatalog\.groups\(\s*pool\s*,\s*role\s*!==\s*['"]particle['"]\s*,\s*__XenPerformanceCatalog\.snapshot\(\)\[role\]\s*\|\|\s*\[\]\s*,\s*role\s*\)/);
   assert.match(effectMapping, /__XenSynthRegistry\.canonicalId/);
   assert.match(effectMapping, /__XenSynthRegistry\?\.vst\?\.openEditor/);
-  assert.match(waveUi, /async savePreset\(\).*wp\.getState\(n\.vstStageKey\)/);
-  assert.match(liveVoice, /__XenSynthRegistry\.isDirectProvider\(sound,lane\)/);
-  assert.match(roomShell, /__XenSynthRegistry\.isDirectProvider\(__directSound,__directLane\)/);
+  assert.match(waveUi, /async\s+savePreset\(\)[\s\S]*?wp\.getState\(n\.vstStageKey\)/);
+  assert.match(liveVoice, /__XenSynthRegistry\.isDirectProvider\(\s*sound\s*,\s*lane\s*\)/);
+  assert.match(roomShell, /__XenSynthRegistry\.isDirectProvider\(\s*__directSound\s*,\s*__directLane\s*\)/);
   assert.match(roomShell, /__XenSynthRegistry\.setClassicDirectPilot\(/);
 });
 

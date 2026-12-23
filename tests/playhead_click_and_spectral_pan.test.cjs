@@ -8,9 +8,11 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 
 function loadPreviewEngine() {
-  const src = fs.readFileSync(path.join(ROOT, 'src/forge/editor/07_composition_and_preview_ui.js'), 'utf8');
-  const start = src.indexOf('const Jk=.05,Yb=.001');
-  const end = src.indexOf('const Id=new I6e,ZK=new Map;');
+  const src = fs.readFileSync(path.join(ROOT, 'src/forge/editor/07b_preview_controls_and_panels.js'), 'utf8');
+  const startMatch = src.match(/const\s+Jk\s*=\s*0?\.05\s*,\s*Yb\s*=\s*0?\.001/);
+  const endMatch = src.match(/const\s+Id\s*=\s*new\s+I6e(?:\(\))?\s*,\s*ZK\s*=\s*new\s+Map/);
+  const start = startMatch ? startMatch.index : -1;
+  const end = endMatch ? endMatch.index : -1;
   assert.ok(start > 0 && end > start, 'preview engine snippet found');
   const snippet = src.slice(start, end);
 
@@ -210,6 +212,7 @@ test('updateLoopRangeLive uses exact audio clock (not visual smoother) and prese
 });
 
 function loadSpectralEngine() {
+  const primSrc = fs.readFileSync(path.join(ROOT, 'src/audio/00_dsp_primitives.js'), 'utf8');
   const src = fs.readFileSync(path.join(ROOT, 'src/post-oct/015d-xen-wave-spectral-w01.js'), 'utf8');
   let nowMs = 1000;
   const rafs = [];
@@ -223,6 +226,7 @@ function loadSpectralEngine() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
+  vm.runInContext(primSrc, sandbox);
   vm.runInContext(src, sandbox);
   return {
     spec: sandbox.__XenWaveSpectral,
@@ -321,7 +325,7 @@ test('Patch 2 refinement: yDe resets Fractalia on null snapshot only when forge-
   const src = fs.readFileSync(path.join(ROOT, 'src/app/forge/04_profiles_and_body_models.js'), 'utf8');
   assert.match(
     src,
-    /if\(n\.fractaliaInstrument!=null\|\|\(typeof __xenLazyRuntime!=='undefined'&&__xenLazyRuntime\.isLoaded\('chunk','forge-fractalia'\)\)\)__Fractalia\.loadProject\(n\.fractaliaInstrument\?\?null\);/,
+    /if\s*\(\s*n\.fractaliaInstrument\s*!=\s*null\s*\|\|\s*\(typeof\s+__xenLazyRuntime\s*!==\s*['"]undefined['"]\s*&&\s*__xenLazyRuntime\.isLoaded\(\s*['"]chunk['"]\s*,\s*['"]forge-fractalia['"]\s*\)\)\s*\)\s*__Fractalia\.loadProject\(\s*n\.fractaliaInstrument\s*\?\?\s*null\s*\);/,
     'yDe must reset Fractalia on null snapshot when loaded while staying lazy on cold boot'
   );
 });

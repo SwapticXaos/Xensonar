@@ -692,8 +692,8 @@ test('Audio Scratchpad supports full Spectral Paint editing, workspace session i
   const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   assert.match(uiSrc, /data-xwe-scratch-from-stamp/, 'Scratchpad must expose Stamp → Pad button');
   assert.match(uiSrc, /data-xwe-scratch-to-stamp/, 'Scratchpad must expose Pad → Stamp button');
-  assert.match(uiSrc, /canvasOwners\.set\(this\.scratchCanvas,this\)/, 'Scratchpad canvas must register in canvasOwners for live spectral preview');
-  assert.match(uiSrc, /if\(this\.paint\?\.pointerDown\?\.\(event\)\)return;/, 'beginScratchPointer must delegate active Spectral Paint strokes to SpectralPaint');
+  assert.match(uiSrc, /canvasOwners\.set\(\s*this\.scratchCanvas\s*,\s*this\s*\)/, 'Scratchpad canvas must register in canvasOwners for live spectral preview');
+  assert.match(uiSrc, /if\s*\(\s*this\.paint\?\.pointerDown\?\.\(event\)\s*\)\s*return;/, 'beginScratchPointer must delegate active Spectral Paint strokes to SpectralPaint');
 
   sp.unmount();
 });

@@ -86,8 +86,8 @@ test('Quick Rack: tiles, mute switches, and lane tabs are wired to pointerdown',
   const src = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
   const uses = src.match(/\.\.\.__xenQuickPressProps\(/g) || [];
   assert.ok(uses.length >= 3, 'Quick Rack tiles, mute row, and lane tabs all use __xenQuickPressProps');
-  assert.match(src, /className:'xen-quick-tile'[\s\S]*?\.\.\.__xenQuickPressProps\(/);
-  assert.match(src, /'data-quick-mute':kind[\s\S]*?\.\.\.__xenQuickPressProps\(/);
+  assert.match(src, /className:\s*['"]xen-quick-tile['"][\s\S]*?\.\.\.__xenQuickPressProps\(/);
+  assert.match(src, /['"]data-quick-mute['"]:\s*kind[\s\S]*?\.\.\.__xenQuickPressProps\(/);
   assert.doesNotMatch(src, /Mixing Desk wieder ins Quick Rack/, 'residual German Quick Rack tooltip cleaned');
 });
 
@@ -161,11 +161,11 @@ test('Spectral Forge: Tempo, Bars, Counts use digit-slot editing; Segments unifi
   assert.match(css, /\.xen-digit\.is-active\{/);
 
   // Morph labels translated to English
-  assert.match(morph, /label:"Warp"/);
-  assert.match(morph, /label:"Bulge"/);
-  assert.match(morph, /label:"Pinch"/);
-  assert.match(morph, /label:"Swirl ↻"/);
-  assert.match(morph, /label:"Swirl ↺"/);
+  assert.match(morph, /label:\s*["']Warp["']/);
+  assert.match(morph, /label:\s*["']Bulge["']/);
+  assert.match(morph, /label:\s*["']Pinch["']/);
+  assert.match(morph, /label:\s*["']Swirl ↻["']/);
+  assert.match(morph, /label:\s*["']Swirl ↺["']/);
   assert.doesNotMatch(morph, /Verziehen|Woelben|Schrumpfen|Kreisel/);
 });
 
@@ -219,13 +219,13 @@ test('Multitrack and Live Room Tempo/Hz controls are unified onto __XenDigitInpu
   assert.match(mt, /'data-xmt-tempo-digits':'true'/);
   assert.match(mt, /commitOnBlurOrEnter:!0/);
 
-  assert.match(live, /["']data-xen-grid-base-digits["']:"true"/);
-  assert.match(live, /["']data-xen-live-tempo-digits["']:"true"/);
-  assert.match(live, /["']data-xen-tempo-ramp-to["']:!0/);
-  assert.match(live, /["']data-xen-take-bpm-digits["']:"true"/);
-  assert.match(live, /"data-xen-main-room-tempo":"true"/);
+  assert.match(live, /["']data-xen-grid-base-digits["']:\s*["']true["']/);
+  assert.match(live, /["']data-xen-live-tempo-digits["']:\s*["']true["']/);
+  assert.match(live, /["']data-xen-tempo-ramp-to["']:\s*(?:!0|true)/);
+  assert.match(live, /["']data-xen-take-bpm-digits["']:\s*["']true["']/);
+  assert.match(live, /["']data-xen-main-room-tempo["']:\s*["']true["']/);
 
-  assert.match(rf, /["']data-xen-tonal-anchor-digits["']:["']true["']/);
+  assert.match(rf, /["']data-xen-tonal-anchor-digits["']:\s*["']true["']/);
   assert.match(css, /\.xen-digit-sep/);
 });
 

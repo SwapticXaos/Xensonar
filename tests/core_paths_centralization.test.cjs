@@ -224,9 +224,9 @@ test('Centralized worker spawning & Wave Editor shared runCoreWorkerJob contract
   assert.match(eqCore, /__XenWorker\?\.spawn/, 'Equalizer fit worker routes through __XenWorker.spawn');
 
   const appRuntime = read('src/01_app_runtime.js');
-  assert.match(appRuntime, /__XenWorker\.spawn\(src,\{name:'xensonar-record-put'\}\)/, 'IndexedDB put worker routes through __XenWorker.spawn');
+  assert.match(appRuntime, /__XenWorker\.spawn\(\s*src\s*,\s*\{\s*name:\s*['"]xensonar-record-put['"]\s*\}\s*\)/, 'IndexedDB put worker routes through __XenWorker.spawn');
 
   const lab = require('./helpers/load_section.cjs').readLabRoom();
   assert.match(lab, /__XenWorker\?\.trackUrl\?\.\(scriptURL\)/, 'ForgeVoices worker URL tracked via __XenWorker.trackUrl');
-  assert.match(lab, /__XenWorker\.spawn\(code,\{name:'forge-pcm-view'\}\)/, 'Forge PCM measurement worker routes through __XenWorker.spawn');
+  assert.match(lab, /__XenWorker\.spawn\(\s*code\s*,\s*\{\s*name:\s*['"]forge-pcm-view['"]\s*\}\s*\)/, 'Forge PCM measurement worker routes through __XenWorker.spawn');
 });
