@@ -1,0 +1,27 @@
+name: Stable-grade Snap candidate (no publication)
+on:
+  push:
+    branches: ['distribution/ubuntu-snap-stable-candidate']
+    paths: ['snap/snapcraft.yaml','.github/workflows/snap-stable-candidate.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify-source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require only packaging grade and this workflow to differ from tested desktop
+        run: |
+          set -euo pipefail
+          base=751a75f47208a4e66cfc4fdd50560a594dd02e90
+          git diff --exit-code "$base" HEAD -- . ':!snap/snapcraft.yaml' ':!.github/workflows/snap-stable-candidate.yml'
+          git show "$base:snap/snapcraft.yaml" | sed 's/^grade: devel$/grade: stable/' > /tmp/expected-snapcraft.yaml
+          cmp /tmp/expected-snapcraft.yaml snap/snapcraft.yaml
+  package:
+    needs: verify-source
+    uses: ./.github/workflows/ubuntu-snap.yml
+    with:
+      desktop_run: '51210082586'
