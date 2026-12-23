@@ -14,8 +14,10 @@ const read=rel=>fs.readFileSync(path.join(root,rel),'utf8');
 
 function realAdmissionGate(){
   const source=read('src/runtime/01_instrument_state.js');
-  const start=source.indexOf('function sY(){'),end=source.indexOf('/* TS-MOD-11:',start);
-  const resolvedEnd=end>start?end:source.indexOf('const lY=',start);
+  const sm=source.match(/function\s+sY\s*\(\s*\)\s*\{/);
+  const start=sm?sm.index:-1;
+  const end=start>=0?source.indexOf('/* TS-MOD-11:',start):-1;
+  const resolvedEnd=end>start?end:(start>=0?source.slice(start).search(/const\s+lY\s*=/)+start:-1);
   assert(start>=0&&resolvedEnd>start,'real expressive admission gate must exist');
   const scope={Math,Number};vm.createContext(scope);
   vm.runInContext(source.slice(start,resolvedEnd)+';globalThis.makeGate=sY;',scope);
@@ -23,10 +25,9 @@ function realAdmissionGate(){
 }
 
 function materialWorkletCode(source){
-  // The embedded Worklet is the one-line string literal that registers xen-material-phase-v1.
-  const line=source.split('\n').find(l=>l.startsWith(' const code="')&&l.includes('xen-material-phase-v1'));
-  assert(line,'embedded material Worklet source must remain extractable');
-  return JSON.parse(line.slice(line.indexOf('"'),line.lastIndexOf('"')+1));
+  const m=source.match(/const\s+code\s*=\s*("(?:\\.|[^"\\])*xen-material-phase-v1(?:\\.|[^"\\])*")/);
+  assert(m,'embedded material Worklet source must remain extractable');
+  return JSON.parse(m[1]);
 }
 
 test('expressive wave bursts preserve the allowed 8/32ms, 96-ticket contract and recover after release',()=>{

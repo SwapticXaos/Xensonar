@@ -61,10 +61,12 @@ async function main(){
  // Integration wiring: the actual workspace importer starts the sample phase
  // before Donor and uses strict Sample Database read ports.
  const workspaceImporter=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
- assert.ok(workspaceImporter.includes("phases:__phaseOrderP23"));
- assert.ok(workspaceImporter.indexOf("execute('samples'")<workspaceImporter.indexOf("execute('donor'"));
- assert.ok(workspaceImporter.includes('readBlob:__xenP23SampleBlobStrict'));
- assert.ok(workspaceImporter.includes('verifyMapping(__sampleResultP23'));
+ assert.match(workspaceImporter,/phases:\s*__phaseOrderP23/);
+ const sIdx=workspaceImporter.search(/execute\(\s*["']samples["']/);
+ const dIdx=workspaceImporter.search(/execute\(\s*["']donor["']/);
+ assert.ok(sIdx>=0&&dIdx>sIdx);
+ assert.match(workspaceImporter,/readBlob:\s*__xenP23SampleBlobStrict/);
+ assert.match(workspaceImporter,/verifyMapping\(\s*__sampleResultP23/);
  // A checkpoint committed before Donor may be resumed WITHOUT invoking sample writer.
  const restartStorageMap=new Map();
  const restartStore={getItem:k=>restartStorageMap.get(k)??null,setItem:(k,v)=>restartStorageMap.set(k,v),removeItem:k=>restartStorageMap.delete(k)};

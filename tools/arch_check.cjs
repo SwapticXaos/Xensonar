@@ -490,7 +490,12 @@ function auditSourceReadability() {
   // Compute live repo-wide readability telemetry (excluding vendor & embedded WASM blob)
   const allSrc = walkSourceFiles(path.join(ROOT, 'src')).filter((abs) => {
     const rel = relPath(abs);
-    return !rel.startsWith('src/vendor/') && rel !== 'src/audio/entrophon/01_wasm_asset.js';
+    // Exclude vendor bundles, embedded WASM assets, and esbuild-generated Variante chunk (source TS: tools/variante/)
+    return (
+      !rel.startsWith('src/vendor/') &&
+      rel !== 'src/audio/entrophon/01_wasm_asset.js' &&
+      rel !== 'src/post-oct/035-xen-room-xenpolar.js'
+    );
   });
   const isEmbeddedPayloadLine = (line) => {
     const t = line.trim();

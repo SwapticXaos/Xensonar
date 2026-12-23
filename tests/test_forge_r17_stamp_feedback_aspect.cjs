@@ -27,7 +27,7 @@ assert.equal(tall.width,8);assert.equal(tall.height,16,'non-preset arbitrary sta
 const g=src.slice(src.indexOf('function JHe('),src.indexOf('function __createForgeMicCapture(',src.indexOf('function JHe(')));
 assert.match(g,/__forgePresetStampForTool\(preset\.stamp\)/,'selected preset must load shape-based raster');
 assert.match(g,/xen-stamp-check-stroke/,'mark must use a drawable stroke');
-assert.match(g,/setCheckSerial\(v=>v\+1\)/,'repeated selection must redraw the mark');
+assert.match(g,/setCheckSerial\(\s*\(?v\)?\s*=>\s*v\s*\+\s*1\s*\)/,'repeated selection must redraw the mark');
 assert.match(css,/\.xen-stamp-check-stroke\{[^}]*animation:/,'stroke draw animation missing');
 assert.match(css,/prefers-reduced-motion:\s*reduce/,'animation must honor reduced motion');
 console.log('PASS R17 stamp silhouette aspect, fidelity and animated check contract');

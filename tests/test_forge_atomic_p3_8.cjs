@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../src/app/forge/02_boot_and_workspace_tools.js'),'utf8');
-const extract=(start,end)=>{const i=source.indexOf(start);const j=source.indexOf(end,i+start.length);assert(i>=0&&j>i,start);return source.slice(i,j)};
-const projectsCode=extract('async function MFe(e){','const wFe='),stampsCode=extract('async function DFe(e){','class ph{');
+const extractFn=require('./helpers/extract_function.cjs');
+const projectsCode=extractFn(source,'MFe'),stampsCode=extractFn(source,'DFe');
 async function run(kind,mode,abort=false){
  const before=[{id:'old',name:'Old',updatedAt:1,createdAt:1}];
  const persisted=new Map(before.map(x=>[x.id,x]));let snapshotCount=0,attempted=0,txs=0;

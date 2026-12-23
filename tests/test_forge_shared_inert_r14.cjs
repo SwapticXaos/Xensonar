@@ -5,9 +5,9 @@ const lab=require('./helpers/load_section.cjs').readLabRoom();
 const idle=fs.readFileSync('src/rooms/00_empty_audio_p32.js','utf8');
 const rack=fs.readFileSync('src/rooms/00_forge_rack_presentation.js','utf8');
 const css=fs.readFileSync('styles/areas/040_xen-p9-m9-cockpit-canonical.css','utf8');
-assert.match(lab,/const __forgeSharedControls=u\.jsxs\(/,'single shared live rack and NAME render tree must exist');
-assert.match(lab,/controls:__forgeSharedControls/,'first-contact must receive SAME React controls tree');
-assert(lab.includes('controlsPortalTarget?ao.createPortal(__forgeSharedControls,controlsPortalTarget):__forgeSharedControls]}):u.jsx(__XenForgeNoAudioP32'), 'loaded view must render same controls tree');
+assert.match(lab,/const\s+__forgeSharedControls\s*=\s*u\.jsxs\(/,'single shared live rack and NAME render tree must exist');
+assert.match(lab,/controls:\s*__forgeSharedControls/,'first-contact must receive SAME React controls tree');
+assert.match(lab,/controlsPortalTarget\s*\?\s*ao\.createPortal\(__forgeSharedControls,\s*controlsPortalTarget\)\s*:\s*__forgeSharedControls\s*\]\s*\}\s*\)\s*:\s*u\.jsx\(__XenForgeNoAudioP32/, 'loaded view must render same controls tree');
 assert.match(idle,/function __XenForgeNoAudioP32\(\{onImport,disabled=false,controls(?:,controlsPortalTarget=null,waveFirst=false)?\}\)/,'idle stage receives controls from active owner');
 assert.match(idle,/controls\);/,'idle stage renders supplied controls');
 assert.doesNotMatch(idle,/__ForgeRackInactivePreview|xen-p33-name-dummy|xen-forge-name-word|xen-forge-quick-field/,'idle stage must not recreate NAME and rack markup');
@@ -17,9 +17,9 @@ assert.doesNotMatch(css,/\.xen-p33-name-dummy|\.xen-p33-inactive-tile/,'no aband
 assert.match(idle,/el\.inert=true/,'idle rack controls must be inert even if new actions are added');
 assert.match(idle,/MutationObserver/,'controls added later are made inert too');
 assert.match(idle,/xen-forge-upper-triangle,\.xen-forge-up-triangle/,'only the scroll helpers UP / UPPER stay active');
-assert.match(lab,/disabled:!E\|\|T\|\|__micBusy/,'carrier cannot activate without source');
-assert.match(lab,/disabled:!E\|\|!F\|\|T/,'export action cannot activate without source');
-assert.match(lab,/value:oe,onChange:qe=>ue\(qe\.target\.value\),disabled:!E/,'shared input is disabled in no-audio mode');
+assert.match(lab,/disabled:\s*!E\s*\|\|\s*T\s*\|\|\s*__micBusy/,'carrier cannot activate without source');
+assert.match(lab,/disabled:\s*!E\s*\|\|\s*!F\s*\|\|\s*T/,'export action cannot activate without source');
+assert.match(lab,/value:\s*oe,\s*onChange:\s*\(?qe\)?\s*=>\s*ue\(qe\.target\.value\),\s*disabled:\s*!E/,'shared input is disabled in no-audio mode');
 console.log('PASS: R14 one owner for both states; no separate dummy layout, no active idle controls');
 
 // Render the real first-contact component with a React-compatible lightweight

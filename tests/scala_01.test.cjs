@@ -1,7 +1,7 @@
 // SCALA-01: .scl import/export adapter on the Grid library owner. Parser follows the Scala format: '!' comments, description line,
 // note count, then pitches (cents with a dot, ratios a/b or integers); 1/1 implied; the last pitch is the period.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'..','src/myzel/01_effect_mapping.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readMyzel();
 function cut(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i,a);return src.slice(i,j)}
 const body=cut('function __xenScalaCents(','async function Zoe(');
 const saved=[];

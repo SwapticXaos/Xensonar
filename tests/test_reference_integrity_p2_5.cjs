@@ -47,6 +47,7 @@ assert(source.includes('__XenReferenceIntegrityP25.inspect('),'actual import mus
 assert(source.includes('__XenReferenceIntegrityP25.assertSafe('),'actual import must fail closed');
 const start=source.indexOf('async function _Q(e)');
 const safety=source.indexOf('__XenReferenceIntegrityP25.assertSafe(',start);
-const firstWrite=source.indexOf('NLe({records:o,mode:e.mode})',start);
+const fwMatch=source.slice(start).match(/NLe\(\{\s*records:\s*o\s*,\s*mode:\s*e\.mode\s*\}\)/);
+const firstWrite=fwMatch?start+fwMatch.index:-1;
 assert(safety>start && safety<firstWrite,'reference preflight must precede first legacy workspace write');
 console.log('P2.5 PASS: referenced sample graph, replace/differential/merge semantics, local risk inventory, early fail-closed wiring');

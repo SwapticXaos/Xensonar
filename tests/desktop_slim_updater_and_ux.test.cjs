@@ -209,7 +209,7 @@ test('crackle-free audio & cross-platform driver harmony contracts across C++, E
   assert.match(bridgeJs, /const MAX_PCM_IN_FLIGHT = 1;/);
   assert.match(bridgeJs, /onAvailable: fn => on\('updateAvailable', fn\)/);
   assert.match(bridgeJs, /onApplied: fn => on\('updateApplied', fn\)/);
-  assert.match(waveUiJs, /const wasCold=!this\.audioContext\|\|this\.audioContext\.state!=='running';if\(!this\.ensureAudioContext\(\)\)throw new Error\('AudioContext unavailable'\);await this\.audioContext\.resume\(\);/);
+  assert.match(waveUiJs, /const\s+wasCold\s*=\s*!this\.audioContext\s*\|\|\s*this\.audioContext\.state\s*!==\s*['"]running['"];\s*if\s*\(\s*!this\.ensureAudioContext\(\)\s*\)\s*throw\s+new\s+Error\(\s*['"]AudioContext unavailable['"]\s*\);\s*await\s+this\.audioContext\.resume\(\);/);
 });
 
 test('Linux beginner installer, launcher preflight/fallback, README, Windows Inno Setup & desktop.yml contracts', () => {

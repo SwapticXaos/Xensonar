@@ -11,11 +11,18 @@ const PREVIEW_SRC = fs.readFileSync(path.join(ROOT, 'src/app/forge/07_preview_ca
 const LAB_SRC = require('./helpers/load_section.cjs').readLabRoom();
 
 function extractSlice(src, startMarker, endMarker) {
-  const start = src.indexOf(startMarker);
-  assert.notEqual(start, -1, `start marker not found: ${startMarker}`);
-  const end = src.indexOf(endMarker, start);
-  assert.notEqual(end, -1, `end marker not found: ${endMarker}`);
-  return src.slice(start, end);
+  const flex = (s) => new RegExp(
+    s.trim()
+     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+     .replace(/\\([(){}[\]])/g, '\\s*\\$1\\s*')
+     .replace(/([=,:;])/g, '\\s*$1\\s*')
+     .replace(/\s+/g, '\\s*')
+  );
+  const sm = src.match(flex(startMarker));
+  assert.ok(sm, `start marker not found: ${startMarker}`);
+  const em = src.slice(sm.index).match(flex(endMarker));
+  assert.ok(em, `end marker not found: ${endMarker}`);
+  return src.slice(sm.index, sm.index + em.index);
 }
 
 class FakeGrid {
@@ -54,8 +61,8 @@ class FakeAudioBuffer {
 function loadHashAndPlanEnv() {
   const snippet = extractSlice(
     STATE_SRC,
-    'BO=(e,t)=>',
-    'const xB="spectral-forge-donor-preview'
+    'BO = (e, t) =>',
+    'const xB = "spectral-forge-donor-preview'
   );
   const ctx = {
     ph: FakeGrid,

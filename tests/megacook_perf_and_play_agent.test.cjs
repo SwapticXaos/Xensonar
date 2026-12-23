@@ -9,15 +9,16 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Upgrade A: Live Room O2e uses cached agent label sprites, disabled batching, and cached snap/active gradients', () => {
   const src = read('src/rhythm/03_live_drum_bodies.js');
-  assert.match(src, /const __xenAgentHueCache=\{sig:'',hues:\[\]\},__xenAgentLabelCache=new Map\(\);/);
-  assert.match(src, /function __xenAgentLabelSprite\(label,key,fillStyle\)/);
-  assert.match(src, /__xenAgentLabelCache\.size>512\)\s*__xenAgentLabelCache\.clear\(\)/);
-  assert.match(src, /function __xenSnapLineGrad\(ctx,vr,B,Y\)/);
-  assert.match(src, /if\(H\)\{t\.strokeStyle=__xenSnapLineGrad\(t,vr,B,E\*O\)\}/);
-  assert.match(src, /if\(gc\.activeKey!==len\|\|!gc\.activeGrad\)/);
+  assert.match(src, /const\s+__xenAgentHueCache\s*=\s*\{\s*sig:\s*["']["']\s*,\s*hues:\s*\[\]\s*\}\s*,\s*__xenAgentLabelCache\s*=\s*new\s+Map\(\);/);
+  assert.match(src, /function\s+__xenAgentLabelSprite\(\s*label\s*,\s*key\s*,\s*fillStyle\s*\)/);
+  assert.match(src, /__xenAgentLabelCache\.size\s*>\s*512\s*\)\s*__xenAgentLabelCache\.clear\(\)/);
+  assert.match(src, /function\s+__xenSnapLineGrad\(\s*ctx\s*,\s*vr\s*,\s*B\s*,\s*Y\s*\)/);
+  assert.match(src, /if\s*\(\s*H\s*\)\s*\{\s*t\.strokeStyle\s*=\s*__xenSnapLineGrad\(\s*t\s*,\s*vr\s*,\s*B\s*,\s*E\s*\*\s*O\s*\);?\s*\}/);
+  assert.match(src, /if\s*\(\s*gc\.activeKey\s*!==\s*len\s*\|\|\s*!gc\.activeGrad\s*\)/);
 
   // Ensure O2e draws cached sprite via drawImage when document is available (0 hot-path fillText)
-  const fnStart = src.indexOf('const __xenAgentHueCache=');
+  const fnMatch = src.match(/const\s+__xenAgentHueCache\s*=/);
+  const fnStart = fnMatch ? fnMatch.index : -1;
   const fnEnd = src.indexOf('function _2e(e)');
   assert.ok(fnStart > 0 && fnEnd > fnStart);
   const snippet = src.slice(fnStart, fnEnd);
@@ -108,12 +109,12 @@ test('Upgrade C: Hold playhead highlight rAF is event-driven via __XenHoldPlayhe
   const voice = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const hold = read('src/runtime/instrument/09b_sample_clock_and_hold.js');
 
-  assert.match(mon, /const __xenHoldPlayheadListeners=new Set\(\);/);
-  assert.match(mon, /subscribe\(fn\)\{__xenHoldPlayheadListeners\.add\(fn\)/);
-  assert.match(mon, /notify\(\)\{if\(!__xenHoldPlayheadListeners\.size\)return;/);
-  assert.match(voice, /__ph\.serial\+\+;__ph\.notify\?\.\(\)/);
-  assert.match(hold, /const unsub=__XenHoldPlayhead\.subscribe\(wake\);/);
-  assert.match(hold, /const tick=\(\)=>\{raf=0;/, 'tick must clear raf=0 and only reschedule while active');
+  assert.match(mon, /const\s+__xenHoldPlayheadListeners\s*=\s*new\s+Set\(\);/);
+  assert.match(mon, /subscribe\(\s*fn\s*\)\s*\{\s*__xenHoldPlayheadListeners\.add\(\s*fn\s*\)/);
+  assert.match(mon, /notify\(\)\s*\{\s*if\s*\(\s*!__xenHoldPlayheadListeners\.size\s*\)\s*return;/);
+  assert.match(voice, /__ph\.serial\+\+;\s*__ph\.notify\?\.\(\)/);
+  assert.match(hold, /const\s+unsub\s*=\s*__XenHoldPlayhead\.subscribe\(\s*wake\s*\);/);
+  assert.match(hold, /const\s+tick\s*=\s*\(\)\s*=>\s*\{\s*raf\s*=\s*0;/, 'tick must clear raf=0 and only reschedule while active');
 });
 
 test('Upgrade D: PsyLab caches padGeometry and pre-renders keycap labels into an offscreen strip', () => {

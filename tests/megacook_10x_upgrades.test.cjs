@@ -84,9 +84,10 @@ test('MegaCook Wave 3: DrumVoices single-voice multi-out fanout writes bit-ident
 });
 
 test('MegaCook Wave 3: O(1) CPe.resolveBuckets matches full-scan rfe across multi-bar grids and micro-offsets', () => {
-  const src = read('src/rhythm/04_workspace_and_transport.js');
+  const src = read('src/rhythm/04b_drum_step_probability_and_scheduler.js');
   const cpeIdx = src.indexOf('function CPe(');
-  const kpeIdx = src.indexOf('const kPe=CPe()', cpeIdx);
+  const kpeMatch = cpeIdx >= 0 ? src.slice(cpeIdx).match(/const\s+kPe\s*=\s*CPe\(\)/) : null;
+  const kpeIdx = kpeMatch ? cpeIdx + kpeMatch.index : -1;
   assert.ok(cpeIdx >= 0 && kpeIdx > cpeIdx, 'CPe definition not found');
 
   const events = [
@@ -154,19 +155,19 @@ test('MegaCook Wave 3: Desktop COI+SAB fast path unlocks tight __entLeadFrames w
 
 test('MegaCook Wave 3: Magic-byte detection routes untagged lossless/OGG buffers to Desktop C++20 decodeAudio', async () => {
   const src = read('src/audio/00_dsp_primitives.js');
-  assert.match(src, /tag === 'RIFF' \|\| tag === 'RF64' \|\| tag === 'fLaC' \|\| tag === 'FORM' \|\| tag === 'OggS'/);
+  assert.match(src, /tag\s*===\s*["']RIFF["']\s*\|\|\s*tag\s*===\s*["']RF64["']\s*\|\|\s*tag\s*===\s*["']fLaC["']\s*\|\|\s*tag\s*===\s*["']FORM["']\s*\|\|\s*tag\s*===\s*["']OggS["']/);
 
   const flacSpool = read('src/audio/03c_flac_stream_spool.js');
   assert.match(flacSpool, /__xenTryNativeFlacEncode/);
-  assert.match(flacSpool, /storage:'native-cpp-libflac'/);
+  assert.match(flacSpool, /storage:\s*['"]native-cpp-libflac['"]/);
 });
 
 test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Field, Nodal & XenPolar 10x contracts', () => {
   const lab = require('./helpers/load_section.cjs').readLabRoom();
-  assert.match(lab, /needsVisibility\?be\.renderVersion:0/, 'r4e must not subscribe to renderVersion in Hear/Legacy modes');
-  assert.match(lab, /function _5e\([^)]*\)\{const ref=P\.useRef\(null\);[\s\S]{0,240}pe\.subscribe\(apply\)/, '_5e must update playhead via DOM ref + pe.subscribe rather than React state');
+  assert.match(lab, /needsVisibility\s*\?\s*be\.renderVersion\s*:\s*0/, 'r4e must not subscribe to renderVersion in Hear/Legacy modes');
+  assert.match(lab, /function\s+_5e\([\s\S]{0,80}?\)\s*\{\s*const\s+ref\s*=\s*P\.useRef\(\s*null\s*\);[\s\S]{0,420}pe\.subscribe\(\s*apply\s*\)/, '_5e must update playhead via DOM ref + pe.subscribe rather than React state');
   assert.match(lab, /function __F3564CarrierMiniature[\s\S]{0,4500}pe\.subscribe/, '__F3564CarrierMiniature must use throttled pe.subscribe');
-  assert.doesNotMatch(lab.slice(lab.indexOf('function __xenDrawTaktPreview'), lab.indexOf('function __xenDrawTaktPreview') + 1200), /shadowBlur=/, '__xenDrawTaktPreview must not use shadowBlur');
+  assert.doesNotMatch(lab.slice(lab.indexOf('function __xenDrawTaktPreview'), lab.indexOf('function __xenDrawTaktPreview') + 1200), /shadowBlur\s*=/, '__xenDrawTaktPreview must not use shadowBlur');
 
   const preview = read('src/app/forge/07_preview_cache_and_controls.js');
   assert.match(preview, /_kBLut/, '__F33NativeFrame must use precomputed 256-entry LUT');
@@ -186,7 +187,7 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
     'renderNow must select the native path before preparing JS field copies and keep copies inside the fallback');
 
   const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
-  assert.match(waveUi, /cachedCanvasRect\(canvas\)\{/, 'wave-ui must cache canvas bounding rect');
+  assert.match(waveUi, /cachedCanvasRect\(canvas\)\s*\{/, 'wave-ui must cache canvas bounding rect');
   assert.doesNotMatch(waveUi.slice(waveUi.indexOf('function drawStereo'), waveUi.indexOf('function drawStereo') + 1500), /shadowBlur/, 'drawStereo must not use shadowBlur');
 
   const shell = read('src/app/forge/01_room_shell.js');
@@ -197,7 +198,8 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
 
   const bassRack = require('./helpers/load_section.cjs').readBassAndRack();
   assert.match(bassRack, /scaleX\(/, '__xenBassDuckPanel must use GPU transform scaleX');
-  const dueIdx = bassRack.indexOf('const onCanvasMouseDown=');
+  const dueM = bassRack.match(/const\s+onCanvasMouseDown\s*=/);
+  const dueIdx = dueM ? dueM.index : -1;
   if (dueIdx >= 0) {
     const dueSlice = bassRack.slice(dueIdx, dueIdx + 600);
     assert.ok(dueSlice.indexOf('spawnNexusRipple') < dueSlice.indexOf('blur()'), 'Playing field mousedown must be audio-first before blur()');
@@ -212,11 +214,11 @@ test('MegaCook Waves 1-2: Spectral Forge, Spectral Paint, Root REe, Playing Fiel
   assert.match(polar, /_gridCacheCanvas/, 'XenPolar must cache static grid on offscreen canvas');
 
   // Forge zero-churn brush drag contracts
-  assert.match(lab, /function __ForgeHeaderPitch\(\)\{[\s\S]{0,900}store\.subscribe\(apply\)/, '__ForgeHeaderPitch must update DOM refs directly without React commits on pointermove');
-  assert.match(lab, /function __ForgeBottomStatus\(\)\{[\s\S]{0,1200}store\.subscribe\(apply\)/, '__ForgeBottomStatus must update DOM ref directly without React commits');
+  assert.match(lab, /function\s+__ForgeHeaderPitch\(\)\s*\{[\s\S]{0,1200}store\.subscribe\(\s*apply\s*\)/, '__ForgeHeaderPitch must update DOM refs directly without React commits on pointermove');
+  assert.match(lab, /function\s+__ForgeBottomStatus\(\)\s*\{[\s\S]{0,1500}store\.subscribe\(\s*apply\s*\)/, '__ForgeBottomStatus must update DOM ref directly without React commits');
   const forgeState = read('src/app/forge/05_forge_state_and_analysis.js');
-  assert.match(forgeState, /stop\(\)\{const idlePhase=e\.model\?"ready":"missing",idleProg=e\.preparedFigureKey\?1:0;if\(!pending&&!a/, 'Vt.stop() must be a no-op when already idle');
-  const previewUi = read('src/forge/editor/07_composition_and_preview_ui.js');
+  assert.match(forgeState, /stop\(\)\s*\{\s*const\s+idlePhase\s*=\s*e\.model\s*\?\s*"ready"\s*:\s*"missing"\s*,\s*idleProg\s*=\s*e\.preparedFigureKey\s*\?\s*1\s*:\s*0;\s*if\s*\(\s*!pending\s*&&\s*!a/, 'Vt.stop() must be a no-op when already idle');
+  const previewUi = read('src/forge/editor/07_composition_and_preview_ui.js') + '\n' + read('src/forge/editor/07b_preview_controls_and_panels.js');
   assert.match(previewUi, /__setDebouncedRev/, 'Forge transport UI must debounce renderVersion during brush strokes');
-  assert.match(previewUi, /__transportRef\.current=/, '__ForgeTransportAccess.attach must stay ref-stable');
+  assert.match(previewUi, /__transportRef\.current\s*=/, '__ForgeTransportAccess.attach must stay ref-stable');
 });

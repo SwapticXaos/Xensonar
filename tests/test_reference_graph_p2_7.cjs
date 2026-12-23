@@ -44,7 +44,8 @@ assert.throws(()=>graph.inspect({archive:{...archive,drumConfigLibrary:{entries:
 const app=read('src/app/forge/03_spectral_grid_and_archives.js');
 const begin=app.indexOf('async function _Q(e)');
 const guard=app.indexOf('__XenReferenceGraphP27.inspect(',begin);
-const firstWrite=app.indexOf('NLe({records:o,mode:e.mode})',begin);
+const fwMatch=app.slice(begin).match(/NLe\(\{\s*records:\s*o\s*,\s*mode:\s*e\.mode\s*\}\)/);
+const firstWrite=fwMatch?begin+fwMatch.index:-1;
 assert(guard>begin&&guard<firstWrite,'new read-only graph check must precede workspace writes');
 const manifest=JSON.parse(read('source-manifest.json'));
 const files=manifest.sources.flatMap(v=>v.files);

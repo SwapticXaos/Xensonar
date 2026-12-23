@@ -42,7 +42,7 @@ function readCanonicalRoom() {
 
 function getSpaintMainFiles() {
   return getSectionFiles('js-015d2-xen-chunk-wave-spaint').filter(
-    (rel) => /015d-xen-wave-spaint-(w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01)\.js$/.test(rel)
+    (rel) => /015d-xen-wave-spaint-(w01|ui-controls-w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01)\.js$/.test(rel)
   );
 }
 
@@ -118,6 +118,15 @@ function readTimingAndAdmission(separator = '\n') {
     .join(separator);
 }
 
+function readMyzel(separator = '\n') {
+  return [
+    'src/myzel/01_effect_mapping.js',
+    'src/myzel/01b_resonance_hud_and_loop_bridge.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
 function readMultitrackRoom() {
   return readSection('js-020b-xen-room-multitrack');
 }
@@ -143,6 +152,7 @@ module.exports = {
   readLiveVoiceRuntime,
   readQuickMenuCore,
   readTimingAndAdmission,
+  readMyzel,
   readMultitrackRoom,
   readSpaintChunk,
 };

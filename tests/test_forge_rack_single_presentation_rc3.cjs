@@ -11,8 +11,8 @@ const ids=['load','repair','apply','extract','play','material','pink','root','sa
 for(const id of ids)assert(src.includes(`${id}:`),`missing canonical presentation identity ${id}`);
 assert(src.includes('function __ForgeRackRows('),'one owner of rack row DOM');
 assert(!src.includes('__ForgeRackInactivePreview'),'shadow action factory is eliminated');
-assert(lab.includes('const __forgeSharedControls=u.jsxs('),'live controls assembled once');
-assert(empty.includes('},controls);') && lab.includes('controls:__forgeSharedControls'),'no-audio uses real action JSX and name band');
+assert(/const\s+__forgeSharedControls\s*=\s*u\.jsxs\(/.test(lab),'live controls assembled once');
+assert(empty.includes('},controls);') && /controls:\s*__forgeSharedControls/.test(lab),'no-audio uses real action JSX and name band');
 assert(!empty.includes('xen-p33-name-dummy'),'no shadow NAME field');
 assert(!empty.includes("const tile=(className,caption)"),'no shadow tile factory');
 assert(!/(?:AudioContext|AudioWorklet|indexedDB|localStorage|\.play\(|\.importPackage\()/i.test(src),'shared presentation module remains pure');

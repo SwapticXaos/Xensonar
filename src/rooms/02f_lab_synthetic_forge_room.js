@@ -233,6 +233,7 @@ function BWe({
       }
     }),
     [__swappedRackHost, __setSwappedRackHost] = P.useState(null),
+    [__swappedDonorHost, __setSwappedDonorHost] = P.useState(null),
     [__advancedOpen, __setAdvancedOpen] = P.useState(false),
     [g] = P.useState(!1),
     [y, x] = P.useState("classic"),
@@ -531,11 +532,11 @@ function BWe({
                               "data-forge-layout-swap": "true",
                               "aria-pressed": __forgeWaveFirst,
                               "aria-label": __forgeWaveFirst
-                                ? "Restore Spectral Forge above Wave Editor"
-                                : "Swap Wave Editor above Spectral Forge",
+                                ? "Restore Spectral Forge above Audio Intake"
+                                : "Swap Audio Intake above Spectral Forge",
                               title: __forgeWaveFirst
-                                ? "Restore layout · Spectral Forge on top, Wave Editor below"
-                                : "Swap layout · Wave Editor on top, Spectral Forge below above the action rack",
+                                ? "Restore layout · Spectral Forge on top, Audio Intake below"
+                                : "Swap layout · Move Audio Intake to top, Spectral Forge below above the action rack",
                               onClick: __toggleForgeWaveFirst,
                               className:
                                 "xen-forge-layout-swap-btn flex h-[31px] w-[34px] items-center justify-center rounded border text-base font-bold leading-none transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 " +
@@ -681,15 +682,26 @@ function BWe({
                     embodimentStatusLabel: St,
                     controlsPortalTarget:
                       t === "forge3" && __forgeWaveFirst ? __swappedRackHost : null,
+                    donorLibraryPortalTarget:
+                      t === "forge3" && __forgeWaveFirst ? __swappedDonorHost : null,
                     waveFirst: t === "forge3" && __forgeWaveFirst
                   })
                 ]
               }),
               u.jsx("div", {
+                ref: __setSwappedDonorHost,
+                "data-forge-swapped-donor-host": "true",
+                hidden: !__forgeWaveFirst,
+                style: { order: 3 },
+                className: __forgeWaveFirst
+                  ? "xen-raw-intake-compact text-xs text-neutral-300"
+                  : "hidden"
+              }),
+              u.jsx("div", {
                 ref: __setSwappedRackHost,
                 "data-forge-swapped-action-rack": "true",
                 hidden: !__forgeWaveFirst,
-                style: { order: 3 },
+                style: { order: 4 },
                 className: __forgeWaveFirst
                   ? "xen-raw-intake-compact border border-neutral-800 bg-neutral-950/80 px-2.5 py-2 text-xs text-neutral-300"
                   : "hidden"
@@ -699,7 +711,7 @@ function BWe({
               t === "forge3"
                 ? u.jsxs("details", {
                     "data-forge-advanced": "v1",
-                    style: { order: 4 },
+                    style: { order: 5 },
                     className:
                       "mx-3 mb-3 rounded border border-neutral-800 bg-neutral-950/50 text-xs text-neutral-300",
                     onToggle: (Se) => __setAdvancedOpen(Se.currentTarget.open),

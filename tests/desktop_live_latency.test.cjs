@@ -120,7 +120,7 @@ test('NativeAudioContext: marks __xenNative, anchors clock with ageMs, caps extr
 
 test('MMe capability check: disables sabFastPath on NativeAudioContext even when crossOriginIsolated is non-configurable true', () => {
   const src = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
-  const m = src.match(/function MMe\(e\)\{[\s\S]*?sabFastPath:[^}]+\}\}/);
+  const m = src.match(/function\s+MMe\s*\(\s*e\s*\)\s*\{[\s\S]*?sabFastPath:[^}]+\}\s*;?\s*\}/);
   assert.ok(m, 'could not locate MMe() in src/audio/05_live_voice_runtime.js');
 
   class FakeNativeAudioContext {}
@@ -540,7 +540,7 @@ test('Browser-to-native migration invariants: zero-copy JSC buffers, idle FX sho
   assert.match(hostCpp, /if \(! anyActive\)[\s\S]*c->engine\.applyPending\(\)/);
   assert.match(audioCpp, /bufferMigratedV1/);
   assert.match(shellCpp, /lat->setProperty \("type", "latency"\)/);
-  assert.match(liveVoice, /new wMe\(o\.port,128\)/);
+  assert.match(liveVoice, /new\s+wMe\(\s*o\.port\s*,\s*128\s*\)/);
 });
 
 test('Native shim instanceof isolation: OfflineAudioContext and AudioNode subclasses are NOT poisoned by BaseAudioContext/AudioNode Symbol.hasInstance', () => {
@@ -682,8 +682,8 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   assert.match(xgPrelude, /text\.indexOf\('\\\\u0001t'\) === -1/);
   assert.match(xgWorklet, /io\.outUsed\[i\] = outputFanout\[i\] > 0 \? 1 : 0;/);
   assert.match(xgJsc, /if \(i < io\.outUsed\.size\(\) && ! io\.outUsed\[i\]\)/);
-  assert.match(rflLegacy, /Math\.max\(O\.startLeadMs,t\._cid\?45:0\)\/1e3/);
-  assert.match(rflLegacy, /E\.current\.nextSliceStart=H\?Math\.max\(G\.currentTime\+\.018,Q\):rs/);
+  assert.match(rflLegacy, /Math\.max\(\s*O\.startLeadMs\s*,\s*t\._cid\s*\?\s*45\s*:\s*0\s*\)\s*\/\s*1e3/);
+  assert.match(rflLegacy, /E\.current\.nextSliceStart\s*=\s*H\s*\?\s*Math\.max\(\s*G\.currentTime\s*\+\s*0?\.018\s*,\s*Q\s*\)\s*:\s*rs/);
 
   // If xg_render binary is present, verify empirically that lookahead RFL notes (including <60ms ahead of stamp
   // and <15ms ahead of audio) keep exact sample timing without lagging behind neighboring notes
@@ -958,8 +958,8 @@ test('C++ & UI mouse-drag stability contracts: 15ms clock, bouncer high-water ma
   assert.match(dynCpp, /ctx\.events\.size\(\) < 64/);
 
   // 7. UI mousemove hot-path guard on rack canvas
-  assert.match(rackJs, /n>=0&&n<30&&__XenGridHandles\.near\(e\.getVisibleGridLines\(\)/);
-  assert.match(rackJs, /t\.currentTarget\.style\.cursor!==nextCursor/);
+  assert.match(rackJs, /n\s*>=\s*0\s*&&\s*n\s*<\s*30\s*&&\s*__XenGridHandles\.near\(\s*e\.getVisibleGridLines\(\)/);
+  assert.match(rackJs, /t\.currentTarget\.style\.cursor\s*!==\s*nextCursor/);
 });
 
 test('Round 1 native worklets (Particle & Nodal Hold) and Linux overrun watch contracts + consumed ArrayBuffer wire decode', async () => {
@@ -1488,7 +1488,7 @@ test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janito
   assert.match(graphCpp, /bool Context::hasEnabledUpstream \(const Node\* n\)/);
   assert.match(hostCpp, /rtLoad\.store \(cur, std::memory_order_relaxed\);/);
   assert.match(hostCpp, /o->setProperty \("pressure",/);
-  assert.match(ownSrc, /drosselnWalzeBedOnly\(\)\{if\(this\.disposed\)return;let t=-1;for\(const n of this\.cylinders\)\{if\(!n\.inUse\)continue;/);
+  assert.match(ownSrc, /drosselnWalzeBedOnly\(\)\s*\{\s*if\s*\(\s*this\.disposed\s*\)\s*return;\s*let\s+t\s*=\s*-1;\s*for\s*\(\s*const\s+n\s+of\s+this\.cylinders\s*\)\s*\{\s*if\s*\(\s*!n\.inUse\s*\)\s*continue;/);
 });
 
 test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33ms analyser pacing, native worklet skip, 2D canvas GPU, room prewarm & zero-layout playheads', async () => {
@@ -1662,7 +1662,7 @@ test('Desktop playhead smoothness & room-loading parity (v0.2.8): PLL clock, 33m
   assert.match(djStageJs, /scaleX\(/);
   assert.match(djStageJs, /translate3d\(/);
   assert.match(canonicalJs, /__xenPlayheadGeo/);
-  assert.match(canonicalJs, /clipPreviewBus:__phBus/);
+  assert.match(canonicalJs, /clipPreviewBus:\s*__phBus/);
 });
 
 test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushes WebKitGTK 12..23ms rAF jitter, stale-wall resume fix, zero-filter/zero-layout layers & prewarm yield', async () => {
@@ -1772,7 +1772,7 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   const hostCpp = read('native/desktop/Source/NativeAudioHost.cpp');
   const waveCss = read('styles/post-oct/071-xen-wave-editor-w01-css.css');
   const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
-  const compUi = read('src/forge/editor/07_composition_and_preview_ui.js');
+  const compUi = read('src/forge/editor/07_composition_and_preview_ui.js') + '\n' + read('src/forge/editor/07b_preview_controls_and_panels.js');
   const labJs = require('./helpers/load_section.cjs').readLabRoom();
   const mtJs = require('./helpers/load_section.cjs').readMultitrackRoom();
   const psyJs = read('src/post-oct/034-xen-room-psylab.js');
@@ -1785,13 +1785,13 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   assert.match(waveCss, /\.xwe-playhead-time\{[^}]*min-width:54px/);
   assert.match(waveUi, /__XenVisualClock/);
   assert.match(waveUi, /firstChild\.nodeValue=label/);
-  assert.match(compUi, /this\._vclk=vc&&this\.ctx\?vc\.create/);
+  assert.match(compUi, /this\._vclk\s*=\s*vc\s*&&\s*this\.ctx\s*\?\s*vc\.create/);
   // Exercise the real compositing branch with and without an offscreen canvas.
-  const overview = labJs.slice(labJs.indexOf('function e4e('), labJs.indexOf('const __liveState=', labJs.indexOf('function e4e(')));
+  const overview = labJs.slice(labJs.indexOf('function e4e('), labJs.indexOf('const __liveState =', labJs.indexOf('function e4e(')));
   assert.match(overview, /__forgeOverviewRaster\(/);
-  const marker = 'A.__fullOverview=cache;';
-  assert.ok(overview.includes(marker));
-  const paint = vm.runInNewContext('(M,cache)=>{' + overview.slice(overview.indexOf(marker) + marker.length) + '}');
+  const markerM = overview.match(/A\.__fullOverview\s*=\s*cache;/);
+  assert.ok(markerM);
+  const paint = vm.runInNewContext('(M,cache)=>{' + overview.slice(markerM.index + markerM[0].length) + '}');
   const calls = [], canvas = {}, pixels = {};
   const target = { drawImage: (...args) => calls.push(['canvas', ...args]), putImageData: (...args) => calls.push(['pixels', ...args]) };
   paint(target, {canvas, pixels});
@@ -1800,7 +1800,7 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   assert.match(mtJs, /\.xmt \.meter\{[^}]*contain:strict/);
   assert.match(mtJs, /const b=engine\.position\(rafTs\)/);
   assert.match(psyJs, /cachedW=canvas\.clientWidth\|\|PAD_W/);
-  assert.match(stemsJs, /function xz\(e\)\{const vc=globalThis\.__XenVisualClock;return vc\?vc\.audioNow\(e\):e\.currentTime\}/);
+  assert.match(stemsJs, /function\s+xz\(\s*e\s*\)\s*\{\s*const\s+vc\s*=\s*globalThis\.__XenVisualClock;\s*return\s+vc\s*\?\s*vc\.audioNow\(\s*e\s*\)\s*:\s*e\.currentTime;?\s*\}/);
   assert.match(bridgeJs, /isPlaybackOrInputBusy/);
 });
 
@@ -2095,7 +2095,7 @@ test('Desktop Hi-Res Extract Timbre contracts: C++20 xg_extract/xg_timbre, /__xe
   assert.match(forgeState, /__xenTryNativeTimbre/);
   assert.match(forgeState, /\/__xen_dsp_timbre/);
   assert.match(forgeState, /131072/);
-  assert.match(forgeAudio, /hiResDesktop:hiDesk/);
+  assert.match(forgeAudio, /hiResDesktop:\s*hiDesk/);
   assert.match(forgeAudio, /32768/);
   assert.match(forgeAudio, /hires/);
   assert.match(bodyMod, /\/__xen_dsp_timbre/);
@@ -2168,7 +2168,7 @@ test('Desktop-vs-Browser engine parity & breakthrough contracts: 3 C++20 capture
   assert.match(waveModJs, /defaultMaxSteps = isDesk \? 128 : 64/);
   assert.match(waveAnaJs, /__XEN_AUDIO_ANALYSIS_DESKTOP_MAX_SEC=1800/);
   assert.match(waveDspJs, /globalThis\.__xenDesktopHiRes \? 60 : 20/);
-  assert.match(waveDspJs, /maxPcmMiB=global\.__XenDesktop\?\.isDesktop\?1024:512/);
+  assert.match(waveDspJs, /maxPcmMiB\s*=\s*global\.__XenDesktop\?\.isDesktop\s*\?\s*1024\s*:\s*512/);
   assert.match(stemRecJs, /DESKTOP_MAX_SECONDS=1800/);
 });
 
@@ -2348,13 +2348,13 @@ test('Wave Editor Desktop VST3/LV2/AU native session, offline render, browser is
   assert.match(bridgeJs, /\/__xen_vst_render/);
 
   // 2. UI & Spectral Paint browser-isolation + integration contracts
-  assert.match(uiJs, /const hasVst=!!root\.__XenDesktop\?\.wavePlugin;[\s\S]*?!e\.desktopOnly\|\|hasVst/);
-  assert.match(uiJs, /'data-xwe-add-vst':'true'/);
+  assert.match(uiJs, /const\s+hasVst\s*=\s*!!root\.__XenDesktop\?\.wavePlugin;[\s\S]*?!e\.desktopOnly\s*\|\|\s*hasVst/);
+  assert.match(uiJs, /['"]data-xwe-add-vst['"]\s*:\s*['"]true['"]/);
   assert.match(uiJs, /VST3 \/ LV2 \/ AU Plug-ins/);
   assert.match(uiJs, /Open Plugin UI/);
   assert.match(uiJs, /wavePlugin\?\.onChanged/);
-  assert.match(spaintJs, /node\.type==='vstPlugin'/);
-  assert.match(spaintJs, /pid:n\.pluginId/);
+  assert.match(spaintJs, /node\.type\s*===\s*['"]vstPlugin['"]/);
+  assert.match(spaintJs, /pid:\s*n\.pluginId/);
 
   // 3. Runtime DSP execution test: Browser isolation vs Desktop native render + Wet automation + Tail modes
   const makeDspSandbox = (desktopBridge) => {

@@ -44,7 +44,10 @@ assert.throws(()=>contract.bindWavTransfer({blob:new Blob([])},{producer:'forge'
 
 // Isolate the real (not mocked) Forge WAV handoff function, stub only rendering dependencies.
 const routing=read('src/forge/editor/06_output_routing.js');
-const start=routing.indexOf('async function cS(e){'),end=routing.indexOf('const gx=ag.materialBase',start);
+const sm=routing.match(/async\s+function\s+cS\s*\(\s*e\s*\)\s*\{/);
+const start=sm?sm.index:-1;
+const em=start>=0?routing.slice(start).match(/const\s+gx\s*=\s*ag\.materialBase/):null;
+const end=em?start+em.index:-1;
 assert.ok(start>0&&end>start,'Forge routing function must remain discoverable');
 const materialSink=require('./helpers/load_section.cjs').readCanonicalRoom();
 for(const expression of ['s','o','l','d'])assert.ok(materialSink.includes(`__XenDataContractsV1.forwardWav(${expression})`),

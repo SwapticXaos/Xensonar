@@ -6,10 +6,12 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
-const start=source.indexOf('async function _Q(e){');
-const end=source.indexOf('let __donorImported=null', start);
+const sm=source.match(/async\s+function\s+_Q\s*\(\s*e\s*\)\s*\{/);
+const start=sm?sm.index:-1;
+const endMatch=start>=0?source.slice(start).match(/let\s+__donorImported\s*=\s*null/):null;
+const end=endMatch?start+endMatch.index:-1;
 assert(start>=0&&end>start,'Workspace import preflight boundary must exist');
-const preflight=source.slice(start,end).replace('async function _Q(e){','async function p310Preflight(e){');
+const preflight=source.slice(start,end).replace(/async\s+function\s+_Q\s*\(\s*e\s*\)\s*\{/,'async function p310Preflight(e){');
 const invoke=preflight+'return {reservation:__projectReservationP36};}';
 async function scenario(failAt=null){
  const calls=[];

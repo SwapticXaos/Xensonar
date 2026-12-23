@@ -38,7 +38,7 @@ x.exported({filename:'demo.flac',plan,format:'flac'});
 const payload=x.read();assert.equal(payload.exports[0].filename,'demo.flac');
 assert.equal(payload.exports[0].stamps[0].sampleIndex,14400);
 assert.equal(payload.markers[0].recordingId,first.recordingId);
-assert(recording.includes('f319AcousticPlan(')&&recording.includes('f319RecorderFlacEncode(recorded,range,'),'recorder must pass plan to encoder');
+assert(recording.includes('f319AcousticPlan(')&&/f319RecorderFlacEncode\(\s*recorded\s*,\s*range\s*,/.test(recording),'recorder must pass plan to encoder');
 assert(encoder.includes('f319AcousticStampBlock('),'FLAC-worker PCM chunk must receive injected code');
 assert(boot.includes('__XenAcousticSync.begin('),'record start must establish ID and clock');
 assert(diagnose.includes('acoustic_sync_markers.json'),'runtime ZIP must carry sync metadata');

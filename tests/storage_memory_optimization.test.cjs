@@ -851,8 +851,8 @@ test('M9 Archive Factory clears obsolete alternating A/B slot after new slot com
 
 test('Material Library hydration creates Blob URLs only for kept c0e() entries and revokes evicted URLs', async () => {
   const src = require('./helpers/load_section.cjs').readVoiceAndRfl();
-  const startIdx = src.indexOf('const __xenArchiveMaterialPins=new Set();');
-  const endIdx = src.indexOf('let __materialHydrationTask=null;');
+  const startIdx = src.search(/const\s+__xenArchiveMaterialPins\s*=\s*new\s+Set\(\);/);
+  const endIdx = src.search(/let\s+__materialHydrationTask\s*=\s*null;/);
   assert.ok(startIdx > 0 && endIdx > startIdx, 'Could not locate Material Library hydration slice');
   const slice = src.slice(startIdx, endIdx);
 

@@ -397,6 +397,7 @@ test('Lifecycle 6: clear() resolves in-flight render, stale worker is ignored, g
   sp.session = {
     a: 0, b: sig.length, sr, C: 1, doc: fakeEd.doc,
     version: 2, renderedVersion: 1, preview: null,
+    fields: { dy: [new Float32Array([1])] },
     strokes: [{ tool: 'move' }], undone: [],
   };
   sp.undoStack = [{ cols: [0] }];
@@ -1390,12 +1391,12 @@ test('UX 17: Donor mode is named Pulse, Live Room Grid status is a purple button
   assert.match(css, /\.xwe-harmony-status\{[^}]*rgba\(109,40,217/, 'Live Room Grid status button styled in purple');
 
   const rackSrc = require('./helpers/load_section.cjs').readBassAndRack();
-  assert.match(rackSrc, /data-xensonar-global-manager-window-host.*__XenGridWorkbenchHost/, 'Grid Workbench host mounted globally for Wave Editor and all rooms');
+  assert.match(rackSrc, /data-xensonar-global-manager-window-host[\s\S]{0,160}__XenGridWorkbenchHost/, 'Grid Workbench host mounted globally for Wave Editor and all rooms');
 
-  const myzelSrc = fs.readFileSync('src/myzel/01_effect_mapping.js', 'utf8');
+  const myzelSrc = require('./helpers/load_section.cjs').readMyzel();
   assert.ok(myzelSrc.includes('data-xen-wb-active-summary'), 'Grid Workbench header shows active combination summary');
   assert.ok(myzelSrc.includes('data-xen-wb-active-tuning') && myzelSrc.includes('data-xen-wb-active-mode') && myzelSrc.includes('data-xen-wb-active-root'), 'Active summary includes tuning, mode, and root');
-  assert.ok(myzelSrc.includes('ao.createPortal(__wbDialog,document.body)'), 'Grid Workbench modal portals to document.body above all rooms');
+  assert.match(myzelSrc, /ao\.createPortal\(\s*__wbDialog\s*,\s*document\.body\s*\)/, 'Grid Workbench modal portals to document.body above all rooms');
 });
 
 test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediately (not on drag), and spectrogram renders stereo cleanly without partial drop-outs', () => {
@@ -1415,9 +1416,9 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
   // 2) Taktometer click-to-play & drag suppression wiring in lab.js
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
   assert.ok(labSrc.includes('TAKT-PLAY-01'), 'Taktometer onSeek wired for immediate left-click playback');
-  assert.match(labSrc, /const inMask=!!\(activeMask&&__xenPreviewCue\.inside\(sec,activeMask\)\);[\s\S]*?if\(inMask\)\{void ed\.preview\('document',\{from:Math\.round\(sec\*projDoc\.sampleRate\),to:projDoc\.selection\.end\}\);return true\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
-  assert.match(labSrc, /onPointerDown:event=>\{downXRef\.current=event\.button===0\?event\.clientX:null\}/, 'Taktometer records pointerdown X to suppress click after drag');
-  assert.match(labSrc, /if\(sx!=null&&Number\.isFinite\(sx\)&&Math\.abs\(event\.clientX-sx\)>=4\)return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
+  assert.match(labSrc, /const\s+inMask\s*=\s*!!\s*\(\s*activeMask\s*&&\s*__xenPreviewCue\.inside\(\s*sec\s*,\s*activeMask\s*\)\s*\);[\s\S]*?if\s*\(\s*inMask\s*\)\s*\{\s*void\s+ed\.preview\(\s*["']document["']\s*,\s*\{\s*from:\s*Math\.round\(\s*sec\s*\*\s*projDoc\.sampleRate\s*\)\s*,\s*to:\s*projDoc\.selection\.end\s*\}\s*\);\s*return\s+(?:true|!0);?\s*\}/, 'Clicking inside Wave Editor mask on Taktometer starts preview immediately from clicked point without redundant cue re-render');
+  assert.match(labSrc, /onPointerDown:\s*\(?event\)?\s*=>\s*\{\s*downXRef\.current\s*=\s*event\.button\s*===\s*0\s*\?\s*event\.clientX\s*:\s*null;?\s*\}/, 'Taktometer records pointerdown X to suppress click after drag');
+  assert.match(labSrc, /if\s*\(\s*sx\s*!=\s*null\s*&&\s*Number\.isFinite\(\s*sx\s*\)\s*&&\s*Math\.abs\(\s*event\.clientX\s*-\s*sx\s*\)\s*>=\s*4\s*\)\s*return;/, 'Taktometer suppresses click-to-play after >=4px pointer drag');
 
   // 3) Spectrogram: stereo dual-real FFT accuracy + dual-canvas non-starving queue (>2s elapsed) + ImageData reuse
   let fakeNow = 1000;
@@ -1700,18 +1701,19 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
   const spSrc = require('./helpers/load_section.cjs').readSpaintMain();
 
-  assert.match(uiSrc, /this\.committedAsset=null;\s*this\.abort\(\);this\.stopAudio\(\);root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
-  assert.match(uiSrc, /this\.abort\(\);this\.stopAudio\(\);releaseWavePreview\(this\);root\.__XenWaveGoldenFx\?\.stop\(\);this\.doc=next;/, 'Editor.publish() stops audio and Golden FX before committing');
-  assert.match(uiSrc, /playTok=\+\+this\.playToken;[\s\S]*?await this\.audioContext\.resume\(\);if\(this\.playToken!==playTok\|\|!this\.overlay\)return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
-  assert.match(uiSrc, /stopAllAudio\(\)\{for\(const e of liveEditors\)/, '__XenWaveUIW01 exposes stopAllAudio()');
-  assert.match(prevUiSrc, /async playLoop[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playLoop stops all Wave Editor audio');
-  assert.match(prevUiSrc, /async playOnceFrom[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playOnceFrom stops all Wave Editor audio');
-  assert.match(prevUiSrc, /if\(this\.__seamOldNode\)/, 'I6e.stop cleans up in-flight seam crossfade nodes');
-  assert.match(hearingSrc, /Id\.playOnceFrom=async\(/, 'Id.playOnceFrom is wrapped to stop competing audio sources');
-  assert.match(labSrc, /if\(editorOn\)overviewCacheRef\.current=null;/, 'RGe clears stale closed-editor overview cache when editor is active');
-  assert.match(labSrc, /if\(editorOn\)detailCacheRef\.current=null;/, 'RGe clears stale closed-editor detail cache when editor is active');
-  assert.match(labSrc, /if\(event\.detail>=2\)return;/, 'Taktometer onClick ignores double-click second click');
-  assert.match(labSrc, /if\(ed\?\.goldenMoveArmed\)return false;/, 'Taktometer onSeek ignores clicks while Golden Move is armed');
+  assert.match(uiSrc, /this\.committedAsset\s*=\s*null;\s*this\.abort\(\);\s*this\.stopAudio\(\);\s*root\.__XenWaveGoldenFx\?\.stop\(\);/, 'Editor.update() resets committedAsset, stops audio, and stops Golden FX on new song');
+  assert.match(uiSrc, /this\.abort\(\);\s*this\.stopAudio\(\);\s*releaseWavePreview\(this\);\s*root\.__XenWaveGoldenFx\?\.stop\(\);\s*this\.doc\s*=\s*next;/, 'Editor.publish() stops audio and Golden FX before committing');
+  assert.match(uiSrc, /playTok\s*=\s*\+\+this\.playToken;[\s\S]*?await\s+this\.audioContext\.resume\(\);\s*if\s*\(\s*this\.playToken\s*!==\s*playTok\s*\|\|\s*!this\.overlay\s*\)\s*return;/, 'Editor.preview() guards async resume() with monotonic playToken to prevent double playback');
+  assert.match(uiSrc, /stopAllAudio\(\)\s*\{\s*for\s*\(\s*const\s+e\s+of\s+liveEditors\s*\)/, '__XenWaveUIW01 exposes stopAllAudio()');
+  const prevUiFull = prevUiSrc + '\n' + fs.readFileSync('src/forge/editor/07b_preview_controls_and_panels.js', 'utf8');
+  assert.match(prevUiFull, /async\s+playLoop[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playLoop stops all Wave Editor audio');
+  assert.match(prevUiFull, /async\s+playOnceFrom[\s\S]*?__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'I6e.playOnceFrom stops all Wave Editor audio');
+  assert.match(prevUiFull, /if\s*\(\s*this\.__seamOldNode\s*\)/, 'I6e.stop cleans up in-flight seam crossfade nodes');
+  assert.match(hearingSrc, /Id\.playOnceFrom\s*=\s*async\s*\(/, 'Id.playOnceFrom is wrapped to stop competing audio sources');
+  assert.match(labSrc, /if\s*\(\s*editorOn\s*\)\s*overviewCacheRef\.current\s*=\s*null;/, 'RGe clears stale closed-editor overview cache when editor is active');
+  assert.match(labSrc, /if\s*\(\s*editorOn\s*\)\s*detailCacheRef\.current\s*=\s*null;/, 'RGe clears stale closed-editor detail cache when editor is active');
+  assert.match(labSrc, /if\s*\(\s*event\.detail\s*>=\s*2\s*\)\s*return;/, 'Taktometer onClick ignores double-click second click');
+  assert.match(labSrc, /if\s*\(\s*ed\?\.goldenMoveArmed\s*\)\s*return\s+false;/, 'Taktometer onSeek ignores clicks while Golden Move is armed');
   assert.match(spSrc, /sp:\$\{this\._instId\}:\$\{s\.id\}:/, 'SpectralPaint namespaces stateCache keys per instance');
 
   // 3) Behavioral async test: overlapping Editor.preview() calls start ONLY ONE AudioBufferSourceNode (zero double playback!)
@@ -2039,12 +2041,13 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
   const specSrc = fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8');
   const cssSrc = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
 
-  assert.match(prevUiSrc, /Id\.stop\(\);globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\);/, 'Forge Play stops Raw Loop and Wave Editor audio');
-  assert.match(prevUiSrc, /this\._resetClockAnchor\(T\)/, 'I6e.__seamSwapTo resets clock anchor on seam handover');
+  const prevUiFull = prevUiSrc + '\n' + fs.readFileSync('src/forge/editor/07b_preview_controls_and_panels.js', 'utf8');
+  assert.match(prevUiFull, /Id\.stop\(\);\s*globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\);/, 'Forge Play stops Raw Loop and Wave Editor audio');
+  assert.match(prevUiFull, /this\._resetClockAnchor\(\s*T\s*\)/, 'I6e.__seamSwapTo resets clock anchor on seam handover');
   assert.match(hearingSrc, /globalThis\.__XenWaveUIW01\?\.stopAllAudio\?\.\(\)/, 'Donor routing stopAudio stops Wave Editor audio');
-  assert.match(labSrc, /__stopWaveSourcePreview=P\.useCallback\(\(\)=>\{Id\.stop\(\);E\(false\);try\{Vt\?\.stop\?\.\(\);xt\?\.stop\?\.\(\)\}catch\{\}\},\[\]\);/, 'Wave Editor stopSourcePreview is memoized and stops Forge playback (Vt/xt) as well as Id');
-  assert.match(labSrc, /if\(red\.width!==target\.width\|\|red\.height!==target\.height\)\{red\.width=target\.width;red\.height=target\.height\}/, 'ForgePCMSpectrumOwner avoids 60Hz canvas backing-store reallocation');
-  assert.match(labSrc, /\},\[t,n,e\.commitWaveDocument,e\.setWaveSelection,e\.stopWaveSourcePreview,e\.sendBridge,e\.onLoopPlay,e\.pushMaskUndo,s\]\);/, 'RGe useLayoutEffect has explicit dependency array (no per-render feedback loop)');
+  assert.match(labSrc, /__stopWaveSourcePreview\s*=\s*P\.useCallback\(\s*\(\)\s*=>\s*\{[\s\S]{0,140}Id\.stop\(\);\s*E\((?:false|!1)\);[\s\S]{0,120}Vt\?\.stop\?\.\(\);[\s\S]{0,40}xt\?\.stop\?\.\(\)/, 'Wave Editor stopSourcePreview is memoized and stops Forge playback (Vt/xt) as well as Id');
+  assert.match(labSrc, /if\s*\(\s*red\.width\s*!==\s*target\.width\s*\|\|\s*red\.height\s*!==\s*target\.height\s*\)\s*\{\s*red\.width\s*=\s*target\.width;\s*red\.height\s*=\s*target\.height;?\s*\}/, 'ForgePCMSpectrumOwner avoids 60Hz canvas backing-store reallocation');
+  assert.match(labSrc, /\}\s*,\s*\[\s*t\s*,\s*n\s*,\s*e\.commitWaveDocument\s*,\s*e\.setWaveSelection\s*,\s*e\.stopWaveSourcePreview\s*,\s*e\.sendBridge\s*,\s*e\.onLoopPlay\s*,\s*e\.pushMaskUndo\s*,\s*s\s*\]\s*\);/, 'RGe useLayoutEffect has explicit dependency array (no per-render feedback loop)');
   assert.match(specSrc, /\bSLICE_MS=7\b/, 'Spectrogram uses 7ms slice budget for smooth 60fps painting');
   assert.match(specSrc, /requestAnimationFrame\(pump\)/, 'Spectrogram schedules progressive slices via rAF when visible');
   assert.match(cssSrc, /\.xwe-playhead\{[^}]*will-change:transform/, 'Playhead CSS hints will-change:transform');
@@ -2053,7 +2056,7 @@ test('UX 22: Deep-debug audio isolation, Donor/Grid/Loupe preview lifecycle, par
 test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, never double-plays) and click-free 5ms fade-in/out ramps on Editor & Loop', async () => {
   const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   const hearingSrc = fs.readFileSync('src/forge/ui/02_donor_routing_and_hearing.js', 'utf8');
-  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07b_preview_controls_and_panels.js', 'utf8');
   const cssSrc = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
 
   // Extract real __createDonorRoutingF317 function from 02_donor_routing_and_hearing.js
@@ -2062,8 +2065,8 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.ok(fnStart >= 0 && fnEnd > fnStart, 'Located real __createDonorRoutingF317 source');
   const donorRoutingFnSrc = hearingSrc.slice(fnStart, fnEnd);
 
-  // Extract real I6e class + helpers from 07_composition_and_preview_ui.js
-  const i6Start = prevUiSrc.indexOf('const Jk=.05');
+  // Extract real I6e class + helpers from 07b_preview_controls_and_panels.js
+  const i6Start = prevUiSrc.search(/const\s+Jk\s*=\s*0?\.05/);
   const i6End = prevUiSrc.indexOf('/* LOOP-SEAM-03');
   assert.ok(i6Start >= 0 && i6End > i6Start, 'Located real I6e class source');
   const i6Src = prevUiSrc.slice(i6Start, i6End);
@@ -2319,17 +2322,17 @@ test('UX 23: Real Play <-> Vt.stop <-> I6e handoff (Play never self-cancels, nev
   assert.match(cssSrc, /\.xwe-paint-zoom\.is-off\{visibility:hidden;pointer-events:none\}/, 'Frequency zoom group reserves layout slot when hidden so header never wraps on Wave <-> Spectrum switch');
   assert.doesNotMatch(cssSrc, /\.xwe-paint-zoom\[hidden\]/, 'no [hidden] rule that the layered base CSS would override');
   assert.match(cssSrc, /\.xwe-playhead-time\{[^}]*contain:layout style/, 'Playhead time badge isolates layout with CSS contain:layout style');
-  assert.match(prevUiSrc, /buf\.__seamStartSec=a\/sr;/, 'LOOP-SEAM-03 records exact sample-aligned start sec for phase-exact swap');
-  assert.match(prevUiSrc, /fade\.gain\.value=0;stopFade\.gain\.value=1;node\.connect\(fade\);fade\.connect\(stopFade\)/, 'LOOP-SEAM-03 uses dedicated stopFade for zero-click handover');
+  assert.match(prevUiSrc, /buf\.__seamStartSec\s*=\s*a\s*\/\s*sr;/, 'LOOP-SEAM-03 records exact sample-aligned start sec for phase-exact swap');
+  assert.match(prevUiSrc, /fade\.gain\.value\s*=\s*0;\s*stopFade\.gain\.value\s*=\s*1;\s*node\.connect\(\s*fade\s*\);\s*fade\.connect\(\s*stopFade\s*\)/, 'LOOP-SEAM-03 uses dedicated stopFade for zero-click handover');
   assert.doesNotMatch(uiSrc, /cancelAndHoldAtTime\([^)]+\)[^;]*linearRampToValueAtTime/, 'Wave UI MUST NOT combine cancelAndHoldAtTime with linearRampToValueAtTime');
-  assert.doesNotMatch(prevUiSrc.slice(prevUiSrc.indexOf('stop(){')), /cancelAndHoldAtTime/, 'I6e.stop and LOOP-SEAM-03 MUST NOT use cancelAndHoldAtTime');
+  assert.doesNotMatch(prevUiSrc.slice(prevUiSrc.search(/stop\(\)\s*\{/)), /cancelAndHoldAtTime/, 'I6e.stop and LOOP-SEAM-03 MUST NOT use cancelAndHoldAtTime');
 });
 
 test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped Chromium ctx.currentTime + zero layout reads in rAF hotpath', () => {
-  const prevUiSrc = fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js', 'utf8');
+  const prevUiSrc = fs.readFileSync('src/forge/editor/07b_preview_controls_and_panels.js', 'utf8');
   const uiSrc = require('./helpers/load_section.cjs').readWaveUiMain();
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
-  const i6Src = prevUiSrc.slice(prevUiSrc.indexOf('const Jk=.05'), prevUiSrc.indexOf('/* LOOP-SEAM-03'));
+  const i6Src = prevUiSrc.slice(prevUiSrc.search(/const\s+Jk\s*=\s*0?\.05/), prevUiSrc.indexOf('/* LOOP-SEAM-03'));
 
   let fakePerfMs = 1000;
   let rectReads = 0;
@@ -2458,7 +2461,7 @@ test('UX 24: Silky-smooth 60 Hz & 120 Hz playhead glide under realistic stepped 
   assert.equal(rectReads, readsAfterFirstLoopClock, `setLoopClock MUST perform ZERO getBoundingClientRect() reads during steady-state playback (extra reads=${rectReads - readsAfterFirstLoopClock})`);
 
   // Verify lab.js caches static Taktometer canvas (meterCacheRef) and passes VSync rafTs into Id.getPlaybackPositionSec(rafTs)
-  assert.match(labSrc, /meterCacheRef=P\.useRef\(null\)/, 'RGe caches static Taktometer canvas in meterCacheRef');
+  assert.match(labSrc, /meterCacheRef\s*=\s*P\.useRef\(\s*null\s*\)/, 'RGe caches static Taktometer canvas in meterCacheRef');
   assert.match(labSrc, /Id\.getPlaybackPositionSec\(rafTs\)/, 'RGe passes rAF VSync timestamp into Id.getPlaybackPositionSec(rafTs)');
   ed.stopAudio();
   detach();
@@ -2502,11 +2505,13 @@ test('UX 25: Zero main-thread IDB autosaves or idle 60 Hz overlay redraws during
   assert.match(runtimeSrc, /if\(bytes<512\*1024\)return null;/, 'putLarge offloads typed-array rows >= 512 KB off the main thread');
 
   // 4) lGe does NOT persist Material Intake on ephemeral status text (R) changes during Play/Stop/Taktometer seek
-  assert.match(labSrc, /F6e\(o,\{source:s,selection:c,sourceAdapterId:p,readMode:b,repairResult:y,status:__statusRef\.current\}\)\},\[o,b,y,c,s,p\]\)/, 'lGe persists only on real source/selection changes, never on ephemeral status text updates');
+  assert.match(labSrc, /F6e\(\s*o\s*,\s*\{\s*source:\s*s\s*,\s*selection:\s*c\s*,\s*sourceAdapterId:\s*p\s*,\s*readMode:\s*b\s*,\s*repairResult:\s*y\s*,\s*status:\s*__statusRef\.current\s*\}\s*\)\s*;?\s*\}\s*,\s*\[\s*o\s*,\s*b\s*,\s*y\s*,\s*c\s*,\s*s\s*,\s*p\s*\]\s*\)/, 'lGe persists only on real source/selection changes, never on ephemeral status text updates');
 
   // 5) t4e SpectralForge overlay does NOT burn 60/120 Hz rAF when idle
-  const t4eLine = labSrc.split('\n').find(l => l.startsWith('function t4e('));
-  assert.ok(t4eLine && t4eLine.includes('if(a){let loopId=0') && t4eLine.includes('pointermove'), 't4e SpectralForge overlay runs rAF loop only while playing and is event-driven when idle');
+  const t4eStart25 = labSrc.indexOf('function t4e(');
+  const t4eEnd25 = t4eStart25 >= 0 ? labSrc.indexOf('\nfunction ', t4eStart25 + 1) : -1;
+  const t4eLine = t4eStart25 >= 0 ? labSrc.slice(t4eStart25, t4eEnd25 > t4eStart25 ? t4eEnd25 : undefined) : '';
+  assert.ok(t4eLine && /if\s*\(\s*a\s*\)\s*\{\s*let\s+loopId\s*=\s*0/.test(t4eLine) && t4eLine.includes('pointermove'), 't4e SpectralForge overlay runs rAF loop only while playing and is event-driven when idle');
 });
 
 test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keeps it for horiz/vert), Psy Lab steals voices click-free, and Live Room eliminates pointermove reflows & static grid fillText churn', () => {
@@ -2531,8 +2536,8 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
 
   // 3) Live Room render/reflow/waveform-cache & de-click invariants
   assert.ok(!/placeQuickHelp=\(e,inside=inDock\(e\)\)/.test(quickSrc), 'placeQuickHelp does not eagerly call inDock(e) on every global pointermove');
-  assert.ok(drumBodiesSrc.includes('__xenGridStaticCache') && drumBodiesSrc.includes('t.drawImage(sc.cv,0,0,vr,logicalH)'), '__xenDrawMainGridLayer caches static grid lines/labels onto offscreen canvas');
-  assert.ok(monitorSrc.includes('blitStereoWave(ovWaveCacheRef') && monitorSrc.includes('blitStereoWave(detWaveCacheRef'), '__XenMasterTakeTimeline caches stereo waveform offscreen for O(1) playhead updates');
+  assert.ok(drumBodiesSrc.includes('__xenGridStaticCache') && /t\.drawImage\(\s*sc\.cv\s*,\s*0\s*,\s*0\s*,\s*vr\s*,\s*logicalH\s*\)/.test(drumBodiesSrc), '__xenDrawMainGridLayer caches static grid lines/labels onto offscreen canvas');
+  assert.ok(/blitStereoWave\(\s*ovWaveCacheRef\b/.test(monitorSrc) && /blitStereoWave\(\s*detWaveCacheRef\b/.test(monitorSrc), '__XenMasterTakeTimeline caches stereo waveform offscreen for O(1) playhead updates');
   assert.ok(!/cancelAndHoldAtTime/.test(granHoldSrc), '05_sample_granular_hold.js avoids Chromium cancelAndHoldAtTime+linearRamp click');
   assert.ok(!/cancelAndHoldAtTime/.test(entCtrlSrc), '10_entrophon_and_voice_control.js avoids Chromium cancelAndHoldAtTime+linearRamp click');
   assert.ok(!/cancelAndHoldAtTime/.test(liveVoiceSrc.slice(0, 12000)), '__XenP36SamplePreviewOwner avoids Chromium cancelAndHoldAtTime+linearRamp click');
@@ -2588,29 +2593,32 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
   const mtSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
 
   // 1) t4e rAF effect MUST NOT depend on l (renderOverlay) or playheadPosition — prevents upper playhead rAF starvation!
-  const t4eLine = labSrc.split('\n').find(l => l.startsWith('function t4e('));
+  const t4eStart27 = labSrc.indexOf('function t4e(');
+  const t4eEnd27 = t4eStart27 >= 0 ? labSrc.indexOf('\nfunction ', t4eStart27 + 1) : -1;
+  const t4eLine = t4eStart27 >= 0 ? labSrc.slice(t4eStart27, t4eEnd27 > t4eStart27 ? t4eEnd27 : undefined) : '';
   assert.ok(t4eLine, 't4e exists in src/rooms/lab.js');
-  assert.ok(!t4eLine.includes('[__forgeVisible,a,l,e]'), 't4e rAF effect must NEVER include l (renderOverlay) in its dependency array');
-  assert.ok(t4eLine.includes('},[__forgeVisible,a,e])'), 't4e rAF effect depends only on [__forgeVisible,a,e]');
-  assert.ok(t4eLine.includes('d.current();ovRef.current?.();loopId=requestAnimationFrame(f)'), 't4e playback rAF drives upper overlay and Navigator in lockstep');
-  assert.ok(t4eLine.includes('pe.subscribe(()=>{const st=pe.getState()'), 't4e uses 0-arg pe.subscribe for paused Navigator seek redraws');
+  assert.ok(!/\[\s*__forgeVisible\s*,\s*a\s*,\s*l\s*,\s*e\s*\]/.test(t4eLine), 't4e rAF effect must NEVER include l (renderOverlay) in its dependency array');
+  assert.match(t4eLine, /\}\s*,\s*\[\s*__forgeVisible\s*,\s*a\s*,\s*e\s*\]\s*\)/, 't4e rAF effect depends only on [__forgeVisible,a,e]');
+  assert.match(t4eLine, /d\.current\(\);\s*ovRef\.current\?\.\(\);\s*loopId\s*=\s*requestAnimationFrame\(\s*f\s*\)/, 't4e playback rAF drives upper overlay and Navigator in lockstep');
+  assert.match(t4eLine, /pe\.subscribe\(\s*\(\)\s*=>\s*\{\s*const\s+st\s*=\s*pe\.getState\(\)/, 't4e uses 0-arg pe.subscribe for paused Navigator seek redraws');
 
   // 2) r4e & C6e MUST NOT subscribe directly to 60 FPS playheadPosition (prevents full React tree re-renders during playback)
   const r4eStart = labSrc.indexOf('function r4e(');
   assert.ok(r4eStart >= 0, 'r4e exists in src/rooms/lab.js');
   const r4eBody = labSrc.slice(r4eStart, labSrc.indexOf('\nfunction ', r4eStart + 1));
   assert.ok(!/=\s*pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(r4eBody), 'r4e must not subscribe to pe.playheadPosition');
-  assert.ok(r4eBody.includes('playheadPosition:__st.playheadPosition'), 'r4e overlay callback reads live playheadPosition from pe.getState()');
+  assert.match(r4eBody, /playheadPosition:\s*__st\.playheadPosition/, 'r4e overlay callback reads live playheadPosition from pe.getState()');
   const c6eIdx = compSrc.indexOf('const C6e = P.forwardRef(');
   const c6eBody = compSrc.slice(c6eIdx, c6eIdx + 1200);
   assert.ok(!/pe\([^)]*=>\s*[^)]*\.playheadPosition\b/.test(c6eBody), 'C6e must not subscribe to pe.playheadPosition (isolated in __ForgeLegacyPlayheadTime)');
-  assert.ok(compSrc.includes('function __ForgeLegacyPlayheadTime('), 'legacy playhead time readout isolated in leaf component');
+  const compFull = compSrc + '\n' + fs.readFileSync('src/forge/editor/07b_preview_controls_and_panels.js', 'utf8');
+  assert.ok(compFull.includes('function __ForgeLegacyPlayheadTime('), 'legacy playhead time readout isolated in leaf component');
 
   // 3) e4e Navigator & Dual Donor Workbench ResizeObservers MUST be mount-only ([]) — zero ResizeObserver churn during playback
   const e4eStart = labSrc.indexOf('function e4e(');
   assert.ok(e4eStart >= 0, 'e4e exists in src/rooms/lab.js');
   const e4eBody = labSrc.slice(e4eStart, labSrc.indexOf('\nfunction ', e4eStart + 1));
-  assert.ok(e4eBody.includes('sizeRef=P.useRef({w:0,h:0})') && e4eBody.includes('observer.observe(wrap);queue();return()=>{observer.disconnect();frame&&cancelAnimationFrame(frame)}},[])'), 'e4e caches container size and mounts ResizeObserver once ([])');
+  assert.ok(/sizeRef\s*=\s*P\.useRef\(\s*\{\s*w:\s*0\s*,\s*h:\s*0\s*\}\s*\)/.test(e4eBody) && /observer\.observe\(\s*wrap\s*\);\s*queue\(\);\s*return\s*\(\)\s*=>\s*\{\s*observer\.disconnect\(\);\s*frame\s*&&\s*cancelAnimationFrame\(\s*frame\s*\);?\s*\};?\s*\}\s*,\s*\[\s*\]\s*\)/.test(e4eBody), 'e4e caches container size and mounts ResizeObserver once ([])');
   const dualSrc = fs.readFileSync('src/rooms/04_lab_dual_donor_workbench.js', 'utf8');
   const dualSpecIdx = dualSrc.indexOf('function __F35634Spectrum(');
   const dualSpecEnd = dualSrc.indexOf('function __F35635NumericMark(', dualSpecIdx);
@@ -2622,16 +2630,18 @@ test('UX 27: Spectral Forge upper playhead runs uninterrupted VSync rAF without 
   );
 
   // 4) g5e.playBufferInternal uses VSync PLL smoothing for jitter-free Spectral Forge playhead progression
-  const g5eLine = previewSrc.split('\n').find(l => l.startsWith('class g5e{'));
-  assert.ok(g5eLine && g5eLine.includes('__clkSmooth') && g5eLine.includes('const A=rafMs=>'), 'g5e.playBufferInternal smooths playhead clock against VSync rafMs');
+  const g5eStart = previewSrc.search(/\bclass\s+g5e\s*\{/);
+  const g5eEnd = g5eStart >= 0 ? previewSrc.indexOf('\nclass ', g5eStart + 1) : -1;
+  const g5eLine = g5eStart >= 0 ? previewSrc.slice(g5eStart, g5eEnd > g5eStart ? g5eEnd : undefined) : '';
+  assert.ok(g5eLine && g5eLine.includes('__clkSmooth') && /const\s+A\s*=\s*\(?rafMs\)?\s*=>/.test(g5eLine), 'g5e.playBufferInternal smooths playhead clock against VSync rafMs');
 
   // 5) Nce Resident overlay stops spinning 60 Hz clearRect rAF when inactive
   const nceIdx = bassSrc.indexOf('function Nce(');
   const nceBody = bassSrc.slice(nceIdx, nceIdx + 1200);
-  assert.ok(nceBody.includes('if(!r||!n){f.clearRect(0,0,e,t);') && nceBody.includes('return}let b=0,g=!0;'), 'Nce returns early without scheduling rAF when inactive');
+  assert.ok(/if\s*\(\s*!r\s*\|\|\s*!n\s*\)\s*\{\s*f\.clearRect\(\s*0\s*,\s*0\s*,\s*e\s*,\s*t\s*\);/.test(nceBody) && /return;?\s*\}\s*let\s+b\s*=\s*0\s*,\s*g\s*=\s*!0;/.test(nceBody), 'Nce returns early without scheduling rAF when inactive');
 
   // 6) Multitrack playhead animates via GPU translate3d without per-frame style.left + scrollHeight thrash
-  assert.ok(mtSrc.includes('will-change:transform') && mtSrc.includes('const px=snap(240+b*z)') && mtSrc.includes('ph.style.transform=`translate3d(${px}px,0,0)`') && !mtSrc.includes('ph.style.left='), 'Multitrack playhead uses GPU translate3d');
+  assert.ok(mtSrc.includes('will-change:transform') && /const\s+px\s*=\s*snap\(\s*240\s*\+\s*b\s*\*\s*z\s*\)/.test(mtSrc) && /ph\.style\.transform\s*=\s*`translate3d\(\$\{px\}px,\s*0,\s*0\)`/.test(mtSrc) && !/ph\.style\.left\s*=/.test(mtSrc), 'Multitrack playhead uses GPU translate3d');
 });
 
 

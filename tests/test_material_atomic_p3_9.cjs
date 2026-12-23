@@ -4,9 +4,9 @@ const fs=require('node:fs');const vm=require('node:vm');const path=require('node
 const root=path.join(__dirname,'..');
 const main=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
 const audio=require('./helpers/load_section.cjs').readVoiceAndRfl();
-const importer=main.slice(main.indexOf('async function CLe(e){'),main.indexOf('const kLe=',main.indexOf('async function CLe(e){')));
+const importer=require('./helpers/extract_function.cjs')(main,'CLe');
 assert(importer.length>100,'importer missing');
-const anchor='async function __xenMaterialImportBatchP39(plan){';const start=audio.indexOf(anchor);
+const anchorMatch=audio.match(/async\s+function\s+__xenMaterialImportBatchP39\s*\(\s*plan\s*\)\s*\{/);const start=anchorMatch?anchorMatch.index:-1;
 assert(start>=0,'P3.9 material batch implementation missing');
 const end=audio.indexOf('function $T(',start);assert(end>start,'P3.9 helper end anchor missing');
 const batch=audio.slice(start,end);

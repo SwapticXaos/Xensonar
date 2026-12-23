@@ -5,9 +5,8 @@ const vm=require('node:vm');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
 const file=fs.readFileSync(path.join(root,'src/audio/01_voice_and_rfl_ownership.js'),'utf8');
-const begin=file.indexOf('async function Sfe(e){'),end=file.indexOf('async function vfe(e)',begin);
-assert(begin>=0&&end>begin,'drum importer must exist');
-const imported=file.slice(begin,end);
+const imported=require('./helpers/extract_function.cjs')(file,'Sfe');
+assert(imported.length>50,'drum importer must exist');
 const clone=x=>JSON.parse(JSON.stringify(x));
 async function exercise(mode,abortAt=null){
  const initial=[{id:'old',name:'Old'},{id:'same',name:'Keep'}];

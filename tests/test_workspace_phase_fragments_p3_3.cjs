@@ -47,14 +47,17 @@ const a=Object.freeze({importedCount:2,skippedCount:1,replacedCount:3});
 assert.equal(api.fragment('nodal',{...a,present:true}),' · 2 Room III constellation(s) imported · 1 already present · 3 replaced');
 assert.deepEqual(a,{importedCount:2,skippedCount:1,replacedCount:3},'input must be untouched');
 const source=read('src/app/forge/03_spectral_grid_and_archives.js');
-const begin=source.indexOf('async function _Q(e)'),end=source.indexOf('return te(),{mode:"merge"',begin);
+const bm=source.match(/async\s+function\s+_Q\s*\(\s*e\s*\)\s*\{/);
+const begin=bm?bm.index:-1;
+const endMatch=begin>=0?source.slice(begin).match(/return\s*\(?[\s\S]{0,12}?te\(\)\s*,\s*\{\s*mode:\s*["']merge["']/):null;
+const end=endMatch?begin+endMatch.index:-1;
 assert(begin>=0&&end>begin,'original import function must remain');
 const body=source.slice(begin,end);
 for(const key of ['sample','grid','forgeWorkspaces','mirror','nodal','rootFollow'])
- assert(body.includes(`__XenWorkspaceResultProjectionP32.fragment('${key}'`),`${key} must be projected rather than inline formatted`);
+ assert(new RegExp('__XenWorkspaceResultProjectionP32\\.fragment\\(\\s*["\']'+key+'["\']').test(body),`${key} must be projected rather than inline formatted`);
 for(const snippet of ['samples replaced incrementally','grids imported','saved Synthetic Forge workspaces imported','local browser-library entries mirrored','Room III constellation(s) imported','Root Follow loop(s) restored'])
  assert(!body.includes(snippet),`legacy status formatting still resides in importer: ${snippet}`);
 // Two security gates & sequence of Root-Follow bank writes must remain in the importer.
-assert(body.indexOf('__XenReferenceIntegrityP25.assertSafe')<body.indexOf('n.samples.imported=b'));
-assert(body.indexOf('const Y=L?.importedIdMap')<body.indexOf('const __forgeImported'));
+assert(body.indexOf('__XenReferenceIntegrityP25.assertSafe')<body.search(/n\.samples\.imported\s*=\s*b\b/));
+assert(body.search(/const\s+Y\s*=\s*L\?\.importedIdMap/)<body.indexOf('const __forgeImported'));
 console.log('P3.3 PASS: six pure fragments, legacy text equivalence, safety order and wiring');

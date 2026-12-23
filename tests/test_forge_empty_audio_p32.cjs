@@ -13,9 +13,9 @@ assert(view.includes('data-p32-import-mirror-triangle'),'red triangle anchor mis
 assert(view.includes('data-forge-rack-import-audio'),'existing Import Audio must be connector target');
 assert(fs.readFileSync(path.join(root,'styles/areas/040_xen-p9-m9-cockpit-canonical.css'),'utf8').includes('prefers-reduced-motion'),'respect reduced animation settings');
 assert(view.includes('pointerEvents:\'none\''),'connectors must not capture input');
-assert(lab.includes(':u.jsx(__XenForgeNoAudioP32'),'no-signal UI must exist only in no-audio branch');
+assert(/:\s*u\.jsx\(\s*__XenForgeNoAudioP32\b/.test(lab),'no-signal UI must exist only in no-audio branch');
 assert(!lab.includes('Load an audio source to create a generous view range above'),'old unhelpful placeholder should be replaced');
-assert(view.includes('onImport')&&lab.includes('onImport:rt'),'no duplicate importer; use existing input click port');
+assert(view.includes('onImport')&&/onImport:\s*rt\b/.test(lab),'no duplicate importer; use existing input click port');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'source-manifest.json')));
 const files=manifest.sources.flatMap(s=>s.files);
 assert(files.indexOf('src/rooms/00_empty_audio_p32.js')<files.indexOf('src/rooms/lab.js'));

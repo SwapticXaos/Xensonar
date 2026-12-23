@@ -279,6 +279,7 @@ function loadEnvironment({ idb, local = {}, session = {} }) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const rel of [
+    'src/audio/00_dsp_primitives.js',
     'src/01_app_runtime.js',
     'src/contracts/01_asset_contract.js',
     'src/contracts/02_asset_resolution.js',

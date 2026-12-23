@@ -14,7 +14,7 @@ test('a Snap install delegates updates and skips the portable installer', async 
   const snapMode = source.match(/^const (?:IS_SNAP|SNAP_UPDATE_NOTE) = .+;$/gm).join('\n');
   const implementation = [
     snapMode,
-    ...functions.map(name => (source.includes(`async function ${name}(`) ? 'async ' : '') + extractFunction(source, name)),
+    ...functions.map(name => extractFunction(source, name)),
     '({ checkDeltaUpdate, applyDeltaUpdate, maybeOfferLinuxInstall, tryRollbackPendingUpdate })'
   ].join('\n');
   // No network, updater or filesystem ports. Any fallthrough into those paths fails.

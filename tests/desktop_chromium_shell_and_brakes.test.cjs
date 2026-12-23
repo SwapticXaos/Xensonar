@@ -16,19 +16,21 @@ test('Brake fix: live 1s recording timer publishes via __XenLiveRecClock without
   const quickSrc = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
 
   assert.match(recSrc, /__XenLiveRecClock/);
-  assert.match(recSrc, /function Eve\(e\)\{const\{isRecording:t,recordingStartAtRef:n,resolveRecordingDurationMs:a\}=e;[\s\S]{0,420}__XenLiveRecClock\.publish/);
-  assert.doesNotMatch(recSrc, /function Eve\(e\)[\s\S]{0,360}setRecordingState/);
-  assert.match(btnSrc, /function __XenRecordEnoughButton[\s\S]{0,480}__XenLiveRecClock/);
-  assert.match(nodalSrc, /setSummary\(prev=>prev===next\?prev:next\)/);
-  assert.match(quickSrc, /audio\.copyToChannel\(pcm\.right,1\);\s*if\(typeof globalThis\.__xenSealAudioBuffer==='function'\)globalThis\.__xenSealAudioBuffer\(audio,1\)/);
+  assert.match(recSrc, /function\s+Eve\s*\(\s*e\s*\)\s*\{\s*const\s*\{\s*isRecording:\s*t\s*,\s*recordingStartAtRef:\s*n\s*,\s*resolveRecordingDurationMs:\s*a\s*\}\s*=\s*e;[\s\S]{0,520}__XenLiveRecClock\.publish/);
+  assert.doesNotMatch(recSrc, /function\s+Eve\s*\(\s*e\s*\)[\s\S]{0,420}setRecordingState/);
+  assert.match(btnSrc, /function\s+__XenRecordEnoughButton[\s\S]{0,580}__XenLiveRecClock/);
+  assert.match(nodalSrc, /setSummary\(\s*\(?prev\)?\s*=>\s*\(?prev\s*===\s*next\s*\?\s*prev\s*:\s*next\)?\s*\)/);
+  assert.match(quickSrc, /audio\.copyToChannel\(\s*pcm\.right\s*,\s*1\s*\);\s*if\s*\(\s*typeof globalThis\.__xenSealAudioBuffer\s*===\s*["']function["']\s*\)\s*globalThis\.__xenSealAudioBuffer\(\s*audio\s*,\s*1\s*\)/);
 
   // Behavioral check: simulate __XenLiveRecClock & Eve in isolation -> 0 setRecordingState calls
   let setStateCalls = 0;
   let cleared = false;
   let intervalCb = null;
   let releasedTag = null;
-  const startIdx = recSrc.indexOf('const __XenLiveRecClock=');
-  const endIdx = recSrc.indexOf('function Fve(e)', startIdx);
+  const startMatch = recSrc.match(/const\s+__XenLiveRecClock\s*=/);
+  const startIdx = startMatch ? startMatch.index : -1;
+  const endMatch = startIdx >= 0 ? recSrc.slice(startIdx).match(/function\s+Fve\s*\(\s*e\s*\)/) : null;
+  const endIdx = endMatch ? startIdx + endMatch.index : -1;
   assert.ok(startIdx >= 0 && endIdx > startIdx, 'Expected __XenLiveRecClock + Eve definition');
   const clockSlice = recSrc.slice(startIdx, endIdx);
 

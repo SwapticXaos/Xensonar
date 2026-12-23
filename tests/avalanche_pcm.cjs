@@ -1,13 +1,13 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const backend=require('./helpers/load_section.cjs').readEntrophonBackend(),workletRaw=JSON.parse(backend.match(/T8=("(?:\\.|[^"\\])*")/)[1]);
+const backend=require('./helpers/load_section.cjs').readEntrophonBackend(),workletRaw=vm.runInNewContext(backend.match(/T8\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/)[1]);
 // THUNDER-ONE: the C11 worklet gets the shared hold clock (Nodal's three functions) exactly as the app loads it (same as hold_resident_processor).
 const extract=require('./helpers/extract_function.cjs'),nodalRuntime=read('src/nodal/04_audio_runtime.js'),clockFns=['xenHoldClockCheck','xenHoldClockTime','xenHoldStepFrame'].map(n=>extract(nodalRuntime,n));
 const worklet='const __xenHoldClock={check:'+clockFns[0]+',time:'+clockFns[1]+',step:'+clockFns[2]+'};\n'+workletRaw;
-const wasm=Buffer.from(JSON.parse(read('src/audio/entrophon/01_wasm_asset.js').match(/jMe=("(?:\\.|[^"\\])*")/)[1]),'base64');
+const wasm=Buffer.from(JSON.parse(read('src/audio/entrophon/01_wasm_asset.js').match(/jMe\s*=\s*("(?:\\.|[^"\\])*")/)[1]),'base64');
 const common={console,performance,setTimeout,clearTimeout,Math,Map,Set,Uint32Array,Float32Array,Float64Array,Int16Array,Int32Array,Uint8Array,ArrayBuffer,WebAssembly,sampleRate:48000,currentFrame:0,__entFrame:0};
-const bankSource=require('./helpers/load_section.cjs').readTimingAndAdmission().match(/ire=(`(?:\\.|[^`\\])*`)/)[1];
+const bankSource=require('./helpers/load_section.cjs').readTimingAndAdmission().match(/ire\s*=\s*(`(?:\\.|[^`\\])*`)/)[1];
 let bank;const bankBox={Float32Array,Float64Array,Math,self:{close(){},postMessage:m=>{if(m.bank)bank=m.bank}}};
 vm.createContext(bankBox);vm.runInContext('const source='+bankSource+';eval(source);',bankBox);bankBox.self.onmessage({data:{type:'prepare',session:1}});assert.equal(bank.length,782718);
 const tanh=Float64Array.from({length:65537},(_,i)=>Math.tanh(i*8/65536)),init={profile:1,wasmBytes:wasm.buffer.slice(wasm.byteOffset,wasm.byteOffset+wasm.byteLength),waveBank:bank,waveTanh:tanh};

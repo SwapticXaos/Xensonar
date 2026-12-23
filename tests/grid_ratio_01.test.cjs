@@ -1,13 +1,16 @@
 // GRID-RATIO-01 / GRID-CJI-01: typed ratio -> cents above the root, folded into the period (ratio folded too: 9/4 -> 9/8);
 // a grid whose steps are all exact ratios is classified CJI (custom JI) and keeps its fractions (stepRatios).
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'..','src/myzel/01_effect_mapping.js'),'utf8');
+const src=require('./helpers/load_section.cjs').readMyzel();
 const rt=fs.readFileSync(path.join(__dirname,'..','src/runtime/01_instrument_state.js'),'utf8');
-const i=src.indexOf('function __xenRatioStep('),j=src.indexOf('function Woe(e){',i);assert(i>=0&&j>i);
-const ri=rt.indexOf('function __xenRatioCents('),rj=rt.indexOf('\n',rt.indexOf('function __xenStoredRatios('));assert(ri>=0&&rj>ri);
-const z0=src.indexOf('function z6('),z1=src.indexOf('function qx(',z0);assert(z0>=0&&z1>z0);
+const cutRe=(text,startRe,endRe)=>{const sm=text.match(startRe);assert(sm,'missing '+startRe);const em=text.slice(sm.index+sm[0].length).match(endRe);assert(em,'missing '+endRe);return text.slice(sm.index,sm.index+sm[0].length+em.index);};
+const extractFn=require('./helpers/extract_function.cjs');
+const ratioBlock=cutRe(src,/function\s+__xenRatioStep\s*\(/,/function\s+Woe\s*\(\s*e\s*\)\s*\{/);
+const storedStart=rt.indexOf('function __xenStoredRatios(');
+const rtBlock=rt.slice(rt.indexOf('function __xenRatioCents('),storedStart)+extractFn(rt,'__xenStoredRatios');
+const z6Block=cutRe(src,/function\s+z6\s*\(/,/function\s+qx\s*\(/);
 const Pi=e=>Math.round(e*10)/10;
-const H=new Function('Pi','_A','dI','rT',rt.slice(ri,rj)+'\n'+src.slice(i,j)+'\n'+src.slice(z0,z1)+';return {__xenRatioStep,__xenStepRatios,__xenRatioMap,__xenStoredRatios,z6,__xenRatioCents}')(Pi,.15,{octave:1200,tritave:1902},(n,t)=>Array.from({length:Math.max(1,n)},(_,k)=>Pi(k/Math.max(1,n)*t)));
+const H=new Function('Pi','_A','dI','rT',rtBlock+'\n'+ratioBlock+'\n'+z6Block+';return {__xenRatioStep,__xenStepRatios,__xenRatioMap,__xenStoredRatios,z6,__xenRatioCents}')(Pi,.15,{octave:1200,tritave:1902},(n,t)=>Array.from({length:Math.max(1,n)},(_,k)=>Pi(k/Math.max(1,n)*t)));
 const R=H.__xenRatioStep;const near=(a,b,t=.051)=>assert.ok(Math.abs(a-b)<=t,a+' vs '+b);
 test('simple and complex JI ratios become cents above the root',()=>{
   near(R('3/2',1200).cents,702.0);near(R('81/64',1200).cents,407.8);near(R('11/8',1200).cents,551.3);near(R('5/4',1200).cents,386.3);

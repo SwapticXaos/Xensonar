@@ -201,7 +201,7 @@ test('Linux Electron Chromium unlocks 124px HW cursors & GPU Complement lens whi
 
   const spaintGuards = spaint.match(/root\.__XenDesktop\?\.shell!=='chromium'/g) || [];
   assert.equal(spaintGuards.length, 2, 'Both Complement lens and HW brush cursor in Spectral Paint unlock on Linux Chromium');
-  assert.match(lab, /window\.__XenDesktop\?\.shell!=="chromium"/, 'Spectral Forge HW brush cursor unlocks 124px on Linux Chromium');
+  assert.match(lab, /window\.__XenDesktop\?\.shell\s*!==\s*"chromium"/, 'Spectral Forge HW brush cursor unlocks 124px on Linux Chromium');
 
   // Behavioral check on __xenForgeResolveCursor logic
   const evalCap = (shell, platform) => {
@@ -215,10 +215,10 @@ test('Linux Electron Chromium unlocks 124px HW cursors & GPU Complement lens whi
 
 test('Live Room render loops reuse scratch TypedArrays, dual 32-bit hashes, indexed wave loops & cached 2D context', () => {
   const drumBodies = read('src/rhythm/03_live_drum_bodies.js');
-  assert.match(drumBodies, /let __xenAgentPx=new Float32Array\(32\),__xenAgentPy=new Float32Array\(32\),__xenAgentEn=new Uint8Array\(32\),__xenGridYs=new Float64Array\(96\);/);
-  assert.doesNotMatch(drumBodies, /const pxs=new Float32Array\(aLen\),pys=new Float32Array\(aLen\),enFlags=new Uint8Array\(aLen\);/);
-  assert.doesNotMatch(drumBodies, /const ys=new Float64Array\(A\.length\);/);
+  assert.match(drumBodies, /let\s+__xenAgentPx\s*=\s*new\s+Float32Array\(32\)\s*,\s*__xenAgentPy\s*=\s*new\s+Float32Array\(32\)\s*,\s*__xenAgentEn\s*=\s*new\s+Uint8Array\(32\)\s*,\s*__xenGridYs\s*=\s*new\s+Float64Array\(96\);/);
+  assert.doesNotMatch(drumBodies, /const\s+pxs\s*=\s*new\s+Float32Array\(aLen\)\s*,\s*pys\s*=\s*new\s+Float32Array\(aLen\)\s*,\s*enFlags\s*=\s*new\s+Uint8Array\(aLen\);/);
+  assert.doesNotMatch(drumBodies, /const\s+ys\s*=\s*new\s+Float64Array\(A\.length\);/);
   assert.doesNotMatch(drumBodies, /n\.ripples\.forEach\(/);
   assert.doesNotMatch(drumBodies, /n\.sectorPulses\.forEach\(/);
-  assert.match(drumBodies, /if\(Z!==cachedCv\)\{cachedCv=Z;cachedCtx=/);
+  assert.match(drumBodies, /if\s*\(\s*Z\s*!==\s*cachedCv\s*\)\s*\{\s*cachedCv\s*=\s*Z;\s*cachedCtx\s*=/);
 });

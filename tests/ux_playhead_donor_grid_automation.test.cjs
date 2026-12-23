@@ -320,8 +320,8 @@ test('UX 1: Taktometer green playhead (previewCue) drives Wave Editor Play start
 
   // Verify lab.js wires previewCue and uses Wave Editor selection for Taktometer mask bounds
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
-  assert.match(labSrc, /previewCue:\{get:\(\)=>__xenPreviewCue\.get\(\)/, 'lab.js passes __xenPreviewCue into Wave Editor attach/update');
-  assert.match(labSrc, /const activeMask=\(waveActive&&waveEd\?\.doc&&waveEd\.doc\.selection\.end>waveEd\.doc\.selection\.start\)/, 'lab.js uses active Wave Editor mask bounds in Taktometer');
+  assert.match(labSrc, /previewCue:\s*\{\s*get:\s*\(\)\s*=>\s*__xenPreviewCue\.get\(\)/, 'lab.js passes __xenPreviewCue into Wave Editor attach/update');
+  assert.match(labSrc, /const\s+activeMask\s*=\s*\(?\s*waveActive\s*&&\s*waveEd\?\.doc\s*&&\s*waveEd\.doc\.selection\.end\s*>\s*waveEd\.doc\.selection\.start\s*\)?/, 'lab.js uses active Wave Editor mask bounds in Taktometer');
 
   detach();
 });

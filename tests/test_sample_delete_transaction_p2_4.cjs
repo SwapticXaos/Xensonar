@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'src/runtime/instrument/03_selection_and_recording_tools.js'),'utf8');
-const match=source.match(/async function __xenP24SampleDeleteStrict\(id\)\{[\s\S]*?\n\}/);
+const match=source.match(/async function __xenP24SampleDeleteStrict\s*\(\s*id\s*\)\s*\{[\s\S]*?\n\}/);
 assert(match,'strict Sample DB delete port missing');
 async function run({abort=false,missing=false,promoteError=false}={}){
  const log=[];

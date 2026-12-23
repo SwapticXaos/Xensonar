@@ -87,15 +87,16 @@ test('Spectral Paint brush input uses getCoalescedEvents, caps dab steps, cancel
   const renderSrc = read('src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js');
 
   assert.match(strokesSrc, /getCoalescedEvents/);
-  assert.match(strokesSrc, /MAX_DAB_STEPS\s*=\s*64/);
+  assert.match(strokesSrc, /let\s+budget\s*=\s*64;/);
+  assert.match(strokesSrc, /strokeTo\([^)]*maxSteps\s*=\s*64\)/);
   assert.match(strokesSrc, /startStroke[\s\S]*?clearTimeout\(this\.renderTimer\)/);
   assert.match(strokesSrc, /startStroke[\s\S]*?this\.cachedGeo\(true\)/);
   assert.match(strokesSrc, /setInteractivePriority\?\.\('stroke'\)/);
   assert.match(strokesSrc, /setInteractivePriority\?\.\('normal'\)/);
   assert.match(strokesSrc, /scheduleRender\(this\._lastRenderMs>250\?140:70\)/);
-  assert.match(spaintSrc, /setTool\(tool\)[\s\S]*?this\._ovGeo=null;/);
+  assert.match(spaintSrc, /setTool\(tool\)[\s\S]*?this\._ovGeo\s*=\s*null;/);
   assert.match(renderSrc, /notice\(text,ms=4200\)\{this\._ovGeo=null;/);
-  assert.match(uiSrc, /changeWorkspace\(which\)[\s\S]*?this\.paint\._ovGeo=null;/);
+  assert.match(uiSrc, /changeWorkspace\(which\)[\s\S]*?this\.paint\._ovGeo\s*=\s*null;/);
   assert.match(fxSrc, /open\(\{silent=false,persist=true\}=\{\}\)[\s\S]*?this\.paint\._ovGeo=null;/);
 });
 

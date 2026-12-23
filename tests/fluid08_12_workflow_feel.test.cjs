@@ -41,14 +41,18 @@ function loadForgeDisplayHarness() {
 
   const carrierStart = displaySrc.indexOf('function __forgeDisplayCarrierLayers(');
   const carrierEnd = displaySrc.indexOf('\nlet __forgeDonorDisplayCache', carrierStart);
+  const phStart = gridSrc.search(/\bclass\s+ph\s*\{/);
+  const kBStart = painterSrc.indexOf('function kB(');
+  const kBEnd = painterSrc.indexOf('function __F33NativeFrame(', kBStart);
+  const boundedStart = editorSrc.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
   const context = vm.createContext({ document: { createElement: makeCanvas } });
   const api = vm.runInContext([
-    gridSrc.slice(gridSrc.indexOf('class ph{'), gridSrc.indexOf('// Melodic owns note construction')),
-    painterSrc.slice(painterSrc.indexOf('function kB('), painterSrc.indexOf('function kB(') + painterSrc.slice(painterSrc.indexOf('function kB(')).indexOf('\n')),
-    painterSrc.slice(painterSrc.indexOf('function __F33NativeFrame(')),
+    gridSrc.slice(phStart, gridSrc.indexOf('// Melodic owns note construction')),
+    painterSrc.slice(kBStart, kBEnd),
+    painterSrc.slice(kBEnd),
     displaySrc.split('/* xen-lazy:lab */')[0],
     displaySrc.slice(carrierStart, carrierEnd),
-    editorSrc.slice(editorSrc.indexOf('const __forgeBoundedDisplayBrushes='), editorSrc.indexOf('function I5e(')),
+    editorSrc.slice(boundedStart, editorSrc.indexOf('function I5e(')),
     '({Grid:ph, update:__forgeRememberBrushDisplayRegion, raster:__forgeDisplayLayers, carrier:__forgeDisplayCarrierLayers, overview:__forgeOverviewRaster})',
   ].join('\n'), context);
 

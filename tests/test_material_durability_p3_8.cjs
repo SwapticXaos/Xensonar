@@ -4,7 +4,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 const s=fs.readFileSync(path.join(__dirname,'../src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
-const a=s.indexOf('async function CLe(e){'),b=s.indexOf('const kLe=',a);assert(a>=0&&b>a);
+const aMatch=s.match(/async\s+function\s+CLe\s*\(\s*e\s*\)\s*\{/);const a=aMatch?aMatch.index:-1;
+const bMatch=a>=0?s.slice(a).match(/const\s+kLe\s*=/):null;const b=bMatch?a+bMatch.index:-1;assert(a>=0&&b>a);
 async function run(reject){let submitted=0;const env={Map,Set,Promise,Date,URL:{revokeObjectURL:()=>{}},
  __xenMaterialImportBusy:false,__materialWriteQueues:new Map(),
  __ensureMaterialLibraryHydrated:async()=>true,

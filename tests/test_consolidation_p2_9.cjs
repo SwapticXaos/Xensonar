@@ -59,14 +59,15 @@ const missingGraph=p26.inspect({...missingInput,sampleImpact:missingImpact});
 assert.throws(()=>p26.assertSafe(missingGraph),/unresolved/i);
 const src=read('src/app/forge/03_spectral_grid_and_archives.js');
 const begin=src.indexOf('async function _Q(e)');
-const firstWrite=src.indexOf('NLe({records:o,mode:e.mode})',begin);
+const fwMatch=src.slice(begin).match(/NLe\(\{\s*records:\s*o\s*,\s*mode:\s*e\.mode\s*\}\)/);
+const firstWrite=fwMatch?begin+fwMatch.index:-1;
 const p25Gate=src.indexOf('__XenReferenceIntegrityP25.assertSafe(',begin);
 const p26Call=src.indexOf('__XenReferenceGraphP26.inspect(',begin);
 const p26Gate=src.indexOf('__XenReferenceGraphP26.assertSafe(',begin);
 assert(p25Gate>begin&&p25Gate<p26Call&&p26Call<p26Gate&&p26Gate<firstWrite);
-assert(src.includes('availableSamples:await __xenP23SampleListStrict(),sampleImpact:__p25Impact'),
+assert(/availableSamples:\s*await __xenP23SampleListStrict\(\)\s*,\s*sampleImpact:\s*__p25Impact/.test(src),
   'post-stage durable target check must reuse the same snapshot');
-assert(src.slice(p26Call,p26Gate).includes('sampleImpact:__p25Impact'),
+assert(/sampleImpact:\s*__p25Impact/.test(src.slice(p26Call,p26Gate)),
   'real import must reuse validated composer snapshot');
 assert.equal((src.match(/Local sample dependencies at risk of replace|Existing local melodic project\/active composer may reference replaced samples/g)||[]).length,1,
   'one replace-risk warning rather than two duplicates');

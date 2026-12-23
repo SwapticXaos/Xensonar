@@ -44,10 +44,10 @@ recursive.commit();assert.equal(recursive.cut(),true,'A physical cut must report
 assert.equal(recursive.cut(),false);assert.equal(events.filter(e=>e==='reentrant:ticket').length,1);
 const src=require('./helpers/load_section.cjs').readEntrophonBackend();
 const nodalSource=fs.readFileSync(path.join(root,'src/nodal/12_surface_runtime.js'),'utf8');
-for(const marker of ['renderer:"particle-pcm"','renderer:"resident-elastic"','__xenCreateVoiceLease(', '__xenRetireVoiceLeases(t)'])
- assert(src.includes(marker),`Missing real PCM/elastic lifecycle integration: ${marker}`);
+for(const marker of [/renderer:\s*["']particle-pcm["']/,/renderer:\s*["']resident-elastic["']/,/__xenCreateVoiceLease\(/,/__xenRetireVoiceLeases\(t\)/])
+ assert(marker.test(src),`Missing real PCM/elastic lifecycle integration: ${marker}`);
 assert(nodalSource.includes('__xenCutOwnedVoice(voice)'),'Nodal must use the shared nonallocating handle release rule');
-assert(!nodalSource.includes('renderer:"nodal"'),'Nodal Note-On must not allocate a new VoiceLease');
+assert(!/renderer:\s*["']nodal["']/.test(nodalSource),'Nodal Note-On must not allocate a new VoiceLease');
 let cutCount=0;const nodalVoice={cut(){cutCount++;return true}};
 assert.equal(world.cutOwned(nodalVoice),true);assert.equal(cutCount,1);
 assert.equal(world.cutOwned({cut(){throw new Error('lost message port')}}),false);

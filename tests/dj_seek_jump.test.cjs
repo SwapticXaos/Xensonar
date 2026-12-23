@@ -8,8 +8,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = require('./helpers/load_section.cjs').readQuickMenuCore();
-const line = source.split('\n').find(l => l.startsWith(' const code="') && l.includes('xen-material-phase-v1'));
-const code = JSON.parse(line.slice(line.indexOf('"'), line.lastIndexOf('"') + 1));
+const match = source.match(/const\s+code\s*=\s*("(?:\\.|[^"\\])*xen-material-phase-v1(?:\\.|[^"\\])*")/);
+assert.ok(match, 'xen-material-phase-v1 worklet source string not found');
+const code = JSON.parse(match[1]);
 
 function setup({ mode = 'granular', feel = 'soft' } = {}) {
   const messages = [];

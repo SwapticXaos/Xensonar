@@ -280,8 +280,8 @@ test('C++ shell and JS UI contracts enforce Linux fullscreen-to-resizable-window
 
   // Header controls: F11 + dblclick + live state sync
   assert.match(uiJs, /D\.onWindowState\?\.\(apply\)/);
-  assert.match(uiJs, /ev\.key==="F11"/);
-  assert.match(uiJs, /addEventListener\("dblclick",dbl\)/);
+  assert.match(uiJs, /ev\.key\s*===\s*"F11"/);
+  assert.match(uiJs, /addEventListener\(\s*"dblclick"\s*,\s*dbl\s*\)/);
 
   // CI self-test verifies fullscreen round-trip & native save
   assert.match(selftestJs, /window\('enterFullscreen'\)/);
@@ -394,7 +394,7 @@ test('Linux default Native Engine, sanitized KeyboardEvent.timeStamp, visible bu
 
   // 2. Sanitized KeyboardEvent.timeStamp (prevents >20ms X11/WebKitGTK event lag from causing late-request drops)
   const wsJs = read('src/rhythm/04_workspace_and_transport.js');
-  assert.match(wsJs, /requestedAtMs:\(\(\)=>\{const _n=performance\.now\(\),_ts=Number\(t\.timeStamp\);return Number\.isFinite\(_ts\)&&Math\.abs\(_n-_ts\)<=20\?_ts:_n\}\)\(\)/);
+  assert.match(wsJs, /requestedAtMs:\s*\(\(\)\s*=>\s*\{\s*const\s+_n\s*=\s*performance\.now\(\)\s*,\s*_ts\s*=\s*Number\(\s*t\.timeStamp\s*\);\s*return\s+Number\.isFinite\(\s*_ts\s*\)\s*&&\s*Math\.abs\(\s*_n\s*-\s*_ts\s*\)\s*<=\s*20\s*\?\s*_ts\s*:\s*_n;?\s*\}\)\(\)/);
 
   // 3. Always-visible build badge in header + versioned OS window title + versioned Linux CI filenames + postinst portable cleanup
   const uiJs = require('./helpers/load_section.cjs').readTimingAndAdmission();
@@ -436,9 +436,9 @@ test('Linux EWMH fullscreen restore, clickable install.sh updater, and versioned
   assert.match(workflow, /FOLDER="XenSonar-\$\{TAG\}"/);
   assert.match(workflow, /install\.sh/);
   assert.match(workflow, /VERSION\.txt/);
-  assert.match(uiJs, /match:\/\^XenSonar-Desktop-\.\+-Linux-x86_64\\\.tar\\\.gz\$\//);
-  assert.match(uiJs, /match:\/\^XenSonar-Desktop-\.\+-Linux-amd64\\\.deb\$\//);
-  assert.match(uiJs, /const pickFile=/);
+  assert.match(uiJs, /match:\s*\/\^XenSonar-Desktop-\.\+-Linux-x86_64\\\.tar\\\.gz\$\//);
+  assert.match(uiJs, /match:\s*\/\^XenSonar-Desktop-\.\+-Linux-amd64\\\.deb\$\//);
+  assert.match(uiJs, /const\s+pickFile\s*=/);
 
   // 3. install.sh syntax check + real isolated HOME install & update smoke test
   const installSh = path.join(ROOT, 'native/desktop/packaging/linux/install.sh');
@@ -511,8 +511,8 @@ test('Linux GPU ALWAYS policy, persistent visible WebKitGTK scrollbars, Room 3 G
   assert.match(workflow, /gh release upload "\$TAG" dist\/\* --clobber/);
   assert.doesNotMatch(workflow, /SHOULD_PUBLISH=false/, 'green main pushes must auto-update the desktop release instead of silently skipping publish');
   assert.match(workflow, /gh release delete-asset "\$TAG"/, 'updating an existing release must prune superseded versioned Linux assets');
-  assert.match(timingUi, /updatedAt:a\.updated_at\|\|""/);
-  assert.match(timingUi, /hits\.sort\(\(a,b\)=>/, 'Download App must select the newest matching release asset rather than the first/oldest');
+  assert.match(timingUi, /updatedAt:\s*a\.updated_at\s*\|\|\s*""/);
+  assert.match(timingUi, /hits\.sort\(\s*\(\s*a\s*,\s*b\s*\)\s*=>/, 'Download App must select the newest matching release asset rather than the first/oldest');
 });
 
 test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive X11/WebKitGTK resize, studio chrome, and native hygiene', async () => {
@@ -555,7 +555,7 @@ test('Desktop shell polish: persistent Linux scrollbars during scroll, adaptive 
 
   assert.match(gaugeJs, /requestAnimationFrame/);
   assert.match(uiJs, /lostpointercapture/);
-  assert.match(uiJs, /userSelect="none"/);
+  assert.match(uiJs, /userSelect\s*=\s*"none"/);
 
   // 2. Runtime sandbox verification of desktop_bridge.js on Linux
   const headChildren = [];

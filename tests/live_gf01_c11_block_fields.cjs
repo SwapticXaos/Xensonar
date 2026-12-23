@@ -2,10 +2,10 @@
 // LIVE-GF-01: the C11 host must not store per-block samples into plain object fields
 // (a double store into an object field boxes a heap number: garbage on the audio thread).
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const vm=require('node:vm');
 const s=require('./helpers/load_section.cjs').readEntrophonBackend();
-const end=s.indexOf('registerProcessor(\\"xensonar-c11-host\\",U);');assert(end>0);
-let i=end;do{i=s.lastIndexOf('"',i-1)}while(s[i-1]==='\\');
-const src=JSON.parse(s.slice(i,s.indexOf('";',end)+1));
+const m=s.match(/T8\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/);assert(m);
+const src=vm.runInNewContext(m[1]);
 new Function('AudioWorkletProcessor','registerProcessor','sampleRate','currentFrame',src); // still parses
 assert(/this\.lastMain=new Float64Array\(2\)/.test(src),'typed last-sample store is allocated once in the constructor');
 assert(!/this\.lastMain[LR]\s*=[^=]/.test(src),'no per-block double store into object fields');

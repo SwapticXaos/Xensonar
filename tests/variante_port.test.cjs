@@ -14,5 +14,5 @@ test('wiring: manifest section, template script element, loader kind, lazy room 
  assert.ok(read('src/index.template.html').includes('id="xen-room-xenpolar"'));
  const disp=read('src/startup/00_room_and_function_dispatch.js');
  assert.ok(disp.includes('xen-room-')&&disp.includes('xenpolar:false'));
- assert.ok(/e==="XENPOLAR"&&u\.jsx\(P\.Suspense/.test(read('src/myzel/01_effect_mapping.js')),'XENPOLAR renders the lazy room, not the archive placeholder');
+ assert.ok(/e\s*===\s*"XENPOLAR"\s*&&\s*u\.jsx\(P\.Suspense/.test(read('src/myzel/01_effect_mapping.js')),'XENPOLAR renders the lazy room, not the archive placeholder');
 });

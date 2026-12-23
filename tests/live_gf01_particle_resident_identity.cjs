@@ -3,7 +3,7 @@
 // must render bit-identically to the pre-patch source (all 16 outputs, random voices, cuts, routes).
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const current=(()=>{const s=require('./helpers/load_section.cjs').readTimingAndAdmission();const a=s.indexOf('const ore=`')+11,b=s.indexOf('`,ire=`',a);assert(a>11&&b>a);return s.slice(a,b)})();
+const current=(()=>{const s=require('./helpers/load_section.cjs').readTimingAndAdmission();const m=s.match(/const\s+ore\s*=\s*`([\s\S]*?)`\s*,\s*ire\s*=\s*`/);assert(m);return m[1]})();
 const before=fs.readFileSync(path.join(root,'tests/fixtures/particle_resident_pre_livegf01.txt'),'utf8');
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function run(literal){

@@ -2993,9 +2993,9 @@ function tVe({
             "aria-label": "Expand Synth Lab",
             title: "Expand Synth Lab",
             "aria-expanded": !1,
-            className:
-              "flex h-9 w-full items-center justify-center rounded border border-pink-600 bg-pink-950/60 text-lg font-bold text-pink-200 hover:bg-pink-900/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-pink-300",
-            children: "←"
+            className: "xen-forge-lab-collapse-trigger is-collapsed",
+            children:
+              typeof __xenQuickCollapseArrow === "function" ? __xenQuickCollapseArrow(!0) : "<"
           })
         : null,
       u.jsxs("div", {
@@ -3039,9 +3039,11 @@ function tVe({
                     "aria-label": "Collapse Synth Lab",
                     title: "Collapse Synth Lab",
                     "aria-expanded": !0,
-                    className:
-                      "flex h-[31px] w-[34px] items-center justify-center rounded border border-pink-600/80 bg-pink-950/40 text-lg font-bold leading-none text-pink-200 hover:bg-pink-900/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-pink-300",
-                    children: "→"
+                    className: "xen-forge-lab-collapse-trigger",
+                    children:
+                      typeof __xenQuickCollapseArrow === "function"
+                        ? __xenQuickCollapseArrow(!1)
+                        : ">"
                   })
                 : null
             ]

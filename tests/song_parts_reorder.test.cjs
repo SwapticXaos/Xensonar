@@ -225,14 +225,14 @@ test('UI & CSS wiring: SongPartsStrip exposes hardened horizontal drag handlers,
  assert.match(meterAndParts,/onDragStart:event=>event\.preventDefault\(\)/);
  assert.match(meterAndParts,/window\.addEventListener\('pointermove',onMove,true\)/);
  assert.match(meterAndParts,/function __xenSongPartsLoadRevSnap\(/);
- assert.match(LAB_SRC,/const samePcm=nextDoc===doc\|\|nextDoc\.revision===doc\.revision;/);
+ assert.match(LAB_SRC,/const\s+samePcm\s*=\s*nextDoc\s*===\s*doc\s*\|\|\s*nextDoc\.revision\s*===\s*doc\.revision;/);
  assert.match(meterAndParts,/data-xwe-song-drag-hud/);
  assert.match(meterAndParts,/data-xwe-song-insert-marker/);
  assert.match(meterAndParts,/data-xwe-song-swap-badge/);
  assert.match(meterAndParts,/data-xwe-song-undo/);
- assert.match(LAB_SRC,/const __songPartsReorder=/);
- assert.match(LAB_SRC,/const __songPartsUndo=/);
- assert.match(LAB_SRC,/onReorderParts:__songPartsReorder,(?:on[A-Za-z]+:__songParts[A-Za-z]+,)*onUndoReorder:__songPartsUndo,canUndoReorder:__songPartsCanUndo/);
+ assert.match(LAB_SRC,/const\s+__songPartsReorder\s*=/);
+ assert.match(LAB_SRC,/const\s+__songPartsUndo\s*=/);
+ assert.match(LAB_SRC,/onReorderParts:\s*__songPartsReorder\s*,\s*(?:on[A-Za-z]+:\s*__songParts[A-Za-z]+\s*,\s*)*onUndoReorder:\s*__songPartsUndo\s*,\s*canUndoReorder:\s*__songPartsCanUndo/);
  for(const cls of [
   'body.xwe-song-part-dragging',
   '.xwe-song-strip.is-part-dragging',

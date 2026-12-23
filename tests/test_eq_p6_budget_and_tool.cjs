@@ -3,10 +3,10 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const root=__dirname+'/../src/quickrack/equalizer/';
 const core=fs.readFileSync(root+'eq-core.js','utf8');
 const ui=fs.readFileSync(root+'eq-ui.js','utf8');
-assert.match(core,/FIT_Q=\[\.9,2,3\.5,5,9,18\]/,'Six candidates per location: no increase to search size');
-assert.match(core,/FIT_POINTS=360,FIT_POSITIONS=39/,'same fitting grid');
-assert.match(core,/for\(let pass=0;pass<1 && chosen\.length;pass\+\+\)/,'bounded fitter uses fewer iterations than P5');
-assert.equal((core.match(/FIT_Q=\[\.9,2,3\.5,5,9,18\]/g)||[]).length,2,'main and worker share identical palette');
+assert.match(core,/FIT_Q\s*=\s*\[\s*0?\.9\s*,\s*2\s*,\s*3\.5\s*,\s*5\s*,\s*9\s*,\s*18\s*\]/,'Six candidates per location: no increase to search size');
+assert.match(core,/FIT_POINTS\s*=\s*360\s*,\s*FIT_POSITIONS\s*=\s*39/,'same fitting grid');
+assert.match(core,/for\s*\(\s*let\s+pass\s*=\s*0\s*;\s*pass\s*<\s*1\s*&&\s*chosen\.length\s*;\s*pass\+\+\s*\)/,'bounded fitter uses fewer iterations than P5');
+assert.equal((core.match(/FIT_Q\s*=\s*\[\s*0?\.9\s*,\s*2\s*,\s*3\.5\s*,\s*5\s*,\s*9\s*,\s*18\s*\]/g)||[]).length,2,'main and worker share identical palette');
 const store=()=>{const values={};return {getItem:key=>values[key]??null,setItem:(key,value)=>{values[key]=value},values}};
 function make(pref,version='v2'){const storage=store();if(pref)storage.setItem('xensonar.ui.eq.tool.'+version,pref);const context={window:{addEventListener:()=>{}},localStorage:storage};const block=ui.slice(ui.indexOf('const __xenEqToolPreference='),ui.indexOf('function __XenEQPanel('));vm.runInNewContext(block+'\nglobalThis.pref=__xenEqToolPreference;',context);return {pref:context.pref,storage}}
 const first=make();assert.equal(first.pref.get(),'draw','first use defaults to Paint');let notifications=0;first.pref.subscribe(()=>notifications++);

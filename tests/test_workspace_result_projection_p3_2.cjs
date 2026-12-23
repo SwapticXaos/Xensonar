@@ -43,11 +43,14 @@ assert.equal(api.status({mode:'replace',sampleCount:2,projectCount:3,segments,ta
 assert.equal(api.status({mode:'differential',sampleCount:2,projectCount:3,segments,tail:' · END'}),`Workspace Package combined differentially as a working copy: ${common}`);
 assert.throws(()=>api.status({mode:'invalid',sampleCount:0,projectCount:0,segments,tail:''}),/mode/i);
 const source=read('src/app/forge/03_spectral_grid_and_archives.js');
-const begin=source.indexOf('async function _Q(e)');const end=source.indexOf('return te(),{mode:"merge"',begin);
+const bm=source.match(/async\s+function\s+_Q\s*\(\s*e\s*\)\s*\{/);
+const begin=bm?bm.index:-1;
+const endMatch=begin>=0?source.slice(begin).match(/return\s*\(?[\s\S]{0,12}?te\(\)\s*,\s*\{\s*mode:\s*["']merge["']/):null;
+const end=endMatch?begin+endMatch.index:-1;
 assert(begin>=0&&end>begin);
 const body=source.slice(begin,end+270);
 assert(body.includes('__XenWorkspaceResultProjectionP32.library('));
-for(const name of Object.keys(expectations))assert(body.includes(`__XenWorkspaceResultProjectionP32.library('${name}'`),name+' wired');
+for(const name of Object.keys(expectations))assert(new RegExp('__XenWorkspaceResultProjectionP32\\.library\\(\\s*["\']'+name+'["\']').test(body),name+' wired');
 assert(body.includes('__XenWorkspaceResultProjectionP32.status('),'final status projection must move out of orchestration');
 assert(!body.includes('bass patterns/lines imported') && !body.includes('Material Tracks imported'),'UI strings not constructed inside orchestrator');
 // New pure projector must be included before the importer in the same module scope.

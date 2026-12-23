@@ -8,7 +8,8 @@ const src = fs.readFileSync(
   'utf8'
 );
 const start = src.indexOf('function __xenClampDockOffset(');
-const end = src.indexOf("if(typeof globalThis!=='undefined')globalThis.__xenClampDockOffset", start);
+const endMatch = start >= 0 ? src.slice(start).match(/if\s*\(\s*typeof\s+globalThis\s*!==\s*["']undefined["']\s*\)\s*globalThis\.__xenClampDockOffset/) : null;
+const end = endMatch ? start + endMatch.index : -1;
 assert.ok(start >= 0 && end > start, '__xenClampDockOffset markers found');
 const __xenClampDockOffset = new Function(src.slice(start, end) + '\nreturn __xenClampDockOffset;')();
 

@@ -9,8 +9,8 @@ assert(src.includes('const __ForgeRackLayout='),'one declaration owns action row
 assert(src.includes('function __ForgeRackOrder('),'slot renderer must consume canonical layout');
 assert(src.includes('function __ForgeRackClass('),'visual class identity has one owner');
 assert(!live.includes('className:"xen-forge-tile-'),'live actions must use shared class identity');
-assert(live.includes("primary:__ForgeRackOrder('primary',{"),'active rack must consume layout');
-assert(live.includes("secondary:__ForgeRackOrder('secondary',{"),'active secondary row must consume layout');
+assert(/primary:\s*__ForgeRackOrder\(\s*["']primary["']\s*,/.test(live),'active rack must consume layout');
+assert(/secondary:\s*__ForgeRackOrder\(\s*["']secondary["']\s*,/.test(live),'active secondary row must consume layout');
 assert(!live.includes('primary:[u.jsx(xi,'),'old independently ordered live row removed');
 assert(!src.includes("primary:['load','repair'"),'inactive manual ordering removed');
 assert(!empty.includes('__ForgeRackInactivePreview()') && empty.includes('},controls);'), 'idle must use identical controls from live owner');
@@ -29,7 +29,7 @@ const optional=vm.runInContext('__ForgeRackOrder("primary",{load:1,repair:2,appl
 assert.equal(optional.at(-1),false,'unavailable action uses explicit false slot without changing layout');
 const className=vm.runInContext('__ForgeRackClass("sample","extra")',ctx);
 assert.equal(className,'xen-forge-tile-sample extra');
-assert(live.includes('const __forgeSharedControls=u.jsxs('),'only one live/idle action tree is assembled');
-assert(live.includes('controls:__forgeSharedControls'),'idle is rendered with that actual tree');
+assert(/const\s+__forgeSharedControls\s*=\s*u\.jsxs\(/.test(live),'only one live/idle action tree is assembled');
+assert(/controls:\s*__forgeSharedControls/.test(live),'idle is rendered with that actual tree');
 assert(!/(?:AudioContext|AudioWorklet|indexedDB|localStorage|\.play\(|\.importPackage\()/i.test(src));
 console.log('PASS RC4 shared slot/layout declaration; active/inactive are composed without shared audio state');

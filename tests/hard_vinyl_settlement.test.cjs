@@ -6,7 +6,9 @@ function block(name){const start=source.indexOf('const '+name+'=');return source
 const voiceMixSource=()=>require('./_voice_mix_source.cjs')(source);
 function setup(){
  const c={console,setTimeout,clearTimeout,__XenNudgeFeedback:{endPreview(){},preview(){}}};vm.createContext(c);vm.runInContext(voiceMixSource()+';globalThis.mix=__XenMaterialVoiceMix;',c);
- const code=JSON.parse(source.slice(source.indexOf(' const code=',source.indexOf('const __XenMaterialPhase='))+12).split(';\n')[0]);
+ const codeMatch=source.match(/const\s+code\s*=\s*("(?:\\.|[^"\\])*xen-material-phase-v1(?:\\.|[^"\\])*")/);
+ assert.ok(codeMatch,'xen-material-phase-v1 worklet string not found');
+ const code=JSON.parse(codeMatch[1]);
  const messages=[],w={sampleRate:48000,currentFrame:0,AudioWorkletProcessor:class{constructor(){this.port={postMessage:m=>messages.push(m)}}},registerProcessor:(name,Processor)=>{w.Processor=Processor}};
  vm.createContext(w);vm.runInContext(code,w);const processor=new w.Processor();
  const send=m=>processor.port.onmessage({data:m});

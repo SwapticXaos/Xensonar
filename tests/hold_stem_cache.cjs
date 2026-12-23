@@ -5,10 +5,10 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),pat
 const root=path.resolve(__dirname,'..');
 const backend=require('./helpers/load_section.cjs').readEntrophonBackend();
 const asset=fs.readFileSync(path.join(root,'src/audio/entrophon/01_wasm_asset.js'),'utf8');
-const worklet=backend.match(/T8=("(?:\\.|[^"\\])*")/),wasm=asset.match(/jMe=("(?:\\.|[^"\\])*")/);
+const worklet=backend.match(/T8\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/),wasm=asset.match(/jMe\s*=\s*("(?:\\.|[^"\\])*")/);
 const nodal=fs.readFileSync(path.join(root,'src/nodal/04_audio_runtime.js'),'utf8');
 const clockFns=['xenHoldClockCheck','xenHoldClockTime','xenHoldStepFrame'].map(n=>{const a=nodal.indexOf('function '+n+'(');let i=nodal.indexOf('{',a),d=0;for(;;i++){if(nodal[i]==='{')d++;else if(nodal[i]==='}'&&--d===0)break}return nodal.slice(a,i+1)});
-const code='const __xenHoldClock={check:'+clockFns[0]+',time:'+clockFns[1]+',step:'+clockFns[2]+'};\n'+JSON.parse(worklet[1]),bytes=Buffer.from(JSON.parse(wasm[1]),'base64');
+const code='const __xenHoldClock={check:'+clockFns[0]+',time:'+clockFns[1]+',step:'+clockFns[2]+'};\n'+vm.runInNewContext(worklet[1]),bytes=Buffer.from(JSON.parse(wasm[1]),'base64');
 const SR=48000;
 async function setup(){
  const box={sampleRate:SR,currentFrame:0,console,Uint32Array,Float32Array,Float64Array,Int16Array,Int32Array,Uint8Array,ArrayBuffer,WebAssembly,

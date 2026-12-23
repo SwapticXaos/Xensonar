@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const src=require('./helpers/load_section.cjs').readEntrophonBackend();
-const fn=(start,end)=>{const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert(a>=0&&b>a,`${start} boundary`);return src.slice(a,b)};
-const code=fn('function __xenAsyncSampleOwned(', 'const Iwe=')+fn('async function Gwe(', 'function Hwe(');
+const fn=(startRe,endRe)=>{const sm=src.match(startRe);assert(sm,`${startRe} start`);const em=src.slice(sm.index+sm[0].length).match(endRe);assert(em,`${endRe} end`);return src.slice(sm.index,sm.index+sm[0].length+em.index)};
+const code=fn(/function\s+__xenAsyncSampleOwned\s*\(/,/const\s+Iwe\s*=/)+fn(/async\s+function\s+Gwe\s*\(/,/function\s+Hwe\s*\(/);
 let reply=null, acquireCount=0, lateCount=0, resolveSample;
 const ctx={state:'running',currentTime:4};
 const scope={Number,Math,Array,Map,Set,Float32Array,MS:()=>1000,TF:()=>new Promise(r=>{resolveSample=r}),
@@ -53,7 +53,7 @@ const instrument={sourceFenceId:'sample:A',getLiveParticlePreset:()=> 'sample:B'
     bwe(){},wwe:ports=>(deliveredPorts=ports),Wwe:(_ports,request)=>{delivered=request;},
     sk(){},Swe:()=>'',__XenAudioProbe:undefined,Math,Number};
   vm.createContext(ingress);
-  vm.runInContext(fn('function qwe(', 'function Qwe(')+'\nthis.dispatch=qwe;',ingress);
+  vm.runInContext(fn(/function\s+qwe\s*\(/, /function\s+Qwe\s*\(/)+'\nthis.dispatch=qwe;',ingress);
   const inState={ctx,particlePreset:'sample:A',guardState:{},fx:{},
     getAuxTargets:()=>({}),getMainOutput:()=>({}),
     getLiveContext:()=>ctx,getLiveParticlePreset:()=> 'sample:A',
@@ -70,7 +70,7 @@ const instrument={sourceFenceId:'sample:A',getLiveParticlePreset:()=> 'sample:B'
   assert.equal(delivered.sourceFenceId,undefined,'resident sample has a separate lifecycle');
   let pcmParams=null,elasticParams=null;
   const render={Pwe:p=>(pcmParams=p,Promise.resolve(true)),Gwe:p=>(elasticParams=p,Promise.resolve(false)),Math};
-  vm.createContext(render);vm.runInContext(fn('function Wwe(', 'function qwe(')+'\nthis.route=Wwe;',render);
+  vm.createContext(render);vm.runInContext(fn(/function\s+Wwe\s*\(/, /function\s+qwe\s*\(/)+'\nthis.route=Wwe;',render);
   const renderPorts={ctx,getLiveContext:()=>ctx,getLiveParticlePreset:()=> 'sample:A',getMainOutput:()=>({})};
   const renderReq={sourceKind:'particle',sourceFenceId:'sample:A',presetRoute:{kind:'sample',sampleId:'s1'},
     synthTonePlan:{sitarBias:0,psyBias:0,mainTones:[]},axes:{},transientPlan:{},freq:220,volume:.4};

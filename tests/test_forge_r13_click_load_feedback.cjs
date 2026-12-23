@@ -1,10 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const lab=require('./helpers/load_section.cjs').readLabRoom();
-const featured=lab.match(/const __forgeFeaturedStampIds=\[([\s\S]*?)\];/)?.[0];
+const featured=lab.match(/const\s+__forgeFeaturedStampIds\s*=\s*\[([\s\S]*?)\];/)?.[0];
 const start=lab.indexOf('function JHe('),end=lab.indexOf('function __createForgeMicCapture(',start);
 const pix=lab.slice(lab.indexOf('function __forgeStampContentRect('),lab.indexOf('function __ForgeStampPreviewCanvas('));
-assert(start>0&&end>start);
+assert(featured&&start>0&&end>start);
 const calls=[];let hooks=[],cursor=0;
 const P={
  createElement:(type,props,...children)=>({type,props:{...(props||{}),...(children.length?{children:children.length===1?children[0]:children}:{})}}),

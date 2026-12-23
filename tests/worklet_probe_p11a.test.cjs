@@ -9,8 +9,10 @@ const OBS_SRC = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/02_obser
 const SHIM_SRC = fs.readFileSync(path.join(ROOT, 'native/desktop/Resources/native_audio_shim.js'), 'utf8');
 
 function extractProbeSnippet() {
-  const start = OBS_SRC.indexOf('const mw="xensonar-blob-worklet-smoke-probe"');
-  const end = OBS_SRC.indexOf('const nee=[', start);
+  const sm = OBS_SRC.match(/const\s+mw\s*=\s*["']xensonar-blob-worklet-smoke-probe["']/);
+  const start = sm ? sm.index : -1;
+  const em = start >= 0 ? OBS_SRC.slice(start).match(/const\s+nee\s*=\s*\[/) : null;
+  const end = em ? start + em.index : -1;
   assert.ok(start >= 0 && end > start, 'blob worklet smoke probe snippet located');
   return OBS_SRC.slice(start, end) + '\n;globalThis.__testExports = { mw, JZ, tee, eee };';
 }

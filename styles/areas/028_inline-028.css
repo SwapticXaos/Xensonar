@@ -837,16 +837,24 @@ button.xen-enough-finish::before,button.xen-enough-finish::after{content:none!im
 /* DIGIT-SLOT-01: Hardware-style fixed-place digit input (Tempo, Bars, Counts).
    Leading-zero slots occupy clickable space, stay visually blank while idle,
    reveal a subtle 0 on hover, and show a crisp highlighted 0 when active. */
-.xen-digit-field{display:inline-flex;align-items:center;justify-content:flex-end;gap:0;min-width:36px;height:24px;padding:0 4px;border-radius:4px;border:1px solid #3f3f46;background:#020408;color:#d1fae5;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;line-height:1;outline:none;cursor:pointer;user-select:none;caret-color:transparent;box-sizing:border-box;transition:border-color .14s ease,box-shadow .14s ease}
+.xen-digit-field{display:inline-block;vertical-align:middle;white-space:nowrap;text-align:right;min-width:36px;height:24px;line-height:22px;padding:0 4px;border-radius:4px;border:1px solid #3f3f46;background:#020408;color:#d1fae5;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;outline:none;cursor:pointer;user-select:none;caret-color:transparent;box-sizing:border-box;transition:border-color .14s ease,box-shadow .14s ease}
 .xen-digit-field:hover:not(.is-disabled){border-color:#52525b}
 .xen-digit-field.is-focused,.xen-digit-field:focus{border-color:#67e8f9;box-shadow:0 0 0 1px rgba(103,232,249,.35),0 0 9px rgba(56,189,248,.18)}
 .xen-digit-field.is-disabled{opacity:.45;cursor:not-allowed}
 .xen-digit-field.is-draft{border-color:#f59e0b;box-shadow:0 0 0 1px rgba(245,158,11,.35)}
-.xen-digit{display:inline-flex;align-items:center;justify-content:center;min-width:10px;height:18px;padding:0 1px;border-radius:3px;transition:background-color .1s ease,color .1s ease,box-shadow .1s ease}
+.xen-digit{display:inline-block;vertical-align:middle;text-align:center;min-width:10px;height:18px;line-height:18px;padding:0 1px;border-radius:3px;transition:background-color .1s ease,color .1s ease,box-shadow .1s ease}
 .xen-digit.is-leading-zero{color:transparent}
 .xen-digit-field:not(.is-disabled) .xen-digit:hover{background:rgba(125,211,252,.16);color:#f0f9ff}
 .xen-digit-field:not(.is-disabled) .xen-digit.is-leading-zero:hover{color:rgba(148,163,184,.58)}
 .xen-digit.is-active{background:linear-gradient(180deg,rgba(168,85,247,.58) 0%,rgba(56,189,248,.52) 100%);color:#ffffff!important;font-weight:700;box-shadow:0 0 0 1px rgba(103,232,249,.92),0 0 8px rgba(103,232,249,.5);text-shadow:0 0 5px rgba(255,255,255,.65)}
-.xen-digit-affix{display:inline-flex;align-items:center;padding-right:1px;color:#94a3b8;font-size:11px;font-weight:600}
-.xen-digit-sep{display:inline-flex;align-items:center;padding:0 0.5px;color:#94a3b8;font-weight:700;pointer-events:none}
+.xen-digit-affix{display:inline-block;vertical-align:middle;padding-right:1px;color:#94a3b8;font-size:11px;font-weight:600;line-height:18px}
+.xen-digit-sep{display:inline-block;vertical-align:middle;padding:0 0.5px;color:#94a3b8;font-weight:700;line-height:18px;pointer-events:none}
+/* Quickrack-consistent collapse/expand trigger for Synth Lab inside Spectral Forge. */
+.xen-forge-lab-collapse-trigger{position:relative;box-sizing:border-box;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;min-height:26px;padding:0 0 2px 0;border:1px solid #467484;border-radius:7px 3px 3px 7px;background:linear-gradient(155deg,#1a3c49 0%,#0d2530 35%,#07161e 61%,#123540 100%);color:#f191ff;font:700 21px/1 'DejaVu Sans Mono',ui-monospace,monospace;text-shadow:0 0 6px #f462e7a4,0 0 2px #e64cff;box-shadow:inset 0 1px 0 #c5f6ff45,inset 1px 0 0 #9eefff22,inset 0 -2px 3px #010a10,0 2px 7px #0008;cursor:pointer;transition:color 130ms,border-color 130ms,box-shadow 130ms,background 130ms}
+.xen-forge-lab-collapse-trigger::before{content:"";position:absolute;pointer-events:none;top:2px;left:3px;right:4px;height:2px;border-radius:9px;background:linear-gradient(90deg,transparent,#9eeffb78 38%,#a7f8ff94 58%,transparent)}
+.xen-forge-lab-collapse-trigger::after{content:"";position:absolute;pointer-events:none;right:1px;top:5px;bottom:5px;width:2px;border-radius:2px;background:linear-gradient(#3f99a7,#173a46,#3f8996);opacity:.85}
+.xen-forge-lab-collapse-trigger.is-collapsed{width:100%;height:32px;border-radius:8px 4px 4px 8px}
+.xen-forge-lab-collapse-trigger:hover{color:#ffc3ff;border-color:#83c0d0;background:linear-gradient(155deg,#244e5b,#103641 49%,#0a222b 75%,#1a4350);box-shadow:inset 0 1px 0 #e6ffff72,inset 1px 0 0 #b3f8ff3a,0 0 8px #66b9e44a,0 2px 7px #0008;text-shadow:0 0 8px #f06dff,0 0 2px #ffffff8c}
+.xen-forge-lab-collapse-trigger:active{background:#06131b;color:#d97cec;box-shadow:inset 0 2px 5px #000c}
+.xen-forge-lab-collapse-trigger:focus-visible{outline:2px solid #96f0ff;outline-offset:2px}
 

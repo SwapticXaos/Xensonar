@@ -3,9 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 const root=path.resolve(__dirname,'..');const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const react=require('./helpers/load_section.cjs').readCanonicalRoom();
-const start=react.indexOf('function Z9e(e){');const end=react.indexOf('\nasync function cg(',start);
-const code=react.slice(start,end).trim();
-assert(code?.endsWith('}}'), 'canonical handler must be obtainable as one function');
+const code=require('./helpers/extract_function.cjs')(react,'Z9e').trim();
+assert(code.startsWith('function Z9e(')&&code.endsWith('}'), 'canonical handler must be obtainable as one function');
 const base=[{id:'original',name:'Original',contentHash:'before'}];
 const imported=[{id:'new-id',name:'New',contentHash:'after'}];
 async function scenario({writeFails=false,externalMutation=false,mode='merge',reservations=false,protectedLibrary=false}={}){

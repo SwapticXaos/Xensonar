@@ -267,8 +267,8 @@ test('Structure Transfer is registered in source-manifest.json and wired into Wa
   assert.ok(uiSrc.includes('Structure Transfer (Clipboard → Selection)'), 'context menu item exists');
 
   const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
-  assert.ok(spaintSrc.includes("['structure','','Extract Structure"), 'structure tool icon registered in top Wave toolbar');
-  assert.ok(spaintSrc.includes("this.tool!=='structure'"), 'structure tool does not hijack Wave/Spectrum selection dragging');
+  assert.match(spaintSrc, /\[\s*["']structure["']\s*,\s*["']["']\s*,\s*["']Extract Structure/, 'structure tool icon registered in top Wave toolbar');
+  assert.match(spaintSrc, /this\.tool\s*!==\s*["']structure["']/, 'structure tool does not hijack Wave/Spectrum selection dragging');
 });
 
 test('extractBlueprintProfile returns normalized sparkline and hit count in milliseconds', () => {

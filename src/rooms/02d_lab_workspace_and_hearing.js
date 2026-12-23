@@ -30,6 +30,7 @@ function __CGeHydrated({
   timbreStatusLabel: w,
   embodimentStatusLabel: R,
   controlsPortalTarget = null,
+  donorLibraryPortalTarget = null,
   waveFirst = false
 }) {
   const k = P.useRef(null),
@@ -1550,76 +1551,82 @@ function __CGeHydrated({
         }
       }),
       __micNode,
-      __libraryOpen &&
-        u.jsx(__DonorLibraryF36.DonorLibraryPanel, {
-          React: P,
-          jsx: u,
-          source: E,
-          selection: F,
-          readMode: G,
-          sourceAdapterId: j,
-          disabled: T,
-          externalOpen: true,
-          refreshToken: __libraryRevision,
-          onClose: () => __setLibraryOpen(false),
-          onLoad: __loadLibraryEntry,
-          onActivate:
-            c === "spectral-forge3"
-              ? (id) =>
-                  new Promise((resolve, reject) => {
-                    const req = { id, resolve, reject, handled: false };
-                    window.dispatchEvent(
-                      new CustomEvent("xensonar:forge:apply-library-donor", { detail: req })
-                    );
-                    if (!req.handled) reject(Error("Material Intake is unavailable."));
-                  })
-              : undefined,
-          onPreviewSelection:
-            c === "spectral-forge3"
-              ? async (id) => {
-                  const ticket = __ForgeDonorRoutingF317.beginRead("preview-loading");
-                  try {
-                    const value = await __DonorLibraryF36.donorLibrary.load(id);
-                    if (!__ForgeDonorRoutingF317.current(ticket))
-                      throw new DOMException("Preview superseded.", "AbortError");
-                    const played = await __ForgeDonorRoutingF317.invoke(ticket, () =>
-                      Id.playLoop(value.source.sourceAsset, value.selection.fineLoopRange)
-                    );
-                    if (!__ForgeDonorRoutingF317.current(ticket) || !Id.isPlaying())
-                      throw new DOMException("Preview cancelled.", "AbortError");
-                    __ForgeDonorRoutingF317.finishRead(ticket);
-                    return true;
-                  } catch (error) {
-                    __ForgeDonorRoutingF317.failed(ticket, error);
-                    throw error;
+      (() => {
+        const __donorLibraryNode =
+          __libraryOpen &&
+          u.jsx(__DonorLibraryF36.DonorLibraryPanel, {
+            React: P,
+            jsx: u,
+            source: E,
+            selection: F,
+            readMode: G,
+            sourceAdapterId: j,
+            disabled: T,
+            externalOpen: true,
+            refreshToken: __libraryRevision,
+            onClose: () => __setLibraryOpen(false),
+            onLoad: __loadLibraryEntry,
+            onActivate:
+              c === "spectral-forge3"
+                ? (id) =>
+                    new Promise((resolve, reject) => {
+                      const req = { id, resolve, reject, handled: false };
+                      window.dispatchEvent(
+                        new CustomEvent("xensonar:forge:apply-library-donor", { detail: req })
+                      );
+                      if (!req.handled) reject(Error("Material Intake is unavailable."));
+                    })
+                : undefined,
+            onPreviewSelection:
+              c === "spectral-forge3"
+                ? async (id) => {
+                    const ticket = __ForgeDonorRoutingF317.beginRead("preview-loading");
+                    try {
+                      const value = await __DonorLibraryF36.donorLibrary.load(id);
+                      if (!__ForgeDonorRoutingF317.current(ticket))
+                        throw new DOMException("Preview superseded.", "AbortError");
+                      const played = await __ForgeDonorRoutingF317.invoke(ticket, () =>
+                        Id.playLoop(value.source.sourceAsset, value.selection.fineLoopRange)
+                      );
+                      if (!__ForgeDonorRoutingF317.current(ticket) || !Id.isPlaying())
+                        throw new DOMException("Preview cancelled.", "AbortError");
+                      __ForgeDonorRoutingF317.finishRead(ticket);
+                      return true;
+                    } catch (error) {
+                      __ForgeDonorRoutingF317.failed(ticket, error);
+                      throw error;
+                    }
                   }
-                }
-              : undefined,
-          onLoadSelection:
-            c === "spectral-forge3"
-              ? async (id) => {
-                  const ticket = __ForgeDonorRoutingF317.beginRead("source-loading");
-                  try {
-                    const value = await __DonorLibraryF36.donorLibrary.load(id);
-                    if (!__ForgeDonorRoutingF317.current(ticket))
-                      throw new DOMException("Source superseded.", "AbortError");
-                    await __loadLibraryEntry(value, false, ticket);
-                    __ForgeDonorRoutingF317.finishRead(ticket);
-                    return true;
-                  } catch (error) {
-                    __ForgeDonorRoutingF317.failed(ticket, error);
-                    throw error;
+                : undefined,
+            onLoadSelection:
+              c === "spectral-forge3"
+                ? async (id) => {
+                    const ticket = __ForgeDonorRoutingF317.beginRead("source-loading");
+                    try {
+                      const value = await __DonorLibraryF36.donorLibrary.load(id);
+                      if (!__ForgeDonorRoutingF317.current(ticket))
+                        throw new DOMException("Source superseded.", "AbortError");
+                      await __loadLibraryEntry(value, false, ticket);
+                      __ForgeDonorRoutingF317.finishRead(ticket);
+                      return true;
+                    } catch (error) {
+                      __ForgeDonorRoutingF317.failed(ticket, error);
+                      throw error;
+                    }
                   }
-                }
-              : undefined,
-          onPreview: async (J) => {
-            if (!J?.source?.sourceAsset || !J?.selection?.fineLoopRange)
-              throw Error("Fehlende Donor-Maske");
-            Id.stop();
-            await Id.playLoop(J.source.sourceAsset, J.selection.fineLoopRange);
-          },
-          onStopPreview: () => __ForgeDonorRoutingF317.cancel()
-        }),
+                : undefined,
+            onPreview: async (J) => {
+              if (!J?.source?.sourceAsset || !J?.selection?.fineLoopRange)
+                throw Error("Fehlende Donor-Maske");
+              Id.stop();
+              await Id.playLoop(J.source.sourceAsset, J.selection.fineLoopRange);
+            },
+            onStopPreview: () => __ForgeDonorRoutingF317.cancel()
+          });
+        return donorLibraryPortalTarget && __donorLibraryNode
+          ? ao.createPortal(__donorLibraryNode, donorLibraryPortalTarget)
+          : __donorLibraryNode;
+      })(),
       !E && __sourceOptions,
       !E &&
         N?.unavailableReason &&

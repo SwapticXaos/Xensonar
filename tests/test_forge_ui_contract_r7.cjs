@@ -13,8 +13,8 @@ assert.match(css,/\.f35-navigator-name-glyph\s*\{[^}]*transform:/,'NAME enlarged
 assert.match(css,/\.xen-carrier-range\s+select\s*\{[^}]*appearance:none/,'Hide default down arrow');
 assert.match(css,/\.xen-carrier-range::after\s*\{[^}]*content:'⌃'/,'Explicit upward affordance for upward-opening native option popup');
 // The golden outer triangle must not swallow the turquoise triangle's separate click.
-assert.match(lab,/className:'xen-forge-down-corner'[^\n]*onClick:\s*e=>__forgeScrollCompletelyDown\(e\.currentTarget\)/,'Gold click scrolls to page bottom');
-assert.match(lab,/className:'xen-forge-down-corner-inner'[^\n]*onClick:__forgeScrollToForgeActionRack/,'Cyan click keeps former UP rack navigation');
+assert.match(lab,/className:\s*["']xen-forge-down-corner["'][\s\S]{0,200}?onClick:\s*\(?e\)?\s*=>\s*__forgeScrollCompletelyDown\(e\.currentTarget\)/,'Gold click scrolls to page bottom');
+assert.match(lab,/className:\s*["']xen-forge-down-corner-inner["'][\s\S]{0,200}?onClick:\s*__forgeScrollToForgeActionRack/,'Cyan click keeps former UP rack navigation');
 assert.match(css,/\.xen-forge-down-corner-inner\s*\{[^}]*z-index:6/,'Turquoise click target over gold without nesting buttons');
 const start=lab.indexOf('function __forgeScrollCompletelyDown('),stop=lab.indexOf('function __forgePositionCarrierFilterPanel(',start);
 assert.ok(start>=0&&stop>start,'Down navigation helper is pure and isolated');

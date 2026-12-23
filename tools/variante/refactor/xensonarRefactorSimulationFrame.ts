@@ -60,25 +60,39 @@ export function runXensonarRefactorSimulationFrame({
     ? { x: astralCursorRef.current.x, y: yFromStep(astralCursorRef.current.step, p.tuning, p.gridPerspective, p.tonicHz), active: true }
     : cursorRef.current;
 
-  ripplesRef.current = ripplesRef.current
-    .map((r) => ({ ...r, radius: r.radius + r.speed * dt, energy: r.energy * (1 - dt * 0.5) }))
-    .filter((r) => r.radius < r.maxRadius && r.energy > 0.03);
+  const ripples = ripplesRef.current;
+  let rw = 0;
+  const rDecay = 1 - dt * 0.5;
+  for (let i = 0; i < ripples.length; i++) {
+    const r = ripples[i];
+    r.radius += r.speed * dt;
+    r.energy *= rDecay;
+    if (r.radius < r.maxRadius && r.energy > 0.03) ripples[rw++] = r;
+  }
+  ripples.length = rw;
 
-  pulsesRef.current = pulsesRef.current
-    .map((pulse) => {
-      const delta = pulse.speed * dt;
-      if (pulse.direction === "left") return { ...pulse, pos: pulse.pos - delta, energy: pulse.energy * (1 - dt * 0.34) };
-      if (pulse.direction === "right") return { ...pulse, pos: pulse.pos + delta, energy: pulse.energy * (1 - dt * 0.34) };
-      if (pulse.direction === "up") return { ...pulse, pos: pulse.pos - delta, energy: pulse.energy * (1 - dt * 0.34) };
-      return { ...pulse, pos: pulse.pos + delta, energy: pulse.energy * (1 - dt * 0.34) };
-    })
-    .filter((pulse) => pulse.energy > 0.04 && pulse.pos > -30 && pulse.pos < Math.max(WIDTH, HEIGHT) + 30);
+  const pulses = pulsesRef.current;
+  let pw = 0;
+  const pDecay = 1 - dt * 0.34;
+  const pMax = Math.max(WIDTH, HEIGHT) + 30;
+  for (let i = 0; i < pulses.length; i++) {
+    const pulse = pulses[i];
+    const delta = pulse.speed * dt;
+    pulse.pos += pulse.direction === "left" || pulse.direction === "up" ? -delta : delta;
+    pulse.energy *= pDecay;
+    if (pulse.energy > 0.04 && pulse.pos > -30 && pulse.pos < pMax) pulses[pw++] = pulse;
+  }
+  pulses.length = pw;
 
+  const maxTrailAge = paramsRef.current.trailLength * 2;
+  const ageStep = dt * 60;
   trailsRef.current.forEach((arr) => {
-    arr.forEach((pt) => {
-      pt.age += dt * 60;
-    });
-    while (arr.length && arr[0].age > paramsRef.current.trailLength * 2) arr.shift();
+    let drop = 0;
+    for (let i = 0; i < arr.length; i++) {
+      arr[i].age += ageStep;
+      if (drop === i && arr[i].age > maxTrailAge) drop++;
+    }
+    if (drop > 0) arr.splice(0, drop);
   });
 
   const allowAudioEvents = nowMs >= startupSilenceUntilRef.current;

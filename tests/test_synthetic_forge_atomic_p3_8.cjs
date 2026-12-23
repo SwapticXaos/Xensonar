@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
-const s=fs.readFileSync(path.join(__dirname,'../src/app/forge/03_spectral_grid_and_archives.js'),'utf8');const a=s.indexOf('async function BLe(e){');const b=s.indexOf('const DLe=',a);assert(a>=0&&b>a);
+const s=fs.readFileSync(path.join(__dirname,'../src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
+const aMatch=s.match(/async\s+function\s+BLe\s*\(\s*e\s*\)\s*\{/);const a=aMatch?aMatch.index:-1;
+const bMatch=a>=0?s.slice(a).match(/const\s+DLe\s*=/):null;const b=bMatch?a+bMatch.index:-1;assert(a>=0&&b>a);
 async function run(abort){const rows=new Map([['old',{id:'old',name:'Old'}]]);let cache=0,legacyWrites=0;
  const env={Set,Map,BM:{},kQ:async()=>[...rows.values()],cLe:({incoming})=>({records:incoming,result:{importedCount:1}}),RQ:x=>x,CQ:()=>cache++,
   OS:async()=>legacyWrites++,bg:async()=>legacyWrites++,

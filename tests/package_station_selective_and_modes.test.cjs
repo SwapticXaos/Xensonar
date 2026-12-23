@@ -257,8 +257,12 @@ function loadStation(overrides = {}) {
   let reloads = 0;
   const alerts = [];
   const confirms = [];
+  const primCode = fs.readFileSync(path.join(__dirname, '..', 'src/audio/00_dsp_primitives.js'), 'utf8');
+  const idbBox = {};
+  vm.runInNewContext(primCode, idbBox);
   const env = {
     indexedDB: fakeIDB,
+    __XenIDB: idbBox.__XenIDB,
     localStorage,
     sessionStorage,
     navigator: {},

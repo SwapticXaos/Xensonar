@@ -60,13 +60,13 @@ assert.throws(()=>planner.prepare({incoming:[],existing:[],mapping:new Map(),mod
 const source=read('src/app/forge/03_spectral_grid_and_archives.js');
 const start=source.indexOf('async function _Q(e)');const block=source.slice(start,source.indexOf('const I=IS().activeRack',start));
 assert(block.includes('__XenMelodicProjectReservationsP36.open('),'open before writes');
-assert(block.indexOf('const __p25ExistingSamples=')<block.indexOf('__XenMelodicProjectReservationsP36.open('),
+assert(block.search(/const\s+__p25ExistingSamples\s*=/)<block.indexOf('__XenMelodicProjectReservationsP36.open('),
   'P3.10: identity reservation must follow read-only reference checks');
-assert(block.indexOf('__XenMelodicProjectReservationsP36.open(')<block.indexOf('let __donorImported=null'),
+assert(block.indexOf('__XenMelodicProjectReservationsP36.open(')<block.search(/let\s+__donorImported\s*=\s*null/),
   'P3.6: identity reservation must still precede first mutable import phase');
-assert(block.includes('reservations:__projectReservationP36?.assignments??null'));
+assert(/reservations:\s*__projectReservationP36\?\.assignments\s*\?\?\s*null/.test(block));
 const react=require('./helpers/load_section.cjs').readCanonicalRoom();
-assert(react.includes('mergeReserved:__XenMelodicProjectReservationsP36.applyMerge'),'merge replay must retain idempotent reservation port');
+assert(/mergeReserved:\s*__XenMelodicProjectReservationsP36\.applyMerge/.test(react),'merge replay must retain idempotent reservation port');
 const manifest=JSON.parse(read('source-manifest.json'));
 const files=manifest.sources.flatMap(s=>s.files);
 assert(files.indexOf('src/contracts/15_melodic_project_reservations.js')>files.indexOf('src/contracts/14_melodic_project_restore_plan.js'));

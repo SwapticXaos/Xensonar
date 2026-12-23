@@ -279,7 +279,7 @@ test('Master PCM Recorder: abort during active spillover discards cleanly', asyn
 });
 
 test('Live Room Master Recording UI & Wave Editor unification contracts', () => {
-  const mon = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js');
+  const mon = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js') + '\n' + read('src/runtime/instrument/09c_manual_patterns_and_presets.js');
   const lab = require('./helpers/load_section.cjs').readLabRoom();
 
   assert.doesNotMatch(mon, /Take · 15 min/, 'upfront 15 min mode button removed');
@@ -287,7 +287,7 @@ test('Live Room Master Recording UI & Wave Editor unification contracts', () => 
   assert.match(mon, /function __XenMasterTakeTimeline\(/, 'unified Wave-Editor-grade Master Take timeline present');
   assert.match(mon, /globalThis\.__XenMaskSnap/, 'Master Take timeline uses shared __XenMaskSnap');
   assert.match(mon, /data-xen-master-snap/, 'Master Take timeline exposes Snap selector');
-  assert.match(mon, /value:"count",children:"Count"/, 'Master Take timeline uses Count (not Segment)');
+  assert.match(mon, /value:\s*["']count["']\s*,\s*children:\s*["']Count["']/, 'Master Take timeline uses Count (not Segment)');
   assert.match(mon, /data-xen-saved-crops/, 'checkbox multi-crop list present');
   assert.match(mon, /data-xen-send-material-track/, 'Send to Material Track button present');
 

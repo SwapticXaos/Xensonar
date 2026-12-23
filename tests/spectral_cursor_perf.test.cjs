@@ -192,6 +192,7 @@ function loadSpaintHarness(canvasDims = { width: 1200, height: 248 }) {
       documentElement: docEl,
       createElement: tag => makeNode(tag, counters),
     },
+    __XenFFT: require('../src/audio/00_dsp_primitives.js').__XenFFT,
     __XenWaveUIW01: {
       viewMode: () => 'spectral',
       spectralProfile: () => 'turquoise',
@@ -615,31 +616,31 @@ test('LIVE-ROOM-BALL-PARITY: Wellenstarter-Ball flush precedes frame state read 
   const w2eEnd = bodiesSrc.indexOf('function q2e(', w2eIdx);
   const w2eSnippet = bodiesSrc.slice(w2eIdx, w2eEnd);
   const flushPos = w2eSnippet.indexOf('__flushResonancePointerMotion(o)');
-  const readPos = w2eSnippet.indexOf('const X=o.current');
+  const readPos = w2eSnippet.search(/const\s+X\s*=\s*o\.current\b/);
   assert.ok(flushPos > 0 && readPos > flushPos, 'W2e flushes pending pointer motion BEFORE reading state in rAF (0 extra-frame lag)');
   assert.match(w2eSnippet, /desynchronized:\s*!0|desynchronized:\s*true/, 'W2e requests low-latency desynchronized 2D context');
 
   // 2. C2e renders cursor radial gradient into tiny 160x88 offscreen cache instead of full canvas resolution
   const c2eIdx = bodiesSrc.indexOf('function C2e(');
   assert.ok(c2eIdx > 0, 'C2e exists');
-  const c2eSnippet = bodiesSrc.slice(c2eIdx, c2eIdx + 1100);
-  assert.match(c2eSnippet, /gw=160,gh=88/, 'C2e uses 160x88 offscreen cache for smooth cursor radial gradient (45x fewer pixels)');
+  const c2eSnippet = bodiesSrc.slice(c2eIdx, c2eIdx + 1200);
+  assert.match(c2eSnippet, /gw\s*=\s*160\s*,\s*gh\s*=\s*88/, 'C2e uses 160x88 offscreen cache for smooth cursor radial gradient (45x fewer pixels)');
 
   // 3. __xenDrawMainGridLayer delegates ball to __xenSyncGpuBall when mounted (no double ball)
-  assert.match(bodiesSrc, /t\.canvas&&typeof t\.canvas\.__xenSyncGpuBall==="function"/, 'Grid renderer syncs GPU-composited Wellenstarter-Ball and skips duplicate 2D arc');
+  assert.match(bodiesSrc, /t\.canvas\s*&&\s*typeof\s+t\.canvas\.__xenSyncGpuBall\s*===\s*"function"/, 'Grid renderer syncs GPU-composited Wellenstarter-Ball and skips duplicate 2D arc');
 
   // 4. Live Room rack caches bounding rects (0 reflows on pointermove) and mounts GPU-composited ball synchronously in mousemove
-  assert.match(rackSrc, /function __xenGetCachedRect\(/, 'Live Room caches getBoundingClientRect across mouse moves');
+  assert.match(rackSrc, /function\s+__xenGetCachedRect\(/, 'Live Room caches getBoundingClientRect across mouse moves');
   assert.match(rackSrc, /data-xen-wave-starter-ball":\s*"true"/, 'Live Room mounts GPU-composited Wellenstarter-Ball DOM layer');
-  assert.match(rackSrc, /__xenSyncGpuBall=/, 'Live Room attaches synchronous __xenSyncGpuBall updater on canvas');
-  assert.match(rackSrc, /syncBall\(t\.currentTarget,n,r\)/, 'Live Room updates GPU ball synchronously inside onCanvasMouseMove');
+  assert.match(rackSrc, /__xenSyncGpuBall\s*=/, 'Live Room attaches synchronous __xenSyncGpuBall updater on canvas');
+  assert.match(rackSrc, /syncBall\(\s*t\.currentTarget\s*,\s*n\s*,\s*r\s*\)/, 'Live Room updates GPU ball synchronously inside onCanvasMouseMove');
 });
 
 test('SPECTRAL-FORGE-CURSOR-PARITY: Forge requests cached CSS cursors for small brushes and sprites for large brushes', () => {
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
 
   // Extract __xenForgeDrawCursorShape and __xenForgeResolveCursor to exercise them in a mock DOM VM
-  const startIdx = labSrc.indexOf('const __xenForgeHwCursorCache=new Map');
+  const startIdx = labSrc.search(/const\s+__xenForgeHwCursorCache\s*=\s*new\s+Map/);
   const endIdx = labSrc.indexOf('function N5e(');
   assert.ok(startIdx > 0 && endIdx > startIdx, 'Spectral Forge cursor helper block exists before N5e');
   const helperCode = labSrc.slice(startIdx, endIdx);
@@ -688,19 +689,19 @@ test('SPECTRAL-FORGE-CURSOR-PARITY: Forge requests cached CSS cursors for small 
   const n5eSrc = labSrc.slice(endIdx, n5eEnd);
   assert.ok(!n5eSrc.includes('shadowBlur'), 'Spectral Forge overlay N5e contains 0 WebKitGTK-stalling shadowBlur calls');
   assert.ok(n5eSrc.includes('__xenForgeGetStampCanvas'), 'Spectral Forge stamp preview uses cached offscreen canvas');
-  assert.ok(n5eSrc.includes('skipCursor:SC'), 'Spectral Forge overlay supports skipCursor when hardware/GPU cursor handles tool reticle');
+  assert.match(n5eSrc, /skipCursor:\s*SC\b/, 'Spectral Forge overlay supports skipCursor when hardware/GPU cursor handles tool reticle');
 
   // Verify O5e hoverBus direct DOM update, t4e move predicate, and r4e cached rect + GPU sprite
   assert.ok(labSrc.includes('hoverBus:'), 'O5e supports zero-rerender hoverBus DOM readout');
   assert.ok(labSrc.includes('shouldRedrawOnMove'), 't4e skips full overlay redraws on plain hover mousemove');
-  assert.ok(labSrc.includes('data-forge-cursor-sprite":"true"'), 'r4e mounts GPU-composited cursor sprite for oversized brushes');
+  assert.match(labSrc, /data-forge-cursor-sprite":\s*"true"/, 'r4e mounts GPU-composited cursor sprite for oversized brushes');
   assert.ok(labSrc.includes('rectCacheRef'), 'r4e caches bounding client rect for 0 hover layout reflows');
 });
 
 
 test('Forge cursor raster stays bounded at high zoom without moving the brush centre', () => {
   const source = require('./helpers/load_section.cjs').readLabRoom();
-  const helpers = source.slice(source.indexOf('const __xenForgeHwCursorCache'), source.indexOf('function N5e('));
+  const helpers = source.slice(source.search(/const\s+__xenForgeHwCursorCache\b/), source.indexOf('function N5e('));
   const {resolve, raster, mount} = vm.runInNewContext(helpers + '\n({resolve:__xenForgeResolveCursor,raster:__xenForgeSpriteRaster,mount:__xenForgeMountSprite})', {window:{devicePixelRatio:2}});
   const large = resolve({brushSize:80, zoomX:20, zoomY:1});
   assert.equal(large.mode, 'sprite');
@@ -732,8 +733,11 @@ test('Forge cursor raster stays bounded at high zoom without moving the brush ce
 
 test('Forge drag preserves every brush sample while avoiding duplicate unlinked region reseeds', () => {
   const lab = require('./helpers/load_section.cjs').readLabRoom();
-  const start = lab.indexOf('const Ze=s.current;if(Ze){', lab.indexOf('function r4e('));
-  const end = lab.indexOf('s.current=Oe}', start);
+  const r4eStart = lab.indexOf('function r4e(');
+  const startM = lab.slice(r4eStart).match(/const\s+Ze\s*=\s*s\.current;\s*if\s*\(\s*Ze\s*\)\s*\{/);
+  const start = startM ? r4eStart + startM.index : -1;
+  const endM = start >= 0 ? lab.slice(start).match(/s\.current\s*=\s*Oe\s*;?\s*\}/) : null;
+  const end = endM ? start + endM.index : -1;
   assert.ok(start > 0 && end > start);
   const drag = new Function('R', 'Qe', 'M', 'ee', 's', 'Oe', 'at', 'qe',
     'const Q={analysisCache:{}},e="forge3",I={brushSize:10};' + lab.slice(start, end) + 's.current=Oe');
@@ -1023,7 +1027,7 @@ test('DESKTOP-LINUX-FORGE-PARITY: Linux Desktop caps HW PNG cursors at 48px, fix
   // 1) Spectral Forge cursor resolver caps HW PNG cursor at 48px on Linux Desktop WebKitGTK
   //    and hidden-mount sprite sizing never collapses to 1x1.
   const lab = require('./helpers/load_section.cjs').readLabRoom();
-  const start = lab.indexOf('const __xenForgeHwCursorCache=');
+  const start = lab.search(/const\s+__xenForgeHwCursorCache\s*=/);
   const end = lab.indexOf('function N5e(', start);
   assert.ok(start > 0 && end > start);
   const linuxSandbox = {
@@ -1096,9 +1100,9 @@ test('DESKTOP-LINUX-FORGE-PARITY: Linux Desktop caps HW PNG cursors at 48px, fix
   const r4eEnd = lab.indexOf('\nfunction o4e(', r4eStart);
   const r4eSrc = lab.slice(r4eStart, r4eEnd);
   assert.ok(r4eSrc.includes('dragRafRef') && r4eSrc.includes('pendingDragRef'), 'r4e coalesces active drag steps into rAF');
-  assert.ok(r4eSrc.includes('zIndex:35'), 'Forge cursor sprite sits above selection handles (zIndex 30)');
-  assert.ok(!r4eSrc.includes('backfaceVisibility:"hidden"'), 'Forge cursor sprite avoids WebKitGTK backfaceVisibility culling');
-  assert.ok(r4eSrc.includes('if(i.current||l.current)return;'), 'r4e keeps active drag alive across onMouseLeave');
+  assert.match(r4eSrc, /zIndex:\s*35/, 'Forge cursor sprite sits above selection handles (zIndex 30)');
+  assert.doesNotMatch(r4eSrc, /backfaceVisibility:\s*"hidden"/, 'Forge cursor sprite avoids WebKitGTK backfaceVisibility culling');
+  assert.match(r4eSrc, /if\s*\(\s*i\.current\s*\|\|\s*l\.current\s*\)\s*return;/, 'r4e keeps active drag alive across onMouseLeave');
 
   const bweStart = lab.indexOf('function BWe(');
   const bweHead = lab.slice(bweStart, bweStart + 2200);

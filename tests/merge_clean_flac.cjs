@@ -57,9 +57,9 @@ function flatten(worker,lane){const result=new Float32Array(n);for(const block o
  assert.equal(urls.size,0,'Worker URLs must be released');
  // Stufe 2b (09.11.2026): signature gained bitDepth (24-bit FLAC, MRU01/FF01); the contract is unchanged:
  // diagnostic sync tones default to off.
- assert(/downloadFlac=async\(Q="full",\{syncTones=false(?:,[^}]*)?\}=\{\}\)/.test(recording),'product export must default diagnostic tones off');
- assert(recording.includes('syncTones?f.current:[]'),'ordinary product export must supply no acoustic markers');
+ assert(/downloadFlac\s*=\s*async\s*\(\s*Q\s*=\s*["']full["']\s*,\s*\{\s*syncTones\s*=\s*false(?:,[^}]*)?\}\s*=\s*\{\}\s*\)/.test(recording),'product export must default diagnostic tones off');
+ assert(/syncTones\s*\?\s*f\.current\s*:\s*\[\s*\]/.test(recording),'ordinary product export must supply no acoustic markers');
  // Stufe 2b: filename now carries the bit depth (`-${bitDepth}bit-diagnostic-sync.flac`, MRU01/FF01).
- assert(recording.includes("${syncTones?'-diagnostic-sync':''}.flac"),'diagnostic file must have an explicit filename');
+ assert(/\$\{\s*syncTones\s*\?\s*['"]-diagnostic-sync['"]\s*:\s*['"]{2}\s*\}\.flac/.test(recording),'diagnostic file must have an explicit filename');
  console.log('PASS ordinary FLAC preserves copied program PCM; explicit diagnostic stamping spans chunks without mutating source buffers');
 })().catch(error=>{console.error(error);process.exitCode=1});

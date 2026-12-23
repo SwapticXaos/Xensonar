@@ -99,7 +99,7 @@ const body=source.slice(start,end);
 assert(body.includes('__XenRootFollowImportP34.prepare('));
 assert(body.includes('__XenRootFollowImportP34.resolve('));
 assert(body.includes('UA(__rootP34Resolution.bank)'));
-assert(body.includes('Object.assign(n.rootFollow,__rootP34Resolution.ledger)'));
+assert(/Object\.assign\(\s*n\.rootFollow\s*,\s*__rootP34Resolution\.ledger\s*\)/.test(body));
 assert(!body.includes('nFe({payload:t.rootFollowBank'),'old direct bank decoder must be behind pure preparation');
 assert(!body.includes('GLe({archiveMaterialLibrary:t.materialLibrary'),'old direct legacy decoder must be behind pure preparation');
 const manifest=JSON.parse(read('source-manifest.json'));

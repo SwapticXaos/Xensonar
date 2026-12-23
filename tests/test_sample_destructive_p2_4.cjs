@@ -56,8 +56,8 @@ async function main(){
  assert(importer.includes('__XenSampleImportP24.stageReplace('),'replace must stage before deleting');
  assert(importer.includes('__XenSampleImportP24.pruneOld('),'replace must only prune after stage');
  assert(importer.includes('__xenP24SampleDeleteStrict'),'importer must use strict delete');
- const differentialVerify=importer.indexOf("throw new Error('P2.4 differential Sample write was not committed");
- const differentialDelete=importer.indexOf('for(const fe of ie.slice(1)){if(await __xenP24SampleDeleteStrict');
+ const differentialVerify=importer.search(/throw new Error\(\s*["']P2\.4 differential Sample write was not committed/);
+ const differentialDelete=importer.search(/for\s*\(\s*const fe of ie\.slice\(1\)\s*\)\s*\{\s*if\s*\(\s*await __xenP24SampleDeleteStrict/);
  assert(differentialVerify>=0&&differentialDelete>differentialVerify,'differential cleanup must follow strict persisted-write verification');
  console.log('P2.4 PASS: preflight, copy-before-delete, replay, collision guard, strict error propagation');
 }

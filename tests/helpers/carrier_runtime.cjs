@@ -9,7 +9,8 @@ function fixture(){
  s=read('forge/editor/06_output_routing.js');vm.runInContext(s.slice(s.indexOf('function OE('),s.indexOf('function uje(')),c);
  const file=path.join(root,'src/forge/analysis/06_polyphonic_transfer.js');if(fs.existsSync(file))vm.runInContext(fs.readFileSync(file,'utf8'),c);
  s=read('forge/editor/06_output_routing.js');
- vm.runInContext(s.slice(s.indexOf('const LK='),s.indexOf('const bze=')),c);
+ const sliceBetween=(src,startRe,endRe)=>{const sm=src.match(startRe);if(!sm)throw new Error('Missing start marker: '+startRe);const s0=sm.index;const rest=src.slice(s0);const em=rest.match(endRe);if(!em)throw new Error('Missing end marker: '+endRe);return rest.slice(0,em.index);};
+ vm.runInContext(sliceBetween(s,/const\s+LK\s*=/,/const\s+bze\s*=/),c);
  const encoderStart=s.indexOf('function lg('),encoderEnd=s.indexOf('async function cS(',encoderStart);
  vm.runInContext(s.slice(encoderStart,encoderEnd),c);
  c.OfflineAudioContext=class{createBuffer(channels,length,sampleRate){const pcm=Array.from({length:channels},()=>new Float32Array(length));return{length,sampleRate,numberOfChannels:channels,getChannelData:i=>pcm[i]}}};

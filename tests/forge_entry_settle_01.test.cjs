@@ -2,9 +2,9 @@
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('node:vm');
 const html=fs.readFileSync(require('fs').existsSync(__dirname+'/../dist/XenSonar_PLAIN.html')?__dirname+'/../dist/XenSonar_PLAIN.html':__dirname+'/../index.html','utf8') /* MIN-01: source text = uncompacted build */;
 test('automatic Forge preview waits for an entry settle window',()=>{
-  assert.ok(html.includes('const __FORGE_ENTRY_SETTLE_MS=2500;'));
+  assert.match(html,/const\s+__FORGE_ENTRY_SETTLE_MS\s*=\s*2500;/);
   assert.ok(html.includes('s6e(__forgeVisible)'));
-  assert.ok(/__settle>0\}/.test(html));
+  assert.match(html,/__settle\s*>\s*0\s*\}/);
 });
 test('Forge preview remains queued during a held stroke and settles after the last edit',()=>{
   const source=fs.readFileSync('src/forge/editor/07_composition_and_preview_ui.js','utf8');
@@ -46,11 +46,11 @@ test('Forge preview remains queued during a held stroke and settles after the la
   assert.equal(onEdit,null);
 });
 test('lab chunk is entered after a paint, not synchronously in the click',()=>{
-  assert.ok(html.includes('z4=P.lazy(()=>new Promise(__r=>window.requestAnimationFrame(()=>window.setTimeout(__r,80)))'));
+  assert.match(html,/z4\s*=\s*P\.lazy\(\(\)\s*=>\s*new Promise\(\(?__r\)?\s*=>\s*window\.requestAnimationFrame\(\(\)\s*=>\s*window\.setTimeout\(__r,\s*80\)\)\)/);
 });
 test('Clear Workbench keeps the stamp, Reset Main Path does not',()=>{
-  assert.ok(html.includes('stampData:keepStamp?e.stampData:null'));
-  assert.ok(html.includes('e(n=>reset?RDe(n):wDe(n,!0))')||html.includes('e(n=>reset?RDe(n):wDe(n,true))'));
+  assert.match(html,/stampData:\s*keepStamp\s*\?\s*e\.stampData\s*:\s*null/);
+  assert.match(html,/e\(\(?n\)?\s*=>\s*\(?reset\s*\?\s*RDe\(n\)\s*:\s*wDe\(n,\s*(?:!0|true)\)\)?\)/);
 });
 test('listening modes carry the new names; stable ids are unchanged',()=>{
   for(const n of ["label:'Gahjer'","label:'Holgriot'","label:'Ingor'"])assert.ok(html.includes(n),n);

@@ -42,13 +42,15 @@ const phase=api.create({mode:'merge',ports});
   const asyncFailure=api.create({mode:'merge',ports:{...ports,material:async()=>{throw Error('commit failed')}}});
   await assert.rejects(asyncFailure.run('material',{}),/commit failed/);
   const source=read('src/app/forge/03_spectral_grid_and_archives.js');
-  const begin=source.indexOf('async function _Q(e)');
-  const end=source.indexOf('return te(),{mode:"merge"',begin);
+  const bm=source.match(/async\s+function\s+_Q\s*\(\s*e\s*\)\s*\{/);
+  const begin=bm?bm.index:-1;
+  const endMatch=begin>=0?source.slice(begin).match(/return\s*\(?[\s\S]{0,12}?te\(\)\s*,\s*\{\s*mode:\s*["']merge["']/):null;
+  const end=endMatch?begin+endMatch.index:-1;
   assert(begin>=0 && end>begin);
   const body=source.slice(begin,end);
   assert(body.includes('__XenWorkspaceLibraryPhasesP31.create('));
-  assert(body.includes("O=__librariesP31.run('bass',t.bassClipLibrary)"),'Bass must not gain an await/microtask');
-  for(const name of names)assert(body.includes("__librariesP31.run('"+name+"'"));
+  assert(/O\s*=\s*__librariesP31\.run\(\s*["']bass["']\s*,\s*t\.bassClipLibrary\s*\)/.test(body),'Bass must not gain an await/microtask');
+  for(const name of names)assert(new RegExp('__librariesP31\\.run\\(\\s*["\']'+name+'["\']').test(body));
   // P3.2 retains the P3.1 phase-to-ledger sequence through a pure projector.
   const sequence=[
     "__librariesP31.run('material',t.materialLibrary)", 'Object.assign(n.material,__p32material.ledger)',
@@ -58,10 +60,17 @@ const phase=api.create({mode:'merge',ports});
     "__librariesP31.run('forgeStamps',t.spectralForgeCustomStamps)", 'Object.assign(n.spectralForgeCustomStamps,__p32forgeStamps.ledger)'
   ];
   let previous=-1;
+  const flexSeq = (s) => new RegExp(
+    s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+     .replace(/'/g, '["\']')
+     .replace(/\\([()])/g, '\\s*\\$1\\s*')
+     .replace(/,/g, '\\s*,\\s*')
+     .replace(/\s+/g, '\\s*')
+  );
   for(const token of sequence){
-    const pos=body.indexOf(token);
-    assert(pos>previous,`phase execution and intermediate bookkeeping must preserve order: ${token}`);
-    previous=pos;
+    const m=body.slice(Math.max(0,previous+1)).match(flexSeq(token));
+    assert(m,`phase execution and intermediate bookkeeping must preserve order: ${token}`);
+    previous=Math.max(0,previous+1)+m.index;
   }
   for(const direct of ['CLe({payload:t.materialLibrary','sFe({payload:t.bassClipLibrary',
     'Sfe({payload:t.drumConfigLibrary','MFe({payload:t.spectralForgeProjects',

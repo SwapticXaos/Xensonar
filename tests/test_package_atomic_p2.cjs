@@ -82,6 +82,7 @@ const ctx=vm.createContext({indexedDB:idb,IDBKeyRange:{bound:(low,high)=>({low,h
  ArrayBuffer,Map,Set,Date,Object,Number,Error,TypeError,WeakSet,WeakMap,Blob,structuredClone,
  btoa,atob,console,setTimeout,clearTimeout,setImmediate});
 // This is the actual production code. The unrelated audio/runtime is not evaluated.
+vm.runInContext(read('src/audio/00_dsp_primitives.js'),ctx);
 vm.runInContext(read('src/contracts/03_package_transaction.js'),ctx);
 vm.runInContext(read('src/01_app_runtime.js').split('// F3_39 control-side')[0],ctx);
 vm.runInContext(read('src/storage/02_donor_packages.js'),ctx);

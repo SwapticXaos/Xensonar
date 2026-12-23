@@ -59,7 +59,8 @@ assert.throws(()=>graph.inspect({archive:{...base,forgeExperiment:{assets:[],wor
 const source=read('src/app/forge/03_spectral_grid_and_archives.js');
 const p=source.indexOf('async function _Q(e)');
 const graphGuard=source.indexOf('__XenReferenceGraphP26.assertSafe(',p);
-const firstWrite=source.indexOf('NLe({records:o,mode:e.mode})',p);
+const fwMatch=source.slice(p).match(/NLe\(\{\s*records:\s*o\s*,\s*mode:\s*e\.mode\s*\}\)/);
+const firstWrite=fwMatch?p+fwMatch.index:-1;
 assert(graphGuard>p && graphGuard<firstWrite,'P2.6 read-only graph must run before first write');
 assert(source.indexOf('__XenReferenceIntegrityP25.assertSafe(',p)<graphGuard,'P2.5 integrity gate must remain');
 const manifest=JSON.parse(read('source-manifest.json'));

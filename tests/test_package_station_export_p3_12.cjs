@@ -9,7 +9,8 @@ const root=path.join(__dirname,'..');
 const app=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
 const station=fs.readFileSync(path.join(root,'src/runtime/instrument/05_timing_and_admission.js'),'utf8');
 const exportTrace=fs.readFileSync(path.join(root,'src/contracts/16_workspace_export_stream.js'),'utf8');
-const segment=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,`missing ${a}`);return s.slice(i,j)};
+const makeFlexRe=(str)=>new RegExp(str.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\([(){}])/g,'\\s*\\$1\\s*').replace(/,/g,'\\s*,\\s*').replace(/ +/g,'\\s+'));
+const segment=(s,a,b)=>{const am=s.match(makeFlexRe(a));assert(am,`missing ${a}`);const bm=s.slice(am.index+am[0].length).match(makeFlexRe(b));assert(bm,`missing ${b}`);return s.slice(am.index,am.index+am[0].length+bm.index)};
 const archived='sample-1778081918977-epo5rn';
 const sample={id:archived,name:'Recovered Sample',createdAt:5,sizeBytes:4,durationSec:1};
 function makePackageTest({records=[sample],blob=()=>new Blob([new Uint8Array([1,2,3,4])],{type:'audio/wav'}),failLibrary=null}={}){

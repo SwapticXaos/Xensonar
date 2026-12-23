@@ -27,13 +27,17 @@ function harness() {
     node.getContext = () => ctx;
     return node;
   }
+  const phStart = grid.search(/\bclass\s+ph\s*\{/);
+  const kBStart = painter.indexOf('function kB(');
+  const kBEnd = painter.indexOf('function __F33NativeFrame(', kBStart);
+  const boundedStart = editor.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
   const context = vm.createContext({ document: { createElement: canvas } });
   const api = vm.runInContext([
-    grid.slice(grid.indexOf('class ph{'), grid.indexOf('// Melodic owns note construction')),
-    painter.slice(painter.indexOf('function kB('), painter.indexOf('function kB(') + painter.slice(painter.indexOf('function kB(')).indexOf('\n')),
-    painter.slice(painter.indexOf('function __F33NativeFrame(')),
+    grid.slice(phStart, grid.indexOf('// Melodic owns note construction')),
+    painter.slice(kBStart, kBEnd),
+    painter.slice(kBEnd),
     display,
-    editor.slice(editor.indexOf('const __forgeBoundedDisplayBrushes='), editor.indexOf('function I5e(')),
+    editor.slice(boundedStart, editor.indexOf('function I5e(')),
     '({Grid:ph, update:__forgeRememberBrushDisplayRegion, raster:__forgeDisplayLayers, overview:__forgeOverviewRaster, bounded:__forgeBoundedDisplayBrushes})',
   ].join('\n'), context);
   return { ...api, canvas };
@@ -128,13 +132,17 @@ test('__forgeDisplayCarrierLayers updates protection and columnMask incrementall
   const carrierStart = displaySrc.indexOf('function __forgeDisplayCarrierLayers(');
   const carrierEnd = displaySrc.indexOf('\nfunction ', carrierStart + 1);
   const context = vm.createContext({ document: { createElement: makeCanvas } });
+  const phStart = gridSrc.search(/\bclass\s+ph\s*\{/);
+  const kBStart = painterSrc.indexOf('function kB(');
+  const kBEnd = painterSrc.indexOf('function __F33NativeFrame(', kBStart);
+  const boundedStart = editorSrc.search(/const\s+__forgeBoundedDisplayBrushes\s*=/);
   const api = vm.runInContext([
-    gridSrc.slice(gridSrc.indexOf('class ph{'), gridSrc.indexOf('// Melodic owns note construction')),
-    painterSrc.slice(painterSrc.indexOf('function kB('), painterSrc.indexOf('function kB(') + painterSrc.slice(painterSrc.indexOf('function kB(')).indexOf('\n')),
-    painterSrc.slice(painterSrc.indexOf('function __F33NativeFrame(')),
+    gridSrc.slice(phStart, gridSrc.indexOf('// Melodic owns note construction')),
+    painterSrc.slice(kBStart, kBEnd),
+    painterSrc.slice(kBEnd),
     displaySrc.split('/* xen-lazy:lab */')[0],
     displaySrc.slice(carrierStart, carrierEnd),
-    editorSrc.slice(editorSrc.indexOf('const __forgeBoundedDisplayBrushes='), editorSrc.indexOf('function I5e(')),
+    editorSrc.slice(boundedStart, editorSrc.indexOf('function I5e(')),
     '({Grid:ph, update:__forgeRememberBrushDisplayRegion, carrier:__forgeDisplayCarrierLayers})',
   ].join('\n'), context);
 
@@ -172,7 +180,7 @@ test('ph.applyMorph and xDe.applyMorph reuse scratch buffers across calls with a
   const bodySrc = fs.readFileSync('src/app/forge/04_profiles_and_body_models.js', 'utf8');
   const context = vm.createContext({});
   const api = vm.runInContext([
-    gridSrc.slice(gridSrc.indexOf('class ph{'), gridSrc.indexOf('// Melodic owns note construction')),
+    gridSrc.slice(gridSrc.search(/\bclass\s+ph\s*\{/), gridSrc.indexOf('// Melodic owns note construction')),
     bodySrc.slice(bodySrc.indexOf('function Ks(')),
     '({Grid:ph, Body:xDe})',
   ].join('\n'), context);

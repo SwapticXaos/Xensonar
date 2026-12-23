@@ -7,7 +7,8 @@ const vm = require('node:vm');
 function fixture() {
   const read = file => fs.readFileSync(path.join(__dirname, '../src/audio', file), 'utf8');
   const source = read('01b_material_library_and_rfl_bank.js');
-  const bars = source.slice(source.indexOf('const __xenMaxPatternBars='), source.indexOf('function __xenParseAudioMaterialBars'));
+  const barsStart = source.search(/const\s+__xenMaxPatternBars\s*=/);
+  const bars = source.slice(barsStart, source.indexOf('function __xenParseAudioMaterialBars'));
   const calls = [];
   const write = Promise.resolve();
   const context = vm.createContext({
