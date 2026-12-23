@@ -88,3 +88,9 @@ jobs:
   playback:
     needs: preview
     uses: ./.github/workflows/ubuntu-snap-playback.yml
+
+  wave-editor:
+    needs: preview
+    uses: ./.github/workflows/ubuntu-snap-playback.yml
+    with:
+      probe: wave-editor
