@@ -1070,54 +1070,39 @@
         }
       }
     }
-    function position(event) {
-      const matrix = svg.current?.getScreenCTM();
-      if (!matrix) return null;
-      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-      return {
-        x: Math.max(0.04, Math.min(0.96, point.x / 1000)),
-        y: Math.max(0.04, Math.min(0.96, point.y / 1000))
-      };
+    function position(event, inv) {
+      const m = inv || svg.current?.getScreenCTM()?.inverse();
+      if (!m) return null;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(m);
+      return { x: Math.max(0.04, Math.min(0.96, point.x / 1000)), y: Math.max(0.04, Math.min(0.96, point.y / 1000)) };
     }
     function startDrag(event, node) {
       if (event.button !== 0) return;
       event.preventDefault();
       setContextNode(null);
       setSelectedId(node.id);
-      const point = position(event);
+      const inv = svg.current?.getScreenCTM()?.inverse(), point = position(event, inv);
       if (!point) return;
-      drag.current = {
-        id: node.id,
-        dx: node.x - point.x,
-        dy: node.y - point.y,
-        x: node.x,
-        y: node.y,
-        pending: null
-      };
+      drag.current = { id: node.id, dx: node.x - point.x, dy: node.y - point.y, x: node.x, y: node.y, inv, raf: 0, pending: null };
       svg.current.setPointerCapture(event.pointerId);
     }
     function moveDrag(event) {
-      const moving = drag.current,
-        point = position(event);
+      const moving = drag.current, point = moving && position(event, moving.inv);
       if (!moving || !point) return;
-      const next = {
-        id: moving.id,
-        x: Math.max(0.04, Math.min(0.96, point.x + moving.dx)),
-        y: Math.max(0.04, Math.min(0.96, point.y + moving.dy))
-      };
-      moving.pending = next;
-      setDragView(next);
+      moving.pending = { id: moving.id, x: Math.max(0.04, Math.min(0.96, point.x + moving.dx)), y: Math.max(0.04, Math.min(0.96, point.y + moving.dy)) };
+      if (!moving.raf) moving.raf = requestAnimationFrame(() => { moving.raf = 0; if (drag.current === moving && moving.pending) setDragView(moving.pending); });
+    }
+    function cancelDrag() {
+      const m = drag.current;
+      if (m?.raf) cancelAnimationFrame(m.raf);
+      drag.current = null;
+      setDragView(null);
     }
     function finishDrag() {
-      const moving = drag.current,
-        view = moving?.pending;
+      const moving = drag.current, view = moving?.pending;
+      if (moving?.raf) cancelAnimationFrame(moving.raf);
       if (view && Math.hypot(view.x - moving.x, view.y - moving.y) > 0.001) {
-        commit({
-          ...current.current,
-          nodes: current.current.nodes.map((n) =>
-            n.id === view.id ? { ...n, x: view.x, y: view.y } : n
-          )
-        });
+        commit({ ...current.current, nodes: current.current.nodes.map((n) => (n.id === view.id ? { ...n, x: view.x, y: view.y } : n)) });
       }
       drag.current = null;
       setDragView(null);
@@ -1754,14 +1739,8 @@
                 tabIndex: 0,
                 onPointerMove: moveDrag,
                 onPointerUp: finishDrag,
-                onPointerCancel: () => {
-                  drag.current = null;
-                  setDragView(null);
-                },
-                onLostPointerCapture: () => {
-                  drag.current = null;
-                  setDragView(null);
-                },
+                onPointerCancel: cancelDrag,
+                onLostPointerCapture: cancelDrag,
                 onKeyUp: endGesture,
                 onBlur: endGesture,
                 onKeyDown: (e) => {

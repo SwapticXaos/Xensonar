@@ -1469,20 +1469,21 @@ function DUe(e) {
         A = () => {
           document.hidden && r();
         };
+      const hasPtr = typeof PointerEvent === "function";
       return (
-        window.addEventListener("mousemove", g),
-        window.addEventListener("pointermove", g),
-        window.addEventListener("mouseup", y),
-        window.addEventListener("pointerup", y),
+        hasPtr
+          ? (window.addEventListener("pointermove", g), window.addEventListener("pointerup", y))
+          : (window.addEventListener("mousemove", g), window.addEventListener("mouseup", y)),
         window.addEventListener("pointercancel", y),
         window.addEventListener("blur", x),
         document.addEventListener("visibilitychange", A),
         document.addEventListener("xensonar:melodic-navigator-end", y),
         () => {
-          (window.removeEventListener("mousemove", g),
-            window.removeEventListener("pointermove", g),
-            window.removeEventListener("mouseup", y),
-            window.removeEventListener("pointerup", y),
+          (hasPtr
+            ? (window.removeEventListener("pointermove", g),
+              window.removeEventListener("pointerup", y))
+            : (window.removeEventListener("mousemove", g),
+              window.removeEventListener("mouseup", y)),
             window.removeEventListener("pointercancel", y),
             window.removeEventListener("blur", x),
             document.removeEventListener("visibilitychange", A),

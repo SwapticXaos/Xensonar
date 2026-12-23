@@ -70,13 +70,15 @@
  }
  /** CLONE-LASSO-01 · trace the clone source: a freehand lasso around the structure (frame / u per point, on the lane where it starts) */
  cloneLassoGesture(event){
+  this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.cloneTrace={lane:g0.lane,pts:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
+  const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
+  const abort=()=>{cleanup();this.cloneTrace=null;this.requestDraw()};
   const move=e=>{if(e.pointerId!==id||!this.cloneTrace)return;e.stopPropagation();const pts=this.cloneTrace.pts,last=pts[pts.length-1];
    if(Math.hypot(e.clientX-last.x,e.clientY-last.y)<3)return;const g=this.geometry(e.clientX,e.clientY,this.cloneTrace.lane);pts.push({x:e.clientX,y:e.clientY,frame:g.frame,u:g.u});
    this.hover={...(this.hover||{}),x:e.clientX,y:e.clientY};this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();
-   root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);
+  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const tr=this.cloneTrace;this.cloneTrace=null;
    if(!tr||e.type!=='pointerup'){this.requestDraw();return}
    const pts=tr.pts;let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2;
@@ -90,6 +92,7 @@
    const sr=this.ed.doc.sampleRate;
    this.notice('Lasso set ('+((this.cloneLasso.f1-this.cloneLasso.f0)/sr).toFixed(2)+' s · '+Math.round(P().uToHz(this.cloneLasso.u0,sr))+'–'+Math.round(P().uToHz(this.cloneLasso.u1,sr))+' Hz) — click where the copy should go (hold and drag to place it) · Alt-drag: a new lasso · right-click: clear.',4200);
    this.requestDraw()};
+  this._abortGesture=abort;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
@@ -189,7 +192,8 @@
    if(wholePatch){this.penInput(e);this.strokeTo(e,false);return}
    const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;
    const list=samples&&samples.length?samples:[e];
-   for(let i=0;i<list.length;i++){const ev=list[i];this.penInput(ev);this.strokeTo(ev,i<list.length-1)}
+   let budget=64;
+   for(let i=0;i<list.length;i++){const ev=list[i],last=i===list.length-1;if(!last&&budget<=0)continue;this.penInput(ev);budget-=this.strokeTo(ev,!last,last?Math.max(1,budget):budget)}
   };
   const up=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
   const finish=()=>{this.finishStroke=null;root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()};
@@ -197,29 +201,32 @@
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
- strokeTo(e,deferVisual=false){
-  const st=this.stroke;if(!st)return;
+ strokeTo(e,deferVisual=false,maxSteps=64){
+  const st=this.stroke;if(!st)return 0;
   const geo=this._ovGeo||st.geo||this.cachedGeo();
   st.geo=geo;
   const rect=geo?.rect||this.targetCanvas()?.getBoundingClientRect?.()||null;
-  if(st.tool==='line'||st.tool==='gradient'||st.liftAborted){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}return}
+  if(st.tool==='line'||st.tool==='gradient'||st.liftAborted){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}return 1}
   const g1=this.geometry(e.clientX,e.clientY,st.lane,rect);
   const s=this.session,doc=this.ed.doc;
   if(s&&doc&&(s.a>0||s.b<doc.frames)){
    const pad=this.size*g1.framesPerPx+P().N/2;
    if((s.a>0&&g1.frame-pad<s.a)||(s.b<doc.frames&&g1.frame+pad>s.b))st.clippedEdge=true;
   }
+  let used=1;
   /* Whole-patch evaluators depend only on the final pointer coordinates relative to st.start — evaluate ONCE instead of up to 64× per move. */
   if(st.lift||st.star||st.lasso){
    this.dab(g1,g1.uRaw-st.last.uRaw,(g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame));
   }else{
-   const MAX_DAB_STEPS=64;
-   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.min(MAX_DAB_STEPS,Math.ceil(dist/Math.max(2,this.size*.25))));
+   const cap=Math.max(1,maxSteps|0);
+   const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.min(cap,Math.ceil(dist/Math.max(2,this.size*.25))));
+   used=steps;
    const dU=(g1.uRaw-st.last.uRaw)/steps,dF=((g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame))/steps;
    for(let i=1;i<steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
    this.dab(g1,dU,dF);
   }
   st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}
+  return used;
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
  penInput(e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
@@ -290,7 +297,7 @@
    const b=st.box;b.c0=Math.min(b.c0,hc0);b.c1=Math.max(b.c1,hc1);b.r0=Math.min(b.r0,hr0);b.r1=Math.max(b.r1,hr1);
    if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,hc0);s.liveDirty.c1=Math.max(s.liveDirty.c1,hc1)}
    else s.liveDirty={c0:hc0,c1:hc1};
-   s.compKey='';s.compFields=null;
+   this.markCompDirty(s,hc0,hc1);
    s.version++;
    if(this.stroke){
     const vd=s.visDirty;
@@ -616,7 +623,7 @@
   const s=this.session,st=this.stroke,b=st.box;
   b.c0=Math.min(b.c0,c0);b.c1=Math.max(b.c1,c1);b.r0=Math.min(b.r0,r0);b.r1=Math.max(b.r1,r1);
   if(s.liveDirty){s.liveDirty.c0=Math.min(s.liveDirty.c0,c0);s.liveDirty.c1=Math.max(s.liveDirty.c1,c1)}else s.liveDirty={c0,c1};
-  s.compKey='';s.compFields=null;
+  this.markCompDirty(s,c0,c1);
   const vd=s.visDirty;if(vd){vd.c0=Math.min(vd.c0,c0);vd.c1=Math.max(vd.c1,c1);vd.r0=Math.min(vd.r0,r0);vd.r1=Math.max(vd.r1,r1)}else s.visDirty={c0,c1,r0,r1};
   s.version++;this.requestDraw();
  }
@@ -722,17 +729,24 @@
  /** Capture (R): a rectangle drawn over the spectrum becomes a stamp — taken from the sound you hear (the preview while strokes are open).
      Alt: the rectangle is cut out of the audio as well (one stroke). */
  captureGesture(event){
+  this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.capture={x0:event.clientX,y0:event.clientY,x1:event.clientX,y1:event.clientY,lane:g0.lane,alt:event.altKey};
+  const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
+  const abort=()=>{cleanup();this.capture=null;this.requestDraw()};
   const move=e=>{if(e.pointerId!==id||!this.capture)return;e.stopPropagation();Object.assign(this.capture,{x1:e.clientX,y1:e.clientY,alt:e.altKey});this.requestDraw()};
-  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);
+  const up=e=>{if(e.pointerId!==id)return;e.stopPropagation();cleanup();
    const c=this.capture;this.capture=null;this.requestDraw();if(c&&e.type==='pointerup'){if(this.tool==='donor'||this.tool==='donorExtract')this.captureDonor(c);else this.captureRect(c)}};
+  this._abortGesture=abort;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);this.requestDraw();
  }
  /** Freehand Lasso gesture for DNA Extract: traces an arbitrary polygon over the time-frequency spectrum */
  extractLassoGesture(event){
+  this._abortGesture?.();
   const g0=this.geometry(event.clientX,event.clientY,this.laneLock),id=event.pointerId;
   this.extractLasso={lane:g0.lane,points:[{x:event.clientX,y:event.clientY,frame:g0.frame,u:g0.u}]};
+  const cleanup=()=>{root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this._abortGesture===abort)this._abortGesture=null};
+  const abort=()=>{cleanup();this.extractLasso=null;this.requestDraw()};
   const move=e=>{
    if(e.pointerId!==id||!this.extractLasso)return;
    e.stopPropagation();
@@ -745,10 +759,11 @@
   const up=e=>{
    if(e.pointerId!==id)return;
    e.stopPropagation();
-   root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);
+   cleanup();
    const lasso=this.extractLasso;this.extractLasso=null;this.requestDraw();
    if(lasso&&e.type==='pointerup')this.captureDonorLasso(lasso);
   };
+  this._abortGesture=abort;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
@@ -819,7 +834,7 @@
    const g=this.ensureMaterialGraph(s);
    if(g&&MG())MG().markDirtySpan(g,al.id,c0,c1,{hasTimeWarp});
   }
-  s.compKey='';s.compFields=null;this._layersHaveContent=true;
+  this.markCompDirty(s,c0,c1);this._layersHaveContent=true;
   this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,hasTimeWarp,cols,before:st.base,after,c0,c1,bytes});this.redoStack=[];s.version++;
   /* Bound open-session undo memory without losing any painted fields: compact oldest snapshots beyond MAX_UNDO_BYTES while keeping >= 6 recent strokes undoable. */
   let uBytes=this.undoBytes(),pruned=0;
@@ -843,7 +858,7 @@
     const al=this.activeLayer(s);
     if(al)s.fields=al.fields;
    }
-   s.compKey='';s.compFields=null;
+   s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
    this.refreshLayersDirtyFlag(s);
    this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
    this.updateVis(0,s.lay.frames-1,0,R-1);
@@ -884,7 +899,7 @@
   }
   const al=this.activeLayer(s);
   if(al)s.fields=al.fields;
-  s.compKey='';s.compFields=null;
+  s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   this.refreshLayersDirtyFlag(s);
   this.warp=null;s.liveDirty=null;s.visDirty=null;s.version++;
   if(targetLayer&&(targetLayer.offsetCols||targetLayer.offsetRows))this.updateVis(0,s.lay.frames-1,0,R-1);
@@ -972,7 +987,7 @@
    const g=this.ensureMaterialGraph(s);
    if(g&&MG())MG().markDirtySpan(g,al.id,cols[0],cols[cols.length-1],{hasTimeWarp:hadTimeWarp});
   }
-  s.compKey='';s.compFields=null;
+  s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   this.refreshLayersDirtyFlag(s);
   const stillDirty=this._layersHaveContent;
   this.undoStack.push({id:++this._strokeIdSeq,kind:'stroke',layerId:al?.id||null,beforeRev,afterRev,hasTimeWarp:hadTimeWarp,cols,before,after,c0:cols[0],c1:cols[cols.length-1],cleared:!stillDirty,bytes:clearBytes});
@@ -2434,14 +2449,32 @@
   for(const l of s.layers)if(l?.fields)for(const k of Object.keys(l.fields))set.add(k);
   return [...set];
  }
+ markCompDirty(s,c0,c1){
+  if(!s)return;
+  if(!s.compFields){s.compKey='';s.compStructKey='';s.compDirty=null;return}
+  const al=this.activeLayer(s),off=al?(al.offsetCols|0):0,M=s.lay.frames;
+  const a=Math.max(0,(c0|0)+off),b=Math.min(M-1,(c1|0)+off);
+  s.compKey='';
+  if(a>b)return;
+  if(s.compDirty){s.compDirty.c0=Math.min(s.compDirty.c0,a);s.compDirty.c1=Math.max(s.compDirty.c1,b)}
+  else s.compDirty={c0:a,c1:b};
+ }
  compositeFields(s=this.session){
   if(!s)return null;
   const layApi=LAY();
   if(!layApi||!s.layers?.length)return s.fields;
   const sig=layApi.layersSignature(s.layers);
-  if(s.compFields&&s.compKey===sig)return s.compFields;
+  if(s.compFields&&s.compKey===sig&&!s.compDirty)return s.compFields;
+  const structSig=layApi.layersStructureSignature?layApi.layersStructureSignature(s.layers):'';
+  if(s.compFields&&structSig&&s.compStructKey===structSig&&s.compDirty){
+   const al=this.activeLayer(s);
+   if(al&&s.compFields===al.fields){s.compDirty=null;s.compKey=sig;return s.compFields}
+   if(layApi.compositeLayersColumns?.(s.layers,s.lay.frames,s.C,P().FIELD_DEFAULTS,{rows:P().ROWS,c0:s.compDirty.c0,c1:s.compDirty.c1,dst:s.compFields})){
+    s.compDirty=null;s.compKey=sig;return s.compFields;
+   }
+  }
   s.compFields=layApi.compositeLayers(s.layers,s.lay.frames,s.C,P().FIELD_DEFAULTS,{rows:P().ROWS});
-  s.compKey=sig;
+  s.compKey=sig;s.compStructKey=structSig;s.compDirty=null;
   return s.compFields;
  }
  refreshLayersDirtyFlag(s=this.session){
@@ -2476,7 +2509,7 @@
  }
  invalidateLayerComposite(s,{immediate=true,status=''}={}){
   if(!s)return;
-  s.compKey='';s.compFields=null;
+  s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   this.warp=null;s.liveDirty=null;s.visDirty=null;
   s.version++;
   this.refreshLayersDirtyFlag(s);
@@ -2533,7 +2566,7 @@
   this.session={
    id:++this.job,doc,sr:doc.sampleRate,a:unpacked.a,b:unpacked.b,lay,C,
    fields:al.fields,layers:unpacked.layers,activeLayerId:al.id,
-   compKey:'',compFields:null,baseAsset,
+   compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,
    excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
    donorAnchor:unpacked.donorAnchor||{},
    preview:null,work:null,asset:null,vis:[],visDirty:null,version:1,renderedVersion:-1,renderCache:new Map()

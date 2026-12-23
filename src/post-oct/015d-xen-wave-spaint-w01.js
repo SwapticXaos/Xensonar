@@ -2186,6 +2186,7 @@
     resetInteractionState({ finishStroke = false, clearHover = false } = {}) {
       if (finishStroke && this.stroke) this.finishActiveStroke();
       if (typeof this._abortPartialDrag === "function") this._abortPartialDrag(true);
+      if (typeof this._abortGesture === "function") this._abortGesture();
       this.arrowHold = {};
       const hadLock = this._spaceHeld || this.laneLock != null;
       this._spaceHeld = false;
@@ -2194,6 +2195,7 @@
       this._partialDragging = false;
       this.capture = null;
       this.extractLasso = null;
+      this.cloneTrace = null;
       this.setSpaceOverhangCursor(false);
       this._clearSpaceClickGuard?.();
       if (typeof document !== "undefined" && document.documentElement) {

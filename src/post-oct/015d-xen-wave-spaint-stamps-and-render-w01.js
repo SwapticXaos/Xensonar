@@ -210,6 +210,8 @@
    if(!hit)return;
    e.preventDefault();e.stopPropagation();
    const pid=e.pointerId;
+   const dragRect=cv.getBoundingClientRect();
+   const W=dragRect.width||256,H=dragRect.height||208;
    this._perspDragging=true;this._perspHover=hit;cv.style.cursor='grabbing';
    try{cv.setPointerCapture?.(pid)}catch{}
    // If dragging the attractor while pull is still 0, engage a gentle positive pull so deformation is immediately visible
@@ -217,33 +219,40 @@
     this.setStampWarp({attrPull:.45},{save:false});
    }
    const symPair={A:'B',B:'A',C:'D',D:'C'};
+   let dragRaf=0,pendingPatch=null;
+   const flush=()=>{dragRaf=0;if(pendingPatch){const p=pendingPatch;pendingPatch=null;this.setStampWarp(p,{save:false})}};
    const move=ev=>{
     if(ev.pointerId!==pid)return;
-    const rect=cv.getBoundingClientRect();
-    const W=rect.width||256,H=rect.height||208;
-    const [nx,ny]=fromCanvas(ev.clientX-rect.left,ev.clientY-rect.top,W,H);
+    const [nx,ny]=fromCanvas(ev.clientX-dragRect.left,ev.clientY-dragRect.top,W,H);
     if(hit==='attr'){
-     this.setStampWarp({attrX:clamp(nx,-.15,1.15),attrY:clamp(ny,-.15,1.15)},{save:false});
+     pendingPatch={attrX:clamp(nx,-.15,1.15),attrY:clamp(ny,-.15,1.15)};
     }else{
      const patch={[hit]:{x:clamp(nx,-.35,1.35),y:clamp(ny,-.35,1.35)}};
      if(ev.shiftKey){
       const opp=symPair[hit];
       patch[opp]={x:clamp(1-nx,-.35,1.35),y:clamp(ny,-.35,1.35)};
      }
-     this.setStampWarp(patch,{save:false});
+     pendingPatch=patch;
     }
+    if(!dragRaf)dragRaf=root.requestAnimationFrame?root.requestAnimationFrame(flush):(flush(),0);
    };
    const up=ev=>{
-    if(ev.pointerId!==pid)return;
+    if(ev&&ev.pointerId!==undefined&&ev.pointerId!==pid)return;
     root.removeEventListener('pointermove',move,true);
     root.removeEventListener('pointerup',up,true);
     root.removeEventListener('pointercancel',up,true);
+    root.removeEventListener('blur',up);
+    cv.removeEventListener('lostpointercapture',up);
+    if(dragRaf&&root.cancelAnimationFrame)root.cancelAnimationFrame(dragRaf);
+    flush();
     this._perspDragging=false;cv.style.cursor='grab';
     this.savePrefs();
    };
    root.addEventListener('pointermove',move,true);
    root.addEventListener('pointerup',up,true);
    root.addEventListener('pointercancel',up,true);
+   root.addEventListener('blur',up);
+   cv.addEventListener('lostpointercapture',up);
   });
 
   // Bend Direction / Symmetry mode selector
@@ -1127,7 +1136,7 @@
   const fields=firstLayer?firstLayer.fields:(()=>{const n=lay.frames*core.ROWS,f={gain:[],dy:[],dx:[]};for(let c=0;c<C;c++){const g=new Float32Array(n);g.fill(1);f.gain.push(g);f.dy.push(new Float32Array(n));f.dx.push(new Float32Array(n))}return f})();
   const e0=Math.max(0,a-core.N),e1=Math.min(doc.frames,b+core.N);
   const baseAsset=this.isScratch()?(this.ed.scratchPeakAsset?.asset||{channelCount:C,leftSamples:doc.channels[0],rightSamples:doc.channels[1],monoSamples:doc.channels[0],sampleRate:sr}):(this.ed.source?.sourceAsset||this.ed.committedAsset||null);
-  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compFields:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
+  this.session={id:++this.job,doc,sr,a,b,lay,C,fields,layers:firstLayer?[firstLayer]:[],activeLayerId:firstLayer?firstLayer.id:null,compKey:'',compStructKey:'',compFields:null,compDirty:null,baseAsset,excerpt:{start:e0,channels:doc.channels.slice(0,C).map(ch=>ch.slice(e0,e1))},
    preview:null,work:null,asset:null,vis:[],visDirty:null,version:0,renderedVersion:-1,renderCache:new Map()};
   this.undoStack=[];this.redoStack=[];this._layersHaveContent=false;
   this.initRunner(this.session);
@@ -1164,7 +1173,7 @@
    LAY().growLayers(s.layers,lay.frames,off,s.C,core.FIELD_DEFAULTS,R);
    for(const l of s.layers)this.nextLayerRev?.(l);
    const al=this.activeLayer(s);if(al)s.fields=al.fields;
-   s.compKey='';s.compFields=null;
+   s.compKey='';s.compStructKey='';s.compFields=null;s.compDirty=null;
   }else{
    for(const name of Object.keys(s.fields))s.fields[name]=move(s.fields[name],core.FIELD_DEFAULTS[name]||0);
   }

@@ -254,3 +254,4 @@ ts_mod10_sound_catalog_parity.test.cjs
 ts_mod11_audio_pressure_parity.test.cjs
 readability_and_dsp_parity.test.cjs
 wave_spaint_morph_space_hardening.test.cjs
+perf_and_stuck_state_hardening.test.cjs

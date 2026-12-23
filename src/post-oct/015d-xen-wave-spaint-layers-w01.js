@@ -230,6 +230,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
  let grainNum=null,grainDen=null;
  // Track next free output Space-Lift slot (0..3) so multiple layers using Space-Lift don't collide.
  let nextLiftSlot=0;
+ const liftPlan=[];
 
  for(let li=0;li<eff.length;li++){
   const layer=eff[li],F=layer.fields;
@@ -369,6 +370,7 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
     }
     slotIdx=bestSlot;
    }
+   liftPlan.push({li,si,slotIdx});
    const [olx,oly,olg]=LIFT_SLOTS[slotIdx];
    const dstLx=ensureOut(olx),dstLy=ensureOut(oly),dstLg=ensureOut(olg);
    for(let ch=0;ch<C;ch++){
@@ -465,7 +467,252 @@ function compositeLayers(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
   }
  }
 
+ Object.defineProperty(out,'__liftPlan',{value:liftPlan,enumerable:false,configurable:true,writable:true});
  return out;
+}
+
+/** Structural signature of the layer stack excluding per-layer `rev` (changes only when topology,
+    visibility, blend, opacity, offsets, or allocated field keys change). */
+function layersStructureSignature(layers){
+ if(!Array.isArray(layers)||!layers.length)return '';
+ return layers.map(l=>`${l.id}:${l.visible?1:0}:${l.solo?1:0}:${Math.round(l.opacity*1000)}:${l.blendMode}:${l.offsetCols|0}:${l.offsetRows|0}:${l.fields?Object.keys(l.fields).sort().join(','):''}`).join(';');
+}
+
+/** Incremental in-place column recomposition over [c0..c1] into an existing `dst` from compositeLayers().
+    Returns true if updated in-place, or false if a new field / unmapped lift slot requires a full compositeLayers(). */
+function compositeLayersColumns(layers,frames,C,defs=DEFAULT_FIELD_DEFAULTS,opts={}){
+ const dst=opts.dst;
+ if(!dst||!Array.isArray(dst.__liftPlan))return false;
+ const rows=opts.rows||ROWS;
+ const c0=Math.max(0,(opts.c0|0)),c1=Math.min(frames-1,(opts.c1|0));
+ if(c0>c1)return true;
+ const eff=effectiveLayers(layers);
+ if(!eff.length)return false;
+ if(eff.length===1){
+  const only=eff[0];
+  if(only.opacity>=0.9999&&!only.offsetCols&&!only.offsetRows&&only.blendMode!=='add')return dst===only.fields;
+ }
+ const liftMap=new Map();
+ for(const item of dst.__liftPlan)liftMap.set(item.li+':'+item.si,item.slotIdx);
+ const i0=c0*rows,i1=(c1+1)*rows,spanLen=i1-i0;
+ // Pre-flight check: if any active layer wrote into a field or lift slot not yet allocated in dst,
+ // bail out cleanly so caller runs a one-time full compositeLayers() that allocates/maps it.
+ for(let li=0;li<eff.length;li++){
+  const layer=eff[li],F=layer.fields;if(!F)continue;
+  const offC=layer.offsetCols|0,offR=layer.offsetRows|0;
+  const lc0=Math.max(c0,offC),lc1=Math.min(c1,frames-1+offC);
+  const rStart=Math.max(0,offR),rEnd=Math.min(rows-1,rows-1+offR);
+  if(lc0>lc1||rStart>rEnd)continue;
+  for(let si=0;si<LIFT_SLOTS.length;si++){
+   const lgArr=F[LIFT_SLOTS[si][2]];
+   if(!lgArr||liftMap.has(li+':'+si))continue;
+   for(let ch=0;ch<C;ch++){
+    const a=lgArr[ch];if(!a)continue;
+    for(let c=lc0;c<=lc1;c++){
+     const soff=(c-offC)*rows;
+     for(let r=rStart;r<=rEnd;r++)if(a[soff+(r-offR)]!==0)return false;
+    }
+   }
+  }
+  for(const [name,arr] of Object.entries(F)){
+   if(name==='gain'||name==='dy'||name==='dx'||name==='grain'||LIFT_FIELD_SET.has(name)||dst[name])continue;
+   const def=fieldDef(defs,name);
+   for(let ch=0;ch<C;ch++){
+    const a=arr[ch];if(!a)continue;
+    for(let c=lc0;c<=lc1;c++){
+     const soff=(c-offC)*rows;
+     for(let r=rStart;r<=rEnd;r++)if(a[soff+(r-offR)]!==def)return false;
+    }
+   }
+  }
+ }
+ // Reset ONLY columns [c0..c1] in dst back to defaults.
+ for(const [name,arr] of Object.entries(dst)){
+  const def=fieldDef(defs,name);
+  for(let ch=0;ch<C;ch++)if(arr[ch])arr[ch].fill(def,i0,i1);
+ }
+ let grainNum=null,grainDen=null;
+ for(let li=0;li<eff.length;li++){
+  const layer=eff[li],F=layer.fields;if(!F)continue;
+  const alpha=clamp(layer.opacity,0,1);if(alpha<=1e-4)continue;
+  const mode=layer.blendMode||'normal';
+  const offC=layer.offsetCols|0,offR=layer.offsetRows|0;
+  const shifted=offC!==0||offR!==0;
+  const cStart=shifted?Math.max(c0,offC):c0;
+  const cEnd=shifted?Math.min(c1,frames-1+offC):c1;
+  const rStart=shifted?Math.max(0,offR):0;
+  const rEnd=shifted?Math.min(rows-1,rows-1+offR):rows-1;
+  if(cStart>cEnd||rStart>rEnd)continue;
+
+  // 1) Gain
+  if(F.gain&&dst.gain){
+   for(let ch=0;ch<C;ch++){
+    const src=F.gain[ch],dArr=dst.gain[ch];if(!src||!dArr)continue;
+    if(!shifted){
+     if(mode==='add'){
+      for(let i=i0;i<i1;i++){const g=src[i];if(g===1)continue;dArr[i]=clamp(dArr[i]+alpha*(g-1),0,16)}
+     }else if(mode==='max'){
+      for(let i=i0;i<i1;i++){const g=src[i];if(g===1)continue;const ge=1+alpha*(g-1);dArr[i]=Math.abs(ge-1)>Math.abs(dArr[i]-1)?ge:dArr[i]}
+     }else{
+      for(let i=i0;i<i1;i++){const g=src[i];if(g===1)continue;dArr[i]=clamp(dArr[i]*(1+alpha*(g-1)),0,16)}
+     }
+    }else{
+     for(let c=cStart;c<=cEnd;c++){
+      const doff=c*rows,soff=(c-offC)*rows;
+      for(let r=rStart;r<=rEnd;r++){
+       const g=src[soff+(r-offR)];if(g===1)continue;
+       const di=doff+r,ge=1+alpha*(g-1);
+       if(mode==='add')dArr[di]=clamp(dArr[di]+alpha*(g-1),0,16);
+       else if(mode==='max')dArr[di]=Math.abs(ge-1)>Math.abs(dArr[di]-1)?ge:dArr[di];
+       else dArr[di]=clamp(dArr[di]*ge,0,16);
+      }
+     }
+    }
+   }
+  }
+  // 2) Displacement: dy, dx
+  for(const name of ['dy','dx']){
+   if(!F[name]||!dst[name])continue;
+   for(let ch=0;ch<C;ch++){
+    const src=F[name][ch],dArr=dst[name][ch];if(!src||!dArr)continue;
+    if(!shifted){
+     if(mode==='max'){
+      for(let i=i0;i<i1;i++){const v=src[i];if(!v)continue;const ve=v*alpha;if(Math.abs(ve)>Math.abs(dArr[i]))dArr[i]=ve}
+     }else{
+      for(let i=i0;i<i1;i++){const v=src[i];if(!v)continue;dArr[i]+=v*alpha}
+     }
+    }else{
+     for(let c=cStart;c<=cEnd;c++){
+      const doff=c*rows,soff=(c-offC)*rows;
+      for(let r=rStart;r<=rEnd;r++){
+       const v=src[soff+(r-offR)];if(!v)continue;
+       const di=doff+r,ve=v*alpha;
+       if(mode==='max'){if(Math.abs(ve)>Math.abs(dArr[di]))dArr[di]=ve}
+       else dArr[di]+=ve;
+      }
+     }
+    }
+   }
+  }
+  // 3) Painted energy (`add`) + weighted `grain`
+  if(F.add&&dst.add){
+   if(!grainNum){
+    grainNum=Array.from({length:C},()=>new Float32Array(spanLen));
+    grainDen=Array.from({length:C},()=>new Float32Array(spanLen));
+   }
+   const srcGrain=F.grain;
+   for(let ch=0;ch<C;ch++){
+    const src=F.add[ch],dArr=dst.add[ch],sg=srcGrain?.[ch],gn=grainNum[ch],gd=grainDen[ch];
+    if(!src||!dArr)continue;
+    if(!shifted){
+     for(let i=i0;i<i1;i++){
+      const v=src[i];if(!(v>0))continue;
+      const gi=i-i0,ve=v*alpha,gr=sg?sg[i]:0.5;
+      if(mode==='max'){if(ve>dArr[i]){dArr[i]=ve;gn[gi]=ve*gr;gd[gi]=ve}}
+      else{dArr[i]=Math.min(4,dArr[i]+ve);gn[gi]+=ve*gr;gd[gi]+=ve}
+     }
+    }else{
+     for(let c=cStart;c<=cEnd;c++){
+      const doff=c*rows,soff=(c-offC)*rows;
+      for(let r=rStart;r<=rEnd;r++){
+       const si=soff+(r-offR),v=src[si];if(!(v>0))continue;
+       const di=doff+r,gi=di-i0,ve=v*alpha,gr=sg?sg[si]:0.5;
+       if(mode==='max'){if(ve>dArr[di]){dArr[di]=ve;gn[gi]=ve*gr;gd[gi]=ve}}
+       else{dArr[di]=Math.min(4,dArr[di]+ve);gn[gi]+=ve*gr;gd[gi]+=ve}
+      }
+     }
+    }
+   }
+  }
+  // 4) Space-Lift crossing slots via recorded liftPlan
+  for(let si=0;si<LIFT_SLOTS.length;si++){
+   const slotIdx=liftMap.get(li+':'+si);
+   if(slotIdx===undefined)continue;
+   const [lxN,lyN,lgN]=LIFT_SLOTS[si];
+   if(!F[lgN])continue;
+   const [olx,oly,olg]=LIFT_SLOTS[slotIdx];
+   const dstLx=dst[olx],dstLy=dst[oly],dstLg=dst[olg];
+   if(!dstLx||!dstLy||!dstLg)return false;
+   for(let ch=0;ch<C;ch++){
+    const slg=F[lgN][ch],slx=F[lxN]?.[ch],sly=F[lyN]?.[ch];
+    const dlg=dstLg[ch],dlx=dstLx[ch],dly=dstLy[ch];
+    if(!slg)continue;
+    if(!shifted){
+     for(let i=i0;i<i1;i++){
+      const w=slg[i];if(!(w>0))continue;
+      const we=clamp(w*alpha,0,1);
+      if(we>=dlg[i]){dlg[i]=we;dlx[i]=slx?slx[i]*alpha:0;dly[i]=sly?sly[i]*alpha:0}
+     }
+    }else{
+     for(let c=cStart;c<=cEnd;c++){
+      const doff=c*rows,soff=(c-offC)*rows;
+      for(let r=rStart;r<=rEnd;r++){
+       const si2=soff+(r-offR),w=slg[si2];if(!(w>0))continue;
+       const di=doff+r,we=clamp(w*alpha,0,1);
+       if(we>=dlg[di]){dlg[di]=we;dlx[di]=slx?slx[si2]*alpha:0;dly[di]=sly?sly[si2]*alpha:0}
+      }
+     }
+    }
+   }
+  }
+  // 5) Remaining optional fields
+  for(const [name,arr] of Object.entries(F)){
+   if(name==='gain'||name==='dy'||name==='dx'||name==='add'||name==='grain'||LIFT_FIELD_SET.has(name))continue;
+   const dstArr=dst[name];if(!dstArr)continue;
+   const def=fieldDef(defs,name),bipolar=BIPOLAR_CLAMPED.has(name),unipolar=isUnipolarMask(name);
+   for(let ch=0;ch<C;ch++){
+    const src=arr[ch],dArr=dstArr[ch];if(!src||!dArr)continue;
+    if(!shifted){
+     if(bipolar){
+      if(mode==='max'){
+       for(let i=i0;i<i1;i++){const v=src[i];if(!v)continue;const ve=v*alpha;if(Math.abs(ve)>Math.abs(dArr[i]))dArr[i]=clamp(ve,-1,1)}
+      }else{
+       for(let i=i0;i<i1;i++){const v=src[i];if(!v)continue;dArr[i]=clamp(dArr[i]+v*alpha,-1,1)}
+      }
+     }else if(unipolar){
+      if(mode==='add'){
+       for(let i=i0;i<i1;i++){const v=src[i];if(!(v>0))continue;dArr[i]=Math.min(1,dArr[i]+v*alpha)}
+      }else if(mode==='max'){
+       for(let i=i0;i<i1;i++){const v=src[i];if(!(v>0))continue;const ve=Math.min(1,v*alpha);if(ve>dArr[i])dArr[i]=ve}
+      }else{
+       for(let i=i0;i<i1;i++){const v=src[i];if(!(v>0))continue;const ve=Math.min(1,v*alpha);dArr[i]=1-(1-dArr[i])*(1-ve)}
+      }
+     }else{
+      for(let i=i0;i<i1;i++){const v=src[i];if(v===def)continue;dArr[i]+=v*alpha}
+     }
+    }else{
+     for(let c=cStart;c<=cEnd;c++){
+      const doff=c*rows,soff=(c-offC)*rows;
+      for(let r=rStart;r<=rEnd;r++){
+       const v=src[soff+(r-offR)];if(v===def)continue;
+       const di=doff+r;
+       if(bipolar){
+        const ve=v*alpha;
+        if(mode==='max'){if(Math.abs(ve)>Math.abs(dArr[di]))dArr[di]=clamp(ve,-1,1)}
+        else dArr[di]=clamp(dArr[di]+ve,-1,1);
+       }else if(unipolar){
+        if(!(v>0))continue;
+        const ve=Math.min(1,v*alpha);
+        if(mode==='add')dArr[di]=Math.min(1,dArr[di]+ve);
+        else if(mode==='max'){if(ve>dArr[di])dArr[di]=ve}
+        else dArr[di]=1-(1-dArr[di])*(1-ve);
+       }else{
+        dArr[di]+=v*alpha;
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+ if(grainNum&&grainDen&&dst.grain){
+  for(let ch=0;ch<C;ch++){
+   const gn=grainNum[ch],gd=grainDen[ch],dg=dst.grain[ch];
+   if(!dg)continue;
+   for(let k=0;k<spanLen;k++)if(gd[k]>1e-7)dg[i0+k]=clamp(gn[k]/gd[k],0,1);
+  }
+ }
+ return true;
 }
 
 /** Merge an upper layer into a lower layer (both treated as visible regardless of global solo),
@@ -625,7 +872,9 @@ const API={
  effectiveLayers,
  hasAnySolo,
  layersSignature,
+ layersStructureSignature,
  compositeLayers,
+ compositeLayersColumns,
  mergeTwoLayers,
  flattenEffectiveLayers,
  growLayers,

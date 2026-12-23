@@ -48,13 +48,13 @@ function XenMultitrackRoom(){
   const off=typeof mV==='function'?mV(()=>{setLibRev(v=>v+1);if(inboxWaiting.current){inboxWaiting.current=false;consumeRef.current?.()}}):null;const onAudio=()=>setAudioRev(v=>v+1);audioListeners.add(onAudio);
   const keys=e=>{const t=e.target;if(t!==document.body&&!rootRef.current?.contains(t))return;keyRef.current?.(e)};document.addEventListener('keydown',keys);
   const inbox=()=>consumeRef.current?.();window.addEventListener('xensonar:multitrack-inbox',inbox);const resize=()=>updateRail();window.addEventListener('resize',resize);
-  return()=>{live=false;off?.();audioListeners.delete(onAudio);releaseDecoded();document.removeEventListener('keydown',keys);window.removeEventListener('xensonar:multitrack-inbox',inbox);window.removeEventListener('resize',resize);engine.stop();recFinishRef.current?.(true);/* a running recording is kept: it arrives on a new track the next time the room opens */cancelAnimationFrame(rafRef.current);meterCleanupRef.current?.();clearTimeout(saveTimer.current);const p=projectRef.current;if(p)saveProject(p).catch(()=>{})}},[]);
+   return()=>{live=false;off?.();audioListeners.delete(onAudio);releaseDecoded();document.removeEventListener('keydown',keys);window.removeEventListener('xensonar:multitrack-inbox',inbox);window.removeEventListener('resize',resize);engine.stop();recFinishRef.current?.(true);/* a running recording is kept: it arrives on a new track the next time the room opens */cancelAnimationFrame(rafRef.current);if(drag.current?.raf)cancelAnimationFrame(drag.current.raf);if(autoDrag.current?.raf)cancelAnimationFrame(autoDrag.current.raf);if(railDrag.current?.raf)cancelAnimationFrame(railDrag.current.raf);meterCleanupRef.current?.();clearTimeout(saveTimer.current);const p=projectRef.current;if(p)saveProject(p).catch(()=>{})}},[]);
  const lib=P.useMemo(()=>materials(),[libRev]);const libMap=P.useMemo(()=>new Map(lib.map(e=>[e.id,e])),[lib]);libRef.current=libMap;
  P.useEffect(()=>{if(!pick&&lib[0])setPick(lib[0].id)},[lib,pick]);
  // Cold preparation: decode what the arrangement uses (once per material) for waveforms and instant play.
- P.useEffect(()=>{if(!project)return;for(const t of project.tracks)for(const c of t.clips){const e=libMap.get(c.materialId);if(e)requestAudio(e)}},[project,libMap]);
+ P.useEffect(()=>{if(!project?.tracks)return;for(const t of project.tracks)for(const c of t.clips){const e=libMap.get(c.materialId);if(e)requestAudio(e)}},[project?.tracks,libMap]);
  /* ROOM4-07: granular variants are rendered once the hand rests (not on every drag step); a finished variant re-plans its playing voices. */
- P.useEffect(()=>{if(!project)return;const id=setTimeout(()=>prepareVariants(projectRef.current||project,libRef.current,false),320);return()=>clearTimeout(id)},[project,libMap,audioRev]);
+ P.useEffect(()=>{if(!project?.tracks)return;const id=setTimeout(()=>prepareVariants(projectRef.current||project,libRef.current,false),320);return()=>clearTimeout(id)},[project?.tracks,project?.bpm,libMap,audioRev]);
  P.useEffect(()=>{const f=()=>{if(engine.playing&&engine.project)engine.update(engine.project,engine.lib)};variantListeners.add(f);return()=>variantListeners.delete(f)},[]);
  const persist=next=>{clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>saveProject(next).catch(()=>setStatus('Saving failed; keep this tab open and export a mixdown.')),600)};
  /* MT-PROJECTS: switching projects. The working project is put away first (unless it is untouched); if that fails nothing changes. */
@@ -115,10 +115,11 @@ function XenMultitrackRoom(){
   /* MT-NAV-SEEK-02: a click WITHOUT dragging anywhere in the navigator (also inside the view window or on its edges) seeks while playing, as in the other rooms; a drag still only moves / zooms the view */
   const seek=axis==='x'&&mode!=='jump'&&engine.playing&&rect.width>0?{x:c,rect}:null;
   if(mode==='jump'){const j=__xenViewportRail.jump(rect,c,view,axis);applyAxis(axis,j);view={...view,start:j.start};mode='move'}
-  railDrag.current={axis,seek,st:__xenViewportRail.begin(rect,mode,c,view,axis)};r.setPointerCapture?.(e.pointerId)};
- const railMove=e=>{const d=railDrag.current;if(d)applyAxis(d.axis,__xenViewportRail.move(d.st,d.axis==='x'?e.clientX:e.clientY))};
- const railUp=e=>{const d=railDrag.current;railDrag.current=null;
-  if(d?.seek&&e?.type==='pointerup'&&Math.abs(e.clientX-d.seek.x)<4&&engine.playing){const beat=snap(clamp((d.seek.x-d.seek.rect.left)/d.seek.rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}};
+  railDrag.current={axis,seek,st:__xenViewportRail.begin(rect,mode,c,view,axis),raf:0,pending:null};r.setPointerCapture?.(e.pointerId)};
+ const flushRail=d=>{if(!d||d.pending==null)return;const pos=d.pending;d.pending=null;applyAxis(d.axis,__xenViewportRail.move(d.st,pos))};
+ const railMove=e=>{const d=railDrag.current;if(!d)return;d.pending=d.axis==='x'?e.clientX:e.clientY;if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(railDrag.current===d)flushRail(d)})};
+ const railUp=e=>{const d=railDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushRail(d);railDrag.current=null;
+  if(d.seek&&e?.type==='pointerup'&&Math.abs(e.clientX-d.seek.x)<4&&engine.playing){const beat=snap(clamp((d.seek.x-d.seek.rect.left)/d.seek.rect.width,0,1)*Math.max(1,totalRef.current));setCursor(beat);void play(beat)}};
  const railFit=axis=>{const v=axis==='x'?hView():vView();applyAxis(axis,{start:0,visible:v.total});announce(axis==='x'?'Whole arrangement in view':'All tracks in view')};
  /* Keyboard for the bars (they replace the zoom slider): arrows scroll, Shift+arrows or +/- zoom, Home/End, Enter = show all. */
  const railKey=(e,axis)=>{const v=axis==='x'?hView():vView(),unit=axis==='x'?projectRef.current.beatsPerBar:1,k=e.key,back=axis==='x'?'ArrowLeft':'ArrowUp',fwd=axis==='x'?'ArrowRight':'ArrowDown';let nv=null;
@@ -155,12 +156,14 @@ function XenMultitrackRoom(){
  const autoPointerDown=(e,t,name)=>{if(e.button!==0)return;e.preventDefault();const svg=e.currentTarget,r=svg.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),pts=[...(t.auto?.[name]||[])];
   let idx=e.target.dataset?.i!==undefined?Number(e.target.dataset.i):-1;
   if(idx<0){const b=Math.max(0,snap((e.clientX-r.left)/ppb)),v=g.vOf(e.clientY-r.top);if(pts.some(q=>Math.abs(q.b-b)<1e-6)){idx=pts.findIndex(q=>Math.abs(q.b-b)<1e-6)}else{pts.push({b,v});pts.sort((x,y)=>x.b-y.b);idx=pts.findIndex(q=>q.b===b);const next=setAutoPts(projectRef.current,t.id,name,pts);setProject(next);projectRef.current=next}}
-  svg.setPointerCapture(e.pointerId);autoDrag.current={tid:t.id,name,idx,rect:r,base:projectRef.current,start:{x:e.clientX,y:e.clientY},moved:idx>=0&&e.target.dataset?.i===undefined,g}};
- const autoPointerMove=e=>{const d=autoDrag.current;if(!d)return;if(!d.moved&&Math.hypot(e.clientX-d.start.x,e.clientY-d.start.y)<3)return;d.moved=true;
+  svg.setPointerCapture(e.pointerId);autoDrag.current={tid:t.id,name,idx,rect:r,base:projectRef.current,start:{x:e.clientX,y:e.clientY},moved:idx>=0&&e.target.dataset?.i===undefined,g,raf:0,pending:null}};
+ const flushAuto=d=>{if(!d||!d.pending)return;const ev=d.pending;d.pending=null;if(!d.moved&&Math.hypot(ev.x-d.start.x,ev.y-d.start.y)<3)return;d.moved=true;
   const base=projectRef.current,tr=base.tracks.find(x=>x.id===d.tid),pts=[...(tr?.auto?.[d.name]||[])];if(!pts[d.idx])return;
-  const lo=pts[d.idx-1]?pts[d.idx-1].b+.001:0,hi=pts[d.idx+1]?pts[d.idx+1].b-.001:Infinity,b=clamp(snap((e.clientX-d.rect.left)/ppb),lo,hi);
-  pts[d.idx]={b,v:d.g.vOf(e.clientY-d.rect.top)};const next=setAutoPts(base,d.tid,d.name,pts);setProject(next);projectRef.current=next};
- const autoPointerUp=()=>{const d=autoDrag.current;autoDrag.current=null;if(!d)return;const p=projectRef.current;if(p===d.base&&!d.moved)return;projectRef.current=d.base;commit(p,AUTO[d.name].label+' curve edited')};
+  const lo=pts[d.idx-1]?pts[d.idx-1].b+.001:0,hi=pts[d.idx+1]?pts[d.idx+1].b-.001:Infinity,b=clamp(snap((ev.x-d.rect.left)/ppb),lo,hi),v=d.g.vOf(ev.y-d.rect.top);
+  if(pts[d.idx].b===b&&pts[d.idx].v===v)return;
+  pts[d.idx]={b,v};const next=setAutoPts(base,d.tid,d.name,pts);setProject(next);projectRef.current=next};
+ const autoPointerMove=e=>{const d=autoDrag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(autoDrag.current===d)flushAuto(d)})};
+ const autoPointerUp=()=>{const d=autoDrag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}flushAuto(d);autoDrag.current=null;const p=projectRef.current;if(p===d.base&&!d.moved)return;projectRef.current=d.base;commit(p,AUTO[d.name].label+' curve edited')};
  /* the pointer is captured by the lane while dragging, so double-click / right-click reach the lane, not the dot: find the nearest dot by distance */
  const autoNearest=(ev,t,name)=>{const r=ev.currentTarget.getBoundingClientRect(),g=autoGeo(name,r.width,r.height),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=-1,bd=12;(t.auto?.[name]||[]).forEach((q,i)=>{const d=Math.hypot(q.b*ppb-x,g.yOf(q.v)-y);if(d<bd){bd=d;best=i}});return best};
  const autoDelete=(t,name,i)=>{const pts=[...(t.auto?.[name]||[])];pts.splice(i,1);commit(setAutoPts(project,t.id,name,pts),pts.length?'Point deleted':AUTO[name].label+' curve removed')};
@@ -187,14 +190,17 @@ function XenMultitrackRoom(){
  const warpPatch=(c,stretch)=>{const cur=c.stretch>0?c.stretch:1,next=clamp(stretch,.05,20),f=next/cur;return {stretch:Math.abs(next-1)<1e-9?undefined:next,lenBeats:Math.max(1/64,len(c)*f),inBeat:c.inBeat*f,repeats:undefined}};
  const setStretch=(c,stretch,label)=>updClip(c.id,warpPatch(c,stretch),label||('Stretch ×'+(Math.round(clamp(stretch,.05,20)*1000)/1000)));
  const resetWarp=c=>updClip(c.id,{...warpPatch(c,1),warp:c.synth?'synth':undefined,pitch:undefined,reverse:undefined},'Original speed, pitch and direction restored');
- const startBand=e=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null;
+ const startBand=e=>{if(e.button!==0||e.target!==e.currentTarget)return;const x0=e.clientX,y0=e.clientY,additive=e.shiftKey||e.ctrlKey||e.metaKey,base=additive?(group.length>1?group:(sel?[sel]:[])):[];let moved=false,r=null,raf=0;
   const rect=ev=>({l:Math.min(x0,ev.clientX),t:Math.min(y0,ev.clientY),r:Math.max(x0,ev.clientX),b:Math.max(y0,ev.clientY)});
-  const move=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;moved=true;r=rect(ev);setBand(r)};
-  const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);setBand(null);
-   if(!moved){if(!additive){setGroup([]);setSel(null)}return}
+  const cleanup=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',cancel);window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',onVis);if(raf){cancelAnimationFrame(raf);raf=0}setBand(null)};
+  const move=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<4)return;moved=true;r=rect(ev);if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(r)setBand(r)})};
+  const cancel=()=>{r=null;cleanup()};
+  const onVis=()=>{if(document.hidden)cancel()};
+  const up=()=>{cleanup();
+   if(!moved||!r){if(!additive){setGroup([]);setSel(null)}return}
    const hit=[...(rootRef.current?.querySelectorAll('[data-clip]')||[])].filter(el=>{const q=el.getBoundingClientRect();return q.right>r.l&&q.left<r.r&&q.bottom>r.t&&q.top<r.b}).map(el=>el.dataset.clip),ids=[...new Set([...base,...hit])];
    setGroup(ids.length>1?ids:[]);setSel(ids[0]||null);announce(ids.length+(ids.length===1?' clip':' clips')+' selected')};
-  window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)};
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',onVis)};
  const magnet=b=>{const s=snap(b),bar=Math.round(b/bpb)*bpb;return Math.abs(bar-b)*ppb<=8?Math.max(0,bar):s};
  const warpInfo=(c,t)=>{const e=libMap.get(c.materialId),a=e?audio.get(e.id):null;if(!a?.buffer)return '';const st=c.stretch>0?c.stretch:1,ct=pitchCentsOf(c,t),vs=voiceSource(c,t,e,a.buffer,project.bpm);
   const parts=[];if(Math.abs(st-1)>1e-9)parts.push((st>1?'stretched':'compressed')+' ×'+(Math.round(st*1000)/1000));if(c.reverse)parts.push('reversed');if(c.warp==='grain')parts.push('pitch kept');if(Math.abs(ct)>=.5)parts.push((ct>0?'+':'')+Math.round(ct)+' ct');if(vs.state==='granular')parts.push('granular ready');else if(vs.state&&vs.state!=='')parts.push(vs.state);return parts.join(' · ')};
@@ -480,32 +486,39 @@ function XenMultitrackRoom(){
  const pointerDown=(e,t,c)=>{if(e.button!==0)return;e.stopPropagation();setTrackSel(t.id);const edge=e.target.dataset?.edge||'move';
   if(e.shiftKey||e.ctrlKey||e.metaKey){/* toggle in the multi-selection */const cur=group.length>1?group:(sel?[sel]:[]),has=cur.includes(c.id),next=has?cur.filter(x=>x!==c.id):[...cur,c.id];setGroup(next);setSel(next.includes(c.id)?c.id:(next[0]||null));announce(next.length+' clips selected');return}
   if(!inGroup(c.id)){setGroup([]);setSel(c.id)}else setSel(c.id);
-  e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:c.id,from:t.id,mode:edge,x:e.clientX,start:c.startBeat,len:len(c),inBeat:c.inBeat,fi:Math.min(num(c.fadeIn,0),len(c)/2),fo:Math.min(num(c.fadeOut,0),len(c)/2),copy:e.altKey&&edge==='move',moved:false,base:projectRef.current,target:t.id,gids:inGroup(c.id)&&edge==='move'?selIds():null}};
- const pointerMove=e=>{const d=drag.current;if(!d)return;if(!d.moved&&Math.abs(e.clientX-d.x)<3&&d.mode!=='move')return;const db=(e.clientX-d.x)/ppb;const base=d.base;
+  e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:c.id,from:t.id,mode:edge,x:e.clientX,start:c.startBeat,len:len(c),inBeat:c.inBeat,fi:Math.min(num(c.fadeIn,0),len(c)/2),fo:Math.min(num(c.fadeOut,0),len(c)/2),copy:e.altKey&&edge==='move',moved:false,base:projectRef.current,target:t.id,gids:inGroup(c.id)&&edge==='move'?selIds():null,raf:0,pending:null,lastKey:''}};
+ const applyClipDrag=d=>{if(!d||!d.pending)return;const ev=d.pending;d.pending=null;if(!d.moved&&Math.abs(ev.x-d.x)<3&&d.mode!=='move')return;const db=(ev.x-d.x)/ppb,base=d.base;
   const f=findClip(d.id,base);if(!f)return;let c={...fixedLen(f.c)};const mb=cyc(c);
   if(d.gids){/* group move: every selected clip shifts by the same snapped amount on its own track; Alt copies the whole group */
-   if(Math.abs(e.clientX-d.x)<3&&!d.moved)return;d.moved=true;const ids=d.gids,minStart=Math.min(...ids.map(id=>findClip(id,base)?.c.startBeat??Infinity)),dd=Math.max(-minStart,snap(d.start+db)-d.start);
+   if(Math.abs(ev.x-d.x)<3&&!d.moved)return;d.moved=true;const ids=d.gids,minStart=Math.min(...ids.map(id=>findClip(id,base)?.c.startBeat??Infinity)),dd=Math.max(-minStart,snap(d.start+db)-d.start);
+   const key='g:'+dd;if(key===d.lastKey)return;d.lastKey=key;
    if(d.copy&&!d.cmap){d.cmap={};for(const id of ids)d.cmap[id]=uid('clip')}
    const tracks=base.tracks.map(t=>{const mine=t.clips.filter(x=>ids.includes(x.id));if(!mine.length)return t;
     const moved=mine.map(x=>({...fixedLen(x),startBeat:Math.max(0,x.startBeat+dd),id:d.copy?d.cmap[x.id]:x.id}));
     return {...t,clips:d.copy?[...t.clips,...moved]:t.clips.map(x=>ids.includes(x.id)?moved.find(m=>m.id===x.id):x)}});
    const next={...base,tracks};setProject(next);projectRef.current=next;d.dd=dd;return}
-  if(d.mode==='move'){const tgt=trackAt(e.clientX,e.clientY)||d.target;if(Math.abs(e.clientX-d.x)<3&&tgt===d.from&&!d.moved)return;d.moved=true;d.target=tgt;setDropTrack(tgt!==d.from?tgt:null);
-   c.startBeat=Math.max(0,snap(d.start+db));if(d.copy)c={...c,id:d.cid||(d.cid=uid('clip'))};
+  if(d.mode==='move'){const tgt=trackAt(ev.x,ev.y)||d.target;if(Math.abs(ev.x-d.x)<3&&tgt===d.from&&!d.moved)return;d.moved=true;
+   c.startBeat=Math.max(0,snap(d.start+db));const key='m:'+tgt+'|'+c.startBeat;if(key===d.lastKey)return;d.lastKey=key;
+   d.target=tgt;setDropTrack(tgt!==d.from?tgt:null);
+   if(d.copy)c={...c,id:d.cid||(d.cid=uid('clip'))};
    const tracks=base.tracks.map(t=>{let clips=t.clips;if(!d.copy&&t.id===d.from)clips=clips.filter(x=>x.id!==d.id);if(t.id===tgt)clips=[...clips.filter(x=>x.id!==c.id),c];return {...t,clips}});
    const next={...base,tracks};setProject(next);projectRef.current=next;return}
   d.moved=true;
   if(d.mode==='fi'||d.mode==='fo'){/* MTW-02: fade length follows the handle, free of the grid (fades are usually shorter than a grid step), at most half the clip */
    const r3=v=>Math.round(clamp(v,0,d.len/2)*1000)/1000;if(d.mode==='fi')c.fadeIn=r3(d.fi+db);else c.fadeOut=r3(d.fo-db);
+   const key='f:'+c.fadeIn+'|'+c.fadeOut;if(key===d.lastKey)return;d.lastKey=key;
    const next=mapClips(base,x=>x.id===d.id?{...x,fadeIn:c.fadeIn,fadeOut:c.fadeOut}:x);setProject(next);projectRef.current=next;return}
   if(d.mode==='sr'||d.mode==='sl'){// ROOM4-07: lower half of an edge stretches / compresses (snaps to the grid, bar lines attract)
    const s0=f.c.stretch>0?f.c.stretch:1,end=d.start+d.len;let L=d.mode==='sr'?magnet(end+db)-d.start:end-clamp(magnet(d.start+db),0,end-step);
    L=Math.max(step,L);const st=clamp(s0*L/d.len,.05,20),fk=st/s0;L=d.len*fk;c.lenBeats=L;c.inBeat=d.inBeat*fk;c.stretch=Math.abs(st-1)<1e-9?undefined:st;if(d.mode==='sl')c.startBeat=Math.max(0,end-L);
+   const key='s:'+c.startBeat+'|'+c.lenBeats+'|'+(c.stretch??1);if(key===d.lastKey)return;d.lastKey=key;
    const next=mapClips(base,x=>x.id===d.id?c:x);setProject(next);projectRef.current=next;return}
   if(d.mode==='r')c.lenBeats=Math.max(step,snap(d.start+d.len+db)-d.start);
   else{const end=d.start+d.len,ns=clamp(snap(d.start+db),0,end-step);c.startBeat=ns;c.lenBeats=end-ns;c.inBeat=((d.inBeat+(ns-d.start))%mb+mb)%mb}
+  const key='t:'+c.startBeat+'|'+c.lenBeats+'|'+c.inBeat;if(key===d.lastKey)return;d.lastKey=key;
   const next=mapClips(base,x=>x.id===d.id?c:x);setProject(next);projectRef.current=next};
- const pointerUp=()=>{const d=drag.current;drag.current=null;setDropTrack(null);if(!d||!d.moved)return;const p=projectRef.current;projectRef.current=d.base;
+ const pointerMove=e=>{const d=drag.current;if(!d)return;d.pending={x:e.clientX,y:e.clientY};if(!d.raf)d.raf=requestAnimationFrame(()=>{d.raf=0;if(drag.current===d)applyClipDrag(d)})};
+ const pointerUp=()=>{const d=drag.current;if(!d)return;if(d.raf){cancelAnimationFrame(d.raf);d.raf=0}applyClipDrag(d);drag.current=null;setDropTrack(null);if(!d.moved)return;const p=projectRef.current;projectRef.current=d.base;
   if(d.gids){commit(p,d.gids.length+' clips '+(d.copy?'copied ':'moved ')+((d.dd||0)>=0?'+':'')+(Math.round((d.dd||0)*1000)/1000)+' beats');if(d.copy&&d.cmap){const nid=d.gids.map(i=>d.cmap[i]);setGroup(nid);setSel(nid[0])}return}
   const f=findClip(d.copy?d.cid:d.id,p);if(d.mode==='fi'||d.mode==='fo'){commit(p,(d.mode==='fi'?'Fade in ':'Fade out ')+(f?(d.mode==='fi'?f.c.fadeIn:f.c.fadeOut):0)+' beats ('+FADE_NAME[(f&&(d.mode==='fi'?f.c.fadeInShape:f.c.fadeOutShape))||'']+')');return}
   commit(p,(d.mode==='sr'||d.mode==='sl')?'Clip '+((f?.c.stretch||1)>=(findClip(d.id,d.base)?.c.stretch||1)?'stretched':'compressed')+' to '+(f?Math.round(len(f.c)*1000)/1000:0)+' beats (×'+(Math.round((f?.c.stretch||1)*1000)/1000)+(f?.c.warp==='grain'?', pitch kept':', tape')+')':d.mode!=='move'?'Clip length '+(f?len(f.c):0)+' beats':(d.copy?'Clip copied to ':'Clip moved to ')+fmtPos(f?.c.startBeat??0,bpb)+(f&&f.t.id!==d.from?' on '+f.t.name:''));if(d.copy&&f)setSel(f.c.id)};
@@ -532,7 +545,7 @@ function XenMultitrackRoom(){
   const name=e?(e.name||'material'):'missing material',color=COLORS[ti%COLORS.length],wi=warpInfo(c,t),st=c.stretch>0?c.stretch:1,tag=matBadge+(Math.abs(st-1)>1e-9?' ⇔×'+(Math.round(st*100)/100):'')+(c.warp==='grain'?' ≈':'')+(c.warp==='synth'?' ♬':'')+(Math.abs(pitchCentsOf(c,t))>=.5?' ♪':'')+(c.reverse?' ◀':'');
   return u.jsxs('button',{type:'button','data-clip':c.id,'data-xmt-material-layers':matLink?.layerCount>0?String(matLink.layerCount):undefined,'data-xmt-material-fx':matLink?.fxCount>0?String(matLink.fxCount):undefined,className:'clip'+(bad?' bad':'')+(c.muted?' muted':''),role:'option','aria-selected':group.length>1?group.includes(c.id):sel===c.id,style:{left:c.startBeat*ppb,width:w,'--c':color},
    title:name+(state?' — '+state:'')+(matDesc?'\nNon-destructive Material Graph linked: '+matDesc+' (right-click → Open in WAV Editor to edit non-destructively)':'')+(wi?'\n'+wi:'')+(c.songParts?'\nSong parts: '+c.songParts.parts.map(q=>(q.n||q.l)+(q.subs?' ('+q.subs.map(r=>r.n||r.l).join(' ')+')':'')).join(' · '):'')+'\nDrag: move (also to another track) · Alt+drag: copy · upper half of an edge: trim / loop · lower half of an edge: stretch / compress · round handles: fade in / out · X: crossfade an overlap · right-click: options','aria-label':name+', '+t.name+', starts at '+fmtPos(c.startBeat,bpb)+', '+L+' beats'+(matDesc?', '+matDesc+' linked':'')+(c.muted?', muted':'')+(state?', '+state:''),
-   onPointerDown:ev=>pointerDown(ev,t,c),onPointerMove:pointerMove,onPointerUp:pointerUp,onPointerCancel:pointerUp,onContextMenu:ev=>clipMenu(ev,t,c),onFocus:()=>{setSel(c.id);setTrackSel(t.id)},
+   onPointerDown:ev=>pointerDown(ev,t,c),onPointerMove:pointerMove,onPointerUp:pointerUp,onPointerCancel:pointerUp,onLostPointerCapture:pointerUp,onContextMenu:ev=>clipMenu(ev,t,c),onFocus:()=>{setSel(c.id);setTrackSel(t.id)},
    children:[u.jsx(ClipWave,{peaks:a?.peaks??null,inBeat:c.inBeat,len:L,mb,ppb,color,rev:!!c.reverse,fi:c.fadeIn,fo:c.fadeOut,fis:c.fadeInShape,fos:c.fadeOutShape}),c.songParts&&e?u.jsx(ClipParts,{sp:c.songParts,inBeat:c.inBeat,len:L,mb,ppb,a:Math.max(0,num(e.loopStartSec,0)),nat:naturalSec(e),rev:!!c.reverse}):null,u.jsx('span',{className:'nm',children:name+tag+(state?' · '+state:'')}),reps,
     u.jsx('span',{className:'eg l','data-edge':'l','aria-hidden':'true'}),u.jsx('span',{className:'eg r','data-edge':'r','aria-hidden':'true'}),
     u.jsx('span',{className:'eg s l','data-edge':'sl','aria-hidden':'true'}),u.jsx('span',{className:'eg s r','data-edge':'sr','aria-hidden':'true'}),
@@ -673,18 +686,18 @@ function XenMultitrackRoom(){
      return u.jsxs('div',{className:'trk auto',style:{height:H},'data-xmt-auto-row':t.id+'|'+name,children:[
       u.jsxs('div',{className:'hdr',children:[u.jsx('span',{className:'tn',children:t.name+' · '+sp.label}),u.jsxs('div',{className:'row',children:[u.jsx('span',{className:'muted',children:'at cursor '+readout(autoValue(pts,sp,cursor))}),
        u.jsx('button',{type:'button',disabled:!pts.length,onClick:()=>commit(setAutoPts(project,t.id,name,[]),sp.label+' curve removed'),title:'Remove this curve; the knob is in charge again',children:'Clear'}),u.jsx('button',{type:'button',onClick:()=>setAutoLane(null),title:'Hide the lane (the curve stays)',children:'Hide'})]})]}),
-      u.jsxs('svg',{className:'autol','data-xmt-auto-svg':'true',width:W,height:H,style:{width:laneWidth,height:H,display:'block',touchAction:'none',cursor:'crosshair'},onPointerDown:ev=>autoPointerDown(ev,t,name),onPointerMove:autoPointerMove,onPointerUp:autoPointerUp,onPointerCancel:autoPointerUp,onDoubleClick:ev=>{const i=autoNearest(ev,t,name);if(i>=0){ev.stopPropagation();autoDelete(t,name,i)}},onContextMenu:ev=>{ev.preventDefault();const i=autoNearest(ev,t,name);if(i>=0)autoDelete(t,name,i)},children:[
+      u.jsxs('svg',{className:'autol','data-xmt-auto-svg':'true',width:W,height:H,style:{width:laneWidth,height:H,display:'block',touchAction:'none',cursor:'crosshair'},onPointerDown:ev=>autoPointerDown(ev,t,name),onPointerMove:autoPointerMove,onPointerUp:autoPointerUp,onPointerCancel:autoPointerUp,onLostPointerCapture:autoPointerUp,onDoubleClick:ev=>{const i=autoNearest(ev,t,name);if(i>=0){ev.stopPropagation();autoDelete(t,name,i)}},onContextMenu:ev=>{ev.preventDefault();const i=autoNearest(ev,t,name);if(i>=0)autoDelete(t,name,i)},children:[
        u.jsx('line',{x1:0,x2:W,y1:g.yOf(sp.def),y2:g.yOf(sp.def),stroke:'#57534e','stroke-dasharray':'4 4'}),pts.length?u.jsx('polyline',{points:line,fill:'none',stroke:'#38bdf8','stroke-width':2}):u.jsx('text',{x:10,y:H/2,fill:'#78716c','font-size':12,children:'Click here to add the first point · drag to move · double-click a point to delete'}),
        ...pts.map((q,i)=>u.jsx('circle',{cx:q.b*ppb,cy:g.yOf(q.v),r:5,fill:'#fde68a',stroke:'#0c0a09','data-i':i,style:{cursor:'grab'},children:u.jsx('title',{children:'beat '+(Math.round(q.b*100)/100)+' · '+readout(q.v)})},i))]})]},t.id+'|auto')})():null]).filter(Boolean),
    u.jsx('div',{className:'ph',ref:phRef})]}),
    u.jsxs('div',{className:'rail v',ref:railRef,role:'scrollbar',tabIndex:0,'aria-orientation':'vertical','aria-controls':'xmt-tracks','aria-valuemin':0,'aria-valuemax':nT,'aria-valuenow':Math.round((scrollRef.current?.scrollTop??0)/th),
     'aria-label':'Track overview: drag the window to scroll, drag its top or bottom edge to change how many tracks are in view, click to jump, double-click shows all tracks. Keys: arrows scroll, Shift+arrows or plus/minus zoom, Enter shows all.',
-    title:'Tracks · drag = scroll · drag top/bottom edge = how many tracks are in view (all … one) · click = jump · double-click = all tracks',onPointerDown:e=>railDown(e,'y','jump'),onPointerMove:railMove,onPointerUp:railUp,onPointerCancel:railUp,onDoubleClick:()=>railFit('y'),onKeyDown:e=>railKey(e,'y'),children:[
+    title:'Tracks · drag = scroll · drag top/bottom edge = how many tracks are in view (all … one) · click = jump · double-click = all tracks',onPointerDown:e=>railDown(e,'y','jump'),onPointerMove:railMove,onPointerUp:railUp,onPointerCancel:railUp,onLostPointerCapture:railUp,onDoubleClick:()=>railFit('y'),onKeyDown:e=>railKey(e,'y'),children:[
     ...project.tracks.map((t,i,a)=>u.jsx('i',{className:t.clips.length?'full':'',style:{top:(i/a.length*100)+'%',height:'calc('+(100/a.length)+'% - '+(a.length>40?0:2)+'px)',background:COLORS[i%COLORS.length]}},t.id)),
     u.jsxs('div',{className:'thumb',ref:thumbRef,onPointerDown:e=>railDown(e,'y','move'),children:[u.jsx('b',{className:'t',onPointerDown:e=>railDown(e,'y','resize-start')}),u.jsx('b',{className:'e',onPointerDown:e=>railDown(e,'y','resize-end')})]})]}),
    u.jsxs('div',{className:'rail h',ref:hrailRef,role:'scrollbar',tabIndex:0,'aria-orientation':'horizontal','aria-controls':'xmt-tracks','aria-valuemin':0,'aria-valuemax':Math.round(totalBeats),'aria-valuenow':Math.round((scrollRef.current?.scrollLeft??0)/ppb),
     'aria-label':'Timeline overview: drag the window to scroll, drag its left or right edge to zoom, click to jump, double-click shows the whole arrangement. Keys: arrows scroll by a bar, Shift+arrows or plus/minus zoom, Enter shows all.',
-    title:'Timeline · drag = scroll · drag left/right edge = zoom · click = jump · double-click = whole arrangement · Ctrl+wheel over the tracks = zoom',onPointerDown:e=>railDown(e,'x','jump'),onPointerMove:railMove,onPointerUp:railUp,onPointerCancel:railUp,onDoubleClick:()=>railFit('x'),onKeyDown:e=>railKey(e,'x'),children:[
+    title:'Timeline · drag = scroll · drag left/right edge = zoom · click = jump · double-click = whole arrangement · Ctrl+wheel over the tracks = zoom',onPointerDown:e=>railDown(e,'x','jump'),onPointerMove:railMove,onPointerUp:railUp,onPointerCancel:railUp,onLostPointerCapture:railUp,onDoubleClick:()=>railFit('x'),onKeyDown:e=>railKey(e,'x'),children:[
     ...barStarts.filter((b,k)=>k%Math.max(1,Math.ceil(barStarts.length/64))===0).map(b=>u.jsx('s',{style:{left:(b/totalBeats*100)+'%'}},'b'+b)),
     project.loop.on?u.jsx('em',{style:{left:(project.loop.start/totalBeats*100)+'%',width:((project.loop.end-project.loop.start)/totalBeats*100)+'%'}}):null,
     ...project.tracks.flatMap((t,ti)=>t.clips.slice(0,64).map(c=>u.jsx('i',{style:{left:(c.startBeat/totalBeats*100)+'%',width:'max(2px,'+(len(c)/totalBeats*100)+'%)',top:'calc(3px + '+(ti/nT)+' * (100% - 6px))',height:'max(2px,calc((100% - 6px) / '+nT+' - 1px))',background:COLORS[ti%COLORS.length]}},c.id))),

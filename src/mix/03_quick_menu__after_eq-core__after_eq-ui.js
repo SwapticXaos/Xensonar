@@ -3840,30 +3840,63 @@ if (typeof document !== "undefined") {
     },
     true
   );
-  const placeQuickHelp = (e, inside) => {
+  let quickHintEl = null,
+    quickHintVisible = false,
+    quickHintRaf = 0,
+    quickHintPending = null;
+  const getQuickHint = () => {
+    if (quickHintEl && quickHintEl.isConnected) return quickHintEl;
+    quickHintEl = document.querySelector(".xen-quick-hover-info");
+    return quickHintEl;
+  };
+  const hideQuickHint = () => {
+    if (quickHintRaf) {
+      cancelAnimationFrame(quickHintRaf);
+      quickHintRaf = 0;
+    }
+    quickHintPending = null;
+    if (!quickHintVisible) return;
+    const hint = getQuickHint();
+    if (hint && hint.style.display !== "none") hint.style.display = "none";
+    quickHintVisible = false;
+  };
+  const applyQuickHelp = (e, inside) => {
     if (e.pointerType === "touch" || !__XenQuick.snapshot().active) {
-      const hint = document.querySelector(".xen-quick-hover-info");
-      if (hint && hint.style.display !== "none") hint.style.display = "none";
+      hideQuickHint();
       return;
     }
-    const hint = document.querySelector(".xen-quick-hover-info");
+    const hint = getQuickHint();
     if (!hint) return;
     if (inside === undefined) inside = inDock(e);
     if (!inside) {
-      if (hint.style.display !== "none") hint.style.display = "none";
+      hideQuickHint();
       return;
     }
-    hint.style.display = "block";
+    if (hint.style.display !== "block") hint.style.display = "block";
+    quickHintVisible = true;
     const w = hint.offsetWidth,
       h = hint.offsetHeight;
     hint.style.left = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - w - 8)) + "px";
     hint.style.top = Math.max(8, Math.min(e.clientY - h - 12, window.innerHeight - h - 8)) + "px";
   };
-  window.addEventListener("pointermove", (e) => placeQuickHelp(e), true);
-  window.addEventListener("blur", () => {
-    const hint = document.querySelector(".xen-quick-hover-info");
-    if (hint) hint.style.display = "none";
-  });
+  const placeQuickHelp = (e, inside) => {
+    if ((e.pointerType === "touch" || !__XenQuick.snapshot().active) && !quickHintVisible) return;
+    if (inside !== undefined) {
+      applyQuickHelp(e, inside);
+      return;
+    }
+    quickHintPending = e;
+    if (!quickHintRaf) {
+      quickHintRaf = requestAnimationFrame(() => {
+        quickHintRaf = 0;
+        const ev = quickHintPending;
+        quickHintPending = null;
+        if (ev) applyQuickHelp(ev);
+      });
+    }
+  };
+  window.addEventListener("pointermove", (e) => placeQuickHelp(e), { capture: true, passive: true });
+  window.addEventListener("blur", hideQuickHint);
   window.addEventListener(
     "keydown",
     (e) => {
