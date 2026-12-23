@@ -53,8 +53,14 @@ try {
   }
   // Exercise the real Wave Editor with live DOM geometry and a real audio buffer.
   // This is a controlled editor fixture, not a full-room user interaction.
+  // Match the room's declared dependency; this is the real production lazy loader.
+  if (!window.__XenWaveUIW01?.attach) {
+    if (typeof window.__XenLazyLoader?.loadChunk !== 'function') throw Error('Production lazy loader unavailable');
+    await window.__XenLazyLoader.loadChunk('wave-editor-ui');
+  }
   const wave = window.__XenWaveUIW01;
-  if (!wave?.attach) throw Error('Wave Editor API unavailable');
+  if (!wave?.attach) throw Error('Wave Editor API unavailable after loading wave-editor-ui');
+  report.waveEditorLoaded = true;
   const host = document.createElement('section');
   host.setAttribute('data-material-intake-gateway', 'true');
   Object.assign(host.style, { position:'fixed', inset:'12px', zIndex:'2147483647', background:'#141414', overflow:'auto' });
