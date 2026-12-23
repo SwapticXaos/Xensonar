@@ -1,10 +1,10 @@
 #!/bin/bash
 # Runs the regression tests that are known green (tests/GREEN_NODE_TESTS.txt) against the current tree.
 # Tests come from the Oct-28 source tree; some read dist/XenSonar_Standalone.html. Since MIN-01 index.html is compacted, so these
-# source-reading tests get the uncompacted delivery (build.py --plain: same code before compaction).
+# source-reading tests get the uncompacted delivery (build.cjs --plain: same code before compaction).
 set -u
 cd "$(dirname "$0")/.."
-if ! { mkdir -p dist && python3 tools/build.py --plain >/dev/null && cp dist/XenSonar_PLAIN.html dist/XenSonar_Standalone.html; }; then
+if ! { mkdir -p dist && node tools/build.cjs --plain >/dev/null && cp dist/XenSonar_PLAIN.html dist/XenSonar_Standalone.html; }; then
   echo "Preparing the standalone test build failed." >&2
   exit 1
 fi

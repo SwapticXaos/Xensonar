@@ -256,3 +256,17 @@ readability_and_dsp_parity.test.cjs
 wave_spaint_morph_space_hardening.test.cjs
 perf_and_stuck_state_hardening.test.cjs
 snap_webkit_removal_and_size_audit.test.cjs
+architecture_checks_and_balances.test.cjs
+fx_brush_and_elastic_donor.test.cjs
+omega_atomic_voice_ownership.test.cjs
+snap_source_provenance.test.cjs
+song_part_tint.test.cjs
+wave_detail_alignment.test.cjs
+wave_detail_gaps.test.cjs
+wave_editor_audit_hardening.test.cjs
+wave_editor_dsp_patch2.test.cjs
+wave_editor_dsp_upgrades.test.cjs
+wave_editor_persistence_and_dsp_patch1.test.cjs
+wave_editor_scratch_export.test.cjs
+wave_editor_send_and_transport.test.cjs
+build_and_test_hygiene_p1.test.cjs

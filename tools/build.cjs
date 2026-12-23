@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-/* BUILD-ONE-01: the SAME pipeline as tools/build.py (CI reference): sections from source-manifest.json, TypeScript modules via
+/* BUILD-ONE-01: Single canonical build pipeline for XenSonar: sections from source-manifest.json, TypeScript modules via
  * tools/ts_module.cjs, compaction via tools/minify.cjs. Both helpers use esbuild 0.25.10 (tools/slim, else the root package.json
- * pins the same version), so `node tools/build.cjs` (AI Studio / server.js) and `python3 tools/build.py` give byte-identical
- * index.html. Do not replace this with a separate esbuild pipeline: a different esbuild version or option set yields a
- * different index.html (the drift fixed in BUILD-ONE-01). Check: `node tools/build.cjs --check`. */
+ * pins the same version). `tools/build.py` is a thin compatibility wrapper delegating directly to this script so CI, scripts,
+ * AI Studio, and server.js always share one exact pipeline. Do not replace this with a separate esbuild pipeline: a different
+ * esbuild version or option set yields a different index.html. Check: `node tools/build.cjs --check`. */
 
 const fs = require('node:fs');
 const path = require('node:path');

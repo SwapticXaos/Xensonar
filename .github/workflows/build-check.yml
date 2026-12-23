@@ -27,7 +27,7 @@ jobs:
       - name: build tools (esbuild for compaction)
         run: npm ci --prefix tools/slim
       - name: committed index.html matches fresh compacted build
-        run: python3 tools/build.py --check
+        run: node tools/build.cjs --check
   e2e:
     # Match the validated native Linux runner; ubuntu-latest moved to 26.04,
     # whose Microsoft APT feed returned 403 before Playwright could run.
@@ -86,6 +86,6 @@ jobs:
       - name: start, Power on, all five rooms, no page errors (Firefox)
         run: XEN_BROWSER=firefox node tests/browsers/engine_smoke.cjs index.html
       - name: build tools and probe build (for the playing test)
-        run: npm ci --prefix tools/slim && python3 tools/build.py --probe
+        run: npm ci --prefix tools/slim && node tools/build.cjs --probe
       - name: playing in Firefox - sound, hold clock (classic, Entrophon, overtone arpeggio), Psy Lab click, tempo glide, room tour
         run: XEN_BROWSER=firefox node tests/browsers/engine_play.cjs dist/XenSonar_PROBE.html

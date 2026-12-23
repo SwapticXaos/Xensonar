@@ -20,9 +20,9 @@ for arg in "$@"; do
     *) echo "usage: $0 [all|--fast|--measure] [--skip-index-check]"; exit 2 ;;
   esac
 done
-python3 tools/build.py --probe >/dev/null || exit 1
+node tools/build.cjs --probe >/dev/null || exit 1
 if [[ "$skip_index_check" -eq 0 ]]; then
-  python3 tools/build.py --check >/dev/null || exit 1
+  node tools/build.cjs --check >/dev/null || exit 1
 fi
 logs=dist/e2e-logs; rm -rf "$logs"; mkdir -p "$logs"
 jobs=${XEN_E2E_JOBS:-3}
