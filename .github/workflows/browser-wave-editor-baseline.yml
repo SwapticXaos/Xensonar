@@ -1,0 +1,61 @@
+name: Browser Wave Editor comparison
+on:
+  push:
+    branches: ['diagnostics/snap-wave-editor-playhead']
+    paths: ['.github/workflows/browser-wave-editor-baseline.yml','tools/snap/browser-wave-editor-baseline.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: snap-shared-source
+            sha: d448fe908a73d7151165c66b4ae07a167db85522
+          - variant: ai-studio-main
+            sha: 2fc884fea3d1c98ceb7e92c86d27c020e7959a3c
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact source revision (not the potentially stale committed HTML)
+        working-directory: app
+        run: |
+          npm ci --prefix tools/slim
+          node tools/build.cjs
+          python3 tools/build.py --check
+      - name: Install Chromium and a virtual audio sink
+        working-directory: harness
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils xvfb xauth
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=xensonar_ci rate=48000
+          pactl set-default-sink xensonar_ci
+      - name: Measure same Wave Editor fixture
+        env:
+          PULSE_SINK: xensonar_ci
+        run: |
+          set -o pipefail
+          xvfb-run -a -s '-screen 0 1600x1000x24' node harness/tools/snap/browser-wave-editor-baseline.cjs app/index.html | tee browser-trace.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-wave-editor-${{ matrix.variant }}
+          path: |
+            browser-wave-editor.json
+            browser-wave-editor.png
+            browser-trace.log
+          if-no-files-found: warn
