@@ -42,7 +42,7 @@ function readCanonicalRoom() {
 
 function getSpaintMainFiles() {
   return getSectionFiles('js-015d2-xen-chunk-wave-spaint').filter(
-    (rel) => /015d-xen-wave-spaint-(w01|ui-controls-w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01)\.js$/.test(rel)
+    (rel) => /015d-xen-wave-spaint-(w01|ui-controls-w01|donor-and-partials-w01|stamps-and-render-w01|strokes-and-overlay-w01|cursor-and-layers-w01)\.js$/.test(rel)
   );
 }
 
@@ -54,7 +54,7 @@ function readSpaintMain(separator = '\n') {
 
 function getWaveUiMainFiles() {
   return getSectionFiles('js-015d-xen-chunk-wave-editor-ui').filter(
-    (rel) => /015d-xen-wave-ui-(w01|fx-and-transport-w01|transfer-and-analysis-w01)\.js$/.test(rel)
+    (rel) => /015d-xen-wave-ui-(w01|overlays-and-edits-w01|fx-and-transport-w01|transfer-and-analysis-w01)\.js$/.test(rel)
   );
 }
 
@@ -76,6 +76,7 @@ function readVoiceAndRfl(separator = '\n') {
 function readBassAndRack(separator = '\n') {
   return [
     'src/rhythm/02_bass_and_rack.js',
+    'src/rhythm/02a_session_power_and_room_shell.js',
     'src/rhythm/02b_room_shell_and_playfield_handlers.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
@@ -127,6 +128,10 @@ function readMyzel(separator = '\n') {
     .join(separator);
 }
 
+function readNodalRoom() {
+  return readSection('js-020-xen-room-nodal');
+}
+
 function readMultitrackRoom() {
   return readSection('js-020b-xen-room-multitrack');
 }
@@ -142,6 +147,7 @@ module.exports = {
   readSection,
   readLabRoom,
   readCanonicalRoom,
+  readNodalRoom,
   getSpaintMainFiles,
   readSpaintMain,
   getWaveUiMainFiles,

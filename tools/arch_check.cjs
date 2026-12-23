@@ -25,7 +25,7 @@ const INDEX_HTML_PATH = path.join(ROOT, 'index.html');
 const BUDGETS = Object.freeze({
   globalNonVendorMaxBytes: 195 * 1024,    // NO non-vendor source file anywhere in src/ may exceed 195 KB
   roomsMaxFileBytes: 185 * 1024,          // Every decomposed room module in src/rooms/ <= 185 KB
-  spaintMaxFileBytes: 195 * 1024,         // Every decomposed Spectral Paint module <= 195 KB
+  spaintMaxFileBytes: 185 * 1024,         // Every decomposed Spectral Paint module <= 185 KB
   waveUiMaxFileBytes: 185 * 1024,         // Every decomposed Wave Editor UI module <= 185 KB
   multitrackMaxFileBytes: 185 * 1024,     // Every decomposed Multitrack module <= 185 KB
   audioRhythmSplitMaxBytes: 185 * 1024,   // Decomposed audio, rhythm, mix & timing modules <= 185 KB
@@ -278,6 +278,7 @@ function auditMonolithBudgets() {
     'src/audio/05_live_voice_runtime.js',
     'src/audio/05b_wave_starter_attack_and_direct_synth.js',
     'src/rhythm/02_bass_and_rack.js',
+    'src/rhythm/02a_session_power_and_room_shell.js',
     'src/rhythm/02b_room_shell_and_playfield_handlers.js',
     'src/mix/03_quick_menu__before_eq-core.js',
     'src/mix/03b_one_shot_assignments_and_worker.js',
@@ -378,9 +379,13 @@ function auditInternationalOnboarding() {
     ['docs/ARCHITECTURE.md', archDoc, '02b_lab_spectral_canvas_and_tools.js'],
     ['docs/ARCHITECTURE.md', archDoc, '03_canonical_melodic_samples_and_export.js'],
     ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-spaint-donor-and-partials-w01.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-spaint-cursor-and-layers-w01.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-ui-overlays-and-edits-w01.js'],
     ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-ui-fx-and-transport-w01.js'],
     ['docs/ARCHITECTURE.md', archDoc, '01b_material_library_and_rfl_bank.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02a_session_power_and_room_shell.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02b_room_shell_and_playfield_handlers.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02_nodal_room_playfield_and_gate.js'],
     ['docs/ARCHITECTURE.md', archDoc, '032-xen-room-multitrack-dsp.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02b_particle_fx_and_async_samples.js'],
     ['docs/ARCHITECTURE.md', archDoc, '05b_wave_starter_attack_and_direct_synth.js'],

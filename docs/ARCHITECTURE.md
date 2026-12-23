@@ -15,7 +15,8 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
 
 - **Main Room / Live Performance (Room I):** Microtonal grid playfield, Keyboard, Particles, Wave Starter, Drone, Drums, Bass, Timing, Routing, Volume/Pan/EQ, and Master/Mix bus.
 - **Rhythm Engine & Live Stage (`src/rhythm/`):** Shared Main Room transport with beat/bar clocks; Drum Pattern Manager is the active owner (separate from legacy drum helpers). Dub Echo builds on the **active** Drum Rack. The core stage file is split into:
-  - `src/rhythm/02_bass_and_rack.js` — Bass synth/grid presets, Drum Rack, Loop Rec visibility, and power/contour stage controls.
+  - `src/rhythm/02_bass_and_rack.js` — Bass synth/clip player, Drum Echo DSP/UI, Drum Global EQ, and Drum Rack.
+  - `src/rhythm/02a_session_power_and_room_shell.js` — Session recording contour, Quiet Core Power, traffic/wake guards, and room playfield entry.
   - `src/rhythm/liveTempoMap.js` — Beat-to-audio-time mapping shared by the rhythm scheduler, Root Follow and Hold.
   - `src/rhythm/02b_room_shell_and_playfield_handlers.js` — `__XenRoomErrorBoundary`, top-level room shell adapters, and playfield grid/pointer gesture handlers.
 - **Voice Ownership, Live Voice Runtime, Entrophon & Root Follow Loop (`src/audio/`):**
@@ -47,17 +48,22 @@ XenSonar ships as **a single, self-contained, offline-capable `index.html`**, as
   - `src/rooms/04_canonical_melodic_editors_and_panels.js` — Track, scale, expression, and clip parameter editors.
   - `src/rooms/05_canonical_melodic_composer_and_canvas.js` — Interactive piano-roll/microtonal composer grid and canvas renderer.
   - `src/rooms/06_canonical_room_controller.js` — Room controller shell, Forge carrier transfer handoff (`__f334CreateTransfer`), and chunk export.
+- **Nodal Center Decomposition (`js-020-xen-room-nodal`):**
+  - `src/rooms/nodal.js` — IIFE entry, Melodic/Nodal bridge helpers, `NodalModalMap`, `NodalAuditionSpectrum`, `NodalSoundDesigner`, and `MyzelCosmosReadout`.
+  - `src/rooms/02_nodal_room_playfield_and_gate.js` — `NodalRoomHeader`, Nodal playfield shell, ball controls, `MyzelG2EffectEditor`, Mycelium Gate animation, and legacy room shell.
 - **Wave Editor (W01), Decomposed Spectral Paint & Multitrack (`src/post-oct/`):**
   - Core PCM/edit kernel (`src/post-oct/015c-xen-wave-dsp-w01.js`) sharing BS.1770 loudness, True Peak, `encodeWav`, `zeroCrossing`, and `__XenOfflinePCM` across Multitrack and Room IV.
-  - Wave Editor UI (`js-015d-xen-chunk-wave-editor-ui`) is split into three sequential slices:
-    - `src/post-oct/015d-xen-wave-ui-w01.js` — Canvas helpers, `Editor` core, pointer/selection/scratchpad, and undo/edit pipeline.
+  - Wave Editor UI (`js-015d-xen-chunk-wave-editor-ui`) is split into four sequential slices:
+    - `src/post-oct/015d-xen-wave-ui-w01.js` — Canvas helpers, `Editor` core, keyboard shortcuts, workspace/scratchpad, golden move, and pointer edit entry.
+    - `src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js` — Canvas geometry, meter/selection overlays, lifecycle update/dispose, document publish, edit pipeline, and context menus.
     - `src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js` — Dialog shell, viewport/range controls, Offline FX chain & Parameter Mod, and VSync playheads.
     - `src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js` — Send popover, preview/WAV/Multitrack export, Pitch/Time, Detail Repair, Structure Transfer, Analysis, and Project I/O.
-  - Spectral Paint (`js-015d2-xen-chunk-wave-spaint`) is organized into four sequential domain slices:
+  - Spectral Paint (`js-015d2-xen-chunk-wave-spaint`) is organized into five sequential domain slices plus the Layers Dock UI:
     - `src/post-oct/015d-xen-wave-spaint-w01.js` — Constants, icons, stamp-warp/PCM helpers, `SpectralPaint` lifecycle, toolbar/params, FX brush, and Live Harmony Grid.
     - `src/post-oct/015d-xen-wave-spaint-donor-and-partials-w01.js` — Rhythm grid, Extract & Donor brush, and Spectral Partials editor.
     - `src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js` — Stamp library & Perspective Warp, UI sync, Loupe audio audition, and Session/Worker/Material-Graph/Native Morph render engine.
-    - `src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js` — Brush/Morph/Star/Lift/Line/Stamp strokes, canvas visualization, fast cursor sprites/Chaos Star lens, and layer-stack bridge.
+    - `src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js` — Brush/Morph/Star/Lift/Line/Stamp strokes, undo/redo/apply, and spectrogram overlay drawing.
+    - `src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js` — Hardware/fast-sprite cursors, Chaos Star lens, mirror sprites, layer-stack composite bridge, and module export.
   - Multitrack Room (`js-020b-xen-room-multitrack`) is split into two sequential modules:
     - `src/post-oct/032-xen-room-multitrack-dsp.js` — Offline mixdown, fade envelopes, LUFS finish pass, ZIP exporter, embedded CSS, and clip subcomponents.
     - `src/post-oct/032-xen-room-multitrack.js` — `XenMultitrackRoom` timeline workspace, transport, inspector, and room registration.
@@ -85,7 +91,7 @@ To keep refactoring disciplined and prevent architectural drift, `tools/arch_che
 - `docs/HOTSPOTS.json` maps key entry points to source files.
 - `docs/SOURCE_TREE_STATUS.json` records provenance per source file.
 - `CONTRIBUTING.md` includes a **Legacy Symbol Glossary** mapping historical short identifiers (`P`, `u`, `pe`, `Vt`, `xt`, `QGe`, etc.) to their semantic roles.
-- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readEntrophonBackend()`, `readLiveVoiceRuntime()`, `readQuickMenuCore()`, `readTimingAndAdmission()`, `readMultitrackRoom()`).
+- Tests that inspect multi-file room/subsystem sections load them via `tests/helpers/load_section.cjs` (`readLabRoom()`, `readCanonicalRoom()`, `readNodalRoom()`, `readSpaintMain()`, `readWaveUiMain()`, `readVoiceAndRfl()`, `readBassAndRack()`, `readEntrophonBackend()`, `readLiveVoiceRuntime()`, `readQuickMenuCore()`, `readTimingAndAdmission()`, `readMultitrackRoom()`).
 - Before editing the large main bundle (`js-010-main-bundle`), trace the full caller and subscriber chain — React hooks and parameter owners can span multiple files in the same manifest section.
 
 ---

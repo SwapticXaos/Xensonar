@@ -312,6 +312,7 @@
         "src/audio/08_myzel_g_live.js",
         "src/runtime/instrument/13_pointer_motion.js",
         "src/rhythm/02_bass_and_rack.js",
+        "src/rhythm/02a_session_power_and_room_shell.js",
         "src/rhythm/02b_room_shell_and_playfield_handlers.js",
         "src/audio/drone/01_colour.js",
         "src/audio/01_voice_and_rfl_ownership.js",
@@ -950,6 +951,7 @@
         "src/post-oct/015d-xen-wave-spectral-w01.js",
         "src/post-oct/015d-xen-wave-spectral-wasm-pilot.js",
         "src/post-oct/015d-xen-wave-ui-w01.js",
+        "src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js",
         "src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js",
         "src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
@@ -967,6 +969,7 @@
         "src/post-oct/015d-xen-wave-spaint-donor-and-partials-w01.js",
         "src/post-oct/015d-xen-wave-spaint-stamps-and-render-w01.js",
         "src/post-oct/015d-xen-wave-spaint-strokes-and-overlay-w01.js",
+        "src/post-oct/015d-xen-wave-spaint-cursor-and-layers-w01.js",
         "src/post-oct/015d-xen-wave-spaint-layers-ui-w01.js"
       ]
     },
@@ -1122,7 +1125,8 @@
       "id": "js-020-xen-room-nodal",
       "oct28_section": "@@XENSONAR_COMPONENT_052@@",
       "files": [
-        "src/rooms/nodal.js"
+        "src/rooms/nodal.js",
+        "src/rooms/02_nodal_room_playfield_and_gate.js"
       ]
     },
     {
