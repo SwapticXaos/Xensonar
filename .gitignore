@@ -8,3 +8,7 @@ tools/slim/node_modules/
 tools/wasm/node_modules/
 
 build/
+
+/snap-input/
+/release-input/
+/*.snap

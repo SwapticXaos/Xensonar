@@ -370,6 +370,7 @@ function __xenRackClickBar(ctx,bpm,beatsPerBar){
 }
 function __xenRackCreatePreviewTransport(){
  let ctx=null,output=null,current=null,pending=null,clickSource=null,clickGain=null,metronome=false,closed=false;
+ let startingCtx=null,startEpoch=0;
  const mkBuffer=draft=>{const raw=draft.pcm;if(!raw||!raw.left||!raw.right)throw Error('PCM preview not prepared.');
   const buffer=ctx.createBuffer(2,raw.left.length,raw.rate);
   buffer.copyToChannel(raw.left,0);buffer.copyToChannel(raw.right,1);return buffer;};
@@ -401,25 +402,27 @@ function __xenRackCreatePreviewTransport(){
  const settlePending=()=>{
   if(pending&&ctx.currentTime>=pending.at+.015){current=pending.next;pending=null;}
  };
- let startEpoch=0;
  async function start(draft,settings){
   if(closed)return;
-  if(ctx)await stop();
-  if(closed)return;
-  const myEpoch=++startEpoch;
+  const epoch=++startEpoch;
+  if(ctx||startingCtx)await releaseContext();
+  if(closed||epoch!==startEpoch)return;
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio preview unavailable.');
   const localCtx=new AC();
+  startingCtx=localCtx;
   try{
    await localCtx.resume();
-  }catch(err){
-   await localCtx.close().catch(()=>{});
-   throw err;
+   if(closed||epoch!==startEpoch)return;
+   startingCtx=null;ctx=localCtx;
+   output=ctx.createGain();output.gain.value=.66;output.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
+   const startAt=ctx.currentTime+.045,barSec=60*settings.beatsPerBar/settings.bpm;
+   current={...settings,barSec,origin:startAt,startAt,offset:0,...makeSource(draft,startAt,0)};
+   if(metronome)tickOn();
+  }catch(error){
+   if(epoch!==startEpoch)return;
+   await releaseContext();
+   if(epoch===startEpoch)throw error;
   }
-  if(closed||myEpoch!==startEpoch){await localCtx.close().catch(()=>{});return;}
-  ctx=localCtx;output=ctx.createGain();output.gain.value=.66;output.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
-  const startAt=ctx.currentTime+.045,barSec=60*settings.beatsPerBar/settings.bpm;
-  current={...settings,barSec,origin:startAt,startAt,offset:0,...makeSource(draft,startAt,0)};
-  if(metronome)tickOn();
  }
  function replace(draft,settings){
   if(!ctx||!current)return false;
@@ -438,11 +441,17 @@ function __xenRackCreatePreviewTransport(){
   return handoff;
  }
  function setMetronome(on){metronome=!!on;if(!ctx)return;if(on)tickOn();else tickOff(ctx.currentTime);}
- async function stop(){startEpoch++;if(!ctx)return;const c=ctx,now=c.currentTime;tickOff(now);
+ async function releaseContext(){
+  const opening=startingCtx;
+  startingCtx=null;
+  if(opening){await opening.close().catch(()=>{});return;}
+  if(!ctx)return;
+  const c=ctx,now=c.currentTime;tickOff(now);
   if(pending){deactivate(pending.next,now);pending=null;}
-  fadeOut(current,now);ctx=null;output=null;current=null;
+  fadeOut(current,now);ctx=null;output=null;current=null;clickGain=null;
   await new Promise(resolve=>setTimeout(resolve,25));await c.close().catch(()=>{});
  }
+ function stop(){startEpoch++;return releaseContext();}
  function dispose(){closed=true;return stop();}
  return {start,replace,setMetronome,stop,dispose,running:()=>!!ctx,clock:()=>{if(!ctx)return null;settlePending();return {...current,currentTime:globalThis.__XenVisualClock?.smoothTime?.(ctx)??ctx.currentTime,pendingAt:pending?.at??null}}};
 }

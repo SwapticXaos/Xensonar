@@ -861,6 +861,7 @@ juce::var AudioEngine::describeBackends()
 juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
 {
     juce::String error;
+    bool monitorDisabledForSwitch = false;
     if (typeName.isNotEmpty())
     {
         ensureAudioDeviceOpen();
@@ -888,19 +889,14 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
             }
             else if (! deviceManager.getCurrentAudioDeviceType().equalsIgnoreCase (target->getTypeName()))
             {
+                // Do not carry live monitoring onto a different device, which may be a microphone.
+                monitorDisabledForSwitch = inputMonitorEnabled;
+                silenceInputMonitor();
                 deviceManager.setCurrentAudioDeviceType (target->getTypeName(), true);
                 auto setup = deviceManager.getAudioDeviceSetup();
-                if (! inputMonitorEnabled)
-                {
-                    setup.inputDeviceName = {};
-                    setup.inputChannels.clear();
-                    setup.useDefaultInputChannels = false;
-                }
-                else
-                {
-                    setup.useDefaultInputChannels = true;
-                    setup.inputChannels.setRange (0, 2, true);
-                }
+                setup.inputDeviceName = {};
+                setup.inputChannels.clear();
+                setup.useDefaultInputChannels = false;
                 juce::String e;
                 {
                     juce::ScopedValueSetter<bool> internalGuard (internalDeviceSetupUpdating, true);
@@ -922,22 +918,36 @@ juce::var AudioEngine::setAudioBackend (const juce::String& typeName)
         }
     }
     auto res = describeBackends();
-    if (error.isNotEmpty())
-        if (auto* obj = res.getDynamicObject())
-            obj->setProperty ("error", error);
+    if (auto* obj = res.getDynamicObject())
+    {
+        if (error.isNotEmpty()) obj->setProperty ("error", error);
+        if (monitorDisabledForSwitch) obj->setProperty ("inputMonitorDisabledOnSwitch", true);
+    }
     return res;
+}
+
+void AudioEngine::silenceInputMonitor()
+{
+    const bool wasEnabled = inputMonitorEnabled;
+    // Gate the audio thread first, even if closing or reconfiguring the device later fails.
+    if (inputMonitor != nullptr)
+        inputMonitor->enabled.store (false, std::memory_order_relaxed);
+    inputMonitorEnabled = false;
+    if (wasEnabled)
+    {
+        rebuildConnections();
+        if (onRackChanged) onRackChanged();
+    }
 }
 
 juce::var AudioEngine::setInputMonitor (bool enable)
 {
     if (enable)
         ensureAudioDeviceOpen();
-    else if (isAudioDeviceStandby())
+    else
     {
-        inputMonitorEnabled = false;
-        if (inputMonitor != nullptr)
-            inputMonitor->enabled.store (false, std::memory_order_relaxed);
-        return describeBackends();
+        silenceInputMonitor();
+        if (isAudioDeviceStandby()) return describeBackends();
     }
     juce::String error;
     auto setup = deviceManager.getAudioDeviceSetup();
@@ -965,6 +975,8 @@ juce::var AudioEngine::setInputMonitor (bool enable)
                 }
             }
         }
+        else
+            error = "No active audio device available for input monitoring.";
     }
     else
     {

@@ -571,17 +571,41 @@ const LiveHost=(()=>{
    A 25 ms timer schedules every click 120 ms ahead on the audio clock; it exists only while the metronome runs. */
 class Metronome{
  constructor(){this.ctx=null;this.out=null;this.timer=0;this.running=false;this.bpm=108;this.beats=4;this.vol=.5;this.k=0;this.next=0;this.onBeat=null;this.starting=false;this.runId=0}
- async start(){if(this.running||this.starting)return;this.starting=true;const id=++this.runId;
-  try{const bridge=__xenMultitrackBridge.current;if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');const ctx=await bridge.ensureAudioReady();
+ async start(){
+  if(this.running||this.starting)return;
+  this.starting=true;
+  const id=++this.runId;
+  try{
+   const bridge=__xenMultitrackBridge.current;
+   if(!bridge)throw Error('The audio bridge is not ready: open the Live Room once.');
+   const ctx=await bridge.ensureAudioReady();
    if(this.runId!==id)return;
-   this.ctx=ctx;this.out=ctx.createGain();this.out.gain.value=this.vol;this.out.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);this.k=0;this.next=ctx.currentTime+.08;this.running=true;this.tick()}
-  finally{this.starting=false}}
- stop(){this.runId++;this.running=false;clearTimeout(this.timer);this.timer=0;const out=this.out,ctx=this.ctx;this.out=null;if(out){try{if(ctx)out.gain.setTargetAtTime(0,ctx.currentTime,.01)}catch{}setTimeout(()=>{try{out.disconnect()}catch{}},120)}}
+   this.ctx=ctx;this.out=ctx.createGain();this.out.gain.value=this.vol;
+   this.out.connect(globalThis.__XenAudioSafety?.getSafeDestination?.(ctx)||ctx.destination);
+   this.k=0;this.next=ctx.currentTime+.08;this.running=true;this.tick();
+  }catch(error){
+   if(this.runId!==id)return;
+   this.stop();
+   throw error;
+  }finally{
+   if(this.runId===id)this.starting=false;
+  }
+ }
+ stop(){
+  this.runId++;this.starting=false;this.running=false;
+  clearTimeout(this.timer);this.timer=0;
+  const out=this.out,ctx=this.ctx;
+  this.out=null;this.ctx=null;
+  if(out){
+   try{if(ctx)out.gain.setTargetAtTime(0,ctx.currentTime,.01)}catch{}
+   setTimeout(()=>{try{out.disconnect()}catch{}},120);
+  }
+ }
  setVolume(v){this.vol=v;if(this.out&&this.ctx)this.out.gain.setTargetAtTime(v,this.ctx.currentTime,.01)}
  accent(k){const b=this.beats;return k===0||Math.floor(k/b+1e-9)!==Math.floor((k-1)/b+1e-9)}
  tick(){if(!this.running||!this.ctx)return;const ctx=this.ctx,spb=60/this.bpm,id=this.runId,audibleNow=globalThis.__XenVisualClock?.audibleNow?.(ctx)??ctx.currentTime;
-  while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id)cb(hi)},wait)}this.k++;this.next+=spb}
-  this.timer=setTimeout(()=>this.tick(),25)}
+  while(this.next<ctx.currentTime+.12){const t=this.next,hi=this.accent(this.k);this.click(t,hi);if(this.onBeat){const wait=Math.max(0,(t-audibleNow)*1000);const cb=this.onBeat;setTimeout(()=>{if(this.running&&this.runId===id&&this.onBeat===cb)cb(hi)},wait)}this.k++;this.next+=spb}
+  this.timer=setTimeout(()=>{if(this.runId===id)this.tick()},25)}
  click(t,hi){const ctx=this.ctx,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=hi?1600:1000;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(hi?.9:.6,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+.045);o.connect(g);g.connect(this.out);o.start(t);o.stop(t+.06);o.onended=()=>{try{g.disconnect()}catch{}}}
 }

@@ -8,9 +8,9 @@ on:
   push:
     branches-ignore: [gh-pages]
     tags: ['desktop-v*']
-    paths: ['native/**', 'tools/native-ab/**', 'index.html', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', 'tools/snap/**', 'snap/**', 'index.html', '.github/workflows/desktop.yml', '.github/workflows/ubuntu-snap*.yml']
   pull_request:
-    paths: ['native/**', 'tools/native-ab/**', 'index.html', '.github/workflows/desktop.yml']
+    paths: ['native/**', 'tools/native-ab/**', 'tools/snap/**', 'snap/**', 'index.html', '.github/workflows/desktop.yml', '.github/workflows/ubuntu-snap*.yml']
   workflow_dispatch:
     inputs:
       release:
@@ -90,6 +90,7 @@ jobs:
           run_probe basic "" 3000 180 ""
           grep 'web audio: low-latency sink' start_linux_basic.log
           run_probe audio native/desktop/tests/selftest_audio.js 5000 150 0
+          run_probe input-monitor native/desktop/tests/selftest_input_monitor.js 5000 150 0
           run_probe native native/desktop/tests/selftest_native.js 5000 150 1
           for probe in cursor dsp; do
             run_probe "$probe" "native/desktop/tests/selftest_${probe}.js" 8000 150 1
@@ -116,6 +117,8 @@ jobs:
         run: |
           sudo apt-get install -y libnss3 libgbm1 libatk-bridge2.0-0 libcups2 libxkbcommon0 libxdamage1
           npm install --prefix native/desktop/electron --no-audit --no-fund
+          # Electron 45 installs its runtime on demand rather than in postinstall.
+          (cd native/desktop/electron && ./node_modules/.bin/install-electron)
           rm -rf chromium-runtime chromium-test
           mkdir -p chromium-runtime
           cp -a native/desktop/electron/node_modules/electron/dist/. chromium-runtime/
@@ -503,3 +506,135 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi
+
+  snap-electron-candidate:
+    if: >-
+      (github.event_name == 'push' && (
+        github.ref == 'refs/heads/main'
+        || github.ref == 'refs/heads/integration/snap-audio-lifecycle'
+      ))
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: linux
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/ubuntu-snap.yml
+    with:
+      desktop_run: ${{ github.run_id }}
+
+  snap-edge-publish:
+    # Only the default branch can publish to latest/edge after all Desktop, Snap, and build-check gates pass.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release)
+    needs: [linux, snap-electron-candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: xensonar-snap-edge-publish
+      cancel-in-progress: false
+    steps:
+      - name: Record skip when auto-edge kill switch is active
+        if: vars.XENSONAR_AUTO_EDGE == 'false'
+        run: |
+          echo 'Snap release gates passed; automatic `latest/edge` publishing is paused (`XENSONAR_AUTO_EDGE=false`).' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require successful build-check for this exact commit
+        if: vars.XENSONAR_AUTO_EDGE != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/build-check.yml/runs?head_sha=$GITHUB_SHA&per_page=100"
+          completed_run_id=""
+          for attempt in $(seq 1 220); do
+            info=$(gh api "$endpoint" --jq '[.workflow_runs[] | select(.head_sha == env.GITHUB_SHA and (.event == "push" or .event == "workflow_dispatch"))] | sort_by(.id) | last | if . == null then "missing" else "\(.id)|\(.status)|\(.conclusion // "")" end')
+            if [[ "$info" != "missing" ]]; then
+              IFS='|' read -r run_id status conclusion <<< "$info"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" == "success" ]]; then
+                  completed_run_id="$run_id"
+                  break
+                fi
+                echo "::error::build-check run $run_id finished with conclusion: $conclusion"
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+          if [[ -z "$completed_run_id" ]]; then
+            echo '::error::No successful build-check run completed for this commit before timeout'
+            exit 1
+          fi
+          build_jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$completed_run_id/jobs?per_page=100")
+          for job in unit-tests index-html-sync e2e; do
+            jq -e --arg job "$job" 'any(.jobs[]; .name == $job and .conclusion == "success")' <<< "$build_jobs" >/dev/null
+          done
+          echo "Verified build-check run $completed_run_id passed unit-tests, index-html-sync, and e2e for $GITHUB_SHA"
+
+      - uses: actions/download-artifact@v4
+        if: vars.XENSONAR_AUTO_EDGE != 'false'
+        with:
+          name: xensonar-snap-preview-amd64
+          path: snap-artifact
+
+      - name: Verify payload identity, integrity, and current main head
+        id: verified
+        if: vars.XENSONAR_AUTO_EDGE != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "::notice::main has advanced to $head; skipping superseded edge upload for $GITHUB_SHA"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cd snap-artifact
+          sha256sum -c snap-sha256.txt
+          grep -Fx "Run head $GITHUB_SHA" snap-build-source.txt
+          grep -Fx "Built revision $GITHUB_SHA" snap-build-source.txt
+          shopt -s nullglob
+          packages=(./*.snap)
+          [[ ${#packages[@]} == 1 ]]
+          snap_name="${packages[0]#./}"
+          size_bytes=$(stat -c %s "$snap_name")
+          sha256=$(awk '{print $1}' snap-sha256.txt)
+          printf 'skip=false\nsnap=snap-artifact/%s\nname=%s\nsize_bytes=%s\nsha256=%s\n' \
+            "$snap_name" "$snap_name" "$size_bytes" "$sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Install current Snapcraft
+        if: vars.XENSONAR_AUTO_EDGE != 'false' && steps.verified.outputs.skip != 'true'
+        run: sudo snap install --classic snapcraft
+
+      - name: Upload and release verified Snap to latest/edge
+        if: vars.XENSONAR_AUTO_EDGE != 'false' && steps.verified.outputs.skip != 'true'
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          SNAP_FILE: ${{ steps.verified.outputs.snap }}
+          SNAP_NAME: ${{ steps.verified.outputs.name }}
+          SNAP_SIZE_BYTES: ${{ steps.verified.outputs.size_bytes }}
+          SNAP_SHA256: ${{ steps.verified.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SNAPCRAFT_STORE_CREDENTIALS:-}" ]]; then
+            echo "::error::Missing scoped SNAPCRAFT_STORE_CREDENTIALS secret"
+            exit 1
+          fi
+          snapcraft upload "$SNAP_FILE" --release=latest/edge | tee snap-upload.log
+          size_mib=$(awk -v b="$SNAP_SIZE_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')
+          {
+            echo "### Snap published to \`latest/edge\`"
+            echo ""
+            echo "- **Commit:** \`$GITHUB_SHA\`"
+            echo "- **Package:** \`$SNAP_NAME\` ($size_mib MiB / $SNAP_SIZE_BYTES bytes)"
+            echo "- **SHA-256:** \`$SNAP_SHA256\`"
+            echo "- **Next step for Stable:** promote the verified Store revision without rebuilding (\`snapcraft release xensonar <rev> latest/stable\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

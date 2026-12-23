@@ -64,3 +64,37 @@ node --test tests/audio_preview_lifecycle.test.cjs \
 tools/slim/node_modules/.bin/tsc --noEmit -p src/ts/tsconfig.json
 ./tools/run_tests.sh
 ```
+
+## Release acceptance — 23 December 2026
+
+- Candidate a8a6c0f8d5443ef350b9d46c5b2ed58e8f8e6524: build-check 51220878626 and Desktop/Snap 51220878668 completed successfully (all relevant jobs).
+- Verified edge publication run 51230220350 created Store revision 5, with exact artifact provenance and checksum verified. Follow-up build-check 51230220351 passed.
+- Stefan reports revision 5 playheads substantially improved and acceptable; typical playing, saving and other practical interactions appear normal. This is practical acceptance for first release, not evidence of weeks-long leak-free operation.
+- Revision 5 was promoted to `latest/stable` and published publicly in Ubuntu App Center (searchable under `Digital Audio Workstation`, `Xenharmonic`, `Microtonal`, etc.).
+- Store listing draft: `docs/SNAP_STORE_LISTING.md`.
+- `integration/snap-audio-lifecycle` is reconciled into `main` together with `main`'s cross-room VisualClock, AudioSafety, and `__XenNotice` hardening, while retaining the stricter 6/6 audio preview lifecycle fixes and guarded automatic `latest/edge` Snap publishing from `main` in `.github/workflows/desktop.yml`.
+
+## Ongoing release and listing goals
+
+Ongoing technical verification and Stable release quality take priority over these optimizations. Do not perform premature architectural restructuring for delta optimization before actual delta measurements are available.
+
+### 1. Efficient delta updates
+
+Small code changes should ideally not require re-downloading the full ~300 MB Snap package.
+
+- Continue using automated package transfer between GitHub Actions and the Snap Store.
+- **Baseline measurement (23 December 2026, live Snap Store `v2/snaps/refresh` API via `tools/snap/measure-delta.sh 4 latest/stable`):**
+  - Full Revision 5 package: `287,019,008` bytes (`273.72 MiB`).
+  - Live `xdelta3` delta (Rev. 4 → Rev. 5): `9,460,176` bytes (`9.02 MiB`) — **3.3% of full size (96.7% saved)**.
+- Re-measure after Revision 6 is published (`./tools/snap/measure-delta.sh 5 latest/edge`) to verify delta consistency across subsequent builds.
+- If downloads ever become disproportionately large, investigate binary stability and packaging reproducibility first before considering structural changes.
+- Avoid unnecessary rebuilds of already validated Store revisions; promote accepted revisions across channels rather than rebuilding.
+
+### 2. Ubuntu App Center discoverability
+
+Optimize Snap Store listing metadata so XenSonar is easy to find under relevant creative and microtonal terms:
+
+- **Target search terms:** `Microtonal DAW`, `DAW`, `Digital Audio Workstation`, `Xenharmonic Music`, `Microtonal Synthesizer`, `Alternative Tuning`, `Just Intonation`, `EDO`, `Spectral Synthesis`, `Sound Design`, `Wave Editor`, `Sequencer`, `Electronic Music`, `Generative Music`, `Sound Art`.
+- **Target categories:** `Music & Audio`, `Art & Design`.
+- Manage Store listing metadata independently of software code releases.
+- After the Stable release, empirically verify searchability and discoverability in the Ubuntu App Center.

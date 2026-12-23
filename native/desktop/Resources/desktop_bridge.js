@@ -6,6 +6,70 @@
 (() => {
   'use strict';
   if (window.__XenDesktop) return;
+  /* Desktop preview clock: reuse the browser's playhead smoothing, with the
+     Web Audio output position as its input for direct Electron previews. */
+  if (window.__xenDesktopRuntime === 'electron') {
+    const installPreviewClock = () => {
+      const base = window.__XenVisualClock;
+      if (!base || base.__xenDesktopPreviewClock) return;
+
+      // The scheduling clock advances in render blocks. An output timestamp
+      // already relates the audible sample to performance.now(). No extra
+      // output latency or render-block correction belongs in that mapping.
+      const views = new WeakMap();
+      const visualContext = ctx => {
+        if (ctx?.__xenSkipDesktopTap !== true || ctx.__xenNative ||
+            typeof ctx.getOutputTimestamp !== 'function') return ctx;
+        let view = views.get(ctx);
+        if (!view) {
+          let timestamp;
+          view = {
+            get state() { return ctx.state; },
+            get sampleRate() { return ctx.sampleRate; },
+            get currentTime() {
+              try {
+                const value = ctx.getOutputTimestamp();
+                if (Number.isFinite(value?.contextTime) && value.contextTime >= 0 &&
+                    Number.isFinite(value.performanceTime) && value.performanceTime > 0) {
+                  timestamp = value;
+                } else if (!timestamp && value?.contextTime === 0 && value.performanceTime === 0) {
+                  return 0; // Chromium has not delivered the first output sample yet.
+                }
+              } catch { /* use the last valid position, or the browser fallback */ }
+              if (!timestamp) return base.audioNow(ctx);
+              const maxAge = Math.max(.05, Math.min(.25, ctx.baseLatency || 0) + .025);
+              const age = Math.min(maxAge, (performance.now() - timestamp.performanceTime) / 1000);
+              return Math.max(0, timestamp.contextTime + (ctx.state === 'running' ? age : 0));
+            }
+          };
+          views.set(ctx, view);
+        }
+        return view;
+      };
+
+      window.__XenVisualClock = Object.freeze({
+        ...base,
+        __xenDesktopPreviewClock: true,
+        create(ctx, start) { return base.create(visualContext(ctx), start); },
+        invalidateAnchor(state, ctx, start) { base.invalidateAnchor(state, visualContext(ctx), start); },
+        step(state, ctx, start, frame) { return base.step(state, visualContext(ctx), start, frame); },
+        // The direct preview view is already in audible sample time. Do not
+        // apply speaker latency again, or switch the state's context identity.
+        ...(typeof base.stepAudible === 'function' ? {
+          stepAudible(state, ctx, start, frame) {
+            const view = visualContext(ctx);
+            return view !== ctx
+              ? base.step(state, view, start, frame)
+              : base.stepAudible(state, ctx, start, frame);
+          }
+        } : {})
+      });
+    };
+    installPreviewClock();
+    document.addEventListener('DOMContentLoaded', installPreviewClock, { once: true, capture: true });
+    window.addEventListener('load', installPreviewClock, { once: true });
+  }
+  /* End desktop preview clock */
   /* Dark form controls, persistent scrollbars, and native desktop shell polish (shell only; browser version unchanged). */
   const darkControls = () => {
     const isLinux = /Linux/i.test((navigator && (navigator.platform || navigator.userAgent)) || '');

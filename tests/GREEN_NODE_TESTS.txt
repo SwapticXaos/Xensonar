@@ -242,3 +242,8 @@ wave_mod_and_rich_transfer.test.cjs
 material_package.test.cjs
 playhead_sync_and_fluidity.test.cjs
 deep_xray_hardening.test.cjs
+snap_managed_updates.test.cjs
+desktop_input_monitor_safety.test.cjs
+desktop_preview_playhead_clock.test.cjs
+desktop_audible_clock_compat.test.cjs
+audio_preview_lifecycle.test.cjs

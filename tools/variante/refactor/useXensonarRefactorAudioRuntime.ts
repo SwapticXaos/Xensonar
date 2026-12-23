@@ -86,7 +86,7 @@ export function useXensonarRefactorAudioRuntime({
       master.connect(powerGate);
       powerGate.connect(compressor);
       compressor.connect(output);
-      output.connect(sharedOutput ?? ctx.destination);
+      output.connect(sharedOutput ?? ((globalThis as any).__XenAudioSafety?.getSafeDestination?.(ctx) || ctx.destination));
 
       const echo = createEcho(ctx);
       echo.output.connect(master);
