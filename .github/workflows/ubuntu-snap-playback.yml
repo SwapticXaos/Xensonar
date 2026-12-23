@@ -1,6 +1,12 @@
 name: Ubuntu Snap system playback
 
-on: workflow_call
+on:
+  workflow_call:
+    inputs:
+      probe:
+        description: Select the original audio probe or the actual Wave Editor probe
+        type: string
+        default: audio
 
 permissions:
   actions: read
@@ -23,6 +29,8 @@ jobs:
           sudo snap install --dangerous ./*.snap
           snap connections xensonar
       - name: Measure playback at the system audio sink
+        env:
+          PROBE: ${{ inputs.probe }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils xvfb xauth
@@ -38,7 +46,12 @@ jobs:
           export PULSE_SINK=xensonar_ci
           common="$HOME/snap/xensonar/common"
           mkdir -p "$common"
-          cp tools/snap/snap-playback.js "$common/ci-playback.js"
+          case "$PROBE" in
+            audio) script=tools/snap/snap-playback.js ;;
+            wave-editor) script=tools/snap/snap-wave-editor-playhead.js ;;
+            *) echo "::error::Unknown playback probe: $PROBE"; exit 1 ;;
+          esac
+          cp "$script" "$common/ci-playback.js"
           parec --raw --device=xensonar_ci.monitor --format=s16le --rate=48000 --channels=2 > playback.pcm &
           capture=$!
           (
@@ -65,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: xensonar-playback-test-log
+          name: xensonar-playback-test-log-${{ inputs.probe }}
           path: |
             playback.log
             pulse-streams.log
