@@ -64,3 +64,11 @@ node --test tests/audio_preview_lifecycle.test.cjs \
 tools/slim/node_modules/.bin/tsc --noEmit -p src/ts/tsconfig.json
 ./tools/run_tests.sh
 ```
+
+## Release acceptance — 23 December 2026
+
+- Candidate a8a6c0f8d5443ef350b9d46c5b2ed58e8f8e6524: build-check 51220878626 and Desktop/Snap 51220878668 completed successfully (all relevant jobs).
+- Verified edge publication run 51230220350 created Store revision 5, with exact artifact provenance and checksum verified. Follow-up build-check 51230220351 passed.
+- Stefan reports revision 5 playheads substantially improved and acceptable; typical playing, saving and other practical interactions appear normal. This is practical acceptance for first release, not evidence of weeks-long leak-free operation.
+- Promote existing revision 5 with `snapcraft release xensonar 5 latest/stable` using authorized publisher credentials. Existing CI credential is documented as edge-only. Do not rebuild or upload again. Verify public visibility and channel status.
+- Store listing draft: docs/SNAP_STORE_LISTING.md. Verify App Center search for XenSonar, DAW, microtonal and synthesizer after publication. Measure actual delta update size separately; do not block first release on optimization.
