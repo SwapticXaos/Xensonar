@@ -54,9 +54,16 @@ jobs:
           packages=(./*.snap)
           [[ ${#packages[@]} == 1 ]]
           printf 'snap=snap-artifact/%s\n' "${packages[0]#./}" >> "$GITHUB_OUTPUT"
+      - name: Install current Snapcraft
+        run: sudo snap install --classic snapcraft
       - name: Upload and release tested candidate to edge only
-        uses: canonical/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40
-        with:
-          store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-          snap: ${{ steps.verified.outputs.snap }}
-          release: latest/edge
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          SNAP_FILE: ${{ steps.verified.outputs.snap }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SNAPCRAFT_STORE_CREDENTIALS:-}" ]]; then
+            echo "::error::Missing scoped Snap Store credential"
+            exit 1
+          fi
+          snapcraft upload "$SNAP_FILE" --release=latest/edge
