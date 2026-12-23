@@ -4,23 +4,42 @@ project (XenSonarGraph LANGUAGES CXX)
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_library (xg STATIC xg_param.cpp xg_graph.cpp xg_sources.cpp xg_filters.cpp xg_buffer.cpp xg_dynamics.cpp xg_engine.cpp xg_worklet.cpp xg_native_worklets.cpp xg_native_myzel.cpp xg_native_psylab.cpp xg_native_capture.cpp xg_stretch.cpp xg_morph.cpp xg_extract.cpp xg_timbre.cpp xg_spectrogram.cpp xg_c_api.cpp)
-set_target_properties (xg PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_include_directories (xg PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library (xg_core OBJECT xg_param.cpp xg_graph.cpp xg_sources.cpp xg_filters.cpp xg_buffer.cpp xg_dynamics.cpp xg_engine.cpp xg_worklet.cpp xg_native_worklets.cpp xg_native_myzel.cpp xg_native_psylab.cpp xg_native_capture.cpp xg_stretch.cpp xg_morph.cpp xg_extract.cpp xg_timbre.cpp xg_spectrogram.cpp xg_c_api.cpp)
+set_target_properties (xg_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories (xg_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # Test/diagnostic build switch; all translation units must agree on the inline FFT plan.
 option (XG_FFT_FORCE_REFERENCE "Use the scalar native FFT reference backend" OFF)
 if (XG_FFT_FORCE_REFERENCE)
-    target_compile_definitions (xg PUBLIC XG_FFT_FORCE_REFERENCE=1)
+    target_compile_definitions (xg_core PUBLIC XG_FFT_FORCE_REFERENCE=1)
 endif()
 # no -ffast-math: the A/B tests compare against Chromium sample by sample.
 # PUBLIC so header-only xg_fft.h compiles with identical FP contraction semantics in dependents.
 if (MSVC)
-    target_compile_options (xg PRIVATE /W3 /utf-8)
+    target_compile_options (xg_core PRIVATE /W3 /utf-8)
+    target_compile_options (xg_core PUBLIC /fp:precise)
+else()
+    target_compile_options (xg_core PUBLIC -fno-fast-math -ffp-contract=off)
+    target_compile_options (xg_core PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2> -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+endif()
+
+add_library (xg STATIC $<TARGET_OBJECTS:xg_core>)
+add_library (xg_nojsc STATIC $<TARGET_OBJECTS:xg_core>)
+set_target_properties (xg xg_nojsc PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories (xg PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories (xg_nojsc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if (XG_FFT_FORCE_REFERENCE)
+    target_compile_definitions (xg PUBLIC XG_FFT_FORCE_REFERENCE=1)
+    target_compile_definitions (xg_nojsc PUBLIC XG_FFT_FORCE_REFERENCE=1)
+endif()
+if (MSVC)
     target_compile_options (xg PUBLIC /fp:precise)
+    target_compile_options (xg_nojsc PUBLIC /fp:precise)
 else()
     target_compile_options (xg PUBLIC -fno-fast-math -ffp-contract=off)
-    target_compile_options (xg PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2> -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+    target_compile_options (xg_nojsc PUBLIC -fno-fast-math -ffp-contract=off)
 endif()
+# Headless sidecar target (Electron/Snap) runs all 13 core AudioWorklets natively in C++20 without libjavascriptcoregtk.
+target_compile_definitions (xg_nojsc PUBLIC XG_HAVE_JSC=0)
 
 # AudioWorklets run on JavaScriptCore: Linux the javascriptcoregtk of WebKitGTK, macOS the system framework.
 # Elsewhere (Windows) the graph builds without them and the shim reports worklets as unavailable.

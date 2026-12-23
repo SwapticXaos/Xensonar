@@ -222,7 +222,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
   target_link_libraries(XenSonarEngine PRIVATE
     XenSonarWeb
-    xg
+    xg_nojsc
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_gui_extra

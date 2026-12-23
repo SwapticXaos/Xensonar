@@ -23,6 +23,13 @@ test('headless Linux XenSonarEngine target excludes WebKit2GTK while keeping Xen
   assert.match(engineBlock, /JUCE_WEB_BROWSER=0/);
   assert.match(engineBlock, /XEN_HAVE_GST_SINK=0/);
   assert.match(engineBlock, /JUCE_APPLICATION_NAME_STRING="XenSonar"/);
+  assert.match(engineBlock, /target_link_libraries\(XenSonarEngine\b[\s\S]*?\bxg_nojsc\b/);
+  assert.doesNotMatch(engineBlock, /target_link_libraries\(XenSonarEngine\b[\s\S]*?\bxg\b(?!_nojsc)/);
+
+  const graphCmake = read('native/graph/CMakeLists.txt');
+  assert.match(graphCmake, /add_library\s*\(\s*xg_nojsc\s+STATIC\b/);
+  assert.match(graphCmake, /target_compile_definitions\s*\(\s*xg_nojsc\s+PUBLIC\s+XG_HAVE_JSC=0\s*\)/);
+  assert.match(graphCmake, /add_library\s*\(\s*xg\s+STATIC\b/);
 
   const mainCpp = read('native/desktop/Source/Main.cpp');
   for (const header of [
