@@ -243,3 +243,4 @@ material_package.test.cjs
 snap_managed_updates.test.cjs
 desktop_input_monitor_safety.test.cjs
 desktop_preview_playhead_clock.test.cjs
+desktop_audible_clock_compat.test.cjs
