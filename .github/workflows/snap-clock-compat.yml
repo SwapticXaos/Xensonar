@@ -1,0 +1,27 @@
+name: Snap clock compatibility
+on:
+  push:
+    branches: ['integration/snap-audible-clock-compat']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: 2fc884fea3d1c98ceb7e92c86d27c020e7959a3c
+          path: ai-clock-reference
+          sparse-checkout: src/startup/02_runtime_hygiene.js
+          sparse-checkout-cone-mode: false
+      - name: Existing desktop clock contracts
+        run: node --test tests/desktop_preview_playhead_clock.test.cjs
+      - name: New shared clock with candidate adapter
+        env:
+          XEN_CLOCK_SOURCE: ai-clock-reference/src/startup/02_runtime_hygiene.js
+        run: node --test tests/desktop_audible_clock_compat.test.cjs
