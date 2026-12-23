@@ -1,13 +1,288 @@
 /* TS-MOD-06: Room architecture profiles, Mycelium post-FX group routing & resident timbre lookup live in src/ts/runtime/performanceProfiles.ts. */
 let {MYZEL_POST_GROUPS:H0,getRoomArchitectureProfile:c2,buildMaterialRoutingPlan:Nx,formatMaterialRoutingSummary:Dee,describeMaterialRoleHandoff:Q5,describeEngineOwnership:Fj,describeArchitectureResponsibilityShift:U5,RESIDENT_TIMBRE_OPTIONS:hg,resolveResidentTimbreOption:Tj}=__XenTs_performanceProfiles;
-const jee=[{id:"bass_body",label:"Bass & Fundamental Body",description:"low voices, supporting bodies, walking bass, and root work"},{id:"lead_voice",label:"Lead & Melodiestimmen",description:"singing lead voices, reeds, bows, call and response"},{id:"plucks_hits",label:"Impulse & Attack",description:"plucks, bells, wood, metal, and percussive peaks"},{id:"pads_halo",label:"Surface & Halo",description:"pads, sustains, strings, choir, and broad floating textures"},{id:"texture_experiment",label:"Texture & Experiment",description:"dusty, spectral, or inharmonic special colors"},{id:"samples",label:"Samples",description:"uploaded one-shot sounds with an estimated pitch base or assigned pitch anchor"}],Gee={melodic_loop:"full",wave_starter:"experimental",particle:"experimental",drone:"experimental"},yw=(e,t)=>({melodic_loop:e==="sample"?"full":"experimental",wave_starter:e==="wave"?"full":"hidden",particle:e==="particle"?"full":"experimental",drone:e==="drone"?"full":"experimental",...t}),Ro=e=>({...Gee,wave_starter:e==="texture_experiment"?"experimental":"hidden"}),Lj=[{id:"subPulse",label:"Sub Pulse",groupId:"bass_body",family:"bass",originLabel:"SyntheticForge",hint:"round, stable fundamental body",adapterPresetId:"subPulse",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("bass_body")},{id:"acidSquare",label:"Acid Square",groupId:"bass_body",family:"bass",originLabel:"SyntheticForge",hint:"angular driver with an acid edge",adapterPresetId:"acidSquare",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("bass_body")},{id:"reedTone",label:"Reed Tone",groupId:"lead_voice",family:"lead",originLabel:"SyntheticForge",hint:"nasale Rohrblatt-Melodiestimme",adapterPresetId:"reedTone",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("lead_voice")},{id:"glassPad",label:"Glass Pad",groupId:"pads_halo",family:"pads",originLabel:"SyntheticForge",hint:"glassy, softly sustained surface",adapterPresetId:"glassPad",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("pads_halo")},{id:"airPluck",label:"Air Pluck",groupId:"plucks_hits",family:"plucks",originLabel:"SyntheticForge",hint:"airy short pluck",adapterPresetId:"airPluck",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("plucks_hits")},{id:"metalBloom",label:"Metal Bloom",groupId:"texture_experiment",family:"texture",originLabel:"SyntheticForge",hint:"inharmonischer Metallschimmer",adapterPresetId:"metalBloom",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("texture_experiment")},{id:"fmBell",label:"FM Bell",groupId:"plucks_hits",family:"plucks",originLabel:"SyntheticForge",hint:"glassy FM bell",adapterPresetId:"fmBell",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("plucks_hits")},{id:"bowGlass",label:"Bow Glass",groupId:"lead_voice",family:"lead",originLabel:"SyntheticForge",hint:"bowed glass",adapterPresetId:"bowGlass",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("lead_voice")},{id:"amberPad",label:"Amber Pad",groupId:"pads_halo",family:"pads",originLabel:"SyntheticForge",hint:"warm surface with a soft body",adapterPresetId:"amberPad",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("pads_halo")},{id:"celloVoice",label:"Cello Voice",groupId:"bass_body",family:"bass",originLabel:"SyntheticForge",hint:"bowed low body",adapterPresetId:"celloVoice",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("bass_body")},{id:"saxLead",label:"Sax Lead",groupId:"lead_voice",family:"lead",originLabel:"SyntheticForge",hint:"breathy lead with reed character",adapterPresetId:"saxLead",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("lead_voice")},{id:"gongWashVoice",label:"Gong Wash",groupId:"texture_experiment",family:"texture",originLabel:"SyntheticForge",hint:"broad metallic fan",adapterPresetId:"gongWashVoice",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("texture_experiment")},{id:"dustTexture",label:"Dust Texture",groupId:"texture_experiment",family:"texture",originLabel:"SyntheticForge",hint:"dusty granulation with float",adapterPresetId:"dustTexture",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("texture_experiment")},{id:"woodPulse",label:"Wood Pulse",groupId:"plucks_hits",family:"plucks",originLabel:"SyntheticForge",hint:"woody short impulse",adapterPresetId:"woodPulse",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("plucks_hits")},{id:"haloStrings",label:"Halo Strings",groupId:"pads_halo",family:"pads",originLabel:"SyntheticForge",hint:"soft string pad",adapterPresetId:"haloStrings",waveStarterPresetId:null,sourceKind:"synthetic",surfaceSupport:Ro("pads_halo")}],u2={glass_ping:{groupId:"plucks_hits",family:"plucks",hint:"clear glassy attack from Room I"},soft_pluck:{groupId:"plucks_hits",family:"plucks",hint:"soft plucked wave start"},bell_tone:{groupId:"plucks_hits",family:"plucks",hint:"bright bell-like onset"},clean_pluck:{groupId:"plucks_hits",family:"plucks",hint:"clean short attack"},deep_sub:{groupId:"bass_body",family:"bass",hint:"deep sub impulse"},vibrato_glass:{groupId:"lead_voice",family:"lead",hint:"shimmering glass with vibrato"},tape_halo:{groupId:"pads_halo",family:"pads",hint:"bandwarmer Halo"},membrane_thump:{groupId:"bass_body",family:"bass",hint:"membrane-like impact"},reed_sigh:{groupId:"lead_voice",family:"lead",hint:"breathy reed draw"},spark_chime:{groupId:"texture_experiment",family:"texture",hint:"funkender Chime-Abriss"},bowed_glass:{groupId:"lead_voice",family:"lead",hint:"bowed glass with sustain"},kalimba_tine:{groupId:"plucks_hits",family:"plucks",hint:"lamella attack with kalimba color"},gong_wash:{groupId:"texture_experiment",family:"texture",hint:"broad metallic gong arc"},chime_spray:{groupId:"pads_halo",family:"pads",hint:"spraying chime surface"},dust_pulse:{groupId:"texture_experiment",family:"texture",hint:"dusty pulse with granulation"}};function Hee(){return bS.map(e=>({id:`wave:${e.value}`,label:e.label,groupId:u2[e.value].groupId,family:u2[e.value].family,originLabel:"Room I · Wave Starter",hint:u2[e.value].hint,adapterPresetId:null,waveStarterPresetId:e.value,sourceKind:"wave",surfaceSupport:yw("wave",{melodic_loop:"full",wave_starter:"full",particle:"experimental",drone:"experimental"})}))}const d2={glass_ping:{groupId:"plucks_hits",family:"plucks",hint:"glassy ping from the variant path"},marimba:{groupId:"plucks_hits",family:"plucks",hint:"woody marimba framework"},soft_pluck:{groupId:"plucks_hits",family:"plucks",hint:"soft particle pluck"},fm_bell:{groupId:"plucks_hits",family:"plucks",hint:"FM bell with overtones"},pizzicato:{groupId:"plucks_hits",family:"plucks",hint:"gezupfte Streicherkante"},steel_pan:{groupId:"lead_voice",family:"lead",hint:"metallic singing pan tone"},crystal_bowl:{groupId:"pads_halo",family:"pads",hint:"kristalline Schalenresonanz"},woodblock:{groupId:"plucks_hits",family:"plucks",hint:"trockenes Hohlholz"},velvet_bloom:{groupId:"pads_halo",family:"pads",hint:"samtige Schwebestimme"},shimmer_pad:{groupId:"pads_halo",family:"pads",hint:"shimmering pad cloud"},dust_chime:{groupId:"texture_experiment",family:"texture",hint:"dusty bell remnants"},rubber_click:{groupId:"plucks_hits",family:"plucks",hint:"gummierter Click"},reed_pop:{groupId:"lead_voice",family:"lead",hint:"short reed rip"},granular_spark:{groupId:"texture_experiment",family:"texture",hint:"granular sparks"},kalimba:{groupId:"plucks_hits",family:"plucks",hint:"lamellar attack"},gong:{groupId:"texture_experiment",family:"texture",hint:"gongartige Metallresonanz"},chime:{groupId:"plucks_hits",family:"plucks",hint:"clear chime color"},tine:{groupId:"plucks_hits",family:"plucks",hint:"tine attack with bite"},reed_tap:{groupId:"lead_voice",family:"lead",hint:"tap-artige Rohrblattfarbe"},blip:{groupId:"texture_experiment",family:"texture",hint:"small electronic blip"},shimmer:{groupId:"pads_halo",family:"pads",hint:"floating shimmer surface"},dust:{groupId:"texture_experiment",family:"texture",hint:"dusty granulation"}};function Vee(){return gS.map(e=>({id:`particle:${e.value}`,label:e.label,groupId:d2[e.value].groupId,family:d2[e.value].family,originLabel:"Room II · Particles",hint:d2[e.value].hint,adapterPresetId:null,waveStarterPresetId:null,particlePresetId:e.value,sourceKind:"particle",surfaceSupport:yw("particle",{melodic_loop:"full",particle:"full",drone:"experimental"})}))}const m2={xenpolar_drone:{groupId:"pads_halo",family:"pads",hint:"sustained triangle and sine fifth, slow motion"},warm_pad:{groupId:"pads_halo",family:"pads",hint:"warm chord surface"},string_swell:{groupId:"pads_halo",family:"pads",hint:"bowed swelling surface"},dark_sub:{groupId:"bass_body",family:"bass",hint:"dark low fundamental"},metallic:{groupId:"texture_experiment",family:"texture",hint:"metallic overtones"},vocal_choir:{groupId:"pads_halo",family:"pads",hint:"chorische Schwebestimme"},ethereal_halo:{groupId:"pads_halo",family:"pads",hint:"ethereal halo surface"},reed_drone:{groupId:"lead_voice",family:"lead",hint:"reed-like accompaniment surface"},pulse_matrix:{groupId:"bass_body",family:"bass",hint:"pulsierender Motorboden"},fjord_tape:{groupId:"pads_halo",family:"pads",hint:"bandwarme Weite"},resonant_fifths:{groupId:"pads_halo",family:"pads",hint:"resonant fifths surface"},cello:{groupId:"bass_body",family:"bass",hint:"bowed cello body"},saxophon:{groupId:"lead_voice",family:"lead",hint:"saxophonartige Begleitstimme"},glass_pipe:{groupId:"lead_voice",family:"lead",hint:"glassy resonance tube"},membrane_bloom:{groupId:"bass_body",family:"bass",hint:"membrane-like bloom body"},bronze_reed:{groupId:"lead_voice",family:"lead",hint:"bronzenes Rohrblatt"},dust_bow:{groupId:"texture_experiment",family:"texture",hint:"dusty bowed sound"}};function Wee(){return dg.map(e=>({id:`drone:${e.value}`,label:e.label,groupId:m2[e.value].groupId,family:m2[e.value].family,originLabel:"Room II · Drone",hint:m2[e.value].hint,adapterPresetId:null,waveStarterPresetId:null,sourceKind:"drone",surfaceSupport:yw("drone",{melodic_loop:"full",drone:"full",particle:"experimental"})}))}function qee(){return hg.map(e=>({id:`resident:${e.value}`,label:e.label,groupId:e.value==="resonance_pipe"?"lead_voice":e.value==="glass_needle"||e.value==="hollow_wood"?"plucks_hits":"texture_experiment",family:e.value==="resonance_pipe"?"lead":e.value==="glass_needle"||e.value==="hollow_wood"?"plucks":"texture",originLabel:"Room IV · Resident",hint:`Collision carrier: ${e.collision.preset}`,adapterPresetId:null,waveStarterPresetId:null,particlePresetId:String(e.collision.preset).includes(":")?null:e.collision.preset,sourceKind:"resident",surfaceSupport:yw("resident",{melodic_loop:"full",particle:"experimental",drone:"experimental"})}))}const Bj=[...Lj,...Hee(),...Vee(),...Wee(),...qee()],Qee=Object.fromEntries(Bj.map(e=>[e.id,e])),Uee=new Set([...Lj.map(e=>e.id),...bS.map(e=>`wave:${e.value}`),...gS.map(e=>`particle:${e.value}`),...dg.map(e=>`drone:${e.value}`),...hg.map(e=>`resident:${e.value}`)]),Kee=new Set(bS.map(e=>`wave:${e.value}`));function LF(e){return e?Qee[e]??null:null}function $ee(e,t,n="experimental"){const r=e.surfaceSupport[t],a={hidden:0,experimental:1,full:2};return a[r]>=a[n]}function Xee(e,t="experimental"){return Bj.filter(n=>$ee(n,e,t))}function Dj(e){const t=e==="wave_starter"?Kee:Uee;return Xee(e,"full").filter(r=>t.has(r.id))}function K5(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}function Yee(e){return{value:`sample:${e.id}`,label:e.name,groupId:"samples",hint:`Samplespeicher · ${Xp(e)}`,originLabel:"Samples"}}const Jee=e=>e.sourceKind==="wave"&&e.id.startsWith("wave:")?e.id.slice(5):e.id,Zee=Dj("wave_starter").filter(e=>e.waveStarterPresetId).map(e=>({value:Jee(e),label:e.sourceKind==="wave"?K5(e.label.replace(/ · Wellenstarter$/,""),e.originLabel):K5(e.label,e.originLabel),groupId:e.groupId,hint:e.hint,originLabel:e.originLabel})).sort((e,t)=>e.label.localeCompare(t.label));function Nj(e=[]){const t=[...Zee].sort((r,a)=>r.label.localeCompare(a.label)),n=e.map(Yee).sort((r,a)=>r.label.localeCompare(a.label));return[...t,...n]}const ete=Nj();new Set(ete.map(e=>e.value));function Oj(e,t){return e.includes(`· ${t}`)?e:`${e} · ${t}`}function tte(e){return{value:`sample:${e.id}`,label:Oj(e.name,"Samples"),hint:`Samplespeicher · ${Xp(e)}`,originLabel:"Samples"}}const nte=gS.map(e=>({value:e.value,label:Oj(e.label,"Particles"),hint:"Built-in Particle Preset",originLabel:"Particles"})).sort((e,t)=>e.label.localeCompare(t.label));function _j(e=[]){return[...nte,...e.map(tte)].sort((t,n)=>t.label.localeCompare(n.label))}const rte=_j();new Set(rte.map(e=>e.value));
+
+/* TS-MOD-10: Shared Sound Catalog, surface filters & option builders live in src/ts/runtime/sharedSoundCatalog.ts. */
+const __xenSharedSoundCatalog = __XenTs_sharedSoundCatalog.createSharedSoundCatalog({
+  wavePresets: bS,
+  particlePresets: gS,
+  dronePresets: dg,
+  residentOptions: hg,
+  formatSampleMeta: Xp,
+});
+let {
+  groups: jee,
+  syntheticSounds: Lj,
+  allSounds: Bj,
+  byId: Qee,
+  lookupSoundById: LF,
+  supportsSurface: $ee,
+  filterSoundsForSurface: Xee,
+  listFullSoundsForSurface: Dj,
+  appendOriginLabel: K5,
+  buildWaveStarterOptions: Nj,
+  buildParticleOptions: _j,
+} = __xenSharedSoundCatalog;
+const {
+  WAVE_STARTER_CATALOG_META: u2,
+  PARTICLE_CATALOG_META: d2,
+  DRONE_CATALOG_META: m2,
+  appendOriginLabel: Oj,
+} = __XenTs_sharedSoundCatalog;
+const ete = Nj();
+new Set(ete.map(e => e.value));
+const rte = _j();
+new Set(rte.map(e => e.value));
+
 /* TS-MOD-07: Runtime traffic ring buffer, burst recorder transitions & resident gain helpers live in src/ts/runtime/telemetryRing.ts. */
 let {createBurstRecorderState:zP,classifyStableLaneHealth:ate,createRuntimeTrafficSnapshot:BF,patchRootFollowTraffic:ute,patchWaveOvertoneArpTraffic:zy,pushRuntimeTrafficEvent:Fn,startBurstRecorder:dte,stopBurstRecorder:mte,clearBurstRecorder:pte,RESIDENT_DEFAULT_VOLUME:fte,isOscillatorBallResidentCoupled:yte,computeResidentHitGain:jP}=__XenTs_telemetryRing;
-function hte(){const[e,t]=P.useState(()=>zP()),n=P.useRef(zP()),r=P.useRef(BF()),[a,o]=P.useState(""),i="core-runtime-minimal",s={recorderRef:n,trafficRef:r},l={setRecorder:t};return{audioBurstRecorder:e,audioPairTherapistStatus:a,setAudioPairTherapistStatus:o,recorderRef:n,trafficRef:r,activeStressScenarioId:i,setActiveStressScenarioId:()=>{},appendSnapshot:()=>{},recordMarker:()=>{},start:()=>dte(s,l),stop:()=>mte(s,l),clear:()=>pte(s,l),exportLog:()=>{}}}
+function hte() {
+  const [e, t] = P.useState(() => zP());
+  const n = P.useRef(zP());
+  const r = P.useRef(BF());
+  const [a, o] = P.useState('');
+  const i = 'core-runtime-minimal';
+  const s = { recorderRef: n, trafficRef: r };
+  const l = { setRecorder: t };
+  return {
+    audioBurstRecorder: e,
+    audioPairTherapistStatus: a,
+    setAudioPairTherapistStatus: o,
+    recorderRef: n,
+    trafficRef: r,
+    activeStressScenarioId: i,
+    setActiveStressScenarioId: () => {},
+    appendSnapshot: () => {},
+    recordMarker: () => {},
+    start: () => dte(s, l),
+    stop: () => mte(s, l),
+    clear: () => pte(s, l),
+    exportLog: () => {},
+  };
+}
+
 /* TS-MOD-04: Pitch blend, transient voice admission controller & 160-ms rate gate live in src/ts/runtime/voiceAdmission.ts. */
 let {DEFAULT_PITCH_BLEND_WEIGHTS:$5,blendFreqLog:DF,resolveHybridFieldFreq:jj,acquireVoiceLease:NF,PERFORMANCE_TRACK_KINDS:Gj,DEFAULT_VOICE_ADMISSION_CONFIG:wte,DEFAULT_VOICE_MIN_OCCUPANCY_OVERRIDE:Rte,createRate160State:kte,resetRate160State:Pte,evaluateRate160Gate:Ete}=__XenTs_voiceAdmission;
-let Mte=(e={})=>__XenTs_voiceAdmission.createVoiceAdmissionController(e,(k,v)=>fr(k,v));
-const Fte=!1,Tte="fixed left-[-10000px] top-0 h-px w-px opacity-0";function Lte(e){return e?(e.click(),!0):!1}function p2(...e){return e.filter(Boolean).join(" ")}function Hj({open:e,onClose:t,onChoose:n}){P.useEffect(()=>{if(!e)return;const r=a=>{a.key==="Escape"&&t()};return window.addEventListener("keydown",r),()=>window.removeEventListener("keydown",r)},[e,t]);if(!e)return null;const r=u.jsx("div",{role:"presentation",className:"fixed inset-0 z-[1200] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm",onMouseDown:a=>{a.target===a.currentTarget&&t()},children:u.jsxs("div",{role:"dialog","aria-modal":"true","aria-label":"Load Workspace Package as Working Copy",className:"w-full max-w-xl rounded-2xl border border-amber-700/50 bg-neutral-950 p-4 text-xs text-neutral-300 shadow-2xl shadow-black/60",children:[u.jsxs("div",{className:"flex items-start justify-between gap-3",children:[u.jsxs("div",{children:[u.jsx("div",{className:"uppercase tracking-[0.18em] text-amber-300/90",children:"Load Working Copy"}),u.jsx("div",{className:"mt-1 text-sm font-semibold text-neutral-100",children:"How should the workspace package be integrated?"})]}),u.jsx("button",{type:"button",onClick:t,className:"rounded border border-neutral-700 px-2 py-1 text-neutral-300 hover:bg-neutral-900","aria-label":"Close Dialog",children:"Close"})]}),u.jsxs("div",{className:"mt-4 grid gap-2 sm:grid-cols-3",children:[u.jsxs("button",{type:"button",onClick:()=>n("replace"),className:"rounded-xl border border-rose-700/70 bg-rose-950/15 p-3 text-left text-rose-100 hover:bg-rose-950/30",children:[u.jsx("div",{className:"font-semibold",children:"Ersetzend"}),u.jsx("div",{className:"mt-1 text-[11px] leading-relaxed text-rose-100/70",children:"The existing working copy (or selected package categories) will be replaced."})]}),u.jsxs("button",{type:"button",onClick:()=>n("merge"),className:"rounded-xl border border-cyan-700/70 bg-cyan-950/15 p-3 text-left text-cyan-100 hover:bg-cyan-950/30",children:[u.jsx("div",{className:"font-semibold",children:"Additive"}),u.jsx("div",{className:"mt-1 text-[11px] leading-relaxed text-cyan-100/70",children:"New package contents will be added without deleting or overwriting existing items."})]}),u.jsxs("button",{type:"button",onClick:()=>n("differential"),className:"rounded-xl border border-amber-600/80 bg-amber-950/20 p-3 text-left text-amber-100 hover:bg-amber-950/35",children:[u.jsx("div",{className:"font-semibold",children:"Differential"}),u.jsx("div",{className:"mt-1 text-[11px] leading-relaxed text-amber-100/72",children:"Matching IDs and names will be updated; new items will be added."})]})]}),u.jsx("div",{className:"mt-3 text-[11px] leading-relaxed text-neutral-500",children:"All three modes work for selective and complete .xenpack archives as well as JSON packages."})]})});return typeof document!=="undefined"&&typeof ao?.createPortal==="function"?ao.createPortal(r,document.body):r}function Vj({exportLabel:e,replaceLabel:t="Load Package as Working Copy",compact:n=!1,title:r,description:a,onExport:o,onImport:i,hasWorkspacePackageContent:s=!0,className:l}){const c=n?"flex max-w-full flex-wrap justify-end gap-1.5":"mt-2 flex flex-wrap gap-2",d=n?"rounded border px-2 py-1 text-[9px] uppercase tracking-[0.14em]":"rounded border px-3 py-2",[p,f]=P.useState(!1);P.useEffect(()=>{if(!p)return;const x=A=>{A.key==="Escape"&&f(!1)};return window.addEventListener("keydown",x),()=>window.removeEventListener("keydown",x)},[p]);const b=x=>{f(!1),i(x)},g=()=>{if(!s){i("replace");return}f(!0)},y=u.jsxs(u.Fragment,{children:[u.jsxs("div",{className:p2(c,l),children:[u.jsx("button",{type:"button",onClick:o,className:p2(d,"border-cyan-700/70 text-cyan-100 hover:bg-cyan-950/30"),children:e}),u.jsx("button",{type:"button",onClick:g,className:p2(d,"border-amber-700/70 text-amber-100 hover:bg-amber-950/30"),title:s?"Opens the choice for replace, additive, or differential/combine import.":"No local working copy detected: opens the package file picker directly.",children:t})]}),u.jsx(Hj,{open:p,onClose:()=>f(!1),onChoose:b})]});return!r&&!a?y:u.jsxs("div",{className:"rounded border border-neutral-800 bg-neutral-950/40 p-2 text-[11px] text-neutral-400",children:[r?u.jsx("div",{className:"uppercase tracking-[0.16em] text-neutral-500",children:r}):null,a?u.jsx("div",{className:"mt-1 text-neutral-500",children:a}):null,y]})}
+let Mte = (e = {}) => __XenTs_voiceAdmission.createVoiceAdmissionController(e, (k, v) => fr(k, v));
+
+/* PackageActionRow & WorkspacePackageImportModeDialog
+   (reference: origin/reference/ts-400.2:src/components/systemMemory/PackageActionRow.tsx) */
+const Fte = !1;
+const Tte = 'fixed left-[-10000px] top-0 h-px w-px opacity-0';
+function Lte(e) {
+  return e ? (e.click(), !0) : !1;
+}
+function p2(...e) {
+  return e.filter(Boolean).join(' ');
+}
+function Hj({ open: e, onClose: t, onChoose: n }) {
+  P.useEffect(() => {
+    if (!e) return;
+    const r = a => { a.key === 'Escape' && t(); };
+    window.addEventListener('keydown', r);
+    return () => window.removeEventListener('keydown', r);
+  }, [e, t]);
+  if (!e) return null;
+  const r = u.jsx('div', {
+    role: 'presentation',
+    className: 'fixed inset-0 z-[1200] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm',
+    onMouseDown: a => { a.target === a.currentTarget && t(); },
+    children: u.jsxs('div', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Load Workspace Package as Working Copy',
+      className: 'w-full max-w-xl rounded-2xl border border-amber-700/50 bg-neutral-950 p-4 text-xs text-neutral-300 shadow-2xl shadow-black/60',
+      children: [
+        u.jsxs('div', {
+          className: 'flex items-start justify-between gap-3',
+          children: [
+            u.jsxs('div', {
+              children: [
+                u.jsx('div', { className: 'uppercase tracking-[0.18em] text-amber-300/90', children: 'Load Working Copy' }),
+                u.jsx('div', { className: 'mt-1 text-sm font-semibold text-neutral-100', children: 'How should the workspace package be integrated?' }),
+              ],
+            }),
+            u.jsx('button', {
+              type: 'button',
+              onClick: t,
+              className: 'rounded border border-neutral-700 px-2 py-1 text-neutral-300 hover:bg-neutral-900',
+              'aria-label': 'Close Dialog',
+              children: 'Close',
+            }),
+          ],
+        }),
+        u.jsxs('div', {
+          className: 'mt-4 grid gap-2 sm:grid-cols-3',
+          children: [
+            u.jsxs('button', {
+              type: 'button',
+              onClick: () => n('replace'),
+              className: 'rounded-xl border border-rose-700/70 bg-rose-950/15 p-3 text-left text-rose-100 hover:bg-rose-950/30',
+              children: [
+                u.jsx('div', { className: 'font-semibold', children: 'Ersetzend' }),
+                u.jsx('div', { className: 'mt-1 text-[11px] leading-relaxed text-rose-100/70', children: 'The existing working copy (or selected package categories) will be replaced.' }),
+              ],
+            }),
+            u.jsxs('button', {
+              type: 'button',
+              onClick: () => n('merge'),
+              className: 'rounded-xl border border-cyan-700/70 bg-cyan-950/15 p-3 text-left text-cyan-100 hover:bg-cyan-950/30',
+              children: [
+                u.jsx('div', { className: 'font-semibold', children: 'Additive' }),
+                u.jsx('div', { className: 'mt-1 text-[11px] leading-relaxed text-cyan-100/70', children: 'New package contents will be added without deleting or overwriting existing items.' }),
+              ],
+            }),
+            u.jsxs('button', {
+              type: 'button',
+              onClick: () => n('differential'),
+              className: 'rounded-xl border border-amber-600/80 bg-amber-950/20 p-3 text-left text-amber-100 hover:bg-amber-950/35',
+              children: [
+                u.jsx('div', { className: 'font-semibold', children: 'Differential' }),
+                u.jsx('div', { className: 'mt-1 text-[11px] leading-relaxed text-amber-100/72', children: 'Matching IDs and names will be updated; new items will be added.' }),
+              ],
+            }),
+          ],
+        }),
+        u.jsx('div', {
+          className: 'mt-3 text-[11px] leading-relaxed text-neutral-500',
+          children: 'All three modes work for selective and complete .xenpack archives as well as JSON packages.',
+        }),
+      ],
+    }),
+  });
+  return typeof document !== 'undefined' && typeof ao?.createPortal === 'function'
+    ? ao.createPortal(r, document.body)
+    : r;
+}
+
+function Vj({
+  exportLabel: e,
+  replaceLabel: t = 'Load Package as Working Copy',
+  compact: n = !1,
+  title: r,
+  description: a,
+  onExport: o,
+  onImport: i,
+  hasWorkspacePackageContent: s = !0,
+  className: l,
+}) {
+  const c = n ? 'flex max-w-full flex-wrap justify-end gap-1.5' : 'mt-2 flex flex-wrap gap-2';
+  const d = n ? 'rounded border px-2 py-1 text-[9px] uppercase tracking-[0.14em]' : 'rounded border px-3 py-2';
+  const [p, f] = P.useState(!1);
+  P.useEffect(() => {
+    if (!p) return;
+    const x = A => { A.key === 'Escape' && f(!1); };
+    window.addEventListener('keydown', x);
+    return () => window.removeEventListener('keydown', x);
+  }, [p]);
+  const b = x => { f(!1); i(x); };
+  const g = () => {
+    if (!s) {
+      i('replace');
+      return;
+    }
+    f(!0);
+  };
+  const y = u.jsxs(u.Fragment, {
+    children: [
+      u.jsxs('div', {
+        className: p2(c, l),
+        children: [
+          u.jsx('button', {
+            type: 'button',
+            onClick: o,
+            className: p2(d, 'border-cyan-700/70 text-cyan-100 hover:bg-cyan-950/30'),
+            children: e,
+          }),
+          u.jsx('button', {
+            type: 'button',
+            onClick: g,
+            className: p2(d, 'border-amber-700/70 text-amber-100 hover:bg-amber-950/30'),
+            title: s
+              ? 'Opens the choice for replace, additive, or differential/combine import.'
+              : 'No local working copy detected: opens the package file picker directly.',
+            children: t,
+          }),
+        ],
+      }),
+      u.jsx(Hj, { open: p, onClose: () => f(!1), onChoose: b }),
+    ],
+  });
+  return !r && !a
+    ? y
+    : u.jsxs('div', {
+        className: 'rounded border border-neutral-800 bg-neutral-950/40 p-2 text-[11px] text-neutral-400',
+        children: [
+          r ? u.jsx('div', { className: 'uppercase tracking-[0.16em] text-neutral-500', children: r }) : null,
+          a ? u.jsx('div', { className: 'mt-1 text-neutral-500', children: a }) : null,
+          y,
+        ],
+      });
+}
+
 /* TS-MOD-05: Workspace package envelope, FNV-1a hash, Base64 codec & download helpers live in src/ts/runtime/workspacePackageCodec.ts. */
 let {findPackageSectionPayload:Bte,createPackageId:wS,hashStringFnv1a:al,isRecordObject:vt,stringifyPrettyJson:Dte,validateWorkspacePackageEnvelope:Wj,encodeArrayBufferToBase64Chunks:OF,encodeArrayBufferToBase64:Sw,decodeBase64ToBlob:qj,formatPackageFilenameFromMeta:Ote,createJsonBlobDownload:Uj,revokeDownloadUrl:Ox,triggerJsonDownload:zte,WORKSPACE_PACKAGE_DEFAULT_TITLE:GP}=__XenTs_workspacePackageCodec;
-const jte=(function(){const t=typeof document<"u"&&document.createElement("link").relList;return t&&t.supports&&t.supports("modulepreload")?"modulepreload":"preload"})(),Gte=function(e,t){return new URL(e,t).href},t4={},yy=function(t,n,r){let a=Promise.resolve();if(n&&n.length>0){let c=function(d){return Promise.all(d.map(p=>Promise.resolve(p).then(f=>({status:"fulfilled",value:f}),f=>({status:"rejected",reason:f}))))};const i=document.getElementsByTagName("link"),s=document.querySelector("meta[property=csp-nonce]"),l=s?.nonce||s?.getAttribute("nonce");a=c(n.map(d=>{if(d=Gte(d,r),d in t4)return;t4[d]=!0;const p=d.endsWith(".css"),f=p?'[rel="stylesheet"]':"";if(r)for(let g=i.length-1;g>=0;g--){const y=i[g];if(y.href===d&&(!p||y.rel==="stylesheet"))return}else if(document.querySelector(`link[href="${d}"]${f}`))return;const b=document.createElement("link");if(b.rel=p?"stylesheet":jte,p||(b.as="script"),b.crossOrigin="",b.href=d,l&&b.setAttribute("nonce",l),document.head.appendChild(b),p)return new Promise((g,y)=>{b.addEventListener("load",g),b.addEventListener("error",()=>y(new Error(`Unable to preload CSS for ${d}`)))})}))}function o(i){const s=new Event("vite:preloadError",{cancelable:!0});if(s.payload=i,window.dispatchEvent(s),!s.defaultPrevented)throw i}return a.then(i=>{for(const s of i||[])s.status==="rejected"&&o(s.reason);return t().catch(o)})};
+
+/* Vite modulepreload helper (legacy bundle boundary) */
+const jte = (function () {
+  const t = typeof document < 'u' && document.createElement('link').relList;
+  return t && t.supports && t.supports('modulepreload') ? 'modulepreload' : 'preload';
+})();
+const Gte = function (e, t) {
+  return new URL(e, t).href;
+};
+const t4 = {};
+const yy = function (t, n, r) {
+  let a = Promise.resolve();
+  if (n && n.length > 0) {
+    const c = d =>
+      Promise.all(
+        d.map(p =>
+          Promise.resolve(p).then(
+            f => ({ status: 'fulfilled', value: f }),
+            f => ({ status: 'rejected', reason: f }),
+          ),
+        ),
+      );
+    const i = document.getElementsByTagName('link');
+    const s = document.querySelector('meta[property=csp-nonce]');
+    const l = s?.nonce || s?.getAttribute('nonce');
+    a = c(
+      n.map(d => {
+        d = Gte(d, r);
+        if (d in t4) return;
+        t4[d] = !0;
+        const p = d.endsWith('.css');
+        const f = p ? '[rel="stylesheet"]' : '';
+        if (r) {
+          for (let g = i.length - 1; g >= 0; g--) {
+            const y = i[g];
+            if (y.href === d && (!p || y.rel === 'stylesheet')) return;
+          }
+        } else if (document.querySelector(`link[href="${d}"]${f}`)) return;
+        const b = document.createElement('link');
+        b.rel = p ? 'stylesheet' : jte;
+        if (!p) b.as = 'script';
+        b.crossOrigin = '';
+        b.href = d;
+        if (l) b.setAttribute('nonce', l);
+        document.head.appendChild(b);
+        if (p) {
+          return new Promise((g, y) => {
+            b.addEventListener('load', g);
+            b.addEventListener('error', () => y(new Error(`Unable to preload CSS for ${d}`)));
+          });
+        }
+      }),
+    );
+  }
+  function o(i) {
+    const s = new Event('vite:preloadError', { cancelable: !0 });
+    s.payload = i;
+    window.dispatchEvent(s);
+    if (!s.defaultPrevented) throw i;
+  }
+  return a.then(i => {
+    for (const s of i || []) s.status === 'rejected' && o(s.reason);
+    return t().catch(o);
+  });
+};

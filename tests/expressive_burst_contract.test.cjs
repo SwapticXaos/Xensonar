@@ -14,10 +14,11 @@ const read=rel=>fs.readFileSync(path.join(root,rel),'utf8');
 
 function realAdmissionGate(){
   const source=read('src/runtime/01_instrument_state.js');
-  const start=source.indexOf('function sY(){'),end=source.indexOf('const lY=',start);
-  assert(start>=0&&end>start,'real expressive admission gate must exist');
+  const start=source.indexOf('function sY(){'),end=source.indexOf('/* TS-MOD-11:',start);
+  const resolvedEnd=end>start?end:source.indexOf('const lY=',start);
+  assert(start>=0&&resolvedEnd>start,'real expressive admission gate must exist');
   const scope={Math,Number};vm.createContext(scope);
-  vm.runInContext(source.slice(start,end)+';globalThis.makeGate=sY;',scope);
+  vm.runInContext(source.slice(start,resolvedEnd)+';globalThis.makeGate=sY;',scope);
   return scope.makeGate();
 }
 

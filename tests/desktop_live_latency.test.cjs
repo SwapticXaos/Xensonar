@@ -1463,12 +1463,11 @@ test('RFL 30s accumulation fix: concrete Web Audio instanceof parity, Dbe janito
   // 4. Native RT callback pressure feeds directly into O0() pressureBias so RFL sheds load before Drums/Bass/Material Track
   sandbox.__xenNativeAudioShim.dispatch([{ ctx: ctx._cid, type: 'clock', frames: 1500000, ageMs: 0, running: true, pressure: 0.85 }]);
   assert.equal(sandbox.__xenNativeAudioPressure, 0.85);
-  const stateSrc = read('src/runtime/01_instrument_state.js');
-  const o0Start = stateSrc.indexOf('function O0(');
-  const o0End = stateSrc.indexOf('function gY(', o0Start);
-  const o0Box = { Math, Number, __xenNativeAudioPressure: sandbox.__xenNativeAudioPressure };
+  const repoRoot = path.join(__dirname, '..');
+  const tsCompile = require(path.join(repoRoot, 'tools/ts_module.cjs')).compileOne;
+  const o0Box = { Math, Number, Array, Object, String, Map, Error, JSON, Date, performance: { now: () => perfNow }, __xenNativeAudioPressure: sandbox.__xenNativeAudioPressure };
   o0Box.globalThis = o0Box;
-  vm.runInNewContext(stateSrc.slice(o0Start, o0End) + '; globalThis.__O0 = O0;', o0Box);
+  vm.runInNewContext(tsCompile(path.join(repoRoot, 'src/ts/runtime/audioPressureMap.ts')) + '; globalThis.__O0 = __XenTs_audioPressureMap.calibrateAudioPressure;', o0Box);
   const quietSnap = {
     rootFollowMaterialGrainsPerSecond: 0, rootFollowSampleGrainsPerSecond: 0, residentElasticGrainsPerSecond: 0,
     scheduledToneOscillatorsPerSecond: 0, noiseAccentBuffersPerSecond: 0, voiceDeferredPerSecond: 0,

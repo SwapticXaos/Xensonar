@@ -250,3 +250,5 @@ audio_preview_lifecycle.test.cjs
 desktop_library_vault.test.cjs
 wave_flow_state_and_playhead.test.cjs
 forge_layout_swap_and_collapse_icon.test.cjs
+ts_mod10_sound_catalog_parity.test.cjs
+ts_mod11_audio_pressure_parity.test.cjs

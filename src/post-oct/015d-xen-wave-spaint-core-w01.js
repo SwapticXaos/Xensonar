@@ -394,7 +394,7 @@ function makeSpectralPaintCore(cfg){
   const dnTexMag=new Float64Array(K),dnTexEnv=new Float64Array(ROWS),dnTexRe=new Float64Array(K),dnTexIm=new Float64Array(K),dnResG=new Float64Array(K);
   const dnVRe=new Float64Array(K),dnVIm=new Float64Array(K),dnBinClaim=new Float64Array(K);
   const dnMemo=new Map(),dnMemoPool=[];let dnMemoUsed=0,dnMemoFrame=-1;
-  const axRow=ax.row,axRow0=ax.row0,axRow1=ax.row1,axRowF=ax.rowF,rowAt=k=>axRow[k];
+  const axRow=ax.row,axRow0=ax.row0,axRow1=ax.row1,axRowF=ax.rowF;
   const envAt=(rows,k)=>{const f=axRowF[k];return rows[axRow0[k]]*(1-f)+rows[axRow1[k]]*f};
   const rowOfBinF=xk=>{if(xk<=1)return axRow[1];if(xk>=K-1)return axRow[K-1];const bi=xk|0,bf=xk-bi;return axRow[bi]+(axRow[bi+1]-axRow[bi])*bf};
   /* seamless elastic frame mapping over a donor's analyzed structure (activeStart..attackEnd..susStart..susEnd..activeEnd).
