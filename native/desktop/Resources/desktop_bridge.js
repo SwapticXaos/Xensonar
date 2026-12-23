@@ -52,7 +52,17 @@
         __xenDesktopPreviewClock: true,
         create(ctx, start) { return base.create(visualContext(ctx), start); },
         invalidateAnchor(state, ctx, start) { base.invalidateAnchor(state, visualContext(ctx), start); },
-        step(state, ctx, start, frame) { return base.step(state, visualContext(ctx), start, frame); }
+        step(state, ctx, start, frame) { return base.step(state, visualContext(ctx), start, frame); },
+        // The direct preview view is already in audible sample time. Do not
+        // apply speaker latency again, or switch the state's context identity.
+        ...(typeof base.stepAudible === 'function' ? {
+          stepAudible(state, ctx, start, frame) {
+            const view = visualContext(ctx);
+            return view !== ctx
+              ? base.step(state, view, start, frame)
+              : base.stepAudible(state, ctx, start, frame);
+          }
+        } : {})
       });
     };
     installPreviewClock();
