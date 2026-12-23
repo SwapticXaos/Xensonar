@@ -1,0 +1,67 @@
+name: build-parity-diagnostics
+on:
+  push:
+    branches: ['diagnostics/build-parity-20261223']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/slim
+      - name: Locate tracked Snap packaging
+        run: |
+          git ls-files | grep -Ei '(^|/)(snap|snapcraft)(/|[._-])|\.snap$' || true
+      - name: Reproduce both build paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parity-evidence
+          cp index.html parity-evidence/committed.html
+          node tools/build.cjs
+          cp index.html parity-evidence/node.html
+          python3 tools/build.py
+          cp index.html parity-evidence/python.html
+          sha256sum parity-evidence/*.html
+      - name: Report differences without modifying source
+        run: |
+          python3 - <<'PY' | tee parity-evidence/comparison.txt
+          from pathlib import Path
+          import difflib, hashlib
+          root = Path('parity-evidence')
+          def compare(a, b):
+              x, y = (root / a).read_bytes(), (root / b).read_bytes()
+              print(f'{a} vs {b}: equal={x == y}, bytes={len(x)}/{len(y)}')
+              if x == y:
+                  return True
+              first = next((i for i, (p, q) in enumerate(zip(x,y)) if p != q), min(len(x), len(y)))
+              print(f'first differing byte: {first}')
+              for label, blob in [(a,x),(b,y)]:
+                  print(label, repr(blob[max(0,first-100):first+200].decode('utf-8','replace')))
+              xl, yl = x.splitlines(), y.splitlines()
+              hashes = lambda lines: [hashlib.sha256(line).digest() for line in lines]
+              changes = [op for op in difflib.SequenceMatcher(None,hashes(xl),hashes(yl),autojunk=True).get_opcodes() if op[0] != 'equal']
+              print('changed line ranges:',len(changes))
+              for op,i,j,k,l in changes[:30]:
+                  print(op, 'old',i+1,j,'new',k+1,l)
+              return False
+          compare('node.html','python.html')
+          compare('committed.html','node.html')
+          compare('committed.html','python.html')
+          PY
+      - name: Preserve build comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-parity-evidence
+          path: parity-evidence/
+          retention-days: 7
+      - name: Enforce parity
+        run: |
+          cmp parity-evidence/node.html parity-evidence/python.html
+          cmp parity-evidence/committed.html parity-evidence/python.html
