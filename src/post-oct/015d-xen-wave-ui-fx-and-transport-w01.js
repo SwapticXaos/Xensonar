@@ -1675,7 +1675,7 @@
   const ctx=this.audioContext,vc=globalThis.__XenVisualClock;
   let clock;
   if(vc&&t.vclk){
-   clock=vc.step(t.vclk,ctx,t.startAudioTime,rafMs);
+   clock=typeof vc.stepAudible==='function'?vc.stepAudible(t.vclk,ctx,t.startAudioTime,rafMs):vc.step(t.vclk,ctx,t.startAudioTime,rafMs);
   }else{
    const ctxNow=ctx.currentTime,ctxElapsed=Math.max(0,ctxNow-t.startAudioTime);
    const perfNow=(Number.isFinite(rafMs)?rafMs:performance.now())*.001;
