@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, clipboard, shell, screen, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, clipboard, shell, screen, powerSaveBlocker, session } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const https = require('https');
@@ -36,6 +36,7 @@ const {
   acquireUpdateLock,
   releaseUpdateLock
 } = require('./updater_core.js');
+const libraryVault = require('./library_vault.js');
 
 const IS_SELFTEST = Boolean(process.env.XEN_DESKTOP_SELFTEST);
 const IS_SNAP = Boolean(process.env.SNAP && process.env.SNAP_NAME);
@@ -1292,6 +1293,138 @@ ipcMain.handle('xen-shell-call', async (_event, { name, params }) => {
   if (name === 'xenUpdateApply') {
     return applyDeltaUpdate();
   }
+  if (name === 'xenLibraryInfo') {
+    const defaultDir = getDefaultLibraryDir();
+    const libDir = getActiveLibraryDir();
+    if (!IS_SELFTEST) {
+      try { libraryVault.ensureLibraryLayout(libDir); } catch (_) {}
+    }
+    return libraryVault.getLibraryStatus({
+      libraryDir: libDir,
+      defaultLibraryDir: defaultDir,
+      manifestPath: libraryManifestPath,
+      manifest: getLibraryManifest(libDir),
+      isSnap: IS_SNAP
+    });
+  }
+  if (name === 'xenLibraryOpen') {
+    const libDir = getActiveLibraryDir();
+    const rel = String(a[0] || '').trim();
+    if (rel) {
+      const target = path.resolve(libDir, rel);
+      if (libraryVault.isInsideDir(libDir, target) && fs.existsSync(target)) {
+        shell.showItemInFolder(target);
+        return true;
+      }
+    }
+    try { libraryVault.ensureLibraryLayout(libDir); } catch (_) {}
+    const errMsg = await shell.openPath(libDir);
+    return !errMsg;
+  }
+  if (name === 'xenLibraryChooseDir') {
+    const currentDir = getActiveLibraryDir();
+    const res = await dialog.showOpenDialog(mainWindow || undefined, {
+      title: 'Choose XenSonar Library Folder',
+      defaultPath: fs.existsSync(currentDir) ? currentDir : libraryVault.resolveRealHomeDir(process.env),
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (res.canceled || !res.filePaths || !res.filePaths[0]) {
+      return null;
+    }
+    const chosen = path.resolve(res.filePaths[0]);
+    const prefs = readJsonSafe(settingsPath, {});
+    prefs.libraryDir = chosen;
+    writeJsonSafe(settingsPath, prefs);
+    try { libraryVault.ensureLibraryLayout(chosen); } catch (_) {}
+    const m = getLibraryManifest(chosen);
+    return libraryVault.getLibraryStatus({
+      libraryDir: chosen,
+      defaultLibraryDir: getDefaultLibraryDir(),
+      manifestPath: libraryManifestPath,
+      manifest: m,
+      isSnap: IS_SNAP
+    });
+  }
+  if (name === 'xenLibraryPlanSync') {
+    const libDir = getActiveLibraryDir();
+    const m = getLibraryManifest(libDir);
+    const hasTracked = Object.keys(m.items || {}).length > 0;
+    // Only auto-create the root folder when empty; if tracked items exist and root vanished,
+    // detectExternalChanges() returns rootMissing=true so nothing is deleted from IndexedDB.
+    if (!fs.existsSync(libDir) && !hasTracked && !IS_SELFTEST) {
+      try { libraryVault.ensureLibraryLayout(libDir); } catch (_) {}
+    } else if (fs.existsSync(libDir) && !IS_SELFTEST) {
+      try { libraryVault.ensureLibraryLayout(libDir); } catch (_) {}
+    }
+    const ext = libraryVault.detectExternalChanges({ libraryDir: libDir, manifest: m });
+    return {
+      ok: true,
+      libraryDir: libDir,
+      rootMissing: ext.rootMissing,
+      manifestItems: m.items,
+      externallyDeleted: ext.externallyDeleted,
+      needRestore: ext.needRestore,
+      externalAudioFiles: ext.externalAudioFiles
+    };
+  }
+  if (name === 'xenLibraryWriteItem') {
+    const libDir = getActiveLibraryDir();
+    const m = getLibraryManifest(libDir);
+    const item = a[0] && typeof a[0] === 'object' ? a[0] : null;
+    const payload = a[1];
+    try {
+      const res = libraryVault.writeVaultItem({ libraryDir: libDir, manifest: m, item, payload });
+      return Object.assign({ ok: true }, res);
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  }
+  if (name === 'xenLibraryWriteChunk') {
+    const libDir = getActiveLibraryDir();
+    const m = getLibraryManifest(libDir);
+    const action = String(a[0] || '');
+    const payload = a[1] && typeof a[1] === 'object' ? a[1] : {};
+    try {
+      if (action === 'begin') {
+        return libraryVault.beginStreamItem({ libraryDir: libDir, item: payload.item });
+      }
+      if (action === 'chunk') {
+        return libraryVault.appendStreamChunk({ streamId: payload.streamId, chunk: payload.chunk });
+      }
+      if (action === 'commit') {
+        return libraryVault.commitStreamItem({ streamId: payload.streamId, manifest: m });
+      }
+      if (action === 'abort') {
+        return libraryVault.abortStreamItem({ streamId: payload.streamId });
+      }
+      return { ok: false, error: `Unknown stream action: ${action}` };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+  }
+  if (name === 'xenLibraryRemoveItems') {
+    const libDir = getActiveLibraryDir();
+    const m = getLibraryManifest(libDir);
+    const itemKeys = Array.isArray(a[0]) ? a[0] : [];
+    const res = libraryVault.removeVaultItems({ libraryDir: libDir, manifest: m, itemKeys });
+    return { ok: true, removed: res.removed };
+  }
+  if (name === 'xenLibraryCommitSync') {
+    const libDir = getActiveLibraryDir();
+    const m = getLibraryManifest(libDir);
+    try {
+      libraryVault.saveManifest(libraryManifestPath, m);
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
+    return Object.assign({ ok: true }, libraryVault.getLibraryStatus({
+      libraryDir: libDir,
+      defaultLibraryDir: getDefaultLibraryDir(),
+      manifestPath: libraryManifestPath,
+      manifest: m,
+      isSnap: IS_SNAP
+    }));
+  }
   if (name === 'xenRestart') {
     relaunchXenSonar().catch(() => app.exit(0));
     return true;
@@ -1314,6 +1447,44 @@ ipcMain.handle('xen-shell-call', async (_event, { name, params }) => {
   return undefined;
 });
 
+const libraryManifestPath = path.join(dataDir, 'library-sync-manifest.json');
+let cachedLibraryManifest = null;
+
+function getDefaultLibraryDir() {
+  return libraryVault.resolveLibraryDir({ prefs: {}, env: process.env });
+}
+
+function getActiveLibraryDir() {
+  const prefs = readJsonSafe(settingsPath, {});
+  return libraryVault.resolveLibraryDir({ prefs, env: process.env });
+}
+
+function getLibraryManifest(libraryDir) {
+  if (!cachedLibraryManifest) {
+    cachedLibraryManifest = libraryVault.loadManifest(libraryManifestPath, libraryDir);
+  }
+  return cachedLibraryManifest;
+}
+
+function configurePersistentStoragePermission() {
+  if (!session || !session.defaultSession) return;
+  try {
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+      if (permission === 'persistent-storage') {
+        callback(true);
+        return;
+      }
+      callback(true);
+    });
+    if (typeof session.defaultSession.setPermissionCheckHandler === 'function') {
+      session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+        if (permission === 'persistent-storage') return true;
+        return true;
+      });
+    }
+  } catch (_) {}
+}
+
 ipcMain.handle('xen-save-file', async (_event, { name, bytes, headers }) => {
   const safeName = sanitizeFileName(name);
   const buf = Buffer.from(bytes || []);
@@ -1323,7 +1494,18 @@ ipcMain.handle('xen-save-file', async (_event, { name, bytes, headers }) => {
   }
   const prefs = readJsonSafe(settingsPath, {});
   const downloadsDir = app.getPath('downloads');
-  const startDir = prefs.lastSaveDir && fs.existsSync(prefs.lastSaveDir) ? prefs.lastSaveDir : downloadsDir;
+  const exportsDir = path.join(getActiveLibraryDir(), 'Exports');
+  let startDir = downloadsDir;
+  if (prefs.lastSaveDir && fs.existsSync(prefs.lastSaveDir)) {
+    startDir = prefs.lastSaveDir;
+  } else {
+    try {
+      fs.mkdirSync(exportsDir, { recursive: true });
+      startDir = exportsDir;
+    } catch (_) {
+      startDir = downloadsDir;
+    }
+  }
   const ext = path.extname(safeName).replace(/^\./, '');
   const filters = ext ? [{ name: ext.toUpperCase() + ' file', extensions: [ext] }, { name: 'All Files', extensions: ['*'] }] : undefined;
   const res = await dialog.showSaveDialog(mainWindow || undefined, {
@@ -1363,6 +1545,7 @@ let appNapBlockerId = -1;
 
 app.on('before-quit', () => {
   quitting = true;
+  libraryVault.abortAllStreams();
   if (appNapBlockerId >= 0 && powerSaveBlocker && powerSaveBlocker.isStarted(appNapBlockerId)) {
     try { powerSaveBlocker.stop(appNapBlockerId); } catch (_) {}
     appNapBlockerId = -1;
@@ -1372,12 +1555,14 @@ app.on('before-quit', () => {
 
 app.on('window-all-closed', () => {
   quitting = true;
+  libraryVault.abortAllStreams();
   stopEngine();
   app.quit();
 });
 
 app.whenReady().then(async () => {
   if (!singleInstanceOk) return;
+  configurePersistentStoragePermission();
   if (!IS_SELFTEST) {
     cleanupOrphanedDeltaStageDirs();
     lastUpdateBootOutcome = consumeLastRollbackNotice();

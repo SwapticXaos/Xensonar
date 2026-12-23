@@ -190,6 +190,7 @@
         "src/startup/02_runtime_hygiene.js",
         "src/package_station/02_export_selection.js",
         "src/package_station/00_lazy_boot.js",
+        "src/package_station/03_desktop_library_sync.js",
         "src/startup/01_cold_browser_check.js",
         "src/contracts/01_asset_contract.js",
         "src/contracts/02_asset_resolution.js",

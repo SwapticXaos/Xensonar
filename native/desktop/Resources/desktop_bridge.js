@@ -854,6 +854,17 @@
       onApplied: fn => on('updateApplied', fn),
       onRolledBack: fn => on('updateRolledBack', fn)
     }),
+    /* Desktop Library Vault: visible ~/XenSonar folder mirroring Auge categories */
+    library: Object.freeze({
+      info: () => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryInfo') : Promise.resolve(null),
+      openFolder: (relPath = '') => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryOpen', String(relPath || '')) : Promise.resolve(false),
+      chooseFolder: () => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryChooseDir') : Promise.resolve(null),
+      planSync: () => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryPlanSync') : Promise.resolve(null),
+      writeItem: (item, payload) => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryWriteItem', item, payload) : Promise.resolve(null),
+      writeChunk: (action, payload) => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryWriteChunk', action, payload) : Promise.resolve(null),
+      removeItems: (itemKeys) => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryRemoveItems', Array.isArray(itemKeys) ? itemKeys : []) : Promise.resolve(null),
+      commitSync: () => window.__xenDesktopRuntime === 'electron' ? call('xenLibraryCommitSync') : Promise.resolve(null)
+    }),
     /* DESKTOP-GFX-01 (Linux): web view drawing ("auto" | "gpu" | "cpu"); { available, saved, gpu, renderNode } */
     drawing: mode => call('xenDrawing', mode || ''),
     /* native JUCE audio device buffer size in frames (live switch, no restart; 0 = query) */

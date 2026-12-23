@@ -212,9 +212,9 @@ function __XenWindowControls(){
   b("fullscreen",fs?"\u2922":"\u26f6",fs?"Restore resizable window (F11)":"Fullscreen (F11)",()=>act("fullscreen"),"hover:bg-neutral-800"),
   b("close","\u00d7","Close XenSonar",()=>act("close"),"hover:bg-red-800 hover:border-red-500")]})}
 function __XenDesktopMenu(){
- const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updApplied,setUpdApplied]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.upgraded?bo:null}),[updRolledBack,setUpdRolledBack]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.rolledBack?bo:null}),[updChecking,setUpdChecking]=P.useState(!1);
+ const D=window.__XenDesktop,[open,setOpen]=P.useState(!1),[route,setRoute]=P.useState(()=>!!D.routeToNative?.()),[wa,setWa]=P.useState(null),[nb,setNb]=P.useState(null),[bk,setBk]=P.useState(null),[di,setDi]=P.useState(null),[ns,setNs]=P.useState(null),[dr,setDr]=P.useState(null),[libInfo,setLibInfo]=P.useState(null),[libSyncing,setLibSyncing]=P.useState(!1),[at,setAt]=P.useState(null),[upd,setUpd]=P.useState(null),[updProg,setUpdProg]=P.useState(null),[updApplied,setUpdApplied]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.upgraded?bo:null}),[updRolledBack,setUpdRolledBack]=P.useState(()=>{const bo=D.update?.bootOutcome?.();return bo&&bo.rolledBack?bo:null}),[updChecking,setUpdChecking]=P.useState(!1);
  const btnRef=P.useRef(null),panelRef=P.useRef(null);
- P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offA=D.update?.onAvailable?.(u=>u&&setUpd(u));const offOk=D.update?.onApplied?.(a=>a&&setUpdApplied(a));const offRb=D.update?.onRolledBack?.(r=>r&&setUpdRolledBack(r));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));return()=>{offP?.();offA?.();offOk?.();offRb?.();offW?.()}},[]);
+ P.useEffect(()=>{Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});const offP=D.update?.onProgress?.(p=>p&&setUpdProg(p));const offA=D.update?.onAvailable?.(u=>u&&setUpd(u));const offOk=D.update?.onApplied?.(a=>a&&setUpdApplied(a));const offRb=D.update?.onRolledBack?.(r=>r&&setUpdRolledBack(r));const offW=D.onWebAudioChanged?.(w=>w&&setWa(w));const offLib=globalThis.__XenDesktopLibrarySync?.subscribe?.(s=>{setLibSyncing(!!s.syncing);if(s.info)setLibInfo(s.info)});return()=>{offP?.();offA?.();offOk?.();offRb?.();offW?.();offLib?.()}},[]);
  P.useEffect(()=>{if(!open)return;const out=ev=>{if(!panelRef.current?.contains(ev.target)&&!btnRef.current?.contains(ev.target))setOpen(!1)};
   const key=ev=>{if(ev.key==="Escape")setOpen(!1)};document.addEventListener("pointerdown",out,!0);document.addEventListener("keydown",key);
   return()=>{document.removeEventListener("pointerdown",out,!0);document.removeEventListener("keydown",key)}},[open]);
@@ -225,6 +225,7 @@ function __XenDesktopMenu(){
   Promise.resolve(D.info?.()).then(v=>v&&setDi(v)).catch(()=>{});
   Promise.resolve(D.rack?.state?.()).then(v=>v&&setNs(v)).catch(()=>{});
   Promise.resolve(D.drawing?.()).then(v=>v&&setDr(v)).catch(()=>{});
+  Promise.resolve(D.library?.info?.()).then(v=>v&&setLibInfo(v)).catch(()=>{});
  };
  const toggle=()=>{const r=btnRef.current?.getBoundingClientRect();if(r)setAt({left:Math.max(12,Math.min(r.left,window.innerWidth-362)),top:r.bottom+8});
   setOpen(o=>!o);refreshStatus()};
@@ -319,6 +320,14 @@ function __XenDesktopMenu(){
     ?"Check: the web view plays through XenSonar's short-buffer output ("+wa.confirmedSink+")."
     :"Check: no sound played through XenSonar's short-buffer output since the start yet. Play a note and open this menu again; if this stays, the web view uses the system's slower output."):null,
    waNeedsRestart?h("button",{type:"button","data-xen-restart-buffer":"",onClick:()=>D.restart(),style:{marginTop:6,padding:"5px 10px",borderRadius:6,border:"1px solid #a78bfa",color:"#ede9fe"}},"Restart XenSonar now"):null):null,
+  isChromiumShell&&D.library?h("div",{"data-xen-desktop-library":"true"},
+   h("div",{style:sec},"Library Folder"),
+   h("div",{style:{padding:"6px 8px",borderRadius:6,border:"1px solid #374151",background:"rgba(16,185,129,.06)",color:"#cbd5e1",fontSize:11}},
+    h("div",{style:{fontWeight:600,color:"#ecfdf5",wordBreak:"break-all"}},libInfo?.path||"~/XenSonar"),
+    h("div",{style:{color:"#9ca3af",marginTop:2}},(libInfo?((libInfo.trackedCount||0)+" files"+(libInfo.diskFreeBytes!=null?" · "+Math.round(libInfo.diskFreeBytes/1073741824*10)/10+" GB free":"")):"Projects, Audio-Material, Instruments, Settings, Exports")),
+    h("div",{style:{display:"flex",gap:6,marginTop:6}},
+     h("button",{type:"button","data-xen-desktop-library-open":"true",onClick:()=>D.library.openFolder?.(""),style:{flex:1,padding:"4px 6px",borderRadius:5,border:"1px solid #10b981",color:"#d1fae5",fontSize:11}},"Open XenSonar Folder"),
+     h("button",{type:"button","data-xen-desktop-library-sync":"true",disabled:libSyncing,onClick:()=>globalThis.__XenDesktopLibrarySync?.syncNow?.({reason:"menu-manual",reconcileExternal:!0}),style:{padding:"4px 8px",borderRadius:5,border:"1px solid #374151",color:"#e5e7eb",fontSize:11}},libSyncing?"Syncing…":"Sync now")))):null,
   isChromiumShell&&isSnapEdition?h("div",{"data-xen-snap-updates":"true"},
    h("div",{style:sec},"Updates (Ubuntu App Center)"),
    h("div",{style:{color:"#cbd5e1",fontSize:11,padding:"6px 8px",borderRadius:6,border:"1px solid rgba(167,139,250,.4)",background:"rgba(167,139,250,.08)"}},

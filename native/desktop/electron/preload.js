@@ -38,7 +38,15 @@ const SHELL_LOCAL_RPCS = new Set([
   'xenSelfTest',
   'xenWebAudio',
   'xenUpdateCheck',
-  'xenUpdateApply'
+  'xenUpdateApply',
+  'xenLibraryInfo',
+  'xenLibraryOpen',
+  'xenLibraryChooseDir',
+  'xenLibraryPlanSync',
+  'xenLibraryWriteItem',
+  'xenLibraryWriteChunk',
+  'xenLibraryRemoveItems',
+  'xenLibraryCommitSync'
 ]);
 
 const eventListeners = new Map();
