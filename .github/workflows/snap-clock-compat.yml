@@ -25,3 +25,5 @@ jobs:
         env:
           XEN_CLOCK_SOURCE: ai-clock-reference/src/startup/02_runtime_hygiene.js
         run: node --test tests/desktop_audible_clock_compat.test.cjs
+      - name: Integrated shared clock with candidate adapter
+        run: node --test tests/desktop_audible_clock_compat.test.cjs
