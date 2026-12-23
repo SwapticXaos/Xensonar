@@ -516,3 +516,66 @@ jobs:
     uses: ./.github/workflows/ubuntu-snap.yml
     with:
       desktop_run: ${{ github.run_id }}
+
+  snap-edge-publish:
+    # Only the trusted distribution branch can upload. PRs and preview branches cannot.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/distribution/ubuntu-snap-integration'
+    needs: [linux, windows, macos, snap-electron-candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    concurrency:
+      group: xensonar-snap-edge-publish
+      cancel-in-progress: false
+    steps:
+      - name: Require successful build-check for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/build-check.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=100"
+          for attempt in $(seq 1 80); do
+            state=$(gh api "$endpoint" --jq '[.workflow_runs[] | select(.head_sha == env.GITHUB_SHA)] | sort_by(.id) | last | if . == null then "missing" elif .status == "completed" then .conclusion else .status end')
+            case "$state" in
+              success) exit 0 ;;
+              failure|cancelled|timed_out|action_required|skipped|neutral|stale|startup_failure) echo "::error::build-check: $state"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo '::error::No successful build-check for this commit before timeout'
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: xensonar-snap-preview-amd64
+          path: snap-artifact
+      - name: Verify the exact tested artifact and current branch head
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/distribution/ubuntu-snap-integration" --jq '.object.sha')
+          [[ "$head" == "$GITHUB_SHA" ]]
+          cd snap-artifact
+          sha256sum -c snap-sha256.txt
+          grep -Fx "Run head $GITHUB_SHA" snap-build-source.txt
+          grep -Fx "Built revision $GITHUB_SHA" snap-build-source.txt
+          shopt -s nullglob
+          packages=(./*.snap)
+          [[ ${#packages[@]} == 1 ]]
+          printf 'snap=snap-artifact/%s\n' "${packages[0]#./}" >> "$GITHUB_OUTPUT"
+      - name: Record dry-run while visual acceptance remains pending
+        if: vars.XENSONAR_AUTO_EDGE != 'true'
+        run: echo 'Snap release gates passed; automatic edge publishing is disabled until visual acceptance.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the verified Snap to edge
+        if: vars.XENSONAR_AUTO_EDGE == 'true'
+        uses: canonical/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.verified.outputs.snap }}
+          release: edge
