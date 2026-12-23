@@ -164,11 +164,13 @@ function fromPreset(id,origin,name){const pr=PRESETS.find(x=>x.id===id);if(!pr)f
 /* ---------- Plan library (own DB; schema-independent from Hold Pattern Memory) ---------- */
 let opening=null;
 function open(){if(opening)return opening;
- opening=new Promise((resolve,reject)=>{if(!globalThis.indexedDB){reject(Error('IndexedDB unavailable'));return}
-  let req;try{req=indexedDB.open(DB,1)}catch(e){reject(e);return}
-  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:'id'})};
-  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();opening=null};resolve(db)};
-  req.onerror=()=>reject(req.error||Error('Cannot open plan library'));req.onblocked=()=>reject(Error('Plan library blocked by another tab'));
+ opening=globalThis.__XenIDB.open(DB,1,{
+  idb:globalThis.indexedDB||null,
+  onUpgrade:db=>{if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE,{keyPath:'id'})},
+  onVersionChange:()=>{opening=null},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'Cannot open plan library',
+  blockedMessage:'Plan library blocked by another tab'
  }).catch(e=>{opening=null;throw e});return opening}
 async function run(mode,op){const db=await open();return new Promise((resolve,reject)=>{let result,error=null;
  const tx=db.transaction(STORE,mode),store=tx.objectStore(STORE),r=store.getAll();

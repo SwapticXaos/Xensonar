@@ -10,6 +10,7 @@ const corePath=path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-
 const layersPath=path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-layers-w01.js');
 const graphPath=path.join(__dirname,'..','src/post-oct/015d-xen-wave-material-graph-w01.js');
 
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(corePath,'utf8'))();
 new Function(fs.readFileSync(layersPath,'utf8'))();
 new Function(fs.readFileSync(graphPath,'utf8'))();

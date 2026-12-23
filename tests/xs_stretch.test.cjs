@@ -3,6 +3,7 @@
 // bass partials resolved (multi-resolution beats one 2048 window by far), attacks kept as exact copies without pre-echo,
 // a bass running under kicks gets no clicks from the attack handling, stereo image and mono compatibility kept.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015c-xen-stretch-w01.js'),'utf8'))();
 const X=globalThis.__XenStretch,SR=48000;
 const db20=v=>20*Math.log10(Math.max(1e-15,v)),db10=v=>10*Math.log10(Math.max(1e-30,v));

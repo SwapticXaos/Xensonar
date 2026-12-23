@@ -67,10 +67,10 @@ test('__XenFFT.hann supports periodic0, midpoint-periodic, and symmetric with se
     assert.ok(Math.abs(sym[i] - (0.5 - 0.5 * Math.cos(TAU * i / 63))) < 1e-15);
     assert.ok(Math.abs(mid[i] - (0.5 - 0.5 * Math.cos(TAU * (i + 0.5) / 64))) < 1e-15);
   }
-  assert.ok(ctx.__XenFFT.workerSource().includes("periodic === 'periodic0'"), 'workerSource exports periodic0 Hann support');
+  assert.match(ctx.__XenFFT.workerSource(), /periodic\s*===\s*['"]periodic0['"]/, 'workerSource exports periodic0 Hann support');
 });
 
-test('Extract Structure delegates FFT and Hann to canonical __XenFFT and matches standalone fallback', () => {
+test('Extract Structure delegates FFT and Hann exclusively to canonical __XenFFT on main thread and worker', () => {
   const sr = 24000;
   const len = 8192;
   const target = new Float32Array(len);
@@ -97,18 +97,20 @@ test('Extract Structure delegates FFT and Hann to canonical __XenFFT and matches
   assert.ok(fftCalls > 0, 'Extract Structure must delegate FFT calls to __XenFFT');
   assert.ok(hannCalls > 0, 'Extract Structure must delegate Hann windows to __XenFFT');
 
-  const ctxFallback = makeSandbox();
-  vm.runInContext(read('src/post-oct/015c-xen-wave-structure-w01.js'), ctxFallback, { filename: '015c-xen-wave-structure-w01.js' });
-  const resFallback = ctxFallback.__XenWaveStructureDSP.renderStructure([target.slice()], [bp.slice()], sr, opts);
+  // Worker prelude carries canonical __XenFFT and reproduces bit-identical output
+  const workerCtx = makeSandbox();
+  vm.runInContext(ctxWithFft.__XenWaveStructureDSP.workerSource(), workerCtx, { filename: 'structure-worker.js' });
+  assert.ok(workerCtx.__XenFFT && typeof workerCtx.__XenFFT.fft === 'function', 'workerSource injects canonical __XenFFT');
+  const resWorker = workerCtx.__XenWaveStructureDSP.factory().renderStructure([target.slice()], [bp.slice()], sr, opts);
 
-  assert.equal(resWithFft.channels[0].length, resFallback.channels[0].length);
+  assert.equal(resWithFft.channels[0].length, resWorker.channels[0].length);
   let maxDiff = 0;
   for (let i = 0; i < resWithFft.channels[0].length; i++) {
-    const d = Math.abs(resWithFft.channels[0][i] - resFallback.channels[0][i]);
+    const d = Math.abs(resWithFft.channels[0][i] - resWorker.channels[0][i]);
     if (d > maxDiff) maxDiff = d;
     assert.ok(Number.isFinite(resWithFft.channels[0][i]));
   }
-  assert.ok(maxDiff < 1e-5, `canonical __XenFFT output matches fallback (maxDiff=${maxDiff})`);
+  assert.ok(maxDiff < 1e-12, `worker __XenFFT output matches main thread (maxDiff=${maxDiff})`);
 });
 
 test('XS-Stretch delegates FFT to __XenFFT, injects __XenFFT into worker, and spawns via __XenWorker.spawn', async () => {

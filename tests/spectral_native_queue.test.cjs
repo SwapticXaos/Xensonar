@@ -47,6 +47,7 @@ function desktop() {
       });
     },
   };
+  sandbox.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/post-oct/015d-xen-wave-spectral-w01.js'), 'utf8'), sandbox);
   const spec = sandbox.__XenWaveSpectral;
   const asset = { sampleRate: 48000, monoSamples: new Float32Array(48000) };

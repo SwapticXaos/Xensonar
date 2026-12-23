@@ -211,6 +211,7 @@ function createSpaintHarness() {
   root.window = root;
   root.self = root;
   root.globalThis = root;
+  root.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.runInNewContext(readSpaintChunk(), root, { filename: 'spaint_chunk.js' });
   const sr = 48000;
   const frames = Math.round(sr * 1.0);

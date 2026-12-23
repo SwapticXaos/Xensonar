@@ -30,6 +30,7 @@ function loadSpaintEnv() {
   ctx.window = ctx;
   ctx.globalThis = ctx;
   ctx.self = ctx;
+  ctx.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.createContext(ctx);
   for (const rel of [
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',

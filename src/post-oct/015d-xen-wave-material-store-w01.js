@@ -127,62 +127,32 @@ function createMemoryAdapter(){
  };
 }
 
-/** Browser IndexedDB adapter using XenSonar's canonical __XenIDB helper when available. */
+/** Browser IndexedDB adapter delegating directly to XenSonar's canonical __XenIDB helper. */
 function createIdbAdapter(){
  let openTask=null;
+ const idbApi=()=>((root&&root.__XenIDB)||globalThis.__XenIDB);
  function openDb(){
   if(openTask)return openTask;
-  const openFn=()=>{
-   const attachClose=d=>{
-    if(d&&typeof d==='object'){
-     const prevClose=d.onclose;
-     d.onclose=ev=>{openTask=null;try{prevClose?.call(d,ev)}catch{}};
+  openTask=Promise.resolve().then(()=>idbApi().open(DB_NAME,DB_VERSION,{
+   idb:typeof indexedDB!=='undefined'?indexedDB:null,
+   onUpgrade:d=>{
+    for(const name of STORES){
+     if(!d.objectStoreNames.contains(name))d.createObjectStore(name);
     }
-    return d;
-   };
-   if(root&&root.__XenIDB&&typeof root.__XenIDB.open==='function'){
-    return root.__XenIDB.open(DB_NAME,DB_VERSION,{
-     onUpgrade:d=>{
-      for(const name of STORES){
-       if(!d.objectStoreNames.contains(name))d.createObjectStore(name);
-      }
-     },
-     onVersionChange:()=>{openTask=null},
-     unavailableMessage:'IndexedDB unavailable',
-     openErrorMessage:'Cannot open Material Graph storage',
-    }).then(attachClose);
-   }
-   return new Promise((resolve,reject)=>{
-    if(typeof indexedDB==='undefined'){reject(new Error('IndexedDB unavailable'));return}
-    const req=indexedDB.open(DB_NAME,DB_VERSION);
-    req.onupgradeneeded=()=>{
-     const d=req.result;
-     for(const name of STORES){
-      if(!d.objectStoreNames.contains(name))d.createObjectStore(name);
-     }
-    };
-    req.onsuccess=()=>{
-     const d=req.result;
-     d.onversionchange=()=>{try{d.close()}catch{}openTask=null};
-     resolve(attachClose(d));
-    };
-    req.onerror=()=>reject(req.error||new Error('Cannot open Material Graph storage'));
-   });
-  };
-  openTask=Promise.resolve().then(openFn).catch(err=>{openTask=null;throw err});
+   },
+   onVersionChange:()=>{openTask=null},
+   onClose:()=>{openTask=null},
+   unavailableMessage:'IndexedDB unavailable',
+   openErrorMessage:'Cannot open Material Graph storage',
+  })).catch(err=>{openTask=null;throw err});
   return openTask;
  }
  async function tx(store,mode,fn){
   const runOnce=async()=>{
    const d=await openDb();
-   return new Promise((resolve,reject)=>{
-    const t=d.transaction(store,mode);
-    const s=t.objectStore(store);
-    let out;
-    try{fn(s,v=>{out=v})}catch(err){try{t.abort()}catch{}reject(err);return}
-    t.oncomplete=()=>resolve(out);
-    t.onerror=()=>reject(t.error||new Error('Material Graph storage transaction failed'));
-    t.onabort=()=>reject(t.error||new Error('Material Graph storage transaction aborted'));
+   return idbApi().tx(d,store,mode,(t,set)=>fn(t.objectStore(store),set),{
+    errorMessage:'Material Graph storage transaction failed',
+    abortMessage:'Material Graph storage transaction aborted',
    });
   };
   try{

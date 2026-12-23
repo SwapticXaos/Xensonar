@@ -19,23 +19,17 @@ async function hash(value){
 }
 function open(){
  if(dbPromise)return dbPromise;
- dbPromise=new Promise((resolve,reject)=>{
-  if(!globalThis.indexedDB){reject(Error('IndexedDB unavailable'));return}
-  let request;
-  try{request=indexedDB.open(DB,SCHEMA)}catch(e){reject(e);return}
-  request.onupgradeneeded=()=>{
-   const db=request.result;
+ dbPromise=globalThis.__XenIDB.open(DB,SCHEMA,{
+  idb:globalThis.indexedDB||null,
+  onUpgrade:db=>{
    for(const name of ['projects','instruments','working','control'])
     if(!db.objectStoreNames.contains(name))db.createObjectStore(name,{keyPath:'id'});
-  };
-  request.onsuccess=()=>{
-   const db=request.result;
-   db.onversionchange=()=>{db.close();dbPromise=null;state='blocked';error='Database upgraded in another tab'};
-   resolve(db);
-  };
-  request.onerror=()=>{dbPromise=null;reject(request.error||Error('IndexedDB open failed'))};
-  request.onblocked=()=>{dbPromise=null;reject(Error('IndexedDB upgrade blocked by another tab'))};
- });
+  },
+  onVersionChange:()=>{dbPromise=null;state='blocked';error='Database upgraded in another tab'},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'IndexedDB open failed',
+  blockedMessage:'IndexedDB upgrade blocked by another tab'
+ }).catch(e=>{dbPromise=null;throw e});
  return dbPromise;
 }
 function transaction(db,stores,mode,run){

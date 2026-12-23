@@ -2270,39 +2270,17 @@ function Qhe() {
   return typeof indexedDB < "u";
 }
 function NS(e) {
-  return new Promise((resolve, reject) => {
-    if (!Qhe()) {
-      reject(qhe());
-      return;
-    }
-    let settled = false;
-    const request = indexedDB.open(e.dbName, e.version ?? 1);
-    request.onupgradeneeded = () => {
-      const db = request.result;
+  return globalThis.__XenIDB.open(e.dbName, e.version ?? 1, {
+    idb: Qhe() ? indexedDB : null,
+    onUpgrade: (db) => {
       e.upgrade?.(db);
       if (!db.objectStoreNames.contains(e.storeName))
         db.createObjectStore(e.storeName, { keyPath: e.keyPath ?? "id" });
-    };
-    request.onblocked = () => {
-      settled = true;
-      const error = new Error("Persistent storage is blocked by another open version.");
-      error.name = "BlockedError";
-      reject(error);
-    };
-    request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => db.close();
-      if (settled) {
-        db.close();
-        return;
-      }
-      settled = true;
-      resolve(db);
-    };
-    request.onerror = () => {
-      settled = true;
-      reject(request.error ?? new Error(e.openErrorMessage ?? "Failed to open IndexedDB"));
-    };
+    },
+    unavailableMessage: "IndexedDB not available",
+    openErrorMessage: e.openErrorMessage ?? "Failed to open IndexedDB",
+    blockedMessage: "Persistent storage is blocked by another open version.",
+    blockedErrorName: "BlockedError"
   });
 }
 /* Request success precedes durable commit. Own the connection through the

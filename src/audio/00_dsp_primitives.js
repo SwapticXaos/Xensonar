@@ -562,16 +562,20 @@
   }
   const __XenCurves = Object.freeze({ tanh: tanhCurve });
 
-  /* WAVE-5: Canonical IndexedDB opener ensuring uniform onblocked + onversionchange
-     handling across all stores so multi-tab schema upgrades never deadlock Promises. */
+  /* WAVE-5 / CONSOLIDATION: Canonical IndexedDB opener + transaction runner ensuring
+     uniform onblocked + onversionchange + abort handling across all stores so multi-tab
+     schema upgrades never deadlock Promises. */
   function openIdb(name, version, options = {}) {
     const {
       idb = typeof indexedDB !== "undefined" ? indexedDB : null,
       onUpgrade = null,
       onVersionChange = null,
+      onBlocked = null,
+      onClose = null,
       unavailableMessage = "IndexedDB unavailable.",
       openErrorMessage = "Failed to open IndexedDB.",
       blockedMessage = "IndexedDB upgrade blocked by another tab.",
+      blockedErrorName = null,
       timeoutMs = 0
     } = options || {};
     return new Promise((resolve, reject) => {
@@ -604,13 +608,25 @@
       if (typeof onUpgrade === "function") {
         req.onupgradeneeded = (event) => {
           try {
-            onUpgrade(req.result, event);
+            onUpgrade(req.result, event, req.transaction);
           } catch (error) {
             done(error);
           }
         };
       }
-      req.onblocked = () => done(new Error(blockedMessage));
+      req.onblocked = (event) => {
+        if (typeof onBlocked === "function") {
+          try {
+            if (onBlocked(event) === false) return;
+          } catch (error) {
+            done(error);
+            return;
+          }
+        }
+        const err = new Error(blockedMessage);
+        if (blockedErrorName) err.name = blockedErrorName;
+        done(err);
+      };
       req.onerror = () => done(req.error || new Error(openErrorMessage));
       req.onsuccess = () => {
         const db = req.result;
@@ -630,11 +646,67 @@
             } catch {}
           }
         };
+        if (typeof onClose === "function") {
+          const prevClose = db.onclose;
+          db.onclose = (event) => {
+            try {
+              onClose(db, event);
+            } catch {}
+            try {
+              prevClose?.call(db, event);
+            } catch {}
+          };
+        }
         done(null, db);
       };
     });
   }
-  const __XenIDB = Object.freeze({ open: openIdb });
+  function runIdbTx(db, stores, mode, run, options = {}) {
+    const {
+      errorMessage = "IndexedDB transaction failed.",
+      abortMessage = "IndexedDB transaction aborted."
+    } = options || {};
+    return new Promise((resolve, reject) => {
+      let tx = null,
+        result,
+        reason = null,
+        settled = false;
+      const finish = (err, value) => {
+        if (settled) return;
+        settled = true;
+        if (err) reject(err);
+        else resolve(value);
+      };
+      const abortWith = (err) => {
+        reason = err instanceof Error ? err : new Error(String(err || abortMessage));
+        try {
+          tx?.abort();
+        } catch {}
+      };
+      try {
+        tx = db.transaction(stores, mode);
+        tx.oncomplete = () => finish(null, result);
+        tx.onabort = () => finish(reason || tx.error || new Error(abortMessage));
+        tx.onerror = () => finish(reason || tx.error || new Error(errorMessage));
+        run(
+          tx,
+          (value) => {
+            result = value;
+          },
+          abortWith
+        );
+      } catch (err) {
+        reason = err;
+        if (tx) {
+          try {
+            tx.abort();
+          } catch {}
+        }
+        finish(err);
+      }
+    });
+  }
+  const __XenIDB = Object.freeze({ open: openIdb, tx: runIdbTx });
 
   /* ---------- 6. Resilient Audio / MP3 Decoder (__XenAudioDecode) ---------- */
   const MP3_SR = {

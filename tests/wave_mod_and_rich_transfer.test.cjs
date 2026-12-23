@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
+require(path.resolve(__dirname, '../src/audio/00_dsp_primitives.js'));
 const waveMod = require(path.resolve(__dirname, '../src/post-oct/015c-xen-wave-mod-w01.js'));
 const createRichTransferDSP = require(path.resolve(__dirname, '../src/forge/rich_transfer/01_rich_transfer_dsp.js'));
 const richDSP = createRichTransferDSP();

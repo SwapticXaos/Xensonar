@@ -343,6 +343,7 @@ test('Spectral queue: setPaused halts pumping, stale entries expire without seen
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
+  sandbox.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.runInContext(specSrc, vm.createContext(sandbox), { filename: '015d-xen-wave-spectral-w01.js' });
   const spec = sandbox.__XenWaveSpectral;
 

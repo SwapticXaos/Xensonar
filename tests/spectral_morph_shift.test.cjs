@@ -2,6 +2,7 @@
 // copied lobe anchored at the bin of the largest interpolated magnitude — up to ratio × its offset away from the frequency its phase runs
 // at (400 → 1600 Hz at 44.1 kHz: −5.8 dB, × 6: −18 dB). The copy is now centred on the target frequency.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-w01.js'),'utf8'))();
 const P=globalThis.__XenSpectralPaintCore;
 const level=(SR,src,to,lift)=>{

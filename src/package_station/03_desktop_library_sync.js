@@ -140,25 +140,22 @@ const __XenDesktopLibrarySync = (() => {
     return fallback;
   }
 
-  function readDatabaseValue(dbName, storeName, key) {
-    return new Promise((resolve, reject) => {
-      if (typeof indexedDB === 'undefined') { resolve(undefined); return; }
-      const req = indexedDB.open(dbName);
-      req.onerror = () => reject(req.error || Error('Cannot open ' + dbName));
-      req.onsuccess = () => {
-        const db = req.result;
-        try {
-          if (!db.objectStoreNames.contains(storeName)) { db.close(); resolve(undefined); return; }
-          const tx = db.transaction(storeName, 'readonly');
-          const g = tx.objectStore(storeName).get(key);
-          g.onsuccess = () => { const val = g.result; db.close(); resolve(val); };
-          g.onerror = () => { const err = g.error; db.close(); reject(err); };
-        } catch (err) {
-          try { db.close(); } catch {}
-          reject(err);
-        }
-      };
+  async function readDatabaseValue(dbName, storeName, key) {
+    if (typeof indexedDB === 'undefined') return undefined;
+    const db = await globalThis.__XenIDB.open(dbName, undefined, {
+      idb: indexedDB,
+      openErrorMessage: 'Cannot open ' + dbName,
     });
+    try {
+      if (!db.objectStoreNames.contains(storeName)) return undefined;
+      return await globalThis.__XenIDB.tx(db, storeName, 'readonly', (tx, set, abort) => {
+        const g = tx.objectStore(storeName).get(key);
+        g.onsuccess = () => set(g.result);
+        g.onerror = () => abort(g.error || Error('Cannot read ' + dbName + '/' + storeName));
+      });
+    } finally {
+      try { db.close(); } catch {}
+    }
   }
 
   function readLocalValue(row) {

@@ -38,18 +38,15 @@ async function snapshotLegacy(){
  validateList(projects);
  return {raw,hash:await digest(raw),projects};
 }
-function open(){return new Promise((resolve,reject)=>{
- if(typeof indexedDB==='undefined'){reject(Error('IndexedDB unavailable'));return}
- let settled=false,req;
- try{req=indexedDB.open(DB,VERSION)}catch(e){reject(e);return}
- req.onupgradeneeded=()=>{
-  const db=req.result;
+function open(){return globalThis.__XenIDB.open(DB,VERSION,{
+ idb:typeof indexedDB!=='undefined'?indexedDB:null,
+ onUpgrade:db=>{
   if(!db.objectStoreNames.contains(RECORDS))db.createObjectStore(RECORDS,{keyPath:'id'});
   if(!db.objectStoreNames.contains(CONTROL))db.createObjectStore(CONTROL,{keyPath:'id'});
- };
- req.onsuccess=()=>{if(!settled){settled=true;resolve(req.result)}};
- req.onerror=()=>{if(!settled){settled=true;reject(req.error||Error('IDB open error'))}};
- req.onblocked=()=>{if(!settled){settled=true;reject(Error('IDB upgrade blocked by other tab'))}};
+ },
+ unavailableMessage:'IndexedDB unavailable',
+ openErrorMessage:'IDB open error',
+ blockedMessage:'IDB upgrade blocked by other tab'
 })}
 async function openExisting(){
  if(typeof indexedDB==='undefined'||typeof indexedDB.databases!=='function')

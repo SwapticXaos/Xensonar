@@ -33,78 +33,24 @@
       return x;
     };
 
-    /* ---------- Built-in Radix-2 FFT (zero external deps in Worker & Node) ---------- */
-    const fftPlans = new Map();
-    function getPlan(N) {
-      let p = fftPlans.get(N);
-      if (p) return p;
-      const bits = Math.round(Math.log2(N));
-      const rev = new Uint32Array(N);
-      const cos = new Float64Array(N >> 1);
-      const sin = new Float64Array(N >> 1);
-      for (let i = 0; i < N; i++) {
-        let r = 0;
-        for (let b = 0; b < bits; b++) r = (r << 1) | ((i >> b) & 1);
-        rev[i] = r;
-      }
-      for (let k = 0; k < (N >> 1); k++) {
-        const ang = (TAU * k) / N;
-        cos[k] = Math.cos(ang);
-        sin[k] = Math.sin(ang);
-      }
-      p = { N, rev, cos, sin };
-      fftPlans.set(N, p);
-      return p;
+    /* ---------- Canonical FFT & Hann Window (delegated to __XenFFT) ---------- */
+    function fftApi() {
+      const f = globalThis.__XenFFT;
+      if (!f || typeof f.fft !== 'function') throw new Error('FFT engine (__XenFFT) is not available.');
+      return f;
     }
 
     function fftInPlace(re, im, N, inverse) {
-      if (typeof globalThis !== 'undefined' && globalThis.__XenFFT && typeof globalThis.__XenFFT.fft === 'function' && re.length === N && im.length === N) {
-        globalThis.__XenFFT.fft(re, im, !!inverse, true);
+      const api = fftApi();
+      if (re.length === N && im.length === N) {
+        api.fft(re, im, !!inverse, true);
         return;
       }
-      const { rev, cos, sin } = getPlan(N);
-      for (let i = 0; i < N; i++) {
-        const j = rev[i];
-        if (j > i) {
-          let t = re[i]; re[i] = re[j]; re[j] = t;
-          t = im[i]; im[i] = im[j]; im[j] = t;
-        }
-      }
-      const sgn = inverse ? 1 : -1;
-      for (let size = 2; size <= N; size <<= 1) {
-        const half = size >> 1;
-        const step = N / size;
-        for (let s = 0; s < N; s += size) {
-          for (let j = 0, k = 0; j < half; j++, k += step) {
-            const a = s + j;
-            const b = a + half;
-            const wr = cos[k];
-            const wi = sgn * sin[k];
-            const xr = re[b] * wr - im[b] * wi;
-            const xi = re[b] * wi + im[b] * wr;
-            re[b] = re[a] - xr;
-            im[b] = im[a] - xi;
-            re[a] += xr;
-            im[a] += xi;
-          }
-        }
-      }
-      if (inverse) {
-        const inv = 1 / N;
-        for (let i = 0; i < N; i++) {
-          re[i] *= inv;
-          im[i] *= inv;
-        }
-      }
+      api.fft(re.subarray(0, N), im.subarray(0, N), !!inverse, true);
     }
 
     function hannWindow(N) {
-      if (typeof globalThis !== 'undefined' && globalThis.__XenFFT && typeof globalThis.__XenFFT.hann === 'function') {
-        return globalThis.__XenFFT.hann(N, 'periodic0');
-      }
-      const w = new Float64Array(N);
-      for (let i = 0; i < N; i++) w[i] = 0.5 - 0.5 * Math.cos((TAU * i) / N);
-      return w;
+      return fftApi().hann(N, 'periodic0');
     }
 
     function hashUnit(a, b, c) {
@@ -2152,7 +2098,10 @@
     ...api,
     factory: createWaveStructure,
     workerSource() {
-      return 'globalThis.__XenWaveStructureDSP={factory:(' + createWaveStructure.toString() + ')};';
+      const fftPrelude = typeof globalThis.__XenFFT?.workerSource === 'function'
+        ? 'if(typeof globalThis.__XenFFT==="undefined"){' + globalThis.__XenFFT.workerSource() + '}\n'
+        : '';
+      return fftPrelude + 'globalThis.__XenWaveStructureDSP={factory:(' + createWaveStructure.toString() + ')};';
     }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

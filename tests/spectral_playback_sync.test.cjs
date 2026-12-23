@@ -122,6 +122,7 @@ function createHarness() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.self = sandbox;
+  sandbox.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
 
   const coreSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'post-oct', '015d-xen-wave-spaint-core-w01.js'), 'utf8');
   const paintSrc = require('./helpers/load_section.cjs').readSpaintMain();

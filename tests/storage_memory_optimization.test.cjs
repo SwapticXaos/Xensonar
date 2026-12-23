@@ -381,7 +381,9 @@ function makeSandbox(extra = {}) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   sandbox.globalThis = sandbox;
-  return vm.createContext(sandbox);
+  const ctx = vm.createContext(sandbox);
+  runSrc(ctx, 'src/audio/00_dsp_primitives.js');
+  return ctx;
 }
 
 function runSrc(ctx, relPath) {

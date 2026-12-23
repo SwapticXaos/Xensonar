@@ -22,30 +22,25 @@ function __xenM9ArchiveFactory(storage,metaStore,{idleDelay=950,batchSize=20,bat
  const canonicalSignature=()=>signature(storage.getItem(SOURCE));
  function open(){
   if(dbPromise)return dbPromise;
-  if(!globalThis.indexedDB)return Promise.reject(new Error('IndexedDB not available'));
-  dbPromise=new Promise((resolve,reject)=>{
-   const req=indexedDB.open(DB,1);
-   req.onupgradeneeded=()=>{
-    const db=req.result;
+  dbPromise=globalThis.__XenIDB.open(DB,1,{
+   idb:globalThis.indexedDB||null,
+   onUpgrade:db=>{
     for(const n of ['control','recordsA','recordsB','catalogA','catalogB'])
      if(!db.objectStoreNames.contains(n))db.createObjectStore(n,{keyPath:n==='control'?'key':'id'});
-   };
-   req.onerror=()=>reject(req.error??new Error('Archive sidecar unavailable'));
-   req.onblocked=()=>reject(new Error('Archive sidecar blocked'));
-   req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();dbPromise=null};resolve(db)};
+   },
+   onVersionChange:()=>{dbPromise=null},
+   unavailableMessage:'IndexedDB not available',
+   openErrorMessage:'Archive sidecar unavailable',
+   blockedMessage:'Archive sidecar blocked'
   }).catch(e=>{dbPromise=null;throw e});
   return dbPromise;
  }
- function tx(db,names,mode,work){return new Promise((resolve,reject)=>{
-  let done=false,transaction,result;
-  try{transaction=db.transaction(names,mode);
-   const fail=e=>{if(!done){done=true;reject(e)}};
-   transaction.oncomplete=()=>{if(!done){done=true;resolve(result)}};
-   transaction.onerror=()=>fail(transaction.error??new Error('Archive transaction failed'));
-   transaction.onabort=()=>fail(transaction.error??new Error('Archive transaction aborted'));
-   work(transaction,value=>{result=value});
-  }catch(e){if(transaction)try{transaction.abort()}catch{};if(!done){done=true;reject(e)}}
- })}
+ function tx(db,names,mode,work){
+  return globalThis.__XenIDB.tx(db,names,mode,(t,set)=>work(t,set),{
+   errorMessage:'Archive transaction failed',
+   abortMessage:'Archive transaction aborted'
+  });
+ }
  const read=(db,key)=>tx(db,['control'],'readonly',(t,result)=>{
   const r=t.objectStore('control').get(key);r.onsuccess=()=>result(r.result??null);
  });

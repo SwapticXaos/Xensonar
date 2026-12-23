@@ -91,6 +91,8 @@ function loadSpectralPaint(windowStub) {
     Event: class Event { constructor(type) { this.type = type; } },
   };
   ctx.window.document = ctx.document;
+  ctx.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
+  ctx.window.__XenFFT = ctx.__XenFFT;
   vm.runInNewContext(coreCode, ctx);
   vm.runInNewContext(code, ctx);
   return windowStub.__XenSpectralPaint;

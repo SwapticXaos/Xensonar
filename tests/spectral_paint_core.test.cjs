@@ -3,6 +3,7 @@
 // session borders stay continuous; L+R keeps the inter-channel phase difference; runtime for a 20 s stereo session.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
 // loaded in THIS realm (not a vm context): calls into another realm's Math are not inlined and would make the runtime check meaningless
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-w01.js'),'utf8'))();
 const P=globalThis.__XenSpectralPaintCore;
 const SR=48000;

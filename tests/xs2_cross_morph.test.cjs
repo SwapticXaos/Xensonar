@@ -16,6 +16,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015c-xen-stretch-w01.js'), 'utf8'))();
 new Function(fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-core-w01.js'), 'utf8'))();
 

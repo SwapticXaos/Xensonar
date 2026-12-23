@@ -1,5 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
+require('../src/audio/00_dsp_primitives.js');
 require('../src/post-oct/015c-xen-wave-structure-w01.js');
 const run=globalThis.__XenWaveStructureDSP.arrangeStructure,sr=48000;
 function line(notes,rate=sr,seconds=.24,offset=0){

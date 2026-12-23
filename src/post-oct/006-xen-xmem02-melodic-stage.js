@@ -29,16 +29,14 @@
  }
  async function open(){
   if(typeof indexedDB==='undefined')fail('IndexedDB not available');
-  return await new Promise((resolve,reject)=>{
-   let request;try{request=indexedDB.open(DB,1)}catch(e){reject(e);return}
-   request.onupgradeneeded=()=>{
-    const db=request.result;
+  return await globalThis.__XenIDB.open(DB,1,{
+   idb:indexedDB,
+   onUpgrade:db=>{
     if(!db.objectStoreNames.contains(CONTENT))db.createObjectStore(CONTENT,{keyPath:'ordinal'});
     if(!db.objectStoreNames.contains(CONTROL))db.createObjectStore(CONTROL,{keyPath:'id'});
-   };
-   request.onsuccess=()=>resolve(request.result);
-   request.onerror=()=>reject(request.error??Error('IndexedDB open failed'));
-   request.onblocked=()=>reject(Error('IndexedDB upgrade blocked by another tab'));
+   },
+   openErrorMessage:'IndexedDB open failed',
+   blockedMessage:'IndexedDB upgrade blocked by another tab'
   });
  }
  function txCommit(db,records,manifest){

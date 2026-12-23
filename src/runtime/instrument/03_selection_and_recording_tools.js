@@ -632,56 +632,49 @@ const hee = "xensonar-melodic-samples",
 let Mf = null;
 const BP = new Map();
 function gee() {
-  return typeof window > "u" || !("indexedDB" in window)
-    ? Promise.reject(new Error("IndexedDB not available"))
-    : Mf ||
-        ((Mf = new Promise((e, t) => {
-          const n = window.indexedDB.open(hee, fee);
-          ((n.onupgradeneeded = (r) => {
-            const a = n.result;
-            a.objectStoreNames.contains(by) || a.createObjectStore(by, { keyPath: "id" });
-            const o = n.transaction;
-            if (o) {
-              const i = o.objectStore(by);
-              if (r.oldVersion < 3) {
-                const s = i.openCursor();
-                s.onsuccess = () => {
-                  const l = s.result;
-                  if (!l) return;
-                  const c = l.value;
-                  (typeof c.tempoPitchLinked != "boolean" && (c.tempoPitchLinked = !0),
-                    "playbackDurationSec" in c || (c.playbackDurationSec = null),
-                    "baseHzSource" in c || (c.baseHzSource = c.baseHz != null ? "estimated" : null),
-                    "volumeEnvelope" in c || (c.volumeEnvelope = null),
-                    "pitchEnvelope" in c || (c.pitchEnvelope = null),
-                    l.update(c),
-                    l.continue());
-                };
-              }
-            }
-          }),
-            (n.onblocked = () => {
-              oee({
-                kind: "upgrade_blocked",
-                message:
-                  "Sample database is waiting for an upgrade: please close older Xensonar tabs and try again shortly."
-              });
-            }),
-            (n.onsuccess = () => {
-              const r = n.result;
-              ((r.onversionchange = () => {
-                try {
-                  r.close();
-                } catch {}
-                Mf = null;
-              }),
-                e(r));
-            }),
-            (n.onerror = () => {
-              ((Mf = null), t(n.error ?? new Error("IndexedDB open failed")));
-            }));
-        })),
-        Mf);
+  if (typeof window > "u" || !("indexedDB" in window))
+    return Promise.reject(new Error("IndexedDB not available"));
+  if (Mf) return Mf;
+  Mf = globalThis.__XenIDB
+    .open(hee, fee, {
+      idb: window.indexedDB,
+      onUpgrade: (a, r, o) => {
+        a.objectStoreNames.contains(by) || a.createObjectStore(by, { keyPath: "id" });
+        if (o && r.oldVersion < 3) {
+          const s = o.objectStore(by).openCursor();
+          s.onsuccess = () => {
+            const l = s.result;
+            if (!l) return;
+            const c = l.value;
+            (typeof c.tempoPitchLinked != "boolean" && (c.tempoPitchLinked = !0),
+              "playbackDurationSec" in c || (c.playbackDurationSec = null),
+              "baseHzSource" in c || (c.baseHzSource = c.baseHz != null ? "estimated" : null),
+              "volumeEnvelope" in c || (c.volumeEnvelope = null),
+              "pitchEnvelope" in c || (c.pitchEnvelope = null),
+              l.update(c),
+              l.continue());
+          };
+        }
+      },
+      onBlocked: () => {
+        oee({
+          kind: "upgrade_blocked",
+          message:
+            "Sample database is waiting for an upgrade: please close older Xensonar tabs and try again shortly."
+        });
+        return false;
+      },
+      onVersionChange: () => {
+        Mf = null;
+      },
+      unavailableMessage: "IndexedDB not available",
+      openErrorMessage: "IndexedDB open failed"
+    })
+    .catch((err) => {
+      Mf = null;
+      throw err;
+    });
+  return Mf;
 }
 function AS(e) {
   return gee().then((t) => t.transaction(by, e).objectStore(by));
@@ -882,27 +875,20 @@ function __xenM6EnsureListeners() {
 }
 function __xenM6OpenSidecar() {
   if (__xenM6Meta.sidecarOpen) return __xenM6Meta.sidecarOpen;
-  const attempt = new Promise((resolve, reject) => {
-    const req = window.indexedDB.open("xensonar-melodic-metadata-m6", 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
+  const attempt = globalThis.__XenIDB.open("xensonar-melodic-metadata-m6", 1, {
+    idb: typeof window !== "undefined" ? window.indexedDB : null,
+    onUpgrade: (db) => {
       if (!db.objectStoreNames.contains("entries"))
         db.createObjectStore("entries", { keyPath: "id" });
       if (!db.objectStoreNames.contains("control"))
         db.createObjectStore("control", { keyPath: "id" });
-    };
-    req.onsuccess = () => {
-      const db = req.result;
-      db.onversionchange = () => {
-        try {
-          db.close();
-        } catch {}
-        __xenM6Meta.sidecarOpen = null;
-      };
-      resolve(db);
-    };
-    req.onerror = () => reject(req.error ?? new Error("metadata-sidecar unavailable"));
-    req.onblocked = () => reject(new Error("metadata-sidecar blocked"));
+    },
+    onVersionChange: () => {
+      __xenM6Meta.sidecarOpen = null;
+    },
+    unavailableMessage: "metadata-sidecar unavailable",
+    openErrorMessage: "metadata-sidecar unavailable",
+    blockedMessage: "metadata-sidecar blocked"
   });
   __xenM6Meta.sidecarOpen = attempt.catch((err) => {
     __xenM6Meta.sidecarOpen = null;

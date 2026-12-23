@@ -5,6 +5,7 @@
 //  - a partial running through an attack (a bass under a kick) is not reset: no clicks from the attack handling
 //  - an Expand brush's steep ramp: the partial's frequency sits where its magnitude is (it used to cancel at N 8192)
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-w01.js'),'utf8'))();
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015c-xen-stretch-w01.js'),'utf8'))();
 const P=globalThis.__XenSpectralPaintCore,X=globalThis.__XenStretch,SR=48000,R=P.ROWS,span=Math.log(P.maxHz(SR)/P.MIN_HZ);

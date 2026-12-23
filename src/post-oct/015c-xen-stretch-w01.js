@@ -21,32 +21,13 @@
 (function(root){'use strict';
 function makeXenStretch(){
  const TAU=Math.PI*2;
- /* ---------- FFT: radix-2, in place, tables cached per size ---------- */
- const fftCache=new Map();
- function fftPlan(n){
-  let p=fftCache.get(n);if(p)return p;
-  const bits=Math.round(Math.log2(n)),rev=new Uint32Array(n),cos=new Float64Array(n/2),sin=new Float64Array(n/2);
-  for(let i=0;i<n;i++){let r=0;for(let b=0;b<bits;b++)r|=((i>>b)&1)<<(bits-1-b);rev[i]=r}
-  for(let i=0;i<n/2;i++){cos[i]=Math.cos(TAU*i/n);sin[i]=-Math.sin(TAU*i/n)}
-  p={n,rev,cos,sin};fftCache.set(n,p);return p;
- }
+ /* ---------- FFT: delegates directly to canonical __XenFFT ---------- */
  /** forward (sign −) complex FFT in place; inverse = conj trick by the caller */
  function fft(re,im,n){
-  if(typeof globalThis!=='undefined'&&globalThis.__XenFFT&&typeof globalThis.__XenFFT.fft==='function'&&re.length===n&&im.length===n){
-   globalThis.__XenFFT.fft(re,im,false);
-   return;
-  }
-  const {rev,cos,sin}=fftPlan(n);
-  for(let i=0;i<n;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
-  for(let size=2;size<=n;size<<=1){
-   const half=size>>1,step=n/size;
-   for(let s=0;s<n;s+=size){
-    for(let j=0,k=0;j<half;j++,k+=step){
-     const a=s+j,b=a+half,wr=cos[k],wi=sin[k],xr=re[b]*wr-im[b]*wi,xi=re[b]*wi+im[b]*wr;
-     re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;
-    }
-   }
-  }
+  const api=globalThis.__XenFFT;
+  if(!api||typeof api.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');
+  if(re.length===n&&im.length===n){api.fft(re,im,false);return}
+  api.fft(re.subarray(0,n),im.subarray(0,n),false);
  }
  const pow2=x=>{let n=1;while(n<x)n<<=1;return n};
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;

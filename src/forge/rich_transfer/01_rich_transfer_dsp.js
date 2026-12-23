@@ -15,58 +15,23 @@ const LOG_RANGE=Math.log(MAX_HZ/MIN_HZ);
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
-/* ---------- Self-contained Radix-2 FFT ---------- */
-function makeFFT(size){
- const n=size;
- const bits=Math.round(Math.log2(n));
- const bitRev=new Uint32Array(n);
- for(let i=0;i<n;i++){
-  let x=i,r=0;
-  for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1}
-  bitRev[i]=r;
- }
- const cos=new Float64Array(n/2);
- const sin=new Float64Array(n/2);
- for(let i=0;i<n/2;i++){
-  const ang=-TWO_PI*i/n;
-  cos[i]=Math.cos(ang);
-  sin[i]=Math.sin(ang);
- }
- function transform(re,im,inverse){
-  for(let i=0;i<n;i++){
-   const j=bitRev[i];
-   if(i<j){
-    let t=re[i];re[i]=re[j];re[j]=t;
-    t=im[i];im[i]=im[j];im[j]=t;
-   }
-  }
-  const sign=inverse?-1:1;
-  for(let len=2;len<=n;len<<=1){
-   const half=len>>1;
-   const step=n/len;
-   for(let i=0;i<n;i+=len){
-    for(let j=0,k=0;j<half;j++,k+=step){
-     const wr=cos[k],wi=sin[k]*sign;
-     const uRe=re[i+j],uIm=im[i+j];
-     const vRe=re[i+j+half]*wr-im[i+j+half]*wi;
-     const vIm=re[i+j+half]*wi+im[i+j+half]*wr;
-     re[i+j]=uRe+vRe;im[i+j]=uIm+vIm;
-     re[i+j+half]=uRe-vRe;im[i+j+half]=uIm-vIm;
-    }
-   }
-  }
-  if(inverse){
-   const inv=1/n;
-   for(let i=0;i<n;i++){re[i]*=inv;im[i]*=inv}
-  }
- }
- return {size:n,forward:(re,im)=>transform(re,im,false),inverse:(re,im)=>transform(re,im,true)};
+/* ---------- Canonical FFT & Hann Window (delegated to __XenFFT) ---------- */
+function fftApi(){
+ const f=globalThis.__XenFFT;
+ if(!f||typeof f.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');
+ return f;
 }
-
+function makeFFT(size){
+ const api=fftApi();
+ api.plan(size);
+ return {
+  size,
+  forward:(re,im)=>api.fft(re,im,false,true),
+  inverse:(re,im)=>api.fft(re,im,true,true)
+ };
+}
 function makeHann(n){
- const w=new Float32Array(n);
- for(let i=0;i<n;i++)w[i]=0.5*(1-Math.cos(TWO_PI*i/n));
- return w;
+ return fftApi().hann(n,'periodic0');
 }
 
 /* ---------- Frequency / Grid / Chord Math ---------- */

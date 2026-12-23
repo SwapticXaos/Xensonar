@@ -90,17 +90,19 @@ function __createXenPackageStation4(env=globalThis) {
  function crc(bytes,c=0xffffffff){for(let i=0;i<bytes.length;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return c>>>0}
  const u32=n=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,n,true);return b};
  function request(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('IndexedDB request failed'))})}
- function open(name,version,upgrade){return new Promise((resolve,reject)=>{
-  let ended=false;const r=version?env.indexedDB.open(name,version):env.indexedDB.open(name);
-  r.onupgradeneeded=e=>upgrade?.(r.result,r.transaction,e);
-  r.onerror=()=>reject(r.error||Error('IndexedDB open failed'));
-  r.onblocked=()=>{ended=true;reject(Error('Paketstation: Datenbank blockiert. Andere XenSonar-Tabs derselben Datei schließen.'))};
-  r.onsuccess=()=>{if(ended){r.result.close();return}r.result.onversionchange=()=>r.result.close();resolve(r.result)};
- })}
- async function tx(db,store,mode,run){return new Promise((resolve,reject)=>{
-  let value;const t=db.transaction(store,mode);t.oncomplete=()=>resolve(value);t.onabort=()=>reject(t.error||Error('IndexedDB transaction aborted'));t.onerror=()=>{};
-  try{run(t.objectStore(store),v=>{value=v},t)}catch(e){try{t.abort()}catch{}reject(e)}
- })}
+ function open(name,version,upgrade){
+  return (env.__XenIDB||globalThis.__XenIDB).open(name,version||undefined,{
+   idb:env.indexedDB||null,
+   onUpgrade:upgrade?(db,e,t)=>upgrade(db,t,e):null,
+   openErrorMessage:'IndexedDB open failed',
+   blockedMessage:'Paketstation: Datenbank blockiert. Andere XenSonar-Tabs derselben Datei schließen.'
+  });
+ }
+ async function tx(db,store,mode,run){
+  return (env.__XenIDB||globalThis.__XenIDB).tx(db,store,mode,(t,set)=>run(t.objectStore(store),set,t),{
+   abortMessage:'IndexedDB transaction aborted'
+  });
+ }
  async function transport(){return open(TRANSPORT,1,db=>{db.createObjectStore('chunks',{keyPath:['name','n']});db.createObjectStore('files',{keyPath:'name'})})}
  async function transportIO(store,mode,run){const db=await transport();try{return await tx(db,store,mode,run)}finally{db.close()}}
  async function directory(){try{return await env.navigator?.storage?.getDirectory?.()}catch{return null}}

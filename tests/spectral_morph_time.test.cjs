@@ -5,6 +5,7 @@
 //  - noise bursts stretched × 2 keep their attacks: no pre-echo, the attack is a copy
 //  - a slow tremolo is no attack (no locking on swells)
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-w01.js'),'utf8'))();
 const P=globalThis.__XenSpectralPaintCore,SR=48000,R=P.ROWS,HOP=P.HOP;
 const db10=v=>10*Math.log10(Math.max(1e-30,v)),db20=v=>20*Math.log10(Math.max(1e-15,v));

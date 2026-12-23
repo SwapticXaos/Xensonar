@@ -468,31 +468,13 @@ function __f35612RecordStore(dbName, errors = {}) {
   const storeName = 'records';
   const failure = (error, key) => error ?? (errors[key] ? new Error(errors[key]) : error);
   function open() {
-    if (typeof globalThis.__XenIDB?.open === 'function') {
-      return globalThis.__XenIDB.open(dbName, 1, {
-        idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
-        onUpgrade: db => {
-          if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
-        },
-        unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
-        openErrorMessage: errors.open || 'Failed to open IndexedDB.'
-      });
-    }
-    return new Promise((resolve, reject) => {
-      if (errors.unavailable && typeof indexedDB === 'undefined')
-        return reject(new Error(errors.unavailable));
-      const request = indexedDB.open(dbName, 1);
-      request.onupgradeneeded = () => {
-        const db = request.result;
+    return globalThis.__XenIDB.open(dbName, 1, {
+      idb: typeof indexedDB !== 'undefined' ? indexedDB : null,
+      onUpgrade: db => {
         if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, { keyPath: 'id' });
-      };
-      request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab.'));
-      request.onsuccess = () => {
-        const db = request.result;
-        db.onversionchange = () => { try { db.close(); } catch {} };
-        resolve(db);
-      };
-      request.onerror = () => reject(failure(request.error, 'open'));
+      },
+      unavailableMessage: errors.unavailable || 'IndexedDB unavailable.',
+      openErrorMessage: errors.open || 'Failed to open IndexedDB.'
     });
   }
   async function operate(mode, run) {

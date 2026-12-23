@@ -18,18 +18,16 @@
  const rq=req=>new Promise((resolve,reject)=>{
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('IDB request failed'));
  });
- function open(){return new Promise((resolve,reject)=>{
-  if(!globalThis.indexedDB) return reject(Error('IndexedDB unavailable'));
-  const req=indexedDB.open(DB,1);let settled=false;
-  req.onupgradeneeded=()=>{
-   const db=req.result;
+ function open(){return globalThis.__XenIDB.open(DB,1,{
+  idb:globalThis.indexedDB||null,
+  onUpgrade:db=>{
    if(!db.objectStoreNames.contains('head'))db.createObjectStore('head',{keyPath:'key'});
    if(!db.objectStoreNames.contains('configs'))db.createObjectStore('configs',{keyPath:'id'});
-  };
-  req.onblocked=()=>{if(!settled){settled=true;reject(Error('IndexedDB version change blocked by another tab'))}};
-  req.onerror=()=>{if(!settled){settled=true;reject(req.error||Error('IndexedDB open failed'))}};
-  req.onsuccess=()=>{if(settled){req.result.close();return}settled=true;const db=req.result;
-   db.onversionchange=()=>{db.close();block(Error('IDB database version changed in another tab'))};resolve(db)};
+  },
+  onVersionChange:()=>{block(Error('IDB database version changed in another tab'))},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'IndexedDB open failed',
+  blockedMessage:'IndexedDB version change blocked by another tab'
  })}
  async function snapshot(db){
   return new Promise((resolve,reject)=>{

@@ -6,7 +6,8 @@ const __ForgeRichTransferRuntime=(()=>{
 
  function script(){
   if(!scriptURL){
-   const source=globalThis.createRichTransferDSP.toString()+`\nconst dsp=createRichTransferDSP();\nonmessage=async e=>{try{const r=await dsp.render(e.data,{onProgress:p=>postMessage({progress:p})});postMessage({result:r},[r.left.buffer,r.right.buffer])}catch(err){postMessage({error:String(err&&err.message||err)})}};`;
+   const fftPrelude=typeof globalThis.__XenFFT?.workerSource==='function'?globalThis.__XenFFT.workerSource()+'\n':'';
+   const source=fftPrelude+globalThis.createRichTransferDSP.toString()+`\nconst dsp=createRichTransferDSP();\nonmessage=async e=>{try{const r=await dsp.render(e.data,{onProgress:p=>postMessage({progress:p})});postMessage({result:r},[r.left.buffer,r.right.buffer])}catch(err){postMessage({error:String(err&&err.message||err)})}};`;
    scriptURL=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
    globalThis.__XenWorker?.trackUrl?.(scriptURL);
   }

@@ -47,6 +47,7 @@ test('__XenWaveSpectral.setInteractivePriority yields fine FFT passes during bru
   };
   ctx.globalThis = ctx;
   ctx.window = ctx;
+  ctx.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.runInNewContext(code, ctx, { filename: '015d-xen-wave-spectral-w01.js' });
 
   const spec = ctx.__XenWaveSpectral;

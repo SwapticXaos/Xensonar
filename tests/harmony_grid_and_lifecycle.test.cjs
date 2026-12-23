@@ -18,6 +18,8 @@ function loadCore() {
     window: {}, Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, ArrayBuffer,
     Map, Set, Array, Object, Number, isFinite,
   };
+  ctx.window.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
+  ctx.__XenFFT = ctx.window.__XenFFT;
   ctx.globalThis = ctx.window;
   ctx.self = ctx.window;
   vm.createContext(ctx);
@@ -1134,6 +1136,8 @@ test('UX 16: Instant Undo/Redo preserves audioStateId, spectrogram FFT cache (li
     Math, Float32Array, Float64Array, Int32Array, Uint32Array, Uint8Array, Uint16Array, Uint8ClampedArray,
     ArrayBuffer, Map, Set, WeakMap, Array, Object, Number, String, Date, Error, isFinite,
   };
+  specWin.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
+  specCtx.__XenFFT = specWin.__XenFFT;
   vm.createContext(specCtx);
   vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), specCtx);
   const Spec = specWin.__XenWaveSpectral;
@@ -1449,6 +1453,8 @@ test('UX 18: Playhead stays above overlays, Taktometer left-click plays immediat
     ArrayBuffer, Map, Set, WeakMap, Array, Object, Number, String,
     performance: win.performance, setTimeout: win.setTimeout, clearTimeout: win.clearTimeout,
   };
+  win.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
+  ctx.__XenFFT = win.__XenFFT;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), ctx);
   const Spec = win.__XenWaveSpectral;
@@ -1656,6 +1662,8 @@ test('UX 20: Song switch resets committedAsset (no cross-song spectrogram bleed)
     setTimeout: specWin.setTimeout,
     clearTimeout: specWin.clearTimeout,
   };
+  specWin.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
+  specCtx.__XenFFT = specWin.__XenFFT;
   vm.createContext(specCtx);
   vm.runInContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), specCtx);
   const SPEC = specCtx.window.__XenWaveSpectral;

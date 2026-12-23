@@ -201,6 +201,7 @@ function loadWaveHarness(windowOverrides = {}) {
   };
   const { readSpaintMain, readWaveUiMain } = require('./helpers/load_section.cjs');
   for (const file of [
+    'src/audio/00_dsp_primitives.js',
     'src/post-oct/015-xen-wave-editor-w01-modules.js',
     'src/post-oct/015c-xen-wave-dsp-w01.js',
     'src/post-oct/015d-xen-wave-spectral-w01.js',

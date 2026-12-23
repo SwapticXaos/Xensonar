@@ -17,6 +17,7 @@ function createSpectralSandbox() {
   root.window = root;
   root.globalThis = root;
   root.self = root;
+  root.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
   vm.runInNewContext(fs.readFileSync('src/post-oct/015d-xen-wave-spaint-core-w01.js', 'utf8'), root);
   vm.runInNewContext(fs.readFileSync('src/post-oct/015d-xen-wave-spectral-w01.js', 'utf8'), root);
   return root;

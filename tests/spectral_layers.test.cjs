@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Load real Spectral Paint DSP core + Spectral Layers engine into this realm
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-core-w01.js'), 'utf8'))();
 new Function(fs.readFileSync(path.join(__dirname, '..', 'src/post-oct/015d-xen-wave-spaint-layers-w01.js'), 'utf8'))();
 

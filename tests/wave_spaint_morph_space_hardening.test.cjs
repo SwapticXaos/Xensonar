@@ -137,6 +137,7 @@ function createHarness() {
   root.window = root;
   root.globalThis = root;
   root.self = root;
+  root.__XenFFT = require('../src/audio/00_dsp_primitives.js').__XenFFT;
 
   vm.runInNewContext(readSpaintChunk(), root);
 

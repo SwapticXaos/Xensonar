@@ -47,32 +47,12 @@ function ramp(id){
  ramps.set(p,r);return r;
 }
 function gradientCss(id){const p=SPECTRAL_PROFILES[id]||SPECTRAL_PROFILES.turquoise;return `linear-gradient(90deg,${p.stops.map(([t,c])=>`${c} ${Math.round(t*100)}%`).join(',')})`}
-/* ---------- FFT (delegates to shared __XenFFT; lazy fallback only in standalone tests) ---------- */
+/* ---------- FFT (delegates directly to canonical __XenFFT) ---------- */
 const re=new Float64Array(N),im=new Float64Array(N),power=new Float32Array(N/2+1),powerR=new Float32Array(N/2+1);
-let _hann=null,_fb=null;
-function hannWin(){
- if(_hann)return _hann;
- if(root.__XenFFT?.hann)return _hann=root.__XenFFT.hann(N,false);
- _hann=new Float32Array(N);for(let i=0;i<N;i++)_hann[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));return _hann;
-}
-function fft(){
- if(root.__XenFFT?.fft){root.__XenFFT.fft(re,im,false);return}
- if(!_fb){
-  const rev=new Uint16Array(N),cosT=new Float64Array(N/2),sinT=new Float64Array(N/2);
-  for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r}
-  for(let i=0;i<N/2;i++){cosT[i]=Math.cos(-2*Math.PI*i/N);sinT[i]=Math.sin(-2*Math.PI*i/N)}
-  _fb={rev,cosT,sinT};
- }
- const {rev,cosT,sinT}=_fb;
- for(let i=0;i<N;i++){const j=rev[i];if(j>i){const t=re[i];re[i]=re[j];re[j]=t;const u=im[i];im[i]=im[j];im[j]=u}}
- for(let size=2;size<=N;size<<=1){
-  const half=size>>1,step=N/size;
-  for(let s=0;s<N;s+=size)for(let k=0;k<half;k++){
-   const c=cosT[k*step],sn=sinT[k*step],a=s+k,b=a+half,tr=re[b]*c-im[b]*sn,ti=re[b]*sn+im[b]*c;
-   re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;
-  }
- }
-}
+let _hann=null;
+function fftApi(){const f=root.__XenFFT||globalThis.__XenFFT;if(!f||typeof f.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');return f}
+function hannWin(){return _hann||(_hann=fftApi().hann(N,false))}
+function fft(){fftApi().fft(re,im,false)}
 const NORM=1/((N/4)*(N/4)),PAIR_NORM=NORM*.25;
 // power spectrum (full-scale sine ≈ 0 dB) of the window centred at `centre`
 function spectrum(samples,centre){

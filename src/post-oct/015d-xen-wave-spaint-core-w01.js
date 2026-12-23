@@ -16,55 +16,10 @@
 function makeSpectralPaintCore(cfg){
  const N=(cfg&&cfg.N)||2048,LOG2N=Math.round(Math.log2(N)),HOP=(cfg&&cfg.HOP)||512,K=N/2+1,ROWS=512,MIN_HZ=30,TAPER=2,TAU=2*Math.PI,LOBE=4;
  const clamp=(x,a,b)=>x<a?a:x>b?b:x;
- const win=(typeof globalThis!=='undefined'&&globalThis.__XenFFT&&typeof globalThis.__XenFFT.hann==='function')
-  ? globalThis.__XenFFT.hann(N,'periodic0')
-  : (()=>{const w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(TAU*i/N);return w})();
+ function fftApi(){const f=globalThis.__XenFFT;if(!f||typeof f.fft!=='function')throw new Error('FFT engine (__XenFFT) is not available.');return f}
+ const win=fftApi().hann(N,'periodic0');
  const re=new Float64Array(N),im=new Float64Array(N);
- let _fb=null;
- function fft(){
-  if(typeof globalThis!=='undefined'&&globalThis.__XenFFT?.fft){globalThis.__XenFFT.fft(re,im,false);return}
-  if(!_fb){
-   const rev=new Uint16Array(N),halfN=N>>1,cosT=new Float64Array(halfN),sinT=new Float64Array(halfN);
-   let sc=0;
-   for(let i=0;i<N;i++){let r=0;for(let b=0;b<LOG2N;b++)r|=((i>>b)&1)<<(LOG2N-1-b);rev[i]=r;if(r>i)sc++}
-   const swapA=new Uint16Array(sc),swapB=new Uint16Array(sc);
-   for(let i=0,p=0;i<N;i++)if(rev[i]>i){swapA[p]=i;swapB[p]=rev[i];p++}
-   for(let i=0;i<halfN;i++){cosT[i]=Math.cos(-TAU*i/N);sinT[i]=Math.sin(-TAU*i/N)}
-   _fb={swapA,swapB,cosT,sinT};
-  }
-  const {swapA,swapB,cosT,sinT}=_fb;
-  for(let p=0,sc=swapA.length;p<sc;p++){const i=swapA[p],j=swapB[p];let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}
-  let size;
-  if(N>=4&&(LOG2N&1)===0){
-   for(let i=0;i<N;i+=4){
-    const r0=re[i],i0=im[i],r1=re[i+1],i1=im[i+1],r2=re[i+2],i2=im[i+2],r3=re[i+3],i3=im[i+3];
-    const a0r=r0+r1,a0i=i0+i1,a1r=r0-r1,a1i=i0-i1,b0r=r2+r3,b0i=i2+i3,b1r=r2-r3,b1i=i2-i3;
-    re[i]=a0r+b0r;im[i]=a0i+b0i;re[i+2]=a0r-b0r;im[i+2]=a0i-b0i;re[i+1]=a1r+b1i;im[i+1]=a1i-b1r;re[i+3]=a1r-b1i;im[i+3]=a1i+b1r;
-   }
-   size=16;
-  }else{
-   for(let i=0;i<N;i+=2){const r0=re[i],i0=im[i],r1=re[i+1],i1=im[i+1];re[i]=r0+r1;im[i]=i0+i1;re[i+1]=r0-r1;im[i+1]=i0-i1}
-   size=8;
-  }
-  for(;size<=N;size<<=2){
-   const q=size>>2,h=size>>1,q3=q+h,step=N/size;
-   for(let s=0;s<N;s+=size){
-    const k0=s,k1=s+q,k2=s+h,k3=s+q3;
-    {const r0=re[k0],m0=im[k0],r1=re[k1],m1=im[k1],r2=re[k2],m2=im[k2],r3=re[k3],m3=im[k3];
-     const a0r=r0+r1,a0i=m0+m1,a1r=r0-r1,a1i=m0-m1,b0r=r2+r3,b0i=m2+m3,b1r=r2-r3,b1i=m2-m3;
-     re[k0]=a0r+b0r;im[k0]=a0i+b0i;re[k2]=a0r-b0r;im[k2]=a0i-b0i;re[k1]=a1r+b1i;im[k1]=a1i-b1r;re[k3]=a1r-b1i;im[k3]=a1i+b1r}
-    for(let j=1,t1=step;j<q;j++,t1+=step){
-     const t2=t1<<1,w1r=cosT[t1],w1i=sinT[t1],w2r=cosT[t2],w2i=sinT[t2],w3r=w1r*w2r-w1i*w2i,w3i=w1r*w2i+w1i*w2r;
-     const i0=s+j,i1=i0+q,i2=i0+h,i3=i0+q3,r0=re[i0],m0=im[i0];
-     const x1r=re[i1],x1i=im[i1],r1=x1r*w2r-x1i*w2i,m1=x1r*w2i+x1i*w2r;
-     const x2r=re[i2],x2i=im[i2],r2=x2r*w1r-x2i*w1i,m2=x2r*w1i+x2i*w1r;
-     const x3r=re[i3],x3i=im[i3],r3=x3r*w3r-x3i*w3i,m3=x3r*w3i+x3i*w3r;
-     const a0r=r0+r1,a0i=m0+m1,a1r=r0-r1,a1i=m0-m1,b0r=r2+r3,b0i=m2+m3,b1r=r2-r3,b1i=m2-m3;
-     re[i0]=a0r+b0r;im[i0]=a0i+b0i;re[i2]=a0r-b0r;im[i2]=a0i-b0i;re[i1]=a1r+b1i;im[i1]=a1i-b1r;re[i3]=a1r-b1i;im[i3]=a1i+b1r;
-    }
-   }
-  }
- }
+ function fft(){fftApi().fft(re,im,false)}
  /* Exact autocorrelation of the Hann analysis window (used to unbias FFT autocorrelation for accurate low-f0 pitch detection) */
  const winAcf=new Float64Array(K);
  {im.fill(0);for(let i=0;i<N;i++)re[i]=win[i];fft();for(let k=0;k<N;k++){re[k]=re[k]*re[k]+im[k]*im[k];im[k]=0}fft();const w0=re[0]||1;for(let k=0;k<K;k++)winAcf[k]=re[k]/w0}

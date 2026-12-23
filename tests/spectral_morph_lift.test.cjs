@@ -3,6 +3,7 @@
 // lv vacates the source in the background. Without displacement the lift is exactly the original; a lifted tone lands where it is
 // carried, the frozen background (also at the destination) stays untouched; without lv (Alt = copy) the source stays as well.
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path');
+require('../src/audio/00_dsp_primitives.js');
 new Function(fs.readFileSync(path.join(__dirname,'..','src/post-oct/015d-xen-wave-spaint-core-w01.js'),'utf8'))();
 const P=globalThis.__XenSpectralPaintCore;
 const SR=48000;

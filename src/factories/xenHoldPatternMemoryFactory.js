@@ -47,15 +47,13 @@ function stored(row){
 }
 function open(){
  if(opening)return opening;
- opening=new Promise((resolve,reject)=>{
-  if(!globalThis.indexedDB){reject(Error('IndexedDB unavailable'));return}
-  let req,settled=false;
-  try{req=indexedDB.open(DB,1)}catch(e){reject(e);return}
-  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:'id'})};
-  req.onsuccess=()=>{if(settled){req.result.close();return}settled=true;const db=req.result;
-   db.onversionchange=()=>{db.close();opening=null};resolve(db)};
-  req.onerror=()=>{if(!settled){settled=true;reject(req.error||Error('Cannot open Hold Pattern Memory'))}};
-  req.onblocked=()=>{if(!settled){settled=true;reject(Error('Hold Pattern Memory blocked by another tab'))}};
+ opening=globalThis.__XenIDB.open(DB,1,{
+  idb:globalThis.indexedDB||null,
+  onUpgrade:db=>{if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE,{keyPath:'id'})},
+  onVersionChange:()=>{opening=null},
+  unavailableMessage:'IndexedDB unavailable',
+  openErrorMessage:'Cannot open Hold Pattern Memory',
+  blockedMessage:'Hold Pattern Memory blocked by another tab'
  }).catch(e=>{opening=null;throw e});
  return opening;
 }

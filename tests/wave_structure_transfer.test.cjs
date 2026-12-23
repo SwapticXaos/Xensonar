@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+require('../src/audio/00_dsp_primitives.js');
 require('../src/post-oct/015c-xen-wave-structure-w01.js');
 const api = globalThis.__XenWaveStructureDSP;
 
