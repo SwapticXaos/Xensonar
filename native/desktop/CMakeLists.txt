@@ -179,6 +179,60 @@ target_link_libraries(XenSonarDesktop PRIVATE
   juce::juce_recommended_lto_flags
   juce::juce_recommended_warning_flags)
 
+# Headless Linux studio engine sidecar for the Chromium/Electron shell (and Snap).
+# Compiled with JUCE_WEB_BROWSER=0 so it never links WebKit2GTK / JavaScriptCore / GStreamer.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  juce_add_gui_app(XenSonarEngine
+    PRODUCT_NAME "XenSonar-Engine"
+    COMPANY_NAME "XenSonar"
+    BUNDLE_ID "org.xensonar.engine"
+    VERSION ${PROJECT_VERSION}
+    ICON_BIG ${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png
+    NEEDS_WEB_BROWSER FALSE
+    NEEDS_CURL FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "XenSonar records audio inputs when you ask it to.")
+
+  juce_generate_juce_header(XenSonarEngine)
+
+  target_sources(XenSonarEngine PRIVATE
+    Source/Main.cpp
+    Source/LocalServer.cpp
+    Source/AudioEngine.cpp
+    Source/WebStreamProcessor.cpp
+    Source/NativeAudioHost.cpp
+    Source/RackWindow.cpp)
+
+  target_compile_definitions(XenSonarEngine PRIVATE
+    JUCE_WEB_BROWSER=0
+    XEN_HAVE_GST_SINK=0
+    JUCE_USE_CURL=0
+    JUCE_APPLICATION_NAME_STRING="XenSonar"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:XenSonarEngine,JUCE_VERSION>"
+    XEN_BUILD_ID="${XEN_BUILD_ID}"
+    XEN_WEB_VERSION="${XEN_WEB_VERSION}"
+    JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_LV2=1
+    JUCE_ALSA=1
+    JUCE_JACK=1
+    JUCE_USE_FLAC=1
+    JUCE_USE_OGGVORBIS=1
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    JUCE_STRICT_REFCOUNTEDPOINTER=1)
+
+  target_link_libraries(XenSonarEngine PRIVATE
+    XenSonarWeb
+    xg
+    juce::juce_audio_utils
+    juce::juce_audio_processors
+    juce::juce_gui_extra
+    juce::juce_dsp
+    PUBLIC
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_lto_flags
+    juce::juce_recommended_warning_flags)
+endif()
+
 # Packages: .deb + .tar.gz on Linux, .zip elsewhere (Windows installer: Inno Setup, macOS: .dmg — see .github/workflows/desktop.yml)
 if(UNIX AND NOT APPLE)
   include(GNUInstallDirs)

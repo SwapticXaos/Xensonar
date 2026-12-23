@@ -74,9 +74,9 @@ if [ -z "${XEN_DESKTOP_SELFTEST:-}" ] && command -v ldd >/dev/null 2>&1; then
     MISS_MSG="XenSonar cannot start because required system libraries are missing: ${MISSING_LIBS}
 
 Install them with:
-  Ubuntu/Debian: sudo apt install libgtk-3-0 libnss3 libgbm1 libasound2 libatk-bridge2.0-0 libcups2 libxkbcommon0 libwebkit2gtk-4.1-0
-  Fedora:        sudo dnf install gtk3 nss mesa-libgbm alsa-lib at-spi2-atk cups-libs libxkbcommon webkit2gtk4.1
-  Arch:          sudo pacman -S gtk3 nss mesa alsa-lib at-spi2-core libcups libxkbcommon webkit2gtk-4.1"
+  Ubuntu/Debian: sudo apt install libgtk-3-0 libnss3 libgbm1 libasound2 libatk-bridge2.0-0 libcups2 libxkbcommon0
+  Fedora:        sudo dnf install gtk3 nss mesa-libgbm alsa-lib at-spi2-atk cups-libs libxkbcommon
+  Arch:          sudo pacman -S gtk3 nss mesa alsa-lib at-spi2-core libcups libxkbcommon"
     if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
       if command -v zenity >/dev/null 2>&1; then
         zenity --error --title="XenSonar — Missing System Libraries" --text="${MISS_MSG}" --width=500 2>/dev/null || true

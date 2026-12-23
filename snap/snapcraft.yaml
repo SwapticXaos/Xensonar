@@ -59,6 +59,5 @@ parts:
       - libjack-jackd2-0
       - libnss3
       - libpulse0
-      - libwebkit2gtk-4.1-0
       - libxdamage1
       - libxkbcommon0

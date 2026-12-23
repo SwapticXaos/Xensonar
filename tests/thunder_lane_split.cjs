@@ -13,9 +13,9 @@ assert.equal(f({thunderModeEnabled:true},'klaviatur'),true);
 assert.equal(f({thunderModeEnabled:true,thunderKeyboardEnabled:false},'wellenstart'),true,'Enter stays on');assert.equal(f({thunderModeEnabled:true,thunderKeyboardEnabled:false},'klaviatur'),false,'keyboard off alone');
 assert.equal(f({thunderModeEnabled:false,thunderKeyboardEnabled:true},'wellenstart'),false,'Enter off alone');assert.equal(f({thunderModeEnabled:false,thunderKeyboardEnabled:true},'klaviatur'),true,'keyboard on alone');
 // wiring: the keyboard key path and the Enter path ask for their own lane; the scheduler stays on while either lane is on
-assert(/hpp=w&&__xenThunderLane\(a,"klaviatur"\)\?/.test(html),'keyboard path uses the keyboard lane');
-assert(html.includes('L=(T,_)=>{if(!thunderOn("wellenstart"))')&&html.includes('B=(T,_)=>{if(!thunderOn("klaviatur"))'),'Enter / keyboard hold handlers use their own lane');
-assert(html.includes('thunderModeEnabled:__xenThunderLane(et,"wellenstart")||__xenThunderLane(et,"klaviatur")'),'scheduler flag = either lane on');
+assert(/hpp\s*=\s*w\s*&&\s*__xenThunderLane\(\s*a\s*,\s*"klaviatur"\s*\)\s*\?/.test(html),'keyboard path uses the keyboard lane');
+assert(/L\s*=\s*\(\s*T\s*,\s*_\s*\)\s*=>\s*\{\s*if\s*\(\s*!thunderOn\(\s*"wellenstart"\s*\)\s*\)/.test(html)&&/B\s*=\s*\(\s*T\s*,\s*_\s*\)\s*=>\s*\{\s*if\s*\(\s*!thunderOn\(\s*"klaviatur"\s*\)\s*\)/.test(html),'Enter / keyboard hold handlers use their own lane');
+assert(/thunderModeEnabled:\s*__xenThunderLane\(\s*et\s*,\s*"wellenstart"\s*\)\s*\|\|\s*__xenThunderLane\(\s*et\s*,\s*"klaviatur"\s*\)/.test(html),'scheduler flag = either lane on');
 // With no registry, the saved switches still gate the two lanes independently.
 assert.equal(f({thunderModeEnabled:false,thunderKeyboardEnabled:true,waveStarterHoldSoundPreset:'psylab:x'},'wellenstart'),false);
 console.log('PASS ROOM5-07 thunder lane split');

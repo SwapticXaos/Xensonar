@@ -52,7 +52,7 @@ test('no active first step means no sound until the first active slot',()=>{
  const s=state(),steps=Array(24).fill(1);steps[0]=0;const g=attack(s,'klaviatur','KeyA',1010,1100,24,1,steps);assert.equal(g.allowImmediateAudio,false);const first= pulse(s,1101,{klaviatur:steps});assert.equal(first.length,0);const second=pulse(s,1185,{klaviatur:steps});assert.equal(second.length,1);assert.equal(second[0].pulseIndex,1);
 });
 test('Q metadata is rendered as a switch with OFF default',()=>{
- assert.match(html,/"aria-label":"Quantize Gestural Attack"/);assert.match(html,/thunderQuantizeGestureAttack===true/);assert.match(html,/thunderQuantizeGestureAttack:!1|thunderQuantizeGestureAttack:false/);assert.match(html,/xen-thunder-quantize/);
+ assert.match(html,/"aria-label":\s*"Quantize Gestural Attack"/);assert.match(html,/thunderQuantizeGestureAttack\s*===\s*true/);assert.match(html,/thunderQuantizeGestureAttack:\s*(?:!1|false)/);assert.match(html,/xen-thunder-quantize/);
 });
 test('Q ON: Sample-clock lookahead plans the very first slot (index 0)',()=>{
  const s=state();attack(s,'klaviatur','KeyA',1010,1300,24);const ev=Nie({state:s,nowMs:1020,bpm:120,segmentsByLane:{wellenstart:24,klaviatur:24},referenceBarsByLane:{wellenstart:1,klaviatur:1},maxPulses:12,sustainExtendActive:false,activeStepsByLane:{wellenstart:Array(24).fill(1),klaviatur:Array(24).fill(1)},sampleAudioCtx:{state:'running'},sampleLanes:{wellenstart:false,klaviatur:true},sampleLookaheadMs:550,sampleSignatures:{klaviatur:'sample-test'}});

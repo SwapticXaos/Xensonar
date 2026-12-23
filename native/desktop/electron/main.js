@@ -734,6 +734,7 @@ function resolveEngineBinary() {
     process.env.XEN_ENGINE_BIN,
     process.resourcesPath ? path.join(process.resourcesPath, 'engine', 'XenSonar-Engine') : '',
     path.join(__dirname, 'engine', 'XenSonar-Engine'),
+    path.join(__dirname, '..', '..', '..', 'build', 'XenSonarEngine_artefacts', 'Release', 'XenSonar-Engine'),
     path.join(__dirname, '..', '..', '..', 'build', 'XenSonarDesktop_artefacts', 'Release', 'XenSonar')
   ]);
 }

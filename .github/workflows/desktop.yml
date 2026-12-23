@@ -126,9 +126,14 @@ jobs:
           mkdir -p chromium-runtime/resources/app/resources chromium-runtime/resources/engine
           cp native/desktop/electron/package.json native/desktop/electron/main.js native/desktop/electron/preload.js native/desktop/electron/updater_core.js native/desktop/electron/library_vault.js chromium-runtime/resources/app/
           cp native/desktop/Resources/desktop_bridge.js native/desktop/Resources/desktop_selftest_runner.js native/desktop/Resources/icon.png native/desktop/tests/selftest_chromium.js chromium-runtime/resources/app/resources/
-          cp build/XenSonarDesktop_artefacts/Release/XenSonar chromium-runtime/resources/engine/XenSonar-Engine
+          cp build/XenSonarEngine_artefacts/Release/XenSonar-Engine chromium-runtime/resources/engine/XenSonar-Engine
           strip chromium-runtime/resources/engine/XenSonar-Engine
           chmod 0755 chromium-runtime/resources/engine/XenSonar-Engine
+          ldd chromium-runtime/resources/engine/XenSonar-Engine | tee engine-ldd.txt
+          if grep -Eqi 'webkit|javascriptcore|gstreamer' engine-ldd.txt; then
+            echo "::error::XenSonar-Engine must not link WebKit2GTK, JavaScriptCore, or GStreamer"
+            exit 1
+          fi
           VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
           BUILD_ID="$(sed -n 's/.*XEN_BUILD_ID:STRING=\(.*\)/\1/p' build/CMakeCache.txt)"
           ELECTRON_VER="$(node -p "require('./native/desktop/electron/node_modules/electron/package.json').version")"
@@ -184,7 +189,7 @@ jobs:
           Priority: optional
           Architecture: amd64
           Maintainer: XenSonar
-          Depends: libgtk-3-0 | libgtk-3-0t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libcups2 | libcups2t64, libxkbcommon0, libxdamage1, libnss3, libgbm1, libdrm2, libasound2 | libasound2t64, libwebkit2gtk-4.1-0, libfreetype6, libfontconfig1
+          Depends: libgtk-3-0 | libgtk-3-0t64, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libcups2 | libcups2t64, libxkbcommon0, libxdamage1, libnss3, libgbm1, libdrm2, libasound2 | libasound2t64, libfreetype6, libfontconfig1
           Recommends: libjack-jackd2-0 | pipewire-jack
           Description: XenSonar — microtonal instrument and spectral lab
            Pro-Audio Chromium desktop shell backed by the XenSonar C++20 Studio Engine
@@ -259,6 +264,7 @@ jobs:
           ' "${VER}" "${BUILD_ID}" "${ELECTRON_VER}" "${ENGINE_ABI_HASH}" "${WEB_DELTA_TAR}" "${ENGINE_DELTA_TAR}" "${FULL_TAR}"
           ls -lh XenSonar-Desktop-* XenSonar-Update-* update-manifest.json
           cat update-manifest.json
+          node tools/snap/audit-linux-packages.cjs --runtime chromium-runtime --engine chromium-runtime/resources/engine/XenSonar-Engine "XenSonar-Desktop-${TAG}-Linux-amd64.deb" "${FULL_TAR}" "${WEB_DELTA_TAR}" "${ENGINE_DELTA_TAR}" | tee linux-package-audit.txt
           tar -tzf "${FULL_TAR}" | head -n 40
       - uses: actions/upload-artifact@v4
         with:
@@ -268,6 +274,8 @@ jobs:
             XenSonar-Update-*
             XenSonar-CLAP-*
             update-manifest.json
+            engine-ldd.txt
+            linux-package-audit.txt
             selftest_linux*.txt
             start_linux*.log
           retention-days: 14

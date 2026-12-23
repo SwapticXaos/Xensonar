@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');const fs=require('node:fs');const vm=
 const html=fs.readFileSync(process.argv[2]||require('path').join(__dirname,'..','dist','XenSonar_Standalone.html'),'utf8');
 function func(name){const i=html.indexOf('function '+name+'(');if(i<0)throw Error('Missing '+name);const brace=html.indexOf('{',html.indexOf(')',i)+1);let d=0;
  for(let j=brace;j<html.length;j++){if(html[j]==='{')d++;if(html[j]==='}'&&!--d)return html.slice(i,j+1)}throw Error('open '+name)}
-function block(start,end){const i=html.indexOf(start);if(i<0)throw Error('Missing '+start);return html.slice(i,html.indexOf(end,i)+end.length)}
+function block(startRe,end){const m=html.match(startRe);if(!m)throw Error('Missing '+startRe);const i=m.index;return html.slice(i,html.indexOf(end,i)+end.length)}
 const code=`
  const lT=e=>e.trim()||'unknown-hold-key',Ux=()=>'normal',Kx=()=>'none',sT=24;
  const __XenSampleClock04={cancelKey(){}},__XenNodalSurfaces={muteFallbackHold(){}};globalThis.__XenC20C=null;
@@ -15,7 +15,7 @@ const code=`
  const Kp=id=>STEPS[id]||[],vF=id=>id==='13edt'?1901.955:1200,__xenLiveGridParams=p=>p;
  ${['l0','tG','nG','rG','__xenHoldMicroRatio','__xenHoldMicroVector','__xenHoldSlotDueMs','__xenHoldSlotGain','__xenHoldVolumeVector','__xenHoldPitchValue','__xenHoldPitchVector','__xenHoldPitchState','Die','w4','Nie'].map(func).join('\n')}
  const __xenHoldPitchCache=new WeakMap();
- ${block('const __XenHoldPlanRuntime=(()=>{','\n})();')}
+ ${block(/const\s+__XenHoldPlanRuntime\s*=\s*\(\(\)\s*=>\s*\{/,'\n})();')}
  ;({w4,Nie,R:__XenHoldPlanRuntime})`;
 const {w4,Nie,R}=vm.runInContext(code,vm.createContext({Math,Number,Array,Object,Set,WeakMap,String,JSON,console,globalThis:{}}));
 let failed=0;const test=(l,f)=>{try{f();console.log('PASS',l)}catch(e){failed++;console.error('FAIL',l,e.message)}};

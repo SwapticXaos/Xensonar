@@ -19,15 +19,19 @@
 #endif
 #include "Log.h"
 #include "BinaryData.h"
+#if JUCE_WEB_BROWSER
 #include "IconWindow.h"
+#endif
 #include "AudioEngine.h"
 #include "LocalServer.h"
 #include "RackWindow.h"
+#if JUCE_WEB_BROWSER
 #include "ShellComponent.h"
 #include "LinuxIntegration.h"
 #include "WebAudioOutput.h"
 #include "WebViewDrawing.h"
 #include "LinuxWindowState.h"
+#endif
 #include "MacOSActivity.h"
 #include "xg_stretch.h"
 #include "xg_morph.h"
@@ -36,6 +40,7 @@
 #include "xg_spectrogram.h"
 #include "SpectrogramJobRegistry.h"
 
+#if JUCE_WEB_BROWSER
 class MainWindow : public IconWindow, private juce::Timer
 {
 public:
@@ -379,6 +384,7 @@ private:
     bool fullscreenActive = false;
     bool transitioningFullscreen = false;
 };
+#endif
 
 static juce::StringPairArray parseQuery (const juce::String& query)
 {
@@ -819,8 +825,13 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+       #if JUCE_WEB_BROWSER
         engineOnly = commandLine.contains ("--engine-only")
             || juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_ENGINE_ONLY", {}) == "1";
+       #else
+        (void) commandLine;
+        engineOnly = true;
+       #endif
         macActivity = std::make_unique<MacOSActivity>();
         xenLog ("start " + getApplicationVersion() + (engineOnly ? " [engine-only]" : "") + " on " + juce::SystemStats::getOperatingSystemName());
        #if JUCE_LINUX
@@ -834,11 +845,13 @@ public:
             setenv ("PULSE_AUTOSPAWN", "0", 0);
        #endif
         const bool isSelftest = juce::SystemStats::getEnvironmentVariable ("XEN_DESKTOP_SELFTEST", {}).isNotEmpty();
+       #if JUCE_WEB_BROWSER
         if (! engineOnly)
         {
             WebViewDrawing::apply();     // before any web view: GPU or CPU drawing (Linux, DESKTOP-GFX-01)
             WebAudioOutput::prepare();   // before any web view: its web process inherits the low-latency sink (Linux)
         }
+       #endif
         // In Electron --engine-only mode across Linux (ALSA/Pulse/PipeWire), Windows (WASAPI), and macOS (CoreAudio),
         // keep the JUCE hardware audio device in standby while the user plays Direct in Chromium Web Audio so OS audio
         // drivers never suffer dual-stream contention or sample-rate fights. The device opens automatically on demand
@@ -936,11 +949,13 @@ public:
             if (webDeltaAppVersion.isNotEmpty())
                 sidecar->setWebVersionOverride (webDeltaAppVersion);
         }
+       #if JUCE_WEB_BROWSER
         else
             main = std::make_unique<MainWindow> (*engine, *rack, appUrl, server->getToken(), windowTitle);
 
         // Wire authenticated loopback POST routes (file exports via native Save dialog, RPCs, PCM & DSP)
         juce::Component::SafePointer<ShellComponent> shellPtr (main != nullptr ? main->getShell() : nullptr);
+       #endif
         auto* sidecarPtr = sidecar.get();
         auto coord = server->getShutdownCoordinator();
         auto specJobs = std::make_shared<xen::SpectrogramJobRegistry>();
@@ -953,7 +968,11 @@ public:
                 return false;
             return juce::MessageManager::callAsync (std::move (fn));
         };
-        server->setPostHandler ([shellPtr, sidecarPtr, coord, specJobs, pcmPushMutex, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
+        server->setPostHandler ([
+           #if JUCE_WEB_BROWSER
+            shellPtr,
+           #endif
+            sidecarPtr, coord, specJobs, pcmPushMutex, eng, dispatchToMessageThread] (LocalServer::PostRequest&& req) -> LocalServer::PostResponse
         {
             const auto params = parseQuery (req.query);
             if (req.path == "/__xen_rpc")
@@ -1182,6 +1201,8 @@ public:
                 const juce::int64 byteCount = req.tempFile.getSize();
                 const auto tempFile = req.tempFile;
 
+                SaveOutcome result;
+               #if JUCE_WEB_BROWSER
                 const auto status = xen::dispatchAndWait (
                     *coord, dispatchToMessageThread, reqState,
                     [shellPtr, tempFile, suggested, selftestMode] (const std::shared_ptr<xen::RequestState<SaveOutcome>>& state,
@@ -1204,7 +1225,6 @@ public:
                             });
                     });
 
-                SaveOutcome result;
                 if (status == xen::RequestStatus::completed)
                 {
                     if (auto taken = reqState->takeResult())
@@ -1216,6 +1236,14 @@ public:
                     result.cancelled = true;
                     result.error = "shutting down";
                 }
+               #else
+                (void) suggested;
+                (void) tempFile;
+                (void) reqState;
+                result.ok = false;
+                result.cancelled = true;
+                result.error = "window unavailable";
+               #endif
 
                 auto* o = new juce::DynamicObject();
                 o->setProperty ("ok", result.ok);
@@ -1268,7 +1296,7 @@ public:
                 auto reqState = std::make_shared<xen::RequestState<bool>>();
                 const auto status = xen::dispatchAndWait (
                     *coord, dispatchToMessageThread, reqState,
-                    [shellPtr, eng, session, cid, bufferId, data] (const std::shared_ptr<xen::RequestState<bool>>& state,
+                    [eng, session, cid, bufferId, data] (const std::shared_ptr<xen::RequestState<bool>>& state,
                                                                    const xen::ShutdownCoordinator::LifetimeToken& token)
                     {
                         bool ok = false;
@@ -1758,6 +1786,7 @@ public:
             return;
         }
 
+       #if JUCE_WEB_BROWSER
         // Linux portable folder: run integration/update check & icon tagging only after the loading mandala settles
         // so startup audio/WebView/workspace restoration never collides with update I/O or dialogs.
         auto triggerLinuxIntegration = [this]
@@ -1778,6 +1807,7 @@ public:
                     triggerLinuxIntegration();
             });
         }
+       #endif
     }
 
     void shutdown() override
@@ -1788,7 +1818,9 @@ public:
         if (server)
             server->beginShutdown (-1, -1);
         sidecar = nullptr;
+       #if JUCE_WEB_BROWSER
         main = nullptr;
+       #endif
         rack = nullptr;
         server = nullptr;
         engine = nullptr;
@@ -1821,17 +1853,21 @@ public:
     }
     void anotherInstanceStarted (const juce::String&) override
     {
+       #if JUCE_WEB_BROWSER
         if (main != nullptr)
         {
             if (main->isMinimised()) main->setMinimised (false);
             main->toFront (true);
         }
+       #endif
     }
 
 private:
     bool engineOnly = false;
     bool quitRetryScheduled = false;
+   #if JUCE_WEB_BROWSER
     bool linuxIntegrationTriggered = false;
+   #endif
     std::unique_ptr<MacOSActivity> macActivity;
     juce::MemoryBlock overrideIndexHtml;
     std::shared_ptr<xen::SpectrogramJobRegistry> spectrogramJobs;
@@ -1839,7 +1875,9 @@ private:
     std::unique_ptr<LocalServer> server;
     std::unique_ptr<RackWindow> rack;
     std::unique_ptr<EngineSidecarBridge> sidecar;
+   #if JUCE_WEB_BROWSER
     std::unique_ptr<MainWindow> main;
+   #endif
 };
 
 START_JUCE_APPLICATION (XenSonarApplication)

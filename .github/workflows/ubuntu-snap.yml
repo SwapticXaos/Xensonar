@@ -73,6 +73,7 @@ jobs:
           sudo apt-get install -y squashfs-tools
           unsquashfs -cat "$SNAP_FILE" meta/snap.yaml
           sha256sum "$SNAP_FILE" | tee snap-sha256.txt
+          tools/snap/audit-snap-size.sh "$SNAP_FILE" | tee snap-size-audit.txt
       - uses: actions/upload-artifact@v4
         with:
           name: xensonar-snap-preview-amd64
@@ -80,6 +81,7 @@ jobs:
             ${{ steps.snapcraft.outputs.snap }}
             snap-sha256.txt
             snap-build-source.txt
+            snap-size-audit.txt
 
   smoke:
     needs: preview
