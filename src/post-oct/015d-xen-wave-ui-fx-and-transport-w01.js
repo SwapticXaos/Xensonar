@@ -9,6 +9,8 @@
   this.closeMenu();
   if(this.overlay){
    if(persist&&!viewPrefs.editorOpen){viewPrefs.editorOpen=true;saveViewPrefs()}
+   this.invalidatePlayheadGeo?.();
+   if(this.paint)this.paint._ovGeo=null;
    if(!silent)this.dialog.querySelector('button')?.focus({preventScroll:true});
    return;
   }
@@ -1642,8 +1644,9 @@
    if(c.parentElement&&ro&&(typeof Element==='undefined'||c.parentElement instanceof Element)&&!observed.has(c.parentElement)){try{ro.observe(c.parentElement);observed.add(c.parentElement)}catch{}}
   }
   root.addEventListener?.('resize',inv,{passive:true});
+  root.addEventListener?.('scroll',inv,{passive:true,capture:true});
   this._phObserved=observed;
-  this._phGeoCleanup=()=>{this._phObserved=null;ro?.disconnect();root.removeEventListener?.('resize',inv);this._phGeoCleanup=null};
+  this._phGeoCleanup=()=>{this._phObserved=null;ro?.disconnect();root.removeEventListener?.('resize',inv);root.removeEventListener?.('scroll',inv,{capture:true});this._phGeoCleanup=null};
  }
  detachPlayheadGeoObserver(){this._phGeoCleanup?.()}
  ensurePlayheads(){
@@ -1739,6 +1742,7 @@
   this.transportRaf=root.requestAnimationFrame(ts=>this.updatePlayheads(ts));
  }
  startPlayhead(mode,range,sr,frames,startAt){
+  if(this.transportRaf!=null){root.cancelAnimationFrame(this.transportRaf);this.transportRaf=null}
   this.ensurePlayheads();
   for(const entry of this.playheadElements||[]){entry.geo=null;entry.lastH=-1;entry.lastTop=NaN;entry.lastVisible=null;entry.lastPx=NaN;entry.lastPy=NaN;entry.lastLabel=''}
   const vc=globalThis.__XenVisualClock;

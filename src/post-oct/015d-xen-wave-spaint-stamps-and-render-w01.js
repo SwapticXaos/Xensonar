@@ -1020,7 +1020,7 @@
   const next=MORPH_CURSOR_MODES[(idx+1)%MORPH_CURSOR_MODES.length][0];
   this.setMorphCursor(next,true);
  }
- notice(text,ms=4200){this.noticeText=text;this.noticeUntil=performance.now()+ms;this.ed.setStatus(text);if(this.info)this.info.textContent=text;this.requestDraw();if(this._noticeTimer)root.clearTimeout(this._noticeTimer);this._noticeTimer=root.setTimeout(()=>{this._noticeTimer=0;this.sync();this.requestDraw()},ms+30)}
+ notice(text,ms=4200){this._ovGeo=null;this.noticeText=text;this.noticeUntil=performance.now()+ms;this.ed.setStatus(text);if(this.info)this.info.textContent=text;this.requestDraw();if(this._noticeTimer)root.clearTimeout(this._noticeTimer);this._noticeTimer=root.setTimeout(()=>{this._noticeTimer=0;this.sync();this.requestDraw()},ms+30)}
  /** Painting works anywhere in the file (the purple mask only decides what is heard and sent on). The session is a window of at most
      20 s around where the stroke starts; a stroke outside an open session GROWS it (whole hops, the strokes keep their place); beyond
      20 s the open window is applied (one undo step) and a new one opens there. */
@@ -1134,6 +1134,7 @@
  }
  cancelQueuedRenders(){
   this.renderQueued=false;
+  this.abortNativeMorph?.();
   if(this._queuedResolvers.length){const rs=this._queuedResolvers;this._queuedResolvers=[];for(const r of rs)try{r(false)}catch{}}
  }
  clearOverlay(){
@@ -1145,7 +1146,10 @@
   if(this.tick){root.clearInterval(this.tick);this.tick=0}
   if(this.stroke){this.stroke=null;this.finishStroke=null}
   if(this.pending){this.pending.resolve(false);this.pending=null}
+  this.abortNativeMorph?.();
   this.cancelQueuedRenders();
+  SPEC()?.setInteractivePriority?.('normal');
+  this._lastRenderMs=0;
   if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
   if(this.fxTimer){root.clearTimeout(this.fxTimer);this.fxTimer=0}
   if(this.donorTimer){root.clearTimeout(this.donorTimer);this.donorTimer=0}
@@ -1172,6 +1176,12 @@
   if(!this.applying&&!this._restoringDraft)void this.tryAutoRestoreClipDraft?.();
  }
  /* ---------- worker ---------- */
+ abortNativeMorph(){
+  const ctrl=this._nativeMorphAbort;
+  if(!ctrl)return;
+  this._nativeMorphAbort=null;
+  try{ctrl.abort()}catch{}
+ }
  workerOK(){
   if(this.worker||this.workerFailed)return !!this.worker;
   try{
@@ -1192,11 +1202,11 @@
    this._workerHandle=this.spawnCoreWorker(body);
    this.worker=this._workerHandle.worker;
    this.worker.onmessage=e=>this.onWorker(e.data);
-   this.worker.onerror=e=>{console.warn('[Spectral Paint] worker failed, computing on the main thread:',e.message);this.dropWorker();this.workerFailed=true;if(this.session)this.initRunner(this.session);this.scheduleRender(0)};
+   this.worker.onerror=e=>{const nowMs=Date.now();this._workerCrashTimes=(this._workerCrashTimes||[]).filter(t=>nowMs-t<30000);this._workerCrashTimes.push(nowMs);const permanent=this._workerCrashTimes.length>=3;console.warn(permanent?'[Spectral Paint] worker crashed repeatedly, computing on the main thread:':'[Spectral Paint] worker crashed, restarting worker:',e.message);this.dropWorker();if(permanent)this.workerFailed=true;if(this.session)this.initRunner(this.session);this.scheduleRender(0)};
    return true;
   }catch(error){console.warn('[Spectral Paint] no worker, computing on the main thread:',error);this.workerFailed=true;return false}
  }
- dropWorker(){try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
+ dropWorker(){this.abortNativeMorph?.();try{this._workerHandle?.dispose?.()}catch{}this._workerHandle=null;this.worker=null;this.workerBusy=false;if(this.pending){this.pending.resolve(false);this.pending=null}this.cancelQueuedRenders()}
  initRunner(s){
   /* STAMP-PAD-01: an 'init' clears EVERYTHING the worker held (the worker keeps one session). A session re-initialised after a workspace
      switch Project ⇄ Scratchpad (or after the worker fell back to the main thread) still believed its FX wets and donors were there:
@@ -1218,9 +1228,11 @@
      spectrogram cache, so no unfinished picture ever reads overwritten PCM. */
  previewWork(s,preview){
   const src=s.doc.channels,len=preview?.[0]?.length||0;
+  const srcBytes=src.reduce((sum,ch)=>sum+(ch?.byteLength||0),0);
+  const LONG_DOC_SINGLE_POOL_BYTES=128*1024*1024;
   let pool=s.workPool;
   if(!pool||pool.src.length!==src.length||pool.src.some((ch,i)=>ch!==src[i])){pool=s.workPool={src:src.slice(),sets:[]}}
-  let set=pool.sets.find(x=>x.ch!==s.work);/* at most two sets: one is shown, the other is free */
+  let set=srcBytes>LONG_DOC_SINGLE_POOL_BYTES&&pool.sets.length>=1?pool.sets[0]:pool.sets.find(x=>x.ch!==s.work);/* single pool on >128 MB files to prevent OOM */
   if(!set){set={ch:src.map(ch=>ch.slice()),a:s.a,len:0};pool.sets.push(set)}
   else SPEC()?.retire?.(set.ch);
   /* undo what the previous state wrote here, then write this one */
@@ -1455,18 +1467,31 @@
    let payload=null;
    try{payload=this.encodeNativeMorphPayload(s,liveFields,{ipdLock,stn,formantLock,crossMode,bass:true,highBand,onsetReset:true,attackLock:true,exactTime:true})}catch{}
    if(payload){
-    root.fetch('/__xen_dsp_morph',{method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload}).then(async resp=>{
+    this.abortNativeMorph?.();
+    const ctrl=typeof AbortController==='function'?new AbortController():null;
+    this._nativeMorphAbort=ctrl;
+    const fetchOpts={method:'POST',headers:{'Content-Type':'application/octet-stream','x-xen-token':tok},body:payload};
+    if(ctrl)fetchOpts.signal=ctrl.signal;
+    root.fetch('/__xen_dsp_morph',fetchOpts).then(async resp=>{
+     if(this._nativeMorphAbort===ctrl)this._nativeMorphAbort=null;
+     if(ctrl?.signal?.aborted)return;
      if(!resp.ok){
       if(resp.status===404)this._nativeMorphFailed=true;
       throw new Error('HTTP '+resp.status);
      }
      const ab=await resp.arrayBuffer(),outLen=s.b-s.a,expectBytes=s.C*outLen*4;
+     if(ctrl?.signal?.aborted)return;
      if(ab.byteLength<expectBytes)throw new Error('short native morph response');
      const channels=[];
      for(let c=0;c<s.C;c++)channels.push(new Float32Array(ab,c*outLen*4,outLen));
      const peak=Number(resp.headers.get('x-xen-peak'))||0,nonFinite=Number(resp.headers.get('x-xen-nonfinite'))||0;
      this.onWorker({kind:'result',id:s.id,job,channels,peak,nonFinite});
     }).catch(()=>{
+     if(this._nativeMorphAbort===ctrl)this._nativeMorphAbort=null;
+     if(ctrl?.signal?.aborted){
+      if(this.pending&&this.pending.job===job){this.workerBusy=false;this.pending.resolve(false);this.pending=null;if(this.renderQueued&&this.session&&!this.stroke)this.flushQueuedRender()}
+      return;
+     }
      if(!this.pending||this.pending.job!==job){this.onWorker({kind:'error',id:s.id,job,message:'superseded'});return}
      this.workerBusy=false;
      runJsFallback();
@@ -1515,6 +1540,7 @@
    finalChannels=spliced.channels;finalPeak=spliced.peak;finalNonFinite=spliced.nonFinite;
   }
   const elapsedMs=Math.max(0,performance.now()-(p.tStart||performance.now()));
+  this._lastRenderMs=elapsedMs;
   this.commitRender(s,finalChannels,p.sig,p.version,{plan:p.plan,peak:finalPeak,nonFinite:finalNonFinite,elapsedMs});
   if(finalPeak>1)this.ed.setStatus(`Spectral preview peaks at ${(20*Math.log10(finalPeak)).toFixed(1)} dBFS: lower the intensity or apply gain later.`);
   this.notifySurfaceRedraw();this.sync();this.notifyAudioChanged();p.resolve(true);

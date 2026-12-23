@@ -101,7 +101,7 @@ const cache=new WeakMap();
 const stateCache=new Map();
 const assetStateKeys=new WeakMap();
 const ownerEntries=new WeakMap();
-const queue=new Set();let pumping=false,paused=false;
+const queue=new Set();let pumping=false,paused=false,interactivePriority='normal',interactiveCooldownUntil=0,priorityWakeTimer=0;
 const now=()=>root.performance?.now?.()??Date.now();
 const stateKeyOf=asset=>(typeof asset?.__specStateKey==='string'&&asset.__specStateKey)||assetStateKeys.get(asset)||null;
 const chansOfAsset=a=>a?.channelCount>1&&a.leftSamples&&a.rightSamples?[a.leftSamples,a.rightSamples]:[a?.monoSamples||a?.leftSamples].filter(Boolean);
@@ -668,6 +668,7 @@ function pump(){
  pumping=false;
  if(paused)return;
  const t=now();let best=null,nativeNext=null;
+ const strokeActive=interactivePriority==='stroke'||t<interactiveCooldownUntil;
  /* Fair coarse-first + round-robin scheduler: both overview and detail finish their coarse pass quickly and refine smoothly together.
     Only draw()/levels() refresh e.seen so abandoned zoom/scroll viewports expire cleanly after STALE_MS instead of burning FFT slices forever. */
  for(const e of queue){
@@ -678,6 +679,7 @@ function pump(){
    if(!nativeNext||e.seen>=nativeNext.seen)nativeNext=e;
    continue;
   }
+  if(strokeActive&&e.stride<=4)continue;
   const fresh=age<=350,bestFresh=best?(t-(best.seen||0)<=350):false;
   if(!best||(fresh&&!bestFresh)||(fresh===bestFresh&&(e.stride>best.stride||(e.stride===best.stride&&(e.lastWorked||0)<(best.lastWorked||0)))))best=e;
  }
@@ -687,9 +689,16 @@ function pump(){
   runNative(nativeNext);
   if(queue.size&&nativeActive.size<MAX_NATIVE_REQUESTS)schedule();
  }
- if(!best)return;
+ if(!best){
+  if(strokeActive&&queue.size&&!paused&&!priorityWakeTimer){
+   priorityWakeTimer=root.setTimeout(()=>{priorityWakeTimer=0;if(queue.size&&!paused)schedule()},60);
+  }
+  return;
+ }
  const bootGentle=!!root.__XenBoot?.isBooting?.();
- const finished=work(best,t+(bootGentle?4:SLICE_MS));
+ const playheadBusy=interactivePriority==='playhead'||!!root.__XenVisualClock?.isBusy?.();
+ const sliceMs=strokeActive?2:(bootGentle||playheadBusy?3.5:SLICE_MS);
+ const finished=work(best,t+sliceMs);
  const after=now();best.lastWorked=after;best.version++;
  if(finished)queue.delete(best);
  for(const notify of best.owners)try{notify()}catch{}
@@ -700,6 +709,21 @@ function schedule(){
  pumping=true;
  if(root.__XenBoot?.isBooting?.()){root.setTimeout(pump,16);return}
  if(typeof root.requestAnimationFrame==='function'&&!(typeof document!=='undefined'&&document.hidden))root.requestAnimationFrame(pump);else root.setTimeout(pump,0);
+}
+function setInteractivePriority(mode){
+ const next=mode==='stroke'||mode==='playhead'?mode:'normal';
+ if(next===interactivePriority)return;
+ const prev=interactivePriority;
+ interactivePriority=next;
+ if(next==='normal'&&prev==='stroke'){
+  interactiveCooldownUntil=now()+80;
+  if(priorityWakeTimer){root.clearTimeout?.(priorityWakeTimer);priorityWakeTimer=0}
+  if(queue.size&&!paused){
+   priorityWakeTimer=root.setTimeout(()=>{priorityWakeTimer=0;if(queue.size&&!paused)schedule()},80);
+  }
+ }else if(next==='normal'&&queue.size&&!paused){
+  schedule();
+ }
 }
 function setPaused(on){
  const next=!!on;if(paused===next)return;paused=next;
@@ -817,5 +841,5 @@ function levels(asset,chans,range,width,height,{freqView=null,onProgress=null}={
  if(onProgress)registerOwner(e,onProgress);requestWork(e);
  return e;
 }
-root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeActive.size>0,setPaused,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
+root.__XenWaveSpectral=Object.freeze({draw,progress,levels,lutFor,gradientCss,linkState,adoptState,seedFrom,hasState,retire,stats,isBusy:()=>queue.size>0||nativeActive.size>0,setPaused,setInteractivePriority,removeOwner,SPECTRAL_PROFILES,WAVE_PROFILES,FFT_SIZE:N,MIN_HZ,maxHz:sr=>Math.min(20000,sr/2*.98)});
 })(typeof window!=='undefined'?window:globalThis);

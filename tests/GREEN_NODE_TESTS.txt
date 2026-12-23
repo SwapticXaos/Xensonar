@@ -248,3 +248,4 @@ desktop_preview_playhead_clock.test.cjs
 desktop_audible_clock_compat.test.cjs
 audio_preview_lifecycle.test.cjs
 desktop_library_vault.test.cjs
+wave_flow_state_and_playhead.test.cjs

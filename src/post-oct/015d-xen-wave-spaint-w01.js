@@ -1149,6 +1149,7 @@ class SpectralPaint{
  setTool(tool){
   if(!TOOLS.some(t=>t[0]===tool))return;
   this.tool=tool;
+  this._ovGeo=null;
   if(tool!=='select'&&tool!=='structure'&&!this.spectral())this.ed.setViewMode('spectral');
   if(tool==='stamp'||tool==='timbre')this.loadStamps();if(tool==='stamp')this.syncStampFromPad();if(tool==='fx'||tool==='gradient')this.fillFxSelect(true);if(tool==='donor'||tool==='donorExtract'||tool==='gradient')this.loadDonorLib();if(tool==='livegrid')this.refreshGridStatus?.();if(tool==='structure')this.ed.syncStructureRibbon?.(true);
   if(tool==='donorExtract'){this.capture=null;this.extractLasso=null}

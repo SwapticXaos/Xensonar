@@ -392,6 +392,8 @@ class Editor{
   if(this.previewTargetButton)this.previewTargetButton.textContent=which==='scratch'?'B · Scratchpad':'B · Project';
   if(this.scratchCanvas){this.scratchCanvas.style.cursor=which==='scratch'?'crosshair':'pointer'}
   this.syncScratchStampUI();
+  this.invalidatePlayheadGeo?.();
+  if(this.paint)this.paint._ovGeo=null;
   this.paint?.restoreWorkspaceState?.(next.paintState||null);
   if(which==='project'&&this.paint?.tool==='stamp')this.paint.syncStampFromPad?.();/* STAMP-PAD-01: the stamp follows its motif's Scratchpad edits */
   if(this.overlay)this.refresh()

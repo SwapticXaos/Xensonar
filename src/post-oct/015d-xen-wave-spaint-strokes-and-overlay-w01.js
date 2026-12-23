@@ -152,12 +152,15 @@
  /** begins a stroke at a pointer position (a real event or a replayed one) and follows the pointer until it is released */
  startStroke(event,s){
   if(this.bypassPreview){this.bypassPreview=false;this.notifySurfaceRedraw()}
-  const ed=this.ed,g=this.geometry(event.clientX,event.clientY,this.laneLock),tool=this.tool;
+  if(this.renderTimer){root.clearTimeout(this.renderTimer);this.renderTimer=0}
+  SPEC()?.setInteractivePriority?.('stroke');
+  const startGeo=this.cachedGeo(true);
+  const ed=this.ed,g=this.geometry(event.clientX,event.clientY,this.laneLock,startGeo?.rect||null),tool=this.tool;
   const chans=this.paintChans(g.lane);
   this.ensureFields(this.fieldsFor(tool));
   if(tool==='fx'||(tool==='gradient'&&this.gradTool==='fx'))this.prewarmFx();
   /* copy-on-write: a column's fields are saved the first time this stroke touches it (undo needs only those) */
-  this.stroke={id:event.pointerId,t0:performance.now(),tool,chans,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},
+  this.stroke={id:event.pointerId,t0:performance.now(),tool,chans,geo:startGeo,base:new Map(),weight:new Map(),box:{c0:Infinity,c1:-1,r0:Infinity,r1:-1},start:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},
    last:{x:event.clientX,y:event.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw},lane:g.lane,alt:event.altKey,shift:event.shiftKey};
   if(tool==='donor'&&this.donorSlot){this.lastDonorCol=Math.round(this.brushAt(g).col);s.donorAnchor||(s.donorAnchor={});if(s.donorAnchor[this.donorSlot]==null)s.donorAnchor[this.donorSlot]=Math.round(this.brushAt(g).col)}/* the donor's time 0 sits where it is first painted */
   if(tool==='clone'){this.stroke.off=this.cloneOffset(g,'start',event.altKey);this.stroke.off0=this.stroke.off;if(this.cloneMode==='clone'&&this.cloneShape==='lasso'&&this.cloneLasso)this.stroke.lasso={key:'',prev:null,mask:null}}
@@ -170,19 +173,22 @@
   const timed=tool==='morph'&&!this.stroke.pinPaint&&this.morphMode!=='push'&&!STAR_MODES.has(this.morphMode)||tool==='spray'||AIR_TOOLS.has(tool)&&this.flow<1;
   if(timed){this.stroke.lastTick=performance.now();this.tick=root.setInterval(()=>{const st=this.stroke;if(!st)return;const now=performance.now();
    /* airbrush / held tools build up with the time that really passed, not with the number of timer ticks (a busy page ticks less often) */
-   this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
-  const move=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();this.stroke.alt=e.altKey;this.stroke.shift=e.shiftKey;this.penInput(e);this.strokeTo(e)};
+   this.flowScale=Math.min(8,Math.max(.25,(now-st.lastTick)/TICK_MS));st.lastTick=now;const gg=this.geometry(st.last.x,st.last.y,st.lane,this._ovGeo?.rect||st.geo?.rect||null);this.dab(gg,0,0);this.flowScale=1;this.requestDraw()},TICK_MS)}
+  const move=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();this.stroke.alt=e.altKey;this.stroke.shift=e.shiftKey;const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():null;const list=samples&&samples.length?samples:[e];for(let i=0;i<list.length;i++){const ev=list[i];this.penInput(ev);this.strokeTo(ev,i<list.length-1)}};
   const up=e=>{if(e.pointerId!==this.stroke?.id)return;e.stopPropagation();finish()};
   const finish=()=>{this.finishStroke=null;root.removeEventListener('pointermove',move,true);root.removeEventListener('pointerup',up,true);root.removeEventListener('pointercancel',up,true);if(this.tick){root.clearInterval(this.tick);this.tick=0}this.endStroke()};
   this.finishStroke=finish;
   root.addEventListener('pointermove',move,true);root.addEventListener('pointerup',up,true);root.addEventListener('pointercancel',up,true);
   this.requestDraw();
  }
- strokeTo(e){
+ strokeTo(e,deferVisual=false){
   const st=this.stroke;if(!st)return;
-  const geo=this.cachedGeo(),rect=geo?.rect||this.targetCanvas()?.getBoundingClientRect?.()||null;
-  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.updateCursorImmediate(geo);this.requestDraw();return}
-  const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.ceil(dist/Math.max(2,this.size*.25)));
+  const geo=this._ovGeo||st.geo||this.cachedGeo();
+  st.geo=geo;
+  const rect=geo?.rect||this.targetCanvas()?.getBoundingClientRect?.()||null;
+  if(st.tool==='line'||st.tool==='gradient'){const g=this.geometry(e.clientX,e.clientY,st.lane,rect);st.last={x:e.clientX,y:e.clientY,u:g.u,uRaw:g.uRaw,frame:g.frame,frameRaw:g.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}return}
+  const MAX_DAB_STEPS=64;
+  const dx=e.clientX-st.last.x,dy=e.clientY-st.last.y,dist=Math.hypot(dx,dy),steps=Math.max(1,Math.min(MAX_DAB_STEPS,Math.ceil(dist/Math.max(2,this.size*.25))));
   const g1=this.geometry(e.clientX,e.clientY,st.lane,rect),dU=(g1.uRaw-st.last.uRaw)/steps,dF=((g1.frameRaw??g1.frame)-(st.last.frameRaw??st.last.frame))/steps;
   const s=this.session,doc=this.ed.doc;
   if(s&&doc&&(s.a>0||s.b<doc.frames)){
@@ -191,7 +197,7 @@
   }
   for(let i=1;i<steps;i++){const t=i/steps;this.dab(this.geometry(st.last.x+dx*t,st.last.y+dy*t,st.lane,rect),dU,dF)}
   this.dab(g1,dU,dF);
-  st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};this.updateCursorImmediate(geo);this.requestDraw();
+  st.last={x:e.clientX,y:e.clientY,u:g1.u,uRaw:g1.uRaw,frame:g1.frame,frameRaw:g1.frameRaw};this.hover={x:e.clientX,y:e.clientY,shift:e.shiftKey,alt:e.altKey};if(!deferVisual){this.updateCursorImmediate(geo);this.requestDraw()}
  }
  /** a pen: its pressure scales the strength of every imprint (0.15 … 1), its tilt turns a flat tip (tiltX/tiltY → angle) */
  penInput(e){const st=this.stroke;if(!st)return;if(e.pointerType==='pen'&&this.penPressure){st.pressure=clamp(Number(e.pressure)||0,.15,1);if((e.tiltX||e.tiltY)&&this.roundness<.98)st.tilt=Math.atan2(e.tiltY||0,e.tiltX||0)*180/Math.PI}else{st.pressure=1;st.tilt=null}}
@@ -794,8 +800,9 @@
   else if(st.clippedEdge)this.notice(`Reached the ${MAX_SEC} s spectral window edge — paint there again to auto-apply and continue seamlessly.`,3600);
   else if(this.activeStrokeCount()===SOFT_APPLY_STROKES)this.notice(`${SOFT_APPLY_STROKES} open spectral strokes — click Apply Spectral anytime to bake into 1 clean audio baseline.`,3800);
   this.flushVis();
+  SPEC()?.setInteractivePriority?.('normal');
   this.ed.setStatus(`Spectral stroke ${this.undoStack.length}${al?' on '+al.name:''} · rendering audio to match visual…`);
-  this.scheduleRender();
+  this.scheduleRender(this._lastRenderMs>250?140:70);
   this.scheduleAutoSaveDraft?.();
  }
  writeEntry(entry,which){
