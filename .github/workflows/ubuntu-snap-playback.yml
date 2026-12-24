@@ -26,7 +26,13 @@ jobs:
         run: |
           cd snap-artifact
           sha256sum -c snap-sha256.txt
+          sudo snap install core24 gnome-46-2404 mesa-2404 gtk-common-themes
           sudo snap install --dangerous ./*.snap
+          sudo snap connect xensonar:gnome-46-2404 gnome-46-2404:gnome-46-2404 || true
+          sudo snap connect xensonar:gpu-2404 mesa-2404:gpu-2404 || true
+          sudo snap connect xensonar:gtk-3-themes gtk-common-themes:gtk-3-themes || true
+          sudo snap connect xensonar:icon-themes gtk-common-themes:icon-themes || true
+          sudo snap connect xensonar:sound-themes gtk-common-themes:sound-themes || true
           snap connections xensonar
       - name: Measure playback at the system audio sink
         env:

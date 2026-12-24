@@ -52,13 +52,24 @@ test('headless Linux XenSonarEngine target excludes WebKit2GTK while keeping Xen
 test('Snap, DEB, and launcher no longer require libwebkit2gtk-4.1-0 and CI enforces ldd + size audits', () => {
   const snapcraft = read('snap/snapcraft.yaml');
   assert.doesNotMatch(snapcraft, /libwebkit2gtk-4\.1-0/);
+  assert.doesNotMatch(snapcraft, /-\s*libgbm1\b/);
+  assert.doesNotMatch(snapcraft, /-\s*libgtk-3-0t64\b/);
   assert.match(snapcraft, /icon:\s*snap\/gui\/icon\.png/);
+  assert.match(snapcraft, /extensions:\s*\[gnome\]/);
+  assert.match(snapcraft, /cleanup:/);
+  assert.match(snapcraft, /gnome-46-2404/);
+  assert.match(snapcraft, /mesa-2404/);
+  assert.match(snapcraft, /gtk-common-themes/);
   assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libavcodec\.so\*/);
   assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libx265\.so\*/);
   assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libcodec2\.so\*/);
 
   const stageDeb = read('native/desktop/packaging/snap/stage-deb.sh');
   assert.match(stageDeb, /opt\/xensonar\/resources\/app\/resources\/icon\.png/);
+  assert.match(stageDeb, /! -name 'en-US\.pak' ! -name 'en-GB\.pak' ! -name 'de\.pak' -delete/);
+
+  const launchSh = read('native/desktop/packaging/snap/launch.sh');
+  assert.match(launchSh, /LD_LIBRARY_PATH="\$\{LD_LIBRARY_PATH:\+\$LD_LIBRARY_PATH:\}\$SNAP\/usr\/lib\/x86_64-linux-gnu/);
 
   const launcher = read('native/desktop/electron/launcher.sh');
   assert.doesNotMatch(launcher, /libwebkit2gtk-4\.1-0|webkit2gtk4\.1|webkit2gtk-4\.1/);
@@ -74,17 +85,24 @@ test('Snap, DEB, and launcher no longer require libwebkit2gtk-4.1-0 and CI enfor
   assert.match(snapYml, /set -euo pipefail[\s\S]*?tools\/snap\/audit-snap-size\.sh "\$SNAP_FILE" \| tee snap-size-audit\.txt/);
   assert.match(snapYml, /snap-size-audit\.txt/);
 
+  for (const wf of ['.github/workflows/ubuntu-snap-smoke.yml', '.github/workflows/ubuntu-snap-playback.yml']) {
+    const src = read(wf);
+    assert.match(src, /sudo snap install core24 gnome-46-2404 mesa-2404 gtk-common-themes/, `${wf} must install core24 content providers before --dangerous install`);
+  }
+
   // Shell syntax checks
   execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/electron/launcher.sh')]);
   execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/packaging/snap/stage-deb.sh')]);
+  execFileSync('sh', ['-n', path.join(ROOT, 'native/desktop/packaging/snap/launch.sh')]);
   execFileSync('bash', ['-n', path.join(ROOT, 'tools/snap/audit-snap-size.sh')]);
 });
 
-test('audit-snap-size.sh --from-listing passes clean 120 MiB and rejects WebKit2GTK or >210 MiB payloads', () => {
+test('audit-snap-size.sh --from-listing passes clean 120 MiB and rejects WebKit2GTK, LLVM/FFmpeg bloat, or >165 MiB payloads', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xen-snap-audit-'));
   try {
     const cleanListing = path.join(tmpDir, 'clean.ll');
     const webkitListing = path.join(tmpDir, 'webkit.ll');
+    const bloatListing = path.join(tmpDir, 'bloat.ll');
     const summaryFile = path.join(tmpDir, 'summary.md');
 
     fs.writeFileSync(
@@ -94,7 +112,7 @@ test('audit-snap-size.sh --from-listing passes clean 120 MiB and rejects WebKit2
         '-rwxr-xr-x root/root 188743680 2026-12-23 12:00 squashfs-root/opt/xensonar/electron',
         '-rwxr-xr-x root/root 18874368 2026-12-23 12:00 squashfs-root/opt/xensonar/resources/engine/XenSonar-Engine',
         '-rw-r--r-- root/root 1048576 2026-12-23 12:00 squashfs-root/opt/xensonar/locales/en-US.pak',
-        '-rw-r--r-- root/root 2097152 2026-12-23 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/libgtk-3.so.0',
+        '-rw-r--r-- root/root 524288 2026-12-23 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/libasound.so.2',
       ].join('\n') + '\n',
       'utf8'
     );
@@ -104,6 +122,15 @@ test('audit-snap-size.sh --from-listing passes clean 120 MiB and rejects WebKit2
       [
         '-rwxr-xr-x root/root 188743680 2026-12-23 12:00 squashfs-root/opt/xensonar/electron',
         '-rw-r--r-- root/root 83886080 2026-12-23 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0',
+      ].join('\n') + '\n',
+      'utf8'
+    );
+
+    fs.writeFileSync(
+      bloatListing,
+      [
+        '-rwxr-xr-x root/root 188743680 2026-12-23 12:00 squashfs-root/opt/xensonar/electron',
+        '-rw-r--r-- root/root 143550000 2026-12-23 12:00 squashfs-root/usr/lib/x86_64-linux-gnu/libLLVM.so.20.1',
       ].join('\n') + '\n',
       'utf8'
     );
@@ -127,11 +154,17 @@ test('audit-snap-size.sh --from-listing passes clean 120 MiB and rejects WebKit2
     assert.equal(webkitRes.status, 1, 'expected WebKit2GTK payload to fail');
     assert.match(webkitRes.stdout, /Forbidden WebKit2GTK\/JavaScriptCore library/);
 
-    const sizeRes = spawnSync('bash', [script, '--from-listing', cleanListing, String(220 * mib)], {
+    const bloatRes = spawnSync('bash', [script, '--from-listing', bloatListing, String(120 * mib)], {
       encoding: 'utf8',
     });
-    assert.equal(sizeRes.status, 1, 'expected 220 MiB payload to fail max threshold');
-    assert.match(sizeRes.stdout, /exceeds hard limit 210\.0 MiB/);
+    assert.equal(bloatRes.status, 1, 'expected libLLVM bloat payload to fail');
+    assert.match(bloatRes.stdout, /Unexpected Mesa-LLVM\/FFmpeg bloat/);
+
+    const sizeRes = spawnSync('bash', [script, '--from-listing', cleanListing, String(175 * mib)], {
+      encoding: 'utf8',
+    });
+    assert.equal(sizeRes.status, 1, 'expected 175 MiB payload to fail 165 MiB max threshold');
+    assert.match(sizeRes.stdout, /exceeds hard limit 165\.0 MiB/);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

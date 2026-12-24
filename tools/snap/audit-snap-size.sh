@@ -26,8 +26,8 @@ else
   exit 2
 fi
 
-warn_mib="${XEN_SNAP_WARN_MIB:-175}"
-max_mib="${XEN_SNAP_MAX_MIB:-210}"
+warn_mib="${XEN_SNAP_WARN_MIB:-140}"
+max_mib="${XEN_SNAP_MAX_MIB:-165}"
 
 tmp_listing=""
 if [[ "$mode" == "snap" ]]; then
@@ -59,6 +59,7 @@ files = []
 dir_sizes = defaultdict(int)
 buckets = defaultdict(int)
 webkit_hits = []
+bloat_hits = []
 total_uncompressed = 0
 
 with open(listing_path, "r", encoding="utf-8", errors="replace") as fh:
@@ -83,6 +84,8 @@ with open(listing_path, "r", encoding="utf-8", errors="replace") as fh:
 
         if re.search(r"libwebkit2gtk|libjavascriptcoregtk", rel, re.IGNORECASE):
             webkit_hits.append((size, rel))
+        if re.search(r"libLLVM|libgallium|libavcodec|libx265", rel, re.IGNORECASE):
+            bloat_hits.append((size, rel))
 
         parts = rel.split("/")
         for depth in range(1, min(4, len(parts))):
@@ -153,6 +156,11 @@ if webkit_hits:
     errors.append(
         f"Forbidden WebKit2GTK/JavaScriptCore library bundled inside Snap ({len(webkit_hits)} file(s)): {preview}"
     )
+if bloat_hits:
+    preview = ", ".join(rel for _, rel in sorted(bloat_hits, reverse=True)[:5])
+    errors.append(
+        f"Unexpected Mesa-LLVM/FFmpeg bloat bundled inside Snap ({len(bloat_hits)} file(s)): {preview}"
+    )
 if comp_mib > max_mib:
     errors.append(
         f"Compressed Snap size {comp_mib:.2f} MiB exceeds hard limit {max_mib:.1f} MiB."
@@ -177,6 +185,7 @@ if summary_path:
         f"- **Compressed `.snap`:** **{comp_mib:.2f} MiB** ({compressed_bytes:,} bytes)",
         f"- **Uncompressed payload:** {uncomp_mib:.2f} MiB ({total_uncompressed:,} bytes)",
         f"- **WebKit2GTK check:** {'FAIL (' + str(len(webkit_hits)) + ' hits)' if webkit_hits else 'PASS (0 files)'}",
+        f"- **Mesa-LLVM/FFmpeg check:** {'FAIL (' + str(len(bloat_hits)) + ' hits)' if bloat_hits else 'PASS (0 files)'}",
         f"- **Size gate:** {'FAIL' if comp_mib > max_mib else ('WARN' if comp_mib > warn_mib else 'PASS')} (warn {warn_mib:.0f} MiB / max {max_mib:.0f} MiB)",
         "",
         "| Component | Uncompressed MiB | Share |",

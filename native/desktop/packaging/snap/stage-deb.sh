@@ -39,6 +39,11 @@ engine="$runtime/resources/engine/XenSonar-Engine"
 
 mkdir -p "$output/opt" "$output/bin" "$output/usr/share/doc"
 mv "$runtime" "$output/opt/xensonar"
+# Keep English and German Chromium UI locales in the Snap payload (~7 MiB saved uncompressed).
+if [[ -d "$output/opt/xensonar/locales" ]]; then
+  find "$output/opt/xensonar/locales" -maxdepth 1 -type f -name '*.pak' \
+    ! -name 'en-US.pak' ! -name 'en-GB.pak' ! -name 'de.pak' -delete
+fi
 snap_icon="$(dirname "$0")/../../../../snap/gui/icon.png"
 if [[ -f "$snap_icon" ]]; then
   if [[ -d "$output/opt/xensonar/resources/app/resources" ]]; then
