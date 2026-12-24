@@ -2,8 +2,8 @@
 // Melodic Loop); only the material import body is left out (it owns the slicing). Pasted copies are ordinary placed notes.
 // Runs the real __mlNoteClip from the uncompacted build with the composer helpers stubbed (positions in grid units / channels).
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),vm=require('vm');
-const file=fs.existsSync(__dirname+'/../dist/XenSonar_PLAIN.html')?__dirname+'/../dist/XenSonar_PLAIN.html':__dirname+'/../src/rooms/canonical.js';
-const src=fs.readFileSync(file,'utf8');const i=src.indexOf('const __mlNoteClip=(()=>{');const j=src.indexOf('})();',i)+5;assert.ok(i>=0&&j>i,'note clip source found');
+const src=fs.existsSync(__dirname+'/../dist/XenSonar_PLAIN.html')?fs.readFileSync(__dirname+'/../dist/XenSonar_PLAIN.html','utf8'):require('./helpers/load_section.cjs').readCanonicalRoom();
+const i=src.indexOf('const __mlNoteClip=(()=>{');const j=src.indexOf('})();',i)+5;assert.ok(i>=0&&j>i,'note clip source found');
 function load(){const ctx={structuredClone,crypto:require('crypto'),
   Xa:c=>c.total,Ra:c=>c.pitchLines.length,Ed:(c,u)=>Math.round(u),cn:(c,n)=>n.startUnit,wa:(c,n)=>n.channelIndex,yr:(c,n)=>n.durationUnits,pr:(c,n)=>n,
   T7:(c,n,b)=>n.channelIndex>=b.startChannelIndex&&n.channelIndex<=b.endChannelIndex&&n.startUnit>=b.startUnit&&n.startUnit<=b.endUnit,

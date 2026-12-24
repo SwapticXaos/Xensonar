@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 function harness() {
   const read = path => fs.readFileSync(path, 'utf8');
-  const grid = read('src/app/forge/02_boot_and_workspace_tools.js');
+  const grid = require('./helpers/load_section.cjs').readForgeBootTools();
   const painter = read('src/app/forge/07_preview_cache_and_controls.js');
   const display = read('src/forge/editor/01_display_and_canvas.js').split('/* xen-lazy:lab */')[0];
   const editor = require('./helpers/load_section.cjs').readLabRoom();
@@ -106,7 +106,7 @@ test('Bounded Forge brush writes and successive raster updates match full draw b
 
 test('__forgeDisplayCarrierLayers updates protection and columnMask incrementally with 0 getImageData readbacks', () => {
   const read = path => fs.readFileSync(path, 'utf8');
-  const gridSrc = read('src/app/forge/02_boot_and_workspace_tools.js');
+  const gridSrc = require('./helpers/load_section.cjs').readForgeBootTools();
   const painterSrc = read('src/app/forge/07_preview_cache_and_controls.js');
   const displaySrc = read('src/forge/editor/01_display_and_canvas.js');
   const editorSrc = require('./helpers/load_section.cjs').readLabRoom();
@@ -176,7 +176,7 @@ test('__forgeDisplayCarrierLayers updates protection and columnMask incrementall
 });
 
 test('ph.applyMorph and xDe.applyMorph reuse scratch buffers across calls with accurate warp results', () => {
-  const gridSrc = fs.readFileSync('src/app/forge/02_boot_and_workspace_tools.js', 'utf8');
+  const gridSrc = require('./helpers/load_section.cjs').readForgeBootTools();
   const bodySrc = fs.readFileSync('src/app/forge/04_profiles_and_body_models.js', 'utf8');
   const context = vm.createContext({});
   const api = vm.runInContext([

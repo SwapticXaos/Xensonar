@@ -2602,7 +2602,7 @@ function x6e(e) {
                 });
               else rendered = { blob: await t() };
             } catch (error) {
-              if (!pink || !pinkPlan?.detail) throw error;
+              if (error?.name === "AbortError" || !pink || !pinkPlan?.detail) throw error;
               rawUnavailable = error instanceof Error ? error.message : String(error);
               rendered = { blob: __xenSfmlNoRawPlaceholder(), durationSec: capturedDuration };
             }

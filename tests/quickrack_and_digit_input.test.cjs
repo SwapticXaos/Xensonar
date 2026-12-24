@@ -26,7 +26,7 @@ function loadDigitMath() {
 }
 
 function loadQuickPressHelper() {
-  const code = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
+  const code = require('./helpers/load_section.cjs').readQuickDockAndRack();
   const match = code.match(/function __xenQuickPressProps\([\s\S]*?\n\}/);
   assert.ok(match, '__xenQuickPressProps helper must exist in Quick Rack module');
   const ctx = {};
@@ -83,7 +83,7 @@ test('Quick Rack: __xenQuickPressProps triggers immediately on pointerdown witho
 });
 
 test('Quick Rack: tiles, mute switches, and lane tabs are wired to pointerdown', () => {
-  const src = read('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js');
+  const src = require('./helpers/load_section.cjs').readQuickDockAndRack();
   const uses = src.match(/\.\.\.__xenQuickPressProps\(/g) || [];
   assert.ok(uses.length >= 3, 'Quick Rack tiles, mute row, and lane tabs all use __xenQuickPressProps');
   assert.match(src, /className:\s*['"]xen-quick-tile['"][\s\S]*?\.\.\.__xenQuickPressProps\(/);
@@ -211,7 +211,7 @@ test('Digit-slot math (decimals): fixed-point formatting, parsing, slot replacem
 
 test('Multitrack and Live Room Tempo/Hz controls are unified onto __XenDigitInput', () => {
   const mt = read('src/post-oct/032-xen-room-multitrack-dsp.js');
-  const live = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js');
+  const live = require('./helpers/load_section.cjs').readMonitoringAndMasterRack();
   const rf = read('src/runtime/instrument/11_recording_and_granular_controls.js');
   const css = read('styles/areas/028_inline-028.css');
 

@@ -316,7 +316,7 @@ test('Coalesced pointermove dab budget stays bounded at <= 64 total dabs across 
 });
 
 test('Hot-path & stuck-state hardening invariants hold across Quick Menu, Multitrack, Melodic, PsyLab, Nodal, Stamp Perspective, and XenPolar', () => {
-  const quickSrc = fs.readFileSync('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js', 'utf8');
+  const quickSrc = require('./helpers/load_section.cjs').readQuickDockAndRack();
   assert.match(quickSrc, /!__XenQuick\.snapshot\(\)\.active\)\s*&&\s*!quickHintVisible\)\s*return;/, 'Quick Menu must skip DOM queries when inactive');
   assert.match(quickSrc, /window\.addEventListener\("pointermove",\s*\(e\)\s*=>\s*placeQuickHelp\(e\),\s*\{\s*capture:\s*true,\s*passive:\s*true\s*\}\)/, 'Quick Menu pointermove listener must be passive');
 
@@ -336,7 +336,7 @@ test('Hot-path & stuck-state hardening invariants hold across Quick Menu, Multit
     'Melodic controller must not bind both mousemove and pointermove to the same handler'
   );
 
-  const psySrc = fs.readFileSync('src/post-oct/034-xen-room-psylab.js', 'utf8');
+  const psySrc = require('./helpers/load_section.cjs').readPsyLabRoom();
   assert.match(psySrc, /let cachedRect=null;const clearRect=\(\)=>\{cachedRect=null\};/, 'PsyLab must cache canvas rect for pointermove');
   assert.match(psySrc, /if\(peak>\.001\|\|!scopeBlank\)\{an\.getByteFrequencyData\(spec\)/, 'PsyLab must skip silent WebAudio FFT when scope is blank');
 

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),crypto=require('node:crypto');
 const {read,declaration}=require('./p37_test_tools.cjs');
-const gridFile='src/app/forge/02_boot_and_workspace_tools.js',inputFile='src/forge/editor/02_tools_and_audio_inputs.js',routeFile='src/forge/editor/05_machine_and_carrier_projection.js',hearingFile='src/forge_and_melodic/10_audition_and_persistence.js';
+const gridFile='src/app/forge/02b_workspace_pattern_and_bass_tools.js',inputFile='src/forge/editor/02_tools_and_audio_inputs.js',routeFile='src/forge/editor/05_machine_and_carrier_projection.js',hearingFile='src/forge_and_melodic/10_audition_and_persistence.js';
 const listeners=new Set(),events=[],renders=[];let mainCancelled=0,privateCancelled=0,wait=null;
 const instrument=Object.freeze({}),fractalia=Object.freeze({}),subscribe=fn=>(listeners.add(fn),()=>listeners.delete(fn));
 let state={carrierIntegralSelection:{machineId:'raw-darkpsy-oscillator',source:'user'},carrierIntegralSynthLab:{readerSettings:{}},carrierIntegralHarmonicXplore:{},synthMode:'additive',waveformMix:{sine:1},materialExport:{bpm:120,beatsPerBar:4,bars:4},sourceAsset:{keep:true},spectralData:{keep:true}};

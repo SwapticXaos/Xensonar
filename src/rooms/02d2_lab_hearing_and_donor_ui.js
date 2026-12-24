@@ -2271,11 +2271,7 @@ const __forgePhraseGrids = [
     "Snap to Live Room Grid and harmonize each voice into a seventh chord sharing the donor clock."
   ]
 ];
-function __forgeRichActive(params) {
-  return (
-    params.gestaltPilot && params.gestaltMode === "phrase" && params.variantRevision === "revised"
-  );
-}
+// Uses canonical null-safe __forgeRichActive(params) from src/forge/rich_transfer/00_passage_source.js
 function __ForgeRichTransfer({ params, busy = false }) {
   const group = P.useId();
   const [liveGrid, setLiveGrid] = P.useState(() => globalThis.__XenLiveGrid?.snapshot?.() || null);

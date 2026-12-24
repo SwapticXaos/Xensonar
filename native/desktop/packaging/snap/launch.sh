@@ -25,5 +25,6 @@ if [ -z "${PULSE_SERVER:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUN
   export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/../pulse/native"
 fi
 
+export CHROME_DESKTOP="${CHROME_DESKTOP:-${SNAP_NAME:-xensonar}_xensonar.desktop}"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 exec "$SNAP/opt/xensonar/XenSonar" --ozone-platform=x11 "$@"

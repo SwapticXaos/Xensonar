@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const extract=require('./helpers/extract_function.cjs');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-const src=read('src/audio/03_rfl_transport_legacy.js'),owner=require('./helpers/load_section.cjs').readVoiceAndRfl();
+const src=require('./helpers/load_section.cjs').readRflTransport(),owner=require('./helpers/load_section.cjs').readVoiceAndRfl();
 const tempo=read('src/rhythm/liveTempoMap.js');
 const makeTempo=()=>new Function(tempo+';return __XenLiveTempo')();
 const makePlanner=(source=src)=>new Function('Xye','Kye','Me','fM','Yye',

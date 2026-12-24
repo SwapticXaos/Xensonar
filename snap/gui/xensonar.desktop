@@ -7,4 +7,4 @@ Icon=${SNAP}/meta/gui/icon.png
 Categories=AudioVideo;Audio;Music;
 Keywords=Microtonal;Synthesizer;Spectral;Sound;Music;
 Terminal=false
-StartupWMClass=XenSonar
+StartupWMClass=XenSonar-Snap

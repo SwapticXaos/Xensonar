@@ -1,14 +1,28 @@
+// @ts-check
 /* XenSonar Wave Editor · Parameter Modulation Engine (MOD-W01)
    Pure decoupled modulation curve generators (Envelope Follower, Spectral Brightness,
-   Synced Musical LFO, and SpectralForge Carrier Contour). Zero DOM dependencies. */
-(function(root){
+   Synced Musical LFO, and SpectralForge Carrier Contour). Zero DOM dependencies.
+   Verified by `npm run typecheck:wave` (`tsconfig.wave.json` with `checkJs: true`). */
+/**
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModParamMeta} WaveModParamMeta
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModAutomationPoint} WaveModAutomationPoint
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModAutomationLane} WaveModAutomationLane
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModAnalyzeOptions} WaveModAnalyzeOptions
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModLfoOptions} WaveModLfoOptions
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModCarrierGrid} WaveModCarrierGrid
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModBuildOptions} WaveModBuildOptions
+ * @typedef {import('../ts/wave/wave.d.ts').WaveModApi} WaveModApi
+ */
+(function(/** @type {any} */ root){
 'use strict';
 
+/** @param {number} v @param {number} lo @param {number} hi */
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(v)?v:lo));
 
+/** @param {number} value @param {WaveModParamMeta} [meta] */
 function paramNorm(value,meta){
- const lo=Number.isFinite(meta?.min)?meta.min:0;
- const hi=Number.isFinite(meta?.max)?meta.max:1;
+ const lo=Number.isFinite(meta?.min)?/** @type {number} */(meta?.min):0;
+ const hi=Number.isFinite(meta?.max)?/** @type {number} */(meta?.max):1;
  const v=clamp(value,lo,hi);
  if((meta?.scale==='log'||meta?.log===true)&&lo>0&&hi>lo){
   return Math.log(v/lo)/Math.log(hi/lo);
@@ -16,9 +30,10 @@ function paramNorm(value,meta){
  return (v-lo)/Math.max(1e-12,hi-lo);
 }
 
+/** @param {number} norm @param {WaveModParamMeta} [meta] */
 function paramDenorm(norm,meta){
- const lo=Number.isFinite(meta?.min)?meta.min:0;
- const hi=Number.isFinite(meta?.max)?meta.max:1;
+ const lo=Number.isFinite(meta?.min)?/** @type {number} */(meta?.min):0;
+ const hi=Number.isFinite(meta?.max)?/** @type {number} */(meta?.max):1;
  const n=clamp(norm,0,1);
  if((meta?.scale==='log'||meta?.log===true)&&lo>0&&hi>lo){
   return lo*Math.pow(hi/lo,n);
@@ -26,6 +41,7 @@ function paramDenorm(norm,meta){
  return lo+(hi-lo)*n;
 }
 
+/** @param {Float32Array} arr @param {number} q */
 function percentile(arr,q){
  if(!arr.length)return 0;
  const copy=Float32Array.from(arr).sort();
@@ -33,6 +49,7 @@ function percentile(arr,q){
  return copy[idx];
 }
 
+/** @param {Float32Array} raw */
 function normalizePositive(raw){
  const n=raw.length;
  const out=new Float32Array(n);
@@ -50,6 +67,7 @@ function normalizePositive(raw){
  return out;
 }
 
+/** @param {Float32Array} raw @param {number} stepSec @param {number} attackMs @param {number} releaseMs */
 function smoothFollower(raw,stepSec,attackMs,releaseMs){
  const n=raw.length;
  const out=new Float32Array(n);
@@ -67,7 +85,14 @@ function smoothFollower(raw,stepSec,attackMs,releaseMs){
  return out;
 }
 
-/** Audio-driven RMS envelope follower over [start, end) */
+/**
+ * Audio-driven RMS envelope follower over [start, end)
+ * @param {readonly Float32Array[]} channels
+ * @param {number} start
+ * @param {number} end
+ * @param {number} sampleRate
+ * @param {WaveModAnalyzeOptions} [opts]
+ */
 function analyzeEnvelope(channels,start,end,sampleRate,{steps=96,smoothMs=35}={}){
  const count=Math.max(2,Math.min(512,Math.round(steps||96)));
  const sr=Math.max(8000,Number(sampleRate)||44100);
@@ -102,7 +127,14 @@ function analyzeEnvelope(channels,start,end,sampleRate,{steps=96,smoothMs=35}={}
  return normalizePositive(env);
 }
 
-/** Audio-driven spectral brightness (first-difference tilt / centroid proxy) over [start, end) */
+/**
+ * Audio-driven spectral brightness (first-difference tilt / centroid proxy) over [start, end)
+ * @param {readonly Float32Array[]} channels
+ * @param {number} start
+ * @param {number} end
+ * @param {number} sampleRate
+ * @param {WaveModAnalyzeOptions} [opts]
+ */
 function analyzeBrightness(channels,start,end,sampleRate,{steps=96,smoothMs=45}={}){
  const count=Math.max(2,Math.min(512,Math.round(steps||96)));
  const sr=Math.max(8000,Number(sampleRate)||44100);
@@ -152,7 +184,10 @@ function analyzeBrightness(channels,start,end,sampleRate,{steps=96,smoothMs=45}=
  return normalizePositive(smoothed);
 }
 
-/** Deterministic musical LFO returning bipolar [-1..1] */
+/**
+ * Deterministic musical LFO returning bipolar [-1..1]
+ * @param {WaveModLfoOptions} [opts]
+ */
 function generateLfo({steps=96,shape='sine',cycles=2,phaseDeg=0}={}){
  const count=Math.max(2,Math.min(512,Math.round(steps||96)));
  const cyc=clamp(Number(cycles)||2,0.25,32);
@@ -182,7 +217,11 @@ function generateLfo({steps=96,shape='sine',cycles=2,phaseDeg=0}={}){
  return out;
 }
 
-/** Cross-room bridge: extract Pitch Contour or Energy from SpectralForge Carrier grid */
+/**
+ * Cross-room bridge: extract Pitch Contour or Energy from SpectralForge Carrier grid
+ * @param {WaveModCarrierGrid | null | undefined} spectralData
+ * @param {{ steps?: number, read?: 'pitch' | 'energy' }} [opts]
+ */
 function extractCarrierContour(spectralData,{steps=96,read='pitch'}={}){
  const count=Math.max(2,Math.min(512,Math.round(steps||96)));
  const out=new Float32Array(count);
@@ -190,9 +229,10 @@ function extractCarrierContour(spectralData,{steps=96,read='pitch'}={}){
   return {signal:out,hasSignal:false};
  }
  const w=spectralData.width,h=spectralData.height;
+ /** @type {(x: number, y: number) => number} */
  const getVal=typeof spectralData.get==='function'
-  ?(x,y)=>spectralData.get(x,y)
-  :(spectralData.data?(x,y)=>spectralData.data[y*w+x]||0:()=>0);
+  ?(x,y)=>/** @type {(x: number, y: number) => number} */(spectralData.get)(x,y)
+  :(spectralData.data?(x,y)=>/** @type {Float32Array} */(spectralData.data)[y*w+x]||0:()=>0);
  const raw=new Float32Array(count);
  let hasSignal=false;
  let lastPitch=0.5;
@@ -230,6 +270,13 @@ function extractCarrierContour(spectralData,{steps=96,read='pitch'}={}){
  return {signal:read==='energy'?normalizePositive(smoothed):smoothed,hasSignal:true};
 }
 
+/**
+ * @param {readonly WaveModAutomationPoint[] | null} basePoints
+ * @param {number} frame
+ * @param {number} baseNorm
+ * @param {WaveModParamMeta} meta
+ * @param {'linear' | 'hold'} interpolation
+ */
 function evalBasePointsNorm(basePoints,frame,baseNorm,meta,interpolation){
  if(!basePoints||!basePoints.length)return baseNorm;
  if(frame<=basePoints[0].frame)return paramNorm(basePoints[0].value,meta);
@@ -247,7 +294,11 @@ function evalBasePointsNorm(basePoints,frame,baseNorm,meta,interpolation){
  return paramNorm(a.value,meta)*(1-t)+paramNorm(b.value,meta)*t;
 }
 
-/** Build Wave Editor automation lane points from a modulation signal */
+/**
+ * Build Wave Editor automation lane points from a modulation signal
+ * @param {WaveModBuildOptions} opts
+ * @returns {WaveModAutomationLane}
+ */
 function buildAutomationPoints({
  basePoints=null,
  baseValue=0,
@@ -265,14 +316,15 @@ function buildAutomationPoints({
  const start=Math.max(0,Math.round(range?.start||0));
  const end=Math.max(start+2,Math.round(range?.end||start+2));
  const span=end-start-1;
- const lo=Number.isFinite(meta?.min)?meta.min:0;
- const hi=Number.isFinite(meta?.max)?meta.max:1;
+ const lo=Number.isFinite(meta?.min)?/** @type {number} */(meta?.min):0;
+ const hi=Number.isFinite(meta?.max)?/** @type {number} */(meta?.max):1;
  const baseNorm=paramNorm(baseValue,meta);
  const d=clamp(Number(depth)||0,-1,1);
  const sortedBase=Array.isArray(basePoints)&&basePoints.length
   ?basePoints.slice().sort((a,b)=>a.frame-b.frame)
   :null;
 
+ /** @type {Map<number, WaveModAutomationPoint>} */
  const byFrame=new Map();
  for(let i=0;i<n;i++){
   const frame=Math.round(start+span*(i/(n-1)));
@@ -297,11 +349,12 @@ function buildAutomationPoints({
    }
   }
   const value=clamp(paramDenorm(nextNorm,meta),lo,hi);
-  byFrame.set(frame,{frame,value});
+  byFrame.set(frame,{frame:/** @type {import('../ts/wave/waveContracts').SampleIndex} */(frame),value});
  }
  return {interpolation:interpolation==='hold'?'hold':'linear',points:[...byFrame.values()]};
 }
 
+/** @type {WaveModApi} */
 const api=Object.freeze({
  version:'wave-mod-w01',
  paramNorm,

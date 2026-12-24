@@ -35,7 +35,7 @@ function audioContext() {
 test('Melodic Sample releases contexts after repeated failed and successful previews', async () => {
   const contexts = [], timers = [];
   let sample;
-  const [byPitch, byTempo] = load('rooms/03_canonical_melodic_samples_and_export.js',
+  const [byPitch, byTempo] = load('rooms/03b_canonical_preview_audition_and_export.js',
     'async function i7e(', '\nasync function c7e(', '[i7e, l7e]', {
       window: {
         AudioContext: function () { const ctx = audioContext(); contexts.push(ctx); return ctx; },
@@ -151,7 +151,10 @@ test('Quickrack reports current resume and buffer errors and releases partial st
 function metronome() {
   const starts = [], timers = new Map();
   let nextTimer = 0;
-  const metro = load('post-oct/034-xen-room-psylab.js', 'class Metronome{', '\nconst CSS=', 'new Metronome()', {
+  const psySrc = require('./helpers/load_section.cjs').readPsyLabRoom();
+  const mStart = psySrc.indexOf('class Metronome{');
+  const mEnd = psySrc.indexOf('\nconst CSS=', mStart);
+  const metro = vm.runInNewContext(`${psySrc.slice(mStart, mEnd)}\nnew Metronome()`, {
     __xenMultitrackBridge: { current: { ensureAudioReady() {
       const start = deferred(); starts.push(start); return start.promise;
     } } },

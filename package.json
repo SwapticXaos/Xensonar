@@ -13,6 +13,10 @@
     "build:diag": "node tools/build.cjs --diag",
     "test": "bash tools/run_tests.sh",
     "typecheck": "npm run typecheck --prefix tools/slim",
+    "typecheck:wave": "tsc --noEmit -p tsconfig.wave.json",
+    "typecheck:psylab": "tsc --noEmit -p tsconfig.psylab.json",
+    "typecheck:multitrack": "tsc --noEmit -p tsconfig.multitrack.json",
+    "typecheck:subsystems": "npm run typecheck:wave && npm run typecheck:psylab && npm run typecheck:multitrack",
     "lint": "node --check server.js && node --check tools/build.cjs && node --check tools/arch_check.cjs",
     "check:arch": "node tools/arch_check.cjs"
   },
@@ -21,6 +25,7 @@
     "express": "^5.3.0"
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   }
 }

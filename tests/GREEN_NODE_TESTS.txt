@@ -281,3 +281,6 @@ stamp_perspective_warp.test.cjs
 synth_registry_and_mpe.test.cjs
 phase2_dsp_and_recombination_hygiene.test.cjs
 ts_mod12_lifecycle_registries_parity.test.cjs
+wave_editor_ts_contracts.test.cjs
+psylab_ts_contracts.test.cjs
+multitrack_ts_contracts.test.cjs

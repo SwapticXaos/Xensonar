@@ -210,12 +210,12 @@ CUR_UID="$(id -u)"
 xensonar_procs_running() {
   pgrep -u "${CUR_UID}" -x XenSonar >/dev/null 2>&1 \
     || pgrep -u "${CUR_UID}" -x XenSonar-Engine >/dev/null 2>&1 \
-    || pgrep -u "${CUR_UID}" -f -- "--class=XenSonar" >/dev/null 2>&1
+    || pgrep -u "${CUR_UID}" -f -- "--class=XenSonar([[:space:]]|$)" >/dev/null 2>&1
 }
 if command -v pgrep >/dev/null 2>&1 && xensonar_procs_running; then
   pkill -TERM -u "${CUR_UID}" -x XenSonar >/dev/null 2>&1 || true
   pkill -TERM -u "${CUR_UID}" -x XenSonar-Engine >/dev/null 2>&1 || true
-  pkill -TERM -u "${CUR_UID}" -f -- "--class=XenSonar" >/dev/null 2>&1 || true
+  pkill -TERM -u "${CUR_UID}" -f -- "--class=XenSonar([[:space:]]|$)" >/dev/null 2>&1 || true
   for _ in $(seq 1 30); do
     if ! xensonar_procs_running; then
       break

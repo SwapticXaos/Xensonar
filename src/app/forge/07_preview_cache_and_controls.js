@@ -826,6 +826,31 @@ function __xenForgePreviewIdle(owner) {
   };
   return (owner.__previewIdle = idle);
 }
+globalThis.__xenCreateForgePreviewAudioContext = function __xenCreateForgePreviewAudioContext() {
+  const isElectron = globalThis.__xenDesktopRuntime === "electron";
+  const cfgSec = Math.max(
+    Number(globalThis.__xenWebAudioBuffer?.activeLatencySec) || 0,
+    Number(globalThis.__xenWebAudioBuffer?.latencySec) || 0
+  );
+  const hint =
+    isElectron || (Number.isFinite(cfgSec) && cfgSec > 0)
+      ? Math.max(0.15, Math.min(0.25, cfgSec || 0.15))
+      : "playback";
+  let ctx;
+  try {
+    ctx = isElectron
+      ? new AudioContext({ latencyHint: hint })
+      : new AudioContext({ latencyHint: "playback", sampleRate: 44100 });
+  } catch {
+    try {
+      ctx = new AudioContext({ latencyHint: "playback" });
+    } catch {
+      ctx = new AudioContext();
+    }
+  }
+  if (isElectron) ctx.__xenSkipDesktopTap = !0;
+  return ctx;
+};
 class g5e {
   ctx = null;
   currentSource = null;
@@ -848,27 +873,7 @@ class g5e {
   constructor() {}
   getContext() {
     if (!this.ctx || this.ctx.state === "closed") {
-      const isElectron = globalThis.__xenDesktopRuntime === "electron";
-      const cfgSec = Math.max(
-        Number(globalThis.__xenWebAudioBuffer?.activeLatencySec) || 0,
-        Number(globalThis.__xenWebAudioBuffer?.latencySec) || 0
-      );
-      const hint =
-        isElectron || (Number.isFinite(cfgSec) && cfgSec > 0)
-          ? Math.max(0.15, Math.min(0.25, cfgSec || 0.15))
-          : "playback";
-      try {
-        this.ctx = isElectron
-          ? new AudioContext({ latencyHint: hint })
-          : new AudioContext({ latencyHint: "playback", sampleRate: 44100 });
-      } catch {
-        try {
-          this.ctx = new AudioContext({ latencyHint: "playback" });
-        } catch {
-          this.ctx = new AudioContext();
-        }
-      }
-      if (isElectron) this.ctx.__xenSkipDesktopTap = !0;
+      this.ctx = globalThis.__xenCreateForgePreviewAudioContext();
     }
     __xenForgePreviewIdle(this).schedule();
     return this.ctx;

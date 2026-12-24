@@ -201,6 +201,7 @@
         "src/quickrack/equalizer/eq-core.js",
         "src/quickrack/equalizer/eq-ui.js",
         "src/mix/03_quick_menu__after_eq-core__after_eq-ui.js",
+        "src/mix/03c_quick_dock_and_mute_controls.js",
         "src/ui/dj_mix_math.js",
         "src/ui/07_dj_mix_stage.js",
         "src/ui/08_stage_layout.js",
@@ -283,6 +284,7 @@
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",
         "src/runtime/instrument/05_timing_and_admission.js",
+        "src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js",
         "src/runtime/instrument/05b_recipe_zip_and_export_runtime.js",
         "src/runtime/instrument/06_rooms_and_lifecycle.js",
         "src/ts/nodal/nodalDeviceMatrix.ts",
@@ -292,6 +294,7 @@
         "src/myzel/01_effect_mapping.js",
         "src/myzel/01b_resonance_hud_and_loop_bridge.js",
         "src/runtime/instrument/09_monitoring_and_manual_patterns.js",
+        "src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js",
         "src/runtime/instrument/09c_manual_patterns_and_presets.js",
         "src/runtime/instrument/09b_sample_clock_and_hold.js",
         "src/runtime/instrument/10_entrophon_and_voice_control.js",
@@ -315,6 +318,7 @@
         "src/rhythm/02_bass_and_rack.js",
         "src/rhythm/02a_session_power_and_room_shell.js",
         "src/rhythm/02b_room_shell_and_playfield_handlers.js",
+        "src/rhythm/02c_room_persistence_and_stage_shell.js",
         "src/audio/drone/01_colour.js",
         "src/audio/01_voice_and_rfl_ownership.js",
         "src/audio/materialPackage.js",
@@ -325,6 +329,7 @@
         "src/audio/03_pcm_master_recorder.js",
         "src/audio/03b_live_loop_recorder_bridge.js",
         "src/audio/03_rfl_transport_legacy.js",
+        "src/audio/03b_rfl_pattern_and_sample_playback.js",
         "src/audio/rfl/03_nodal_direct.js",
         "src/audio/rfl/04_entrophon_direct.js",
         "src/audio/03_acoustic_sync.js",
@@ -341,10 +346,12 @@
         "src/audio/hold_modulation.js",
         "src/audio/05a_classic_synth_engine.js",
         "src/audio/05_live_voice_runtime.js",
+        "src/audio/05ab_wave_starter_sample_preview_and_synth.js",
         "src/audio/05b_wave_starter_attack_and_direct_synth.js",
         "src/audio/entrophon/00_wasm_asset_lazy.js",
         "src/audio/entrophon/02_worklet_and_voice_backend.js",
         "src/audio/entrophon/02b_particle_fx_and_async_samples.js",
+        "src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js",
         "src/audio/entrophon/03_native_bridge.js",
         "src/audio/07_governor_and_drums.js",
         "src/audio/07b_live_voice_host.js",
@@ -356,6 +363,8 @@
         "src/rhythm/05_canonical_selection.js",
         "src/app/forge/01_room_shell.js",
         "src/app/forge/02_boot_and_workspace_tools.js",
+        "src/app/forge/02a_builtin_composition_scores.js",
+        "src/app/forge/02b_workspace_pattern_and_bass_tools.js",
         "src/forge/stamps/00_atlas_lazy_proxy.js",
         "src/app/forge/03_spectral_grid_and_archives.js",
         "src/app/forge/04_profiles_and_body_models.js",
@@ -365,6 +374,7 @@
         "src/forge/00_forge_hearing_lazy_proxy.js",
         "src/forge/editor/07_view_lifecycle.js",
         "src/post-oct/015d-xen-wave-material-store-w01.js",
+        "src/ts/multitrack/multitrackContracts.ts",
         "src/post-oct/033-xen-multitrack-shared.js",
         "src/post-oct/036-xen-stem-recorder.js",
         "src/post-oct/037-xen-hardware-keyboard.js",
@@ -924,6 +934,7 @@
       "id": "js-015-xen-wave-editor-w01-modules",
       "oct28_section": null,
       "files": [
+        "src/ts/wave/waveContracts.ts",
         "src/post-oct/015-xen-wave-editor-w01-modules.js"
       ]
     },
@@ -955,6 +966,7 @@
         "src/post-oct/015d-xen-wave-ui-overlays-and-edits-w01.js",
         "src/post-oct/015d-xen-wave-ui-fx-and-transport-w01.js",
         "src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js",
+        "src/post-oct/015d-xen-wave-ui-structure-and-project-w01.js",
         "src/post-oct/015d-xen-wave-golden-fx-w01.js"
       ]
     },
@@ -1090,8 +1102,10 @@
         "src/rooms/02_canonical_import_and_compose_dialogs.js",
         "src/rooms/canonical.js",
         "src/rooms/03_canonical_melodic_samples_and_export.js",
+        "src/rooms/03b_canonical_preview_audition_and_export.js",
         "src/rooms/04_canonical_melodic_editors_and_panels.js",
         "src/rooms/05_canonical_melodic_composer_and_canvas.js",
+        "src/rooms/05b_canonical_melodic_canvas_and_editor.js",
         "src/rooms/06_canonical_room_controller.js"
       ]
     },
@@ -1112,6 +1126,7 @@
         "src/forge/rich_transfer/02_rich_transfer_ui.js",
         "src/rooms/lab.js",
         "src/rooms/02b_lab_spectral_canvas_and_tools.js",
+        "src/rooms/02b2_lab_canvas_viewport_and_renderer.js",
         "src/rooms/02c_lab_raw_audio_and_intake.js",
         "src/rooms/02d_lab_workspace_and_hearing.js",
         "src/rooms/02d2_lab_hearing_and_donor_ui.js",
@@ -1135,6 +1150,7 @@
       "oct28_section": null,
       "files": [
         "src/post-oct/032-xen-room-multitrack-dsp.js",
+        "src/post-oct/032b-xen-room-multitrack-ui-panels.js",
         "src/post-oct/032-xen-room-multitrack.js"
       ]
     },
@@ -1142,7 +1158,9 @@
       "id": "js-020c-xen-room-psylab",
       "oct28_section": null,
       "files": [
-        "src/post-oct/034-xen-room-psylab.js"
+        "src/ts/psylab/psylabContracts.ts",
+        "src/post-oct/034-xen-room-psylab.js",
+        "src/post-oct/034b-xen-room-psylab-ui.js"
       ]
     },
     {

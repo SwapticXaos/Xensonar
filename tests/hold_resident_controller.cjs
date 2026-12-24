@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const target=process.argv[2]||path.resolve(__dirname,'..');
 const directory=fs.statSync(target).isDirectory();
-const runtime=directory?[path.join(target,'src/audio/05_live_voice_runtime.js'),path.join(target,'src/audio/05b_wave_starter_attack_and_direct_synth.js')].filter(p=>fs.existsSync(p)).map(p=>fs.readFileSync(p,'utf8')).join('\n'):fs.readFileSync(target,'utf8');
+const runtime=directory?[path.join(target,'src/audio/05_live_voice_runtime.js'),path.join(target,'src/audio/05ab_wave_starter_sample_preview_and_synth.js'),path.join(target,'src/audio/05b_wave_starter_attack_and_direct_synth.js')].filter(p=>fs.existsSync(p)).map(p=>fs.readFileSync(p,'utf8')).join('\n'):fs.readFileSync(target,'utf8');
 const controller=directory?fs.readFileSync(path.join(target,'src/audio/hold_resident.js'),'utf8'):runtime.slice(runtime.indexOf('const __XenHoldResident='),runtime.indexOf('\n})();',runtime.indexOf('const __XenHoldResident='))+7);
 const start=runtime.indexOf('function nq(e){'),end=runtime.indexOf('\n\nconst PAe=',start);assert(start>=0&&end>start,'nq source anchors');
 const observations=[],spec={tones:[0,1,2],bodyExciter:{profile:null,freq:220,gain:0,options:{}}};

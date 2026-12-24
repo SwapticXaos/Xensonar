@@ -118,7 +118,7 @@ test('Upgrade C: Hold playhead highlight rAF is event-driven via __XenHoldPlayhe
 });
 
 test('Upgrade D: PsyLab caches padGeometry and pre-renders keycap labels into an offscreen strip', () => {
-  const psy = read('src/post-oct/034-xen-room-psylab.js');
+  const psy = require('./helpers/load_section.cjs').readPsyLabRoom();
   assert.match(psy, /const __xenPsyPadGeoCache=\{key:'',geo:null\};/);
   assert.match(psy, /if\(__xenPsyPadGeoCache\.key===key&&__xenPsyPadGeoCache\.geo\)return __xenPsyPadGeoCache\.geo;/);
   assert.match(psy, /const __xenPsyKeyStripCache=new WeakMap\(\);/);

@@ -126,30 +126,39 @@ try_shell_rollback_pending_update() {
   return 1
 }
 
+# Match Electron's Wayland app_id and X11 WM_CLASS separately for Snap vs Desktop so both can stay open side-by-side with distinct dock icons
+if [ -n "${SNAP:-}" ] && [ -n "${SNAP_NAME:-}" ]; then
+  export CHROME_DESKTOP="${CHROME_DESKTOP:-${SNAP_NAME}_xensonar.desktop}"
+  XEN_WM_CLASS="XenSonar-Snap"
+else
+  export CHROME_DESKTOP="${CHROME_DESKTOP:-xensonar.desktop}"
+  XEN_WM_CLASS="XenSonar"
+fi
+
 # Self-healing GPU fallback + pre-Electron pending-update rollback:
 # if Electron crashes within 3 seconds on an unsupported Linux GPU driver, retry once with software rendering;
 # if a freshly applied delta update crashes before main.js can boot, restore .backup.prev and retry once.
 if [ -n "${XEN_DESKTOP_SELFTEST:-}" ]; then
-  exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+  exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
 fi
 
 if [ "${XEN_DISABLE_GPU:-0}" = "1" ]; then
   START_TS="$(date +%s)"
   set +e
-  "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+  "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   EXIT_CODE=$?
   set -e
   ELAPSED="$(( $(date +%s) - START_TS ))"
   if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
     export XEN_UPDATE_ROLLBACK_ATTEMPTED=1
-    exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+    exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   fi
   exit "${EXIT_CODE}"
 fi
 
 START_TS="$(date +%s)"
 set +e
-"${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+"${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
 EXIT_CODE=$?
 set -e
 ELAPSED="$(( $(date +%s) - START_TS ))"
@@ -158,13 +167,13 @@ if [ "${EXIT_CODE}" -ne 0 ] && [ "${ELAPSED}" -lt 3 ]; then
   export XEN_DISABLE_GPU=1
   RETRY_TS="$(date +%s)"
   set +e
-  "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+  "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   EXIT_CODE=$?
   set -e
   RETRY_ELAPSED="$(( $(date +%s) - RETRY_TS ))"
   if [ "${EXIT_CODE}" -ne 0 ] && [ "${RETRY_ELAPSED}" -lt 5 ] && try_shell_rollback_pending_update; then
     export XEN_UPDATE_ROLLBACK_ATTEMPTED=1
-    exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" --class=XenSonar "${APP_PATH}" "$@"
+    exec "${RUNTIME_DIR}/electron" "${EXTRA_FLAGS[@]}" "--class=${XEN_WM_CLASS}" "${APP_PATH}" "$@"
   fi
 fi
 exit "${EXIT_CODE}"

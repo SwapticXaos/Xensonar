@@ -670,7 +670,7 @@ test('C++ engine protects future-scheduled musical beats from timeShift, coalesc
   const xgPrelude = read('native/graph/xg_jsc_prelude.js');
   const xgJsc = read('native/graph/xg_jsc.cpp');
   const xgWorklet = read('native/graph/xg_worklet.cpp');
-  const rflLegacy = read('src/audio/03_rfl_transport_legacy.js');
+  const rflLegacy = require('./helpers/load_section.cjs').readRflTransport();
 
   assert.match(xgNodeH, /double liveShift = 0\.0;/);
   assert.match(xgEngineH, /kShiftRelax = 0\.25, kShiftMax = 0\.15;/);
@@ -1775,7 +1775,7 @@ test('Wave Editor playhead & global fluidity (v0.2.9): VSync visual clock crushe
   const compUi = read('src/forge/editor/07_composition_and_preview_ui.js') + '\n' + read('src/forge/editor/07b_preview_controls_and_panels.js');
   const labJs = require('./helpers/load_section.cjs').readLabRoom();
   const mtJs = require('./helpers/load_section.cjs').readMultitrackRoom();
-  const psyJs = read('src/post-oct/034-xen-room-psylab.js');
+  const psyJs = require('./helpers/load_section.cjs').readPsyLabRoom();
   const stemsJs = read('src/forge_and_melodic/04_render_cache_and_stems.js');
   const bridgeJs = read('native/desktop/Resources/desktop_bridge.js');
 

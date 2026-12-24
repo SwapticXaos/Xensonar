@@ -45,7 +45,10 @@ test('legacy session EQ restore changes per-source EQ only and leaves global too
   __xenSongPerformanceSafe:value=>value,
   __XenMainRoomSessionBridge:{clearPendingSongSources(){},applySongMix(){}},
   __XenMaterialVoiceMix:{restoreSession(){}},
-  __XenEQ:{restore:value=>restored.push(value)}};
+  __xenBassSessionClipInstall(){},
+  __XenP36SessionSampleLength:{activate(){}},
+  __XenLiveSampleProfiles:{restore(){}},
+  __XenEQ:{restore:value=>restored.push(value),neutral:()=>({a:[],b:[],morph:0,enabled:false})}};
  vm.createContext(scope);
  vm.runInContext(sessionSource.slice(start,end),scope);
  const legacy={version:1,entries:[],sources:null};

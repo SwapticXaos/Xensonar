@@ -28,7 +28,9 @@ function fixture(initialData, items = [
   const context = {storage, console, queueMicrotask:()=>{}, setTimeout:()=>++timerId, clearTimeout:()=>{},
     localStorage:storage,
     requestAnimationFrame:()=>0,
-    window:{addEventListener:()=>{},removeEventListener:()=>{}},
+    window:{addEventListener:()=>{},removeEventListener:()=>{},dispatchEvent:()=>{}},
+    Event:class Event{constructor(t){this.type=t;}},
+    performance:{now:()=>0},
     crypto:{randomUUID:()=>`p1-${Math.random().toString(36).slice(2)}`}, Math, JSON,
     __xenGridKey:e=>e.kind+':'+e.id,__xenMetaColorKey:e=>e.kind+':'+e.id,
     __xenQuickGlobalRows:()=>12,
@@ -40,34 +42,43 @@ function fixture(initialData, items = [
     __XenBassPitch:{snapshot:()=>bassPitch,set:value=>{bassPitch=value}},__XenRootFollowPitch:{snapshot:()=>rootPitch,set:value=>{rootPitch=value}},
     __XenAttackLanes:{snapshot:()=>({...attackValues}),set:(lane,value)=>{attackValues[lane]=value}},
     __XenBassGrid:{snapshot:()=>({source:'main'}),setSource:()=>{},liveOverride:()=>null},
+    __XenP36SessionSampleLength:{activate(){},capture(){return null;},sampleId(){return null;}},
+    __XenLiveSampleProfiles:{restore(){},capture(){return {};}},
+    __XenDrumSessionWorkspace:{capture(){return null;},restore(){},subscribe(){return()=>{};}},
+    __XenRackLiveBarEdits:{snapshot(){return null;},restoreSession(){},subscribe(){return()=>{};}},
+    __XenOneShotAssignments:{read(){return null;}},
+    __xenBassSessionClipInstall(){},
+    __xenStarterPresetRecords:()=>[],
   };
   context.globalThis=context;
-  const quick={items:copy(items),getItems(){return copy(this.items)},replaceItems(value){this.items=copy(value)},
+  const quick={items:copy(items),getItems(){return copy(this.items)},replaceItems(value){this.items=copy(value)},replaceItemsTransient(value){this.items=copy(value)},
     snapshot:()=>({selectedByKind:{...selectedByKind}}),restoreGridSelection:(value)=>{selectedByKind.grid=value??null},clearGridSelection:()=>{selectedByKind.grid=null},
     setSelected:(kind,id)=>{selectedByKind[kind]=id},restoreSelection:value=>{for(const [kind,id] of Object.entries(value??{}))selectedByKind[kind]=id},
     adapters:new Map(),subscribe:()=>()=>{}};
   context.__XenQuick=quick;
   vm.createContext(context);
   vm.runInContext(read('quickrack/equalizer/eq-core.js')+';globalThis.__XenEQ=__XenEQ;',context);
+  vm.runInContext(read('storage/08_room_snapshot_packing.js'),context);
   const bridgeText=read('mix/03_meta_menu__before_v2-session-store.js');
-  const bridgeStart=bridgeText.indexOf('const __XenMainRoomSessionBridge=');
-  const bridgeEnd=bridgeText.indexOf('})();',bridgeStart)+5;
+  const bridgeMatch=bridgeText.match(/const\s+__XenMainRoomSessionBridge\s*=/);
+  const bridgeStart=bridgeMatch?bridgeMatch.index:-1;
+  const bridgeEnd=bridgeStart>=0?bridgeText.indexOf('})();',bridgeStart)+5:-1;
   if(bridgeStart<0||bridgeEnd<5)throw Error('Could not locate Main Room bridge source');
   vm.runInContext(bridgeText.slice(bridgeStart,bridgeEnd)+';globalThis.__bridge=__XenMainRoomSessionBridge;',context);
   const voiceText=require('./helpers/load_section.cjs').readQuickMenuCore();
-  for(const [token,name] of [['const __XenMaterialLayers=','__XenMaterialLayers'],['const __XenMaterialPrimarySwitch=','__XenMaterialPrimarySwitch']]){
-    const start=voiceText.indexOf(token),end=voiceText.indexOf('})();',start)+5;
+  for(const name of ['__XenMaterialLayers','__XenMaterialPrimarySwitch']){
+    const m=voiceText.match(new RegExp(`const\\s+${name}\\s*=`));
+    const start=m?m.index:-1,end=start>=0?voiceText.indexOf('})();',start)+5:-1;
     if(start<0||end<5)throw Error(`Could not locate ${name} source`);
     vm.runInContext(voiceText.slice(start,end)+`;globalThis.__actual=${name};`,context);
     context[name]=context.__actual;delete context.__actual;
   }
-  const voiceStart=voiceText.indexOf('const __XenMaterialVoiceMix=');
-  const voiceEnd=voiceText.indexOf('})();',voiceStart)+5;
-  vm.runInContext(voiceText.slice(voiceStart,voiceEnd)+';globalThis.__voice=__XenMaterialVoiceMix;',context);
+  const extractFn = require('./helpers/extract_function.cjs');
+  vm.runInContext(extractFn(voiceText, '__xenControlNotifier') + '\n' + extractFn(voiceText, '__xenCreateMaterialVoiceMix') + '\nglobalThis.__voice=__xenCreateMaterialVoiceMix();', context);
   context.__XenMaterialVoiceMix=context.__voice;
   // The owner reference is mutable just like the Main Room React owner; tests
   // may update params without replacing the bridge.
-  context.__roomParams={};
+  context.__roomParams={keyboardHoldPitchCents:[],keyboardHoldPlan:null,waveStarterHoldPitchCents:[]};
   const owner={getSongParams:()=>context.__roomParams,updateNParams:v=>{roomUpdates.push(copy(v));Object.assign(context.__roomParams,v)},
     get waveSoundPreset(){return wavePreset},get waveSoundEnabled(){return waveEnabled},get waveSoundVolume(){return waveVolume},
     setWaveSoundPreset:v=>{wavePreset=v},setWaveSoundEnabled:v=>{waveEnabled=v},setWaveSoundVolume:v=>{waveVolume=v}};
@@ -85,7 +96,7 @@ function mustHaveP1(f) {
   assert.equal(typeof f.context.__bridge.applySongMix,'function','real MainRoomBridge exposes applySongMix(cfg,items)');
 }
 function replayRealP2eStrictMode(f){
-  const source=read('rhythm/03_live_drum_bodies.js'),start=source.indexOf('function p2e('),end=source.indexOf('const h2e=',start);
+  const source=read('rhythm/03_live_drum_bodies.js'),start=source.indexOf('function p2e('),endMatch=source.slice(start).match(/const\s+h2e\s*=/),end=endMatch?start+endMatch.index:-1;
   assert.ok(start>=0&&end>start,'actual p2e initializer is present');
   // React StrictMode replays the effect with the same hook ref. Run the actual
   // initializer body in this fixture while stubbing only its unrelated defaults.
@@ -235,7 +246,7 @@ test('Main Room Song Mix capture and apply preserve primary plus two independent
     rootFollow:{volume:.62,pan:.24,pitch:37.125,att:-.37},drum:{volume:.77,pan:.18}},{volume:.53,pan:-.44});
   f.context.__bridge.applySongMix(configured,f.items);
   const captured=f.context.__bridge.captureSongMix(f.items);
-  assert.deepEqual(JSON.parse(JSON.stringify(captured.materialPlacement)),placement);
+  assert.deepEqual(JSON.parse(JSON.stringify(captured.materialPlacement)),{...placement,activationOrder:placement.secondaryIds});
   assert.deepEqual(JSON.parse(JSON.stringify(captured.mixer)),configured.mixer);
   assert.deepEqual(JSON.parse(JSON.stringify(captured.primaryMix)),{volume:.53,pan:-.44});
   f.context.__XenMaterialPrimarySwitch.selectionChanged('m-primary');
@@ -278,10 +289,10 @@ test('EQ canonical curve survives no-edit capture and restore',()=>{
   f.setEq('material:m-primary',canonical);
   assert.equal(f.s.saveFromQuickAsNew('EQ'),true);
   const row=f.s.snapshot().saved[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(row.songPerformance.entries.find(e=>e.id==='m-primary').eq)),canonical);
+  assert.deepEqual(JSON.parse(JSON.stringify(row.songPerformance.entries.find(e=>e.id==='m-primary').eq)),{...canonical,manualCenters:[]});
   f.setEq('material:m-primary',{...canonical,morph:.9});
   assert.equal(f.s.activateSaved(row.id),true,JSON.stringify(f.s.snapshot().error));
-  assert.deepEqual(JSON.parse(JSON.stringify(f.getEq('material:m-primary'))),canonical);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.getEq('material:m-primary'))),{...canonical,manualCenters:[]});
 });
 
 test('legacy null performance clears editor state without carrying prior song mix forward',()=>{

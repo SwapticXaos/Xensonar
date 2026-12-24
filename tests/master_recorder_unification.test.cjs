@@ -279,7 +279,7 @@ test('Master PCM Recorder: abort during active spillover discards cleanly', asyn
 });
 
 test('Live Room Master Recording UI & Wave Editor unification contracts', () => {
-  const mon = read('src/runtime/instrument/09_monitoring_and_manual_patterns.js') + '\n' + read('src/runtime/instrument/09c_manual_patterns_and_presets.js');
+  const mon = require('./helpers/load_section.cjs').readMonitoringAndMasterRack() + '\n' + read('src/runtime/instrument/09c_manual_patterns_and_presets.js');
   const lab = require('./helpers/load_section.cjs').readLabRoom();
 
   assert.doesNotMatch(mon, /Take · 15 min/, 'upfront 15 min mode button removed');

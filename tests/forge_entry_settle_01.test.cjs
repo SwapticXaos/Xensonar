@@ -53,8 +53,8 @@ test('Clear Workbench keeps the stamp, Reset Main Path does not',()=>{
   assert.match(html,/e\(\(?n\)?\s*=>\s*\(?reset\s*\?\s*RDe\(n\)\s*:\s*wDe\(n,\s*(?:!0|true)\)\)?\)/);
 });
 test('listening modes carry the new names; stable ids are unchanged',()=>{
-  for(const n of ["label:'Gahjer'","label:'Holgriot'","label:'Ingor'"])assert.ok(html.includes(n),n);
-  assert.ok(!/label:'(Gaia|Hildegard|Isolde)'/.test(html));
+  for(const n of ['Gahjer','Holgriot','Ingor'])assert.match(html,new RegExp(`label:\\s*['"]${n}['"]`),n);
+  assert.ok(!/label:\s*['"](Gaia|Hildegard|Isolde)['"]/.test(html));
   for(const id of ["gaia-terrain-carrier","hildegard-mirror-carrier","isolde-spiral-carrier"])assert.ok(html.includes(id),id);
 });
 test('ML-NOTECLIP-01: copy/paste reuses the pending-group drag',()=>{

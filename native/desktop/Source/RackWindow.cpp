@@ -21,6 +21,8 @@ struct EditorWindow : IconWindow
     void closeButtonPressed() override
     {
         setVisible (false);
+        if (isOnDesktop())
+            removeFromDesktop();
         if (onClose) onClose();
     }
     std::function<void()> onClose;
@@ -204,7 +206,8 @@ private:
     int instrumentsY = 0, insertsY = 0;
 };
 
-RackWindow::RackWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Native Rack")), bg, closeButton | minimiseButton), engine (e)
+RackWindow::RackWindow (AudioEngine& e)
+    : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Native Rack")), bg, closeButton | minimiseButton, false), engine (e)
 {
     setUsingNativeTitleBar (true);
     setIcon (icon());
@@ -222,6 +225,23 @@ RackWindow::RackWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPo
     };
 }
 
+void RackWindow::present()
+{
+    if (! isOnDesktop())
+        addToDesktop (getDesktopWindowStyleFlags());
+    if (isMinimised())
+        setMinimised (false);
+    setVisible (true);
+    toFront (true);
+}
+
+void RackWindow::closeButtonPressed()
+{
+    setVisible (false);
+    if (isOnDesktop())
+        removeFromDesktop();
+}
+
 void RackWindow::visibilityChanged()
 {
     IconWindow::visibilityChanged();
@@ -237,7 +257,14 @@ void RackWindow::closeEditorsOfMissingSlots()
 
 void RackWindow::openEditor (int uid)
 {
-    if (auto it = editors.find (uid); it != editors.end()) { it->second->setVisible (true); it->second->toFront (true); return; }
+    if (auto it = editors.find (uid); it != editors.end())
+    {
+        if (! it->second->isOnDesktop())
+            it->second->addToDesktop (it->second->getDesktopWindowStyleFlags());
+        it->second->setVisible (true);
+        it->second->toFront (true);
+        return;
+    }
     if (auto* p = engine.getProcessor (uid))
         editors[uid] = std::make_unique<EditorWindow> (p->getName(), *p);
 }
@@ -248,6 +275,8 @@ void RackWindow::openWaveEditor (const juce::String& stageKey)
     {
         if (engine.getWavePluginProcessor (stageKey) != nullptr)
         {
+            if (! it->second->isOnDesktop())
+                it->second->addToDesktop (it->second->getDesktopWindowStyleFlags());
             it->second->setVisible (true);
             it->second->toFront (true);
             return;
@@ -292,7 +321,7 @@ void RackWindow::showPluginScanner()
     {
         struct ScannerWindow : IconWindow
         {
-            ScannerWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Plug-ins")), bg, closeButton)
+            ScannerWindow (AudioEngine& e) : IconWindow (juce::String (juce::CharPointer_UTF8 ("XenSonar · Plug-ins")), bg, closeButton, false)
             {
                 setUsingNativeTitleBar (true);
                 auto* list = new juce::PluginListComponent (e.getFormatManager(), e.getKnownPlugins(), e.getDeadMansPedalFile(), &e.getSettings(), true);
@@ -301,10 +330,17 @@ void RackWindow::showPluginScanner()
                 setResizable (true, false);
                 centreWithSize (getWidth(), getHeight());
             }
-            void closeButtonPressed() override { setVisible (false); }
+            void closeButtonPressed() override
+            {
+                setVisible (false);
+                if (isOnDesktop())
+                    removeFromDesktop();
+            }
         };
         scannerWindow = std::make_unique<ScannerWindow> (engine);
     }
+    if (! scannerWindow->isOnDesktop())
+        scannerWindow->addToDesktop (scannerWindow->getDesktopWindowStyleFlags());
     scannerWindow->setVisible (true);
     scannerWindow->toFront (true);
 }

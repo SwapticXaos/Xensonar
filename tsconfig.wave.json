@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "skipLibCheck": true,
+    "noImplicitAny": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": [
+    "src/ts/wave/**/*.ts",
+    "src/ts/wave/**/*.d.ts",
+    "src/post-oct/015c-xen-wave-mod-w01.js"
+  ]
+}

@@ -26,9 +26,14 @@ function getSectionFiles(sectionId) {
   return sec.files.slice();
 }
 
+const { compileOne } = require(path.join(ROOT, 'tools/ts_module.cjs'));
+
 function readSection(sectionId, separator = '\n') {
   return getSectionFiles(sectionId)
-    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .map((rel) => {
+      const abs = path.join(ROOT, rel);
+      return rel.endsWith('.ts') ? compileOne(abs) : fs.readFileSync(abs, 'utf8');
+    })
     .join(separator);
 }
 
@@ -54,7 +59,7 @@ function readSpaintMain(separator = '\n') {
 
 function getWaveUiMainFiles() {
   return getSectionFiles('js-015d-xen-chunk-wave-editor-ui').filter(
-    (rel) => /015d-xen-wave-ui-(w01|overlays-and-edits-w01|fx-and-transport-w01|transfer-and-analysis-w01)\.js$/.test(rel)
+    (rel) => /015d-xen-wave-ui-(w01|overlays-and-edits-w01|fx-and-transport-w01|transfer-and-analysis-w01|structure-and-project-w01)\.js$/.test(rel)
   );
 }
 
@@ -78,6 +83,7 @@ function readBassAndRack(separator = '\n') {
     'src/rhythm/02_bass_and_rack.js',
     'src/rhythm/02a_session_power_and_room_shell.js',
     'src/rhythm/02b_room_shell_and_playfield_handlers.js',
+    'src/rhythm/02c_room_persistence_and_stage_shell.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
     .join(separator);
@@ -87,6 +93,26 @@ function readEntrophonBackend(separator = '\n') {
   return [
     'src/audio/entrophon/02_worklet_and_voice_backend.js',
     'src/audio/entrophon/02b_particle_fx_and_async_samples.js',
+    'src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readRflTransport(separator = '\n') {
+  return [
+    'src/audio/03_rfl_transport_legacy.js',
+    'src/audio/03b_rfl_pattern_and_sample_playback.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readForgeBootTools(separator = '\n') {
+  return [
+    'src/app/forge/02_boot_and_workspace_tools.js',
+    'src/app/forge/02a_builtin_composition_scores.js',
+    'src/app/forge/02b_workspace_pattern_and_bass_tools.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
     .join(separator);
@@ -95,6 +121,7 @@ function readEntrophonBackend(separator = '\n') {
 function readLiveVoiceRuntime(separator = '\n') {
   return [
     'src/audio/05_live_voice_runtime.js',
+    'src/audio/05ab_wave_starter_sample_preview_and_synth.js',
     'src/audio/05b_wave_starter_attack_and_direct_synth.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
@@ -110,9 +137,28 @@ function readQuickMenuCore(separator = '\n') {
     .join(separator);
 }
 
+function readQuickDockAndRack(separator = '\n') {
+  return [
+    'src/mix/03_quick_menu__after_eq-core__after_eq-ui.js',
+    'src/mix/03c_quick_dock_and_mute_controls.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
+function readMonitoringAndMasterRack(separator = '\n') {
+  return [
+    'src/runtime/instrument/09_monitoring_and_manual_patterns.js',
+    'src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js',
+  ]
+    .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+    .join(separator);
+}
+
 function readTimingAndAdmission(separator = '\n') {
   return [
     'src/runtime/instrument/05_timing_and_admission.js',
+    'src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js',
     'src/runtime/instrument/05b_recipe_zip_and_export_runtime.js',
   ]
     .map((rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'))
@@ -136,6 +182,10 @@ function readMultitrackRoom() {
   return readSection('js-020b-xen-room-multitrack');
 }
 
+function readPsyLabRoom() {
+  return readSection('js-020c-xen-room-psylab');
+}
+
 function readSpaintChunk() {
   return readSection('js-015d2-xen-chunk-wave-spaint');
 }
@@ -155,10 +205,15 @@ module.exports = {
   readVoiceAndRfl,
   readBassAndRack,
   readEntrophonBackend,
+  readRflTransport,
+  readForgeBootTools,
   readLiveVoiceRuntime,
   readQuickMenuCore,
+  readQuickDockAndRack,
+  readMonitoringAndMasterRack,
   readTimingAndAdmission,
   readMyzel,
   readMultitrackRoom,
+  readPsyLabRoom,
   readSpaintChunk,
 };

@@ -645,7 +645,7 @@ public:
             done (juce::var (o));
             return;
         }
-        if (name == "xenOpenRack")      { rack.setVisible (true); rack.toFront (true); done (true); return; }
+        if (name == "xenOpenRack")      { rack.present(); done (true); return; }
         if (name == "xenAudioSettings") { rack.showAudioSettings(); done (true); return; }
         if (name == "xenScanPlugins")   { rack.showPluginScanner(); done (true); return; }
         if (name == "xenOpenExternal")

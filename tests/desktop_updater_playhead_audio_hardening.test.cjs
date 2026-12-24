@@ -51,22 +51,22 @@ test('Bug 1: Linux desktop decouples Live Room (512 frames / interactive) from c
     'main.js must unset launcher-defaulted PULSE_LATENCY_MSEC on Linux so libpulse does not clamp Wave Editor playback streams to 25ms');
 
   const liveTools = read('src/runtime/instrument/03_selection_and_recording_tools.js');
-  assert.match(liveTools, /Number\(bufCfg\?\.bufferFrames\)>=1024&&Number\(bufCfg\?\.activeLatencySec\)>0\?bufCfg\.activeLatencySec:'interactive'/,
+  assert.match(liveTools, /Number\(bufCfg\?\.bufferFrames\)\s*>=\s*1024\s*&&\s*Number\(bufCfg\?\.activeLatencySec\)\s*>\s*0\s*\?\s*bufCfg\.activeLatencySec\s*:\s*['"]interactive['"]/,
     'Live Room must stay interactive by default (<=512 frames) while honoring explicit >=1024 Desktop buffer presets');
 
   const waveUi = require('./helpers/load_section.cjs').readWaveUiMain();
-  const compUi = read('src/forge/editor/07_composition_and_preview_ui.js');
+  const compUi = read('src/forge/editor/07b_preview_controls_and_panels.js');
   const previewUi = read('src/app/forge/07_preview_cache_and_controls.js');
   const stemsJs = read('src/forge_and_melodic/04_render_cache_and_stems.js');
 
   assert.match(waveUi, /clamp\(Math\.max\(\.15,cfgSec\),\.15,\.25\)/, 'Wave Editor must request >=150ms playback buffering on Electron');
-  assert.match(compUi, /isElectron\?new AudioContext\(\{latencyHint:hint\}\):new AudioContext\(\{latencyHint:"playback",sampleRate:44100\}\)/);
-  assert.match(compUi, /if\(isElectron\)this\.ctx\.__xenSkipDesktopTap=!0/);
-  assert.match(previewUi, /isElectron\?new AudioContext\(\{latencyHint:hint\}\):new AudioContext\(\{latencyHint:"playback",sampleRate:44100\}\)/);
-  assert.match(previewUi, /if\(isElectron\)this\.ctx\.__xenSkipDesktopTap=!0/);
-  assert.match(stemsJs, /function p9e\(\)\{[\s\S]*?latencyHint:\.15[\s\S]*?cP\.__xenSkipDesktopTap=true/,
+  assert.match(compUi, /isElectron\s*\?\s*new AudioContext\(\{\s*latencyHint:\s*hint\s*\}\)\s*:\s*new AudioContext\(\{\s*latencyHint:\s*["']playback["'],\s*sampleRate:\s*44100\s*\}\)/);
+  assert.match(compUi, /if\s*\(\s*isElectron\s*\)\s*this\.ctx\.__xenSkipDesktopTap\s*=\s*(?:!0|true)/);
+  assert.match(previewUi, /isElectron\s*\?\s*new AudioContext\(\{\s*latencyHint:\s*hint\s*\}\)\s*:\s*new AudioContext\(\{\s*latencyHint:\s*["']playback["'],\s*sampleRate:\s*44100\s*\}\)/);
+  assert.match(previewUi, /if\s*\(\s*isElectron\s*\)\s*this\.ctx\.__xenSkipDesktopTap\s*=\s*(?:!0|true)/);
+  assert.match(stemsJs, /function p9e\(\)\s*\{[\s\S]*?latencyHint:\s*0?\.15[\s\S]*?cP\.__xenSkipDesktopTap\s*=\s*true/,
     'Melodic audition p9e() must use native sample rate + 150ms latencyHint and skip desktop tap on Electron');
-  assert.doesNotMatch(stemsJs, /function p9e\(\)\{[\s\S]*?new AudioContext\(\{sampleRate:44100\}\)/,
+  assert.doesNotMatch(stemsJs, /function p9e\(\)\s*\{[\s\S]*?new AudioContext\(\{\s*sampleRate:\s*44100\s*\}\)/,
     'Melodic audition p9e() must not force a 44100Hz resampler');
 });
 

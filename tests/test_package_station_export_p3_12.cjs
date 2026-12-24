@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const root=path.join(__dirname,'..');
 const app=fs.readFileSync(path.join(root,'src/app/forge/03_spectral_grid_and_archives.js'),'utf8');
-const station=fs.readFileSync(path.join(root,'src/runtime/instrument/05_timing_and_admission.js'),'utf8');
+const station=require('./helpers/load_section.cjs').readTimingAndAdmission();
 const exportTrace=fs.readFileSync(path.join(root,'src/contracts/16_workspace_export_stream.js'),'utf8');
 const makeFlexRe=(str)=>new RegExp(str.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\([(){}])/g,'\\s*\\$1\\s*').replace(/,/g,'\\s*,\\s*').replace(/ +/g,'\\s+'));
 const segment=(s,a,b)=>{const am=s.match(makeFlexRe(a));assert(am,`missing ${a}`);const bm=s.slice(am.index+am[0].length).match(makeFlexRe(b));assert(bm,`missing ${b}`);return s.slice(am.index,am.index+am[0].length+bm.index)};

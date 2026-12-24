@@ -275,15 +275,28 @@ function auditMonolithBudgets() {
     'src/audio/01b_material_library_and_rfl_bank.js',
     'src/audio/entrophon/02_worklet_and_voice_backend.js',
     'src/audio/entrophon/02b_particle_fx_and_async_samples.js',
+    'src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js',
+    'src/audio/03_rfl_transport_legacy.js',
+    'src/audio/03b_rfl_pattern_and_sample_playback.js',
+    'src/app/forge/02_boot_and_workspace_tools.js',
+    'src/app/forge/02a_builtin_composition_scores.js',
+    'src/app/forge/02b_workspace_pattern_and_bass_tools.js',
     'src/audio/05_live_voice_runtime.js',
+    'src/audio/05ab_wave_starter_sample_preview_and_synth.js',
     'src/audio/05b_wave_starter_attack_and_direct_synth.js',
     'src/rhythm/02_bass_and_rack.js',
     'src/rhythm/02a_session_power_and_room_shell.js',
     'src/rhythm/02b_room_shell_and_playfield_handlers.js',
+    'src/rhythm/02c_room_persistence_and_stage_shell.js',
     'src/mix/03_quick_menu__before_eq-core.js',
     'src/mix/03b_one_shot_assignments_and_worker.js',
+    'src/mix/03_quick_menu__after_eq-core__after_eq-ui.js',
+    'src/mix/03c_quick_dock_and_mute_controls.js',
     'src/runtime/instrument/05_timing_and_admission.js',
+    'src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js',
     'src/runtime/instrument/05b_recipe_zip_and_export_runtime.js',
+    'src/runtime/instrument/09_monitoring_and_manual_patterns.js',
+    'src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js',
   ];
   for (const rel of splitCoreFiles) {
     const abs = path.join(ROOT, rel);
@@ -377,7 +390,9 @@ function auditInternationalOnboarding() {
 
   const expectedDocRefs = [
     ['docs/ARCHITECTURE.md', archDoc, '02b_lab_spectral_canvas_and_tools.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02b2_lab_canvas_viewport_and_renderer.js'],
     ['docs/ARCHITECTURE.md', archDoc, '03_canonical_melodic_samples_and_export.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '05b_canonical_melodic_canvas_and_editor.js'],
     ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-spaint-donor-and-partials-w01.js'],
     ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-spaint-cursor-and-layers-w01.js'],
     ['docs/ARCHITECTURE.md', archDoc, '015d-xen-wave-ui-overlays-and-edits-w01.js'],
@@ -385,11 +400,17 @@ function auditInternationalOnboarding() {
     ['docs/ARCHITECTURE.md', archDoc, '01b_material_library_and_rfl_bank.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02a_session_power_and_room_shell.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02b_room_shell_and_playfield_handlers.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02c_room_persistence_and_stage_shell.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02_nodal_room_playfield_and_gate.js'],
     ['docs/ARCHITECTURE.md', archDoc, '032-xen-room-multitrack-dsp.js'],
     ['docs/ARCHITECTURE.md', archDoc, '02b_particle_fx_and_async_samples.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02c_entrophon_sample_loader_and_voices.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '03b_rfl_pattern_and_sample_playback.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02a_builtin_composition_scores.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '02b_workspace_pattern_and_bass_tools.js'],
     ['docs/ARCHITECTURE.md', archDoc, '05b_wave_starter_attack_and_direct_synth.js'],
     ['docs/ARCHITECTURE.md', archDoc, '03b_one_shot_assignments_and_worker.js'],
+    ['docs/ARCHITECTURE.md', archDoc, '05a_resident_raw_cache_and_grain_sync.js'],
     ['docs/ARCHITECTURE.md', archDoc, '05b_recipe_zip_and_export_runtime.js'],
     ['CONTRIBUTING.md', contribDoc, 'check:arch'],
   ];
@@ -411,6 +432,10 @@ function auditInternationalOnboarding() {
     },
     {
       rel: 'src/rooms/02b_lab_spectral_canvas_and_tools.js',
+      forbidden: /["'](?:Verziehen|Wölben|Schrumpfen|Kreisel)["']/,
+    },
+    {
+      rel: 'src/rooms/02b2_lab_canvas_viewport_and_renderer.js',
       forbidden: /["'](?:Verziehen|Wölben|Schrumpfen|Kreisel)["']/,
     },
     {

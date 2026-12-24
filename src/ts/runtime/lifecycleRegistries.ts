@@ -1,48 +1,31 @@
-/* TS-MOD-12: Unified Live Runtime Disposal & Audio/Material/Recording/Forge Lifecycle Registries,
-   recombined from:
-     - src/rhythm/02a_session_power_and_room_shell.js (liveRuntimeDisposalRegistry)
-     - src/audio/01_voice_and_rfl_ownership.js (materialTrackLifecycleRegistry)
-     - src/audio/01b_material_library_and_rfl_bank.js (recordingDisposalRegistry + spectralForgePreviewLifecycleRegistry)
-     - src/rooms/lab.js (registerSpectralForgeSourceAsset)
-   Donor references in origin/reference/ts-400.2:
-     - src/features/xensonar/recording/recordingDisposalRegistry.ts
-     - src/features/xensonar/material/materialTrackLifecycleRegistry.ts
-     - src/features/l3lab/spectralForge/lifecycle/spectralForgePreviewLifecycleRegistry.ts
+/* TS-MOD-12: Unified Live Runtime, Material Track, Recording, and Spectral Forge
+   Lifecycle & Disposal Registries.
    Built by tools/ts_module.cjs into __XenTs_lifecycleRegistries.
-   Zone: WARM/KALT (control-rate resource accounting & disposal tracking). Zero DOM reads/writes. */
+   Zone: WARM/COLD (resource registration & release tracking; zero DOM/AudioNode writes). */
 
-export type LiveRuntimeResourceKind =
-  | 'object-url'
-  | 'animation-frame'
-  | 'interval'
-  | 'timeout'
-  | 'event-listener'
-  | 'media-recorder'
-  | 'audio-source'
-  | 'audio-node'
-  | 'cache'
-  | 'source-asset'
-  | (string & {});
-
-export type LiveRuntimeResourceStatus =
-  | 'active'
-  | 'released'
-  | 'replaced'
-  | 'unknown'
-  | 'failed';
+export type LiveRuntimeResourceStatus = 'active' | 'released' | 'replaced' | 'unknown' | 'failed';
 
 export interface LiveRuntimeResourceInput {
   readonly id?: string;
-  readonly kind: LiveRuntimeResourceKind;
+  readonly kind: string;
   readonly subsystem: string;
   readonly label: string;
   readonly owner?: string;
   readonly meta?: Record<string, unknown>;
 }
 
-export interface LiveRuntimeResourceEntry {
+export interface LiveRuntimeResourceFailureInput {
+  readonly id?: string;
+  readonly kind: string;
+  readonly subsystem: string;
+  readonly label: string;
+  readonly owner?: string;
+  readonly reason?: string;
+}
+
+export interface LiveRuntimeResourceRecord {
   readonly id: string;
-  readonly kind: LiveRuntimeResourceKind;
+  readonly kind: string;
   readonly subsystem: string;
   readonly label: string;
   readonly owner: string;
@@ -54,17 +37,7 @@ export interface LiveRuntimeResourceEntry {
   readonly meta?: Record<string, unknown>;
 }
 
-export interface LiveRuntimeResourceHandle {
-  readonly id: string;
-  readonly kind: LiveRuntimeResourceKind;
-  readonly subsystem: string;
-  readonly label: string;
-  readonly markReleased: (reason?: string) => boolean;
-  readonly markUnknown: (reason?: string) => boolean;
-  readonly isActive: () => boolean;
-}
-
-export interface LiveRuntimeResourceLabelCounters {
+export interface LiveRuntimeResourceStats {
   registered: number;
   active: number;
   released: number;
@@ -74,26 +47,20 @@ export interface LiveRuntimeResourceLabelCounters {
   lastPerfNowMs: number;
 }
 
-export interface LiveRuntimeResourceFailureInput {
-  readonly id?: string;
-  readonly kind: LiveRuntimeResourceKind;
+export interface LiveRuntimeResourceHandle {
+  readonly id: string;
+  readonly kind: string;
   readonly subsystem: string;
   readonly label: string;
-  readonly owner?: string;
-  readonly reason?: string;
+  readonly markReleased: (reason?: string) => boolean;
+  readonly markUnknown: (reason?: string) => boolean;
+  readonly isActive: () => boolean;
 }
 
-export interface LiveRuntimeDisposalRegistrySnapshot {
-  readonly activeResources: LiveRuntimeResourceEntry[];
-  readonly recent: LiveRuntimeResourceEntry[];
-  readonly byLabel: Record<string, LiveRuntimeResourceLabelCounters>;
-}
-
-const MAX_RECENT_HISTORY = 220;
-const activeResourcesMap = new Map<string, LiveRuntimeResourceEntry>();
-const countersByLabel = new Map<string, LiveRuntimeResourceLabelCounters>();
-const recentHistory: LiveRuntimeResourceEntry[] = [];
-let nextResourceSequence = 1;
+const activeResources = new Map<string, LiveRuntimeResourceRecord>();
+const labelStats = new Map<string, LiveRuntimeResourceStats>();
+const eventHistory: LiveRuntimeResourceRecord[] = [];
+let nextAutoResourceId = 1;
 
 export function nowPerfMs(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -102,29 +69,27 @@ export function nowPerfMs(): number {
 }
 
 function resolveResourceId(input: LiveRuntimeResourceInput): string {
-  const explicit = input.id?.trim();
-  if (explicit) return explicit;
-  const seq = nextResourceSequence;
-  nextResourceSequence += 1;
+  if (input.id?.trim()) return input.id.trim();
+  const seq = nextAutoResourceId;
+  nextAutoResourceId += 1;
   return `${input.subsystem}:${input.kind}:${input.label}:${seq}`;
 }
 
 function cloneMeta(meta?: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (!meta) return undefined;
-  return { ...meta };
+  return meta ? { ...meta } : undefined;
 }
 
-function pushRecentEntry(entry: LiveRuntimeResourceEntry, maxLen = MAX_RECENT_HISTORY): void {
-  recentHistory.push({ ...entry, meta: cloneMeta(entry.meta) });
-  if (recentHistory.length > maxLen) {
-    recentHistory.splice(0, recentHistory.length - maxLen);
+function recordHistory(entry: LiveRuntimeResourceRecord, maxEntries = 220): void {
+  eventHistory.push({ ...entry, meta: entry.meta ? { ...entry.meta } : undefined });
+  if (eventHistory.length > maxEntries) {
+    eventHistory.splice(0, eventHistory.length - maxEntries);
   }
 }
 
-function ensureLabelCounters(label: string): LiveRuntimeResourceLabelCounters {
-  const existing = countersByLabel.get(label);
+function ensureLabelStats(label: string): LiveRuntimeResourceStats {
+  const existing = labelStats.get(label);
   if (existing) return existing;
-  const created: LiveRuntimeResourceLabelCounters = {
+  const created: LiveRuntimeResourceStats = {
     registered: 0,
     active: 0,
     released: 0,
@@ -133,166 +98,134 @@ function ensureLabelCounters(label: string): LiveRuntimeResourceLabelCounters {
     failed: 0,
     lastPerfNowMs: 0,
   };
-  countersByLabel.set(label, created);
+  labelStats.set(label, created);
   return created;
 }
 
-function recordLabelTransition(
+function bumpLabelStats(
   label: string,
-  kind: 'registered' | LiveRuntimeResourceStatus,
-  tsMs: number,
+  event: 'registered' | 'active' | 'released' | 'replaced' | 'unknown' | 'failed',
+  atMs: number
 ): void {
-  const counters = ensureLabelCounters(label);
-  if (kind === 'registered' || kind === 'active') counters.registered += 1;
-  if (kind === 'released') counters.released += 1;
-  if (kind === 'replaced') counters.replaced += 1;
-  if (kind === 'unknown') counters.unknown += 1;
-  if (kind === 'failed') counters.failed += 1;
-  counters.lastPerfNowMs = tsMs;
+  const stats = ensureLabelStats(label);
+  if (event === 'registered' || event === 'active') stats.registered += 1;
+  if (event === 'released') stats.released += 1;
+  if (event === 'replaced') stats.replaced += 1;
+  if (event === 'unknown') stats.unknown += 1;
+  if (event === 'failed') stats.failed += 1;
+  stats.lastPerfNowMs = atMs;
 }
 
-function makeResourceHandle(entry: LiveRuntimeResourceEntry): LiveRuntimeResourceHandle {
+function createHandle(record: LiveRuntimeResourceRecord): LiveRuntimeResourceHandle {
   return {
-    id: entry.id,
-    kind: entry.kind,
-    subsystem: entry.subsystem,
-    label: entry.label,
-    markReleased: (reason?: string) => markLiveRuntimeResourceReleased(entry.id, reason),
-    markUnknown: (reason?: string) => markLiveRuntimeResourceUnknown(entry.id, reason),
-    isActive: () => activeResourcesMap.has(entry.id),
+    id: record.id,
+    kind: record.kind,
+    subsystem: record.subsystem,
+    label: record.label,
+    markReleased: (reason?: string) => markLiveRuntimeResourceReleased(record.id, reason),
+    markUnknown: (reason?: string) => markLiveRuntimeResourceUnknown(record.id, reason),
+    isActive: () => activeResources.has(record.id),
   };
 }
 
 export function registerLiveRuntimeResource(
-  input: LiveRuntimeResourceInput,
+  input: LiveRuntimeResourceInput
 ): LiveRuntimeResourceHandle {
-  const tsMs = nowPerfMs();
+  const atMs = nowPerfMs();
   const id = resolveResourceId(input);
   const owner = input.owner?.trim() || 'unknown';
-  const previous = activeResourcesMap.get(id);
-  if (previous) {
-    const replaced: LiveRuntimeResourceEntry = {
-      ...previous,
+  const prev = activeResources.get(id);
+  if (prev) {
+    const replaced: LiveRuntimeResourceRecord = {
+      ...prev,
       status: 'replaced',
-      lastPerfNowMs: tsMs,
-      releasedAtPerfNowMs: tsMs,
+      lastPerfNowMs: atMs,
+      releasedAtPerfNowMs: atMs,
       releaseReason: 'replaced-by-new-registration',
     };
-    activeResourcesMap.delete(id);
-    recordLabelTransition(previous.label, 'replaced', tsMs);
-    pushRecentEntry(replaced);
+    activeResources.delete(id);
+    bumpLabelStats(prev.label, 'replaced', atMs);
+    recordHistory(replaced);
   }
-  const activeEntry: LiveRuntimeResourceEntry = {
+  const record: LiveRuntimeResourceRecord = {
     id,
     kind: input.kind,
     subsystem: input.subsystem,
     label: input.label,
     owner,
     status: 'active',
-    createdAtPerfNowMs: tsMs,
-    lastPerfNowMs: tsMs,
+    createdAtPerfNowMs: atMs,
+    lastPerfNowMs: atMs,
     releasedAtPerfNowMs: null,
     meta: cloneMeta(input.meta),
   };
-  activeResourcesMap.set(id, activeEntry);
-  recordLabelTransition(input.label, 'registered', tsMs);
-  pushRecentEntry(activeEntry);
-  return makeResourceHandle(activeEntry);
+  activeResources.set(id, record);
+  bumpLabelStats(input.label, 'registered', atMs);
+  recordHistory(record);
+  return createHandle(record);
 }
 
 export function markLiveRuntimeResourceReleased(
   id: string | null | undefined,
-  reason = 'caller-released',
+  reason = 'caller-released'
 ): boolean {
   if (!id) return false;
-  const existing = activeResourcesMap.get(id);
+  const existing = activeResources.get(id);
   if (!existing) return false;
-  const tsMs = nowPerfMs();
-  activeResourcesMap.delete(id);
-  const released: LiveRuntimeResourceEntry = {
+  const atMs = nowPerfMs();
+  activeResources.delete(id);
+  const released: LiveRuntimeResourceRecord = {
     ...existing,
     status: 'released',
-    lastPerfNowMs: tsMs,
-    releasedAtPerfNowMs: tsMs,
+    lastPerfNowMs: atMs,
+    releasedAtPerfNowMs: atMs,
     releaseReason: reason,
   };
-  recordLabelTransition(existing.label, 'released', tsMs);
-  pushRecentEntry(released);
+  bumpLabelStats(existing.label, 'released', atMs);
+  recordHistory(released);
   return true;
 }
 
 export function markLiveRuntimeResourceUnknown(
   id: string | null | undefined,
-  reason = 'unknown-native-or-external-release',
+  reason = 'unknown-native-or-external-release'
 ): boolean {
   if (!id) return false;
-  const existing = activeResourcesMap.get(id);
+  const existing = activeResources.get(id);
   if (!existing) return false;
-  const tsMs = nowPerfMs();
-  activeResourcesMap.delete(id);
-  const unknown: LiveRuntimeResourceEntry = {
+  const atMs = nowPerfMs();
+  activeResources.delete(id);
+  const unknown: LiveRuntimeResourceRecord = {
     ...existing,
     status: 'unknown',
-    lastPerfNowMs: tsMs,
-    releasedAtPerfNowMs: tsMs,
+    lastPerfNowMs: atMs,
+    releasedAtPerfNowMs: atMs,
     releaseReason: reason,
   };
-  recordLabelTransition(existing.label, 'unknown', tsMs);
-  pushRecentEntry(unknown);
+  bumpLabelStats(existing.label, 'unknown', atMs);
+  recordHistory(unknown);
   return true;
 }
 
 export function markLiveRuntimeResourceFailed(input: LiveRuntimeResourceFailureInput): void {
-  const tsMs = nowPerfMs();
-  const failed: LiveRuntimeResourceEntry = {
-    id: input.id ?? `${input.subsystem}:${input.kind}:${input.label}:failed:${tsMs}`,
+  const atMs = nowPerfMs();
+  const failed: LiveRuntimeResourceRecord = {
+    id: input.id ?? `${input.subsystem}:${input.kind}:${input.label}:failed:${atMs}`,
     kind: input.kind,
     subsystem: input.subsystem,
     label: input.label,
     owner: input.owner ?? 'unknown',
     status: 'failed',
-    createdAtPerfNowMs: tsMs,
-    lastPerfNowMs: tsMs,
-    releasedAtPerfNowMs: tsMs,
+    createdAtPerfNowMs: atMs,
+    lastPerfNowMs: atMs,
+    releasedAtPerfNowMs: atMs,
     releaseReason: input.reason ?? 'registration-or-runtime-failed',
   };
-  recordLabelTransition(failed.label, 'failed', tsMs);
-  pushRecentEntry(failed);
+  bumpLabelStats(failed.label, 'failed', atMs);
+  recordHistory(failed);
 }
 
-export function snapshotLiveRuntimeDisposalRegistry(): LiveRuntimeDisposalRegistrySnapshot {
-  const activeResources = Array.from(activeResourcesMap.values(), (entry) => ({
-    ...entry,
-    meta: cloneMeta(entry.meta),
-  }));
-  const activeCountByLabel = new Map<string, number>();
-  for (const entry of activeResources) {
-    activeCountByLabel.set(entry.label, (activeCountByLabel.get(entry.label) ?? 0) + 1);
-  }
-  const byLabel: Record<string, LiveRuntimeResourceLabelCounters> = {};
-  for (const [label, counters] of countersByLabel.entries()) {
-    byLabel[label] = {
-      ...counters,
-      active: activeCountByLabel.get(label) ?? 0,
-    };
-  }
-  return {
-    activeResources,
-    recent: recentHistory.map((entry) => ({ ...entry, meta: cloneMeta(entry.meta) })),
-    byLabel,
-  };
-}
-
-export function resetLiveRuntimeDisposalRegistryForTests(): void {
-  activeResourcesMap.clear();
-  countersByLabel.clear();
-  recentHistory.length = 0;
-  nextResourceSequence = 1;
-}
-
-/* ============================================================================
- * Material Track Lifecycle Registry
- * ============================================================================ */
+/* --- Material Track Lifecycle Registry --- */
 
 export const MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID = 'material-track:active-audio-source';
 export const MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID = 'material-track:active-gain-node';
@@ -300,19 +233,19 @@ export const MATERIAL_TRACK_AUDIO_SOURCE_LABEL = 'material-track.audio-source';
 export const MATERIAL_TRACK_GAIN_NODE_LABEL = 'material-track.gain-node';
 export const MATERIAL_TRACK_CACHE_ENTRY_LABEL = 'material-track.cache-entry';
 
-export interface MaterialTrackEntryRef {
+export interface MaterialEntryRef {
   readonly id: string;
   readonly name?: string;
 }
 
-export interface MaterialTrackAudioBufferMeta {
+export interface MaterialAudioBufferRef {
   readonly duration: number;
   readonly numberOfChannels: number;
   readonly sampleRate: number;
 }
 
-export interface MaterialTrackAudioSourceRegistration {
-  readonly entry: MaterialTrackEntryRef;
+export interface MaterialTrackAudioSourceParams {
+  readonly entry: MaterialEntryRef;
   readonly loopStart: number;
   readonly loopEnd: number;
   readonly playbackRate: number;
@@ -320,17 +253,17 @@ export interface MaterialTrackAudioSourceRegistration {
   readonly syncToBeat: boolean;
 }
 
-export function safeMaterialEntryLabel(entry: MaterialTrackEntryRef): string {
+export function safeMaterialEntryLabel(entry: MaterialEntryRef): string {
   return String(entry.name || entry.id || 'material').slice(0, 96);
 }
 
-export function materialTrackCacheEntryResourceId(entryId: string): string {
-  return `material-track:cache-entry:${entryId}`;
+export function materialTrackCacheEntryResourceId(id: string): string {
+  return `material-track:cache-entry:${id}`;
 }
 
 export function registerMaterialTrackCacheEntry(
-  entry: MaterialTrackEntryRef,
-  buffer: MaterialTrackAudioBufferMeta,
+  entry: MaterialEntryRef,
+  buffer: MaterialAudioBufferRef
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: materialTrackCacheEntryResourceId(entry.id),
@@ -349,27 +282,27 @@ export function registerMaterialTrackCacheEntry(
 }
 
 export function markMaterialTrackCacheEntryReleased(
-  entryId: string,
-  reason = 'material-track-cache-entry-released',
+  id: string,
+  reason = 'material-track-cache-entry-released'
 ): boolean {
-  return markLiveRuntimeResourceReleased(materialTrackCacheEntryResourceId(entryId), reason);
+  return markLiveRuntimeResourceReleased(materialTrackCacheEntryResourceId(id), reason);
 }
 
 export function markMaterialTrackAllCacheEntriesReleased(
-  cache: Map<string, unknown>,
-  reason = 'material-track-cache-cleared',
+  cacheMap: Map<string, unknown>,
+  reason = 'material-track-cache-cleared'
 ): number {
-  let released = 0;
-  for (const entryId of cache.keys()) {
-    if (markMaterialTrackCacheEntryReleased(entryId, reason)) released += 1;
+  let count = 0;
+  for (const key of cacheMap.keys()) {
+    if (markMaterialTrackCacheEntryReleased(key, reason)) count += 1;
   }
-  return released;
+  return count;
 }
 
 export function registerMaterialTrackAudioSource(
-  args: MaterialTrackAudioSourceRegistration,
+  params: MaterialTrackAudioSourceParams
 ): LiveRuntimeResourceHandle {
-  const { entry, loopStart, loopEnd, playbackRate, startAt, syncToBeat } = args;
+  const { entry, loopStart, loopEnd, playbackRate, startAt, syncToBeat } = params;
   return registerLiveRuntimeResource({
     id: MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID,
     kind: 'audio-source',
@@ -389,8 +322,8 @@ export function registerMaterialTrackAudioSource(
 }
 
 export function registerMaterialTrackGainNode(
-  entry: MaterialTrackEntryRef,
-  volume: number,
+  entry: MaterialEntryRef,
+  volume: number
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID,
@@ -407,20 +340,20 @@ export function registerMaterialTrackGainNode(
 }
 
 export function markMaterialTrackAudioSourceReleased(
-  reason = 'material-track-audio-source-released',
+  reason = 'material-track-audio-source-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID, reason);
 }
 
 export function markMaterialTrackGainNodeReleased(
-  reason = 'material-track-gain-node-released',
+  reason = 'material-track-gain-node-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID, reason);
 }
 
 export function markMaterialTrackPlaybackFailed(
-  entry?: MaterialTrackEntryRef | null,
-  reason = 'material-track-playback-failed',
+  entry: MaterialEntryRef | null | undefined,
+  reason = 'material-track-playback-failed'
 ): void {
   markLiveRuntimeResourceFailed({
     id: entry ? `material-track:playback-failed:${entry.id}` : undefined,
@@ -432,17 +365,16 @@ export function markMaterialTrackPlaybackFailed(
   });
 }
 
-/* ============================================================================
- * Recording Disposal Registry
- * ============================================================================ */
+/* --- Recording Disposal Registry --- */
 
 export const RECORDING_MEDIA_RECORDER_RESOURCE_ID = 'recording:media-recorder';
 export const RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID = 'recording:max-duration-timeout';
-export const RECORDING_DURATION_DISPLAY_TICK_RESOURCE_ID = 'recording:duration-display-second-tick';
+export const RECORDING_DURATION_DISPLAY_TICK_RESOURCE_ID =
+  'recording:duration-display-second-tick';
 export const RECORDING_PREVIEW_PLAYHEAD_RAF_RESOURCE_ID = 'recording:preview-playhead-raf';
 export const RECORDING_MARKER_HOTKEY_LISTENER_RESOURCE_ID = 'recording:marker-hotkey-listener';
 
-export interface BlobSizeAndType {
+export interface BlobMetaLike {
   readonly size: number;
   readonly type?: string;
 }
@@ -457,7 +389,7 @@ export function recordingDownloadObjectUrlResourceId(url: string): string {
 
 export function registerRecordingPreviewObjectUrl(
   url: string,
-  blob: BlobSizeAndType,
+  blob: BlobMetaLike
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: recordingPreviewObjectUrlResourceId(url),
@@ -471,16 +403,16 @@ export function registerRecordingPreviewObjectUrl(
 
 export function markRecordingPreviewObjectUrlReleased(
   url: string | null | undefined,
-  reason = 'recording-preview-object-url-revoked',
+  reason = 'recording-preview-object-url-revoked'
 ): boolean {
   return url ? markLiveRuntimeResourceReleased(recordingPreviewObjectUrlResourceId(url), reason) : false;
 }
 
 export function registerRecordingDownloadObjectUrl(
   url: string,
-  blob: BlobSizeAndType,
+  blob: BlobMetaLike,
   filename: string,
-  revokeDelayMs: number,
+  revokeDelayMs: number
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: recordingDownloadObjectUrlResourceId(url),
@@ -494,7 +426,7 @@ export function registerRecordingDownloadObjectUrl(
 
 export function markRecordingDownloadObjectUrlReleased(
   url: string | null | undefined,
-  reason = 'recording-download-object-url-revoked',
+  reason = 'recording-download-object-url-revoked'
 ): boolean {
   return url ? markLiveRuntimeResourceReleased(recordingDownloadObjectUrlResourceId(url), reason) : false;
 }
@@ -510,7 +442,9 @@ export function registerRecordingDurationDisplaySecondTick(): LiveRuntimeResourc
   });
 }
 
-export function registerRecordingPreviewPlayheadRaf(hasPreviewUrl: boolean): LiveRuntimeResourceHandle {
+export function registerRecordingPreviewPlayheadRaf(
+  hasPreviewUrl: boolean
+): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: RECORDING_PREVIEW_PLAYHEAD_RAF_RESOURCE_ID,
     kind: 'animation-frame',
@@ -534,7 +468,7 @@ export function registerRecordingMarkerHotkeyListener(): LiveRuntimeResourceHand
 
 export function registerRecordingMediaRecorder(
   sourceMode: string,
-  mimeType: string,
+  mimeType: string
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: RECORDING_MEDIA_RECORDER_RESOURCE_ID,
@@ -547,13 +481,13 @@ export function registerRecordingMediaRecorder(
 }
 
 export function markRecordingMediaRecorderReleased(
-  reason = 'recording-media-recorder-released',
+  reason = 'recording-media-recorder-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(RECORDING_MEDIA_RECORDER_RESOURCE_ID, reason);
 }
 
 export function markRecordingMediaRecorderFailed(
-  reason = 'recording-media-recorder-failed',
+  reason = 'recording-media-recorder-failed'
 ): void {
   markLiveRuntimeResourceFailed({
     id: `${RECORDING_MEDIA_RECORDER_RESOURCE_ID}:failed`,
@@ -566,7 +500,7 @@ export function markRecordingMediaRecorderFailed(
 }
 
 export function registerRecordingMaxDurationTimeout(
-  maxRecordingMs: number,
+  maxRecordingMs: number
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID,
@@ -579,97 +513,57 @@ export function registerRecordingMaxDurationTimeout(
 }
 
 export function markRecordingMaxDurationTimeoutReleased(
-  reason = 'recording-max-duration-timeout-released',
+  reason = 'recording-max-duration-timeout-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID, reason);
 }
 
-/* ============================================================================
- * Spectral Forge Preview & Asset Lifecycle Registry
- * ============================================================================ */
+/* --- Spectral Forge Preview & Source Asset Lifecycle Registry --- */
 
 export const SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID = 'spectral-forge:source-asset:main';
-export const SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID = 'spectral-forge:source-asset:embodiment';
-export const SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID = 'spectral-forge:preview-audio-source';
+export const SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID =
+  'spectral-forge:source-asset:embodiment';
+export const SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID =
+  'spectral-forge:preview-audio-source';
 export const SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID = 'spectral-forge:preview-position-raf';
-
 export const SPECTRAL_FORGE_SOURCE_ASSET_LABEL = 'spectral-forge.source-asset';
 export const SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_LABEL = 'spectral-forge.preview.audio-source';
 export const SPECTRAL_FORGE_PREVIEW_RAF_LABEL = 'spectral-forge.preview.position-raf';
 export const SPECTRAL_FORGE_DOWNLOAD_OBJECT_URL_LABEL = 'spectral-forge.download.object-url';
 export const SPECTRAL_FORGE_IMAGE_OBJECT_URL_LABEL = 'spectral-forge.image.object-url';
 
-export type SpectralForgeSourceAssetContext = 'main' | 'embodiment' | (string & {});
-
-export interface SpectralForgeSourceAssetRef {
-  readonly fileName?: string;
-  readonly sampleRate?: number;
-  readonly originalDuration?: number | null;
-  readonly importStartSec?: number | null;
-  readonly importDurationSec?: number | null;
-  readonly monoSamples?: { readonly length: number } | null;
-}
-
-export function roundSafeLifecycleNumber(
-  value: number | null | undefined,
-  digits = 4,
-): number | null {
-  return Number.isFinite(value) ? Number((value as number).toFixed(digits)) : null;
-}
-
-export function safeSpectralForgeSourceAssetMeta(
-  sourceAsset: SpectralForgeSourceAssetRef | null | undefined,
-): Record<string, unknown> | undefined {
-  if (!sourceAsset) return undefined;
-  return {
-    fileName: sourceAsset.fileName,
-    sampleRate: sourceAsset.sampleRate,
-    originalDuration: roundSafeLifecycleNumber(sourceAsset.originalDuration),
-    importStartSec: roundSafeLifecycleNumber(sourceAsset.importStartSec),
-    importDurationSec: roundSafeLifecycleNumber(sourceAsset.importDurationSec),
-    samples: sourceAsset.monoSamples?.length ?? null,
-  };
-}
-
-export function spectralForgeSourceAssetResourceId(
-  context: SpectralForgeSourceAssetContext,
-): string {
-  return context === 'embodiment'
-    ? SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID
-    : SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID;
-}
-
-export function registerSpectralForgeSourceAsset(
-  sourceAsset: SpectralForgeSourceAssetRef | null | undefined,
-  context: SpectralForgeSourceAssetContext,
-): LiveRuntimeResourceHandle | null {
-  if (!sourceAsset) return null;
-  return registerLiveRuntimeResource({
-    id: spectralForgeSourceAssetResourceId(context),
-    kind: 'source-asset',
-    subsystem: 'spectral-forge',
-    label: SPECTRAL_FORGE_SOURCE_ASSET_LABEL,
-    owner: 'spectralForge/lifecycle.registerSpectralForgeSourceAsset',
-    meta: {
-      context,
-      ...safeSpectralForgeSourceAssetMeta(sourceAsset),
-    },
-  });
-}
-
-export function markSpectralForgeSourceAssetReleased(
-  context: SpectralForgeSourceAssetContext,
-  reason = 'spectral-forge-source-asset-context-released',
-): boolean {
-  return markLiveRuntimeResourceReleased(spectralForgeSourceAssetResourceId(context), reason);
-}
-
-export function registerSpectralForgePreviewAudioSource(meta: {
+export interface SpectralForgePreviewAudioParams {
   readonly mode: string;
   readonly durationSec: number;
   readonly playbackRate: number;
   readonly loopPreview: boolean;
-}): LiveRuntimeResourceHandle {
+}
+
+export interface SpectralForgePreviewRafParams {
+  readonly mode: string;
+  readonly loopPreview: boolean;
+}
+
+export interface SpectralForgeSourceAssetLike {
+  readonly fileName?: string;
+  readonly sampleRate?: number;
+  readonly originalDuration?: number;
+  readonly importStartSec?: number;
+  readonly importDurationSec?: number;
+  readonly monoSamples?: { readonly length: number } | null;
+}
+
+export function roundSafeLifecycleNumber(value: number | undefined, digits = 4): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
+}
+
+function spectralForgeObjectUrlId(kind: string, url: string): string {
+  return `spectral-forge:${kind}:${url}`;
+}
+
+export function registerSpectralForgePreviewAudioSource(
+  params: SpectralForgePreviewAudioParams
+): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID,
     kind: 'audio-source',
@@ -677,55 +571,47 @@ export function registerSpectralForgePreviewAudioSource(meta: {
     label: SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_LABEL,
     owner: 'spectralForge/lifecycle.registerSpectralForgePreviewAudioSource',
     meta: {
-      mode: meta.mode,
-      durationSec: roundSafeLifecycleNumber(meta.durationSec),
-      playbackRate: roundSafeLifecycleNumber(meta.playbackRate),
-      loopPreview: meta.loopPreview,
+      mode: params.mode,
+      durationSec: roundSafeLifecycleNumber(params.durationSec),
+      playbackRate: roundSafeLifecycleNumber(params.playbackRate),
+      loopPreview: params.loopPreview,
     },
   });
 }
 
 export function markSpectralForgePreviewAudioSourceReleased(
-  reason = 'spectral-forge-preview-source-released',
+  reason = 'spectral-forge-preview-source-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID, reason);
 }
 
-export function registerSpectralForgePreviewAnimationFrame(meta: {
-  readonly mode: string;
-  readonly loopPreview: boolean;
-}): LiveRuntimeResourceHandle {
+export function registerSpectralForgePreviewAnimationFrame(
+  params: SpectralForgePreviewRafParams
+): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
     id: SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID,
     kind: 'animation-frame',
     subsystem: 'spectral-forge',
     label: SPECTRAL_FORGE_PREVIEW_RAF_LABEL,
     owner: 'spectralForge/lifecycle.registerSpectralForgePreviewAnimationFrame',
-    meta: {
-      mode: meta.mode,
-      loopPreview: meta.loopPreview,
-    },
+    meta: { mode: params.mode, loopPreview: params.loopPreview },
   });
 }
 
 export function markSpectralForgePreviewAnimationFrameReleased(
-  reason = 'spectral-forge-preview-raf-released',
+  reason = 'spectral-forge-preview-raf-released'
 ): boolean {
   return markLiveRuntimeResourceReleased(SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID, reason);
 }
 
-function spectralForgeObjectUrlResourceId(kind: string, url: string): string {
-  return `spectral-forge:${kind}:${url}`;
-}
-
 export function registerSpectralForgeDownloadObjectUrl(
   url: string,
-  blob: BlobSizeAndType,
+  blob: BlobMetaLike,
   fileName: string,
-  owner = 'spectral-forge-download',
+  owner = 'spectral-forge-download'
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
-    id: spectralForgeObjectUrlResourceId('download-object-url', url),
+    id: spectralForgeObjectUrlId('download-object-url', url),
     kind: 'object-url',
     subsystem: 'spectral-forge',
     label: SPECTRAL_FORGE_DOWNLOAD_OBJECT_URL_LABEL,
@@ -736,21 +622,21 @@ export function registerSpectralForgeDownloadObjectUrl(
 
 export function markSpectralForgeDownloadObjectUrlReleased(
   url: string | null | undefined,
-  reason = 'spectral-forge-download-object-url-revoked',
+  reason = 'spectral-forge-download-object-url-revoked'
 ): boolean {
   return url
-    ? markLiveRuntimeResourceReleased(spectralForgeObjectUrlResourceId('download-object-url', url), reason)
+    ? markLiveRuntimeResourceReleased(spectralForgeObjectUrlId('download-object-url', url), reason)
     : false;
 }
 
 export function registerSpectralForgeImageObjectUrl(
   url: string,
-  blob: BlobSizeAndType,
+  blob: BlobMetaLike,
   purpose: string,
-  owner = 'spectral-forge-image-import',
+  owner = 'spectral-forge-image-import'
 ): LiveRuntimeResourceHandle {
   return registerLiveRuntimeResource({
-    id: spectralForgeObjectUrlResourceId('image-object-url', url),
+    id: spectralForgeObjectUrlId('image-object-url', url),
     kind: 'object-url',
     subsystem: 'spectral-forge',
     label: SPECTRAL_FORGE_IMAGE_OBJECT_URL_LABEL,
@@ -761,9 +647,44 @@ export function registerSpectralForgeImageObjectUrl(
 
 export function markSpectralForgeImageObjectUrlReleased(
   url: string | null | undefined,
-  reason = 'spectral-forge-image-object-url-revoked',
+  reason = 'spectral-forge-image-object-url-revoked'
 ): boolean {
   return url
-    ? markLiveRuntimeResourceReleased(spectralForgeObjectUrlResourceId('image-object-url', url), reason)
+    ? markLiveRuntimeResourceReleased(spectralForgeObjectUrlId('image-object-url', url), reason)
     : false;
+}
+
+export function safeSpectralForgeSourceAssetMeta(
+  asset: SpectralForgeSourceAssetLike | null | undefined
+): Record<string, unknown> | undefined {
+  if (!asset) return undefined;
+  return {
+    fileName: asset.fileName,
+    sampleRate: asset.sampleRate,
+    originalDuration: roundSafeLifecycleNumber(asset.originalDuration),
+    importStartSec: roundSafeLifecycleNumber(asset.importStartSec),
+    importDurationSec: roundSafeLifecycleNumber(asset.importDurationSec),
+    samples: asset.monoSamples?.length ?? null,
+  };
+}
+
+export function spectralForgeSourceAssetResourceId(context: string): string {
+  return context === 'embodiment'
+    ? SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID
+    : SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID;
+}
+
+export function registerSpectralForgeSourceAsset(
+  asset: SpectralForgeSourceAssetLike | null | undefined,
+  context: string
+): LiveRuntimeResourceHandle | null {
+  if (!asset) return null;
+  return registerLiveRuntimeResource({
+    id: spectralForgeSourceAssetResourceId(context),
+    kind: 'source-asset',
+    subsystem: 'spectral-forge',
+    label: SPECTRAL_FORGE_SOURCE_ASSET_LABEL,
+    owner: 'spectralForge/lifecycle.registerSpectralForgeSourceAsset',
+    meta: { context, ...safeSpectralForgeSourceAssetMeta(asset) },
+  });
 }

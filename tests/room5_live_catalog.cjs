@@ -6,7 +6,7 @@ const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');
 const store={};
 const mk=()=>{const box={console,Math,JSON,Object,Array,Number,String,Float32Array,Float64Array,Uint8Array,Date,WeakMap,Map,Set,P:{},u:{},localStorage:{getItem:k=>store[k]??null,setItem(k,v){store[k]=String(v)}},setTimeout:()=>0,clearTimeout(){},requestAnimationFrame:()=>0,cancelAnimationFrame(){}};box.globalThis=box;box.window={addEventListener(){}};return vm.createContext(box)};
 // chunk
-const chunkBox=mk();const Chunk=vm.runInContext(read('src/post-oct/034-xen-room-psylab.js'),chunkBox);
+const chunkBox=mk();const Chunk=vm.runInContext(require('./helpers/load_section.cjs').readPsyLabRoom(),chunkBox);
 // eager catalog (the file also defines React components; only the two owners at the top are used here)
 const box=mk();box.__xenLoadDeferred=kind=>{assert.equal(kind,'psylab');box.__loads=(box.__loads||0)+1;return Chunk};
 vm.runInContext(read('src/mix/01b_synth_registry.js'),box);

@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 function loadForgeDisplayHarness() {
   const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-  const gridSrc = read('src/app/forge/02_boot_and_workspace_tools.js');
+  const gridSrc = require('./helpers/load_section.cjs').readForgeBootTools();
   const painterSrc = read('src/app/forge/07_preview_cache_and_controls.js');
   const displaySrc = read('src/forge/editor/01_display_and_canvas.js');
   const editorSrc = require('./helpers/load_section.cjs').readLabRoom();

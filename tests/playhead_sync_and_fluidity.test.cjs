@@ -308,10 +308,15 @@ test('Playhead synchronization contracts across all Xensonar rooms', () => {
 test('International English UI hygiene: residual German strings cleaned across Forge & Melodic Loop', () => {
   const checks = [
     ['src/rooms/02b_lab_spectral_canvas_and_tools.js', '⊖ RADIEREN'],
+    ['src/rooms/02b2_lab_canvas_viewport_and_renderer.js', '⊖ RADIEREN'],
     ['src/rooms/05_canonical_melodic_composer_and_canvas.js', 'Rolle (Material)'],
+    ['src/rooms/05b_canonical_melodic_canvas_and_editor.js', 'Rolle (Material)'],
     ['src/rooms/05_canonical_melodic_composer_and_canvas.js', 'Rohquelle an Xensonar senden'],
+    ['src/rooms/05b_canonical_melodic_canvas_and_editor.js', 'Rohquelle an Xensonar senden'],
     ['src/rooms/05_canonical_melodic_composer_and_canvas.js', 'Rasterstufe exakt gesetzt'],
+    ['src/rooms/05b_canonical_melodic_canvas_and_editor.js', 'Rasterstufe exakt gesetzt'],
     ['src/rooms/05_canonical_melodic_composer_and_canvas.js', 'im Melodic Loop genutzt'],
+    ['src/rooms/05b_canonical_melodic_canvas_and_editor.js', 'im Melodic Loop genutzt'],
     ['src/rooms/03_canonical_melodic_samples_and_export.js', 'Spurvorschau beendet'],
     ['src/rooms/03_canonical_melodic_samples_and_export.js', 'Starte Clip-Vorschau'],
     ['src/forge_and_melodic/04_render_cache_and_stems.js', 'Melodic-Loop-Renderer liefert'],

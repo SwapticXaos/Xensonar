@@ -101,7 +101,7 @@ test('XRAY-02: __XenNotice renders a non-blocking dismissible alert banner and c
 });
 
 test('XRAY-03: Melodic sample previews i7e & l7e close AudioContext on missing buffer or decode error and route through __XenAudioSafety', async () => {
-  const src = read('src/rooms/03_canonical_melodic_samples_and_export.js');
+  const src = read('src/rooms/03b_canonical_preview_audition_and_export.js');
   const extractFn = (source, sig) => {
     const start = source.indexOf(sig);
     if (start < 0) return null;
@@ -201,7 +201,7 @@ test('XRAY-03: Melodic sample previews i7e & l7e close AudioContext on missing b
 });
 
 test('XRAY-04: PsyLab Metronome cancels stale beat timers via runId, aligns beat flashes to audibleNow, and routes through __XenAudioSafety', async () => {
-  const src = read('src/post-oct/034-xen-room-psylab.js');
+  const src = require('./helpers/load_section.cjs').readPsyLabRoom();
   const startIdx = src.indexOf('class Metronome{');
   const endIdx = src.indexOf('\nconst CSS=`', startIdx);
   assert.ok(startIdx > 0 && endIdx > startIdx, 'Metronome class block should be locatable');
@@ -364,7 +364,7 @@ test('XRAY-05: Quickrack __xenRackCreatePreviewTransport prevents AudioContext l
 
 test('XRAY-06: All audited preview/audition destinations route through __XenAudioSafety.getSafeDestination and r9e/o9e use __XenVisualClock', () => {
   const safeFiles = [
-    'src/rooms/03_canonical_melodic_samples_and_export.js',
+    'src/rooms/03b_canonical_preview_audition_and_export.js',
     'src/post-oct/034-xen-room-psylab.js',
     'src/mix/03_quick_menu__after_eq-core__after_eq-ui.js',
     'src/forge/editor/09_workflow_controls.js',
@@ -381,7 +381,7 @@ test('XRAY-06: All audited preview/audition destinations route through __XenAudi
     assert.match(text, /__XenAudioSafety\?\.getSafeDestination/, `${rel} must route output through __XenAudioSafety.getSafeDestination`);
   }
 
-  const melodicSrc = read('src/rooms/03_canonical_melodic_samples_and_export.js');
+  const melodicSrc = read('src/rooms/03b_canonical_preview_audition_and_export.js');
   const extractFn = (source, sig) => {
     const start = source.indexOf(sig);
     if (start < 0) return '';

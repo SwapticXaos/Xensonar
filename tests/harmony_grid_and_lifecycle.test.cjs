@@ -2518,13 +2518,13 @@ test('UX 26: Morph Chaos Star hides redundant OS crosshair in 2D free-push (keep
   const spaintSrc = require('./helpers/load_section.cjs').readSpaintMain();
   const waveCss = fs.readFileSync('styles/post-oct/071-xen-wave-editor-w01-css.css', 'utf8');
   const buildCjs = fs.readFileSync('tools/build.cjs', 'utf8');
-  const quickSrc = fs.readFileSync('src/mix/03_quick_menu__after_eq-core__after_eq-ui.js', 'utf8');
+  const quickSrc = require('./helpers/load_section.cjs').readQuickDockAndRack();
   const drumBodiesSrc = fs.readFileSync('src/rhythm/03_live_drum_bodies.js', 'utf8');
-  const monitorSrc = fs.readFileSync('src/runtime/instrument/09_monitoring_and_manual_patterns.js', 'utf8');
+  const monitorSrc = require('./helpers/load_section.cjs').readMonitoringAndMasterRack();
   const liveVoiceSrc = require('./helpers/load_section.cjs').readLiveVoiceRuntime();
   const granHoldSrc = fs.readFileSync('src/audio/05_sample_granular_hold.js', 'utf8');
   const entCtrlSrc = fs.readFileSync('src/runtime/instrument/10_entrophon_and_voice_control.js', 'utf8');
-  const psySrc = fs.readFileSync('src/post-oct/034-xen-room-psylab.js', 'utf8');
+  const psySrc = require('./helpers/load_section.cjs').readPsyLabRoom();
 
   // 1) Unified build.cjs delegates to ts_module.cjs + minify.cjs and supports --check
   assert.ok(buildCjs.includes("'ts_module.cjs'") && buildCjs.includes("'minify.cjs'") && buildCjs.includes("'--check'"), 'tools/build.cjs matches tools/build.py pipeline');

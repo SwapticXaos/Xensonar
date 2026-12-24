@@ -9,7 +9,7 @@ function fixture(){
  vm.runInContext(code.slice(start,end)+'\nglobalThis.clean=__xenBassTimbreClean;globalThis.snapshot=__xenBassTimbreCapture;globalThis.patch=__xenBassTimbrePatch;',ctx);
  return ctx;
 }
-const expected={bassVoice:'hollow',bassTone:.34,bassGrit:.27,bassResonance:.61,bassEnvelope:1.3,bassDecay:.8,bassSub:.42};
+const expected={bassVoice:'hollow',bassTone:.34,bassGrit:.27,bassResonance:.61,bassEnvelope:1.3,bassDecay:.8,bassSub:.42,bassVoiceRecipe:null,bassVoiceUserId:'',bassVoiceUserName:''};
 test('Bass definition sound captures exactly the seven live DSP controls',()=>{
  const x=fixture();assert.deepEqual(JSON.parse(JSON.stringify(x.snapshot({...expected,bassVolume:.9,droneTimbre:.2}))),expected);
 });
@@ -24,10 +24,10 @@ test('bass library save and load paths own timbre; selecting a named clip restor
  const code=require('./helpers/load_section.cjs').readBassAndRack();
  assert.match(code,/function Pce\([^]*?__xenBassTimbreCapture/);
  assert.match(code,/function Ice\([^]*?__xenBassTimbreCapture/);
- assert.match(code,/handleSelectBassClip:[^]*?__xenBassTimbrePatch\(ee\.timbre\)/);
+ assert.match(code,/handleSelectBassClip:[^]*?__xenBassTimbreCapture\(currentClip\.timbre\)/);
 });
 test('import fingerprints distinguish identical notes with different timbres',()=>{
- const code=read('app/forge/02_boot_and_workspace_tools.js');
+ const code=require('./helpers/load_section.cjs').readForgeBootTools();
  const p=code.slice(code.indexOf('function W1('),code.indexOf('function gO(',code.indexOf('function W1(')));
  assert.match(p,/timbre:/);assert.match(p,/JSON\.stringify\(t\.timbre/);
 });
@@ -39,14 +39,14 @@ test('real Bass Save As/Update helpers write a complete canonical sound record',
  x.gg=v=>(x.__store=structuredClone(v));
  vm.runInContext(src.slice(start,end)+';globalThis.save=Pce;globalThis.update=Ice;',x);
  const srcClip={id:'original',name:'Original',events:[],generatorMeta:{kind:'manual'}};
- const live={bassVoice:'hollow',bassTone:.44,bassGrit:.22,bassResonance:.71,bassEnvelope:1.1,bassDecay:.65,bassSub:.4};
+ const live={bassVoice:'hollow',bassTone:.44,bassGrit:.22,bassResonance:.71,bassEnvelope:1.1,bassDecay:.65,bassSub:.4,bassVoiceRecipe:null,bassVoiceUserId:'',bassVoiceUserName:''};
  const saved=x.save(srcClip,{name:'Hollow Original',params:live});
  assert.equal(saved.name,'Hollow Original');assert.deepEqual(JSON.parse(JSON.stringify(saved.timbre)),live);
  x.update({...saved,events:[{id:'n1',startStep:1}]},{...live,bassVoice:'acid'});
  assert.equal(x.__store.clips.length,1);assert.equal(x.__store.clips[0].timbre.bassVoice,'acid');
 });
 test('actual Bass import content and differential signatures separate clips by sound',()=>{
- const x=fixture(),src=read('app/forge/02_boot_and_workspace_tools.js'),start=src.indexOf('function W1('),end=src.indexOf('function gO(',start);
+ const x=fixture(),src=require('./helpers/load_section.cjs').readForgeBootTools(),start=src.indexOf('function W1('),end=src.indexOf('function gO(',start);
  x.Pr=clip=>clip;x.al=text=>text;x.rFe=s=>s;
  vm.runInContext(src.slice(start,end)+';globalThis.contentKey=W1;globalThis.diffKey=q1;',x);
  const clip={id:'id-1',name:'Bass',stepCount:16,bars:1,stepsPerBar:16,segmentCount:1,segmentMarkers:[],pitchSnapMode:'magnet',pitchGuideKind:'ji',generatorMeta:{kind:'manual',presetId:'x'},events:[{id:'n',startStep:0,durationSteps:1,ratioFromRoot:1,centsFromRoot:0,octave:0,velocity:1,accent:1}]};

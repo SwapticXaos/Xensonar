@@ -91,6 +91,7 @@ function loadWaveUiEnv(storedPrefs = null) {
   ctx.self = ctx;
   vm.createContext(ctx);
   for (const rel of [
+    'src/audio/00_dsp_primitives.js',
     'src/post-oct/015-xen-wave-editor-w01-modules.js',
     'src/post-oct/015d-xen-wave-ui-w01.js',
   ]) {
@@ -136,6 +137,7 @@ function loadSpaintEnv() {
   ctx.self = ctx;
   vm.createContext(ctx);
   for (const rel of [
+    'src/audio/00_dsp_primitives.js',
     'src/post-oct/015d-xen-wave-spaint-core-w01.js',
     'src/post-oct/015d-xen-wave-spaint-w01.js',
   ]) {
@@ -286,9 +288,9 @@ test('Enter toggles Play/Loop without key-repeat; Space NEVER triggers playback 
 
   // Also confirm Multitrack room and Spectral Forge (lab.js FWe + Donor Workbench) guards
   const mtSrc = require('./helpers/load_section.cjs').readMultitrackRoom();
-  assert.match(mtSrc, /if\(e\.key===' '\)\{e\.preventDefault\(\);if\(e\.repeat\)return;/, 'Multitrack Space handler ignores e.repeat');
+  assert.match(mtSrc, /if\s*\(\s*e\.key\s*===\s*['"] ['"]\s*\)\s*\{\s*e\.preventDefault\(\);\s*if\s*\(\s*e\.repeat\s*\)\s*return;/, 'Multitrack Space handler ignores e.repeat');
   const labSrc = require('./helpers/load_section.cjs').readLabRoom();
-  assert.match(labSrc, /if\(event\.key===' '\|\|event\.code==='Space'\)\{if\(globalThis\.__XenWaveUIW01\?\.anyOpen\?\.\(\)\)\{event\.preventDefault\(\);return;\}event\.preventDefault\(\);if\(event\.repeat\)return;/, 'Spectral Forge FWe blocks Space when Wave Editor is open and ignores event.repeat');
+  assert.match(labSrc, /if\s*\(\s*event\.key\s*===\s*['"] ['"]\s*\|\|\s*event\.code\s*===\s*['"]Space['"]\s*\)\s*\{\s*if\s*\(\s*globalThis\.__XenWaveUIW01\?\.anyOpen\?\.\(\)\s*\)\s*\{\s*event\.preventDefault\(\);\s*return;\s*\}\s*event\.preventDefault\(\);\s*if\s*\(\s*event\.repeat\s*\)\s*return;/, 'Spectral Forge FWe blocks Space when Wave Editor is open and ignores event.repeat');
   assert.match(labSrc, /if\s*\(\(e\.key\s*===\s*['"] ['"]\s*\|\|\s*e\.code\s*===\s*['"]Space['"]\)\s*&&\s*e\.target\s*===\s*dialog\.current\)\s*\{\s*e\.preventDefault\(\);\s*if\s*\(e\.repeat\)\s*return;/, 'Donor Workbench Space handler ignores e.repeat');
 });
 
@@ -557,7 +559,8 @@ test('Forge UP button scrolls to Snap row when Wave Editor is expanded and skips
   const cssSrc = fs.readFileSync(path.join(ROOT, 'styles/post-oct/071-xen-wave-editor-w01-css.css'), 'utf8');
 
   // Extract __forgeIsVisibleTarget and __forgeScrollUp cleanly for isolated execution
-  const startIdx = labSrc.indexOf('function __forgeIsVisibleTarget(el){');
+  const startMatch = labSrc.match(/function __forgeIsVisibleTarget\s*\(\s*el\s*\)\s*\{/);
+  const startIdx = startMatch ? startMatch.index : -1;
   const endIdx = labSrc.indexOf('\n/* The return trip from the top right corner', startIdx);
   assert.ok(startIdx > 0 && endIdx > startIdx, '__forgeScrollUp helper block exists in lab.js');
   const helperCode = labSrc.slice(startIdx, endIdx);
@@ -797,6 +800,7 @@ test('Spectrogram cache reuses vertically resampled donor across height resize (
   sb.window = sb;
   sb.globalThis = sb;
   vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/audio/00_dsp_primitives.js'), 'utf8'), sb);
   vm.runInContext(src, sb);
 
   const spec = sb.__XenWaveSpectral;

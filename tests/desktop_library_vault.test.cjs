@@ -191,7 +191,7 @@ test('Desktop Library Vault is wired across main, preload, bridge, workflow, Aug
   const preloadSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/electron/preload.js'), 'utf8');
   const bridgeSrc = fs.readFileSync(path.join(ROOT, 'native/desktop/Resources/desktop_bridge.js'), 'utf8');
   const ymlSrc = fs.readFileSync(path.join(ROOT, '.github/workflows/desktop.yml'), 'utf8');
-  const eyeSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/05_timing_and_admission.js'), 'utf8');
+  const eyeSrc = require('./helpers/load_section.cjs').readTimingAndAdmission();
   const menuSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/instrument/05b_recipe_zip_and_export_runtime.js'), 'utf8');
 
   for (const rpc of ['xenLibraryInfo', 'xenLibraryOpen', 'xenLibraryChooseDir', 'xenLibraryPlanSync', 'xenLibraryWriteItem', 'xenLibraryWriteChunk', 'xenLibraryRemoveItems', 'xenLibraryCommitSync']) {

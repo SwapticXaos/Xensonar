@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../src/app/forge/02_boot_and_workspace_tools.js'),'utf8');
+const source=require('./helpers/load_section.cjs').readForgeBootTools();
 const extractFn=require('./helpers/extract_function.cjs');
 const projectsCode=extractFn(source,'MFe'),stampsCode=extractFn(source,'DFe');
 async function run(kind,mode,abort=false){

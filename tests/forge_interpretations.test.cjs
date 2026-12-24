@@ -18,11 +18,14 @@ function fixture(){
  a=s.indexOf('function WB(');vm.runInContext(s.slice(a,s.indexOf('/* xen-lazy',a)),c);
  c.ag={carrierPink:'pink'};a=s.indexOf('const ije=');vm.runInContext(s.slice(a,s.indexOf('function uje(',a)),c);
  s=read('forge/editor/07_composition_and_preview_ui.js');vm.runInContext(s.slice(0,s.indexOf('const OR=')),c);
- s=read('app/forge/02_boot_and_workspace_tools.js');
+ s=require('./helpers/load_section.cjs').readForgeBootTools();
  a=s.indexOf('function cn(');vm.runInContext(s.slice(a,s.indexOf('function _L(',a)),c);
  a=s.indexOf('function QS(');vm.runInContext(s.slice(a,s.indexOf('function g7(',a)),c);
  c.crypto=require('crypto').webcrypto;c.Ra=e=>e.pitchLines.length;
  a=s.indexOf('function Fi(');vm.runInContext(s.slice(a,s.indexOf('function M7(',a)),c);
+ const extractFn=require('./helpers/extract_function.cjs');
+ vm.runInContext(extractFn(s,'__xenNormalizeSpeedPitchAnchor'),c);
+ vm.runInContext(extractFn(s,'__mlNormalizeSamplePlaybackSettings'),c);
  a=s.indexOf('function $n(');vm.runInContext(s.slice(a,s.indexOf('function Bo(',a)),c);
  return c;
 }

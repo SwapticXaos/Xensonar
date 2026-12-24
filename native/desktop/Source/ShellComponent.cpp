@@ -456,7 +456,7 @@ juce::WebBrowserComponent::Options ShellComponent::makeOptions()
                 done (juce::var (o));
             })
         .withNativeFunction ("xenOpenRack", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
-            { rack.setVisible (true); rack.toFront (true); done (true); })
+            { rack.present(); done (true); })
         .withNativeFunction ("xenAudioSettings", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)
             { rack.showAudioSettings(); done (true); })
         .withNativeFunction ("xenScanPlugins", [this] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion done)

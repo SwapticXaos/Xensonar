@@ -3,7 +3,7 @@
 // Stability under every factory patch and random settings, exact silence and sleep without notes,
 // free tuning (EDO of any period, ratios, cents), deterministic offline script, no garbage per block.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
-const file=path.resolve(__dirname,'../src/post-oct/034-xen-room-psylab.js');const src=fs.readFileSync(file,'utf8');
+const src=require('./helpers/load_section.cjs').readPsyLabRoom();
 function makeChunk(){const box={console,Math,JSON,Object,Array,Number,String,Float32Array,Float64Array,Uint8Array,Date,WeakMap,Map,
   P:{useEffect(){},useState(){},useMemo(){},useRef(){},useCallback(){}},u:{},localStorage:{getItem:()=>null,setItem(){}}};box.globalThis=box;vm.createContext(box);return{box,api:vm.runInContext(src,box)}}
 const{api}=makeChunk();const T=api.__test;assert.equal(typeof api.XenPsyLabRoom,'function');

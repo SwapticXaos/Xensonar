@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, clipboard, shell, screen, powerSaveBlocker, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, clipboard, shell, screen, powerSaveBlocker, session, nativeImage } = require('electron');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const https = require('https');
@@ -54,6 +54,15 @@ function xenLog(msg) {
 // Pro-Audio Chromium flags: never throttle timers, requestAnimationFrame, or audio worklets
 // when a native VST3/LV2 plugin editor window sits on top of XenSonar, and allow instant Web Audio autoplay.
 app.setName('XenSonar');
+if (process.platform === 'linux') {
+  const desktopEntryName = IS_SNAP
+    ? `${process.env.SNAP_NAME || 'xensonar'}_xensonar.desktop`
+    : 'xensonar.desktop';
+  const wmClass = IS_SNAP ? 'XenSonar-Snap' : 'XenSonar';
+  if (!process.env.CHROME_DESKTOP) process.env.CHROME_DESKTOP = desktopEntryName;
+  if (typeof app.setDesktopName === 'function') app.setDesktopName(desktopEntryName);
+  app.commandLine.appendSwitch('class', wmClass);
+}
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -982,8 +991,14 @@ function getDesktopEdition() {
 
 function createWindow(info) {
   const bounds = loadInitialBounds();
-  const snapIcon = IS_SNAP && process.env.SNAP ? path.join(process.env.SNAP, 'meta/gui/icon.png') : '';
-  const iconPath = (snapIcon && fs.existsSync(snapIcon)) ? snapIcon : resolveResource('Resources/icon.png');
+  const iconPath = resolveExisting([
+    IS_SNAP && process.env.SNAP ? path.join(process.env.SNAP, 'meta/gui/icon.png') : '',
+    resolveResource('Resources/icon.png'),
+    path.join(resolveInstallRootDir(), 'xensonar.png'),
+    '/usr/share/icons/hicolor/512x512/apps/xensonar.png'
+  ]);
+  const windowIcon = iconPath && nativeImage ? nativeImage.createFromPath(iconPath) : null;
+  const effectiveIcon = (windowIcon && !windowIcon.isEmpty()) ? windowIcon : (iconPath || undefined);
   const win = new BrowserWindow({
     x: bounds.x,
     y: bounds.y,
@@ -994,7 +1009,7 @@ function createWindow(info) {
     frame: false,
     backgroundColor: '#050608',
     title: info.title || 'XenSonar',
-    icon: iconPath || undefined,
+    icon: effectiveIcon,
     show: IS_SELFTEST,
     autoHideMenuBar: true,
     webPreferences: {
@@ -1006,6 +1021,9 @@ function createWindow(info) {
       spellcheck: false
     }
   });
+  if (process.platform === 'linux' && windowIcon && !windowIcon.isEmpty() && typeof win.setIcon === 'function') {
+    try { win.setIcon(windowIcon); } catch (_) {}
+  }
   mainWindow = win;
 
   win.once('ready-to-show', () => {

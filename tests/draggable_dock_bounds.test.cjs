@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const src = fs.readFileSync(
-  path.join(__dirname, '..', 'src', 'mix', '03_quick_menu__after_eq-core__after_eq-ui.js'),
+  path.join(__dirname, '..', 'src', 'mix', '03c_quick_dock_and_mute_controls.js'),
   'utf8'
 );
 const start = src.indexOf('function __xenClampDockOffset(');

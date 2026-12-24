@@ -5,12 +5,14 @@ test('direct audition renders saved clip timbre without selecting it or mutating
  const registered={},live={bassVoice:'sub',bassDecay:1,bassRootHz:55,bassVolume:.4,quantizeBpm:120};
  let rendered;
  const clip={id:'a',bars:1,events:[],generatorMeta:{},timbre:{bassVoice:'hollow',bassDecay:.7,bassTone:.2}};
- const ctx={console,Math,JSON,Number,Object,
+ const ctx={console,Math,JSON,Number,Object,performance:{now:()=>0},
   P:{useRef:v=>({current:v}),useEffect:fn=>fn()},
   __XenMetaAudition:{register:(kind,adapter)=>(registered[kind]=adapter,()=>{})},
   eH:()=>clip,Pr:v=>v,lce:()=>{},__XenBassGrid:{resolveBassRoot:(m,h)=>h},__XenPan:{snapshot:()=>({bass:0})},
   OfflineAudioContext:class{constructor(){this.destination={}}createStereoPanner(){return{pan:{},connect(){}}}async startRendering(){return{}}},
   OPe:options=>(rendered=options.nexusParamsRef.current,{playBassNote(){}}),
+  __XenOneShotAudio:{attachDrumOwner:()=>()=>{}},
+  __XenRhythmSources:{current:null},
   __XenSessionPCM:{check(){},play:async()=>()=>{}}
  };
  vm.createContext(ctx);
@@ -26,7 +28,7 @@ test('direct audition renders saved clip timbre without selecting it or mutating
  assert.equal(clip.timbre.bassVoice,'hollow');
 });
 test('Workshop Preview snapshots unsaved live sound and stage tuning without changing the selected library clip',()=>{
- const source=read('runtime/instrument/12_rhythm_and_bass_editor.js'),a=source.indexOf('function __bassLiveClip('),b=source.indexOf('const __bassAudition',a);
+ const source=read('runtime/instrument/12b_bass_editor_and_panels.js'),a=source.indexOf('function __bassLiveClip('),b=source.indexOf('const __bassAudition',a);
  const saved={id:'original',timbre:{bassVoice:'hollow'},tuning:{version:1,source:'main'},events:[]};
  const c={I:saved,t:{bassVoice:'wire'},Pr:v=>structuredClone(v),__xenBassTimbreCapture:v=>({...v}),
   __XenBassGrid:{captureTuning:()=>({version:1,source:'nested',tuningId:'19edo',config:{offsetsCents:{0:100}}})}};

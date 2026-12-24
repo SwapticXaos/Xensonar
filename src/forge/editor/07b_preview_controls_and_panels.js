@@ -1867,27 +1867,19 @@ class I6e {
   _vclk = null;
   getContext() {
     if (!this.ctx || this.ctx.state === "closed") {
-      const isElectron = globalThis.__xenDesktopRuntime === "electron";
-      const cfgSec = Math.max(
-        Number(globalThis.__xenWebAudioBuffer?.activeLatencySec) || 0,
-        Number(globalThis.__xenWebAudioBuffer?.latencySec) || 0
-      );
-      const hint =
-        isElectron || (Number.isFinite(cfgSec) && cfgSec > 0)
-          ? Math.max(0.15, Math.min(0.25, cfgSec || 0.15))
-          : "playback";
-      try {
-        this.ctx = isElectron
-          ? new AudioContext({ latencyHint: hint })
-          : new AudioContext({ latencyHint: "playback", sampleRate: 44100 });
-      } catch {
+      if (typeof globalThis.__xenCreateForgePreviewAudioContext === "function") {
+        this.ctx = globalThis.__xenCreateForgePreviewAudioContext();
+      } else {
+        const isElectron = globalThis.__xenDesktopRuntime === "electron";
         try {
-          this.ctx = new AudioContext({ latencyHint: "playback" });
+          this.ctx = isElectron
+            ? new AudioContext({ latencyHint: 0.15 })
+            : new AudioContext({ latencyHint: "playback", sampleRate: 44100 });
         } catch {
           this.ctx = new AudioContext();
         }
+        if (isElectron) this.ctx.__xenSkipDesktopTap = !0;
       }
-      if (isElectron) this.ctx.__xenSkipDesktopTap = !0;
     }
     __xenForgePreviewIdle(this).schedule();
     return this.ctx;

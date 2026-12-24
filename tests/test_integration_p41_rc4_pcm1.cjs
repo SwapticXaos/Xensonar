@@ -13,8 +13,9 @@ assert.match(require('./helpers/load_section.cjs').readLabRoom(),/__ForgeRackOrd
 assert.match(require('./helpers/load_section.cjs').readLabRoom(),/__ForgeRackCaption\(\s*["']extract["']/);
 assert.match(read('src/forge/stamps/02_atlas_audition.js'),/\w/);
 assert.match(read('src/audio/03_pcm_master_recorder.js'),/function\s+__xenMasterPcmWorkletModule\s*\(/);
-assert.match(read('src/audio/03_rfl_transport_legacy.js'),/await\s+__xenCreateMasterPCMRecorder\(\s*R\s*,\s*I\.stream\s*,\s*I\.__xenPcmTap(?:,[^)]*)?\)/ /* Stufe 2b: W31/MRU01 adds status + long-session sink args */);
-assert.match(read('src/audio/03_rfl_transport_legacy.js'),/Browser-Codec \(möglicherweise verlustbehaftet\)|Browser codec \(lossy fallback\)/);
+const rflTransport = require('./helpers/load_section.cjs').readRflTransport();
+assert.match(rflTransport,/await\s+__xenCreateMasterPCMRecorder\(\s*R\s*,\s*I\.stream\s*,\s*I\.__xenPcmTap(?:,[^)]*)?\)/ /* Stufe 2b: W31/MRU01 adds status + long-session sink args */);
+assert.match(rflTransport,/Browser-Codec \(möglicherweise verlustbehaftet\)|Browser codec \(lossy fallback\)/);
 const all = mf.sources.flatMap(s=>s.files);
 assert.equal(all.length,new Set(all).size, 'module included twice');
 assert.ok(all.indexOf('src/rooms/00_forge_rack_presentation.js') < all.indexOf('src/rooms/lab.js'));
