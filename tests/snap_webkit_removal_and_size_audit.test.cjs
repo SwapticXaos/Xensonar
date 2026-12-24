@@ -53,6 +53,12 @@ test('Snap, DEB, and launcher no longer require libwebkit2gtk-4.1-0 and CI enfor
   const snapcraft = read('snap/snapcraft.yaml');
   assert.doesNotMatch(snapcraft, /libwebkit2gtk-4\.1-0/);
   assert.match(snapcraft, /icon:\s*snap\/gui\/icon\.png/);
+  assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libavcodec\.so\*/);
+  assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libx265\.so\*/);
+  assert.match(snapcraft, /-usr\/lib\/x86_64-linux-gnu\/libcodec2\.so\*/);
+
+  const stageDeb = read('native/desktop/packaging/snap/stage-deb.sh');
+  assert.match(stageDeb, /opt\/xensonar\/resources\/app\/resources\/icon\.png/);
 
   const launcher = read('native/desktop/electron/launcher.sh');
   assert.doesNotMatch(launcher, /libwebkit2gtk-4\.1-0|webkit2gtk4\.1|webkit2gtk-4\.1/);
@@ -65,11 +71,12 @@ test('Snap, DEB, and launcher no longer require libwebkit2gtk-4.1-0 and CI enfor
   assert.match(desktopYml, /node\s+tools\/snap\/audit-linux-packages\.cjs/);
 
   const snapYml = read('.github/workflows/ubuntu-snap.yml');
-  assert.match(snapYml, /tools\/snap\/audit-snap-size\.sh/);
+  assert.match(snapYml, /set -euo pipefail[\s\S]*?tools\/snap\/audit-snap-size\.sh "\$SNAP_FILE" \| tee snap-size-audit\.txt/);
   assert.match(snapYml, /snap-size-audit\.txt/);
 
   // Shell syntax checks
   execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/electron/launcher.sh')]);
+  execFileSync('bash', ['-n', path.join(ROOT, 'native/desktop/packaging/snap/stage-deb.sh')]);
   execFileSync('bash', ['-n', path.join(ROOT, 'tools/snap/audit-snap-size.sh')]);
 });
 

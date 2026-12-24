@@ -56,29 +56,11 @@ function yU(e, t) {
         R = o() * 2 * Math.PI;
       ((g[v] = w * Math.cos(R)), (y[v] = w * Math.sin(R)), (g[n - v] = g[v]), (y[n - v] = -y[v]));
     }
-    for (let v = 1, w = 0; v < n; v++) {
-      let R = n >> 1;
-      for (; w & R; R >>= 1) w ^= R;
-      ((w ^= R), v < w && (([g[v], g[w]] = [g[w], g[v]]), ([y[v], y[w]] = [y[w], y[v]])));
+    const fft = globalThis.__XenFFT;
+    if (!fft || typeof fft.fft !== "function") {
+      throw new Error("Canonical __XenFFT primitive is not available.");
     }
-    for (let v = 2; v <= n; v *= 2) {
-      const w = (2 * Math.PI) / v,
-        R = Math.cos(w),
-        k = Math.sin(w);
-      for (let I = 0; I < n; I += v) {
-        let E = 1,
-          F = 0;
-        for (let L = 0; L < v / 2; L++) {
-          const B = I + L,
-            O = B + v / 2,
-            T = g[O] * E - y[O] * F,
-            _ = g[O] * F + y[O] * E;
-          ((g[O] = g[B] - T), (y[O] = y[B] - _), (g[B] += T), (y[B] += _));
-          const G = E * R - F * k;
-          ((F = F * R + E * k), (E = G));
-        }
-      }
-    }
+    fft.fft(g, y, true, false);
     let A = 0;
     for (let v = 0; v < n; v++) A += g[v] * g[v];
     const M = Math.sqrt(A / n) || 1;

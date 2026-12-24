@@ -70,6 +70,7 @@ jobs:
         env:
           SNAP_FILE: ${{ steps.snapcraft.outputs.snap }}
         run: |
+          set -euo pipefail
           sudo apt-get install -y squashfs-tools
           unsquashfs -cat "$SNAP_FILE" meta/snap.yaml
           sha256sum "$SNAP_FILE" | tee snap-sha256.txt

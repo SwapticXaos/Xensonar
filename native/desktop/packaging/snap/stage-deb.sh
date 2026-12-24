@@ -41,6 +41,9 @@ mkdir -p "$output/opt" "$output/bin" "$output/usr/share/doc"
 mv "$runtime" "$output/opt/xensonar"
 snap_icon="$(dirname "$0")/../../../../snap/gui/icon.png"
 if [[ -f "$snap_icon" ]]; then
+  if [[ -d "$output/opt/xensonar/resources/app/resources" ]]; then
+    install -m 0644 "$snap_icon" "$output/opt/xensonar/resources/app/resources/icon.png"
+  fi
   if [[ -d "$output/opt/xensonar/resources/Resources" ]]; then
     install -m 0644 "$snap_icon" "$output/opt/xensonar/resources/Resources/icon.png"
   fi

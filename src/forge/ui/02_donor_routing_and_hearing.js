@@ -387,33 +387,16 @@ xt.renderDonorProofToBuffer = async (source, model, kind, isCancelled, progress)
 
 /* xen-lazy:lab */
 function T6e(e, t) {
-  const n = e.length;
-  for (let r = 1, a = 0; r < n; r++) {
-    let o = n >> 1;
-    for (; a & o;) ((a ^= o), (o >>= 1));
-    ((a ^= o), r < a && (([e[r], e[a]] = [e[a], e[r]]), ([t[r], t[a]] = [t[a], t[r]])));
+  const fft = globalThis.__XenFFT;
+  if (!fft || typeof fft.fft !== "function") {
+    throw new Error("Canonical __XenFFT primitive is not available.");
   }
-  for (let r = 2; r <= n; r <<= 1) {
-    const a = r >> 1,
-      o = (-2 * Math.PI) / r,
-      i = Math.cos(o),
-      s = Math.sin(o);
-    for (let l = 0; l < n; l += r) {
-      let c = 1,
-        d = 0;
-      for (let p = 0; p < a; p++) {
-        const f = e[l + p],
-          b = t[l + p],
-          g = e[l + p + a] * c - t[l + p + a] * d,
-          y = e[l + p + a] * d + t[l + p + a] * c;
-        ((e[l + p] = f + g), (t[l + p] = b + y), (e[l + p + a] = f - g), (t[l + p + a] = b - y));
-        const x = c * i - d * s;
-        ((d = c * s + d * i), (c = x));
-      }
-    }
-  }
+  fft.fft(e, t, false, false);
 }
 function L6e(e) {
+  if (globalThis.__XenFFT && typeof globalThis.__XenFFT.nextPowerOfTwo === "function") {
+    return globalThis.__XenFFT.nextPowerOfTwo(e);
+  }
   let t = 1;
   for (; t < e;) t <<= 1;
   return t;

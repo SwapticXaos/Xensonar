@@ -61,3 +61,20 @@ parts:
       - libpulse0
       - libxdamage1
       - libxkbcommon0
+    # Electron ships its own libffmpeg.so; prune video-codec libs pulled in solely by libasound2-plugins
+    # while keeping ALSA PulseAudio/JACK plugins intact.
+    prime:
+      - -usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_pcm_a52.so
+      - -usr/lib/x86_64-linux-gnu/alsa-lib/libasound_module_rate_lavrate*.so
+      - -usr/lib/x86_64-linux-gnu/libavcodec.so*
+      - -usr/lib/x86_64-linux-gnu/libavutil.so*
+      - -usr/lib/x86_64-linux-gnu/libswresample.so*
+      - -usr/lib/x86_64-linux-gnu/libx265.so*
+      - -usr/lib/x86_64-linux-gnu/libx264.so*
+      - -usr/lib/x86_64-linux-gnu/libcodec2.so*
+      - -usr/lib/x86_64-linux-gnu/libSvtAv1Enc.so*
+      - -usr/lib/x86_64-linux-gnu/libaom.so*
+      - -usr/lib/x86_64-linux-gnu/libdav1d.so*
+      - -usr/lib/x86_64-linux-gnu/libvpx.so*
+      - -usr/lib/x86_64-linux-gnu/libxvidcore.so*
+      - -usr/lib/x86_64-linux-gnu/libzvbi.so*

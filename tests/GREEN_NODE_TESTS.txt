@@ -270,3 +270,13 @@ wave_editor_persistence_and_dsp_patch1.test.cjs
 wave_editor_scratch_export.test.cjs
 wave_editor_send_and_transport.test.cjs
 build_and_test_hygiene_p1.test.cjs
+monolith_decomposition_p4.test.cjs
+core_paths_centralization.test.cjs
+playhead_click_and_spectral_pan.test.cjs
+psylab_voice_release.test.cjs
+quickrack_and_digit_input.test.cjs
+spectral_partials_ux.test.cjs
+spectral_playback_sync.test.cjs
+stamp_perspective_warp.test.cjs
+synth_registry_and_mpe.test.cjs
+phase2_dsp_and_recombination_hygiene.test.cjs
