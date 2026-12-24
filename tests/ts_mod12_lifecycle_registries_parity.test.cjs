@@ -167,6 +167,10 @@ test('TS-MOD-12 Material Track, Recording, and Spectral Forge lifecycle registri
 });
 
 test('TS-MOD-12 is wired into source-manifest.json and all 4 consumer modules without inline duplication', () => {
+  const { mod } = loadCompiledTsModule();
+  assert.equal(typeof mod.nowPerfMs, 'function');
+  assert.equal(Number.isFinite(mod.nowPerfMs()), true);
+
   const manifest = fs.readFileSync(path.join(ROOT, 'source-manifest.json'), 'utf8');
   assert.match(manifest, /"src\/ts\/runtime\/lifecycleRegistries\.ts"/);
 
@@ -179,4 +183,6 @@ test('TS-MOD-12 is wired into source-manifest.json and all 4 consumer modules wi
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.match(src, /__XenTs_lifecycleRegistries/, `${rel} should bind from __XenTs_lifecycleRegistries`);
   }
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/rhythm/02a_session_power_and_room_shell.js'), 'utf8');
+  assert.match(shellSrc, /nowPerfMs:\s*Dw\b/, '02a_session_power_and_room_shell.js must expose Dw for 02b_room_shell_and_playfield_handlers.js');
 });

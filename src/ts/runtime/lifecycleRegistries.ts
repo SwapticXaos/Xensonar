@@ -95,7 +95,7 @@ const countersByLabel = new Map<string, LiveRuntimeResourceLabelCounters>();
 const recentHistory: LiveRuntimeResourceEntry[] = [];
 let nextResourceSequence = 1;
 
-function nowPerfMs(): number {
+export function nowPerfMs(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now()
     : Date.now();

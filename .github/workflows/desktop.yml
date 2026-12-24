@@ -437,13 +437,24 @@ jobs:
           VER=$(sed -n 's/^project(XenSonarDesktop VERSION \([0-9.]*\).*/\1/p' native/desktop/CMakeLists.txt)
           TAG="${GITHUB_REF_NAME}"
           case "$TAG" in desktop-v*) ;; *) TAG="desktop-v${VER}" ;; esac
+          TITLE="XenSonar Desktop ${VER}"
           EXISTS=false
+          IMMUTABLE=false
           if gh release view "$TAG" >/dev/null 2>&1; then
             EXISTS=true
+            IMMUTABLE=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.immutable // false' 2>/dev/null || echo false)
+          fi
+          # GitHub Immutable Releases reject asset deletion/clobber on published tags; on main pushes,
+          # publish under a fresh monotonic release tag marked --latest so Download App & Delta Updater stay current.
+          if [ "$EXISTS" = "true" ] && [ "$IMMUTABLE" = "true" ] && [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            TAG="desktop-v${VER}-r${GITHUB_RUN_NUMBER}"
+            TITLE="XenSonar Desktop ${VER} (r${GITHUB_RUN_NUMBER})"
+            EXISTS=false
           fi
           SHOULD_PUBLISH=true
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
           echo "exists=${EXISTS}" >> "$GITHUB_OUTPUT"
           echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
@@ -477,6 +488,7 @@ jobs:
         run: |
           VER="${{ steps.rel.outputs.ver }}"
           TAG="${{ steps.rel.outputs.tag }}"
+          TITLE="${{ steps.rel.outputs.title }}"
           EXISTS="${{ steps.rel.outputs.exists }}"
           LINUX_TAR=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-x86_64.tar.gz 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-x86_64.tar.gz")
           LINUX_DEB=$(basename "$(ls dist/XenSonar-Desktop-*-Linux-amd64.deb 2>/dev/null | head -n1)" 2>/dev/null || echo "XenSonar-Desktop-Linux-amd64.deb")
@@ -510,9 +522,9 @@ jobs:
             done
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true >/dev/null 2>&1 || true
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --target "$GITHUB_SHA" --title "XenSonar Desktop $VER" --notes-file notes.md --latest
+            gh release edit "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.md --latest
           else
-            gh release create "$TAG" dist/* --title "XenSonar Desktop $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest
+            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi
 
   snap-electron-candidate:

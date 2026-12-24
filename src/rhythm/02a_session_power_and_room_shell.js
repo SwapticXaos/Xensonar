@@ -1292,6 +1292,7 @@ function Oce({
 }
 /* TS-MOD-12: liveRuntimeDisposalRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 const {
+  nowPerfMs: Dw,
   registerLiveRuntimeResource: Ya,
   markLiveRuntimeResourceReleased: si,
   markLiveRuntimeResourceUnknown: Hce,
