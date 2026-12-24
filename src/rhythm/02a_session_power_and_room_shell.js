@@ -1290,131 +1290,13 @@ function Oce({
     ]
   });
 }
-new Date().toISOString();
-const Vd = new Map(),
-  O4 = new Map(),
-  E1 = [];
-let _4 = 1;
-function Dw() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function _ce(e) {
-  if (e.id?.trim()) return e.id.trim();
-  const t = _4;
-  return ((_4 += 1), `${e.subsystem}:${e.kind}:${e.label}:${t}`);
-}
-function zce(e) {
-  if (e) return { ...e };
-}
-function Xy(e, t = 220) {
-  (E1.push({ ...e, meta: e.meta ? { ...e.meta } : void 0 }),
-    E1.length > t && E1.splice(0, E1.length - t));
-}
-function jce(e) {
-  const t = O4.get(e);
-  if (t) return t;
-  const n = {
-    registered: 0,
-    active: 0,
-    released: 0,
-    replaced: 0,
-    unknown: 0,
-    failed: 0,
-    lastPerfNowMs: 0
-  };
-  return (O4.set(e, n), n);
-}
-function Yy(e, t, n) {
-  const r = jce(e);
-  ((t === "registered" || t === "active") && (r.registered += 1),
-    t === "released" && (r.released += 1),
-    t === "replaced" && (r.replaced += 1),
-    t === "unknown" && (r.unknown += 1),
-    t === "failed" && (r.failed += 1),
-    (r.lastPerfNowMs = n));
-}
-function Gce(e) {
-  return {
-    id: e.id,
-    kind: e.kind,
-    subsystem: e.subsystem,
-    label: e.label,
-    markReleased: (t) => si(e.id, t),
-    markUnknown: (t) => Hce(e.id, t),
-    isActive: () => Vd.has(e.id)
-  };
-}
-function Ya(e) {
-  const t = Dw(),
-    n = _ce(e),
-    r = e.owner?.trim() || "unknown",
-    a = Vd.get(n);
-  if (a) {
-    const i = {
-      ...a,
-      status: "replaced",
-      lastPerfNowMs: t,
-      releasedAtPerfNowMs: t,
-      releaseReason: "replaced-by-new-registration"
-    };
-    (Vd.delete(n), Yy(a.label, "replaced", t), Xy(i));
-  }
-  const o = {
-    id: n,
-    kind: e.kind,
-    subsystem: e.subsystem,
-    label: e.label,
-    owner: r,
-    status: "active",
-    createdAtPerfNowMs: t,
-    lastPerfNowMs: t,
-    releasedAtPerfNowMs: null,
-    meta: zce(e.meta)
-  };
-  return (Vd.set(n, o), Yy(e.label, "registered", t), Xy(o), Gce(o));
-}
-function si(e, t = "caller-released") {
-  if (!e) return !1;
-  const n = Vd.get(e);
-  if (!n) return !1;
-  const r = Dw();
-  Vd.delete(e);
-  const a = {
-    ...n,
-    status: "released",
-    lastPerfNowMs: r,
-    releasedAtPerfNowMs: r,
-    releaseReason: t
-  };
-  return (Yy(n.label, "released", r), Xy(a), !0);
-}
-function Hce(e, t = "unknown-native-or-external-release") {
-  if (!e) return !1;
-  const n = Vd.get(e);
-  if (!n) return !1;
-  const r = Dw();
-  Vd.delete(e);
-  const a = { ...n, status: "unknown", lastPerfNowMs: r, releasedAtPerfNowMs: r, releaseReason: t };
-  return (Yy(n.label, "unknown", r), Xy(a), !0);
-}
-function tH(e) {
-  const t = Dw(),
-    n = {
-      id: e.id ?? `${e.subsystem}:${e.kind}:${e.label}:failed:${t}`,
-      kind: e.kind,
-      subsystem: e.subsystem,
-      label: e.label,
-      owner: e.owner ?? "unknown",
-      status: "failed",
-      createdAtPerfNowMs: t,
-      lastPerfNowMs: t,
-      releasedAtPerfNowMs: t,
-      releaseReason: e.reason ?? "registration-or-runtime-failed"
-    };
-  (Yy(n.label, "failed", t), Xy(n));
-}
+/* TS-MOD-12: liveRuntimeDisposalRegistry -> src/ts/runtime/lifecycleRegistries.ts */
+const {
+  registerLiveRuntimeResource: Ya,
+  markLiveRuntimeResourceReleased: si,
+  markLiveRuntimeResourceUnknown: Hce,
+  markLiveRuntimeResourceFailed: tH
+} = __XenTs_lifecycleRegistries;
 const nH = "quantized-traffic:particle-loop-raf",
   rH = "quantized-traffic:flush-loop-interval",
   Vce = "quantized-traffic.particle-loop.raf",

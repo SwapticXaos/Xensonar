@@ -3169,109 +3169,28 @@ function Sge(e) {
     extras
   );
 }
-const ZT = "recording:media-recorder",
-  IV = "recording:max-duration-timeout",
-  vge = "recording:duration-display-second-tick",
-  Age = "recording:preview-playhead-raf",
-  xge = "recording:marker-hotkey-listener";
-function EV(e) {
-  return `recording:object-url:${e}`;
-}
-function FV(e) {
-  return `recording:download-object-url:${e}`;
-}
-function Mge(e, t) {
-  return Ya({
-    id: EV(e),
-    kind: "object-url",
-    subsystem: "recording",
-    label: "recording.preview.object-url",
-    owner: "recording/recordingDisposalRegistry.registerRecordingPreviewObjectUrl",
-    meta: { size: t.size, type: t.type || "unknown" }
-  });
-}
-function wge(e, t = "recording-preview-object-url-revoked") {
-  return e ? si(EV(e), t) : !1;
-}
-function Rge(e, t, n, r) {
-  return Ya({
-    id: FV(e),
-    kind: "object-url",
-    subsystem: "recording",
-    label: "recording.download.object-url",
-    owner: "recording/recordingDisposalRegistry.registerRecordingDownloadObjectUrl",
-    meta: { filename: n, size: t.size, type: t.type || "unknown", revokeDelayMs: r }
-  });
-}
-function Cge(e, t = "recording-download-object-url-revoked") {
-  return e ? si(FV(e), t) : !1;
-}
-function kge() {
-  return Ya({
-    id: vge,
-    kind: "interval",
-    subsystem: "recording",
-    label: "recording.duration.display-second-tick",
-    owner: "recording/recordingDisposalRegistry.registerRecordingDurationDisplaySecondTick",
-    meta: { visibleResolutionMs: 1e3, pollIntervalMs: 1e3 }
-  });
-}
-function Pge(e) {
-  return Ya({
-    id: Age,
-    kind: "animation-frame",
-    subsystem: "recording",
-    label: "recording.preview.playhead-raf",
-    owner: "recording/recordingDisposalRegistry.registerRecordingPreviewPlayheadRaf",
-    meta: { hasPreviewUrl: e }
-  });
-}
-function Ige() {
-  return Ya({
-    id: xge,
-    kind: "event-listener",
-    subsystem: "recording",
-    label: "recording.marker.hotkey-listener",
-    owner: "recording/recordingDisposalRegistry.registerRecordingMarkerHotkeyListener",
-    meta: { event: "keydown" }
-  });
-}
-function Ege(e, t) {
-  return Ya({
-    id: ZT,
-    kind: "media-recorder",
-    subsystem: "recording",
-    label: "recording.media-recorder",
-    owner: "recording/recordingDisposalRegistry.registerRecordingMediaRecorder",
-    meta: { sourceMode: e, mimeType: t }
-  });
-}
-function eL(e = "recording-media-recorder-released") {
-  return si(ZT, e);
-}
-function f3(e = "recording-media-recorder-failed") {
-  tH({
-    id: `${ZT}:failed`,
-    kind: "media-recorder",
-    subsystem: "recording",
-    label: "recording.media-recorder",
-    owner: "recording/recordingDisposalRegistry.markRecordingMediaRecorderFailed",
-    reason: e
-  });
-}
-function Fge(e) {
-  return Ya({
-    id: IV,
-    kind: "timeout",
-    subsystem: "recording",
-    label: "recording.max-duration-timeout",
-    owner: "recording/recordingDisposalRegistry.registerRecordingMaxDurationTimeout",
-    meta: { maxRecordingMs: e }
-  });
-}
-function TV(e = "recording-max-duration-timeout-released") {
-  return si(IV, e);
-}
+/* TS-MOD-12: recordingDisposalRegistry -> src/ts/runtime/lifecycleRegistries.ts */
+const {
+  RECORDING_MEDIA_RECORDER_RESOURCE_ID: ZT,
+  RECORDING_MAX_DURATION_TIMEOUT_RESOURCE_ID: IV,
+  RECORDING_DURATION_DISPLAY_TICK_RESOURCE_ID: vge,
+  RECORDING_PREVIEW_PLAYHEAD_RAF_RESOURCE_ID: Age,
+  RECORDING_MARKER_HOTKEY_LISTENER_RESOURCE_ID: xge,
+  recordingPreviewObjectUrlResourceId: EV,
+  recordingDownloadObjectUrlResourceId: FV,
+  registerRecordingPreviewObjectUrl: Mge,
+  markRecordingPreviewObjectUrlReleased: wge,
+  registerRecordingDownloadObjectUrl: Rge,
+  markRecordingDownloadObjectUrlReleased: Cge,
+  registerRecordingDurationDisplaySecondTick: kge,
+  registerRecordingPreviewPlayheadRaf: Pge,
+  registerRecordingMarkerHotkeyListener: Ige,
+  registerRecordingMediaRecorder: Ege,
+  markRecordingMediaRecorderReleased: eL,
+  markRecordingMediaRecorderFailed: f3,
+  registerRecordingMaxDurationTimeout: Fge,
+  markRecordingMaxDurationTimeoutReleased: TV
+} = __XenTs_lifecycleRegistries;
 const Tge = 8,
   Lge = 0.35,
   Bge = 0.0015;
@@ -3421,83 +3340,28 @@ function Bb() {
   const { currentSession: e, sequence: t, ...n } = Zt;
   return { ...n, warnings: [...n.warnings] };
 }
-const jge = "spectral-forge:source-asset:main",
-  Gge = "spectral-forge:source-asset:embodiment",
-  LV = "spectral-forge:preview-audio-source",
-  BV = "spectral-forge:preview-position-raf",
-  Hge = "spectral-forge.source-asset",
-  Vge = "spectral-forge.preview.audio-source",
-  Wge = "spectral-forge.preview.position-raf",
-  qge = "spectral-forge.download.object-url",
-  Qge = "spectral-forge.image.object-url";
-function Ay(e, t = 4) {
-  return Number.isFinite(e) ? Number(e.toFixed(t)) : null;
-}
+/* TS-MOD-12: spectralForgePreviewLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
 /* xen-lazy:lab */
-
-/* xen-lazy:lab */
-
-/* xen-lazy:lab */
-function b3(e) {
-  return Ya({
-    id: LV,
-    kind: "audio-source",
-    subsystem: "spectral-forge",
-    label: Vge,
-    owner: "spectralForge/lifecycle.registerSpectralForgePreviewAudioSource",
-    meta: {
-      mode: e.mode,
-      durationSec: Ay(e.durationSec),
-      playbackRate: Ay(e.playbackRate),
-      loopPreview: e.loopPreview
-    }
-  });
-}
-function G2(e = "spectral-forge-preview-source-released") {
-  return si(LV, e);
-}
-function y3(e) {
-  return Ya({
-    id: BV,
-    kind: "animation-frame",
-    subsystem: "spectral-forge",
-    label: Wge,
-    owner: "spectralForge/lifecycle.registerSpectralForgePreviewAnimationFrame",
-    meta: { mode: e.mode, loopPreview: e.loopPreview }
-  });
-}
-function S3(e = "spectral-forge-preview-raf-released") {
-  return si(BV, e);
-}
-function qw(e, t) {
-  return `spectral-forge:${e}:${t}`;
-}
-function DV(e, t, n, r = "spectral-forge-download") {
-  return Ya({
-    id: qw("download-object-url", e),
-    kind: "object-url",
-    subsystem: "spectral-forge",
-    label: qge,
-    owner: r,
-    meta: { fileName: n, size: t.size, type: t.type || "unknown" }
-  });
-}
-function NV(e, t = "spectral-forge-download-object-url-revoked") {
-  return e ? si(qw("download-object-url", e), t) : !1;
-}
-function OV(e, t, n, r = "spectral-forge-image-import") {
-  return Ya({
-    id: qw("image-object-url", e),
-    kind: "object-url",
-    subsystem: "spectral-forge",
-    label: Qge,
-    owner: r,
-    meta: { purpose: n, size: t.size, type: t.type || "unknown" }
-  });
-}
-function _V(e, t = "spectral-forge-image-object-url-revoked") {
-  return e ? si(qw("image-object-url", e), t) : !1;
-}
+const {
+  SPECTRAL_FORGE_MAIN_SOURCE_ASSET_RESOURCE_ID: jge,
+  SPECTRAL_FORGE_EMBODIMENT_SOURCE_ASSET_RESOURCE_ID: Gge,
+  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_RESOURCE_ID: LV,
+  SPECTRAL_FORGE_PREVIEW_RAF_RESOURCE_ID: BV,
+  SPECTRAL_FORGE_SOURCE_ASSET_LABEL: Hge,
+  SPECTRAL_FORGE_PREVIEW_AUDIO_SOURCE_LABEL: Vge,
+  SPECTRAL_FORGE_PREVIEW_RAF_LABEL: Wge,
+  SPECTRAL_FORGE_DOWNLOAD_OBJECT_URL_LABEL: qge,
+  SPECTRAL_FORGE_IMAGE_OBJECT_URL_LABEL: Qge,
+  roundSafeLifecycleNumber: Ay,
+  registerSpectralForgePreviewAudioSource: b3,
+  markSpectralForgePreviewAudioSourceReleased: G2,
+  registerSpectralForgePreviewAnimationFrame: y3,
+  markSpectralForgePreviewAnimationFrameReleased: S3,
+  registerSpectralForgeDownloadObjectUrl: DV,
+  markSpectralForgeDownloadObjectUrlReleased: NV,
+  registerSpectralForgeImageObjectUrl: OV,
+  markSpectralForgeImageObjectUrlReleased: _V
+} = __XenTs_lifecycleRegistries;
 function $ge(e) {
   e.current = BF();
 }

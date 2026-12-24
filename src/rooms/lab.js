@@ -608,32 +608,12 @@ function Gse(e) {
       summary: e.summary
     });
 }
-function Uge(e) {
-  if (e)
-    return {
-      fileName: e.fileName,
-      sampleRate: e.sampleRate,
-      originalDuration: Ay(e.originalDuration),
-      importStartSec: Ay(e.importStartSec),
-      importDurationSec: Ay(e.importDurationSec),
-      samples: e.monoSamples?.length ?? null
-    };
-}
-function Kge(e) {
-  return e === "embodiment" ? Gge : jge;
-}
-function g3(e, t) {
-  return e
-    ? Ya({
-        id: Kge(t),
-        kind: "source-asset",
-        subsystem: "spectral-forge",
-        label: Hge,
-        owner: "spectralForge/lifecycle.registerSpectralForgeSourceAsset",
-        meta: { context: t, ...Uge(e) }
-      })
-    : null;
-}
+/* TS-MOD-12: registerSpectralForgeSourceAsset -> src/ts/runtime/lifecycleRegistries.ts */
+const {
+  safeSpectralForgeSourceAssetMeta: Uge,
+  spectralForgeSourceAssetResourceId: Kge,
+  registerSpectralForgeSourceAsset: g3
+} = __XenTs_lifecycleRegistries;
 function NFe(e) {
   const t = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
     n = 12 * Math.log2(e / 440) + 69,

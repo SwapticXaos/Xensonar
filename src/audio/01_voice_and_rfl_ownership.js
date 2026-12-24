@@ -3699,86 +3699,25 @@ function zfe(e) {
     syncToBeat: e.syncToBeat
   };
 }
-const rV = "material-track:active-audio-source",
-  aV = "material-track:active-gain-node",
-  oV = "material-track.audio-source",
-  jfe = "material-track.gain-node",
-  Gfe = "material-track.cache-entry";
-function WT(e) {
-  return String(e.name || e.id || "material").slice(0, 96);
-}
-function iV(e) {
-  return `material-track:cache-entry:${e}`;
-}
-function Hfe(e, t) {
-  return Ya({
-    id: iV(e.id),
-    kind: "cache",
-    subsystem: "material-track",
-    label: Gfe,
-    owner: "material/materialTrackLifecycleRegistry.registerMaterialTrackCacheEntry",
-    meta: {
-      materialId: e.id,
-      materialName: WT(e),
-      durationSec: Number.isFinite(t.duration) ? Number(t.duration.toFixed(4)) : null,
-      channels: t.numberOfChannels,
-      sampleRate: t.sampleRate
-    }
-  });
-}
-function Vfe(e, t = "material-track-cache-entry-released") {
-  return si(iV(e), t);
-}
-function Wfe(e, t = "material-track-cache-cleared") {
-  let n = 0;
-  for (const r of e.keys()) Vfe(r, t) && (n += 1);
-  return n;
-}
-function qfe(e) {
-  const { entry: t, loopStart: n, loopEnd: r, playbackRate: a, startAt: o, syncToBeat: i } = e;
-  return Ya({
-    id: rV,
-    kind: "audio-source",
-    subsystem: "material-track",
-    label: oV,
-    owner: "material/materialTrackLifecycleRegistry.registerMaterialTrackAudioSource",
-    meta: {
-      materialId: t.id,
-      materialName: WT(t),
-      loopStart: Number(n.toFixed(4)),
-      loopEnd: Number(r.toFixed(4)),
-      playbackRate: Number(a.toFixed(4)),
-      startAt: Number(o.toFixed(4)),
-      syncToBeat: i
-    }
-  });
-}
-function Qfe(e, t) {
-  return Ya({
-    id: aV,
-    kind: "audio-node",
-    subsystem: "material-track",
-    label: jfe,
-    owner: "material/materialTrackLifecycleRegistry.registerMaterialTrackGainNode",
-    meta: { materialId: e.id, materialName: WT(e), volume: Number(t.toFixed(4)) }
-  });
-}
-function sV(e = "material-track-audio-source-released") {
-  return si(rV, e);
-}
-function lV(e = "material-track-gain-node-released") {
-  return si(aV, e);
-}
-function Ufe(e, t = "material-track-playback-failed") {
-  tH({
-    id: e ? `material-track:playback-failed:${e.id}` : void 0,
-    kind: "audio-source",
-    subsystem: "material-track",
-    label: oV,
-    owner: "material/materialTrackLifecycleRegistry.markMaterialTrackPlaybackFailed",
-    reason: t
-  });
-} /* MIX-PHASE-01: Passive, zero-allocation live WebAudio phase observer for Material Track voices.
+/* TS-MOD-12: materialTrackLifecycleRegistry -> src/ts/runtime/lifecycleRegistries.ts */
+const {
+  MATERIAL_TRACK_AUDIO_SOURCE_RESOURCE_ID: rV,
+  MATERIAL_TRACK_GAIN_NODE_RESOURCE_ID: aV,
+  MATERIAL_TRACK_AUDIO_SOURCE_LABEL: oV,
+  MATERIAL_TRACK_GAIN_NODE_LABEL: jfe,
+  MATERIAL_TRACK_CACHE_ENTRY_LABEL: Gfe,
+  safeMaterialEntryLabel: WT,
+  materialTrackCacheEntryResourceId: iV,
+  registerMaterialTrackCacheEntry: Hfe,
+  markMaterialTrackCacheEntryReleased: Vfe,
+  markMaterialTrackAllCacheEntriesReleased: Wfe,
+  registerMaterialTrackAudioSource: qfe,
+  registerMaterialTrackGainNode: Qfe,
+  markMaterialTrackAudioSourceReleased: sV,
+  markMaterialTrackGainNodeReleased: lV,
+  markMaterialTrackPlaybackFailed: Ufe
+} = __XenTs_lifecycleRegistries;
+/* MIX-PHASE-01: Passive, zero-allocation live WebAudio phase observer for Material Track voices.
    Reads only VSync-smoothed audible audio time + each running voice's exact audio timeline; adds zero AudioNodes. */
 const __XenMaterialLivePhase = (() => {
   const active = new Map();
