@@ -82,9 +82,9 @@ with open(listing_path, "r", encoding="utf-8", errors="replace") as fh:
         files.append((size, rel))
         total_uncompressed += size
 
-        if re.search(r"libwebkit2gtk|libjavascriptcoregtk", rel, re.IGNORECASE):
+        if re.search(r"(libwebkit2gtk|libjavascriptcoregtk)[^/]*\.so(\.|$)", rel, re.IGNORECASE):
             webkit_hits.append((size, rel))
-        if re.search(r"libLLVM|libgallium|libavcodec|libx265", rel, re.IGNORECASE):
+        if re.search(r"(libLLVM|libgallium|libavcodec|libx265)[^/]*\.so(\.|$)", rel, re.IGNORECASE):
             bloat_hits.append((size, rel))
 
         parts = rel.split("/")

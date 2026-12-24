@@ -69,6 +69,19 @@ parts:
       - -usr/lib/x86_64-linux-gnu/libvpx.so*
       - -usr/lib/x86_64-linux-gnu/libxvidcore.so*
       - -usr/lib/x86_64-linux-gnu/libzvbi.so*
+      - -usr/share/doc/libav*
+      - -usr/share/doc/libswresample*
+      - -usr/share/doc/libx264*
+      - -usr/share/doc/libx265*
+      - -usr/share/doc/libcodec2*
+      - -usr/share/doc/libsvtav1*
+      - -usr/share/doc/libaom*
+      - -usr/share/doc/libdav1d*
+      - -usr/share/doc/libvpx*
+      - -usr/share/doc/libxvidcore*
+      - -usr/share/doc/libzvbi*
+      - -usr/share/lintian
+      - -usr/share/man
 
   # Deduplicate any staged files already supplied by core24 or the gnome/mesa/themes content snaps.
   cleanup:
