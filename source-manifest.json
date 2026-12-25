@@ -279,6 +279,7 @@
         "src/runtime/instrument/01_voice_gradients_and_effects.js",
         "src/runtime/instrument/02_observation_and_sample_storage.js",
         "src/ts/runtime/localFieldCurves.ts",
+        "src/ts/runtime/melodicSampleMath.ts",
         "src/runtime/instrument/03_selection_and_recording_tools.js",
         "src/ts/runtime/performanceProfiles.ts",
         "src/ts/runtime/telemetryRing.ts",
@@ -291,6 +292,10 @@
         "src/ts/runtime/waveStarterGradientShape.ts",
         "src/ts/runtime/harmonicXploreLens.ts",
         "src/ts/runtime/carrierRootFollowModulationPlan.ts",
+        "src/ts/runtime/melodicLoopDomain.ts",
+        "src/ts/runtime/spectralGridRaster.ts",
+        "src/ts/runtime/carrierBodyProfiles.ts",
+        "src/ts/runtime/spectralArchiveCodec.ts",
         "src/runtime/instrument/04_performance_and_output_profiles.js",
         "src/audio/rfl/01_resident_worklet.js",
         "src/audio/rfl/02_fragment_preparation.js",
@@ -318,6 +323,7 @@
         "src/instruments/05_entrophon_integration.js",
         "src/instruments/06_source_preparation.js",
         "src/instruments/07_pitch_preparation.js",
+        "src/ts/runtime/granularBridgeMath.ts",
         "src/runtime/instrument/11_recording_and_granular_controls.js",
         "src/ts/bass/bassDawTools.ts",
         "src/runtime/instrument/12_rhythm_and_bass_editor.js",
@@ -1191,6 +1197,7 @@
       "id": "js-020d-xen-room-xenpolar",
       "oct28_section": null,
       "files": [
+        "src/ts/xenpolar/xenpolarContracts.ts",
         "src/post-oct/035-xen-room-xenpolar.js"
       ]
     },

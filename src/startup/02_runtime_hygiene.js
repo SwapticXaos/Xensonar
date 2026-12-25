@@ -1,5 +1,7 @@
+// @ts-check
 /* Shared AudioWorklet module registration and one-shot abortable Blob Worker runner.
    Pure lifecycle infrastructure: never alters DSP code, audio graphs, or presets. */
+/** @param {BaseAudioContext} ctx @param {string} code @param {{preferDataOnFile?:boolean}} [opts] */
 async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
  let error=null;
  const modes=preferDataOnFile&&typeof location!=='undefined'&&location.protocol==='file:'?['data','blob']:['blob','data'];
@@ -15,10 +17,16 @@ async function __xenAddWorkletModule(ctx,code,{preferDataOnFile=true}={}){
  throw error??Error('AudioWorklet module could not be loaded.');
 }
 
+/** @param {{code:string,payload?:any,transfer?:Transferable[],signal?:AbortSignal,timeoutMs?:number,timeoutMessage?:string,errorMessage?:string,onProgress?:(p:number)=>void,name?:string}} opts */
 function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,timeoutMessage='Background job timed out.',errorMessage='Background worker failed.',onProgress,name}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
-  let worker=null,url=null,disposeWorker=null,timer=null,settled=false;
+  /** @type {Worker|null} */ let worker=null;
+  /** @type {string|null} */ let url=null;
+  /** @type {(()=>void)|null} */ let disposeWorker=null;
+  /** @type {ReturnType<typeof setTimeout>|null} */ let timer=null;
+  let settled=false;
+  /** @param {any} error @param {any} [result] */
   const done=(error,result)=>{
    if(settled)return;
    settled=true;
@@ -58,8 +66,9 @@ function __xenRunBlobWorker({code,payload,transfer=[],signal,timeoutMs=240000,ti
 /* Central visibility for storage persistence failures (e.g. QuotaExceededError / IDB blocked).
    Zero DOM overhead while healthy; renders a compact dismissible alert only if an error event fires. */
 const __xenStorageAlerts=(()=>{
- const history=[];
- let banner=null;
+ /** @type {any[]} */ const history=[];
+ /** @type {any} */ let banner=null;
+ /** @param {string} source @param {any} detail */
  function summarize(source,detail){
   const quota=/quota/i.test(String(detail?.name||'')+' '+String(detail?.message||detail||''));
   const raw=typeof detail==='string'?detail:(detail?.message||detail?.reason||detail?.name||'Unknown storage error');
@@ -68,6 +77,7 @@ const __xenStorageAlerts=(()=>{
   return {source,title,hint,quota,at:Date.now(),detail:detail??null};
  }
  function dismiss(){if(banner){try{banner.remove()}catch{}banner=null}}
+ /** @param {{title:string,hint:string}} entry */
  function show(entry){
   if(typeof document==='undefined'||!document.body)return;
   if(!banner){
@@ -88,6 +98,7 @@ const __xenStorageAlerts=(()=>{
   banner._title.textContent=entry.title;
   banner._msg.textContent=entry.hint;
  }
+ /** @param {string} source @param {any} detail */
  function record(source,detail){
   const entry=summarize(source,detail);
   history.push(entry);if(history.length>20)history.shift();
@@ -95,15 +106,15 @@ const __xenStorageAlerts=(()=>{
   return entry;
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
-  window.addEventListener('xensonar:material-persistence-error',ev=>record('material',ev?.detail));
-  window.addEventListener('xensonar:root-follow-storage-error',ev=>record('root-follow',ev?.detail));
+  window.addEventListener('xensonar:material-persistence-error',/** @param {any} ev */ ev=>record('material',ev?.detail));
+  window.addEventListener('xensonar:root-follow-storage-error',/** @param {any} ev */ ev=>record('root-follow',ev?.detail));
  }
  return Object.freeze({snapshot:()=>history.slice(),dismiss,record});
 })();
 
 /* Typed cross-room handoff bus (TS-MOD-08): synchronous pub/sub plus bounded sticky mailbox. */
 const __xenRoomBus=typeof __XenTs_roomBus!=='undefined'
- ?__XenTs_roomBus.createRoomBus({onError:(error,topic)=>{try{console.error('[xensonar][room-bus]',topic,error)}catch{}}})
+ ?__XenTs_roomBus.createRoomBus({onError:/** @param {any} error @param {string} topic */ (error,topic)=>{try{console.error('[xensonar][room-bus]',topic,error)}catch{}}})
  :null;
 
 /* VISUAL-CLOCK-01: VSync-locked visual playhead clock shared across every Xensonar room
@@ -116,6 +127,7 @@ const __xenVisualClock=(()=>{
  let sharedPeriod=1/60;
  let lastBusyMs=0;
  const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+ /** @param {any} ctx */
  function speakerDelaySec(ctx){
   if(!ctx)return 0;
   const outLat=Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?Math.min(0.35,ctx.outputLatency):0;
@@ -123,6 +135,7 @@ const __xenVisualClock=(()=>{
   const baseLat=Number.isFinite(ctx.baseLatency)&&ctx.baseLatency>0?Math.min(0.35,ctx.baseLatency):0;
   return baseLat;
  }
+ /** @param {any} ctx */
  function readTimestamp(ctx){
   const raw=ctx&&Number.isFinite(ctx.currentTime)?ctx.currentTime:0;
   const outLat=ctx&&Number.isFinite(ctx.outputLatency)&&ctx.outputLatency>0?Math.min(0.35,ctx.outputLatency):0;
@@ -151,16 +164,19 @@ const __xenVisualClock=(()=>{
   }
   return {raw,renderEst,audibleEst,trusted};
  }
+ /** @param {any} ctx */
  function audioNow(ctx){
   if(!ctx)return 0;
   return readTimestamp(ctx).renderEst;
  }
+ /** @param {any} ctx */
  function audibleNow(ctx){
   if(!ctx)return 0;
   return readTimestamp(ctx).audibleEst;
  }
  function touch(){lastBusyMs=nowMs()}
  function isBusy(){return lastBusyMs>0&&(nowMs()-lastBusyMs)<1200}
+ /** @param {number} px */
  function snapPx(px){
   if(!Number.isFinite(px))return 0;
   const dpr=typeof window!=='undefined'&&Number.isFinite(window.devicePixelRatio)&&window.devicePixelRatio>0?window.devicePixelRatio:1;
@@ -168,16 +184,18 @@ const __xenVisualClock=(()=>{
  }
  const ctxIds=new WeakMap();
  let nextCtxId=1;
+ /** @param {any} ctx */
  function contextIdOf(ctx){
   if(!ctx||typeof ctx!=='object')return 'none';
   let id=ctxIds.get(ctx);
   if(!id){id='ctx-'+(nextCtxId++);ctxIds.set(ctx,id)}
   return id;
  }
+ /** @param {any} ctx @param {number} [startAudioTime] */
  function create(ctx,startAudioTime){
   const p=nowMs()*0.001;
   const curA=audioNow(ctx);
-  const startA=Number.isFinite(startAudioTime)?startAudioTime:curA;
+  const startA=Number.isFinite(startAudioTime)?/** @type {number} */ (startAudioTime):curA;
   const lead=Math.max(0,startA-curA);
   const isNative=!!(ctx&&ctx.__xenNative);
   const sr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:48000;
@@ -189,17 +207,18 @@ const __xenVisualClock=(()=>{
    lastPerf:p,
    smoothClock:Math.max(0,curA-startA),
    framePeriod:sharedPeriod,
-   dtRing:[],
+   /** @type {number[]} */ dtRing:[],
    initAudio:curA,
    initPerf:p,
    audioAnchored:!isNative||(curA>0.02&&ctx.state==='running')
   };
  }
+ /** @param {any} st @param {any} ctx @param {number} [nextStartAudioTime] */
  function invalidateAnchor(st,ctx,nextStartAudioTime){
   if(!st)return;
   const p=nowMs()*0.001;
   const curA=audioNow(ctx);
-  const startA=Number.isFinite(nextStartAudioTime)?nextStartAudioTime:curA;
+  const startA=Number.isFinite(nextStartAudioTime)?/** @type {number} */ (nextStartAudioTime):curA;
   st.contextId=contextIdOf(ctx);
   st.epoch=(st.epoch||1)+1;
   st.sampleRate=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:(st.sampleRate||48000);
@@ -211,11 +230,13 @@ const __xenVisualClock=(()=>{
   st.smoothClock=Math.max(0,curA-startA);
   st.audioAnchored=!!(ctx&&ctx.state==='running');
  }
+ /** @param {number[]} ring */
  function medianPeriod(ring){
   const a=ring.slice().sort((x,y)=>x-y);
   const m=a.length>>1;
   return a.length%2?a[m]:(a[m-1]+a[m])*0.5;
  }
+ /** @param {any} st @param {number} rawDt */
  function advancePeriod(st,rawDt){
   let T=st.framePeriod||sharedPeriod||1/60;
   if(rawDt>=0.003&&rawDt<=0.036){
@@ -237,6 +258,7 @@ const __xenVisualClock=(()=>{
   if(rawDt>T*1.55&&rawDt<=0.085)return Math.round(rawDt/T)*T;
   return rawDt;
  }
+ /** @param {number} currentSmooth @param {number} stepDt @param {number} targetAudio */
  function phaseLockStep(currentSmooth,stepDt,targetAudio){
   const predicted=currentSmooth+stepDt;
   const err=targetAudio-predicted;
@@ -266,9 +288,10 @@ const __xenVisualClock=(()=>{
   const corr=Math.max(-maxCorr,Math.min(maxCorr,err*0.12));
   return Math.max(currentSmooth,predicted+corr);
  }
+ /** @param {any} st @param {any} ctx @param {number} startAudioTime @param {number} [rafMs] */
  function step(st,ctx,startAudioTime,rafMs){
   touch();
-  const perfNow=(Number.isFinite(rafMs)?rafMs:nowMs())*0.001;
+  const perfNow=(Number.isFinite(rafMs)?/** @type {number} */ (rafMs):nowMs())*0.001;
   const rawA=audioNow(ctx);
   const ctxElapsed=Math.max(0,rawA-startAudioTime);
   const curCtxId=contextIdOf(ctx);
@@ -316,14 +339,16 @@ const __xenVisualClock=(()=>{
   st.smoothClock=next;
   return next;
  }
+ /** @param {any} st @param {any} ctx @param {number} [startAudioTime] @param {number} [rafMs] */
  function stepAudible(st,ctx,startAudioTime,rafMs){
-  const anchor=Number.isFinite(startAudioTime)?startAudioTime+speakerDelaySec(ctx):audioNow(ctx);
+  const anchor=Number.isFinite(startAudioTime)?/** @type {number} */ (startAudioTime)+speakerDelaySec(ctx):audioNow(ctx);
   return step(st,ctx,anchor,rafMs);
  }
  /* Continuous VSync audio clock for Live Room surfaces (DJ Mix Stage, Bass, Drums, Material Track, RFL).
     Same-frame calls within <0.5ms share one coalesced timestamp so every live playhead moves in lockstep. */
  const continuousAudibleClocks=new WeakMap();
  const continuousRenderClocks=new WeakMap();
+ /** @param {any} ctx @param {{audible?:boolean}} [opts] */
  function createContinuous(ctx,opts){
   const audible=opts?.audible!==false;
   const p=nowMs()*0.001;
@@ -336,14 +361,15 @@ const __xenVisualClock=(()=>{
    lastPerf:p,
    smoothTime:curA,
    framePeriod:sharedPeriod,
-   dtRing:[]
+   /** @type {number[]} */ dtRing:[]
   };
  }
+ /** @param {any} st @param {any} ctx @param {number} [rafMs] @param {{audible?:boolean}} [opts] */
  function stepContinuous(st,ctx,rafMs,opts){
   if(!ctx)return 0;
   touch();
   const audible=opts?.audible!==undefined?!!opts.audible:st.audible!==false;
-  const perfNow=(Number.isFinite(rafMs)?rafMs:nowMs())*0.001;
+  const perfNow=(Number.isFinite(rafMs)?/** @type {number} */ (rafMs):nowMs())*0.001;
   const targetA=audible?audibleNow(ctx):audioNow(ctx);
   const curCtxId=contextIdOf(ctx);
   const curSr=ctx&&Number.isFinite(ctx.sampleRate)&&ctx.sampleRate>0?ctx.sampleRate:0;
@@ -374,6 +400,7 @@ const __xenVisualClock=(()=>{
   st.smoothTime=next;
   return next;
  }
+ /** @param {any} ctx @param {number} [rafMs] @param {{audible?:boolean}} [opts] */
  function smoothTime(ctx,rafMs,opts){
   if(!ctx||typeof ctx!=='object')return 0;
   const audible=opts?.audible!==false;
@@ -423,6 +450,7 @@ const __xenCoreContracts=typeof __XenTs_coreContracts!=='undefined'
  * Safely attaches a ResizeObserver / IntersectionObserver / MutationObserver
  * to a DOM target only when `target instanceof Element`, preventing the classic
  * `ResizeObserver.observe: Argument 1 is not an object` crash during room/mode switches.
+ * @param {any} observer @param {any} target @param {any} [options]
  */
 function __xenObserveElement(observer,target,options){
  if(!observer||typeof observer.observe!=='function')return false;
@@ -437,6 +465,7 @@ function __xenObserveElement(observer,target,options){
 /**
  * Creates a guarded ResizeObserver watching one or more optional Element targets.
  * Returns a `{ observer, disconnect }` handle that is always safe to call in cleanups.
+ * @param {any} targets @param {ResizeObserverCallback} callback
  */
 function __xenObserveResize(targets,callback){
  const noop=Object.freeze({observer:null,disconnect(){}});
@@ -458,6 +487,7 @@ function __xenObserveResize(targets,callback){
 /**
  * Safely attaches a MutationObserver to a DOM Node only when `target instanceof Node`
  * (or any object in Node.js mock-DOM tests where `Node` is undefined).
+ * @param {any} observer @param {any} target @param {any} [options]
  */
 function __xenObserveNode(observer,target,options){
  if(!observer||typeof observer.observe!=='function')return false;
@@ -472,6 +502,7 @@ function __xenObserveNode(observer,target,options){
 /**
  * Safely reads and JSON-parses a localStorage/sessionStorage key, returning `fallback`
  * on restricted storage (SecurityError) or corrupted JSON.
+ * @param {string} key @param {any} [fallback] @param {Storage} [storage]
  */
 function __xenSafeReadJsonStorage(key,fallback=null,storage){
  try{
@@ -486,6 +517,7 @@ function __xenSafeReadJsonStorage(key,fallback=null,storage){
 /**
  * Safely writes a string value to localStorage/sessionStorage, returning true on
  * success and false on QuotaExceededError / SecurityError.
+ * @param {string} key @param {any} value @param {Storage} [storage]
  */
 function __xenSafeWriteStorage(key,value,storage){
  try{
@@ -504,7 +536,7 @@ function __xenSafeWriteStorage(key,value,storage){
  */
 const __xenAudioSafety=(()=>{
  const safeDestByCtx=new WeakMap();
- let safetyCurve=null;
+ /** @type {Float32Array|null} */ let safetyCurve=null;
  const HEADROOM_SCALE=4;
  function getSafetyCurve(){
   if(safetyCurve)return safetyCurve;
@@ -517,6 +549,7 @@ const __xenAudioSafety=(()=>{
   safetyCurve=curve;
   return curve;
  }
+ /** @param {AudioBuffer|null|undefined} buffer @param {number} [ceiling] */
  function sanitizeBuffer(buffer,ceiling=1.0){
   if(!buffer||typeof buffer.getChannelData!=='function')return 0;
   const chCount=Math.max(0,buffer.numberOfChannels|0);
@@ -535,6 +568,7 @@ const __xenAudioSafety=(()=>{
   }
   return repaired;
  }
+ /** @param {any} ctx */
  function getSafeDestination(ctx){
   if(!ctx||!ctx.destination)return null;
   const cached=safeDestByCtx.get(ctx);
@@ -570,12 +604,15 @@ const __xenAudioSafety=(()=>{
 /* Non-blocking dismissible notice banner replacing window.alert across iframes & desktop shells.
    Zero DOM overhead while idle; supports Escape dismissal and auto-hide without stalling audio. */
 const __xenNotice=(()=>{
- let el=null,timer=0,onKey=null;
+ /** @type {any} */ let el=null;
+ /** @type {ReturnType<typeof setTimeout>|number} */ let timer=0;
+ /** @type {((ev:KeyboardEvent)=>void)|null} */ let onKey=null;
  function dismiss(){
   if(timer){clearTimeout(timer);timer=0}
   if(onKey&&typeof document!=='undefined'){document.removeEventListener('keydown',onKey);onKey=null}
   if(el){try{el.remove()}catch{}el=null}
  }
+ /** @param {any} message @param {{title?:string,timeoutMs?:number}} [opts] */
  function show(message,opts={}){
   const text=String(message||'').trim();
   if(!text)return false;
@@ -603,7 +640,7 @@ const __xenNotice=(()=>{
   }
   el._title.textContent=opts.title||'XenSonar Notice';
   el._msg.textContent=text;
-  const ms=Number.isFinite(opts.timeoutMs)?opts.timeoutMs:7000;
+  const ms=Number.isFinite(opts.timeoutMs)?/** @type {number} */ (opts.timeoutMs):7000;
   if(ms>0)timer=setTimeout(dismiss,ms);
   return true;
  }

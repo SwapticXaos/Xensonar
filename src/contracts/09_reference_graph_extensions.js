@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P2.7: additional cold-path reference adapters.
  * These are ADVISORY edges, not deletion authority: Material Tracks can preexist,
  * Drum playlist IDs may designate local or built-in sources, and Nodal instruments
@@ -11,10 +12,14 @@ const __XenReferenceGraphP27 = (() => {
     'drumConfigLibrary.playlist.(orderedIds|hiddenIds) exported: -> entries.id',
     'composer.tracks.instrumentPreset nodal: -> composer.nodalInstruments / external library'
   ]);
+  /** @param {any[]} a */
   const frozen=a=>Object.freeze(a);
+  /** @param {any} x */
   const isRecord=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  /** @param {string} kind @param {string} source @param {string} targetScope @param {string} targetId @param {string} path @param {string} status */
   const edge=(kind,source,targetScope,targetId,path,status)=>
     Object.freeze({kind,source,targetScope,targetId,path,status,origin:'import'});
+  /** @param {{ archive: any, mode: string }} opts */
   function inspect({archive,mode}) {
     if(!modes.has(mode))throw new TypeError('Invalid reference-graph mode');
     if(!isRecord(archive)||!Array.isArray(archive.projects))
@@ -31,11 +36,12 @@ const __XenReferenceGraphP27 = (() => {
     const playlist=drums?.playlist;
     if(playlist!=null&&(!Array.isArray(playlist.orderedIds)||!Array.isArray(playlist.hiddenIds)))
       throw new TypeError('Invalid Drum playlist orderedIds / hiddenIds');
-    const mats=new Set((material?.entries??[]).map(x=>x?.archivedId).filter(x=>typeof x==='string'));
-    const configs=new Set((drums?.entries??[]).map(x=>x?.id).filter(x=>typeof x==='string'));
+    const mats=new Set((material?.entries??[]).map((/** @type {any} */ x)=>x?.archivedId).filter((/** @type {any} */ x)=>typeof x==='string'));
+    const configs=new Set((drums?.entries??[]).map((/** @type {any} */ x)=>x?.id).filter((/** @type {any} */ x)=>typeof x==='string'));
+    /** @type {any[]} */
     const edges=[];
     // Exported Root Follow IDs are historic Material Track IDs; CLe() remaps them on import.
-    bank?.memberIds.forEach((id,i)=>{
+    bank?.memberIds.forEach((/** @type {any} */ id,/** @type {number} */ i)=>{
       if(typeof id==='string'&&id.length)edges.push(edge('root-follow.material','Root Follow bank',
         'material-library',id,`rootFollowBank.memberIds[${i}]`,
         mats.has(id)?'packaged':'external-possible'));
@@ -44,7 +50,7 @@ const __XenReferenceGraphP27 = (() => {
     // Only exported entries refer to a saved drum config. IDB inventory is unavailable
     // at this point, so absence from the *archive* is not proof of a broken local ref.
     for(const field of ['orderedIds','hiddenIds']){
-      playlist?.[field].forEach((id,i)=>{
+      playlist?.[field].forEach((/** @type {any} */ id,/** @type {number} */ i)=>{
         if(typeof id!=='string'||!id.startsWith('exported:'))return;
         const target=id.slice('exported:'.length);
         if(!target)return;
@@ -53,10 +59,11 @@ const __XenReferenceGraphP27 = (() => {
           configs.has(target)?'packaged':'external-possible'));
       });
     }
+    /** @param {any} composer @param {string} source */
     function scanComposer(composer,source){
       if(!Array.isArray(composer?.tracks))return;
       const embedded=isRecord(composer.nodalInstruments)?composer.nodalInstruments:{};
-      composer.tracks.forEach((track,i)=>{
+      composer.tracks.forEach((/** @type {any} */ track,/** @type {number} */ i)=>{
         const preset=track?.instrumentPreset;
         if(typeof preset!=='string'||!preset.startsWith('nodal:')||preset.length<=6||preset.startsWith('nodal:factory:'))return;
         // Runtime resolver looks up composer.nodalInstruments before __XenNodalLibrary.
@@ -66,7 +73,7 @@ const __XenReferenceGraphP27 = (() => {
       });
     }
     scanComposer(archive.workspace?.composer,'Workspace');
-    archive.projects.forEach((p,i)=>scanComposer(p?.composer,
+    archive.projects.forEach((/** @type {any} */ p,/** @type {number} */ i)=>scanComposer(p?.composer,
       'Project '+String(p?.name??p?.id??i).slice(0,100)));
     const unresolved=edges.filter(x=>x.status==='external-possible');
     // The completed P2.6 graph performs hard preflight validation on confirmed

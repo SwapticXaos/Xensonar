@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P3.5 — Melodic project import preparation.
  * No database, UI, audio or global application state. The historical codecs,
  * ID allocator and unique-name allocator are injected by the caller.
@@ -5,6 +6,21 @@
  */
 const __XenMelodicProjectRestoreP35=(()=>{
   const modes=new Set(['merge','replace','differential']);
+  /**
+   * @param {{
+   *   incoming: Array<Record<string, any>>,
+   *   existing: Array<Record<string, any>>,
+   *   mapping: Map<string, string>,
+   *   mode: string,
+   *   packageId: string,
+   *   convert: (archived: any, mapping: Map<string, string>, meta: Record<string, any>) => Record<string, any>,
+   *   contentHash: (project: Record<string, any>) => string,
+   *   normalizeName: (project: Record<string, any>) => string,
+   *   allocateId: () => string,
+   *   uniqueName: (name: string, used: Set<string>) => string,
+   *   reservations?: Array<{ id: string, name: string }> | null
+   * }} args
+   */
   function prepare({incoming,existing,mapping,mode,packageId,convert,contentHash,
     normalizeName,allocateId,uniqueName,reservations=null}){
     if(!modes.has(mode))throw new TypeError('P3.5 invalid import mode');
@@ -34,6 +50,17 @@ const __XenMelodicProjectRestoreP35=(()=>{
     });
     return {projects,replacedCount};
   }
+  /**
+   * @param {{
+   *   archived: any,
+   *   mapping: Map<string, string>,
+   *   packageId: string,
+   *   convert: (archived: any, mapping: Map<string, string>, meta: Record<string, any>) => Record<string, any>,
+   *   cloneComposer: (c: any) => any,
+   *   cloneVariants: (v: any) => any,
+   *   cloneLinks: (l: any) => any
+   * }} args
+   */
   function workspace({archived,mapping,packageId,convert,cloneComposer,cloneVariants,cloneLinks}){
     if(!(mapping instanceof Map))throw new TypeError('P3.5 invalid workspace mapping');
     const restored=convert(archived,mapping,{origin:'importedPackage',

@@ -1,7 +1,10 @@
+// @ts-check
 // Cache only control-derived settings. Audio buffers, live root, clock, gates
 // and pressure admission remain current on every scheduler tick.
+/** @type {WeakMap<object, any>} */
 const __f442RFLSettingsCache = new WeakMap();
 const __f442RFLSettingFields = ['preset','powerMode','windowMs','stepMs','leadMs','startLeadMs','qualityMode','microDensity','sourceSpread','jitter','maxGrainsPerWindow'];
+/** @param {object} refs @param {any} raw @param {any} mode */
 function __f442RFLBaseSettings(refs, raw, mode) {
   let cache = __f442RFLSettingsCache.get(refs);
   if (!cache) {
@@ -22,6 +25,7 @@ function __f442RFLBaseSettings(refs, raw, mode) {
   }
   return cache.base;
 }
+/** @param {object} refs @param {any} raw @param {any} mode @param {{ densityScale: any, densityReduction: any }} envelope */
 function __f442RFLMaterialSettings(refs, raw, mode, envelope) {
   const base = __f442RFLBaseSettings(refs,raw,mode), cache = __f442RFLSettingsCache.get(refs);
   if (!cache.material || cache.densityScale !== envelope.densityScale || cache.densityReduction !== envelope.densityReduction) {
@@ -36,7 +40,9 @@ function __f442RFLMaterialSettings(refs, raw, mode, envelope) {
 /* Control-derived impulse policy is compiled once per scheduler generation.
    Bypass uses the existing continuous policy; authored divisions/pattern stay
    in the parameter state and are restored by disabling this one master gate. */
+/** @type {any} */
 let __f442RFLContinuousRaster=null;
+/** @param {any} fields @param {boolean} [muted] */
 function __f442RFLRasterPolicy(fields, muted=false){
   if(!muted)return fu(fields);
   return __f442RFLContinuousRaster??(__f442RFLContinuousRaster=fu({every:1,cycleDiv:1,counterDiv:1,clockMode:'mute-pattern',pattern:[1]}));

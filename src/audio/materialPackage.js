@@ -1,3 +1,4 @@
+// @ts-check
 // Material boundary for the ordered browser build. Runs outside the audio callback.
 // See docs/READING_THE_CODE.md for the two tempo decisions and the storage lifecycle.
 // The aliases keep existing callers and browser probes on this same implementation.
@@ -9,22 +10,26 @@ const uV = normalizeMaterialMetadata;
 const UT = normalizeMaterialEntry;
 const bu = registerExternalMaterialPackage;
 
+/** @param {string} name @returns {string} */
 function materialSlug(name) {
   return name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "") || "material";
 }
 
+/** @param {{ bpm?: number; tempo16?: number }} meta @returns {number} */
 function materialExportBpm(meta) {
-  if (Number.isFinite(meta.bpm) && meta.bpm > 0) return meta.bpm;
-  if (Number.isFinite(meta.tempo16) && meta.tempo16 > 0) return Math.max(1, meta.tempo16 / 4);
+  if (Number.isFinite(meta.bpm) && /** @type {number} */ (meta.bpm) > 0) return /** @type {number} */ (meta.bpm);
+  if (Number.isFinite(meta.tempo16) && /** @type {number} */ (meta.tempo16) > 0) return Math.max(1, /** @type {number} */ (meta.tempo16) / 4);
   return u3;
 }
 
+/** @param {number | undefined} value @param {number} fallback @returns {number} */
 function materialBoundarySeconds(value, fallback) {
-  return Number.isFinite(value) ? Math.max(0, value) : fallback;
+  return Number.isFinite(value) ? Math.max(0, /** @type {number} */ (value)) : fallback;
 }
 
 // Keep the rendered duration, selected loop range and intended span independent.
 // Fractional audio bars are valid even when a pattern editor uses whole bars.
+/** @param {any} meta @param {Blob} blob */
 function createMaterialPackageFromExport(meta, blob) {
   const bpm = materialExportBpm(meta);
   const bars = __xenAudioMaterialBars(meta.bars);
@@ -73,7 +78,9 @@ function createMaterialPackageFromExport(meta, blob) {
   };
 }
 
+/** @param {any} pkg @returns {string[]} */
 function validateMaterialPackage(pkg) {
+  /** @type {string[]} */
   const errors = [];
   if (pkg.schemaVersion !== qT) errors.push("unsupported schemaVersion");
   if (!pkg.id) errors.push("missing id");
@@ -89,6 +96,7 @@ function validateMaterialPackage(pkg) {
 }
 
 // File exports reference a sibling WAV by name. Never serialize the Blob into JSON.
+/** @param {any} pkg @param {string} fileName */
 function createMaterialManifest(pkg, fileName) {
   return {
     ...pkg,
@@ -104,6 +112,7 @@ function createMaterialManifest(pkg, fileName) {
 }
 
 // Only the live entry owns a browser object URL. The package carries the Blob.
+/** @param {any} pkg */
 function packageToMaterialEntry(pkg) {
   return {
     id: pkg.id,
@@ -143,6 +152,7 @@ function packageToMaterialEntry(pkg) {
 
 // The library applies its own tempo policy after package validation.
 // Forge renders use the author’s tempo to determine the length of the audio.
+/** @param {any} meta */
 function normalizeMaterialMetadata(meta) {
   const preserveLoopTempo = meta.role === "loop" && (
     meta.renderMode?.startsWith("carrier-donor-v2") ||
@@ -156,6 +166,7 @@ function normalizeMaterialMetadata(meta) {
   return { ...meta, bpm };
 }
 
+/** @param {any} entry */
 function normalizeMaterialEntry(entry) {
   return {
     ...normalizeMaterialMetadata(entry),
@@ -168,6 +179,7 @@ function normalizeMaterialEntry(entry) {
 
 // Publish synchronously. Snapshot callers can await this exact IndexedDB write.
 // A "registered" event on its own does not confirm durable storage.
+/** @param {any} pkg @param {((write: Promise<any>) => void) | null} [onPersistence] */
 function registerExternalMaterialPackage(pkg, onPersistence = null) {
   if (__xenMaterialImportBusy) throw new Error("Material import in progress");
   uh();
@@ -177,11 +189,12 @@ function registerExternalMaterialPackage(pkg, onPersistence = null) {
   const entry = normalizeMaterialEntry(packageToMaterialEntry(pkg));
   __materialNextWrite(entry.id);
   Ww.delete(entry.id);
-  GS([entry, ...Ei.entries.filter(previous => previous.id !== entry.id)]);
+  GS([entry, ...Ei.entries.filter((/** @type {any} */ previous) => previous.id !== entry.id)]);
 
   const write = KT(entry);
   if (typeof onPersistence === "function") onPersistence(write);
-  write.catch(error => console.warn("[xensonar][material-library][persist]", error));
+  write.catch((/** @type {any} */ error) => console.warn("[xensonar][material-library][persist]", error));
   Vw("registered", { id: entry.id, role: entry.role, name: entry.name });
   return entry;
 }
+

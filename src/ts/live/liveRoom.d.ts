@@ -69,7 +69,7 @@ export interface LiveDrumStepEvent {
 
 declare global {
   var __XenLiveRoomContracts: typeof import('./liveRoomContracts').default | undefined;
-  var __XenLiveTempo: LiveTempoMapApi | undefined;
+  var __XenTs_units: typeof import('../core/units') | undefined;
   var __XenDjStage: Record<string, unknown> | undefined;
   var __XenMixingDesk: Record<string, unknown> | undefined;
 }

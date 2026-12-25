@@ -14,6 +14,8 @@
   },
   "include": [
     "src/ts/live/**/*.ts",
-    "src/ts/live/**/*.d.ts"
+    "src/ts/live/**/*.d.ts",
+    "src/rhythm/liveTempoMap.js",
+    "src/ui/dj_mix_math.js"
   ]
 }

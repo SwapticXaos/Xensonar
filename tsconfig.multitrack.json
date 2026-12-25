@@ -14,6 +14,7 @@
   },
   "include": [
     "src/ts/multitrack/**/*.ts",
-    "src/ts/multitrack/**/*.d.ts"
+    "src/ts/multitrack/**/*.d.ts",
+    "src/post-oct/033-xen-multitrack-shared.js"
   ]
 }

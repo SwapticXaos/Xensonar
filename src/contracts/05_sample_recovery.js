@@ -1,8 +1,10 @@
+// @ts-check
 /* XenSonar P2.3 — cold-path, merge-only sample import recovery.
  * Never called by the audio engine. Sample blobs stay in the existing Sample DB.
  * Deterministic IDs make the window between DB commit and journal checkpoint replayable.
  */
 const __XenSampleImportP23 = (() => {
+  /** @param {any[]} samples */
   function preflight(samples) {
     if(!Array.isArray(samples))throw new TypeError('Sample package must contain an array');
     const seen=new Set();let approxDecodedBytes=0;
@@ -17,14 +19,17 @@ const __XenSampleImportP23 = (() => {
     }
     return Object.freeze({count:seen.size,approxDecodedBytes});
   }
+  /** @param {string} packageFingerprint @param {string} archivedId */
   function deterministicId(packageFingerprint,archivedId){
     if(typeof packageFingerprint!=='string'||!packageFingerprint||typeof archivedId!=='string'||!archivedId)
       throw new TypeError('Invalid deterministic Sample reference');
     // The package fingerprint already incorporates the source archive. The namespace
     // intentionally differs from historical/random sample IDs. NOT a security hash.
+    /** @param {string} s */
     const part=s=>__XenImportCoordinatorV1.fingerprint(s).replace(/[^a-zA-Z0-9]/g,'-');
     return 'xen-p23-'+part(packageFingerprint)+'-'+part(archivedId);
   }
+  /** @param {any} a @param {any} b */
   async function sameBlob(a,b){
     if(!a||!b||a.size!==b.size)return false;
     // Bound peak verification memory: compare 256 KiB slices rather than loading
@@ -39,6 +44,7 @@ const __XenSampleImportP23 = (() => {
     }
     return true;
   }
+  /** @param {{ samples: any[], existing: any[], fingerprint: string, packageId?: any, write: Function, makeBlob: Function, readBlob: Function, identityOf: Function }} opts */
   async function importMerge({samples,existing,fingerprint,packageId,write,makeBlob,readBlob,identityOf}){
     preflight(samples);
     if(!Array.isArray(existing)||typeof write!=='function'||typeof makeBlob!=='function'||
@@ -46,7 +52,7 @@ const __XenSampleImportP23 = (() => {
     const byId=new Map(existing.map(row=>[row.id,row]));
     const byIdentity=new Map();
     for(const row of existing){const id=identityOf(row);if(!byIdentity.has(id))byIdentity.set(id,row);}
-    const mapping=[];let imported=0,reused=0;
+    const mapping=/** @type {Array<[string, string]>} */ ([]);let imported=0,reused=0;
     for(const row of samples){
       const target=deterministicId(fingerprint,row.archivedId);
       const id=identityOf(row);
@@ -65,6 +71,7 @@ const __XenSampleImportP23 = (() => {
     }
     return {mapping,imported,reused};
   }
+  /** @param {any} result @param {any[]} samples @param {any[]} existing @param {Function} identityOf @param {any} [readBlob] @param {any} [makeBlob] @param {string} [fingerprint] */
   async function verifyMapping(result,samples,existing,identityOf,readBlob,makeBlob,fingerprint){
     preflight(samples);
     if(!result||!Array.isArray(result.mapping)||result.mapping.length!==samples.length)

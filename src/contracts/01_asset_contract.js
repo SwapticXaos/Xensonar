@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P1: control-plane-only, versioned descriptors for interchangeable
  * musical audio assets. There is NO import, IO, Blob copy, PCM copy, event bus,
  * new AudioNode, Worker or AudioWorklet here. Do not call in a note trigger.
@@ -8,20 +9,26 @@
 const __XenDataContractsV1 = (() => {
   const format = 'xensonar.asset', schemaVersion = 1;
   const kinds = new Set(['audio/pcm', 'audio/wav']);
+  /** @param {string} message @returns {never} */
   const fail = message => { throw new TypeError('XenSonar data contract: ' + message); };
+  /** @param {any} v */
   const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  /** @param {any} id */
   const ref = id => id == null || (typeof id === 'string' &&
     ((id.startsWith('asset:') && id.length > 6 && id.length <= 512 &&
       !/[\u0000-\u001f\u007f]/.test(id)) ||
      (/^(?:melodic-sample|sample|idb|session):[A-Za-z0-9_.:/-]{1,480}$/.test(id) &&
       !id.split('/').includes('..'))));
+  /** @param {any} source */
   const producer = source => typeof source === 'string' &&
     /^[a-z][a-z0-9-]{0,79}$/.test(source);
+  /** @param {string} kind @param {string} source @param {Record<string, any>} audio @param {Record<string, any>} payload */
   function freezeDescriptor(kind, source, audio, payload) {
     return Object.freeze({format,schemaVersion,kind,
       source:Object.freeze({producer:source}),
       audio:Object.freeze(audio),payload:Object.freeze(payload)});
   }
+  /** @param {any} d @param {{ kind?: string }} [opts] */
   function validate(d, {kind} = {}) {
     if (!plain(d) || d.format !== format) fail('unknown asset format');
     if (d.schemaVersion !== schemaVersion) fail('unsupported schema version');
@@ -43,6 +50,7 @@ const __XenDataContractsV1 = (() => {
     }
     return d;
   }
+  /** @param {any} asset @param {{ producer?: any, assetId?: string | null }} [opts] */
   function describeLegacyPCM(asset, {producer:origin,assetId=null} = {}) {
     if (!producer(origin)) fail('invalid producer');
     if (!ref(assetId)) fail('invalid asset reference');
@@ -58,6 +66,7 @@ const __XenDataContractsV1 = (() => {
       {sampleRate,frames,channelCount:stereo?2:1,encoding:'f32-planar'},
       {storage:'borrowed-pcm',assetRef:assetId}));
   }
+  /** @param {any} blob @param {{ producer?: any, assetId?: string | null }} [opts] */
   function describeWavBlob(blob, {producer:origin,assetId=null} = {}) {
     if (!producer(origin)) fail('invalid producer');
     if (!ref(assetId)) fail('invalid asset reference');
@@ -66,6 +75,7 @@ const __XenDataContractsV1 = (() => {
     return validate(freezeDescriptor('audio/wav',origin,{},
       {storage:'borrowed-blob',assetRef:assetId,mime:'audio/wav',byteLength:blob.size}));
   }
+  /** @param {any} target @param {any} description */
   function attach(target, description) {
     if (!plain(target)) fail('invalid transfer/state object');
     // The adapter is intentionally invisible to legacy JSON persistence and
@@ -73,12 +83,15 @@ const __XenDataContractsV1 = (() => {
     Object.defineProperty(target,'xenData',{value:description,configurable:true,enumerable:false});
     return target;
   }
+  /** @param {any} transfer @param {{ producer?: any, assetId?: string | null }} [options] */
   function bindWavTransfer(transfer, options) {
     return attach(transfer,describeWavBlob(transfer?.blob,options));
   }
+  /** @param {any} state @param {any} pcm @param {{ producer?: any, assetId?: string | null }} [options] */
   function bindPCMState(state, pcm, options) {
     return attach(state,describeLegacyPCM(pcm,options));
   }
+  /** @param {any} transfer */
   function forwardWav(transfer) {
     const description = transfer?.xenData;
     if (!description) fail('missing WAV transfer contract at gateway');

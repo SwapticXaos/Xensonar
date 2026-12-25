@@ -5,346 +5,51 @@
  * triggers, and material-bank save/export handoffs.
  */
 
-// TS-MOD-16: Local-Field curve geometry, resampling, smoothing & target-slot
-// helpers live in src/ts/runtime/localFieldCurves.ts (__XenTs_localFieldCurves).
+// TS-MOD-16 + TS-MOD-22: Local-Field curve geometry, state normalization,
+// brush deformation, interpreter switching & target-slot helpers live in
+// src/ts/runtime/localFieldCurves.ts (__XenTs_localFieldCurves).
 const IP = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RANGE,
   SS = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RESOLUTION,
   RF = __XenTs_localFieldCurves.MIN_LOCAL_FIELD_RESOLUTION,
-  CF = __XenTs_localFieldCurves.MAX_LOCAL_FIELD_RESOLUTION;
-function Qr(e, t, n) {
-  return __XenTs_localFieldCurves.clamp(e, t, n);
-}
-function To(e) {
-  return __XenTs_localFieldCurves.clamp01(e);
-}
-function pn(e) {
-  return __XenTs_localFieldCurves.clampSigned(e);
-}
-function iee(e) {
-  return __XenTs_localFieldCurves.smoothstep(e);
-}
-function G0(e, t, n) {
-  return __XenTs_localFieldCurves.createLinearCurve(e, t, n);
-}
-function EP(e, t) {
-  return __XenTs_localFieldCurves.sampleLinear(e, t);
-}
-function hw(e, t) {
-  return __XenTs_localFieldCurves.resampleCurve(e, t);
-}
-function see(e) {
-  return __XenTs_localFieldCurves.normalizeDrawPoints(e);
-}
-function FP(e, t) {
-  return __XenTs_localFieldCurves.projectY(e, t);
-}
-function lee(e, t) {
-  return __XenTs_localFieldCurves.legacyResolveLocalFieldCurve(e, t);
-}
-function kF(e) {
-  return __XenTs_localFieldCurves.syncEdgeHandles(e);
-}
-function cee(e, t, n, r, a) {
-  return __XenTs_localFieldCurves.rebaseCurveBetweenHandles(e, t, n, r, a);
-}
-function H5(e, t, n) {
-  const r = ai(e),
-    a = lh(r),
-    o = pn(t === "left" ? n : a.edgeHandles.left),
-    i = pn(t === "right" ? n : a.edgeHandles.right);
-  return (
-    (a.deformation.curve = cee(a.deformation.curve, a.edgeHandles.left, a.edgeHandles.right, o, i)),
-    (a.deformation.interior = [...a.deformation.curve]),
-    (a.edgeHandles = { left: o, right: i }),
-    ai(a)
-  );
-}
-function uee(e, t, n) {
-  return __XenTs_localFieldCurves.applyFluidSmoothing(e, t, n);
-}
+  CF = __XenTs_localFieldCurves.MAX_LOCAL_FIELD_RESOLUTION,
+  Qr = __XenTs_localFieldCurves.clamp,
+  To = __XenTs_localFieldCurves.clamp01,
+  pn = __XenTs_localFieldCurves.clampSigned,
+  iee = __XenTs_localFieldCurves.smoothstep,
+  G0 = __XenTs_localFieldCurves.createLinearCurve,
+  EP = __XenTs_localFieldCurves.sampleLinear,
+  hw = __XenTs_localFieldCurves.resampleCurve,
+  see = __XenTs_localFieldCurves.normalizeDrawPoints,
+  FP = __XenTs_localFieldCurves.projectY,
+  lee = __XenTs_localFieldCurves.legacyResolveLocalFieldCurve,
+  kF = __XenTs_localFieldCurves.syncEdgeHandles,
+  cee = __XenTs_localFieldCurves.rebaseCurveBetweenHandles,
+  uee = __XenTs_localFieldCurves.applyFluidSmoothing,
+  PF = __XenTs_localFieldCurves.getLocalFieldCanvasMetrics,
+  TP = __XenTs_localFieldCurves.cloneTargetSlot,
+  LP = __XenTs_localFieldCurves.createDefaultTargetSlot,
+  A0 = __XenTs_localFieldCurves.sanitizeTargetSlot;
+const {
+  setLocalFieldEdgeHandle: H5,
+  createDefaultLocalField: Dx,
+  cloneLocalField: lh,
+  sanitizeLocalField: ai,
+  switchLocalFieldInterpreter: Yf,
+  resetLocalFieldTargetSlot: V5,
+  resolveLocalFieldPlot: gc,
+  resolveLocalFieldPlotForInterpreter: dee,
+  paintLocalFieldSegment: W5,
+  applyLocalFieldBrushDeformation: mee,
+  localFieldVolumeGain: IF,
+  localFieldPitchSemitones: vS,
+} = __XenTs_localFieldCurves;
+const Zr = ai,
+  $p = Yf;
 function A1(e, t, n) {
   if (!(!t.length || !n.length)) {
     (e.beginPath(), e.moveTo(t[0] ?? 0, n[0] ?? 0));
     for (let r = 1; r < Math.min(t.length, n.length); r += 1) e.lineTo(t[r] ?? 0, n[r] ?? 0);
   }
-}
-function PF(e) {
-  return __XenTs_localFieldCurves.getLocalFieldCanvasMetrics(e);
-}
-function TP(e) {
-  return __XenTs_localFieldCurves.cloneTargetSlot(e);
-}
-function LP(e = SS) {
-  return __XenTs_localFieldCurves.createDefaultTargetSlot(e);
-}
-function A0(e, t) {
-  return __XenTs_localFieldCurves.sanitizeTargetSlot(e, t);
-}
-function Dx() {
-  const e = SS,
-    t = LP(e),
-    n = LP(e);
-  return {
-    id:
-      typeof crypto < "u" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `local-field-${Date.now()}`,
-    geometryKind: "linear-strip",
-    interpreterKind: "dynamic-fade",
-    enabled: !0,
-    bypassed: !1,
-    referenceLevel: 0,
-    range: { ...IP },
-    edgeHandles: { ...t.edgeHandles },
-    baseCurve: { kind: "linear" },
-    deformation: {
-      ...t.deformation,
-      curve: [...t.deformation.curve],
-      interior: [...t.deformation.interior],
-      xOffsets: [...t.deformation.xOffsets]
-    },
-    targetSlots: { "dynamic-fade": t, "pitch-elastic": n }
-  };
-}
-function lh(e) {
-  return {
-    ...e,
-    range: { ...e.range },
-    edgeHandles: { ...e.edgeHandles },
-    baseCurve: { ...e.baseCurve },
-    deformation: {
-      ...e.deformation,
-      curve: [...e.deformation.curve],
-      interior: [...e.deformation.interior],
-      xOffsets: [...e.deformation.xOffsets]
-    },
-    targetSlots: e.targetSlots
-      ? {
-          "dynamic-fade": e.targetSlots["dynamic-fade"]
-            ? TP(e.targetSlots["dynamic-fade"])
-            : void 0,
-          "pitch-elastic": e.targetSlots["pitch-elastic"]
-            ? TP(e.targetSlots["pitch-elastic"])
-            : void 0
-        }
-      : void 0
-  };
-}
-function ai(e) {
-  const t = e ? lh(e) : Dx(),
-    n = t.interpreterKind === "pitch-elastic" ? "pitch-elastic" : "dynamic-fade",
-    r = Math.max(RF, Math.min(CF, Math.round(t.deformation?.resolution || SS)));
-  let a = To(t.range?.startRatio ?? IP.startRatio),
-    o = To(t.range?.endRatio ?? IP.endRatio);
-  if (o < a + 0.05) {
-    const g = (a + o) * 0.5;
-    ((a = To(g - 0.025)),
-      (o = To(g + 0.025)),
-      o < a + 0.05 && ((a = To(Math.min(a, 0.95))), (o = To(Math.max(o, a + 0.05)))));
-  }
-  const i =
-      Array.isArray(t.deformation?.curve) && t.deformation.curve.length
-        ? t.deformation.curve
-        : lee(t, r),
-    s = hw(i, r);
-  ((s[0] = pn(s[0] ?? t.edgeHandles?.left ?? 0)),
-    (s[s.length - 1] = pn(s[s.length - 1] ?? t.edgeHandles?.right ?? 0)));
-  const l = A0(
-      {
-        edgeHandles: {
-          left: pn(t.edgeHandles?.left ?? s[0] ?? 0),
-          right: pn(t.edgeHandles?.right ?? s[s.length - 1] ?? 0)
-        },
-        deformation: {
-          resolution: r,
-          curve: s,
-          interior: [...s],
-          xOffsets: new Array(r).fill(0),
-          smoothing: Qr(
-            Number.isFinite(t.deformation?.smoothing) ? Number(t.deformation.smoothing) : 0.42,
-            0,
-            1
-          ),
-          seed: Number.isFinite(t.deformation?.seed) ? Number(t.deformation.seed) : void 0
-        }
-      },
-      r
-    ),
-    c = t.targetSlots ?? {},
-    d = A0(n === "dynamic-fade" ? l : c["dynamic-fade"], r),
-    p = A0(n === "pitch-elastic" ? l : c["pitch-elastic"], r),
-    f = n === "pitch-elastic" ? p : d,
-    b = {
-      id: t.id || Dx().id,
-      geometryKind: "linear-strip",
-      interpreterKind: n,
-      enabled: t.enabled !== !1,
-      bypassed: !!t.bypassed,
-      referenceLevel: 0,
-      range: { startRatio: a, endRatio: o },
-      edgeHandles: { ...f.edgeHandles },
-      baseCurve: { kind: t.baseCurve?.kind === "smooth" ? "smooth" : "linear" },
-      deformation: {
-        ...f.deformation,
-        curve: [...f.deformation.curve],
-        interior: [...f.deformation.interior],
-        xOffsets: [...f.deformation.xOffsets]
-      },
-      targetSlots: { "dynamic-fade": d, "pitch-elastic": p }
-    };
-  return (kF(b), b);
-}
-function Zr(e) {
-  return ai(e);
-}
-function Yf(e, t) {
-  const n = ai(e);
-  if (n.interpreterKind === t) return n;
-  const r = n.deformation.resolution,
-    a = n.interpreterKind === "pitch-elastic" ? "pitch-elastic" : "dynamic-fade",
-    o = A0({ edgeHandles: n.edgeHandles, deformation: n.deformation }, r),
-    i = A0(n.targetSlots?.[t], r),
-    s = lh(n);
-  return (
-    (s.targetSlots = { ...(n.targetSlots ?? {}), [a]: o, [t]: i }),
-    (s.interpreterKind = t),
-    (s.edgeHandles = { ...i.edgeHandles }),
-    (s.deformation = {
-      ...i.deformation,
-      curve: [...i.deformation.curve],
-      interior: [...i.deformation.interior],
-      xOffsets: [...i.deformation.xOffsets]
-    }),
-    ai(s)
-  );
-}
-function V5(e, t) {
-  const n = ai(e),
-    r = n.deformation.resolution,
-    a = Dx(),
-    o = A0(a.targetSlots?.[t], r),
-    i = lh(n);
-  return (
-    (i.targetSlots = { ...(n.targetSlots ?? {}), [t]: o }),
-    n.interpreterKind === t &&
-      ((i.edgeHandles = { ...o.edgeHandles }),
-      (i.deformation = {
-        ...o.deformation,
-        curve: [...o.deformation.curve],
-        interior: [...o.deformation.interior],
-        xOffsets: [...o.deformation.xOffsets]
-      })),
-    ai(i)
-  );
-}
-function $p(e, t) {
-  return Yf(e, t);
-}
-function gc(e, t = e.deformation.resolution) {
-  const n = ai(e),
-    r = Math.max(RF, Math.min(CF, Math.round(t || n.deformation.resolution || SS))),
-    a = hw(n.deformation.curve, r),
-    o = G0(a[0] ?? 0, a[a.length - 1] ?? 0, r),
-    i = new Array(r).fill(0).map((l, c) => (r <= 1 ? 0 : c / Math.max(1, r - 1))),
-    s = [...a];
-  return { base: o, resolved: a, polylineX: i, polylineY: s };
-}
-function dee(e, t, n) {
-  const r = $p(e, t);
-  return gc(r, n);
-}
-function W5(e, t, n, r, a) {
-  const o = ai(e),
-    i = lh(o),
-    s = i.deformation.curve.length,
-    l = Qr(Math.round(t), 0, Math.max(0, s - 1)),
-    c = Qr(Math.round(n), 0, Math.max(0, s - 1)),
-    d = Math.max(1, Math.abs(c - l));
-  for (let p = 0; p <= d; p += 1) {
-    const f = p / d,
-      b = Math.round(l + (c - l) * f),
-      g = pn(r + (a - r) * f);
-    i.deformation.curve[b] = g;
-  }
-  return ((i.deformation.interior = [...i.deformation.curve]), kF(i), ai(i));
-}
-function mee(e, t, n) {
-  const r = ai(e),
-    a = lh(r),
-    o = [...a.deformation.curve],
-    i = o.length,
-    s = To(n.focusRatio),
-    l = pn(n.focusValue),
-    c = Qr(n.radiusPx, 12, Math.max(12, Math.max(n.plotWidth, n.plotHeight))),
-    d = Qr(n.intensity, 0.02, 1),
-    p = Qr(n.hardness, 0, 1),
-    f = Qr(n.fluidity, 0, 1),
-    b = Qr(n.deltaValue, -2, 2),
-    g = Qr(Number.isFinite(n.deltaRatio) ? Number(n.deltaRatio) : 0, -1, 1) * Math.max(1, i - 1),
-    y = Math.max(1, n.plotWidth),
-    x = Math.max(1, n.plotHeight),
-    A = s * y,
-    M = FP(l, x),
-    v = 1.35 + p * 4.4,
-    w = [...o],
-    R = new Array(i).fill(0),
-    k = Math.max(c * 1.18, x * (0.16 + f * 0.12));
-  for (let O = 0; O < i; O += 1) {
-    const T = (O / Math.max(1, i - 1)) * y,
-      _ = FP(o[O] ?? 0, x),
-      G = Math.abs(T - A) / Math.max(1, c);
-    if (G > 1) continue;
-    const j = Math.abs(_ - M) / Math.max(1, k),
-      N = Qr(G * 0.82 + Math.min(1, j) * 0.18, 0, 1),
-      W = Math.pow(1 - N, v),
-      V = p > 0.7 && G < 0.24 ? (p - 0.7) * 0.28 : 0,
-      U = Qr(W + V, 0, 1);
-    ((R[O] = U), (w[O] = pn((o[O] ?? 0) + b * d * U)));
-  }
-  const I = new Array(i).fill(0),
-    E = 1.65 + (1 - f) * 2.15 + p * 0.95;
-  for (let O = 0; O < i; O += 1) {
-    const T = R[O] ?? 0;
-    T <= 1e-4 || (I[O] = g * T * E * d);
-  }
-  if (f > 0.26) {
-    const O = f > 0.68 ? 2 : 1,
-      T = f * 0.38;
-    for (let _ = 0; _ < O; _ += 1) {
-      const G = [...I];
-      for (let j = 1; j < i - 1; j += 1) {
-        const N = ((G[j - 1] ?? 0) + (G[j + 1] ?? 0)) * 0.5;
-        I[j] = (G[j] ?? 0) * (1 - T) + N * T;
-      }
-    }
-  }
-  const F = [...w],
-    L = Qr((1 - f) * 0.82 + p * 0.28, 0, 1);
-  for (let O = 0; O < i; O += 1) {
-    const T = Qr(O - (I[O] ?? 0), 0, i - 1),
-      _ = Math.floor(T),
-      G = Math.min(i - 1, _ + 1),
-      j = T - _,
-      N = (w[_] ?? 0) * (1 - j) + (w[G] ?? 0) * j,
-      W = w[Math.round(T)] ?? N;
-    F[O] = pn(N * (1 - L) + W * L);
-  }
-  for (let O = 0; O < i; O += 1) {
-    const T = Math.abs(I[O] ?? 0),
-      _ = Qr(T / 3.8, 0, 1),
-      G = Qr(Math.max(R[O] ?? 0, _) * (0.45 + d * 0.7), 0, 1);
-    w[O] = pn((w[O] ?? 0) * (1 - G) + (F[O] ?? 0) * G);
-  }
-  const B = uee(w, f, p);
-  return (
-    (a.deformation.curve = B),
-    (a.deformation.interior = [...B]),
-    (a.deformation.xOffsets = I.map((O, T) =>
-      T === 0 || T === i - 1 ? 0 : Qr(O / Math.max(1, i - 1), -0.42, 0.42)
-    )),
-    kF(a),
-    ai(a)
-  );
 }
 function pee(e) {
   const {
@@ -474,13 +179,6 @@ function pee(e) {
     o.fillText(__volumeScale ? "1×" : "Null-Linie", l + 8, f - 6),
     __volumeScale && (o.fillText("0", l + 8, s - c - 4), o.fillText("1.95×", l + 8, c + 13)));
 }
-function IF(e) {
-  const t = pn(e);
-  return Qr(1 + t * 0.95, 0, 2);
-}
-function vS(e) {
-  return pn(e) * 12;
-}
 const hee = "xensonar-melodic-samples",
   by = "samples",
   fee = 3;
@@ -534,97 +232,21 @@ function gee() {
 function AS(e) {
   return gee().then((t) => t.transaction(by, e).objectStore(by));
 }
-function kj(e) {
-  const t = Math.min(e.length, Math.floor(e.sampleRate * 1.5)),
-    n = new Float32Array(t),
-    r = Math.max(1, e.numberOfChannels);
-  for (let a = 0; a < r; a += 1) {
-    const o = e.getChannelData(a);
-    for (let i = 0; i < t; i += 1) n[i] += o[i] / r;
-  }
-  return n;
-}
-function bee(e, t) {
-  const n = e.length;
-  if (n < 32) return null;
-  let r = 0;
-  for (let f = 0; f < n; f += 1) r += e[f] * e[f];
-  if (((r = Math.sqrt(r / n)), r < 0.01)) return null;
-  let a = 0,
-    o = n - 1;
-  for (; a < n && Math.abs(e[a]) < 0.02;) a += 1;
-  for (; o > a && Math.abs(e[o]) < 0.02;) o -= 1;
-  const i = e.slice(a, o + 1);
-  if (i.length < 32) return null;
-  const s = Math.max(8, Math.floor(t / 1200)),
-    l = Math.min(i.length - 1, Math.ceil(t / 40));
-  let c = -1,
-    d = -1 / 0;
-  for (let f = s; f <= l; f += 1) {
-    let b = 0;
-    for (let g = 0; g < i.length - f; g += 1) b += i[g] * i[g + f];
-    b > d && ((d = b), (c = f));
-  }
-  if (c <= 0) return null;
-  const p = t / c;
-  return !Number.isFinite(p) || p < 30 || p > 4e3 ? null : p;
-}
-function yee(e) {
-  const t = kj(e),
-    n = 1 << Math.min(15, Math.max(11, Math.floor(Math.log2(t.length)))),
-    r = t.slice(0, n);
-  if (r.length < 1024) return null;
-  let a = -1,
-    o = 0;
-  const s = e.sampleRate / 2 / (r.length / 2);
-  for (let l = 1; l < r.length / 2; l += 1) {
-    const c = l * s;
-    if (c < 30 || c > 4e3) continue;
-    let d = 0,
-      p = 0;
-    for (let b = 0; b < r.length; b += 1) {
-      const g = (2 * Math.PI * l * b) / r.length;
-      ((d += r[b] * Math.cos(g)), (p -= r[b] * Math.sin(g)));
-    }
-    const f = d * d + p * p;
-    f > o && ((o = f), (a = l));
-  }
-  return a > 0 ? a * s : null;
-}
-function Xp(e) {
-  return e.baseHz == null
-    ? "estimated pitch base not yet determined"
-    : e.baseHzSource === "manual"
-      ? `gesetzter Pitchanker ${e.baseHz.toFixed(1)} Hz`
-      : `estimated pitch base ${e.baseHz.toFixed(1)} Hz`;
-}
-function ms(e, t) {
-  if (!e) return null;
-  const n = Zr(e);
-  return ((n.interpreterKind = t), ai(n));
-}
-function fw(e) {
-  return {
-    id: e.id,
-    name: e.name,
-    baseHz: e.baseHz,
-    baseHzSource: e.baseHzSource ?? (e.baseHz != null ? "estimated" : null),
-    durationSec: e.durationSec,
-    createdAt: e.createdAt,
-    sizeBytes: e.sizeBytes,
-    tempoPitchLinked: e.tempoPitchLinked,
-    playbackDurationSec: e.playbackDurationSec,
-    volumeEnvelope: ms(e.volumeEnvelope ?? null, "dynamic-fade"),
-    pitchEnvelope: ms(e.pitchEnvelope ?? null, "pitch-elastic"),
-    origin: e.origin ?? "browserLocal",
-    sourcePackageId: e.sourcePackageId ?? null,
-    syncState: e.syncState ?? "localOnly",
-    contentHash: e.contentHash ?? null
-  };
-}
-function Pj() {
-  return `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-} /* STORAGE04: request success is not transaction commit. Wait for complete or reject. */
+// TS-MOD-22: Pure Melodic Sample pitch estimation, metadata projection, bytes, freshness & ref helpers
+// live in src/ts/runtime/melodicSampleMath.ts (__XenTs_melodicSampleMath).
+const {
+  mixdownBufferToMonoSlice: kj,
+  estimatePitchAutocorrelation: bee,
+  estimatePitchDftFallback: yee,
+  formatBaseHzLabel: Xp,
+  normalizeEnvelopeForKind: ms,
+  projectSampleMetadata: fw,
+  createSampleId: Pj,
+  estimateDecodedAudioBytes: Ree,
+  readMonotonicClockMs: MS,
+  evaluatePlaybackRequestFreshness: FF,
+  extractSampleIdFromInstrumentRef: Iee,
+} = __XenTs_melodicSampleMath; /* STORAGE04: request success is not transaction commit. Wait for complete or reject. */
 async function EF(e) {
   __xenM6Invalidate();
   const store = await AS("readwrite"),
@@ -1063,12 +685,6 @@ let Ej = 0,
 function OP(e) {
   return `${Ej}:${NP.get(e) ?? 0}`;
 }
-function Ree(e) {
-  const t = e.buffer,
-    n = Number.isFinite(t.length) ? Math.max(0, t.length) : 0,
-    r = Number.isFinite(t.numberOfChannels) ? Math.max(1, t.numberOfChannels) : 1;
-  return n * r * Float32Array.BYTES_PER_ELEMENT;
-}
 function _P(e) {
   const t = tl.get(e);
   t && ((_y = Math.max(0, _y - t.decodedBytes)), tl.delete(e));
@@ -1096,23 +712,6 @@ typeof window < "u" &&
     const t = e.detail;
     kee(t?.sampleId);
   });
-function MS() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
-}
-function FF(e) {
-  if (e.ctx.state !== "running") return { fresh: !1, reason: "context-not-running" };
-  const t = Number.isFinite(e.scheduledStartTime ?? NaN) ? Number(e.scheduledStartTime) : null;
-  return t !== null && e.ctx.currentTime - t > (e.maxScheduledLatenessSec ?? 0.04)
-    ? { fresh: !1, reason: "scheduled-onset-stale" }
-    : t === null && MS() - e.requestedAtMs > (e.maxWallAgeMs ?? 48)
-      ? { fresh: !1, reason: "wall-clock-stale" }
-      : Number.isFinite(e.requestedAudioTime ?? NaN) &&
-          e.ctx.currentTime - Number(e.requestedAudioTime) > (e.maxAudioAgeSec ?? 0.08)
-        ? { fresh: !1, reason: "audio-clock-stale" }
-        : { fresh: !0, reason: "fresh" };
-}
 function bw(e, t) {
   const n = OP(e),
     r = tl.get(e);
@@ -1145,14 +744,6 @@ function TF(e) {
   return r !== null && r - e.ctx.currentTime >= (e.minPreparationLeadSec ?? 0.06)
     ? n
     : Promise.resolve(null);
-}
-function Iee(e) {
-  if (!e) return null;
-  for (const t of ["resident-elastic-sample:", "resident-sample:", "sample:"]) {
-    if (!e.startsWith(t)) continue;
-    return e.slice(t.length).trim() || null;
-  }
-  return null;
 }
 async function Eee(e, t) {
   const n = [...new Set(t.map(Iee).filter((r) => !!r))];

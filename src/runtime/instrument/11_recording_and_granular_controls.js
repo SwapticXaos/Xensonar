@@ -13,305 +13,33 @@ function fG(e = Date.now()) {
 function bse(e = Date.now()) {
   return GA > e ? ((GA = 0), !0) : ((GA = 0), !1);
 }
-function yse(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
-function Sa(e) {
-  return yse(e, 0, 1);
-}
-function Sse(e) {
-  return e === "spectralforge-carrier-donor"
-    ? "spectralforge-carrier-donor"
-    : "direct-root-follow-audio";
-}
-function vse(e) {
-  return e === "root-follow-audio" ||
-    e === "spectralforge-donor" ||
-    e === "spectralforge-render" ||
-    e === "unknown"
-    ? e
-    : "unknown";
-}
-function Ase(e) {
-  const t = Math.max(0, e.ordered),
-    n = Math.max(0, e.body),
-    r = Math.max(0, e.residual),
-    a = Math.max(0, e.transient),
-    o = Math.max(1e-4, t + n + r + a);
-  return { ordered: t / o, body: n / o, residual: r / o, transient: a / o };
-}
-function gG(e) {
-  const t = Sse(e.route),
-    n = vse(e.sourceRole),
-    r = Sa(e.transientScore),
-    a = Sa(e.brightnessScore),
-    o = Sa(e.sustainScore),
-    i = Sa(1 - r * 0.62 - a * 0.22 + o * 0.18),
-    s = Sa(r * 0.72 + a * 0.28),
-    l = Sa(t === "spectralforge-carrier-donor" ? 0.72 + i * 0.22 - s * 0.08 : 0.48 + i * 0.32),
-    c = Sa(
-      t === "spectralforge-carrier-donor"
-        ? 0.38 + a * 0.22 + r * 0.18 + (1 - o) * 0.08
-        : 0.58 + s * 0.28
-    ),
-    d = t === "spectralforge-carrier-donor" ? Sa(i * 0.78 + l * 0.22) : i,
-    p = t === "spectralforge-carrier-donor" ? Sa(s * 0.72 + c * 0.18) : s,
-    f = p > 0.68 && d < 0.74,
-    b =
-      t === "spectralforge-carrier-donor"
-        ? d > 0.72
-          ? "synthetic-smoothness"
-          : f
-            ? "articulated-fragment"
-            : "coherent-body"
-        : f
-          ? r > 0.72
-            ? "transient-texture"
-            : "articulated-fragment"
-          : d > 0.78
-            ? "synthetic-smoothness"
-            : "coherent-body",
-    g = Ase({
-      ordered: 0.22 + d * 0.48 + o * 0.18,
-      body: 0.34 + o * 0.42 + l * 0.16,
-      residual: 0.16 + a * 0.38 + (1 - o) * 0.16,
-      transient: 0.12 + r * 0.58 + p * 0.22
-    }),
-    y = {
-      carrierRespect: l,
-      donorMaterialLoad: c,
-      attackBias: Sa(0.18 + r * 0.68 + a * 0.12),
-      releaseBias: Sa(0.2 + o * 0.58 + d * 0.22),
-      brightnessBias: a,
-      residualDust: Sa(a * 0.55 + (1 - o) * 0.26 + c * 0.12),
-      transientPulse: Sa(r * 0.74 + p * 0.2),
-      bodyContinuity: Sa(o * 0.52 + d * 0.36 + l * 0.12),
-      roleWeights: g
-    },
-    x =
-      t === "spectralforge-carrier-donor" ? "SpectralForge Carrier/Donor" : "Raw Audio Root Follow",
-    A =
-      n === "spectralforge-donor"
-        ? "Donor-Import"
-        : n === "spectralforge-render"
-          ? "rendered carrier body"
-          : n === "root-follow-audio"
-            ? "Root-Follow-Audio"
-            : "Audio-Material",
-    M =
-      b === "synthetic-smoothness"
-        ? "smooth body interpretation"
-        : b === "coherent-body"
-          ? "coherent body interpretation"
-          : b === "transient-texture"
-            ? "Transienten-Textur-Lesart"
-            : "artikulierte Fragment-Lesart";
-  return {
-    version: 1,
-    route: t,
-    sourceRole: n,
-    fitKind: b,
-    durationSec: Math.max(0, e.durationSec),
-    rmsMean: Math.max(0, e.rmsMean),
-    rmsVariance: Math.max(0, e.rmsVariance),
-    transientScore: r,
-    brightnessScore: a,
-    sustainScore: o,
-    smoothness: d,
-    articulation: p,
-    carrierReading: y,
-    summary: `${x} · ${A}: ${M} · transients ${(r * 100).toFixed(0)}% · brightness ${(a * 100).toFixed(0)}% · sustain ${(o * 100).toFixed(0)}%`
-  };
-}
-function bG(e, t, n = {}) {
-  const r = Math.max(1, Number.isFinite(t) ? t : 44100),
-    a = Math.max(0, Math.floor(Math.max(0, n.startSec ?? 0) * r)),
-    o = n.durationSec && n.durationSec > 0 ? a + Math.floor(n.durationSec * r) : e.length,
-    i = Math.max(a + 1, Math.min(e.length, o)),
-    s = Math.max(1, i - a),
-    l = Math.max(512, Math.min(2048, Math.floor(r * 0.046))),
-    c = Math.max(256, Math.floor(l / 2)),
-    p = Math.min(1400, Math.max(1, Math.floor((s - l) / c)));
-  let f = 0,
-    b = 0,
-    g = 0,
-    y = 0,
-    x = 0,
-    A = 0,
-    M = 0;
-  for (let B = 0; B < p; B += 1) {
-    const O = a + B * c;
-    let T = 0,
-      _ = 0,
-      G = 0;
-    for (let W = 0; W < l && O + W < i; W += 1) {
-      const V = Number(e[O + W] ?? 0);
-      ((T += V * V),
-        W > 0 && Math.sign(V) !== Math.sign(G) && Math.abs(V - G) > 5e-4 && (_ += 1),
-        (G = V));
-    }
-    const j = Math.sqrt(T / l);
-    ((b += j), (g += j * j), j > 0.004 && (M += 1));
-    const N = Math.max(0, j - f);
-    (N > 0.002 && ((y += N), (x += 1)), (A += _ / l), (f = j));
-  }
-  const v = Math.max(1, p),
-    w = b / v,
-    R = Math.max(0, g / v - w * w),
-    k = M / v,
-    I = Sa(
-      (y / Math.max(1, x) / Math.max(0.006, w)) * 0.72 + (Math.sqrt(R) / Math.max(0.006, w)) * 0.18
-    ),
-    E = Sa((A / v) * 22),
-    F = Sa(k * 0.82 + (1 - I) * 0.18),
-    L = Math.max(0, s / r);
-  return gG({
-    route: n.route,
-    sourceRole: n.sourceRole,
-    durationSec: L,
-    rmsMean: w,
-    rmsVariance: R,
-    transientScore: I,
-    brightnessScore: E,
-    sustainScore: F
-  });
-}
+// TS-MOD-24: Root-Follow granular settings, material audio analysis, bridge profiles &
+// worklet tuning live in src/ts/runtime/granularBridgeMath.ts (__XenTs_granularBridgeMath).
+const {
+  analyzeMonoPcm: bG,
+  GRANULAR_BOUNDS: Un,
+  GRANULAR_PRESET_IDS: wse,
+  GRANULAR_PRESETS: ou,
+  createElectronFragmentPreset: yG,
+  clampUnitStrict: wf,
+  cloneGranularPreset: Dse,
+  applyGranularPowerMode: Nse,
+  sanitizeGranularSettings: Jr,
+  formatGranularPresetLabel: Jx,
+  formatPowerModeLabel: Zx,
+  computeGranularOverlap: SG,
+  formatGranularLoadLabel: pT,
+  blendGranularSettings: P4,
+  formatBridgeProfileSummary: _se,
+  buildGranularWorkletTuning: vG,
+  parseBridgeProfileJson: Hse,
+  wrapMaterialProfilePayload: xG,
+  analyzeAudioBufferPayload: MG,
+  patchCustomGranularSettings: I4
+} = __XenTs_granularBridgeMath;
+const Fw = __XenTs_granularBridgeMath.sanitizeGranularSettings;
 /* xen-lazy:lab */
-function Mse(e, t = {}) {
-  const n = Math.max(1, Math.min(e.numberOfChannels, 2)),
-    r = new Float32Array(e.length);
-  for (let a = 0; a < n; a += 1) {
-    const o = e.getChannelData(a);
-    for (let i = 0; i < e.length; i += 1) r[i] += (o[i] ?? 0) / n;
-  }
-  return bG(r, e.sampleRate, { ...t, durationSec: t.durationSec ?? e.duration });
-}
-const Un = {
-    windowMs: { min: 24, max: 120 },
-    stepMs: { min: 8, max: 56 },
-    leadMs: { min: 24, max: 132 },
-    startLeadMs: { min: 8, max: 56 },
-    microDensity: { min: 0.55, max: 1.85 },
-    sourceSpread: { min: 0.58, max: 1.55 },
-    jitter: { min: 0, max: 1.2 },
-    maxGrainsPerWindow: { min: 6, max: 48 }
-  },
-  wse = ["smooth", "flowing", "grainy"],
-  Rse = {
-    safe: {
-      powerMode: "safe",
-      windowMs: 100,
-      stepMs: 24,
-      leadMs: 58,
-      startLeadMs: 18,
-      microDensity: 0.72,
-      sourceSpread: 0.72,
-      jitter: 0.06,
-      maxGrainsPerWindow: 10
-    },
-    balanced: {
-      powerMode: "balanced",
-      windowMs: 104,
-      stepMs: 18,
-      leadMs: 64,
-      startLeadMs: 18,
-      microDensity: 0.92,
-      sourceSpread: 0.86,
-      jitter: 0.14,
-      maxGrainsPerWindow: 18
-    },
-    rich: {
-      powerMode: "rich",
-      windowMs: 110,
-      stepMs: 12,
-      leadMs: 72,
-      startLeadMs: 22,
-      microDensity: 1.16,
-      sourceSpread: 1.02,
-      jitter: 0.24,
-      maxGrainsPerWindow: 28
-    },
-    edge: {
-      powerMode: "edge",
-      windowMs: 120,
-      stepMs: 8,
-      leadMs: 84,
-      startLeadMs: 24,
-      microDensity: 1.28,
-      sourceSpread: 1.18,
-      jitter: 0.48,
-      maxGrainsPerWindow: 34
-    },
-    custom: {
-      powerMode: "custom",
-      windowMs: 68,
-      stepMs: 32,
-      leadMs: 64,
-      startLeadMs: 18,
-      microDensity: 0.92,
-      sourceSpread: 0.86,
-      jitter: 0.14,
-      maxGrainsPerWindow: 18
-    }
-  },
-  ou = {
-    smooth: {
-      preset: "smooth",
-      powerMode: "safe",
-      windowMs: 120,
-      stepMs: 20,
-      leadMs: 131,
-      startLeadMs: 18,
-      qualityMode: "base",
-      microDensity: 1.1,
-      sourceSpread: 0.9,
-      jitter: 0.02,
-      maxGrainsPerWindow: 24
-    },
-    flowing: {
-      preset: "flowing",
-      powerMode: "balanced",
-      windowMs: 110,
-      stepMs: 14,
-      leadMs: 131,
-      startLeadMs: 18,
-      qualityMode: "fragment",
-      microDensity: 1.4,
-      sourceSpread: 1.2,
-      jitter: 0.3,
-      maxGrainsPerWindow: 30
-    },
-    grainy: {
-      preset: "grainy",
-      powerMode: "rich",
-      windowMs: 48,
-      stepMs: 24,
-      leadMs: 68,
-      startLeadMs: 22,
-      qualityMode: "fragment",
-      microDensity: 1.18,
-      sourceSpread: 1.12,
-      jitter: 0.48,
-      maxGrainsPerWindow: 30
-    }
-  },
-  Cse = {
-    preset: "custom",
-    powerMode: "custom",
-    windowMs: 120,
-    stepMs: 8,
-    leadMs: 131,
-    startLeadMs: 8,
-    qualityMode: "fragment",
-    microDensity: 1.85,
-    sourceSpread: 1.53,
-    jitter: 0.61,
-    maxGrainsPerWindow: 35
-  },
-  kse = "xensonar.rootFollow.granular.startupPreset.v1";
-function yG() {
-  return { ...Cse };
-}
+const kse = "xensonar.rootFollow.granular.startupPreset.v1";
 function Ise() {
   if (typeof window < "u")
     try {
@@ -324,313 +52,12 @@ function Ise() {
 function Ese(e = "flowing") {
   return Ise() ? yG() : { ...ou[e] };
 }
-function Cd(e, t, n, r) {
-  const a = typeof e == "number" && Number.isFinite(e) ? e : r;
-  return Math.max(t, Math.min(n, a));
-}
-function Fse(e, t, n, r) {
-  return Math.round(Cd(e, t, n, r));
-}
-function Tse(e, t) {
-  return e === "smooth" || e === "flowing" || e === "grainy" || e === "custom" ? e : t;
-}
-function Lse(e, t) {
-  return e === "safe" || e === "balanced" || e === "rich" || e === "edge" || e === "custom" ? e : t;
-}
-function wf(e) {
-  return Math.max(0, Math.min(1, e));
-}
-function Bse(e) {
-  return ou[e];
-}
-function Dse(e) {
-  return { ...ou[e] };
-}
-function Nse(e, t, n = "flowing") {
-  const r = Jr(e, n),
-    a = Rse[t];
-  return Jr({ ...r, ...a, powerMode: t, preset: "custom", qualityMode: r.qualityMode }, n);
-}
-function Jr(e, t = "flowing") {
-  const n = Bse(t),
-    r = Tse(e?.preset, n.preset),
-    a = Lse(e?.powerMode, n.powerMode);
-  return {
-    preset: r,
-    powerMode: a,
-    windowMs: Cd(e?.windowMs, Un.windowMs.min, Un.windowMs.max, n.windowMs),
-    stepMs: Cd(e?.stepMs, Un.stepMs.min, Un.stepMs.max, n.stepMs),
-    leadMs: Cd(e?.leadMs, Un.leadMs.min, Un.leadMs.max, n.leadMs),
-    startLeadMs: Cd(e?.startLeadMs, Un.startLeadMs.min, Un.startLeadMs.max, n.startLeadMs),
-    qualityMode:
-      e?.qualityMode === "fragment"
-        ? "fragment"
-        : e?.qualityMode === "base"
-          ? "base"
-          : n.qualityMode,
-    microDensity: Cd(e?.microDensity, Un.microDensity.min, Un.microDensity.max, n.microDensity),
-    sourceSpread: Cd(e?.sourceSpread, Un.sourceSpread.min, Un.sourceSpread.max, n.sourceSpread),
-    jitter: Cd(e?.jitter, Un.jitter.min, Un.jitter.max, n.jitter),
-    maxGrainsPerWindow: Fse(
-      e?.maxGrainsPerWindow,
-      Un.maxGrainsPerWindow.min,
-      Un.maxGrainsPerWindow.max,
-      n.maxGrainsPerWindow
-    )
-  };
-}
-function Fw(e, t = "flowing") {
-  return Jr(e, t);
-}
-function Jx(e) {
-  return e.preset === "smooth"
-    ? "Smooth"
-    : e.preset === "flowing"
-      ? "Flowing"
-      : e.preset === "grainy"
-        ? "Grainy"
-        : "Custom";
-}
-function Zx(e) {
-  return e === "safe"
-    ? "Direct"
-    : e === "balanced"
-      ? "Live"
-      : e === "rich"
-        ? "Body"
-        : e === "edge"
-          ? "Kante"
-          : "Custom";
-}
-function SG(e) {
-  return Math.max(1, e.windowMs / Math.max(1, e.stepMs)) * Math.max(0.1, e.microDensity);
-}
-function Ose(e) {
-  const t = SG(e),
-    n = e.qualityMode === "fragment" ? 1.35 : 1,
-    r = 0.82 + e.sourceSpread * 0.18,
-    a = Math.max(0.5, e.maxGrainsPerWindow / 32);
-  return t * n * r * a;
-}
-function pT(e) {
-  const t = Ose(e);
-  return `${t < 1.35 ? "direkt" : t < 2.4 ? "live" : t < 3.6 ? "koerper" : "kante"} · ${t.toFixed(2)}`;
-}
-function P4(e, t, n = 0.62) {
-  const r = Math.max(0, Math.min(1, n)),
-    a = (o, i) => o + (i - o) * r;
-  return Jr(
-    {
-      preset: "custom",
-      powerMode: "custom",
-      qualityMode: r >= 0.5 ? t.qualityMode : e.qualityMode,
-      windowMs: Math.round(a(e.windowMs, t.windowMs)),
-      stepMs: Math.round(a(e.stepMs, t.stepMs)),
-      leadMs: Math.round(a(e.leadMs, t.leadMs)),
-      startLeadMs: Math.round(a(e.startLeadMs, t.startLeadMs)),
-      microDensity: Number(a(e.microDensity, t.microDensity).toFixed(2)),
-      sourceSpread: Number(a(e.sourceSpread, t.sourceSpread).toFixed(2)),
-      jitter: Number(a(e.jitter, t.jitter).toFixed(3)),
-      maxGrainsPerWindow: Math.round(a(e.maxGrainsPerWindow, t.maxGrainsPerWindow))
-    },
-    t.qualityMode === "fragment" ? "grainy" : "flowing"
-  );
-}
-function _se(e) {
-  if (!e) return "";
-  const t = e.materialProfile,
-    n = t.carrierReading;
-  return `${e.fitRoute === "spectralforge-carrier-donor" ? "Carrier/Donor" : "Raw Audio"}: Glätte ${(t.smoothness * 100).toFixed(0)}% · Artikulation ${(t.articulation * 100).toFixed(0)}% · Trägerbindung ${(n.carrierRespect * 100).toFixed(0)}% · Donorlast ${(n.donorMaterialLoad * 100).toFixed(0)}%`;
-}
-function vG(e) {
-  const t = e.windowMs / 70,
-    n = e.stepMs / 32,
-    r =
-      e.qualityMode === "base"
-        ? Math.max(0, (e.windowMs - 64) / 56) + Math.max(0, (0.82 - e.sourceSpread) * 0.42)
-        : 0,
-    a = Math.max(1, Math.round(e.maxGrainsPerWindow)),
-    o =
-      e.preset === "smooth" || (e.qualityMode === "base" && e.jitter < 0.04)
-        ? 320
-        : e.qualityMode === "fragment"
-          ? 480
-          : 400,
-    i = Math.max(5, Math.round((o * Math.max(8, e.stepMs)) / 1e3));
-  return {
-    grainWindowScale: Math.max(0.72, Math.min(1.48, 0.9 + (t - 1) * 0.28 + r * 0.1)),
-    grainSpacingScale: Math.max(0.52, Math.min(2.2, n / Math.max(0.7, e.microDensity))),
-    jitterScale: Math.max(0, e.jitter),
-    sourceDurationScale: Math.max(0.5, Math.min(1.85, e.sourceSpread)),
-    maxGrains: Math.max(1, Math.min(a, i)),
-    microCutSafety: e.qualityMode === "fragment",
-    microCutSearchRadiusMs:
-      e.qualityMode === "fragment"
-        ? Math.max(3, Math.min(6.5, 6.2 - e.jitter * 1.2))
-        : Math.max(
-            4.5,
-            Math.min(9.5, 6.8 + Math.max(0, e.windowMs - 64) * 0.026 - e.jitter * 0.65)
-          ),
-    sourceStartGuardMs:
-      e.qualityMode === "fragment"
-        ? Math.max(0.8, Math.min(2.2, 1.7 - e.jitter * 0.35))
-        : Math.max(1, Math.min(3.2, 1.9 + Math.max(0, e.windowMs - 64) * 0.018 - e.jitter * 0.45)),
-    grainTimeDitherMs:
-      e.qualityMode === "fragment"
-        ? Math.max(0.55, Math.min(1.8, 0.85 + e.jitter * 0.55))
-        : Math.max(0.35, Math.min(1.25, e.preset === "smooth" ? 0.62 : 0.48 + e.jitter * 0.38)),
-    grainSourceDitherMs:
-      e.qualityMode === "fragment"
-        ? Math.max(1.2, Math.min(4.2, 2 + e.jitter * 1.05))
-        : Math.max(0.9, Math.min(3.2, e.preset === "smooth" ? 1.55 : 1.25 + e.jitter * 0.72))
-  };
-}
 function zse() {
   const e = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   if (!e) throw new Error("AudioContext unavailable");
   return new e();
 }
-function jse(e) {
-  const t = e.smoothness,
-    n = e.articulation,
-    r = e.brightnessScore,
-    a = e.sustainScore,
-    o = e.fitKind === "synthetic-smoothness",
-    i = e.fitKind === "transient-texture" || (e.fitKind === "articulated-fragment" && t < 0.72),
-    s = e.route === "spectralforge-carrier-donor",
-    l = Math.max(
-      0,
-      Math.min(1, t * 0.62 + a * 0.26 + (s ? e.carrierReading.carrierRespect * 0.12 : 0.06))
-    );
-  return Jr(
-    {
-      preset: "custom",
-      powerMode: o || l > 0.78 ? "edge" : t > 0.68 || n > 0.74 ? "rich" : "balanced",
-      qualityMode: i ? "fragment" : "base",
-      windowMs: Math.round(o ? 84 + l * 18 - n * 5 : s ? 58 + t * 34 - n * 6 : 48 + t * 38 - n * 8),
-      stepMs: Math.round(o ? 24 - l * 4 + n * 2 : s ? 24 - t * 5 + n * 4 : 26 - t * 7 + n * 5),
-      leadMs: Math.round(82 + l * 36 + n * 6),
-      startLeadMs: Math.round(24 + l * 14 + n * 3),
-      microDensity: Number((1.08 + l * 0.42 + n * 0.08).toFixed(2)),
-      sourceSpread: Number(
-        (o
-          ? 0.64 + n * 0.22 + r * 0.08
-          : s
-            ? 0.68 + n * 0.38 + r * 0.11
-            : 0.72 + n * 0.54 + r * 0.15
-        ).toFixed(2)
-      ),
-      jitter: Number(
-        (o
-          ? 0.006 + n * 0.12 + r * 0.025
-          : s
-            ? 0.014 + n * 0.3 + r * 0.045
-            : 0.03 + n * 0.5 + r * 0.075
-        ).toFixed(3)
-      ),
-      maxGrainsPerWindow: Math.round(12 + l * 12 + n * 4)
-    },
-    i ? "grainy" : "flowing"
-  );
-}
-function AG(e) {
-  const t = jse(e);
-  return {
-    version: 1,
-    route: e.route,
-    fitKind: e.fitKind,
-    smoothness: e.smoothness,
-    articulation: e.articulation,
-    brightness: e.brightnessScore,
-    sustain: e.sustainScore,
-    carrierRespect: e.carrierReading.carrierRespect,
-    donorMaterialLoad: e.carrierReading.donorMaterialLoad,
-    recommendedSettings: t,
-    summary: e.summary,
-    materialProfile: e
-  };
-}
 /* xen-lazy:lab */
-function Hse(e) {
-  if (typeof e != "string" || !e.trim()) return null;
-  try {
-    const t = JSON.parse(e),
-      n =
-        t.fitRoute === "spectralforge-carrier-donor"
-          ? "spectralforge-carrier-donor"
-          : "direct-root-follow-audio",
-      r = gG({
-        route: n,
-        sourceRole:
-          n === "spectralforge-carrier-donor" ? "spectralforge-render" : "root-follow-audio",
-        durationSec: Number(t.durationSec) || 0,
-        rmsMean: Number(t.rmsMean) || 0,
-        rmsVariance: Number(t.rmsVariance) || 0,
-        transientScore: wf(Number(t.transientScore) || 0),
-        brightnessScore: wf(Number(t.brightnessScore) || 0),
-        sustainScore: wf(Number(t.sustainScore) || 0)
-      }),
-      a =
-        t.materialProfile && typeof t.materialProfile == "object"
-          ? { ...r, ...t.materialProfile, version: 1, route: n }
-          : r,
-      o = AG(a),
-      i = Jr(t.recommendedSettings ?? o.recommendedSettings, "flowing"),
-      s = {
-        ...o,
-        ...(t.bridgeProfile && typeof t.bridgeProfile == "object" ? t.bridgeProfile : null),
-        version: 1,
-        route: n,
-        recommendedSettings: i,
-        materialProfile: a
-      };
-    return {
-      durationSec: Number(t.durationSec) || a.durationSec,
-      rmsMean: Number(t.rmsMean) || a.rmsMean,
-      rmsVariance: Number(t.rmsVariance) || a.rmsVariance,
-      transientScore: wf(Number(t.transientScore) || a.transientScore),
-      brightnessScore: wf(Number(t.brightnessScore) || a.brightnessScore),
-      sustainScore: wf(Number(t.sustainScore) || a.sustainScore),
-      fitRoute: n,
-      bridgeProfile: s,
-      materialProfile: a,
-      recommendedSettings: i,
-      summary: typeof t.summary == "string" && t.summary ? t.summary : s.summary
-    };
-  } catch {
-    return null;
-  }
-}
-function xG(e) {
-  const t = AG(e);
-  return {
-    durationSec: e.durationSec,
-    rmsMean: e.rmsMean,
-    rmsVariance: e.rmsVariance,
-    transientScore: e.transientScore,
-    brightnessScore: e.brightnessScore,
-    sustainScore: e.sustainScore,
-    fitRoute: e.route,
-    bridgeProfile: t,
-    materialProfile: e,
-    recommendedSettings: t.recommendedSettings,
-    summary: t.summary
-  };
-}
-function MG(e, t = {}) {
-  const n =
-      t.route === "spectralforge-carrier-donor"
-        ? "spectralforge-carrier-donor"
-        : "direct-root-follow-audio",
-    r = Mse(e, {
-      route: n,
-      sourceRole:
-        n === "spectralforge-carrier-donor" ? "spectralforge-render" : "root-follow-audio",
-      durationSec: t.durationSec ?? e.duration,
-      name: t.name
-    });
-  return xG(r);
-}
 async function Vse(e) {
   const t = zse();
   try {
@@ -649,12 +76,6 @@ const K0 = {
   emptyLeftPositionClass:
     "items-start justify-start pl-[max(0.75rem,calc((100vw-88rem)/2+0.75rem))] pt-3"
 };
-function I4(e, t) {
-  return Jr(
-    { ...t, ...e, preset: "custom", powerMode: "custom" },
-    t.preset === "grainy" ? "grainy" : "flowing"
-  );
-}
 const E4 = "xensonar.rootFollow.granular.customSlot.v1",
   Wse = {
     smooth: "Long windows, controlled overlap, low jitter: calm, almost synthetic continuity.",
@@ -1192,30 +613,18 @@ function Qse({
     })
   });
 }
-const eM = { FLEXIBLE: "flexible", FIXED_HZ: "fixed-hz" },
-  HA = { minHz: 1, maxHz: 3520, stepHz: 0.1 },
+const {
+    TONAL_ANCHOR_MODE: eM,
+    TONAL_ANCHOR_BOUNDS: HA,
+    parseTonalAnchorHz: Tw,
+    resolveTonalAnchor: $se,
+    extractTonalAnchorHz: Xse,
+    formatTonalAnchorHz: Yse,
+    formatTonalAnchorBadge: Jse
+  } = __XenTs_granularBridgeMath,
   Use =
     "Where the cursor enters the tuning grid sets the live loop anchor. At high grid steps, a sudden anchor change may cause clicks.",
   Kse = "Flexibel (knistert manchmal)";
-function Tw(e) {
-  const t =
-    typeof e == "number" ? e : typeof e == "string" ? Number.parseFloat(e.replace(",", ".")) : NaN;
-  return Number.isFinite(t) && t > 0 ? Math.max(HA.minHz, t) : null;
-}
-function $se(e) {
-  const t = Tw(e);
-  return t === null ? { mode: eM.FLEXIBLE } : { mode: eM.FIXED_HZ, rootHz: t };
-}
-function Xse(e) {
-  return Tw(e.rootHz);
-}
-function Yse(e) {
-  const t = Tw(e);
-  return t === null ? "—" : `${t.toFixed(1)} Hz`;
-}
-function Jse(e) {
-  return e.mode === eM.FLEXIBLE ? "flexibel" : Yse(e.rootHz);
-}
 function Zse({ entry: e, onSetAnchor: t, onStampCurrentAnchor: n }) {
   const r = $se(e?.rootHz ?? null),
     a = r.mode === eM.FIXED_HZ ? r.rootHz : null,
@@ -1337,9 +746,8 @@ const nle = Vy.spectralForgeAudioCutUpload,
     ROOT_FOLLOW_MANAGER: "root-follow-manager",
     MASTER_RECORDING_RACK: "master-recording-rack"
   };
-function wG(e, t, n = Date.now()) {
-  return { eventType: nle, detail: { file: e, source: t, requestedAt: n } };
-}
+const wG = (e, t, n = Date.now()) =>
+  __XenTs_granularBridgeMath.createAudioCutUploadPayload(nle, e, t, n);
 function RG(e, t) {
   ri("spectralForgeAudioCutUpload", e.detail);
 }

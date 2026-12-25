@@ -1,21 +1,48 @@
+// @ts-check
 // Snapshot identity, carrier memo and immutable render capture have one owner.
+/**
+ * @param {{
+ *   pe: any;
+ *   Vt: any;
+ *   __F341Workbench: any;
+ *   __F352Session: any;
+ *   xR: (kind: string, settings?: any) => any;
+ *   __f333Signature: (spectralData: any) => string;
+ *   __f352Clone: <T>(value: T) => T;
+ *   __f352Freeze: <T>(value: T) => T;
+ *   Zp: (bars: number, bpm: number, beatsPerBar: number) => number;
+ *   ph: any;
+ *   __ForgeF33: any;
+ *   __f3565PitchSemis: () => number;
+ *   __f3565PitchSupport: (support: any, semis: number) => any;
+ *   sourceKey: (source: any) => any;
+ *   readTuning: () => any;
+ * }} deps
+ */
 function __createF352JobCapture({pe,Vt,__F341Workbench,__F352Session,xR,__f333Signature,__f352Clone,__f352Freeze,Zp,ph,__ForgeF33,__f3565PitchSemis,__f3565PitchSupport,sourceKey,readTuning}){
  const carrierCapture=__createForgeCarrierCapture({signature:__f333Signature,Grid:ph,buildPlan:__ForgeF33.buildCarrierSupportPlan,freeze:__f352Freeze});
+ /** @type {{ grid: any; revision: any; key: string } | null} */
  let signatureMemo=null;
+/** @param {any} state */
 function carrierSignature(state){if(!signatureMemo||signatureMemo.grid!==state.spectralData||signatureMemo.revision!==state.renderVersion)signatureMemo={grid:state.spectralData,revision:state.renderVersion,key:__f333Signature(state.spectralData)};return signatureMemo.key;}
+/** @param {any} [draft] */
 function effectiveRecipe(draft){const recipe=draft?.sound?.combination??__F352Session.export();return {...recipe,amount:recipe.enabled?recipe.amount:0};}
+/** @param {any} config */
 function phraseGridSignature(config){
   if(config?.params?.gestaltMode!=='phrase'||!config?.params?.phraseGridLock||config.params.phraseGridLock==='off')return null;
   const g=globalThis.__XenLiveGrid?.snapshot?.();
   return g?[config.params.phraseGridLock,g.tuning,g.mode,Math.round(g.rootHz||220),g.allowed]:[config.params.phraseGridLock,'default-12edo'];
 }
+/** @param {any} state @param {any} [draft] */
 function voiceSettings(state,draft){
   return draft?.sound?.cecilia??xR('vocal',state.carrierIntegralSynthLab?.readerSettings);
 }
+/** @param {any} [draft] */
 function phraseRequested(draft){
   return __forgeRichActive((draft?.config??__F341Workbench.getConfig()).params);
  }
  function selectionSpec(){return __ForgePassageImplant.snapshot().passageSource;}
+ /** @param {any} [draft] @param {any} [prepared] */
  function inputs(draft,prepared){
   const runtime=Vt.getSnapshot();
   const workbench=draft?.config??__F341Workbench.getConfig();
@@ -30,6 +57,7 @@ function phraseRequested(draft){
    passage
   };
  }
+ /** @param {any} state @param {any} draft @param {any} input @param {string} [sourceToken] */
  function keyFor(state,draft,input,sourceToken){
   const {runtime:r,config,passage}=input;
   const recipe=effectiveRecipe(draft),voice=recipe.amount>0?voiceSettings(state,draft):null;
@@ -41,6 +69,7 @@ function phraseRequested(draft){
    carrierSignature(state),readTuning(),state.spectralData.melodicCarrier??null,state.materialExport.bars,state.materialExport.bpm,state.materialExport.beatsPerBar,__F341Workbench.fingerprint(config),phraseGridSignature(config),recipe.amount>0?recipe:{amount:0},voice,
    phraseRequested(draft)?null:[r.model?.hybrid?.sourceGrains?.version,r.model?.bodyV3?.registerPolicy]]);
  }
+ /** @param {any} [state] @param {any} [draft] */
  function identity(state=pe.getState(),draft){return keyFor(state,draft,inputs(draft));}
  // Watching the choice uses a stable token while a saved Donor is decoded.
  // The actual PCM key is only used for readiness, synthesis and cache reuse.
@@ -53,6 +82,7 @@ function phraseRequested(draft){
    config:__F341Workbench.getConfig(),runtime:{},passage:null
   },token);
  }
+ /** @param {any} state @param {any} [draft] @param {any} [prepared] */
  function capture(state,draft,prepared){
   const input=inputs(draft,prepared),{runtime,passage}=input;
   const source=runtime.model?.hybrid?.sourceGrains??runtime.model?.hybrid;
@@ -82,7 +112,7 @@ function phraseRequested(draft){
    }
    const doc=state.spectralData.melodicCarrier;
    if(doc?.version==='melodic-carrier-v1'&&doc.durationBeats>0&&doc.rasterSignature===__f333Signature(state.spectralData)){
-    const phraseEntries=(doc.notes??[]).filter(n=>Number.isFinite(n.startBeat)&&(!n.gainCurve?.length||n.gainCurve.some(g=>g>0))).map(n=>n.startBeat/doc.durationBeats);
+    const phraseEntries=(doc.notes??[]).filter((/** @type {any} */ n)=>Number.isFinite(n.startBeat)&&(!n.gainCurve?.length||n.gainCurve.some((/** @type {number} */ g)=>g>0))).map((/** @type {any} */ n)=>n.startBeat/doc.durationBeats);
     nextPlan=Object.freeze({...nextPlan,phraseEntries:Object.freeze(phraseEntries)});
    }
    if(nextPlan!==support.plan)support=Object.freeze({...support,plan:nextPlan});
@@ -90,6 +120,7 @@ function phraseRequested(draft){
   return Object.freeze({key:keyFor(state,draft,input),donorKey,syntheticKey,support,model,config,cecilia,recipe,sampleRate,durationSec,
    manifest:__f352Freeze({schema:'xensonar-forge-result-v1',audioOrigin:recipe.amount===0?'SOURCE_ONLY':'SOURCE_PLUS_SYNTH',carrierKey,donorKey,syntheticKey,sourceRevision:runtime.sourceRevision,sourceName:passage?.label??runtime.source?.fileName??'',passageKey:passage?.key??null,sourceSelection:passage?[passage.startSec,passage.durationSec]:[runtime.source?.importStartSec,runtime.source?.importDurationSec],bars:state.materialExport.bars,bpm:state.materialExport.bpm,beatsPerBar:state.materialExport.beatsPerBar,config,cecilia,recipe})});
  }
+ /** @param {any} draft @param {() => void} check */
  async function preparePhrase(draft, check){
   if(!phraseRequested(draft))return null;
   const spec=selectionSpec();
@@ -103,3 +134,4 @@ function phraseRequested(draft){
  }
  return Object.freeze({identity,watchIdentity,capture,preparePhrase,phraseRequested});
 }
+

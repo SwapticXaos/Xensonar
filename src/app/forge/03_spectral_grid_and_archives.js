@@ -15,203 +15,34 @@ function Rt(e, t) {
   return (1 - Math.log(e / EM) / Math.log(cQ / EM)) * t;
 }
 /* xen-lazy:lab */
-function Aa(e, t = 0, n = 1) {
-  return Math.max(t, Math.min(n, e));
-}
-function uQ(e, t, n, r, a) {
-  if (t <= 0 || n <= 0) return 0;
-  const o = Aa(r, 0, t - 1),
-    i = Aa(a, 0, n - 1),
-    s = Math.floor(o),
-    l = Math.floor(i),
-    c = Math.min(t - 1, s + 1),
-    d = Math.min(n - 1, l + 1),
-    p = o - s,
-    f = i - l,
-    b = e[l * t + s] ?? 0,
-    g = e[l * t + c] ?? 0,
-    y = e[d * t + s] ?? 0,
-    x = e[d * t + c] ?? 0;
-  return b * (1 - p) * (1 - f) + g * p * (1 - f) + y * (1 - p) * f + x * p * f;
-}
-function OFe(e, t, n) {
-  const r = new Float32Array(t * n);
-  for (let a = 0; a < n; a++) {
-    const o = (a / Math.max(1, n - 1)) * (e.height - 1);
-    for (let i = 0; i < t; i++) {
-      const s = (i / Math.max(1, t - 1)) * (e.width - 1);
-      r[a * t + i] = uQ(e.data, e.width, e.height, s, o);
-    }
-  }
-  return r;
-}
-function Ik(e, t) {
-  const n = new Float32Array(t),
-    r = e.length;
-  if (r <= 0) return n;
-  for (let a = 0; a < t; a++) {
-    const o = (a / Math.max(1, t - 1)) * Math.max(0, r - 1),
-      i = Math.floor(o),
-      s = Math.min(r - 1, i + 1),
-      l = o - i,
-      c = e[i] ?? 0,
-      d = e[s] ?? 0;
-    n[a] = c + (d - c) * l;
-  }
-  return n;
-}
-function Yo(e) {
-  let t = 0;
-  for (let r = 0; r < e.length; r++) t = Math.max(t, e[r] ?? 0);
-  if (t <= 1e-6) return e;
-  const n = new Float32Array(e.length);
-  for (let r = 0; r < e.length; r++) n[r] = Aa(e[r] / t);
-  return n;
-}
-function _Fe(e, t, n, r = 1) {
-  let a = e;
-  for (let o = 0; o < r; o++) {
-    const i = new Float32Array(a.length);
-    for (let s = 0; s < n; s++)
-      for (let l = 0; l < t; l++) {
-        let c = 0,
-          d = 0;
-        for (let p = -1; p <= 1; p++)
-          for (let f = -1; f <= 1; f++) {
-            const b = Math.max(0, Math.min(t - 1, l + f)),
-              g = Math.max(0, Math.min(n - 1, s + p)),
-              y = f === 0 && p === 0 ? 4 : Math.abs(f) + Math.abs(p) === 2 ? 1 : 2;
-            ((c += (a[g * t + b] ?? 0) * y), (d += y));
-          }
-        i[s * t + l] = d > 0 ? c / d : 0;
-      }
-    a = i;
-  }
-  return a;
-}
-function dQ(e, t = 1536, n = 384) {
-  const r = e.analysisCache;
-  if (!r) throw new Error("Canonical bundle requires source.analysisCache");
-  const a = OFe(r, t, n),
-    o = Ik(r.transientEnvelope, t),
-    i = Ik(e.waveformPreview, t),
-    s = Ik(e.stereoWidthPreview, t),
-    l = new Float32Array(t * n),
-    c = new Float32Array(t * n),
-    d = new Float32Array(t * n),
-    p = new Float32Array(t * n),
-    f = new Float32Array(t * n),
-    b = new Float32Array(t * n),
-    g = new Float32Array(t * n),
-    y = new Float32Array(t * n),
-    x = new Float32Array(t * n),
-    A = new Float32Array(t),
-    M = new Float32Array(t);
-  for (let v = 0; v < t; v++) {
-    let w = 0,
-      R = 0,
-      k = 0;
-    const I = o[v] ?? 0,
-      E = i[v] ?? 0,
-      F = s[v] ?? 0;
-    for (let L = 0; L < n; L++) {
-      const B = L * t + v,
-        O = a[B] ?? 0,
-        T = v > 0 ? (a[B - 1] ?? O) : O,
-        _ = v < t - 1 ? (a[B + 1] ?? O) : O,
-        G = L > 0 ? (a[B - t] ?? O) : O,
-        j = L < n - 1 ? (a[B + t] ?? O) : O,
-        N = L / Math.max(1, n - 1),
-        W = 1 - N,
-        V = N,
-        U = 1 - Math.abs(N - 0.5) * 2,
-        H = Math.abs(O - T) * 0.72 + Math.abs(_ - O) * 0.72,
-        q = Math.abs(O - G) * 0.5 + Math.abs(j - O) * 0.5,
-        K = Math.max(0, O - (G + j) * 0.5),
-        Y = 1 - Aa(q * 1.45),
-        J = 1 - Aa(H * 1.25);
-      ((l[B] = Aa(O * (0.18 + I * 1.24 + E * 0.18) + H * 0.48)),
-        (c[B] = Aa(O * (0.28 + W * 0.22 + Y * 0.78 + J * 0.28) + K * 0.42 - I * 0.08)),
-        (d[B] = Aa(O * (0.18 + V * 0.18) + H * 0.74 + q * 0.52 + I * 0.14)),
-        (p[B] = Aa(Math.pow(Aa(K * 1.08 + Math.max(H, q) * 1.34, 0, 1), 0.88))),
-        (b[B] = Aa(O * (0.16 + W * 1.08) + E * 0.18 - V * 0.08)),
-        (g[B] = Aa(O * (0.1 + V * 1.1) + q * 0.22 + H * 0.1)),
-        (y[B] = Aa(O * (0.18 + F * 0.92) * (0.55 + U * 0.25 + V * 0.2))),
-        (x[B] = Aa(O * (0.2 + I * 0.92 + E * 0.28) + H * 0.18 + W * E * 0.22)),
-        (f[B] = Aa(
-          O * 0.28 +
-            c[B] * 0.16 +
-            l[B] * 0.15 +
-            p[B] * 0.12 +
-            b[B] * 0.11 +
-            g[B] * 0.07 +
-            y[B] * 0.06 +
-            x[B] * 0.08 +
-            d[B] * 0.05
-        )),
-        (A[v] += Math.abs(O - w)),
-        (w = O),
-        (R += O),
-        (k += O * W));
-    }
-    ((M[v] = R > 1e-6 ? k / R : 0), (A[v] = Aa(A[v])));
-  }
-  return {
-    source: e,
-    width: t,
-    height: n,
-    energy: Yo(a),
-    transient: Yo(l),
-    harmonic: Yo(c),
-    noise: Yo(d),
-    contour: Yo(p),
-    synesthetic: Yo(_Fe(f, t, n, 1)),
-    lowBand: Yo(b),
-    air: Yo(g),
-    stereo: Yo(y),
-    pulse: Yo(x),
-    flux: Yo(A),
-    centroid: Yo(M),
-    waveform: Yo(i),
-    stereoEnvelope: Yo(s)
-  };
-}
-function gE(e, t) {
-  switch (t) {
-    case "energy":
-      return e.energy;
-    case "transient":
-      return e.transient;
-    case "harmonic":
-      return e.harmonic;
-    case "noise":
-      return e.noise;
-    case "contour":
-      return e.contour;
-    case "lowBand":
-      return e.lowBand;
-    case "air":
-      return e.air;
-    case "stereo":
-      return e.stereo;
-    case "pulse":
-      return e.pulse;
-    case "synesthetic":
-    default:
-      return e.synesthetic;
-  }
-}
+// TS-MOD-20: Spectral resampling, 10-layer feature extraction, procedural stamp
+// painting primitives, and stamp taxonomy live in src/ts/runtime/spectralGridRaster.ts
+// (__XenTs_spectralGridRaster). EM/cQ/hs/Rt above stay inline for standalone VM tests.
+const {
+    clampSpectralUnit: Aa,
+    blurGrid3x3: _Fe,
+    selectSpectralFeatureLayer: gE
+  } = __XenTs_spectralGridRaster,
+  uQ = __XenTs_spectralGridRaster.sampleBilinear2D,
+  dQ = __XenTs_spectralGridRaster.buildSpectralFeatureLayers;
 /* xen-lazy:canonical */
-function zFe(e, t, n, r) {
-  const a = gE(e, t);
-  if (!n || n === "none" || r <= 0) return a;
-  const o = gE(e, n),
-    i = new Float32Array(a.length),
-    s = Aa(r, 0, 1),
-    l = 1 - s;
-  for (let c = 0; c < i.length; c++) i[c] = Aa((a[c] ?? 0) * l + (o[c] ?? 0) * s);
-  return i;
-}
+const {
+  blendSpectralFeatureLayers: zFe,
+  createSpectralRaster: jt,
+  clampSpectralRange: dc,
+  createSeededLcg: mQ,
+  stampRasterPixel: FM,
+  paintGaussianSpot: gR,
+  paintSpectralStroke: Ba,
+  paintOddHarmonicSeriesStroke: pQ,
+  paintFrequencyBandStroke: $a,
+  paintScatterCloud: sr,
+  paintDiamondWash: hQ,
+  paintVibratoRibbon: TM,
+  paintModulatedGlissando: zn
+} = __XenTs_spectralGridRaster;
+const sn = __XenTs_spectralGridRaster.paintHarmonicSeriesStroke,
+  GFe = __XenTs_spectralGridRaster.enrichStampPreset;
 function iS(e, t, n, r) {
   const a = zFe(e, t, n, r),
     o = new ph(e.width, e.height);
@@ -233,245 +64,6 @@ function iS(e, t, n, r) {
     }
   }
   return o;
-}
-function jt(e, t, n = 0.5) {
-  return {
-    data: new Float32Array(e * t),
-    grainData: new Float32Array(e * t).fill(n),
-    width: e,
-    height: t
-  };
-}
-function dc(e, t, n) {
-  return Math.max(t, Math.min(n, e));
-}
-function mQ(e) {
-  let t = e >>> 0;
-  return () => ((t = (t * 1664525 + 1013904223) >>> 0), t / 4294967296);
-}
-function FM(e, t, n, r, a) {
-  const o = Math.round(t),
-    i = Math.round(n);
-  if (o < 0 || o >= e.width || i < 0 || i >= e.height) return;
-  const s = i * e.width + o;
-  ((e.data[s] = dc(e.data[s] + r, 0, 1)),
-    (e.grainData[s] = dc(e.grainData[s] * 0.75 + a * 0.25, 0, 1)));
-}
-function gR(e, t, n, r, a, o, i) {
-  const s = Math.ceil(r),
-    l = Math.ceil(a);
-  for (let c = -l; c <= l; c++)
-    for (let d = -s; d <= s; d++) {
-      const p = d / Math.max(1, r),
-        f = c / Math.max(1, a),
-        b = p * p + f * f;
-      if (b > 1) continue;
-      const g = Math.exp(-b * 2.4);
-      FM(e, t + d, n + c, o * g, i);
-    }
-}
-function Ba(e, t, n, r, a, o, i, s, l) {
-  const c = r - t,
-    d = a - n,
-    p = Math.max(1, Math.ceil(Math.max(Math.abs(c), Math.abs(d))));
-  for (let f = 0; f <= p; f++) {
-    const b = f / p,
-      g = t + c * b,
-      y = n + d * b,
-      x = Math.sin(b * Math.PI) * 0.25 + 0.75;
-    gR(e, g, y, o, i, s * x, l);
-  }
-}
-function sn(e, t, n, r, a, o, i = 0.9, s = 0.7, l = 1.3) {
-  for (let c = 1; c <= o; c++) {
-    const d = r * c,
-      p = a * c;
-    if (d > 19500 && p > 19500) break;
-    const f = Rt(dc(d, 20, 19500), e.height),
-      b = Rt(dc(p, 20, 19500), e.height),
-      g = i * Math.pow(0.58, c - 1),
-      y = 1.1 + c * 0.3;
-    Ba(e, t, f, n, b, l, y, g, Math.max(0.08, s - (c - 1) * 0.05));
-  }
-}
-function pQ(e, t, n, r, a, o, i = 0.9, s = 0.65, l = 1.1) {
-  for (let c = 0; c < o; c++) {
-    const d = c * 2 + 1,
-      p = r * d,
-      f = a * d;
-    if (p > 19500 && f > 19500) break;
-    const b = Rt(dc(p, 20, 19500), e.height),
-      g = Rt(dc(f, 20, 19500), e.height),
-      y = i * Math.pow(0.67, c),
-      x = 1 + c * 0.45;
-    Ba(e, t, b, n, g, l, x, y, Math.max(0.08, s - c * 0.05));
-  }
-}
-function $a(e, t, n, r, a, o, i, s) {
-  const l = Rt(dc(r, 20, 19500), e.height),
-    c = Rt(dc(a, 20, 19500), e.height);
-  Ba(e, t, l, n, c, 2.4, o, i, s);
-}
-function sr(e, t, n, r, a, o, i, s, l, c) {
-  const d = mQ(c);
-  for (let p = 0; p < o; p++) {
-    const f = d() * Math.PI * 2,
-      b = Math.sqrt(d()),
-      g = t + Math.cos(f) * r * b,
-      y = n + Math.sin(f) * a * b,
-      x = i * (0.4 + d() * 0.6),
-      A = s + d() * (l - s);
-    gR(e, g, y, 0.7 + d() * 1.4, 0.9 + d() * 3.2, x, A);
-  }
-}
-function hQ(e, t, n, r, a, o, i) {
-  for (let s = Math.floor(t - r); s <= Math.ceil(t + r); s++) {
-    const c = 1 - Math.abs(s - t) / Math.max(1, r);
-    if (c <= 0) continue;
-    const d = a * c;
-    for (let p = Math.floor(n - d); p <= Math.ceil(n + d); p++) {
-      const b = 1 - Math.abs(p - n) / Math.max(1, d),
-        g = o * Math.pow(Math.max(0, c * b), 0.8);
-      FM(e, s, p, g * 0.11, i);
-    }
-  }
-}
-function TM(e, t, n, r, a, o, i, s) {
-  for (let l = t; l <= n; l += r) {
-    const c = (l - t) / Math.max(1, n - t),
-      d = a + Math.sin(c * Math.PI * 4) * o,
-      p = Rt(dc(d, 30, 18e3), e.height);
-    gR(e, l, p, 1.4, 7.5, i, s);
-  }
-}
-function zn(e, t, n, r, a, o, i, s, l, c) {
-  const d = Math.max(8, Math.round(n - t));
-  let p = t,
-    f = Rt(r, e.height);
-  for (let b = 1; b <= d; b++) {
-    const g = b / d,
-      y = t + (n - t) * g,
-      x = r + (a - r) * g,
-      A = Math.sin(g * Math.PI * 2 * i) * o,
-      M = Rt(dc(x + A, 20, 19500), e.height);
-    (Ba(e, p, f, y, M, 1.1, c, s, l), (p = y), (f = M));
-  }
-}
-function jFe(e) {
-  const n = {
-      melodic: {
-        previewColor: "#7dd3fc",
-        spectralRole: "pitched-decay",
-        pitched: !0,
-        percussive: !1,
-        decayType: "medium",
-        recommendedRenderModes: ["additive", "ifft"],
-        defaultSize: 18,
-        defaultIntensity: 0.52
-      },
-      harmonic: {
-        previewColor: "#a78bfa",
-        spectralRole: "harmonic-body",
-        pitched: !0,
-        percussive: !1,
-        decayType: "long",
-        recommendedRenderModes: ["additive", "ifft"],
-        defaultSize: 24,
-        defaultIntensity: 0.46
-      },
-      vocal: {
-        previewColor: "#f9a8d4",
-        spectralRole: "formant-motion",
-        pitched: !0,
-        percussive: !1,
-        decayType: "bloom",
-        recommendedRenderModes: ["ifft", "granular"],
-        defaultSize: 22,
-        defaultIntensity: 0.5
-      },
-      attack: {
-        previewColor: "#fbbf24",
-        spectralRole: "percussive-decay",
-        pitched: !1,
-        percussive: !0,
-        decayType: "short",
-        recommendedRenderModes: ["granular", "ifft"],
-        defaultSize: 14,
-        defaultIntensity: 0.62
-      },
-      texture: {
-        previewColor: "#67e8f9",
-        spectralRole: "texture-noise",
-        pitched: !1,
-        percussive: !1,
-        decayType: "medium",
-        recommendedRenderModes: ["granular", "ifft"],
-        defaultSize: 28,
-        defaultIntensity: 0.42
-      },
-      transform: {
-        previewColor: "#c4b5fd",
-        spectralRole: "transform-shape",
-        pitched: !1,
-        percussive: !1,
-        decayType: "none",
-        recommendedRenderModes: ["ifft", "granular"],
-        defaultSize: 24,
-        defaultIntensity: 0.48
-      },
-      legacy: {
-        previewColor: "#f59e0b",
-        spectralRole: "legacy-reference",
-        pitched: !1,
-        percussive: !1,
-        decayType: "medium",
-        recommendedRenderModes: ["additive", "ifft"],
-        defaultSize: 22,
-        defaultIntensity: 0.5
-      }
-    }[e.category],
-    r = e.name.toLowerCase(),
-    a = new Set();
-  (n.pitched && a.add("pitched"),
-    n.percussive && a.add("percussive"),
-    e.category === "texture" && a.add("texture"),
-    e.category === "vocal" && a.add("formant"),
-    (r.includes("bell") ||
-      r.includes("gamelan") ||
-      r.includes("plate") ||
-      r.includes("glass") ||
-      r.includes("metal")) &&
-      a.add("metal"),
-    (r.includes("kick") ||
-      r.includes("snare") ||
-      r.includes("hat") ||
-      r.includes("clap") ||
-      r.includes("rim") ||
-      r.includes("tom")) &&
-      a.add("drum"),
-    (r.includes("vowel") ||
-      r.includes("reed") ||
-      r.includes("jaw harp") ||
-      r.includes("jaw-harp")) &&
-      a.add("vocalish"),
-    (r.includes("kalimba") ||
-      r.includes("tine") ||
-      r.includes("piano") ||
-      r.includes("vibra") ||
-      r.includes("tubular") ||
-      r.includes("handpan")) &&
-      a.add("decay"),
-    e.legacy && a.add("legacy"));
-  let o = n.decayType;
-  return (
-    (r.includes("bloom") || r.includes("sweep")) && (o = "bloom"),
-    (r.includes("wash") || r.includes("shimmer")) && (o = "long"),
-    (r.includes("click") || r.includes("rim") || r.includes("needle")) && (o = "short"),
-    { ...n, decayType: o, tags: Array.from(a), notes: e.description }
-  );
-}
-function GFe(e) {
-  return { ...e, ...jFe(e) };
 }
 function VFe() {
   const e = jt(240, 256, 0.62),
@@ -1382,125 +974,42 @@ const qTe = [
     tags: [...e.tags],
     recommendedRenderModes: [...e.recommendedRenderModes],
     stamp: PM(e.stamp)
-  })),
-  fQ = (e) => {
-    if (((e = Math.max(0, Math.min(1, e))), e < 0.01)) return [0, 0, 0];
-    if (e < 0.25) {
-      const n = e / 0.25;
-      return [Math.round(Yr(10, 90, n)), Math.round(Yr(0, 20, n)), Math.round(Yr(20, 100, n))];
-    }
-    if (e < 0.5) {
-      const n = (e - 0.25) / 0.25;
-      return [Math.round(Yr(90, 200, n)), Math.round(Yr(20, 50, n)), Math.round(Yr(100, 100, n))];
-    }
-    if (e < 0.75) {
-      const n = (e - 0.5) / 0.25;
-      return [Math.round(Yr(200, 250, n)), Math.round(Yr(50, 140, n)), Math.round(Yr(100, 40, n))];
-    }
-    const t = (e - 0.75) / 0.25;
-    return [Math.round(Yr(250, 255, t)), Math.round(Yr(140, 255, t)), Math.round(Yr(40, 100, t))];
-  },
-  KTe = (e) => {
-    if (((e = Math.max(0, Math.min(1, e))), e < 0.01)) return [0, 0, 0];
-    if (e < 0.33) {
-      const n = e / 0.33;
-      return [Math.round(255 * n), 0, 0];
-    }
-    if (e < 0.66) {
-      const n = (e - 0.33) / 0.33;
-      return [255, Math.round(255 * n), 0];
-    }
-    const t = (e - 0.66) / 0.34;
-    return [255, 255, Math.round(255 * t)];
-  },
-  $Te = (e) => {
-    if (((e = Math.max(0, Math.min(1, e))), e < 0.01)) return [0, 0, 0];
-    if (e < 0.33) {
-      const n = e / 0.33;
-      return [0, 0, Math.round(Yr(30, 150, n))];
-    }
-    if (e < 0.66) {
-      const n = (e - 0.33) / 0.33;
-      return [0, Math.round(Yr(30, 200, n)), Math.round(Yr(150, 255, n))];
-    }
-    const t = (e - 0.66) / 0.34;
-    return [Math.round(Yr(50, 255, t)), Math.round(Yr(200, 255, t)), 255];
-  },
-  XTe = (e) => (
-    (e = Math.max(0, Math.min(1, e))),
-    e < 0.01
-      ? [0, 0, 0]
-      : [
-          Math.round(Yr(0, 100, e)),
-          Math.round(Yr(20, 255, Math.pow(e, 0.7))),
-          Math.round(Yr(0, 80, e))
-        ]
-  ),
-  YTe = (e) => {
-    if (((e = Math.max(0, Math.min(1, e))), e < 0.01)) return [0, 0, 0];
-    const t = (1 - e) * 270;
-    return JTe(t, 100, Math.round(Yr(20, 55, e)));
-  };
-function Yr(e, t, n) {
-  return e + (t - e) * n;
-}
-function JTe(e, t, n) {
-  ((e /= 360), (t /= 100), (n /= 100));
-  let r, a, o;
-  if (t === 0) r = a = o = n;
-  else {
-    const i = (c, d, p) => (
-        p < 0 && (p += 1),
-        p > 1 && (p -= 1),
-        p < 0.16666666666666666
-          ? c + (d - c) * 6 * p
-          : p < 0.5
-            ? d
-            : p < 0.6666666666666666
-              ? c + (d - c) * (0.6666666666666666 - p) * 6
-              : c
-      ),
-      s = n < 0.5 ? n * (1 + t) : n + t - n * t,
-      l = 2 * n - s;
-    ((r = i(l, s, e + 1 / 3)), (a = i(l, s, e)), (o = i(l, s, e - 1 / 3)));
-  }
-  return [Math.round(r * 255), Math.round(a * 255), Math.round(o * 255)];
-}
-const xO = { magma: fQ, hot: KTe, ice: $Te, phosphor: XTe, rainbow: YTe };
-function bE(e) {
-  const t = new Uint8Array(768);
-  for (let n = 0; n < 256; n++) {
-    const [r, a, o] = e(n / 255);
-    ((t[n * 3] = r), (t[n * 3 + 1] = a), (t[n * 3 + 2] = o));
-  }
-  return t;
-}
+  }));
+// TS-MOD-23: Spectrogram palettes, LUT builder, Forge material helpers, archive codec & identity keys
+// live in src/ts/runtime/spectralArchiveCodec.ts (__XenTs_spectralArchiveCodec).
+const {
+  magmaPalette: fQ,
+  SPECTROGRAM_PALETTES: xO,
+  buildPaletteLut: bE,
+  sanitizeForgeMaterialName: Wp,
+  hasValidMonoAudioSource: bR,
+  cloneSpectralStampGrid: yR,
+  encodeFloat32Base64: Ri,
+  decodeFloat32Base64: Ci,
+  serializeAnalysisCache: bQ,
+  deserializeAnalysisCache: yQ,
+  serializeSyntheticForgeWorkspace: rLe,
+  validateSavedWorkspacesEnvelope: sLe,
+  validateCurrentWorkspaceEnvelope: lLe,
+  planWorkspaceRecordImport: cLe,
+  archiveJsonReplacer: pLe,
+  formatOptionalFixed: dp,
+  normalizeLookupKey: mp,
+  buildMaterialIdentityKey: wQ,
+  buildMaterialRowIdentityKey: xLe,
+  buildMaterialArchiveIdentityKey: MLe,
+  buildSampleIdentityKey: LQ,
+  buildSampleDedupKey: _Le,
+  buildArchivedSampleIdentityKey: zLe,
+  normalizeProjectNameKey: CO,
+} = __XenTs_spectralArchiveCodec;
+const SR = mp,
+  ky = dp;
 bE(fQ);
 /* xen-lazy:canonical */
-function Wp(e) {
-  return (
-    e
-      .trim()
-      .replace(/[\/:*?"<>|]/g, "-")
-      .slice(0, 80) || "canonical-forge-material"
-  );
-}
 function ZTe(e = 1536, t = 384) {
   return new ph(e, t);
 }
-function eLe(e) {
-  return e
-    ? { ...e, importStartSec: 0, importDurationSec: Math.max(0.05, e.originalDuration) }
-    : null;
-}
-function bR(e) {
-  return !!e && e.monoSamples.length > 0 && e.sampleRate > 0;
-}
-function yR(e) {
-  return e
-    ? { width: e.width, height: e.height, data: e.data.slice(), grainData: e.grainData.slice() }
-    : null;
-}
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
@@ -1508,345 +1017,10 @@ function yR(e) {
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-const yE = "xensonar:spectral-forge-package-workspace-restored";
-function Ri(e) {
-  if (!e) return null;
-  const t = new Uint8Array(e.byteLength);
-  return (
-    t.set(new Uint8Array(e.buffer, e.byteOffset, e.byteLength)),
-    { encoding: "f32-base64-v1", length: e.length, dataBase64: Sw(t.buffer) }
-  );
-}
-function Ci(e) {
-  if (!vt(e) || e.encoding !== "f32-base64-v1" || typeof e.dataBase64 != "string") return null;
-  const t = window.atob(e.dataBase64),
-    n = new Uint8Array(t.length);
-  for (let i = 0; i < t.length; i += 1) n[i] = t.charCodeAt(i);
-  const r =
-      typeof e.length == "number" && Number.isFinite(e.length)
-        ? Math.max(0, Math.floor(e.length))
-        : Math.floor(n.byteLength / 4),
-    a = Math.floor(n.byteLength / 4);
-  return new Float32Array(n.buffer, 0, Math.min(r, a)).slice();
-}
-function bQ(e) {
-  if (e)
-    return {
-      width: e.width,
-      height: e.height,
-      data: Ri(e.data),
-      transientEnvelope: Ri(e.transientEnvelope)
-    };
-}
-function yQ(e) {
-  if (!vt(e)) return;
-  const t = Ci(e.data),
-    n = Ci(e.transientEnvelope);
-  if (!(!t || !n))
-    return {
-      width: typeof e.width == "number" ? e.width : 0,
-      height: typeof e.height == "number" ? e.height : 0,
-      data: t,
-      transientEnvelope: n
-    };
-}
-function SE(e) {
-  return e
-    ? {
-        kind: "audio",
-        fileName: e.fileName,
-        projectionReadMode: e.projectionReadMode,
-        monoSamples: Ri(e.monoSamples),
-        leftSamples: Ri(e.leftSamples),
-        rightSamples: Ri(e.rightSamples),
-        midSamples: Ri(e.midSamples),
-        sideSamples: Ri(e.sideSamples),
-        sampleRate: e.sampleRate,
-        originalDuration: e.originalDuration,
-        channelCount: e.channelCount,
-        importStartSec: e.importStartSec,
-        importDurationSec: e.importDurationSec,
-        waveformPreview: Ri(e.waveformPreview),
-        stereoWidthPreview: Ri(e.stereoWidthPreview),
-        analysisCache: bQ(e.analysisCache)
-      }
-    : null;
-}
-function vE(e) {
-  if (!vt(e) || e.kind !== "audio") return null;
-  const t = Ci(e.monoSamples),
-    n = Ci(e.leftSamples),
-    r = Ci(e.rightSamples),
-    a = Ci(e.midSamples),
-    o = Ci(e.sideSamples),
-    i = Ci(e.waveformPreview),
-    s = Ci(e.stereoWidthPreview);
-  return !t || !n || !r || !a || !o || !i || !s
-    ? null
-    : {
-        kind: "audio",
-        fileName: typeof e.fileName == "string" ? e.fileName : "imported-audio",
-        projectionReadMode:
-          e.projectionReadMode === "legacy" ||
-          e.projectionReadMode === "transient" ||
-          e.projectionReadMode === "hybrid"
-            ? e.projectionReadMode
-            : void 0,
-        monoSamples: t,
-        leftSamples: n,
-        rightSamples: r,
-        midSamples: a,
-        sideSamples: o,
-        sampleRate: typeof e.sampleRate == "number" ? e.sampleRate : 44100,
-        originalDuration: typeof e.originalDuration == "number" ? e.originalDuration : 0,
-        channelCount: typeof e.channelCount == "number" ? e.channelCount : 1,
-        importStartSec: typeof e.importStartSec == "number" ? e.importStartSec : 0,
-        importDurationSec: typeof e.importDurationSec == "number" ? e.importDurationSec : 0,
-        waveformPreview: i,
-        stereoWidthPreview: s,
-        analysisCache: yQ(e.analysisCache)
-      };
-}
-function SQ(e) {
-  return e
-    ? { width: e.width, height: e.height, data: Ri(e.data), grainData: Ri(e.grainData) }
-    : null;
-}
-function vQ(e) {
-  if (!vt(e)) return null;
-  const t = Ci(e.data),
-    n = Ci(e.grainData);
-  return !t || !n
-    ? null
-    : {
-        width: typeof e.width == "number" ? e.width : 0,
-        height: typeof e.height == "number" ? e.height : 0,
-        data: t,
-        grainData: n
-      };
-}
-function nLe(e, t) {
-  return !e || !t
-    ? !1
-    : e.monoSamples === t.monoSamples &&
-        e.leftSamples === t.leftSamples &&
-        e.rightSamples === t.rightSamples &&
-        e.midSamples === t.midSamples &&
-        e.sideSamples === t.sideSamples &&
-        e.waveformPreview === t.waveformPreview &&
-        e.stereoWidthPreview === t.stereoWidthPreview;
-}
-function rLe(e) {
-  if (!e) return null;
-  const {
-      rawSourceAsset: t,
-      sourceAsset: n,
-      bundle: r,
-      spectralSnapshot: a,
-      stampData: o,
-      ...i
-    } = e,
-    s = SE(t);
-  let l = null;
-  return (
-    n &&
-      (t && nLe(t, n)
-        ? (l = {
-            mode: "shared-raw",
-            fileName: n.fileName,
-            projectionReadMode: n.projectionReadMode,
-            sampleRate: n.sampleRate,
-            originalDuration: n.originalDuration,
-            channelCount: n.channelCount,
-            importStartSec: n.importStartSec,
-            importDurationSec: n.importDurationSec,
-            analysisCache: bQ(n.analysisCache)
-          })
-        : (l = { mode: "full", asset: SE(n) })),
-    {
-      schemaVersion: 1,
-      session: i,
-      rawSourceAsset: s,
-      sourceAsset: l,
-      spectralSnapshot: Ri(a),
-      stampData: SQ(o)
-    }
-  );
-}
-function aLe(e) {
-  if (!vt(e) || e.schemaVersion !== 1 || !vt(e.session)) return null;
-  const t = vE(e.rawSourceAsset);
-  let n = null;
-  vt(e.sourceAsset) && e.sourceAsset.mode === "shared-raw" && t
-    ? (n = {
-        ...t,
-        fileName: typeof e.sourceAsset.fileName == "string" ? e.sourceAsset.fileName : t.fileName,
-        projectionReadMode:
-          e.sourceAsset.projectionReadMode === "legacy" ||
-          e.sourceAsset.projectionReadMode === "transient" ||
-          e.sourceAsset.projectionReadMode === "hybrid"
-            ? e.sourceAsset.projectionReadMode
-            : t.projectionReadMode,
-        sampleRate:
-          typeof e.sourceAsset.sampleRate == "number" ? e.sourceAsset.sampleRate : t.sampleRate,
-        originalDuration:
-          typeof e.sourceAsset.originalDuration == "number"
-            ? e.sourceAsset.originalDuration
-            : t.originalDuration,
-        channelCount:
-          typeof e.sourceAsset.channelCount == "number"
-            ? e.sourceAsset.channelCount
-            : t.channelCount,
-        importStartSec:
-          typeof e.sourceAsset.importStartSec == "number"
-            ? e.sourceAsset.importStartSec
-            : t.importStartSec,
-        importDurationSec:
-          typeof e.sourceAsset.importDurationSec == "number"
-            ? e.sourceAsset.importDurationSec
-            : t.importDurationSec,
-        analysisCache: yQ(e.sourceAsset.analysisCache)
-      })
-    : vt(e.sourceAsset) && e.sourceAsset.mode === "full" && (n = vE(e.sourceAsset.asset));
-  const r = Ci(e.spectralSnapshot),
-    a = vQ(e.stampData),
-    o = n?.analysisCache ? dQ(n) : null;
-  return {
-    ...e.session,
-    rawSourceAsset: t ?? eLe(n),
-    sourceAsset: n,
-    bundle: o,
-    spectralSnapshot: r,
-    stampData: yR(a)
-  };
-}
-function oLe(e) {
-  const { snapshot: t, ...n } = e,
-    { sourceAsset: r, spectralSnapshot: a, stampData: o, ...i } = t;
-  return {
-    ...n,
-    snapshot: {
-      ...__ForgeProjectSnapshot.encode(i),
-      sourceAsset: SE(r),
-      spectralSnapshot: Ri(a),
-      stampData: SQ(o)
-    }
-  };
-}
-function iLe(e) {
-  if (!vt(e) || !vt(e.snapshot)) return null;
-  const t = e.snapshot,
-    n = vE(t.sourceAsset),
-    r = Ci(t.spectralSnapshot),
-    a = vQ(t.stampData),
-    { sourceAsset: o, spectralSnapshot: i, stampData: s, ...l } = t;
-  return typeof e.id != "string" || typeof e.name != "string"
-    ? null
-    : {
-        id: e.id,
-        name: e.name,
-        createdAt: typeof e.createdAt == "number" ? e.createdAt : Date.now(),
-        updatedAt: typeof e.updatedAt == "number" ? e.updatedAt : Date.now(),
-        bpm: typeof e.bpm == "number" ? e.bpm : 108,
-        bars: typeof e.bars == "number" ? e.bars : 1,
-        activeTool: e.activeTool,
-        hasSourceAudio: !!n,
-        sourceDurationSec: n?.originalDuration ?? null,
-        snapshot: {
-          ...__ForgeProjectSnapshot.decode(l),
-          sourceAsset: n,
-          spectralSnapshot: r,
-          stampData: a
-        }
-      };
-}
-function sLe(e) {
-  return !vt(e) || e.schemaVersion !== 1 || !Array.isArray(e.projects)
-    ? null
-    : { schemaVersion: 1, projects: e.projects.filter(vt) };
-}
-function lLe(e) {
-  return !vt(e) || e.schemaVersion !== 1 || !vt(e.session) ? null : e;
-}
-function cLe(e) {
-  const { current: t, incoming: n, mode: r } = e;
-  if (r === "replace")
-    return {
-      records: n,
-      result: { present: !0, importedCount: n.length, skippedCount: 0, replacedCount: t.length }
-    };
-  const a = new Map(t.map((l) => [l.id, l]));
-  let o = 0,
-    i = 0,
-    s = 0;
-  for (const l of n) {
-    const c = a.get(l.id);
-    if (r === "merge" && c) {
-      i += 1;
-      continue;
-    }
-    (c ? (s += 1) : (o += 1), a.set(l.id, l));
-  }
-  return {
-    records: Array.from(a.values()),
-    result: { present: !0, importedCount: o, skippedCount: i, replacedCount: s }
-  };
-}
-const Fk = 16384,
-  uLe = 1024;
-function dLe(e) {
-  return ArrayBuffer.isView(e) && !(e instanceof DataView);
-}
-function mLe(e, t) {
-  const n = Math.min(Math.max(0, e.length), t),
-    r = [];
-  for (let a = 0; a < n; a += 1) {
-    const o = Number(e[a]);
-    r.push(Number.isFinite(o) ? o : 0);
-  }
-  return r;
-}
-function pLe(e, t) {
-  if (t instanceof ArrayBuffer)
-    return {
-      xensonarArchiveOmittedBinary: !0,
-      format: "arraybuffer-metadata",
-      byteLength: t.byteLength
-    };
-  if (t instanceof DataView)
-    return {
-      xensonarArchiveOmittedBinary: !0,
-      format: "dataview-metadata",
-      byteLength: t.byteLength
-    };
-  if (dLe(t)) {
-    const n = typeof t.length == "number" ? t.length : Math.floor(t.byteLength / 4),
-      r = Math.min(uLe, n);
-    return {
-      xensonarArchiveOmittedTypedArray: !0,
-      format: "typed-array-metadata",
-      type: t.constructor?.name ?? "TypedArray",
-      length: n,
-      byteLength: t.byteLength,
-      preview: mLe(t, r)
-    };
-  }
-  if (Array.isArray(t) && t.length > Fk) {
-    let n = !0;
-    for (let r = 0; r < Math.min(t.length, Fk + 1); r += 1)
-      if (typeof t[r] != "number") {
-        n = !1;
-        break;
-      }
-    if (n)
-      return {
-        xensonarArchiveTruncatedNumberArray: !0,
-        originalLength: t.length,
-        values: t.slice(0, Fk)
-      };
-  }
-  return t;
-}
+const yE = "xensonar:spectral-forge-package-workspace-restored",
+  aLe = (e) => __XenTs_spectralArchiveCodec.deserializeSyntheticForgeWorkspace(e, dQ),
+  oLe = (e) => __XenTs_spectralArchiveCodec.encodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot),
+  iLe = (e) => __XenTs_spectralArchiveCodec.decodeSyntheticForgeProjectRecord(e, __ForgeProjectSnapshot);
 function AQ(e) {
   const parts = [];
   __XenPackageExportStreamP315.write(parts, e, pLe);
@@ -2271,43 +1445,6 @@ function wO(e, t, n) {
 function ALe() {
   return wS("mat");
 }
-function dp(e, t) {
-  return e == null || !Number.isFinite(e) ? "null" : Number(e).toFixed(t);
-}
-function mp(e) {
-  return (e ?? "").trim().toLocaleLowerCase();
-}
-function wQ(e) {
-  return [
-    mp(e.name),
-    e.role,
-    String(e.sizeBytes ?? 0),
-    dp(e.durationSec, 4),
-    dp(e.bpm, 3),
-    String(e.bars ?? 0),
-    String(e.guideSegments ?? 0),
-    (e.guideMarkers ?? []).map((t) => dp(t, 4)).join(","),
-    dp(e.loopStartSec, 4),
-    dp(e.loopEndSec, 4),
-    dp(e.rootHz, 3),
-    e.sourceVersion ?? "",
-    e.renderMode ?? "",
-    dp(e.intendedLoopDurationSec, 4),
-    e.rootFollowPreferred ? "root-follow-preferred" : "root-follow-neutral",
-    mp(e.workspaceOrigin),
-    mp(e.rootFollowGranularProfile),
-    mp(e.spectralGranularBridge),
-    mp(e.audioPaintImportDetailJson),
-    mp(e.audioIdentityKey),
-    mp(e.audioIdentitySource)
-  ].join("|");
-}
-function xLe(e) {
-  return wQ({ ...e, sizeBytes: e.blob.size });
-}
-function MLe(e) {
-  return wQ(e);
-}
 async function wLe(e) {
   const t = Sw(await e.blob.arrayBuffer());
   return al(
@@ -2587,39 +1724,6 @@ function YS(e) {
 function TQ(e, t) {
   return W6(e, t, { fallbackLabel: "Imported Project" });
 }
-function SR(e) {
-  return (e ?? "").trim().toLocaleLowerCase();
-}
-function ky(e, t) {
-  return e == null || !Number.isFinite(e) ? "null" : e.toFixed(t);
-}
-function LQ(e) {
-  return [
-    SR(e.name),
-    String(e.sizeBytes ?? 0),
-    ky(e.durationSec, 4),
-    ky(e.baseHz, 3),
-    e.baseHzSource ?? "",
-    e.tempoPitchLinked === !1 ? "tempo-free" : "tempo-linked",
-    ky(e.playbackDurationSec, 4)
-  ].join("|");
-}
-function _Le(e) {
-  return e.contentHash
-    ? `hash:${e.contentHash}`
-    : `meta:${SR(e.name)}|${e.sizeBytes ?? 0}|${ky(e.durationSec, 4)}`;
-}
-function zLe(e) {
-  return LQ({
-    name: e.name,
-    sizeBytes: e.sizeBytes,
-    durationSec: e.durationSec,
-    baseHz: e.baseHz,
-    baseHzSource: e.baseHzSource,
-    tempoPitchLinked: e.legacyMeta?.tempoPitchLinked ?? !0,
-    playbackDurationSec: e.legacyMeta?.playbackDurationSec ?? null
-  });
-}
 function BQ(e) {
   return {
     id: e.id,
@@ -2632,9 +1736,6 @@ function BQ(e) {
     syncState: e.syncState ?? "localOnly",
     contentHash: e.contentHash ?? YS(e)
   };
-}
-function CO(e) {
-  return SR(e.name);
 }
 function GLe(e) {
   const t = Array.from(

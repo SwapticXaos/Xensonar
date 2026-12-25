@@ -78,107 +78,28 @@ iY.createRoot(kEe).render(
   u.jsx(P.StrictMode, { children: u.jsx(__XenFatalBoundary, { children: u.jsx(REe, {}) }) })
 );
 window.__XenBoot?.mark("react-mount-requested");
-function Da(e) {
-  return Math.max(1, Math.min(__xenMaxPatternBars, Math.round(e || 1)));
-}
-function cc(e) {
-  return Math.max(1, Math.min(16, Math.round(e || 1)));
-}
-function yu(e) {
-  const t = cc(e);
-  return t <= 1 ? [] : Array.from({ length: t - 1 }, (n, r) => (r + 1) / t);
-}
-function nR(e, t) {
-  const n = cc(t);
-  if (n <= 1) return [];
-  const r = 1 / (n * 8),
-    o = Array.from({ length: n - 1 }, (i, s) => {
-      const l = (s + 1) / n;
-      return Number.isFinite(e[s]) ? e[s] : l;
-    })
-      .sort((i, s) => i - s)
-      .slice();
-  for (let i = 0; i < o.length; i++) {
-    const s = i == 0 ? r : o[i - 1] + r,
-      l = i == o.length - 1 ? 1 - r : o[i + 1] - r;
-    o[i] = Math.max(s, Math.min(l, o[i]));
-  }
-  return o;
-}
-function Zp(e, t, beatsPerBar = 4) {
-  const n = Da(e),
-    r = Math.max(1, Number.isFinite(t) ? t : 1),
-    b = Math.max(1, Math.min(16, Math.round(beatsPerBar || 4)));
-  return (n * b * 60) / r;
-}
-function i7(e, t) {
-  if (!t) return -1;
-  const n = e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-    r = new RegExp(`${n}(\\d+)`).exec(t);
-  return r ? Number(r[1]) : -1;
-}
-function s7(e) {
-  return Math.max(0.25, Math.max(1, e.stepsPerBar) / Math.max(1, e.beatsPerBar || 4));
-}
-function PEe(e) {
-  return Math.max(1, e.stepsPerBar * Math.max(1, e.bars));
-}
-function IEe(e, t = 4, n = 4) {
-  const r = Math.max(1, Math.round(e)),
-    a = Math.max(1, Math.round(t)),
-    o = Math.max(1, Math.round(n)),
-    i = [];
-  for (let s = 0; s <= r; s += 1)
-    i.push({ id: `bar-${s}`, beat: s * a, kind: "bar", repeatPerBar: !1, locked: !0, muted: !1 });
-  if (o <= 1) return i;
-  for (let s = 0; s < r; s += 1)
-    for (let l = 1; l < o; l += 1) {
-      const c = l / o;
-      i.push({
-        id: `guide-${s}-${l - 1}`,
-        beat: (s + c) * a,
-        kind: "guide",
-        repeatPerBar: !0,
-        locked: !1,
-        muted: !1
-      });
-    }
-  return i;
-}
-function EEe(e) {
-  if (Number.isFinite(e.segmentCount))
-    return Math.max(1, Math.min(16, Math.round(e.segmentCount ?? 4)));
-  const t = Math.max(1, Math.round(e.bars ?? 1)),
-    n = (e.timeGuideMarkers ?? []).filter((a) => a.kind === "guide").length,
-    r = n > 0 ? Math.round(n / t) : 0;
-  return Math.max(1, Math.min(16, r + 1 || 4));
-}
-function FEe(e, t) {
-  const n = Math.max(0, t),
-    r = s7(e),
-    a = n / r,
-    o = Math.max(1, e.beatsPerBar || 4),
-    i = Math.floor(a / o) + 1,
-    s = a - Math.floor(a / o) * o,
-    l = Math.floor(s) + 1,
-    c = Math.round((s - Math.floor(s)) * 100);
-  return `${i}.${String(l).padStart(2, "0")}${c > 0 ? `+${c}` : ""}`;
-}
-const ag = { materialBase: "material-base", carrierPink: "carrier-integral-pink" };
-function l7(e) {
-  return typeof e == "string" && (e === ag.materialBase || e.startsWith(`${ag.materialBase}:`));
-}
+// TS-MOD-19: Bar/segment/guide math, material track classifiers, pitch-line/note
+// coordinate geometry, viewport layout, movement mapping, and ML-SAMPLE-REV01 helpers
+// live in src/ts/runtime/melodicLoopDomain.ts (__XenTs_melodicLoopDomain).
+const Da = (e) => __XenTs_melodicLoopDomain.clampPatternBars(e, __xenMaxPatternBars),
+  {
+    clampSegmentCount: cc,
+    buildUniformSegmentMarkers: yu,
+    normalizeSegmentMarkers: nR,
+    computeLoopDurationSeconds: _mldLoopDur,
+    stepsPerBeatOf: s7,
+    totalLoopStepsOf: PEe,
+    buildTimeGuideMarkers: IEe,
+    inferSegmentCount: EEe,
+    formatStepPositionLabel: FEe,
+    MELODIC_TRACK_IDS: ag,
+    isMaterialBaseTrackId: l7
+  } = __XenTs_melodicLoopDomain,
+  Zp = (e, t, beatsPerBar = 4) => _mldLoopDur(e, t, beatsPerBar, __xenMaxPatternBars);
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
-function fs(e) {
-  return (
-    !!e && (l7(e.trackId) || e.noteClass === "material-base" || e.noteClass === "material-fragment")
-  );
-}
-function u7(e) {
-  return e?.noteClass === "material-fragment";
-}
+const { isMaterialNote: fs, isMaterialFragmentNote: u7 } = __XenTs_melodicLoopDomain;
 /* xen-lazy:canonical */
 
 /* xen-lazy:canonical */
@@ -195,138 +116,44 @@ function u7(e) {
 function am(e) {
   return hc(e)?.periodFamily === "tritave" ? "tritave" : "octave";
 }
-function DEe(e) {
-  return e === "tritave" ? 3 : 2;
-}
-function m7(e) {
-  const t = Math.max(1, Math.round(e)),
-    n = -Math.floor(t / 2);
-  return Array.from({ length: t }, (r, a) => n + a);
-}
-function NL(e) {
-  return i7("step-", e);
-}
-function OL(e) {
-  return i7("line-", e);
-}
-function Li(e) {
-  return s7(e);
-}
-function Mu(e) {
-  return PEe(e);
-}
-function WS(e, t) {
-  const n = Math.max(30, Math.min(1200, Number.isFinite(t) ? t : 220));
-  return e.map((r, a) => ({
-    id: `step-${a}`,
-    label: r.label,
-    ratio: r.hz / n,
-    cents: r.cents,
-    offsetCents: r.offsetCents,
-    muted: r.muted
-  }));
-}
-function Su(e) {
-  return e.hz * Math.pow(2, (e.offsetCents ?? 0) / 1200);
-}
-function p7(e) {
-  return [...e].sort((t, n) => Su(n) - Su(t)).map((t, n) => ({ ...t, id: `line-${n}` }));
-}
-function wa(e, t) {
-  const n = OL(t.lineId),
-    r = Number.isFinite(t.channelIndex) ? t.channelIndex : NL(t.stepId),
-    a = n >= 0 ? n : r >= 0 ? r : 0,
-    o = Math.max(0, Math.min(e.pitchLines.length || e.pitchSteps.length, e.pitchSteps.length) - 1);
-  return Math.max(0, Math.min(o, a));
-}
-function cn(e, t) {
-  const n = Li(e),
-    r = Number.isFinite(t.startUnit) ? Number(t.startUnit) : null,
-    a = Number.isFinite(t.startStep) ? Number(t.startStep) : null,
-    o = Number.isFinite(t.startBeat) ? Number(t.startBeat) * n : null,
-    i = r ?? a ?? o ?? 0;
-  return Math.max(0, Math.min(Mu(e), i));
-}
-function yr(e, t) {
-  const min = t.carrierGeometryVersion === 1 ? 1e-6 : 0.125,
-    n = Li(e),
-    r = Number.isFinite(t.durationUnits) ? Number(t.durationUnits) : null,
-    a = Number.isFinite(t.lengthSteps) ? Number(t.lengthSteps) : null,
-    o =
-      Number.isFinite(t.startBeat) && Number.isFinite(t.endBeat)
-        ? Math.max(min, (Number(t.endBeat) - Number(t.startBeat)) * n)
-        : null,
-    i = r ?? a ?? o ?? 1;
-  return Math.max(min, Math.min(Mu(e), i));
-}
-function rR(e) {
-  return Math.max(0, Number.isFinite(e.fadeInUnits) ? e.fadeInUnits : (e.fadeInSteps ?? 0));
-}
-function aR(e) {
-  return Math.max(0, Number.isFinite(e.fadeOutUnits) ? e.fadeOutUnits : (e.fadeOutSteps ?? 0));
-}
-function _L(e, t) {
-  if (!t) return;
-  const n =
-    typeof t.instrumentPresetOverride == "string" && t.instrumentPresetOverride.trim()
-      ? t.instrumentPresetOverride
-      : null;
-  return n || e.tracks.find((r) => r.id === t.trackId)?.instrumentPreset;
-}
-function oR(e, t) {
-  const n = _L(e, t);
-  return typeof n != "string" || !n.startsWith("sample:") ? null : n.slice(7) || null;
-}
-const NEe = ["synth-live", "synth-frozen-sample", "material-import", "sample-block"];
-function h7(e) {
-  return typeof e == "string" && NEe.includes(e) ? e : null;
-}
-const OEe = 0;
+const {
+    periodFactorForFamily: DEe,
+    buildCenteredPeriodOffsets: m7,
+    parseStepIdIndex: NL,
+    parseLineIdIndex: OL,
+    buildPitchStepsFromLines: WS,
+    effectivePitchLineHz: Su,
+    sortPitchLinesDescending: p7,
+    resolveNoteChannelIndex: wa,
+    resolveNoteStartUnit: cn,
+    resolveNoteDurationUnits: yr,
+    resolveNoteFadeInUnits: rR,
+    resolveNoteFadeOutUnits: aR,
+    resolveNoteInstrumentPreset: _L,
+    resolveNoteSampleId: oR,
+    resolveNoteRenderSourceKind: f7,
+    resolvePitchLineCount: Ra,
+    stripPitchLineHzSuffix: _mldStripHz,
+    isInteriorBarGuide: y7,
+    isSnappableTimeGuide: eh,
+    isActiveTimeGuide: S7,
+    resolveTimeGuideMarkers: ni,
+    clampUnit01: qL,
+    resolveTrackDisplayLabel: Lp,
+    getChordVoicingIntervals: QL,
+    clampMinDurationUnits: nl
+  } = __XenTs_melodicLoopDomain,
+  Li = s7,
+  Mu = PEe,
+  Xa = PEe,
+  ll = IEe,
+  qS = EEe,
+  aS = FEe,
+  OEe = 0;
 function om(e) {
   return OEe;
 }
-function f7(e, t) {
-  const n = h7(t?.renderSourceKind);
-  if (n) return n;
-  if (fs(t)) return "material-import";
-  const r = _L(e, t);
-  return typeof r == "string" && r.startsWith("sample:") ? "sample-block" : "synth-live";
-}
-function ll(e, t = 4, n = 4) {
-  return IEe(e, t, n);
-}
-function qS(e) {
-  return EEe(e);
-}
-function QS(e, t) {
-  const n = wa(e, t),
-    r = cn(e, t),
-    a = yr(e, t),
-    o = rR(t),
-    i = aR(t),
-    s = Li(e),
-    l = r / s,
-    c = (r + a) / s;
-  return {
-    ...t,
-    channelIndex: n,
-    octaveOffset: om(),
-    lineId: e.pitchLines[n]?.id ?? `line-${n}`,
-    stepId: e.pitchSteps[n]?.id ?? `step-${n}`,
-    startUnit: r,
-    startStep: Math.round(r),
-    durationUnits: a,
-    lengthSteps: Math.max(1, Math.round(a)),
-    startBeat: l,
-    endBeat: c,
-    fadeInUnits: o,
-    fadeInSteps: Math.round(o),
-    fadeOutUnits: i,
-    fadeOutSteps: Math.round(i),
-    renderSourceKind: h7(t.renderSourceKind),
-    localField: t.localField ? ai(t.localField) : null
-  };
-}
+const QS = (e, t) => __XenTs_melodicLoopDomain.normalizeMelodicNote(e, t, ai);
 function pr(e, t) {
   const n = QS(e, t);
   return (Object.assign(t, n), t);
@@ -349,30 +176,7 @@ function g7(e, t, n) {
     return QS(o, { ...i, channelIndex: c, lineId: t[c]?.id ?? `line-${c}` });
   });
 }
-function aS(e, t) {
-  return FEe(e, t);
-}
-function Ra(e) {
-  return Math.max(1, e.pitchLines?.length || e.pitchSteps.length);
-}
-function b7(e) {
-  return e.label.replace(/\s*\([^)]*Hz\)\s*$/i, "").trim();
-}
-function y7(e, t) {
-  if (t.kind !== "bar") return !1;
-  const n = Math.max(1, e.beatsPerBar || 4),
-    r = Math.max(1, e.bars) * n;
-  return t.beat > 0.001 && t.beat < r - 0.001;
-}
-function eh(e, t) {
-  return t.kind === "guide" || y7(e, t);
-}
-function S7(e, t) {
-  return t.muted !== !0 && eh(e, t);
-}
-function ni(e) {
-  return e.timeGuideMarkers?.length ? e.timeGuideMarkers : ll(e.bars, e.beatsPerBar || 4, qS(e));
-}
+const b7 = (e) => _mldStripHz(e.label);
 const il = {
     drumPattern: "broken_lilt",
     drumKit: "dusty_tape",
@@ -466,16 +270,14 @@ function wg(e, t, n = e.segmentsPerBar, r = e.segmentMarkers) {
     s
   );
 }
-function A7(e) {
-  return e <= 0 ? 0.62 : e < 0.8 ? 0.86 : e < 0.97 ? 1 : 0;
-}
-function GL(e) {
-  return e.laneOrder.reduce((t, n) => t + (e.laneSteps[n] ?? []).filter((r) => r > 0).length, 0);
-}
+const {
+  cycleDrumVelocity: A7,
+  countActiveDrumSteps: GL,
+  formatPitchLineLabel: CM,
+  computePitchLineBandRect: WL,
+  computeMelodicNoteRect: og
+} = __XenTs_melodicLoopDomain;
 const HL = 96;
-function CM(e) {
-  return `${b7(e)} (${Su(e).toFixed(1)}Hz)`;
-}
 function th(e) {
   const t = sR(e.tuning, e.baseHz),
     n = new Map((e.pitchLines ?? []).map((s, l) => [l, s.offsetCents])),
@@ -485,98 +287,7 @@ function th(e) {
     i = o.some((s) => s.id === e.selectedNoteId) ? e.selectedNoteId : (o[0]?.id ?? null);
   return { nextPitchLines: r, nextPitchSteps: a, nextNotes: o, validSelectedNoteId: i };
 }
-function VL(e, t, n) {
-  const r = e.pitchLines?.length
-      ? e.pitchLines
-      : (e.pitchSteps ?? []).map((x, A) => ({
-          id: `line-${A}`,
-          label: x.label,
-          hz: 220 * Math.max(0.1, x.ratio || 1),
-          ratio: x.ratio,
-          cents: x.cents,
-          offsetCents: x.offsetCents,
-          muted: x.muted,
-          presetIndex: A
-        })),
-    a = n + 18,
-    o = Math.max(a + 40, t - 18),
-    i = Math.max(40, o - a);
-  if (!r.length)
-    return {
-      bodyTop: a,
-      bodyBottom: o,
-      lineYs: [],
-      nearestLineIndex: (x) => -1,
-      bandTop: (x) => a,
-      bandBottom: (x) => o
-    };
-  const s = r.map((x) => Math.max(1, Su(x))),
-    l = Math.log2(Math.min(...s)),
-    c = Math.log2(Math.max(...s)),
-    d = Math.max(1e-6, c - l),
-    f = 1 / Math.max(1, Math.min(12, e.zoomY ?? 1)),
-    b = Math.max(0, 1 - f),
-    g = Math.max(0, Math.min(b, (e.scrollY ?? 0) * b)),
-    y = s.map((x) => {
-      const M = ((Math.log2(x) - l) / d - g) / Math.max(1e-6, f);
-      return o - M * i;
-    });
-  return {
-    bodyTop: a,
-    bodyBottom: o,
-    lineYs: y,
-    nearestLineIndex: (x) => {
-      let A = 0,
-        M = 1 / 0;
-      for (let v = 0; v < y.length; v += 1) {
-        const w = Math.abs(y[v] - x);
-        w < M && ((A = v), (M = w));
-      }
-      return A;
-    },
-    bandTop: (x) => {
-      const A = Math.max(0, Math.min(y.length - 1, x)),
-        M = y[A],
-        v = A > 0 ? y[A - 1] : a;
-      return A > 0 ? (v + M) * 0.5 : a;
-    },
-    bandBottom: (x) => {
-      const A = Math.max(0, Math.min(y.length - 1, x)),
-        M = y[A],
-        v = A < y.length - 1 ? y[A + 1] : o;
-      return A < y.length - 1 ? (M + v) * 0.5 : o;
-    }
-  };
-}
-function WL(e, t) {
-  const n = e.lineYs[t] ?? e.bodyTop,
-    r = t > 0 ? (e.lineYs[t - 1] + n) * 0.5 : e.bodyTop,
-    a = t < e.lineYs.length - 1 ? (n + e.lineYs[t + 1]) * 0.5 : e.bodyBottom,
-    o = Math.max(9, a - r),
-    i = Math.max(6, Math.min(14, o * 0.42)),
-    s = Math.max(4, Math.min(10, o * 0.42));
-  return { lineY: n, top: r, bottom: a, noteH: i, hitPadY: s, y: n - i * 0.5 };
-}
-function og(e, t, n, r) {
-  const a = wa(e, t),
-    o = cn(e, t),
-    i = o + yr(e, t),
-    s = r.gutterW + (Math.max(o, r.scrollStart) - r.scrollStart) * r.cellW,
-    l = Math.min(i, r.scrollStart + r.visibleSteps) - Math.max(o, r.scrollStart),
-    c = Math.max(6, l * r.cellW),
-    d = WL(n, a),
-    p = c >= 12 ? Math.min(12, Math.max(6, c * 0.18)) : 0;
-  return {
-    lineIndex: a,
-    x: s,
-    w: c,
-    y: d.y,
-    noteH: d.noteH,
-    hitPadY: d.hitPadY,
-    lineRect: d,
-    handleW: p
-  };
-}
+const VL = __XenTs_melodicLoopDomain.computePitchLaneViewportLayout;
 function sR(e, t) {
   const n = Math.max(30, Math.min(1200, Number.isFinite(t) ? t : 220)),
     r = am(e),
@@ -638,9 +349,6 @@ function sR(e, t) {
       })
     );
   return p7(f);
-}
-function qL(e) {
-  return Math.max(0, Math.min(1, e));
 }
 const cE = {
   jazz: {
@@ -776,17 +484,6 @@ const cE = {
 function x7(e) {
   return cE[e ?? "jazz"] ?? cE.jazz;
 }
-function Lp(e, t = 0) {
-  return e === "bass"
-    ? "Instrument 1"
-    : e === "companion"
-      ? "Instrument 2"
-      : e === "aux"
-        ? "Instrument 3"
-        : e === "texture"
-          ? "Instrument 4"
-          : `Instrument ${t + 1}`;
-}
 const Vp = [
   {
     id: "bass",
@@ -880,18 +577,6 @@ const MELODIC_EXTRA_TRACKS = [
 
 /* xen-lazy:canonical */
 
-function Xa(e) {
-  return Mu(e);
-}
-function QL(e) {
-  return e === "quartal"
-    ? [0, 3, 6]
-    : e === "cluster"
-      ? [0, 1, 2, 4]
-      : e === "open5"
-        ? [0, 4, 8]
-        : [0, 2, 4];
-}
 function Fi(e, t) {
   return QS(e, {
     id: crypto.randomUUID(),
@@ -905,22 +590,7 @@ function Fi(e, t) {
     velocity: t.velocity ?? 0.72
   });
 }
-function M7(e, t) {
-  const n = Math.max(0, Math.round(t.strumUnits ?? 0));
-  return QL(t.voicing)
-    .map((r, a) => {
-      const o = Math.min(Ra(e) - 1, t.rootChannelIndex + r);
-      return o < 0
-        ? null
-        : {
-            trackId: t.trackId,
-            channelIndex: o,
-            startUnit: t.startUnit + a * n,
-            durationUnits: t.durationUnits
-          };
-    })
-    .filter((r) => !!r);
-}
+const M7 = __XenTs_melodicLoopDomain.buildChordPreviewSlots;
 function w7(e, t) {
   const n = Math.max(0, Math.round(t.strumUnits ?? 0)),
     r = Math.max(0, Math.min(0.3, t.velocitySlope ?? 0.08)),
@@ -942,9 +612,6 @@ function w7(e, t) {
       });
     })
     .filter((o) => !!o);
-}
-function nl(e) {
-  return Math.max(0.125, Number.isFinite(e) ? e : 0.125);
 }
 function UL(e, t) {
   const n = Xa(t),
@@ -1420,35 +1087,13 @@ function lR(e, t, n) {
   }
   return c.sort((p, f) => cn(n, p) - cn(n, f));
 }
-function C7(e) {
-  return e === "12edo" || e === "19edo" || e === "22edo" || e === "ji" || e === "bp" ? e : "ji";
-}
-function k7(e) {
-  return e === "step" || e === "land" || e === "checkpoint" || e === "fall"
-    ? "bass"
-    : e === "jump" || e === "coin" || e === "motion" || e === "turn" || e === "mode_shift"
-      ? "companion"
-      : "aux";
-}
-function P7(e) {
-  return Math.max(0.25, Math.min(1, 0.42 + e.energy * 0.5 + (e.airborne ? 0.08 : 0)));
-}
-function I7(e) {
-  const t =
-      e.kind === "checkpoint" ||
-      e.kind === "gate_unlock" ||
-      e.kind === "sync_gate" ||
-      e.kind === "phase_gate" ||
-      e.kind === "tuning_crystal",
-    n = e.kind === "step" || e.kind === "turn" || e.kind === "coin",
-    r = t ? 5 : e.airborne ? 3 : n ? 1.5 : 2.5;
-  return Math.max(1, Math.min(8, r + e.energy * 2.5));
-}
-function ox(e, t) {
-  if (e <= 1) return 0;
-  const n = Math.max(0, Math.min(1, (t + 24) / 60));
-  return Math.max(0, Math.min(e - 1, Math.round((1 - n) * (e - 1))));
-}
+const {
+  normalizeMovementTuningMode: C7,
+  mapMovementEventToTrackId: k7,
+  computeMovementEventVelocity: P7,
+  computeMovementEventDurationUnits: I7,
+  mapSemitoneToPitchChannelIndex: ox
+} = __XenTs_melodicLoopDomain;
 function GEe(e, t) {
   const n = Da(e.bars || 4),
     r = C7(e.tuningMode),
@@ -1603,68 +1248,29 @@ function uR(e, t) {
   };
 } /* SAMPLE-ANCHOR-04: speed and pitch tied at reference; granular target pitch afterwards independent of time. */
 function __xenNormalizeSpeedPitchAnchor(raw) {
-  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0.25 && raw <= 4 ? raw : 1;
+  return __XenTs_melodicLoopDomain.normalizeSpeedPitchAnchor(raw);
 }
 function __xenAnchorSliderToRate(pos) {
-  return Math.pow(2, (Math.max(0, Math.min(1000, Number(pos) || 0)) - 500) / 250);
+  return __XenTs_melodicLoopDomain.anchorSliderToRate(pos);
 }
 function __xenAnchorRateToSlider(rate) {
-  return Math.round(500 + 250 * Math.log2(__xenNormalizeSpeedPitchAnchor(rate)));
+  return __XenTs_melodicLoopDomain.anchorRateToSlider(rate);
 }
 /* ML-SAMPLE-REV01: composer-wide interpretation of Sample Database instruments. */
 function __mlNormalizeSamplePlaybackSettings(value) {
-  const o = value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  const numeric = o.maxAudibleSec;
-  return {
-    schemaVersion: 2,
-    pitchMode:
-      o.pitchMode === "granular" ? "granular" : o.pitchMode === "vb-tape" ? "vb-tape" : "legacy",
-    speedPitchAnchor: __xenNormalizeSpeedPitchAnchor(o.speedPitchAnchor),
-    maxAudibleSec:
-      numeric === null || numeric === undefined
-        ? null
-        : typeof numeric === "number" && Number.isFinite(numeric) && numeric >= 0.05 && numeric <= 5
-          ? numeric
-          : 5,
-    tailEdgeHardness: Number.isFinite(o.tailEdgeHardness)
-      ? Math.round(Math.max(0, Math.min(100, o.tailEdgeHardness)))
-      : 50
-  };
+  return __XenTs_melodicLoopDomain.normalizeSamplePlaybackSettings(value);
 }
 function __xenSampleTailFadeSec(durationSec, hardness) {
-  // Prepare Slice for Selection convention: Soft 50 ms, Hard 1 ms.
-  const h = Number.isFinite(hardness) ? Math.max(0, Math.min(100, hardness)) : 50;
-  return Math.min(
-    Math.max(0.0005, durationSec * 0.45),
-    Math.max(0.001, (50 - (49 * h) / 100) / 1000)
-  );
+  return __XenTs_melodicLoopDomain.computeSampleTailFadeSec(durationSec, hardness);
 }
 function __xenSampleLengthSliderToSec(position) {
-  // Logarithmic 50 ms .. 5 s, using the established Spectral Forge sample bound.
-  const t = Math.max(0, Math.min(1000, Number(position) || 0)) / 1000;
-  return Math.round(0.05 * Math.pow(100, t) * 1000) / 1000;
+  return __XenTs_melodicLoopDomain.sampleLengthSliderToSec(position);
 }
 function __xenSampleSecToLengthSlider(seconds) {
-  const s = Math.max(0.05, Math.min(5, Number(seconds) || 1));
-  return Math.round((Math.log(s / 0.05) / Math.log(100)) * 1000);
+  return __XenTs_melodicLoopDomain.sampleSecToLengthSlider(seconds);
 }
-function __mlSampleAudibleBudget({ nominalSec, fadeOutSec, extraSec, maxAudibleSec }) {
-  const nominal = Math.max(0.001, nominalSec),
-    fade = Math.max(0, fadeOutSec),
-    extra = Math.max(0, extraSec);
-  if (
-    maxAudibleSec === null ||
-    maxAudibleSec === undefined ||
-    nominal + fade + extra <= maxAudibleSec
-  )
-    return {
-      nominalSec: nominal,
-      fadeOutSec: fade,
-      endOffsetSec: nominal + fade + extra,
-      capped: false
-    };
-  const limited = Math.max(0.001, Math.min(nominal, maxAudibleSec));
-  return { nominalSec: limited, fadeOutSec: 0, endOffsetSec: limited, capped: true };
+function __mlSampleAudibleBudget(input) {
+  return __XenTs_melodicLoopDomain.computeSampleAudibleBudget(input);
 }
 function __mlApplyTapeRateEnvelope(param, baseRate, fields, noteStart, nominalDur) {
   if (!fields?.length) {

@@ -54,70 +54,21 @@ function KLe(e) {
   }
   return ((i.getState = r), (i.setState = a), (i.subscribe = o), i);
 }
-const $Le = "timbre_projection",
-  XLe = {
-    timbre_projection: "Donor Projection",
-    synthetic_pigment: "Synthetic Pigment",
-    raw_texture_overlay: "Raw Texture Layer"
-  };
-function YLe(e) {
-  return e === "raw_texture_overlay";
-}
-const Bp = { carrierFidelity: 0.72, donorLoad: 0.45, materialFocus: 0.5, leakProtection: 0.68 },
-  JLe = {
-    custom: { ...Bp },
-    carrier_strict: {
-      carrierFidelity: 0.86,
-      donorLoad: 0.34,
-      materialFocus: 0.44,
-      leakProtection: 0.82
-    },
-    resonant_voice: {
-      carrierFidelity: 0.8,
-      donorLoad: 0.52,
-      materialFocus: 0.28,
-      leakProtection: 0.86
-    },
-    noisy_cluster: {
-      carrierFidelity: 0.58,
-      donorLoad: 0.72,
-      materialFocus: 0.78,
-      leakProtection: 0.48
-    },
-    experimental_loose: {
-      carrierFidelity: 0.42,
-      donorLoad: 0.84,
-      materialFocus: 0.63,
-      leakProtection: 0.18
-    }
-  };
-function br(e) {
-  return Number.isFinite(e) ? Math.max(0, Math.min(1, e)) : 0;
-}
-function ZLe(e, t, n) {
-  return e + (t - e) * n;
-}
-function jQ(e, t) {
-  if (!e.length) return 0;
-  const n = Math.max(0, Math.min(e.length - 1, t)),
-    r = Math.floor(n),
-    a = Math.min(e.length - 1, r + 1),
-    o = n - r,
-    i = e[r] ?? 0,
-    s = e[a] ?? i;
-  return i * (1 - o) + s * o;
-}
-function eBe(e, t) {
-  const n = e.length ? e.map((r) => br(r)) : [0, 1];
-  return t <= 1
-    ? [n[0] ?? 0]
-    : n.length === t
-      ? n
-      : new Array(t).fill(0).map((r, a) => {
-          const i = (a / Math.max(1, t - 1)) * Math.max(0, n.length - 1);
-          return jQ(n, i);
-        });
-}
+// TS-MOD-21 & TS-MOD-25: Carrier-donor transfer macro profiles, V2 freshness DAG,
+// render eligibility & state reducers live in src/ts/runtime/carrierBodyProfiles.ts.
+const {
+  DEFAULT_DONOR_USE_MODE: $Le,
+  DONOR_USE_MODE_LABELS: XLe,
+  isRawTextureOverlayMode: YLe,
+  DEFAULT_TRANSFER_MACRO_AXES: Bp,
+  clampUnit: br,
+  lerp: ZLe,
+  sampleCurveLinear: jQ,
+  resampleUnitCurve: eBe,
+  getTransferMacroPreset: HQ,
+  createMissingFreshnessMeta: vd,
+  createInitialFreshnessState: nBe
+} = __XenTs_carrierBodyProfiles;
 function U1(e) {
   const t = Dx(),
     n = Math.max(96, e.length * 32),
@@ -143,9 +94,6 @@ function K1(e, t) {
     a = jQ(n, r);
   return br((a + 1) * 0.5);
 }
-function Lk(e, t, n) {
-  return t <= 0 ? 0 : br(1 - Math.abs(n - e) / t);
-}
 function tBe() {
   return {
     carrierFidelity: U1([0, 0.08, 0.24, 0.58, 0.84, 1]),
@@ -154,132 +102,41 @@ function tBe() {
     leakProtection: U1([0, 0.18, 0.4, 0.68, 0.9, 1])
   };
 }
-function GQ(e) {
-  return {
-    carrierFidelity: br(e.carrierFidelity ?? Bp.carrierFidelity),
-    donorLoad: br(e.donorLoad ?? Bp.donorLoad),
-    materialFocus: br(e.materialFocus ?? Bp.materialFocus),
-    leakProtection: br(e.leakProtection ?? Bp.leakProtection)
-  };
-}
-function HQ(e) {
-  return { ...JLe[e] };
-}
-function JS(e) {
-  const t = e?.presetId ?? "carrier_strict",
-    n = GQ({ ...HQ(t), ...(e?.macro ?? {}) }),
-    r = { ...tBe(), ...(e?.curves ?? {}) },
-    a = K1(r.carrierFidelity, n.carrierFidelity),
-    o = K1(r.donorLoad, n.donorLoad),
-    i = K1(r.materialFocus, n.materialFocus),
-    s = K1(r.leakProtection, n.leakProtection),
-    l = Lk(0.2, 0.28, i),
-    c = Lk(0.5, 0.24, i),
-    d = Lk(0.78, 0.26, i),
-    p = br((i - 0.52) / 0.48),
-    f = br((0.6 - i) / 0.6),
-    b = {
-      verticalFidelity: br(0.18 + 0.82 * a),
-      continuityFidelity: br(0.12 + 0.88 * Math.pow(a, 0.85)),
-      sparseRespect: br(0.16 + 0.84 * a),
-      anchorFocus: br(0.22 + 0.78 * a * (1 - o * 0.18)),
-      resonanceLoad: br(o * (0.25 + 0.75 * l)),
-      residualLoad: br(o * (0.2 + 0.8 * d)),
-      transientLoad: br(o * (0.18 + 0.82 * p)),
-      microModulationLoad: br(o * (0.2 + 0.45 * c + 0.2 * l) * (1 - s * 0.35)),
-      bandwidthSpread: br(0.16 + o * 0.44 + d * 0.22 + (1 - a) * 0.18),
-      inharmonicFreedom: br(0.12 + d * 0.38 + p * 0.18 + (1 - a) * 0.2 + c * 0.12),
-      zoneCoupling: br(0.14 + (1 - a) * 0.28 + o * 0.22 + c * 0.18 + d * 0.12),
-      polyAnchorBlend: br(0.2 + a * 0.42 + o * 0.12 + c * 0.16 + d * 0.08),
-      prosodySuppression: br(0.08 + 0.92 * s),
-      sequenceDecoupling: br(0.1 + 0.9 * Math.pow(s, 0.85)),
-      cellDisentanglement: br(0.06 + 0.94 * s),
-      orderednessPenalty: br(0.08 + s * (0.58 + 0.22 * f + 0.12 * o))
-    };
-  return { presetId: t, macro: n, detail: b };
-}
-function vd(e = "") {
-  return { status: "missing", fingerprint: null, reason: e, lastError: null };
-}
-function nBe() {
-  return {
-    carrierInput: null,
-    donorInput: null,
-    skeletonMeta: vd("No carrier skeleton available yet."),
-    continuityMeta: vd("No continuity analysis available yet."),
-    donorAnalysisMeta: vd("No donor analysis available yet."),
-    donorAtlasMeta: vd("No donor atlas available yet."),
-    bindingMeta: vd("No binding preview available yet."),
-    gestaltFieldMeta: vd("No Gestalt field available yet."),
-    materialFieldMeta: vd("No material field available yet."),
-    materialAllocationMeta: vd("No material allocation available yet."),
-    renderEligibility: { canPreviewV2: !1, reason: "V2 preview not ready yet." }
-  };
-}
+const JS = (e) => __XenTs_carrierBodyProfiles.resolveTransferProfile(e, K1, tBe);
 /* xen-lazy:lab */
 
 /* xen-lazy:lab */
-function PO(e, t) {
-  return e.status === "building"
-    ? "V2 derivations are currently being updated."
-    : e.status === "dirty"
-      ? "V2 derivations are updated automatically."
-      : e.status === "error"
-        ? e.lastError || e.reason || "V2 derivation failed."
-        : e.reason || t;
-}
-function oBe(e) {
-  const t = e.freshness,
-    n = e.donorUseMode === "raw_texture_overlay",
-    r =
-      [
-        t.skeletonMeta,
-        t.continuityMeta,
-        t.gestaltFieldMeta,
-        t.donorAnalysisMeta,
-        t.donorAtlasMeta,
-        n ? t.materialFieldMeta : null,
-        n ? t.materialAllocationMeta : null,
-        t.bindingMeta
-      ].find((i) => i?.status === "error") ?? null;
-  if (r) return { canPreviewV2: !1, reason: r.lastError || r.reason || "V2 derivation failed." };
-  if (e.busy !== "none")
-    return { canPreviewV2: !1, reason: "v2 derivations are currently being updated." };
-  if (t.continuityMeta.status === "dirty" || t.continuityMeta.status === "building")
-    return {
-      canPreviewV2: !1,
-      reason: PO(t.continuityMeta, "Continuity analysis is being updated.")
-    };
-  const a = [
-    { meta: t.skeletonMeta, fallback: "Carrier analysis is not available yet." },
-    { meta: t.gestaltFieldMeta, fallback: "Carrier analysis is not available yet." },
-    { meta: t.donorAnalysisMeta, fallback: "Donor atlas is not available yet." },
-    { meta: t.donorAtlasMeta, fallback: "Donor atlas is not available yet." },
-    { meta: t.bindingMeta, fallback: "Synthetic mapping is not available yet." }
-  ];
-  n &&
-    a.push(
-      {
-        meta: t.materialFieldMeta,
-        fallback: "Raw Texture Layer also requires the donor material field."
-      },
-      {
-        meta: t.materialAllocationMeta,
-        fallback: "Raw Texture Layer also requires material allocation."
-      }
-    );
-  const o = a.find(({ meta: i }) => i.status !== "ready");
-  return o
-    ? { canPreviewV2: !1, reason: PO(o.meta, o.fallback) }
-    : {
-        canPreviewV2: !0,
-        reason: n
-          ? "V2 preview ready · Raw Texture Layer is explicitly active."
-          : e.donorUseMode === "timbre_projection"
-            ? "Donor Projection ready."
-            : "V2 preview ready · synthetic pigment without Raw Texture Layer."
-      };
-}
+const {
+  invalidateV2Stages: vR,
+  refreshV2Eligibility: gr,
+  markCarrierV2Dirty: uBe,
+  markDonorV2Dirty: dBe,
+  beginCarrierSkeletonBuild: mBe,
+  finishCarrierSkeletonBuild: pBe,
+  failCarrierSkeletonBuild: hBe,
+  beginDonorAnalysisBuild: fBe,
+  finishDonorAnalysisBuild: gBe,
+  failDonorAnalysisBuild: bBe,
+  beginDonorAtlasBuild: yBe,
+  finishDonorAtlasBuild: SBe,
+  failDonorAtlasBuild: vBe,
+  beginGestaltFieldBuild: ABe,
+  finishGestaltFieldBuild: xBe,
+  failGestaltFieldBuild: MBe,
+  beginMaterialFieldBuild: wBe,
+  finishMaterialFieldBuild: RBe,
+  failMaterialFieldBuild: CBe,
+  beginMaterialAllocationBuild: kBe,
+  finishMaterialAllocationBuild: PBe,
+  failMaterialAllocationBuild: IBe,
+  beginBindingBuild: EBe,
+  finishBindingBuild: FBe,
+  failBindingBuild: TBe,
+  recomputeV2Eligibility: LBe,
+  setV2DonorUseMode: NBe
+} = __XenTs_carrierBodyProfiles;
+const BBe = (e, t) => __XenTs_carrierBodyProfiles.applyV2TransferPreset(e, t, JS),
+  DBe = (e, t) => __XenTs_carrierBodyProfiles.applyV2TransferMacroAxes(e, t, JS);
 function VQ() {
   return {
     skeleton: null,
@@ -309,634 +166,6 @@ function VQ() {
     donorUseMode: $Le,
     freshness: nBe()
   };
-}
-const iBe = {
-    skeleton: "skeletonMeta",
-    continuity: "continuityMeta",
-    donorAnalysis: "donorAnalysisMeta",
-    donorAtlas: "donorAtlasMeta",
-    binding: "bindingMeta",
-    gestaltField: "gestaltFieldMeta",
-    materialField: "materialFieldMeta",
-    materialAllocation: "materialAllocationMeta"
-  },
-  sBe = Object.freeze({
-    carrierInput: ["skeleton", "continuity"],
-    donorInput: ["donorAnalysis"],
-    transferProfile: ["materialAllocation"],
-    skeleton: ["binding", "gestaltField"],
-    continuity: [],
-    donorAnalysis: ["donorAtlas"],
-    donorAtlas: ["binding", "materialField"],
-    binding: [],
-    gestaltField: ["materialAllocation"],
-    materialField: ["materialAllocation"],
-    materialAllocation: []
-  });
-function lBe(e) {
-  const t = [],
-    n = new Set(),
-    r = [e];
-  for (; r.length;) {
-    const a = r.shift();
-    for (const o of sBe[a]) n.has(o) || (n.add(o), t.push(o), r.push(o));
-  }
-  return t;
-}
-function cBe(e, t) {
-  switch (t) {
-    case "skeleton":
-      return !!e.skeleton;
-    case "continuity":
-      return !!e.continuityGraph;
-    case "donorAnalysis":
-      return !!e.donorTensor;
-    case "donorAtlas":
-      return !!e.donorAtlas;
-    case "binding":
-      return e.bindingPreview.length > 0;
-    case "gestaltField":
-      return !!e.gestaltField;
-    case "materialField":
-      return !!e.materialField;
-    case "materialAllocation":
-      return !!e.materialAllocationPreview;
-  }
-}
-function vR(e, t, n) {
-  const r = { ...e.freshness };
-  for (const a of lBe(t)) {
-    const o = iBe[a],
-      i = r[o];
-    r[o] = {
-      ...i,
-      status: cBe(e, a) ? "dirty" : "missing",
-      reason: n[a] ?? i.reason,
-      lastError: null
-    };
-  }
-  return r;
-}
-function gr(e) {
-  return ((e.freshness.renderEligibility = oBe(e)), e);
-}
-function uBe(e, t, n = "Workbench has changed.") {
-  const r = vR(e, "carrierInput", {
-      skeleton: n,
-      continuity: e.continuityGraph
-        ? "Continuity is no longer synchronized with the Carrier skeleton."
-        : "No continuity analysis available yet.",
-      binding: "Mapping must be recalculated after the carrier changes.",
-      gestaltField: e.gestaltField
-        ? "Gestalt field is no longer synchronized with the carrier skeleton."
-        : "No Gestalt field available yet.",
-      materialAllocation: e.materialAllocationPreview
-        ? "Material allocation must be recalculated after the carrier changes."
-        : "No material allocation available yet."
-    }),
-    a = { ...e, freshness: { ...r, carrierInput: t } };
-  return gr(a);
-}
-function dBe(e, t, n = "Donor source has changed.") {
-  const r = vR(e, "donorInput", {
-      donorAnalysis: n,
-      donorAtlas: e.donorAtlas
-        ? "Atlas must be regenerated after changing the donor."
-        : "No donor atlas available yet.",
-      binding: "Mapping must be regenerated after changing the donor.",
-      materialField: e.materialField
-        ? "Material field is no longer synchronized with the donor atlas."
-        : "No material field available yet.",
-      materialAllocation: e.materialAllocationPreview
-        ? "Material allocation must be regenerated after changing the donor."
-        : "No material allocation available yet."
-    }),
-    a = { ...e, freshness: { ...r, donorInput: t } };
-  return gr(a);
-}
-function mBe(e, t) {
-  const n = {
-    ...e,
-    busy: "carrier",
-    freshness: {
-      ...e.freshness,
-      carrierInput: t,
-      skeletonMeta: {
-        ...e.freshness.skeletonMeta,
-        status: "building",
-        reason: "Calculating carrier skeleton …",
-        lastError: null
-      },
-      continuityMeta: {
-        ...e.freshness.continuityMeta,
-        status: "building",
-        reason: "Calculating continuity graph …",
-        lastError: null
-      }
-    }
-  };
-  return gr(n);
-}
-function pBe(e, t, n, r, a, o) {
-  const i = {
-    ...e,
-    skeleton: n,
-    summary: r,
-    continuityGraph: a,
-    continuitySummary: o,
-    gestaltField: null,
-    gestaltFieldSummary: null,
-    materialAllocationPreview: null,
-    materialAllocationSummary: null,
-    overlayVisible: e.overlayVisible,
-    continuityOverlayVisible: e.continuityOverlayVisible,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      carrierInput: t,
-      skeletonMeta: {
-        status: "ready",
-        fingerprint: t,
-        reason: "Carrier skeleton is up to date.",
-        lastError: null
-      },
-      continuityMeta: a
-        ? {
-            status: "ready",
-            fingerprint: t,
-            reason: "Continuity graph is current.",
-            lastError: null
-          }
-        : {
-            status: "missing",
-            fingerprint: null,
-            reason: "No continuity graph available.",
-            lastError: null
-          },
-      bindingMeta: {
-        ...e.freshness.bindingMeta,
-        status: e.donorAtlas ? "dirty" : "missing",
-        reason: e.donorAtlas
-          ? "Binding must be recalculated after a new carrier analysis."
-          : "Binding not possible yet: Donor Atlas missing.",
-        lastError: null
-      },
-      gestaltFieldMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Shape field must be rebuilt from the new carrier skeleton.",
-        lastError: null
-      },
-      materialAllocationMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Material allocation requires a current shape field.",
-        lastError: null
-      }
-    }
-  };
-  return gr(i);
-}
-function hBe(e, t) {
-  const n = {
-    ...e,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      skeletonMeta: {
-        ...e.freshness.skeletonMeta,
-        status: "error",
-        reason: "Carrier skeleton could not be calculated.",
-        lastError: t
-      },
-      continuityMeta: {
-        ...e.freshness.continuityMeta,
-        status: "error",
-        reason: "Continuity graph could not be calculated.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function fBe(e, t) {
-  const n = {
-    ...e,
-    busy: "donor",
-    freshness: {
-      ...e.freshness,
-      donorInput: t,
-      donorAnalysisMeta: {
-        ...e.freshness.donorAnalysisMeta,
-        status: "building",
-        reason: "Calculating donor analysis …",
-        lastError: null
-      }
-    }
-  };
-  return gr(n);
-}
-function gBe(e, t, n, r, a) {
-  const o = {
-    ...e,
-    donorAnchors: n,
-    donorTensor: r,
-    donorSummary: a,
-    donorAtlas: null,
-    donorAtlasSummary: null,
-    materialField: null,
-    materialFieldSummary: null,
-    materialAllocationPreview: null,
-    materialAllocationSummary: null,
-    bindingPreview: [],
-    bindingSummary: null,
-    bindingOverlayVisible: !1,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      donorInput: t,
-      donorAnalysisMeta: {
-        status: "ready",
-        fingerprint: t,
-        reason: "Donor analysis is up to date.",
-        lastError: null
-      },
-      donorAtlasMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Atlas must be rebuilt from the new donor analysis.",
-        lastError: null
-      },
-      materialFieldMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Material field requires a current donor atlas.",
-        lastError: null
-      },
-      materialAllocationMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Material allocation requires a current material field.",
-        lastError: null
-      },
-      bindingMeta: {
-        status: "missing",
-        fingerprint: null,
-        reason: "Binding requires a current donor atlas.",
-        lastError: null
-      }
-    }
-  };
-  return gr(o);
-}
-function bBe(e, t) {
-  const n = {
-    ...e,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      donorAnalysisMeta: {
-        ...e.freshness.donorAnalysisMeta,
-        status: "error",
-        reason: "Donor analysis could not be calculated.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function yBe(e) {
-  const t = {
-    ...e,
-    busy: "donor",
-    freshness: {
-      ...e.freshness,
-      donorAtlasMeta: {
-        ...e.freshness.donorAtlasMeta,
-        status: "building",
-        reason: "Building donor atlas …",
-        lastError: null
-      }
-    }
-  };
-  return gr(t);
-}
-function SBe(e, t, n) {
-  const r = e.freshness.donorInput,
-    a = {
-      ...e,
-      donorAtlas: t,
-      donorAtlasSummary: n,
-      materialField: null,
-      materialFieldSummary: null,
-      materialAllocationPreview: null,
-      materialAllocationSummary: null,
-      bindingPreview: [],
-      bindingSummary: null,
-      bindingOverlayVisible: !1,
-      busy: "none",
-      freshness: {
-        ...e.freshness,
-        donorAtlasMeta: {
-          status: "ready",
-          fingerprint: r,
-          reason: "Donor atlas is up to date.",
-          lastError: null
-        },
-        materialFieldMeta: {
-          status: "missing",
-          fingerprint: null,
-          reason: "Material field must be built from the current donor atlas.",
-          lastError: null
-        },
-        materialAllocationMeta: {
-          status: "missing",
-          fingerprint: null,
-          reason: "Material allocation requires a current material field.",
-          lastError: null
-        },
-        bindingMeta: {
-          status: e.skeleton ? "dirty" : "missing",
-          fingerprint: null,
-          reason: e.skeleton
-            ? "Binding must be recalculated on the current atlas."
-            : "Binding not possible yet: Carrier Skeleton missing.",
-          lastError: null
-        }
-      }
-    };
-  return gr(a);
-}
-function vBe(e, t) {
-  const n = {
-    ...e,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      donorAtlasMeta: {
-        ...e.freshness.donorAtlasMeta,
-        status: "error",
-        reason: "Donor atlas could not be built.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function ABe(e) {
-  const t = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      gestaltFieldMeta: {
-        ...e.freshness.gestaltFieldMeta,
-        status: "building",
-        reason: "Building shape field …",
-        lastError: null
-      }
-    }
-  };
-  return gr(t);
-}
-function xBe(e, t, n) {
-  const r = e.freshness.skeletonMeta.fingerprint,
-    a = {
-      ...e,
-      gestaltField: t,
-      gestaltFieldSummary: n,
-      materialAllocationPreview: null,
-      materialAllocationSummary: null,
-      freshness: {
-        ...e.freshness,
-        gestaltFieldMeta: {
-          status: "ready",
-          fingerprint: r,
-          reason: "Figure field is up to date.",
-          lastError: null
-        },
-        materialAllocationMeta: {
-          status: e.materialField ? "dirty" : "missing",
-          fingerprint: null,
-          reason: e.materialField
-            ? "Material Allocation must be recalculated with the current shape field."
-            : "Material Allocation requires a material field.",
-          lastError: null
-        }
-      }
-    };
-  return gr(a);
-}
-function MBe(e, t) {
-  const n = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      gestaltFieldMeta: {
-        ...e.freshness.gestaltFieldMeta,
-        status: "error",
-        reason: "Shape field could not be built.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function wBe(e) {
-  const t = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      materialFieldMeta: {
-        ...e.freshness.materialFieldMeta,
-        status: "building",
-        reason: "Building material field …",
-        lastError: null
-      }
-    }
-  };
-  return gr(t);
-}
-function RBe(e, t, n) {
-  const r = e.freshness.donorAtlasMeta.fingerprint,
-    a = {
-      ...e,
-      materialField: t,
-      materialFieldSummary: n,
-      materialAllocationPreview: null,
-      materialAllocationSummary: null,
-      freshness: {
-        ...e.freshness,
-        materialFieldMeta: {
-          status: "ready",
-          fingerprint: r,
-          reason: "Material field is up to date.",
-          lastError: null
-        },
-        materialAllocationMeta: {
-          status: e.gestaltField ? "dirty" : "missing",
-          fingerprint: null,
-          reason: e.gestaltField
-            ? "Material Allocation must be recalculated with the current material field."
-            : "Material Allocation requires a shape field.",
-          lastError: null
-        }
-      }
-    };
-  return gr(a);
-}
-function CBe(e, t) {
-  const n = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      materialFieldMeta: {
-        ...e.freshness.materialFieldMeta,
-        status: "error",
-        reason: "Material field could not be built.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function kBe(e) {
-  const t = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      materialAllocationMeta: {
-        ...e.freshness.materialAllocationMeta,
-        status: "building",
-        reason: "Calculating material allocation …",
-        lastError: null
-      }
-    }
-  };
-  return gr(t);
-}
-function PBe(e, t, n) {
-  const r = e.freshness.gestaltFieldMeta.fingerprint,
-    a = e.freshness.materialFieldMeta.fingerprint,
-    o = r && a ? { key: `materialAllocation:${r.key}:${a.key}`, updatedAt: Date.now() } : null,
-    i = {
-      ...e,
-      materialAllocationPreview: t,
-      materialAllocationSummary: n,
-      freshness: {
-        ...e.freshness,
-        materialAllocationMeta: {
-          status: "ready",
-          fingerprint: o,
-          reason: "Material allocation is up to date.",
-          lastError: null
-        }
-      }
-    };
-  return gr(i);
-}
-function IBe(e, t) {
-  const n = {
-    ...e,
-    freshness: {
-      ...e.freshness,
-      materialAllocationMeta: {
-        ...e.freshness.materialAllocationMeta,
-        status: "error",
-        reason: "Material allocation could not be calculated.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function EBe(e) {
-  const t = {
-    ...e,
-    busy: "binding",
-    freshness: {
-      ...e.freshness,
-      bindingMeta: {
-        ...e.freshness.bindingMeta,
-        status: "building",
-        reason: "Calculating binding preview …",
-        lastError: null
-      }
-    }
-  };
-  return gr(t);
-}
-function FBe(e, t, n) {
-  const r = e.freshness.skeletonMeta.fingerprint,
-    a = e.freshness.donorAtlasMeta.fingerprint,
-    o = r && a ? { key: `binding:${r.key}:${a.key}`, updatedAt: Date.now() } : null,
-    i = {
-      ...e,
-      bindingPreview: t,
-      bindingSummary: n,
-      bindingOverlayVisible: e.bindingOverlayVisible,
-      busy: "none",
-      freshness: {
-        ...e.freshness,
-        bindingMeta: {
-          status: "ready",
-          fingerprint: o,
-          reason: "Binding preview is up to date.",
-          lastError: null
-        }
-      }
-    };
-  return gr(i);
-}
-function TBe(e, t) {
-  const n = {
-    ...e,
-    busy: "none",
-    freshness: {
-      ...e.freshness,
-      bindingMeta: {
-        ...e.freshness.bindingMeta,
-        status: "error",
-        reason: "Binding preview could not be calculated.",
-        lastError: t
-      }
-    }
-  };
-  return gr(n);
-}
-function LBe(e) {
-  return gr({ ...e, freshness: { ...e.freshness } });
-}
-function BBe(e, t) {
-  const n = HQ(t),
-    r = {
-      ...e,
-      transferPresetId: t,
-      transferMacroAxes: n,
-      transferProfile: JS({ presetId: t, macro: n }),
-      freshness: vR(e, "transferProfile", {
-        materialAllocation:
-          "Material allocation is automatically rebuilt using the new transfer profile."
-      })
-    };
-  return gr(r);
-}
-function DBe(e, t) {
-  const n = GQ({ ...e.transferMacroAxes, ...t }),
-    r = {
-      ...e,
-      transferPresetId: "custom",
-      transferMacroAxes: n,
-      transferProfile: JS({ presetId: "custom", macro: n }),
-      freshness: vR(e, "transferProfile", {
-        materialAllocation:
-          "Material allocation is automatically rebuilt using the new transfer values."
-      })
-    };
-  return gr(r);
-}
-function NBe(e, t) {
-  const n = { ...e, donorUseMode: t };
-  return gr(n);
 }
 function OBe(e) {
   const t = (n) => {
@@ -1044,50 +273,16 @@ function zBe(e) {
       })
   };
 }
-function Ti(e) {
-  if (e === null || typeof e != "object") return JSON.stringify(e);
-  if (Array.isArray(e)) return `[${e.map(Ti).join(",")}]`;
-  const t = e;
-  return `{${Object.keys(t)
-    .sort()
-    .map((n) => `${JSON.stringify(n)}:${Ti(t[n])}`)
-    .join(",")}}`;
-}
-function jBe(e) {
-  let t = 2166136261;
-  for (let n = 0; n < e.length; n += 1) ((t ^= e.charCodeAt(n)), (t = Math.imul(t, 16777619)));
-  return (t >>> 0).toString(36);
-}
-function da(e) {
-  let t = 0;
-  for (let n = 0; n < e.length; n += 1) t = (t * 31 + e.charCodeAt(n)) >>> 0;
-  return t.toString(36);
-}
-function _n(e) {
-  return Math.round(e * 1e3) / 1e3;
-}
-function IO(e) {
-  return Number(e || 0).toFixed(4);
-}
-const GBe = {
-  maxVoices: 96,
-  maxLines: 96,
-  maxWindows: 32,
-  minVoiceDurationBeats: 0.18,
-  fadeInBeats: 0.035,
-  fadeOutBeats: 0.08,
-  densityCompression: 0.35,
-  energyThreshold: 0.08,
-  clusterMergeStrength: 0.42,
-  microOffsetStrength: 0.18,
-  localFieldDepth: 0.52,
-  stretchElasticity: 0.5,
-  headroomDb: -7,
-  safetyMode: "ausgewogen"
-};
-function pp(e) {
-  return { ...GBe, ...e };
-}
+// TS-MOD-21: Deterministic hashing, rounding & default machine params.
+const {
+  stableStringify: Ti,
+  fnv1aHash36: jBe,
+  djb31Hash36: da,
+  round3: _n,
+  formatFixed4: IO,
+  DEFAULT_MACHINE_PARAMS: GBe,
+  withDefaultMachineParams: pp
+} = __XenTs_carrierBodyProfiles;
 const WQ = [
     {
       id: "legacy-supernote-5.69",
@@ -1490,24 +685,7 @@ function qQ(e, t) {
   const n = mo(e);
   return VBe({ ...n.defaultParams, ...(t ?? {}) });
 }
-function VBe(e) {
-  return {
-    maxVoices: Bk(e.maxVoices, 1, 512),
-    maxLines: Bk(e.maxLines, 1, 512),
-    maxWindows: Bk(e.maxWindows, 1, 256),
-    minVoiceDurationBeats: y0(e.minVoiceDurationBeats, 0, 8),
-    fadeInBeats: y0(e.fadeInBeats, 0, 4),
-    fadeOutBeats: y0(e.fadeOutBeats, 0, 4),
-    densityCompression: jf(e.densityCompression),
-    energyThreshold: jf(e.energyThreshold),
-    clusterMergeStrength: jf(e.clusterMergeStrength),
-    microOffsetStrength: jf(e.microOffsetStrength),
-    localFieldDepth: jf(e.localFieldDepth),
-    stretchElasticity: jf(e.stretchElasticity),
-    headroomDb: y0(e.headroomDb, -36, 3),
-    safetyMode: e.safetyMode === "frei" || e.safetyMode === "streng" ? e.safetyMode : "ausgewogen"
-  };
-}
+const VBe = __XenTs_carrierBodyProfiles.sanitizeMachineParams;
 function QQ(e) {
   const t = mo(e.machineId),
     n = qQ(t.id, e.params),
@@ -1524,213 +702,13 @@ function QQ(e) {
     paramsHash: WBe(n)
   };
 }
-function WBe(e) {
-  const t = [
-    e.maxVoices,
-    e.maxLines,
-    e.maxWindows,
-    _n(e.minVoiceDurationBeats),
-    _n(e.fadeInBeats),
-    _n(e.fadeOutBeats),
-    _n(e.densityCompression),
-    _n(e.energyThreshold),
-    _n(e.clusterMergeStrength),
-    _n(e.microOffsetStrength),
-    _n(e.localFieldDepth),
-    _n(e.stretchElasticity),
-    _n(e.headroomDb),
-    e.safetyMode
-  ].join("|");
-  return da(t);
-}
-function y0(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
-function Bk(e, t, n) {
-  return Math.round(y0(e, t, n));
-}
-function jf(e) {
-  return y0(e, 0, 1);
-}
-function qBe() {
-  const e = ["low", "mid", "high"],
-    t = ["attack", "sustain", "release"],
-    n = ["tonal", "cluster", "noise", "transient"],
-    r = { low: 110, mid: 440, high: 1760 },
-    a = [],
-    o = [];
-  let i = 0;
-  const s = (l, c, d, p, f) => {
-    const g = new Float32Array(32),
-      y = p === "low" ? 0.22 : p === "mid" ? 0.48 : 0.74,
-      x = c === "tonal" ? 0.16 : c === "cluster" ? 0.24 : c === "noise" ? 0.36 : 0.12,
-      A = d === "attack" ? 0.12 : d === "release" ? -0.08 : 0;
-    for (let M = 0; M < 32; M += 1) {
-      const v = M / 31,
-        w = Math.abs(v - Math.min(0.95, Math.max(0.05, y + A * 0.18 + (f - 1) * 0.025))),
-        R = Math.max(0, 1 - w / Math.max(0.08, x)),
-        k = 0.08 * Math.sin((M + 1) * (f + 1) * 0.73);
-      l === "envelope"
-        ? (g[M] = Math.max(0.04, R * (c === "noise" ? 0.55 : 0.86) + 0.08 + k))
-        : l === "residual"
-          ? (g[M] = Math.max(
-              0.03,
-              (c === "noise" ? 0.54 : c === "transient" ? 0.32 : 0.14) + R * 0.16 + k * 0.35
-            ))
-          : l === "formant"
-            ? (g[M] = Math.max(0.03, R * (c === "cluster" ? 0.56 : 0.42) + 0.08 + k * 0.25))
-            : (g[M] = Math.max(
-                0.02,
-                (d === "attack" ? 0.44 : d === "release" ? 0.18 : 0.26) * R + 0.04 + k * 0.2
-              ));
-    }
-    return g;
-  };
-  for (const l of e)
-    for (const c of t)
-      for (const d of n)
-        for (let p = 0; p < 3; p += 1) {
-          const f = `neutral-${l}-${c}-${d}-${p}`,
-            b = r[l] * (1 + (p - 1) * 0.035);
-          (o.push({
-            id: `anchor-${f}`,
-            frameIndex: i,
-            centerBin: Math.max(
-              1,
-              Math.min(511, Math.round(Math.log2(Math.max(20, b) / 27.5) * 36 + 24))
-            ),
-            centerHz: b,
-            bandwidthBins: d === "noise" ? 28 : d === "cluster" ? 18 : 8,
-            bandwidthHz: Math.max(40, b * (d === "noise" ? 0.42 : d === "cluster" ? 0.24 : 0.08)),
-            energy: c === "attack" ? 0.72 : c === "release" ? 0.44 : 0.6,
-            regime: d,
-            phase: c,
-            register: l
-          }),
-            a.push({
-              id: f,
-              anchorId: `anchor-${f}`,
-              frameIndex: i,
-              centerHz: b,
-              transientValue: c === "attack" || d === "transient" ? 0.58 : 0.18,
-              register: l,
-              phase: c,
-              regime: d,
-              relativeSpectralEnvelope: s("envelope", d, c, l, p),
-              residualBands: s("residual", d, c, l, p),
-              formantEnvelope: s("formant", d, c, l, p),
-              modulationProfile: s("modulation", d, c, l, p),
-              quality: 0.72
-            }),
-            (i += 1));
-        }
-  return {
-    anchors: o,
-    tensor: {
-      atoms: a,
-      registerBoundariesHz: [220, 1760],
-      sourceFrameCount: Math.max(1, i),
-      orderedFrames: [],
-      orderedSummary: null,
-      resonanceFrames: [],
-      resonanceSummary: null,
-      residualFrames: [],
-      residualSummary: null,
-      transientFrames: [],
-      transientSummary: null,
-      leakAuditFrames: [],
-      leakAuditSummary: null
-    }
-  };
-}
-const FO = {
-  raw_oscillator: {
-    mode: "raw_oscillator",
-    label: "Raw Oscillator",
-    role: "direct-synth-source",
-    requiresAudioDonor: !1,
-    providesSyntheticPigment: !1,
-    providesDonorTensor: !1,
-    mayRenderAudioBody: !1,
-    isFallback: !1,
-    summary:
-      "Deliberately donorless abstract synth/darkpsy body for direct listening-mode send paths.",
-    guardrail:
-      "Raw Oscillator is neither neutral_pigment nor audio_donor; omitting timbre extraction is an aesthetic choice here."
-  },
-  neutral_pigment: {
-    mode: "neutral_pigment",
-    label: "Neutral-Pigment",
-    role: "neutral-synthetic-pigment",
-    requiresAudioDonor: !1,
-    providesSyntheticPigment: !0,
-    providesDonorTensor: !0,
-    mayRenderAudioBody: !1,
-    isFallback: !1,
-    summary:
-      "Synthetic donor/pigment stub from Branch B: carrier readings can be prepared without claiming real timbre extraction.",
-    guardrail:
-      "Neutral Pigment must not replace Raw Oscillator and must not be labeled as genuine audio-donor analysis."
-  },
-  audio_donor: {
-    mode: "audio_donor",
-    label: "Audio-Donor",
-    role: "audio-donor-analysis",
-    requiresAudioDonor: !0,
-    providesSyntheticPigment: !1,
-    providesDonorTensor: !0,
-    mayRenderAudioBody: !0,
-    isFallback: !1,
-    summary:
-      "Rudimentary donor-informed V2 path; it may become more timbrally developed later but remains optional for now.",
-    guardrail:
-      "Audio Donor must not silently become a prerequisite for every Carrier interpretation."
-  },
-  legacy_direct: {
-    mode: "legacy_direct",
-    label: "5.69 Legacy",
-    role: "legacy-direct-source",
-    requiresAudioDonor: !1,
-    providesSyntheticPigment: !1,
-    providesDonorTensor: !1,
-    mayRenderAudioBody: !1,
-    isFallback: !0,
-    summary: "Preserved 5.69 direct reading / Legacy Supernote as an explicit compatibility body.",
-    guardrail:
-      "Legacy Direct remains limited to 5.69 compatibility and must be labeled neither as active Antonia nor as Raw Oscillator."
-  },
-  harmonic_xplore: {
-    mode: "harmonic_xplore",
-    label: "HarmonicXplorE Direct",
-    role: "harmonic-xplore-source",
-    requiresAudioDonor: !1,
-    providesSyntheticPigment: !1,
-    providesDonorTensor: !1,
-    mayRenderAudioBody: !0,
-    isFallback: !1,
-    summary:
-      "Alien ratio/geometry sound body: HarmonicXplorE may sound distinctly different as its own carrier-timbre renderer.",
-    guardrail:
-      "HarmonicXplorE Direct may reshape the legacy Synth Lab, but must not change Main Room, Wave Starter, or burst parameters, nor claim audio truth for mPRG."
-  },
-  spektral_synthese: {
-    mode: "spektral_synthese",
-    label: "Spectral Synthesis",
-    role: "spektral-synthese-source",
-    requiresAudioDonor: !1,
-    providesSyntheticPigment: !1,
-    providesDonorTensor: !1,
-    mayRenderAudioBody: !0,
-    isFallback: !1,
-    summary:
-      "Descriptor-informed image body: density, contrast, center of mass, and edges modulate an HX-compatible direct body.",
-    guardrail:
-      "Spectral Synthesis is an explicit interpretation; it must not silently become the HarmonicXplorE default or a Pure Dieter replacement."
-  }
-};
-function QBe(e) {
-  return FO[e] ?? FO.raw_oscillator;
-}
+const {
+    hashMachineParams: WBe,
+    clampRange: y0,
+    BODY_SOURCE_MODELS: FO,
+    resolveBodySourceModel: QBe
+  } = __XenTs_carrierBodyProfiles,
+  qBe = __XenTs_carrierBodyProfiles.buildNeutralPigmentDonorStub;
 function hB(e) {
   return mo(e).bodySourceModes[0];
 }
@@ -1806,69 +784,20 @@ function $Q(e, t) {
 function ZS(e) {
   return qQ(e.machineId, { ...UBe(e.presetId), ...e.paramsPatch });
 }
-const ix = {
-  maxVoices: [1, 20],
-  attackMs: [2, 240],
-  releaseMs: [8, 300],
-  glideMs: [0, 180],
-  outputGain: [0, 1.5],
-  vowel: [0, 4],
-  formantShift: [-10, 10],
-  breath: [0, 1],
-  presence: [0, 1],
-  vibratoCents: [0, 120],
-  vibratoHz: [2, 8],
-  humanize: [0, 1],
-  fmDepth: [0, 4],
-  acidColor: [0, 2]
-};
-function gB(e) {
-  return e === "branch-a-line-traffic"
-    ? "fm"
-    : e === "branch-b573-synth-window"
-      ? "acid"
-      : e === "branch-c-interval-body"
-        ? "vocal"
-        : null;
-}
-function xR(e, t) {
-  const n = {
-    maxVoices: e === "fm" ? 12 : e === "acid" ? 14 : 16,
-    attackMs: 14,
-    releaseMs: 72,
-    glideMs: 14,
-    outputGain: 1,
-    vowel: 0,
-    formantShift: 0,
-    breath: 0.06,
-    presence: 0.5,
-    vibratoCents: 45,
-    vibratoHz: 5,
-    humanize: 0.22,
-    fmDepth: 1,
-    acidColor: 1
-  };
-  for (const r of Object.keys(ix)) {
-    const a = t?.[e]?.[r];
-    typeof a == "number" &&
-      Number.isFinite(a) &&
-      (n[r] = Math.min(ix[r][1], Math.max(ix[r][0], a)));
-  }
-  return ((n.maxVoices = Math.round(n.maxVoices)), n);
-}
-function KBe(e) {
-  const t = {};
-  for (const n of ["fm", "acid", "vocal"]) {
-    if (!e?.[n] || typeof e[n] != "object") continue;
-    const r = xR(n, e),
-      a = {};
-    for (const o of Object.keys(ix))
-      typeof e[n]?.[o] == "number" && Number.isFinite(e[n]?.[o]) && (a[o] = r[o]);
-    t[n] = a;
-  }
-  return t;
-}
-const $Be = [
+// TS-MOD-21: Reader settings & Synth-Lab timbre body profiles live in carrierBodyProfiles.ts.
+const {
+    READER_PARAM_RANGES: ix,
+    resolveReaderBranchKind: gB,
+    resolveReaderSettings: xR,
+    SYNTH_LAB_PRESETS: bB,
+    clampRange: so,
+    createDefaultSynthLabState: JQ,
+    sanitizeSynthLabState: Rg,
+    resolveSynthLabParams: MR,
+    isSynthLabParamExtreme: lo
+  } = __XenTs_carrierBodyProfiles,
+  yB = __XenTs_carrierBodyProfiles.buildSynthLabTimbreProfile,
+  $Be = [
     { label: "Vowel · P1.2", params: {} },
     {
       label: "Soft U",
@@ -1883,292 +812,22 @@ const $Be = [
       params: { vowel: 0.3, breath: 0.18, vibratoCents: 20, humanize: 0.5, presence: 0.35 }
     }
   ],
-  XQ = {
-    sine: 0.48,
-    triangle: 0.34,
-    sawtooth: 0.14,
-    square: 0.04,
-    sub: 0.12,
-    overtone: 0.16,
-    detuneCents: 5,
-    harmonicSpread: 0.18,
-    filterFrequency: 1650,
-    filterQ: 0.9,
-    attackScale: 0.08,
-    releaseScale: 0.42,
-    transientGain: 0.1,
-    panSpread: 0.14,
-    drive: 0.18,
-    outputGain: 0.82
-  },
-  bB = [
-    {
-      id: "neutral-body",
-      label: "Base Body",
-      params: XQ,
-      summary: "Balanced base color without a strong register or filter bias."
-    },
-    {
-      id: "saw-square-body",
-      label: "Saw/Square",
-      params: {
-        sine: 0.22,
-        triangle: 0.16,
-        sawtooth: 0.46,
-        square: 0.28,
-        sub: 0.22,
-        overtone: 0.26,
-        detuneCents: 9,
-        harmonicSpread: 0.34,
-        filterFrequency: 1150,
-        filterQ: 2.2,
-        attackScale: 0.025,
-        releaseScale: 0.24,
-        transientGain: 0.2,
-        panSpread: 0.08,
-        drive: 0.48,
-        outputGain: 0.74
-      },
-      summary:
-        "Angular saw/square body for direct Carrier contours; not a Pure Dieter darkpsy mode."
-    },
-    {
-      id: "glass-air",
-      label: "Glass/Air",
-      params: {
-        sine: 0.62,
-        triangle: 0.42,
-        sawtooth: 0.03,
-        square: 0,
-        sub: 0.02,
-        overtone: 0.3,
-        detuneCents: 7,
-        harmonicSpread: 0.26,
-        filterFrequency: 3100,
-        filterQ: 0.65,
-        attackScale: 0.11,
-        releaseScale: 0.58,
-        transientGain: 0.05,
-        panSpread: 0.24,
-        drive: 0.05,
-        outputGain: 0.78
-      },
-      summary: "Brighter, glassy timbre for window and interval bodies."
-    },
-    {
-      id: "soft-sub-body",
-      label: "Sub Body",
-      params: {
-        sine: 0.72,
-        triangle: 0.24,
-        sawtooth: 0.04,
-        square: 0,
-        sub: 0.34,
-        overtone: 0.08,
-        detuneCents: 2,
-        harmonicSpread: 0.08,
-        filterFrequency: 820,
-        filterQ: 0.75,
-        attackScale: 0.16,
-        releaseScale: 0.72,
-        transientGain: 0.04,
-        panSpread: 0.08,
-        drive: 0.12,
-        outputGain: 0.86
-      },
-      summary: "Calm, deep synthetic body for longer Carrier and undertone fields."
-    }
-  ],
   YQ = new Map(bB.map((e) => [e.id, e]));
-function so(e, t, n) {
-  return Number.isFinite(e) ? Math.max(t, Math.min(n, e)) : t;
-}
-function XBe(e) {
-  const t = [
-    e.sine,
-    e.triangle,
-    e.sawtooth,
-    e.square,
-    e.sub,
-    e.overtone,
-    e.detuneCents,
-    e.harmonicSpread,
-    e.filterFrequency,
-    e.filterQ,
-    e.attackScale,
-    e.releaseScale,
-    e.transientGain,
-    e.panSpread,
-    e.drive,
-    e.outputGain
-  ]
-    .map((n) => _n(n))
-    .join("|");
-  return da(t);
-}
-function YBe(e) {
-  const t = { ...XQ, ...(e ?? {}) };
-  return {
-    sine: so(t.sine, 0, 1),
-    triangle: so(t.triangle, 0, 1),
-    sawtooth: so(t.sawtooth, 0, 1),
-    square: so(t.square, 0, 1),
-    sub: so(t.sub, 0, 1),
-    overtone: so(t.overtone, 0, 1),
-    detuneCents: so(t.detuneCents, -48, 48),
-    harmonicSpread: so(t.harmonicSpread, 0, 1),
-    filterFrequency: so(t.filterFrequency, 160, 7200),
-    filterQ: so(t.filterQ, 0.1, 8),
-    attackScale: so(t.attackScale, 0.005, 0.6),
-    releaseScale: so(t.releaseScale, 0.04, 1.4),
-    transientGain: so(t.transientGain, 0, 0.45),
-    panSpread: so(t.panSpread, 0, 0.65),
-    drive: so(t.drive, 0, 1),
-    outputGain: so(t.outputGain, 0.18, 1)
-  };
-}
-function JQ() {
-  return {
-    version: "carrier-integral-synth-lab-v1",
-    presetId: "neutral-body",
-    paramsPatch: {},
-    updatedAt: null,
-    source: "default"
-  };
-}
-function Rg(e, t) {
-  const n = t ?? JQ();
-  return {
-    version: "carrier-integral-synth-lab-v1",
-    presetId: typeof e?.presetId == "string" && YQ.has(e.presetId) ? e.presetId : n.presetId,
-    paramsPatch: { ...(e?.paramsPatch ?? n.paramsPatch ?? {}) },
-    readerSettings: KBe(e?.readerSettings ?? n.readerSettings),
-    updatedAt: typeof e?.updatedAt == "number" ? e.updatedAt : n.updatedAt,
-    source: e?.source ?? n.source
-  };
-}
-function MR(e) {
-  const t = YQ.get(e.presetId) ?? bB[0];
-  return YBe({ ...t.params, ...e.paramsPatch });
-}
-function yB(e) {
-  const t = MR(e),
-    n = Math.max(0.001, t.sine + t.triangle + t.sawtooth + t.square),
-    r = 1 + t.drive * 0.42,
-    a = [
-      { type: "sine", gain: (t.sine / n) * 0.34 * t.outputGain * r, freqMul: 1, detune: 0 },
-      {
-        type: "triangle",
-        gain: (t.triangle / n) * 0.3 * t.outputGain * r,
-        freqMul: 1,
-        detune: -t.detuneCents * 0.22
-      },
-      {
-        type: "sawtooth",
-        gain: (t.sawtooth / n) * 0.28 * t.outputGain * r,
-        freqMul: 1,
-        detune: t.detuneCents
-      },
-      {
-        type: "square",
-        gain: (t.square / n) * 0.24 * t.outputGain * r,
-        freqMul: 1,
-        detune: -t.detuneCents
-      },
-      { type: "sine", gain: t.sub * 0.18 * t.outputGain, freqMul: 0.5, detune: 0 },
-      {
-        type: "sine",
-        gain: t.overtone * 0.16 * t.outputGain,
-        freqMul: 2 + t.harmonicSpread * 1.5,
-        detune: t.detuneCents * 0.5
-      }
-    ]
-      .filter((o) => o.gain > 0.003)
-      .slice(0, 6);
-  return {
-    schemaVersion: "carrier-integral-timbre-v1",
-    presetId: e.presetId,
-    paramsHash: XBe(t),
-    oscillators: a,
-    filterType:
-      t.filterFrequency < 950 ? "lowpass" : t.filterFrequency > 2400 ? "highpass" : "bandpass",
-    filterFrequency: t.filterFrequency,
-    filterQ: t.filterQ,
-    attackScale: t.attackScale,
-    releaseScale: t.releaseScale,
-    transientGain: t.transientGain,
-    panSpread: t.panSpread,
-    drive: t.drive,
-    outputGain: t.outputGain
-  };
-}
-function lo(e, t) {
-  switch (e) {
-    case "sine":
-    case "triangle":
-    case "sawtooth":
-    case "square":
-    case "sub":
-    case "overtone":
-      return !1;
-    case "detuneCents":
-      return Math.abs(t) >= 30;
-    case "harmonicSpread":
-      return t >= 0.9;
-    case "filterFrequency":
-      return t <= 220 || t >= 6800;
-    case "filterQ":
-      return t >= 5.8;
-    case "attackScale":
-      return t <= 0.01 || t >= 0.52;
-    case "releaseScale":
-      return t >= 1.24;
-    case "transientGain":
-      return t >= 0.38;
-    case "panSpread":
-      return t >= 0.58;
-    case "drive":
-      return t >= 0.86;
-    case "outputGain":
-      return t >= 0.98;
-  }
-}
 // TS-MOD-17: HarmonicXplorE series math, profile catalog, register folding &
 // oscillator bank live in src/ts/runtime/harmonicXploreLens.ts (__XenTs_harmonicXploreLens).
-const SB = __XenTs_harmonicXploreLens.HARMONIC_XPLORE_PROFILES;
-function ZQ(e, t, n = "phaseFull") {
-  return __XenTs_harmonicXploreLens.buildHarmonicXploreSeries(e, t, n);
-}
-function mc(e) {
-  return __XenTs_harmonicXploreLens.resolveHarmonicXploreProfile(e);
-}
-function eU(e) {
-  return __XenTs_harmonicXploreLens.buildHarmonicXploreDescriptor(e);
-}
-function vB(e) {
-  return __XenTs_harmonicXploreLens.isHarmonicXploreProfileId(e);
-}
-function wR() {
-  return __XenTs_harmonicXploreLens.createDefaultHarmonicXploreSelection();
-}
-function oi(e, t) {
-  return __XenTs_harmonicXploreLens.sanitizeHarmonicXploreSelection(e, t);
-}
-function tU(e, t) {
-  return __XenTs_harmonicXploreLens.patchHarmonicXploreSelection(e, t);
-}
-function NM(e, t) {
-  return __XenTs_harmonicXploreLens.migrateLegacyHarmonicXploreSelection(e, t);
-}
-function RR(e) {
-  return __XenTs_harmonicXploreLens.buildHarmonicXploreRenderConfig(e, MR(e.synthLab));
-}
-function nU(e, t = 32) {
-  return __XenTs_harmonicXploreLens.buildHarmonicXploreWaveOscillatorBank(e, t);
-}
-function rU(e) {
-  return __XenTs_harmonicXploreLens.formatHarmonicXploreSummary(e);
-}
+const SB = __XenTs_harmonicXploreLens.HARMONIC_XPLORE_PROFILES,
+  {
+    buildHarmonicXploreSeries: ZQ,
+    resolveHarmonicXploreProfile: mc,
+    buildHarmonicXploreDescriptor: eU,
+    createDefaultHarmonicXploreSelection: wR,
+    sanitizeHarmonicXploreSelection: oi,
+    patchHarmonicXploreSelection: tU,
+    migrateLegacyHarmonicXploreSelection: NM,
+    formatHarmonicXploreSummary: rU
+  } = __XenTs_harmonicXploreLens,
+  RR = (e) => __XenTs_harmonicXploreLens.buildHarmonicXploreRenderConfig(e, MR(e.synthLab)),
+  nU = __XenTs_harmonicXploreLens.buildHarmonicXploreWaveOscillatorBank;
 function aU() {
   return KQ();
 }
@@ -2214,115 +873,15 @@ function hDe(e) {
     resetCarrierIntegralHarmonicXplore: () => e({ carrierIntegralHarmonicXplore: iU() })
   };
 }
-function fDe() {
-  return {
-    brushSize: 6,
-    intensity: 0.4,
-    hardness: 0.3,
-    numHarmonics: 5,
-    harmonicDecay: 0.6,
-    formantVowel: "a",
-    sprayDensity: 0.3,
-    eraseMode: !1,
-    grainSize: 0.5,
-    morphMode: "push"
-  };
-}
-function qa(e) {
-  const t = fDe();
-  switch (e) {
-    case "harmonicBrush":
-      return {
-        ...t,
-        brushSize: 2,
-        intensity: 0.55,
-        hardness: 0.45,
-        numHarmonics: 5,
-        harmonicDecay: 0.58
-      };
-    case "noiseBrush":
-      return { ...t, brushSize: 10, intensity: 0.28, hardness: 0.2, grainSize: 0.18 };
-    case "spray":
-      return { ...t, brushSize: 18, intensity: 0.3, sprayDensity: 0.3, grainSize: 0.32 };
-    case "formant":
-      return { ...t, brushSize: 12, intensity: 0.45, formantVowel: "a" };
-    case "stamp":
-      return { ...t, brushSize: 24, intensity: 0.5 };
-    case "morph":
-      return {
-        ...t,
-        brushSize: 80,
-        intensity: 0.8,
-        hardness: 0.2,
-        grainSize: 0.5,
-        morphMode: "push"
-      };
-    case "hardBrush":
-      return { ...t, brushSize: 5, intensity: 0.48, hardness: 1 };
-    case "line":
-      return { ...t, brushSize: 4, intensity: 0.42, hardness: 0.55 };
-    case "smudge":
-      return { ...t, brushSize: 18, intensity: 0.45, hardness: 0.38, grainSize: 0.5 };
-    case "dodgeBurn":
-      return { ...t, brushSize: 14, intensity: 0.32, hardness: 0.45, grainSize: 0.5 };
-    case "blurSharpen":
-      return { ...t, brushSize: 16, intensity: 0.35, hardness: 0.4, grainSize: 0.5 };
-    case "delaySmear":
-      return { ...t, brushSize: 12, intensity: 0.36, hardness: 0.42, grainSize: 0.55 };
-    case "threshold":
-      return { ...t, brushSize: 18, intensity: 0.35, hardness: 0.65, grainSize: 0.5 };
-    case "sourceTrace":
-      return { ...t, brushSize: 26, intensity: 0.42, hardness: 0.5, grainSize: 0.52 };
-    case "brush":
-    default:
-      return t;
-  }
-}
-function AB() {
-  return {
-    brush: qa("brush"),
-    hardBrush: qa("hardBrush"),
-    line: qa("line"),
-    harmonicBrush: qa("harmonicBrush"),
-    noiseBrush: qa("noiseBrush"),
-    spray: qa("spray"),
-    formant: qa("formant"),
-    stamp: qa("stamp"),
-    morph: qa("morph"),
-    smudge: qa("smudge"),
-    dodgeBurn: qa("dodgeBurn"),
-    blurSharpen: qa("blurSharpen"),
-    delaySmear: qa("delaySmear"),
-    threshold: qa("threshold"),
-    sourceTrace: qa("sourceTrace")
-  };
-}
-function qr(e, t) {
-  return { ...qa(e), ...(t ?? {}) };
-}
-function CR(e) {
-  const t = AB();
-  return {
-    brush: qr("brush", e?.brush ?? t.brush),
-    hardBrush: qr("hardBrush", e?.hardBrush ?? t.hardBrush),
-    line: qr("line", e?.line ?? t.line),
-    harmonicBrush: qr("harmonicBrush", e?.harmonicBrush ?? t.harmonicBrush),
-    noiseBrush: qr("noiseBrush", e?.noiseBrush ?? t.noiseBrush),
-    spray: qr("spray", e?.spray ?? t.spray),
-    formant: qr("formant", e?.formant ?? t.formant),
-    stamp: qr("stamp", e?.stamp ?? t.stamp),
-    morph: qr("morph", e?.morph ?? t.morph),
-    smudge: qr("smudge", e?.smudge ?? t.smudge),
-    dodgeBurn: qr("dodgeBurn", e?.dodgeBurn ?? t.dodgeBurn),
-    blurSharpen: qr("blurSharpen", e?.blurSharpen ?? t.blurSharpen),
-    delaySmear: qr("delaySmear", e?.delaySmear ?? t.delaySmear),
-    threshold: qr("threshold", e?.threshold ?? t.threshold),
-    sourceTrace: qr("sourceTrace", e?.sourceTrace ?? t.sourceTrace)
-  };
-}
-function gDe(e) {
-  return CR(e);
-}
+// TS-MOD-21: Forge brush tool defaults & normalization live in carrierBodyProfiles.ts.
+const {
+    createBaseBrushProfile: fDe,
+    createDefaultBrushProfile: qa,
+    createDefaultBrushProfiles: AB,
+    mergeBrushProfile: qr
+  } = __XenTs_carrierBodyProfiles,
+  CR = __XenTs_carrierBodyProfiles.normalizeBrushProfiles,
+  gDe = CR;
 function bDe(e) {
   return {
     carrierDetune: __forgeDetuneAmount(e.spectralData.carrierDetune),

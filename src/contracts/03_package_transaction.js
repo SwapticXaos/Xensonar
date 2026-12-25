@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P2.1 — cold-path package transaction contracts.
  * Decode and validate before opening IDB's synchronous transaction lifetime.
  * Never call from the realtime audio path; this layer owns no PCM buffers.
@@ -5,6 +6,7 @@
 const __XenPackageTransactionsV1 = (() => {
   const format='xensonar.package-import', schemaVersion=1;
   const bands=['monoSamples','leftSamples','rightSamples'];
+  /** @param {any[]} rows @param {(value: any) => any} unpack @param {(value: any, id: any) => void} assertAsset */
   function prepareAssets(rows,unpack,assertAsset) {
     if (!Array.isArray(rows) || typeof unpack!=='function' || typeof assertAsset!=='function')
       throw new TypeError('Invalid package preflight arguments');
@@ -15,6 +17,7 @@ const __XenPackageTransactionsV1 = (() => {
       return {id:row.id,value,updatedAt:Date.now()};
     });
   }
+  /** @param {any} left @param {any} right */
   function samePCM(left,right) {
     if (!left || !right) return false;
     const aNorm = typeof __XenCompactPcmV1 !== 'undefined' && left.__xenCompactPcm ? __XenCompactPcmV1.hydrateFromStorage(left) : left;

@@ -1,3 +1,4 @@
+// @ts-check
 /* P3.2 — pure workspace import result projection.
  * A read-only translation from finished repository reports into ledger updates
  * and the historical, byte-for-byte user-facing import strings. No I/O, DOM,
@@ -5,10 +6,12 @@
  */
 const __XenWorkspaceResultProjectionP32=(()=>{
   const names=Object.freeze(['material','bass','drums','forgeProjects','forgeStamps']);
+  /** @param {string} name @param {any} result */
   function library(name,result){
     if(!names.includes(name))throw new TypeError('P3.2 unknown library phase: '+name);
     if(!result)return null; // matches legacy truthy test
     const {importedCount,skippedCount,replacedCount,dedupedCount}=result;
+    /** @type {Record<string, any>} */
     const ledger={imported:importedCount,reused:skippedCount,skipped:skippedCount,
       replaced:replacedCount,deduped:dedupedCount};
     let suffix='';
@@ -40,6 +43,7 @@ const __XenWorkspaceResultProjectionP32=(()=>{
   }
   // P3.3: phase-local, read-only legacy message fragments. The importer owns
   // all commits and ledger mutations; this projection does not inspect storage.
+  /** @param {string} name @param {any} report */
   function fragment(name,report){
     switch(name){
       case 'sample':{
@@ -71,9 +75,11 @@ const __XenWorkspaceResultProjectionP32=(()=>{
       default:throw new TypeError('P3.3 unknown fragment: '+name);
     }
   }
+  /** @param {{ settingsCount: number, summary: string, donor?: any, forge?: any, forgeApplied?: boolean }} opts */
   function tail({settingsCount,summary,donor,forge,forgeApplied}){
     return `${settingsCount>0?' · Global sound and mix settings will be active after reload':''} · ${summary}${donor?` · ${donor.donorCount} donors · ${donor.workspaceCount} material recordings · ${donor.audioImported} raw audio assets restored`:''}${forge?` · ${forge.workspaceCount} Forge-Experimentstände · ${forge.audioImported} Forge-Audio-Assets${forge.activeWorkspaceImported?(forgeApplied?' · active Forge workspace restored':' · reopen Forge to activate'):''}`:''}`;
   }
+  /** @param {{ mode: string, sampleCount: number, projectCount: number, segments: Record<string, any>, tail: string }} opts */
   function status({mode,sampleCount,projectCount,segments,tail:ending}){
     if(!['merge','replace','differential'].includes(mode))throw new TypeError('P3.2 unknown import mode: '+mode);
     const s=segments;

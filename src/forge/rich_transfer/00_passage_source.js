@@ -1,18 +1,62 @@
+// @ts-check
 /* One sample range for both Rich Transfer modes. PCM arrays are owned by the
    audio asset and replaced when edited. The tokens are local to this session. */
+
+/**
+ * @typedef {{
+ *   key: string;
+ *   source: any;
+ *   kind: string;
+ *   label: string;
+ *   startSec: number;
+ *   durationSec: number;
+ *   rate: number;
+ *   left: Float32Array;
+ *   right: Float32Array;
+ * }} ForgeResolvedPassage
+ * @typedef {{
+ *   passage: ForgeResolvedPassage | null;
+ *   promise: Promise<ForgeResolvedPassage> | null;
+ * }} ForgeLibraryEntry
+ * @typedef {{ kind?: string; id?: any }} ForgePassageSpec
+ */
+
+/**
+ * @param {{
+ *   readMask: () => any;
+ *   readDonor: () => any;
+ *   readMaterial: () => any;
+ *   loadLibrary: (id: any) => Promise<any>;
+ *   prepareDonor: (source: any, isAborted: () => boolean) => Promise<any>;
+ * }} deps
+ */
 function __createForgeTransferPassages({readMask, readDonor, readMaterial, loadLibrary, prepareDonor}){
+ /** @type {WeakMap<object, number>} */
  const arrayIds=new WeakMap();
- const library=new Map(),descriptors=new WeakMap();
+ /** @type {Map<any, ForgeLibraryEntry>} */
+ const library=new Map();
+ /** @type {WeakMap<object, Readonly<ForgeResolvedPassage>>} */
+ const descriptors=new WeakMap();
  let nextArrayId=0,libraryRevision=0;
+ /** @param {Float32Array | null | undefined} samples @returns {number} */
  function arrayId(samples){
   if(!samples)return 0;
   if(!arrayIds.has(samples))arrayIds.set(samples,++nextArrayId);
-  return arrayIds.get(samples);
+  return /** @type {number} */ (arrayIds.get(samples));
  }
+ /**
+  * @param {any} asset
+  * @param {{ startSec?: number; durationSec?: number } | null | undefined} range
+  * @param {string} kind
+  * @param {string} [label]
+  * @returns {Readonly<ForgeResolvedPassage> | null}
+  */
  function describe(asset,range,kind,label){
+  /** @type {Float32Array | undefined} */
   const left=asset?.leftSamples?.length?asset.leftSamples:asset?.monoSamples;
   const rate=asset?.sampleRate;
   if(!left?.length||!Number.isFinite(rate)||rate<=0)return null;
+  /** @type {Float32Array} */
   const right=asset.rightSamples?.length===left.length&&asset.channelCount!==1?asset.rightSamples:left;
   const start=Math.min(left.length,Math.max(0,Math.round((range?.startSec??asset.importStartSec??0)*rate)));
   const seconds=range?.durationSec??asset.importDurationSec;
@@ -41,6 +85,7 @@ function __createForgeTransferPassages({readMask, readDonor, readMaterial, loadL
   const passage=describe(donor.source,null,'donor');
   return passage?{passage,model:donor.model,revision:donor.sourceRevision,modelRevision:donor.modelRevision}:null;
  }
+ /** @param {ForgePassageSpec | null | undefined} [spec] */
  function peek(spec){
   if(spec?.kind==='library')return library.get(spec.id)?.passage??null;
   if(spec?.kind!=='mask'){
@@ -51,16 +96,19 @@ function __createForgeTransferPassages({readMask, readDonor, readMaterial, loadL
   const masked=describe(mask?.sourceAsset, mask, 'mask', mask?.label);
   return spec?.kind==='mask'?masked:masked??describe(readMaterial(),null,'material');
  }
+ /** @param {ForgePassageSpec | null | undefined} [spec] @returns {string} */
  function token(spec){
   if(spec?.kind==='library')return JSON.stringify(['library',spec.id,libraryRevision]);
   const passage=peek(spec);
   return JSON.stringify([spec?.kind??'active',passage?.kind,passage?.key,passage?.label]);
  }
  function clearLibrary(){libraryRevision++;library.clear();}
+ /** @param {ForgePassageSpec | null | undefined} spec @param {() => void} [check] */
  async function resolve(spec,check=()=>{}){
   check();
   const requested=token(spec);
   if(spec?.kind==='library'&&!library.has(spec.id)){
+   /** @type {ForgeLibraryEntry} */
    const entry={passage:null,promise:null};
    entry.promise=Promise.resolve().then(()=>loadLibrary(spec.id)).then(item=>{
     const passage=describe(item?.source?.sourceAsset,item?.selection?.fineLoopRange,'library',item?.name);
@@ -78,14 +126,16 @@ function __createForgeTransferPassages({readMask, readDonor, readMaterial, loadL
    check();
    if(requested!==token(spec))throw new DOMException('Rich Transfer passage changed','AbortError');
   };
+  /** @type {Readonly<ForgeResolvedPassage> | null} */
   let passage;
-  try{passage=spec?.kind==='library'?await library.get(spec.id).promise:peek(spec);}
+  try{passage=spec?.kind==='library'?await /** @type {Promise<ForgeResolvedPassage>} */ (library.get(spec.id)?.promise):peek(spec);}
   catch(error){ensureCurrent();throw error;}
   ensureCurrent();
   if(!passage)throw Error(spec?.kind==='mask'?'Select a purple mask in Sound Material.':
    'Load audio in Sound Material or choose a saved Donor for Rich Transfer.');
   return passage;
  }
+ /** @param {ForgePassageSpec | null | undefined} spec @param {() => void} [check] */
  async function preparePhrase(spec,check=()=>{}){
   const requested=token(spec);
   const passage=await resolve(spec,check);
@@ -103,6 +153,8 @@ function __createForgeTransferPassages({readMask, readDonor, readMaterial, loadL
  }
  return Object.freeze({peek,resolve,token,clearLibrary,preparePhrase,preparedDonor});
 }
+/** @param {any} params @returns {boolean} */
 function __forgeRichActive(params){
  return !!(params?.gestaltPilot && params.gestaltMode==='phrase' && params.variantRevision==='revised');
 }
+

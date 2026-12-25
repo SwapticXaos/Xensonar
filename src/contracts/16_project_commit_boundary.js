@@ -1,8 +1,11 @@
+// @ts-check
 /* XenSonar P3.7 — synchronous, verified project-library commit barrier.
  * Cold import only. This verifies localStorage acceptance/readback, NOT an
  * fsync guarantee or an atomic commit spanning React and IndexedDB.
  */
+/** @typedef {{ id: string, name: string, [key: string]: any }} ProjectCommitEntryLike */
 const __XenProjectCommitP37=(()=>{
+  /** @param {ProjectCommitEntryLike[]} projects */
   function validate(projects){
     if(!Array.isArray(projects))throw new TypeError('P3.7 project library must be an array');
     const ids=new Set();
@@ -13,6 +16,7 @@ const __XenProjectCommitP37=(()=>{
     }
     return projects;
   }
+  /** @param {string | null} raw @param {ProjectCommitEntryLike[]} existing */
   function assertBaseline(raw,existing){
     validate(existing);
     let saved;
@@ -21,7 +25,8 @@ const __XenProjectCommitP37=(()=>{
     // P3.8: compare all persisted musical content, not only name/ID/hash.
     // Existing contentHash can lag unsaved or legacy edits. Canonical key order
     // avoids false rejections from JSON property-order differences.
-    const stable=entries=>JSON.stringify(entries,(key,value)=>{
+    /** @param {unknown} entries */
+    const stable=entries=>JSON.stringify(entries,(_key,value)=>{
       if(value && typeof value==='object' && !Array.isArray(value))
         return Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:a>b?1:0));
       return value;
@@ -31,6 +36,7 @@ const __XenProjectCommitP37=(()=>{
     return true;
   }
   let activeImport=false;
+  /** @template T @param {() => Promise<T> | T} operation @param {{ request?: (name: string, opts: { mode: string, ifAvailable: boolean }, cb: (lock: unknown) => Promise<T> | T) => Promise<T> }} [locks] @returns {Promise<T>} */
   async function runExclusive(operation,locks){
     if(activeImport)throw new Error('P3.7 another workspace import is already running in this tab');
     if(typeof operation!=='function')throw new TypeError('P3.7 import operation required');
@@ -44,6 +50,9 @@ const __XenProjectCommitP37=(()=>{
       return await operation();
     }finally{activeImport=false;}
   }
+  /**
+   * @param {{ mode: string, existing: ProjectCommitEntryLike[], incoming: ProjectCommitEntryLike[], expectedRaw: string | null, readRaw: () => string | null, write: (projects: ProjectCommitEntryLike[]) => boolean, reserved?: boolean, mergeReserved?: (existing: ProjectCommitEntryLike[], incoming: ProjectCommitEntryLike[]) => ProjectCommitEntryLike[] }} args
+   */
   function commit({mode,existing,incoming,expectedRaw,readRaw,write,reserved=false,mergeReserved}){
     if(!['merge','replace','differential'].includes(mode))throw new TypeError('P3.7 unsupported import mode');
     validate(existing);validate(incoming);
@@ -55,6 +64,7 @@ const __XenProjectCommitP37=(()=>{
     // This guard is optimistic, not an atomic CAS against uncooperative tabs.
     if(readRaw()!==expectedRaw)
       throw new Error('P3.7 project library changed during import; refusing stale commit. Preserve partial imported assets for recovery.');
+    /** @type {ProjectCommitEntryLike[]} */
     let projects;
     if(mode==='replace')projects=incoming.slice();
     else if(mode==='differential'){
@@ -72,9 +82,13 @@ const __XenProjectCommitP37=(()=>{
       throw new Error('P3.7 project library readback verification failed; React apply refused. Check local storage before recovery.');
     return Object.freeze({projects,stored:true,count:projects.length});
   }
+  /**
+   * @param {{ mode: string, existing: ProjectCommitEntryLike[], incoming: ProjectCommitEntryLike[], reserved?: boolean, mergeReserved?: (existing: ProjectCommitEntryLike[], incoming: ProjectCommitEntryLike[]) => ProjectCommitEntryLike[] }} args
+   */
   function plan({mode,existing,incoming,reserved=false,mergeReserved}){
     if(!['merge','replace','differential'].includes(mode))throw new TypeError('P3.7 unsupported import mode');
     validate(existing);validate(incoming);
+    /** @type {ProjectCommitEntryLike[]} */
     let projects;
     if(mode==='replace')projects=incoming.slice();
     else if(mode==='differential'){

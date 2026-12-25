@@ -50,6 +50,18 @@ export interface ForgeLabRoomApi {
 
 declare global {
   var __XenForgeContracts: typeof import('./forgeContracts').default | undefined;
+  var __XenTs_units: typeof import('../core/units') | undefined;
+  var __XenLiveGrid: { snapshot?: () => any } | undefined;
+  var __createForgeCarrierCapture: (deps: any) => any;
+  var __ForgePassageImplant: {
+    snapshot(): { passageSource: any };
+    passages: any;
+  };
+  var createRichTransferDSP: (() => { applyLiveGridToCarrierPlan: (plan: any, gridSpec: any, lock: any) => any }) | undefined;
+  var __f333PlayRichTransfer: (mode: string, options: any) => Promise<any>;
+  var __f333Stop: () => void;
+  var Id: { stop: () => void };
+  var __XenWaveUIW01: { stopAllAudio?: () => void } | undefined;
 }
 
 export type {

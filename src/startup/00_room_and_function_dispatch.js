@@ -1,19 +1,23 @@
-
+// @ts-check
 /* xen-lazy: unified offline on-demand room, chunk, and function-island loader.
    Direct eval is intentional: payloads run inside the main module lexical scope so they share
    private module bindings without leaking globals or requiring external network fetches. */
+/** @param {string} __xenLdSource */
 function __xenEvalInModule(__xenLdSource){
  return eval(__xenLdSource);
 }
 const __xenLazyRuntime=(()=>{
- const rooms=Object.create(null),chunks=Object.create(null),fns=Object.create(null);
+ /** @type {Record<string,any>} */ const rooms=Object.create(null),chunks=Object.create(null),fns=Object.create(null);
+ /** @type {Record<string,Record<string,{factory:(d:Record<string,any>)=>any,deps:string[]}>>} */
  const factories={room:Object.create(null),chunk:Object.create(null),fn:Object.create(null)};
+ /** @type {Record<string,Record<string,any>>} */
  const meta={room:Object.create(null),chunk:Object.create(null),fn:Object.create(null)};
  const active=new Set();
- const loadListeners=new Map();
+ /** @type {Map<string,Set<(v:any)=>void>>} */ const loadListeners=new Map();
  const validKey=/^[A-Za-z0-9_$-]{1,80}$/;
  const now=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
 
+ /** @param {Element} el @param {string} ownerTag */
  function resolveDeps(el,ownerTag){
   const raw=el.getAttribute?.('data-xen-deps');
   if(!raw)return [];
@@ -26,8 +30,9 @@ const __xenLazyRuntime=(()=>{
   return deps;
  }
 
+ /** @param {string[]} deps */
  function resolveDepList(deps){
-  const resolved=Object.create(null);
+  /** @type {Record<string,any>} */ const resolved=Object.create(null);
   for(const dep of deps){
    if(dep.startsWith('room:'))resolved[dep]=loadRoom(dep.slice(5));
    else if(dep.startsWith('fn:'))resolved[dep]=loadFunction(dep.slice(3));
@@ -36,6 +41,7 @@ const __xenLazyRuntime=(()=>{
   return resolved;
  }
 
+ /** @param {string} kind @param {string} key @param {(d:Record<string,any>)=>any} factory @param {string[]} [deps] */
  function registerFactory(kind,key,factory,deps=[]){
   const norm=kind==='function'?'fn':kind;
   if(!factories[norm])throw Error('Invalid deferred XenSonar kind: '+kind);
@@ -46,6 +52,7 @@ const __xenLazyRuntime=(()=>{
   return ()=>{delete factories[norm][key]};
  }
 
+ /** @param {'room'|'chunk'|'fn'} kind @param {string} key @param {string} prefix @param {Record<string,any>} cache @param {boolean} wrapExpr */
  function loadKind(kind,key,prefix,cache,wrapExpr){
   if(Object.hasOwn(cache,key))return cache[key];
   if(typeof key!=='string'||!validKey.test(key))throw Error('Invalid deferred XenSonar '+kind+': '+key);
@@ -91,10 +98,11 @@ const __xenLazyRuntime=(()=>{
   }
  }
 
- function loadRoom(kind){return loadKind('room',kind,'xen-room-',rooms,false)}
- function loadChunk(key){return loadKind('chunk',key,'xen-chunk-',chunks,false)}
- function loadFunction(key){return loadKind('fn',key,'xen-function-',fns,true)}
+ /** @param {string} kind */ function loadRoom(kind){return loadKind('room',kind,'xen-room-',rooms,false)}
+ /** @param {string} key */ function loadChunk(key){return loadKind('chunk',key,'xen-chunk-',chunks,false)}
+ /** @param {string} key */ function loadFunction(key){return loadKind('fn',key,'xen-function-',fns,true)}
 
+ /** @param {string} kind @param {string} key */
  function isLoaded(kind,key){
   if(kind==='room')return Object.hasOwn(rooms,key);
   if(kind==='chunk')return Object.hasOwn(chunks,key);
@@ -102,6 +110,7 @@ const __xenLazyRuntime=(()=>{
   return false;
  }
 
+ /** @param {string} kind @param {string} key @param {(v:any)=>void} listener */
  function onLoad(kind,key,listener){
   if(typeof listener!=='function')return ()=>{};
   const norm=kind==='function'?'fn':kind;
@@ -115,8 +124,9 @@ const __xenLazyRuntime=(()=>{
   return ()=>{set.delete(listener);if(!set.size)loadListeners.delete(tag);};
  }
 
+ /** @param {string} type @param {string} prefix @param {Record<string,any>} cache @param {Record<string,any>} metaMap */
  function listDom(type,prefix,cache,metaMap){
-  const out=Object.create(null);
+  /** @type {Record<string,any>} */ const out=Object.create(null);
   if(typeof document!=='undefined'&&document.querySelectorAll){
    for(const el of document.querySelectorAll('script[type="'+type+'"]')){
     const id=el.id||'';
@@ -134,6 +144,7 @@ const __xenLazyRuntime=(()=>{
  }
 
  function roomStatus(){
+  /** @type {Record<string,boolean>} */
   const out={lab:false,canonical:false,nodal:false,multitrack:false,psylab:false,xenpolar:false};
   if(typeof document!=='undefined'&&document.querySelectorAll){
    for(const el of document.querySelectorAll('script[type="application/x-xensonar-room"]')){
@@ -146,7 +157,7 @@ const __xenLazyRuntime=(()=>{
 
  function chunkStatus(){
   const dom=listDom('application/x-xensonar-chunk','xen-chunk-',chunks,meta.chunk);
-  const out=Object.create(null);
+  /** @type {Record<string,boolean>} */ const out=Object.create(null);
   for(const k of Object.keys(dom))out[k]=dom[k].loaded;
   return out;
  }
@@ -167,8 +178,9 @@ const __xenLazyRuntime=(()=>{
   return {totals:{count,loadedCount,coldCount:count-loadedCount,totalBytes,loadedBytes,deferredBytes:totalBytes-loadedBytes},rooms:r,chunks:c,functions:f};
  }
 
+ /** @param {string} chunkKey @param {string} [prop] */
  function lazyObject(chunkKey,prop){
-  let resolved=null;
+  /** @type {any} */ let resolved=null;
   const target=()=>resolved??(resolved=prop?loadChunk(chunkKey)[prop]:loadChunk(chunkKey));
   return new Proxy(Object.create(null),{
    get(_,k){const o=target();const v=o[k];return typeof v==='function'?v.bind(o):v},
@@ -200,9 +212,9 @@ window.__XenLazyLoader=Object.freeze({
  report:__xenLazyRuntime.report
 });
 window.__XenDeferredFunctionStatus=()=>__xenGetDeferredFn.status();
-window.__xenOpenForgeWorkflow=function(trigger){__xenLoadChunk('forge-workflow');return window.__xenOpenForgeWorkflow(trigger)};
+window.__xenOpenForgeWorkflow=/** @param {any} trigger */ function(trigger){__xenLoadChunk('forge-workflow');return window.__xenOpenForgeWorkflow?.(trigger)};
 window.__XenSoundRecipeExportUI={
- open(...args){__xenLoadChunk('sound-recipe-export');return window.__XenSoundRecipeExportUI.open(...args)},
- close(){if(__xenLazyRuntime.isLoaded('chunk','sound-recipe-export'))window.__XenSoundRecipeExportUI.close()}
+ /** @param {...any} args */ open(...args){__xenLoadChunk('sound-recipe-export');return window.__XenSoundRecipeExportUI?.open(...args)},
+ close(){if(__xenLazyRuntime.isLoaded('chunk','sound-recipe-export'))window.__XenSoundRecipeExportUI?.close()}
 };
 

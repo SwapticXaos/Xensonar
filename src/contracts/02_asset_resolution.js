@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P1.2: read-only, control-plane asset reference resolution.
  * Domain stores remain authoritative: this layer owns neither bytes nor cache,
  * never serializes, converts, retains or schedules audio, and must NOT be used
@@ -5,9 +6,16 @@
  */
 const __XenAssetResolutionV1 = (() => {
   const format = 'xensonar.asset-ref', schemaVersion = 1;
+  /** @type {Readonly<Record<string, string>>} */
   const prefixes = Object.freeze({'asset':'asset:', 'melodic-sample':'melodic-sample:'});
-  const fail = (message, code) => { const error = new TypeError('XenSonar asset reference: ' + message);
-    if (code) error.code = code; throw error; };
+  /** @param {string} message @param {string} [code] @returns {never} */
+  function fail(message, code) {
+    /** @type {TypeError & { code?: string }} */
+    const error = new TypeError('XenSonar asset reference: ' + message);
+    if (code) error.code = code;
+    throw error;
+  }
+  /** @param {any} input */
   function parse(input) {
     if (typeof input !== 'string' || input.length > 512 || /[\u0000-\u001f\u007f]/.test(input))
       fail('invalid reference or length');
@@ -21,6 +29,7 @@ const __XenAssetResolutionV1 = (() => {
       fail('invalid melodic sample reference');
     return Object.freeze({format,schemaVersion,namespace,id:input,key});
   }
+  /** @param {any} description */
   function validate(description) {
     if (!description || description.format !== format || description.schemaVersion !== schemaVersion)
       fail('unknown or unsupported reference version');
@@ -29,11 +38,13 @@ const __XenAssetResolutionV1 = (() => {
       fail('reference metadata does not match ID');
     return normalized;
   }
+  /** @param {any[]} ports */
   function createResolver(ports) {
     if (!Array.isArray(ports)) fail('provider ports must be an array');
+    /** @type {Map<string, Readonly<{ producer: string, load: (key: string, id: string, options?: any) => any }>>} */
     const table = new Map();
     for (const port of ports) {
-      if (!port || !Object.hasOwn(prefixes,port.namespace)) fail('unsupported provider namespace');
+      if (!port || !Object.prototype.hasOwnProperty.call(prefixes,port.namespace)) fail('unsupported provider namespace');
       if (table.has(port.namespace)) fail('duplicate provider for '+port.namespace);
       if (typeof port.load !== 'function' || typeof port.producer !== 'string' ||
           !/^[a-z][a-z0-9-]{0,79}$/.test(port.producer)) fail('invalid provider port');
@@ -42,6 +53,7 @@ const __XenAssetResolutionV1 = (() => {
     // Read-only control-plane lookup. A scoped repository owns the returned
     // bytes; raw reads deliberately do not impose *new* PCM shape constraints
     // on historical Forge workspace assets. Use resolve() for strict PCM data.
+    /** @param {any} ref @param {any} [options] */
     async function read(ref, options) {
       const reference = typeof ref === 'string' ? parse(ref) : validate(ref);
       const port=table.get(reference.namespace);
@@ -50,9 +62,10 @@ const __XenAssetResolutionV1 = (() => {
       if (asset == null) fail('audio asset missing: '+reference.id,'XEN_ASSET_MISSING');
       return Object.freeze({reference,asset});
     }
+    /** @param {any} ref @param {any} [options] */
     async function resolve(ref, options) {
       const {reference,asset}=await read(ref,options);
-      const port=table.get(reference.namespace);
+      const port=/** @type {Readonly<{ producer: string, load: Function }>} */ (table.get(reference.namespace));
       const xenData=__XenDataContractsV1.describeLegacyPCM(asset,
         {producer:port.producer,assetId:reference.id});
       return Object.freeze({reference,asset,xenData});

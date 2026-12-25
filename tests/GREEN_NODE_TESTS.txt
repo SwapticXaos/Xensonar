@@ -295,3 +295,12 @@ ts_mod15_wave_starter_gradient_shape_parity.test.cjs
 ts_mod16_local_field_curves_parity.test.cjs
 ts_mod17_harmonic_xplore_lens_parity.test.cjs
 ts_mod18_carrier_rfl_modulation_plan_parity.test.cjs
+ts_mod19_melodic_loop_domain_parity.test.cjs
+ts_mod20_spectral_grid_raster_parity.test.cjs
+xenpolar_ts_contracts.test.cjs
+stage_c4_ts_check_boundaries.test.cjs
+ts_mod21_carrier_body_profiles_parity.test.cjs
+ts_mod22_melodic_sample_math_parity.test.cjs
+ts_mod23_spectral_archive_codec_parity.test.cjs
+ts_mod24_granular_bridge_math_parity.test.cjs
+ts_mod25_carrier_v2_freshness_parity.test.cjs

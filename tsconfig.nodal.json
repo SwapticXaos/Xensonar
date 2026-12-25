@@ -14,6 +14,7 @@
   },
   "include": [
     "src/ts/nodal/**/*.ts",
-    "src/ts/nodal/**/*.d.ts"
+    "src/ts/nodal/**/*.d.ts",
+    "src/audio/lifecycle/00_voice_lease.js"
   ]
 }

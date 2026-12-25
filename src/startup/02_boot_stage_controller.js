@@ -1,4 +1,4 @@
-
+// @ts-check
 /* P9 M2: passive, budget-aware startup lane; no audio starts and no code imports. */
 (function(){
  const start=performance.now(),steps=[{name:'shell',ms:0}];let finished=false;
@@ -10,10 +10,12 @@
    taskObserver.observe({type:'longtask',buffered:true});
    setTimeout(()=>taskObserver.disconnect(),12000);
  }}catch{}
+ /** @param {string} name */
  const mark=name=>{steps.push({name,ms:Math.round(performance.now()-start)})};
  let firstPaintDone=false,firstPaintAt=Infinity,lastColdFinishAt=-Infinity,lastHoldReleaseAt=-Infinity;
  let coldPending=0,coldDone=0,coldCancelled=0;
- const afterPaint=new Set(),activeHolds=new Set();
+ /** @type {Set<()=>void>} */ const afterPaint=new Set();
+ /** @type {Set<{label:string,at:number}>} */ const activeHolds=new Set();
  // Bounded startup stage hold: keeps the boot mandala smoothly in place while heavy workspace
  // restoration (e.g. reloading into Spectral Forge with persisted audio + open Wave Editor)
  // finishes sequentially instead of firing a simultaneous memory/CPU thundering herd.
@@ -21,7 +23,8 @@
    if(finished)return ()=>{};
    const cap=Math.max(400,Math.min(12000,Number(maxMs)||9000));
    const entry={label:String(label||'stage'),at:performance.now()};
-   let released=false,timer=null;
+   let released=false;
+   /** @type {ReturnType<typeof setTimeout>|null} */ let timer=null;
    const release=()=>{
      if(released)return;
      released=true;
@@ -39,13 +42,16 @@
  // Ω1-A: lightweight admission gate for NON-CRITICAL cold tasks only.
  // No audio nodes, no scheduled notes, no queues, and no interference with
  // the existing direct path when the AudioContext is running.
+ /** @param {()=>number} now @param {Document} doc */
  function createXenInputGate(now,doc){
-   let blockedUntil=0,events=0,lastType=null;
-   const protect=type=>{events++;lastType=type;blockedUntil=Math.max(blockedUntil,now()+220)};
-   const key=event=>{if(!event.repeat)protect('key')};
+   let blockedUntil=0,events=0;
+   /** @type {string|null} */ let lastType=null;
+   /** @param {string} type */ const protect=type=>{events++;lastType=type;blockedUntil=Math.max(blockedUntil,now()+220)};
+   /** @param {any} event */ const key=event=>{if(!event.repeat)protect('key')};
    const down=()=>protect('pointer');
-   const move=event=>{if(event.buttons)protect('drag')};
+   /** @param {any} event */ const move=event=>{if(event.buttons)protect('drag')};
    const wheel=()=>protect('wheel');
+   /** @type {Array<[string,EventListener]>} */
    const handlers=[['keydown',key],['pointerdown',down],['pointermove',move],['wheel',wheel]];
    for(const [type,handler] of handlers)doc.addEventListener(type,handler,{passive:true,capture:true});
    return Object.freeze({
@@ -58,9 +64,13 @@
  window.__XenOmegaLiveGate=Object.freeze({state:()=>liveGate.state()});
  // Control-side preparation only. A running AudioContext still takes its
  // existing direct selection path; this lane cannot touch realtime DSP.
+ /** @param {Array<[string,any]>} jobs @param {(lane:string,id:any)=>any} run */
  function scheduleCold(jobs,run){
    if(!Array.isArray(jobs)||!jobs.length)return ()=>{};
-   let cancelled=false,complete=false,index=0,idleId=null,timerId=null,frameId=null;
+   let cancelled=false,complete=false,index=0;
+   /** @type {number|null} */ let idleId=null;
+   /** @type {number|null} */ let frameId=null;
+   /** @type {ReturnType<typeof setTimeout>|null} */ let timerId=null;
    coldPending++;
    const clearScheduled=()=>{
      if(idleId!=null&&typeof cancelIdleCallback==='function')cancelIdleCallback(idleId);
@@ -75,6 +85,7 @@
      else{coldDone++;mark('cold-complete');}
      document.removeEventListener('visibilitychange',onVisibility);
    };
+   /** @param {number} delay */
    const wait=delay=>{timerId=setTimeout(()=>{timerId=null;advance()},delay)};
    const onVisibility=()=>{if(!document.hidden&&firstPaintDone&&!cancelled){
      clearScheduled();advance();
@@ -94,6 +105,7 @@
      const quiet=performance.now()-lastLongTaskEnd;
      if(quiet<100){wait(Math.max(35,Math.ceil(110-quiet)));return;}
      try{if(navigator.scheduling?.isInputPending?.()){wait(125);return;}}catch{}
+     /** @param {IdleDeadline} [deadline] */
      const execute=deadline=>{
        idleId=timerId=null;
        if(cancelled||complete)return;
@@ -120,7 +132,8 @@
  window.__XenBoot={mark,scheduleCold,hold,isHolding:()=>activeHolds.size>0,isBooting:()=>!finished,
    state:()=>({ready:finished,painted:firstPaintDone,steps:steps.slice(),longTaskCount,
      lastLongTaskEndMs:Math.round(lastLongTaskEnd-start),coldPending,coldDone,coldCancelled,activeHolds:activeHolds.size,liveInputWaitMs:liveGate.quietDelay()}),whenReady:null};
- let resolveReady;window.__XenBoot.whenReady=new Promise(ok=>resolveReady=ok);
+ /** @type {(value?: any)=>void} */ let resolveReady=()=>{};
+ window.__XenBoot.whenReady=new Promise(ok=>{resolveReady=ok});
  const observer=new MutationObserver(()=>{
    const root=document.getElementById('root');
    if(!root||!root.querySelector('main'))return;

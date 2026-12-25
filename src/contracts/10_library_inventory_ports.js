@@ -1,3 +1,4 @@
+// @ts-check
 /* XenSonar P2.8 – cold-path, read-only local library inventories.
  * IndexedDB adapters expose only committed primary keys, never Blob values.
  * Nodal library identities include revision: nodal:<id>@<revision>.
@@ -7,8 +8,10 @@
 const __XenLibraryInventoryP28 = (() => {
   const scopes = Object.freeze(['material-library','drum-config-library','nodal-instrument']);
   const replaceRisk = new Set(['material-library','drum-config-library']);
+  /** @param {any} value */
   const isRecord = value => value!==null && typeof value==='object' && !Array.isArray(value);
   const freeze = Object.freeze;
+  /** @param {any} values @param {string} scope @returns {string[]} */
   function keys(values,scope){
     if(!Array.isArray(values))throw new TypeError('Invalid '+scope+' inventory: expected keys array');
     if(scope==='nodal-instrument'){
@@ -23,6 +26,7 @@ const __XenLibraryInventoryP28 = (() => {
       throw new TypeError('Invalid '+scope+' inventory ID');
     return values;
   }
+  /** @param {{ graph: any, mode: string, ports: Record<string, any> }} opts */
   function inspect({graph,mode,ports}){
     if(!['merge','replace','differential'].includes(mode))
       throw new TypeError('Invalid library inventory mode');
@@ -31,12 +35,14 @@ const __XenLibraryInventoryP28 = (() => {
     for(const name of ['material','drum','nodal'])if(typeof ports[name]!=='function')
       throw new TypeError('Missing '+name+' inventory read port');
     // Don't open or even initialize an unused repository on import.
-    const needed=new Set(graph.edges.filter(edge=>edge.status==='external-possible')
-      .map(edge=>edge.targetScope));
+    const needed=new Set(graph.edges.filter((/** @type {any} */ edge)=>edge.status==='external-possible')
+      .map((/** @type {any} */ edge)=>edge.targetScope));
     const jobs=[ports.material,ports.drum,ports.nodal]
       .map((fn,i)=>needed.has(scopes[i])?Promise.resolve().then(fn):Promise.resolve(null));
     return Promise.allSettled(jobs).then(results=>{
+      /** @type {Record<string, Readonly<{ state: string, count: number | null }>>} */
       const inventories={};
+      /** @type {Map<string, Set<string>>} */
       const available=new Map();
       results.forEach((out,i)=>{
         const scope=scopes[i];
@@ -49,6 +55,7 @@ const __XenLibraryInventoryP28 = (() => {
           return;
         }
         // A malformed provider response is unknown, not an empty catalogue.
+        /** @type {string[]} */
         let ids;
         try{ids=keys(out.value,scope);}catch{
           inventories[scope]=freeze({state:'unavailable',count:null});
@@ -58,7 +65,8 @@ const __XenLibraryInventoryP28 = (() => {
         available.set(scope,set);
         inventories[scope]=freeze({state:'available',count:set.size});
       });
-      const edges=graph.edges.map(original=>{
+      /** @type {any[]} */
+      const edges=graph.edges.map((/** @type {any} */ original)=>{
         if(original.status!=='external-possible' || !scopes.includes(original.targetScope))
           return original;
         const inventory=available.get(original.targetScope);

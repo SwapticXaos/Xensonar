@@ -1,3 +1,4 @@
+// @ts-check
 /* XEN-MASK-SNAP-01: Shared canonical mask gesture & musical grid snapping engine.
  * Single source of truth used by both the Wave Editor (purple loop mask) and the
  * Live Room Master Recording timeline (green crop mask).
@@ -10,21 +11,48 @@
  *
  * Pure math + shared snap-mode preference (zero DOM / zero AudioWorklet / cold on boot).
  */
-(function (root) {
+
+/**
+ * @typedef {'bar' | 'beat' | 'count' | 'off'} MaskSnapMode
+ * @typedef {{ startSec: number; durationSec: number }} MaskTimeRange
+ * @typedef {{
+ *   mode: 'move' | 'resize-start' | 'resize-end' | 'new';
+ *   startSec: number;
+ *   durationSec: number;
+ *   anchorTime: number;
+ *   originalMask?: MaskTimeRange | null;
+ * }} MaskDragState
+ * @typedef {{
+ *   mode?: string;
+ *   total?: number;
+ *   minDur?: number;
+ *   bpm?: number;
+ *   countsPerBar?: number;
+ *   beatsPerBar?: number;
+ *   gridOriginSec?: number;
+ * }} MaskMusicalSnapOptions
+ */
+
+(function (/** @type {any} */ root) {
   'use strict';
 
   const SNAP_KEY = 'xensonar.songParts.snap.v1';
+  /** @type {Set<(mode: MaskSnapMode) => void>} */
   const listeners = new Set();
+  /** @type {MaskSnapMode | null} */
   let snapMem = null;
 
+  /** @param {any} mode @returns {MaskSnapMode} */
   function normalizeSnapMode(mode) {
     if (mode === 'segment' || mode === 'count' || mode === 'counts') return 'count';
     if (mode === 'bar' || mode === 'beat' || mode === 'off') return mode;
     return 'bar';
   }
 
+  /** @param {Pick<Storage, 'getItem'> | null} [storage] @returns {MaskSnapMode} */
   function getSnapMode(storage) {
     const store = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
+    /** @type {string | null} */
     let v = null;
     if (store) {
       try { v = store.getItem(SNAP_KEY); } catch {}
@@ -33,6 +61,7 @@
     return normalizeSnapMode(v);
   }
 
+  /** @param {any} mode @param {Pick<Storage, 'setItem'> | null} [storage] @returns {MaskSnapMode} */
   function setSnapMode(mode, storage) {
     const norm = normalizeSnapMode(mode);
     const store = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
@@ -42,16 +71,19 @@
     return norm;
   }
 
+  /** @param {(mode: MaskSnapMode) => void} fn @returns {() => void} */
   function subscribeSnapMode(fn) {
     if (typeof fn !== 'function') return () => {};
     listeners.add(fn);
     return () => listeners.delete(fn);
   }
 
+  /** @param {MaskTimeRange} r @returns {number} */
   function rangeEnd(r) {
     return r.startSec + r.durationSec;
   }
 
+  /** @param {MaskTimeRange | null | undefined} mask @param {MaskTimeRange | null | undefined} view @returns {MaskTimeRange | null} */
   function clipRange(mask, view) {
     if (!mask || !view) return null;
     const s = Math.max(mask.startSec, view.startSec);
@@ -60,6 +92,7 @@
   }
 
   /* GRAB-EDGE-01: nearest edge wins (works reliably even on narrow masks). */
+  /** @param {number} sec @param {MaskTimeRange | null | undefined} mask @param {number} secPerPx @returns {'move' | 'resize-start' | 'resize-end' | 'new'} */
   function hitTest(sec, mask, secPerPx) {
     if (!mask || !(mask.durationSec > 0)) return 'new';
     const tol = Math.max((Number(secPerPx) || 0) * 9, mask.durationSec * 0.025, 0.015);
@@ -73,6 +106,7 @@
     return (sec >= a && sec <= b) ? 'move' : 'new';
   }
 
+  /** @param {number} sec @param {MaskDragState} drag @param {number} total @param {number} [minDur] @returns {MaskTimeRange} */
   function rangeFromDrag(sec, drag, total, minDur = 0.05) {
     let a = drag.startSec;
     let d = drag.durationSec;
@@ -95,6 +129,7 @@
     };
   }
 
+  /** @param {MaskTimeRange} range @param {MaskDragState} drag @param {number} unit @param {number} total @param {number} [minDur] @returns {MaskTimeRange} */
   function snapLattice(range, drag, unit, total, minDur = 0.05) {
     if (!range || !drag || !(unit > 0)) return range;
     const lim = Number.isFinite(total) && total > 0 ? total : Infinity;
@@ -147,6 +182,7 @@
   }
 
   /* FILE-EDGE-01: audio start (0) and end (total) are always reachable snap points. */
+  /** @param {MaskTimeRange} snapped @param {MaskTimeRange} raw @param {MaskDragState} drag @param {number} total @param {number} [minDur] @returns {MaskTimeRange} */
   function snapFileEdges(snapped, raw, drag, total, minDur = 0.05) {
     if (!snapped || !raw || !drag || !Number.isFinite(total) || !(total > 0)) return snapped;
     const end = snapped.startSec + snapped.durationSec;
@@ -172,6 +208,7 @@
     return { startSec: ns, durationSec: Math.max(minDur, Math.min(total, e) - ns) };
   }
 
+  /** @param {{ bpm?: number; countsPerBar?: number; beatsPerBar?: number }} [opts] */
   function musicalUnits({ bpm = 120, countsPerBar = 4, beatsPerBar = 4 } = {}) {
     const safeBpm = Number.isFinite(Number(bpm)) && Number(bpm) > 0 ? Math.max(20, Math.min(400, Number(bpm))) : 120;
     const safeCounts = Math.max(1, Math.min(32, Math.round(Number(countsPerBar) || 4)));
@@ -182,12 +219,14 @@
     return { bpm: safeBpm, countsPerBar: safeCounts, beatsPerBar: safeBeats, beatSec, barSec, countSec };
   }
 
+  /** @param {number} t @param {number} origin @param {number} unit @param {number} total @returns {number} */
   function snapToOriginGrid(t, origin, unit, total) {
     const k = Math.round((t - origin) / unit);
     return Math.max(0, Math.min(total, origin + k * unit));
   }
 
   /* Unified snap for the Live Room green crop mask (aligned to origin grid or gesture anchor). */
+  /** @param {MaskTimeRange} raw @param {MaskDragState} drag @param {MaskMusicalSnapOptions} [opts] @returns {MaskTimeRange} */
   function snapRangeMusical(raw, drag, opts = {}) {
     if (!raw || !drag) return raw;
     const mode = normalizeSnapMode(opts.mode);
@@ -199,6 +238,7 @@
     if (!(unit > 0)) return raw;
 
     const hasOrigin = Number.isFinite(Number(opts.gridOriginSec));
+    /** @type {MaskTimeRange} */
     let snapped;
     if (hasOrigin && drag.mode !== 'move') {
       const origin = Number(opts.gridOriginSec);
@@ -240,13 +280,16 @@
     return snapFileEdges(snapped, raw, drag, total, minDur);
   }
 
+  /** @param {number} viewStart @param {number} viewEnd @param {MaskMusicalSnapOptions} [opts] */
   function gridLines(viewStart, viewEnd, opts = {}) {
     const u = musicalUnits(opts);
     const origin = Number.isFinite(Number(opts.gridOriginSec)) ? Number(opts.gridOriginSec) : 0;
+    /** @param {number} step @param {number} [maxLines] @returns {Array<{ t: number; index: number }>} */
     const collect = (step, maxLines = 400) => {
       if (!(step > 0) || !(viewEnd > viewStart)) return [];
       const count = (viewEnd - viewStart) / step;
       if (count > maxLines) return [];
+      /** @type {Array<{ t: number; index: number }>} */
       const out = [];
       const k0 = Math.ceil((viewStart - origin - 1e-9) / step);
       const k1 = Math.floor((viewEnd - origin + 1e-9) / step);
@@ -282,7 +325,7 @@
   });
 
   if (typeof globalThis !== 'undefined') {
-    globalThis.__XenMaskSnap = __XenMaskSnap;
+    (/** @type {any} */ (globalThis)).__XenMaskSnap = __XenMaskSnap;
   } else if (root) {
     root.__XenMaskSnap = __XenMaskSnap;
   }
@@ -290,3 +333,4 @@
     module.exports = { __XenMaskSnap };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);
+

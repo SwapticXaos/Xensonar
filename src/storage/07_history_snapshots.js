@@ -1,13 +1,18 @@
+// @ts-check
 /* Session-only history pages, never a project/archive format. Each snapshot
    owns direct references to immutable pages, not a chain of previous deltas.
    This lets oldest entries expire without invalidating a later Undo/Redo. */
 const __ForgeHistorySnapshots = (() => {
   const pageSize=4096,kind='forge-history-pages-v1';
   const fields=['bodyMass','sourceTime','sourceBand','sourceWeight','bodyBias','airBias','impactBias','traceBias'];
+  /** @param {any} grid @param {any} body @param {any} [previous] */
   function capture(grid,body,previous) {
     const metrics={copiedBytes:0,sharedBytes:0,copiedPages:0,sharedPages:0};
+    /** @param {Float32Array} input @param {any} old */
     function array(input,old) {
-      const pages=[],bits=new Uint32Array(input.buffer,input.byteOffset,input.length);
+      /** @type {Float32Array[]} */
+      const pages=[];
+      const bits=new Uint32Array(input.buffer,input.byteOffset,input.length);
       for(let start=0,index=0;start<input.length;start+=pageSize,index++){
         const length=Math.min(pageSize,input.length-start),candidate=old?.length===input.length?old.pages[index]:null;
         let same=!!candidate&&candidate.length===length;
@@ -17,8 +22,10 @@ const __ForgeHistorySnapshots = (() => {
       }
       return Object.freeze({length:input.length,pages:Object.freeze(pages)});
     }
+    /** @param {any} input @param {any} old @param {boolean} [stamp] @returns {any} */
     function record(input,old,stamp=false){
       if(!input)return null;
+      /** @type {Record<string, any>} */
       const result={width:input.width,height:input.height};
       for(const field of fields)result[field]=array(input[field],old?.[field]);
       if(!stamp){result.initialized=input.initialized;result.sourceSignature=input.sourceSignature;result.stampMeta=record(input.stampMeta,old?.stampMeta,true);}
@@ -27,13 +34,19 @@ const __ForgeHistorySnapshots = (() => {
     const result={kind,width:grid.width,height:grid.height,data:array(grid.data,previous?.data),grain:array(grid.grainData,previous?.grain),body:record(body,previous?.body),metrics};
     Object.freeze(metrics);return Object.freeze(result);
   }
+  /** @param {any} snapshot @param {any} grid @param {any} body */
   function restore(snapshot,grid,body) {
     if(snapshot.kind!==kind||snapshot.width!==grid.width||snapshot.height!==grid.height)throw Error('History raster dimensions do not match the workspace.');
+    /** @param {any} value @param {number} length */
     function check(value,length){if(!value||value.length!==length||!Array.isArray(value.pages)||value.pages.length!==Math.ceil(length/pageSize))throw Error('Invalid history pages.');for(let i=0;i<value.pages.length;i++)if(!(value.pages[i] instanceof Float32Array)||value.pages[i].length!==Math.min(pageSize,length-i*pageSize))throw Error('Invalid history page length.');}
+    /** @param {any} value @param {Float32Array} target */
     function copy(value,target){for(let i=0;i<value.pages.length;i++)target.set(value.pages[i],i*pageSize);return target;}
+    /** @param {any} input @param {boolean} [stamp] @returns {any} */
     function record(input,stamp=false){
       if(!input)return null;
-      const result={width:input.width,height:input.height},length=input.width*input.height;
+      /** @type {Record<string, any>} */
+      const result={width:input.width,height:input.height};
+      const length=input.width*input.height;
       if(!Number.isSafeInteger(length)||length<0||length>grid.data.length)throw Error('Invalid history body dimensions.');
       for(const field of fields){check(input[field],length);result[field]=copy(input[field],new Float32Array(length));}
       if(!stamp){result.initialized=input.initialized;result.sourceSignature=input.sourceSignature;result.stampMeta=record(input.stampMeta,true);}

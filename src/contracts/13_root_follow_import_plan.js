@@ -1,3 +1,4 @@
+// @ts-check
 /* P3.4 – Root-Follow / Material Track restoration is prepared before applying.
  * This cold-path module has no IndexedDB, localStorage, DOM or Audio dependencies.
  * Legacy bank codecs remain injected at the existing composition root. No write
@@ -5,7 +6,9 @@
  */
 const __XenRootFollowImportP34=(()=>{
   const modes=new Set(['merge','replace','differential']);
+  /** @param {any} mode */
   const requireMode=mode=>{if(!modes.has(mode))throw new TypeError('P3.4 invalid mode')};
+  /** @param {{ rootFollowBank?: any, archiveMaterialLibrary?: any, materialIdMap?: any, validMaterialIds?: any, mode?: any, normalizeBank?: any, reconstructLegacy?: any }} [opts] */
   const prepare=({rootFollowBank,archiveMaterialLibrary,materialIdMap,validMaterialIds,mode,normalizeBank,reconstructLegacy}={})=>{
     requireMode(mode);
     if(!(materialIdMap instanceof Map)||!(validMaterialIds instanceof Set))throw new TypeError('P3.4 material references required');
@@ -16,7 +19,7 @@ const __XenRootFollowImportP34=(()=>{
       const imported=normalizeBank({payload:rootFollowBank,idMap:materialIdMap,
         validIds:validMaterialIds.size?validMaterialIds:undefined});
       const unresolvedMaterialRefs=rootFollowBank.memberIds.filter(
-        id=>!imported.memberIds.includes(materialIdMap.get(id)??id));
+        (/** @type {any} */ id)=>!imported.memberIds.includes(materialIdMap.get(id)??id));
       return Object.freeze({kind:'bank',imported,
         originalCount:rootFollowBank.memberIds.length,unresolvedMaterialRefs});
     }
@@ -25,6 +28,7 @@ const __XenRootFollowImportP34=(()=>{
     if(imported)return Object.freeze({kind:'legacy',imported});
     return Object.freeze({kind:mode==='replace'?'cleared':'none'});
   };
+  /** @param {{ prepared?: any, mode?: any, currentBank?: any, mergeBank?: any, emptyBank?: any }} [opts] */
   const resolve=({prepared,mode,currentBank,mergeBank,emptyBank}={})=>{
     requireMode(mode);
     if(!prepared||!['bank','legacy','cleared','none'].includes(prepared.kind))

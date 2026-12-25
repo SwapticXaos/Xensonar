@@ -364,3 +364,440 @@ export function sanitizeTargetSlot(
     },
   };
 }
+
+export type LocalFieldInterpreterKind = 'dynamic-fade' | 'pitch-elastic';
+
+export interface LocalFieldTargetSlots {
+  'dynamic-fade'?: LocalFieldTargetSlot;
+  'pitch-elastic'?: LocalFieldTargetSlot;
+}
+
+export interface LocalFieldState {
+  id: string;
+  geometryKind: 'linear-strip';
+  interpreterKind: LocalFieldInterpreterKind;
+  enabled: boolean;
+  bypassed: boolean;
+  referenceLevel: number;
+  range: LocalFieldRange;
+  edgeHandles: LocalFieldEdgeHandles;
+  baseCurve: { kind: 'linear' | 'smooth' };
+  deformation: LocalFieldDeformation;
+  targetSlots?: LocalFieldTargetSlots;
+}
+
+export interface LocalFieldPlot {
+  base: number[];
+  resolved: number[];
+  polylineX: number[];
+  polylineY: number[];
+}
+
+export interface LocalFieldBrushStroke {
+  focusRatio: number;
+  focusValue: number;
+  radiusPx: number;
+  intensity: number;
+  hardness: number;
+  fluidity: number;
+  deltaValue: number;
+  deltaRatio?: number;
+  plotWidth: number;
+  plotHeight: number;
+}
+
+/** Legacy `Dx` */
+export function createDefaultLocalField(idOverride?: string): LocalFieldState {
+  const resolution = DEFAULT_LOCAL_FIELD_RESOLUTION;
+  const dynamicSlot = createDefaultTargetSlot(resolution);
+  const pitchSlot = createDefaultTargetSlot(resolution);
+  const id =
+    idOverride ??
+    (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `local-field-${Date.now()}`);
+  return {
+    id,
+    geometryKind: 'linear-strip',
+    interpreterKind: 'dynamic-fade',
+    enabled: true,
+    bypassed: false,
+    referenceLevel: 0,
+    range: { ...DEFAULT_LOCAL_FIELD_RANGE },
+    edgeHandles: { ...dynamicSlot.edgeHandles },
+    baseCurve: { kind: 'linear' },
+    deformation: {
+      ...dynamicSlot.deformation,
+      curve: [...dynamicSlot.deformation.curve],
+      interior: [...dynamicSlot.deformation.interior],
+      xOffsets: [...dynamicSlot.deformation.xOffsets],
+    },
+    targetSlots: {
+      'dynamic-fade': dynamicSlot,
+      'pitch-elastic': pitchSlot,
+    },
+  };
+}
+
+/** Legacy `lh` */
+export function cloneLocalField(field: LocalFieldState): LocalFieldState {
+  return {
+    ...field,
+    range: { ...field.range },
+    edgeHandles: { ...field.edgeHandles },
+    baseCurve: { ...field.baseCurve },
+    deformation: {
+      ...field.deformation,
+      curve: [...field.deformation.curve],
+      interior: [...field.deformation.interior],
+      xOffsets: [...field.deformation.xOffsets],
+    },
+    targetSlots: field.targetSlots
+      ? {
+          'dynamic-fade': field.targetSlots['dynamic-fade']
+            ? cloneTargetSlot(field.targetSlots['dynamic-fade'])
+            : undefined,
+          'pitch-elastic': field.targetSlots['pitch-elastic']
+            ? cloneTargetSlot(field.targetSlots['pitch-elastic'])
+            : undefined,
+        }
+      : undefined,
+  };
+}
+
+/** Legacy `ai` / `Zr` */
+export function sanitizeLocalField(
+  fieldInput: Partial<LocalFieldState> | null | undefined
+): LocalFieldState {
+  const source = fieldInput
+    ? cloneLocalField(fieldInput as LocalFieldState)
+    : createDefaultLocalField();
+  const interpreterKind: LocalFieldInterpreterKind =
+    source.interpreterKind === 'pitch-elastic' ? 'pitch-elastic' : 'dynamic-fade';
+  const resolution = Math.max(
+    MIN_LOCAL_FIELD_RESOLUTION,
+    Math.min(
+      MAX_LOCAL_FIELD_RESOLUTION,
+      Math.round(source.deformation?.resolution || DEFAULT_LOCAL_FIELD_RESOLUTION)
+    )
+  );
+  let startRatio = clamp01(source.range?.startRatio ?? DEFAULT_LOCAL_FIELD_RANGE.startRatio);
+  let endRatio = clamp01(source.range?.endRatio ?? DEFAULT_LOCAL_FIELD_RANGE.endRatio);
+  if (endRatio < startRatio + 0.05) {
+    const mid = (startRatio + endRatio) * 0.5;
+    startRatio = clamp01(mid - 0.025);
+    endRatio = clamp01(mid + 0.025);
+    if (endRatio < startRatio + 0.05) {
+      startRatio = clamp01(Math.min(startRatio, 0.95));
+      endRatio = clamp01(Math.max(endRatio, startRatio + 0.05));
+    }
+  }
+  const curveSource =
+    Array.isArray(source.deformation?.curve) && source.deformation.curve.length
+      ? source.deformation.curve
+      : legacyResolveLocalFieldCurve(source, resolution);
+  const curve = resampleCurve(curveSource, resolution);
+  curve[0] = clampSigned(curve[0] ?? source.edgeHandles?.left ?? 0);
+  curve[curve.length - 1] = clampSigned(curve[curve.length - 1] ?? source.edgeHandles?.right ?? 0);
+  const activeSlot = sanitizeTargetSlot(
+    {
+      edgeHandles: {
+        left: clampSigned(source.edgeHandles?.left ?? curve[0] ?? 0),
+        right: clampSigned(source.edgeHandles?.right ?? curve[curve.length - 1] ?? 0),
+      },
+      deformation: {
+        resolution,
+        curve,
+        interior: [...curve],
+        xOffsets: new Array(resolution).fill(0),
+        smoothing: clamp(
+          Number.isFinite(source.deformation?.smoothing)
+            ? Number(source.deformation?.smoothing)
+            : 0.42,
+          0,
+          1
+        ),
+        seed: Number.isFinite(source.deformation?.seed)
+          ? Number(source.deformation?.seed)
+          : undefined,
+      },
+    },
+    resolution
+  );
+  const slots = source.targetSlots ?? {};
+  const dynamicSlot = sanitizeTargetSlot(
+    interpreterKind === 'dynamic-fade' ? activeSlot : slots['dynamic-fade'],
+    resolution
+  );
+  const pitchSlot = sanitizeTargetSlot(
+    interpreterKind === 'pitch-elastic' ? activeSlot : slots['pitch-elastic'],
+    resolution
+  );
+  const selectedSlot = interpreterKind === 'pitch-elastic' ? pitchSlot : dynamicSlot;
+  const sanitized: LocalFieldState = {
+    id: source.id || createDefaultLocalField().id,
+    geometryKind: 'linear-strip',
+    interpreterKind,
+    enabled: source.enabled !== false,
+    bypassed: !!source.bypassed,
+    referenceLevel: 0,
+    range: { startRatio, endRatio },
+    edgeHandles: { ...selectedSlot.edgeHandles },
+    baseCurve: { kind: source.baseCurve?.kind === 'smooth' ? 'smooth' : 'linear' },
+    deformation: {
+      ...selectedSlot.deformation,
+      curve: [...selectedSlot.deformation.curve],
+      interior: [...selectedSlot.deformation.interior],
+      xOffsets: [...selectedSlot.deformation.xOffsets],
+    },
+    targetSlots: {
+      'dynamic-fade': dynamicSlot,
+      'pitch-elastic': pitchSlot,
+    },
+  };
+  syncEdgeHandles(sanitized);
+  return sanitized;
+}
+
+/** Legacy `H5` */
+export function setLocalFieldEdgeHandle(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  side: 'left' | 'right',
+  value: number
+): LocalFieldState {
+  const sanitized = sanitizeLocalField(fieldInput);
+  const next = cloneLocalField(sanitized);
+  const nextLeft = clampSigned(side === 'left' ? value : next.edgeHandles.left);
+  const nextRight = clampSigned(side === 'right' ? value : next.edgeHandles.right);
+  next.deformation.curve = rebaseCurveBetweenHandles(
+    next.deformation.curve,
+    next.edgeHandles.left,
+    next.edgeHandles.right,
+    nextLeft,
+    nextRight
+  );
+  next.deformation.interior = [...next.deformation.curve];
+  next.edgeHandles = { left: nextLeft, right: nextRight };
+  return sanitizeLocalField(next);
+}
+
+/** Legacy `Yf` / `$p` */
+export function switchLocalFieldInterpreter(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  targetInterpreter: LocalFieldInterpreterKind
+): LocalFieldState {
+  const sanitized = sanitizeLocalField(fieldInput);
+  if (sanitized.interpreterKind === targetInterpreter) return sanitized;
+  const resolution = sanitized.deformation.resolution;
+  const currentInterpreter: LocalFieldInterpreterKind =
+    sanitized.interpreterKind === 'pitch-elastic' ? 'pitch-elastic' : 'dynamic-fade';
+  const savedCurrent = sanitizeTargetSlot(
+    { edgeHandles: sanitized.edgeHandles, deformation: sanitized.deformation },
+    resolution
+  );
+  const loadedTarget = sanitizeTargetSlot(sanitized.targetSlots?.[targetInterpreter], resolution);
+  const next = cloneLocalField(sanitized);
+  next.targetSlots = {
+    ...(sanitized.targetSlots ?? {}),
+    [currentInterpreter]: savedCurrent,
+    [targetInterpreter]: loadedTarget,
+  };
+  next.interpreterKind = targetInterpreter;
+  next.edgeHandles = { ...loadedTarget.edgeHandles };
+  next.deformation = {
+    ...loadedTarget.deformation,
+    curve: [...loadedTarget.deformation.curve],
+    interior: [...loadedTarget.deformation.interior],
+    xOffsets: [...loadedTarget.deformation.xOffsets],
+  };
+  return sanitizeLocalField(next);
+}
+
+/** Legacy `V5` */
+export function resetLocalFieldTargetSlot(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  targetInterpreter: LocalFieldInterpreterKind
+): LocalFieldState {
+  const sanitized = sanitizeLocalField(fieldInput);
+  const resolution = sanitized.deformation.resolution;
+  const defaults = createDefaultLocalField();
+  const resetSlot = sanitizeTargetSlot(defaults.targetSlots?.[targetInterpreter], resolution);
+  const next = cloneLocalField(sanitized);
+  next.targetSlots = { ...(sanitized.targetSlots ?? {}), [targetInterpreter]: resetSlot };
+  if (sanitized.interpreterKind === targetInterpreter) {
+    next.edgeHandles = { ...resetSlot.edgeHandles };
+    next.deformation = {
+      ...resetSlot.deformation,
+      curve: [...resetSlot.deformation.curve],
+      interior: [...resetSlot.deformation.interior],
+      xOffsets: [...resetSlot.deformation.xOffsets],
+    };
+  }
+  return sanitizeLocalField(next);
+}
+
+/** Legacy `gc` */
+export function resolveLocalFieldPlot(
+  fieldInput: LocalFieldState,
+  sampleCount = fieldInput.deformation.resolution
+): LocalFieldPlot {
+  const sanitized = sanitizeLocalField(fieldInput);
+  const count = Math.max(
+    MIN_LOCAL_FIELD_RESOLUTION,
+    Math.min(
+      MAX_LOCAL_FIELD_RESOLUTION,
+      Math.round(sampleCount || sanitized.deformation.resolution || DEFAULT_LOCAL_FIELD_RESOLUTION)
+    )
+  );
+  const resolved = resampleCurve(sanitized.deformation.curve, count);
+  const base = createLinearCurve(resolved[0] ?? 0, resolved[resolved.length - 1] ?? 0, count);
+  const polylineX = new Array(count)
+    .fill(0)
+    .map((_, index) => (count <= 1 ? 0 : index / Math.max(1, count - 1)));
+  const polylineY = [...resolved];
+  return { base, resolved, polylineX, polylineY };
+}
+
+/** Legacy `dee` */
+export function resolveLocalFieldPlotForInterpreter(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  interpreterKind: LocalFieldInterpreterKind,
+  sampleCount?: number
+): LocalFieldPlot {
+  const switched = switchLocalFieldInterpreter(fieldInput, interpreterKind);
+  return resolveLocalFieldPlot(switched, sampleCount);
+}
+
+/** Legacy `W5` */
+export function paintLocalFieldSegment(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  fromIndex: number,
+  toIndex: number,
+  fromValue: number,
+  toValue: number
+): LocalFieldState {
+  const sanitized = sanitizeLocalField(fieldInput);
+  const next = cloneLocalField(sanitized);
+  const length = next.deformation.curve.length;
+  const start = clamp(Math.round(fromIndex), 0, Math.max(0, length - 1));
+  const end = clamp(Math.round(toIndex), 0, Math.max(0, length - 1));
+  const steps = Math.max(1, Math.abs(end - start));
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    const index = Math.round(start + (end - start) * t);
+    const val = clampSigned(fromValue + (toValue - fromValue) * t);
+    next.deformation.curve[index] = val;
+  }
+  next.deformation.interior = [...next.deformation.curve];
+  syncEdgeHandles(next);
+  return sanitizeLocalField(next);
+}
+
+/** Legacy `mee` */
+export function applyLocalFieldBrushDeformation(
+  fieldInput: Partial<LocalFieldState> | null | undefined,
+  _tool: unknown,
+  stroke: LocalFieldBrushStroke
+): LocalFieldState {
+  const sanitized = sanitizeLocalField(fieldInput);
+  const next = cloneLocalField(sanitized);
+  const original = [...next.deformation.curve];
+  const count = original.length;
+  const focusRatio = clamp01(stroke.focusRatio);
+  const focusValue = clampSigned(stroke.focusValue);
+  const radiusPx = clamp(
+    stroke.radiusPx,
+    12,
+    Math.max(12, Math.max(stroke.plotWidth, stroke.plotHeight))
+  );
+  const intensity = clamp(stroke.intensity, 0.02, 1);
+  const hardness = clamp(stroke.hardness, 0, 1);
+  const fluidity = clamp(stroke.fluidity, 0, 1);
+  const deltaValue = clamp(stroke.deltaValue, -2, 2);
+  const deltaIndices =
+    clamp(Number.isFinite(stroke.deltaRatio) ? Number(stroke.deltaRatio) : 0, -1, 1) *
+    Math.max(1, count - 1);
+  const plotWidth = Math.max(1, stroke.plotWidth);
+  const plotHeight = Math.max(1, stroke.plotHeight);
+  const focusX = focusRatio * plotWidth;
+  const focusY = projectY(focusValue, plotHeight);
+  const falloffPower = 1.35 + hardness * 4.4;
+  const verticalUpdated = [...original];
+  const weights = new Array<number>(count).fill(0);
+  const verticalSpan = Math.max(radiusPx * 1.18, plotHeight * (0.16 + fluidity * 0.12));
+
+  for (let index = 0; index < count; index += 1) {
+    const xPx = (index / Math.max(1, count - 1)) * plotWidth;
+    const yPx = projectY(original[index] ?? 0, plotHeight);
+    const distX = Math.abs(xPx - focusX) / Math.max(1, radiusPx);
+    if (distX > 1) continue;
+    const distY = Math.abs(yPx - focusY) / Math.max(1, verticalSpan);
+    const dist = clamp(distX * 0.82 + Math.min(1, distY) * 0.18, 0, 1);
+    const baseWeight = Math.pow(1 - dist, falloffPower);
+    const coreBoost = hardness > 0.7 && distX < 0.24 ? (hardness - 0.7) * 0.28 : 0;
+    const weight = clamp(baseWeight + coreBoost, 0, 1);
+    weights[index] = weight;
+    verticalUpdated[index] = clampSigned((original[index] ?? 0) + deltaValue * intensity * weight);
+  }
+
+  const horizontalShift = new Array<number>(count).fill(0);
+  const shiftGain = 1.65 + (1 - fluidity) * 2.15 + hardness * 0.95;
+  for (let index = 0; index < count; index += 1) {
+    const weight = weights[index] ?? 0;
+    if (weight <= 1e-4) continue;
+    horizontalShift[index] = deltaIndices * weight * shiftGain * intensity;
+  }
+
+  if (fluidity > 0.26) {
+    const passes = fluidity > 0.68 ? 2 : 1;
+    const blend = fluidity * 0.38;
+    for (let pass = 0; pass < passes; pass += 1) {
+      const source = [...horizontalShift];
+      for (let index = 1; index < count - 1; index += 1) {
+        const avg = ((source[index - 1] ?? 0) + (source[index + 1] ?? 0)) * 0.5;
+        horizontalShift[index] = (source[index] ?? 0) * (1 - blend) + avg * blend;
+      }
+    }
+  }
+
+  const warped = [...verticalUpdated];
+  const snapBias = clamp((1 - fluidity) * 0.82 + hardness * 0.28, 0, 1);
+  for (let index = 0; index < count; index += 1) {
+    const srcPos = clamp(index - (horizontalShift[index] ?? 0), 0, count - 1);
+    const lo = Math.floor(srcPos);
+    const hi = Math.min(count - 1, lo + 1);
+    const frac = srcPos - lo;
+    const linear = (verticalUpdated[lo] ?? 0) * (1 - frac) + (verticalUpdated[hi] ?? 0) * frac;
+    const nearest = verticalUpdated[Math.round(srcPos)] ?? linear;
+    warped[index] = clampSigned(linear * (1 - snapBias) + nearest * snapBias);
+  }
+
+  for (let index = 0; index < count; index += 1) {
+    const shiftNorm = clamp(Math.abs(horizontalShift[index] ?? 0) / 3.8, 0, 1);
+    const mix = clamp(Math.max(weights[index] ?? 0, shiftNorm) * (0.45 + intensity * 0.7), 0, 1);
+    verticalUpdated[index] = clampSigned(
+      (verticalUpdated[index] ?? 0) * (1 - mix) + (warped[index] ?? 0) * mix
+    );
+  }
+
+  const smoothed = applyFluidSmoothing(verticalUpdated, fluidity, hardness);
+  next.deformation.curve = smoothed;
+  next.deformation.interior = [...smoothed];
+  next.deformation.xOffsets = horizontalShift.map((shift, index) =>
+    index === 0 || index === count - 1 ? 0 : clamp(shift / Math.max(1, count - 1), -0.42, 0.42)
+  );
+  syncEdgeHandles(next);
+  return sanitizeLocalField(next);
+}
+
+/** Legacy `IF` */
+export function localFieldVolumeGain(value: number): number {
+  const signed = clampSigned(value);
+  return clamp(1 + signed * 0.95, 0, 2);
+}
+
+/** Legacy `vS` */
+export function localFieldPitchSemitones(value: number): number {
+  return clampSigned(value) * 12;
+}
+

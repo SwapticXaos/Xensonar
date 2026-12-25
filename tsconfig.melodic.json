@@ -14,6 +14,9 @@
   },
   "include": [
     "src/ts/melodic/**/*.ts",
-    "src/ts/melodic/**/*.d.ts"
+    "src/ts/melodic/**/*.d.ts",
+    "src/contracts/14_melodic_project_restore_plan.js",
+    "src/contracts/15_melodic_project_reservations.js",
+    "src/contracts/16_project_commit_boundary.js"
   ]
 }

@@ -318,7 +318,21 @@ declare global {
     __XenAudioCapture?: AudioCaptureApi;
   }
   var __XenMultitrackContracts: MultitrackContractsApi | undefined;
-  var __XenMultitrackInbox: MultitrackInboxApi | undefined;
-  var __XenMultitrackRoundTrip: MultitrackRoundTripApi | undefined;
-  var __XenAudioCapture: AudioCaptureApi | undefined;
+  var __XenRoomBus: {
+    publish?: (topic: string, payload?: any) => void;
+    deliver?: (topic: string, payload: any, opts?: any) => Promise<boolean>;
+  } | undefined;
+  var __XenIDB: {
+    open: (name: string, version: number, opts?: any) => Promise<IDBDatabase>;
+  };
+  var __xenMeterAnalysis: { analyze?: (asset: any, startSec: number, windowSec: number) => any } | undefined;
+  var __xenLoadDeferred: ((name: string) => any) | undefined;
+  var __XenAudioDecode: { decode?: (blob: Blob, opts?: any) => Promise<AudioBuffer> } | undefined;
+  var qT: string | number;
+  var __registerDurableMaterial: (pkg: any, opts?: any) => Promise<{ id: string }>;
+  var __xenRecorderFloatWav: (left: Float32Array, right: Float32Array, sampleRate: number) => Promise<Blob>;
+  var __XenWaveCoreW01: { encodeWav?: (doc: any, opts?: any) => Uint8Array<ArrayBuffer> } | undefined;
+  var __xenSongPartsExport: ((asset: any, durationSec: number) => any) | undefined;
+  var __XenMaterialStore: { saveMaterialLink?: (payload: any) => Promise<any> } | undefined;
+  var __xenAddWorkletModule: (ctx: AudioContext, code: string) => Promise<void>;
 }

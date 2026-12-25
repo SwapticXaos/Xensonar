@@ -1,10 +1,13 @@
+// @ts-check
 /* P3.15 – Package Station cold-path JSON and bounded diagnostic events.
  * Do not build a single giant JSON string. Emit JSON tokens as Blob parts;
  * preserve JSON.stringify replacer/toJSON/undefined semantics. No live-audio work. */
 const __XenPackageExportStreamP315 = (() => {
   const CHUNK=32768;
+  /** @param {string[]} parts @param {any} input @param {((this: any, key: string, value: any) => any) | null} [replacer] */
   function write(parts,input,replacer) {
     const active=new WeakSet();
+    /** @param {any} holder @param {string} key @param {boolean} inArray @returns {boolean} */
     const visit=(holder,key,inArray)=>{
       let value=holder[key];
       if(value && typeof value==='object' && typeof value.toJSON==='function')value=value.toJSON(key);
@@ -56,9 +59,11 @@ const __XenPackageExportStreamP315 = (() => {
     visit({'':input},'',false);
     return parts;
   }
+  /** @param {any} value */
   function hash(value){
     // FNV-1a over the exact JSON UTF-16 characters, without one giant JSON string.
     // Keep the historic `al(JSON.stringify(value))` checksum byte-for-byte stable.
+    /** @type {string[]} */
     const chunks=[];write(chunks,value);
     let h=2166136261;
     for(const chunk of chunks)for(let i=0;i<chunk.length;i++){
@@ -70,7 +75,10 @@ const __XenPackageExportStreamP315 = (() => {
 })();
 
 const __XenPackageExportTraceP315=(()=>{
-  const runs=[];let current=null,next=0;
+  /** @type {any[]} */
+  const runs=[];
+  /** @type {any} */
+  let current=null,next=0;
   // P3.16: Bounded, metadata-only export checkpoints survive a crashed tab.
   // No audio, names, IDs, or project payload is ever persisted here.
   const KEY='xensonar:package-station:crash-trace:p316';
@@ -78,7 +86,7 @@ const __XenPackageExportTraceP315=(()=>{
   const checkpoint=()=>{try{
     const v={schemaVersion:1,runs:runs.slice(-2).map(r=>({
       run:r.run,startedIso:r.startedIso,status:r.status,
-      events:r.events.slice(-32).map(e=>({...e})),error:r.error??null
+      events:r.events.slice(-32).map((/** @type {any} */ e)=>({...e})),error:r.error??null
     }))};
     storage()?.setItem(KEY,JSON.stringify(v));
   }catch{/* A failed diagnostics write must never stop the export. */}};
@@ -89,26 +97,31 @@ const __XenPackageExportTraceP315=(()=>{
          !Number.isSafeInteger(r.run))continue;
       runs.push({run:r.run,startedIso:r.startedIso,startedPerf:0,
         status:r.status==='running'?'interrupted':String(r.status??'interrupted'),
-        events:r.events.slice(-32).filter(e=>e&&typeof e.stage==='string').map(e=>({
+        events:r.events.slice(-32).filter((/** @type {any} */ e)=>e&&typeof e.stage==='string').map((/** @type {any} */ e)=>({
           stage:e.stage.slice(0,100),elapsedMs:Number(e.elapsedMs)||0,
           ...safeRecovered(e)
         })),error:r.error??null});
       next=Math.max(next,r.run);
     }
   }catch{/* Ignore corrupt/blocked storage without changing export behavior. */}
+  /** @param {any} event */
   function safeRecovered(event){
+    /** @type {Record<string, number>} */
     const out={};for(const key of ['count','bytes','chunks','samples','projects','assets','donors','workspaces','records','durationMs','estimatedBytes'])
       if(typeof event[key]==='number'&&Number.isFinite(event[key]))out[key]=event[key];
     return out;
   }
   const now=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+  /** @param {any} v */
   const safe=(v)=>{
+    /** @type {Record<string, number>} */
     const result={};
     if(v&&typeof v==='object')for(const k of ['count','bytes','chunks','samples','projects','assets','donors','workspaces','records','durationMs','estimatedBytes']){
       const n=v[k];if(typeof n==='number'&&Number.isFinite(n))result[k]=Math.round(n*1000)/1000;
     }
     return result;
   };
+  /** @param {string} stage @param {Record<string, any>} [detail] */
   function record(stage,detail={}){
     if(!current)return;
     const elapsed=Math.round((now()-current.startedPerf)*1000)/1000;
@@ -119,11 +132,14 @@ const __XenPackageExportTraceP315=(()=>{
     // Existing Runtime-Diagnose ZIP events.log receives the same stage events.
     if(typeof bn==='function')try{bn('package-station',stage,{run:current.run,elapsedMs:elapsed,...safe(detail)});}catch{}
   }
+  /** @param {string} [operation] */
   function begin(operation='export'){
     current={run:++next,operation:operation==='import'?'import':'export',startedIso:new Date().toISOString(),startedPerf:now(),status:'running',events:[]};
     runs.push(current);if(runs.length>5)runs.shift();record('begin');return current.run;
   }
+  /** @param {string} stage @param {Record<string, any>} [detail] */
   function step(stage,detail){record(stage,detail);}
+  /** @param {any} error */
   function fail(error){
     if(!current)return;
     const reason=error?.name==='RangeError'?'range-limit':error?.name==='QuotaExceededError'?'quota':error?.name==='TypeError'?'invalid-data':(current.operation==='import'?'import-error':'export-error');
@@ -132,9 +148,10 @@ const __XenPackageExportTraceP315=(()=>{
       invalidStringLength: /invalid string length/i.test(String(error?.message??''))};
     current.status='error';checkpoint();
   }
+  /** @param {Record<string, any>} [detail] */
   function finish(detail){record('download-created',detail);if(current){current.status='download-ready';checkpoint();}}
   function read(){return{schemaVersion:1,binaryArchive:typeof __xenPackageStation4==='function'&&(!globalThis.__XenLazyLoader||globalThis.__XenLazyLoader.isLoaded('chunk','package-station'))?__xenPackageStation4().diagnostics():null,recording:'bounded metadata-only export stages',runs:runs.map(r=>({
-    run:r.run,startedIso:r.startedIso,status:r.status,events:r.events.map(e=>({...e})),error:r.error??null
+    run:r.run,startedIso:r.startedIso,status:r.status,events:r.events.map((/** @type {any} */ e)=>({...e})),error:r.error??null
   }))};}
   return Object.freeze({begin,step,fail,finish,read});
 })();

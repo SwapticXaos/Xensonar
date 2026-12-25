@@ -1,11 +1,16 @@
+// @ts-check
 /* DJ-MATH-01: Pure math & XenSonar Time-Truth / Polymetric calculations for the Mixing Desk.
  * Decoupled from React/DOM so it is unit-tested via node:test and loaded directly in index.html.
  */
 const __XenDjMixMath = (() => {
+  /** @param {number} v @param {number} lo @param {number} hi */
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+  /** @param {number} a @param {number} b @param {number} t */
   const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+  /** @param {number} t */
   const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t, 0, 1));
 
+  /** @param {number} a @param {number} b */
   function gcd(a, b) {
     let x = Math.abs(Math.round(a));
     let y = Math.abs(Math.round(b));
@@ -17,6 +22,7 @@ const __XenDjMixMath = (() => {
     return x || 1;
   }
 
+  /** @param {number} a @param {number} b @param {number} [cap] */
   function lcm(a, b, cap = 4096) {
     const x = Math.max(1, Math.round(Math.abs(a)));
     const y = Math.max(1, Math.round(Math.abs(b)));
@@ -27,6 +33,8 @@ const __XenDjMixMath = (() => {
   /**
    * Convert a positive bar span (integer or fractional/polymetric like 4.5 or 5 + 2/7)
    * into an exact rational representation { whole, remNum, den, totalNum, value }.
+   * @param {number | string} rawBars
+   * @param {number} [maxDenom]
    */
   function toRationalBars(rawBars, maxDenom = 64) {
     const val = Math.max(1 / 64, Number.isFinite(Number(rawBars)) && Number(rawBars) > 0 ? Number(rawBars) : 1);
@@ -57,6 +65,8 @@ const __XenDjMixMath = (() => {
 
   /**
    * Resolve effective Room-Bar length of a material track given its own bars & timeMode.
+   * @param {number | string} bars
+   * @param {string} [timeMode]
    */
   function effectiveCycleBars(bars, timeMode = 'normal') {
     const factor = timeMode === 'double' ? 0.5 : timeMode === 'half' ? 2 : 1;
@@ -67,6 +77,7 @@ const __XenDjMixMath = (() => {
   /**
    * Format XenSonar Time-Truth metric badge for a loop, preserving segment-native fractions:
    * e.g. 4.5 bars with 4 seg/bar -> "4+2/4B · 4/B", 5+2/7 bars with 7 seg/bar -> "5+2/7B · 7/B".
+   * @param {{ bars?: number, segmentsPerBar?: number, timeMode?: string }} [opts]
    */
   function formatMetricSpec({ bars = 1, segmentsPerBar = 4, timeMode = 'normal' } = {}) {
     const eff = effectiveCycleBars(bars, timeMode);
@@ -97,13 +108,14 @@ const __XenDjMixMath = (() => {
    * Compute exact polymetric convergence (LCM in shared Room Bars) across active decks.
    * All decks share ONE Room-Bar Time Truth while owning independent bar lengths & segments.
    * LCM(n1/d1, n2/d2) = lcm(n1, n2) / gcd(d1, d2).
+   * @param {number[]} [barLengths]
    */
   function computePolymetricCycle(barLengths = []) {
     const clean = (Array.isArray(barLengths) ? barLengths : [])
       .map(v => toRationalBars(v, 64))
       .filter(r => r.value > 0);
     if (!clean.length) {
-      return { isPolymetric: false, isEqualCycle: true, convergenceBars: 1, convergenceText: '1B', cyclesPerDeck: [] };
+      return { isPolymetric: false, isEqualCycle: true, convergenceBars: 1, convergenceText: '1B', cyclesPerDeck: /** @type {number[]} */ ([]) };
     }
     let lcmNum = clean[0].totalNum;
     let gcdDen = clean[0].den;
@@ -138,6 +150,10 @@ const __XenDjMixMath = (() => {
   /**
    * Compute a deck's live cyclic phase on the shared Room Bar Clock.
    * attBeats is the per-voice cyclic onset shift in beats (4 beats = 1 Room Bar).
+   * @param {number} globalBar
+   * @param {number} effectiveBars
+   * @param {number} [segmentsPerBar]
+   * @param {number} [attBeats]
    */
   function cyclePhaseAtBar(globalBar, effectiveBars, segmentsPerBar = 4, attBeats = 0) {
     const span = Math.max(1 / 64, Number(effectiveBars) || 1);
@@ -153,6 +169,8 @@ const __XenDjMixMath = (() => {
 
   /**
    * Milliseconds remaining until the next integer Room-Bar boundary.
+   * @param {number} globalBar
+   * @param {number} [bpm]
    */
   function nextRoomBarDelayMs(globalBar, bpm = 120) {
     const safeBpm = clamp(Number(bpm) || 120, 30, 300);
@@ -165,6 +183,8 @@ const __XenDjMixMath = (() => {
   /**
    * Equal-power / Linear / Sharp-Cut DJ crossfader gain law.
    * pos in [0..1]: 0 = full Bus A, 0.5 = center, 1 = full Bus B.
+   * @param {number} pos
+   * @param {string} [curve]
    */
   function crossfadeGains(pos, curve = 'smooth') {
     const x = clamp(Number(pos), 0, 1);
@@ -191,6 +211,9 @@ const __XenDjMixMath = (() => {
 
   /**
    * Musical bar-synced transition duration (supports fractional bars too, e.g. 4.5 or 5+2/7).
+   * @param {number} bars
+   * @param {number} [bpm]
+   * @param {number} [beatsPerBar]
    */
   function barsToMs(bars, bpm = 120, beatsPerBar = 4) {
     const safeBpm = clamp(Number(bpm) || 120, 30, 300);
@@ -202,15 +225,19 @@ const __XenDjMixMath = (() => {
   /**
    * Synthesize a smooth 360-point XenSonar EQ curve (log-spaced 20 Hz .. 20 kHz)
    * from continuous 3-band isolator values + kill switches.
+   * @param {{ low?: number, mid?: number, high?: number, killLow?: boolean, killMid?: boolean, killHigh?: boolean }} [opts]
+   * @returns {number[]}
    */
   function synthesize3BandCurve({ low = 0, mid = 0, high = 0, killLow = false, killMid = false, killHigh = false } = {}) {
     const lv = killLow ? -1 : clamp(low, -1, 0.5);
     const mv = killMid ? -1 : clamp(mid, -1, 0.5);
     const hv = killHigh ? -1 : clamp(high, -1, 0.5);
+    /** @type {number[]} */
     const out = new Array(360);
     const x1 = 131; // ~250 Hz
     const x2 = 257; // ~2.8 kHz
     const w = 22;   // crossover transition half-width (smooth S-blend)
+    /** @param {number} edge0 @param {number} edge1 @param {number} x */
     const smoothstep = (edge0, edge1, x) => {
       const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
       return t * t * (3 - 2 * t);
@@ -224,6 +251,7 @@ const __XenDjMixMath = (() => {
     return out;
   }
 
+  /** @param {string} preset */
   function bandPresetValues(preset) {
     switch (preset) {
       case 'low':
@@ -240,15 +268,18 @@ const __XenDjMixMath = (() => {
     }
   }
 
+  /** @param {string[]} deckIds */
   function autoCarvePockets(deckIds) {
     const ids = Array.isArray(deckIds) ? deckIds : [];
     const n = ids.length;
+    /** @type {Record<string, ReturnType<typeof bandPresetValues>>} */
     const plan = {};
     if (n === 0) return plan;
     if (n === 1) {
       plan[ids[0]] = bandPresetValues('full');
       return plan;
     }
+    /** @type {Record<number, string[]>} */
     const templates = {
       2: ['low', 'air'],
       3: ['low', 'mid', 'air'],
@@ -266,6 +297,7 @@ const __XenDjMixMath = (() => {
     return plan;
   }
 
+  /** @param {{ bus?: string, muted?: boolean, soloId?: string | null, id?: string, crossfade?: number, curve?: string }} [opts] */
   function effectiveDeckMultiplier({ bus = 'THRU', muted = false, soloId = null, id = '', crossfade = 0.5, curve = 'smooth' } = {}) {
     if (muted) return 0;
     if (soloId && soloId !== id) return 0;
@@ -276,6 +308,7 @@ const __XenDjMixMath = (() => {
     return 1;
   }
 
+  /** @param {unknown} raw */
   function compactTrackLabel(raw) {
     const full = String(raw || '').trim();
     if (!full) return { primary: 'Untitled', group: '' };
@@ -293,6 +326,7 @@ const __XenDjMixMath = (() => {
    * Exact WebAudio loop phase in [0..1) matching XenSonar's __xenMaterialLoopPhaseSec.
    * elapsedSec is __XenLiveTempo.warpElapsed(ctx.currentTime, originSec, bpm).
    * attBeats uses XenSonar's exact sign convention: positive att shifts onset later (reads earlier in loop).
+   * @param {{ elapsedSec?: number, durationSec?: number, attBeats?: number, bpm?: number }} [opts]
    */
   function computeAudioPhase01({ elapsedSec = 0, durationSec = 1, attBeats = 0, bpm = 120 } = {}) {
     const dur = Math.max(1e-4, Number(durationSec) || 1);
@@ -307,6 +341,7 @@ const __XenDjMixMath = (() => {
    * Compute bar & segment ruler geometry for a loop's progress bar.
    * Supports whole bars (e.g. 4B), sub-bar fractions (e.g. 1/2B), and polymetric
    * fractional bars (e.g. 4+2/4B or 5+2/7B) with delicate segment subdivisions.
+   * @param {{ effectiveBars?: number, segmentsPerBar?: number }} [opts]
    */
   function buildBarRulerGeometry({ effectiveBars = 1, segmentsPerBar = 4 } = {}) {
     const span = Math.max(1 / 64, Number(effectiveBars) || 1);
@@ -336,10 +371,15 @@ const __XenDjMixMath = (() => {
 
   /**
    * Smoothly interpolate two 360-point XenSonar EQ curves for Mix Scene recalls.
+   * @param {ArrayLike<number> | null | undefined} fromCurve
+   * @param {ArrayLike<number> | null | undefined} toCurve
+   * @param {number} t
+   * @returns {number[]}
    */
   function lerpEqCurves(fromCurve, toCurve, t) {
     const k = clamp(Number(t) || 0, 0, 1);
     const len = 360;
+    /** @type {number[]} */
     const out = new Array(len);
     for (let i = 0; i < len; i++) {
       const a = Number(fromCurve?.[i]) || 0;
@@ -353,6 +393,7 @@ const __XenDjMixMath = (() => {
    * att is XenSonar's per-voice cyclic onset shift in beats: playhead = elapsed − att·beat.
    * Positive "ahead" (= −att) means the loop plays further into itself than the room grid.
    * Every result is normalised to the shortest cyclic offset in (−L/2, L/2]. */
+  /** @param {number} v @param {number} L */
   function wrapCyclic(v, L) {
     const x = Number(v) || 0;
     if (!(L > 0)) return x;
@@ -361,6 +402,7 @@ const __XenDjMixMath = (() => {
     return Math.abs(r) < 1e-9 ? 0 : r;
   }
 
+  /** @param {{ loopBeats?: number, effectiveBars?: number, segmentsPerBar?: number }} [opts] */
   function loopGrid({ loopBeats, effectiveBars, segmentsPerBar } = {}) {
     const eff = Number(effectiveBars) > 0 ? Number(effectiveBars) : 1;
     const L = Number(loopBeats) > 0 ? Number(loopBeats) : eff * 4;
@@ -369,14 +411,16 @@ const __XenDjMixMath = (() => {
     return { L, eff, barBeats, segsPerBar: segs, segBeats: barBeats / segs, barCount: Math.max(1, Math.ceil(eff - 1e-6)) };
   }
 
-  /** Index of the bar cell under ratio 0…1 of the loop ruler (the fractional tail is its own cell). */
+  /** Index of the bar cell under ratio 0…1 of the loop ruler (the fractional tail is its own cell).
+   * @param {number} ratio @param {number} effectiveBars */
   function barAtRatio(ratio, effectiveBars) {
     const eff = Number(effectiveBars) > 0 ? Number(effectiveBars) : 1;
     const count = Math.max(1, Math.ceil(eff - 1e-6));
     return Math.max(0, Math.min(count - 1, Math.floor(clamp(Number(ratio), 0, 1) * eff + 1e-9)));
   }
 
-  /** Jump into bar `targetBar` and keep the position inside the bar: the loop stays on the room grid. */
+  /** Jump into bar `targetBar` and keep the position inside the bar: the loop stays on the room grid.
+   * @param {{ att?: number, progress01?: number, targetBar?: number, loopBeats?: number, effectiveBars?: number, segmentsPerBar?: number }} [opts] */
   function planBarJump({ att = 0, progress01 = 0, targetBar = 0, ...grid } = {}) {
     const g = loopGrid(grid);
     const pos = clamp(Number(progress01), 0, 1) * g.L;
@@ -389,14 +433,16 @@ const __XenDjMixMath = (() => {
     return { att: wrapCyclic((Number(att) || 0) - deltaBeats, g.L), fromBar, toBar, deltaBeats };
   }
 
-  /** One segment forward (direction > 0, plays ahead) or back (direction < 0). */
+  /** One segment forward (direction > 0, plays ahead) or back (direction < 0).
+   * @param {{ att?: number, direction?: number, loopBeats?: number, effectiveBars?: number, segmentsPerBar?: number }} [opts] */
   function planSegmentStep({ att = 0, direction = 1, ...grid } = {}) {
     const g = loopGrid(grid);
     const step = (Number(direction) < 0 ? -1 : 1) * g.segBeats;
     return { att: wrapCyclic((Number(att) || 0) - step, g.L), stepBeats: step };
   }
 
-  /** Human label of a phase offset: "0", "+1B", "−2S", "+1B 2S", "+0.37S" (B = bar, S = segment). */
+  /** Human label of a phase offset: "0", "+1B", "−2S", "+1B 2S", "+0.37S" (B = bar, S = segment).
+   * @param {number} att @param {{ loopBeats?: number, effectiveBars?: number, segmentsPerBar?: number }} [grid] */
   function formatPhaseOffset(att, grid = {}) {
     const g = loopGrid(grid);
     const ahead = -(Number(att) || 0);

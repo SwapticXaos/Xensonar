@@ -84,8 +84,13 @@ export interface MelodicRoomApi {
 }
 
 declare global {
+  interface Window {
+    __XenProjectIdentityRecoveryP36?: Readonly<{
+      inspect(): unknown;
+      abandon(fingerprint: string, confirmation: string): Readonly<{ abandoned: boolean; existingProjectsUnaffected: boolean }>;
+    }>;
+  }
   var __XenMelodicContracts: typeof import('./melodicContracts').default | undefined;
-  var __XenMelodicProjectRestoreP35: MelodicRestorePlanApi | undefined;
 }
 
 export type {

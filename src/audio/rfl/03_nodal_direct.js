@@ -1,3 +1,4 @@
+// @ts-check
 /* RFL-ML-DIRECT-01: Nodal notes of a Melodic Loop are SYNTHESIZED in the Root Follow Loop, never granulated.
    Before, a Melodic Loop with Nodal instruments was rendered to audio and that audio was followed by the granular engine
    ("no direct Nodal RFL synth yet"). Now the direct synth path (synthPattern, lSe -> cSe) hands every `nodal:` note to the same
@@ -10,8 +11,9 @@
 const __xenRflNodalSessions=new WeakMap();   // refs -> {bus, ctx, players: Map(panKey -> {player|null, ready: Promise})}
 const __xenRflNodalBanks=new WeakMap();      // nodalInstruments object (from the entry) -> Map(presetId -> normalized instrument)
 const __xenRflNodalStats={notes:0,played:0,dropped:0,unprepared:0,missing:0,errors:0,retuned:0};
-let __xenRflNodalLastPlayer=null; // diagnostics only (stats().player)
+/** @type {any} */ let __xenRflNodalLastPlayer=null; // diagnostics only (stats().player)
 const __xenRflNodalLibraryCache=new Map(); // presetId -> instrument, for entries saved before instruments were embedded
+/** @param {string} presetId @param {any} bank */
 function __xenRflNodalInstrument(presetId,bank){
  // The player keys its prepared state by the instrument OBJECT: one entry must always hand out the same object.
  const embedded=!!bank&&typeof bank==='object';
@@ -23,6 +25,7 @@ function __xenRflNodalInstrument(presetId,bank){
  if(instrument||embedded)cache.set(presetId,instrument);
  return instrument;
 }
+/** @param {any} ctx @param {any} refs @param {any} bus */
 function __xenRflNodalSession(ctx,refs,bus){
  let s=__xenRflNodalSessions.get(refs);
  if(s&&(s.bus!==bus||s.ctx!==ctx||s.disposed)){__xenRflNodalSessions.delete(refs);s=null}
@@ -33,6 +36,7 @@ function __xenRflNodalSession(ctx,refs,bus){
  }
  return s;
 }
+/** @param {any} ctx @param {any} refs @param {any} bus @param {number} pan */
 function __xenRflNodalPlayer(ctx,refs,bus,pan){
  const s=__xenRflNodalSession(ctx,refs,bus),key=Math.round(pan*100);
  let p=s.players.get(key);if(p)return p;
@@ -44,26 +48,28 @@ function __xenRflNodalPlayer(ctx,refs,bus,pan){
  const acquire=()=>bridge?.acquireVoice?bridge.acquireVoice(1):{release(){}};
  p.ready=__XenNodalLive.createPlayer(ctx,panner,{acquire,onError:()=>{__xenRflNodalStats.errors++}},{
   maxCost:16,maxVoices:32,sharedCapacity:true,priority:'secondary',preserveTails:true,prepareOnControl:true,
-  costForPlan:(plan,rate)=>nodalLivePlanCosts(plan,rate).attack,tailCostForPlan:(plan,rate)=>nodalLivePlanCosts(plan,rate).tail
+  costForPlan:/** @param {any} plan @param {number} rate */ (plan,rate)=>nodalLivePlanCosts(plan,rate).attack,tailCostForPlan:/** @param {any} plan @param {number} rate */ (plan,rate)=>nodalLivePlanCosts(plan,rate).tail
  }).then(player=>{if(s.disposed){player.dispose();return null}p.player=player;__xenRflNodalLastPlayer=player;return player},()=>{p.failed=true;__xenRflNodalStats.errors++;return null});
  return p;
 }
 /* Called once per scheduler tick from the direct synth path, before its notes are scheduled: prepares every Nodal instrument of the
    pattern on every pan position it is used with. Idempotent; the first tick of a loop may still find them unprepared (dropped, counted). */
+/** @param {any} ctx @param {any} refs @param {any} pattern */
 function __xenRflNodalPrepare(ctx,refs,pattern){
  const bus=refs?.gainRef?.current;if(!bus||!pattern?.tracks||!pattern?.notes)return false;
- const tracks=new Map(pattern.tracks.map(t=>[t.id,t]));let any=false;
+ const tracks=new Map(pattern.tracks.map(/** @param {any} t */ t=>[t.id,t]));let any=false;
  for(const note of pattern.notes){
   const track=tracks.get(note.trackId),presetId=note.instrumentPresetOverride??track?.instrumentPreset??null;
   if(typeof presetId!=='string'||!presetId.startsWith('nodal:')||track?.enabled===false)continue;any=true;
   const instrument=__xenRflNodalInstrument(presetId,pattern.nodalInstruments);if(!instrument)continue;
   const p=__xenRflNodalPlayer(ctx,refs,bus,Math.max(-1,Math.min(1,note.panOverride??track?.pan??0)));
   if(!p.preparing)p.preparing=new Set();
-  if(!p.preparing.has(instrument)){p.preparing.add(instrument);p.ready.then(player=>player?.prepare(instrument)).catch(()=>{__xenRflNodalStats.errors++})}
+  if(!p.preparing.has(instrument)){p.preparing.add(instrument);p.ready.then(/** @param {any} player */ player=>player?.prepare(instrument)).catch(()=>{__xenRflNodalStats.errors++})}
  }
  return any;
 }
 /* scheduleDirectNote for a `nodal:` note. Returns true when the note belongs to Nodal (played or dropped), false otherwise. */
+/** @param {any} e */
 function __xenRflNodalNote(e){
  const presetId=e.presetId;if(typeof presetId!=='string'||!presetId.startsWith('nodal:'))return false;
  __xenRflNodalStats.notes++;
@@ -71,13 +77,14 @@ function __xenRflNodalNote(e){
  if(!instrument){__xenRflNodalStats.missing++;return true}
  const ctx=e.ctx,p=__xenRflNodalPlayer(ctx,e.refs,e.destination,Math.max(-1,Math.min(1,e.trackPan??0)));
  const player=p.player;
- if(!player||!player.isPrepared(instrument)){__xenRflNodalStats.unprepared++;if(p.ready&&!p.preparing?.has(instrument)){(p.preparing||(p.preparing=new Set())).add(instrument);p.ready.then(x=>x?.prepare(instrument)).catch(()=>{})}return true}
+ if(!player||!player.isPrepared(instrument)){__xenRflNodalStats.unprepared++;if(p.ready&&!p.preparing?.has(instrument)){(p.preparing||(p.preparing=new Set())).add(instrument);p.ready.then(/** @param {any} x */ x=>x?.prepare(instrument)).catch(()=>{})}return true}
  const velocity=Math.max(0,Math.min(1,e.velocity??.8)),trackVolume=Math.max(0,Math.min(1,e.trackVolume??.8));
  // Same level contract as the Melodic Loop's own Nodal playback (nodalMelodicNoteOptions): gain = track volume * .7.
  const __contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
  const __rawHz=__contracts&&typeof __contracts.pitchToHz==='function'&&(e.pitchSpec||typeof e.targetFrequency==='object')
   ?__contracts.pitchToHz(e.pitchSpec||e.targetFrequency)
   :e.targetFrequency;
+ /** @type {Record<string,any>} */
  const options={frequency:Math.max(5,Math.min(12000,__rawHz)),velocity,gain:trackVolume*.7,
   durationSec:Math.max(.02,Math.min(30,e.noteDuration)),confirmStart:true};
  if(e.fadeInSec>0)options.attackSec=Math.max(.003,Math.min(2,e.fadeInSec));
@@ -94,9 +101,10 @@ function __xenRflNodalNote(e){
 }
 /* The root moves while a Nodal note sounds: retune it like the synth voices (Dye), at most once per scheduler tick, from 1 cent on.
    PCM-cached voices refuse (setFrequency -> false) and keep their pitch; they are short attack templates. */
+/** @param {any} refs @param {number} now @param {number} ratio */
 function __xenRflNodalRetune(refs,now,ratio){
  const sess=__xenRflNodalSessions.get(refs);if(!sess?.voices?.length||!Number.isFinite(ratio)||ratio<=0)return 0;
- let n=0;sess.voices=sess.voices.filter(v=>v.end>now);
+ let n=0;sess.voices=sess.voices.filter(/** @param {any} v */ v=>v.end>now);
  for(const v of sess.voices){if(Math.abs(1200*Math.log2(ratio/v.ratio))<1)continue;
   const hz=Math.max(5,Math.min(12000,v.base*ratio));let ok=false;try{ok=v.voice.setFrequency(hz)}catch{}
   if(ok){v.ratio=ratio;n++;__xenRflNodalStats.retuned++}}
@@ -105,6 +113,7 @@ function __xenRflNodalRetune(refs,now,ratio){
 /* Which instruments the direct path synthesizes: built-in synth presets, Nodal, Entrophon (RFL-ML-DIRECT-02,
    src/audio/rfl/04_entrophon_direct.js) and raw audio (sample/material notes, granular or elastic, i.e. the hybrid). Custom
    instruments are not synthesized here yet: such a loop is still rendered to audio before it reaches the Root Follow Loop. */
+/** @param {any} presetId */
 function __xenRflDirectSupportsPreset(presetId){
  if(typeof presetId!=='string'||!presetId)return true;
  if(presetId.startsWith('nodal:')||presetId.startsWith('sample:'))return true;

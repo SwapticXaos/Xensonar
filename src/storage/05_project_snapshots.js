@@ -1,14 +1,20 @@
+// @ts-check
 /* Portable Forge snapshots. Decode and validate before touching the live workspace.
    The workspace archive's generic JSON replacer intentionally drops raw binary;
    this codec protects project arrays explicitly instead of weakening that policy. */
 const __ForgeProjectSnapshot = (() => {
   const tag = 'xensonar-project-array-v1', maxBytes = 256 * 1024 * 1024;
+  /** @type {Record<string, any>} */
   const types = Object.assign(Object.create(null), {Float32Array, Float64Array, Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array});
   const bodyFields = ['bodyMass','sourceTime','sourceBand','sourceWeight','bodyBias','airBias','impactBias','traceBias'];
-  const fail = message => { throw new Error('Forge project: ' + message); };
+  /** @param {string} message @returns {never} */
+  function fail(message) { throw new Error('Forge project: ' + message); }
+  /** @param {any} value @param {boolean} encode @returns {any} */
   function codec(value, encode) {
     const ancestors = new Set(); let bytes = 0;
+    /** @param {number} count */
     const charge = count => { bytes += count; if (bytes > maxBytes) fail('snapshot exceeds the 256 MiB data budget.'); };
+    /** @param {any} v @param {number} [depth] @returns {any} */
     function visit(v, depth = 0) {
       if (depth > 64) fail('snapshot nesting is too deep.');
       if (v == null || typeof v !== 'object') return v;
@@ -21,7 +27,7 @@ const __ForgeProjectSnapshot = (() => {
            made the Material Forge fail on re-entry ("snapshot exceeds the 256 MiB data budget"). Encoding (export) still counts. */
         if (!encode) return v;
         charge(v.byteLength);
-        return {encoding:tag,type,length:v.length,dataBase64:Sw(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))};
+        return {encoding:tag,type,length:/** @type {any} */ (v).length,dataBase64:Sw(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))};
       }
       if (!encode && v.encoding === tag) {
         const Type = types[v.type], length = v.length;
@@ -70,6 +76,7 @@ const __ForgeProjectSnapshot = (() => {
     }
     return visit(value);
   }
+  /** @param {any} value @param {number} length @param {string} label */
   function finiteArray(value, length, label) {
     if (!(value instanceof Float32Array) && !Array.isArray(value)) fail(label+' is not an array.');
     if (value.length !== length) fail(label+' has the wrong length.');
@@ -78,6 +85,7 @@ const __ForgeProjectSnapshot = (() => {
     if(normalized!==value)for(const sample of normalized)if(!Number.isFinite(sample))fail(label+' exceeds Float32 range.');
     return normalized;
   }
+  /** @param {any} value @param {{width:number,height:number}} grid @param {boolean} [stamp] @returns {any} */
   function bodySnapshot(value, grid, stamp = false) {
     if (!value || !Number.isSafeInteger(value.width) || !Number.isSafeInteger(value.height) || value.width<0 || value.height<0) fail('invalid body dimensions.');
     const cells=value.width*value.height;
@@ -87,6 +95,7 @@ const __ForgeProjectSnapshot = (() => {
     if(!stamp) body.stampMeta=value.stampMeta ? bodySnapshot(value.stampMeta,grid,true) : null;
     return body;
   }
+  /** @param {any} input @param {any} state */
   function prepare(input, state) {
     const snapshot=codec(input,false),grid=state.spectralData;
     if (!snapshot || (snapshot.version != null && snapshot.version!=='spectral-forge-project-v1')) fail('unsupported snapshot version.');
@@ -110,5 +119,5 @@ const __ForgeProjectSnapshot = (() => {
     if(snapshot.forgeVoices!=null) snapshot.forgeVoices=__ForgeVoices.normalizeProject(snapshot.forgeVoices);
     return {snapshot,body,fields};
   }
-  return Object.freeze({encode:value=>codec(value,true),decode:value=>codec(value,false),prepare});
+  return Object.freeze({encode:/** @param {any} value */ value=>codec(value,true),decode:/** @param {any} value */ value=>codec(value,false),prepare});
 })();
