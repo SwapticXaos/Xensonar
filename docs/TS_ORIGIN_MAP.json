@@ -1,26 +1,10 @@
 {
- "method": "unique string literals (>=16 chars) from 400.2 TS found exactly once in current sources; >=2 anchors per pair",
- "ts_ref": "branch reference/ts-400.2",
+ "method": "unique string literals (>=16 chars) from TS found exactly once in current sources; >=2 anchors per pair; \"earlier\": true = from a previous run (400.2), not found by the current one",
+ "ts_ref": "branch reference/ts-400.2, directory r20-p2/",
  "files": {
   "src/app/forge/01_room_shell.js": [
    {
     "ts": "src/App.tsx",
-    "anchors": 5
-   }
-  ],
-  "src/audio/07_governor_and_drums.js": [
-   {
-    "ts": "src/features/xensonar/rootFollow/useNativeRootFollowMaterialPilot.ts",
-    "anchors": 12
-   }
-  ],
-  "src/audio/entrophon/03_native_bridge.js": [
-   {
-    "ts": "src/App.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/audio/useNativeWaveStarterPilot.ts",
     "anchors": 3
    }
   ],
@@ -31,133 +15,611 @@
    },
    {
     "ts": "src/features/soundLibrary/sharedSoundCatalog.ts",
-    "anchors": 15
+    "anchors": 15,
+    "earlier": true
    },
    {
     "ts": "src/features/xensonar/architecture/machineRooms.ts",
-    "anchors": 12
+    "anchors": 12,
+    "earlier": true
    },
    {
     "ts": "src/features/xensonar/terminology/productTerminology.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/rooms/02d_lab_workspace_and_hearing.js": [
+   {
+    "ts": "src/features/l3lab/materialIntake/MaterialIntakePanel.tsx",
+    "anchors": 13
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/harmonizerPanel/DonorProofStrip.tsx",
+    "anchors": 11
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/harmonizerPanel/DonorHearingButton.tsx",
+    "anchors": 6
+   }
+  ],
+  "src/audio/01c_rfl_preview_and_parallel_runtime.js": [
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
+    "anchors": 11
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/nativeRootFollowMaterialBridge.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/core/systemMemory/packageImportLedger.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/material/workspacePackageActivationReport.ts",
     "anchors": 2
    }
   ],
-  "src/rooms/lab.js": [
+  "src/audio/01_voice_and_rfl_ownership.js": [
    {
-    "ts": "src/features/l3lab/spectralForge/components/EmbodimentFieldPanel.tsx",
-    "anchors": 20
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasOverlayRenderer.ts",
-    "anchors": 18
-   },
-   {
-    "ts": "src/features/l3lab/materialIntake/MaterialIntakePanel.tsx",
-    "anchors": 17
-   },
-   {
-    "ts": "src/features/l3lab/materialIntake/entryScroll.ts",
+    "ts": "src/features/resonance/modalBody.ts",
     "anchors": 14
    },
    {
-    "ts": "src/features/l3lab/spectralForge/components/ToolSettings.tsx",
-    "anchors": 13
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/SpectralCanvasHud.tsx",
-    "anchors": 13
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx",
+    "ts": "src/core/audio/audioPressureMap.ts",
     "anchors": 11
    },
    {
-    "ts": "src/features/l3lab/spectralForge/components/Toolbar.tsx",
-    "anchors": 11
+    "ts": "src/features/xensonar/audioTraffic/quantizedCollisionRuntime.ts",
+    "anchors": 6
    },
    {
-    "ts": "src/features/l3lab/spectralForge/validation/evaluateCarrierDonorV2Validation.ts",
-    "anchors": 11
+    "ts": "src/features/xensonar/recording/recordingDisposalRegistry.ts",
+    "anchors": 23,
+    "earlier": true
    },
    {
-    "ts": "src/features/l3lab/materialIntake/useMaterialIntakeEntryGateway.ts",
-    "anchors": 9
+    "ts": "src/features/l3lab/spectralForge/lifecycle/spectralForgePreviewLifecycleRegistry.ts",
+    "anchors": 16,
+    "earlier": true
    },
    {
-    "ts": "src/features/l3lab/spectralForge/components/CustomStampLibraryPanel.tsx",
-    "anchors": 8
+    "ts": "src/features/xensonar/material/materialTrackLifecycleRegistry.ts",
+    "anchors": 14,
+    "earlier": true
    },
    {
-    "ts": "src/features/l3lab/spectralForge/components/toolbar/toolbarUiModel.ts",
-    "anchors": 8
+    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/drumConfigLibrary.ts",
+    "anchors": 6,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/materialAdapter.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/materialLibrary.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/material/materialLoopPlaybackWorkflow.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/material/materialLoopUploadActions.ts",
+    "anchors": 3,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/material/useRootFollowLoopBankController.ts",
+    "anchors": 3,
+    "earlier": true
    }
   ],
-  "src/runtime/01_instrument_state.js": [
+  "src/audio/entrophon/02_worklet_and_voice_backend.js": [
    {
-    "ts": "src/core/audio/audioPressureMap.ts",
-    "anchors": 21
+    "ts": "src/features/xensonar/browserImplant/useBrowserWaveStarterImplant.ts",
+    "anchors": 17
    },
    {
-    "ts": "src/features/xensonar/domain/instrumentData.ts",
+    "ts": "src/features/xensonar/browserImplant/useBrowserEntrophonImplant.ts",
+    "anchors": 13
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/audio/scheduledTonePlaybackBoundary.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/bluefield/waveStarterDirectExecutorSelection.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/protocol/admissionDiagnostics.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/worklet/realKernelBridge.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/audio/particleVoicePoolLiveReport.ts",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/myzelRoom3CanvasRenderer.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/soundLibrary/particleSampleAnchor.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/myzelSpatialEffectMix.ts",
+    "anchors": 3,
+    "earlier": true
+   }
+  ],
+  "src/audio/02_rfl_worklet.js": [
+   {
+    "ts": "src/features/xensonar/audioTraffic/audioTrafficForensics.ts",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowLaneOwnershipPolicy.ts",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowMaterialImpulseRasterRuntime.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
     "anchors": 4
    },
    {
-    "ts": "src/features/xensonar/domain/gridLibraryPersistence.ts",
-    "anchors": 2
+    "ts": "src/features/xensonar/rootFollow/rootFollowMaterialRenderer.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowBridge.ts",
+    "anchors": 23,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorMessage.ts",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowSharedArrayBufferReadiness.ts",
+    "anchors": 6,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/diagnostics/stableLaneStressHarness.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowSampleBufferWorkletShadowTransfer.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorSource.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowCrisisRenderPolicy.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowGranularWorkletRenderPlan.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/rhythm/04_workspace_and_transport.js": [
+   {
+    "ts": "src/features/xensonar/input/appResonanceArrowMotionRafCallsiteSourceProbe.ts",
+    "anchors": 6
    },
    {
     "ts": "src/features/xensonar/input/resonanceKeyboardInputRouter.ts",
-    "anchors": 2
+    "anchors": 5
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 3
    },
    {
     "ts": "src/features/xensonar/input/resonanceKeyboardPitchCommandAssemblyBoundary.ts",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/input/useAppResonanceKeyboardInputEffectBoundary.ts",
+    "ts": "src/features/xensonar/audio/postMasterPcmWorkerSource.ts",
+    "anchors": 30,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanContractRegistryProbe.ts",
+    "anchors": 26,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCacheHelperCandidateAudits.ts",
+    "anchors": 15,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/usePostMasterPcmOutput.ts",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/postMasterPcmTransport.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/stableRhythmLane.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneEffectArgsContractProbe.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerStepVoiceValuesBuilderProbe.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCallsiteSourceProbe.ts",
+    "anchors": 3,
+    "earlier": true
+   }
+  ],
+  "src/runtime/instrument/03_selection_and_recording_tools.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/localField.ts",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/xensonar/audio/useAppAudioReadinessRuntimeBoundary.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicSampleLibrary.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/soundLibrary/liveMelodicSampleLoad.ts",
+    "anchors": 7,
+    "earlier": true
+   }
+  ],
+  "src/audio/05_live_voice_runtime.js": [
+   {
+    "ts": "src/features/xensonar/audio/waveStarterVoicePoolLiveReport.ts",
+    "anchors": 17
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletPilotMessageReducer.ts",
+    "anchors": 13
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletPilotBridge.ts",
+    "anchors": 11
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterLaneRuntime.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterFailoverDecisionGate.ts",
+    "anchors": 29,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterVoiceSpecFailoverContract.ts",
+    "anchors": 21,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterSampleBufferTokenShadow.ts",
+    "anchors": 15,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/waveStarterHoldPathForensics.ts",
+    "anchors": 15,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterSampleFailoverCandidate.ts",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterAttackIntegrityCongestionBrake.ts",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterSynthFailoverCandidate.ts",
+    "anchors": 8,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletVoicePoolRuntime.ts",
+    "anchors": 8,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/worklet/browserC11Host.ts",
+    "anchors": 6,
+    "earlier": true
+   }
+  ],
+  "src/audio/05b_wave_starter_attack_and_direct_synth.js": [
+   {
+    "ts": "src/features/xensonar/input/waveStarterHoldPathForensics.ts",
+    "anchors": 15
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterAttackIntegrityCongestionBrake.ts",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletVoicePoolRuntime.ts",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/worklet/browserC11Host.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/input/waveStarterGestureLoopWorkletBridge.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/nativeImplant/waveStarterNativeCorePlan.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletInstrumentEngineSkeleton.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterProcessorRuntimePressureFeedback.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterResolvedDirectCorePlan.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterWorkletProcessorRuntimeOwnership.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rhythm/04b_drum_step_probability_and_scheduler.js": [
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanContractRegistryProbe.ts",
+    "anchors": 26
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 18
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCacheHelperCandidateAudits.ts",
+    "anchors": 15
+   },
+   {
+    "ts": "src/features/xensonar/audio/stableRhythmLane.ts",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneEffectArgsContractProbe.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerStepVoiceValuesBuilderProbe.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCallsiteSourceProbe.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneQuantizedBassStepValuesProbe.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanProbe.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerPrestepContextArgBuilderProbe.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerStepLocalsBuilderProbe.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/input/appStableRhythmLaneStepExecutionFrameBuilderProbe.ts",
+    "anchors": 2
+   }
+  ],
+  "src/runtime/instrument/05b_recipe_zip_and_export_runtime.js": [
+   {
+    "ts": "src/features/xensonar/browserImplant/runtimeDiagnostics.ts",
+    "anchors": 26
+   },
+   {
+    "ts": "src/features/xensonar/layout/AppHeader.tsx",
+    "anchors": 12
+   },
+   {
+    "ts": "src/features/xensonar/XensonarApp.tsx",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/rooms/RoomNav.tsx",
     "anchors": 2
    }
   ],
   "src/audio/03_rfl_transport_legacy.js": [
    {
-    "ts": "src/features/xensonar/material/useRootFollowLoopPlayback.ts",
-    "anchors": 10
-   },
-   {
-    "ts": "src/features/xensonar/audioTraffic/audioTrafficForensics.ts",
-    "anchors": 7
-   },
-   {
     "ts": "src/features/xensonar/rootFollow/rootFollowMaterialRenderer.ts",
-    "anchors": 7
+    "anchors": 8
    },
    {
     "ts": "src/core/audio/audioWorkletVoicePoolBoundary.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/audioTraffic/audioTrafficForensics.ts",
     "anchors": 4
    },
    {
-    "ts": "src/features/xensonar/recording/recordingRuntimeActions.ts",
+    "ts": "src/features/xensonar/rootFollow/rootFollowActiveVoiceRuntime.ts",
     "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
-    "anchors": 3
    },
    {
     "ts": "src/features/xensonar/audio/holisticVoicePoolFallback.ts",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/rootFollow/rootFollowActiveVoiceRuntime.ts",
-    "anchors": 2
+    "ts": "src/features/xensonar/material/useRootFollowLoopPlayback.ts",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/recording/recordingRuntimeActions.ts",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
+    "anchors": 3,
+    "earlier": true
    },
    {
     "ts": "src/features/xensonar/rootFollow/rootFollowVoicePoolShadowRuntime.ts",
-    "anchors": 2
+    "anchors": 2,
+    "earlier": true
    },
    {
     "ts": "src/features/xensonar/rootFollow/useRootFollowRuntimeBoundary.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/audio/entrophon/02b_particle_fx_and_async_samples.js": [
+   {
+    "ts": "src/features/xensonar/audio/particleVoicePoolLiveReport.ts",
+    "anchors": 11
+   },
+   {
+    "ts": "src/features/soundLibrary/particleSampleAnchor.ts",
+    "anchors": 4
+   }
+  ],
+  "src/runtime/instrument/10_entrophon_and_voice_control.js": [
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceMetaPresetWheelPanel.tsx",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/xensonar/rooms/EntrophonUnifiedSoundPanel.tsx",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceSoundPalettePanel.tsx",
+    "anchors": 8
+   },
+   {
+    "ts": "src/core/audio/xensonarMicrotonalSoundEngine.ts",
+    "anchors": 4
+   }
+  ],
+  "src/runtime/01_instrument_state.js": [
+   {
+    "ts": "src/features/xensonar/domain/instrumentData.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/core/audio/paramWriteGate.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/domain/gridLibraryPersistence.ts",
     "anchors": 2
+   },
+   {
+    "ts": "src/core/audio/audioPressureMap.ts",
+    "anchors": 21,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/resonanceKeyboardInputRouter.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/resonanceKeyboardPitchCommandAssemblyBoundary.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/useAppResonanceKeyboardInputEffectBoundary.ts",
+    "anchors": 2,
+    "earlier": true
    }
   ],
   "src/runtime/instrument/02_observation_and_sample_storage.js": [
@@ -167,57 +629,7 @@
    },
    {
     "ts": "src/core/audio/xensonarBlobWorkletSmokeTest.ts",
-    "anchors": 6
-   }
-  ],
-  "src/audio/01_voice_and_rfl_ownership.js": [
-   {
-    "ts": "src/features/xensonar/recording/recordingDisposalRegistry.ts",
-    "anchors": 23
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/lifecycle/spectralForgePreviewLifecycleRegistry.ts",
-    "anchors": 16
-   },
-   {
-    "ts": "src/features/resonance/modalBody.ts",
-    "anchors": 14
-   },
-   {
-    "ts": "src/features/xensonar/material/materialTrackLifecycleRegistry.ts",
-    "anchors": 14
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/xensonar/drumConfigLibrary.ts",
-    "anchors": 6
-   },
-   {
-    "ts": "src/features/l3lab/materialAdapter.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/l3lab/materialLibrary.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/xensonar/material/materialLoopPlaybackWorkflow.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/xensonar/audioTraffic/quantizedCollisionRuntime.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/material/materialLoopUploadActions.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/material/useRootFollowLoopBankController.ts",
-    "anchors": 3
+    "anchors": 7
    }
   ],
   "src/app/forge/03_spectral_grid_and_archives.js": [
@@ -230,7 +642,7 @@
     "anchors": 6
    },
    {
-    "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceArchiveCodec.ts",
+    "ts": "src/features/l3lab/canonicalForge/loopCompositionDomain.ts",
     "anchors": 4
    },
    {
@@ -239,57 +651,78 @@
    },
    {
     "ts": "src/features/l3lab/canonicalForge/projectLibrary.ts",
-    "anchors": 3
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceArchiveCodec.ts",
+    "anchors": 4,
+    "earlier": true
    }
   ],
   "src/rooms/canonical.js": [
    {
+    "ts": "src/features/l3lab/canonicalForge/projectLibrary.ts",
+    "anchors": 3
+   },
+   {
     "ts": "src/features/l3lab/canonicalForge/loopComposerRendering.ts",
-    "anchors": 31
+    "anchors": 31,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/MaterialImportDialog.tsx",
-    "anchors": 29
+    "anchors": 29,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/miniMapPanels.tsx",
-    "anchors": 22
+    "anchors": 22,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/SampleInspectorMenu.tsx",
-    "anchors": 18
+    "anchors": 18,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/SpectralImportColorDialog.tsx",
-    "anchors": 16
+    "anchors": 16,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/viewportMath.ts",
-    "anchors": 15
+    "anchors": 15,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/drumMachinePanel.tsx",
-    "anchors": 13
+    "anchors": 13,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/MaterialBaseFragmentActionCard.tsx",
-    "anchors": 10
+    "anchors": 10,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/SelectedSampleEffectStrip.tsx",
-    "anchors": 9
+    "anchors": 9,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/melodicLoopPanel.tsx",
-    "anchors": 9
+    "anchors": 9,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/melodicSampleActions.ts",
-    "anchors": 9
+    "anchors": 9,
+    "earlier": true
    },
    {
     "ts": "src/features/l3lab/canonicalForge/selectedSampleWaveformPreview.ts",
-    "anchors": 9
+    "anchors": 9,
+    "earlier": true
    }
   ],
   "src/forge_and_melodic/04_render_cache_and_stems.js": [
@@ -298,11 +731,70 @@
     "anchors": 28
    },
    {
-    "ts": "src/features/l3lab/canonicalForge/MelodicSampleLibraryHeader.tsx",
-    "anchors": 4
+    "ts": "src/features/l3lab/canonicalForge/melodicLoopTransferPrep.ts",
+    "anchors": 2
    },
    {
-    "ts": "src/features/l3lab/canonicalForge/melodicLoopTransferPrep.ts",
+    "ts": "src/features/l3lab/canonicalForge/MelodicSampleLibraryHeader.tsx",
+    "anchors": 4,
+    "earlier": true
+   }
+  ],
+  "src/rooms/04b_canonical_pitch_and_fragment_panels.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/SpectralImportColorDialog.tsx",
+    "anchors": 15
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/MaterialBaseFragmentActionCard.tsx",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/MelodicLoopSidebar.tsx",
+    "anchors": 6
+   }
+  ],
+  "src/rooms/02_canonical_import_and_compose_dialogs.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/MaterialImportDialog.tsx",
+    "anchors": 29
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/SampleInspectorMenu.tsx",
+    "anchors": 19
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/MelodicSampleLibraryHeader.tsx",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/MelodicSampleCard.tsx",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/04_canonical_melodic_editors_and_panels.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/miniMapPanels.tsx",
+    "anchors": 20
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/drumMachinePanel.tsx",
+    "anchors": 13
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/SelectedSampleEffectStrip.tsx",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/selectedSampleWaveformPreview.ts",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/SelectedLoopBlockInspector.tsx",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/xensonar/ui/edgeDragMaskSurface.tsx",
     "anchors": 2
    }
   ],
@@ -320,6 +812,20 @@
     "anchors": 2
    }
   ],
+  "src/rooms/05b_canonical_melodic_canvas_and_editor.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/loopComposerRendering.ts",
+    "anchors": 29
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/canonicalIntakeEventBridge.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/useCanonicalForgePreviewLifecycleEffects.ts",
+    "anchors": 2
+   }
+  ],
   "src/forge/editor/06_output_routing.js": [
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralMenuModel.ts",
@@ -330,25 +836,141 @@
     "anchors": 5
    }
   ],
-  "src/runtime/instrument/03_selection_and_recording_tools.js": [
+  "src/rooms/06_canonical_room_controller.js": [
    {
-    "ts": "src/features/l3lab/canonicalForge/localField.ts",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/soundLibrary/liveMelodicSampleLoad.ts",
-    "anchors": 7
-   },
-   {
-    "ts": "src/features/l3lab/canonicalForge/melodicSampleLibrary.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/audio/useAppAudioReadinessRuntimeBoundary.ts",
+    "ts": "src/features/l3lab/canonicalForge/workspaceScaffoldPanels.tsx",
     "anchors": 3
    }
   ],
+  "src/rooms/03b_canonical_preview_audition_and_export.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicSampleActions.ts",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/forgePlaybackActions.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicLoopPreviewActions.ts",
+    "anchors": 4
+   }
+  ],
   "src/app/forge/02_boot_and_workspace_tools.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/loopCompositionDomain.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceArchiveManifest.ts",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/projectLibrary.ts",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceArchiveTypes.ts",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/customStampLibrary.ts",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceBrowserStoragePackage.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicProjectLibrary.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/forge/editor/07_composition_and_preview_ui.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/audio/ImageImporter.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/transportBarUiModel.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/useTransportMaterialActions.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralTransferExecutionPhases.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/useTransportImportWorkflow.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/materialImportChannel.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/l3lab/contracts/carrierIntegralMelodicHandoffContract.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierGestureSampleSaveProbe.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/materialIntakePanel/FeedbackButton.tsx",
+    "anchors": 14,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportBarPresentation.tsx",
+    "anchors": 12,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportImageImportDialog.tsx",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/TransportBar.tsx",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/rooms/03_canonical_melodic_samples_and_export.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/viewportMath.ts",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/materialImportChannel.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/05_canonical_melodic_composer_and_canvas.js": [
+   {
+    "ts": "src/features/l3lab/canonicalForge/melodicLoopPanel.tsx",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/microtonalLogicPanels.tsx",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rooms/level3lab/Level3LabWorkspaceSelector.tsx",
+    "anchors": 2
+   }
+  ],
+  "src/app/forge/02b_workspace_pattern_and_bass_tools.js": [
    {
     "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceArchiveManifest.ts",
     "anchors": 10
@@ -368,148 +990,6 @@
    {
     "ts": "src/features/l3lab/canonicalForge/melodicWorkspaceBrowserStoragePackage.ts",
     "anchors": 5
-   },
-   {
-    "ts": "src/features/l3lab/canonicalForge/loopCompositionDomain.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/canonicalForge/melodicProjectLibrary.ts",
-    "anchors": 2
-   }
-  ],
-  "src/rooms/nodal.js": [
-   {
-    "ts": "src/features/topology/MyzelRoom3SynthControls.tsx",
-    "anchors": 25
-   },
-   {
-    "ts": "src/features/topology/MyzelInstallationControls.tsx",
-    "anchors": 24
-   },
-   {
-    "ts": "src/features/topology/MyzelTopologyPanel.tsx",
-    "anchors": 19
-   },
-   {
-    "ts": "src/features/topology/MyzelEnhancerControls.tsx",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/l3lab/canonicalForge/loopCompositionDomain.ts",
-    "anchors": 8
-   },
-   {
-    "ts": "src/features/xensonar/rooms/TopologyRoom.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/topology/residentSoundMenuModel.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/myzelSynth/myzelSynthRegistry.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/myzelSynth/myzelSynthRegistryTypes.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
-    "anchors": 2
-   }
-  ],
-  "src/forge/editor/07_composition_and_preview_ui.js": [
-   {
-    "ts": "src/features/l3lab/materialIntake/materialIntakePanel/FeedbackButton.tsx",
-    "anchors": 14
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportBarPresentation.tsx",
-    "anchors": 12
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/audio/ImageImporter.ts",
-    "anchors": 6
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/transportBar/transportBarUiModel.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/transportBar/useTransportMaterialActions.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportImageImportDialog.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/transportBar/useTransportImportWorkflow.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralTransferExecutionPhases.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/canonicalForge/materialImportChannel.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/l3lab/contracts/carrierIntegralMelodicHandoffContract.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/TransportBar.tsx",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/integral/carrierGestureSampleSaveProbe.ts",
-    "anchors": 2
-   }
-  ],
-  "src/runtime/instrument/09_monitoring_and_manual_patterns.js": [
-   {
-    "ts": "src/features/xensonar/rooms/RecordingTakePanel.tsx",
-    "anchors": 20
-   },
-   {
-    "ts": "src/features/xensonar/input/waveStarterHoldSegmentClock.ts",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceParallelEffectsPanel.tsx",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/xensonar/rooms/SegmentPatternGrid.tsx",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceHarmonicSystemControls.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/rooms/DroneRhythmEditorSlot.tsx",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceDroneDriveControls.tsx",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceInlineEditorSlot.tsx",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceTimingEchoControls.tsx",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/rooms/resonanceRuntimeMonitorLiveChannel.ts",
-    "anchors": 2
    }
   ],
   "src/forge/editor/02_tools_and_audio_inputs.js": [
@@ -519,7 +999,7 @@
    },
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralHarmonicXploreDirectEngine.ts",
-    "anchors": 14
+    "anchors": 15
    },
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierLoopBodyInterpretationMatrix.ts",
@@ -538,45 +1018,21 @@
     "anchors": 2
    }
   ],
-  "src/forge/ui/02_donor_routing_and_hearing.js": [
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralMachineEditorSection.tsx",
-    "anchors": 37
-   },
+  "src/forge/ui/02c_hearing_workbench_dialog.js": [
    {
     "ts": "src/features/l3lab/spectralForge/components/CarrierIntegralVerwaltenPanel.tsx",
-    "anchors": 24
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralLibrarySection.tsx",
-    "anchors": 18
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralMachineUi.ts",
-    "anchors": 17
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralSignalSendSection.tsx",
-    "anchors": 7
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralNumberSlider.tsx",
-    "anchors": 5
+    "anchors": 25
    },
    {
     "ts": "src/features/l3lab/spectralForge/components/CarrierIntegralPanel.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierGestureStrip.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/l3lab/materialIntake/entryScroll.ts",
-    "anchors": 2
+    "anchors": 3
    },
    {
     "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralPreviewExportRoutes.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/materialLibrary/materialLibraryUiModel.ts",
     "anchors": 2
    }
   ],
@@ -594,6 +1050,22 @@
     "anchors": 2
    }
   ],
+  "src/audio/materialPackage.js": [
+   {
+    "ts": "src/features/l3lab/materialAdapter.ts",
+    "anchors": 6
+   }
+  ],
+  "src/rooms/01_lab_sub_labs.js": [
+   {
+    "ts": "src/features/l3lab/materialIntake/MaterialIntakePanel.tsx",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/embodiment/carrierDonorV2FrontActions.ts",
+    "anchors": 2
+   }
+  ],
   "src/forge_and_melodic/07_tuning_and_logic_view.js": [
    {
     "ts": "src/features/l3lab/melodicSampleBridge.ts",
@@ -606,6 +1078,144 @@
    {
     "ts": "src/features/xensonar/domain/gridWorkbenchBridge.ts",
     "anchors": 2
+   }
+  ],
+  "src/rooms/02e_lab_donor_v2_analysis.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/useSpectralForgeKeyboardScope.ts",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/embodiment/carrierDonorV2FrontActions.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/audioMaterial/audioMaterialInterpretationProfile.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/embodiment/buildSpectralEmbodimentArtifacts.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02c2_lab_waveform_and_detail_preview.js": [
+   {
+    "ts": "src/features/l3lab/materialIntake/entryScroll.ts",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/useMaterialIntakeEntryGateway.ts",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/materialIntakePanel/materialIntakeCanvas.ts",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/materialIntakePanel/useMaterialIntakeCanvasRuntime.ts",
+    "anchors": 2
+   }
+  ],
+  "src/forge/ui/02_donor_routing_and_hearing.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralLibrarySection.tsx",
+    "anchors": 18
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralMachineUi.ts",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralReaderEditor.tsx",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralSignalSendSection.tsx",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralNumberSlider.tsx",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierGestureStrip.tsx",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/entryScroll.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralMachineEditorSection.tsx",
+    "anchors": 37,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/CarrierIntegralVerwaltenPanel.tsx",
+    "anchors": 24,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/CarrierIntegralPanel.tsx",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/carrierIntegralPreviewExportRoutes.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/forge/editor/07b_preview_controls_and_panels.js": [
+   {
+    "ts": "src/features/l3lab/materialIntake/materialIntakePanel/FeedbackButton.tsx",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportBarPresentation.tsx",
+    "anchors": 12
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/transportBar/TransportImageImportDialog.tsx",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/TransportBar.tsx",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02c_lab_raw_audio_and_intake.js": [
+   {
+    "ts": "src/features/l3lab/materialIntake/useMaterialIntakeController.ts",
+    "anchors": 5
+   }
+  ],
+  "src/audio/01b_material_library_and_rfl_bank.js": [
+   {
+    "ts": "src/features/l3lab/materialLibrary.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/material/materialLoopUploadActions.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/material/useRootFollowLoopBankController.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/material/materialLoopStatusText.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02f_lab_synthetic_forge_room.js": [
+   {
+    "ts": "src/features/xensonar/rooms/level3lab/Level3LabWorkspaceSelector.tsx",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/SpectralForgeRoom.tsx",
+    "anchors": 6
    }
   ],
   "src/app/forge/07_preview_cache_and_controls.js": [
@@ -624,25 +1234,219 @@
     "anchors": 3
    }
   ],
-  "src/audio/03_recorder.js": [
+  "src/rooms/lab.js": [
    {
-    "ts": "src/features/xensonar/input/resonanceKeyboardPitchLane.ts",
-    "anchors": 6
+    "ts": "src/features/l3lab/spectralForge/validation/evaluateCarrierDonorV2Validation.ts",
+    "anchors": 11
    },
    {
-    "ts": "src/features/xensonar/recording/recordingEffectHandlers.ts",
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasVisuals.ts",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/donorV2/donorProjectionArtifacts.ts",
     "anchors": 4
    },
    {
-    "ts": "src/features/xensonar/audio/waveStarterFailoverEventLedger.ts",
+    "ts": "src/features/l3lab/spectralForge/components/EmbodimentFieldPanel.tsx",
+    "anchors": 20,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasOverlayRenderer.ts",
+    "anchors": 18,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/MaterialIntakePanel.tsx",
+    "anchors": 17,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/entryScroll.ts",
+    "anchors": 14,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/ToolSettings.tsx",
+    "anchors": 13,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/SpectralCanvasHud.tsx",
+    "anchors": 13,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/Toolbar.tsx",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/materialIntake/useMaterialIntakeEntryGateway.ts",
+    "anchors": 9,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/CustomStampLibraryPanel.tsx",
+    "anchors": 8,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/toolbar/toolbarUiModel.ts",
+    "anchors": 8,
+    "earlier": true
+   }
+  ],
+  "src/rooms/02b2_lab_canvas_viewport_and_renderer.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/ToolSettings.tsx",
+    "anchors": 12
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/Toolbar.tsx",
+    "anchors": 11
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/SpectralCanvas.tsx",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/toolbar/toolbarUiModel.ts",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/toolSettings/toolSettingsUiModel.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02d3_lab_stamp_library_and_donor_selector.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/EmbodimentFieldPanel.tsx",
+    "anchors": 22
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/CustomStampLibraryPanel.tsx",
+    "anchors": 8
+   },
+   {
+    "ts": "src/features/xensonar/rooms/GameRoom.tsx",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
+    "anchors": 7
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/SpectralForgeFunctionalHeader.tsx",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceMetaPresetWheelPanel.tsx",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/MaterialLibraryPanel.tsx",
     "anchors": 3
    },
    {
-    "ts": "src/features/xensonar/browserImplant/protocol/admissionDiagnostics.ts",
+    "ts": "src/features/l3lab/spectralForge/components/uiModel/spectralForgeUiModelShared.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02d2_lab_hearing_and_donor_ui.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/HarmonizerPanel.tsx",
+    "anchors": 19
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/harmonizerPanel/DirectRendererReferencePanel.tsx",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/harmonizerPanel/useBasisHearingAudition.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/harmonizerPanel/directRendererReferenceModel.ts",
+    "anchors": 2
+   }
+  ],
+  "src/runtime/instrument/09_monitoring_and_manual_patterns.js": [
+   {
+    "ts": "src/features/xensonar/rooms/SegmentPatternGrid.tsx",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/xensonar/rooms/DroneRhythmEditorSlot.tsx",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceHarmonicSystemControls.tsx",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceInlineEditorSlot.tsx",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceTimingEchoControls.tsx",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/recording/recordingUiActions.ts",
+    "ts": "src/features/xensonar/rooms/RecordingTakePanel.tsx",
+    "anchors": 20,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/input/waveStarterHoldSegmentClock.ts",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceParallelEffectsPanel.tsx",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceDroneDriveControls.tsx",
+    "anchors": 3,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/resonanceRuntimeMonitorLiveChannel.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/forge/ui/02b_hearing_device_layers.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/carrierIntegralVerwalten/CarrierIntegralMachineEditorSection.tsx",
+    "anchors": 39
+   }
+  ],
+  "src/rooms/02b_lab_spectral_canvas_and_tools.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/spectralCanvasOverlayRenderer.ts",
+    "anchors": 13
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/SpectralCanvasHud.tsx",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/components/spectralCanvas/useSpectralCanvasNavigator.ts",
+    "anchors": 3
+   }
+  ],
+  "src/forge/module_bundle/07_donorBodyModel.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/donorV3/donorBodyModel.ts",
     "anchors": 2
    }
   ],
@@ -653,10 +1457,6 @@
    }
   ],
   "src/forge/editor/05_machine_and_carrier_projection.js": [
-   {
-    "ts": "src/features/l3lab/spectralForge/integral/carrierLoopBodyRootFollowModulationPlan.ts",
-    "anchors": 32
-   },
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralRuntimeRoutes.ts",
     "anchors": 14
@@ -684,9 +1484,18 @@
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralTransferPolicyMatrix.ts",
     "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierLoopBodyRootFollowModulationPlan.ts",
+    "anchors": 32,
+    "earlier": true
    }
   ],
   "src/forge/editor/03_synthetic_sound_engines.js": [
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralHarmonicXploreLens.ts",
+    "anchors": 3
+   },
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralSpektralSyntheseDescriptor.ts",
     "anchors": 3
@@ -694,6 +1503,10 @@
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralSpektralSyntheseStochastic.ts",
     "anchors": 3
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralBertHarmonicPolytracePreview.ts",
+    "anchors": 2
    },
    {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralSpektralSyntheseEngine.ts",
@@ -706,20 +1519,8 @@
     "anchors": 17
    },
    {
-    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralBodySources.ts",
-    "anchors": 12
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralHarmonicXploreLens.ts",
-    "anchors": 10
-   },
-   {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralContracts.ts",
     "anchors": 7
-   },
-   {
-    "ts": "src/features/l3lab/spectralForge/state/storeCarrierDonorV2Actions.ts",
-    "anchors": 4
    },
    {
     "ts": "src/features/l3lab/spectralForge/state/storeCarrierIntegralActions.ts",
@@ -730,133 +1531,92 @@
     "anchors": 3
    },
    {
+    "ts": "src/features/l3lab/spectralForge/state/storeCarrierDonorV2Actions.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralBodySources.ts",
+    "anchors": 12,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralHarmonicXploreLens.ts",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
     "ts": "src/features/l3lab/spectralForge/integral/carrierIntegralHarmonicXploreRenderConfig.ts",
-    "anchors": 2
+    "anchors": 2,
+    "earlier": true
    }
   ],
-  "src/runtime/instrument/07_interpreters_and_installation.js": [
+  "src/audio/03_recorder_helpers.js": [
    {
-    "ts": "src/features/resonance/nodalModulationMatrix.ts",
-    "anchors": 9
-   }
-  ],
-  "src/audio/entrophon/02_worklet_and_voice_backend.js": [
-   {
-    "ts": "src/features/xensonar/browserImplant/useBrowserWaveStarterImplant.ts",
-    "anchors": 15
-   },
-   {
-    "ts": "src/features/xensonar/browserImplant/useBrowserEntrophonImplant.ts",
-    "anchors": 13
-   },
-   {
-    "ts": "src/features/xensonar/audio/particleVoicePoolLiveReport.ts",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/topology/myzelRoom3CanvasRenderer.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/soundLibrary/particleSampleAnchor.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/topology/myzelSpatialEffectMix.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/browserImplant/protocol/admissionDiagnostics.ts",
+    "ts": "src/features/l3lab/spectralForge/lifecycle/spectralForgePreviewLifecycleRegistry.ts",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/browserImplant/worklet/realKernelBridge.ts",
+    "ts": "src/features/xensonar/recording/objectUrlUtils.ts",
     "anchors": 2
    }
   ],
-  "src/rhythm/02_bass_and_rack.js": [
+  "src/rhythm/04c_drum_scheduler_and_transport.js": [
    {
-    "ts": "src/features/xensonar/audioTraffic/quantizedTrafficTimerRegistry.ts",
+    "ts": "src/features/resonance/drumRenderRecipe.ts",
     "anchors": 8
    },
    {
-    "ts": "src/features/xensonar/rooms/ResonanceStagePanel.tsx",
-    "anchors": 7
+    "ts": "src/features/resonance/drumPcmCompiler.ts",
+    "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/performanceCrisis/performanceCrisisPresetRegistry.ts",
-    "anchors": 5
+    "ts": "src/features/xensonar/groove/protectedDrumCore.ts",
+    "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/performanceCrisis/ui/PerformanceCrisisRootFollowTabTypes.ts",
-    "anchors": 5
+    "ts": "src/features/xensonar/groove/resolvedDrumProgram.ts",
+    "anchors": 2
+   }
+  ],
+  "src/rooms/02_nodal_room_playfield_and_gate.js": [
+   {
+    "ts": "src/features/topology/MyzelInstallationControls.tsx",
+    "anchors": 24
    },
    {
-    "ts": "src/features/xensonar/runtime/liveRuntimeDisposalRegistry.ts",
+    "ts": "src/features/topology/MyzelTopologyPanel.tsx",
+    "anchors": 18
+   },
+   {
+    "ts": "src/features/topology/MyzelRoom3SynthControls.tsx",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/xensonar/rooms/TopologyRoom.tsx",
     "anchors": 3
    },
    {
-    "ts": "src/features/xensonar/layout/AppMainContent.tsx",
+    "ts": "src/features/topology/residentSoundMenuModel.ts",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/rooms/GameRoom.tsx",
+    "ts": "src/features/xensonar/rooms/XenpolarRoom.tsx",
     "anchors": 2
-   },
+   }
+  ],
+  "src/audio/entrophon/02c_entrophon_sample_loader_and_voices.js": [
    {
-    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
-    "anchors": 2
-   },
+    "ts": "src/features/topology/myzelSpatialEffectMix.ts",
+    "anchors": 3
+   }
+  ],
+  "src/rhythm/02b_room_shell_and_playfield_handlers.js": [
    {
     "ts": "src/features/xensonar/rooms/xenpolarShortcut.ts",
     "anchors": 2
    }
   ],
-  "src/runtime/instrument/05_timing_and_admission.js": [
-   {
-    "ts": "src/features/xensonar/layout/AppHeader.tsx",
-    "anchors": 20
-   },
-   {
-    "ts": "src/features/xensonar/layout/PackageStationControl.tsx",
-    "anchors": 16
-   },
-   {
-    "ts": "src/features/xensonar/browserImplant/runtimeDiagnostics.ts",
-    "anchors": 15
-   },
-   {
-    "ts": "src/features/xensonar/XensonarApp.tsx",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/layout/HeaderRecordingButton.tsx",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/rooms/RoomNav.tsx",
-    "anchors": 2
-   }
-  ],
-  "src/runtime/instrument/10_entrophon_and_voice_control.js": [
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceMetaPresetWheelPanel.tsx",
-    "anchors": 9
-   },
-   {
-    "ts": "src/features/xensonar/rooms/ResonanceSoundPalettePanel.tsx",
-    "anchors": 8
-   },
-   {
-    "ts": "src/features/xensonar/rooms/EntrophonUnifiedSoundPanel.tsx",
-    "anchors": 6
-   }
-  ],
-  "src/audio/05_live_voice_runtime.js": [
+  "src/audio/05ab_wave_starter_sample_preview_and_synth.js": [
    {
     "ts": "src/features/xensonar/audio/waveStarterFailoverDecisionGate.ts",
     "anchors": 29
@@ -866,101 +1626,45 @@
     "anchors": 21
    },
    {
-    "ts": "src/features/xensonar/audio/waveStarterVoicePoolLiveReport.ts",
-    "anchors": 17
-   },
-   {
     "ts": "src/features/xensonar/audio/waveStarterSampleBufferTokenShadow.ts",
     "anchors": 15
-   },
-   {
-    "ts": "src/features/xensonar/input/waveStarterHoldPathForensics.ts",
-    "anchors": 15
-   },
-   {
-    "ts": "src/features/xensonar/audio/waveStarterWorkletPilotMessageReducer.ts",
-    "anchors": 13
    },
    {
     "ts": "src/features/xensonar/audio/waveStarterSampleFailoverCandidate.ts",
     "anchors": 11
    },
    {
-    "ts": "src/features/xensonar/audio/waveStarterWorkletPilotBridge.ts",
-    "anchors": 11
-   },
-   {
-    "ts": "src/features/xensonar/audio/waveStarterAttackIntegrityCongestionBrake.ts",
-    "anchors": 10
-   },
-   {
     "ts": "src/features/xensonar/audio/waveStarterSynthFailoverCandidate.ts",
     "anchors": 8
    },
    {
-    "ts": "src/features/xensonar/audio/waveStarterWorkletVoicePoolRuntime.ts",
-    "anchors": 8
+    "ts": "src/features/xensonar/nativeImplant/waveStarterImplantBoundary.ts",
+    "anchors": 3
    },
    {
-    "ts": "src/features/xensonar/browserImplant/worklet/browserC11Host.ts",
-    "anchors": 6
+    "ts": "src/features/xensonar/audio/waveStarterSampleFailoverOffsetCropRefine.ts",
+    "anchors": 2
    }
   ],
-  "src/rhythm/04_workspace_and_transport.js": [
+  "src/runtime/instrument/05a_resident_raw_cache_and_grain_sync.js": [
    {
-    "ts": "src/features/xensonar/audio/postMasterPcmWorkerSource.ts",
-    "anchors": 30
+    "ts": "src/features/xensonar/rootFollow/rawResident/rawResidentBridge.ts",
+    "anchors": 22
    },
    {
-    "ts": "src/features/xensonar/input/appStableRhythmLaneRunnerCallPlanContractRegistryProbe.ts",
-    "anchors": 26
+    "ts": "src/features/xensonar/browserImplant/runtimeDiagnostics.ts",
+    "anchors": 10
    },
    {
-    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCacheHelperCandidateAudits.ts",
-    "anchors": 15
-   },
-   {
-    "ts": "src/features/xensonar/audio/usePostMasterPcmOutput.ts",
-    "anchors": 7
-   },
-   {
-    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
-    "anchors": 7
-   },
-   {
-    "ts": "src/features/xensonar/input/appResonanceArrowMotionRafCallsiteSourceProbe.ts",
-    "anchors": 6
-   },
-   {
-    "ts": "src/features/xensonar/audio/postMasterPcmTransport.ts",
+    "ts": "src/features/xensonar/audio/particleResident/particleResidentBridge.ts",
     "anchors": 5
    },
    {
-    "ts": "src/features/xensonar/audio/stableRhythmLane.ts",
+    "ts": "src/features/xensonar/rootFollow/sampleResident/sampleResidentBridge.ts",
     "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/input/appStableRhythmLaneEffectArgsContractProbe.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerStepVoiceValuesBuilderProbe.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/input/resonanceKeyboardInputRouter.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/input/appStableRhythmLaneSchedulerCallsiteSourceProbe.ts",
-    "anchors": 3
    }
   ],
-  "src/rhythm/03_live_drum_bodies.js": [
-   {
-    "ts": "src/features/xensonar/rooms/resonanceNexusOverlayFrame.ts",
-    "anchors": 13
-   },
+  "src/rhythm/03b_drum_agents_and_canvas_ui.js": [
    {
     "ts": "src/features/xensonar/audio/resonanceJiOwnershipProbe.ts",
     "anchors": 3
@@ -968,6 +1672,45 @@
    {
     "ts": "src/features/xensonar/rooms/useAppResonanceNexusMainLoopBoundary.ts",
     "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rooms/resonanceNexusOverlayFrame.ts",
+    "anchors": 2
+   }
+  ],
+  "src/runtime/instrument/05_timing_and_admission.js": [
+   {
+    "ts": "src/features/xensonar/layout/PackageStationControl.tsx",
+    "anchors": 14
+   },
+   {
+    "ts": "src/features/xensonar/layout/HeaderRecordingButton.tsx",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/layout/AppHeader.tsx",
+    "anchors": 20,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/runtimeDiagnostics.ts",
+    "anchors": 15,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/XensonarApp.tsx",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/RoomNav.tsx",
+    "anchors": 2,
+    "earlier": true
    }
   ],
   "src/audio/04_wave_worklet.js": [
@@ -977,13 +1720,61 @@
    },
    {
     "ts": "src/features/xensonar/audio/waveStarterWorkletPilotReport.ts",
-    "anchors": 18
+    "anchors": 19
+   }
+  ],
+  "src/audio/03b_rfl_pattern_and_sample_playback.js": [
+   {
+    "ts": "src/features/xensonar/material/useRootFollowLoopPlayback.ts",
+    "anchors": 10
+   },
+   {
+    "ts": "src/features/xensonar/audioTraffic/audioTrafficForensics.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/recording/recordingRuntimeActions.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowPlaybackTruthProbe.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowVoicePoolShadowRuntime.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/useRootFollowRuntimeBoundary.ts",
+    "anchors": 2
+   }
+  ],
+  "src/audio/03_recorder.js": [
+   {
+    "ts": "src/features/xensonar/input/resonanceKeyboardPitchLane.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/recording/recordingEffectHandlers.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/audio/waveStarterFailoverEventLedger.ts",
+    "anchors": 3
+   },
+   {
+    "ts": "src/features/xensonar/browserImplant/protocol/admissionDiagnostics.ts",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/recording/recordingUiActions.ts",
+    "anchors": 2
    }
   ],
   "src/runtime/instrument/11_recording_and_granular_controls.js": [
    {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/LoopBankManagerDialog.tsx",
-    "anchors": 24
+    "anchors": 25
    },
    {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/RootFollowGranularManagerDialog.tsx",
@@ -991,10 +1782,14 @@
    },
    {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/RootFollowAnchorControl.tsx",
-    "anchors": 7
+    "anchors": 6
    },
    {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/materialLoopPanelControls.tsx",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rootFollowGranularSettings.ts",
     "anchors": 6
    },
    {
@@ -1015,106 +1810,85 @@
    },
    {
     "ts": "src/features/xensonar/domain/audioCutUploadEntryRequest.ts",
-    "anchors": 2
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowGranularSettings.ts",
-    "anchors": 2
+    "anchors": 2,
+    "earlier": true
    }
   ],
-  "src/audio/02_rfl_worklet.js": [
+  "src/rhythm/02a_session_power_and_room_shell.js": [
    {
-    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowBridge.ts",
-    "anchors": 23
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowMaterialRenderer.ts",
-    "anchors": 10
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowLaneOwnershipPolicy.ts",
+    "ts": "src/features/xensonar/audioTraffic/quantizedTrafficTimerRegistry.ts",
     "anchors": 8
    },
    {
-    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorMessage.ts",
+    "ts": "src/features/xensonar/rooms/ResonanceStagePanel.tsx",
     "anchors": 7
    },
    {
-    "ts": "src/features/xensonar/rootFollow/rootFollowMaterialImpulseRasterRuntime.ts",
-    "anchors": 6
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowSharedArrayBufferReadiness.ts",
-    "anchors": 6
-   },
-   {
-    "ts": "src/features/xensonar/diagnostics/stableLaneStressHarness.ts",
-    "anchors": 5
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowSampleBufferWorkletShadowTransfer.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowWorkletShadowProcessorSource.ts",
-    "anchors": 4
-   },
-   {
-    "ts": "src/features/xensonar/audioTraffic/audioTrafficForensics.ts",
-    "anchors": 3
-   },
-   {
-    "ts": "src/features/xensonar/rootFollow/rootFollowCrisisRenderPolicy.ts",
+    "ts": "src/features/xensonar/layout/AppMainContent.tsx",
     "anchors": 2
    },
    {
-    "ts": "src/features/xensonar/rootFollow/rootFollowGranularWorkletRenderPlan.ts",
+    "ts": "src/features/xensonar/rooms/GameRoom.tsx",
+    "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
     "anchors": 2
    }
   ],
-  "src/rhythm/01_compact_drum_grid.js": [
+  "src/audio/entrophon/03_native_bridge.js": [
    {
-    "ts": "src/features/xensonar/rooms/grooveBassPanel/DrumPatternManagerDialog.tsx",
-    "anchors": 2
-   }
-  ],
-  "src/forge/module_bundle/22_materialIntakePersistence.js": [
+    "ts": "src/features/xensonar/browserImplant/BrowserImplantRuntimeDiagnosticPanel.tsx",
+    "anchors": 9
+   },
    {
-    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
-    "anchors": 2
+    "ts": "src/App.tsx",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/useNativeWaveStarterPilot.ts",
+    "anchors": 3,
+    "earlier": true
    }
   ],
   "src/runtime/instrument/12_rhythm_and_bass_editor.js": [
    {
-    "ts": "src/features/xensonar/rooms/grooveBassPanel/BassPatternManagerDialog.tsx",
-    "anchors": 25
-   },
-   {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/RootFollowImpulseRasterControls.tsx",
     "anchors": 22
-   },
-   {
-    "ts": "src/features/xensonar/rooms/grooveBassPanel/BassPatternBodyPreview.tsx",
-    "anchors": 18
    },
    {
     "ts": "src/features/xensonar/rooms/materialLoopPanel/MaterialLoopManagerDetails.tsx",
     "anchors": 13
    },
    {
-    "ts": "src/features/xensonar/rooms/grooveBassPanel/DrumManagerControls.tsx",
-    "anchors": 4
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/BassPatternBodyPreview.tsx",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/xensonar/domain/instrumentData.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/xensonar/groove/bassPatternEvents.ts",
+    "anchors": 3
    },
    {
     "ts": "src/features/xensonar/rootFollow/rootFollowImpulseRasterPolicy.ts",
     "anchors": 2
+   },
+   {
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/BassPatternManagerDialog.tsx",
+    "anchors": 25,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/DrumManagerControls.tsx",
+    "anchors": 4,
+    "earlier": true
    }
   ],
-  "src/myzel/01_effect_mapping.js": [
-   {
-    "ts": "src/features/xensonar/rooms/GridTuningRackDialog.tsx",
-    "anchors": 21
-   },
+  "src/myzel/01b_resonance_hud_and_loop_bridge.js": [
    {
     "ts": "src/features/xensonar/rooms/ResonanceStatusStrip.tsx",
     "anchors": 14
@@ -1123,6 +1897,54 @@
     "ts": "src/features/xensonar/rooms/PlaylistDragActionHud.tsx",
     "anchors": 10
    },
+   {
+    "ts": "src/features/xensonar/domain/instrumentData.ts",
+    "anchors": 9
+   },
+   {
+    "ts": "src/features/xensonar/rooms/RootFollowIconBadge.tsx",
+    "anchors": 3
+   }
+  ],
+  "src/audio/01a_drum_eq_and_beat_library.js": [
+   {
+    "ts": "src/features/xensonar/drumConfigLibrary.ts",
+    "anchors": 6
+   },
+   {
+    "ts": "src/features/xensonar/material/materialLoopPlaybackWorkflow.ts",
+    "anchors": 5
+   }
+  ],
+  "src/post-oct/035-xen-room-xenpolar.js": [
+   {
+    "ts": "src/features/xensonar/family/refactor/XensonarRefactorRoomPanels.tsx",
+    "anchors": 25
+   },
+   {
+    "ts": "src/features/xensonar/family/refactor/XensonarRefactorRoom.tsx",
+    "anchors": 18
+   },
+   {
+    "ts": "src/features/xensonar/family/refactor/rendering.ts",
+    "anchors": 6
+   }
+  ],
+  "src/runtime/instrument/09c_manual_patterns_and_presets.js": [
+   {
+    "ts": "src/features/xensonar/input/waveStarterHoldSegmentClock.ts",
+    "anchors": 11
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceParallelEffectsPanel.tsx",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/xensonar/rooms/resonanceRuntimeMonitorLiveChannel.ts",
+    "anchors": 2
+   }
+  ],
+  "src/myzel/01_effect_mapping.js": [
    {
     "ts": "src/features/xensonar/rooms/RecordingMarkerSideRails.tsx",
     "anchors": 4
@@ -1136,14 +1958,215 @@
     "anchors": 3
    },
    {
+    "ts": "src/features/xensonar/rooms/GridTuningRackDialog.tsx",
+    "anchors": 21,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceStatusStrip.tsx",
+    "anchors": 14,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/PlaylistDragActionHud.tsx",
+    "anchors": 10,
+    "earlier": true
+   },
+   {
     "ts": "src/features/xensonar/rooms/RootFollowIconBadge.tsx",
-    "anchors": 3
+    "anchors": 3,
+    "earlier": true
+   }
+  ],
+  "src/rhythm/02c_room_persistence_and_stage_shell.js": [
+   {
+    "ts": "src/features/xensonar/performanceCrisis/performanceCrisisPresetRegistry.ts",
+    "anchors": 5
+   },
+   {
+    "ts": "src/features/xensonar/performanceCrisis/ui/PerformanceCrisisRootFollowTabTypes.ts",
+    "anchors": 5
+   }
+  ],
+  "src/runtime/instrument/12b_bass_editor_and_panels.js": [
+   {
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/BassPatternManagerDialog.tsx",
+    "anchors": 24
+   },
+   {
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/DrumManagerControls.tsx",
+    "anchors": 4
+   }
+  ],
+  "src/runtime/instrument/09a_drone_controls_and_master_recorder_rack.js": [
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceDroneDriveControls.tsx",
+    "anchors": 2
+   }
+  ],
+  "src/myzel/01c_scala_tuning_and_workbench.js": [
+   {
+    "ts": "src/features/xensonar/rooms/GridTuningRackDialog.tsx",
+    "anchors": 20
    }
   ],
   "src/mix/03_meta_menu__after_v2-session-store.js": [
    {
     "ts": "src/features/xensonar/rooms/GridTuningRackDialog.tsx",
-    "anchors": 15
+    "anchors": 13
+   }
+  ],
+  "src/rhythm/01_compact_drum_grid.js": [
+   {
+    "ts": "src/features/xensonar/rooms/grooveBassPanel/DrumPatternManagerDialog.tsx",
+    "anchors": 2
+   }
+  ],
+  "src/audio/rfl/02_fragment_preparation.js": [
+   {
+    "ts": "src/features/xensonar/rootFollow/rawResident/rawFragmentPrepared.ts",
+    "anchors": 4
+   },
+   {
+    "ts": "src/features/xensonar/rootFollow/rawResident/rawFragmentPreparationWorker.ts",
+    "anchors": 2
+   }
+  ],
+  "src/audio/07_governor_and_drums.js": [
+   {
+    "ts": "src/features/xensonar/rootFollow/useNativeRootFollowMaterialPilot.ts",
+    "anchors": 12,
+    "earlier": true
+   }
+  ],
+  "src/rooms/nodal.js": [
+   {
+    "ts": "src/features/topology/MyzelRoom3SynthControls.tsx",
+    "anchors": 25,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/MyzelInstallationControls.tsx",
+    "anchors": 24,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/MyzelTopologyPanel.tsx",
+    "anchors": 19,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/MyzelEnhancerControls.tsx",
+    "anchors": 11,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/l3lab/canonicalForge/loopCompositionDomain.ts",
+    "anchors": 8,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/TopologyRoom.tsx",
+    "anchors": 4,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/topology/residentSoundMenuModel.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/myzelSynth/myzelSynthRegistry.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/myzelSynth/myzelSynthRegistryTypes.ts",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/runtime/instrument/07_interpreters_and_installation.js": [
+   {
+    "ts": "src/features/resonance/nodalModulationMatrix.ts",
+    "anchors": 9,
+    "earlier": true
+   }
+  ],
+  "src/rhythm/02_bass_and_rack.js": [
+   {
+    "ts": "src/features/xensonar/audioTraffic/quantizedTrafficTimerRegistry.ts",
+    "anchors": 8,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/ResonanceStagePanel.tsx",
+    "anchors": 7,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/performanceCrisis/performanceCrisisPresetRegistry.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/performanceCrisis/ui/PerformanceCrisisRootFollowTabTypes.ts",
+    "anchors": 5,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/runtime/liveRuntimeDisposalRegistry.ts",
+    "anchors": 3,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/layout/AppMainContent.tsx",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/GameRoom.tsx",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/IrrlichtArenaPanel.tsx",
+    "anchors": 2,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/xenpolarShortcut.ts",
+    "anchors": 2,
+    "earlier": true
+   }
+  ],
+  "src/rhythm/03_live_drum_bodies.js": [
+   {
+    "ts": "src/features/xensonar/rooms/resonanceNexusOverlayFrame.ts",
+    "anchors": 13,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/audio/resonanceJiOwnershipProbe.ts",
+    "anchors": 3,
+    "earlier": true
+   },
+   {
+    "ts": "src/features/xensonar/rooms/useAppResonanceNexusMainLoopBoundary.ts",
+    "anchors": 3,
+    "earlier": true
+   }
+  ],
+  "src/forge/module_bundle/22_materialIntakePersistence.js": [
+   {
+    "ts": "src/features/xensonar/layout/nativeAudioRuntime.ts",
+    "anchors": 2,
+    "earlier": true
    }
   ]
  }

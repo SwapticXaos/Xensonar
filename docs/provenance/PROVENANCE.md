@@ -58,7 +58,9 @@ Pro Datei stehen außerdem die Anweisungs-Ähnlichkeit zu jedem Wegpunkt und die
 
 ## 3. TypeScript-Herkunft (`../TS_ORIGIN_MAP.json`, `PROVENANCE_MATCHES.json`)
 
-- 46 Quelldateien in `main` ↔ 248 TypeScript-Dateien über eindeutige Zeichenketten (≥ 16 Zeichen, genau einmal im Code).
+- 95 Quelldateien ↔ 320 TypeScript-Dateien (459 Paare) über eindeutige Zeichenketten (≥ 16 Zeichen, genau einmal im Code), Stand 2026-12-25. Vorlage ist `r20-p2/`; Pfade sind relativ dazu.
+- 318 Paare stammen aus dem aktuellen Lauf. 141 mit `"earlier": true` stammen aus dem früheren 400.2-Lauf und werden heute nicht mehr gefunden: nur alte Spur, die Stelle im Code kann verschoben oder ersetzt sein.
+- Der größte Teil des Zuwachses gegenüber der alten Karte (46 Quelldateien) kommt vom neuen Lauf an sich: Mit 400.2 ergäbe er heute 302 Paare.
 - GPTs `evidence_probe.py` (≥ 32 Zeichen, eindeutig im TS-Baum): 295 TS-Dateien mit Treffern; 196 Oktober-Module ≥ 120 B wörtlich, 100 mit Ankertreffern.
 - Beweisgrad durchgehend `LITERAL_MATCH_ONLY_NOT_MODULE_IDENTITY`: Orientierung, keine Modulidentität.
 - Ähnlichkeitszahlen auf Dateiebene (z. B. „`App.tsx` 10 %") sind **kein** Maß für verlorene Architektur. Minifizierung, Aufteilung auf mehrere Dateien und spätere Patches verwischen Zeichenketten.
@@ -81,7 +83,7 @@ Pro Datei stehen außerdem die Anweisungs-Ähnlichkeit zu jedem Wegpunkt und die
 git worktree add ../wp reference/waypoints
 python3 tools/analysis/provenance.py ../wp [oct26/source-manifest.json oct28/source-manifest.json]
 git worktree add ../ts reference/ts-400.2
-python3 tools/analysis/ts_origin_map.py ../ts
+python3 tools/analysis/ts_origin_map.py ../ts/r20-p2
 python3 tools/analysis/evidence_probe.py --runtime index.html --oct-zip <Oktober-ZIP> --ts-zip <400.2-ZIP> --out docs/provenance/PROVENANCE_MATCHES.json
 ```
 Herkunft der Wegpunkte und Hashes: Zweig `reference/waypoints`. Oktober-Manifeste: Quellbaum-Nachtrag und Provenienzbrücke (Pakete vom 09.11.2026).

@@ -26,4 +26,5 @@ XenSonar ist ein offlinefähiges, mikrotonales und rhythmisch freies Musikinstru
 - Vollständige Suiten: `./tools/run_tests.sh` und `./tools/run_e2e.sh`.
 - **Wichtigste Referenz:** `r20-p2/` im Read-only-Branch `reference/ts-400.2` (TypeScript-Stand R20 P2 + Forge Donor F3, wiederhergestellt 2026-10-05; letzter Quellstand vor dem Bruch auf reines HTML-Patchen).
   - **Bei Architektur-, Native-, Engine- oder Portierungsfragen immer zuerst dort prüfen** (u. a. C11-Kernel `r20-p2/tools/realtime-p0/native-p0/genesis-kernel/` und WASM-Bridge `r20-p2/tools/browser-implant/`). Die spätere Selective-X-Stufe fehlt darin.
-- Ältere Referenz: 400.2 (Sept. 2026) im Wurzelverzeichnis desselben Branchs; darauf beziehen sich `docs/TS_ORIGIN_MAP.json` und `docs/PLAN_NATIVE-PATH-01_2026-12-07.md`.
+- `docs/TS_ORIGIN_MAP.json` ordnet Quelldateien den TS-Vorlagen in `r20-p2/` zu (`"earlier": true` = alte Spur aus dem 400.2-Lauf).
+- Ältere Referenz: 400.2 (Sept. 2026) im Wurzelverzeichnis desselben Branchs; darauf bezieht sich `docs/PLAN_NATIVE-PATH-01_2026-12-07.md`.

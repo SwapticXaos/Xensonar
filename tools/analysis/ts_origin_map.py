@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Map current source files (source-manifest.json order) to their September TypeScript origin
-(400.2, branch reference/ts-400.2) via string-literal anchors that survive compilation.
-Usage: python3 tools/analysis/ts_origin_map.py <path-to-400.2-checkout>  -> docs/TS_ORIGIN_MAP.json"""
+"""Map current source files (source-manifest.json order) to their TypeScript origin
+(primary reference: r20-p2/ on branch reference/ts-400.2) via string-literal anchors that survive compilation.
+Entries of the existing map that are no longer found are kept, marked "earlier": true.
+Usage: python3 tools/analysis/ts_origin_map.py <path-to-reference-checkout>/r20-p2  -> docs/TS_ORIGIN_MAP.json"""
 import json,re,sys,bisect,collections
 from pathlib import Path
 R=Path(__file__).resolve().parents[2];TS=Path(sys.argv[1])
@@ -24,5 +25,11 @@ for p in sorted(TS.joinpath('src').rglob('*')):
         ts_total[name]+=1;cur2ts[files[bisect.bisect_right(starts,i)-1]][name]+=1
 out={f:[{'ts':k,'anchors':v} for k,v in c.most_common() if v>=2][:12] for f,c in cur2ts.items()}
 out={k:v for k,v in out.items() if v}
-(R/'docs/TS_ORIGIN_MAP.json').write_text(json.dumps({'method':'unique string literals (>=16 chars) from 400.2 TS found exactly once in current sources; >=2 anchors per pair','ts_ref':'branch reference/ts-400.2','files':out},indent=1,ensure_ascii=False)+'\n','utf-8')
-print('current files with TS origin:',len(out),'| distinct TS files referenced:',len({e['ts'] for v in out.values() for e in v}))
+MAP=R/'docs/TS_ORIGIN_MAP.json'
+for f,old in (json.loads(MAP.read_text('utf-8'))['files'] if MAP.exists() else {}).items():
+    have={e['ts'] for e in out.get(f,[])}
+    kept=[{**e,'earlier':True} for e in old if e['ts'] not in have]
+    if kept and (R/f).exists():out.setdefault(f,[]).extend(kept)
+MAP.write_text(json.dumps({'method':'unique string literals (>=16 chars) from TS found exactly once in current sources; >=2 anchors per pair; "earlier": true = from a previous run (400.2), not found by the current one','ts_ref':'branch reference/ts-400.2, directory r20-p2/','files':out},indent=1,ensure_ascii=False)+'\n','utf-8')
+now=[e for v in out.values() for e in v if not e.get('earlier')]
+print('current files with TS origin:',len(out),'| pairs now:',len(now),'| kept earlier:',sum(len(v) for v in out.values())-len(now))
