@@ -85,7 +85,7 @@ Named milestone snapshots live on `version/...` branches in Git:
 | `version/thunder-hpp01e-noteclip04` | Forge entry settle, listening modes, Melodic Loop copy/paste |
 
 Additional reference branches:
-- `reference/ts-400.2` — Historical TypeScript/React source tree (read-only; provenance map in `docs/TS_ORIGIN_MAP.json`).
+- `reference/ts-400.2` — Historical TypeScript/React source trees (read-only). **Primary reference: `r20-p2/`** (R20 P2 + Forge Donor F3, recovered 2026-10-05). The older 400.2 tree stays at the root. `docs/TS_ORIGIN_MAP.json` maps current sources to `r20-p2/`.
 - `reference/waypoints` — Historical runtimes for provenance analysis (`docs/provenance/PROVENANCE.md`).
 
 ---
