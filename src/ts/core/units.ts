@@ -1,14 +1,17 @@
 /* BDAR-D1: Canonical Shared Physical & Musical Branded Unit Layer for XenSonar.
-   Single Source of Truth for all cross-room physical units discovered independently across
+   Single Source of Truth for the 15 cross-room physical & musical units shared across
    all 7 room contract modules (Live, Forge, Wave, Multitrack, Melodic, Nodal, PsyLab)
    and aligned with src/ts/runtime/coreContracts.ts.
 
-   Because every room imports these branded unit types via `import type` from this single
-   module (sharing one `unique symbol` brand), unit values passed across rooms (e.g.
-   Live.FrequencyHz -> Nodal.FrequencyHz, Wave.AudioSeconds -> Multitrack.AudioSeconds,
-   Melodic.Cents -> Nodal.Cents) are 100% type-compatible while unit-confusion swaps
-   (Hz vs Cents, Seconds vs Milliseconds, Samples vs Beats, dB vs Linear) remain
-   compile-time errors everywhere.
+   Design rule ("centralize meaning, decentralize domain policy"):
+   - Shared physical dimensions live here under one `unique symbol` brand so cross-room
+     handoffs (e.g. Live.FrequencyHz -> Nodal.FrequencyHz, Wave.AudioSeconds -> Multitrack)
+     are type-compatible while unit swaps (Hz vs Cents, Seconds vs ms) fail at compile time.
+   - Room-specific entity identities (e.g. Melodic.TrackId vs Multitrack.TrackId) and
+     domain-specific value bounds (e.g. Nodal 20..20000 Hz vs Live >0 Hz, Multitrack
+     +-2400 cents vs unbounded cents) stay decentralized in each room's contract module.
+   - Includes a zero-allocation-on-happy-path Boundary Shadow Ledger for Stage C2/C3
+     Shadow Validation across real room boundaries.
 
    Built by tools/ts_module.cjs into __XenTs_units.
    Zone: COLD/WARM (zero audio-thread allocations, zero DOM reads/writes). */
@@ -18,7 +21,7 @@ declare const __xenUnitBrand: unique symbol;
 export type XenBranded<T, Tag extends string> = T & { readonly [__xenUnitBrand]: Tag };
 
 // ============================================================================
-// 1. Shared Physical & Musical Branded Units (16 cross-room invariants)
+// 1. Shared Physical & Musical Branded Units (15 cross-room physical invariants)
 // ============================================================================
 
 // Pitch & Microtonal
@@ -42,9 +45,6 @@ export type StereoPan = XenBranded<number, 'stereoPan'>;
 export type NormalizedUnit = XenBranded<number, 'normalized01'>;
 export type BipolarUnit = XenBranded<number, 'bipolar11'>;
 
-// Cross-room Identity
-export type TrackId = XenBranded<string, 'trackId'>;
-
 // ============================================================================
 // 2. Canonical Bounds & Pure Constructors / Converters
 // ============================================================================
@@ -56,6 +56,8 @@ export const XEN_MIN_SAMPLE_RATE_HZ = 8000;
 export const XEN_MAX_SAMPLE_RATE_HZ = 384000;
 export const XEN_MIN_BPM = 20;
 export const XEN_MAX_BPM = 400;
+export const XEN_SILENCE_DB = -144;
+export const XEN_MAX_DB = 24;
 
 const isFin = Number.isFinite;
 
@@ -121,8 +123,9 @@ export function asBeatDuration(value: number, fallback = 0): BeatDuration {
   return (isFin(value) ? Math.max(0, value) : fb) as BeatDuration;
 }
 
-export function asDecibels(value: number, fallback = 0): Decibels {
-  return clampFinite(value, -120, 24, fallback) as Decibels;
+/** Fail-safe to silence (-144 dB) on NaN/invalid inputs — never fails to full-scale 0 dB. */
+export function asDecibels(value: number, fallback = XEN_SILENCE_DB): Decibels {
+  return clampFinite(value, XEN_SILENCE_DB, XEN_MAX_DB, fallback) as Decibels;
 }
 
 export function asStereoPan(value: number, fallback = 0): StereoPan {
@@ -135,10 +138,6 @@ export function asNormalizedUnit(value: number, fallback = 0): NormalizedUnit {
 
 export function asBipolarUnit(value: number, fallback = 0): BipolarUnit {
   return clampFinite(value, -1, 1, fallback) as BipolarUnit;
-}
-
-export function asTrackId(id: string, fallback = 'track-0'): TrackId {
-  return (typeof id === 'string' && id.trim().length > 0 ? id.trim() : fallback) as TrackId;
 }
 
 // ============================================================================
@@ -186,11 +185,105 @@ export function secondsToBeats(seconds: AudioSeconds, bpm: TempoBpm): BeatDurati
 }
 
 export function dbToLinear(db: Decibels): number {
-  if (!isFin(db) || db <= -120) return 0;
+  if (!isFin(db) || db <= XEN_SILENCE_DB) return 0;
   return Math.pow(10, db / 20);
 }
 
 export function linearToDb(linear: number): Decibels {
-  if (!isFin(linear) || linear <= 1e-6) return -120 as Decibels;
-  return Math.max(-120, Math.min(24, 20 * Math.log10(linear))) as Decibels;
+  if (!isFin(linear) || linear <= 1e-8) return XEN_SILENCE_DB as Decibels;
+  return Math.max(XEN_SILENCE_DB, Math.min(XEN_MAX_DB, 20 * Math.log10(linear))) as Decibels;
+}
+
+// ============================================================================
+// 4. D2a Boundary Shadow Validation Ledger (zero-alloc on happy path)
+// ============================================================================
+
+export interface BoundaryShadowValidationResult {
+  readonly ok: boolean;
+  readonly reason?: string | null;
+}
+
+export interface BoundaryShadowMismatch {
+  readonly boundary: string;
+  readonly reason: string;
+  readonly atMs: number;
+  readonly detail?: string;
+}
+
+export interface BoundaryShadowStats {
+  checked: number;
+  mismatches: number;
+  lastReason: string | null;
+}
+
+export interface BoundaryShadowSnapshot {
+  readonly totalChecked: number;
+  readonly totalMismatches: number;
+  readonly byBoundary: Record<string, BoundaryShadowStats>;
+  readonly recent: readonly BoundaryShadowMismatch[];
+}
+
+const MAX_SHADOW_RECENT = 64;
+const shadowStats = new Map<string, BoundaryShadowStats>();
+const shadowRecent: BoundaryShadowMismatch[] = [];
+let totalShadowChecked = 0;
+let totalShadowMismatches = 0;
+
+function shadowNowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
+/**
+ * Records a non-intrusive Shadow Validation outcome at a real room boundary.
+ * Never throws and never mutates production audio/state values.
+ * Allocates zero temporary records on the happy path (`result.ok === true`).
+ */
+export function recordBoundaryShadow(
+  boundary: string,
+  result: BoundaryShadowValidationResult | null | undefined,
+  detail?: string
+): boolean {
+  let stats = shadowStats.get(boundary);
+  if (!stats) {
+    stats = { checked: 0, mismatches: 0, lastReason: null };
+    shadowStats.set(boundary, stats);
+  }
+  stats.checked += 1;
+  totalShadowChecked += 1;
+  if (result && result.ok === true) return true;
+  const reason = (result && typeof result.reason === 'string' && result.reason) || 'validation-failed';
+  stats.mismatches += 1;
+  stats.lastReason = reason;
+  totalShadowMismatches += 1;
+  shadowRecent.push(
+    detail !== undefined
+      ? { boundary, reason, atMs: shadowNowMs(), detail }
+      : { boundary, reason, atMs: shadowNowMs() }
+  );
+  if (shadowRecent.length > MAX_SHADOW_RECENT) {
+    shadowRecent.splice(0, shadowRecent.length - MAX_SHADOW_RECENT);
+  }
+  return false;
+}
+
+export function snapshotBoundaryShadow(): BoundaryShadowSnapshot {
+  const byBoundary: Record<string, BoundaryShadowStats> = {};
+  for (const [k, v] of shadowStats.entries()) {
+    byBoundary[k] = { checked: v.checked, mismatches: v.mismatches, lastReason: v.lastReason };
+  }
+  return {
+    totalChecked: totalShadowChecked,
+    totalMismatches: totalShadowMismatches,
+    byBoundary,
+    recent: shadowRecent.slice(),
+  };
+}
+
+export function resetBoundaryShadowForTests(): void {
+  shadowStats.clear();
+  shadowRecent.length = 0;
+  totalShadowChecked = 0;
+  totalShadowMismatches = 0;
 }

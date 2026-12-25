@@ -41,6 +41,7 @@ function XenMultitrackRoom(){
  const announce=t=>{setSay('');setTimeout(()=>setSay(t),20)};
  P.useEffect(()=>{let live=true;loadProject().then(raw=>{if(!live)return;
   const result=sanitize(raw,bridge?.getLiveBpm?.()),returned=__XenMultitrackRoundTrip.takeReceipt();
+  if(globalThis.__XenMultitrackContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('multitrack.project.load',globalThis.__XenMultitrackContracts.validateMultitrackProject(result));
   pushEq(result);setProject(result);if(returned){const source=result.tracks.find(t=>t.id===returned.trackId)?.clips.find(c=>c.id===returned.clipId);
    if(source?.materialId===returned.newMaterialId){hist.current.past.push(returned.before);hist.current.future=[];setSel(returned.clipId);setTrackSel(returned.trackId);setCursor(returned.startBeat);setStatus('Returned from WAV Editor · originating clip updated · Undo available.');}}
   else{const error=__XenMultitrackRoundTrip.takeError();if(error)setStatus(error)}
@@ -88,7 +89,9 @@ function XenMultitrackRoom(){
  consumeRef.current=async()=>{let items;try{items=await __XenMultitrackInbox.take()}catch{return}if(!items?.length)return;
   let p=projectRef.current;if(!p){for(const it of items)__XenMultitrackInbox.add(it,{quiet:true}).catch(()=>{});return}
   const lib=new Map(materials().map(e=>[e.id,e])),names=[],later=[];
-  for(const it of items){const e=lib.get(it.materialId);if(!e){if((it.tries||0)<40)later.push({...it,tries:(it.tries||0)+1});continue}requestAudio(e);
+  for(const it of items){
+   if(globalThis.__XenMultitrackContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('multitrack.inbox.consume',globalThis.__XenMultitrackContracts.validateInboxItem(it));
+   const e=lib.get(it.materialId);if(!e){if((it.tries||0)<40)later.push({...it,tries:(it.tries||0)+1});continue}requestAudio(e);
    const last=p.tracks[p.tracks.length-1],reuse=!!last&&!last.clips.length;
    const fit=it.fit==='tempo'?'tempo':it.sourceBpm>0?'bpm':'natural',base={fit,sourceBpm:fit==='bpm'?it.sourceBpm:undefined},cycle=cycleBeats(e,base,p.bpm);
    const inBeat=fit==='bpm'?Math.max(0,num(it.offsetSec,0)*it.sourceBpm/60):0;

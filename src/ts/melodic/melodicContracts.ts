@@ -11,7 +11,6 @@ import type {
   PitchRatio,
   StereoPan,
   TempoBpm,
-  TrackId,
   XenBranded,
 } from '../core/units';
 
@@ -24,9 +23,9 @@ export type {
   PitchRatio,
   StereoPan,
   TempoBpm,
-  TrackId,
 };
 
+export type TrackId = XenBranded<string, 'melodicTrackId'>;
 export type StepIndex = XenBranded<number, 'stepIndex'>;
 export type StepDuration = XenBranded<number, 'stepDuration'>;
 export type NoteId = XenBranded<string, 'noteId'>;

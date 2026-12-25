@@ -4,7 +4,13 @@ function createNodalAdmissionGate({maxVoices,maxCost,acquire}) {
     get reason(){return reason;},
     tryAcquire(activeVoices,activeCost,cost,lane){
       reason=null;
-      if(!Number.isFinite(cost)||cost<=0||!Number.isFinite(activeVoices)||activeVoices<0||!Number.isFinite(activeCost)||activeCost<0||activeVoices>=maxVoices||activeCost+cost>maxCost+1e-9){reason='dsp-budget';return null;}
+      const budgetRejected=!Number.isFinite(cost)||cost<=0||!Number.isFinite(activeVoices)||activeVoices<0||!Number.isFinite(activeCost)||activeCost<0||activeVoices>=maxVoices||activeCost+cost>maxCost+1e-9;
+      const nc=globalThis.__XenNodalContracts,cu=globalThis.__XenTs_units;
+      if(nc&&cu){
+        const cv=nc.validateNodalAdmissionRequest({activeVoices,maxVoices,activeCost,maxCost,cost});
+        cu.recordBoundaryShadow('nodal.admission',cv.ok===!budgetRejected?{ok:true}:{ok:false,reason:'drift:'+(cv.reason||'ok')+' vs '+(budgetRejected?'rejected':'allowed')});
+      }
+      if(budgetRejected){reason='dsp-budget';return null;}
       const ticket=acquire(cost,lane);
       if(!ticket){reason='global-ticket';return null;}
       let released=false;

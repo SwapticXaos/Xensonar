@@ -463,6 +463,7 @@
   try{
    const name=(this.activeWorkspace==='scratch'?'Scratchpad':(this.source?.label||'Wave Editor'));
    const out=await this.renderNonDestructiveOutput({fullRange:true});
+   if(globalThis.__XenWaveContracts&&globalThis.__XenTs_units)globalThis.__XenTs_units.recordBoundaryShadow('wave.transfer.multitrack',globalThis.__XenWaveContracts.assertWaveChannelIntegrity(out.channels,out.frames));
    /* MT-SONGPARTS-01: the song parts of the strip travel along (not for the scratchpad, not when the length was edited) */
    const songParts=this.activeWorkspace==='scratch'?null:(globalThis.__xenSongPartsExport?.(this.source?.sourceAsset,out.frames/this.doc.sampleRate)??null);
    const r=await inbox.send({channels:out.channels,sampleRate:out.sampleRate,name,origin:'wave-editor',songParts});

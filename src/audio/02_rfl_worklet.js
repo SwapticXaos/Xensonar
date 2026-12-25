@@ -556,169 +556,25 @@ function E3(e) {
 
 /* ============================================================================
  * 4. Pressure-Adaptive Load Shedding & Late-Slice Resynchronization
+ *    TS-MOD-13 -> src/ts/runtime/rootFollowCrisisPolicy.ts
  * ========================================================================== */
 
-const lu = (e, t, n) => Math.max(t, Math.min(n, Number.isFinite(e) ? e : t));
-
-/** Hermite smoothstep from edge `e` to edge `t` evaluated at `n`. */
-const Obe = (e, t, n) => {
-  const r = lu((n - e) / (t - e), 0, 1);
-  return r * r * (3 - 2 * r);
-};
-
-/** Applies hysteresis hold-and-decay to audio pressure bias so shedding does not chatter. */
+const lu = __XenTs_rootFollowCrisisPolicy.clampCrisisNumber;
+const Obe = __XenTs_rootFollowCrisisPolicy.crisisSmoothstep;
 function _be(e) {
-  const t = lu(e.pressureBias, 0, 1);
-  const n = Number.isFinite(e.currentTimeSec) ? e.currentTimeSec : 0;
-  const r = lu(e.triggerPressure ?? 0.72, 0.54, 1);
-  const a = lu(e.holdSec ?? 1.25, 0.25, 3);
-  if (t >= r) {
-    e.state.holdUntilSec = n + a;
-    e.state.heldPressure = Math.max(e.state.heldPressure, t);
-    return t;
-  }
-  if (n < e.state.holdUntilSec && e.state.heldPressure > 0) {
-    const o = lu((e.state.holdUntilSec - n) / a, 0, 1);
-    const i = 0.54 + (e.state.heldPressure - 0.54) * o;
-    return Math.max(t, i);
-  }
-  e.state.holdUntilSec = 0;
-  e.state.heldPressure = 0;
-  return t;
+  return __XenTs_rootFollowCrisisPolicy.applyPressureBiasHysteresisHold(e);
 }
-
-/** Maps current pressure bias + policy into a grain density scale in [0.34, 1.0]. */
 function tW(e) {
-  const t = lu(e.pressureBias, 0, 1);
-  const n = e.policy;
-  const r = lu(n?.densityReductionUnderLoad ?? 0, 0, 0.85);
-  const a = Obe(0.54, 0.98, t);
-  const o = lu(1 - r * a, 0.34, 1);
-  return {
-    pressure: t,
-    densityScale: o,
-    densityReduction: r,
-    lateGrainStrategy: n?.lateGrainStrategy ?? "short-catch-up",
-    staleWindowMs: lu(n?.staleWindowMs ?? 38, 8, 160),
-    preventCatchUpStorm: n?.preventCatchUpStorm ?? !0,
-    sourcePresetId: n?.sourcePresetId ?? "balanced",
-  };
+  return __XenTs_rootFollowCrisisPolicy.buildRootFollowCrisisRenderEnvelope(e);
 }
-
-/** Scales granular density, max grains, and step spacing down under load. */
 function nW(e) {
-  const { settings: t, envelope: n } = e;
-  if (n.densityReduction <= 0.001 || n.densityScale >= 0.997) return t;
-  const r = n.densityScale;
-  return Jr(
-    {
-      ...t,
-      preset: "custom",
-      powerMode: "custom",
-      microDensity: Number((t.microDensity * r).toFixed(3)),
-      maxGrainsPerWindow: Math.max(4, Math.round(t.maxGrainsPerWindow * r)),
-      stepMs: Math.round(t.stepMs / Math.max(0.52, r)),
-    },
-    t.qualityMode === "fragment" ? "grainy" : "flowing"
-  );
+  return __XenTs_rootFollowCrisisPolicy.applyRootFollowCrisisDensityToGranularSettings(e, Jr);
 }
-
-/**
- * Resolves a late granular slice start according to policy (`drop`, `freeze`, `jump`, `smear`,
- * or `short-catch-up`) while preventing catch-up bursts after main-thread stalls.
- */
 function zbe(e) {
-  const t = e.currentTime + Math.max(0.004, e.minimumLeadInSec);
-  const n = Math.max(0, t - e.nextSliceStart);
-  const r = Math.round(n * 1e4) / 10;
-
-  if (n <= 5e-4) {
-    return { nextSliceStart: e.nextSliceStart, action: "on-time", lateByMs: 0, stale: !1 };
-  }
-  if (r > e.envelope.staleWindowMs || e.envelope.lateGrainStrategy === "drop") {
-    return {
-      nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }),
-      action: "stale-drop-resync",
-      lateByMs: r,
-      stale: !0,
-    };
-  }
-  if (e.envelope.lateGrainStrategy === "freeze") {
-    return {
-      nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }),
-      action: "freeze-resync",
-      lateByMs: r,
-      stale: !1,
-    };
-  }
-  if (e.envelope.lateGrainStrategy === "jump") {
-    return {
-      nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }),
-      action: "jump-current",
-      lateByMs: r,
-      stale: !1,
-    };
-  }
-  if (e.envelope.lateGrainStrategy === "smear") {
-    return {
-      nextSliceStart: Math.max(e.currentTime + 0.006, e.nextSliceStart + n * 0.5),
-      action: "smear-late-window",
-      lateByMs: r,
-      stale: !1,
-    };
-  }
-  if (e.envelope.preventCatchUpStorm && r > e.envelope.staleWindowMs * 0.5) {
-    return {
-      nextSliceStart: rs({ transportAnchor: e.transportAnchor, stepSec: e.stepSec, earliestStart: t }),
-      action: "stale-drop-resync",
-      lateByMs: r,
-      stale: !0,
-    };
-  }
-  return {
-    nextSliceStart: Math.max(e.currentTime + 0.006, e.nextSliceStart),
-    action: "short-catch-up",
-    lateByMs: r,
-    stale: !1,
-  };
+  return __XenTs_rootFollowCrisisPolicy.resolveRootFollowLateWindowStart(e, rs);
 }
-
-/** Filters stale scheduled events and thins excess events round-robin by class under load. */
 function jbe(e) {
-  const t = [...e.events];
-  if (t.length <= 1) return t;
-
-  const n = e.currentTime - e.envelope.staleWindowMs / 1e3;
-  const r = t.filter((c) => {
-    const d = e.getEventTime(c);
-    return !Number.isFinite(d) || d >= n;
-  });
-  const a = r.length > 0 ? r : t.slice(-1);
-  if (e.envelope.densityScale >= 0.997) return a;
-
-  const o = Math.max(1, Math.ceil(a.length * e.envelope.densityScale));
-  if (!e.getEventClass) return a.slice(0, o);
-
-  const i = new Map();
-  for (const c of a) {
-    const d = e.getEventClass(c);
-    const p = i.get(d) ?? [];
-    p.push(c);
-    i.set(d, p);
-  }
-  const s = new Set();
-  const l = Math.max(o, i.size);
-  for (let c = 0; s.size < l; c++) {
-    let d = !1;
-    for (const p of i.values()) {
-      if (p[c] && s.size < l) {
-        s.add(p[c]);
-        d = !0;
-      }
-    }
-    if (!d) break;
-  }
-  return a.filter((c) => s.has(c));
+  return __XenTs_rootFollowCrisisPolicy.limitRootFollowDirectEventsUnderCrisis(e);
 }
 
 /* ============================================================================

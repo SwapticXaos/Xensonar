@@ -16,7 +16,6 @@ import type {
   SampleRateHz,
   StereoPan,
   TempoBpm,
-  TrackId,
   XenBranded,
 } from '../core/units';
 
@@ -33,9 +32,9 @@ export type {
   SampleRateHz,
   StereoPan,
   TempoBpm,
-  TrackId,
 };
 
+export type TrackId = XenBranded<string, 'multitrackTrackId'>;
 export type ClipId = XenBranded<string, 'clipId'>;
 
 export const MT_DB_NAME = 'xensonar-multitrack-v1';

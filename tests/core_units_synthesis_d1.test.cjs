@@ -22,13 +22,13 @@ function resolveTscBin() {
 
 function loadCoreUnitsRuntime() {
   const code = compileOne(path.join(ROOT, 'src/ts/core/units.ts'));
-  const sandbox = { Math, Number, String, Object };
+  const sandbox = { Math, Number, String, Object, Map, Array, Date };
   vm.runInNewContext(code, sandbox, { filename: 'units.ts' });
   assert.ok(sandbox.__XenTs_units, 'units.ts must compile to __XenTs_units');
   return sandbox.__XenTs_units;
 }
 
-test('BDAR-D1 core/units.ts runtime constructors and dimensional converters are accurate and NaN-safe', () => {
+test('BDAR-D1a core/units.ts runtime constructors, fail-safe -144 dB silence fallback, and dimensional converters', () => {
   const u = loadCoreUnitsRuntime();
   assert.equal(u.XEN_UNITS_VERSION, 'xen-core-units-v1');
   assert.equal(u.asFrequencyHz(440), 440);
@@ -38,8 +38,17 @@ test('BDAR-D1 core/units.ts runtime constructors and dimensional converters are 
   assert.equal(u.asSampleRateHz(0, 44100), 44100);
   assert.equal(u.asNormalizedUnit(1.5), 1);
   assert.equal(u.asBipolarUnit(-2), -1);
-  assert.equal(u.asTrackId('  lead  '), 'lead');
-  assert.equal(u.asTrackId('   ', 'fallback'), 'fallback');
+
+  // D1a Audio-Safety: invalid/NaN dB fails safe to silence (-144 dB), never full-scale 0 dB
+  assert.equal(u.asDecibels(Number.NaN), -144);
+  assert.equal(u.asDecibels(Number.POSITIVE_INFINITY), -144);
+  assert.equal(u.asDecibels(-200), -144);
+  assert.equal(u.dbToLinear(u.asDecibels(-144)), 0);
+  assert.ok(u.dbToLinear(u.asDecibels(-120)) > 0);
+  assert.ok(Math.abs(u.dbToLinear(u.asDecibels(0)) - 1) < 1e-12);
+  assert.ok(Math.abs(u.dbToLinear(u.asDecibels(-6.0205999)) - 0.5) < 1e-5);
+  assert.ok(Math.abs(u.linearToDb(1) - 0) < 1e-12);
+  assert.equal(u.linearToDb(0), -144);
 
   // Octave ratio <-> 1200 cents roundtrip
   assert.ok(Math.abs(u.centsToRatio(u.asCents(1200)) - 2) < 1e-12);
@@ -53,13 +62,6 @@ test('BDAR-D1 core/units.ts runtime constructors and dimensional converters are 
   assert.equal(u.samplesToSeconds(u.asSampleIndex(24000), u.asSampleRateHz(48000)), 0.5);
   assert.equal(u.beatsToSeconds(u.asBeatDuration(4), u.asTempoBpm(120)), 2);
   assert.equal(u.secondsToBeats(u.asAudioSeconds(2), u.asTempoBpm(120)), 4);
-
-  // dB <-> linear
-  assert.ok(Math.abs(u.dbToLinear(u.asDecibels(0)) - 1) < 1e-12);
-  assert.ok(Math.abs(u.dbToLinear(u.asDecibels(-6.0205999)) - 0.5) < 1e-5);
-  assert.equal(u.dbToLinear(u.asDecibels(-120)), 0);
-  assert.ok(Math.abs(u.linearToDb(1) - 0) < 1e-12);
-  assert.equal(u.linearToDb(0), -120);
 });
 
 test('BDAR-D1 all 7 room contract modules import shared branded units from ../core/units with zero duplicate unique symbols', () => {
@@ -91,7 +93,7 @@ test('BDAR-D1 all 7 room contract modules import shared branded units from ../co
   }
 });
 
-test('BDAR-D1 shared branded units interoperate across rooms while still rejecting unit swaps at compile time', () => {
+test('BDAR-D1a shared physical units interoperate across rooms while distinct entities (Melodic vs Multitrack TrackId) and unit swaps fail compile time', () => {
   const tscBin = resolveTscBin();
   assert.ok(fs.existsSync(tscBin), 'local typescript compiler must be installed');
 
@@ -111,7 +113,7 @@ test('BDAR-D1 shared branded units interoperate across rooms while still rejecti
         `import * as Forge from '${p('src/ts/forge/forgeContracts')}';`,
         `import * as PsyLab from '${p('src/ts/psylab/psylabContracts')}';`,
         '',
-        '// Positive cross-room handoffs (previously impossible with 7 isolated unique symbols):',
+        '// Positive cross-room handoffs:',
         'const liveHz: Live.FrequencyHz = Live.asFrequencyHz(432);',
         'const melodicCents: Melodic.Cents = Melodic.asCents(702);',
         'const nodalRatio: Nodal.PitchRatio = Nodal.centsToRatio(melodicCents);',
@@ -126,7 +128,7 @@ test('BDAR-D1 shared branded units interoperate across rooms while still rejecti
         'const coreSamples: Core.SampleCount = Core.secondsToSamples(forgeSec, waveSr);',
         'void psyHz; void mtBpm; void coreSamples;',
         '',
-        '// Negative checks: cross-room unit swaps and raw numbers MUST still fail compile-time:',
+        '// Negative checks: cross-room unit swaps, raw numbers, and distinct entity TrackIds MUST fail:',
         '// @ts-expect-error raw number is not FrequencyHz',
         'const badRaw: Nodal.FrequencyHz = 440;',
         '// @ts-expect-error Cents from Melodic cannot pass as FrequencyHz to Nodal',
@@ -135,7 +137,11 @@ test('BDAR-D1 shared branded units interoperate across rooms while still rejecti
         'Core.secondsToSamples(Wave.asMilliseconds(500), waveSr);',
         '// @ts-expect-error TempoBpm from Live cannot pass as Decibels to Multitrack',
         'const badDb: Multitrack.Decibels = liveBpm;',
-        'void badRaw; void badDb;',
+        '// @ts-expect-error Melodic TrackId is NOT assignable to Multitrack TrackId',
+        'const badMtTrack: Multitrack.TrackId = Melodic.asTrackId("mel-1");',
+        '// @ts-expect-error Multitrack TrackId is NOT assignable to Melodic TrackId',
+        'const badMelTrack: Melodic.TrackId = Multitrack.asTrackId("mt-1");',
+        'void badRaw; void badDb; void badMtTrack; void badMelTrack;',
       ].join('\n')
     );
 
@@ -164,5 +170,58 @@ test('BDAR-D1 shared branded units interoperate across rooms while still rejecti
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('BDAR-D2a Boundary Shadow Ledger caps at 64 entries and Nodal admission gate records zero differential drift', () => {
+  const unitsCode = compileOne(path.join(ROOT, 'src/ts/core/units.ts'));
+  const nodalContractsCode = compileOne(path.join(ROOT, 'src/ts/nodal/nodalContracts.ts'));
+  const nodalAdmSrc = fs.readFileSync(path.join(ROOT, 'src/nodal/04b_live_player_and_admission.js'), 'utf8');
+  const gateFnEnd = nodalAdmSrc.indexOf('\n// Cold diagnostics only:');
+  assert.ok(gateFnEnd > 0);
+
+  const box = { Math, Number, String, Object, Map, Array, Date, globalThis: {} };
+  box.globalThis = box;
+  vm.runInNewContext(unitsCode + '\n' + nodalContractsCode + '\n' + nodalAdmSrc.slice(0, gateFnEnd), box);
+
+  const u = box.__XenTs_units;
+  u.resetBoundaryShadowForTests();
+
+  // Exercise real createNodalAdmissionGate with valid & invalid requests
+  const gate = box.createNodalAdmissionGate({
+    maxVoices: 4,
+    maxCost: 6,
+    acquire: () => ({ release() {} }),
+  });
+  assert.ok(gate.tryAcquire(0, 0, 2, 'live'));
+  assert.equal(gate.tryAcquire(4, 0, 1, 'live'), null);
+  assert.equal(gate.tryAcquire(1, 5.5, 1, 'live'), null);
+  assert.equal(gate.tryAcquire(1, 1, 0, 'live'), null);
+  assert.equal(gate.tryAcquire(-1, 0, 1, 'live'), null);
+
+  let snap = u.snapshotBoundaryShadow();
+  assert.equal(snap.byBoundary['nodal.admission'].checked, 5);
+  assert.equal(snap.byBoundary['nodal.admission'].mismatches, 0);
+  assert.equal(snap.recent.length, 0);
+
+  // Verify bounded 64-entry mismatch ring buffer
+  for (let i = 0; i < 80; i++) {
+    u.recordBoundaryShadow('test.ring', { ok: false, reason: `err-${i}` });
+  }
+  snap = u.snapshotBoundaryShadow();
+  assert.equal(snap.byBoundary['test.ring'].mismatches, 80);
+  assert.equal(snap.recent.length, 64);
+  assert.equal(snap.recent[0].reason, 'err-16');
+  assert.equal(snap.recent[63].reason, 'err-79');
+
+  // Verify all 3 D2a boundaries are wired in production JS
+  for (const [rel, marker] of [
+    ['src/nodal/04b_live_player_and_admission.js', "recordBoundaryShadow('nodal.admission'"],
+    ['src/post-oct/032-xen-room-multitrack.js', "recordBoundaryShadow('multitrack.project.load'"],
+    ['src/post-oct/032-xen-room-multitrack.js', "recordBoundaryShadow('multitrack.inbox.consume'"],
+    ['src/post-oct/015d-xen-wave-ui-transfer-and-analysis-w01.js', "recordBoundaryShadow('wave.transfer.multitrack'"],
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(src.includes(marker), `${rel} must wire D2a Shadow Validation (${marker})`);
   }
 });
