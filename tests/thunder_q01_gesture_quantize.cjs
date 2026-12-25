@@ -6,8 +6,9 @@ const target = process.argv[2] || require('path').join(__dirname,'..','dist','Xe
 if (!target) throw new Error('Usage: node Thunder_Q01.tests.cjs <XenSonar HTML>');
 const html = fs.readFileSync(target,'utf8');
 function func(name){
- const needle='function '+name+'(',i=html.indexOf(needle);
- if(i<0)throw Error('Missing function '+name);
+ // Line start only: the minified TS bundle reuses short names such as `l0` in the middle of its lines.
+ const i=html.indexOf('\nfunction '+name+'(')+1;
+ if(!i)throw Error('Missing function '+name);
  const brace=html.indexOf('{',html.indexOf(')',i)+1);let depth=0;
  for(let j=brace;j<html.length;j++){
    if(html[j]==='{')depth++;
