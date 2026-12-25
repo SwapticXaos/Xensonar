@@ -136,7 +136,7 @@ const __xenLazyRuntime=(()=>{
     const info=metaMap[key];
     out[key]=loaded
      ?{loaded:true,bytes:info?.bytes??0,loadMs:info?.loadMs??0,deps:info?.deps??[]}
-     :{loaded:false,bytes:(el.textContent||'').length,loadMs:null,deps:(el.getAttribute('data-xen-deps')||'').split(',').map(s=>s.trim()).filter(Boolean)};
+     :{loaded:false,bytes:(el.textContent||'').length,loadMs:null,deps:(el.getAttribute('data-xen-deps')||'').split(',').map((/** @type {string} */ s)=>s.trim()).filter(Boolean)};
    }
   }
   for(const key of Object.keys(cache))if(!Object.hasOwn(out,key))out[key]={loaded:true,bytes:metaMap[key]?.bytes??0,loadMs:metaMap[key]?.loadMs??0,deps:metaMap[key]?.deps??[],mode:metaMap[key]?.mode||'eval'};

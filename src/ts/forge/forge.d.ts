@@ -67,7 +67,13 @@ declare global {
   var __XenTs_versionedStore: { createIdbStore?: (...args: any[]) => any } | undefined;
   var __XenIDB: {
     open: (dbName: string, version: number, opts?: Record<string, any>) => Promise<IDBDatabase>;
-    tx: (db: IDBDatabase, store: string | string[], mode: IDBTransactionMode, fn: (tx: IDBTransaction, set: (v: any) => void) => void) => Promise<any>;
+    tx: <R = any>(
+      db: IDBDatabase,
+      stores: string | readonly string[],
+      mode: IDBTransactionMode,
+      run: (tx: IDBTransaction, setResult: (value: R) => void, abortWith: (err: any) => void) => void,
+      options?: Record<string, any>
+    ) => Promise<R>;
   };
   var __XenCompactPcmV1:
     | { compactForStorage: (v: any, opts?: any) => any; hydrateFromStorage: (v: any) => any }

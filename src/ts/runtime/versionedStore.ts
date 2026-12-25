@@ -435,7 +435,7 @@ export interface VersionedIdbStore<T> {
 }
 
 function resolveDefaultIdbDriver(): IdbDriverLike | null {
-  const g = typeof globalThis !== 'undefined' ? (globalThis as { __XenIDB?: IdbDriverLike }) : null;
+  const g = typeof globalThis !== 'undefined' ? (globalThis as unknown as { __XenIDB?: IdbDriverLike }) : null;
   return g?.__XenIDB && typeof g.__XenIDB.open === 'function' && typeof g.__XenIDB.tx === 'function'
     ? g.__XenIDB
     : null;

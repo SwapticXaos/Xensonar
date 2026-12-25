@@ -80,7 +80,7 @@ function __xenRflNodalNote(e){
  if(!player||!player.isPrepared(instrument)){__xenRflNodalStats.unprepared++;if(p.ready&&!p.preparing?.has(instrument)){(p.preparing||(p.preparing=new Set())).add(instrument);p.ready.then(/** @param {any} x */ x=>x?.prepare(instrument)).catch(()=>{})}return true}
  const velocity=Math.max(0,Math.min(1,e.velocity??.8)),trackVolume=Math.max(0,Math.min(1,e.trackVolume??.8));
  // Same level contract as the Melodic Loop's own Nodal playback (nodalMelodicNoteOptions): gain = track volume * .7.
- const __contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
+ /** @type {any} */ const __contracts=typeof globalThis!=='undefined'?globalThis.__XenContracts:null;
  const __rawHz=__contracts&&typeof __contracts.pitchToHz==='function'&&(e.pitchSpec||typeof e.targetFrequency==='object')
   ?__contracts.pitchToHz(e.pitchSpec||e.targetFrequency)
   :e.targetFrequency;

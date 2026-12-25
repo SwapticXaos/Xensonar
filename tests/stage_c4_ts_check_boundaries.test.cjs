@@ -120,7 +120,7 @@ test('All 53 productive core JS files (including 100% of src/contracts/ and 100%
 });
 
 test('All 9 strict subsystem TS projects pass tsc --noEmit with zero diagnostics', () => {
-  const out = execSync('npm run typecheck:subsystems', {
+  const out = execSync('npm run typecheck:subsystems 2>&1', {
     cwd: ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
