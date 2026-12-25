@@ -5,135 +5,47 @@
  * triggers, and material-bank save/export handoffs.
  */
 
-const IP = { startRatio: 0.18, endRatio: 0.82 },
-  SS = 360,
-  RF = 64,
-  CF = 512;
+// TS-MOD-16: Local-Field curve geometry, resampling, smoothing & target-slot
+// helpers live in src/ts/runtime/localFieldCurves.ts (__XenTs_localFieldCurves).
+const IP = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RANGE,
+  SS = __XenTs_localFieldCurves.DEFAULT_LOCAL_FIELD_RESOLUTION,
+  RF = __XenTs_localFieldCurves.MIN_LOCAL_FIELD_RESOLUTION,
+  CF = __XenTs_localFieldCurves.MAX_LOCAL_FIELD_RESOLUTION;
 function Qr(e, t, n) {
-  return Math.max(t, Math.min(n, e));
+  return __XenTs_localFieldCurves.clamp(e, t, n);
 }
 function To(e) {
-  return Qr(e, 0, 1);
+  return __XenTs_localFieldCurves.clamp01(e);
 }
 function pn(e) {
-  return Qr(Number.isFinite(e) ? e : 0, -1, 1);
+  return __XenTs_localFieldCurves.clampSigned(e);
 }
 function iee(e) {
-  const t = To(e);
-  return t * t * (3 - 2 * t);
+  return __XenTs_localFieldCurves.smoothstep(e);
 }
 function G0(e, t, n) {
-  return n <= 1
-    ? [pn(e)]
-    : new Array(n).fill(0).map((r, a) => {
-        const o = a / Math.max(1, n - 1);
-        return pn(e + (t - e) * o);
-      });
+  return __XenTs_localFieldCurves.createLinearCurve(e, t, n);
 }
 function EP(e, t) {
-  const n = e.length;
-  if (!n) return 0;
-  const r = Qr(t, 0, Math.max(0, n - 1)),
-    a = Math.floor(r),
-    o = Math.min(n - 1, a + 1),
-    i = r - a;
-  return (e[a] ?? 0) * (1 - i) + (e[o] ?? 0) * i;
+  return __XenTs_localFieldCurves.sampleLinear(e, t);
 }
 function hw(e, t) {
-  const n = Math.max(2, t);
-  return e.length
-    ? e.length === n
-      ? e.map((r) => pn(r))
-      : new Array(n).fill(0).map((r, a) => {
-          const i = (n <= 1 ? 0 : a / Math.max(1, n - 1)) * Math.max(0, e.length - 1);
-          return pn(EP(e, i));
-        })
-    : G0(0, 0, n);
+  return __XenTs_localFieldCurves.resampleCurve(e, t);
 }
 function see(e) {
-  if (e.length <= 1) return e.map((o) => ({ ratio: To(o.ratio), value: pn(o.value) }));
-  const t = e[0],
-    n = e[e.length - 1];
-  if (!t || !n) return [];
-  const r = t.ratio <= n.ratio ? [...e] : [...e].reverse(),
-    a = [];
-  for (const o of r) {
-    const i = { ratio: To(o.ratio), value: pn(o.value) },
-      s = a[a.length - 1];
-    s && Math.abs(s.ratio - i.ratio) < 5e-4 ? (a[a.length - 1] = i) : a.push(i);
-  }
-  return a;
+  return __XenTs_localFieldCurves.normalizeDrawPoints(e);
 }
 function FP(e, t) {
-  return ((1 - pn(e)) / 2) * t;
+  return __XenTs_localFieldCurves.projectY(e, t);
 }
 function lee(e, t) {
-  const n = Math.max(RF, Math.min(CF, Math.round(t || SS))),
-    r = e.edgeHandles ?? { left: 0, right: 0 },
-    a = e.baseCurve?.kind === "linear" ? "linear" : "smooth",
-    o = e.deformation ?? { resolution: n, interior: [], xOffsets: [] },
-    i = Math.max(2, Math.round(o.resolution || n)),
-    s = new Array(i).fill(0).map((A, M) => (M === 0 || M === i - 1 ? 0 : pn(o.interior?.[M] ?? 0))),
-    l = new Array(i)
-      .fill(0)
-      .map((A, M) =>
-        M === 0 || M === i - 1
-          ? 0
-          : Qr(Number.isFinite(o.xOffsets?.[M]) ? Number(o.xOffsets?.[M]) : 0, -0.42, 0.42)
-      ),
-    c = new Array(n).fill(0).map((A, M) => (n <= 1 ? 0 : M / Math.max(1, n - 1))),
-    d = c.map((A) => {
-      const M = a === "smooth" ? iee(A) : A;
-      return pn((r.left ?? 0) + ((r.right ?? 0) - (r.left ?? 0)) * M);
-    }),
-    p = c.map((A, M) => {
-      if (M === 0 || M === n - 1) return 0;
-      const v = A * Math.max(1, i - 1);
-      return pn(EP(s, v));
-    }),
-    f = c.map((A, M) => {
-      if (M === 0) return 0;
-      if (M === n - 1) return 1;
-      const v = A * Math.max(1, i - 1);
-      return To(A + EP(l, v));
-    }),
-    b = 1 / Math.max(4096, n * 64),
-    g = [...f];
-  ((g[0] = 0), (g[n - 1] = 1));
-  for (let A = 1; A < n - 1; A += 1) g[A] = Math.max(g[A] ?? 0, (g[A - 1] ?? 0) + b);
-  g[n - 1] = 1;
-  for (let A = n - 2; A >= 1; A -= 1) g[A] = Math.min(g[A] ?? 1, (g[A + 1] ?? 1) - b);
-  const y = d.map((A, M) =>
-      M === 0 ? pn(r.left ?? 0) : M === n - 1 ? pn(r.right ?? 0) : pn(A + (p[M] ?? 0))
-    ),
-    x = new Array(n).fill(0).map((A, M) => {
-      const v = c[M] ?? 0;
-      let w = 0;
-      for (; w < g.length - 2 && v > (g[w + 1] ?? 1);) w += 1;
-      const R = g[w] ?? 0,
-        k = g[Math.min(g.length - 1, w + 1)] ?? R,
-        I = y[w] ?? 0,
-        E = y[Math.min(y.length - 1, w + 1)] ?? I,
-        F = Math.max(1e-6, k - R),
-        L = To((v - R) / F);
-      return pn(I + (E - I) * L);
-    });
-  return hw(x, n);
+  return __XenTs_localFieldCurves.legacyResolveLocalFieldCurve(e, t);
 }
 function kF(e) {
-  const t = e.deformation.curve;
-  ((e.edgeHandles.left = pn(t[0] ?? 0)), (e.edgeHandles.right = pn(t[t.length - 1] ?? 0)));
+  return __XenTs_localFieldCurves.syncEdgeHandles(e);
 }
 function cee(e, t, n, r, a) {
-  const o = e.length;
-  if (!o) return [];
-  const i = G0(t, n, o),
-    s = G0(r, a, o),
-    l = new Array(o).fill(0).map((c, d) => {
-      const p = (e[d] ?? 0) - (i[d] ?? 0);
-      return pn((s[d] ?? 0) + p);
-    });
-  return ((l[0] = pn(r)), (l[o - 1] = pn(a)), l);
+  return __XenTs_localFieldCurves.rebaseCurveBetweenHandles(e, t, n, r, a);
 }
 function H5(e, t, n) {
   const r = ai(e),
@@ -148,18 +60,7 @@ function H5(e, t, n) {
   );
 }
 function uee(e, t, n) {
-  if (t <= 0) return e.map((i) => pn(i));
-  const r = [...e],
-    a = t * 0.32 * (1 - n * 0.42),
-    o = t > 0.66 ? 2 : 1;
-  for (let i = 0; i < o; i += 1) {
-    const s = [...r];
-    for (let l = 1; l < r.length - 1; l += 1) {
-      const c = ((s[l - 1] ?? 0) + (s[l + 1] ?? 0)) * 0.5;
-      r[l] = pn((s[l] ?? 0) * (1 - a) + c * a);
-    }
-  }
-  return r.map((i) => pn(i));
+  return __XenTs_localFieldCurves.applyFluidSmoothing(e, t, n);
 }
 function A1(e, t, n) {
   if (!(!t.length || !n.length)) {
@@ -168,62 +69,16 @@ function A1(e, t, n) {
   }
 }
 function PF(e) {
-  const r = Math.max(1, e.width - 36),
-    a = Math.max(1, e.height - 32),
-    o = 16 + a * 0.5,
-    i = a * 0.5;
-  return { padX: 18, padY: 16, usableW: r, usableH: a, midY: o, ampH: i };
+  return __XenTs_localFieldCurves.getLocalFieldCanvasMetrics(e);
 }
 function TP(e) {
-  return {
-    edgeHandles: { ...e.edgeHandles },
-    deformation: {
-      ...e.deformation,
-      curve: [...e.deformation.curve],
-      interior: [...e.deformation.interior],
-      xOffsets: [...e.deformation.xOffsets]
-    }
-  };
+  return __XenTs_localFieldCurves.cloneTargetSlot(e);
 }
 function LP(e = SS) {
-  const t = G0(0, 0, e);
-  return {
-    edgeHandles: { left: 0, right: 0 },
-    deformation: {
-      resolution: e,
-      curve: t,
-      interior: [...t],
-      xOffsets: new Array(e).fill(0),
-      smoothing: 0.42
-    }
-  };
+  return __XenTs_localFieldCurves.createDefaultTargetSlot(e);
 }
 function A0(e, t) {
-  const n = e ? TP(e) : LP(t),
-    r =
-      Array.isArray(n.deformation?.curve) && n.deformation.curve.length
-        ? n.deformation.curve
-        : G0(n.edgeHandles?.left ?? 0, n.edgeHandles?.right ?? 0, t),
-    a = hw(r, t);
-  return (
-    (a[0] = pn(a[0] ?? n.edgeHandles?.left ?? 0)),
-    (a[a.length - 1] = pn(a[a.length - 1] ?? n.edgeHandles?.right ?? 0)),
-    {
-      edgeHandles: { left: pn(a[0] ?? 0), right: pn(a[a.length - 1] ?? 0) },
-      deformation: {
-        resolution: t,
-        curve: a,
-        interior: [...a],
-        xOffsets: new Array(t).fill(0),
-        smoothing: Qr(
-          Number.isFinite(n.deformation?.smoothing) ? Number(n.deformation.smoothing) : 0.42,
-          0,
-          1
-        ),
-        seed: Number.isFinite(n.deformation?.seed) ? Number(n.deformation.seed) : void 0
-      }
-    }
-  );
+  return __XenTs_localFieldCurves.sanitizeTargetSlot(e, t);
 }
 function Dx() {
   const e = SS,

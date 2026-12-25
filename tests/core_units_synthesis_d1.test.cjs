@@ -244,3 +244,274 @@ test('BDAR-D2a Boundary Shadow Ledger caps at 64 entries and Nodal admission gat
   assert.equal(liveSnap.byBoundary['live.tempo.segment'].checked, 1);
   assert.equal(liveSnap.byBoundary['live.tempo.segment'].mismatches, 0);
 });
+
+test('BDAR-D2c live runtime Shadow Validation executes real JS boundaries across remaining 5 rooms (7/7 total) with zero drift', async () => {
+  const unitsCode = compileOne(path.join(ROOT, 'src/ts/core/units.ts'));
+
+  // 1) Multitrack: execute real blankProject + sanitize + inbox items against multitrackContracts.ts
+  {
+    const mtContractsCode = compileOne(path.join(ROOT, 'src/ts/multitrack/multitrackContracts.ts'));
+    const mtDspSrc = fs.readFileSync(
+      path.join(ROOT, 'src/post-oct/032-xen-room-multitrack-dsp.js'),
+      'utf8'
+    );
+    const bodyStart = mtDspSrc.indexOf("const DB='xensonar-multitrack-v1'");
+    const bodyEnd = mtDspSrc.indexOf('\nfunction sanitize(', bodyStart);
+    const sanitizeEnd = mtDspSrc.indexOf('\nfunction ', bodyEnd + 18);
+    assert.ok(bodyStart > 0 && bodyEnd > bodyStart && sanitizeEnd > bodyEnd);
+
+    const box = { Math, Number, String, Object, Map, Set, Array, Date, RegExp, globalThis: {} };
+    box.globalThis = box;
+    vm.runInNewContext(
+      unitsCode +
+        '\n' +
+        mtContractsCode +
+        '\n' +
+        mtDspSrc.slice(bodyStart, sanitizeEnd) +
+        '\nglobalThis.__blankProject = blankProject; globalThis.__sanitize = sanitize;',
+      box
+    );
+    box.__XenTs_units.resetBoundaryShadowForTests();
+    const blank = box.__blankProject(120);
+    const cleaned = box.__sanitize(blank, 120);
+    box.__XenTs_units.recordBoundaryShadow(
+      'multitrack.project.load',
+      box.__XenMultitrackContracts.validateMultitrackProject(cleaned)
+    );
+    box.__XenTs_units.recordBoundaryShadow(
+      'multitrack.inbox.consume',
+      box.__XenMultitrackContracts.validateInboxItem({
+        materialId: 'mat-wave-01',
+        name: 'Wave Bounce',
+        startBeat: 0,
+        sourceBpm: 120,
+      })
+    );
+    const snap = box.__XenTs_units.snapshotBoundaryShadow();
+    assert.equal(snap.byBoundary['multitrack.project.load'].checked, 1);
+    assert.equal(snap.byBoundary['multitrack.project.load'].mismatches, 0, JSON.stringify(snap.recent));
+    assert.equal(snap.byBoundary['multitrack.inbox.consume'].checked, 1);
+    assert.equal(snap.byBoundary['multitrack.inbox.consume'].mismatches, 0, JSON.stringify(snap.recent));
+  }
+
+  // 2) Wave Editor: execute assertWaveChannelIntegrity on real stereo Float32Array render buffers
+  {
+    const waveContractsCode = compileOne(path.join(ROOT, 'src/ts/wave/waveContracts.ts'));
+    const box = { Math, Number, String, Object, Map, Array, Date, Float32Array, globalThis: {} };
+    box.globalThis = box;
+    vm.runInNewContext(unitsCode + '\n' + waveContractsCode, box);
+    box.__XenTs_units.resetBoundaryShadowForTests();
+    const L = new Float32Array(256);
+    const R = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+      L[i] = Math.sin((2 * Math.PI * i) / 64) * 0.5;
+      R[i] = Math.cos((2 * Math.PI * i) / 64) * 0.5;
+    }
+    box.__XenTs_units.recordBoundaryShadow(
+      'wave.transfer.multitrack',
+      box.__XenWaveContracts.assertWaveChannelIntegrity([L, R], 256)
+    );
+    const snap = box.__XenTs_units.snapshotBoundaryShadow();
+    assert.equal(snap.byBoundary['wave.transfer.multitrack'].checked, 1);
+    assert.equal(snap.byBoundary['wave.transfer.multitrack'].mismatches, 0, JSON.stringify(snap.recent));
+    // Also verify NaN corruption is caught cleanly by the contract
+    const bad = new Float32Array(256);
+    bad[42] = Number.NaN;
+    assert.equal(box.__XenWaveContracts.assertWaveChannelIntegrity([L, bad], 256).ok, false);
+  }
+
+  // 3) PsyLab: execute real saveStore() across ALL 14 real FACTORY patches against psylabContracts.ts
+  {
+    const psyContractsCode = compileOne(path.join(ROOT, 'src/ts/psylab/psylabContracts.ts'));
+    const psySrc = fs.readFileSync(path.join(ROOT, 'src/post-oct/034-xen-room-psylab.js'), 'utf8');
+    const paramsSlice = psySrc.slice(
+      psySrc.indexOf('const clamp='),
+      psySrc.indexOf('/* Pitch comes from the Main Room grid')
+    );
+    const factorySlice = psySrc.slice(
+      psySrc.indexOf('const patch=(name,grid,over)=>'),
+      psySrc.indexOf('\n/* ---------- ROOM5-08')
+    );
+    const stored = new Map();
+    const box = {
+      Math,
+      Number,
+      String,
+      Object,
+      Map,
+      Set,
+      Array,
+      Date,
+      JSON,
+      STORE_KEY: 'xen-psylab-test',
+      FORMAT: 'xensonar.psylab',
+      VERSION: 1,
+      localStorage: {
+        getItem: (k) => stored.get(k) ?? null,
+        setItem: (k, v) => stored.set(k, v),
+      },
+      globalThis: {},
+    };
+    box.globalThis = box;
+    vm.runInNewContext(
+      unitsCode +
+        '\n' +
+        psyContractsCode +
+        '\n' +
+        paramsSlice +
+        '\n' +
+        factorySlice +
+        '\nglobalThis.__FACTORY = FACTORY; globalThis.__saveStore = saveStore; globalThis.__RANGES = RANGES;',
+      box
+    );
+    box.__XenTs_units.resetBoundaryShadowForTests();
+    assert.ok(box.__FACTORY.length >= 14, 'PsyLab must expose all factory patches');
+    for (const p of box.__FACTORY) {
+      assert.equal(
+        box.__saveStore({
+          working: p,
+          user: [],
+          hold: false,
+          snap: true,
+          bounceSec: 8,
+          orient: 'live',
+          flip: false,
+          mirror: false,
+          large: false,
+          log: false,
+          edges: true,
+          oct: 0,
+          metro: { bpm: 108, beats: 4, vol: 0.5 },
+          collapsed: {},
+        }),
+        true
+      );
+      assert.equal(
+        box.__XenPsyLabContracts.validatePsyPatch(p, box.__RANGES).ok,
+        true,
+        `PsyLab factory patch "${p.name}" must pass range-checked contract`
+      );
+    }
+    const snap = box.__XenTs_units.snapshotBoundaryShadow();
+    assert.equal(snap.byBoundary['psylab.store.save'].checked, box.__FACTORY.length);
+    assert.equal(snap.byBoundary['psylab.store.save'].mismatches, 0, JSON.stringify(snap.recent));
+  }
+
+  // 4) Melodic Loop: execute real __xenApplyWheelMelodicHandoff against melodicContracts.ts
+  {
+    const melodicContractsCode = compileOne(path.join(ROOT, 'src/ts/melodic/melodicContracts.ts'));
+    const roomsSrc = fs.readFileSync(
+      path.join(ROOT, 'src/rooms/06b_canonical_room_shell_and_transfers.js'),
+      'utf8'
+    );
+    const fnEnd = roomsSrc.indexOf('\nfunction ', 1);
+    const fnSrc = fnEnd > 0 ? roomsSrc.slice(0, fnEnd) : roomsSrc.slice(0, 1500);
+    const box = {
+      Math,
+      Number,
+      String,
+      Object,
+      Map,
+      Array,
+      Date,
+      $n: (c) => c,
+      Bi: (v) => v || [],
+      Di: (l) => l || [],
+      $9e: async () => {},
+      globalThis: {},
+    };
+    box.globalThis = box;
+    vm.runInNewContext(unitsCode + '\n' + melodicContractsCode + '\n' + fnSrc, box);
+    box.__XenTs_units.resetBoundaryShadowForTests();
+    const ok = await box.__xenApplyWheelMelodicHandoff(
+      {
+        route: 'edit',
+        name: 'Wheel test',
+        candidate: {
+          composer: {
+            baseHz: 220,
+            bpm: 108,
+            bars: 2,
+            beatsPerBar: 4,
+            tuning: '12edo',
+            notes: [],
+            pitchSteps: [{ label: '1/1', hz: 220, ratio: 1, offsetCents: 0 }],
+            tracks: [{ id: 'mel-t1', name: 'Lead', steps: 16, notes: [] }],
+          },
+          patternVariants: [],
+          patternLinks: [],
+        },
+      },
+      {
+        patternVariantsRef: { current: [] },
+        patternLinksRef: { current: [] },
+        materialExport: { bars: 2, beatsPerBar: 4, bpm: 108 },
+        setLoopComposer() {},
+        setLoopPatternVariants() {},
+        setLoopPatternLinks() {},
+        setSelectedMelodicProjectId() {},
+        setSelectedLoopNoteIds() {},
+        setActiveWorkspace() {},
+        applyLogicView() {},
+        setMaterialExport() {},
+        setStatus() {},
+      }
+    );
+    assert.equal(ok, true);
+    const snap = box.__XenTs_units.snapshotBoundaryShadow();
+    assert.equal(snap.byBoundary['melodic.wheel.handoff'].checked, 1);
+    assert.equal(snap.byBoundary['melodic.wheel.handoff'].mismatches, 0, JSON.stringify(snap.recent));
+  }
+
+  // 5) Spectral Forge: execute real __createF352JobCapture().inputs() against forgeContracts.ts
+  {
+    const forgeContractsCode = compileOne(path.join(ROOT, 'src/ts/forge/forgeContracts.ts'));
+    const jobCapSrc = fs.readFileSync(path.join(ROOT, 'src/forge/hybrid/06_job_capture.js'), 'utf8');
+    const box = {
+      Math,
+      Number,
+      String,
+      Object,
+      Map,
+      Array,
+      Date,
+      JSON,
+      __createForgeCarrierCapture: () => ({ capture: () => ({ key: 'c0' }) }),
+      __forgeRichActive: () => false,
+      __ForgePassageImplant: { snapshot: () => ({ passageSource: null }) },
+      globalThis: {},
+    };
+    box.globalThis = box;
+    vm.runInNewContext(unitsCode + '\n' + forgeContractsCode + '\n' + jobCapSrc, box);
+    box.__XenTs_units.resetBoundaryShadowForTests();
+    const capture = box.__createF352JobCapture({
+      pe: { getState: () => ({}) },
+      Vt: { getSnapshot: () => ({ source: null }) },
+      __F341Workbench: {
+        getConfig: () => ({ params: { detune: 0, mix: 0.65, gestaltMode: 'phrase' } }),
+        fingerprint: () => 'fp0',
+      },
+      __F352Session: { export: () => ({ enabled: false, amount: 0 }) },
+      xR: () => ({}),
+      __f333Signature: () => 's0',
+      __f352Clone: (x) => x,
+      __f352Freeze: (x) => x,
+      Zp: () => 2,
+      ph: {},
+      __ForgeF33: { buildCarrierSupportPlan: () => ({}) },
+      __f3565PitchSemis: () => 0,
+      __f3565PitchSupport: () => ({}),
+      sourceKey: () => 'src0',
+      readTuning: () => ({}),
+    });
+    const key = capture.identity({
+      spectralData: { melodicCarrier: null },
+      renderVersion: 1,
+      materialExport: { bars: 2, bpm: 108, beatsPerBar: 4 },
+    });
+    assert.equal(typeof key, 'string');
+    const snap = box.__XenTs_units.snapshotBoundaryShadow();
+    assert.equal(snap.byBoundary['forge.workbench.params'].checked, 1);
+    assert.equal(snap.byBoundary['forge.workbench.params'].mismatches, 0, JSON.stringify(snap.recent));
+  }
+});

@@ -1520,84 +1520,19 @@ function sAe(e) {
     } catch {}
   });
 }
+// TS-MOD-15: Wave-Starter gradient tone shape, render plan & onset clock live in
+// src/ts/runtime/waveStarterGradientShape.ts (__XenTs_waveStarterGradientShape).
 function HW(e) {
-  const t = Math.max(0.04, e.duration * e.waveGradient.durationMul),
-    n = e.gain * e.waveGradient.coreVolumeMul,
-    r = Math.max(0.6, e.resonance + e.waveGradient.coreResonanceAdd),
-    a = Me(e.cutoffHz * e.waveGradient.coreCutoffMul + e.waveGradient.coreCutoffAdd, 260, 7600);
-  return {
-    gradientDuration: t,
-    shapedVolume: n,
-    shapedResonance: r,
-    shapedCutoff: a,
-    useScheduledTonePath: e.waveGradient.amount <= 0.018
-  };
+  return __XenTs_waveStarterGradientShape.resolveWaveStarterGradientToneShape(e);
 }
 function lAe(e) {
-  const { waveGradient: t } = e,
-    n = e.heldLong ? e.gradientDuration * 6 : e.gradientDuration,
-    r = Me(e.attackSoftening ?? 1, 1, 4),
-    a = Math.min(0.014, Math.max(0.001, n * 0.024 * Math.min(e.overloadSoftening, 1.22) * r)),
-    o = e.now + a,
-    i = t.colorDelay + (e.activeCount >= 80 ? 8e-4 : 0),
-    s = e.now + i + t.colorAttack,
-    l = Math.min(e.now + Math.min(0.016, n * 0.16), e.now + n * 0.42),
-    c = e.now + n + 0.08,
-    d = Math.pow(Me(e.toneFreq / 220, 0.5, 4), 0.08),
-    p = Me(t.jawariFreqStart * d, 620, 3600),
-    f = Me(t.jawariFreqEnd * d, 780, 4600),
-    b = Me(t.vowel1Start * d, 360, 2300),
-    g = Me(t.vowel1End * d, 480, 3100),
-    y = Me(t.vowel2Start * d, 1200, 5200),
-    x = Me(t.vowel2End * d, 1600, 7200),
-    A = Me(t.shineHighpassStart * d, 1300, 6200),
-    M = Me(t.shineHighpassEnd * d, 2e3, 9200),
-    v = Math.max(2e-4, e.shapedVolume * e.gainScale),
-    w = 1 / Math.sqrt(r),
-    R = v * os(0.98, 0.78, t.amount) * w,
-    k = (v * t.colorMix) / Math.max(1, e.overloadSoftening * 0.9 * Math.sqrt(r));
-  return {
-    startAt: e.now,
-    actualDur: n,
-    coreAttack: a,
-    corePeakAt: o,
-    colorDelay: i,
-    colorPeakAt: s,
-    dryDuckAt: l,
-    stopAt: c,
-    jawariStart: p,
-    jawariEnd: f,
-    jawariPeak: Math.max(p * 1.02, os(p, f, 0.58)),
-    vowel1Start: b,
-    vowel1End: g,
-    vowel1Peak: Math.max(b * 1.02, os(b, g, 0.52)),
-    vowel2Start: y,
-    vowel2End: x,
-    vowel2Peak: Math.max(y * 1.03, os(y, x, 0.62)),
-    shineHpStart: A,
-    shineHpEnd: M,
-    masterLevel: v,
-    coreLevel: R,
-    colorLevel: k
-  };
+  return __XenTs_waveStarterGradientShape.resolveWaveStarterGradientToneRenderPlan(e);
 }
 function cAe() {
-  return typeof performance < "u" && typeof performance.now == "function"
-    ? performance.now()
-    : Date.now();
+  return __XenTs_waveStarterGradientShape.waveStarterNowMs();
 }
 function uAe(e) {
-  const t = Number.isFinite(e.delaySec) ? Number(e.delaySec) : 0;
-  if (Number.isFinite(e.audioStartSec)) return e.audioStartSec + t;
-  if (
-    e.audioClockRunning === !1 ||
-    e.requestedAtMs === void 0 ||
-    !Number.isFinite(e.requestedAtMs) ||
-    !Number.isFinite(e.requestNowMs)
-  )
-    return e.audioNowSec + t;
-  const n = Math.max(0, (e.requestNowMs - e.requestedAtMs) / 1e3);
-  return e.audioNowSec - n + t;
+  return __XenTs_waveStarterGradientShape.resolveWaveStarterToneAudioStart(e);
 }
 function VW(e) {
   const t = e.silentHotPath ? () => {} : ea,

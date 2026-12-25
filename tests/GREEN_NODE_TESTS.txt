@@ -291,3 +291,5 @@ nodal_ts_contracts.test.cjs
 core_units_synthesis_d1.test.cjs
 ts_mod13_rfl_crisis_policy_parity.test.cjs
 ts_mod14_rfl_buffer_plan_parity.test.cjs
+ts_mod15_wave_starter_gradient_shape_parity.test.cjs
+ts_mod16_local_field_curves_parity.test.cjs
