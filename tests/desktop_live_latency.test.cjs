@@ -605,6 +605,49 @@ test('Native shim instanceof isolation: OfflineAudioContext and AudioNode subcla
   assert.ok(env.sandbox);
 });
 
+test('Native live attacks leave before synchronous UI work, with one early batch per burst and ordered controls', async () => {
+  const env = createShimSandbox();
+  const transport = env.sandbox.__xenNativeAudioTransport;
+  transport.stamps = true;
+  const ctx = new env.sandbox.AudioContext();
+  await ctx.resume();
+  const port = name => {
+    ctx.audioWorklet._processors.set(name, []);
+    return new env.sandbox.AudioWorkletNode(ctx, name).port;
+  };
+  const classic = port('xensonar-c11-host');
+  const nodal = port('xensonar-nodal-instrument-v1');
+  await Promise.resolve();
+  env.posted.length = 0;
+  const plan = live => {
+    const words = new Uint32Array(64);
+    words[0] = 2 | (live ? 65536 : 0);
+    return { type: 'HOT_TONE_PLAN', buffer: words.buffer };
+  };
+  const messages = () => env.posted.flatMap(p => JSON.parse(p.json))
+    .filter(c => c[0] === 'port').map(c => JSON.parse(c[2]));
+  classic.postMessage(plan(false));
+  nodal.postMessage({ type: 'note', firstHit: false });
+  assert.equal(env.posted.length, 0);
+  classic.postMessage(plan(true));
+  assert.deepEqual(messages().map(m => m.type), ['HOT_TONE_PLAN', 'note', 'HOT_TONE_PLAN']);
+  for (let i = 0; i < 12; i++) classic.postMessage(plan(true));
+  assert.equal(env.posted.length, 1);
+  await Promise.resolve();
+  assert.equal(env.posted.length, 2);
+  assert.equal(messages().length, 15);
+  nodal.postMessage({ type: 'note', firstHit: true });
+  assert.equal(env.posted.length, 3);
+  await Promise.resolve();
+  assert.equal(messages().length, 16);
+  transport.stamps = false;
+  classic.postMessage(plan(true));
+  assert.equal(env.posted.length, 3);
+  await Promise.resolve();
+  assert.equal(messages().length, 17);
+  await ctx.close();
+});
+
 test('NativeAudioWorklet: strips ES module exports (including real RawResidentProcessor), isolates module lexical scope, and coalesces RFL state port messages', async () => {
   const env = createShimSandbox(1000);
   // Extract the raw worklet source string from src/audio/rfl/01_resident_worklet.js
