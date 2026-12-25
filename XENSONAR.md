@@ -5,8 +5,7 @@ XenSonar ist ein offlinefähiges, mikrotonales und rhythmisch freies Musikinstru
 ## Build & Deployment
 - **Auslieferung:** `index.html` im Repo-Root (direkt auf `main`, statisch deploybar auf GitHub Pages / Netlify / lokal im Browser).
 - **Bauen:** `python3 tools/build.py` assembliert `index.html` aus `source-manifest.json`, `src/**` und `styles/**`.
-  - Mit installiertem `esbuild` (`npm ci --prefix tools/slim`) wird zusätzlich kompakt minifiziert (Namen bleiben erhalten).
-  - Ohne `esbuild` (z. B. offline) kompiliert `tools/ts_module.cjs` TypeScript über das integrierte Node-22-`stripTypeScriptTypes` und `tools/minify.cjs` liefert das lauffähige HTML direkt aus — der Build ist nie blockiert.
+  - Voraussetzung ist das festgelegte `esbuild` (`npm ci --prefix tools/slim`): Es bündelt die TypeScript-Module und verdichtet die Seite (Namen bleiben erhalten). Ohne `esbuild` bricht der Build mit dieser Anweisung ab und lässt `index.html` unverändert.
   - Prüf- und Sonder-Builds: `--check` (Vergleich mit `index.html`), `--diag` (Diagnose-Layer), `--probe` (Test-Build unter `dist/`), `--plain` (unkompaktiert).
 - **XenPolar-Port:** `src/post-oct/035-xen-room-xenpolar.js` wird aus `tools/variante/` über `node tools/port_variante.cjs` erzeugt.
 

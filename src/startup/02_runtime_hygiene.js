@@ -662,6 +662,8 @@ globalThis.__xenObserveResize=__xenObserveResize;
 globalThis.__xenSafeReadJsonStorage=__xenSafeReadJsonStorage;
 globalThis.__xenSafeWriteStorage=__xenSafeWriteStorage;
 if(__xenCoreContracts)globalThis.__XenContracts=__xenCoreContracts;
+/* The main bundle is a module, so its top-level names are not globals. The room boundaries read the shadow ledger here. */
+if(typeof __XenTs_units!=='undefined')/** @type {any} */ (globalThis).__XenTs_units=__XenTs_units;
 globalThis.__XenRuntimeHygiene = Object.freeze({
   addWorkletModule: __xenAddWorkletModule,
   runBlobWorker: __xenRunBlobWorker,
@@ -676,6 +678,7 @@ globalThis.__XenRuntimeHygiene = Object.freeze({
   visualClock: __xenVisualClock,
   audioSafety: __xenAudioSafety,
   contracts: __xenCoreContracts,
+  boundaryShadow: () => globalThis.__XenTs_units?.snapshotBoundaryShadow() ?? null,
   focusArbitrator: __xenFocusArbitrator,
   audioContextRegistry: __xenAudioContextRegistry,
 });

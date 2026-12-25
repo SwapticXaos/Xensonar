@@ -305,3 +305,4 @@ ts_mod23_spectral_archive_codec_parity.test.cjs
 ts_mod24_granular_bridge_math_parity.test.cjs
 ts_mod25_carrier_v2_freshness_parity.test.cjs
 ts_bundle_and_storage_v2.test.cjs
+ts_audit_hardening.test.cjs

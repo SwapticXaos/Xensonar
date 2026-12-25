@@ -60,6 +60,7 @@ declare global {
     spawn: (code: string, opts?: { name?: string }) => { worker: Worker; url: string; dispose: () => void };
   };
   var __XenTs_roomBus: { createRoomBus: (opts?: any) => any } | undefined;
+  var __XenTs_units: typeof import('../core/units') | undefined;
   var __XenTs_coreContracts: Record<string, any> | undefined;
   var __XenTs_versionedStore:
     | {
